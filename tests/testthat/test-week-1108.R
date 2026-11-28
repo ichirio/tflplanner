@@ -219,12 +219,12 @@ test_that("a forest_hr template figure's program makes and reads its ARD, and it
   expect_true(file.exists(file.path(s$path, "programs", "ard", "F-9-1.R")))
   prog <- readLines(file.path(s$path, "programs", "tfl", "F-9-1.R"), warn = FALSE)
   expect_false(any(grepl("reads an ARD: choose", prog, fixed = TRUE)))
-  expect_true(any(grepl("readRDS(", prog, fixed = TRUE)))
-  expect_true(any(grepl("F-9-1", prog[grepl("output_id", prog, fixed = TRUE)], fixed = TRUE)))
-  # the ARD program makes the rows of its own
+  # (PROTOTYPE: its ARD made in its program and saved to its own file)
+  expect_true(any(grepl("save_report_ard(ard, report_id", prog, fixed = TRUE)))
+  # the ARD program makes the rows of its own, in the report's file
   made <- run_program(s, "F-9-1", dir = "ard")
   expect_identical(made$status, 0L, info = made$out)
-  f <- list.files(file.path(s$path, "output", "ard"), "[.]rds$", full.names = TRUE)
+  f <- list.files(file.path(s$path, "output", "ard", "report"), "[.]rds$", full.names = TRUE)
   expect_gt(length(f), 0L)
   ard <- readRDS(f[1L])
   expect_true("F-9-1" %in% as.character(ard$output_id))
