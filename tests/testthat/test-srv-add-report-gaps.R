@@ -777,7 +777,7 @@ test_that("Create for a figure template with a shown `population`: the set on th
   })
 })
 
-test_that("a switch from km (its set on its data) to forest_hr: the report's set is forest_hr's `population` argument too, its card has it (review M12)", {
+test_that("a switch from km to forest_hr: the report's set stays on its data and is forest_hr's `population` argument too, its card has it (review M12)", {
   skip_if_not(all(c("km", "forest_hr") %in% tflspec::tfl_templates()$name))
   skip_if_not(.tpl_pop_is_arg(.tpl_params("forest_hr")), "forest_hr takes no set argument")
   id <- sample_for_add("KMF")
@@ -791,7 +791,8 @@ test_that("a switch from km (its set on its data) to forest_hr: the report's set
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     rid <- "F-KF-1"
     expect_identical(.o_population(rv$p$spec$outputs[[rid]]), "SAF")
-    expect_null(.tpl_of(rv$p, rid)$args$population)
+    # (km shows its set as an argument now, as forest_hr does)
+    expect_identical(.tpl_of(rv$p, rid)$args$population, "SAF")
     session$setInputs(target = rid, nav = "make", step = "content", content_nav = "content")
     session$setInputs(tpl_switch = "forest_hr")
     dlg <- add_text(add_modal(shown))

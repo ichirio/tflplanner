@@ -77,7 +77,7 @@
 # A template's packages
 .template_needs <- function(name) {
   if (length(name) != 1L || is.na(name) || !nzchar(name)) return(character())
-  unique(.template_pkgs[[name]])
+  as.character(unique(.template_pkgs[[name]]))
 }
 
 # A report's packages of Suggests: its template's, its file's code (its
