@@ -280,7 +280,9 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
     NULL
   })
   if (!is.null(spec) && nrow(a$analyses)) {
-    out <- rbind(out, .save_ard_programs(spec, root, .study_codelists(p)))
+    progs <- .save_ard_programs(spec, root, .study_codelists(p))
+    out <- rbind(out, progs)
+    attr(out, "no_ard") <- attr(progs, "no_ard")
   }
   if (nrow(a$analyses)) attr(out, "problem") <- problem
   out

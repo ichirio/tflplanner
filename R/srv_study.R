@@ -639,6 +639,8 @@
     if (!is.null(s$setup_note)) notify(paste(
       t("programs/study_setup.R was not split, so it stays as it was and still runs (a copy is in programs/.edited/). Put the company's lines in programs/company_setup.R and yours in programs/study_user.R, delete study_setup.R, and save again. Why:"),
       t(s$setup_note)), "warning")
+    if (!is.null(s$ard_no_ard)) notify(paste(vapply(strsplit(s$ard_no_ard, "\n", fixed = TRUE)[[1L]],
+                                                    .error_view, "", t), collapse = "\n"), "error")
     if (!is.null(s$ard_problem)) notify(paste(
       t("The ARD definition does not hold, so no ARD program was written (the rest is saved). See the Review tab."),
       s$ard_problem), "error")
