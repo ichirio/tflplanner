@@ -26,7 +26,7 @@
 "The lines of the column header become the chosen one's; what they say now is replaced.","列見出しの行が、選んだ定型の行になります。いまの内容は置き換わります。"
 "Insert (into the field last clicked)","差し込み（最後にクリックした欄へ）"
 "Role","役割"
-"Levels / statistics","水準・統計量"
+"Levels / statistics","値・統計量"
 "Show the whole normalized ARD","正規化した ARD をすべて見る"
 "This report's ARD has not been read yet.","この帳票の ARD はまだ読み込まれていません。"
 "The normalized ARD: %s (%d rows)","正規化した ARD: %s（%d 行）"
