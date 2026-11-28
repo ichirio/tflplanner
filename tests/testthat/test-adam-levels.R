@@ -61,7 +61,7 @@ test_that("the status: what is applied, then the file, when and how much; none o
   expect_identical(ja[2L], "data/adam/define.xml\u30fb2026-11-22 10:15 \u9069\u7528\u30fb3 \u5909\u6570\u30fb1 \u30b3\u30fc\u30c9\u30ea\u30b9\u30c8")
   p$study[["adam_levels"]] <- "define_spec"
   expect_match(.adam_levels_status_text(.adam_levels_state(p))[1L], "^The levels of a Define Spec")
-  expect_identical(tr("No levels are applied", "ja"), "\u6c34\u6e96\u3092\u5f53\u3066\u3066\u3044\u307e\u305b\u3093")
+  expect_identical(tr("No levels are applied", "ja"), "\u5024\u3092\u5f53\u3066\u3066\u3044\u307e\u305b\u3093")
 })
 
 test_that("an old study: codelists and none dropped to not set; a notice when its levels may have been applied", {

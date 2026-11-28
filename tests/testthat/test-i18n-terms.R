@@ -12,7 +12,9 @@
   "\u6bcd\u96c6\u56e3" = "\u89e3\u6790\u5bfe\u8c61\u96c6\u56e3",
   "\u5206\u6790" = "\u89e3\u6790",
   "\u884c\u898b\u51fa\u3057" = "\u884c\u30e9\u30d9\u30eb",
-  "\u30b9\u30bf\u30d6" = "\u884c\u30e9\u30d9\u30eb"
+  "\u30b9\u30bf\u30d6" = "\u884c\u30e9\u30d9\u30eb",
+  # the values a variable takes (canon 11-29)
+  "\u6c34\u6e96" = "\u5024"
 )
 
 # Longer words that hold a dropped word but are another term: taken out
@@ -20,7 +22,8 @@
 .ja_terms_whole <- c(
   "\u89e3\u6790\u5bfe\u8c61\u96c6\u56e3" = "the word used for the analysis set",
   "\u90e8\u5206\u96c6\u56e3" = "the word used for a subgroup",
-  "\u5206\u6563\u5206\u6790" = "ANOVA (and ANCOVA), a fixed statistical term"
+  "\u5206\u6563\u5206\u6790" = "ANOVA (and ANCOVA), a fixed statistical term",
+  "\u4fe1\u983c\u6c34\u6e96" = "confidence level, a fixed statistical term"
 )
 
 # Rows that keep a dropped word: "file|en" = c(word, why)
@@ -46,7 +49,11 @@
   "common.csv|arg-hint:The variable name the statistics are recorded under." =
     c("\u8a18\u9332", "the verb: the ARD records a value"),
   "common.csv|arg-hint:The context the ARD records (default identity)." =
-    c("\u8a18\u9332", "the verb: the ARD records a value")
+    c("\u8a18\u9332", "the verb: the ARD records a value"),
+  "builder_content.csv|The ARD's order (its factor levels)." =
+    c("\u6c34\u6e96", "names R's factor levels themselves"),
+  "builder_content.csv|Analysis variables' order (the levels of variable)" =
+    c("\u6c34\u6e96", "names R's factor levels of the ARD column variable")
 )
 
 .ja_cells <- function() {
