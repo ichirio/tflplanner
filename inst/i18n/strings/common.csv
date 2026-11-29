@@ -1936,3 +1936,4 @@
 "characters after which an axis title wraps onto a new line (a template's axis_title_width)","軸タイトルを折り返す文字数（テンプレートの axis_title_width）"
 "The label's text: {rate}, {x}, {n}, {lcl} and {ucl}, each with a format if wanted ({rate:.1f}: one decimal, the study's rounding). A line break in it makes two lines.","ラベルの文字。{rate}、{x}、{n}、{lcl}、{ucl} を使えます。それぞれに書式も付けられます（{rate:.1f}: 小数 1 桁、試験の丸め方）。改行すると 2 行になります。"
 "The label's text: {pct} and {n}, each with a format if wanted ({pct:.0f}: no decimal, the study's rounding). A line break in it makes two lines.","ラベルの文字。{pct} と {n} を使えます。それぞれに書式も付けられます（{pct:.0f}: 小数なし、試験の丸め方）。改行すると 2 行になります。"
+"the number of characters after which an axis title (labs(x = , y = )) wraps onto a new line, at the spaces between words; NULL: no wrap","軸タイトル（labs(x = , y = )）を折り返す文字数。単語の間の空白で折り返す。NULL: 折り返さない"
