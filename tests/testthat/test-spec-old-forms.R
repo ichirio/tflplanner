@@ -69,12 +69,35 @@ test_that("a study.yml with no spec_version opens with the old-form stop, as fil
   expect_false(any(startsWith(readLines(f), "spec_version:")))
 })
 
+test_that("every file of an old form is listed at once, not the first one only (tflplanner#939)", {
+  home <- of_home()
+  s <- of_study("OF3")
+  # (both reports with the old analysis key `ard:`)
+  for (id in c("T-1", "T-2")) {
+    f <- file.path(s$path, "spec", "outputs", paste0(id, ".yml"))
+    write("ard: {}", file = f, append = TRUE)
+  }
+  s2 <- suppressMessages(open_study("OF3"))
+  expect_identical(s2$spec$status, "invalid")
+  expect_true(s2$spec$old_form)
+  pr <- s2$spec$problems
+  expect_setequal(pr$file, c("spec/outputs/T-1.yml", "spec/outputs/T-2.yml"))
+  expect_true(all(grepl("ard:", pr$message, fixed = TRUE)))
+  # and as the state last recorded them (the other way the open reads)
+  st <- .study_from_state(.read_state("OF3", home))
+  .write_state(st, home)
+  s3 <- suppressMessages(open_study("OF3"))
+  expect_true(s3$spec$old_form)
+  expect_setequal(s3$spec$problems$file, c("spec/outputs/T-1.yml", "spec/outputs/T-2.yml"))
+})
+
 test_that("an old form found when a read may fail quietly is raised again", {
-  e <- structure(class = c("tflspec_old_form", "error", "condition"),
+  e <- structure(class = c("tflspec_old_form", "tflspec_spec_form", "error", "condition"),
                  list(message = "old", call = NULL, form = "x", where = "study.yml"))
   expect_error(.old_form_reraise(e), class = "tflspec_old_form")
   expect_null(.old_form_reraise(simpleError("other")))
-  pr <- .old_form_problems(structure(class = c("tflspec_old_form", "error", "condition"),
+  pr <- .old_form_problems(structure(class = c("tflspec_old_form", "tflspec_spec_form",
+                                               "error", "condition"),
                                      list(message = "m", call = NULL, form = "patterns_dir",
                                           where = "tfl_read_study_spec(): spec/patterns/")),
                            tempdir())

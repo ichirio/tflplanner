@@ -151,6 +151,26 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
 
 .ard_prog_cache <- new.env()
 
+# An output's ARD program; one whose analyses make no ARD (only the object
+# named `ard` joins the study ARD, tflspec#1037) a program that stops with
+# tflspec's message, which it keeps as attribute `no_ard`: its run fails
+# saying why, and the other outputs' programs are written as ever
+.ard_program_or_stop <- function(spec, id, root, codelists) {
+  tryCatch(ard_program_code(spec, id, dir = root, codelists = codelists),
+           tflspec_no_report_ard = function(e) {
+             msg <- conditionMessage(e)
+             rule <- paste0("# ", strrep("=", 76L))
+             structure(c(
+               rule,
+               paste("#  Program    :", file.path(study_layout()[["programs_ard"]], .ard_prog_name(id))),
+               paste0("#  Output     : ", id, " -> no ARD: its analyses make no object named `ard`"),
+               paste("#  Generated  :", .setup_generator(), format(Sys.Date())),
+               rule, "",
+               sprintf("stop(%s, call. = FALSE)", .r_string(msg)), ""),
+               no_ard = msg)
+           })
+}
+
 # the ARD programs, written with the study: the setup, one per output, the
 # autoexec; a program of an output no longer defined goes (one edited by
 # hand copied to programs/.edited/ first)
@@ -164,6 +184,7 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
     f <- file.path(dir, name)
     out[nrow(out) + 1L, ] <<- list(f, .put_program(code, f, root))
   }
+  no_ard <- list()
   put(ard_setup_code(spec), .ard_setup_file)
   # (an output's ARD program kept while the ARD definition, the code lists
   # and the day are the same: a save after an edit of a table writes the
@@ -186,11 +207,16 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
         out[nrow(out) + 1L, ] <- list(f, "unchanged")
         next
       }
-      .ard_prog_cache$code[[id]] <- ard_program_code(spec, id, dir = root, codelists = codelists)
+      .ard_prog_cache$code[[id]] <- .ard_program_or_stop(spec, id, root, codelists)
       .code_hash_put(prog, rec, .body_hash(.ard_prog_cache$code[[id]]))
     }
     put(.ard_prog_cache$code[[id]], .ard_prog_name(id))
+    if (!is.null(attr(.ard_prog_cache$code[[id]], "no_ard"))) {
+      no_ard[[length(no_ard) + 1L]] <- attr(.ard_prog_cache$code[[id]], "no_ard")
+    }
   }
+  # (the reports whose analyses make no `ard`: the save says them)
+  if (length(no_ard)) attr(out, "no_ard") <- paste(unlist(no_ard), collapse = "\n")
   put(ard_autoexec_code(spec), .ard_autoexec_file)
   keep <- c(.ard_setup_file, .ard_autoexec_file, vapply(ids, .ard_prog_name, ""))
   for (f in setdiff(list.files(dir, "\\.[Rr]$"), keep)) {

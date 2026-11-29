@@ -1,6 +1,6 @@
 "en","ja"
 "no column %s: not an ARD","%s の列がありません（ARD ではありません）"
-"%s has no level column","%s に水準の列（_level）がありません"
+"%s has no level column","%s に値の列（_level）がありません"
 "the ARD has no rows","ARD に行がありません"
 "the column fmt_fn has cards' old name (fmt_fun since cards 0.6.1)","列 fmt_fn は cards の古い名前です（cards 0.6.1 から fmt_fun）"
 "the table's %s name %s, which is neither a group nor a variable of the ARD","Table の %s に %s とありますが、ARD のグループにも変数にもありません"

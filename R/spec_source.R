@@ -101,8 +101,13 @@
     warns <- character()
     out <- withCallingHandlers(
       tryCatch(expr, error = function(e) {
-        errs <<- c(errs, conditionMessage(e))
-        if (inherits(e, "tflspec_spec_form")) old_form <<- TRUE
+        # (a form of the SPEC tflspec does not read -- an old form, a key a
+        # file does not take: every file's, listed at the end, not this one only)
+        if (inherits(e, "tflspec_spec_form")) {
+          if (isFALSE(old_form)) old_form <<- e
+        } else {
+          errs <<- c(errs, conditionMessage(e))
+        }
         NULL
       }),
       warning = function(w) {
@@ -163,19 +168,57 @@
   }
   s$planner <- p
   s$meta <- meta
+  if (!isFALSE(old_form)) problems <- rbind(problems, .old_form_problems(old_form, root))
   attr(s, "problems") <- problems
-  if (old_form) attr(s, "old_form") <- TRUE
+  if (!isFALSE(old_form)) attr(s, "old_form") <- TRUE
   s
 }
 
 # The problems of an old form of the SPEC (`e`, tflspec's
-# `tflspec_old_form`) found in the study folder `root`: one row, its file
-# the place tflspec names (`e$where`, relative to the study folder).  The
-# keys a file does not take (`tflspec_spec_keys`): a row a key.
+# `tflspec_spec_form`: an old form, `tflspec_old_form`, or the keys a file
+# does not take, `tflspec_spec_keys`) in the study folder `root`: every
+# file's, so that all are changed before the files are read again -- the
+# study's files read as the app reads them (.study_spec_read(): a key of
+# study.yml it does not take is said when the study opens, not here), then
+# each report file on its own.  A row each (the keys a file does not take: a
+# row a key), its file the file read (relative to the study folder), else
+# the place tflspec names; `e`'s own rows first when no file read shows
+# them (a form found elsewhere, or the keys of several files in one stop).
+# (tflspec stops at a file's first old form: a file's next one shows when
+# it is read again.)
 .old_form_problems <- function(e, root) {
-  if (inherits(e, "tflspec_spec_keys")) return(.spec_key_problems(e, root))
-  w <- sub("^[A-Za-z_.]+\\(\\): ", "", as.character(e$where %||% .study_file)[1L])
+  catch <- function(expr) tryCatch({
+    suppressMessages(suppressWarnings(force(expr)))
+    NULL
+  }, tflspec_spec_form = function(x) x, error = function(x) NULL)
+  found <- list(list(e = catch(.study_spec_read(root)), file = NULL))
+  out_dir <- file.path(root, study_layout()[["spec"]], "outputs")
+  for (f in sort(list.files(out_dir, "\\.ya?ml$", recursive = TRUE, full.names = TRUE))) {
+    found[[length(found) + 1L]] <- list(e = catch(tflspec::tfl_read_output(f)), file = f)
+  }
+  found <- Filter(function(z) !is.null(z$e), found)
+  rows <- do.call(rbind, c(list(.spec_problems()),
+                           lapply(found, function(z) .old_form_row(z$e, root, z$file))))
+  own <- .old_form_row(e, root)
+  rbind(own[!own$message %in% rows$message, , drop = FALSE], rows)
+}
+
+# One form's rows: its file (relative to the study folder `root`; `file`,
+# the file read, else the place tflspec names), its message as tflspec
+# writes it; the keys a file does not take a row a key (.spec_key_problems())
+.old_form_row <- function(e, root, file = NULL) {
+  if (inherits(e, "tflspec_spec_keys")) {
+    p <- .spec_key_problems(e, root)
+    if (!is.null(file)) {
+      r <- normalizePath(root, "/", mustWork = FALSE)
+      f <- normalizePath(file, "/", mustWork = FALSE)
+      p$file <- if (startsWith(f, paste0(r, "/"))) substring(f, nchar(r) + 2L) else f
+    }
+    return(p)
+  }
   r <- normalizePath(root, "/", mustWork = FALSE)
+  w <- if (!is.null(file)) normalizePath(file, "/", mustWork = FALSE) else
+    sub("^[A-Za-z_.]+\\(\\): ", "", as.character(e$where %||% .study_file)[1L])
   if (startsWith(w, paste0(r, "/"))) w <- substring(w, nchar(r) + 2L)
   .spec_problems(w, conditionMessage(e))
 }
