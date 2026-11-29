@@ -38,17 +38,16 @@
     about = tflspec::tfl_builtin_standards()$about,
     settings = .df(
       key = c("language", "rounding", "font", "font_size", "subject_id",
-              "ard_output", "listing_type", "listing_max_rows", "max_levels",
+              "listing_type", "listing_max_rows", "max_levels",
               "review_off", "ai_review_figure", "ai_review_table",
               "ai_review_listing"),
-      value = c("en", "", "", "", "USUBJID", "output/ard/ard.rds",
+      value = c("en", "", "", "", "USUBJID",
                 "multiline", "", "30", "", "3", "2", "1"),
       note = c("the app's language: en or ja",
                "a new study's rounding: r, sas, or blank (rtfreporter's)",
                "the reports' font (Courier New, Arial ...); blank: rtfreporter's (Courier)",
                "the reports' font size in points (9, 10 ...); blank: rtfreporter's (9)",
                "the subject key of the ARD definition",
-               "where the study ARD goes (relative to the study folder)",
                "the listing type a new listing starts with",
                "the rows per page a new listing starts with (blank: as many as fit, rtfreporter's)",
                "a key with more levels gets no levels list when filled from the ARD",
@@ -755,8 +754,6 @@ add_standard_defaults <- function(x, study_id) {
   p <- .std_font(p, std = s)
   p$ard$study$value[p$ard$study$key == "id"] <- .std_setting("subject_id",
                                                              "USUBJID", std = s)
-  p$ard$study$value[p$ard$study$key == "output"] <-
-    .std_setting("ard_output", "output/ard/ard.rds", std = s)
   # the company's note on a set is its label in the new study's sheet
   po <- s$populations
   if (is.null(po$label) && !is.null(po$note)) po$label <- po$note

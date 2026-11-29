@@ -36,8 +36,8 @@ study folder, and reads \code{\link[=ard_meta]{ard_meta()}} from the result: the
 \code{data} when the rework ran, the raw \code{ard} otherwise.  A report whose ARD
 its ARD definition makes reads its rows of the study ARD when they are
 made from the definition as it is now (\code{\link[=ard_status]{ard_status()}}: built); else its
-ARD is made here, in a folder of its own, and the study ARD
-(\code{output/ard/ard.rds}) is not written -- making the study ARD is
+ARD is made here, in a folder of its own, and the report's ARD file
+(\verb{output/ard/report/<id>.rds}) is not written -- making it is
 \code{\link[=update_study_ard]{update_study_ard()}}'s, and the official run's.  The data frames the
 code loaded (\code{adsl}, ...) add what the ARD lacks: each variable's label,
 and the order of its values (a factor's levels, or the order of a

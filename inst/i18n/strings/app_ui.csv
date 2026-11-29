@@ -44,7 +44,7 @@
 "The marks","マーク"
 "Make a report","帳票の作成"
 "Reports are made in this order (the official run too). Copy makes a new report with all of this one's definition. A double click makes the report (Make a report).","帳票はこの順に作られます（正式実行も）。複製は、この帳票の定義をすべて持った新しい帳票を作ります。ダブルクリックで「帳票の作成」に移ります。"
-"The subject key (id), where the study ARD goes (output) and the R files of the study's own analysis functions (source). (source is added when a function is made in Own ARD functions.)","被験者キー（id）、試験 ARD の出力先（output）、試験の独自の解析関数の R ファイル（source）。source は「独自 ARD 関数」で関数を作ると足されます。"
+"The subject key (id) and the R files of the study's own analysis functions (source). (source is added when a function is made in Own ARD functions.)","被験者キー（id）と、試験の独自の解析関数の R ファイル（source）。source は「独自 ARD 関数」で関数を作ると足されます。"
 "Definitions","定義"
 "An analysis set: the subjects of a dataset that a condition keeps (SAFFL == ""Y""). The Data of an analysis, the analysis data's Population and a percent's denominator choose from here.","解析対象集団：データセットのうち、条件（SAFFL == ""Y""）で残る被験者。解析の Data、解析データの Population、% の分母は、ここから選びます。"
 "Study list","試験一覧"

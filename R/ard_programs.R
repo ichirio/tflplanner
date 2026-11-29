@@ -5,12 +5,14 @@
 #
 #   programs/ard/<output_id>.R    one output's analyses: its data, its analysis
 #                                 sets, one cards / cardx call per analysis;
-#                                 it replaces that output's rows of
-#                                 output/ard/ard.rds and records the build in
-#                                 output/ard/ard_status.csv
+#                                 it saves that output's ARD to its own file,
+#                                 output/ard/report/<output_id>.rds, and
+#                                 records the build in <output_id>.csv there
 #   programs/ard/autoexec_ard.R   the official run of them all: a batch
 #                                 folder with each program's log (logrx),
-#                                 the study ARD and the code (programs/batch.R)
+#                                 the study ARD (collect_ard() of the
+#                                 reports' files, at the run's end) and the
+#                                 code (programs/batch.R)
 #
 # Run on its own -- from the app or in RStudio -- an ARD program is a
 # preview: it updates the study's working ARD, so tables can be made from
@@ -276,11 +278,11 @@ update_study_ard <- function(study, output_id, timeout = 600) {
   if (!ok) {
     err <- grep("^Error", out, value = TRUE)
     note <- if (length(err)) err[1L] else if (!is.null(study$ard_problem)) out[1L] else "failed"
-    st <- .read_ard_status(study)
-    st <- st[st$output_id != output_id, , drop = FALSE]
-    st[nrow(st) + 1L, ] <- list(output_id, "", format(Sys.time(),
-      "%Y-%m-%d %H:%M:%S"), NA_integer_, note, "")
-    .write_ard_status(study, st)
+    # (its ARD file is left as it is; its record says the error)
+    .write_ard_record(study, data.frame(
+      output_id = output_id, definition = "",
+      built = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), rows = "", error = note,
+      stringsAsFactors = FALSE))
   }
   st <- ard_status(study)
   st <- st[st$output_id == output_id, , drop = FALSE]

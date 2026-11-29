@@ -161,7 +161,6 @@ runner_env <- function() {
   e <- new.env()
   sys.source(tflspec::tfl_runner_file(), envir = e)
   e$.batch_root <- "runs"
-  e$.batch_ard <- "output/ard/ard.rds"
   e$.batch_study <- "S-1"
   e$.batch_spec <- "spec"
   e$.batch_programs <- list(ard = "programs/ard/T1.R", tfl = "programs/tfl/F1.R")
@@ -205,7 +204,6 @@ test_that("a hand run of a report that reads the ARD of a report not selected st
     paste0("sys.source(", encodeString(tflspec::tfl_runner_file(), quote = "'"),
            ", envir = globalenv())"),
     ".batch_root <- 'runs'",
-    ".batch_ard <- 'output/ard/ard.rds'",
     ".batch_programs <- list(ard = c('programs/ard/T1.R', 'programs/ard/T2.R'),",
     "                        tfl = c('programs/tfl/T1.R', 'programs/tfl/L1.R'))",
     ".batch_ard_outputs <- c(T1.R = 'T1', T2.R = 'T2')",
@@ -245,7 +243,6 @@ test_that("a hand run of the reports alone stops: their ARD is not made in this 
     paste0("sys.source(", encodeString(tflspec::tfl_runner_file(), quote = "'"),
            ", envir = globalenv())"),
     ".batch_root <- 'runs'",
-    ".batch_ard <- 'output/ard/ard.rds'",
     ".batch_programs <- list(ard = 'programs/ard/T1.R', tfl = 'programs/tfl/T1.R')",
     ".batch_ard_outputs <- c(T1.R = 'T1')",
     ".batch_report_ids <- c(`programs/tfl/T1.R` = 'T1')",

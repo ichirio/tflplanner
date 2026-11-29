@@ -552,7 +552,7 @@ company_setup_code <- function(meta, date = Sys.Date(), standards = company_stan
   unname(tools::md5sum(file))
 }
 
-# The study setup an ARD was built with, from its row of ard_status.csv:
+# The study setup an ARD was built with, from its record (<id>.csv):
 # the md5s save_ard() recorded of company_setup.R, study_setup.R and
 # study_user.R (option tflspec.ard_sources), joined as .study_setup_hash()
 # joins them ("" when none was recorded)

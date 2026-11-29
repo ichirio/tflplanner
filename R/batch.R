@@ -2,7 +2,7 @@
 #
 # A program run on its own -- from the app, or opened in RStudio -- is a
 # preview or a hand run: it writes the study's working output
-# (output/ard/ard.rds, output/tfl/) so the next step can go on, and keeps no
+# (output/ard/report/<id>.rds, output/tfl/) so the next step can go on, and keeps no
 # log.  That is a design aid's output: the builder and the figure designer
 # read it.  What the screens show as a report's result (its state, its RTF,
 # the report list's marks) is the latest official run's, read from runs/.
@@ -73,7 +73,6 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
   tfl_progs <- file.path(lay[["programs_tfl"]],
                          vapply(infos, `[[`, "", "program"))
   made <- lapply(infos, function(info) info$file)
-  ard_out <- .study_value(spec, "output", "output/ard/ard.rds")
   # the ARD each report declares it reads (#293, #790): see
   # .batch_report_reads(); a run that selects a report but not the reports it
   # declares does not start, nor one that selects a report whose read cannot
@@ -102,7 +101,7 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
   # the runner is tflspec's: the lists of the study's programs (the
   # manifest), then its lines
   manifest <- list(
-    root = lay[["runs"]], ard = ard_out, study = sid, spec = lay[["spec"]],
+    root = lay[["runs"]], study = sid, spec = lay[["spec"]],
     programs = list(ard = ard_progs, tfl = tfl_progs),
     ard_outputs = stats::setNames(as.character(ids), basename(ard_progs)),
     report_ids = stats::setNames(as.character(out_ids), tfl_progs),

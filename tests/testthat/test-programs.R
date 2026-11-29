@@ -22,7 +22,8 @@ test_that("a table program writes out its plan and report (its data not saved) a
   expect_true('generate_rtfreport(doc, file.path("output", paste0(report_id, ".rtf")), overwrite = TRUE)' %in% code)
   expect_true(any(grepl('file.exists("study.yml")', code, fixed = TRUE)))
   expect_false(any(grepl("saveRDS(", code, fixed = TRUE)))
-  # no data code: the company template takes its rows of the study ARD
+  # no data code: the company template reads its own ARD file
+  expect_true(any(grepl("report/[A-Za-z0-9_.-]+[.]rds", code)))
   expect_true(any(grepl("filter(output_id == report_id)", code, fixed = TRUE)))
   expect_false(any(grepl("data <- normalize_ard(", code, fixed = TRUE)))
   expect_silent(parse(text = code))
@@ -249,8 +250,8 @@ test_that("a report's ARD read by its own name (data.object), ard by default", {
   lines <- strsplit(.fill_template("table_data", p, "PK"), "\n")[[1]]
   expect_true(any(startsWith(lines, "ard_pk <- readRDS(")))
   expect_false(any(grepl("(^|[^[:alnum:]_./])ard([^[:alnum:]_./]|$)", lines)))
-  # (the study ARD's path, output/ard/ard.rds, kept)
-  expect_true(any(grepl("ard.rds", lines, fixed = TRUE)))
+  # (the report's own ARD file's path, output/ard/report/PK.rds, kept)
+  expect_true(any(grepl("report/PK.rds", lines, fixed = TRUE)))
   # (a name R cannot use: ard)
   p$spec$outputs$PK$data$object <- "1x"
   expect_identical(.ard_object(p, "PK"), "ard")
