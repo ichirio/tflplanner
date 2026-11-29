@@ -212,8 +212,8 @@
     "Variable that splits the pages",
   "An analysis id for a value of param_var, keyed by the value; empty for the value itself (SUMM with no param_var)." =
     "Analysis ID of each parameter",
-  "The statistics the ARD computes (every one the cells name)." =
-    "Statistics to compute",
+  "More statistics for the ARD, by their names in tfl_ard_statistics(); the ARD has the statistics the cells name, then these." =
+    "More statistics to compute",
   "What the listing prints for no value." =
     "Text for no value",
   "The values aligned on the decimal point." =
