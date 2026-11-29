@@ -13,16 +13,6 @@ analysis:
   analyses:
     - id: BIGN
       method: cards::ard_tabulate
-      formats:
-        N: 0
-        mean: 2
-        sd: 3
-        median: 1
-        min: 0
-        max: 0
-        p: "xx.x%"
-        "AGE:mean": 1
-        "AGE:sd": 2
       data: adsl_sub
       variables:
         - TRT01A
@@ -38,16 +28,6 @@ analysis:
         - AGE:sd=2
     - id: AGE
       method: cards::ard_summary
-      formats:
-        N: 0
-        mean: 2
-        sd: 3
-        median: 1
-        min: 0
-        max: 0
-        p: "xx.x%"
-        "AGE:mean": 1
-        "AGE:sd": 2
       data: adsl_sub
       by:
         - TRT01A
@@ -72,16 +52,6 @@ analysis:
         - AGE:sd=2
     - id: AGEGR1
       method: cards::ard_tabulate
-      formats:
-        N: 0
-        mean: 2
-        sd: 3
-        median: 1
-        min: 0
-        max: 0
-        p: "xx.x%"
-        "AGE:mean": 1
-        "AGE:sd": 2
       data: adsl_sub
       by:
         - TRT01A
@@ -99,16 +69,6 @@ analysis:
         - AGE:sd=2
     - id: SEX
       method: cards::ard_tabulate
-      formats:
-        N: 0
-        mean: 2
-        sd: 3
-        median: 1
-        min: 0
-        max: 0
-        p: "xx.x%"
-        "AGE:mean": 1
-        "AGE:sd": 2
       data: adsl_sub
       by:
         - TRT01A
@@ -126,16 +86,6 @@ analysis:
         - AGE:sd=2
     - id: RACE
       method: cards::ard_tabulate
-      formats:
-        N: 0
-        mean: 2
-        sd: 3
-        median: 1
-        min: 0
-        max: 0
-        p: "xx.x%"
-        "AGE:mean": 1
-        "AGE:sd": 2
       data: adsl_sub
       by:
         - TRT01A
@@ -153,16 +103,6 @@ analysis:
         - AGE:sd=2
     - id: ECOGBL
       method: cards::ard_tabulate
-      formats:
-        N: 0
-        mean: 2
-        sd: 3
-        median: 1
-        min: 0
-        max: 0
-        p: "xx.x%"
-        "AGE:mean": 1
-        "AGE:sd": 2
       data: adsl_sub
       by:
         - TRT01A
