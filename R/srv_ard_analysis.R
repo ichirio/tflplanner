@@ -211,12 +211,26 @@
   # some unrelated timer woke the session.  Made with the form instead
   # (they draw nothing until an analysis is chosen).
   for (o in c("ard_stat_part", "ard_an_vars", "ard_an_args", "ard_method_note",
-              "ard_fn_preset", "ard_fn_list", "ard_fn_now", "ard_an_code",
+              "ard_fn_preset", "ard_fn_list", "ard_fn_now",
               "ard_stat_fmts")) {
     shiny::outputOptions(output, o, suspendWhenHidden = FALSE)
   }
-  shiny::observeEvent(input$ard_stat_apply, {
-    r <- st_row()
+  # The form's fields applied as they are edited (no Apply of its own, as
+  # the template fields): the checks Apply made are made at each edit, and a
+  # value that cannot be is said in the form (ard_stat_problem) and not
+  # applied.  The form is not drawn again for its own edit (the focus stays
+  # in the field), unless what it is changes: another method, a stack.
+  st_apply <- function() {
+    if (!st_live$ready()) return(invisible())
+    # (the analysis the form shows: none open, or another report's, nothing)
+    id <- an_pick()
+    if (is.null(id) || !identical(st_live$id, id)) return(invisible())
+    r <- tryCatch(st_row(), error = function(e) NULL)
+    if (is.null(r) || !identical(r$analysis_id, id)) return(invisible())
+    # (the row changed by another hand since the form was drawn -- written
+    # as code, grouped into a stack ...: the form is drawn again from it,
+    # its values are not written over it)
+    if (!identical(as.list(r), st_live$row)) return(invisible())
     g <- function(x) input[[st_id(x)]]
     one_val <- function(v) {
       v <- trimws(paste(v %||% character(), collapse = " | "))
@@ -224,19 +238,18 @@
     }
     role <- st_role(r)
     new_id <- trimws(g("id") %||% r$analysis_id)
-    if (!nzchar(new_id)) return(notify(t("Give the analysis an ID."), "warning"))
+    if (!nzchar(new_id)) return(st_say(t("Give the analysis an ID.")))
     a <- rv$p$ard$analyses
     mine <- !is.na(a$output_id) & a$output_id == r$output_id
     if (!identical(new_id, r$analysis_id) &&
         any(mine & !is.na(a$analysis_id) & a$analysis_id == new_id)) {
-      return(notify(sprintf(t("%s already has an analysis %s."), r$output_id,
-                            new_id), "warning"))
+      return(st_say(sprintf(t("%s already has an analysis %s."), r$output_id,
+                            new_id)))
     }
     where <- trimws(g("where") %||% "")
     if (nzchar(where) &&
         inherits(try(parse(text = where), silent = TRUE), "try-error")) {
-      return(notify(sprintf(t("The subset is not an R condition: %s"), where),
-                    "warning"))
+      return(st_say(sprintf(t("The subset is not an R condition: %s"), where)))
     }
     # a stack: on what it runs them, and what it adds
     if (role == "parent") {
@@ -259,16 +272,15 @@
       }, NA)
       a$args[i] <- .stack_args(flags, g("args_other") %||% .stack_flags_of(r$args)$other)
       a$analysis_id[i] <- new_id
-      rv$p$ard$analyses <- a
-      rv$p <- stack_rename(rv$p, r$output_id, r$analysis_id, new_id)
-      an_pick(new_id)
-      bump()
-      notify(sprintf(t("%s: written"), new_id))
+      p <- rv$p
+      p$ard$analyses <- a
+      p <- stack_rename(p, r$output_id, r$analysis_id, new_id)
       # written, but the subjects per group are counted twice: said
-      tw <- stack_n_twice(ard_rows(rv$p, "analyses", r$output_id))
+      tw <- stack_n_twice(ard_rows(p, "analyses", r$output_id))
       k <- match(new_id, tw$analysis_id)
-      if (!is.na(k)) notify(sprintf(t(.n_twice_words), new_id, tw$with[k]), "warning")
-      return()
+      st_say(if (!is.na(k)) sprintf(t(.n_twice_words), new_id, tw$with[k]), blocks = FALSE)
+      st_write(p, new_id, redraw = FALSE)
+      return(invisible())
     }
     # inside a stack: a variable the others have is refused (its rows could
     # not be told apart)
@@ -279,9 +291,8 @@
                        unlist(lapply(sib$variables, .split_bar)))
       if (length(dup)) {
         who <- sib$analysis_id[vapply(sib$variables, function(v) any(.split_bar(v) %in% dup), NA)]
-        return(notify(sprintf(t("%s is computed by %s as well: make one of them an analysis of its own."),
-                              paste(dup, collapse = ", "), paste(who, collapse = ", ")),
-                      "warning"))
+        return(st_say(sprintf(t("%s is computed by %s as well: make one of them an analysis of its own."),
+                              paste(dup, collapse = ", "), paste(who, collapse = ", "))))
       }
     }
     pick <- g("pick") %||% character()
@@ -289,8 +300,9 @@
     fm <- fm[nzchar(fm)]
     bad <- names(fm)[!.fmt_ok(fm)]
     if (length(bad)) {
-      return(notify(sprintf(t("Not a format: %s"), paste(bad, collapse = ", ")),
-                    "warning"))
+      return(st_say(paste(sprintf(t("%s: the format \"%s\" is not one (e.g. xx.x)"), bad, fm[bad]),
+                          collapse = " "),
+                    fields = st_id(paste0("f_", bad))))
     }
     # the analysis's variable-specific formats (AGE:mean=...) stay
     old <- .parse_formats(r$formats)
@@ -309,18 +321,21 @@
     if (!.ard_args_same(new_args, r$args)) a$args[i] <- new_args
     fd <- form_data(r)
     a <- .an_data_write(a, i, fd)
-    a$where[i] <- one_val(where)
-    a$by[i] <- one_val(g("by"))
+    # (a field not on screen (yet) keeps the row's value)
+    if (!is.null(g("where"))) a$where[i] <- one_val(where)
+    if (!is.null(g("by"))) a$by[i] <- one_val(g("by"))
     if (!is.null(g("overall"))) {
       if (is.null(a$overall)) a$overall <- NA_character_
       a$overall[i] <- if (isTRUE(g("overall"))) "TRUE" else NA_character_
     }
     if (!is.null(g("strata"))) a$strata[i] <- one_val(g("strata"))
     if (!is.null(g("den"))) a$denominator[i] <- one_val(g("den"))
-    a$variables[i] <- one_val(g("vars"))
-    a$statistics[i] <- one_val(pick)
-    a$formats[i] <- if (length(fm))
-      paste(paste0(names(fm), "=", fm), collapse = " | ") else NA
+    if (!is.null(g("vars"))) a$variables[i] <- one_val(g("vars"))
+    if (!is.null(g("pick"))) {
+      a$statistics[i] <- one_val(pick)
+      a$formats[i] <- if (length(fm))
+        paste(paste0(names(fm), "=", fm), collapse = " | ") else NA
+    }
     if (identical(a$method[i], "custom") && !is.null(g("code"))) a$code[i] <- one_val(g("code"))
     # it becomes a stack: what it computed goes into one inside it
     to_stack <- identical(a$method[i], .stack_fn) && !identical(r$method, .stack_fn)
@@ -328,11 +343,35 @@
       own <- c("variables", "optional", "statistics", "strata", "denominator", "formats", "args")
       for (cn in intersect(own, names(a))) a[[cn]][i] <- NA
     }
-    rv$p$ard$analyses <- a
-    an_pick(new_id)
+    p <- rv$p
+    p$ard$analyses <- a
+    st_say(NULL)
+    if (st_write(p, new_id, redraw = to_stack || !identical(a$method[i], r$method)) && to_stack) {
+      notify(sprintf(t("%s runs analyses together now: add them inside it."), new_id))
+    }
+    invisible()
+  }
+  # every field of the form drawn (its inputs are this drawing's, st<n>_),
+  # and the method chosen; not the function search, nor the buttons that
+  # only fill a field
+  shiny::observe({
+    pre <- paste0("st", st_drawn(), "_")
+    nm <- grep(paste0("^", pre), names(input), value = TRUE)
+    own <- substring(nm, nchar(pre) + 1L)
+    nm <- nm[!own %in% c("fn_q", "use_default") & !startsWith(own, "fb_go_")]
+    lapply(nm, function(x) input[[x]])
+    st_method()
+    shiny::isolate(st_apply())
+  })
+  # Undo: the analysis as it was when opened, and the form drawn so
+  shiny::observeEvent(input$ard_an_revert, {
+    id0 <- st_live$orig
+    shiny::req(!is.null(id0))
+    if (st_live$changed()) rv$p <- st_live$revert(rv$p)
+    st_live$id <- NULL
+    st_msg(NULL)
+    an_pick(id0)
     bump()
-    notify(sprintf(t("%s: written"), new_id))
-    if (to_stack) notify(sprintf(t("%s runs analyses together now: add them inside it."), new_id))
   })
   # an analysis the fields cannot say: written as code (a custom analysis),
   # starting from the code its fields make now -- the same ARD; the
@@ -350,7 +389,7 @@
     an_as_code(c(list(output_id = r$output_id, analysis_id = r$analysis_id), v))
     shiny::showModal(shiny::modalDialog(
       title = sprintf(t("Write %s as code"), r$analysis_id), size = "l", easyClose = TRUE,
-      shiny::p(t("The method becomes custom and this code, written from the definition as it is now, is the analysis: the same ARD (press Apply to the analysis first). The code is part of the definition: the program is never edited.")),
+      shiny::p(t("The method becomes custom and this code, written from the definition as it is now, is the analysis: the same ARD. The code is part of the definition: the program is never edited.")),
       shiny::div(class = "rp-code", shiny::tags$pre(v$code)),
       if (!is.na(v$formats)) shiny::p(class = "small text-muted",
                                      sprintf(t("Formats written out (its method's defaults with its own): %s"), v$formats)),
@@ -492,42 +531,48 @@
   # The report's analysis set: the report list's, the TOC's -- one value.
   # Chosen here, it is written there, the data of its subjects (adsl_<set>)
   # is made, and the report's analyses move to the new set's data.
-  # `now`, the report's set when the populations sheet does not have it,
-  # stays a choice: a select without it would show "(not chosen)" and send
-  # it (#418)
+  # The study's analysis sets only (.study_set_rows(): every control of a
+  # report's set offers them; a study that registers none offers none and
+  # says so in the "none" item).  `now`, the report's set when the
+  # populations sheet does not have it, stays a choice, marked: a select
+  # without it would show "(not chosen)" and send it (#418)
   pop_choices <- function(now = NA) {
-    po <- rv$p$ard$populations
-    po <- po[!is.na(po$population_id), , drop = FALSE]
+    po <- .study_set_rows(rv$p)
     adsl <- tryCatch(an_data(po$dataset[1L] %||% "ADSL"), error = function(e) NULL)
     lab <- vapply(po$population_id, function(id) {
       l <- .pop_label(rv$p, id, adsl)
       if (identical(l, id)) id else sprintf("%s \u2014 %s", id, l)
     }, "")
-    out <- c(stats::setNames("", t("(not chosen)")), stats::setNames(po$population_id, lab))
+    out <- c(stats::setNames("", .study_sets_none_label(po, t)), stats::setNames(po$population_id, lab))
     if (!.is_blank(now) && !now %in% po$population_id) {
       out <- c(out, stats::setNames(now, sprintf(t("%s (not in the populations sheet)"), now)))
     }
     out
   }
-  output$ard_report_pop <- shiny::renderUI({
+  # the report's analysis set: one control, drawn in a table's step 1 and a
+  # figure's (a figure's subjects are its report's set; canon 11-15), each
+  # with its own input id
+  report_pop_ui <- function(pick) {
     tg <- ard_target()
     shiny::req(has_study(), tg)
     rv$ver
     now <- report_population(rv$p, tg)
     shiny::div(
       class = "d-flex flex-wrap align-items-baseline gap-2 mb-2",
-      shiny::tags$label(`for` = "ard_report_pop_pick", class = "small fw-bold mb-0",
+      shiny::tags$label(`for` = pick, class = "small fw-bold mb-0",
                         with_tip(t("This report's population"), t("The report's analysis set (the TOC's; also the header's <OUTPUT_POPULATION> text): one value for the report. Chosen, the data of its subjects (adsl_<set>) is made, and the report's analyses move to it; the analysis data and the analyses start from it. An analysis may still read another."))),
       shiny::div(style = "min-width: 16rem",
-                 .for_report(shiny::selectInput("ard_report_pop_pick", NULL, pop_choices(now),
+                 .for_report(shiny::selectInput(pick, NULL, pop_choices(now),
                                                 selected = if (is.na(now)) "" else now,
                                                 width = "100%"), tg)))
-  })
+  }
+  output$ard_report_pop <- shiny::renderUI(report_pop_ui("ard_report_pop_pick"))
+  output$fig_report_pop <- shiny::renderUI(report_pop_ui("fig_report_pop_pick"))
   # only the user's change, of the report the select was drawn for (#418)
-  shiny::observeEvent(input$ard_report_pop_pick_by, {
+  report_pop_pick <- function(ev) {
     tg <- ard_target()
     shiny::req(has_study(), tg)
-    v <- .report_pick(input$ard_report_pop_pick_by, tg)
+    v <- .report_pick(ev, tg)
     if (is.null(v)) return()
     v <- if (length(v)) v[1L] else ""
     now <- report_population(rv$p, tg)
@@ -542,7 +587,11 @@
     if (length(made)) notify(sprintf(t("%s made (save to keep it)."), paste(made, collapse = ", ")))
     if (length(left)) notify(sprintf(t("%s left as it is: change it in the analysis data if it should follow the population."),
                                      paste(left, collapse = ", ")), "warning")
-  }, ignoreInit = TRUE)
+  }
+  shiny::observeEvent(input$ard_report_pop_pick_by, report_pop_pick(input$ard_report_pop_pick_by),
+                      ignoreInit = TRUE)
+  shiny::observeEvent(input$fig_report_pop_pick_by, report_pop_pick(input$fig_report_pop_pick_by),
+                      ignoreInit = TRUE)
   output$ard_adata <- shiny::renderUI({
     tg <- ard_target()
     shiny::req(has_study(), tg)

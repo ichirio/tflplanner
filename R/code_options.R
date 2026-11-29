@@ -3,7 +3,7 @@
 # path_ard, ...), and no `pkg::` for the packages it attaches.  tflspec
 # writes its part so with its options tflspec.paths and tflspec.attached;
 # tflplanner's own lines read the same options.  tflspec.study_setup: the
-# study's rounding is in programs/study_setup.R's part 2, so the ARD and
+# study's rounding is in programs/study_setup.R (generated), so the ARD and
 # report setups leave it out (tflspec#791).
 #
 # They are set only while a program is written or compared with its file
@@ -53,33 +53,27 @@
   stats::setNames(unname(lay), paste0("path_", names(lay)))
 }
 
-# The packages programs/study_setup.R attaches: its library() and
-# require() calls, wherever they are (in its part 1, its part 3, inside
-# suppressPackageStartupMessages()).  A study whose file is without
+# The packages the study's setup attaches: the library() and require()
+# calls of its files, in the order a program runs them (company_setup.R,
+# study_setup.R, study_user.R; a study made before #910, its one
+# study_setup.R), wherever they are (inside
+# suppressPackageStartupMessages()).  A study whose files are without
 # dplyr (made before it was in the company's setup code) keeps `dplyr::`.
+# tflspec reads them from the files' text (tfl_setup_values()).
 .study_setup_packages <- function(root) {
-  f <- file.path(root, .study_setup_path())
-  # a study not saved yet: the company's setup code its file starts with
-  ex <- tryCatch(if (file.exists(f)) parse(f, keep.source = FALSE, encoding = "UTF-8") else
-    parse(text = gsub("{STUDY_ID}", "STUDYID", setup_code(), fixed = TRUE),
-          keep.source = FALSE), error = function(e) NULL)
-  out <- character()
-  walk <- function(e) {
-    if (!is.call(e)) return(invisible())
-    fn <- e[[1L]]
-    nm <- if (is.name(fn)) as.character(fn) else
-      if (is.call(fn) && identical(fn[[1L]], as.name("::"))) as.character(fn[[3L]]) else ""
-    if (nm %in% c("library", "require")) {
-      m <- tryCatch(match.call(base::library, e), error = function(err) NULL)
-      pk <- m$package
-      if (is.name(pk) || (is.character(pk) && length(pk) == 1L)) {
-        out <<- c(out, as.character(pk))
-      }
-    }
-    for (a in as.list(e)[-1L]) walk(a)
-  }
-  for (e in ex) walk(e)
-  unique(out)
+  f <- .study_setup_run(root)
+  # a study not saved yet: the company's setup code it starts with
+  txt <- tryCatch(if (length(f)) .setup_file_text(f) else
+    list(gsub("{STUDY_ID}", "STUDYID", setup_code(), fixed = TRUE)),
+    error = function(e) NULL)
+  if (is.null(txt)) return(character())
+  tflspec::tfl_setup_values(txt)$attached
+}
+
+# the text of setup files, a file an element, in their order (read as
+# source() reads them when a program runs)
+.setup_file_text <- function(f) {
+  unname(lapply(f, readLines, warn = FALSE, encoding = "UTF-8"))
 }
 
 # `expr` as the study's programs have it: with the study's options (no
@@ -145,9 +139,4 @@
   e <- new.env(parent = parent)
   eval(parse(text = tflspec::tfl_helpers_code(), keep.source = FALSE), envir = e)
   e
-}
-
-# code without the blank lines it starts with
-.drop_leading_blank <- function(code) {
-  code[cumsum(nzchar(code)) > 0L]
 }

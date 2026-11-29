@@ -5,6 +5,7 @@
 # ARD (#602) and the stale-say window of the template card (#596).
 
 skip_on_cran()
+skip_if_quick()  # slow: not in the quick check of a PR into next (helper.R)
 
 # the program of a report, run in its own R from the study folder
 run_program <- function(s, id, dir = "tfl") {
@@ -23,7 +24,7 @@ count_in <- function(x, pattern) sum(lengths(regmatches(x, gregexpr(pattern, x, 
 
 sample_in_home <- function(env = parent.frame()) {
   home <- local_home(env)
-  list(home = home, s = suppressMessages(create_sample_study(run = FALSE, home = home)))
+  list(home = home, s = suppressMessages(sample_study_copy(home)))
 }
 
 # ---- #599: a table's Rework runs after normalize_ard() ---------------------
@@ -205,7 +206,8 @@ tpl_fig_study <- function(h, id = "F-9-1") {
   name <- "forest_hr"
   steps <- if (.tpl_own_data(tflspec::tfl_template_params(name))) .tpl_steps_from("ADTTE", saf, "PFS")
   o <- tflspec::tfl_output(id, "figure", label = name, common = list(population = "SAF"),
-                           template = list(name = name, args = list(param = "PFS", population = "SAF")),
+                           template = list(name = name, args = list(param = "PFS", population = "SAF",
+                                                                    group = "TRT01A")),
                            data = if (length(steps)) list(steps = steps))
   s$planner <- .spec_add_output(p, o, label = name, population = "SAF")
   suppressWarnings(suppressMessages(save_study(s, home = h$home)))

@@ -64,53 +64,11 @@
              stringsAsFactors = FALSE)
 }
 
-# A definition file tflplanner writes itself outside a save (the series
-# card's study.yml series_settings): `write(root)` writes it, and the record
-# then takes its new fingerprint, so the next save does not stop on it as a
-# change made outside tflplanner.  Only when every file was as recorded
-# before: a change made outside before it stays one (the save still stops,
-# and loading the files takes in this write too).  TRUE when recorded.
-.spec_own_write <- function(study, rel, write, home = tflplanner_home()) {
-  root <- study$path
-  id <- study$meta$study_id
-  st <- .read_state(id, home)
-  same <- !is.null(st$files) &&
-    all(.spec_diff(st$files, .spec_fingerprints(root))$status == "same")
-  write(root)
-  if (!same) return(invisible(FALSE))
-  f <- .state_file(id, home)
-  # (this session's own state stays its own: no merge on the next save)
-  seen <- .state_seen[[f]]
-  mine <- !is.null(seen) && identical(unname(tools::md5sum(f)), seen$md5)
-  .write_state(.study_from_state(st), home)
-  if (mine) .state_seen[[f]] <- list(md5 = unname(tools::md5sum(f)), planner = seen$planner)
-  invisible(TRUE)
-}
-
-# A planner's spec with the same write made to its text of the file `rel`
-# (a copy in a folder of its own): what the file says now, with the
-# planner's own unsaved changes to it kept
-.spec_text_apply <- function(p, rel, write) {
-  if (is.null(p$spec) || is.null(p$spec$text[[rel]])) return(p)
-  tmp <- tempfile("tflplanner-own")
-  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
-  f <- file.path(tmp, rel)
-  dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
-  writeLines(p$spec$text[[rel]], f, useBytes = TRUE)
-  write(tmp)
-  p$spec$text[[rel]] <- readLines(f, encoding = "UTF-8", warn = FALSE)
-  if (identical(rel, .study_file) && !is.null(p$spec$study)) {
-    y <- tryCatch(tflspec::tfl_read_study_spec(tmp)$study, error = function(e) NULL)
-    if (!is.null(y)) p$spec$study["study"] <- list(y)
-  }
-  p
-}
-
 # Which part of the study a file holds: books (the two workbooks, read
 # together), ard, lf, meta, or fig:<output_id>
 .spec_part_of <- function(file) {
   b <- basename(file)
-  # a file of the YAML spec (spec/*.yml, spec/outputs/, spec/patterns/):
+  # a file of the YAML spec (spec/*.yml, spec/outputs/):
   # the study is read whole
   yaml <- grepl("\\.ya?ml$", b) & b != .study_file &
     !grepl(paste0("(^|/)", .fig_design_dir, "/"), file)
@@ -128,11 +86,13 @@
 # planner and meta are what a part not read keeps).  Problems -- an error
 # or a warning of a reader -- are collected, not thrown: the result has
 # `problems` (file, sheet, row, message), and the parts with one are left
-# as `s` had them.
+# as `s` had them.  An error that is one of tflspec's old forms of the
+# SPEC (`tflspec_old_form`) also sets the attribute `old_form` (TRUE).
 .read_spec <- function(s, root, parts = c("books", "ard", "lf", "meta", "fig"),
                        books_needed = FALSE) {
   sp <- file.path(root, study_layout()[["spec"]])
   problems <- .spec_problems()
+  old_form <- FALSE
   p <- s$planner
   meta <- s$meta
   read <- function(file, expr) {
@@ -141,6 +101,7 @@
     out <- withCallingHandlers(
       tryCatch(expr, error = function(e) {
         errs <<- c(errs, conditionMessage(e))
+        if (inherits(e, "tflspec_old_form")) old_form <<- TRUE
         NULL
       }),
       warning = function(w) {
@@ -202,7 +163,18 @@
   s$planner <- p
   s$meta <- meta
   attr(s, "problems") <- problems
+  if (old_form) attr(s, "old_form") <- TRUE
   s
+}
+
+# The problems of an old form of the SPEC (`e`, tflspec's
+# `tflspec_old_form`) found in the study folder `root`: one row, its file
+# the place tflspec names (`e$where`, relative to the study folder)
+.old_form_problems <- function(e, root) {
+  w <- sub("^[A-Za-z_.]+\\(\\): ", "", as.character(e$where %||% .study_file)[1L])
+  r <- normalizePath(root, "/", mustWork = FALSE)
+  if (startsWith(w, paste0(r, "/"))) w <- substring(w, nchar(r) + 2L)
+  .spec_problems(w, conditionMessage(e))
 }
 
 # Problems as a table: file, sheet, row (from the message when it names
@@ -276,8 +248,16 @@
   changed <- diff$file[diff$status != "same"]
   if (!full && !length(changed)) {
     # (the files are what the state was saved as: the spec they hold, in
-    # step with the state's view)
-    s <- .spec_attach(s)
+    # step with the state's view.  One of an old form, which this tflspec
+    # no longer reads, is said as files that do not read are: the study
+    # open as last saved, and no save until they are changed)
+    a <- tryCatch(.spec_attach(s), tflspec_old_form = function(e) e)
+    if (inherits(a, "tflspec_old_form")) {
+      s$spec <- list(status = "invalid", files = diff, problems = .old_form_problems(a, s$path),
+                     old_form = TRUE)
+      return(s)
+    }
+    s <- a
     s$spec <- list(status = "same", files = diff)
     return(s)
   }
@@ -292,7 +272,8 @@
   problems <- attr(r, "problems")
   attr(r, "problems") <- NULL
   if (.has_errors(problems)) {
-    s$spec <- list(status = "invalid", files = diff, problems = problems)
+    s$spec <- list(status = "invalid", files = diff, problems = problems,
+                   old_form = isTRUE(attr(r, "old_form")))
     return(s)
   }
   # (compared with the saved study as its files say it: the YAML's own way
@@ -728,12 +709,16 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
   # a file of the YAML spec in its place (a folder or zip exported)
   if (identical(rel, .study_file) || grepl(paste0("(^|/)", .study_file, "$"), rel) &&
       !grepl("(^|/)spec/", rel)) return(.study_file)
-  m <- regmatches(rel, regexpr(paste0(sp, "/(outputs|patterns)/.+$|", sp, "/[^/]+$"), rel))
+  # (and an old figure design, spec/figures/<id>.yml, by its place: a design
+  # need not have layers or a template, and one with only `content` would
+  # read as spec/defaults.yml)
+  fd <- paste0(sp, "/", .fig_design_dir, "/")
+  m <- regmatches(rel, regexpr(paste0(sp, "/(outputs|patterns)/.+$|", fd, "[^/]+$|",
+                                      sp, "/[^/]+$"), rel))
   if (length(m) && !grepl("_not_converted", m)) {
     # (not spec/codelists.yml: a code list is a report's or a layer's)
     if (identical(m, file.path(sp, "codelists.yml"))) return(NA_character_)
-    # (an old figure design, spec/figures/<id>.yml)
-    if (startsWith(m, file.path(sp, .fig_design_dir))) return("(old)")
+    if (startsWith(m, fd)) return("(old)")
     return(m)
   }
   # one file on its own: by what it holds
@@ -947,14 +932,14 @@ restore_spec_backup <- function(study, backup, parts = NULL,
 # An imported study.yml over the study's own: the incoming one, but the
 # study's own ID and fields (and when it was made) kept
 .import_study_yml <- function(from, to) {
-  rd <- function(f) yaml::read_yaml(f, handlers = list(
-    r = function(x) structure(x, tag = "!r"),
-    `bool#yes` = function(x) x, `bool#no` = function(x) x))
-  inc <- rd(from)
-  own <- rd(to)
-  for (k in c(.study_fields, "created", "updated", "tflplanner")) inc[[k]] <- own[[k]]
-  inc <- inc[!vapply(inc, is.null, NA)]
-  writeLines(yaml::as.yaml(inc, handlers = list(logical = yaml::verbatim_logical)), to,
-             useBytes = TRUE)
-  invisible(to)
+  # (the incoming file's lines as they are -- its tags and comments -- with
+  # the study's own fields' lines in place of its)
+  inc <- .study_yml_lines(from)
+  own <- .study_yml_lines(to)
+  for (k in c(.study_fields, "created", "updated", "tflplanner")) {
+    r <- .yml_key_range(own, k)
+    inc <- if (length(r)) .yml_replace(inc, .yml_key_range(inc, k), own[r]) else
+      .yml_set_key(inc, k, NULL)
+  }
+  .study_yml_write(inc, to)
 }

@@ -70,7 +70,10 @@ report_types <- function() c("table", "listing", "figure")
 #' is replaced, the others are kept (rows with no `under` column keep the
 #' `under` the report's values have).  A code list is a report's (tflspec:
 #' every row names its report); to use one in several reports, copy it
-#' ([import_codelist()], `standard_codelists()`).
+#' ([import_codelist()], `standard_codelists()`).  A report's list that is
+#' one of the study's lists (`{list: SEX}` in its file; the sheet's `list`
+#' cell) has the study's rows, which are read only: `set_codelist()` stops
+#' on rows of such a variable.
 #'
 #' @param path An `.xlsx` or `.csv` file.
 #' @param x A `tflplanner`.
@@ -130,6 +133,15 @@ set_codelist <- function(x, output_id, rows) {
   rows <- rows[.codelist_cols]
   rows[] <- lapply(rows, as.character)
   old <- sheet_rows(x, "codelists", output_id)
+  # (a variable whose list is one of the study's -- its `list` cell -- has
+  # the study's rows, read only: R/codelist_refs.R)
+  refs <- intersect(.cl_ref_vars(old), rows$variable)
+  if (length(refs)) {
+    stop("The code list of ", paste(refs, collapse = ", "), " in ", output_id,
+         " is one of the study's lists (its `list` cell): its rows are the study's, read only. ",
+         "Change the study's list (spec/defaults.yml `codelists:`), or the report's file.",
+         call. = FALSE)
+  }
   key <- function(d) paste(d$variable, d$value, sep = "\r")
   # rows that do not say `under` (a file of variable, value, label and
   # order): each value's `under` as the report has it
@@ -151,18 +163,19 @@ set_codelist <- function(x, output_id, rows) {
 
 # The study's settings no workbook sheet holds: written into study.yml's
 # `settings:` by the app itself (.spec_bridge()) -- `treatment`, the
-# treatment variable a template's by / group reads (settings.treatment),
+# treatment variable the planner suggests (grey) for a template's by / group
+# (settings.treatment; a report writes its own by),
 # `sd_missing`, what a Mean (SD) cell prints for a group with no SD
-# (settings.sd_missing), and `adam_levels`, whether study$adam gets the
-# study's code lists' levels (settings.adam_levels: codelists, the default,
-# or none; canon 32449ac)
-.study_own_settings <- c("treatment", "sd_missing", "adam_levels")
+# (settings.sd_missing), and the ADaM levels (#742): `adam_levels`, the
+# source whose levels study$adam gets (define_xml or define_spec; not set:
+# none), `adam_levels_file`, the file it was read from, and
+# `adam_levels_applied`, when (R/adam_levels.R)
+.study_own_settings <- c("treatment", "sd_missing", "adam_levels",
+                         "adam_levels_file", "adam_levels_applied")
 
-# The study's ADaM levels: "codelists" (not set) or "none"
-.study_adam_levels <- function(p) {
-  v <- .study_setting(p, "adam_levels")
-  if (identical(v, "none")) "none" else "codelists"
-}
+# Of those, the ones only the app reads (tflspec's study keys have
+# adam_levels alone): left out of what tflspec reviews
+.study_app_only_settings <- setdiff(.study_own_settings, "adam_levels")
 
 # Of those, the ones for which "" is a value (sd_missing: "" prints the
 # mean alone); for the others blank is not set.  NA is not set for all.

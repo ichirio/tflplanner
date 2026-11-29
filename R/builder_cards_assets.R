@@ -57,6 +57,9 @@
 /* the template card's Revert (one line, its text is the width it needs) */
 button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
 .rp-field { margin-bottom: .35rem; min-width: 0; }
+.rp-field-head { display: flex; align-items: center; gap: .3rem; }
+.rp-field-head > .rp-field-label { flex: 1 1 auto; min-width: 0; }
+.rp-field-switches { display: flex; align-items: center; gap: .2rem; flex-shrink: 0; margin-bottom: .1rem; }
 .rp-field-label { font-size: 12.5px; margin-bottom: .1rem; display: flex; align-items: center;
   gap: .25rem; flex-wrap: wrap; }
 .rp-field-label .rp-req { color: #dc3545; font-weight: 600; }
@@ -66,7 +69,12 @@ button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
 .rp-field-row > .rp-form-input { flex: 1 1 auto; min-width: 0; }
 .rp-field-row > .rp-r-input { flex: 1 1 auto; min-width: 0; display: none; }
 .rp-field.rp-field-r > .rp-field-row > .rp-form-input { display: none; }
-.rp-field.rp-field-r > .rp-field-row > .rp-r-input { display: block; }
+/* the R switch on: its R box tinted (the standards' blue), told from the
+   field's own control -- a call's field is R text too -- and the note a
+   switch gives when a value cannot move across (R/field_ui.R .r_carry()) */
+.rp-field.rp-field-r > .rp-field-row > .rp-r-input { display: block; background: #eef6ff;
+  border-color: #cfe2ff; }
+.rp-r-note { font-size: 12px; color: #6b7280; margin-top: .1rem; }
 .rp-r-toggle { margin: 0; cursor: pointer; font-size: 11px; font-family: Consolas, 'Courier New', monospace;
   color: #9ca3af; border: 1px solid #e5e7eb; border-radius: .25rem; padding: 0 .3rem; line-height: 1.5; }
 .rp-r-toggle input { display: none; }
@@ -93,14 +101,17 @@ button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
 .rp-map-switch input { display: none; }
 .rp-map-switch .rp-map-val-lab, .rp-map-row.rp-map-val .rp-map-switch .rp-map-col-lab { display: none; }
 .rp-map-row.rp-map-val .rp-map-switch .rp-map-val-lab { display: inline; }
+/* a table in a narrow card: its first column (a name, a column) keeps a
+   width to read and type in, and the table scrolls rather than squeezing it */
+.rp-tbl { overflow-x: auto; }
 .rp-tbl-table { margin-bottom: .1rem; font-size: 13px; }
+.rp-tbl-table td.rp-tbl-td:first-child { min-width: 7rem; }
 .rp-tbl-table th { font-size: 11.5px; font-weight: 600; color: #4b5563; padding: .1rem .25rem; }
 .rp-tbl-table td { padding: .1rem .25rem; vertical-align: top; }
 .rp-tbl-table td.rp-tbl-tools, .rp-tbl-table th.rp-tbl-tools { width: 1%; white-space: nowrap; }
 .rp-tbl-tools .btn { padding: 0 .2rem; text-decoration: none; color: #6b7280; }
 .rp-tbl-k-r .rp-tbl-cell { font-family: Consolas, 'Courier New', monospace; }
-.rp-tbl-list { resize: vertical; min-height: 2.2em; }
-.rp-tbl-add { margin-top: .15rem; font-size: 12px; padding: 0 .3rem; color: #6b7280; }
+.rp-tbl-td .selectize-control.rp-tbl-multi { min-width: 9rem; }
 .rp-tbl-ro td { color: #6b7280; background: var(--bs-tertiary-bg, #f6f7f9); }
 .rp-tbl-table td.rp-tbl-none { color: #9ca3af; font-size: 12.5px; }
 .rp-tbl-addrow { padding: 0; font-size: 12.5px; text-decoration: none; }
@@ -113,6 +124,8 @@ button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
 /* a field of several values (its chips wrap: a box taller than a text's)
    on a row of its own, the others side by side under it */
 .rp-group-row > .rp-group-cell:has(> .rp-field-list) { flex-basis: 100%; }
+/* ... and a call typed as its R (rtf_border(...)): the whole row to read it */
+.rp-group-row > .rp-group-cell:has(> .rp-field-call) { flex-basis: 100%; }
 .rp-more { margin-top: .3rem; }
 .rp-more-toggle { border: 0; background: none; padding: 0; font-size: 12.5px; color: #6b7280; }
 .rp-more-arrow { display: inline-block; transition: transform .15s; }
@@ -136,10 +149,178 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
 .rp-add-item .shiny-input-container { flex: 1 1 auto; margin-bottom: 0; }
 "
 
+# The R switch's rule (R/field_ui.R .r_carry()), the page's half: a
+# control's value as R text (toR) and R text back as the control's value
+# (fromR: {ok, value}; ok false where the control cannot hold it).  Pure
+# functions, window.rpCarry -- tests/testthat/test-r-switch.R runs them.
+.r_carry_js <- r"---(
+(function() {
+  var numRe = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?L?$/;
+  // a string literal's text ("a", 'b'); null: not one
+  function str(t) {
+    t = String(t).trim();
+    var m = /^("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')$/.exec(t);
+    if (!m) return null;
+    var s = m[1].slice(1, -1);
+    if (m[1].charAt(0) === "'") s = s.replace(/\\'/g, "'").replace(/"/g, '\\"');
+    try { return JSON.parse('"' + s + '"'); } catch (e) { return null; }
+  }
+  // one literal -- a string, TRUE / FALSE, a number -- as its text; null: not one
+  function lit(t) {
+    t = String(t).trim();
+    if (t === 'TRUE' || t === 'FALSE') return t;
+    if (numRe.test(t)) return t.replace(/L$/, '');
+    return str(t);
+  }
+  // one literal or c() of them: their texts; null: not so
+  function vec(t) {
+    t = String(t).trim();
+    var one = lit(t);
+    if (one !== null) return [one];
+    var m = /^c\(([\s\S]*)\)$/.exec(t);
+    if (!m) return null;
+    var body = m[1], parts = [], cur = '', q = null;
+    for (var i = 0; i < body.length; i++) {
+      var ch = body.charAt(i);
+      if (q) {
+        cur += ch;
+        if (ch === '\\') cur += body.charAt(++i); else if (ch === q) q = null;
+      } else if (ch === '"' || ch === "'") { q = ch; cur += ch; }
+      else if (ch === ',') { parts.push(cur); cur = ''; }
+      else cur += ch;
+    }
+    if (q) return null;
+    if (cur.trim().length || parts.length) parts.push(cur);
+    var out = [];
+    for (var j = 0; j < parts.length; j++) {
+      var v = lit(parts[j]);
+      if (v === null) return null;
+      out.push(v);
+    }
+    return out;
+  }
+  // a value as an R literal: TRUE / FALSE and (num) a number bare, else a string
+  function quote(x, num) {
+    x = String(x);
+    if (x === 'TRUE' || x === 'FALSE') return x;
+    if (num && numRe.test(x)) return x;
+    return JSON.stringify(x);
+  }
+  // a call the field holds: fn(name = value, ...) with fn one of `fns`,
+  // each value a literal (a string, a number, TRUE, FALSE, NA) or a call
+  // of `inner` whose values are literals -- the grammar R's
+  // .call_from_r() reads as the call (R/builder_cards.R)
+  function callOk(t, fns, inner) {
+    var p = 0;
+    function ws() { while (p < t.length && /\s/.test(t.charAt(p))) p++; }
+    function ident() {
+      var m = /^[A-Za-z.][\w.]*/.exec(t.slice(p));
+      if (!m) return null;
+      p += m[0].length;
+      return m[0];
+    }
+    function value(allowed) {
+      ws();
+      var at = p;
+      if (call(allowed, [])) return true;
+      p = at;
+      var m = /^("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|(?:TRUE|FALSE|NA)(?![\w.])|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?L?)/.exec(t.slice(p));
+      if (!m) return false;
+      p += m[0].length;
+      return true;
+    }
+    function call(allowed, args) {
+      ws();
+      var id = ident();
+      if (!id) return false;
+      if (t.substr(p, 2) === '::') { p += 2; id = ident(); if (!id) return false; }
+      if (allowed.indexOf(id) < 0) return false;
+      ws();
+      if (t.charAt(p) !== '(') return false;
+      p++;
+      ws();
+      if (t.charAt(p) === ')') { p++; return true; }
+      var seen = {};
+      for (;;) {
+        ws();
+        var nm = ident();
+        if (!nm || seen[nm]) return false;
+        seen[nm] = true;
+        ws();
+        if (t.charAt(p) !== '=' || t.charAt(p + 1) === '=') return false;
+        p++;
+        if (!value(args)) return false;
+        ws();
+        if (t.charAt(p) === ',') { p++; continue; }
+        if (t.charAt(p) === ')') { p++; return true; }
+        return false;
+      }
+    }
+    t = String(t).trim();
+    var ok = call(fns, inner || []);
+    ws();
+    return ok && p === t.length;
+  }
+  // the control's value (a text; a select of several: its values; a
+  // check: whether ticked) as R text; '' for none
+  function toR(carry, v, num) {
+    if (carry === 'check') return v === true ? 'TRUE' : '';
+    if (Array.isArray(v)) v = v.filter(function(x) { return String(x).length > 0; });
+    else v = (v === null || v === undefined) ? '' : String(v);
+    if (carry === 'many') {
+      if (!Array.isArray(v)) v = v.length ? [v] : [];
+      if (!v.length) return '';
+      if (v.length === 1) return quote(v[0], num);
+      return 'c(' + v.map(function(x) { return quote(x, num); }).join(', ') + ')';
+    }
+    if (Array.isArray(v)) v = v.length ? String(v[0]) : '';
+    if (!v.trim().length) return '';
+    if (carry === 'rtext' || carry === 'number') return v.trim();
+    if (carry === 'text') return JSON.stringify(v);
+    if (carry === 'one') return quote(v, num);
+    return '';
+  }
+  // R text back as the control's value: a text; a select's values (an
+  // array); a check's true / false.  ok false: the control cannot hold it
+  // (a call field: only a call callOk() reads, `fns` and `inner`)
+  function fromR(carry, t, fns, inner) {
+    t = String(t).trim();
+    var no = {ok: false};
+    if (carry === 'rtext') {
+      if (fns && fns.length && !callOk(t, fns, inner)) return no;
+      return {ok: true, value: t};
+    }
+    if (carry === 'check') {
+      if (t === 'TRUE' || t === 'T') return {ok: true, value: true};
+      if (t === 'FALSE' || t === 'F') return {ok: true, value: false};
+      return no;
+    }
+    if (carry === 'number') return numRe.test(t) ? {ok: true, value: t.replace(/L$/, '')} : no;
+    if (carry === 'text') {
+      var s = str(t);
+      return s === null ? no : {ok: true, value: s};
+    }
+    if (carry === 'one') {
+      var o = lit(t);
+      return o === null ? no : {ok: true, value: [o]};
+    }
+    if (carry === 'many') {
+      var vs = vec(t);
+      return vs === null ? no : {ok: true, value: vs};
+    }
+    return no;
+  }
+  // does the field hold this R?  The one test for the switch turned off
+  // and for a text typed in the field
+  function holds(carry, t, fns, inner) { return fromR(carry, t, fns, inner).ok; }
+  window.rpCarry = {toR: toR, fromR: fromR, holds: holds};
+})();
+)---"
+
 # the cards' behaviour: open / close remembered in this browser, the R
 # and the column / value switches, the folded arguments' search and
 # promotion, Code line <-> card, Enter adds an item
-.builder_cards_js <- "
+.builder_cards_js <- paste0(.r_carry_js, "
 (function() {
   function store(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
   function read(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
@@ -193,8 +374,104 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
   $(document).on('change', '.rp-card-switch input', function() {
     $(this).closest('.rp-card').toggleClass('rp-card-off', !this.checked);
   });
+  // the R switch turned: the value moves across (R/field_ui.R .r_carry(),
+  // the field's data-carry) -- into the R box when it turns on, back into
+  // the control when it turns off, the side it left emptied; a value that
+  // cannot move stays where it is and the field says so (R the control
+  // cannot show: the switch stays on)
+  function ctlValue(el, carry) {
+    if (carry === 'check') return el.checked;
+    return el.selectize ? el.selectize.getValue() : $(el).val();
+  }
+  function ctlSet(el, carry, v) {
+    if (carry === 'check') {
+      el.checked = v === true;
+    } else if (el.selectize) {
+      var vs = Array.isArray(v) ? v : (v === '' ? [] : [v]);
+      vs.forEach(function(x) { if (!el.selectize.options[x]) el.selectize.addOption({value: x, label: x}); });
+      if (!vs.length) el.selectize.clear(); else el.selectize.setValue(el.multiple ? vs : vs[0]);
+      return true;
+    } else if (el.tagName === 'SELECT') {
+      var x = Array.isArray(v) ? (v.length ? v[0] : '') : v;
+      if (x !== '' && !$(el).find('option').filter(function() { return this.value === x; }).length) return false;
+      $(el).val(x);
+    } else {
+      el.value = Array.isArray(v) ? (v.length ? v[0] : '') : v;
+    }
+    $(el).trigger('input').trigger('change');
+    return true;
+  }
   $(document).on('change', '.rp-isr', function() {
-    $(this).closest('.rp-field').toggleClass('rp-field-r', this.checked);
+    var sw = $(this), f = sw.closest('.rp-field'), lab = sw.closest('.rp-r-toggle');
+    if (sw.data('rpBack')) { sw.removeData('rpBack'); f.toggleClass('rp-field-r', this.checked); return; }
+    var fid = f.attr('data-field'), carry = f.attr('data-carry') || '';
+    var fns = (f.attr('data-r-fns') || '').split(' ').filter(Boolean);
+    var inner = (f.attr('data-r-inner') || '').split(' ').filter(Boolean);
+    var num = f.attr('data-r-num') === '1';
+    var el = document.getElementById(fid), r = document.getElementById(fid + '__r');
+    var note = '', kind = '';
+    if (this.checked) {
+      var txt = (el && carry) ? window.rpCarry.toR(carry, ctlValue(el, carry), num) : '';
+      if (r && txt.length && !r.value.trim().length) {
+        r.value = txt;
+        $(r).trigger('input').trigger('change');
+        ctlSet(el, carry, carry === 'check' ? false : '');
+      } else if (!carry) {
+        note = lab.attr('data-note-field') || '';
+        kind = 'field';
+      }
+    } else if (r && r.value.trim().length) {
+      var back = (el && carry) ? window.rpCarry.fromR(carry, r.value, fns, inner) : {ok: false};
+      if (back.ok && ctlSet(el, carry, back.value)) {
+        r.value = '';
+        $(r).trigger('input').trigger('change');
+      } else {
+        this.checked = true;
+        sw.data('rpBack', true).trigger('change');
+        note = lab.attr('data-note-kept') || '';
+        kind = 'kept';
+      }
+    }
+    f.toggleClass('rp-field-r', this.checked);
+    rNote(f, note, kind);
+  });
+  // a field's note on its R switch (kind: kept, moved, field); none: gone
+  function rNote(f, note, kind) {
+    f.children('.rp-r-note').remove();
+    if (note) {
+      f.children('.rp-field-row').after(
+        $('<div class=\"rp-field-hint rp-r-note\"></div>').attr('data-kind', kind).text(note));
+    }
+  }
+  function rAttrs(f) {
+    var sp = function(k) { return (f.attr(k) || '').split(' ').filter(Boolean); };
+    return {carry: f.attr('data-carry') || '', fns: sp('data-r-fns'), inner: sp('data-r-inner')};
+  }
+  // the R box typed in: its note said again -- R the field could not hold
+  // and now can (or none), R typed where the field's value was kept
+  $(document).on('input change', '.rp-r-input', function() {
+    var f = $(this).closest('.rp-field'), n = f.children('.rp-r-note');
+    if (!n.length) return;
+    var a = rAttrs(f), v = String(this.value || '').trim();
+    var kind = n.attr('data-kind');
+    if ((kind === 'kept' || kind === 'moved') &&
+        (!v.length || window.rpCarry.holds(a.carry, v, a.fns, a.inner))) n.remove();
+    if (kind === 'field' && v.length) n.remove();
+  });
+  // a text typed in the field with its switch off: R the field cannot hold
+  // (the same test as the switch's) goes to the R box, the switch on
+  $(document).on('change', '.rp-field[data-carry=rtext] > .rp-field-row > .rp-form-input input[type=text]', function() {
+    var f = $(this).closest('.rp-field'), a = rAttrs(f);
+    var sw = f.find('.rp-isr').first(), r = document.getElementById(f.attr('data-field') + '__r');
+    if (!sw.length || sw.prop('checked') || !r || this.id !== f.attr('data-field')) return;
+    var v = String(this.value || '').trim();
+    if (!v.length || window.rpCarry.holds(a.carry, v, a.fns, a.inner)) return;
+    r.value = v;
+    this.value = '';
+    $(r).trigger('input').trigger('change');
+    $(this).trigger('input');
+    sw.prop('checked', true).data('rpBack', true).trigger('change');
+    rNote(f, sw.closest('.rp-r-toggle').attr('data-note-moved') || '', 'moved');
   });
   $(document).on('change', '.rp-isval', function() {
     $(this).closest('.rp-map-row').toggleClass('rp-map-val', this.checked);
@@ -202,21 +479,39 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
   // a table field (R/arg_defs_table.R): the whole table one input, its
   // state as JSON -- the shape, the columns, their kinds and the rows'
   // cells (the fixed rows on top are not in it)
+  // (a list cell, a select of several: its values one a line, in order;
+  // the control selectize puts beside it has its class too, so only the
+  // input, the select and the textarea are cells)
   function tblValue(el) {
     var rows = [];
     $(el).find('tbody.rp-tbl-body > tr.rp-tbl-row').each(function() {
       var r = [];
-      $(this).find('.rp-tbl-cell').each(function() { r.push(String($(this).val() || '')); });
+      $(this).find('input.rp-tbl-cell, select.rp-tbl-cell, textarea.rp-tbl-cell').each(function() {
+        var v = this.selectize ? this.selectize.getValue() : $(this).val();
+        if (Array.isArray(v)) v = v.join(String.fromCharCode(10));
+        r.push(String(v || ''));
+      });
       rows.push(r);
     });
     var parse = function(k) { try { return JSON.parse(el.getAttribute(k) || '[]'); } catch (e) { return []; } };
     return JSON.stringify({shape: el.getAttribute('data-shape'), cols: parse('data-cols'),
                            kinds: parse('data-kinds'), rows: rows});
   }
+  // a list cell made a selectize: several values in order, the choices
+  // offered, another typed (a comma kept in it: group2, group3)
+  function tblMulti(scope) {
+    if (!$.fn.selectize) return;
+    $(scope).find('select.rp-tbl-multi').not('.selectized').each(function() {
+      var plugins = ['remove_button'];
+      if ($.fn.sortable) plugins.push('drag_drop');
+      $(this).selectize({create: true, persist: false, delimiter: String.fromCharCode(1),
+                         plugins: plugins, placeholder: this.getAttribute('data-placeholder') || ''});
+    });
+  }
   if (window.Shiny && Shiny.InputBinding) {
     var tblBinding = new Shiny.InputBinding();
     $.extend(tblBinding, {
-      find: function(scope) { return $(scope).find('.rp-tbl'); },
+      find: function(scope) { var els = $(scope).find('.rp-tbl'); tblMulti(els); return els; },
       getValue: function(el) { return tblValue(el); },
       subscribe: function(el, cb) {
         $(el).on('input.rpTbl change.rpTbl rp-tbl-change.rpTbl', function() { cb(true); });
@@ -232,7 +527,8 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
     var body = box.find('tbody.rp-tbl-body').first();
     body.children('tr.rp-tbl-empty').remove();
     body.append(document.importNode(tpl.content, true));
-    body.children('tr').last().find('.rp-tbl-cell').first().trigger('focus');
+    tblMulti(body.children('tr').last());
+    body.children('tr').last().find('input.rp-tbl-cell, select.rp-tbl-cell').first().trigger('focus');
     box.trigger('rp-tbl-change');
   });
   // an optional column's button (\"params, analysis_id?\"): its cell in every
@@ -251,6 +547,7 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
     box.find('tbody.rp-tbl-fixed > tr').each(function() {
       $(this).children('td.rp-tbl-tools').before('<td class=\"rp-tbl-td\"></td>');
     });
+    tblMulti(box.find('tbody.rp-tbl-body'));
     var rtpl = box.children('template.rp-tbl-tpl')[0];
     if (rtpl) $(rtpl.content).find('tr').children('td.rp-tbl-tools').before(cell());
     var add = function(k, v) {
@@ -293,16 +590,6 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
       if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue('tpl_tbl_left', box.id, {priority: 'event'});
     }, 400);
   });
-  // a list cell's Add a value: the choice one more line
-  $(document).on('change', '.rp-tbl-add', function() {
-    var v = $(this).val();
-    if (!v) return;
-    var ta = $(this).siblings('textarea.rp-tbl-list');
-    var old = String(ta.val() || '').replace(/\\s+$/, '');
-    ta.val(old.length ? old + String.fromCharCode(10) + v : v);
-    $(this).val('');
-    ta.trigger('input');
-  });
   $(document).on('click', '.rp-more-toggle', function() {
     $(this).closest('.rp-more').toggleClass('rp-open');
   });
@@ -323,8 +610,11 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
   // those it does not (below, folded).  A value given below moves its
   // field up when the field is left; a field above emptied moves down --
   // each in the function's order (the upper group's data-formals), as the
-  // next drawing puts them
+  // next drawing puts them.  A field the server keeps above (data-keep-up:
+  // required, key, the ARD's -- spec_card_fields()) stays there; a field
+  // switched to R is being written, not emptied
   function fieldHas(f) {
+    if (f.find('.rp-isr').is(':checked')) return true;
     var has = false;
     f.find('input, select, textarea').each(function() {
       if ($(this).hasClass('rp-isr') || this.type === 'search') return;
@@ -346,10 +636,16 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
     var head = box.children('.rp-more-search, .rp-group-label').last();
     if (after) after.after(el); else if (wrap) box.prepend(el); else head.length ? head.after(el) : box.prepend(el);
   }
+  // (a press on the field's own R or (none) switch -- a label, it takes no
+  // focus -- blurs the field before the switch turns: that is not leaving it)
+  var downIn = null;
+  $(document).on('mousedown', function(e) { downIn = e.target; });
+  $(document).on('mouseup', function() { setTimeout(function() { downIn = null; }, 0); });
   $(document).on('focusout', '.rp-plan-args .rp-field', function() {
     var f = $(this);
     setTimeout(function() {
       if (f[0].contains(document.activeElement)) return;
+      if (downIn && f[0].contains(downIn)) return;
       var card = f.closest('.rp-plan-args');
       // (a card with groups: the field stays in its own group, above or in the fold)
       var grp = f.closest('[data-group]').attr('data-group');
@@ -363,7 +659,7 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
       var has = fieldHas(f);
       if (below && has) {
         placeField(f, up, true, order);
-      } else if (!below && !has) {
+      } else if (!below && !has && f.attr('data-keep-up') !== '1') {
         var cell = f.parent('.rp-group-cell');
         placeField(f, low, false, order);
         if (cell.length && !cell.children().length) cell.remove();
@@ -476,4 +772,4 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
     }, 50);
   });
 })();
-"
+")

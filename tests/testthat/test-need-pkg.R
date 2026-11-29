@@ -112,7 +112,8 @@ test_that("the analysis form: a function needing a missing package is marked, ch
   suppressWarnings(shiny::testServer(server_for("NP"), {
     rv <- session$userData$rv
     session$setInputs(nav = "make", step = "ard", target = "T1")
-    session$setInputs(hot_ard_analyses_select = list(select = list(r = 2L)))
+    # (CONT: after BIGN and STACK -- the study's header prints N)
+    session$setInputs(hot_ard_analyses_select = list(select = list(r = 3L)))
     st_env <- session$userData$st_env
     id <- function(x) paste0("st", st_env$n, "_", x)
     session$setInputs(ard_fn_opened = 1)
@@ -182,11 +183,11 @@ test_that("run_study(), run_batch() and preview_code() check the reports' packag
   expect_error(preview_code(s, "F1"), "install.packages(\"ggsurvfit\")", fixed = TRUE,
                class = "tflplanner_need_pkg")
   # the official run: said before the run starts (no batch folder made)
-  dir.create(file.path(s$path, "programs", "tfl"), recursive = TRUE, showWarnings = FALSE)
-  if (!file.exists(f <- file.path(s$path, "programs", "tfl", "autoexec_report.R"))) {
+  dir.create(file.path(s$path, "programs"), recursive = TRUE, showWarnings = FALSE)
+  if (!file.exists(f <- file.path(s$path, "programs", .autoexec_all_file))) {
     writeLines("", f)
   }
-  expect_error(run_batch(s, "tfl", only = "F1"), "The report F1",
+  expect_error(run_batch(s, c("ard", "tfl"), only = "F1"), "The report F1",
                class = "tflplanner_need_pkg")
   expect_length(list_batches(s)$batch, 0L)
 })

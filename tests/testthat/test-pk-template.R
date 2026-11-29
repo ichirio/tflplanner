@@ -10,7 +10,7 @@ run_saved_program <- function(s, id, dir = "tfl") {
 test_that("a pk_conc report's program makes its records and runs: the subjects on top, the ARD summary under them", {
   skip_on_cran()
   home <- local_home()
-  s <- suppressMessages(create_sample_study(run = FALSE, home = home))
+  s <- suppressMessages(sample_study_copy(home))
   # a small fictional ADPC: 12 safety-set subjects at 4 nominal times
   set.seed(1)
   adsl <- readRDS(file.path(s$path, "data/adam/adsl.rds"))
@@ -25,7 +25,7 @@ test_that("a pk_conc report's program makes its records and runs: the subjects o
   p$ard$datasets <- rbind(p$ard$datasets, data.frame(dataset = "ADPC", level = "ADaM",
                                                      path = "data/adam/adpc.rds", derive = NA_character_))
   o <- tflspec::tfl_output("X-PK", "table", label = "pk", common = list(population = "SAF"),
-                           template = list(name = "pk_conc", args = list(population = "SAF")))
+                           template = list(name = "pk_conc", args = list(population = "SAF", by = c("PARAM", "TRT01A"))))
   s$planner <- .spec_add_output(p, o, label = "pk", population = "SAF")
   s <- suppressWarnings(suppressMessages(save_study(s, home = home)))
   prog <- readLines(file.path(s$path, "programs", "tfl", "X-PK.R"), warn = FALSE)

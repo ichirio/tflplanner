@@ -11,7 +11,7 @@ fig_ard_study <- function(env = parent.frame()) {
   home <- withr_tempdir(env)
   withr::local_options(tflplanner.home = home, .local_envir = env)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
-  suppressMessages(create_sample_study(run = FALSE))
+  suppressMessages(sample_study_copy())
 }
 
 test_that("a figure's ARD source: own, a table's, none; nothing else", {
@@ -47,7 +47,7 @@ test_that("the sample's F-14-2-3 reads T-14-2-2's ARD in its data section", {
   i_ard <- which(code == "ard <- readRDS(file.path(path_ard, \"ard.rds\")) |>")
   # (the ADaM data is read once, in the study's setup: the data section
   # derives its set from the `adtte` that is there)
-  i_adam <- grep("^adtte_ttskin <- adtte", code)[1L]
+  i_adam <- grep("^adtte_sub <- adtte", code)[1L]
   expect_length(i_ard, 1L)
   expect_false(any(grepl("^adtte <- readRDS", code)))
   expect_true(i_data < i_ard && i_ard < i_adam)
@@ -95,6 +95,23 @@ test_that("the checks: no source, not made yet, then each piece against the rows
   pr <- .fig_ard_problems(s, "F-14-2-3")
   expect_identical(pr$severity, "error")
   expect_match(pr$problem, "no TRT01A = Nobody")
+  # a drawing made before the figure had its own ARD: its checks are read
+  # from the figure now (#873)
+  r0 <- list(problems = .fig_ard_problems(s0, "F-14-2-3")[c("part", "field", "problem")],
+             ard_problems = .fig_ard_problems(s0, "F-14-2-3"), ard_rows = NULL)
+  expect_match(r0$problems$problem, "has none: choose it in step 2")
+  d3 <- fig_design(s$planner, "F-14-2-3")
+  s3 <- s
+  s3$planner <- set_fig_ard_source(s$planner, "F-14-2-3", "own")
+  now <- .fig_problems_now(r0, s3, "F-14-2-3", d3, ard = NULL)
+  expect_false(any(grepl("has none", now$problem)))
+  # (its own ARD is read now: what that has to say, not "none")
+  expect_match(paste(now$problem, collapse = " "), "has no analysis|not made yet")
+  # the drawing's own problems stay
+  r1 <- r0
+  r1$problems <- rbind(data.frame(part = "layers[1] point", field = "x", problem = "no such column"),
+                       r0$problems)
+  expect_true("no such column" %in% .fig_problems_now(r1, s3, "F-14-2-3", d3)$problem)
   # the study's spec check names them too
   ck <- .check_fig_ards(s, "F-14-2-3")
   expect_match(ck$message, "F-14-2-3: no TRT01A = Nobody")
@@ -272,17 +289,6 @@ test_that("set_fig_own_analyses() writes a design's analyses to the figure's ARD
   expect_error(set_fig_own_analyses(p, "F-FOR", list()), "two data frames")
 })
 
-test_that("a template's population flag is the study's analysis set", {
-  p <- new_planner()
-  p$ard$populations <- .normalize_ard_sheet(data.frame(
-    population_id = c("SAF", "ITT"), dataset = "ADSL",
-    where = c("SAFFL == \"Y\"", "ITTFL == \"Y\"")), "populations")
-  expect_identical(.population_of_flag(p, "SAFFL"), "SAF")
-  expect_identical(.population_of_flag(p, "ITT"), "ITT")
-  expect_identical(.population_of_flag(p, "FASFL"), NA_character_)
-  expect_identical(.population_of_flag(new_planner(), "SAFFL"), NA_character_)
-})
-
 # (a template figure added as Add > Figure > Template does)
 tpl_fig_planner <- function(p, name, id, ...) {
   pops <- p$ard$populations
@@ -297,7 +303,8 @@ tpl_fig_planner <- function(p, name, id, ...) {
 
 test_that("a template figure with analyses of its own reads its own ARD; one without, none", {
   s <- fig_ard_study()
-  p <- tpl_fig_planner(s$planner, "forest_hr", "F-9-1", param = "PFS", population = "SAF")
+  p <- tpl_fig_planner(s$planner, "forest_hr", "F-9-1", param = "PFS", population = "SAF",
+                       group = "TRT01A")
   expect_true(NROW(ard_rows(p, "analyses", "F-9-1")) > 0L)
   expect_true(is.na(p$sheets$report$ard_source[match("F-9-1", p$sheets$report$output_id)]) ||
                 !"ard_source" %in% names(p$sheets$report))
@@ -317,7 +324,8 @@ test_that("a template figure with analyses of its own reads its own ARD; one wit
 
 test_that("a forest_hr template figure's program reads its ARD, no stop()", {
   s <- fig_ard_study()
-  p <- tpl_fig_planner(s$planner, "forest_hr", "F-9-1", param = "PFS", population = "SAF")
+  p <- tpl_fig_planner(s$planner, "forest_hr", "F-9-1", param = "PFS", population = "SAF",
+                       group = "TRT01A")
   code <- program_code(p, "F-9-1")
   expect_false(any(grepl("stop(\"F-9-1 reads an ARD", code, fixed = TRUE)))
   expect_true(any(grepl("readRDS(", code, fixed = TRUE)))
@@ -331,7 +339,8 @@ test_that("a forest_hr template figure's program reads its ARD, no stop()", {
 
 test_that("Review does not say 'No dataset is read' of a figure reading an ARD", {
   s <- fig_ard_study()
-  p <- tpl_fig_planner(s$planner, "forest_hr", "F-9-1", param = "PFS", population = "SAF")
+  p <- tpl_fig_planner(s$planner, "forest_hr", "F-9-1", param = "PFS", population = "SAF",
+                       group = "TRT01A")
   r <- review_problems(p)
   expect_false(any(r$output_id == "F-9-1" & r$message == "No dataset is read."))
   # a figure reading neither an ARD nor a dataset still gets it
@@ -344,13 +353,153 @@ test_that("Review does not say 'No dataset is read' of a figure reading an ARD",
 
 test_that("a template figure's ARD tabs are on when it makes an ARD (forest_hr), off when it does not (km_survival, mean_se) (#514)", {
   s <- fig_ard_study()
-  p <- tpl_fig_planner(s$planner, "forest_hr", "F-9-1", param = "PFS", population = "SAF")
+  p <- tpl_fig_planner(s$planner, "forest_hr", "F-9-1", param = "PFS", population = "SAF",
+                       group = "TRT01A")
   expect_true(.report_uses_ard(p, "F-9-1"))
-  p <- tpl_fig_planner(p, "mean_se", "F-9-2", param = "SYSBP")
+  p <- tpl_fig_planner(p, "mean_se", "F-9-2", param = "SYSBP", group = "TRT01A")
   p <- tpl_fig_planner(p, "km_survival", "F-9-3", by = "TRT01A")
   expect_false(.report_uses_ard(p, "F-9-3"))
   expect_false(.report_uses_ard(p, "F-9-2"))
   # a table (template or not) and a figure of its own code keep their answers
   expect_true(.report_uses_ard(p, "T-14-1-1"))
   expect_false(.report_uses_ard(p, "F-14-2-1"))
+})
+
+# (a study of its own: a home in a folder of the test, no withr)
+stale_ard_study <- function() {
+  home <- tempfile("tflplanner-test")
+  dir.create(home)
+  old <- options(tflplanner.home = home)
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
+  s <- suppressMessages(sample_study_copy())
+  list(s = s, done = function() {
+    options(old)
+    unlink(home, recursive = TRUE)
+  })
+}
+
+test_that("a figure's preview makes its table's outdated ARD again first, and redraws (2026-11-23)", {
+  st <- stale_ard_study()
+  on.exit(st$done(), add = TRUE)
+  s <- st$s
+  state <- "outdated"
+  fetched <- character()
+  rows_df <- data.frame(output_id = "T-14-2-2", analysis_id = "KM")
+  local_mocked_bindings(
+    ard_preview_state = function(study, output_id, ...) state,
+    fetch_ard = function(study, output_id, ...) {
+      fetched <<- c(fetched, output_id)
+      state <<- "current"
+      invisible(list(print = "p2"))
+    },
+    ard_raw = function(study, output_id, rows = FALSE, ...) rows_df,
+    ard_info = function(study, output_id, ...) list(print = "p2"),
+    .ard_print = function(study, output_id) "p2")
+  # outdated: the table's ARD made again (as its Update preview), then read
+  a <- .fig_preview_ard(s, "F-14-2-3")
+  expect_identical(fetched, "T-14-2-2")
+  expect_identical(a$rows, rows_df)
+  expect_identical(a$print, "p2")
+  expect_null(a$error)
+  # current now: read, not made again
+  a2 <- .fig_preview_ard(s, "F-14-2-3")
+  expect_identical(fetched, "T-14-2-2")
+  expect_identical(a2$print, "p2")
+  # the drawing's key follows what its ARD was made from: made again, drawn again
+  d <- fig_design(s$planner, "F-14-2-3")
+  expect_false(identical(.fig_draw_key(s, d, list(print = "p1")), .fig_draw_key(s, d, a)))
+  expect_identical(.fig_draw_key(s, d, a), .fig_draw_key(s, d, a2))
+  # one that cannot be made: its error, not tried again from the same definition
+  state <- "outdated"
+  local_mocked_bindings(fetch_ard = function(study, output_id, ...) {
+    fetched <<- c(fetched, output_id)
+    stop("no data")
+  })
+  a3 <- .fig_preview_ard(s, "F-14-2-3")
+  expect_null(a3$rows)
+  expect_identical(a3$error, "no data")
+  expect_identical(.fig_preview_ard(s, "F-14-2-3")$error, "no data")
+  expect_length(fetched, 2L)
+  # a figure that reads no ARD: nothing to make
+  expect_null(.fig_preview_ard(s, "F-14-2-1"))
+})
+
+test_that("a figure's own ARD for its preview: the study ARD's while built, else made, once a definition", {
+  st <- stale_ard_study()
+  on.exit(st$done(), add = TRUE)
+  s <- st$s
+  s$planner <- tpl_fig_planner(s$planner, "forest_hr", "F-9-1", param = "PFS", population = "SAF",
+                               group = "TRT01A")
+  pr <- "p1"
+  built <- "not built"
+  made <- 0L
+  rows_df <- data.frame(output_id = "F-9-1", analysis_id = "HR")
+  local_mocked_bindings(
+    .ard_print = function(study, output_id) pr,
+    ard_status = function(study) data.frame(output_id = "F-9-1", state = built),
+    run_ard = function(study, output_id = NULL, ...) {
+      made <<- made + 1L
+      list(ard = rows_df)
+    },
+    study_ard_rows = function(study, output_id) rows_df[0, ])
+  a <- .fig_preview_ard(s, "F-9-1")
+  expect_identical(made, 1L)
+  expect_identical(a$rows, rows_df)
+  expect_identical(a$print, "p1")
+  # the same definition: kept
+  .fig_preview_ard(s, "F-9-1")
+  expect_identical(made, 1L)
+  # its definition changed, the study ARD made from it now: its rows
+  pr <- "p2"
+  built <- "built"
+  b <- .fig_preview_ard(s, "F-9-1")
+  expect_identical(made, 1L)
+  expect_identical(nrow(b$rows), 0L)
+  expect_identical(b$print, "p2")
+})
+
+test_that("a figure's preview says when its ARD could not be made", {
+  skip_if_not_installed("ggsurvfit")
+  st <- stale_ard_study()
+  on.exit(st$done(), add = TRUE)
+  s <- st$s
+  r <- suppressMessages(.preview_figure(s, "F-14-2-3", fig_design(s$planner, "F-14-2-3"),
+                                        max_px = 600,
+                                        ard = list(rows = NULL, print = "p", error = "no data")))
+  expect_match(r$error, "The preview's ARD could not be made: no data", fixed = TRUE)
+})
+
+test_that("replacing a design clears what it owned outside itself, and the dialog lists it", {
+  p <- new_planner()
+  p <- add_output(p, "T-1", type = "table")
+  p <- add_output(p, "T-2", type = "table")
+  p <- add_output(p, "F-1", type = "figure")
+  p <- set_codelist(p, "F-1", data.frame(variable = "TRT01A", value = c("Drug X", "Control")))
+  # the table's own level order is not the figure's
+  p <- set_codelist(p, "T-1", data.frame(variable = "SEX", value = c("F", "M")))
+  p <- set_fig_ard_source(p, "F-1", "table:T-1")
+  p <- set_ard_rows(p, "analyses", "F-1", data.frame(
+    analysis_id = "HR", method = "coxph", stringsAsFactors = FALSE))
+  p <- set_ard_rows(p, "analyses", "T-2", data.frame(
+    analysis_id = "N", method = "summary", stringsAsFactors = FALSE))
+  items <- .fig_replace_items(p, "F-1")
+  expect_true("Level order cl_trt01a (TRT01A)" %in% items)
+  expect_true("The setting to read the ARD of T-1" %in% items)
+  expect_true("Analyses of this figure's ARD: HR" %in% items)
+  expect_length(items, 3L)
+  # in Japanese, in plain words
+  ja <- .fig_replace_items(p, "F-1", function(s) tr(s, "ja"))
+  expect_true(any(grepl("cl_trt01a", ja, fixed = TRUE)) && all(nzchar(ja)))
+  expect_false(any(ja %in% items))
+  q <- .fig_clear_owned(p, "F-1")
+  expect_length(.fig_replace_items(q, "F-1"), 0L)
+  expect_identical(.fig_ard_source(q, "F-1")$kind, "none")
+  expect_identical(sheet_rows(q, "codelists", "F-1")$variable, character())
+  # what is the other reports' stays
+  expect_identical(sheet_rows(q, "codelists", "T-1")$variable, c("SEX", "SEX"))
+  expect_identical(ard_rows(q, "analyses", "T-2")$analysis_id, "N")
+  # a figure that owns nothing: nothing to list, nothing added
+  expect_length(.fig_replace_items(p, "T-1"), 1L)
+  expect_identical(nrow(.fig_clear_owned(new_planner(), "F-9")$sheets$report),
+                   nrow(new_planner()$sheets$report))
 })

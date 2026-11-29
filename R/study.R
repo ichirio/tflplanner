@@ -19,13 +19,18 @@
 #     programs/ard/        one ARD program per output, ard_setup.R,
 #                          autoexec_ard.R
 #     programs/tfl/        one program per report, autoexec_report.R
-#     output/ard/          the study's working ARD (ard.rds)
+#     output/ard/          the study's working ARD (ard.rds): what previews
+#                          and hand runs of a program leave, for the design
+#                          aids to read; not an official result
 #     input/ard/           ARDs made elsewhere and taken in (import_ard()),
 #                          with their record imports.csv; nothing else
 #                          writes here
-#     output/tfl/          the working reports: the RTF files
-#     runs/                official runs: one batch folder each, with the
-#                          logs, the results and the code
+#     output/tfl/          the working reports: the RTF files of previews and
+#                          hand runs
+#     runs/                official runs: one batch folder each, a copy of
+#                          the study the programs ran in: the logs, the
+#                          results (the same output/ layout) and the code.  The screens read a report's state and
+#                          RTF from the latest run that made it
 #     logs/preview/        what a report program printed when last run on
 #                          its own (a preview; not a log of record)
 #
@@ -42,11 +47,8 @@
 #' names(study_layout())
 #' @export
 study_layout <- function() {
-  c(adam = "data/adam", sdtm = "data/sdtm", other = "data/other",
-    spec = "spec", programs_ard = "programs/ard",
-    programs_tfl = "programs/tfl", ard = "output/ard", tfl = "output/tfl",
-    ard_import = "input/ard", toc_import = "input/toc", runs = "runs", logs_preview = "logs/preview",
-    docs = "docs")
+  # (tflspec's: the study's program generator reads the same layout)
+  tflspec::tfl_study_layout()
 }
 
 .study_file <- "study.yml"
@@ -65,20 +67,117 @@ study_layout <- function() {
   id
 }
 
+# ---- study.yml written in place ---------------------------------------------
+# study.yml holds the study's fields, the YAML spec's study part (settings,
+# keys, setup code as !r, values tagged !series, !study, !unset ...) and
+# blocks written by hand or by the AI screens.  A writer that reads the whole
+# file and writes it back loses what the YAML reader does not keep: the tags
+# (`setup: !r x <- 1` comes back as the text `x <- 1`), the comments, the
+# quoting.  So every writer of study.yml changes its own key's lines in the
+# text and leaves every other line as it was (.yml_set_key()).
+
+# A file's lines (none when it is not there; a byte order mark left out)
+.study_yml_lines <- function(f) {
+  if (!file.exists(f)) return(character())
+  lines <- readLines(f, encoding = "UTF-8", warn = FALSE)
+  if (length(lines)) lines[1L] <- sub("^\ufeff", "", lines[1L])
+  lines
+}
+
+.study_yml_write <- function(lines, f) {
+  writeLines(enc2utf8(as.character(lines)), f, useBytes = TRUE)
+  invisible(f)
+}
+
+# The lines of the key `key` at `indent` spaces, looked for in lines `from`
+# to `to`: its line and the lines of its value (more indented; a sequence's
+# `- ` at its own indent; blank and comment lines between them), the blank
+# and comment lines at its end left out (they stay with what follows).
+# None when the key is not there.
+.yml_key_range <- function(lines, key, from = 1L, to = length(lines), indent = 0L) {
+  if (to < from) return(integer())
+  pad <- strrep(" ", indent)
+  ind <- nchar(sub("^( *).*$", "\\1", lines))
+  blank <- grepl("^[[:space:]]*$", lines)
+  comment <- grepl("^[[:space:]]*#", lines)
+  at <- NA_integer_
+  for (i in seq.int(from, to)) {
+    if (blank[i] || comment[i] || ind[i] != indent) next
+    rest <- substring(lines[i], indent + 1L)
+    k <- sub("[[:space:]]*:([[:space:]].*)?$", "", rest)
+    if (identical(k, rest)) next
+    if (identical(gsub("^[\"']|[\"']$", "", k), key)) {
+      at <- i
+      break
+    }
+  }
+  if (is.na(at)) return(integer())
+  end <- at
+  i <- at + 1L
+  while (i <= to) {
+    item <- ind[i] == indent && grepl("^-( |$)", substring(lines[i], indent + 1L))
+    if (!(blank[i] || comment[i] || ind[i] > indent || item)) break
+    if (!blank[i] && !comment[i]) end <- i
+    i <- i + 1L
+  }
+  at:end
+}
+
+# `lines` with the lines `r` replaced by `new`; no `r`: `new` put after line
+# `after`
+.yml_replace <- function(lines, r, new, after = length(lines)) {
+  if (!length(r)) return(append(lines, new, after = after))
+  c(lines[seq_len(r[1L] - 1L)], new, lines[-seq_len(r[length(r)])])
+}
+
+# A value's lines as the YAML package writes them, under `key`
+.yml_value_lines <- function(key, value) {
+  x <- stats::setNames(list(value), key)
+  out <- yaml::as.yaml(x, handlers = list(logical = yaml::verbatim_logical))
+  strsplit(sub("\n$", "", out), "\n", fixed = TRUE)[[1L]]
+}
+
+# `lines` (a YAML file's) with the top-level key `key` set to `value`, or,
+# with `under`, the key `key` of the top-level block `under`: that key's
+# lines replaced, or added at the end of the block (of the file), every other
+# line as it was.  `value` NULL: the key's lines taken out.  A block written
+# on its key's line (`ai: {run: one}`) is written again from what it says.
+.yml_set_key <- function(lines, key, value, under = NULL) {
+  lines <- as.character(lines %||% character())
+  new <- function(pad) if (is.null(value)) character() else paste0(pad, .yml_value_lines(key, value))
+  if (is.null(under)) return(.yml_replace(lines, .yml_key_range(lines, key), new("")))
+  b <- .yml_key_range(lines, under)
+  if (!length(b)) {
+    if (is.null(value)) return(lines)
+    return(c(lines, paste0(under, ":"), new("  ")))
+  }
+  if (!grepl(":[[:space:]]*(#.*)?$", lines[b[1L]])) {
+    v <- tryCatch(yaml::yaml.load(paste(lines[b], collapse = "\n"))[[under]],
+                  error = function(e) NULL)
+    if (!is.list(v)) v <- list()
+    v[[key]] <- value
+    blk <- if (length(v)) .yml_value_lines(under, v) else paste0(under, ":")
+    return(.yml_replace(lines, b, blk))
+  }
+  last <- b[length(b)]
+  inner <- if (last > b[1L]) seq.int(b[1L] + 1L, last) else integer()
+  inner <- inner[!grepl("^[[:space:]]*(#.*)?$", lines[inner])]
+  indent <- if (length(inner)) nchar(sub("^( *).*$", "\\1", lines[inner[1L]])) else 2L
+  r <- .yml_key_range(lines, key, b[1L] + 1L, last, indent)
+  .yml_replace(lines, r, new(strrep(" ", indent)), after = last)
+}
+
 .write_meta <- function(meta, path) {
   meta$updated <- format(Sys.time(), "%Y-%m-%d %H:%M:%S")
   meta$tflplanner <- as.character(utils::packageVersion("tflplanner"))
   meta <- lapply(meta, function(v) if (length(v) == 1L && is.na(v)) "" else v)
   f <- file.path(path, .study_file)
   # study.yml holds the YAML spec's study part too (its settings, keys,
-  # setup code -- an !r kept as one): the fields set, the rest as it is
-  old <- if (file.exists(f)) yaml::read_yaml(f, handlers = list(
-    r = function(x) structure(x, tag = "!r"),
-    `bool#yes` = function(x) x, `bool#no` = function(x) x))
-  out <- old %||% list()
-  for (k in names(meta)) out[[k]] <- meta[[k]]
-  writeLines(yaml::as.yaml(out, handlers = list(logical = yaml::verbatim_logical)), f,
-             useBytes = TRUE)
+  # setup code as !r, tagged values, comments): the fields' lines set, every
+  # other line as it is
+  lines <- .study_yml_lines(f)
+  for (k in names(meta)) lines <- .yml_set_key(lines, k, meta[[k]])
+  .study_yml_write(lines, f)
   invisible(meta)
 }
 
@@ -86,7 +185,12 @@ study_layout <- function() {
   f <- file.path(path, .study_file)
   if (!file.exists(f)) stop("Not a study folder (no study.yml): ", path,
                             call. = FALSE)
-  m <- yaml::read_yaml(f)
+  .meta_fields(yaml::read_yaml(f))
+}
+
+# `m` with each study field one string, NA when not given (or empty): as
+# study.yml is read back
+.meta_fields <- function(m) {
   for (k in .study_fields) {
     v <- as.character(m[[k]] %||% NA_character_)
     m[[k]] <- if (length(v) != 1L || is.na(v) || !nzchar(v)) NA_character_ else
@@ -136,7 +240,8 @@ study_layout <- function() {
 #'   (`short_title`: the title for a header or footer, `{STUDY_SHORT_TITLE}`).
 #' @param planner An `tflplanner` to start from (e.g. an earlier study's
 #'   `open_study(...)$planner`); `NULL` starts from the company standards:
-#'   their study-default rows, analysis sets and data catalog.
+#'   their study-default rows, analysis sets, data catalog and code lists
+#'   (`spec/defaults.yml` `codelists:`).
 #' @param root The folder the new study folder goes in; defaults to the
 #'   one set up with [setup_tflplanner()].
 #' @param study A registered study's id, or a study folder.
@@ -170,24 +275,38 @@ create_study <- function(study_id, title = NA, compound = NA, phase = NA,
   if (file.exists(path)) {
     stop("A folder '", study_id, "' is already there: ", path, call. = FALSE)
   }
-  .make_dir(path)
-  for (d in study_layout()) {
-    dir.create(file.path(path, d), recursive = TRUE, showWarnings = FALSE)
-  }
   meta <- list(study_id = study_id, title = as.character(title),
                short_title = as.character(short_title),
                compound = as.character(compound), phase = as.character(phase),
                description = as.character(description),
                created = format(Sys.Date()))
-  .write_meta(meta, path)
+  # the whole new planner first, the folder after: what can stop (the
+  # company standards, their code lists) stops before anything is written,
+  # so a failed create leaves no folder and the same call can be run again.
+  # The company standards of this home, read once: the study defaults,
+  # analysis sets, data catalog, code lists and review depth all theirs.
+  std <- company_standards(home)
+  p <- .study_spec_keys(planner %||% .standard_planner(study_id, std))
+  # a study made from the company standards takes their code lists too
+  # (defaults.yml `codelists:`); one made from a planner has that one's
+  if (is.null(planner)) {
+    p <- .std_codelists_into_spec(p, c(.meta_fields(meta)[.study_fields],
+                                       created = meta$created), std = std)
+  }
+  .make_dir(path)
+  for (d in study_layout()) {
+    dir.create(file.path(path, d), recursive = TRUE, showWarnings = FALSE)
+  }
+  # (study.yml says the SPEC's form from its first write: tflspec reads no
+  # study.yml without it; the save writes the file again as tflspec does)
+  .write_meta(c(meta, list(spec_version = .tflspec_spec_version())), path)
   writeLines(.rproj, file.path(path, paste0(study_id, ".Rproj")))
-  s <- .new_study(path, .read_meta(path)[.study_fields],
-                  planner %||% .standard_planner(study_id))
+  s <- .new_study(path, .read_meta(path)[.study_fields], p)
   s <- save_study(s, home = home)
   # the company's review depth of the AI agent into study.yml (the study's
   # own from now on), and the state told of the file as it is now
   if (file.exists(file.path(path, .study_file))) {
-    .ai_review_write(path, .ai_review_company())
+    .ai_review_write(path, .ai_review_company(std))
     rel <- .study_file
     if (!is.null(s$planner$spec$text[[rel]])) {
       s$planner$spec$text[[rel]] <- readLines(file.path(path, rel), encoding = "UTF-8", warn = FALSE)
@@ -195,6 +314,12 @@ create_study <- function(study_id, title = NA, compound = NA, phase = NA,
     .write_state(s, home)
   }
   invisible(s)
+}
+
+# The form of the SPEC the installed tflspec reads and writes (study.yml's
+# `spec_version`: tflspec's own number, not one of tflplanner's)
+.tflspec_spec_version <- function() {
+  get(".spec_version", envir = asNamespace("tflspec"), inherits = FALSE)
 }
 
 .new_study <- function(path, meta, planner) {
@@ -252,6 +377,13 @@ open_study <- function(study, home = tflplanner_home()) {
   if (identical(sp$status, "adopted")) {
     message("The definition files were changed outside tflplanner; the ",
             "changes were loaded: ", paste(sp$files$file, collapse = ", "), ".")
+  } else if (identical(sp$status, "invalid") && isTRUE(sp$old_form)) {
+    message("The definition files are of an older form of the SPEC, which this ",
+            "tflspec no longer reads; the study is open as last saved and cannot ",
+            "be saved until they are changed as each line says (then ",
+            "reload_from_spec()):\n",
+            paste0("  ", sp$problems$file, ": ", sp$problems$message,
+                   collapse = "\n"))
   } else if (identical(sp$status, "invalid")) {
     message("The definition files were changed outside tflplanner but do not ",
             "read; the study is open as last saved and cannot be saved until ",

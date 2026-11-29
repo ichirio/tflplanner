@@ -5,6 +5,7 @@
 # (slow: its tests write study folders or start the app -- run on CI
 # and locally with NOT_CRAN=true, not in CRAN's check)
 skip_on_cran()
+skip_if_quick()  # slow: not in the quick check of a PR into next (helper.R)
 
 ard_study <- function() {
   p <- add_output(new_planner(), "T1", description = "a table")
@@ -51,6 +52,16 @@ test_that("closed choice columns refuse other values; open ones take them", {
   expect_identical(.ard_closed_columns,
                    c("data", "dataset", "population_id", "denominator", "from",
                      "subjects_in"))
+  # an analyses row's `from` (tflspec B-5): the analysis data, the named
+  # items, the datasets
+  ard <- list(analysis_data = data.frame(data_id = "adsl_saf"),
+              analyses = data.frame(analysis_id = c("a", "b", "c"),
+                                    name = c("ae_soc", NA, "")),
+              datasets = data.frame(dataset = c("ADSL", "ADAE")))
+  expect_identical(.ard_from_choices(ard), c("adsl_saf", "ae_soc", "ADSL", "ADAE"))
+  # a sheet without the column (a study saved before B-5)
+  ard$analyses$name <- NULL
+  expect_identical(.ard_from_choices(ard), c("adsl_saf", "ADSL", "ADAE"))
 })
 
 test_that("the SPEC | Code | Result tabs are not a card around the sheets' card", {
@@ -60,6 +71,18 @@ test_that("the SPEC | Code | Result tabs are not a card around the sheets' card"
   # a card navset puts its nav inside a card-header; a plain one does not
   before <- substr(html, max(1L, at - 200L), at)
   expect_false(grepl("card-header", before, fixed = TRUE))
+})
+
+test_that("a dialog's open list closes with Esc and with the dialog, not left floating (#869)", {
+  js <- .modal_scroll_js
+  # (every selectize in a dialog draws its list in <body>)
+  expect_match(js, "opts.dropdownParent = 'body'", fixed = TRUE)
+  # Esc with a list open: the list closes, the dialog stays
+  expect_match(js, "if (s && s.isOpen) { s.close(); e.preventDefault(); e.stopPropagation(); }",
+               fixed = TRUE)
+  # a dialog closing closes its lists
+  expect_match(js, "on('hide.bs.modal'", fixed = TRUE)
+  expect_match(as.character(app_ui()), "hide.bs.modal", fixed = TRUE)
 })
 
 test_that("R's error output becomes one line and, when known, the next step", {
@@ -117,7 +140,9 @@ test_that("every sentence the app shows has its Japanese", {
   # (app.R and its parts since the split: app_ui.R, app_helpers.R, srv_*.R)
   r_dir <- test_path("..", "..", "R")
   skip_if_not(file.exists(file.path(r_dir, "app.R")), "source not available (installed package)")
-  src <- c(file.path(r_dir, c("app.R", "app_ui.R", "app_helpers.R", "app_designer.R")),
+  # (the designer's server and helpers too: its template form's texts, #861)
+  src <- c(file.path(r_dir, c("app.R", "app_ui.R", "app_helpers.R", "app_designer.R",
+                              "app_designer_server.R", "app_designer_helpers.R")),
            list.files(r_dir, "^srv_.*[.]R$", full.names = TRUE))
   expect_gt(length(src), 10L)
   code <- unlist(lapply(src, readLines, encoding = "UTF-8", warn = FALSE))
@@ -231,7 +256,7 @@ test_that("a draft identical to the saved study is dropped, not offered", {
 
 test_that("a draft gives back what only the spec holds (#415)", {
   home <- local_home()
-  suppressMessages(create_sample_study(run = FALSE, home = home))
+  suppressMessages(sample_study_copy(home))
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   id <- "T-14-3-1"
   o <- s$planner$spec$outputs[[id]]
@@ -453,7 +478,7 @@ test_that("the next steps in Japanese name the tabs as the Japanese app does", {
   st <- .strings()
   ja <- function(en) st$ja[match(en, st$en)]
   steps <- ja(c("Open %s: its Content builds the table in words, with the table as it will print beside it.",
-                "Runs: preview every report and open its RTF.", "Go to Runs"))
+                "Runs: make the ARD and the reports in an official run.", "Go to Runs"))
   expect_false(any(grepl("Runs|Content", steps)))
   expect_true(all(grepl(ja("Runs"), steps[2:3], fixed = TRUE)))
   # the tab reads "内容（content）"; the step names its words
