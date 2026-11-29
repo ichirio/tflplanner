@@ -163,6 +163,9 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
     message("The ARD definition does not hold, so no ARD program was written ",
             "(the rest is saved):\n", ard_problem)
   }
+  # (reports whose analyses make no `ard`: their programs stop, saying so)
+  ard_no_ard <- attr(ard_files, "no_ard")
+  if (!is.null(ard_no_ard)) message(ard_no_ard)
   files <- rbind(files, ard_files)
   si <- .study_setup_inputs(p)
   setup_files <- .save_study_setup(study$meta, root, si$study, ard = si$ard, setup = si$setup)
@@ -181,6 +184,8 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   study$files <- files
   # why no ARD program was written, or NULL (the app says it)
   study$ard_problem <- ard_problem
+  # the reports with no `ard`, said one a line, or NULL (the app says it)
+  study$ard_no_ard <- ard_no_ard
   invisible(study)
 }
 
