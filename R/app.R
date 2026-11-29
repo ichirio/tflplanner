@@ -163,7 +163,6 @@
 #' @export
 run_app <- function(study = NULL, ..., stop_on_close = FALSE,
                     launch.browser = .external_browser) { # nolint: object_name_linter. shiny's name
-  .need_pkg(.gui_pkgs, tr("The app"))
   shiny::runApp(planner_app(study, stop_on_close = stop_on_close),
                 launch.browser = launch.browser, ...)
 }
@@ -191,6 +190,8 @@ run_app <- function(study = NULL, ..., stop_on_close = FALSE,
 #' @rdname run_app
 #' @export
 planner_app <- function(study = NULL, stop_on_close = FALSE) {
+  # (the app's packages are in Suggests: checked before anything starts)
+  .need_pkg(.gui_pkgs, tr("The app"))
   if (!.is_set_up()) setup_tflplanner(home = NULL)
   .refresh_launcher()
   .serve_health()
