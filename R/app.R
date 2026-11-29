@@ -163,6 +163,7 @@
 #' @export
 run_app <- function(study = NULL, ..., stop_on_close = FALSE,
                     launch.browser = .external_browser) { # nolint: object_name_linter. shiny's name
+  .need_pkg(.gui_pkgs, tr("The app"))
   shiny::runApp(planner_app(study, stop_on_close = stop_on_close),
                 launch.browser = launch.browser, ...)
 }

@@ -182,3 +182,17 @@ test_that("run_study(), run_batch() and preview_code() check the reports' packag
                class = "tflplanner_need_pkg")
   expect_length(list_batches(s)$batch, 0L)
 })
+
+test_that("the GUI packages are in DESCRIPTION's Suggests, and run_app() names a missing one", {
+  desc <- testthat::test_path("..", "..", "DESCRIPTION")
+  testthat::skip_if_not(file.exists(desc))
+  d <- read.dcf(desc, fields = c("Imports", "Suggests"))
+  pk <- function(x) trimws(sub("\\s*\\(.*$", "", strsplit(gsub("\\s+", " ", x), ",")[[1]]))
+  expect_true(all(.gui_pkgs %in% pk(d[1, "Suggests"])))
+  expect_false(any(.gui_pkgs %in% pk(d[1, "Imports"])))
+  missing_pkgs("shiny")
+  e <- tryCatch(run_app(), error = function(e) e)
+  expect_s3_class(e, "tflplanner_need_pkg")
+  expect_identical(e$packages, "shiny")
+  expect_match(conditionMessage(e), "The app needs a package that is not installed.", fixed = TRUE)
+})
