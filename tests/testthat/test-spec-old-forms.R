@@ -70,11 +70,12 @@ test_that("a study.yml with no spec_version opens with the old-form stop, as fil
 })
 
 test_that("an old form found when a read may fail quietly is raised again", {
-  e <- structure(class = c("tflspec_old_form", "error", "condition"),
+  e <- structure(class = c("tflspec_old_form", "tflspec_spec_form", "error", "condition"),
                  list(message = "old", call = NULL, form = "x", where = "study.yml"))
   expect_error(.old_form_reraise(e), class = "tflspec_old_form")
   expect_null(.old_form_reraise(simpleError("other")))
-  pr <- .old_form_problems(structure(class = c("tflspec_old_form", "error", "condition"),
+  pr <- .old_form_problems(structure(class = c("tflspec_old_form", "tflspec_spec_form",
+                                               "error", "condition"),
                                      list(message = "m", call = NULL, form = "patterns_dir",
                                           where = "tfl_read_study_spec(): spec/patterns/")),
                            tempdir())
