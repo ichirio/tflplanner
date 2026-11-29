@@ -49,13 +49,18 @@ test_that("the sample's T-14-1-1S is T-14-1-1's ARD as one ard_stack", {
   s <- suppressMessages(create_sample_study(run = FALSE))
   a <- ard_rows(s$planner, "analyses", "T-14-1-1S")
   # the stack and the analyses inside it, read as the ARD tab reads them
+  # (BIGN outside the stack, as T-14-1-1's: the column headers' N, tflspec#969)
   ol <- .an_outline(a)
-  expect_identical(ol$analysis_id, c("DEMOG", "CONT", "CAT"))
-  expect_identical(ol$depth, c(0L, 1L, 1L))
+  expect_identical(ol$analysis_id, c("BIGN", "DEMOG", "CONT", "CAT"))
+  expect_identical(ol$depth, c(0L, 0L, 1L, 1L))
+  expect_identical(a$method[a$analysis_id == "BIGN"], "categorical")
   st <- a[a$analysis_id == "DEMOG", ]
   expect_identical(st$method, "cards::ard_stack")
   fl <- .stack_flags_of(st$args)$flags
-  expect_true(isTRUE(fl[[".by_stats"]]))
+  # BIGN counts the subjects per group: the stack does not count them
+  # again (as stack_group() writes it; review rule A13)
+  expect_false(isTRUE(fl[[".by_stats"]]))
+  expect_identical(nrow(stack_n_twice(a)), 0L)
   # no total N: no table of the sample prints one
   expect_false(isTRUE(fl[[".total_n"]]))
   # inside: their own variables and statistics, the stack's data and groups
@@ -150,4 +155,45 @@ test_that("the sample's Study tab has keys and a setup code of its own", {
   o <- open_study(s$meta$study_id)
   expect_identical(o$planner$setup, s$planner$setup)
   expect_identical(o$planner$ard$study$value[o$planner$ard$study$key == "source"], src)
+})
+
+test_that("the sample's SPEC fixes of the 2026-11-25 reviews reach its programs", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(create_sample_study(run = FALSE))
+  p <- s$planner
+  has <- function(code, x) any(grepl(x, code, fixed = TRUE))
+  ard_prog <- function(id) readLines(file.path(s$path, "programs", "ard", paste0(id, ".R")),
+                                     warn = FALSE)
+  # L-16-2-7: the records of the safety set's subjects (its title says so),
+  # joined to them as the tables' records are; AESEV is upper case in the data
+  expect_identical(p$spec$outputs[["L-16-2-7"]]$data$population, "SAF")
+  l <- program_code(p, "L-16-2-7")
+  expect_true(has(l, "inner_join("))
+  expect_true(has(l, "SAFFL == \"Y\""))
+  expect_true(has(l, "AESEV == \"SEVERE\""))
+  # T-14-1-5 / T-14-1-6: every Asian subject has a sub-category (Other when
+  # the country is not China, Japan or Korea), and the code list has it
+  for (id in c("T-14-1-5", "T-14-1-6")) {
+    a <- ard_prog(id)
+    expect_true(has(a, "COUNTRY == \"CHN\" ~ \"CHINESE\""), label = id)
+    expect_true(has(a, "RACE == \"ASIAN\" ~ \"OTHER\""), label = id)
+    # (the ARD program's list: codes only since tflspec's CANON-3; the
+    # labelled entry is the tflspec before it)
+    expect_true(has(a, "OTHER = \"Other\"") ||
+                  any(grepl("^cl_asiansub <- c\\(.*\"OTHER\"", a)), label = id)
+  }
+  # F-14-2-4: a subgroup's failing Cox model does not stop the ARD; a
+  # subgroup with no estimate prints NE (not dropped), by a named limit
+  expect_identical(sum(grepl("tryCatch(", ard_prog("F-14-2-4"), fixed = TRUE)), 2L)
+  f <- program_code(p, "F-14-2-4")
+  expect_true(has(f, "ne_upper <- 1000"))
+  expect_false(has(f, "conf.high < 1000"))
+  expect_false(has(f, "filter(!is.na(conf.low))"))
+  # T-14-1-1C: the header prints its label and title; no second title
+  expect_false(has(program_code(p, "T-14-1-1C"), "rtf_titles("))
+  # T-14-2-3: the p-value as the study formats it (fmt_pvalue: the ARD's stat_fmt)
+  t3 <- program_code(p, "T-14-2-3")
+  expect_true(has(t3, "{p.value:stat_fmt}"))
+  expect_false(has(t3, "{p.value:.3f}"))
 })

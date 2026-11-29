@@ -162,7 +162,7 @@
     v$rtf <- htmltools::htmlEscape(v$rtf)
     # "Title" here is the report's title; t("Title") is the study's
     v$how <- htmltools::htmlEscape(v$how)
-    names(v) <- c(t(c("output_id", "Section", "Report sets", "Type", "How it is made", "Program", "RTF", "Data")),
+    names(v) <- c(t(c("Report ID (output_id)", "Section", "Report sets", "Type", "How it is made", "Program", "RTF", "Data")),
                   if (identical(lang, "en")) "Title" else t("Report title"))
     v$.key <- .report_search_keys(shiny::isolate(picker_rows()), outputs_view()$output_id)
     DT::datatable(v, rownames = FALSE, escape = FALSE,
@@ -621,7 +621,7 @@
       shiny::textInput(updateOn = "blur", "rp_font", with_tip(t("This report's font"),
         t("Blank: every report's font and size (the study tab). A value here is this report's own (its row of the page sheet).")),
         rf_drawn$font, placeholder = all_font),
-      shiny::textInput(updateOn = "blur", "rp_font_size", t("Size (pt)"), own_size,
+      shiny::textInput(updateOn = "blur", "rp_font_size", t("Font size (pt)"), own_size,
                        placeholder = all_size, width = "8em"),
       shiny::span(class = "small text-muted mb-3",
                   sprintf(t("Every report's: %s, %s pt"), all_font, all_size)))
@@ -664,9 +664,9 @@
   ask_id <- function(title, button, value = "", type = FALSE) {
     # (a new report: its type first, then its ID after the type's prefix,
     # T- / F- / L-: .id_prefix)
-    id_ui <- if (!type) shiny::textInput("modal_id", "output_id", value = value) else shiny::div(
+    id_ui <- if (!type) shiny::textInput("modal_id", t("Report ID (output_id)"), value = value) else shiny::div(
       class = "form-group shiny-input-container",
-      shiny::tags$label(class = "control-label", `for` = "modal_id", "output_id"),
+      shiny::tags$label(class = "control-label", `for` = "modal_id", t("Report ID (output_id)")),
       shiny::div(class = "input-group",
                  shiny::span(class = "input-group-text", id = "modal_id_prefix", .id_prefix[["table"]]),
                  shiny::tags$input(id = "modal_id", type = "text", class = "shiny-input-text form-control", value = value)),
@@ -705,7 +705,10 @@
         placeholder = t("blank: from the ID")),
       if (type && nrow(rv$p$ard$populations)) shiny::conditionalPanel(
         "input.modal_how != 'template'", shiny::selectInput(
-        "modal_pop", t("This report's population"), pop_choices(), width = "100%",
+        "modal_pop", shiny::span(
+          t("This report's population"),
+          help_tip(t("The report's analysis set: one of the study's populations (spec/data.yml populations). The report's subjects are its subjects."))),
+        pop_choices(), width = "100%",
         selected = {
           v <- report_population(rv$p, current() %||% "")
           if (is.na(v)) "" else v

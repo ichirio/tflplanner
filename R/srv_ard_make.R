@@ -72,6 +72,9 @@
         data = p$ard$analysis_data$data_id,
         dataset = p$ard$datasets$dataset,
         population_id = p$ard$populations$population_id,
+        # (tflspec B-5: the object an item reads: an analysis data, a named
+        # item or a dataset)
+        from = .ard_from_choices(p$ard),
         by = cols, strata = cols, variables = cols,
         # (tflspec >= 0.0.24.9186: yes, the variables the data lack skipped)
         optional = c("yes", "no"),
@@ -971,7 +974,7 @@
       if (length(top)) cols2(top),
       if (length(rest)) shiny::tags$details(
         class = "mb-2", open = if (!length(top)) NA,
-        shiny::tags$summary(class = "small", sprintf(t("%d more, at their defaults"), length(rest))),
+        shiny::tags$summary(class = "small", sprintf("%s (%d)", t("More settings"), length(rest))),
         cols2(rest)),
       shiny::tags$details(
         class = "mb-2", open = if (nzchar(other)) NA,

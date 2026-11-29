@@ -9,7 +9,6 @@
 # one line on each template (tflspec's templates; the app translates it)
 .tpl_desc <- c(
   ae_overview = "Overview of adverse events",
-  ae_soc_pt = "Adverse events by SOC and PT",
   demog = "Demographics",
   stf_t02_demog = "Demographics, after FDA STF IG v2 Table 2",
   disposition = "Disposition",
@@ -24,17 +23,14 @@
   shift = "Shift table",
   summary = "Continuous and categorical variables by a column key",
   vs_change = "A vital sign's change",
-  ae_disc_soc_pt = "Adverse events leading to discontinuation by SOC and PT",
   ae_eair = "Exposure-adjusted incidence rates by SOC and PT",
-  ae_ser_soc_pt = "Serious adverse events by SOC and PT",
+  ae_rel_soc_pt = "Related adverse events by SOC and PT",
   lab_abnormal = "Laboratory abnormalities",
   param_change = "Parameters' value and change",
   pk_conc = "PK concentrations by time point",
   stat_block = "Statistics from the study's ARD, a block a row",
   forest_hr = "Hazard ratio by subgroup (forest plot)",
   km = "Kaplan-Meier curves by group",
-  km_survival = "Kaplan-Meier survival curves with a risk table",
-  km_cumulative = "Cumulative incidence (1 - KM)",
   mean_ci = "Mean by visit with its CI",
   mean_se = "Mean by visit with its SE",
   waterfall = "Waterfall plot",
@@ -54,8 +50,9 @@
 }
 
 # The templates of tflspec's series (tflspec#819/#824: tfl_series_list(), each
-# series' templates/<t>.yml): name "<series>/<t>", kind (a `figure:` a
-# figure, a listing's style a listing, else a table) and its label.  None
+# series' templates/<t>.yml): name "<series>/<t>", kind (its `kind:`, else
+# a `figure:` a figure, a listing's style a listing, else a table) and its
+# label.  None
 # for a tflspec with no series.
 .tpl_series_templates <- function(lister = .tpl_series_lister()) {
   none <- data.frame(name = character(), kind = character(), label = character())
@@ -69,8 +66,14 @@
     rows <- lapply(files, function(fl) {
       top <- readLines(fl, n = 80L, warn = FALSE, encoding = "UTF-8")
       lab <- sub("^label:\\s*", "", grep("^label:", top, value = TRUE)[1L])
-      kind <- if (any(grepl("^figure:", top))) "figure" else
-        if (any(grepl("^style:.*listing", top))) "listing" else "table"
+      # (the template's own `kind:` first -- km_cards is a figure with no
+      # `figure:` key; else a `figure:` a figure, a listing's style a
+      # listing, else a table)
+      kind <- trimws(sub("^kind:\\s*", "", grep("^kind:", top, value = TRUE)[1L]))
+      if (is.na(kind) || !kind %in% c("table", "listing", "figure")) {
+        kind <- if (any(grepl("^figure:", top))) "figure" else
+          if (any(grepl("^style:.*listing", top))) "listing" else "table"
+      }
       data.frame(name = paste0(s$name[[i]], "/", sub("\\.yml$", "", basename(fl))), kind = kind,
                  label = if (is.na(lab)) "" else trimws(lab))
     })
@@ -200,10 +203,10 @@
 # template's own parameters), and any other key directly under `template:`
 # -- all read as one map in the file's order, a later one winning.  A
 # built-in template (tflspec's .tpl_spec_args()): `args:` and the two parts
-# `ard:` and `content:` (a name in two places stops there; here the first
+# `analysis:` and `content:` (a name in two places stops there; here the first
 # is kept).
 .tpl_arg_steps <- c("data", "analysis", "content", "page")
-.tpl_builtin_parts <- c("ard", "content")
+.tpl_builtin_parts <- c("analysis", "content")
 .tpl_is_series <- function(name) grepl("/", as.character(name)[1L], fixed = TRUE)
 .tpl_secs_for <- function(name) if (.tpl_is_series(name)) .tpl_arg_steps else .tpl_builtin_parts
 .tpl_is_map <- function(v) is.list(v) && !is.null(names(v))
@@ -296,18 +299,12 @@
   t
 }
 
-# The section a new argument of a report by step goes to: its `step:` as
-# the template's form names it (a built-in template's analysis step is its
-# `ard:` part); NA (flat) when the template does not say, or the step is no
-# section of that form
+# The section a new argument of a report by step goes to: its `step:` (the
+# step's name is the YAML key in both forms, `analysis:`); NA (flat) when
+# the template does not say, or the step is no section of that form
 .tpl_arg_step <- function(name, arg, secs = character()) {
   st <- as.character(.arg_def(.tpl_defs(name), arg)$step %||% NA_character_)[1L]
   if (is.na(st)) return(NA_character_)
-  if (.tpl_is_series(name)) {
-    if (identical(st, "ard")) st <- "analysis"
-  } else if (identical(st, "analysis")) {
-    st <- "ard"
-  }
   if (st %in% .tpl_secs_for(name)) st else NA_character_
 }
 
@@ -397,6 +394,7 @@
       choice = if (several) "choices" else "choice",
       pick = if (several) "picks" else "pick",
       list = "list",
+      lines = "lines",
       "text"))
   }
   d <- prm$default
@@ -526,7 +524,7 @@
   }
   if (.tpl_list_records(prm)) {
     f <- .tpl_list_fields(prm)
-    return(lapply(cells, function(cs) {
+    recs <- lapply(cells, function(cs) {
       r <- list()
       for (i in seq_along(f)) {
         if (i > length(cs)) break
@@ -534,11 +532,16 @@
         if (!is.null(v)) r[[f[[i]]]] <- v
       }
       r
-    }))
+    })
+    # (a line of empty cells is no record)
+    recs <- recs[lengths(recs) > 0L]
+    return(if (length(recs)) recs)
   }
   keys <- vapply(cells, function(cs) cs[[1L]], "")
   vals <- vapply(cells, function(cs) if (length(cs) > 1L) paste(cs[-1L], collapse = " | ") else "", "")
-  keep <- nzchar(keys)
+  # (a name with no value is not an entry: an empty cell is "not given",
+  # never "" -- the rule of an empty field)
+  keep <- nzchar(keys) & nzchar(vals)
   if (!any(keep)) return(NULL)
   # (a map whose value is several, fields `values`: a line's comma-separated
   # values as a vector -- RACE | ASIAN, WHITE)
@@ -550,6 +553,42 @@
     return(stats::setNames(lapply(vals[keep], val), keys[keep]))
   }
   stats::setNames(vals[keep], keys[keep])
+}
+
+# A sequence of plain values (a "lines" field, .tpl_param_type(): list<string>,
+# list<number>, list<integer>) as the text of its box, a value a line; "" for
+# none.  Only the values are shown: a map written where a sequence belongs
+# (a map of "" the add-report dialog once wrote) shows its non-empty values,
+# so its echo reads back as the sequence they make (none: not given).  An
+# entry of several lines is shown as its lines (a field of this kind holds
+# none: a heading's lines are its entries).
+.tpl_lines_text <- function(x) {
+  if (is.null(x) || !length(x) || .is_unset(x)) return("")
+  v <- as.character(unlist(x, use.names = FALSE))
+  paste(v[!is.na(v) & nzchar(trimws(v))], collapse = "\n")
+}
+
+# ... and the box read back: a value a line (blank lines dropped; NULL for
+# none).  Lines that all start "- " are YAML (.tpl_yaml_read()).  A number
+# type's lines are numbers when every one is (.tpl_whole()), else they stay
+# as typed; a string's keep their leading spaces (an indented heading line).
+.tpl_lines_parse <- function(text, prm = NULL) {
+  txt <- paste(as.character(text %||% ""), collapse = "\n")
+  lines <- sub("[ \t\r]+$", "", strsplit(txt, "\n", fixed = TRUE)[[1L]])
+  lines <- lines[nzchar(trimws(lines))]
+  if (!length(lines)) return(NULL)
+  if (all(grepl("^\\s*- ", lines))) {
+    v <- .tpl_yaml_read(paste(lines, collapse = "\n"))
+    if (is.list(v) && is.null(names(v)) &&
+          all(vapply(v, function(e) is.atomic(e) && length(e) == 1L, NA))) v <- unlist(v)
+    return(v)
+  }
+  ty <- as.character(prm$def$type %||% "")[1L]
+  if (grepl("^list<(number|integer)>$", ty)) {
+    n <- suppressWarnings(as.numeric(trimws(lines)))
+    if (!anyNA(n)) return(.tpl_whole(n, prm))
+  }
+  lines
 }
 
 # A value as one line to read (a default; a list's value): a plain string as
@@ -672,6 +711,11 @@
   if (!nzchar(trimws(text))) return(NULL)
   r <- yaml::yaml.load(text, handlers = .tpl_yaml_handlers())
   if (is.null(r) || (is.list(r) && !length(r))) return(NULL)
+  # a sequence of one entry (`- label`, `[label]`) is read as one value by
+  # yaml: it is a list as typed, not a scalar
+  lines <- trimws(strsplit(text, "\n", fixed = TRUE)[[1L]])
+  first <- lines[nzchar(lines) & !startsWith(lines, "#")][1L]
+  if (grepl("^(-( |$)|[[])", first)) return(r)
   if (!is.list(r) && is.null(names(r)) && length(r) == 1L) {
     stop("a map (`name: value` lines) or a list (`- value` lines) is expected", call. = FALSE)
   }
@@ -715,10 +759,10 @@
 # What an input gives, as the argument's value (NULL: none -- the default)
 .tpl_value <- function(v, type, prm = NULL) {
   if (is.null(v)) return(NULL)
-  # ("(none)" on an argument that may be left out: `!unset`; among other
+  # ("(none)" on an argument that may be left out, .tpl_none_ok(): `!unset`; among other
   # items of a many-valued field it is just not one of them)
   # (in any language: "(none)", "\uff08\u306a\u3057\uff09")
-  nn <- is.character(v) && !isTRUE(prm$required) && any(trimws(v) %in% .none_texts())
+  nn <- is.character(v) && .tpl_none_ok(prm) && any(trimws(v) %in% .none_texts())
   if (nn) {
     if (length(v) == 1L) return(tflspec::tfl_unset())
     v <- v[!trimws(v) %in% .none_texts()]
@@ -735,6 +779,7 @@
       if (!length(v)) NULL else if (identical(type, "levels") && !isTRUE(prm$multiple)) v[1L] else v
     },
     list = , columns = .tpl_list_parse(v, prm),
+    lines = .tpl_lines_parse(v, prm),
     table = if (.tbl_is_state(v)) .tbl_read(v),
     # (R as typed, never YAML: TRUE stays the text TRUE, `x: y` stays that text)
     r = {
@@ -759,14 +804,118 @@
     number = .num_or_null(shown),
     text = if (is.null(shown)) "" else .tpl_show(shown),
     r = .tpl_r_text(shown),
-    list = , columns = .tpl_list_text(shown, prm),
+    # (a list the rows cannot show is drawn as its YAML box)
+    list = .tpl_list_text(shown, prm) %||% .tpl_yaml_block(shown),
+    columns = .tpl_list_text(shown, prm),
+    lines = .tpl_lines_text(shown),
     table = .tpl_table_state(shown, prm),
     vars = , chips = , choices = , picks = as.character(shown %||% character()),
     levels = if (isTRUE(prm$multiple)) as.character(shown %||% character()) else
       as.character(shown %||% "")[1L],
     as.character(shown %||% "")[1L]), error = function(e) NULL)
   if (is.null(raw)) return(NULL)
-  tryCatch(.tpl_value(raw, type, prm), error = function(e) NULL)
+  tryCatch(.tpl_field_arg(raw, type, prm, shown, echo = FALSE), error = function(e) NULL)
+}
+
+# A template argument's field read back the way tpl_widget() drew it -- the
+# add-report dialog and the card both read through here: a list the
+# "name | text" rows cannot show is its YAML box (.tpl_yaml_read()), any other
+# field its own reader (.tpl_value()).  The rule of an empty field:
+#   NULL          "not given" (the argument left out, the template's
+#                 default): an empty or blank field, a list whose entries
+#                 are all empty, and (`echo`) a field that says what it sent
+#                 untouched when drawn with `shown` (.tpl_untouched());
+#   tfl_unset()   "(none)";
+#   the value     else, a list's empty entries ("", NA, none) dropped.
+# `shown`: the value the field was drawn with.  An error: a YAML box that
+# does not read (the caller says so).  No Shiny.
+.tpl_field_arg <- function(raw, type, prm = NULL, shown = NULL, echo = TRUE) {
+  if (is.null(raw)) return(NULL)
+  if (identical(type, "list") && is.null(.tpl_list_text(shown, prm))) {
+    txt <- paste(as.character(raw), collapse = "\n")
+    if (.tpl_none_ok(prm) && trimws(txt) %in% .none_texts()) return(tflspec::tfl_unset())
+    v <- .tpl_yaml_read(txt)
+  } else {
+    v <- .tpl_value(raw, type, prm)
+  }
+  if (.is_unset(v)) return(v)
+  if (type %in% c("list", "lines", "columns")) v <- .tpl_drop_empty(v)
+  if (is.null(v)) return(NULL)
+  if (echo && !is.null(shown) && identical(v, .tpl_untouched(shown, type, prm))) return(NULL)
+  v
+}
+
+# A list value's empty entries dropped (none, NA, "" or a blank text, an
+# empty vector or list); NULL when none is left.  R code and other tagged
+# values are kept as they are.
+.tpl_drop_empty <- function(v) {
+  if (is.null(v) || is.object(v) || !(is.list(v) || is.atomic(v))) return(v)
+  empty <- vapply(as.list(v), function(e) {
+    is.null(e) || (!is.object(e) && (is.atomic(e) || is.list(e)) &&
+                     (!length(e) || (is.atomic(e) && length(e) == 1L &&
+                                       (is.na(e) || !nzchar(trimws(as.character(e)))))))
+  }, NA)
+  v <- v[!empty]
+  if (length(v)) v
+}
+
+# The arguments the add-report dialog writes for template `prm_all`
+# (.tpl_params()), from what its fields send: `raws` by argument name (a
+# pick's "Add all suggested" already expanded; `population` the report's
+# set control, .tpl_asks_report_pop(); returned as attribute "population",
+# never as an argument: the one setter writes it, .write_report_population()),
+# `nones` by name a
+# switch's <id>__none input, `study` the study SPEC (its values prefill the
+# fields).  An optional argument is written only when its field says other
+# than what it sent untouched (.tpl_field_arg()); a required one empty
+# gives no args and attribute "missing" (its name).  No Shiny.
+.tpl_dialog_args <- function(prm_all, raws, study = NULL, nones = list()) {
+  args <- list()
+  # (the report's set: not an argument -- the setter writes it, and the
+  # template's `population` argument with it where it takes one (H5);
+  # required for one that needs it, demog, forest_hr)
+  pop <- NULL
+  if (.tpl_asks_report_pop(prm_all)) {
+    pop <- .tpl_value(raws[["population"]], "population", prm_all$population)
+    if (inherits(pop, "tfl_unset")) pop <- NULL
+    # (required: a hidden one that is the report's alone (demog), or a shown
+    # one the template needs (forest_hr); not a KM type's, which may be left out)
+    if (is.null(pop) && isTRUE(prm_all[["population"]]$required) && !.tpl_own_data(prm_all)) {
+      return(structure(list(), missing = "population"))
+    }
+  }
+  for (x in .tpl_dialog_shown(prm_all)) {
+    raw <- raws[[x$name]]
+    type <- .tpl_type(x)
+    start <- .tpl_study_value(study, x) %||% x$default
+    if (!isTRUE(x$required)) {
+      # (an optional one: written only when changed from what its field
+      # sent untouched -- not compared with the start value itself: a
+      # FALSE shown as "false", a list's vectors as its lines, are no edit)
+      if (is.null(raw)) next
+      # (a switch the "(none)" button turned off: its own input, <id>__none)
+      none_in <- nones[[x$name]]
+      if (identical(type, "flag") && isTRUE(none_in)) raw <- .none_word
+      # (a YAML box that does not read: not written)
+      v <- tryCatch(.tpl_field_arg(raw, type, x, start), error = function(e) NULL)
+      if (.tpl_flag_off_drawn(type, v, start, none_in)) next
+      # (an unset only equals an unset; other values: as the field sent them untouched)
+      same <- .same_unset(v, start)
+      if (is.null(v) || isTRUE(same)) next
+      if (is.na(same) && (identical(v, .tpl_untouched(start, type, x)) ||
+                            identical(as.character(unlist(v)), as.character(unlist(start))))) next
+      args[[x$name]] <- v
+      next
+    }
+    v <- tryCatch(.tpl_field_arg(raw, type, x, start, echo = FALSE), error = function(e) NULL)
+    if (is.null(v)) return(structure(list(), missing = x$name))
+    # (the study's own value, as prefilled: left to the study)
+    sv <- .tpl_study_value(study, x)
+    if (!is.null(sv) && identical(as.character(unlist(v)), as.character(unlist(sv)))) next
+    args[[x$name]] <- v
+  }
+  if (!is.null(pop)) attr(args, "population") <- pop
+  args
 }
 
 # A table parameter (a def's input "table": a map<K,V> or a rows<...>,
@@ -805,7 +954,7 @@
 # its id begins with -- adsl_sub: ADSL; else the report's dataset), a
 # variable's values, the card's arguments and the template's params.
 # `rows`: the template's data rows and the report's own (.tpl_data_rows());
-# their ids are the report's data (report_data), NULL: the report's dataset
+# their ids are the report's data (objects(data)), NULL: the report's dataset
 .tpl_table_ctx <- function(data, dataset = NULL, args = list(), params = list(),
                            populations = NULL, rows = NULL) {
   ds <- function(x) {
@@ -814,11 +963,12 @@
   }
   has_rows <- is.data.frame(rows) && nrow(rows) > 0L
   list(
-    # (the source words of a pick: the study's data, the report's -- the ids
-    # of its data rows (tflspec's arg defs: a data row's id), else its `data`
-    # argument or dataset -- and the study's analysis sets)
+    # (the source words of a pick: the study's data, the report's objects --
+    # its data: the ids of its data rows (tflspec's arg defs: a data row's
+    # id), else its `data` argument or dataset -- and the study's analysis
+    # sets)
     study_data = ds(names(data)),
-    report_data = if (has_rows) unique(rows$id) else ds(c(args$data, if (is.null(args$data)) dataset)),
+    objects = list(data = if (has_rows) unique(rows$id) else ds(c(args$data, if (is.null(args$data)) dataset))),
     populations = populations,
     # (vars(adsl_sub): the data row's dataset's columns -- not every
     # dataset's: its `from`, else the dataset its id names or begins with,
@@ -943,8 +1093,8 @@
 .tpl_missing <- function(name, args, study = NULL) {
   prm <- .tpl_shown(.tpl_params(name))
   req <- names(prm)[vapply(prm, function(x) isTRUE(x$required), NA)]
-  # (a required argument the study gives -- its treatment for `by` -- is
-  # not empty: tflspec fills it)
+  # (a required argument the study gives -- not `by`, whose treatment is a
+  # grey suggestion only -- is not empty: tflspec fills it)
   given <- function(a) {
     v <- args[[a]] %||% if (!is.null(study)) .tpl_study_value(study, prm[[a]])
     length(v) > 0L && any(nzchar(as.character(v)))
@@ -963,8 +1113,7 @@
   if (is.null(tp)) return(character())
   miss <- .tpl_missing(tp$name, tp$args, p$spec$study)
   if (.tpl_pop_of_report(.tpl_params(tp$name))) {
-    pid <- as.character(p$spec$outputs[[output_id]]$common$population %||% "")[1L]
-    if (is.na(pid) || !nzchar(pid)) miss <- c("population", miss)
+    if (is.na(.o_population(p$spec$outputs[[output_id]]))) miss <- c("population", miss)
   }
   if (!length(miss)) {
     rule <- .tpl_rule_missing(p, output_id)
@@ -1015,6 +1164,15 @@
   if (nzchar(head)) sprintf(t("%s (%s)"), head, prm$name) else prm$name
 }
 
+# An argument's help as its (i) shows it: in the Japanese UI the Japanese
+# tflspec gives (`help: {en, ja}`), else the doc through the app's texts;
+# "" for none
+.tpl_doc_shown <- function(prm, t = identity, lang = "en") {
+  if (identical(lang, "ja") && length(prm$doc_ja) && nzchar(prm$doc_ja[1L])) return(prm$doc_ja[1L])
+  doc <- prm$doc %||% ""
+  if (nzchar(doc)) t(doc) else ""
+}
+
 # The required arguments to fill in, as the app says it (#752): each by its
 # card's heading, joined by "or" when one of them is enough, and the step
 # it is filled in -- "Fill in Continuous variables (continuous) or
@@ -1063,7 +1221,7 @@
 # is shown) or "page" (the page's titles).  A tflplanner-side lookup, not a
 # part of the template: the table inst/extdata/template_arg_sections.csv
 # (the shipped templates' arguments), else the argument's name (the
-# company's templates, variants, a template not in the table), else "ard".
+# company's templates, a template not in the table), else "ard".
 # Where an argument is drawn only; it is saved as it was, in the report's
 # `template: {name, args}`.
 .tpl_sections <- c("data", "ard", "content", "page")
@@ -1102,7 +1260,7 @@
 .tpl_shown <- function(prm) Filter(function(x) !isTRUE(x$hidden), prm)
 
 # Whether the report says the template's data in its own `data:` steps
-# (the template hides its data stage: km_survival, km_cumulative)
+# (the template hides its data stage)
 .tpl_own_data <- function(prm) {
   any(vapply(prm, function(x) isTRUE(x$hidden) && identical(x$step, "data"), NA))
 }
@@ -1116,13 +1274,36 @@
   !is.null(p) && isTRUE(p$hidden) && isTRUE(p$required) && !.tpl_own_data(prm)
 }
 
-# Whether the template's analysis set is the report's `population:` field
-# alone: its `population` hidden, required, and not part of the report's own
-# data steps (demog, stf_t02_demog).  The add-report dialog asks for it, and
-# writes it as the report's population, not as an argument.
-.tpl_pop_of_report <- function(prm) {
+# Whether the add-report dialog asks the report's analysis set for a
+# template: every one does (#868, decided by coordinator 11-26 night): the
+# one control "This report's population", the study's populations only,
+# whatever the template says of its `population` -- hidden (demog, a KM
+# type), shown (forest_hr, tflspec_hierarchy) or not at all (tflspec_v1's
+# figures).  A `population` argument is never drawn as a field of its own
+# (.tpl_dialog_shown()); where the set is written: .tpl_pop_is_arg()
+.tpl_asks_report_pop <- function(prm) TRUE
+
+# The template's parameters the add-report dialog draws as fields: the
+# shown ones but `population`, which is the report's set control
+.tpl_dialog_shown <- function(prm) {
+  s <- .tpl_shown(prm)
+  s[!vapply(s, function(x) identical(x$name, "population"), NA)]
+}
+
+# The `population` parameter the set control stands for; a template with
+# none (tflspec_v1's figures) gets a bare one: optional, no default
+.tpl_pop_param <- function(prm) {
+  x <- prm[["population"]]
+  if (is.null(x)) list(name = "population", required = FALSE) else x
+}
+
+# Whether the template takes its set as a shown argument (forest_hr,
+# tflspec_hierarchy): the one setter of a report's set
+# (.write_report_population(), .o_write_set()) then also writes that
+# argument, the same value; a hidden one, or none, is the report's set alone
+.tpl_pop_is_arg <- function(prm) {
   p <- prm[["population"]]
-  !is.null(p) && isTRUE(p$hidden) && isTRUE(p$required) && !.tpl_own_data(prm)
+  !is.null(p) && !isTRUE(p$hidden)
 }
 
 # A report's `data:` steps as the card's fields say them: the dataset
@@ -1204,9 +1385,15 @@
   if (!is.null(name)) o$template$name <- name
   prm <- .tpl_params(o$template$name)
   args <- args[c(intersect(names(prm), names(args)), setdiff(names(args), names(prm)))]
-  if (!is.null(args$population)) o$common$population <- as.character(args$population)
-  # (a template whose analysis set is the report's population (demog) holds
-  # it in `common:`, not in its arguments)
+  # (the report's set written where the report's set lives, never `common:`
+  # (A2-T, tflspec::tfl_set_report_set()): a figure's data `population:`
+  # (canon 11-15), a data map's, a template's set argument -- .o_set_population();
+  # #868.  Every write of this file then goes through the setter,
+  # .write_report_population(), which keeps the template's `population`
+  # argument the same value: H5)
+  if (!is.null(args$population)) o <- .o_set_population(o, as.character(args$population), p$spec$study)
+  # (a template whose analysis set is the report's population (a hidden data
+  # stage) holds it on the report's data, not in its arguments)
   if (.tpl_pop_of_report(prm)) args$population <- NULL
   o$template <- .tpl_write_args(o$template, args)
   o
@@ -1461,7 +1648,7 @@ $(document).on('shiny:connected', function() {
 # "study" with no key), "fallback" the default for when the study standard
 # is undefined, "default" with a study key a study reference with no value
 # (kind "none": no badge, the field says "(none)"), the rest (template,
-# default with no key, variant:<name>) the template's own.
+# default with no key) the template's own.
 .tpl_badge_of <- function(a, args, rows) {
   if (is.null(rows)) return(NULL)
   r <- rows[rows$param == a, , drop = FALSE]
@@ -1562,12 +1749,12 @@ $(document).on('shiny:connected', function() {
 }
 
 # A template report's analysis set, for its data step (#751 item 6): the
-# report's own (`common: population`) and the analysis data the template
+# report's own (as its data says it, .o_population()) and the analysis data the template
 # makes with the population each has as tflspec resolves it (a template
 # row's own, else the report's) -- a data frame id, from, population; NULL
 # rows when it cannot be resolved
 .tpl_pop_view <- function(p, output_id) {
-  pid <- as.character(p$spec$outputs[[output_id]]$common$population %||% NA_character_)[1L]
+  pid <- .o_population(p$spec$outputs[[output_id]])
   ad <- .tpl_resolved(p, output_id)$ard$analysis_data
   rows <- if (length(ad)) data.frame(
     id = vapply(ad, function(x) as.character(x$id %||% NA_character_)[1L], ""),
@@ -1585,7 +1772,7 @@ $(document).on('shiny:connected', function() {
     class = "small mb-2",
     shiny::div(class = "mb-1",
                with_tip(shiny::span(shiny::strong(t("Analysis set (population)")), ": ", shiny::code(pop)),
-                        t("The report's analysis set (common: population), set on the report list. The template's analysis data read it unless their own row names one."))),
+                        t("The report's analysis set (its population:), set on the report list. The template's analysis data read it unless their own row names one."))),
     if (NROW(pv$rows)) shiny::tags$table(
       class = "table table-sm small mb-0",
       shiny::tags$thead(shiny::tags$tr(
@@ -1686,7 +1873,8 @@ $(document).on('shiny:connected', function() {
   o <- sp$outputs[[output_id]]
   if (is.null(o) || is.null(.tpl_spec_name(o))) return(character())
   res <- tryCatch(tflspec::tfl_resolve_output(o, sp$study), error = function(e) NULL)
-  code <- tryCatch(tflspec::tfl_content_code(res), error = function(e) character())
+  code <- tryCatch(tflspec::tfl_content_code(res, study = .content_study(res, sp$study)),
+                   error = function(e) character())
   in_call <- vapply(attr(res, "template")$rest %||% list(), function(it) {
     if (is.list(it) && !identical(it$from, "own") && is.character(it$fn) && length(it$fn) == 1L) it$fn else NA_character_
   }, "")

@@ -8,11 +8,15 @@
 # the report list's marks) is the latest official run's, read from runs/.
 #
 # An official run goes through an autoexec program, which makes a batch
-# folder stamped with the date and time (runs/20260927_143000_all/) and
-# keeps in it everything of the run: each program's log (logrx), what it
-# made (the study ARD, the RTFs), and -- unless asked not to -- the programs
-# and definition workbooks it ran; asked, the data files its programs read
-# (by the data catalog), with their md5 -- a run that can be made again.
+# folder stamped with the date and time (runs/20260927_143000_all/), copies
+# the study into it (programs/, spec/, input/, study.yml, renv.lock; with
+# --data the data folders) and runs the programs THERE: each program's log
+# (logrx), what it made (the study ARD, the RTFs) and the end record land in
+# the folder, never in the study's output/.  The folder is the code: its own
+# autoexec_*.R (and run_paths.R, which says where the data are) run it again
+# elsewhere (--data-root=).  A run that would read or write outside its folder
+# stops before any folder is made.  The study's output/ is the working output
+# of previews and hand runs only.
 #
 #   programs/batch.R               the runner every autoexec sources
 #   programs/ard/autoexec_ard.R    official run of the ARD programs
@@ -78,22 +82,8 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
   # run: its rows go (an NA name would make batch.R fail to parse)
   need <- need[!is.na(names(need))]
   unresolved <- unresolved[!is.na(names(unresolved))]
-  # (the definition: the YAML spec's files)
-  spec_files <- setdiff(.spec_files_yaml(root), .study_file)
-  # (the study's own analysis functions, study key `source`: every ARD
-  # program sources them, by their path from the study folder; #792)
-  own_src <- .split_bar(.study_value(spec, "source", NA))
-  support <- list(
-    ard = c(file.path(lay[["programs_ard"]], c(.ard_setup_file,
-                                               .ard_autoexec_file)),
-            own_src, spec_files),
-    tfl = c(file.path(lay[["programs_tfl"]], c(.autoexec_report_file,
-                                               .fig_setup_file,
-                                               .report_setup_file)),
-            spec_files),
-    all = c(file.path("programs", c(.batch_file, .autoexec_all_file,
-                                    .study_helpers_file)),
-            .study_setup_files(), .study_file))
+  support <- .batch_support(spec, root)
+  own_src <- .batch_own_sources(spec)
   # the study's id (study.yml's; a study folder is named by its id): each
   # run records it, and only its own runs count (tflspec::tfl_run_index())
   sf <- file.path(root, .study_file)
@@ -103,6 +93,7 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
     sid <- basename(normalizePath(root, winslash = "/", mustWork = FALSE))
   }
   made <- stats::setNames(lapply(made, as.character), tfl_progs)
+  dat <- lapply(.batch_data_files(x), as.character)
   # the runner is tflspec's: the lists of the study's programs (the
   # manifest), then its lines
   manifest <- list(
@@ -117,7 +108,12 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
     support = list(ard = as.character(support$ard),
                    tfl = as.character(support$tfl),
                    all = as.character(support$all)),
-    data = lapply(.batch_data_files(x), as.character))
+    data = dat,
+    data_vars = .batch_data_vars(dat),
+    data_dirs = lay[c("adam", "sdtm", "other")],
+    sources = own_src,
+    check_code = .batch_check_code(root),
+    kind = "run", paths = list())
   c(.banner(
       paste("Program    :", file.path("programs", .batch_file)),
       "The runner of the study's official runs: programs/ard/autoexec_ard.R,",
@@ -131,26 +127,100 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
     "")
 }
 
+# The files a run's programs source(), relative to the study folder, by the
+# part whose programs source them (#792).  Every source() the generated code
+# writes is named here, and nowhere else: a new one is added here (the test
+# "every file the saved programs source() is in the batch's support list"
+# fails when it is not).
+#   ard  every ARD program: programs/ard/ard_setup.R, then the study's own
+#        analysis functions (study key `source`)
+#   tfl  every report program: programs/tfl/report_setup.R; a figure's,
+#        programs/tfl/fig_setup.R too
+#   all  both setups source the study's setup (company_setup.R,
+#        study_setup.R, study_user.R), which sources study_helpers.R; every
+#        autoexec program sources programs/batch.R
+.batch_sourced <- function(spec) {
+  lay <- study_layout()
+  list(
+    ard = c(file.path(lay[["programs_ard"]], .ard_setup_file), .batch_own_sources(spec)),
+    tfl = file.path(lay[["programs_tfl"]], c(.report_setup_file, .fig_setup_file)),
+    all = c(unname(.study_setup_files()), .study_helpers_path(),
+            file.path("programs", .batch_file)))
+}
+
+# The study's own analysis functions (study key `source`) as the ARD
+# programs source them: tflspec's .path_code() with the study's folders
+# (option tflspec.paths), so "./programs\\ard\\f.R" is programs/ard/f.R
+.batch_own_sources <- function(spec) {
+  src <- .split_bar(.study_value(spec, "source", NA))
+  src <- src[!is.na(src) & nzchar(src)]
+  if (!length(src)) return(character())
+  path_code <- utils::getFromNamespace(".path_code", "tflspec")
+  pv <- .study_path_vars()
+  old <- options(tflspec.paths = pv)
+  on.exit(options(old), add = TRUE)
+  env <- list2env(as.list(pv), parent = baseenv())
+  unique(vapply(src, function(s) {
+    as.character(eval(str2lang(path_code(s)), env))
+  }, "", USE.NAMES = FALSE))
+}
+
+# The files kept with the code of a run (the manifest's `support`): what
+# the programs source (.batch_sourced()), the programs that start a run, and
+# the definition (the YAML spec's files, study.yml)
+.batch_support <- function(spec, root) {
+  lay <- study_layout()
+  spec_files <- setdiff(.spec_files_yaml(root), .study_file)
+  src <- .batch_sourced(spec)
+  list(
+    ard = unique(c(src$ard, file.path(lay[["programs_ard"]], .ard_autoexec_file),
+                   spec_files)),
+    tfl = unique(c(src$tfl, file.path(lay[["programs_tfl"]], .autoexec_report_file),
+                   spec_files)),
+    all = unique(c(src$all, file.path("programs", .autoexec_all_file), .study_file)))
+}
+
+# The data-folder variable (path_adam, path_sdtm, path_other) the generated
+# code reads each data catalog path through: tflspec's own rule
+# (.path_code(): backslashes are slashes, a leading ./ goes), with the
+# study's folders (option tflspec.paths).  "" when no data folder holds the
+# path.  A named character vector, path -> variable.
+.batch_data_vars <- function(dat) {
+  paths <- unique(unlist(dat, use.names = FALSE))
+  if (!length(paths)) return(character())
+  path_code <- utils::getFromNamespace(".path_code", "tflspec")
+  old <- options(tflspec.paths = .study_path_vars())
+  on.exit(options(old), add = TRUE)
+  vars <- vapply(paths, function(p) {
+    code <- path_code(p)
+    hit <- regmatches(code, regexec("^file[.]path[(](path_[A-Za-z_]+), ", code))[[1L]]
+    v <- if (length(hit)) hit[2L] else code
+    if (v %in% c("path_adam", "path_sdtm", "path_other")) v else ""
+  }, "")
+  stats::setNames(unname(vars), paths)
+}
+
+# The study's own code the runner scans for paths outside the batch folder:
+# the company's and the user's setup (not the generated study_helpers.R: the
+# user cannot fix it) and the study's own ARD functions
+.batch_check_code <- function(root) {
+  fun <- list.files(file.path(root, .study_fun_dir), pattern = "[.][Rr]$")
+  c(.company_setup_path(), .study_user_path(),
+    if (length(fun)) file.path(.study_fun_dir, sort(fun)))
+}
+
 # programs/tfl/fig_setup.R: the study's setup, the packages the figures'
 # code uses (the designed figures': ggsurvfit for a KM ...), the figure
-# style of the company standards (tflspec), and report_content()
+# style of the company standards, and report_content() -- tflspec writes
+# it (tfl_setup_program(), G5-1b)
 .fig_setup_code <- function(p = NULL) {
-  code <- .with_study_code(tflspec::tfl_fig_setup_code(.std_fig_style()))
-  # after its banner (the comment lines it starts with)
-  at <- match(FALSE, grepl("^#", code), nomatch = length(code) + 1L) - 1L
-  rest <- utils::tail(code, length(code) - at)
-  rest <- rest[cumsum(nzchar(rest)) > 0L]
-  c(utils::head(code, at),
-    if (at) "",
-    "# the study's setup: the company's, the study's folders and id, your own",
-    .source_study_setup(),
-    "",
-    "# the packages the figures' code uses",
-    paste0("library(", .fig_setup_libs(p), ")"),
-    "",
-    rest,
-    "",
-    .report_content_fun)
+  s <- company_standards()
+  ctx <- .setup_context_args()
+  libs <- .fig_setup_libs(p)
+  tflspec::tfl_setup_program(
+    "fig_setup", standards = s[c("figure_settings", "figure_colors", "figure_markers")],
+    attached = ctx$attached, study_code = ctx$study_code, fig_libs = libs,
+    layout = study_layout())
 }
 
 # ggplot2, patchwork, dplyr, and what the study's designed figures use
@@ -173,9 +243,11 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
     paste("  Rscript", file, "--no-code        the batch folder without the code"),
     paste("  Rscript", file, "--data           with the data files the programs read"),
     "Run it from the study folder.  It makes a batch folder",
-    "runs/<date>_<time>_<what>/: each program's log (logrx), what the run",
-    "made, the programs and definition workbooks it ran, the R and package",
-    "versions (session_info.txt) and, with --data, the data it read.",
+    "runs/<date>_<time>_<what>/, copies the study into it and runs the",
+    "programs there: each program's log (logrx), what the run made, the",
+    "programs and definition workbooks it ran, the R and package versions",
+    "(session_info.txt) and, with --data, the data it read.  The study's",
+    "output/ is not touched.  The folder's own autoexec_*.R run it again.",
     paste0("Generated  : tflplanner ", utils::packageVersion("tflplanner"),
            ", ", format(date, "%Y-%m-%d")))
 }
@@ -296,7 +368,8 @@ batch_data_plan <- function(study, parts = c("ard", "tfl"), output_ids = NULL) {
   # (the same reports, ARD and definition files: the same program -- a
   # save after a table's card edit writes none again, #417)
   key <- list(p$ard, p$outputs, p$study, p$sheets$report, p$sheets$codelists, p$fig_designs,
-              p$lf, .spec_files_yaml(root), root, Sys.Date(), .code_context$opts)
+              p$lf, .spec_files_yaml(root), root, Sys.Date(), .code_context$opts,
+              .batch_check_code(root))
   if (!identical(.batch_cache$key, key)) {
     .batch_cache$code <- batch_code(p, root = root)
     .batch_cache$key <- key
@@ -319,7 +392,8 @@ batch_data_plan <- function(study, parts = c("ard", "tfl"), output_ids = NULL) {
 #' -- which makes a batch folder `runs/<date>_<time>_<what>/` with each
 #' program's log, what the run made, the R and package versions
 #' (`session_info.txt`, and the study's `renv.lock` when it has one), with
-#' `code = TRUE` the programs and definition workbooks it ran, and with
+#' the study's programs and definition files copied in (the folder is the
+#' code: `code` is accepted and does nothing), and with
 #' `data = TRUE` the data files its programs read.  `list_batches()` lists
 #' a study's batch folders.
 #'
@@ -423,10 +497,16 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
   # home so an app opened later finds it (live_runs.R)
   px <- processx::process$new(
     file.path(R.home("bin"), "Rscript"),
-    c(prog, if (!code) "--no-code", if (isTRUE(data)) "--data", only,
+    # the run's R reads neither the user's .Rprofile nor .Renviron (B2, the
+    # user's decision 2026-11-24): its library paths are this R's (R_LIBS)
+    c("--no-init-file", "--no-environ", prog,
+      if (!code) "--no-code", if (isTRUE(data)) "--data", only,
       if (length(exclude)) paste0("--exclude=", .batch_exclude(study$planner, exclude)),
       if (length(batch)) c("--batch", batch)),
     wd = study$path,
+    # the run's own R finds the packages this R does: its library paths, the
+    # rest of the environment as it is ("current")
+    env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
     stdout = out, stderr = "2>&1", cleanup = FALSE)
   rec <- tryCatch(.record_run(px, study, paste(parts, collapse = "+"), before),
                   error = function(e) NULL)
@@ -542,6 +622,9 @@ list_batches <- function(study) {
   dirs <- if (dir.exists(root)) sort(list.dirs(root, full.names = FALSE,
                                                recursive = FALSE),
                                      decreasing = TRUE) else character()
+  # only real batch folders: a folder starting with "." (.lock ...) is the
+  # runner's own
+  dirs <- dirs[!startsWith(dirs, ".")]
   rows <- lapply(dirs, function(d) {
     csv <- file.path(root, d, "run.csv")
     r <- if (file.exists(csv)) tryCatch(
@@ -552,8 +635,16 @@ list_batches <- function(study) {
     ex <- if (file.exists(bt)) sub("^Excluded :\\s*", "", grep("^Excluded :",
       readLines(bt, warn = FALSE), value = TRUE))
     ex <- if (length(ex) && !identical(ex[1L], "none")) ex[1L] else ""
+    # (the folder's name gives when and what; the set is batch.txt's, below:
+    # a name's _2, _3 is the suffix of a run started in the same second as
+    # another, not a set)
     m <- regmatches(d, regexec("^([0-9]{8})_([0-9]{6})_(ard|report|all)(?:_(.*))?$",
                                d, perl = TRUE))[[1L]]
+    # how it ran: batch.txt's "Kind :" (a preview), "Re-run :" (made again
+    # elsewhere); only a run with `Verified : yes` is official
+    btxt <- if (file.exists(bt)) readLines(bt, warn = FALSE) else character()
+    kind <- if (any(grepl("^Kind +: *preview", btxt))) "preview" else
+      if (any(grepl("^Re-run +:", btxt))) "rerun" else "run"
     # the named batch: batch.txt's "Batch set :" (the folder carries it too)
     set <- if (file.exists(bt <- file.path(root, d, "batch.txt"))) sub(
       "^Batch set :\\s*", "", grep("^Batch set :", readLines(bt, warn = FALSE),
@@ -578,7 +669,8 @@ list_batches <- function(study) {
       state = if (is.na(fin) || is.null(r)) "incomplete" else
         if (errs > 0L) "failed" else "done",
       finished = fin,
-      code = dir.exists(file.path(root, d, "code")),
+      kind = kind,
+      code = dir.exists(file.path(root, d, "programs")),
       data = dir.exists(file.path(root, d, "data")),
       excluded = ex,
       path = file.path(root, d), stringsAsFactors = FALSE)
@@ -586,7 +678,8 @@ list_batches <- function(study) {
   out <- do.call(rbind, c(list(data.frame(
     batch = character(), started = character(), what = character(),
     set = character(), programs = integer(), errors = integer(),
-    state = character(), finished = character(), code = logical(),
+    state = character(), finished = character(), kind = character(),
+    code = logical(),
     data = logical(),
     excluded = character(), path = character())), rows))
   rownames(out) <- NULL
@@ -606,7 +699,7 @@ list_batches <- function(study) {
 #'
 #' What changed between two batch folders of a study ([list_batches()]):
 #' their inputs -- the data, by the md5 `data_manifest.csv` records, and
-#' the code, by the md5 of the files of `code/`, where both runs kept them
+#' the code, by the md5 of the files `snapshot.csv` records, where both runs kept them
 #' -- and their results (`output/`).  After a fix to the data or the
 #' programs, it says whether only what was fixed changed.
 #'
@@ -678,10 +771,13 @@ compare_batches <- function(study, batch, against = NULL) {
     stats::setNames(m$md5, m$path)
   }
   code_md5 <- function(dir) {
-    d <- file.path(dir, "code")
-    if (!dir.exists(d)) return(NULL)
-    f <- list.files(d, recursive = TRUE)
-    stats::setNames(unname(tools::md5sum(file.path(d, f))), f)
+    # the whole folder is the code: snapshot.csv records the md5 of the
+    # study's files it copied (programs/, spec/, input/ ...)
+    f <- file.path(dir, "snapshot.csv")
+    if (!file.exists(f)) return(NULL)
+    m <- utils::read.csv(f, colClasses = "character")
+    m <- m[!startsWith(m$path, "data/"), , drop = FALSE]
+    stats::setNames(m$md5, m$path)
   }
   outs <- sort(union(list.files(file.path(a, "output"), recursive = TRUE),
                      list.files(file.path(b, "output"), recursive = TRUE)))

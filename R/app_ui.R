@@ -76,6 +76,8 @@ details.ard-fn > summary::-webkit-details-marker { display: none; }
 details.ard-fn[open] .ard-fn-closed, details.ard-fn:not([open]) .ard-fn-open { display: none; }
 .ard-fn-near { opacity: .7; }
 .handsontable td, .handsontable th { font-size: 12.5px; }
+/* a cell kept as it is (read only): light grey, before anyone types */
+.handsontable td.htDimmed { background-color: #f3f3f3; }
 .rp-dirty { color: #b45309; font-weight: 600; }
 .rp-study { font-weight: 600; }
 .rp-assist { background: var(--bs-tertiary-bg, #f6f7f9); }
@@ -408,7 +410,8 @@ app_ui <- function(lang = "en") {
   # report's "data" arguments (.tpl_arg_section).  A step's own R program is
   # the analysis step's (its switch is there).
   step_data <- shiny::div(
-    class = "mt-2",
+    class = "mt-2 rp-fold-scope", `data-fold-stage` = "data",
+    .stage_fold_bar("data", lang),
     shiny::conditionalPanel(
       "output.data_is_code == 'yes'",
       shiny::p(class = "alert alert-info py-1 small",
@@ -481,7 +484,8 @@ app_ui <- function(lang = "en") {
   # (a listing has no ARD: only the note of ard_kind_note stays in #step_ard
   # -- rp-step-disable)
   step_ard <- shiny::div(
-    id = "step_ard", class = "mt-2",
+    id = "step_ard", class = "mt-2 rp-fold-scope", `data-fold-stage` = "ard",
+    .stage_fold_bar("ard", lang),
     # (a template report's "analysis" arguments: its only child shown then)
     shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_card_ard")),
     # the definition or the report's own code (R/step_code.R)
@@ -556,7 +560,8 @@ app_ui <- function(lang = "en") {
       shiny::uiOutput("ard_summary")))
 
   step_content <- shiny::div(
-    class = "mt-2",
+    class = "mt-2 rp-fold-scope", `data-fold-stage` = "content",
+    .stage_fold_bar("content", lang),
       # the table's rework (process_code): its data made from the ARD, folded
       # (a template report has none: its content is the template's)
       shiny::div(class = "rp-code-only",
@@ -671,10 +676,11 @@ app_ui <- function(lang = "en") {
                               shiny::div(class = "rp-code-only", .designer_ui(t))))
 
   step_page <- shiny::div(
-    class = "mt-2",
+    class = "mt-2 rp-fold-scope", `data-fold-stage` = "page",
+    .stage_fold_bar("page", lang),
     # (a template report's "page" arguments)
     shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_card_page")),
-    pane_head(t("This report's page"), t("The page of the report chosen on the left: its titles, footnotes, its own header or footer, and tokens of your own ({STUDY} ...). Study defaults = every report's.")),
+    pane_head(t("This report's page"), t("The page of the report chosen on the left: its titles, footnotes, its own header or footer, and values of your own to insert ({STUDY} ...). Study defaults = every report's.")),
     shiny::tags$style(shiny::HTML(.page_form_css)),
     shiny::tags$script(shiny::HTML(.page_form_js)),
     # its page pattern (Standard, Compact ...): what it inherits
@@ -760,6 +766,8 @@ app_ui <- function(lang = "en") {
                             shiny::tags$style(shiny::HTML(.result_tabs_css)),
                             shiny::tags$style(shiny::HTML(.builder_cards_css)),
                             shiny::tags$script(shiny::HTML(.builder_cards_js)),
+                            shiny::tags$style(shiny::HTML(.stage_fold_css)),
+                            shiny::tags$script(shiny::HTML(.stage_fold_js)),
                             shiny::tags$style(shiny::HTML(.tpl_css)),
                             shiny::tags$script(shiny::HTML(.tpl_js)),
                             shiny::tags$style(shiny::HTML(.none_css)),
@@ -893,18 +901,18 @@ app_ui <- function(lang = "en") {
               bslib::card_header(shiny::textOutput("data_preview_head", inline = TRUE)),
               shiny::uiOutput("data_dim"),
               DT::DTOutput("data_head")))),
-        # the ADaM levels: the one file whose levels study$adam gets (#742)
+        # ADaM pre-processing: blanks to NA, and the one file whose levels study$adam gets (#742)
         bslib::nav_panel(
-          t("ADaM levels"), value = "adam_levels",
+          t("ADaM pre-processing"), value = "adam_levels",
           bslib::layout_columns(
             col_widths = bslib::breakpoints(sm = 12, lg = 8),
             bslib::card(
               bslib::card_header(with_tip(
-                paste0(t("ADaM levels"), " (settings.adam_levels)"),
+                paste0(t("ADaM pre-processing"), " (settings.adam_levels)"),
                 t("A define.xml or a Define Spec workbook chosen and applied: study$adam gets the levels of its code lists (a blank is NA either way, and study$adam_org is the file as it is). Nothing applied: no levels. A report's own levels: / labels: apply either way."))),
               shiny::uiOutput("adam_levels_status"),
               shiny::p(class = "small text-muted mb-2",
-                       t("The ARD, figure and listing programs apply levels to the ADaM by this setting.")),
+                       t("The study setup applies this to the ADaM once; each ARD, figure and listing program reads that ADaM.")),
               shiny::div(
                 class = "d-flex gap-2 align-items-end",
                 shiny::div(class = "flex-grow-1",

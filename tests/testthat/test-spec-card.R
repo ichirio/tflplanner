@@ -418,12 +418,14 @@ test_that("a help by language is the card's language's", {
 
 test_that("an r input is an R-expression field: its R mark fixed, no switch", {
   skip_on_cran()
+  # (plan_cell_style(border = ) is a group, rtf_border()'s fields with the R
+  # switch: tflspec's definition has no `input: r` on it, G10)
   d <- spec_card_defs("plan_cell_style")
-  expect_identical(d$args$border$type, "r")
-  expect_identical(d$args$border$def_type, tflspec::tfl_schema("plan_cell_style")$args$border$type)
+  expect_identical(d$args$border$type, "call<rtf_border>")
+  expect_identical(as.character(field_type(d$args$border)), "group")
   h <- html(spec_card("c", "plan_cell_style", list(fn = "plan_cell_style", args = list())))
   expect_match(h, 'data-arg="border"', fixed = TRUE)
-  expect_false(grepl('id="c__border__isr"', h, fixed = TRUE))
+  expect_true(grepl('id="c__border__isr"', h, fixed = TRUE))
   # the data / analysis built-ins' R (then, code, args, post): input r
   for (fn in c("data", "analysis")) {
     dd <- tflspec::tfl_arg_defs(fn = fn)
@@ -648,4 +650,27 @@ test_that("a positional dots key's field takes the dots' label and help (tflspec
     expect_identical(d$label$en, k[3L], info = k[1L])
     expect_true(is.character(d$help) && nzchar(d$help), info = k[1L])
   }
+})
+
+test_that("a field the definitions keep above says so, and the page keeps it there", {
+  skip_on_cran()
+  # (user GUI check, 2026-11-24: plan_style's border, a key field, went to
+  # the fold when switched to R -- the page undid the server's rule)
+  f <- spec_card_fields("plan_style")
+  expect_true("keep" %in% names(f))
+  expect_true(f$keep[f$name == "border"])
+  expect_true(all(f$shown[f$keep]))
+  expect_true(all(f$keep[f$tier %in% c("required", "key")]))
+  h <- html(spec_card("c", "plan_style", list(fn = "plan_style", args = list())))
+  for (a in f$name) {
+    has <- grepl(sprintf('data-arg="%s"[^>]*data-keep-up="1"', a), h)
+    expect_identical(has, f$keep[f$name == a], info = a)
+  }
+  # the page: a kept field is never moved to the fold, and a field switched
+  # to R counts as being written (one rule, read from the attribute)
+  js <- .builder_cards_js
+  expect_match(js, "f.attr('data-keep-up') !== '1'", fixed = TRUE)
+  expect_match(js, "f.find('.rp-isr').is(':checked')", fixed = TRUE)
+  # (a press inside the field -- its R or (none) switch -- is not leaving it)
+  expect_match(js, "if (downIn && f[0].contains(downIn)) return;", fixed = TRUE)
 })
