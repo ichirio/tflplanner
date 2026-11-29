@@ -1,0 +1,121 @@
+# The tests against rtfreporter as on CRAN (v0.9.0), not its next, with
+# tflspec from next: tflplanner must work with the rtfreporter users install
+# (the owner, 2026-11-29: the CRAN version is used for a while).  It reports
+# what fails; it holds no pull request: it runs on a push to next (each
+# merge), each morning, by hand, and on a pull request only when this file
+# changes -- there it lists the failures in the summary and passes, so the
+# automerge script is not stopped by it.  Its jobs' names do not start with
+# "tests" (the automerge script waits for every tests* check).  The test
+# files run in quick-check's 4 shards (.github/test-shards.csv).  Change the
+# tag here when rtfreporter's CRAN version changes.
+on:
+  push:
+    branches: [next]
+  schedule:
+    # 21:00 UTC = 6:00 JST
+    - cron: "0 21 * * *"
+  workflow_dispatch:
+  pull_request:
+    branches: [next]
+    paths:
+      - ".github/workflows/rtfreporter-cran.yaml"
+
+name: rtfreporter-cran
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rtfreporter-cran-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cran-rtfreporter:
+    runs-on: ubuntu-latest
+    name: rtfreporter v0.9.0 (shard ${{ matrix.shard }}/4, ubuntu-latest, R release)
+
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      NOT_CRAN: true
+      RTFREPORTER_TAG: v0.9.0
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::testthat, any::remotes
+          needs: check
+
+      # rtfreporter from its CRAN tag, tflspec from next (with no
+      # dependencies: the tag's rtfreporter stays)
+      - name: rtfreporter from its CRAN tag, tflspec from next
+        shell: Rscript {0}
+        run: |
+          tag <- Sys.getenv("RTFREPORTER_TAG")
+          remotes::install_github(paste0("ichirio/rtfreporter@", tag), upgrade = "never",
+                                  dependencies = FALSE, force = TRUE)
+          remotes::install_github("ichirio/tflspec@next", upgrade = "never", dependencies = FALSE)
+          for (pkg in c("rtfreporter", "tflspec")) {
+            cat(sprintf("%s %s RemoteSha %s\n", pkg, utils::packageVersion(pkg),
+                        utils::packageDescription(pkg)$RemoteSha))
+          }
+          stopifnot(identical(paste0("v", utils::packageVersion("rtfreporter")), tag))
+
+      - name: Install the package
+        run: R CMD INSTALL --no-docs --no-multiarch .
+
+      # as quick-check's shards: 4 workers, the slow files too
+      - name: Tests (shard ${{ matrix.shard }})
+        env:
+          TESTTHAT_CPUS: 4
+          TFLPLANNER_QUICK: false
+          SHARD: ${{ matrix.shard }}
+        shell: Rscript {0}
+        run: |
+          options(Ncpus = 4L)
+          testthat::set_max_fails(Inf)
+          pkg <- read.dcf("DESCRIPTION", fields = "Package")[1L, 1L]
+          map <- utils::read.csv(".github/test-shards.csv", comment.char = "#",
+                                 colClasses = "character")
+          all_files <- basename(Sys.glob("tests/testthat/test-*.R"))
+          new <- setdiff(all_files, map$file)
+          by_name <- vapply(new, function(f) sum(as.integer(charToRaw(f))) %% 4L + 1L, 1L)
+          files <- c(map$file[map$shard == Sys.getenv("SHARD")],
+                     new[as.character(by_name) == Sys.getenv("SHARD")])
+          stems <- sub("[.]R$", "", sub("^test-", "", files))
+          stopifnot(length(stems) > 0L, all(grepl("^[A-Za-z0-9_-]+$", stems)))
+          library(pkg, character.only = TRUE)
+          res <- testthat::test_dir("tests/testthat", package = pkg, load_package = "installed",
+                                    filter = paste0("^(", paste(stems, collapse = "|"), ")$"),
+                                    reporter = testthat::ProgressReporter$new(show_praise = FALSE),
+                                    stop_on_failure = FALSE)
+          d <- as.data.frame(res)
+          bad <- unlist(lapply(res, function(t) {
+            e <- Filter(function(x) inherits(x, c("expectation_failure", "expectation_error")),
+                        t$results)
+            if (length(e)) sprintf("- `%s`: %s -- %s", t$file, t$test,
+                                   substr(gsub("\\s+", " ", conditionMessage(e[[1L]])), 1L, 400L))
+          }))
+          out <- c(sprintf("## Shard %s with rtfreporter %s, tflspec %s (R %s)", Sys.getenv("SHARD"),
+                           utils::packageVersion("rtfreporter"), utils::packageVersion("tflspec"),
+                           getRversion()),
+                   sprintf("%d files, %d tests; %d failed, %d errors, %d skipped",
+                           length(unique(d$file)), nrow(d), sum(d$failed), sum(d$error),
+                           sum(d$skipped)),
+                   "", if (length(bad)) c("Failures and errors (the first of each test):", bad)
+                   else "No failures.")
+          cat(out, sep = "\n")
+          cat(out, file = Sys.getenv("GITHUB_STEP_SUMMARY"), sep = "\n", append = TRUE)
+          if (length(bad) && Sys.getenv("GITHUB_EVENT_NAME") != "pull_request") quit(status = 1L)
