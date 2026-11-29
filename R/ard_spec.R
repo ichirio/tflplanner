@@ -321,8 +321,9 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
 #' reads back the ARD it makes.
 #'
 #' @param study An `rtfstudy`.
-#' @param output_id A report, or `NULL` for the study (saved where the
-#'   definition's `output` says).
+#' @param output_id A report, or `NULL` for the study (each report's ARD
+#'   saved to its own file, `output/ard/report/<id>.rds`, with its record
+#'   `<id>.csv`; the study's working folder has no collected study ARD).
 #' @param timeout Seconds to allow.
 #' @return A list: `ard` (or `NULL`), `error`, `log`, `seconds`, `code`.
 #' @examples
@@ -349,6 +350,7 @@ run_ard <- function(study, output_id = NULL, timeout = 600) {
   code <- .ard_spec_code(spec, output_id = output_id,
                         save = is.null(output_id), dir = study$path,
                         codelists = .study_codelists(study$planner))
+  if (is.null(output_id)) code <- .ard_no_collect(code)
   tmp <- tempfile("ard")
   dir.create(tmp)
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
@@ -368,6 +370,22 @@ run_ard <- function(study, output_id = NULL, timeout = 600) {
        seconds = round(as.numeric(difftime(Sys.time(), t0, units = "secs")),
                        1),
        code = code)
+}
+
+# The whole study's ARD code for the working folder: the reports' own files
+# and records only (save_ard()), no collected study ARD -- collect_ard() is
+# a run's, in its batch folder (canon Q1 (a), tflspec#1027)
+.ard_no_collect <- function(code) {
+  code <- code[!grepl("^collect_ard\\(", code)]
+  i <- grep("^# each report's ARD into its own file", code)
+  if (length(i) == 1L && i + 2L <= length(code) &&
+      grepl("^# ARD collected from those files", code[i + 2L])) {
+    code <- c(code[seq_len(i - 1L)],
+              "# each report's ARD into its own file (output/ard/report/<id>.rds), with",
+              "# the fingerprint of its definition (tfl_ard_spec_hash())",
+              code[-seq_len(i + 2L)])
+  }
+  code
 }
 
 #' An ARD as a plain table to read

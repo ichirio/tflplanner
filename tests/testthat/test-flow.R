@@ -71,10 +71,18 @@ test_that("the study ARD grows output by output, and says where it stands", {
   a3 <- readRDS(file.path(s$path, "output", "ard", "report", "SEX.rds"))
   expect_identical(a3, a2)
 
-  # the whole study at once records every output
+  # the whole study at once records every output: the reports' own files
+  # and records only, no collected study ARD in the working folder
   s$planner$ard$analyses$method[2] <- "categorical"
-  run_ard(s)
+  r <- run_ard(s)
   expect_equal(ard_status(s)$state, c("built", "built"))
+  ard_dir <- file.path(s$path, "output", "ard")
+  expect_true(all(file.exists(file.path(ard_dir, "report",
+                                        c("DM.rds", "DM.csv", "SEX.rds", "SEX.csv")))))
+  expect_false(file.exists(file.path(ard_dir, "ard.rds")))
+  expect_false(file.exists(file.path(ard_dir, "ard_status.csv")))
+  expect_false(any(grepl("^collect_ard\\(", r$code)))
+  expect_true(any(grepl("^  save_ard\\(", r$code)))
 })
 
 test_that("two people saving different parts both keep their changes", {
