@@ -100,8 +100,12 @@
     warns <- character()
     out <- withCallingHandlers(
       tryCatch(expr, error = function(e) {
-        errs <<- c(errs, conditionMessage(e))
-        if (inherits(e, "tflspec_old_form")) old_form <<- TRUE
+        # (an old form: every file's, listed at the end, not this one only)
+        if (inherits(e, "tflspec_old_form")) {
+          if (isFALSE(old_form)) old_form <<- e
+        } else {
+          errs <<- c(errs, conditionMessage(e))
+        }
         NULL
       }),
       warning = function(w) {
@@ -162,17 +166,42 @@
   }
   s$planner <- p
   s$meta <- meta
+  if (!isFALSE(old_form)) problems <- rbind(problems, .old_form_problems(old_form, root))
   attr(s, "problems") <- problems
-  if (old_form) attr(s, "old_form") <- TRUE
+  if (!isFALSE(old_form)) attr(s, "old_form") <- TRUE
   s
 }
 
 # The problems of an old form of the SPEC (`e`, tflspec's
-# `tflspec_old_form`) found in the study folder `root`: one row, its file
-# the place tflspec names (`e$where`, relative to the study folder)
+# `tflspec_old_form`) in the study folder `root`: every file's, so that all
+# are changed before the files are read again -- the study's files read as
+# tflspec reads them (study.yml, defaults.yml ...), then each report file on
+# its own.  A row each, its file the file read (relative to the study
+# folder), else the place tflspec names (`e$where`); `e` itself first when
+# no file read shows it (a form found elsewhere).  (tflspec stops at a
+# file's first old form: a file's next one shows when it is read again.)
 .old_form_problems <- function(e, root) {
-  w <- sub("^[A-Za-z_.]+\\(\\): ", "", as.character(e$where %||% .study_file)[1L])
+  catch <- function(expr) tryCatch({
+    suppressMessages(suppressWarnings(force(expr)))
+    NULL
+  }, tflspec_old_form = function(x) x, error = function(x) NULL)
+  found <- list(list(e = catch(tflspec::tfl_read_study_spec(root)), file = NULL))
+  out_dir <- file.path(root, study_layout()[["spec"]], "outputs")
+  for (f in sort(list.files(out_dir, "\\.ya?ml$", recursive = TRUE, full.names = TRUE))) {
+    found[[length(found) + 1L]] <- list(e = catch(tflspec::tfl_read_output(f)), file = f)
+  }
+  found <- Filter(function(z) !is.null(z$e), found)
+  msgs <- vapply(found, function(z) conditionMessage(z$e), "")
+  if (!conditionMessage(e) %in% msgs) found <- c(list(list(e = e, file = NULL)), found)
+  do.call(rbind, lapply(found, function(z) .old_form_row(z$e, root, z$file)))
+}
+
+# One old form's row: its file (relative to the study folder `root`), its
+# message as tflspec writes it
+.old_form_row <- function(e, root, file = NULL) {
   r <- normalizePath(root, "/", mustWork = FALSE)
+  w <- if (!is.null(file)) normalizePath(file, "/", mustWork = FALSE) else
+    sub("^[A-Za-z_.]+\\(\\): ", "", as.character(e$where %||% .study_file)[1L])
   if (startsWith(w, paste0(r, "/"))) w <- substring(w, nchar(r) + 2L)
   .spec_problems(w, conditionMessage(e))
 }
