@@ -259,37 +259,43 @@
     offer_draft(s)
   }
   # the definition files that do not read: what is wrong, and the two ways
-  # out (fix them and load them, or write them back from the last save)
+  # out (fix them and read them again, or overwrite them with the last save).
+  # A workbook's problem has its sheet, row and column; a YAML file's has
+  # its key (the first `...` of the message), so with no workbook in the
+  # list the columns are File, Key and Problem
   spec_problems_table <- function(pr) {
     if (is.null(pr) || !nrow(pr)) return(NULL)
     v <- function(x) if (is.null(x) || is.na(x)) "" else x
+    book <- any(grepl("[.]xlsx?$", pr$file, ignore.case = TRUE))
+    heads <- if (book) c("File", "Sheet", "Row", "Column", "Problem") else c("File", "Key", "Problem")
     shiny::tags$table(
       class = "table table-sm small",
-      shiny::tags$thead(shiny::tags$tr(lapply(
-        t(c("File", "Sheet", "Row", "Column", "Problem")), shiny::tags$th))),
+      shiny::tags$thead(shiny::tags$tr(lapply(t(heads), shiny::tags$th))),
       shiny::tags$tbody(lapply(seq_len(nrow(pr)), function(i) shiny::tags$tr(
         class = if (identical(pr$severity[i], "warning")) "table-warning",
         shiny::tags$td(shiny::code(pr$file[i])),
-        shiny::tags$td(v(pr$sheet[i])), shiny::tags$td(v(pr$row[i])),
-        shiny::tags$td(v(pr$column[i] %||% NA)),
+        shiny::tags$td(v(pr$sheet[i])),
+        if (book) shiny::tags$td(v(pr$row[i])),
+        if (book) shiny::tags$td(v(pr$column[i] %||% NA)),
         shiny::tags$td(shiny::tags$pre(class = "mb-0 small",
                                        style = "white-space: pre-wrap;",
                                        pr$message[i]))))))
   }
   # (an old form of the SPEC, which this tflspec no longer reads: changed by
-  # hand as each line says, then loaded; the last save is of the old form
-  # too, so it is not offered to write back)
+  # hand as each line says, then read again; the last save is of the old
+  # form too, so overwriting the files with it is not offered).  A button
+  # names what happens when it is pressed.
   spec_problems_ui <- function(sp, sfx = "") {
     pr <- sp$problems
     old <- isTRUE(sp$old_form)
     shiny::tagList(
-      shiny::p(if (old) t("The definition files are of an older form of the SPEC, which this tflspec no longer reads. The study is open as it was last saved. Change the files as each line below says, then load them. Until then the study cannot be saved.") else
-        t("The definition files were changed outside tflplanner but could not be read. The study is open as it was last saved. Fix the files and load them, or write the files back from the last save. Until then the study cannot be saved.")),
+      shiny::p(if (old) t("The definition files are of an older form of the SPEC, which this tflspec no longer reads. The study is open as it was last saved. Change the files as each line below says, then read them again. Until then the study cannot be saved.") else
+        t("The definition files were changed outside tflplanner but could not be read. The study is open as it was last saved. Fix the files and read them again, or overwrite the files with the last save. Until then the study cannot be saved.")),
       spec_problems_table(pr),
       shiny::div(class = "d-flex flex-wrap gap-2",
-        .btn(paste0("spec_reload", sfx), t("Load from the definition files"),
+        .btn(paste0("spec_reload", sfx), t("Read the fixed files again"),
              class = "btn-sm btn-primary"),
-        if (!old) .btn(paste0("spec_writeback", sfx), t("Write the files back from the last save"),
+        if (!old) .btn(paste0("spec_writeback", sfx), t("Overwrite the files with the last save"),
                        class = "btn-sm btn-outline-danger")))
   }
   spec_modal <- function() {
@@ -414,7 +420,7 @@
   }
   shiny::observeEvent(input$merge_files, merge_take("files"))
   shiny::observeEvent(input$merge_mine, merge_take("mine"))
-  # Load from the definition files: read them all, take them in; unsaved
+  # Read the files again: read them all, take them in; unsaved
   # changes are merged part by part
   do_reload <- function() {
     shiny::removeModal()
@@ -525,7 +531,7 @@
     id <- b
     shiny::observeEvent(input[[id]], do_reload())
   })
-  # Write the files back from the last save (the replaced ones kept in
+  # Overwrite the files with the last save (the replaced ones kept in
   # spec/.rejected/); unsaved changes stay unsaved
   do_writeback <- function() {
     shiny::removeModal()
@@ -593,14 +599,14 @@
                   tflplanner_spec_changed = function(e) {
                     shiny::showModal(shiny::modalDialog(
                       title = t("The definition files were changed"),
-                      shiny::p(t("The definition files were changed outside tflplanner since this study was opened. Load them first; your unsaved changes are kept and merged.")),
+                      shiny::p(t("The definition files were changed outside tflplanner since this study was opened. Read them first; your unsaved changes are kept and merged.")),
                       shiny::tags$ul(lapply(e$files$file[e$files$status != "same"], function(f)
                         shiny::tags$li(shiny::code(f)))),
                       footer = shiny::tagList(
                         shiny::modalButton(t("Close")),
-                        .btn("spec_writeback_m", t("Write the files back from the last save"),
+                        .btn("spec_writeback_m", t("Overwrite the files with the last save"),
                              class = "btn-outline-danger"),
-                        .btn("spec_reload_m", t("Load from the definition files"),
+                        .btn("spec_reload_m", t("Read the changed files, keeping my changes"),
                              class = "btn-primary")),
                       easyClose = TRUE))
                     NULL

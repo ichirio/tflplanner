@@ -755,7 +755,7 @@
       }
       return(shiny::tagList(
         shiny::div(class = "small text-muted mb-1", shiny::code(rel), " ",
-                   help_tip(t("The report's own page: in its YAML file (edit it on the left). The pattern it extends and the study defaults fill what it leaves out."))),
+                   help_tip(t("The report's own page: in its YAML file (edit it on the left). The page configuration it picks (style:, else the study's) fills what it leaves out."))),
         if (length(pg)) shiny::tags$pre(class = "small", paste(pg, collapse = "\n")) else
           shiny::p(class = "small text-muted", t("No rows of its own: the study defaults make its page."))))
     }
