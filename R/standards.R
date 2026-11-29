@@ -44,7 +44,7 @@
       value = c("en", "", "", "", "USUBJID",
                 "multiline", "", "30", "", "3", "2", "1"),
       note = c("the app's language: en or ja",
-               "a new study's rounding: r, sas, or blank (rtfreporter's)",
+               "a new study's rounding, forced on its reports (spec/defaults.yml force:): r, sas, or blank (none)",
                "the reports' font (Courier New, Arial ...); blank: rtfreporter's (Courier)",
                "the reports' font size in points (9, 10 ...); blank: rtfreporter's (9)",
                "the subject key of the ARD definition",
@@ -206,7 +206,7 @@
       list(line = "99", left = "{PROGRAM}       Generated on: {DATETIME}")),
     default_cells = default("cells",
       list(template = "{n:.0f} ({p:.1f%})", note = "every categorical cell")),
-    # the company's code lists, copied into a report (where its data is made)
+    # the company's code lists, copied into a study (company -> study -> report)
     codelists = .builtin_codelists(),
     default_layout = default("layout",
       list(blank_where = "between_groups", blank_first = "TRUE",

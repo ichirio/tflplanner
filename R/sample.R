@@ -130,10 +130,9 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
 }
 
 # What the Study tab's "Keys and setup code" shows for the sample: the keys
-# (the subject key `id`, the study ARD's file `output`, and `source`, the R
-# files of an ARD function of its own -- one is written, a pattern the
-# sample's analyses do not use), and a setup code with the libraries and
-# the options a study shares, commented.
+# (the subject key `id`, and `source`, the R files of an ARD function of its
+# own -- one is written, a pattern the sample's analyses do not use), and a
+# setup code with the libraries and the options a study shares, commented.
 .sample_study_words <- function(s) {
   own <- file.path(.study_fun_dir, "ard_cv_geomean.R")
   f <- file.path(s$path, own)
