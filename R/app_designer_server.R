@@ -1190,8 +1190,7 @@
   }
   # the code lists' step: the report's code lists of the design's columns
   # (R/codelists.R), its dialog the app's
-  cl_ids <- .codelist_part_ids("pd_cl", "clfig", edit = "clfig_open_btn",
-                               copy = "clfig_copy_btn")
+  cl_ids <- .codelist_part_ids("pd_cl", "clfig", edit = "clfig_open_btn")
   cl_data <- function() {
     d <- design()
     ds <- unique(toupper(unlist(lapply(d$data, function(s) s$dataset))))
