@@ -1,0 +1,5 @@
+"en","ja"
+"The list %s is kept: reports refer to it (%s).","リスト %s は残します。帳票が参照しています（%s）。"
+"The values %s of %s are kept: reports pick them (%s).","%2$s の値 %1$s は残します。帳票が選んでいます（%3$s）。"
+"A value is in %s twice: %s.","%s に同じ値が 2 回あります: %s。"
+"The study's code lists are not changed here: spec/defaults.yml codelists: has keys this screen does not keep (%s). Change them in the file.","試験のコードリストはここでは直しません。spec/defaults.yml の codelists: に、この画面が残さないキーがあります（%s）。ファイルで直してください。"
