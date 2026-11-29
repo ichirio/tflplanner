@@ -292,10 +292,10 @@
     # .spec_said_keys(); saved, the file keeps them as they are)
     if (!identical(sp$status, "invalid") && isTRUE(sp$keys)) {
       return(shiny::tagList(
-        shiny::p(t("Some keys of the definition files are not keys the SPEC takes, so they were not read. The study is open without them. Change the files as each line below says, then load them.")),
+        shiny::p(t("Some keys of the definition files are not keys the SPEC takes, so they were not read. The study is open without them. Change the files as each line below says, then read them again.")),
         spec_problems_table(pr[pr$severity %in% "warning", , drop = FALSE]),
         shiny::div(class = "d-flex flex-wrap gap-2",
-          .btn(paste0("spec_reload", sfx), t("Load from the definition files"),
+          .btn(paste0("spec_reload", sfx), t("Read the fixed files again"),
                class = "btn-sm btn-primary"))))
     }
     shiny::tagList(
