@@ -164,7 +164,8 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
             "(the rest is saved):\n", ard_problem)
   }
   files <- rbind(files, ard_files)
-  setup_files <- .save_study_setup(study$meta, root, .study_rounding_source(p))
+  si <- .study_setup_inputs(p)
+  setup_files <- .save_study_setup(study$meta, root, si$study, ard = si$ard, setup = si$setup)
   # (an old study_setup.R kept as it was: why, for the save's message)
   study$setup_note <- attr(setup_files, "note")
   files <- rbind(files, setup_files,
