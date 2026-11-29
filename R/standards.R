@@ -207,7 +207,7 @@
       list(line = "99", left = "{PROGRAM}       Generated on: {DATETIME}")),
     default_cells = default("cells",
       list(template = "{n:.0f} ({p:.1f%})", note = "every categorical cell")),
-    # the company's code lists, copied into a report (where its data is made)
+    # the company's code lists, copied into a study (company -> study -> report)
     codelists = .builtin_codelists(),
     default_layout = default("layout",
       list(blank_where = "between_groups", blank_first = "TRUE",
