@@ -27,7 +27,10 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       x
     }
     # step 4: the list and the copying (R/ai_list_ui.R)
-    ai_list_server(input, output, session, path, ver, reload_now, notify, guarded, t, dirty = dirty)
+    # (the API's drafts of this session, for step 4's list: R/ai_connect_ui.R)
+    ai_drafts_mem <- shiny::reactiveVal(NULL)
+    ai_list_server(input, output, session, path, ver, reload_now, notify, guarded, t, dirty = dirty,
+                   drafts = ai_drafts_mem)
     # the look of past reports (R/ai_style_ui.R)
     ai_style_server(input, output, session, notify, guarded, t)
     # another study opened: its own check, none yet
@@ -269,7 +272,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
 
     # -- the AI settings, the API's sending, 3's lower tabs, 4's preview -------
     # (R/ai_connect_ui.R)
-    ai_c <- ai_connect_server(input, output, session, path, requests, collected, act, notify, t, lang)
+    ai_c <- ai_connect_server(input, output, session, path, requests, collected, act, notify, t, lang,
+                              drafts_mem = ai_drafts_mem)
 
     # -- step 1: the requests prepared (tfl_ai_prepare()) ----------------------
     prepared <- shiny::reactiveVal(NULL)
@@ -1132,7 +1136,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
             t("The prompt"),
             t("One prompt for the whole study: paste it into the agent's chat. The agent does the requests below in their order and asks there; to stop and go on, say so in the chat."))),
           shiny::HTML(act("agent", "agent", c(copy = t("Copy the prompt"), view = t("View as text"))))),
-        shiny::tags$pre(class = "small mb-0 ai-prompt", agent_prompt()))
+        shiny::tags$pre(class = "small mb-0 ai-prompt", .ai_prompt_only(agent_prompt(), requests()$request,
+                                                                         ai_c$ticked())))
     })
     output$check_note_agent <- shiny::renderUI({
       if (isTRUE(dirty())) shiny::span(class = "small text-warning", t("Save first"))
@@ -1161,7 +1166,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       co <- collected()
       if (is.null(co)) {
         return(shiny::p(class = "small text-muted mt-2",
-                        t("Check reads the agent's SPEC drafts. Every report the AI drafted is in step 4.")))
+                        t("Check reads the AI's SPEC drafts. Every report the AI drafted is in step 4.")))
       }
       r <- co$reports
       cls <- c(ok = "text-success", warning = "text-warning", error = "text-danger",

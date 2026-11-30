@@ -103,7 +103,7 @@
   list(name = name, kind = kind, endpoint = "", region = "", project = "", auth = auth,
        key_env = if (identical(auth, "api_key")) "ANTHROPIC_API_KEY" else "",
        aws_profile = "", model = .ai_kind_models(kind)[1L] %||% "", effort = "medium",
-       cache_ttl = "5m", max_rounds = 2L, max_tokens = 32000L,
+       cache_ttl = "5m", max_tokens = 32000L,
        prices = if (identical(kind, "anthropic")) list() else
          list(input = 4, output = 20, cache_read = 0.2))
 }
@@ -146,9 +146,16 @@
   ins <- as.integer(round((body$chars %||% 12000) / 3)) + if (isTRUE(body$round > 1L)) 800L else 0L
   out <- 6000L + (h %% 7L) * 1100L
   ids <- body$outputs %||% character()
-  drafts <- vapply(ids, function(id) paste0(
-    "output_id: ", id, "\n", "type: table\n", "title: ", .ai_mock_title(id), "\n",
-    "population: SAF\n", "data:\n  adsl: ADSL\n", "content:\n  - plan_summary(vars = c(AGE, SEX, RACE))\n"), "")
+  meta <- body$meta
+  drafts <- vapply(ids, function(id) {
+    k <- if (is.data.frame(meta)) match(id, meta$output_id) else NA
+    title <- if (!is.na(k)) meta$title[k] else .ai_mock_title(id)
+    pop <- if (!is.na(k)) .ai_pop_code(meta$population[k]) else "SAF"
+    type <- if (!is.na(k) && nzchar(meta$type[k])) tolower(meta$type[k]) else "table"
+    paste0("output_id: ", id, "\n", "type: ", type, "\n", "title: \"", title, "\"\n",
+           if (nzchar(pop)) paste0("population: ", pop, "\n"), "data:\n  adsl: ADSL\n",
+           "content:\n  - plan_summary(vars = c(AGE, SEX, RACE))\n")
+  }, "")
   q <- .ai_mock_questions(body$request, ids, body$round)
   list(id = sprintf("msg_mock_%s_%d", body$request, body$round %||% 1L), model = body$model %||% "",
        content = list(list(type = "text", text = paste(drafts, collapse = "---\n"))),
@@ -158,6 +165,33 @@
                     cache_read_input_tokens = if (first) 0L else sys,
                     output_tokens = out),
        drafts = as.list(drafts), questions = q)
+}
+
+# A request's reports as its file lists them (ai/requests/<request>.md:
+# "- <id> (...); title: ...; population: ...; Type: ..."): output_id, title,
+# population, type; NULL when the file says nothing
+.ai_request_meta <- function(dir, request) {
+  if (is.null(dir)) return(NULL)
+  f <- file.path(dir, "ai", "requests", paste0(request, ".md"))
+  if (!file.exists(f)) return(NULL)
+  x <- grep("^- [0-9A-Za-z.]+ \\(.*; title: ", readLines(f, warn = FALSE, encoding = "UTF-8"), value = TRUE)
+  if (!length(x)) return(NULL)
+  part <- function(key) {
+    out <- rep("", length(x))
+    has <- grepl(paste0("; ", key, ": "), x)
+    out[has] <- sub(paste0("^.*?; ", key, ": ([^;]+).*$"), "\\1", x[has], perl = TRUE)
+    trimws(out)
+  }
+  data.frame(output_id = sub("^- ([^ ]+) .*", "\\1", x), title = part("title"),
+             population = part("population"), type = part("Type"), stringsAsFactors = FALSE)
+}
+
+# An analysis set's id from its name (the mock's; the real one reads study_facts.md)
+.ai_pop_code <- function(name) {
+  map <- c(`safety analysis set` = "SAF", `full analysis set` = "FAS", `intent-to-treat` = "ITT",
+           `enrolled set` = "ENRL", `efficacy analysis set` = "EFF")
+  v <- map[tolower(trimws(name %||% ""))]
+  if (is.na(v)) "" else unname(v)
 }
 
 .ai_mock_title <- function(id) {
@@ -176,9 +210,11 @@
     c("Is Total shown as a column?", "Yes"))
   k <- sum(utf8ToInt(request)) %% 5L
   if (k >= length(bank)) return(NULL)
-  b <- bank[[k + 1L]]
-  data.frame(request = request, output_id = ids[1L], question = b[1L], default = b[2L],
-             stringsAsFactors = FALSE)
+  # (one bucket asks several: a request can ask more than one question)
+  b <- if (k == 1L) list(bank[[2L]], bank[[1L]], c("Which visits are shown?", "Scheduled visits only")) else
+    list(bank[[k + 1L]])
+  data.frame(request = request, output_id = ids[1L], question = vapply(b, `[`, "", 1L),
+             default = vapply(b, `[`, "", 2L), stringsAsFactors = FALSE)
 }
 
 # The mock chat about one question
@@ -198,11 +234,15 @@
 # What sending `chars` (the requests') would cost: tokens (shown 1.5 x the
 # characters' estimate, which ran low) and a low / high cost (one round,
 # every round)
-.ai_estimate <- function(chars, conn, system_tokens = 60000L) {
+.ai_estimate <- function(chars, conn, system_tokens = 60000L, depth = NULL) {
   n <- length(chars)
   if (!n) return(list(n = 0L, tokens = 0, low = 0, high = 0))
   pr <- .ai_prices_of(conn)
-  ins <- 1.5 * chars / 3
+  # (the review depth: what tflplanner runs and sends back grows the input,
+  # about 15% a level, the mean of the kinds' levels)
+  lv <- suppressWarnings(as.numeric(depth))
+  grow <- 1 + 0.15 * if (length(lv) && any(!is.na(lv))) mean(lv, na.rm = TRUE) else 0
+  ins <- grow * 1.5 * chars / 3
   one <- function(i, first) {
     .ai_cost(list(input_tokens = ins[i], cache_creation_input_tokens = if (first) system_tokens else 0,
                   cache_read_input_tokens = if (first) 0 else system_tokens, output_tokens = 9000),
@@ -229,6 +269,7 @@
     log = character(), questions = NULL, fixes = list(), drafts = list(),
     clock = 0, running = TRUE, stop_asked = FALSE, conn = conn,
     started = Sys.time(), dir = dir,
+    meta = if (!is.null(dir)) do.call(rbind, lapply(req$request, function(q) .ai_request_meta(dir, q))),
     stamp = format(Sys.time(), "%Y%m%d-%H%M"))
   st
 }
@@ -279,7 +320,8 @@
     ids <- trimws(strsplit(r$outputs[i], ",", fixed = TRUE)[[1L]])
     first <- sum(st$reqs$input > 0L) == 0L && r$round[i] == 1L
     res <- send(list(request = q, outputs = ids, round = r$round[i], chars = r$chars[i], first = first,
-                     model = st$conn$model, ttl = st$conn$cache_ttl, max_tokens = st$conn$max_tokens))
+                     model = st$conn$model, ttl = st$conn$cache_ttl, max_tokens = st$conn$max_tokens,
+                     meta = st$meta))
     u <- res$usage
     secs <- 40 + (sum(utf8ToInt(q)) %% 50)
     st$clock <- st$clock + secs
@@ -362,18 +404,39 @@
                                           stringsAsFactors = FALSE), fix = list()))
 }
 
-# The answers written (ai/decisions.md): one block a question
+# The answers written into ai/decisions.md, in the kit's form (one line a
+# decision: "- D<n> [<scope>] <topic>: <the decision> (<source>)").  The
+# file's other lines are kept; the screen's own lines (source "person, Q<k>")
+# are written again.
 .ai_decisions_write <- function(dir, qs) {
   if (is.null(qs) || !nrow(qs)) return(invisible(FALSE))
   f <- file.path(dir, "ai", "decisions.md")
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
-  lines <- c("# Decisions", "", unlist(lapply(seq_len(nrow(qs)), function(i) c(
-    sprintf("## Q%d %s (%s)", i, qs$output_id[i], qs$request[i]),
-    paste("- question:", qs$question[i]),
-    paste("- default:", qs$default[i]),
-    paste("- answer:", if (isTRUE(qs$keep[i])) "(the default)" else qs$answer[i]), ""))))
-  writeLines(lines, f, useBytes = TRUE)
+  old <- if (file.exists(f)) readLines(f, warn = FALSE, encoding = "UTF-8") else c("# Decisions", "")
+  old <- old[!grepl("\\(person, Q[0-9]+\\)$", old)]
+  n <- suppressWarnings(as.integer(sub("^- D([0-9]+) .*", "\\1", grep("^- D[0-9]+ ", old, value = TRUE))))
+  n0 <- if (length(n) && any(!is.na(n))) max(n, na.rm = TRUE) else 0L
+  done <- which(qs$keep | nzchar(trimws(qs$answer)))
+  new <- vapply(seq_along(done), function(j) {
+    i <- done[j]
+    sprintf("- D%d [%s] %s: %s (person, Q%d)", n0 + j, qs$output_id[i], qs$question[i],
+            if (isTRUE(qs$keep[i])) qs$default[i] else trimws(qs$answer[i]), i)
+  }, "")
+  while (length(old) && !nzchar(old[length(old)])) old <- old[-length(old)]
+  writeLines(enc2utf8(c(old, "", new)), f, useBytes = TRUE)
   invisible(TRUE)
+}
+
+# The decisions in ai/decisions.md (its "- D<n>" lines): id, scope, text
+.ai_decisions_read <- function(dir) {
+  if (is.null(dir)) return(NULL)
+  f <- file.path(dir, "ai", "decisions.md")
+  if (!file.exists(f)) return(NULL)
+  x <- grep("^- D[0-9]+ ", readLines(f, warn = FALSE, encoding = "UTF-8"), value = TRUE)
+  if (!length(x)) return(NULL)
+  scope <- ifelse(grepl("^- D[0-9]+ \\[", x), sub("^- D[0-9]+ \\[([^]]*)\\].*", "\\1", x), "all")
+  data.frame(id = sub("^- (D[0-9]+) .*", "\\1", x), scope = scope,
+             text = sub("^- D[0-9]+ (\\[[^]]*\\] )?", "", x), stringsAsFactors = FALSE)
 }
 
 # The requests an answer changes (the answer differs from the default)
@@ -399,4 +462,12 @@
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   writeLines(.ai_pointer_text, f)
   invisible(TRUE)
+}
+
+# The agent's prompt for the requests ticked: when not every request is,
+# a line naming them (the agent does only those)
+.ai_prompt_only <- function(prompt, all, ticked) {
+  tk <- intersect(all, ticked %||% character())
+  if (!length(all) || setequal(tk, all) || !length(tk)) return(prompt)
+  paste0(prompt, "\n\nProcess only these requests, in this order: ", paste(tk, collapse = ", "), ".")
 }

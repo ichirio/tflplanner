@@ -33,10 +33,17 @@
 .ai-chat { border: 1px solid var(--bs-border-color); border-radius: .4rem; padding: .5rem; max-width: 46rem; }
 .ai-chat .ai-msg-user { background: var(--bs-primary-bg-subtle); padding: .3rem .5rem; border-radius: .3rem; margin: .25rem 0 .25rem 4rem; }
 .ai-chat .ai-msg-ai { background: var(--bs-tertiary-bg); padding: .3rem .5rem; border-radius: .3rem; margin: .25rem 4rem .25rem 0; }
-.ai-preview { font-family: var(--bs-font-monospace); font-size: .75rem; white-space: pre; overflow: auto;
+.ai-preview { font-family: var(--bs-font-monospace); font-size: .68rem; white-space: pre; overflow: auto;
   border: 1px solid var(--bs-border-color); padding: .5rem; min-height: 14rem; }
 .ai-mock-badge { font-size: .7rem; }
-.ai-q-answer .form-group, .ai-q-answer .checkbox { margin-bottom: 0; white-space: nowrap; }
+.ai-run-progress { height: .5rem; }
+.ai-q-answer input[type=text] { width: 6rem !important; }
+.ai-list-compact table.dataTable { font-size: .8rem; }
+.ai-list-compact table.dataTable td { white-space: nowrap; padding: .2rem .4rem !important; }
+.ai-list-compact table.dataTable th { white-space: normal; vertical-align: bottom; padding: .2rem .4rem !important; }
+.ai-list-compact .ai-cut { display: inline-block; max-width: 10rem; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.ai-dec-table td { padding: .15rem .5rem; }
+.ai-q-answer .form-group, .ai-q-answer .checkbox { margin-bottom: 0; white-space: nowrap; width: auto !important; }
 "
 
 .ai_connect_js <- "
@@ -82,7 +89,19 @@ ai_setup_panel <- function(ns, t, run_block, review_block) {
         shiny::selectInput(ns("conn_study"), paste0(t("Connection"), " (ai: connection)"),
                            choices = character(), width = "18rem", selectize = FALSE),
         shiny::uiOutput(ns("conn_study_kind"), class = "mb-3")),
-      .ai_only("agent", shiny::div(class = "d-flex flex-wrap gap-4 align-items-start", run_block, review_block))),
+      # (the study's, for both kinds: the review depth and the times sent again)
+      shiny::div(
+        class = "d-flex flex-wrap gap-4 align-items-start",
+        review_block,
+        shiny::div(
+          shiny::numericInput(ns("study_max_rounds"),
+                              with_tip(paste0(t("Times sent again, at most"), " (max_rounds)"),
+                                       t("How many times a request whose check does not pass is sent again with its fix text (an agent: is asked again). Kept with the study.")),
+                              2L, min = 0L, max = 5L, width = "12rem")),
+        .ai_only("agent", run_block)),
+      .ai_only("api", shiny::div(
+        class = "small text-muted",
+        t("With an API, tflplanner itself runs the review before sending again: 1 runs the report's program, 2 checks the facts, 3 builds the output and sends its problems back. A deeper review takes more tokens.")))),
     bslib::card(
       bslib::card_header(with_tip(t("Connections (per person; no key or token is written)"),
                                   t("Kept in R's user settings folder (tflplanner/ai-connections.yml). A key or token is kept in the computer's key store, or read from an environment variable: never in a file or on the screen."))),
@@ -110,7 +129,7 @@ ai_send_panel <- function(ns, t) {
       shiny::h6(class = "mb-0 me-auto", with_tip(
         paste0(t("Requests"), " (ai/requests)"),
         t("The requests step 1 wrote. An agent reads them itself, in their order; with an API, the ones ticked are sent, checked, and sent again with the check's fix text (at most max_rounds times)."))),
-      .ai_only("api", shiny::uiOutput(ns("send_pick"), inline = TRUE)),
+      shiny::uiOutput(ns("send_pick"), inline = TRUE),
       .btn(ns("open_requests"), t("Open the folder")),
       .btn(ns("reread"), t("Read again"))),
     shiny::uiOutput(ns("req_table")),
@@ -158,7 +177,8 @@ ai_preview_card <- function(ns, t) {
 # requests, `collected` the check's result (set from the API's run),
 # `act(what, id, labels)` the Copy / View buttons, `ver` the requests' version.
 # Gives list(group, conn, line).
-ai_connect_server <- function(input, output, session, path, requests, collected, act, notify, t, lang) {
+ai_connect_server <- function(input, output, session, path, requests, collected, act, notify, t, lang,
+                              drafts_mem = NULL) {
   ns <- session$ns
   stores <- .ai_stores()
   conns_ver <- shiny::reactiveVal(0L)
@@ -312,7 +332,7 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
       d$prices <- list()
       v <- function(id) if (id %in% c("c_price_in", "c_price_out", "c_price_cr")) NULL else input[[id]]
     }
-    for (k in c("max_rounds", "max_tokens")) {
+    for (k in c("max_tokens")) {
       x <- v(paste0("c_", k))
       if (!is.null(x) && !is.na(x)) d[[k]] <- as.integer(x)
     }
@@ -329,7 +349,7 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
     keep <- from_form()
     n <- .ai_conn_new(keep$name, input$c_kind)
     if (identical(.ai_kind_group(input$c_kind), .ai_kind_group(d$kind))) {
-      for (k in c("effort", "cache_ttl", "max_rounds", "max_tokens")) if (!is.null(keep[[k]])) n[[k]] <- keep[[k]]
+      for (k in c("effort", "cache_ttl", "max_tokens")) if (!is.null(keep[[k]])) n[[k]] <- keep[[k]]
     }
     draft(n)
     result(NULL)
@@ -411,8 +431,6 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
                               choiceNames = list(t("5 minutes"), t("1 hour")), choiceValues = c("5m", "1h"),
                               selected = d$cache_ttl %||% "5m")),
         inline(
-          shiny::numericInput(ns("c_max_rounds"), paste0(t("Times sent again, at most"), " (max_rounds)"),
-                              d$max_rounds %||% 2L, min = 0L, max = 5L, width = "12rem"),
           shiny::numericInput(ns("c_max_tokens"), paste0(t("Output, at most"), " (max_tokens)"),
                               d$max_tokens %||% 32000L, min = 1000L, step = 1000L, width = "10rem")),
         if (identical(kind, "anthropic")) {
@@ -542,6 +560,44 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
                 if (is.list(lt) && isTRUE(lt$ok)) paste("\u2713", lt$when))
   }
 
+  # -- 0: the study's settings for both kinds ------------------------------
+  # (max_rounds: kept where the study's choice is, ai/connection.yml; the
+  # review depth: study.yml's ai: review, written by step 0's existing part)
+  rounds_ver <- shiny::reactiveVal(0L)
+  study_rounds <- shiny::reactive({
+    rounds_ver()
+    v <- tryCatch(stores$study$get(path(), "max_rounds"), error = function(e) NULL)
+    v <- suppressWarnings(as.integer(v))
+    if (length(v) == 1L && !is.na(v)) v else 2L
+  })
+  shiny::observe(shiny::updateNumericInput(session, "study_max_rounds", value = study_rounds()))
+  shiny::observeEvent(input$study_max_rounds, ignoreInit = TRUE, {
+    v <- suppressWarnings(as.integer(input$study_max_rounds))
+    p <- path()
+    if (is.null(p) || length(v) != 1L || is.na(v) || identical(v, shiny::isolate(study_rounds()))) return()
+    stores$study$set(p, "max_rounds", max(0L, min(5L, v)))
+    rounds_ver(rounds_ver() + 1L)
+  })
+  depth <- shiny::reactive({
+    input$review_figure
+    input$review_table
+    input$review_listing
+    if (is.null(path())) return(.ai_review_default)
+    lv <- tryCatch(.ai_review_read(path()), error = function(e) NULL)
+    if (is.null(lv)) .ai_review_default else ifelse(is.na(lv), .ai_review_default[names(lv)], lv)
+  })
+  depth_text <- function() {
+    d <- depth()
+    lab <- c(figure = .ai_review_label("Figures", t), table = .ai_review_label("Tables", t),
+             listing = .ai_review_label("Listings", t))
+    paste(paste(lab[names(d)], d), collapse = " \u00b7 ")
+  }
+  with_study <- function(c) {
+    if (is.null(c)) return(c)
+    c$max_rounds <- study_rounds()
+    c
+  }
+
   # -- 2: ask the AI -------------------------------------------------------
   output$send_conn <- shiny::renderUI({
     c <- conn()
@@ -551,13 +607,14 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
         shiny::span(shiny::tags$b(t("Connection")), ": ", c$name, sprintf(" (%s)", kind_label(c$kind))),
         .ai_part(identical(group(), "api"), shiny::span(
           shiny::tags$b(t("Model")), ": ", c$model %||% "", "  ",
-          shiny::tags$b(t("Effort")), ": ", c$effort %||% "", "  ",
-          shiny::tags$b(t("Times sent again, at most")), ": ", c$max_rounds %||% 2L)),
+          shiny::tags$b(t("Effort")), ": ", c$effort %||% "")),
+        shiny::span(shiny::tags$b(t("Review depth")), ": ", depth_text()),
+        shiny::span(shiny::tags$b(t("Times sent again, at most")), ": ", study_rounds()),
         .ai_part(identical(group(), "agent"), shiny::span(
           shiny::tags$b(t("Instructions file")), ": ", c$instructions %||% ""))),
       .btn(ns("to_setup"), paste0(t("To"), " 0 ", t("AI settings")), class = "btn-sm btn-outline-secondary ms-auto"),
-      shiny::span(class = "badge text-bg-warning ai-mock-badge",
-                  t("Prototype: the API is a mock, nothing is sent")))
+      .ai_part(identical(group(), "api"), shiny::span(class = "badge text-bg-warning ai-mock-badge",
+                                                      t("Prototype: the API is a mock, nothing is sent"))))
   })
   shiny::observeEvent(input$to_setup, bslib::nav_select("step", "setup", session = session))
   shiny::observeEvent(input$to_check, bslib::nav_select("step", "answers", session = session))
@@ -581,30 +638,47 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
     if (is.na(s) || s == "queued") NA_character_ else s
   }
   failed <- function() {
+    if (!identical(group(), "api")) {
+      # (an agent: the requests a report of which the check did not pass)
+      co <- collected()
+      if (is.null(co)) return(character())
+      bad <- co$reports$output_id[co$reports$status %in% c("warning", "error")]
+      r <- requests()
+      hit <- vapply(strsplit(r$outputs, ",", fixed = TRUE), function(x) any(trimws(x) %in% bad), TRUE)
+      return(r$request[hit])
+    }
     st <- run()
     if (is.null(st)) character() else st$reqs$request[st$reqs$status %in% c("warning", "error", "stopped")]
   }
+  not_sent <- function() {
+    r <- requests()
+    if (!identical(group(), "api")) return(r$request[r$drafts == 0L])
+    r$request[is.na(vapply(r$request, prev_of, ""))]
+  }
   output$send_pick <- shiny::renderUI({
-    if (isTRUE(run()$running)) return(NULL)
+    if (identical(group(), "api") && isTRUE(run()$running)) return(NULL)
     shiny::span(class = "d-inline-flex gap-1 align-items-center me-2 small",
-                shiny::span(class = "text-muted", t("Send")),
+                shiny::span(class = "text-muted", t("Choose")),
                 .btn(ns("pick_all"), t("All"), class = "btn-sm btn-outline-secondary py-0"),
                 .btn(ns("pick_new"), t("Not sent yet"), class = "btn-sm btn-outline-secondary py-0"),
                 .btn(ns("pick_answers"), t("Changed by answers"), class = "btn-sm btn-outline-secondary py-0"),
                 .btn(ns("pick_failed"), t("Not passing the check"), class = "btn-sm btn-outline-secondary py-0"))
   })
   shiny::observeEvent(input$pick_all, ticked(requests()$request))
-  shiny::observeEvent(input$pick_new, ticked(requests()$request[is.na(vapply(requests()$request, prev_of, ""))]))
+  shiny::observeEvent(input$pick_new, ticked(not_sent()))
   shiny::observeEvent(input$pick_failed, ticked(failed()))
   shiny::observeEvent(input$pick_answers, ticked(.ai_changed_requests(qs())))
 
-  # the shared table: a row a request; its columns by the kind and the run
+  # the shared table: a row a request.  Both kinds: the box, request, reports,
+  # characters, drafts, status; the API adds the run's columns, an agent the
+  # Copy / View buttons
   output$req_table <- shiny::renderUI({
     r <- requests()
     if (is.null(r) || !nrow(r)) {
       return(shiny::p(class = "small text-muted", if (is.null(path())) t("Open a study.") else t("No requests yet: step 1.")))
     }
     api <- identical(group(), "api")
+    grey <- .ai_proto_grey()
     st <- run()
     tk <- ticked() %||% character()
     st_lab <- .ai_status_label(r$request, shiny::isolate(collected())$reports, t)
@@ -614,43 +688,44 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
                      ok = "OK", warning = "WARNING", error = "ERROR", stopped = "stopped")
     cls <- c(ok = "text-success", warning = "text-warning", error = "text-danger", stopped = "text-muted")
     num <- function(x) format(x, big.mark = ",")
-    head <- c(if (api && !running) "", t("request"), t("reports"), t("characters"), t("drafts"),
-              if (!api) t("status"),
-              if (api) c(t("status"), t("round"), t("questions"), t("input"), t("cache read"), t("output"),
-                         t("cost"), t("time")),
-              if (!api) "")
-    if (.ai_proto_grey() && !api) head <- c("", head[-length(head)], t("round"), t("questions"), t("cost"), "")
+    api_head <- c(t("round"), t("questions"), t("input"), t("cache read"), t("output"), t("cost"), t("time"))
+    head <- c("", t("request"), t("reports"), t("characters"), t("drafts"), t("status"),
+              if (api || grey) api_head, if (!api || grey) "")
+    th <- lapply(seq_along(head), function(k) {
+      off <- grey && ((!api && head[k] %in% api_head) || (api && k == length(head)))
+      shiny::tags$th(class = if (off) "ai-grey", head[k])
+    })
     shiny::tags$table(
       class = "table table-sm small ai-send-table",
-      shiny::tags$thead(shiny::tags$tr(lapply(head, shiny::tags$th))),
+      shiny::tags$thead(shiny::tags$tr(th)),
       shiny::tags$tbody(lapply(seq_len(nrow(r)), function(i) {
         q <- r$request[i]
         k <- if (progress) match(q, st$reqs$request) else NA
         s <- if (!is.na(k)) st$reqs$status[k] else NA
         drafts <- if (r$drafts[i] > 0L) sprintf("%d / %d", r$drafts[i], r$n[i]) else "\u2014"
         if (api && !is.na(k) && s %in% c("ok", "warning")) drafts <- sprintf("%d / %d", r$n[i], r$n[i])
-        grey_cell <- function(x) shiny::tags$td(class = "ai-grey", x)
+        status_td <- if (api) {
+          shiny::tags$td(class = if (!is.na(s)) unname(cls[s]) %|NA|% "",
+                         if (is.na(s)) "-" else if (s == "resend") sprintf("%s %d", t("sending again"), st$reqs$round[k])
+                         else t(status_word[[s]]))
+        } else shiny::tags$td(if (is.na(st_lab[i])) "" else st_lab[i])
+        api_cells <- if (api) shiny::tagList(
+          shiny::tags$td(if (is.na(k) || st$reqs$round[k] == 0L) "-" else st$reqs$round[k]),
+          shiny::tags$td(if (is.na(k) || is.na(st$reqs$questions[k])) "-" else st$reqs$questions[k]),
+          shiny::tags$td(if (is.na(k) || !st$reqs$input[k]) "" else num(st$reqs$input[k])),
+          shiny::tags$td(if (is.na(k) || !st$reqs$cache[k]) "" else num(st$reqs$cache[k])),
+          shiny::tags$td(if (is.na(k) || !st$reqs$output[k]) "" else num(st$reqs$output[k])),
+          shiny::tags$td(if (is.na(k) || !st$reqs$cost[k]) "" else sprintf("$%.2f", st$reqs$cost[k])),
+          shiny::tags$td(if (is.na(k) || !st$reqs$secs[k]) "" else sprintf("%d:%02d", st$reqs$secs[k] %/% 60, round(st$reqs$secs[k] %% 60))))
+        else if (grey) lapply(1:7, function(j) shiny::tags$td(class = "ai-grey", "-"))
+        agent_cell <- if (!api) shiny::tags$td(shiny::HTML(act("request", q)))
+          else if (grey) shiny::tags$td(class = "ai-grey", shiny::HTML(act("request", q)))
         shiny::tags$tr(
-          if (api && !running) shiny::tags$td(shiny::tags$input(
+          shiny::tags$td(shiny::tags$input(
             type = "checkbox", class = "ai-send-ck", `data-ns` = ns(""), `data-id` = q,
-            checked = if (q %in% tk) NA)),
-          if (.ai_proto_grey() && !api) grey_cell(shiny::tags$input(type = "checkbox", disabled = NA)),
+            checked = if (q %in% tk) NA, disabled = if (running) NA)),
           shiny::tags$td(q), shiny::tags$td(r$outputs[i]), shiny::tags$td(num(r$chars[i])),
-          shiny::tags$td(drafts),
-          if (!api) shiny::tags$td(if (is.na(st_lab[i])) "" else st_lab[i]),
-          if (api) shiny::tagList(
-            shiny::tags$td(class = if (!is.na(s)) unname(cls[s]) %|NA|% "",
-                           if (is.na(s)) "-" else if (s == "resend") sprintf("%s %d", t("sending again"), st$reqs$round[k])
-                           else t(status_word[[s]])),
-            shiny::tags$td(if (is.na(k) || st$reqs$round[k] == 0L) "-" else st$reqs$round[k]),
-            shiny::tags$td(if (is.na(k) || is.na(st$reqs$questions[k])) "-" else st$reqs$questions[k]),
-            shiny::tags$td(if (is.na(k) || !st$reqs$input[k]) "" else num(st$reqs$input[k])),
-            shiny::tags$td(if (is.na(k) || !st$reqs$cache[k]) "" else num(st$reqs$cache[k])),
-            shiny::tags$td(if (is.na(k) || !st$reqs$output[k]) "" else num(st$reqs$output[k])),
-            shiny::tags$td(if (is.na(k) || !st$reqs$cost[k]) "" else sprintf("$%.2f", st$reqs$cost[k])),
-            shiny::tags$td(if (is.na(k) || !st$reqs$secs[k]) "" else sprintf("%d:%02d", st$reqs$secs[k] %/% 60, round(st$reqs$secs[k] %% 60)))),
-          if (.ai_proto_grey() && !api) shiny::tagList(grey_cell("-"), grey_cell("-"), grey_cell("")),
-          if (!api) shiny::tags$td(shiny::HTML(act("request", q))))
+          shiny::tags$td(drafts), status_td, api_cells, agent_cell)
       })))
   })
   # the estimate and the button (waits until a request is ticked)
@@ -661,11 +736,11 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
     c <- conn()
     if (is.null(r) || !nrow(r) || is.null(c)) return(NULL)
     tk <- intersect(ticked() %||% character(), r$request)
-    e <- .ai_estimate(r$chars[r$request %in% tk], c)
+    e <- .ai_estimate(r$chars[r$request %in% tk], with_study(c), depth = depth())
     shiny::div(
       class = "d-flex flex-wrap gap-3 align-items-center mt-1",
-      shiny::span(class = "small", sprintf(t("%d requests chosen, about %s tokens, about $%.1f to $%.1f (estimate x 1.5)"),
-                                           e$n, format(round(e$tokens, -3), big.mark = ","), e$low, e$high)),
+      shiny::span(class = "small", sprintf(t("%d requests chosen, about %s tokens (estimate x 1.5)"),
+                                           e$n, format(round(e$tokens, -3), big.mark = ","))),
       shiny::tags$button(id = ns("send"), type = "button", class = "btn btn-sm btn-primary action-button ms-auto",
                          disabled = if (!length(tk)) NA,
                          sprintf("%s (%d)", t("Ask the AI"), length(tk))))
@@ -676,10 +751,12 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
     r <- requests()
     sel <- r[r$request %in% reqs, , drop = FALSE]
     if (!nrow(sel)) return()
-    st <- .ai_run_new(sel, c, path())
+    st <- .ai_run_new(sel, with_study(c), path())
     st$reqs$again <- sel$request %in% again
     st$log <- character()
-    st <- .ai_run_log(st, sprintf("start: %d requests, %s, %s", nrow(sel), c$model %||% "", c$effort %||% ""))
+    st <- .ai_run_log(st, sprintf("start: %d requests, %s, %s; review depth %s, sent again at most %d",
+                                  nrow(sel), c$model %||% "", c$effort %||% "",
+                                  paste(names(depth()), depth(), sep = " ", collapse = " / "), study_rounds()))
     old <- run()
     st$prev <- old
     run(st)
@@ -739,15 +816,25 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
     st <- run()
     if (is.null(st) || !isTRUE(st$running)) return(NULL)
     s <- .ai_run_sum(st)
+    q <- qs()
+    n_q <- if (is.null(q)) 0L else nrow(q)
+    open <- if (is.null(q)) 0L else sum(q$state == "open")
+    pct <- if (s$n) round(100 * s$done / s$n) else 0
     shiny::div(
-      class = "alert alert-info py-2 d-flex flex-wrap gap-4 align-items-center",
-      shiny::span(shiny::tags$b(t("Elapsed")), " ", fmt_secs(s$secs)),
-      shiny::span(shiny::tags$b(t("Requests done")), sprintf(" %d / %d", s$done, s$n)),
-      shiny::span(shiny::tags$b(t("Cost so far")), sprintf(" $%.2f", s$cost)),
-      shiny::span(class = "small text-muted", t("The rest of the app can be used meanwhile.")),
-      shiny::tags$button(id = ns("run_stop"), type = "button", class = "btn btn-sm btn-outline-danger action-button ms-auto",
-                         disabled = if (isTRUE(st$stop_asked)) NA,
-                         if (isTRUE(st$stop_asked)) t("Stopping after this reply...") else t("Stop")))
+      class = "alert alert-info py-2",
+      shiny::div(
+        class = "d-flex flex-wrap gap-4 align-items-center",
+        shiny::span(shiny::tags$b(sprintf(t("%d / %d done"), s$done, s$n))),
+        shiny::span(shiny::tags$b(t("Elapsed")), " ", fmt_secs(s$secs)),
+        shiny::span(shiny::tags$b(t("Cost so far")), sprintf(" $%.2f", s$cost)),
+        shiny::span(shiny::tags$b(sprintf(t("Questions %d (%d unanswered)"), n_q, open))),
+        .btn(ns("run_questions"), paste0("3 ", t("Answer the questions")), class = "btn-sm btn-outline-primary"),
+        shiny::tags$button(id = ns("run_stop"), type = "button", class = "btn btn-sm btn-outline-danger action-button ms-auto",
+                           disabled = if (isTRUE(st$stop_asked)) NA,
+                           if (isTRUE(st$stop_asked)) t("Stopping after this reply...") else t("Stop"))),
+      shiny::div(class = "progress ai-run-progress mt-2",
+                 shiny::div(class = "progress-bar", role = "progressbar", style = sprintf("width: %d%%", pct))),
+      shiny::div(class = "small text-muted mt-1", t("The rest of the app can be used meanwhile.")))
   })
   output$run_log <- shiny::renderUI({
     st <- run()
@@ -770,6 +857,10 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
       .btn(ns("done_questions"), paste0("3 ", t("Answer the questions")), class = "btn-sm btn-primary ms-auto"),
       .btn(ns("done_preview"), paste0("4 ", t("Preview and adopt")), class = "btn-sm btn-outline-primary"))
   })
+  shiny::observeEvent(input$run_questions, {
+    bslib::nav_select("step", "answers", session = session)
+    bslib::nav_select("check_tab", "questions", session = session)
+  })
   shiny::observeEvent(input$done_questions, {
     bslib::nav_select("step", "answers", session = session)
     bslib::nav_select("check_tab", "questions", session = session)
@@ -778,11 +869,12 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
 
   # -- 3: the lower tabs ---------------------------------------------------
   qs <- shiny::reactiveVal(NULL)
+  q_ver <- shiny::reactiveVal(0L)
   shiny::observe({
     st <- run()
     q <- st$questions
     if (is.null(q) || !nrow(q)) return()
-    old <- shiny::isolate(qs())
+    old <- shiny::isolate(q_from_form())
     q$keep <- FALSE
     q$answer <- ""
     q$state <- "open"
@@ -792,13 +884,11 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
       q$answer[!is.na(k)] <- old$answer[k[!is.na(k)]]
       q$state[!is.na(k)] <- old$state[k[!is.na(k)]]
     }
-    shiny::isolate(qs(q))
-  })
-  shiny::observe({
-    g <- group()
-    if (identical(g, "agent") && !.ai_proto_grey()) {
-      bslib::nav_hide("check_tab", "questions", session = session)
-    } else bslib::nav_show("check_tab", "questions", session = session)
+    shiny::isolate({
+      grew <- is.null(old) || nrow(q) != nrow(old)
+      qs(q)
+      if (grew) q_ver(q_ver() + 1L)
+    })
   })
   # the lower tab opened first: the API's questions while some are open
   shiny::observeEvent(list(group(), is.null(qs())), {
@@ -806,6 +896,7 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
     bslib::nav_select("check_tab", if (identical(group(), "api") && open) "questions" else "fix", session = session)
   })
   output$q_tab_title <- shiny::renderUI({
+    if (!identical(group(), "api")) return(paste0(t("Decisions"), " (decisions.md)"))
     q <- qs()
     paste0(t("Answer the questions"), " (decisions.md)", if (!is.null(q)) sprintf(" (%d)", sum(q$state == "open")))
   })
@@ -821,18 +912,19 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
     }
     q
   }
-  q_ver <- shiny::reactiveVal(0L)
   output$q_tab <- shiny::renderUI({
     q_ver()
     q <- shiny::isolate(qs())
     api <- identical(group(), "api")
-    if (!api && !.ai_proto_grey()) return(NULL)
+    if (!api) return(decisions_ui())
     if (is.null(q) || !nrow(q)) {
       return(shiny::p(class = "small text-muted mt-2", t("No questions yet: the AI's questions come in as each request ends.")))
     }
     state_word <- c(open = "unanswered", default = "the default kept", answered = "answered")
     ch <- .ai_changed_requests(q)
-    e <- .ai_estimate(requests()$chars[requests()$request %in% ch], conn() %||% list())
+    e <- .ai_estimate(requests()$chars[requests()$request %in% ch], with_study(conn() %||% list()),
+                      depth = depth())
+    busy <- isTRUE(shiny::isolate(run())$running)
     .ai_part(api, shiny::tagList(
       shiny::tags$table(
         class = "table table-sm small mt-2 align-middle",
@@ -841,8 +933,9 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
                                                 shiny::tags$th))),
         shiny::tags$tbody(lapply(seq_len(nrow(q)), function(i) shiny::tags$tr(
           shiny::tags$td(paste0("Q", i)), shiny::tags$td(q$request[i]), shiny::tags$td(q$output_id[i]),
-          shiny::tags$td(t(q$question[i])), shiny::tags$td(t(q$default[i])),
-          shiny::tags$td(shiny::div(
+          shiny::tags$td(style = "min-width: 10rem;", t(q$question[i])),
+          shiny::tags$td(style = "min-width: 8rem;", t(q$default[i])),
+          shiny::tags$td(style = "width: 1%;", shiny::div(
             class = "d-flex gap-2 align-items-center ai-q-answer",
             shiny::checkboxInput(ns(paste0("qkeep_", i)), t("Keep the default"), q$keep[i]),
             shiny::textInput(ns(paste0("qans_", i)), NULL, q$answer[i], width = "8rem"))),
@@ -854,10 +947,30 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
                  .btn(ns("q_save"), paste0(t("Save the answers"), " (tfl_ai_decisions_write)"), class = "btn-sm btn-primary"),
                  shiny::tags$button(id = ns("q_resend"), type = "button",
                                     class = "btn btn-sm btn-outline-primary action-button",
-                                    disabled = if (!length(ch)) NA,
-                                    sprintf(t("Send again the requests the answers change (%d, about $%.2f)"),
-                                            length(ch), e$low)))))
+                                    disabled = if (!length(ch) || busy) NA,
+                                    sprintf(t("Send again the requests the answers change (%d, about %s tokens)"),
+                                            length(ch), format(round(e$tokens, -3), big.mark = ","))),
+                 if (busy) shiny::span(class = "small text-muted align-self-center",
+                                       t("Answers can be saved while the others run; sending again waits for the run's end.")))))
   })
+  # an agent's: the decisions it wrote (read only), its questions in its chat
+  dec_ver <- shiny::reactiveVal(0L)
+  shiny::observeEvent(input$dec_reread, dec_ver(dec_ver() + 1L))
+  decisions_ui <- function() {
+    dec_ver()
+    d <- .ai_decisions_read(path())
+    shiny::tagList(
+      shiny::div(class = "d-flex flex-wrap gap-2 align-items-center mt-2",
+                 shiny::span(class = "small me-auto",
+                             t("The agent's questions are answered in the agent's chat (the answers are written in decisions.md).")),
+                 .btn(ns("dec_reread"), t("Read again"))),
+      if (is.null(d)) shiny::p(class = "small text-muted mt-2", t("No decision yet.")) else
+        shiny::tags$table(
+          class = "table table-sm small mt-2 ai-dec-table",
+          shiny::tags$thead(shiny::tags$tr(lapply(c(t("No."), t("Scope"), t("Decision")), shiny::tags$th))),
+          shiny::tags$tbody(lapply(seq_len(nrow(d)), function(i) shiny::tags$tr(
+            shiny::tags$td(d$id[i]), shiny::tags$td(d$scope[i]), shiny::tags$td(d$text[i]))))))
+  }
   shiny::observeEvent(input$q_save, {
     q <- q_from_form()
     qs(q)
@@ -974,6 +1087,11 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
   })
 
   # -- 4: the preview -------------------------------------------------------
+  if (!is.null(drafts_mem)) shiny::observe({
+    st <- run()
+    if (is.null(st) || !length(st$drafts)) return()
+    shiny::isolate(drafts_mem(.ai_drafts_meta(st$drafts)))
+  })
   shiny::observe({
     l <- .ai_list(path())
     st <- run()
@@ -991,24 +1109,14 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
     id <- input$pv_id %||% ""
     if (!nzchar(id)) return(shiny::p(class = "small text-muted", t("Choose a report.")))
     if (is.null(pv_spec_text())) return(shiny::p(class = "small text-muted", t("No draft yet.")))
+    m <- .ai_drafts_meta(stats::setNames(list(pv_spec_text()), id))
     l <- .ai_list(path())
-    title <- if (!is.null(l)) l$title[match(id, l$output_id)] else NA
-    if (is.na(title)) title <- .ai_mock_title(id)
-    txt <- paste(
-      sprintf("Table %s  %s", id, title),
-      "Safety Analysis Set",
-      "",
-      "                         Drug X      Placebo     Total",
-      "                         (N=xx)      (N=xx)      (N=xx)",
-      "  -------------------------------------------------------",
-      "  Age (years)",
-      "    n                    xx          xx          xx",
-      "    Mean (SD)            xx.x (x.xx) xx.x (x.xx) xx.x (x.xx)",
-      "    Median               xx.x        xx.x        xx.x",
-      "  Sex, n (%)",
-      "    Female               xx (xx.x)   xx (xx.x)   xx (xx.x)",
-      "    Male                 xx (xx.x)   xx (xx.x)   xx (xx.x)",
-      sep = "\n")
+    title <- m$title[1L]
+    if (is.na(title) || !nzchar(title)) title <- if (!is.null(l)) l$title[match(id, l$output_id)] else NA
+    if (is.na(title) || !nzchar(title)) title <- .ai_mock_title(id)
+    pop <- c(SAF = "Safety Analysis Set", FAS = "Full Analysis Set", ITT = "Intent-to-Treat Set",
+             ENRL = "Enrolled Set", EFF = "Efficacy Analysis Set")[m$population[1L]]
+    txt <- .ai_mock_picture(id, title, if (is.na(pop)) "" else unname(pop), m$type[1L])
     shiny::tagList(shiny::div(class = "ai-preview", txt),
                    shiny::div(class = "small text-muted", t("Prototype: a picture of the RTF, not the RTF itself.")))
   })
@@ -1029,7 +1137,47 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
   })
   shiny::observeEvent(input$pv_make, notify(t("Prototype: the preview is made with tfl_ai_run() later.")))
 
-  list(group = group, conn = conn, line = line, run = run)
+  list(group = group, conn = conn, line = line, run = run, ticked = ticked)
 }
 
 `%|NA|%` <- function(a, b) if (length(a) != 1L || is.na(a)) b else a
+
+# The drafts' title, analysis set and kind, read from their SPEC text
+.ai_drafts_meta <- function(drafts) {
+  rows <- lapply(names(drafts), function(id) {
+    y <- tryCatch(yaml::yaml.load(drafts[[id]] %||% ""), error = function(e) NULL)
+    data.frame(output_id = id, title = as.character(y$title %||% NA_character_),
+               population = as.character(y$population %||% NA_character_),
+               type = as.character(y$type %||% "table"), stringsAsFactors = FALSE)
+  })
+  if (!length(rows)) return(NULL)
+  do.call(rbind, rows)
+}
+
+# The mock's picture of a report: its body by what the title names
+.ai_mock_picture <- function(id, title, pop, type) {
+  kind <- if (identical(type, "figure")) "Figure" else if (identical(type, "listing")) "Listing" else "Table"
+  head <- c(sprintf("%s %s  %s", kind, id, title), pop, "")
+  cols <- c("                         Drug X      Placebo     Total",
+            "                         (N=xx)      (N=xx)      (N=xx)",
+            "  -------------------------------------------------------")
+  body <- if (identical(type, "figure")) {
+    c("  1.0 |*****", "      |     *****__", "  0.5 |            ****____", "      |                    ****",
+      "  0.0 +------------------------------", "      0     3     6     9     12  Months")
+  } else if (identical(type, "listing")) {
+    c("  Subject  Arm      Preferred term        Onset   Outcome", "  -------------------------------------------------------",
+      "  xxx-xxx  Drug X   xxxxxxxxxxxxxxxx      xx      xxxxxxxx", "  xxx-xxx  Placebo  xxxxxxxxxxxxxxxx      xx      xxxxxxxx")
+  } else if (grepl("Adverse", title, ignore.case = TRUE)) {
+    c(cols, "  Any TEAE               xx (xx.x)   xx (xx.x)   xx (xx.x)", "  System organ class",
+      "    Preferred term       xx (xx.x)   xx (xx.x)   xx (xx.x)")
+  } else if (grepl("Laboratory", title, ignore.case = TRUE)) {
+    c(cols, "  Parameter (unit)", "    Visit", "      n                  xx          xx          xx",
+      "      Mean (SD)          xx.x (x.xx) xx.x (x.xx) xx.x (x.xx)",
+      "      Change, Mean (SD)  xx.x (x.xx) xx.x (x.xx) xx.x (x.xx)")
+  } else {
+    c(cols, "  Age (years)", "    n                    xx          xx          xx",
+      "    Mean (SD)            xx.x (x.xx) xx.x (x.xx) xx.x (x.xx)", "  Sex, n (%)",
+      "    Female               xx (xx.x)   xx (xx.x)   xx (xx.x)", "    Male                 xx (xx.x)   xx (xx.x)   xx (xx.x)")
+  }
+  paste(c(head, body), collapse = "\n")
+}

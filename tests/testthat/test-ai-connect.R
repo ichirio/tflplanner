@@ -90,7 +90,7 @@ test_that("the mock run sends, checks, sends again at most max_rounds times, and
   st <- .ai_run_all(st)
   expect_false(st$running)
   expect_true(all(st$reqs$status %in% c("ok", "warning", "error")))
-  expect_true(all(st$reqs$round <= conn$max_rounds + 1L))
+  expect_true(all(st$reqs$round <= 2L + 1L))
   expect_gt(sum(st$reqs$cost), 0)
   s <- .ai_run_sum(st)
   expect_identical(s$done, 5L)
@@ -119,7 +119,43 @@ test_that("only the answers that differ from the default send their requests aga
   d <- tempfile("dec")
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
   .ai_decisions_write(d, qs)
-  expect_match(paste(readLines(file.path(d, "ai", "decisions.md")), collapse = "\n"), "answer: FAS")
+  f <- file.path(d, "ai", "decisions.md")
+  expect_true(any(readLines(f) == "- D1 [1] q: FAS (person, Q1)"))
+  # the kit's own lines kept, the screen's written again (not twice)
+  writeLines(c("# Decisions", "", "- D1 [all] denominator: N of the arm (person)",
+               "- D2 [1] q: FAS (person, Q1)"), f)
+  .ai_decisions_write(d, qs)
+  x <- readLines(f)
+  expect_true("- D1 [all] denominator: N of the arm (person)" %in% x)
+  expect_identical(sum(grepl("\\(person, Q1\\)$", x)), 1L)
+  dec <- .ai_decisions_read(d)
+  expect_identical(dec$scope[1], "all")
+  expect_identical(dec$text[1], "denominator: N of the arm (person)")
+})
+
+test_that("a request can ask several questions, and the drafts take the request's titles", {
+  q <- .ai_mock_questions("T-LB-SUM", "14.3.4.1", 1L)
+  expect_gt(nrow(q), 1L)
+  d <- tempfile("meta")
+  dir.create(file.path(d, "ai", "requests"), recursive = TRUE)
+  on.exit(unlink(d, recursive = TRUE), add = TRUE)
+  writeLines(c("# T-DM", "- 14.1.1 (in the sheet); title: Demographic and Baseline Characteristics; population: Safety Analysis Set; Type: Table", # nolint: line_length_linter.
+               "- 14.2.1 (in the sheet); title: KM plot; Type: Figure"),
+             file.path(d, "ai", "requests", "T-DM.md"))
+  m <- .ai_request_meta(d, "T-DM")
+  expect_identical(m$population, c("Safety Analysis Set", ""))
+  res <- .ai_mock_messages(list(request = "T-DM", outputs = c("14.1.1", "14.2.1"), round = 1L, meta = m))
+  dm <- .ai_drafts_meta(res$drafts)
+  expect_identical(dm$title[1], "Demographic and Baseline Characteristics")
+  expect_identical(dm$population[1], "SAF")
+  expect_identical(dm$type[2], "figure")
+  l <- data.frame(output_id = c("14.1.1", "9"), title = NA_character_, population = "", stringsAsFactors = FALSE)
+  expect_identical(.ai_list_fill(l, dm)$title, c("Demographic and Baseline Characteristics", NA))
+})
+
+test_that("an agent's prompt names the requests ticked when not all are", {
+  expect_identical(.ai_prompt_only("P", c("A", "B"), c("A", "B")), "P")
+  expect_match(.ai_prompt_only("P", c("A", "B", "C"), c("C", "A")), "only these requests, in this order: A, C\\.$")
 })
 
 test_that("the estimate grows with the rounds and is 0 for nothing", {
@@ -128,6 +164,8 @@ test_that("the estimate grows with the rounds and is 0 for nothing", {
   e <- .ai_estimate(c(9000, 9000), conn)
   expect_gt(e$high, e$low)
   expect_equal(.ai_prices_of(conn)[["input"]], 4)
+  # a deeper review sends more
+  expect_gt(.ai_estimate(9000, conn, depth = c("3", "3", "3"))$tokens, .ai_estimate(9000, conn, depth = "0")$tokens)
 })
 
 test_that("an agent's pointer file says to read the kit, and is not written over", {

@@ -21,6 +21,19 @@
   d
 }
 
+# The list's empty titles and analysis sets taken from drafts not on disk
+# yet (the API's of this session: output_id, title, population)
+.ai_list_fill <- function(d, m) {
+  if (is.null(d) || !is.data.frame(m) || !nrow(m)) return(d)
+  k <- match(d$output_id, m$output_id)
+  for (col in c("title", "population")) {
+    empty <- is.na(d[[col]]) | !nzchar(as.character(d[[col]]))
+    use <- empty & !is.na(k)
+    d[[col]][use] <- m[[col]][k[use]]
+  }
+  d
+}
+
 # What adopting the rows would do, or NULL when it cannot say: output_id,
 # status (new / replace / same / no draft)
 .ai_adopt_plan <- function(dir, ids) {
@@ -60,8 +73,8 @@ ai_list_panel <- function(ns, t) {
       .btn(ns("adopt"), paste0(t("Adopt (copy) the reports ticked into the study"), " (tfl_ai_adopt)"),
            class = "btn-sm btn-primary ms-auto")),
     bslib::layout_columns(
-      col_widths = bslib::breakpoints(sm = 12, lg = c(6, 6)),
-      shiny::div(shiny::uiOutput(ns("list_empty")),
+      col_widths = bslib::breakpoints(sm = 12, lg = c(7, 5)),
+      shiny::div(class = "ai-list-compact", shiny::uiOutput(ns("list_empty")),
                  DT::DTOutput(ns("list_table"))),
       # the report chosen: its preview, its SPEC, what adopting changes (R/ai_connect_ui.R)
       ai_preview_card(ns, t)),
@@ -107,14 +120,14 @@ ai_list_panel <- function(ns, t) {
 # answers are checked again, `reload_now()` the app's
 #' @noRd
 ai_list_server <- function(input, output, session, path, ver, reload_now, notify, guarded, t,
-                           dirty = function() FALSE) {
+                           dirty = function() FALSE, drafts = function() NULL) {
   ns <- session$ns
   again <- shiny::reactiveVal(0L)
   shiny::observeEvent(input$list_reread, again(again() + 1L))
   listed <- shiny::reactive({
     ver()
     again()
-    .ai_list(path())
+    .ai_list_fill(.ai_list(path()), drafts())
   })
   # what copying each adoptable report would do (the plan asked once)
   copy_state <- shiny::reactive({
@@ -218,18 +231,25 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
       out
     }
     # (a warning's or an error's reason under it, from ai/manifest.csv)
-    v <- data.frame(ck, d$output_id, d$title, d$population, d$split,
+    # (beside the preview: the columns that fit; the split and the first
+    # problem are in step 3 and the SPEC)
+    # (a long title cut, whole on hover)
+    cut <- function(x) {
+      x <- ifelse(is.na(x), "", as.character(x))
+      sprintf("<span class=\"ai-cut\" title=\"%s\">%s</span>", htmltools::htmlEscape(x, attribute = TRUE),
+              htmltools::htmlEscape(x))
+    }
+    v <- data.frame(ck, d$output_id, cut(d$title), d$population,
                     .ai_status_cells(tw_status(d$status), d$status, d$output_id,
                                      .ai_manifest_reasons(path())),
-                    copy_cell, rtf, d$problem, stringsAsFactors = FALSE)
+                    copy_cell, rtf, stringsAsFactors = FALSE)
     names(v) <- c(t("Tick to copy"), "output_id", t("Title (title)"), t("Analysis set (population)"),
-                  t("Split (split)"), t("Check"), paste0(t("Adopted"), " (adopted)"), "RTF",
-                  t("First problem"))
+                  t("Check"), paste0(t("Adopted"), " (adopted)"), "RTF")
     v[is.na(v)] <- ""
     # (the boxes and the RTF links: not escaped)
-    DT::datatable(v, rownames = FALSE, escape = which(!names(v) %in% c(t("Tick to copy"), t("Check"), "RTF")),
-                  selection = "none",
-                  options = list(dom = "t", paging = FALSE, ordering = FALSE, scrollX = TRUE))
+    DT::datatable(v, rownames = FALSE, escape = which(!names(v) %in% c(t("Tick to copy"), t("Title (title)"), t("Check"), "RTF")),
+                  selection = "none", class = "compact stripe",
+                  options = list(dom = "t", paging = FALSE, ordering = FALSE, autoWidth = FALSE))
   })
   shiny::observeEvent(input$open_rtf, {
     f <- input$open_rtf$file %||% ""
