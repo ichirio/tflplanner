@@ -8,7 +8,7 @@
 "What the agent assumed","エージェントの仮定"
 "from %s","%s から"
 "Nothing assumed, nothing to confirm.","仮定も要確認もありません。"
-"Check reads the agent's SPEC drafts. Every report the AI drafted is in step 4.","「検査」でエージェントの SPEC の下書きを読みます。AI が書いた帳票はすべて手順 4 にあります。"
+"Check reads the AI's SPEC drafts. Every report the AI drafted is in step 4.","「検査」で AI の SPEC の下書きを読みます。AI が書いた帳票はすべて手順 4 にあります。"
 "Copy the fix text","直しの文をコピー"
 "What the agent assumed and left to confirm","エージェントの仮定と要確認"
 "The prompt","プロンプト"
