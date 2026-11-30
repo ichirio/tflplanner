@@ -16,6 +16,9 @@ keep_sample <- function(env = parent.frame()) {
   s <- suppressMessages(sample_study_copy(home))
   f <- file.path(s$path, "spec", "defaults.yml")
   lines <- readLines(f, encoding = "UTF-8", warn = FALSE)
+  # (the study's own figure_style:, copied from the company's when it was
+  # made (tflspec#1051), is replaced by the one of this test)
+  lines <- .set_study_block(lines, "figure_style")
   extra <- c("figure_style:", "  base_size: 10", "  palette: [grey20, grey60]",
              "options:", "  digits: 2",
              "fictional_unknown_block:", "  note: kept as it is",

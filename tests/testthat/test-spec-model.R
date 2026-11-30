@@ -1081,7 +1081,9 @@ test_that("the study defaults saved in the app keep figure_style:, options: and 
   extra <- c("# The figures' style", "figure_style:", "  base_size: 10",
              "# Options", "options:", "  digits: 2",
              "# The AI kit", "ai:", "  model: fictional")
-  txt <- p$spec$text[[rel]]
+  # (the study's own figure_style:, copied from the company's when it was
+  # made (tflspec#1051), is replaced by the one of this test)
+  txt <- .set_study_block(p$spec$text[[rel]], "figure_style")
   p$spec$text[[rel]] <- append(txt, extra, after = which(grepl("^styles:", txt))[1L] - 1L)
   q <- .spec_set_study_part(p, "defaults")
   out <- q$spec$text[[rel]]
