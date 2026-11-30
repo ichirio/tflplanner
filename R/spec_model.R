@@ -551,7 +551,7 @@
           # the study's lists as the writer writes them: the spec's text of
           # both stays, its comments and form)
           if (identical(part$kind, "defaults") && length(old_text)) {
-            sp$text[[r]] <- .keep_study_blocks(sp$text[[r]], old_text)
+            sp$text[[r]] <- .keep_study_blocks(sp$text[[r]], old_text, keep = .defaults_stopped(sp$study))
           }
         })
     }
@@ -599,10 +599,12 @@
 # the page and little else (code lists, data ... empty; content as rows, and
 # an item the rows cannot say is lost), so a key whose bridge value is the
 # same before the edits (`was`) is the spec's.  Without `was` (no base): a
-# key the bridge gives empty.  A layer new or gone is the bridge's.
+# key the bridge gives empty.  A layer new or gone is the bridge's.  (The
+# study's page, `page`, spec/defaults.yml `page: defaults:`, has no place
+# in the sheets: the bridge gives none, so the spec's is kept.)
 .keep_layer_keys <- function(spec, was, now) {
   if (is.null(spec) || is.null(now)) return(now)
-  for (k in setdiff(names(spec), "page")) {
+  for (k in names(spec)) {
     same <- if (is.null(was)) !length(now[[k]]) else identical(was[[k]], now[[k]])
     if (same) now[k] <- list(spec[[k]])
   }
@@ -613,9 +615,14 @@
 # bridge gives the configurations the sheets' rows name (the blank rows' is
 # `standard`, a pattern's its own name), their page only.  `spec`: the spec's,
 # `was` the bridge's before the edits, `now` as it is.  A configuration the
-# bridge gives takes its page from it and keeps the spec's content half; one it
-# gave and no longer gives (its rows all taken away) has no page; the others
-# stay as the spec has them.
+# bridge gives takes its page from it when the edits changed it, and keeps the
+# spec's content half; one it gave and no longer gives (its rows all taken
+# away) has an empty page; the others stay as the spec has them.  A page the
+# edits did not change is the spec's: the sheets hold a set with the study's
+# page over it (spec/defaults.yml `page: defaults:`), and a set of no page
+# set (`<name>: {}`, a name of the data or content step only) as none.  A
+# page the bridge gives as none stays none (a copied series' set of that
+# name is the page then).
 .keep_style_sets <- function(spec, was, now) {
   out <- spec %||% list()
   # (a configuration renamed in the view is new here and the old one gone:
@@ -630,9 +637,13 @@
   }
   for (nm in union(names(was), names(now))) {
     cur <- out[[nm]] %||% list()
-    page <- if (nm %in% names(now)) now[[nm]]$page else list()
     if (is.null(out[[nm]]) && !nm %in% names(now)) next
-    cur["page"] <- list(page %||% list())
+    same <- !is.null(out[[nm]]) && !is.null(was) && nm %in% names(was) && nm %in% names(now) &&
+      identical(was[[nm]]$page, now[[nm]]$page)
+    if (!same) {
+      page <- if (nm %in% names(now)) now[[nm]]$page else list()
+      if (is.null(page)) cur$page <- NULL else cur["page"] <- list(page)
+    }
     if (is.null(cur$content)) cur$content <- now[[nm]]$content %||% list()
     out[[nm]] <- cur
   }

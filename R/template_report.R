@@ -161,6 +161,20 @@
           name, file.path(study_layout()[["spec"]], "series", sub("/.*$", "", name)))
 }
 
+# The planner `p` with its study's copied series' page sets read again from
+# the study folder `dir` (tflspec::tfl_read_study_spec() reads them once,
+# with the study: study$series_styles), after a template is copied in, so
+# the study in memory sees a series copied later.  The rest of the study in
+# memory (edits not saved yet) stays as it is; a folder that does not read,
+# `p` as it is.
+.spec_series_reread <- function(p, dir) {
+  if (is.null(dir) || !inherits(p$spec$study, "tfl_study_spec")) return(p)
+  s <- tryCatch(.study_spec_read(dir), error = function(e) NULL)
+  if (!inherits(s, "tfl_study_spec")) return(p)
+  p$spec$study["series_styles"] <- list(s$series_styles %||% list())
+  p
+}
+
 # A parameter marked "key" (tflspec's tier: a default that stays on top of
 # the card); a tflspec with no such tier, or a parameter with no tier: no
 .tpl_is_key <- function(x) identical(x$tier, "key")
