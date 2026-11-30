@@ -232,6 +232,11 @@
     lv <- .adam_levels_drop_old(rv$p)
     if (!identical(lv$p, rv$p)) rv$p <- lv$p
     if (lv$notice) shiny::showNotification(t(.adam_levels_dropped_msg), type = "warning", duration = NULL)
+    # a study made before #1051: the company's figure style copied in at
+    # its open (.fig_style_on_open()), said once
+    if (isTRUE(attr(s, "fig_style_copied"))) {
+      shiny::showNotification(t(.fig_style_copied_msg), type = "message", duration = NULL)
+    }
     rv$meta <- rv$saved_meta <- s$meta[.study_fields]
     rv$want <- output_ids(s$planner)[1L]
     bump()

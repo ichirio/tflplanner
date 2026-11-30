@@ -80,7 +80,8 @@ register_study <- function(path, home = tflplanner_home()) {
       if (!identical(s$spec$status, "invalid")) .write_state(s, home)
       .spec_note(s)
       .set_config("last_study", id, home)
-      return(s)
+      # (a study with no figure style of its own: the company's copied in)
+      return(.fig_style_on_open(s, home))
     }
   }
   # a folder new to tflplanner: its definition files are the study
@@ -98,7 +99,8 @@ register_study <- function(path, home = tflplanner_home()) {
   r$planner <- .spec_rebase(r$planner, r$meta)
   r$spec <- list(status = "same", files = .spec_diff(NULL, list()))
   .set_config("last_study", id, home)
-  r
+  # (a study with no figure style of its own: the company's copied in)
+  .fig_style_on_open(r, home)
 }
 
 #' @rdname create_study

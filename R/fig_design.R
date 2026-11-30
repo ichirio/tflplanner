@@ -121,15 +121,15 @@ set_fig_design <- function(x, output_id, design) {
                                     mode = c(width = "native", height = "native")))
 }
 
-# A figure's own size (inches): a designed figure's, the company's figure
-# style for its kind (figure_settings: width / height, a kind's own -- km,
+# A figure's own size (inches): a designed figure's, the study's figure
+# style (.study_fig_style()) for its kind (figure_settings: width / height, a kind's own -- km,
 # swimmer ... -- else every figure's); one of its own code's, the size
 # rtfreporter draws a plot at (6.5 x 4.5)
 .fig_native_size <- function(x, output_id) {
   rtf <- c(6.5, 4.5)
   design <- fig_design(x, output_id)
   if (is.null(design) || .is_code_step(x, output_id, "content")) return(rtf)
-  st <- tryCatch(.std_fig_style()$settings, error = function(e) NULL)
+  st <- tryCatch(.study_fig_style(x)$settings, error = function(e) NULL)
   if (is.null(st) || !nrow(st)) return(rtf)
   tp <- tryCatch(tflspec::tfl_fig_templates(), error = function(e) NULL)
   kind <- if (!is.null(tp) && !is.null(design$template)) tp$kind[match(design$template, tp$template)]

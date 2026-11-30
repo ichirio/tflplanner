@@ -218,3 +218,4 @@
 "its tflplanner part was edited by hand","tflplanner が書く部分が手で直されています"
 "company_setup.R or study_user.R is there already, with other content","company_setup.R か study_user.R が、違う中身で既にあります"
 "Some keys of the definition files are not keys the SPEC takes, so they were not read. The study is open without them. Change the files as each line below says, then read them again.","定義ファイルに、SPEC が受け付けない項目があります。それらの項目は読み込んでいません。試験はそれらを除いて開いています。下の各行のとおりにファイルを直してから、読み込み直してください。"
+"The company's figure style was copied into spec/defaults.yml (figure_style:): the study's figures take the study's copy from now on.","会社の Figure スタイルを spec/defaults.yml（figure_style:）に写しました。この試験の図は、これからは試験の写しを使います。"

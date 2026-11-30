@@ -293,6 +293,10 @@ create_study <- function(study_id, title = NA, compound = NA, phase = NA,
     p <- .std_codelists_into_spec(p, c(.meta_fields(meta)[.study_fields],
                                        created = meta$created), std = std)
   }
+  # the company's figure style, the study's own copy (defaults.yml
+  # `figure_style:`, #1051); one made from a planner that has one keeps it
+  p <- .fig_style_into_spec(p, std, c(.meta_fields(meta)[.study_fields],
+                                      created = meta$created))
   .make_dir(path)
   for (d in study_layout()) {
     dir.create(file.path(path, d), recursive = TRUE, showWarnings = FALSE)
@@ -367,7 +371,8 @@ open_study <- function(study, home = tflplanner_home()) {
   .use_study(s$path)
   # the variables' headings of an earlier form, the table's labels now
   s$planner <- .move_heading_rows(s$planner)
-  s
+  # a study made before #1051: the company's figure style copied in
+  .fig_style_on_open(s, home)
 }
 
 # What open_study() and register_study() say at the console when the

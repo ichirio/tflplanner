@@ -210,15 +210,17 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
 }
 
 # programs/tfl/fig_setup.R: the study's setup, the packages the figures'
-# code uses (the designed figures': ggsurvfit for a KM ...), the figure
-# style of the company standards, and report_content() -- tflspec writes
-# it (tfl_setup_program(), G5-1b)
+# code uses (the designed figures': ggsurvfit for a KM ...), the study's
+# figure style (defaults.yml `figure_style:`, its copy of the company's;
+# the company's while it has none: .study_fig_style()), and
+# report_content() -- tflspec writes it (tfl_setup_program(), G5-1b)
 .fig_setup_code <- function(p = NULL) {
-  s <- company_standards()
+  fs <- .study_fig_style(p)
   ctx <- .setup_context_args()
   libs <- .fig_setup_libs(p)
   tflspec::tfl_setup_program(
-    "fig_setup", standards = s[c("figure_settings", "figure_colors", "figure_markers")],
+    "fig_setup", standards = list(figure_settings = fs$settings, figure_colors = fs$colors,
+                                  figure_markers = fs$markers),
     attached = ctx$attached, study_code = ctx$study_code, fig_libs = libs,
     layout = study_layout())
 }
