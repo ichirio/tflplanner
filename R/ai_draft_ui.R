@@ -50,13 +50,54 @@
   stats::setNames(c("one", "batch"), c(t("One request at a time"), t("Everything together")))
 }
 
+
+# How deep the agent checks what it built, a level a kind (study.yml's
+# ai: review; changed in 0 AI settings, written at once)
+.ai_review_block <- function(ns, t) {
+  shiny::div(
+    class = "mb-2",
+    shiny::tags$label(class = "control-label",
+                      with_tip(paste0(t("Review depth"), " (ai: review)"),
+                               t("How far the agent checks what it built, by kind of report. None: the agent does not build it (you run run.R). 0: the check alone. 1: + the report's program. 2: + the facts (what R made, in words). 3: + the output (a figure's PNG, a table's pages). Written into study.yml's ai: review."))),
+    shiny::div(
+      class = "d-flex flex-wrap gap-2 align-items-end",
+      shiny::selectInput(ns("review_figure"), .ai_review_label("Figures", t), choices = .ai_review_choices(t),
+                         selected = "3", width = "10rem", selectize = FALSE),
+      shiny::selectInput(ns("review_table"), .ai_review_label("Tables", t), choices = .ai_review_choices(t),
+                         selected = "2", width = "10rem", selectize = FALSE),
+      shiny::selectInput(ns("review_listing"), .ai_review_label("Listings", t), choices = .ai_review_choices(t),
+                         selected = "1", width = "10rem", selectize = FALSE)),
+    shiny::div(class = "small text-muted",
+               t("0 check only, 1 + the program, 2 + the facts, 3 + the output; None: you run run.R.")))
+}
+
+# How the agent works through the requests (study.yml's ai: run; changed in
+# 0 AI settings, written at once)
+.ai_run_block <- function(ns, t) {
+  shiny::div(
+    class = "mb-2",
+    shiny::selectInput(ns("run"),
+                       with_tip(paste0(t("How the agent works through the requests"), " (ai: run)"),
+                                c(
+                                  t("One request at a time (recommended): the agent does one request (its questions, its drafts, its build), then asks what next: the next one, the next N, or all the rest together. Try one, check it, then send the rest in one go."),
+                                  t("Everything together: the agent works through every request with defaults and asks all its questions once at the end. For 50 shells / 100 reports: a first run of about 2.5-5 h, then about 25 questions and a short list of the defaults it chose (20-40 min to read), then 5-15 min to rework only the reports affected (about 1 min each)."),
+                                  t("In a batch, read every default the agent took (ai/defaults.md), not only the questions."),
+                                  t("For a long run: raise VS Code's chat.agent.maxRequests (25 by default) and allow Rscript without asking (chat.tools.terminal.autoApprove). With VS Code's auto-summarize on, a restart is rarely needed; otherwise expect about 5 clean stops (/compact or a new chat, then c)."),
+                                  t("Times are estimates from a 24-report test (about 1.4 min a request, at the default review depth). Written into study.yml's ai: run."))),
+                       choices = .ai_run_choices(t), selected = .ai_run_default,
+                       width = "18rem", selectize = FALSE),
+    shiny::uiOutput(ns("run_help")))
+}
+
 #' @noRd
 ai_ui <- function(id, lang = "en") {
   ns <- shiny::NS(id)
   t <- function(x) tr(x, lang)
   shiny::tagList(
     shiny::tags$style(shiny::HTML(.ai_draft_css)),
+    shiny::tags$style(shiny::HTML(.ai_connect_css)),
     shiny::tags$script(shiny::HTML(.ai_draft_js)),
+    shiny::tags$script(shiny::HTML(.ai_connect_js)),
     # (while the computer's dialog is open the app waits: said on the page,
     # until the server says it is closed)
     shiny::div(id = ns("browse_wait"), class = "ai-browse-wait",
@@ -70,11 +111,12 @@ ai_ui <- function(id, lang = "en") {
     shiny::div(class = "small mb-2 ai-status", shiny::uiOutput(ns("status_line"))),
     bslib::navset_card_underline(
       id = ns("step"), selected = "prepare",
+      ai_setup_panel(ns, t, .ai_run_block(ns, t), .ai_review_block(ns, t)),
       # (the agent writes the SPEC drafts itself, asking in its chat:
       # tfl_ai_prepare(mode = "agent", route = "spec") -- the four steps:
       # the prompt, the agent's SPEC, its check, the copy into the study)
       bslib::nav_panel(
-        paste0("1 ", t("Write the prompt"), " (tfl_ai_prepare)"), value = "prepare",
+        paste0("1 ", t("Write the requests"), " (tfl_ai_prepare)"), value = "prepare",
         bslib::layout_columns(
           col_widths = bslib::breakpoints(sm = 12, lg = c(5, 7)),
           shiny::div(
@@ -180,23 +222,6 @@ ai_ui <- function(id, lang = "en") {
                                                            c(t("Japanese"), t("English"), t("the chat's"))),
                                  selected = if (identical(lang, "ja")) "Japanese" else "English",
                                  width = "14rem", selectize = FALSE)),
-            # how deep the agent checks what it built, a level a kind
-            # (study.yml's ai: review; changed here, written at once)
-            shiny::div(
-              class = "mb-2",
-              shiny::tags$label(class = "control-label",
-                                with_tip(paste0(t("Review depth"), " (ai: review)"),
-                                         t("How far the agent checks what it built, by kind of report. None: the agent does not build it (you run run.R). 0: the check alone. 1: + the report's program. 2: + the facts (what R made, in words). 3: + the output (a figure's PNG, a table's pages). Written into study.yml's ai: review."))),
-              shiny::div(
-                class = "d-flex flex-wrap gap-2 align-items-end",
-                shiny::selectInput(ns("review_figure"), .ai_review_label("Figures", t), choices = .ai_review_choices(t),
-                                   selected = "3", width = "10rem", selectize = FALSE),
-                shiny::selectInput(ns("review_table"), .ai_review_label("Tables", t), choices = .ai_review_choices(t),
-                                   selected = "2", width = "10rem", selectize = FALSE),
-                shiny::selectInput(ns("review_listing"), .ai_review_label("Listings", t), choices = .ai_review_choices(t),
-                                   selected = "1", width = "10rem", selectize = FALSE)),
-              shiny::div(class = "small text-muted",
-                         t("0 check only, 1 + the program, 2 + the facts, 3 + the output; None: you run run.R."))),
             shiny::checkboxInput(ns("add"), paste0(t("Add to the earlier requests"), " (add)"),
                                  value = FALSE),
             shiny::checkboxInput(ns("templates"), paste0(t("Use the templates"), " (templates)"),
@@ -257,33 +282,9 @@ ai_ui <- function(id, lang = "en") {
               bslib::nav_panel(t("Sheets"), value = "sheets",
                                shiny::uiOutput(ns("roles_ui")),
                                DT::DTOutput(ns("sheets_table"))))))),
+      ai_send_panel(ns, t),
       bslib::nav_panel(
-        paste0("2 ", t("The agent writes the SPEC"), " (ai/requests)"), value = "requests",
-        shiny::div(
-          class = "d-flex flex-wrap gap-2 align-items-center mb-2",
-          shiny::h6(class = "mb-0 me-auto", with_tip(
-            paste0(t("Requests"), " (ai/requests)"),
-            t("Give the agent the first message above; it reads these requests itself, in their order, asks in its chat what it cannot decide, and writes each report's SPEC draft (ai/spec/outputs/<id>.yml). Everything else is between you and the agent, in its chat."))),
-          .btn(ns("open_requests"), t("Open the folder")),
-          .btn(ns("reread"), t("Read again"))),
-        # how the agent works through the requests (study.yml's ai: run; changed here, written at once)
-        shiny::div(
-          class = "mb-2",
-          shiny::selectInput(ns("run"),
-                             with_tip(paste0(t("How the agent works through the requests"), " (ai: run)"),
-                                      c(
-                                        t("One request at a time (recommended): the agent does one request (its questions, its drafts, its build), then asks what next: the next one, the next N, or all the rest together. Try one, check it, then send the rest in one go."),
-                                        t("Everything together: the agent works through every request with defaults and asks all its questions once at the end. For 50 shells / 100 reports: a first run of about 2.5-5 h, then about 25 questions and a short list of the defaults it chose (20-40 min to read), then 5-15 min to rework only the reports affected (about 1 min each)."),
-                                        t("In a batch, read every default the agent took (ai/defaults.md), not only the questions."),
-                                        t("For a long run: raise VS Code's chat.agent.maxRequests (25 by default) and allow Rscript without asking (chat.tools.terminal.autoApprove). With VS Code's auto-summarize on, a restart is rarely needed; otherwise expect about 5 clean stops (/compact or a new chat, then c)."),
-                                        t("Times are estimates from a 24-report test (about 1.4 min a request, at the default review depth). Written into study.yml's ai: run."))),
-                             choices = .ai_run_choices(t), selected = .ai_run_default,
-                             width = "18rem", selectize = FALSE),
-          shiny::uiOutput(ns("run_help"))),
-        shiny::uiOutput(ns("agent_card")),
-        DT::DTOutput(ns("requests"))),
-      bslib::nav_panel(
-        paste0("3 ", t("Check the SPEC"), " (tfl_check_spec)"), value = "answers",
+        paste0("3 ", t("Check and questions"), " (tfl_ai_collect_answers)"), value = "answers",
         # (the last check: what was taken in, and step 4 to copy it)
         shiny::uiOutput(ns("taken_note")),
         bslib::card(
@@ -295,7 +296,8 @@ ai_ui <- function(id, lang = "en") {
             .btn(ns("status_reread"), paste0(t("Check"), " (tfl_ai_collect_answers, tfl_check_spec)"),
                  class = "btn-sm btn-primary"),
             shiny::uiOutput(ns("check_note_agent"), inline = TRUE)),
-          shiny::uiOutput(ns("result_all")))),
+          shiny::uiOutput(ns("result_all"))),
+        ai_check_lower(ns, t)),
       # step 4: the reports, adopted into the study (R/ai_list_ui.R)
       ai_list_panel(ns, t),
       # the look of past reports, for every study (R/ai_style_ui.R)
