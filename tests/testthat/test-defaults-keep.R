@@ -38,8 +38,10 @@ test_that("a save of one edited field of the study defaults keeps every other bl
   k <- keep_sample()
   before <- yaml::read_yaml(k$file)
   keys_before <- top_keys(k$file)
-  expect_true(all(c("force", "content", "codelists", "adam_meta", "styles", "figure_style",
+  expect_true(all(c("force", "content", "page", "codelists", "adam_meta", "styles", "figure_style",
                     "options", "fictional_unknown_block") %in% names(before)))
+  # (the study's page, `page: defaults:`, and a key the read stops on)
+  expect_true("fictional_unknown_block" %in% attr(k$study$planner$spec$study, "defaults_stopped"))
   # one field edited: the study's rounding (defaults.yml `force:`, canon-gap #1)
   s <- k$study
   s$planner <- .spec_set_rounding(s$planner, "r")

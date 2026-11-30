@@ -596,7 +596,7 @@ test_that("the builder's header, order and pages are plan_col_header(), plan_sor
   expect_false(is.null(.spec_items(q, id)))
   # whose {n}: plan_col_header(values = )
   st2 <- st
-  st2$header_n <- "page"
+  st2$col_header_values <- "page"
   q <- builder_write(p, id, st2, was = st)
   expect_identical(arg(q, "plan_col_header")$values, list(n = "page"))
   # the order of each level: plan_sort(keys = )
@@ -1041,26 +1041,34 @@ test_that("saving the study defaults keeps every block of defaults.yml the write
     ai = c("# The AI kit", "ai:", "  model: fictional"),
     codelists = c("# Code lists", "codelists:", "  SEX: [M, F]"),
     adam_meta = c("# ADaM metadata", "adam_meta:", "  variables: []"))
-  old <- c("content:", "- plan_style: {}", blk$figure_style, blk$options,
-           "page:", "- page_setup: {}", blk$ai, blk$codelists, blk$adam_meta,
+  old <- c("content:", "  defaults:", "    - plan_style: {}", blk$figure_style, blk$options,
+           "page:", "  defaults:", "    footer: {last: !unset}", blk$ai, blk$codelists, blk$adam_meta,
            "# The page sets", "styles:", "  standard: {}")
-  new <- c("content:", "- plan_style: {size: 9}", "page:", "- page_setup: {}",
-           "styles:", "  standard: {}")
-  # every old block back, unchanged, comments included, before styles:, in old order
+  frc <- c("force:", "  content:", "    - plan_digits: {rounding: sas}")
+  new <- c(frc, "styles:", "  standard: {}", "content:", "  defaults:", "    - plan_style: {size: 9}",
+           "page:", "  defaults:", "    footer: {last: !unset}")
+  # every old block back, unchanged, comments included, in old order: after
+  # the force, before the page sets and the step blocks (tflspec's
+  # tfl_write_study_part() over the study's own file)
   expect_identical(.keep_study_blocks(new, old),
-                   c(new[1:4], unlist(blk, use.names = FALSE), new[5:6]))
+                   c(frc, unlist(blk, use.names = FALSE), new[-(1:3)]))
   # a block the new lines have too: the old one, once (a writer's copy of it
-  # -- the bridge's code lists, tfl_write_study_part()'s from the file on
-  # disk -- is older than the spec's text, tflspec#977)
-  new2 <- append(new, c("codelists:", "  SEX: [F]"), after = 4L)
+  # -- the bridge's code lists -- is older than the spec's text, tflspec#977)
+  new2 <- append(new, c("codelists:", "  SEX: [F]"), after = 5L)
   expect_identical(.keep_study_blocks(new2, old),
-                   c(new[1:4], unlist(blk, use.names = FALSE), new[5:6]))
-  # no styles: in the new lines: at the end; a block after the old styles: after the others
+                   c(frc, unlist(blk, use.names = FALSE), new[-(1:3)]))
+  # no page set or step block in the new lines: at the end; a block after
+  # the old styles: with the others
   old2 <- c(old, "# After", "extra:", "  a: 1")
-  expect_identical(.keep_study_blocks(new[1:4], old2),
-                   c(new[1:4], unlist(blk, use.names = FALSE), "# After", "extra:", "  a: 1"))
-  # the writer's own keys left out (emptied) are not brought back
-  expect_false(any(grepl("^page:", .keep_study_blocks(new[c(1:2, 5:6)], old))))
+  expect_identical(.keep_study_blocks(frc, old2),
+                   c(frc, unlist(blk, use.names = FALSE), "# After", "extra:", "  a: 1"))
+  # the writer's own keys left out (emptied) are not brought back ...
+  expect_false(any(grepl("^page:", .keep_study_blocks(new[1:8], old))))
+  # ... but one the read stopped on (the study read has nothing of it) is
+  # kept as the file has it, in its place among the kept blocks
+  expect_identical(.keep_study_blocks(new[1:8], old, keep = "page"),
+                   c(frc, blk$figure_style, blk$options, old[10:12], blk$ai, blk$codelists,
+                     blk$adam_meta, new[4:8]))
   expect_identical(.keep_study_blocks(new, character()), new)
 })
 

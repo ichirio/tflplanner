@@ -2,9 +2,11 @@
 # page's values read layer by layer from the `page:` maps -- the report's
 # own (spec/outputs/<id>.yml) over its page configuration (a style set of
 # spec/defaults.yml `styles:`, the report's `style:` or the study's
-# default, settings.style; tflspec's PP-1b), the study's tokens
-# (study.yml `tokens:`) -- each with where it comes from, and written into
-# the one layer's file, only the key changed.  The sheets' view of that
+# default, settings.style; tflspec's PP-1b), the study's page between them
+# (spec/defaults.yml `page: defaults:`, what the study changes over every
+# set; read only here) and the study's tokens (study.yml `tokens:`) -- each
+# with where it comes from, and written into the one layer's file, only the
+# key changed.  The sheets' view of that
 # layer is made again from the spec, so the screens that read the sheets
 # see the same.
 #
@@ -223,11 +225,69 @@
   page
 }
 
-# A configuration's page as the layers hold it: the study's own, else a
-# built-in one
-.pgs_cfg_page <- function(st, name) {
-  s <- st$styles[[name]]
-  .pgs_flat_page((if (!is.null(s)) s$page else .pgs_builtin_page(name)) %||% list(), TRUE)
+# A configuration's page as the layers hold it (.pgs_set_page())
+.pgs_cfg_page <- function(st, name, series = NULL) {
+  .pgs_flat_page(.pgs_set_page(st, name, series) %||% list(), TRUE)
+}
+
+# The page a name gives (tflspec's .tpl_style_set(), without the study's
+# page over it): its page set -- the study's own (spec/defaults.yml
+# `styles:`), a copied series' (study$series_styles; `series`, the report's
+# template's, first), else a built-in one -- and, for a name with no page
+# set (a set of the data or content step only, `<name>: {}`), the study's
+# default set's, else tfl_standard's (canon 11-28 CANON-1: a step with no
+# set of the name does nothing)
+.pgs_set_page <- function(st, name, series = NULL) {
+  .pgs_page_of(st, name, series) %||% .pgs_page_of(st, .pgs_default_style(st), series) %||%
+    .pgs_builtin_page("tfl_standard")
+}
+
+# The page set of a name, as .pgs_set_page() looks it up; NULL when none
+# has it.  (A name two series have, of neither the report's template: the
+# first one's, as tflspec stops on it when the report is made.)
+.pgs_page_of <- function(st, name, series = NULL) {
+  own <- st$styles[[name]]
+  if (!is.null(own$page)) return(own$page)
+  ser <- .pgs_series_page_of(st, name, series)
+  if (!is.null(ser)) return(ser)
+  if (.pgs_is_builtin(name)) .pgs_builtin_page(name)
+}
+.pgs_is_builtin <- function(name) {
+  nms <- get0(".tpl_style_builtin_names", envir = asNamespace("tflspec"), inherits = FALSE)
+  name %in% (nms %||% c("tfl_standard", "tfl_small", "stf_t02"))
+}
+.pgs_series_page_of <- function(st, name, series = NULL) {
+  ser <- if (is.list(st$series_styles)) st$series_styles[[name]]
+  if (!length(ser)) return(NULL)
+  if (length(series) == 1L && !is.na(series) && series %in% names(ser)) ser[[series]] else ser[[1L]]
+}
+
+# The series of a report's template ("<series>/<name>"), NULL for none
+.pgs_series_of <- function(o) {
+  nm <- if (is.list(o$template)) o$template$name else o$template
+  if (is.character(nm) && length(nm) == 1L && !is.na(nm) && grepl("/", nm, fixed = TRUE)) {
+    sub("/.*$", "", nm)
+  }
+}
+
+# The study's page (spec/defaults.yml `page: defaults:`) as a layer over a
+# report's set (`cfg`, its flat page): its keys by line; a block it takes
+# away (`footer: {last: !unset}`) takes away each line of that block of the
+# set's
+.pgs_study_page <- function(st, cfg) {
+  pg <- st$defaults$page
+  if (!is.list(pg) || !length(pg)) return(list())
+  for (b in intersect(.pgs_bands, names(pg))) {
+    m <- pg[[b]]
+    if (!is.list(m) || .pgs_unset(m)) next
+    gone <- names(m)[names(m) %in% .pgs_blocks & vapply(m, .pgs_unset, NA)]
+    m[gone] <- NULL
+    m <- .pgs_flat_band(m, TRUE)
+    below <- names(cfg[[b]])
+    for (k in below[sub(":.*$", "", below) %in% gone]) m[k] <- list(tflspec::tfl_unset())
+    pg[b] <- list(m)
+  }
+  pg
 }
 
 # The study's tokens (study.yml `tokens:`)
@@ -249,8 +309,13 @@
   o <- sp$outputs[[target]]
   out <- list(own = .pgs_flat_page(o$page %||% list(), FALSE))
   nm <- .pgs_style_of(sp, target)
-  out[[paste0("style:", nm)]] <- .pgs_cfg_page(st, nm)
-  if (length(tk)) out$defaults <- list(tokens = tk)
+  cfg <- .pgs_cfg_page(st, nm, .pgs_series_of(o))
+  # (the study's page over the set, with the study's tokens: the study's
+  # layer; tflspec: the set < the study's page < template < report)
+  dflt <- .pgs_study_page(st, cfg)
+  if (length(tk)) dflt$tokens <- tk
+  if (length(dflt)) out$defaults <- dflt
+  out[[paste0("style:", nm)]] <- cfg
   out
 }
 
@@ -438,7 +503,8 @@
 .pgs_pages <- function(sp) {
   if (is.null(sp)) return(NULL)
   list(lapply(sp$study$styles, `[[`, "page"), sp$study$study$tokens, sp$study$study$settings$style,
-       lapply(sp$outputs, function(o) list(o$page, o$style)))
+       lapply(sp$outputs, function(o) list(o$page, o$style)), sp$study$defaults$page,
+       sp$study$series_styles)
 }
 
 # the page configurations of the study other than its default (defaults.yml
@@ -488,6 +554,21 @@
   }
   st <- sp$study
   nm <- if (is.na(target)) .pgs_default_style(st) else substring(target, 2L)
+  # (a name the study has no page set of: a series' set, or a set of the
+  # data or content step only, `<name>: {}` -- its page is not the study's
+  # to change here)
+  if (is.null(st$styles[[nm]]$page)) {
+    if (!is.null(.pgs_series_page_of(st, nm))) {
+      stop("The page configuration ", nm, " is a copied series' (spec/series/<series>/series.yml ",
+           "styles:): copy it into the study's own (defaults.yml styles:) to change it here.",
+           call. = FALSE)
+    }
+    if (!is.null(st$styles[[nm]])) {
+      stop("The set ", nm, " has no page configuration of its own (defaults.yml styles:): its ",
+           "reports take the study's default one's page. Add one to defaults.yml styles: to ",
+           "change it here.", call. = FALSE)
+    }
+  }
   if (is.null(st$styles[[nm]])) {
     if (nm %in% .pgs_builtin_names(st)) {
       stop("The page configuration ", nm, " is a built-in one: copy it into the study's own (",
@@ -502,6 +583,8 @@
   new_tk <- page$tokens
   page$tokens <- NULL
   styles_changed <- !identical(page %||% list(), old)
+  # (the set's page only: the study's page, `page: defaults:`, is written
+  # back as the study has it)
   if (styles_changed) sp$study$styles[[nm]]["page"] <- list(.pgs_unflat_page(page, TRUE))
   if (!identical(new_tk %||% list(), old_tk %||% list())) {
     sp$study$study$tokens <- if (length(new_tk)) new_tk
@@ -562,34 +645,48 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   on.exit(unlink(f), add = TRUE)
   tflspec::tfl_write_study_part(study, part, f)
   lines <- readLines(f, encoding = "UTF-8", warn = FALSE)
-  if (identical(part, "defaults") && length(old)) lines <- .keep_study_blocks(lines, old)
+  if (identical(part, "defaults") && length(old)) {
+    lines <- .keep_study_blocks(lines, old, keep = .defaults_stopped(study))
+  }
   lines
 }
 
-# `lines` (the writer's text) with every top-level block of `old` whose key
-# `lines` has not: the key's line to the next top-level key, the comment
+# The writer's own keys of spec/defaults.yml (force, styles, data, content,
+# page) the study's read stopped on (tflspec's attribute `defaults_stopped`,
+# and the force's `stopped`): the study holds nothing of them to write, so
+# the file's blocks are kept
+.defaults_stopped <- function(study) {
+  unique(c(attr(study, "defaults_stopped"), if (isTRUE(attr(study$force, "stopped"))) "force"))
+}
+
+# `lines` (the writer's text) with the top-level blocks of `old` that
+# `lines` has not, as tflspec's tfl_write_study_part() keeps them over the
+# study's own file: the key's line to the next top-level key, the comment
 # lines just above the key included (those just above the next key belong to
-# that one). The writer's own keys (force, content, page, data, styles) are not
-# kept: the writer leaves one out when it is empty, so the old one is gone.
-# A block of `old` that `lines` has too is the old one: a writer may write
-# it -- the bridge writes the study's code lists, tfl_write_study_part()
-# copies the blocks from the file on disk (tflspec#977) -- but `old` (the
-# spec's text) is the newer (an unsaved ADaM levels block) and has its
-# comments and form. The kept blocks keep their old
-# order and their place relative to `styles:`: those before the old
-# `styles:` (all, when it has none) go just before the new `styles:` (at the
-# end when there is none), those after it at the end.
-.keep_study_blocks <- function(lines, old) {
-  is_key <- function(x) grepl("^[A-Za-z_][A-Za-z0-9_]*:", x)
+# that one).  Every block the writer does not write is kept -- the whole
+# study's (codelists, adam_meta, figure_style, options, ard_statistics),
+# and a key the read stopped on (an old form, a key it does not take).
+# The writer's own keys (force, styles, data, content, page) are its: one
+# it did not write is gone (the study has none now), unless `keep` names
+# it (the read stopped on it: .defaults_stopped()).
+# A block of `old` that `lines` has too, not one of the writer's own keys,
+# is the old one: a writer may write it -- the bridge writes the study's
+# code lists -- but `old` (the spec's text) is the newer (an unsaved ADaM
+# levels block) and has its comments and form.  The kept blocks keep
+# their old order and go before the page sets and the step blocks
+# (styles, data, content, page), the whole study's things first (canon
+# 11-28 CANON-1); at the end when the writer wrote none of those.
+.keep_study_blocks <- function(lines, old, keep = NULL) {
+  is_key <- function(x) grepl("^[A-Za-z_][A-Za-z0-9_.-]*:", x)
   key_of <- function(x) sub(":.*$", "", x)
+  steps <- c("styles", "data", "content", "page")
+  own <- c("force", steps)
   top <- is_key(old)
   keys <- ifelse(top, key_of(old), NA_character_)
   # (the writer's copies of the old blocks: out, the old ones go back)
-  for (k in setdiff(keys[top], c("force", "content", "page", "data", "styles"))) lines <- .set_study_block(lines, k)
-  skip <- c(key_of(lines[is_key(lines)]), "force", "content", "page", "data", "styles")
-  st <- which(keys %in% "styles")[1L]
-  before <- character()
-  after <- character()
+  for (k in setdiff(keys[top], own)) lines <- .set_study_block(lines, k)
+  skip <- c(key_of(lines[is_key(lines)]), setdiff(own, keep))
+  kept <- character()
   for (i in which(top)) {
     if (keys[i] %in% skip) next
     skip <- c(skip, keys[i])
@@ -598,11 +695,10 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
     while (j > i && grepl("^#", old[j])) j <- j - 1L
     from <- i
     while (from > 1L && grepl("^#", old[from - 1L])) from <- from - 1L
-    if (!is.na(st) && i > st) after <- c(after, old[from:j]) else before <- c(before, old[from:j])
+    kept <- c(kept, old[from:j])
   }
-  at <- which(grepl("^styles:", lines))[1L]
-  lines <- if (is.na(at)) c(lines, before) else append(lines, before, after = at - 1L)
-  c(lines, after)
+  at <- which(is_key(lines) & key_of(lines) %in% steps)[1L]
+  if (is.na(at)) c(lines, kept) else append(lines, kept, after = at - 1L)
 }
 
 # The view's study rows of the report sheets (the study's default page
@@ -716,7 +812,8 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   sp <- .pgs_spec(p)
   o <- sp$outputs[[id]]
   if (is.null(o)) stop("The spec has no report ", id, ".", call. = FALSE)
-  if (!is.na(pattern) && !pattern %in% c(names(sp$study$styles), .pgs_builtin_names(sp$study))) {
+  if (!is.na(pattern) && !pattern %in% c(names(sp$study$styles), names(sp$study$series_styles),
+                                         .pgs_builtin_names(sp$study))) {
     stop("No page configuration ", pattern, ".", call. = FALSE)
   }
   if (!is.na(pattern) && identical(pattern, .pgs_default_style(sp$study))) pattern <- NA_character_
@@ -773,8 +870,10 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   sp <- p$spec
   name <- .pgs_check_name(sp$study, name)
   base <- sp$study$styles[[.pgs_default_style(sp$study)]]
-  if (is.null(base)) base <- list(page = .pgs_builtin_page(.pgs_default_style(sp$study)))
-  sp$study$styles[[name]] <- list(page = base$page %||% list(), content = base$content %||% list())
+  # (its page the default set's page as reports take it: the study's own,
+  # a series', a built-in one -- complete; the study's page lies over both)
+  sp$study$styles[[name]] <- list(page = .pgs_set_page(sp$study, .pgs_default_style(sp$study)),
+                                  content = base$content %||% list())
   p$spec <- sp
   .spec_set_study_part(p, "defaults")
 }
