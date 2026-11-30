@@ -124,13 +124,14 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       r <- requests()
       sid <- rv$study$meta$study_id
       if (is.null(r) || !nrow(r)) {
-        return(shiny::tagList(shiny::tags$b(sid), " ",
+        return(shiny::tagList(ai_c$line(), shiny::tags$b(sid), " ",
                               shiny::span(class = "text-muted", t("No requests yet: step 1."))))
       }
       n <- .ai_counts(r, collected())
       st <- if (is.null(collected())) NULL else
         paste(sprintf("%s %d", t(.ai_check_level(names(n$status))), n$status), collapse = ", ")
       shiny::tagList(
+        ai_c$line(),
         shiny::tags$b(sid),
         paste(c(sprintf(t("%d reports, %d requests"), n$reports, n$requests),
                 sprintf(t("drafts %d / %d"), n$drafts, n$reports), st),
@@ -266,6 +267,10 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     shiny::observeEvent(input$to_list2, bslib::nav_select("step", "list", session = session))
     shiny::observeEvent(input$open_report, open_report(input$open_report$id, input$open_report$item))
 
+    # -- the AI settings, the API's sending, 3's lower tabs, 4's preview -------
+    # (R/ai_connect_ui.R)
+    ai_c <- ai_connect_server(input, output, session, path, requests, collected, act, notify, t, lang)
+
     # -- step 1: the requests prepared (tfl_ai_prepare()) ----------------------
     prepared <- shiny::reactiveVal(NULL)
     # the folder it was read for, the error it stopped with, the ADaM
@@ -303,7 +308,10 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       if (!is.null(p)) shiny::isolate({
         shiny::updateRadioButtons(session, "study_mode", selected = "open")
         np <- function(x) if (is.null(x)) "" else normalizePath(x, "/", mustWork = FALSE)
-        if (!identical(np(prep_for()), np(p))) bslib::nav_select("step", "prepare", session = session)
+        # (step 0 while the study has no AI chosen)
+        if (!identical(np(prep_for()), np(p))) {
+          bslib::nav_select("step", if (nzchar(.ai_study_conn(p))) "prepare" else "setup", session = session)
+        }
       })
     })
     # the ADaM folder: the chosen study's (.ai_adam_auto()), following the

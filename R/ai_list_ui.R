@@ -41,7 +41,7 @@
 #' @noRd
 ai_list_panel <- function(ns, t) {
   bslib::nav_panel(
-    paste0("4 ", t("Copy into the study"), " (tfl_ai_adopt)"), value = "list",
+    paste0("4 ", t("Preview and adopt"), " (tfl_ai_adopt)"), value = "list",
     shiny::div(
       class = "d-flex flex-wrap gap-2 align-items-center mb-2",
       shiny::h6(class = "mb-0 me-auto", with_tip(
@@ -59,8 +59,12 @@ ai_list_panel <- function(ns, t) {
       shiny::uiOutput(ns("list_ticked"), inline = TRUE),
       .btn(ns("adopt"), paste0(t("Adopt (copy) the reports ticked into the study"), " (tfl_ai_adopt)"),
            class = "btn-sm btn-primary ms-auto")),
-    shiny::uiOutput(ns("list_empty")),
-    DT::DTOutput(ns("list_table")),
+    bslib::layout_columns(
+      col_widths = bslib::breakpoints(sm = 12, lg = c(6, 6)),
+      shiny::div(shiny::uiOutput(ns("list_empty")),
+                 DT::DTOutput(ns("list_table"))),
+      # the report chosen: its preview, its SPEC, what adopting changes (R/ai_connect_ui.R)
+      ai_preview_card(ns, t)),
     shiny::tags$script(shiny::HTML(
       "$(document).off('click.airtf').on('click.airtf', '.ai-open-rtf', function(e) {
          e.preventDefault();
