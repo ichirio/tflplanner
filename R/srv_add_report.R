@@ -575,6 +575,8 @@
     if (isFALSE(msg)) return(FALSE)
     if (!is.null(msg)) {
       notify(msg, "message")
+      # (the study in memory sees the series' page sets: study$series_styles)
+      rv$p <- .spec_series_reread(rv$p, rv$study$path)
       tpl_copies_ver(tpl_copies_ver() + 1L)
     }
     TRUE

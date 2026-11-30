@@ -675,12 +675,15 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 }
 
 # A study spec's page text as its sheets' cells mean it (.page_sheet_text()):
-# the page configurations -- the study's style sets -- and its tokens
+# the page configurations -- the study's style sets; a set of no page set
+# keeps none --, the study's page over them, spec/defaults.yml
+# `page: defaults:`, and its tokens
 .study_page_text <- function(st) {
   if (!inherits(st, "tfl_study_spec")) return(st)
   for (nm in names(st$styles)) {
-    st$styles[[nm]]$page <- .page_sheet_text(st$styles[[nm]]$page)
+    if (!is.null(st$styles[[nm]]$page)) st$styles[[nm]]$page <- .page_sheet_text(st$styles[[nm]]$page)
   }
+  if (length(st$defaults$page)) st$defaults$page <- .page_sheet_text(st$defaults$page)
   if (length(st$study$tokens)) {
     st$study$tokens <- .page_sheet_text(list(tokens = st$study$tokens))$tokens
   }

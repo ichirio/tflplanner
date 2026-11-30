@@ -39,10 +39,17 @@ test_that("a value comes from the report or its page configuration; a line by it
   expect_identical(.pgs_arg(sp, "@compact", "rtf_page", "margin_top_in")$from, "own")
   expect_identical(.pgs_lines(sp, "@compact", "footer")$line, c("last:98", "last:99"))
   expect_identical(.pgs_lines(sp, "@compact", "footer")$from, c("own", "own"))
-  expect_identical(.pgs_lines(sp, NA, "header")$line, paste0("first:", 1:6))
-  # a configuration's own: no layer lies under it
+  # (the running header is the study's page, spec/defaults.yml `page:
+  # defaults:`, over every set: a report's, not the set's own)
+  expect_identical(nrow(.pgs_lines(sp, NA, "header")), 0L)
+  d <- .pgs_lines(sp, "T-14-1-1", "header")
+  expect_identical(d$line, paste0("first:", 1:6))
+  expect_identical(unique(d$from), "defaults")
+  expect_identical(d$left[d$line == "first:1"], "Sample Pharma (tflplanner sample)")
+  # a configuration's own: no layer lies under it; a report's: its set,
+  # the study's page over it
   expect_identical(names(.pgs_layers(sp, "@compact")), "own")
-  expect_identical(names(.pgs_layers(sp, "T-14-3-1")), c("own", "style:compact"))
+  expect_identical(names(.pgs_layers(sp, "T-14-3-1")), c("own", "defaults", "style:compact"))
 })
 
 test_that("an argument written into the report's file only, and back; the same as below is nothing", {
@@ -292,6 +299,124 @@ test_that("step 3's form in the app: an argument, a line, the pattern, the study
   })
   after <- md5()
   expect_identical(names(after)[after != before], file.path(root, "spec/outputs/T-14-1-1.yml"))
+})
+
+# The sample study with its spec/defaults.yml `page: defaults:` given a
+# block's !unset (the sets' last footer lines taken away), opened again
+page_sample_unset <- function(env = parent.frame()) {
+  home <- withr_tempdir(env)
+  old <- options(tflplanner.home = home)
+  do.call(on.exit, list(substitute(options(old)), add = TRUE), envir = env)
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
+  s <- suppressMessages(sample_study_copy(home))
+  f <- file.path(s$path, "spec", "defaults.yml")
+  x <- readLines(f, encoding = "UTF-8", warn = FALSE)
+  # (page: defaults: is the file's last block)
+  top <- grep("^[a-z]", x, value = TRUE)
+  expect_identical(top[length(top)], "page:")
+  writeLines(c(x, "    footer:", "      last: !unset"), f, useBytes = TRUE)
+  list(study = suppressMessages(open_study("SAMPLE-01", home = home)), home = home, file = f)
+}
+
+test_that("a save through the page screen keeps the study's page (page: defaults:), a block's !unset too", {
+  skip_on_cran()
+  k <- page_sample_unset()
+  s <- k$study
+  p <- s$planner
+  want <- tflspec::tfl_read_study_spec(s$path)$defaults$page
+  expect_s3_class(want$footer$last, "tfl_unset")
+  expect_identical(p$spec$study$defaults$page, want)
+  # the report's page: the set's last footer lines taken away by the study's page
+  d <- .pgs_lines(.pgs_spec(p), "T-14-1-1", "footer")
+  d <- d[startsWith(d$line, "last:"), , drop = FALSE]
+  expect_identical(d$line, c("last:98", "last:99"))
+  expect_identical(d$from, c("defaults", "defaults"))
+  expect_true(all(d$omitted))
+  # (the set's own form: its lines, the study's page not over them)
+  expect_false(any(.pgs_lines(.pgs_spec(p), NA, "footer")$omitted))
+  # a set's value edited on the page screen: the set's page only; the
+  # study's page written back as it was
+  q <- .pgs_set_arg(p, NA, "rtf_document", "watermark", "DRAFT")
+  expect_identical(q$spec$study$styles$standard$page$rtf_document$watermark, "DRAFT")
+  expect_identical(q$spec$study$defaults$page, want)
+  y <- .yaml_top_blocks(q$spec$text[["spec/defaults.yml"]])
+  expect_true("page" %in% names(y))
+  expect_true(any(grepl("^      last: !unset", y$page)))
+  expect_true(any(grepl("Sample Pharma (tflplanner sample)", y$page, fixed = TRUE)))
+  # and a line of the set's: the same
+  q <- .pgs_set_line(q, "@compact", "footer", "last:99", left = "Compact's own")
+  expect_identical(q$spec$study$defaults$page, want)
+  s$planner <- q
+  s <- suppressMessages(save_study(s, home = k$home))
+  back <- tflspec::tfl_read_study_spec(s$path)
+  expect_identical(back$defaults$page, want)
+  expect_identical(back$styles$standard$page$rtf_document$watermark, "DRAFT")
+  expect_identical(back$styles$compact$page$footer$last[["99"]]$left, "Compact's own")
+  # the report still has no last footer lines: the study's page takes them away
+  code <- program_code(s$planner, "T-14-1-1")
+  expect_false(any(grepl("Generated on", code, fixed = TRUE)))
+})
+
+test_that("a set of no page set reads as the default set's page; the page screen does not write one", {
+  skip_on_cran()
+  p <- .spec_ensure(page_sample())
+  # (a set of the content step only: `styles:` has no page set of its name)
+  p$spec$study$styles$tight <- list(content = list(tflspec::tfl_item("plan_style",
+                                                                     list(font_size_half_points = 14L))))
+  o <- p$spec$outputs[["T-14-1-1"]]
+  o$style <- "tight"
+  p$spec$outputs[["T-14-1-1"]] <- o
+  sp <- .pgs_spec(p)
+  expect_identical(.pgs_set_page(sp$study, "tight"), sp$study$styles$standard$page)
+  expect_identical(.pgs_layers(sp, "T-14-1-1")[["style:tight"]], .pgs_layers(sp, NA)$own)
+  expect_identical(.pgs_lines(sp, "T-14-1-1", "footer")$from[2:3], c("style:tight", "style:tight"))
+  expect_error(.pgs_write(p, "@tight", list(rtf_page = list(orientation = "portrait"))),
+               "no page configuration of its own")
+  # a new configuration is a complete page: the default set's
+  q <- .pgs_add_pattern(p, "Wide")
+  expect_identical(q$spec$study$styles$Wide$page, p$spec$study$styles$standard$page)
+  # the study's default set with no page set of its own: the built-in one's
+  b <- p
+  b$spec$study$styles$standard$page <- NULL
+  expect_identical(.pgs_set_page(b$spec$study, "standard"), .pgs_builtin_page("tfl_standard"))
+  expect_error(.pgs_write(b, NA, list(rtf_page = list(orientation = "portrait"))),
+               "no page configuration of its own")
+})
+
+test_that("a copied series' page set: read with the study, and again after a copy (series_styles)", {
+  skip_on_cran()
+  home <- withr_tempdir()
+  old <- options(tflplanner.home = home)
+  on.exit(options(old), add = TRUE)
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
+  s <- suppressMessages(sample_study_copy(home))
+  p <- .spec_ensure(s$planner)
+  # (a template copied into the study, as adding a report on it does; its
+  # series.yml given a page set)
+  tflspec::tfl_copy_templates(s$path, "tflspec_v1/tflspec_listing")
+  ser <- "tflspec_v1"
+  sy <- file.path(s$path, "spec", "series", ser, "series.yml")
+  expect_true(file.exists(sy))
+  cat("\nstyles:\n  ser_set:\n    page:\n      rtf_page: {orientation: portrait}\n",
+      file = sy, append = TRUE)
+  # (read once, with the study: the study in memory has not seen it)
+  expect_null(p$spec$study$series_styles$ser_set)
+  q <- .spec_series_reread(p, s$path)
+  expect_identical(q$spec$study$series_styles$ser_set[[ser]]$rtf_page$orientation, "portrait")
+  # (the rest of the study in memory as it was)
+  expect_identical(q$spec$study[setdiff(names(q$spec$study), "series_styles")],
+                   p$spec$study[setdiff(names(p$spec$study), "series_styles")])
+  expect_identical(.pgs_set_page(q$spec$study, "ser_set")$rtf_page$orientation, "portrait")
+  # a report on it: the series' page under the study's
+  q <- .pgs_set_pattern(q, "T-14-1-1", "ser_set")
+  sp <- .pgs_spec(q)
+  expect_identical(.pgs_arg(sp, "T-14-1-1", "rtf_page", "orientation")$from, "style:ser_set")
+  expect_identical(.pgs_lines(sp, "T-14-1-1", "header")$from[1L], "defaults")
+  # the series' set is not the study's to change here
+  expect_error(.pgs_write(q, "@ser_set", list(rtf_page = list(orientation = "landscape"))),
+               "copied series'")
+  # a folder that does not read: the planner as it is
+  expect_identical(.spec_series_reread(p, file.path(home, "none")), p)
 })
 
 test_that("the paper card: paper, orientation, font, size; then the four margins (screen order)", {
