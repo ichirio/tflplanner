@@ -69,7 +69,7 @@
     adam = "Input data: ADaM", sdtm = "Input data: SDTM",
     other = "Input data: other",
     spec = "Definition workbooks (written on save)",
-    programs_ard = "ARD programs: one per output, ard_setup.R, autoexec_ard.R",
+    programs_ard = "ARD programs: one per output, autoexec_ard.R",
     programs_tfl = "Report programs, autoexec_report.R",
     ard = "Working data: the study ARD (ard.rds)",
     tfl = "Working reports: RTF",

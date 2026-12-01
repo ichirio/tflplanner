@@ -1,7 +1,7 @@
 # The study's tokens: words every report's header, footer, titles and
 # footnotes may say ({COMPANY}, {ANALYSIS_TYPE}, {STUDY_ID} ...), kept as the
 # tokens sheet's study rows (a blank output_id) and written once for every
-# report (programs/tfl/report_setup.R).  A report's own ({OUTPUT_TITLE} ...)
+# report (programs/study_setup.R's page section).  A report's own ({OUTPUT_TITLE} ...)
 # are its rows of the same sheet.
 
 # the study's words the study tab sets, in the order it shows them
@@ -17,7 +17,7 @@ study_token <- function(x, name) {
 
 # The study's font and size: the page sheet's study row (a blank
 # output_id), written once for every report as options() in
-# programs/tfl/report_setup.R (tflspec::tfl_report_setup_code()).  NA: none
+# programs/study_setup.R's page section (tflspec::tfl_report_setup_code()).  NA: none
 # (rtfreporter's own, Courier 9 pt).
 study_page_value <- function(x, col) page_value(x, col)
 

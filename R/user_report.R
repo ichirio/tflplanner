@@ -6,14 +6,15 @@
 # footnotes.  The data step leaves `data` (a figure: `df`).
 
 # The small functions a report's own code is checked with, written once in
-# the study's programs/tfl/fig_setup.R (which those reports source):
+# the study's programs/study_setup.R (its page section; fig_sized() in
+# programs/tfl/fig_setup.R):
 # report_content() -- the content contract (canon 11-28): a ggplot (alone
 # or in a list) becomes a figure; anything else than a ggplot, an rtfplot,
 # a table_plan, a data frame or rtftable pages, or a list of them, stops
 # (class tfl_content_contract), saying which item it is and what it was;
 # report_data() -- the data step left a data frame.  The preview runs a
-# report's own code with them; tflspec writes them into fig_setup.R
-# (tfl_setup_program()), and a test keeps the two the same.
+# report's own code with them; tflspec writes them into study_setup.R and
+# fig_setup.R (tfl_setup_program()), and a test keeps the two the same.
 .report_content_fun <- c(
   "# ---- a report of your own code: its `content` as rtfreporter takes it",
   "# (a ggplot becomes a figure; what is not a ggplot, an rtfplot, a table_plan,",
@@ -103,12 +104,14 @@ preview_code <- function(study, output_id, timeout = 300) {
     "suppressPackageStartupMessages(library(rtfreporter))",
     paste0("sys.source(", q(f_helpers), ", envir = globalenv())"),
     ".e <- new.env(parent = globalenv())",
-    # report_content() as the study's next fig_setup.R has it (the one on
-    # disk may be older: written before it was there)
+    # report_content() as the study's next setup has it (the one on disk
+    # may be older: written before it was there)
     paste0("sys.source(", q(f_helper), ", envir = globalenv())"),
     ".res <- list(content = NULL, error = NULL, line = NA_integer_)",
     paste0(".x <- parse(", q(f_code), ", encoding = \"UTF-8\", keep.source = TRUE)"),
     ".res$content <- tryCatch({",
+    # the study's setup first, as the program runs it (tflspec#1038)
+    paste0("  ", .source_study_setup_line(".e")),
     "  for (.i in seq_along(.x)) {",
     "    .res$line <- utils::getSrcLocation(attr(.x, \"srcref\")[[.i]], \"line\")[1L]",
     "    eval(.x[[.i]], envir = .e)",

@@ -304,13 +304,17 @@ test_that("the sample's figures of their own code: F-14-2-2 reads T-14-2-2's ARD
   expect_identical(nrow(.rules_step_code(p)), 0L)
 })
 
-test_that("report_content() is written once, in the study's fig_setup.R", {
+test_that("report_content() is written once, in the study's study_setup.R", {
   skip_on_cran()
   local_home()
   s <- suppressMessages(sample_study_copy())
-  setup <- readLines(file.path(s$path, "programs", "tfl", "fig_setup.R"))
+  setup <- readLines(file.path(s$path, .study_setup_path()))
   expect_true(any(grepl("^report_content <- function", setup)))
   expect_true(any(grepl("^report_data <- function", setup)))
+  # (fig_sized() in fig_setup.R, the figures')
+  fig <- readLines(file.path(s$path, "programs", "tfl", "fig_setup.R"))
+  expect_true(any(grepl("^fig_sized <- function", fig)))
+  expect_false(any(grepl("^report_content <- function", fig)))
   prog <- readLines(file.path(s$path, "programs", "tfl", "F-14-2-1.R"))
   expect_true("content <- report_content(content)" %in% prog)
   expect_false(any(grepl("report_content <- function", prog, fixed = TRUE)))

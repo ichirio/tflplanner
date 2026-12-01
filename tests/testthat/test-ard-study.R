@@ -65,9 +65,11 @@ test_that("the definition is saved, reopened and run", {
   expect_false(file.exists(file.path(s$path, "spec", "ard_definition.json")))
   expect_true(file.exists(file.path(s$path, "spec", "data.yml")))
   expect_false(is.null(tflspec::tfl_read_output(file.path(s$path, "spec", "outputs", "DM.yml"))$ard))
-  for (f in c("ard_setup.R", "DM.R", "autoexec_ard.R")) {
+  for (f in c("DM.R", "autoexec_ard.R")) {
     expect_true(file.exists(file.path(s$path, "programs", "ard", f)))
   }
+  # (their setup is study_setup.R's ARD section: tflspec#1038)
+  expect_false(file.exists(file.path(s$path, "programs", "ard", "ard_setup.R")))
   expect_true(file.exists(file.path(s$path, "programs", "tfl", "DM.R")))
   s2 <- save_study(s)
   expect_true(all(s2$files$status[grepl("ard", s2$files$file)] == "unchanged"))
@@ -94,7 +96,7 @@ test_that("the definition is saved, reopened and run", {
   expect_match(basename(b$batch), "^[0-9]{8}_[0-9]{6}_ard$")
   for (f in c("logs/ard/DM.log", "output/ard/ard.rds",
               "output/ard/ard_status.csv", "run.csv", "batch.txt",
-              "programs/ard/DM.R", "programs/ard/ard_setup.R",
+              "programs/ard/DM.R", "programs/study_setup.R",
               "programs/batch.R", "snapshot.csv", "run_paths.R")) {
     expect_true(file.exists(file.path(b$batch, f)), label = f)
   }
@@ -362,7 +364,8 @@ test_that("a report whose analyses make no `ard`: its program stops saying so, t
   expect_message(s <- create_study("A9", planner = p), "no object named `ard`", fixed = TRUE)
   ard_dir <- file.path(s$path, "programs", "ard")
   # (the other report's program as ever; the setup and the autoexec too)
-  for (f in c("ard_setup.R", "DM.R", "autoexec_ard.R")) expect_true(file.exists(file.path(ard_dir, f)))
+  for (f in c("DM.R", "autoexec_ard.R")) expect_true(file.exists(file.path(ard_dir, f)))
+  expect_true(file.exists(file.path(s$path, .study_setup_path())))
   expect_false(any(grepl("no object named", readLines(file.path(ard_dir, "DM.R")), fixed = TRUE)))
   fit_prog <- readLines(file.path(ard_dir, "FIT.R"))
   expect_true(any(startsWith(fit_prog, "stop(\"FIT: the report has no object named `ard`")))

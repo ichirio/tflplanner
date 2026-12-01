@@ -712,7 +712,8 @@ add_standard_defaults <- function(x, study_id) {
 
 # The company's font and size (the standards' settings `font`, `font_size`
 # in points) into the study's page row: every report's, written once as
-# options() in report_setup.R.  `only_missing`: where the study has none.
+# options() in study_setup.R's page section.  `only_missing`: where the
+# study has none.
 # `std`: the company standards (company_standards()).
 .std_font <- function(x, only_missing = FALSE, std = company_standards()) {
   want <- c(font = .std_setting("font", std = std),

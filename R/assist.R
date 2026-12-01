@@ -226,7 +226,7 @@ ard_meta <- function(ard = NULL, data = NULL) {
 
 #' Run a report's data part and keep what its ARD holds
 #'
-#' Runs the study's setup code, the report's ARD code and its
+#' Runs the study's setup (`programs/study_setup.R`), the report's ARD code and its
 #' normalization and rework (`data_lines()`) in a fresh R process, from the
 #' study folder, and reads [ard_meta()] from the result: the normalized
 #' `data` when the rework ran, the raw `ard` otherwise.  A report whose ARD
@@ -326,7 +326,6 @@ fetch_ard <- function(study, output_id, timeout = 300,
   }
   # the report's id first, as its program has it (a template reads it)
   writeLines(enc2utf8(c(.report_id_line(output_id),
-                        if (!is.na(p$setup)) .code_block(p$setup),
                         .code_block(ard_code))), f_ard, useBytes = TRUE)
   # (the normalization its program has: a hierarchical analysis's terms
   # and the any-event row, so the builder sees the hierarchy)
@@ -350,6 +349,8 @@ fetch_ard <- function(study, output_id, timeout = 300,
     "suppressPackageStartupMessages(library(rtfreporter))",
     paste0("sys.source(", q(f_helpers), ", envir = globalenv())"),
     ".e <- new.env(parent = globalenv())",
+    # the study's setup first, as the program runs it (tflspec#1038)
+    .source_study_setup_line(".e"),
     paste0("eval(parse(", q(f_ard), ", encoding = \"UTF-8\"), envir = .e)"),
     ".res <- list(ard = get0(\"ard\", .e, inherits = FALSE), data = NULL,",
     "             error = NULL)",

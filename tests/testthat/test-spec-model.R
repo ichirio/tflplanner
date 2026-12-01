@@ -490,8 +490,8 @@ test_that("the builder's cells and decimals are plan_cells(); the rounding the s
   expect_identical(unname(q$study[["rounding"]]), "r")
   expect_identical(.forced_rounding(q), "r")
   expect_false(is.null(.spec_items(q, id)))
-  # (said once, in study_setup.R's part 2, which every program sources; no
-  # report's program, and not report_setup.R again)
+  # (said once, in study_setup.R's common section, which every program
+  # sources; no report's program)
   expect_true(any(grepl("rtfreporter.rounding = \"r\"",
                         study_setup_code(list(), study = .study_rounding_source(q)),
                         fixed = TRUE)))

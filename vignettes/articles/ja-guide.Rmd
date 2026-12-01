@@ -287,8 +287,8 @@ ABC-101/
   input/ard/           他で作って取り込んだ ARD（読み取り専用）と imports.csv（4.5 節）
   input/toc/           取り込んだ TOC の写しと記録（10 章）
   spec/                表・レポートの定義ブック、ARD 定義のコピー（ard_definition.json）
-  programs/            batch.R、autoexec_all.R（正式実行）
-  programs/ard/        ARD プログラム（帳票ごと）、ard_setup.R、autoexec_ard.R
+  programs/            batch.R、autoexec_all.R（正式実行）、study_setup.R（どのプログラムも最初に読む試験の設定）
+  programs/ard/        ARD プログラム（帳票ごと）、autoexec_ard.R
   programs/ard/functions/   試験で使う独自の ARD 関数（4.6 節）
   programs/tfl/        帳票プログラム、autoexec_report.R
   output/ard/          作業用の試験 ARD（ard.rds）
