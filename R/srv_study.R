@@ -1479,13 +1479,13 @@
       shiny::textAreaInput(updateOn = "blur", "m_description", with_token(t("Description"), "STUDY_DESCRIPTION"),
                            v(m$description), width = "100%")),
       .study_section("every", t("Every report"), open = TRUE,
-      # (the study's rounding, forced on every report: defaults.yml
-      # `force:`, canon 1.33 -- the builder's plan_digits() card shows it
+      # (the study's rounding, forced on every report: options.yml
+      # `rounding:`, canon 1.33 -- the builder's plan_digits() card shows it
       # locked)
       shiny::selectInput(
         "rounding",
         with_tip(t("Rounding"),
-                 t("The study's rounding, forced on every report and its ARD (spec/defaults.yml force:): a report's own rounding is not used. Blank: none forced, options(rtfreporter.rounding).")),
+                 t("The study's rounding, forced on every report and its ARD (spec/options.yml rounding:): a report's own rounding is not used. Blank: none forced, options(rtfreporter.rounding).")),
         stats::setNames(c("", "r", "sas"),
                         t(c("None forced: options(rtfreporter.rounding)",
                             "r (half to even)", "sas (half away from zero)"))),
@@ -1642,7 +1642,7 @@
       rv$p <- set_study_page_value(rv$p, "font_size_half_points", hp)
     }
   }, ignoreInit = TRUE)
-  # the study's rounding: defaults.yml's `force:` (a study with no spec
+  # the study's rounding: options.yml's `rounding:` (a study with no spec
   # yet: its study sheet's key, which the bridge writes there)
   shiny::observeEvent(input$rounding, {
     v <- if (nzchar(input$rounding)) input$rounding else NA_character_

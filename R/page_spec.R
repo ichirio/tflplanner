@@ -651,12 +651,20 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   lines
 }
 
-# The writer's own keys of spec/defaults.yml (force, styles, data, content,
-# page) the study's read stopped on (tflspec's attribute `defaults_stopped`,
-# and the force's `stopped`): the study holds nothing of them to write, so
-# the file's blocks are kept
+# The writer's own keys of spec/defaults.yml (styles, data, content, page)
+# the study's read stopped on (tflspec's attribute `defaults_stopped`): the
+# study holds nothing of them to write, so the file's blocks are kept
 .defaults_stopped <- function(study) {
-  unique(c(attr(study, "defaults_stopped"), if (isTRUE(attr(study$force, "stopped"))) "force"))
+  unique(attr(study, "defaults_stopped"))
+}
+
+# spec/options.yml as the bridge gives it (`now`: the rounding, the study
+# sheet's key) with the company tokens of the spec's (`spec`), which the
+# sheets do not hold (canon 12-01).  NULL: nothing to write.
+.options_kept <- function(now, spec) {
+  x <- c(now[setdiff(names(now), "tokens")], spec["tokens"])
+  x <- x[!vapply(x, function(v) is.null(v) || !length(v), NA)]
+  if (length(x)) x
 }
 
 # `lines` (the writer's text) with the top-level blocks of `old` that
@@ -666,7 +674,7 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
 # that one).  Every block the writer does not write is kept -- the whole
 # study's (codelists, adam_meta, figure_style, options, ard_statistics),
 # and a key the read stopped on (an old form, a key it does not take).
-# The writer's own keys (force, styles, data, content, page) are its: one
+# The writer's own keys (styles, data, content, page) are its: one
 # it did not write is gone (the study has none now), unless `keep` names
 # it (the read stopped on it: .defaults_stopped()).
 # A block of `old` that `lines` has too, not one of the writer's own keys,
@@ -680,7 +688,7 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   is_key <- function(x) grepl("^[A-Za-z_][A-Za-z0-9_.-]*:", x)
   key_of <- function(x) sub(":.*$", "", x)
   steps <- c("styles", "data", "content", "page")
-  own <- c("force", steps)
+  own <- steps
   top <- is_key(old)
   keys <- ifelse(top, key_of(old), NA_character_)
   # (the writer's copies of the old blocks: out, the old ones go back)

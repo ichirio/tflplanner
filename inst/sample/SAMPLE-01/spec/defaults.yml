@@ -1,7 +1,3 @@
-force:
-  content:
-    - plan_digits:
-        rounding: sas
 # The study's code lists, by name: for display, referred to by name
 # (study$codelists$SEX); none reaches a report through extends:.
 codelists:

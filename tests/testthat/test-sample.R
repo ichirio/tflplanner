@@ -198,15 +198,11 @@ test_that("the sample's SPEC fixes of the 2026-11-25 reviews reach its programs"
   expect_false(has(t3, "{p.value:.3f}"))
 })
 
-test_that("the sample's rounding is forced in defaults.yml force:, not in study.yml (canon 1.33)", {
+test_that("the sample's rounding is spec/options.yml rounding:, not study.yml's nor defaults.yml's (canon 12-01)", {
   skip_on_cran()
   root <- system.file("sample", "SAMPLE-01", package = "tflplanner")
   st <- tflspec::tfl_read_study_spec(root)
-  expect_length(st$force$content, 1L)
-  it <- st$force$content[[1L]]
-  expect_identical(it$fn, "plan_digits")
-  expect_identical(it$args, list(rounding = "sas"))
-  expect_identical(it$from, "force")
+  expect_identical(st$options$rounding, "sas")
   # study.yml says no rounding; the study's content has no rounding card
   expect_null(st$study$settings$rounding)
   expect_false(any(grepl("rounding", readLines(file.path(root, "study.yml")), fixed = TRUE)))
@@ -215,9 +211,11 @@ test_that("the sample's rounding is forced in defaults.yml force:, not in study.
   p <- .planner_from_yaml(root)
   expect_identical(unname(p$study[["rounding"]]), "sas")
   expect_true(any(grepl("rtfreporter.rounding = \"sas\"", tflspec::tfl_study_setup_code(st), fixed = TRUE)))
-  # the force in its one form, the block form tflspec writes
+  # the rounding in its one place: options.yml, none in defaults.yml
+  o <- readLines(file.path(root, "spec", "options.yml"), encoding = "UTF-8", warn = FALSE)
+  expect_true("rounding: sas" %in% o)
   d <- readLines(file.path(root, "spec", "defaults.yml"), encoding = "UTF-8", warn = FALSE)
-  expect_identical(d[1:4], c("force:", "  content:", "    - plan_digits:", "        rounding: sas"))
+  expect_false(any(grepl("^force:", d)))
   expect_identical(tflspec::tfl_study_rounding(st), "sas")
 })
 

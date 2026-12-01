@@ -202,6 +202,7 @@ test_that("plan_digits()' rounding: the study's forced one, shown locked; the ca
   expect_identical(unname(q$study[["rounding"]]), "sas")
   expect_null(item(builder_items(q, "T-14-1-1"), "plan_digits")$args$rounding)
   expect_identical(q$spec$text[["spec/defaults.yml"]], p$spec$text[["spec/defaults.yml"]])
+  expect_identical(q$spec$text[["spec/options.yml"]], p$spec$text[["spec/options.yml"]])
   expect_identical(tr("Rounding", "ja"), "丸め方 (rounding)")
 })
 

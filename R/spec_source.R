@@ -789,6 +789,7 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
   if (!is.null(y$id) && !is.null(y$kind)) return(file.path(sp, "outputs", paste0(y$id, ".yml")))
   if (!is.null(y$outputs)) return(file.path(sp, "toc.yml"))
   if (!is.null(y$datasets) || !is.null(y$populations)) return(file.path(sp, "data.yml"))
+  if (!is.null(y$rounding) || !is.null(y$tokens)) return(file.path(sp, "options.yml"))
   if (!is.null(y$layers) || !is.null(y$template)) return("(old)")
   if (!is.null(y$content) || !is.null(y$page) || !is.null(y$styles)) return(file.path(sp, "defaults.yml"))
   NA_character_

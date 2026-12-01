@@ -135,7 +135,7 @@ builder_code_map <- function(lines, items) {
 # `fn` given these arguments -- its whole arguments, as the card says them
 # (.spec_set_item(): the report's own layer holds what differs from the
 # layers below).  plan_digits()' rounding is the study's, forced on every
-# report (defaults.yml `force:`, set on the Study tab, canon 1.33): the
+# report (options.yml `rounding:`, set on the Study tab, canon 1.33): the
 # card never writes it -- it stays the layers' -- nor the study's.
 .builder_item_write <- function(x, output_id, fn, args, k = 1L) {
   if (identical(fn, "plan_nest")) {

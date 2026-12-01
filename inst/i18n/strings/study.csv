@@ -30,7 +30,7 @@
 "Created %s","%s を作成しました"
 "r (half to even)","r（偶数丸め）"
 "sas (half away from zero)","sas（四捨五入）"
-"The study's rounding, forced on every report and its ARD (spec/defaults.yml force:): a report's own rounding is not used. Blank: none forced, options(rtfreporter.rounding).","試験の丸め方。すべての帳票とその ARD に強制されます（spec/defaults.yml の force:）。帳票ごとの丸め方は使われません。空欄なら強制なし（options(rtfreporter.rounding)）。"
+"The study's rounding, forced on every report and its ARD (spec/options.yml rounding:): a report's own rounding is not used. Blank: none forced, options(rtfreporter.rounding).","試験の丸め方。すべての帳票とその ARD に強制されます（spec/options.yml の rounding:）。帳票ごとの丸め方は使われません。空欄なら強制なし（options(rtfreporter.rounding)）。"
 "Folders","フォルダ構成"
 "Export the analyses as CDISC ARS","解析を CDISC ARS で書き出す"
 "Download the study (zip)","試験を zip でダウンロード"

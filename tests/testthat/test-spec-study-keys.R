@@ -120,7 +120,7 @@ test_that("saving study.yml keeps every key the writer does not write, a setting
   expect_false("  language: Japanese" %in% k2$lines)
   # no settings: in the new text: one of its own; an old flow map's keys as
   # the YAML package writes them -- an old `rounding` too: not a setting
-  # the writer writes (the study's rounding is defaults.yml's force:), so
+  # the writer writes (the study's rounding is options.yml's rounding:), so
   # kept as it was, for the read to say where it moved; an old block at 4
   # spaces at 2
   k3 <- .keep_study_yml_keys(new[-(4:5)], c("study_id: X", "settings: {rounding: sas, extra: 3}"))
@@ -150,7 +150,7 @@ test_that("a study written whole keeps what of the folder's study.yml the writer
 test_that("the keys the save writes are keys study.yml takes (tflspec's list, spec-keys-v2)", {
   expect_true(all(.study_yml_writer_keys() %in% .study_yml_keys()))
   expect_true(all(.study_yml_writer_settings() %in% .study_yml_keys("settings")))
-  # (the study sheet's rounding is defaults.yml's force:, not a setting)
+  # (the study sheet's rounding is options.yml's rounding:, not a setting)
   expect_false("rounding" %in% .study_yml_writer_settings())
   expect_true(all(c("ai", "settings") %in% .study_yml_keys()))
 })
@@ -194,7 +194,7 @@ test_that("a save keeps study.yml's unknown blocks, settings: keys and ai:; the 
     expect_length(at, 1L)
     expect_identical(out[at + seq_along(before$ai) - 1L], before$ai)
     y <- yaml::read_yaml(f)
-    # (the rounding: defaults.yml force:, not study.yml's settings)
+    # (the rounding: options.yml rounding:, not study.yml's settings)
     expect_null(y$settings$rounding)
     expect_identical(tflspec::tfl_study_rounding(.study_spec_read(dirname(f))), "r")
     expect_identical(y$settings$my_key, "kept")
