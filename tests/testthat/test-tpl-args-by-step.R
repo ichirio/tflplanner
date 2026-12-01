@@ -48,7 +48,7 @@ test_that(".tpl_of() gives T-14-1-1T's values, and .tpl_output() writes it back 
   args$max_rows <- NULL
   w <- .tpl_output(p, "T-14-1-1T", args)
   expect_false("max_rows" %in% names(.tpl_args_of(w$template)))
-  expect_identical(w$page$tokens$OUTPUT_POPULATION, "Safety Analysis Set")
+  expect_identical(w$tokens$OUTPUT_POPULATION, "Safety Analysis Set")
   expect_identical(w$style, "standard")
 })
 

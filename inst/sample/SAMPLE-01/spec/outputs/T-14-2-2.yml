@@ -87,6 +87,9 @@ content:
           cols: .values
           span: each
           text: (N={n})
+tokens:
+  OUTPUT_TITLE: 'Time to First Treatment-Emergent Skin Disorder: Kaplan-Meier Estimates'
+  OUTPUT_POPULATION: Safety Analysis Set
 page:
   footer:
     '1':
@@ -96,8 +99,5 @@ page:
     '2':
       left: Kaplan-Meier estimates; 95% CI of the median by the Brookmeyer-Crowley
         method (log transformation). NE = not estimable.
-  tokens:
-    OUTPUT_TITLE: 'Time to First Treatment-Emergent Skin Disorder: Kaplan-Meier Estimates'
-    OUTPUT_POPULATION: Safety Analysis Set
 note: KM estimates
 

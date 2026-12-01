@@ -37,12 +37,12 @@ template:
       Median: '{median}'
       Min, Max: '{min}, {max}'
     max_rows: 30
+tokens:
+  OUTPUT_TITLE: Demographic Characteristics
+  OUTPUT_POPULATION: Safety Analysis Set
 page:
   footnotes:
     '1':
       left: SD = Standard Deviation.
-  tokens:
-    OUTPUT_TITLE: Demographic Characteristics
-    OUTPUT_POPULATION: Safety Analysis Set
 style: standard
 

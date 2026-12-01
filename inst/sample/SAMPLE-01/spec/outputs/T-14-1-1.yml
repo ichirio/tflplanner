@@ -97,12 +97,12 @@ content:
   - plan_paginate_rows:
       max_rows: 30
       split: group_safe
+tokens:
+  OUTPUT_TITLE: Demographic Characteristics
+  OUTPUT_POPULATION: Safety Analysis Set
 page:
   footer:
     '1':
       left: SD = Standard Deviation.
-  tokens:
-    OUTPUT_TITLE: Demographic Characteristics
-    OUTPUT_POPULATION: Safety Analysis Set
 note: Demographics
 

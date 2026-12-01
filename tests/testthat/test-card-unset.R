@@ -495,5 +495,5 @@ test_that("a token's text typed as (none), in either language, is the token left
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))
   p <- .pgs_set_token(s$planner, "T-14-3-1", "CUTOFF", .pgs_token_value(tr("(none)", "ja")))
-  expect_s3_class(p$spec$outputs[["T-14-3-1"]]$page$tokens$CUTOFF, "tfl_unset")
+  expect_s3_class(p$spec$outputs[["T-14-3-1"]]$tokens$CUTOFF, "tfl_unset")
 })

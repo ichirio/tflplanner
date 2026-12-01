@@ -93,13 +93,13 @@ content:
   - plan_paginate_rows:
       max_rows: 30
       split: group_safe
+tokens:
+  OUTPUT_TITLE: Demographic Characteristics of Screen Failures
+  OUTPUT_POPULATION: All Screen Failures
 page:
   footer:
     '1':
       left: 'SD = Standard Deviation.  Screen failures: screened subjects not randomized
         (ARMNRS is SCREEN FAILURE).'
-  tokens:
-    OUTPUT_TITLE: Demographic Characteristics of Screen Failures
-    OUTPUT_POPULATION: All Screen Failures
 note: The screen failures' demographics
 
