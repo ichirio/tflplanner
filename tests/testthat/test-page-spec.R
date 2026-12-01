@@ -393,7 +393,7 @@ test_that("a copied series' page set: read with the study, and again after a cop
   p <- .spec_ensure(s$planner)
   # (a template copied into the study, as adding a report on it does; its
   # series.yml given a page set)
-  tflspec::tfl_copy_templates(s$path, "tflspec_v1/tflspec_listing")
+  tfl_copy_templates(s$path, "tflspec_v1/tflspec_listing")
   ser <- "tflspec_v1"
   sy <- file.path(s$path, "spec", "series", ser, "series.yml")
   expect_true(file.exists(sy))

@@ -149,12 +149,12 @@
 }
 
 # A series template copied into the study before a report uses it
-# (tflspec::tfl_copy_templates(); a copy the study has is left as it is):
+# (tfl_copy_templates(); a copy the study has is left as it is):
 # the message saying so, NULL when it was there already or the template
 # is of no series.  tflspec's error as it is.
 .tpl_copy_into_study <- function(dir, name, t = identity) {
   if (is.null(dir) || !is.character(name) || !grepl("^[^/]+/[^/]+$", name)) return(NULL)
-  d <- tflspec::tfl_copy_templates(dir, name)
+  d <- tfl_copy_templates(dir, name)
   new <- d[d$status == "copied", , drop = FALSE]
   if (!nrow(new)) return(NULL)
   sprintf(t("Copied the template %s into this study (%s): the study reads its own copy from now on; the series screen lists it."),
