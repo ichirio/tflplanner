@@ -76,8 +76,8 @@ test_that("a study's own statistic is in the catalog, checked and written into i
   # the check accepts it
   spec <- .ard_spec(s$planner$ard)
   expect_s3_class(spec, "tfl_ard_spec")
-  # the ARD setup carries its function, the report's ARD program asks for it
-  setup <- paste(ard_setup_code(spec), collapse = "\n")
+  # the study setup (its ARD section) carries its function, the report's ARD program asks for it
+  setup <- paste(study_setup_code(s$meta, ard = spec), collapse = "\n")
   expect_match(setup, "gmean_pos", fixed = TRUE)
   expect_match(setup, "exp(mean(log(x[x > 0])))", fixed = TRUE)
   prog <- paste(ard_program_code(spec, "T1", dir = s$path), collapse = "\n")
@@ -100,7 +100,7 @@ test_that("a change of the study's rows changes the programs' cache keys", {
   key1 <- .ard_spec_cache$key
   std1 <- .report_standards()
   ard1 <- .ard_standards()
-  expect_match(paste(ard_setup_code(spec1), collapse = "\n"), "x > 0", fixed = TRUE)
+  expect_match(paste(study_setup_code(s$meta, ard = spec1), collapse = "\n"), "x > 0", fixed = TRUE)
   # the same function of another threshold
   if (length(base)) writeLines(base, f, useBytes = TRUE) else unlink(f)
   gm_block(s$path, fun = "function(x) exp(mean(log(x[x > 1])))")
@@ -108,7 +108,7 @@ test_that("a change of the study's rows changes the programs' cache keys", {
   expect_false(identical(.ard_spec_cache$key, key1))
   expect_false(identical(.report_standards(), std1))
   expect_false(identical(.ard_standards(), ard1))
-  expect_match(paste(ard_setup_code(spec2), collapse = "\n"), "x > 1", fixed = TRUE)
+  expect_match(paste(study_setup_code(s$meta, ard = spec2), collapse = "\n"), "x > 1", fixed = TRUE)
 })
 
 test_that("rows tflspec does not take leave the company's catalog, with a warning", {
