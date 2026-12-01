@@ -32,13 +32,14 @@ lk_study <- function(id, wide = TRUE, style = TRUE) {
   s <- create_study(id, planner = copy_output(p, "DM", "DM2"))
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   sp <- file.path(s$path, "spec")
-  writeLines(c("content:", "  - normalize_ard: {}", "  - table_plan: {}", "codelists:",
+  writeLines(c("codelists:",
                "  SEX: [{value: F, label: DefF}, {value: M, label: DefM}]",
                "styles:",
                "  Std:", "    page:", "      titles:", "        first:",
                "          '1': {center: Std title}",
                "  Wide:", "    page:", "      titles:", "        first:",
-               paste0("          '1': {center: ", if (wide) "Wide title" else "Std title", "}")),
+               paste0("          '1': {center: ", if (wide) "Wide title" else "Std title", "}"),
+               "content:", "  defaults:", "    - normalize_ard: {}", "    - table_plan: {}"),
              file.path(sp, "defaults.yml"))
   f <- file.path(s$path, "study.yml")
   x <- readLines(f)
