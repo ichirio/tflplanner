@@ -176,7 +176,7 @@
       }
       if (!length(lv)) NULL else lv
     },
-    # (no rounding: the study's, forced -- defaults.yml `force:`)
+    # (no rounding: the study's, forced -- options.yml `rounding:`)
     plan_digits = list(),
     plan_sort = if (hier && length(st$row_keys)) {
       list(keys = trimws(strsplit(.hier_sort(

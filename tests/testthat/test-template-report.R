@@ -48,7 +48,7 @@ test_that("a list argument reads and writes as lines of a small table", {
 
 test_that("an argument's origin: the report's, the study standard's, the default", {
   # (a study reference: sd_missing; the rounding is no reference but the
-  # study's force, canon 1.33)
+  # study's forced rounding, canon 1.33)
   study <- list(defaults = list(content = list(
     list(fn = "plan_cells", args = list(sd_missing = "-")))))
   prm <- list(name = "sd_missing", study = "plan_cells.sd_missing")
@@ -153,7 +153,7 @@ test_that("an argument tflspec filled from the study is the study standard's, wi
 test_that("plan_digits in a template report: a variable's decimals the report's own, the rounding every report's", {
   skip_on_cran()
   # (summary: no plan_digits of the study standard's -- the study's rounding
-  # is its force, not a card; demog has no rounding argument now)
+  # is its options.yml rounding:, not a card; demog has no rounding argument now)
   p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
   o <- tflspec::tfl_output("T-99", "table", common = list(population = "SAF"),
                            template = list(name = "summary",
@@ -167,10 +167,10 @@ test_that("plan_digits in a template report: a variable's decimals the report's 
   expect_identical(own[[1L]]$args$AGE, 1L)
   expect_null(own[[1L]]$args$rounding)
   expect_identical(Filter(function(x) identical(x$fn, "plan_digits"), builder_items(q, "T-99"))[[1L]]$from, "own")
-  # the rounding: the study's defaults.yml force:, every report's -- not the report's file
+  # the rounding: the study's options.yml rounding:, every report's -- not the report's file
   r <- .spec_set_rounding(q, "r")
-  expect_true(any(grepl("rounding: r", r$spec$text[["spec/defaults.yml"]], fixed = TRUE)))
-  expect_identical(r$spec$study$force$content[[1L]]$args$rounding, "r")
+  expect_true(any(grepl("rounding: r", r$spec$text[["spec/options.yml"]], fixed = TRUE)))
+  expect_identical(r$spec$study$options$rounding, "r")
   expect_false(any(grepl("rounding", r$spec$text[[r$spec$where[["T-99"]]]], fixed = TRUE)))
   # the field says so: the study standard, forced
   h <- as.character(.rounding_field("c", "r"))

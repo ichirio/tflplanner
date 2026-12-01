@@ -38,26 +38,31 @@ test_that("a save of one edited field of the study defaults keeps every other bl
   k <- keep_sample()
   before <- yaml::read_yaml(k$file)
   keys_before <- top_keys(k$file)
-  expect_true(all(c("force", "content", "page", "codelists", "adam_meta", "styles", "figure_style",
+  expect_true(all(c("content", "page", "codelists", "adam_meta", "styles", "figure_style",
                     "options", "fictional_unknown_block") %in% names(before)))
+  # (the study's rounding is spec/options.yml's, not a block of this file)
+  expect_false("force" %in% names(before))
   # (the study's page, `page: defaults:`, and a key the read stops on)
   expect_true("fictional_unknown_block" %in% attr(k$study$planner$spec$study, "defaults_stopped"))
-  # one field edited: the study's rounding (defaults.yml `force:`, canon-gap #1)
+  # one field edited: the study's rounding (spec/options.yml `rounding:`, canon 12-01)
   s <- k$study
+  opt <- file.path(s$path, "spec", "options.yml")
+  opt_before <- yaml::read_yaml(opt)
   s$planner <- .spec_set_rounding(s$planner, "r")
   s <- suppressMessages(save_study(s, home = k$home))
   after <- yaml::read_yaml(k$file)
   # every block, in its order
   expect_identical(top_keys(k$file), keys_before)
-  # the blocks not edited: as they were
-  for (b in setdiff(names(before), "force")) {
+  # every block of defaults.yml: as it was (the rounding is not its)
+  expect_identical(names(after), names(before))
+  for (b in names(before)) {
     expect_identical(after[[b]], before[[b]], label = b)
   }
-  # the edited block: only the rounding changed
-  expect_identical(before$force$content[[1L]]$plan_digits$rounding, "sas")
-  expect_identical(after$force$content[[1L]]$plan_digits$rounding, "r")
-  expect_identical(after$force$content[[1L]][names(after$force$content[[1L]]) != "plan_digits"],
-                   before$force$content[[1L]][names(before$force$content[[1L]]) != "plan_digits"])
+  # the edited file: options.yml, only the rounding changed
+  expect_identical(opt_before$rounding, "sas")
+  opt_after <- yaml::read_yaml(opt)
+  expect_identical(opt_after$rounding, "r")
+  expect_identical(opt_after[names(opt_after) != "rounding"], opt_before[names(opt_before) != "rounding"])
 })
 
 test_that("a write of the study defaults with nothing edited gives the same blocks back (#794)", {
