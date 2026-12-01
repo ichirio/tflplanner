@@ -287,8 +287,8 @@ ABC-101/
   input/ard/           他で作って取り込んだ ARD（読み取り専用）と imports.csv（4.5 節）
   input/toc/           取り込んだ TOC の写しと記録（10 章）
   spec/                表・レポートの定義ブック、ARD 定義のコピー（ard_definition.json）
-  programs/            batch.R、autoexec_all.R（正式実行）
-  programs/ard/        ARD プログラム（帳票ごと）、ard_setup.R、autoexec_ard.R
+  programs/            batch.R、autoexec_all.R（正式実行）、study_setup.R（どのプログラムも最初に読む試験の設定）
+  programs/ard/        ARD プログラム（帳票ごと）、autoexec_ard.R
   programs/ard/functions/   試験で使う独自の ARD 関数（4.6 節）
   programs/tfl/        帳票プログラム、autoexec_report.R
   output/ard/          作業用の試験 ARD（ard.rds）
@@ -385,7 +385,7 @@ ICH E9 と CDISC ARS でいう analysis set のことです。CDISC ARS に書�
 保存すると、帳票ごとの ARD プログラム `programs/ard/<output_id>.R` が書き出されます。
 
 - **プレビュー**：2 ARD の「プレビューを更新」ボタン 1 つで、保存 → その帳票の ARD プログラムを実行して
-  作業用の試験 ARD（`output/ard/ard.rds`）の分だけ更新 → 表ビルダーや入力支援が使う変数・水準・統計量の読み取り、
+  作業用の試験 ARD（`output/ard/ard.rds`）の分だけ更新 → 表ビルダーや入力支援が使う変数・値・統計量の読み取り、
   までを行い、その帳票の ARD を表示します。ログは残しません。
   3 コンテンツの表のプレビューを更新するボタンも同じ動作です（表では、ARD が未作成か古いときだけボタンが出ます）。
 - **正式実行**：試験 ARD 全体の正式実行は実行タブにあります（後述の「正式実行」を参照）。
@@ -515,7 +515,7 @@ Rework は、プログラムが `normalize_ard()` を実行した後に動きま
 
 - **表ビルダー（試作）**：群の順序、変数と統計量、書式を画面で選び、プレビューを見ながら作成
 - **表の定義**：tflspec の表の定義（Table Spec）の各シート（tables / variables / codelists / cells / layout / columns / style / col_header）をグリッドで編集。
-  ARD から変数・水準・統計量を読み取り、入力を支援します
+  ARD から変数・値・統計量を読み取り、入力を支援します
 
 列見出しの N は解析対象集団の N です（ARD の群ごとの人数を読みます）。
 

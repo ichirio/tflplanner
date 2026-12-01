@@ -25,7 +25,6 @@
 
 .batch_file <- "batch.R"
 .fig_setup_file <- "fig_setup.R"
-.report_setup_file <- "report_setup.R"
 .autoexec_all_file <- "autoexec_all.R"
 .autoexec_report_file <- "autoexec_report.R"
 
@@ -33,12 +32,18 @@
 # programs/ard/, programs/tfl/).  A report's program, or an ARD program's
 # name (from its output ID), must not be one of them: the save writes the
 # report's program and then this file over it.  A new generated file is added here --
-# test-program-names.R fails when a save writes one that is not.
+# test-program-names.R fails when a save writes one that is not.  The
+# setups tflplanner wrote before and a save removes (ard_setup.R,
+# report_setup.R: tflspec#1038) stay reserved.
 .generated_program_files <- function() {
-  c(.ard_setup_file, .ard_autoexec_file, .batch_file, .fig_setup_file,
-    .report_setup_file, .autoexec_all_file, .autoexec_report_file,
-    .study_setup_file, .study_helpers_file, .company_setup_file, .study_user_file)
+  c(.ard_autoexec_file, .batch_file, .fig_setup_file,
+    .autoexec_all_file, .autoexec_report_file,
+    .study_setup_file, .study_helpers_file, .company_setup_file, .study_user_file,
+    .old_setup_files)
 }
+
+# the setups of before (tflspec#1038), which a save removes
+.old_setup_files <- c("ard_setup.R", "report_setup.R")
 
 #' The official-run programs of a study
 #'
@@ -132,19 +137,19 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
 # writes is named here, and nowhere else: a new one is added here (the test
 # "every file the saved programs source() is in the batch's support list"
 # fails when it is not).
-#   ard  every ARD program: programs/ard/ard_setup.R, then the study's own
-#        analysis functions (study key `source`)
-#   tfl  every report program: programs/tfl/report_setup.R; a figure's,
-#        programs/tfl/fig_setup.R too
-#   all  both setups source the study's setup (company_setup.R,
-#        study_setup.R, study_user.R), which sources study_helpers.R; every
-#        autoexec program sources programs/batch.R
+#   ard  none of its own (tflspec#1038: one study setup)
+#   tfl  a figure's programs/tfl/fig_setup.R
+#   all  every ARD and report program sources the study's setup
+#        (company_setup.R, study_setup.R, study_user.R), which sources
+#        study_helpers.R and the study's own analysis functions (study key
+#        `source`, in its ARD section); every autoexec program sources
+#        programs/batch.R
 .batch_sourced <- function(spec) {
   lay <- study_layout()
   list(
-    ard = c(file.path(lay[["programs_ard"]], .ard_setup_file), .batch_own_sources(spec)),
-    tfl = file.path(lay[["programs_tfl"]], c(.report_setup_file, .fig_setup_file)),
-    all = c(unname(.study_setup_files()), .study_helpers_path(),
+    ard = character(),
+    tfl = file.path(lay[["programs_tfl"]], .fig_setup_file),
+    all = c(unname(.study_setup_files()), .study_helpers_path(), .batch_own_sources(spec),
             file.path("programs", .batch_file)))
 }
 
@@ -211,8 +216,8 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
 
 # programs/tfl/fig_setup.R: the study's setup, the packages the figures'
 # code uses (the designed figures': ggsurvfit for a KM ...), the figure
-# style of the company standards, and report_content() -- tflspec writes
-# it (tfl_setup_program(), G5-1b)
+# style of the company standards, and fig_sized() -- tflspec writes it
+# (tfl_setup_program(), G5-1b)
 .fig_setup_code <- function(p = NULL) {
   s <- company_standards()
   ctx <- .setup_context_args()
@@ -375,13 +380,28 @@ batch_data_plan <- function(study, parts = c("ard", "tfl"), output_ids = NULL) {
     .batch_cache$key <- key
   }
   put(.batch_cache$code, file.path("programs", .batch_file))
-  # the figure style, and the one function a report of one's own code ends
-  # with (report_content()), written once here
+  # the figure style, written once here (the reports' page setup is
+  # study_setup.R's page section)
   put(.fig_setup_code(p), file.path(lay[["programs_tfl"]], .fig_setup_file))
-  put(report_setup_code(p), file.path(lay[["programs_tfl"]], .report_setup_file))
+  # a report_setup.R of before (tflspec#1038): no program sources it now
+  old <- .remove_old_generated(file.path(root, lay[["programs_tfl"]], .old_setup_files[2L]), root)
+  if (!is.null(old)) out[nrow(out) + 1L, ] <- old
   put(autoexec_all_code(), file.path("programs", .autoexec_all_file))
   put(autoexec_code(p), file.path(lay[["programs_tfl"]], .autoexec_report_file))
   out
+}
+
+# A file tflplanner wrote before (it has a checksum) that it writes no
+# more: removed, one edited by hand copied to programs/.edited/ first; the
+# file's row of what the save did, or NULL (none there, or one of one's own)
+.remove_old_generated <- function(f, root) {
+  if (!file.exists(f)) return(NULL)
+  have <- readLines(f, warn = FALSE, encoding = "UTF-8")
+  chk <- sub("^#  Checksum   : *", "", grep("^#  Checksum   :", have, value = TRUE))
+  if (!length(chk)) return(NULL)
+  if (!identical(chk[1L], .body_hash(have))) .back_up_edited(f, root)
+  file.remove(f)
+  list(f, "removed")
 }
 
 #' Official runs of a study

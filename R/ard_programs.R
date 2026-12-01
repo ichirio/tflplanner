@@ -1,9 +1,8 @@
-# The ARD programs: one per output, in programs/ard/.
+# The ARD programs: one per output, in programs/ard/.  Each sources the
+# study's setup, programs/study_setup.R, whose ARD section holds what they
+# all use: cards, the statistics tflplanner computes, stat_fmt, and the
+# option that makes save_ard() record the study setup (tflspec#1038).
 #
-#   programs/ard/ard_setup.R      what every ARD program starts with: cards,
-#                                 the statistics tflplanner computes, stat_fmt,
-#                                 and the step that puts an output's rows into
-#                                 the study ARD
 #   programs/ard/<output_id>.R    one output's analyses: its data, its analysis
 #                                 sets, one cards / cardx call per analysis;
 #                                 it replaces that output's rows of
@@ -21,26 +20,28 @@
 # follows the definition on every save: one edited by hand is written again
 # too, its edited copy first put in programs/.edited/.
 #
-# The text of ard_setup.R and of each output's program is tflspec's
-# (tflspec::tfl_ard_program(), tflspec#910 G5-1c).
+# The text of each output's program is tflspec's (tflspec::tfl_ard_program(),
+# tflspec#910 G5-1c), and so is study_setup.R's ARD section
+# (tflspec::tfl_setup_program()).  A study's ard_setup.R of before is removed
+# on its next save (it has a checksum).
 
 .ard_prog_name <- function(output_id) {
   paste0(gsub("[^A-Za-z0-9._-]", "_", output_id), ".R")
 }
 
-.ard_setup_file <- "ard_setup.R"
 .ard_autoexec_file <- "autoexec_ard.R"
 
 #' The ARD programs of a study
 #'
-#' `ard_setup_code()` is `programs/ard/ard_setup.R`, which every ARD program
-#' sources: the study's setup (`programs/study_setup.R`, see
-#' [study_setup_code()]), cards, the statistics tflplanner computes ([tflspec::tfl_ard_statistics()], the company standards' catalog with the study's own rows
-#' over it, its `spec/defaults.yml` `ard_statistics:`),
-#' the stat_fmt formats, and the option that makes `save_ard()` (the
-#' study's `programs/study_helpers.R`, see [study_helpers_code()]) record
-#' the study setup each ARD was built with.
-#' `ard_program_code()` is one output's program, `programs/ard/<output_id>.R`.  `ard_autoexec_code()` is
+#' `ard_program_code()` is one output's program, `programs/ard/<output_id>.R`.
+#' It sources the study's setup (`programs/study_setup.R`, see
+#' [study_setup_code()]), whose ARD section holds cards, the statistics
+#' tflplanner computes ([tflspec::tfl_ard_statistics()], the company
+#' standards' catalog with the open study's own rows over it, its
+#' `spec/defaults.yml` `ard_statistics:`), the stat_fmt formats, and the option that makes
+#' `save_ard()` (the study's `programs/study_helpers.R`, see
+#' [study_helpers_code()]) record the study setup each ARD was built with.
+#' `ard_autoexec_code()` is
 #' `programs/ard/autoexec_ard.R`, which runs them from the study folder --
 #' all, or the ones named (`Rscript programs/ard/autoexec_ard.R T-14-1-1`)
 #' -- each in its own R process with its log in `logs/ard/`.
@@ -66,32 +67,19 @@
 #' # (a few seconds: it makes the sample study)
 #' s <- create_sample_study(run = FALSE)
 #' spec <- tflspec::tfl_ard_spec(s$planner$ard)
-#' head(ard_setup_code(spec), 5)
+#' head(ard_program_code(spec, spec$analyses$output_id[1]), 12)
 #' }
 #' options(old)
-#' @export
-ard_setup_code <- function(spec, date = Sys.Date()) {
-  .with_study_code(.ard_setup_code(spec, date))
-}
-
-.ard_setup_code <- function(spec, date = Sys.Date()) {
-  x <- if (is.character(spec)) .read_ard_spec(spec) else spec
-  ctx <- .live_context_args()
-  tflspec::tfl_ard_program(x, standards = .ard_standards(), attached = ctx$attached,
-                           study_code = ctx$study_code, layout = study_layout(),
-                           date = date, generator = .setup_generator())
-}
-
-# The company's ARD catalogs, as tflspec's ARD programs take them
-.ard_standards <- function() {
-  list(ard_statistics = .std_ard_statistics(), ard_methods = .std_ard_methods())
-}
-
-#' @rdname ard_setup_code
 #' @export
 ard_program_code <- function(spec, output_id, date = Sys.Date(), dir = ".",
                              codelists = NULL) {
   .with_study_code(.ard_program_code(spec, output_id, date, dir, codelists))
+}
+
+# The company's ARD catalogs, as tflspec's ARD programs and study_setup.R's
+# ARD section take them
+.ard_standards <- function() {
+  list(ard_statistics = .std_ard_statistics(), ard_methods = .std_ard_methods())
 }
 
 .ard_program_code <- function(spec, output_id, date = Sys.Date(), dir = ".",
@@ -104,7 +92,7 @@ ard_program_code <- function(spec, output_id, date = Sys.Date(), dir = ".",
                            date = date, generator = .setup_generator())
 }
 
-#' @rdname ard_setup_code
+#' @rdname ard_program_code
 #' @export
 ard_autoexec_code <- function(spec, date = Sys.Date()) {
   lay <- study_layout()
@@ -152,9 +140,30 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
 
 .ard_prog_cache <- new.env()
 
-# the ARD programs, written with the study: the setup, one per output, the
-# autoexec; a program of an output no longer defined goes (one edited by
-# hand copied to programs/.edited/ first)
+# An output's ARD program; one whose analyses make no ARD (only the object
+# named `ard` joins the study ARD, tflspec#1037) a program that stops with
+# tflspec's message, which it keeps as attribute `no_ard`: its run fails
+# saying why, and the other outputs' programs are written as ever
+.ard_program_or_stop <- function(spec, id, root, codelists) {
+  tryCatch(ard_program_code(spec, id, dir = root, codelists = codelists),
+           tflspec_no_report_ard = function(e) {
+             msg <- conditionMessage(e)
+             rule <- paste0("# ", strrep("=", 76L))
+             structure(c(
+               rule,
+               paste("#  Program    :", file.path(study_layout()[["programs_ard"]], .ard_prog_name(id))),
+               paste0("#  Output     : ", id, " -> no ARD: its analyses make no object named `ard`"),
+               paste("#  Generated  :", .setup_generator(), format(Sys.Date())),
+               rule, "",
+               sprintf("stop(%s, call. = FALSE)", .r_string(msg)), ""),
+               no_ard = msg)
+           })
+}
+
+# the ARD programs, written with the study: one per output, the autoexec
+# (their setup is study_setup.R's ARD section); a program of an output no
+# longer defined goes, and an ard_setup.R of before (one edited by hand
+# copied to programs/.edited/ first)
 .save_ard_programs <- function(spec, root, codelists = NULL) {
   lay <- study_layout()
   dir <- file.path(root, lay[["programs_ard"]])
@@ -165,7 +174,7 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
     f <- file.path(dir, name)
     out[nrow(out) + 1L, ] <<- list(f, .put_program(code, f, root))
   }
-  put(ard_setup_code(spec), .ard_setup_file)
+  no_ard <- list()
   # (an output's ARD program kept while the ARD definition, the code lists
   # and the day are the same: a save after an edit of a table writes the
   # same programs, #417)
@@ -187,13 +196,18 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
         out[nrow(out) + 1L, ] <- list(f, "unchanged")
         next
       }
-      .ard_prog_cache$code[[id]] <- ard_program_code(spec, id, dir = root, codelists = codelists)
+      .ard_prog_cache$code[[id]] <- .ard_program_or_stop(spec, id, root, codelists)
       .code_hash_put(prog, rec, .body_hash(.ard_prog_cache$code[[id]]))
     }
     put(.ard_prog_cache$code[[id]], .ard_prog_name(id))
+    if (!is.null(attr(.ard_prog_cache$code[[id]], "no_ard"))) {
+      no_ard[[length(no_ard) + 1L]] <- attr(.ard_prog_cache$code[[id]], "no_ard")
+    }
   }
+  # (the reports whose analyses make no `ard`: the save says them)
+  if (length(no_ard)) attr(out, "no_ard") <- paste(unlist(no_ard), collapse = "\n")
   put(ard_autoexec_code(spec), .ard_autoexec_file)
-  keep <- c(.ard_setup_file, .ard_autoexec_file, vapply(ids, .ard_prog_name, ""))
+  keep <- c(.ard_autoexec_file, vapply(ids, .ard_prog_name, ""))
   for (f in setdiff(list.files(dir, "\\.[Rr]$"), keep)) {
     p <- file.path(dir, f)
     have <- readLines(p, warn = FALSE, encoding = "UTF-8")

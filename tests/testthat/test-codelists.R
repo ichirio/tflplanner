@@ -68,15 +68,14 @@ test_that("the company standards' code lists, and the variables a report uses", 
   expect_identical(.codelist_vars(p, NULL), character())
 })
 
-test_that("1-1: the report's code lists, copied in, a file read", {
+test_that("1-1: the report's code lists, edited, a file read", {
   skip_on_cran()
   local_home()
   p <- cl_planner()
   p <- set_analysis_data(p, "T1", "adsl_saf", from = "ADSL", population_id = "SAF")
-  p <- set_codelist(p, "T2", data.frame(variable = c("TRT01A", "TRT01A", "PARAMCD"),
-                                        value = c("Placebo", "Drug", "ALT"),
-                                        label = c("Placebo", "Drug X", "ALT")))
-  p <- set_codelist(p, "T1", data.frame(variable = "COUNTRY", value = "JPN"))
+  p <- set_codelist(p, "T1", data.frame(variable = c("COUNTRY", "TRT01A", "TRT01A"),
+                                        value = c("JPN", "Placebo", "Drug"),
+                                        label = c(NA, "Placebo", "Drug X")))
   create_study("CL", planner = p)
   test_frame <- environment()  # (a mock inside testServer() is undone with this test)
   shiny::testServer(server_for("CL"), {
@@ -84,11 +83,9 @@ test_that("1-1: the report's code lists, copied in, a file read", {
     session$setInputs(nav = "make", step = "ard", target = "T1")
     session$setInputs(ard_adata_pick = "adsl_saf")
     session$setInputs(adata_id = "adsl_saf", adata_add = "TRT01A", adata_keep = NULL)
-    # the copy dialog straight from part 4: T2's choices preselect what
-    # this data has
-    session$setInputs(cl21_copy = 1, cl21_from = "T2")
-    expect_match(output$cl21_which$html, "TRT01A: Placebo, Drug", fixed = TRUE)
-    session$setInputs(cl21_pick = "TRT01A", cl21_as_var = "TRT01A", cl21_copy_ok = 1)
+    # no copy from the company standards or another report (canon 11-29:
+    # company -> study -> report only)
+    expect_false(grepl("_copy", output$adata_cl$html, fixed = TRUE))
     d <- sheet_rows(rv$p, "codelists", "T1")
     expect_identical(d$value[d$variable == "TRT01A"], c("Placebo", "Drug"))
     # part 4 shows what the program makes of TRT01A's values
@@ -99,11 +96,6 @@ test_that("1-1: the report's code lists, copied in, a file read", {
     expect_match(output$cl21_hidden$html, "1", fixed = TRUE)
     session$setInputs(cl21_all = TRUE)
     expect_true(grepl("COUNTRY", paste(output$cl21_hot, collapse = ""), fixed = TRUE))
-    # the company standards' SEX, as SEX
-    session$setInputs(cl21_copy = 2, cl21_from = ".std")
-    session$setInputs(cl21_pick = "SEX", cl21_as_var = "SEX", cl21_copy_ok = 2)
-    d <- sheet_rows(rv$p, "codelists", "T1")
-    expect_identical(d$value[d$variable == "SEX"], c("F", "M", "U"))
     # a file read into T1
     f <- withr::local_tempfile(fileext = ".csv", .local_envir = test_frame)
     writeLines(c("variable,value,label", "RACE,ASIAN,Asian"), f)
@@ -445,12 +437,6 @@ test_that("under in the app: the grids show it, edits and copies keep it", {
     session$setInputs(cl21_open = 1, cl21_all = TRUE)
     expect_true("under" %in% hdr("cl21_hot"))
     session$setInputs(cl21_done = 1)
-    # copied into T2: with it
-    open_report(session, "T2")
-    session$setInputs(cl21_copy = 1, cl21_from = "T1")
-    session$setInputs(cl21_pick = "AEDECOD", cl21_as_var = "AEDECOD", cl21_copy_ok = 1)
-    expect_identical(sheet_rows(rv$p, "codelists", "T2")$under,
-                     c("EYE DISORDERS", "EYE DISORDER"))
   })
 })
 
@@ -514,9 +500,13 @@ test_that("an old spec/codelists.yml in a study is noted, once opened", {
   expect_match(tr(msg, "ja"), "^spec/codelists.yml \u306f\u8aad\u307e\u308c\u307e\u305b\u3093")
 })
 
-test_that("a place's copy button is not its dialog's: one click opens one dialog", {
-  # the dialog's own button is <prefix>_copy; both on a page, one id would
-  # fire both observers
-  expect_identical(.codelist_part_ids("lf_cl", "cllf")[["copy"]], "cllf_copy_btn")
-  expect_identical(.codelist_part_ids("adata_cl", "cl21")[["copy"]], "cl21_copy_btn")
+test_that("a place's code lists part has no copy button (company -> study -> report)", {
+  expect_false("copy" %in% names(.codelist_part_ids("lf_cl", "cllf")))
+  expect_false("copy" %in% names(.codelist_part_ids("adata_cl", "cl21")))
+  html <- as.character(.codelist_part_ui(list(), list(), function(x) x,
+                                         .codelist_part_ids("adata_cl", "cl21"), "tip"))
+  expect_false(grepl("Copy", html, fixed = TRUE))
+  ui <- as.character(.codelist_editor_ui("cl21", function(x) x))
+  expect_false(grepl("Copy code lists", ui, fixed = TRUE))
+  expect_match(ui, "Read a file into this report", fixed = TRUE)
 })

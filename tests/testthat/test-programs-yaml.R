@@ -19,7 +19,14 @@ test_that("the programs from the spec's items are the sheets' programs", {
   for (id in c("T-14-1-1", "T-14-2-1", "T-14-2-2", "L-16-2-7", "F-14-2-1")) {
     expect_identical(program_code(p, id, date = d), program_code(sheets, id, date = d))
   }
-  expect_identical(report_setup_code(p, date = d), report_setup_code(sheets, date = d))
+  # (the study's setup's page section: the same)
+  ss <- function(x) {
+    i <- .study_setup_inputs(x)
+    code <- study_setup_code(list(study_id = "X"), date = d, study = i$study, ard = i$ard,
+                             setup = i$setup)
+    code[seq(grep("^# ==== page:", code), length(code))]
+  }
+  expect_identical(ss(p), ss(sheets))
 })
 
 test_that("a table's program writes what only its file holds", {

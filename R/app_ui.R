@@ -545,7 +545,7 @@ app_ui <- function(lang = "en") {
           shiny::radioButtons(
             "ard_scope", NULL,
             stats::setNames(c("report", "setup", "autoexec"),
-                            c(t("This output's program"), "ard_setup.R",
+                            c(t("This output's program"), "study_setup.R",
                               "autoexec_ard.R")),
             inline = TRUE),
           shiny::uiOutput("ard_prog_state"),
