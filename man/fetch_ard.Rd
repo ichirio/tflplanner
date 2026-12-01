@@ -30,7 +30,7 @@ ARD), \code{print} (what it was made from, \code{ard_preview_state()}) and \code
 invisibly.
 }
 \description{
-Runs the study's setup code, the report's ARD code and its
+Runs the study's setup (\code{programs/study_setup.R}), the report's ARD code and its
 normalization and rework (\code{data_lines()}) in a fresh R process, from the
 study folder, and reads \code{\link[=ard_meta]{ard_meta()}} from the result: the normalized
 \code{data} when the rework ran, the raw \code{ard} otherwise.  A report whose ARD
