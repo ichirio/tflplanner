@@ -102,6 +102,8 @@ set_study_token <- function(x, name, value) {
 # A field's label with the token it fills, small and pale after it (fixed,
 # not translated): for the study's words a header or footer can say.
 with_token <- function(label, token) {
+  # (no token: the label alone)
+  if (is.null(token) || is.na(token)) return(label)
   shiny::tagList(label, shiny::span(
     class = "text-muted ms-1 fw-normal",
     style = "font-family: monospace; font-size: .8em;",
@@ -112,12 +114,22 @@ with_token <- function(label, token) {
 # canon 12-01): never a row of the tokens sheet.  A study made before kept
 # copies of them there (study.yml `tokens:`), which tflspec now stops on
 # (a study token may not shadow a field): the save drops them.
-.study_field_tokens <- c("STUDY_ID", "STUDY_TITLE", "STUDY_SHORT_TITLE", "STUDY_COMPOUND",
-                         "STUDY_PHASE", "STUDY_DESCRIPTION")
+# (the fields marked `token: true` in tflspec's list, tfl_study_fields())
+.study_field_tokens <- function() {
+  f <- tflspec::tfl_study_fields()
+  f$token_name[f$token]
+}
+# A field's token name ({STUDY_TITLE} for title), NULL when the field
+# makes none
+.study_field_token <- function(key) {
+  f <- tflspec::tfl_study_fields()
+  v <- f$token_name[f$key == key & f$token]
+  if (length(v)) v[[1L]]
+}
 .study_field_tokens_out <- function(x) {
   d <- x$sheets$tokens
   if (is.null(d) || !nrow(d)) return(x)
-  gone <- is.na(d$output_id) & trimws(d$name) %in% .study_field_tokens
+  gone <- is.na(d$output_id) & trimws(d$name) %in% .study_field_tokens()
   if (!any(gone)) return(x)
   d <- d[!gone, , drop = FALSE]
   rownames(d) <- NULL

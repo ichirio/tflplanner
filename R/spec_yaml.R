@@ -118,7 +118,7 @@
 # never kept from the file before: a key the writer leaves out (it is
 # empty) is gone.
 .study_yml_writer_keys <- function() {
-  intersect(c(.study_fields, "created", "updated", "tflplanner", "spec_version",
+  intersect(c(.study_fields(), "created", "updated", "tflplanner", "spec_version",
               "packages", "settings", "keys", "setup", "tokens"), .study_yml_keys())
 }
 

@@ -54,8 +54,15 @@ study_layout <- function() {
 .table_file <- "table_spec.xlsx"
 .report_file <- "report_spec.xlsx"
 
-.study_fields <- c("study_id", "title", "short_title", "compound", "phase",
-                   "description")
+# The study's fields a person writes (study.yml's text fields: study_id,
+# title ...), from tflspec's one list of study.yml's fields
+# (tfl_study_fields(), inst/spec/study_fields.yml): no field named here.
+# A function, so the installed tflspec says them, not the one tflplanner
+# was built with.
+.study_fields <- function() {
+  f <- tflspec::tfl_study_fields()
+  f$key[f$type == "text"]
+}
 
 .check_study_id <- function(id) {
   if (!is.character(id) || length(id) != 1L || is.na(id) ||
@@ -190,7 +197,7 @@ study_layout <- function() {
 # `m` with each study field one string, NA when not given (or empty): as
 # study.yml is read back
 .meta_fields <- function(m) {
-  for (k in .study_fields) {
+  for (k in .study_fields()) {
     v <- as.character(m[[k]] %||% NA_character_)
     m[[k]] <- if (length(v) != 1L || is.na(v) || !nzchar(v)) NA_character_ else
       v
@@ -289,9 +296,9 @@ create_study <- function(study_id, title = NA, compound = NA, phase = NA,
   # a study made from the company standards takes their code lists too
   # (defaults.yml `codelists:`); one made from a planner has that one's
   if (is.null(planner)) {
-    p <- .std_tokens_into_spec(p, c(.meta_fields(meta)[.study_fields],
+    p <- .std_tokens_into_spec(p, c(.meta_fields(meta)[.study_fields()],
                                     created = meta$created), std = std)
-    p <- .std_codelists_into_spec(p, c(.meta_fields(meta)[.study_fields],
+    p <- .std_codelists_into_spec(p, c(.meta_fields(meta)[.study_fields()],
                                        created = meta$created), std = std)
   }
   .make_dir(path)
@@ -302,7 +309,7 @@ create_study <- function(study_id, title = NA, compound = NA, phase = NA,
   # study.yml without it; the save writes the file again as tflspec does)
   .write_meta(c(meta, list(spec_version = .tflspec_spec_version())), path)
   writeLines(.rproj, file.path(path, paste0(study_id, ".Rproj")))
-  s <- .new_study(path, .read_meta(path)[.study_fields], p)
+  s <- .new_study(path, .read_meta(path)[.study_fields()], p)
   s <- save_study(s, home = home)
   # the company's review depth of the AI agent into study.yml (the study's
   # own from now on), and the state told of the file as it is now
@@ -330,7 +337,7 @@ create_study <- function(study_id, title = NA, compound = NA, phase = NA,
 }
 
 .study_from_state <- function(st) {
-  meta <- lapply(stats::setNames(.study_fields, .study_fields), function(k)
+  meta <- lapply(stats::setNames(.study_fields(), .study_fields()), function(k)
     as.character(st$meta[[k]] %||% NA_character_))
   .new_study(st$path, meta, .planner_from_state(st))
 }

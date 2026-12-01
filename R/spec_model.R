@@ -154,7 +154,7 @@
 }
 
 .spec_meta <- function(meta) {
-  m <- lapply(stats::setNames(.study_fields, .study_fields), function(k) {
+  m <- lapply(stats::setNames(.study_fields(), .study_fields()), function(k) {
     v <- meta[[k]]
     if (is.null(v) || !length(v)) NA_character_ else as.character(v[1L])
   })
@@ -588,7 +588,7 @@
 
 # The study's fields as .planner_sheets() gives them to the bridge
 .bridge_fields <- function(meta) {
-  st <- meta[intersect(.study_fields, names(meta))]
+  st <- meta[intersect(.study_fields(), names(meta))]
   st[!vapply(st, function(v) is.null(v) || !length(v) || is.na(v[1L]), NA)]
 }
 
