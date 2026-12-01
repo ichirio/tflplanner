@@ -457,6 +457,14 @@ test_that("a per-template copy and a series copy work together", {
 
 # ---- a retired template's copy; the small helpers ----------------------------------
 
+test_that("a copy of a retired template asked for: the stop names the template to use", {
+  st <- withr::local_tempdir()
+  expect_error(tfl_copy_templates(st, "tflspec_v1/lab_tox_shift"), "use tflspec_v1/tflspec_shift instead",
+               fixed = TRUE)
+  expect_error(tfl_copy_templates(st, "tflspec_v1/orr_subgroup"),
+               "no replacement yet; use tflspec_v1/tflspec_summary", fixed = TRUE)
+})
+
 test_that("a copy of a retired template whose source is gone: the stop says it was retired", {
   root <- withr::local_tempdir()
   st <- file.path(root, "STUDY-R")
