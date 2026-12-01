@@ -66,8 +66,8 @@ content:
       max_rows: 30
       split: group_safe
 tokens:
-  OUTPUT_TITLE: 'Systolic Blood Pressure (mmHg): Change from Baseline at Week 24
-    (Cycle 9 Day 1)'
+  OUTPUT_TITLE: 'Systolic Blood Pressure (mmHg): Change from Baseline at Week 24 (Cycle
+    9 Day 1)'
   OUTPUT_POPULATION: Safety Analysis Set
 page:
   footer:
