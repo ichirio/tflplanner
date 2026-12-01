@@ -531,10 +531,13 @@
         {
           mine <- new$study[[part$kind]]
           styles_kept <- FALSE
+          if (identical(part$kind, "options")) {
+            # (spec/options.yml: the rounding is the bridge's, the study
+            # sheet's key `rounding`; the company tokens are the spec's --
+            # the sheets do not hold them)
+            mine <- .options_kept(mine, sp$study$options)
+          }
           if (identical(part$kind, "defaults")) {
-            # (the study's force -- the rounding, the study sheet's key
-            # `rounding` -- is the bridge's: the view holds it whole)
-            sp$study["force"] <- list(new$study$force %||% list())
             mine <- .keep_layer_keys(sp$study$defaults, was_study()$defaults, mine)
             # (the page configurations: the sheets' blank rows are the
             # study's default one, the bridge's `standard`; the others and the
@@ -928,11 +931,11 @@
   .spec_set_output(p, output_id, o, content_only = TRUE)
 }
 
-# The study's rounding, forced on every report (canon 1.33): defaults.yml's
-# `force:`, as tflspec reads it (tflspec::tfl_study_rounding()), "sas" or
-# "r"; NA when the study forces none (options(rtfreporter.rounding)).  A
-# planner with no spec yet: the view's study key (the study sheet's
-# `rounding`, which the bridge writes to `force:`).
+# The study's rounding, forced on every report (canon 1.33): spec/options.yml
+# `rounding:` (canon 12-01), as tflspec reads it (tflspec::tfl_study_rounding()),
+# "sas" or "r"; NA when the study forces none (options(rtfreporter.rounding)).
+# A planner with no spec yet: the view's study key (the study sheet's
+# `rounding`, which the bridge writes to options.yml).
 .forced_rounding <- function(p) {
   if (!is.null(p$spec$study)) {
     r <- if (inherits(p$spec$study, "tfl_study_spec")) tflspec::tfl_study_rounding(p$spec$study)
@@ -942,16 +945,17 @@
   if (length(r) == 1L && !is.na(r) && nzchar(r)) as.character(r) else NA_character_
 }
 
-# The study's rounding set: defaults.yml's `force:` (NA: none,
+# The study's rounding set: spec/options.yml `rounding:` (NA: none,
 # options(rtfreporter.rounding)), set by tflspec::tfl_study_rounding() and
-# written straight into its defaults.yml in tflspec's one form
-# (tflspec::tfl_write_study_part()), and the view's study row with it, in
+# written straight into its options.yml in tflspec's one form
+# (tflspec::tfl_write_study_part(); the file's company tokens kept), and
+# the view's study row with it, in
 # the view and in the base.  Never study.yml's settings, never a card of
 # the defaults' content (both are old forms that stop, canon 11-10 :369).
 .spec_set_rounding <- function(p, value) {
   v <- if (length(value) == 1L && !is.na(value) && nzchar(value)) as.character(value) else NA_character_
   if (!is.na(v) && !v %in% c("sas", "r")) {
-    stop("The study's rounding is \"sas\" or \"r\" (spec/defaults.yml `force:`), not \"", v, "\".",
+    stop("The study's rounding is \"sas\" or \"r\" (spec/options.yml `rounding:`), not \"", v, "\".",
          call. = FALSE)
   }
   p <- .spec_ensure(p)
@@ -959,9 +963,11 @@
   attr(p, "changed") <- NULL
   sp <- p$spec
   sp$study <- tflspec::tfl_study_rounding(sp$study, if (is.na(v)) NULL else v)
-  rel <- file.path(study_layout()[["spec"]], "defaults.yml")
-  # (one writer of defaults.yml: every block it does not write is kept)
-  sp$text[[rel]] <- .study_part_lines(sp$study, "defaults", old = sp$text[[rel]])
+  rel <- file.path(study_layout()[["spec"]], "options.yml")
+  # (no rounding and no company tokens: no options.yml)
+  sp$text[[rel]] <- if (length(.options_kept(sp$study$options, sp$study$options))) {
+    .study_part_lines(sp$study, "options")
+  }
   p$spec <- sp
   p$study[["rounding"]] <- v
   if (!is.null(p$spec$base)) p$spec$base$study[["rounding"]] <- v

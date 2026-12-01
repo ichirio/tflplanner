@@ -26,7 +26,7 @@
 # of what it could not convert and the backups are not the study's)
 .spec_files_yaml <- function(root) {
   sp <- study_layout()[["spec"]]
-  f <- c(.study_file, file.path(sp, c("data.yml", "defaults.yml", "toc.yml")))
+  f <- c(.study_file, file.path(sp, c("data.yml", "defaults.yml", "options.yml", "toc.yml")))
   dd <- file.path(root, sp, "outputs")
   if (dir.exists(dd)) {
     f <- c(f, file.path(sp, "outputs", sort(list.files(dd, "\\.ya?ml$", recursive = TRUE))))
@@ -118,7 +118,7 @@
 }
 
 # The keys of study.yml's `settings:` the save writes: the study sheets'
-# (.study_keys; the study's rounding is defaults.yml's `force:`, not a
+# (.study_keys; the study's rounding is options.yml's `rounding:`, not a
 # setting), the report sheet's study row (file, program), the study's
 # default page configuration (style) and the app's own
 # (.study_own_settings) -- of the keys `settings:` takes
