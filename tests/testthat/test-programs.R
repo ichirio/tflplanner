@@ -211,6 +211,8 @@ test_that("an old Rework that normalizes itself gives the data the new form give
     i <- .normalize_at(code)
     env <- new.env()
     env$ard <- ard
+    # (the program runs after the study's helpers: bign_drop() ...)
+    eval(parse(text = tflspec::tfl_helpers_code()), env)
     eval(parse(text = c("library(rtfreporter)",
                         code[(i + 1L):(match("plan <- table_plan(data)", code) - 1L)])), env)
     env$data
