@@ -376,13 +376,17 @@ study_setup_code <- function(meta, date = Sys.Date(), study = NULL, ard = NULL,
 # The study's values study_setup.R is written from, besides its fields: its
 # spec (.study_rounding_source()), its ARD definition (none when it has no
 # analyses or does not hold: the save says why, .save_ard()) and its setup
-# code
-.study_setup_inputs <- function(p) {
+# code.  `spec`: the ARD definition the caller has read already (the save:
+# .save_ard()'s, NULL when it does not hold), so a save reads it once, as
+# often for 2 reports as for 19 (#738); missing: read here
+.study_setup_inputs <- function(p, spec) {
   a <- p$ard
   ard <- if (!is.null(a) && is.data.frame(a$analyses) && nrow(a$analyses)) {
-    a <- stats::setNames(lapply(names(.ard_sheets()), function(s)
-      .normalize_ard_sheet(a[[s]], s)), names(.ard_sheets()))
-    tryCatch(.ard_spec(a), error = function(e) NULL)
+    if (!missing(spec)) spec else {
+      a <- stats::setNames(lapply(names(.ard_sheets()), function(s)
+        .normalize_ard_sheet(a[[s]], s)), names(.ard_sheets()))
+      tryCatch(.ard_spec(a), error = function(e) NULL)
+    }
   }
   # (the study's spec as its rounding is read, its page text as the
   # reports' programs read it)
