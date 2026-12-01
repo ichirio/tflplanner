@@ -289,6 +289,8 @@ create_study <- function(study_id, title = NA, compound = NA, phase = NA,
   # a study made from the company standards takes their code lists too
   # (defaults.yml `codelists:`); one made from a planner has that one's
   if (is.null(planner)) {
+    p <- .std_tokens_into_spec(p, c(.meta_fields(meta)[.study_fields],
+                                    created = meta$created), std = std)
     p <- .std_codelists_into_spec(p, c(.meta_fields(meta)[.study_fields],
                                        created = meta$created), std = std)
   }

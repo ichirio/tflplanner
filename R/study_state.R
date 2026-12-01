@@ -119,11 +119,10 @@
 # description fields and the save's stamps.  tflspec writes a report's code
 # from study.yml's settings: (spec_report.R, spec_setup.R, table_spec.R,
 # template defaults settings.<key>), tokens: and the rest
-# of the spec (defaults, styles, patterns, data); none of these fields.
-# Their values reach a page through the tokens sheet's study rows
-# (.meta_tokens()), which the key keeps.
-.program_key_unread <- c("title", "short_title", "compound", "phase", "description",
-                         "created", "updated", "tflplanner")
+# of the spec (defaults, styles, patterns, data); none of these stamps.
+# The study's fields (title ... description) are read: a page says them
+# as tflspec's STUDY_* tokens (canon 12-01).
+.program_key_unread <- c("created", "updated", "tflplanner")
 .program_key_spec_study <- function(st) {
   if (is.list(st) && is.list(st$study)) {
     st$study <- st$study[setdiff(names(st$study), .program_key_unread)]

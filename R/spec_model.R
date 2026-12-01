@@ -193,10 +193,11 @@
 # they are in (the caller removes it).  `codelists`: the study's lists
 # (the spec's study$codelists), which a report's `list` cell names: the
 # bridge reads its rows from them (defaults.yml's `codelists:` text itself
-# is the spec's, .spec_sync_run())
-.spec_bridge <- function(body, meta, style = NULL, codelists = NULL) {
+# is the spec's, .spec_sync_run()).  `company`: the study's company tokens
+# (spec/options.yml `tokens:`, .planner_sheets())
+.spec_bridge <- function(body, meta, style = NULL, codelists = NULL, company = NULL) {
   tmp <- tempfile("tflplanner-yaml")
-  tflspec::tfl_yaml_from_sheets(.planner_sheets(body, meta, style, codelists), tmp, overwrite = TRUE)
+  tflspec::tfl_yaml_from_sheets(.planner_sheets(body, meta, style, codelists, company), tmp, overwrite = TRUE)
   .study_yml_own_settings(file.path(tmp, .study_file), body$study)
   rel <- list.files(tmp, recursive = TRUE)
   rel <- setdiff(rel, file.path(study_layout()[["spec"]], "_not_converted.yml"))
@@ -210,8 +211,8 @@
 # them is bridged without the reports' rows (#749: a title edit bridged all
 # the reports twice).  The folder holds the rest the bridge wrote of the
 # study (data, defaults, toc), for .spec_load().
-.spec_bridge_study <- function(body, meta, style = NULL, codelists = NULL) {
-  sh <- .planner_sheets(body, meta, style, codelists)
+.spec_bridge_study <- function(body, meta, style = NULL, codelists = NULL, company = NULL) {
+  sh <- .planner_sheets(body, meta, style, codelists, company)
   own <- function(d) {
     if (!is.data.frame(d) || !"output_id" %in% names(d)) return(d)
     o <- d$output_id
@@ -372,9 +373,9 @@
   k$entries <- ents[seq_len(min(length(ents), .spec_base_keep))]
   invisible(was)
 }
-.spec_bridge_base <- function(base, meta, style, codelists = NULL) {
+.spec_bridge_base <- function(base, meta, style, codelists = NULL, company = NULL) {
   k <- .spec_base_cache
-  key <- list(base, .spec_meta(meta), style, codelists)
+  key <- list(base, .spec_meta(meta), style, codelists, company)
   for (i in seq_along(k$entries)) {
     e <- k$entries[[i]]
     if (identical(e$key, key) && dir.exists(e$was$dir)) {
@@ -384,7 +385,7 @@
   }
   near <- .spec_bridge_base_near(key)
   if (!is.null(near)) return(.spec_base_put(key, near))
-  .spec_base_put(key, .spec_bridge(base, meta, style, codelists))
+  .spec_base_put(key, .spec_bridge(base, meta, style, codelists, company))
 }
 
 # The bridge of a base from a kept one that differs from it only in what
@@ -394,19 +395,20 @@
 # the next edit of a report bridged the whole study again).  Taken only when
 # the kept bridge's study.yml is what .spec_bridge_study() writes for it
 # (the two writers agree for that base); else NULL, and the base is bridged
-# whole.  Cache key: the kept entry's key list(base, fields, style), the
-# same style, study lists and core required.
+# whole.  Cache key: the kept entry's key list(base, fields, style, lists,
+# company tokens), the same style, study lists, tokens and core required.
 .spec_bridge_base_near <- function(key) {
   core <- .planner_core(key[[1L]])
   for (e in .spec_base_cache$entries) {
-    if (!identical(e$key[[3L]], key[[3L]]) || !identical(e$key[4L], key[4L]) || !dir.exists(e$was$dir) ||
+    if (!identical(e$key[[3L]], key[[3L]]) || !identical(e$key[4L], key[4L]) ||
+        !identical(e$key[5L], key[5L]) || !dir.exists(e$was$dir) ||
         !identical(.planner_core(e$key[[1L]]), core)) next
-    old <- tryCatch(.spec_bridge_study(e$key[[1L]], e$key[[2L]], key[[3L]], key[4L][[1L]]),
+    old <- tryCatch(.spec_bridge_study(e$key[[1L]], e$key[[2L]], key[[3L]], key[4L][[1L]], key[5L][[1L]]),
                     error = function(err) NULL)
     if (is.null(old)) return(NULL)
     unlink(old$dir, recursive = TRUE)
     if (!identical(old$text[[.study_file]], e$was$text[[.study_file]])) return(NULL)
-    now <- tryCatch(.spec_bridge_study(key[[1L]], key[[2L]], key[[3L]], key[4L][[1L]]),
+    now <- tryCatch(.spec_bridge_study(key[[1L]], key[[2L]], key[[3L]], key[4L][[1L]], key[5L][[1L]]),
                     error = function(err) NULL)
     if (is.null(now)) return(NULL)
     on.exit(unlink(now$dir, recursive = TRUE), add = TRUE)
@@ -440,18 +442,21 @@
   style <- sp$study$study$settings$style
   # (and the study's code lists: a report's `list` cell names one)
   scl <- if (!is.null(sp)) sp$study$codelists %||% list() else codelists
+  # (and the study's company tokens: the sheets' rows that say them are not
+  # the study's own)
+  sco <- sp$study$options$tokens
   # (the view the same, the study's fields not: study.yml alone can change;
   # a study the cut bridge cannot write is bridged whole, as before)
   # (the same but for the study's own settings -- the ADaM levels, the
   # treatment variable: study.yml alone too, .planner_core(), #738)
   study_only <- !is.null(sp) && !is.null(sp$base) &&
     (identical(body, sp$base) || identical(.planner_core(body), .planner_core(sp$base)))
-  now <- if (study_only) tryCatch(.spec_bridge_study(body, meta, style, scl), error = function(e) NULL)
-  was <- if (!is.null(now)) tryCatch(.spec_bridge_study(sp$base, sp$meta, style, scl), error = function(e) NULL)
+  now <- if (study_only) tryCatch(.spec_bridge_study(body, meta, style, scl, sco), error = function(e) NULL)
+  was <- if (!is.null(now)) tryCatch(.spec_bridge_study(sp$base, sp$meta, style, scl, sco), error = function(e) NULL)
   if (is.null(now) || is.null(was)) {
     for (d in c(now$dir, was$dir)) unlink(d, recursive = TRUE)
     study_only <- FALSE
-    now <- .spec_bridge(body, meta, style, scl)
+    now <- .spec_bridge(body, meta, style, scl, sco)
   }
   # (the view's bridge, as the bridge wrote it: the base's once in step)
   keep_now <- if (!study_only) now
@@ -464,7 +469,7 @@
     if (study_only) {
       on.exit(unlink(was$dir, recursive = TRUE), add = TRUE)
     } else {
-      was <- .spec_bridge_base(sp$base, sp$meta, style, scl)
+      was <- .spec_bridge_base(sp$base, sp$meta, style, scl, sco)
     }
     rels <- union(names(was$text), names(now$text))
     changed <- rels[!vapply(rels, function(r) identical(was$text[[r]], now$text[[r]]), NA)]
@@ -574,7 +579,7 @@
     if (!is.null(keep_now$text[[.study_file]])) {
       writeLines(keep_now$text[[.study_file]], file.path(now$dir, .study_file), useBytes = TRUE)
     }
-    .spec_base_put(list(p$spec$base, p$spec$meta, style, scl), keep_now)
+    .spec_base_put(list(p$spec$base, p$spec$meta, style, scl, sco), keep_now)
     kept_now <- TRUE
   }
   attr(p, "changed") <- changed

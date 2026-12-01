@@ -1509,7 +1509,6 @@
         shiny::textInput(updateOn = "blur", "tok_ANALYSIS_TYPE", with_token(t("Analysis"), "ANALYSIS_TYPE"),
                          v(study_token(rv$p, "ANALYSIS_TYPE")),
                          placeholder = "Final Analysis")),
-      .study_id_token_note(rv$p, m$study_id, t),
       shiny::h6(with_tip(t("Every report's font"),
                          t("The font and size every report is written in, set once here (the page sheet's study row; programs/study_setup.R says them as options()). Blank: rtfreporter's, Courier New 9 pt. The company standards give a new study theirs."))),
       shiny::div(class = "d-flex flex-wrap gap-2",
@@ -1605,18 +1604,6 @@
         rv$p <- set_study_token(rv$p, key, v)
       }
     }, ignoreInit = TRUE)
-  })
-  # a field a header, footer, title or footnote says ({STUDY_TITLE} ...) has
-  # its token row with the field's value, as the field changes
-  shiny::observe({
-    shiny::req(has_study())
-    p <- rv$p
-    p2 <- .meta_tokens(p, rv$meta)
-    if (!identical(p2, p)) rv$p <- p2
-  })
-  shiny::observeEvent(input$tok_study_id_use, {
-    rv$p <- set_study_token(rv$p, "STUDY_ID", rv$study$meta$study_id)
-    rv$ver <- rv$ver + 1L
   })
   shiny::observeEvent(input$pg_font, {
     v <- trimws(input$pg_font)

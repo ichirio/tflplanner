@@ -75,7 +75,8 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
                        spec = c("check", "overwrite"), fill_widths = FALSE) {
   spec <- match.arg(spec)
   if (!is.null(base)) study <- .merge_saved(study, base, home)
-  p <- .meta_tokens(.study_spec_keys(study$planner), study$meta)
+  # (a study made before: its copies of the study's fields as tokens go)
+  p <- .study_field_tokens_out(.study_spec_keys(study$planner))
   study$planner <- p
   root <- study$path
   # its programs as its setup has it (its folders' variables, its packages)

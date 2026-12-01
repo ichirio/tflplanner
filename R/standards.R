@@ -244,8 +244,7 @@
     # the study's words in every report's header, set once (the study tab)
     default_tokens = default("tokens",
       list(name = "COMPANY", value = "Company"),
-      list(name = "ANALYSIS_TYPE", value = "Final Analysis"),
-      list(name = "STUDY_ID", value = "{STUDY_ID}")))
+      list(name = "ANALYSIS_TYPE", value = "Final Analysis")))
   s
 }
 
@@ -738,16 +737,11 @@ add_standard_defaults <- function(x, study_id) {
   if (length(su) && !is.na(su)) {
     p$setup <- gsub("{STUDY_ID}", study_id, su, fixed = TRUE)
   }
-  # {STUDY_ID} becomes the study's id -- in the tokens only, when they
-  # give it: the header then says the token, its value set in one place
-  tok <- s$default_tokens
-  as_token <- !is.null(tok) && "STUDY_ID" %in% trimws(tok$name)
+  # ({STUDY_ID} in the sheets stays the token: tflspec gives it the
+  # study's id, canon 12-01)
   for (sh in c(table_sheets(), report_sheets())) {
     d <- s[[paste0("default_", sh)]]
     if (is.null(d) || !nrow(d)) next
-    if (!as_token || sh == "tokens") {
-      d[] <- lapply(d, function(v) gsub("{STUDY_ID}", study_id, v, fixed = TRUE))
-    }
     d$output_id <- NA_character_
     p$sheets[[sh]] <- .normalize_sheet(d, sh)
     if (sh == "report") p <- .old_program_default(p)
@@ -765,12 +759,39 @@ add_standard_defaults <- function(x, study_id) {
   p
 }
 
+# A new study's planner with the company standards' default tokens
+# (COMPANY, ANALYSIS_TYPE ...: the standards' tokens sheet) in its spec:
+# spec/options.yml `tokens:`, the company's words every report may say
+# (canon 12-01).  The tokens sheet keeps them as the study tab's values; a
+# row that says the same is not written to study.yml (.planner_sheets()),
+# so a study's own word is only one the study changed.  `meta` as
+# .std_codelists_into_spec() takes it.  Only create_study() calls it.
+.std_tokens_into_spec <- function(p, meta, std = company_standards()) {
+  d <- std$default_tokens
+  if (is.null(d) || !nrow(d)) return(p)
+  keep <- !is.na(d$name) & nzchar(trimws(d$name)) & !is.na(d$value)
+  if (!any(keep)) return(p)
+  tok <- stats::setNames(as.list(d$value[keep]), trimws(d$name[keep]))
+  p <- .spec_ensure(p, meta)
+  sp <- p$spec
+  sp$study$options$tokens <- tok
+  sp$text[[file.path(study_layout()[["spec"]], "options.yml")]] <- .study_part_lines(sp$study, "options")
+  sp$text <- sp$text[sort(names(sp$text), method = "radix")]
+  # (bridged again with them: study.yml's `tokens:` without the rows that
+  # say the company's words)
+  sp$base <- NULL
+  p$spec <- sp
+  p <- .spec_sync(p, meta)
+  attr(p, "changed") <- NULL
+  p
+}
+
 # A new study's planner (.standard_planner()) with the company standards'
 # code lists in its spec: defaults.yml `codelists:` (.std_codelists_block())
 # and the study's lists as tflspec reads them (study$codelists), put there
 # as [Data] -> ADaM levels puts `adam_meta:` (.adam_levels_apply()).  The
-# planner is given the spec its save would write (.spec_ensure(), after the
-# save's own .meta_tokens(); `meta`: the study's fields and `created`), so
+# planner is given the spec its save would write (.spec_ensure(); `meta`:
+# the study's fields and `created`), so
 # the save writes the block with the rest.  `std`: the company standards
 # (company_standards() of the study's home, as .standard_planner() has
 # them).  A company with no code lists: the planner as it is (no
@@ -779,7 +800,7 @@ add_standard_defaults <- function(x, study_id) {
 .std_codelists_into_spec <- function(p, meta, std = company_standards()) {
   block <- .std_codelists_block(standard_codelists(std = std))
   if (!length(block)) return(p)
-  p <- .spec_ensure(.meta_tokens(p, meta), meta)
+  p <- .spec_ensure(p, meta)
   sp <- p$spec
   dflt <- file.path(study_layout()[["spec"]], "defaults.yml")
   sp$text[[dflt]] <- .set_study_block(sp$text[[dflt]], "codelists", block)
