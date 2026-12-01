@@ -167,7 +167,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   ard_no_ard <- attr(ard_files, "no_ard")
   if (!is.null(ard_no_ard)) message(ard_no_ard)
   files <- rbind(files, ard_files)
-  si <- .study_setup_inputs(p)
+  si <- .study_setup_inputs(p, spec = attr(ard_files, "spec"))
   setup_files <- .save_study_setup(study$meta, root, si$study, ard = si$ard, setup = si$setup)
   # (an old study_setup.R kept as it was: why, for the save's message)
   study$setup_note <- attr(setup_files, "note")
