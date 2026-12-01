@@ -1,24 +1,22 @@
 # The Template series card (R/srv_series.R, R/series_ui.R): the series, the
 # study's values in its copy of a series, and the study's copies with their
-# state (tflspec#879, canon 2026-11-19).  tflspec's functions are replaced
-# through tflspec itself (local_mocked_bindings(.package = "tflspec")) when
-# it has them, else through tflplanner's lookup of them (.series_fn()).
+# state (tflspec#879, canon 2026-11-19).  tflspec's series functions
+# (tfl_series_list(), tfl_series_read()) are replaced in tflspec, the copy
+# functions (R/series_copy.R) in tflplanner.
 
 local_series <- function(fns, env = parent.frame()) {
-  ns <- asNamespace("tflspec")
-  if (all(vapply(names(fns), exists, NA, envir = ns, inherits = FALSE))) {
-    do.call(testthat::local_mocked_bindings, c(fns, list(.package = "tflspec", .env = env)))
-  } else {
-    testthat::local_mocked_bindings(
-      .series_available = function() TRUE,
-      .series_fn = function(name) fns[[name]],
-      .env = env)
+  theirs <- names(fns) %in% c("tfl_series_list", "tfl_series_read")
+  if (any(theirs)) {
+    do.call(testthat::local_mocked_bindings, c(fns[theirs], list(.package = "tflspec", .env = env)))
+  }
+  if (any(!theirs)) {
+    do.call(testthat::local_mocked_bindings, c(fns[!theirs], list(.env = env)))
   }
 }
 
 # a series store and a study folder with its copy of tflspec_v1 (not of
 # site_v2): `st$copy` the copy's values, `st$status` its copies' state,
-# `st$calls` what was asked of tflspec
+# `st$calls` what was asked of the copy functions
 fake_series <- function(dir) {
   st <- new.env()
   st$calls <- list()
@@ -502,15 +500,9 @@ test_that("the app's server starts the card on the open study", {
   }))
 })
 
-# ---- with tflspec's own functions ----------------------------------------------------------
-
-has_copies <- function() {
-  all(c("tfl_copy_templates", "tfl_template_status", "tfl_series_values_set") %in%
-        getNamespaceExports("tflspec"))
-}
+# ---- with the real functions ------------------------------------------------------------------
 
 test_that("a template copied into a study: said once, the cards read the copy, the card lists and changes it", {
-  skip_if_not(has_copies(), "this tflspec has no study copies (tflspec#879)")
   dir <- withr::local_tempdir()
   withr::defer(.tpl_study_dir(NULL))
   withr::defer(.arg_defs_reset())

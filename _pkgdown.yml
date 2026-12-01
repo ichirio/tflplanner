@@ -79,6 +79,8 @@ reference:
       - study_setup_code
       - study_files
       - study_status
+      - tfl_copy_templates
+      - tfl_series_values_set
   - title: The ARD definition and the study ARD
     contents:
       - study_ard_conditions
