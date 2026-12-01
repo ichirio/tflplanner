@@ -19,16 +19,17 @@ test_that("a font per script survives the YAML round trip", {
   expect_identical(.pgs_show(back$font_table, "font"), "latin = Arial | east_asian = MS Mincho")
 })
 
-test_that("the study's font and language reach report_setup.R", {
+test_that("the study's font and language reach study_setup.R's page section", {
   local_home()
   s <- create_study("NEW-J")
   s$planner <- set_study_page_value(s$planner, "font",
                                     "latin = Courier New | east_asian = MS Mincho")
   s$planner <- set_study_page_value(s$planner, "font_lang", "east_asian = ja")
   expect_identical(study_page_value(s$planner, "font_lang"), "east_asian = ja")
-  expect_true(.uses_report_setup(s$planner))
+  expect_true(.uses_page_setup(s$planner))
   s <- save_study(s)
-  set <- readLines(file.path(s$path, "programs", "tfl", "report_setup.R"))
+  set <- readLines(file.path(s$path, .study_setup_path()))
+  set <- set[seq(grep("^# ==== page:", set), length(set))]
   expect_true(any(grepl('rtfreporter.font = c(latin = "Courier New", east_asian = "MS Mincho")',
                         set, fixed = TRUE)))
   expect_true(any(grepl('rtfreporter.font_lang = c(east_asian = "ja")', set, fixed = TRUE)))
@@ -40,7 +41,7 @@ test_that("a new study made in the Japanese app keeps Courier New only", {
   s <- create_study("NEW-JA")
   expect_true(is.na(study_page_value(s$planner, "font")))
   expect_true(is.na(study_page_value(s$planner, "font_lang")))
-  set <- readLines(file.path(s$path, "programs", "tfl", "report_setup.R"))
+  set <- readLines(file.path(s$path, .study_setup_path()))
   expect_false(any(grepl("rtfreporter.font", set, fixed = TRUE)))
   s <- suppressMessages(create_sample_study(run = FALSE, study_id = "SMP-JA"))
   expect_true(is.na(study_page_value(s$planner, "font")))

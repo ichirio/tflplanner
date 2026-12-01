@@ -90,7 +90,7 @@ reference:
       - set_analysis_data
       - import_analysis_data
       - set_report_population
-      - ard_setup_code
+      - ard_program_code
       - study_helpers_code
       - run_ard
       - ard_view
@@ -162,7 +162,6 @@ reference:
   - title: Programs and runs
     contents:
       - program_code
-      - report_setup_code
       - autoexec_code
       - batch_code
       - run_study

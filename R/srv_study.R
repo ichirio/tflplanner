@@ -1511,7 +1511,7 @@
                          placeholder = "Final Analysis")),
       .study_id_token_note(rv$p, m$study_id, t),
       shiny::h6(with_tip(t("Every report's font"),
-                         t("The font and size every report is written in, set once here (the page sheet's study row; programs/tfl/report_setup.R says them as options()). Blank: rtfreporter's, Courier New 9 pt. The company standards give a new study theirs."))),
+                         t("The font and size every report is written in, set once here (the page sheet's study row; programs/study_setup.R says them as options()). Blank: rtfreporter's, Courier New 9 pt. The company standards give a new study theirs."))),
       shiny::div(class = "d-flex flex-wrap gap-2",
         shiny::textInput(updateOn = "blur", "pg_font",
                          with_tip(t("Font"), t("A font for every script: Courier New. A font per script is written like this: latin = Times New Roman | east_asian = MS Mincho. Use it when the texts are in Japanese, and set the Font language field to east_asian = ja. Without it, the Japanese text is printed in a font Word chooses.")),

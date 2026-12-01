@@ -16,8 +16,7 @@
 #                          programs read them; ard_spec.xlsx only if exported)
 #     programs/            study_setup.R (what every program runs first),
 #                          batch.R, autoexec_all.R (official runs)
-#     programs/ard/        one ARD program per output, ard_setup.R,
-#                          autoexec_ard.R
+#     programs/ard/        one ARD program per output, autoexec_ard.R
 #     programs/tfl/        one program per report, autoexec_report.R
 #     output/ard/          the study's working ARD (ard.rds): what previews
 #                          and hand runs of a program leave, for the design

@@ -43,9 +43,9 @@ reports it is about and no others.
 }
 
 The report's result is the one of the latest official run that made it
-without error (\code{runs/}): \code{rtf} is when that run ended
+without error (\verb{runs/}): \code{rtf} is when that run ended
 and \code{rtf_path} the report's file in its batch folder (\code{NA} when no run
-made it).  The working RTFs of previews and hand runs (\code{output/tfl/}) are
+made it).  The working RTFs of previews and hand runs (\verb{output/tfl/}) are
 not read here.
 
 \code{why} says what made a report \code{outdated}: \code{program} (its program or a

@@ -58,7 +58,7 @@ tflplanner to the taskbar, right-click it in the Start menu and choose
 \emph{Pin to taskbar} (Windows does not let a program do it).
 \item \strong{macOS}: \verb{tflplanner (R 4.6).app} and \verb{tflplanner (R 4.6) (update).app}
 in \verb{~/Applications}.
-\item \strong{Linux}: a \verb{tflplanner-R4.6.desktop} menu entry in
+\item \strong{Linux}: a \code{tflplanner-R4.6.desktop} menu entry in
 \verb{~/.local/share/applications}, with an \emph{Update and launch} action.
 }
 

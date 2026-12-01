@@ -1380,7 +1380,11 @@
     tryCatch(switch(scope,
       report = ard_program_code(a, id, dir = rv$study$path,
                                 codelists = .study_codelists(rv$p)),
-      setup = ard_setup_code(a),
+      setup = {
+        # (the study's setup, whose ARD section every ARD program uses)
+        i <- .study_setup_inputs(rv$p)
+        study_setup_code(rv$study$meta, study = i$study, ard = i$ard, setup = i$setup)
+      },
       autoexec = ard_autoexec_code(a)),
       error = function(e) msg(paste(
         if (length(.old_format(rv$p))) paste0(t(.old_format_line), "\n\n"),
@@ -1392,13 +1396,14 @@
     if (!is.null(attr(code, "msg"))) return(NULL)
     rv$status_ver
     lay <- study_layout()
-    name <- switch(input$ard_scope %||% "report",
-                   report = .ard_prog_name(ard_target()),
-                   setup = .ard_setup_file, autoexec = .ard_autoexec_file)
-    f <- file.path(rv$study$path, lay[["programs_ard"]], name)
+    rel <- switch(input$ard_scope %||% "report",
+                  report = file.path(lay[["programs_ard"]], .ard_prog_name(ard_target())),
+                  setup = .study_setup_path(),
+                  autoexec = file.path(lay[["programs_ard"]], .ard_autoexec_file))
+    f <- file.path(rv$study$path, rel)
     st <- .ard_program_state(code, f)
     shiny::p(class = "small text-muted mb-1",
-             shiny::code(file.path(lay[["programs_ard"]], name)), " ",
+             shiny::code(rel), " ",
              t(switch(st,
                missing = "No file yet. Saving writes it.",
                current = "The saved program is the one below.",

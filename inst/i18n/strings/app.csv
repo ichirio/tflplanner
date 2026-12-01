@@ -12,7 +12,7 @@
 "TODO (data part)","TODO（データ部未記入）"
 "Not run","未実行"
 "Rerun needed","要再実行"
-"ARD programs: one per output, ard_setup.R, autoexec_ard.R","ARD プログラム：帳票ごとに 1 本、ard_setup.R、autoexec_ard.R"
+"ARD programs: one per output, autoexec_ard.R","ARD プログラム：帳票ごとに 1 本、autoexec_ard.R"
 "Working data: the study ARD (ard.rds)","作業用データ：試験 ARD（ard.rds）"
 "Working reports: RTF","作業用帳票：RTF"
 "Official runs: one run folder each (logs, results, code)","正式実行：1 回ごとの実行フォルダ（ログ・結果・コード）"
