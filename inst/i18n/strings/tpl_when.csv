@@ -1,0 +1,7 @@
+"en","ja"
+"only when %s is true","%s が true のときだけ"
+"only when %s is %s","%s が %s のときだけ"
+"only when %s is one of %s","%s が %s のどれかのときだけ"
+"not placed because %s has no value","%s に値が無いので置きません"
+"not placed because %s is %s","%s が %s なので置きません"
+"Placed only when a condition holds:","条件を満たすときだけ置くもの:"

@@ -59,6 +59,8 @@ builder_items <- function(x, output_id, meta = NULL) {
       own_args <- if (length(at) >= k) sp$own[[at[k]]]$args %||% list()
       list(fn = fn, args = .args_with_unset(it$args %||% list(), own_args),
            own_args = own_args,
+           # (the report's own card's `when:`, plan 18.2)
+           when = if (length(at) >= k) sp$own[[at[k]]][["when"]],
            from = from, arg_from = it$arg_from, below = it$below,
            path = if (k > 1L) paste0(fn, "#", k) else fn,
            revert = identical(from, "own") && !is.null(it$below),

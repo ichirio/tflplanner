@@ -362,7 +362,7 @@
       path = it$path, lang = lang,
       own_label = if (isTRUE(it$present) && identical(from, "own")) it$own_word %||% "This table",
       absent = absent, rare = rare, section = sec,
-      tag = .plan_section_labels[[sec]],
+      tag = .plan_section_labels[[sec]], when = it$when,
       new = identical(it$path, new),
       also = if (identical(it$fn, "plan_digits")) "plan_cells")
   }
