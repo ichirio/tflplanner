@@ -33,7 +33,9 @@ left), the design aids' view.  \code{from = "run"} reads the official runs
 (\verb{runs/}): each output's row is the \code{ard_status.csv} of the latest run
 that made its ARD without error (\verb{not built} where there is none), and
 it is \code{error} when a later run's ARD program for it failed.  The
-\code{outdated} / \code{built} test is the same.
+\code{outdated} / \code{built} test is the same.  (A report's ARD is its own file,
+\verb{output/ard/report/<id>.rds}, with its record \verb{<id>.csv}; a run's
+\code{ard_status.csv} is those records collected.)
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing

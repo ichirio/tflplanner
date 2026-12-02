@@ -402,7 +402,7 @@ test_that("an existing study gets its setup files on its first save", {
     codelists = .study_codelists(s$planner)),
     built = "2026-10-01 10:00:00", rows = "10", error = "",
     stringsAsFactors = FALSE)
-  .write_ard_status(s, st)
+  .write_ard_record(s, st)
   expect_equal(ard_status(s)$state, "built")
   s <- save_study(s)
   expect_identical(s$files$status[match(c(company_file(s), f, user_file(s)), s$files$file)],
@@ -423,7 +423,7 @@ test_that("a change to study_setup.R marks the ARD and the reports outdated", {
   def <- tflspec::tfl_ard_spec_hash(structure(s$planner$ard, class = "tfl_ard_spec"),
                                     "DM", dir = s$path,
                                     codelists = .study_codelists(s$planner))
-  .write_ard_status(s, data.frame(output_id = "DM", definition = def,
+  .write_ard_record(s, data.frame(output_id = "DM", definition = def,
                                   built = "2026-10-08 10:00:00", rows = 10L,
                                   error = "", setup = h,
                                   stringsAsFactors = FALSE))
@@ -515,7 +515,7 @@ test_that("a change to study_setup.R's page section marks the reports outdated, 
   def <- tflspec::tfl_ard_spec_hash(structure(s$planner$ard, class = "tfl_ard_spec"),
                                     "DM", dir = s$path,
                                     codelists = .study_codelists(s$planner))
-  .write_ard_status(s, data.frame(output_id = "DM", definition = def,
+  .write_ard_record(s, data.frame(output_id = "DM", definition = def,
                                   built = "2026-10-08 10:00:00", rows = 10L,
                                   error = "", setup = .study_setup_hash(s$path),
                                   stringsAsFactors = FALSE))

@@ -9,8 +9,9 @@ run_ard(study, output_id = NULL, timeout = 600)
 \arguments{
 \item{study}{An \code{rtfstudy}.}
 
-\item{output_id}{A report, or \code{NULL} for the study (saved where the
-definition's \code{output} says).}
+\item{output_id}{A report, or \code{NULL} for the study (each report's ARD
+saved to its own file, \verb{output/ard/report/<id>.rds}, with its record
+\verb{<id>.csv}; the study's working folder has no collected study ARD).}
 
 \item{timeout}{Seconds to allow.}
 }
