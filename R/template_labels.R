@@ -203,7 +203,16 @@
   responder = "Response category",
   overall_label = "Any-record row label",
   days_per_month = "Days per month",
-  record_where = "Worst record of each subject"
+  record_where = "Worst record of each subject",
+  colours = "Group colours",
+  linetypes = "Group line types",
+  censor_mark = "Censor marks",
+  conf_band = "Confidence band",
+  legend_position = "Legend position",
+  legend_inside = "Legend corner inside the plot",
+  risktable = "Number-at-risk table",
+  risktable_stats = "Risk table rows",
+  risktable_labels = "Risk table row headings"
 )
 
 .tpl_doc_labels <- c(
