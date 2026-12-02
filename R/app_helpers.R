@@ -63,7 +63,7 @@ $(document).on('shiny:value shiny:error', function(e) {
 "
 
 # Update preview's (i): what it does, and what it does not (#428)
-.preview_tip <- "Makes this report's ARD in an R of its own, only when it is needed. The study's ARD (output/ard/ard.rds) is not changed."
+.preview_tip <- "Makes this report's ARD in an R of its own, only when it is needed. The saved ARD files are not changed."
 
 .dt_adjust_js <- "
 (function() {

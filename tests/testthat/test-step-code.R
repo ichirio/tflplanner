@@ -295,8 +295,8 @@ test_that("the sample's figures of their own code: F-14-2-2 reads T-14-2-2's ARD
   code <- unlist(strsplit(program_code(p, "F-14-2-2"), "
 ", fixed = TRUE))
   expect_true("risk_df <- tfl_km_risk(ard, km_fit)" %in% code)
-  # the ARD read by the program (its source's rows), not by the code
-  expect_true(any(grepl("filter(output_id == \"T-14-2-2\")", code, fixed = TRUE)))
+  # the ARD read by the program (its source's own file), not by the code
+  expect_true("ard <- read_ard(\"T-14-2-2\")" %in% code)
   expect_false(any(grepl("km_ard", code, fixed = TRUE)))
   expect_true(any(grepl("ard_built <- ard_fingerprint", code, fixed = TRUE)))
   expect_true("record_report(report_id, ard = ard_built)" %in% code)

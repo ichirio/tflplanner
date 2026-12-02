@@ -34,7 +34,7 @@ test_that("the study ARD grows output by output, and says where it stands", {
   m <- fetch_ard(s, "DM")
   expect_identical(m$made, "here")
   expect_equal(m$variables$variable, "AGE")
-  expect_false(file.exists(file.path(s$path, "output", "ard", "ard.rds")))
+  expect_false(file.exists(file.path(s$path, "output", "ard", "report", "DM.rds")))
   expect_equal(ard_status(s)$state, c("not built", "not built"))
   expect_equal(ard_preview_state(s, "DM"), "current")
   expect_identical(unique(ard_raw(s, "DM", rows = TRUE)$output_id), "DM")
@@ -49,17 +49,17 @@ test_that("the study ARD grows output by output, and says where it stands", {
   update_study_ard(s, "DM")
   st <- ard_status(s)
   expect_equal(st$state, c("built", "not built"))
-  a <- readRDS(file.path(s$path, "output", "ard", "ard.rds"))
+  a <- readRDS(file.path(s$path, "output", "ard", "report", "DM.rds"))
   expect_equal(unique(a$output_id), "DM")
   expect_equal(fetch_ard(s, "DM")$variables$variable, "AGE")
   # (the study ARD's rows, made from the definition as it is now: read)
   expect_identical(ard_info(s, "DM")$made, "study")
 
   update_study_ard(s, "SEX")
-  a2 <- readRDS(file.path(s$path, "output", "ard", "ard.rds"))
-  expect_setequal(unique(a2$output_id), c("DM", "SEX"))
-  # DM's rows were left as they were
-  expect_equal(nrow(a2[a2$output_id == "DM", ]), nrow(a[a$output_id == "DM", ]))
+  a2 <- readRDS(file.path(s$path, "output", "ard", "report", "SEX.rds"))
+  expect_identical(unique(a2$output_id), "SEX")
+  # DM's file was left as it was
+  expect_identical(readRDS(file.path(s$path, "output", "ard", "report", "DM.rds")), a)
 
   # the definition moves on: outdated; a failed update: error, ARD kept
   s$planner$ard$analyses$statistics[1] <- "N | mean"
@@ -68,13 +68,21 @@ test_that("the study ARD grows output by output, and says where it stands", {
   s <- save_study(s)
   update_study_ard(s, "SEX")
   expect_equal(ard_status(s)$state[2], "error")
-  a3 <- readRDS(file.path(s$path, "output", "ard", "ard.rds"))
+  a3 <- readRDS(file.path(s$path, "output", "ard", "report", "SEX.rds"))
   expect_identical(a3, a2)
 
-  # the whole study at once records every output
+  # the whole study at once records every output: the reports' own files
+  # and records only, no collected study ARD in the working folder
   s$planner$ard$analyses$method[2] <- "categorical"
-  run_ard(s)
+  r <- run_ard(s)
   expect_equal(ard_status(s)$state, c("built", "built"))
+  ard_dir <- file.path(s$path, "output", "ard")
+  expect_true(all(file.exists(file.path(ard_dir, "report",
+                                        c("DM.rds", "DM.csv", "SEX.rds", "SEX.csv")))))
+  expect_false(file.exists(file.path(ard_dir, "ard.rds")))
+  expect_false(file.exists(file.path(ard_dir, "ard_status.csv")))
+  expect_false(any(grepl("^collect_ard\\(", r$code)))
+  expect_true(any(grepl("^  save_ard\\(", r$code)))
 })
 
 test_that("two people saving different parts both keep their changes", {

@@ -1542,14 +1542,14 @@
                              c("#15803d", "#b45309", "#6b7280", "#b91c1c")))
   }
   output$ard_state <- DT::renderDT(ard_state_view())
-  # the study ARD's errors and warnings, read again when the file changes
+  # the reports' ARDs' errors and warnings, read again when a file changes
   ard_conds <- shiny::reactive({
     rv$status_ver
     ard_state_ver()
     shiny::req(has_study())
     s <- current_study()
-    f <- .study_ard_file(s)
-    k <- paste(f, if (file.exists(f)) file.mtime(f))
+    f <- .report_ard_files(s)
+    k <- paste(f, file.mtime(f), collapse = "|")
     if (!identical(ard_cols[["conds_key"]], k)) {
       ard_cols[["conds"]] <- study_ard_conditions(s)
       ard_cols[["conds_key"]] <- k
