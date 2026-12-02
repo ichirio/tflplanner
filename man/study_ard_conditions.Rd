@@ -16,8 +16,9 @@ the file's name for an ARD taken in); no rows when nothing went wrong
 or there is no ARD yet.
 }
 \description{
-The errors and warnings the study ARD (\code{output/ard/ard.rds}, as last
-made) keeps, and those of the ARDs reports take in (\verb{input/ard/}), one
+The errors and warnings the reports' ARDs (each its own file,
+\verb{output/ard/report/<id>.rds}, as last made) keep, and those of the ARDs
+reports take in (\verb{input/ard/}), one
 row each, errors first (\code{\link[tflspec:tfl_ard_conditions]{tflspec::tfl_ard_conditions()}}).  An analysis
 with an error has no statistics in the ARD: its cells are blank in the
 table.

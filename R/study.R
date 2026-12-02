@@ -18,7 +18,8 @@
 #                          batch.R, autoexec_all.R (official runs)
 #     programs/ard/        one ARD program per output, autoexec_ard.R
 #     programs/tfl/        one program per report, autoexec_report.R
-#     output/ard/          the study's working ARD (ard.rds): what previews
+#     output/ard/report/   the study's working ARD, a file a report
+#                          (<id>.rds, its record <id>.csv): what previews
 #                          and hand runs of a program leave, for the design
 #                          aids to read; not an official result
 #     input/ard/           ARDs made elsewhere and taken in (import_ard()),

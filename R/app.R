@@ -71,7 +71,7 @@
     spec = "Definition workbooks (written on save)",
     programs_ard = "ARD programs: one per output, autoexec_ard.R",
     programs_tfl = "Report programs, autoexec_report.R",
-    ard = "Working data: the study ARD (ard.rds)",
+    ard = "Working data: each report's ARD (output/ard/report/)",
     tfl = "Working reports: RTF",
     ard_import = "ARDs made elsewhere, taken in (imports.csv lists them)",
     toc_import = "TOCs taken in (imports.csv lists them; last.json: what the last one said)",

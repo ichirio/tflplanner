@@ -1262,7 +1262,7 @@
       names(d) <- tolower(names(d))
       # a figure that reads an ARD (forest_hr): the ARD of its analyses made
       # for the preview, as a table template's preview makes its own (not
-      # the study's ard.rds, which may not be made); tfl_content_run() adds
+      # the report's own ARD file, which may not be made); tfl_content_run() adds
       # the helpers (ard_stats ...) when it has `ard`
       src <- .fig_ard_source(p, id)
       if (src$kind %in% c("own", "table")) {
@@ -1419,7 +1419,7 @@
       id <- tpl_now()
       shiny::req(id)
       rv$ard_ver
-      out <- .study_ard_rel(rv$p$ard)
+      out <- "output/ard/ard.rds"
       run <- shiny::p(class = "small text-muted mb-1",
                       sprintf(t("A run saves it in the study's ARD (%s)."), out))
       # no ARD made yet: Update preview makes it

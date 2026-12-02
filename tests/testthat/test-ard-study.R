@@ -39,10 +39,10 @@ test_that("a report's analyses are edited like the other sheets", {
   expect_identical(q$ard, p$ard)
 })
 
-test_that("a table the ARD definition serves reads its part of the study ARD", {
+test_that("a table the ARD definition serves reads its own ARD file", {
   p <- ard_planner()
   code <- data_lines(p, "DM")
-  expect_true(any(grepl("readRDS(\"output/ard/ard.rds\")", code, fixed = TRUE)))
+  expect_true(any(grepl("readRDS(\"output/ard/report/DM.rds\")", code, fixed = TRUE)))
   # normalized in the table's plan (tflspec #302), not here
   expect_false(any(grepl("normalize_ard(", code, fixed = TRUE)))
   expect_true(any(grepl("still to be written", data_lines(p, "L1"))))
@@ -50,7 +50,7 @@ test_that("a table the ARD definition serves reads its part of the study ARD", {
   # study ARD read for it)
   p <- set_step_code(p, "DM", "data", "ard <- my_ard()")
   expect_true("ard <- my_ard()" %in% data_lines(p, "DM"))
-  expect_false(any(grepl("ard.rds", data_lines(p, "DM"))))
+  expect_false(any(grepl("DM.rds", data_lines(p, "DM"))))
   expect_false(any(grepl("make_ard", autoexec_code(p))))
 })
 
@@ -82,11 +82,15 @@ test_that("the definition is saved, reopened and run", {
   v <- ard_view(r$ard)
   expect_true(all(c("analysis_id", "variable", "stat_name", "stat") %in%
                     names(v)))
-  expect_false(file.exists(file.path(s$path, "output", "ard", "ard.rds")))
-  # a preview of one output: the working ARD, no log
+  expect_false(file.exists(file.path(s$path, "output", "ard", "report", "DM.rds")))
+  # a preview of one output: the working ARD (its own file and record), no
+  # log, and no study ARD collected in the working folder
   u <- update_study_ard(o, "DM")
   expect_true(u$ok)
-  expect_true(file.exists(file.path(s$path, "output", "ard", "ard.rds")))
+  expect_true(file.exists(file.path(s$path, "output", "ard", "report", "DM.rds")))
+  expect_true(file.exists(file.path(s$path, "output", "ard", "report", "DM.csv")))
+  expect_false(file.exists(file.path(s$path, "output", "ard", "ard.rds")))
+  expect_false(file.exists(file.path(s$path, "output", "ard", "ard_status.csv")))
   expect_equal(ard_status(o)$state, "built")
   expect_equal(nrow(list_batches(o)), 0L)
 
@@ -95,7 +99,8 @@ test_that("the definition is saved, reopened and run", {
   expect_true(b$ok)
   expect_match(basename(b$batch), "^[0-9]{8}_[0-9]{6}_ard$")
   for (f in c("logs/ard/DM.log", "output/ard/ard.rds",
-              "output/ard/ard_status.csv", "run.csv", "batch.txt",
+              "output/ard/ard_status.csv", "output/ard/report/DM.rds",
+              "output/ard/report/DM.csv", "run.csv", "batch.txt",
               "programs/ard/DM.R", "programs/study_setup.R",
               "programs/batch.R", "snapshot.csv", "run_paths.R")) {
     expect_true(file.exists(file.path(b$batch, f)), label = f)
@@ -131,7 +136,7 @@ test_that("the definition is saved, reopened and run", {
   expect_false(u$ok)
   expect_match(u$error, "ard_nope")
   expect_equal(ard_status(o2)$state, "error")
-  expect_true(file.exists(file.path(s$path, "output", "ard", "ard.rds")))
+  expect_true(file.exists(file.path(s$path, "output", "ard", "report", "DM.rds")))
 
   bad <- o
   bad$planner$ard$analyses$method[2] <- "cards::ard_nope"
@@ -263,7 +268,7 @@ test_that("a report's code lists reach its ARD program", {
   o <- open_study("A2")
   u <- update_study_ard(o, "DM")
   expect_true(u$ok)
-  a <- readRDS(file.path(s$path, "output", "ard", "ard.rds"))
+  a <- readRDS(file.path(s$path, "output", "ard", "report", "DM.rds"))
   a <- a[a$analysis_id == "AGEGR" & a$stat_name == "n", ]
   lv <- vapply(a$variable_level, as.character, "")
   expect_identical(unique(lv), c("<65", "65-80", ">80", "unknown"))
