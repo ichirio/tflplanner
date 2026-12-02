@@ -11,8 +11,6 @@
 .pattern_sheets <- c("report", "page", "header", "footer", "titles",
                      "footnotes", "tokens")
 .pattern_rx <- "^[A-Za-z][A-Za-z0-9_]*$"
-# tflspec's built-in page configurations (a study's set may not take their names)
-.pattern_reserved <- c("tfl_standard", "tfl_small", "stf_t02")
 .is_pattern_id <- function(id) !is.na(id) & startsWith(id, "@")
 
 #' Page patterns
@@ -390,11 +388,6 @@ pattern_reports <- function(x, name) {
   }
   if (identical(name, "Standard")) {
     stop("Standard is the blank rows: give the pattern another name.", call. = FALSE)
-  }
-  # (a name tflspec's built-in page configurations have: its sheets write a
-  # pattern as a configuration of the pattern's name, which may not take one)
-  if (name %in% .pattern_reserved) {
-    stop(name, " is a built-in page configuration: give the pattern another name.", call. = FALSE)
   }
   if (name %in% page_patterns(x)) stop("There is a page pattern '", name, "' already.", call. = FALSE)
   name

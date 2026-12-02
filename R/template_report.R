@@ -50,10 +50,11 @@
 }
 
 # The templates of tflspec's series (tflspec#819/#824: tfl_series_list(), each
-# series' templates/<t>.yml): name "<series>/<t>", kind (its `kind:`, else
-# a `figure:` a figure, a listing's style a listing, else a table) and its
-# label.  None
-# for a tflspec with no series.
+# series' templates/<t>.yml): name "<series>/<t>", kind and label as
+# .tpl_series_head() reads them.  A style definition (standard,
+# small_table ...: the look a template extends, PR-3a) is no template and
+# is left out, as tflspec's own list leaves it out.  None for a tflspec
+# with no series.
 .tpl_series_templates <- function(lister = .tpl_series_lister()) {
   none <- data.frame(name = character(), kind = character(), label = character())
   s <- if (is.function(lister)) tryCatch(lister(), error = function(e) NULL)
@@ -64,24 +65,46 @@
     files <- sort(list.files(file.path(s$path[[i]], "templates"), "\\.yml$", full.names = TRUE))
     if (!length(files)) return(NULL)
     rows <- lapply(files, function(fl) {
-      top <- readLines(fl, n = 80L, warn = FALSE, encoding = "UTF-8")
-      lab <- sub("^label:\\s*", "", grep("^label:", top, value = TRUE)[1L])
-      # (the template's own `kind:` first -- km_1 is a figure with no
-      # `figure:` key; else a `figure:` a figure, a listing's style a
-      # listing, else a table)
-      kind <- trimws(sub("^kind:\\s*", "", grep("^kind:", top, value = TRUE)[1L]))
-      if (is.na(kind) || !kind %in% c("table", "listing", "figure")) {
-        kind <- if (any(grepl("^figure:", top))) "figure" else
-          if (any(grepl("^style:.*listing", top))) "listing" else "table"
-      }
-      data.frame(name = paste0(s$name[[i]], "/", sub("\\.yml$", "", basename(fl))), kind = kind,
-                 label = if (is.na(lab)) "" else trimws(lab))
+      nm <- paste0(s$name[[i]], "/", sub("\\.yml$", "", basename(fl)))
+      h <- .tpl_series_head(nm, fl)
+      if (isTRUE(h$style)) return(NULL)
+      data.frame(name = nm, kind = h$kind, label = h$label)
     })
     do.call(rbind, rows)
   })
   out <- do.call(rbind, out)
   if (is.null(out)) none else out
 }
+
+# A series template's kind, label and whether it is a style definition, as
+# tflspec reads its definition (`name` "<series>/<t>", `file` its file):
+# its `extends:` chain folded, its kind the one kind its blocks and cards
+# take (tflspec's kinds table, else a table), a style when the definition
+# holds a style's keys only.  Kept by the file's time: the lists ask often.
+# A tflspec without the chain reader, or a file it cannot read: the file's
+# own lines (a `figure:` a figure, else a table), no style.
+.tpl_series_head <- function(name, file) {
+  key <- paste(name, file, as.numeric(file.mtime(file)))
+  hit <- .tpl_head_cache[[key]]
+  if (!is.null(hit)) return(hit)
+  ns <- asNamespace("tflspec")
+  rd <- get0(".tpl_def", envir = ns, mode = "function")
+  kd <- get0(".tpl_kind_of", envir = ns, mode = "function")
+  y <- if (is.function(rd) && is.function(kd)) tryCatch(rd(name, NULL), error = function(e) NULL)
+  if (is.list(y)) {
+    lab <- y[["label"]]
+    h <- list(kind = kd(y), style = identical(attr(y, "style"), sub("^.*/", "", name)),
+              label = if (is.character(lab) && length(lab) == 1L && !is.na(lab)) trimws(lab) else "")
+  } else {
+    top <- readLines(file, n = 80L, warn = FALSE, encoding = "UTF-8")
+    lab <- sub("^label:\\s*", "", grep("^label:", top, value = TRUE)[1L])
+    h <- list(kind = if (any(grepl("^figure:", top))) "figure" else "table", style = FALSE,
+              label = if (is.na(lab)) "" else trimws(lab))
+  }
+  assign(key, h, envir = .tpl_head_cache)
+  h
+}
+.tpl_head_cache <- new.env(parent = emptyenv())
 
 # a name as a part of an input's id (letters, digits and _)
 .tpl_id_part <- function(x) gsub("[^A-Za-z0-9_]", "_", x)
@@ -159,20 +182,6 @@
   if (!nrow(new)) return(NULL)
   sprintf(t("Copied the template %s into this study (%s): the study reads its own copy from now on; the series screen lists it."),
           name, file.path(study_layout()[["spec"]], "series", sub("/.*$", "", name)))
-}
-
-# The planner `p` with its study's copied series' page sets read again from
-# the study folder `dir` (tflspec::tfl_read_study_spec() reads them once,
-# with the study: study$series_styles), after a template is copied in, so
-# the study in memory sees a series copied later.  The rest of the study in
-# memory (edits not saved yet) stays as it is; a folder that does not read,
-# `p` as it is.
-.spec_series_reread <- function(p, dir) {
-  if (is.null(dir) || !inherits(p$spec$study, "tfl_study_spec")) return(p)
-  s <- tryCatch(.study_spec_read(dir), error = function(e) NULL)
-  if (!inherits(s, "tfl_study_spec")) return(p)
-  p$spec$study["series_styles"] <- list(s$series_styles %||% list())
-  p
 }
 
 # A parameter marked "key" (tflspec's tier: a default that stays on top of

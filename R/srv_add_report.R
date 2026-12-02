@@ -575,8 +575,8 @@
     if (isFALSE(msg)) return(FALSE)
     if (!is.null(msg)) {
       notify(msg, "message")
-      # (the study in memory sees the series' page sets: study$series_styles)
-      rv$p <- .spec_series_reread(rv$p, rv$study$path)
+      # (a series' styles are read from the study's copy when a page is
+      # looked up: tflspec's .style_def_page(), nothing to read again here)
       tpl_copies_ver(tpl_copies_ver() + 1L)
     }
     TRUE

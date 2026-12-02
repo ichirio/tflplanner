@@ -3,7 +3,7 @@
 # tflspec_v1 (canon 2026-11-24): a scalar R condition (lab_tox_shift's
 # record_where was the last one) and a level whose choices are another
 # param's values (orr_subgroup's responder).  Fictional; params only.
-template: params
+name: params
 label: Test params
 params:
   by:
