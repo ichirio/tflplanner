@@ -140,7 +140,8 @@ test_that("the sample's Study tab has keys and a setup code of its own", {
   s <- suppressMessages(create_sample_study(run = FALSE))
   st <- s$planner$ard$study
   expect_identical(st$value[st$key == "id"], "USUBJID")
-  expect_identical(st$value[st$key == "output"], "output/ard/ard.rds")
+  # (no `output` key: the ARD's place is fixed, tflspec#1027)
+  expect_false("output" %in% st$key)
   # an ARD function of its own, named by the `source` key, written in the study
   src <- st$value[st$key == "source"]
   expect_identical(src, "programs/ard/functions/ard_cv_geomean.R")

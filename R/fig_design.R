@@ -198,8 +198,7 @@ set_fig_design <- function(x, output_id, design) {
                   output = if (!is.na(pop)) list(data = list(population = pop)),
                   ard_source = src, size = .fig_size_of(x, output_id),
                   design = fig_design(x, output_id)),
-    shared = list(ard = if (!is.null(x$ard)) structure(x$ard, class = "tfl_ard_spec"),
-                  study_ard = .study_ard_rel(x$ard)),
+    shared = list(ard = if (!is.null(x$ard)) structure(x$ard, class = "tfl_ard_spec")),
     standards = list(ard_statistics = .std_ard_statistics(), ard_methods = .std_ard_methods()),
     layout = study_layout())
 }
@@ -570,8 +569,8 @@ preview_figure <- function(study, output_id,
 .fig_draw_key <- function(study, design, ard = NULL) {
   data_at <- file.info(list.files(file.path(study$path, "data"), recursive = TRUE,
                                   full.names = TRUE))$mtime
-  # (the study ARD's too: a figure may print a table's numbers)
-  ard_at <- file.info(.study_ard_file(study))$mtime
+  # (the reports' ARD files' too: a figure may print a table's numbers)
+  ard_at <- file.info(.report_ard_files(study))$mtime
   list(.fig_norm(unclass(design)), study$planner, data_at, ard_at, ard$print)
 }
 

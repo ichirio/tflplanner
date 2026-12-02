@@ -263,7 +263,7 @@ report_info <- function(x, output_id) {
 #' `table_data` takes a table's rows of the study ARD, `table_process`
 #' normalizes them (and shows where to rework them), `figure_plot` is the
 #' plot a figure starts with, `setup` the code every report of a new study
-#' runs first.  In a template, `{OUTPUT_ID}`, `{ARD}` (the study ARD),
+#' runs first.  In a template, `{OUTPUT_ID}`, `{ARD}` (the report's own ARD file),
 #' `{ARD_PROGRAM}` (the output's ARD program), `{PROGRAM}` and `{STUDY_ID}`
 #' stand for the report's.
 #'
@@ -284,13 +284,15 @@ code_templates <- function(name = NULL) {
   if (is.null(name)) out else out[name]
 }
 
-.fill_template <- function(name, x, output_id = NA, study_id = NA) {
+# (`ard`: the file `{ARD}` stands for, in place of the report's own ARD file:
+# a preview's ARD made in a folder of its own)
+.fill_template <- function(name, x, output_id = NA, study_id = NA, ard = NULL) {
   code <- code_templates(name)
   if (!length(code) || is.na(code)) return(NA_character_)
   lay <- study_layout()
   sub <- c(
     `{OUTPUT_ID}` = if (is.na(output_id)) "" else output_id,
-    `{ARD}` = .study_ard_rel(x$ard),
+    `{ARD}` = ard %||% if (is.na(output_id)) "" else .report_ard_rel(output_id),
     `{ARD_PROGRAM}` = if (is.na(output_id)) "" else
       file.path(lay[["programs_ard"]], .ard_prog_name(output_id)),
     `{PROGRAM}` = if (is.na(output_id)) "" else
@@ -546,7 +548,6 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     report_setup = function() .uses_page_setup(x),
     ard = structure(x$ard, class = "tfl_ard_spec"),
     ard_spec = function() .ard_spec_last(x$ard),
-    study_ard = .study_ard_rel(x$ard),
     codelists = function() .study_codelists(x),
     listings = function() tflspec::tfl_listing_spec(
       if (is.null(output_id)) x$lf else .lf_with_report_set(x, output_id), check = FALSE),

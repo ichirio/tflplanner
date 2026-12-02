@@ -366,7 +366,7 @@ test_that("a form keeps the spaces typed: quoted in the sheet, shown without", {
 test_that("the builder's header form: spaces typed are saved, quoted, and reach the program", {
   skip_on_cran()
   local_home()
-  p <- add_output(new_planner(), "T-DM", type = "table")
+  p <- with_sample_tokens(add_output(new_planner(), "T-DM", type = "table"))
   p <- set_sheet_rows(p, "col_header", "T-DM", data.frame(
     line = c("1", "1"), cols = c("row_label", ".values"), span = c(NA, "each"),
     text = c("Characteristic", "{col}")))
@@ -404,7 +404,7 @@ test_that("the builder's header form: spaces typed are saved, quoted, and reach 
 
 test_that("a grid's quoted title keeps its spaces through the save and the program", {
   local_home()
-  p <- add_output(new_planner(), "T1", type = "table")
+  p <- with_sample_tokens(add_output(new_planner(), "T1", type = "table"))
   p <- set_sheet_rows(p, "titles", "T1", data.frame(line = "1", left = "Table 1"))
   create_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
