@@ -60,10 +60,13 @@ test_that("a template report's card left out by its param is in the template car
   invisible(tryCatch(tfl_copy_templates(s$path, nm), error = function(e) NULL))
   p <- s$planner
   o <- tflspec::tfl_output("T-W-1", "table", label = "T-W-1",
-                           template = list(name = nm, args = list(population = "SAF", total = FALSE)))
+                           template = list(name = nm, args = list(population = "SAF", from = "ADAE", by = "TRT01A",
+                                                         hierarchy = c("AEBODSYS", "AEDECOD"),
+                                                         total = FALSE)))
   p <- .spec_add_output(p, o, label = "T-W-1")
   r <- .tpl_resolved(p, "T-W-1")
-  skip_if(is.null(attr(r, "conditions")), "this tflspec has no `when:` conditions")
+  expect_false(is.null(r))
+  expect_false(is.null(attr(r, "conditions")))
   d <- .tpl_conditions(p, "T-W-1", "content")
   expect_true("plan_total" %in% d$fn)
   i <- match("plan_total", d$fn)
