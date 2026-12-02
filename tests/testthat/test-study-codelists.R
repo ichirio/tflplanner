@@ -18,7 +18,8 @@ cl_home <- function(env = parent.frame()) {
 cl_trt <- "TRT01A: [{value: Placebo}, {value: Xanomeline Low Dose}, {value: Xanomeline High Dose}]"
 
 cl_planner <- function() {
-  p <- add_output(new_planner(), "DM")
+  # (the company's tokens the built-in page header says: with none it stops)
+  p <- with_sample_tokens(add_output(new_planner(), "DM"))
   p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
   p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL",
                                   where = "SAFFL == \"Y\"")
@@ -104,8 +105,12 @@ cl_unlabel <- function(x) {
   x
 }
 cl_unpage <- function(x) {
-  i <- grep("^  tokens = list\\($", x)
-  if (length(i)) x <- x[-(i[1L]:(i[1L] - 1L + which(x[-seq_len(i[1L] - 1L)] == "  ),")[1L]))]
+  # (its tokens = list(...) argument, on one line or several)
+  i <- grep("^  tokens = list\\(", x)[1L]
+  if (!is.na(i)) {
+    j <- if (grepl("),$", x[i])) i else i - 1L + which(x[-seq_len(i - 1L)] == "  ),")[1L]
+    x <- x[-(i:j)]
+  }
   x <- x[!grepl("^  rtf_section\\(header = ", x)]
   sub(", auto_section = TRUE", "", x, fixed = TRUE)
 }

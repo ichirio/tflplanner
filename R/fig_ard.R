@@ -126,7 +126,6 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
 # choose it)
 .fig_ard_lines <- function(x, output_id, design = NULL) {
   src <- .fig_ard_source(x, output_id)
-  path <- .path_lit(.study_ard_rel(x$ard))
   switch(src$kind,
     none = if (.fig_reads_ard(design, output_id)) c(
       "# the design reads an ARD (`ard`), but the figure has none",
@@ -135,12 +134,9 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
     own = , table = {
       prog <- file.path(study_layout()[["programs_ard"]], .ard_prog_name(src$id))
       id <- encodeString(src$id, quote = "\"")
-      c(if (src$kind == "own") "# this figure's ARD (its rows of the study ARD)"
-        else sprintf("# the ARD of %s (its rows of the study ARD)", src$id),
-        paste0("ard <- readRDS(", path, ") |>"),
-        sprintf("  filter(output_id == %s)", id),
-        sprintf("if (!nrow(ard)) stop(\"The study ARD has no rows for %s: run %s first.\")",
-                src$id, prog),
+      c(if (src$kind == "own") sprintf("# this figure's ARD (its own file, made by %s)", prog)
+        else sprintf("# the ARD of %s (its own file, made by %s)", src$id, prog),
+        sprintf("ard <- read_ard(%s)", id),
         "# (the definition it was made from: the report records it, #293)",
         sprintf("ard_built <- ard_fingerprint(%s)", id),
         "")
@@ -173,7 +169,7 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
 # of that ARD (#293): "ard:<id>" when the ARD is not made from its
 # definition now (not made, an error, another definition or study setup),
 # or the figure was made from another definition than the one now; "" for
-# the others.  Read from ard_status.csv and report_status.csv, the
+# the others.  Read from the ARDs' records and report_status.csv, the
 # fingerprint worked out once a table: for study_status() and the report
 # list's lighter state alike.
 #

@@ -263,7 +263,7 @@ report_info <- function(x, output_id) {
 #' `table_data` takes a table's rows of the study ARD, `table_process`
 #' normalizes them (and shows where to rework them), `figure_plot` is the
 #' plot a figure starts with, `setup` the code every report of a new study
-#' runs first.  In a template, `{OUTPUT_ID}`, `{ARD}` (the study ARD),
+#' runs first.  In a template, `{OUTPUT_ID}`, `{ARD}` (the report's own ARD file),
 #' `{ARD_PROGRAM}` (the output's ARD program), `{PROGRAM}` and `{STUDY_ID}`
 #' stand for the report's.
 #'
@@ -284,13 +284,15 @@ code_templates <- function(name = NULL) {
   if (is.null(name)) out else out[name]
 }
 
-.fill_template <- function(name, x, output_id = NA, study_id = NA) {
+# (`ard`: the file `{ARD}` stands for, in place of the report's own ARD file:
+# a preview's ARD made in a folder of its own)
+.fill_template <- function(name, x, output_id = NA, study_id = NA, ard = NULL) {
   code <- code_templates(name)
   if (!length(code) || is.na(code)) return(NA_character_)
   lay <- study_layout()
   sub <- c(
     `{OUTPUT_ID}` = if (is.na(output_id)) "" else output_id,
-    `{ARD}` = .study_ard_rel(x$ard),
+    `{ARD}` = ard %||% if (is.na(output_id)) "" else .report_ard_rel(output_id),
     `{ARD_PROGRAM}` = if (is.na(output_id)) "" else
       file.path(lay[["programs_ard"]], .ard_prog_name(output_id)),
     `{PROGRAM}` = if (is.na(output_id)) "" else
@@ -539,11 +541,9 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 # (.lf_with_report_set(); S5)
 .report_shared <- function(x, output_id = NULL) {
   list(
-    setup = x$setup,
-    report_setup = function() .uses_report_setup(x),
+    report_setup = function() .uses_page_setup(x),
     ard = structure(x$ard, class = "tfl_ard_spec"),
     ard_spec = function() .ard_spec_last(x$ard),
-    study_ard = .study_ard_rel(x$ard),
     codelists = function() .study_codelists(x),
     listings = function() tflspec::tfl_listing_spec(
       if (is.null(output_id)) x$lf else .lf_with_report_set(x, output_id), check = FALSE),
@@ -640,18 +640,8 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     return(.code_spec_cache$spec)
   }
   spec <- if (identical(.planner_body(x), x$spec$base)) x$spec
-  if (!is.null(spec)) {
-    # (the study's page text as its sheets' cells mean it: .page_sheet_text())
-    st <- spec$study
-    # (the page configurations -- the study's style sets -- and its tokens)
-    for (nm in names(st$styles)) {
-      st$styles[[nm]]$page <- .page_sheet_text(st$styles[[nm]]$page)
-    }
-    if (length(st$study$tokens)) {
-      st$study$tokens <- .page_sheet_text(list(tokens = st$study$tokens))$tokens
-    }
-    spec$study <- st
-  }
+  # (the study's page text as its sheets' cells mean it)
+  if (!is.null(spec)) spec$study <- .study_page_text(spec$study)
   .code_spec_cache$key <- x
   .code_spec_cache$spec <- spec
   spec
@@ -683,6 +673,22 @@ program_code <- function(x, output_id, date = Sys.Date()) {
   for (k in names(add)) o$page$tokens[[k]] <- add[[k]]
   o$page <- .page_sheet_text(o$page)
   list(output = o, study = spec$study)
+}
+
+# A study spec's page text as its sheets' cells mean it (.page_sheet_text()):
+# the page configurations -- the study's style sets; a set of no page set
+# keeps none --, the study's page over them, spec/defaults.yml
+# `page: defaults:`, and its tokens
+.study_page_text <- function(st) {
+  if (!inherits(st, "tfl_study_spec")) return(st)
+  for (nm in names(st$styles)) {
+    if (!is.null(st$styles[[nm]]$page)) st$styles[[nm]]$page <- .page_sheet_text(st$styles[[nm]]$page)
+  }
+  if (length(st$defaults$page)) st$defaults$page <- .page_sheet_text(st$defaults$page)
+  if (length(st$study$tokens)) {
+    st$study$tokens <- .page_sheet_text(list(tokens = st$study$tokens))$tokens
+  }
+  st
 }
 
 # The text of a page's lines and tokens as the sheets' cells mean it (the
@@ -752,14 +758,13 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 # preview of its data part sets first (the data templates read it)
 .report_id_line <- function(output_id) paste("report_id <-", .r_string(output_id))
 
-# programs/tfl/report_setup.R is always written, and every report program
-# sources it (it sources programs/study_setup.R).  The study's tokens,
-# header and footer are written once in it when the study has default rows
-# of them (COMPANY, STUDY_ID ...; a header every report has) or a font or
-# size for every report -- a new study does, and a report's program then
-# says only its own; one that has none writes each report's header in its
-# program, as before
-.uses_report_setup <- function(x) {
+# Every report program sources programs/study_setup.R, whose page section
+# says the study's tokens, header and footer once when the study has
+# default rows of them (COMPANY, STUDY_ID ...; a header every report has)
+# or a font or size for every report -- a new study does, and a report's
+# program then says only its own; one that has none writes each report's
+# header in its program, as before
+.uses_page_setup <- function(x) {
   # a study's spec: its defaults say some of it (tfl_report_setup_code())
   spec <- .code_spec(x)
   if (!is.null(spec$study)) {
@@ -775,51 +780,9 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     !is.na(study_page_value(x, "font_size_half_points"))
 }
 
-#' The study's setup of its report programs
-#'
-#' `programs/tfl/report_setup.R`, which every report program sources: the
-#' study's setup (`programs/study_setup.R`, see [study_setup_code()]), the
-#' reports' font and size (`options(rtfreporter.font = )`), the
-#' study's tokens (`options(rtfreporter.tokens = )`: the company, the
-#' analysis, the protocol ...), its running header and footer
-#' (`header_standard`, `footer_standard`), written once from the study's
-#' defaults, `spec/defaults.yml` ([tflspec::tfl_report_setup_code()]).  Each report program then says
-#' only its own tokens (`OUTPUT_LABEL`, `OUTPUT_TITLE` ...), and ends with
-#' `record_report()`, which records the report as made, with the
-#' fingerprint of the study setup, in `output/tfl/report_status.csv`.
-#'
-#' @param x A `tflplanner`.
-#' @param date The date stamped in the banner.
-#' @return The program, one element per line.
-#' @examples
-#' # a home in the temporary folder: used in this R session only, nothing
-#' # is written to your settings
-#' old <- options(tflplanner.home = NULL)
-#' setup_tflplanner(home = tempfile("tflplanner-home"))
-#' \donttest{
-#' s <- create_sample_study(run = FALSE)
-#' head(report_setup_code(s$planner), 6)
-#' }
-#' options(old)
-#' @export
-report_setup_code <- function(x, date = Sys.Date()) {
-  .with_study_code(.report_setup_code(x, date))
-}
-
-.report_setup_code <- function(x, date = Sys.Date()) {
-  # (the study's spec: its defaults; else the sheets' default rows)
-  spec <- .code_spec(x)
-  study <- if (!is.null(spec$study)) spec$study else
-    .spec_object_last(x, c(table_sheets(), report_sheets()),
-                      unique(c(.study_keys$table, .study_keys$report)))
-  ctx <- .setup_context_args()
-  tflspec::tfl_setup_program("report_setup", study = study, attached = ctx$attached,
-                             study_code = ctx$study_code, layout = study_layout(),
-                             date = date, generator = .setup_generator())
-}
-
 # What a report program records in output/tfl/report_status.csv (its
-# record_report(), written in report_setup.R by tflspec): tflplanner reads
+# record_report(), written in study_setup.R's page section by tflspec):
+# tflplanner reads
 # it -- a report made with another programs/study_setup.R than the one
 # there now is outdated; `empty` (a listing says it): whether the report
 # has no rows, which the official run notes

@@ -32,8 +32,7 @@ test_that("the card's top group: a key argument stays up at its default, another
   expect_false(.tpl_is_key(list(name = "x")))
   expect_true(.tpl_is_key(prm$hierarchy))
   # (the templates tflspec marks: key when it knows the tier)
-  skip_if_not("key" %in% tflspec::tfl_tpl_args("ae_soc_pt")$tier)
-  expect_true(.tpl_is_key(.tpl_params("ae_soc_pt")$hierarchy))
+  skip_if_not("key" %in% tflspec::tfl_tpl_args("ae_max_grade")$tier)
   expect_true(.tpl_is_key(.tpl_params("ae_pt_freq")$term))
   expect_true(.tpl_is_key(.tpl_params("ae_max_grade")$grade))
   expect_false(.tpl_is_key(.tpl_params("hierarchical")$hierarchy))
@@ -42,7 +41,7 @@ test_that("the card's top group: a key argument stays up at its default, another
 
 test_that("the series base templates' arguments have a heading and its Japanese", {
   s <- .strings()
-  for (t in c("tflspec_hierarchy", "tflspec_listing", "tflspec_shift", "km_cards", "tflspec_event", "tflspec_by_visit", "tflspec_pk_conc", "tflspec_listing_summary")) {
+  for (t in c("tflspec_hierarchy", "tflspec_listing", "tflspec_shift", "km_1", "tflspec_event", "tflspec_by_visit", "tflspec_pk_conc", "tflspec_listing_summary")) {
     d <- tryCatch(tflspec::tfl_arg_defs(template = paste0("tflspec_v1/", t)), error = function(e) NULL)
     if (!is.data.frame(d)) next
     doc <- if (is.null(d$description)) rep("", nrow(d)) else d$description

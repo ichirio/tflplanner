@@ -16,8 +16,9 @@ The ARD, or \code{NULL} when there is none yet.
 }
 \description{
 The rows a report's table reads: from the ARD taken in when the report
-row says \verb{ard_source = import:<file>}, else from the study ARD the ARD
-definition makes (\code{output/ard/ard.rds}).  The id columns are dropped,
+row says \verb{ard_source = import:<file>}, else from the report's ARD its
+ARD definition makes (its own file, \verb{output/ard/report/<id>.rds}).  The
+id columns are dropped,
 as \code{\link[tflspec:tfl_ard_for]{tflspec::tfl_ard_for()}} does.
 }
 \examples{
