@@ -174,7 +174,7 @@
     if (!identical(out, s)) {
       rv$study <- out
       rv$p <- rv$saved <- .study_spec_keys(out$planner)
-      rv$meta <- rv$saved_meta <- out$meta[.study_fields]
+      rv$meta <- rv$saved_meta <- out$meta[.study_fields()]
       rv$spec <- out$spec
       rv$status_ver <- rv$status_ver + 1L
       rv$ard_ver <- rv$ard_ver + 1L
@@ -232,7 +232,7 @@
     lv <- .adam_levels_drop_old(rv$p)
     if (!identical(lv$p, rv$p)) rv$p <- lv$p
     if (lv$notice) shiny::showNotification(t(.adam_levels_dropped_msg), type = "warning", duration = NULL)
-    rv$meta <- rv$saved_meta <- s$meta[.study_fields]
+    rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
     rv$want <- output_ids(s$planner)[1L]
     bump()
     rv$status_ver <- rv$status_ver + 1L
@@ -288,6 +288,16 @@
   spec_problems_ui <- function(sp, sfx = "") {
     pr <- sp$problems
     old <- isTRUE(sp$old_form)
+    # (study.yml's keys it does not take: the study open without them,
+    # .spec_said_keys(); saved, the file keeps them as they are)
+    if (!identical(sp$status, "invalid") && isTRUE(sp$keys)) {
+      return(shiny::tagList(
+        shiny::p(t("Some keys of the definition files are not keys the SPEC takes, so they were not read. The study is open without them. Change the files as each line below says, then read them again.")),
+        spec_problems_table(pr[pr$severity %in% "warning", , drop = FALSE]),
+        shiny::div(class = "d-flex flex-wrap gap-2",
+          .btn(paste0("spec_reload", sfx), t("Read the fixed files again"),
+               class = "btn-sm btn-primary"))))
+    }
     shiny::tagList(
       shiny::p(if (old) t("The definition files are of an older form of the SPEC, which this tflspec no longer reads. The study is open as it was last saved. Change the files as each line below says, then read them again. Until then the study cannot be saved.") else
         t("The definition files were changed outside tflplanner but could not be read. The study is open as it was last saved. Fix the files and read them again, or overwrite the files with the last save. Until then the study cannot be saved.")),
@@ -328,11 +338,12 @@
     if (identical(sp$status, "invalid")) {
       return(shiny::div(class = "alert alert-warning", spec_problems_ui(sp)))
     }
+    keys <- if (isTRUE(sp$keys)) shiny::div(class = "alert alert-warning", spec_problems_ui(sp))
     if (identical(sp$status, "adopted")) {
-      return(shiny::div(
+      return(shiny::tagList(keys, shiny::div(
         class = "alert alert-info py-2",
         shiny::div(t("The definition files were changed outside tflplanner; the changes were loaded.")),
-        spec_changes_ui(sp)))
+        spec_changes_ui(sp))))
     }
     if (identical(sp$status, "imported")) {
       return(shiny::div(
@@ -345,7 +356,7 @@
         shiny::div(class = "small",
                    sprintf(t("The files before the import are kept in %s."), sp$backup))))
     }
-    NULL
+    keys
   })
   # a draft left by a session that did not save: take it back, or drop it
   offer_draft <- function(s) {
@@ -370,7 +381,7 @@
       d <- m$study
     }
     if (is.null(d$planner$spec) && .same_planner(d$planner, s$planner) &&
-        identical(d$meta[.study_fields], s$meta[.study_fields])) {
+        identical(d$meta[.study_fields()], s$meta[.study_fields()])) {
       .drop_draft(s$meta$study_id)
       return(invisible())
     }
@@ -389,7 +400,7 @@
       rv$p <- .study_spec_keys(d$planner)
       # (a draft is the view, edited: the spec it was made from is the study's)
       if (is.null(rv$p$spec)) rv$p$spec <- rv$saved$spec
-      rv$meta <- d$meta[.study_fields]
+      rv$meta <- d$meta[.study_fields()]
       bump()
     }
     rv$draft <- NULL
@@ -414,7 +425,7 @@
     if (is.null(m)) return()
     s <- m[[which]]
     rv$p <- .study_spec_keys(s$planner)
-    rv$meta <- s$meta[.study_fields]
+    rv$meta <- s$meta[.study_fields()]
     rv$draft <- NULL
     bump()
   }
@@ -430,7 +441,7 @@
     mine <- current_study()
     base <- rv$study
     base$planner <- rv$saved
-    base$meta[.study_fields] <- rv$saved_meta
+    base$meta[.study_fields()] <- rv$saved_meta
     s <- tryCatch(reload_from_spec(id), tflplanner_spec_invalid = function(e) {
       rv$spec <- list(status = "invalid", problems = e$problems,
                       files = spec_status(id))
@@ -443,7 +454,7 @@
     if (is.null(s)) return()
     rv$study <- s
     rv$saved <- .study_spec_keys(s$planner)
-    rv$saved_meta <- s$meta[.study_fields]
+    rv$saved_meta <- s$meta[.study_fields()]
     rv$spec <- s$spec
     rv$status_ver <- rv$status_ver + 1L
     rv$ard_ver <- rv$ard_ver + 1L
@@ -457,7 +468,7 @@
         return()
       }
       rv$p <- .study_spec_keys(m$study$planner)
-      rv$meta <- m$study$meta[.study_fields]
+      rv$meta <- m$study$meta[.study_fields()]
     } else {
       rv$p <- rv$saved
       rv$meta <- rv$saved_meta
@@ -496,7 +507,7 @@
     held$p <- held$before <- NULL
     rv$study <- s
     rv$p <- rv$saved <- .study_spec_keys(s$planner)
-    rv$meta <- rv$saved_meta <- s$meta[.study_fields]
+    rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
     rv$spec <- s$spec
     rv$status_ver <- rv$status_ver + 1L
     rv$ard_ver <- rv$ard_ver + 1L
@@ -541,7 +552,7 @@
     unsaved <- isTRUE(dirty())
     rv$study <- w
     rv$saved <- .study_spec_keys(w$planner)
-    rv$saved_meta <- w$meta[.study_fields]
+    rv$saved_meta <- w$meta[.study_fields()]
     if (!unsaved) {
       rv$p <- rv$saved
       rv$meta <- rv$saved_meta
@@ -580,7 +591,7 @@
   current_study <- function() {
     s <- rv$study
     s$planner <- rv$p
-    s$meta[.study_fields] <- rv$meta
+    s$meta[.study_fields()] <- rv$meta
     s
   }
   do_save <- function() {
@@ -593,7 +604,7 @@
     # whatever others saved since
     base <- rv$study
     base$planner <- rv$saved
-    base$meta[.study_fields] <- rv$saved_meta
+    base$meta[.study_fields()] <- rv$saved_meta
     mine <- rv$p
     s <- tryCatch(save_study(current_study(), base = base, fill_widths = TRUE),
                   tflplanner_spec_changed = function(e) {
@@ -633,7 +644,7 @@
     if (merged || !.same_planner(.study_spec_keys(mine), s$planner)) bump()
     if (merged) notify(t("Changes others saved meanwhile were merged in."))
     rv$study$planner_saved <- NULL
-    rv$meta <- rv$saved_meta <- s$meta[.study_fields]
+    rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
     rv$status_ver <- rv$status_ver + 1L
     rv$studies_ver <- rv$studies_ver + 1L
     n <- sum(s$files$status %in% c("written", "rewritten"))
@@ -1445,33 +1456,38 @@
     }
     rv$ver
     m <- shiny::isolate(rv$meta)
-    r <- shiny::isolate(rv$p$study[["rounding"]])
+    r <- .forced_rounding(shiny::isolate(rv$p))
     v <- function(x) if (is.na(x)) "" else x
     shiny::tagList(
       shiny::p(shiny::strong(m$study_id), shiny::br(),
                shiny::span(class = "small text-muted", rv$study$path)),
       .study_section("study", t("The study"), open = TRUE,
-      shiny::textInput(updateOn = "blur", "m_title", with_token(t("Title"), "STUDY_TITLE"), v(m$title), width = "100%"),
+      shiny::textInput(updateOn = "blur", "m_title", with_token(t("Title"), .study_field_token("title")), v(m$title), width = "100%"),
       shiny::div(class = "d-flex flex-wrap gap-2",
                  shiny::textInput(updateOn = "blur", "m_short_title", with_token(with_tip(
                    t("Short title"),
-                   t("The title for a header or footer.")), "STUDY_SHORT_TITLE"),
+                   t("The title for a header or footer.")), .study_field_token("short_title")),
                    v(m$short_title)),
                  shiny::div(class = "shiny-input-container",
                    shiny::tags$label(class = "control-label",
-                                     with_token(with_tip(t("Study ID"), t("The study's number: the folder's name and the header's. Set when the study is made; it cannot be changed here.")), "STUDY_ID")),
+                                     with_token(with_tip(t("Study ID"), t("The study's number: the folder's name and the header's. Set when the study is made; it cannot be changed here.")), .study_field_token("study_id"))),
                    shiny::tags$input(type = "text", class = "form-control",
                                      value = m$study_id, readonly = NA))),
       shiny::div(class = "d-flex gap-2",
-                 shiny::textInput(updateOn = "blur", "m_compound", with_token(t("Compound"), "STUDY_COMPOUND"), v(m$compound)),
-                 shiny::textInput(updateOn = "blur", "m_phase", with_token(t("Phase"), "STUDY_PHASE"), v(m$phase))),
-      shiny::textAreaInput(updateOn = "blur", "m_description", with_token(t("Description"), "STUDY_DESCRIPTION"),
+                 shiny::textInput(updateOn = "blur", "m_compound", with_token(t("Compound"), .study_field_token("compound")), v(m$compound)),
+                 shiny::textInput(updateOn = "blur", "m_phase", with_token(t("Phase"), .study_field_token("phase")), v(m$phase))),
+      shiny::textAreaInput(updateOn = "blur", "m_description", with_token(t("Description"), .study_field_token("description")),
                            v(m$description), width = "100%")),
       .study_section("every", t("Every report"), open = TRUE,
+      # (the study's rounding, forced on every report: options.yml
+      # `rounding:`, canon 1.33 -- the builder's plan_digits() card shows it
+      # locked)
       shiny::selectInput(
-        "rounding", t("Rounding"),
+        "rounding",
+        with_tip(t("Rounding"),
+                 t("The study's rounding, forced on every report and its ARD (spec/options.yml rounding:): a report's own rounding is not used. Blank: none forced, options(rtfreporter.rounding).")),
         stats::setNames(c("", "r", "sas"),
-                        t(c("As options(rtfreporter.rounding)",
+                        t(c("None forced: options(rtfreporter.rounding)",
                             "r (half to even)", "sas (half away from zero)"))),
         selected = v(r)),
       # (chosen from ADSL's variables, or typed: written when chosen, not
@@ -1493,9 +1509,8 @@
         shiny::textInput(updateOn = "blur", "tok_ANALYSIS_TYPE", with_token(t("Analysis"), "ANALYSIS_TYPE"),
                          v(study_token(rv$p, "ANALYSIS_TYPE")),
                          placeholder = "Final Analysis")),
-      .study_id_token_note(rv$p, m$study_id, t),
       shiny::h6(with_tip(t("Every report's font"),
-                         t("The font and size every report is written in, set once here (the page sheet's study row; programs/tfl/report_setup.R says them as options()). Blank: rtfreporter's, Courier New 9 pt. The company standards give a new study theirs."))),
+                         t("The font and size every report is written in, set once here (the page sheet's study row; programs/study_setup.R says them as options()). Blank: rtfreporter's, Courier New 9 pt. The company standards give a new study theirs."))),
       shiny::div(class = "d-flex flex-wrap gap-2",
         shiny::textInput(updateOn = "blur", "pg_font",
                          with_tip(t("Font"), t("A font for every script: Courier New. A font per script is written like this: latin = Times New Roman | east_asian = MS Mincho. Use it when the texts are in Japanese, and set the Font language field to east_asian = ja. Without it, the Japanese text is printed in a font Word chooses.")),
@@ -1590,18 +1605,6 @@
       }
     }, ignoreInit = TRUE)
   })
-  # a field a header, footer, title or footnote says ({STUDY_TITLE} ...) has
-  # its token row with the field's value, as the field changes
-  shiny::observe({
-    shiny::req(has_study())
-    p <- rv$p
-    p2 <- .meta_tokens(p, rv$meta)
-    if (!identical(p2, p)) rv$p <- p2
-  })
-  shiny::observeEvent(input$tok_study_id_use, {
-    rv$p <- set_study_token(rv$p, "STUDY_ID", rv$study$meta$study_id)
-    rv$ver <- rv$ver + 1L
-  })
   shiny::observeEvent(input$pg_font, {
     v <- trimws(input$pg_font)
     now <- study_page_value(rv$p, "font")
@@ -1626,11 +1629,17 @@
       rv$p <- set_study_page_value(rv$p, "font_size_half_points", hp)
     }
   }, ignoreInit = TRUE)
+  # the study's rounding: options.yml's `rounding:` (a study with no spec
+  # yet: its study sheet's key, which the bridge writes there)
   shiny::observeEvent(input$rounding, {
     v <- if (nzchar(input$rounding)) input$rounding else NA_character_
-    if (!identical(unname(rv$p$study[["rounding"]]), v)) {
+    if (identical(.forced_rounding(rv$p), v)) return()
+    if (is.null(rv$p$spec)) {
       rv$p$study[["rounding"]] <- v
+      return()
     }
+    p2 <- guarded(.spec_set_rounding(rv$p, v))
+    if (!is.null(p2)) rv$p <- p2
   }, ignoreInit = TRUE)
   # the treatment variable: study.yml's settings: treatment: (blank: none)
   shiny::observeEvent(input$study_treatment, {
@@ -1747,7 +1756,7 @@
     if (is.null(s)) return()
     rv$study <- s
     rv$p <- rv$saved <- .study_spec_keys(s$planner)
-    rv$meta <- rv$saved_meta <- s$meta[.study_fields]
+    rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
     backup <- sub(paste0("^", s$path, "/"), "", s$backup)
     rv$spec <- list(status = "imported", parts = parts, outputs = s$spec$outputs,
                     from = im$names, backup = backup)

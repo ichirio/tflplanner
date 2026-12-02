@@ -19,7 +19,25 @@ test_that("the programs from the spec's items are the sheets' programs", {
   for (id in c("T-14-1-1", "T-14-2-1", "T-14-2-2", "L-16-2-7", "F-14-2-1")) {
     expect_identical(program_code(p, id, date = d), program_code(sheets, id, date = d))
   }
-  expect_identical(report_setup_code(p, date = d), report_setup_code(sheets, date = d))
+  # (the study's setup's page section: the same, but the study's fields:
+  # their STUDY_* tokens are study.yml's, which a planner of sheets alone
+  # has not)
+  ss <- function(x) {
+    i <- .study_setup_inputs(x)
+    code <- study_setup_code(list(study_id = "X"), date = d, study = i$study, ard = i$ard,
+                             setup = i$setup)
+    code[seq(grep("^# ==== page:", code), length(code))]
+  }
+  sp <- ss(p)
+  fld <- grep("^    STUDY_[A-Z_]+ = ", sp)
+  # (the fields the sample gives: not every field has a value)
+  expect_true(length(fld) > 0L)
+  expect_true(all(sub("^    (STUDY_[A-Z_]+) = .*$", "\\1", sp[fld]) %in% .study_field_tokens()))
+  # (the options() call that holds only them)
+  o <- grep("^options\\($", sp)
+  expect_length(o, 1L)
+  end <- o + match(")", sp[-seq_len(o)])
+  expect_identical(sp[-seq(o, end)], ss(sheets))
 })
 
 test_that("a table's program writes what only its file holds", {

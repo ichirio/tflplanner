@@ -59,7 +59,8 @@ stopped) -- and when it \code{finished}.
 -- which makes a batch folder \verb{runs/<date>_<time>_<what>/} with each
 program's log, what the run made, the R and package versions
 (\code{session_info.txt}, and the study's \code{renv.lock} when it has one), with
-\code{code = TRUE} the programs and definition workbooks it ran, and with
+the study's programs and definition files copied in (the folder is the
+code: \code{code} is accepted and does nothing), and with
 \code{data = TRUE} the data files its programs read.  \code{list_batches()} lists
 a study's batch folders.
 }

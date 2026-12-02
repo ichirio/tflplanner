@@ -537,9 +537,7 @@ test_that("a template that takes the set as an argument: every write of the repo
   # forest_hr (a figure: its set on its data) and tflspec_v1/tflspec_hierarchy
   # (a table: its set in common:), each with a shown `population`
   tpls <- c(`F-H5-1` = "forest_hr", `T-H5-2` = "tflspec_v1/tflspec_hierarchy")
-  if ("tfl_copy_templates" %in% getNamespaceExports("tflspec")) {
-    invisible(tryCatch(tflspec::tfl_copy_templates(s$path, tpls[["T-H5-2"]]), error = function(e) NULL))
-  }
+  invisible(tryCatch(tfl_copy_templates(s$path, tpls[["T-H5-2"]]), error = function(e) NULL))
   tpls <- tpls[vapply(tpls, function(nm) .tpl_pop_is_arg(.tpl_params(nm)), NA)]
   skip_if(!length(tpls), "this tflspec has no template that takes the set as an argument")
   set_of <- function(p, id) .o_population(p$spec$outputs[[id]])

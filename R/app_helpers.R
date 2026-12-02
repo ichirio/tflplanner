@@ -63,7 +63,7 @@ $(document).on('shiny:value shiny:error', function(e) {
 "
 
 # Update preview's (i): what it does, and what it does not (#428)
-.preview_tip <- "Makes this report's ARD in an R of its own, only when it is needed. The study's ARD (output/ard/ard.rds) is not changed."
+.preview_tip <- "Makes this report's ARD in an R of its own, only when it is needed. The saved ARD files are not changed."
 
 .dt_adjust_js <- "
 (function() {
@@ -341,7 +341,7 @@ $(document).on('click', '#save', function() {
 });
 "
 
-# A dialog shown over another (the code lists', then its copy) takes the page's
+# A dialog shown over another takes the page's
 # locked scroll as the page's own and puts it back on closing: the page would
 # never scroll again.  When the last dialog has gone, the lock goes.
 .modal_scroll_js <- "
