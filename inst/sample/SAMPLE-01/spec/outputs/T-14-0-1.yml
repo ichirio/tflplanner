@@ -51,13 +51,13 @@ content:
           text: Value
   - plan_paginate_rows:
       max_rows: 24
+tokens:
+  OUTPUT_TITLE: Study Information
+  OUTPUT_POPULATION: All Subjects
 page:
   footer:
     '1':
       left: 'The dictionary versions are the study''s (data management plan); the
         dates are those of ADSL (the data cut-off: DCUTDT).'
-  tokens:
-    OUTPUT_TITLE: Study Information
-    OUTPUT_POPULATION: All Subjects
 note: 'Study information: one row a fact, its value text'
 

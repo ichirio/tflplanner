@@ -64,6 +64,10 @@ content:
         CHG: Change from baseline at week 24 (mmHg)
   - plan_paginate_rows:
       max_rows: 24
+tokens:
+  OUTPUT_TITLE: 'Systolic Blood Pressure (mmHg): Mean Change from Baseline at Week
+    24 (Cycle 9 Day 1) (95% CI)'
+  OUTPUT_POPULATION: Safety Analysis Set
 page:
   footer:
     '1':
@@ -72,9 +76,5 @@ page:
     '2':
       left: Systolic blood pressure on day 1 of each 21-day cycle; week 24 is cycle
         9 day 1.
-  tokens:
-    OUTPUT_TITLE: 'Systolic Blood Pressure (mmHg): Mean Change from Baseline at Week
-      24 (Cycle 9 Day 1) (95% CI)'
-    OUTPUT_POPULATION: Safety Analysis Set
 note: 'SYSBP change at Week 24: mean (95% CI), p-value'
 

@@ -449,12 +449,16 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 .report_program <- function(x, output_id, date = Sys.Date(), part = "program",
                             todo = TRUE) {
   ctx <- .live_context_args()
+  v <- .report_values(x, output_id)
+  # (the report's set and section from the report list, a YAML report's
+  # only: tflspec's `tokens =`)
+  tk <- if (inherits(v$output, "tfl_output")) .code_output(x, output_id)$tokens
   tflspec::tfl_report_program(
-    .report_values(x, output_id), study = .code_spec(x)$study,
+    v, study = .code_spec(x)$study,
     shared = .report_shared(x, output_id), standards = .report_standards(),
     attached = ctx$attached, study_code = ctx$study_code,
     series_dir = .program_series_dirs(), layout = study_layout(), date = date,
-    generator = .setup_generator(), part = part, todo = todo)
+    generator = .setup_generator(), part = part, todo = todo, tokens = tk)
 }
 
 # The code context in force now, as tflspec's makers take it: the packages
@@ -648,16 +652,17 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 }
 
 # A report as its file says it, with the study's spec: list(output,
-# study); NULL when the planner's spec has no such report.  The report's
-# analysis set and section are its tokens {OUTPUT_POPULATION} and
-# {OUTPUT_SECTION} when no layer of its page says them (as
-# .with_population_tokens() gives the sheets): its own, not written.
+# study, tokens); NULL when the planner's spec has no such report.
+# `tokens`: the report's analysis set and section (the report list's) as
+# {OUTPUT_POPULATION} and {OUTPUT_SECTION} when no layer's `tokens:` says
+# them -- tflplanner's, passed by tflspec's `tokens =`, never written into
+# the report (impl plan 16.2; the sheets: .with_population_tokens())
 .code_output <- function(x, output_id) {
   spec <- .code_spec(x)
   o <- spec$outputs[[output_id]]
   if (is.null(o) || is.null(spec$study)) return(NULL)
-  said <- union(names(o$page$tokens),
-                names(tryCatch(tflspec::tfl_resolve_output(o, spec$study)$page$tokens,
+  said <- union(names(o$tokens),
+                names(tryCatch(tflspec::tfl_resolve_output(o, spec$study)$tokens,
                                error = function(e) NULL)))
   i <- match(output_id, x$outputs$output_id)
   add <- list()
@@ -670,9 +675,10 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     sec <- if (!is.null(x$outputs$section)) x$outputs$section[i] else NA_character_
     if (!.is_blank(sec) && !"OUTPUT_SECTION" %in% said) add$OUTPUT_SECTION <- sec
   }
-  for (k in names(add)) o$page$tokens[[k]] <- add[[k]]
   o$page <- .page_sheet_text(o$page)
-  list(output = o, study = spec$study)
+  if (length(o$tokens)) o$tokens <- .page_sheet_text(list(tokens = o$tokens))$tokens
+  if (length(add)) add <- .page_sheet_text(list(tokens = add))$tokens
+  list(output = o, study = spec$study, tokens = if (length(add)) add)
 }
 
 # A study spec's page text as its sheets' cells mean it (.page_sheet_text()):

@@ -308,6 +308,8 @@
   }
   o <- sp$outputs[[target]]
   out <- list(own = .pgs_flat_page(o$page %||% list(), FALSE))
+  # (the report's tokens: its top-level `tokens:`, canon 12-01)
+  if (length(o$tokens)) out$own$tokens <- o$tokens
   nm <- .pgs_style_of(sp, target)
   cfg <- .pgs_cfg_page(st, nm, .pgs_series_of(o))
   # (the study's page over the set, with the study's tokens: the study's
@@ -549,7 +551,12 @@
   if (!is.na(target) && !.is_pattern_id(target)) {
     o <- sp$outputs[[target]]
     if (is.null(o)) stop("The spec has no report ", target, ".", call. = FALSE)
+    # (its tokens are its top-level `tokens:`, not its page's, canon 12-01)
+    tk <- page$tokens
+    page$tokens <- NULL
+    if (!length(page)) page <- NULL
     o["page"] <- list(.pgs_unflat_page(page, FALSE))
+    o["tokens"] <- list(if (length(tk)) tk)
     return(.spec_set_output(p, target, o, page_only = TRUE))
   }
   st <- sp$study

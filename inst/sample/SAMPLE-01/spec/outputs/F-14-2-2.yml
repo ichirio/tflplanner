@@ -47,13 +47,13 @@ content: !r |-
     plot_layout(heights = c(1, tfl_num("risk_height", "km")))
   tfl_check(plot)
   content <- plot
+tokens:
+  OUTPUT_TITLE: Kaplan-Meier Plot of Time to First Treatment-Emergent Skin Disorder
+  OUTPUT_POPULATION: Safety Analysis Set
 page:
   footer:
     '1':
       left: x = censored.  The number at risk is that of Table 14.2.2.
-  tokens:
-    OUTPUT_TITLE: Kaplan-Meier Plot of Time to First Treatment-Emergent Skin Disorder
-    OUTPUT_POPULATION: Safety Analysis Set
   rtf_page:
     orientation: landscape
   report:

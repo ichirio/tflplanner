@@ -67,14 +67,14 @@ content:
       'y': 0.15
       hjust: 1.02
       vjust: -0.6
+tokens:
+  OUTPUT_TITLE: Kaplan-Meier Curves of Time to First Treatment-Emergent Skin Disorder
+  OUTPUT_POPULATION: Safety Analysis Set
 page:
   footer:
     '1':
       left: 'x = censored.  Dashed line: the median (probability 0.5).  The medians
         are those of Table 14.2.2; the hazard ratios (Cox model) are in its ARD.'
-  tokens:
-    OUTPUT_TITLE: Kaplan-Meier Curves of Time to First Treatment-Emergent Skin Disorder
-    OUTPUT_POPULATION: Safety Analysis Set
   rtf_page:
     orientation: landscape
   report:

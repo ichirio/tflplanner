@@ -57,17 +57,17 @@ test_that("a table's program writes what only its file holds", {
                         fixed = TRUE)))
 })
 
-test_that("a report's analysis set is its token when its page says none", {
+test_that("a report's analysis set is its token when its tokens: say none", {
   skip_on_cran()
   s <- yaml_sample()
   id <- "T-14-1-1"
   o <- s$planner$spec$outputs[[id]]
-  o$page$tokens$OUTPUT_POPULATION <- NULL
+  o$tokens$OUTPUT_POPULATION <- NULL
   p <- .spec_set_output(s$planner, id, o)
   code <- program_code(p, id)
   expect_true(any(grepl("OUTPUT_POPULATION = \"Safety Analysis Set\"", code, fixed = TRUE)))
   # (not written into the report)
-  expect_null(p$spec$outputs[[id]]$page$tokens$OUTPUT_POPULATION)
+  expect_null(p$spec$outputs[[id]]$tokens$OUTPUT_POPULATION)
 })
 
 test_that("a view with edits not yet in the spec is written from the sheets", {

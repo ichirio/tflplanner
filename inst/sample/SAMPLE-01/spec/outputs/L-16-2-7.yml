@@ -63,10 +63,10 @@ content:
       type: multiline
   - plan_paginate_rows:
       max_rows: 22
+tokens:
+  OUTPUT_TITLE: Severe Treatment-Emergent Adverse Events
+  OUTPUT_POPULATION: Safety Analysis Set
 page:
-  tokens:
-    OUTPUT_TITLE: Severe Treatment-Emergent Adverse Events
-    OUTPUT_POPULATION: Safety Analysis Set
   rtf_page:
     orientation: landscape
 

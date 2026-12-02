@@ -509,7 +509,8 @@ $(document).on('shiny:value', function(e) {
     v <- if (own_row) rows$value[r] else if (identical(k, "OUTPUT_SECTION") && !.is_blank(sec)) sec else
       NA_character_
     own <- !is.na(v)
-    d <- dflt[[k]] %||% ""
+    # (a token tflspec does not make, as {OUTPUT_SECTION}: none)
+    d <- if (k %in% names(dflt)) dflt[[k]] else ""
     shiny::div(
       class = "pg-field",
       shiny::tags$label(shiny::code(paste0("{", k, "}")), " ", label),
