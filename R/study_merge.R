@@ -4,8 +4,8 @@
 # The parts a study is saved in, each merged on its own.
 .study_parts <- function(s) {
   p <- s$planner
-  c(stats::setNames(lapply(.study_fields, function(k) s$meta[[k]]),
-                    paste0("meta:", .study_fields)),
+  c(stats::setNames(lapply(.study_fields(), function(k) s$meta[[k]]),
+                    paste0("meta:", .study_fields())),
     list(`study keys` = p$study, setup = p$setup,
          `report list` = p$outputs),
     stats::setNames(p$sheets, paste0("sheet:", names(p$sheets))),

@@ -163,7 +163,7 @@
       problems <- rbind(problems, .spec_problems(
         .study_file, sprintf("The study ID is %s, not %s.", m$study_id, s$meta$study_id)))
     } else {
-      meta <- m[.study_fields]
+      meta <- m[.study_fields()]
     }
   }
   s$planner <- p
@@ -995,7 +995,7 @@ restore_spec_backup <- function(study, backup, parts = NULL,
   # the study's own fields' lines in place of its)
   inc <- .study_yml_lines(from)
   own <- .study_yml_lines(to)
-  for (k in c(.study_fields, "created", "updated", "tflplanner")) {
+  for (k in c(.study_fields(), "created", "updated", "tflplanner")) {
     r <- .yml_key_range(own, k)
     inc <- if (length(r)) .yml_replace(inc, .yml_key_range(inc, k), own[r]) else
       .yml_set_key(inc, k, NULL)

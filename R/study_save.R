@@ -75,7 +75,8 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
                        spec = c("check", "overwrite"), fill_widths = FALSE) {
   spec <- match.arg(spec)
   if (!is.null(base)) study <- .merge_saved(study, base, home)
-  p <- .meta_tokens(.study_spec_keys(study$planner), study$meta)
+  # (a study made before: its copies of the study's fields as tokens go)
+  p <- .study_field_tokens_out(.study_spec_keys(study$planner))
   study$planner <- p
   root <- study$path
   # its programs as its setup has it (its folders' variables, its packages)
@@ -121,7 +122,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   snap <- .save_snapshot(root)
   done <- FALSE
   on.exit(if (!done) .save_rollback(root, snap), add = TRUE)
-  meta <- study$meta[.study_fields]
+  meta <- study$meta[.study_fields()]
   old_meta <- tryCatch(.read_meta(root), error = function(e) list())
   meta$created <- old_meta$created %||% format(Sys.Date())
   # the YAML spec: each file written only when its text changed
@@ -174,7 +175,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   files <- rbind(files, setup_files,
                  .save_study_helpers(root),
                  .save_batch_programs(p, root))
-  study$meta <- .read_meta(root)[.study_fields]
+  study$meta <- .read_meta(root)[.study_fields()]
   # (the programs' checksums by their inputs, for the next session's first
   # save: R/program_hashes.R)
   .code_hash_flush()
