@@ -33,8 +33,7 @@ add_dirty_open <- function(session, id) {
   session$elapse(1000)
 }
 # the verbs of the report's own content (its SPEC file's items), and of
-# its content as the program has it (the study's defaults under it:
-# plan_digits()' rounding is the study's)
+# its content as the program has it (the study's defaults under it)
 own_fns <- function(p, id) .content_fns(.spec_output(p, id)$content)
 item_fns <- function(p, id) vapply(builder_items(p, id), function(it) it$fn, "")
 
@@ -57,13 +56,16 @@ test_that("adding a card with no argument is an unsaved change; Discard takes it
     for (fn in addable) {
       session$setInputs(b_add_pick = fn)
       session$elapse(1000)
-      expect_true(fn %in% item_fns(rv$p, "T-AD"), info = fn)
+      # (in the report's SPEC; the first one added is the edit that ends the
+      # form's first drawing held as no change, #417 -- its cards read from
+      # the sheets till the save)
+      expect_true(fn %in% own_fns(rv$p, "T-AD"), info = fn)
       expect_true(dirty(), info = fn)
       expect_match(output$save_state$html, "Unsaved changes", fixed = TRUE, info = fn)
       session$setInputs(discard_ok = fn)
       session$elapse(1000)
       expect_false(dirty(), info = fn)
-      expect_false(fn %in% item_fns(rv$p, "T-AD"), info = fn)
+      expect_false(fn %in% own_fns(rv$p, "T-AD"), info = fn)
       expect_null(.builder_item_at(session$userData$bform$items, fn), label = fn)
     }
   })
@@ -117,4 +119,46 @@ test_that("an added empty card: Remove then Undo; Save writes it, there when ope
     expect_false(is.null(cf))
     expect_true(isTRUE(cf$present))
   })
+})
+
+test_that("a report's content merged item by item: a card only the SPEC has is kept (#827)", {
+  it <- function(fn, ...) tflspec::tfl_item(fn, list(...))
+  was <- list(it("table_plan", cols = "TRT01A"), it("plan_cells"))
+  # the edit changes table_plan and adds plan_levels; the spec has an empty
+  # plan_filter() and its own plan_cells argument
+  now <- list(it("table_plan", cols = "ARM"), it("plan_cells"), it("plan_levels"))
+  spec <- list(it("table_plan", cols = "TRT01A"), it("plan_filter"), it("plan_cells", na = "-"))
+  m <- .merge3(spec, was, now)
+  expect_identical(vapply(m, function(i) i$fn, ""),
+                   c("table_plan", "plan_filter", "plan_cells", "plan_levels"))
+  expect_identical(m[[1L]]$args$cols, "ARM")
+  expect_identical(m[[3L]]$args$na, "-")
+  # an item the edit takes away goes; one the spec took away stays away
+  expect_identical(vapply(.merge3(spec, was, list(it("table_plan", cols = "ARM"))),
+                          function(i) i$fn, ""), c("table_plan", "plan_filter"))
+  expect_identical(vapply(.merge3(list(it("table_plan", cols = "TRT01A")), was,
+                                  list(it("table_plan", cols = "ARM"), it("plan_cells"))),
+                          function(i) i$fn, ""), "table_plan")
+  # the same verbs in the same order: as before, item by item
+  expect_identical(.merge3(was, was, now), now)
+  expect_identical(.merge3(list(it("table_plan", cols = "TRT01A"), it("plan_cells", na = "-")),
+                           was, list(it("table_plan", cols = "ARM"), it("plan_cells")))[[2L]]$args$na,
+                   "-")
+})
+
+test_that("an empty card added stays when the report's sheets are edited after it (#827)", {
+  skip_on_cran()
+  local_home()
+  p <- add_standard_defaults(add_output(new_planner(), "T-AD", type = "table"), "BS")
+  p <- .spec_ensure(set_sheet_rows(p, "tables", "T-AD",
+                                   data.frame(cols = "TRT01A", rows = "group = variable")))
+  for (fn in c("plan_filter", "plan_digits", "plan_hide")) {
+    q <- .builder_item_write(p, "T-AD", fn, list())
+    # (one column of the report's row changed, as a grid's edit does)
+    tb <- sheet_rows(q, "tables", "T-AD")
+    tb$cols <- "ARM"
+    q <- set_sheet_rows(q, "tables", "T-AD", tb)
+    q <- .spec_sync(q, q$spec$meta)
+    expect_true(fn %in% .content_fns(q$spec$outputs[["T-AD"]]$content), info = fn)
+  }
 })
