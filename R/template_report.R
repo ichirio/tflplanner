@@ -149,16 +149,30 @@
 }
 
 # A series template copied into the study before a report uses it
-# (tflspec::tfl_copy_templates(); a copy the study has is left as it is):
+# (tfl_copy_templates(); a copy the study has is left as it is):
 # the message saying so, NULL when it was there already or the template
 # is of no series.  tflspec's error as it is.
 .tpl_copy_into_study <- function(dir, name, t = identity) {
   if (is.null(dir) || !is.character(name) || !grepl("^[^/]+/[^/]+$", name)) return(NULL)
-  d <- tflspec::tfl_copy_templates(dir, name)
+  d <- tfl_copy_templates(dir, name)
   new <- d[d$status == "copied", , drop = FALSE]
   if (!nrow(new)) return(NULL)
   sprintf(t("Copied the template %s into this study (%s): the study reads its own copy from now on; the series screen lists it."),
           name, file.path(study_layout()[["spec"]], "series", sub("/.*$", "", name)))
+}
+
+# The planner `p` with its study's copied series' page sets read again from
+# the study folder `dir` (tflspec::tfl_read_study_spec() reads them once,
+# with the study: study$series_styles), after a template is copied in, so
+# the study in memory sees a series copied later.  The rest of the study in
+# memory (edits not saved yet) stays as it is; a folder that does not read,
+# `p` as it is.
+.spec_series_reread <- function(p, dir) {
+  if (is.null(dir) || !inherits(p$spec$study, "tfl_study_spec")) return(p)
+  s <- tryCatch(.study_spec_read(dir), error = function(e) NULL)
+  if (!inherits(s, "tfl_study_spec")) return(p)
+  p$spec$study["series_styles"] <- list(s$series_styles %||% list())
+  p
 }
 
 # A parameter marked "key" (tflspec's tier: a default that stays on top of

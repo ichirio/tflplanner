@@ -545,7 +545,7 @@ app_ui <- function(lang = "en") {
           shiny::radioButtons(
             "ard_scope", NULL,
             stats::setNames(c("report", "setup", "autoexec"),
-                            c(t("This output's program"), "ard_setup.R",
+                            c(t("This output's program"), "study_setup.R",
                               "autoexec_ard.R")),
             inline = TRUE),
           shiny::uiOutput("ard_prog_state"),
@@ -836,7 +836,7 @@ app_ui <- function(lang = "en") {
           shiny::uiOutput("study_detail"),
           shiny::conditionalPanel(
             "output.shows_open == 'yes'",
-            .study_section("keys", with_tip(paste0(t("Keys and setup code"), " (study)"), t("The subject key (id), where the study ARD goes (output) and the R files of the study's own analysis functions (source). (source is added when a function is made in Own ARD functions.)")),
+            .study_section("keys", with_tip(paste0(t("Keys and setup code"), " (study)"), t("The subject key (id) and the R files of the study's own analysis functions (source). (source is added when a function is made in Own ARD functions.)")),
               rhandsontable::rHandsontableOutput("hot_ard_study"),
               shiny::textAreaInput(updateOn = "blur",
                 "setup",

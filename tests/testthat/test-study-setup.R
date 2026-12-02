@@ -2,7 +2,8 @@
 # (the company's, copied), programs/study_setup.R (generated on every save;
 # it runs the other two, the company's first and the user's last, once per
 # program) and programs/study_user.R (the user's) -- and study_setup.R
-# sourced by ard_setup.R, report_setup.R and fig_setup.R.  A study made
+# sourced by every ARD and report program and by fig_setup.R (tflspec#1038:
+# its sections common, ARD and page).  A study made
 # before has one study_setup.R of three marked parts: its first save splits
 # it.
 
@@ -79,7 +80,8 @@ test_that("a new study gets its three setup files; study_setup.R is generated", 
   expect_true(all(grepl("^#|^$", readLines(user_file(s)))))
   # the generated one: a banner, its checksum, the layout and the study
   txt <- readLines(f)
-  expect_false(any(grepl("^# ==== ", txt)))
+  # (no part markers of before; its sections' heads are tflspec#1038's)
+  expect_false(any(grepl("^# ==== (tflplanner|your study)", txt)))
   expect_true(any(grepl("^#  Generated  : tflplanner ", txt)))
   expect_true(any(grepl("^#  Checksum   : [0-9a-f]{32}$", txt)))
   expect_false("library(tflspec)" %in% c(co, txt))
@@ -231,7 +233,7 @@ test_that("an old study_setup.R is split byte for byte, once", {
   expect_identical(bytes(company_file(s)), charToRaw(enc2utf8(want1)))
   expect_identical(bytes(user_file(s)), charToRaw(enc2utf8(want3)))
   now <- readLines(f)
-  expect_false(any(grepl("^# ==== ", now)))
+  expect_false(any(grepl("^# ==== (tflplanner|your study)", now)))
   expect_true(any(grepl("^#  Generated  :", now)))
   # the old one kept
   expect_length(list.files(file.path(s$path, "programs", ".edited"), "^study_setup_"), 1L)
@@ -286,17 +288,14 @@ test_that("an old study_setup.R that cannot be split is kept as it was, and says
   expect_identical(unname(.study_setup_run(s$path)), f)
   # the fingerprint is every file that is there, as a program records it
   expect_identical(unname(.study_setup_present(s$path)), c(f, user_file(s)))
-  rs <- file.path(s$path, .report_setup_path())
-  dir.create(dirname(rs), recursive = TRUE, showWarnings = FALSE)
-  if (!file.exists(rs)) writeLines("# report setup", rs)
-  # (record_report()'s line that works it out, as report_setup.R has it)
-  code <- report_setup_code(s$planner)
+  # (record_report()'s line that works it out, as study_setup.R has it)
+  code <- setup_code_of(s$planner)
   rec <- withr::with_dir(s$path, eval(parse(text = sub("^  setup <- ", "",
     grep("^  setup <- ", code, value = TRUE)))))
   expect_identical(rec, .report_setup_hash(s$path))
 })
 
-test_that("each setup file sources study_setup.R first; programs no library()", {
+test_that("every program and fig_setup.R source study_setup.R; programs no library()", {
   local_home()
   s <- create_study("ABC-104", planner = setup_planner())
   src <- "source(\"programs/study_setup.R\")"
@@ -304,16 +303,16 @@ test_that("each setup file sources study_setup.R first; programs no library()", 
     x <- readLines(f)
     x[!grepl("^\\s*(#|$)", x)][1L]
   }
-  for (f in c("programs/ard/ard_setup.R", "programs/tfl/report_setup.R",
-              "programs/tfl/fig_setup.R")) {
-    expect_identical(first_code(file.path(s$path, f)), src, label = f)
-  }
+  expect_identical(first_code(file.path(s$path, "programs/tfl/fig_setup.R")), src)
+  # (no ARD or report setup of their own: study_setup.R's sections, tflspec#1038)
+  expect_false(any(file.exists(file.path(s$path, c("programs/ard/ard_setup.R",
+                                                   "programs/tfl/report_setup.R")))))
   # a report program: no library() of its own, the study.yml check, then
-  # report_setup.R (always written, always sourced)
+  # study_setup.R
   prog <- readLines(file.path(s$path, "programs", "tfl", "DM.R"))
   expect_false(any(grepl("^library\\(", prog)))
   chk <- grep("file.exists(\"study.yml\")", prog, fixed = TRUE)
-  rs <- grep("source(\"programs/tfl/report_setup.R\")", prog, fixed = TRUE)
+  rs <- grep(src, prog, fixed = TRUE)
   expect_length(chk, 1L)
   expect_length(rs, 1L)
   expect_true(chk < rs)
@@ -325,13 +324,12 @@ test_that("each setup file sources study_setup.R first; programs no library()", 
   expect_identical(utils::tail(prog, 1L), "options(tflplanner.run = NULL)")
   ard <- readLines(file.path(s$path, "programs", "ard", "DM.R"))
   expect_true(grep("^options[(]tflplanner.run = basename", ard) <
-                grep("ard_setup.R", ard, fixed = TRUE)[1L])
+                grep(src, ard, fixed = TRUE)[1L])
+  expect_false(any(grepl("ard_setup.R", ard, fixed = TRUE)))
   expect_identical(utils::tail(ard, 1L), "options(tflplanner.run = NULL)")
   # a study with no tokens or font of its own sources it too
   y <- add_output(new_planner(), "T-1", type = "table")
-  expect_match(paste(program_code(y, "T-1"), collapse = "\n"),
-               "source(\"programs/tfl/report_setup.R\")", fixed = TRUE)
-  expect_match(paste(report_setup_code(y), collapse = "\n"), src, fixed = TRUE)
+  expect_match(paste(program_code(y, "T-1"), collapse = "\n"), src, fixed = TRUE)
   # the official run keeps the setup with its code
   expect_match(paste(batch_code(s$planner), collapse = "\n"),
                "\"programs/study_setup.R\"", fixed = TRUE)
@@ -404,7 +402,7 @@ test_that("an existing study gets its setup files on its first save", {
     codelists = .study_codelists(s$planner)),
     built = "2026-10-01 10:00:00", rows = "10", error = "",
     stringsAsFactors = FALSE)
-  .write_ard_status(s, st)
+  .write_ard_record(s, st)
   expect_equal(ard_status(s)$state, "built")
   s <- save_study(s)
   expect_identical(s$files$status[match(c(company_file(s), f, user_file(s)), s$files$file)],
@@ -425,15 +423,13 @@ test_that("a change to study_setup.R marks the ARD and the reports outdated", {
   def <- tflspec::tfl_ard_spec_hash(structure(s$planner$ard, class = "tfl_ard_spec"),
                                     "DM", dir = s$path,
                                     codelists = .study_codelists(s$planner))
-  .write_ard_status(s, data.frame(output_id = "DM", definition = def,
+  .write_ard_record(s, data.frame(output_id = "DM", definition = def,
                                   built = "2026-10-08 10:00:00", rows = 10L,
                                   error = "", setup = h,
                                   stringsAsFactors = FALSE))
   # the report: the record its program leaves, and an official run that
   # made it (its batch folder holds that record: the screens read the run)
-  rec <- report_setup_code(s$planner)
-  rec <- rec[seq(grep("^record_report <- function", rec),
-                 length(rec) - 1L)]
+  rec <- record_report_code(readLines(setup_file(s)))
   withr::with_dir(s$path, {
     eval(parse(text = rec))
     record_report("DM")
@@ -441,9 +437,9 @@ test_that("a change to study_setup.R marks the ARD and the reports outdated", {
   fake_run(s$path, "run1", "tfl", "DM", report_status = utils::read.csv(
     file.path(s$path, study_layout()[["tfl"]], .report_status_name),
     colClasses = "character"))
-  # (a report records report_setup.R too)
+  # (a report records the setup's files whole, and nothing after "|")
   expect_identical(.report_setup_recorded(s$path, "DM"), .report_setup_hash(s$path))
-  expect_match(.report_setup_hash(s$path), "^([0-9a-f]{32}[+]){2}[0-9a-f]{32}[|]([0-9a-f]{32})?$")
+  expect_match(.report_setup_hash(s$path), "^([0-9a-f]{32}[+]){2}[0-9a-f]{32}[|]$")
   expect_equal(ard_status(s)$state, "built")
   expect_equal(study_status(s)$status, "ok")
   expect_equal(.report_run_light(s)$status, "ok")
@@ -494,9 +490,10 @@ test_that("a study gets programs/study_helpers.R, which its setup sources", {
   # tflspec's functions, after the banner
   expect_true(all(tflspec::tfl_helpers_code() %in% txt))
   expect_match(txt[2L], "programs/study_helpers.R", fixed = TRUE)
-  expect_true("source(\"programs/study_helpers.R\")" %in% readLines(setup_file(s)))
-  # the setup defines them, from the study folder (source(): where the
-  # programs run, the global environment)
+  expect_true("source(\"programs/study_helpers.R\", local = environment())" %in%
+                readLines(setup_file(s)))
+  # the setup defines them, from the study folder, where it runs (a
+  # program: the global environment; here its own)
   fns <- c("set_levels", "tag_ard", "fmt_ard", "fmt_pvalue", "keep_stats",
            "save_ard")
   withr::defer(suppressWarnings(rm(list = fns, envir = globalenv())))
@@ -504,33 +501,30 @@ test_that("a study gets programs/study_helpers.R, which its setup sources", {
   e <- new.env()
   withr::with_dir(s$path, sys.source(setup_file(s), envir = e, toplevel.env = e))
   for (fn in fns) {
-    expect_true(is.function(get0(fn, globalenv(), inherits = FALSE)), label = fn)
+    expect_true(is.function(get0(fn, e, inherits = FALSE)), label = fn)
+    expect_null(get0(fn, globalenv(), inherits = FALSE), label = fn)
   }
   # saved again: unchanged
   s2 <- save_study(s)
   expect_identical(s2$files$status[s2$files$file == f], "unchanged")
 })
 
-test_that("a change to report_setup.R (the rounding) marks the reports outdated, not the ARD", {
+test_that("a change to study_setup.R's page section marks the reports outdated, not the ARD (tflspec#1038)", {
   local_home()
   s <- create_study("ABC-109", planner = setup_planner())
   def <- tflspec::tfl_ard_spec_hash(structure(s$planner$ard, class = "tfl_ard_spec"),
                                     "DM", dir = s$path,
                                     codelists = .study_codelists(s$planner))
-  .write_ard_status(s, data.frame(output_id = "DM", definition = def,
+  .write_ard_record(s, data.frame(output_id = "DM", definition = def,
                                   built = "2026-10-08 10:00:00", rows = 10L,
                                   error = "", setup = .study_setup_hash(s$path),
                                   stringsAsFactors = FALSE))
-  # report_setup.R, then the run that made the report (report_setup.R keeps
-  # its time below: the run's record, not a file time, says what it was made
-  # with)
-  rs <- file.path(s$path, .report_setup_path())
-  dir.create(dirname(rs), recursive = TRUE, showWarnings = FALSE)
-  writeLines("options(rtfreporter.rounding = \"sas\")", rs)
+  # the run that made the report (study_setup.R keeps its time below: the
+  # run's record, not a file time, says what it was made with)
+  sp <- setup_file(s)
   then <- Sys.time() - 3600
-  Sys.setFileTime(rs, then)
-  rec <- report_setup_code(s$planner)
-  rec <- rec[seq(grep("^record_report <- function", rec), length(rec) - 1L)]
+  Sys.setFileTime(sp, then)
+  rec <- record_report_code(readLines(sp))
   withr::with_dir(s$path, {
     eval(parse(text = rec))
     record_report("DM")
@@ -540,16 +534,47 @@ test_that("a change to report_setup.R (the rounding) marks the reports outdated,
     colClasses = "character"))
   expect_identical(.report_setup_recorded(s$path, "DM"), .report_setup_hash(s$path))
   expect_equal(study_status(s)$status, "ok")
-  # the study's rounding changed: report_setup.R written again
-  writeLines("options(rtfreporter.rounding = \"r\")", rs)
-  Sys.setFileTime(rs, then)
+  expect_equal(ard_status(s)$state, "built")
+  ard_fp <- .study_setup_hash(s$path)
+  # the page section changed (a header, a footer, a font): the reports
+  # outdated, the ARD not -- its fingerprint is the common and ARD sections'
+  insert_after_line(sp, "# ==== page:", "options(rtfreporter.font = list(size = 9))")
+  Sys.setFileTime(sp, then)
+  expect_identical(.study_setup_hash(s$path), ard_fp)
   expect_equal(study_status(s)$status, "outdated")
   expect_match(study_status(s)$why, "setup", fixed = TRUE)
   expect_equal(.report_run_light(s)$status, "outdated")
   expect_equal(ard_status(s)$state, "built")
+  # the ARD section changed: the ARD outdated too
+  insert_after_line(sp, "# ==== ARD:", "options(digits = 5)")
+  expect_false(identical(.study_setup_hash(s$path), ard_fp))
+  expect_equal(ard_status(s)$state, "outdated")
   # a record of study_setup.R alone (made before): held to it alone
-  expect_false(.report_setup_changed(.study_setup_hash(s$path), s$path))
-  expect_true(.report_setup_changed(paste0(.study_setup_hash(s$path), "|x"), s$path))
+  old <- paste(unname(tools::md5sum(.study_setup_present(s$path))), collapse = "+")
+  expect_false(.report_setup_changed(old, s$path))
+  expect_true(.report_setup_changed(paste0(old, "|x"), s$path))
+})
+
+test_that("the ARD fingerprint is tflspec's setup_md5(), byte for byte (tflspec#1038)", {
+  # (.setup_md5() and the helpers' setup_md5(), which save_ard() records)
+  e <- new.env()
+  eval(parse(text = tflspec::tfl_helpers_code()), envir = e)
+  f <- tempfile(fileext = ".R")
+  on.exit(unlink(f), add = TRUE)
+  # a file with the sections, one without, none
+  writeBin(charToRaw(paste0("# banner\n# ==== common: a\nx <- 1\n# ==== ARD: b\n",
+                            "y <- 2\n# ==== page: c\nz <- 3\n")), f)
+  expect_identical(.setup_md5(f), e$setup_md5(f))
+  h <- .setup_md5(f)
+  writeBin(charToRaw(paste0("# banner 2\n# ==== common: a\nx <- 1\n# ==== ARD: b\n",
+                            "y <- 2\n# ==== page: c\nz <- 4\n")), f)
+  expect_identical(.setup_md5(f), h)
+  expect_identical(.setup_md5(f), e$setup_md5(f))
+  writeBin(charToRaw("x <- 1\n"), f)
+  expect_identical(.setup_md5(f), unname(tools::md5sum(f)))
+  expect_identical(.setup_md5(f), e$setup_md5(f))
+  expect_identical(.setup_md5(tempfile()), "")
+  expect_identical(e$setup_md5(tempfile()), "")
 })
 
 test_that("the study's rounding is set once, in study_setup.R (tflspec#791)", {
@@ -578,12 +603,15 @@ test_that("the study's rounding is set once, in study_setup.R (tflspec#791)", {
       expect_true(is.data.frame(get0("adsl", globalenv())) || is.data.frame(study$adam$adsl))
     })
   }
-  # the ARD and report setups source it and do not set the rounding again
-  ard <- readLines(file.path(s$path, study_layout()[["programs_ard"]], .ard_setup_file))
-  expect_false(any(grepl("cards.round_type", ard, fixed = TRUE)))
-  rep <- file.path(s$path, .report_setup_path())
-  if (file.exists(rep)) {
-    expect_false(any(grepl("rtfreporter.rounding", readLines(rep), fixed = TRUE)))
+  # set there once (its common section), and in no ARD or report program
+  # (they source it: tflspec#1038)
+  expect_identical(sum(trimws(part2) == rnd), 1L)
+  progs <- unlist(lapply(study_layout()[c("programs_ard", "programs_tfl")], function(d)
+    list.files(file.path(s$path, d), "[.]R$", full.names = TRUE)))
+  expect_gt(length(progs), 2L)
+  for (f in progs) {
+    expect_false(any(grepl("cards.round_type|rtfreporter.rounding",
+                           readLines(f, warn = FALSE, encoding = "UTF-8"))), label = f)
   }
   # the program as study_setup_code() gives it: with the study's spec, or none
   expect_true(rnd %in% trimws(study_setup_code(s$meta, study = s$planner$spec$study)))
@@ -627,9 +655,48 @@ test_that("the setup reads the datasets a report uses, not every dataset of the 
   expect_identical(now[1L], "adsl")
 })
 
-test_that("the preview's report_content() is the one fig_setup.R has (tflspec writes it)", {
-  # (the app runs a report's own code with it, R/user_report.R: the same
-  # functions as the study's programs/tfl/fig_setup.R ends with)
+test_that("the preview's report_content() is the one the study's setups have (tflspec writes it)", {
+  # (the app runs a report's own code with them, R/user_report.R: the same
+  # functions as the study's programs/study_setup.R has -- report_content(),
+  # report_data() -- and programs/tfl/fig_setup.R -- fig_sized())
+  ss <- study_setup_code(list(study_id = "X"))
   fig <- .fig_setup_code(NULL)
-  expect_identical(utils::tail(fig, length(.report_content_fun)), .report_content_fun)
+  blocks <- split(.report_content_fun, cumsum(.report_content_fun == ""))
+  blocks <- lapply(blocks, function(b) b[b != ""])
+  has <- function(x, b) {
+    any(vapply(which(x == b[1L]), function(k)
+      identical(x[k - 1L + seq_along(b)], b), TRUE))
+  }
+  expect_length(blocks, 3L)
+  for (b in blocks) expect_true(has(ss, b) || has(fig, b), label = b[4L])
+  expect_true(any(grepl("^report_content <- function", ss)))
+  expect_true(any(grepl("^report_data <- function", ss)))
+  expect_true(any(grepl("^fig_sized <- function", fig)))
+})
+
+test_that("a preview runs the study's setup first, as a program does (tflspec#1038)", {
+  local_home()
+  s <- create_study("ABC-110", planner = setup_planner())
+  give_data(s)
+  # (the app's own options as they were afterwards)
+  old <- options(tflspec.ard_sources = NULL, rtfreporter.tokens = NULL)
+  withr::defer(options(old))
+  e <- new.env()
+  opts <- withr::with_dir(s$path, .source_study_setup(e))
+  # its helpers and checks where it ran, the run's options set
+  for (fn in c("save_ard", "report_content", "report_data", "record_report")) {
+    expect_true(is.function(get0(fn, e, inherits = FALSE)), label = fn)
+    expect_null(get0(fn, globalenv(), inherits = FALSE), label = fn)
+  }
+  expect_false(is.null(getOption("tflspec.ard_sources")))
+  .restore_options(opts)
+  expect_null(getOption("tflspec.ard_sources"))
+  # a preview in a fresh R starts with the same
+  expect_identical(.source_study_setup_line(".e"), paste0(
+    "if (file.exists(\"programs/study_setup.R\")) ",
+    "source(\"programs/study_setup.R\", local = .e, encoding = \"UTF-8\")"))
+  # a study with none yet: nothing run
+  e2 <- new.env()
+  withr::with_dir(tempdir(), .source_study_setup(e2))
+  expect_length(ls(e2, all.names = TRUE), 0L)
 })

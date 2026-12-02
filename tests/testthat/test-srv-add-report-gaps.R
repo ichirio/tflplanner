@@ -652,8 +652,7 @@ test_that("a summary's preview (demog's arguments) reads the study standard the 
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))
   # (a report names <series>/<template>: the study holds its copy)
-  skip_if_not("tfl_copy_templates" %in% getNamespaceExports("tflspec"), "this tflspec has no study copies (tflspec#879)")
-  invisible(tflspec::tfl_copy_templates(s$path, "tflspec_v1/tflspec_summary"))
+  invisible(tfl_copy_templates(s$path, "tflspec_v1/tflspec_summary"))
   # (the values' text from the study's code list, as demog's default said it)
   o <- tflspec::tfl_output("T-DM", "table", label = "Demog", common = list(population = "SAF"),
                            template = list(name = "tflspec_v1/tflspec_summary",
@@ -709,7 +708,6 @@ test_that("the dialog shows a key argument open under the required ones, marked,
 # ---- Add from a series template: the study's copy (tflspec#879) ------------------------------
 
 test_that("Add from a series template copies it into the study and says so", {
-  skip_if_not("tfl_copy_templates" %in% getNamespaceExports("tflspec"), "this tflspec has no study copies (tflspec#879)")
   id <- sample_for_add("TCOPY")
   shown <- watch_add()
   shiny::testServer(server_for(id), {

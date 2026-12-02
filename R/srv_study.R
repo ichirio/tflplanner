@@ -288,6 +288,16 @@
   spec_problems_ui <- function(sp, sfx = "") {
     pr <- sp$problems
     old <- isTRUE(sp$old_form)
+    # (study.yml's keys it does not take: the study open without them,
+    # .spec_said_keys(); saved, the file keeps them as they are)
+    if (!identical(sp$status, "invalid") && isTRUE(sp$keys)) {
+      return(shiny::tagList(
+        shiny::p(t("Some keys of the definition files are not keys the SPEC takes, so they were not read. The study is open without them. Change the files as each line below says, then read them again.")),
+        spec_problems_table(pr[pr$severity %in% "warning", , drop = FALSE]),
+        shiny::div(class = "d-flex flex-wrap gap-2",
+          .btn(paste0("spec_reload", sfx), t("Read the fixed files again"),
+               class = "btn-sm btn-primary"))))
+    }
     shiny::tagList(
       shiny::p(if (old) t("The definition files are of an older form of the SPEC, which this tflspec no longer reads. The study is open as it was last saved. Change the files as each line below says, then read them again. Until then the study cannot be saved.") else
         t("The definition files were changed outside tflplanner but could not be read. The study is open as it was last saved. Fix the files and read them again, or overwrite the files with the last save. Until then the study cannot be saved.")),
@@ -328,11 +338,12 @@
     if (identical(sp$status, "invalid")) {
       return(shiny::div(class = "alert alert-warning", spec_problems_ui(sp)))
     }
+    keys <- if (isTRUE(sp$keys)) shiny::div(class = "alert alert-warning", spec_problems_ui(sp))
     if (identical(sp$status, "adopted")) {
-      return(shiny::div(
+      return(shiny::tagList(keys, shiny::div(
         class = "alert alert-info py-2",
         shiny::div(t("The definition files were changed outside tflplanner; the changes were loaded.")),
-        spec_changes_ui(sp)))
+        spec_changes_ui(sp))))
     }
     if (identical(sp$status, "imported")) {
       return(shiny::div(
@@ -345,7 +356,7 @@
         shiny::div(class = "small",
                    sprintf(t("The files before the import are kept in %s."), sp$backup))))
     }
-    NULL
+    keys
   })
   # a draft left by a session that did not save: take it back, or drop it
   offer_draft <- function(s) {
@@ -645,6 +656,8 @@
     if (!is.null(s$setup_note)) notify(paste(
       t("programs/study_setup.R was not split, so it stays as it was and still runs (a copy is in programs/.edited/). Put the company's lines in programs/company_setup.R and yours in programs/study_user.R, delete study_setup.R, and save again. Why:"),
       t(s$setup_note)), "warning")
+    if (!is.null(s$ard_no_ard)) notify(paste(vapply(strsplit(s$ard_no_ard, "\n", fixed = TRUE)[[1L]],
+                                                    .error_view, "", t), collapse = "\n"), "error")
     if (!is.null(s$ard_problem)) notify(paste(
       t("The ARD definition does not hold, so no ARD program was written (the rest is saved). See the Review tab."),
       s$ard_problem), "error")
@@ -1443,7 +1456,7 @@
     }
     rv$ver
     m <- shiny::isolate(rv$meta)
-    r <- shiny::isolate(rv$p$study[["rounding"]])
+    r <- .forced_rounding(shiny::isolate(rv$p))
     v <- function(x) if (is.na(x)) "" else x
     shiny::tagList(
       shiny::p(shiny::strong(m$study_id), shiny::br(),
@@ -1466,10 +1479,15 @@
       shiny::textAreaInput(updateOn = "blur", "m_description", with_token(t("Description"), "STUDY_DESCRIPTION"),
                            v(m$description), width = "100%")),
       .study_section("every", t("Every report"), open = TRUE,
+      # (the study's rounding, forced on every report: options.yml
+      # `rounding:`, canon 1.33 -- the builder's plan_digits() card shows it
+      # locked)
       shiny::selectInput(
-        "rounding", t("Rounding"),
+        "rounding",
+        with_tip(t("Rounding"),
+                 t("The study's rounding, forced on every report and its ARD (spec/options.yml rounding:): a report's own rounding is not used. Blank: none forced, options(rtfreporter.rounding).")),
         stats::setNames(c("", "r", "sas"),
-                        t(c("As options(rtfreporter.rounding)",
+                        t(c("None forced: options(rtfreporter.rounding)",
                             "r (half to even)", "sas (half away from zero)"))),
         selected = v(r)),
       # (chosen from ADSL's variables, or typed: written when chosen, not
@@ -1493,7 +1511,7 @@
                          placeholder = "Final Analysis")),
       .study_id_token_note(rv$p, m$study_id, t),
       shiny::h6(with_tip(t("Every report's font"),
-                         t("The font and size every report is written in, set once here (the page sheet's study row; programs/tfl/report_setup.R says them as options()). Blank: rtfreporter's, Courier New 9 pt. The company standards give a new study theirs."))),
+                         t("The font and size every report is written in, set once here (the page sheet's study row; programs/study_setup.R says them as options()). Blank: rtfreporter's, Courier New 9 pt. The company standards give a new study theirs."))),
       shiny::div(class = "d-flex flex-wrap gap-2",
         shiny::textInput(updateOn = "blur", "pg_font",
                          with_tip(t("Font"), t("A font for every script: Courier New. A font per script is written like this: latin = Times New Roman | east_asian = MS Mincho. Use it when the texts are in Japanese, and set the Font language field to east_asian = ja. Without it, the Japanese text is printed in a font Word chooses.")),
@@ -1624,11 +1642,17 @@
       rv$p <- set_study_page_value(rv$p, "font_size_half_points", hp)
     }
   }, ignoreInit = TRUE)
+  # the study's rounding: options.yml's `rounding:` (a study with no spec
+  # yet: its study sheet's key, which the bridge writes there)
   shiny::observeEvent(input$rounding, {
     v <- if (nzchar(input$rounding)) input$rounding else NA_character_
-    if (!identical(unname(rv$p$study[["rounding"]]), v)) {
+    if (identical(.forced_rounding(rv$p), v)) return()
+    if (is.null(rv$p$spec)) {
       rv$p$study[["rounding"]] <- v
+      return()
     }
+    p2 <- guarded(.spec_set_rounding(rv$p, v))
+    if (!is.null(p2)) rv$p <- p2
   }, ignoreInit = TRUE)
   # the treatment variable: study.yml's settings: treatment: (blank: none)
   shiny::observeEvent(input$study_treatment, {

@@ -16,10 +16,10 @@
 #                          programs read them; ard_spec.xlsx only if exported)
 #     programs/            study_setup.R (what every program runs first),
 #                          batch.R, autoexec_all.R (official runs)
-#     programs/ard/        one ARD program per output, ard_setup.R,
-#                          autoexec_ard.R
+#     programs/ard/        one ARD program per output, autoexec_ard.R
 #     programs/tfl/        one program per report, autoexec_report.R
-#     output/ard/          the study's working ARD (ard.rds): what previews
+#     output/ard/report/   the study's working ARD, a file a report
+#                          (<id>.rds, its record <id>.csv): what previews
 #                          and hand runs of a program leave, for the design
 #                          aids to read; not an official result
 #     input/ard/           ARDs made elsewhere and taken in (import_ard()),
@@ -390,6 +390,13 @@ open_study <- function(study, home = tflplanner_home()) {
             "they are fixed (reload_from_spec()) or written back (write_spec()):\n",
             paste0("  ", sp$problems$file, ": ", sp$problems$message,
                    collapse = "\n"))
+  }
+  if (!identical(sp$status, "invalid") && isTRUE(sp$keys)) {
+    kp <- sp$problems[sp$problems$severity %in% "warning", , drop = FALSE]
+    message("Some keys of the definition files are not keys the SPEC takes; the ",
+            "study is open without them. Change the files as each line says ",
+            "(then reload_from_spec()):\n",
+            paste0("  ", kp$file, ": ", kp$message, collapse = "\n"))
   }
   invisible(s)
 }
