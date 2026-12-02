@@ -468,7 +468,7 @@ studies_root <- function(home = tflplanner_home()) {
        tflplanner = as.character(utils::packageVersion("tflplanner")),
        saved = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
        path = study$path,
-       meta = lapply(study$meta[.study_fields], function(v)
+       meta = lapply(study$meta[.study_fields()], function(v)
          if (is.na(v)) NULL else v),
        planner = .planner_state(study$planner))
 }

@@ -30,14 +30,15 @@ test_that("a new study's header is the package's, its words tokens", {
   expect_identical(h$left[1:2], c("{COMPANY}", "PROTOCOL: {STUDY_ID}"))
   expect_identical(h$center[4:6], c("{OUTPUT_LABEL}", "{OUTPUT_TITLE}",
                                     "({OUTPUT_POPULATION})"))
-  expect_identical(study_token(x, "STUDY_ID"), "ABC-1")
+  # ({STUDY_ID} is tflspec's, from study.yml: no row of the tokens sheet)
+  expect_identical(study_token(x, "STUDY_ID"), NA_character_)
   expect_identical(study_token(x, "ANALYSIS_TYPE"), "Final Analysis")
   expect_true(.uses_page_setup(x))
   # the setup holds them once; a report's program sources it
   x <- add_output(x, "T-14-1-1", type = "table")
   set <- paste(setup_code_of(x), collapse = "\n")
   expect_match(set, "rtfreporter.tokens", fixed = TRUE)
-  expect_match(set, "STUDY_ID = \"ABC-1\"", fixed = TRUE)
+  expect_match(set, "ANALYSIS_TYPE = \"Final Analysis\"", fixed = TRUE)
   expect_match(set, "header_standard <- rtf_header(", fixed = TRUE)
   prog <- paste(program_code(x, "T-14-1-1"), collapse = "\n")
   expect_match(prog, "source(\"programs/study_setup.R\")", fixed = TRUE)

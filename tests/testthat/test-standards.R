@@ -61,9 +61,10 @@ test_that("a company's workbook changes what the app offers", {
   # each statistic's decimals: the study's, from the standards
   d <- sheet_rows(st$planner, "digits", NA)
   expect_equal(d$digits[d$statistic == "mean"], "2")
-  # the protocol is a token, its value set once (the study tab)
+  # the protocol is a token, tflspec's from study.yml (no row of its own)
   expect_equal(st$planner$sheets$header$left[2], "PROTOCOL: {STUDY_ID}")
-  expect_equal(study_token(st$planner, "STUDY_ID"), "NEW-1")
+  expect_equal(study_token(st$planner, "STUDY_ID"), NA_character_)
+  expect_equal(st$meta$study_id, "NEW-1")
   expect_equal(st$planner$ard$study$value[st$planner$ard$study$key == "id"],
                "SUBJID")
   expect_true("SAF" %in% st$planner$ard$populations$population_id)
