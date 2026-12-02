@@ -916,13 +916,13 @@ test_that("the dialog's set control gives the report's set alone, never an argum
   expect_null(attr(d1, "population"))
 })
 
-test_that("tflspec_v1's forest_hr, km_simple and km_cards made in the dialog with a set: the set on the report's data, and its `population` argument where the template declares one; the report resolves on that set (review H4)", {
+test_that("tflspec_v1's forest_hr, km_simple and km_1 made in the dialog with a set: the set on the report's data, and its `population` argument where the template declares one; the report resolves on that set (review H4)", {
   skip_on_cran()
   id <- sample_for_add("H4V")
   shown <- watch_add()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
-    want <- c(`H4-1` = "tflspec_v1/forest_hr", `H4-2` = "tflspec_v1/km_simple", `H4-3` = "tflspec_v1/km_cards")
+    want <- c(`H4-1` = "tflspec_v1/forest_hr", `H4-2` = "tflspec_v1/km_simple", `H4-3` = "tflspec_v1/km_1")
     want <- want[want %in% .tpl_list("figure")$name]
     skip_if(!length(want), "this tflspec has no tflspec_v1 figure template")
     for (i in seq_along(want)) {
