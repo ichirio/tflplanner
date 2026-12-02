@@ -13,19 +13,22 @@
 # changed area, locally).  Without the label the job is skipped.
 # The tflspec tested (the pair check, 2026-12-02): a pull request whose body
 # says `merge-after: ichirio/tflspec#N` while tflspec#N is open is tested
-# against that pull request's head, else against tflspec's next (the
-# tflspec-ref job).  A run by hand (workflow_dispatch) is tested against its
-# input tflspec_ref: a tflspec pull request with no pair here.
+# against that pull request's head; else against tflspec's branch of the same
+# name as this one's head, then its base (an integration branch both repos
+# have, such as spec-v3); else against tflspec's next (the tflspec-ref job).
+# A run by hand (workflow_dispatch) is tested against its input tflspec_ref,
+# else the same-named branch, else next.  Pull requests into next and into
+# spec-v3 (the SPEC v3 integration branch, 2026-12-02) run it.
 on:
   pull_request:
-    branches: [next]
+    branches: [next, spec-v3]
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
     inputs:
       tflspec_ref:
-        description: "The tflspec branch, tag or commit to test against"
-        required: true
-        default: next
+        description: "The tflspec branch, tag or commit to test against (blank: tflspec's branch of this branch's name, else next)"
+        required: false
+        default: ""
 
 name: quick-check
 
@@ -101,7 +104,9 @@ jobs:
   # The tflspec every test job installs, one commit for all of them: the
   # pair's (an open tflspec pull request this one's body names with
   # `merge-after: ichirio/tflspec#N`; its head), a run by hand's
-  # tflspec_ref, else next.  Its line, printed here and by every shard,
+  # tflspec_ref, else tflspec's branch named as this pull request's head or
+  # base (a run by hand: its branch), else next.  Its line, printed here and
+  # by every shard,
   #   tflspec-tested: pr=<N|none> ref=<branch> sha=<40 hex>
   # is what the automerge script reads: it merges tflspec#N only after a
   # green run of its pair printed N's head sha.  A re-run resolves it again
@@ -125,25 +130,39 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           INPUT_REF: ${{ inputs.tflspec_ref }}
           PR: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           set -euo pipefail
-          repo=ichirio/tflspec; ref=next; pr=none; sha=
+          repo=ichirio/tflspec; ref=; pr=none; sha=
           if [ -n "${INPUT_REF:-}" ]; then
             ref=$INPUT_REF
           elif [ -n "${PR:-}" ]; then
-            # (the body as it is now, not as the event had it)
+            # (the body as it is now, not as the event had it; a merge-after line
+            # of its own, not one quoted in the text)
             body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""')
-            n=$(printf '%s' "$body" | tr -d '\r' | grep -oE 'merge-after: *(ichirio/)?tflspec#[0-9]+' | head -n 1 | grep -oE '[0-9]+$' || true)
+            n=$(printf '%s' "$body" | tr -d '\r' | grep -oE '^[[:space:]]*merge-after: *(ichirio/)?tflspec#[0-9]+' | head -n 1 | grep -oE '[0-9]+$' || true)
             if [ -n "$n" ]; then
               read -r st hrepo href hsha < <(gh api "repos/ichirio/tflspec/pulls/$n" \
                 --jq '[.state, (.head.repo.full_name // "-"), .head.ref, .head.sha] | join(" ")')
               if [ "$st" = "open" ] && [ "$hrepo" != "-" ]; then
                 repo=$hrepo; ref=$href; sha=$hsha; pr=$n
               else
-                echo "tflspec#$n is $st: tested against next"
+                echo "tflspec#$n is $st: not its head"
               fi
             fi
           fi
+          # (no pair and no ref given: tflspec's branch of the same name, the
+          # head's first, then the base's; else next)
+          if [ -z "$ref" ]; then
+            for c in "${HEAD_REF:-}" "${BASE_REF:-}"; do
+              [ -n "$c" ] && [[ "$c" =~ ^[A-Za-z0-9._/-]+$ ]] || continue
+              if s=$(gh api "repos/$repo/branches/$c" --jq .commit.sha 2>/dev/null); then
+                ref=$c; sha=$s; break
+              fi
+            done
+          fi
+          ref=${ref:-next}
           if ! [[ "$ref" =~ ^[A-Za-z0-9._/-]+$ ]]; then echo "::error::Not a ref: $ref"; exit 1; fi
           if [ -z "$sha" ]; then sha=$(gh api "repos/$repo/commits/$ref" --jq .sha); fi
           if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::No commit for $repo@$ref"; exit 1; fi
