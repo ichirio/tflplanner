@@ -311,7 +311,7 @@ test_that("the verbs after a template's call: the ones its program has", {
 
 # demog's study items: in its call with tflspec#780 (tfl_tpl(study = )), none with #764
 .demog_study_fns <- if ("study" %in% names(formals(tflspec::tfl_tpl))) {
-  c("plan_cells", "plan_digits", "plan_stub", "plan_style")
+  c("plan_cells", "plan_stub", "plan_style")
 } else character()
 
 test_that("the verbs after a template's call in the program tflspec writes now", {
@@ -368,9 +368,8 @@ test_that("a template's analysis set is its argument, in the data step: none tak
   expect_false(.tpl_pop_of_report(.tpl_params("demog")))
   expect_false(.tpl_pop_of_report(.tpl_params("stf_t02_demog")))
   expect_identical(.tpl_arg_section("demog", "population"), "data")
-  # (an argument still; a KM type's analysis set is its data steps')
   expect_false(.tpl_pop_of_report(.tpl_params("hierarchical")))
-  expect_false(.tpl_pop_of_report(.tpl_params("km_survival")))
+  expect_false(.tpl_pop_of_report(.tpl_params("km")))
   expect_false(.tpl_pop_of_report(list()))
   # (demog's has the template's default, SAF: not empty; disposition's none)
   expect_identical(.tpl_missing("demog", list(by = "TRT01A")), character())

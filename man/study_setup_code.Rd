@@ -5,7 +5,13 @@
 \alias{company_setup_code}
 \title{The study's setup programs}
 \usage{
-study_setup_code(meta, date = Sys.Date(), study = NULL)
+study_setup_code(
+  meta,
+  date = Sys.Date(),
+  study = NULL,
+  ard = NULL,
+  setup = NA_character_
+)
 
 company_setup_code(meta, date = Sys.Date(), standards = company_standards())
 }
@@ -17,8 +23,14 @@ company_setup_code(meta, date = Sys.Date(), standards = company_standards())
 company's code, copied).}
 
 \item{study}{The study's spec (\code{\link[tflspec:tfl_read_study_spec]{tflspec::tfl_read_study_spec()}}), or a
-table / report spec of the sheets, whose rounding and data
-\code{study_setup.R} sets; \code{NULL} (the default): none.}
+table / report spec of the sheets, whose rounding, data, font, tokens,
+header and footer \code{study_setup.R} sets; \code{NULL} (the default): none.}
+
+\item{ard}{The study's ARD definition (\code{\link[tflspec:tfl_ard_spec]{tflspec::tfl_ard_spec()}}): the
+ARD section; \code{NULL}: none.}
+
+\item{setup}{The study's setup code (the study's "Setup code"), written
+once after the company's code; \code{NA}: none.}
 
 \item{standards}{The standards to copy the company's code from.}
 }
@@ -26,10 +38,10 @@ table / report spec of the sheets, whose rounding and data
 The program, one element per line.
 }
 \description{
-Every ARD, report and figure program of a study starts with its setup
-(\code{programs/ard/ard_setup.R}, \code{programs/tfl/report_setup.R} and
-\code{programs/tfl/fig_setup.R} each source \code{programs/study_setup.R} first).
-The study's setup is three files, run in this order:
+Every ARD, report and figure program of a study starts with its setup:
+each sources \code{programs/study_setup.R} first (a figure's then
+\code{programs/tfl/fig_setup.R}, which sources it too).  The study's setup is
+three files, run in this order:
 }
 \details{
 \enumerate{
@@ -41,10 +53,16 @@ tflplanner never writes it again.
 tflplanner on every save -- do not edit it: the study's folders
 (\code{\link[=study_layout]{study_layout()}}: \code{path_adam}, \code{path_sdtm} ...), what it is
 (\code{study_id}, \code{study_title}, \code{study_short_title}, \code{study_compound},
-\code{study_phase}, \code{study_description} from \code{study.yml}), its rounding
-and data (\code{\link[tflspec:tfl_study_setup_code]{tflspec::tfl_study_setup_code()}}), and the helpers
-(\code{\link[=study_helpers_code]{study_helpers_code()}}).  It runs the other two: the company's
-first, the user's last.
+\code{study_phase}, \code{study_description} from \code{study.yml}), the study's
+setup code, its rounding and data (\code{\link[tflspec:tfl_study_setup_code]{tflspec::tfl_study_setup_code()}}),
+and the helpers (\code{\link[=study_helpers_code]{study_helpers_code()}}) -- its common section --; the
+ARD programs' packages, statistics and formats (its ARD section, from
+the ARD definition and the company's ARD catalogs); the reports' font,
+tokens, header and footer, \code{record_report()} and the checks of a
+report's own code (its page section) (\code{\link[tflspec:tfl_setup_program]{tflspec::tfl_setup_program()}}).
+It runs the other two: the company's first, the user's last.  An ARD
+records the md5 of its common and ARD sections, a report the whole
+file's: a change of the page does not mark the ARDs outdated.
 \item \code{programs/study_user.R}, the study's own code; tflplanner never
 writes it again.
 }
@@ -52,23 +70,23 @@ writes it again.
 \code{study_setup.R} runs once per program run: every ARD and report program
 sets the option \code{tflplanner.run} (a token of this run) when it starts and
 clears it at its end, and a figure report, which sources the study's
-setup twice (through \code{report_setup.R} and \code{fig_setup.R}), runs it once,
+setup twice (itself, and through \code{fig_setup.R}), runs it once,
 so the company's code and the user's run once and what the user's sets
 stays.  The program run again (in the same R or not) runs it again, as
 does another study folder; the setup sourced without a program's run (by
 hand, the Plot Designer) runs each time.  \code{rm(.tfl_free_ran)} runs it
 again by hand.  A \code{study_setup.R} edited
 by hand is written again on the next save, the edited one first put in
-\code{programs/.edited/}.
+\verb{programs/.edited/}.
 
 A study made before has one \code{study_setup.R} of three marked parts.  Its
 first save splits it: part 1 to \code{company_setup.R} and part 3 to
 \code{study_user.R}, byte for byte, and \code{study_setup.R} is written new (the
-old one kept in \code{programs/.edited/}).  When its marker lines are missing
+old one kept in \verb{programs/.edited/}).  When its marker lines are missing
 or repeated, its part 2 was edited, or \code{company_setup.R} or
 \code{study_user.R} is there already with other content, nothing is
 converted: the old file stays as it is and runs, a copy goes to
-\code{programs/.edited/}, and the save says why.
+\verb{programs/.edited/}, and the save says why.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing

@@ -188,7 +188,7 @@ test_that("study_ard_rows falls back to the run's rows, read only, when they mat
   local_home()
   s <- lr_study("LR8")
   t0 <- Sys.time() + 600  # after the study's files were written, as a real run is
-  work <- file.path(s$path, "output", "ard", "ard.rds")
+  work <- file.path(s$path, "output", "ard", "report", "DM.rds")
   # no run, no working ARD
   expect_null(study_ard_rows(s, "DM"))
   d <- fake_run(s$path, "20260101_100000_all", "ard", "DM", finished = t0 - 100,
@@ -198,7 +198,7 @@ test_that("study_ard_rows falls back to the run's rows, read only, when they mat
   expect_identical(r$stat, c(1, 2, 3))
   # read only: nothing was copied into output/
   expect_false(file.exists(work))
-  expect_false(file.exists(file.path(s$path, "output", "ard", "ard_status.csv")))
+  expect_false(file.exists(file.path(s$path, "output", "ard", "report", "DM.csv")))
   # the definition has moved on since the run: no rows from it
   s2 <- s
   s2$planner$ard$analyses$statistics[1L] <- "N | mean"
@@ -206,10 +206,10 @@ test_that("study_ard_rows falls back to the run's rows, read only, when they mat
   # the working ARD, made from the definition now, is the one read
   dir.create(dirname(work), recursive = TRUE)
   saveRDS(data.frame(output_id = "DM", stat = 9), work)
-  .write_ard_status(s, lr_ard_row(s, "DM"))
+  .write_ard_record(s, lr_ard_row(s, "DM"))
   expect_identical(study_ard_rows(s, "DM")$stat, 9)
   # the working ARD of another definition: the run's rows, which match
-  .write_ard_status(s, lr_ard_row(s, "DM", definition = "an earlier definition"))
+  .write_ard_record(s, lr_ard_row(s, "DM", definition = "an earlier definition"))
   expect_identical(study_ard_rows(s, "DM")$stat, c(1, 2, 3))
   # neither matches: the working rows as they are
   expect_identical(study_ard_rows(s2, "DM")$stat, 9)

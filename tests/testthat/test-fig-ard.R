@@ -44,15 +44,16 @@ test_that("the sample's F-14-2-3 reads T-14-2-2's ARD in its data section", {
   expect_true(.fig_reads_ard(d, "F-14-2-3"))
   code <- program_code(p, "F-14-2-3")
   i_data <- grep("^# ---- data ", code)
-  i_ard <- which(code == "ard <- readRDS(file.path(path_ard, \"ard.rds\")) |>")
+  i_ard <- which(code == "ard <- read_ard(\"T-14-2-2\")")
   # (the ADaM data is read once, in the study's setup: the data section
   # derives its set from the `adtte` that is there)
   i_adam <- grep("^adtte_sub <- adtte", code)[1L]
   expect_length(i_ard, 1L)
   expect_false(any(grepl("^adtte <- readRDS", code)))
   expect_true(i_data < i_ard && i_ard < i_adam)
-  expect_identical(code[i_ard + 1L], "  filter(output_id == \"T-14-2-2\")")
-  expect_match(code[i_ard + 2L], "run programs/ard/T-14-2-2.R first", fixed = TRUE)
+  # (the table's own file: read_ard() says to run its ARD program when
+  # there is none)
+  expect_match(code[i_ard - 1L], "made by programs/ard/T-14-2-2.R", fixed = TRUE)
   # the medians: one annotate a arm, its number the ARD's; the hazard
   # ratios: the estimate and its CI on one line (#311)
   expect_identical(sum(grepl("ard_value(ard, \"KM\", \"prob\", \"estimate\", TRT01A = ",
@@ -68,7 +69,7 @@ test_that("the sample's F-14-2-3 reads T-14-2-2's ARD in its data section", {
   expect_false(any(grepl("^ard <- ", code0)))
   # its own: its rows
   po <- set_fig_ard_source(p, "F-14-2-3", "own")
-  expect_true("  filter(output_id == \"F-14-2-3\")" %in% program_code(po, "F-14-2-3"))
+  expect_true("ard <- read_ard(\"F-14-2-3\")" %in% program_code(po, "F-14-2-3"))
   # a figure that reads no ARD and has none: no lines at all
   expect_null(.fig_ard_lines(p, "F-14-2-1"))
 })
@@ -301,6 +302,12 @@ tpl_fig_planner <- function(p, name, id, ...) {
   .spec_add_output(p, o, label = name, population = "SAF")
 }
 
+# (the km figure with what the removed km_survival type gave: the survival
+# curve, median line, risk table, p-value, censor marks, legend inside)
+km_survival_args <- list(param = "PFS", by = "TRT01A", y_type = "survival", median_line = TRUE,
+                         risk_table = TRUE, ci = "none", pvalue = TRUE, censor_marks = TRUE,
+                         legend = "inside")
+
 test_that("a template figure with analyses of its own reads its own ARD; one without, none", {
   s <- fig_ard_study()
   p <- tpl_fig_planner(s$planner, "forest_hr", "F-9-1", param = "PFS", population = "SAF",
@@ -314,7 +321,7 @@ test_that("a template figure with analyses of its own reads its own ARD; one wit
   q <- set_fig_ard_source(p, "F-9-1", "table:T-14-2-2")
   expect_identical(.fig_ard_source(q, "F-9-1")$kind, "table")
   # no analyses: none, as before
-  k <- tpl_fig_planner(s$planner, "km_survival", "F-9-2", by = "TRT01A")
+  k <- do.call(tpl_fig_planner, c(list(s$planner, "km", "F-9-2"), km_survival_args))
   expect_identical(NROW(ard_rows(k, "analyses", "F-9-2")), 0L)
   expect_identical(.fig_ard_source(k, "F-9-2")$kind, "none")
   # a designed figure's source is its row's, as before
@@ -328,8 +335,7 @@ test_that("a forest_hr template figure's program reads its ARD, no stop()", {
                        group = "TRT01A")
   code <- program_code(p, "F-9-1")
   expect_false(any(grepl("stop(\"F-9-1 reads an ARD", code, fixed = TRUE)))
-  expect_true(any(grepl("readRDS(", code, fixed = TRUE)))
-  expect_true(any(grepl('filter(output_id == "F-9-1")', code, fixed = TRUE)))
+  expect_true('ard <- read_ard("F-9-1")' %in% code)
   expect_true(any(grepl("record_report(report_id, ard = ard_built)", code, fixed = TRUE)))
   # a designed figure that truly has none still stops, saying where to choose it
   d <- set_fig_ard_source(p, "F-14-2-3", NULL)
@@ -351,13 +357,13 @@ test_that("Review does not say 'No dataset is read' of a figure reading an ARD",
   expect_true(any(r$output_id == "F-14-2-4" & r$message == "No dataset is read."))
 })
 
-test_that("a template figure's ARD tabs are on when it makes an ARD (forest_hr), off when it does not (km_survival, mean_se) (#514)", {
+test_that("a template figure's ARD tabs are on when it makes an ARD (forest_hr), off when it does not (km, mean_se) (#514)", {
   s <- fig_ard_study()
   p <- tpl_fig_planner(s$planner, "forest_hr", "F-9-1", param = "PFS", population = "SAF",
                        group = "TRT01A")
   expect_true(.report_uses_ard(p, "F-9-1"))
   p <- tpl_fig_planner(p, "mean_se", "F-9-2", param = "SYSBP", group = "TRT01A")
-  p <- tpl_fig_planner(p, "km_survival", "F-9-3", by = "TRT01A")
+  p <- do.call(tpl_fig_planner, c(list(p, "km", "F-9-3"), km_survival_args))
   expect_false(.report_uses_ard(p, "F-9-3"))
   expect_false(.report_uses_ard(p, "F-9-2"))
   # a table (template or not) and a figure of its own code keep their answers

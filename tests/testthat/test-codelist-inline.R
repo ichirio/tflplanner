@@ -83,9 +83,9 @@ test_that("1-1 part 4: a click opens a column's code list in place, one at a tim
     expect_match(output$adata_cl_detail$html, "Code list of AGEGR1", fixed = TRUE)
     d <- sheet_rows(rv$p, "codelists", "T1")
     expect_identical(d$value[d$variable == "AGEGR1"], c("<65", ">=65"))
-    # the dialog of every code list and the copy dialog stay
+    # the dialog of every code list stays; no copy (company -> study -> report)
     expect_match(output$adata_cl$html, "cl21_open", fixed = TRUE)
-    expect_match(output$adata_cl$html, "cl21_copy", fixed = TRUE)
+    expect_false(grepl("cl21_copy", output$adata_cl$html, fixed = TRUE))
     # another report: nothing open
     session$setInputs(target = NULL)
     session$setInputs(target = "T1")

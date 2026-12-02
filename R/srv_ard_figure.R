@@ -502,7 +502,7 @@
   # preview, the same from the ARD, Tables and Reports tabs -- only when it
   # is needed: none kept yet, or what it is made from has changed since
   # (ard_preview_state()).  It is made in an R of its own, in a folder of
-  # its own (fetch_ard()): the study ARD (output/ard/ard.rds) is not
+  # its own (fetch_ard()): the report's ARD file (output/ard/report/) is not
   # written, and the study is not saved for it.  Then the builder's choices
   # and the preview are read again, and the report's ARD is shown on the
   # ARD tab.  The study ARD is made by the official run (and a hand run of
