@@ -285,7 +285,7 @@ test_that("fields without an unset render as before; a required one has no (none
 })
 
 test_that("a template's defs: (none) only where !unset is allowed (not unset: stop, not required)", {
-  # (tflspec's tfl_arg_defs() as km_cards' `param` gives it: optional, but
+  # (tflspec's tfl_arg_defs() as km_1's `param` gives it: optional, but
   # `unset: stop`; tflspec gives every required argument "stop" too)
   defs <- data.frame(name = c("param", "by", "note"), step = "call", input = "text",
                      type = "string", required = c(FALSE, TRUE, FALSE),
