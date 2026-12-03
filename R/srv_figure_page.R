@@ -365,21 +365,25 @@
   page_sheets <- shiny::reactiveVal(NULL)
   shiny::observe({
     # (and the spec's pages: an argument no sheet has a column for, #438)
-    s <- if (!is.null(rv$p)) list(rv$p$sheets[.page_sheets], .pgs_pages(rv$p$spec))
+    s <- if (!is.null(rv$p)) list(rv$p$sheets[.page_sheets], .pgs_pages(rv$p$spec), rv$p$style_edits)
     if (!identical(s, shiny::isolate(page_sheets()))) page_sheets(s)
   })
   page_report <- shiny::reactive({
     id <- target()
     if (is.null(rv$p) || is.na(id) || !id %in% rv$p$outputs$output_id) NULL else id
   })
-  # the patterns' names: the bar is drawn again only when they change (or
+  # the study's style definitions (its copy of the series, else the installed
+  # one's): the bar and the dialog are drawn again only when they change (or
   # the report does) -- a select drawn again while one edits would send its
-  # first choice and change the report's pattern
-  pat_names <- shiny::reactiveVal(character())
+  # first choice and change the report's style
+  def_names <- shiny::reactiveVal(character())
+  # (a copy of the series made here: the page is read from it now)
+  copy_ver <- shiny::reactiveVal(0L)
   shiny::observe({
     page_sheets()
-    v <- if (!is.null(rv$p)) .pgs_patterns(.pgs_spec(shiny::isolate(rv$p))) else character()
-    if (!identical(v, shiny::isolate(pat_names()))) pat_names(v)
+    copy_ver()
+    v <- if (!is.null(rv$p)) .pgs_style_names(.pgs_spec(shiny::isolate(rv$p))) else character()
+    if (!identical(v, shiny::isolate(def_names()))) def_names(v)
   })
   # (the report, passed on only when it changes: page_report() is worked out
   # again on every edit of the planner)
@@ -388,93 +392,122 @@
     id <- page_report()
     if (!identical(id, shiny::isolate(page_report_now()))) page_report_now(id)
   })
+  # (no copy of the series: its page is the installed series', read only,
+  # and a button copies it -- never without a click, decision 12-03)
+  copy_note <- function(sp, ch) {
+    if (is.null(ch) || isTRUE(ch$copied)) return(NULL)
+    shiny::div(
+      class = "small text-muted w-100",
+      sprintf(t("The study has no copy of the series %s: its page is the installed series' (read only)."), ch$series), " ",
+      .btn("pg_copy_series", t("Copy the series into the study"), class = "btn-sm btn-outline-secondary"))
+  }
   output$page_pattern_bar <- shiny::renderUI({
-    pat_names()
+    def_names()
+    copy_ver()
     id <- page_report_now()
-    if (is.null(id)) {
-      return(shiny::p(class = "small text-muted",
-                      t("Standard (the study's default page configuration) and the other page configurations (defaults.yml styles:): Details, below.")))
-    }
     sp <- .pgs_spec(shiny::isolate(rv$p))
-    now <- .pgs_pattern_of(sp, id)
-    # (a built-in set the report names is a choice too)
-    pats <- union(.pgs_patterns(sp), if (!is.na(now)) now)
+    if (is.null(sp)) return(NULL)
+    if (is.null(id)) {
+      ch <- .pgs_chain(sp$study, .pgs_def_id(sp, NA_character_))
+      return(shiny::div(
+        class = "d-flex flex-wrap gap-2 align-items-center mb-2 pg-bar",
+        .btn("pat_edit", t("Edit the study's page..."), class = "btn-sm btn-outline-secondary"),
+        copy_note(sp, ch)))
+    }
+    ch <- .pgs_chain(sp$study, .pgs_def_id(sp, id))
+    code <- !is.null(ch) && identical(ch$chain[[1L]], ch$style)
     shiny::div(
       class = "d-flex flex-wrap gap-2 align-items-center mb-2 pg-bar",
       shiny::tags$label(`for` = "page_pattern", class = "small mb-0",
-                        with_tip(t("Page configuration"), t("The page configuration this report prints with (its style:): Standard (the study's default one) or another of the study's (Compact for the PK tables ...). A configuration is the whole page. What this report changes goes over it."))),
-      shiny::div(style = "width: 14rem", .for_report(shiny::selectInput(
-        "page_pattern", NULL, width = "100%", selectize = FALSE,
-        choices = c(stats::setNames("Standard", t("Standard (study default)")), stats::setNames(pats, pats)),
-        selected = if (is.na(now)) "Standard" else now), id)),
-      shiny::span(class = "small text-muted", "extends: ",
-                  shiny::code(.pgs_extends_label(sp$outputs[[id]]$extends))),
-      .btn("pat_edit", t("Edit page configuration..."), class = "btn-sm btn-outline-secondary"),
-      if (!length(pats)) shiny::span(class = "small text-muted",
-        t("(no other page configuration yet: Edit page configuration... makes one)")))
+                        with_tip(t("Page from"), t("The definitions this report's page comes from, its template's chain (the study's copy of the series): what this report changes goes over them. A report of its own code chooses its style; a template report's style is its template's."))),
+      if (code) {
+        shiny::div(style = "width: 14rem", .for_report(shiny::selectInput(
+          "page_pattern", NULL, width = "100%", selectize = FALSE,
+          choices = stats::setNames(def_names(), def_names()), selected = ch$chain[[1L]]), id))
+      },
+      if (!is.null(ch)) shiny::span(class = "small text-muted", shiny::code(paste(ch$chain, collapse = " > "))),
+      .btn("pat_edit", t("Edit the study's page..."), class = "btn-sm btn-outline-secondary"),
+      copy_note(sp, ch))
   })
-  # -- the pattern dialog: Standard and each pattern, on the same form
-  pat_now <- shiny::reactiveVal("Standard")
+  shiny::observeEvent(input$pg_copy_series, {
+    sp <- .pgs_spec(rv$p)
+    if (is.null(sp)) return()
+    r <- guarded(.pgs_copy_series(sp))
+    if (is.null(r)) return()
+    notify(t("The series is copied into the study."), "message")
+    copy_ver(copy_ver() + 1L)
+  })
+  # -- the dialog: a style definition of the study's copy, on the same form
+  pat_now <- shiny::reactiveVal(NA_character_)
   shiny::observeEvent(input$pat_edit, {
+    sp <- .pgs_spec(rv$p)
+    shiny::req(!is.null(sp))
     id <- page_report()
-    cur <- if (!is.null(id)) .pgs_pattern_of(.pgs_spec(rv$p), id) else NA
-    pat_now(if (is.na(cur)) "Standard" else cur)
+    ch <- .pgs_chain(sp$study, .pgs_def_id(sp, if (is.null(id)) NA_character_ else id))
+    pat_now(if (!is.null(ch)) paste0(ch$series, "/", if (is.na(ch$style)) "standard" else ch$style)
+            else NA_character_)
     shiny::showModal(shiny::modalDialog(
-      title = t("Page configurations"), size = "xl", easyClose = TRUE,
+      title = t("The study's page"), size = "xl", easyClose = TRUE,
       shiny::uiOutput("pat_head"),
       shiny::uiOutput("pat_form"),
       footer = shiny::modalButton(t("Close"))))
   })
-  # (drawn again when the patterns or the one shown change, not on an edit:
-  # its select would send its first choice)
+  # (drawn again when the definitions or the one shown change, not on an
+  # edit: its select would send its first choice)
   output$pat_head <- shiny::renderUI({
-    pats <- pat_names()
+    nms <- def_names()
+    copy_ver()
     now <- pat_now()
+    shiny::req(!is.na(now))
+    s <- sub("/.*$", "", now)
     shiny::div(
       class = "d-flex flex-wrap gap-2 align-items-end mb-2",
       shiny::div(style = "width: 14rem", shiny::selectInput(
-        "pat_pick", t("Page configuration"), width = "100%", selected = now, selectize = FALSE,
-        choices = c(stats::setNames("Standard", t("Standard")), stats::setNames(pats, pats)))),
+        "pat_pick", t("Style"), width = "100%", selected = sub("^[^/]*/", "", now), selectize = FALSE,
+        choices = stats::setNames(nms, nms))),
       shiny::uiOutput("pat_count", inline = TRUE),
       shiny::p(class = "small text-muted w-100 mb-0",
-               if (identical(now, "Standard")) t("Standard: the study's default page configuration, every report's page unless it chooses another or changes a value.")
-               else sprintf(t("%s: a page configuration of the study, the whole page; a report that chooses it prints this page."), now),
-               " ", t("The paper is the page's first property: a page configuration that changes it says so in its name (A4_Compact).")))
+               t("A value is changed in the definition it comes from (its badge), so every report whose style has that definition takes it; a value no definition sets goes to standard. Until the study is saved, the preview and the program show the saved page."),
+               " ", t("The paper is the page's first property: a style that changes it says so in its name (a4_small_table).")),
+      copy_note(.pgs_spec(shiny::isolate(rv$p)), .pgs_chain(.pgs_spec(shiny::isolate(rv$p))$study, now)))
   })
   output$pat_count <- shiny::renderUI({
     page_sheets()
-    sp <- .pgs_spec(shiny::isolate(rv$p))
     now <- pat_now()
-    n <- if (identical(now, "Standard")) {
-      length(setdiff(names(sp$outputs), unlist(lapply(.pgs_patterns(sp), .pgs_pattern_reports, sp = sp))))
-    } else length(.pgs_pattern_reports(sp, now))
-    shiny::span(class = "small text-muted mb-3", sprintf(t("Reports using this page configuration: %d"), n))
+    shiny::req(!is.na(now))
+    sp <- .pgs_spec(shiny::isolate(rv$p))
+    shiny::span(class = "small text-muted mb-3",
+                sprintf(t("%s: reports whose page it reaches: %d"), .pgs_def_file(sp, now),
+                        length(.pgs_def_reports(sp, now))))
   })
   shiny::observeEvent(input$pat_pick, {
-    if (input$pat_pick %in% c("Standard", pat_names())) pat_now(input$pat_pick)
+    now <- pat_now()
+    if (!is.na(now) && input$pat_pick %in% def_names()) {
+      pat_now(paste0(sub("/.*$", "", now), "/", input$pat_pick))
+    }
   }, ignoreInit = TRUE)
   output$pat_form <- shiny::renderUI({
     page_sheets()
+    copy_ver()
     now <- pat_now()
-    id <- if (identical(now, "Standard")) NA_character_ else paste0("@", now)
-    .page_form_ui(shiny::isolate(rv$p), id, t)
+    shiny::req(!is.na(now))
+    .page_form_ui(shiny::isolate(rv$p), paste0("@", now), t)
   })
-  # only the user's change, of the report it was drawn for (#418)
+  # only the user's change, of the report it was drawn for (#418): a code
+  # report's style (its template)
   shiny::observeEvent(input$page_pattern_by, {
     id <- page_report()
     shiny::req(id)
     v <- .report_pick(input$page_pattern_by, id)
     if (!length(v)) return()
-    v <- v[1L]
-    now <- .pgs_pattern_of(.pgs_spec(rv$p), id)
-    if (identical(v, if (is.na(now)) "Standard" else now)) return()
-    p2 <- guarded(.pgs_set_pattern(rv$p, id, v))
-    if (is.null(p2)) return()
+    p2 <- guarded(.pgs_set_style(rv$p, id, v[1L]))
+    if (is.null(p2) || identical(p2, rv$p)) return()
     rv$p <- p2
     page_ver(page_ver() + 1L)
   }, ignoreInit = TRUE)
   output$page_form <- shiny::renderUI({
     page_sheets()
+    copy_ver()
     id <- page_report()
     if (is.null(id)) return(NULL)
     .page_form_ui(shiny::isolate(rv$p), id, t)

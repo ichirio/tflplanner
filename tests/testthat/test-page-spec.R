@@ -1,7 +1,7 @@
 # Step 3 on the YAML spec (#438, B4): a page's values read layer by layer
-# (the report's own over its page configuration, a style set of
-# defaults.yml; the study's tokens) with where they come from, written into
-# the one layer's file, the key changed only
+# (the report's own over each definition of its template's chain, the
+# study's copy of the series; the study's tokens) with where they come
+# from, written into the one layer's file, the key changed only
 
 page_sample <- function(env = parent.frame()) {
   home <- withr_tempdir(env)
@@ -17,39 +17,80 @@ texts_changed <- function(a, b) {
 }
 lines_new <- function(a, b, rel) setdiff(b$spec$text[[rel]], a$spec$text[[rel]])
 
-test_that("a value comes from the report or its page configuration; a line by its block", {
+test_that("a value comes from the report or a definition of its template's chain; a line by its block", {
   skip_on_cran()
   p <- page_sample()
   sp <- .pgs_spec(p)
-  a <- .pgs_arg(sp, "T-14-3-1", "rtf_page", "margin_top_in")
-  expect_identical(a$from, "style:compact")
+  # (T-14-3-1 is a small table: small_table > standard_table > standard)
+  expect_identical(names(.pgs_layers(sp, "T-14-3-1")),
+                   c("own", "def:small_table", "def:standard_table", "def:standard"))
+  a <- .pgs_arg(sp, "T-14-3-1", "rtf_page", "margin_left_in")
+  expect_identical(a$from, "def:small_table")
   expect_identical(a$value, 0.5)
   expect_identical(.pgs_arg(sp, "L-16-2-7", "rtf_page", "orientation")$from, "own")
-  # (the report's body line, then the configuration's last lines)
+  # (the report's body line, then standard's last lines)
   d <- .pgs_lines(sp, "T-14-3-1", "footer")
-  expect_identical(d$line, c("1", "last:98", "last:99"))
-  expect_identical(d$from, c("own", "style:compact", "style:compact"))
-  # (a report with no style: of its own: the study's default configuration)
-  expect_identical(.pgs_lines(sp, "T-14-1-1", "footer")$from[2:3], rep("style:standard", 2))
-  expect_identical(.pgs_default_style(sp$study), "standard")
-  expect_identical(.pgs_patterns(sp), "compact")
-  expect_identical(.pgs_pattern_of(sp, "T-14-3-1"), "compact")
-  expect_true(is.na(.pgs_pattern_of(sp, "T-14-1-1")))
-  # a configuration's form: complete, its own values and lines in their blocks
-  expect_identical(.pgs_arg(sp, "@compact", "rtf_page", "margin_top_in")$from, "own")
-  expect_identical(.pgs_lines(sp, "@compact", "footer")$line, c("last:98", "last:99"))
-  expect_identical(.pgs_lines(sp, "@compact", "footer")$from, c("own", "own"))
-  # (the running header is the study's page, spec/defaults.yml `page:
-  # defaults:`, over every set: a report's, not the set's own)
-  expect_identical(nrow(.pgs_lines(sp, NA, "header")), 0L)
+  expect_identical(d$line, c("1", "last:1", "last:2"))
+  expect_identical(d$from, c("own", "def:standard", "def:standard"))
   d <- .pgs_lines(sp, "T-14-1-1", "header")
   expect_identical(d$line, paste0("first:", 1:6))
-  expect_identical(unique(d$from), "defaults")
+  expect_identical(unique(d$from), "def:standard")
   expect_identical(d$left[d$line == "first:1"], "Sample Pharma (tflplanner sample)")
-  # a configuration's own: no layer lies under it; a report's: its set,
-  # the study's page over it
-  expect_identical(names(.pgs_layers(sp, "@compact")), "own")
-  expect_identical(names(.pgs_layers(sp, "T-14-3-1")), c("own", "defaults", "style:compact"))
+  # a definition's form: its own values over its chain's
+  expect_identical(names(.pgs_layers(sp, "@tflspec_v1/small_table")),
+                   c("own", "def:standard_table", "def:standard"))
+  expect_identical(.pgs_arg(sp, "@tflspec_v1/small_table", "rtf_page", "margin_left_in")$from, "own")
+  expect_identical(.pgs_lines(sp, "@tflspec_v1/small_table", "footer")$from, rep("def:standard", 2L))
+  # (NA: the study's standard, the chain's root)
+  expect_identical(names(.pgs_layers(sp, NA_character_)), "own")
+  expect_identical(.pgs_lines(sp, NA_character_, "header")$from, rep("own", 6L))
+  expect_true(all(c("standard", "standard_table", "small_table") %in% .pgs_style_names(sp)))
+  expect_identical(.pgs_style_names(sp)[1L], "standard")
+  # the reports a definition reaches: those whose chain has it
+  expect_identical(sort(.pgs_def_reports(sp, "tflspec_v1/small_table")), c("T-14-3-1", "T-14-3-1C"))
+  expect_true(all(c("T-14-1-1", "L-16-2-7", "T-14-3-1") %in% .pgs_def_reports(sp, "tflspec_v1/standard")))
+})
+
+test_that("a study-wide edit goes to the definition its value comes from; standard for a key none sets", {
+  skip_on_cran()
+  p <- page_sample()
+  sp <- .pgs_spec(p)
+  # (small_table sets its left margin: written there; standard sets the
+  # header: written there, from small_table's dialog too)
+  q <- .pgs_set_arg(p, "@tflspec_v1/small_table", "rtf_page", "margin_left_in", 0.6)
+  expect_identical(names(q$style_edits), "tflspec_v1/small_table")
+  expect_identical(q$style_edits[["tflspec_v1/small_table"]]$rtf_page$margin_left_in, 0.6)
+  q <- .pgs_set_line(q, "@tflspec_v1/small_table", "header", "first:1", left = "Other Pharma",
+                     right = "DRAFT")
+  expect_setequal(names(q$style_edits), c("tflspec_v1/small_table", "tflspec_v1/standard"))
+  expect_identical(q$style_edits[["tflspec_v1/standard"]]$header$first[[1L]]$left, "Other Pharma")
+  # (a key none sets: standard)
+  q <- .pgs_set_arg(q, "@tflspec_v1/small_table", "rtf_document", "watermark", "DRAFT")
+  expect_identical(q$style_edits[["tflspec_v1/standard"]]$rtf_document$watermark, "DRAFT")
+  # (read back through the layers: a report reached sees it, with its source)
+  sq <- .pgs_spec(q)
+  a <- .pgs_arg(sq, "T-14-1-1", "rtf_document", "watermark")
+  expect_identical(list(a$value, a$from), list("DRAFT", "def:standard"))
+  # (the spec's files are not changed: the save writes the copies)
+  expect_identical(texts_changed(p, q), character())
+  # (back to the file's page: no edit left)
+  r <- .pgs_set_arg(q, "@tflspec_v1/small_table", "rtf_page", "margin_left_in", 0.5)
+  expect_false("tflspec_v1/small_table" %in% names(r$style_edits))
+  # a report's own edit is its own file's
+  s <- .pgs_set_arg(p, "T-14-1-1", "rtf_page", "margin_left_in", 0.6)
+  expect_null(s$style_edits)
+  expect_identical(texts_changed(p, s), "spec/outputs/T-14-1-1.yml")
+})
+
+test_that("a code report chooses its style (its template); a template report's is its template's", {
+  skip_on_cran()
+  p <- page_sample()
+  q <- .pgs_set_style(p, "T-14-1-1", "small_table")
+  expect_identical(.pgs_spec(q)$outputs[["T-14-1-1"]]$template$name, "tflspec_v1/small_table")
+  expect_identical(.pgs_arg(.pgs_spec(q), "T-14-1-1", "rtf_page", "margin_left_in")$from, "def:small_table")
+  expect_identical(.pgs_set_style(q, "T-14-1-1", "small_table"), q)
+  expect_error(.pgs_set_style(p, "T-14-1-1", "no_such_style"), "No style")
+  expect_error(.pgs_set_style(p, "F-14-2-3", "small_table"), "its template's style")
 })
 
 test_that("an argument written into the report's file only, and back; the same as below is nothing", {

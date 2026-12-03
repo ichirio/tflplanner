@@ -1,24 +1,24 @@
 # Step 3 on the YAML spec (#438, step B4 of the "YAML native" plan): a
 # page's values read layer by layer from the `page:` maps -- the report's
-# own (spec/outputs/<id>.yml) over its page configuration (a style set of
-# spec/defaults.yml `styles:`, the report's `style:` or the study's
-# default, settings.style; tflspec's PP-1b), the study's page between them
-# (spec/defaults.yml `page: defaults:`, what the study changes over every
-# set; read only here) and the study's tokens (study.yml `tokens:`) -- each
-# with where it comes from, and written into the one layer's file, only the
-# key changed.  The sheets' view of that
-# layer is made again from the spec, so the screens that read the sheets
-# see the same.
-#
-# A target is a report's id, a page configuration ("@<name>", the screen's
-# "pattern") or NA (Standard: the study's default configuration).  A
-# configuration is complete: no layer lies under it.  The keys are
-# rtfreporter's: a function, then its argument (rtf_page: paper_size), or a
-# band and its line (footer: 'last:99': left; a configuration's line is in
-# its block `first` or `last`, a report's own line is its body, a report's
-# `first:` / `last:` lines change the configuration's), or tokens and a
-# name.  `!unset` (tflspec::tfl_unset()) takes away what a layer below says:
-# a line or a token left out, a value none.
+# own (spec/outputs/<id>.yml) over each definition of its template's chain,
+# nearest first (tflspec_summary > standard_table > standard: the study's
+# copy of the series, spec/series/<series>/templates/<name>.yml; PR-3b, the
+# study has no page layer of its own, canon 11-29) and the study's tokens
+# (study.yml `tokens:`) -- each with where it comes from, and written into
+# the one layer's file, only the key changed.
+
+# A target is a report's id, a definition of the study's copy of a series
+# ("@<series>/<name>", the Page dialog's: standard, standard_table,
+# small_table ...) or NA (the study's standard, `@<series>/standard`).  A
+# report's edit is its own; a definition's edit goes to the definition of
+# its chain the value comes from, standard for a key none sets (decision
+# 12-03; .pgs_def_target()).  The keys are rtfreporter's: a function, then
+# its argument (rtf_page: paper_size), or a band and its line (footer:
+# 'last:99': left; a definition's line is in its block `first` or `last`, a
+# report's own line is its body, a report's `first:` / `last:` lines change
+# the definition's), or tokens and a name.  `!unset` (tflspec::tfl_unset())
+# takes away what a layer below says: a line or a token left out, a value
+# none.
 
 # ---- the fields: rtfreporter's functions and the arguments tflspec writes
 
@@ -111,11 +111,15 @@
 .pgs_spec <- function(p) {
   if (is.null(p)) return(NULL)
   sp <- tryCatch(.spec_now(.spec_ensure(p)), error = function(e) NULL)
-  if (is.null(sp) || !inherits(sp$study, "tfl_study_spec")) NULL else sp
+  if (is.null(sp) || !inherits(sp$study, "tfl_study_spec")) return(NULL)
+  # (the Page tab's unsaved edits of the study's style definitions)
+  sp$style_edits <- p$style_edits
+  sp
 }
 
 # The page maps a target's page is put together from, nearest first, named
-# by where they are: own, style:<name>, pattern:<name>, defaults
+# by where they are: own, def:<name> (a definition of the chain), study (the
+# study's tokens)
 .pgs_layers <- function(sp, target) {
   lapply(.pgs_layers_as_said(sp, target), .pgs_style_norm)
 }
@@ -136,47 +140,90 @@
   page
 }
 
-# ---- the study's page configurations (a style set of defaults.yml styles:)
+# ---- the definitions a page comes from -------------------------------------
 
 .pgs_blocks <- c("first", "last")
 .pgs_bands <- c("header", "footer", "titles", "footnotes")
 
-# The name of the study's default configuration: study.yml settings.style,
-# else standard (the study's own set of that name, else its series' style;
-# tflspec's .style_default_name())
-.pgs_default_style <- function(st) {
-  nm <- st$study$settings$style
-  if (is.character(nm) && length(nm) == 1L && !is.na(nm) && nzchar(nm)) nm else "standard"
+# a tflspec function by its name (NULL: this tflspec has none)
+.pgs_tflspec_fn <- function(name) {
+  get0(name, envir = asNamespace("tflspec"), mode = "function", inherits = FALSE)
 }
 
-# The configuration a report uses: its `style:`, else the study's default
-.pgs_style_of <- function(sp, id) {
-  nm <- sp$outputs[[id]]$style
-  if (is.character(nm) && length(nm) == 1L && !is.na(nm) && nzchar(nm)) nm
-  else .pgs_default_style(sp$study)
+# The series the study's page comes from: its one copied series (tflspec's
+# .report_fold_series()), else tflspec's own (a study not saved, or with no
+# copy or several)
+.pgs_study_series <- function(st) {
+  f <- .pgs_tflspec_fn(".report_fold_series")
+  s <- if (is.function(f) && is.list(st)) tryCatch(f(st), error = function(e) NULL)
+  if (is.character(s) && length(s) == 1L && !is.na(s) && nzchar(s)) return(s)
+  d <- get0(".style_series_default", envir = asNamespace("tflspec"), inherits = FALSE)
+  if (is.character(d) && length(d) == 1L) d else "tflspec_v1"
 }
 
-# The series' styles the study has no set of its own of (tflspec's
-# tfl_styles(), source "series": the style definitions in the series'
-# templates folder, the study's copy first); read only here
-.pgs_series_style_names <- function(st) {
-  d <- tryCatch(tflspec::tfl_styles(st), error = function(e) NULL)
-  if (is.null(d)) character() else d$name[d$source == "series"]
-}
-
-# A series style's page (read only: its definition's chain folded, tflspec's
-# .style_def_page()): `<series>/<style>` names the series, else `series` (the
-# report's template's), else tflspec's own series; NULL when there is no
-# style of that name
-.pgs_series_style_page <- function(st, name, series = NULL) {
-  if (is.character(name) && length(name) == 1L && !is.na(name) && grepl("/", name, fixed = TRUE)) {
-    series <- sub("/.*$", "", name)
-    name <- sub("^[^/]*/", "", name)
-  }
-  f <- get0(".style_def_page", envir = asNamespace("tflspec"), mode = "function")
-  if (!is.function(f)) return(NULL)
+# Whether the study has a copy of the series (spec/series/<series>/series.yml)
+.pgs_copied <- function(st, series) {
   dir <- if (is.list(st)) st$dir
-  tryCatch(f(name, series, dir), error = function(e) NULL)
+  is.character(dir) && length(dir) == 1L && !is.na(dir) &&
+    file.exists(file.path(.copy_root(dir), series, "series.yml"))
+}
+
+# The definition a target's page is read from, "<series>/<name>": a
+# report's template (a bare name: of the study's series), a definition
+# target's own, NA's standard
+.pgs_def_id <- function(sp, target) {
+  ser <- function() .pgs_study_series(sp$study)
+  if (is.na(target)) return(paste0(ser(), "/standard"))
+  if (.is_pattern_id(target)) return(substring(target, 2L))
+  o <- sp$outputs[[target]]
+  nm <- if (is.list(o$template)) o$template$name else o$template
+  if (!is.character(nm) || length(nm) != 1L || is.na(nm) || !nzchar(nm)) {
+    return(paste0(ser(), "/standard"))
+  }
+  if (grepl("/", nm, fixed = TRUE)) nm else paste0(ser(), "/", nm)
+}
+
+.pgs_chain_cache <- new.env(parent = emptyenv())
+
+# A definition's chain as tflspec reads it (.tpl_def(): the study's copy
+# when the study has one, else the installed series' -- read only here),
+# leaf first: list(id, series, chain (the names), files, pages (each
+# definition's own `page:` as written), style (the chain's nearest style),
+# copied); NULL when tflspec cannot read it.  Kept while the copy's files
+# are the same.
+.pgs_chain <- function(st, id) {
+  if (!is.character(id) || length(id) != 1L || is.na(id) || !grepl("/", id, fixed = TRUE)) {
+    return(NULL)
+  }
+  series <- sub("/.*$", "", id)
+  copied <- .pgs_copied(st, series)
+  dir <- if (copied) st$dir
+  fs <- if (copied) list.files(file.path(.copy_root(dir), series, "templates"), full.names = TRUE)
+  key <- list(dir, fs, if (length(fs)) file.mtime(fs))
+  k <- .pgs_chain_cache[[id]]
+  if (!is.null(k) && identical(k$key, key)) return(k$out)
+  tf <- .pgs_tflspec_fn(".tpl_def")
+  rd <- .pgs_tflspec_fn(".tpl_def_read")
+  h <- .pgs_tflspec_fn(".series_handlers")
+  def <- if (is.function(tf)) tryCatch(tf(id, dir, tags = "series"), error = function(e) NULL)
+  out <- NULL
+  if (!is.null(def) && is.function(rd) && is.function(h)) {
+    files <- rev(attr(def, "files"))
+    chain <- rev(attr(def, "chain"))
+    pages <- lapply(files, function(f) tryCatch(rd(f, h())[["page"]], error = function(e) NULL))
+    names(pages) <- chain
+    out <- list(id = id, series = series, chain = chain, files = files, pages = pages,
+                style = attr(def, "style") %||% NA_character_, copied = copied)
+  }
+  assign(id, list(key = key, out = out), envir = .pgs_chain_cache)
+  out
+}
+
+# A definition's own page now: the Page tab's unsaved edit of it (the
+# planner's `style_edits`, carried in the spec by .pgs_spec()), else its file's
+.pgs_def_own <- function(sp, ch, nm) {
+  k <- paste0(ch$series, "/", nm)
+  if (k %in% names(sp$style_edits)) sp$style_edits[[k]] else ch$pages[[nm]]
 }
 
 # A band's lines as one map by line: a configuration's lines by block and
@@ -224,6 +271,10 @@
     for (blk in names(out)) {
       n <- suppressWarnings(as.numeric(names(out[[blk]])))
       out[[blk]] <- out[[blk]][order(is.na(n), n)]
+      # (lines 1, 2 ... n: a sequence, as the series' definitions write a block)
+      if (identical(names(out[[blk]]), as.character(seq_along(out[[blk]])))) {
+        out[[blk]] <- unname(out[[blk]])
+      }
     }
   }
   out
@@ -236,31 +287,6 @@
   page
 }
 
-# A configuration's page as the layers hold it (.pgs_set_page())
-.pgs_cfg_page <- function(st, name, series = NULL) {
-  .pgs_flat_page(.pgs_set_page(st, name, series) %||% list(), TRUE)
-}
-
-# The page a name gives (tflspec's .tpl_style_set(), without the study's
-# page over it): its page set -- the study's own (spec/defaults.yml
-# `styles:`), else the style of that name of the report's series (`series`,
-# its template's; tflspec's own series when NULL) -- and, for a name with no
-# page set (a set of the data or content step only, `<name>: {}`), the
-# study's default set's, else the series' standard (canon 11-28 CANON-1: a
-# step with no set of the name does nothing)
-.pgs_set_page <- function(st, name, series = NULL) {
-  .pgs_page_of(st, name, series) %||% .pgs_page_of(st, .pgs_default_style(st), series) %||%
-    .pgs_series_style_page(st, "standard", series)
-}
-
-# The page set of a name, as .pgs_set_page() looks it up; NULL when none
-# has it.  The series is closed: no other series is searched (tflspec).
-.pgs_page_of <- function(st, name, series = NULL) {
-  own <- if (!grepl("/", name, fixed = TRUE)) st$styles[[name]]
-  if (!is.null(own$page)) return(own$page)
-  .pgs_series_style_page(st, name, series)
-}
-
 # The series of a report's template ("<series>/<name>"), NULL for none
 .pgs_series_of <- function(o) {
   nm <- if (is.list(o$template)) o$template$name else o$template
@@ -269,54 +295,37 @@
   }
 }
 
-# The study's page (spec/defaults.yml `page: defaults:`) as a layer over a
-# report's set (`cfg`, its flat page): its keys by line; a block it takes
-# away (`footer: {last: !unset}`) takes away each line of that block of the
-# set's
-.pgs_study_page <- function(st, cfg) {
-  pg <- st$defaults$page
-  if (!is.list(pg) || !length(pg)) return(list())
-  for (b in intersect(.pgs_bands, names(pg))) {
-    m <- pg[[b]]
-    if (!is.list(m) || .pgs_unset(m)) next
-    gone <- names(m)[names(m) %in% .pgs_blocks & vapply(m, .pgs_unset, NA)]
-    m[gone] <- NULL
-    m <- .pgs_flat_band(m, TRUE)
-    below <- names(cfg[[b]])
-    for (k in below[sub(":.*$", "", below) %in% gone]) m[k] <- list(tflspec::tfl_unset())
-    pg[b] <- list(m)
-  }
-  pg
-}
-
 # The study's tokens (study.yml `tokens:`)
 .pgs_study_tokens <- function(st) {
   tk <- st$study$tokens
   if (is.list(tk)) tk else list()
 }
 
+# A chain's definitions as layers, nearest first: def:<name>
+.pgs_def_layers <- function(sp, ch) {
+  if (is.null(ch)) return(list())
+  out <- lapply(ch$chain, function(nm) .pgs_flat_page(.pgs_def_own(sp, ch, nm) %||% list(), TRUE))
+  stats::setNames(out, paste0("def:", ch$chain))
+}
+
 .pgs_layers_as_said <- function(sp, target) {
   st <- sp$study
   tk <- .pgs_study_tokens(st)
+  ch <- .pgs_chain(st, .pgs_def_id(sp, target))
+  defs <- .pgs_def_layers(sp, ch)
   if (is.na(target) || .is_pattern_id(target)) {
-    # the study's default configuration, or one by its name: complete, and the
-    # study's tokens beside it (their own file, study.yml)
-    pg <- .pgs_cfg_page(st, if (is.na(target)) .pgs_default_style(st) else substring(target, 2L))
-    if (length(tk)) pg$tokens <- tk
-    return(list(own = pg))
+    # a definition: its own page over its chain's, and the study's tokens
+    # (their own file, study.yml) its own here
+    out <- c(list(own = if (length(defs)) defs[[1L]] else list()), defs[-1L])
+    if (length(tk)) out$own$tokens <- tk
+    return(out)
   }
   o <- sp$outputs[[target]]
   out <- list(own = .pgs_flat_page(o$page %||% list(), FALSE))
   # (the report's tokens: its top-level `tokens:`, canon 12-01)
   if (length(o$tokens)) out$own$tokens <- o$tokens
-  nm <- .pgs_style_of(sp, target)
-  cfg <- .pgs_cfg_page(st, nm, .pgs_series_of(o))
-  # (the study's page over the set, with the study's tokens: the study's
-  # layer; tflspec: the set < the study's page < template < report)
-  dflt <- .pgs_study_page(st, cfg)
-  if (length(tk)) dflt$tokens <- tk
-  if (length(dflt)) out$defaults <- dflt
-  out[[paste0("style:", nm)]] <- cfg
+  out <- c(out, defs)
+  if (length(tk)) out$study <- list(tokens = tk)
   out
 }
 
@@ -499,24 +508,12 @@
   out
 }
 
-# Every page of a spec, and the reports' styles: what step 3's form is
+# Every page of a spec, and the reports' templates: what step 3's form is
 # drawn from (a value that changes when they do)
 .pgs_pages <- function(sp) {
   if (is.null(sp)) return(NULL)
-  list(lapply(sp$study$styles, `[[`, "page"), sp$study$study$tokens, sp$study$study$settings$style,
-       lapply(sp$outputs, function(o) list(o$page, o$style)), sp$study$defaults$page)
-}
-
-# the page configurations of the study other than its default (defaults.yml
-# `styles:`): what the screen calls its page patterns
-.pgs_patterns <- function(sp) {
-  sort(setdiff(names(sp$study$styles %||% list()), .pgs_default_style(sp$study)))
-}
-
-# a report's configuration when it is not the study's default (NA: Standard)
-.pgs_pattern_of <- function(sp, id) {
-  nm <- .pgs_style_of(sp, id)
-  if (identical(nm, .pgs_default_style(sp$study))) NA_character_ else nm
+  list(sp$style_edits, sp$study$study$tokens,
+       lapply(sp$outputs, function(o) list(o$page, o$tokens, o$template)))
 }
 
 # ---- writing ---------------------------------------------------------------
@@ -544,6 +541,7 @@
   attr(p, "changed") <- NULL
   if (!length(page)) page <- NULL
   sp <- p$spec
+  sp$style_edits <- p$style_edits
   old <- .pgs_layers(sp, target)$own
   if (identical(page %||% list(), old)) return(p)
   if (!is.na(target) && !.is_pattern_id(target)) {
@@ -557,39 +555,35 @@
     o["tokens"] <- list(if (length(tk)) tk)
     return(.spec_set_output(p, target, o, page_only = TRUE))
   }
-  st <- sp$study
-  nm <- if (is.na(target)) .pgs_default_style(st) else substring(target, 2L)
-  # (a name the study has no page set of: a series' style, or a set of the
-  # data or content step only, `<name>: {}` -- its page is not the study's
-  # to change here)
-  if (is.null(st$styles[[nm]]$page)) {
-    if (!is.null(st$styles[[nm]])) {
-      stop("The set ", nm, " has no page configuration of its own (defaults.yml styles:): its ",
-           "reports take the study's default one's page. Add one to defaults.yml styles: to ",
-           "change it here.", call. = FALSE)
-    }
-    if (!is.null(.pgs_series_style_page(st, nm))) {
-      stop("The page configuration ", nm, " is the series' style (its templates/", nm, ".yml): ",
-           "give the study a set of that name (defaults.yml styles:) to change it here.",
-           call. = FALSE)
-    }
-    stop("The study has no page configuration ", nm, " (defaults.yml styles:); ",
-         "add it first (it is neither one of the study's nor a style of its series).", call. = FALSE)
+  # a definition of the study's copy: the planner's unsaved `style_edits`
+  # (the study's save writes them, .style_save_edits()); the tokens are
+  # study.yml's
+  id <- .pgs_def_id(sp, target)
+  ch <- .pgs_chain(sp$study, id)
+  if (is.null(ch)) stop("No definition ", id, " (tflspec cannot read it).", call. = FALSE)
+  if (!ch$copied) {
+    stop("The study has no copy of the series ", ch$series, ": its page is the installed ",
+         "series' (read only). Copy the series into the study first.", call. = FALSE)
   }
   old_tk <- old$tokens
   old$tokens <- NULL
   new_tk <- page$tokens
   page$tokens <- NULL
-  styles_changed <- !identical(page %||% list(), old)
-  # (the set's page only: the study's page, `page: defaults:`, is written
-  # back as the study has it)
-  if (styles_changed) sp$study$styles[[nm]]["page"] <- list(.pgs_unflat_page(page, TRUE))
+  if (!identical(page %||% list(), old)) {
+    own <- .pgs_unflat_page(page, TRUE) %||% list()
+    e <- p$style_edits %||% list()
+    nm <- sub("^[^/]*/", "", id)
+    if (identical(own, ch$pages[[nm]] %||% list())) e[[id]] <- NULL else e[id] <- list(own)
+    p$style_edits <- if (length(e)) e
+  }
   if (!identical(new_tk %||% list(), old_tk %||% list())) {
     sp$study$study$tokens <- if (length(new_tk)) new_tk
     sp$text[[.study_file]] <- .study_yml_tokens_lines(sp$text[[.study_file]], new_tk)
+    sp$style_edits <- NULL
+    p$spec <- sp
+    p <- .spec_view_study_page(p)
   }
-  p$spec <- sp
-  if (styles_changed) .spec_set_study_part(p, "defaults") else .spec_view_study_page(p)
+  p
 }
 
 # study.yml's lines with its `tokens:` block as `tokens` say it (none: no
@@ -708,25 +702,6 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   if (is.na(at)) c(lines, kept) else append(lines, kept, after = at - 1L)
 }
 
-# A page configuration's one row of the report sheet (output_id only): all
-# there is of a configuration with no page rows
-.pattern_marker <- function(x, id) {
-  d <- .normalize_sheet(x$sheets$report, "report")
-  row <- d[0L, , drop = FALSE]
-  row[1L, ] <- NA
-  row$output_id <- id
-  x$sheets$report <- rbind(d, row)
-  x
-}
-
-# Whether the view has a row of the configuration `id` in any of the sheets
-.pattern_in_view <- function(x, id, sheets = .page_sheets) {
-  any(vapply(x$sheets[sheets], function(d) any(d$output_id %in% id), NA))
-}
-
-# A configuration's name: a letter, then letters, digits or _
-.pattern_rx <- "^[A-Za-z][A-Za-z0-9_]*$"
-
 # The view's study rows of the report sheets (the study's default page
 # configuration and tokens: blank output_id) made again from the spec
 .spec_view_study_page <- function(p) {
@@ -743,13 +718,6 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
     old <- sheet_rows(p, s, NA_character_)
     if (!identical(no_id(old), no_id(new))) p <- set_sheet_rows(p, s, NA_character_, no_id(new))
   }
-  # (a page configuration is a name on the sheets too: a configuration with
-  # nothing that differs from the default rows has one empty row of the report
-  # sheet, so a report's pattern cell is known)
-  keep <- setdiff(names(st$styles), .pgs_default_style(st))
-  for (nm in keep) {
-    if (!.pattern_in_view(p, paste0("@", nm))) p <- .pattern_marker(p, paste0("@", nm))
-  }
   if (!is.null(p$spec$base)) p$spec$base <- .planner_body(p)
   p
 }
@@ -759,6 +727,7 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
 # no difference: the key goes instead.
 .pgs_set_arg <- function(p, target, fn, arg, value) {
   sp <- .pgs_spec(p)
+  target <- .pgs_def_target(sp, target, c(fn, arg))
   layers <- .pgs_layers(sp, target)
   below <- .pgs_find(layers[-1L], c(fn, arg))
   if (!is.null(value)) {
@@ -776,6 +745,7 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
 .pgs_set_line <- function(p, target, band, line, left = NA, center = NA, right = NA,
                           omit = FALSE, drop = FALSE) {
   sp <- .pgs_spec(p)
+  target <- .pgs_def_target(sp, target, c(band, as.character(line)))
   layers <- .pgs_layers(sp, target)
   line <- as.character(line)
   value <- if (drop) NULL else if (omit) tflspec::tfl_unset() else {
@@ -828,108 +798,78 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   .pgs_write(p, target, page)
 }
 
-# ---- the page configuration a report uses ---------------------------------
+# ---- the definitions a study-wide edit writes ------------------------------
 
-# A report's page configuration (NA or "Standard": the study's default): its
-# `style:`.  A name the study's styles: or its series' styles have; the
-# study's default one is no choice (`style:` goes).
-.pgs_set_pattern <- function(p, id, pattern) {
-  if (!is.na(pattern) && identical(pattern, "Standard")) pattern <- NA_character_
+# The definition a definition target's edit of `path` goes to (decision
+# 12-03): the one of its chain the value comes from, else the chain's root
+# (standard: a key no definition sets).  A report's target is its own.
+.pgs_def_target <- function(sp, target, path) {
+  if (!is.na(target) && !.is_pattern_id(target)) return(target)
+  ch <- .pgs_chain(sp$study, .pgs_def_id(sp, target))
+  if (is.null(ch)) return(target)
+  layers <- .pgs_layers(sp, target)
+  f <- .pgs_find(layers, path)
+  nm <- if (is.na(f$from)) ch$chain[[length(ch$chain)]] else if (identical(f$from, "own")) {
+    ch$chain[[1L]]
+  } else sub("^def:", "", f$from)
+  paste0("@", ch$series, "/", nm)
+}
+
+# The file a definition is written to (the study's copy) and the reports
+# whose page it reaches (their template's chain has it)
+.pgs_def_file <- function(sp, def_id) {
+  .style_page_file(sp$study$dir %||% "", sub("/.*$", "", def_id), sub("^[^/]*/", "", def_id))
+}
+.pgs_def_reports <- function(sp, def_id) {
+  s <- sub("/.*$", "", def_id)
+  nm <- sub("^[^/]*/", "", def_id)
+  ids <- names(sp$outputs)
+  ids[vapply(ids, function(i) {
+    ch <- .pgs_chain(sp$study, .pgs_def_id(sp, i))
+    !is.null(ch) && identical(ch$series, s) && nm %in% ch$chain
+  }, NA)]
+}
+
+# The style definitions of the study's series (tflspec::tfl_styles(): the
+# copy's, else the installed series'), standard first
+.pgs_style_names <- function(sp) {
+  s <- .pgs_study_series(sp$study)
+  d <- tryCatch(tflspec::tfl_styles(sp$study, s), error = function(e) NULL)
+  nm <- if (is.data.frame(d) && "name" %in% names(d)) d$name else character()
+  c(intersect("standard", nm), sort(setdiff(nm, "standard")))
+}
+
+# A code report's style: its template is a style of its series
+# (`template: {name: <series>/<style>}`); a report whose template is a
+# layout takes the layout's style (none to choose here)
+.pgs_set_style <- function(p, id, style) {
   sp <- .pgs_spec(p)
   o <- sp$outputs[[id]]
   if (is.null(o)) stop("The spec has no report ", id, ".", call. = FALSE)
-  if (!is.na(pattern) && !pattern %in% c(names(sp$study$styles), .pgs_series_style_names(sp$study))) {
-    stop("No page configuration ", pattern, ".", call. = FALSE)
+  ch <- .pgs_chain(sp$study, .pgs_def_id(sp, id))
+  if (is.null(ch) || !identical(ch$chain[[1L]], ch$style)) {
+    stop("The report ", id, " takes its page from its template's style: no style to choose.",
+         call. = FALSE)
   }
-  if (!is.na(pattern) && identical(pattern, .pgs_default_style(sp$study))) pattern <- NA_character_
-  new <- if (is.na(pattern)) NULL else pattern
-  if (identical(o$style, new)) return(p)
-  o["style"] <- list(new)
+  if (!style %in% .pgs_style_names(sp)) stop("No style ", style, ".", call. = FALSE)
+  if (identical(ch$chain[[1L]], style)) return(p)
+  tp <- if (is.list(o$template)) o$template else list()
+  tp$name <- paste0(ch$series, "/", style)
+  o["template"] <- list(tp)
   p <- .spec_ensure(p)
   p <- .spec_sync(p, p$spec$meta)
   .spec_set_output(p, id, o, page_only = TRUE)
 }
 
-# A report's `extends` as one line (a map by step: content: none; data: a, b)
-.pgs_extends_label <- function(x) {
-  if (is.null(x)) return("-")
-  if (!is.list(x)) return(paste(x, collapse = ", "))
-  paste(sprintf("%s: %s", names(x), vapply(x, paste, "", collapse = ", ")), collapse = "; ")
-}
-
-# The reports that use a page configuration
-.pgs_pattern_reports <- function(sp, name) {
-  ids <- names(sp$outputs)
-  ids[vapply(ids, function(i) identical(.pgs_style_of(sp, i), name), NA)]
-}
-
-# A configuration's name: a letter, then letters, digits or _; not the
-# screen's word for the default.  (A series style's name is allowed: the
-# study's own set of that name is the one its reports take, tflspec.)
-.pgs_check_name <- function(st, name, what = "A page configuration's") {
-  name <- trimws(sub("^@", "", name %||% ""))
-  if (!grepl(.pattern_rx, name)) {
-    stop(what, " name is a letter, then letters, digits or _ (Compact): not '", name, "'.",
-         call. = FALSE)
+# The study's copy of its series, made at the user's click (never without
+# one, decision 12-03): tfl_copy_templates() of the whole series into the
+# saved study's folder
+.pgs_copy_series <- function(sp) {
+  dir <- sp$study$dir
+  if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !dir.exists(dir)) {
+    stop("Save the study first: its copy of the series goes into its folder.", call. = FALSE)
   }
-  if (identical(name, "Standard")) {
-    stop("Standard is the study's default configuration here: give the new one another name.",
-         call. = FALSE)
-  }
-  if (name %in% names(st$styles)) stop("There is a page configuration '", name, "' already.", call. = FALSE)
-  name
-}
-
-# A new page configuration: a copy of the study's default one (a set is
-# complete: it shares nothing)
-.pgs_add_pattern <- function(p, name) {
-  p <- .spec_ensure(p)
-  p <- .spec_sync(p, p$spec$meta)
-  sp <- p$spec
-  name <- .pgs_check_name(sp$study, name)
-  base <- sp$study$styles[[.pgs_default_style(sp$study)]]
-  # (its page the default set's page as reports take it: the study's own,
-  # a series', a built-in one -- complete; the study's page lies over both)
-  sp$study$styles[[name]] <- list(page = .pgs_set_page(sp$study, .pgs_default_style(sp$study)),
-                                  content = base$content %||% list())
-  p$spec <- sp
-  .spec_set_study_part(p, "defaults")
-}
-
-# A page configuration renamed: its set and the reports that use it
-.pgs_rename_pattern <- function(p, name, new) {
-  p <- .spec_ensure(p)
-  p <- .spec_sync(p, p$spec$meta)
-  sp <- p$spec
-  if (!name %in% .pgs_patterns(sp)) stop("No page configuration ", name, ".", call. = FALSE)
-  new <- .pgs_check_name(sp$study, new)
-  used <- .pgs_pattern_reports(sp, name)
-  sty <- sp$study$styles
-  names(sty)[names(sty) == name] <- new
-  sp$study$styles <- sty
-  p$spec <- sp
-  p <- .spec_set_study_part(p, "defaults")
-  for (id in used) {
-    o <- p$spec$outputs[[id]]
-    o["style"] <- list(new)
-    p <- .spec_set_output(p, id, o, page_only = TRUE)
-  }
-  p
-}
-
-# A page configuration no report uses taken away (the study's default one
-# stays)
-.pgs_remove_pattern <- function(p, name) {
-  p <- .spec_ensure(p)
-  p <- .spec_sync(p, p$spec$meta)
-  sp <- p$spec
-  if (!name %in% .pgs_patterns(sp)) stop("No page configuration ", name, ".", call. = FALSE)
-  used <- .pgs_pattern_reports(sp, name)
-  if (length(used)) {
-    stop("The page configuration '", name, "' is used by ", paste(used, collapse = ", "),
-         ": choose another for them first.", call. = FALSE)
-  }
-  sp$study$styles[[name]] <- NULL
-  p$spec <- sp
-  .spec_set_study_part(p, "defaults")
+  s <- .pgs_study_series(sp$study)
+  tfl_copy_templates(dir, series = s)
+  invisible(TRUE)
 }
