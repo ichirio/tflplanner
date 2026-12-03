@@ -30,9 +30,12 @@
 # tab): root/<id> made at once with tfl_ai_study_init() over the sample's
 # ADaM, copied into its data/adam; the TOC, the shells and the ADaM spec in
 # its docs/, the SAP in ai/docs/; registered.  Gives list(study, kit), the
-# kit's paths those in the study (the AI tab's step 1 filled with them).
-# Nothing is left behind when it fails.
-.ai_sample_study <- function(id, kit, root = studies_root(), home = tflplanner_home(), title = NULL) {
+# kit's paths those in the study (the AI tab's step 1 filled with them),
+# and the study's copy of its `series`.  Nothing is left behind when it
+# fails.
+.ai_sample_study <- function(id, kit, series, root = studies_root(), home = tflplanner_home(),
+                             title = NULL) {
+  series <- .check_series(series)
   dir <- .study_path(root, id)
   if (dir.exists(dir)) stop(sprintf("A folder %s is already there.", dir), call. = FALSE)
   dir.create(dir, recursive = TRUE)
@@ -54,6 +57,7 @@
               adam_spec = put(kit$adam_spec, "docs"),
               docs = vapply(kit$docs, put, "", sub = "ai/docs", USE.NAMES = FALSE))
   tflspec::tfl_ai_study_init(dir, adam = adam, study_id = id, title = title)
+  .study_series_copy(dir, series)
   s <- register_study(dir, home = home)
   ok <- TRUE
   list(study = s, kit = out)
@@ -68,13 +72,16 @@
 #' study `root/<study_id>` is then made over the sample's ADaM
 #' ([tflspec::tfl_ai_study_init()]) with the TOC, the shells and the ADaM
 #' spec in its `docs/`, the ADaM in `data/adam/` and the SAP in `ai/docs/`,
-#' and registered.  Everything in it is fictional.
+#' with its copy of the template series `series` ([create_study()]), and
+#' registered.  Everything in it is fictional.
 #'
 #' The returned `kit` holds the paths of the materials inside the study:
 #' `toc`, `shells`, `adam`, `adam_spec` and `docs`.  These are what
 #' [tflspec::tfl_ai_prepare()] takes (`toc`, `shells`, `adam`, `adam_spec`
 #' and `docs`), the same fields the AI tab's step 1 is filled with.
 #'
+#' @param series The template series the study starts from, as in
+#'   [create_study()]: no default.
 #' @param root The studies folder (default: where new studies go, see
 #'   [setup_tflplanner()]).
 #' @param study_id The new study's ID (default `DMY-001`).
@@ -89,7 +96,7 @@
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
 #' # (a few seconds: it writes the sample's materials and the study)
-#' made <- create_ai_sample_study()
+#' made <- create_ai_sample_study("tflspec_v1")
 #' kit <- made$kit
 #' # then, as the AI tab's step 1 does:
 #' p <- tflspec::tfl_ai_prepare(made$study$path, toc = kit$toc, adam = kit$adam,
@@ -98,10 +105,12 @@
 #' }
 #' options(old)
 #' @export
-create_ai_sample_study <- function(root = studies_root(home), study_id = "DMY-001",
+create_ai_sample_study <- function(series, root = studies_root(home), study_id = "DMY-001",
                                    title = "Example Pharma DMY-001 (fictional)",
                                    home = tflplanner_home()) {
+  series <- .check_series(series)
   kit <- .ai_sample_kit(file.path(home, "samples", "ai-sample"))
-  made <- .ai_sample_study(study_id, kit, root = root, home = home, title = title)
+  made <- .ai_sample_study(study_id, kit, series = series, root = root, home = home,
+                           title = title)
   invisible(made)
 }

@@ -21,7 +21,7 @@ test_that("a font per script survives the YAML round trip", {
 
 test_that("the study's font and language reach study_setup.R's page section", {
   local_home()
-  s <- create_study("NEW-J")
+  s <- new_study("NEW-J")
   s$planner <- set_study_page_value(s$planner, "font",
                                     "latin = Courier New | east_asian = MS Mincho")
   s$planner <- set_study_page_value(s$planner, "font_lang", "east_asian = ja")
@@ -38,7 +38,7 @@ test_that("the study's font and language reach study_setup.R's page section", {
 test_that("a new study made in the Japanese app keeps Courier New only", {
   local_home()
   .set_config("language", "ja")
-  s <- create_study("NEW-JA")
+  s <- new_study("NEW-JA")
   expect_true(is.na(study_page_value(s$planner, "font")))
   expect_true(is.na(study_page_value(s$planner, "font_lang")))
   set <- readLines(file.path(s$path, .study_setup_path()))

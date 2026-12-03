@@ -54,7 +54,10 @@ add_args <- function(p, id) p$spec$outputs[[id]]$template$args
 # the sample study (not run), its ID
 sample_for_add <- function(id = "ADDG") {
   home <- local_home(parent.frame())
-  suppressMessages(create_sample_study(run = FALSE, home = home, study_id = id))
+  s <- suppressMessages(create_sample_study(run = FALSE, home = home, study_id = id))
+  # (the study's copy of the whole series, as create_study() makes one: the
+  # add dialog lists the study's copies only)
+  invisible(tfl_copy_templates(s$path, series = test_series))
   id
 }
 
@@ -652,7 +655,7 @@ test_that("a summary's preview (demog's arguments) reads the study standard the 
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))
   # (a report names <series>/<template>: the study holds its copy)
-  invisible(tfl_copy_templates(s$path, "tflspec_v1/tflspec_summary"))
+  invisible(tfl_copy_templates(s$path, series = test_series))
   # (the values' text from the study's code list, as demog's default said it)
   o <- tflspec::tfl_output("T-DM", "table", label = "Demog", common = list(population = "SAF"),
                            template = list(name = "tflspec_v1/tflspec_summary",
@@ -705,32 +708,35 @@ test_that("the dialog shows a key argument open under the required ones, marked,
   })
 })
 
-# ---- Add from a series template: the study's copy (tflspec#879) ------------------------------
+# ---- Add from a series template: the study's copy only (canon 11-24) ------------------------
 
-test_that("Add from a series template copies it into the study and says so", {
+test_that("Add from a series template reads the study's copy; one the study has not copied is not added", {
   id <- sample_for_add("TCOPY")
   shown <- watch_add()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     dir <- rv$study$path
     nm <- "tflspec_v1/tflspec_summary"
+    # (the study's copy is made with the study, or by the series screen: here
+    # by hand, nothing on adding the report)
+    invisible(tfl_copy_templates(dir, nm))
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "TC-1",
                       modal_desc = "", modal_tpl_table = nm)
     do.call(session$setInputs, stats::setNames(list("TRT01A"), paste0("mtpl_", .tpl_id_part(nm), "__by")))
     session$setInputs(add_ok = 1)
     expect_true("T-TC-1" %in% rv$p$outputs$output_id)
-    expect_true(file.exists(.tpl_copy_file(dir, nm)))
-    expect_true(any(grepl("Copied the template tflspec_v1/tflspec_summary into this study", add_notes(shown), fixed = TRUE)))
-    expect_match(add_html(output$series_copies$html), "tflspec_v1/tflspec_summary", fixed = TRUE)
-    # a second report from it: the copy there, nothing said
+    expect_false(any(grepl("Copied the template", add_notes(shown), fixed = TRUE)))
+    # a series template the study has no copy of: not added, said
+    unlink(.tpl_copy_file(dir, nm))
     n <- length(shown$notes)
     session$setInputs(add = 2, modal_type = "table", modal_how = "template", modal_id = "TC-2",
                       modal_desc = "", modal_tpl_table = nm)
     do.call(session$setInputs, stats::setNames(list("TRT01A"), paste0("mtpl_", .tpl_id_part(nm), "__by")))
     session$setInputs(add_ok = 2)
-    expect_true("T-TC-2" %in% rv$p$outputs$output_id)
+    expect_false("T-TC-2" %in% rv$p$outputs$output_id)
     new <- add_notes(shown)[seq_len(length(shown$notes) - n) + n]
-    expect_false(any(grepl("Copied the template", new, fixed = TRUE)))
+    expect_true(any(grepl("has no copy of the template tflspec_v1/tflspec_summary", new, fixed = TRUE)))
+    expect_false(file.exists(.tpl_copy_file(dir, nm)))
   })
 })
 

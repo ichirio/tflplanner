@@ -1248,6 +1248,15 @@
         shiny::selectInput("ns_src", t("Copy from"),
                            stats::setNames(studies()$study_id,
                                            studies()$study_id))),
+      # (the sample comes with its own copy; a study copied takes the copy of
+      # the study it is copied from, when it has one)
+      shiny::conditionalPanel(
+        "input.ns_from != 'sample'",
+        .series_select_input("ns_series", t, width = "100%"),
+        shiny::conditionalPanel(
+          "input.ns_from == 'study'",
+          shiny::p(class = "small text-muted",
+                   t("A study with its own copy of the series gives the new study that copy, as it is.")))),
       shiny::textInput("ns_id",
                        t("Study ID (the folder name: letters, digits . _ -)"),
                        value = switch(from, sample = next_sample_id(),
@@ -1319,7 +1328,8 @@
       made <- NULL
       shiny::withProgress(message = t("Making the study from the AI sample ..."), {
         made <- guarded(create_ai_sample_study(
-          root = if (nzchar(root)) root else studies_root(), study_id = id))
+          series = input$ns_series, root = if (nzchar(root)) root else studies_root(),
+          study_id = id))
       })
       if (is.null(made)) return()
       shiny::removeModal()
@@ -1350,8 +1360,10 @@
       # sets and data catalog (create_study() with no planner)
       src <- if (identical(input$ns_from, "study")) guarded(open_study(input$ns_src))
       if (identical(input$ns_from, "study") && is.null(src)) return(.use_study(rv$study$path))
+      # (the series: the copied study's own copy, else the one chosen)
+      ser <- .study_series_copy_of(src$planner)$series
       made <- guarded(create_study(
-        trimws(input$ns_id),
+        trimws(input$ns_id), series = if (length(ser)) ser[[1L]] else input$ns_series,
         title = blank(input$ns_title), compound = blank(input$ns_compound),
         phase = blank(input$ns_phase),
         description = blank(input$ns_description), planner = src$planner,

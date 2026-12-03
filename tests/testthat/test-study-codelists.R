@@ -53,7 +53,7 @@ cl_study <- function(id, file = TRUE) {
   # sheets say nothing of has no row there)
   p <- add_page_pattern(p, "pp")
   for (o in c("DM", "DM2")) p <- set_report_pattern(p, o, "pp")
-  s <- create_study(id, planner = p)
+  s <- new_study(id, planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   sp <- file.path(s$path, "spec")
   cat("codelists:\n  SEX: [{value: F, label: DefF}, {value: M, label: DefM}]\n",
@@ -67,7 +67,7 @@ cl_file_text <- "ANRIND: [{value: LOW, label: Low}, {value: HIGH, label: High}]"
 
 # A study of one report (DM) in step with its files, nothing in the layers
 cl_plain <- function(id) {
-  s <- create_study(id, planner = cl_planner())
+  s <- new_study(id, planner = cl_planner())
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   save_study(s)
 }

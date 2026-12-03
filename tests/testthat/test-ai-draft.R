@@ -355,7 +355,7 @@ test_that("a new study: written by tfl_ai_prepare(), then registered; its ID che
   up <- file.path(tempdir(), "0.xlsx")
   file.copy(ai_toc, up, overwrite = TRUE)
   out <- .ai_new_study("NEW-1", up, "onco_toc_shell.xlsx", ai_adam,
-                       list(size = 3L, datasets = c("ADSL", "ADAE")), title = "A new study")
+                       list(size = 3L, datasets = c("ADSL", "ADAE")), title = "A new study", series = test_series)
   s <- out$study
   expect_s3_class(s, "rtfstudy")
   expect_identical(s$meta$study_id, "NEW-1")
@@ -372,7 +372,7 @@ test_that("a new study: written by tfl_ai_prepare(), then registered; its ID che
   expect_true(file.exists(file.path(s$path, "spec", "data.yml")))
   expect_match(.ai_new_study_problem("NEW-1"), "already registered")
   # a failure leaves no folder behind
-  expect_error(.ai_new_study("NEW-2", up, "x.xlsx", file.path(tempdir(), "no-such-adam")))
+  expect_error(.ai_new_study("NEW-2", up, "x.xlsx", file.path(tempdir(), "no-such-adam"), series = test_series))
   expect_false(dir.exists(file.path(studies_root(), "NEW-2")))
 })
 
@@ -410,6 +410,7 @@ test_that("step 1 in the app: read, then a new study written, registered and ope
     rv <- session$userData$rv
     ai <- session$userData$ai
     session$setInputs(`ai-study_mode` = "new", `ai-new_id` = "NEW-9", `ai-new_title` = "Nine",
+                      `ai-new_series` = test_series,
                       `ai-toc_path` = ai_toc, `ai-adam_dir` = ai_adam,
                       `ai-language` = "English", `ai-max_levels` = 15)
     expect_null(ai$prepared())
@@ -443,11 +444,11 @@ test_that("the workbook by its path: checked, then copied into the study's docs/
   dir.create(d, showWarnings = FALSE)
   file.copy(ai_toc, file.path(d, "TOC_SHELL.xlsx"), overwrite = TRUE)
   out <- .ai_new_study("PATH-1", file.path(d, "TOC_SHELL.xlsx"), "TOC_SHELL.xlsx", ai_adam,
-                       list(size = 3L))
+                       list(size = 3L), series = test_series)
   kept <- file.path(out$study$path, "docs", "TOC_SHELL.xlsx")
   expect_true(file.exists(kept))
   expect_identical(unname(tools::md5sum(kept)), unname(tools::md5sum(ai_toc)))
-  expect_error(.ai_new_study("PATH-2", file.path(d, "gone.xlsx"), "gone.xlsx", ai_adam),
+  expect_error(.ai_new_study("PATH-2", file.path(d, "gone.xlsx"), "gone.xlsx", ai_adam, series = test_series),
                "No file")
   expect_false(dir.exists(file.path(studies_root(), "PATH-2")))
 })
@@ -641,7 +642,8 @@ test_that("New study > the AI sample: the study made at once, open in the AI tab
   on.exit(options(old))
   sent <- ai_catch_updates()
   shiny::testServer(server_for("XYZ-1"), {
-    session$setInputs(ns_from = "ai_sample", ns_id = "aitest-02", ns_root = studies_root(), ns_ok = 1L)
+    session$setInputs(ns_from = "ai_sample", ns_id = "aitest-02", ns_root = studies_root(),
+                      ns_series = test_series, ns_ok = 1L)
     dir <- normalizePath(file.path(studies_root(), "aitest-02"), "/")
     expect_true("aitest-02" %in% list_studies()$study_id)
     expect_true(file.exists(file.path(dir, "study.yml")))
@@ -818,7 +820,7 @@ test_that("the requests to write: one report each; the workbook changed, read ag
 
 test_that("the agent in the app: one prompt on step 2, to copy", {
   local_home()
-  out <- .ai_new_study("AG-2", ai_toc, "onco_toc_shell.xlsx", ai_adam, list(size = 3L))
+  out <- .ai_new_study("AG-2", ai_toc, "onco_toc_shell.xlsx", ai_adam, list(size = 3L), series = test_series)
   path <- out$study$path
   expect_true(file.exists(file.path(path, "AGENTS.md")))
   old <- options(tflplanner.ai_drafts = TRUE)
@@ -883,7 +885,7 @@ test_that("a report not built, from <request>-build.md: read first; its texts af
   expect_identical(attr(u, "build"), "ae-1")
   expect_length(attr(u, "texts"), 0L)
 
-  out <- .ai_new_study("AG-4", ai_toc, "onco_toc_shell.xlsx", ai_adam, list(size = 3L))
+  out <- .ai_new_study("AG-4", ai_toc, "onco_toc_shell.xlsx", ai_adam, list(size = 3L), series = test_series)
   path <- out$study$path
   ai_drafts_of(path, "demographics-1")
   ai_build_repair(path, "demographics-1", "T-14-1-1", "object 'ard' not found")
@@ -964,7 +966,7 @@ test_that("the shells in a workbook of their own: read, kept in docs/, each requ
   expect_identical(unique(p$toc$book), "shells.xlsx")
   expect_true(all(p$toc$shell_found))
   out <- .ai_new_study("BK-1", f[1L], "toc.xlsx", ai_adam, list(size = 3L),
-                       shells = list(list(path = f[2L], name = "shells.xlsx")))
+                       shells = list(list(path = f[2L], name = "shells.xlsx")), series = test_series)
   path <- out$study$path
   expect_true(all(file.exists(file.path(path, "docs", c("toc.xlsx", "shells.xlsx")))))
   r <- .ai_requests(path)
@@ -1011,7 +1013,7 @@ test_that("requests added: the next names, the drafts kept; a report asked again
 test_that("an agent's study: a request asked again keeps the study's files and the agent's", {
   local_home()
   skip_unless_asked_again_stops()
-  out <- .ai_new_study("AG-4", ai_toc, "onco_toc_shell.xlsx", ai_adam, list(size = 3L))
+  out <- .ai_new_study("AG-4", ai_toc, "onco_toc_shell.xlsx", ai_adam, list(size = 3L), series = test_series)
   path <- out$study$path
   d <- file.path(tempdir(), "ai-more-agent")
   dir.create(d, showWarnings = FALSE)
@@ -1027,7 +1029,7 @@ test_that("an agent's study: a request asked again keeps the study's files and t
 
 test_that("the agent's first message: ai/agent_prompt.md when the study has it", {
   local_home()
-  out <- .ai_new_study("AG-3", ai_toc, "onco_toc_shell.xlsx", ai_adam, list(size = 3L))
+  out <- .ai_new_study("AG-3", ai_toc, "onco_toc_shell.xlsx", ai_adam, list(size = 3L), series = test_series)
   path <- out$study$path
   expect_true(file.exists(file.path(path, "ai", "agent_prompt.md")))
   expect_identical(.ai_agent_prompt(path), out$prepared$agent_prompt)
@@ -1075,7 +1077,7 @@ test_that("step 1 in the app: a workbook added to the requests; asked again, wri
 
 test_that("a study made with the ADaM outside its folder: its data found, no D01 for a report taken in", {
   local_home()
-  out <- .ai_new_study("ABS-1", ai_toc, "onco_toc_shell.xlsx", ai_adam, list(size = 3L))
+  out <- .ai_new_study("ABS-1", ai_toc, "onco_toc_shell.xlsx", ai_adam, list(size = 3L), series = test_series)
   path <- out$study$path
   # the catalog's paths are the ADaM folder's own (absolute)
   expect_true(all(startsWith(out$study$planner$ard$datasets$path, ai_adam)))
@@ -1119,12 +1121,12 @@ test_that("a new study that fails keeps what its folder held before (its data/ad
   home <- file.path(root, "home")
   bad <- file.path(root, "no-such-toc.xlsx")
   expect_error(.ai_new_study("KEEP-1", bad, "no-such-toc.xlsx", file.path(d, "data", "adam"),
-                             root = root, home = home))
+                             root = root, home = home, series = test_series))
   expect_true(file.exists(file.path(d, "data", "adam", "adsl.rds")))
   expect_identical(sort(list.files(d, all.files = TRUE, no.. = TRUE)), "data")
   # a folder that was not there is taken away whole
   expect_error(.ai_new_study("KEEP-2", bad, "no-such-toc.xlsx", file.path(d, "data", "adam"),
-                             root = root, home = home))
+                             root = root, home = home, series = test_series))
   expect_false(dir.exists(file.path(root, "KEEP-2")))
 })
 
@@ -1134,6 +1136,7 @@ test_that("step 1: a number unticked and applied, then back to the rule, before 
   shiny::testServer(server_for("XYZ-1"), {
     ai <- session$userData$ai
     session$setInputs(`ai-study_mode` = "new", `ai-new_id` = "NUM-8", `ai-new_title` = "Eight",
+                      `ai-new_series` = test_series,
                       `ai-toc_path` = ai_toc, `ai-adam_dir` = ai_adam,
                       `ai-language` = "English", `ai-max_levels` = 15)
     session$setInputs(`ai-read` = 1)
@@ -1356,7 +1359,7 @@ test_that("review depth: the company standard is the start; the files override i
   writeLines(c("study_id: X", "ai:", "  review:", "    figure: 2"), file.path(d, "study.yml"))
   expect_identical(.ai_review_read(d), c(figure = "2", table = "3", listing = "1"))
   # a new study's study.yml carries the company's levels
-  st <- create_study("NEW-AI")
+  st <- new_study("NEW-AI")
   y <- yaml::read_yaml(file.path(st$path, "study.yml"))
   expect_identical(y$ai$review, list(figure = "none", table = 0L, listing = 1L))
   expect_identical(.ai_review_read(st$path), c(figure = "none", table = "0", listing = "1"))
@@ -1375,7 +1378,7 @@ test_that("review depth: the company standard is the start; the files override i
 test_that("review depth: the built-in standards give the old defaults, a new study carries them", {
   local_home()
   expect_identical(.ai_review_company(), c(figure = "3", table = "2", listing = "1"))
-  st <- create_study("NEW-AI0")
+  st <- new_study("NEW-AI0")
   y <- yaml::read_yaml(file.path(st$path, "study.yml"))
   expect_identical(y$ai$review, list(figure = 3L, table = 2L, listing = 1L))
 })

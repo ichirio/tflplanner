@@ -27,7 +27,7 @@ skip_on_cran()
 
 test_that("one review for the app: the tab, the counts in the picker and the report head", {
   local_home()
-  create_study("RV", planner = .rv_ui_study())
+  new_study("RV", planner = .rv_ui_study())
   shiny::testServer(server_for("RV"), {
     review_now <- session$userData$review_now
     session$elapse(2100)
@@ -59,7 +59,7 @@ test_that("one review for the app: the tab, the counts in the picker and the rep
 
 test_that("a click on an item goes to it: the report, the page, the tabs, the grid's row", {
   local_home()
-  create_study("RV", planner = .rv_ui_study())
+  new_study("RV", planner = .rv_ui_study())
   shiny::testServer(server_for("RV"), {
     jump <- session$userData$review_jump
     sent <- list()
@@ -114,7 +114,7 @@ test_that("the deep check is the Review tab's (the Runs tab has no check card)",
   expect_false(grepl("check_result", ui, fixed = TRUE))
   expect_match(ui, "review-deep", fixed = TRUE)
   local_home()
-  create_study("RV", planner = .rv_ui_study())
+  new_study("RV", planner = .rv_ui_study())
   shiny::testServer(server_for("RV"), {
     review_now <- session$userData$review_now
     session$elapse(2100)

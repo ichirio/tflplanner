@@ -93,7 +93,8 @@ ai_ui <- function(id, lang = "en") {
                 shiny::textInput(ns("new_id"), t("ID (study_id)"), width = "12rem",
                                  placeholder = "ABC-123"),
                 shiny::textInput(ns("new_title"), paste0(t("Title"), " (title)"),
-                                 width = "20rem")),
+                                 width = "20rem"),
+                .series_select_input(ns("new_series"), t, width = "14rem")),
               shiny::uiOutput(ns("new_where"))),
             # the workbook: its path -- Browse... copies one from outside the
             # study into its docs/ -- or, with no dialog (a server), uploaded

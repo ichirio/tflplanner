@@ -81,7 +81,7 @@ test_that("the tokens and the grids' inherited rows follow the pattern", {
 
 test_that("step 3: the pattern chosen, a value written, a line left out, from the form", {
   local_home()
-  create_study("S1", planner = pat_planner())
+  new_study("S1", planner = pat_planner())
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     session$setInputs(target = "T1", nav = "make", step = "page")
@@ -147,7 +147,7 @@ test_that("titles and footnotes: the heading is the header's {OUTPUT_TITLE}, lin
 test_that("an edit on the form does not draw the pattern's select again", {
   local_home()
   p <- set_report_pattern(pat_planner(), "T1", "Compact")
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     session$setInputs(target = "T1", nav = "make", step = "page")
@@ -214,7 +214,7 @@ test_that("the form edits a pattern (its own over Standard) or Standard itself",
 
 test_that("the pattern dialog: a new pattern, edited by its target, renamed", {
   local_home()
-  create_study("S1", planner = pat_planner())
+  new_study("S1", planner = pat_planner())
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     session$setInputs(target = "T1", nav = "make", step = "page", pat_edit = 1)
@@ -298,7 +298,7 @@ test_that("a report's information: one store each, back to its default", {
 
 test_that("a token added and removed from the form; the veil only for the user's work", {
   local_home()
-  create_study("S1", planner = pat_planner())
+  new_study("S1", planner = pat_planner())
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     session$setInputs(target = "T1", nav = "make", step = "page")

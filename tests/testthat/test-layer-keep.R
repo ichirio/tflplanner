@@ -29,7 +29,7 @@ lk_study <- function(id, wide = TRUE, style = TRUE) {
                                method = "categorical", population_id = "SAF",
                                variables = "SEX")
   for (n in names(p$ard)) p$ard[[n]] <- .normalize_ard_sheet(p$ard[[n]], n)
-  s <- create_study(id, planner = copy_output(p, "DM", "DM2"))
+  s <- new_study(id, planner = copy_output(p, "DM", "DM2"))
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   sp <- file.path(s$path, "spec")
   writeLines(c("codelists:",

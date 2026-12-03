@@ -23,7 +23,6 @@
 "This study has no copy of this series yet: adding a report from one of its templates copies it.","この試験にはまだこのシリーズのコピーがありません。シリーズのテンプレートから帳票を追加するとコピーされます。"
 "This study's copies (spec/series/)","この試験のコピー (spec/series/)"
 "The series and templates this study reads, copied from their source when a report first used them (tfl_template_status). A source changed since is not taken in by itself: look at the differences and copy the template again.","この試験が読むシリーズとテンプレート。帳票が初めて使った時にソースからコピーしたものです (tfl_template_status)。その後にソースが変わっても自動では取り込みません。差分を見て、テンプレートをソースから取り直してください。"
-"This study has no copies yet: adding a report from a template copies it into the study (tfl_copy_templates).","この試験にはまだコピーがありません。テンプレートから帳票を追加すると、テンプレートが試験にコピーされます (tfl_copy_templates)。"
 "Template (template)","テンプレート (template)"
 "Copied from (from)","コピー元 (from)"
 "Copied at (copied_at)","コピーした日時 (copied_at)"
@@ -60,3 +59,4 @@
 "The series' values as written (a tag as written: !series, !study, !fixed, !unset). The study reads its own copy of the series (spec/series/<series>/series.yml). A value changed here goes into the study at once; the top-right Save writes it into the copy (tfl_series_values_set).","シリーズの値（タグも書かれたまま: !series, !study, !fixed, !unset）。試験はシリーズの自分のコピー (spec/series/<series>/series.yml) を読みます。ここで変えた値はすぐ試験に入り、右上の［保存］がコピーに書きます (tfl_series_values_set)。"
 "Not YAML, so not taken in: %s","YAML ではないので取り込んでいません: %s"
 "Back to the values when the series was chosen","シリーズを選んだ時の値に戻す"
+"This study has no copy of a series: a study is made with one (create_study(series =)); tfl_copy_templates() copies one into it.","この試験にはシリーズのコピーがありません。試験はシリーズのコピーと一緒に作られます（create_study(series =)）。tfl_copy_templates() でコピーできます。"

@@ -1,6 +1,6 @@
 test_that("the ARD tab: the outline, a stack's form, one inside it, grouping and ungrouping", {
   local_home()
-  s <- create_study("ST")
+  s <- new_study("ST")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   adsl <- cards::ADSL
   saveRDS(adsl, file.path(s$path, "data/adam/adsl.rds"))

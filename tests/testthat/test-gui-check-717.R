@@ -61,7 +61,7 @@ test_that("a template card's switch with no default is drawn off: its first FALS
 
 test_that("the ARD result kept for one report is not shown under another", {
   local_home()
-  s <- create_study("GC3")
+  s <- new_study("GC3")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   adsl <- cards::ADSL
   saveRDS(adsl, file.path(s$path, "data/adam/adsl.rds"))

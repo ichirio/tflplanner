@@ -127,13 +127,13 @@ test_that("a study copied takes how it reads its TOC, not the TOCs it took in", 
   old <- options(tflplanner.home = home)
   on.exit(options(old), add = TRUE)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "ws")))
-  a <- create_study("CP-A", planner = add_output(new_planner(), "T-1"))
+  a <- new_study("CP-A", planner = add_output(new_planner(), "T-1"))
   expect_false(toc_copy_profile(a, a))
   d <- file.path(a$path, "input", "toc")
   dir.create(d, recursive = TRUE, showWarnings = FALSE)
   yaml::write_yaml(list(rule_set = "two-phase", id_rule = "column"), file.path(d, "profile.yml"))
   writeLines("{}", file.path(d, "last.json"))
-  b <- create_study("CP-B", planner = a$planner)
+  b <- new_study("CP-B", planner = a$planner)
   expect_true(toc_copy_profile(a, b))
   expect_identical(toc_profile(b)$id_rule, "column")
   expect_false(file.exists(file.path(b$path, "input", "toc", "last.json")))
@@ -189,7 +189,7 @@ test_that("a TOC taken in is kept in input/toc with its record and what it said"
 
 test_that("the app takes a TOC in: mapped, previewed, taken in, saved at once; again with an edited line", {
   local_home()
-  create_study("TC", planner = new_planner())
+  new_study("TC", planner = new_planner())
   f1 <- file.path(tempdir(), "My TOC.csv")
   writeLines(c("No.,Kind,Title,Population,Footnotes",
                "T-1,Table,Demographics,Safety Population,N: subjects",
@@ -331,7 +331,7 @@ test_that("a report ID on two rows is said with its rows", {
 
 test_that("the dialog: the last TOC said, the same file noticed, two rows of one ID refused, an xlsx read", {
   local_home()
-  create_study("TD", planner = new_planner())
+  new_study("TD", planner = new_planner())
   f1 <- file.path(tempdir(), "toc_a.csv")
   writeLines(c("No.,Kind,Title,Population,Footnotes",
                "T-1,Table,Demographics,Safety Population,"), f1)
@@ -390,7 +390,7 @@ test_that("the dialog: the last TOC said, the same file noticed, two rows of one
 
 test_that("the dialog: what was edited here is offered the TOC's text, line by line or all", {
   local_home()
-  create_study("TE", planner = new_planner())
+  new_study("TE", planner = new_planner())
   f1 <- file.path(tempdir(), "toc_e.csv")
   writeLines(c("No.,Kind,Title", "T-1,Table,Demographics"), f1)
   up <- function(f) data.frame(name = basename(f), datapath = f, stringsAsFactors = FALSE)
