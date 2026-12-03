@@ -27,25 +27,33 @@ test_that("no templates from tflspec is an empty list of them", {
 })
 
 test_that("a series' templates are listed by kind, \"<series>/<template>\", with their labels", {
+  # (tflspec_v1 as tflspec reads it: the kind from its kinds table, the
+  # style definitions left out)
+  src <- system.file("series", "tflspec_v1", package = "tflspec")
+  skip_if_not(dir.exists(file.path(src, "templates")) &&
+                file.exists(file.path(src, "templates", "standard.yml")), "a tflspec with no series styles")
+  lister <- function() data.frame(name = "tflspec_v1", label = "tflspec", released = NA, path = src,
+                                  source = "package")
+  x <- .tpl_series_templates(lister)
+  kind <- stats::setNames(x$kind, x$name)
+  expect_identical(unname(kind[c("tflspec_v1/tflspec_summary", "tflspec_v1/tflspec_listing",
+                                 "tflspec_v1/km_simple")]), c("table", "listing", "figure"))
+  expect_false(any(c("tflspec_v1/standard", "tflspec_v1/standard_table", "tflspec_v1/small_listing") %in% x$name))
+  expect_true(all(nzchar(x$label)))
+  # a file tflspec does not read as a definition: its own lines (a
+  # `figure:` a figure), listed with its label
   d <- tempfile("series")
   dir.create(file.path(d, "demo_v1", "templates"), recursive = TRUE)
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
   w <- function(f, x) writeLines(x, file.path(d, "demo_v1", "templates", f))
-  w("dm.yml", c("# demo", "template: dm", "label: Demographics", "params: {}"))
   w("km.yml", c("template: km", "label: KM curves", "figure: km_curves"))
-  w("lst.yml", c("template: lst", "label: A listing", "style: !series style_listing"))
-  # (a template's own `kind:` first: km_1 is a figure with no `figure:`
-  # key; a `kind:` over the other signs too)
-  w("pcards.yml", c("# cards", "template: pcards", "label: KM cards", "kind: figure", "style: !series style"))
-  w("rlist.yml", c("template: rlist", "label: Listed", "kind: listing", "style: !series style"))
-  w("tbl.yml", c("template: tbl", "label: A table", "kind:  table ", "figure: km_curves"))
-  lister <- function() data.frame(name = c("demo_v1", "demo_v1"), label = "Demo", released = NA,
-                                  path = file.path(d, "demo_v1"), source = c("option", "package"))
-  x <- .tpl_series_templates(lister)
-  expect_identical(x$name, c("demo_v1/dm", "demo_v1/km", "demo_v1/lst", "demo_v1/pcards", "demo_v1/rlist",
-                             "demo_v1/tbl"))
-  expect_identical(x$kind, c("table", "figure", "listing", "figure", "listing", "table"))
-  expect_identical(x$label, c("Demographics", "KM curves", "A listing", "KM cards", "Listed", "A table"))
+  w("dm.yml", c("# demo", "template: dm", "label: Demographics", "params: {}"))
+  lister2 <- function() data.frame(name = c("demo_v1", "demo_v1"), label = "Demo", released = NA,
+                                   path = file.path(d, "demo_v1"), source = c("option", "package"))
+  x <- .tpl_series_templates(lister2)
+  expect_identical(x$name, c("demo_v1/dm", "demo_v1/km"))
+  expect_identical(x$kind, c("table", "figure"))
+  expect_identical(x$label, c("Demographics", "KM curves"))
   expect_identical(.tpl_desc_of("demo_v1/km", x), "KM curves")
   expect_identical(.tpl_desc_of("demog", x), .tpl_desc[["demog"]])
   expect_identical(.tpl_desc_of("no/such", x), "")

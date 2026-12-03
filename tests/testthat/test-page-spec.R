@@ -161,10 +161,10 @@ test_that("style: the page configuration chosen; one made, renamed, removed", {
   expect_identical(.planner_body(r), .planner_body(p))
   # the study's default one is no choice: `style:` goes
   expect_identical(texts_changed(p, .pgs_set_pattern(q, "T-14-1-1", "standard")), character())
-  # a built-in configuration is a choice
-  s <- .pgs_set_pattern(p, "T-14-1-1", "tfl_small")
-  expect_identical(s$spec$outputs[["T-14-1-1"]]$style, "tfl_small")
-  expect_identical(.pgs_pattern_of(.pgs_spec(s), "T-14-1-1"), "tfl_small")
+  # a style of the series is a choice
+  s <- .pgs_set_pattern(p, "T-14-1-1", "small_table")
+  expect_identical(s$spec$outputs[["T-14-1-1"]]$style, "small_table")
+  expect_identical(.pgs_pattern_of(.pgs_spec(s), "T-14-1-1"), "small_table")
   expect_error(.pgs_set_pattern(p, "T-14-1-1", "Wide"), "No page configuration")
   q <- .pgs_add_pattern(p, "Wide")
   expect_identical(texts_changed(p, q), "spec/defaults.yml")
@@ -173,8 +173,9 @@ test_that("style: the page configuration chosen; one made, renamed, removed", {
   expect_identical(q$spec$study$styles$Wide$page, q$spec$study$styles$standard$page)
   expect_error(.pgs_add_pattern(q, "Wide"), "already")
   expect_error(.pgs_add_pattern(q, "Standard"), "Standard is")
-  expect_error(.pgs_add_pattern(q, "tfl_small"), "built-in")
-  expect_error(.pgs_add_pattern(q, "tfl_standard"), "built-in")
+  # (a series style's name may be the study's own set: the study's is read
+  # first, tflspec)
+  expect_true("small_table" %in% .pgs_patterns(.pgs_spec(.pgs_add_pattern(q, "small_table"))))
   q <- .pgs_set_arg(q, "@Wide", "rtf_page", "orientation", "portrait")
   expect_identical(.pgs_arg(.pgs_spec(q), "@Wide", "rtf_page", "orientation")$value, "portrait")
   expect_identical(q$spec$study$styles$Wide$page$rtf_page$orientation, "portrait")
@@ -195,18 +196,17 @@ test_that("style: the page configuration chosen; one made, renamed, removed", {
   expect_false("Wide" %in% .pgs_patterns(.pgs_spec(r)))
 })
 
-test_that("the names: standard is free, tfl_standard and tfl_small are tflspec's", {
+test_that("the names: standard and a series style's name are free; Standard is the screen's", {
   none <- list(styles = list())
   expect_identical(.pgs_check_name(none, "standard"), "standard")
   expect_identical(.pgs_check_name(none, "@Compact"), "Compact")
-  expect_error(.pgs_check_name(none, "tfl_standard"), "built-in")
-  expect_error(.pgs_check_name(none, "tfl_small"), "built-in")
+  expect_identical(.pgs_check_name(none, "small_table"), "small_table")
   expect_error(.pgs_check_name(none, "Standard"), "Standard is")
   expect_error(.pgs_check_name(none, "1x"), "letter, then letters")
   # (the sheets' own check of a pattern's name)
   x <- new_planner()
   expect_identical(.check_pattern_name(x, "standard"), "standard")
-  expect_error(.check_pattern_name(x, "tfl_small"), "built-in")
+  expect_identical(.check_pattern_name(x, "small_table"), "small_table")
 })
 
 test_that("the study's token goes to study.yml tokens:, edited on the default configuration's form", {
@@ -225,10 +225,10 @@ test_that("the study's token goes to study.yml tokens:, edited on the default co
   s <- .pgs_set_token(q, NA, "COMPANY", NULL)
   expect_false(any(grepl("^tokens:", s$spec$text[["study.yml"]])))
   expect_identical(texts_changed(p, s), character())
-  # a built-in default configuration cannot be edited here
+  # a series style as the default configuration cannot be edited here
   b <- .spec_ensure(p)
-  b$spec$study$study$settings$style <- "tfl_standard"
-  expect_error(.pgs_write(b, NA, list(rtf_page = list(orientation = "portrait"))), "built-in")
+  b$spec$study$study$settings$style <- "small_table"
+  expect_error(.pgs_write(b, NA, list(rtf_page = list(orientation = "portrait"))), "series' style")
 })
 
 test_that("the form: a card a function, the arguments with a value first, labels with the argument", {
@@ -375,15 +375,16 @@ test_that("a set of no page set reads as the default set's page; the page screen
   # a new configuration is a complete page: the default set's
   q <- .pgs_add_pattern(p, "Wide")
   expect_identical(q$spec$study$styles$Wide$page, p$spec$study$styles$standard$page)
-  # the study's default set with no page set of its own: the built-in one's
+  # the study's default set with no page set of its own: the series' standard
   b <- p
   b$spec$study$styles$standard$page <- NULL
-  expect_identical(.pgs_set_page(b$spec$study, "standard"), .pgs_builtin_page("tfl_standard"))
+  expect_identical(.pgs_set_page(b$spec$study, "standard"), .pgs_series_style_page(b$spec$study, "standard"))
+  expect_false(is.null(.pgs_series_style_page(b$spec$study, "standard")$header))
   expect_error(.pgs_write(b, NA, list(rtf_page = list(orientation = "portrait"))),
                "no page configuration of its own")
 })
 
-test_that("a copied series' page set: read with the study, and again after a copy (series_styles)", {
+test_that("a series' style: read from the study's copy when it has one, its chain copied with a template", {
   skip_on_cran()
   home <- withr_tempdir()
   old <- options(tflplanner.home = home)
@@ -391,32 +392,30 @@ test_that("a copied series' page set: read with the study, and again after a cop
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
   s <- suppressMessages(sample_study_copy(home))
   p <- .spec_ensure(s$planner)
-  # (a template copied into the study, as adding a report on it does; its
-  # series.yml given a page set)
-  tfl_copy_templates(s$path, "tflspec_v1/tflspec_listing")
   ser <- "tflspec_v1"
-  sy <- file.path(s$path, "spec", "series", ser, "series.yml")
-  expect_true(file.exists(sy))
-  cat("\nstyles:\n  ser_set:\n    page:\n      rtf_page: {orientation: portrait}\n",
-      file = sy, append = TRUE)
-  # (read once, with the study: the study in memory has not seen it)
-  expect_null(p$spec$study$series_styles$ser_set)
-  q <- .spec_series_reread(p, s$path)
-  expect_identical(q$spec$study$series_styles$ser_set[[ser]]$rtf_page$orientation, "portrait")
-  # (the rest of the study in memory as it was)
-  expect_identical(q$spec$study[setdiff(names(q$spec$study), "series_styles")],
-                   p$spec$study[setdiff(names(p$spec$study), "series_styles")])
-  expect_identical(.pgs_set_page(q$spec$study, "ser_set")$rtf_page$orientation, "portrait")
+  # (a template copied into the study, as adding a report on it does: the
+  # styles its extends: chain names come with it)
+  d <- tfl_copy_templates(s$path, "tflspec_v1/tflspec_listing")
+  expect_true(all(c("tflspec_listing", "small_listing", "standard_listing", "standard") %in% d$template))
+  tpl <- file.path(s$path, "spec", "series", ser, "templates")
+  expect_true(file.exists(file.path(tpl, "small_listing.yml")))
+  # (the study's copy is read, no reread: a page the study gives its copy)
+  f <- file.path(tpl, "small_listing.yml")
+  x <- readLines(f)
+  x <- sub("^  rtf_page: \\{", "  rtf_page: {orientation: portrait, ", x)
+  expect_true(any(grepl("orientation: portrait", x, fixed = TRUE)))
+  writeLines(x, f)
+  expect_identical(.pgs_set_page(p$spec$study, "small_listing")$rtf_page$orientation, "portrait")
   # a report on it: the series' page under the study's
-  q <- .pgs_set_pattern(q, "T-14-1-1", "ser_set")
+  q <- .pgs_set_pattern(p, "T-14-1-1", "small_listing")
   sp <- .pgs_spec(q)
-  expect_identical(.pgs_arg(sp, "T-14-1-1", "rtf_page", "orientation")$from, "style:ser_set")
+  expect_identical(.pgs_arg(sp, "T-14-1-1", "rtf_page", "orientation")$from, "style:small_listing")
   expect_identical(.pgs_lines(sp, "T-14-1-1", "header")$from[1L], "defaults")
-  # the series' set is not the study's to change here
-  expect_error(.pgs_write(q, "@ser_set", list(rtf_page = list(orientation = "landscape"))),
-               "copied series'")
-  # a folder that does not read: the planner as it is
-  expect_identical(.spec_series_reread(p, file.path(home, "none")), p)
+  # the series' style is not the study's to change here
+  expect_error(.pgs_write(q, "@small_listing", list(rtf_page = list(orientation = "landscape"))),
+               "series' style")
+  # `<series>/<style>` names the series
+  expect_identical(.pgs_set_page(p$spec$study, "tflspec_v1/small_listing")$rtf_page$orientation, "portrait")
 })
 
 test_that("the paper card: paper, orientation, font, size; then the four margins (screen order)", {

@@ -168,9 +168,9 @@ test_that("a pattern made, renamed, removed; one used is not removed", {
   expect_identical(page_patterns(p), c("Compact", "Wide"))
   expect_error(add_page_pattern(p, "Wide"), "already")
   expect_error(add_page_pattern(p, "Standard"), "Standard is the blank rows")
-  # (standard is free; tflspec's built-in configurations' names are not)
-  expect_error(add_page_pattern(p, "tfl_small"), "built-in")
-  expect_error(add_page_pattern(p, "tfl_standard"), "built-in")
+  # (standard is free, and so is a series style's name: the study's own set
+  # of that name is the one its reports take)
+  expect_true("small_table" %in% page_patterns(add_page_pattern(p, "small_table")))
   expect_identical(page_patterns(add_page_pattern(p, "standard")), c("Compact", "Wide", "standard"))
   expect_error(add_page_pattern(p, "2col"), "a letter, then")
   p <- set_report_pattern(p, "T1", "Compact")

@@ -120,10 +120,10 @@ test_that("the page screen's writer keeps the lists, and names a configuration t
   expect_true(any(grepl("DefF", x, fixed = TRUE)))
   expect_true(any(grepl("Own", x, fixed = TRUE)))
   expect_equal(lk_label(p), c("DefF", "DefM"))
-  # a built-in configuration is read only; a name that is neither the study's nor a
-  # built-in one is said to be unknown, not called a built-in
+  # a series' style is read only; a name that is neither the study's nor a
+  # style of its series is said to be unknown, not called a series' style
   pg <- list(titles = list(`1` = list(center = "X")))
-  expect_error(.pgs_write(p, "@tfl_small", pg), "built-in one")
+  expect_error(.pgs_write(p, "@small_table", pg), "series' style")
   expect_error(.pgs_write(p, "@pp", pg), "no page configuration pp")
   msg <- tryCatch(.pgs_write(p, "@pp", pg), error = conditionMessage)
   expect_false(grepl("is a built-in", msg, fixed = TRUE))

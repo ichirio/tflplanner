@@ -111,6 +111,40 @@
 
 .copy_md5 <- function(f) unname(as.character(tools::md5sum(f)))
 
+# A template's source as a copy under the name `name` holds it: its bytes,
+# its own `name:` line (PR-3a: a definition names itself, its file's name)
+# saying `name` -- the source as it is when `name` is NULL or the same.
+# What the copy is written from and compared with (.copied_copy(),
+# .copied_state(), tfl_template_diff()).
+.copy_source_bytes <- function(from, name = NULL) {
+  b <- readBin(from, "raw", file.size(from))
+  if (is.null(name)) return(b)
+  txt <- rawToChar(b)
+  Encoding(txt) <- "UTF-8"
+  m <- regexpr("(^|\n)name:[^\r\n]*", txt, perl = TRUE)
+  if (m < 0L) return(b)
+  hit <- regmatches(txt, m)
+  lead <- if (startsWith(hit, "\n")) "\n" else ""
+  if (identical(hit, paste0(lead, "name: ", name))) return(b)
+  regmatches(txt, m) <- paste0(lead, "name: ", name)
+  charToRaw(enc2utf8(txt))
+}
+
+# The md5 of the source as a copy named `name` holds it
+.copy_source_md5 <- function(from, name = NULL) {
+  if (is.null(name)) return(.copy_md5(from))
+  f <- tempfile(fileext = ".yml")
+  on.exit(unlink(f), add = TRUE)
+  writeBin(.copy_source_bytes(from, name), f)
+  .copy_md5(f)
+}
+
+# The name a copy says in its `name:` when it differs from its source's
+# file (a copy under another name, `as =`); NULL when it is the source's
+.copy_new_name <- function(key_name, template) {
+  if (!is.null(template) && !is.na(key_name) && !identical(key_name, template)) key_name
+}
+
 # A YAML file read as UTF-8, its tags (!series, !study, !r, ...) as their
 # values
 .copy_yaml_read <- function(f) {
@@ -189,10 +223,16 @@
 }
 
 # copies `from` to `to` (over it) and gives the copy's copied.yml entry
-.copied_copy <- function(from, to, src, template = NULL) {
+.copied_copy <- function(from, to, src, template = NULL, as = NULL) {
   dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
-  if (!isTRUE(file.copy(from, to, overwrite = TRUE, copy.date = FALSE))) {
-    stop("cannot copy ", from, " to ", to, ".", call. = FALSE)
+  if (is.null(as)) {
+    if (!isTRUE(file.copy(from, to, overwrite = TRUE, copy.date = FALSE))) {
+      stop("cannot copy ", from, " to ", to, ".", call. = FALSE)
+    }
+  } else {
+    # (a copy under another name says its name: tflspec reads a
+    # definition's `name:` as its file's)
+    writeBin(.copy_source_bytes(from, as), to)
   }
   fr <- list(folder = src$path, source = src$source)
   if (identical(src$source, "package")) fr$version <- as.character(utils::packageVersion("tflspec"))
@@ -236,11 +276,11 @@
 }
 
 # a copied file's state against its entry and its source file
-.copied_state <- function(copy, source, md5) {
+.copied_state <- function(copy, source, md5, name = NULL) {
   if (is.na(source) || !file.exists(source)) return("source_missing")
   now <- if (file.exists(copy)) .copy_md5(copy) else NA_character_
   study <- !identical(now, md5)
-  src <- !identical(.copy_md5(source), md5)
+  src <- !identical(.copy_source_md5(source, name), md5)
   if (study && src) "both_changed" else if (study) "study_changed" else if (src) "source_changed" else "same"
 }
 
@@ -376,13 +416,17 @@ tfl_copy_templates <- function(study_dir, templates = NULL, as = NULL, dir = NUL
            "letter.", call. = FALSE)
     }
   }
+  # (each template's `extends:` chain comes with it: tflspec reads a copied
+  # template's parents in the study's copy of its series)
+  asked <- templates
+  templates <- .copy_with_parents(templates, root, dir, fn)
   rows <- list()
   seen <- character()
   for (id in templates) {
     p <- .copy_tpl_id(id, fn)
     s <- p[["series"]]
     t <- p[["template"]]
-    to <- as %||% t
+    to <- if (!is.null(as) && identical(id, asked[[1L]])) as else t
     entries <- .copied_read(root, s)
     src <- NULL
     source_of <- function() {
@@ -418,7 +462,7 @@ tfl_copy_templates <- function(study_dir, templates = NULL, as = NULL, dir = NUL
         stop(fn, ": no template ", s, "/", t, " in series ", s, " (no ", from, ").",
              if (nzchar(note)) paste0(" ", note, "."), call. = FALSE)
       }
-      entries[[key]] <- .copied_copy(from, dest, sc, template = t)
+      entries[[key]] <- .copied_copy(from, dest, sc, template = t, as = .copy_new_name(to, t))
       rows[[length(rows) + 1L]] <- .copied_row(s, to, dest, from, entries[[key]]$md5, "copied")
     }
     .copied_write(root, s, entries)
@@ -426,6 +470,39 @@ tfl_copy_templates <- function(study_dir, templates = NULL, as = NULL, dir = NUL
   out <- .copied_rows(rows)
   if (nrow(out)) out$file <- normalizePath(out$file, winslash = "/", mustWork = TRUE)
   out
+}
+
+# The templates a copy takes: each one asked for, then the definitions its
+# `extends:` chain names in the same series (PR-3a: a template extends a
+# style or another layout of its series folder), each once.  The chain is
+# read in the source (the series' folder); a parent the study has already
+# is left as it is by the copy.
+.copy_with_parents <- function(templates, root, dir, fn) {
+  out <- character()
+  todo <- templates
+  while (length(todo)) {
+    id <- todo[[1L]]
+    todo <- todo[-1L]
+    if (id %in% out) next
+    out <- c(out, id)
+    p <- .copy_tpl_id(id, fn)
+    src <- .copy_source(p[["series"]], .copied_read(root, p[["series"]]), dir)
+    f <- if (!is.null(src)) file.path(src$path, "templates", paste0(p[["template"]], ".yml"))
+    ext <- if (!is.null(f) && file.exists(f)) .copy_extends_of(f)
+    if (!is.null(ext)) todo <- c(todo, paste0(p[["series"]], "/", ext))
+  }
+  out
+}
+
+# A definition file's `extends:` (a top-level key, one name of the same
+# series); NULL when it has none.  Read as text: a definition holds tags
+# (!r ...) a plain YAML read does not know.
+.copy_extends_of <- function(file) {
+  x <- grep("^extends:", readLines(file, warn = FALSE, encoding = "UTF-8"), value = TRUE)
+  if (!length(x)) return(NULL)
+  v <- trimws(sub("#.*$", "", sub("^extends:", "", x[[1L]])))
+  v <- gsub("^[\"']|[\"']$", "", v)
+  if (grepl(.copy_name_re, v)) v
 }
 
 #' @rdname tfl_copy_templates
@@ -452,7 +529,8 @@ tfl_template_status <- function(study_dir, dir = NULL) {
         series = s, template = if (is_series) NA_character_ else .copied_key_name(key),
         file = normalizePath(copy, winslash = "/", mustWork = FALSE),
         from = .copied_from_file(e, key), copied_at = as.character(e$at %||% NA_character_),
-        status = .copied_state(copy, source, as.character(e$md5 %||% NA_character_)),
+        status = .copied_state(copy, source, as.character(e$md5 %||% NA_character_),
+                               if (!is_series) .copy_new_name(.copied_key_name(key), e$from$template)),
         stringsAsFactors = FALSE)
     }
   }
@@ -494,7 +572,17 @@ tfl_template_diff <- function(study_dir, template) {
   x <- .copy_copied_tpl(study_dir, template, fn)
   c("--- copy", "+++ source",
     .line_diff(readLines(x$copy, warn = FALSE, encoding = "UTF-8"),
-               readLines(x$source, warn = FALSE, encoding = "UTF-8")))
+               .copy_source_lines(x)))
+}
+
+# The source's lines as the copy `x` (.copy_copied_tpl()) would hold them:
+# its `name:` the copy's when the copy is under another name
+.copy_source_lines <- function(x) {
+  nm <- .copy_new_name(x$template, x$entries[[x$key]]$from$template)
+  txt <- rawToChar(.copy_source_bytes(x$source, nm))
+  Encoding(txt) <- "UTF-8"
+  out <- strsplit(gsub("\r\n", "\n", txt), "\n", fixed = TRUE)[[1L]]
+  if (length(out)) out else character()
 }
 
 # The lines of `a` against `b` by their longest common subsequence: each
@@ -542,14 +630,16 @@ tfl_recopy_templates <- function(study_dir, templates) {
   for (id in unique(templates)) {
     x <- .copy_copied_tpl(study_dir, id, fn)
     e <- x$entries[[x$key]]
-    st <- .copied_state(x$copy, x$source, as.character(e$md5 %||% NA_character_))
+    nm <- .copy_new_name(x$template, e$from$template)
+    st <- .copied_state(x$copy, x$source, as.character(e$md5 %||% NA_character_), nm)
     kept <- .copied_backup(x$source, x$copy, dirname(x$root))
     if (st %in% c("study_changed", "both_changed") && !is.null(kept)) {
       warning(fn, ": ", id, ": the study's edits of ", x$copy, " are lost (copied again from ",
               x$source, "); the file as it was is kept in ", kept, ".", call. = FALSE)
     }
     entries <- x$entries
-    entries[[x$key]] <- .copied_copy(x$source, x$copy, x$src, template = e$from$template %||% x$template)
+    entries[[x$key]] <- .copied_copy(x$source, x$copy, x$src, template = e$from$template %||% x$template,
+                                     as = nm)
     .copied_write(x$root, x$series, entries)
     rows[[length(rows) + 1L]] <- .copied_row(x$series, x$template,
                                              normalizePath(x$copy, winslash = "/", mustWork = TRUE),
