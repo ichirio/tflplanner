@@ -1185,6 +1185,9 @@
                                                 pop_choices(pid),
                                                 selected = pid, width = "100%"),
           block(part),
+          # (the template's items placed only when a param says so, and why
+          # one is left out: plan 18.2)
+          .tpl_conditions_ui(.tpl_conditions(p, id, part), t, tp$name, part, lang),
           if (none) shiny::p(class = "small text-muted mb-0", t("This template has no arguments in this step.")))))
     }
     # (the head: the required arguments empty in any step, with the step's name)

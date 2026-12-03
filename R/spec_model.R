@@ -876,12 +876,23 @@
 
 # A content (a report's own items) with the `k`-th item of `fn` replaced by
 # `item` (NULL: taken away); an item it has not put in by the schema's rank
-# (after the items of its rank or before)
+# (after the items of its rank or before).  A card's `when:` (a template
+# report's card placed only when a param says so, plan 18) is not one of
+# its arguments: an item that replaces it keeps the old one's unless it
+# says its own -- every writer of a card goes through here.
 .content_put <- function(content, fn, k, item) {
   content <- content %||% list()
   at <- which(.content_fns(content) == fn)
   if (length(at) >= k) {
-    if (is.null(item)) content[at[k]] <- NULL else content[[at[k]]] <- item
+    if (is.null(item)) {
+      content[at[k]] <- NULL
+    } else {
+      old <- content[[at[k]]]
+      if (is.list(item) && is.null(item[["when"]]) && is.list(old) && !is.null(old[["when"]])) {
+        item[["when"]] <- old[["when"]]
+      }
+      content[[at[k]]] <- item
+    }
     return(content)
   }
   if (is.null(item)) return(content)

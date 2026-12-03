@@ -82,7 +82,8 @@ builder_card <- function(id, fn, label = NULL, from = "own", required = FALSE, o
                          open = TRUE, error = NULL, path = id, lang = "en",
                          switchable = TRUE, revert = !identical(from, "own"),
                          own_label = NULL, absent = FALSE, also = NULL, rare = FALSE,
-                         section = NULL, tag = NULL, new = FALSE, empty = NULL) {
+                         section = NULL, tag = NULL, new = FALSE, empty = NULL,
+                         when = NULL) {
   t <- function(x) tr(x, lang)
   cls <- c("rp-card", if (required) "rp-card-required", if (!on) "rp-card-off",
            if (isTRUE(absent)) "rp-card-absent", if (isTRUE(rare)) "rp-card-rare",
@@ -118,6 +119,9 @@ builder_card <- function(id, fn, label = NULL, from = "own", required = FALSE, o
     } else from_badge(from, lang, own = own_label),
     # a card shown with nothing in it yet (`empty`, its words)
     if (!is.null(empty)) shiny::tags$span(class = "rp-badge rp-badge-absent", t(empty)),
+    # a template report's own card placed only when a param says so
+    # (`when`, its `when:` as written; plan 18.2)
+    .when_badge(when, t, attr(when, "template")),
     revert,
     if (!is.null(summary)) shiny::tags$span(class = "rp-card-summary", summary),
     if (!is.null(error)) shiny::tags$span(class = "rp-card-err", "\u26a0 ", error),
