@@ -708,6 +708,25 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   if (is.na(at)) c(lines, kept) else append(lines, kept, after = at - 1L)
 }
 
+# A page configuration's one row of the report sheet (output_id only): all
+# there is of a configuration with no page rows
+.pattern_marker <- function(x, id) {
+  d <- .normalize_sheet(x$sheets$report, "report")
+  row <- d[0L, , drop = FALSE]
+  row[1L, ] <- NA
+  row$output_id <- id
+  x$sheets$report <- rbind(d, row)
+  x
+}
+
+# Whether the view has a row of the configuration `id` in any of the sheets
+.pattern_in_view <- function(x, id, sheets = .page_sheets) {
+  any(vapply(x$sheets[sheets], function(d) any(d$output_id %in% id), NA))
+}
+
+# A configuration's name: a letter, then letters, digits or _
+.pattern_rx <- "^[A-Za-z][A-Za-z0-9_]*$"
+
 # The view's study rows of the report sheets (the study's default page
 # configuration and tokens: blank output_id) made again from the spec
 .spec_view_study_page <- function(p) {
@@ -837,11 +856,6 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   if (!is.list(x)) return(paste(x, collapse = ", "))
   paste(sprintf("%s: %s", names(x), vapply(x, paste, "", collapse = ", ")), collapse = "; ")
 }
-
-# The page chain a report has when its `extends` names no `page` step: the
-# page step has no files (the report's page is its configuration's, the
-# report's own over it), so the defaults
-.pgs_inherited_page <- function(o) "defaults"
 
 # The reports that use a page configuration
 .pgs_pattern_reports <- function(sp, name) {

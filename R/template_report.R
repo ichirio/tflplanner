@@ -224,8 +224,11 @@
 # tfl_template_resolve() -> .tr_given()): the flat `args:`, the step
 # sections `data:`, `analysis:`, `content:`, `page:` (a map, not one of the
 # template's own parameters), and any other key directly under `template:`
-# -- all read as one map in the file's order, a later one winning.  A
-# built-in template (tflspec's .tpl_spec_args()): `args:` and the two parts
+# -- all read as one map in the file's order, a later one winning.  The
+# direct form is the canon's (plan 23, P2) and the one tflplanner writes
+# (.tpl_write_args()); `args:` and the step sections are the old forms,
+# read while files still have them (until tflspec's PR-3b).  A built-in
+# template (tflspec's .tpl_spec_args()): `args:` and the two parts
 # `analysis:` and `content:` (a name in two places stops there; here the first
 # is kept).
 .tpl_arg_steps <- c("data", "analysis", "content", "page")
@@ -260,7 +263,8 @@
 }
 
 # The step sections a report's `template:` has (maps, not one of the
-# template's own parameters), in the file's order
+# template's own parameters), in the file's order: a series template's old
+# form, a built-in template's parts
 .tpl_step_secs <- function(t) {
   name <- as.character(t$name)[1L]
   own <- tryCatch(names(.tpl_params(name)), error = function(e) character())
@@ -268,51 +272,42 @@
   ks[vapply(ks, function(k) .tpl_is_map(t[[k]]), NA)]
 }
 
-# The arguments a series template's report writes directly under
-# `template:` (no section), in the file's order
-.tpl_bare_args <- function(t) {
-  if (!.tpl_is_series(t$name)) return(character())
-  setdiff(names(t), c("name", "args", .tpl_step_secs(t)))
-}
-
-# A report's `template:` with its arguments written in the form the file
-# already uses: flat stays flat (`args:`); by step stays by step, an
-# argument in the section (or the flat `args:`, or directly under
-# `template:`) it was in, a new one in the section of its `step:`
-# (tfl_arg_defs(template =)), else flat.  `by_step`: write a report with no
-# arguments yet by step (a new report, the canon's form).  An emptied
-# section is dropped (tflspec reads `analysis: {}` as an argument).
-.tpl_write_args <- function(t, args, by_step = FALSE) {
+# A report's `template:` with its arguments written.  A series template
+# (`<series>/<name>`): every value directly under `template:`, after
+# `name` -- the canon's form (plan 23, P2) -- in the order the values had
+# in the file (.tpl_args_of(), whichever form it read), a new one after
+# them; the old `args:` and step sections go (their values moved up).  A
+# key named like a section that is one of the template's own parameters
+# is a value, written as one.  The old forms are still read
+# (.tpl_args_of()) until tflspec's PR-3b reads direct values for every
+# template.  A built-in template, which tflspec reads only in `args:` and
+# its `analysis:` / `content:` parts until then: a value stays in the part
+# it was in, any other (a new report's too) in the flat `args:`.  An
+# emptied part is dropped (tflspec reads `analysis: {}` as an argument).
+.tpl_write_args <- function(t, args) {
+  # (the file's order kept, a new value after it)
+  keep_order <- function(x, was) x[c(intersect(was, names(x)), setdiff(names(x), was))]
+  if (.tpl_is_series(t$name)) {
+    return(c(list(name = t$name), keep_order(as.list(args), names(.tpl_args_of(t)))))
+  }
   secs <- .tpl_step_secs(t)
-  bare_old <- .tpl_bare_args(t)
-  if (!length(secs) && !length(bare_old) && !(by_step && !length(t$args))) {
-    t$args <- args
+  if (!length(secs)) {
+    t$args <- if (length(args) || !is.null(t$args)) args
     return(t)
   }
-  name <- as.character(t$name)[1L]
   old <- lapply(stats::setNames(secs, secs), function(k) t[[k]])
   flat_old <- names(t$args %||% list())
   out <- old
   out[] <- list(list())
   flat <- list()
-  bare <- list()
   for (a in names(args)) {
-    k <- if (a %in% bare_old) "" else if (a %in% flat_old) NA_character_ else {
-      w <- secs[vapply(secs, function(k) a %in% names(old[[k]]), NA)]
-      if (length(w)) w[[length(w)]] else .tpl_arg_step(name, a, secs)
-    }
-    if (identical(k, "")) {
-      bare[a] <- list(args[[a]])
-    } else if (is.na(k)) {
-      flat[a] <- list(args[[a]])
+    w <- if (a %in% flat_old) character() else secs[vapply(secs, function(k) a %in% names(old[[k]]), NA)]
+    if (length(w)) {
+      out[[w[[length(w)]]]][a] <- list(args[[a]])
     } else {
-      out[[k]][a] <- list(args[[a]])
+      flat[a] <- list(args[[a]])
     }
   }
-  # (the file's order kept, a new argument after it)
-  keep_order <- function(x, was) x[c(intersect(was, names(x)), setdiff(names(x), was))]
-  for (a in setdiff(bare_old, names(bare))) t[[a]] <- NULL
-  for (a in names(bare)) t[a] <- list(bare[[a]])
   for (k in secs) {
     out[[k]] <- keep_order(out[[k]], names(old[[k]]))
     t[[k]] <- NULL
@@ -320,15 +315,6 @@
   t$args <- if (length(flat)) keep_order(flat, flat_old)
   for (k in names(out)) if (length(out[[k]])) t[[k]] <- out[[k]]
   t
-}
-
-# The section a new argument of a report by step goes to: its `step:` (the
-# step's name is the YAML key in both forms, `analysis:`); NA (flat) when
-# the template does not say, or the step is no section of that form
-.tpl_arg_step <- function(name, arg, secs = character()) {
-  st <- as.character(.arg_def(.tpl_defs(name), arg)$step %||% NA_character_)[1L]
-  if (is.na(st)) return(NA_character_)
-  if (st %in% .tpl_secs_for(name)) st else NA_character_
 }
 
 # The study's datasets, by dataset (upper case), read once a study folder:

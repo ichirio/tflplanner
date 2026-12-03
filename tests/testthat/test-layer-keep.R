@@ -136,7 +136,7 @@ test_that("a configuration that differs from the default by no row keeps its mar
   d <- s$planner$sheets$report
   expect_true("@Wide" %in% d$output_id)
   expect_identical(d$pattern[d$output_id == "DM2"], "@Wide")
-  expect_false(.pattern_in_view(s$planner, "@Wide", setdiff(.pattern_sheets, "report")))
+  expect_false(.pattern_in_view(s$planner, "@Wide", setdiff(.page_sheets, "report")))
   expect_true(any(grepl("^codelists:", s$planner$spec$text[["spec/defaults.yml"]])))
   sh <- .planner_sheets(s$planner, s$meta)
   expect_s3_class(tflspec::tfl_table_spec(sh$table), "tfl_table_spec")
@@ -168,10 +168,10 @@ test_that("a configuration that differs from the default by no row keeps its mar
   expect_equal(lk_label(s5$planner), c("DefF", "DefM"))
 })
 
-test_that("a configuration renamed with rename_page_pattern() keeps the code lists", {
+test_that("a configuration renamed with .pgs_rename_pattern() keeps the code lists", {
   lk_home()
   s <- lk_study("LK6")
-  s$planner <- rename_page_pattern(s$planner, "Wide", "Narrow")
+  s$planner <- .pgs_rename_pattern(s$planner, "Wide", "Narrow")
   s2 <- save_study(s)
   x <- lk_file(s, "defaults.yml")
   expect_true(any(grepl("^  Narrow:", x)))

@@ -32,8 +32,7 @@ cl_planner <- function() {
 }
 
 # A study of the YAML spec, in step with its files, with: DM and DM2
-# extending the defaults (code list SEX there), with the page configuration
-# pp; DM3 extending the
+# extending the defaults (code list SEX there); DM3 extending the
 # defaults, with a list SEX of its own; and
 # a left-over spec/codelists.yml (read by no one since tflspec #659) if
 # `file`.
@@ -48,11 +47,6 @@ cl_study <- function(id, file = TRUE) {
   p <- copy_output(p, "DM", "DM3")
   p <- set_codelist(p, "DM3", data.frame(variable = "SEX", value = c("F", "M"),
                                          label = c("OwnF", "OwnM"), order = c("1", "2")))
-  # (DM and DM2 pick the page configuration pp: their rows of the report
-  # sheet, which a program written from the sheets reads -- a report the
-  # sheets say nothing of has no row there)
-  p <- add_page_pattern(p, "pp")
-  for (o in c("DM", "DM2")) p <- set_report_pattern(p, o, "pp")
   s <- create_study(id, planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   sp <- file.path(s$path, "spec")

@@ -1261,7 +1261,6 @@
 "made from the ID","ID から作られます"
 "the report's title","帳票のタイトル"
 "the report's section","帳票のセクション"
-"no section","セクションなし"
 "Keep the study folders inside the home (<home>/studies) or beside it (C:/tflplanner_home and C:/studies).","新規試験のフォルダを作る場所は、ホームの中（<ホーム>/studies）か、ホームとは別の場所（C:/tflplanner_home と C:/studies）にします。"
 "The home %s is inside the study folder %s.","ホーム %s が、試験フォルダ %s の中にあります。"
 "The home %s is inside %s, where new study folders go: tidying the studies would delete it.","ホーム %s が、新規試験のフォルダを作る場所 %s の中にあります。試験を片付けるときにホームまで消えるおそれがあります。"

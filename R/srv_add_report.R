@@ -617,7 +617,7 @@
     pop <- as.character(attr(args, "population") %||% NA_character_)
     attr(args, "population") <- NULL
     o <- tflspec::tfl_output(id, kind, label = if (is.na(desc)) NA_character_ else desc,
-                             template = .tpl_write_args(list(name = nm), args, by_step = TRUE),
+                             template = .tpl_write_args(list(name = nm), args),
                              data = if (length(dat$steps)) list(steps = dat$steps))
     own <- tryCatch(tflspec::tfl_report_set(o, rv$p$spec$study), error = function(e) NA_character_)
     if (.is_blank(pop)) pop <- own

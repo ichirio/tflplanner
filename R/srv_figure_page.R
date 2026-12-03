@@ -359,17 +359,13 @@
   output$program_fig <- shiny::renderText(program_text())
   output$program_dc <- shiny::renderText(program_text())
   output$program_cc <- shiny::renderText(program_text())
-  # Step 3: this report's font and size.  Blank: every report's (the study
-  # tab, the page sheet's study row), shown greyed; a value is the report's
-  # own row.  Only a field changed from what was drawn is written.
-  rf_drawn <- new.env()
-  # -- step 3: the page pattern and the form (R/page_patterns.R, R/page_form.R)
+  # -- step 3: the page configuration and the form (R/page_sheets.R, R/page_form.R)
   # the report half's sheets, a value that changes only when they do (an
   # edit of a table's cell does not draw the form again)
   page_sheets <- shiny::reactiveVal(NULL)
   shiny::observe({
     # (and the spec's pages: an argument no sheet has a column for, #438)
-    s <- if (!is.null(rv$p)) list(rv$p$sheets[.pattern_sheets], .pgs_pages(rv$p$spec))
+    s <- if (!is.null(rv$p)) list(rv$p$sheets[.page_sheets], .pgs_pages(rv$p$spec))
     if (!identical(s, shiny::isolate(page_sheets()))) page_sheets(s)
   })
   page_report <- shiny::reactive({
@@ -439,11 +435,6 @@
       shiny::div(style = "width: 14rem", shiny::selectInput(
         "pat_pick", t("Page configuration"), width = "100%", selected = now, selectize = FALSE,
         choices = c(stats::setNames("Standard", t("Standard")), stats::setNames(pats, pats)))),
-      shiny::textInput("pat_name", t("Name"), placeholder = "Compact", width = "12rem"),
-      .btn("pat_new", t("New page configuration"), class = "btn-sm btn-outline-primary mb-3"),
-      if (!identical(now, "Standard")) shiny::tagList(
-        .btn("pat_rename", t("Rename"), class = "btn-sm btn-outline-secondary mb-3"),
-        .btn("pat_remove", t("Remove"), class = "btn-sm btn-outline-danger mb-3")),
       shiny::uiOutput("pat_count", inline = TRUE),
       shiny::p(class = "small text-muted w-100 mb-0",
                if (identical(now, "Standard")) t("Standard: the study's default page configuration, every report's page unless it chooses another or changes a value.")
@@ -467,28 +458,6 @@
     now <- pat_now()
     id <- if (identical(now, "Standard")) NA_character_ else paste0("@", now)
     .page_form_ui(shiny::isolate(rv$p), id, t)
-  })
-  shiny::observeEvent(input$pat_new, {
-    p2 <- guarded(.pgs_add_pattern(rv$p, input$pat_name))
-    if (is.null(p2)) return()
-    nm <- trimws(sub("^@", "", input$pat_name))
-    page_write(p2)
-    pat_now(nm)
-    shiny::updateTextInput(session, "pat_name", value = "")
-  })
-  shiny::observeEvent(input$pat_rename, {
-    now <- pat_now()
-    p2 <- guarded(.pgs_rename_pattern(rv$p, now, input$pat_name))
-    if (is.null(p2)) return()
-    page_write(p2)
-    pat_now(trimws(sub("^@", "", input$pat_name)))
-    shiny::updateTextInput(session, "pat_name", value = "")
-  })
-  shiny::observeEvent(input$pat_remove, {
-    p2 <- guarded(.pgs_remove_pattern(rv$p, pat_now()))
-    if (is.null(p2)) return()
-    page_write(p2)
-    pat_now("Standard")
   })
   # only the user's change, of the report it was drawn for (#418)
   shiny::observeEvent(input$page_pattern_by, {
@@ -602,48 +571,6 @@
       NULL)))
   })
 
-  output$report_font <- shiny::renderUI({
-    rv$ver
-    id <- target()
-    shiny::req(has_study(), length(id) == 1L, !is.na(id), nzchar(id))
-    p <- shiny::isolate(rv$p)
-    own_font <- page_value(p, "font", id)
-    own_size <- .points(page_value(p, "font_size_half_points", id))
-    all_font <- study_page_value(p, "font")
-    all_size <- .points(study_page_value(p, "font_size_half_points"))
-    if (is.na(all_font)) all_font <- "Courier New"
-    if (!nzchar(all_size)) all_size <- "9"
-    rf_drawn$id <- id
-    rf_drawn$font <- if (is.na(own_font)) "" else own_font
-    rf_drawn$size <- own_size
-    shiny::div(
-      class = "d-flex flex-wrap gap-2 align-items-end mb-2",
-      shiny::textInput(updateOn = "blur", "rp_font", with_tip(t("This report's font"),
-        t("Blank: every report's font and size (the study tab). A value here is this report's own (its row of the page sheet).")),
-        rf_drawn$font, placeholder = all_font),
-      shiny::textInput(updateOn = "blur", "rp_font_size", t("Font size (pt)"), own_size,
-                       placeholder = all_size, width = "8em"),
-      shiny::span(class = "small text-muted mb-3",
-                  sprintf(t("Every report's: %s, %s pt"), all_font, all_size)))
-  })
-  shiny::observeEvent(input$rp_font, {
-    id <- target()
-    v <- trimws(input$rp_font)
-    if (!identical(rf_drawn$id, id) || identical(v, rf_drawn$font)) return()
-    rf_drawn$font <- v
-    rv$p <- set_page_value(rv$p, "font", v, id)
-  })
-  shiny::observeEvent(input$rp_font_size, {
-    id <- target()
-    v <- trimws(input$rp_font_size)
-    if (!identical(rf_drawn$id, id) || identical(v, rf_drawn$size)) return()
-    hp <- if (nzchar(v)) .half_points(v) else NA_character_
-    if (nzchar(v) && is.na(hp)) {
-      return(notify(t("The size is a number of points (9, 10 ...)."), "warning"))
-    }
-    rf_drawn$size <- v
-    rv$p <- set_page_value(rv$p, "font_size_half_points", hp, id)
-  })
   output$program_state <- shiny::renderUI({
     id <- current()
     if (is.null(id)) return(NULL)

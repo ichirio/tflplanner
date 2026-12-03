@@ -593,8 +593,8 @@
 }
 
 # The page configuration of the spec that `name` is: itself, or (a name new
-# here) the one gone with the same page, when there is exactly one (rename_page_pattern()
-# changes the name in the sheets).  NULL: none.
+# here) the one gone with the same page, when there is exactly one (a rename on
+# the sheets changes the name).  NULL: none.
 .renamed_from <- function(spec, was, now, name) {
   if (!is.null(spec[[name]])) return(name)
   gone <- setdiff(names(spec), names(now))

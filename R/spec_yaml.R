@@ -288,6 +288,12 @@
     files <- rbind(files, .series_save_edits(root, p$series_edits))
     p$series_edits <- NULL
   }
+  # the Page tab's unsaved study-wide page edits, into the `page:` block of
+  # the study's copied style definitions (R/style_page.R); none left either
+  if (length(p$style_edits)) {
+    files <- rbind(files, .style_save_edits(root, p$style_edits))
+    p$style_edits <- NULL
+  }
   attr(files, "planner") <- p
   files
 }

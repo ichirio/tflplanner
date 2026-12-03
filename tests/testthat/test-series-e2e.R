@@ -4,9 +4,9 @@
 # km_simple); the purpose templates left the series (canon 2026-11-24) --
 # as the app takes them: a study of fictional ADaM data (tflspec's), a
 # report added as the Add dialog adds it (`template: {name: tflspec_v1/<t>,
-# args: ...}`), its cards' params and their inputs, its ARD program (as the
-# ARD code pane writes it), its report program (program_code()) and its ARD
-# (as fetch_ard() makes it), run here.
+# <arg>: ...}`, its values directly under it), its cards' params and their
+# inputs, its ARD program (as the ARD code pane writes it), its report
+# program (program_code()) and its ARD (as fetch_ard() makes it), run here.
 #
 # Where a step is not there yet, the test says so in its skip, with the
 # error, after the checks it could make:
@@ -91,14 +91,14 @@ series_e2e <- function(t, kind, args, ids, in_code = character(), home, gap = NU
 
   # 2. the report, as the Add dialog adds it
   # (what tflspec warns of while the planner reads it: said in the skip)
-  o <- tflspec::tfl_output(id, kind, template = list(name = name, args = args))
+  o <- tflspec::tfl_output(id, kind, template = .tpl_write_args(list(name = name), args))
+  expect_identical(names(o$template), c("name", names(args)))
   p <- withCallingHandlers(.spec_add_output(p, o), warning = function(w) {
     later <<- c(later, paste0("adding the report: ", conditionMessage(w)))
     invokeRestart("muffleWarning")
   })
   txt <- series_file(p, id)
   expect_match(txt, paste0("name: ", name), fixed = TRUE)
-  expect_match(txt, "args:", fixed = TRUE)
   # (every argument kept in the file, whatever the view holds)
   for (a in names(args)) expect_match(txt, paste0("\n +", a, ":"), info = a)
   expect_identical(.tpl_of(p, id)$name, name)

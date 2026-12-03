@@ -222,10 +222,11 @@ for (fn in .walk_fns) local({
 
 # The save step of a template report: its `template:` with the args of
 # every parameter's k-th value written as the app writes a new report's
-# (.tpl_write_args(), by step), the report's file written and read as the
-# save and the reopen do (tflspec::tfl_write_output(), the text
-# save_study() writes; tflspec::tfl_read_output()), its args read as the
-# card reads them (.tpl_args_of())
+# (.tpl_write_args(): a series template's directly under `template:`), the
+# report's file written and read as the save and the reopen do
+# (tflspec::tfl_write_output(), the text save_study() writes;
+# tflspec::tfl_read_output()), its args read as the card reads them
+# (.tpl_args_of())
 .walk_tpl_saved <- function(n, entries) {
   dir <- withr::local_tempdir()
   out <- list()
@@ -238,7 +239,7 @@ for (fn in .walk_fns) local({
       out[[length(out) + 1L]] <- list(arg = x$name, value = vs[[k]]$value, k = k)
     }
     o <- tflspec::tfl_output(sprintf("T-WALK-%d", k), .walk_tpls[[n]],
-                             template = .tpl_write_args(list(name = n), args, by_step = TRUE))
+                             template = .tpl_write_args(list(name = n), args))
     f <- file.path(dir, sprintf("T-WALK-%d.yml", k))
     tflspec::tfl_write_output(o, f)
     back <- .tpl_args_of(tflspec::tfl_read_output(f)$template)

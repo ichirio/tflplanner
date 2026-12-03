@@ -203,10 +203,6 @@ test_that("the names: standard and a series style's name are free; Standard is t
   expect_identical(.pgs_check_name(none, "small_table"), "small_table")
   expect_error(.pgs_check_name(none, "Standard"), "Standard is")
   expect_error(.pgs_check_name(none, "1x"), "letter, then letters")
-  # (the sheets' own check of a pattern's name)
-  x <- new_planner()
-  expect_identical(.check_pattern_name(x, "standard"), "standard")
-  expect_identical(.check_pattern_name(x, "small_table"), "small_table")
 })
 
 test_that("the study's token goes to study.yml tokens:, edited on the default configuration's form", {
