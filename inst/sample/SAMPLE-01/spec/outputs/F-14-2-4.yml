@@ -1,10 +1,8 @@
 id: F-14-2-4
 kind: figure
+template: {name: tflspec_v1/forest_hr}
 label: Hazard ratio of the time to first skin disorder by subgroup (forest plot, its
   own ARD)
-template: forest_hr
-extends:
-  - defaults
 codelists:
   TRT01A:
     - value: Control

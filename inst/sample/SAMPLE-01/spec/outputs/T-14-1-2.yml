@@ -1,8 +1,7 @@
 id: T-14-1-2
 kind: table
+template: {name: tflspec_v1/standard_table}
 label: Subject disposition
-extends:
-  - defaults
 codelists:
   TRT01A:
     - value: Drug X

@@ -1,8 +1,7 @@
 id: T-14-1-1C
 kind: table
+template: {name: tflspec_v1/standard_table}
 label: Demographics (a code SPEC)
-extends:
-  - defaults
 codelists:
   TRT01A:
     - value: Drug X

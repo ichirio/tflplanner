@@ -1,9 +1,8 @@
 id: T-14-1-6
 kind: table
+template: {name: tflspec_v1/standard_table}
 label: Demographics, race's Asian sub-categories as a block of their own (screened
   subjects by arm, Total; ASIANSUB derived for demonstration)
-extends:
-  - defaults
 codelists:
   ARMGRP:
     - value: Drug X

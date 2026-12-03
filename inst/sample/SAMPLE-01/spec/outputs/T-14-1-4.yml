@@ -1,9 +1,8 @@
 id: T-14-1-4
 kind: table
+template: {name: tflspec_v1/standard_table}
 label: Demographic characteristics of the screen failures (an analysis set by a condition
   alone)
-extends:
-  - defaults
 codelists:
   ARMNRS:
     - value: SCREEN FAILURE

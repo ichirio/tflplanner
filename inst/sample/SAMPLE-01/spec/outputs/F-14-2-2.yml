@@ -1,8 +1,7 @@
 id: F-14-2-2
 kind: figure
+template: {name: tflspec_v1/standard_figure}
 label: KM plot of the time to first skin disorder
-extends:
-  - defaults
 data:
   source: code
   population: SAF

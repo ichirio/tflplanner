@@ -1,0 +1,7 @@
+# tflspec_v1/templates/standard_table.yml: the style of a table (plan
+# 12.2): the standard page as it is.  The table layouts extend it
+# (tflspec_summary, tflspec_hierarchy, tflspec_shift); small_table extends
+# it with a smaller page.
+name: standard_table
+label: Standard table
+extends: standard

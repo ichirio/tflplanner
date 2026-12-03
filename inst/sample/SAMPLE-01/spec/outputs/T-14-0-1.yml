@@ -1,9 +1,8 @@
 id: T-14-0-1
 kind: table
+template: {name: tflspec_v1/standard_table}
 label: 'Study information: dictionary versions and the dates of the data (no analysis
   set)'
-extends:
-  - defaults
 analysis:
   analyses:
     - id: INFO

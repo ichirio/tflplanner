@@ -1,8 +1,7 @@
 id: L-16-2-7
 kind: listing
+template: {name: tflspec_v1/standard_listing}
 label: Listing of severe treatment-emergent adverse events
-extends:
-  - defaults
 data:
   source: dataset
   dataset: ADAE
