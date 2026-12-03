@@ -78,3 +78,17 @@ test_that("a write of the study defaults with nothing edited gives the same bloc
   expect_identical(yaml::read_yaml(f), before)
   expect_identical(top_keys(f), top_keys(k$file))
 })
+
+test_that("options.yml: the rounding is the sheets'; the tokens and `options:` are the spec's (PR-3a)", {
+  spec <- list(rounding = "sas", tokens = list(SPONSOR = "Example Pharma"),
+               options = list(tflspec.example_option = TRUE))
+  x <- .options_kept(list(rounding = "r"), spec)
+  expect_identical(x$rounding, "r")
+  expect_identical(x$tokens, spec$tokens)
+  expect_identical(x$options, spec$options)
+  # (the sheets give no rounding: the spec's other keys still)
+  y <- .options_kept(list(rounding = NULL), spec)
+  expect_identical(names(y), c("tokens", "options"))
+  expect_null(.options_kept(list(rounding = NULL), list()))
+  expect_null(.options_kept(NULL, NULL))
+})

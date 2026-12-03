@@ -657,10 +657,11 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
 }
 
 # spec/options.yml as the bridge gives it (`now`: the rounding, the study
-# sheet's key) with the company tokens of the spec's (`spec`), which the
-# sheets do not hold (canon 12-01).  NULL: nothing to write.
+# sheet's key) with the rest of the spec's (`spec`): the company tokens and
+# rtfreporter's and tflspec's `options:` (PR-3a), which the sheets do not
+# hold (canon 12-01).  NULL: nothing to write.
 .options_kept <- function(now, spec) {
-  x <- c(now[setdiff(names(now), "tokens")], spec["tokens"])
+  x <- c(now["rounding"], spec[setdiff(names(spec), "rounding")])
   x <- x[!vapply(x, function(v) is.null(v) || !length(v), NA)]
   if (length(x)) x
 }
