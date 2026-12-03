@@ -107,7 +107,7 @@ test_that("a report's information: one store each, back to its default", {
 
 test_that("a token added and removed from the form; the veil only for the user's work", {
   local_home()
-  create_study("S1", planner = pg_planner())
+  new_study("S1", planner = pg_planner())
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     session$setInputs(target = "T1", nav = "make", step = "page")

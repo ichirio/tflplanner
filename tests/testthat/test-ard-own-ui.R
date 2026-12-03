@@ -6,7 +6,7 @@ test_that("own ARD functions: the study's and the company's side by side, tried,
              showWarnings = FALSE)
   tflspec::tfl_ard_function_template(
     "ard_cv", "summary", file = file.path(home, "standards", "ard_functions", "ard_cv.R"))
-  s <- create_study("OW")
+  s <- new_study("OW")
   expect_identical(nrow(study_ard_functions(s)), 0L)
   own <- own_ard_functions(s)
   expect_identical(own$name, "ard_cv")
@@ -83,7 +83,7 @@ test_that("the Own functions tab: listed, used, tried, a new one; the analysis f
              showWarnings = FALSE)
   tflspec::tfl_ard_function_template(
     "ard_cv", "summary", file = file.path(home, "standards", "ard_functions", "ard_cv.R"))
-  s <- create_study("OU")
+  s <- new_study("OU")
   s$planner <- add_output(s$planner, "T1", type = "table")
   s$planner <- set_ard_rows(s$planner, "analyses", "T1",
                             data.frame(analysis_id = "A1", method = "continuous",
@@ -144,7 +144,7 @@ test_that("a function is tried on the study's data as the ARD programs make it",
              showWarnings = FALSE)
   tflspec::tfl_ard_function_template(
     "ard_cv", "summary", file = file.path(home, "standards", "ard_functions", "ard_cv.R"))
-  s <- create_study("OD")
+  s <- new_study("OD")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   saveRDS(cards::ADLB, file.path(s$path, "data/adam/adlb.rds"))

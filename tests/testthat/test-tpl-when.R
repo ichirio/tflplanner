@@ -1,17 +1,19 @@
 # `when:` on a template's cards and rows (impl plan 18.2): the card says its
 # condition; an item left out is shown with why, never hidden
 
-test_that("a condition and a reason are said in the app's language", {
-  expect_identical(.when_label("risk_table", TRUE), "only when risk_table is true")
+test_that("a condition and a reason are said in the app's language (a switch as on / off)", {
+  expect_identical(.when_label("risk_table", TRUE), "only when risk_table is on")
+  expect_identical(.when_label("risk_table", FALSE), "only when risk_table is off")
   expect_identical(.when_label("mode", "b"), "only when mode is b")
   expect_identical(.when_label("mode", list(c("b", "c"))), "only when mode is one of b, c")
-  expect_identical(.when_not_placed("risk_table", FALSE), "not placed because risk_table is false")
-  expect_identical(.when_not_placed("mode", "a"), "not placed because mode is a")
-  expect_identical(.when_not_placed("mode", NULL), "not placed because mode has no value")
+  expect_identical(.when_not_placed("risk_table", FALSE), "not placed: risk_table is off")
+  expect_identical(.when_not_placed("mode", "a"), "not placed: mode is a")
+  expect_identical(.when_not_placed("mode", NULL), "not placed: mode has no value")
   ja <- function(x) tr(x, "ja")
-  expect_identical(.when_label("risk_table", TRUE, ja), "risk_table \u304c true \u306e\u3068\u304d\u3060\u3051")
+  expect_identical(.when_label("risk_table", TRUE, ja),
+                   "risk_table \u304c\u30aa\u30f3\u306e\u3068\u304d\u3060\u3051")
   expect_identical(.when_not_placed("risk_table", FALSE, ja),
-                   "risk_table \u304c false \u306a\u306e\u3067\u7f6e\u304d\u307e\u305b\u3093")
+                   "\u7f6e\u3044\u3066\u3044\u307e\u305b\u3093\uff08risk_table \u304c \u30aa\u30d5\uff09")
 })
 
 test_that("the template card lists its conditional items; one left out says why", {
@@ -22,9 +24,9 @@ test_that("the template card lists its conditional items; one left out says why"
   d$value <- list(TRUE, FALSE)
   h <- as.character(.tpl_conditions_ui(d))
   expect_match(h, "plan_total()", fixed = TRUE)
-  expect_match(h, "only when total is true", fixed = TRUE)
+  expect_match(h, "only when total is on", fixed = TRUE)
   expect_match(h, "add_risktable()", fixed = TRUE)
-  expect_match(h, "not placed because risk_table is false", fixed = TRUE)
+  expect_match(h, "not placed: risk_table is off", fixed = TRUE)
   # (only the one left out says so)
   expect_identical(lengths(regmatches(h, gregexpr("not placed", h, fixed = TRUE))), 1L)
   expect_null(.tpl_conditions_ui(NULL))
@@ -33,10 +35,14 @@ test_that("the template card lists its conditional items; one left out says why"
 test_that("a report's own card shows its when: as a badge", {
   h <- as.character(builder_card("c1", "plan_total", when = "{total}"))
   expect_match(h, "rp-badge-when", fixed = TRUE)
-  expect_match(h, "only when total is true", fixed = TRUE)
+  expect_match(h, "only when total is on", fixed = TRUE)
+  expect_match(h, "This card is placed only when the condition holds.", fixed = TRUE)
   h2 <- as.character(builder_card("c1", "plan_total", when = list(mode = c("b", "c"))))
   expect_match(h2, "only when mode is one of b, c", fixed = TRUE)
   expect_false(grepl("rp-badge-when", as.character(builder_card("c1", "plan_total")), fixed = TRUE))
+  # (a card's mark, sent again after an edit, leaves the when: badge in its
+  # head: the page takes away the other badges only)
+  expect_match(.builder_cards_js, ".rp-badge:not(.rp-badge-when), .rp-revert", fixed = TRUE)
 })
 
 test_that("an edit of a card keeps its when:", {
@@ -72,7 +78,21 @@ test_that("a template report's card left out by its param is in the template car
   i <- match("plan_total", d$fn)
   expect_false(d$placed[i])
   h <- as.character(.tpl_conditions_ui(d))
-  expect_match(h, "not placed because total is false", fixed = TRUE)
+  expect_match(h, "not placed: total is off", fixed = TRUE)
+  # (with its template and step: the param by its heading, the card by its
+  # title, the step the param is in)
+  h <- as.character(.tpl_conditions_ui(d, template = nm, part = "content"))
+  head <- .tpl_arg_heading(.tpl_params(nm)[["total"]], identity)
+  expect_match(h, paste0("not placed: ", head, " is off"), fixed = TRUE)
+  expect_match(h, sprintf(">%s</span>", .label_text(.verb_meaning("plan_total"), "en")), fixed = TRUE)
+  expect_match(h, "(plan_total())</code>", fixed = TRUE)
+  sec <- .tpl_arg_section(nm, "total")
+  if (!identical(sec, "content")) {
+    o_on <- d
+    o_on$placed[i] <- TRUE
+    expect_match(as.character(.tpl_conditions_ui(o_on, template = nm, part = "content")),
+                 sprintf("is on (%s)", .step_labels[[sec]]), fixed = TRUE)
+  }
   # (the program has no total: the card is not placed)
   expect_false("plan_total" %in% vapply(r$content, function(it) it$fn, ""))
   # with total on: placed, the condition still said

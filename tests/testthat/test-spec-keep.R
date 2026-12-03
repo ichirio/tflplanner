@@ -57,7 +57,7 @@ test_that("the code lists' dialog and step 2: a grid edit changes that cell and 
                                                   margin_top_in = "1.25", markup = "TRUE"))
   p <- set_sheet_rows(p, "report", "T1", data.frame(type = "table", watermark = "DRAFT",
                                                     page_header = "FALSE"))
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     # the code lists' editor (1-1's dialog): every variable
@@ -102,7 +102,7 @@ test_that("the code lists' dialog and step 2: a grid edit changes that cell and 
 # a table study with an ARD read for the builder: AGE (continuous), SEX
 # (categorical) by TRT01A
 builder_study <- function(id, p) {
-  s <- create_study("B1", planner = p)
+  s <- new_study("B1", planner = p)
   ard <- cards::ard_stack(cards::ADSL, .by = TRT01A,
                           cards::ard_continuous(variables = AGE),
                           cards::ard_categorical(variables = SEX))
@@ -221,7 +221,7 @@ test_that("step 2, the listing form: what it cannot show stays as written", {
   p <- set_lf_rows(p, "listing_cols", "L1", data.frame(
     vars = "USUBJID | AGE", label = "Subject\nAge", width = "12",
     collapse_repeats = "TRUE"))
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     env <- session$userData$lf_env
@@ -269,7 +269,7 @@ test_that("step 2, the figure designer: what it cannot show stays as written", {
   d$plot$y_max <- "180"
   d$plot$my_setting <- "kept"
   p <- set_fig_design(p, "F1", d)
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     pd <- session$userData$pd
@@ -309,7 +309,7 @@ test_that("the designer's form follows a design put in place of the one there (#
   d <- tflspec::tfl_fig_template("mean_se", data = "ADVS", param = "SYSBP", group = "TRT01A")
   d$plot$x_label <- "Old label"
   p <- set_fig_design(p, "F1", d)
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     pd <- session$userData$pd
@@ -406,7 +406,7 @@ test_that("a grid's quoted title keeps its spaces through the save and the progr
   local_home()
   p <- with_sample_tokens(add_output(new_planner(), "T1", type = "table"))
   p <- set_sheet_rows(p, "titles", "T1", data.frame(line = "1", left = "Table 1"))
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     session$setInputs(target = "T1", nav = "make", step = "page")

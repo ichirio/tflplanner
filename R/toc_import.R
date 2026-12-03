@@ -796,7 +796,7 @@ toc_headers <- function(path, sheet = NULL, skip = 0L) {
 #' \donttest{
 #' # (a few seconds: it makes two studies)
 #' from <- create_sample_study(run = FALSE)
-#' to <- create_study("OTHER-01")
+#' to <- create_study("OTHER-01", series = "tflspec_v1")
 #' toc_copy_profile(from, to)  # FALSE: the sample took in no TOC, no profile
 #' }
 #' options(old)

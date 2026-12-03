@@ -16,7 +16,7 @@ cov_dbl_study <- function(id = "DB-1") {
                                method = "continuous", population_id = "SAF", by = "TRT01A",
                                variables = "AGE")
   for (sh in names(p$ard)) p$ard[[sh]] <- .normalize_ard_sheet(p$ard[[sh]], sh)
-  suppressMessages(create_study(id, planner = p))
+  suppressMessages(new_study(id, planner = p))
 }
 
 cov_dbl_notes <- function(env = parent.frame()) {

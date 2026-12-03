@@ -47,7 +47,7 @@ cl_study <- function(id, file = TRUE) {
   p <- copy_output(p, "DM", "DM3")
   p <- set_codelist(p, "DM3", data.frame(variable = "SEX", value = c("F", "M"),
                                          label = c("OwnF", "OwnM"), order = c("1", "2")))
-  s <- create_study(id, planner = p)
+  s <- new_study(id, planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   sp <- file.path(s$path, "spec")
   cat("codelists:\n  SEX: [{value: F, label: DefF}, {value: M, label: DefM}]\n",
@@ -61,7 +61,7 @@ cl_file_text <- "ANRIND: [{value: LOW, label: Low}, {value: HIGH, label: High}]"
 
 # A study of one report (DM) in step with its files, nothing in the layers
 cl_plain <- function(id) {
-  s <- create_study(id, planner = cl_planner())
+  s <- new_study(id, planner = cl_planner())
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   save_study(s)
 }

@@ -66,7 +66,7 @@ test_that("an official run of a named batch, or leaving reports out", {
   bs_home()
   p <- set_batch(bs_planner(), "Topline", c("DM", "L1"))
   p <- set_batch(p, "Final", c("DM", "VS", "L1"))
-  s <- create_study("B1", planner = p)
+  s <- new_study("B1", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   o <- open_study("B1")
   code <- readLines(file.path(s$path, "programs", "batch.R"))
@@ -116,7 +116,7 @@ test_that("the runner takes an output id as a program name, and --exclude too", 
   p <- bs_planner(c("DM", "VS"))
   p$sheets$report <- rbind(p$sheets$report, NA)
   p$sheets$report[nrow(p$sheets$report), c("output_id", "program")] <- c("DM", "t_dm")
-  s <- create_study("BN", planner = p)
+  s <- new_study("BN", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   o <- open_study("BN")
   progs <- function(b) basename(b$result$program)
@@ -180,7 +180,7 @@ test_that("the report list shows a report's report sets; they are made on the Ru
   skip_on_cran()
   bs_home()
   p <- set_batch(bs_planner(), "Topline", "DM")
-  create_study("B2", planner = p)
+  new_study("B2", planner = p)
   # one report's names: checked, " | " between them, none NA
   q <- .set_report_batches(p, "VS", c("Final", " Topline ", ""))
   expect_identical(q$outputs$batches[q$outputs$output_id == "VS"], "Final | Topline")
@@ -226,7 +226,7 @@ test_that("the data each program reads, by the data catalog", {
 test_that("an official run keeps the data its programs read, and the versions", {
   skip_on_cran()
   bs_home()
-  s <- create_study("BD", planner = bs_planner())
+  s <- new_study("BD", planner = bs_planner())
   adsl <- file.path(s$path, "data", "adam", "adsl.rds")
   saveRDS(cards::ADSL, adsl)
   o <- open_study("BD")
@@ -289,7 +289,7 @@ test_that("an official run keeps the data its programs read, and the versions", 
 test_that("the Runs tab says the data a run would keep, and warns when large", {
   skip_on_cran()
   bs_home()
-  s <- create_study("BS", planner = bs_planner())
+  s <- new_study("BS", planner = bs_planner())
   saveRDS(data.frame(x = 1:10), file.path(s$path, "data", "adam", "adsl.rds"))
   old <- options(tflplanner.batch_data_warn_mb = 0)
   on.exit(options(old), add = TRUE)
@@ -364,7 +364,7 @@ cmp_runs <- function(d) {
 
 test_that("two official runs compared: their inputs where kept, their results", {
   bs_home()
-  s <- create_study("CMP", planner = add_output(new_planner(), "T-1"))
+  s <- new_study("CMP", planner = add_output(new_planner(), "T-1"))
   cmp_runs(file.path(s$path, "runs"))
   # a run that stopped in between (no record of its end): not compared with
   dir.create(file.path(s$path, "runs", "20260101_120000_all", "output"), recursive = TRUE)
@@ -434,7 +434,7 @@ test_that("two official runs of the sample compared after a data fix", {
 test_that("the runs list of a study with no run yet is drawn (no run, no row)", {
   skip_on_cran()
   bs_home()
-  create_study("B0", planner = bs_planner())
+  new_study("B0", planner = bs_planner())
   shiny::testServer(server_for("B0"), {
     session$setInputs(nav = "outputs", target = "VS")
     expect_no_error(output$batches)
@@ -468,7 +468,7 @@ test_that("batch.R keeps the study's own analysis functions (key source) with th
   # a fictional function file, named by the study key `source`
   p$ard$study <- rbind(p$ard$study, data.frame(
     key = "source", value = "programs/ard/functions/ard_mine.R"))
-  s <- create_study("BSRC", planner = p)
+  s <- new_study("BSRC", planner = p)
   fdir <- file.path(s$path, "programs", "ard", "functions")
   dir.create(fdir, recursive = TRUE, showWarnings = FALSE)
   writeLines("ard_mine <- function(data, ...) NULL", file.path(fdir, "ard_mine.R"))
@@ -516,7 +516,7 @@ test_that("every file the saved programs source() is in the batch's support list
   p <- bs_planner()
   p$ard$study <- rbind(p$ard$study, data.frame(
     key = "source", value = "programs/ard/functions/ard_mine.R"))
-  s <- create_study("BSRC2", planner = p)
+  s <- new_study("BSRC2", planner = p)
   fdir <- file.path(s$path, "programs", "ard", "functions")
   dir.create(fdir, recursive = TRUE, showWarnings = FALSE)
   writeLines("ard_mine <- function(data, ...) NULL", file.path(fdir, "ard_mine.R"))

@@ -87,7 +87,7 @@ test_that("a settings change and its save bridge no report and count the same fo
   big <- suppressMessages(sample_study_copy())
   speed_define(big)
   p2 <- add_output(add_output(new_planner(), "T1", description = "one"), "T2", description = "two")
-  small <- suppressMessages(create_study("SPEED2", planner = p2))
+  small <- suppressMessages(new_study("SPEED2", planner = p2))
   speed_define(small)
   expect_gt(nrow(big$planner$outputs), 10L)
   res <- lapply(c(big = big$meta$study_id, small = "SPEED2"), function(id) {

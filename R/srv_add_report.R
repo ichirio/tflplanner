@@ -256,7 +256,7 @@
   }
   tpl_modal_ui <- function() {
     shiny::tagList(lapply(report_types(), function(kind) {
-      tp <- .tpl_list(kind)
+      tp <- .tpl_list(kind, shiny::isolate(rv$study$path))
       ser <- .tpl_series_templates()
       shiny::conditionalPanel(
         sprintf("input.modal_type == '%s'", kind),
@@ -564,23 +564,6 @@
     tpl_ready$id <- if (tpl) id
     tpl_mode_send(tpl, kind, loading = !is.null(id), ready = !is.null(id) && !tpl, id = id)
   }, ignoreNULL = FALSE, priority = 99)
-  # A series template copied into the open study (tflspec's
-  # tfl_copy_templates(); said when it is a new copy): FALSE when it
-  # could not be, tflspec's error said
-  tpl_copy <- function(name) {
-    msg <- tryCatch(.tpl_copy_into_study(rv$study$path, name, t), error = function(e) {
-      notify(conditionMessage(e), "error")
-      FALSE
-    })
-    if (isFALSE(msg)) return(FALSE)
-    if (!is.null(msg)) {
-      notify(msg, "message")
-      # (a series' styles are read from the study's copy when a page is
-      # looked up: tflspec's .style_def_page(), nothing to read again here)
-      tpl_copies_ver(tpl_copies_ver() + 1L)
-    }
-    TRUE
-  }
   add_template_report <- function(id, desc) {
     .tpl_trace("OK", start = TRUE)
     # (not made: the page's "Loading ..." taken away again)
@@ -597,8 +580,11 @@
     if (is.null(rv$p$spec)) {
       return(fail(t("A template report needs the study's YAML spec (save the study first)."), "error"))
     }
-    # (the study reads only its own copy of a template: copied first)
-    if (!tpl_copy(nm)) return(fail(NULL, NULL))
+    # (the study reads only its own copy of a template, made with the
+    # study: nothing is copied here, canon 11-24)
+    if (!.tpl_is_copied(rv$study$path, nm)) {
+      return(fail(sprintf(t("The study has no copy of the template %s: copy it into the study first (tfl_copy_templates())."), nm), "error"))
+    }
     kind <- input$modal_type
     sec <- trimws(input$modal_section %||% "")
     # (the page shows the new report's steps from its first draw)
@@ -852,7 +838,10 @@
     tp <- .tpl_of(rv$p, id %||% "")
     to <- input$tpl_switch
     if (is.null(tp) || is.null(to)) return()
-    if (!tpl_copy(to)) return(tpl_ver(tpl_ver() + 1L))
+    if (!.tpl_is_copied(rv$study$path, to)) {
+      notify(sprintf(t("The study has no copy of the template %s: copy it into the study first (tfl_copy_templates())."), to), "error")
+      return(tpl_ver(tpl_ver() + 1L))
+    }
     to_prm <- .tpl_params(to)
     args <- tp$args[tpl_switch_keep(tp, to_prm)]
     # (to a KM type: the old template's data stage -- its dataset, its
@@ -1187,7 +1176,7 @@
           block(part),
           # (the template's items placed only when a param says so, and why
           # one is left out: plan 18.2)
-          .tpl_conditions_ui(.tpl_conditions(p, id, part), t),
+          .tpl_conditions_ui(.tpl_conditions(p, id, part), t, tp$name, part, lang),
           if (none) shiny::p(class = "small text-muted mb-0", t("This template has no arguments in this step.")))))
     }
     # (the head: the required arguments empty in any step, with the step's name)
@@ -1199,7 +1188,7 @@
                   .tpl_arg_section(tp$name, a)
                 sprintf("%s (%s)", a, t(.step_labels[[sec]]))
               }, ""), collapse = ", ")))
-    others <- .tpl_list(kind)$name
+    others <- .tpl_list(kind, rv$study$path)$name
     # (what the report's template: holds that is no argument of the
     # template: kept as written and shown, tflspec stops on it -- #751)
     extra <- setdiff(names(args), names(prm_all))

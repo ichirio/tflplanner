@@ -74,7 +74,7 @@ test_that("a level field offers the code lists (as the ARD has them), else the d
 test_that("the form picks a function, fills its arguments and writes args", {
   skip_on_cran()
   local_home()
-  s <- create_study("AG")
+  s <- new_study("AG")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   s$planner <- first_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
@@ -172,7 +172,7 @@ test_that("what the catalog does not offer is not listed", {
 test_that("the form shows the variables, groups and strata in the definition's order", {
   skip_on_cran()
   local_home()
-  s <- create_study("VO")
+  s <- new_study("VO")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   saveRDS(cards::ADAE, file.path(s$path, "data/adam/adae.rds"))

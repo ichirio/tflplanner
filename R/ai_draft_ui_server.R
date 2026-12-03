@@ -779,7 +779,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       shiny::withProgress(message = t("Writing the requests"), {
         out <- tryCatch(if (is_new()) {
           .ai_new_study(input$new_id, src$path, src$name, input$adam_dir, a,
-                        title = nz(trimws(input$new_title %||% "")), shells = shl)
+                        title = nz(trimws(input$new_title %||% "")), shells = shl,
+                        series = input$new_series)
         } else {
           list(study = NULL, prepared = .ai_write_requests(path(), src$path, src$name,
                                                            input$adam_dir, a, shells = shl))
