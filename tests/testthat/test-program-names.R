@@ -14,7 +14,7 @@
   local_home(parent.frame())
   p <- add_output(new_planner(), "T1", description = "a table")
   p <- add_output(p, "T2", description = "another table")
-  s <- suppressMessages(create_study("PN1", planner = p))
+  s <- suppressMessages(new_study("PN1", planner = p))
   save_study(s)
 }
 .pn_program <- function(s, id, program) {

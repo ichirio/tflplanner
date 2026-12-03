@@ -121,7 +121,7 @@ builder_card <- function(id, fn, label = NULL, from = "own", required = FALSE, o
     if (!is.null(empty)) shiny::tags$span(class = "rp-badge rp-badge-absent", t(empty)),
     # a template report's own card placed only when a param says so
     # (`when`, its `when:` as written; plan 18.2)
-    .when_badge(when, t),
+    .when_badge(when, t, attr(when, "template")),
     revert,
     if (!is.null(summary)) shiny::tags$span(class = "rp-card-summary", summary),
     if (!is.null(error)) shiny::tags$span(class = "rp-card-err", "\u26a0 ", error),

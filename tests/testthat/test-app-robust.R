@@ -13,7 +13,7 @@ ard_study <- function() {
     output_id = "T1", analysis_id = "A1", method = "continuous",
     dataset = "ADSL", variables = "AGE", stringsAsFactors = FALSE),
     "analyses")
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
 }
 
 test_that("an ARD grid edit that cannot be read back leaves the session going", {
@@ -104,7 +104,7 @@ test_that("a failed ARD run is one sentence on screen and the output in the deta
   local_home()
   p <- set_step_code(add_output(new_planner(), "T1"), "T1", "data",
                      "stop(\"no ADSL here\")")
-  s <- create_study("S1", planner = p)
+  s <- new_study("S1", planner = p)
   e <- tryCatch(fetch_ard(s, "T1"), error = function(e) e)
   expect_s3_class(e, "tflplanner_problem")
   expect_match(conditionMessage(e), "^The ARD code of 'T1' did not run: no ADSL here\\.")
@@ -296,7 +296,7 @@ test_that("a figure's group is chosen among short text columns, with labels", {
 test_that("the builder of a table with no definition yet writes one, and keeps the session", {
   local_home()
   p <- add_output(new_planner(), "T-DM", type = "table")
-  s <- create_study("B1", planner = p)
+  s <- new_study("B1", planner = p)
   ard <- cards::ard_stack(cards::ADSL, .by = TRT01A,
                           cards::ard_continuous(variables = AGE))
   data <- rtfreporter::normalize_ard(ard)
@@ -331,7 +331,7 @@ test_that("the builder of a table with no definition yet writes one, and keeps t
 
 test_that("a table with no ARD says so, and offers the one Preview", {
   local_home()
-  create_study("P1", planner = add_output(new_planner(), "T1", type = "table"))
+  new_study("P1", planner = add_output(new_planner(), "T1", type = "table"))
   shiny::testServer(server_for("P1"), {
     session$setInputs(target = "T1", nav = "make", step = "content", table_nav = "builder")
     expect_match(output$assist$html, "Not made")
@@ -346,7 +346,7 @@ test_that("analyses of an output that is not a report are pointed out", {
   p <- new_planner()
   p <- set_ard_rows(p, "analyses", "T-X", data.frame(
     analysis_id = "AGE", method = "continuous", variables = "AGE"))
-  create_study("O1", planner = p)
+  new_study("O1", planner = p)
   shiny::testServer(server_for("O1"), {
     expect_match(output$ard_check$html, "T-X: analyses of no report yet")
   })
@@ -469,7 +469,7 @@ test_that("with no study, both ways to start open the New study dialog", {
     # New study...: the same dialog, an empty study made under its ID
     session$setInputs(start_empty = 1L)
     session$setInputs(ns_from = "empty", ns_id = "E-01",
-                      ns_root = studies_root(), ns_ok = 1L)
+                      ns_root = studies_root(), ns_series = test_series, ns_ok = 1L)
     expect_identical(list_studies()$study_id, "E-01")
   })
 })
@@ -653,7 +653,7 @@ test_that("step 3: the page's sheets on the left, Result first, SPEC read only",
 test_that("an input left by an earlier session is not read as this form's (the Total switch, #331)", {
   local_home()
   p <- add_output(new_planner(), "T-DM", type = "table")
-  s <- create_study("B2", planner = p)
+  s <- new_study("B2", planner = p)
   ard <- cards::ard_stack(cards::ADSL, .by = TRT01A,
                           cards::ard_continuous(variables = AGE))
   data <- rtfreporter::normalize_ard(ard)

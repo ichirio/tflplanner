@@ -56,7 +56,7 @@ test_that("a company's workbook changes what the app offers", {
   expect_true("ae_socpt" %in% .std_ard_methods()$method)
   expect_true("portrait-wide" %in% .std_choices("page")$orientation)
 
-  st <- create_study("NEW-1")
+  st <- new_study("NEW-1")
   expect_equal(st$planner$sheets$header$left[1], "ACME Pharma")
   # each statistic's decimals: the study's, from the standards
   d <- sheet_rows(st$planner, "digits", NA)
@@ -112,7 +112,7 @@ test_that("a table without data code starts from the company's template", {
   # a template saved with the former name is read with the new one
   expect_true(any(grepl("data <- normalize_ard(ard)", code, fixed = TRUE)))
   expect_false(any(grepl("tfl_ard_normalize", code, fixed = TRUE)))
-  st <- create_study("NEW-2")
+  st <- new_study("NEW-2")
   expect_equal(st$planner$setup, "library(acme)  # NEW-2")
   suppressMessages(setup_tflplanner(standards = "builtin"))
   expect_false(any(grepl("acme", data_lines(p, "T1"))))

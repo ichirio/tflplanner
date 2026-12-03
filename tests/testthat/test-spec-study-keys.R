@@ -6,7 +6,7 @@ skip_on_cran()
 
 keys_study <- function() {
   local_home(parent.frame())
-  s <- suppressMessages(create_study("KS-1", planner = add_output(new_planner(), "A", process_code = "a <- 1")))
+  s <- suppressMessages(new_study("KS-1", planner = add_output(new_planner(), "A", process_code = "a <- 1")))
   f <- file.path(s$path, "study.yml")
   # (a new study's study.yml has its ai: review block already; one more key
   # of the block's own and a comment in it)

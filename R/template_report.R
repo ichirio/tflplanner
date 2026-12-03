@@ -36,13 +36,15 @@
   waterfall = "Waterfall plot",
   ancova = "Analysis of covariance (ANCOVA) of a change")
 
-# The templates of a kind of report: name and kind
-.tpl_list <- function(kind) {
+# The templates of a kind of report: name and kind.  `dir`: the study's
+# folder -- its series' templates are its own copies only (a study is made
+# with its copy of a series, canon 11-24; nothing is copied on first use)
+.tpl_list <- function(kind, dir = NULL) {
   x <- tryCatch(tflspec::tfl_templates(), error = function(e) NULL)
   x <- if (is.null(x) || !nrow(x)) data.frame(name = character(), kind = character()) else
     x[, c("name", "kind"), drop = FALSE]
   # (the series' templates first: "<series>/<template>")
-  s <- .tpl_series_templates()
+  s <- if (is.null(dir)) .tpl_series_templates() else .tpl_series_templates(.tpl_copied_lister(dir))
   x <- rbind(s[, c("name", "kind"), drop = FALSE], x)
   x <- x[x$kind %in% kind, , drop = FALSE]
   rownames(x) <- NULL
@@ -171,17 +173,22 @@
             paste0(sub("^[^/]*/", "", name), ".yml"))
 }
 
-# A series template copied into the study before a report uses it
-# (tfl_copy_templates(); a copy the study has is left as it is):
-# the message saying so, NULL when it was there already or the template
-# is of no series.  tflspec's error as it is.
-.tpl_copy_into_study <- function(dir, name, t = identity) {
-  if (is.null(dir) || !is.character(name) || !grepl("^[^/]+/[^/]+$", name)) return(NULL)
-  d <- tfl_copy_templates(dir, name)
-  new <- d[d$status == "copied", , drop = FALSE]
-  if (!nrow(new)) return(NULL)
-  sprintf(t("Copied the template %s into this study (%s): the study reads its own copy from now on; the series screen lists it."),
-          name, file.path(study_layout()[["spec"]], "series", sub("/.*$", "", name)))
+# The study's copied series as tfl_series_list() gives series (name,
+# path): a lister for .tpl_series_templates(), its copies only
+.tpl_copied_lister <- function(dir) {
+  function() {
+    root <- .series_copy_root(dir)
+    s <- if (dir.exists(root)) basename(list.dirs(root, recursive = FALSE)) else character()
+    s <- s[file.exists(file.path(root, s, "series.yml"))]
+    data.frame(name = s, path = file.path(root, s), stringsAsFactors = FALSE)
+  }
+}
+
+# Whether the study holds its own copy of a series template "<series>/<name>"
+# (a name of no series: TRUE, it is no copy)
+.tpl_is_copied <- function(dir, name) {
+  if (!is.character(name) || !grepl("^[^/]+/[^/]+$", name)) return(TRUE)
+  !is.null(dir) && file.exists(.tpl_copy_file(dir, name))
 }
 
 # A parameter marked "key" (tflspec's tier: a default that stays on top of

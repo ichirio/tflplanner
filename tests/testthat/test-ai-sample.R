@@ -23,7 +23,7 @@ test_that("the AI sample as a study: made at once, its materials where the study
   d <- tempfile("aisample")
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
   k <- .ai_sample_kit(d)
-  m <- .ai_sample_study("aitest-02", k)
+  m <- .ai_sample_study("aitest-02", k, series = test_series)
   dir <- normalizePath(file.path(studies_root(), "aitest-02"), "/")
   expect_identical(normalizePath(m$study$path, "/"), dir)
   expect_identical(list_studies()$study_id, "aitest-02")
@@ -36,12 +36,12 @@ test_that("the AI sample as a study: made at once, its materials where the study
   expect_setequal(list.files(m$kit$adam), list.files(k$adam))
   expect_true(all(file.exists(unlist(m$kit))))
   # the ID taken: refused, and what was there kept
-  expect_error(.ai_sample_study("aitest-02", k), "already there")
+  expect_error(.ai_sample_study("aitest-02", k, series = test_series), "already there")
   expect_true(file.exists(file.path(dir, "study.yml")))
   # a failure leaves nothing behind
   bad <- k
   bad$adam <- file.path(d, "no-adam")
-  expect_error(.ai_sample_study("aitest-03", bad))
+  expect_error(.ai_sample_study("aitest-03", bad, series = test_series))
   expect_false(dir.exists(file.path(studies_root(), "aitest-03")))
 })
 
@@ -50,7 +50,7 @@ test_that("create_ai_sample_study() makes the AI sample study without the app", 
   home <- tempfile("aihome")
   root <- tempfile("airoot")
   on.exit(unlink(c(home, root), recursive = TRUE), add = TRUE)
-  made <- create_ai_sample_study(root = root, home = home)
+  made <- create_ai_sample_study(series = test_series, root = root, home = home)
   dir <- normalizePath(file.path(root, "DMY-001"), "/")
   expect_named(made, c("study", "kit"))
   expect_true(dir.exists(dir))
@@ -59,5 +59,5 @@ test_that("create_ai_sample_study() makes the AI sample study without the app", 
   expect_true(dir.exists(file.path(dir, "ai", "docs")))
   expect_true(all(file.exists(unlist(made$kit))))
   expect_named(made$kit, c("toc", "shells", "adam", "adam_spec", "docs"))
-  expect_error(create_ai_sample_study(root = root, home = home), "already there")
+  expect_error(create_ai_sample_study(series = test_series, root = root, home = home), "already there")
 })

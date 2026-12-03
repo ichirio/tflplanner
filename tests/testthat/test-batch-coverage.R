@@ -52,7 +52,7 @@ bc_planner <- function() {
 
 # a saved study, opened (needs bc_home() first)
 bc_make <- function(id, planner = bc_planner()) {
-  create_study(id, planner = planner)
+  new_study(id, planner = planner)
   open_study(id)
 }
 

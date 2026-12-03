@@ -76,7 +76,7 @@ test_that("1-1: the report's code lists, edited, a file read", {
   p <- set_codelist(p, "T1", data.frame(variable = c("COUNTRY", "TRT01A", "TRT01A"),
                                         value = c("JPN", "Placebo", "Drug"),
                                         label = c(NA, "Placebo", "Drug X")))
-  create_study("CL", planner = p)
+  new_study("CL", planner = p)
   test_frame <- environment()  # (a mock inside testServer() is undone with this test)
   shiny::testServer(server_for("CL"), {
     rv <- session$userData$rv
@@ -126,7 +126,7 @@ test_that("a study of the old format: said once, and why step 2 is empty", {
                                                         variable = NA_character_), "codelists")
   expect_length(.old_format(blank), 0L)
   # a study saved before: its analysis data without a report
-  create_study("OLD", planner = p)
+  new_study("OLD", planner = p)
   s <- open_study("OLD")
   s$planner$ard$analysis_data$output_id <- NA_character_
   .write_state(s, tflplanner_home())
@@ -163,7 +163,7 @@ test_that("1-1 part 4: the values a list does not have, added from there", {
   p <- set_codelist(p, "T1", data.frame(variable = c("SEX", "OLD", "OLD", "COUNTRY"),
                                         value = c("F", "Y", "N", "JPN"),
                                         label = c("Female", "75 or older", "Under 75", NA)))
-  s <- create_study("CD", planner = p)
+  s <- new_study("CD", planner = p)
   dir.create(file.path(s$path, "data", "adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(data.frame(USUBJID = c("1", "2", "3"), SEX = c("F", "M", NA), AGE = c(70, 80, 60),
                      SAFFL = "Y"),
@@ -259,7 +259,7 @@ test_that("step 2: a variable's label is the variables sheet's, the code lists g
 test_that("a listing's and a figure's data: their code lists, where the data is made", {
   skip_on_cran()
   local_home()
-  s <- create_study("CF")
+  s <- new_study("CF")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   saveRDS(cards::ADAE, file.path(s$path, "data/adam/adae.rds"))
@@ -388,7 +388,7 @@ test_that("under in the app: the grids show it, edits and copies keep it", {
     data.frame(variable = "SEX", value = c("F", "M"), label = c("Female", "Male"),
                order = c("1", "2"), under = NA),
     under_rows()))
-  create_study("CU", planner = p)
+  new_study("CU", planner = p)
   # what rhandsontable sends when one cell of a grid is changed
   grid_edit <- function(session, output, id, row, col, value) {
     w <- jsonlite::fromJSON(output[[id]], simplifyVector = FALSE)$x
@@ -445,7 +445,7 @@ test_that("under survives open, an edit of another column, save and reopen", {
   local_home()
   p <- cl_planner()
   p <- set_codelist(p, "T1", under_rows())
-  s <- create_study("CS", planner = p)
+  s <- new_study("CS", planner = p)
   y <- file.path(s$path, "spec", "outputs", "T1.yml")
   expect_identical(tflspec::tfl_read_output(y)$codelists$AEDECOD[[1L]]$under, "EYE DISORDERS")
   s <- suppressMessages(open_study("CS"))
@@ -472,7 +472,7 @@ test_that("under survives open, an edit of another column, save and reopen", {
 test_that("an older study's study_helpers.R without complete_hierarchy() is written again on save", {
   skip_on_cran()
   local_home()
-  s <- create_study("CH", planner = cl_planner())
+  s <- new_study("CH", planner = cl_planner())
   f <- file.path(s$path, .study_helpers_path())
   expect_true(any(grepl("^complete_hierarchy <- function", readLines(f))))
   # the file an earlier tflspec wrote: no complete_hierarchy()
