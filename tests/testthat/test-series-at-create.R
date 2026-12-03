@@ -42,14 +42,15 @@ test_that("a study copied from one with its own copy takes that copy as it is; a
   home <- sac_home()
   a <- suppressMessages(create_study("SAC-003", series = "tflspec_v1"))
   # (the source's copy changed by the study: the new one has the change)
-  f <- file.path(a$path, "spec", "series", "tflspec_v1", "templates", "standard_table.yml")
+  f <- list.files(file.path(a$path, "spec", "series", "tflspec_v1", "templates"), "[.]yml$",
+                  full.names = TRUE)[1L]
   writeLines(c(readLines(f, warn = FALSE), "# SAC-003's note"), f)
   src <- open_study("SAC-003")
   expect_error(suppressMessages(create_study("SAC-004", series = "other_series", planner = src$planner)),
                "has its own copy of the series tflspec_v1")
   b <- suppressMessages(create_study("SAC-004", series = "tflspec_v1", planner = src$planner))
   to <- file.path(b$path, "spec", "series", "tflspec_v1")
-  expect_identical(readLines(file.path(to, "templates", "standard_table.yml")), readLines(f))
+  expect_identical(readLines(file.path(to, "templates", basename(f))), readLines(f))
   expect_identical(readLines(file.path(to, "copied.yml")),
                    readLines(file.path(a$path, "spec", "series", "tflspec_v1", "copied.yml")))
 })
