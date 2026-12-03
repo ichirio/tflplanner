@@ -96,7 +96,7 @@
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
 #' # (a few seconds: it writes the sample's materials and the study)
-#' made <- create_ai_sample_study("tflspec_v1")
+#' made <- create_ai_sample_study(series = "tflspec_v1")
 #' kit <- made$kit
 #' # then, as the AI tab's step 1 does:
 #' p <- tflspec::tfl_ai_prepare(made$study$path, toc = kit$toc, adam = kit$adam,

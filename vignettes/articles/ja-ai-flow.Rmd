@@ -116,7 +116,7 @@ Opus または Fable を選べるプランを選んでください。
 > **アプリを使わない場合**: 手順 2・3 は R からもできます。上のボタンと同じ試験を作り、同じ依頼を書きます。
 >
 > ```{r}
-> made <- tflplanner::create_ai_sample_study("tflspec_v1")   # 新規試験 > AI 連携用のサンプル
+> made <- tflplanner::create_ai_sample_study(series = "tflspec_v1")   # 新規試験 > AI 連携用のサンプル
 > kit <- made$kit
 > p <- tflspec::tfl_ai_prepare(
 >   dir = made$study$path, toc = kit$toc, adam = kit$adam,
