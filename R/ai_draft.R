@@ -520,12 +520,15 @@
 # A new study made from the TOC and the ADaM folder, in this order:
 # tfl_ai_prepare() writes study.yml, spec/data.yml, spec/defaults.yml and
 # the requests (create_study() first would leave no data.yml: its
-# study.yml would stop tfl_ai_study_init()), then register_study().
-# Gives list(study, prepared).
+# study.yml would stop tfl_ai_study_init()), then the study's copy of its
+# `series` (canon 11-24: chosen when the study is made), then
+# register_study().  Gives list(study, prepared).
 .ai_new_study <- function(id, toc, toc_name, adam, args = list(), title = NULL,
-                          root = studies_root(), home = tflplanner_home(), shells = list()) {
+                          root = studies_root(), home = tflplanner_home(), shells = list(),
+                          series) {
   msg <- .ai_new_study_problem(id, root, home)
   if (!is.null(msg)) stop(msg, call. = FALSE)
+  series <- .check_series(series)
   id <- trimws(id)
   dir <- .study_path(root, id)
   # what the folder held before (its data/adam put there first): kept when
@@ -533,8 +536,10 @@
   before <- if (dir.exists(dir)) list.files(dir, all.files = TRUE, no.. = TRUE) else NULL
   p <- tryCatch({
     toc <- .ai_keep_toc(dir, toc, toc_name)
-    .ai_prepare(dir, toc, adam, args, dry_run = FALSE, study_id = id, title = title,
-                shells = .ai_keep_shells(dir, shells))
+    out <- .ai_prepare(dir, toc, adam, args, dry_run = FALSE, study_id = id, title = title,
+                       shells = .ai_keep_shells(dir, shells))
+    .study_series_copy(dir, series)
+    out
   }, error = function(e) {
     # nothing half made is left behind -- but what was there stays
     if (is.null(before)) {

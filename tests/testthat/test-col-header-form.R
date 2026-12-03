@@ -65,7 +65,7 @@ test_that("the builder's header form writes the report's col_header", {
   local_home()
   # the company defaults (the row-header column the preview's header needs)
   p <- add_standard_defaults(add_output(new_planner(), "T-DM", type = "table"), "H1")
-  s <- create_study("H1", planner = p)
+  s <- new_study("H1", planner = p)
   ard <- cards::ard_stack(cards::ADSL, .by = TRT01A,
                           cards::ard_continuous(variables = AGE))
   data <- rtfreporter::normalize_ard(ard)

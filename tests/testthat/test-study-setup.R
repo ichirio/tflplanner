@@ -68,7 +68,7 @@ old_setup <- function(s, part1, code, part3, edit = NULL, extra = NULL) {
 
 test_that("a new study gets its three setup files; study_setup.R is generated", {
   local_home()
-  s <- create_study("ABC-101", title = "A phase 2 study", phase = "2")
+  s <- new_study("ABC-101", title = "A phase 2 study", phase = "2")
   f <- setup_file(s)
   expect_true(all(file.exists(c(company_file(s), f, user_file(s)))))
   # the company's: the standard's library() lines, under a line saying when
@@ -119,7 +119,7 @@ test_that("a new study gets its three setup files; study_setup.R is generated", 
 
 test_that("the company's code and the user's run once per program run", {
   local_home()
-  s <- create_study("ABC-110")
+  s <- new_study("ABC-110")
   f <- setup_file(s)
   count <- function(v) sprintf("%s <- if (exists(\"%s\", inherits = FALSE)) %s + 1 else 1", v, v, v)
   # the company's sees nothing of the study yet, and its path_adam is
@@ -170,7 +170,7 @@ test_that("the company's code and the user's run once per program run", {
 
 test_that("saving writes study_setup.R again and never the company's or the user's file", {
   local_home()
-  s <- create_study("ABC-102", title = "First")
+  s <- new_study("ABC-102", title = "First")
   f <- setup_file(s)
   # the user's own lines, with odd spacing, a non-ASCII character and a CRLF line
   own <- paste0("options(digits = 4)\n  # indented  \nmy_label <- \"caf\u00e9\"\n",
@@ -198,7 +198,7 @@ test_that("saving writes study_setup.R again and never the company's or the user
 
 test_that("a hand edit of study_setup.R is backed up to programs/.edited/ and undone", {
   local_home()
-  s <- create_study("ABC-103")
+  s <- new_study("ABC-103")
   f <- setup_file(s)
   txt <- readLines(f)
   txt <- sub("^path_adam( +)<- .*$", "path_adam\\1<- \"elsewhere\"", txt)
@@ -216,7 +216,7 @@ test_that("a hand edit of study_setup.R is backed up to programs/.edited/ and un
 
 test_that("an old study_setup.R is split byte for byte, once", {
   local_home()
-  s <- create_study("ABC-111")
+  s <- new_study("ABC-111")
   f <- setup_file(s)
   part1 <- c("library(cards)", "options(digits = 4)\r", "# caf\u00e9")
   part3 <- c("my_fun <- function(x) x + 1", "", "  ")
@@ -250,7 +250,7 @@ test_that("an old study_setup.R is split byte for byte, once", {
 
 test_that("an old study_setup.R that cannot be split is kept as it was, and says why", {
   local_home()
-  s <- create_study("ABC-112")
+  s <- new_study("ABC-112")
   f <- setup_file(s)
   code <- c("# the study", "x_old <- 1")
   kept <- function(txt, why) {
@@ -297,7 +297,7 @@ test_that("an old study_setup.R that cannot be split is kept as it was, and says
 
 test_that("every program and fig_setup.R source study_setup.R; programs no library()", {
   local_home()
-  s <- create_study("ABC-104", planner = setup_planner())
+  s <- new_study("ABC-104", planner = setup_planner())
   src <- "source(\"programs/study_setup.R\")"
   first_code <- function(f) {
     x <- readLines(f)
@@ -376,7 +376,7 @@ test_that("setup_code: read as written, indentation kept, checked", {
   expect_error(.check_setup_code("x <- \u2018a\u2019"), "straight quotes")
   # installed, a new study's company_setup.R is a copy of them
   suppressMessages(setup_tflplanner(standards = write_std(code)))
-  st <- create_study("ABC-105")
+  st <- new_study("ABC-105")
   txt <- readLines(company_file(st))
   expect_true("    formatC(x, digits = 2, format = \"f\")" %in% txt)
   expect_true("study_label <- \"ABC-105\"  " %in% txt)
@@ -388,7 +388,7 @@ test_that("setup_code: read as written, indentation kept, checked", {
 
 test_that("an existing study gets its setup files on its first save", {
   local_home()
-  s <- create_study("ABC-106", planner = setup_planner())
+  s <- new_study("ABC-106", planner = setup_planner())
   f <- setup_file(s)
   # as an earlier tflplanner left it: no setup files, report programs
   # with their own library() lines, ARD status without the setup
@@ -416,7 +416,7 @@ test_that("an existing study gets its setup files on its first save", {
 
 test_that("a change to study_setup.R marks the ARD and the reports outdated", {
   local_home()
-  s <- create_study("ABC-107", planner = setup_planner())
+  s <- new_study("ABC-107", planner = setup_planner())
   # as the programs record a build: the setup's fingerprint
   h <- .study_setup_hash(s$path)
   expect_match(h, "^([0-9a-f]{32}[+]){2}[0-9a-f]{32}$")
@@ -453,7 +453,7 @@ test_that("a change to study_setup.R marks the ARD and the reports outdated", {
 test_that("a sample built by its programs records the setup, and goes stale with it", {
   skip_on_cran()
   local_home()
-  s <- create_study("ABC-108", planner = setup_planner())
+  s <- new_study("ABC-108", planner = setup_planner())
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   u <- update_study_ard(s, "DM")
   expect_true(u$ok)
@@ -483,7 +483,7 @@ test_that("the parts are found with lines before part 1 or a marker repeated", {
 
 test_that("a study gets programs/study_helpers.R, which its setup sources", {
   local_home()
-  s <- create_study("ABC-107", planner = setup_planner())
+  s <- new_study("ABC-107", planner = setup_planner())
   f <- file.path(s$path, "programs", "study_helpers.R")
   expect_true(file.exists(f))
   txt <- readLines(f)
@@ -511,7 +511,7 @@ test_that("a study gets programs/study_helpers.R, which its setup sources", {
 
 test_that("a change to study_setup.R's page section marks the reports outdated, not the ARD (tflspec#1038)", {
   local_home()
-  s <- create_study("ABC-109", planner = setup_planner())
+  s <- new_study("ABC-109", planner = setup_planner())
   def <- tflspec::tfl_ard_spec_hash(structure(s$planner$ard, class = "tfl_ard_spec"),
                                     "DM", dir = s$path,
                                     codelists = .study_codelists(s$planner))
@@ -676,7 +676,7 @@ test_that("the preview's report_content() is the one the study's setups have (tf
 
 test_that("a preview runs the study's setup first, as a program does (tflspec#1038)", {
   local_home()
-  s <- create_study("ABC-110", planner = setup_planner())
+  s <- new_study("ABC-110", planner = setup_planner())
   give_data(s)
   # (the app's own options as they were afterwards)
   old <- options(tflspec.ard_sources = NULL, rtfreporter.tokens = NULL)

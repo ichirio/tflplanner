@@ -160,7 +160,7 @@ step1_catch <- function(env = parent.frame()) {
 test_that("a study opened in the tab: step 1 filled from ai/step1.yml, a path gone still shown", {
   skip_if_not_installed("yaml")
   local_home()
-  s <- create_study("KEP-1")
+  s <- new_study("KEP-1")
   .ai_step1_write(s$path, list(
     toc = file.path(s$path, "docs", "TOC.xlsx"), toc_sheet = "TOC",
     shells = file.path(s$path, "docs", "SHELLS.xlsx"), adam = file.path(s$path, "data", "adam"),
@@ -195,7 +195,7 @@ test_that("the dry run keeps step 1 in ai/step1.yml first; a study with no ai/ w
   skip_if_not_installed("yaml")
   skip_if_not_installed("haven")
   local_home()
-  s <- create_study("KEP-2")
+  s <- new_study("KEP-2")
   adam <- file.path(s$path, "data", "adam")
   dir.create(adam, recursive = TRUE, showWarnings = FALSE)
   df <- utils::head(tflspec::adsl, 5L)
@@ -235,7 +235,7 @@ test_that("a new study: step 1 held until the requests are written, then kept in
   skip_if_not_installed("yaml")
   skip_if_not_installed("haven")
   local_home()
-  create_study("KEP-3")
+  new_study("KEP-3")
   adam <- normalizePath(file.path(withr_tempdir(), "adam"), "/", mustWork = FALSE)
   dir.create(adam)
   df <- utils::head(tflspec::adsl, 5L)
@@ -246,6 +246,7 @@ test_that("a new study: step 1 held until the requests are written, then kept in
   on.exit(options(old))
   shiny::testServer(server_for("KEP-3"), {
     session$setInputs(`ai-study_mode` = "new", `ai-new_id` = "NEW-3", `ai-new_title` = "Three",
+                      `ai-new_series` = test_series,
                       `ai-toc_path` = toc, `ai-shell_paths` = "", `ai-adam_dir` = adam,
                       `ai-adam_spec` = "", `ai-language` = "English", `ai-templates` = TRUE,
                       `ai-agent_reads` = "adam", `ai-agent_max_reads` = 2L, `ai-max_levels` = 15)
@@ -275,7 +276,7 @@ prepared_study <- function(id, ..., env = parent.frame()) {
   df <- utils::head(tflspec::adsl, 5L)
   for (v in names(df)) if (is.factor(df[[v]])) df[[v]] <- as.character(df[[v]])
   haven::write_xpt(df, file.path(adam, "adsl.xpt"))
-  s <- create_study(id)
+  s <- new_study(id)
   dir.create(file.path(s$path, "docs"), showWarnings = FALSE)
   toc <- file.path(s$path, "docs", "toc.xlsx")
   file.copy(system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflspec"), toc)
@@ -318,7 +319,7 @@ test_that("a study opened in the tab: step 1 filled from the ai/prepare.yml tfls
 test_that("a study with no ai/prepare.yml: the fields keep the screen's defaults", {
   skip_if_no_prepare_settings()
   local_home()
-  create_study("KEP-5")
+  new_study("KEP-5")
   old <- options(tflplanner.ai_drafts = TRUE)
   on.exit(options(old))
   sent <- step1_catch()
@@ -334,7 +335,7 @@ test_that("a study with no ai/prepare.yml: the fields keep the screen's defaults
 test_that("an ai/prepare.yml of a newer version, or unreadable: one line, the defaults, no crash", {
   skip_if_no_prepare_settings()
   local_home()
-  s <- create_study("KEP-6")
+  s <- new_study("KEP-6")
   dir.create(file.path(s$path, "ai"))
   f <- file.path(s$path, "ai", "prepare.yml")
   old <- options(tflplanner.ai_drafts = TRUE)

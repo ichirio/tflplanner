@@ -193,7 +193,7 @@
 .series_copies_ui <- function(d, t = identity) {
   if (is.null(d) || !NROW(d)) {
     return(shiny::p(class = "small text-muted",
-                    t("This study has no copies yet: adding a report from a template copies it into the study (tfl_copy_templates).")))
+                    t("This study has no copy of a series: a study is made with one (create_study(series =)); tfl_copy_templates() copies one into it.")))
   }
   rows <- lapply(seq_len(nrow(d)), function(i) {
     tpl <- d$template[i]

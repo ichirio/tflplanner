@@ -47,7 +47,7 @@ test_that("the company's font and size: a new study's, and added where missing",
   s$settings$value[s$settings$key == "font_size"] <- "10"
   writexl::write_xlsx(s, f)
   suppressMessages(setup_tflplanner(standards = f))
-  st <- create_study("NEW-F")
+  st <- new_study("NEW-F")
   expect_identical(study_page_value(st$planner, "font"), "Courier New")
   expect_identical(study_page_value(st$planner, "font_size_half_points"), "20")
   # every report's program sources the setup that says them, once
@@ -67,14 +67,14 @@ test_that("the company's font and size: a new study's, and added where missing",
 
 test_that("the draft standards give no font: rtfreporter's own, no line", {
   local_home()
-  p <- create_study("NEW-0")$planner
+  p <- new_study("NEW-0")$planner
   expect_true(is.na(study_page_value(p, "font")))
   expect_false(any(grepl("rtfreporter.font", setup_code_of(p), fixed = TRUE)))
 })
 
 test_that("the study tab sets the font and size, the size in points", {
   local_home()
-  create_study("S-F")
+  new_study("S-F")
   suppressWarnings(shiny::testServer(server_for("S-F"), {
     rv <- session$userData$rv
     # the fields as drawn (blank), then typed in
@@ -113,7 +113,7 @@ test_that("step 3 sets this report's font; blank leaves every report's", {
   p <- add_output(p, "T-2", description = "another")
   p <- set_study_page_value(p, "font", "Courier New")
   p <- set_page_value(p, "orientation", "landscape", "T-2")
-  create_study("S-RF", planner = p)
+  new_study("S-RF", planner = p)
   suppressMessages(suppressWarnings(shiny::testServer(server_for("S-RF"), {
     rv <- session$userData$rv
     session$setInputs(target = "T-1")

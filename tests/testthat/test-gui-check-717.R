@@ -19,8 +19,8 @@ gc717_study <- function(home, id, args) {
   }
   invisible(tflspec::tfl_ai_study_init(d, adam = "adam", study_id = id))
   s <- suppressMessages(open_study(d, home = home))
-  # (copied into the study first, as the Add dialog does)
-  invisible(tfl_copy_templates(d, "tflspec_v1/tflspec_summary"))
+  # (the study's copy of the whole series, as create_study() makes one)
+  invisible(tfl_copy_templates(d, series = test_series))
   o <- tflspec::tfl_output("T-717-1", "table", template = list(name = "tflspec_v1/tflspec_summary", args = args))
   s$planner <- suppressWarnings(.spec_add_output(s$planner, o))
   suppressMessages(save_study(s))
@@ -61,7 +61,7 @@ test_that("a template card's switch with no default is drawn off: its first FALS
 
 test_that("the ARD result kept for one report is not shown under another", {
   local_home()
-  s <- create_study("GC3")
+  s <- new_study("GC3")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   adsl <- cards::ADSL
   saveRDS(adsl, file.path(s$path, "data/adam/adsl.rds"))
@@ -107,7 +107,10 @@ gc717_text <- function(x) gsub("[[:space:]]+", " ", gsub("<[^>]+>", " ", paste(a
 gc717_sample <- function(id = "G717S", env = parent.frame()) {
   skip_if_quick()  # slow: the sample study and a server each
   home <- local_home(env)
-  suppressMessages(create_sample_study(run = FALSE, home = home, study_id = id))
+  s <- suppressMessages(create_sample_study(run = FALSE, home = home, study_id = id))
+  # (the study's copy of the whole series, as create_study() makes one: the
+  # add dialog lists the study's copies only)
+  invisible(tfl_copy_templates(s$path, series = test_series))
   id
 }
 # the progress notices a session opens and closes (withProgress(): its

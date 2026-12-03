@@ -16,7 +16,7 @@ test_that("a new study's defaults.yml has the company standards' code lists, in 
   std <- standard_codelists()
   sets <- unique(std$set)
   expect_true(all(c("SEX", "RACE", "ETHNIC") %in% sets))
-  s <- create_study("CSC-1")
+  s <- new_study("CSC-1")
   x <- csc_defaults(s)
   expect_identical(sum(grepl("^codelists:", x)), 1L)
   y <- yaml::read_yaml(file.path(s$path, "spec", "defaults.yml"))
@@ -55,7 +55,7 @@ test_that("a new study's defaults.yml has the company standards' code lists, in 
 test_that("a study made from a planner has that planner's code lists, not the company's", {
   home <- local_home()
   # a planner with no lists: the new study has none
-  s <- create_study("CSC-2", planner = add_output(new_planner(), "T-1"))
+  s <- new_study("CSC-2", planner = add_output(new_planner(), "T-1"))
   expect_false(any(grepl("^codelists:", csc_defaults(s))))
   expect_length(tflspec::tfl_read_study_spec(s$path)$codelists, 0L)
   # a study made under a company with one list of its own (fictional arms)
@@ -71,14 +71,14 @@ test_that("a study made from a planner has that planner's code lists, not the co
   f <- file.path(withr_tempdir(), "arms.xlsx")
   writexl::write_xlsx(b, f)
   suppressMessages(setup_tflplanner(standards = f))
-  a <- create_study("CSC-2A")
+  a <- new_study("CSC-2A")
   la <- tflspec::tfl_read_study_spec(a$path)$codelists
   expect_identical(names(la), "ARMS")
   # the company's lists again (the built-in ones), none of them ARMS
   unlink(file.path(home, "standards", "company_standards.xlsx"))
   expect_false("ARMS" %in% standard_codelists()$set)
   # a study made from that study's planner: its lists, not the company's
-  s2 <- create_study("CSC-2B", planner = open_study("CSC-2A")$planner)
+  s2 <- new_study("CSC-2B", planner = open_study("CSC-2A")$planner)
   y <- yaml::read_yaml(file.path(s2$path, "spec", "defaults.yml"))
   expect_identical(names(y$codelists), "ARMS")
   expect_identical(tflspec::tfl_read_study_spec(s2$path)$codelists, la)
@@ -107,12 +107,12 @@ test_that("a create that stops on the company's code lists leaves no folder, and
     cl
   })
   path <- .study_path(studies_root(home), "CSC-4", home)
-  expect_error(create_study("CSC-4"), "has the code .* twice")
+  expect_error(create_study("CSC-4", series = test_series), "has the code .* twice")
   expect_false(file.exists(path))
   expect_null(.read_state("CSC-4", home))
   # the company's lists fixed (the built-in ones, F once): the same create works
   unlink(file.path(home, "standards", "company_standards.xlsx"))
-  s <- create_study("CSC-4")
+  s <- new_study("CSC-4")
   expect_identical(normalizePath(s$path, "/"), normalizePath(path, "/"))
   y <- yaml::read_yaml(file.path(s$path, "spec", "defaults.yml"))
   expect_identical(names(y$codelists), unique(standard_codelists()$set))
@@ -126,7 +126,7 @@ test_that("a company with no code lists writes no codelists:, and an existing st
   writexl::write_xlsx(b, f)
   suppressMessages(setup_tflplanner(standards = f))
   expect_identical(nrow(standard_codelists()), 0L)
-  s <- create_study("CSC-3")
+  s <- new_study("CSC-3")
   expect_false(any(grepl("^codelists:", csc_defaults(s))))
   expect_length(s$planner$spec$study$codelists, 0L)
   # the company's lists again (the built-in ones): the study made before
@@ -186,14 +186,14 @@ test_that("create_study(home = ) takes the analysis sets, data catalog and code 
   expect_true("RACE" %in% standard_codelists()$set)
   expect_identical(unique(standard_codelists(home = home_b)$set), "SEX")
   # a study of home B, made while home A is the default: all B's
-  s <- create_study("TWO-B", home = home_b)
+  s <- new_study("TWO-B", home = home_b)
   expect_identical(s$planner$ard$populations$population_id, "BSAF")
   expect_identical(s$planner$ard$datasets$dataset, "ADSL")
   expect_identical(s$planner$ard$study$value[s$planner$ard$study$key == "id"], "SUBJID")
   y <- yaml::read_yaml(file.path(s$path, "spec", "defaults.yml"))
   expect_identical(names(y$codelists), "SEX")
   # a study of home A: A's (the built-in standards)
-  a <- create_study("TWO-A")
+  a <- new_study("TWO-A")
   expect_true(all(c("SAF", "FAS") %in% a$planner$ard$populations$population_id))
   expect_false("BSAF" %in% a$planner$ard$populations$population_id)
   expect_identical(a$planner$ard$study$value[a$planner$ard$study$key == "id"], "USUBJID")

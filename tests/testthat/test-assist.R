@@ -130,7 +130,7 @@ test_that("fetch_ard() runs the data part from the study folder", {
     "adsl <- readRDS(\"data/adam/adsl.rds\")",
     "ard <- cards::ard_stack(adsl, .by = TRT01A,",
     "  cards::ard_categorical(variables = SEX))", sep = "\n"))
-  s <- create_study("S1", planner = p)
+  s <- new_study("S1", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   m <- fetch_ard(s, "DM")
   expect_equal(m$source, "data")

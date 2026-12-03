@@ -261,7 +261,7 @@ test_that("a study with no report keeps its spec a tfl_study_spec (#413)", {
   old <- options(tflplanner.home = home)
   on.exit(options(old), add = TRUE)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
-  s <- suppressMessages(create_study("Z-01", home = home))
+  s <- suppressMessages(new_study("Z-01", home = home))
   expect_identical(nrow(s$planner$outputs), 0L)
   expect_s3_class(s$planner$spec$study, "tfl_study_spec")
   expect_identical(.study_format(s$path), "yaml")

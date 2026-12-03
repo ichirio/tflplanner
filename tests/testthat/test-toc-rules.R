@@ -398,7 +398,7 @@ test_that("a csv TOC is one sheet; heading rows are sections, rows with no title
 test_that("taken in by the rules: the reports, the Topline batch, the record, the profile, shells.csv", {
   skip_on_cran()
   local_home()
-  st <- create_study("TR", planner = new_planner())
+  st <- new_study("TR", planner = new_planner())
   f <- two_phase_book()
   res <- toc_import_read(f, toc_rules())
   sp <- toc_import_spec(res)
@@ -456,7 +456,7 @@ test_that("taken in by the rules: the reports, the Topline batch, the record, th
 
 test_that("the dialog: two files found, a sheet switched, the id rule, Take it in with the Topline batch, again as the last time", {
   local_home()
-  create_study("TQ", planner = new_planner())
+  new_study("TQ", planner = new_planner())
   tfl <- two_phase_book(path = file.path(tempdir(), "XYZ_TFL_shells.xlsx"))
   lst <- toc_workbook(list(
     TOC_listing = list(c(NA), c("Shell Number", "g-", "Title1", "Title2"),

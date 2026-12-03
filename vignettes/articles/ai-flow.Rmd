@@ -145,7 +145,7 @@ under **Add a reference**. Each **Browse...** opens in the study's folder.
 > study and writes the same requests as the buttons above:
 >
 > ```{r}
-> made <- tflplanner::create_ai_sample_study()   # New study > The sample for the AI tab
+> made <- tflplanner::create_ai_sample_study(series = "tflspec_v1")   # New study > The sample for the AI tab
 > kit <- made$kit
 > p <- tflspec::tfl_ai_prepare(
 >   dir = made$study$path, toc = kit$toc, adam = kit$adam,

@@ -11,7 +11,7 @@ test_that("the ARS dialog shows the checks, switches profile and writes what it 
     output_id = "DM", analysis_id = "AGE", method = "continuous",
     population_id = "SAF", by = "TRT01A", variables = "AGE")
   for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
-  create_study("AR", planner = p)
+  new_study("AR", planner = p)
   suppressWarnings(shiny::testServer(server_for("AR"), {
     session$setInputs(ars_open = 1)
     h <- output$ars_summary$html
