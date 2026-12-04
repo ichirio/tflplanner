@@ -694,7 +694,7 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
     st_lab <- .ai_status_label(r$request, shiny::isolate(collected())$reports, t)
     running <- api && isTRUE(st$running)
     progress <- api && !is.null(st)
-    status_word <- c(queued = "waiting", sending = "sending", checking = "checking", resend = "sending again",
+    status_word <- c(queued = "waiting", sending = "sending", checking = "checking", resend = "sending again", retry = "busy: trying again",
                      ok = "OK", warning = "WARNING", error = "ERROR", stopped = "stopped")
     cls <- c(ok = "text-success", warning = "text-warning", error = "text-danger", stopped = "text-muted")
     num <- function(x) format(x, big.mark = ",")

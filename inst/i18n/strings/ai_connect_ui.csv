@@ -182,3 +182,4 @@
 "Sending to %s is not built yet: Anthropic API and Amazon Bedrock only.","%s へ送る処理はまだありません（Anthropic API と Amazon Bedrock だけ）。"
 "No key: %s is not set (key store or environment variable).","キーがありません: %s が設定されていません（鍵の保管所か環境変数）。"
 "No Bedrock API key: %s is not set.","Bedrock API キーがありません: %s が設定されていません。"
+"busy: trying again","混雑: 待って送り直し"

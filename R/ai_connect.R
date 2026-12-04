@@ -280,7 +280,7 @@
     # (a live run: the API itself, R/ai_api_run.R; each request's
     # conversation, its reply's job; the drafts built when the study's review
     # depth asks for more than the check)
-    live = isTRUE(live), convo = list(), jobs = list(),
+    live = isTRUE(live), convo = list(), jobs = list(), retries = list(), retry_at = list(), checkjobs = list(),
     build = isTRUE(live) && !is.null(dir) && .ai_run_build(dir))
   st$reqs$again <- rep(FALSE, n)
   st

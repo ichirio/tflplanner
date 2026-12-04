@@ -1168,7 +1168,14 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         return(shiny::p(class = "small text-muted mt-2",
                         t("Check reads the AI's SPEC drafts. Every report the AI drafted is in step 4.")))
       }
+      # one row a report: a report two requests write (a general request
+      # and its own) is one draft, one check; the row of its worst status
       r <- co$reports
+      if (is.data.frame(r) && nrow(r)) {
+        r <- r[order(match(r$status, c("error", "warning", "no answer", "ok"))), , drop = FALSE]
+        r <- r[!duplicated(r$output_id), , drop = FALSE]
+        r <- r[order(match(r$output_id, unique(co$reports$output_id))), , drop = FALSE]
+      }
       cls <- c(ok = "text-success", warning = "text-warning", error = "text-danger",
                `no answer` = "text-muted")
       cf <- co$confirm
@@ -1185,6 +1192,15 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       level_of <- function(i) {
         k <- if (is.null(ck)) NA else match(r$output_id[i], ck$output_id)
         if (!is.na(k)) ck$level[k] else .ai_check_level(r$status[i])
+      }
+      # the first problem of the same check as the level
+      first_of <- function(i) {
+        id <- r$output_id[i]
+        if (!is.null(ck) && id %in% ck$output_id) {
+          f <- co$checks$first
+          return(if (length(f) && id %in% names(f)) unname(f[[id]]) else "")
+        }
+        if (is.na(r$first[i])) "" else r$first[i]
       }
       fix_btn <- function(i) {
         id <- r$output_id[i]
@@ -1209,7 +1225,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
                 shiny::tags$td(class = { lc <- unname(lv_cls[level_of(i)]); if (is.na(lc)) "" else lc },
                                t(level_of(i))),
                 shiny::tags$td(if (k) shiny::span(class = "text-warning", sprintf(t("%d to confirm"), k)) else ""),
-                shiny::tags$td(if (is.na(r$first[i])) "" else r$first[i]),
+                shiny::tags$td(first_of(i)),
                 shiny::tags$td(fix_btn(i))),
               # (opened: what the draft's ai: block says)
               if (!r$status[i] %in% "no answer") shiny::tags$tr(shiny::tags$td(

@@ -98,6 +98,10 @@ endpoint explicitly. A run with no study folder is always the mock.
 - `tflplanner.ai_budget_usd`: a live run stops before sending when its cost reaches this.
   (The owner decided on no cost cap on the screen; this is a developer guard.)
 - `tflplanner.ai_phase`: the ledger's `phase` column.
+- `tflplanner.ai_check_child` (TRUE): the check (and build) after each reply runs in a child
+  Rscript (`.ai_check_start()` / `.ai_check_poll()`, processx), so the app stays usable; FALSE
+  runs it in the session.
+- `tflplanner.ai_retry_base` (5): the first wait in seconds before trying a busy service again.
 - `tflplanner.ai_stores`: replace the four stores (server).
 
 ### Tests
@@ -165,23 +169,19 @@ the browser. Replace the person store per user when there are several users
 
 - No streaming (Anthropic SSE / Bedrock event stream): replies come whole; the progress
   shows "sending" until the reply is in.
-- No retry on 429 / 5xx; the request is marked ERROR with the message; send it again from
-  screen 2 ("Not passing the check").
 - The question chat ("Ask the AI about this question") is mock only; it is hidden when
   sending for real. Questions are shown in the table and answers go to `ai/decisions.md`;
   "Send again the requests the answers change" re-sends with a rework line.
-- Screen 3's check table has a row per (request, report): a report in two requests (e.g.
-  General-conventions and T-DM both list 14.1.1) shows twice, and a row's level and its
-  "first problem" can come from different checks (tfl_check_spec vs the draft check). This
-  table is the prototype's, not changed here.
 - Screen 4's picture is still the mock's picture; the SPEC (YAML) tab and screen 3's check
   are real. "Make the preview" (tfl_ai_run()) is not wired.
 - Vertex AI, Foundry, Claude Platform on AWS, "Other": listed, not sent ("built for Anthropic
   API and Amazon Bedrock only").
 - `ai/docs`: PDFs go as document blocks; Word / Excel need `officer` / `readxl` for
   `tflspec::tfl_ai_doc_text()`, otherwise skipped (logged "not sent (no text)").
-- The reply loop runs inside the Shiny process; the check (tflspec, with build when the
-  study's review depth > 0) blocks the session for its seconds.
+- Retries: 4 at most per request, only for "busy / failing" answers (no connection, 408,
+  429, 5xx, `overloaded_error`, Bedrock's `ThrottlingException`, `ServiceUnavailableException`,
+  `ModelNotReadyException`); the wait is the service's `retry-after` (at most 120 s), else
+  5, 10, 20, 40 s. A 4xx the service refuses (bad request, auth) is not retried.
 - The API preamble lives in tflplanner (`inst/ai/api_preamble.md`), not in tflspec's kit.
 
 ### Open spec questions (not decided here)

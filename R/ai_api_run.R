@@ -68,10 +68,13 @@
   out
 }
 
-# A request's kind: figure when it names the figure instructions
+# A request's kinds: those whose instructions file (instructions-<kind>.md) it
+# names; table when it names none
 .ai_request_kind <- function(ai, request) {
   txt <- .ai_kit_read(file.path(ai, "requests", paste0(request, ".md")))
-  if (grepl("instructions-figure.md", txt, fixed = TRUE)) "figure" else "table"
+  k <- c("table", "figure", "listing")
+  k <- k[vapply(k, function(x) grepl(paste0("instructions-", x, ".md"), txt, fixed = TRUE), NA)]
+  if (length(k)) k else "table"
 }
 
 # The system blocks of a kind (two cached blocks)
@@ -90,9 +93,15 @@
   shared <- .ai_kit_common[file.exists(file.path(ai, .ai_kit_common))]
   common <- paste0(pre, line, "\n\n", paste0(vapply(shared, function(f) .ai_file_block(ai, f), ""), collapse = ""),
                    paste0(docs$text, collapse = ""))
-  ins <- if (identical(kind, "figure")) "instructions-figure.md" else "instructions-table.md"
+  # every instructions file the request names (a request of tables and a
+  # figure: both), one cached block
+  ins <- paste0("instructions-", unique(kind), ".md")
+  ins <- ins[file.exists(file.path(ai, ins))]
   blocks <- list(.ai_block(common, cache = TRUE, ttl = ttl))
-  if (file.exists(file.path(ai, ins))) blocks <- c(blocks, list(.ai_block(.ai_file_block(ai, ins), TRUE, ttl)))
+  if (length(ins)) {
+    blocks <- c(blocks, list(.ai_block(paste0(vapply(ins, function(f) .ai_file_block(ai, f), ""), collapse = ""),
+                                       TRUE, ttl)))
+  }
   blocks
 }
 
@@ -197,11 +206,14 @@
   }
   fix <- as.list(ck$fix[intersect(names(ck$fix), ids)])
   # the agent's own draft check (what tfl_ai_run() does first): a report it
-  # refuses gets its repair text, whatever tfl_check_spec() says
+  # refuses gets its repair text, whatever tfl_check_spec() says -- this
+  # request's rows only: another request that lists the same report (a
+  # general one) has its own repair text, about its own reports
   col <- tryCatch(suppressMessages(suppressWarnings(tflspec::tfl_ai_collect_answers(dir))), error = function(e) NULL)
   cr <- col$reports
   if (is.data.frame(cr)) {
-    for (i in which(cr$output_id %in% ids & cr$status %in% "error")) {
+    mine <- if (any(cr$request %in% request)) cr$request %in% request else rep(TRUE, nrow(cr))
+    for (i in which(mine & cr$output_id %in% ids & cr$status %in% "error")) {
       id <- cr$output_id[i]
       rf <- file.path(dir, .ai_repairs_dir, paste0(cr$request[i], ".md"))
       txt <- if (file.exists(rf)) .ai_kit_read(rf) else
@@ -216,6 +228,44 @@
   fix <- fix[nzchar(fix)]
   worst <- if (any(lv == "ERROR")) "ERROR" else if (any(lv == "WARNING")) "WARNING" else "OK"
   list(level = worst, levels = lv, fix = if (length(fix)) paste(unique(fix), collapse = "\n\n") else "")
+}
+
+# .ai_live_check() in a child R process (processx), so a long check or build
+# does not hold the app's session: list(px, out, err, t0); .ai_check_poll()
+# gives NULL until it is done, then the check's list
+.ai_check_start <- function(dir, ids, request, build) {
+  f <- tempfile("ai-check-")
+  inp <- paste0(f, "-in.rds")
+  out <- paste0(f, "-out.rds")
+  err <- paste0(f, "-err.txt")
+  script <- paste0(f, ".R")
+  opts <- options()
+  saveRDS(list(dir = dir, ids = ids, request = request, build = build,
+               opts = opts[grepl("^(tflspec[.]|tflplanner[.]home$)", names(opts))]), inp)
+  writeLines(c(
+    "a <- commandArgs(TRUE)",
+    "x <- readRDS(a[1L])",
+    "options(x$opts)",
+    "ck <- tryCatch(utils::getFromNamespace('.ai_live_check', 'tflplanner')(x$dir, x$ids, x$request, x$build),",
+    "  error = function(e) list(level = 'ERROR', levels = character(),",
+    "                           fix = paste('The check stopped:', conditionMessage(e))))",
+    "saveRDS(ck, a[2L])"), script)
+  px <- processx::process$new(file.path(R.home("bin"), "Rscript"), c(script, inp, out),
+                              env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
+                              stdout = NULL, stderr = err, cleanup = TRUE)
+  list(px = px, out = out, err = err, files = c(inp, out, err, script), t0 = Sys.time())
+}
+
+.ai_check_poll <- function(cj, wait = 0.25) {
+  if (cj$px$is_alive()) {
+    cj$px$wait(wait * 1000)
+    if (cj$px$is_alive()) return(NULL)
+  }
+  on.exit(unlink(cj$files), add = TRUE)
+  if (file.exists(cj$out)) return(readRDS(cj$out))
+  e <- if (file.exists(cj$err)) utils::tail(readLines(cj$err, warn = FALSE), 3L) else character()
+  list(level = "ERROR", levels = character(),
+       fix = paste("The check stopped:", paste(c(e, "(no result)"), collapse = " ")))
 }
 
 # -- the log and the ledger --------------------------------------------------------
@@ -315,6 +365,15 @@
     return(.ai_run_log(st, sprintf("%s round %d: sent (%s KB, %s)", q, st$reqs$round[i] - 1L,
                                    format(round(length(req$body) / 1024)), req$auth)))
   }
+  if (identical(s, "retry")) {
+    left <- as.numeric(difftime(st$retry_at[[q]], Sys.time(), units = "secs"))
+    if (left > 0) {
+      Sys.sleep(min(left, 0.25))
+      return(st)
+    }
+    st$reqs$status[i] <- "resend"
+    return(st)
+  }
   if (identical(s, "sending")) {
     job <- st$jobs[[q]]
     res <- poll(job)
@@ -323,7 +382,20 @@
     rep <- .ai_reply(res, job$secrets)
     st$clock <- st$clock + (rep$secs %||% 0)
     st$reqs$secs[i] <- r$secs[i] + (rep$secs %||% 0)
-    if (!isTRUE(rep$ok)) return(fail(st, rep$error))
+    if (!isTRUE(rep$ok)) {
+      # busy or failing for a while (429, 5xx, overloaded): the same request
+      # again after a wait, at most 4 times; its round not counted
+      n <- (st$retries[[q]] %||% 0L) + 1L
+      if (.ai_retryable(rep) && n <= 4L) {
+        w <- .ai_retry_wait(rep, n)
+        st$retries[[q]] <- n
+        st$retry_at[[q]] <- Sys.time() + w
+        st$reqs$round[i] <- r$round[i] - 1L
+        st$reqs$status[i] <- "retry"
+        return(.ai_run_log(st, sprintf("%s: %s -- trying again in %.0f s (%d of 4)", q, rep$error, w, n)))
+      }
+      return(fail(st, rep$error))
+    }
     u <- rep$usage
     pr <- .ai_prices_of(conn)
     cost <- .ai_cost(u, pr, ttl)
@@ -355,11 +427,24 @@
   }
   if (identical(s, "checking")) {
     build <- isTRUE(st$build)
-    t0 <- Sys.time()
-    ck <- tryCatch(check(st$dir, ids, q, build), error = function(e) {
-      list(level = "ERROR", levels = character(), fix = paste("The check stopped:", conditionMessage(e)))
-    })
-    st$clock <- st$clock + as.numeric(difftime(Sys.time(), t0, units = "secs"))
+    if (identical(check, .ai_live_check) && isTRUE(getOption("tflplanner.ai_check_child", TRUE))) {
+      # tflspec's check (and build) in a child R: the app's session goes on
+      cj <- st$checkjobs[[q]]
+      if (is.null(cj)) {
+        st$checkjobs[[q]] <- .ai_check_start(st$dir, ids, q, build)
+        return(st)
+      }
+      ck <- .ai_check_poll(cj)
+      if (is.null(ck)) return(st)
+      st$checkjobs[[q]] <- NULL
+      st$clock <- st$clock + as.numeric(difftime(Sys.time(), cj$t0, units = "secs"))
+    } else {
+      t0 <- Sys.time()
+      ck <- tryCatch(check(st$dir, ids, q, build), error = function(e) {
+        list(level = "ERROR", levels = character(), fix = paste("The check stopped:", conditionMessage(e)))
+      })
+      st$clock <- st$clock + as.numeric(difftime(Sys.time(), t0, units = "secs"))
+    }
     if (!nzchar(ck$fix)) {
       st$reqs$status[i] <- if (identical(ck$level, "WARNING")) "warning" else "ok"
       return(.ai_run_log(st, sprintf("%s: check %s", q, ck$level)))
