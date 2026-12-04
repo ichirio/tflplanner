@@ -120,7 +120,7 @@
   base <- sub("/+$", "", trimws(conn$endpoint %||% ""))
   if (identical(conn$kind, "bedrock")) {
     if (!nzchar(base)) {
-      if (!nzchar(region %||% "")) stop("Bedrock needs a region (region, or AWS_REGION).", call. = FALSE)
+      if (!nzchar(region %||% "")) .ai_stop("Bedrock needs a region (region, or AWS_REGION).")
       base <- sprintf("https://bedrock-runtime.%s.amazonaws.com", region)
     }
     # (the model id once encoded in the path: an ARN's ':' and '/' too)
@@ -305,31 +305,30 @@
       c3 <- .ai_creds(x$AccessKeyId, x$SecretAccessKey, x$SessionToken %||% "",
                       paste("profile", p, "(credential_process)"))
       if (!is.null(c3)) return(c3)
-      stop("The profile's credential_process gave no AccessKeyId / SecretAccessKey.", call. = FALSE)
+      .ai_stop("The profile's credential_process gave no AccessKeyId / SecretAccessKey.")
     }
     if (any(grepl("^sso_", names(pr))) || !is.null(pr$role_arn)) {
-      stop(sprintf(paste0("The AWS profile '%s' uses SSO or an assumed role, which tflplanner does not ",
-                          "read yet. Add to the profile: credential_process = aws configure ",
-                          "export-credentials --profile %s --format process (run aws sso login first)."),
-                   p, p), call. = FALSE)
+      .ai_stop(paste0("The AWS profile '%s' uses SSO or an assumed role, which tflplanner does not ",
+                      "read yet. Add to the profile: credential_process = aws configure ",
+                      "export-credentials --profile %s --format process (run aws sso login first)."), p, p)
     }
   }
-  if (named) stop(sprintf("No credentials in the AWS profile '%s'.", p), call. = FALSE)
+  if (named) .ai_stop("No credentials in the AWS profile '%s'.", p)
   c4 <- .ai_aws_container(env, http)
   if (!is.null(c4)) return(c4)
   if (!identical(tolower(env("AWS_EC2_METADATA_DISABLED")), "true")) {
     c5 <- tryCatch(.ai_aws_imds(env, http), error = function(e) NULL)
     if (!is.null(c5)) return(c5)
   }
-  stop(paste0("No AWS credentials found (environment variables, profile, container or instance role). ",
-              "Set them outside the app, or choose the Bedrock API key."), call. = FALSE)
+  .ai_stop(paste0("No AWS credentials found (environment variables, profile, container or instance role). ",
+                  "Set them outside the app, or choose the Bedrock API key."))
 }
 
 # credential_process: the command's JSON (Version 1)
 .ai_cred_process <- function(cmd) {
   sh <- if (.Platform$OS.type == "windows") c("cmd.exe", "/c") else c("/bin/sh", "-c")
   r <- processx::run(sh[1L], c(sh[-1L], cmd), error_on_status = FALSE, timeout = 60)
-  if (r$status != 0L) stop("The profile's credential_process failed (status ", r$status, ").", call. = FALSE)
+  if (r$status != 0L) .ai_stop("The profile's credential_process failed (status %d).", as.integer(r$status))
   jsonlite::fromJSON(r$stdout)
 }
 
@@ -341,7 +340,7 @@
   tf <- env("AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE")
   if (nzchar(tf) && file.exists(tf)) tok <- trimws(paste(readLines(tf, warn = FALSE), collapse = ""))
   r <- http(url, "GET", if (nzchar(tok)) c(Authorization = tok) else character())
-  if (r$status != 200L) stop("The container's credentials endpoint answered ", r$status, ".", call. = FALSE)
+  if (r$status != 200L) .ai_stop("The container's credentials endpoint answered %d.", as.integer(r$status))
   x <- jsonlite::fromJSON(r$body)
   .ai_creds(x$AccessKeyId, x$SecretAccessKey, x$Token %||% "", "container role")
 }
@@ -371,7 +370,7 @@
   q <- paste0("Action=AssumeRoleWithWebIdentity&Version=2011-06-15&RoleSessionName=", .ai_uri_encode(sess),
               "&RoleArn=", .ai_uri_encode(env("AWS_ROLE_ARN")), "&WebIdentityToken=", .ai_uri_encode(tok))
   r <- http(paste0("https://", host, "/?", q), "GET", c(Accept = "application/json"), 5)
-  if (r$status != 200L) stop("STS AssumeRoleWithWebIdentity answered ", r$status, ".", call. = FALSE)
+  if (r$status != 200L) .ai_stop("STS AssumeRoleWithWebIdentity answered %d.", as.integer(r$status))
   x <- jsonlite::fromJSON(r$body)
   c <- x$AssumeRoleWithWebIdentityResponse$AssumeRoleWithWebIdentityResult$Credentials
   .ai_creds(c$AccessKeyId, c$SecretAccessKey, c$SessionToken %||% "", "web identity role")
@@ -395,13 +394,13 @@
   raw <- if (is.raw(body)) body else .ai_json_raw(body)
   kind <- conn$kind %||% "anthropic"
   if (!kind %in% c("anthropic", "bedrock")) {
-    stop(sprintf("Sending to %s is not built yet: Anthropic API and Amazon Bedrock only.", kind), call. = FALSE)
+    .ai_stop("Sending to %s is not built yet: Anthropic API and Amazon Bedrock only.", kind)
   }
   base <- c(`content-type` = "application/json", accept = "application/json")
   if (identical(kind, "anthropic")) {
     ref <- .ai_key_ref(conn)
     key <- if (isTRUE(secret$has(ref))) secret$get(ref) else ""
-    if (!nzchar(key)) stop(sprintf("No key: %s is not set (key store or environment variable).", ref), call. = FALSE)
+    if (!nzchar(key)) .ai_stop("No key: %s is not set (key store or environment variable).", ref)
     return(list(url = .ai_url(conn), headers = c(base, `x-api-key` = key, `anthropic-version` = "2023-06-01"),
                 body = raw, secrets = key, auth = paste("API key", ref)))
   }
@@ -410,11 +409,11 @@
   if (identical(conn$auth, "api_key")) {
     ref <- .ai_key_ref(conn)
     tok <- if (isTRUE(secret$has(ref))) secret$get(ref) else ""
-    if (!nzchar(tok)) stop(sprintf("No Bedrock API key: %s is not set.", ref), call. = FALSE)
+    if (!nzchar(tok)) .ai_stop("No Bedrock API key: %s is not set.", ref)
     return(list(url = url, headers = c(base, Authorization = paste("Bearer", tok)), body = raw,
                 secrets = tok, auth = paste("Bedrock API key", ref)))
   }
-  if (!nzchar(region)) stop("Bedrock needs a region (region, or AWS_REGION).", call. = FALSE)
+  if (!nzchar(region)) .ai_stop("Bedrock needs a region (region, or AWS_REGION).")
   cr <- aws(conn)
   h <- .ai_sigv4("POST", url, base, raw, cr, region, "bedrock", time)
   list(url = url, headers = c(h), body = raw,
@@ -496,6 +495,24 @@
        secs = res$secs %||% 0)
 }
 
+# An error that stops a request before it is sent (no key, no region, no
+# credentials): its words are a fixed template, kept on the condition, so a
+# screen can show them in its own language (.ai_error_text()).
+.ai_stop <- function(fmt, ...) {
+  args <- list(...)
+  stop(structure(class = c("ai_error", "error", "condition"),
+                 list(message = if (length(args)) do.call(sprintf, c(list(fmt), args)) else fmt,
+                      fmt = fmt, args = args, call = NULL)))
+}
+
+# A failed reply's words in the screen's language: the template translated
+# when there is one, then redacted
+.ai_error_text <- function(r, t = identity) {
+  if (is.null(r$error_fmt)) return(r$error)
+  f <- t(r$error_fmt)
+  .ai_redact(if (length(r$error_args)) do.call(sprintf, c(list(f), r$error_args)) else f)
+}
+
 # One request sent and waited for, through the connection's transport:
 # .ai_reply()'s list.  An error before the sending (no key, no region) is a
 # reply with ok = FALSE too, its text redacted.
@@ -504,7 +521,8 @@
   req <- tryCatch(.ai_http_req(conn, .ai_body(conn, system, messages, max_tokens, ping), secret, aws),
                   error = function(e) e)
   if (inherits(req, "error")) {
-    return(list(ok = FALSE, status = 0L, error = .ai_redact(conditionMessage(req)), usage = NULL))
+    return(list(ok = FALSE, status = 0L, error = .ai_redact(conditionMessage(req)), usage = NULL,
+                error_fmt = req$fmt, error_args = req$args))
   }
   res <- tryCatch(perform(req), error = function(e) list(status = 0L, error = conditionMessage(e)))
   out <- .ai_reply(res, req$secrets)
@@ -517,7 +535,7 @@
 .ai_conn_try <- function(conn, ..., t = identity) {
   r <- .ai_send(conn, NULL, list(list(role = "user", content = list(.ai_block("Reply with the word OK.")))),
                 max_tokens = 64L, ping = TRUE, ...)
-  if (!isTRUE(r$ok)) return(list(ok = FALSE, text = r$error))
+  if (!isTRUE(r$ok)) return(list(ok = FALSE, text = .ai_error_text(r, t)))
   list(ok = TRUE, usage = r$usage, text = sprintf(
     t("Connected: reply in %.1f s, input %d, output %d tokens, model %s (%s)"), r$secs %||% 0,
     r$usage$input_tokens, r$usage$output_tokens, r$model %||% "", r$auth %||% ""))

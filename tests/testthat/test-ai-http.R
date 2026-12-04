@@ -173,6 +173,11 @@ test_that("errors say the status and the message, with no secret", {
   r <- .ai_send(conn, NULL, list(), secret = list(has = function(ref) FALSE, get = function(ref) ""))
   expect_false(r$ok)
   expect_match(r$error, "ANTHROPIC_API_KEY is not set")
+  # ... in the screen's language: the template translated, then filled
+  tr <- function(x) if (identical(x, r$error_fmt)) "KEY %s MISSING" else x
+  expect_identical(.ai_error_text(r, tr), "KEY ANTHROPIC_API_KEY MISSING")
+  expect_identical(.ai_conn_try(conn, secret = list(has = function(ref) FALSE, get = function(ref) ""), t = tr)$text,
+                   "KEY ANTHROPIC_API_KEY MISSING")
   # a refused connection
   r <- .ai_send(conn, NULL, list(), secret = key_store(), perform = function(req) stop("Could not connect"))
   expect_match(r$error, "^No answer: Could not connect")
@@ -339,4 +344,17 @@ test_that("an Anthropic run's error is logged redacted, and the run goes on", {
   r <- .ai_conn_try(conn, secret = key_store())
   expect_true(r$ok)
   expect_match(r$text, "^Connected: reply in")
+})
+
+test_that("a report the draft check refuses gets its repair text, even with no fix text from the check", {
+  dir <- withr::local_tempdir()
+  dir.create(file.path(dir, .ai_drafts_dir), recursive = TRUE)
+  writeLines("id: 14.2.1", file.path(dir, .ai_drafts_dir, "14.2.1.yml"))
+  local_mocked_bindings(.ai_check_drafts = function(...) list(
+    reports = data.frame(output_id = "14.2.1", level = "OK"), fix = c(`14.1.1` = "other")))
+  local_mocked_bindings(tfl_ai_collect_answers = function(...) list(reports = data.frame(
+    output_id = "14.2.1", request = "F-KM", status = "error")), .package = "tflspec")
+  ck <- .ai_live_check(dir, "14.2.1", "F-KM")
+  expect_identical(ck$level, "ERROR")
+  expect_match(ck$fix, "refused by the draft check")
 })

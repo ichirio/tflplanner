@@ -21,3 +21,4 @@
 ^AGENTS\.md$
 ^cran-comments\.md$
 ^CRAN-SUBMISSION$
+^inst/doc-dev$
