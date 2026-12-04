@@ -12,15 +12,15 @@
 #             read only here.
 #  Each store is a list of functions.  A server version swaps the backends
 #  (options(tflplanner.ai_stores = <a list of the four>)); the screens call
-#  only this entrance.  Prototype: the secret store answers from a mock
-#  unless options(tflplanner.ai_secret = "pc").
+#  only this entrance.  Mock mode (.ai_mock_on()): the secret store answers
+#  from a mock and reads nothing.
 # ============================================================================
 
 # The four stores in use
 .ai_stores <- function() {
   s <- getOption("tflplanner.ai_stores")
   if (is.list(s) && all(c("secret", "person", "study", "company") %in% names(s))) return(s)
-  list(secret = if (identical(getOption("tflplanner.ai_secret"), "pc")) .ai_secret_pc() else .ai_secret_mock(),
+  list(secret = if (.ai_mock_on()) .ai_secret_mock() else .ai_secret_pc(),
        person = .ai_person_file(),
        study = .ai_study_yml(),
        company = .ai_company_file())

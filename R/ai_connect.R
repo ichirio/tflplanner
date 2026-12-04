@@ -7,9 +7,11 @@
 #  Copilot, ...).  The study names one (study.yml's ai: connection); its
 #  kind decides step 2.
 #
-#  PROTOTYPE: the API is never called.  .ai_mock_messages() stands for the
-#  Messages endpoint: canned drafts, questions and token counts, so the
-#  progress, the log and the cost move.  No key is read.
+#  The API is called by a live run (R/ai_api_run.R, R/ai_http.R: Anthropic
+#  API and Amazon Bedrock).  Mock mode (.ai_mock_on(), and a run with no
+#  study folder): .ai_mock_messages() stands for the Messages endpoint --
+#  canned drafts, questions and token counts, so the progress, the log and
+#  the cost move -- and no key is read.
 # ============================================================================
 
 # The kinds: id, group (api / agent), the label (English, tr()), tested
@@ -61,7 +63,11 @@
 .ai_kind_models <- function(kind) {
   switch(kind,
          anthropic = , aws_platform = , foundry = , vertex = c("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"),
-         bedrock = c("anthropic.claude-opus-5-5", "anthropic.claude-sonnet-5-5", "anthropic.claude-haiku-5-5"),
+         # (Bedrock: an inference profile id -- global., or a geography's us. eu.
+         # jp. au. -- as a model's base id alone fails in most regions)
+         bedrock = c("global.anthropic.claude-opus-5-5", "global.anthropic.claude-sonnet-5-5",
+                     "global.anthropic.claude-haiku-5-5", "jp.anthropic.claude-opus-5-5",
+                     "jp.anthropic.claude-haiku-5-5"),
          character())
 }
 
@@ -259,7 +265,7 @@
 # .ai_run_step() moves it one event on (the app calls it on a timer; the
 # real one runs in another R process).
 
-.ai_run_new <- function(req, conn, dir = NULL) {
+.ai_run_new <- function(req, conn, dir = NULL, live = !is.null(dir) && !.ai_mock_on()) {
   n <- nrow(req)
   st <- list(
     reqs = data.frame(request = req$request, outputs = req$outputs, chars = req$chars,
@@ -270,8 +276,21 @@
     clock = 0, running = TRUE, stop_asked = FALSE, conn = conn,
     started = Sys.time(), dir = dir,
     meta = if (!is.null(dir)) do.call(rbind, lapply(req$request, function(q) .ai_request_meta(dir, q))),
-    stamp = format(Sys.time(), "%Y%m%d-%H%M"))
+    stamp = format(Sys.time(), "%Y%m%d-%H%M"),
+    # (a live run: the API itself, R/ai_api_run.R; each request's
+    # conversation, its reply's job; the drafts built when the study's review
+    # depth asks for more than the check)
+    live = isTRUE(live), convo = list(), jobs = list(),
+    build = isTRUE(live) && !is.null(dir) && .ai_run_build(dir))
+  st$reqs$again <- rep(FALSE, n)
   st
+}
+
+# Whether a live run builds the drafts it checks: the study's review depth
+# (ai: review) above 0 for any kind
+.ai_run_build <- function(dir) {
+  lv <- tryCatch(.ai_review_read(dir), error = function(e) .ai_review_default)
+  any(suppressWarnings(as.integer(lv)) >= 1L, na.rm = TRUE)
 }
 
 # The canned outcomes of a request's rounds (the check after each)
@@ -296,6 +315,7 @@
 
 .ai_run_step <- function(st, send = .ai_mock_messages) {
   if (!isTRUE(st$running)) return(st)
+  if (isTRUE(st$live)) return(.ai_live_step(st))
   r <- st$reqs
   i <- which(!r$status %in% c("ok", "warning", "error", "stopped"))[1L]
   if (is.na(i)) {
