@@ -47,6 +47,28 @@ Where this file and `CONTRIBUTING.md` disagree, tell a maintainer.
   the `automerge` label and `merge-after:` lines are the maintainers' own
   workflow; a maintainer adds any label that is needed.
 
+## Areas
+
+The maintainers split the package into three areas, each with one owner
+(the owners are in `.github/CODEOWNERS`; the last matching line wins):
+
+| Area | What it holds |
+|------|---------------|
+| Base | The app frame (`app*.R`, `srv_globals.R`, `home.R`, `i18n.R`, `launcher.R`, `setup-wizard.R`), studies, SPEC and series (`study*.R`, `spec_*.R`, `series_*.R`, `srv_study.R`, `srv_series.R`, `standards.R`), samples, `DESCRIPTION`, `.github/`, the shared test setup (`setup*.R`, `helper*.R`, `fixtures/`), `common.csv`, the docs.  Everything not listed for the other two. |
+| GUI | The report-building screens: `builder*`, `ard_*`, `toc*`, `fig_*`, `tpl_*`, `template_*`, `cells_*`, `col_header*`, `page_*`, `review*`, `report_*`, `batch*`, `ars_*`, `codelist*` and the other files listed in `CODEOWNERS`, with their `srv_*.R` parts. |
+| AI | `R/ai_*.R` (the AI screens and the API connection), `inst/ai/` (the AI kit), `test-ai*.R`, `ai_*.csv`, the AI flow articles. |
+
+- A new file starts with its area's prefix.  Its tests (`test-<file>*.R`)
+  and Japanese strings (`inst/i18n/strings/<file>.csv`) belong to the same
+  area.
+- Change only your own area.  When you need a change in another area, open
+  an Issue with that area's label (`area:base`, `area:gui`, `area:ai`) and
+  let its owner make it.  A pull request that touches another area waits
+  for that owner's approval.
+- Shared points belong to Base: a new tab or server part is registered in
+  `app_ui.R` / `srv_globals.R` by Base on request.  Anyone may regenerate
+  `NAMESPACE` and `man/` with roxygen for the functions of their own area.
+
 ## Screens
 
 - Labels are "meaning (function / argument name)", e.g. "Parameter (param:
