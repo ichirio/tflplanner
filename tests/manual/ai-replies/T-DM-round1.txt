@@ -1,0 +1,17 @@
+<file path="spec/outputs/14.1.2.yml">
+id: "14.1.2"
+kind: table
+label: "Demographic and Baseline Characteristics"
+common:
+  population: FAS
+extends: [defaults]
+template:
+  name: demog
+  analysis: {by: TRT01P, continuous: [AGE], categorical: [AGEGR1, SEX, RACE], total: true}
+page:
+  titles:
+    "1": {center: "Table 14.1.2"}
+    "2": {center: "Demographic and Baseline Characteristics"}
+    "3": {center: "(Full Analysis Set)"}
+</file>
+<summary>dry run: fixed 14.1.2</summary>
