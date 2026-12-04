@@ -1168,14 +1168,9 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         return(shiny::p(class = "small text-muted mt-2",
                         t("Check reads the AI's SPEC drafts. Every report the AI drafted is in step 4.")))
       }
-      # one row a report: a report two requests write (a general request
-      # and its own) is one draft, one check; the row of its worst status
-      r <- co$reports
-      if (is.data.frame(r) && nrow(r)) {
-        r <- r[order(match(r$status, c("error", "warning", "no answer", "ok"))), , drop = FALSE]
-        r <- r[!duplicated(r$output_id), , drop = FALSE]
-        r <- r[order(match(r$output_id, unique(co$reports$output_id))), , drop = FALSE]
-      }
+      # one row a report, its level and first problem as the run sends
+      # them back (.ai_report_rows())
+      r <- .ai_report_rows(co)
       cls <- c(ok = "text-success", warning = "text-warning", error = "text-danger",
                `no answer` = "text-muted")
       cf <- co$confirm
@@ -1189,22 +1184,12 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       # where the check said nothing of a report
       ck <- co$checks$reports
       fixes <- co$checks$fix
-      level_of <- function(i) {
-        k <- if (is.null(ck)) NA else match(r$output_id[i], ck$output_id)
-        if (!is.na(k)) ck$level[k] else .ai_check_level(r$status[i])
-      }
-      # the first problem of the same check as the level
-      first_of <- function(i) {
-        id <- r$output_id[i]
-        if (!is.null(ck) && id %in% ck$output_id) {
-          f <- co$checks$first
-          return(if (length(f) && id %in% names(f)) unname(f[[id]]) else "")
-        }
-        if (is.na(r$first[i])) "" else r$first[i]
-      }
+      level_of <- function(i) .ai_check_level(r$status[i])
+      first_of <- function(i) r$first[i]
       fix_btn <- function(i) {
         id <- r$output_id[i]
-        if (length(fixes) && id %in% names(fixes) && !is.na(fixes[[id]])) {
+        if (r$status[i] %in% c("ok", "no answer")) return(NULL)
+        if (r$source[i] == "check" && length(fixes) && id %in% names(fixes) && !is.na(fixes[[id]])) {
           return(shiny::HTML(act("fix", id, c(copy = t("Copy the fix text"), view = t("View")))))
         }
         if (!r$status[i] %in% c("error", "warning") || is.na(r$repair[i])) return(NULL)

@@ -492,3 +492,22 @@ test_that("a request's repair text is sent once, not once a report", {
   expect_identical(ck$level, "ERROR")
   expect_identical(lengths(regmatches(ck$fix, gregexpr("REPAIR-OF-G", ck$fix))), 1L)
 })
+
+test_that("screen 3's rule: a draft-check refusal first, else tfl_check_spec()'s level and first problem", {
+  col <- list(
+    reports = data.frame(request = c("General", "T-DM", "General", "F-KM"),
+                         output_id = c("14.1.1", "14.1.1", "14.2.1", "14.2.1"),
+                         status = c("ok", "ok", "error", "ok"), first = c(NA, NA, "'km' is not a template", NA)),
+    checks = list(reports = data.frame(output_id = c("14.1.1", "14.2.1"), level = c("WARNING", "OK")),
+                  first = c(`14.1.1` = "page: has no titles")))
+  r <- .ai_report_rows(col)
+  expect_identical(r$output_id, c("14.1.1", "14.2.1"))
+  expect_identical(r$status, c("warning", "error"))
+  expect_identical(r$first, c("page: has no titles", "'km' is not a template"))
+  expect_identical(r$source, c("check", "collect"))
+  n <- .ai_counts(data.frame(request = "x", outputs = "14.1.1, 14.2.1", n = 2L, drafts = 2L, drafted = "14.1.1, 14.2.1"),
+                  col)
+  expect_identical(n$status[["warning"]], 1L)
+  expect_identical(n$status[["error"]], 1L)
+  expect_null(.ai_report_rows(list()))
+})
