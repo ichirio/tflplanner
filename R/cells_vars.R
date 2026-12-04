@@ -429,11 +429,14 @@
   # (the view's study rows of the cells sheet, as the spec would say them:
   # read from a copy of the study's series whose standard_table has them)
   s <- .planner_series(p)
+  # (a study of several series stops: which copy takes its study rows is
+  # not decided, .study_rows_series())
+  ser <- .study_rows_series(s, "cells")
   tmp <- tempfile("tflplanner-cells")
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
   dir.create(.series_copy_root(tmp), recursive = TRUE)
   file.copy(s$from, .series_copy_root(tmp), recursive = TRUE)
-  .tflspec_fn(".conv_style_put")(tmp, s$series, "standard_table", "content",
+  .tflspec_fn(".conv_style_put")(tmp, ser, "standard_table", "content",
                                  .tflspec_fn(".items_to_list")(content))
   lean <- p$spec$study
   lean$dir <- tmp

@@ -242,8 +242,13 @@
   hit <- .part_virtual$last
   if (!is.null(hit) && identical(hit$key, it$own)) return(hit$sheets)
   # (a report of the part's items: as a code report, it names a table's
-  # style of the planner's series, PR-3b)
-  ser <- tryCatch(.planner_series(x)$series, error = function(e) NULL)
+  # style of its report's series, else of the planner's one series, PR-3b;
+  # canon 12-04: a report uses one series)
+  ser <- .report_series(x, .part_parent(part_id))$series %||%
+    tryCatch({
+      s <- .planner_series(x)$series
+      if (length(s) == 1L) s
+    }, error = function(e) NULL)
   o <- tflspec::tfl_output("PART", "table", content = it$own,
                            template = if (!is.null(ser)) list(name = paste0(ser, "/standard_table")))
   back <- tryCatch(

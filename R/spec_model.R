@@ -199,40 +199,44 @@
 .spec_bridge <- function(body, meta, style = NULL, codelists = NULL, company = NULL, seed = NULL) {
   tmp <- tempfile("tflplanner-yaml")
   s <- .bridge_seed(body, tmp, seed)
-  tflspec::tfl_yaml_from_sheets(.planner_sheets(body, meta, style, codelists, company), tmp,
-                                overwrite = TRUE, series = s$series)
+  sh <- .planner_sheets(body, meta, style, codelists, company)
+  tflspec::tfl_yaml_from_sheets(sh, tmp, overwrite = TRUE, series = .bridge_rows_series(s, sh))
+  # (a study of several series: the study's rows are written into no copy,
+  # .bridge_rows_series(); the bridge's copies are the study's again)
+  .bridge_copies_back(tmp, s)
   .study_yml_own_settings(file.path(tmp, .study_file), body$study)
   rel <- list.files(tmp, recursive = TRUE)
   rel <- setdiff(rel, file.path(study_layout()[["spec"]], "_not_converted.yml"))
   # (the session's copy of a series, for a planner of no study folder: never
-  # the study's files)
-  if (!s$own) rel <- rel[!startsWith(rel, paste0(file.path(study_layout()[["spec"]], "series"), "/"))]
+  # the study's files; nor the copies of a study of several series)
+  if (!s$own || length(s$series) > 1L) {
+    rel <- rel[!startsWith(rel, paste0(file.path(study_layout()[["spec"]], "series"), "/"))]
+  }
   list(dir = tmp, text = stats::setNames(lapply(rel, function(r)
     readLines(file.path(tmp, r), encoding = "UTF-8", warn = FALSE)), rel))
 }
 
-# The series a planner's study holds its copy of: the one its folder has
-# copied (spec/series/<series>/), else the one it was made for (`series`,
-# a planner of a study not yet written: create_study()), else the option
-# tflplanner.series (a planner of no study, e.g. a test's).  The bridge
-# writes the study's defaults into that copy (tflspec's
-# tfl_yaml_from_sheets(series = ), canon: every study has its copy)
+# The series a planner's study holds its copies of (one or more, canon
+# 12-04): the ones its folder has copied (spec/series/<series>/), else the
+# ones it was made for (`series`, a planner of a study not yet written:
+# create_study()), else the option tflplanner.series (a planner of no
+# study, e.g. a test's).  list(series, from: each one's folder, own).  The
+# bridge copies them all; it writes the study's defaults into the copy of
+# a study of one series only (tflspec's tfl_yaml_from_sheets(series = ),
+# .bridge_rows_series())
 .planner_series <- function(planner) {
   have <- .study_series_copy_of(planner)
-  if (length(have$series) > 1L) {
-    stop("The study copies ", length(have$series), " series (",
-         paste(have$series, collapse = ", "), "): a study has one.", call. = FALSE)
-  }
   if (length(have$series)) {
     return(list(series = have$series, from = file.path(.series_copy_root(have$dir), have$series),
                 own = TRUE))
   }
   s <- planner$series %||% getOption("tflplanner.series")
-  if (!is.character(s) || length(s) != 1L || is.na(s) || !nzchar(s)) {
+  if (!is.character(s) || !length(s) || anyNA(s) || !all(nzchar(s))) {
     stop("The planner's study has no series: make the study with create_study(series = ).",
          call. = FALSE)
   }
-  list(series = s, from = .series_seed(s), own = FALSE)
+  s <- unique(s)
+  list(series = s, from = vapply(s, .series_seed, "", USE.NAMES = FALSE), own = FALSE)
 }
 
 # One copy of a series, made once an R session (tfl_copy_templates() into a
@@ -275,19 +279,20 @@
     normalizePath(dir, "/", mustWork = FALSE) %in% .spec_view_dirs$dirs
 }
 
-# The bridge's folder `to` given the planner's copy of its series
-# (spec/series/<series>/, a plain file copy): list(series, the name for
-# tfl_yaml_from_sheets(series = ); own, TRUE when the copy is the study's).
-# `s`: .planner_series() of the planner with its spec -- the bridge is given
-# the body (.planner_body(), no spec), which knows no study folder
+# The bridge's folder `to` given the planner's copies of its series, all
+# of them (spec/series/<series>/, a plain file copy): list(series, own --
+# TRUE when the copies are the study's -- and from).  `s`:
+# .planner_series() of the planner with its spec -- the bridge is given the
+# body (.planner_body(), no spec), which knows no study folder
 .bridge_seed <- function(planner, to, s = NULL) {
   if (is.null(s)) s <- .planner_series(planner)
   root <- .series_copy_root(to)
   dir.create(root, recursive = TRUE, showWarnings = FALSE)
   if (!isTRUE(all(file.copy(s$from, root, recursive = TRUE)))) {
-    stop("Could not copy the series ", s$series, " for the bridge (", s$from, ").", call. = FALSE)
+    stop("Could not copy the series ", paste(s$series, collapse = ", "), " for the bridge (",
+         paste(s$from, collapse = ", "), ").", call. = FALSE)
   }
-  s[c("series", "own")]
+  s[c("series", "own", "from")]
 }
 
 # The bridge of a view whose reports did not change: study.yml alone (its
@@ -311,7 +316,8 @@
   sh$figures <- list()
   tmp <- tempfile("tflplanner-yaml")
   s <- .bridge_seed(body, tmp, seed)
-  tflspec::tfl_yaml_from_sheets(sh, tmp, overwrite = TRUE, series = s$series)
+  tflspec::tfl_yaml_from_sheets(sh, tmp, overwrite = TRUE, series = .bridge_rows_series(s, sh))
+  .bridge_copies_back(tmp, s)
   .study_yml_own_settings(file.path(tmp, .study_file), body$study)
   list(dir = tmp, text = stats::setNames(list(
     readLines(file.path(tmp, .study_file), encoding = "UTF-8", warn = FALSE)), .study_file))
@@ -545,6 +551,12 @@
   # (the study's copy of its series, which the bridge starts from: the
   # planner's, with its spec -- the body has none)
   seed <- .planner_series(p)
+  # (a study of several series: its study rows changed have no copy to go
+  # to -- which one is not decided -- and stop, .study_rows_changed())
+  if (length(seed$series) > 1L && !is.null(sp) && !is.null(sp$base)) {
+    ch <- .study_rows_changed(body, sp$base)
+    if (length(ch)) .study_rows_series(seed, ch)
+  }
   now <- if (study_only) tryCatch(.spec_bridge_study(body, meta, style, scl, sco, seed), error = function(e) NULL)
   was <- if (!is.null(now)) tryCatch(.spec_bridge_study(sp$base, sp$meta, style, scl, sco, seed),
                                      error = function(e) NULL)

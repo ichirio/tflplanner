@@ -68,6 +68,7 @@ reference:
   - title: Studies
     contents:
       - create_study
+      - add_study_series
       - create_sample_study
       - create_ai_sample_study
       - save_study

@@ -1360,10 +1360,11 @@
       # sets and data catalog (create_study() with no planner)
       src <- if (identical(input$ns_from, "study")) guarded(open_study(input$ns_src))
       if (identical(input$ns_from, "study") && is.null(src)) return(.use_study(rv$study$path))
-      # (the series: the copied study's own copy, else the one chosen)
+      # (the series: the copied study's own copies, each one, else the one
+      # chosen)
       ser <- .study_series_copy_of(src$planner)$series
       made <- guarded(create_study(
-        trimws(input$ns_id), series = if (length(ser)) ser[[1L]] else input$ns_series,
+        trimws(input$ns_id), series = if (length(ser)) ser else input$ns_series,
         title = blank(input$ns_title), compound = blank(input$ns_compound),
         phase = blank(input$ns_phase),
         description = blank(input$ns_description), planner = src$planner,
