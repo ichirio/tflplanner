@@ -21,3 +21,7 @@ Japanese in `inst/i18n/strings/<file>.csv`; a pull request never changes
 `Version` or `NEWS.md`; fictional data only.  Change only your own area
 (Base, GUI, AI; owners in `.github/CODEOWNERS`, rules in `AGENTS.md`,
 "Areas"); for another area, open an Issue with its `area:*` label.
+
+**Work as a coordinator:** keep the main chat free for the developer and do
+the work through subagents or background sessions (see "How an AI agent
+works here" in [AGENTS.md](../AGENTS.md)).

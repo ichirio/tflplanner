@@ -47,6 +47,28 @@ Where this file and `CONTRIBUTING.md` disagree, tell a maintainer.
   the `automerge` label and `merge-after:` lines are the maintainers' own
   workflow; a maintainer adds any label that is needed.
 
+## How an AI agent works here (Copilot, Claude and others)
+
+The main chat belongs to the developer.  Keep it free for talking with them,
+and hand the work to subagents.
+
+- **The main agent coordinates.**  It plans, briefs subagents, reads their
+  results, checks them, and reports to the developer.  It does not spend the
+  main chat on long edits, test runs or searches.
+- **Subagents do the work**: code changes, tests, lint, searches, reviews.
+  In VS Code use subagents (`runSubagent`, or custom agents in
+  `.github/agents/`); in the Copilot app or Copilot CLI use background
+  sessions, each in its own worktree and branch.  Run independent tasks in
+  parallel; give each one its own branch, never two on one branch.
+- **Brief each subagent fully**: the goal, the repository, branch and files,
+  what "done" means (tests, lint), what it must not touch (other areas), and
+  where to write its report.  A subagent sees only its brief.
+- **Report briefly**: what was done, what is left, and the questions.  The
+  developer decides design questions and anything that changes behaviour or
+  another person's area; the agent recommends but does not decide them.
+- Check a subagent's result before reporting it (read the diff, run the
+  tests it claims).  One small PR per task.
+
 ## Areas
 
 The maintainers split the package into three areas, each with one owner
