@@ -71,15 +71,17 @@
 # `new` (no lines: the block removed); a file with no `page:` gets it at its
 # end.  The block is the `page:` line and the lines after it up to the next
 # line that starts at the left edge (a key, a comment there); blank lines
-# at its end stay, so the next key keeps its space above it.
-.style_page_block_set <- function(lines, new) {
-  at <- grep("^page:([[:space:]]|$)", lines)
+# at its end stay, so the next key keeps its space above it.  `key`: another
+# top-level block the same way (`content:`, .spec_set_study_cells()); a
+# sequence written at the left edge (`- id: ...`) is the block's too.
+.style_page_block_set <- function(lines, new, key = "page") {
+  at <- grep(paste0("^", key, ":([[:space:]]|$)"), lines)
   if (!length(at)) {
     if (!length(new)) return(lines)
     return(c(lines, new))
   }
   at <- at[[1L]]
-  top <- which(grepl("^[^[:space:]]", lines) & seq_along(lines) > at)
+  top <- which(grepl("^[^[:space:]-]", lines) & seq_along(lines) > at)
   to <- if (length(top)) top[[1L]] - 1L else length(lines)
   while (to > at && !nzchar(trimws(lines[[to]]))) to <- to - 1L
   append(lines[-(at:to)], new, after = at - 1L)

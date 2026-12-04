@@ -812,10 +812,9 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     d <- x$sheets[[sh]]
     !is.null(d) && any(is.na(d$output_id))
   }
-  study_rows("tokens") || study_rows("header") || study_rows("footer") ||
-    !is.na(study_page_value(x, "font")) ||
-    !is.na(study_page_value(x, "font_lang")) ||
-    !is.na(study_page_value(x, "font_size_half_points"))
+  # (with no spec, no copy of a series says a font: the sheets hold reports
+  # only, tflspec#1078 -- the study's tokens are its only rows)
+  study_rows("tokens") || study_rows("header") || study_rows("footer")
 }
 
 # What a report program records in output/tfl/report_status.csv (its

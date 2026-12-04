@@ -23,11 +23,13 @@
   stats::setNames(v, as.character(rows$line))
 }
 
-# Does the study's header (its default rows) say a token ("OUTPUT_TITLE")?
+# Does the study's header say a token ("OUTPUT_TITLE")?  Its lines are its
+# copy of its series' standard page (.study_band(): no study rows,
+# tflspec#1078)
 .study_header_says <- function(x, token) {
-  d <- x$sheets$header
+  d <- .study_band(x, "header")
   if (is.null(d) || !nrow(d)) return(FALSE)
-  d <- d[is.na(d$output_id), intersect(.toc_cells, names(d)), drop = FALSE]
+  d <- d[intersect(.toc_cells, names(d))]
   any(grepl(paste0("{", token, "}"), unlist(d), fixed = TRUE))
 }
 
@@ -46,11 +48,14 @@
   if (length(v)) as.list(v) else list()
 }
 .study_says <- function(x, token) {
-  any(vapply(c("header", "footer", "titles", "footnotes"), function(sh) {
-    d <- x$sheets[[sh]]
+  says <- function(d) {
     !is.null(d) && any(grepl(paste0("{", token, "}"),
                              unlist(d[intersect(.toc_cells, names(d))]),
                              fixed = TRUE))
+  }
+  # (the reports' rows, and the study's lines: its copy of its series)
+  any(vapply(.study_bands, function(sh) {
+    says(x$sheets[[sh]]) || says(.study_band(x, sh))
   }, NA))
 }
 
@@ -97,7 +102,9 @@
 # Where a TOC's title lines start: after the study's own title lines (those
 # every report prints), so a TOC's first title is the first line left
 toc_title_offset <- function(x) {
-  d <- sheet_rows(x, "titles", NA)
+  # (the study's title lines: its copy of its series, numbered as the sheets
+  # number them, .study_band())
+  d <- .study_band(x, "titles")
   ln <- suppressWarnings(as.integer(d$line))
   if (!length(ln) || all(is.na(ln))) 0L else max(ln, na.rm = TRUE)
 }

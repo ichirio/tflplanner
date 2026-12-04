@@ -1522,7 +1522,7 @@
                          v(study_token(rv$p, "ANALYSIS_TYPE")),
                          placeholder = "Final Analysis")),
       shiny::h6(with_tip(t("Every report's font"),
-                         t("The font and size every report is written in, set once here (the page sheet's study row; programs/study_setup.R says them as options()). Blank: rtfreporter's, Courier New 9 pt. The company standards give a new study theirs."))),
+                         t("The font and size every report is written in, set once here: the study's look is its copy of its series (its standard template, as in step 4 page), and programs/study_setup.R says them as options(). Blank: rtfreporter's, Courier New 9 pt."))),
       shiny::div(class = "d-flex flex-wrap gap-2",
         shiny::textInput(updateOn = "blur", "pg_font",
                          with_tip(t("Font"), t("A font for every script: Courier New. A font per script is written like this: latin = Times New Roman | east_asian = MS Mincho. Use it when the texts are in Japanese, and set the Font language field to east_asian = ja. Without it, the Japanese text is printed in a font Word chooses.")),
@@ -1539,7 +1539,7 @@
         class = "d-flex flex-wrap gap-2 align-items-center mb-2",
         .btn("std_defaults", t("Add the company's study defaults (only what is missing)"),
              class = "btn-sm btn-outline-primary"),
-        help_tip(t("For a study made without them: the table look (stub, blank rows, column headers, widths), headers and footers, the font, populations and data catalog. Nothing already there is changed.")))),
+        help_tip(t("For a study made without them: the study's tokens, the statistics' decimals, the report files' settings, populations and data catalog. Nothing already there is changed. The study's look (headers, footers, table look, font) is its copy of its series: change it in step 4 page.")))),
       # the study standard's plan_cells(), and the company standard's
       # items it differs in, copied one by one (#454)
       .study_section("cells", builder_label(.verb_meaning("plan_cells"), "plan_cells", "fn", lang),
@@ -1621,14 +1621,17 @@
     v <- trimws(input$pg_font)
     now <- study_page_value(rv$p, "font")
     if (!identical(if (is.na(now)) "" else now, v)) {
-      rv$p <- set_study_page_value(rv$p, "font", v)
+      # (the study's copy of its series takes it: the Page tab's study edit)
+      p2 <- guarded(set_study_page_value(rv$p, "font", v))
+      if (!is.null(p2)) rv$p <- p2
     }
   }, ignoreInit = TRUE)
   shiny::observeEvent(input$pg_font_lang, {
     v <- trimws(input$pg_font_lang)
     now <- study_page_value(rv$p, "font_lang")
     if (!identical(if (is.na(now)) "" else now, v)) {
-      rv$p <- set_study_page_value(rv$p, "font_lang", v)
+      p2 <- guarded(set_study_page_value(rv$p, "font_lang", v))
+      if (!is.null(p2)) rv$p <- p2
     }
   }, ignoreInit = TRUE)
   shiny::observeEvent(input$pg_font_size, {
@@ -1638,7 +1641,8 @@
       return(notify(t("The size is a number of points (9, 10 ...)."), "warning"))
     }
     if (!identical(study_page_value(rv$p, "font_size_half_points"), hp)) {
-      rv$p <- set_study_page_value(rv$p, "font_size_half_points", hp)
+      p2 <- guarded(set_study_page_value(rv$p, "font_size_half_points", hp))
+      if (!is.null(p2)) rv$p <- p2
     }
   }, ignoreInit = TRUE)
   # the study's rounding: options.yml's `rounding:` (a study with no spec

@@ -204,9 +204,10 @@
   .study_yml_own_settings(file.path(tmp, .study_file), body$study)
   rel <- list.files(tmp, recursive = TRUE)
   rel <- setdiff(rel, file.path(study_layout()[["spec"]], "_not_converted.yml"))
-  # (the session's copy of a series, for a planner of no study folder: never
-  # the study's files)
-  if (!s$own) rel <- rel[!startsWith(rel, paste0(file.path(study_layout()[["spec"]], "series"), "/"))]
+  # (the copy of the series the bridge started from is no file it writes: the
+  # sheets hold reports only, so the converter writes nothing into a copy,
+  # tflspec#1078; the study's look is edited in its copy itself)
+  rel <- rel[!startsWith(rel, paste0(file.path(study_layout()[["spec"]], "series"), "/"))]
   list(dir = tmp, text = stats::setNames(lapply(rel, function(r)
     readLines(file.path(tmp, r), encoding = "UTF-8", warn = FALSE)), rel))
 }
@@ -215,8 +216,9 @@
 # copied (spec/series/<series>/), else the one it was made for (`series`,
 # a planner of a study not yet written: create_study()), else the option
 # tflplanner.series (a planner of no study, e.g. a test's).  The bridge
-# writes the study's defaults into that copy (tflspec's
-# tfl_yaml_from_sheets(series = ), canon: every study has its copy)
+# names it (tflspec's tfl_yaml_from_sheets(series = ): the style a report
+# with a blank template names; nothing is written into the copy,
+# tflspec#1078; canon: every study has its copy)
 .planner_series <- function(planner) {
   have <- .study_series_copy_of(planner)
   if (length(have$series) > 1L) {
@@ -251,8 +253,8 @@
 
 # The study folder of the spec of a planner with no study folder: a copy of
 # the bridge's folder (`from`), kept for the R session.  tflspec reads a
-# report's template there (the study's copy of its series, with the study's
-# default rows the bridge wrote into it, PR-3b), after the bridge's own
+# report's template there (the copy of its series the bridge started
+# from), after the bridge's own
 # folder is gone (removed after the sync, or by the base cache).  Such a
 # folder is no study's: its copy of a series is not the planner's own
 # (.study_series_copy_of()), so the next bridge starts from the session's
@@ -560,6 +562,9 @@
   if (!study_only) was <- NULL
   if (is.null(sp) || is.null(sp$base)) {
     changed <- union(names(sp$text), names(now$text))
+    # (a file of the study's copy of its series is no file of the bridge's:
+    # the spec's own edit of it, .spec_set_study_cells(), stays)
+    changed <- changed[!vapply(changed, function(r) identical(.spec_part(r)$kind, "series"), NA)]
   } else {
     if (study_only) {
       on.exit(unlink(was$dir, recursive = TRUE), add = TRUE)
@@ -628,9 +633,9 @@
           }
           sp$study["study"] <- list(mine)
         },
-        # (a file of the study's copy of its series: the bridge's text, which
-        # a save writes -- the study's default rows, PR-3b; tflspec reads the
-        # copy from the study folder)
+        # (a file of the study's copy of its series: never the bridge's, which
+        # writes nothing into the copy, tflspec#1078 -- the spec's own edit of
+        # it, which a save writes)
         series = NULL,
         {
           mine <- new$study[[part$kind]]
@@ -654,7 +659,7 @@
           # (defaults.yml has nothing a builder writes -- tflspec's
           # tfl_write_study_part("defaults") stops, PR-3b: its blocks are the
           # bridge's and the spec's own, below; the study's page and content
-          # defaults are its copy of the series, which the bridge writes)
+          # defaults are its copy of the series, edited there, tflspec#1078)
           if (!identical(part$kind, "defaults") &&
               (!identical(mine, new$study[[part$kind]]) || styles_kept)) {
             sp$text[[r]] <- .study_part_lines(sp$study, part$kind, old = old_text)

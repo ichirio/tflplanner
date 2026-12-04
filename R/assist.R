@@ -842,6 +842,12 @@ inherited_rows <- function(x, sheet, output_id) {
   # (a builder part has no layers under it: none of the defaults' rows)
   if (!is.null(.part_of(output_id))) return(d[0L, , drop = FALSE])
   def <- d[is.na(d$output_id), , drop = FALSE]
+  # (a band's study lines: its copy of its series' standard page -- the
+  # sheets hold reports only, tflspec#1078; .study_band_rows())
+  if (!nrow(def) && sheet %in% .study_bands) {
+    s <- .study_band_rows(x, sheet)
+    if (nrow(s) && all(names(d) %in% names(s))) def <- s[names(d)]
+  }
   own <- d[!is.na(d$output_id) & d$output_id == output_id, , drop = FALSE]
   k <- .default_keys[[sheet]]
   if (is.null(k) || !nrow(own)) return(def)

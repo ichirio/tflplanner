@@ -341,13 +341,37 @@
   out
 }
 
-# The study standard's items: the view's study rows of the table sheets,
-# as tflspec's bridge makes them items (the bridge writes them into the
-# study's copy of its series, standard_table.yml `content:`, PR-3b)
-.cells_study_items <- function(p) {
-  sp <- tryCatch(.spec_object_last(p, table_sheets(), .study_keys$table), error = function(e) NULL)
-  if (is.null(sp)) return(list())
-  tryCatch(.tflspec_fn(".plan_content_from_sheets")(sp, NA), error = function(e) list())
+# The study's copy of its series' standard_table.yml, the study standard
+# (the sheets hold reports only: no study rows, tflspec#1078): the series,
+# its copy's folder (`from`), the file's path in the study (`rel`) and its
+# text now -- the spec's unsaved edit (.spec_set_study_cells()), else the
+# copy's file; NULL text: the copy has none
+.study_table_style <- function(p) {
+  s <- .planner_series(p)
+  rel <- file.path(study_layout()[["spec"]], "series", s$series, "templates", "standard_table.yml")
+  f <- file.path(s$from, "templates", "standard_table.yml")
+  text <- p$spec$text[[rel]]
+  if (is.null(text) && file.exists(f)) text <- readLines(f, encoding = "UTF-8", warn = FALSE)
+  list(series = s$series, from = s$from, rel = rel, text = text)
+}
+
+# The study standard's items: the cards of the study's copy of
+# standard_table.yml (`content:`), as tflspec reads them
+# (.series_style_below()), read from a copy of the series with the text
+# now (`st`: .study_table_style())
+.cells_study_items <- function(p, st = NULL) {
+  if (is.null(st)) st <- tryCatch(.study_table_style(p), error = function(e) NULL)
+  if (is.null(st$text)) return(list())
+  tmp <- tempfile("tflplanner-cells")
+  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+  root <- .series_copy_root(tmp)
+  dir.create(root, recursive = TRUE)
+  if (!isTRUE(all(file.copy(st$from, root, recursive = TRUE)))) return(list())
+  writeLines(enc2utf8(st$text), file.path(root, st$series, "templates", "standard_table.yml"),
+             useBytes = TRUE)
+  study <- list(dir = tmp, study = p$spec$study$study %||% list())
+  tryCatch(.tflspec_fn(".series_style_below")(study, paste0(st$series, "/standard_table"), "table")$content %||%
+             list(), error = function(e) list())
 }
 
 # the study standard's plan_cells()
@@ -416,35 +440,35 @@
   sc
 }
 
-# The study standard's plan_cells() set to `args`: the view's study rows of
-# the cells sheet, which the bridge writes into the study's copy of its
-# series (standard_table.yml `content:`, PR-3b; defaults.yml has no content
-# a builder writes)
+# The study standard's plan_cells() set to `args`: the `content:` of the
+# study's copy of its series' standard_table.yml, edited in the spec's text
+# of that file (the save writes it; the sheets hold reports only, so no
+# study row takes it, tflspec#1078).  The card keeps its `id:` (a report's
+# card of the same id replaces it); a new one is `cells`.  The rest of the
+# file as it is.
 .spec_set_study_cells <- function(p, args) {
   p <- .spec_ensure(p)
   p <- .spec_sync(p, p$spec$meta)
   attr(p, "changed") <- NULL
+  st <- .study_table_style(p)
+  if (is.null(st$text)) {
+    stop("The study's copy of the series ", st$series, " has no standard_table (", st$rel,
+         "): copy it into the study first (tfl_copy_templates()).", call. = FALSE)
+  }
+  items <- .cells_study_items(p, st)
+  at <- which(.content_fns(items) == "plan_cells")
   item <- if (length(args)) tflspec::tfl_item("plan_cells", args)
-  content <- .content_put(.cells_study_items(p), "plan_cells", 1L, item)
-  # (the view's study rows of the cells sheet, as the spec would say them:
-  # read from a copy of the study's series whose standard_table has them)
-  s <- .planner_series(p)
-  tmp <- tempfile("tflplanner-cells")
-  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
-  dir.create(.series_copy_root(tmp), recursive = TRUE)
-  file.copy(s$from, .series_copy_root(tmp), recursive = TRUE)
-  .tflspec_fn(".conv_style_put")(tmp, s$series, "standard_table", "content",
-                                 .tflspec_fn(".items_to_list")(content))
-  lean <- p$spec$study
-  lean$dir <- tmp
-  lean$styles <- list()
-  v <- .planner_from_spec(lean, list())
-  old <- sheet_rows(p, "cells", NA_character_)
-  new <- sheet_rows(v, "cells", NA_character_)
-  no_id <- function(d) { d$output_id <- NULL; rownames(d) <- NULL; d }
-  if (!identical(no_id(old), no_id(new))) p <- set_sheet_rows(p, "cells", NA_character_, no_id(new))
-  # (bridged now: the study's copy of the series takes them)
-  p <- .spec_sync(p, p$spec$meta)
-  attr(p, "changed") <- NULL
+  if (!is.null(item)) item$id <- (if (length(at)) items[[at[1L]]][["id"]]) %||% "cells"
+  content <- .content_put(items, "plan_cells", 1L, item)
+  block <- character()
+  if (length(content)) {
+    y <- yaml::as.yaml(list(content = .tflspec_fn(".items_to_list")(content)),
+                       indent.mapping.sequence = TRUE, handlers = .tflspec_fn(".yaml_out_handlers")())
+    block <- strsplit(sub("\n$", "", y), "\n", fixed = TRUE)[[1L]]
+  }
+  text <- .style_page_block_set(st$text, block, key = "content")
+  if (identical(text, st$text)) return(p)
+  p$spec$text[[st$rel]] <- text
+  p$spec$text <- p$spec$text[sort(names(p$spec$text), method = "radix")]
   p
 }

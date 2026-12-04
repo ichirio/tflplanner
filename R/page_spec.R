@@ -714,8 +714,9 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   if (is.na(at)) c(lines, kept) else append(lines, kept, after = at - 1L)
 }
 
-# The view's study rows of the report sheets (the study's default page
-# configuration and tokens: blank output_id) made again from the spec
+# The view's study rows of the report sheets (blank output_id) made again
+# from the spec: the sheets hold reports only (tflspec#1078), so the study's
+# tokens (study.yml `tokens:`) are its only ones; any other is taken away
 .spec_view_study_page <- function(p) {
   st <- p$spec$study
   lean <- st
@@ -723,8 +724,6 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   lean$styles <- lapply(lean$styles, function(l) { l["content"] <- list(NULL); l })
   v <- .planner_from_spec(lean, list())
   no_id <- function(d) { d$output_id <- NULL; rownames(d) <- NULL; d }
-  # (the study's default configuration and tokens are the blank rows; the
-  # other configurations have no rows in the sheets)
   for (s in report_sheets()) {
     new <- sheet_rows(v, s, NA_character_)
     old <- sheet_rows(p, s, NA_character_)

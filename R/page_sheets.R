@@ -39,6 +39,64 @@
 # The rows of one output_id: a report's, a page configuration's ("@name"), Standard's (NA)
 .is_id <- function(ids, id) if (is.na(id)) is.na(ids) else !is.na(ids) & ids == id
 
+# The bands whose study lines are the study's copy of its series
+.study_bands <- c("header", "footer", "titles", "footnotes")
+
+# A band's lines of the study's look -- its copy of its series' `standard`
+# page (the sheets hold reports only, tflspec#1078: no study rows) -- as
+# the band's sheet rows with a blank output_id, numbered as tflspec's
+# sheets number them against the reports' own lines (.cfg_numbers()).  The
+# copy as saved (the Page tab's unsaved edits not yet in it).  None when
+# the planner has no spec to read it from.
+.study_band_rows <- function(x, band) {
+  out <- .normalize_sheet(NULL, band)
+  if (!band %in% .study_bands) return(out)
+  sp <- .pgs_spec(x)
+  if (is.null(sp)) return(out)
+  fn <- function(n) .tflspec_fn(n)
+  rows <- tryCatch({
+    cb <- fn(".page_config_band")(fn(".study_default_page")(sp$study)[[band]], band,
+                                  "the page configuration") %||% list()
+    mx <- 0
+    for (o in sp$outputs) {
+      b <- o$page[[band]]
+      if (!is.list(b) || inherits(b, "tfl_unset")) next
+      n <- suppressWarnings(as.numeric(names(fn(".page_own_band")(b)$body)))
+      if (any(!is.na(n))) mx <- max(mx, n, na.rm = TRUE)
+    }
+    nums <- fn(".cfg_numbers")(cb, mx)
+    r <- list()
+    for (blk in c("first", "last")) {
+      lines <- cb[[blk]]
+      if (!is.list(lines) || inherits(lines, "tfl_unset")) next
+      for (k in names(lines)) {
+        cells <- lines[[k]]
+        txt <- function(cn) {
+          if (inherits(cells, "tfl_unset")) return(if (cn == "left") "(none)" else NA_character_)
+          v <- if (is.list(cells)) cells[[cn]]
+          if (is.character(v) && length(v) == 1L) v else NA_character_
+        }
+        r[[length(r) + 1L]] <- data.frame(
+          output_id = NA_character_, line = as.character(nums[[blk]][[k]] %||% k),
+          left = txt("left"), center = txt("center"), right = txt("right"),
+          stringsAsFactors = FALSE)
+      }
+    }
+    if (length(r)) do.call(rbind, r)
+  }, error = function(e) NULL)
+  if (is.null(rows)) return(out)
+  .normalize_sheet(rows, band)
+}
+
+# A band's study lines: the sheet's rows with a blank output_id (a view
+# made before tflspec#1078, or one built in memory), else the study's copy
+# of its series (.study_band_rows())
+.study_band <- function(x, band) {
+  d <- x$sheets[[band]]
+  d <- if (is.null(d)) NULL else d[is.na(d$output_id), , drop = FALSE]
+  if (NROW(d)) d else .study_band_rows(x, band)
+}
+
 # The levels a report's page is read from, nearest first: its own rows,
 # then Standard's (a report has no page pattern: its page configuration is
 # its style:, read from the spec; Standard: its own only)

@@ -26,10 +26,9 @@ test_that("a study token is one row of the tokens sheet, set and cleared", {
 
 test_that("a new study's header is the package's, its words tokens", {
   x <- .standard_planner("ABC-1")
-  h <- sheet_rows(x, "header", NA)
-  expect_identical(h$left[1:2], c("{COMPANY}", "PROTOCOL: {STUDY_ID}"))
-  expect_identical(h$center[4:6], c("{OUTPUT_LABEL}", "{OUTPUT_TITLE}",
-                                    "({OUTPUT_POPULATION})"))
+  # (the sheets hold reports only, tflspec#1078: the header's lines are the
+  # study's copy of its series' standard page, no study rows)
+  expect_identical(nrow(sheet_rows(x, "header", NA)), 0L)
   # ({STUDY_ID} is tflspec's, from study.yml: no row of the tokens sheet)
   expect_identical(study_token(x, "STUDY_ID"), NA_character_)
   expect_identical(study_token(x, "ANALYSIS_TYPE"), "Final Analysis")
