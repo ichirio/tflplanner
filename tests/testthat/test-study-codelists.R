@@ -97,9 +97,14 @@ cl_unlabel <- function(x) {
   x <- cl_unpage(x)
   i <- grep("  plan_labels(", x, fixed = TRUE)
   if (!length(i)) return(x)
-  j <- if (endsWith(x[i[1L]], ")")) i[1L] else i[1L] + which(x[-seq_len(i[1L])] == "  )")[1L]
-  x <- x[-(i[1L]:j)]
-  x[i[1L] - 1L] <- sub(" |>", "", x[i[1L] - 1L], fixed = TRUE)
+  i <- i[1L]
+  # (its last line: `)` when it ends the pipe, `) |>` when a step follows,
+  # as a fold of the style's cards may put after it)
+  one <- grepl("\\)( \\|>)?$", x[i]) && !endsWith(x[i], "(")
+  j <- if (one) i else i + which(grepl("^  \\)( \\|>)?$", x[-seq_len(i)]))[1L]
+  last <- !endsWith(x[j], "|>")
+  x <- x[-(i:j)]
+  if (last) x[i - 1L] <- sub(" |>", "", x[i - 1L], fixed = TRUE)
   x
 }
 cl_unpage <- function(x) {
@@ -282,7 +287,9 @@ test_that("a program is written with the view ahead of the spec, like the one fr
   expect_false(anyNA(p$sheets$codelists$output_id))
   expect_false(is.null(.code_spec(p)))
   ahead <- cl_ahead(p)
-  expect_null(.code_spec(ahead))
+  # (the view ahead of its spec is bridged into a temporary study, PR-3b:
+  # one report, one program by either path)
+  expect_false(is.null(attr(.code_spec(ahead), "bridged")))
   for (id in c("DM", "DM2", "DM3")) {
     a <- program_code(p, id)
     b <- expect_no_error(program_code(cl_ahead(p, id), id))

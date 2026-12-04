@@ -70,13 +70,17 @@ test_that("a report's analysis set is its token when its tokens: say none", {
   expect_null(p$spec$outputs[[id]]$tokens$OUTPUT_POPULATION)
 })
 
-test_that("a view with edits not yet in the spec is written from the sheets", {
+test_that("a view with edits not yet in the spec is written from the spec the bridge writes of it", {
   skip_on_cran()
   s <- yaml_sample()
   id <- "T-14-1-1"
   p <- set_sheet_rows(s$planner, "footnotes", id,
                       data.frame(line = "1", left = "An edited footnote."))
-  expect_null(.code_spec(p))
+  # (bridged into a temporary study, not the planner's own spec: PR-3b)
+  sp <- .code_spec(p)
+  expect_false(is.null(sp))
+  expect_false(is.null(attr(sp, "bridged")))
+  expect_true(any(grepl("An edited footnote.", unlist(sp$text), fixed = TRUE)))
   code <- program_code(p, id)
   expect_true(any(grepl("An edited footnote.", code, fixed = TRUE)))
   expect_identical(code, program_code(.planner_body(p), id))

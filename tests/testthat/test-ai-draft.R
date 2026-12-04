@@ -28,6 +28,9 @@ ai_prepared <- local({
   # AI's area, ai/spec/outputs, with a tflspec that has it)
   utils::capture.output(suppressMessages(tflspec::tfl_ai_prepare(
     d, file.path(ai_example, "onco_toc_shell.xlsx"), study_id = "XYZ-1", size = 3)))
+  # (the study's copy of its series, as the AI tab's new study has it:
+  # tflspec's kit copies none)
+  invisible(tfl_copy_templates(d, series = test_series))
   d
 })
 
@@ -1182,7 +1185,7 @@ test_that("the drafts' check: a level and what is to confirm a report, the fix t
   # token with no value is an ERROR)
   writeLines(c(paste0("spec_version: ", .tflspec_spec_version()), "study_id: X"), file.path(path, "study.yml"))
   file.copy(sample_tokens_file(), file.path(path, "options.yml"))
-  o <- tflspec::tfl_output("T-1", "table", label = "One",
+  o <- tflspec::tfl_output("T-1", "table", label = "One", template = list(name = "tflspec_v1/standard_table"),
                            content = list(tflspec::tfl_item("table_plan", list(cols = "TRT01A"))))
   o$ai <- list(confirm = list(list(where = "content", item = "plan_cells", why = "the decimals")))
   tflspec::tfl_write_output(o, file.path(area, "T-1.yml"))

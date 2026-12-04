@@ -75,7 +75,7 @@ test_that("an official run says the AI's reports whose draft changed or that lea
   expect_identical(w$confirm, character())
   # a report in the study whose ai: block leaves a place to confirm
   dir.create(file.path(d, "spec", "outputs"), recursive = TRUE)
-  o <- tflspec::tfl_output("T-3", "table")
+  o <- tflspec::tfl_output("T-3", "table", template = list(name = "tflspec_v1/standard_table"))
   o$ai <- list(confirm = list(list(where = "content", item = "plan_cells", why = "the denominator")))
   tflspec::tfl_write_output(o, file.path(d, "spec", "outputs", "T-3.yml"))
   w <- .ai_run_warnings(d, c("T-1", "T-2", "T-3"))

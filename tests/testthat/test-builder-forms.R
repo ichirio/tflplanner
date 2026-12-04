@@ -286,7 +286,8 @@ test_that("plan_labels(): the labels of the columns the plan makes are the item'
   q <- .builder_item_write(p, id, "plan_labels",
                            c(it$args, list(subgroup = c(ALL = "All Subjects", SEX = "Sex"))))
   got <- item(builder_items(q, id), "plan_labels")$args$subgroup
-  expect_identical(got, c(ALL = "All Subjects", SEX = "Sex"))
+  # (the fold reads a map as its file says it, a named list: PR-3b)
+  expect_identical(unlist(got), c(ALL = "All Subjects", SEX = "Sex"))
   # (the report's YAML says it; the data's code lists as they were)
   o <- .spec_output(q, id)
   pl <- Filter(function(x) identical(x$fn, "plan_labels"), o$content)[[1L]]
@@ -322,7 +323,7 @@ test_that("plan_compare(): its columns chosen, each its template, written with i
   q <- .builder_item_write(p, id, "plan_compare", list(p = "{p.value:.3f}", by = "TRT01A"))
   expect_identical(own_tables(q, id)$compare, "p")
   cl <- sheet_rows(q, "cells", id)
-  expect_identical(cl$template[cl$variable == "p"], "{p.value:.3f}")
+  expect_identical(cl$template[cl$variable %in% "p"], "{p.value:.3f}")
   it <- item(builder_items(q, id), "plan_compare")
   expect_identical(it$args$p, "{p.value:.3f}")
   h <- html(.compare_body("c", it, list(stats_t_test = c("p.value", "estimate")), by_choices = "TRT01A"))
