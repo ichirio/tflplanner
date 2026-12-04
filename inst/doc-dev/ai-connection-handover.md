@@ -224,9 +224,20 @@ On next a38e42a4b unless said:
 5. pr3b (bbbab4af): `templates.md`'s own example still writes `template: {name: demog,
    analysis: {...}}`, which pr3b refuses ("`template: analysis:` holding arguments is no
    longer read"); the models copy it.
-6. pr3b: template reports build with stub columns `group` / `label` (`group1` for
-   hierarchical); the kit still teaches widths and `col_header` with `row_label`, so the
-   build fails on widths / "no column 'row_label'".
+6. pr3b: the built-in `demog` and `hierarchical` templates write `plan_col_header` on
+   `row_label`, but nothing in a pr3b study makes the `row_label` stub. On next the study's
+   `spec/defaults.yml` carried `plan_stub: {name: row_label, heading: "", before: true}` for
+   tables; pr3b's `defaults.yml` holds no content and the series' `standard_table.yml` none
+   either. So the page keeps the `table_plan` keys as columns: `group`, `label` (demog) and
+   `group1`, `label` (hierarchical). Shown without the model: the 12-04 drafts 14.1.1
+   (demog) and 14.3.1.1 (hierarchical) with their `content:` removed, built by
+   `tfl_check_spec(build = TRUE)` in a study made by `create_ai_sample_study(series =
+   "tflspec_v1")` (tflspec bbbab4af, tflplanner s2/pr3b-pair da748948), fail with
+   "`col_header`: no column 'row_label' on the page. Columns: group, label, Placebo, ..."
+   (`group1, label, ...` for 14.3.1.1). In the run the model first gave widths on
+   `row_label` ("widths, but not for: 'group', 'label'"), then on `group1` / `label` (and
+   the template's own `col_header` failed). Not a pr3b diff in `plan_stub`: the templates'
+   code is the same on next; what changed is where the study's table defaults live.
 
 ### For 12-21 (the new SPEC shape, tflspec s1/pr3b bbbab4af)
 
@@ -235,14 +246,17 @@ OK; General-conventions, T-DM, T-AE (the template tables) ERROR after 2 resends 
 and 6 above; USD 2.05. What the app must change:
 
 - A study must hold a copy of a series (`spec/series/<series>/`) or nothing reads ("the
-  study copies no series"). pr3b's messages name `tflplanner::tfl_copy_templates()`; the
-  app has none (`create_study()` calls `tflspec::tfl_copy_templates()` only when tflspec
-  exports it, and pr3b does not). `create_ai_sample_study()` fails with pr3b until the app
-  copies the series. (The preview copied `inst/series/tflspec_v1` by hand.)
+  study copies no series"). This needs tflplanner `spec-v3` or `s2/pr3b-pair`, not `next`:
+  `tfl_copy_templates()` is exported there (since #947), and `create_ai_sample_study(series
+  = "tflspec_v1")` copies the series (#958, on `spec-v3`). Checked in a fresh library
+  (tflspec bbbab4af + tflplanner s2/pr3b-pair da748948): the series is copied and the
+  study reads. The 12-04 preview ran an older tflplanner (this branch, based before #947),
+  so its series was copied by hand; the results above are otherwise the same with the
+  pair (issue 6 reproduces in the pair-made study).
 - `tfl_output_extends()` is gone from tflspec's exports (the app does not call it).
-- The app's own `row_label` assumptions (`ai_style_ui.R`, `assist.R`,
-  `builder_content_which.R`, `builder_read.R`) need a look against the template stub
-  columns `group` / `label`.
+- Issue 6 is for tflspec / the series (where a table's `plan_stub` comes from), not
+  for the app; the app's own `row_label` assumptions (`ai_style_ui.R`, `assist.R`,
+  `builder_content_which.R`, `builder_read.R`) were not checked against a pr3b study.
 - The API path itself (`R/ai_http.R`, `R/ai_api_run.R`) needed no change: the kit is
   read as files.
 
