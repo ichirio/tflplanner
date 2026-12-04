@@ -462,6 +462,11 @@ read_planner <- function(path) {
 #'   [set_report_population()], which also makes its analysis data).
 #' @param at Where the new report goes: `"natural"` (where its id sorts
 #'   among the others) or `"end"`.
+#' @param series The template series the new report uses, one of the
+#'   study's (`"tflspec_v1"`): the report names its kind's style of it
+#'   (`<series>/standard_table`).  `NULL` (the default): the study's series
+#'   when it has one; a study of several stops, listing them -- a study has
+#'   no main series, so the series is said, never guessed.
 #' @return The updated `tflplanner`.
 #' @examples
 #' p <- add_output(add_output(new_planner(), "T-14-1-10"), "T-14-1-1")
@@ -472,14 +477,21 @@ read_planner <- function(path) {
 add_output <- function(x, output_id, description = NA_character_,
                        type = "table",
                        process_code = NA_character_, section = NA_character_,
-                       population = NA_character_, at = c("natural", "end")) {
+                       population = NA_character_, at = c("natural", "end"),
+                       series = NULL) {
   at <- match.arg(at)
   id <- .check_id(output_id)
   if (id %in% x$outputs$output_id) {
     stop("Report '", id, "' is already on the list.", call. = FALSE)
   }
   type <- match.arg(type, report_types())
+  # (its series, canon 12-04: the caller's; a report whose rows name one
+  # already -- copy_output()'s -- keeps it; none said, the study's one
+  # series: its template cell left blank, as before)
+  named <- .template_series(.report_template_name(x, id))
+  ser <- if (is.null(named) || !is.null(series)) .new_report_series(x, series, "add_output()")
   if (!identical(report_info(x, id)$type, type)) x <- .set_report_type(x, id, type)
+  if (!is.null(series)) x <- .set_report_template(x, id, paste0(ser, "/standard_", type))
   row <- data.frame(
     output_id = id, description = as.character(description),
     process_code = as.character(process_code),

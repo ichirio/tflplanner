@@ -66,6 +66,83 @@
   .template_series(.report_template_name(p, output_id), p$spec$study$dir)
 }
 
+# ---- a new report's series: the caller's, never the first copy -----------------
+
+# The names of a planner's series as .planner_series() finds them, without
+# making the session's copy of one: none for a planner of no study and no
+# series
+.planner_series_names <- function(p) {
+  have <- .study_series_copy_of(p)$series
+  if (length(have)) return(have)
+  s <- p$series %||% getOption("tflplanner.series")
+  if (is.character(s)) unique(trimws(s[!is.na(s) & nzchar(trimws(s))])) else character()
+}
+
+# Stops: a new report of a study of several series (`ser`) names none of
+# them, or one it has not (`how`: what to write instead)
+.new_report_series_stop <- function(fn, ser, how) {
+  stop(if (!is.null(fn)) paste0(fn, ": "), "The study has ", length(ser), " template series (",
+       paste(ser, collapse = ", "), "): ", how, ".",
+       if (length(ser) > 1L) " A study has no main series.", call. = FALSE)
+}
+
+# The series of a new report made with no template (`series`: the caller's,
+# NULL none; canon 12-04 -- the caller says it, never the first copy): the
+# one given, one of the study's; none given, the study's one series (NULL
+# when the planner knows none).  Several and none given stop, listing them.
+.new_report_series <- function(p, series = NULL, fn = NULL) {
+  ser <- .planner_series_names(p)
+  if (!is.null(series)) {
+    if (!is.character(series) || length(series) != 1L || is.na(series) || !nzchar(trimws(series))) {
+      stop(if (!is.null(fn)) paste0(fn, ": "), "`series` is one series' name.", call. = FALSE)
+    }
+    series <- trimws(series)
+    if (length(ser) && !series %in% ser) {
+      .new_report_series_stop(fn, ser, paste0("`series` is one of them, not ", series))
+    }
+    return(series)
+  }
+  if (length(ser) > 1L) .new_report_series_stop(fn, ser, "name the one the new report uses (`series = `)")
+  if (length(ser)) ser
+}
+
+# A new report's template as the caller gives it (`name`): "<series>/<name>"
+# is that series', one of the study's; a bare name (a template of no series)
+# or none only in a study of one series (or of none known) -- several stop,
+# listing them (`how`: what to write instead).  The name, as given.
+.new_report_template <- function(p, name, fn = NULL,
+                                 how = "give the template in full, <series>/<name>") {
+  ser <- .planner_series_names(p)
+  ts <- .template_series(name)
+  if (is.null(ts)) {
+    if (length(ser) > 1L) {
+      .new_report_series_stop(fn, ser, paste0(how, if (is.character(name) && length(name) == 1L &&
+                                                          !is.na(name)) paste0(", not ", name)))
+    }
+    return(name)
+  }
+  if (length(ser) && !ts$series %in% ser) {
+    .new_report_series_stop(fn, ser, paste0("the template ", name, " is of none of them"))
+  }
+  name
+}
+
+# A report's `template` cell on the report sheet set to `name` (its row
+# made when it has none)
+.set_report_template <- function(x, output_id, name) {
+  r <- x$sheets$report
+  if (!"template" %in% names(r)) r$template <- rep(NA_character_, nrow(r))
+  i <- which(!is.na(r$output_id) & r$output_id == output_id)
+  if (!length(i)) {
+    r[nrow(r) + 1L, ] <- NA_character_
+    i <- nrow(r)
+    r$output_id[i] <- output_id
+  }
+  r$template[i] <- name
+  x$sheets$report <- r
+  x
+}
+
 # ---- the study's rows: written into a copy of one series only ------------------
 
 # The sheets whose study rows (no output_id) the bridge writes into the

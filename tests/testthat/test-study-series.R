@@ -270,3 +270,65 @@ test_that("a report of each series gets its own program", {
     expect_true(length(code) > 0L && any(nzchar(code)))
   }
 })
+
+# ---- a new report's series: the caller's, never the first copy -------------------
+
+ms_planner <- function(series) {
+  x <- new_planner()
+  x$series <- series
+  x
+}
+
+ms_cell <- function(x, id) {
+  r <- x$sheets$report
+  r$template[!is.na(r$output_id) & r$output_id == id]
+}
+
+test_that("a new report in a study of one series: its series by default", {
+  x <- ms_planner("tflspec_v1")
+  expect_identical(.new_report_series(x), "tflspec_v1")
+  y <- add_output(x, "T-1")
+  expect_true("T-1" %in% y$outputs$output_id)
+  # (none said: its template cell blank, as before -- tflspec gives it the
+  # study's one series)
+  expect_true(!length(ms_cell(y, "T-1")) || is.na(ms_cell(y, "T-1")))
+  y <- add_output(x, "L-1", type = "listing", series = "tflspec_v1")
+  expect_identical(ms_cell(y, "L-1"), "tflspec_v1/standard_listing")
+  # (a bare template name is the study's one series')
+  expect_identical(.new_report_template(x, "demog"), "demog")
+  expect_identical(.new_report_template(x, "tflspec_v1/tflspec_summary"), "tflspec_v1/tflspec_summary")
+})
+
+test_that("a new report in a study of two series: none said stops, listing both", {
+  x <- ms_planner(c("acme_v1", "tflspec_v1"))
+  msg <- "The study has 2 template series (acme_v1, tflspec_v1)"
+  expect_error(add_output(x, "T-1"), msg, fixed = TRUE)
+  expect_error(add_output(x, "T-1", series = "other_v1"), msg, fixed = TRUE)
+  expect_error(.new_report_template(x, "tflspec_summary"), msg, fixed = TRUE)
+  expect_error(.new_report_template(x, NA_character_), msg, fixed = TRUE)
+  expect_error(.spec_add_output(x, tflspec::tfl_output("T-9", "table", template = list(name = "demog"))),
+               msg, fixed = TRUE)
+  # (a template report of no series is not made code: which series' style
+  # it would name is not decided)
+  p <- x
+  p$spec <- list(outputs = list(`T-2` = list(id = "T-2", template = list(name = "demog"))))
+  expect_error(.tpl_to_code(p, "T-2"), msg, fixed = TRUE)
+  # (the TOC's new reports likewise)
+  expect_error(toc_apply(x, list(report = data.frame(output_id = "T-3", type = "table")),
+                         list(reports = data.frame(output_id = "T-3", status = "new"))),
+               msg, fixed = TRUE)
+})
+
+test_that("a new report in a study of two series: \"<series>/<name>\" or `series =` picks that series", {
+  x <- ms_planner(c("acme_v1", "tflspec_v1"))
+  y <- add_output(x, "T-1", series = "acme_v1")
+  expect_identical(ms_cell(y, "T-1"), "acme_v1/standard_table")
+  expect_identical(.report_series(y, "T-1")$series, "acme_v1")
+  y <- add_output(y, "F-1", type = "figure", series = "tflspec_v1")
+  expect_identical(ms_cell(y, "F-1"), "tflspec_v1/standard_figure")
+  # (a copy keeps its report's series)
+  y <- copy_output(y, "T-1", "T-2")
+  expect_identical(ms_cell(y, "T-2"), "acme_v1/standard_table")
+  expect_identical(.new_report_template(x, "acme_v1/tflspec_summary"), "acme_v1/tflspec_summary")
+  expect_error(.new_report_template(x, "other_v1/tflspec_summary"), "is of none of them")
+})

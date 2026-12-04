@@ -1831,6 +1831,9 @@ $(document).on('shiny:connected', function() {
 # tfl_output; `label`, `section`, `population` the toc line's.
 .spec_add_output <- function(p, output, label = NA_character_, section = NA_character_,
                              population = NA_character_) {
+  # (its template as the caller gives it: "<series>/<name>" in a study of
+  # several series, canon 12-04)
+  .new_report_template(p, .tpl_spec_name(output) %||% NA_character_)
   p <- .spec_ensure(p)
   p <- .spec_sync(p, p$spec$meta)
   attr(p, "changed") <- NULL
@@ -1954,6 +1957,14 @@ $(document).on('shiny:connected', function() {
 # own over them (tflspec::tfl_template_to_spec()), written into the report;
 # the planner.  One way: the template is no longer the report's.
 .tpl_to_code <- function(p, id) {
+  # (the code report names a style of its template's series; a template of
+  # no series takes the study's one -- in a study of several, which one is
+  # not decided: it stops, listing them, canon 12-04)
+  was <- p$spec$outputs[[id]]
+  if (!is.null(was)) {
+    .new_report_template(p, .tpl_spec_name(was) %||% NA_character_, NULL,
+                         how = "a template of no series is made code only in a study of one series")
+  }
   sp <- .code_spec(p)
   o <- sp$outputs[[id]]
   if (is.null(o) || !.names_template(o, sp$study$dir)) {

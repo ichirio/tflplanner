@@ -397,6 +397,9 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 #' @param make_data Make the analysis data of each new report's datasets
 #'   (the TOC's `datasets`): `<dataset>_<set>`, kept to the subjects of its
 #'   analysis set (`adsl_<set>`), found or made.
+#' @param series The template series the new reports use, one of the
+#'   study's (as [add_output()] takes it); `NULL`: the study's series when it
+#'   has one -- a study of several stops, listing them.
 #' @param again With `make_data`, also for the reports taken in before
 #'   (those deleted since are made again).
 #' @return The `tflplanner`, with attributes `made` (the analysis data
@@ -421,14 +424,15 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 toc_apply <- function(x, spec, changes, use_toc = character(), types = character(),
                       last = changes$last,
                       title_offset = changes$title_offset %||% toc_title_offset(x),
-                      populations = character(), make_data = FALSE, again = FALSE) {
+                      populations = character(), make_data = FALSE, again = FALSE,
+                      series = NULL) {
   rep <- changes$reports
   # new reports
   for (id in rep$output_id[rep$status == "new"]) {
     type <- if (id %in% names(types)) types[[id]] else
       spec$report$type[match(id, spec$report$output_id)]
     if (is.na(type) || !type %in% report_types()) type <- "table"
-    x <- add_output(x, id, type = type, at = "end")
+    x <- add_output(x, id, type = type, at = "end", series = series)
     for (sh in .toc_sheets) {
       d <- .toc_lines(spec, sh, id, title_offset)
       if (!is.null(d) && nrow(d)) {
