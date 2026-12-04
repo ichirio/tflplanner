@@ -27,3 +27,4 @@
   - app_server()'s parts are `R/srv_<part>.R` (functions run in its environment by `.srv_part()`); texts' Japanese in `inst/i18n/strings/<file>.csv` (the R file that shows them; `common.csv` for several).
   - Split a file once it passes 2,000 lines.
   - Translation keys must be unique (a test fails on duplicates).
+- **Areas:** the package has three areas (Base, GUI, AI) with owners in `.github/CODEOWNERS`; the rules are in `AGENTS.md`, "Areas". Change only your own area; for another area, open an Issue with its `area:*` label.
