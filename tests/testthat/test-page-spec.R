@@ -21,11 +21,12 @@ test_that("a value comes from the report or a definition of its template's chain
   skip_on_cran()
   p <- page_sample()
   sp <- .pgs_spec(p)
-  # (T-14-3-1 is a small table: small_table > standard_table > standard)
+  # (T-14-3-1 is a compact table, the sample's own style in its copy:
+  # compact > standard_table > standard)
   expect_identical(names(.pgs_layers(sp, "T-14-3-1")),
-                   c("own", "def:small_table", "def:standard_table", "def:standard"))
+                   c("own", "def:compact", "def:standard_table", "def:standard"))
   a <- .pgs_arg(sp, "T-14-3-1", "rtf_page", "margin_left_in")
-  expect_identical(a$from, "def:small_table")
+  expect_identical(a$from, "def:compact")
   expect_identical(a$value, 0.5)
   expect_identical(.pgs_arg(sp, "L-16-2-7", "rtf_page", "orientation")$from, "own")
   # (the report's body line, then standard's last lines)
@@ -44,10 +45,11 @@ test_that("a value comes from the report or a definition of its template's chain
   # (NA: the study's standard, the chain's root)
   expect_identical(names(.pgs_layers(sp, NA_character_)), "own")
   expect_identical(.pgs_lines(sp, NA_character_, "header")$from, rep("own", 6L))
-  expect_true(all(c("standard", "standard_table", "small_table") %in% .pgs_style_names(sp)))
+  expect_true(all(c("standard", "standard_table", "small_table", "compact") %in% .pgs_style_names(sp)))
   expect_identical(.pgs_style_names(sp)[1L], "standard")
   # the reports a definition reaches: those whose chain has it
-  expect_identical(sort(.pgs_def_reports(sp, "tflspec_v1/small_table")), c("T-14-3-1", "T-14-3-1C"))
+  expect_identical(sort(.pgs_def_reports(sp, "tflspec_v1/compact")), c("T-14-3-1", "T-14-3-1C"))
+  expect_identical(.pgs_def_reports(sp, "tflspec_v1/small_table"), character())
   expect_true(all(c("T-14-1-1", "L-16-2-7", "T-14-3-1") %in% .pgs_def_reports(sp, "tflspec_v1/standard")))
 })
 
@@ -139,16 +141,16 @@ test_that("an old rtf_default_format reads as rtf_style's shared level, and is w
                    list(rtf_page = list(paper_size = "A4")))
   # a definition of the study's copy with the old key (its unsaved page edit,
   # the planner's style_edits): the form shows its values, a change writes
-  # rtf_style (small_table sets font_size_half_points, so the change goes there)
+  # rtf_style (compact sets font_size_half_points, so the change goes there)
   p <- page_sample()
-  p$style_edits <- list(`tflspec_v1/small_table` = list(
+  p$style_edits <- list(`tflspec_v1/compact` = list(
     rtf_default_format = list(font_size_half_points = 16L, markup = "all"),
     rtf_style = list(table = list(cell_valign = "center"))))
   sp <- .pgs_spec(p)
-  expect_identical(.pgs_arg(sp, "T-14-3-1", "rtf_style", "font_size_half_points")$from, "def:small_table")
-  expect_identical(.pgs_arg(sp, "@tflspec_v1/small_table", "rtf_style", "markup")$value, "all")
-  q <- .pgs_set_arg(p, "@tflspec_v1/small_table", "rtf_style", "font_size_half_points", 18L)
-  pg <- q$style_edits[["tflspec_v1/small_table"]]
+  expect_identical(.pgs_arg(sp, "T-14-3-1", "rtf_style", "font_size_half_points")$from, "def:compact")
+  expect_identical(.pgs_arg(sp, "@tflspec_v1/compact", "rtf_style", "markup")$value, "all")
+  q <- .pgs_set_arg(p, "@tflspec_v1/compact", "rtf_style", "font_size_half_points", 18L)
+  pg <- q$style_edits[["tflspec_v1/compact"]]
   expect_null(pg$rtf_default_format)
   expect_identical(pg$rtf_style[c("table", "font_size_half_points", "markup")],
                    list(table = list(cell_valign = "center"), font_size_half_points = 18L,
@@ -225,8 +227,8 @@ test_that("the form: a card a function, the arguments with a value first, labels
   expect_false(grepl("pg-lower\" open", h, fixed = TRUE))
   expect_match(h, "rtfreporter's default", fixed = TRUE)
   expect_match(h, "(margin_top_in)", fixed = TRUE)
-  # (a value of the template's chain says its definition: T-14-3-1 is a small_table)
-  expect_match(h, "small_table", fixed = TRUE)
+  # (a value of the template's chain says its definition: T-14-3-1 is a compact)
+  expect_match(h, "compact", fixed = TRUE)
   # the paper card's two rows above (paper, orientation, font, size; the
   # margins), whether written or not; the rest folded
   expect_lt(regexpr("data-arg=\"paper_size\"", h, fixed = TRUE), regexpr("margin_top_in", h, fixed = TRUE))

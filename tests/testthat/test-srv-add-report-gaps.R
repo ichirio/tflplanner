@@ -564,7 +564,9 @@ test_that("the dialog writes only the optional arguments changed in it: demog an
       names(req) <- sprintf("mtpl_%s__%s", nm, c("population", "by", "continuous", "categorical"))
       do.call(session$setInputs, req)
       suppressMessages(session$setInputs(add_ok = which(nm == c("demog", "stf_t02_demog"))))
-      args <- add_args(rv$p, paste0("T-", rid))
+      # (as tflspec reads them: a series template's arguments are written
+      # directly under `template:`, not in `args:`)
+      args <- .tpl_args_of(rv$p$spec$outputs[[paste0("T-", rid)]]$template)
       # (the analysis set an argument left at the template's default, SAF:
       # not written, A2-T)
       expect_setequal(names(args), c("by", "continuous", "categorical"))

@@ -223,7 +223,20 @@
 .tpl_of <- function(p, output_id) {
   o <- p$spec$outputs[[output_id]]
   if (is.null(o) || !is.list(o$template) || is.null(o$template$name)) return(NULL)
-  list(name = as.character(o$template$name), args = .tpl_args_of(o$template))
+  nm <- as.character(o$template$name)
+  # (a report that names its kind's style -- tflspec_v1/standard_table -- is
+  # its own cards over that style, not a template report: PR-3b, as
+  # tfl_template_to_spec() writes a converted one)
+  if (.tpl_names_style(nm, p$spec$study$dir)) return(NULL)
+  list(name = nm, args = .tpl_args_of(o$template))
+}
+
+# Whether a series template name is a style definition of the study's copy
+# of its series (tflspec's .tpl_is_style_name()); FALSE for a tflspec
+# without it
+.tpl_names_style <- function(name, study_dir) {
+  f <- get0(".tpl_is_style_name", envir = asNamespace("tflspec"), mode = "function")
+  is.function(f) && isTRUE(tryCatch(f(name, study_dir), error = function(e) FALSE))
 }
 
 # The places a report may write its template's arguments, as tflspec reads

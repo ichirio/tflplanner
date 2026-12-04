@@ -2,7 +2,7 @@ id: T-14-3-1
 kind: table
 label: TEAEs by SOC / PT
 template:
-  name: tflspec_v1/small_table
+  name: tflspec_v1/compact
 codelists:
   TRT01A:
     - value: Drug X
