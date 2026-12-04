@@ -119,7 +119,7 @@ endpoint explicitly. A run with no study folder is always the mock.
 
 | Path | How tested |
 |---|---|
-| Anthropic API, `claude-sonnet-5-5` | **Real**, through the app's R path (`.ai_run_new()` / `.ai_run_step()`), high effort, 5-minute cache, 2 resends at most, the check with build (2026-12-04): **dummy study DMY-001** -- T-AE, T-LB-SUM, T-LB-SHIFT, L-SAE OK first time; T-DM OK first time; F-KM OK first time (`template: {name: km}`); General-conventions ERROR (it bundles the figure 14.2.1 into a table request: see "tflspec-side"). **CDISC Pilot (CDISCPILOT01, public data, SAP text + define.xml as documents)** -- all 8 OK (14-3.02 first time, the others after 1-2 resends), USD 3.72, 20 min. Requests are 250-330 KB (DMY) and 950 KB-1 MB (Pilot); replies 5-105 s, at most 25,604 output tokens; no `max_tokens` stop. "Try the connection": 1.5 s. |
+| Anthropic API, `claude-sonnet-5-5` | **Real**, through the app's R path (`.ai_run_new()` / `.ai_run_step()`), high effort, 5-minute cache, 2 resends at most, the check with build (2026-12-04): **dummy study DMY-001** -- T-AE, T-LB-SUM, T-LB-SHIFT, L-SAE OK first time; T-DM OK first time; F-KM OK first time (`template: {name: km}`); General-conventions ERROR (it bundles the figure 14.2.1 into a table request: see "tflspec-side"). **CDISC Pilot (CDISCPILOT01, public data, SAP text + define.xml as documents)** -- all 8 OK (14-3.02 first time, the others after 1-2 resends), USD 3.72, 20 min. Requests are 250-330 KB (DMY) and 950 KB-1 MB (Pilot); a reply 4-136 s, at most 19,476 output tokens (median 6,765); every stop `end_turn`, none at `max_tokens`. "Try the connection": 1.5 s. |
 | Bedrock, SigV4 (AWS credentials) | Local stand-in only: body, headers and signature through the full code path (curl on the wire, signature recomputed from what arrived), tflspec's real check and the resend. SigV4 itself matches AWS's published test vectors. **Never sent to AWS.** |
 | Bedrock API key (Bearer) | Unit test of the header only. |
 | AWS credential chain | Unit tests with stubbed files / HTTP (order, profile, credential_process, container, IMDSv2). |
@@ -183,6 +183,89 @@ the browser. Replace the person store per user when there are several users
   `ModelNotReadyException`); the wait is the service's `retry-after` (at most 120 s), else
   5, 10, 20, 40 s. A 4xx the service refuses (bad request, auth) is not retried.
 - The API preamble lives in tflplanner (`inst/ai/api_preamble.md`), not in tflspec's kit.
+- The check in a child R costs about 30 s a check over the session's (R and the packages
+  start each time): 80-90 s against 45-55 s with build on the dummy study. A long-lived
+  worker would remove it.
+- Retry was tested against the local stand-in only (no real 429 / 529 came during the runs).
+
+### Bugs the real runs found (fixed on this branch, each with a test)
+
+- A request was sent another request's repair text when two requests list the same report
+  (General-conventions and T-DM both have 14.1.1; General-conventions and F-KM both have
+  14.2.1): F-KM got the general table request's refusal of `km` and never passed. The check
+  now reads only the sent request's rows of `tfl_ai_collect_answers()`; the request's kind
+  comes from tflspec's context (`tfl_ai_requests()$type`). F-KM: OK first time after.
+- A request's repair file was added once per report (three times for a 3-report request).
+- `.ai_live_check()` stopped ("subscript out of bounds") when a report was refused by the
+  draft check but had no `tfl_check_spec()` fix text: the resend carried that message.
+- An HTTP error reply's headers were read unnamed: a Bedrock error type in
+  `x-amzn-errortype` would have stopped the reply reading.
+- Setup errors (no key / region / AWS credentials) were English on the Japanese screen.
+- Screen 3 listed a report once a request (14.1.1 twice), its level and its first problem
+  from different checks, and the status line counted the repeats. Now one row a report
+  and one rule for row and count (`.ai_report_rows()`): a draft-check refusal first (what a
+  run sends back), else `tfl_check_spec()`'s level and first problem.
+
+### tflspec-side issues seen (not changed here)
+
+On next a38e42a4b unless said:
+
+1. General-conventions bundles the figure 14.2.1 with tables in a request of task `table`:
+   only `instructions-table.md` is named, `km_table` is suggested, and
+   `tfl_ai_collect_answers()` checks 14.2.1 with the table schema, refusing `km`. The
+   request cannot pass as long as it holds the figure (DMY, next and pr3b alike).
+2. For the same draft 14.2.1, `tfl_check_spec()` says OK while `tfl_ai_collect_answers()`
+   (General-conventions row) refuses it.
+3. `templates.md` lists `linetype_by` as an argument of the `km` template; models put
+   `.linetype_by` on a `km_curve` layer, which the figure check refuses (DMY and Pilot).
+4. tflplanner next and tflspec next are out of step: `tfl_template_status()` (series
+   screen) is not in tflspec; `tfl_runner_code(): manifest$ard is not a field` stops
+   `create_study()` in 10 step-1 / refs tests; 2 i18n-coverage tests fail on tflspec texts.
+5. pr3b (bbbab4af): `templates.md`'s own example still writes `template: {name: demog,
+   analysis: {...}}`, which pr3b refuses ("`template: analysis:` holding arguments is no
+   longer read"); the models copy it.
+6. pr3b: template reports build with stub columns `group` / `label` (`group1` for
+   hierarchical); the kit still teaches widths and `col_header` with `row_label`, so the
+   build fails on widths / "no column 'row_label'".
+
+### For 12-21 (the new SPEC shape, tflspec s1/pr3b bbbab4af)
+
+The dummy study's 7 requests through the app with pr3b: T-LB-SUM, T-LB-SHIFT, L-SAE, F-KM
+OK; General-conventions, T-DM, T-AE (the template tables) ERROR after 2 resends on issues 5
+and 6 above; USD 2.05. What the app must change:
+
+- A study must hold a copy of a series (`spec/series/<series>/`) or nothing reads ("the
+  study copies no series"). pr3b's messages name `tflplanner::tfl_copy_templates()`; the
+  app has none (`create_study()` calls `tflspec::tfl_copy_templates()` only when tflspec
+  exports it, and pr3b does not). `create_ai_sample_study()` fails with pr3b until the app
+  copies the series. (The preview copied `inst/series/tflspec_v1` by hand.)
+- `tfl_output_extends()` is gone from tflspec's exports (the app does not call it).
+- The app's own `row_label` assumptions (`ai_style_ui.R`, `assist.R`,
+  `builder_content_which.R`, `builder_read.R`) need a look against the template stub
+  columns `group` / `label`.
+- The API path itself (`R/ai_http.R`, `R/ai_api_run.R`) needed no change: the kit is
+  read as files.
+
+### Defaults: the evidence (2026-12-04, Anthropic API)
+
+Per request: tokens, USD, seconds and the check's result are in the ledger (phases
+`p1-*`, `p3-pr3b`, `p4-*`).
+
+- **Model / effort** (dummy study, T-DM, T-AE, T-LB-SHIFT, L-SAE): Sonnet 5.5 high and
+  Opus 5.5 medium both 4/4 OK first time. Without the first cache write, Opus medium cost
+  USD 0.17-0.24 a request against Sonnet high's 0.10-0.16 (about 1.6x); the first Opus
+  request wrote the cache (USD 0.74). Reply times alike (52-82 s against 51-84 s). On the
+  Pilot (8 requests, 950 KB each) Sonnet high: 8/8 OK after at most 2 resends, USD 3.72.
+- **5-minute vs 1-hour cache** (T-LB-SUM, Sonnet high; the same request sent again as a
+  rework 8 minutes later, as after the person answers the questions): 5 m: USD 0.382 then
+  0.361 (the 102,169-token prefix written again); 1 h: USD 0.530 then 0.114 (read). One
+  late resend already pays for the 1-hour write (USD 0.74 vs 0.64); a run whose requests
+  follow each other within 5 minutes and never come back gains nothing from it (about
+  +USD 0.15 a written prefix).
+- **max_tokens 32000 without streaming**: 62 replies, the largest 19,476 output tokens
+  (median 6,765), the longest 136 s; every stop `end_turn`, none at `max_tokens`. 32000
+  leaves room; a reply over ~10 minutes was never near. Streaming matters only if a proxy
+  cuts a connection that is quiet for 2-3 minutes.
 
 ### Open spec questions (not decided here)
 

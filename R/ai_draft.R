@@ -246,6 +246,40 @@
   }, "")
 }
 
+# Each report once (a report two requests write -- a general request and
+# its own -- is one draft): its status and first problem as a live run sends
+# them back: a refusal by the draft check (the collect's "error", its row's
+# first problem) first; else tfl_check_spec()'s level and first problem;
+# else the collect's status.  The collect's rows (request, file, repair ...)
+# of the row kept, `status` (ok / warning / error / no answer), `first` ("" for
+# none) and `source` ("collect" or "check"); NULL when nothing was collected
+.ai_report_rows <- function(collected) {
+  r <- collected$reports
+  if (!is.data.frame(r) || !nrow(r)) return(NULL)
+  ord <- unique(r$output_id)
+  r <- r[order(match(r$status, c("error", "warning", "no answer", "ok"))), , drop = FALSE]
+  r <- r[!duplicated(r$output_id), , drop = FALSE]
+  r <- r[match(ord, r$output_id), , drop = FALSE]
+  first <- if (is.null(r$first)) rep("", nrow(r)) else ifelse(is.na(r$first), "", as.character(r$first))
+  src <- rep("collect", nrow(r))
+  st <- r$status
+  ck <- collected$checks$reports
+  f <- collected$checks$first
+  for (i in seq_len(nrow(r))) {
+    if (identical(st[i], "error")) next
+    k <- if (is.data.frame(ck)) match(r$output_id[i], ck$output_id) else NA
+    if (is.na(k)) next
+    st[i] <- tolower(ck$level[k])
+    first[i] <- if (length(f) && r$output_id[i] %in% names(f)) unname(f[[r$output_id[i]]]) else ""
+    src[i] <- "check"
+  }
+  r$status <- st
+  r$first <- first
+  r$source <- src
+  rownames(r) <- NULL
+  r
+}
+
 # The status line's counts: requests, and reports -- each once, though two
 # requests write it (a general request and its own): how many, how many
 # drafted, how many by status (a report's worst)
@@ -254,12 +288,8 @@
     x <- trimws(unlist(strsplit(as.character(x %||% character()), ",", fixed = TRUE)))
     unique(x[!is.na(x) & nzchar(x)])
   }
-  r <- collected$reports
-  st <- character()
-  if (is.data.frame(r) && nrow(r)) {
-    r <- r[order(match(r$status, c("error", "warning", "no answer", "ok"))), , drop = FALSE]
-    st <- r$status[!duplicated(r$output_id)]
-  }
+  r <- .ai_report_rows(collected)
+  st <- if (is.null(r)) character() else r$status
   drafts <- if (is.null(requests$drafted)) sum(requests$drafts) else length(ids_of(requests$drafted))
   list(requests = nrow(requests), drafts = drafts,
        reports = if (is.null(requests$outputs)) sum(requests$n) else length(ids_of(requests$outputs)),
