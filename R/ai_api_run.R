@@ -68,12 +68,17 @@
   out
 }
 
-# A request's kinds: those whose instructions file (instructions-<kind>.md) it
-# names; table when it names none
+# A request's kinds: first its task as tflspec has it (tfl_ai_requests()'s
+# `type`, the request's own context: what tfl_ai_collect_answers() checks it
+# as), then any other kind whose instructions file (instructions-<kind>.md)
+# the request names; table when neither says
 .ai_request_kind <- function(ai, request) {
+  rq <- tryCatch(tflspec::tfl_ai_requests(dirname(ai)), error = function(e) NULL)
+  task <- if (is.data.frame(rq) && !is.null(rq$type)) rq$type[match(request, rq$request)] else NA_character_
   txt <- .ai_kit_read(file.path(ai, "requests", paste0(request, ".md")))
   k <- c("table", "figure", "listing")
   k <- k[vapply(k, function(x) grepl(paste0("instructions-", x, ".md"), txt, fixed = TRUE), NA)]
+  k <- unique(c(if (length(task) && !is.na(task) && nzchar(task)) task, k))
   if (length(k)) k else "table"
 }
 
