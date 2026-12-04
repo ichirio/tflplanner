@@ -195,7 +195,7 @@
     k <- match(ids, rep$output_id)
     lv[!is.na(k)] <- rep$level[k[!is.na(k)]]
   }
-  fix <- ck$fix[intersect(names(ck$fix), ids)]
+  fix <- as.list(ck$fix[intersect(names(ck$fix), ids)])
   # the agent's own draft check (what tfl_ai_run() does first): a report it
   # refuses gets its repair text, whatever tfl_check_spec() says
   col <- tryCatch(suppressMessages(suppressWarnings(tflspec::tfl_ai_collect_answers(dir))), error = function(e) NULL)
