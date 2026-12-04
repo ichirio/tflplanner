@@ -1,0 +1,7 @@
+"en","ja"
+"Study code lists","試験のコードリスト"
+"The study's code lists (spec/defaults.yml codelists:). A report uses one by its name ({list: SEX}), all its values or those it picks. Its values and labels are changed only here. They come from the company standards or are typed in: company -> study -> report.","試験のコードリスト（spec/defaults.yml の codelists:）です。帳票は名前で参照し（{list: SEX}）、すべての値か、選んだ値を使います。値とラベルを直すのはここだけです。会社標準から取り込むか、手で入力します: 会社 → 試験 → 帳票。"
+"New list...","新しいリスト…"
+"From the company standards...","会社標準から取り込む…"
+"Remove the list","リストを削除"
+"value: the code in the ADaM data; label: what the reports print; order: its place. Save to keep a change.","value: ADaM データのコード、label: 帳票に出す言葉、order: 並び順です。直したら保存すると残ります。"
