@@ -119,7 +119,7 @@ endpoint explicitly. A run with no study folder is always the mock.
 
 | Path | How tested |
 |---|---|
-| Anthropic API, `claude-sonnet-5-5` | **Real**: "Try the connection" and a run of 3 requests from the app on the dummy study (Example Pharma DMY-001), 2026-12-04: T-DM (check ERROR, fix text sent, OK in round 2) and T-AE (OK) gave SPEC drafts that pass tflspec's check; F-KM stayed ERROR (the figure kit says `template: {name: km}`, the check refuses `km` -- a tflspec question). 9 replies, USD 1.29 in all. Connection test: 1.5 s. |
+| Anthropic API, `claude-sonnet-5-5` | **Real**, through the app's R path (`.ai_run_new()` / `.ai_run_step()`), high effort, 5-minute cache, 2 resends at most, the check with build (2026-12-04): **dummy study DMY-001** -- T-AE, T-LB-SUM, T-LB-SHIFT, L-SAE OK first time; T-DM OK first time; F-KM OK first time (`template: {name: km}`); General-conventions ERROR (it bundles the figure 14.2.1 into a table request: see "tflspec-side"). **CDISC Pilot (CDISCPILOT01, public data, SAP text + define.xml as documents)** -- all 8 OK (14-3.02 first time, the others after 1-2 resends), USD 3.72, 20 min. Requests are 250-330 KB (DMY) and 950 KB-1 MB (Pilot); replies 5-105 s, at most 25,604 output tokens; no `max_tokens` stop. "Try the connection": 1.5 s. |
 | Bedrock, SigV4 (AWS credentials) | Local stand-in only: body, headers and signature through the full code path (curl on the wire, signature recomputed from what arrived), tflspec's real check and the resend. SigV4 itself matches AWS's published test vectors. **Never sent to AWS.** |
 | Bedrock API key (Bearer) | Unit test of the header only. |
 | AWS credential chain | Unit tests with stubbed files / HTTP (order, profile, credential_process, container, IMDSv2). |

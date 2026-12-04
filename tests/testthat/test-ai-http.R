@@ -450,3 +450,30 @@ test_that("a request is not sent another request's repair text", {
   expect_identical(ck$level, "OK")
   expect_identical(ck$fix, "")
 })
+
+test_that("a figure request is sent and checked as a figure: its task from tflspec's context", {
+  d <- fake_study()
+  on.exit(unlink(d, recursive = TRUE), add = TRUE)
+  ai <- file.path(d, "ai")
+  writeLines("# Figure instructions", file.path(ai, "instructions-figure.md"))
+  writeLines(c("# F-KM", "- 14.2.1"), file.path(ai, "requests", "F-KM.md"))
+  local_mocked_bindings(tfl_ai_requests = function(...) data.frame(
+    request = c("T-DM", "F-KM"), type = c("table", "figure")), .package = "tflspec")
+  expect_identical(.ai_request_kind(ai, "F-KM"), "figure")
+  expect_match(.ai_kit_system(d, .ai_request_kind(ai, "F-KM"))[[2L]]$text, "Figure instructions")
+  expect_identical(.ai_request_kind(ai, "T-DM"), "table")
+  # and its check reads its own (figure) row of the collect, not a table
+  # request's row of the same report
+  dir.create(file.path(d, .ai_drafts_dir), recursive = TRUE)
+  dir.create(file.path(d, .ai_repairs_dir), recursive = TRUE)
+  writeLines("id: 14.2.1", file.path(d, .ai_drafts_dir, "14.2.1.yml"))
+  writeLines("outputs[3] 14.2.1 template name: 'km' is not a template", file.path(d, .ai_repairs_dir, "General.md"))
+  local_mocked_bindings(.ai_check_drafts = function(...) list(
+    reports = data.frame(output_id = "14.2.1", level = "OK"), fix = character()))
+  local_mocked_bindings(tfl_ai_collect_answers = function(...) list(reports = data.frame(
+    output_id = c("14.2.1", "14.2.1"), request = c("General", "F-KM"), type = c("table", "figure"),
+    status = c("error", "ok"))), .package = "tflspec")
+  ck <- .ai_live_check(d, "14.2.1", "F-KM")
+  expect_identical(ck$level, "OK")
+  expect_false(grepl("km", ck$fix))
+})
