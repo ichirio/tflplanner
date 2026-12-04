@@ -77,8 +77,9 @@
 # (a KM type with no `data:` steps) is passed as it is, for tflspec to say.
 .sheets_from_spec <- function(study, outputs) {
   outputs <- lapply(outputs, function(o) {
-    t <- o$template
-    if (!is.list(t) || is.null(t$name)) return(o)
+    # (a code report, which names its kind's style, is its items already:
+    # as tflspec's own expanding leaves it, PR-3b)
+    if (!.names_template(o, study$dir)) return(o)
     tryCatch(tflspec::tfl_template_to_spec(o, study), error = function(e) o)
   })
   tflspec::tfl_sheets_from_spec(study, outputs)
@@ -246,6 +247,32 @@
   d <- file.path(.series_copy_root(root), series)
   assign(series, d, envir = .series_seeds)
   d
+}
+
+# The study folder of the spec of a planner with no study folder: a copy of
+# the bridge's folder (`from`), kept for the R session.  tflspec reads a
+# report's template there (the study's copy of its series, with the study's
+# default rows the bridge wrote into it, PR-3b), after the bridge's own
+# folder is gone (removed after the sync, or by the base cache).  Such a
+# folder is no study's: its copy of a series is not the planner's own
+# (.study_series_copy_of()), so the next bridge starts from the session's
+# copy again (.series_seed()).
+.spec_view_dirs <- new.env(parent = emptyenv())
+.spec_view_dir <- function(from) {
+  to <- tempfile("tflplanner-view")
+  dir.create(to)
+  top <- list.files(from, all.files = TRUE, no.. = TRUE, full.names = TRUE)
+  if (!isTRUE(all(file.copy(top, to, recursive = TRUE)))) {
+    unlink(to, recursive = TRUE)
+    stop("Could not copy the bridge's folder ", from, ".", call. = FALSE)
+  }
+  to <- normalizePath(to, "/")
+  .spec_view_dirs$dirs <- c(.spec_view_dirs$dirs, to)
+  to
+}
+.spec_is_view_dir <- function(dir) {
+  is.character(dir) && length(dir) == 1L && !is.na(dir) &&
+    normalizePath(dir, "/", mustWork = FALSE) %in% .spec_view_dirs$dirs
 }
 
 # The bridge's folder `to` given the planner's copy of its series
@@ -641,6 +668,11 @@
         })
     }
     sp$study$dir <- dir %||% sp$study$dir
+    # (a planner with no study folder: its spec reads its copy of the series
+    # in a folder of its own that outlives the bridge's, .spec_view_dir())
+    if (!isTRUE(seed$own) && (is.null(dir) || .spec_is_view_dir(dir))) {
+      sp$study$dir <- .spec_view_dir(now$dir)
+    }
     # the files and the reports in the files' order (as read from a folder)
     sp$text <- sp$text[sort(names(sp$text), method = "radix")]
     sp$where <- sp$where[order(sp$where, seq_along(sp$where), method = "radix")]

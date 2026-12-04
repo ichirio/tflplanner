@@ -239,6 +239,18 @@
   is.function(f) && isTRUE(tryCatch(f(name, study_dir), error = function(e) FALSE))
 }
 
+# Whether a report (`o`, as its file says it) is a template report: it names
+# a template that is not a style of its series.  Every report names one
+# (PR-3b): a report written as its own code names its kind's style
+# (tflspec_v1/standard_table), as a converted one does, and is no template
+# report.
+.names_template <- function(o, study_dir) {
+  t <- o$template
+  if (is.null(t)) return(FALSE)
+  if (!is.list(t) || is.null(t$name)) return(TRUE)
+  !.tpl_names_style(as.character(t$name)[1L], study_dir)
+}
+
 # The places a report may write its template's arguments, as tflspec reads
 # them (#751 item 1).  A series template (`<series>/<name>`, tflspec's
 # tfl_template_resolve() -> .tr_given()): the flat `args:`, the step
@@ -1944,7 +1956,9 @@ $(document).on('shiny:connected', function() {
 .tpl_to_code <- function(p, id) {
   sp <- .code_spec(p)
   o <- sp$outputs[[id]]
-  if (is.null(o) || is.null(o$template)) stop(sprintf("%s is not a template report.", id), call. = FALSE)
+  if (is.null(o) || !.names_template(o, sp$study$dir)) {
+    stop(sprintf("%s is not a template report.", id), call. = FALSE)
+  }
   b <- tflspec::tfl_template_to_spec(o, sp$study)
   .spec_set_output(p, id, b)
 }

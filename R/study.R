@@ -389,10 +389,12 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
 
 # The study folder of a planner's study and the series it holds its own
 # copy of (spec/series/<series>/series.yml): list(dir, series); none for no
-# planner or a study with no copy
+# planner or a study with no copy (nor for a planner with no study folder,
+# whose spec's folder is the bridge's copy, .spec_view_dir())
 .study_series_copy_of <- function(planner) {
   dir <- planner$spec$study$dir
-  if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !dir.exists(dir)) {
+  if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !dir.exists(dir) ||
+      .spec_is_view_dir(dir)) {
     return(list(dir = NULL, series = character()))
   }
   root <- .series_copy_root(dir)
