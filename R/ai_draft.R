@@ -58,10 +58,11 @@
   d$family <- ifelse(is.na(d$family), .ai_family_of(d$request), d$family)
   dr <- lapply(d$outputs, function(o) .ai_request_drafts(path, o))
   d$drafts <- vapply(dr, function(x) x$n, 0L)
+  d$drafted <- vapply(dr, function(x) paste(x$ids, collapse = ", "), "")
   d$draft_time <- do.call(c, c(list(as.POSIXct(character())), lapply(dr, function(x) x$time)))
   # (the workbook a request's reports come from)
   if (is.null(d$book)) d$book <- rep(NA_character_, nrow(d))
-  d <- d[c("request", "family", "outputs", "n", "chars", "file", "drafts", "draft_time", "book")]
+  d <- d[c("request", "family", "outputs", "n", "chars", "file", "drafts", "drafted", "draft_time", "book")]
   rownames(d) <- NULL
   d
 }
@@ -73,7 +74,7 @@
   ids <- ids[nzchar(ids)]
   f <- file.path(path, .ai_drafts_dir, paste0(ids, ".yml"))
   have <- file.exists(f)
-  list(n = sum(have), of = length(ids),
+  list(n = sum(have), of = length(ids), ids = ids[have],
        time = if (any(have)) max(file.mtime(f[have])) else as.POSIXct(NA))
 }
 
@@ -160,7 +161,8 @@
 # does not read: it cannot be copied), WARNING (it reads, no program can be
 # made from it yet), OK; what is to confirm apart.  A list: `reports`
 # (tflspec::tfl_check_reports(): output_id, level, errors, warnings, notes,
-# confirms, confirm) and `fix` (the text for the agent's chat of each ERROR /
+# confirms, confirm), `first` (each report's first problem, .ai_check_first())
+# and `fix` (the text for the agent's chat of each ERROR /
 # WARNING report, named by output_id, in the study's language); NULL when
 # tflspec cannot check
 # (`build`: each draft the checks pass is also built -- its data, ARD and
@@ -177,7 +179,22 @@
   reports <- tryCatch(tflspec::tfl_check_reports(probs), error = function(e) NULL)
   fix <- tryCatch(tflspec::tfl_check_fix_text(probs, language = .ai_fix_language(path)),
                   error = function(e) character())
-  list(reports = reports, fix = fix)
+  list(reports = reports, fix = fix, first = .ai_check_first(probs))
+}
+
+# Each report's first problem in tfl_check_spec()'s rows: its first ERROR,
+# else its first WARNING, "item: message", named by output_id
+.ai_check_first <- function(probs) {
+  if (!is.data.frame(probs) || !nrow(probs) || !all(c("output_id", "level", "message") %in% names(probs))) {
+    return(character())
+  }
+  lv <- tolower(as.character(probs$level))
+  p <- probs[lv %in% c("error", "warning") & !is.na(probs$output_id), , drop = FALSE]
+  if (!nrow(p)) return(character())
+  p <- p[order(match(tolower(as.character(p$level)), c("error", "warning"))), , drop = FALSE]
+  p <- p[!duplicated(p$output_id), , drop = FALSE]
+  item <- if (is.null(p$item)) rep(NA_character_, nrow(p)) else as.character(p$item)
+  stats::setNames(ifelse(is.na(item) | !nzchar(item), p$message, paste0(item, ": ", p$message)), p$output_id)
 }
 
 # The fix text's language: the study's (study.yml's ai: language), "ja" for
@@ -229,12 +246,23 @@
   }, "")
 }
 
-# The status line's counts: requests, answers, reports by status
+# The status line's counts: requests, and reports -- each once, though two
+# requests write it (a general request and its own): how many, how many
+# drafted, how many by status (a report's worst)
 .ai_counts <- function(requests, collected = NULL) {
+  ids_of <- function(x) {
+    x <- trimws(unlist(strsplit(as.character(x %||% character()), ",", fixed = TRUE)))
+    unique(x[!is.na(x) & nzchar(x)])
+  }
   r <- collected$reports
-  st <- if (is.null(r)) character() else r$status
-  list(requests = nrow(requests), drafts = sum(requests$drafts),
-       reports = sum(requests$n),
+  st <- character()
+  if (is.data.frame(r) && nrow(r)) {
+    r <- r[order(match(r$status, c("error", "warning", "no answer", "ok"))), , drop = FALSE]
+    st <- r$status[!duplicated(r$output_id)]
+  }
+  drafts <- if (is.null(requests$drafted)) sum(requests$drafts) else length(ids_of(requests$drafted))
+  list(requests = nrow(requests), drafts = drafts,
+       reports = if (is.null(requests$outputs)) sum(requests$n) else length(ids_of(requests$outputs)),
        status = vapply(names(.ai_status_rank), function(s) sum(st == s), 0L))
 }
 

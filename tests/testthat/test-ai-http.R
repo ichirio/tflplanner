@@ -358,3 +358,95 @@ test_that("a report the draft check refuses gets its repair text, even with no f
   expect_identical(ck$level, "ERROR")
   expect_match(ck$fix, "refused by the draft check")
 })
+
+test_that("a busy service is tried again after a wait; a refused request is not", {
+  expect_true(.ai_retryable(list(status = 529L, error_type = "overloaded_error")))
+  expect_true(.ai_retryable(list(status = 429L)))
+  expect_true(.ai_retryable(list(status = 0L)))
+  expect_true(.ai_retryable(list(status = 400L, error_type = "ThrottlingException")))
+  expect_false(.ai_retryable(list(status = 400L, error_type = "invalid_request_error")))
+  expect_false(.ai_retryable(list(status = 403L, error_type = "AccessDeniedException")))
+  expect_identical(.ai_retry_wait(list(retry_after = 7), 1L), 7)
+  expect_identical(.ai_retry_wait(list(retry_after = 900), 1L), 120)
+  w <- .ai_retry_wait(list(), 3L)
+  expect_true(w >= 20 && w <= 24)
+  # through curl: Bedrock's throttling (its error type in a header), then
+  # Anthropic's overloaded, then the reply
+  withr::local_options(tflplanner.ai_retry_base = 0.05, tflplanner.ai_check_child = FALSE)
+  srv <- tempfile("srv")
+  dir.create(srv)
+  base <- start_mock_server(srv)
+  writeLines('{"message":"Too many requests, please wait before trying again."}', file.path(srv, "reply-1.json"))
+  writeLines("429", file.path(srv, "reply-1.status"))
+  writeLines("x-amzn-errortype: ThrottlingException:http://internal.amazon.com/coral/com.amazon.bedrock/",
+             file.path(srv, "reply-1.headers"))
+  writeLines('{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}', file.path(srv, "reply-2.json"))
+  writeLines("529", file.path(srv, "reply-2.status"))
+  writeLines(reply_json("<file path=\"spec/outputs/14.1.1.yml\">\nid: \"14.1.1\"\n</file>"), file.path(srv, "reply-3.json"))
+  d <- fake_study()
+  on.exit(unlink(d, recursive = TRUE), add = TRUE)
+  conn <- utils::modifyList(.ai_conn_new("A", "anthropic"), list(endpoint = base, model = "claude-sonnet-5-5"))
+  st <- .ai_run_new(data.frame(request = "T-DM", outputs = "14.1.1", chars = 1, stringsAsFactors = FALSE),
+                    conn, d, live = TRUE)
+  ok_check <- function(...) list(level = "OK", levels = c(`14.1.1` = "OK"), fix = "")
+  t0 <- Sys.time()
+  while (isTRUE(st$running) && difftime(Sys.time(), t0, units = "secs") < 30) {
+    st <- .ai_live_step(st, secret = key_store(), check = ok_check)
+  }
+  expect_identical(st$reqs$status, "ok")
+  expect_identical(st$reqs$round, 1L)
+  expect_true(any(grepl("HTTP 429 ThrottlingException: Too many requests.*trying again in .* [(]1 of 4[)]", st$log)))
+  expect_true(any(grepl("HTTP 529 overloaded_error: Overloaded.*[(]2 of 4[)]", st$log)))
+  expect_length(list.files(srv, "^req-"), 3L)
+})
+
+test_that("each report once: its level and first problem from the same check; counts without repeats", {
+  probs <- data.frame(output_id = c("14.2.1", "14.2.1", "14.1.1"), item = c("template.args", "template name", NA),
+                      level = c("warning", "error", "warning"), message = c("w1", "'km' is not a template", "w2"))
+  f <- .ai_check_first(probs)
+  expect_identical(unname(f[["14.2.1"]]), "template name: 'km' is not a template")
+  expect_identical(unname(f[["14.1.1"]]), "w2")
+  expect_identical(.ai_check_first(NULL), character())
+  req <- data.frame(request = c("General", "T-DM", "F-KM"), outputs = c("14.1.1, 14.2.1", "14.1.1", "14.2.1"),
+                    n = c(2L, 1L, 1L), drafts = c(2L, 1L, 1L), drafted = c("14.1.1, 14.2.1", "14.1.1", "14.2.1"))
+  col <- list(reports = data.frame(request = c("General", "General", "T-DM", "F-KM"),
+                                   output_id = c("14.1.1", "14.2.1", "14.1.1", "14.2.1"),
+                                   status = c("ok", "ok", "ok", "error")))
+  n <- .ai_counts(req, col)
+  expect_identical(n$reports, 2L)
+  expect_identical(n$drafts, 2L)
+  expect_identical(n$status[["ok"]], 1L)
+  expect_identical(n$status[["error"]], 1L)
+})
+
+test_that("a request that names two kinds' instructions gets both", {
+  d <- fake_study()
+  on.exit(unlink(d, recursive = TRUE), add = TRUE)
+  ai <- file.path(d, "ai")
+  writeLines("# Figure instructions", file.path(ai, "instructions-figure.md"))
+  writeLines(c("# G", "Follow `instructions-table.md`.", "and `instructions-figure.md` for 14.2.1."),
+             file.path(ai, "requests", "G.md"))
+  k <- .ai_request_kind(ai, "G")
+  expect_identical(k, c("table", "figure"))
+  sys <- .ai_kit_system(d, k)
+  expect_length(sys, 2L)
+  expect_match(sys[[2L]]$text, "Table instructions")
+  expect_match(sys[[2L]]$text, "Figure instructions")
+  expect_identical(.ai_request_kind(ai, "T-DM"), "table")
+})
+
+test_that("a request is not sent another request's repair text", {
+  dir <- withr::local_tempdir()
+  dir.create(file.path(dir, .ai_drafts_dir), recursive = TRUE)
+  dir.create(file.path(dir, .ai_repairs_dir), recursive = TRUE)
+  writeLines("id: 14.1.1", file.path(dir, .ai_drafts_dir, "14.1.1.yml"))
+  writeLines("fix 14.2.1 of the general request", file.path(dir, .ai_repairs_dir, "General.md"))
+  local_mocked_bindings(.ai_check_drafts = function(...) list(
+    reports = data.frame(output_id = "14.1.1", level = "OK"), fix = character()))
+  local_mocked_bindings(tfl_ai_collect_answers = function(...) list(reports = data.frame(
+    output_id = c("14.1.1", "14.1.1"), request = c("General", "T-DM"), status = c("error", "ok"))),
+    .package = "tflspec")
+  ck <- .ai_live_check(dir, "14.1.1", "T-DM")
+  expect_identical(ck$level, "OK")
+  expect_identical(ck$fix, "")
+})

@@ -5,6 +5,7 @@
 #                           headers, body (base64)
 #   <dir>/reply-<n>.json    the n-th answer's body (the last one is reused);
 #   <dir>/reply-<n>.status  its status (200 when there is none)
+#   <dir>/reply-<n>.headers its headers besides Content-Type, "name: value" lines
 # The server stops when <dir>/stop exists.
 a <- commandArgs(TRUE)
 port <- as.integer(a[1L])
@@ -22,8 +23,13 @@ app <- list(call = function(req) {
   k <- min(n, length(replies))
   f <- file.path(dir, sprintf("reply-%d.json", k))
   sf <- sub("[.]json$", ".status", f)
+  hf <- sub("[.]json$", ".headers", f)
+  hd <- list(`Content-Type` = "application/json")
+  if (file.exists(hf)) {
+    for (l in readLines(hf, warn = FALSE)) hd[[sub(":.*$", "", l)]] <- trimws(sub("^[^:]*:", "", l))
+  }
   list(status = if (file.exists(sf)) as.integer(readLines(sf)) else 200L,
-       headers = list(`Content-Type` = "application/json"),
+       headers = hd,
        body = paste(readLines(f, warn = FALSE, encoding = "UTF-8"), collapse = "\n"))
 })
 s <- httpuv::startServer("127.0.0.1", port, app)

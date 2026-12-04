@@ -433,8 +433,13 @@
 # Send and wait: list(status, body (text), headers, secs)
 .ai_http_perform <- function(req, timeout = 1800) {
   t0 <- Sys.time()
-  r <- curl::curl_fetch_memory(req$url, handle = .ai_curl_handle(req, timeout))
-  list(status = r$status_code, body = rawToChar(r$content), headers = curl::parse_headers(r$headers),
+  .ai_http_res(curl::curl_fetch_memory(req$url, handle = .ai_curl_handle(req, timeout)), t0)
+}
+
+# curl's response as the reply reads it: the headers by their (lower-case)
+# names -- retry-after, x-amzn-errortype
+.ai_http_res <- function(r, t0) {
+  list(status = r$status_code, body = rawToChar(r$content), headers = curl::parse_headers_list(r$headers),
        secs = as.numeric(difftime(Sys.time(), t0, units = "secs")))
 }
 
@@ -447,11 +452,7 @@
   job$res <- NULL
   curl::curl_fetch_multi(
     req$url, handle = .ai_curl_handle(req, timeout), pool = job$pool,
-    done = function(r) {
-      job$res <- list(status = r$status_code, body = rawToChar(r$content),
-                      headers = curl::parse_headers(r$headers),
-                      secs = as.numeric(difftime(Sys.time(), job$t0, units = "secs")))
-    },
+    done = function(r) job$res <- .ai_http_res(r, job$t0),
     fail = function(msg) {
       job$res <- list(status = 0L, body = "", error = msg,
                       secs = as.numeric(difftime(Sys.time(), job$t0, units = "secs")))
@@ -481,6 +482,8 @@
     typ <- x$error$type %||% x$type %||% res$headers[["x-amzn-errortype"]] %||% ""
     msg <- x$error$message %||% x$message %||% x$Message %||% substr(res$body %||% "", 1L, 300L)
     return(list(ok = FALSE, status = res$status, usage = zero, secs = res$secs %||% 0,
+                error_type = sub(":.*$", "", typ),
+                retry_after = suppressWarnings(as.numeric(res$headers[["retry-after"]] %||% NA))[1L],
                 error = .ai_redact(trimws(sprintf("HTTP %d %s: %s", res$status, sub(":.*$", "", typ), msg)),
                                    secrets)))
   }
@@ -493,6 +496,28 @@
   list(ok = TRUE, status = res$status, text = text, content = x$content, usage = usage, cache_1h = w1h,
        stop_reason = x$stop_reason %||% "", model = x$model %||% "", id = x$id %||% "",
        secs = res$secs %||% 0)
+}
+
+# Whether a failed reply is worth sending again as it is: no answer (the
+# connection), too many requests, the service busy or failing (Anthropic's
+# 429 / 500 / 529 overloaded_error; Bedrock's ThrottlingException,
+# ServiceUnavailableException, ModelNotReadyException), not a request the
+# service refuses (400, 401, 403, 404, 413)
+.ai_retryable <- function(rep) {
+  st <- as.integer(rep$status %||% 0L)
+  st == 0L || st == 408L || st == 429L || st >= 500L ||
+    (rep$error_type %||% "") %in% c("overloaded_error", "ThrottlingException", "ServiceUnavailableException",
+                                     "ModelNotReadyException", "InternalServerException")
+}
+
+# The wait before the n-th try again: the service's retry-after when it says
+# one (at most 120 s), else 5, 10, 20, 40 s (option tflplanner.ai_retry_base,
+# 5), with up to a fifth more at random
+.ai_retry_wait <- function(rep, n) {
+  ra <- rep$retry_after %||% NA_real_
+  if (!is.na(ra) && ra >= 0) return(min(ra, 120))
+  b <- as.numeric(getOption("tflplanner.ai_retry_base", 5)) * 2^(n - 1L)
+  b + stats::runif(1L, 0, b / 5)
 }
 
 # An error that stops a request before it is sent (no key, no region, no
