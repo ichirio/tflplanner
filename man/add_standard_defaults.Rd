@@ -12,7 +12,9 @@ add_standard_defaults(x, study_id)
 \item{study_id}{The study's id (\code{{STUDY_ID}} in the defaults).}
 }
 \value{
-The \code{tflplanner}, with attribute \code{added} (the sheets added to).
+The \code{tflplanner}, with attribute \code{added} (the sheets added to;
+\code{"series"} when the company series was copied in) and, for a study
+that keeps its own series, attribute \code{look}.
 }
 \description{
 For a study made without them (before a new empty study started from the
@@ -22,7 +24,11 @@ gets the company's (\verb{default_<sheet>}), and the analysis sets and data
 catalog get the company's they do not have (by id).  Nothing already
 there is changed.  The sheets hold reports only: the company's look
 (header, footer, cells, layout ...) and font are no study rows -- a
-study's look is its copy of its series.
+study's look is its copy of its series.  When the company standards have
+a look of their own (the company series, \code{\link[=make_company_series]{make_company_series()}}), a
+study folder that copies no series gets the company series copied in; a
+study that copies one keeps it, and the company series' name is in
+attribute \code{look}.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing

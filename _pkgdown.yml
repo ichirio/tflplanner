@@ -65,6 +65,7 @@ reference:
       - code_templates
       - setup_code
       - add_standard_defaults
+      - make_company_series
   - title: Studies
     contents:
       - create_study

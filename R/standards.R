@@ -667,11 +667,17 @@ company_standards <- function(home = tflplanner_home()) {
 #' catalog get the company's they do not have (by id).  Nothing already
 #' there is changed.  The sheets hold reports only: the company's look
 #' (header, footer, cells, layout ...) and font are no study rows -- a
-#' study's look is its copy of its series.
+#' study's look is its copy of its series.  When the company standards have
+#' a look of their own (the company series, [make_company_series()]), a
+#' study folder that copies no series gets the company series copied in; a
+#' study that copies one keeps it, and the company series' name is in
+#' attribute `look`.
 #'
 #' @param x A `tflplanner`.
 #' @param study_id The study's id (`{STUDY_ID}` in the defaults).
-#' @return The `tflplanner`, with attribute `added` (the sheets added to).
+#' @return The `tflplanner`, with attribute `added` (the sheets added to;
+#'   `"series"` when the company series was copied in) and, for a study
+#'   that keeps its own series, attribute `look`.
 #' @examples
 #' # a home in the temporary folder: used in this R session only, nothing
 #' # is written to your settings
@@ -702,7 +708,8 @@ add_standard_defaults <- function(x, study_id) {
     }
   }
   attr(x, "added") <- added
-  x
+  # the company's look: its series (#963, R/company_series.R)
+  .std_series_into_study(x)
 }
 
 # The sheets a study's view keeps study rows (a blank output_id) on: the

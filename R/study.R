@@ -251,7 +251,10 @@ study_layout <- function() {
 #'   templates and styles from that copy only.  There is no default: a
 #'   study's series is chosen when it is made.  With `planner` from a study
 #'   that has its own copy, that copy is taken as it is (its `copied.yml`
-#'   too), and `series` is one of its series.
+#'   too), and `series` is one of its series.  With no `planner`, when the
+#'   company standards have a look of their own and `series` is the company
+#'   series' base (`"tflspec_v1"`), the company series is copied instead
+#'   ([make_company_series()], made first when missing).
 #' @param title,short_title,compound,phase,description What the study is
 #'   (`short_title`: the title for a header or footer, `{STUDY_SHORT_TITLE}`).
 #' @param planner An `tflplanner` to start from (e.g. an earlier study's
@@ -287,7 +290,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   # (the series first: a study is made with its copy of one, canon 11-24;
   # a planner's study with a copy of its own gives that copy)
   src_series <- .study_series_copy_of(planner)
-  series <- .check_series(series, src_series$series)
+  series <- .check_series(series, src_series$series, dir = .home_series_dir(home))
   if (!is.null(.read_state(study_id, home))) {
     stop("Study '", study_id, "' is already registered.", call. = FALSE)
   }
@@ -306,6 +309,9 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   # The company standards of this home, read once: the study defaults,
   # analysis sets, data catalog, code lists and review depth all theirs.
   std <- company_standards(home)
+  # (a study made from the company standards: their look is the company
+  # series, copied instead of its base when they have one, #963)
+  if (is.null(planner)) series <- .study_series_choice(series, std, home)
   p <- .study_spec_keys(planner %||% .standard_planner(study_id, std))
   # (the series the study is made with: the bridges before the folder is
   # written copy it, .planner_series())
@@ -326,7 +332,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   # study.yml without it; the save writes the file again as tflspec does)
   .write_meta(c(meta, list(spec_version = .tflspec_spec_version())), path)
   writeLines(.rproj, file.path(path, paste0(study_id, ".Rproj")))
-  .study_series_copy(path, series, src_series$dir)
+  .study_series_copy(path, series, src_series$dir, dir = .home_series_dir(home))
   s <- .new_study(path, .read_meta(path)[.study_fields()], p)
   s <- save_study(s, home = home)
   # the company's review depth of the AI agent into study.yml (the study's
@@ -345,8 +351,8 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
 # The series a study is made with: one name of tflspec::tfl_series_list()
 # (canon 11-24, chosen when the study is made; 11-16, no default).  `of`:
 # the series of the study copied from (its own copy), when it has one: the
-# name is one of those.
-.check_series <- function(series, of = character()) {
+# name is one of those.  `dir`: the company's series folder, listed too.
+.check_series <- function(series, of = character(), dir = .home_series_dir()) {
   if (missing(series) || !is.character(series) || length(series) != 1L || is.na(series) ||
       !nzchar(trimws(series))) {
     stop("`series` is the template series the study starts from: one name of ",
@@ -361,7 +367,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
     }
     return(series)
   }
-  have <- .series_names()
+  have <- .series_names(dir)
   if (!series %in% have) {
     stop("No template series ", series, " (tflspec::tfl_series_list(): ",
          if (length(have)) paste(have, collapse = ", ") else "none", ").", call. = FALSE)
@@ -379,10 +385,12 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
 }
 
 # The names of tflspec's template series (tflspec::tfl_series_list()), the
-# first found of a name kept; none for a tflspec with no series
-.series_names <- function() {
+# first found of a name kept; none for a tflspec with no series.  `dir`:
+# folders of series looked in first (the company's, .home_series_dir())
+.series_names <- function(dir = .home_series_dir()) {
   f <- .tpl_series_lister()
-  s <- if (is.function(f)) tryCatch(f(), error = function(e) NULL)
+  s <- if (is.function(f)) tryCatch(if ("dir" %in% names(formals(f))) f(dir = dir) else f(),
+                                    error = function(e) NULL)
   if (!is.data.frame(s) || !nrow(s) || !"name" %in% names(s)) return(character())
   unique(as.character(s$name))
 }
@@ -406,8 +414,9 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
 # A new study's copy of its series: the study copied from's copy as it is
 # (`from`: its folder; every series in it, its copied.yml too, so the
 # copies' status and differences still look at their sources), else the
-# whole series copied from tflspec (tfl_copy_templates())
-.study_series_copy <- function(path, series, from = NULL) {
+# whole series copied from its source (tfl_copy_templates(); `dir`: the
+# company's series folder, looked in first)
+.study_series_copy <- function(path, series, from = NULL, dir = .home_series_dir()) {
   if (!is.null(from)) {
     to <- file.path(path, study_layout()[["spec"]])
     dir.create(to, recursive = TRUE, showWarnings = FALSE)
@@ -417,7 +426,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
     }
     return(invisible(NULL))
   }
-  invisible(tfl_copy_templates(path, series = series))
+  invisible(tfl_copy_templates(path, series = series, dir = dir))
 }
 
 # The form of the SPEC the installed tflspec reads and writes (study.yml's

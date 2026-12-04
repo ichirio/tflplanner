@@ -38,7 +38,10 @@ whole series is copied into the study, which reads its reports'
 templates and styles from that copy only.  There is no default: a
 study's series is chosen when it is made.  With \code{planner} from a study
 that has its own copy, that copy is taken as it is (its \code{copied.yml}
-too), and \code{series} is one of its series.}
+too), and \code{series} is one of its series.  With no \code{planner}, when the
+company standards have a look of their own and \code{series} is the company
+series' base (\code{"tflspec_v1"}), the company series is copied instead
+(\code{\link[=make_company_series]{make_company_series()}}, made first when missing).}
 
 \item{title, short_title, compound, phase, description}{What the study is
 (\code{short_title}: the title for a header or footer, \code{{STUDY_SHORT_TITLE}}).}
