@@ -5,8 +5,9 @@
 #  preview.  A part that does not apply to the connection's kind is hidden
 #  (`ai-only-api` / `ai-only-agent`); options(tflplanner.ai_proto_grey =
 #  TRUE) greys it instead, to compare the two.  Grey-out otherwise only for
-#  a button that waits on a condition.  The API's sending is the mock's
-#  (R/ai_connect.R): nothing is sent.
+#  a button that waits on a condition.  The API's sending: R/ai_http.R and
+#  R/ai_api_run.R (Anthropic API, Amazon Bedrock); in mock mode
+#  (.ai_mock_on()) the mock's (R/ai_connect.R), and nothing is sent.
 # ============================================================================
 
 .ai_proto_grey <- function() isTRUE(getOption("tflplanner.ai_proto_grey", FALSE))
@@ -367,6 +368,7 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
     out
   }
   auth_label <- c(api_key = "API key (read from an environment variable or the key store)",
+                  bedrock_key = "Bedrock API key (Bearer; an environment variable or the key store)",
                   aws = "AWS credentials (profile, SSO, IAM role)", gcp_adc = "Google ADC (application default credentials)",
                   entra = "Microsoft Entra ID", none = "None")
   output$conn_form <- shiny::renderUI({
@@ -382,9 +384,7 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
     tested <- .ai_kinds()$tested[match(kind, .ai_kinds()$id)]
     auths <- .ai_kind_auths(kind)
     if (grey && !api) auths <- "api_key"
-    key_found <- if (api && identical(d$auth, "api_key") && nzchar(d$key_env %||% "")) {
-      isTRUE(stores$secret$has(d$key_env))
-    }
+    key_found <- if (api && identical(d$auth, "api_key")) isTRUE(stores$secret$has(.ai_key_ref(d)))
     shiny::div(
       class = "ai-form",
       inline(shiny::textInput(ns("c_name"), paste0(t("Name"), " (name)"), d$name, width = "16rem"),
@@ -401,11 +401,13 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
           fld("project" %in% fl, shiny::textInput(ns("c_project"), paste0(t("Project"), " (project)"),
                                                   d$project %||% "", width = "12rem")),
           fld("endpoint" %in% fl, shiny::textInput(
-            ns("c_endpoint"), paste0(t("Endpoint"), " (endpoint)"), d$endpoint %||% "", width = "20rem",
+            ns("c_endpoint"), paste0(t("Base URL"), " (endpoint)"), d$endpoint %||% "", width = "20rem",
             placeholder = if (kind %in% c("other_api", "foundry")) t("required") else t("blank = the default")))),
         inline(
           shiny::selectInput(ns("c_auth"), paste0(t("Authentication"), " (auth)"),
-                             stats::setNames(auths, vapply(auths, function(a) t(auth_label[[a]]), "")),
+                             stats::setNames(auths, vapply(auths, function(a) {
+                               t(auth_label[[if (identical(kind, "bedrock") && a == "api_key") "bedrock_key" else a]])
+                             }, "")),
                              d$auth %||% auths[1L], width = "22rem", selectize = FALSE),
           fld(identical(d$auth, "api_key") || grey, shiny::div(
             shiny::textInput(ns("c_key_env"), paste0(t("Environment variable's name"), " (key_env)"),
@@ -418,7 +420,7 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
         else if (identical(key_found, FALSE)) shiny::div(class = "small text-danger mb-2",
                                                          paste("\u00d7", t("Not found: set it outside the app"))),
         if (identical(d$auth, "aws")) shiny::div(class = "small text-muted mb-2",
-                                                 t("For SSO, run aws sso login outside the app first.")),
+                                                 t("AWS's order: environment variables, the profile (keys or credential_process), the container's or the instance's role. For SSO, give the profile a credential_process (see the handover note).")),
         inline(
           shiny::selectizeInput(ns("c_model"), paste0(t("Model"), " (model)"),
                                 choices = unique(c(d$model %||% "", .ai_kind_models(kind))),
@@ -468,7 +470,7 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
     d <- draft()
     if (is.null(d) || identical(input$c_auth, d$auth)) return()
     d <- from_form()
-    if (identical(d$auth, "api_key") && !nzchar(d$key_env %||% "")) d$key_env <- "ANTHROPIC_API_KEY"
+    if (identical(d$auth, "api_key") && !nzchar(d$key_env %||% "")) d$key_env <- .ai_key_ref(d)
     draft(d)
     form_ver(form_ver() + 1L)
   })
@@ -503,10 +505,18 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
   shiny::observeEvent(input$conn_save, {
     if (save_draft(from_form())) notify(sprintf(t("Connection saved: %s"), input$c_name))
   })
-  # Try the connection: one short message (the mock's), what it took
+  # Try the connection: one short message, what it took (mock mode: the mock's)
   shiny::observeEvent(input$conn_test, {
     d <- from_form()
-    if (identical(d$auth, "api_key") && !isTRUE(stores$secret$has(d$key_env %||% ""))) {
+    if (!.ai_mock_on()) {
+      r <- if (d$kind %in% c("anthropic", "bedrock")) .ai_conn_try(d, secret = stores$secret, t = t) else
+        list(ok = FALSE, text = t("Sending is built for Anthropic API and Amazon Bedrock only."))
+      d$last_test <- list(ok = isTRUE(r$ok), when = format(Sys.time(), "%m-%d %H:%M"))
+      save_draft(d)
+      result(list(ok = isTRUE(r$ok), text = r$text))
+      return()
+    }
+    if (identical(d$auth, "api_key") && !isTRUE(stores$secret$has(.ai_key_ref(d)))) {
       result(list(ok = FALSE, text = t("Stopped: no key (the environment variable is not set).")))
       return()
     }
@@ -613,8 +623,8 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
         .ai_part(identical(group(), "agent"), shiny::span(
           shiny::tags$b(t("Instructions file")), ": ", c$instructions %||% ""))),
       .btn(ns("to_setup"), paste0(t("To"), " 0 ", t("AI settings")), class = "btn-sm btn-outline-secondary ms-auto"),
-      .ai_part(identical(group(), "api"), shiny::span(class = "badge text-bg-warning ai-mock-badge",
-                                                      t("Prototype: the API is a mock, nothing is sent"))))
+      .ai_part(identical(group(), "api") && .ai_mock_on(), shiny::span(
+        class = "badge text-bg-warning ai-mock-badge", t("Mock mode: nothing is sent"))))
   })
   shiny::observeEvent(input$to_setup, bslib::nav_select("step", "setup", session = session))
   shiny::observeEvent(input$to_check, bslib::nav_select("step", "answers", session = session))
@@ -748,6 +758,10 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
   start_run <- function(reqs, again = character()) {
     c <- conn()
     if (is.null(c)) return()
+    if (!.ai_mock_on() && !c$kind %in% c("anthropic", "bedrock")) {
+      notify(t("Sending is built for Anthropic API and Amazon Bedrock only."), "warning")
+      return()
+    }
     r <- requests()
     sel <- r[r$request %in% reqs, , drop = FALSE]
     if (!nrow(sel)) return()
@@ -809,7 +823,9 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
   shiny::observe({
     st <- run()
     if (is.null(st) || isTRUE(st$running) || !identical(group(), "api")) return()
-    shiny::isolate(collected(.ai_run_collected(st)))
+    shiny::isolate(collected(if (isTRUE(st$live)) {
+      tryCatch(.ai_collect(path()), error = function(e) .ai_run_collected(st))
+    } else .ai_run_collected(st)))
   })
   fmt_secs <- function(s) sprintf("%02d:%02d", as.integer(s %/% 60), as.integer(round(s %% 60)))
   output$run_head <- shiny::renderUI({
@@ -941,8 +957,9 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
             shiny::textInput(ns(paste0("qans_", i)), NULL, q$answer[i], width = "8rem"))),
           shiny::tags$td(class = paste("text-nowrap", if (q$state[i] == "open") "text-warning" else "text-success"),
                          t(state_word[[q$state[i]]])),
-          shiny::tags$td(shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary py-0 text-nowrap ai-ask",
-                                            `data-ns` = ns(""), `data-q` = i, t("Ask the AI about this question"))))))),
+          shiny::tags$td(if (.ai_mock_on()) shiny::tags$button(
+            type = "button", class = "btn btn-sm btn-outline-secondary py-0 text-nowrap ai-ask",
+            `data-ns` = ns(""), `data-q` = i, t("Ask the AI about this question"))))))),
       shiny::div(class = "d-flex flex-wrap gap-2",
                  .btn(ns("q_save"), paste0(t("Save the answers"), " (tfl_ai_decisions_write)"), class = "btn-sm btn-primary"),
                  shiny::tags$button(id = ns("q_resend"), type = "button",
@@ -1082,6 +1099,15 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
     st <- run()
     ids <- names(st$drafts)
     if (!length(ids)) return(NULL)
+    if (isTRUE(st$live)) {
+      return(shiny::tags$ul(class = "small mt-2", lapply(ids, function(id) {
+        y <- tryCatch(yaml::yaml.load(st$drafts[[id]]), error = function(e) NULL)
+        a <- y$ai$assumptions
+        txt <- if (length(a)) vapply(a, function(x) paste(unlist(x[intersect(c("item", "assumption", "value"), names(x))]),
+                                                          collapse = ": "), "") else t("none written")
+        shiny::tags$li(shiny::tags$b(id), ": ", paste(txt, collapse = " / "))
+      })))
+    }
     shiny::tags$ul(class = "small mt-2", lapply(utils::head(ids, 6L), function(id) shiny::tags$li(
       shiny::tags$b(id), ": ", t("(mock) the analysis set taken from the shell's footnote; Total shown as a column."))))
   })

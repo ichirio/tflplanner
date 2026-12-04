@@ -31,6 +31,8 @@ Imports:
     bslib (>= 0.6.0),
     cards (>= 0.8.0),
     cardx (>= 0.3.4),
+    curl (>= 5.0.0),
+    digest (>= 0.6.25),
     DT (>= 0.27),
     ggplot2 (>= 3.5.2),
     htmltools (>= 0.5.7),
