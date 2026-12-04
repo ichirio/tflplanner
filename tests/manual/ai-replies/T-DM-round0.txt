@@ -1,0 +1,39 @@
+<file path="spec/outputs/14.1.1.yml">
+id: "14.1.1"
+kind: table
+label: "Demographic and Baseline Characteristics"
+common:
+  population: SAF
+extends: [defaults]
+template:
+  name: demog
+  analysis: {by: TRT01A, continuous: [AGE], categorical: [AGEGR1, SEX, RACE], total: true}
+page:
+  titles:
+    "1": {center: "Table 14.1.1"}
+    "2": {center: "Demographic and Baseline Characteristics"}
+    "3": {center: "(Safety Analysis Set)"}
+ai:
+  assumptions:
+    - {where: template, item: demog, assumption: "the shell is the usual demographics table", value: demog, from: "programmer convention"}
+</file>
+<file path="spec/outputs/14.1.2.yml">
+id: "14.1.2"
+kind: table
+label: "Demographic and Baseline Characteristics"
+common:
+  population: FAS
+extends: [defaults]
+template:
+  name: demog
+  analysis: {by: TRT01P, continuous: [AGE], categorical: [AGEGR1, SEX, RACE], total: true, no_such_argument: 1}
+page:
+  titles:
+    "1": {center: "Table 14.1.2"}
+    "2": {center: "Demographic and Baseline Characteristics"}
+    "3": {center: "(Full Analysis Set)"}
+</file>
+<questions>
+- {id: Q1, report: "14.1.1, 14.1.2", item: "ECOG row", question: "the shell shows ECOG; which variable?", choices: [ECOGBL], default: ECOGBL}
+</questions>
+<summary>dry run: two drafts, one question</summary>
