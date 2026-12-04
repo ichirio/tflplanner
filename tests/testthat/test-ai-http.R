@@ -477,3 +477,18 @@ test_that("a figure request is sent and checked as a figure: its task from tflsp
   expect_identical(ck$level, "OK")
   expect_false(grepl("km", ck$fix))
 })
+
+test_that("a request's repair text is sent once, not once a report", {
+  dir <- withr::local_tempdir()
+  dir.create(file.path(dir, .ai_drafts_dir), recursive = TRUE)
+  dir.create(file.path(dir, .ai_repairs_dir), recursive = TRUE)
+  for (id in c("14.1.1", "14.1.2")) writeLines(paste("id:", id), file.path(dir, .ai_drafts_dir, paste0(id, ".yml")))
+  writeLines("REPAIR-OF-G", file.path(dir, .ai_repairs_dir, "G.md"))
+  local_mocked_bindings(.ai_check_drafts = function(...) list(
+    reports = data.frame(output_id = c("14.1.1", "14.1.2"), level = "OK"), fix = character()))
+  local_mocked_bindings(tfl_ai_collect_answers = function(...) list(reports = data.frame(
+    output_id = c("14.1.1", "14.1.2"), request = "G", status = "error")), .package = "tflspec")
+  ck <- .ai_live_check(dir, c("14.1.1", "14.1.2"), "G")
+  expect_identical(ck$level, "ERROR")
+  expect_identical(lengths(regmatches(ck$fix, gregexpr("REPAIR-OF-G", ck$fix))), 1L)
+})

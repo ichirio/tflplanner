@@ -218,13 +218,21 @@
   cr <- col$reports
   if (is.data.frame(cr)) {
     mine <- if (any(cr$request %in% request)) cr$request %in% request else rep(TRUE, nrow(cr))
+    # (a request's repair file is about all its reports: sent once, under
+    # its first refused report, not once a report)
+    sent <- character()
     for (i in which(mine & cr$output_id %in% ids & cr$status %in% "error")) {
       id <- cr$output_id[i]
-      rf <- file.path(dir, .ai_repairs_dir, paste0(cr$request[i], ".md"))
-      txt <- if (file.exists(rf)) .ai_kit_read(rf) else
-        paste0("The draft ai/spec/outputs/", id, ".yml was refused by the draft check.")
-      fix[[id]] <- paste(c(fix[[id]], txt), collapse = "\n\n")
       lv[[id]] <- "ERROR"
+      rf <- file.path(dir, .ai_repairs_dir, paste0(cr$request[i], ".md"))
+      if (file.exists(rf)) {
+        if (rf %in% sent) next
+        sent <- c(sent, rf)
+        txt <- .ai_kit_read(rf)
+      } else {
+        txt <- paste0("The draft ai/spec/outputs/", id, ".yml was refused by the draft check.")
+      }
+      fix[[id]] <- paste(c(fix[[id]], txt), collapse = "\n\n")
     }
   }
   miss <- setdiff(ids, have)
