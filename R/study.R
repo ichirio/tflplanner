@@ -307,6 +307,9 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   # analysis sets, data catalog, code lists and review depth all theirs.
   std <- company_standards(home)
   p <- .study_spec_keys(planner %||% .standard_planner(study_id, std))
+  # (the series the study is made with: the bridges before the folder is
+  # written copy it, .planner_series())
+  p$series <- series
   # a study made from the company standards takes their code lists too
   # (defaults.yml `codelists:`); one made from a planner has that one's
   if (is.null(planner)) {

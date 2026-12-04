@@ -411,7 +411,7 @@
       ch <- .pgs_chain(sp$study, .pgs_def_id(sp, NA_character_))
       return(shiny::div(
         class = "d-flex flex-wrap gap-2 align-items-center mb-2 pg-bar",
-        .btn("pat_edit", t("Edit the study's page..."), class = "btn-sm btn-outline-secondary"),
+        .btn("pat_edit", t("Edit the study's series..."), class = "btn-sm btn-outline-secondary"),
         copy_note(sp, ch)))
     }
     ch <- .pgs_chain(sp$study, .pgs_def_id(sp, id))
@@ -426,7 +426,7 @@
           choices = stats::setNames(def_names(), def_names()), selected = ch$chain[[1L]]), id))
       },
       if (!is.null(ch)) shiny::span(class = "small text-muted", shiny::code(paste(ch$chain, collapse = " > "))),
-      .btn("pat_edit", t("Edit the study's page..."), class = "btn-sm btn-outline-secondary"),
+      .btn("pat_edit", t("Edit the study's series..."), class = "btn-sm btn-outline-secondary"),
       copy_note(sp, ch))
   })
   shiny::observeEvent(input$pg_copy_series, {
@@ -447,7 +447,8 @@
     pat_now(if (!is.null(ch)) paste0(ch$series, "/", if (is.na(ch$style)) "standard" else ch$style)
             else NA_character_)
     shiny::showModal(shiny::modalDialog(
-      title = t("The study's page"), size = "xl", easyClose = TRUE,
+      title = paste(t("Edit of the study's series"), if (!is.null(ch)) ch$series),
+      size = "xl", easyClose = TRUE,
       shiny::uiOutput("pat_head"),
       shiny::uiOutput("pat_form"),
       footer = shiny::modalButton(t("Close"))))

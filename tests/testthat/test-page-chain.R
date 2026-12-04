@@ -114,3 +114,20 @@ test_that("a definition's page written back keeps its blocks as sequences", {
   gap <- .pgs_unflat_page(list(footer = list(`last:98` = list(left = "x"))), TRUE)
   expect_identical(names(gap$footer$last), "98")
 })
+
+test_that("a study that copies two series: the series is named, never guessed (canon 12-04)", {
+  d <- tempfile("pgs-two")
+  on.exit(unlink(d, recursive = TRUE), add = TRUE)
+  for (s in c("acme_v1", "tflspec_v1")) {
+    dir.create(file.path(d, "spec", "series", s), recursive = TRUE)
+    writeLines("name: x", file.path(d, "spec", "series", s, "series.yml"))
+  }
+  st <- list(dir = d)
+  expect_error(.pgs_study_series(st), "copies 2 series (acme_v1, tflspec_v1)", fixed = TRUE)
+  sp <- list(study = st, outputs = list(`T-1` = list(template = "standard_table"),
+                                        `T-2` = list(template = "acme_v1/standard_table")))
+  # (a bare name and the study-wide target stop; a named one is as written)
+  expect_error(.pgs_def_id(sp, "T-1"), "no main series", fixed = TRUE)
+  expect_error(.pgs_def_id(sp, NA_character_), "no main series", fixed = TRUE)
+  expect_identical(.pgs_def_id(sp, "T-2"), "acme_v1/standard_table")
+})

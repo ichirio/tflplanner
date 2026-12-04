@@ -50,8 +50,12 @@ cl_study <- function(id, file = TRUE) {
   s <- new_study(id, planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   sp <- file.path(s$path, "spec")
-  cat("codelists:\n  SEX: [{value: F, label: DefF}, {value: M, label: DefM}]\n",
-      file = file.path(sp, "defaults.yml"), append = TRUE)
+  # (a study with no lists has `{}` for its defaults.yml: no key can follow it)
+  dflt <- file.path(sp, "defaults.yml")
+  x <- readLines(dflt, encoding = "UTF-8", warn = FALSE)
+  x <- x[!grepl("^[{][}][[:space:]]*$", x)]
+  writeLines(c(x, "codelists:", "  SEX: [{value: F, label: DefF}, {value: M, label: DefM}]"),
+             dflt, useBytes = TRUE)
   if (file) writeLines(cl_file_text, file.path(sp, "codelists.yml"))
   # (taken in as an open does it: the files changed outside are read)
   open_study(id)

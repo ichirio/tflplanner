@@ -59,7 +59,7 @@
 # tokens (`company`, spec/options.yml `tokens:`: the sheets' study rows that
 # say the same are not the study's own, so not written to study.yml --
 # tflspec's `study_options`, canon 12-01)
-.planner_sheets <- function(p, meta, style = p$spec$study$study$settings$style,
+.planner_sheets <- function(p, meta, style = NULL,
                             codelists = if (!is.null(p$spec)) p$spec$study$codelists %||% list(),
                             company = p$spec$study$options$tokens) {
   o <- p$outputs[names(.empty_outputs())]
@@ -72,14 +72,9 @@
                stringsAsFactors = FALSE),
     o)
   study <- .bridge_fields(meta)
-  # the study's default page configuration (study.yml settings: style) travels
-  # with the sheets: the bridge names the blank rows' configuration by it
-  # (else `standard`, and an edit of those rows would go to a set no report uses;
-  # `standard` itself is the bridge's own name, left out)
-  if (is.character(style) && length(style) == 1L && !is.na(style) && nzchar(style) &&
-      !identical(style, "standard")) {
-    study$settings <- list(style = style)
-  }
+  # (`style`: not used.  A study has no default page configuration of its own
+  # since PR-3b -- study.yml has no settings: style; the sheets' blank rows
+  # are its copy of the series' standard and standard_table)
   out <- list(table = unclass(.spec_object(p, c(table_sheets(), report_sheets()),
                                            unique(unlist(.study_keys)))),
               planner = planner, ard = p$ard, listing = p$lf,
@@ -124,13 +119,12 @@
 
 # The keys of study.yml's `settings:` the save writes: the study sheets'
 # (.study_keys; the study's rounding is options.yml's `rounding:`, not a
-# setting), the report sheet's study row (file, program), the study's
-# default page configuration (style) and the app's own
+# setting), the report sheet's study row (file, program) and the app's own
 # (.study_own_settings) -- of the keys `settings:` takes
 # (.study_yml_keys("settings")).  The same: never kept from the file
 # before.
 .study_yml_writer_settings <- function() {
-  intersect(c(unlist(.study_keys, use.names = FALSE), "file", "program", "style",
+  intersect(c(unlist(.study_keys, use.names = FALSE), "file", "program",
               .study_own_settings), .study_yml_keys("settings"))
 }
 

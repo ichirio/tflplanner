@@ -152,8 +152,19 @@
 
 # The series the study's page comes from: its one copied series (tflspec's
 # .report_fold_series()), else tflspec's own (a study not saved, or with no
-# copy or several)
+# copy).  A study that copies several stops: there is no main series
+# (canon 12-04), the series is named, never guessed
 .pgs_study_series <- function(st) {
+  dir <- if (is.list(st)) st$dir
+  if (is.character(dir) && length(dir) == 1L && !is.na(dir) && dir.exists(dir)) {
+    root <- .series_copy_root(dir)
+    have <- if (dir.exists(root)) basename(list.dirs(root, recursive = FALSE)) else character()
+    have <- have[file.exists(file.path(root, have, "series.yml"))]
+    if (length(have) > 1L) {
+      stop("The study copies ", length(have), " series (", paste(have, collapse = ", "),
+           "): name the series (<series>/<template>); a study has no main series.", call. = FALSE)
+    }
+  }
   f <- .pgs_tflspec_fn(".report_fold_series")
   s <- if (is.function(f) && is.list(st)) tryCatch(f(st), error = function(e) NULL)
   if (is.character(s) && length(s) == 1L && !is.na(s) && nzchar(s)) return(s)
@@ -698,6 +709,7 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
     while (from > 1L && grepl("^#", old[from - 1L])) from <- from - 1L
     kept <- c(kept, old[from:j])
   }
+  if (length(kept)) lines <- .drop_empty_map(lines)
   at <- which(is_key(lines) & key_of(lines) %in% steps)[1L]
   if (is.na(at)) c(lines, kept) else append(lines, kept, after = at - 1L)
 }
