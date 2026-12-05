@@ -615,9 +615,11 @@ company_setup_code <- function(meta, date = Sys.Date(), standards = company_stan
 
 # Made with another report setup than the one there now?  A record of
 # study_setup.R alone (made before a report setup was counted) is held to
-# it alone; one made before the setup was recorded ("" or NA) is not.
+# it alone -- the setup files', not the series' R files counted since
+# (tflspec#1096); one made before the setup was recorded ("" or NA) is not.
 .report_setup_changed <- function(recorded, root, now = .report_setup_hash(root)) {
   old <- !grepl("|", recorded, fixed = TRUE)
-  cmp <- ifelse(old, sub("[|].*$", "", now), now)
+  files_only <- paste(unname(tools::md5sum(.study_setup_present(root))), collapse = "+")
+  cmp <- ifelse(old, files_only, now)
   !is.na(recorded) & nzchar(recorded) & recorded != cmp
 }
