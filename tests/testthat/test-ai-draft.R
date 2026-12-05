@@ -1180,11 +1180,15 @@ test_that("the drafts' check: a level and what is to confirm a report, the fix t
   path <- withr_tempdir()
   area <- file.path(path, "ai", "spec", "outputs")
   dir.create(area, recursive = TRUE)
-  # (the study's ID and company tokens, as a study's folder has them: the
-  # built-in page header says {STUDY_ID}, {COMPANY} and {STATUS}, and a
-  # token with no value is an ERROR)
+  # (the study's ID and company tokens, as a study's folder has them
+  # (spec/options.yml), and its copy of its series, which the report's
+  # template names -- a study with none does not read, PR-3b: its standard
+  # page's header says {STUDY_ID}, {COMPANY} and {STATUS}, and a token with
+  # no value is an ERROR)
   writeLines(c(paste0("spec_version: ", .tflspec_spec_version()), "study_id: X"), file.path(path, "study.yml"))
-  file.copy(sample_tokens_file(), file.path(path, "options.yml"))
+  dir.create(file.path(path, "spec"))
+  invisible(tfl_copy_templates(path, series = test_series))
+  file.copy(sample_tokens_file(), file.path(path, "spec", "options.yml"))
   o <- tflspec::tfl_output("T-1", "table", label = "One", template = list(name = "tflspec_v1/standard_table"),
                            content = list(tflspec::tfl_item("table_plan", list(cols = "TRT01A"))))
   o$ai <- list(confirm = list(list(where = "content", item = "plan_cells", why = "the decimals")))
