@@ -30,7 +30,6 @@ test-first-table.R,1,3.3
 test-font-slots.R,1,0.2
 test-font.R,1,0.6
 test-header-tokens.R,1,0.0
-test-layer-keep.R,1,0.3
 test-need-pkg.R,1,0.3
 test-planner.R,1,0.4
 test-remove-analysis.R,1,0.0
