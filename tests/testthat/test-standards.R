@@ -152,6 +152,18 @@ test_that("a company's methods sheet written before labels still reads", {
   expect_true(all(is.na(m$label)))
 })
 
+test_that("a company's report rows written before the report sheet's template column still read", {
+  home_for_test()
+  f <- file.path(withr_tempdir(), "old-report.xlsx")
+  s <- .builtin_standards()
+  s$default_report$template <- NULL
+  writexl::write_xlsx(s, f)
+  r <- read_standards(f)$default_report
+  expect_true("template" %in% names(r))
+  expect_true(all(is.na(r$template)))
+  expect_identical(r$file, .builtin_standards()$default_report$file)
+})
+
 # ---- safe writes of the company workbook
 
 good_std <- function(env = parent.frame()) {
