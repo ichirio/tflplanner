@@ -201,3 +201,31 @@ test_that("a card of a series function reads its definition in its report's scop
   .cards_scope_set(NULL)
   expect_identical(with_scope, .schema_of("plan_sort"))
 })
+
+test_that("the report setup's fingerprint counts the R files study_setup.R sources", {
+  sfn_skip()
+  root <- withr::local_tempdir()
+  src <- sfn_source(root)
+  st <- sfn_study(root)
+  tfl_copy_templates(st, dir = src)
+  # study_setup.R's record_report(), as tflspec writes it for a copy with R/
+  rr <- get(".setup_record_report", envir = asNamespace("tflspec"))
+  rec <- rr(study_layout(), list(list(series = "demo_v1", package = "demoseries", source = TRUE)))
+  f <- file.path(st, .study_setup_path())
+  dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+  writeLines(c("# a fictional study_setup.R: its record_report() alone", rec), f)
+  h <- .report_setup_hash(st)
+  expect_match(h, "^[0-9a-f]{32}[+][0-9a-f]{32}[|]$")
+  # as the program works it out
+  line <- grep("^  setup <- ", rec, value = TRUE)
+  env <- list2env(list(path_spec = study_layout()[["spec"]]))
+  now <- withr::with_dir(st, eval(parse(text = sub("^  setup <- ", "", line)), envir = env))
+  expect_identical(now, h)
+  # a series function changed: another fingerprint (its reports outdated)
+  rf <- sfn_copy(st, "R", "demo_curves.R")
+  writeLines(c(readLines(rf), "# changed"), rf)
+  expect_false(identical(.report_setup_hash(st), h))
+  # a study_setup.R that sources none: its setup files alone, as before
+  writeLines(rr(study_layout()), f)
+  expect_match(.report_setup_hash(st), "^[0-9a-f]{32}[|]$")
+})

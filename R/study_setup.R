@@ -581,10 +581,36 @@ company_setup_code <- function(meta, date = Sys.Date(), standards = company_stan
 # of the report setup of before, report_setup.R, now study_setup.R's page
 # section: a record made with one is outdated once): "<study>|" -- what a
 # report program records (record_report() in study_setup.R's page section,
-# which tflspec writes: tfl_setup_program())
+# which tflspec writes: tfl_setup_program()).  After the setup files, the
+# R files of the series whose functions study_setup.R sources: its
+# record_report() counts them too (tflspec#1096), so a series function
+# changed outdates the reports made with it.
 .report_setup_hash <- function(root) {
   st <- .study_setup_present(root)
+  st <- c(unname(st), .setup_series_r_files(root, st))
   paste(paste(unname(tools::md5sum(st)), collapse = "+"), "", sep = "|")
+}
+
+# The series' R files study_setup.R's record_report() counts, in its order:
+# for each study copy of a series it names there
+# (`file.path(path_spec, "series", "<series>", "R")`), the copy's R files,
+# sorted.  None for a study_setup.R that names none (no series functions,
+# or a tflspec before #1096).
+.setup_series_r_files <- function(root, files = .study_setup_present(root)) {
+  f <- files[names(files) == "setup"]
+  if (!length(f)) return(character())
+  txt <- paste(readLines(f[[1L]], warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  at <- regexpr("record_report <- function(", txt, fixed = TRUE)
+  if (at < 0L) return(character())
+  txt <- substring(txt, at)
+  end <- regexpr("row <- data.frame(", txt, fixed = TRUE)
+  if (end > 0L) txt <- substring(txt, 1L, end)
+  re <- "file[.]path[(]path_spec, \"series\", \"([^\"]+)\", \"R\"[)]"
+  hit <- regmatches(txt, gregexpr(re, txt))[[1L]]
+  series <- unique(sub(re, "\\1", hit))
+  as.character(unlist(lapply(series, function(s) {
+    sort(list.files(file.path(.series_copy_root(root), s, "R"), "[.][Rr]$", full.names = TRUE))
+  })))
 }
 
 # Made with another report setup than the one there now?  A record of
