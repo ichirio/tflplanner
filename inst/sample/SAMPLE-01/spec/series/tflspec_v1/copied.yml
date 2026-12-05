@@ -2,14 +2,12 @@
 # do not edit by hand.
 series.yml:
   from:
-    folder: C:/Yrepo/_work/s2asm/lib-p3b/tflspec/series/tflspec_v1
     source: package
     version: 0.0.24.9238
   at: 2026-12-03 16:21:39
   md5: 778229640933c44970524fe767eee7f1
 templates/forest_hr.yml:
   from:
-    folder: C:/Yrepo/_work/s2asm/lib-p3b/tflspec/series/tflspec_v1
     source: package
     version: 0.0.24.9238
     template: forest_hr
@@ -17,7 +15,6 @@ templates/forest_hr.yml:
   md5: 88da79c3f293916664aabaa23f5024f9
 templates/km_1.yml:
   from:
-    folder: C:/Yrepo/_work/s2asm/lib-p3b/tflspec/series/tflspec_v1
     source: package
     version: 0.0.24.9238
     template: km_1
@@ -25,7 +22,6 @@ templates/km_1.yml:
   md5: 0497c8b57f2f40f2142ec53d14c117df
 templates/km_simple.yml:
   from:
-    folder: C:/Yrepo/_work/s2asm/lib-p3b/tflspec/series/tflspec_v1
     source: package
     version: 0.0.24.9238
     template: km_simple
@@ -33,7 +29,6 @@ templates/km_simple.yml:
   md5: eedffcc63f3736ba27f73e8ba502b12c
 templates/small_listing.yml:
   from:
-    folder: C:/Yrepo/_work/s2asm/lib-p3b/tflspec/series/tflspec_v1
     source: package
     version: 0.0.24.9238
     template: small_listing
@@ -41,7 +36,6 @@ templates/small_listing.yml:
   md5: 3b3c071a78d2fdbd809bba37bb65e8e4
 templates/small_table.yml:
   from:
-    folder: C:/Yrepo/_work/s2asm/lib-p3b/tflspec/series/tflspec_v1
     source: package
     version: 0.0.24.9238
     template: small_table
@@ -49,7 +43,6 @@ templates/small_table.yml:
   md5: a43563d7a8d7ead553abf18278d191df
 templates/standard.yml:
   from:
-    folder: C:/Yrepo/_work/s2asm/lib-p3b/tflspec/series/tflspec_v1
     source: package
     version: 0.0.24.9238
     template: standard
@@ -57,7 +50,6 @@ templates/standard.yml:
   md5: 8e7fc88a7051c0161e2dd9f6402f58e1
 templates/standard_figure.yml:
   from:
-    folder: C:/Yrepo/_work/s2asm/lib-p3b/tflspec/series/tflspec_v1
     source: package
     version: 0.0.24.9238
     template: standard_figure
@@ -65,7 +57,6 @@ templates/standard_figure.yml:
   md5: 6903b54904a5853c8d1ad88f973760f8
 templates/standard_listing.yml:
   from:
-    folder: C:/Yrepo/_work/s2asm/lib-p3b/tflspec/series/tflspec_v1
     source: package
     version: 0.0.24.9238
     template: standard_listing
@@ -73,7 +64,6 @@ templates/standard_listing.yml:
   md5: 13fcdcb7e3829b63cbf0a991f266aecf
 templates/standard_table.yml:
   from:
-    folder: C:/Yrepo/_work/s2asm/lib-p3b/tflspec/series/tflspec_v1
     source: package
     version: 0.0.24.9238
     template: standard_table
@@ -81,7 +71,6 @@ templates/standard_table.yml:
   md5: 62d6ee15eba11c95bd815f684fd05cc2
 templates/tflspec_hierarchy.yml:
   from:
-    folder: C:/Yrepo/_work/s2asm/lib-p3b/tflspec/series/tflspec_v1
     source: package
     version: 0.0.24.9238
     template: tflspec_hierarchy
@@ -89,7 +78,6 @@ templates/tflspec_hierarchy.yml:
   md5: 96eebab123d1481c1c31dfe06da87c11
 templates/tflspec_listing.yml:
   from:
-    folder: C:/Yrepo/_work/s2asm/lib-p3b/tflspec/series/tflspec_v1
     source: package
     version: 0.0.24.9238
     template: tflspec_listing
@@ -97,7 +85,6 @@ templates/tflspec_listing.yml:
   md5: 334c4c8e079be89c73aea36e8f9ec7e9
 templates/tflspec_shift.yml:
   from:
-    folder: C:/Yrepo/_work/s2asm/lib-p3b/tflspec/series/tflspec_v1
     source: package
     version: 0.0.24.9238
     template: tflspec_shift
@@ -105,7 +92,6 @@ templates/tflspec_shift.yml:
   md5: 5a07a2622810f76ab8cc650b74a642a7
 templates/tflspec_summary.yml:
   from:
-    folder: C:/Yrepo/_work/s2asm/lib-p3b/tflspec/series/tflspec_v1
     source: package
     version: 0.0.24.9238
     template: tflspec_summary
