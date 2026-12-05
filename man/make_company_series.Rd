@@ -26,15 +26,20 @@ Invisibly, a list: \code{name}, \code{path}, \code{made} (\code{FALSE}: it was
 there and kept) and \code{not_converted} (tflspec's).
 }
 \description{
-The company standards' look -- the workbook's \verb{default_<sheet>} rows
-(header, footer, page, cells, layout, columns ...) and its font -- as a
-template series in the company standard folder,
+The company standards' look -- header, footer, page, cells, layout,
+columns ... and the font -- as a template series in the company standard
+folder,
 \verb{<home>/standards/series/<name>/} (\code{series.yml} and \verb{templates/}, as a
 study's copy is laid out).  It starts as a copy of the series \code{from};
-then \code{tflspec::tfl_series_look_from_sheets()} writes the rows into it
-(the page into \code{standard.yml}, the table cards into \code{standard_table.yml}),
-and what it could not convert is said.  A new study made from these
-standards copies this series (\code{\link[=create_study]{create_study()}}).
+then \code{tflspec::tfl_series_look_from_sheets()} writes into it the look an
+older standards workbook has -- its \verb{default_<sheet>} look sheets
+(\code{default_header}, \code{default_footer}, \code{default_page}, \code{default_cells},
+\code{default_layout} ...) and its settings \code{font} and \code{font_size}, which
+\code{\link[=read_standards]{read_standards()}} no longer reads (the page into \code{standard.yml}, the
+table cards into \code{standard_table.yml}) -- and what it could not convert
+is said.  A workbook with none of them gives a plain copy of \code{from}.  A
+new study made from these standards copies this series
+(\code{\link[=create_study]{create_study()}}).
 }
 \details{
 This is a one-time migration.  The company standard's source is its

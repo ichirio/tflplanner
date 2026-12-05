@@ -310,35 +310,45 @@
 
 # ---- the company standard and the study standard -----------------------------
 
-# plan_cells() as the company standards give it: the categorical (default)
-# template of default_cells, and the continuous rows -- default_cells' own,
-# else the builder's first rows of the statistics -- with default_digits'
-# decimals
-.cells_company <- function() {
-  cs <- company_standards()
-  dc <- cs$default_cells
-  out <- list()
-  if (!is.null(dc) && nrow(dc)) {
-    g <- dc[is.na(dc$row) & (is.na(dc$variable) | dc$variable == "categorical") &
-              !is.na(dc$template), , drop = FALSE]
-    for (i in seq_len(nrow(g))) {
-      k <- if (is.na(g$variable[i])) "default" else "categorical"
-      if (is.null(out[[k]])) out[[k]] <- g$template[i]
-    }
+# plan_cells() as the company standard gives it: the cells card of the
+# company series' standard_table.yml (.cells_company_series(): the
+# company's look is its series, #963) -- its default and categorical
+# entries and its continuous rows, as the card has them (a zero guard
+# kept: .cells_company_apply() copies them) -- the continuous rows, when it
+# has none, the builder's first rows of the statistics with
+# default_digits' decimals
+.cells_company <- function(home = tflplanner_home()) {
+  sc <- .cells_company_series(home)
+  out <- sc[intersect(c("default", "categorical"), names(sc))]
+  cont <- sc$continuous
+  if (inherits(cont, "tfl_call")) cont <- cont$args
+  if (is.list(cont) && length(cont) && !is.null(names(cont))) {
+    out$continuous <- cont
+    return(out)
   }
-  cr <- if (!is.null(dc) && nrow(dc)) {
-    dc[!is.na(dc$variable) & dc$variable == "continuous" & !is.na(dc$row), , drop = FALSE]
-  }
-  if (!is.null(cr) && nrow(cr)) {
-    rows <- stats::setNames(as.list(cr$template), cr$row)
-  } else {
-    bs <- builder_stats()
-    r <- intersect(.builder_default_rows, bs$row)
-    rows <- stats::setNames(as.list(bs$template[match(r, bs$row)]), r)
-  }
+  bs <- builder_stats()
+  r <- intersect(.builder_default_rows, bs$row)
+  rows <- stats::setNames(as.list(bs$template[match(r, bs$row)]), r)
   dg <- .std_digits()
   out$continuous <- lapply(rows, .with_digits, dg)
   out
+}
+
+# The company series' plan_cells() arguments: its standard_table.yml's
+# cells card, read as the study standard's is (.cells_study_items()).  The
+# series is the one in the company standard folder (the first of several),
+# else its base (tflspec_v1, the company's look when it has no series of
+# its own); none when it has no standard_table.yml
+.cells_company_series <- function(home = tflplanner_home()) {
+  found <- .company_series_found(home)
+  name <- if (length(found)) found[1L] else .company_series_base
+  from <- if (length(found)) file.path(.home_series_dir(home), name) else
+    tryCatch(tflspec::tfl_series_dir(name), error = function(e) NULL)
+  if (is.null(from)) return(list())
+  f <- file.path(from, "templates", "standard_table.yml")
+  if (!file.exists(f)) return(list())
+  st <- list(series = name, from = from, text = readLines(f, encoding = "UTF-8", warn = FALSE))
+  .cells_plan_args(.cells_study_items(NULL, st))
 }
 
 # The study's copy of its series' standard_table.yml, the study standard
@@ -375,8 +385,11 @@
 }
 
 # the study standard's plan_cells()
-.cells_study <- function(p) {
-  cont <- .cells_study_items(p)
+.cells_study <- function(p) .cells_plan_args(.cells_study_items(p))
+
+# plan_cells()'s arguments of a standard_table's cards (`cont`): its first
+# plan_cells card's; none when it has none
+.cells_plan_args <- function(cont) {
   if (inherits(cont, "tfl_r")) return(list())
   at <- which(.content_fns(cont) == "plan_cells")
   if (!length(at)) return(list())
@@ -391,6 +404,8 @@
   out <- data.frame(key = character(), label = character(), company = character(),
                     study = character(), differs = logical(), stringsAsFactors = FALSE)
   add <- function(key, label, a, b) {
+    # (both as text: the entry as .cells_entry_text() shows it)
+    a <- if (is.character(a) && length(a) == 1L) a else .cells_entry_text(a)
     b <- if (is.character(b) && length(b) == 1L) b else
       if (is.null(b)) NA_character_ else .cells_entry_text(b)
     if (identical(a, b)) return()

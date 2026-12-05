@@ -28,93 +28,18 @@
 
 # ---- the company standard's conventions -------------------------------------
 
-# A cell's template in the agent's words: `{n:.0f} ({p:.1f%})` is
-# `xx (xx.x%)`, `(N={n})` is `(N=xx)`; the study's tokens ({OUTPUT_LABEL})
-# stay as they are
-.std_placeholders <- function(x) {
-  dec <- function(m) {
-    d <- as.integer(sub("^\\{[A-Za-z]+:\\.(\\d+)f%?\\}$", "\\1", m))
-    paste0("xx", ifelse(d > 0L, paste0(".", strrep("x", d)), ""), ifelse(grepl("%", m, fixed = TRUE), "%", ""))
-  }
-  m <- gregexpr("\\{[A-Za-z]+:\\.\\d+f%?\\}", x, perl = TRUE)
-  regmatches(x, m) <- lapply(regmatches(x, m), dec)
-  gsub("\\{[A-Za-z]\\}", "xx", x, perl = TRUE)
-}
-
-# a sheet's lines (left / center / right) as "<where>, <alignment>: a / b"
-.std_lines <- function(d, where) {
-  if (is.null(d) || !nrow(d)) return(character())
-  out <- character()
-  sides <- c(left = "left", center = "centred", right = "right")
-  for (col in names(sides)) {
-    side <- sides[[col]]
-    v <- if (col %in% names(d)) d[[col]] else NULL
-    v <- trimws(v[!is.na(v) & nzchar(trimws(v))])
-    if (length(v)) out <- c(out, sprintf("%s, %s: %s", where, side, paste(v, collapse = " / ")))
-  }
-  out
-}
-
 # The company standard (company_standards()) as tflspec sets it against
 # what an agent learned: a data frame of kind, key and value, one row a
 # convention of tfl_ai_style_prompt()'s that the standards hold (kind
 # `all`: the standards are not by kind).  A convention the standards do
 # not hold is not here: tfl_ai_style_diff() shows a learned one as new.
+# The company's look (font, page, header and footer, column header,
+# cells) is no standards sheet now: it is the company series (#963), not
+# read here.
 .std_conventions <- function(s = company_standards()) {
-  first <- function(v) {
-    v <- as.character(v)
-    v <- trimws(v[!is.na(v) & nzchar(trimws(v))])
-    if (length(v)) v[1L] else NA_character_
-  }
-  set <- function(key) {
-    st <- s$settings
-    if (is.null(st)) NA_character_ else first(st$value[st$key == key])
-  }
-  page <- s$default_page
-  col <- function(d, name) if (!is.null(d) && name %in% names(d)) d[[name]] else NULL
   out <- list()
   add <- function(key, value) {
     if (length(value) == 1L && !is.na(value) && nzchar(value)) out[[key]] <<- value
-  }
-  # font: the page's, else the settings'; its size in points
-  font <- first(c(col(page, "font"), set("font")))
-  half <- suppressWarnings(as.numeric(first(col(page, "font_size_half_points"))))
-  size <- if (!is.na(half)) format(half / 2) else set("font_size")
-  if (!is.na(font)) add("font", if (is.na(size)) font else sprintf("%s %s pt", font, size))
-  add("orientation", first(col(page, "orientation")))
-  # the stub's width to a value column's
-  cw <- s$default_columns
-  if (!is.null(cw) && nrow(cw)) {
-    w <- suppressWarnings(as.numeric(cw$rel_width))
-    stub <- w[cw$column %in% "row_label"][1L]
-    val <- w[cw$column %in% ".values"][1L]
-    if (!is.na(stub) && !is.na(val) && val > 0) add("stub_ratio", format(round(stub / val, 1)))
-  }
-  # titles: the titles' lines, and the page header's centred ones; the
-  # footnotes: theirs and the page footer's
-  hdr <- s$default_header
-  if (!is.null(hdr)) hdr <- hdr[, intersect(c("line", "center"), names(hdr)), drop = FALSE]
-  tt <- c(.std_lines(s$default_titles, "titles"), .std_lines(hdr, "page header"))
-  if (length(tt)) add("titles", paste(tt, collapse = "; "))
-  fn <- c(.std_lines(s$default_footnotes, "footnotes"), .std_lines(s$default_footer, "page footer"))
-  if (length(fn)) add("footnotes", paste(fn, collapse = "; "))
-  # the column header: the value columns' N, the stub's heading
-  ch <- s$default_col_header
-  if (!is.null(ch) && nrow(ch)) {
-    txt <- ch$text
-    n_txt <- txt[ch$cols %in% ".values" & !is.na(txt) & grepl("{n", txt, fixed = TRUE)]
-    if (length(n_txt)) {
-      ln <- strsplit(n_txt[1L], "\n", fixed = TRUE)[[1L]]
-      add("n_form", .std_placeholders(trimws(ln[grepl("{n", ln, fixed = TRUE)][1L])))
-    }
-    stub <- txt[ch$cols %in% "row_label" & !is.na(txt) & nzchar(trimws(txt))]
-    if (length(stub)) add("stub_heading", stub[length(stub)])
-  }
-  # a count with its percent: the cell every categorical row takes
-  cells <- s$default_cells
-  if (!is.null(cells) && nrow(cells)) {
-    all_vars <- if ("variable" %in% names(cells)) is.na(cells$variable) | !nzchar(cells$variable) else TRUE
-    add("categorical", .std_placeholders(first(cells$template[all_vars])))
   }
   # a continuous variable's statistics: the first preset's rows
   pre <- s$cell_presets

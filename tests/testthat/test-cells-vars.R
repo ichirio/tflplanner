@@ -210,4 +210,18 @@ test_that("the company standard is copied into the study's, the chosen items onl
   cc <- .cells_company()
   expect_type(cc$continuous, "list")
   expect_true(length(cc$continuous) > 0L)
+  # the company's is its company series' cells card, as the card has it
+  # (#963: no standards sheet): a company series made as a copy of the
+  # study's series says the study's default, so no item of it differs
+  root <- .home_series_dir()
+  dir.create(root, recursive = TRUE, showWarnings = FALSE)
+  st <- .study_table_style(p)
+  expect_true(file.copy(st$from, root, recursive = TRUE))
+  expect_true(file.rename(file.path(root, basename(st$from)), file.path(root, "acme_v1")))
+  y <- file.path(root, "acme_v1", "series.yml")
+  writeLines(.yml_top_set(paste(readLines(y, encoding = "UTF-8"), collapse = "\n"), "name", "acme_v1"),
+             y, useBytes = TRUE)
+  expect_identical(.company_series_found(), "acme_v1")
+  expect_identical(.cells_company()$default, zero_default)
+  expect_false("default" %in% .cells_company_diff(p)$key)
 })

@@ -42,7 +42,6 @@ test_that("a company's workbook changes what the app offers", {
     defaults = "denominator = population, id = <id>, over_variables = TRUE",
     statistics = NA, formats = NA, note = "AE by SOC / PT, with the Any row"))
   s$settings$value[s$settings$key == "subject_id"] <- "SUBJID"
-  s$default_header$left[1] <- "ACME Pharma"
   s$choices <- rbind(s$choices, data.frame(sheet = "page",
                                            column = "orientation",
                                            value = "portrait-wide"))
@@ -57,8 +56,9 @@ test_that("a company's workbook changes what the app offers", {
   expect_true("portrait-wide" %in% .std_choices("page")$orientation)
 
   st <- new_study("NEW-1")
-  # (the sheets hold reports only, tflspec#1078: the company's header is no
-  # study row -- a study's header is its copy of its series' standard page)
+  # (the sheets hold reports only, tflspec#1078: no study header row -- a
+  # study's header is its copy of its series' standard page, the company's
+  # its company series, #963)
   expect_identical(nrow(sheet_rows(st$planner, "header", NA)), 0L)
   # each statistic's decimals: the study's, from the standards
   d <- sheet_rows(st$planner, "digits", NA)

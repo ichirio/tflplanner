@@ -756,6 +756,13 @@ remember_toc_map <- function(map, home = tflplanner_home(), rule_set = NULL,
   }
   f <- .standards_file(home)
   lose <- if (file.exists(f)) .standards_would_lose(f) else character()
+  # (an old workbook's look sheets and font are written back as they are,
+  # for the one-time migration that reads them, #963)
+  if (file.exists(f)) {
+    old <- .company_old_look(home)
+    s$settings <- old$settings
+    s <- c(s, old[intersect(.std_look_sheets, names(old))])
+  }
   if (length(lose)) {
     stop("The TOC is taken in, but the mapping was not remembered: the company ",
          "standards workbook has content tflplanner would drop when it rewrites it (",

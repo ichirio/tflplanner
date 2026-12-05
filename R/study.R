@@ -251,15 +251,19 @@ study_layout <- function() {
 #'   templates and styles from that copy only.  There is no default: a
 #'   study's series is chosen when it is made.  With `planner` from a study
 #'   that has its own copy, that copy is taken as it is (its `copied.yml`
-#'   too), and `series` is one of its series.  With no `planner`, when the
-#'   company standards have a look of their own and `series` is the company
-#'   series' base (`"tflspec_v1"`), the company series is copied instead
-#'   ([make_company_series()], made first when missing).
+#'   too), and `series` is one of its series.  With no `planner`, the
+#'   company's look is its company series ([make_company_series()]): when
+#'   `series` is the company series' base (`"tflspec_v1"`) and the company
+#'   standard folder has a company series, that series is copied instead
+#'   (several: name the one); when it has none yet and the standards
+#'   workbook still has the look sheets of before, the company series is
+#'   made from them first (once).  No standards sheet carries the look.
 #' @param title,short_title,compound,phase,description What the study is
 #'   (`short_title`: the title for a header or footer, `{STUDY_SHORT_TITLE}`).
 #' @param planner An `tflplanner` to start from (e.g. an earlier study's
 #'   `open_study(...)$planner`); `NULL` starts from the company standards:
-#'   their study-default rows, analysis sets, data catalog and code lists
+#'   their study rows (tokens, the statistics' decimals, the reports' file
+#'   and program), analysis sets, data catalog and code lists
 #'   (`spec/defaults.yml` `codelists:`).
 #' @param root The folder the new study folder goes in; defaults to the
 #'   one set up with [setup_tflplanner()].
@@ -314,7 +318,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   std <- company_standards(home)
   # (a study made from the company standards: their look is the company
   # series, copied instead of its base when they have one, #963)
-  if (is.null(planner)) series <- .study_series_choice(series, std, home)
+  if (is.null(planner)) series <- .study_series_choice(series, home)
   p <- .study_spec_keys(planner %||% .standard_planner(study_id, std))
   # (the series the study is made with: the bridges before the folder is
   # written copy it, .planner_series())
