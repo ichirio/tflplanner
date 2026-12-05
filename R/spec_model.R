@@ -218,9 +218,15 @@
 # tflplanner.series (a planner of no study, e.g. a test's).  The bridge
 # names it (tflspec's tfl_yaml_from_sheets(series = ): the style a report
 # with a blank template names; nothing is written into the copy,
-# tflspec#1078; canon: every study has its copy)
-.planner_series <- function(planner) {
+# tflspec#1078; canon: every study has its copy).  `dir`: the study folder
+# a planner with no spec yet is saved into (one read from its state:
+# import_spec_files(), write_spec(), .save_yaml_spec()) -- its copy, the
+# planner knowing no folder of its own
+.planner_series <- function(planner, dir = NULL) {
   have <- .study_series_copy_of(planner)
+  if (!length(have$series) && is.null(planner$spec) && !is.null(dir)) {
+    have <- .study_series_copy_of(list(spec = list(study = list(dir = dir))))
+  }
   if (length(have$series) > 1L) {
     stop("The study copies ", length(have$series), " series (",
          paste(have$series, collapse = ", "), "): a study has one.", call. = FALSE)
@@ -436,15 +442,16 @@
 # plan_cells() card asks for the spec at each edit, twice, and a bridge
 # writes the whole study -- a select took a minute, #738)
 .spec_sync_cache <- new.env(parent = emptyenv())
-.spec_sync <- function(p, meta, codelists = NULL) {
+.spec_sync <- function(p, meta, codelists = NULL, dir = NULL) {
   k <- .spec_sync_cache
   if (!is.null(k$out) && identical(k$meta, meta) && identical(k$p, p) &&
-      identical(k$codelists, codelists)) return(k$out)
-  out <- .spec_sync_run(p, meta, codelists)
+      identical(k$codelists, codelists) && identical(k$dir, dir)) return(k$out)
+  out <- .spec_sync_run(p, meta, codelists, dir)
   k$out <- NULL
   k$p <- p
   k$meta <- meta
   k$codelists <- codelists
+  k$dir <- dir
   k$out <- out
   out
 }
@@ -522,8 +529,10 @@
 }
 
 # (`codelists`: the study's code lists for a planner with no spec -- the
-# study folder's, .save_yaml_spec(); a spec's are its own)
-.spec_sync_run <- function(p, meta, codelists = NULL) {
+# study folder's, .save_yaml_spec(); a spec's are its own).  `dir`: the
+# study folder a planner with no spec is saved into (its copy of its
+# series, .planner_series())
+.spec_sync_run <- function(p, meta, codelists = NULL, dir = NULL) {
   sp <- p$spec
   body <- .planner_body(p)
   m <- .spec_meta(meta)
@@ -546,7 +555,7 @@
     (identical(body, sp$base) || identical(.planner_core(body), .planner_core(sp$base)))
   # (the study's copy of its series, which the bridge starts from: the
   # planner's, with its spec -- the body has none)
-  seed <- .planner_series(p)
+  seed <- .planner_series(p, dir)
   now <- if (study_only) tryCatch(.spec_bridge_study(body, meta, style, scl, sco, seed), error = function(e) NULL)
   was <- if (!is.null(now)) tryCatch(.spec_bridge_study(sp$base, sp$meta, style, scl, sco, seed),
                                      error = function(e) NULL)
