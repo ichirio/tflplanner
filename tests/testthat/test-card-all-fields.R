@@ -226,7 +226,10 @@ for (fn in .walk_fns) local({
 # report's file written and read as the save and the reopen do
 # (tflspec::tfl_write_output(), the text save_study() writes;
 # tflspec::tfl_read_output()), its args read as the card reads them
-# (.tpl_args_of())
+# (.tpl_args_of()).  A required parameter with fewer than k values keeps its
+# first: a report gives its template's required arguments (a figure
+# template's report with none of them is a figure design's preset, which
+# tflspec writes in the old `template: args:` form and does not read back)
 .walk_tpl_saved <- function(n, entries) {
   dir <- withr::local_tempdir()
   out <- list()
@@ -234,6 +237,10 @@ for (fn in .walk_fns) local({
     args <- list()
     for (x in .tpl_shown(.tpl_params(n))) {
       vs <- Filter(function(e) identical(e$arg, x$name) && is.null(e$error), entries)
+      if (length(vs) < k && length(vs) && isTRUE(x$required)) {
+        args <- .tpl_set_arg(args, x, vs[[1L]]$value)
+        next
+      }
       if (length(vs) < k) next
       args <- .tpl_set_arg(args, x, vs[[k]]$value)
       out[[length(out) + 1L]] <- list(arg = x$name, value = vs[[k]]$value, k = k)

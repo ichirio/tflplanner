@@ -257,7 +257,8 @@ test_that("the card lists the series and shows the study's copied series with it
     session$setInputs(series_list_rows_selected = 1L)
     v <- html_of(output$series_values)
     expect_match(v, "Defaults shared by the site_v2 series' templates")
-    expect_match(v, "This study has no copy of this series yet", fixed = TRUE)
+    expect_match(v, "This study has no copy of this series: copy it into the study first (tfl_copy_templates()).",
+                 fixed = TRUE)
     # (no Save of the card's own, #753; a change here is not taken)
     expect_false(grepl("series_save", v, fixed = TRUE))
     session$setInputs(series_change = list(key = "style", n = 3))
@@ -495,7 +496,8 @@ test_that("the app's server starts the card on the open study", {
     # itself here: nothing to save)
     v <- html_of(output$series_values)
     expect_match(v, "Defaults shared by the tflspec_v1 series' templates (values:)", fixed = TRUE)
-    expect_match(v, "This study has no copy of this series yet", fixed = TRUE)
+    expect_match(v, "This study has no copy of this series: copy it into the study first (tfl_copy_templates()).",
+                 fixed = TRUE)
     expect_match(html_of(output$series_copies), "tflspec_v1/tflspec_summary", fixed = TRUE)
     # the template cards read from the open study
     expect_identical(.tpl_study_dir(), session$userData$rv$study$path)
