@@ -36,19 +36,22 @@ tfl_recopy_templates(study_dir, templates)
 source, as \code{\link[tflspec:tfl_series_dir]{tflspec::tfl_series_dir()}} does.}
 
 \item{series}{Series names (\code{"tflspec_v1"}): each is copied whole, its
-\code{series.yml} and all its templates.  \code{NULL}: none.}
+\code{series.yml}, its R files and all its templates.  \code{NULL}: none.}
 
-\item{template}{One template id, \code{"<series>/<name>"}.}
+\item{template}{One template id, \code{"<series>/<name>"} (or an R file's,
+\code{"<series>/R/<file>.R"}).}
 }
 \value{
 \code{tfl_copy_templates()} and \code{tfl_recopy_templates()}: a data
 frame, one row a file -- \code{series}, \code{template} (the copy's name; \code{NA}
-for \code{series.yml}), \code{file} (the study's copy), \code{from} (the source file),
+for \code{series.yml}; \verb{R/<file>.R} for one of the series' R files),
+\code{file} (the study's copy), \code{from} (the source file),
 \code{md5} (the copy's) and \code{status} (\code{"copied"} or \code{"present"}, already in
 the study and left as it is; \code{"recopied"}).
 
 \code{tfl_template_status()}: a data frame, one row a copied file --
-\code{series}, \code{template} (\code{NA} for \code{series.yml}), \code{file}, \code{from},
+\code{series}, \code{template} (\code{NA} for \code{series.yml}, \verb{R/<file>.R} for an R
+file), \code{file}, \code{from},
 \code{copied_at} and \code{status}: \code{"same"}, \code{"source_changed"} (the source's
 md5 differs from \code{copied.yml}), \code{"study_changed"} (the copy's md5
 differs from \code{copied.yml}), \code{"both_changed"} or \code{"source_missing"}.
@@ -71,9 +74,18 @@ functions only) where each file came from (the source folder, \code{package},
 series), when, and its md5.  It never overwrites a file the study has.
 }
 \details{
-With \code{series}, it copies each series named whole: its \code{series.yml} and
-every template in its \verb{templates/} folder, from the same source and with
-the same record as one template.  Files the study has already are kept
+A series with R functions of its own (\verb{R/} beside its \code{series.yml}, or
+\code{../R} when \code{series.yml} is in a package source's \verb{inst/}: the functions
+its templates' cards call, \code{\link[tflspec:tfl_series_read]{tflspec::tfl_series_read()}}) has them copied
+with its \code{series.yml}, each R file whole, into
+\verb{<study_dir>/spec/series/<series>/R/}, and recorded the same way (the
+key \verb{R/<file>.R}); the study's programs \code{source()} that copy.  A series
+installed as a package has no R files there: its functions are called
+from the package, and nothing is copied.
+
+With \code{series}, it copies each series named whole: its \code{series.yml}, its
+R files and every template in its \verb{templates/} folder, from the same
+source and with the same record as one template.  Files the study has already are kept
 as they are (\code{"present"}).  \code{series} and \code{templates} together copy both
 (each file once); with \code{series} and no \code{templates}, no other template is
 copied.
@@ -90,7 +102,8 @@ When a source changes, \code{tfl_template_status()} lists each copied file's
 state, \code{tfl_template_diff()} shows a copy's lines against its source,
 and \code{tfl_recopy_templates()} copies the chosen templates again (the
 study's own edits of them are replaced, with a warning; the file as it
-was is kept under \verb{spec/.backup/}).
+was is kept under \verb{spec/.backup/}).  An R file is named as they list
+it, \code{"<series>/R/<file>.R"}.
 }
 \examples{
 study <- tempfile("study")
