@@ -82,42 +82,7 @@
     if (!.names_template(o, study$dir)) return(o)
     tryCatch(tflspec::tfl_template_to_spec(o, study), error = function(e) o)
   })
-  outputs <- lapply(outputs, .page_body_above_config, study = study)
   tflspec::tfl_sheets_from_spec(study, outputs)
-}
-
-# A report's own band lines (its body, the lines by number) numbered above
-# its page configuration's `first` lines, in their order, when one of them
-# has a number of those: tflspec::tfl_sheets_from_spec() writes such a line
-# alone above the others (its body 3, 4, 5, 6 under a style of five first
-# lines came back 6, 7, 8, 9 as 6, 3, 4, 5), and the sheets' order is the
-# program's once they are written again (an import, a save).  The lines
-# and their order are the same; only their numbers move.
-.page_body_above_config <- function(o, study) {
-  pg <- o$page
-  if (!is.list(pg) || is.null(o$template)) return(o)
-  bands <- intersect(c("header", "footer", "titles", "footnotes"), names(pg))
-  if (!length(bands)) return(o)
-  cfg <- tryCatch(.tflspec_fn(".report_fold_style")(o, study)$set$page, error = function(e) NULL)
-  if (!is.list(cfg)) return(o)
-  blocks <- c("first", "last")
-  for (b in bands) {
-    x <- pg[[b]]
-    nm <- names(x)
-    if (!is.list(x) || inherits(x, "tfl_unset") || is.null(nm)) next
-    cb <- tryCatch(.tflspec_fn(".page_config_band")(cfg[[b]], b, "the page configuration"),
-                   error = function(e) NULL)
-    first <- names(cb$first %||% list())
-    body <- which(!nm %in% blocks & !is.na(suppressWarnings(as.numeric(nm))))
-    if (!length(first) || !length(body) || !any(nm[body] %in% first)) next
-    top <- max(suppressWarnings(as.numeric(first)), na.rm = TRUE)
-    body <- body[order(as.numeric(nm[body]))]
-    nm[body] <- as.character(as.integer(top + seq_along(body)))
-    names(x) <- nm
-    pg[[b]] <- x
-  }
-  o$page <- pg
-  o
 }
 
 # The planner (the sheets' view) made from a spec in memory: the sheets,
