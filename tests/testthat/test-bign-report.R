@@ -42,8 +42,9 @@ test_that("every code-SPEC report of SAMPLE-01 is written with no tflspec:: (a t
   local_home()
   suppressMessages(sample_study_copy())
   p <- open_study("SAMPLE-01")$planner
-  sp <- .code_spec(p)
-  code_ids <- Filter(function(id) is.null(.tpl_spec_name(sp$outputs[[id]])), output_ids(p))
+  # (a code-SPEC report names its kind's style, tflspec_v1/standard_table:
+  # no template report, .tpl_of() NULL -- every report names a template)
+  code_ids <- Filter(function(id) is.null(.tpl_of(p, id)), output_ids(p))
   expect_gt(length(code_ids), 10L)
   for (id in code_ids) {
     expect_false(any(grepl("tflspec::", program_code(p, id), fixed = TRUE)), info = id)

@@ -1,14 +1,28 @@
 # The template card's origin badges: tflspec's tfl_tpl_args() says where each
 # argument's value comes from; the card shows one badge per field.
 
-.badge_study <- function() {
-  skip_if_not(is.function(tryCatch(getExportedValue("tflspec", "tfl_tpl_args"), error = function(e) NULL)))
+# A study folder (study.yml `lines`) with its copy of the test series, the
+# study's default cards (`content`, YAML lines) that copy's standard_table
+# `content:` -- a study's default cards are its copy of its series, each
+# with an `id:` (tflspec#1078; spec/defaults.yml takes no `content:`)
+.badge_dir <- function(lines, content) {
   d <- tempfile("badge-study")
   dir.create(file.path(d, "spec"), recursive = TRUE)
-  writeLines(c("study_id: X", "spec_version: 2", "settings:", "  sd_missing: \"-\""),
-             file.path(d, "study.yml"))
-  writeLines(c("content:", "  defaults:", "    - plan_blanks:", "        where: between_groups"),
-             file.path(d, "spec", "defaults.yml"))
+  writeLines(lines, file.path(d, "study.yml"))
+  invisible(tfl_copy_templates(d, series = test_series))
+  f <- file.path(d, "spec", "series", test_series, "templates", "standard_table.yml")
+  y <- readLines(f, encoding = "UTF-8")
+  at <- grep("^content:", y)
+  nxt <- grep("^[A-Za-z_]+:", y)
+  end <- c(nxt[nxt > at], length(y) + 1L)[1L]
+  writeLines(c(y[seq_len(at - 1L)], "content:", content, y[seq_len(length(y))[-seq_len(end - 1L)]]), f)
+  d
+}
+
+.badge_study <- function() {
+  skip_if_not(is.function(tryCatch(getExportedValue("tflspec", "tfl_tpl_args"), error = function(e) NULL)))
+  d <- .badge_dir(c("study_id: X", "spec_version: 2", "settings:", "  sd_missing: \"-\""),
+                  c("  - id: blanks", "    plan_blanks:", "      where: between_groups"))
   tflspec::tfl_read_study_spec(d)
 }
 
@@ -40,11 +54,8 @@ test_that("demog: each of the four badges is on the right argument", {
   expect_identical(b$key, "settings.sd_missing")
   expect_identical(as.character(b$study), "-")
   # a key the old lookup misses: given in the report, the study has plan_cells.default
-  d <- tempfile("badge-cells")
-  dir.create(file.path(d, "spec"), recursive = TRUE)
-  writeLines(c("study_id: X", "spec_version: 2"), file.path(d, "study.yml"))
-  writeLines(c("content:", "  defaults:", "    - plan_cells:", "        default: \"{n} ({pct}%)\""),
-             file.path(d, "spec", "defaults.yml"))
+  d <- .badge_dir(c("study_id: X", "spec_version: 2"),
+                  c("  - id: cells", "    plan_cells:", "      default: \"{n} ({pct}%)\""))
   rows2 <- .tpl_args_rows("demog", tflspec::tfl_read_study_spec(d), "SAF")
   b2 <- .tpl_badge_of("count_cell", list(count_cell = "{n}"), rows2)
   expect_identical(b2$kind, "own")

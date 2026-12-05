@@ -310,42 +310,19 @@
 # in the file (.tpl_args_of(), whichever form it read), a new one after
 # them; the old `args:` and step sections go (their values moved up).  A
 # key named like a section that is one of the template's own parameters
-# is a value, written as one.  The old forms are still read
-# (.tpl_args_of()) until tflspec's PR-3b reads direct values for every
-# template.  A built-in template, which tflspec reads only in `args:` and
-# its `analysis:` / `content:` parts until then: a value stays in the part
-# it was in, any other (a new report's too) in the flat `args:`.  An
-# emptied part is dropped (tflspec reads `analysis: {}` as an argument).
+# is a value, written as one.  A built-in template: its arguments as
+# tflspec's tfl_output holds them, one list `args` (.tpl_spec_in()), which
+# tfl_write_output() writes directly under `template:`, beside `name:`;
+# an old part (`analysis:` / `content:`) is read into it and goes --
+# tflspec#1083 reads no part, nor `args:`, in a file.
 .tpl_write_args <- function(t, args) {
   # (the file's order kept, a new value after it)
   keep_order <- function(x, was) x[c(intersect(was, names(x)), setdiff(names(x), was))]
   if (.tpl_is_series(t$name)) {
     return(c(list(name = t$name), keep_order(as.list(args), names(.tpl_args_of(t)))))
   }
-  secs <- .tpl_step_secs(t)
-  if (!length(secs)) {
-    t$args <- if (length(args) || !is.null(t$args)) args
-    return(t)
-  }
-  old <- lapply(stats::setNames(secs, secs), function(k) t[[k]])
-  flat_old <- names(t$args %||% list())
-  out <- old
-  out[] <- list(list())
-  flat <- list()
-  for (a in names(args)) {
-    w <- if (a %in% flat_old) character() else secs[vapply(secs, function(k) a %in% names(old[[k]]), NA)]
-    if (length(w)) {
-      out[[w[[length(w)]]]][a] <- list(args[[a]])
-    } else {
-      flat[a] <- list(args[[a]])
-    }
-  }
-  for (k in secs) {
-    out[[k]] <- keep_order(out[[k]], names(old[[k]]))
-    t[[k]] <- NULL
-  }
-  t$args <- if (length(flat)) keep_order(flat, flat_old)
-  for (k in names(out)) if (length(out[[k]])) t[[k]] <- out[[k]]
+  for (k in .tpl_step_secs(t)) t[[k]] <- NULL
+  t$args <- if (length(args) || !is.null(t$args)) args
   t
 }
 

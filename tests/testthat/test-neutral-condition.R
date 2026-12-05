@@ -1,9 +1,11 @@
 # A condition in an argument that takes only R: the text it is, never a string
 # literal (tflspec reads and writes a neutral one untagged).
 
+# (a code report: it names its kind's style as its template)
 .nc_report <- function(where) {
   f <- tempfile(fileext = ".yml")
-  writeLines(c("id: T-1", "kind: table", "label: x", "content:", "- plan_filter:",
+  writeLines(c("id: T-1", "kind: table", "label: x",
+               "template:", "  name: tflspec_v1/standard_table", "content:", "- plan_filter:",
                paste0("    ", where)), f)
   f
 }

@@ -91,8 +91,13 @@ series_e2e <- function(t, kind, args, ids, in_code = character(), home, gap = NU
 
   # 2. the report, as the Add dialog adds it
   # (what tflspec warns of while the planner reads it: said in the skip)
-  o <- tflspec::tfl_output(id, kind, template = .tpl_write_args(list(name = name), args))
-  expect_identical(names(o$template), c("name", names(args)))
+  # (the planner's `template:`: each argument directly beside `name`; a
+  # tfl_output holds them as `list(name, args)`, tflspec's .tpl_spec_in(),
+  # and its file writes them directly under `template:` again, below)
+  tw <- .tpl_write_args(list(name = name), args)
+  expect_identical(names(tw), c("name", names(args)))
+  o <- tflspec::tfl_output(id, kind, template = tw)
+  expect_identical(names(o$template$args), names(args))
   p <- withCallingHandlers(.spec_add_output(p, o), warning = function(w) {
     later <<- c(later, paste0("adding the report: ", conditionMessage(w)))
     invokeRestart("muffleWarning")
@@ -101,6 +106,8 @@ series_e2e <- function(t, kind, args, ids, in_code = character(), home, gap = NU
   expect_match(txt, paste0("name: ", name), fixed = TRUE)
   # (every argument kept in the file, whatever the view holds)
   for (a in names(args)) expect_match(txt, paste0("\n +", a, ":"), info = a)
+  # (directly under `template:`, beside `name:`: no `args:` of the old form)
+  expect_false(grepl("\n +args:", txt))
   expect_identical(.tpl_of(p, id)$name, name)
   expect_identical(names(.tpl_of(p, id)$args), names(args))
 

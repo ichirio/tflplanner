@@ -8,20 +8,30 @@ yaml_sample <- function(env = parent.frame()) {
   suppressMessages(sample_study_copy(home))
 }
 
-test_that("the programs from the spec's items are the sheets' programs", {
+test_that("the programs from the spec's items are the bridged view's programs", {
   skip_on_cran()
   s <- yaml_sample()
   p <- s$planner
   expect_false(is.null(.code_spec(p)))
-  sheets <- .planner_body(p)
-  expect_null(.code_spec(sheets))
+  expect_null(attr(.code_spec(p), "bridged"))
+  # one report, one program by either path (option B): the same view taken
+  # as ahead of its spec is bridged into a temporary study with the study's
+  # copy of its series.  (A planner with no spec writes from the sheets,
+  # which hold the reports' rows only -- no study look, tflspec#1078 -- so
+  # its programs are no longer the spec's: not compared.)
+  ahead <- p
+  ahead$spec$base <- NULL
+  expect_false(is.null(attr(.code_spec(ahead), "bridged")))
   d <- as.Date("2026-01-01")
-  for (id in c("T-14-1-1", "T-14-2-1", "T-14-2-2", "L-16-2-7", "F-14-2-1")) {
-    expect_identical(program_code(p, id, date = d), program_code(sheets, id, date = d))
-  }
-  # (the study's setup's page section: the same, but the study's fields:
-  # their STUDY_* tokens are study.yml's, which a planner of sheets alone
-  # has not)
+  ids <- c("T-14-1-1", "T-14-2-1", "T-14-2-2", "L-16-2-7", "F-14-2-1")
+  # (each planner's programs together: the bridge is kept for its planner)
+  spec_code <- lapply(ids, function(id) program_code(p, id, date = d))
+  view_code <- lapply(ids, function(id) program_code(ahead, id, date = d))
+  for (k in seq_along(ids)) expect_identical(spec_code[[k]], view_code[[k]], info = ids[k])
+  # (the study's setup's page section: the study's header, its copy of its
+  # series' standard page, and the study's fields, their STUDY_* tokens
+  # study.yml's)
+  sheets <- .planner_body(p)
   ss <- function(x) {
     i <- .study_setup_inputs(x)
     code <- study_setup_code(list(study_id = "X"), date = d, study = i$study, ard = i$ard,
@@ -36,8 +46,9 @@ test_that("the programs from the spec's items are the sheets' programs", {
   # (the options() call that holds only them)
   o <- grep("^options\\($", sp)
   expect_length(o, 1L)
-  end <- o + match(")", sp[-seq_len(o)])
-  expect_identical(sp[-seq(o, end)], ss(sheets))
+  expect_true(any(startsWith(sp, "header_standard <- rtf_header(")))
+  # (a planner of the sheets alone: none of the fields)
+  expect_false(any(grepl("^    STUDY_[A-Z_]+ = ", ss(sheets))))
 })
 
 test_that("a table's program writes what only its file holds", {
@@ -83,5 +94,8 @@ test_that("a view with edits not yet in the spec is written from the spec the br
   expect_true(any(grepl("An edited footnote.", unlist(sp$text), fixed = TRUE)))
   code <- program_code(p, id)
   expect_true(any(grepl("An edited footnote.", code, fixed = TRUE)))
-  expect_identical(code, program_code(.planner_body(p), id))
+  # (the same program once the spec takes the edit in, as a save does: one
+  # report, one program by either path)
+  q <- .spec_sync(p, p$spec$meta)
+  expect_identical(code, program_code(q, id))
 })

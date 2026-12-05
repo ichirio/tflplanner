@@ -17,6 +17,14 @@ pg_planner <- function() {
   p
 }
 
+# The same reports with no study rows of the look, as a study's sheets hold
+# them (tflspec#1078: the reports' rows only; the study's look is its copy
+# of its series' standard page): a planner the bridge writes, so the Page
+# form and a study can be made from it
+pg_reports_planner <- function() {
+  with_sample_tokens(add_output(add_output(new_planner(), "T1"), "T2"))
+}
+
 test_that("a value comes from the report or Standard; the same value is no difference", {
   p <- pg_planner()
   expect_identical(page_value_from(p, "page", "paper_size", "T1"),
@@ -67,20 +75,31 @@ test_that("the tokens and the grids' inherited rows follow Standard", {
 
 test_that("titles and footnotes: the heading is the header's {OUTPUT_TITLE}, lines as the bands", {
   skip_on_cran()
-  p <- pg_planner()
-  p$sheets$header <- rbind(p$sheets$header, .normalize_sheet(data.frame(
-    output_id = NA, line = "5", center = "{OUTPUT_TITLE}"), "header"))
-  p <- set_page_token(p, "T1", "OUTPUT_TITLE", "Demographics")
+  # (the header is the study's copy of its series' standard page,
+  # tflspec#1078: the test series' prints {OUTPUT_TITLE})
+  p <- set_page_token(pg_reports_planner(), "T1", "OUTPUT_TITLE", "Demographics")
   h <- as.character(.page_form_ui(p, "T1", identity))
+  expect_match(h, "The header prints {OUTPUT_TITLE}: Demographics", fixed = TRUE)
   expect_match(h, 'data-name="OUTPUT_TITLE"', fixed = TRUE)
   expect_match(h, 'value="Demographics"', fixed = TRUE)
   # one field: the report's information, not again with the tokens
   expect_identical(lengths(regmatches(h, gregexpr("info:OUTPUT_TITLE", h, fixed = TRUE))), 1L)
   expect_false(grepl("token:OUTPUT_TITLE", h, fixed = TRUE))
   expect_match(h, '<option value="{PROGRAM}">', fixed = TRUE)
-  # a header without {OUTPUT_TITLE}: no heading
-  expect_false(grepl("Heading", as.character(.page_form_ui(pg_planner(), "T1", identity)), fixed = TRUE))
-  # a footnote of this report, over Standard's of the same number
+  # a header without {OUTPUT_TITLE}: no heading -- a study whose copy's
+  # standard page has no line that says it
+  local_home()
+  s <- new_study("PG-H", planner = pg_reports_planner())
+  pg <- .style_page_get(s$path, test_series, "standard")
+  pg$header$first <- Filter(function(l) !any(grepl("{OUTPUT_TITLE}", unlist(l), fixed = TRUE)),
+                            pg$header$first)
+  .style_page_set(s$path, test_series, "standard", pg)
+  h0 <- as.character(.page_form_ui(open_study("PG-H")$planner, "T1", identity))
+  expect_match(h0, 'data-name="OUTPUT_TITLE"', fixed = TRUE)
+  expect_false(grepl("The header prints {OUTPUT_TITLE}", h0, fixed = TRUE))
+  # a footnote of this report, over Standard's of the same number (the
+  # sheets' rows, as a view built in memory holds them)
+  p <- pg_planner()
   p$sheets$footnotes <- .normalize_sheet(data.frame(output_id = NA, line = "99",
                                                     left = "Program: {PROGRAM}"), "footnotes")
   q <- set_page_line(p, "footnotes", "T1", "1", left = "n (%) of the subjects")
@@ -107,7 +126,7 @@ test_that("a report's information: one store each, back to its default", {
 
 test_that("a token added and removed from the form; the veil only for the user's work", {
   local_home()
-  new_study("S1", planner = pg_planner())
+  new_study("S1", planner = pg_reports_planner())
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     session$setInputs(target = "T1", nav = "make", step = "page")

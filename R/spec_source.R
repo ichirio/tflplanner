@@ -650,9 +650,21 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
   }
   invisible(file.path(path, files))
 }
+# The study's copy of its series (spec/series/) put in the folder `to`, laid
+# out as a study's: what a copy of the definition files is read with there
+# -- a report's template and style are that copy (tflspec#1078), and a copy
+# brought in carries none (its files are the definition's, not the look)
+.stage_series <- function(root, to) {
+  from <- .series_copy_root(root)
+  if (!dir.exists(from)) return(invisible(FALSE))
+  dest <- file.path(to, study_layout()[["spec"]])
+  dir.create(dest, recursive = TRUE, showWarnings = FALSE)
+  invisible(isTRUE(file.copy(from, dest, recursive = TRUE, copy.date = TRUE)))
+}
+
 # The copy laid out as a study folder's files, in a temporary folder: the
 # study's own files first, the copy's over them (an import of one workbook
-# reads with the study's other files)
+# reads with the study's other files), with the study's copy of its series
 .stage_import <- function(root, path, ids) {
   stage <- tempfile("tflplanner-import")
   sp <- study_layout()[["spec"]]
@@ -662,6 +674,7 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
                showWarnings = FALSE)
     file.copy(file.path(root, f), file.path(stage, f))
   }
+  .stage_series(root, stage)
   src <- path
   if (!dir.exists(path) && grepl("[.]zip$", path, ignore.case = TRUE)) {
     src <- tempfile("tflplanner-unzip")
@@ -710,6 +723,9 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
     tmp <- tempfile("tflplanner-old")
     dir.create(file.path(tmp, sp, .fig_design_dir), recursive = TRUE)
     file.copy(file.path(stage, .study_file), file.path(tmp, .study_file))
+    # (the converter names the style of the study's series, read in the
+    # copy where it writes: the study's own, nothing written into it)
+    .stage_series(root, tmp)
     for (f in old) {
       to <- if (tolower(tools::file_ext(f)) %in% c("yml", "yaml")) {
         file.path(tmp, sp, .fig_design_dir, basename(f))
@@ -717,9 +733,12 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
       file.copy(f, to, overwrite = TRUE)
     }
     conv <- tempfile("tflplanner-conv")
+    .stage_series(root, conv)
     tflspec::tfl_convert_sheets_to_yaml(tmp, conv, overwrite = TRUE)
     unlink(file.path(stage, sp), recursive = TRUE)
-    for (f in setdiff(list.files(conv, recursive = TRUE), file.path(sp, "_not_converted.yml"))) {
+    .stage_series(root, stage)
+    cf <- setdiff(list.files(conv, recursive = TRUE), file.path(sp, "_not_converted.yml"))
+    for (f in cf[!startsWith(cf, paste0(sp, "/series/"))]) {
       dir.create(dirname(file.path(stage, f)), recursive = TRUE, showWarnings = FALSE)
       if (identical(f, .study_file) && file.exists(file.path(stage, f))) {
         # (the study's own fields stay; the definition's parts come in)
@@ -767,6 +786,9 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
   # a file of the YAML spec in its place (a folder or zip exported)
   if (identical(rel, .study_file) || grepl(paste0("(^|/)", .study_file, "$"), rel) &&
       !grepl("(^|/)spec/", rel)) return(.study_file)
+  # (a copy of a study folder's series, spec/series/<series>/: the study's
+  # look, edited in the study's own copy -- no definition file of a report)
+  if (grepl(paste0("(^|/)", sp, "/series/"), rel)) return(NA_character_)
   # (and an old figure design, spec/figures/<id>.yml, by its place: a design
   # need not have layers or a template, and one with only `content` would
   # read as spec/defaults.yml)

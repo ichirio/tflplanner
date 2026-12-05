@@ -261,10 +261,26 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 
 # The tokens each report prints now, by its id (as its program gives them:
 # a value of its own, else the study's default); none when they cannot be
-# read
+# read.  Each of the report's information tokens is given whether or not
+# the sheets' lines say it: the study's header is its copy of its series'
+# standard page, not the sheets' rows (tflspec#1078), so the sheets say
+# none of them -- a title line of each report says them (as the page form
+# reads its defaults), and .toc_info_changes() asks only for those the
+# study's lines say (.study_says()).
 .toc_printed <- function(x) {
-  sp <- tryCatch(.spec_object_last(x, c(table_sheets(), report_sheets()),
-                                   unique(c(.study_keys$table, .study_keys$report))),
+  ids <- x$outputs$output_id
+  if (length(ids)) {
+    ti <- .normalize_sheet(x$sheets$titles, "titles")
+    ln <- suppressWarnings(as.integer(ti$line))
+    at <- as.character(max(c(0L, ln), na.rm = TRUE) + 1L)
+    x$sheets$titles <- rbind(ti, .normalize_sheet(data.frame(
+      output_id = ids, line = at,
+      center = paste0("{", setdiff(names(.toc_token_items), "OUTPUT_SECTION"), "}",
+                      collapse = " "),
+      stringsAsFactors = FALSE), "titles"))
+  }
+  sp <- tryCatch(.spec_object(.with_population_tokens(x), c(table_sheets(), report_sheets()),
+                              unique(c(.study_keys$table, .study_keys$report))),
                  error = function(e) NULL)
   function(id) {
     if (is.null(sp)) return(character())
