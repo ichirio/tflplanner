@@ -37,7 +37,7 @@ test_that("a study's preview has its series' stub: a preset header naming row_la
   expect_true("Characteristic" %in% unlist(pages[[1]]$col_header))
   # the series' cells: a count and its percent
   cells <- unlist(lapply(pages[[1]]$data[-1L], as.character))
-  expect_true(any(grepl("[0-9]+ \([0-9]+\.[0-9]%\)", cells)))
+  expect_true(any(grepl("[0-9]+ [(][0-9]+[.][0-9]%[)]", cells)))
   h <- as.character(preview_html(pages))
   expect_match(h, "<table class=\"rp-pv")
   # a view ahead of its spec (an edit not saved yet): bridged, the same look
