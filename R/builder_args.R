@@ -16,7 +16,8 @@
 args_to_r <- function(fn, args) {
   args <- args[!vapply(args, inherits, NA, "tfl_unset")]
   if (!length(args)) return("")
-  if (.args_known(fn)) return(tflspec::tfl_args_to_r(fn, .args_only_r_text(fn, args)))
+  # (in the open report's scope, as .args_known() reads the schema)
+  if (.args_known(fn)) return(.in_cards_scope(tflspec::tfl_args_to_r(fn, .args_only_r_text(fn, args))))
   .args_to_r_own(fn, args)
 }
 
@@ -112,7 +113,7 @@ args_from_r <- function(fn, text) {
     stop(sprintf("The arguments cannot be read as R: %s", text), call. = FALSE)
   }
   if (.args_known(fn)) {
-    return(tryCatch(tflspec::tfl_args_from_r(fn, text), error = function(e) {
+    return(tryCatch(.in_cards_scope(tflspec::tfl_args_from_r(fn, text)), error = function(e) {
       stop(sub("^tfl_args_from_r[(][)]: ", "", conditionMessage(e)), call. = FALSE)
     }))
   }
@@ -165,7 +166,7 @@ args_from_r <- function(fn, text) {
 # schema; NULL when it has none
 .args_positional_key <- function(fn) {
   if (is.null(fn) || !requireNamespace("tflspec", quietly = TRUE)) return(NULL)
-  ent <- tryCatch(tflspec::tfl_schema(fn), error = function(e) NULL)
+  ent <- tryCatch(.in_cards_scope(tflspec::tfl_schema(fn)), error = function(e) NULL)
   d <- ent$dots
   if (!is.null(d) && identical(d$style, "positional")) d$key else NULL
 }
