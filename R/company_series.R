@@ -16,8 +16,6 @@
 # rows and copies the series into a study.  Design: s2asm/963-design.md;
 # the points marked OPEN there are each one constant or one function here.
 
-# OPEN-1: the name of the company series a home makes
-.company_series_default <- "company_v1"
 # OPEN-3: the series a company series starts as a copy of
 .company_series_base <- "tflspec_v1"
 
@@ -44,32 +42,40 @@
   setdiff(c(table_sheets(), report_sheets()), c("codelists", "tokens"))
 }
 
-# The workbook's default_<sheet> rows as those sheets with a blank
-# `output_id` (the rows tflspec's tfl_series_look_from_sheets() converts),
-# with the settings' font and font size (points) in the page row: the font
-# as `font`, the size as `font_size_half_points`, the settings winning over
-# the page row's own (as the old path's .std_font() put them in)
+# The workbook's look rows as tflspec's tfl_series_look_from_sheets() takes
+# them -- the list tfl_yaml_from_sheets() takes, the sheets under `$table`:
+# each default_<sheet> the company has (rows in it), named without the
+# prefix, its columns as the workbook has them, only its rows with a blank
+# output_id (a default sheet has none: all its rows).  The settings' font
+# and font size (points, .half_points()) go into the page row as `font` and
+# `font_size_half_points`, winning over the row's own (as the old path's
+# .std_font() put them in); a company with no page row gets one.
 .company_look_sheets <- function(std = company_standards()) {
-  out <- list()
-  for (sh in c(table_sheets(), report_sheets())) {
-    d <- std[[paste0("default_", sh)]]
-    if (is.null(d) || !nrow(d)) next
-    d$output_id <- NA_character_
-    out[[sh]] <- .normalize_sheet(d, sh)
+  tab <- list()
+  for (k in grep("^default_", names(std), value = TRUE)) {
+    d <- std[[k]]
+    if (!is.data.frame(d) || !nrow(d)) next
+    if ("output_id" %in% names(d)) {
+      d <- d[is.na(d$output_id) | !nzchar(trimws(d$output_id)), , drop = FALSE]
+      if (!nrow(d)) next
+    }
+    rownames(d) <- NULL
+    tab[[sub("^default_", "", k)]] <- d
   }
   font <- c(font = .std_setting("font", std = std),
             font_size_half_points = .half_points(.std_setting("font_size", std = std)))
   font <- font[!is.na(font)]
   if (length(font)) {
-    pg <- out$page %||% .normalize_sheet(NULL, "page")
-    if (!nrow(pg)) pg[1L, ] <- NA_character_
+    pg <- tab$page %||% std$default_page
+    if (!is.data.frame(pg)) pg <- data.frame(row.names = 1L)
+    if (!nrow(pg)) pg[1L, ] <- NA
     for (k in names(font)) {
       if (!k %in% names(pg)) pg[[k]] <- NA_character_
       pg[[k]][1L] <- font[[k]]
     }
-    out$page <- pg
+    tab$page <- pg
   }
-  out
+  list(table = tab)
 }
 
 # A sheet's rows as text, one a row ("" for none), for comparing a
@@ -138,7 +144,8 @@
 # tflspec's not_converted as one message (none: nothing said)
 .company_not_converted_say <- function(nc, name) {
   if (!is.data.frame(nc) || !nrow(nc)) return(invisible())
-  cols <- intersect(c("sheet", "row", "column", "reason", "value"), names(nc))
+  # (tflspec's shape: sheet, item, reason)
+  cols <- intersect(c("sheet", "item", "reason"), names(nc))
   if (!length(cols)) cols <- names(nc)
   lines <- apply(nc[cols], 1L, function(r) paste(paste0(cols, ": ", r), collapse = ", "))
   message("The company series ", name, " was made; not converted (", nrow(nc), "):\n  ",
@@ -151,23 +158,30 @@
 #' The company standards' look -- the workbook's `default_<sheet>` rows
 #' (header, footer, page, cells, layout, columns ...) and its font -- as a
 #' template series in the company standard folder,
-#' `<home>/standards/series/<series>/` (`series.yml` and `templates/`, as a
+#' `<home>/standards/series/<name>/` (`series.yml` and `templates/`, as a
 #' study's copy is laid out).  It starts as a copy of the series `from`;
 #' then `tflspec::tfl_series_look_from_sheets()` writes the rows into it
 #' (the page into `standard.yml`, the table cards into `standard_table.yml`),
 #' and what it could not convert is said.  A new study made from these
 #' standards copies this series ([create_study()]).
 #'
-#' A series already there is kept as it is (the company edits it); with
-#' `overwrite = TRUE` it is made again from the workbook, the one before kept
-#' as `<series>.prev`.
+#' This is a one-time migration.  The company standard's source is its
+#' folder (YAML), the workbook only a view of it: once made, the company
+#' series is the source of the company's look and is edited as a series
+#' (its `templates/` and `series.yml`), not through the workbook.  Nothing
+#' makes it again from the workbook by itself: [create_study()] and
+#' [add_standard_defaults()] use the series that is there and convert the
+#' workbook only when the company standard folder has no series yet.  A
+#' series already there is kept as it is; `overwrite = TRUE` is an explicit
+#' re-conversion from the workbook, which replaces the series' edits (the
+#' one before is kept as `<name>.prev`).
 #'
-#' @param series The company series' name (lower-case letters, digits and
-#'   `_`).
+#' @param name The company series' name (lower-case letters, digits and
+#'   `_`): the company's choice.
 #' @param from The series it starts as a copy of.
-#' @param overwrite Make it again when it is there.
+#' @param overwrite Convert the workbook again when the series is there.
 #' @param home tflplanner's home.
-#' @return Invisibly, a list: `series`, `path`, `made` (`FALSE`: it was
+#' @return Invisibly, a list: `name`, `path`, `made` (`FALSE`: it was
 #'   there and kept) and `not_converted` (tflspec's).
 #' @examples
 #' # a home in the temporary folder: used in this R session only, nothing
@@ -180,27 +194,27 @@
 #' }
 #' options(old)
 #' @export
-make_company_series <- function(series = .company_series_default, from = .company_series_base,
+make_company_series <- function(name = "company_v1", from = .company_series_base,
                                 overwrite = FALSE, home = tflplanner_home()) {
   fn <- "make_company_series()"
-  .copy_check_name(series, fn)
+  .copy_check_name(name, fn)
   .copy_check_name(from, fn)
-  if (identical(series, from)) {
+  if (identical(name, from)) {
     stop(fn, ": the company series needs a name of its own, not ", from, ".", call. = FALSE)
   }
   root <- .home_series_dir(home)
-  to <- file.path(root, series)
+  to <- file.path(root, name)
   if (file.exists(file.path(to, "series.yml")) && !isTRUE(overwrite)) {
-    return(invisible(list(series = series, path = normalizePath(to, "/"), made = FALSE,
+    return(invisible(list(name = name, path = normalizePath(to, "/"), made = FALSE,
                           not_converted = NULL)))
   }
   look <- .tflspec_export("tfl_series_look_from_sheets", "the company series")
   std <- company_standards(home)
   dir.create(root, recursive = TRUE, showWarnings = FALSE)
   # made beside it under a name no lister reads, put in place when done
-  tmp <- tempfile(paste0(".", series, "-"), root)
+  tmp <- tempfile(paste0(".", name, "-"), root)
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
-  .company_series_copy_base(from, tmp, series)
+  .company_series_copy_base(from, tmp, name)
   res <- look(.company_look_sheets(std), tmp)
   if (dir.exists(to)) {
     prev <- paste0(to, ".prev")
@@ -214,49 +228,85 @@ make_company_series <- function(series = .company_series_default, from = .compan
     stop(fn, ": the new series could not be put in place: ", to, ".", call. = FALSE)
   }
   nc <- if (is.list(res)) res$not_converted
-  .company_not_converted_say(nc, series)
-  invisible(list(series = series, path = normalizePath(to, "/"), made = TRUE,
+  .company_not_converted_say(nc, name)
+  invisible(list(name = name, path = normalizePath(to, "/"), made = TRUE,
                  not_converted = nc))
 }
 
+# The series in the company standard folder (.home_series_dir()): each
+# folder with a series.yml and a series' name (a `.prev` copy, a folder
+# being made, are none), sorted
+.company_series_found <- function(home = tflplanner_home()) {
+  root <- .home_series_dir(home)
+  if (!dir.exists(root)) return(character())
+  s <- sort(list.dirs(root, full.names = FALSE, recursive = FALSE))
+  s[grepl(.copy_name_re, s) & file.exists(file.path(root, s, "series.yml"))]
+}
+
+# The company series a study made from the company standards `std` takes:
+# the series found in the company standard folder (the source once made:
+# never converted again here, canon 12-01), else, when the workbook has a
+# look of its own, the one-time migration (make_company_series() with its
+# default name); NULL when there is none to take.  Several found: NULL with
+# attribute "several" (their names): which one is the caller's to say.
+.company_series_take <- function(std, home = tflplanner_home()) {
+  found <- .company_series_found(home)
+  if (length(found) == 1L) return(found)
+  if (length(found) > 1L) return(structure(character(), several = found))
+  if (!file.exists(.standards_file(home)) || !.company_has_look(std)) return(NULL)
+  make_company_series(home = home)$name
+}
+
 # The series a new study made from the company standards `std` copies
-# (create_study(), no planner): the company series instead of its base when
-# the home's workbook has a look of its own (made first when missing; a
-# message says it), else `series` as asked.  OPEN-6: a transition step, so
-# the company look keeps reaching a new study as the old path's rows did.
+# (create_study(), no planner): when `series` is the company series' base,
+# the company series instead (.company_series_take(); a message says it);
+# else `series` as asked.  Several series in the company standard folder:
+# a stop asking for the one (create_study(series = )).  OPEN-6: a
+# transition step, so the company look keeps reaching a new study as the
+# old path's rows did.
 .study_series_choice <- function(series, std, home = tflplanner_home()) {
-  if (!identical(series, .company_series_base) || !file.exists(.standards_file(home)) ||
-      !.company_has_look(std)) {
-    return(series)
+  if (!identical(series, .company_series_base)) return(series)
+  name <- .company_series_take(std, home)
+  several <- attr(name, "several")
+  if (length(several)) {
+    stop("The company standard folder has several series (", paste(several, collapse = ", "),
+         "): name the one the study copies, create_study(series = ).", call. = FALSE)
   }
-  made <- make_company_series(.company_series_default, .company_series_base, home = home)
-  message("The company standards have a look of their own: the study copies the company series ",
-          made$series, " (", made$path, ") instead of ", series, ".")
-  made$series
+  if (!length(name)) return(series)
+  message("The study copies the company series ", name, " (",
+          file.path(.home_series_dir(home), name), ") instead of ", series, ".")
+  name
 }
 
 # add_standard_defaults()'s look (OPEN-8): a planner of a study folder that
 # copies no series gets the company series copied in (its `series` set);
-# a study that copies one keeps it, the company series' name in attribute
-# `look` (its look is its copy; a second series is the series card's step).
-# `added` gets "series" when copied.
+# a study that copies one keeps it, the company series' name (or names) in
+# attribute `look` (its look is its copy; a second series is the series
+# card's step).  `added` gets "series" when copied.  The series is the one
+# found, else the one-time migration (.company_series_take()).
 .std_series_into_study <- function(x, home = tflplanner_home()) {
-  std <- company_standards(home)
-  if (!file.exists(.standards_file(home)) || !.company_has_look(std)) return(x)
   dir <- x$spec$study$dir
   if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !dir.exists(dir) ||
       .spec_is_view_dir(dir)) {
     return(x)
   }
   have <- .study_series_copy_of(x)$series
-  name <- .company_series_default
-  if (length(have)) {
-    if (!name %in% have) attr(x, "look") <- name
+  found <- .company_series_found(home)
+  if (length(have) || length(found) > 1L) {
+    if (any(found %in% have)) return(x)
+    look <- found
+    # (none made yet: the name the migration would give it; nothing made here)
+    if (!length(look) && file.exists(.standards_file(home)) &&
+        .company_has_look(company_standards(home))) {
+      look <- eval(formals(make_company_series)$name)
+    }
+    if (length(look)) attr(x, "look") <- look
     return(x)
   }
-  made <- make_company_series(name, .company_series_base, home = home)
-  tfl_copy_templates(dir, series = made$series, dir = .home_series_dir(home))
-  x$series <- made$series
+  name <- .company_series_take(company_standards(home), home)
+  if (!length(name)) return(x)
+  tfl_copy_templates(dir, series = name, dir = .home_series_dir(home))
+  x$series <- name
   attr(x, "added") <- c(attr(x, "added"), "series")
   x
 }

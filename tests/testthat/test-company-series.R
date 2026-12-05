@@ -21,41 +21,49 @@ cs_workbook <- function() {
   f
 }
 
-# tflspec's converter stood in for: it records what it was given and
-# adds a line to the folder's standard.yml
+# tflspec's converter stood in for, in its shape: it records what it was
+# given, adds a line to the folder's standard.yml and returns
+# list(paths, not_converted), not_converted's columns sheet, item, reason
 cs_stub <- function(env = parent.frame()) {
   got <- new.env()
   testthat::local_mocked_bindings(.tflspec_export = function(name, need) {
     function(sheets, series_dir) {
       got$sheets <- sheets
       got$dir <- series_dir
-      cat("# the look (stub)
-", file = file.path(series_dir, "templates", "standard.yml"),
-          append = TRUE)
-      list(files = character(),
-           not_converted = data.frame(sheet = "tokens", row = 1L, column = "value",
-                                      reason = "a token is the study's", value = "Company",
-                                      stringsAsFactors = FALSE))
+      f <- file.path(series_dir, "templates", "standard.yml")
+      cat("# the look (stub)", file = f, sep = "\n", append = TRUE)
+      invisible(list(paths = f,
+                     not_converted = data.frame(sheet = "tokens", item = "COMPANY",
+                                                reason = "a token is the study's",
+                                                stringsAsFactors = FALSE)))
     }
   }, .env = env)
   got
 }
 
-test_that("the look sheets are the company's default rows with no output_id, the font in the page row", {
+test_that("the look sheets are the workbook's default sheets under $table, the font in the page row", {
   std <- .builtin_standards()
   sh <- .company_look_sheets(std)
-  expect_true(all(c("header", "footer", "cells", "layout", "columns", "col_header") %in% names(sh)))
-  expect_true(all(is.na(sh$header$output_id)))
-  expect_identical(sh$header$left[sh$header$line == "1"], "{COMPANY}")
+  expect_identical(names(sh), "table")
+  tab <- sh$table
+  expect_true(all(c("header", "footer", "cells", "layout", "columns", "col_header") %in% names(tab)))
+  expect_false(any(startsWith(names(tab), "default_")))
+  # the columns as the workbook has them; a sheet with no rows left out
+  expect_identical(names(tab$header), names(std$default_header))
+  expect_identical(tab$header$left[tab$header$line == "1"], "{COMPANY}")
+  expect_null(tab$titles)
   # the draft has no font: no page row
-  expect_null(sh$page)
+  expect_null(tab$page)
   std$settings$value[std$settings$key == "font"] <- "Arial"
   std$settings$value[std$settings$key == "font_size"] <- "10.5"
-  pg <- .company_look_sheets(std)$page
+  pg <- .company_look_sheets(std)$table$page
   expect_identical(nrow(pg), 1L)
   expect_identical(pg$font, "Arial")
   expect_identical(pg$font_size_half_points, "21")
-  expect_true(is.na(pg$output_id))
+  # a sheet with output_id: only its rows with a blank one
+  std$default_footnotes <- data.frame(output_id = c(NA, "T-1"), line = c("1", "1"),
+                                      left = c("all", "one"), stringsAsFactors = FALSE)
+  expect_identical(.company_look_sheets(std)$table$footnotes$left, "all")
 })
 
 test_that("a look of its own is a look row or a font other than the built-in draft's", {
@@ -101,10 +109,10 @@ test_that("make_company_series() copies the base into the home's series folder a
   home <- local_home()
   suppressMessages(setup_tflplanner(standards = cs_workbook()))
   got <- cs_stub()
-  expect_error(make_company_series("tflspec_v1"), "name of its own")
-  expect_message(r <- make_company_series(), "not converted \\(1\\)")
+  expect_error(make_company_series(name = "tflspec_v1"), "name of its own")
+  expect_message(r <- make_company_series(), "not converted \\(1\\).*item: COMPANY")
   expect_true(r$made)
-  expect_identical(r$series, "company_v1")
+  expect_identical(r$name, "company_v1")
   to <- file.path(.home_series_dir(home), "company_v1")
   expect_identical(normalizePath(r$path, "/"), normalizePath(to, "/"))
   y <- yaml::read_yaml(file.path(to, "series.yml"))
@@ -116,20 +124,23 @@ test_that("make_company_series() copies the base into the home's series folder a
   expect_true(any(grepl("the look (stub)", readLines(file.path(to, "templates", "standard.yml")),
                         fixed = TRUE)))
   # tflspec was given the company's rows, in a folder that is now the series
-  expect_identical(got$sheets$header$left[got$sheets$header$line == "1"], "Fictional Pharma Co.")
-  expect_identical(got$sheets$page$font, "Arial")
-  expect_identical(got$sheets$page$font_size_half_points, "20")
+  tab <- got$sheets$table
+  expect_identical(tab$header$left[tab$header$line == "1"], "Fictional Pharma Co.")
+  expect_identical(tab$page$font, "Arial")
+  expect_identical(tab$page$font_size_half_points, "20")
   expect_false(dir.exists(got$dir))
   expect_identical(nrow(r$not_converted), 1L)
   # tflspec finds it in the company's folder
   expect_identical(normalizePath(tflspec::tfl_series_dir("company_v1", dir = .home_series_dir(home)), "/"),
                    normalizePath(to, "/"))
-  # made once: the company's edits are kept
+  # a one-time migration: the series is the source after it, its edits kept
   cat("# the company's edit\n", file = file.path(to, "templates", "standard.yml"), append = TRUE)
+  got$sheets <- NULL
   again <- make_company_series()
   expect_false(again$made)
+  expect_null(got$sheets)
   expect_true(any(grepl("the company's edit", readLines(file.path(to, "templates", "standard.yml")))))
-  # made again from the workbook: the one before kept aside, read by no lister
+  # converted again only when asked: the one before kept aside, read by no lister
   suppressMessages(make_company_series(overwrite = TRUE))
   expect_false(any(grepl("the company's edit", readLines(file.path(to, "templates", "standard.yml")))))
   expect_true(file.exists(file.path(paste0(to, ".prev"), "templates", "standard.yml")))
@@ -157,6 +168,10 @@ test_that("a study made from standards with a look copies the company series, an
   expect_true(any(grepl("the look (stub)", fixed = TRUE,
                         readLines(file.path(root, "company_v1", "templates", "standard.yml")))))
   expect_identical(.planner_series(s$planner)$series, "company_v1")
+  # the series is there: the next study copies it, the workbook not converted again
+  got <- cs_stub()
+  expect_message(new_study("CS-1B"), "company series company_v1")
+  expect_null(got$sheets)
   # a series other than the base, or a study made from a planner: as asked
   expect_identical(.study_series_choice("other_v1", company_standards(home), home), "other_v1")
   s2 <- suppressMessages(new_study("CS-2", planner = add_output(new_planner(), "T-1")))
@@ -193,4 +208,25 @@ test_that("tflspec's converter writes the company's look into the company series
   expect_match(tab, "{p:.0f%}", fixed = TRUE)
   expect_identical(tflspec::tfl_series_read("company_v1", dir = .home_series_dir(home))$name,
                    "company_v1")
+})
+
+test_that("a company series of the company's own name is the one a study copies; several stop", {
+  home <- local_home()
+  suppressMessages(setup_tflplanner(standards = cs_workbook()))
+  got <- cs_stub()
+  r <- suppressMessages(make_company_series(name = "acme_tpl_v2"))
+  expect_identical(r$name, "acme_tpl_v2")
+  expect_identical(yaml::read_yaml(file.path(r$path, "series.yml"))$name, "acme_tpl_v2")
+  expect_identical(.company_series_found(home), "acme_tpl_v2")
+  # found, not converted again, and no series of the default name made
+  got$sheets <- NULL
+  expect_identical(suppressMessages(.study_series_choice("tflspec_v1", company_standards(home), home)),
+                   "acme_tpl_v2")
+  expect_null(got$sheets)
+  expect_false(dir.exists(file.path(.home_series_dir(home), "company_v1")))
+  # a second series in the company standard folder: the study's is named
+  suppressMessages(make_company_series(name = "acme_jp_v1"))
+  expect_error(.study_series_choice("tflspec_v1", company_standards(home), home),
+               "several series (acme_jp_v1, acme_tpl_v2)", fixed = TRUE)
+  expect_identical(.study_series_choice("acme_jp_v1", company_standards(home), home), "acme_jp_v1")
 })

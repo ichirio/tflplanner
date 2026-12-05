@@ -5,31 +5,31 @@
 \title{Make the company series from the company standards}
 \usage{
 make_company_series(
-  series = .company_series_default,
+  name = "company_v1",
   from = .company_series_base,
   overwrite = FALSE,
   home = tflplanner_home()
 )
 }
 \arguments{
-\item{series}{The company series' name (lower-case letters, digits and
-\verb{_}).}
+\item{name}{The company series' name (lower-case letters, digits and
+\verb{_}): the company's choice.}
 
 \item{from}{The series it starts as a copy of.}
 
-\item{overwrite}{Make it again when it is there.}
+\item{overwrite}{Convert the workbook again when the series is there.}
 
 \item{home}{tflplanner's home.}
 }
 \value{
-Invisibly, a list: \code{series}, \code{path}, \code{made} (\code{FALSE}: it was
+Invisibly, a list: \code{name}, \code{path}, \code{made} (\code{FALSE}: it was
 there and kept) and \code{not_converted} (tflspec's).
 }
 \description{
 The company standards' look -- the workbook's \verb{default_<sheet>} rows
 (header, footer, page, cells, layout, columns ...) and its font -- as a
 template series in the company standard folder,
-\verb{<home>/standards/series/<series>/} (\code{series.yml} and \verb{templates/}, as a
+\verb{<home>/standards/series/<name>/} (\code{series.yml} and \verb{templates/}, as a
 study's copy is laid out).  It starts as a copy of the series \code{from};
 then \code{tflspec::tfl_series_look_from_sheets()} writes the rows into it
 (the page into \code{standard.yml}, the table cards into \code{standard_table.yml}),
@@ -37,9 +37,16 @@ and what it could not convert is said.  A new study made from these
 standards copies this series (\code{\link[=create_study]{create_study()}}).
 }
 \details{
-A series already there is kept as it is (the company edits it); with
-\code{overwrite = TRUE} it is made again from the workbook, the one before kept
-as \verb{<series>.prev}.
+This is a one-time migration.  The company standard's source is its
+folder (YAML), the workbook only a view of it: once made, the company
+series is the source of the company's look and is edited as a series
+(its \verb{templates/} and \code{series.yml}), not through the workbook.  Nothing
+makes it again from the workbook by itself: \code{\link[=create_study]{create_study()}} and
+\code{\link[=add_standard_defaults]{add_standard_defaults()}} use the series that is there and convert the
+workbook only when the company standard folder has no series yet.  A
+series already there is kept as it is; \code{overwrite = TRUE} is an explicit
+re-conversion from the workbook, which replaces the series' edits (the
+one before is kept as \verb{<name>.prev}).
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing
