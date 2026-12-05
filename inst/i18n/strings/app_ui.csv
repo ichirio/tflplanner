@@ -53,7 +53,7 @@
 "The table as it will print","印刷される Table"
 "The listing's row of the definition (listings); its columns are the grid on the left.","この Listing の定義の行（listings）。列は左の表で決めます。"
 "Editing the sheet","シートの編集"
-"This report's page","この帳票のページ"
+"The page","ページ"
 "Your own ARD functions: the company's (every study) and this study's (programs/ard/functions/; it wins over the company's). They are R files, edited outside the app; try one after a change.","独自の ARD 関数：会社の関数（すべての試験）と、この試験の関数（programs/ard/functions/。会社の関数より優先）。R のファイルで、アプリの外（RStudio など）で直します。直したら試してください。"
 "An ARD made elsewhere (a CRO, another program), kept in input/ard/: making the ARD never overwrites it. A report uses it when its report row says so.","ほかで作った ARD（CRO、ほかのプログラム）を input/ard/ に置きます。ARD を作っても上書きされません。帳票の report の行で指定すると、その帳票がこの ARD を使います。"
 "Preview (on this report's ARD) puts one report into the working study ARD and keeps no log; the official run, with its logs, is on the Runs tab.","プレビュー（この帳票の ARD）は、1 帳票を作業用の試験 ARD に入れ、ログは残しません。ログを残す正式実行は「実行」タブです。"
