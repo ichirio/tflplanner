@@ -12,7 +12,7 @@ pv_ard <- function() {
   cards::ard_stack(
     cards::ADSL, .by = TRT01A,
     cards::ard_continuous(variables = AGE),
-    cards::ard_categorical(variables = SEX),
+    cards::ard_categorical(variables = c(SEX, RACE)),
     .total_n = TRUE)
 }
 
@@ -31,13 +31,13 @@ test_that("a study's preview has its series' stub: a preset header naming row_la
   expect_s3_class(pages[[1]], "rtftable")
   # the series' stub, plan_stub(name = row_label)
   expect_identical(names(pages[[1]]$data)[1L], "row_label")
-  # its blanks between the groups
+  # its blanks between the groups (SEX, RACE)
   expect_gt(length(attr(pages[[1]]$data, "rtf_blank_rows") %||% pages[[1]]$blank_rows), 0L)
   # the preset's lines
   expect_true("Characteristic" %in% unlist(pages[[1]]$col_header))
-  # the series' cells: a count and its percent
+  # the series' cells: a count and its percent, {n} ({p:.1f%})
   cells <- unlist(lapply(pages[[1]]$data[-1L], as.character))
-  expect_true(any(grepl("[0-9]+ [(][0-9]+[.][0-9]%[)]", cells)))
+  expect_true(any(grepl("^[0-9]+ [(][0-9]+[.][0-9][)]$", cells)))
   h <- as.character(preview_html(pages))
   expect_match(h, "<table class=\"rp-pv")
   # a view ahead of its spec (an edit not saved yet): bridged, the same look
