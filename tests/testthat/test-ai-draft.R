@@ -81,15 +81,14 @@ ai_draft_confirm <- function(path, id) {
   tflspec::tfl_write_output(o, f)
   invisible(f)
 }
-# a draft with no `page: titles`, as the agent writes it for a study whose
-# header prints the report's label, title and population (the study's copy
-# of tflspec_v1's standard page): its titles would print them twice, a
-# WARNING of the check (tflspec#518)
-ai_draft_no_titles <- function(path, id) {
+# a draft with no `page:`, as the agent writes it (the AI never writes the
+# page, tflspec#1082): the study's copy of tflspec_v1's standard page prints
+# the report's label, title and population, and titles of its own would
+# print them twice, a WARNING of the check (tflspec#518)
+ai_draft_no_page <- function(path, id) {
   f <- file.path(path, "ai", "spec", "outputs", paste0(id, ".yml"))
   o <- tflspec::tfl_read_output(f)
-  o$page$titles <- NULL
-  if (!length(o$page)) o$page <- NULL
+  o$page <- NULL
   tflspec::tfl_write_output(o, f)
   invisible(f)
 }
@@ -258,9 +257,9 @@ test_that("steps 2 to 4: the list and its drafts, Check, the levels and what is 
     # the agent writes the drafts (ae-1's, one of them with a place to confirm)
     ai_drafts_of(path, "ae-1")
     ai_draft_confirm(path, "T-14-3-1")
-    # (for this study's header, no titles of their own: drafts the check
-    # finds nothing in, OK)
-    for (oid in c("T-14-3-1", "T-14-3-5")) ai_draft_no_titles(path, oid)
+    # (no page of their own, as the agent writes them: drafts the checks
+    # find nothing in, OK)
+    for (oid in c("T-14-3-1", "T-14-3-5")) ai_draft_no_page(path, oid)
     session$setInputs(`ai-reread` = 1)
     expect_identical(ai$requests()$drafts[ai$requests()$request == "ae-1"], 2L)
     expect_match(output$`ai-requests`, "2 / 2", fixed = TRUE)
