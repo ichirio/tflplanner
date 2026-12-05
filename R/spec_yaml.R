@@ -304,9 +304,15 @@
     # (the study's code lists, which a report's `list` cell names: the
     # spec's, else the folder's -- a study read from its state has no spec yet)
     st <- if (!is.null(s$planner$spec)) s$planner$spec$study else .study_spec_read(s$path)
+    # (written beside the study's copy of its series, as the bridge writes:
+    # a report's template and style are that copy, tflspec#1078.  A study
+    # read from its state has no spec yet: its folder's copy)
+    pp <- s$planner
+    if (is.null(pp$spec)) pp$spec <- list(study = list(dir = s$path))
+    sr <- .bridge_seed(pp, tmp, .planner_series(pp))
     tflspec::tfl_yaml_from_sheets(.planner_sheets(s$planner, s$meta, codelists = st$codelists %||% list(),
                                                   company = st$options$tokens),
-                                  tmp, overwrite = TRUE)
+                                  tmp, overwrite = TRUE, series = sr$series)
     .study_spec_keys(.planner_from_yaml(tmp))
   }, error = function(e) NULL)
   if (!is.null(p)) {
