@@ -107,7 +107,9 @@ arg_more <- function(id, fn, used = character(), schema = NULL, lang = "en",
 # columns, step, tier, required, default, default_kind; .schema_with_defs())
 .schema_of <- function(fn) {
   if (is.null(fn) || !requireNamespace("tflspec", quietly = TRUE)) return(NULL)
-  ent <- tryCatch(tflspec::tfl_schema(fn), error = function(e) NULL)
+  # (in the open report's scope: a function of its template's series has
+  # its entry there, tflspec#1096)
+  ent <- tryCatch(.in_cards_scope(tflspec::tfl_schema(fn)), error = function(e) NULL)
   if (is.null(ent) || !is.character(fn) || length(fn) != 1L) return(ent)
   .schema_with_defs(ent, .arg_defs(fn = fn))
 }
@@ -115,7 +117,7 @@ arg_more <- function(id, fn, used = character(), schema = NULL, lang = "en",
 # an argument's help text, NULL for none
 .schema_help <- function(fn, arg) {
   if (!requireNamespace("tflspec", quietly = TRUE)) return(NULL)
-  h <- tryCatch(tflspec::tfl_schema_help(fn, arg), error = function(e) NA_character_)
+  h <- tryCatch(.in_cards_scope(tflspec::tfl_schema_help(fn, arg)), error = function(e) NA_character_)
   if (is.null(h) || length(h) != 1L || is.na(h) || !nzchar(h)) NULL else h
 }
 
