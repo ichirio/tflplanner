@@ -94,7 +94,7 @@ as they are (\code{"present"}).  \code{series} and \code{templates} together cop
 copied.
 
 The study changes a template by editing its copy, and a series's values
-in its copy's \verb{values:} (\code{\link[tflspec:tfl_series_values_set]{tfl_series_values_set()}}).  A report SPEC
+in its copy's \verb{values:} (\code{\link[=tfl_series_values_set]{tfl_series_values_set()}}).  A report SPEC
 names a template as \code{template: name: tflspec_v1/tflspec_summary}; a
 report that names a template the study has not copied stops (in
 tflspec), with the call that copies it.  With \code{as}, a template is copied
@@ -130,6 +130,6 @@ suppressWarnings(tfl_recopy_templates(study, "tflspec_v1/tflspec_summary"))$stat
 unlink(study, recursive = TRUE)
 }
 \seealso{
-\code{\link[tflspec:tfl_series_values_set]{tfl_series_values_set()}}, \code{\link[tflspec:tfl_template_resolve]{tflspec::tfl_template_resolve()}},
+\code{\link[=tfl_series_values_set]{tfl_series_values_set()}}, \code{\link[tflspec:tfl_template_resolve]{tflspec::tfl_template_resolve()}},
 \code{\link[tflspec:tfl_series_list]{tflspec::tfl_series_list()}}
 }

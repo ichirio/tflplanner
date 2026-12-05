@@ -292,7 +292,7 @@ test_that("an old study_setup.R that cannot be split is kept as it was, and says
   code <- setup_code_of(s$planner)
   # (after the folders' names it reads, as study_setup.R sets them)
   paths <- new.env()
-  eval(parse(text = grep("^path_[a-z_]+ *<- "[^"]*"$", code, value = TRUE)), envir = paths)
+  eval(parse(text = grep('^path_[a-z_]+ *<- "[^"]*"$', code, value = TRUE)), envir = paths)
   rec <- withr::with_dir(s$path, eval(parse(text = sub("^  setup <- ", "",
     grep("^  setup <- ", code, value = TRUE))), envir = paths))
   expect_identical(rec, .report_setup_hash(s$path))

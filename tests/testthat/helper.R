@@ -135,7 +135,7 @@ setup_code_of <- function(p, meta = list(study_id = "X")) {
 # study_setup.R sets them above it
 record_report_code <- function(code) {
   i <- grep("^record_report <- function", code)
-  c(grep("^path_[a-z_]+ *<- "[^"]*"$", code, value = TRUE),
+  c(grep('^path_[a-z_]+ *<- "[^"]*"$', code, value = TRUE),
     code[i:(i - 1L + match("}", code[i:length(code)]))])
 }
 
