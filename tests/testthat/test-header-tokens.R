@@ -48,7 +48,12 @@ test_that("a new study's setup holds its header and tokens once; a report's prog
   # tflspec#1078: a study made, with its folder and its copy -- a planner
   # with no spec writes its programs from the sheets, which hold no look)
   local_home()
-  st <- new_study("ABC-1")
+  # (the test series' header says {COMPANY} and {STATUS}, which the test
+  # home's standards give no value: the sample's, as study tokens)
+  p <- .standard_planner("ABC-1")
+  tk <- yaml::read_yaml(sample_tokens_file())$tokens
+  for (k in names(tk)) p <- set_study_token(p, k, tk[[k]])
+  st <- new_study("ABC-1", planner = p)
   x <- add_output(st$planner, "T-14-1-1", type = "table")
   expect_true(.uses_page_setup(x))
   set <- paste(setup_code_of(x), collapse = "\n")
