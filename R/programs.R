@@ -648,8 +648,17 @@ program_code <- function(x, output_id, date = Sys.Date()) {
   if (!is.null(.code_spec_cache$key) && identical(.code_spec_cache$key, x)) {
     return(.code_spec_cache$spec)
   }
-  ahead <- is.null(x$spec$base) || !identical(.planner_body(x), x$spec$base)
-  spec <- if (ahead) .code_spec_bridged(x) else x$spec
+  body <- .planner_body(x)
+  ahead <- is.null(x$spec$base) || !identical(body, x$spec$base)
+  # (a view ahead by the study's own settings alone -- the ADaM levels, the
+  # treatment variable: .planner_core(), #738 -- is the spec as a save takes
+  # it in, study.yml alone: no report bridged again)
+  own <- ahead && !is.null(x$spec$base) &&
+    identical(.planner_core(body), .planner_core(x$spec$base))
+  spec <- if (!ahead) x$spec else {
+    s <- if (own) tryCatch(.spec_now(x), error = function(e) NULL)
+    if (inherits(s$study, "tfl_study_spec")) s else .code_spec_bridged(x)
+  }
   # (the study's page text as its sheets' cells mean it)
   if (!is.null(spec)) spec$study <- .study_page_text(spec$study)
   was <- .code_spec_cache$dir
