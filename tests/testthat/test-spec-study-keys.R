@@ -100,18 +100,21 @@ test_that("saving study.yml keeps every key the writer does not write, a setting
   k <- .keep_study_yml_keys(new, old)
   # the unknown settings: key at the end of the new settings:, the unknown
   # blocks at the end in their old order, each with its comment lines; the
-  # writer's own keys (title, rounding, style, output_path, keys, tokens,
-  # updated) as the writer has them, the ones it left out not back
-  expect_identical(k$lines, c(new[1:5], "  # my own", "  my_key:", "  - a", "  - b", new[6:8],
+  # writer's own keys (title, rounding, output_path, keys, tokens, updated)
+  # as the writer has them, the ones it left out not back.  settings.style
+  # is no key the writer writes (PR-3b: a study has no page configuration
+  # of its own): kept as written, for the read to say it
+  expect_identical(k$lines, c(new[1:5], "  style: mine", "  # my own", "  my_key:", "  - a", "  - b",
+                              new[6:8],
                               "# by hand", "formats:", "  pct: '%.1f'",
                               "# The AI kit", "ai:", "  language: Japanese", "texts:", "  a: b"))
-  expect_identical(k$kept, list(top = c("formats", "ai", "texts"), settings = "my_key"))
+  expect_identical(k$kept, list(top = c("formats", "ai", "texts"), settings = c("style", "my_key")))
   # the values read: the kept ones as the old file has them
   mine <- list(study_id = "X", settings = list(rounding = "r"))
   was <- list(study_id = "X", title = "Old", settings = list(rounding = "sas", style = "mine", my_key = c("a", "b")),
               formats = list(pct = "%.1f"), ai = list(language = "Japanese"))
   expect_identical(.keep_study_yml_values(mine, was, k$kept),
-                   list(study_id = "X", settings = list(rounding = "r", my_key = c("a", "b")),
+                   list(study_id = "X", settings = list(rounding = "r", style = "mine", my_key = c("a", "b")),
                         formats = list(pct = "%.1f"), ai = list(language = "Japanese")))
   # a key the new text has: the new one, once
   k2 <- .keep_study_yml_keys(c(new, "ai:", "  language: English"), old)

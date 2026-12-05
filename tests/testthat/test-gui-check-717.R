@@ -18,9 +18,10 @@ gc717_study <- function(home, id, args) {
     saveRDS(getExportedValue("tflspec", x), file.path(d, "adam", paste0(x, ".rds")))
   }
   invisible(tflspec::tfl_ai_study_init(d, adam = "adam", study_id = id))
-  s <- suppressMessages(open_study(d, home = home))
-  # (the study's copy of the whole series, as create_study() makes one)
+  # (the study's copy of the whole series, as create_study() makes one:
+  # before it is opened, which reads it)
   invisible(tfl_copy_templates(d, series = test_series))
+  s <- suppressMessages(open_study(d, home = home))
   o <- tflspec::tfl_output("T-717-1", "table", template = list(name = "tflspec_v1/tflspec_summary", args = args))
   s$planner <- suppressWarnings(.spec_add_output(s$planner, o))
   suppressMessages(save_study(s))

@@ -3,7 +3,7 @@
 "What do these mean?","それぞれの意味"
 "A report","各帳票"
 "its own rows. Where it has none, it uses the study defaults.","その帳票専用の行。専用の行が無い項目は、試験標準が使われます。"
-"rows whose output_id is blank. They apply to every report that has no row of its own for the same thing: the page header, the run-information footer, the usual cell template, ...","output_id が空欄の行。同じ項目について専用の行を持たない全帳票に効きます（ページヘッダー、実行情報のフッター、共通のセルテンプレートなど）。"
+"rows whose output_id is blank: only the study's tokens, the statistics' decimals and the report files' settings. The study's look (the page header, the run-information footer, the usual cell template ...) is its copy of its series: change it in step 4 page.","output_id が空欄の行。試験の差し込み記号、統計量の小数桁数、帳票ファイルの設定だけを持ちます。試験の見た目（ページヘッダー、実行情報のフッター、共通のセルテンプレートなど）は試験のシリーズのコピー（テンプレート）が持ちます。4 page で変えてください。"
 "ALL","ALL"
 "every row of every report and the defaults at once, with output_id shown: for bulk edits and pasting from Excel.","全帳票とデフォルトの行をまとめて表示（output_id 列あり）。一括編集や Excel からの貼り付け用。"
 "Register a folder","既存フォルダを登録"

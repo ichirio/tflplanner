@@ -27,7 +27,9 @@ test_that("the files go out as a folder or a zip, with a flat workbook", {
   s <- imp_study()
   out <- file.path(home, "copy")
   export_spec_files("IM-1", out)
-  want <- c(.spec_files_yaml(s$path), .flat_xlsx)
+  # (the study's copy of its series too: its look, tflspec#1078)
+  want <- c(.spec_files_yaml(s$path), .series_copy_files(s$path), .flat_xlsx)
+  expect_true(any(startsWith(want, "spec/series/")))
   expect_setequal(list.files(out, recursive = TRUE), want)
   z <- file.path(home, "copy.zip")
   export_spec_files("IM-1", z)
@@ -160,4 +162,88 @@ test_that("a figure design's R that does not read stops the import at its field"
   p <- pv$problems[pv$problems$file == "spec/outputs/F-1.yml", ]
   expect_true(any(grepl("code", p$column)))
   expect_true(any(grepl("R cannot read it", p$message)))
+})
+
+test_that("the sample study takes in a title edited in its exported zip, as the app imports it", {
+  skip_on_cran()
+  skip_if_quick()
+  home <- local_home()
+  s <- suppressMessages(sample_study_copy())
+  # (the app sets no tflplanner.series: a study read from its state has
+  # only its folder's copy of its series to say it -- the save of the
+  # import stopped with "The planner's study has no series")
+  withr::local_options(tflplanner.series = NULL)
+  z <- file.path(home, "copy.zip")
+  export_spec_files("SAMPLE-01", z)
+  g <- file.path(home, "copy")
+  utils::unzip(z, exdir = g)
+  expect_true(file.exists(file.path(g, "spec", "series", "tflspec_v1", "series.yml")))
+  edit_output(file.path(g, "spec", "outputs", "T-14-1-1.yml"), function(o) {
+    o$page$titles[["1"]]$center <- "Edited title"
+    o
+  })
+  # (the YAML files, not the flat workbook: it is taken only when edited after them)
+  unlink(file.path(g, .flat_xlsx))
+  z2 <- file.path(home, "edited.zip")
+  zip::zip(normalizePath(z2, "/", mustWork = FALSE), list.files(g, recursive = TRUE), root = g)
+  pv <- preview_spec_import("SAMPLE-01", z2)
+  expect_true(pv$ok)
+  expect_true("sheet:titles" %in% pv$parts)
+  # (the same study's copy of its series: no part of its own)
+  expect_false(.series_part %in% pv$parts)
+  r <- import_spec_files("SAMPLE-01", z2)
+  expect_true(dir.exists(r$backup))
+  o <- suppressMessages(open_study("SAMPLE-01"))
+  expect_identical(o$spec$status, "same")
+  expect_true("Edited title" %in% sheet_rows(o$planner, "titles", "T-14-1-1")$center)
+  saved <- tflspec::tfl_read_output(file.path(s$path, "spec", "outputs", "T-14-1-1.yml"))
+  expect_true("Edited title" %in% unlist(lapply(saved$page$titles, `[[`, "center")))
+})
+
+test_that("a copy's series is a part of its own: taken whole, kept in the backup", {
+  skip_on_cran()
+  home <- local_home()
+  s <- imp_study()
+  out <- file.path(home, "copy")
+  export_spec_files("IM-1", out)
+  std <- file.path("spec", "series", "tflspec_v1", "series.yml")
+  expect_true(file.exists(file.path(out, std)))
+  was <- readLines(file.path(s$path, std))
+  cat("# the copy's look\n", file = file.path(out, std), append = TRUE)
+  unlink(file.path(out, .flat_xlsx))
+  pv <- preview_spec_import("IM-1", out)
+  expect_true(pv$ok)
+  expect_identical(pv$parts, .series_part)
+  expect_match(pv$summary, "tflspec_v1 \u2192 tflspec_v1 (1 file differs)", fixed = TRUE)
+  # not checked: the study's copy stays
+  import_spec_files("IM-1", out, parts = "sheet:titles")
+  expect_identical(readLines(file.path(s$path, std)), was)
+  # checked: the copy's, the study's kept in the backup
+  r <- import_spec_files("IM-1", out)
+  expect_identical(r$spec$parts, .series_part)
+  expect_identical(utils::tail(readLines(file.path(s$path, std)), 1L), "# the copy's look")
+  expect_identical(readLines(file.path(r$backup, std)), was)
+  expect_identical(preview_spec_import("IM-1", out)$parts, character())
+})
+
+test_that("an import whose save stops leaves the study and no backup", {
+  skip_on_cran()
+  home <- local_home()
+  s <- imp_study()
+  out <- file.path(home, "copy")
+  export_spec_files("IM-1", out)
+  std <- file.path("spec", "series", "tflspec_v1", "series.yml")
+  was <- readLines(file.path(s$path, std))
+  cat("# the copy's look\n", file = file.path(out, std), append = TRUE)
+  unlink(file.path(out, .flat_xlsx))
+  edit_output(file.path(out, "spec", "outputs", "T-1.yml"), function(o) {
+    o$page$titles[["1"]]$center <- "New title"
+    o
+  })
+  with_mocked_bindings(
+    expect_error(import_spec_files("IM-1", out), "the save stopped"),
+    save_study = function(...) stop("the save stopped"))
+  expect_false(dir.exists(file.path(s$path, "spec", ".backup")))
+  expect_identical(readLines(file.path(s$path, std)), was)
+  expect_identical(sheet_rows(open_study("IM-1")$planner, "titles", "T-1")$center, "Old title")
 })

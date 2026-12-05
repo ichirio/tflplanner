@@ -1,0 +1,273 @@
+# tflspec_v1/templates/km_1.yml
+# KM curves as a code SPEC figure (canon: KM is a template of code-SPEC
+# cards; plan 17.1).  The data are the figure's steps (the fit a named
+# step, survfit2()) and the content is ggsurvfit's cards, one `+` chain --
+# no figure content function (no `figure:` key).  The look is the study's
+# figure style (theme_tfl(), scale_colour_tfl()); the stroke of the marks, the band's alpha, the 0-1 range and the 0.2 breaks of the y axis
+# are fixed on the cards (a report adds a card or replaces one by its id).
+# The analysis set is the data's (`population:`, A2), the argument
+# `population`: the program makes its subjects and joins the records to
+# them; no step keeps it.  The parameter is the argument `param`, default OS
+# (an ADaM value keeps its default, canon 11-09): the data are steps, which a
+# report's data rows do not reach.  The parts that come and go (the band,
+# the censor marks, the median line, the number at risk, the linetypes, the
+# colours) are cards whose argument is a derived value that is nothing when
+# the part is off: the card drops with it.
+name: km_1
+label: KM curves
+extends: standard_figure
+params:
+  param:
+    type: string
+    input: pick
+    choices: levels(PARAMCD)
+    default: OS
+    unset: stop
+    step: data
+    tier: usual
+    description: The parameter (PARAMCD) whose time to event is drawn.
+  by:
+    type: column
+    input: pick
+    choices: vars(ADTTE)
+    required: true
+    step: data
+    tier: required
+    description: The group variable; one curve a group.
+  population:
+    type: string
+    input: pick
+    choices: populations
+    default: !series population_efficacy
+    step: data
+    tier: usual
+    description: The analysis set whose subjects' records the figure draws (data.yml's populations).
+  time_unit:
+    type: enum[days|weeks|months|years]
+    input: pick
+    choices: fixed
+    default: !series time_unit
+    step: data
+    tier: usual
+    description: The unit the analysis and the axis use; the time is converted from its unit, AVALU, to it (tte_time()).
+  where:
+    type: r
+    input: condition
+    choices: vars(ADTTE)
+    step: data
+    tier: other
+    description: Another condition on the records, besides the parameter (an evaluator, a flag ...), as R.
+  time:
+    type: column
+    input: pick
+    choices: vars(ADTTE)
+    default: !series time
+    step: analysis
+    tier: other
+    description: The time variable.
+  censor:
+    type: column
+    input: pick
+    choices: vars(ADTTE)
+    default: !series censor
+    step: analysis
+    tier: other
+    description: The censoring variable (0 is the event, any other value a censoring).
+  conf_level:
+    type: number
+    input: text
+    default: !series conf_level
+    step: analysis
+    tier: other
+    description: The level of the confidence interval of the curves (0.95 is 95%).
+  conf_type:
+    type: enum[log|log-log|plain|logit|arcsin]
+    input: pick
+    choices: fixed
+    step: analysis
+    tier: other
+    description: "The interval's transformation (survfit2(conf.type = )); not given: the KM method's default in the study's ARD methods (log-log in the sample standard)."
+  y_type:
+    type: enum[survival|risk]
+    input: pick
+    choices: fixed
+    default: survival
+    step: content
+    tier: usual
+    description: The y axis, survival S(t) or the cumulative 1 - S(t) (ggsurvfit's type).
+  colours:
+    type: map<string,colour>
+    input: table
+    step: content
+    tier: other
+    description: The colour of each group, by its name. None - the study's palette (scale_colour_tfl) in the group order.
+  linetypes:
+    type: map<string,string>
+    input: table
+    step: content
+    tier: other
+    description: The line type of each group, by its name. None - the curves are all solid.
+  censor_mark:
+    type: logical
+    input: pick
+    choices: fixed
+    default: true
+    step: content
+    tier: usual
+    description: Whether the censored times are marked on the curves.
+  median_line:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: content
+    tier: usual
+    description: Whether a dashed line at 50% is drawn (down to each group's median).
+  conf_band:
+    type: enum[none|pointwise]
+    input: pick
+    choices: fixed
+    default: none
+    step: content
+    tier: usual
+    description: The confidence band of the curves, none or the pointwise one.
+  x_breaks:
+    type: list<number>
+    input: text
+    step: content
+    tier: usual
+    description: The breaks of the time axis (and the times of the number at risk); none for ggplot2's.
+  x_label:
+    type: string
+    input: text
+    step: content
+    tier: usual
+    description: The x axis title. None - Time (<unit>) of the time unit.
+  y_label:
+    type: string
+    input: text
+    step: content
+    tier: usual
+    description: The y axis title. None - from y_type (Survival Probability, Cumulative Probability).
+  legend_position:
+    type: enum[bottom|right|top|inside|none]
+    input: pick
+    choices: fixed
+    default: bottom
+    step: content
+    tier: usual
+    description: Where the legend goes; none for no legend.
+  legend_inside:
+    type: enum[top_right|top_left|bottom_right|bottom_left]
+    input: pick
+    choices: fixed
+    default: top_right
+    step: content
+    tier: other
+    description: The corner of the plot the legend takes when its position is inside.
+  legend_title:
+    type: string
+    input: text
+    step: content
+    tier: other
+    description: The legend title. None - no title.
+  risktable:
+    type: logical
+    input: pick
+    choices: fixed
+    default: true
+    step: content
+    tier: usual
+    description: The number of subjects at risk under the curves.
+  risktable_stats:
+    type: list<enum[n.risk|cum.event|cum.censor|n.event|n.censor]>
+    input: pick
+    choices: fixed
+    default: [n.risk]
+    step: content
+    tier: other
+    description: The rows of the number at risk table (ggsurvfit's statistics).
+  risktable_labels:
+    type: map<enum[n.risk|cum.event|cum.censor|n.event|n.censor],string>
+    input: table
+    default: !series risktable_labels
+    step: content
+    tier: other
+    description: The heading of each row of the number at risk table.
+derive:
+  x_label_days: {if: "{time_unit}", is: days, then: Time (Days)}
+  x_label_weeks: {if: "{time_unit}", is: weeks, then: Time (Weeks)}
+  x_label_months: {if: "{time_unit}", is: months, then: Time (Months)}
+  x_label_years: {if: "{time_unit}", is: years, then: Time (Years)}
+  x_title: {last: ["{x_label_days}", "{x_label_weeks}", "{x_label_months}", "{x_label_years}", "{x_label}"]}
+  y_label_survival: {if: "{y_type}", is: survival, then: Survival Probability}
+  y_label_risk: {if: "{y_type}", is: risk, then: Cumulative Probability}
+  y_title: {last: ["{y_label_survival}", "{y_label_risk}", "{y_label}"]}
+  where_step: {if: "{where}", then: {step: filter, expr: "{where}"}}
+  use_linetypes: {if: "{linetypes}", then: true}
+  linetype_item: {if: "{linetypes}", then: {values: "{linetypes}"}}
+  colour_item: {if: "{colours}", then: {values: "{colours}"}}
+  palette_item: {if: "{colours}", else: {palette: treatment}}
+  inside: {if: "{legend_position}", is: inside, then: "{legend_inside}"}
+  x_tr: {if: "{inside}", is: top_right, then: 0.98}
+  x_br: {if: "{inside}", is: bottom_right, then: 0.98}
+  x_tl: {if: "{inside}", is: top_left, then: 0.02}
+  x_bl: {if: "{inside}", is: bottom_left, then: 0.02}
+  legend_x: {last: ["{x_tr}", "{x_br}", "{x_tl}", "{x_bl}"]}
+  y_tr: {if: "{inside}", is: top_right, then: 0.98}
+  y_tl: {if: "{inside}", is: top_left, then: 0.98}
+  y_br: {if: "{inside}", is: bottom_right, then: 0.02}
+  y_bl: {if: "{inside}", is: bottom_left, then: 0.02}
+  legend_y: {last: ["{y_tr}", "{y_tl}", "{y_br}", "{y_bl}"]}
+  legend_xy: {if: "{inside}", then: ["{legend_x}", "{legend_y}"]}
+  jx_tr: {if: "{inside}", is: top_right, then: 1}
+  jx_br: {if: "{inside}", is: bottom_right, then: 1}
+  jx_tl: {if: "{inside}", is: top_left, then: 0}
+  jx_bl: {if: "{inside}", is: bottom_left, then: 0}
+  legend_jx: {last: ["{jx_tr}", "{jx_br}", "{jx_tl}", "{jx_bl}"]}
+  jy_tr: {if: "{inside}", is: top_right, then: 1}
+  jy_tl: {if: "{inside}", is: top_left, then: 1}
+  jy_br: {if: "{inside}", is: bottom_right, then: 0}
+  jy_bl: {if: "{inside}", is: bottom_left, then: 0}
+  legend_jy: {last: ["{jy_tr}", "{jy_tl}", "{jy_br}", "{jy_bl}"]}
+  legend_just: {if: "{inside}", then: ["{legend_jx}", "{legend_jy}"]}
+  legend_box: {if: "{inside}", then: !r 'element_rect(colour = "black", fill = "white", linewidth = 0.3)'}
+  legend_title_element: {if: "{legend_title}", then: !r 'element_text()', else: !r 'element_blank()'}
+data:
+  source: code
+  population: "{population}"
+  steps:
+    - {step: read, dataset: ADTTE}
+    - {step: param, value: "{param}"}
+    - "{where_step}"
+    - {step: time_unit, variable: "{time}", unit: "{time_unit}"}
+    - {step: survfit, name: fit, time: "{time}", censor: "{censor}", by: "{by}", conf_type: "{conf_type}", conf_level: "{conf_level}"}
+content:
+  - ggsurvfit: {x: fit, type: "{y_type}", linewidth: !series line_width, linetype_aes: "{use_linetypes}"}
+  - add_confidence_interval: {type: ribbon, alpha: 0.2}
+    when: {conf_band: pointwise}
+  - add_censor_mark: {shape: !series censor_shape, size: !series censor_size, stroke: 0.6}
+    when: "{censor_mark}"
+  - add_quantile: {y_value: 0.5, linetype: dashed, colour: grey50, linewidth: 0.3}
+    when: "{median_line}"
+  - scale_colour_tfl: "{palette_item}"
+  - scale_fill_tfl: "{palette_item}"
+  - scale_colour_manual: "{colour_item}"
+  - scale_fill_manual: "{colour_item}"
+  - scale_linetype_manual: "{linetype_item}"
+  - scale_x_continuous: {breaks: "{x_breaks}"}
+  - scale_y_continuous: {breaks: !r 'seq(0, 1, by = 0.2)'}
+  - coord_cartesian: {ylim: [0, 1]}
+  - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", fill: "{legend_title}"}
+  - theme_tfl: {}
+  - theme:
+      legend.position: "{legend_position}"
+      legend.position.inside: "{legend_xy}"
+      legend.justification: "{legend_just}"
+      legend.background: "{legend_box}"
+      legend.title: "{legend_title_element}"
+  - add_risktable: {risktable_stats: "{risktable_stats}", stats_label: "{risktable_labels}", times: "{x_breaks}", size: !series risk_text_size}
+    when: "{risktable}"
+page:
+  titles: ~
+  footnotes: ~

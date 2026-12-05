@@ -223,7 +223,32 @@
 .tpl_of <- function(p, output_id) {
   o <- p$spec$outputs[[output_id]]
   if (is.null(o) || !is.list(o$template) || is.null(o$template$name)) return(NULL)
-  list(name = as.character(o$template$name), args = .tpl_args_of(o$template))
+  nm <- as.character(o$template$name)
+  # (a report that names its kind's style -- tflspec_v1/standard_table -- is
+  # its own cards over that style, not a template report: PR-3b, as
+  # tfl_template_to_spec() writes a converted one)
+  if (.tpl_names_style(nm, p$spec$study$dir)) return(NULL)
+  list(name = nm, args = .tpl_args_of(o$template))
+}
+
+# Whether a series template name is a style definition of the study's copy
+# of its series (tflspec's .tpl_is_style_name()); FALSE for a tflspec
+# without it
+.tpl_names_style <- function(name, study_dir) {
+  f <- get0(".tpl_is_style_name", envir = asNamespace("tflspec"), mode = "function")
+  is.function(f) && isTRUE(tryCatch(f(name, study_dir), error = function(e) FALSE))
+}
+
+# Whether a report (`o`, as its file says it) is a template report: it names
+# a template that is not a style of its series.  Every report names one
+# (PR-3b): a report written as its own code names its kind's style
+# (tflspec_v1/standard_table), as a converted one does, and is no template
+# report.
+.names_template <- function(o, study_dir) {
+  t <- o$template
+  if (is.null(t)) return(FALSE)
+  if (!is.list(t) || is.null(t$name)) return(TRUE)
+  !.tpl_names_style(as.character(t$name)[1L], study_dir)
 }
 
 # The places a report may write its template's arguments, as tflspec reads
@@ -231,8 +256,11 @@
 # tfl_template_resolve() -> .tr_given()): the flat `args:`, the step
 # sections `data:`, `analysis:`, `content:`, `page:` (a map, not one of the
 # template's own parameters), and any other key directly under `template:`
-# -- all read as one map in the file's order, a later one winning.  A
-# built-in template (tflspec's .tpl_spec_args()): `args:` and the two parts
+# -- all read as one map in the file's order, a later one winning.  The
+# direct form is the canon's (plan 23, P2) and the one tflplanner writes
+# (.tpl_write_args()); `args:` and the step sections are the old forms,
+# read while files still have them (until tflspec's PR-3b).  A built-in
+# template (tflspec's .tpl_spec_args()): `args:` and the two parts
 # `analysis:` and `content:` (a name in two places stops there; here the first
 # is kept).
 .tpl_arg_steps <- c("data", "analysis", "content", "page")
@@ -267,7 +295,8 @@
 }
 
 # The step sections a report's `template:` has (maps, not one of the
-# template's own parameters), in the file's order
+# template's own parameters), in the file's order: a series template's old
+# form, a built-in template's parts
 .tpl_step_secs <- function(t) {
   name <- as.character(t$name)[1L]
   own <- tryCatch(names(.tpl_params(name)), error = function(e) character())
@@ -275,67 +304,26 @@
   ks[vapply(ks, function(k) .tpl_is_map(t[[k]]), NA)]
 }
 
-# The arguments a series template's report writes directly under
-# `template:` (no section), in the file's order
-.tpl_bare_args <- function(t) {
-  if (!.tpl_is_series(t$name)) return(character())
-  setdiff(names(t), c("name", "args", .tpl_step_secs(t)))
-}
-
-# A report's `template:` with its arguments written in the form the file
-# already uses: flat stays flat (`args:`); by step stays by step, an
-# argument in the section (or the flat `args:`, or directly under
-# `template:`) it was in, a new one in the section of its `step:`
-# (tfl_arg_defs(template =)), else flat.  `by_step`: write a report with no
-# arguments yet by step (a new report, the canon's form).  An emptied
-# section is dropped (tflspec reads `analysis: {}` as an argument).
-.tpl_write_args <- function(t, args, by_step = FALSE) {
-  secs <- .tpl_step_secs(t)
-  bare_old <- .tpl_bare_args(t)
-  if (!length(secs) && !length(bare_old) && !(by_step && !length(t$args))) {
-    t$args <- args
-    return(t)
-  }
-  name <- as.character(t$name)[1L]
-  old <- lapply(stats::setNames(secs, secs), function(k) t[[k]])
-  flat_old <- names(t$args %||% list())
-  out <- old
-  out[] <- list(list())
-  flat <- list()
-  bare <- list()
-  for (a in names(args)) {
-    k <- if (a %in% bare_old) "" else if (a %in% flat_old) NA_character_ else {
-      w <- secs[vapply(secs, function(k) a %in% names(old[[k]]), NA)]
-      if (length(w)) w[[length(w)]] else .tpl_arg_step(name, a, secs)
-    }
-    if (identical(k, "")) {
-      bare[a] <- list(args[[a]])
-    } else if (is.na(k)) {
-      flat[a] <- list(args[[a]])
-    } else {
-      out[[k]][a] <- list(args[[a]])
-    }
-  }
-  # (the file's order kept, a new argument after it)
+# A report's `template:` with its arguments written.  A series template
+# (`<series>/<name>`): every value directly under `template:`, after
+# `name` -- the canon's form (plan 23, P2) -- in the order the values had
+# in the file (.tpl_args_of(), whichever form it read), a new one after
+# them; the old `args:` and step sections go (their values moved up).  A
+# key named like a section that is one of the template's own parameters
+# is a value, written as one.  A built-in template: its arguments as
+# tflspec's tfl_output holds them, one list `args` (.tpl_spec_in()), which
+# tfl_write_output() writes directly under `template:`, beside `name:`;
+# an old part (`analysis:` / `content:`) is read into it and goes --
+# tflspec#1083 reads no part, nor `args:`, in a file.
+.tpl_write_args <- function(t, args) {
+  # (the file's order kept, a new value after it)
   keep_order <- function(x, was) x[c(intersect(was, names(x)), setdiff(names(x), was))]
-  for (a in setdiff(bare_old, names(bare))) t[[a]] <- NULL
-  for (a in names(bare)) t[a] <- list(bare[[a]])
-  for (k in secs) {
-    out[[k]] <- keep_order(out[[k]], names(old[[k]]))
-    t[[k]] <- NULL
+  if (.tpl_is_series(t$name)) {
+    return(c(list(name = t$name), keep_order(as.list(args), names(.tpl_args_of(t)))))
   }
-  t$args <- if (length(flat)) keep_order(flat, flat_old)
-  for (k in names(out)) if (length(out[[k]])) t[[k]] <- out[[k]]
+  for (k in .tpl_step_secs(t)) t[[k]] <- NULL
+  t$args <- if (length(args) || !is.null(t$args)) args
   t
-}
-
-# The section a new argument of a report by step goes to: its `step:` (the
-# step's name is the YAML key in both forms, `analysis:`); NA (flat) when
-# the template does not say, or the step is no section of that form
-.tpl_arg_step <- function(name, arg, secs = character()) {
-  st <- as.character(.arg_def(.tpl_defs(name), arg)$step %||% NA_character_)[1L]
-  if (is.na(st)) return(NA_character_)
-  if (st %in% .tpl_secs_for(name)) st else NA_character_
 }
 
 # The study's datasets, by dataset (upper case), read once a study folder:
@@ -1945,7 +1933,9 @@ $(document).on('shiny:connected', function() {
 .tpl_to_code <- function(p, id) {
   sp <- .code_spec(p)
   o <- sp$outputs[[id]]
-  if (is.null(o) || is.null(o$template)) stop(sprintf("%s is not a template report.", id), call. = FALSE)
+  if (is.null(o) || !.names_template(o, sp$study$dir)) {
+    stop(sprintf("%s is not a template report.", id), call. = FALSE)
+  }
   b <- tflspec::tfl_template_to_spec(o, sp$study)
   .spec_set_output(p, id, b)
 }

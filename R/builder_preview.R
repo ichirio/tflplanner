@@ -376,9 +376,11 @@ preview_html <- function(pages, max_pages = 3L, align = "center") {
 # as read -- not the ARD's sheets (a template's items are not in them: the
 # sheets hold the study's defaults).  FALSE for the others.
 .preview_by_content <- function(x, output_id) {
-  o <- tryCatch(.code_spec(x)$outputs[[output_id]], error = function(e) NULL)
+  sp <- tryCatch(.code_spec(x), error = function(e) NULL)
+  o <- sp$outputs[[output_id]]
   if (is.null(o) || inherits(o$content, "tfl_r")) return(FALSE)
-  !is.null(o$template) || identical(o$data$source, "dataset") ||
+  # (a report that names its kind's style is no template report, PR-3b)
+  .names_template(o, sp$study$dir) || identical(o$data$source, "dataset") ||
     any(vapply(o$content %||% list(), function(it) identical(it$fn, "plan_append"), NA))
 }
 

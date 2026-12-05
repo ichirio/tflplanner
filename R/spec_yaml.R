@@ -59,7 +59,7 @@
 # tokens (`company`, spec/options.yml `tokens:`: the sheets' study rows that
 # say the same are not the study's own, so not written to study.yml --
 # tflspec's `study_options`, canon 12-01)
-.planner_sheets <- function(p, meta, style = p$spec$study$study$settings$style,
+.planner_sheets <- function(p, meta, style = NULL,
                             codelists = if (!is.null(p$spec)) p$spec$study$codelists %||% list(),
                             company = p$spec$study$options$tokens) {
   o <- p$outputs[names(.empty_outputs())]
@@ -72,14 +72,10 @@
                stringsAsFactors = FALSE),
     o)
   study <- .bridge_fields(meta)
-  # the study's default page configuration (study.yml settings: style) travels
-  # with the sheets: the bridge names the blank rows' configuration by it
-  # (else `standard`, and an edit of those rows would go to a set no report uses;
-  # `standard` itself is the bridge's own name, left out)
-  if (is.character(style) && length(style) == 1L && !is.na(style) && nzchar(style) &&
-      !identical(style, "standard")) {
-    study$settings <- list(style = style)
-  }
+  # (`style`: not used.  A study has no default page configuration of its own
+  # since PR-3b -- study.yml has no settings: style; its look is its copy of
+  # the series' standard and standard_table, no rows: the sheets hold
+  # reports only, tflspec#1078)
   out <- list(table = unclass(.spec_object(p, c(table_sheets(), report_sheets()),
                                            unique(unlist(.study_keys)))),
               planner = planner, ard = p$ard, listing = p$lf,
@@ -124,13 +120,12 @@
 
 # The keys of study.yml's `settings:` the save writes: the study sheets'
 # (.study_keys; the study's rounding is options.yml's `rounding:`, not a
-# setting), the report sheet's study row (file, program), the study's
-# default page configuration (style) and the app's own
+# setting), the report sheet's study row (file, program) and the app's own
 # (.study_own_settings) -- of the keys `settings:` takes
 # (.study_yml_keys("settings")).  The same: never kept from the file
 # before.
 .study_yml_writer_settings <- function() {
-  intersect(c(unlist(.study_keys, use.names = FALSE), "file", "program", "style",
+  intersect(c(unlist(.study_keys, use.names = FALSE), "file", "program",
               .study_own_settings), .study_yml_keys("settings"))
 }
 
@@ -273,7 +268,9 @@
   scl <- if (whole && .has_yaml_spec(root)) {
     tryCatch(.study_spec_read(root)$codelists %||% list(), error = .old_form_reraise)
   }
-  p <- .spec_sync(p, meta, codelists = scl)
+  # (and its copy of its series, the folder's: a planner read from its
+  # state -- an import, write_spec() -- has no spec to say it)
+  p <- .spec_sync(p, meta, codelists = scl, dir = if (whole) root)
   attr(p, "changed") <- NULL
   # (a planner with no spec is written whole: what of study.yml the writer
   # does not write -- the AI screens' ai:, a block by hand, a settings:
@@ -287,6 +284,12 @@
   if (length(p$series_edits)) {
     files <- rbind(files, .series_save_edits(root, p$series_edits))
     p$series_edits <- NULL
+  }
+  # the Page tab's unsaved study-wide page edits, into the `page:` block of
+  # the study's copied style definitions (R/style_page.R); none left either
+  if (length(p$style_edits)) {
+    files <- rbind(files, .style_save_edits(root, p$style_edits))
+    p$style_edits <- NULL
   }
   attr(files, "planner") <- p
   files
@@ -303,9 +306,15 @@
     # (the study's code lists, which a report's `list` cell names: the
     # spec's, else the folder's -- a study read from its state has no spec yet)
     st <- if (!is.null(s$planner$spec)) s$planner$spec$study else .study_spec_read(s$path)
+    # (written beside the study's copy of its series, as the bridge writes:
+    # a report's template and style are that copy, tflspec#1078.  A study
+    # read from its state has no spec yet: its folder's copy)
+    pp <- s$planner
+    if (is.null(pp$spec)) pp$spec <- list(study = list(dir = s$path))
+    sr <- .bridge_seed(pp, tmp, .planner_series(pp))
     tflspec::tfl_yaml_from_sheets(.planner_sheets(s$planner, s$meta, codelists = st$codelists %||% list(),
                                                   company = st$options$tokens),
-                                  tmp, overwrite = TRUE)
+                                  tmp, overwrite = TRUE, series = sr$series)
     .study_spec_keys(.planner_from_yaml(tmp))
   }, error = function(e) NULL)
   if (!is.null(p)) {

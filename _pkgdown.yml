@@ -121,8 +121,6 @@ reference:
       - output_ids
       - read_codelist
       - import_codelist
-      - page_patterns
-      - add_page_pattern
       - check_planner
       - report_info
       - lf_rows

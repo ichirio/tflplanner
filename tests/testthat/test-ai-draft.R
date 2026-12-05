@@ -28,6 +28,9 @@ ai_prepared <- local({
   # AI's area, ai/spec/outputs, with a tflspec that has it)
   utils::capture.output(suppressMessages(tflspec::tfl_ai_prepare(
     d, file.path(ai_example, "onco_toc_shell.xlsx"), study_id = "XYZ-1", size = 3)))
+  # (the study's copy of its series, as the AI tab's new study has it:
+  # tflspec's kit copies none)
+  invisible(tfl_copy_templates(d, series = test_series))
   d
 })
 
@@ -75,6 +78,17 @@ ai_draft_confirm <- function(path, id) {
   o <- tflspec::tfl_read_output(f)
   o$ai$confirm <- list(list(where = "content", item = "plan_cells",
                             why = "the shell shows n (%) but not its denominator"))
+  tflspec::tfl_write_output(o, f)
+  invisible(f)
+}
+# a draft with no `page:`, as the agent writes it (the AI never writes the
+# page, tflspec#1082): the study's copy of tflspec_v1's standard page prints
+# the report's label, title and population, and titles of its own would
+# print them twice, a WARNING of the check (tflspec#518)
+ai_draft_no_page <- function(path, id) {
+  f <- file.path(path, "ai", "spec", "outputs", paste0(id, ".yml"))
+  o <- tflspec::tfl_read_output(f)
+  o$page <- NULL
   tflspec::tfl_write_output(o, f)
   invisible(f)
 }
@@ -243,6 +257,9 @@ test_that("steps 2 to 4: the list and its drafts, Check, the levels and what is 
     # the agent writes the drafts (ae-1's, one of them with a place to confirm)
     ai_drafts_of(path, "ae-1")
     ai_draft_confirm(path, "T-14-3-1")
+    # (no page of their own, as the agent writes them: drafts the checks
+    # find nothing in, OK)
+    for (oid in c("T-14-3-1", "T-14-3-5")) ai_draft_no_page(path, oid)
     session$setInputs(`ai-reread` = 1)
     expect_identical(ai$requests()$drafts[ai$requests()$request == "ae-1"], 2L)
     expect_match(output$`ai-requests`, "2 / 2", fixed = TRUE)
@@ -1177,12 +1194,16 @@ test_that("the drafts' check: a level and what is to confirm a report, the fix t
   path <- withr_tempdir()
   area <- file.path(path, "ai", "spec", "outputs")
   dir.create(area, recursive = TRUE)
-  # (the study's ID and company tokens, as a study's folder has them: the
-  # built-in page header says {STUDY_ID}, {COMPANY} and {STATUS}, and a
-  # token with no value is an ERROR)
+  # (the study's ID and company tokens, as a study's folder has them
+  # (spec/options.yml), and its copy of its series, which the report's
+  # template names -- a study with none does not read, PR-3b: its standard
+  # page's header says {STUDY_ID}, {COMPANY} and {STATUS}, and a token with
+  # no value is an ERROR)
   writeLines(c(paste0("spec_version: ", .tflspec_spec_version()), "study_id: X"), file.path(path, "study.yml"))
-  file.copy(sample_tokens_file(), file.path(path, "options.yml"))
-  o <- tflspec::tfl_output("T-1", "table", label = "One",
+  dir.create(file.path(path, "spec"))
+  invisible(tfl_copy_templates(path, series = test_series))
+  file.copy(sample_tokens_file(), file.path(path, "spec", "options.yml"))
+  o <- tflspec::tfl_output("T-1", "table", label = "One", template = list(name = "tflspec_v1/standard_table"),
                            content = list(tflspec::tfl_item("table_plan", list(cols = "TRT01A"))))
   o$ai <- list(confirm = list(list(where = "content", item = "plan_cells", why = "the decimals")))
   tflspec::tfl_write_output(o, file.path(area, "T-1.yml"))

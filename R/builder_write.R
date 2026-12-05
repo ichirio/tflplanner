@@ -163,8 +163,19 @@ builder_write <- function(x, output_id, state, was = NULL) {
     !(identical(st$cat_format, "own") && is.na(st$cat_own %||% NA_character_))
   val_ch <- changed("value") && !is.null(st$value)
   if (cont_ch || dig_ch || cat_ch || val_ch) {
-    pcw <- .builder_cells_write(its, st, was %||% now, cont_ch, dig_ch, cat_ch, val_ch)
-    if (!is.null(pcw)) w[[length(w) + 1L]] <- pcw
+    # (plan_cells() is written over its layers -- the study's copy of its
+    # series' standard_table -- which the sheets do not hold (they hold
+    # reports only, tflspec#1078): a planner with no spec yet reads its
+    # items from the sheets, so its plan_cells() is read from the spec the
+    # write makes, or an argument of that layer (`na`) would be taken as
+    # left out, an !unset no sheet can say)
+    xs <- if (is.null(x$spec)) .spec_ensure(x) else x
+    its_c <- if (is.null(x$spec)) builder_items(xs, id) else its
+    pcw <- .builder_cells_write(its_c, st, was %||% now, cont_ch, dig_ch, cat_ch, val_ch)
+    if (!is.null(pcw)) {
+      w[[length(w) + 1L]] <- pcw
+      x <- xs
+    }
   }
   fin(x)
 }

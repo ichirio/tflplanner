@@ -77,8 +77,9 @@
 # (a KM type with no `data:` steps) is passed as it is, for tflspec to say.
 .sheets_from_spec <- function(study, outputs) {
   outputs <- lapply(outputs, function(o) {
-    t <- o$template
-    if (!is.list(t) || is.null(t$name)) return(o)
+    # (a code report, which names its kind's style, is its items already:
+    # as tflspec's own expanding leaves it, PR-3b)
+    if (!.names_template(o, study$dir)) return(o)
     tryCatch(tflspec::tfl_template_to_spec(o, study), error = function(e) o)
   })
   tflspec::tfl_sheets_from_spec(study, outputs)
@@ -195,14 +196,106 @@
 # bridge reads its rows from them (defaults.yml's `codelists:` text itself
 # is the spec's, .spec_sync_run()).  `company`: the study's company tokens
 # (spec/options.yml `tokens:`, .planner_sheets())
-.spec_bridge <- function(body, meta, style = NULL, codelists = NULL, company = NULL) {
+.spec_bridge <- function(body, meta, style = NULL, codelists = NULL, company = NULL, seed = NULL) {
   tmp <- tempfile("tflplanner-yaml")
-  tflspec::tfl_yaml_from_sheets(.planner_sheets(body, meta, style, codelists, company), tmp, overwrite = TRUE)
+  s <- .bridge_seed(body, tmp, seed)
+  tflspec::tfl_yaml_from_sheets(.planner_sheets(body, meta, style, codelists, company), tmp,
+                                overwrite = TRUE, series = s$series)
   .study_yml_own_settings(file.path(tmp, .study_file), body$study)
   rel <- list.files(tmp, recursive = TRUE)
   rel <- setdiff(rel, file.path(study_layout()[["spec"]], "_not_converted.yml"))
+  # (the copy of the series the bridge started from is no file it writes: the
+  # sheets hold reports only, so the converter writes nothing into a copy,
+  # tflspec#1078; the study's look is edited in its copy itself)
+  rel <- rel[!startsWith(rel, paste0(file.path(study_layout()[["spec"]], "series"), "/"))]
   list(dir = tmp, text = stats::setNames(lapply(rel, function(r)
     readLines(file.path(tmp, r), encoding = "UTF-8", warn = FALSE)), rel))
+}
+
+# The series a planner's study holds its copy of: the one its folder has
+# copied (spec/series/<series>/), else the one it was made for (`series`,
+# a planner of a study not yet written: create_study()), else the option
+# tflplanner.series (a planner of no study, e.g. a test's).  The bridge
+# names it (tflspec's tfl_yaml_from_sheets(series = ): the style a report
+# with a blank template names; nothing is written into the copy,
+# tflspec#1078; canon: every study has its copy).  `dir`: the study folder
+# a planner with no spec yet is saved into (one read from its state:
+# import_spec_files(), write_spec(), .save_yaml_spec()) -- its copy, the
+# planner knowing no folder of its own
+.planner_series <- function(planner, dir = NULL) {
+  have <- .study_series_copy_of(planner)
+  if (!length(have$series) && is.null(planner$spec) && !is.null(dir)) {
+    have <- .study_series_copy_of(list(spec = list(study = list(dir = dir))))
+  }
+  if (length(have$series) > 1L) {
+    stop("The study copies ", length(have$series), " series (",
+         paste(have$series, collapse = ", "), "): a study has one.", call. = FALSE)
+  }
+  if (length(have$series)) {
+    return(list(series = have$series, from = file.path(.series_copy_root(have$dir), have$series),
+                own = TRUE))
+  }
+  s <- planner$series %||% getOption("tflplanner.series")
+  if (!is.character(s) || length(s) != 1L || is.na(s) || !nzchar(s)) {
+    stop("The planner's study has no series: make the study with create_study(series = ).",
+         call. = FALSE)
+  }
+  list(series = s, from = .series_seed(s), own = FALSE)
+}
+
+# One copy of a series, made once an R session (tfl_copy_templates() into a
+# folder of its own): what a planner with no study folder bridges with
+.series_seeds <- new.env(parent = emptyenv())
+.series_seed <- function(series) {
+  d <- .series_seeds[[series]]
+  if (!is.null(d) && file.exists(file.path(d, "series.yml"))) return(d)
+  root <- tempfile("tflplanner-seed")
+  dir.create(root, recursive = TRUE)
+  invisible(tfl_copy_templates(root, series = series))
+  d <- file.path(.series_copy_root(root), series)
+  assign(series, d, envir = .series_seeds)
+  d
+}
+
+# The study folder of the spec of a planner with no study folder: a copy of
+# the bridge's folder (`from`), kept for the R session.  tflspec reads a
+# report's template there (the copy of its series the bridge started
+# from), after the bridge's own
+# folder is gone (removed after the sync, or by the base cache).  Such a
+# folder is no study's: its copy of a series is not the planner's own
+# (.study_series_copy_of()), so the next bridge starts from the session's
+# copy again (.series_seed()).
+.spec_view_dirs <- new.env(parent = emptyenv())
+.spec_view_dir <- function(from) {
+  to <- tempfile("tflplanner-view")
+  dir.create(to)
+  top <- list.files(from, all.files = TRUE, no.. = TRUE, full.names = TRUE)
+  if (!isTRUE(all(file.copy(top, to, recursive = TRUE)))) {
+    unlink(to, recursive = TRUE)
+    stop("Could not copy the bridge's folder ", from, ".", call. = FALSE)
+  }
+  to <- normalizePath(to, "/")
+  .spec_view_dirs$dirs <- c(.spec_view_dirs$dirs, to)
+  to
+}
+.spec_is_view_dir <- function(dir) {
+  is.character(dir) && length(dir) == 1L && !is.na(dir) &&
+    normalizePath(dir, "/", mustWork = FALSE) %in% .spec_view_dirs$dirs
+}
+
+# The bridge's folder `to` given the planner's copy of its series
+# (spec/series/<series>/, a plain file copy): list(series, the name for
+# tfl_yaml_from_sheets(series = ); own, TRUE when the copy is the study's).
+# `s`: .planner_series() of the planner with its spec -- the bridge is given
+# the body (.planner_body(), no spec), which knows no study folder
+.bridge_seed <- function(planner, to, s = NULL) {
+  if (is.null(s)) s <- .planner_series(planner)
+  root <- .series_copy_root(to)
+  dir.create(root, recursive = TRUE, showWarnings = FALSE)
+  if (!isTRUE(all(file.copy(s$from, root, recursive = TRUE)))) {
+    stop("Could not copy the series ", s$series, " for the bridge (", s$from, ").", call. = FALSE)
+  }
+  s[c("series", "own")]
 }
 
 # The bridge of a view whose reports did not change: study.yml alone (its
@@ -211,7 +304,8 @@
 # them is bridged without the reports' rows (#749: a title edit bridged all
 # the reports twice).  The folder holds the rest the bridge wrote of the
 # study (data, defaults, toc), for .spec_load().
-.spec_bridge_study <- function(body, meta, style = NULL, codelists = NULL, company = NULL) {
+.spec_bridge_study <- function(body, meta, style = NULL, codelists = NULL, company = NULL,
+                               seed = NULL) {
   sh <- .planner_sheets(body, meta, style, codelists, company)
   own <- function(d) {
     if (!is.data.frame(d) || !"output_id" %in% names(d)) return(d)
@@ -224,7 +318,8 @@
   }
   sh$figures <- list()
   tmp <- tempfile("tflplanner-yaml")
-  tflspec::tfl_yaml_from_sheets(sh, tmp, overwrite = TRUE)
+  s <- .bridge_seed(body, tmp, seed)
+  tflspec::tfl_yaml_from_sheets(sh, tmp, overwrite = TRUE, series = s$series)
   .study_yml_own_settings(file.path(tmp, .study_file), body$study)
   list(dir = tmp, text = stats::setNames(list(
     readLines(file.path(tmp, .study_file), encoding = "UTF-8", warn = FALSE)), .study_file))
@@ -285,11 +380,13 @@
   stats::setNames(lapply(seq_along(top), function(i) lines[top[i]:ends[i]]), keys)
 }
 
-# Which part of the spec a file is: study, data, defaults, toc or output
+# Which part of the spec a file is: study, data, defaults, toc, output or
+# series (a file of the study's copy of its series, spec/series/)
 .spec_part <- function(rel) {
   sp <- study_layout()[["spec"]]
   if (identical(rel, .study_file)) return(list(kind = "study"))
   if (startsWith(rel, paste0(sp, "/outputs/"))) return(list(kind = "output"))
+  if (startsWith(rel, paste0(sp, "/series/"))) return(list(kind = "series"))
   list(kind = tools::file_path_sans_ext(basename(rel)))
 }
 
@@ -345,15 +442,16 @@
 # plan_cells() card asks for the spec at each edit, twice, and a bridge
 # writes the whole study -- a select took a minute, #738)
 .spec_sync_cache <- new.env(parent = emptyenv())
-.spec_sync <- function(p, meta, codelists = NULL) {
+.spec_sync <- function(p, meta, codelists = NULL, dir = NULL) {
   k <- .spec_sync_cache
   if (!is.null(k$out) && identical(k$meta, meta) && identical(k$p, p) &&
-      identical(k$codelists, codelists)) return(k$out)
-  out <- .spec_sync_run(p, meta, codelists)
+      identical(k$codelists, codelists) && identical(k$dir, dir)) return(k$out)
+  out <- .spec_sync_run(p, meta, codelists, dir)
   k$out <- NULL
   k$p <- p
   k$meta <- meta
   k$codelists <- codelists
+  k$dir <- dir
   k$out <- out
   out
 }
@@ -373,9 +471,9 @@
   k$entries <- ents[seq_len(min(length(ents), .spec_base_keep))]
   invisible(was)
 }
-.spec_bridge_base <- function(base, meta, style, codelists = NULL, company = NULL) {
+.spec_bridge_base <- function(base, meta, style, codelists = NULL, company = NULL, seed = NULL) {
   k <- .spec_base_cache
-  key <- list(base, .spec_meta(meta), style, codelists, company)
+  key <- list(base, .spec_meta(meta), style, codelists, company, seed)
   for (i in seq_along(k$entries)) {
     e <- k$entries[[i]]
     if (identical(e$key, key) && dir.exists(e$was$dir)) {
@@ -385,7 +483,7 @@
   }
   near <- .spec_bridge_base_near(key)
   if (!is.null(near)) return(.spec_base_put(key, near))
-  .spec_base_put(key, .spec_bridge(base, meta, style, codelists, company))
+  .spec_base_put(key, .spec_bridge(base, meta, style, codelists, company, seed))
 }
 
 # The bridge of a base from a kept one that differs from it only in what
@@ -401,14 +499,16 @@
   core <- .planner_core(key[[1L]])
   for (e in .spec_base_cache$entries) {
     if (!identical(e$key[[3L]], key[[3L]]) || !identical(e$key[4L], key[4L]) ||
-        !identical(e$key[5L], key[5L]) || !dir.exists(e$was$dir) ||
+        !identical(e$key[5L], key[5L]) || !identical(e$key[6L], key[6L]) || !dir.exists(e$was$dir) ||
         !identical(.planner_core(e$key[[1L]]), core)) next
-    old <- tryCatch(.spec_bridge_study(e$key[[1L]], e$key[[2L]], key[[3L]], key[4L][[1L]], key[5L][[1L]]),
+    old <- tryCatch(.spec_bridge_study(e$key[[1L]], e$key[[2L]], key[[3L]], key[4L][[1L]], key[5L][[1L]],
+                                       key[6L][[1L]]),
                     error = function(err) NULL)
     if (is.null(old)) return(NULL)
     unlink(old$dir, recursive = TRUE)
     if (!identical(old$text[[.study_file]], e$was$text[[.study_file]])) return(NULL)
-    now <- tryCatch(.spec_bridge_study(key[[1L]], key[[2L]], key[[3L]], key[4L][[1L]], key[5L][[1L]]),
+    now <- tryCatch(.spec_bridge_study(key[[1L]], key[[2L]], key[[3L]], key[4L][[1L]], key[5L][[1L]],
+                                       key[6L][[1L]]),
                     error = function(err) NULL)
     if (is.null(now)) return(NULL)
     on.exit(unlink(now$dir, recursive = TRUE), add = TRUE)
@@ -429,8 +529,10 @@
 }
 
 # (`codelists`: the study's code lists for a planner with no spec -- the
-# study folder's, .save_yaml_spec(); a spec's are its own)
-.spec_sync_run <- function(p, meta, codelists = NULL) {
+# study folder's, .save_yaml_spec(); a spec's are its own).  `dir`: the
+# study folder a planner with no spec is saved into (its copy of its
+# series, .planner_series())
+.spec_sync_run <- function(p, meta, codelists = NULL, dir = NULL) {
   sp <- p$spec
   body <- .planner_body(p)
   m <- .spec_meta(meta)
@@ -451,12 +553,16 @@
   # treatment variable: study.yml alone too, .planner_core(), #738)
   study_only <- !is.null(sp) && !is.null(sp$base) &&
     (identical(body, sp$base) || identical(.planner_core(body), .planner_core(sp$base)))
-  now <- if (study_only) tryCatch(.spec_bridge_study(body, meta, style, scl, sco), error = function(e) NULL)
-  was <- if (!is.null(now)) tryCatch(.spec_bridge_study(sp$base, sp$meta, style, scl, sco), error = function(e) NULL)
+  # (the study's copy of its series, which the bridge starts from: the
+  # planner's, with its spec -- the body has none)
+  seed <- .planner_series(p, dir)
+  now <- if (study_only) tryCatch(.spec_bridge_study(body, meta, style, scl, sco, seed), error = function(e) NULL)
+  was <- if (!is.null(now)) tryCatch(.spec_bridge_study(sp$base, sp$meta, style, scl, sco, seed),
+                                     error = function(e) NULL)
   if (is.null(now) || is.null(was)) {
     for (d in c(now$dir, was$dir)) unlink(d, recursive = TRUE)
     study_only <- FALSE
-    now <- .spec_bridge(body, meta, style, scl, sco)
+    now <- .spec_bridge(body, meta, style, scl, sco, seed)
   }
   # (the view's bridge, as the bridge wrote it: the base's once in step)
   keep_now <- if (!study_only) now
@@ -465,11 +571,14 @@
   if (!study_only) was <- NULL
   if (is.null(sp) || is.null(sp$base)) {
     changed <- union(names(sp$text), names(now$text))
+    # (a file of the study's copy of its series is no file of the bridge's:
+    # the spec's own edit of it, .spec_set_study_cells(), stays)
+    changed <- changed[!vapply(changed, function(r) identical(.spec_part(r)$kind, "series"), NA)]
   } else {
     if (study_only) {
       on.exit(unlink(was$dir, recursive = TRUE), add = TRUE)
     } else {
-      was <- .spec_bridge_base(sp$base, sp$meta, style, scl, sco)
+      was <- .spec_bridge_base(sp$base, sp$meta, style, scl, sco, seed)
     }
     rels <- union(names(was$text), names(now$text))
     changed <- rels[!vapply(rels, function(r) identical(was$text[[r]], now$text[[r]]), NA)]
@@ -533,6 +642,10 @@
           }
           sp$study["study"] <- list(mine)
         },
+        # (a file of the study's copy of its series: never the bridge's, which
+        # writes nothing into the copy, tflspec#1078 -- the spec's own edit of
+        # it, which a save writes)
+        series = NULL,
         {
           mine <- new$study[[part$kind]]
           styles_kept <- FALSE
@@ -552,7 +665,12 @@
             sp$study$styles <- sty
           }
           sp$study[part$kind] <- list(mine)
-          if (!identical(mine, new$study[[part$kind]]) || styles_kept) {
+          # (defaults.yml has nothing a builder writes -- tflspec's
+          # tfl_write_study_part("defaults") stops, PR-3b: its blocks are the
+          # bridge's and the spec's own, below; the study's page and content
+          # defaults are its copy of the series, edited there, tflspec#1078)
+          if (!identical(part$kind, "defaults") &&
+              (!identical(mine, new$study[[part$kind]]) || styles_kept)) {
             sp$text[[r]] <- .study_part_lines(sp$study, part$kind, old = old_text)
           }
           # (the bridge's file has no `adam_meta:`, and its `codelists:` is
@@ -564,6 +682,11 @@
         })
     }
     sp$study$dir <- dir %||% sp$study$dir
+    # (a planner with no study folder: its spec reads its copy of the series
+    # in a folder of its own that outlives the bridge's, .spec_view_dir())
+    if (!isTRUE(seed$own) && (is.null(dir) || .spec_is_view_dir(dir))) {
+      sp$study$dir <- .spec_view_dir(now$dir)
+    }
     # the files and the reports in the files' order (as read from a folder)
     sp$text <- sp$text[sort(names(sp$text), method = "radix")]
     sp$where <- sp$where[order(sp$where, seq_along(sp$where), method = "radix")]
@@ -579,7 +702,7 @@
     if (!is.null(keep_now$text[[.study_file]])) {
       writeLines(keep_now$text[[.study_file]], file.path(now$dir, .study_file), useBytes = TRUE)
     }
-    .spec_base_put(list(p$spec$base, p$spec$meta, style, scl, sco), keep_now)
+    .spec_base_put(list(p$spec$base, p$spec$meta, style, scl, sco, seed), keep_now)
     kept_now <- TRUE
   }
   attr(p, "changed") <- changed
@@ -593,8 +716,8 @@
 }
 
 # The page configuration of the spec that `name` is: itself, or (a name new
-# here) the one gone with the same page, when there is exactly one (rename_page_pattern()
-# changes the name in the sheets).  NULL: none.
+# here) the one gone with the same page, when there is exactly one (a rename on
+# the sheets changes the name).  NULL: none.
 .renamed_from <- function(spec, was, now, name) {
   if (!is.null(spec[[name]])) return(name)
   gone <- setdiff(names(spec), names(now))

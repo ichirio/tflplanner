@@ -394,7 +394,7 @@ app_ui <- function(lang = "en") {
       shiny::p(shiny::strong(t("A report")), ": ",
                t("its own rows. Where it has none, it uses the study defaults.")),
       shiny::p(shiny::strong(t("Study defaults")), ": ",
-               t("rows whose output_id is blank. They apply to every report that has no row of its own for the same thing: the page header, the run-information footer, the usual cell template, ...")),
+               t("rows whose output_id is blank: only the study's tokens, the statistics' decimals and the report files' settings. The study's look (the page header, the run-information footer, the usual cell template ...) is its copy of its series: change it in step 4 page.")),
       shiny::p(shiny::strong(t("ALL")), ": ",
                t("every row of every report and the defaults at once, with output_id shown: for bulk edits and pasting from Excel.")),
       # the marks after a report's title: its run's state

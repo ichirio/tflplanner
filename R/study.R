@@ -307,6 +307,9 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   # analysis sets, data catalog, code lists and review depth all theirs.
   std <- company_standards(home)
   p <- .study_spec_keys(planner %||% .standard_planner(study_id, std))
+  # (the series the study is made with: the bridges before the folder is
+  # written copy it, .planner_series())
+  p$series <- series
   # a study made from the company standards takes their code lists too
   # (defaults.yml `codelists:`); one made from a planner has that one's
   if (is.null(planner)) {
@@ -386,10 +389,12 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
 
 # The study folder of a planner's study and the series it holds its own
 # copy of (spec/series/<series>/series.yml): list(dir, series); none for no
-# planner or a study with no copy
+# planner or a study with no copy (nor for a planner with no study folder,
+# whose spec's folder is the bridge's copy, .spec_view_dir())
 .study_series_copy_of <- function(planner) {
   dir <- planner$spec$study$dir
-  if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !dir.exists(dir)) {
+  if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !dir.exists(dir) ||
+      .spec_is_view_dir(dir)) {
     return(list(dir = NULL, series = character()))
   }
   root <- .series_copy_root(dir)

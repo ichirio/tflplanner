@@ -21,14 +21,18 @@ own_levels <- function(p, id, args = list(SEX = c("Male", "Female"))) {
 test_that("the cards are the plan's items, in its order", {
   skip_on_cran()
   p <- sample_planner()
-  sp <- .spec_object_last(p, table_sheets(), .study_keys$table)
+  # (the plan: the report's file over its template's chain -- the study's
+  # copy of its series, standard_table's cards -- as tflspec reads it from
+  # the sample's files; the sheets hold the reports' rows only, no study
+  # cards, tflspec#1078, so their bridge says only a report's own)
+  dir <- system.file("sample", "SAMPLE-01", package = "tflplanner")
+  study <- tflspec::tfl_read_study_spec(dir)
   for (id in c("T-14-1-1", "T-14-3-1")) {
     items <- builder_items(p, id)
-    # (the bridge given the ARD's definition, as the builder gives it: no
-    # plan_levels() the ARD already says, #358)
-    plan <- .tflspec_fn(".plan_content_from_sheets")(sp, id, ard_spec = .ard_spec(p$ard))
+    o <- tflspec::tfl_read_output(file.path(dir, "spec", "outputs", paste0(id, ".yml")))
+    plan <- fns_of(tflspec::tfl_resolve_output(o, study)$content)
     # (the ARD's normalization first, then the plan's)
-    expect_identical(fns_of(items)[-1L], fns_of(plan), info = id)
+    expect_identical(fns_of(items), c("normalize_ard", plan[plan != "normalize_ard"]), info = id)
     expect_identical(fns_of(items)[1:2], c("normalize_ard", "table_plan"))
     h <- html(.table_cards(items))
     shown <- sub('data-fn="([^"]+)"', "\\1", regmatches(h, gregexpr('data-fn="[^"]+"', h))[[1L]])

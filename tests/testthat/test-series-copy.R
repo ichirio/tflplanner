@@ -278,8 +278,8 @@ test_that("a study reads its own copy only; a template not copied stops with the
   writeLines(c("spec_version: 2", "study_id: STUDY-R"), file.path(st, "study.yml"))
   rep <- yaml::yaml.load(paste(c(
     "id: T-1", "kind: table",
-    "template:", "  name: tflspec_v1/tflspec_summary", "  analysis:", "    by: TRT01A",
-    "    continuous: [AGE]", "    categorical: [SEX]"), collapse = "\n"))
+    "template:", "  name: tflspec_v1/tflspec_summary", "  by: TRT01A",
+    "  continuous: [AGE]", "  categorical: [SEX]"), collapse = "\n"))
   expect_error(tflspec::tfl_template_resolve(rep, study = st), "tflspec_v1/tflspec_summary is not copied into the study")
   expect_error(tflspec::tfl_template_resolve(rep, study = st),
                paste0("tfl_copy_templates(\"", normalizePath(st, winslash = "/"), "\", \"tflspec_v1/tflspec_summary\")"),
@@ -378,8 +378,8 @@ test_that("series = copies series.yml and every template of the series; each res
   }
   rep <- yaml::yaml.load(paste(c(
     "id: T-1", "kind: table",
-    "template:", "  name: tflspec_v1/tflspec_summary", "  analysis:", "    by: [TRT01A]",
-    "    continuous: [AGE]", "    categorical: [SEX]"), collapse = "\n"))
+    "template:", "  name: tflspec_v1/tflspec_summary", "  by: [TRT01A]",
+    "  continuous: [AGE]", "  categorical: [SEX]"), collapse = "\n"))
   out <- tflspec::tfl_template_resolve(rep, study = st)
   expect_identical(attr(out, "template"), "tflspec_v1/tflspec_summary")
 })

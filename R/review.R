@@ -141,7 +141,20 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   spec$study <- spec$study %||% NULL
   r <- tflspec::tfl_review_spec(spec = spec, ard = p$ard, listings = p$lf,
                                 figures = p$fig_designs, facts = facts)
-  .review_bind(list(.review_no_read_ard(r, p), .rules_report_list(p), .rules_ard_list(p)))
+  r <- .review_study_cells(.review_no_read_ard(r, p), p)
+  .review_bind(list(r, .rules_report_list(p), .rules_ard_list(p)))
+}
+
+# tflspec's T10 "analyses but no cells row" looks for a report's own cells
+# rows and the study's (rows with no output_id); the study's are no sheet
+# rows now but the plan_cells card of its copy of its series' standard_table
+# (tflspec#1078, .cells_study()), which tflspec's review of the sheets does
+# not see: with that card, every table has cells, and T10 is dropped
+.review_study_cells <- function(r, p) {
+  if (!is.data.frame(r) || !any(r$rule %in% "T10")) return(r)
+  sc <- tryCatch(.cells_study(p), error = function(e) list())
+  if (!length(sc)) return(r)
+  r[!r$rule %in% "T10", , drop = FALSE]
 }
 
 # The page sheet's "(none)" (a value left out here, `!unset` in the YAML; the
