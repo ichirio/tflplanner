@@ -136,6 +136,25 @@ test_that("the example TOCs: the sample's reports, and the same with two rows ch
   expect_identical(d$label.x, d$label.y)
 })
 
+test_that("the sample's own TOC: the figures keep their datasets, and each label written is said (#966)", {
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  x <- s$planner
+  f <- system.file("extdata", "SAMPLE-01_TOC.xlsx", package = "tflplanner")
+  sp <- toc_import_spec(toc_import_read(f, toc_rules(home = tempfile())))
+  sp <- .toc_titles_in_header(x, sp)
+  ds <- x$outputs$datasets[match(c("F-14-2-1", "F-14-2-2"), x$outputs$output_id)]
+  expect_false(any(is.na(ds)))
+  ch <- toc_changes(x, sp)
+  # the label: none of the report's own, printed the same from its id, and
+  # written all the same -- said, not left out
+  fx <- ch$info[ch$info$action == "fix", , drop = FALSE]
+  expect_true("OUTPUT_LABEL" %in% fx$name)
+  y <- toc_apply(x, sp, ch)
+  # this TOC has no datasets column: the reports' stay
+  expect_identical(y$outputs$datasets[match(c("F-14-2-1", "F-14-2-2"), y$outputs$output_id)], ds)
+})
+
 test_that("a study copied takes how it reads its TOC, not the TOCs it took in", {
   home <- withr_tempdir()
   old <- options(tflplanner.home = home)

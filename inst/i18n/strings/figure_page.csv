@@ -14,6 +14,7 @@
 "The study has no copy of the series %s: its page is the installed series' (read only).","この試験にはシリーズ %s のコピーがありません。ページはインストールされたシリーズのもの（読むだけ）です。"
 "Copy the series into the study","シリーズを試験にコピー"
 "Edit the study's series...","試験のシリーズを直す..."
+"The study's look is not typed in this sheet: it is the study's copy of its series. Change it with ""Edit the study's series..."" at the top of this step.","試験の見た目はこのシートには書きません。試験のシリーズのコピーが持ちます。このステップの上の「試験のシリーズを直す...」で変えてください。"
 "Page from","ページの元"
 "The definitions this report's page comes from, its template's chain (the study's copy of the series): what this report changes goes over them. A report of its own code chooses its style; a template report's style is its template's.","この帳票のページの元になる定義（テンプレートの継承の並び、試験のシリーズのコピー）。この帳票で変えたものはその上に重なります。自分のコードの帳票はスタイルを選びます。テンプレートの帳票のスタイルはテンプレートのものです。"
 "The series is copied into the study.","シリーズを試験にコピーしました。"

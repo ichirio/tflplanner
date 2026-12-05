@@ -180,6 +180,11 @@
       tg <- target()
       d <- sheet_rows(shiny::isolate(rv$p), sh, tg)
       if (!identical(tg, "")) d$output_id <- NULL
+      # (Study defaults' report sheet: the settings it takes first, the grey
+      # columns after them, #966)
+      if (length(tg) == 1L && is.na(tg) && identical(sh, "report")) {
+        d <- d[c(intersect(.study_report_cols, names(d)), setdiff(names(d), .study_report_cols))]
+      }
       ch <- .std_choices(sh)
       gc <- grid_choices(sh, meta_now())
       for (cn in names(gc)) ch[[cn]] <- unique(c(gc[[cn]], ch[[cn]]))
@@ -217,6 +222,12 @@
     })
     output[[paste0("inh_", sh)]] <- shiny::renderUI({
       d <- inherited()
+      # Study defaults: a look sheet has no study rows (shown grey, empty):
+      # where the study's look is changed, said at the grid (#966)
+      tg <- target()
+      note <- if (length(tg) == 1L && is.na(tg) && !sh %in% .study_row_sheets) shiny::div(
+        class = "small text-muted mt-1",
+        t("The study's look is not typed in this sheet: it is the study's copy of its series. Change it with \"Edit the study's series...\" at the top of this step."))
       # the header: the study's (one for every report, its words
       # the report's tokens), or the report's own -- a copy of the study's
       band <- if (identical(sh, "header") && !is.null(current())) {
@@ -234,9 +245,9 @@
             if (!is.null(d)) .btn(paste0("band_own_", sh), t("A header of this report's own"),
                                   class = "btn-sm btn-outline-secondary py-0")))
       }
-      if (is.null(d)) return(band)
+      if (is.null(d)) return(shiny::tagList(note, band))
       shiny::tagList(
-        band,
+        note, band,
         shiny::tags$details(
           class = "mt-2 small", open = NA,
           shiny::tags$summary(sprintf(

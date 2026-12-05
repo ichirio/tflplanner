@@ -415,7 +415,7 @@ $(document).on('shiny:value', function(e) {
                         placeholder = t("NAME"), style = "max-width: 10rem"),
       shiny::tags$input(type = "text", class = "form-control form-control-sm pg-new-value",
                         placeholder = t("its text")),
-      shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary py-0 pg-token-add",
+      shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary py-0 text-nowrap pg-token-add",
                          t("Add"))))
 }
 
@@ -553,8 +553,9 @@ $(document).on('shiny:value', function(e) {
         shiny::tags$td(class = "pg-inh", d$example[i]))))))
 }
 
-# the tokens a title or footnote may say, as one list to insert from: the
-# report's, the study's, rtfreporter's
+# the tokens a band's line may say (header, titles, footnotes, footer; the
+# series editor's too, #966), as one list to insert from: the report's,
+# the study's, rtfreporter's
 .page_insert_ui <- function(sp, id, t) {
   builtin <- .pg_builtin_names()
   study <- setdiff(.pgs_tokens(sp, id)$name, c(.pg_report_tokens, builtin))
@@ -636,12 +637,14 @@ $(document).on('shiny:value', function(e) {
         if (!all(fig_said == "fit")) .pg_btn("fig_fit", t("Fit to the page")),
         if (any(fig_own)) .pg_btn("fig_native", t("Its own size")),
         help_tip(t("Blank: the figure's own size (the company's figure style for its kind; a figure of your own code, 6.5 x 4.5 in), as rtfreporter places an image. A number: that size in inches. fit: the page's body (its width; its height less the titles and footnotes). The figure is drawn at this size, its text as its theme says; the dpi (step 2) changes only its pixels.")))),
-    card(t("Header"), "(rtf_section(header =))", .page_lines_ui(sp, id, "header", t, kind)),
+    card(t("Header"), "(rtf_section(header =))", .page_lines_ui(sp, id, "header", t, kind),
+         .page_insert_ui(sp, id, t)),
     card(shiny::tagList(t("Titles"), " ", .page_heading_ui(sp, id, t)), "(rtf_titles())",
          size("rtf_titles"), .page_lines_ui(sp, id, "titles", t, kind), .page_insert_ui(sp, id, t)),
     card(t("Footnotes"), "(rtf_footnotes())", size("rtf_footnotes"),
          .page_lines_ui(sp, id, "footnotes", t, kind), .page_insert_ui(sp, id, t)),
-    card(t("Footer"), "(rtf_section(footer =))", .page_lines_ui(sp, id, "footer", t, kind)))
+    card(t("Footer"), "(rtf_section(footer =))", .page_lines_ui(sp, id, "footer", t, kind),
+         .page_insert_ui(sp, id, t)))
 }
 
 # A line number for a new line of a band: after the last line the page has

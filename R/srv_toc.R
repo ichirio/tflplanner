@@ -499,7 +499,8 @@
                  remove = t("will be taken out (the TOC dropped it)"),
                  ask = t("edited here, and changed in the TOC"),
                  keep = t("edited here; the TOC's is the same as the last time"),
-                 move = t("added here: moves after the TOC's lines"))
+                 move = t("added here: moves after the TOC's lines"),
+                 fix = t("written as the report's own; it prints the same"))
     # (the report's title: t("Title") is the study's)
     info_lab <- c(OUTPUT_LABEL = t("Label"), OUTPUT_TITLE = t("Report title"),
                   OUTPUT_POPULATION = t("Analysis set text"), OUTPUT_SECTION = t("Section"))
@@ -525,7 +526,7 @@
             if (a %in% c("keep", "ask")) shiny::tagList(
               shiny::span(class = "text-muted", now), " \u2192 ", inf$toc[j],
               choose(toc_id(paste0("info_", j))))
-            else if (a == "add") inf$toc[j]
+            else if (a %in% c("add", "fix")) inf$toc[j]
             else shiny::tagList(shiny::span(class = "text-muted", now), " \u2192 ", inf$toc[j]))
         }))
     }
@@ -599,7 +600,7 @@
     n_edit <- sum(!is.na(kp$toc)) + sum(inf$action %in% c("keep", "ask")) +
       sum(l$action == "ask")
     has_edit <- r$output_id %in% c(kp$output_id[!is.na(kp$toc)],
-                                   inf$output_id[inf$action %in% c("keep", "ask")])
+                                   inf$output_id[inf$action %in% c("keep", "ask", "fix")])
     shown <- which(r$status != "same" | show_same | has_edit)
     skipped <- attr(sp, "skipped")
     n_skip <- if (is.null(skipped)) 0L else NROW(skipped)

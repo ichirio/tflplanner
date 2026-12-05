@@ -721,22 +721,24 @@ app_ui <- function(lang = "en") {
           shiny::uiOutput("program_state"),
           code_view("program", lang)),
         result = shiny::tagList(
-          shiny::div(class = "d-flex justify-content-between align-items-center gap-2 mb-1 small",
+          shiny::div(class = "d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1 small",
                      shiny::span(t("First page (sample)")),
+                     # (no button text wraps: the buttons go to a row of
+                     # their own when the pane is narrow, #966)
                      shiny::div(
-                       class = "d-flex gap-1",
+                       class = "d-flex flex-wrap gap-1",
                        # a table's numbers: its ARD made again (step 2's button)
                        .btn("page_fetch", t("Update preview"),
-                            class = "btn-sm btn-outline-primary py-0"),
+                            class = "btn-sm btn-outline-primary py-0 text-nowrap"),
                        # fit to the pane's width by default; actual size
                        # on a click, remembered in this browser
                        shiny::tags$button(
                          type = "button", id = "page_fit",
-                         class = "btn btn-sm btn-outline-secondary py-0",
+                         class = "btn btn-sm btn-outline-secondary py-0 text-nowrap",
                          onclick = "rpPageFit(!rpPageFitOn());",
                          t("Fit to width")),
                        .btn("page_full", t("Full size"),
-                            class = "btn-sm btn-outline-secondary py-0"))),
+                            class = "btn-sm btn-outline-secondary py-0 text-nowrap"))),
           shiny::div(class = "rp-page-wrap", shiny::uiOutput("page_sample"))))))
 
   bslib::page_navbar(

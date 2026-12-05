@@ -31,6 +31,7 @@
 "Taking it in...","取り込み中…"
 "The population becomes the last title line.","解析対象集団はタイトルの最後の行になります。"
 "will be added","足します"
+"written as the report's own; it prints the same","この帳票の値として書きます。印刷は変わりません"
 "will be updated","更新します"
 "will be taken out (the TOC dropped it)","外します（TOC から消えた行）"
 "edited here, and changed in the TOC","ここで直した行。TOC でも変わりました"

@@ -222,7 +222,10 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 # list's): a row an item, with `action` "add" (none here, and the TOC gives
 # another than the last time), "update" (here as the last TOC said), "keep"
 # (edited or cleared here, the TOC unchanged) or "ask" (edited here, and
-# changed in the TOC).  "keep" and "ask" stay unless chosen.
+# changed in the TOC).  "keep" and "ask" stay unless chosen.  With
+# `printed` (what would change), an item the report has none of and prints
+# the same from its default is "fix": toc_apply() writes it as the report's
+# own (it was "add" there), which changes nothing printed.
 .toc_info_changes <- function(x, spec, last, id, printed = character()) {
   vals <- .toc_tokens(spec, id)
   items <- setdiff(names(.toc_token_items), "OUTPUT_SECTION")
@@ -241,13 +244,14 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
     }
     if (.is_blank(n_)) n_ <- NA_character_
     # no value of its own: the report prints one all the same ({OUTPUT_LABEL}
-    # "Table 14.1.1" from its id); the TOC's the same is no change to say
-    # (`printed`, what would change; toc_apply() writes it all the same)
-    if (is.na(n_) && !identical(k, "OUTPUT_SECTION") &&
-        identical(unname(printed[k]), t_)) next
+    # "Table 14.1.1" from its id); the TOC's the same changes nothing printed,
+    # but toc_apply() writes it as the report's own: said as "fix"
+    same_print <- is.na(n_) && !identical(k, "OUTPUT_SECTION") &&
+      identical(unname(printed[k]), t_)
     w_ <- was[[k]]
     w_ <- if (is.null(w_) || .is_blank(w_)) NA_character_ else as.character(w_)
     a <- if (identical(n_, t_)) NA_character_
+      else if (same_print) "fix"
       else if (is.na(n_)) { if (identical(t_, w_)) "keep" else "add" }
       else if (identical(n_, w_)) "update"
       else if (identical(t_, w_)) "keep"
@@ -483,8 +487,11 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   # the reports' datasets as the TOC says them (the report list shows them
   # until the ARD names its own); a new listing or figure reads them; the
   # analysis data of a table's, kept to its set's subjects
+  # (a TOC with no datasets column, or a blank cell: the report's are left
+  # as they are)
   ds <- attr(spec, "datasets")
-  ds <- ds[!is.na(names(ds)) & names(ds) %in% x$outputs$output_id]
+  ds <- ds[!is.na(names(ds)) & names(ds) %in% x$outputs$output_id &
+             !vapply(ds, .is_blank, NA)]
   if (length(ds)) {
     o <- x$outputs
     if (is.null(o$datasets)) o$datasets <- rep(NA_character_, nrow(o))
