@@ -6,7 +6,7 @@
 
 # (tflspec#1098 is where a series has R functions)
 sfn_skip <- function() {
-  skip_if_not("series_fns" %in% names(formals(tflspec::tfl_setup_program)),
+  skip_if_not("tfl_with_series_fns" %in% getNamespaceExports("tflspec"),
               "tflspec before #1098 (a series' own R functions)")
 }
 
@@ -174,7 +174,7 @@ test_that("a card of a series function reads its definition in its report's scop
   # the report of demo_v1/demo_fig open: its card as a tflspec function's
   o <- yaml::read_yaml(file.path(st, "spec", "outputs", "F-DEMO.yml"))
   .cards_scope_set(o, st)
-  expect_identical(names(.cards_scope()), "demoseries::demo_curves")
+  expect_identical(names(.cards_scope()), "demo_curves")
   ent <- .schema_of("demo_curves")
   expect_identical(ent$package, "demoseries")
   expect_identical(ent$formals, c("strata", "risktable", "linewidth"))
@@ -183,7 +183,12 @@ test_that("a card of a series function reads its definition in its report's scop
   expect_true(isTRUE(ent$formal_defaults$risktable))
   expect_identical(.arg_help("demo_curves", "risktable"),
                    "Whether the risk table is shown under the curves.")
+  # (an argument ggplot2 also has: its @param text, not ggplot2's help)
+  expect_identical(.arg_help("demo_curves", "linewidth"), "The curves' line width.")
   expect_true(.args_known("demo_curves"))
+  # "+ Add an item" offers it among a figure's plots; out of scope, not
+  plots <- function() .item_choices(.in_cards_scope(tflspec::tfl_schema()), "plot")
+  expect_true("demo_curves" %in% plots())
   expect_match(args_to_r("demo_curves", list(strata = "TRT01A")), "^strata = .*TRT01A")
   # (its definitions table, as a tflspec function's)
   defs <- .arg_defs(fn = "demo_curves")
@@ -195,6 +200,10 @@ test_that("a card of a series function reads its definition in its report's scop
   expect_null(.cards_scope())
   expect_null(.schema_of("demo_curves"))
   expect_null(.arg_defs(fn = "demo_curves"))
+  expect_false("demo_curves" %in% plots())
+  # (a report as tflspec makes it: the same scope)
+  .cards_scope_set(tflspec::tfl_output("F-DEMO", "figure", template = list(name = "demo_v1/demo_fig")), st)
+  expect_identical(.schema_of("demo_curves")$package, "demoseries")
   # (tflspec's own functions read the same with a scope or without)
   .cards_scope_set(o, st)
   with_scope <- .schema_of("plan_sort")

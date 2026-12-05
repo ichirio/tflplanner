@@ -189,12 +189,13 @@ nav_hint <- function(text, where = c("group", "field"), lang = "en") {
 # to `kinds` (a figure entry's `figure:`, or "plan" for a table's verbs),
 # each labelled "meaning (fn)", grouped by kind; `pkg::fn` typed is taken
 # as it is.  Enter adds (the button `<id>__add`), and the first field of
-# the new card gets the focus.
+# the new card gets the focus.  In the open report's scope, its series'
+# functions are offered too (tflspec#1096).
 #' @noRd
 add_item_input <- function(id, kinds = NULL, schema = NULL, lang = "en", placeholder = NULL) {
   t <- function(x) tr(x, lang)
   schema <- schema %||% (if (requireNamespace("tflspec", quietly = TRUE)) {
-    tryCatch(tflspec::tfl_schema(), error = function(e) NULL)
+    tryCatch(.in_cards_scope(tflspec::tfl_schema()), error = function(e) NULL)
   })
   entries <- .item_choices(schema, kinds, lang)
   shiny::div(

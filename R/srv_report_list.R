@@ -261,8 +261,12 @@
     id <- current()
     tpl_copies_ver()
     dir <- rv$study$path
-    o <- if (!is.null(id)) shiny::isolate(rv$p)$spec$outputs[[id]]
-    .cards_scope_set(o, dir)
+    sp <- shiny::isolate(rv$p)$spec
+    o <- if (!is.null(id)) sp$outputs[[id]]
+    # (the study's spec when it knows its folder: the report is resolved
+    # once, with its copy of the series; else the folder)
+    st <- if (inherits(sp$study, "tfl_study_spec") && !is.null(sp$study$dir)) sp$study else dir
+    .cards_scope_set(o, st)
   }, priority = 50)
   session$onSessionEnded(function() .cards_scope_set(NULL))
 
