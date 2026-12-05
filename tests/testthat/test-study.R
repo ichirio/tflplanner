@@ -2,9 +2,28 @@
 # and locally with NOT_CRAN=true, not in CRAN's check)
 skip_on_cran()
 
+# tflspec's example workbooks, their reports' rows: the workbooks' study rows
+# of the look (cells, header, footer ...) are no study's -- the sheets hold
+# reports only, tflspec#1078, and a study's look is its copy of its series
+# --; the study rows kept are the tokens, the decimals, the code lists and
+# the report sheet's settings (.study_row_sheets)
 sample_planner <- function() {
   d <- system.file("extdata", "ard-spec", package = "tflspec")
-  read_planner(file.path(d, c("report.xlsx", "study.xlsx")))
+  p <- read_planner(file.path(d, c("report.xlsx", "study.xlsx")))
+  for (sh in intersect(c(table_sheets(), report_sheets()), names(p$sheets))) {
+    x <- p$sheets[[sh]]
+    if (!is.data.frame(x) || !nrow(x) || is.null(x$output_id)) next
+    st <- is.na(x$output_id) | !nzchar(x$output_id)
+    if (!any(st)) next
+    if (identical(sh, "report")) {
+      for (cn in setdiff(names(x), c("output_id", "note", .study_report_cols))) x[[cn]][st] <- NA
+    } else if (!sh %in% c(.study_row_sheets, "codelists")) {
+      x <- x[!st, , drop = FALSE]
+      rownames(x) <- NULL
+    }
+    p$sheets[[sh]] <- x
+  }
+  p
 }
 
 # a fresh home and study root for one test
