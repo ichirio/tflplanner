@@ -287,6 +287,9 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
                          root = studies_root(home),
                          home = tflplanner_home()) {
   study_id <- .check_study_id(study_id)
+  # (tflspec told of this home's series folder, as the app does: the bridges
+  # copy a series before the folder is written, with no `dir`, #963)
+  .series_dir_option(home)
   # (the series first: a study is made with its copy of one, canon 11-24;
   # a planner's study with a copy of its own gives that copy)
   src_series <- .study_series_copy_of(planner)
