@@ -1,12 +1,12 @@
 # The study's tokens: words every report's header, footer, titles and
-# footnotes may say ({COMPANY}, {ANALYSIS_TYPE} ...), kept as the tokens
+# footnotes may say ({COMPANY}, {STATUS}, {ANALYSIS_TYPE} ...), kept as the tokens
 # sheet's study rows (a blank output_id) and written once for every report
 # (programs/study_setup.R's page section).  A report's own ({OUTPUT_TITLE} ...)
 # are its rows of the same sheet.  The study's fields ({STUDY_ID},
 # {STUDY_TITLE} ...) are tflspec's, from study.yml (canon 12-01): no rows.
 
 # the study's words the study tab sets, in the order it shows them
-.study_token_names <- c("COMPANY", "ANALYSIS_TYPE")
+.study_token_names <- c("COMPANY", "STATUS", "ANALYSIS_TYPE")
 
 # A study token's value (NA: none)
 study_token <- function(x, name) {

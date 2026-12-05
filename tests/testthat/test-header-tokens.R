@@ -32,6 +32,8 @@ test_that("a new study's header is the package's, its words tokens", {
   # ({STUDY_ID} is tflspec's, from study.yml: no row of the tokens sheet)
   expect_identical(study_token(x, "STUDY_ID"), NA_character_)
   expect_identical(study_token(x, "ANALYSIS_TYPE"), "Final Analysis")
+  # (tflspec_v1's header says {STATUS}: a new study has a value for it)
+  expect_identical(study_token(x, "STATUS"), "DRAFT")
   expect_true(.uses_page_setup(x))
   # a study with no tokens of its own: its header in each program, and
   # study_setup.R sourced all the same (the study setup, #268)

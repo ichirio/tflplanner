@@ -213,6 +213,7 @@
     # the study's words in every report's header, set once (the study tab)
     default_tokens = default("tokens",
       list(name = "COMPANY", value = "Company"),
+      list(name = "STATUS", value = "DRAFT"),
       list(name = "ANALYSIS_TYPE", value = "Final Analysis")))
   s
 }
