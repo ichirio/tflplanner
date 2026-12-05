@@ -403,6 +403,12 @@ read_standards <- function(path) {
     for (k in intersect(.std_optional[[s]], setdiff(names(b[[s]]), names(d)))) {
       d[[k]] <- NA_character_
     }
+    # (a study-row sheet takes the columns of the sheet it seeds: one that
+    # sheet gained later, e.g. default_report's `template`, is left blank in
+    # a workbook written before it)
+    if (startsWith(s, "default_")) {
+      for (k in setdiff(names(b[[s]]), names(d))) d[[k]] <- NA_character_
+    }
     miss <- setdiff(names(b[[s]]), names(d))
     if (length(miss)) {
       stop("Standards sheet `", s, "` lacks column(s): ",
