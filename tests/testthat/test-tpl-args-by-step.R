@@ -1,12 +1,21 @@
-# A template report may write its arguments flat (`template: args:`), by
-# step (`template: analysis:` / `content:`) or directly under `template:`,
-# as tflspec reads them (#751, item 1).  The cards read all three (the old
-# forms until tflspec's PR-3b); tflplanner writes a series template's
-# report in the direct form, the canon's (plan 23, P2), and a built-in
-# template's as before (flat `args:`, its `analysis:` / `content:` parts).
+# A template report writes its arguments directly under `template:`, beside
+# `name:` (plan 23, P2): the one form tflspec reads since PR-3b
+# (tflspec#1083), which stops on the old ones -- flat `template: args:` and
+# by step (`template: analysis:` / `content:`, #751 item 1).  The cards still
+# read the old forms as one map; tflplanner writes a series template's
+# report in the direct form, and a built-in template's as tflspec's
+# tfl_output holds it (one list `args`, which tfl_write_output() writes
+# directly under `template:`), never a part.
 
+# The twin T-14-1-1T (a file in the direct form) with its template as the
+# old form wrote it -- `args:` and the step sections -- for the reader
 tpl_by_step <- function() {
-  yaml::read_yaml(testthat::test_path("fixtures", "twins", "T-14-1-1T.yml"))
+  o <- yaml::read_yaml(testthat::test_path("fixtures", "twins", "T-14-1-1T.yml"))
+  t <- o$template
+  o$template <- list(name = t$name, args = t["population"],
+                     analysis = t[c("by", "continuous", "categorical", "missing_row")],
+                     content = t[c("labels", "cells", "max_rows")])
+  o
 }
 
 test_that("a template's arguments by step are read as one map, flat ones first", {
@@ -57,7 +66,7 @@ test_that(".tpl_of() gives T-14-1-1T's values, and .tpl_output() writes them bac
   expect_false("max_rows" %in% names(.tpl_args_of(w$template)))
   expect_false("max_rows" %in% names(w$template))
   expect_identical(w$tokens$OUTPUT_POPULATION, "Safety Analysis Set")
-  expect_identical(w$style, "standard")
+  expect_identical(w$page$footnotes[["1"]]$left, "SD = Standard Deviation.")
 })
 
 test_that("a series report flat or by step is written back directly under template:, its values and order kept", {
@@ -114,16 +123,16 @@ test_that("a new series report is written direct; a section's name that is an ow
   expect_identical(.tpl_args_of(w), .tpl_args_of(t4))
 })
 
-test_that("a built-in template's report keeps args: and its analysis:/content: parts (no direct value until PR-3b)", {
+test_that("a built-in template's report keeps its arguments in one args list, an old part read into it", {
   t <- list(name = "demog", args = list(by = "TRT01A", max_rows = 30L))
   w <- .tpl_write_args(t, list(by = "TRT01A", max_rows = 12L, continuous = "AGE"))
   expect_identical(w, list(name = "demog", args = list(by = "TRT01A", max_rows = 12L, continuous = "AGE")))
-  # (a value in a part stays there, a new one flat, an emptied part dropped)
+  # (a value of an old part, `analysis:` / `content:`, goes into `args`, the
+  # part goes: tflspec#1083 reads none in a file)
   b <- list(name = "demog", args = list(by = "ARM"), analysis = list(continuous = "AGE"),
             content = list(max_rows = 9L))
   w <- .tpl_write_args(b, list(by = "ARM", continuous = "WEIGHT", zzz = TRUE))
-  expect_identical(w, list(name = "demog", args = list(by = "ARM", zzz = TRUE),
-                           analysis = list(continuous = "WEIGHT")))
+  expect_identical(w, list(name = "demog", args = list(by = "ARM", continuous = "WEIGHT", zzz = TRUE)))
   # (a new report: flat)
   expect_identical(.tpl_write_args(list(name = "demog"), list(by = "TRT01A")),
                    list(name = "demog", args = list(by = "TRT01A")))
@@ -189,11 +198,12 @@ test_that("the arguments are read where tflspec reads them: directly under templ
 test_that("the reader agrees with tflspec's for a series template (#751 item 1)", {
   given <- tryCatch(get(".tr_given", envir = asNamespace("tflspec")), error = function(e) NULL)
   skip_if(is.null(given), "this tflspec has no .tr_given()")
+  # (the direct form, the one tflspec reads since tflspec#1083: a step
+  # section is an argument of that name there, which the template has not)
   cases <- list(
-    list(name = "s/x", args = list(by = "A"), analysis = list(by = "B", continuous = "AGE")),
-    list(name = "s/x", analysis = list(by = "B"), args = list(by = "A")),
-    list(name = "s/x", continuous = "AGE", content = list(max_rows = 3L), page = list(title = "T")),
-    list(name = "s/x", data = list(from = "ADSL"), by = "C"))
+    list(name = "s/x", by = "A", continuous = "AGE"),
+    list(name = "s/x", continuous = "AGE", max_rows = 3L, title = "T"),
+    list(name = "s/x", from = "ADSL", by = "C", labels = list(AGE = "Age")))
   for (t in cases) {
     a <- .tpl_args_of(t)
     expect_identical(a[order(names(a))], {

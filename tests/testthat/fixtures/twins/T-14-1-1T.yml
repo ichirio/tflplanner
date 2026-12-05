@@ -11,32 +11,29 @@ codelists:
       label: Control 100 mg
 template:
   name: tflspec_v1/tflspec_summary
-  args:
-    population: SAF
-  analysis:
-    by:
-      - TRT01A
-    continuous:
-      - AGE
-    categorical:
-      - AGEGR1
-      - SEX
-      - RACE
-      - ECOGBL
-    missing_row: false
-  content:
-    labels:
-      AGE: Age (years)
-      AGEGR1: Age group, n (%)
-      SEX: Sex, n (%)
-      RACE: Race, n (%)
-      ECOGBL: Baseline ECOG, n (%)
-    cells:
-      'n': '{N}'
-      Mean (SD): '{mean} ({sd})'
-      Median: '{median}'
-      Min, Max: '{min}, {max}'
-    max_rows: 30
+  population: SAF
+  by:
+    - TRT01A
+  continuous:
+    - AGE
+  categorical:
+    - AGEGR1
+    - SEX
+    - RACE
+    - ECOGBL
+  missing_row: false
+  labels:
+    AGE: Age (years)
+    AGEGR1: Age group, n (%)
+    SEX: Sex, n (%)
+    RACE: Race, n (%)
+    ECOGBL: Baseline ECOG, n (%)
+  cells:
+    'n': '{N}'
+    Mean (SD): '{mean} ({sd})'
+    Median: '{median}'
+    Min, Max: '{min}, {max}'
+  max_rows: 30
 tokens:
   OUTPUT_TITLE: Demographic Characteristics
   OUTPUT_POPULATION: Safety Analysis Set
@@ -44,5 +41,4 @@ page:
   footnotes:
     '1':
       left: SD = Standard Deviation.
-style: standard
 
