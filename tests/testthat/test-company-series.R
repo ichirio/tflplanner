@@ -29,15 +29,16 @@ cs_with_font <- function(std, font = "Arial", size = "10") {
 
 # A workbook of before the company series, of a fictional company with a
 # look of its own: its font, a header and footer line, its categorical cell
-cs_workbook <- function() {
-  f <- file.path(withr_tempdir(), "fictional-company.xlsx")
+# (its folder lasts as long as `env`, the test's)
+cs_workbook <- function(env = parent.frame()) {
+  f <- file.path(withr_tempdir(env), "fictional-company.xlsx")
   writexl::write_xlsx(c(cs_with_font(.builtin_standards()), cs_old_look()), f)
   f
 }
 
 # cs_workbook() installed (read_standards() warns for its look sheets)
-cs_install <- function() {
-  suppressWarnings(suppressMessages(setup_tflplanner(standards = cs_workbook())))
+cs_install <- function(env = parent.frame()) {
+  suppressWarnings(suppressMessages(setup_tflplanner(standards = cs_workbook(env))))
 }
 
 # tflspec's converter stood in for, in its shape: it records what it was

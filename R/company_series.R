@@ -158,13 +158,16 @@
 }
 
 # Whether an old workbook's look (.company_old_look()) is its own: a look
-# sheet's rows (the report sheet's but its study settings too) other than
-# the old built-in draft's (.company_draft_look()), or a font set (the
-# draft had none).  A workbook that keeps the draft's look, like no
-# workbook, takes the base series as it is (OPEN-7).
+# sheet it has with rows (the report sheet's but its study settings too)
+# other than the old built-in draft's (.company_draft_look()), or a font
+# set (the draft had none).  A look sheet it does not have is the draft's
+# (the old path kept the built-in sheet a workbook left out), so a
+# workbook of the standards now has none.  A workbook that keeps the
+# draft's look, like no workbook, takes the base series as it is (OPEN-7).
 .company_has_look <- function(look = .company_old_look()) {
   d <- .company_draft_look()
   for (k in c(.std_look_sheets, "default_report")) {
+    if (is.null(look[[k]])) next
     sh <- sub("^default_", "", k)
     if (!identical(.company_look_rows(look[[k]], sh), .company_look_rows(d[[k]], sh))) {
       return(TRUE)

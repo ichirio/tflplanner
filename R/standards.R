@@ -449,8 +449,8 @@ read_standards <- function(path) {
   if ("settings" %in% have) {
     st <- .std_read_raw(path, "settings")
     if (all(c("key", "value") %in% names(st))) {
-      k <- trimws(st$key[!is.na(st$value)])
-      out <- c(out, paste0("settings ", intersect(.std_look_settings, k)))
+      k <- intersect(.std_look_settings, trimws(st$key[!is.na(st$value)]))
+      if (length(k)) out <- c(out, paste0("settings ", k))
     }
   }
   out
