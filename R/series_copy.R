@@ -161,10 +161,17 @@
 
 # The R files of series `s` the study's copy takes: each one of its
 # source's R/ (`src`, .copy_source(); NULL: none found) the copy has not,
-# copied and recorded as series.yml is; those it has, "present".  Gives
+# copied and recorded as series.yml is; those it has, "present".  Only with
+# a copy's series.yml that names the series' `package:` (the one copied
+# now, or the study's own already there): tflspec reads a series with R
+# functions only with one (tflspec#1102), so a study whose copy of
+# series.yml has none keeps its copy as it is, with no R/.  Gives
 # list(entries, rows).
 .copy_r_series <- function(root, s, entries, src) {
   rows <- list()
+  if (!.copy_names_package(file.path(root, s, "series.yml"))) {
+    return(list(entries = entries, rows = rows))
+  }
   for (f in if (!is.null(src)) .copy_r_files(.copy_r_dir(src$path))) {
     key <- .copy_r_key(f)
     dest <- file.path(root, s, key)
@@ -177,6 +184,14 @@
     }
   }
   list(entries = entries, rows = rows)
+}
+
+# Whether the series.yml at `f` names the R package of the series'
+# functions (`package:`, one name)
+.copy_names_package <- function(f) {
+  if (!file.exists(f)) return(FALSE)
+  p <- tryCatch(yaml::read_yaml(f)$package, error = function(e) NULL)
+  is.character(p) && length(p) == 1L && !is.na(p) && nzchar(p)
 }
 
 # A template's source as a copy under the name `name` holds it: its bytes,
@@ -372,7 +387,10 @@
 #' its templates' cards call, [tflspec::tfl_series_read()]) has them copied
 #' with its `series.yml`, each R file whole, into
 #' `<study_dir>/spec/series/<series>/R/`, and recorded the same way (the
-#' key `R/<file>.R`); the study's programs `source()` that copy.  A series
+#' key `R/<file>.R`); the study's programs `source()` that copy.  They are
+#' copied only with a `series.yml` that names the series' `package:` (the
+#' one copied, or the study's copy already there): a study whose copy of
+#' `series.yml` names none keeps its copy as it is, with no `R/`.  A series
 #' installed as a package has no R files there: its functions are called
 #' from the package, and nothing is copied.
 #'

@@ -79,7 +79,10 @@ A series with R functions of its own (\verb{R/} beside its \code{series.yml}, or
 its templates' cards call, \code{\link[tflspec:tfl_series_read]{tflspec::tfl_series_read()}}) has them copied
 with its \code{series.yml}, each R file whole, into
 \verb{<study_dir>/spec/series/<series>/R/}, and recorded the same way (the
-key \verb{R/<file>.R}); the study's programs \code{source()} that copy.  A series
+key \verb{R/<file>.R}); the study's programs \code{source()} that copy.  They are
+copied only with a \code{series.yml} that names the series' \verb{package:} (the
+one copied, or the study's copy already there): a study whose copy of
+\code{series.yml} names none keeps its copy as it is, with no \verb{R/}.  A series
 installed as a package has no R files there: its functions are called
 from the package, and nothing is copied.
 
