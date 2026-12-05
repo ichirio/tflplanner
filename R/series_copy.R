@@ -121,14 +121,17 @@
 # ---- a series' own R functions (tflspec#1096) -----------------------------------
 
 # The R/ folder of a series' source at `path` (its series.yml's folder), as
-# tflspec finds it: R/ beside it, or ../R when the folder is a package
-# source's inst/.  NULL when there is none, or for a tflspec that reads no
-# series functions (then nothing of R/ is copied).  An installed package
-# has no R files there: its functions are called from the package.
+# tflspec reads it (tfl_series_read()'s `r_dir`: R/ beside it, or ../R when
+# the folder is a package source's inst/).  NULL when there is none, or for
+# a tflspec that reads no series functions (then nothing of R/ is copied).
+# An installed package has none: its functions are called from the
+# package.  A series tflspec cannot read has none here (the study's read
+# of its copy says why).
 .copy_r_dir <- function(path) {
-  f <- get0(".series_fns_dir", envir = asNamespace("tflspec"), mode = "function",
-            inherits = FALSE)
-  if (is.function(f) && !is.null(path)) f(path)
+  if (is.null(path)) return(NULL)
+  d <- tryCatch(tflspec::tfl_series_read(basename(path), dir = dirname(path))$r_dir,
+                error = function(e) NULL)
+  if (is.character(d) && length(d) == 1L && !is.na(d)) d
 }
 
 # the R files of an R/ folder, sorted: those tflspec reads and a study's
