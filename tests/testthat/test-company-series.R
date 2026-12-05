@@ -316,3 +316,51 @@ test_that("with no workbook a company series made once is the one a new study co
   expect_message(s <- new_study("CS-5"), "company series acme_v1")
   expect_identical(list.files(file.path(s$path, "spec", "series")), "acme_v1")
 })
+
+# A new study of the home as it is, with tflspec's example ADSL and one
+# demographics report from its template; its hand run's RTF as one text
+# (the company look checked where it prints: #963's comparison of the old
+# route and the new, by RTF, made a test)
+cs_rtf <- function(id) {
+  s <- suppressMessages(new_study(id))
+  adam <- file.path(s$path, "data", "adam")
+  dir.create(adam, recursive = TRUE, showWarnings = FALSE)
+  e <- new.env()
+  utils::data(list = "adsl", package = "tflspec", envir = e)
+  saveRDS(e$adsl, file.path(adam, "adsl.rds"))
+  s <- suppressMessages(open_study(id))
+  args <- list(population = "SAF", by = "TRT01A", continuous = "AGE", categorical = "SEX")
+  o <- tflspec::tfl_output("T-DM", "table", label = "demog", common = list(population = "SAF"),
+                           template = list(name = "demog", args = args))
+  b <- tflspec::tfl_template_to_spec(o, .code_spec(s$planner)$study)
+  s$planner <- suppressMessages(.spec_add_output(s$planner, b, label = "demog", population = "SAF"))
+  s <- suppressWarnings(suppressMessages(save_study(s, fill_widths = TRUE)))
+  suppressWarnings(suppressMessages(run_study(s, "T-DM")))
+  f <- file.path(s$path, "output", "tfl", "T-DM.rtf")
+  if (!file.exists(f)) {
+    log <- file.path(s$path, "logs", "preview", "T-DM.log")
+    fail(paste(c("no T-DM.rtf", if (file.exists(log)) utils::tail(readLines(log), 20)),
+               collapse = "\n"))
+    return(NA_character_)
+  }
+  paste(readLines(f, warn = FALSE), collapse = "\n")
+}
+
+test_that("a report of a study from a workbook with a look prints the company's header, footer and font", {
+  skip_if_not("tfl_series_look_from_sheets" %in% getNamespaceExports("tflspec"),
+              "this tflspec has no tfl_series_look_from_sheets()")
+  local_home()
+  cs_install()
+  rtf <- cs_rtf("CS-R1")
+  expect_match(rtf, "Fictional Pharma Co.", fixed = TRUE)
+  expect_match(rtf, "a fictional footer", fixed = TRUE)
+  expect_match(rtf, "\\\\f[0-9]+\\\\f[a-z]+[^;]* Arial;")
+})
+
+test_that("a report of a study from the built-in standards prints, its {STATUS} the study's", {
+  local_home()
+  rtf <- cs_rtf("CS-R2")
+  # (tflspec_v1's header says {COMPANY} and {STATUS}: a new study has both)
+  expect_match(rtf, "DRAFT", fixed = TRUE)
+  expect_false(grepl("Fictional Pharma Co.", rtf, fixed = TRUE))
+})
