@@ -6,7 +6,9 @@ skip_on_cran()
 # of the look (cells, header, footer ...) are no study's -- the sheets hold
 # reports only, tflspec#1078, and a study's look is its copy of its series
 # --; the study rows kept are the tokens, the decimals, the code lists and
-# the report sheet's settings (.study_row_sheets)
+# the report sheet's settings (.study_row_sheets).  The study's tokens: the
+# sample standard's COMPANY and STATUS, which the header of the test series'
+# standard page says (a token with no value stops the program)
 sample_planner <- function() {
   d <- system.file("extdata", "ard-spec", package = "tflspec")
   p <- read_planner(file.path(d, c("report.xlsx", "study.xlsx")))
@@ -23,7 +25,7 @@ sample_planner <- function() {
     }
     p$sheets[[sh]] <- x
   }
-  p
+  with_sample_tokens(p)
 }
 
 # a fresh home and study root for one test
