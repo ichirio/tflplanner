@@ -268,7 +268,9 @@
   scl <- if (whole && .has_yaml_spec(root)) {
     tryCatch(.study_spec_read(root)$codelists %||% list(), error = .old_form_reraise)
   }
-  p <- .spec_sync(p, meta, codelists = scl)
+  # (and its copy of its series, the folder's: a planner read from its
+  # state -- an import, write_spec() -- has no spec to say it)
+  p <- .spec_sync(p, meta, codelists = scl, dir = if (whole) root)
   attr(p, "changed") <- NULL
   # (a planner with no spec is written whole: what of study.yml the writer
   # does not write -- the AI screens' ai:, a block by hand, a settings:
