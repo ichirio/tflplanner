@@ -120,13 +120,17 @@
 # from study.yml's settings: (spec_report.R, spec_setup.R, table_spec.R,
 # template defaults settings.<key>), tokens: and the rest
 # of the spec (defaults, styles, patterns, data); none of these fields.
-# Their values reach a page through the tokens sheet's study rows
-# (.meta_tokens()), which the key keeps.
-.program_key_unread <- c("title", "short_title", "compound", "phase", "description",
-                         "created", "updated", "tflplanner")
+# Their values reach a page as tflspec's STUDY_* tokens (canon 12-01),
+# which only the study setup's options(rtfreporter.tokens =) says (a
+# report's code leaves the study's tokens to it): the setup is written at
+# each save, no report's program again.
+# (the fields from tflspec's list, .study_fields(): study_id is read)
+.program_key_unread <- function() {
+  c(setdiff(.study_fields(), "study_id"), "created", "updated", "tflplanner")
+}
 .program_key_spec_study <- function(st) {
   if (is.list(st) && is.list(st$study)) {
-    st$study <- st$study[setdiff(names(st$study), .program_key_unread)]
+    st$study <- st$study[setdiff(names(st$study), .program_key_unread())]
   }
   st
 }

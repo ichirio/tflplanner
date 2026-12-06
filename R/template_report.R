@@ -66,7 +66,7 @@
     rows <- lapply(files, function(fl) {
       top <- readLines(fl, n = 80L, warn = FALSE, encoding = "UTF-8")
       lab <- sub("^label:\\s*", "", grep("^label:", top, value = TRUE)[1L])
-      # (the template's own `kind:` first -- km_cards is a figure with no
+      # (the template's own `kind:` first -- km_1 is a figure with no
       # `figure:` key; else a `figure:` a figure, a listing's style a
       # listing, else a table)
       kind <- trimws(sub("^kind:\\s*", "", grep("^kind:", top, value = TRUE)[1L]))

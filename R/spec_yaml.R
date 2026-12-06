@@ -55,9 +55,13 @@
 # and figure sheets, the figure designs, the study's fields, and the study's
 # code lists (`codelists`, study$codelists: the study_codelists sheet, which
 # a report's `list` cell names; NULL -- a planner with no spec -- none given,
-# and tflspec reads the defaults.yml it writes over)
+# and tflspec reads the defaults.yml it writes over), and the study's company
+# tokens (`company`, spec/options.yml `tokens:`: the sheets' study rows that
+# say the same are not the study's own, so not written to study.yml --
+# tflspec's `study_options`, canon 12-01)
 .planner_sheets <- function(p, meta, style = p$spec$study$study$settings$style,
-                            codelists = if (!is.null(p$spec)) p$spec$study$codelists %||% list()) {
+                            codelists = if (!is.null(p$spec)) p$spec$study$codelists %||% list(),
+                            company = p$spec$study$options$tokens) {
   o <- p$outputs[names(.empty_outputs())]
   o$setup_code <- rep(NA_character_, nrow(o))
   planner <- rbind(
@@ -81,6 +85,7 @@
               planner = planner, ard = p$ard, listing = p$lf,
               figures = p$fig_designs %||% list(), study = study)
   if (!is.null(codelists)) out$study_codelists <- .study_codelists_sheet(codelists)
+  if (length(company)) out$study_options <- list(tokens = company)
   out
 }
 
@@ -113,7 +118,7 @@
 # never kept from the file before: a key the writer leaves out (it is
 # empty) is gone.
 .study_yml_writer_keys <- function() {
-  intersect(c(.study_fields, "created", "updated", "tflplanner", "spec_version",
+  intersect(c(.study_fields(), "created", "updated", "tflplanner", "spec_version",
               "packages", "settings", "keys", "setup", "tokens"), .study_yml_keys())
 }
 
@@ -297,9 +302,10 @@
   p <- tryCatch({
     # (the study's code lists, which a report's `list` cell names: the
     # spec's, else the folder's -- a study read from its state has no spec yet)
-    scl <- if (!is.null(s$planner$spec)) s$planner$spec$study$codelists %||% list() else
-      .study_spec_read(s$path)$codelists %||% list()
-    tflspec::tfl_yaml_from_sheets(.planner_sheets(s$planner, s$meta, codelists = scl), tmp, overwrite = TRUE)
+    st <- if (!is.null(s$planner$spec)) s$planner$spec$study else .study_spec_read(s$path)
+    tflspec::tfl_yaml_from_sheets(.planner_sheets(s$planner, s$meta, codelists = st$codelists %||% list(),
+                                                  company = st$options$tokens),
+                                  tmp, overwrite = TRUE)
     .study_spec_keys(.planner_from_yaml(tmp))
   }, error = function(e) NULL)
   if (!is.null(p)) {
