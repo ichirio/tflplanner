@@ -75,3 +75,43 @@ test_that("the series select lists tflspec's series, the first chosen", {
   expect_match(h, "ns_series", fixed = TRUE)
   expect_match(h, sprintf("<option value=\"%s\" selected>", nm[[1L]]), fixed = TRUE)
 })
+
+# ---- R/ comes with a series.yml that names its package ----
+
+# a study whose copy of tflspec_v1 names its package (series.yml) but has
+# no R/: the R files and their records taken away
+sac_copy_without_r <- function(path) {
+  to <- file.path(path, "spec", "series", "tflspec_v1")
+  unlink(file.path(to, "R"), recursive = TRUE)
+  cp <- yaml::read_yaml(file.path(to, "copied.yml"))
+  cp <- cp[!startsWith(names(cp), "R/")]
+  writeLines(yaml::as.yaml(cp), file.path(to, "copied.yml"))
+  to
+}
+sac_r_files <- function() {
+  sort(list.files(file.path(tflspec::tfl_series_dir("tflspec_v1"), "R"), "[.][Rr]$"))
+}
+
+test_that("a study copied from one whose copy names its package but has no R/ takes R/ from the source", {
+  skip_on_cran()
+  home <- sac_home()
+  a <- suppressMessages(create_study("SAC-005", series = "tflspec_v1"))
+  from <- sac_copy_without_r(a$path)
+  expect_false(dir.exists(file.path(from, "R")))
+  expect_false(is.null(yaml::read_yaml(file.path(from, "series.yml"))$package))
+  src <- open_study("SAC-005")
+  b <- suppressMessages(create_study("SAC-006", series = "tflspec_v1", planner = src$planner))
+  to <- file.path(b$path, "spec", "series", "tflspec_v1")
+  expect_identical(sort(list.files(file.path(to, "R"), "[.][Rr]$")), sac_r_files())
+  expect_true(all(paste0("R/", sac_r_files()) %in% names(yaml::read_yaml(file.path(to, "copied.yml")))))
+})
+
+test_that("a copy that names its package but has no R/ takes R/ at the next copy of a template", {
+  skip_on_cran()
+  home <- sac_home()
+  a <- suppressMessages(create_study("SAC-007", series = "tflspec_v1"))
+  to <- sac_copy_without_r(a$path)
+  r <- suppressMessages(tfl_copy_templates(a$path, "tflspec_v1/tflspec_summary"))
+  expect_identical(sort(list.files(file.path(to, "R"), "[.][Rr]$")), sac_r_files())
+  expect_true(all(r$status[startsWith(basename(r$file), "sample_")] == "copied"))
+})

@@ -186,6 +186,26 @@
   list(entries = entries, rows = rows)
 }
 
+# Each series copy of a study whose series.yml names its package: the R
+# files of its source's R/ it has not, copied and recorded (.copy_r_series()),
+# as tfl_copy_templates() takes them.  For a copy written whole from
+# another study's (.study_series_copy()), which may have none: R/ comes
+# with a series.yml that names `package:`.  The copies' records are written
+# again only when a file is copied.
+.copy_r_fill <- function(study_dir) {
+  root <- .copy_root(study_dir)
+  for (s in list.dirs(root, full.names = FALSE, recursive = FALSE)) {
+    if (!file.exists(file.path(root, s, "series.yml"))) next
+    entries <- .copied_read(root, s)
+    src <- tryCatch(.copy_source(s, entries), error = function(e) NULL)
+    r <- .copy_r_series(root, s, entries, src)
+    if (any(vapply(r$rows, function(x) identical(x$status, "copied"), NA))) {
+      .copied_write(root, s, r$entries)
+    }
+  }
+  invisible()
+}
+
 # Whether the series.yml at `f` names the R package of the series'
 # functions (`package:`, one name)
 .copy_names_package <- function(f) {
