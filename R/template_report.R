@@ -1446,6 +1446,29 @@
 # (a step's word in its card's heading: the step's name without its number)
 .tpl_step_word <- c(data = "data", ard = "analysis", content = "content", page = "page")
 
+# Whether a report's template puts items of its own in a step (its extends
+# chain resolved; the style's cards and the report's own items do not
+# count).  A step the template leaves empty gets no template card: it
+# starts empty and the report's function cards define it (canon 12-06,
+# spec 07-cards 7-1-19).  NA: it cannot be told (the report does not
+# resolve yet); the card stays.
+.tpl_step_has_items <- function(output, study, part) {
+  if (!is.list(output)) return(NA)
+  output$content <- list()
+  output$data <- NULL
+  output$ard <- NULL
+  r <- tryCatch(tflspec::tfl_resolve_output(output, study, provenance = TRUE),
+                error = function(e) NULL)
+  if (is.null(r)) return(NA)
+  x <- switch(part, content = r$content, data = r$data, ard = r$ard, NULL)
+  if (inherits(x, "tfl_r")) return(TRUE)
+  if (!identical(part, "content")) return(length(x) > 0L)
+  any(vapply(x, function(it) {
+    f <- it$from
+    is.character(f) && length(f) == 1L && !is.na(f) && startsWith(f, "template:")
+  }, NA))
+}
+
 .tpl_css <- "
 body:not(.rp-tpl) .rp-tpl-only, body.rp-tpl .rp-code-only { display: none !important; }
 .rp-report-loading { display: none; }
