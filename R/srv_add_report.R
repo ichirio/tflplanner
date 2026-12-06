@@ -1161,6 +1161,11 @@
       none <- !any(sec_of %in% part) && !(part == "data" && own_data)
       # (a template with no page arguments: no card, the step is the page's)
       if (none && part == "page") return(NULL)
+      # (a step the template puts nothing in: no card, the step starts
+      # empty and the report's function cards define it)
+      if (none && identical(.tpl_step_has_items(p$spec$outputs[[id]], study, part), FALSE)) {
+        return(NULL)
+      }
       return(bslib::card(
         class = "mb-2 border-primary",
         bslib::card_header(shiny::strong(sprintf(t("Template arguments: %s"), .tpl_step_word[[part]]))),

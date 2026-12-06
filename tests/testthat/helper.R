@@ -129,10 +129,14 @@ setup_code_of <- function(p, meta = list(study_id = "X")) {
   study_setup_code(meta, study = i$study, ard = i$ard, setup = i$setup)
 }
 
-# study_setup.R's record_report(), the function alone, from its lines
+# study_setup.R's record_report(), the function alone, from its lines,
+# after the folders' names it reads (path_spec ...: the series' R files in
+# its fingerprint; the data folders, read from the data root, left out), as
+# study_setup.R sets them above it
 record_report_code <- function(code) {
   i <- grep("^record_report <- function", code)
-  code[i:(i - 1L + match("}", code[i:length(code)]))]
+  c(grep('^path_[a-z_]+ *<- "[^"]*"$', code, value = TRUE),
+    code[i:(i - 1L + match("}", code[i:length(code)]))])
 }
 
 # a line put into a file after the line that starts with `head`, its bytes

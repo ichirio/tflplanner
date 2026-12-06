@@ -290,9 +290,17 @@ test_that("an old study_setup.R that cannot be split is kept as it was, and says
   expect_identical(unname(.study_setup_present(s$path)), c(f, user_file(s)))
   # (record_report()'s line that works it out, as study_setup.R has it)
   code <- setup_code_of(s$planner)
+  # (after the folders' names it reads, as study_setup.R sets them)
+  paths <- new.env()
+  eval(parse(text = grep('^path_[a-z_]+ *<- "[^"]*"$', code, value = TRUE)), envir = paths)
   rec <- withr::with_dir(s$path, eval(parse(text = sub("^  setup <- ", "",
-    grep("^  setup <- ", code, value = TRUE)))))
-  expect_identical(rec, .report_setup_hash(s$path))
+    grep("^  setup <- ", code, value = TRUE))), envir = paths))
+  # (the line written now also counts the series' R files after the setup
+  # files; the old file kept sources none, so its own count is the files')
+  n <- length(.study_setup_present(s$path))
+  parts <- strsplit(sub("[|]$", "", rec), "+", fixed = TRUE)[[1L]]
+  expect_identical(paste0(paste(parts[seq_len(n)], collapse = "+"), "|"),
+                   .report_setup_hash(s$path))
 })
 
 test_that("every program and fig_setup.R source study_setup.R; programs no library()", {
@@ -439,7 +447,8 @@ test_that("a change to study_setup.R marks the ARD and the reports outdated", {
     colClasses = "character"))
   # (a report records the setup's files whole, and nothing after "|")
   expect_identical(.report_setup_recorded(s$path, "DM"), .report_setup_hash(s$path))
-  expect_match(.report_setup_hash(s$path), "^([0-9a-f]{32}[+]){2}[0-9a-f]{32}[|]$")
+  # (the three setup files, then the series' R files study_setup.R sources)
+  expect_match(.report_setup_hash(s$path), "^([0-9a-f]{32}[+]){2}[0-9a-f]{32}([+][0-9a-f]{32})*[|]$")
   expect_equal(ard_status(s)$state, "built")
   expect_equal(study_status(s)$status, "ok")
   expect_equal(.report_run_light(s)$status, "ok")
