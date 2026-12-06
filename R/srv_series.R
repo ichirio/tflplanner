@@ -388,6 +388,15 @@
     # (the study's edits lost: asked before, so tflspec's warning is not said again)
     out <- tryCatch(suppressWarnings(tfl_recopy_templates(dir, id)), error = fail)
     if (is.null(out)) return()
+    # (an unsaved text of that file in the planner would write the study's
+    # edit back at the next save: dropped, the copy is the file now)
+    if (!grepl("/R/", id, fixed = TRUE)) {
+      rel <- file.path(study_layout()[["spec"]], "series", sub("/.*$", "", id), "templates",
+                       paste0(sub("^[^/]*/", "", id), ".yml"))
+      p <- shiny::isolate(planner$get())
+      q <- .spec_drop_series_text(p, rel)
+      if (!identical(q, p)) planner$set(q)
+    }
     rv$copy_ver <- rv$copy_ver + 1L
     notify(sprintf(t("Copied %s again from the source."), id))
   }

@@ -44,7 +44,7 @@
   x <- if (is.null(x) || !nrow(x)) data.frame(name = character(), kind = character()) else
     x[, c("name", "kind"), drop = FALSE]
   # (the series' templates first: "<series>/<template>")
-  s <- if (is.null(dir)) .tpl_series_templates() else .tpl_series_templates(.tpl_copied_lister(dir))
+  s <- if (is.null(dir)) .tpl_series_templates() else .tpl_series_templates(.tpl_copied_lister(dir), dir)
   x <- rbind(s[, c("name", "kind"), drop = FALSE], x)
   x <- x[x$kind %in% kind, , drop = FALSE]
   rownames(x) <- NULL
@@ -56,8 +56,9 @@
 # .tpl_series_head() reads them.  A style definition (standard,
 # small_table ...: the look a template extends, PR-3a) is no template and
 # is left out, as tflspec's own list leaves it out.  None for a tflspec
-# with no series.
-.tpl_series_templates <- function(lister = .tpl_series_lister()) {
+# with no series.  `dir`: the study whose copies are listed, each read as
+# the study's (its own kind and label; one only in the copy read at all).
+.tpl_series_templates <- function(lister = .tpl_series_lister(), dir = NULL) {
   none <- data.frame(name = character(), kind = character(), label = character())
   s <- if (is.function(lister)) tryCatch(lister(), error = function(e) NULL)
   if (!is.data.frame(s) || !nrow(s)) return(none)
@@ -68,7 +69,7 @@
     if (!length(files)) return(NULL)
     rows <- lapply(files, function(fl) {
       nm <- paste0(s$name[[i]], "/", sub("\\.yml$", "", basename(fl)))
-      h <- .tpl_series_head(nm, fl)
+      h <- .tpl_series_head(nm, fl, dir)
       if (isTRUE(h$style)) return(NULL)
       data.frame(name = nm, kind = h$kind, label = h$label)
     })
@@ -84,15 +85,17 @@
 # take (tflspec's kinds table, else a table), a style when the definition
 # holds a style's keys only.  Kept by the file's time: the lists ask often.
 # A tflspec without the chain reader, or a file it cannot read: the file's
-# own lines (a `figure:` a figure, else a table), no style.
-.tpl_series_head <- function(name, file) {
-  key <- paste(name, file, as.numeric(file.mtime(file)))
+# own lines (a `figure:` a figure, else a table), no style.  `dir`: the
+# study folder whose copy `file` is (tflspec reads the definition there;
+# review 2026-12-06, finding 5), NULL for the installed series.
+.tpl_series_head <- function(name, file, dir = NULL) {
+  key <- paste(name, file, as.numeric(file.mtime(file)), dir %||% "")
   hit <- .tpl_head_cache[[key]]
   if (!is.null(hit)) return(hit)
   ns <- asNamespace("tflspec")
   rd <- get0(".tpl_def", envir = ns, mode = "function")
   kd <- get0(".tpl_kind_of", envir = ns, mode = "function")
-  y <- if (is.function(rd) && is.function(kd)) tryCatch(rd(name, NULL), error = function(e) NULL)
+  y <- if (is.function(rd) && is.function(kd)) tryCatch(rd(name, dir), error = function(e) NULL)
   if (is.list(y)) {
     lab <- y[["label"]]
     h <- list(kind = kd(y), style = identical(attr(y, "style"), sub("^.*/", "", name)),
@@ -1445,6 +1448,30 @@
 # `.rp-tpl-only` / `.rp-code-only` are shown by the mode.
 # (a step's word in its card's heading: the step's name without its number)
 .tpl_step_word <- c(data = "data", ard = "analysis", content = "content", page = "page")
+
+# Whether a report's template puts items of its own in a step (its extends
+# chain resolved; the style's cards and the report's own items do not
+# count).  A step the template leaves empty gets no template card: it
+# starts empty and the report's function cards define it (canon 12-06,
+# spec 07-cards 7-1-19).  NA: it cannot be told (the report does not
+# resolve yet); the card stays.
+.tpl_step_has_items <- function(output, study, part) {
+  if (!is.list(output)) return(NA)
+  output$content <- list()
+  output$data <- NULL
+  output$ard <- NULL
+  r <- tryCatch(tflspec::tfl_resolve_output(output, study, provenance = TRUE),
+                error = function(e) NULL)
+  if (is.null(r) || !identical(part, "content") && !part %in% c("data", "ard")) return(NA)
+  # (a table's data rows go into its analyses: data and analysis are one)
+  if (part %in% c("data", "ard")) return(length(r$data) > 0L || length(r$ard) > 0L)
+  x <- r$content
+  if (inherits(x, "tfl_r")) return(TRUE)
+  any(vapply(x, function(it) {
+    f <- it$from
+    is.character(f) && length(f) == 1L && !is.na(f) && startsWith(f, "template:")
+  }, NA))
+}
 
 .tpl_css <- "
 body:not(.rp-tpl) .rp-tpl-only, body.rp-tpl .rp-code-only { display: none !important; }

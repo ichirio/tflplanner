@@ -279,6 +279,11 @@
   p$spec$study$dir <- normalizePath(root, "/", mustWork = FALSE)
   if (is.function(before_write)) before_write(p)
   files <- .spec_write(p, root, own)
+  # (the study's copy of its series is its files from now on: a text kept
+  # here would write an older state over a later change of the file -- a
+  # copy again from the source, a Page dialog edit -- at the next save;
+  # review 2026-12-06, finding 3)
+  p <- .spec_drop_series_text(p)
   # the series card's unsaved values, into the study's copies of the
   # series (#753); the planner saved has none left
   if (length(p$series_edits)) {
@@ -327,4 +332,18 @@
     s$planner <- p
   }
   s
+}
+
+# The planner without the spec texts of the study's copy of its series
+# (spec/series/...): all of them, or the files `rels` (paths in the study).
+# The copy's files are what tflspec and the screens read once they are
+# written or copied again.
+.spec_drop_series_text <- function(p, rels = NULL) {
+  tx <- p$spec$text
+  if (is.null(tx)) return(p)
+  pre <- paste0(study_layout()[["spec"]], "/series/")
+  drop <- startsWith(names(tx), pre)
+  if (!is.null(rels)) drop <- drop & names(tx) %in% rels
+  if (any(drop)) p$spec$text <- tx[!drop]
+  p
 }
