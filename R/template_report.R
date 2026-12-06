@@ -1459,10 +1459,11 @@
   output$ard <- NULL
   r <- tryCatch(tflspec::tfl_resolve_output(output, study, provenance = TRUE),
                 error = function(e) NULL)
-  if (is.null(r)) return(NA)
-  x <- switch(part, content = r$content, data = r$data, ard = r$ard, NULL)
+  if (is.null(r) || !identical(part, "content") && !part %in% c("data", "ard")) return(NA)
+  # (a table's data rows go into its analyses: data and analysis are one)
+  if (part %in% c("data", "ard")) return(length(r$data) > 0L || length(r$ard) > 0L)
+  x <- r$content
   if (inherits(x, "tfl_r")) return(TRUE)
-  if (!identical(part, "content")) return(length(x) > 0L)
   any(vapply(x, function(it) {
     f <- it$from
     is.character(f) && length(f) == 1L && !is.na(f) && startsWith(f, "template:")
