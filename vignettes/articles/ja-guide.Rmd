@@ -287,11 +287,11 @@ ABC-101/
   input/ard/           他で作って取り込んだ ARD（読み取り専用）と imports.csv（4.5 節）
   input/toc/           取り込んだ TOC の写しと記録（10 章）
   spec/                表・レポートの定義ブック、ARD 定義のコピー（ard_definition.json）
-  programs/            batch.R（正式実行のランナー）
-  programs/ard/        ARD プログラム（帳票ごと）、ard_setup.R
+  programs/            batch.R（正式実行のランナー）、study_setup.R（どのプログラムも最初に読む試験の設定）
+  programs/ard/        ARD プログラム（帳票ごと）
   programs/ard/functions/   試験で使う独自の ARD 関数（4.6 節）
   programs/tfl/        帳票プログラム
-  output/ard/          作業用の試験 ARD（ard.rds）
+  output/ard/report/   作業用の ARD（帳票ごとに <id>.rds と記録 <id>.csv。まとめたファイルはありません）
   output/tfl/          作業用の RTF
   runs/                正式実行の実行フォルダ
 ```
@@ -385,7 +385,7 @@ ICH E9 と CDISC ARS でいう analysis set のことです。CDISC ARS に書�
 保存すると、帳票ごとの ARD プログラム `programs/ard/<output_id>.R` が書き出されます。
 
 - **プレビュー**：2 ARD の「プレビューを更新」ボタン 1 つで、保存 → その帳票の ARD プログラムを実行して
-  作業用の試験 ARD（`output/ard/ard.rds`）の分だけ更新 → 表ビルダーや入力支援が使う変数・水準・統計量の読み取り、
+  作業用のその帳票の ARD（`output/ard/report/<output_id>.rds`）を更新 → 表ビルダーや入力支援が使う変数・値・統計量の読み取り、
   までを行い、その帳票の ARD を表示します。ログは残しません。
   3 コンテンツの表のプレビューを更新するボタンも同じ動作です（表では、ARD が未作成か古いときだけボタンが出ます）。
 - **正式実行**：試験 ARD 全体の正式実行は実行タブにあります（後述の「正式実行」を参照）。
@@ -495,7 +495,7 @@ cards / cardx に無い解析は、自分の `ard_*()` 関数を書いて、解�
 
 ```{r}
 # this report's rows of the study ARD (made by programs/ard/T-14-1-1.R)
-ard <- readRDS("output/ard/ard.rds")
+ard <- readRDS("output/ard/report/T-14-1-1.rds")
 ard <- subset(ard, output_id == "T-14-1-1",
               select = -c(output_id, analysis_id, population_id))
 if (!nrow(ard)) stop("The study ARD has no rows for T-14-1-1: run programs/ard/T-14-1-1.R first.")
@@ -515,7 +515,7 @@ Rework は、プログラムが `normalize_ard()` を実行した後に動きま
 
 - **表ビルダー（試作）**：群の順序、変数と統計量、書式を画面で選び、プレビューを見ながら作成
 - **表の定義**：tflspec の表の定義（Table Spec）の各シート（tables / variables / codelists / cells / layout / columns / style / col_header）をグリッドで編集。
-  ARD から変数・水準・統計量を読み取り、入力を支援します
+  ARD から変数・値・統計量を読み取り、入力を支援します
 
 列見出しの N は解析対象集団の N です（ARD の群ごとの人数を読みます）。
 
@@ -578,7 +578,8 @@ runs/batch_20260927-143000_Topline/
   run.csv              プログラムごとの状態、エラー・警告数、時間、md5
   logs/ard/*.log       logrx のログ
   logs/tfl/*.log
-  output/ard/          試験 ARD（ard.rds、ard_status.csv）、表のデータ
+  output/ard/report/   帳票ごとの ARD（<id>.rds）と記録（<id>.csv）
+  output/ard/          試験 ARD（ard.rds = 実行の最後の collect_ard()、ard_status.csv）、表のデータ
   output/tfl/          RTF
   programs/            実行したプログラム（実行の定義にデータのコピーを付けると data/ も）
 ```

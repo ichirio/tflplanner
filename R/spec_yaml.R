@@ -1,5 +1,5 @@
 # The study definition as tflspec's YAML spec (2026-10-15): study.yml and
-# spec/ (data.yml, defaults.yml, toc.yml, patterns/,
+# spec/ (data.yml, defaults.yml, toc.yml,
 # outputs/<id>.yml), one file a report.  The planner holds the spec itself
 # and the sheets every screen edits are a view of it (spec_model.R, #407);
 # the view's edits go back through tflspec's tfl_yaml_from_sheets().  A study whose
@@ -26,13 +26,11 @@
 # of what it could not convert and the backups are not the study's)
 .spec_files_yaml <- function(root) {
   sp <- study_layout()[["spec"]]
-  f <- c(.study_file, file.path(sp, c("data.yml", "defaults.yml", "toc.yml")),
+  f <- c(.study_file, file.path(sp, c("data.yml", "defaults.yml", "options.yml", "toc.yml")),
          .runs_rel())
-  for (d in c("patterns", "outputs")) {
-    dd <- file.path(root, sp, d)
-    if (dir.exists(dd)) {
-      f <- c(f, file.path(sp, d, sort(list.files(dd, "\\.ya?ml$", recursive = TRUE))))
-    }
+  dd <- file.path(root, sp, "outputs")
+  if (dir.exists(dd)) {
+    f <- c(f, file.path(sp, "outputs", sort(list.files(dd, "\\.ya?ml$", recursive = TRUE))))
   }
   f[file.exists(file.path(root, f))]
 }
@@ -49,7 +47,7 @@
   sp <- .spec_load(root)
   if (is.null(sp)) {
     # (a spec with no reports' folder: what tflspec reads of it)
-    p <- .planner_from_spec(tflspec::tfl_read_study_spec(root), tflspec::tfl_read_outputs(root))
+    p <- .planner_from_spec(.study_spec_read(root), tflspec::tfl_read_outputs(root))
     p$runs <- .runs_read(root)
     return(p)
   }
@@ -64,8 +62,16 @@
 # What tflspec's tfl_yaml_from_sheets() writes the YAML spec from: the
 # planner's sheets as one definition (with the study keys), the report list
 # and setup (the _tflplanner sheet's rows), the ARD definition, the listing
-# and figure sheets, the figure designs, and the study's fields
-.planner_sheets <- function(p, meta, style = p$spec$study$study$settings$style) {
+# and figure sheets, the figure designs, the study's fields, and the study's
+# code lists (`codelists`, study$codelists: the study_codelists sheet, which
+# a report's `list` cell names; NULL -- a planner with no spec -- none given,
+# and tflspec reads the defaults.yml it writes over), and the study's company
+# tokens (`company`, spec/options.yml `tokens:`: the sheets' study rows that
+# say the same are not the study's own, so not written to study.yml --
+# tflspec's `study_options`, canon 12-01)
+.planner_sheets <- function(p, meta, style = p$spec$study$study$settings$style,
+                            codelists = if (!is.null(p$spec)) p$spec$study$codelists %||% list(),
+                            company = p$spec$study$options$tokens) {
   o <- p$outputs[names(.empty_outputs())]
   o$setup_code <- rep(NA_character_, nrow(o))
   # (tflspec's bridge still reads a `batches` column of the report sheet to
@@ -88,30 +94,58 @@
       !identical(style, "standard")) {
     study$settings <- list(style = style)
   }
-  list(table = unclass(.spec_object(p, c(table_sheets(), report_sheets()),
-                                    unique(unlist(.study_keys)))),
-       planner = planner, ard = p$ard, listing = p$lf,
-       figures = p$fig_designs %||% list(), study = study)
+  out <- list(table = unclass(.spec_object(p, c(table_sheets(), report_sheets()),
+                                           unique(unlist(.study_keys)))),
+              planner = planner, ard = p$ard, listing = p$lf,
+              figures = p$fig_designs %||% list(), study = study)
+  if (!is.null(codelists)) out$study_codelists <- .study_codelists_sheet(codelists)
+  if (length(company)) out$study_options <- list(tokens = company)
+  out
 }
+
+# The study's code lists (study$codelists: by name, each its codes, named by
+# them when it has labels) as tflspec's study_codelists sheet: a code a row
+# -- the list's name, the code, its label (blank: the list has none), its
+# place -- as tfl_sheets_from_spec() writes it
+.study_codelists_sheet <- function(cl) {
+  rows <- lapply(names(cl), function(nm) {
+    x <- cl[[nm]]
+    codes <- as.character(names(x) %||% unname(x))
+    lab <- if (is.null(names(x))) rep(NA_character_, length(x)) else as.character(unname(x))
+    data.frame(name = rep(nm, length(codes)), value = codes, label = lab,
+               order = as.character(seq_along(codes)), stringsAsFactors = FALSE)
+  })
+  do.call(rbind, c(list(data.frame(name = character(), value = character(), label = character(),
+                                   order = character(), stringsAsFactors = FALSE)), rows))
+}
+
+# The keys study.yml takes, by the map they are keys of ("study", its top
+# level; "settings", "ai", "keys"): tflspec's one list (its R/spec_keys.R,
+# spec-keys-v2), which every reader and writer follows
+.study_yml_keys <- function(part = "study") .tflspec_fn(".spec_keys_of")(part)
 
 # study.yml's top-level keys the save writes: the study's fields, when it
 # was created and updated and by which tflplanner (.spec_sync_run()), and
 # what tflspec's tfl_yaml_from_sheets() writes from the sheets
-# (spec_version, packages, settings, keys, setup, tokens).  Always written
-# from the planner, never kept from the file before: a key the writer
-# leaves out (it is empty) is gone.
+# (spec_version, packages, settings, keys, setup, tokens) -- of the keys
+# study.yml takes (.study_yml_keys()).  Always written from the planner,
+# never kept from the file before: a key the writer leaves out (it is
+# empty) is gone.
 .study_yml_writer_keys <- function() {
-  c(.study_fields, "created", "updated", "tflplanner", "spec_version",
-    "packages", "settings", "keys", "setup", "tokens")
+  intersect(c(.study_fields(), "created", "updated", "tflplanner", "spec_version",
+              "packages", "settings", "keys", "setup", "tokens"), .study_yml_keys())
 }
 
 # The keys of study.yml's `settings:` the save writes: the study sheets'
-# (.study_keys), the report sheet's study row (file, program), the study's
+# (.study_keys; the study's rounding is options.yml's `rounding:`, not a
+# setting), the report sheet's study row (file, program), the study's
 # default page configuration (style) and the app's own
-# (.study_own_settings).  The same: never kept from the file before.
+# (.study_own_settings) -- of the keys `settings:` takes
+# (.study_yml_keys("settings")).  The same: never kept from the file
+# before.
 .study_yml_writer_settings <- function() {
-  c(unlist(.study_keys, use.names = FALSE), "file", "program", "style",
-    .study_own_settings)
+  intersect(c(unlist(.study_keys, use.names = FALSE), "file", "program", "style",
+              .study_own_settings), .study_yml_keys("settings"))
 }
 
 # A YAML text's keys at `indent` spaces, each with its lines, by key: from
@@ -172,7 +206,10 @@
 #   (.study_yml_writer_settings()) and not in the new `settings:` -- a key
 #   no sheet holds -- at the end of the new `settings:` (a `settings:` of
 #   its own when `lines` has none).
-# A key the writer writes is the writer's line, never the old one.
+# A key the writer writes is the writer's line, never the old one.  A key
+# study.yml does not take (.study_yml_keys()) is kept too, as it was: it is
+# said when the study opens (.study_spec_read()), and the file's own to
+# change, never dropped by a save.
 # list(lines, kept = list(top, settings)): the text and the keys kept.
 .keep_study_yml_keys <- function(lines, old) {
   lines <- as.character(lines)
@@ -225,7 +262,7 @@
   if (!length(k$kept$top) && !length(k$kept$settings)) return(p)
   p$spec$text[[.study_file]] <- k$lines
   if (!is.null(p$spec$study$study)) {
-    y <- tryCatch(tflspec::tfl_read_study_spec(root)$study, error = function(e) NULL)
+    y <- tryCatch(.study_spec_read(root)$study, error = .old_form_reraise)
     p$spec$study$study <- .keep_study_yml_values(p$spec$study$study, y, k$kept)
   }
   p
@@ -245,7 +282,12 @@
 .save_yaml_spec <- function(p, meta, root, own = function(rel) FALSE,
                             before_write = NULL) {
   whole <- is.null(p$spec)
-  p <- .spec_sync(p, meta)
+  # (written whole: the study's code lists, which a report's `list` cell
+  # names, are the folder's defaults.yml's -- the bridge writes them back)
+  scl <- if (whole && .has_yaml_spec(root)) {
+    tryCatch(.study_spec_read(root)$codelists %||% list(), error = .old_form_reraise)
+  }
+  p <- .spec_sync(p, meta, codelists = scl)
   attr(p, "changed") <- NULL
   # (the run definitions moved from an older form are in the files now: the
   # planner saved says no more that they were moved)
@@ -278,7 +320,12 @@
   tmp <- tempfile("tflplanner-normal")
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
   p <- tryCatch({
-    tflspec::tfl_yaml_from_sheets(.planner_sheets(s$planner, s$meta), tmp, overwrite = TRUE)
+    # (the study's code lists, which a report's `list` cell names: the
+    # spec's, else the folder's -- a study read from its state has no spec yet)
+    st <- if (!is.null(s$planner$spec)) s$planner$spec$study else .study_spec_read(s$path)
+    tflspec::tfl_yaml_from_sheets(.planner_sheets(s$planner, s$meta, codelists = st$codelists %||% list(),
+                                                  company = st$options$tokens),
+                                  tmp, overwrite = TRUE)
     .study_spec_keys(.planner_from_yaml(tmp))
   }, error = function(e) NULL)
   if (!is.null(p)) {

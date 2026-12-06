@@ -206,7 +206,8 @@ tpl_fig_study <- function(h, id = "F-9-1") {
   name <- "forest_hr"
   steps <- if (.tpl_own_data(tflspec::tfl_template_params(name))) .tpl_steps_from("ADTTE", saf, "PFS")
   o <- tflspec::tfl_output(id, "figure", label = name, common = list(population = "SAF"),
-                           template = list(name = name, args = list(param = "PFS", population = "SAF")),
+                           template = list(name = name, args = list(param = "PFS", population = "SAF",
+                                                                    group = "TRT01A")),
                            data = if (length(steps)) list(steps = steps))
   s$planner <- .spec_add_output(p, o, label = name, population = "SAF")
   suppressWarnings(suppressMessages(save_study(s, home = h$home)))
@@ -218,12 +219,12 @@ test_that("a forest_hr template figure's program makes and reads its ARD, and it
   expect_true(file.exists(file.path(s$path, "programs", "ard", "F-9-1.R")))
   prog <- readLines(file.path(s$path, "programs", "tfl", "F-9-1.R"), warn = FALSE)
   expect_false(any(grepl("reads an ARD: choose", prog, fixed = TRUE)))
-  expect_true(any(grepl("readRDS(", prog, fixed = TRUE)))
-  expect_true(any(grepl("F-9-1", prog[grepl("output_id", prog, fixed = TRUE)], fixed = TRUE)))
+  # (its own ARD file, through the study helpers)
+  expect_true("ard <- read_ard(\"F-9-1\")" %in% prog)
   # the ARD program makes the rows of its own
   made <- run_program(s, "F-9-1", dir = "ard")
   expect_identical(made$status, 0L, info = made$out)
-  f <- list.files(file.path(s$path, "output", "ard"), "[.]rds$", full.names = TRUE)
+  f <- list.files(file.path(s$path, "output", "ard", "report"), "[.]rds$", full.names = TRUE)
   expect_gt(length(f), 0L)
   ard <- readRDS(f[1L])
   expect_true("F-9-1" %in% as.character(ard$output_id))

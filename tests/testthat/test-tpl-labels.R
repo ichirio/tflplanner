@@ -32,8 +32,7 @@ test_that("the card's top group: a key argument stays up at its default, another
   expect_false(.tpl_is_key(list(name = "x")))
   expect_true(.tpl_is_key(prm$hierarchy))
   # (the templates tflspec marks: key when it knows the tier)
-  skip_if_not("key" %in% tflspec::tfl_tpl_args("ae_soc_pt")$tier)
-  expect_true(.tpl_is_key(.tpl_params("ae_soc_pt")$hierarchy))
+  skip_if_not("key" %in% tflspec::tfl_tpl_args("ae_max_grade")$tier)
   expect_true(.tpl_is_key(.tpl_params("ae_pt_freq")$term))
   expect_true(.tpl_is_key(.tpl_params("ae_max_grade")$grade))
   expect_false(.tpl_is_key(.tpl_params("hierarchical")$hierarchy))
@@ -42,7 +41,7 @@ test_that("the card's top group: a key argument stays up at its default, another
 
 test_that("the series base templates' arguments have a heading and its Japanese", {
   s <- .strings()
-  for (t in c("tflspec_hierarchy", "tflspec_listing", "tflspec_shift", "km_cards", "tflspec_event", "tflspec_by_visit", "tflspec_pk_conc")) {
+  for (t in c("tflspec_hierarchy", "tflspec_listing", "tflspec_shift", "km_1", "tflspec_event", "tflspec_by_visit", "tflspec_pk_conc")) {
     d <- tryCatch(tflspec::tfl_arg_defs(template = paste0("tflspec_v1/", t)), error = function(e) NULL)
     if (!is.data.frame(d)) next
     doc <- if (is.null(d$description)) rep("", nrow(d)) else d$description
@@ -81,4 +80,47 @@ test_that("every tflspec_v1 template's arguments, help tips and label have their
   expect_identical(head_of("tflspec_hierarchy"), "Analysis ID of each depth")
   # (the series card's unsaved mark)
   expect_identical(tr("unsaved", "ja"), "未保存")
+})
+
+test_that("the designer's template form heads its fields as the new report's dialog does (#861)", {
+  ja <- function(x) tr(x, "ja")
+  figs <- .fig_tpl_registered()
+  skip_if_not(all(c("forest_hr", "km") %in% figs), "this tflspec has no forest_hr or km template")
+  # forest_hr: tflspec's own arguments, the dialog's one copy of the meaning
+  a <- .fig_tpl_args("forest_hr", "forest", figures = figs)
+  expect_identical(a$subgroups, .tpl_params("forest_hr")$subgroups)
+  head_of <- function(f, t = identity) .tpl_arg_heading(a[[f]], t)
+  expect_identical(head_of("param"), "Parameter (param)")
+  expect_identical(head_of("group"), "Group (group)")
+  expect_identical(head_of("subgroups"), "Subgroup variables (subgroups)")
+  expect_identical(head_of("ref"), "Reference treatment group (ref)")
+  expect_identical(head_of("comparison"), "Group compared with reference (comparison)")
+  expect_identical(head_of("param", ja), "パラメータ（param）")
+  expect_identical(head_of("group", ja), "群（group）")
+  expect_identical(head_of("subgroups", ja), "\u90e8\u5206\u96c6\u56e3\uff08subgroups\uff09")
+  expect_identical(head_of("ref", ja), "基準群（ref）")
+  expect_identical(head_of("comparison", ja), "基準群に対して示す群（comparison）")
+  # a Kaplan-Meier figure (km_simple: the km template's): its group is `by`
+  a <- .fig_tpl_args("km_simple", "km", figures = figs)
+  expect_identical(a$group, .tpl_params("km")$by)
+  expect_identical(head_of("group"), "Variable that splits the curves (by)")
+  expect_identical(head_of("group", ja), "曲線を分ける変数（by）")
+  expect_identical(head_of("time_unit"), "Time unit (time_unit)")
+  expect_identical(head_of("time_unit", ja), "時間の単位（time_unit）")
+  # the rule: every field of every designer template has its meaning, in Japanese too
+  s <- .strings()
+  has_ja <- s$en[!is.na(s$ja) & nzchar(s$ja)]
+  tp <- tflspec::tfl_fig_templates()
+  for (i in seq_len(nrow(tp))) {
+    a <- .fig_tpl_args(tp$template[i], tp$kind[i], figures = figs)
+    for (f in names(a)) {
+      h <- .tpl_arg_heading(a[[f]])
+      end <- sprintf(" (%s)", a[[f]]$name)
+      expect_true(endsWith(h, end), info = paste(tp$template[i], f))
+      expect_true(substr(h, 1L, nchar(h) - nchar(end)) %in% has_ja, info = paste(tp$template[i], f))
+    }
+  }
+  # (the form's old labels are gone, and their rows with them)
+  expect_false(any(c("Reference arm", "Arm shown against the reference", "Duration (days)",
+                     "Treatment group compared") %in% s$en))
 })

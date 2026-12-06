@@ -150,20 +150,36 @@
   out
 }
 
-.ard_study_value <- function(a, key, default) {
-  v <- a$study$value[match(key, a$study$key)]
-  if (length(v) && !is.na(v)) v else default
+# A report's own ARD file ("rds") or its record ("csv"), relative to the
+# study folder or a batch folder: the fixed place of the reports' ARDs,
+# output/ard/report/ (the study helpers' report_ard_file(): what save_ard()
+# writes)
+.report_ard_rel <- function(output_id, ext = "rds") {
+  if (!length(output_id)) return(character())
+  file.path("output", "ard", "report",
+            paste0(gsub("[^A-Za-z0-9._-]", "_", output_id), ".", ext))
 }
 
-# Where the study ARD is, relative to the study folder: the ARD
-# definition's `output`, else output/ard/ard.rds
-.study_ard_rel <- function(a) .ard_study_value(a, "output", "output/ard/ard.rds")
+# The study ARD an official run collected at its end (collect_ard()), in its
+# batch folder `root`.  The study's working folder has none: the design aids
+# read the reports' own files.
+.run_ard_file <- function(root) file.path(root, "output", "ard", "ard.rds")
 
-# The one resolver of the study ARD's file: in the study's working output
-# (`root` the study folder), or in a batch folder -- an official run made it
-# at the same relative path
-.study_ard_file <- function(study, root = study$path) {
-  file.path(root, .study_ard_rel(study$planner$ard))
+# The reports' own ARD files in the study's working folder, in the order
+# of `ids` (the ARD definition's order when NULL), then any other there
+.report_ard_files <- function(study, ids = NULL) {
+  dir <- file.path(study$path, "output", "ard", "report")
+  have <- list.files(dir, "[.]rds$", full.names = TRUE)
+  if (is.null(ids)) ids <- unique(stats::na.omit(study$planner$ard$analyses$output_id))
+  want <- file.path(study$path, .report_ard_rel(ids))
+  c(want[want %in% have], sort(setdiff(have, want)))
+}
+
+# Reports' ARDs bound (NULL: none): one is itself
+.bind_ard_parts <- function(parts) {
+  parts <- Filter(Negate(is.null), unname(parts))
+  if (!length(parts)) return(NULL)
+  if (length(parts) == 1L) parts[[1L]] else do.call(rbind, parts)
 }
 
 # The ARD sheets whose columns are not fixed: after output_id, analysis_id
@@ -277,9 +293,14 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
   spec <- .ard_spec_or_problem(a)
   problem <- attr(spec, "problem")
   if (is.null(problem) && nrow(a$analyses)) {
-    out <- rbind(out, .save_ard_programs(spec, root, .study_codelists(p)))
+    progs <- .save_ard_programs(spec, root, .study_codelists(p))
+    out <- rbind(out, progs)
+    attr(out, "no_ard") <- attr(progs, "no_ard")
   }
   if (nrow(a$analyses)) attr(out, "problem") <- problem
+  # (the definition read, NULL when it does not hold: the save writes
+  # study_setup.R's ARD section from it, not reading it again -- #738)
+  attr(out, "spec") <- spec
   out
 }
 
@@ -316,8 +337,9 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
 #' reads back the ARD it makes.
 #'
 #' @param study An `rtfstudy`.
-#' @param output_id A report, or `NULL` for the study (saved where the
-#'   definition's `output` says).
+#' @param output_id A report, or `NULL` for the study (each report's ARD
+#'   saved to its own file, `output/ard/report/<id>.rds`, with its record
+#'   `<id>.csv`; the study's working folder has no collected study ARD).
 #' @param timeout Seconds to allow.
 #' @return A list: `ard` (or `NULL`), `error`, `log`, `seconds`, `code`.
 #' @examples
@@ -344,6 +366,7 @@ run_ard <- function(study, output_id = NULL, timeout = 600) {
   code <- .ard_spec_code(spec, output_id = output_id,
                         save = is.null(output_id), dir = study$path,
                         codelists = .study_codelists(study$planner))
+  if (is.null(output_id)) code <- .ard_no_collect(code)
   tmp <- tempfile("ard")
   dir.create(tmp)
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
@@ -363,6 +386,22 @@ run_ard <- function(study, output_id = NULL, timeout = 600) {
        seconds = round(as.numeric(difftime(Sys.time(), t0, units = "secs")),
                        1),
        code = code)
+}
+
+# The whole study's ARD code for the working folder: the reports' own files
+# and records only (save_ard()), no collected study ARD -- collect_ard() is
+# a run's, in its batch folder (canon Q1 (a), tflspec#1027)
+.ard_no_collect <- function(code) {
+  code <- code[!grepl("^collect_ard\\(", code)]
+  i <- grep("^# each report's ARD into its own file", code)
+  if (length(i) == 1L && i + 2L <= length(code) &&
+      grepl("^# ARD collected from those files", code[i + 2L])) {
+    code <- c(code[seq_len(i - 1L)],
+              "# each report's ARD into its own file (output/ard/report/<id>.rds), with",
+              "# the fingerprint of its definition (tfl_ard_spec_hash())",
+              code[-seq_len(i + 2L)])
+  }
+  code
 }
 
 #' An ARD as a plain table to read
@@ -410,15 +449,16 @@ ard_view <- function(ard) {
 # (nothing is copied into output/); else the working rows as they are, or
 # NULL.
 study_ard_rows <- function(study, output_id) {
-  a <- .read_study_ard(.study_ard_file(study))
-  work <- if (!is.null(a) && "output_id" %in% names(a)) a
+  # (the working ARD: each report's own file)
   pick <- function(x, ids) x[x$output_id %in% ids, , drop = FALSE]
+  work_of <- function(ids) .bind_ard_parts(lapply(ids, function(id) {
+    a <- .read_study_ard(file.path(study$path, .report_ard_rel(id)))
+    if (!is.null(a) && "output_id" %in% names(a)) pick(a, id)
+  }))
   ids <- unique(output_id)
   # (no official run made an ARD: no hash to work out)
   ok <- if (length(ids)) .latest_ok(study, ids, "ard")
-  if (is.null(ok) || all(is.na(ok$path))) {
-    return(if (!is.null(work)) pick(work, output_id))
-  }
+  if (is.null(ok) || all(is.na(ok$path))) return(work_of(ids))
   wst <- .read_ard_status(study)
   from_run <- character()
   runs <- list()
@@ -429,15 +469,13 @@ study_ard_rows <- function(study, output_id) {
     if (identical(.ard_row_state(study, r, now), "built")) next
     pth <- .ard_run_current(study, id, ok[i, ], now)
     if (is.na(pth)) next
-    b <- tryCatch(.read_study_ard(.study_ard_file(study, pth), slot = "run"),
-                  error = function(e) NULL)
+    b <- tryCatch(.read_study_ard(.run_ard_file(pth)), error = function(e) NULL)
     if (is.null(b) || !"output_id" %in% names(b)) next
     from_run <- c(from_run, id)
     runs[[id]] <- pick(b, id)
   }
-  if (!length(from_run)) return(if (!is.null(work)) pick(work, output_id))
-  mine <- if (!is.null(work)) pick(work, setdiff(output_id, from_run))
-  do.call(rbind, c(list(mine)[!is.null(mine)], unname(runs)))
+  if (!length(from_run)) return(work_of(ids))
+  .bind_ard_parts(c(list(work_of(setdiff(ids, from_run))), unname(runs)))
 }
 
 # The fingerprint of an output's ARD definition as it is now
@@ -469,27 +507,42 @@ study_ard_rows <- function(study, output_id) {
     !is.na(.ard_run_current(study, id))
 }
 
-# The study ARD read once per file: every report asks for its rows as a
-# study opens (the report list, the review, the figures), and the file is
-# the same.  Its path, time and size are the key: a run writes a new file,
-# and it is read again.  One file is kept (the study shown), and one more
-# for a run's ARD (`slot = "run"`), so reading that does not push the
-# working ARD out.
+# An ARD file read once: every report asks for its rows as a study opens
+# (the report list, the review, the figures), and the file is the same.
+# Its path, time and size are the key: a program or a run writes a new
+# file, and it is read again.  A file each: a report's own file of the
+# working folder, a run's collected study ARD.
 .ard_memo <- new.env(parent = emptyenv())
-.read_study_ard <- function(f, slot = "ard") {
+.read_study_ard <- function(f) {
   if (!file.exists(f)) return(NULL)
   i <- file.info(f)
-  key <- paste(normalizePath(f, "/"), as.numeric(i$mtime), i$size)
-  hit <- .ard_memo[[slot]]
+  path <- normalizePath(f, "/")
+  key <- paste(path, as.numeric(i$mtime), i$size)
+  hit <- .ard_memo[[path]]
   if (!is.null(hit) && identical(hit$key, key)) return(hit$ard)
   a <- readRDS(f)
-  .ard_memo[[slot]] <- list(key = key, ard = a)
+  .ard_memo[[path]] <- list(key = key, ard = a)
   a
 }
 
-# the status file beside the ARD (in a batch folder when `root` is its)
-.ard_status_file <- function(study, root = study$path) {
-  file.path(dirname(.study_ard_file(study, root)), "ard_status.csv")
+# Is `root` the study's own folder (its working output), not a batch folder?
+.is_study_root <- function(study, root) {
+  identical(normalizePath(root, "/", FALSE), normalizePath(study$path, "/", FALSE))
+}
+
+# The reports' records (output/ard/report/<id>.csv) of a folder bound, a
+# row each (NULL: none); a column one record has not is "" there, as
+# collect_ard() binds them
+.read_ard_records <- function(root) {
+  fs <- list.files(file.path(root, "output", "ard", "report"), "[.]csv$", full.names = TRUE)
+  parts <- Filter(Negate(is.null), lapply(fs, function(f)
+    tryCatch(utils::read.csv(f, colClasses = "character"), error = function(e) NULL)))
+  if (!length(parts)) return(NULL)
+  cols <- unique(unlist(lapply(parts, names)))
+  do.call(rbind, lapply(parts, function(p) {
+    for (k in setdiff(cols, names(p))) p[[k]] <- rep("", nrow(p))
+    p[cols]
+  }))
 }
 
 .ard_status_empty <- function() {
@@ -500,11 +553,16 @@ study_ard_rows <- function(study, output_id) {
              stringsAsFactors = FALSE)
 }
 
+# What was built of each report's ARD: in the study's working folder, the
+# reports' own records; in a batch folder (`root`), the study-wide table
+# the run's collect_ard() wrote (output/ard/ard_status.csv)
 .read_ard_status <- function(study, root = study$path) {
-  f <- .ard_status_file(study, root)
   empty <- .ard_status_empty()
-  if (!file.exists(f)) return(empty)
-  d <- utils::read.csv(f, colClasses = "character")
+  d <- if (.is_study_root(study, root)) .read_ard_records(root) else {
+    f <- file.path(root, "output", "ard", "ard_status.csv")
+    if (file.exists(f)) utils::read.csv(f, colClasses = "character")
+  }
+  if (is.null(d) || !nrow(d)) return(empty)
   for (c in names(empty)) if (!c %in% names(d)) d[[c]] <- NA_character_
   d$rows <- as.integer(d$rows)
   d[names(empty)]
@@ -519,11 +577,14 @@ study_ard_rows <- function(study, output_id) {
           .setup_changed(.ard_recorded_setup(r), study$path)) "outdated" else "built"
 }
 
-.write_ard_status <- function(study, d) {
-  f <- .ard_status_file(study)
+# One report's record (a one-row data frame with its output_id) into its
+# own file, output/ard/report/<id>.csv: no other report's is read or
+# written
+.write_ard_record <- function(study, row) {
+  f <- file.path(study$path, .report_ard_rel(row$output_id[1L], "csv"))
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   tmp <- paste0(f, ".tmp")
-  utils::write.csv(d, tmp, row.names = FALSE)
+  utils::write.csv(row, tmp, row.names = FALSE)
   file.rename(tmp, f)
 }
 
@@ -544,7 +605,9 @@ study_ard_rows <- function(study, output_id) {
 #' (`runs/`): each output's row is the `ard_status.csv` of the latest run
 #' that made its ARD without error (`not built` where there is none), and
 #' it is `error` when a later run's ARD program for it failed.  The
-#' `outdated` / `built` test is the same.
+#' `outdated` / `built` test is the same.  (A report's ARD is its own file,
+#' `output/ard/report/<id>.rds`, with its record `<id>.csv`; a run's
+#' `ard_status.csv` is those records collected.)
 #'
 #' @param study An `rtfstudy`.
 #' @param from `"working"` (the default) or `"run"`: where the ARD is read

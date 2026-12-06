@@ -166,11 +166,13 @@ header_token_labels <- function(choices, tokens = NULL) {
 # A page's sample in HTML: each line in three parts (left, centre, right),
 # the {PLACEHOLDERS} filled as a first page would have them.
 .page_sample_html <- function(x, output_id, study_id, body, program = "") {
-  # the report's tokens, as its program gives them ({OUTPUT_LABEL} ...)
+  # the report's tokens, as its program gives them ({OUTPUT_LABEL} ...;
+  # the study's, {STUDY_ID} {COMPANY} ..., from its spec: canon 12-01)
   tok <- tryCatch(tflspec::tfl_report_tokens(
     .spec_object_last(x, c(table_sheets(), report_sheets()),
                       unique(c(.study_keys$table, .study_keys$report))),
-    output_id), error = function(e) character())
+    output_id, study = if (inherits(x$spec$study, "tfl_study_spec")) x$spec$study),
+    error = function(e) character())
   # a study with no STUDY_ID token: its id, as before
   if (is.na(tok["STUDY_ID"]) || !nzchar(tok[["STUDY_ID"]])) {
     tok <- tok[names(tok) != "STUDY_ID"]
@@ -434,7 +436,7 @@ preview_html <- function(pages, max_pages = 3L, align = "center") {
   # (the plan and its pages: a part's source with no statistics to read stops
   # at plan_apply(), not when the plan is made)
   run_pages <- function(r) {
-    plan <- tflspec::tfl_content_run(r, objects_for(r))
+    plan <- tflspec::tfl_content_run(r, objects_for(r), study = .content_study(r, sp$study))
     list(plan = plan, res = suppressMessages(rtfreporter::plan_apply(plan)))
   }
   made <- tryCatch(run_pages(r), error = function(e) {

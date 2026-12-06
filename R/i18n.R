@@ -95,7 +95,12 @@ app_languages <- function() c(English = "en", "\u65e5\u672c\u8a9e" = "ja")
   paste0("`%s` is a string that is not a neutral condition (column names, numbers, strings, ",
          "== != < <= > >=, & | !, %%in%% c(...), is.na(), parentheses; refused: %s); ",
          "write it as `!r <R>`."),
-  "`%s` is `!r` holding a string literal (\"%s\"); write the condition itself, without the quotes.")
+  "`%s` is `!r` holding a string literal (\"%s\"); write the condition itself, without the quotes.",
+  # (tflspec's: a report with analyses and no object named `ard`, the one
+  # object that joins the study ARD -- tflspec#1037)
+  paste0("%s: the report has no object named `ard`, the one object that joins the study ARD ",
+         "(its analyses %s make no ARD). Name its ARD `ard`, or bind several into one: ",
+         "`ard <- bind_rows(ard_1, ard_2) |> tidy_ard_column_order()`."))
 
 .error_view <- function(msg, t = identity) {
   for (tp in .error_templates) {

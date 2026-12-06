@@ -2,19 +2,59 @@ id: T-14-1-5
 kind: table
 label: Demographics, race's Asian sub-categories nested under Asian (screened subjects
   by arm, Total; ASIANSUB derived for demonstration)
-common:
-  population: ENR
 extends:
   - defaults
+codelists:
+  ARMGRP:
+    - value: Drug X
+    - value: Control
+    - value: Screen Failure
+  RACE:
+    - value: WHITE
+      label: White
+    - value: BLACK OR AFRICAN AMERICAN
+      label: Black or African American
+    - value: ASIAN
+      label: Asian
+    - value: AMERICAN INDIAN OR ALASKA NATIVE
+      label: American Indian or Alaska Native
+    - value: NATIVE HAWAIIAN OR OTHER PACIFIC ISLANDER
+      label: Native Hawaiian or Other Pacific Islander
+    - value: OTHER
+      label: Other
+  ASIANSUB:
+    - value: CHINESE
+      label: Chinese
+    - value: JAPANESE
+      label: Japanese
+    - value: KOREAN
+      label: Korean
+    - value: OTHER
+      label: Other
+  SEX:
+    - value: F
+      label: Female
+    - value: M
+      label: Male
+  AGEGR1:
+    - value: <65
+      label: <65 years
+    - value: '>=65'
+      label: '>=65 years'
+  ETHNIC:
+    list: ETHNIC
 data:
   - id: adsl_enr
     from: ADSL
+    population: ENR
     derive: !r ARMGRP = dplyr::if_else(ARMNRS %in% "SCREEN FAILURE", "Screen Failure",
       as.character(ARM)) | ASIANSUB = dplyr::case_when(RACE == "ASIAN" & COUNTRY ==
-      "JPN" ~ "JAPANESE", RACE == "ASIAN" & COUNTRY == "KOR" ~ "KOREAN")
+      "CHN" ~ "CHINESE", RACE == "ASIAN" & COUNTRY == "JPN" ~ "JAPANESE", RACE ==
+      "ASIAN" & COUNTRY == "KOR" ~ "KOREAN", RACE == "ASIAN" ~ "OTHER")
   - id: adsl_enr_1
     from: ADSL
-ard:
+    population: ENR
+analysis:
   analyses:
     - id: BIGN
       method: categorical
@@ -83,50 +123,6 @@ ard:
         - p
       denominator: adsl_enr
       purpose: PRIMARY OUTCOME MEASURE
-codelists:
-  ARMGRP:
-    - value: Drug X
-    - value: Control
-    - value: Screen Failure
-  RACE:
-    - value: WHITE
-      label: White
-    - value: BLACK OR AFRICAN AMERICAN
-      label: Black or African American
-    - value: ASIAN
-      label: Asian
-    - value: AMERICAN INDIAN OR ALASKA NATIVE
-      label: American Indian or Alaska Native
-    - value: NATIVE HAWAIIAN OR OTHER PACIFIC ISLANDER
-      label: Native Hawaiian or Other Pacific Islander
-    - value: OTHER
-      label: Other
-  ASIANSUB:
-    - value: CHINESE
-      label: Chinese
-    - value: JAPANESE
-      label: Japanese
-    - value: KOREAN
-      label: Korean
-  SEX:
-    - value: F
-      label: Female
-    - value: M
-      label: Male
-  AGEGR1:
-    - value: <65
-      label: <65 years
-    - value: '>=65'
-      label: '>=65 years'
-  ETHNIC:
-    - value: HISPANIC OR LATINO
-      label: Hispanic or Latino
-    - value: NOT HISPANIC OR LATINO
-      label: Not Hispanic or Latino
-    - value: NOT REPORTED
-      label: Not reported
-    - value: UNKNOWN
-      label: Unknown
 content:
   - table_plan:
       cols: ARMGRP
@@ -165,9 +161,10 @@ page:
       left: 'Screened subjects: all subjects of ADSL, screen failures included (a
         column of their own).  Percentages of the column''s subjects.'
     '2':
-      left: 'Asian sub-categories (ASIANSUB: Chinese, Japanese, Korean) are derived
-        for demonstration from the country (Japan, Korea); they are not in the source
-        data.  As an EDC collects them, each race has its own sub-category column.'
+      left: 'Asian sub-categories (ASIANSUB: Chinese, Japanese, Korean, Other) are
+        derived for demonstration from the country (China, Japan, Korea; an Asian
+        subject of another country: Other); they are not in the source data.  As an
+        EDC collects them, each race has its own sub-category column.'
   tokens:
     OUTPUT_TITLE: Demographic Characteristics, with the Asian Sub-categories of Race
     OUTPUT_POPULATION: All Screened Subjects

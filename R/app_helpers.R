@@ -63,7 +63,7 @@ $(document).on('shiny:value shiny:error', function(e) {
 "
 
 # Update preview's (i): what it does, and what it does not (#428)
-.preview_tip <- "Makes this report's ARD in an R of its own, only when it is needed. The study's ARD (output/ard/ard.rds) is not changed."
+.preview_tip <- "Makes this report's ARD in an R of its own, only when it is needed. The saved ARD files are not changed."
 
 .dt_adjust_js <- "
 (function() {
@@ -341,7 +341,7 @@ $(document).on('click', '#save', function() {
 });
 "
 
-# A dialog shown over another (the code lists', then its copy) takes the page's
+# A dialog shown over another takes the page's
 # locked scroll as the page's own and puts it back on closing: the page would
 # never scroll again.  When the last dialog has gone, the lock goes.
 .modal_scroll_js <- "
@@ -372,6 +372,26 @@ $(document).on('hidden.bs.modal', function() {
     document.body.style.removeProperty('padding-right');
   }
 });
+// (its list being in <body>, a dialog closed with a list open left the list
+// floating on the page, #869.)  Esc with a list open closes the list, not
+// the dialog, as anywhere else; a dialog closing closes its lists.
+(function() {
+  function sel(el) {
+    var c = el && el.closest ? el.closest('.modal .selectize-control') : null;
+    var s = c ? jQuery(c).siblings('.selectized')[0] : null;
+    return s && s.selectize;
+  }
+  document.addEventListener('keydown', function(e) {
+    if (e.key !== 'Escape') return;
+    var s = sel(e.target);
+    if (s && s.isOpen) { s.close(); e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  $(document).on('hide.bs.modal', function(e) {
+    jQuery(e.target).find('.selectized').each(function() {
+      if (this.selectize) this.selectize.close();
+    });
+  });
+})();
 "
 
 .unsaved_js <- "
@@ -419,14 +439,17 @@ $(document).on('hidden.bs.modal', function() {
 }
 
 .grid <- function(d, sheet, key, choices, closed = character(),
-                  select = FALSE, read_only = character(), spare = 1L) {
+                  select = FALSE, read_only = character(), spare = 1L,
+                  read_only_rows = integer()) {
   d <- .na_blank(d)
   if (!nrow(d)) d[1L, ] <- ""
   h <- rhandsontable::rhandsontable(
     d, rowHeaders = TRUE, useTypes = FALSE, stretchH = "all",
     height = .grid_height(nrow(d)), minSpareRows = spare, planner_key = key,
     selectCallback = select)
-  h <- rhandsontable::hot_context_menu(h, allowRowEdit = TRUE,
+  # (a grid with every column read only has no rows to insert or remove)
+  all_ro <- length(d) > 0L && all(names(d) %in% read_only)
+  h <- rhandsontable::hot_context_menu(h, allowRowEdit = !all_ro,
                                        allowColEdit = FALSE)
   for (cn in names(choices)) {
     if (cn %in% names(d) && length(choices[[cn]])) {
@@ -440,6 +463,9 @@ $(document).on('hidden.bs.modal', function() {
   for (cn in intersect(read_only, names(d))) {
     h <- suppressWarnings(rhandsontable::hot_col(h, cn, readOnly = TRUE))
   }
+  # (rows kept as they are -- a code list that is one of the study's)
+  rows <- read_only_rows[read_only_rows >= 1L & read_only_rows <= nrow(d)]
+  if (length(rows)) h <- rhandsontable::hot_row(h, rows, readOnly = TRUE)
   h
 }
 
@@ -462,6 +488,14 @@ $(document).on('hidden.bs.modal', function() {
 # the keywords it takes any pkg::function.
 .ard_closed_columns <- c("data", "dataset", "population_id", "denominator",
                          "from", "subjects_in")
+
+# The choices of an analyses row's `from` (tflspec B-5): the objects an item
+# can read -- the analysis data, the items given a `name`, the datasets
+.ard_from_choices <- function(ard) {
+  nm <- ard$analyses[["name"]]
+  nm <- nm[!is.na(nm) & nzchar(nm)]
+  unique(c(ard$analysis_data$data_id, nm, ard$datasets$dataset))
+}
 
 # tflspec's column help is English; the app shows it in its language
 .help_table <- function(sheet) {

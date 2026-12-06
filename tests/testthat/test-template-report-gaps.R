@@ -34,7 +34,7 @@ test_that("a series' templates are listed by kind, \"<series>/<template>\", with
   w("dm.yml", c("# demo", "template: dm", "label: Demographics", "params: {}"))
   w("km.yml", c("template: km", "label: KM curves", "figure: km_curves"))
   w("lst.yml", c("template: lst", "label: A listing", "style: !series style_listing"))
-  # (a template's own `kind:` first: km_cards is a figure with no `figure:`
+  # (a template's own `kind:` first: km_1 is a figure with no `figure:`
   # key; a `kind:` over the other signs too)
   w("pcards.yml", c("# cards", "template: pcards", "label: KM cards", "kind: figure", "style: !series style"))
   w("rlist.yml", c("template: rlist", "label: Listed", "kind: listing", "style: !series style"))
@@ -175,10 +175,12 @@ test_that("the lines read back: numbers, flags, blank cells and no lines at all"
   expect_null(.tpl_list_parse("", named))
   expect_null(.tpl_list_parse(" \n  \n", rec))
   expect_null(.tpl_list_parse(NULL, named))
-  # lines with no name are dropped, the rest kept
+  # lines with no name are dropped, the rest kept; a name with an empty value
+  # cell is not given (never "": the rule of an empty field)
   expect_null(.tpl_list_parse("| text only", named))
   expect_identical(.tpl_list_parse("AGE | Age (years)\n| lost\nSEX", named),
-                   c(AGE = "Age (years)", SEX = ""))
+                   c(AGE = "Age (years)"))
+  expect_null(.tpl_list_parse("SEX\nAGE | ", named))
   # a text with a bar in it keeps its later cells
   expect_identical(.tpl_list_parse("A | b | c", named), c(A = "b | c"))
   r <- .tpl_list_parse("USUBJID | Subject | 12\nAETERM, AEDECOD | | 2.5\nX | Flag | TRUE", rec)
@@ -239,10 +241,13 @@ test_that("a report's file with the template and arguments set, in the template'
   skip_on_cran()
   p <- tpl_sample_planner()
   p <- .spec_add_output(p, tpl_demog_output(), population = "SAF")
-  o <- .tpl_output(p, "T-99", list(zzz = 1, population = "FAS"), name = "disposition")
+  o <- .tpl_output(p, "T-99", list(zzz = 1, population = "ENR"), name = "disposition")
   expect_identical(o$template$name, "disposition")
-  expect_identical(names(o$template$args), "zzz")
-  expect_identical(o$common$population, "FAS")
+  # (the analysis set is the template's argument, A2-T: the report's old
+  # `common: population` goes, the set written once)
+  expect_identical(names(o$template$args), c("population", "zzz"))
+  expect_identical(o$template$args$population, "ENR")
+  expect_null(o$common)
   # the name kept when none is given
   expect_identical(.tpl_output(p, "T-99", list())$template$name, "demog")
 })
@@ -306,7 +311,7 @@ test_that("the verbs after a template's call: the ones its program has", {
 
 # demog's study items: in its call with tflspec#780 (tfl_tpl(study = )), none with #764
 .demog_study_fns <- if ("study" %in% names(formals(tflspec::tfl_tpl))) {
-  c("plan_cells", "plan_digits", "plan_stub", "plan_style")
+  c("plan_cells", "plan_stub", "plan_style")
 } else character()
 
 test_that("the verbs after a template's call in the program tflspec writes now", {
@@ -358,16 +363,18 @@ test_that("a template's name in a report's file, and its call in the program", {
   expect_identical(.tpl_arg_section("no_such_template", "data_id"), "data")
 })
 
-test_that("a template that hides its analysis set takes it from the report's population, asked in the dialog", {
-  expect_true(.tpl_pop_of_report(.tpl_params("demog")))
-  expect_true(.tpl_pop_of_report(.tpl_params("stf_t02_demog")))
-  # (an argument still; a KM type's analysis set is its data steps')
+test_that("a template's analysis set is its argument, in the data step: none takes it from the report's population (A2-T)", {
+  # (demog's and stf_t02_demog's a shown argument now, tflspec#984)
+  expect_false(.tpl_pop_of_report(.tpl_params("demog")))
+  expect_false(.tpl_pop_of_report(.tpl_params("stf_t02_demog")))
+  expect_identical(.tpl_arg_section("demog", "population"), "data")
   expect_false(.tpl_pop_of_report(.tpl_params("hierarchical")))
-  expect_false(.tpl_pop_of_report(.tpl_params("km_survival")))
+  expect_false(.tpl_pop_of_report(.tpl_params("km")))
   expect_false(.tpl_pop_of_report(list()))
-  # (not an empty argument of the card: the report's `population:` says it)
+  # (demog's has the template's default, SAF: not empty; disposition's none)
   expect_identical(.tpl_missing("demog", list(by = "TRT01A")), character())
   expect_identical(.tpl_missing("demog", list()), "by")
+  expect_true("population" %in% .tpl_missing("disposition", list(by = "TRT01A")))
 })
 
 test_that("a table field's column choices are the template's data's, not every dataset's (gui-checks-1 D3)", {

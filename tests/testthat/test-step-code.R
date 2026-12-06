@@ -295,8 +295,8 @@ test_that("the sample's figures of their own code: F-14-2-2 reads T-14-2-2's ARD
   code <- unlist(strsplit(program_code(p, "F-14-2-2"), "
 ", fixed = TRUE))
   expect_true("risk_df <- tfl_km_risk(ard, km_fit)" %in% code)
-  # the ARD read by the program (its source's rows), not by the code
-  expect_true(any(grepl("filter(output_id == \"T-14-2-2\")", code, fixed = TRUE)))
+  # the ARD read by the program (its source's own file), not by the code
+  expect_true("ard <- read_ard(\"T-14-2-2\")" %in% code)
   expect_false(any(grepl("km_ard", code, fixed = TRUE)))
   expect_true(any(grepl("ard_built <- ard_fingerprint", code, fixed = TRUE)))
   expect_true("record_report(report_id, ard = ard_built)" %in% code)
@@ -304,17 +304,49 @@ test_that("the sample's figures of their own code: F-14-2-2 reads T-14-2-2's ARD
   expect_identical(nrow(.rules_step_code(p)), 0L)
 })
 
-test_that("report_content() is written once, in the study's fig_setup.R", {
+test_that("report_content() is written once, in the study's study_setup.R", {
   skip_on_cran()
   local_home()
   s <- suppressMessages(sample_study_copy())
-  setup <- readLines(file.path(s$path, "programs", "tfl", "fig_setup.R"))
+  setup <- readLines(file.path(s$path, .study_setup_path()))
   expect_true(any(grepl("^report_content <- function", setup)))
   expect_true(any(grepl("^report_data <- function", setup)))
+  # (fig_sized() in fig_setup.R, the figures')
+  fig <- readLines(file.path(s$path, "programs", "tfl", "fig_setup.R"))
+  expect_true(any(grepl("^fig_sized <- function", fig)))
+  expect_false(any(grepl("^report_content <- function", fig)))
   prog <- readLines(file.path(s$path, "programs", "tfl", "F-14-2-1.R"))
   expect_true("content <- report_content(content)" %in% prog)
   expect_false(any(grepl("report_content <- function", prog, fixed = TRUE)))
   expect_identical(report_info(s$planner, "F-14-2-1")$type, "figure")
+})
+
+test_that("a figure of its own code has its analysis set's subjects, adsl_sub, before its code", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  p <- s$planner
+  expect_identical(report_population(p, "F-14-2-1"), "SAF")
+  # the program (tflspec's lines): made after the datasets, before the code
+  code <- unlist(strsplit(program_code(p, "F-14-2-1"), "\n", fixed = TRUE))
+  at <- which(startsWith(code, "adsl_sub <- "))
+  expect_length(at, 1L)
+  expect_lt(at, which(startsWith(code, "# your code: leaves"))[1L])
+  # the code step's run: the sample's code reads them
+  res <- preview_code(s, "F-14-2-1")
+  expect_null(res$error)
+  # ... and they are the set's subjects (SAFFL == "Y")
+  s$planner <- set_step_code(p, "F-14-2-1", "content",
+                             "content <- data.frame(USUBJID = sort(unique(as.character(adsl_sub$USUBJID))))")
+  res <- preview_code(s, "F-14-2-1")
+  expect_null(res$error)
+  adsl <- readRDS(file.path(s$path, study_layout()[["adam"]], "adsl.rds"))
+  expect_identical(as.character(res$content$USUBJID),
+                   sort(unique(as.character(adsl$USUBJID[adsl$SAFFL %in% "Y"]))))
+  # a figure with no set: none made
+  p0 <- p
+  p0$outputs$population[match("F-14-2-1", p0$outputs$output_id)] <- NA_character_
+  expect_null(.code_subjects_lines(p0, "F-14-2-1"))
 })
 
 test_that("a step's code editor and the whole app UI build (in English and Japanese)", {

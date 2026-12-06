@@ -39,10 +39,10 @@ test_that("a report's analyses are edited like the other sheets", {
   expect_identical(q$ard, p$ard)
 })
 
-test_that("a table the ARD definition serves reads its part of the study ARD", {
+test_that("a table the ARD definition serves reads its own ARD file", {
   p <- ard_planner()
   code <- data_lines(p, "DM")
-  expect_true(any(grepl("readRDS(\"output/ard/ard.rds\")", code, fixed = TRUE)))
+  expect_true(any(grepl("readRDS(\"output/ard/report/DM.rds\")", code, fixed = TRUE)))
   # normalized in the table's plan (tflspec #302), not here
   expect_false(any(grepl("normalize_ard(", code, fixed = TRUE)))
   expect_true(any(grepl("still to be written", data_lines(p, "L1"))))
@@ -50,7 +50,7 @@ test_that("a table the ARD definition serves reads its part of the study ARD", {
   # study ARD read for it)
   p <- set_step_code(p, "DM", "data", "ard <- my_ard()")
   expect_true("ard <- my_ard()" %in% data_lines(p, "DM"))
-  expect_false(any(grepl("ard.rds", data_lines(p, "DM"))))
+  expect_false(any(grepl("DM.rds", data_lines(p, "DM"))))
 })
 
 test_that("the definition is saved, reopened and run", {
@@ -64,9 +64,9 @@ test_that("the definition is saved, reopened and run", {
   expect_false(file.exists(file.path(s$path, "spec", "ard_definition.json")))
   expect_true(file.exists(file.path(s$path, "spec", "data.yml")))
   expect_false(is.null(tflspec::tfl_read_output(file.path(s$path, "spec", "outputs", "DM.yml"))$ard))
-  for (f in c("ard_setup.R", "DM.R")) {
-    expect_true(file.exists(file.path(s$path, "programs", "ard", f)))
-  }
+  expect_true(file.exists(file.path(s$path, "programs", "ard", "DM.R")))
+  # (their setup is study_setup.R's ARD section: tflspec#1038)
+  expect_false(file.exists(file.path(s$path, "programs", "ard", "ard_setup.R")))
   # a study has no entry file of its own: official runs start from
   # programs/batch.R (tflspec::tfl_run_study(), the Run button)
   for (f in c("programs/autoexec_all.R", "programs/ard/autoexec_ard.R",
@@ -85,11 +85,15 @@ test_that("the definition is saved, reopened and run", {
   v <- ard_view(r$ard)
   expect_true(all(c("analysis_id", "variable", "stat_name", "stat") %in%
                     names(v)))
-  expect_false(file.exists(file.path(s$path, "output", "ard", "ard.rds")))
-  # a preview of one output: the working ARD, no log
+  expect_false(file.exists(file.path(s$path, "output", "ard", "report", "DM.rds")))
+  # a preview of one output: the working ARD (its own file and record), no
+  # log, and no study ARD collected in the working folder
   u <- update_study_ard(o, "DM")
   expect_true(u$ok)
-  expect_true(file.exists(file.path(s$path, "output", "ard", "ard.rds")))
+  expect_true(file.exists(file.path(s$path, "output", "ard", "report", "DM.rds")))
+  expect_true(file.exists(file.path(s$path, "output", "ard", "report", "DM.csv")))
+  expect_false(file.exists(file.path(s$path, "output", "ard", "ard.rds")))
+  expect_false(file.exists(file.path(s$path, "output", "ard", "ard_status.csv")))
   expect_equal(ard_status(o)$state, "built")
   expect_equal(nrow(list_batches(o)), 0L)
 
@@ -98,8 +102,9 @@ test_that("the definition is saved, reopened and run", {
   expect_true(b$ok)
   expect_match(basename(b$batch), "^batch_[0-9]{8}-[0-9]{6}_ArdOnly$")
   for (f in c("logs/ard/DM.log", "output/ard/ard.rds",
-              "output/ard/ard_status.csv", "run.csv", "batch.txt",
-              "programs/ard/DM.R", "programs/ard/ard_setup.R",
+              "output/ard/ard_status.csv", "output/ard/report/DM.rds",
+              "output/ard/report/DM.csv", "run.csv", "batch.txt",
+              "programs/ard/DM.R", "programs/study_setup.R",
               "programs/batch.R", "snapshot.csv", "run_paths.R")) {
     expect_true(file.exists(file.path(b$batch, f)), label = f)
   }
@@ -134,7 +139,7 @@ test_that("the definition is saved, reopened and run", {
   expect_false(u$ok)
   expect_match(u$error, "ard_nope")
   expect_equal(ard_status(o2)$state, "error")
-  expect_true(file.exists(file.path(s$path, "output", "ard", "ard.rds")))
+  expect_true(file.exists(file.path(s$path, "output", "ard", "report", "DM.rds")))
 
   bad <- o
   bad$planner$ard$analyses$method[2] <- "cards::ard_nope"
@@ -266,7 +271,7 @@ test_that("a report's code lists reach its ARD program", {
   o <- open_study("A2")
   u <- update_study_ard(o, "DM")
   expect_true(u$ok)
-  a <- readRDS(file.path(s$path, "output", "ard", "ard.rds"))
+  a <- readRDS(file.path(s$path, "output", "ard", "report", "DM.rds"))
   a <- a[a$analysis_id == "AGEGR" & a$stat_name == "n", ]
   lv <- vapply(a$variable_level, as.character, "")
   expect_identical(unique(lv), c("<65", "65-80", ">80", "unknown"))
@@ -357,4 +362,29 @@ test_that("an ARD definition that does not hold is said: on save, in the Review,
   r <- b$result[b$result$program == "programs/ard/DM.R", ]
   expect_identical(r$status, "ERROR")
   expect_match(r$note, "no program programs/ard/DM.R: save the study", fixed = TRUE)
+})
+
+test_that("a report whose analyses make no `ard`: its program stops saying so, the save goes on (tflspec#1037)", {
+  skip_on_cran()
+  local_home2()
+  p <- ard_planner()
+  p <- add_output(p, "FIT")
+  fit <- .normalize_ard_sheet(data.frame(
+    output_id = "FIT", analysis_id = "LM", method = "stats::lm", population_id = "SAF",
+    args = "AGE ~ SEX", type = "model"), "analyses")
+  p$ard$analyses <- rbind(p$ard$analyses, fit)
+  expect_message(s <- create_study("A9", planner = p), "no object named `ard`", fixed = TRUE)
+  ard_dir <- file.path(s$path, "programs", "ard")
+  # (the other report's program as ever, and the setup)
+  expect_true(file.exists(file.path(ard_dir, "DM.R")))
+  expect_true(file.exists(file.path(s$path, .study_setup_path())))
+  expect_false(any(grepl("no object named", readLines(file.path(ard_dir, "DM.R")), fixed = TRUE)))
+  fit_prog <- readLines(file.path(ard_dir, "FIT.R"))
+  expect_true(any(startsWith(fit_prog, "stop(\"FIT: the report has no object named `ard`")))
+  # the save says it, the definition itself holds
+  s2 <- suppressMessages(save_study(s))
+  expect_match(s2$ard_no_ard, "^FIT: the report has no object named `ard`")
+  expect_null(s2$ard_problem)
+  # (and the app's Japanese says it whole)
+  expect_false(identical(.error_view(s2$ard_no_ard, function(x) tr(x, "ja")), s2$ard_no_ard))
 })

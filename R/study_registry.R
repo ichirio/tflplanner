@@ -84,7 +84,7 @@ register_study <- function(path, home = tflplanner_home()) {
     }
   }
   # a folder new to tflplanner: its definition files are the study
-  s <- .new_study(path, meta[.study_fields], new_planner())
+  s <- .new_study(path, meta[.study_fields()], new_planner())
   r <- .read_spec(s, path)
   problems <- attr(r, "problems")
   attr(r, "problems") <- NULL

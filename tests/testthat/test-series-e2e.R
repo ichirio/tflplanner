@@ -27,7 +27,7 @@ series_skip <- function() {
   skip_if_not_installed("dplyr")
   # (the series files came with tflspec#818, the resolver and the settings
   # helpers with #824: a tflspec between the two has the one, not the other)
-  need <- c("tfl_arg_defs", "tfl_template_resolve", "tfl_copy_templates", "tfl_series_values_set")
+  need <- c("tfl_arg_defs", "tfl_template_resolve")
   have <- need %in% getNamespaceExports("tflspec")
   skip_if_not(all(have), paste0("this tflspec has no ", paste(need[!have], collapse = ", "),
                                 " (tflspec#824)"))
@@ -46,8 +46,8 @@ series_study <- function(home, id, t) {
     saveRDS(getExportedValue("tflspec", x), file.path(d, "adam", paste0(x, ".rds")))
   }
   invisible(tflspec::tfl_ai_study_init(d, adam = "adam", study_id = id))
-  tflspec::tfl_copy_templates(d, paste0("tflspec_v1/", t))
-  tflspec::tfl_series_values_set(d, "tflspec_v1", list(population_efficacy = "ITT"))
+  tfl_copy_templates(d, paste0("tflspec_v1/", t))
+  tfl_series_values_set(d, "tflspec_v1", list(population_efficacy = "ITT"))
   suppressMessages(open_study(d, home = home))
 }
 
@@ -58,11 +58,12 @@ series_card_type <- function(name, input, type, choices = NULL) {
   if (identical(input, "table")) return("table")
   # a condition, or any R: the R field
   if (identical(input, "condition") || identical(type, "r")) return("r")
-  # a pick of source words (report_data, study_data, ...): a choice
+  # a pick of source words (objects(data), study_data, ...): a choice
   if (identical(input, "pick") && length(unlist(choices)) && grepl("^(list<)?string>?$", type))
     return(if (startsWith(type, "list<")) "picks" else "pick")
   if (startsWith(type, "enum[")) return("choice")
-  # (several free texts: the list field, a line each)
+  # (a sequence of plain values, typed: a value a line)
+  if (grepl("^list<(string|number|integer)>$", type) && !identical(input, "pick")) return("lines")
   if (identical(type, "list<string>")) return("list")
   switch(type, logical = "flag", number = "number", `list<column>` = "vars",
          column = "var", level = "levels", `list<level>` = "levels",

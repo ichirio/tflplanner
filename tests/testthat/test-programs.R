@@ -22,7 +22,8 @@ test_that("a table program writes out its plan and report (its data not saved) a
   expect_true('generate_rtfreport(doc, file.path("output", paste0(report_id, ".rtf")), overwrite = TRUE)' %in% code)
   expect_true(any(grepl('file.exists("study.yml")', code, fixed = TRUE)))
   expect_false(any(grepl("saveRDS(", code, fixed = TRUE)))
-  # no data code: the company template takes its rows of the study ARD
+  # no data code: the company template reads its own ARD file
+  expect_true(any(grepl("report/[A-Za-z0-9_.-]+[.]rds", code)))
   expect_true(any(grepl("filter(output_id == report_id)", code, fixed = TRUE)))
   expect_false(any(grepl("data <- normalize_ard(", code, fixed = TRUE)))
   expect_silent(parse(text = code))
@@ -77,12 +78,13 @@ test_that("the report list names the datasets a report reads, and its title", {
   p <- suppressMessages(sample_study_copy())$planner
   # a table: its analyses' data and their population's
   expect_identical(.report_datasets(p, "T-14-1-1"), "ADSL")
-  expect_identical(.report_datasets(p, "T-14-3-1"), c("ADAE", "ADSL"))
+  # (its BIGN, of the analysis set's subjects, first: tflspec#969)
+  expect_identical(.report_datasets(p, "T-14-3-1"), c("ADSL", "ADAE"))
   # a listing: its dataset
   expect_identical(.report_datasets(p, "L-16-2-7"), "ADAE")
   # a figure: the datasets its row names, or its design reads
   expect_identical(.report_datasets(p, "F-14-2-2"), "ADTTE")
-  d <- tflspec::tfl_fig_template("mean_ci", data = "ADVS", param = "SYSBP",
+  d <- tflspec::tfl_fig_template("mean_ci", data = "ADVS", param = "SYSBP", group = "TRT01A",
                                   value = "CHG")
   # (the sample's F-14-2-1 is user code: a figure again, to be designed)
   p2 <- set_fig_design(.set_report_type(p, "F-14-2-1", "figure"), "F-14-2-1", d)
@@ -209,6 +211,8 @@ test_that("an old Rework that normalizes itself gives the data the new form give
     i <- .normalize_at(code)
     env <- new.env()
     env$ard <- ard
+    # (the program runs after the study's helpers: bign_drop() ...)
+    eval(parse(text = tflspec::tfl_helpers_code()), env)
     eval(parse(text = c("library(rtfreporter)",
                         code[(i + 1L):(match("plan <- table_plan(data)", code) - 1L)])), env)
     env$data
@@ -247,9 +251,31 @@ test_that("a report's ARD read by its own name (data.object), ard by default", {
   lines <- strsplit(.fill_template("table_data", p, "PK"), "\n")[[1]]
   expect_true(any(startsWith(lines, "ard_pk <- readRDS(")))
   expect_false(any(grepl("(^|[^[:alnum:]_./])ard([^[:alnum:]_./]|$)", lines)))
-  # (the study ARD's path, output/ard/ard.rds, kept)
-  expect_true(any(grepl("ard.rds", lines, fixed = TRUE)))
+  # (the report's own ARD file's path, output/ard/report/PK.rds, kept)
+  expect_true(any(grepl("report/PK.rds", lines, fixed = TRUE)))
   # (a name R cannot use: ard)
   p$spec$outputs$PK$data$object <- "1x"
   expect_identical(.ard_object(p, "PK"), "ard")
+})
+
+test_that("tflspec's content calls get the study for a figure (its set's subjects), none for a table or a listing (canon 11-15)", {
+  st <- structure(list(dir = "study"), class = "tfl_study_spec")
+  expect_identical(.content_study(list(id = "F1", kind = "figure"), st), st)
+  expect_null(.content_study(list(id = "T1", kind = "table"), st))
+  expect_null(.content_study(list(id = "L1", kind = "listing"), st))
+  expect_null(.content_study(NULL, st))
+  # the content pages of the builder's preview: the same rule (a table's
+  # call given none)
+  p <- suppressMessages(sample_study_copy())$planner
+  seen <- new.env()
+  local_mocked_bindings(
+    tfl_content_run = function(output, data, study = NULL) {
+      seen$kind <- output$kind
+      seen$study <- study
+      stop("watched")
+    },
+    .package = "tflspec")
+  expect_error(.preview_content_pages(p, "T-14-1-1", list()), "watched", fixed = TRUE)
+  expect_identical(seen$kind, "table")
+  expect_null(seen$study)
 })

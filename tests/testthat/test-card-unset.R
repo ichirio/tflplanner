@@ -49,11 +49,11 @@ test_that("a flag's (none) stays when the card is drawn again, its default TRUE 
   expect_false(.tpl_flag_off_drawn("flag", TRUE, U(), NULL))
   expect_false(.tpl_flag_off_drawn("flag", FALSE, TRUE, NULL))
   expect_false(.tpl_flag_off_drawn("text", FALSE, U(), NULL))
-  # ae_soc_pt's any_row (default TRUE) and total (default FALSE)
+  # demog's missing_row (default TRUE) and total (default FALSE)
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))
   o <- tflspec::tfl_output("T-TPL", "table", label = "AEs", common = list(population = "SAF"),
-                           template = list(name = "ae_soc_pt", args = list(population = "SAF")))
+                           template = list(name = "demog", args = list(population = "SAF", by = "TRT01A", continuous = "AGE")))
   s$planner <- .spec_add_output(s$planner, o, label = "AEs", population = "SAF")
   s <- suppressWarnings(suppressMessages(save_study(s, home = home)))
   # (each write says the template's flags override the study standard's)
@@ -61,24 +61,24 @@ test_that("a flag's (none) stays when the card is drawn again, its default TRUE 
     rv <- session$userData$rv
     args <- function() .tpl_of(rv$p, "T-TPL")$args
     session$setInputs(target = "T-TPL", nav = "make", step = "content", content_nav = "content")
-    expect_match(tpl_cards_html(output), "tpl_ae_soc_pt__any_row", fixed = TRUE)
-    session$setInputs(tpl_ae_soc_pt__any_row = TRUE, tpl_ae_soc_pt__total = FALSE)
-    expect_null(args()$any_row)
-    # any_row's (none), then the card drawn again says the switch off
-    session$setInputs(tpl_ae_soc_pt__any_row__none = TRUE)
-    expect_s3_class(args()$any_row, "tfl_unset")
-    session$setInputs(tpl_ae_soc_pt__any_row = FALSE)
-    expect_s3_class(args()$any_row, "tfl_unset")
-    # total's (none): any_row, drawn again, is still (none)
-    session$setInputs(tpl_ae_soc_pt__total__none = TRUE)
-    session$setInputs(tpl_ae_soc_pt__total = FALSE, tpl_ae_soc_pt__any_row = FALSE)
-    expect_s3_class(args()$any_row, "tfl_unset")
+    expect_match(tpl_cards_html(output), "tpl_demog__missing_row", fixed = TRUE)
+    session$setInputs(tpl_demog__missing_row = TRUE, tpl_demog__total = FALSE)
+    expect_null(args()$missing_row)
+    # missing_row's (none), then the card drawn again says the switch off
+    session$setInputs(tpl_demog__missing_row__none = TRUE)
+    expect_s3_class(args()$missing_row, "tfl_unset")
+    session$setInputs(tpl_demog__missing_row = FALSE)
+    expect_s3_class(args()$missing_row, "tfl_unset")
+    # total's (none): missing_row, drawn again, is still (none)
+    session$setInputs(tpl_demog__total__none = TRUE)
+    session$setInputs(tpl_demog__total = FALSE, tpl_demog__missing_row = FALSE)
+    expect_s3_class(args()$missing_row, "tfl_unset")
     expect_s3_class(args()$total, "tfl_unset")
     # moved by hand: on, then off, are values
-    session$setInputs(tpl_ae_soc_pt__any_row__none = FALSE, tpl_ae_soc_pt__any_row = TRUE)
-    expect_true(isTRUE(args()$any_row %||% TRUE))
-    session$setInputs(tpl_ae_soc_pt__any_row = FALSE)
-    expect_identical(args()$any_row, FALSE)
+    session$setInputs(tpl_demog__missing_row__none = FALSE, tpl_demog__missing_row = TRUE)
+    expect_true(isTRUE(args()$missing_row %||% TRUE))
+    session$setInputs(tpl_demog__missing_row = FALSE)
+    expect_identical(args()$missing_row, FALSE)
   }))
 })
 
@@ -282,6 +282,37 @@ test_that("fields without an unset render as before; a required one has no (none
                    fixed = TRUE, info = paste(ty, u))
     }
   }
+})
+
+test_that("a template's defs: (none) only where !unset is allowed (not unset: stop, not required)", {
+  # (tflspec's tfl_arg_defs() as km_1's `param` gives it: optional, but
+  # `unset: stop`; tflspec gives every required argument "stop" too)
+  defs <- data.frame(name = c("param", "by", "note"), step = "call", input = "text",
+                     type = "string", required = c(FALSE, TRUE, FALSE),
+                     unset = c("stop", "stop", "omit"))
+  prm <- .tpl_params_from_defs(defs)
+  expect_identical(prm$param$unset, "stop")
+  expect_identical(prm$note$unset, "omit")
+  w <- shiny::textInput("w", "W", value = "abc")
+  base <- as.character(w)
+  # (an `unset: stop` argument and a required one: the field as it was, no (none))
+  for (n in c("param", "by")) {
+    expect_false(.tpl_none_ok(prm[[n]]), info = n)
+    expect_identical(as.character(.tpl_none_wrap(w, "w", "text", prm[[n]], FALSE)), base, info = n)
+    expect_identical(.tpl_value("(none)", "text", prm[[n]]), "(none)", info = n)
+    expect_false(inherits(.tpl_field_arg("(none)", "text", prm[[n]]), "tfl_unset"), info = n)
+  }
+  # (an optional argument with no `unset: stop`: (none) kept, and read back as !unset)
+  expect_true(.tpl_none_ok(prm$note))
+  expect_match(as.character(.tpl_none_wrap(w, "w", "text", prm$note, FALSE)), "(none)", fixed = TRUE)
+  expect_s3_class(.tpl_value("(none)", "text", prm$note), "tfl_unset")
+  # (a tflspec whose defs do not say `unset`: the optional ones keep (none), a required one has none)
+  prm0 <- .tpl_params_from_defs(defs[setdiff(names(defs), "unset")])
+  expect_null(prm0$param$unset)
+  expect_true(.tpl_none_ok(prm0$param))
+  expect_true(.tpl_none_ok(prm0$note))
+  expect_false(.tpl_none_ok(prm0$by))
+  expect_true(.tpl_none_ok(list(name = "x", unset = NA_character_)))
 })
 
 test_that("a code SPEC card: !unset shows (none), is chosen, kept in the SPEC YAML and out of the program", {

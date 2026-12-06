@@ -143,9 +143,9 @@ test_that("saving writes the programs from the definition, an edited one too", {
   local_home()
   s <- create_study("S1", planner = sample_planner())
   # the YAML spec's files, the programs, batch.R,
-  # fig_setup.R, report_setup.R, study_setup.R, study_helpers.R, and the
-  # company's and the user's setup files (company_setup.R, study_user.R)
-  expect_equal(sum(s$files$status == "written"), length(.spec_files_yaml(s$path)) + 5 + 7)
+  # fig_setup.R, study_setup.R, study_helpers.R, and the company's and the
+  # user's setup files (company_setup.R, study_user.R)
+  expect_equal(sum(s$files$status == "written"), length(.spec_files_yaml(s$path)) + 5 + 6)
   s0 <- save_study(s)
   expect_true(all(s0$files$status == "unchanged"))
   f <- file.path(s$path, "programs", "tfl", "DM.R")
@@ -326,7 +326,7 @@ test_that("every study folder has its note on the study tab", {
 test_that("a study folder registered again keeps its designed figures", {
   local_home()
   p <- add_output(new_planner(), "F-1", type = "figure")
-  p <- set_fig_design(p, "F-1", tflspec::tfl_fig_template("km_simple", data = "ADTTE"))
+  p <- set_fig_design(p, "F-1", tflspec::tfl_fig_template("km_simple", data = "ADTTE", group = "TRT01P"))
   s <- create_study("FD", planner = p)
   expect_true(file.exists(file.path(s$path, "spec/outputs/F-1.yml")))
   unregister_study("FD")
@@ -646,4 +646,17 @@ test_that("another study's study.yml taken in keeps its tags and comments, the s
   expect_identical(readLines(to), c(
     "study_id: S1", "title: Mine", "setup: !r y <- 2", "# their comment", "keys:",
     "  population: !study ITTFL", "created: '2026-01-01 10:00:00'"))
+})
+
+test_that("a draft keeps the series card's unsaved values (series_edits)", {
+  home <- local_home()
+  s <- suppressMessages(create_study("DR-SE"))
+  s <- suppressMessages(save_study(s, home = home))
+  d <- s
+  d$planner$series_edits <- list(tflspec_v1 = list(any_row_label = "Any TEAE", sd_missing = "true"))
+  .write_draft(d, home)
+  expect_identical(.read_draft("DR-SE", home)$planner$series_edits, d$planner$series_edits)
+  # (none: the planner read back has none either)
+  .write_draft(s, home)
+  expect_null(.read_draft("DR-SE", home)$planner$series_edits)
 })

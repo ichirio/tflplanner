@@ -75,7 +75,8 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
                        spec = c("check", "overwrite"), fill_widths = FALSE) {
   spec <- match.arg(spec)
   if (!is.null(base)) study <- .merge_saved(study, base, home)
-  p <- .meta_tokens(.study_spec_keys(study$planner), study$meta)
+  # (a study made before: its copies of the study's fields as tokens go)
+  p <- .study_field_tokens_out(.study_spec_keys(study$planner))
   study$planner <- p
   root <- study$path
   # its programs as its setup has it (its folders' variables, its packages)
@@ -129,7 +130,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   snap <- .save_snapshot(root)
   done <- FALSE
   on.exit(if (!done) .save_rollback(root, snap), add = TRUE)
-  meta <- study$meta[.study_fields]
+  meta <- study$meta[.study_fields()]
   old_meta <- tryCatch(.read_meta(root), error = function(e) list())
   meta$created <- old_meta$created %||% format(Sys.Date())
   # the YAML spec: each file written only when its text changed
@@ -171,20 +172,29 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
     message("The ARD definition does not hold, so no ARD program was written ",
             "(the rest is saved):\n", ard_problem)
   }
+  # (reports whose analyses make no `ard`: their programs stop, saying so)
+  ard_no_ard <- attr(ard_files, "no_ard")
+  if (!is.null(ard_no_ard)) message(ard_no_ard)
   files <- rbind(files, ard_files)
-  setup_files <- .save_study_setup(study$meta, root, .study_rounding_source(p))
+  si <- .study_setup_inputs(p, spec = attr(ard_files, "spec"))
+  setup_files <- .save_study_setup(study$meta, root, si$study, ard = si$ard, setup = si$setup)
   # (an old study_setup.R kept as it was: why, for the save's message)
   study$setup_note <- attr(setup_files, "note")
   files <- rbind(files, setup_files,
                  .save_study_helpers(root),
                  .save_batch_programs(p, root))
-  study$meta <- .read_meta(root)[.study_fields]
+  study$meta <- .read_meta(root)[.study_fields()]
+  # (the programs' checksums by their inputs, for the next session's first
+  # save: R/program_hashes.R)
+  .code_hash_flush()
   .write_state(study, home)
   done <- TRUE
   .set_config("last_study", study$meta$study_id, home)
   study$files <- files
   # why no ARD program was written, or NULL (the app says it)
   study$ard_problem <- ard_problem
+  # the reports with no `ard`, said one a line, or NULL (the app says it)
+  study$ard_no_ard <- ard_no_ard
   invisible(study)
 }
 
@@ -244,40 +254,29 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   ard_duplicate = "The output IDs %s and %s make the same ARD program %s (names that differ only in case are one file). Use output IDs whose ARD programs differ.")
 
 # What stops a save, from the report list alone: a list of problems, each
-# list(id, kind, args, sheet, field).  Names are compared in lower case
-# (Windows and macOS keep one file for T1.R and t1.R).  A report's program
-# is in programs/tfl/ and an ARD program in programs/ard/: each is compared
-# with its own folder's, and both with every name tflplanner writes, in any
-# folder of programs/ (one rule: a name is either a report's or tflplanner's).
+# list(id, kind, args, sheet, field).  tflspec checks the names
+# (tfl_study_program_files(): in lower case, as Windows and macOS keep one
+# file for T1.R and t1.R; a report's program against programs/tfl/'s, an ARD
+# program against programs/ard/'s, both against every name tflplanner
+# writes, in any folder of programs/); the cell each kind points at is
+# tflplanner's.
+.program_name_where <- list(
+  reserved = c("report", "program"), duplicate = c("report", "program"),
+  ard_reserved = c("_tflplanner", "output_id"),
+  ard_duplicate = c("_tflplanner", "output_id"))
+
 .program_name_problems <- function(p) {
   ids <- p$outputs$output_id
   ids <- ids[!is.na(ids) & nzchar(ids)]
-  out <- list()
-  add <- function(id, kind, args, sheet, field) {
-    out[[length(out) + 1L]] <<- list(id = id, kind = kind, args = as.character(args),
-                                     sheet = sheet, field = field)
-  }
-  reserved <- tolower(.generated_program_files())
-  one <- function(ids, names, kind, sheet, field) {
-    low <- tolower(names)
-    for (i in seq_along(ids)) {
-      if (is.na(names[i])) next
-      if (low[i] %in% reserved) {
-        add(ids[i], kind[1L], c(ids[i], names[i]), sheet, field)
-      }
-      j <- match(low[i], low[seq_len(i - 1L)])
-      if (!is.na(j)) {
-        add(ids[i], kind[2L], c(ids[j], ids[i], names[i]), sheet, field)
-      }
-    }
-  }
   prog <- vapply(ids, function(id)
     tryCatch(report_info(p, id)$program, error = function(e) NA_character_), "")
-  one(ids, unname(prog), c("reserved", "duplicate"), "report", "program")
-  ids <- unique(ids)
-  one(ids, .ard_prog_name(ids), c("ard_reserved", "ard_duplicate"),
-      "_tflplanner", "output_id")
-  out
+  names(prog) <- ids
+  files <- tflspec::tfl_study_program_files(prog, reserved = .generated_program_files(),
+                                            layout = study_layout())
+  lapply(attr(files, "problems"), function(x) {
+    w <- .program_name_where[[x$kind]]
+    list(id = x$id, kind = x$kind, args = x$args, sheet = w[1L], field = w[2L])
+  })
 }
 
 .program_name_message <- function(x) {

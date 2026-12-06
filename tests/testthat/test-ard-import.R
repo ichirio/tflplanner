@@ -49,14 +49,14 @@ test_that("an ARD made elsewhere is taken in, checked, recorded and used", {
   code <- data_lines(s$planner, "DM")
   expect_true(any(grepl(paste0("tfl_read_ard(\"input/ard/", row$file, "\")"),
                         code, fixed = TRUE)))
-  expect_false(any(grepl("ard.rds", code, fixed = TRUE)))
+  expect_false(any(grepl("output/ard/report/DM.rds", code, fixed = TRUE)))
   a <- study_ard(s, "DM")
   expect_false("output_id" %in% names(a))
   expect_identical(nrow(a), nrow(cro))
   # back to its own ARD definition
   s$planner <- use_imported_ard(s$planner, "DM", NULL)
   expect_null(.ard_import_of(s$planner, "DM"))
-  expect_true(any(grepl("ard.rds", data_lines(s$planner, "DM"), fixed = TRUE)))
+  expect_true(any(grepl("output/ard/report/DM.rds", data_lines(s$planner, "DM"), fixed = TRUE)))
 
   # removed: on the record still, the file kept
   d <- remove_imported_ard(s, "IMP002")

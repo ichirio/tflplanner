@@ -755,19 +755,19 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
   f
 }
 
-# What each report's ARD holds (the study ARD's rows of it, an ARD taken
-# in), kept in the store while the files do not change
+# What each report's ARD holds (its own ARD file, an ARD taken in), kept in
+# the store while the files do not change
 .review_ard_facts <- function(study, home = tflplanner_home()) {
   p <- study$planner
-  f <- .study_ard_file(study)
-  if (!file.exists(f)) return(list())
+  f <- .report_ard_files(study)
+  if (!length(f)) return(list())
   i <- file.info(f)
   key <- list(path = normalizePath(f, "/"), mtime = as.numeric(i$mtime), size = i$size,
               tflspec = as.character(utils::packageVersion("tflspec")))
   cf <- file.path(.store_dir(study$meta$study_id, home), "facts", "_ard.rds")
   hit <- if (file.exists(cf)) tryCatch(readRDS(cf), error = function(e) NULL)
   if (!is.null(hit) && identical(hit$key, key)) return(hit$facts)
-  a <- tryCatch(readRDS(f), error = function(e) NULL)
+  a <- .bind_ard_parts(lapply(f, function(x) tryCatch(readRDS(x), error = function(e) NULL)))
   if (is.null(a) || !"output_id" %in% names(a)) return(list())
   ids <- unique(stats::na.omit(as.character(unlist(a$output_id))))
   oid <- as.character(unlist(lapply(a$output_id, function(x) x[1L])))

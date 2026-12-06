@@ -1,7 +1,8 @@
 # The sample study that ships with tflplanner.
 #
 # inst/sample/SAMPLE-01 holds what a study folder needs to be registered
-# (study.yml, spec/, data/), made by data-raw/make-sample-study.R from
+# (study.yml, spec/, data/), edited by hand (its YAML is the one source;
+# data-raw/make-sample-data.R makes only the ADaM data) on
 # tflspec's oncology sample study XYZ-ONC-01 (simulated ADaM data: tflspec::adsl,
 # adae, advs, adtte).  It is copied into
 # the studies folder a user sets up -- never into a developer's test
@@ -85,9 +86,7 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
   .write_meta(meta, path)
   # (its template reports read the study's copies: tflspec's templates
   # copied in, as adding a template report from the app copies one)
-  if ("tfl_copy_templates" %in% getNamespaceExports("tflspec")) {
-    invisible(tflspec::tfl_copy_templates(path))
-  }
+  invisible(tfl_copy_templates(path))
   s <- register_study(path, home)
   s <- .sample_study_words(s)
   s <- save_study(s, home = home)
@@ -129,10 +128,9 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
 }
 
 # What the Study tab's "Keys and setup code" shows for the sample: the keys
-# (the subject key `id`, the study ARD's file `output`, and `source`, the R
-# files of an ARD function of its own -- one is written, a pattern the
-# sample's analyses do not use), and a setup code with the libraries and
-# the options a study shares, commented.
+# (the subject key `id`, and `source`, the R files of an ARD function of its
+# own -- one is written, a pattern the sample's analyses do not use), and a
+# setup code with the libraries and the options a study shares, commented.
 .sample_study_words <- function(s) {
   own <- file.path(.study_fun_dir, "ard_cv_geomean.R")
   f <- file.path(s$path, own)

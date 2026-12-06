@@ -1,18 +1,17 @@
-# The ARD programs: one per output, in programs/ard/.
+# The ARD programs: one per output, in programs/ard/.  Each sources the
+# study's setup, programs/study_setup.R, whose ARD section holds what they
+# all use: cards, the statistics tflplanner computes, stat_fmt, and the
+# option that makes save_ard() record the study setup (tflspec#1038).
 #
-#   programs/ard/ard_setup.R      what every ARD program starts with: cards,
-#                                 the statistics tflplanner computes, stat_fmt,
-#                                 and the step that puts an output's rows into
-#                                 the study ARD
 #   programs/ard/<output_id>.R    one output's analyses: its data, its analysis
 #                                 sets, one cards / cardx call per analysis;
-#                                 it replaces that output's rows of
-#                                 output/ard/ard.rds and records the build in
-#                                 output/ard/ard_status.csv
+#                                 it saves that output's ARD to its own file,
+#                                 output/ard/report/<output_id>.rds, and
+#                                 records the build in <output_id>.csv there
 #
 # The official run of them all is programs/batch.R's (tflspec::tfl_run_study(),
 # the Run button): a batch folder with each program's log (logrx), the study
-# ARD and the code.
+# ARD (collect_ard() of the reports' files, at the run's end) and the code.
 #
 # Run on its own -- from the app or in RStudio -- an ARD program is a
 # preview: it updates the study's working ARD, so tables can be made from
@@ -21,23 +20,26 @@
 # Like the report programs, a generated ARD program carries a checksum, and
 # follows the definition on every save: one edited by hand is written again
 # too, its edited copy first put in programs/.edited/.
+#
+# The text of each output's program is tflspec's (tflspec::tfl_ard_program(),
+# tflspec#910 G5-1c), and so is study_setup.R's ARD section
+# (tflspec::tfl_setup_program()).  A study's ard_setup.R of before is removed
+# on its next save (it has a checksum).
 
 .ard_prog_name <- function(output_id) {
   paste0(gsub("[^A-Za-z0-9._-]", "_", output_id), ".R")
 }
 
-.ard_setup_file <- "ard_setup.R"
-
 #' The ARD programs of a study
 #'
-#' `ard_setup_code()` is `programs/ard/ard_setup.R`, which every ARD program
-#' sources: the study's setup (`programs/study_setup.R`, see
-#' [study_setup_code()]), cards, the statistics tflplanner computes ([tflspec::tfl_ard_statistics()], the company standards' catalog),
-#' the stat_fmt formats, and the option that makes `save_ard()` (the
-#' study's `programs/study_helpers.R`, see [study_helpers_code()]) record
-#' the study setup each ARD was built with.
-#' `ard_program_code()` is one output's program, `programs/ard/<output_id>.R`.  An official run of them is
-#' [run_batch()]'s.
+#' `ard_program_code()` is one output's program, `programs/ard/<output_id>.R`.
+#' It sources the study's setup (`programs/study_setup.R`, see
+#' [study_setup_code()]), whose ARD section holds cards, the statistics
+#' tflplanner computes ([tflspec::tfl_ard_statistics()], the company
+#' standards' catalog), the stat_fmt formats, and the option that makes
+#' `save_ard()` (the study's `programs/study_helpers.R`, see
+#' [study_helpers_code()]) record the study setup each ARD was built with.
+#' An official run of them is [run_batch()]'s.
 #'
 #' @param spec An [tflspec::tfl_ard_spec()] (or the path of one).
 #' @param output_id The output.
@@ -60,73 +62,29 @@
 #' # (a few seconds: it makes the sample study)
 #' s <- create_sample_study(run = FALSE)
 #' spec <- tflspec::tfl_ard_spec(s$planner$ard)
-#' head(ard_setup_code(spec), 5)
+#' head(ard_program_code(spec, spec$analyses$output_id[1]), 12)
 #' }
 #' options(old)
-#' @export
-ard_setup_code <- function(spec, date = Sys.Date()) {
-  .with_study_code(.ard_setup_code(spec, date))
-}
-
-.ard_setup_code <- function(spec, date = Sys.Date()) {
-  x <- if (is.character(spec)) .read_ard_spec(spec) else spec
-  lay <- study_layout()
-  c(.banner(
-      paste("Program    :", file.path(lay[["programs_ard"]], .ard_setup_file)),
-      "What every ARD program of the study starts with (it sources this).",
-      paste0("Generated  : tflplanner ", utils::packageVersion("tflplanner"),
-             ", ", format(date, "%Y-%m-%d"))),
-    "",
-    "# the study's setup: the company's, the study's folders and id, your own",
-    .source_study_setup(),
-    "",
-    # (tflspec's: library() of what the study's setup does not attach, a
-    # blank line, the company's statistics and formats)
-    .drop_leading_blank(.ard_spec_code(x, part = "setup")),
-    "# the files each ARD is built with, recorded with it (tflspec's",
-    "# save_ard(): tflplanner compares the study setup's)",
-    "options(tflspec.ard_sources = c(",
-    paste0("  ", names(.study_setup_files()), " = ",
-           encodeString(.study_setup_files(), quote = "\""),
-           c(rep(",", length(.study_setup_files()) - 1L), "))")),
-    "")
-}
-
-#' @rdname ard_setup_code
 #' @export
 ard_program_code <- function(spec, output_id, date = Sys.Date(), dir = ".",
                              codelists = NULL) {
   .with_study_code(.ard_program_code(spec, output_id, date, dir, codelists))
 }
 
+# The company's ARD catalogs, as tflspec's ARD programs and study_setup.R's
+# ARD section take them
+.ard_standards <- function() {
+  list(ard_statistics = .std_ard_statistics(), ard_methods = .std_ard_methods())
+}
+
 .ard_program_code <- function(spec, output_id, date = Sys.Date(), dir = ".",
                               codelists = NULL) {
   x <- if (is.character(spec)) .read_ard_spec(spec) else spec
-  lay <- study_layout()
-  a <- x$analyses[x$analyses$output_id %in% output_id, , drop = FALSE]
-  if (!nrow(a)) stop("No analyses for ", output_id, call. = FALSE)
-  labels <- ifelse(is.na(a$label), a$analysis_id,
-                   paste0(a$analysis_id, " (", a$label, ")"))
-  c(.banner(
-      paste("Program    :", file.path(lay[["programs_ard"]],
-                                      .ard_prog_name(output_id))),
-      paste0("Output     : ", output_id, " -> its rows of ",
-             .study_value(x, "output", "output/ard/ard.rds")),
-      strwrap(paste(labels, collapse = ", "), width = 74,
-              initial = "Analyses   : ", prefix = strrep(" ", 13)),
-      paste0("Generated  : tflplanner ", utils::packageVersion("tflplanner"),
-             ", ", format(date, "%Y-%m-%d"))),
-    "",
-    .study_guard,
-    sprintf("source(%s)", encodeString(file.path(lay[["programs_ard"]],
-                                                 .ard_setup_file),
-                                       quote = "\"")),
-    "",
-    # its rows into the study ARD with its definition's fingerprint
-    # (tflspec's save_ard(); tflplanner compares it)
-    .ard_spec_code(x, output_id = output_id, part = "body", dir = dir,
-                   codelists = codelists),
-    .run_end)
+  ctx <- .live_context_args()
+  tflspec::tfl_ard_program(x, output_id, standards = .ard_standards(), dir = dir,
+                           codelists = codelists, attached = ctx$attached,
+                           study_code = ctx$study_code, layout = study_layout(),
+                           date = date, generator = .setup_generator())
 }
 
 # missing / current / generated / edited, as a report program's
@@ -167,9 +125,30 @@ ard_program_code <- function(spec, output_id, date = Sys.Date(), dir = ".",
 
 .ard_prog_cache <- new.env()
 
-# the ARD programs, written with the study: the setup, one per output; a
-# program (an earlier tflplanner's autoexec_ard.R too) of an output no longer defined goes (one edited by
-# hand copied to programs/.edited/ first)
+# An output's ARD program; one whose analyses make no ARD (only the object
+# named `ard` joins the study ARD, tflspec#1037) a program that stops with
+# tflspec's message, which it keeps as attribute `no_ard`: its run fails
+# saying why, and the other outputs' programs are written as ever
+.ard_program_or_stop <- function(spec, id, root, codelists) {
+  tryCatch(ard_program_code(spec, id, dir = root, codelists = codelists),
+           tflspec_no_report_ard = function(e) {
+             msg <- conditionMessage(e)
+             rule <- paste0("# ", strrep("=", 76L))
+             structure(c(
+               rule,
+               paste("#  Program    :", file.path(study_layout()[["programs_ard"]], .ard_prog_name(id))),
+               paste0("#  Output     : ", id, " -> no ARD: its analyses make no object named `ard`"),
+               paste("#  Generated  :", .setup_generator(), format(Sys.Date())),
+               rule, "",
+               sprintf("stop(%s, call. = FALSE)", .r_string(msg)), ""),
+               no_ard = msg)
+           })
+}
+
+# the ARD programs, written with the study: one per output (their setup is
+# study_setup.R's ARD section); a program of an output no longer defined
+# goes, and an ard_setup.R or autoexec_ard.R of before (one edited by hand
+# copied to programs/.edited/ first)
 .save_ard_programs <- function(spec, root, codelists = NULL) {
   lay <- study_layout()
   dir <- file.path(root, lay[["programs_ard"]])
@@ -180,7 +159,7 @@ ard_program_code <- function(spec, output_id, date = Sys.Date(), dir = ".",
     f <- file.path(dir, name)
     out[nrow(out) + 1L, ] <<- list(f, .put_program(code, f, root))
   }
-  put(ard_setup_code(spec), .ard_setup_file)
+  no_ard <- list()
   # (an output's ARD program kept while the ARD definition, the code lists
   # and the day are the same: a save after an edit of a table writes the
   # same programs, #417)
@@ -191,11 +170,28 @@ ard_program_code <- function(spec, output_id, date = Sys.Date(), dir = ".",
   }
   for (id in ids) {
     if (is.null(.ard_prog_cache$code[[id]])) {
-      .ard_prog_cache$code[[id]] <- ard_program_code(spec, id, dir = root, codelists = codelists)
+      # (not made in this session: a file whose checksum is the one
+      # recorded for the same inputs in an earlier session is current, and
+      # its program is not made again -- R/program_hashes.R, #749)
+      rec <- .code_hash_key("ard", id, list(spec, root, codelists))
+      prog <- paste0("ard:", id)
+      h <- .code_hash_get(prog, rec)
+      f <- file.path(dir, .ard_prog_name(id))
+      if (!is.null(h) && identical(.program_file_hash(f), h)) {
+        out[nrow(out) + 1L, ] <- list(f, "unchanged")
+        next
+      }
+      .ard_prog_cache$code[[id]] <- .ard_program_or_stop(spec, id, root, codelists)
+      .code_hash_put(prog, rec, .body_hash(.ard_prog_cache$code[[id]]))
     }
     put(.ard_prog_cache$code[[id]], .ard_prog_name(id))
+    if (!is.null(attr(.ard_prog_cache$code[[id]], "no_ard"))) {
+      no_ard[[length(no_ard) + 1L]] <- attr(.ard_prog_cache$code[[id]], "no_ard")
+    }
   }
-  keep <- c(.ard_setup_file, vapply(ids, .ard_prog_name, ""))
+  # (the reports whose analyses make no `ard`: the save says them)
+  if (length(no_ard)) attr(out, "no_ard") <- paste(unlist(no_ard), collapse = "\n")
+  keep <- vapply(ids, .ard_prog_name, "")
   for (f in setdiff(list.files(dir, "\\.[Rr]$"), keep)) {
     p <- file.path(dir, f)
     have <- readLines(p, warn = FALSE, encoding = "UTF-8")
@@ -265,11 +261,11 @@ update_study_ard <- function(study, output_id, timeout = 600) {
   if (!ok) {
     err <- grep("^Error", out, value = TRUE)
     note <- if (length(err)) err[1L] else if (!is.null(study$ard_problem)) out[1L] else "failed"
-    st <- .read_ard_status(study)
-    st <- st[st$output_id != output_id, , drop = FALSE]
-    st[nrow(st) + 1L, ] <- list(output_id, "", format(Sys.time(),
-      "%Y-%m-%d %H:%M:%S"), NA_integer_, note, "")
-    .write_ard_status(study, st)
+    # (its ARD file is left as it is; its record says the error)
+    .write_ard_record(study, data.frame(
+      output_id = output_id, definition = "",
+      built = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), rows = "", error = note,
+      stringsAsFactors = FALSE))
   }
   st <- ard_status(study)
   st <- st[st$output_id == output_id, , drop = FALSE]

@@ -1,10 +1,11 @@
 # A report's code lists.  A code list is a report's (tflspec: every row of
 # the codelists sheet names its report): the same treatment arm may print
-# one way in one table and another way in the next.  What a company or a
-# study uses again is copied into a report -- from the company standards
-# (their codelists sheet) or from another report -- and edited there.  One
-# editor (the grid of a report's rows, the variables it uses or all, the
-# copy dialog, a file read in) serves the places where a report's data is
+# one way in one table and another way in the next.  Code lists flow
+# company -> study -> report only (canon 11-29): a report refers to the
+# study's list (`list:`) or has a list of its own, typed or read from a
+# file; nothing copies the company standards into one report.  One
+# editor (the grid of a report's rows, the variables it uses or all, a
+# file read in) serves the places where a report's data is
 # made: 1-1 (an analysis data's column definitions), a listing's data, a
 # figure's data -- where the program puts them on the data.
 
@@ -87,13 +88,42 @@ import_codelist <- function(x, from_output, output_id, variables = NULL) {
 
 #' @rdname import_codelist
 #' @noRd
-standard_codelists <- function(sets = NULL, home = tflplanner_home()) {
-  cl <- company_standards(home)$codelists
+standard_codelists <- function(sets = NULL, home = tflplanner_home(),
+                               std = company_standards(home)) {
+  cl <- std$codelists
   if (is.null(cl) || !nrow(cl)) return(.builtin_standards()$codelists[0L, ])
   cl$set[is.na(cl$set)] <- cl$variable[is.na(cl$set)]
   if (!is.null(sets)) cl <- cl[cl$set %in% sets, , drop = FALSE]
   rownames(cl) <- NULL
   cl
+}
+
+# The company standards' code lists (standard_codelists()) as a study's
+# spec/defaults.yml holds them, `codelists:` (tflspec's study$codelists):
+# a list a `set`, in the sheet's order, its values in their `order` (as
+# .codelist_order() sorts them), each {value, label} -- a value with no
+# label written alone.  The study's lists are codes and labels only
+# (tflspec's .study_codelists_read()): `under` and `note` are not written.
+# A row with no value (or no list: no set, no variable) is no code.  No
+# lines: no lists.
+.std_codelists_block <- function(cl) {
+  if (is.null(cl) || !nrow(cl)) return(character())
+  cl <- cl[!is.na(cl$set) & !is.na(cl$value) & nzchar(trimws(cl$value)), , drop = FALSE]
+  if (!nrow(cl)) return(character())
+  lists <- lapply(split(cl, factor(cl$set, levels = unique(cl$set))), function(r) {
+    o <- suppressWarnings(as.numeric(r$order %||% rep(NA, nrow(r))))
+    r <- r[order(is.na(o), o, seq_len(nrow(r))), , drop = FALSE]
+    lab <- r$label %||% rep(NA_character_, nrow(r))
+    lapply(seq_len(nrow(r)), function(i) {
+      if (is.na(lab[i]) || !nzchar(trimws(lab[i]))) r$value[i] else
+        list(value = r$value[i], label = lab[i])
+    })
+  })
+  c("# The company standards' code lists, copied when the study was made: by name, for",
+    "# display (study$codelists$SEX); none reaches a report through extends:.",
+    strsplit(sub("\n$", "", yaml::as.yaml(list(codelists = lists),
+                                          indent.mapping.sequence = TRUE)),
+             "\n", fixed = TRUE)[[1L]])
 }
 
 # The company standards' code lists a new installation has: CDISC's usual
@@ -113,10 +143,10 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home()) {
         c("White", "Black or African American", "Asian",
           "American Indian or Alaska Native",
           "Native Hawaiian or Other Pacific Islander", "Multiple",
-          "Not reported", "Unknown")),
+          "Not Reported", "Unknown")),
     one("ETHNIC", c("HISPANIC OR LATINO", "NOT HISPANIC OR LATINO",
                     "NOT REPORTED", "UNKNOWN"),
-        c("Hispanic or Latino", "Not Hispanic or Latino", "Not reported",
+        c("Hispanic or Latino", "Not Hispanic or Latino", "Not Reported",
           "Unknown")),
     one("AESEV", c("MILD", "MODERATE", "SEVERE"), c("Mild", "Moderate", "Severe")),
     one("AESER", c("Y", "N"), c("Serious", "Not serious")),
@@ -144,12 +174,11 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home()) {
   shiny::tagList(
     shiny::div(
       class = "d-flex flex-wrap gap-3 align-items-center mb-1",
-      .btn(p("copy"), t("Copy code lists..."),
-           class = "btn-sm btn-outline-secondary py-0"),
       shiny::div(class = "small",
                  shiny::checkboxInput(p("all"), t("Every variable, not only those this report uses"),
                                       FALSE)),
-      shiny::uiOutput(p("hidden"), inline = TRUE)),
+      shiny::uiOutput(p("hidden"), inline = TRUE),
+      shiny::uiOutput(p("refs"), inline = TRUE)),
     rhandsontable::rHandsontableOutput(p("hot")),
     shiny::tags$details(
       class = "small mt-2",
@@ -166,13 +195,12 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home()) {
 
 # The editor's server: `report()` the report, `vars()` the variables to show
 # (all with the box ticked).  The app's helpers come in as arguments.
-# `reopen`: the editor is in a dialog (.codelist_dialog()) -- the copy
-# dialog, which replaces it, comes back to it.
+# (No copy from the company standards or another report: code lists flow
+# company -> study -> report only, canon 11-29.)
 .codelist_editor_server <- function(input, output, session, prefix, rv, report,
                                     vars, t, notify, guarded, bump, read_grid,
-                                    grids_drawn, has_study, reopen = NULL) {
+                                    grids_drawn, has_study) {
   p <- function(x) paste0(prefix, "_", x)
-  back <- function() if (is.null(reopen)) shiny::removeModal() else reopen()
   key <- shiny::reactive(paste(prefix, report() %||% "", isTRUE(input[[p("all")]]),
                                rv$ver, sep = "|"))
   shown <- function(d) {
@@ -188,7 +216,26 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home()) {
     grids_drawn()
     ch <- .std_choices("codelists")
     ch$variable <- unique(c(vars(), ch$variable))
-    .grid(d, "codelists", key(), ch)
+    # (`list` right after `variable`: seen without scrolling)
+    d <- d[c(intersect(c("variable", "list"), names(d)),
+             setdiff(names(d), c("variable", "list")))]
+    # (a list that is one of the study's -- its `list` cell -- is shown,
+    # read only: R/codelist_refs.R; the `list` column is not set here)
+    .grid(d, "codelists", key(), ch, read_only = "list",
+          read_only_rows = which(d$variable %in% .cl_ref_vars(d)))
+  })
+  output[[p("refs")]] <- shiny::renderUI({
+    shiny::req(has_study(), !is.null(report()))
+    rv$ver
+    d <- sheet_rows(rv$p, "codelists", report())
+    d <- d[shown(d), , drop = FALSE]
+    refs <- .cl_ref_vars(d)
+    if (!length(refs)) return(NULL)
+    cells <- vapply(refs, function(v) d$list[d$variable %in% v][1L], "")
+    shiny::span(class = "small text-muted",
+                sprintf(t("The study's lists, read only: %s. Change them in spec/defaults.yml (codelists:)."),
+                        paste(mapply(.cl_ref_line, refs, cells, MoreArgs = list(t = t)),
+                              collapse = ", ")))
   })
   output[[p("hidden")]] <- shiny::renderUI({
     shiny::req(has_study(), !is.null(report()))
@@ -217,6 +264,15 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home()) {
     # out of step with its spec, and the next sync converts the whole spec
     shown_now <- old[shown(old), , drop = FALSE]
     shown_now$output_id <- NULL
+    # (what the grid cannot change -- a study's list, the `list` column --
+    # put back, and said; the grid drawn again from the report)
+    d <- .cl_refs_keep(d, shown_now)
+    kept <- attr(d, "kept")
+    attr(d, "kept") <- NULL
+    if (length(kept)) {
+      notify(.cl_refs_kept_text(kept, t, id), "warning")
+      bump()
+    }
     if (identical(.normalize_sheet(d, "codelists")[names(shown_now)],
                   .normalize_sheet(shown_now, "codelists")[names(shown_now)])) return()
     cand <- guarded(set_sheet_rows(rv$p, "codelists", id,
@@ -247,81 +303,7 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home()) {
     notify(sprintf(t("%d values of %d variables read into %s's code lists."),
                    nrow(rows), length(unique(rows$variable)), id))
   })
-  # copy: from the company standards or another report
-  open_copy <- function() {
-    id <- report()
-    shiny::req(has_study(), id)
-    cl <- sheet_rows(rv$p, "codelists", "")
-    others <- setdiff(unique(cl$output_id[!is.na(cl$output_id)]), id)
-    from <- c(if (nrow(standard_codelists())) stats::setNames(".std", t("The company standards")),
-              stats::setNames(others, others))
-    if (!length(from)) return(notify(t("No code lists to copy: the company standards have none, nor do the other reports."), "warning"))
-    shiny::showModal(shiny::modalDialog(
-      title = sprintf(t("Copy code lists into %s"), id), easyClose = TRUE,
-      shiny::selectInput(p("from"), t("From"), from, width = "100%"),
-      shiny::uiOutput(p("which")),
-      shiny::uiOutput(p("as")),
-      shiny::p(class = "small text-muted",
-               t("The rows copied are this report's own: change them here, and the source stays as it is. A value this report has already is replaced.")),
-      footer = shiny::tagList(.btn(p("copy_cancel"), t("Cancel"), class = "btn-outline-secondary"),
-                              .btn(p("copy_ok"), t("Copy the lists"), class = "btn-primary"))))
-  }
-  shiny::observeEvent(input[[p("copy")]], open_copy())
-  shiny::observeEvent(input[[p("copy_cancel")]], back())
-  # what can be copied: list(choices (named: what shows), the rows of each)
-  source_rows <- function(f) {
-    if (identical(f, ".std")) {
-      s <- standard_codelists()
-      return(split(s, factor(s$set, levels = unique(s$set))))
-    }
-    d <- sheet_rows(rv$p, "codelists", f)
-    split(d, factor(d$variable, levels = unique(d$variable)))
-  }
-  output[[p("which")]] <- shiny::renderUI({
-    f <- input[[p("from")]]
-    shiny::req(f)
-    src <- source_rows(f)
-    if (!length(src)) return(NULL)
-    lab <- vapply(names(src), function(k) {
-      r <- src[[k]]
-      v <- utils::head(r$value, 4L)
-      more <- if (nrow(r) > 4L) ", ..." else ""
-      head <- if (identical(k, r$variable[1L])) k else paste0(k, " (", r$variable[1L], ")")
-      paste0(head, ": ", paste(v, collapse = ", "), more)
-    }, "")
-    use <- vapply(src, function(r) r$variable[1L] %in% vars(), NA)
-    shiny::checkboxGroupInput(p("pick"), t("Its code lists"),
-                              stats::setNames(names(src), lab),
-                              selected = names(src)[use], width = "100%")
-  })
-  output[[p("as")]] <- shiny::renderUI({
-    f <- input[[p("from")]]
-    k <- input[[p("pick")]]
-    shiny::req(f, length(k) == 1L)
-    r <- source_rows(f)[[k]]
-    shiny::req(r)
-    shiny::textInput(p("as_var"), t("As the variable (its name in this report's data)"),
-                     r$variable[1L], width = "100%")
-  })
-  shiny::observeEvent(input[[p("copy_ok")]], {
-    id <- report()
-    k <- input[[p("pick")]]
-    if (!length(k)) return(notify(t("Choose at least one."), "warning"))
-    rows <- do.call(rbind, lapply(source_rows(input[[p("from")]])[k], function(r) {
-      for (cn in setdiff(.codelist_cols, names(r))) r[[cn]] <- rep(NA_character_, nrow(r))
-      r[.codelist_cols]
-    }))
-    as <- trimws(input[[p("as_var")]] %||% "")
-    if (length(k) == 1L && nzchar(as)) rows$variable <- as
-    p2 <- guarded(set_codelist(rv$p, id, rows))
-    if (is.null(p2)) return()
-    rv$p <- p2
-    bump()
-    back()
-    notify(sprintf(t("%s's code lists: %s copied (save to keep them)."), id,
-                   paste(unique(rows$variable), collapse = ", ")))
-  })
-  invisible(list(copy = open_copy))
+  invisible(NULL)
 }
 
 # The editor in a dialog, for the places that call it (1-1's column
@@ -343,11 +325,10 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home()) {
       .codelist_editor_ui(prefix, t),
       footer = .btn(p("done"), t("Close"), class = "btn-primary")))
   }
-  ed <- .codelist_editor_server(input, output, session, prefix, rv, report = report,
+  .codelist_editor_server(input, output, session, prefix, rv, report = report,
                                 vars = vars, t = t, notify = notify, guarded = guarded,
                                 bump = bump, read_grid = read_grid,
-                                grids_drawn = grids_drawn, has_study = has_study,
-                                reopen = show)
+                                grids_drawn = grids_drawn, has_study = has_study)
   shiny::observeEvent(input[[p("done")]], {
     shiny::removeModal()
     done()
@@ -356,13 +337,10 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home()) {
     vars(unique(v[!is.na(v) & nzchar(v)]))
     title(heading)
   }
-  # open: the editor; copy: the copy dialog first (the editor after it)
+  # open: the editor
   list(open = function(v, heading) {
     set(v, heading)
     show()
-  }, copy = function(v, heading) {
-    set(v, heading)
-    ed$copy()
   })
 }
 
@@ -462,7 +440,11 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home()) {
     r <- r[order(is.na(o), o, seq_len(nrow(r))), , drop = FALSE]
     lab <- ifelse(is.na(r$label) | r$label == r$value, "",
                   paste0(" \u2192 ", r$label))
-    list(variable = r$variable[1L], text = paste0(r$value, lab, collapse = ", "))
+    # (`ref`: the study's list it refers to, or NULL)
+    cell <- if ("list" %in% names(r)) trimws(as.character(r$list))[1L] else NA_character_
+    ref <- if (!is.na(cell) && nzchar(cell)) .cl_ref_name(cell)
+    list(variable = r$variable[1L], text = paste0(r$value, lab, collapse = ", "),
+         ref = ref)
   })
 }
 
@@ -511,8 +493,8 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home()) {
 # column with a list -- a click opens that column's values and labels in a
 # grid right below, in place (one grid at a time) -- a column without one
 # to start a list for, the values the data has that a list does not, each
-# with a button that adds them, and the copy dialog.  `ids`: the inputs
-# and outputs (pick, new, close, detail, hot, edit, copy, add); `open`: the
+# with a button that adds them.  `ids`: the inputs
+# and outputs (pick, new, close, detail, hot, edit, add); `open`: the
 # column whose grid is open; `others`: the place's columns without a list;
 # `tip`: what the part says of the place.
 .codelist_part_ui <- function(lines, missing, t, ids, tip, open = NULL,
@@ -530,7 +512,6 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home()) {
         class = "rp-cl-new", style = "min-width: 14rem;",
         shiny::selectizeInput(ids[["new"]], NULL, c("", others), width = "100%",
                               options = list(placeholder = t("A code list for another column...")))),
-      .btn(ids[["copy"]], t("Copy..."), class = "btn-sm btn-outline-secondary py-0"),
       .btn(ids[["edit"]], t("All code lists..."), class = "btn-sm btn-link py-0")),
     if (!length(lines)) shiny::p(class = "small text-muted mb-1",
                                  t("None of these columns has a code list: their values are as the data has them.")) else
@@ -540,11 +521,14 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home()) {
           on <- identical(l$variable, open)
           shiny::tags$tr(
             class = if (on) "table-active", style = "cursor: pointer;",
-            title = t("Click to edit this code list"),
+            title = if (is.null(l$ref)) t("Click to edit this code list") else t("Click to view (read only)"),
             onclick = pick_js(l$variable),
             shiny::tags$td(class = "fw-semibold text-nowrap",
                            shiny::span(class = "text-muted me-1", if (on) "\u25be" else "\u25b8"),
-                           l$variable),
+                           l$variable,
+                           if (!is.null(l$ref)) shiny::span(
+                             class = "badge text-bg-light border fw-normal ms-1",
+                             sprintf(t("study list: %s"), l$ref))),
             shiny::tags$td(l$text))
         }))),
     lapply(names(missing), function(v) shiny::div(
@@ -561,7 +545,7 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home()) {
 # The open column's grid: its values, labels and order (and `under`, when
 # .codelist_shows_under()), written back to the report's code list of that
 # column as they are edited
-.codelist_detail_ui <- function(variable, t, ids, under = FALSE) {
+.codelist_detail_ui <- function(variable, t, ids, under = FALSE, ref = NULL) {
   shiny::div(
     class = "border rounded p-2 mb-2 bg-body-tertiary",
     shiny::div(
@@ -570,8 +554,13 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home()) {
       shiny::div(class = "ms-auto",
                  .btn(ids[["close"]], t("Close"), class = "btn-sm btn-outline-secondary py-0"))),
     shiny::div(class = "small text-muted mb-1",
-               t("value: as the data has it; label: what it prints as (blank: itself); order: its place"),
-               if (under) paste0(" ", t("under: the value one level out it sits under (a nested count: shown with 0 when no subject has it)"))),
+               if (!is.null(ref)) {
+                 sprintf(t("The study's list %s, read only. Change it in spec/defaults.yml (codelists:)."), ref)
+               } else {
+                 shiny::tagList(
+                   t("value: as the data has it; label: what it prints as (blank: itself); order: its place"),
+                   if (under) paste0(" ", t("under: the value one level out it sits under (a nested count: shown with 0 when no subject has it)")))
+               }),
     rhandsontable::rHandsontableOutput(ids[["hot"]]))
 }
 
@@ -587,8 +576,8 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home()) {
 }
 
 # Its server: `vars()` the place's columns, `data()` its data (or NULL),
-# `title()` the dialog's; `dialog` a .codelist_dialog_server() (copy, and
-# every code list of the report).  Adding the values a list lacks adds them
+# `title()` the dialog's; `dialog` a .codelist_dialog_server() (every code
+# list of the report).  Adding the values a list lacks adds them
 # to this report's list, each printing as itself.  Draws the open column's
 # grid (`ids[["detail"]]`, `ids[["hot"]]`).  Gives list(missing = the
 # reactive of those values, open = the open column's reactiveVal).
@@ -615,8 +604,11 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home()) {
   output[[ids[["detail"]]]] <- shiny::renderUI({
     v <- open()
     shiny::req(has_study(), report(), v)
+    cl <- sheet_rows(shiny::isolate(rv$p), "codelists", report())
+    cell <- if ("list" %in% names(cl)) trimws(as.character(cl$list[cl$variable %in% v]))[1L] else NA_character_
     .codelist_detail_ui(v, t, ids, under = .codelist_shows_under(
-      shiny::isolate(rv$p), report(), v))
+      shiny::isolate(rv$p), report(), v),
+      ref = if (!is.na(cell) && nzchar(cell)) .cl_ref_name(cell))
   })
   key <- shiny::reactive(paste(ids[["hot"]], report() %||% "", open() %||% "",
                                rv$ver, sep = "|"))
@@ -627,10 +619,14 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home()) {
     grids_drawn()
     p <- shiny::isolate(rv$p)
     d <- sheet_rows(p, "codelists", report())
+    # (one of the study's lists: shown with its `list` cell, read only)
+    ref <- v %in% .cl_ref_vars(d)
+    # (the line over the grid names the study's list: no `list` column)
     cols <- c("value", "label", "order",
               if (.codelist_shows_under(p, report(), v)) "under")
     d <- d[d$variable %in% v, cols, drop = FALSE]
-    .grid(d, "codelists", key(), list())
+    .grid(d, "codelists", key(), list(), read_only = if (ref) cols else character(),
+          spare = if (ref) 0L else 1L)
   })
   shiny::observeEvent(input[[ids[["hot"]]]], {
     h <- input[[ids[["hot"]]]]
@@ -643,6 +639,19 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home()) {
     if (is.null(d) || is.null(id) || is.null(v)) return()
     d <- .drop_blank_rows(as.data.frame(d, stringsAsFactors = FALSE))
     old <- sheet_rows(rv$p, "codelists", id)
+    # (one of the study's lists: read only -- nothing taken in, and said
+    # when the grid had changed it; drawn again from the report)
+    if (v %in% .cl_ref_vars(old)) {
+      was <- old[old$variable %in% v, , drop = FALSE]
+      was$output_id <- NULL
+      d$variable <- rep(v, nrow(d))
+      d$list <- rep(was$list[1L], nrow(d))
+      if (length(attr(.cl_refs_keep(d, was), "kept"))) {
+        notify(.cl_refs_kept_text(v, t, id), "warning")
+        bump()
+      }
+      return()
+    }
     keep <- old[!old$variable %in% v, , drop = FALSE]
     keep$output_id <- NULL
     mine <- data.frame(variable = rep(v, nrow(d)), stringsAsFactors = FALSE)
@@ -677,18 +686,13 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home()) {
     shiny::req(has_study(), report())
     dialog$open(vars(), title())
   })
-  shiny::observeEvent(input[[ids[["copy"]]]], {
-    shiny::req(has_study(), report())
-    dialog$copy(vars(), title())
-  })
   list(missing = missing, open = open)
 }
 
 # The ids of a place's code lists part, from its stem (`adata_cl`) and
 # its dialog's prefix (`cl21`)
-.codelist_part_ids <- function(stem, prefix, edit = paste0(prefix, "_open"),
-                               copy = paste0(prefix, "_copy_btn")) {
-  c(edit = edit, copy = copy, add = paste0(stem, "_add"),
+.codelist_part_ids <- function(stem, prefix, edit = paste0(prefix, "_open")) {
+  c(edit = edit, add = paste0(stem, "_add"),
     pick = paste0(stem, "_pick"), new = paste0(stem, "_new"),
     close = paste0(stem, "_close"), detail = paste0(stem, "_detail"),
     hot = paste0(stem, "_hot"))

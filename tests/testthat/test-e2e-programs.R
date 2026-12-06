@@ -29,18 +29,21 @@ e2e_libs <- function(env = parent.frame()) {
   withr::local_envvar(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep), .local_envir = env)
 }
 
+  invisible(r)
+}
+
 # a study of tflspec's example ADaM, registered in the test's home
 e2e_study <- function(id, datasets, home) {
   d <- file.path(studies_root(home), id)
-  dir.create(file.path(d, "adam"), recursive = TRUE)
+  dir.create(file.path(d, study_layout()[["adam"]]), recursive = TRUE)
   dat <- list()
   for (x in datasets) {
     e <- new.env()
     utils::data(list = x, package = "tflspec", envir = e)
     dat[[x]] <- e[[x]]
-    saveRDS(e[[x]], file.path(d, "adam", paste0(x, ".rds")))
+    saveRDS(e[[x]], file.path(d, study_layout()[["adam"]], paste0(x, ".rds")))
   }
-  invisible(tflspec::tfl_ai_study_init(d, adam = "adam", study_id = id, overwrite = TRUE))
+  invisible(tflspec::tfl_ai_study_init(d, adam = study_layout()[["adam"]], study_id = id, overwrite = TRUE))
   invisible(suppressMessages(register_study(d, home = home)))
   list(path = d, data = dat)
 }
@@ -125,9 +128,9 @@ test_that("tables from templates converted to code and a listing started from th
   p <- s$planner
   p <- e2e_tpl_code(p, "C-DM", "demog", list(by = "TRT01A", continuous = "AGE", categorical = "SEX"),
                     population = "SAF")
-  p <- e2e_tpl_code(p, "C-AE", "hierarchical", list(population = "SAF", hierarchy = c("AEBODSYS", "AEDECOD")))
-  p <- e2e_tpl_code(p, "C-AEGR", "ae_max_grade", list(population = "SAF"))
-  p <- first_listing(p, "F-LAE", "adam/adae.rds", st$data$adae, columns = c("USUBJID", "AEDECOD", "AESEV"),
+  p <- e2e_tpl_code(p, "C-AE", "hierarchical", list(population = "SAF", by = "TRT01A", hierarchy = c("AEBODSYS", "AEDECOD")))
+  p <- e2e_tpl_code(p, "C-AEGR", "ae_max_grade", list(population = "SAF", by = "TRT01A"))
+  p <- first_listing(p, "F-LAE", file.path(study_layout()[["adam"]], "adae.rds"), st$data$adae, columns = c("USUBJID", "AEDECOD", "AESEV"),
                      group = "TRT01A")
   p <- set_run_definition(p, "Topline", "C-DM")
   p <- set_run_definition(p, "All", "all")
@@ -156,7 +159,7 @@ test_that("a report adopted from the AI's draft is in the run and runs", {
   e2e_libs()
   st <- e2e_study("AI-2", c("adsl"), home)
   s <- suppressMessages(open_study("AI-2", home = home))
-  s$planner <- first_table(s$planner, "F-DM", "adam/adsl.rds", st$data$adsl, population = "SAFFL",
+  s$planner <- first_table(s$planner, "F-DM", file.path(study_layout()[["adam"]], "adsl.rds"), st$data$adsl, population = "SAFFL",
                            group = "TRT01A", variables = c("AGE", "SEX"))
   s <- suppressMessages(save_study(s, home = home))
   # the AI's draft of another report: that report's file under a new id
@@ -187,7 +190,8 @@ test_that("every template of tflspec makes its report in an official run", {
                    !is.na(dat$adlb$AVISIT) & dat$adlb$AVISIT != "BASELINE", ]
   visit <- names(sort(table(as.character(lb$AVISIT)), decreasing = TRUE))[1L]
   # what the dialog's fields would hold, as typed
-  typed <- list(population = "SAF", hierarchy = c("AEBODSYS", "AEDECOD"), by = "TRT01A", visit = visit,
+  typed <- list(population = "SAF", hierarchy = c("AEBODSYS", "AEDECOD"), by = "TRT01A",
+                group = "TRT01A", visit = visit,
                 params = as.character(unique(dat$adlb$PARAMCD))[1:2], variable = "AGE",
                 columns = "USUBJID\nAEDECOD\nAESEV")
   param_of <- list(ancova = first(dat$adlb$PARAMCD), mean_ci = first(dat$adlb$PARAMCD),

@@ -49,13 +49,18 @@ test_that("the sample's T-14-1-1S is T-14-1-1's ARD as one ard_stack", {
   s <- suppressMessages(create_sample_study(run = FALSE))
   a <- ard_rows(s$planner, "analyses", "T-14-1-1S")
   # the stack and the analyses inside it, read as the ARD tab reads them
+  # (BIGN outside the stack, as T-14-1-1's: the column headers' N, tflspec#969)
   ol <- .an_outline(a)
-  expect_identical(ol$analysis_id, c("DEMOG", "CONT", "CAT"))
-  expect_identical(ol$depth, c(0L, 1L, 1L))
+  expect_identical(ol$analysis_id, c("BIGN", "DEMOG", "CONT", "CAT"))
+  expect_identical(ol$depth, c(0L, 0L, 1L, 1L))
+  expect_identical(a$method[a$analysis_id == "BIGN"], "categorical")
   st <- a[a$analysis_id == "DEMOG", ]
   expect_identical(st$method, "cards::ard_stack")
   fl <- .stack_flags_of(st$args)$flags
-  expect_true(isTRUE(fl[[".by_stats"]]))
+  # BIGN counts the subjects per group: the stack does not count them
+  # again (as stack_group() writes it; review rule A13)
+  expect_false(isTRUE(fl[[".by_stats"]]))
+  expect_identical(nrow(stack_n_twice(a)), 0L)
   # no total N: no table of the sample prints one
   expect_false(isTRUE(fl[[".total_n"]]))
   # inside: their own variables and statistics, the stack's data and groups
@@ -135,7 +140,8 @@ test_that("the sample's Study tab has keys and a setup code of its own", {
   s <- suppressMessages(create_sample_study(run = FALSE))
   st <- s$planner$ard$study
   expect_identical(st$value[st$key == "id"], "USUBJID")
-  expect_identical(st$value[st$key == "output"], "output/ard/ard.rds")
+  # (no `output` key: the ARD's place is fixed, tflspec#1027)
+  expect_false("output" %in% st$key)
   # an ARD function of its own, named by the `source` key, written in the study
   src <- st$value[st$key == "source"]
   expect_identical(src, "programs/ard/functions/ard_cv_geomean.R")
@@ -150,4 +156,87 @@ test_that("the sample's Study tab has keys and a setup code of its own", {
   o <- open_study(s$meta$study_id)
   expect_identical(o$planner$setup, s$planner$setup)
   expect_identical(o$planner$ard$study$value[o$planner$ard$study$key == "source"], src)
+})
+
+test_that("the sample's SPEC fixes of the 2026-11-25 reviews reach its programs", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(create_sample_study(run = FALSE))
+  p <- s$planner
+  has <- function(code, x) any(grepl(x, code, fixed = TRUE))
+  ard_prog <- function(id) readLines(file.path(s$path, "programs", "ard", paste0(id, ".R")),
+                                     warn = FALSE)
+  # L-16-2-7: the records of the safety set's subjects (its title says so),
+  # joined to them as the tables' records are; AESEV is upper case in the data
+  expect_identical(p$spec$outputs[["L-16-2-7"]]$data$population, "SAF")
+  l <- program_code(p, "L-16-2-7")
+  expect_true(has(l, "inner_join("))
+  expect_true(has(l, "SAFFL == \"Y\""))
+  expect_true(has(l, "AESEV == \"SEVERE\""))
+  # T-14-1-5 / T-14-1-6: every Asian subject has a sub-category (Other when
+  # the country is not China, Japan or Korea), and the code list has it
+  for (id in c("T-14-1-5", "T-14-1-6")) {
+    a <- ard_prog(id)
+    expect_true(has(a, "COUNTRY == \"CHN\" ~ \"CHINESE\""), label = id)
+    expect_true(has(a, "RACE == \"ASIAN\" ~ \"OTHER\""), label = id)
+    # (the ARD program's list: codes only since tflspec's CANON-3; the
+    # labelled entry is the tflspec before it)
+    expect_true(has(a, "OTHER = \"Other\"") ||
+                  any(grepl("^cl_asiansub <- c\\(.*\"OTHER\"", a)), label = id)
+  }
+  # F-14-2-4: a subgroup's failing Cox model does not stop the ARD; a
+  # subgroup with no estimate prints NE (not dropped), by a named limit
+  expect_identical(sum(grepl("tryCatch(", ard_prog("F-14-2-4"), fixed = TRUE)), 2L)
+  f <- program_code(p, "F-14-2-4")
+  expect_true(has(f, "ne_upper <- 1000"))
+  expect_false(has(f, "conf.high < 1000"))
+  expect_false(has(f, "filter(!is.na(conf.low))"))
+  # T-14-1-1C: the header prints its label and title; no second title
+  expect_false(has(program_code(p, "T-14-1-1C"), "rtf_titles("))
+  # T-14-2-3: the p-value as the study formats it (fmt_pvalue: the ARD's stat_fmt)
+  t3 <- program_code(p, "T-14-2-3")
+  expect_true(has(t3, "{p.value:stat_fmt}"))
+  expect_false(has(t3, "{p.value:.3f}"))
+})
+
+test_that("the sample's rounding is spec/options.yml rounding:, not study.yml's nor defaults.yml's (canon 12-01)", {
+  skip_on_cran()
+  root <- system.file("sample", "SAMPLE-01", package = "tflplanner")
+  st <- tflspec::tfl_read_study_spec(root)
+  expect_identical(st$options$rounding, "sas")
+  # study.yml says no rounding; the study's content has no rounding card
+  expect_null(st$study$settings$rounding)
+  expect_false(any(grepl("rounding", readLines(file.path(root, "study.yml")), fixed = TRUE)))
+  expect_false(any(vapply(st$defaults$content, function(x) !is.null(x$args$rounding), NA)))
+  # the view: the study sheet's key; the setup: the forced rounding
+  p <- .planner_from_yaml(root)
+  expect_identical(unname(p$study[["rounding"]]), "sas")
+  expect_true(any(grepl("rtfreporter.rounding = \"sas\"", tflspec::tfl_study_setup_code(st), fixed = TRUE)))
+  # the rounding in its one place: options.yml, none in defaults.yml
+  o <- readLines(file.path(root, "spec", "options.yml"), encoding = "UTF-8", warn = FALSE)
+  expect_true("rounding: sas" %in% o)
+  d <- readLines(file.path(root, "spec", "defaults.yml"), encoding = "UTF-8", warn = FALSE)
+  expect_false(any(grepl("^force:", d)))
+  expect_identical(tflspec::tfl_study_rounding(st), "sas")
+})
+
+test_that("the sample's files take only the keys tflspec's list has, its reports in the writer's order (spec-keys-v2, CANON-3)", {
+  skip_on_cran()
+  root <- system.file("sample", "SAMPLE-01", package = "tflplanner")
+  # (a key a file does not take stops the read: tflspec_spec_keys)
+  expect_no_error(tflspec::tfl_read_study_spec(root))
+  y <- yaml::read_yaml(file.path(root, "study.yml"))
+  expect_true(all(names(y) %in% .study_yml_keys()))
+  expect_true(all(names(y$settings) %in% .study_yml_keys("settings")))
+  # each report's top-level keys in the order tflspec's writer writes them
+  # (codelists before data)
+  order_of <- .tflspec_fn(".spec_keys")
+  order_of <- unique(order_of$key[order_of$part == "report"])
+  fs <- list.files(file.path(root, "spec", "outputs"), "[.]yml$", full.names = TRUE)
+  expect_gt(length(fs), 0L)
+  for (f in fs) {
+    k <- names(yaml::read_yaml(f))
+    expect_true(all(k %in% order_of), info = basename(f))
+    expect_false(is.unsorted(match(k, order_of)), info = basename(f))
+  }
 })

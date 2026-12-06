@@ -130,7 +130,7 @@
   dir.create(d, recursive = TRUE, showWarnings = FALSE)
   utils::write.csv(rows, file.path(d, "run.csv"), row.names = FALSE)
   if (!is.null(ard_status)) {
-    f <- file.path(dirname(.study_ard_file(study, d)), "ard_status.csv")
+    f <- file.path(d, "output", "ard", "ard_status.csv")
     dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
     utils::write.csv(ard_status, f, row.names = FALSE)
   }

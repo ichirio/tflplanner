@@ -18,7 +18,7 @@ standards' sheet \code{code_templates} (see \code{\link[=company_standards]{comp
 \code{table_data} takes a table's rows of the study ARD, \code{table_process}
 normalizes them (and shows where to rework them), \code{figure_plot} is the
 plot a figure starts with, \code{setup} the code every report of a new study
-runs first.  In a template, \code{{OUTPUT_ID}}, \code{{ARD}} (the study ARD),
+runs first.  In a template, \code{{OUTPUT_ID}}, \code{{ARD}} (the report's own ARD file),
 \code{{ARD_PROGRAM}} (the output's ARD program), \code{{PROGRAM}} and \code{{STUDY_ID}}
 stand for the report's.
 }

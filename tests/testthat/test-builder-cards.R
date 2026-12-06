@@ -402,7 +402,7 @@ test_that("a figure's functions round trip through R text; what is no literal st
   rt_text("ggsurvfit", list(fit = r("fit"), linewidth = 0.3, type = "survival"))
   rt("add_risktable", list(times = r("x_breaks"), risktable_stats = c("n.risk", "cum.event"), size = 3))
   expect_identical(rt("wrap_plots", list(plots = c("km", "risk"), ncol = 1L, heights = c(3, 1), guides = "collect")),
-                   'plots = c("km", "risk"), ncol = 1, heights = c(3, 1), guides = "collect"')
+                   'km, risk, ncol = 1, heights = c(3, 1), guides = "collect"')
   rt_text("geom_hline", list(yintercept = -30, linetype = "dashed", colour = r("tfl_setting(\"zero_line_colour\")")))
   # a nested call the form cannot split stays R
   expect_identical(.args_plain(args_from_r("theme", "legend.position = c(0.8, 1 - 0.2)")),

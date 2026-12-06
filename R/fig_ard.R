@@ -126,7 +126,6 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
 # choose it)
 .fig_ard_lines <- function(x, output_id, design = NULL) {
   src <- .fig_ard_source(x, output_id)
-  path <- .path_lit(.study_ard_rel(x$ard))
   switch(src$kind,
     none = if (.fig_reads_ard(design, output_id)) c(
       "# the design reads an ARD (`ard`), but the figure has none",
@@ -135,12 +134,9 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
     own = , table = {
       prog <- file.path(study_layout()[["programs_ard"]], .ard_prog_name(src$id))
       id <- encodeString(src$id, quote = "\"")
-      c(if (src$kind == "own") "# this figure's ARD (its rows of the study ARD)"
-        else sprintf("# the ARD of %s (its rows of the study ARD)", src$id),
-        paste0("ard <- readRDS(", path, ") |>"),
-        sprintf("  filter(output_id == %s)", id),
-        sprintf("if (!nrow(ard)) stop(\"The study ARD has no rows for %s: run %s first.\")",
-                src$id, prog),
+      c(if (src$kind == "own") sprintf("# this figure's ARD (its own file, made by %s)", prog)
+        else sprintf("# the ARD of %s (its own file, made by %s)", src$id, prog),
+        sprintf("ard <- read_ard(%s)", id),
         "# (the definition it was made from: the report records it, #293)",
         sprintf("ard_built <- ard_fingerprint(%s)", id),
         "")
@@ -173,7 +169,7 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
 # of that ARD (#293): "ard:<id>" when the ARD is not made from its
 # definition now (not made, an error, another definition or study setup),
 # or the figure was made from another definition than the one now; "" for
-# the others.  Read from ard_status.csv and report_status.csv, the
+# the others.  Read from the ARDs' records and report_status.csv, the
 # fingerprint worked out once a table: for study_status() and the report
 # list's lighter state alike.
 #
@@ -367,16 +363,6 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   done()
 }
 
-# The study's analysis set whose condition is a flag (SAFFL: the set
-# `SAFFL == "Y"`), or NA
-.population_of_flag <- function(x, flag) {
-  po <- x$ard$populations
-  if (is.null(flag) || is.na(flag) || is.null(po) || !nrow(po)) return(NA_character_)
-  if (flag %in% po$population_id) return(flag)
-  k <- which(vapply(po$where, function(w) identical(.pop_flag(w), flag), NA))
-  if (length(k)) po$population_id[k[1L]] else NA_character_
-}
-
 #' A figure's own analyses, written from its design
 #'
 #' A design made from a template that brings its analyses -- the forest
@@ -495,6 +481,60 @@ set_fig_own_analyses <- function(x, output_id, analyses, population_id = NULL) {
   # it (its numbers are that table's) -- the step's form says so
   if (.fig_ard_source(x, output_id)$kind %in% c("none", "own")) {
     x <- set_fig_ard_source(x, output_id, "own")
+  }
+  x
+}
+
+# What a figure keeps outside its design, that the design owns: its level
+# orders (its rows of the codelists sheet), the ARD it reads (its report
+# row's ard_source) and the analyses of its own ARD (its rows of the
+# analyses sheet).  What belongs to the report -- its analysis set, title,
+# outputs, the analysis data -- is not here.
+.fig_design_owned <- function(x, output_id) {
+  cl <- sheet_rows(x, "codelists", output_id)
+  src <- .fig_ard_source(x, output_id)
+  # (a derived source -- a template figure with analyses of its own -- is
+  # the rows' doing: no source is saved for it)
+  r <- x$sheets$report
+  saved <- !is.null(r) && "ard_source" %in% names(r) &&
+    any(!is.na(r$output_id) & r$output_id == output_id &
+          !is.na(r$ard_source) & nzchar(trimws(r$ard_source)))
+  an <- ard_rows(x, "analyses", output_id)
+  list(variables = unique(cl$variable[!is.na(cl$variable)]),
+       source = if (saved) src else list(kind = "none"),
+       analyses = as.character(an$analysis_id[!is.na(an$analysis_id)]))
+}
+
+# The same, as the lines of a confirmation (in plain words)
+.fig_replace_items <- function(x, output_id, t = identity) {
+  o <- .fig_design_owned(x, output_id)
+  c(sprintf(t("Level order cl_%s (%s)"),
+            gsub("[^a-z0-9]+", "_", tolower(o$variables)), o$variables),
+    switch(o$source$kind,
+           table = sprintf(t("The setting to read the ARD of %s"), o$source$id),
+           own = t("The setting to read this figure's own ARD"),
+           import = sprintf(t("The setting to read the ARD taken in (%s)"), o$source$file)),
+    if (length(o$analyses)) sprintf(t("Analyses of this figure's ARD: %s"),
+                                    paste(o$analyses, collapse = ", ")))
+}
+
+# The figure with what its design owned taken away, for a design that
+# replaces it: the template then writes what it sets.  The analysis data
+# stay (the report's set and what it reads are the report's).
+.fig_clear_owned <- function(x, output_id) {
+  cl <- x$sheets$codelists
+  if (!is.null(cl) && nrow(cl)) {
+    x$sheets$codelists <- cl[is.na(cl$output_id) | cl$output_id != output_id, , drop = FALSE]
+    rownames(x$sheets$codelists) <- NULL
+  }
+  r <- x$sheets$report
+  if (!is.null(r) && "ard_source" %in% names(r) &&
+      any(!is.na(r$output_id) & r$output_id == output_id)) {
+    x <- set_fig_ard_source(x, output_id, NULL)
+  }
+  if (NROW(ard_rows(x, "analyses", output_id))) {
+    a <- ard_rows(x, "analyses", output_id)
+    x <- set_ard_rows(x, "analyses", output_id, a[0L, , drop = FALSE])
   }
   x
 }

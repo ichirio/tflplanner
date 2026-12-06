@@ -147,56 +147,10 @@ listing_types <- function() company_standards()$listing_types
   tflspec::tfl_read_data_code(x$ard$datasets, dataset)
 }
 
-# the part of a listing's program between its setup and its report (part
-# "data": its data only; "content": laid out from a `data` made before)
-.listing_lines <- function(x, output_id, rework = NA, part = "all") {
-  l <- lf_rows(x, "listings", output_id)
-  if (!nrow(l)) return(NULL)
-  # a listing of the report's analysis data, or of an analysis set's
-  # subjects: its program starts with their part of the ARD definition
-  own <- any(!is.na(c(l$data[1L] %||% NA, l$population_id[1L] %||% NA)))
-  tflspec::tfl_listing_code(
-    tflspec::tfl_listing_spec(x$lf, check = FALSE), output_id,
-    x$ard$datasets, rework = if (!is.na(rework)) .code_block(rework),
-    type = .std_setting("listing_type", "multiline"),
-    codelists = .study_codelists(x), part = part,
-    ard = if (own) structure(x$ard, class = "tfl_ard_spec"))
-}
-
-# the part of a figure's program between its setup and its report: a
-# figure with no design and no code of its own yet -- its datasets read,
-# the company's plot template or a TODO
-.figure_lines <- function(x, output_id, info) {
-  ds <- report_datasets(x, output_id)
-  if (!length(ds)) return(NULL)
-  tpl <- .fill_template("figure_plot", x, output_id)
-  plot <- c(
-    if (!is.na(tpl)) .code_block(tpl) else c(
-      "# TODO: the plot, e.g.",
-      "#   plot <- ggplot2::ggplot(adsl, ggplot2::aes(AGE)) + ggplot2::geom_histogram()"),
-    paste0("stop(\"tflplanner: the plot of ", info$program,
-           " is still to be written.\")"))
-  makes_content <- FALSE
-  setup <- file.path(study_layout()[["programs_tfl"]], .fig_setup_file)
-  c(if (length(ds)) c(paste0("# the data: ", paste(ds, collapse = ", "),
-                             " (data catalog)"),
-                      unlist(lapply(ds, function(d) .read_dataset_lines(x, d))),
-                      ""),
-    "# the figure style of the company standards, and the figure checks",
-    sprintf("source(%s)", encodeString(setup, quote = "\"")),
-    "",
-    "# ---- the plot (ggplot2), written by hand: leaves `plot`",
-    "#      (theme_tfl(), scale_colour_tfl(), tfl_marker() ... give the standard's look)",
-    plot,
-    if (!makes_content) c(
-      "",
-      "# the figure checks: dropped rows, colours against the standard",
-      "tfl_check(plot)"))
-}
-
-# A designed figure's lines (#293): the study's figure setup sourced (the
-# program sources it at its top instead), then the design's code -- its
-# `# ---- data ----` and `# ---- plot ----` -- and the figure checks
+# A designed figure's lines (#293), as the Plot Designer shows them: the
+# study's figure setup sourced, then the design's code -- its
+# `# ---- data ----` and `# ---- plot ----` -- and the figure checks (the
+# report's program: tflspec::tfl_report_program())
 .fig_design_lines <- function(x, output_id, design, source = TRUE) {
   c(if (source) c(.fig_source_lines(), ""),
     .fig_design_plot(design, output_id, codelists = .fig_codelists(x, output_id), x = x))
@@ -214,16 +168,6 @@ listing_types <- function() company_standards()$listing_types
   if (!nrow(tb)) return(cl)
   tb$output_id <- output_id
   rbind(cl, tb)
-}
-
-# A designed figure's code in its two steps: `data` (its ARD, the datasets
-# it reads, its `# ---- data ----`) and `plot` (its `# ---- plot ----` and
-# the figure checks) -- for a report whose other step is its own code
-.fig_design_parts <- function(x, output_id, design) {
-  lines <- .fig_design_plot(design, output_id, codelists = .study_codelists(x), x = x)
-  at <- match(TRUE, startsWith(lines, "# ---- plot"), nomatch = length(lines) + 1L)
-  list(data = utils::head(lines, at - 1L),
-       plot = utils::tail(lines, length(lines) - at + 1L))
 }
 
 .fig_source_lines <- function() {
@@ -268,6 +212,11 @@ preview_listing <- function(study, output_id) {
   owd <- setwd(study$path)
   on.exit(setwd(owd), add = TRUE)
   e <- new.env(parent = .helpers_env(asNamespace("rtfreporter")))
+  # the study's setup first, as the program runs it (its packages, setup
+  # code, helpers: tflspec#1038), then the data part; the app's options as
+  # they were afterwards (the setup sets the study's)
+  opts <- .source_study_setup(e)
+  on.exit(.restore_options(opts), add = TRUE)
   eval(parse(text = code, encoding = "UTF-8"), envir = e)
   # a template listing: the template's content on its records, as its
   # program plans it
@@ -280,6 +229,38 @@ preview_listing <- function(study, output_id) {
 }
 
 .lf_file <- "listing_figure_spec.xlsx"
+
+# A preview's first step: the study's setup (programs/study_setup.R, as the
+# saved study has it) sourced into `env`, from the study folder (the
+# working folder), as a program sources it before its data part; nothing
+# when the study has none yet.  The options as they were before, for
+# .restore_options().
+.source_study_setup <- function(env) {
+  before <- options()
+  f <- .study_setup_path()
+  if (file.exists(f)) source(f, local = env, encoding = "UTF-8")
+  invisible(before)
+}
+
+# The options as they were (`before`, options()): those changed since set
+# back, and those the study's setup adds (the reports', tflspec's, the
+# rounding cards uses) unset -- not a package's own, set as it loaded
+.restore_options <- function(before) {
+  now <- options()
+  same <- intersect(names(before), names(now))
+  back <- before[same[!vapply(same, function(k) identical(before[[k]], now[[k]]), TRUE)]]
+  added <- setdiff(names(now), names(before))
+  added <- added[grepl("^(rtfreporter|tflspec|tflplanner)[.]", added) |
+                   added == "cards.round_type"]
+  options(c(back, stats::setNames(rep(list(NULL), length(added)), added)))
+  invisible(NULL)
+}
+
+# the line a preview run in a fresh R starts its code with: the same
+.source_study_setup_line <- function(env = ".e") {
+  f <- encodeString(.study_setup_path(), quote = "\"")
+  sprintf("if (file.exists(%s)) source(%s, local = %s, encoding = \"UTF-8\")", f, f, env)
+}
 
 # the workbook, written with the study when it defines a listing or figure
 # `was`: the listings and figures the file holds when it is known (the last

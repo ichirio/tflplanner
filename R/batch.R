@@ -2,7 +2,7 @@
 #
 # A program run on its own -- from the app, or opened in RStudio -- is a
 # preview or a hand run: it writes the study's working output
-# (output/ard/ard.rds, output/tfl/) so the next step can go on, and keeps no
+# (output/ard/report/<id>.rds, output/tfl/) so the next step can go on, and keeps no
 # log.  That is a design aid's output: the builder and the figure designer
 # read it.  What the screens show as a report's result (its state, its RTF,
 # the report list's marks) is the latest official run's, read from runs/.
@@ -26,8 +26,6 @@
 
 .batch_file <- "batch.R"
 .fig_setup_file <- "fig_setup.R"
-.report_setup_file <- "report_setup.R"
-
 # The entry files an earlier tflplanner wrote (a save removes them), and so
 # names no report or ARD program may have: a save would remove the program.
 .old_entry_files <- c(file.path("programs", "autoexec_all.R"),
@@ -38,12 +36,17 @@
 # programs/ard/, programs/tfl/).  A report's program, or an ARD program's
 # name (from its output ID), must not be one of them: the save writes the
 # report's program and then this file over it.  A new generated file is added here --
-# test-program-names.R fails when a save writes one that is not.
+# test-program-names.R fails when a save writes one that is not.  The
+# setups tflplanner wrote before and a save removes (ard_setup.R,
+# report_setup.R: tflspec#1038) stay reserved.
 .generated_program_files <- function() {
-  c(.ard_setup_file, basename(.old_entry_files), .batch_file, .fig_setup_file,
-    .report_setup_file,
-    .study_setup_file, .study_helpers_file, .company_setup_file, .study_user_file)
+  c(basename(.old_entry_files), .batch_file, .fig_setup_file,
+    .study_setup_file, .study_helpers_file, .company_setup_file, .study_user_file,
+    .old_setup_files)
 }
+
+# the setups of before (tflspec#1038), which a save removes
+.old_setup_files <- c("ard_setup.R", "report_setup.R")
 
 #' The official-run programs of a study
 #'
@@ -100,7 +103,6 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
   tfl_progs <- file.path(lay[["programs_tfl"]],
                          vapply(infos, `[[`, "", "program"))
   made <- lapply(infos, function(info) info$file)
-  ard_out <- .study_value(spec, "output", "output/ard/ard.rds")
   # the ARD each report declares it reads (#293, #790): see
   # .batch_report_reads(); a run that selects a report but not the reports it
   # declares does not start, nor one that selects a report whose read cannot
@@ -114,19 +116,8 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
   # run: its rows go (an NA name would make batch.R fail to parse)
   need <- need[!is.na(names(need))]
   unresolved <- unresolved[!is.na(names(unresolved))]
-  # (the definition: the YAML spec's files)
-  spec_files <- setdiff(.spec_files_yaml(root), .study_file)
-  # (the study's own analysis functions, study key `source`: every ARD
-  # program sources them, by their path from the study folder; #792)
-  own_src <- .split_bar(.study_value(spec, "source", NA))
-  support <- list(
-    ard = c(file.path(lay[["programs_ard"]], .ard_setup_file),
-            own_src, spec_files),
-    tfl = c(file.path(lay[["programs_tfl"]], c(.fig_setup_file,
-                                               .report_setup_file)),
-            spec_files),
-    all = c(file.path("programs", c(.batch_file, .study_helpers_file)),
-            .study_setup_files(), .study_file))
+  support <- .batch_support(spec, root)
+  own_src <- .batch_own_sources(spec)
   # the study's id (study.yml's; a study folder is named by its id): each
   # run records it, and only its own runs count (tflspec::tfl_run_index())
   sf <- file.path(root, .study_file)
@@ -140,7 +131,7 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
   # the runner is tflspec's: the lists of the study's programs (the
   # manifest), then its lines
   manifest <- list(
-    root = lay[["runs"]], ard = ard_out, study = sid, spec = lay[["spec"]],
+    root = lay[["runs"]], study = sid, spec = lay[["spec"]],
     spec_md5 = stamp,
     programs = list(ard = ard_progs, tfl = tfl_progs),
     ard_outputs = stats::setNames(as.character(ids), basename(ard_progs)),
@@ -155,7 +146,7 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
     data = dat,
     data_vars = .batch_data_vars(dat),
     data_dirs = lay[c("adam", "sdtm", "other")],
-    sources = own_src[!is.na(own_src) & nzchar(own_src)],
+    sources = own_src,
     check_code = .batch_check_code(root),
     kind = "run", paths = list())
   c(.banner(
@@ -170,6 +161,56 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
     "",
     tflspec::tfl_runner_code(manifest),
     "")
+}
+
+# The files a run's programs source(), relative to the study folder, by the
+# part whose programs source them (#792).  Every source() the generated code
+# writes is named here, and nowhere else: a new one is added here (the test
+# "every file the saved programs source() is in the batch's support list"
+# fails when it is not).
+#   ard  none of its own (tflspec#1038: one study setup)
+#   tfl  a figure's programs/tfl/fig_setup.R
+#   all  every ARD and report program sources the study's setup
+#        (company_setup.R, study_setup.R, study_user.R), which sources
+#        study_helpers.R and the study's own analysis functions (study key
+#        `source`, in its ARD section); and programs/batch.R, the runner
+.batch_sourced <- function(spec) {
+  lay <- study_layout()
+  list(
+    ard = character(),
+    tfl = file.path(lay[["programs_tfl"]], .fig_setup_file),
+    all = c(unname(.study_setup_files()), .study_helpers_path(), .batch_own_sources(spec),
+            file.path("programs", .batch_file)))
+}
+
+# The study's own analysis functions (study key `source`) as the ARD
+# programs source them: tflspec's .path_code() with the study's folders
+# (option tflspec.paths), so "./programs\\ard\\f.R" is programs/ard/f.R
+.batch_own_sources <- function(spec) {
+  src <- .split_bar(.study_value(spec, "source", NA))
+  src <- src[!is.na(src) & nzchar(src)]
+  if (!length(src)) return(character())
+  path_code <- utils::getFromNamespace(".path_code", "tflspec")
+  pv <- .study_path_vars()
+  old <- options(tflspec.paths = pv)
+  on.exit(options(old), add = TRUE)
+  env <- list2env(as.list(pv), parent = baseenv())
+  unique(vapply(src, function(s) {
+    as.character(eval(str2lang(path_code(s)), env))
+  }, "", USE.NAMES = FALSE))
+}
+
+# The files kept with the code of a run (the manifest's `support`): what
+# the programs source (.batch_sourced()), the programs that start a run, and
+# the definition (the YAML spec's files, study.yml)
+.batch_support <- function(spec, root) {
+  lay <- study_layout()
+  spec_files <- setdiff(.spec_files_yaml(root), .study_file)
+  src <- .batch_sourced(spec)
+  list(
+    ard = unique(c(src$ard, spec_files)),
+    tfl = unique(c(src$tfl, spec_files)),
+    all = unique(c(src$all, file.path("programs", .batch_file), .study_file)))
 }
 
 # The data-folder variable (path_adam, path_sdtm, path_other) the generated
@@ -203,24 +244,16 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
 
 # programs/tfl/fig_setup.R: the study's setup, the packages the figures'
 # code uses (the designed figures': ggsurvfit for a KM ...), the figure
-# style of the company standards (tflspec), and report_content()
+# style of the company standards, and fig_sized() -- tflspec writes it
+# (tfl_setup_program(), G5-1b)
 .fig_setup_code <- function(p = NULL) {
-  code <- .with_study_code(tflspec::tfl_fig_setup_code(.std_fig_style()))
-  # after its banner (the comment lines it starts with)
-  at <- match(FALSE, grepl("^#", code), nomatch = length(code) + 1L) - 1L
-  rest <- utils::tail(code, length(code) - at)
-  rest <- rest[cumsum(nzchar(rest)) > 0L]
-  c(utils::head(code, at),
-    if (at) "",
-    "# the study's setup: the company's, the study's folders and id, your own",
-    .source_study_setup(),
-    "",
-    "# the packages the figures' code uses",
-    paste0("library(", .fig_setup_libs(p), ")"),
-    "",
-    rest,
-    "",
-    .report_content_fun)
+  s <- company_standards()
+  ctx <- .setup_context_args()
+  libs <- .fig_setup_libs(p)
+  tflspec::tfl_setup_program(
+    "fig_setup", standards = s[c("figure_settings", "figure_colors", "figure_markers")],
+    attached = ctx$attached, study_code = ctx$study_code, fig_libs = libs,
+    layout = study_layout())
 }
 
 # ggplot2, patchwork, dplyr, and what the study's designed figures use
@@ -339,10 +372,12 @@ batch_data_plan <- function(study, parts = c("ard", "tfl"), output_ids = NULL) {
     .batch_cache$key <- key
   }
   put(.batch_cache$code, file.path("programs", .batch_file))
-  # the figure style, and the one function a report of one's own code ends
-  # with (report_content()), written once here
+  # the figure style, written once here (the reports' page setup is
+  # study_setup.R's page section)
   put(.fig_setup_code(p), file.path(lay[["programs_tfl"]], .fig_setup_file))
-  put(report_setup_code(p), file.path(lay[["programs_tfl"]], .report_setup_file))
+  # a report_setup.R of before (tflspec#1038): no program sources it now
+  old <- .remove_old_generated(file.path(root, lay[["programs_tfl"]], .old_setup_files[2L]), root)
+  if (!is.null(old)) out[nrow(out) + 1L, ] <- old
   rbind(out, .remove_old_entry_files(root))
 }
 
@@ -365,6 +400,19 @@ batch_data_plan <- function(study, parts = c("ard", "tfl"), output_ids = NULL) {
     out[nrow(out) + 1L, ] <- list(p, "removed")
   }
   out
+}
+
+# A file tflplanner wrote before (it has a checksum) that it writes no
+# more: removed, one edited by hand copied to programs/.edited/ first; the
+# file's row of what the save did, or NULL (none there, or one of one's own)
+.remove_old_generated <- function(f, root) {
+  if (!file.exists(f)) return(NULL)
+  have <- readLines(f, warn = FALSE, encoding = "UTF-8")
+  chk <- sub("^#  Checksum   : *", "", grep("^#  Checksum   :", have, value = TRUE))
+  if (!length(chk)) return(NULL)
+  if (!identical(chk[1L], .body_hash(have))) .back_up_edited(f, root)
+  file.remove(f)
+  list(f, "removed")
 }
 
 #' Official runs of a study
