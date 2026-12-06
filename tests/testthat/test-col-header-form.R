@@ -107,7 +107,10 @@ test_that("the builder's header form writes the report's col_header", {
       own <- sheet_rows(rv$p, "col_header", "T-DM")
       if (nrow(own)) own else inherited_rows(rv$p, "col_header", "T-DM")
     }
-    expect_true(.same_header(eff(), header_presets()[["Arm / (N=n)"]]))
+    # (the report's own header is already this preset's lines: standard_table's
+    # "Characteristic / (N={n})" since tflspec#1117, canon 12-06 the old
+    # look; so no rows of its own are written, and the form shows the lines)
+    expect_identical(nrow(eff()), 0L)
     h <- output[[b("hdr_ui")]]$html
     expect_match(h, "Line 2", fixed = TRUE)
     tk <- output[[b("hdr_tok")]]$html
@@ -324,4 +327,16 @@ test_that("a preset's lines in short, for the list it is chosen from", {
   expect_false(any(grepl("\n", smp, fixed = TRUE)))
   expect_match(smp[["Arm / (N=n)"]], "{n}", fixed = TRUE)
   expect_identical(header_preset_sample(NULL), "")
+})
+
+test_that("a preset with the report's own header lines writes no change", {
+  # (standard_table's header since tflspec#1117 is the "Arm / (N=n)" lines)
+  hp <- header_presets()
+  rows <- hp[["Arm / (N=n)"]]
+  rows$output_id <- NULL
+  its <- list(list(fn = "plan_col_header", args = list(header = .header_list(rows))))
+  expect_null(.builder_header_write(its, list(header = "Arm / (N=n)")))
+  w <- .builder_header_write(its, list(header = "Arm (N=n) n (%), SOC / PT"))
+  expect_identical(w$fn, "plan_col_header")
+  expect_false(.same_header(.header_df(w$args$header), rows))
 })
