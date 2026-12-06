@@ -588,10 +588,13 @@ test_that("every file the saved programs source() is in the batch's support list
   # (run_paths.R is the runner's own: it writes it into the batch folder)
   found <- setdiff(found, "run_paths.R")
   # the programs' study_setup.R, which sources study_helpers.R and the
-  # study key source, the autoexecs' batch.R
+  # study key source (no program sources batch.R: a study has no entry
+  # file of its own, #840)
   expect_true(all(c("programs/ard/functions/ard_mine.R", "programs/study_setup.R",
-                    "programs/study_helpers.R", "programs/batch.R") %in% found),
+                    "programs/study_helpers.R") %in% found),
               info = paste(found, collapse = ", "))
   sup <- .batch_support(o$planner$ard, o$path)
   expect_identical(setdiff(found, unlist(sup, use.names = FALSE)), character())
+  # (and the runner, programs/batch.R, goes with every run)
+  expect_true("programs/batch.R" %in% sup$all)
 })
