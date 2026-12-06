@@ -512,7 +512,7 @@ app_ui <- function(lang = "en") {
       shiny::div(
         id = "ard_pane", class = "btn-group btn-group-sm", role = "group",
         lay_btn("data-pane" = "def", t("The analyses")),
-        lay_btn("data-pane" = "out", "SPEC | Code | Result"))),
+        lay_btn("data-pane" = "out", paste("SPEC", t("Code"), t("Result"), sep = " | ")))),
     shiny::div(
       id = "ard_split", class = "rp-split rp-lay-side rp-show-def",
       bslib::card(
@@ -680,7 +680,7 @@ app_ui <- function(lang = "en") {
     .stage_fold_bar("page", lang),
     # (a template report's "page" arguments)
     shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_card_page")),
-    pane_head(t("This report's page"), t("The page of the report chosen on the left: its titles, footnotes, its own header or footer, and values of your own to insert ({STUDY} ...). Study defaults = every report's.")),
+    pane_head(t("The page"), t("The page of the report chosen on the left: its titles, footnotes, its own header or footer, and values of your own to insert ({STUDY} ...). Study defaults = every report's.")),
     shiny::tags$style(shiny::HTML(.page_form_css)),
     shiny::tags$script(shiny::HTML(.page_form_js)),
     # its page pattern (Standard, Compact ...): what it inherits
@@ -696,8 +696,8 @@ app_ui <- function(lang = "en") {
         lay_btn("data-lay" = "one", t("One pane"))),
       shiny::div(
         id = "page_pane", class = "btn-group btn-group-sm", role = "group",
-        lay_btn("data-pane" = "def", t("This report's page")),
-        lay_btn("data-pane" = "out", "SPEC | Code | Result"))),
+        lay_btn("data-pane" = "def", t("The page")),
+        lay_btn("data-pane" = "out", paste("SPEC", t("Code"), t("Result"), sep = " | ")))),
     # the input on the left -- the page's form -- and on the right what it
     # makes: the first page, the program, the rows as they are written
     # (SPEC, read only); the right stays in view as the form scrolls

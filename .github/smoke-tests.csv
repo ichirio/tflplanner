@@ -1,0 +1,27 @@
+# The representative tests a pull request into next or spec-v3 runs (quick-check.yaml,
+# the user 2026-12-06): one or two files per feature.  The full suite runs nightly on next.
+# A file named here that is gone fails the job; a new feature adds its line here.
+file,feature
+test-study-open.R,study
+test-study-codelists.R,study codelists
+test-builder-forms.R,builder forms
+test-spec-card.R,spec card
+test-spec-yaml.R,spec YAML written by tflspec
+test-spec-study-keys.R,study keys of tflspec
+test-card-roundtrip.R,card round trip
+test-first-hierarchy.R,first table
+test-ard-study.R,ARD study
+test-fig-ard.R,figure ARD
+test-page-band-style.R,page spec
+test-toc-rules.R,table of contents rules
+test-template-report-gaps.R,template report
+test-series-e2e.R,series
+test-ai-list.R,AI draft
+test-review-ui.R,review
+test-programs.R,programs
+test-srv-run-zip.R,run
+test-col-header-form.R,column header form
+test-cells-vars.R,cells and variables
+test-standards.R,standards
+test-adam-levels.R,ADaM levels
+test-arg-defs.R,the argument and schema contract (spec-v3 has no test-contract.R)

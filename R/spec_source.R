@@ -449,12 +449,13 @@
 .part_labels <- function(parts) {
   kind <- sub(":.*$", "", parts)
   name <- sub("^[^:]*:", "", parts)
-  out <- ifelse(kind == "sheet", paste0(name, " (sheet)"),
-    ifelse(kind == "ard", paste0(name, " (ARD)"),
-      ifelse(kind == "lf", paste0(name, " (listings and figures)"),
-        ifelse(kind == "fig", paste0("figure ", name),
+  # (in the app's language: these are shown on the import screens)
+  out <- ifelse(kind == "sheet", sprintf(tr("%s (sheet)"), name),
+    ifelse(kind == "ard", sprintf(tr("%s (ARD)"), name),
+      ifelse(kind == "lf", sprintf(tr("%s (listings and figures)"), name),
+        ifelse(kind == "fig", sprintf(tr("figure %s"), name),
           ifelse(kind == "meta", name, parts)))))
-  out[parts == .series_part] <- "the study's look (its copy of its series, spec/series/)"
+  out[parts == .series_part] <- tr("the study's look (its copy of its series, spec/series/)")
   out
 }
 
@@ -702,11 +703,12 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
   b <- .series_copy_md5(stage)
   nm <- function(x) {
     s <- unique(sub("/.*$", "", names(x)))
-    if (length(s)) paste(s, collapse = ", ") else "none"
+    if (length(s)) paste(s, collapse = ", ") else tr("none")
   }
   f <- union(names(a), names(b))
   n <- sum(is.na(a[f]) | is.na(b[f]) | a[f] != b[f])
-  sprintf("%s \u2192 %s (%d %s)", nm(a), nm(b), n, if (n == 1L) "file differs" else "files differ")
+  sprintf("%s \u2192 %s (%s)", nm(a), nm(b),
+          sprintf(tr(if (n == 1L) "%d file differs" else "%d files differ"), n))
 }
 
 # The copy's copy of its series (the stage's) made the study's: the study's
@@ -965,12 +967,12 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
   a <- .study_parts(cur)
   b <- .study_parts(inc)
   one <- function(x) {
-    if (is.data.frame(x)) return(paste(nrow(x), if (nrow(x) == 1L) "row" else "rows"))
-    if (is.null(x) || (length(x) == 1L && is.na(x))) return("none")
+    if (is.data.frame(x)) return(sprintf(tr(if (nrow(x) == 1L) "%d row" else "%d rows"), nrow(x)))
+    if (is.null(x) || (length(x) == 1L && is.na(x))) return(tr("none"))
     if (is.character(x) && length(x) == 1L) {
       return(if (nchar(x) > 40L) paste0(substr(x, 1L, 37L), "...") else x)
     }
-    if (is.list(x)) return("a design")
+    if (is.list(x)) return(tr("a design"))
     paste(x, collapse = ", ")
   }
   vapply(parts, function(k) sprintf("%s \u2192 %s", one(a[[k]]), one(b[[k]])),

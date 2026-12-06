@@ -447,7 +447,7 @@
     pat_now(if (!is.null(ch)) paste0(ch$series, "/", if (is.na(ch$style)) "standard" else ch$style)
             else NA_character_)
     shiny::showModal(shiny::modalDialog(
-      title = paste(t("Edit of the study's series"), if (!is.null(ch)) ch$series),
+      title = paste(t("Editing the study's series"), if (!is.null(ch)) ch$series),
       size = "xl", easyClose = TRUE,
       shiny::uiOutput("pat_head"),
       shiny::uiOutput("pat_form"),
@@ -468,8 +468,8 @@
         choices = stats::setNames(nms, nms))),
       shiny::uiOutput("pat_count", inline = TRUE),
       shiny::p(class = "small text-muted w-100 mb-0",
-               t("A value is changed in the definition it comes from (its badge), so every report whose style has that definition takes it; a value no definition sets goes to standard. Until the study is saved, the preview and the program show the saved page."),
-               " ", t("The paper is the page's first property: a style that changes it says so in its name (a4_small_table).")),
+               help_tip(c(t("A value is changed in the definition it comes from (its badge), so every report whose style has that definition takes it; a value no definition sets goes to standard. Until the study is saved, the preview and the program show the saved page."),
+                          t("The paper is the page's first property: a style that changes it says so in its name (a4_small_table).")))),
       copy_note(.pgs_spec(shiny::isolate(rv$p)), .pgs_chain(.pgs_spec(shiny::isolate(rv$p))$study, now)))
   })
   output$pat_count <- shiny::renderUI({
