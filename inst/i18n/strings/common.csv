@@ -1911,8 +1911,6 @@
 "For a unit of a string's or a grob's size.","文字列や grob の大きさを単位にするとき。"
 "!r unit(2, ""inch"").","!r unit(2, ""inch"")。"
 "Relative, [3, 1], or !r unit(c(4, 1), ""cm"").","相対の大きさ [3, 1]、または !r unit(c(4, 1), ""cm"")。"
-"!r grid::textGrob(""Favours drug"") or a ggplotGrob().","!r grid::textGrob(""Favours drug"") または ggplotGrob()。"
-"!r label_value (the default).","!r label_value（デフォルト）。"
 "survival: S(t); risk: 1 - S(t), the cumulative incidence.","survival：S(t)。risk：1 - S(t)（累積発生率）。"
 "Heading = variable, | between columns: N = n_obs | Hazard ratio (95% CI) = txt","見出し = 変数、列は | で区切る：N = n_obs | Hazard ratio (95% CI) = txt"
 "The comment above the code in the program.","プログラムでコードの上に書くコメント。"

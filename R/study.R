@@ -415,6 +415,9 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
       stop("Could not copy the study's copy of the series (", .series_copy_root(from), ").",
            call. = FALSE)
     }
+    # (a copy whose series.yml names its package: R/ with it, from the
+    # series' source, when the study copied from has none)
+    .copy_r_fill(path)
     return(invisible(NULL))
   }
   invisible(tfl_copy_templates(path, series = series))
