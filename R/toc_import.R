@@ -23,11 +23,13 @@
   stats::setNames(v, as.character(rows$line))
 }
 
-# Does the study's header (its default rows) say a token ("OUTPUT_TITLE")?
+# Does the study's header say a token ("OUTPUT_TITLE")?  Its lines are its
+# copy of its series' standard page (.study_band(): no study rows,
+# tflspec#1078)
 .study_header_says <- function(x, token) {
-  d <- x$sheets$header
+  d <- .study_band(x, "header")
   if (is.null(d) || !nrow(d)) return(FALSE)
-  d <- d[is.na(d$output_id), intersect(.toc_cells, names(d)), drop = FALSE]
+  d <- d[intersect(.toc_cells, names(d))]
   any(grepl(paste0("{", token, "}"), unlist(d), fixed = TRUE))
 }
 
@@ -46,11 +48,14 @@
   if (length(v)) as.list(v) else list()
 }
 .study_says <- function(x, token) {
-  any(vapply(c("header", "footer", "titles", "footnotes"), function(sh) {
-    d <- x$sheets[[sh]]
+  says <- function(d) {
     !is.null(d) && any(grepl(paste0("{", token, "}"),
                              unlist(d[intersect(.toc_cells, names(d))]),
                              fixed = TRUE))
+  }
+  # (the reports' rows, and the study's lines: its copy of its series)
+  any(vapply(.study_bands, function(sh) {
+    says(x$sheets[[sh]]) || says(.study_band(x, sh))
   }, NA))
 }
 
@@ -97,7 +102,9 @@
 # Where a TOC's title lines start: after the study's own title lines (those
 # every report prints), so a TOC's first title is the first line left
 toc_title_offset <- function(x) {
-  d <- sheet_rows(x, "titles", NA)
+  # (the study's title lines: its copy of its series, numbered as the sheets
+  # number them, .study_band())
+  d <- .study_band(x, "titles")
   ln <- suppressWarnings(as.integer(d$line))
   if (!length(ln) || all(is.na(ln))) 0L else max(ln, na.rm = TRUE)
 }
@@ -254,10 +261,26 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 
 # The tokens each report prints now, by its id (as its program gives them:
 # a value of its own, else the study's default); none when they cannot be
-# read
+# read.  Each of the report's information tokens is given whether or not
+# the sheets' lines say it: the study's header is its copy of its series'
+# standard page, not the sheets' rows (tflspec#1078), so the sheets say
+# none of them -- a title line of each report says them (as the page form
+# reads its defaults), and .toc_info_changes() asks only for those the
+# study's lines say (.study_says()).
 .toc_printed <- function(x) {
-  sp <- tryCatch(.spec_object_last(x, c(table_sheets(), report_sheets()),
-                                   unique(c(.study_keys$table, .study_keys$report))),
+  ids <- x$outputs$output_id
+  if (length(ids)) {
+    ti <- .normalize_sheet(x$sheets$titles, "titles")
+    ln <- suppressWarnings(as.integer(ti$line))
+    at <- as.character(max(c(0L, ln), na.rm = TRUE) + 1L)
+    x$sheets$titles <- rbind(ti, .normalize_sheet(data.frame(
+      output_id = ids, line = at,
+      center = paste0("{", setdiff(names(.toc_token_items), "OUTPUT_SECTION"), "}",
+                      collapse = " "),
+      stringsAsFactors = FALSE), "titles"))
+  }
+  sp <- tryCatch(.spec_object(.with_population_tokens(x), c(table_sheets(), report_sheets()),
+                              unique(c(.study_keys$table, .study_keys$report))),
                  error = function(e) NULL)
   function(id) {
     if (is.null(sp)) return(character())

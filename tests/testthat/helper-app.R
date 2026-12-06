@@ -61,3 +61,5 @@ tpl_cards_html <- function(output, main = "tpl_card") {
 # starts from (a study's series is chosen when it is made, canon 11-24)
 test_series <- "tflspec_v1"
 new_study <- function(study_id, ...) create_study(study_id, series = test_series, ...)
+# (a planner of no study bridges with the test series: .planner_series())
+options(tflplanner.series = test_series)

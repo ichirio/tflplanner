@@ -1,8 +1,8 @@
 id: F-14-2-1
 kind: figure
 label: Mean change from baseline in systolic blood pressure
-extends:
-  - defaults
+template:
+  name: tflspec_v1/standard_figure
 data:
   source: code
   population: SAF

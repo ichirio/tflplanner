@@ -10,6 +10,20 @@ toc_file <- function(rows) {
 toc_map <- c(output_id = "No.", type = "Kind", title = "Title",
              population = "Population", footnote = "Footnotes")
 
+# A study whose header says no report's own tokens ({OUTPUT_LABEL},
+# {OUTPUT_TITLE}, <{OUTPUT_POPULATION}>), so a TOC's titles stay title
+# lines.  A study's header is its copy of its series' standard page
+# (tflspec#1078); the test series' says them: its lines that do are taken
+# out of the copy.
+toc_study <- function(study_id) {
+  s <- new_study(study_id, planner = new_planner())
+  pg <- .style_page_get(s$path, test_series, "standard")
+  own <- function(l) any(grepl("{OUTPUT_", unlist(l), fixed = TRUE))
+  pg$header$first <- Filter(Negate(own), pg$header$first)
+  .style_page_set(s$path, test_series, "standard", pg)
+  invisible(s)
+}
+
 test_that("a TOC taken in the first time adds its reports, after the study's title lines", {
   x <- new_planner()
   x <- set_sheet_rows(x, "titles", NA, data.frame(line = c("1", "2"),
@@ -189,7 +203,7 @@ test_that("a TOC taken in is kept in input/toc with its record and what it said"
 
 test_that("the app takes a TOC in: mapped, previewed, taken in, saved at once; again with an edited line", {
   local_home()
-  new_study("TC", planner = new_planner())
+  toc_study("TC")
   f1 <- file.path(tempdir(), "My TOC.csv")
   writeLines(c("No.,Kind,Title,Population,Footnotes",
                "T-1,Table,Demographics,Safety Population,N: subjects",
@@ -331,7 +345,7 @@ test_that("a report ID on two rows is said with its rows", {
 
 test_that("the dialog: the last TOC said, the same file noticed, two rows of one ID refused, an xlsx read", {
   local_home()
-  new_study("TD", planner = new_planner())
+  toc_study("TD")
   f1 <- file.path(tempdir(), "toc_a.csv")
   writeLines(c("No.,Kind,Title,Population,Footnotes",
                "T-1,Table,Demographics,Safety Population,"), f1)
@@ -390,7 +404,7 @@ test_that("the dialog: the last TOC said, the same file noticed, two rows of one
 
 test_that("the dialog: what was edited here is offered the TOC's text, line by line or all", {
   local_home()
-  new_study("TE", planner = new_planner())
+  toc_study("TE")
   f1 <- file.path(tempdir(), "toc_e.csv")
   writeLines(c("No.,Kind,Title", "T-1,Table,Demographics"), f1)
   up <- function(f) data.frame(name = basename(f), datapath = f, stringsAsFactors = FALSE)

@@ -63,8 +63,12 @@ test_that("the tokens are the table's", {
 test_that("the builder's header form writes the report's col_header", {
   skip_on_cran()
   local_home()
-  # the company defaults (the row-header column the preview's header needs)
+  # the company defaults; the row-header column the preview's header needs
+  # (row_label) the report's own stub: the preview is made from the
+  # report's rows, and the study's look -- its copy of its series, whose
+  # standard_table has the stub -- is no study row since tflspec#1078
   p <- add_standard_defaults(add_output(new_planner(), "T-DM", type = "table"), "H1")
+  p <- set_sheet_rows(p, "layout", "T-DM", data.frame(stub_name = "row_label", stub_before = "TRUE"))
   s <- new_study("H1", planner = p)
   ard <- cards::ard_stack(cards::ADSL, .by = TRT01A,
                           cards::ard_continuous(variables = AGE))
@@ -97,8 +101,8 @@ test_that("the builder's header form writes the report's col_header", {
     v2 <- list(); v2[[b("hdr_preset_ok")]] <- 1
     do.call(session$setInputs, v2)
     session$elapse(1000)
-    # the header as the report has it: its own rows, else the study's (the
-    # preset is the study default here, so nothing of its own is written)
+    # the header as the report has it: its own rows, else the study's (a
+    # study's rows of a view built before tflspec#1078)
     eff <- function() {
       own <- sheet_rows(rv$p, "col_header", "T-DM")
       if (nrow(own)) own else inherited_rows(rv$p, "col_header", "T-DM")

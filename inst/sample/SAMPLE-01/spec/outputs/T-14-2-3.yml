@@ -2,8 +2,8 @@ id: T-14-2-3
 kind: table
 label: 'Systolic blood pressure: mean change at week 24 (95% CI), p-value; the ARD
   also holds the test''s method and alternative as text'
-extends:
-  - defaults
+template:
+  name: tflspec_v1/standard_table
 codelists:
   TRT01A:
     - value: Drug X

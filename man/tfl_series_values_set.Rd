@@ -20,7 +20,7 @@ The \code{series.yml} path, invisibly.
 \description{
 \code{tfl_series_values_set()} writes \verb{values:} in the study's copy of a
 series's \code{series.yml} (\verb{<study_dir>/spec/series/<series>/series.yml},
-made by \code{\link[tflspec:tfl_copy_templates]{tfl_copy_templates()}}): each value given is set, and a \code{NULL}
+made by \code{\link[=tfl_copy_templates]{tfl_copy_templates()}}): each value given is set, and a \code{NULL}
 value removes its key.  The rest of the file is kept as it is, its
 comments too (a \verb{values:} written in flow style, \code{values: {...}}, is
 written again in block style, its tags kept).  A template's \verb{!series K}
@@ -37,5 +37,5 @@ yaml::read_yaml(f)$values$any_row_label
 unlink(study, recursive = TRUE)
 }
 \seealso{
-\code{\link[tflspec:tfl_copy_templates]{tfl_copy_templates()}}, \code{\link[tflspec:tfl_series_read]{tflspec::tfl_series_read()}}
+\code{\link[=tfl_copy_templates]{tfl_copy_templates()}}, \code{\link[tflspec:tfl_series_read]{tflspec::tfl_series_read()}}
 }

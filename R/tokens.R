@@ -16,14 +16,48 @@ study_token <- function(x, name) {
   if (length(i)) d$value[i[1L]] else NA_character_
 }
 
-# The study's font and size: the page sheet's study row (a blank
-# output_id), written once for every report as options() in
-# programs/study_setup.R's page section (tflspec::tfl_report_setup_code()).  NA: none
-# (rtfreporter's own, Courier 9 pt).
-study_page_value <- function(x, col) page_value(x, col)
+# The study's font and size: the page of its copy of its series' `standard`
+# (the Page tab's study edit: rtf_document's font_table and font_lang,
+# rtf_style's font_size_half_points), written once for every report as
+# options() in programs/study_setup.R's page section
+# (tflspec::tfl_report_setup_code()).  The sheets hold reports only
+# (tflspec#1078): the page sheet has no study row.  By the page sheet's
+# column: its function, argument and how the field shows it.
+.study_page_args <- list(
+  font = c("rtf_document", "font_table", "font"),
+  font_lang = c("rtf_document", "font_lang", "slots"),
+  font_size_half_points = c("rtf_style", "font_size_half_points", "half"))
 
-# Set one of them (NA or "": none); a study row left with nothing goes
-set_study_page_value <- function(x, col, value) set_page_value(x, col, value)
+# One of them as the page sheet's column says it (the size in half-points).
+# NA: none (rtfreporter's own, Courier 9 pt), or a planner with no spec to
+# read it from.
+study_page_value <- function(x, col) {
+  a <- .study_page_args[[col]]
+  if (is.null(a)) return(NA_character_)
+  sp <- .pgs_spec(x)
+  if (is.null(sp)) return(NA_character_)
+  v <- tryCatch(.pgs_find(.pgs_layers(sp, NA_character_), a[1:2])$value, error = function(e) NULL)
+  if (is.null(v) || .pgs_unset(v)) return(NA_character_)
+  s <- if (identical(a[[3L]], "half")) as.character(v)[1L] else .pgs_show(v, a[[3L]])
+  if (length(s) != 1L || is.na(s) || !nzchar(s)) NA_character_ else s
+}
+
+# Set one of them (NA or "": none) in the study's copy of its series (the
+# Page tab's unsaved edits, which the study's save writes: .pgs_set_arg())
+set_study_page_value <- function(x, col, value) {
+  a <- .study_page_args[[col]]
+  if (is.null(a)) {
+    stop("The study's page has no ", col, " of its own here: set it in the Page tab.", call. = FALSE)
+  }
+  v <- if (length(value) != 1L || is.na(value) || !nzchar(trimws(value))) NULL else
+    if (identical(a[[3L]], "half")) {
+      n <- suppressWarnings(as.integer(trimws(value)))
+      if (is.na(n)) stop("The size is a number of half-points (18, 20 ...).", call. = FALSE)
+      n
+    } else .pgs_value(value, a[[3L]])
+  if (is.null(v) && is.na(study_page_value(x, col))) return(x)
+  .pgs_set_arg(x, NA_character_, a[[1L]], a[[2L]], v)
+}
 
 # A value of the page sheet: the study's row (`output_id` NA) or a
 # report's own (the report's row: step 3's font and size).  NA: none.

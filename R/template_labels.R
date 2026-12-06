@@ -200,6 +200,7 @@
   border_group = "Rule under each block",
   style = "Style set",
   conditions = "Analysis rows",
+  dm_rows = "Analysis variable rows",
   subgroup_vars = "Subgroup variables",
   responder = "Response category",
   overall_label = "Any-record row label",

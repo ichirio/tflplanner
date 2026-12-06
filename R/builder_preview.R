@@ -71,6 +71,12 @@ ard_card_summary <- function(meta, page_by = character(), tr = function(x) x) {
 #' not) and the report's normalized data, and gives its pages -- what
 #' [tflspec::tfl_report()] lays out -- or an HTML rendering of them.
 #'
+#' With a study's spec, the definition is the report resolved -- its
+#' template chain and the study's copy of its series (its stub, cells,
+#' blanks, columns and column header) -- planned as its program plans it
+#' ([tflspec::tfl_content_run()], without its data steps: `data` is
+#' normalized); a planner with no spec plans it from its sheets.
+#'
 #' @param x An `tflplanner`.
 #' @param output_id The report.
 #' @param data Its normalized data (`ard_data()`).
@@ -92,6 +98,10 @@ ard_card_summary <- function(meta, page_by = character(), tr = function(x) x) {
 #' options(old)
 #' @export
 preview_pages <- function(x, output_id, data) {
+  # a planner with a spec: the report as its program plans it (#964)
+  r <- .preview_spec_output(x, output_id)
+  if (!is.null(r)) return(.preview_spec_pages(r, data))
+  # (no spec -- a new study not yet saved, the company standards: the sheets)
   sheets <- lapply(x$sheets[table_sheets()], function(d) {
     d <- d[is.na(d$output_id) | d$output_id == output_id, , drop = FALSE]
     if (all(is.na(d$note))) d$note <- NULL
@@ -103,10 +113,15 @@ preview_pages <- function(x, output_id, data) {
   spec <- tflspec::tfl_table_spec(sheets)
   plan <- rtfreporter::plan_cells(tflspec::tfl_table_plan(data, spec, output_id),
                                   notes = FALSE)
+  .preview_plan_pages(plan)
+}
+
+# A table's plan as the preview's pages: what plan_apply() lays out, with
+# what the column header's tokens hold here (attr "header_tokens": the
+# builder's insert chips) and the populations a header's {n} can say (attr
+# "n_candidates", for the builder's choice)
+.preview_plan_pages <- function(plan) {
   res <- suppressMessages(rtfreporter::plan_apply(plan))
-  # what the column header's tokens hold here (the builder's insert chips)
-  tokens <- tryCatch(rtfreporter::plan_header_tokens(plan),
-                     error = function(e) NULL)
   # a plan with no layout gives its table, not pages: one page of it
   if (is.data.frame(res)) {
     res <- list(structure(list(data = res, col_header = list(names(res)),
@@ -114,10 +129,53 @@ preview_pages <- function(x, output_id, data) {
                           class = "rtftable"))
   }
   if (inherits(res, "rtftable")) res <- list(res)
-  attr(res, "header_tokens") <- tokens
-  # the populations a header's {n} can say, for the builder's choice
+  attr(res, "header_tokens") <- tryCatch(rtfreporter::plan_header_tokens(plan),
+                                         error = function(e) NULL)
   attr(res, "n_candidates") <- tryCatch(rtfreporter::plan_n_candidates(plan),
                                         error = function(e) NULL)
+  res
+}
+
+# The report as the preview of its table plans it when the planner has a
+# spec (.code_spec(): a view ahead of it bridged): resolved on its template
+# chain and the study's copy of its series -- its stub, its cells, its
+# blanks, its columns and column header are the series' since tflspec#1078,
+# no study row of the sheets -- with its data steps left out
+# (normalize_ard(), the Rework, its own data code): the preview's `data` is
+# the normalized data, as tflspec writes the plan of a table normalized in
+# its data part.  NULL -- the sheets plan it -- with no spec, a report the
+# spec has not, or a content of its own code.  A definition that does not
+# hold stops, with tflspec's words.
+.preview_spec_output <- function(x, output_id) {
+  sp <- tryCatch(.code_spec(x), error = function(e) NULL)
+  o <- sp$outputs[[output_id]]
+  if (is.null(o) || !identical(o$kind, "table") || inherits(o$content, "tfl_r")) return(NULL)
+  r <- tflspec::tfl_resolve_output(o, sp$study)
+  if (!is.list(r$content) || inherits(r$content, "tfl_r")) return(NULL)
+  r$content <- Filter(function(it) !is.list(it) ||
+                        !identical(sub("^.*::", "", it$fn %||% ""), "normalize_ard"), r$content)
+  r$data$steps <- NULL
+  r$data$code <- NULL
+  # (the study's rounding: its programs' setup option, no item of the report)
+  attr(r, "preview_rounding") <- tryCatch(tflspec::tfl_study_rounding(sp$study),
+                                          error = function(e) NULL)
+  r
+}
+
+# Its pages: the content run on the normalized data
+# (tflspec::tfl_content_run()), under the study's rounding
+.preview_spec_pages <- function(r, data) {
+  rnd <- attr(r, "preview_rounding")
+  if (!is.null(rnd)) {
+    old <- options(rtfreporter.rounding = rnd)
+    on.exit(options(old), add = TRUE)
+  }
+  plan <- suppressMessages(tflspec::tfl_content_run(r, data))
+  res <- .preview_plan_pages(plan)
+  # (no column header of its own: the columns' names, as the RTF prints them)
+  for (i in seq_along(res)) {
+    if (is.null(res[[i]]$col_header)) res[[i]]$col_header <- list(names(res[[i]]$data))
+  }
   res
 }
 
@@ -213,8 +271,7 @@ header_token_labels <- function(choices, tokens = NULL) {
       htmltools::span(class = "c", fill(d$center[i])),
       htmltools::span(class = "r", fill(d$right[i]))))
   }
-  pg <- rbind(sheet_rows(x, "page", output_id), inherited_rows(x, "page", output_id))
-  land <- any(tolower(pg$orientation) %in% "landscape")
+  land <- .preview_landscape(x, output_id)
   htmltools::div(
     class = paste("rp-page", if (land) "rp-landscape"),
     htmltools::tags$style(htmltools::HTML("
@@ -234,6 +291,24 @@ header_token_labels <- function(choices, tokens = NULL) {
     htmltools::div(class = "rp-page-body", body),
     block("footnotes", "note"),
     htmltools::div(class = "rp-page-foot", block("footer", "foot")))
+}
+
+# Is the report's page landscape?  With a spec, its page resolved (its own,
+# its template chain's, the study's copy of its series: no study row of the
+# page sheet since tflspec#1078, #964); with none, or a page that says no
+# orientation there, the page sheet's rows
+.preview_landscape <- function(x, output_id) {
+  sp <- tryCatch(.code_spec(x), error = function(e) NULL)
+  o <- sp$outputs[[output_id]]
+  if (!is.null(o)) {
+    r <- tryCatch(tflspec::tfl_resolve_output(o, sp$study), error = function(e) NULL)
+    ori <- if (is.list(r$page) && is.list(r$page$rtf_page)) r$page$rtf_page$orientation
+    if (is.character(ori) && length(ori) == 1L && !is.na(ori)) {
+      return(identical(tolower(ori), "landscape"))
+    }
+  }
+  pg <- rbind(sheet_rows(x, "page", output_id), inherited_rows(x, "page", output_id))
+  any(tolower(pg$orientation) %in% "landscape")
 }
 
 # The longest line of each column over the pages shown (its cells and its
@@ -376,9 +451,11 @@ preview_html <- function(pages, max_pages = 3L, align = "center") {
 # as read -- not the ARD's sheets (a template's items are not in them: the
 # sheets hold the study's defaults).  FALSE for the others.
 .preview_by_content <- function(x, output_id) {
-  o <- tryCatch(.code_spec(x)$outputs[[output_id]], error = function(e) NULL)
+  sp <- tryCatch(.code_spec(x), error = function(e) NULL)
+  o <- sp$outputs[[output_id]]
   if (is.null(o) || inherits(o$content, "tfl_r")) return(FALSE)
-  !is.null(o$template) || identical(o$data$source, "dataset") ||
+  # (a report that names its kind's style is no template report, PR-3b)
+  .names_template(o, sp$study$dir) || identical(o$data$source, "dataset") ||
     any(vapply(o$content %||% list(), function(it) identical(it$fn, "plan_append"), NA))
 }
 

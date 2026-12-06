@@ -55,6 +55,9 @@ e2e_study <- function(id, datasets, home) {
     saveRDS(e[[x]], file.path(d, study_layout()[["adam"]], paste0(x, ".rds")))
   }
   invisible(tflspec::tfl_ai_study_init(d, adam = study_layout()[["adam"]], study_id = id, overwrite = TRUE))
+  # (the study's copy of the whole series, as create_study() makes one:
+  # tflspec's kit copies none)
+  invisible(tfl_copy_templates(d, series = test_series))
   invisible(suppressMessages(register_study(d, home = home)))
   list(path = d, data = dat)
 }
@@ -124,8 +127,10 @@ test_that("the sample study's official run makes every report", {
 e2e_tpl_code <- function(p, id, name, args, kind = "table", population = args$population %||% NA_character_) {
   o <- tflspec::tfl_output(id, kind, label = name, common = list(population = population),
                            template = list(name = name, args = args))
-  b <- tflspec::tfl_template_to_spec(o, .code_spec(p)$study)
-  expect_null(b$template)
+  sp <- .code_spec(p)
+  b <- tflspec::tfl_template_to_spec(o, sp$study)
+  # (a code report names its kind's style, PR-3b: no template report)
+  expect_false(.names_template(b, sp$study$dir))
   .spec_add_output(p, b, label = name, population = population)
 }
 
@@ -145,9 +150,10 @@ test_that("tables from templates converted to code and a listing started from th
   p <- .set_report_batches(p, "C-DM", "Topline")
   s$planner <- p
   s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
-  # (code reports: no template left in their files)
+  # (code reports: no template left in their files, only their style)
   for (id in c("C-DM", "C-AE", "C-AEGR")) {
-    expect_null(tflspec::tfl_read_output(file.path(s$path, "spec", "outputs", paste0(id, ".yml")))$template)
+    o <- tflspec::tfl_read_output(file.path(s$path, "spec", "outputs", paste0(id, ".yml")))
+    expect_false(.names_template(o, s$path), info = id)
   }
   # the report set alone: its programs only
   before <- list_batches(s)$batch

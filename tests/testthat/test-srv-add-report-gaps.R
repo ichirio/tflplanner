@@ -321,11 +321,6 @@ test_that("a template report made in the dialog writes no extends", {
     txt <- paste(rv$p$spec$text[["spec/outputs/L-ZZ-8.yml"]], collapse = "
 ")
     expect_false(grepl("extends", txt, fixed = TRUE))
-    # (and the page configuration chosen on it writes its `style:` alone, no extends)
-    q <- .pgs_add_pattern(rv$p, "Wide")
-    q <- .pgs_set_pattern(q, "L-ZZ-8", "Wide")
-    expect_identical(q$spec$outputs[["L-ZZ-8"]]$style, "Wide")
-    expect_null(q$spec$outputs[["L-ZZ-8"]]$extends)
   })
 })
 
@@ -569,7 +564,9 @@ test_that("the dialog writes only the optional arguments changed in it: demog an
       names(req) <- sprintf("mtpl_%s__%s", nm, c("population", "by", "continuous", "categorical"))
       do.call(session$setInputs, req)
       suppressMessages(session$setInputs(add_ok = which(nm == c("demog", "stf_t02_demog"))))
-      args <- add_args(rv$p, paste0("T-", rid))
+      # (as tflspec reads them: a series template's arguments are written
+      # directly under `template:`, not in `args:`)
+      args <- .tpl_args_of(rv$p$spec$outputs[[paste0("T-", rid)]]$template)
       # (the analysis set an argument left at the template's default, SAF:
       # not written, A2-T)
       expect_setequal(names(args), c("by", "continuous", "categorical"))
@@ -667,13 +664,15 @@ test_that("a summary's preview (demog's arguments) reads the study standard the 
   suppressMessages(fetch_ard(s, "T-DM", home = home))
   ard <- ard_raw(s, "T-DM", home = home)
   skip_if(is.null(ard), "the report's ARD was not made")
-  # (a study standard as tflspec's spec-yaml study says it: plan_cells'
-  # categorical, plan_col_header's lines -- the template's study references)
-  st <- tflspec::tfl_read_study_spec(system.file("extdata", "spec-yaml", package = "tflspec"))
-  # (the series template leaves normalize_ard to the study standard: kept from the study's own)
-  own <- Filter(function(it) identical(it$fn, "normalize_ard"), s$planner$spec$study$defaults$content)
+  # (a study standard as tflspec's spec-yaml study says it: its copy's
+  # standard_table, plan_cells' categorical and plan_col_header's lines -- the
+  # template's study references -- the sample's copy's normalize_ard kept)
+  f <- file.path(s$path, "spec", "series", "tflspec_v1", "templates", "standard_table.yml")
+  own <- grep("^  - normalize_ard:", readLines(f, encoding = "UTF-8"), value = TRUE)
   expect_length(own, 1L)
-  s$planner$spec$study$defaults$content <- c(own, st$defaults$content)
+  x <- readLines(system.file("extdata", "spec-yaml", "series", "tflspec_v1", "templates",
+                             "standard_table.yml", package = "tflspec"), encoding = "UTF-8")
+  writeLines(append(x, own, after = which(x == "content:")), f, useBytes = TRUE)
   r <- tflspec::tfl_resolve_output(.code_spec(s$planner)$outputs[["T-DM"]], .code_spec(s$planner)$study)
   cells <- Filter(function(it) identical(it$fn, "plan_cells"), r$content)[[1L]]$args
   expect_false(is.null(cells$categorical))

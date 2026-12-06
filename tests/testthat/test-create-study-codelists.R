@@ -45,7 +45,8 @@ test_that("a new study's defaults.yml has the company standards' code lists, in 
   o <- open_study("CSC-1")
   expect_identical(o$spec$status, "same")
   expect_identical(o$planner$spec$study$codelists, cl)
-  # a save that changes defaults.yml (the font) keeps the block
+  # a save that changes the page (the font: the study's copy of the series
+  # takes it, PR-3b) keeps defaults.yml's block
   o$planner <- set_study_page_value(o$planner, "font", "Arial")
   o2 <- save_study(o)
   expect_identical(sum(grepl("^codelists:", csc_defaults(o2))), 1L)

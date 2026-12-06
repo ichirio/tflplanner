@@ -36,7 +36,7 @@ test_that("steps the fields cannot say are not taken apart", {
 test_that("a km report with the card's steps resolves", {
   s <- tflspec::tfl_read_study_spec(system.file("extdata", "spec-yaml", package = "tflspec"))
   pop <- list(population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\"")
-  o <- tflspec::tfl_output("F-9", "figure", extends = "none",
+  o <- tflspec::tfl_output("F-9", "figure",
                            template = list(name = "km", args = list(by = "TRT01A")))
   o$data <- list(steps = .tpl_steps_from("ADTTE", pop, "PFS"))
   expect_true(attr(tflspec::tfl_resolve_output(o, s), "template")$ok)

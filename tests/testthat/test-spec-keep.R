@@ -49,8 +49,10 @@ test_that("the code lists' dialog and step 2: a grid edit changes that cell and 
   for (sh in names(text_sheets)) {
     p <- set_sheet_rows(p, sh, "T1", text_sheets[[sh]](3L))
     p <- set_sheet_rows(p, sh, "T2", text_sheets[[sh]](2L))
-    # (a code list is a report's: no study defaults)
-    if (sh != "codelists") p <- set_sheet_rows(p, sh, NA, text_sheets[[sh]](1L))
+    # (a code list is a report's: no study defaults; the sheets of the look
+    # hold reports only, tflspec#1078 -- the study's look is its copy of its
+    # series --: the tokens alone have study rows, study.yml's)
+    if (sh == "tokens") p <- set_sheet_rows(p, sh, NA, text_sheets[[sh]](1L))
   }
   # the page and the report: settings the app draws no field for
   p <- set_sheet_rows(p, "page", "T1", data.frame(orientation = "landscape",
@@ -201,7 +203,12 @@ test_that("step 2, the table builder: what it cannot show stays as written", {
     expect_identical(pc$continuous$args$Median, pc0$continuous$args$Median)
     expect_match(as.character(unclass(pc$continuous$args$Median[[1L]])), "!is.na(median)", fixed = TRUE)
     expect_identical(pc$categorical, pc0$categorical)
-    expect_identical(pc$na, pc0$na)
+    # (the missing text as the program has it: the report's own "-" is the
+    # study's copy of its series' (standard_table's plan_cells), so the
+    # report's own layer, which holds what differs, may leave it out)
+    eff <- function(x) .builder_args(builder_items(x, "T-DM"), "plan_cells")$na
+    expect_identical(eff(rv$p), "-")
+    expect_identical(eff(rv$p), eff(p0))
     expect_identical(item(rv$p, "table_plan"), item(p0, "table_plan"))
     edited <- rv$p
     session$setInputs(save = 1)

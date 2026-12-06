@@ -326,7 +326,7 @@
           .series_values_ui(x$values, list(), list(), t, x$descriptions),
           shiny::p(class = "small text-muted",
                    if (is.null(dir)) t("Open a study to change its values.") else
-                     t("This study has no copy of this series yet: adding a report from one of its templates copies it.")))
+                     t("This study has no copy of this series: copy it into the study first (tfl_copy_templates()).")))
       } else {
         # (the fields' texts as drawn: their values coming back are no edit)
         d <- shiny::isolate(rv$draft)
@@ -360,7 +360,7 @@
     shiny::tagList(
       shiny::h6(class = "mt-3 mb-1",
                 with_tip(t("This study's copies (spec/series/)"),
-                         t("The series and templates this study reads, copied from their source when a report first used them (tfl_template_status). A source changed since is not taken in by itself: look at the differences and copy the template again."))),
+                         t("The series and templates this study reads, copied from their source when the study was made or with tfl_copy_templates() (tfl_template_status). A source changed since is not taken in by itself: look at the differences and copy the template again."))),
       .series_copies_ui(copies(), t))
   })
   status_of <- function(id) {
@@ -388,6 +388,15 @@
     # (the study's edits lost: asked before, so tflspec's warning is not said again)
     out <- tryCatch(suppressWarnings(tfl_recopy_templates(dir, id)), error = fail)
     if (is.null(out)) return()
+    # (an unsaved text of that file in the planner would write the study's
+    # edit back at the next save: dropped, the copy is the file now)
+    if (!grepl("/R/", id, fixed = TRUE)) {
+      rel <- file.path(study_layout()[["spec"]], "series", sub("/.*$", "", id), "templates",
+                       paste0(sub("^[^/]*/", "", id), ".yml"))
+      p <- shiny::isolate(planner$get())
+      q <- .spec_drop_series_text(p, rel)
+      if (!identical(q, p)) planner$set(q)
+    }
     rv$copy_ver <- rv$copy_ver + 1L
     notify(sprintf(t("Copied %s again from the source."), id))
   }
