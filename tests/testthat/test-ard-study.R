@@ -51,7 +51,6 @@ test_that("a table the ARD definition serves reads its own ARD file", {
   p <- set_step_code(p, "DM", "data", "ard <- my_ard()")
   expect_true("ard <- my_ard()" %in% data_lines(p, "DM"))
   expect_false(any(grepl("DM.rds", data_lines(p, "DM"))))
-  expect_false(any(grepl("make_ard", autoexec_code(p))))
 })
 
 test_that("the definition is saved, reopened and run", {
@@ -65,11 +64,15 @@ test_that("the definition is saved, reopened and run", {
   expect_false(file.exists(file.path(s$path, "spec", "ard_definition.json")))
   expect_true(file.exists(file.path(s$path, "spec", "data.yml")))
   expect_false(is.null(tflspec::tfl_read_output(file.path(s$path, "spec", "outputs", "DM.yml"))$ard))
-  for (f in c("DM.R", "autoexec_ard.R")) {
-    expect_true(file.exists(file.path(s$path, "programs", "ard", f)))
-  }
+  expect_true(file.exists(file.path(s$path, "programs", "ard", "DM.R")))
   # (their setup is study_setup.R's ARD section: tflspec#1038)
   expect_false(file.exists(file.path(s$path, "programs", "ard", "ard_setup.R")))
+  # a study has no entry file of its own: official runs start from
+  # programs/batch.R (tflspec::tfl_run_study(), the Run button)
+  for (f in c("programs/autoexec_all.R", "programs/ard/autoexec_ard.R",
+              "programs/tfl/autoexec_report.R")) {
+    expect_false(file.exists(file.path(s$path, f)), label = f)
+  }
   expect_true(file.exists(file.path(s$path, "programs", "tfl", "DM.R")))
   s2 <- save_study(s)
   expect_true(all(s2$files$status[grepl("ard", s2$files$file)] == "unchanged"))
@@ -95,9 +98,9 @@ test_that("the definition is saved, reopened and run", {
   expect_equal(nrow(list_batches(o)), 0L)
 
   # an official run: a batch folder with the logs, the ARD and the code
-  b <- run_batch(o, "ard")
+  b <- suppressMessages(run_def(o, "ArdOnly", "all", mode = "ard"))
   expect_true(b$ok)
-  expect_match(basename(b$batch), "^[0-9]{8}_[0-9]{6}_ard$")
+  expect_match(basename(b$batch), "^batch_[0-9]{8}-[0-9]{6}_ArdOnly$")
   for (f in c("logs/ard/DM.log", "output/ard/ard.rds",
               "output/ard/ard_status.csv", "output/ard/report/DM.rds",
               "output/ard/report/DM.csv", "run.csv", "batch.txt",
@@ -111,7 +114,7 @@ test_that("the definition is saved, reopened and run", {
   # preview's: made above)
   expect_equal(b$result$status, "OK")
   Sys.sleep(1.1)
-  b2 <- run_batch(o, "ard", code = FALSE)
+  b2 <- suppressMessages(run_def(o, "ArdOnly", "all", mode = "ard"))
   expect_true(b2$ok)
   expect_equal(nrow(list_batches(o)), 2L)
 
@@ -343,14 +346,18 @@ test_that("an ARD definition that does not hold is said: on save, in the Review,
   expect_true(any(hit))
   expect_identical(unique(pr$severity[hit]), "error")
   # an official run of a study never saved with a valid one: says why
-  expect_error(run_batch(open_study("A2"), "ard"), "does not hold writes no ARD program")
+  expect_error(suppressMessages(run_def(open_study("A2"), "All")),
+               "does not hold writes no ARD program")
   # a valid definition saves without the message
   s3 <- create_study("A3", planner = ard_planner())
   expect_null(suppressMessages(save_study(s3))$ard_problem)
   # the runner: a program it is to run that is not there is said as such,
   # not failed on a log never written
+  o3 <- open_study("A3")
+  o3$planner <- set_run_definition(o3$planner, "ArdOnly", "all", mode = "ard")
+  suppressMessages(save_study(o3))
   unlink(file.path(s3$path, "programs", "ard", "DM.R"))
-  b <- run_batch(open_study("A3"), "ard", code = FALSE)
+  b <- run_batch(open_study("A3"), "ArdOnly", wait = TRUE)
   expect_false(b$ok)
   r <- b$result[b$result$program == "programs/ard/DM.R", ]
   expect_identical(r$status, "ERROR")
@@ -368,8 +375,8 @@ test_that("a report whose analyses make no `ard`: its program stops saying so, t
   p$ard$analyses <- rbind(p$ard$analyses, fit)
   expect_message(s <- create_study("A9", planner = p), "no object named `ard`", fixed = TRUE)
   ard_dir <- file.path(s$path, "programs", "ard")
-  # (the other report's program as ever; the setup and the autoexec too)
-  for (f in c("DM.R", "autoexec_ard.R")) expect_true(file.exists(file.path(ard_dir, f)))
+  # (the other report's program as ever, and the setup)
+  expect_true(file.exists(file.path(ard_dir, "DM.R")))
   expect_true(file.exists(file.path(s$path, .study_setup_path())))
   expect_false(any(grepl("no object named", readLines(file.path(ard_dir, "DM.R")), fixed = TRUE)))
   fit_prog <- readLines(file.path(ard_dir, "FIT.R"))

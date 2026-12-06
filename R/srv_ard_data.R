@@ -1384,8 +1384,7 @@
         # (the study's setup, whose ARD section every ARD program uses)
         i <- .study_setup_inputs(rv$p)
         study_setup_code(rv$study$meta, study = i$study, ard = i$ard, setup = i$setup)
-      },
-      autoexec = ard_autoexec_code(a)),
+      }),
       error = function(e) msg(paste(
         if (length(.old_format(rv$p))) paste0(t(.old_format_line), "\n\n"),
         t("The code cannot be written yet:"), conditionMessage(e))))
@@ -1398,8 +1397,7 @@
     lay <- study_layout()
     rel <- switch(input$ard_scope %||% "report",
                   report = file.path(lay[["programs_ard"]], .ard_prog_name(ard_target())),
-                  setup = .study_setup_path(),
-                  autoexec = file.path(lay[["programs_ard"]], .ard_autoexec_file))
+                  setup = .study_setup_path())
     f <- file.path(rv$study$path, rel)
     st <- .ard_program_state(code, f)
     shiny::p(class = "small text-muted mb-1",
@@ -1415,7 +1413,7 @@
     if (isTRUE(do_preview(ard_target()))) bslib::nav_select("ard_right", "result")
   })
   # making the study ARD: always the saved programs (programs/ard/), so
-  # what is built is what anyone rerunning autoexec_ard.R gets
+  # what is built is what an official run gets
   ard_log_ver <- shiny::reactiveVal(0L)
   ard_preview_out <- shiny::reactiveVal(NULL)
   # the result kept is the report's it was made for: another report's table

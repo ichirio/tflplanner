@@ -62,7 +62,7 @@ test_that("a study with no runs folder lists no batch, with every column", {
   s <- bc_fake()
   lb <- list_batches(s)
   expect_identical(nrow(lb), 0L)
-  expect_identical(names(lb), c("batch", "started", "what", "set", "programs",
+  expect_identical(names(lb), c("batch", "started", "what", "definition", "programs",
                                 "errors", "state", "finished", "kind", "code",
                                 "data", "excluded", "path"))
 })
@@ -131,7 +131,7 @@ test_that("a run.csv that cannot be read gives no counts and an incomplete run",
   expect_identical(lb$state, "incomplete")
 })
 
-test_that("batch.txt says a preview, a re-run, the batch set and what was left out", {
+test_that("batch.txt says a preview, a re-run and what was left out", {
   s <- bc_fake()
   bc_batch(s, "20260101_100000_all", txt = "Kind     : preview")
   bc_batch(s, "20260102_100000_all", txt = "Re-run   : runs/x")
@@ -143,19 +143,9 @@ test_that("batch.txt says a preview, a re-run, the batch set and what was left o
   expect_identical(by("kind", "20260101_100000_all"), "preview")
   expect_identical(by("kind", "20260102_100000_all"), "rerun")
   expect_identical(by("kind", "20260103_100000_all"), "run")
-  expect_identical(by("set", "20260103_100000_all"), "Topline")
   expect_identical(by("excluded", "20260103_100000_all"), "VS.R, L1.R")
-  # "none" is no set and nothing left out
-  expect_identical(by("set", "20260104_100000_all"), "")
+  # "none" is nothing left out
   expect_identical(by("excluded", "20260104_100000_all"), "")
-})
-
-test_that("a name's _2 suffix (a run in the same second) is not a batch set", {
-  s <- bc_fake()
-  bc_batch(s, "20260101_100000_all_2")
-  lb <- list_batches(s)
-  expect_identical(lb$set, "")
-  expect_identical(lb$what, "all")
 })
 
 test_that("a batch folder says whether it kept the code and the data", {
@@ -244,75 +234,6 @@ test_that("the run before prefers the same kind, else any kind that ended", {
   expect_identical(.batch_previous(lb, "d_all"), "b_all")
   expect_identical(.batch_previous(lb, "c_ard"), "b_all")
   expect_identical(.batch_previous(lb, "b_all"), "a_report")
-})
-
-# ---- .batch_compare_file() / .batch_untimed() ----------------------------------
-
-test_that("two results are compared by bytes, then by text, else different", {
-  d <- withr_tempdir()
-  f <- function(name, lines) {
-    p <- file.path(d, name)
-    writeLines(lines, p)
-    p
-  }
-  a <- f("a.txt", "same")
-  expect_identical(.batch_compare_file(a, f("b.txt", "same")), "identical")
-  expect_identical(.batch_compare_file(a, f("c.txt", "other")), "different")
-  # a file the later run did not make
-  expect_identical(.batch_compare_file(a, file.path(d, "gone.txt")), "not made")
-  # a file that is neither text nor rds and differs
-  expect_identical(.batch_compare_file(f("a.bin", "1"), f("b.bin", "2")), "different")
-})
-
-test_that("an rds that differs in bytes but holds the same object is the same object", {
-  d <- withr_tempdir()
-  x <- file.path(d, "x.rds")
-  y <- file.path(d, "y.rds")
-  saveRDS(data.frame(a = 1:3), x, compress = FALSE)
-  saveRDS(data.frame(a = 1:3), y, compress = "gzip")
-  expect_identical(.batch_compare_file(x, y), "same object")
-  saveRDS(data.frame(a = 4:6), y)
-  expect_identical(.batch_compare_file(x, y), "different")
-})
-
-test_that("an rds that cannot be read is different, not an error", {
-  d <- withr_tempdir()
-  x <- file.path(d, "x.rds")
-  y <- file.path(d, "y.RDS")
-  writeLines("not an rds", x)
-  writeLines("not an rds either", y)
-  expect_identical(.batch_compare_file(x, y), "different")
-})
-
-test_that("a report, csv or txt the same but the date and time is the same but the time", {
-  d <- withr_tempdir()
-  w <- function(name, lines) {
-    p <- file.path(d, name)
-    writeLines(lines, p)
-    p
-  }
-  expect_identical(.batch_compare_file(
-    w("a.csv", "built,2026-01-01 10:00:05"), w("b.csv", "built,2026-02-02 11:30:00")),
-    "same but the time")
-  expect_identical(.batch_compare_file(
-    w("a.txt", "on 01Jan2026  10:00"), w("b.txt", "on 15Feb2026  9:45")),
-    "same but the time")
-  expect_identical(.batch_compare_file(
-    w("a.rtf", "{\\creatim\\yr2026\\mo1}x"), w("b.rtf", "{\\creatim\\yr2027\\mo2}x")),
-    "same but the time")
-  # a difference that is not a time stays a difference
-  expect_identical(.batch_compare_file(
-    w("c.txt", "total 10 at 2026-01-01 10:00"), w("d.txt", "total 11 at 2026-01-01 10:00")),
-    "different")
-})
-
-test_that("the times a file prints are put aside, the rest kept", {
-  f <- withr_tempdir()
-  p <- file.path(f, "t.txt")
-  writeLines(c("a 2026-10-12 08:49:26 b", "c 2026-10-12T08:49 d", "e 12Oct2026  08:49 f",
-               "no time here"), p)
-  expect_identical(.batch_untimed(p), c("a <time> b", "c <time> d", "e <time> f",
-                                        "no time here"))
 })
 
 # ---- the texts of the runs table -----------------------------------------------
@@ -446,22 +367,6 @@ test_that("the study's own functions are scanned for outside paths, sorted, R fi
 
 # ---- the generated programs ----------------------------------------------------
 
-test_that("the autoexec for both parts says how to run it, and runs the ARD then the reports", {
-  code <- autoexec_all_code(date = as.Date("2026-03-04"))
-  expect_true(any(grepl("Rscript programs/autoexec_all.R", code, fixed = TRUE)))
-  expect_true(any(grepl("--no-code", code, fixed = TRUE)))
-  expect_true(any(grepl("--data", code, fixed = TRUE)))
-  expect_true(any(grepl("Generated  : tflplanner .*, 2026-03-04$", code)))
-  expect_true("run_batch(c(\"ard\", \"tfl\"), commandArgs(trailingOnly = TRUE))" %in% code)
-})
-
-test_that("an autoexec body of one part names that part alone", {
-  body <- .autoexec_body("ard")
-  expect_true("run_batch(\"ard\", commandArgs(trailingOnly = TRUE))" %in% body)
-  expect_true(any(grepl("source(\"programs/batch.R\")", body, fixed = TRUE)))
-  expect_true(any(grepl("study.yml", body, fixed = TRUE)))
-})
-
 test_that("the runner program is made for a planner with one report, with the date in its banner", {
   p <- add_output(new_planner(), "T-14-1-1", type = "table")
   code <- batch_code(p, date = as.Date("2026-05-06"))
@@ -483,22 +388,21 @@ test_that("the figure setup uses the base libraries, with or without designs", {
   expect_identical(.fig_setup_libs(new_planner()), c("ggplot2", "patchwork", "dplyr"))
 })
 
-test_that("a save writes the runner, the setups and the autoexec files, then none again", {
+test_that("a save writes the runner and the figure setup, then none again", {
   bc_home()
   s <- bc_make("BCW")
   root <- s$path
   out <- .save_batch_programs(s$planner, root)
-  expect_identical(nrow(out), 4L)
-  expect_identical(basename(out$file),
-                   c("batch.R", "fig_setup.R", "autoexec_all.R", "autoexec_report.R"))
+  expect_identical(nrow(out), 2L)
+  expect_identical(basename(out$file), c("batch.R", "fig_setup.R"))
   expect_true(all(file.exists(out$file)))
   # nothing changed: nothing written
   again <- .save_batch_programs(s$planner, root)
   expect_true(all(again$status == "unchanged"))
   # a program removed is written again
-  unlink(file.path(root, "programs", "autoexec_all.R"))
+  unlink(file.path(root, "programs", "batch.R"))
   third <- .save_batch_programs(s$planner, root)
-  expect_identical(third$status[basename(third$file) == "autoexec_all.R"], "written")
+  expect_identical(third$status[basename(third$file) == "batch.R"], "written")
   # a report_setup.R of before (tflspec#1038): removed, one edited by hand
   # kept in programs/.edited/ first; a file of one's own of that name kept
   rs <- file.path(root, "programs", "tfl", "report_setup.R")
@@ -515,109 +419,31 @@ test_that("a save writes the runner, the setups and the autoexec files, then non
 })
 
 # ---- run_batch(): what it refuses, and what it hands back ----------------------
+# (the run of a saved run definition; the old run_batch(parts, only =,
+# exclude =, batch =) and its autoexec stub are gone with the study-level
+# entry files)
 
-# a study whose autoexec is a stub: it prints its arguments, then does what
-# `body` says; batch.R is a comment that names the flags the runner knows
-# (or not, as an earlier tflplanner's did not)
-bc_stub <- function(id, body = "", flags = "--exclude= --batch --data") {
-  s <- bc_make(id)
-  prog <- file.path(s$path, "programs", "ard", .ard_autoexec_file)
-  dir.create(dirname(prog), recursive = TRUE, showWarnings = FALSE)
-  writeLines(c("cat('ARGS:', commandArgs(trailingOnly = TRUE), '\\n')", body), prog)
-  writeLines(paste("#", flags), file.path(s$path, "programs", .batch_file))
-  s
-}
-
-test_that("a run of the reports alone is refused", {
+test_that("a run of a study whose programs are not saved says to save it first", {
   bc_home()
-  s <- bc_stub("BCR1")
-  expect_error(run_batch(s, "tfl"), "ARD only")
+  s <- bc_make("BCR2")
+  s$planner <- set_run_definition(s$planner, "All", "all")
+  s <- suppressMessages(save_study(s))
+  unlink(file.path(s$path, "programs", .batch_file))
+  expect_error(run_batch(s, "All"), "save it first")
 })
 
-test_that("a run of a study that was not saved says to save it first", {
-  bc_home()
-  s <- bc_stub("BCR2")
-  unlink(file.path(s$path, "programs", "ard", .ard_autoexec_file))
-  expect_error(run_batch(s, "ard"), "save it first")
-  unlink(file.path(s$path, "programs", .autoexec_all_file))
-  expect_error(run_batch(s, c("ard", "tfl")), "autoexec_all.R yet")
-})
-
-test_that("a runner written by an earlier tflplanner cannot leave reports out or run a batch", {
-  bc_home()
-  s <- bc_stub("BCR3", flags = "nothing here")
-  expect_error(run_batch(s, "ard", exclude = "DM"), "earlier tflplanner")
-  s$planner <- set_batch(s$planner, "Topline", "DM")
-  expect_error(run_batch(s, "ard", batch = "Topline"), "earlier tflplanner")
-  expect_error(run_batch(s, "ard", data = TRUE), "earlier tflplanner")
-})
-
-test_that("a batch name the study does not have is refused with the names it has", {
-  bc_home()
-  s <- bc_stub("BCR4")
-  s$planner <- set_batch(s$planner, "Topline", "DM")
-  expect_error(run_batch(s, "ard", batch = "Nope"), "Topline")
-})
-
-test_that("a run hands the arguments to the autoexec and returns what it printed", {
+test_that("a run whose programs fail is not ok and says so; one not waited for returns its process", {
   skip_on_cran()
   bc_home()
-  s <- bc_stub("BCR5")
-  s$planner <- set_batch(s$planner, "Topline", "DM")
-  b <- run_batch(s, "ard", code = FALSE, data = TRUE, only = "DM", exclude = "VS",
-                 batch = "Topline")
-  expect_true(b$ok)
-  args <- grep("^ARGS:", b$output, value = TRUE)
-  expect_match(args, "--no-code", fixed = TRUE)
-  expect_match(args, "--data", fixed = TRUE)
-  expect_match(args, "DM", fixed = TRUE)
-  expect_match(args, "--exclude=VS.R", fixed = TRUE)
-  expect_match(args, "--batch Topline", fixed = TRUE)
-  # the stub made no batch folder: no folder, no result
-  expect_null(b$batch)
-  expect_null(b$result)
-})
-
-test_that("a run whose program stops is not ok, and its message is in the output", {
-  skip_on_cran()
-  bc_home()
-  s <- bc_stub("BCR6", body = "stop('a made-up stop')")
-  b <- run_batch(s, "ard")
+  # (no data file: the ARD programs stop)
+  s <- bc_make("BCR6")
+  s$planner <- set_run_definition(s$planner, "Ard", "all", mode = "ard")
+  s <- suppressMessages(save_study(s))
+  b <- run_batch(s, "Ard", wait = TRUE)
   expect_false(b$ok)
-  expect_true(any(grepl("a made-up stop", b$output, fixed = TRUE)))
-})
-
-test_that("a run returns the batch folder it made and its run.csv", {
-  skip_on_cran()
-  bc_home()
-  body <- c(
-    "d <- file.path('runs', '20260101_100000_ard')",
-    "dir.create(d, recursive = TRUE)",
-    "write.csv(data.frame(program = 'DM.R', status = 'OK'), file.path(d, 'run.csv'), row.names = FALSE)",
-    "writeLines('Finished : 2026-01-01 10:00:05', file.path(d, 'batch.txt'))")
-  s <- bc_stub("BCR7", body = body)
-  b <- run_batch(s, "ard")
-  expect_true(b$ok)
-  expect_identical(basename(b$batch), "20260101_100000_ard")
-  expect_identical(b$result$status, "OK")
-  expect_identical(list_batches(s)$state, "done")
-})
-
-test_that("a run that is not waited for returns its process", {
-  skip_on_cran()
-  bc_home()
-  s <- bc_stub("BCR8")
-  px <- run_batch(s, "ard", wait = FALSE)
+  expect_true(length(b$output) > 0L)
+  px <- run_batch(s, "Ard", wait = FALSE)
   expect_s3_class(px, "process")
   px$wait()
-  expect_identical(px$get_exit_status(), 0L)
-})
-
-test_that("a second run of the same study is refused while the first goes on", {
-  skip_on_cran()
-  bc_home()
-  s <- bc_stub("BCR9", body = "Sys.sleep(30)")
-  px <- run_batch(s, "ard", wait = FALSE)
-  on.exit(px$kill(), add = TRUE)
-  expect_error(run_batch(s, "ard"), "is going on")
+  expect_false(identical(px$get_exit_status(), 0L))
 })

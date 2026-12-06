@@ -162,10 +162,9 @@ reference:
   - title: Programs and runs
     contents:
       - program_code
-      - autoexec_code
       - batch_code
       - run_study
       - run_batch
       - batch_data_plan
       - compare_batches
-      - batch_sets
+      - run_definitions

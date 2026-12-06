@@ -13,7 +13,7 @@ test_that("SAMPLE-01's T-14-1-1: the header's N are BIGN's, and BIGN is not a ta
   local_home()
   suppressMessages(sample_study_copy())
   o <- open_study("SAMPLE-01")
-  b <- suppressMessages(run_batch(o, c("ard", "tfl"), only = "T-14-1-1"))
+  b <- suppressMessages(run_def(o, "BigN", "T-14-1-1"))
   bt <- file.path(b$batch, "batch.txt")
   expect_true(isTRUE(b$ok), info = if (file.exists(bt)) paste(readLines(bt), collapse = "\n"))
   # BIGN's numbers, as the ARD program made them
