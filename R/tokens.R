@@ -28,6 +28,19 @@ study_token <- function(x, name) {
   font_lang = c("rtf_document", "font_lang", "slots"),
   font_size_half_points = c("rtf_style", "font_size_half_points", "half"))
 
+# The font is said in two places, and the study's setup takes `rtf_style:
+# font` over `rtf_document: font_table` (tflspec's .report_setup_lines():
+# the look option wins; the old defaults.yml `options:` move to it): the
+# field is the one the setup uses -- `rtf_style: font` when the study's
+# page says it, else `font_table`.  An edit goes to that same place.
+.study_page_args_of <- function(x, col, sp = .pgs_spec(x)) {
+  a <- .study_page_args[[col]]
+  if (is.null(a) || !identical(col, "font") || is.null(sp)) return(a)
+  sf <- tryCatch(.pgs_find(.pgs_layers(sp, NA_character_), c("rtf_style", "font")),
+                 error = function(e) NULL)
+  if (!is.null(sf) && !is.null(sf$value) && !isTRUE(sf$unset)) c("rtf_style", "font", "slots") else a
+}
+
 # One of them as the page sheet's column says it (the size in half-points).
 # NA: none (rtfreporter's own, Courier 9 pt), or a planner with no spec to
 # read it from.
@@ -36,6 +49,7 @@ study_page_value <- function(x, col) {
   if (is.null(a)) return(NA_character_)
   sp <- .pgs_spec(x)
   if (is.null(sp)) return(NA_character_)
+  a <- .study_page_args_of(x, col, sp)
   v <- tryCatch(.pgs_find(.pgs_layers(sp, NA_character_), a[1:2])$value, error = function(e) NULL)
   if (is.null(v) || .pgs_unset(v)) return(NA_character_)
   s <- if (identical(a[[3L]], "half")) as.character(v)[1L] else .pgs_show(v, a[[3L]])
@@ -49,6 +63,7 @@ set_study_page_value <- function(x, col, value) {
   if (is.null(a)) {
     stop("The study's page has no ", col, " of its own here: set it in the Page tab.", call. = FALSE)
   }
+  a <- .study_page_args_of(x, col)
   v <- if (length(value) != 1L || is.na(value) || !nzchar(trimws(value))) NULL else
     if (identical(a[[3L]], "half")) {
       n <- suppressWarnings(as.integer(trimws(value)))

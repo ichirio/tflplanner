@@ -1162,8 +1162,11 @@
       # (a template with no page arguments: no card, the step is the page's)
       if (none && part == "page") return(NULL)
       # (a step the template puts nothing in: no card, the step starts
-      # empty and the report's function cards define it)
-      if (none && identical(.tpl_step_has_items(p$spec$outputs[[id]], study, part), FALSE)) {
+      # empty and the report's function cards define it -- unless a
+      # template item of the step was left out by its `when:`: the card
+      # stays, to say which and why, plan 18.2)
+      if (none && .tpl_step_card_gone(.tpl_step_has_items(p$spec$outputs[[id]], study, part),
+                                      .tpl_conditions(p, id, part))) {
         return(NULL)
       }
       return(bslib::card(

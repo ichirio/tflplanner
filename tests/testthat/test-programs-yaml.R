@@ -99,3 +99,22 @@ test_that("a view with edits not yet in the spec is written from the spec the br
   q <- .spec_sync(p, p$spec$meta)
   expect_identical(code, program_code(q, id))
 })
+
+test_that("a report's token given as '' keeps its program when another report's edit bridges the study (Codex H1, spec-v3 review)", {
+  skip_on_cran()
+  s <- yaml_sample()
+  # T-14-2-1 gives CUTOFF as '' and prints it in its footer
+  f <- file.path(s$path, "spec", "outputs", "T-14-2-1.yml")
+  o <- tflspec::tfl_read_output(f)
+  o$tokens <- list(CUTOFF = "")
+  o$page$footer <- list(`1` = list(left = "Cut-off {CUTOFF}"))
+  tflspec::tfl_write_output(o, f)
+  p <- open_study(basename(s$path))$planner
+  expect_false(any(grepl("has no value", program_code(p, "T-14-2-1"), fixed = TRUE)))
+  # an unsaved edit on T-14-1-1: the whole study is bridged through the sheets
+  p <- set_sheet_rows(p, "footnotes", "T-14-1-1", data.frame(line = "1", left = "An edited footnote."))
+  expect_false(is.null(attr(.code_spec(p), "bridged")))
+  code <- program_code(p, "T-14-2-1")
+  expect_false(any(grepl("has no value", code, fixed = TRUE)))
+  expect_false(any(grepl("does not hold", code, fixed = TRUE)))
+})
