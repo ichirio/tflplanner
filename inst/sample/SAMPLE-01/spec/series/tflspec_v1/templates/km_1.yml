@@ -245,28 +245,43 @@ data:
 content:
   - ggsurvfit: {x: fit, type: "{y_type}", linewidth: !series line_width, linetype_aes: "{use_linetypes}"}
   - add_confidence_interval: {type: ribbon, alpha: 0.2}
+    id: band
     when: {conf_band: pointwise}
   - add_censor_mark: {shape: !series censor_shape, size: !series censor_size, stroke: 0.6}
+    id: censor
     when: "{censor_mark}"
   - add_quantile: {y_value: 0.5, linetype: dashed, colour: grey50, linewidth: 0.3}
+    id: median
     when: "{median_line}"
   - scale_colour_tfl: "{palette_item}"
+    id: palette_colour
   - scale_fill_tfl: "{palette_item}"
+    id: palette_fill
   - scale_colour_manual: "{colour_item}"
+    id: colour
   - scale_fill_manual: "{colour_item}"
+    id: fill
   - scale_linetype_manual: "{linetype_item}"
+    id: linetype
   - scale_x_continuous: {breaks: "{x_breaks}"}
+    id: x_scale
   - scale_y_continuous: {breaks: !r 'seq(0, 1, by = 0.2)'}
+    id: y_scale
   - coord_cartesian: {ylim: [0, 1]}
+    id: coord
   - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", fill: "{legend_title}"}
+    id: labels
   - theme_tfl: {}
+    id: theme_tfl
   - theme:
       legend.position: "{legend_position}"
       legend.position.inside: "{legend_xy}"
       legend.justification: "{legend_just}"
       legend.background: "{legend_box}"
       legend.title: "{legend_title_element}"
+    id: legend
   - add_risktable: {risktable_stats: "{risktable_stats}", stats_label: "{risktable_labels}", times: "{x_breaks}", size: !series risk_text_size}
+    id: risktable
     when: "{risktable}"
 page:
   titles: ~

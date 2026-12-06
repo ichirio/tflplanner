@@ -242,3 +242,49 @@ test_that("the sample's files take only the keys tflspec's list has, its reports
     expect_false(is.unsorted(match(k, order_of)), info = basename(f))
   }
 })
+
+test_that("the sample's series copy is tflspec's installed series plus the sample's own edits only", {
+  skip_on_cran()
+  home <- withr_tempdir()
+  old <- options(tflplanner.home = home)
+  on.exit(options(old), add = TRUE)
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
+  s <- suppressMessages(create_sample_study(run = FALSE))
+  st <- tfl_template_status(s$path)
+  st <- st[st$series == "tflspec_v1", ]
+  # the series.yml and every template of the installed series, each with its source
+  src <- system.file("series", "tflspec_v1", package = "tflspec")
+  inst_tpl <- sub("[.]yml$", "", list.files(file.path(src, "templates"), "[.]yml$"))
+  expect_setequal(st$template[!is.na(st$template)], inst_tpl)
+  expect_false(anyNA(st$from))
+  # unedited: the source's own; edited: only the sample's listed edits
+  expect_setequal(st$template[st$status != "same"], .sample_series_edits[.sample_series_edits %in% inst_tpl])
+  expect_true(all(st$status[!is.na(st$template) & !st$template %in% .sample_series_edits] == "same"))
+  expect_identical(st$status[is.na(st$template)], "same")
+  # the sample's own style, in no installed series
+  expect_false("compact" %in% inst_tpl)
+  expect_true(file.exists(file.path(.series_copy_root(s$path), "tflspec_v1", "templates", "compact.yml")))
+  # an edit keeps the definition it edits: the same name and `extends:`
+  for (nm in intersect(.sample_series_edits, inst_tpl)) {
+    head_of <- function(f) grep("^(name|extends):", readLines(f, encoding = "UTF-8"), value = TRUE)
+    expect_identical(
+      head_of(file.path(.series_copy_root(s$path), "tflspec_v1", "templates", paste0(nm, ".yml"))),
+      head_of(file.path(src, "templates", paste0(nm, ".yml"))), label = nm)
+  }
+})
+
+test_that("the series copy in the sample's folder is tflspec's installed series but for the sample's edits", {
+  src <- system.file("series", "tflspec_v1", package = "tflspec")
+  baked <- system.file("sample", "SAMPLE-01", "spec", "series", "tflspec_v1", package = "tflplanner")
+  skip_if(!nzchar(src) || !nzchar(baked))
+  same <- function(a, b) identical(unname(tools::md5sum(a)), unname(tools::md5sum(b)))
+  expect_true(same(file.path(src, "series.yml"), file.path(baked, "series.yml")))
+  inst_tpl <- list.files(file.path(src, "templates"), "[.]yml$")
+  baked_tpl <- list.files(file.path(baked, "templates"), "[.]yml$")
+  edits <- paste0(.sample_series_edits, ".yml")
+  # every installed template is there, and the only one besides is the sample's own
+  expect_setequal(baked_tpl, union(inst_tpl, edits))
+  for (f in setdiff(inst_tpl, edits)) {
+    expect_true(same(file.path(src, "templates", f), file.path(baked, "templates", f)), label = f)
+  }
+})

@@ -13,7 +13,8 @@
 # plan_paginate_rows.  Its derive: names (not arguments) are worked out from
 # the arguments when the template is resolved; plan_total and plan_empty are
 # left out when their derived arguments are nothing (total off, empty_text
-# empty).
+# empty).  Each card after table_plan has an `id:` (sort, count_cells, total,
+# header, empty, paginate); a template that extends this replaces one by it.
 name: tflspec_hierarchy
 label: Records by hierarchy
 extends: standard_table
@@ -298,12 +299,18 @@ content:
   - normalize_ard: {hierarchy: "{hierarchy}", overall: "{any_row_label}"}
   - table_plan: {cols: "{by}", rows: "{hierarchy_rows}", label: {label: "{hierarchy_label}"}}
   - plan_sort: {keys: "{hierarchy_sort}"}
+    id: sort
   - plan_cells: {categorical: "{count_cell}"}
+    id: count_cells
   - plan_total: {position: last}
+    id: total
     when: "{total}"
   - plan_col_header: {header: "{hierarchy_header}", values: "{col_header_values}"}
+    id: header
   - plan_empty: "{hierarchy_empty}"
+    id: empty
   - plan_paginate_rows: {max_rows: "{max_rows}", split: group_force}
+    id: paginate
 page:
   titles: ~
   footnotes: ~

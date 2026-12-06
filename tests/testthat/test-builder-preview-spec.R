@@ -76,3 +76,39 @@ test_that(".header_asks_n() reads the column header of the study's copy of its s
   r$spec <- NULL
   expect_false(.header_asks_n(r, "T1"))
 })
+
+test_that("the page sample's lines are the study's copy of its series' (not the sheets), landscape by default (#964)", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(new_study("PV3", planner = pv_table_planner("T1")))
+  f <- file.path(.series_copy_root(s$path), test_series, "templates", "standard.yml")
+  x <- readLines(f, encoding = "UTF-8")
+  expect_true(any(grepl("{COMPANY}", x, fixed = TRUE)))
+  x <- sub("{left: \"{COMPANY}\", right: \"{STATUS}\"}",
+           "{left: \"Series header ZZ\", right: \"Series right ZZ\"}", x, fixed = TRUE)
+  writeLines(x, f, useBytes = TRUE)
+  h <- as.character(.page_sample_html(s$planner, "T1", "PV3", htmltools::div("BODY")))
+  expect_match(h, "Series header ZZ", fixed = TRUE)
+  expect_match(h, "Series right ZZ", fixed = TRUE)
+  # the series' footer line, the program's name filled
+  expect_match(h, "rp-page-line foot", fixed = TRUE)
+  # the series says no orientation: rtfreporter's default, landscape
+  expect_false(any(grepl("orientation", x)))
+  expect_match(h, "class=\"rp-page rp-landscape\"", fixed = TRUE)
+  expect_false(grepl("rp-portrait\"", h))
+  # a page that writes portrait is portrait, and has a definite width
+  writeLines(sub("page:", "page:\n  rtf_page: {orientation: portrait}", x, fixed = TRUE), f, useBytes = TRUE)
+  h <- as.character(.page_sample_html(s$planner, "T1", "PV3", htmltools::div("BODY")))
+  expect_match(h, "class=\"rp-page rp-portrait\"", fixed = TRUE)
+  expect_match(h, ".rp-page.rp-landscape { width: ", fixed = TRUE)
+  expect_false(grepl("max-content", h, fixed = TRUE))
+})
+
+test_that("a view with no spec: the page sample is landscape unless the sheets say portrait", {
+  p <- add_output(new_planner(), "T1")
+  h <- as.character(.page_sample_html(p, "T1", "S-01", htmltools::div("BODY")))
+  expect_match(h, "rp-page rp-landscape", fixed = TRUE)
+  expect_true(.preview_landscape(p, "T1"))
+  p <- set_sheet_rows(p, "page", "T1", data.frame(orientation = "portrait"))
+  expect_false(.preview_landscape(p, "T1"))
+})

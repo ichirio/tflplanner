@@ -404,3 +404,25 @@ test_that("a table field's column choices are the template's data's, not every d
   expect_true("AGE" %in% ch)
   expect_false("AEDECOD" %in% ch)
 })
+
+test_that("a study's own style (compact) is read from its copy of the series: no template, never the default", {
+  skip_on_cran()
+  local_home()
+  p <- add_output(new_planner(), "T1", type = "table")
+  s <- suppressMessages(new_study("TPL1", planner = p))
+  root <- file.path(.series_copy_root(s$path), "tflspec_v1", "templates")
+  # (named to sort first: the old default choice of a table)
+  writeLines(c("name: aaa_compact", "label: Compact table", "extends: standard_table",
+               "page:", "  rtf_page: {margin_top_in: 0.5}"),
+             file.path(root, "aaa_compact.yml"))
+  fl <- file.path(root, "aaa_compact.yml")
+  # read from the installed series, it is no definition at all: not a style
+  expect_false(isTRUE(.tpl_series_head("tflspec_v1/aaa_compact", fl)$style))
+  expect_true(isTRUE(.tpl_series_head("tflspec_v1/aaa_compact", fl, s$path)$style))
+  x <- .tpl_list("table", s$path)
+  expect_false("tflspec_v1/aaa_compact" %in% x$name)
+  expect_false(any(c("tflspec_v1/standard", "tflspec_v1/standard_table") %in% x$name))
+  expect_true("tflspec_v1/tflspec_summary" %in% x$name)
+  # (the default choice, the first of the list, is a template)
+  expect_false(grepl("compact|standard|small", x$name[1L]))
+})

@@ -251,12 +251,17 @@ analysis:
 content:
   - table_plan: {cols: "{by}", rows: {group: variable}}
   - plan_labels: "{labels}"
+    id: labels
   - plan_nest: "{nest}"
+    id: nest
   - plan_cells:
       continuous: "{cells}"
       categorical: "{count_cell}"
+    id: count_cells
   - plan_col_header: {header: "{col_header}", values: "{col_header_values}"}
+    id: header
   - plan_paginate_rows: {max_rows: "{max_rows}", split: group_safe}
+    id: paginate
 page:
   titles: ~
   footnotes: ~
