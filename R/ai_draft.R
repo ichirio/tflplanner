@@ -517,12 +517,13 @@
   .ai_prepare(path, toc, adam, args, dry_run = FALSE, shells = .ai_keep_shells(path, shells))
 }
 
-# A new study made from the TOC and the ADaM folder, in this order:
-# tfl_ai_prepare() writes study.yml, spec/data.yml, spec/defaults.yml and
-# the requests (create_study() first would leave no data.yml: its
-# study.yml would stop tfl_ai_study_init()), then the study's copy of its
-# `series` (canon 11-24: chosen when the study is made), then
-# register_study().  Gives list(study, prepared).
+# A new study made from the TOC and the ADaM folder, in this order: the
+# study's copy of its `series` (canon 11-24: chosen when the study is made),
+# first, so that the requests and the agent's files describe that series
+# (its page, its cells), not tflspec's own; then tfl_ai_prepare() writes
+# study.yml, spec/data.yml, spec/defaults.yml and the requests
+# (create_study() first would leave no data.yml: its study.yml would stop
+# tfl_ai_study_init()); then register_study().  Gives list(study, prepared).
 .ai_new_study <- function(id, toc, toc_name, adam, args = list(), title = NULL,
                           root = studies_root(), home = tflplanner_home(), shells = list(),
                           series) {
@@ -536,10 +537,9 @@
   before <- if (dir.exists(dir)) list.files(dir, all.files = TRUE, no.. = TRUE) else NULL
   p <- tryCatch({
     toc <- .ai_keep_toc(dir, toc, toc_name)
-    out <- .ai_prepare(dir, toc, adam, args, dry_run = FALSE, study_id = id, title = title,
-                       shells = .ai_keep_shells(dir, shells))
     .study_series_copy(dir, series)
-    out
+    .ai_prepare(dir, toc, adam, args, dry_run = FALSE, study_id = id, title = title,
+                shells = .ai_keep_shells(dir, shells))
   }, error = function(e) {
     # nothing half made is left behind -- but what was there stays
     if (is.null(before)) {

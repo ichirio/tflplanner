@@ -393,6 +393,30 @@ test_that("a new study: written by tfl_ai_prepare(), then registered; its ID che
   expect_false(dir.exists(file.path(studies_root(), "NEW-2")))
 })
 
+test_that("a new study's requests describe the series chosen, copied before they are written", {
+  local_home()
+  # a company series: tflspec_v1 under another name, its page without the title line
+  src <- file.path(tempfile("series-"), "acme_v1")
+  dir.create(dirname(src))
+  file.copy(tflspec::tfl_series_dir("tflspec_v1"), dirname(src), recursive = TRUE)
+  file.rename(file.path(dirname(src), "tflspec_v1"), src)
+  y <- readLines(file.path(src, "series.yml"), encoding = "UTF-8")
+  writeLines(sub("^name: tflspec_v1$", "name: acme_v1", y), file.path(src, "series.yml"), useBytes = TRUE)
+  withr::local_options(tflspec.series_dir = dirname(src))
+  .arg_defs_reset()
+  withr::defer(.arg_defs_reset())
+  up <- file.path(tempdir(), "0s.xlsx")
+  file.copy(ai_toc, up, overwrite = TRUE)
+  out <- .ai_new_study("SER-1", up, "onco_toc_shell.xlsx", ai_adam,
+                       list(size = 3L, datasets = c("ADSL", "ADAE")), series = "acme_v1")
+  d <- out$study$path
+  expect_true(file.exists(file.path(d, "spec", "series", "acme_v1", "series.yml")))
+  expect_false(dir.exists(file.path(d, "spec", "series", "tflspec_v1")))
+  ai <- unlist(lapply(list.files(file.path(d, "ai"), "[.]md$", full.names = TRUE, recursive = TRUE),
+                      readLines, encoding = "UTF-8", warn = FALSE))
+  expect_true(any(grepl("acme_v1/standard_table", ai, fixed = TRUE)))
+})
+
 test_that("the requests written into a study open: its study.yml and spec kept", {
   local_home()
   path <- ai_study()
