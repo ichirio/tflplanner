@@ -190,6 +190,7 @@
   stub_name = "Row-title column name",
   stub_before = "Row-title column before the row keys",
   widths = "Column widths",
+  type = "Listing type",
   max_rows = "Rows per page",
   blanks = "Blank rows",
   blanks_first = "Blank row before the first block",

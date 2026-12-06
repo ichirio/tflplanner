@@ -147,6 +147,8 @@
 "How the listing is divided","分け方"
 "Page heading","ページの見出し"
 "Variables that divide the listing","Listing を分ける変数"
+"Listing type","リストの形式"
+"How a record is laid out (plan_listing's type) - multiline, a column's values stacked in its cell, the columns kept to the page; wide, one line a record, the columns across the page.","1 レコードの並べ方（plan_listing の type）。multiline: 列の値をそのセルの中で縦に重ね、列はページの幅に収める。wide: 1 レコードを 1 行にし、列をページの横に並べる。"
 "the variables that divide the listing (`by_break`); the records are ordered by them first, then by `sort`","Listing を分ける変数（`by_break`）。レコードはまずこの変数で並べ、そのあと `sort` で並べます"
 "with ""page"": the page's name, the last title line ({value} is its value; {VARIABLE} for each of several `by` variables); left out, a variable the listing does not print names its page, ""VARIABLE: value""","""page"" のとき: ページの名前（最後のタイトル行）。{value} がその値で、`by` の変数が複数なら変数ごとに {VARIABLE} と書きます。省略すると、Listing に出さない変数のページには ""VARIABLE: value"" の名前が付きます"
 "Text for a blank value","空欄のときの表示"
