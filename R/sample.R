@@ -64,6 +64,8 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
   }
   .make_dir(path)
   for (f in list.files(src, recursive = TRUE, all.files = TRUE)) {
+    # (the series is copied from tflspec below, not baked in)
+    if (startsWith(f, "spec/series/")) next
     to <- if (identical(f, paste0(.sample_id, ".Rproj"))) {
       paste0(study_id, ".Rproj")
     } else f
@@ -84,8 +86,11 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
   for (k in names(given)) if (!is.null(given[[k]])) meta[[k]] <- given[[k]]
   meta$created <- format(Sys.Date())
   .write_meta(meta, path)
-  # (its template reports read the study's copies: the templates they
-  # use, copied in from tflspec)
+  # (its template reports read the study's copies: the series copied in
+  # from the installed tflspec, as create_study does, and then the sample's
+  # own edits of it: .sample_series_edits)
+  invisible(tfl_copy_templates(path, series = .sample_series))
+  .sample_apply_series_edits(path)
   invisible(tfl_copy_templates(path))
   s <- register_study(path, home)
   s <- .sample_study_words(s)
@@ -106,6 +111,31 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
   }
   message("The sample study: ", path)
   invisible(s)
+}
+
+# The series the sample study uses, and the sample's own edits of its copy.
+# inst/sample/SAMPLE-01/spec/series/ holds a series copy so the folder reads
+# on its own (tests); a new sample study does not take it: it copies the
+# series from the installed tflspec (create_study's way, so the copy-status
+# table shows each file's source and "same as the source"), then lays over
+# it the files below, the sample's own edits: the header and footer lines
+# of `standard` (the sample's company and text), `standard_table`'s cells,
+# column header and widths, and `compact`, a style of the study's own (in
+# no installed series).  A test fails when the rest of the folder's copy
+# differs from the installed series.
+.sample_series <- "tflspec_v1"
+.sample_series_edits <- c("standard", "standard_table", "compact")
+.sample_apply_series_edits <- function(path) {
+  src <- system.file("sample", .sample_id, "spec", "series", .sample_series, "templates",
+                     package = "tflplanner")
+  to <- file.path(.series_copy_root(path), .sample_series, "templates")
+  for (nm in .sample_series_edits) {
+    ok <- file.copy(file.path(src, paste0(nm, ".yml")), file.path(to, paste0(nm, ".yml")),
+                    overwrite = TRUE)
+    if (!isTRUE(ok)) stop("The sample's edit of ", nm, ".yml could not be laid over its series copy.",
+                          call. = FALSE)
+  }
+  invisible(TRUE)
 }
 
 # The packages the sample's ARD programs need beyond tflplanner's own:

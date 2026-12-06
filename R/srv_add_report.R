@@ -256,8 +256,10 @@
   }
   tpl_modal_ui <- function() {
     shiny::tagList(lapply(report_types(), function(kind) {
-      tp <- .tpl_list(kind, shiny::isolate(rv$study$path))
-      ser <- .tpl_series_templates()
+      sdir <- shiny::isolate(rv$study$path)
+      tp <- .tpl_list(kind, sdir)
+      ser <- if (is.null(sdir)) .tpl_series_templates() else
+        .tpl_series_templates(.tpl_copied_lister(sdir), study_dir = sdir)
       shiny::conditionalPanel(
         sprintf("input.modal_type == '%s'", kind),
         if (!nrow(tp)) {

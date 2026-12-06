@@ -44,7 +44,8 @@
   x <- if (is.null(x) || !nrow(x)) data.frame(name = character(), kind = character()) else
     x[, c("name", "kind"), drop = FALSE]
   # (the series' templates first: "<series>/<template>")
-  s <- if (is.null(dir)) .tpl_series_templates() else .tpl_series_templates(.tpl_copied_lister(dir))
+  s <- if (is.null(dir)) .tpl_series_templates() else
+    .tpl_series_templates(.tpl_copied_lister(dir), study_dir = dir)
   x <- rbind(s[, c("name", "kind"), drop = FALSE], x)
   x <- x[x$kind %in% kind, , drop = FALSE]
   rownames(x) <- NULL
@@ -57,7 +58,7 @@
 # small_table ...: the look a template extends, PR-3a) is no template and
 # is left out, as tflspec's own list leaves it out.  None for a tflspec
 # with no series.
-.tpl_series_templates <- function(lister = .tpl_series_lister()) {
+.tpl_series_templates <- function(lister = .tpl_series_lister(), study_dir = NULL) {
   none <- data.frame(name = character(), kind = character(), label = character())
   s <- if (is.function(lister)) tryCatch(lister(), error = function(e) NULL)
   if (!is.data.frame(s) || !nrow(s)) return(none)
@@ -68,7 +69,7 @@
     if (!length(files)) return(NULL)
     rows <- lapply(files, function(fl) {
       nm <- paste0(s$name[[i]], "/", sub("\\.yml$", "", basename(fl)))
-      h <- .tpl_series_head(nm, fl)
+      h <- .tpl_series_head(nm, fl, study_dir)
       if (isTRUE(h$style)) return(NULL)
       data.frame(name = nm, kind = h$kind, label = h$label)
     })
@@ -84,15 +85,18 @@
 # take (tflspec's kinds table, else a table), a style when the definition
 # holds a style's keys only.  Kept by the file's time: the lists ask often.
 # A tflspec without the chain reader, or a file it cannot read: the file's
-# own lines (a `figure:` a figure, else a table), no style.
-.tpl_series_head <- function(name, file) {
-  key <- paste(name, file, as.numeric(file.mtime(file)))
+# own lines (a `figure:` a figure, else a table), no style.  `study_dir`: a
+# template of the study's copy of its series (a style of the study's own,
+# `compact`, is in no installed series) is read from the copy, as tflspec
+# reads a study's templates; NULL reads the installed series.
+.tpl_series_head <- function(name, file, study_dir = NULL) {
+  key <- paste(name, file, as.numeric(file.mtime(file)), study_dir %||% "")
   hit <- .tpl_head_cache[[key]]
   if (!is.null(hit)) return(hit)
   ns <- asNamespace("tflspec")
   rd <- get0(".tpl_def", envir = ns, mode = "function")
   kd <- get0(".tpl_kind_of", envir = ns, mode = "function")
-  y <- if (is.function(rd) && is.function(kd)) tryCatch(rd(name, NULL), error = function(e) NULL)
+  y <- if (is.function(rd) && is.function(kd)) tryCatch(rd(name, study_dir), error = function(e) NULL)
   if (is.list(y)) {
     lab <- y[["label"]]
     h <- list(kind = kd(y), style = identical(attr(y, "style"), sub("^.*/", "", name)),

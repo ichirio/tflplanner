@@ -259,8 +259,20 @@ header_token_labels <- function(choices, tokens = NULL) {
     s <- gsub("{output_id}", output_id, s, fixed = TRUE)
     s
   }
+  # the page as it is resolved: the report's own lines over its template
+  # chain's, the study's copy of its series (a study's look is there since
+  # tflspec#1078, not in the sheets); the sheets for a view with no spec
+  sp <- .pgs_spec(x)
+  resolved <- !is.null(sp) && !is.null(sp$outputs[[output_id]])
+  band_lines <- function(sheet) {
+    if (!resolved) return(.page_lines(x, sheet, output_id))
+    d <- .pgs_lines(sp, output_id, sheet)
+    d <- d[!d$omitted, c("line", "left", "center", "right"), drop = FALSE]
+    rownames(d) <- NULL
+    d
+  }
   block <- function(sheet, cls) {
-    d <- .page_lines(x, sheet, output_id)
+    d <- band_lines(sheet)
     for (k in .toc_cells) if (!k %in% names(d)) d[[k]] <- rep(NA_character_, nrow(d))
     d <- d[!vapply(seq_len(nrow(d)), function(i)
       empty(unlist(d[i, .toc_cells])), NA), , drop = FALSE]
@@ -273,15 +285,16 @@ header_token_labels <- function(choices, tokens = NULL) {
   }
   land <- .preview_landscape(x, output_id)
   htmltools::div(
-    class = paste("rp-page", if (land) "rp-landscape"),
+    class = paste("rp-page", if (land) "rp-landscape" else "rp-portrait"),
     htmltools::tags$style(htmltools::HTML("
       .rp-page { border: 1px solid #ccc; padding: .6rem .8rem; font-size: .7rem;
                  font-family: 'Courier New', monospace; background: #fff; }
       .rp-page-wrap { overflow-x: auto; max-width: 100%; }
-      .rp-page-wrap .rp-page { width: max-content; min-width: 100%; }
+      .rp-page-wrap .rp-page { box-sizing: border-box; }
       .rp-page-wrap .rp-page-body { overflow-x: visible; }
       .rp-page-full .rp-page { zoom: 1 !important; }
-      .rp-page.rp-landscape { min-width: 60rem; }
+      .rp-page.rp-landscape { width: 60rem; }
+      .rp-page.rp-portrait { width: 46rem; }
       .rp-page-line { display: grid; grid-template-columns: 1fr auto 1fr; gap: .5rem; }
       .rp-page-line .c { text-align: center; } .rp-page-line .r { text-align: right; }
       .rp-page-body { margin: .5rem 0; overflow-x: auto; }
@@ -296,7 +309,8 @@ header_token_labels <- function(choices, tokens = NULL) {
 # Is the report's page landscape?  With a spec, its page resolved (its own,
 # its template chain's, the study's copy of its series: no study row of the
 # page sheet since tflspec#1078, #964); with none, or a page that says no
-# orientation there, the page sheet's rows
+# orientation there, the page sheet's rows.  A page that writes no
+# orientation anywhere is rtfreporter's default, landscape
 .preview_landscape <- function(x, output_id) {
   sp <- tryCatch(.code_spec(x), error = function(e) NULL)
   o <- sp$outputs[[output_id]]
@@ -308,7 +322,9 @@ header_token_labels <- function(choices, tokens = NULL) {
     }
   }
   pg <- rbind(sheet_rows(x, "page", output_id), inherited_rows(x, "page", output_id))
-  any(tolower(pg$orientation) %in% "landscape")
+  ori <- tolower(trimws(pg$orientation))
+  ori <- ori[!is.na(ori) & nzchar(ori)]
+  !length(ori) || any(ori == "landscape")
 }
 
 # The longest line of each column over the pages shown (its cells and its

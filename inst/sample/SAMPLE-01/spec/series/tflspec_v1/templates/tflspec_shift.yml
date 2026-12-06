@@ -29,7 +29,8 @@
 # column and their corner when asked for: the calls of one item), a page a
 # parameter (plan_paginate_group), BIGN's N in the group headings.  Its
 # content, in order: table_plan, plan_labels, plan_cells, plan_total,
-# plan_col_header, plan_paginate_group.  Its derive:
+# plan_col_header, plan_paginate_group (each after table_plan has an `id:`:
+# labels, count_cells, total, header, paginate).  Its derive:
 # names (not arguments) are worked out from the arguments when the
 # template is resolved; a call or a step whose derived value is nothing is
 # left out.
@@ -336,10 +337,15 @@ analysis:
 content:
   - table_plan: {cols: ["{by}", "{post}"], rows: {param: "{param_var}"}}
   - plan_labels: "{value_labels}"
+    id: labels
   - plan_cells: {categorical: "{count_cell}"}
+    id: count_cells
   - plan_total: "{shift_total}"
+    id: total
   - plan_col_header: {header: "{shift_header}", values: "{col_header_values}"}
+    id: header
   - plan_paginate_group: {col: param, keep: false, heading: "{page_heading}", heading_at: title}
+    id: paginate
 page:
   titles: ~
   footnotes: ~
