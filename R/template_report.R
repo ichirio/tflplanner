@@ -1455,6 +1455,14 @@
 # starts empty and the report's function cards define it (canon 12-06,
 # spec 07-cards 7-1-19).  NA: it cannot be told (the report does not
 # resolve yet); the card stays.
+# A step with no params of its own has no template card when the template
+# puts no items in it (`has_items` FALSE, .tpl_step_has_items()) and none of
+# its template items was left out by a `when:` (`conditions`,
+# .tpl_conditions(): NULL when none) -- such an item is said on the card
+.tpl_step_card_gone <- function(has_items, conditions) {
+  identical(has_items, FALSE) && is.null(conditions)
+}
+
 .tpl_step_has_items <- function(output, study, part) {
   if (!is.list(output)) return(NA)
   output$content <- list()

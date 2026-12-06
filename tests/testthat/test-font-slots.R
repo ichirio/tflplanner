@@ -47,3 +47,23 @@ test_that("a new study made in the Japanese app keeps Courier New only", {
   expect_true(is.na(study_page_value(s$planner, "font")))
   expect_true(is.na(study_page_value(s$planner, "font_lang")))
 })
+
+test_that("the study tab's font is the one study_setup.R uses: rtf_style's when the style says it (Codex M3, spec-v3 review)", {
+  local_home()
+  s <- new_study("NEW-RS")
+  # (the old defaults.yml `options: rtfreporter.font` moved as tflspec says,
+  # to the series style's `page: rtf_style:`)
+  f <- file.path(s$path, "spec", "series", "tflspec_v1", "templates", "standard.yml")
+  x <- readLines(f, warn = FALSE)
+  i <- grep("^page:", x)
+  writeLines(append(x, "  rtf_style: {font: Arial}", after = i), f)
+  s <- open_study("NEW-RS")
+  expect_identical(study_page_value(s$planner, "font"), "Arial")
+  s$planner <- set_study_page_value(s$planner, "font", "Times New Roman")
+  expect_identical(study_page_value(s$planner, "font"), "Times New Roman")
+  s <- save_study(s)
+  set <- readLines(file.path(s$path, .study_setup_path()))
+  set <- set[seq(grep("^# ==== page:", set), length(set))]
+  expect_true(any(grepl('rtfreporter.font = "Times New Roman"', set, fixed = TRUE)))
+  expect_false(any(grepl('"Arial"', set, fixed = TRUE)))
+})
