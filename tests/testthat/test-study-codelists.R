@@ -407,8 +407,12 @@ test_that("the other readers of the sheets leave an old workbook's rows with no 
     c("ANRIND", "LOW")
   expect_true(anyNA(s$planner$sheets$codelists$output_id))
   expect_false(anyNA(.study_table_spec(s)$codelists$output_id))
-  # (preview_pages() builds the table spec first: it stops later, on no data)
-  msg <- tryCatch(preview_pages(s$planner, "DM", data.frame()),
+  # (preview_pages() of the sheets -- a planner with no spec; with one it
+  # plans the report resolved, #964 -- builds the table spec first: it stops
+  # later, on no data)
+  p <- s$planner
+  p$spec <- NULL
+  msg <- tryCatch(preview_pages(p, "DM", data.frame()),
                   error = function(e) conditionMessage(e))
   expect_false(grepl("has no `output_id`", msg, fixed = TRUE))
 })
