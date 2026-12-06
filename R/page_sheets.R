@@ -45,7 +45,7 @@
 # A band's lines of the study's look -- its copy of its series' `standard`
 # page (the sheets hold reports only, tflspec#1078: no study rows) -- as
 # the band's sheet rows with a blank output_id, numbered as tflspec's
-# sheets number them against the reports' own lines (.cfg_numbers()).  The
+# sheets number them (.cfg_numbers(): first from 1, last ending at 99).  The
 # copy as saved (the Page tab's unsaved edits not yet in it).  None when
 # the planner has no spec to read it from.
 .study_band_rows <- function(x, band) {
@@ -57,14 +57,10 @@
   rows <- tryCatch({
     cb <- fn(".page_config_band")(fn(".study_default_page")(sp$study)[[band]], band,
                                   "the page configuration") %||% list()
-    mx <- 0
-    for (o in sp$outputs) {
-      b <- o$page[[band]]
-      if (!is.list(b) || inherits(b, "tfl_unset")) next
-      n <- suppressWarnings(as.numeric(names(fn(".page_own_band")(b)$body)))
-      if (any(!is.na(n))) mx <- max(mx, n, na.rm = TRUE)
-    }
-    nums <- fn(".cfg_numbers")(cb, mx)
+    # (the fixed lines' numbers come from the configuration alone: first
+    # from 1, last ending at 99 -- tflspec#1116; the reports' own lines do
+    # not move them)
+    nums <- fn(".cfg_numbers")(cb)
     r <- list()
     for (blk in c("first", "last")) {
       lines <- cb[[blk]]
