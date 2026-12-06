@@ -36,6 +36,18 @@ applies: the installed workbook, else the built-in draft.
 }
 \details{
 A sheet the workbook leaves out keeps the built-in one.
+
+The company's look -- header, footer, page, cells, layout, columns,
+style and column header, and the font -- is not in the workbook: it is
+the company series (\code{\link[=make_company_series]{make_company_series()}}), which a new study copies
+(\code{\link[=create_study]{create_study()}}).  A workbook made before that may still have the
+sheets the look was on (\code{default_header}, \code{default_footer},
+\code{default_titles}, \code{default_footnotes}, \code{default_page}, \code{default_cells},
+\code{default_layout}, \code{default_columns}, \code{default_style},
+\code{default_col_header}) and the settings \code{font} and \code{font_size}:
+\code{read_standards()} leaves them out and warns, once a session for a
+workbook.  Only \code{make_company_series()} reads them, once, to make the
+company series; after that they can be taken out of the workbook.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing

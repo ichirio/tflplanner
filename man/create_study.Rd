@@ -38,14 +38,21 @@ whole series is copied into the study, which reads its reports'
 templates and styles from that copy only.  There is no default: a
 study's series is chosen when it is made.  With \code{planner} from a study
 that has its own copy, that copy is taken as it is (its \code{copied.yml}
-too), and \code{series} is one of its series.}
+too), and \code{series} is one of its series.  With no \code{planner}, the
+company's look is its company series (\code{\link[=make_company_series]{make_company_series()}}): when
+\code{series} is the company series' base (\code{"tflspec_v1"}) and the company
+standard folder has a company series, that series is copied instead
+(several: name the one); when it has none yet and the standards
+workbook still has the look sheets of before, the company series is
+made from them first (once).  No standards sheet carries the look.}
 
 \item{title, short_title, compound, phase, description}{What the study is
 (\code{short_title}: the title for a header or footer, \code{{STUDY_SHORT_TITLE}}).}
 
 \item{planner}{An \code{tflplanner} to start from (e.g. an earlier study's
 \code{open_study(...)$planner}); \code{NULL} starts from the company standards:
-their study-default rows, analysis sets, data catalog and code lists
+their study rows (tokens, the statistics' decimals, the reports' file
+and program), analysis sets, data catalog and code lists
 (\code{spec/defaults.yml} \verb{codelists:}).}
 
 \item{root}{The folder the new study folder goes in; defaults to the

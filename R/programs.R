@@ -475,10 +475,11 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 
 # The folders the template series are looked for in before tflspec's own:
 # a folder set by option, then the tflplanner home's (where tflspec looks
-# itself outside a program's making)
+# itself outside a program's making; a home set by option, TFLPLANNER_HOME
+# or the pointer file: that home's, #963)
 .program_series_dirs <- function() {
-  c(getOption("tflspec.series_dir"),
-    file.path(tools::R_user_dir("tflplanner", "data"), "standards", "series"))
+  unique(c(getOption("tflspec.series_dir"), .home_series_dir(),
+           file.path(tools::R_user_dir("tflplanner", "data"), "standards", "series")))
 }
 
 # The company's inputs a report or ARD program reads

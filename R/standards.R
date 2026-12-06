@@ -2,8 +2,10 @@
 #
 # Everything the app offers or fills in by itself -- the dropdowns, the
 # presets, the statistics and their decimals, the ARD methods, the listing
-# types, the analysis sets and data a new study starts with, the header and
-# footer lines every report of a new study inherits -- comes from here.
+# types, the analysis sets and data a new study starts with -- comes from
+# here.  The company's look (header, footer, page, cells, layout ... and the
+# font) does not: it is the company series (R/company_series.R,
+# make_company_series()), which a new study copies (#963).
 # A company writes its own in a workbook (company_standards.xlsx, see
 # standards_template()) and sets it up once (setup_tflplanner(standards =));
 # without one, the built-in draft below applies.
@@ -37,16 +39,14 @@
     # (tflspec's: the study's setup programs read them, tfl_setup_program())
     about = tflspec::tfl_builtin_standards()$about,
     settings = .df(
-      key = c("language", "rounding", "font", "font_size", "subject_id",
+      key = c("language", "rounding", "subject_id",
               "listing_type", "listing_max_rows", "max_levels",
               "review_off", "ai_review_figure", "ai_review_table",
               "ai_review_listing"),
-      value = c("en", "", "", "", "USUBJID",
+      value = c("en", "", "USUBJID",
                 "multiline", "", "30", "", "3", "2", "1"),
       note = c("the app's language: en or ja",
                "a new study's rounding, forced on its reports (spec/options.yml rounding:): r, sas, or blank (none)",
-               "the reports' font (Courier New, Arial ...); blank: rtfreporter's (Courier)",
-               "the reports' font size in points (9, 10 ...); blank: rtfreporter's (9)",
                "the subject key of the ARD definition",
                "the listing type a new listing starts with",
                "the rows per page a new listing starts with (blank: as many as fit, rtfreporter's)",
@@ -190,44 +190,14 @@
                                                "LB", "VS", "DS")), ".rds")),
       derive = NA_character_,
       note = NA_character_),
-    # the study's header, every report's: the study's words are tokens
-    # (default_tokens), a report's own ({OUTPUT_LABEL} "Table 14.1.1", its
-    # title and analysis set) come from its tokens; a line whose tokens a
-    # report leaves empty is not printed
-    default_header = default("header",
-      list(line = "1", left = "{COMPANY}", right = "{ANALYSIS_TYPE}"),
-      list(line = "2", left = "PROTOCOL: {STUDY_ID}",
-           right = "Page {PAGE} of {TOTAL_PAGES}"),
-      list(line = "3"),
-      list(line = "4", center = "{OUTPUT_LABEL}"),
-      list(line = "5", center = "{OUTPUT_TITLE}"),
-      list(line = "6", center = "({OUTPUT_POPULATION})")),
-    default_footer = default("footer",
-      list(line = "99", left = "{PROGRAM}       Generated on: {DATETIME}")),
-    default_cells = default("cells",
-      list(template = "{n:.0f} ({p:.1f%})", note = "every categorical cell")),
     # the company's code lists, copied into a study (company -> study -> report)
     codelists = .builtin_codelists(),
-    default_layout = default("layout",
-      list(blank_where = "between_groups", blank_first = "TRUE",
-           blank_last = "TRUE", blank_counted = "TRUE",
-           stub_name = "row_label", stub_before = "TRUE")),
-    default_columns = default("columns",
-      list(column = "row_label", rel_width = "40"),
-      list(column = ".values", rel_width = "18")),
-    default_style = default("style", list(align_count_pct = "TRUE")),
-    default_col_header = default("col_header",
-      list(line = "1", cols = "row_label"),
-      list(line = "1", cols = ".values", span = "each", text = "{col}"),
-      list(line = "2", cols = "row_label", text = "Characteristic"),
-      list(line = "2", cols = ".values", span = "each", text = "(N={n})")),
+    # (the company's look -- header, footer, page, cells, layout ... and the
+    # font -- is no sheet here: it is the company series, #963)
     # no program: the report's program says its own file name ({PROGRAM}),
     # and the report's ID is rtfreporter's last resort (program_fallback)
     default_report = default("report",
       list(type = "table", file = "{output_id}.rtf")),
-    default_page = default("page"),
-    default_titles = default("titles"),
-    default_footnotes = default("footnotes"),
     # each statistic's decimals, the same for every analysis variable (a
     # table may change them, and give a variable its own)
     default_digits = default("digits",
@@ -243,11 +213,20 @@
     # the study's words in every report's header, set once (the study tab)
     default_tokens = default("tokens",
       list(name = "COMPANY", value = "Company"),
+      list(name = "STATUS", value = "DRAFT"),
       list(name = "ANALYSIS_TYPE", value = "Final Analysis")))
   s
 }
 
 .standard_sheets <- function() names(.builtin_standards())
+
+# The sheets and settings a company's look was on before it was the company
+# series (#963): no standards now.  read_standards() warns for them
+# (.std_look_warn()) and leaves them out; only the one-time migration reads
+# them, from the workbook as it is (.company_old_look(), make_company_series()).
+.std_look_sheets <- paste0("default_", c("header", "footer", "titles", "footnotes", "page",
+                                         "cells", "layout", "columns", "style", "col_header"))
+.std_look_settings <- c("font", "font_size")
 
 # The built-in TOC rule sets: `standard` (today's layout, one report a
 # row) and `two-phase` (a phase column, a Topline flag, SAP numbers, shell
@@ -328,7 +307,7 @@
         "the populations (population flags) the company may use, its own too: id, dataset, condition, label (note); a new study gets them all, and a report's set chosen (the TOC's, in the data step) makes its analysis data (adsl_<set>)",
         "the data catalog a new study starts with: ADaM and SDTM datasets and their files",
         "the company's code lists, one row a value: set (the list's name; blank: the variable), variable, value, label (what it prints as), order, under (a nested count's inner value: the value one level out it sits under), note; a report copies the ones it needs (Copy... where its data is made: the data step's column definitions, a listing's or a figure's data)",
-        "the study-default rows a new study starts with, one sheet per definition sheet (default_header, default_footer, default_cells ...); {STUDY_ID} becomes the study's id"),
+        "the study rows a new study starts with: default_report (the reports' file and program), default_digits (each statistic's decimals), default_tokens (the study's words). The company's look (header, footer, page, cells ... and the font) is no sheet: it is the company series (make_company_series())"),
       ja = c(
         "\u6a19\u6e96\u306e\u7ba1\u7406\u8005\u30fb\u7248",
         "\u5358\u4e00\u306e\u5024\uff1a\u8a00\u8a9e\u3001\u65b0\u898f\u8a66\u9a13\u306e\u4e38\u3081\u65b9\u3001\u88ab\u9a13\u8005\u30ad\u30fc\u3001\u8a66\u9a13 ARD \u306e\u7f6e\u304d\u5834\u6240\u306a\u3069",
@@ -351,7 +330,7 @@
         "\u4f1a\u793e\u3067\u4f7f\u3046\u53ef\u80fd\u6027\u306e\u3042\u308b\u89e3\u6790\u5bfe\u8c61\u96c6\u56e3\uff08\u96c6\u56e3\u30d5\u30e9\u30b0\u3002\u72ec\u81ea\u306e\u3082\u306e\u3082\uff09\uff1aID\u30fb\u30c7\u30fc\u30bf\u30bb\u30c3\u30c8\u30fb\u6761\u4ef6\u30fb\u30e9\u30d9\u30eb\uff08note\uff09\u3002\u65b0\u3057\u3044\u8a66\u9a13\u306b\u3059\u3079\u3066\u5199\u308a\u3001\u5e33\u7968\u306e\u96c6\u56e3\u3092\u9078\u3076\u3068\uff08TOC\u30fb\u89e3\u6790\u30c7\u30fc\u30bf\u306e\u30b9\u30c6\u30c3\u30d7\uff09\u305d\u306e\u96c6\u56e3\u306e\u89e3\u6790\u30c7\u30fc\u30bf\uff08adsl_<\u96c6\u56e3>\uff09\u304c\u4f5c\u3089\u308c\u308b",
         "\u65b0\u898f\u8a66\u9a13\u304c\u6700\u521d\u306b\u6301\u3064\u30c7\u30fc\u30bf\u30ab\u30bf\u30ed\u30b0\uff08ADaM / SDTM \u3068\u30d5\u30a1\u30a4\u30eb\uff09",
         "\u4f1a\u793e\u306e\u30b3\u30fc\u30c9\u30ea\u30b9\u30c8\uff081 \u884c 1 \u5024\uff09\uff1aset\uff08\u30ea\u30b9\u30c8\u306e\u540d\u524d\u3002\u7a7a\u6b04\u306f\u5909\u6570\u540d\uff09\u3001variable\u3001value\u3001label\uff08\u8868\u793a\uff09\u3001order\u3001note\u3002\u5e33\u7968\u306f\u8981\u308b\u3082\u306e\u3092\u5199\u3059\uff08\u89e3\u6790\u30c7\u30fc\u30bf\u306e\u30b9\u30c6\u30c3\u30d7\u306e\u5217\u5b9a\u7fa9\u3001Listing \u3084\u56f3\u306e\u30c7\u30fc\u30bf\u306e\uff3b\u5199\u3059\u2026\uff3d\uff09",
-        "\u65b0\u898f\u8a66\u9a13\u306e\u300c\u8a66\u9a13\u5171\u901a\u306e\u65e2\u5b9a\u300d\u306e\u884c\u3002\u5b9a\u7fa9\u30b7\u30fc\u30c8\u3054\u3068\u306b 1 \u30b7\u30fc\u30c8\u3002{STUDY_ID} \u306f\u8a66\u9a13 ID \u306b\u7f6e\u304d\u63db\u308f\u308b"))
+        "\u65b0\u898f\u8a66\u9a13\u304c\u6700\u521d\u306b\u6301\u3064\u8a66\u9a13\u306e\u884c\uff1adefault_report\uff08\u5e33\u7968\u306e\u30d5\u30a1\u30a4\u30eb\u3068\u30d7\u30ed\u30b0\u30e9\u30e0\uff09\u3001default_digits\uff08\u7d71\u8a08\u91cf\u3054\u3068\u306e\u5c0f\u6570\u6841\u6570\uff09\u3001default_tokens\uff08\u8a66\u9a13\u306e\u8a00\u8449\uff09\u3002\u4f1a\u793e\u306e\u898b\u305f\u76ee\uff08\u30d8\u30c3\u30c0\u30fc\u3001\u30d5\u30c3\u30bf\u30fc\u3001\u30da\u30fc\u30b8\u3001\u30bb\u30eb\u306a\u3069\u3068\u30d5\u30a9\u30f3\u30c8\uff09\u306f\u30b7\u30fc\u30c8\u3067\u306f\u306a\u304f\u3001\u4f1a\u793e\u306e\u30b7\u30ea\u30fc\u30ba\uff08make_company_series()\uff09"))
 }
 
 #' Company standards
@@ -366,6 +345,18 @@
 #' applies: the installed workbook, else the built-in draft.
 #'
 #' A sheet the workbook leaves out keeps the built-in one.
+#'
+#' The company's look -- header, footer, page, cells, layout, columns,
+#' style and column header, and the font -- is not in the workbook: it is
+#' the company series ([make_company_series()]), which a new study copies
+#' ([create_study()]).  A workbook made before that may still have the
+#' sheets the look was on (`default_header`, `default_footer`,
+#' `default_titles`, `default_footnotes`, `default_page`, `default_cells`,
+#' `default_layout`, `default_columns`, `default_style`,
+#' `default_col_header`) and the settings `font` and `font_size`:
+#' `read_standards()` leaves them out and warns, once a session for a
+#' workbook.  Only `make_company_series()` reads them, once, to make the
+#' company series; after that they can be taken out of the workbook.
 #'
 #' @param path A workbook.
 #' @param from `"builtin"` for the draft, `"current"` for the standards in
@@ -395,8 +386,10 @@ standards_template <- function(path, from = c("builtin", "current")) {
 read_standards <- function(path) {
   b <- .builtin_standards()
   have <- readxl::excel_sheets(path)
+  # the company's look of before the company series: said, not read (#963)
+  .std_look_warn(path, have)
   # a sheet name that is not a standard (a misspelling) is said, not ignored
-  unknown <- setdiff(have[!startsWith(have, "_")], names(b))
+  unknown <- setdiff(have[!startsWith(have, "_")], c(names(b), .std_look_sheets))
   if (length(unknown)) {
     warning("Unknown sheet(s) in the standards workbook, not used: ",
             paste(unknown, collapse = ", "), ". Known sheets: ",
@@ -431,9 +424,60 @@ read_standards <- function(path) {
     d <- d[rowSums(!is.na(d)) > 0, , drop = FALSE]
     rownames(d) <- NULL
     if (s == "code_templates") d$code <- .renamed_calls(d$code)
+    # (the font is the company series' now, #963: no setting)
+    if (s == "settings") {
+      d <- d[is.na(d$key) | !trimws(d$key) %in% .std_look_settings, , drop = FALSE]
+      rownames(d) <- NULL
+    }
     d
   })
   stats::setNames(out, names(b))
+}
+
+# A workbook's sheet as it is, every column it has, as text: blank cells
+# NA, rows with nothing in them dropped
+.std_read_raw <- function(path, sheet) {
+  d <- .read_sheet_text(path, sheet)
+  d[] <- lapply(d, function(v) {
+    v <- as.character(v)
+    v[!is.na(v) & !nzchar(trimws(v))] <- NA
+    v
+  })
+  d <- d[rowSums(!is.na(d)) > 0, , drop = FALSE]
+  rownames(d) <- NULL
+  d
+}
+
+# What a workbook still has of the company's look of before the company
+# series (#963): the look sheets it has (.std_look_sheets), and the
+# settings font and font size that say a value
+.std_look_left <- function(path, have = readxl::excel_sheets(path)) {
+  out <- intersect(.std_look_sheets, have)
+  if ("settings" %in% have) {
+    st <- .std_read_raw(path, "settings")
+    if (all(c("key", "value") %in% names(st))) {
+      k <- intersect(.std_look_settings, trimws(st$key[!is.na(st$value)]))
+      if (length(k)) out <- c(out, paste0("settings ", k))
+    }
+  }
+  out
+}
+
+# read_standards()'s warning for the look a workbook still has
+# (.std_look_left()): once a session for a workbook's content (the same
+# workbook is read when it is checked, installed and used)
+.std_look_warn <- function(path, have = readxl::excel_sheets(path)) {
+  left <- .std_look_left(path, have)
+  if (!length(left)) return(invisible(character()))
+  key <- unname(tools::md5sum(path))
+  if (key %in% .std_cache$look_said) return(invisible(left))
+  .std_cache$look_said <- c(.std_cache$look_said, key)
+  warning("The standards workbook has the company's look on sheets tflplanner no longer ",
+          "reads: ", paste(left, collapse = ", "), ". The company's look is the company ",
+          "series now: make_company_series() makes it once from these sheets (create_study() ",
+          "does when the company standard folder has no series yet); after that they can be ",
+          "taken out of the workbook.", call. = FALSE)
+  invisible(left)
 }
 
 # The sheet setup_code: a row a line of R, read as it is -- indentation
@@ -577,14 +621,15 @@ read_standards <- function(path) {
 }
 
 # What tflplanner would drop if it rewrote the workbook `f` from what
-# read_standards() keeps: sheets that are not standard sheets (or _README),
-# and columns of standard sheets that are not standard columns.  Empty
-# when nothing would be lost.
+# read_standards() keeps: sheets that are not standard sheets (or _README;
+# an old workbook's look sheets are written back as they are,
+# remember_toc_map()), and columns of standard sheets that are not
+# standard columns.  Empty when nothing would be lost.
 .standards_would_lose <- function(f) {
   b <- .builtin_standards()
   have <- readxl::excel_sheets(f)
   out <- character()
-  extra <- setdiff(have, c(names(b), "_README"))
+  extra <- setdiff(have, c(names(b), "_README", .std_look_sheets))
   if (length(extra)) out <- paste0("sheet `", extra, "`")
   for (s in intersect(names(b), have)) {
     cols <- names(readxl::read_excel(f, sheet = s, n_max = 0))
@@ -673,11 +718,17 @@ company_standards <- function(home = tflplanner_home()) {
 #' catalog get the company's they do not have (by id).  Nothing already
 #' there is changed.  The sheets hold reports only: the company's look
 #' (header, footer, cells, layout ...) and font are no study rows -- a
-#' study's look is its copy of its series.
+#' study's look is its copy of its series.  When the company standards have
+#' a look of their own (the company series, [make_company_series()]), a
+#' study folder that copies no series gets the company series copied in; a
+#' study that copies one keeps it, and the company series' name is in
+#' attribute `look`.
 #'
 #' @param x A `tflplanner`.
 #' @param study_id The study's id (`{STUDY_ID}` in the defaults).
-#' @return The `tflplanner`, with attribute `added` (the sheets added to).
+#' @return The `tflplanner`, with attribute `added` (the sheets added to;
+#'   `"series"` when the company series was copied in) and, for a study
+#'   that keeps its own series, attribute `look`.
 #' @examples
 #' # a home in the temporary folder: used in this R session only, nothing
 #' # is written to your settings
@@ -708,21 +759,25 @@ add_standard_defaults <- function(x, study_id) {
     }
   }
   attr(x, "added") <- added
-  x
+  # the company's look: its series (#963, R/company_series.R)
+  .std_series_into_study(x)
 }
 
 # The sheets a study's view keeps study rows (a blank output_id) on: the
 # study's own tokens (study.yml `tokens:`), the statistics' decimals and
-# the report sheet's file and program settings (.study_report_cols).  The
-# study-wide look is no row (tflspec#1078: the sheets hold reports only; a
-# look is edited in the study's copy of its series), so the company's other
-# default_<sheet> rows, and its font, are not put into a study.
+# the report sheet's file and program settings (.study_report_cols): the
+# company's default_<sheet> rows a new study starts with.  The study-wide
+# look is no row (tflspec#1078: the sheets hold reports only; a look is
+# edited in the study's copy of its series), and the company's look is no
+# standards sheet (#963: it is the company series, R/company_series.R).
 .study_row_sheets <- c("report", "digits", "tokens")
 .study_report_cols <- c("file", "program", "type", "template", "pattern", "extends")
 
 # The columns of a sheet's grid that the Study defaults target (`target`
-# NA) shows but does not take: every one of a look sheet's, the report
-# sheet's but its settings (.study_report_cols).  None for a report or ALL.
+# NA) shows but does not take: every one of a look sheet's (its study lines
+# are the study's copy of its series, shown: the Page tab edits them), the
+# report sheet's but its settings (.study_report_cols).  None for a report
+# or ALL.
 .study_rows_read_only <- function(sheet, cols, target) {
   if (!(length(target) == 1L && is.na(target))) return(character())
   if (!sheet %in% .study_row_sheets) return(cols)
@@ -730,10 +785,10 @@ add_standard_defaults <- function(x, study_id) {
   character()
 }
 
-# A company default_<sheet>'s rows as a study's rows of that sheet: none
-# for a look sheet; of the report sheet, its settings only
+# A company default_<sheet>'s rows (report, digits, tokens:
+# .study_row_sheets) as a study's rows of that sheet: of the report sheet,
+# its settings only
 .std_study_rows <- function(d, sh) {
-  if (!sh %in% .study_row_sheets) return(d[0L, , drop = FALSE])
   if (identical(sh, "report")) {
     d[setdiff(names(d), c("output_id", .study_report_cols))] <- NA_character_
   }
@@ -754,11 +809,10 @@ add_standard_defaults <- function(x, study_id) {
   }
   # ({STUDY_ID} in the sheets stays the token: tflspec gives it the
   # study's id, canon 12-01)
-  for (sh in c(table_sheets(), report_sheets())) {
+  for (sh in .study_row_sheets) {
     d <- s[[paste0("default_", sh)]]
     if (is.null(d) || !nrow(d)) next
     d <- .std_study_rows(d, sh)
-    if (!nrow(d)) next
     d$output_id <- NA_character_
     p$sheets[[sh]] <- .normalize_sheet(d, sh)
     if (sh == "report") p <- .old_program_default(p)

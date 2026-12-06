@@ -7,48 +7,31 @@ test_that("the survey's files are the home's, not a study's", {
   expect_identical(.ai_past_dir(), file.path(tflplanner_home(), "ai", "past_tfl"))
 })
 
-test_that("a cell's template reads in the agent's words", {
-  expect_identical(.std_placeholders("{n:.0f} ({p:.1f%})"), "xx (xx.x%)")
-  expect_identical(.std_placeholders("(N={n})"), "(N=xx)")
-  expect_identical(.std_placeholders("{n:.0f}/{N:.0f} ({p:.2f%})"), "xx/xx (xx.xx%)")
-  expect_identical(.std_placeholders("{OUTPUT_LABEL}"), "{OUTPUT_LABEL}")
-})
-
 test_that("the company standard maps onto the conventions tflspec sets it against", {
   s <- .builtin_standards()
   std <- .std_conventions(s)
   expect_named(std, c("kind", "key", "value"))
   expect_true(all(std$kind == "all"))
   v <- stats::setNames(std$value, std$key)
-  expect_setequal(names(v), c("stub_ratio", "titles", "footnotes", "n_form", "stub_heading",
-                              "categorical", "continuous", "digits"))
-  expect_identical(v[["n_form"]], "(N=xx)")
-  expect_identical(v[["categorical"]], "xx (xx.x%)")
-  expect_identical(v[["stub_heading"]], "Characteristic")
-  expect_identical(v[["stub_ratio"]], "2.2")
+  # (the company's look -- font, page, header and footer, column header,
+  # cells -- is the company series, no standards sheet: #963)
+  expect_setequal(names(v), c("continuous", "digits"))
   expect_identical(v[["continuous"]], "n | Mean (SD) | Median | Min, Max")
   expect_match(v[["digits"]], "mean 1, sd 2", fixed = TRUE)
-  expect_identical(v[["titles"]],
-                   "page header, centred: {OUTPUT_LABEL} / {OUTPUT_TITLE} / ({OUTPUT_POPULATION})")
-  expect_match(v[["footnotes"]], "^page footer, left: \\{PROGRAM\\}")
-  # what the standards do not hold is not there (shown as new)
-  expect_false(any(c("rules", "spanner_rule", "zero", "first_row", "sort", "font", "orientation") %in%
-                     names(v)))
-  # a font and a page the company sets
-  s$settings$value[s$settings$key == "font"] <- "Courier New"
-  s$settings$value[s$settings$key == "font_size"] <- "9"
-  v <- stats::setNames(.std_conventions(s)$value, .std_conventions(s)$key)
-  expect_identical(v[["font"]], "Courier New 9 pt")
-  s$default_page[1L, ] <- NA
-  s$default_page$orientation <- "landscape"
-  s$default_page$font <- "Arial"
-  s$default_page$font_size_half_points <- "20"
-  v <- stats::setNames(.std_conventions(s)$value, .std_conventions(s)$key)
-  expect_identical(v[["orientation"]], "landscape")
-  expect_identical(v[["font"]], "Arial 10 pt")
+  # an old workbook's look sheets are not read here
+  s$default_cells <- data.frame(template = "{n:.0f}", stringsAsFactors = FALSE)
+  s$default_page <- data.frame(font = "Arial", stringsAsFactors = FALSE)
+  expect_identical(.std_conventions(s), std)
   # none at all: an empty frame
   expect_identical(nrow(.std_conventions(list())), 0L)
 })
+
+# A company standard with a look (the words of the old built-in draft's)
+std_fixture <- function(...) {
+  data.frame(kind = "all", key = c("n_form", "stub_heading", "digits"),
+             value = c("(N=xx)", "Characteristic", "N 0, mean 1, sd 2"),
+             stringsAsFactors = FALSE)
+}
 
 # a fictional agent's result (no company's file)
 write_learned <- function(dir) {
@@ -75,6 +58,7 @@ style_server <- function(input, output, session) {
 
 test_that("the result is set against the standard, ticked lines adopted into the pack", {
   local_home()
+  local_mocked_bindings(.std_conventions = std_fixture)
   f <- write_learned(.ai_home())
   std <- .std_conventions()
   d <- tflspec::tfl_ai_style_diff(f, std)

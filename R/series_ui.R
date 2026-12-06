@@ -23,7 +23,7 @@
   mine <- !is.null(now) && identical(now, .series_opt$set)
   if (!is.null(now) && !mine) return(invisible(now))
   want <- if (identical(normalizePath(home, "/", mustWork = FALSE), user)) NULL else
-    file.path(home, "standards", "series")
+    .home_series_dir(home)
   options(tflspec.series_dir = want)
   .series_opt$set <- want
   invisible(want)
