@@ -385,6 +385,7 @@ studies_root <- function(home = tflplanner_home()) {
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   st <- .state_of(study)
   st$spec <- .draft_spec_of(study)
+  st$style_edits <- .draft_style_edits(study$planner$style_edits)
   writeLines(enc2utf8(.json(st)), f, useBytes = TRUE)
   invisible(f)
 }
@@ -401,7 +402,22 @@ studies_root <- function(home = tflplanner_home()) {
   if (!is.null(st$spec)) {
     d$planner$spec <- tryCatch(.draft_spec_back(st$spec, d$path), error = function(e) NULL)
   }
+  d$planner$style_edits <- .draft_style_edits_back(st$style_edits)
   d
+}
+
+# A planner's `style_edits` (the Page tab's unsaved study-wide page edits,
+# "<series>/<style>" -> the page, R/style_page.R) as a draft keeps them:
+# the R object as one text (its serialized bytes, base64), so that it comes
+# back exactly; NULL when there is none (review 2026-12-06, finding 4)
+.draft_style_edits <- function(e) {
+  if (!is.list(e) || !length(e)) return(NULL)
+  jsonlite::base64_enc(serialize(e, NULL, xdr = TRUE))
+}
+.draft_style_edits_back <- function(x) {
+  if (!is.character(x) || length(x) != 1L || !nzchar(x)) return(NULL)
+  e <- tryCatch(unserialize(jsonlite::base64_dec(x)), error = function(err) NULL)
+  if (is.list(e) && length(e)) e
 }
 
 # The spec's part of a draft (#415): the spec's files whose text differs
@@ -441,6 +457,14 @@ studies_root <- function(home = tflplanner_home()) {
   }
   new <- .spec_load(tmp)
   if (is.null(new)) return(NULL)
+  # (the texts of the study's copy of its series -- the Study tab's
+  # plan_cells: .spec_load() reads no spec/series/ file, so put back as the
+  # draft has them; review 2026-12-06, finding 4)
+  ser <- names(x$text)[startsWith(names(x$text), paste0(study_layout()[["spec"]], "/series/"))]
+  if (length(ser)) {
+    new$text[ser] <- text[ser]
+    new$text <- new$text[sort(names(new$text), method = "radix")]
+  }
   new$study$dir <- if (is.null(sp)) root else sp$study$dir
   new$base <- .planner_body(.study_spec_keys(.planner_from_state(list(planner = x$base))))
   new$meta <- .spec_meta(x$meta)
