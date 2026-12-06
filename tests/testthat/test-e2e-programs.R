@@ -29,9 +29,6 @@ e2e_libs <- function(env = parent.frame()) {
   withr::local_envvar(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep), .local_envir = env)
 }
 
-  invisible(r)
-}
-
 # a study of tflspec's example ADaM, registered in the test's home
 e2e_study <- function(id, datasets, home) {
   d <- file.path(studies_root(home), id)

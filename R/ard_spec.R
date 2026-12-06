@@ -300,7 +300,7 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
   if (nrow(a$analyses)) attr(out, "problem") <- problem
   # (the definition read, NULL when it does not hold: the save writes
   # study_setup.R's ARD section from it, not reading it again -- #738)
-  attr(out, "spec") <- spec
+  attr(out, "spec") <- if (is.null(problem)) spec
   out
 }
 
