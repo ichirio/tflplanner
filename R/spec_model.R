@@ -227,9 +227,12 @@
   if (!length(have$series) && is.null(planner$spec) && !is.null(dir)) {
     have <- .study_series_copy_of(list(spec = list(study = list(dir = dir))))
   }
+  # (several series in one study are on hold, canon 12-05, not designed out:
+  # the sheets' bridge takes one series, so it stops here, naming them)
   if (length(have$series) > 1L) {
-    stop("The study copies ", length(have$series), " series (",
-         paste(have$series, collapse = ", "), "): a study has one.", call. = FALSE)
+    stop("The study copies several series (", paste(have$series, collapse = ", "),
+         "): the planner works with a study of one series for now. Keep the copy the ",
+         "reports use under spec/series/ and move the others out of the study.", call. = FALSE)
   }
   if (length(have$series)) {
     return(list(series = have$series, from = file.path(.series_copy_root(have$dir), have$series),
@@ -237,7 +240,10 @@
   }
   s <- planner$series %||% getOption("tflplanner.series")
   if (!is.character(s) || length(s) != 1L || is.na(s) || !nzchar(s)) {
-    stop("The planner's study has no series: make the study with create_study(series = ).",
+    d <- planner$spec$study$dir %||% dir
+    stop("The planner's study has no series: ",
+         if (is.null(d)) "make the study with create_study(series = )."
+         else sprintf("copy one into it with tfl_copy_templates(\"%s\", series = ).", d),
          call. = FALSE)
   }
   list(series = s, from = .series_seed(s), own = FALSE)

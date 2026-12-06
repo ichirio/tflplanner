@@ -1113,3 +1113,22 @@ test_that("a save keeps spec/defaults.yml's blocks, figure_style: among them, on
   expect_false(is.null(y$codelists))
   expect_false(is.null(y$adam_meta))
 })
+
+test_that(".planner_series() stops naming the series when a study copies several, and says how to copy one", {
+  d <- tempfile("two-series-")
+  dir.create(d)
+  on.exit(unlink(d, recursive = TRUE), add = TRUE)
+  for (s in c("acme_v1", "tflspec_v1")) {
+    dir.create(file.path(.series_copy_root(d), s), recursive = TRUE)
+    writeLines(paste0("name: ", s), file.path(.series_copy_root(d), s, "series.yml"))
+  }
+  p <- list(spec = list(study = list(dir = d)))
+  expect_error(.planner_series(p), "several series \\(acme_v1, tflspec_v1\\).*one series for now")
+  e <- tempfile("no-series-")
+  dir.create(e)
+  on.exit(unlink(e, recursive = TRUE), add = TRUE)
+  old <- options(tflplanner.series = NULL)
+  on.exit(options(old), add = TRUE)
+  expect_error(.planner_series(list(spec = NULL), dir = e), "tfl_copy_templates\\(")
+  expect_error(.planner_series(list(spec = NULL)), "create_study\\(series = \\)")
+})
