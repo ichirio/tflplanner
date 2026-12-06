@@ -1227,10 +1227,13 @@ test_that("the drafts' check: a level and what is to confirm a report, the fix t
   dir.create(file.path(path, "spec"))
   invisible(tfl_copy_templates(path, series = test_series))
   file.copy(sample_tokens_file(), file.path(path, "spec", "options.yml"))
-  o <- tflspec::tfl_output("T-1", "table", label = "One", template = list(name = "tflspec_v1/standard_table"),
-                           content = list(tflspec::tfl_item("table_plan", list(cols = "TRT01A"))))
-  o$ai <- list(confirm = list(list(where = "content", item = "plan_cells", why = "the decimals")))
-  tflspec::tfl_write_output(o, file.path(area, "T-1.yml"))
+  # (T-1 counts no BIGN: its own header, of the style's card id `header`, has
+  # no N -- standard_table's "(N={n})" would be a WARNING, N=NA)
+  writeLines(c("id: T-1", "kind: table", "label: One", "template: {name: tflspec_v1/standard_table}",
+               "content:", "  - table_plan: {cols: TRT01A}", "  - id: header",
+               "    plan_col_header: {header: [{line: '1', cols: .values, span: each, text: '{col}'}]}",
+               "ai:", "  confirm:", "    - {where: content, item: plan_cells, why: the decimals}"),
+             file.path(area, "T-1.yml"))
   writeLines(c("id: T-2", "kind: table", "content: [unclosed"), file.path(area, "T-2.yml"))
   ck <- .ai_check_drafts(path)
   r <- ck$reports
