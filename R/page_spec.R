@@ -194,18 +194,24 @@
   if (grepl("/", nm, fixed = TRUE)) return(nm)
   # a registry template (demog ...): the study's style tflspec folds its
   # report on (its `style` argument, else standard_<kind>), not
-  # "<series>/<name>", which no series has (review 2026-12-06, finding 6)
-  paste0(ser(), "/", .pgs_registry_style(o, nm))
+  # "<series>/<name>", which no series has (review 2026-12-06, finding 6);
+  # none when the template's own style set is its look (NA: no definition
+  # of the series lies under it, and no series style reaches it)
+  sty <- .pgs_registry_style(o, nm)
+  if (is.na(sty)) return(NA_character_)
+  paste0(ser(), "/", sty)
 }
 
 # The style of the study's series a registry template's report `o` folds
 # on, as tflspec says (.registry_style()); standard_<kind> when tflspec
-# cannot say, or when the template's own set of that name is its look
+# cannot say; NA when the template's own set of that name is its look
+# (tflspec takes the page from that set only: review of #980, M2)
 .pgs_registry_style <- function(o, nm) {
   std <- paste0("standard_", o$kind %||% "table")
   sty <- tryCatch(.tflspec_fn(".registry_style")(o, .tflspec_fn(".tpl_get")(nm, "page")),
                   error = function(e) NULL)
-  if (is.list(sty) && is.null(sty$set) && is.character(sty$name) && length(sty$name) == 1L &&
+  if (is.list(sty) && !is.null(sty$set)) return(NA_character_)
+  if (is.list(sty) && is.character(sty$name) && length(sty$name) == 1L &&
       !is.na(sty$name) && nzchar(sty$name)) {
     return(sty$name)
   }

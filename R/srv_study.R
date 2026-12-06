@@ -365,7 +365,10 @@
     # the definition files were taken in on this open: the draft was made
     # against the study before, merged part by part with the files' (#274)
     if (identical(s$spec$status, "adopted") && !is.null(s$spec$was)) {
-      # (merged by its sheets: what only its spec held is not taken back)
+      # (merged by its sheets: what only its spec held is not taken back;
+      # the draft's style edits -- the Page dialog's, not a part -- are,
+      # after the merge: review of #980, L4)
+      edits <- d$planner$style_edits
       d$planner$spec <- NULL
       base <- s
       base$planner <- s$spec$was$planner
@@ -379,6 +382,7 @@
         return(invisible())
       }
       d <- m$study
+      if (length(edits)) d$planner$style_edits <- edits
     }
     if (is.null(d$planner$spec) && .same_planner(d$planner, s$planner) &&
         identical(d$meta[.study_fields()], s$meta[.study_fields()])) {
