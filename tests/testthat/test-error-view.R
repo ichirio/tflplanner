@@ -37,3 +37,19 @@ test_that("an error notification has its text and a copy button", {
   expect_false(identical(ja("Copied"), "Copied"))
   expect_match(.error_note_js, "tp-copy-error", fixed = TRUE)
 })
+
+test_that("tflspec's no-`ard` error is said whole in Japanese, the ids kept (tflspec#1037)", {
+  ja <- function(x) tr(x, "ja")
+  e <- tryCatch(tflspec:::.no_report_ard_stop("T-1", c("FIT", "COX")), error = function(e) e)
+  skip_if(!inherits(e, "tflspec_no_report_ard"), "tflspec before #1037")
+  m <- conditionMessage(e)
+  tp <- .error_templates[grepl("no object named `ard`", .error_templates, fixed = TRUE)]
+  expect_length(tp, 1L)
+  # (the template is tflspec's message, word for word)
+  expect_identical(sprintf(tp, "T-1", "FIT, COX"), m)
+  out <- .error_view(m, ja)
+  expect_identical(out, sprintf(ja(tp), "T-1", "FIT, COX"))
+  expect_false(identical(ja(tp), tp))
+  expect_match(out, "`ard <- bind_rows(ard_1, ard_2) |> tidy_ard_column_order()`", fixed = TRUE)
+  expect_identical(.error_view(m, identity), m)
+})

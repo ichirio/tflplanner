@@ -11,15 +11,30 @@
 # the automerge label, and on each push after that (the user, 2026-11-22: the
 # regression tests once before the merge; a push before it tests only the
 # changed area, locally).  Without the label the job is skipped.
+# The tflspec tested (the pair check, 2026-12-02): a pull request whose body
+# says `merge-after: ichirio/tflspec#N` while tflspec#N is open is tested
+# against that pull request's head; else against tflspec's branch of the same
+# name as this one's head, then its base (an integration branch both repos
+# have, such as spec-v3); else against tflspec's next (the tflspec-ref job).
+# A run by hand (workflow_dispatch) is tested against its input tflspec_ref,
+# else the same-named branch, else next.  Pull requests into next and into
+# spec-v3 (the SPEC v3 integration branch, 2026-12-02) run it.
 on:
   pull_request:
-    branches: [next]
+    branches: [next, spec-v3]
     types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+    inputs:
+      tflspec_ref:
+        description: "The tflspec branch, tag or commit to test against (blank: tflspec's branch of this branch's name, else next)"
+        required: false
+        default: ""
 
 name: quick-check
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   # Every test file runs in one shard.  .github/test-shards.csv places the
@@ -30,6 +45,7 @@ jobs:
   # Gated as the shards are.
   tests-shard-map:
     if: >-
+      github.event_name == 'workflow_dispatch' ||
       (github.event.action == 'labeled' && github.event.label.name == 'automerge') ||
       (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'automerge'))
     runs-on: ubuntu-latest
@@ -66,6 +82,7 @@ jobs:
   # of it: DESCRIPTION's).  Gated as the shards are.
   r-oldest:
     if: >-
+      github.event_name == 'workflow_dispatch' ||
       (github.event.action == 'labeled' && github.event.label.name == 'automerge') ||
       (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'automerge'))
     runs-on: ubuntu-latest
@@ -84,23 +101,94 @@ jobs:
           echo "oldest R: $r"
           echo "r=$r" >> "$GITHUB_OUTPUT"
 
+  # The tflspec every test job installs, one commit for all of them: the
+  # pair's (an open tflspec pull request this one's body names with
+  # `merge-after: ichirio/tflspec#N`; its head), a run by hand's
+  # tflspec_ref, else tflspec's branch named as this pull request's head or
+  # base (a run by hand: its branch), else next.  Its line, printed here and
+  # by every shard,
+  #   tflspec-tested: pr=<N|none> ref=<branch> sha=<40 hex>
+  # is what the automerge script reads: it merges tflspec#N only after a
+  # green run of its pair printed N's head sha.  A re-run resolves it again
+  # (the pull request's head and body as they are then).
+  tflspec-ref:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'automerge') ||
+      (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'automerge'))
+    runs-on: ubuntu-latest
+    name: tflspec to test against
+    outputs:
+      repo: ${{ steps.r.outputs.repo }}
+      sha: ${{ steps.r.outputs.sha }}
+      line: ${{ steps.r.outputs.line }}
+    steps:
+      - name: The pair's tflspec, a run by hand's, else next
+        id: r
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_REF: ${{ inputs.tflspec_ref }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          repo=ichirio/tflspec; ref=; pr=none; sha=
+          if [ -n "${INPUT_REF:-}" ]; then
+            ref=$INPUT_REF
+          elif [ -n "${PR:-}" ]; then
+            # (the body as it is now, not as the event had it; a merge-after line
+            # of its own, not one quoted in the text)
+            body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""')
+            n=$(printf '%s' "$body" | tr -d '\r' | grep -oE '^[[:space:]]*merge-after: *(ichirio/)?tflspec#[0-9]+' | head -n 1 | grep -oE '[0-9]+$' || true)
+            if [ -n "$n" ]; then
+              read -r st hrepo href hsha < <(gh api "repos/ichirio/tflspec/pulls/$n" \
+                --jq '[.state, (.head.repo.full_name // "-"), .head.ref, .head.sha] | join(" ")')
+              if [ "$st" = "open" ] && [ "$hrepo" != "-" ]; then
+                repo=$hrepo; ref=$href; sha=$hsha; pr=$n
+              else
+                echo "tflspec#$n is $st: not its head"
+              fi
+            fi
+          fi
+          # (no pair and no ref given: tflspec's branch of the same name, the
+          # head's first, then the base's; else next)
+          if [ -z "$ref" ]; then
+            for c in "${HEAD_REF:-}" "${BASE_REF:-}"; do
+              [ -n "$c" ] && [[ "$c" =~ ^[A-Za-z0-9._/-]+$ ]] || continue
+              if s=$(gh api "repos/$repo/branches/$c" --jq .commit.sha 2>/dev/null); then
+                ref=$c; sha=$s; break
+              fi
+            done
+          fi
+          ref=${ref:-next}
+          if ! [[ "$ref" =~ ^[A-Za-z0-9._/-]+$ ]]; then echo "::error::Not a ref: $ref"; exit 1; fi
+          if [ -z "$sha" ]; then sha=$(gh api "repos/$repo/commits/$ref" --jq .sha); fi
+          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::No commit for $repo@$ref"; exit 1; fi
+          line="tflspec-tested: pr=$pr ref=$ref sha=$sha"
+          echo "$line"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          { echo "repo=$repo"; echo "sha=$sha"; echo "line=$line"; } >> "$GITHUB_OUTPUT"
+
   # The test files in 4 shards that run at the same time (#747): each is a
   # job of its own, with the files .github/test-shards.csv gives it, once on
   # R release and once on the oldest R (every file runs once on each).  A
   # job's name starts with "tests" (the automerge script waits for every
   # tests* check).
   tests:
-    needs: r-oldest
+    needs: [r-oldest, tflspec-ref]
     # the automerge label just added, or a push to a pull request that has it
     # (another label added does not run it again)
     if: >-
+      github.event_name == 'workflow_dispatch' ||
       (github.event.action == 'labeled' && github.event.label.name == 'automerge') ||
       (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'automerge'))
     # a newer run of the same pull request cancels the one still going (here,
     # not on the workflow: a skipped run must not cancel a running one); one
     # group per shard, so the shards do not cancel one another
     concurrency:
-      group: quick-check-${{ github.event.pull_request.number }}-${{ matrix.shard }}-${{ matrix.r }}
+      group: quick-check-${{ github.event.pull_request.number || github.run_id }}-${{ matrix.shard }}-${{ matrix.r }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
     # (the release jobs keep their names: tests (shard k/4, ubuntu-latest, R release))
@@ -136,17 +224,25 @@ jobs:
         shell: Rscript {0}
         run: cat(R.version.string, "\n")
 
-      # tflspec and rtfreporter from their next, the commits in the log (every
-      # shard prints them: they test the same ones)
-      - name: tflspec and rtfreporter from next
+      # rtfreporter from its next, tflspec the commit the tflspec-ref job gives
+      # (the pair's, else next); the commits in the log (every shard prints
+      # them, and the tflspec-tested line: they test the same ones)
+      - name: tflspec (the pair's, else next) and rtfreporter from next
         shell: Rscript {0}
+        env:
+          TFLSPEC_REPO: ${{ needs.tflspec-ref.outputs.repo }}
+          TFLSPEC_SHA: ${{ needs.tflspec-ref.outputs.sha }}
+          TFLSPEC_LINE: ${{ needs.tflspec-ref.outputs.line }}
         run: |
           remotes::install_github("ichirio/rtfreporter@next", upgrade = "never", dependencies = FALSE)
-          remotes::install_github("ichirio/tflspec@next", upgrade = "never", dependencies = FALSE)
+          remotes::install_github(paste0(Sys.getenv("TFLSPEC_REPO"), "@", Sys.getenv("TFLSPEC_SHA")),
+                                  upgrade = "never", dependencies = FALSE)
           for (pkg in c("rtfreporter", "tflspec")) {
             cat(sprintf("%s %s RemoteSha %s\n", pkg, utils::packageVersion(pkg),
                         utils::packageDescription(pkg)$RemoteSha))
           }
+          stopifnot(identical(utils::packageDescription("tflspec")$RemoteSha, Sys.getenv("TFLSPEC_SHA")))
+          cat(Sys.getenv("TFLSPEC_LINE"), "\n", sep = "")
 
       - name: Install the package
         run: R CMD INSTALL --no-docs --no-multiarch .
@@ -208,11 +304,13 @@ jobs:
   # test out (they do not set TFLPLANNER_HEAVY).  Its name does not start with
   # "tests" (the automerge script waits for every tests* check).
   sample-run:
+    needs: tflspec-ref
     if: >-
+      github.event_name == 'workflow_dispatch' ||
       (github.event.action == 'labeled' && github.event.label.name == 'automerge') ||
       (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'automerge'))
     concurrency:
-      group: quick-check-${{ github.event.pull_request.number }}-sample-run
+      group: quick-check-${{ github.event.pull_request.number || github.run_id }}-sample-run
       cancel-in-progress: true
     continue-on-error: true
     runs-on: ubuntu-latest
@@ -237,11 +335,15 @@ jobs:
           extra-packages: any::testthat, any::remotes
           needs: check
 
-      - name: tflspec and rtfreporter from next
+      - name: tflspec (the pair's, else next) and rtfreporter from next
         shell: Rscript {0}
+        env:
+          TFLSPEC_REPO: ${{ needs.tflspec-ref.outputs.repo }}
+          TFLSPEC_SHA: ${{ needs.tflspec-ref.outputs.sha }}
         run: |
           remotes::install_github("ichirio/rtfreporter@next", upgrade = "never", dependencies = FALSE)
-          remotes::install_github("ichirio/tflspec@next", upgrade = "never", dependencies = FALSE)
+          remotes::install_github(paste0(Sys.getenv("TFLSPEC_REPO"), "@", Sys.getenv("TFLSPEC_SHA")),
+                                  upgrade = "never", dependencies = FALSE)
 
       - name: Install the package
         run: R CMD INSTALL --no-docs --no-multiarch .

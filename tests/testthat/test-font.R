@@ -1,5 +1,6 @@
 # The reports' font and size: the page sheet's study row, set once (the
-# study tab, the company standards), written once in report_setup.R
+# study tab, the company standards), written once in study_setup.R's page
+# section
 
 # (slow: its tests write study folders or start the app -- run on CI
 # and locally with NOT_CRAN=true, not in CRAN's check)
@@ -50,7 +51,7 @@ test_that("the company's font and size: a new study's, and added where missing",
   expect_identical(study_page_value(st$planner, "font"), "Courier New")
   expect_identical(study_page_value(st$planner, "font_size_half_points"), "20")
   # every report's program sources the setup that says them, once
-  set <- report_setup_code(st$planner)
+  set <- setup_code_of(st$planner)
   expect_true(any(grepl('rtfreporter.font = "Courier New"', set, fixed = TRUE)))
   expect_true(any(grepl("rtfreporter.font_size_half_points = 20", set, fixed = TRUE)))
   # a study without them gets them; one with its own keeps its own
@@ -68,7 +69,7 @@ test_that("the draft standards give no font: rtfreporter's own, no line", {
   local_home()
   p <- create_study("NEW-0")$planner
   expect_true(is.na(study_page_value(p, "font")))
-  expect_false(any(grepl("rtfreporter.font", report_setup_code(p), fixed = TRUE)))
+  expect_false(any(grepl("rtfreporter.font", setup_code_of(p), fixed = TRUE)))
 })
 
 test_that("the study tab sets the font and size, the size in points", {

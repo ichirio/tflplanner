@@ -17,17 +17,28 @@ test_that("a study keeps a short title in study.yml and says it in the setup", {
   expect_true(is.na(t2$meta$short_title))
 })
 
-test_that("a STUDY_ID token that differs from the Study ID is kept and said", {
-  t <- function(x) x
-  x <- new_planner()
-  expect_null(.study_id_token_note(x, "ABC-1", t))
-  x <- set_study_token(x, "STUDY_ID", "ABC-1")
-  expect_null(.study_id_token_note(x, "ABC-1", t))
-  x <- set_study_token(x, "STUDY_ID", "OLD-7")
-  note <- as.character(.study_id_token_note(x, "ABC-1", t))
-  expect_match(note, "OLD-7", fixed = TRUE)
-  expect_match(note, "tok_study_id_use", fixed = TRUE)
-  expect_identical(study_token(x, "STUDY_ID"), "OLD-7")
+test_that("a new study's company tokens are spec/options.yml's; study.yml says only its own (canon 12-01)", {
+  skip_on_cran()
+  withr::local_options(list(tflplanner.home = withr::local_tempdir()))
+  root <- withr::local_tempdir()
+  s <- create_study("SI-3", title = "A title", root = root)
+  opt <- yaml::read_yaml(file.path(s$path, "spec", "options.yml"))
+  co <- .builtin_standards()$default_tokens
+  expect_identical(unlist(opt$tokens)[co$name], stats::setNames(co$value, co$name))
+  st <- yaml::read_yaml(file.path(s$path, "study.yml"))
+  expect_false(any(co$name %in% names(st$tokens)))
+  # the study tab shows them as the study's values
+  expect_identical(study_token(s$planner, co$name[1]), co$value[1])
+  # one the study changes is its own: study.yml; the company's stays
+  s$planner <- set_study_token(s$planner, co$name[1], "Acme Pharma")
+  # (a copy of a study field, as a study made before kept: dropped)
+  s$planner <- set_study_token(s$planner, "STUDY_ID", "SI-3")
+  s <- suppressMessages(save_study(s))
+  st <- yaml::read_yaml(file.path(s$path, "study.yml"))
+  expect_identical(st$tokens[[co$name[1]]], "Acme Pharma")
+  expect_false(any(.study_field_tokens() %in% names(st$tokens)))
+  opt2 <- yaml::read_yaml(file.path(s$path, "spec", "options.yml"))
+  expect_identical(opt2$tokens, opt$tokens)
 })
 
 test_that("editing a field or Save does not put up the busy veil", {
@@ -38,25 +49,33 @@ test_that("editing a field or Save does not put up the busy veil", {
                fixed = TRUE)
 })
 
-test_that("the study's fields are tokens a page may say, set only when one does", {
-  meta <- list(title = "A long, formal title", short_title = NA, compound = "ABC-1",
-               phase = "3", description = "")
-  x <- new_planner()
-  # no line says one: nothing is added (a study that does not use them is as it was)
-  expect_identical(.meta_tokens(x, meta)$sheets$tokens, x$sheets$tokens)
-  x <- set_sheet_rows(x, "header", NA, data.frame(line = "1", left = "{STUDY_TITLE}",
-                                                  right = "{STUDY_COMPOUND} / {STUDY_SHORT_TITLE}"))
-  y <- .meta_tokens(x, meta)
-  expect_identical(study_token(y, "STUDY_TITLE"), "A long, formal title")
-  expect_identical(study_token(y, "STUDY_COMPOUND"), "ABC-1")
-  # a blank field has no row; one no line says is not added
-  expect_identical(study_token(y, "STUDY_SHORT_TITLE"), NA_character_)
-  expect_identical(study_token(y, "STUDY_PHASE"), NA_character_)
-  # it follows the field
-  meta$title <- "Another title"
-  expect_identical(study_token(.meta_tokens(y, meta), "STUDY_TITLE"), "Another title")
-  # named as study_setup.R's variables (study_title ...)
-  expect_identical(unname(.meta_token_fields),
-                   c("STUDY_TITLE", "STUDY_SHORT_TITLE", "STUDY_COMPOUND", "STUDY_PHASE",
-                     "STUDY_DESCRIPTION"))
+test_that("the study's fields and their tokens are tflspec's list", {
+  f <- tflspec::tfl_study_fields()
+  expect_identical(.study_fields(), f$key[f$type == "text"])
+  expect_true(all(c("study_id", "title", "short_title", "compound", "phase",
+                    "description") %in% .study_fields()))
+  expect_identical(.study_field_tokens(), f$token_name[f$token])
+  expect_identical(.study_field_token("title"), "STUDY_TITLE")
+  expect_identical(.study_field_token("study_id"), "STUDY_ID")
+  # a field that makes no token: no chip on the study tab
+  expect_null(.study_field_token("created"))
+  expect_identical(with_token("Created", NULL), "Created")
 })
+
+test_that("a study made before loses its copies of the study's fields on save", {
+  x <- new_planner()
+  x <- set_study_token(x, "COMPANY", "Acme")
+  x <- set_study_token(x, "STUDY_ID", "OLD-7")
+  x <- set_study_token(x, "STUDY_TITLE", "An old title")
+  x <- add_output(x, "T-1", type = "table")
+  x <- set_sheet_rows(x, "tokens", "T-1", data.frame(name = "OUTPUT_TITLE", value = "Its title"))
+  y <- .study_field_tokens_out(x)
+  # (tflspec makes them from study.yml; a study row of the same name stops)
+  expect_identical(study_token(y, "STUDY_ID"), NA_character_)
+  expect_identical(study_token(y, "STUDY_TITLE"), NA_character_)
+  expect_identical(study_token(y, "COMPANY"), "Acme")
+  expect_identical(sheet_rows(y, "tokens", "T-1")$value, "Its title")
+  # none to drop: as it was
+  expect_identical(.study_field_tokens_out(y), y)
+})
+

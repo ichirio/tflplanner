@@ -1,10 +1,11 @@
 # A report's code lists.  A code list is a report's (tflspec: every row of
 # the codelists sheet names its report): the same treatment arm may print
-# one way in one table and another way in the next.  What a company or a
-# study uses again is copied into a report -- from the company standards
-# (their codelists sheet) or from another report -- and edited there.  One
-# editor (the grid of a report's rows, the variables it uses or all, the
-# copy dialog, a file read in) serves the places where a report's data is
+# one way in one table and another way in the next.  Code lists flow
+# company -> study -> report only (canon 11-29): a report refers to the
+# study's list (`list:`) or has a list of its own, typed or read from a
+# file; nothing copies the company standards into one report.  One
+# editor (the grid of a report's rows, the variables it uses or all, a
+# file read in) serves the places where a report's data is
 # made: 1-1 (an analysis data's column definitions), a listing's data, a
 # figure's data -- where the program puts them on the data.
 
@@ -173,8 +174,6 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
   shiny::tagList(
     shiny::div(
       class = "d-flex flex-wrap gap-3 align-items-center mb-1",
-      .btn(p("copy"), t("Copy code lists..."),
-           class = "btn-sm btn-outline-secondary py-0"),
       shiny::div(class = "small",
                  shiny::checkboxInput(p("all"), t("Every variable, not only those this report uses"),
                                       FALSE)),
@@ -196,13 +195,12 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
 
 # The editor's server: `report()` the report, `vars()` the variables to show
 # (all with the box ticked).  The app's helpers come in as arguments.
-# `reopen`: the editor is in a dialog (.codelist_dialog()) -- the copy
-# dialog, which replaces it, comes back to it.
+# (No copy from the company standards or another report: code lists flow
+# company -> study -> report only, canon 11-29.)
 .codelist_editor_server <- function(input, output, session, prefix, rv, report,
                                     vars, t, notify, guarded, bump, read_grid,
-                                    grids_drawn, has_study, reopen = NULL) {
+                                    grids_drawn, has_study) {
   p <- function(x) paste0(prefix, "_", x)
-  back <- function() if (is.null(reopen)) shiny::removeModal() else reopen()
   key <- shiny::reactive(paste(prefix, report() %||% "", isTRUE(input[[p("all")]]),
                                rv$ver, sep = "|"))
   shown <- function(d) {
@@ -305,81 +303,7 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
     notify(sprintf(t("%d values of %d variables read into %s's code lists."),
                    nrow(rows), length(unique(rows$variable)), id))
   })
-  # copy: from the company standards or another report
-  open_copy <- function() {
-    id <- report()
-    shiny::req(has_study(), id)
-    cl <- sheet_rows(rv$p, "codelists", "")
-    others <- setdiff(unique(cl$output_id[!is.na(cl$output_id)]), id)
-    from <- c(if (nrow(standard_codelists())) stats::setNames(".std", t("The company standards")),
-              stats::setNames(others, others))
-    if (!length(from)) return(notify(t("No code lists to copy: the company standards have none, nor do the other reports."), "warning"))
-    shiny::showModal(shiny::modalDialog(
-      title = sprintf(t("Copy code lists into %s"), id), easyClose = TRUE,
-      shiny::selectInput(p("from"), t("From"), from, width = "100%"),
-      shiny::uiOutput(p("which")),
-      shiny::uiOutput(p("as")),
-      shiny::p(class = "small text-muted",
-               t("The rows copied are this report's own: change them here, and the source stays as it is. A value this report has already is replaced.")),
-      footer = shiny::tagList(.btn(p("copy_cancel"), t("Cancel"), class = "btn-outline-secondary"),
-                              .btn(p("copy_ok"), t("Copy the lists"), class = "btn-primary"))))
-  }
-  shiny::observeEvent(input[[p("copy")]], open_copy())
-  shiny::observeEvent(input[[p("copy_cancel")]], back())
-  # what can be copied: list(choices (named: what shows), the rows of each)
-  source_rows <- function(f) {
-    if (identical(f, ".std")) {
-      s <- standard_codelists()
-      return(split(s, factor(s$set, levels = unique(s$set))))
-    }
-    d <- sheet_rows(rv$p, "codelists", f)
-    split(d, factor(d$variable, levels = unique(d$variable)))
-  }
-  output[[p("which")]] <- shiny::renderUI({
-    f <- input[[p("from")]]
-    shiny::req(f)
-    src <- source_rows(f)
-    if (!length(src)) return(NULL)
-    lab <- vapply(names(src), function(k) {
-      r <- src[[k]]
-      v <- utils::head(r$value, 4L)
-      more <- if (nrow(r) > 4L) ", ..." else ""
-      head <- if (identical(k, r$variable[1L])) k else paste0(k, " (", r$variable[1L], ")")
-      paste0(head, ": ", paste(v, collapse = ", "), more)
-    }, "")
-    use <- vapply(src, function(r) r$variable[1L] %in% vars(), NA)
-    shiny::checkboxGroupInput(p("pick"), t("Its code lists"),
-                              stats::setNames(names(src), lab),
-                              selected = names(src)[use], width = "100%")
-  })
-  output[[p("as")]] <- shiny::renderUI({
-    f <- input[[p("from")]]
-    k <- input[[p("pick")]]
-    shiny::req(f, length(k) == 1L)
-    r <- source_rows(f)[[k]]
-    shiny::req(r)
-    shiny::textInput(p("as_var"), t("As the variable (its name in this report's data)"),
-                     r$variable[1L], width = "100%")
-  })
-  shiny::observeEvent(input[[p("copy_ok")]], {
-    id <- report()
-    k <- input[[p("pick")]]
-    if (!length(k)) return(notify(t("Choose at least one."), "warning"))
-    rows <- do.call(rbind, lapply(source_rows(input[[p("from")]])[k], function(r) {
-      for (cn in setdiff(.codelist_cols, names(r))) r[[cn]] <- rep(NA_character_, nrow(r))
-      r[.codelist_cols]
-    }))
-    as <- trimws(input[[p("as_var")]] %||% "")
-    if (length(k) == 1L && nzchar(as)) rows$variable <- as
-    p2 <- guarded(set_codelist(rv$p, id, rows))
-    if (is.null(p2)) return()
-    rv$p <- p2
-    bump()
-    back()
-    notify(sprintf(t("%s's code lists: %s copied (save to keep them)."), id,
-                   paste(unique(rows$variable), collapse = ", ")))
-  })
-  invisible(list(copy = open_copy))
+  invisible(NULL)
 }
 
 # The editor in a dialog, for the places that call it (1-1's column
@@ -401,11 +325,10 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
       .codelist_editor_ui(prefix, t),
       footer = .btn(p("done"), t("Close"), class = "btn-primary")))
   }
-  ed <- .codelist_editor_server(input, output, session, prefix, rv, report = report,
+  .codelist_editor_server(input, output, session, prefix, rv, report = report,
                                 vars = vars, t = t, notify = notify, guarded = guarded,
                                 bump = bump, read_grid = read_grid,
-                                grids_drawn = grids_drawn, has_study = has_study,
-                                reopen = show)
+                                grids_drawn = grids_drawn, has_study = has_study)
   shiny::observeEvent(input[[p("done")]], {
     shiny::removeModal()
     done()
@@ -414,13 +337,10 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
     vars(unique(v[!is.na(v) & nzchar(v)]))
     title(heading)
   }
-  # open: the editor; copy: the copy dialog first (the editor after it)
+  # open: the editor
   list(open = function(v, heading) {
     set(v, heading)
     show()
-  }, copy = function(v, heading) {
-    set(v, heading)
-    ed$copy()
   })
 }
 
@@ -573,8 +493,8 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
 # column with a list -- a click opens that column's values and labels in a
 # grid right below, in place (one grid at a time) -- a column without one
 # to start a list for, the values the data has that a list does not, each
-# with a button that adds them, and the copy dialog.  `ids`: the inputs
-# and outputs (pick, new, close, detail, hot, edit, copy, add); `open`: the
+# with a button that adds them.  `ids`: the inputs
+# and outputs (pick, new, close, detail, hot, edit, add); `open`: the
 # column whose grid is open; `others`: the place's columns without a list;
 # `tip`: what the part says of the place.
 .codelist_part_ui <- function(lines, missing, t, ids, tip, open = NULL,
@@ -592,7 +512,6 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
         class = "rp-cl-new", style = "min-width: 14rem;",
         shiny::selectizeInput(ids[["new"]], NULL, c("", others), width = "100%",
                               options = list(placeholder = t("A code list for another column...")))),
-      .btn(ids[["copy"]], t("Copy..."), class = "btn-sm btn-outline-secondary py-0"),
       .btn(ids[["edit"]], t("All code lists..."), class = "btn-sm btn-link py-0")),
     if (!length(lines)) shiny::p(class = "small text-muted mb-1",
                                  t("None of these columns has a code list: their values are as the data has them.")) else
@@ -657,8 +576,8 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
 }
 
 # Its server: `vars()` the place's columns, `data()` its data (or NULL),
-# `title()` the dialog's; `dialog` a .codelist_dialog_server() (copy, and
-# every code list of the report).  Adding the values a list lacks adds them
+# `title()` the dialog's; `dialog` a .codelist_dialog_server() (every code
+# list of the report).  Adding the values a list lacks adds them
 # to this report's list, each printing as itself.  Draws the open column's
 # grid (`ids[["detail"]]`, `ids[["hot"]]`).  Gives list(missing = the
 # reactive of those values, open = the open column's reactiveVal).
@@ -767,18 +686,13 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
     shiny::req(has_study(), report())
     dialog$open(vars(), title())
   })
-  shiny::observeEvent(input[[ids[["copy"]]]], {
-    shiny::req(has_study(), report())
-    dialog$copy(vars(), title())
-  })
   list(missing = missing, open = open)
 }
 
 # The ids of a place's code lists part, from its stem (`adata_cl`) and
 # its dialog's prefix (`cl21`)
-.codelist_part_ids <- function(stem, prefix, edit = paste0(prefix, "_open"),
-                               copy = paste0(prefix, "_copy_btn")) {
-  c(edit = edit, copy = copy, add = paste0(stem, "_add"),
+.codelist_part_ids <- function(stem, prefix, edit = paste0(prefix, "_open")) {
+  c(edit = edit, add = paste0(stem, "_add"),
     pick = paste0(stem, "_pick"), new = paste0(stem, "_new"),
     close = paste0(stem, "_close"), detail = paste0(stem, "_detail"),
     hot = paste0(stem, "_hot"))

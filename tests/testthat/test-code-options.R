@@ -46,12 +46,14 @@ test_that("a study's programs read its folders by their variables; previews as t
   expect_false(any(grepl("readRDS(\"data/", c(setup_txt, ard), fixed = TRUE)))
   # the setup attaches cards and dplyr: no pkg::, no library() again
   expect_false(any(grepl("cards::|dplyr::|tflspec::", ard[!startsWith(ard, "#")])))
-  setup <- readLines(file.path(s$path, "programs", "ard", "ard_setup.R"))
-  expect_false(any(grepl("^library\\(", setup)))
+  # (study_setup.R's ARD section: no library() of what the setup attaches)
+  setup <- readLines(file.path(s$path, .study_setup_path()))
+  ard_sec <- setup[seq(grep("^# ==== ARD:", setup), grep("^# ==== page:", setup))]
+  expect_false(any(grepl("^library\\(", ard_sec)))
   rep <- readLines(file.path(s$path, "programs", "tfl", report_info(s$planner, "DM")$program))
-  expect_true(any(grepl("readRDS(file.path(path_ard, \"ard.rds\")) |>", rep, fixed = TRUE)))
+  expect_true(any(grepl("readRDS(file.path(path_ard, \"report/DM.rds\")) |>", rep, fixed = TRUE)))
   expect_true(any(grepl("  filter(output_id == report_id) |>", rep, fixed = TRUE)))
-  # (the report's data is not saved: the study ARD holds it, #405)
+  # (the report's data is not saved: its ARD file holds it, #405)
   expect_false(any(grepl("saveRDS(", rep, fixed = TRUE)))
   # written once: saved again, the programs are as they were
   expect_identical(unique(study_status(s)$program_state), "current")
@@ -59,7 +61,7 @@ test_that("a study's programs read its folders by their variables; previews as t
   expect_false(any(s2$files$status[grepl("programs", s2$files$file)] == "rewritten"))
   # what the app runs itself (a report's data part): as it is
   dl <- data_lines(s$planner, "DM")
-  expect_true(any(grepl("readRDS(\"output/ard/ard.rds\")", dl, fixed = TRUE)))
+  expect_true(any(grepl("readRDS(\"output/ard/report/DM.rds\")", dl, fixed = TRUE)))
   expect_true(any(grepl("dplyr::filter(", dl, fixed = TRUE)))
 })
 
@@ -73,7 +75,6 @@ test_that("a study whose setup does not attach dplyr keeps dplyr::", {
   rep <- program_code(s$planner, "DM")
   expect_true(any(grepl("  dplyr::filter(output_id == report_id) |>", rep, fixed = TRUE)))
   ard <- ard_program_code(.ard_spec(s$planner$ard), "DM")
-  expect_true(any(grepl("library(dplyr)", ard_setup_code(.ard_spec(s$planner$ard)),
-                        fixed = TRUE)))
+  expect_true(any(grepl("library(dplyr)", setup_code_of(s$planner), fixed = TRUE)))
   expect_false(any(grepl("dplyr::", ard[!startsWith(ard, "#")], fixed = TRUE)))
 })

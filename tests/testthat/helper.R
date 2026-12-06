@@ -105,3 +105,45 @@ sample_study_copy <- function(home = tflplanner_home()) {
   .use_study(s$path)
   s
 }
+
+# The company's tokens of tflspec's sample standard (spec/options.yml
+# `tokens:`: COMPANY, STATUS), which tflspec's built-in page header says.  A
+# token with no value stops a report's code (tflspec#1065), so a study made
+# from a bare planner (new_planner()) is given them: `p` with them as the
+# tokens sheet's study rows.  `sample_tokens_file()`: the file itself, for a folder
+# that has no study made by the app.
+sample_tokens_file <- function() {
+  system.file("extdata", "standard", "options.yml", package = "tflspec", mustWork = TRUE)
+}
+with_sample_tokens <- function(p) {
+  tk <- yaml::read_yaml(sample_tokens_file())$tokens
+  p$sheets$tokens <- rbind(.normalize_sheet(p$sheets$tokens, "tokens"), .normalize_sheet(
+    data.frame(output_id = NA_character_, name = names(tk), value = unlist(tk, use.names = FALSE)), "tokens"))
+  p
+}
+
+# The study's setup a planner's save writes (programs/study_setup.R,
+# study_setup_code(): its sections common, ARD and page, tflspec#1038)
+setup_code_of <- function(p, meta = list(study_id = "X")) {
+  i <- .study_setup_inputs(p)
+  study_setup_code(meta, study = i$study, ard = i$ard, setup = i$setup)
+}
+
+# study_setup.R's record_report(), the function alone, from its lines
+record_report_code <- function(code) {
+  i <- grep("^record_report <- function", code)
+  code[i:(i - 1L + match("}", code[i:length(code)]))]
+}
+
+# a line put into a file after the line that starts with `head`, its bytes
+# otherwise kept (its line ends too)
+insert_after_line <- function(f, head, line) {
+  txt <- rawToChar(readBin(f, "raw", file.size(f)))
+  nl <- if (grepl("\r\n", txt, fixed = TRUE)) "\r\n" else "\n"
+  at <- regexpr(paste0("(^|\n)", head, "[^\n]*\n"), txt, useBytes = TRUE)
+  stopifnot(at > 0L)
+  end <- at + attr(at, "match.length") - 1L
+  bytes <- charToRaw(txt)
+  writeBin(c(bytes[seq_len(end)], charToRaw(paste0(line, nl)),
+             bytes[-seq_len(end)]), f)
+}

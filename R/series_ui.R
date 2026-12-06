@@ -12,12 +12,6 @@
   exists("tfl_series_list", envir = asNamespace("tflspec"), inherits = FALSE)
 }
 
-# one of tflspec's series functions (looked up when called: an older tflspec
-# has none, and tests replace them)
-.series_fn <- function(name) {
-  get(name, envir = asNamespace("tflspec"), inherits = FALSE)
-}
-
 # Where a site's series are: tflplanner's home's standards/series, told to
 # tflspec when the home is not R_user_dir() (tflspec looks there itself).
 # An option set by the user is kept; one this function set before follows

@@ -1,8 +1,15 @@
 # programs/study_setup.R: what every program of the study starts with.
 #
-#   programs/ard/<id>.R  -> programs/ard/ard_setup.R    -> programs/study_setup.R
-#   programs/tfl/<id>.R  -> programs/tfl/report_setup.R -> programs/study_setup.R
-#   figure programs      -> programs/tfl/fig_setup.R    -> programs/study_setup.R
+#   programs/ard/<id>.R  -> programs/study_setup.R
+#   programs/tfl/<id>.R  -> programs/study_setup.R
+#   figure programs      -> programs/study_setup.R, then programs/tfl/fig_setup.R
+#
+# study_setup.R is one file in three sections (tflspec#1038): common (every
+# program), ARD (the ARD programs: their packages, statistics and formats)
+# and page (the report programs: font, tokens, header, footer,
+# record_report() and the checks of a report's own code).  An ARD records
+# the md5 of the common and ARD sections (.setup_md5()), a report the whole
+# file: a change of the page does not mark the ARDs outdated.
 #
 # Three files, run in this order (a later one wins):
 #
@@ -12,9 +19,10 @@
 #                             writes it again
 #   programs/study_setup.R    generated on every save: the study's folders
 #                             (study_layout()), what the study is
-#                             (study.yml), its rounding and data, the
-#                             helpers.  It runs the other two: the company's
-#                             first, the user's last, once per program
+#                             (study.yml), its setup code, rounding and
+#                             data, the helpers, the ARD and page sections.
+#                             It runs the other two: the company's first,
+#                             the user's last, once per program
 #   programs/study_user.R     the user's code; tflplanner never writes it
 #                             again
 #
@@ -286,10 +294,10 @@ setup_code <- function(study_id = NA, standards = company_standards()) {
 
 #' The study's setup programs
 #'
-#' Every ARD, report and figure program of a study starts with its setup
-#' (`programs/ard/ard_setup.R`, `programs/tfl/report_setup.R` and
-#' `programs/tfl/fig_setup.R` each source `programs/study_setup.R` first).
-#' The study's setup is three files, run in this order:
+#' Every ARD, report and figure program of a study starts with its setup:
+#' each sources `programs/study_setup.R` first (a figure's then
+#' `programs/tfl/fig_setup.R`, which sources it too).  The study's setup is
+#' three files, run in this order:
 #'
 #' 1. `programs/company_setup.R`, the company's code: [setup_code()],
 #'    copied when the study is made (`company_setup_code()`; its first
@@ -299,17 +307,23 @@ setup_code <- function(study_id = NA, standards = company_standards()) {
 #'    tflplanner on every save -- do not edit it: the study's folders
 #'    ([study_layout()]: `path_adam`, `path_sdtm` ...), what it is
 #'    (`study_id`, `study_title`, `study_short_title`, `study_compound`,
-#'    `study_phase`, `study_description` from `study.yml`), its rounding
-#'    and data ([tflspec::tfl_study_setup_code()]), and the helpers
-#'    ([study_helpers_code()]).  It runs the other two: the company's
-#'    first, the user's last.
+#'    `study_phase`, `study_description` from `study.yml`), the study's
+#'    setup code, its rounding and data ([tflspec::tfl_study_setup_code()]),
+#'    and the helpers ([study_helpers_code()]) -- its common section --; the
+#'    ARD programs' packages, statistics and formats (its ARD section, from
+#'    the ARD definition and the company's ARD catalogs); the reports' font,
+#'    tokens, header and footer, `record_report()` and the checks of a
+#'    report's own code (its page section) ([tflspec::tfl_setup_program()]).
+#'    It runs the other two: the company's first, the user's last.  An ARD
+#'    records the md5 of its common and ARD sections, a report the whole
+#'    file's: a change of the page does not mark the ARDs outdated.
 #' 3. `programs/study_user.R`, the study's own code; tflplanner never
 #'    writes it again.
 #'
 #' `study_setup.R` runs once per program run: every ARD and report program
 #' sets the option `tflplanner.run` (a token of this run) when it starts and
 #' clears it at its end, and a figure report, which sources the study's
-#' setup twice (through `report_setup.R` and `fig_setup.R`), runs it once,
+#' setup twice (itself, and through `fig_setup.R`), runs it once,
 #' so the company's code and the user's run once and what the user's sets
 #' stays.  The program run again (in the same R or not) runs it again, as
 #' does another study folder; the setup sourced without a program's run (by
@@ -332,8 +346,12 @@ setup_code <- function(study_id = NA, standards = company_standards()) {
 #' @param date The date the banner says it was generated (or, for the
 #'   company's code, copied).
 #' @param study The study's spec ([tflspec::tfl_read_study_spec()]), or a
-#'   table / report spec of the sheets, whose rounding and data
-#'   `study_setup.R` sets; `NULL` (the default): none.
+#'   table / report spec of the sheets, whose rounding, data, font, tokens,
+#'   header and footer `study_setup.R` sets; `NULL` (the default): none.
+#' @param ard The study's ARD definition ([tflspec::tfl_ard_spec()]): the
+#'   ARD section; `NULL`: none.
+#' @param setup The study's setup code (the study's "Setup code"), written
+#'   once after the company's code; `NA`: none.
 #' @param standards The standards to copy the company's code from.
 #' @return The program, one element per line.
 #' @examples
@@ -346,10 +364,34 @@ setup_code <- function(study_id = NA, standards = company_standards()) {
 #' company_setup_code(meta)
 #' options(old)
 #' @export
-study_setup_code <- function(meta, date = Sys.Date(), study = NULL) {
-  tflspec::tfl_setup_program("study_setup", meta = meta, study = study,
-                             layout = study_layout(), date = date,
+study_setup_code <- function(meta, date = Sys.Date(), study = NULL, ard = NULL,
+                             setup = NA_character_) {
+  ctx <- .setup_context_args()
+  tflspec::tfl_setup_program("study_setup", meta = meta, study = study, ard = ard,
+                             setup = setup, standards = .ard_standards(),
+                             attached = ctx$attached, layout = study_layout(), date = date,
                              generator = .setup_generator())
+}
+
+# The study's values study_setup.R is written from, besides its fields: its
+# spec (.study_rounding_source()), its ARD definition (none when it has no
+# analyses or does not hold: the save says why, .save_ard()) and its setup
+# code.  `spec`: the ARD definition the caller has read already (the save:
+# .save_ard()'s, NULL when it does not hold), so a save reads it once, as
+# often for 2 reports as for 19 (#738); missing: read here
+.study_setup_inputs <- function(p, spec) {
+  a <- p$ard
+  ard <- if (!is.null(a) && is.data.frame(a$analyses) && nrow(a$analyses)) {
+    if (!missing(spec)) spec else {
+      a <- stats::setNames(lapply(names(.ard_sheets()), function(s)
+        .normalize_ard_sheet(a[[s]], s)), names(.ard_sheets()))
+      tryCatch(.ard_spec(a), error = function(e) NULL)
+    }
+  }
+  # (the study's spec as its rounding is read, its page text as the
+  # reports' programs read it)
+  list(study = .study_page_text(.study_rounding_source(p)), ard = ard,
+       setup = p$setup %||% NA_character_)
 }
 
 #' @rdname study_setup_code
@@ -388,7 +430,7 @@ company_setup_code <- function(meta, date = Sys.Date(), standards = company_stan
 # Split an old study_setup.R (three marked parts) into company_setup.R
 # (part 1), study_user.R (part 3) and a new generated study_setup.R.  The
 # rows of what it did; attribute "note": why it kept the old file.
-.split_old_setup <- function(meta, root, study = NULL) {
+.split_old_setup <- function(meta, root, study = NULL, ard = NULL, setup = NA_character_) {
   f <- file.path(root, .study_setup_path())
   free <- file.path(root, c(company = .company_setup_path(), user = .study_user_path()))
   names(free) <- c("company", "user")
@@ -424,7 +466,8 @@ company_setup_code <- function(meta, date = Sys.Date(), standards = company_stan
         made <- c(made, free[[k]])
       }
     }
-    .write_bytes_staged(.lines_text(.program_lines(study_setup_code(meta, study = study))), f)
+    .write_bytes_staged(.lines_text(.program_lines(
+      study_setup_code(meta, study = study, ard = ard, setup = setup))), f)
     TRUE
   }, error = function(e) {
     unlink(made)
@@ -458,13 +501,13 @@ company_setup_code <- function(meta, date = Sys.Date(), standards = company_stan
 # company_setup.R and study_user.R: written when missing, never after.  An
 # old study_setup.R is split first (.split_old_setup()).  The rows of what
 # the save did; attribute "note": why an old file was kept as it was.
-.save_study_setup <- function(meta, root, study = NULL) {
+.save_study_setup <- function(meta, root, study = NULL, ard = NULL, setup = NA_character_) {
   f <- file.path(root, .study_setup_path())
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   row <- function(file, status) data.frame(file = file, status = status, stringsAsFactors = FALSE)
   rows <- list()
   if (file.exists(f) && .is_old_setup(f)) {
-    sp <- .split_old_setup(meta, root, study)
+    sp <- .split_old_setup(meta, root, study, ard, setup)
     if (!is.null(attr(sp, "note"))) return(sp)
     rows <- list(sp)
   }
@@ -475,23 +518,45 @@ company_setup_code <- function(meta, date = Sys.Date(), standards = company_stan
       rows <- c(rows, list(row(g, "written")))
     }
   }
-  status <- .put_program(study_setup_code(meta, study = study), f, root)
+  status <- .put_program(study_setup_code(meta, study = study, ard = ard, setup = setup),
+                         f, root)
   # (a split wrote it already: that row says so)
   if (!length(rows) || !any(rows[[1L]]$status == "split")) rows <- c(rows, list(row(f, status)))
   do.call(rbind, rows)
 }
 
-# The fingerprint of the study's setup: what an ARD or a report records
-# when it is built, so a change to one of its files (company_setup.R,
-# study_setup.R, study_user.R) marks it for a rebuild.  Their md5s joined
-# by "+", those that are there, in that order (a study made before #910:
-# study_setup.R's alone; "" when there is none).  The programs work it
-# out the same way.
+# The fingerprint of the study's setup an ARD records when it is built, so
+# a change to one of its files (company_setup.R, study_setup.R,
+# study_user.R) that can change the ARD marks it for a rebuild: their md5s
+# joined by "+", those that are there, in that order (a study made before
+# #910: study_setup.R's alone; "" when there is none) -- of study_setup.R
+# its common and ARD sections only (.setup_md5()), so a change of the page
+# section does not mark the ARDs outdated.  The programs work it out the
+# same way (save_ard(), setup_md5() of study_helpers.R).
 .study_setup_hash <- function(root) {
-  paste(unname(tools::md5sum(.study_setup_present(root))), collapse = "+")
+  paste(vapply(.study_setup_present(root), .setup_md5, ""), collapse = "+")
 }
 
-# The study setup an ARD was built with, from its row of ard_status.csv:
+# The md5 of a setup file as an ARD depends on it: tflspec's setup_md5()
+# (programs/study_helpers.R), byte for byte -- of study_setup.R the bytes
+# from its line "# ==== common:" to its line "# ==== page:" (its common
+# and ARD sections); of a file without them, the whole file; "" when the
+# file is not there.  A test keeps the two the same.
+.setup_md5 <- function(file) {
+  if (!file.exists(file)) return("")
+  b <- readBin(file, "raw", file.size(file))
+  from <- grepRaw("\n# ==== common:", b, fixed = TRUE)
+  to <- grepRaw("\n# ==== page:", b, fixed = TRUE)
+  if (length(from) && length(to) && to > from) {
+    tmp <- tempfile(fileext = ".R")
+    on.exit(unlink(tmp), add = TRUE)
+    writeBin(b[(from + 1L):to], tmp)
+    file <- tmp
+  }
+  unname(tools::md5sum(file))
+}
+
+# The study setup an ARD was built with, from its record (<id>.csv):
 # the md5s save_ard() recorded of company_setup.R, study_setup.R and
 # study_user.R (option tflspec.ard_sources), joined as .study_setup_hash()
 # joins them ("" when none was recorded)
@@ -510,24 +575,20 @@ company_setup_code <- function(meta, date = Sys.Date(), standards = company_stan
 }
 
 # A report's setup: the study's setup files (company_setup.R, study_setup.R,
-# study_user.R: their fingerprints joined by "+", those that are there; a
-# study made before #910, study_setup.R's alone) and
-# programs/tfl/report_setup.R (the study's font, tokens, header, rounding:
-# every report program sources it): "<study>|<report>" -- what a report
-# program records (record_report() in report_setup.R, which tflspec writes:
-# tfl_setup_program()); the ARD reads study_setup.R
-# only
+# study_user.R: their fingerprints joined by "+", each whole -- a report
+# reads every section of study_setup.R --, those that are there; a study
+# made before #910, study_setup.R's alone), then "|" and nothing (the place
+# of the report setup of before, report_setup.R, now study_setup.R's page
+# section: a record made with one is outdated once): "<study>|" -- what a
+# report program records (record_report() in study_setup.R's page section,
+# which tflspec writes: tfl_setup_program())
 .report_setup_hash <- function(root) {
-  md5 <- function(x) if (file.exists(x)) unname(tools::md5sum(x)) else ""
   st <- .study_setup_present(root)
-  paste(paste(vapply(st, md5, ""), collapse = "+"),
-        md5(file.path(root, .report_setup_path())), sep = "|")
+  paste(paste(unname(tools::md5sum(st)), collapse = "+"), "", sep = "|")
 }
 
-.report_setup_path <- function() file.path(study_layout()[["programs_tfl"]], .report_setup_file)
-
 # Made with another report setup than the one there now?  A record of
-# study_setup.R alone (made before report_setup.R was counted) is held to
+# study_setup.R alone (made before a report setup was counted) is held to
 # it alone; one made before the setup was recorded ("" or NA) is not.
 .report_setup_changed <- function(recorded, root, now = .report_setup_hash(root)) {
   old <- !grepl("|", recorded, fixed = TRUE)

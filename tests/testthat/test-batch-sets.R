@@ -451,9 +451,8 @@ test_that("the Runs tab has no preview buttons: an official run is the one way t
 
 test_that("only declared reads are needs: a quoted id in a report's code is not", {
   p <- bs_planner()
-  # L1's code names DM's rows of the study ARD: not found out at the start
-  p <- set_step_code(p, "L1", "data",
-    "data <- readRDS(file.path(path_ard, \"ard.rds\")) |> filter(output_id == \"DM\")")
+  # L1's code reads DM's ARD file: not found out at the start
+  p <- set_step_code(p, "L1", "data", "data <- read_ard(\"DM\")")
   n <- .batch_report_needs(p)
   # a report's own ARD (it has analyses); a listing with none reads none
   expect_identical(n, list(DM = "DM", VS = "VS"))
@@ -483,12 +482,13 @@ test_that("batch.R keeps the study's own analysis functions (key source) with th
                     identical(e[[2L]], as.name(".batch_support")), NA)
     eval(ex[[which(hit)]][[3L]], baseenv())
   }
+  # (every program's: study_setup.R sources it, tflspec#1038)
   sup <- support_of(batch_code(o$planner, root = o$path))
-  expect_true("programs/ard/functions/ard_mine.R" %in% sup$ard)
-  expect_false("programs/ard/functions/ard_mine.R" %in% sup$tfl)
+  expect_true("programs/ard/functions/ard_mine.R" %in% sup$all)
+  expect_false("programs/ard/functions/ard_mine.R" %in% c(sup$ard, sup$tfl))
   # the batch.R written in the study folder says the same
   sup <- support_of(readLines(file.path(s$path, "programs", "batch.R")))
-  expect_true("programs/ard/functions/ard_mine.R" %in% sup$ard)
+  expect_true("programs/ard/functions/ard_mine.R" %in% sup$all)
   # without the key: nothing more
   sup <- support_of(batch_code(bs_planner()))
   expect_false(any(grepl("functions/", sup$ard, fixed = TRUE)))
@@ -502,7 +502,8 @@ test_that("the study key source files are in the support list as the ARD program
   expect_identical(.batch_own_sources(p$ard),
                    c("programs/ard/functions/ard_a.R", "programs/ard/functions/ard_b.R"))
   sup <- .batch_support(p$ard, tempfile())
-  expect_true(all(.batch_own_sources(p$ard) %in% sup$ard))
+  # (every program sources them: study_setup.R's ARD section, tflspec#1038)
+  expect_true(all(.batch_own_sources(p$ard) %in% sup$all))
   # what the programs source is in the support list, each with its part
   src <- .batch_sourced(p$ard)
   for (k in names(src)) expect_true(all(src[[k]] %in% sup[[k]]))
@@ -541,11 +542,9 @@ test_that("every file the saved programs source() is in the batch's support list
   found <- sub("^(\\./+)+", "", gsub("\\\\", "/", found))
   # (run_paths.R is the runner's own: it writes it into the batch folder)
   found <- setdiff(found, "run_paths.R")
-  # the ARD programs' study key source and ard_setup.R, a report's
-  # report_setup.R, the setups' study_setup.R and study_helpers.R, the
-  # autoexecs' batch.R
-  expect_true(all(c("programs/ard/functions/ard_mine.R", "programs/ard/ard_setup.R",
-                    "programs/tfl/report_setup.R", "programs/study_setup.R",
+  # the programs' study_setup.R, which sources study_helpers.R and the
+  # study key source, the autoexecs' batch.R
+  expect_true(all(c("programs/ard/functions/ard_mine.R", "programs/study_setup.R",
                     "programs/study_helpers.R", "programs/batch.R") %in% found),
               info = paste(found, collapse = ", "))
   sup <- .batch_support(o$planner$ard, o$path)

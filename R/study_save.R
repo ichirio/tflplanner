@@ -75,7 +75,8 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
                        spec = c("check", "overwrite"), fill_widths = FALSE) {
   spec <- match.arg(spec)
   if (!is.null(base)) study <- .merge_saved(study, base, home)
-  p <- .meta_tokens(.study_spec_keys(study$planner), study$meta)
+  # (a study made before: its copies of the study's fields as tokens go)
+  p <- .study_field_tokens_out(.study_spec_keys(study$planner))
   study$planner <- p
   root <- study$path
   # its programs as its setup has it (its folders' variables, its packages)
@@ -121,7 +122,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   snap <- .save_snapshot(root)
   done <- FALSE
   on.exit(if (!done) .save_rollback(root, snap), add = TRUE)
-  meta <- study$meta[.study_fields]
+  meta <- study$meta[.study_fields()]
   old_meta <- tryCatch(.read_meta(root), error = function(e) list())
   meta$created <- old_meta$created %||% format(Sys.Date())
   # the YAML spec: each file written only when its text changed
@@ -163,14 +164,18 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
     message("The ARD definition does not hold, so no ARD program was written ",
             "(the rest is saved):\n", ard_problem)
   }
+  # (reports whose analyses make no `ard`: their programs stop, saying so)
+  ard_no_ard <- attr(ard_files, "no_ard")
+  if (!is.null(ard_no_ard)) message(ard_no_ard)
   files <- rbind(files, ard_files)
-  setup_files <- .save_study_setup(study$meta, root, .study_rounding_source(p))
+  si <- .study_setup_inputs(p, spec = attr(ard_files, "spec"))
+  setup_files <- .save_study_setup(study$meta, root, si$study, ard = si$ard, setup = si$setup)
   # (an old study_setup.R kept as it was: why, for the save's message)
   study$setup_note <- attr(setup_files, "note")
   files <- rbind(files, setup_files,
                  .save_study_helpers(root),
                  .save_batch_programs(p, root))
-  study$meta <- .read_meta(root)[.study_fields]
+  study$meta <- .read_meta(root)[.study_fields()]
   # (the programs' checksums by their inputs, for the next session's first
   # save: R/program_hashes.R)
   .code_hash_flush()
@@ -180,6 +185,8 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   study$files <- files
   # why no ARD program was written, or NULL (the app says it)
   study$ard_problem <- ard_problem
+  # the reports with no `ard`, said one a line, or NULL (the app says it)
+  study$ard_no_ard <- ard_no_ard
   invisible(study)
 }
 

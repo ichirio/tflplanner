@@ -122,15 +122,14 @@ test_that("a grid with every column read only has no row items in its menu; a ce
 })
 
 test_that("a writer's defaults.yml takes the spec's own blocks (code lists, ADaM metadata) from its text", {
-  old <- c("content:", "- plan_style: {}", "# the study's lists", "codelists:", "  SEX: [F, M]",
-           "adam_meta:", "  variables: []", "styles:", "  standard: {}")
+  old <- c("# the study's lists", "codelists:", "  SEX: [F, M]", "adam_meta:", "  variables: []",
+           "styles:", "  standard: {}", "content:", "  defaults:", "    - plan_style: {}")
   # (the writer's copy: older -- from the file on disk -- and of another form)
-  new <- c("content:", "- plan_style: {size: 9}", "codelists:", "  SEX:", "  - F", "  - M",
-           "adam_meta:", "  variables:", "  - x", "styles:", "  standard: {}")
-  expect_identical(.keep_study_blocks(new, old),
-                   c("content:", "- plan_style: {size: 9}", old[3:7], "styles:", "  standard: {}"))
+  new <- c("codelists:", "  SEX:", "  - F", "  - M", "adam_meta:", "  variables:", "  - x",
+           "styles:", "  standard: {}", "content:", "  defaults:", "    - plan_style: {size: 9}")
+  expect_identical(.keep_study_blocks(new, old), c(old[1:5], new[8:12]))
   # a block the spec's text has not: the writer's
-  expect_identical(.keep_study_blocks(new, old[1:2]), new)
+  expect_identical(.keep_study_blocks(new, old[6:10]), new)
 })
 
 # a report file's code lists, as read (a reference: list(list = <name>, ...))
