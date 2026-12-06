@@ -18,7 +18,8 @@
 # have, such as spec-v3); else against tflspec's next (the tflspec-ref job).
 # A run by hand (workflow_dispatch) is tested against its input tflspec_ref,
 # else the same-named branch, else next.  Pull requests into next and into
-# spec-v3 (the SPEC v3 integration branch, 2026-12-02) run it.
+# spec-v3 (the SPEC v3 integration branch, 2026-12-02) run it; those into
+# spec-v3 skip the oldest-R shards (2026-12-06).
 on:
   pull_request:
     branches: [next, spec-v3]
@@ -198,8 +199,11 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-        # oldest: DESCRIPTION's Depends R, from the r-oldest job
-        r: [release, oldest]
+        # oldest: DESCRIPTION's Depends R, from the r-oldest job.  Pull
+        # requests into spec-v3 run R release only (the user, 2026-12-06: the
+        # account runs about 4 jobs at once and the queue took hours); the
+        # oldest R is still tested when spec-v3 goes into next.
+        r: ${{ github.base_ref == 'spec-v3' && fromJSON('["release"]') || fromJSON('["release", "oldest"]') }}
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
