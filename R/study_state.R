@@ -102,7 +102,20 @@
   list(ct$rest, sheets = mine(ct$sheets), lf = mine(ct$lf),
        fig = p$fig_designs[intersect(id, names(p$fig_designs))],
        spec_output = p$spec$outputs[[id]], spec_study = .program_key_spec_study(p$spec$study),
+       series_copy = .program_key_series(p),
        in_step = ct$in_step)
+}
+
+# The study's copy of its series (spec/series/<series>/): each file's md5.
+# A report is resolved on the copy's templates (its style, the study's
+# look), which tflspec reads from the study folder, so an edit of the copy
+# -- the Study tab's plan_cells, the Page dialog's style -- makes the
+# report's program again (review 2026-12-06, finding 1).  Read at each
+# call: the files change on disk without the planner changing.
+.program_key_series <- function(p) {
+  dir <- .code_context$root %||% p$spec$study$dir
+  if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !nzchar(dir)) return(NULL)
+  .series_copy_md5(dir)
 }
 
 # The study keys a report's program is written from (#738): the planner's
