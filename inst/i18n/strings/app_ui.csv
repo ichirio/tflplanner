@@ -68,8 +68,6 @@
 "Files and datasets","ファイルとデータセット"
 "The data files of the folder (data/) and what the study's programs read of them (the data catalog): a name, its level, its file, columns derived. A file put in the folder gets a row; a row with no file is a dataset made on the way. Defined once for the study, used by every report.","フォルダ（data/）のデータファイルと、試験のプログラムがそのうち何を読むか（データカタログ）：名前、レベル、ファイル、作る列。フォルダに入れたファイルには行ができます。ファイルのない行は、途中で作るデータセットです。試験で 1 回だけ定義し、すべての帳票で使います。"
 "ARDs made elsewhere are in ""ARDs taken in"" (input/ard/).","別の場所で作った ARD は「取り込んだ ARD」（input/ard/）にあります。"
-"Report sets...","帳票セット…"
-"Report sets are made and chosen on the Runs tab: this opens it","帳票セットは実行タブで作り、選びます。ここから実行タブを開きます"
 "Puts the whole list in the order of the numbers in the ids (T-14-1-2 before T-14-1-10)","リスト全体を、ID の数字の順に並べます（T-14-1-2 が T-14-1-10 より前）"
 "AI drafts","AI 連携"
 "A row's file may also be outside the study folder, by its full path (C:/adam/adsl.rds).","行のファイルは、試験フォルダの外にフルパスで置くこともできます（C:/adam/adsl.rds）。"
