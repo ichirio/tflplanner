@@ -35,9 +35,11 @@ test_that("a study's preview has its series' stub: a preset header naming row_la
   expect_gt(length(attr(pages[[1]]$data, "rtf_blank_rows") %||% pages[[1]]$blank_rows), 0L)
   # the preset's lines
   expect_true("Characteristic" %in% unlist(pages[[1]]$col_header))
-  # the series' cells: a count and its percent, {n} ({p:.1f%})
+  # the series' cells: a count and its percent, {n} ({p:.1f%}), aligned
+  # (standard_table's align_count_pct pads the count and the percent to
+  # their widths with no-break spaces: " 53 (61.6)", "  8  (9.3)")
   cells <- unlist(lapply(pages[[1]]$data[-1L], as.character))
-  expect_true(any(grepl("^[0-9]+ [(][0-9]+[.][0-9][)]$", cells)))
+  expect_true(any(grepl("^[ \u00a0]*[0-9]+[ \u00a0]+[(][0-9]+[.][0-9][)]$", cells)))
   h <- as.character(preview_html(pages))
   expect_match(h, "<table class=\"rp-pv")
   # a view ahead of its spec (an edit not saved yet): bridged, the same look
