@@ -639,3 +639,16 @@ test_that("another study's study.yml taken in keeps its tags and comments, the s
     "study_id: S1", "title: Mine", "setup: !r y <- 2", "# their comment", "keys:",
     "  population: !study ITTFL", "created: '2026-01-01 10:00:00'"))
 })
+
+test_that("a draft keeps the series card's unsaved values (series_edits)", {
+  home <- local_home()
+  s <- suppressMessages(create_study("DR-SE", series = test_series))
+  s <- suppressMessages(save_study(s, home = home))
+  d <- s
+  d$planner$series_edits <- list(tflspec_v1 = list(any_row_label = "Any TEAE", sd_missing = "true"))
+  .write_draft(d, home)
+  expect_identical(.read_draft("DR-SE", home)$planner$series_edits, d$planner$series_edits)
+  # (none: the planner read back has none either)
+  .write_draft(s, home)
+  expect_null(.read_draft("DR-SE", home)$planner$series_edits)
+})

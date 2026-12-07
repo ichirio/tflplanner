@@ -878,8 +878,8 @@
 # bridge's before and after the edits.  Unchanged by the edits: the spec's.
 # Maps (a report, an item, named arguments) key by key: the keys only the
 # spec has are kept; a key the edits add, change or remove follows `now`,
-# in now's order.  A report's content item by item when the three have the
-# same calls in the same order.  Anything else changed: now's.
+# in now's order.  A report's content item by item (.merge3_items()).
+# Anything else changed: now's.
 .merge3 <- function(spec, was, now) {
   if (identical(was, now)) return(spec)
   if (identical(spec, was)) return(now)
@@ -898,13 +898,47 @@
     attributes(out) <- c(list(names = names(out)), attributes(now)[setdiff(names(attributes(now)), "names")])
     return(out)
   }
-  fns <- function(x) vapply(x, function(i) as.character(i$fn %||% ""), "")
   items <- function(x) is.list(x) && is.null(names(x)) && all(vapply(x, inherits, NA, "tfl_item"))
-  if (items(spec) && items(was) && items(now) && length(spec) == length(now) &&
-      length(was) == length(now) && identical(fns(spec), fns(now)) && identical(fns(was), fns(now))) {
-    return(lapply(seq_along(now), function(i) .merge3(spec[[i]], was[[i]], now[[i]])))
-  }
+  if (items(spec) && items(was) && items(now)) return(.merge3_items(spec, was, now))
   now
+}
+
+# ... a report's content: its items keyed by verb and its count of that
+# verb (the 2nd plan_append), as a map.  An item the three have: merged;
+# one the edits add or change: now's; one they take away, or the spec took
+# away and the edits left as it was: gone; one only the spec has (a card
+# the sheets cannot say, `plan_filter()` of no argument, #827): kept, after
+# the spec's item before it (an edit of the sheets never drops it).  In
+# now's order.
+.merge3_items <- function(spec, was, now) {
+  key <- function(x) {
+    f <- vapply(x, function(i) as.character(i$fn %||% ""), "")
+    paste0(f, "#", stats::ave(seq_along(f), f, FUN = seq_along))
+  }
+  ks <- key(spec)
+  kw <- key(was)
+  kn <- key(now)
+  out <- list()
+  ko <- character()
+  for (i in seq_along(now)) {
+    k <- kn[[i]]
+    if (k %in% kw && k %in% ks) {
+      it <- .merge3(spec[[match(k, ks)]], was[[match(k, kw)]], now[[i]])
+    } else if (k %in% kw && identical(was[[match(k, kw)]], now[[i]])) {
+      next
+    } else {
+      it <- now[[i]]
+    }
+    out <- c(out, list(it))
+    ko <- c(ko, k)
+  }
+  for (j in which(!ks %in% c(kw, kn))) {
+    before <- intersect(rev(ks[seq_len(j - 1L)]), ko)
+    at <- if (length(before)) match(before[[1L]], ko) else 0L
+    out <- append(out, spec[j], after = at)
+    ko <- append(ko, ks[[j]], after = at)
+  }
+  out
 }
 
 .is_map <- function(x) {

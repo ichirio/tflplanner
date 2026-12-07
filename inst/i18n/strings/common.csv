@@ -1526,7 +1526,6 @@
 "the figure's title (labs(title = ))","Figure のタイトル（labs(title = )）"
 "the grades as ""rows"" under each term, or as ""cols"" in each group","グレードを各項目の下の ""rows"" にするか、各グループ内の ""cols"" にする"
 "the interval's level (survfit2(conf.int = )); NULL: 0.95","区間の水準（survfit2(conf.int = )）; NULL: 0.95"
-"the interval's transformation (survfit2(conf.type = )); NULL: log","区間の変換（survfit2(conf.type = )）; NULL: log"
 "the label column's heading","ラベル列の見出し"
 "the label of a term's count at any grade","いずれかのグレードでの項目の件数のラベル"
 "the legend's place (theme(legend.position = )); NULL: inside","凡例の位置（theme(legend.position = )）; NULL: Figure の内側"

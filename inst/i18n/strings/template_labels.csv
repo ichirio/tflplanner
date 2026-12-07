@@ -352,6 +352,8 @@
 "The censoring variable (0 is the event, any other value a censoring).","打ち切りの変数（0 がイベント、0 以外は打ち切り）。"
 "The level of the confidence interval of the curves (0.95 is 95%).","曲線の信頼区間の水準（0.95 は 95%）。"
 "The interval's transformation (survfit2(conf.type = )); not given: the KM method's default in the study's ARD methods (log-log in the sample standard).","区間の変換（survfit2(conf.type = )）。指定なし: 試験の ARD の方法にある KM 法のデフォルト（サンプルの標準では log-log）。"
+"The interval's transformation (survfit2(conf.type = )); not given: the KM method's default in the study's ARD methods (log-log in the sample standard, SAS PROC LIFETEST's default, which differs from survfit's own default, log; a company's ARD methods may say another).","区間の変換（survfit2(conf.type = )）。指定なし: 試験の ARD の方法にある KM 法のデフォルト（サンプルの標準では log-log。SAS PROC LIFETEST のデフォルトで、survfit 自体のデフォルト log とは異なる。会社の ARD の方法では別の値のこともある）。"
+"the interval's transformation (survfit2(conf.type = )); NULL: the KM method's default of the ARD methods (log-log in the sample standard, SAS PROC LIFETEST's default; survfit's own default is log; a company's ARD methods may say another)","区間の変換（survfit2(conf.type = )）。NULL: ARD の方法にある KM 法のデフォルト（サンプルの標準では log-log。SAS PROC LIFETEST のデフォルトで、survfit 自体のデフォルトは log。会社の ARD の方法では別の値のこともある）"
 "The y axis, survival S(t) or the cumulative 1 - S(t) (ggsurvfit's type).","y 軸。生存 S(t) か累積 1 - S(t)（ggsurvfit の type）。"
 "The colour of each group, by its name. None - the study's palette (scale_colour_tfl) in the group order.","群ごとの色（群の名前で指定）。指定なし: 試験のパレット（scale_colour_tfl）を群の順に使う。"
 "The line type of each group, by its name. None - the curves are all solid.","群ごとの線の種類（群の名前で指定）。指定なし: 曲線はすべて実線。"

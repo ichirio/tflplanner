@@ -1,4 +1,4 @@
-# A pull request into next or spec-v3: one light job -- the package installed
+# A pull request into next: one light job -- the package installed
 # and the representative tests run (.github/smoke-tests.csv: one or two files
 # per feature), on ubuntu with R release (the user, 2026-12-06: the light
 # CI); no --as-cran, no other platforms, no pkgdown.  The full suite (every
@@ -19,7 +19,7 @@
 # else the same-named branch, else next.
 on:
   pull_request:
-    branches: [next, spec-v3]
+    branches: [next]
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
     inputs:

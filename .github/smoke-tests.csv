@@ -1,4 +1,4 @@
-# The representative tests a pull request into next or spec-v3 runs (quick-check.yaml,
+# The representative tests a pull request into next runs (quick-check.yaml,
 # the user 2026-12-06): one or two files per feature.  The full suite runs nightly on next.
 # A file named here that is gone fails the job; a new feature adds its line here.
 file,feature
@@ -24,4 +24,5 @@ test-col-header-form.R,column header form
 test-cells-vars.R,cells and variables
 test-standards.R,standards
 test-adam-levels.R,ADaM levels
-test-arg-defs.R,the argument and schema contract (spec-v3 has no test-contract.R)
+test-arg-defs.R,the argument and schema contract
+test-contract.R,the argument-dictionary lookups
