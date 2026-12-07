@@ -1,11 +1,12 @@
-# A pull request into next: one light job -- the package installed
-# and the representative tests run (.github/smoke-tests.csv: one or two files
-# per feature), on ubuntu with R release (the user, 2026-12-06: the light
-# CI); no --as-cran, no other platforms, no pkgdown.  The full suite (every
-# file, in 4 shards, on R release and on the oldest R DESCRIPTION allows, and
-# the sample study's whole run) runs nightly on next (nightly.yaml); a red
-# nightly run is fixed before the next pull request.  The full R-CMD-check
-# (6 environments) runs on the pull request that takes next into main.
+# A pull request into next: the package installed and its tests run, on
+# ubuntu with R release and with the oldest R DESCRIPTION allows (`Depends:
+# R (>= x.y)`, read from DESCRIPTION by the r-oldest job: a function or
+# argument newer than it, such as tools::md5sum(bytes =) of R 4.5 in #906,
+# fails there before the merge), each in 4 shards at the same time (#747); no --as-cran,
+# no other platforms, no pkgdown -- so that next does not queue behind the
+# full matrix.  It runs every test file (TFLPLANNER_QUICK is false), each in
+# exactly one shard: this is the one regression run before the merge.  The full R-CMD-check (6 environments)
+# runs on the pull request that takes next into main.
 # The tests run only once the pull request is ready to merge: when it gets
 # the automerge label, and on each push after that (the user, 2026-11-22: the
 # regression tests once before the merge; a push before it tests only the
@@ -16,10 +17,11 @@
 # name as this one's head, then its base (an integration branch both repos
 # have, such as spec-v3); else against tflspec's next (the tflspec-ref job).
 # A run by hand (workflow_dispatch) is tested against its input tflspec_ref,
-# else the same-named branch, else next.
+# else the same-named branch, else next.  Pull requests into next and into
+# spec-v3 (the SPEC v3 integration branch, 2026-12-02) run it.
 on:
   pull_request:
-    branches: [next]
+    branches: [next, spec-v3]
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
     inputs:
@@ -35,12 +37,76 @@ permissions:
   pull-requests: read
 
 jobs:
+  # Every test file runs in one shard.  .github/test-shards.csv places the
+  # measured ones; a file not in it runs in the shard its name gives
+  # (1 + the sum of its bytes mod 4, the same rule as the shard step), and
+  # this job only warns, naming it and its shard.  It fails when the map names
+  # a file twice, a file that is gone, or a shard that is not 1-4 (#747).
+  # Gated as the shards are.
+  tests-shard-map:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'automerge') ||
+      (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'automerge'))
+    runs-on: ubuntu-latest
+    name: tests (shard map)
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Every test file in exactly one shard
+        shell: bash
+        run: |
+          map=.github/test-shards.csv
+          t=$(mktemp -d)
+          ls tests/testthat/test-*.R | xargs -n1 basename | sort > "$t/files"
+          grep -v '^#' "$map" | tail -n +2 | cut -d, -f1 | sort > "$t/mapped"
+          ok=true
+          none=$(comm -23 "$t/files" <(sort -u "$t/mapped"))
+          gone=$(comm -13 "$t/files" <(sort -u "$t/mapped"))
+          twice=$(uniq -d "$t/mapped")
+          bad=$(grep -v '^#' "$map" | tail -n +2 | awk -F, '$2 !~ /^[1-4]$/ {print $1}')
+          # (a file not in the map runs in the shard its name gives: said, not failed)
+          for f in $none; do
+            k=$(( $(printf '%s' "$f" | od -An -tu1 -v | awk '{for (i = 1; i <= NF; i++) s += $i} END {print s}') % 4 + 1 ))
+            echo "::warning::$f is not in $map: it runs in shard $k (add a line with its measured minutes to balance the shards)"
+          done
+          if [ -n "$gone" ]; then ok=false; echo "::error::In $map but not in tests/testthat:"; echo "$gone"; fi
+          if [ -n "$twice" ]; then ok=false; echo "::error::In more than one line of $map:"; echo "$twice"; fi
+          if [ -n "$bad" ]; then ok=false; echo "::error::A shard that is not 1-4:"; echo "$bad"; fi
+          for k in 1 2 3 4; do
+            grep -v '^#' "$map" | tail -n +2 | awk -F, -v k=$k '$2 == k {n++; m += $3} END {printf "shard %s: %d files, %.1f min measured\n", k, n, m}'
+          done
+          $ok
+
+  # The oldest R DESCRIPTION allows, for the tests shards below (one copy
+  # of it: DESCRIPTION's).  Gated as the shards are.
+  r-oldest:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'automerge') ||
+      (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'automerge'))
+    runs-on: ubuntu-latest
+    name: oldest R (from DESCRIPTION)
+    outputs:
+      r: ${{ steps.r.outputs.r }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Depends R (>= x.y)
+        id: r
+        shell: bash
+        run: |
+          r=$(tr -d '\r' < DESCRIPTION | grep -oE '(^|[ ,])R \(>= *[0-9.]+\)' | head -n 1 | grep -oE '[0-9.]+' || true)
+          if [ -z "$r" ]; then echo "::error::No 'R (>= x.y)' in DESCRIPTION"; exit 1; fi
+          echo "oldest R: $r"
+          echo "r=$r" >> "$GITHUB_OUTPUT"
+
   # The tflspec every test job installs, one commit for all of them: the
   # pair's (an open tflspec pull request this one's body names with
   # `merge-after: ichirio/tflspec#N`; its head), a run by hand's
   # tflspec_ref, else tflspec's branch named as this pull request's head or
   # base (a run by hand: its branch), else next.  Its line, printed here and
-  # by the tests job,
+  # by every shard,
   #   tflspec-tested: pr=<N|none> ref=<branch> sha=<40 hex>
   # is what the automerge script reads: it merges tflspec#N only after a
   # green run of its pair printed N's head sha.  A re-run resolves it again
@@ -105,12 +171,13 @@ jobs:
           echo "$line" >> "$GITHUB_STEP_SUMMARY"
           { echo "repo=$repo"; echo "sha=$sha"; echo "line=$line"; } >> "$GITHUB_OUTPUT"
 
-  # The representative test files (.github/smoke-tests.csv), in one job.  Its
-  # name starts with "tests" (the automerge script waits for every tests*
-  # check).  TFLPLANNER_QUICK is true: the slowest tests (skip_if_quick(),
-  # tests/testthat/helper.R) wait for the nightly run.
+  # The test files in 4 shards that run at the same time (#747): each is a
+  # job of its own, with the files .github/test-shards.csv gives it, once on
+  # R release and once on the oldest R (every file runs once on each).  A
+  # job's name starts with "tests" (the automerge script waits for every
+  # tests* check).
   tests:
-    needs: tflspec-ref
+    needs: [r-oldest, tflspec-ref]
     # the automerge label just added, or a push to a pull request that has it
     # (another label added does not run it again)
     if: >-
@@ -118,12 +185,21 @@ jobs:
       (github.event.action == 'labeled' && github.event.label.name == 'automerge') ||
       (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'automerge'))
     # a newer run of the same pull request cancels the one still going (here,
-    # not on the workflow: a skipped run must not cancel a running one)
+    # not on the workflow: a skipped run must not cancel a running one); one
+    # group per shard, so the shards do not cancel one another
     concurrency:
-      group: quick-check-${{ github.event.pull_request.number || github.run_id }}
+      group: quick-check-${{ github.event.pull_request.number || github.run_id }}-${{ matrix.shard }}-${{ matrix.r }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
-    name: tests (smoke, ubuntu-latest, R release)
+    # (the release jobs keep their names: tests (shard k/4, ubuntu-latest, R release))
+    name: tests (shard ${{ matrix.shard }}/4, ubuntu-latest, R ${{ matrix.r == 'oldest' && needs.r-oldest.outputs.r || 'release' }})
+
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+        # oldest: DESCRIPTION's Depends R, from the r-oldest job
+        r: [release, oldest]
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
@@ -136,6 +212,7 @@ jobs:
 
       - uses: r-lib/actions/setup-r@v2
         with:
+          r-version: ${{ matrix.r == 'oldest' && needs.r-oldest.outputs.r || 'release' }}
           use-public-rspm: true
 
       - uses: r-lib/actions/setup-r-dependencies@v2
@@ -143,9 +220,13 @@ jobs:
           extra-packages: any::testthat, any::remotes
           needs: check
 
+      - name: The R tested
+        shell: Rscript {0}
+        run: cat(R.version.string, "\n")
+
       # rtfreporter from its next, tflspec the commit the tflspec-ref job gives
-      # (the pair's, else next); the commits in the log, and the tflspec-tested
-      # line
+      # (the pair's, else next); the commits in the log (every shard prints
+      # them, and the tflspec-tested line: they test the same ones)
       - name: tflspec (the pair's, else next) and rtfreporter from next
         shell: Rscript {0}
         env:
@@ -167,44 +248,112 @@ jobs:
         run: R CMD INSTALL --no-docs --no-multiarch .
 
       # 4 workers (Config/testthat/parallel): setup-r sets options(Ncpus = 1),
-      # which testthat reads before TESTTHAT_CPUS
-      - name: Tests (the representative files)
+      # which testthat reads before TESTTHAT_CPUS -- the tests ran in one
+      # process ("Starting 1 test process").  TFLPLANNER_QUICK is false: the
+      # slowest files (skip_if_quick(), tests/testthat/helper.R) run too, since
+      # next has no other full run (the user, 2026-11-22).
+      - name: Tests (shard ${{ matrix.shard }})
         env:
           TESTTHAT_CPUS: 4
-          TFLPLANNER_QUICK: true
+          TFLPLANNER_QUICK: false
+          SHARD: ${{ matrix.shard }}
         shell: Rscript {0}
         run: |
           options(Ncpus = 4L)
+          # every file runs to its end (the counts below are the shard's)
           testthat::set_max_fails(Inf)
           pkg <- read.dcf("DESCRIPTION", fields = "Package")[1L, 1L]
-          sm <- utils::read.csv(".github/smoke-tests.csv", comment.char = "#",
-                                colClasses = "character")
-          gone <- sm$file[!file.exists(file.path("tests", "testthat", sm$file))]
-          if (length(gone)) {
-            stop("In .github/smoke-tests.csv but not in tests/testthat: ",
-                 paste(gone, collapse = ", "))
-          }
-          stems <- sub("[.]R$", "", sub("^test-", "", sm$file))
-          stopifnot(length(stems) > 0L, !anyDuplicated(stems),
-                    all(grepl("^[A-Za-z0-9_.-]+$", stems)))
+          map <- utils::read.csv(".github/test-shards.csv", comment.char = "#",
+                                 colClasses = "character")
+          # a file not in the map: the shard its name gives (1 + the sum of its
+          # bytes mod 4, as the shard map job says)
+          all_files <- basename(Sys.glob("tests/testthat/test-*.R"))
+          new <- setdiff(all_files, map$file)
+          by_name <- vapply(new, function(f) sum(as.integer(charToRaw(f))) %% 4L + 1L, 1L)
+          files <- c(map$file[map$shard == Sys.getenv("SHARD")],
+                     new[as.character(by_name) == Sys.getenv("SHARD")])
+          stems <- sub("[.]R$", "", sub("^test-", "", files))
+          stopifnot(length(stems) > 0L, all(grepl("^[A-Za-z0-9_-]+$", stems)))
           cat(length(stems), "files:", stems, fill = TRUE)
           library(pkg, character.only = TRUE)
           res <- testthat::test_dir("tests/testthat", package = pkg, load_package = "installed",
-                                    filter = paste0("^(", paste(gsub(".", "[.]", stems, fixed = TRUE),
-                                                                collapse = "|"), ")$"),
+                                    filter = paste0("^(", paste(stems, collapse = "|"), ")$"),
                                     reporter = testthat::ProgressReporter$new(show_praise = FALSE),
                                     stop_on_failure = FALSE)
           d <- as.data.frame(res)
-          out <- c(sprintf("## Tests (smoke), R %s (TFLPLANNER_QUICK=true)", getRversion()),
-                   sprintf("%d of %d files, %d tests, %d expectations; %d failed, %d errors, %d skipped",
-                           length(unique(d$file)), length(stems), nrow(d), sum(d$nb),
-                           sum(d$failed), sum(d$error), sum(d$skipped)),
+          out <- c(sprintf("## Tests, shard %s, R %s (TFLPLANNER_QUICK=false)", Sys.getenv("SHARD"), getRversion()),
+                   sprintf("%d files, %d tests, %d expectations; %d failed, %d errors, %d skipped",
+                           length(unique(d$file)), nrow(d), sum(d$nb), sum(d$failed),
+                           sum(d$error), sum(d$skipped)),
                    "", "Errors and failures:",
                    unique(d$file[d$error | d$failed > 0L]))
           cat(out, sep = "\n")
           cat(out, file = Sys.getenv("GITHUB_STEP_SUMMARY"), sep = "\n", append = TRUE)
+          # a shard that ran fewer files than its map gives (a file that
+          # stopped before its first test is still counted by testthat)
           if (length(unique(d$file)) < length(stems)) {
             message("Files that reported nothing: ",
-                    paste(setdiff(sm$file, unique(d$file)), collapse = ", "))
+                    paste(setdiff(files, unique(d$file)), collapse = ", "))
           }
           if (sum(d$failed) > 0L || any(d$error)) quit(status = 1L)
+
+  # The sample study's whole run (tests/testthat/test-sample-run-heavy.R, about
+  # a minute): every program of SAMPLE-01 runs without error (#879).  A job of
+  # its own and not blocking: continue-on-error, so a failure shows as a red
+  # job but the pull request is not held by it; the test shards leave this
+  # test out (they do not set TFLPLANNER_HEAVY).  Its name does not start with
+  # "tests" (the automerge script waits for every tests* check).
+  sample-run:
+    needs: tflspec-ref
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'automerge') ||
+      (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'automerge'))
+    concurrency:
+      group: quick-check-${{ github.event.pull_request.number || github.run_id }}-sample-run
+      cancel-in-progress: true
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    name: sample run (non-blocking, ubuntu-latest, R release)
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      NOT_CRAN: true
+      TFLPLANNER_HEAVY: true
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::testthat, any::remotes
+          needs: check
+
+      - name: tflspec (the pair's, else next) and rtfreporter from next
+        shell: Rscript {0}
+        env:
+          TFLSPEC_REPO: ${{ needs.tflspec-ref.outputs.repo }}
+          TFLSPEC_SHA: ${{ needs.tflspec-ref.outputs.sha }}
+        run: |
+          remotes::install_github("ichirio/rtfreporter@next", upgrade = "never", dependencies = FALSE)
+          remotes::install_github(paste0(Sys.getenv("TFLSPEC_REPO"), "@", Sys.getenv("TFLSPEC_SHA")),
+                                  upgrade = "never", dependencies = FALSE)
+
+      - name: Install the package
+        run: R CMD INSTALL --no-docs --no-multiarch .
+
+      - name: Test (the sample's whole run)
+        shell: Rscript {0}
+        run: |
+          library(tflplanner)
+          res <- testthat::test_file("tests/testthat/test-sample-run-heavy.R",
+                                     package = "tflplanner", load_package = "installed",
+                                     reporter = "progress", stop_on_failure = TRUE)
+          d <- as.data.frame(res)
+          stopifnot(sum(d$skipped) == 0L)
