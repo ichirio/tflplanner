@@ -46,16 +46,17 @@
 }
 
 # The folders a series is looked for in, in tflspec::tfl_series_dir()'s
-# order: `dir`, the option, tflplanner's home (R_user_dir()), the package's.
+# order: `dir`, the option, tflplanner's home (wherever it is), the package's.
 .copy_search_dirs <- function(dir = NULL) {
-  c(dir, getOption("tflspec.series_dir"),
-    file.path(tools::R_user_dir("tflplanner", "data"), "standards", "series"),
+  .series_dir_option()
+  c(dir, getOption("tflspec.series_dir"), .home_series_dir(),
     system.file("series", package = "tflspec"))
 }
 
 # The source folder of a series and where it is from: list(path, source)
 # with source "dir", "option", "user" or "package"; NULL when none has it.
 .copy_find <- function(series, dir = NULL) {
+  .series_dir_option()
   path <- tryCatch(tflspec::tfl_series_dir(series, dir = dir), error = function(e) NULL)
   if (is.null(path)) return(NULL)
   path <- normalizePath(path, winslash = "/", mustWork = TRUE)
@@ -64,7 +65,8 @@
     d <- d[nzchar(d)]
     length(d) > 0L && any(normalizePath(d, winslash = "/", mustWork = FALSE) == parent)
   }
-  source <- if (under(dir)) "dir" else if (under(getOption("tflspec.series_dir"))) "option" else
+  source <- if (under(dir)) "dir" else if (under(.home_series_dir())) "user" else
+    if (under(getOption("tflspec.series_dir"))) "option" else
     if (under(system.file("series", package = "tflspec"))) "package" else "user"
   list(path = path, source = source)
 }
