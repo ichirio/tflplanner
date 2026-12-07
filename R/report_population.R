@@ -422,8 +422,9 @@ set_report_population <- function(x, output_id, population) {
   if (!has && is.null(args$population)) return(o)
   if (has && identical(as.character(unlist(args$population)), as.character(population[1L]))) return(o)
   if (has) args["population"] <- list(as.character(population[1L])) else args$population <- NULL
-  # (in the place the file has it, a new one in its step's: .tpl_write_args())
-  o$template <- .tpl_write_args(t, args, by_step = TRUE)
+  # (a series template's directly under `template:`, a built-in's where
+  # the file has it: .tpl_write_args())
+  o$template <- .tpl_write_args(t, args)
   o
 }
 

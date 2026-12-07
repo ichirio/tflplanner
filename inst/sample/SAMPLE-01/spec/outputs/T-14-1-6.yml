@@ -2,8 +2,8 @@ id: T-14-1-6
 kind: table
 label: Demographics, race's Asian sub-categories as a block of their own (screened
   subjects by arm, Total; ASIANSUB derived for demonstration)
-extends:
-  - defaults
+template:
+  name: tflspec_v1/standard_table
 codelists:
   ARMGRP:
     - value: Drug X
@@ -154,6 +154,9 @@ content:
         ETHNIC: Ethnicity, n (%)
   - plan_paginate_rows:
       max_rows: 45
+tokens:
+  OUTPUT_TITLE: Demographic Characteristics and the Asian Sub-categories of Race
+  OUTPUT_POPULATION: All Screened Subjects
 page:
   footer:
     '1':
@@ -164,8 +167,5 @@ page:
         derived for demonstration from the country (China, Japan, Korea; an Asian
         subject of another country: Other); they are not in the source data.  As an
         EDC collects them, each race has its own sub-category column.'
-  tokens:
-    OUTPUT_TITLE: Demographic Characteristics and the Asian Sub-categories of Race
-    OUTPUT_POPULATION: All Screened Subjects
 note: Demographics; race's Asian sub-categories as a block of their own
 

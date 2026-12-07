@@ -330,11 +330,18 @@ test_that("a dataset part and a study-defaults part are not written by the cards
   skip_on_cran()
   f <- parts_fixture()
   p <- f$p
-  # a part of the study's defaults: not the report's own, so none to write
+  # a part of the study's defaults: not the report's own, so none to write.
+  # (The study's default cards are its copy of the series' standard_table,
+  # PR-3b: the part goes there, in a copy of the study's spec.)
   q <- p
-  std <- tflspec::tfl_item("plan_append", list(name = "std", content = .part_quickstart()))
-  std$from <- "defaults"
-  q$spec$study$defaults$content <- c(q$spec$study$defaults$content %||% list(), list(std))
+  d <- tempfile("parts-defaults")
+  dir.create(d)
+  file.copy(file.path(p$spec$study$dir, c("study.yml", "spec")), d, recursive = TRUE)
+  tf <- file.path(d, "spec", "series", "tflspec_v1", "templates", "standard_table.yml")
+  std <- strsplit(.part_items_yaml(.part_quickstart()), "\n", fixed = TRUE)[[1L]]
+  writeLines(c(readLines(tf, warn = FALSE), "  - plan_append:", "      name: std", "      content:",
+               paste0("        ", std)), tf)
+  q$spec$study$dir <- normalizePath(d, "/")
   other <- "T-14-1-2"
   items <- .spec_items(q, other)$items
   expect_identical(vapply(.part_modes(items), `[[`, "", "mode"), "defaults")

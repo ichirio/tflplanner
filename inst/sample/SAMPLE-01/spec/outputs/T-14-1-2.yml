@@ -1,8 +1,8 @@
 id: T-14-1-2
 kind: table
 label: Subject disposition
-extends:
-  - defaults
+template:
+  name: tflspec_v1/standard_table
 codelists:
   TRT01A:
     - value: Drug X
@@ -46,9 +46,8 @@ content:
         EOSSTT: Status at end of study, n (%)
   - plan_paginate_rows:
       max_rows: 24
-page:
-  tokens:
-    OUTPUT_TITLE: Subject Disposition
-    OUTPUT_POPULATION: Safety Analysis Set
+tokens:
+  OUTPUT_TITLE: Subject Disposition
+  OUTPUT_POPULATION: Safety Analysis Set
 note: Disposition
 

@@ -1,0 +1,6 @@
+# tflspec_v1/templates/standard_listing.yml: the style of a listing (plan
+# 12.2): the standard page as it is.  small_listing extends it with a
+# smaller page.
+name: standard_listing
+label: Standard listing
+extends: standard

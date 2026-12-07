@@ -17,7 +17,7 @@ test_that(".tpl_drawn_value(): the report's value, else the study's as tflspec f
   expect_identical(.tpl_drawn_value(p, "R1", list(), utils::modifyList(prm, list(default = "{n}"))), "{n}")
 })
 
-test_that("a new demog report: the study standard's count_cell and col_header the card drew come back, and are not written into args", {
+test_that("a new demog report: the study standard's count_cell the card drew comes back, and is not written into args", {
   skip_if_quick()
   home <- local_home()
   suppressMessages(create_sample_study(run = FALSE, home = home, study_id = "TSTD"))
@@ -33,13 +33,17 @@ test_that("a new demog report: the study standard's count_cell and col_header th
     id <- "T-SD-1"
     args0 <- .tpl_of(rv$p, id)$args
     expect_setequal(names(args0), c("by", "continuous"))
-    # (the study standard fills them: tflspec says so)
-    expect_true(all(c("count_cell", "col_header") %in% .tpl_filled(rv$p, id)$study))
+    # (the study standard fills count_cell: tflspec says so; col_header is
+    # the template's own default, the arm line over Characteristic and the
+    # (N=) line, tflspec#1121 -- not the study's)
+    filled <- .tpl_filled(rv$p, id)$study
+    expect_true("count_cell" %in% filled)
+    expect_false("col_header" %in% filled)
     session$setInputs(target = id, nav = "make", step = "content")
     session$flushReact()
     h <- paste(as.character(output$tpl_card$html), collapse = "")
-    # each field's value as drawn comes back from the page: no edit
-    for (a in c("count_cell", "col_header")) {
+    # the field's value as drawn comes back from the page: no edit
+    for (a in "count_cell") {
       iid <- paste0("tpl_", .tpl_id_part(nm), "__", a)
       m <- regmatches(h, regexpr(sprintf('id="%s"[^>]*value="[^"]*"', iid), h))
       expect_length(m, 1L)

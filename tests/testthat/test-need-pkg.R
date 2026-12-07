@@ -98,7 +98,7 @@ test_that("the ARD functions of a package not installed stay listed, marked", {
 test_that("the analysis form: a function needing a missing package is marked, choosing it says so", {
   skip_on_cran()
   local_home()
-  s <- create_study("NP")
+  s <- new_study("NP")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   s$planner <- first_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
@@ -165,7 +165,7 @@ test_that("a template report whose package is missing stops before it is run", {
 test_that("run_study(), run_batch() and preview_code() check the reports' packages first", {
   local_home()
   p <- add_output(new_planner(), "F1", process_code = "content <- 1")
-  s <- create_study("PK", planner = p)
+  s <- new_study("PK", planner = p)
   missing_pkgs("ggsurvfit")
   testthat::local_mocked_bindings(.report_needs = function(p, output_id, templates = NULL)
     if (identical(output_id, "F1")) c("survival", "ggsurvfit") else character())

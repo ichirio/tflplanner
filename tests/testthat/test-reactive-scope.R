@@ -12,7 +12,7 @@ test_that("a table's cell edited: the ARD state and the report list are not work
   local_home()
   p <- add_output(new_planner(), "T1", type = "table", description = "one")
   p <- add_output(p, "T2", type = "table", description = "two")
-  create_study("RS", planner = p)
+  new_study("RS", planner = p)
   n <- new.env()
   n$ard <- 0L
   n$rows <- 0L
@@ -86,7 +86,7 @@ test_that("a save writes only the files of the YAML spec whose text changed", {
   local_home()
   p <- add_output(new_planner(), "T1", type = "table", description = "one")
   p <- add_output(p, "T2", type = "table", description = "two")
-  s <- create_study("BK", planner = p)
+  s <- new_study("BK", planner = p)
   spec <- file.path(s$path, study_layout()[["spec"]])
   t1 <- file.path(spec, "outputs", "T1.yml")
   t2 <- file.path(spec, "outputs", "T2.yml")

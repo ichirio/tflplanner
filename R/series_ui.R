@@ -12,10 +12,19 @@
   exists("tfl_series_list", envir = asNamespace("tflspec"), inherits = FALSE)
 }
 
+# The folder of the company's series: <home>/standards/series (canon 11-12,
+# 11-16), wherever the home is.  The one place that says it: the screen, the
+# copy (.copy_search_dirs()) and the programs (.program_series_dirs()) use it.
+.home_series_dir <- function(home = tflplanner_home()) {
+  file.path(home, "standards", "series")
+}
+
 # Where a site's series are: tflplanner's home's standards/series, told to
 # tflspec when the home is not R_user_dir() (tflspec looks there itself).
 # An option set by the user is kept; one this function set before follows
-# the home.
+# the home.  Called before tflplanner asks tflspec for a series' source (the
+# series screen, the series list, a copy), so a moved home is seen by the
+# screens and the R functions alike.
 .series_opt <- new.env(parent = emptyenv())
 .series_dir_option <- function(home = tflplanner_home()) {
   user <- normalizePath(tools::R_user_dir("tflplanner", "data"), "/", mustWork = FALSE)
@@ -23,7 +32,7 @@
   mine <- !is.null(now) && identical(now, .series_opt$set)
   if (!is.null(now) && !mine) return(invisible(now))
   want <- if (identical(normalizePath(home, "/", mustWork = FALSE), user)) NULL else
-    file.path(home, "standards", "series")
+    .home_series_dir(home)
   options(tflspec.series_dir = want)
   .series_opt$set <- want
   invisible(want)
@@ -193,7 +202,7 @@
 .series_copies_ui <- function(d, t = identity) {
   if (is.null(d) || !NROW(d)) {
     return(shiny::p(class = "small text-muted",
-                    t("This study has no copies yet: adding a report from a template copies it into the study (tfl_copy_templates).")))
+                    t("This study has no copy of a series: a study is made with one (create_study(series =)); tfl_copy_templates() copies one into it.")))
   }
   rows <- lapply(seq_len(nrow(d)), function(i) {
     tpl <- d$template[i]

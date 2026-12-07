@@ -394,7 +394,7 @@ app_ui <- function(lang = "en") {
       shiny::p(shiny::strong(t("A report")), ": ",
                t("its own rows. Where it has none, it uses the study defaults.")),
       shiny::p(shiny::strong(t("Study defaults")), ": ",
-               t("rows whose output_id is blank. They apply to every report that has no row of its own for the same thing: the page header, the run-information footer, the usual cell template, ...")),
+               t("rows whose output_id is blank: only the study's tokens, the statistics' decimals and the report files' settings. The study's look (the page header, the run-information footer, the usual cell template ...) is its copy of its series: change it in step 4 page.")),
       shiny::p(shiny::strong(t("ALL")), ": ",
                t("every row of every report and the defaults at once, with output_id shown: for bulk edits and pasting from Excel.")),
       # the marks after a report's title: its run's state
@@ -512,7 +512,7 @@ app_ui <- function(lang = "en") {
       shiny::div(
         id = "ard_pane", class = "btn-group btn-group-sm", role = "group",
         lay_btn("data-pane" = "def", t("The analyses")),
-        lay_btn("data-pane" = "out", "SPEC | Code | Result"))),
+        lay_btn("data-pane" = "out", paste("SPEC", t("Code"), t("Result"), sep = " | ")))),
     shiny::div(
       id = "ard_split", class = "rp-split rp-lay-side rp-show-def",
       bslib::card(
@@ -680,7 +680,7 @@ app_ui <- function(lang = "en") {
     .stage_fold_bar("page", lang),
     # (a template report's "page" arguments)
     shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_card_page")),
-    pane_head(t("This report's page"), t("The page of the report chosen on the left: its titles, footnotes, its own header or footer, and values of your own to insert ({STUDY} ...). Study defaults = every report's.")),
+    pane_head(t("The page"), t("The page of the report chosen on the left: its titles, footnotes, its own header or footer, and values of your own to insert ({STUDY} ...). Study defaults = every report's.")),
     shiny::tags$style(shiny::HTML(.page_form_css)),
     shiny::tags$script(shiny::HTML(.page_form_js)),
     # its page pattern (Standard, Compact ...): what it inherits
@@ -696,8 +696,8 @@ app_ui <- function(lang = "en") {
         lay_btn("data-lay" = "one", t("One pane"))),
       shiny::div(
         id = "page_pane", class = "btn-group btn-group-sm", role = "group",
-        lay_btn("data-pane" = "def", t("This report's page")),
-        lay_btn("data-pane" = "out", "SPEC | Code | Result"))),
+        lay_btn("data-pane" = "def", t("The page")),
+        lay_btn("data-pane" = "out", paste("SPEC", t("Code"), t("Result"), sep = " | ")))),
     # the input on the left -- the page's form -- and on the right what it
     # makes: the first page, the program, the rows as they are written
     # (SPEC, read only); the right stays in view as the form scrolls

@@ -49,15 +49,17 @@ test_that("the code lists' dialog and step 2: a grid edit changes that cell and 
   for (sh in names(text_sheets)) {
     p <- set_sheet_rows(p, sh, "T1", text_sheets[[sh]](3L))
     p <- set_sheet_rows(p, sh, "T2", text_sheets[[sh]](2L))
-    # (a code list is a report's: no study defaults)
-    if (sh != "codelists") p <- set_sheet_rows(p, sh, NA, text_sheets[[sh]](1L))
+    # (a code list is a report's: no study defaults; the sheets of the look
+    # hold reports only, tflspec#1078 -- the study's look is its copy of its
+    # series --: the tokens alone have study rows, study.yml's)
+    if (sh == "tokens") p <- set_sheet_rows(p, sh, NA, text_sheets[[sh]](1L))
   }
   # the page and the report: settings the app draws no field for
   p <- set_sheet_rows(p, "page", "T1", data.frame(orientation = "landscape",
                                                   margin_top_in = "1.25", markup = "TRUE"))
   p <- set_sheet_rows(p, "report", "T1", data.frame(type = "table", watermark = "DRAFT",
                                                     page_header = "FALSE"))
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     # the code lists' editor (1-1's dialog): every variable
@@ -102,7 +104,7 @@ test_that("the code lists' dialog and step 2: a grid edit changes that cell and 
 # a table study with an ARD read for the builder: AGE (continuous), SEX
 # (categorical) by TRT01A
 builder_study <- function(id, p) {
-  s <- create_study("B1", planner = p)
+  s <- new_study("B1", planner = p)
   ard <- cards::ard_stack(cards::ADSL, .by = TRT01A,
                           cards::ard_continuous(variables = AGE),
                           cards::ard_categorical(variables = SEX))
@@ -201,7 +203,12 @@ test_that("step 2, the table builder: what it cannot show stays as written", {
     expect_identical(pc$continuous$args$Median, pc0$continuous$args$Median)
     expect_match(as.character(unclass(pc$continuous$args$Median[[1L]])), "!is.na(median)", fixed = TRUE)
     expect_identical(pc$categorical, pc0$categorical)
-    expect_identical(pc$na, pc0$na)
+    # (the missing text as the program has it: the report's own "-" is the
+    # study's copy of its series' (standard_table's plan_cells), so the
+    # report's own layer, which holds what differs, may leave it out)
+    eff <- function(x) .builder_args(builder_items(x, "T-DM"), "plan_cells")$na
+    expect_identical(eff(rv$p), "-")
+    expect_identical(eff(rv$p), eff(p0))
     expect_identical(item(rv$p, "table_plan"), item(p0, "table_plan"))
     edited <- rv$p
     session$setInputs(save = 1)
@@ -221,7 +228,7 @@ test_that("step 2, the listing form: what it cannot show stays as written", {
   p <- set_lf_rows(p, "listing_cols", "L1", data.frame(
     vars = "USUBJID | AGE", label = "Subject\nAge", width = "12",
     collapse_repeats = "TRUE"))
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     env <- session$userData$lf_env
@@ -269,7 +276,7 @@ test_that("step 2, the figure designer: what it cannot show stays as written", {
   d$plot$y_max <- "180"
   d$plot$my_setting <- "kept"
   p <- set_fig_design(p, "F1", d)
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     pd <- session$userData$pd
@@ -309,7 +316,7 @@ test_that("the designer's form follows a design put in place of the one there (#
   d <- tflspec::tfl_fig_template("mean_se", data = "ADVS", param = "SYSBP", group = "TRT01A")
   d$plot$x_label <- "Old label"
   p <- set_fig_design(p, "F1", d)
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     pd <- session$userData$pd
@@ -406,7 +413,7 @@ test_that("a grid's quoted title keeps its spaces through the save and the progr
   local_home()
   p <- with_sample_tokens(add_output(new_planner(), "T1", type = "table"))
   p <- set_sheet_rows(p, "titles", "T1", data.frame(line = "1", left = "Table 1"))
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     session$setInputs(target = "T1", nav = "make", step = "page")

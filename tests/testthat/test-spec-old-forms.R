@@ -14,7 +14,7 @@ of_home <- function(env = parent.frame()) {
 
 of_study <- function(id) {
   p <- add_output(new_planner(), "T-1")
-  save_study(create_study(id, planner = add_output(p, "T-2")))
+  save_study(new_study(id, planner = add_output(p, "T-2")))
 }
 
 test_that("a new study is written in the current form, and tflspec reads it", {

@@ -9,7 +9,7 @@ spec_app_study <- function() {
   p <- add_output(new_planner(), "T-1", type = "table", description = "one")
   p <- add_output(p, "T-2", type = "table", description = "two")
   p <- set_sheet_rows(p, "titles", "T-1", data.frame(line = "1", center = "Old title"))
-  suppressMessages(create_study("SA-1", planner = p))
+  suppressMessages(new_study("SA-1", planner = p))
 }
 
 # an edit of T-1's file (spec/outputs/T-1.yml) in a text editor: its title

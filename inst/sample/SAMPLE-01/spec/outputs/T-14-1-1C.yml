@@ -1,8 +1,8 @@
 id: T-14-1-1C
 kind: table
 label: Demographics (a code SPEC)
-extends:
-  - defaults
+template:
+  name: tflspec_v1/standard_table
 codelists:
   TRT01A:
     - value: Drug X
@@ -153,11 +153,11 @@ content:
   - plan_paginate_rows:
       max_rows: 30
       split: group_safe
+tokens:
+  OUTPUT_TITLE: Demographic Characteristics
+  OUTPUT_POPULATION: Safety Analysis Set
 page:
   footnotes:
     '1':
       left: SD = Standard Deviation.
-  tokens:
-    OUTPUT_TITLE: Demographic Characteristics
-    OUTPUT_POPULATION: Safety Analysis Set
 

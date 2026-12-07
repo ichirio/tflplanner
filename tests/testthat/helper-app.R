@@ -15,8 +15,8 @@ two_studies <- function() {
                    description = "first")
   p2 <- add_output(new_planner(), "B", process_code = "b <- 2",
                    description = "second")
-  create_study("S1", planner = p1)
-  create_study("S2", planner = p2)
+  new_study("S1", planner = p1)
+  new_study("S2", planner = p2)
 }
 
 # The whole app's server, started on a study.  5-10 s a block: off on CRAN
@@ -56,3 +56,10 @@ tpl_cards_html <- function(output, main = "tpl_card") {
                               error = function(e) "")
   paste(vapply(c("tpl_card_data", "tpl_card_ard", main, "tpl_card_page"), one, ""), collapse = " ")
 }
+
+# A study made for a test: create_study() with the series every test study
+# starts from (a study's series is chosen when it is made, canon 11-24)
+test_series <- "tflspec_v1"
+new_study <- function(study_id, ...) create_study(study_id, series = test_series, ...)
+# (a planner of no study bridges with the test series: .planner_series())
+options(tflplanner.series = test_series)

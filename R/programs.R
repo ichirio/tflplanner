@@ -362,13 +362,15 @@ data_lines <- function(x, output_id, todo = TRUE) {
 # not the listing sheets'
 .is_template_listing <- function(x, output_id) {
   if (!identical(report_info(x, output_id)$type, "listing")) return(FALSE)
-  o <- tryCatch(.code_spec(x)$outputs[[output_id]], error = function(e) NULL)
+  sp <- tryCatch(.code_spec(x), error = function(e) NULL)
+  o <- sp$outputs[[output_id]]
   # (one converted to code keeps the template's content, so its pages are
   # still the content's: a listing of records with a `plan_listing` item and
   # items the listing sheets cannot say (`page_by` ...): the sheets' program
-  # would drop them, the content's has them)
-  from_template <- is.list(o$template) && !is.null(o$template$name)
-  converted <- !is.null(o) && is.null(o$template) && identical(o$data[["source"]], "dataset") &&
+  # would drop them, the content's has them.  A code report names its kind's
+  # style, PR-3b: no template report.)
+  from_template <- is.list(o$template) && !is.null(o$template$name) && .names_template(o, sp$study$dir)
+  converted <- !is.null(o) && !from_template && identical(o$data[["source"]], "dataset") &&
     any(vapply(o$content %||% list(), function(it) identical(it$fn, "plan_listing"), NA)) &&
     any(nzchar(trimws(stats::na.omit(lf_rows(x, "listings", output_id)$content_more))))
   !is.null(o) && !inherits(o$content, "tfl_r") && (from_template || converted) &&
@@ -378,8 +380,9 @@ data_lines <- function(x, output_id, todo = TRUE) {
 # ... by object, its ARD left out: list(data = <lines>, adpc = <lines>)
 .table_objects_code <- function(o, study) {
   # (a template report: its records -- a listing's, a table of records
-  # such as pk_conc's -- are the template's, once it is resolved)
-  if (is.list(o$template)) {
+  # such as pk_conc's -- are the template's, once it is resolved; a code
+  # report, which names its kind's style, has its own)
+  if (.names_template(o, study$dir)) {
     o <- tflspec::tfl_resolve_output(o, study)
   }
   own <- identical(o$data[["source"]], "dataset")
@@ -449,12 +452,16 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 .report_program <- function(x, output_id, date = Sys.Date(), part = "program",
                             todo = TRUE) {
   ctx <- .live_context_args()
+  v <- .report_values(x, output_id)
+  # (the report's set and section from the report list, a YAML report's
+  # only: tflspec's `tokens =`)
+  tk <- if (inherits(v$output, "tfl_output")) .code_output(x, output_id)$tokens
   tflspec::tfl_report_program(
-    .report_values(x, output_id), study = .code_spec(x)$study,
+    v, study = .code_spec(x)$study,
     shared = .report_shared(x, output_id), standards = .report_standards(),
     attached = ctx$attached, study_code = ctx$study_code,
     series_dir = .program_series_dirs(), layout = study_layout(), date = date,
-    generator = .setup_generator(), part = part, todo = todo)
+    generator = .setup_generator(), part = part, todo = todo, tokens = tk)
 }
 
 # The code context in force now, as tflspec's makers take it: the packages
@@ -467,11 +474,10 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 }
 
 # The folders the template series are looked for in before tflspec's own:
-# a folder set by option, then the tflplanner home's (where tflspec looks
-# itself outside a program's making)
+# a folder set by option, then the tflplanner home's, wherever it is
 .program_series_dirs <- function() {
-  c(getOption("tflspec.series_dir"),
-    file.path(tools::R_user_dir("tflplanner", "data"), "standards", "series"))
+  .series_dir_option()
+  unique(c(getOption("tflspec.series_dir"), .home_series_dir()))
 }
 
 # The company's inputs a report or ARD program reads
@@ -621,43 +627,82 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 
 # ---- the programs from the YAML spec's items (#411) -------------------------
 
-# The study's spec as the programs are written from it, when the view is
-# in step with it (a study opened or saved: what save_study() writes the
-# programs from); NULL -- the programs are written from the sheets -- when
-# the planner has none (a new study not yet saved, the company standards,
-# workbooks) or its view has edits the spec has not taken in yet: taking
-# them in runs the bridge over the whole study (.spec_sync(), seconds a
-# report's Code tab would wait after each edit) to give the items the
-# sheets already say.  Kept for the next report of the same planner
-# (writing every report's program, study_status()).
+# The study's spec as the programs are written from it: the planner's own
+# when the view is in step with it (a study opened or saved: what
+# save_study() writes the programs from); else, when the view has edits
+# the spec has not taken in yet, the spec the bridge writes from the view
+# (into a temporary study that holds the study's copy of its series, as
+# .spec_sync() does): one report, one program, whichever the view -- the
+# page of a report's template chain and its own page come from the spec
+# (PR-3b).  NULL -- the programs are written from the sheets -- when the
+# planner has no study spec (a new study not yet saved, the company
+# standards, workbooks) or the bridge cannot write the view.  Kept for the
+# next report of the same planner (writing every report's program,
+# study_status()); a bridged spec's folder is removed when it is replaced.
 .code_spec_cache <- new.env()
 .code_spec <- function(x) {
   # (a study's spec is a tfl_study_spec, also with no report yet; anything
   # else is written from the sheets)
-  if (is.null(x$spec) || is.null(x$spec$base) ||
-      !inherits(x$spec$study, "tfl_study_spec")) return(NULL)
+  if (is.null(x$spec) || !inherits(x$spec$study, "tfl_study_spec")) return(NULL)
   if (!is.null(.code_spec_cache$key) && identical(.code_spec_cache$key, x)) {
     return(.code_spec_cache$spec)
   }
-  spec <- if (identical(.planner_body(x), x$spec$base)) x$spec
+  body <- .planner_body(x)
+  ahead <- is.null(x$spec$base) || !identical(body, x$spec$base)
+  # (a view ahead by the study's own settings alone -- the ADaM levels, the
+  # treatment variable: .planner_core(), #738 -- is the spec as a save takes
+  # it in, study.yml alone: no report bridged again)
+  own <- ahead && !is.null(x$spec$base) &&
+    identical(.planner_core(body), .planner_core(x$spec$base))
+  spec <- if (!ahead) x$spec else {
+    s <- if (own) tryCatch(.spec_now(x), error = function(e) NULL)
+    if (inherits(s$study, "tfl_study_spec")) s else .code_spec_bridged(x)
+  }
   # (the study's page text as its sheets' cells mean it)
   if (!is.null(spec)) spec$study <- .study_page_text(spec$study)
+  was <- .code_spec_cache$dir
+  if (!is.null(was) && !identical(was, attr(spec, "bridged"))) unlink(was, recursive = TRUE)
   .code_spec_cache$key <- x
   .code_spec_cache$spec <- spec
+  .code_spec_cache$dir <- attr(spec, "bridged")
   spec
 }
 
+# The spec of a view ahead of its study's spec, as the bridge writes it
+# (.spec_sync_run()'s inputs: the study's page style, code lists and
+# company tokens, its copy of its series), read from the bridge's folder;
+# attribute `bridged`: that folder.  NULL when the bridge stops.
+.code_spec_bridged <- function(x) {
+  sp <- x$spec
+  # (a spec read with no study fields given, .planner_from_yaml(): its
+  # study.yml's)
+  meta <- sp$meta %||% sp$study$study
+  now <- tryCatch(.spec_bridge(.planner_body(x), meta, sp$study$study$settings$style,
+                               sp$study$codelists %||% list(), sp$study$options$tokens,
+                               .planner_series(x)),
+                  error = function(e) NULL)
+  if (is.null(now)) return(NULL)
+  new <- tryCatch(.spec_load(now$dir), error = function(e) NULL)
+  if (is.null(new) || !inherits(new$study, "tfl_study_spec")) {
+    unlink(now$dir, recursive = TRUE)
+    return(NULL)
+  }
+  attr(new, "bridged") <- now$dir
+  new
+}
+
 # A report as its file says it, with the study's spec: list(output,
-# study); NULL when the planner's spec has no such report.  The report's
-# analysis set and section are its tokens {OUTPUT_POPULATION} and
-# {OUTPUT_SECTION} when no layer of its page says them (as
-# .with_population_tokens() gives the sheets): its own, not written.
+# study, tokens); NULL when the planner's spec has no such report.
+# `tokens`: the report's analysis set and section (the report list's) as
+# {OUTPUT_POPULATION} and {OUTPUT_SECTION} when no layer's `tokens:` says
+# them -- tflplanner's, passed by tflspec's `tokens =`, never written into
+# the report (impl plan 16.2; the sheets: .with_population_tokens())
 .code_output <- function(x, output_id) {
   spec <- .code_spec(x)
   o <- spec$outputs[[output_id]]
   if (is.null(o) || is.null(spec$study)) return(NULL)
-  said <- union(names(o$page$tokens),
-                names(tryCatch(tflspec::tfl_resolve_output(o, spec$study)$page$tokens,
+  said <- union(names(o$tokens),
+                names(tryCatch(tflspec::tfl_resolve_output(o, spec$study)$tokens,
                                error = function(e) NULL)))
   i <- match(output_id, x$outputs$output_id)
   add <- list()
@@ -670,9 +715,10 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     sec <- if (!is.null(x$outputs$section)) x$outputs$section[i] else NA_character_
     if (!.is_blank(sec) && !"OUTPUT_SECTION" %in% said) add$OUTPUT_SECTION <- sec
   }
-  for (k in names(add)) o$page$tokens[[k]] <- add[[k]]
   o$page <- .page_sheet_text(o$page)
-  list(output = o, study = spec$study)
+  if (length(o$tokens)) o$tokens <- .page_sheet_text(list(tokens = o$tokens))$tokens
+  if (length(add)) add <- .page_sheet_text(list(tokens = add))$tokens
+  list(output = o, study = spec$study, tokens = if (length(add)) add)
 }
 
 # A study spec's page text as its sheets' cells mean it (.page_sheet_text()):
@@ -774,10 +820,9 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     d <- x$sheets[[sh]]
     !is.null(d) && any(is.na(d$output_id))
   }
-  study_rows("tokens") || study_rows("header") || study_rows("footer") ||
-    !is.na(study_page_value(x, "font")) ||
-    !is.na(study_page_value(x, "font_lang")) ||
-    !is.na(study_page_value(x, "font_size_half_points"))
+  # (with no spec, no copy of a series says a font: the sheets hold reports
+  # only, tflspec#1078 -- the study's tokens are its only rows)
+  study_rows("tokens") || study_rows("header") || study_rows("footer")
 }
 
 # What a report program records in output/tfl/report_status.csv (its

@@ -196,7 +196,7 @@ test_that("the dialog: an optional argument offers (none), a required one does n
   prm <- .unset_prm(orig("listing"))
   local_mocked_bindings(.tpl_params = function(name) prm, .package = "tflplanner")
   local_home()
-  create_study("U1")
+  new_study("U1")
   shiny::testServer(server_for("U1"), {
     session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "listing",
                       modal_id = "L-AE", modal_desc = "AEs")
@@ -495,5 +495,5 @@ test_that("a token's text typed as (none), in either language, is the token left
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))
   p <- .pgs_set_token(s$planner, "T-14-3-1", "CUTOFF", .pgs_token_value(tr("(none)", "ja")))
-  expect_s3_class(p$spec$outputs[["T-14-3-1"]]$page$tokens$CUTOFF, "tfl_unset")
+  expect_s3_class(p$spec$outputs[["T-14-3-1"]]$tokens$CUTOFF, "tfl_unset")
 })

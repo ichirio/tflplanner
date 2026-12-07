@@ -411,7 +411,7 @@ test_that("nothing changed, nothing written: the sample's items and program as t
 # a study with one table and its ARD read (as the builder sees it)
 stage1_study <- function(id, ard) {
   p <- add_standard_defaults(add_output(new_planner(), id, type = "table"), "BS")
-  s <- create_study("BS", planner = p)
+  s <- new_study("BS", planner = p)
   data <- rtfreporter::normalize_ard(ard)
   m <- ard_meta(ard, data)
   f <- .meta_file(s, id)

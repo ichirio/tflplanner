@@ -94,9 +94,11 @@ test_that("what the sheets cannot hold stays in a report the edits do not touch"
                   c("spec/outputs/T-14-1-1.yml", "spec/outputs/T-14-3-1.yml"))
   back <- tflspec::tfl_read_output(file.path(s$path, "spec/outputs/T-14-3-1.yml"))
   expect_identical(back$page$kept_key, "kept")
-  # the programs as before
-  expect_identical(program_code(s$planner, "T-14-3-1"),
-                   program_code(.planner_body(s$planner), "T-14-3-1"))
+  # the programs as the files say them, the study opened again (a planner
+  # with no spec writes from the sheets, which hold no study look since
+  # tflspec#1078: not the same program)
+  o2 <- suppressMessages(open_study("SAMPLE-01", home = home))
+  expect_identical(program_code(s$planner, "T-14-3-1"), program_code(o2$planner, "T-14-3-1"))
 })
 
 test_that("an edit of a report's sheets keeps what only its spec holds (#415)", {
@@ -247,13 +249,17 @@ test_that("a report's items say where each argument comes from (#417)", {
   na <- Filter(function(it) identical(it$fn, "normalize_ard"), y$items)[[1L]]
   expect_identical(na$from, "own")
   expect_true("hierarchy" %in% names(na$arg_from))
-  # no spec, no such report, or edits of the sheets not in it yet: NULL
+  # no spec, or no such report: NULL
   expect_null(.spec_items(.planner_body(p), "T-14-1-1"))
   expect_null(.spec_items(p, "T-99"))
+  # edits of the sheets not in it yet: the items of the spec the bridge
+  # writes of the view (option B, .code_spec()), the same cards
   d <- sheet_rows(p, "tables", "T-14-1-1")
   d$output_id <- NULL
   d$note <- "an edit"
-  expect_null(.spec_items(set_sheet_rows(p, "tables", "T-14-1-1", d), "T-14-1-1"))
+  e <- .spec_items(set_sheet_rows(p, "tables", "T-14-1-1", d), "T-14-1-1")
+  expect_false(is.null(e))
+  expect_identical(vapply(e$items, function(it) it$fn, ""), fns)
 })
 
 test_that("a study with no report keeps its spec a tfl_study_spec (#413)", {
@@ -261,7 +267,7 @@ test_that("a study with no report keeps its spec a tfl_study_spec (#413)", {
   old <- options(tflplanner.home = home)
   on.exit(options(old), add = TRUE)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
-  s <- suppressMessages(create_study("Z-01", home = home))
+  s <- suppressMessages(new_study("Z-01", home = home))
   expect_identical(nrow(s$planner$outputs), 0L)
   expect_s3_class(s$planner$spec$study, "tfl_study_spec")
   expect_identical(.study_format(s$path), "yaml")
@@ -1079,33 +1085,50 @@ test_that("saving the study defaults keeps every block of defaults.yml the write
   expect_identical(.keep_study_blocks(new, character()), new)
 })
 
-test_that("the study defaults saved in the app keep figure_style:, options: and ai: on disk (#794)", {
+test_that("a save keeps spec/defaults.yml's blocks, figure_style: among them, on disk (#794)", {
   skip_on_cran()
   s <- model_sample()
   home <- getOption("tflplanner.home")
   p <- .spec_ensure(s$planner)
   rel <- file.path("spec", "defaults.yml")
-  extra <- c("# The figures' style", "figure_style:", "  base_size: 10",
-             "# Options", "options:", "  digits: 2",
-             "# The AI kit", "ai:", "  model: fictional")
-  txt <- p$spec$text[[rel]]
-  p$spec$text[[rel]] <- append(txt, extra, after = which(grepl("^styles:", txt))[1L] - 1L)
-  q <- .spec_set_study_part(p, "defaults")
-  out <- q$spec$text[[rel]]
+  # (defaults.yml takes the whole study's codelists, adam_meta, figure_style
+  # and ard_statistics; tflspec writes none of it since PR-3b -- the study's
+  # page and content defaults are its copy of its series -- so nothing of
+  # tflplanner writes the file but the code lists and the ADaM levels)
+  expect_error(.study_part_lines(p$spec$study, "defaults"), "defaults.yml")
+  extra <- c("# The figures' style", "figure_style:", "  base_size: 10")
+  p$spec$text[[rel]] <- c(p$spec$text[[rel]], extra)
+  # an edit of a report, saved
+  d <- sheet_rows(p, "tables", "T-14-1-1")
+  d$output_id <- NULL
+  d$note <- "an edit"
+  s$planner <- set_sheet_rows(p, "tables", "T-14-1-1", d)
+  s <- suppressMessages(save_study(s, home = home))
+  out <- readLines(file.path(s$path, rel), encoding = "UTF-8", warn = FALSE)
   at <- which(out == extra[1L])
   expect_length(at, 1L)
   expect_identical(out[at + seq_along(extra) - 1L], extra)
-  expect_true(at < which(grepl("^styles:", out))[1L])
-  f <- tempfile(fileext = ".yml")
-  on.exit(unlink(f), add = TRUE)
-  writeLines(out, f)
-  expect_true(all(c("codelists", "adam_meta") %in% names(yaml::read_yaml(f))))
-  s$planner <- q
-  s <- suppressMessages(save_study(s, home = home))
-  y <- yaml::read_yaml(file.path(s$path, "spec", "defaults.yml"))
+  y <- yaml::read_yaml(file.path(s$path, rel))
   expect_identical(y$figure_style, list(base_size = 10L))
-  expect_identical(y$options, list(digits = 2L))
-  expect_identical(y$ai, list(model = "fictional"))
   expect_false(is.null(y$codelists))
   expect_false(is.null(y$adam_meta))
+})
+
+test_that(".planner_series() stops naming the series when a study copies several, and says how to copy one", {
+  d <- tempfile("two-series-")
+  dir.create(d)
+  on.exit(unlink(d, recursive = TRUE), add = TRUE)
+  for (s in c("acme_v1", "tflspec_v1")) {
+    dir.create(file.path(.series_copy_root(d), s), recursive = TRUE)
+    writeLines(paste0("name: ", s), file.path(.series_copy_root(d), s, "series.yml"))
+  }
+  p <- list(spec = list(study = list(dir = d)))
+  expect_error(.planner_series(p), "several series \\(acme_v1, tflspec_v1\\).*one series for now")
+  e <- tempfile("no-series-")
+  dir.create(e)
+  on.exit(unlink(e, recursive = TRUE), add = TRUE)
+  old <- options(tflplanner.series = NULL)
+  on.exit(options(old), add = TRUE)
+  expect_error(.planner_series(list(spec = NULL), dir = e), "tfl_copy_templates\\(")
+  expect_error(.planner_series(list(spec = NULL)), "create_study\\(series = \\)")
 })

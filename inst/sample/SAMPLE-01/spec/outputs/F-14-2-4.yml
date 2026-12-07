@@ -2,9 +2,8 @@ id: F-14-2-4
 kind: figure
 label: Hazard ratio of the time to first skin disorder by subgroup (forest plot, its
   own ARD)
-template: forest_hr
-extends:
-  - defaults
+template:
+  name: tflspec_v1/standard_figure
 codelists:
   TRT01A:
     - value: Control
@@ -169,15 +168,15 @@ content:
       'y': 'y'
       columns: N = n | Hazard ratio (95% CI) = txt
       width: 0.4
+tokens:
+  OUTPUT_TITLE: Hazard Ratio of Time to First Treatment-Emergent Skin Disorder by
+    Subgroup
+  OUTPUT_POPULATION: Safety Analysis Set
 page:
   footer:
     '1':
       left: Hazard ratio of Drug X vs Control (Cox model, unstratified) with its 95%
         CI, overall and within each subgroup; the figure's own ARD.  NE = not estimable.
-  tokens:
-    OUTPUT_TITLE: Hazard Ratio of Time to First Treatment-Emergent Skin Disorder by
-      Subgroup
-    OUTPUT_POPULATION: Safety Analysis Set
   rtf_page:
     orientation: landscape
   report:

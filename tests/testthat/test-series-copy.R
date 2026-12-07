@@ -3,6 +3,14 @@
 # tfl_template_diff(), tfl_recopy_templates(), tfl_series_values_set(), and
 # tflspec reading the study's copy only.  Fictional names and data only.
 
+# the package's tflspec_v1 R files, as a copy lists them after series.yml
+# ("R/<file>.R"; none in a tflspec before tflspec#1102)
+stc_v1_r <- function() {
+  d <- system.file("series", "tflspec_v1", "R", package = "tflspec")
+  if (!nzchar(d)) return(character())
+  paste0("R/", sort(list.files(d, "[.][Rr]$")))
+}
+
 stc_root <- function() {
   root <- tempfile("stc")
   dir.create(root)
@@ -87,7 +95,11 @@ test_that("tfl_copy_templates() of the package's series records its version", {
   st <- file.path(root, "STUDY-P")
   dir.create(st)
   r <- tfl_copy_templates(st, "tflspec_v1/tflspec_summary")
-  expect_identical(r$status, c("copied", "copied"))
+  # (series.yml, the template, and the styles its extends: chain names:
+  # standard_table, standard)
+  # (and its R files, after series.yml)
+  expect_identical(r$template, c(NA, stc_v1_r(), "tflspec_summary", "standard_table", "standard"))
+  expect_true(all(r$status == "copied"))
   cp <- yaml::read_yaml(file.path(st, "spec", "series", "tflspec_v1", "copied.yml"))
   expect_identical(cp[["series.yml"]]$from$source, "package")
   expect_identical(cp[["series.yml"]]$from$version, as.character(utils::packageVersion("tflspec")))
@@ -275,8 +287,8 @@ test_that("a study reads its own copy only; a template not copied stops with the
   writeLines(c("spec_version: 2", "study_id: STUDY-R"), file.path(st, "study.yml"))
   rep <- yaml::yaml.load(paste(c(
     "id: T-1", "kind: table",
-    "template:", "  name: tflspec_v1/tflspec_summary", "  analysis:", "    by: TRT01A",
-    "    continuous: [AGE]", "    categorical: [SEX]"), collapse = "\n"))
+    "template:", "  name: tflspec_v1/tflspec_summary", "  by: TRT01A",
+    "  continuous: [AGE]", "  categorical: [SEX]"), collapse = "\n"))
   expect_error(tflspec::tfl_template_resolve(rep, study = st), "tflspec_v1/tflspec_summary is not copied into the study")
   expect_error(tflspec::tfl_template_resolve(rep, study = st),
                paste0("tfl_copy_templates(\"", normalizePath(st, winslash = "/"), "\", \"tflspec_v1/tflspec_summary\")"),
@@ -301,6 +313,13 @@ test_that("a study reads its own copy only; a template not copied stops with the
   expect_identical(attr(tflspec::tfl_template_resolve(rep, study = st), "template"), "tflspec_v1/summary_wide")
   expect_true("by" %in% tflspec::tfl_arg_defs(template = "tflspec_v1/summary_wide", study_dir = st)$name)
   expect_error(tflspec::tfl_arg_defs(template = "tflspec_v1/summary_wide"), "no file")
+  # (the copy says its own name, as tflspec reads a definition; it is the
+  # source as such a copy holds it: the same, no diff)
+  f <- file.path(st, "spec", "series", "tflspec_v1", "templates", "summary_wide.yml")
+  expect_identical(grep("^name:", readLines(f), value = TRUE), "name: summary_wide")
+  s <- tfl_template_status(st)
+  expect_identical(s$status[s$template %in% "summary_wide"], "same")
+  expect_false(any(grepl("^[-+]name:", tfl_template_diff(st, "tflspec_v1/summary_wide"))))
   # the series.yml copy gone: no fall-back to the source
   unlink(file.path(st, "spec", "series", "tflspec_v1", "series.yml"))
   expect_error(tflspec::tfl_template_resolve(rep, study = st), "series tflspec_v1 is not copied into the study")
@@ -344,7 +363,7 @@ test_that("series = copies series.yml and every template of the series; each res
   expect_identical(names(r), c("series", "template", "file", "from", "md5", "status"))
   expect_identical(r$series, rep("tflspec_v1", nrow(r)))
   expect_true(is.na(r$template[[1L]]))
-  expect_identical(r$template[-1L], ssc_source_templates())
+  expect_identical(r$template[-1L], c(stc_v1_r(), ssc_source_templates()))
   expect_true(all(ssc_basic %in% r$template))
   expect_identical(unique(r$status), "copied")
   expect_true(all(file.exists(r$file)))
@@ -356,7 +375,8 @@ test_that("series = copies series.yml and every template of the series; each res
   }
   # copied.yml: the same record as one template's copy, one entry a file
   cp <- yaml::read_yaml(ssc_copy(st, "copied.yml"))
-  expect_setequal(names(cp), c("series.yml", paste0("templates/", ssc_source_templates(), ".yml")))
+  expect_setequal(names(cp), c("series.yml", stc_v1_r(),
+                               paste0("templates/", ssc_source_templates(), ".yml")))
   expect_identical(cp[["templates/km_1.yml"]]$from$source, "package")
   expect_identical(cp[["templates/km_1.yml"]]$from$template, "km_1")
   expect_identical(cp[["series.yml"]]$from$version, as.character(utils::packageVersion("tflspec")))
@@ -368,8 +388,8 @@ test_that("series = copies series.yml and every template of the series; each res
   }
   rep <- yaml::yaml.load(paste(c(
     "id: T-1", "kind: table",
-    "template:", "  name: tflspec_v1/tflspec_summary", "  analysis:", "    by: [TRT01A]",
-    "    continuous: [AGE]", "    categorical: [SEX]"), collapse = "\n"))
+    "template:", "  name: tflspec_v1/tflspec_summary", "  by: [TRT01A]",
+    "  continuous: [AGE]", "  categorical: [SEX]"), collapse = "\n"))
   out <- tflspec::tfl_template_resolve(rep, study = st)
   expect_identical(attr(out, "template"), "tflspec_v1/tflspec_summary")
 })
@@ -433,9 +453,13 @@ test_that("a per-template copy and a series copy work together", {
   writeLines(c("id: T-1", "kind: table", "template:", "  name: acme_v1/demog"),
              file.path(st, "spec", "outputs", "T-1.yml"))
   one <- tfl_copy_templates(st, "tflspec_v1/tflspec_summary")
-  expect_identical(one$status, c("copied", "copied"))
+  # (series.yml, its R files, the template, the styles its chain names)
+  expect_identical(one$status, rep("copied", 4L + length(stc_v1_r())))
   wide <- tfl_copy_templates(st, "tflspec_v1/tflspec_summary", as = "summary_wide")
-  expect_identical(wide$status, c("present", "copied"))
+  # (the chain's styles are there already)
+  expect_identical(wide$template, c(NA, stc_v1_r(), "summary_wide", "standard_table", "standard"))
+  expect_identical(wide$status, c("present", rep("present", length(stc_v1_r())),
+                                  "copied", "present", "present"))
   whole <- tfl_copy_templates(st, series = "tflspec_v1", dir = src)
   expect_identical(whole$status[is.na(whole$template)], "present")
   expect_identical(whole$status[whole$template %in% "tflspec_summary"], "present")

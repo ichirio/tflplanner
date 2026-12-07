@@ -1,9 +1,8 @@
 id: T-14-3-1
 kind: table
 label: TEAEs by SOC / PT
-style: compact
-extends:
-  - defaults
+template:
+  name: tflspec_v1/compact
 codelists:
   TRT01A:
     - value: Drug X
@@ -77,14 +76,14 @@ content:
   - plan_paginate_rows:
       max_rows: 22
       split: group_force
+tokens:
+  OUTPUT_TITLE: Treatment-Emergent Adverse Events by System Organ Class and Preferred
+    Term
+  OUTPUT_POPULATION: Safety Analysis Set
 page:
   footer:
     '1':
       left: Subjects are counted once per system organ class and once per preferred
         term.
-  tokens:
-    OUTPUT_TITLE: Treatment-Emergent Adverse Events by System Organ Class and Preferred
-      Term
-    OUTPUT_POPULATION: Safety Analysis Set
 note: TEAE by SOC / PT, frequency descending
 

@@ -18,7 +18,7 @@ two_output_study <- function(id = "F1") {
     output_id = c("DM", "SEX"), analysis_id = c("AGE", "SEX"),
     method = c("continuous", "categorical"), population_id = "SAF",
     by = "TRT01A", variables = c("AGE", "SEX")), "analyses")
-  s <- create_study(id, planner = p)
+  s <- new_study(id, planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   s
 }

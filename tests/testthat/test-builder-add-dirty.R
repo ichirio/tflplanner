@@ -10,7 +10,7 @@ add_dirty_study <- function(id) {
                           cards::ard_continuous(variables = AGE),
                           cards::ard_categorical(variables = SEX), .overall = TRUE)
   p <- add_standard_defaults(add_output(new_planner(), id, type = "table"), "BS")
-  s <- create_study("BS", planner = p)
+  s <- create_study("BS", series = test_series, planner = p)
   data <- rtfreporter::normalize_ard(ard)
   m <- ard_meta(ard, data)
   f <- .meta_file(s, id)

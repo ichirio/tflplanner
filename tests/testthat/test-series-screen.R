@@ -4,6 +4,15 @@
 # (tfl_series_list(), tfl_series_read()) are replaced in tflspec, the copy
 # functions (R/series_copy.R) in tflplanner.
 
+# (the card tells tflspec its home's series folder for the session, by
+# design: .series_dir_option(); after this file's servers it is put back,
+# so no later file reads this file's home)
+ss_option_was <- list(dir = getOption("tflspec.series_dir"), set = .series_opt$set)
+withr::defer({
+  options(tflspec.series_dir = ss_option_was$dir)
+  .series_opt$set <- ss_option_was$set
+})
+
 local_series <- function(fns, env = parent.frame()) {
   theirs <- names(fns) %in% c("tfl_series_list", "tfl_series_read")
   if (any(theirs)) {
@@ -257,7 +266,8 @@ test_that("the card lists the series and shows the study's copied series with it
     session$setInputs(series_list_rows_selected = 1L)
     v <- html_of(output$series_values)
     expect_match(v, "Defaults shared by the site_v2 series' templates")
-    expect_match(v, "This study has no copy of this series yet", fixed = TRUE)
+    expect_match(v, "This study has no copy of this series: copy it into the study first (tfl_copy_templates()).",
+                 fixed = TRUE)
     # (no Save of the card's own, #753; a change here is not taken)
     expect_false(grepl("series_save", v, fixed = TRUE))
     session$setInputs(series_change = list(key = "style", n = 3))
@@ -421,7 +431,7 @@ test_that("the study's copies: each one's state in words, differences and a copy
   # the words for each state
   expect_identical(.series_status_label(c("same", "both_changed", "other")),
                    c("Same as the source", "Changed in both the source and this study", "other"))
-  expect_match(as.character(.series_copies_ui(NULL)), "This study has no copies yet", fixed = TRUE)
+  expect_match(as.character(.series_copies_ui(NULL)), "This study has no copy of a series", fixed = TRUE)
 })
 
 test_that("the differences in a dialog; a copy again goes at once, or asks first when the study's edits would go", {
@@ -484,6 +494,8 @@ test_that("the Study tab has the card, and its texts have their Japanese", {
 test_that("the app's server starts the card on the open study", {
   local_home()
   two_studies()
+  # (a study made before a study held its copy of a series: none in its folder)
+  unlink(file.path(open_study("S1")$path, "spec", "series"), recursive = TRUE)
   f <- fake_series(NULL)
   local_series(f$fns)
   suppressWarnings(shiny::testServer(server_for("S1"), {
@@ -493,7 +505,8 @@ test_that("the app's server starts the card on the open study", {
     # itself here: nothing to save)
     v <- html_of(output$series_values)
     expect_match(v, "Defaults shared by the tflspec_v1 series' templates (values:)", fixed = TRUE)
-    expect_match(v, "This study has no copy of this series yet", fixed = TRUE)
+    expect_match(v, "This study has no copy of this series: copy it into the study first (tfl_copy_templates()).",
+                 fixed = TRUE)
     expect_match(html_of(output$series_copies), "tflspec_v1/tflspec_summary", fixed = TRUE)
     # the template cards read from the open study
     expect_identical(.tpl_study_dir(), session$userData$rv$study$path)
@@ -502,20 +515,14 @@ test_that("the app's server starts the card on the open study", {
 
 # ---- with the real functions ------------------------------------------------------------------
 
-test_that("a template copied into a study: said once, the cards read the copy, the card lists and changes it", {
+test_that("a template copied into a study: the cards read the copy, the card lists and changes it", {
   dir <- withr::local_tempdir()
   withr::defer(.tpl_study_dir(NULL))
   withr::defer(.arg_defs_reset())
-  msg <- .tpl_copy_into_study(dir, "tflspec_v1/tflspec_summary")
-  expect_match(msg, "Copied the template tflspec_v1/tflspec_summary into this study", fixed = TRUE)
+  invisible(tfl_copy_templates(dir, series = test_series))
   f <- .tpl_copy_file(dir, "tflspec_v1/tflspec_summary")
   expect_true(file.exists(f))
   expect_true(file.exists(file.path(dir, "spec", "series", "tflspec_v1", "series.yml")))
-  # a second time: there already, nothing said
-  expect_null(.tpl_copy_into_study(dir, "tflspec_v1/tflspec_summary"))
-  # (a template of no series, or no study: nothing to copy)
-  expect_null(.tpl_copy_into_study(dir, "tflspec_summary"))
-  expect_null(.tpl_copy_into_study(NULL, "tflspec_v1/tflspec_summary"))
   # the cards: the study's copy once the study is open, its edits too
   lines <- readLines(f, encoding = "UTF-8", warn = FALSE)
   at <- grep("^  by:$", lines)[1L]

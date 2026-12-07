@@ -20,7 +20,7 @@ spec_study <- function(id = "SP-1") {
   p <- add_output(p, "T-2", type = "table", description = "two")
   p <- set_sheet_rows(p, "titles", "T-1", data.frame(line = "1", center = "Old title"))
   p <- set_sheet_rows(p, "titles", "T-2", data.frame(line = "1", center = "Other"))
-  suppressMessages(create_study(id, planner = p))
+  suppressMessages(new_study(id, planner = p))
 }
 
 # a report's file of the YAML spec, and a person's edit of it in a text
@@ -116,11 +116,13 @@ test_that("a figure's design taken out of its file, or put back, is taken in", {
   spec_home()
   p <- add_output(new_planner(), "F-1", type = "figure")
   p <- set_fig_design(p, "F-1", tflspec::tfl_fig_template("km_simple", data = "ADTTE", group = "TRT01P"))
-  s <- suppressMessages(create_study("SP-2", planner = p))
+  s <- suppressMessages(new_study("SP-2", planner = p))
   f <- report_file(s, "F-1")
   with_design <- readLines(f)
   o <- tflspec::tfl_read_output(f)
-  o$template <- NULL
+  # (a figure with no design names its kind's style: every report names a
+  # template, tflspec#1078)
+  o$template <- list(name = paste0(test_series, "/standard_figure"))
   o$content <- list()
   o$data$steps <- NULL
   for (k in c("plot", "plots", "compose", "ggplot2_version")) o[[k]] <- NULL
@@ -131,7 +133,13 @@ test_that("a figure's design taken out of its file, or put back, is taken in", {
   writeLines(with_design, f)
   r <- suppressMessages(open_study("SP-2"))
   expect_identical(r$spec$status, "adopted")
-  expect_identical(fig_design(r$planner, "F-1")$template, "km_simple")
+  # (read back from its file, the report names its kind's style
+  # (tflspec_v1/standard_figure) and the layers carry the drawing, so the
+  # preset's name is not kept until tflspec#1074 saves `template: {name:
+  # tflspec_v1/km_simple, ...}`; the drawing itself is the design's)
+  back <- fig_design(r$planner, "F-1")
+  expect_null(back$template)
+  expect_identical(back$layers, fig_design(s$planner, "F-1")$layers)
 })
 
 test_that("a file written again with the same meaning is touched: no notice, no history", {
@@ -238,7 +246,7 @@ test_that("a figure design is a part: merged, or a conflict", {
   spec_home()
   p <- add_output(new_planner(), "F-1", type = "figure")
   p <- add_output(p, "T-1", type = "table")
-  s <- suppressMessages(create_study("SP-3", planner = p))
+  s <- suppressMessages(new_study("SP-3", planner = p))
   base <- open_study("SP-3")
   other <- base
   other$planner <- set_fig_design(other$planner, "F-1",
