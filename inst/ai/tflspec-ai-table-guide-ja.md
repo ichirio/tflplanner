@@ -104,6 +104,7 @@ remotes::install_github(paste0("ichirio/tflplanner@", ref), upgrade = "never")
 
 ```r
 library(tflspec)
+library(tflplanner)
 r <- tfl_ai_prepare("mystudy", "mystudy/TOC_SHELL.xlsx", adam = "adam",
                     study_id = "ABC-123", language = "Japanese")
 r                                   # シート・シェルのシート・依頼、そのあと「Next:」の行
@@ -473,6 +474,7 @@ tflspec 同梱のファイル（4 表と KM 図 1 つの TOC/SHELL ワークブ�
 
 ```r
 library(tflspec)
+library(tflplanner)
 d <- file.path(tempdir(), "sample-study")
 dir.create(file.path(d, "adam"), recursive = TRUE, showWarnings = FALSE)
 for (x in c("adsl", "adae", "adrs", "adlb", "adtte")) {

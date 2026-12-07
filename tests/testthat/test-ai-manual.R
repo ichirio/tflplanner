@@ -13,6 +13,31 @@
   readLines(p, encoding = "UTF-8", warn = FALSE)
 }
 
+# The API the manual documents: the AI kit's (tflplanner's since the
+# move) and tflspec's, but the internal names tflspec exports for
+# tflplanner (the aliases of their one help page, tflspec-for-tflplanner)
+.manual_kit <- function() {
+  ex <- getNamespaceExports("tflplanner")
+  c(grep("^tfl_ai_", ex, value = TRUE), "tflplanner_ai_manual",
+    intersect(c("tfl_adam_metadata", "tfl_rtf_style_scan", "tfl_rtf_style_tables"), ex))
+}
+
+.manual_api <- function() {
+  rd <- tools::Rd_db("tflspec")[["tflspec-for-tflplanner.Rd"]]
+  for_planner <- unlist(lapply(Filter(function(x) identical(attr(x, "Rd_tag"), "\\alias"), rd),
+                               as.character))
+  expect_true(length(for_planner) > 0L)
+  # (until tflspec drops the kit, its own copies of the kit's names are the kit's)
+  own <- setdiff(getNamespaceExports("tflspec"),
+                 c(for_planner, .manual_kit(), "tflspec_ai_manual"))
+  union(own, .manual_kit())
+}
+
+# a function of the manual's API, from the package that has it
+.manual_fn <- function(fn) {
+  getExportedValue(if (fn %in% .manual_kit()) "tflplanner" else "tflspec", fn)
+}
+
 # the code the manual shows: inside ``` fences
 .ai_code <- function(lines) {
   fence <- grepl("^```", lines)
@@ -41,13 +66,7 @@ test_that("its API list is exactly the package's exports", {
   block <- lines[seq(from + 1L, to - 1L)]
   listed <- gsub("`", "", unique(unlist(regmatches(
     block, gregexpr("`[A-Za-z_][A-Za-z0-9_.]*`", block)))), fixed = TRUE)
-  # (the internal names exported for tflplanner, the kit's new home, are
-  # not the API: the aliases of their one help page, tflspec-for-tflplanner)
-  rd <- tools::Rd_db("tflspec")[["tflspec-for-tflplanner.Rd"]]
-  for_planner <- unlist(lapply(Filter(function(x) identical(attr(x, "Rd_tag"), "\\alias"), rd),
-                               as.character))
-  expect_true(length(for_planner) > 0L)
-  exported <- setdiff(getNamespaceExports("tflspec"), for_planner)
+  exported <- .manual_api()
   expect_identical(setdiff(exported, listed), character(0),
                    info = "exported but not in the manual's API list")
   expect_identical(setdiff(listed, exported), character(0),
@@ -72,7 +91,7 @@ test_that("every tflspec function the manual names exists", {
   # (the series' templates, tflspec_v1/tflspec_shift: names, not functions)
   tpl <- list.files(system.file("series", "tflspec_v1", "templates", package = "tflspec"), "[.]yml$")
   named <- setdiff(named, sub("[.]yml$", "", tpl))
-  expect_identical(setdiff(named, getNamespaceExports("tflspec")), character(0))
+  expect_identical(setdiff(named, .manual_api()), character(0))
 })
 
 test_that("its code never calls a former name", {
@@ -140,7 +159,7 @@ test_that("the names the manual calls wrong are not exports, nor in its code", {
   # a name names one that exists nowhere
   bare <- setdiff(fns[!grepl("::", fns, fixed = TRUE)],
                   getNamespaceExports("rtfreporter"))
-  expect_identical(intersect(bare, getNamespaceExports("tflspec")), character(0))
+  expect_identical(intersect(bare, .manual_api()), character(0))
   used <- bare[vapply(bare, function(f)
     any(grepl(paste0("\\b", f, "\\("), code)), NA)]
   expect_identical(used, character(0))
@@ -151,7 +170,7 @@ test_that("the named arguments of tflspec calls in its code are real", {
   exprs <- tryCatch(parse(text = code, keep.source = FALSE),
                     error = function(e) NULL)
   skip_if(is.null(exprs), "the manual's code blocks are not all R")
-  ex <- getNamespaceExports("tflspec")
+  ex <- .manual_api()
   bad <- character()
   walk <- function(e) {
     if (!is.call(e)) return(invisible())
@@ -159,7 +178,7 @@ test_that("the named arguments of tflspec calls in its code are real", {
     fn <- if (is.name(f)) as.character(f) else if (is.call(f) &&
       identical(f[[1L]], as.name("::"))) as.character(f[[3L]]) else ""
     if (fn %in% ex) {
-      fm <- names(formals(getExportedValue("tflspec", fn)))
+      fm <- names(formals(.manual_fn(fn)))
       nm <- setdiff(names(as.list(e)[-1L]) %||% character(), "")
       if (!"..." %in% fm) bad <<- c(bad, paste0(fn, "(", setdiff(nm, fm), " = )")[length(setdiff(nm, fm)) > 0L])
     }

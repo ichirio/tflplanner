@@ -9,4 +9,4 @@ args <- commandArgs(trailingOnly = FALSE)
 me <- sub("^--file=", "", args[grepl("^--file=", args)])
 here <- if (length(me)) dirname(normalizePath(me[1L])) else "."
 asked <- commandArgs(trailingOnly = TRUE)
-tflspec::tfl_ai_run(here, requests = if (length(asked)) asked)
+tflplanner::tfl_ai_run(here, requests = if (length(asked)) asked)

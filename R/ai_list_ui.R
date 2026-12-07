@@ -1,8 +1,8 @@
-# The AI drafts tab's step 4, the list (tflspec::tfl_ai_outputs()): every
+# The AI drafts tab's step 4, the list (tflplanner::tfl_ai_outputs()): every
 # report the AI was asked for, its draft (ai/spec/outputs) and whether it
 # is adopted into the study (spec/outputs).  A row's RTF opens from here;
 # the reports ticked -- at first the drafts new to the study or newer than
-# its report -- are adopted (copied, tflspec::tfl_ai_adopt()).  One
+# its report -- are adopted (copied, tflplanner::tfl_ai_adopt()).  One
 # confirmation lists them: the ones the study has already are overwritten
 # only by their own button, beside the warning of what may be lost, with
 # what changes (tfl_ai_adopted_diff()).  The study is read again, so the
@@ -30,7 +30,7 @@
 }
 
 # The differences of the reports adopting replaces
-# (tflspec::tfl_ai_adopted_diff()), or NULL
+# (tflplanner::tfl_ai_adopted_diff()), or NULL
 .ai_adopt_diff <- function(dir, ids) {
   if (!length(ids)) return(NULL)
   d <- tryCatch(do.call(rbind, lapply(ids, function(id) tfl_ai_adopted_diff(dir, id))),
@@ -334,7 +334,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   invisible(listed)
 }
 
-# The drafts tflspec::tfl_ai_adopt() did not copy because they have an
+# The drafts tflplanner::tfl_ai_adopt() did not copy because they have an
 # ERROR (status "skipped (error)"), each its first problem, named by the
 # report; none: character()
 .ai_adopt_skipped <- function(res) {

@@ -1,13 +1,13 @@
 # The AI drafts tab's card for the look of past reports: an agent reads
 # the RTF files of a folder (their numbers only -- column widths, borders,
-# fonts, alignment: tflspec::tfl_rtf_style_scan()) and says the usual
+# fonts, alignment: tflplanner::tfl_rtf_style_scan()) and says the usual
 # forms in a file tflspec names (its result); the app shows the prompt to
 # give it and, when the file is there, sets what it learned against the
-# company standard a line at a time (tflspec::tfl_ai_style_diff()).  The
-# lines a person ticks are adopted (tflspec::tfl_ai_style_adopt()) and
-# written as the company's reference pack (tflspec::tfl_ai_reference_build(),
+# company standard a line at a time (tflplanner::tfl_ai_style_diff()).  The
+# lines a person ticks are adopted (tflplanner::tfl_ai_style_adopt()) and
+# written as the company's reference pack (tflplanner::tfl_ai_reference_build(),
 # <tflplanner home>/ai/reference), which every study's agent reads
-# (tflspec::tfl_ai_prepare() copies it).  Not a study's: the survey's
+# (tflplanner::tfl_ai_prepare() copies it).  Not a study's: the survey's
 # files are in <tflplanner home>/ai.  The company standards themselves
 # (the workbook) are not changed here.
 

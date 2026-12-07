@@ -341,7 +341,7 @@ tfl_ai_style_prompt <- function(rtf_dir = NULL, dir = NULL, standard = NULL) {
     "",
     "Under each kind, an optional `notes` is for features none of the keys above covers. `<YYYY-MM-DD>` is today's date: fill in your own.",
     "",
-    "Then tell the person `company_hints.yml` is written. Every study prepared for an agent afterwards gets a copy and reads it; no one needs to adopt it. `tflspec::tfl_ai_style_read()` shows it as a table.")
+    "Then tell the person `company_hints.yml` is written. Every study prepared for an agent afterwards gets a copy and reads it; no one needs to adopt it. `tflplanner::tfl_ai_style_read()` shows it as a table.")
   f_prompt <- file.path(dir, "AGENTS-learn.md")
   tflspec::.ai_write_text(text, f_prompt)
   structure(paste(text, collapse = "\n"), class = "tfl_ai_text",

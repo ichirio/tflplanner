@@ -210,8 +210,8 @@ planner_app <- function(study = NULL, stop_on_close = FALSE) {
 }
 
 # The option the app sets while it runs, given back when it stops: the
-# company's AI folder in the home as tflspec.ai_home (tflspec::tfl_ai_reference_build()
-# writes the company's reference pack there, tflspec::tfl_ai_prepare() copies
+# company's AI folder in the home as tflspec.ai_home (tflplanner::tfl_ai_reference_build()
+# writes the company's reference pack there, tflplanner::tfl_ai_prepare() copies
 # it into each study)
 .app_options <- function(on_stop = shiny::onStop) {
   old <- options(tflspec.ai_home = .aitab_home())

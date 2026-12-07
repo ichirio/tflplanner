@@ -104,6 +104,7 @@ way: `tfl_ard_code()` / `tfl_build_ard()`, `tfl_table_code()` /
 ```r
 library(rtfreporter)
 library(tflspec)
+library(tflplanner)
 
 # a study folder: the ADaM (the sample data, as XPT), study.yml,
 # spec/data.yml (datasets, analysis sets) and spec/defaults.yml (a study made

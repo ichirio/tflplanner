@@ -123,7 +123,7 @@ tfl_ai_reference_build <- function(conventions, dir = NULL, notes = NULL) {
   tflspec::.ai_write_text(c(
     "# The company's reference pack for AI agents",
     "",
-    "Written by `tflspec::tfl_ai_reference_build()` from the company standard; do not edit it here. Every study prepared for an agent gets a copy in `ai/reference/`.",
+    "Written by `tflplanner::tfl_ai_reference_build()` from the company standard; do not edit it here. Every study prepared for an agent gets a copy in `ai/reference/`.",
     "",
     "- `conventions.md`: the conventions by kind of report."), f_readme)
   invisible(c(conventions = f_conv, readme = f_readme))

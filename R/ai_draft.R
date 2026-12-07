@@ -189,7 +189,7 @@
   if (!is.na(l) && l %in% c("ja", "japanese", "jp")) "ja" else "en"
 }
 
-# The places a report's SPEC leaves to confirm (tflspec::tfl_ai_confirm()):
+# The places a report's SPEC leaves to confirm (tflplanner::tfl_ai_confirm()):
 # its drafts' and the adopted ones'; NULL when tflspec cannot say
 .ai_confirm <- function(path) {
   d <- tryCatch(tfl_ai_confirm(path, where = "both"), error = function(e) NULL)
@@ -774,7 +774,7 @@
 
 # A study whose AI drafts are still written into spec/outputs (prepared
 # before the drafts had their own folder, or a study with reports of its
-# own): its drafts put apart, ai/spec/outputs (tflspec::tfl_ai_migrate();
+# own): its drafts put apart, ai/spec/outputs (tflplanner::tfl_ai_migrate();
 # the study's files kept, as adopted), before answers are checked or run.R
 # runs -- so neither writes over a report the person changed
 .ai_ensure_area <- function(path) {
@@ -852,7 +852,7 @@
 }
 
 # The agent's AGENTS.md written again with the study's settings now:
-# tflspec::tfl_ai_refresh_agents() fills it from study.yml and the inputs
+# tflplanner::tfl_ai_refresh_agents() fills it from study.yml and the inputs
 # recorded when the requests were written.  FALSE when the study has no
 # AGENTS.md yet, or the installed tflspec does not have the function.
 .ai_agent_refresh <- function(path) {

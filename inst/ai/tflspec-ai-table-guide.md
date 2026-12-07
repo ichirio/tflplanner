@@ -111,6 +111,7 @@ The call below starts from a study that has its copy.
 
 ```r
 library(tflspec)
+library(tflplanner)
 r <- tfl_ai_prepare("mystudy", "mystudy/TOC_SHELL.xlsx", adam = "adam",
                     study_id = "ABC-123", language = "Japanese")
 r                                   # sheets, shell sheets, requests; then "Next:" lines
@@ -517,6 +518,7 @@ last line prints `ok` for all five reports.
 
 ```r
 library(tflspec)
+library(tflplanner)
 d <- file.path(tempdir(), "sample-study")
 dir.create(file.path(d, "adam"), recursive = TRUE, showWarnings = FALSE)
 for (x in c("adsl", "adae", "adrs", "adlb", "adtte")) {
