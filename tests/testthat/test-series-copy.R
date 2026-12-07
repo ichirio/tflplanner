@@ -107,6 +107,36 @@ test_that("tfl_copy_templates() of the package's series records its version", {
   expect_identical(nrow(tfl_copy_templates(st)), 0L)
 })
 
+test_that("a template with several parents (canon 12-07) is copied with all of them", {
+  # (`extends: [a, b]`, a block list, one name, a comment, none)
+  f <- tempfile(fileext = ".yml")
+  on.exit(unlink(f), add = TRUE)
+  ext <- function(lines) {
+    writeLines(lines, f)
+    .copy_extends_of(f)
+  }
+  expect_identical(ext(c("name: x", "extends: [standard_letter, standard_table_style]")),
+                   c("standard_letter", "standard_table_style"))
+  expect_identical(ext(c("name: x", "extends:", "  - standard_letter  # the page",
+                         "  - 'standard_table_style'", "params:", "  - a: 1")),
+                   c("standard_letter", "standard_table_style"))
+  expect_identical(ext(c("name: x", "extends: standard_table  # its style")), "standard_table")
+  expect_null(ext(c("name: x", "label: X")))
+  skip_if_not(file.exists(system.file("series", "tflspec_v1", "templates", "standard_summary.yml",
+                                      package = "tflspec")),
+              "this tflspec has no template with several parents")
+  root <- stc_root()
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  st <- file.path(root, "STUDY-M")
+  dir.create(st)
+  r <- tfl_copy_templates(st, "tflspec_v1/standard_summary")
+  expect_identical(r$template, c(NA, stc_v1_r(), "standard_summary", "standard_letter",
+                                 "standard_table_style"))
+  # (tflspec reads the copy's chain)
+  d <- tflspec:::.tpl_def("tflspec_v1/standard_summary", st)
+  expect_identical(attr(d, "chain"), c("standard_letter", "standard_table_style", "standard_summary"))
+})
+
 test_that("as: a copy under a new name, a template of the study only", {
   root <- stc_root()
   on.exit(unlink(root, recursive = TRUE), add = TRUE)

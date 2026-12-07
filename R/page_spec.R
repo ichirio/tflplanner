@@ -222,7 +222,7 @@
 
 # A definition's chain as tflspec reads it (.tpl_def(): the study's copy
 # when the study has one, else the installed series' -- read only here),
-# leaf first: list(id, series, chain (the names), files, pages (each
+# leaf first, its page stages only: list(id, series, chain (the names), files, pages (each
 # definition's own `page:` as written), style (the chain's nearest style),
 # copied); NULL when tflspec cannot read it.  Kept while the copy's files
 # are the same.
@@ -247,6 +247,18 @@
     chain <- rev(attr(def, "chain"))
     pages <- lapply(files, function(f) tryCatch(rd(f, h())[["page"]], error = function(e) NULL))
     names(pages) <- chain
+    # (a page stage only: a definition above the leaf whose own chain folds
+    # no page -- a parent of several `extends:` that gives the cards only,
+    # standard_table_style, canon 12-07 -- is left out; standard_table,
+    # with no page of its own over standard's, stays)
+    keep <- vapply(seq_along(chain), function(i) {
+      i == 1L || !is.null(pages[[i]]) ||
+        !is.null(tryCatch(tf(paste0(series, "/", chain[[i]]), dir, tags = "series")[["page"]],
+                          error = function(e) NULL))
+    }, NA)
+    chain <- chain[keep]
+    files <- files[keep]
+    pages <- pages[keep]
     out <- list(id = id, series = series, chain = chain, files = files, pages = pages,
                 style = attr(def, "style") %||% NA_character_, copied = copied)
   }
