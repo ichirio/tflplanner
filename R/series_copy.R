@@ -60,7 +60,7 @@
   path <- tryCatch(tflspec::tfl_series_dir(series, dir = dir), error = function(e) NULL)
   if (is.null(path)) return(NULL)
   path <- normalizePath(path, winslash = "/", mustWork = TRUE)
-  parent <- dirname(path)
+  parent <- .copy_series_folder(path)$parent
   under <- function(d) {
     d <- d[nzchar(d)]
     length(d) > 0L && any(normalizePath(d, winslash = "/", mustWork = FALSE) == parent)
@@ -131,9 +131,20 @@
 # of its copy says why).
 .copy_r_dir <- function(path) {
   if (is.null(path)) return(NULL)
-  d <- tryCatch(tflspec::tfl_series_read(basename(path), dir = dirname(path))$r_dir,
+  at <- .copy_series_folder(path)
+  d <- tryCatch(tflspec::tfl_series_read(at$name, dir = at$parent)$r_dir,
                 error = function(e) NULL)
   if (is.character(d) && length(d) == 1L && !is.na(d)) d
+}
+
+# A series' name and the folder of series it is in, from the folder of its
+# series.yml (`path`): <parent>/<name>/series.yml, or, for a series in an R
+# package's source form (tflspec::tfl_series_base(), canon 12-04),
+# <parent>/<name>/inst/series.yml.
+.copy_series_folder <- function(path) {
+  top <- if (identical(basename(path), "inst") &&
+             !file.exists(file.path(dirname(path), "series.yml"))) dirname(path) else path
+  list(name = basename(top), parent = dirname(top))
 }
 
 # the R files of an R/ folder, sorted: those tflspec reads and a study's
