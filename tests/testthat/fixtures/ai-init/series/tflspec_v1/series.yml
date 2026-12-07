@@ -1,0 +1,55 @@
+# tflspec_v1/series.yml: the series's one common file.  A template reads a
+# value here only where it writes `!series <key>`.  A study reads its own
+# copy (spec/series/tflspec_v1/series.yml, tflplanner::tfl_copy_templates()) and changes
+# a value there.  descriptions: says what each value means (one line of
+# English a key, for a screen that shows them).
+name: tflspec_v1
+# package: the R package the series' own functions (R/, beside this file)
+# would make; a company renames it in its copy (tflspec#1096)
+package: tflspecv1
+label: tflspec templates
+released: 2026-11-17
+needs: tflspec (>= 0.x)
+fixes: []
+values:
+  population_safety: SAF
+  population_efficacy: FAS
+  formats: {N: 0, mean: 2, sd: 3, median: 1, min: 0, max: 0, p: "xx.x%", "AGE:mean": 1, "AGE:sd": 2}
+  total: false
+  total_label: Total
+  missing_label: Missing
+  sd_missing: "-"
+  any_row_label: "Subjects with at least one event"
+  empty_text: "No records were reported."
+  count_cell: "{n} ({p:.1f%})"
+  max_rows: 30
+  conf_level: 0.95
+  time: AVAL
+  censor: CNSR
+  time_unit: months
+  risktable_labels: {n.risk: Number at Risk}
+  line_width: 0.3
+  censor_shape: 3
+  censor_size: 3
+  risk_text_size: 3.5
+descriptions:
+  population_safety: "The analysis set of the safety reports."
+  population_efficacy: "The analysis set of the efficacy reports."
+  formats: "The decimals (a number) or the format of each statistic; AGE:mean is that variable's own. p: \"xx.x%\": % means ×100; no % sign is printed (e.g. 34.5)."
+  total: "Whether the tables have a Total column (all the groups together)."
+  total_label: "The heading of the Total column."
+  missing_label: "The row label of a categorical variable's missing values."
+  sd_missing: "What stands for the SD when there is none (a group of one); \"\" for the mean alone."
+  any_row_label: "The label of the first row: the subjects with at least one event."
+  empty_text: "The text of a Table or Listing that has no records."
+  count_cell: "The cell of a count and its percent; % means ×100; no % sign is printed (e.g. 12 (34.5))."
+  max_rows: "The most rows a page holds."
+  conf_level: "The level of the confidence intervals (0.95: 95%)."
+  time: "The column of the time to event."
+  censor: "The censoring column (0 is the event, any other value a censoring)."
+  time_unit: "The unit the analysis and the axis use; AVAL is converted from its unit, AVALU, to it."
+  risktable_labels: "The heading of each row of the number at risk table of a KM figure, by its statistic."
+  line_width: "The line width of a KM figure's curves."
+  censor_shape: "The shape (an R point number) of the censor marks of a KM figure."
+  censor_size: "The size of the censor marks of a KM figure."
+  risk_text_size: "The text size of the number at risk table of a KM figure (ggsurvfit's default is 3.5)."

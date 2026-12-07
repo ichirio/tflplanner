@@ -1,0 +1,103 @@
+# tflspec_v1/templates/km_simple.yml
+name: km_simple
+label: KM curves
+extends: standard_figure
+figure: km_curves
+params:
+  population:
+    type: string
+    input: pick
+    choices: populations
+    default: !series population_efficacy
+    step: data
+    tier: usual
+    description: The analysis set adsl_sub keeps (data.yml's populations).
+  by:
+    type: column
+    input: pick
+    choices: vars(adsl_sub)
+    required: true
+    step: analysis
+    tier: required
+    description: The group variable; one curve a group.
+  time_unit:
+    type: enum[days|weeks|months|years]
+    input: pick
+    choices: fixed
+    default: !series time_unit
+    step: data
+    tier: usual
+    description: The unit the analysis and the axis use; AVAL is converted from its unit, AVALU, to it (tte_time()).
+  time:
+    type: column
+    input: pick
+    choices: vars(adtte_sub)
+    default: !series time
+    unset: stop
+    step: analysis
+    tier: other
+    description: The column of the time to event. AVAL is converted from its unit, AVALU, by tte_time(); another column is used as it is (in the axis's unit already).
+  censor:
+    type: column
+    input: pick
+    choices: vars(adtte_sub)
+    default: !series censor
+    unset: stop
+    step: analysis
+    tier: other
+    description: The censoring column (0 is the event, any other value a censoring).
+  formats:
+    type: map<string,number|string>
+    input: table
+    columns: {key: {label: {en: "Statistic", ja: "統計量"}}, value: {label: {en: "Format", ja: "書式"}}}
+    choices: stats
+    free: true
+    default: !series formats
+    step: analysis
+    tier: other
+    description: The decimals (or the format) of the legend N.
+      A report's names go over the series' formats; `!unset` removes one.
+  x_label:
+    type: string
+    input: text
+    default: "Time ({time_unit})"
+    step: content
+    tier: usual
+    description: The label of the x axis.
+  y_label:
+    type: string
+    input: text
+    default: Survival Probability
+    step: content
+    tier: usual
+    description: The label of the y axis.
+  legend:
+    type: enum[inside|bottom|none]
+    input: pick
+    choices: fixed
+    default: bottom
+    step: content
+    tier: other
+    description: Where the legend goes (inside at the top right, bottom); none for no legend.
+data:
+  - id: adsl_sub
+    from: ADSL
+    population: "{population}"
+  - id: adtte_sub
+    from: ADTTE
+    subjects_in: adsl_sub
+    add: ["{by}"]
+    # (the parameter: this row's default; a report's row of this id gives
+    # its own, data: [{id: adtte_sub, where: !r PARAMCD == "PFS"}])
+    where: !r PARAMCD == "OS"
+    then: !r 'tte_time("{time_unit}")'
+analysis:
+  - id: BIGN
+    label: Subjects per group
+    method: categorical
+    data: adsl_sub
+    variables: ["{by}"]
+    formats: "{formats}"
+page:
+  titles: ~
+  footnotes: ~

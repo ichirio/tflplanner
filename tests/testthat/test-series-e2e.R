@@ -45,7 +45,7 @@ series_study <- function(home, id, t) {
   for (x in c("adsl", "adae", "adtte", "adlb", "adrs")) {
     saveRDS(getExportedValue("tflspec", x), file.path(d, "adam", paste0(x, ".rds")))
   }
-  invisible(tflspec::tfl_ai_study_init(d, adam = "adam", study_id = id))
+  invisible(tfl_ai_study_init(d, adam = "adam", study_id = id))
   tfl_copy_templates(d, paste0("tflspec_v1/", t))
   tfl_series_values_set(d, "tflspec_v1", list(population_efficacy = "ITT"))
   suppressMessages(open_study(d, home = home))

@@ -280,7 +280,7 @@ prepared_study <- function(id, ..., env = parent.frame()) {
   dir.create(file.path(s$path, "docs"), showWarnings = FALSE)
   toc <- file.path(s$path, "docs", "toc.xlsx")
   file.copy(system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflspec"), toc)
-  suppressWarnings(tflspec::tfl_ai_prepare(s$path, toc = toc, adam = adam, dry_run = FALSE,
+  suppressWarnings(tfl_ai_prepare(s$path, toc = toc, adam = adam, dry_run = FALSE,
                                            quiet = TRUE, ...))
   list(study = s, toc = toc, adam = adam)
 }
@@ -369,7 +369,7 @@ test_that("a rewrite of the requests starts from the filled fields (the file's v
     session$setInputs(`ai-read` = 1)
     session$setInputs(`ai-write` = 1)
     session$setInputs(`ai-write_ok` = 1)
-    y <- tflspec::tfl_ai_prepare_settings(p$study$path)
+    y <- tfl_ai_prepare_settings(p$study$path)
     # the new value is in the file, the file's other values stay
     expect_identical(y$language, "English")
     expect_identical(y$agent_max_reads, 9L)
@@ -381,7 +381,7 @@ test_that("both files there: the newer one fills step 1, a tie goes to ai/prepar
   skip_if_no_prepare_settings()
   local_home()
   p <- prepared_study("KEP-8", language = "Japanese")
-  written <- as.POSIXct(tflspec::tfl_ai_prepare_settings(p$study$path) |> attr("written"),
+  written <- as.POSIXct(tfl_ai_prepare_settings(p$study$path) |> attr("written"),
                         format = "%Y-%m-%d %H:%M:%S")
   f1 <- file.path(p$study$path, "ai", "step1.yml")
   # a dry run after the write changed the language
