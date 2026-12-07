@@ -84,7 +84,7 @@ test_that("one report a request: the request named after the report's number", {
   d <- tempfile()
   on.exit(unlink(c(f, d), recursive = TRUE), add = TRUE)
   dir.create(file.path(d, "adam"), recursive = TRUE)
-  haven::write_xpt(tflspec:::.ai_chr(adsl), file.path(d, "adam", "adsl.xpt"))
+  haven::write_xpt(tflspec:::.ai_chr(tflspec::adsl), file.path(d, "adam", "adsl.xpt"))
   seen <- character()
   copy_series_templates(d, series = "tflspec_v1")
   r <- tfl_ai_prepare(d, f, adam = "adam", quiet = TRUE, size = 1,
