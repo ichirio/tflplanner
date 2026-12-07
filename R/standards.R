@@ -778,8 +778,8 @@ add_standard_defaults <- function(x, study_id) {
 # spec/options.yml `tokens:`, the company's words every report may say
 # (canon 12-01).  The tokens sheet keeps them as the study tab's values; a
 # row that says the same is not written to study.yml (.planner_sheets()),
-# so a study's own word is only one the study changed.  `meta` as
-# .std_codelists_into_spec() takes it.  Only create_study() calls it.
+# so a study's own word is only one the study changed.  `meta`: the
+# study's fields and `created`.  Only create_study() calls it.
 .std_tokens_into_spec <- function(p, meta, std = company_standards()) {
   d <- std$default_tokens
   if (is.null(d) || !nrow(d)) return(p)
@@ -797,29 +797,5 @@ add_standard_defaults <- function(x, study_id) {
   p$spec <- sp
   p <- .spec_sync(p, meta)
   attr(p, "changed") <- NULL
-  p
-}
-
-# A new study's planner (.standard_planner()) with the company standards'
-# code lists in its spec: defaults.yml `codelists:` (.std_codelists_block())
-# and the study's lists as tflspec reads them (study$codelists), put there
-# as [Data] -> ADaM levels puts `adam_meta:` (.adam_levels_apply()).  The
-# planner is given the spec its save would write (.spec_ensure(); `meta`:
-# the study's fields and `created`), so
-# the save writes the block with the rest.  `std`: the company standards
-# (company_standards() of the study's home, as .standard_planner() has
-# them).  A company with no code lists: the planner as it is (no
-# `codelists:`).  Only create_study() calls it: an existing study never
-# takes the company's lists.
-.std_codelists_into_spec <- function(p, meta, std = company_standards()) {
-  block <- .std_codelists_block(standard_codelists(std = std))
-  if (!length(block)) return(p)
-  p <- .spec_ensure(p, meta)
-  sp <- p$spec
-  dflt <- file.path(study_layout()[["spec"]], "defaults.yml")
-  sp$text[[dflt]] <- .set_study_block(sp$text[[dflt]], "codelists", block)
-  sp$text <- sp$text[sort(names(sp$text), method = "radix")]
-  sp$study$codelists <- .defaults_block_read(block)$codelists
-  p$spec <- sp
   p
 }
