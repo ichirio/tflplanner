@@ -106,7 +106,8 @@ test_that("tflspec_hierarchy's heading: untouched, blank, (none) and lines", {
   prm <- .tpl_params(h)
   skip_if(is.null(prm$heading), "tflspec has no tflspec_hierarchy heading")
   expect_identical(.tpl_type(prm$heading), "lines")
-  req <- list(from = "ADAE", by = "TRT01A", hierarchy = c("AEBODSYS", "AEDECOD"))
+  # (from and hierarchy have defaults, ADAE and SOC -> PT: tflspec#1156)
+  req <- list(by = "TRT01A")
   # every field untouched: only the required arguments are written
   a <- fa_dialog(h, req)
   expect_null(attr(a, "missing"))
