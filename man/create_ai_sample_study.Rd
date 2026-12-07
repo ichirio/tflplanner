@@ -56,7 +56,7 @@ setup_tflplanner(home = tempfile("tflplanner-home"))
 made <- create_ai_sample_study(series = "tflspec_v1")
 kit <- made$kit
 # then, as the AI tab's step 1 does:
-p <- tflspec::tfl_ai_prepare(made$study$path, toc = kit$toc, adam = kit$adam,
+p <- tfl_ai_prepare(made$study$path, toc = kit$toc, adam = kit$adam,
                              shells = kit$shells, adam_spec = kit$adam_spec,
                              docs = kit$docs, dry_run = TRUE)
 }
