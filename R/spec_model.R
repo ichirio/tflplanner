@@ -549,7 +549,8 @@
   # (the study's default page configuration travels with the sheets)
   style <- sp$study$study$settings$style
   # (and the study's code lists: a report's `list` cell names one)
-  scl <- if (!is.null(sp)) sp$study$codelists %||% list() else codelists
+  # (its own: a list only its series have stays in the series)
+  scl <- if (!is.null(sp)) .own_codelists(sp$study$codelists %||% list()) else codelists
   # (and the study's company tokens: the sheets' rows that say them are not
   # the study's own)
   sco <- sp$study$options$tokens

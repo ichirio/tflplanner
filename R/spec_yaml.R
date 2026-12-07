@@ -60,7 +60,7 @@
 # say the same are not the study's own, so not written to study.yml --
 # tflspec's `study_options`, canon 12-01)
 .planner_sheets <- function(p, meta, style = NULL,
-                            codelists = if (!is.null(p$spec)) p$spec$study$codelists %||% list(),
+                            codelists = if (!is.null(p$spec)) .own_codelists(p$spec$study$codelists %||% list()),
                             company = p$spec$study$options$tokens) {
   o <- p$outputs[names(.empty_outputs())]
   o$setup_code <- rep(NA_character_, nrow(o))
@@ -83,6 +83,17 @@
   if (!is.null(codelists)) out$study_codelists <- .study_codelists_sheet(codelists)
   if (length(company)) out$study_options <- list(tokens = company)
   out
+}
+
+# The study's own code lists of tflspec's study$codelists: its defaults.yml's,
+# without the names only its series copies have (attribute "from": "study"
+# or "series <name>", tflspec R/series_codelists.R).  The sheets and the
+# defaults.yml a save writes hold the study's own; a series' list stays in
+# the series.  Lists with no "from" are all the study's.
+.own_codelists <- function(cl) {
+  from <- attr(cl, "from")
+  if (is.null(from) || !length(cl)) return(cl)
+  cl[names(cl)[from[names(cl)] %in% "study"]]
 }
 
 # The study's code lists (study$codelists: by name, each its codes, named by
@@ -266,7 +277,7 @@
   # (written whole: the study's code lists, which a report's `list` cell
   # names, are the folder's defaults.yml's -- the bridge writes them back)
   scl <- if (whole && .has_yaml_spec(root)) {
-    tryCatch(.study_spec_read(root)$codelists %||% list(), error = .old_form_reraise)
+    tryCatch(.own_codelists(.study_spec_read(root)$codelists %||% list()), error = .old_form_reraise)
   }
   # (and its copy of its series, the folder's: a planner read from its
   # state -- an import, write_spec() -- has no spec to say it)

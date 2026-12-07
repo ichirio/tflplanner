@@ -33,9 +33,10 @@ test_that("a new study's defaults.yml has the company standards' code lists, in 
     want <- if (all(lab == r$value)) r$value else stats::setNames(lab, r$value)
     expect_identical(cl[[k]], want, label = k)
   }
-  # the study as tflspec reads its folder, and the planner's spec in memory
-  expect_identical(tflspec::tfl_read_study_spec(s$path)$codelists, cl)
-  expect_identical(s$planner$spec$study$codelists, cl)
+  # the study as tflspec reads its folder, and the planner's spec in memory:
+  # its own lists (the names only its series copy has stay in the series)
+  expect_identical(.own_codelists(tflspec::tfl_read_study_spec(s$path)$codelists), cl)
+  expect_identical(.own_codelists(s$planner$spec$study$codelists), cl)
   # (the study's lists are codes and labels: `under` and `note` not written)
   blk <- x[.study_block_range(x, "codelists")]
   expect_true(length(blk) > length(sets))
@@ -44,13 +45,13 @@ test_that("a new study's defaults.yml has the company standards' code lists, in 
   # opened again: as it was saved, the lists in it
   o <- open_study("CSC-1")
   expect_identical(o$spec$status, "same")
-  expect_identical(o$planner$spec$study$codelists, cl)
+  expect_identical(.own_codelists(o$planner$spec$study$codelists), cl)
   # a save that changes the page (the font: the study's copy of the series
   # takes it, PR-3b) keeps defaults.yml's block
   o$planner <- set_study_page_value(o$planner, "font", "Arial")
   o2 <- save_study(o)
   expect_identical(sum(grepl("^codelists:", csc_defaults(o2))), 1L)
-  expect_identical(tflspec::tfl_read_study_spec(o2$path)$codelists, cl)
+  expect_identical(.own_codelists(tflspec::tfl_read_study_spec(o2$path)$codelists), cl)
 })
 
 test_that("a study made from a planner has that planner's code lists, not the company's", {
@@ -58,7 +59,7 @@ test_that("a study made from a planner has that planner's code lists, not the co
   # a planner with no lists: the new study has none
   s <- new_study("CSC-2", planner = add_output(new_planner(), "T-1"))
   expect_false(any(grepl("^codelists:", csc_defaults(s))))
-  expect_length(tflspec::tfl_read_study_spec(s$path)$codelists, 0L)
+  expect_length(.own_codelists(tflspec::tfl_read_study_spec(s$path)$codelists), 0L)
   # a study made under a company with one list of its own (fictional arms)
   b <- .builtin_standards()
   own <- b$codelists[rep(1L, 2L), , drop = FALSE]
@@ -73,7 +74,7 @@ test_that("a study made from a planner has that planner's code lists, not the co
   writexl::write_xlsx(b, f)
   suppressMessages(setup_tflplanner(standards = f))
   a <- new_study("CSC-2A")
-  la <- tflspec::tfl_read_study_spec(a$path)$codelists
+  la <- .own_codelists(tflspec::tfl_read_study_spec(a$path)$codelists)
   expect_identical(names(la), "ARMS")
   # the company's lists again (the built-in ones), none of them ARMS
   unlink(file.path(home, "standards", "company_standards.xlsx"))
@@ -82,8 +83,8 @@ test_that("a study made from a planner has that planner's code lists, not the co
   s2 <- new_study("CSC-2B", planner = open_study("CSC-2A")$planner)
   y <- yaml::read_yaml(file.path(s2$path, "spec", "defaults.yml"))
   expect_identical(names(y$codelists), "ARMS")
-  expect_identical(tflspec::tfl_read_study_spec(s2$path)$codelists, la)
-  expect_identical(s2$planner$spec$study$codelists, la)
+  expect_identical(.own_codelists(tflspec::tfl_read_study_spec(s2$path)$codelists), la)
+  expect_identical(.own_codelists(s2$planner$spec$study$codelists), la)
 })
 
 test_that("a create that stops on the company's code lists leaves no folder, and the same create works once they are fixed", {
@@ -129,17 +130,17 @@ test_that("a company with no code lists writes no codelists:, and an existing st
   expect_identical(nrow(standard_codelists()), 0L)
   s <- new_study("CSC-3")
   expect_false(any(grepl("^codelists:", csc_defaults(s))))
-  expect_length(s$planner$spec$study$codelists, 0L)
+  expect_length(.own_codelists(s$planner$spec$study$codelists), 0L)
   # the company's lists again (the built-in ones): the study made before
   # them, opened and saved, takes none
   unlink(file.path(home, "standards", "company_standards.xlsx"))
   expect_true(nrow(standard_codelists()) > 0L)
   o <- open_study("CSC-3")
-  expect_length(o$planner$spec$study$codelists, 0L)
+  expect_length(.own_codelists(o$planner$spec$study$codelists), 0L)
   o$planner <- set_study_page_value(o$planner, "font", "Arial")
   o2 <- save_study(o)
   expect_false(any(grepl("^codelists:", csc_defaults(o2))))
-  expect_length(tflspec::tfl_read_study_spec(o2$path)$codelists, 0L)
+  expect_length(.own_codelists(tflspec::tfl_read_study_spec(o2$path)$codelists), 0L)
 })
 
 test_that("the block: a list a set in the sheet's order, its values by order, a value with no label alone", {
