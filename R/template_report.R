@@ -117,6 +117,7 @@
 # tflspec's tfl_series_list(), NULL for a tflspec that has none
 .tpl_series_lister <- function() {
   if (requireNamespace("tflspec", quietly = TRUE)) {
+    .series_dir_option()
     get0("tfl_series_list", envir = asNamespace("tflspec"), inherits = FALSE)
   }
 }
@@ -1065,6 +1066,7 @@
     x <- if (.series_copied(dir, s)) {
       tflspec::tfl_series_read(s, dir = .series_copy_root(dir))
     } else {
+      .series_dir_option()
       tflspec::tfl_series_read(s)
     }
     x$values
