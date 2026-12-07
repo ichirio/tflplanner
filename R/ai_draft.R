@@ -25,7 +25,7 @@
 # A text file as one string: UTF-8 (a byte-order mark dropped), "\n" line
 # ends.  Text in another encoding (Shift-JIS / CP932, Notepad's "ANSI") is
 # an error of class tflplanner_ai_encoding that says how to save it again.
-.ai_read_text <- function(f) {
+.aitab_read_text <- function(f) {
   n <- file.info(f)$size
   raw <- readBin(f, "raw", n = max(n, 0, na.rm = TRUE))
   if (length(raw) >= 3L && identical(raw[1:3], as.raw(c(0xef, 0xbb, 0xbf)))) {
@@ -53,7 +53,7 @@
 # drafts (how many of its reports have a draft), draft_time (the newest).
 # No requests: a data frame of no rows.
 .ai_requests <- function(path) {
-  d <- as.data.frame(tflspec::tfl_ai_requests(path), stringsAsFactors = FALSE)
+  d <- as.data.frame(tfl_ai_requests(path), stringsAsFactors = FALSE)
   if (is.null(d$family)) d$family <- rep(NA_character_, nrow(d))
   d$family <- ifelse(is.na(d$family), .ai_family_of(d$request), d$family)
   dr <- lapply(d$outputs, function(o) .ai_request_drafts(path, o))
@@ -85,7 +85,7 @@
   dir <- if (identical(what, "repair")) .ai_repairs_dir else .ai_requests_dir
   f <- file.path(path, dir, paste0(request, ".md"))
   if (!file.exists(f)) stop("No file ", .ai_rel(dir, paste0(request, ".md")), call. = FALSE)
-  .ai_read_text(f)
+  .aitab_read_text(f)
 }
 
 # The reports that passed their checks but could not be built, from what
@@ -111,7 +111,7 @@
     q <- sub(if (from == "build") "-build[.]md$" else "[.]md$", "", basename(f))
     # the separate file first
     if (from == "repair" && q %in% build) next
-    txt <- tryCatch(.ai_read_text(f), error = function(e) NA_character_)
+    txt <- tryCatch(.aitab_read_text(f), error = function(e) NA_character_)
     if (is.na(txt)) next
     lines <- strsplit(txt, "\n", fixed = TRUE)[[1L]]
     at <- which(trimws(lines) == "## Could not be built")
@@ -145,7 +145,7 @@
 # next_steps, assumptions, stray, requests), with the time of the check
 .ai_collect <- function(path, build = FALSE) {
   .ai_ensure_area(path)
-  x <- tflspec::tfl_ai_collect_answers(path)
+  x <- tfl_ai_collect_answers(path)
   x$time <- Sys.time()
   # what is to confirm (the agent could not decide), the drafts' and the
   # study's: output_id, where, item, why, file
@@ -192,7 +192,7 @@
 # The places a report's SPEC leaves to confirm (tflspec::tfl_ai_confirm()):
 # its drafts' and the adopted ones'; NULL when tflspec cannot say
 .ai_confirm <- function(path) {
-  d <- tryCatch(tflspec::tfl_ai_confirm(path, where = "both"), error = function(e) NULL)
+  d <- tryCatch(tfl_ai_confirm(path, where = "both"), error = function(e) NULL)
   if (!is.data.frame(d)) return(NULL)
   for (k in c("output_id", "where", "item", "why", "file")) {
     if (is.null(d[[k]])) d[[k]] <- rep(NA_character_, nrow(d))
@@ -312,7 +312,7 @@
 # them.  request, n.
 .ai_dry_requests <- function(toc, size) {
   # (the tables: tfl_ai_batches()'s types = "table"; each figure apart)
-  b <- if (nrow(toc)) tflspec::tfl_ai_batches(toc, size = size) else
+  b <- if (nrow(toc)) tfl_ai_batches(toc, size = size) else
     data.frame(output_id = character(), batch = character())
   figs <- toc$output_id[toc$type %in% "figure"]
   b <- b[!b$output_id %in% figs, , drop = FALSE]
@@ -417,14 +417,14 @@
   # (a dry run on a folder not made yet: its path is not there to normalize)
   # (a study answered before: its drafts put apart first, adopted as they are)
   if (!isTRUE(dry_run)) .ai_ensure_area(dir)
-  p <- suppressWarnings(do.call(tflspec::tfl_ai_prepare, a))
+  p <- suppressWarnings(do.call(tfl_ai_prepare, a))
   p
 }
 
 # The reports of a dry run already asked for in the study's requests
 # (add): output_id, request
 .ai_already_asked <- function(path, ids) {
-  r <- if (is.null(path)) NULL else tryCatch(tflspec::tfl_ai_requests(path), error = function(e) NULL)
+  r <- if (is.null(path)) NULL else tryCatch(tfl_ai_requests(path), error = function(e) NULL)
   none <- data.frame(output_id = character(), request = character(), stringsAsFactors = FALSE)
   if (is.null(r) || !nrow(r)) return(none)
   asked <- strsplit(r$outputs, ", ", fixed = TRUE)
@@ -761,10 +761,10 @@
 # (its `agent_prompt`): ai/agent_prompt.md, which it writes too; a plain one
 # when there is none (a study of an older tflspec), its paths from the study
 # folder
-.ai_agent_prompt <- function(path) {
+.aitab_agent_prompt <- function(path) {
   f <- file.path(path, "ai", "agent_prompt.md")
   if (file.exists(f)) {
-    txt <- tryCatch(.ai_read_text(f), error = function(e) NULL)
+    txt <- tryCatch(.aitab_read_text(f), error = function(e) NULL)
     if (!is.null(txt)) return(sub("\n+$", "", txt))
   }
   paste0("Follow ai/AGENTS.md. Do every request of ai/requests/index.md, in its order: ",
@@ -780,7 +780,7 @@
 .ai_ensure_area <- function(path) {
   if (is.null(path) || dir.exists(file.path(path, "ai", "spec", "outputs"))) return(invisible(FALSE))
   if (!dir.exists(file.path(path, "ai"))) return(invisible(FALSE))
-  tryCatch(tflspec::tfl_ai_migrate(path), error = function(e) {
+  tryCatch(tfl_ai_migrate(path), error = function(e) {
     message("tflplanner: the AI's drafts not put apart: ", conditionMessage(e))
   })
   invisible(TRUE)
@@ -842,7 +842,7 @@
 # The levels written into study.yml's ai: review (the three kinds), every
 # other line of the file as it is (.yml_set_key(): its tags and comments
 # kept).  `levels`: figure, table, listing as the select's text.
-.ai_review_write <- function(path, levels) {
+.aitab_review_write <- function(path, levels) {
   f <- file.path(path, "study.yml")
   review <- stats::setNames(lapply(.ai_review_kinds, function(k) {
     v <- levels[[k]]
@@ -857,8 +857,7 @@
 # AGENTS.md yet, or the installed tflspec does not have the function.
 .ai_agent_refresh <- function(path) {
   if (!file.exists(file.path(path, "ai", "AGENTS.md"))) return(FALSE)
-  if (!exists("tfl_ai_refresh_agents", asNamespace("tflspec"), inherits = FALSE)) return(FALSE)
-  getExportedValue("tflspec", "tfl_ai_refresh_agents")(path)
+  tfl_ai_refresh_agents(path)
   TRUE
 }
 
@@ -867,7 +866,7 @@
 .ai_review_set <- function(path, levels) {
   levels <- levels[.ai_review_kinds]
   if (identical(unname(.ai_review_read(path)), unname(unlist(levels)))) return(FALSE)
-  .ai_review_write(path, levels)
+  .aitab_review_write(path, levels)
   .ai_agent_refresh(path)
   TRUE
 }
@@ -1039,9 +1038,7 @@
 # file could not be read (damaged, or a newer version of the format); `time`
 # when the file was written (its `written`, else its modified time).
 .ai_step1_prepared <- function(dir) {
-  ns <- asNamespace("tflspec")
-  if (!exists("tfl_ai_prepare_settings", envir = ns, inherits = FALSE)) return(list(x = NULL, error = NULL))
-  s <- tryCatch(get("tfl_ai_prepare_settings", envir = ns)(dir), error = function(e) e)
+  s <- tryCatch(tfl_ai_prepare_settings(dir), error = function(e) e)
   if (inherits(s, "error")) return(list(x = NULL, error = conditionMessage(s)))
   if (is.null(s)) return(list(x = NULL, error = NULL))
   time <- suppressWarnings(as.POSIXct(attr(s, "written"), format = "%Y-%m-%d %H:%M:%S"))

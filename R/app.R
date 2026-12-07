@@ -214,7 +214,7 @@ planner_app <- function(study = NULL, stop_on_close = FALSE) {
 # writes the company's reference pack there, tflspec::tfl_ai_prepare() copies
 # it into each study)
 .app_options <- function(on_stop = shiny::onStop) {
-  old <- options(tflspec.ai_home = .ai_home())
+  old <- options(tflspec.ai_home = .aitab_home())
   on_stop(function() options(old))
   invisible(old)
 }

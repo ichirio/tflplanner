@@ -332,7 +332,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   # the company's review depth of the AI agent into study.yml (the study's
   # own from now on), and the state told of the file as it is now
   if (file.exists(file.path(path, .study_file))) {
-    .ai_review_write(path, .ai_review_company(std))
+    .aitab_review_write(path, .ai_review_company(std))
     rel <- .study_file
     if (!is.null(s$planner$spec$text[[rel]])) {
       s$planner$spec$text[[rel]] <- readLines(file.path(path, rel), encoding = "UTF-8", warn = FALSE)

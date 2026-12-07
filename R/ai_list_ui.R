@@ -12,7 +12,7 @@
 # The list as the table shows it (NULL: no study, or tflspec cannot list)
 .ai_list <- function(dir) {
   if (is.null(dir) || !dir.exists(dir)) return(NULL)
-  d <- tryCatch(suppressWarnings(tflspec::tfl_ai_outputs(dir)), error = function(e) NULL)
+  d <- tryCatch(suppressWarnings(tfl_ai_outputs(dir)), error = function(e) NULL)
   if (!is.data.frame(d)) return(NULL)
   for (k in c("output_id", "title", "population", "split", "status", "adopted", "rtf", "problem",
               "questions", "file", "toc_id", "request")) {
@@ -24,7 +24,7 @@
 # What adopting the rows would do, or NULL when it cannot say: output_id,
 # status (new / replace / same / no draft)
 .ai_adopt_plan <- function(dir, ids) {
-  p <- tryCatch(tflspec::tfl_ai_adopt(dir, outputs = ids, dry_run = TRUE), error = function(e) NULL)
+  p <- tryCatch(tfl_ai_adopt(dir, outputs = ids, dry_run = TRUE), error = function(e) NULL)
   if (!is.data.frame(p)) return(NULL)
   p
 }
@@ -33,7 +33,7 @@
 # (tflspec::tfl_ai_adopted_diff()), or NULL
 .ai_adopt_diff <- function(dir, ids) {
   if (!length(ids)) return(NULL)
-  d <- tryCatch(do.call(rbind, lapply(ids, function(id) tflspec::tfl_ai_adopted_diff(dir, id))),
+  d <- tryCatch(do.call(rbind, lapply(ids, function(id) tfl_ai_adopted_diff(dir, id))),
                 error = function(e) NULL)
   if (is.data.frame(d) && nrow(d)) d else NULL
 }
@@ -298,8 +298,8 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
     if (unsaved()) return()
     p <- path()
     # (each call NULL when it failed: guarded() said why)
-    r_fresh <- if (length(fresh)) guarded(tflspec::tfl_ai_adopt(p, outputs = fresh, overwrite = FALSE))
-    r_over <- if (length(over)) guarded(tflspec::tfl_ai_adopt(p, outputs = over, overwrite = TRUE))
+    r_fresh <- if (length(fresh)) guarded(tfl_ai_adopt(p, outputs = fresh, overwrite = FALSE))
+    r_over <- if (length(over)) guarded(tfl_ai_adopt(p, outputs = over, overwrite = TRUE))
     again(again() + 1L)
     # (a draft with an ERROR is not copied: tflspec says which, and why)
     skipped <- c(.ai_adopt_skipped(r_fresh), .ai_adopt_skipped(r_over))
@@ -417,7 +417,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   if (is.null(p) || !length(ids) || !dir.exists(file.path(p, "ai"))) return(none)
   m <- .ai_adopted_marks(p, ids)
   # (the study's reports with places still to confirm: tfl_ai_confirm())
-  cf <- tryCatch(tflspec::tfl_ai_confirm(p, where = "adopted"), error = function(e) NULL)
+  cf <- tryCatch(tfl_ai_confirm(p, where = "adopted"), error = function(e) NULL)
   confirm <- if (is.data.frame(cf) && nrow(cf)) intersect(ids, unique(cf$output_id)) else character()
   list(newer = names(m)[m == "newer"], confirm = confirm)
 }

@@ -26,7 +26,7 @@ ai_prepared <- local({
             file.path(d, "adam"))
   # (as the AI tab prepares it, .ai_prepare(): a new study's drafts in the
   # AI's area, ai/spec/outputs, with a tflspec that has it)
-  utils::capture.output(suppressMessages(tflspec::tfl_ai_prepare(
+  utils::capture.output(suppressMessages(tfl_ai_prepare(
     d, file.path(ai_example, "onco_toc_shell.xlsx"), study_id = "XYZ-1", size = 3)))
   # (the study's copy of its series, as the AI tab's new study has it:
   # tflspec's kit copies none)
@@ -43,7 +43,7 @@ ai_drafts <- function(path) {
 # the drafts adopted into the study (step 4), when they are apart
 ai_adopt_all <- function(path) {
   if (identical(ai_drafts(path), "ai/spec/outputs")) {
-    utils::capture.output(suppressMessages(tflspec::tfl_ai_adopt(path)))
+    utils::capture.output(suppressMessages(tfl_ai_adopt(path)))
   }
   invisible(path)
 }
@@ -142,11 +142,11 @@ test_that("a text file not in UTF-8 (Shift-JIS) is an error that says how to sav
   f <- file.path(path, "ai", "note.md")
   sjis <- iconv("解析対象", "UTF-8", "CP932", toRaw = TRUE)[[1L]]
   writeBin(c(charToRaw("label: "), sjis, charToRaw("\n")), f)
-  expect_error(.ai_read_text(f), class = "tflplanner_ai_encoding")
-  expect_error(.ai_read_text(f), "not UTF-8")
+  expect_error(.aitab_read_text(f), class = "tflplanner_ai_encoding")
+  expect_error(.aitab_read_text(f), "not UTF-8")
   # a mark at the start (Notepad's UTF-8) is read without it, CR LF as LF
   writeBin(c(as.raw(c(0xef, 0xbb, 0xbf)), charToRaw("a\r\nb")), f)
-  expect_identical(.ai_read_text(f), "a\nb")
+  expect_identical(.aitab_read_text(f), "a\nb")
 })
 
 test_that("the check's levels: OK, WARNING, ERROR, no draft", {
@@ -873,7 +873,7 @@ test_that("the agent in the app: one prompt on step 2, to copy", {
     h <- output$`ai-agent_card`$html
     expect_match(h, "AGENTS.md", fixed = TRUE)
     expect_match(h, "Copy the prompt", fixed = TRUE)
-    expect_identical(ai$text("agent", "agent"), .ai_agent_prompt(path))
+    expect_identical(ai$text("agent", "agent"), .aitab_agent_prompt(path))
     # (one prompt: no message for the next requests, no other file to show)
     expect_no_match(h, "data-what=\"continue\"", fixed = TRUE)
     expect_no_match(h, "data-what=\"file\"", fixed = TRUE)
@@ -1073,13 +1073,13 @@ test_that("the agent's first message: ai/agent_prompt.md when the study has it",
   out <- .ai_new_study("AG-3", ai_toc, "onco_toc_shell.xlsx", ai_adam, list(size = 3L), series = test_series)
   path <- out$study$path
   expect_true(file.exists(file.path(path, "ai", "agent_prompt.md")))
-  expect_identical(.ai_agent_prompt(path), out$prepared$agent_prompt)
+  expect_identical(.aitab_agent_prompt(path), out$prepared$agent_prompt)
   writeLines("Follow the steps.", file.path(path, "ai", "agent_prompt.md"))
-  expect_identical(.ai_agent_prompt(path), "Follow the steps.")
+  expect_identical(.aitab_agent_prompt(path), "Follow the steps.")
   # none (a study prepared before it was written): a plain one, its paths
   # from the study folder (no absolute path)
   unlink(file.path(path, "ai", "agent_prompt.md"))
-  m <- .ai_agent_prompt(path)
+  m <- .aitab_agent_prompt(path)
   expect_match(m, "ai/AGENTS.md", fixed = TRUE)
   expect_match(m, "continue", fixed = TRUE)
   expect_false(grepl(normalizePath(path, "/"), m, fixed = TRUE))

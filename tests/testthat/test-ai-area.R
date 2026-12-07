@@ -26,7 +26,7 @@ test_that("requests written ask for the drafts' own folder; a dry run does not s
   local_mocked_bindings(tfl_ai_prepare = function(...) {
     seen[[length(seen) + 1L]] <<- list(...)
     structure(list(), class = "tfl_ai_prepared")
-  }, .package = "tflspec")
+  }, .package = "tflplanner")
   adam <- withr_tempdir()
   d <- file.path(withr_tempdir(), "S")
   .ai_prepare(d, "toc.xlsx", adam, dry_run = FALSE)

@@ -1,0 +1,20 @@
+# tflspec_v1/templates/standard.yml: the page every style of the series
+# extends (plan 12.2, 21.4): the page only -- the settings and the fixed
+# lines of the header and the footer, the first and last blocks a report's
+# own lines go between.  The tokens are the study's and the report's
+# (`{COMPANY}`, `{STUDY_ID}` ...; `<{OUTPUT_POPULATION}>` the analysis set's
+# label in angle brackets).  The styles of the kinds extend it:
+# standard_table, standard_listing, standard_figure.
+name: standard
+label: Standard page
+page:
+  header:
+    first:
+      '1':
+        left: '{STUDY_ID}'
+        right: Page {PAGE} of {TOTAL_PAGES}
+  footer:
+    last:
+      '1':
+        left: '{PROGRAM}'
+        right: '{DATETIME}'

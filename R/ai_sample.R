@@ -56,7 +56,7 @@
               adam = normalizePath(file.path(dir, adam), "/", mustWork = FALSE),
               adam_spec = put(kit$adam_spec, "docs"),
               docs = vapply(kit$docs, put, "", sub = "ai/docs", USE.NAMES = FALSE))
-  tflspec::tfl_ai_study_init(dir, adam = adam, study_id = id, title = title)
+  tfl_ai_study_init(dir, adam = adam, study_id = id, title = title)
   .study_series_copy(dir, series)
   s <- register_study(dir, home = home)
   ok <- TRUE
@@ -99,7 +99,7 @@
 #' made <- create_ai_sample_study(series = "tflspec_v1")
 #' kit <- made$kit
 #' # then, as the AI tab's step 1 does:
-#' p <- tflspec::tfl_ai_prepare(made$study$path, toc = kit$toc, adam = kit$adam,
+#' p <- tfl_ai_prepare(made$study$path, toc = kit$toc, adam = kit$adam,
 #'                              shells = kit$shells, adam_spec = kit$adam_spec,
 #'                              docs = kit$docs, dry_run = TRUE)
 #' }
