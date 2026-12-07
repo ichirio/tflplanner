@@ -196,7 +196,7 @@ test_that("the ADaM summary: variables, labels, types, short value lists, no rec
   n <- tfl_ai_adam_summary(list(adyy = data.frame(A = 1)))
   expect_true(is.na(n$datasets$subjects))
   expect_match(format(n), "## ADYY (1 records, 1 variables)", fixed = TRUE)
-  expect_false(grepl(adsl$USUBJID[1L], txt, fixed = TRUE))
+  expect_false(grepl(tflspec::adsl$USUBJID[1L], txt, fixed = TRUE))
   expect_lt(nchar(txt), 20000)
   expect_identical(tfl_ai_adam_summary(file.path(d, "adam"), datasets = "adsl")$datasets$dataset,
                    "ADSL")
