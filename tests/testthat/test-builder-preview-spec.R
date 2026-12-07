@@ -56,18 +56,20 @@ test_that(".header_asks_n() reads the column header of the study's copy of its s
   local_home()
   s <- suppressMessages(new_study("PV2", planner = pv_table_planner("T1")))
   expect_identical(nrow(sheet_rows(s$planner, "col_header", "T1")), 0L)
-  # the test series' standard_table has no column header: no N
-  expect_false(.header_asks_n(s$planner, "T1"))
-  # the study's copy says one with {n}: the report takes it
-  f <- file.path(.series_copy_root(s$path), test_series, "templates", "standard_table.yml")
-  writeLines(c(readLines(f, encoding = "UTF-8"),
-               "  - id: col_header",
-               "    plan_col_header:",
-               "      lines:",
-               "        - {row_label: \"\", .values: \"{col}\"}",
-               "        - {row_label: Characteristic, .values: \"(N={n})\"}"),
-             f, useBytes = TRUE)
+  # the test series' standard_table shows "(N={n})" under each arm (its
+  # built-in look since tflspec#1117): the report asks N
   expect_true(.header_asks_n(s$planner, "T1"))
+  # the study's copy says its header without {n}: the report takes it
+  f <- file.path(.series_copy_root(s$path), test_series, "templates", "standard_table.yml")
+  x <- readLines(f, encoding = "UTF-8")
+  expect_true(any(grepl("(N={n})", x, fixed = TRUE)))
+  writeLines(gsub("(N={n})", "Total", x, fixed = TRUE), f, useBytes = TRUE)
+  expect_false(.header_asks_n(s$planner, "T1"))
+  # the report's own header, with {n}, over it
+  q <- set_sheet_rows(s$planner, "col_header", "T1", data.frame(
+    line = c("1", "1"), cols = c("row_label", ".values"), span = c(NA, "each"),
+    text = c(NA, "{col} (N={n})")))
+  expect_true(.header_asks_n(q, "T1"))
   # the report's own header, with no {n}, over it
   q <- set_sheet_rows(s$planner, "col_header", "T1", data.frame(
     line = c("1", "1"), cols = c("row_label", ".values"), span = c(NA, "each"),
