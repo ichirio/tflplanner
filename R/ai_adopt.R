@@ -281,7 +281,7 @@ tfl_ai_migrate <- function(study_dir) {
 #' study file and its draft compared field by field, for the person to see
 #' before adopting again.  The two YAML files are read as they are written
 #' (an `!r` value as its text), each value under its path: `label`,
-#' `page.titles.2.center`, `analysis.analyses[AE].where` (an item of a list
+#' `page.titles.2.center`, `analysis[AE].where` (an item of a list
 #' named by its `id`, else by its place, `[2]`).
 #'
 #' @param study_dir The study folder.
@@ -388,7 +388,7 @@ tfl_ai_adopted_diff <- function(study_dir = ".", output_id = NULL) {
                   error = function(e) NULL)
     e <- list(id = id, kind = o$kind %||% "table")
     if (!is.null(o) && !is.na(o$label %||% NA)) e$label <- o$label
-    # (the report's set as the page reads it: its data's, its rows', `common`'s)
+    # (the report's set as the page reads it: its data's, its rows')
     if (!is.null(o) && !is.na(tflspec::.report_set(o))) e$population <- tflspec::.report_set(o)
     b <- base_key(id)
     near <- which(vapply(toc, function(x) identical(base_key(x$id %||% ""), b), NA))

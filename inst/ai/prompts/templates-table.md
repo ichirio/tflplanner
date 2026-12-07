@@ -2,8 +2,8 @@
 
 These templates are available: a report kind written from a few arguments (the templates are listed below). When one fits a report, write that report as the template, not as its analyses and items:
 
-- `template: {name: <template>, <argument>: <value>, ...}` (the arguments beside `name`) in place of `analysis`, `data` and the template's `content`. Give only the arguments the shell asks to differ from the default; the analysis set goes in the report's `common: {population: <id>}` (or the `population` argument; `demog` and `stf_t02_demog` take it from the report's `common: population` only). `demog` and `stf_t02_demog` need `by` and `continuous` and/or `categorical` (no default variables), in `analysis:`.
-- Keep `id`, `kind`, `label`, `common`, `codelists` and `page` as for any report.
+- `template: {name: <template>, <argument>: <value>, ...}` (the arguments beside `name`) in place of `analysis`, `data` and the template's `content`. Give only the arguments the shell asks to differ from the default; the analysis set is the template's `population` argument. `tflspec_v1/tflspec_summary` needs `by` and `continuous` and/or `categorical` (no default variables).
+- Keep `id`, `kind`, `label`, `codelists` and `page` as for any report.
 - `content`: only the report's own items, for what the template does not do (an item of the same function changes the template's: `plan_labels`, `plan_cells` ... merged by key).
 - When no template fits, or the shell needs analyses no template has, write the report as the schema above says (a report SPEC) on the series' most basic template, written as its own items (or the nearest template, the page differences as override cards after the report's own items). Never mix: a report has `template` or `analysis`, not both.
 - An argument a template does not list is an error. Name only the templates and arguments below.
@@ -16,9 +16,9 @@ outputs:
   - id: T-14-1-1
     kind: table
     label: "Demographic and Baseline Characteristics"
-    common: {population: SAF}
     template:
-      name: demog
+      name: tflspec_v1/tflspec_summary
+      population: SAF
       by: TRT01A
       continuous: [AGE]
       categorical: [AGEGR1, SEX, RACE]
@@ -29,18 +29,21 @@ outputs:
   - id: T-14-3-1
     kind: table
     label: "Treatment-Emergent Adverse Events by System Organ Class and Preferred Term"
-    common: {population: SAF}
     template:
-      name: hierarchical
+      name: tflspec_v1/tflspec_hierarchy
+      population: SAF
+      from: ADAE
+      by: TRT01A
       hierarchy: [AEBODSYS, AEDECOD]
-      where: TRTEMFL == "Y"
       any_row: true
       any_row_label: "Subjects with at least one TEAE"
+    data:
+      - {id: rec_sub, where: !r TRTEMFL == "Y"}
     content:
       - plan_paginate_rows: {max_rows: 18}
     page:
       titles:
         "1": {center: Table 14.3.1}
 assumptions:
-  - {output_id: T-14-3-1, where: template, item: hierarchical, assumption: "Template: the standard SOC / PT table, because the shell has the same rows and columns", value: hierarchical, question: ~}
+  - {output_id: T-14-3-1, where: template, item: tflspec_hierarchy, assumption: "Template: the standard SOC / PT table, because the shell has the same rows and columns", value: tflspec_v1/tflspec_hierarchy, question: ~}
 ```

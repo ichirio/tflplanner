@@ -259,16 +259,17 @@ stop is *Running the requests*, below: one, or a batch.  For each request:
 5. **Write the skeleton** of each report as `ai/spec/outputs/<id>.yml`
    (UTF-8), the forms of the instructions exactly (only the keys they
    name: any other key stops the read):
-   - `id`, `kind`, `label`, `common` (`population`: the analysis set's id),
-     and `template`, in this order: the template the TOC or the request
+   - `id`, `kind`, `label` and `template`, in this order: the template the TOC or the request
      names (a SAS template name: the template of that name, else the nearest
      one; say which under `ai: confirm`); else the series' template that fits
      the report's purpose; else the series' most basic template (its kind's
      `<series>/standard_<kind>`, the report written as its own items) or the
      nearest one, the page differences as override cards after the report's
      own items.  Never change the series;
-   - `data`, and `analysis` (the analysis data and the analyses: method, by,
-     variables, the denominator);
+   - `data` (the analysis data; the analysis set is the `population:` of the
+     subjects row, `{id: adsl_sub, from: ADSL, population: SAF}`, or the
+     template's `population` argument), and `analysis` (the list of the
+     analyses: method, `data`, by, variables, the denominator);
    - the content: a template with its arguments when one fits
      (`template: {name: ..., <argument>: <value>}`, only the arguments that differ
      from the default; see *Templates first*), else the items that make
@@ -352,8 +353,8 @@ stop is *Running the requests*, below: one, or a batch.  For each request:
    ```yaml
    ai:
      assumptions:
-       - {where: analysis.analyses, item: where, assumption: "treatment-emergent is TRTEMFL == 'Y'", value: "TRTEMFL == \"Y\"", from: D3}
-       - {where: analysis.analyses, item: denominator, assumption: "the percent is of the arm's subjects in the safety set, the usual denominator of an AE table", value: "SAF by TRT01A", from: "programmer convention"}
+       - {where: data, item: where, assumption: "treatment-emergent is TRTEMFL == 'Y'", value: "TRTEMFL == \"Y\"", from: D3}
+       - {where: analysis, item: denominator, assumption: "the percent is of the arm's subjects in the safety set, the usual denominator of an AE table", value: "SAF by TRT01A", from: "programmer convention"}
      confirm:
        - {where: content, item: plan_cells, why: "the shell shows n (%) but not whether the % is of the arm or of all"}
    ```

@@ -2,27 +2,29 @@ id: T-14-3-1
 kind: table
 template: {name: tflspec_v1/standard_table}
 label: Treatment-Emergent Adverse Events by System Organ Class and Preferred Term
-common:
-  population: SAF
+data:
+  - id: adsl_sub
+    from: ADSL
+    population: SAF
+  - id: adae_sub
+    from: ADAE
+    subjects_in: adsl_sub
+    where: !r TRTEMFL == "Y"
 analysis:
-  analyses:
-    - id: AE
-      method: hierarchical
-      dataset: ADAE
-      population: SAF
-      where: !r TRTEMFL == "Y"
-      by:
-        - TRT01A
-      variables:
-        - AEBODSYS
-        - AEDECOD
-      args: !r over_variables = TRUE
-    - id: BIGN
-      method: categorical
-      dataset: ADSL
-      population: SAF
-      variables:
-        - TRT01A
+  - id: AE
+    method: hierarchical
+    data: adae_sub
+    by:
+      - TRT01A
+    variables:
+      - AEBODSYS
+      - AEDECOD
+    args: !r over_variables = TRUE
+  - id: BIGN
+    method: categorical
+    data: adsl_sub
+    variables:
+      - TRT01A
 content:
   - normalize_ard:
       hierarchy:
@@ -75,7 +77,7 @@ page:
         term.
 ai:
   assumptions:
-    - where: analysis.analyses
+    - where: data
       item: where
       assumption: "treatment-emergent is TRTEMFL == 'Y'"
       question: Is TRTEMFL the treatment-emergent flag?

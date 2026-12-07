@@ -13,7 +13,7 @@ ai_fig <- function(..., id = "F-14-2-1") {
             ..., "assumptions: []")
 }
 
-# a figure's context: its report's analysis set (`common: population`), which
+# a figure's context: its report's analysis set (its data's `population`), which
 # no step of the answer keeps
 ai_fig_ctx <- function(...) {
   tfl_ai_context("figure", output_id = "F-14-2-1",
@@ -179,25 +179,26 @@ test_that("a table's analysis: `variables` as its method's function takes them",
   tbl <- function(...) {
     ai_answer("table", "tflspec_ai: {task: table, version: 1, outputs: [T-1]}",
               "outputs:", "  - id: T-1", "    kind: table",
-              "    template: {name: tflspec_v1/standard_table}", "    common: {population: SAF}",
-              "    analysis:", "      analyses:", ..., "    content:",
+              "    template: {name: tflspec_v1/standard_table}",
+              "    data:", "      - {id: adsl_sub, from: ADSL, population: SAF}",
+              "    analysis:", ..., "    content:",
               "      - table_plan: {cols: TRT01A}", "assumptions: []")
   }
   ctx <- tfl_ai_context("table", outputs = "T-1")
   at <- function(p, id) p$problem[endsWith(p$where, paste0(" ", id, " variables"))]
   p <- tfl_ai_check(tbl(
-    "        - id: P_AGE", "          method: oneway",
-    "          args: !r formula = AGE ~ TRT01A",
-    "        - id: PAIR", "          method: lsmeans_diff",
-    "          args: !r 'formula = AGE ~ TRT01A + SEX, method = \"lm\"'",
-    "        - id: DOSE", "          method: regression",
-    "          args: !r 'formula = AGE ~ TRT01A, method = \"lm\"'",
-    "        - id: P_FN", "          method: cardx::ard_stats_oneway_test",
-    "          args: !r formula = AGE ~ TRT01A",
-    "        - id: N", "          method: total_n",
-    "        - id: AGE", "          method: continuous", "          by: [TRT01A]",
-    "        - id: P_BAD", "          method: oneway", "          variables: [AGE]",
-    "          args: !r formula = AGE ~ TRT01A"), ctx)
+    "      - id: P_AGE", "        method: oneway",
+    "        args: !r formula = AGE ~ TRT01A",
+    "      - id: PAIR", "        method: lsmeans_diff",
+    "        args: !r 'formula = AGE ~ TRT01A + SEX, method = \"lm\"'",
+    "      - id: DOSE", "        method: regression",
+    "        args: !r 'formula = AGE ~ TRT01A, method = \"lm\"'",
+    "      - id: P_FN", "        method: cardx::ard_stats_oneway_test",
+    "        args: !r formula = AGE ~ TRT01A",
+    "      - id: N", "        method: total_n",
+    "      - id: AGE", "        method: continuous", "        by: [TRT01A]",
+    "      - id: P_BAD", "        method: oneway", "        variables: [AGE]",
+    "        args: !r formula = AGE ~ TRT01A"), ctx)
   for (id in c("P_AGE", "PAIR", "DOSE", "P_FN", "N")) expect_length(at(p, id), 0L)
   expect_identical(at(p, "AGE"), "is missing: the variables analysed")
   expect_match(at(p, "P_BAD"), "is not taken by oneway: what it analyses is written in `args`",

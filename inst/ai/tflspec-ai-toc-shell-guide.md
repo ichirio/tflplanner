@@ -196,10 +196,11 @@ A listing shell has a column header and one row per record.  A figure
 shell is a sketch: axes, groups, a legend, sometimes a number-at-risk
 table below.
 
-A table's report file is then: its `common:` (`population`, `treatment`), its
-`analysis:` (§4; a table always reads the study ARD, so it writes no `data:` map; its
-datasets, when it needs more than a dataset and a condition, are the flat
-`data:` list), its `content:` -- the items below,
+A table's report file is then: its `data:` (the flat list of the datasets the
+analyses read; a table always reads the study ARD, so it writes no `data:`
+map; the analysis set is the `population:` of its subjects row, `{id: adsl_sub,
+from: ADSL, population: SAF}`), its `analysis:` (§4: the list of the analyses,
+each reading a row by `data:`), its `content:` -- the items below,
 in this order -- and its `page:`.
 
 ### 3.2 The roles → `table_plan`
@@ -398,7 +399,7 @@ number a shell shows must have an analysis that computes it.
 
 ### 4.2 One analysis per block of rows
 
-A report's analyses are its file's `analysis: {analyses: [...]}`.  Each
+A report's analyses are its file's `analysis:` list.  Each
 variable of `plan_labels` needs an analysis that produces its statistics
 for the right `by`.  Group the shell's blocks by method:
 
@@ -418,22 +419,22 @@ for the right `by`.  Group the shell's blocks by method:
 
 Every analysis: `id` (short, unique within the report, upper case: `AGE`,
 `SEX`, `AE`, `ANYTEAE`), `label` (its name for a person), `method`,
-`dataset` (or `data`, a definition of the report's `data:` list), `population` (a population `id`), `by` (the
+`data` (a definition of the report's `data:` list; no `dataset`, no `population`: the set is the `population:` of the subjects row), `by` (the
 arm; the same for every analysis of one table), `variables`.  One
 analysis may cover several variables of the same method (`[AGE,
 WEIGHTBL]`); it may not mix methods.
 
 ```yaml
+data:
+  - {id: adsl_sub, from: ADSL, population: SAF}
 analysis:
-  analyses:
-    - id: AGE
-      label: Age (years)
-      method: continuous
-      dataset: ADSL
-      population: SAF
-      by: [TRT01A]
-      overall: true
-      variables: [AGE]
+  - id: AGE
+    label: Age (years)
+    method: continuous
+    data: adsl_sub
+    by: [TRT01A]
+    overall: true
+    variables: [AGE]
 ```
 
 ### 4.3 Denominators
@@ -460,17 +461,17 @@ The standard AE table -- each SOC with its PTs, subjects counted once
 per SOC and once per PT, `n (%)` of the analysis set:
 
 ```yaml
+data:
+  - {id: adsl_sub, from: ADSL, population: SAF}
+  - {id: adae_sub, from: ADAE, subjects_in: adsl_sub, where: !r TRTEMFL == "Y"}
 analysis:
-  analyses:
-    - id: AE
-      method: hierarchical
-      dataset: ADAE
-      population: SAF
-      where: !r TRTEMFL == "Y"
-      by: [TRT01A]           # TRTA, or TRT01A when ADAE has no TRTA
-      overall: true          # only when the shell has a Total column
-      variables: [AEBODSYS, AEDECOD]
-      args: !r over_variables = TRUE   # the "Subjects with at least one TEAE" row
+  - id: AE
+    method: hierarchical
+    data: adae_sub
+    by: [TRT01A]           # TRTA, or TRT01A when ADAE has no TRTA
+    overall: true          # only when the shell has a Total column
+    variables: [AEBODSYS, AEDECOD]
+    args: !r over_variables = TRUE   # the "Subjects with at least one TEAE" row
 ```
 
 The content's side (the example's T-2): a `normalize_ard` item first,
@@ -631,8 +632,8 @@ Run through it; the review will.
    `analysis:` that analyses it (or groups by it); every analysis is printed by
    its report.
 5. Every `n (%)` has a denominator you can name.
-6. Every `population` an analysis names is a population `id` of
-   `spec/data.yml`; every `dataset` one of its `datasets`.
+6. Every `population` a data row names is a population `id` of
+   `spec/data.yml`; every `from` one of its `datasets`.
 7. The decimals of every template are the shell's.
 8. Levels in a fixed order are written (`plan_levels` or `codelists`).
    With `07_adam_metadata.csv`, every dataset, variable and level is one
@@ -704,13 +705,13 @@ Run through it; the review will.
     value: SAFFL == "Y"
     question: Is the safety set flagged by SAFFL?
   - output_id: T-1
-    where: analysis.analyses
+    where: analysis
     item: arm
     assumption: "Treatment variable for the columns: TRT01A (actual), because the analysis set is the safety set (SAF)"
     value: TRT01A
     question: Actual (TRT01A) or planned (TRT01P) treatment?
   - output_id: T-2
-    where: analysis.analyses
+    where: analysis
     item: AE denominator
     assumption: "AE denominator: the analysis set of each column (SAF), because the shell does not say"
     value: SAF
@@ -757,7 +758,7 @@ The kind from the id.  The `Phase` column is empty: nothing to do.
 assumption).
 
 → `spec/toc.yml`: four entries in the TOC's order, each `id`, `kind`,
-`label` (Title2), `section` (`'14.1'` ...), `population: SAF` (a TOC entry's; the report file writes it as `common: {population: SAF}`).
+`label` (Title2), `section` (`'14.1'` ...), `population: SAF` (a TOC entry's; the report file writes it as `population: SAF` on its subjects data row).
 → each report's `page.titles`: `'1'` Title1, `'2'` Title2, `'3'` the
 population, all `center`; T-2's `page.footnotes` its two lines, `left`.
 → the page configuration in the copy's `standard.yml` `page:`: `header` line 1 (`left` "XYZ-001",
@@ -797,9 +798,10 @@ data codes (the table shows the labels); the codes are an assumption.
 → `plan_stub: {name: row_label, before: true}`, `plan_blanks: {where:
 between_groups}`.
 → `plan_col_header`: the four cells of §3.4, `Parameter` on line 2.
-→ `analysis.analyses`: `N` `total_n` ADSL SAF (the Total column's N); `AGE`
-`continuous` ADSL SAF `by: [TRT01A]` `overall: true` `variables: [AGE]`;
-`CAT` `categorical` ADSL SAF `by: [TRT01A]` `overall: true` `variables:
+→ `data`: `adsl_sub` from ADSL, `population: SAF`.
+→ `analysis`: `N` `total_n` `data: adsl_sub` (the Total column's N); `AGE`
+`continuous` `data: adsl_sub` `by: [TRT01A]` `overall: true` `variables: [AGE]`;
+`CAT` `categorical` `data: adsl_sub` `by: [TRT01A]` `overall: true` `variables:
 [SEX, AGEGR1]`.
 
 ### Shell T-2
@@ -830,7 +832,9 @@ with at least one TEAE}`.
 → `plan_col_header`: line 1 `row_label` "System Organ Class", `.values`
 `each` `{col}`; line 2 `row_label` "Preferred Term", `.values` `each`
 `(N={n})`.
-→ `analysis.analyses`: `AE` `hierarchical` ADAE SAF `where: !r TRTEMFL == "Y"`
+→ `data`: `adsl_sub` from ADSL, `population: SAF`; `adae_sub` from ADAE,
+`subjects_in: adsl_sub`, `where: !r TRTEMFL == "Y"`.
+→ `analysis`: `AE` `hierarchical` `data: adae_sub`
 `by: [TRT01A]` `variables: [AEBODSYS, AEDECOD]` `args: !r over_variables
 = TRUE`.
 Assumptions: the denominator is the analysis set per column; TEAE is

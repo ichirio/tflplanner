@@ -12,13 +12,13 @@ outputs:
   - id: T-14-1-1
     kind: table
     label: Demographic and Baseline Characteristics
-    common: {population: SAF}
     template: {name: tflspec_v1/standard_table}
+    data:
+      - {id: adsl_sub, from: ADSL, population: SAF}
     analysis:
-      analyses:
-        - {id: N, method: total_n, dataset: ADSL, population: SAF}
-        - {id: AGE, method: continuous, dataset: ADSL, population: SAF, by: [TRT01A], overall: true, variables: [AGE]}
-        - {id: CAT, method: categorical, dataset: ADSL, population: SAF, by: [TRT01A], overall: true, variables: [SEX, AGEGR1, RACE]}
+      - {id: N, method: total_n, data: adsl_sub}
+      - {id: AGE, method: continuous, data: adsl_sub, by: [TRT01A], overall: true, variables: [AGE]}
+      - {id: CAT, method: categorical, data: adsl_sub, by: [TRT01A], overall: true, variables: [SEX, AGEGR1, RACE]}
     codelists:
       SEX:
         - {value: M, label: Male}
@@ -43,11 +43,12 @@ outputs:
   - id: T-14-3-1
     kind: table
     label: Treatment-Emergent Adverse Events by System Organ Class and Preferred Term
-    common: {population: SAF}
     template: {name: tflspec_v1/standard_table}
+    data:
+      - {id: adsl_sub, from: ADSL, population: SAF}
+      - {id: adae_sub, from: ADAE, subjects_in: adsl_sub, where: !r TRTEMFL == "Y"}
     analysis:
-      analyses:
-        - {id: AE, method: hierarchical, dataset: ADAE, population: SAF, where: !r TRTEMFL == "Y", by: [TRT01A], variables: [AEBODSYS, AEDECOD], args: !r over_variables = TRUE}
+      - {id: AE, method: hierarchical, data: adae_sub, by: [TRT01A], variables: [AEBODSYS, AEDECOD], args: !r over_variables = TRUE}
     content:
       - normalize_ard: {hierarchy: [AEBODSYS, AEDECOD], overall: Subjects with at least one TEAE}
       - table_plan: {cols: TRT01A, rows: {group1: AEBODSYS}}
@@ -67,6 +68,6 @@ outputs:
       footnotes:
         "1": {left: A subject is counted once in a system organ class and once in a preferred term.}
 assumptions:
-  - {output_id: T-14-1-1, where: analysis.analyses, item: arm, assumption: "Treatment variable for the columns: TRT01A (actual), because the analysis set is the safety set (SAF)", value: TRT01A, question: "Actual (TRT01A) or planned (TRT01P) treatment?"}
-  - {output_id: T-14-3-1, where: analysis.analyses, item: where, assumption: "treatment-emergent is TRTEMFL == 'Y'", question: "Is TRTEMFL the treatment-emergent flag?"}
+  - {output_id: T-14-1-1, where: analysis, item: arm, assumption: "Treatment variable for the columns: TRT01A (actual), because the analysis set is the safety set (SAF)", value: TRT01A, question: "Actual (TRT01A) or planned (TRT01P) treatment?"}
+  - {output_id: T-14-3-1, where: data, item: where, assumption: "treatment-emergent is TRTEMFL == 'Y'", question: "Is TRTEMFL the treatment-emergent flag?"}
 ```
