@@ -6,7 +6,7 @@ test_that("a template card reads the study's data through spec/data.yml: an .xpt
   df <- tflspec::adsl
   for (v in names(df)) if (is.factor(df[[v]])) df[[v]] <- as.character(df[[v]])
   haven::write_xpt(df, file.path(d, "adam", "adsl.xpt"))
-  invisible(tflspec::tfl_ai_study_init(d, adam = "adam", study_id = "XPT-1", overwrite = TRUE))
+  invisible(tfl_ai_study_init(d, adam = "adam", study_id = "XPT-1", overwrite = TRUE))
   invisible(tfl_copy_templates(d, series = test_series))
   s <- suppressMessages(open_study(d, home = home))
   got <- .tpl_data_cols(s$path, s$planner)

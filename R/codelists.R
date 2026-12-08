@@ -48,7 +48,8 @@
 #' report.  `import_codelist()` copies another report's code lists into
 #' one (all, or those of some variables); `standard_codelists()` gives the
 #' company standards' (their `codelists` sheet: one row a value, `set`
-#' naming each list), for [set_codelist()].  The rows copied are the
+#' naming each list), for [set_codelist()]; given a `study`, the lists of
+#' its copies of the series first, then the workbook's of other names.  The rows copied are the
 #' report's own: nothing ties them to where they came from.
 #'
 #' @param x A `tflplanner`.
@@ -89,41 +90,48 @@ import_codelist <- function(x, from_output, output_id, variables = NULL) {
 #' @rdname import_codelist
 #' @noRd
 standard_codelists <- function(sets = NULL, home = tflplanner_home(),
-                               std = company_standards(home)) {
+                               std = company_standards(home), study = NULL) {
   cl <- std$codelists
-  if (is.null(cl) || !nrow(cl)) return(.builtin_standards()$codelists[0L, ])
+  none <- .builtin_standards()$codelists[0L, ]
+  if (is.null(cl) || !nrow(cl)) cl <- none
   cl$set[is.na(cl$set)] <- cl$variable[is.na(cl$set)]
+  # (a study's series lists first, the workbook's of other names after:
+  # 10-1-8, the series is the source)
+  if (!is.null(study)) {
+    sr <- .series_codelist_rows(study, none)
+    cl <- rbind(sr, cl[!cl$set %in% sr$set, , drop = FALSE])
+  }
   if (!is.null(sets)) cl <- cl[cl$set %in% sets, , drop = FALSE]
   rownames(cl) <- NULL
   cl
 }
 
-# The company standards' code lists (standard_codelists()) as a study's
-# spec/defaults.yml holds them, `codelists:` (tflspec's study$codelists):
-# a list a `set`, in the sheet's order, its values in their `order` (as
-# .codelist_order() sorts them), each {value, label} -- a value with no
-# label written alone.  The study's lists are codes and labels only
-# (tflspec's .study_codelists_read()): `under` and `note` are not written.
-# A row with no value (or no list: no set, no variable) is no code.  No
-# lines: no lists.
-.std_codelists_block <- function(cl) {
-  if (is.null(cl) || !nrow(cl)) return(character())
-  cl <- cl[!is.na(cl$set) & !is.na(cl$value) & nzchar(trimws(cl$value)), , drop = FALSE]
-  if (!nrow(cl)) return(character())
-  lists <- lapply(split(cl, factor(cl$set, levels = unique(cl$set))), function(r) {
-    o <- suppressWarnings(as.numeric(r$order %||% rep(NA, nrow(r))))
-    r <- r[order(is.na(o), o, seq_len(nrow(r))), , drop = FALSE]
-    lab <- r$label %||% rep(NA_character_, nrow(r))
-    lapply(seq_len(nrow(r)), function(i) {
-      if (is.na(lab[i]) || !nzchar(trimws(lab[i]))) r$value[i] else
-        list(value = r$value[i], label = lab[i])
-    })
+# The code lists a study has from its copies of the series (tflspec's
+# study$codelists, the names its attribute "from" says are a series'), as
+# rows of the standards' codelists sheet (`like`: its columns): set and
+# variable the list's name, its codes in order, their labels.  A name the
+# study's defaults.yml has is the study's own, not here.  `study`: a study
+# (create_study(), open_study()).
+.series_codelist_rows <- function(study, like) {
+  cl <- study$planner$spec$study$codelists
+  if (is.null(attr(cl, "from")) && !is.null(study$path)) {
+    cl <- tryCatch(tflspec::tfl_read_study_spec(study$path)$codelists, error = function(e) NULL)
+  }
+  from <- attr(cl, "from")
+  if (is.null(from) || !length(cl)) return(like)
+  nm <- names(cl)[!from[names(cl)] %in% "study"]
+  rows <- lapply(nm, function(k) {
+    x <- cl[[k]]
+    codes <- as.character(names(x) %||% unname(x))
+    r <- like[rep(NA_integer_, length(codes)), , drop = FALSE]
+    r$set <- k
+    r$variable <- k
+    r$value <- codes
+    r$label <- as.character(unname(x))
+    r$order <- as.character(seq_along(codes))
+    r
   })
-  c("# The company standards' code lists, copied when the study was made: by name, for",
-    "# display (study$codelists$SEX); none reaches a report through extends:.",
-    strsplit(sub("\n$", "", yaml::as.yaml(list(codelists = lists),
-                                          indent.mapping.sequence = TRUE)),
-             "\n", fixed = TRUE)[[1L]])
+  do.call(rbind, c(list(like), rows))
 }
 
 # The company standards' code lists a new installation has: CDISC's usual
@@ -215,7 +223,9 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
     d$output_id <- NULL
     grids_drawn()
     ch <- .std_choices("codelists")
-    ch$variable <- unique(c(vars(), ch$variable))
+    # (the study's lists -- its series' among them -- before the company's
+    # words: 10-1-8)
+    ch$variable <- unique(c(vars(), names(shiny::isolate(rv$p)$spec$study$codelists), ch$variable))
     # (`list` right after `variable`: seen without scrolling)
     d <- d[c(intersect(c("variable", "list"), names(d)),
              setdiff(names(d), c("variable", "list")))]

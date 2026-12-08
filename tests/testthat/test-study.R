@@ -591,7 +591,7 @@ test_that("the study's fields written into study.yml keep its tags, comments and
 test_that("the review depth written into study.yml's ai: review keeps the rest of the file", {
   d <- tags_study_dir()
   f <- file.path(d, "study.yml")
-  .ai_review_write(d, list(figure = "3", table = "none", listing = "1"))
+  .aitab_review_write(d, list(figure = "3", table = "none", listing = "1"))
   out <- readLines(f)
   expect_identical(tags_outside(out, "ai"), tags_outside(tags_study_yml, "ai"))
   expect_true(all(c("  language: Japanese", "  # the depth, by kind") %in% out))

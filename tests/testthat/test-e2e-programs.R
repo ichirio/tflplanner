@@ -54,7 +54,7 @@ e2e_study <- function(id, datasets, home) {
     dat[[x]] <- e[[x]]
     saveRDS(e[[x]], file.path(d, study_layout()[["adam"]], paste0(x, ".rds")))
   }
-  invisible(tflspec::tfl_ai_study_init(d, adam = study_layout()[["adam"]], study_id = id, overwrite = TRUE))
+  invisible(tfl_ai_study_init(d, adam = study_layout()[["adam"]], study_id = id, overwrite = TRUE))
   # (the study's copy of the whole series, as create_study() makes one:
   # tflspec's kit copies none)
   invisible(tfl_copy_templates(d, series = test_series))
@@ -182,7 +182,7 @@ test_that("a report adopted from the AI's draft is in the run and runs", {
   o$id <- "A-DM"
   dir.create(file.path(st$path, "ai", "spec", "outputs"), recursive = TRUE, showWarnings = FALSE)
   tflspec::tfl_write_output(o, file.path(st$path, "ai", "spec", "outputs", "A-DM.yml"))
-  invisible(suppressMessages(tflspec::tfl_ai_adopt(st$path, "A-DM")))
+  invisible(suppressMessages(tfl_ai_adopt(st$path, "A-DM")))
   s <- suppressMessages(reload_from_spec("AI-2", home = home))
   expect_true("A-DM" %in% s$planner$outputs$output_id)
   s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))

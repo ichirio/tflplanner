@@ -155,7 +155,7 @@ test_that("step 4: one confirmation; overwrite copies both, the other button onl
       calls[[length(calls) + 1L]] <<- list(outputs = outputs, overwrite = overwrite)
       invisible(data.frame(output_id = outputs))
     },
-    .package = "tflspec")
+    .package = "tflplanner")
   local_mocked_bindings(showModal = function(ui, ...) shown[[length(shown) + 1L]] <<- as.character(ui),
                         removeModal = function(...) NULL, .package = "shiny")
   .copy_mocks()
