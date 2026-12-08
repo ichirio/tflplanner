@@ -171,15 +171,15 @@
   # the style a report written as its own items names (its kind's, of the
   # study's one series: Q-A)
   s <- ctx$series %||% tflspec::.style_series_default
-  out <- c(out, paste0("A report written as its own items names its kind's style of the study's ",
+  out <- c(out, paste0("A report written as its own items names its kind's styles of the study's ",
                        "series as its template when no template fits the report (the order: the template ",
                        "the TOC or the request names, else the series' template that fits its ",
                        "purpose, else this basic one, or the nearest template with the page ",
                        "differences as override cards after the report's own items): ",
-                       "`template: {name: ", s, "/standard_table}` (a listing `",
-                       s, "/standard_listing`). The style gives every table's first cards and the ",
-                       "page: do not repeat them; a card of the same function with the style's `id:` ",
-                       "replaces the style's."), "")
+                       "`template: {name: [", s, "/standard_letter, ", s, "/standard_table_style]}` ",
+                       "(a listing `", s, "/standard_letter`). The page style gives the page and the ",
+                       "look every table's first cards: do not repeat them; a card of the same function ",
+                       "with the look's `id:` replaces the look's."), "")
   if (!is.null(ctx$datasets) && files) {
     out <- c(out, "## The ADaM datasets", "",
              paste("`ai/adam_summary.md`: name only its datasets, variables and values",
@@ -234,7 +234,7 @@
       "- `kind`*: `table`; `listing` for a listing (its own section below).",
       "- `label`: the report's title, without its number and analysis set.",
       "- `tokens`: the text `{OUTPUT_POPULATION}` prints when the report has no analysis set: `{OUTPUT_POPULATION: <text>}`. Never a top-level `population:`.",
-      "- `template`*: the template the report uses, in this order: the one the TOC or the request names, else the series' template that fits the report's purpose, with its arguments (`{name: <template>, <argument>: <value>}`); else the series' most basic template, its kind's style of the study's series (`{name: <series>/standard_table}`, a listing `<series>/standard_listing`), or the nearest template, the page differences as override cards after the report's own items; on the basic one its own `data`, `analysis` and `content` fold. Never `extends:`.",
+      "- `template`*: the template the report uses, in this order: the one the TOC or the request names, else the series' template that fits the report's purpose, with its arguments (`{name: <template>, <argument>: <value>}`); else the series' most basic template, its kind's page and look of the study's series (`{name: [<series>/standard_letter, <series>/standard_table_style]}`, a listing `<series>/standard_letter`), or the nearest template, the page differences as override cards after the report's own items; on the basic one its own `data`, `analysis` and `content` fold. Never `extends:`.",
       "- `data`: the report's datasets, a flat list of definitions made before any table (one dataset each; named data the analyses read). The analysis set is the `population:` of the subjects row (`{id: adsl_sub, from: ADSL, population: SAF}`), or the template's `population` argument. Below. A table writes no `data: {source: ard}`: it always reads its ARD.",
       "- `analysis`: the list of the report's analyses, made before any table (one cards / cardx call each), each reading a data row by `data`; no `dataset` and no `population` on an analysis (the set is on the row). Below. Never `analysis: analysis_data` (that is `data:`).",
       "- `codelists`: by variable, its values in the order printed, each `{value: <as in the data>, label: <as printed>}`; the ARD holds the values (the codes) in that order, and the table prints the labels.",

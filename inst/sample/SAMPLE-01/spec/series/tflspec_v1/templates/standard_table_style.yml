@@ -1,10 +1,13 @@
-# tflspec_v1/templates/standard_table.yml: the style of a table (plan
-# 12.2): the standard page as it is.  The table layouts extend it
-# (tflspec_summary, tflspec_hierarchy, tflspec_shift); small_table extends
-# it with a smaller page.
-name: standard_table
-label: Standard table
-extends: standard
+# tflspec_v1/templates/standard_table_style.yml: the look of a table, its
+# cards only (no page, no extends; canon 12-07): blank rows first, last and
+# counted in a page's rows, the stub 40 and each value column 18 (relative
+# widths), counts and percents aligned, and the column header: the arm
+# names over the value columns, then "Characteristic" over the row titles
+# and "(N={n})" under each arm.  The table layouts extend it beside a page
+# style (`extends: [standard_letter, standard_table_style]`); a layout's own
+# header (its `col_header` param, card id `header`) replaces it.
+name: standard_table_style
+label: Standard table look
 content:
   - normalize_ard: {}
   - id: cells

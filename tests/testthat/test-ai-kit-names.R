@@ -86,7 +86,7 @@ test_that("the kit's texts write a template's arguments beside `name:`, and no o
 test_that("the rule test finds what it looks for (on written examples)", {
   ex <- list(a.md = c("A `tflspec_v1/demog` and `tflspec_v1/tflspec_listing`,",
                       "`template: {name: tflspec_v1/lab_tox_shift, data: {record_where: !r TRUE}}`",
-                      "see `tflspec_v1/templates/standard_table.yml`",
+                      "see `tflspec_v1/templates/standard_table_style.yml`",
                       "template: {name: tflspec_v1/tflspec_listing, from: ADAE}"),
              b.yml = c("template:", "  name: km", "  by: TRT01A", "  analysis:", "    x: 1",
                        "page:", "  titles: ~"),

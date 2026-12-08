@@ -385,8 +385,9 @@ print.tfl_ai_adam <- function(x, ...) {
 #' (`template: {name: <series>/<name>}`).  Copy the series as the next
 #' step, with `tflplanner::tfl_copy_templates()`; this function makes no
 #' copy.  A study made in tflplanner already has its copy.  Edit the
-#' copy if the study needs it (the page in `standard.yml` `page:`, the
-#' cards every table starts from in `standard_table.yml` `content:`), and
+#' copy if the study needs it (the page in `standard_letter.yml` `page:`,
+#' the cards every table starts from in `standard_table_style.yml`
+#' `content:`), and
 #' then let the AI make the reports.
 #'
 #' @param dir The study folder (made if need be).
@@ -499,7 +500,7 @@ tfl_ai_study_init <- function(dir, adam = "adam", study_id = "STUDY-01", title =
   c("# The whole study's code lists (codelists:), ADaM metadata (adam_meta:),",
     "# figure style (figure_style:) and ARD statistics (ard_statistics:).  The",
     "# page and the cards every report starts from are the study's copy of a",
-    "# series: spec/series/<series>/templates/standard*.yml.  This study has",
+    "# series: spec/series/<series>/templates/standard_*.yml.  This study has",
     "# no copy yet; copy its series as the next step, with",
     "# tflplanner::tfl_copy_templates().")
 }

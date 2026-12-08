@@ -151,7 +151,7 @@ mention them in the assumptions only when they change what you write
   shell shows them left-aligned); `footnotes:` by line number, each
   `{left: ...}`.  Line numbers are quoted keys: `'1':`, `'2':`.
 - **the page every output shares: the study's copy of its series**,
-  `spec/series/<series>/templates/standard.yml` (the study has the copy
+  `spec/series/<series>/templates/standard_letter.yml` (the study has the copy
   before you write).  Under its
   `page:`, the running `header:` and `footer:` lines the shells show at
   the top and bottom of the page (`{PAGE}`, `{TOTAL_PAGES}`, `{PROGRAM}`,
@@ -160,9 +160,10 @@ mention them in the assumptions only when they change what you write
   `last:`), and the page itself when the shells say it (`rtf_page:
   {orientation: landscape}`).  Write the file only when the shells differ
   from what the copy has.  A look only some reports have (smaller,
-  landscape) is another definition in the copy, `templates/<name>.yml`
-  with its `page:` and `extends: standard`, which a report names as its
-  template (`template: {name: <series>/<name>}`).  `spec/defaults.yml`
+  landscape) is another page style in the copy, `templates/<name>.yml`
+  with its whole `page:` (as `small_letter.yml` writes it), which a report
+  names with its look (`template: {name: [<series>/<name>,
+  <series>/standard_table_style]}`).  `spec/defaults.yml`
   holds no page.
 - `study.yml`'s `settings:` `program` / `file` only when the TOC names the
   programs or the files by a rule (`{output_id}.R`); else leave them out.
@@ -176,7 +177,7 @@ mention them in the assumptions only when they change what you write
 A table shell has, top to bottom:
 
 1. The **running header** (study, "Page x of y", "Confidential") --
-   the page configuration's `page: header` (the copy's `standard.yml`).
+   the page configuration's `page: header` (the copy's `standard_letter.yml`).
 2. The **titles** -- the TOC has them; the shell's title lines for the
    report are the ones printed.
 3. The **column header**: the arms ("Placebo", "Drug X 10 mg"), often a
@@ -329,7 +330,7 @@ named by the shell's label:
 - Columns that do not fit one page (many visits): `plan_paginate_cols`.
 
 What every table of the study shares (the stub, the blank rows,
-`normalize_ard`) can go once in the copy's `standard_table.yml`
+`normalize_ard`) can go once in the copy's `standard_table_style.yml`
 `content:`, each card with an `id:`; a report's own item of the same
 function replaces it.  The rounding is not
 a card there: it is the study's `spec/options.yml` `rounding:`
@@ -607,7 +608,7 @@ The figure's titles and footnotes are its `page:`, as a table's.
 
 From the shell (else the TOC, §2.4): each report's `page.titles` and `page.footnotes`.
 From the shells' page, once in the study's copy of its series
-(`standard.yml`'s `page:`): the
+(`standard_letter.yml`'s `page:`): the
 `header` and `footer` lines, the page (`rtf_page: {orientation:
 landscape, paper_size: letter}` -- ask when not shown), the font when the
 shell names it.  `tokens:` (in `study.yml`) only for a text the shells repeat as a
@@ -761,7 +762,7 @@ assumption).
 `label` (Title2), `section` (`'14.1'` ...), `population: SAF` (a TOC entry's; the report file writes it as `population: SAF` on its subjects data row).
 → each report's `page.titles`: `'1'` Title1, `'2'` Title2, `'3'` the
 population, all `center`; T-2's `page.footnotes` its two lines, `left`.
-→ the page configuration in the copy's `standard.yml` `page:`: `header` line 1 (`left` "XYZ-001",
+→ the page configuration in the copy's `standard_letter.yml` `page:`: `header` line 1 (`left` "XYZ-001",
 `right` "Page {PAGE} of {TOTAL_PAGES}") and `footer` line 1 (`left`
 "{PROGRAM}", `right` "Generated on: {DATETIME}"), as the shells' page
 shows.

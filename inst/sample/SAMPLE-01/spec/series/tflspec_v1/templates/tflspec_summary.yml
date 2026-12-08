@@ -9,7 +9,8 @@
 # version reads one ADSL-like row; a summary by visit is not in it yet.
 name: tflspec_summary
 label: Summary
-extends: standard_table
+extends: [standard_letter, standard_table_style]
+
 params:
   population:
     type: string

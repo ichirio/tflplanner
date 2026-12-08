@@ -265,9 +265,10 @@
   walk <- function(v) {
     if (!is.list(v)) return(invisible())
     tp <- if (!is.null(names(v)) && "template" %in% names(v)) v[["template"]]
-    if (is.list(tp) && is.character(tp$name) && length(tp$name) == 1L &&
-        grepl("^[^/]+/[^/]+$", tp$name)) {
-      found[[length(found) + 1L]] <<- tp$name
+    # (one name, or several: [<series>/standard_letter, <series>/standard_table_style])
+    nm <- if (is.list(tp)) unlist(tp$name, use.names = FALSE)
+    if (is.character(nm) && length(nm) && all(grepl("^[^/]+/[^/]+$", nm))) {
+      found[[length(found) + 1L]] <<- nm
     }
     for (e in v) walk(e)
     invisible()
@@ -529,7 +530,11 @@ tfl_copy_templates <- function(study_dir, templates = NULL, as = NULL, dir = NUL
     }
     templates <- c(templates, paste0(s, "/", tpl))
   }
-  templates <- unique(templates)
+  # (a report's several, "<series>/<a>+<b>", as tflspec reads them: each one)
+  templates <- unique(unlist(lapply(templates, function(id) {
+    if (!is.character(id) || length(id) != 1L || is.na(id) || !grepl("+", id, fixed = TRUE)) return(id)
+    paste0(sub("/.*$", "", id), "/", strsplit(sub("^[^/]*/", "", id), "+", fixed = TRUE)[[1L]])
+  }), use.names = FALSE))
   if (!is.null(as)) {
     if (length(templates) != 1L) {
       stop(fn, ": `as` names the copy of one template; give one in `templates`.", call. = FALSE)
@@ -623,15 +628,27 @@ tfl_copy_templates <- function(study_dir, templates = NULL, as = NULL, dir = NUL
   out
 }
 
-# A definition file's `extends:` (a top-level key, one name of the same
-# series); NULL when it has none.  Read as text: a definition holds tags
-# (!r ...) a plain YAML read does not know.
+# A definition file's `extends:` (a top-level key, names of the same
+# series: one, or a list of them, `[standard_letter, standard_table_style]`
+# or a line each, canon 12-07); NULL when it has none.  Read as text: a
+# definition holds tags (!r ...) a plain YAML read does not know.
 .copy_extends_of <- function(file) {
-  x <- grep("^extends:", readLines(file, warn = FALSE, encoding = "UTF-8"), value = TRUE)
-  if (!length(x)) return(NULL)
-  v <- trimws(sub("#.*$", "", sub("^extends:", "", x[[1L]])))
+  x <- readLines(file, warn = FALSE, encoding = "UTF-8")
+  at <- grep("^extends:", x)
+  if (!length(at)) return(NULL)
+  v <- trimws(sub("#.*$", "", sub("^extends:", "", x[[at[[1L]]]])))
+  if (!nzchar(v)) {
+    # (a line each: `  - standard_letter`)
+    nx <- x[-seq_len(at[[1L]])]
+    end <- which(!grepl("^\\s*(-|#|$)", nx))
+    nx <- nx[seq_len(if (length(end)) end[[1L]] - 1L else length(nx))]
+    v <- trimws(sub("#.*$", "", sub("^\\s*-", "", grep("^\\s*-", nx, value = TRUE))))
+  } else if (startsWith(v, "[")) {
+    v <- trimws(strsplit(gsub("^\\[|\\]$", "", v), ",", fixed = TRUE)[[1L]])
+  }
   v <- gsub("^[\"']|[\"']$", "", v)
-  if (grepl(.copy_name_re, v)) v
+  v <- v[grepl(.copy_name_re, v)]
+  if (length(v)) v
 }
 
 #' @rdname tfl_copy_templates

@@ -204,7 +204,7 @@ test_that("step 2, the table builder: what it cannot show stays as written", {
     expect_match(as.character(unclass(pc$continuous$args$Median[[1L]])), "!is.na(median)", fixed = TRUE)
     expect_identical(pc$categorical, pc0$categorical)
     # (the missing text as the program has it: the report's own "-" is the
-    # study's copy of its series' (standard_table's plan_cells), so the
+    # study's copy of its series' (standard_table_style's plan_cells), so the
     # report's own layer, which holds what differs, may leave it out)
     eff <- function(x) .builder_args(builder_items(x, "T-DM"), "plan_cells")$na
     expect_identical(eff(rv$p), "-")

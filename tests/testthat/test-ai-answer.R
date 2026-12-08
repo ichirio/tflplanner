@@ -3,7 +3,7 @@
 ans <- function() c(
   "Here are the files.", "",
   "### study.yml", "", "```yaml", "study_id: XYZ-001", "```", "",
-  "### spec/outputs/T-1.yml", "", "```yaml", "id: T-1", "kind: table", "template: {name: tflspec_v1/standard_table}", "content:", "  - table_plan: {cols: TRT01A}", "  - plan_cells: {categorical: \"{n} ({p:.1f%})\"}", "```", "",
+  "### spec/outputs/T-1.yml", "", "```yaml", "id: T-1", "kind: table", "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}", "content:", "  - table_plan: {cols: TRT01A}", "  - plan_cells: {categorical: \"{n} ({p:.1f%})\"}", "```", "",
   "Some text the assistant added.", "",
   "### `spec/_assumptions.yml`", "", "```yml", "- {output_id: T-1, item: SEX, assumption: M / F, question: The code list?}", "```")
 

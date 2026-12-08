@@ -164,7 +164,7 @@ builder_write <- function(x, output_id, state, was = NULL) {
   val_ch <- changed("value") && !is.null(st$value)
   if (cont_ch || dig_ch || cat_ch || val_ch) {
     # (plan_cells() is written over its layers -- the study's copy of its
-    # series' standard_table -- which the sheets do not hold (they hold
+    # series' standard_table_style -- which the sheets do not hold (they hold
     # reports only, tflspec#1078): a planner with no spec yet reads its
     # items from the sheets, so its plan_cells() is read from the spec the
     # write makes, or an argument of that layer (`na`) would be taken as

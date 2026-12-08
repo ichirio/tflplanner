@@ -31,14 +31,14 @@ test_that("a series' templates are listed by kind, \"<series>/<template>\", with
   # style definitions left out)
   src <- system.file("series", "tflspec_v1", package = "tflspec")
   skip_if_not(dir.exists(file.path(src, "templates")) &&
-                file.exists(file.path(src, "templates", "standard.yml")), "a tflspec with no series styles")
+                file.exists(file.path(src, "templates", "standard_letter.yml")), "a tflspec with no series styles")
   lister <- function() data.frame(name = "tflspec_v1", label = "tflspec", released = NA, path = src,
                                   source = "package")
   x <- .tpl_series_templates(lister)
   kind <- stats::setNames(x$kind, x$name)
   expect_identical(unname(kind[c("tflspec_v1/tflspec_summary", "tflspec_v1/tflspec_listing",
                                  "tflspec_v1/km_simple")]), c("table", "listing", "figure"))
-  expect_false(any(c("tflspec_v1/standard", "tflspec_v1/standard_table", "tflspec_v1/small_listing") %in% x$name))
+  expect_false(any(c("tflspec_v1/standard_letter", "tflspec_v1/standard_letter+standard_table_style", "tflspec_v1/small_letter") %in% x$name))
   expect_true(all(nzchar(x$label)))
   # a file tflspec does not read as a definition: its own lines (a
   # `figure:` a figure), listed with its label

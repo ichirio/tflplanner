@@ -6,7 +6,7 @@ outputs:
   - id: T-14-1-1
     kind: table
     label: Demographic and Baseline Characteristics
-    template: {name: tflspec_v1/standard_table}
+    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
     data:
       - {id: adsl_sub, from: ADSL, population: SAF}
     analysis:
@@ -37,7 +37,7 @@ outputs:
   - id: T-14-2-1
     kind: table
     label: Best Overall Response and Objective Response Rate
-    template: {name: tflspec_v1/standard_table}
+    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
     data:
       - {id: adrs_bor, from: ADRS, population: ITT, where: !r PARAMCD == "BOR", derive: !r 'RESP = AVALC %in% c("CR", "PR")'}
     analysis:
@@ -71,7 +71,7 @@ outputs:
   - id: T-14-3-1
     kind: table
     label: Treatment-Emergent Adverse Events by System Organ Class and Preferred Term
-    template: {name: tflspec_v1/standard_table}
+    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
     data:
       - {id: adsl_sub, from: ADSL, population: SAF}
       - {id: adae_sub, from: ADAE, subjects_in: adsl_sub, where: !r TRTEMFL == "Y"}
@@ -98,7 +98,7 @@ outputs:
   - id: T-14-3-5
     kind: table
     label: Shift from Baseline in Laboratory Normal Range Indicator at Cycle 2 Day 1
-    template: {name: tflspec_v1/standard_table}
+    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
     data:
       - {id: adlb_c2, from: ADLB, population: SAF, where: !r 'AVISIT == "CYCLE 2 DAY 1" & PARAMCD %in% c("ALT", "AST")'}
     analysis:

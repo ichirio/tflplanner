@@ -1,6 +1,6 @@
 id: T-14-3-5
 kind: table
-template: {name: tflspec_v1/standard_table}
+template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
 label: Shift from Baseline in Laboratory Normal Range Indicator at Cycle 2 Day 1
 data:
   - id: adlb_c2

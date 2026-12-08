@@ -38,13 +38,16 @@ test_that("the study's font and language reach study_setup.R's page section", {
 test_that("a new study made in the Japanese app keeps Courier New only", {
   local_home()
   .set_config("language", "ja")
+  # (the series' page style writes its font, Courier New; no font per
+  # script, no language)
   s <- new_study("NEW-JA")
-  expect_true(is.na(study_page_value(s$planner, "font")))
+  expect_identical(study_page_value(s$planner, "font"), "Courier New")
   expect_true(is.na(study_page_value(s$planner, "font_lang")))
   set <- readLines(file.path(s$path, .study_setup_path()))
-  expect_false(any(grepl("rtfreporter.font", set, fixed = TRUE)))
+  expect_false(any(grepl("east_asian", set, fixed = TRUE)))
+  expect_false(any(grepl("rtfreporter.font_lang", set, fixed = TRUE)))
   s <- suppressMessages(create_sample_study(run = FALSE, study_id = "SMP-JA"))
-  expect_true(is.na(study_page_value(s$planner, "font")))
+  expect_identical(study_page_value(s$planner, "font"), "Courier New")
   expect_true(is.na(study_page_value(s$planner, "font_lang")))
 })
 
@@ -53,10 +56,10 @@ test_that("the study tab's font is the one study_setup.R uses: rtf_style's when 
   s <- new_study("NEW-RS")
   # (the old defaults.yml `options: rtfreporter.font` moved as tflspec says,
   # to the series style's `page: rtf_style:`)
-  f <- file.path(s$path, "spec", "series", "tflspec_v1", "templates", "standard.yml")
+  f <- file.path(s$path, "spec", "series", "tflspec_v1", "templates", "standard_letter.yml")
   x <- readLines(f, warn = FALSE)
-  i <- grep("^page:", x)
-  writeLines(append(x, "  rtf_style: {font: Arial}", after = i), f)
+  expect_true(any(grepl("font: Courier New", x, fixed = TRUE)))
+  writeLines(sub("font: Courier New", "font: Arial", x, fixed = TRUE), f)
   s <- open_study("NEW-RS")
   expect_identical(study_page_value(s$planner, "font"), "Arial")
   s$planner <- set_study_page_value(s$planner, "font", "Times New Roman")

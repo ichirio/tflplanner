@@ -32,7 +32,7 @@
   lines <- strsplit(text, "\n", fixed = TRUE)[[1L]]
   # (a report file names its template, PR-3b: a table's style; only the
   # items are read back)
-  y <- c("id: PART", "kind: table", "template: {name: tflspec_v1/standard_table}", "content:",
+  y <- c("id: PART", "kind: table", "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}", "content:",
          paste0("  ", lines))
   f <- tempfile("tflplanner-part", fileext = ".yml")
   on.exit(unlink(f), add = TRUE)
@@ -245,7 +245,7 @@
   # style of the planner's series, PR-3b)
   ser <- tryCatch(.planner_series(x)$series, error = function(e) NULL)
   o <- tflspec::tfl_output("PART", "table", content = it$own,
-                           template = if (!is.null(ser)) list(name = paste0(ser, "/standard_table")))
+                           template = if (!is.null(ser)) list(name = paste0(ser, c("/standard_letter", "/standard_table_style"))))
   back <- tryCatch(
     .sheets_from_spec(.spec_study_lean(x$spec$study), list(PART = o)),
     error = function(e) NULL)

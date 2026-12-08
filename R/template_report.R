@@ -53,9 +53,9 @@
 
 # The templates of tflspec's series (tflspec#819/#824: tfl_series_list(), each
 # series' templates/<t>.yml): name "<series>/<t>", kind and label as
-# .tpl_series_head() reads them.  A style definition (standard,
-# small_table ...: the look a template extends, PR-3a) is no template and
-# is left out, as tflspec's own list leaves it out.  None for a tflspec
+# .tpl_series_head() reads them.  A style definition (standard_letter,
+# standard_table_style ...: the page or look a template extends) is no
+# template and is left out, as tflspec's own list leaves it out.  None for a tflspec
 # with no series.  `dir`: the study whose copies are listed, each read as
 # the study's (its own kind and label; one only in the copy read at all).
 .tpl_series_templates <- function(lister = .tpl_series_lister(), dir = NULL) {
@@ -228,9 +228,10 @@
   o <- p$spec$outputs[[output_id]]
   if (is.null(o) || !is.list(o$template) || is.null(o$template$name)) return(NULL)
   nm <- as.character(o$template$name)
-  # (a report that names its kind's style -- tflspec_v1/standard_table -- is
-  # its own cards over that style, not a template report: PR-3b, as
-  # tfl_template_to_spec() writes a converted one)
+  # (a report that names its kind's styles -- [tflspec_v1/standard_letter,
+  # tflspec_v1/standard_table_style] -- is its own cards over those styles,
+  # not a template report: PR-3b, as tfl_template_to_spec() writes a
+  # converted one)
   if (.tpl_names_style(nm, p$spec$study$dir)) return(NULL)
   list(name = nm, args = .tpl_args_of(o$template))
 }
@@ -245,14 +246,14 @@
 
 # Whether a report (`o`, as its file says it) is a template report: it names
 # a template that is not a style of its series.  Every report names one
-# (PR-3b): a report written as its own code names its kind's style
-# (tflspec_v1/standard_table), as a converted one does, and is no template
-# report.
+# (PR-3b): a report written as its own code names its kind's styles
+# ([tflspec_v1/standard_letter, tflspec_v1/standard_table_style]), as a
+# converted one does, and is no template report.
 .names_template <- function(o, study_dir) {
   t <- o$template
   if (is.null(t)) return(FALSE)
   if (!is.list(t) || is.null(t$name)) return(TRUE)
-  !.tpl_names_style(as.character(t$name)[1L], study_dir)
+  !.tpl_names_style(as.character(unlist(t$name)), study_dir)
 }
 
 # The places a report may write its template's arguments, as tflspec reads

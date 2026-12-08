@@ -16,7 +16,8 @@
 # empty).
 name: tflspec_hierarchy
 label: Records by hierarchy
-extends: standard_table
+extends: [standard_letter, standard_table_style]
+
 params:
   population:
     type: string

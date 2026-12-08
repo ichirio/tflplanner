@@ -15,7 +15,8 @@
 # the part is off: the card drops with it.
 name: km_1
 label: KM curves
-extends: standard_figure
+extends: [standard_letter, standard_figure_style]
+
 params:
   param:
     type: string

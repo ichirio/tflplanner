@@ -90,10 +90,10 @@ test_that("titles and footnotes: the heading is the header's {OUTPUT_TITLE}, lin
   # standard page has no line that says it
   local_home()
   s <- new_study("PG-H", planner = pg_reports_planner())
-  pg <- .style_page_get(s$path, test_series, "standard")
+  pg <- .style_page_get(s$path, test_series, "standard_letter")
   pg$header$first <- Filter(function(l) !any(grepl("{OUTPUT_TITLE}", unlist(l), fixed = TRUE)),
                             pg$header$first)
-  .style_page_set(s$path, test_series, "standard", pg)
+  .style_page_set(s$path, test_series, "standard_letter", pg)
   h0 <- as.character(.page_form_ui(open_study("PG-H")$planner, "T1", identity))
   expect_match(h0, 'data-name="OUTPUT_TITLE"', fixed = TRUE)
   expect_false(grepl("The header prints {OUTPUT_TITLE}", h0, fixed = TRUE))

@@ -1,5 +1,5 @@
 # The reports' font and size: the page of the study's copy of its series'
-# standard, set once (the study tab; the sheets hold reports only,
+# standard_letter, set once (the study tab; the sheets hold reports only,
 # tflspec#1078), written once in study_setup.R's page section
 
 # (slow: its tests write study folders or start the app -- run on CI
@@ -8,8 +8,9 @@ skip_on_cran()
 
 test_that("the study's font and size are its series' standard page, no page sheet row", {
   # (the sheets hold reports only, tflspec#1078: the Page tab's study edit)
+  # (the series' standard_letter writes its font)
   p <- new_planner()
-  expect_true(is.na(study_page_value(p, "font")))
+  expect_identical(study_page_value(p, "font"), "Courier New")
   p <- set_study_page_value(p, "font", "Courier New")
   p <- set_study_page_value(p, "font_size_half_points", "20")
   expect_identical(nrow(p$sheets$page), 0L)
@@ -35,11 +36,11 @@ test_that("a size is said in points and kept in half-points", {
   expect_identical(.points(NA), "")
 })
 
-test_that("the draft standards give no font: rtfreporter's own, no line", {
+test_that("a new study's font is its series' page style's: Courier New, written once", {
   local_home()
   p <- new_study("NEW-0")$planner
-  expect_true(is.na(study_page_value(p, "font")))
-  expect_false(any(grepl("rtfreporter.font", setup_code_of(p), fixed = TRUE)))
+  expect_identical(study_page_value(p, "font"), "Courier New")
+  expect_identical(sum(grepl("rtfreporter.font = \"Courier New\"", setup_code_of(p), fixed = TRUE)), 1L)
 })
 
 test_that("the study tab sets the font and size, the size in points", {

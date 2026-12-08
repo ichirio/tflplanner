@@ -122,7 +122,7 @@ test_that("a figure's design taken out of its file, or put back, is taken in", {
   o <- tflspec::tfl_read_output(f)
   # (a figure with no design names its kind's style: every report names a
   # template, tflspec#1078)
-  o$template <- list(name = paste0(test_series, "/standard_figure"))
+  o$template <- list(name = paste0(test_series, c("/standard_letter", "/standard_figure_style")))
   o$content <- list()
   o$data$steps <- NULL
   for (k in c("plot", "plots", "compose", "ggplot2_version")) o[[k]] <- NULL

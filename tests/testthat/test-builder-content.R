@@ -22,7 +22,7 @@ test_that("the cards are the plan's items, in its order", {
   skip_on_cran()
   p <- sample_planner()
   # (the plan: the report's file over its template's chain -- the study's
-  # copy of its series, standard_table's cards -- as tflspec reads it from
+  # copy of its series, standard_table_style's cards -- as tflspec reads it from
   # the sample's files; the sheets hold the reports' rows only, no study
   # cards, tflspec#1078, so their bridge says only a report's own)
   dir <- system.file("sample", "SAMPLE-01", package = "tflplanner")

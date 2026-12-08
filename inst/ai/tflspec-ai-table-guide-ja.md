@@ -95,8 +95,8 @@ remotes::install_github(paste0("ichirio/tflplanner@", ref), upgrade = "never")
 1. **試験を作る。** tflplanner で作ります。試験で使うシリーズは、同じ手順で選んでコピーされます
    （コピーの道は `tflplanner::tfl_copy_templates()` の 1 つだけです。tflspec はコピーしません）。
 2. **試験の情報を直す。必要なら、コピーも直す。** ページは、コピーの
-   `spec/series/<シリーズ>/templates/standard.yml` の `page:` に書きます。どの表も
-   そこから始めるカードは、`standard_table.yml` の `content:` に書きます。
+   `spec/series/<シリーズ>/templates/standard_letter.yml` の `page:` に書きます。どの表も
+   そこから始めるカードは、`standard_table_style.yml` の `content:` に書きます。
 3. **AI が帳票を作る**（この節と、4 と 5 の節）。
 4. **帳票の QC**（6 と 7 の節）。
 
