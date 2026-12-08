@@ -1,23 +1,17 @@
-# The sample for the AI tab: tflspec::tfl_ai_sample_study() writes its
+# The sample for the AI tab: tfl_ai_sample_study() writes its
 # materials (a TOC, shells, ADaM, ADaM spec and SAP; no answers), and the
 # New study dialog fills the AI tab's step 1 with them (R/srv_study.R).
 
 
-# Can the New study dialog offer it: the AI tab is on and the installed
-# tflspec writes it
+# Can the New study dialog offer it: the AI tab is on
 .ai_sample_ok <- function() {
-  .ai_drafts_on() && "tfl_ai_sample_study" %in% getNamespaceExports("tflspec")
+  .ai_drafts_on()
 }
 
 # The materials written into `dir` (again, over what is there), and where
 # each is: list(toc, shells, adam, adam_spec, docs) -- what step 1 takes
 .ai_sample_kit <- function(dir) {
-  if (!"tfl_ai_sample_study" %in% getNamespaceExports("tflspec")) {
-    stop("The installed tflspec does not write the AI sample: it needs a newer tflspec ",
-         "(tfl_ai_sample_study()).", call. = FALSE)
-  }
-  fn <- getExportedValue("tflspec", "tfl_ai_sample_study")
-  fn(dir, overwrite = TRUE)
+  tfl_ai_sample_study(dir, overwrite = TRUE)
   # once written: a folder not there yet keeps its temp path unresolved
   # (Windows RUNNER~1, macOS /var), so a second call would name it differently
   dir <- normalizePath(dir, "/", mustWork = TRUE)
@@ -56,7 +50,7 @@
               adam = normalizePath(file.path(dir, adam), "/", mustWork = FALSE),
               adam_spec = put(kit$adam_spec, "docs"),
               docs = vapply(kit$docs, put, "", sub = "ai/docs", USE.NAMES = FALSE))
-  tflspec::tfl_ai_study_init(dir, adam = adam, study_id = id, title = title)
+  tfl_ai_study_init(dir, adam = adam, study_id = id, title = title)
   .study_series_copy(dir, series)
   s <- register_study(dir, home = home)
   ok <- TRUE
@@ -67,17 +61,17 @@
 #'
 #' Makes the sample for the AI tab as a study of its own, without the app:
 #' the same as the app's *New study* dialog with *The sample for the AI tab*.
-#' 'tflspec' writes the sample's materials (a TOC, shells, ADaM data, an ADaM
+#' [tfl_ai_sample_study()] writes the sample's materials (a TOC, shells, ADaM data, an ADaM
 #' spec and a SAP; no answers) into `samples/ai-sample` under the home; the
 #' study `root/<study_id>` is then made over the sample's ADaM
-#' ([tflspec::tfl_ai_study_init()]) with the TOC, the shells and the ADaM
+#' ([tfl_ai_study_init()]) with the TOC, the shells and the ADaM
 #' spec in its `docs/`, the ADaM in `data/adam/` and the SAP in `ai/docs/`,
 #' with its copy of the template series `series` ([create_study()]), and
 #' registered.  Everything in it is fictional.
 #'
 #' The returned `kit` holds the paths of the materials inside the study:
 #' `toc`, `shells`, `adam`, `adam_spec` and `docs`.  These are what
-#' [tflspec::tfl_ai_prepare()] takes (`toc`, `shells`, `adam`, `adam_spec`
+#' [tfl_ai_prepare()] takes (`toc`, `shells`, `adam`, `adam_spec`
 #' and `docs`), the same fields the AI tab's step 1 is filled with.
 #'
 #' @param series The template series the study starts from, as in
@@ -99,7 +93,7 @@
 #' made <- create_ai_sample_study(series = "tflspec_v1")
 #' kit <- made$kit
 #' # then, as the AI tab's step 1 does:
-#' p <- tflspec::tfl_ai_prepare(made$study$path, toc = kit$toc, adam = kit$adam,
+#' p <- tfl_ai_prepare(made$study$path, toc = kit$toc, adam = kit$adam,
 #'                              shells = kit$shells, adam_spec = kit$adam_spec,
 #'                              docs = kit$docs, dry_run = TRUE)
 #' }

@@ -1,5 +1,4 @@
 test_that("the AI sample: its materials written, and where each is for step 1", {
-  skip_if_not("tfl_ai_sample_study" %in% getNamespaceExports("tflspec"))
   d <- tempfile("aisample")
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
   k <- .ai_sample_kit(d)
@@ -11,14 +10,7 @@ test_that("the AI sample: its materials written, and where each is for step 1", 
   expect_true(.ai_sample_ok() || isFALSE(getOption("tflplanner.ai_drafts", TRUE)))
 })
 
-test_that("without a tflspec that writes it, the AI sample says what is needed", {
-  skip_if("tfl_ai_sample_study" %in% getNamespaceExports("tflspec"))
-  expect_false(.ai_sample_ok())
-  expect_error(.ai_sample_kit(tempfile()), "tfl_ai_sample_study")
-})
-
 test_that("the AI sample as a study: made at once, its materials where the study reads them", {
-  skip_if_not("tfl_ai_sample_study" %in% getNamespaceExports("tflspec"))
   local_home()
   d <- tempfile("aisample")
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
@@ -46,7 +38,6 @@ test_that("the AI sample as a study: made at once, its materials where the study
 })
 
 test_that("create_ai_sample_study() makes the AI sample study without the app", {
-  skip_if_not("tfl_ai_sample_study" %in% getNamespaceExports("tflspec"))
   home <- tempfile("aihome")
   root <- tempfile("airoot")
   on.exit(unlink(c(home, root), recursive = TRUE), add = TRUE)

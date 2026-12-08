@@ -147,7 +147,7 @@ under **Add a reference**. Each **Browse...** opens in the study's folder.
 > ```{r}
 > made <- tflplanner::create_ai_sample_study(series = "tflspec_v1")   # New study > The sample for the AI tab
 > kit <- made$kit
-> p <- tflspec::tfl_ai_prepare(
+> p <- tflplanner::tfl_ai_prepare(
 >   dir = made$study$path, toc = kit$toc, adam = kit$adam,
 >   shells = kit$shells, adam_spec = kit$adam_spec, docs = kit$docs,
 >   sheet_roles = c("General conventions" = "other"),   # Sheets: move to Other
@@ -258,7 +258,7 @@ The agent can learn how your company's TFLs usually look.
    or in R:
 
 ```{r}
-tflspec::tfl_ai_style_prompt(standard = company_standard)
+tflplanner::tfl_ai_style_prompt(standard = company_standard)
 ```
 
 3. Give the agent `AGENTS-learn.md`.
