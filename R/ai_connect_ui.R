@@ -384,7 +384,6 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
     tested <- .ai_conn_kinds()$tested[match(kind, .ai_conn_kinds()$id)]
     auths <- .ai_kind_auths(kind)
     if (grey && !api) auths <- "api_key"
-    key_found <- if (api && identical(d$auth, "api_key")) isTRUE(stores$secret$has(.ai_key_ref(d)))
     shiny::div(
       class = "ai-form",
       inline(shiny::textInput(ns("c_name"), paste0(t("Name"), " (name)"), d$name, width = "16rem"),
@@ -415,10 +414,18 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
           fld(identical(d$auth, "aws") || grey, shiny::textInput(
             ns("c_aws_profile"), paste0(t("AWS profile"), " (aws_profile)"), d$aws_profile %||% "",
             width = "12rem", placeholder = t("blank = AWS's order")))),
-        if (isTRUE(key_found)) shiny::div(class = "small text-success mb-2",
-                                          paste("\u2713", t("Found (the value is not shown)"), paste0("(", stores$secret$kind, ")")))
-        else if (identical(key_found, FALSE)) shiny::div(class = "small text-danger mb-2",
-                                                         paste("\u00d7", t("Not found: set it outside the app"))),
+        # the key: typed here into the OS key store (keyring), never into a
+        # file or onto the screen; the status line says only where it is
+        fld(identical(d$auth, "api_key"), shiny::div(
+          class = "ai-key mb-2",
+          if (isTRUE(stores$secret$can_set)) inline(
+            shiny::passwordInput(ns("c_key"), t("API key (keyring)"), "", width = "22rem"),
+            shiny::div(class = "d-flex gap-2 mb-3",
+                       .btn(ns("key_save"), t("Save"), class = "btn-sm btn-outline-primary"),
+                       .btn(ns("key_delete"), t("Delete"), class = "btn-sm btn-outline-secondary")))
+          else shiny::div(class = "small text-muted mb-1",
+                          t("The keyring package is not installed: the key must be in the environment variable (key_env), set outside the app.")),
+          shiny::uiOutput(ns("key_status")))),
         if (identical(d$auth, "aws")) shiny::div(class = "small text-muted mb-2",
                                                  t("AWS's order: environment variables, the profile (keys or credential_process), the container's or the instance's role. For SSO, give the profile a credential_process (see the handover note).")),
         inline(
@@ -474,6 +481,53 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
     draft(d)
     form_ver(form_ver() + 1L)
   })
+  # -- the key (screen 0): kept by the secret store alone ---------------
+  key_ver <- shiny::reactiveVal(0L)
+  key_ref <- function() {
+    d <- draft() %||% list()
+    .ai_key_ref(list(kind = d$kind, key_env = input$c_key_env %||% d$key_env))
+  }
+  output$key_status <- shiny::renderUI({
+    key_ver()
+    form_ver()
+    input$c_key_env
+    w <- tryCatch(stores$secret$where(shiny::isolate(key_ref())), error = function(e) "none")
+    txt <- switch(w, keyring = t("Key: in the OS key store"), env = t("Key: in the environment variable"),
+                  t("Key: none"))
+    shiny::div(class = paste("small", if (identical(w, "none")) "text-danger" else "text-success"),
+               paste(if (identical(w, "none")) "\u00d7" else "\u2713", txt))
+  })
+  shiny::observeEvent(input$key_save, {
+    v <- trimws(input$c_key %||% "")
+    shiny::updateTextInput(session, "c_key", value = "")
+    if (!nzchar(v)) {
+      notify(t("Type the key first."), "warning")
+      return()
+    }
+    ref <- key_ref()
+    ok <- tryCatch({
+      stores$secret$set(ref, v)
+      TRUE
+    }, error = function(e) {
+      notify(gsub(v, "***", conditionMessage(e), fixed = TRUE), "error")
+      FALSE
+    })
+    rm(v)
+    if (ok) notify(sprintf(t("Key saved in the OS key store: %s"), ref))
+    key_ver(key_ver() + 1L)
+  })
+  shiny::observeEvent(input$key_delete, {
+    ref <- key_ref()
+    ok <- tryCatch({
+      stores$secret$delete(ref)
+      TRUE
+    }, error = function(e) {
+      notify(conditionMessage(e), "error")
+      FALSE
+    })
+    if (ok) notify(sprintf(t("Key removed from the OS key store: %s"), ref))
+    key_ver(key_ver() + 1L)
+  })
   shiny::observeEvent(input$conn_cancel, {
     draft(.ai_conn_get(picked(), conns()))
     result(NULL)
@@ -517,7 +571,7 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
       return()
     }
     if (identical(d$auth, "api_key") && !isTRUE(stores$secret$has(.ai_key_ref(d)))) {
-      result(list(ok = FALSE, text = t("Stopped: no key (the environment variable is not set).")))
+      result(list(ok = FALSE, text = t("Stopped: no key (none in the OS key store or the environment variable).")))
       return()
     }
     if (identical(d$kind, "other_api") && !nzchar(d$endpoint %||% "")) {

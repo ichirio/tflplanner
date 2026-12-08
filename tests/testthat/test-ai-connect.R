@@ -28,8 +28,7 @@ test_that("the mock secret store tells only whether a key is there, and never re
 })
 
 test_that("the PC's secret store falls back to an environment variable without keyring", {
-  skip_if(requireNamespace("keyring", quietly = TRUE))
-  s <- .ai_secret_pc()
+  s <- .ai_secret_pc(ring = NULL)
   expect_identical(s$kind, "env")
   withr::local_envvar(TFLP_TEST_NOT_A_KEY = "x")
   expect_true(s$has("TFLP_TEST_NOT_A_KEY"))
