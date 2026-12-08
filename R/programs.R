@@ -473,10 +473,10 @@ program_code <- function(x, output_id, date = Sys.Date()) {
          isTRUE(getOption("tflspec.study_setup")))
 }
 
-# The folders the template series are looked for in before tflspec's own:
-# a folder set by option, then the tflplanner home's, wherever it is
+# The folders the template series are looked for in before the company
+# packages' and tflspec's own: a folder set by option, then the tflplanner
+# home's (tflspec reads no home: tflplanner gives it)
 .program_series_dirs <- function() {
-  .series_dir_option()
   unique(c(getOption("tflspec.series_dir"), .home_series_dir()))
 }
 
