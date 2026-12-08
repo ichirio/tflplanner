@@ -5,6 +5,7 @@
 .tpl_arg_labels <- c(
   population = "Analysis set",
   subset = "Subjects kept",
+  subject_where = "Subjects kept",
   hierarchy = "Levels, outer first",
   data = "Source dataset",
   where = "Subset",
