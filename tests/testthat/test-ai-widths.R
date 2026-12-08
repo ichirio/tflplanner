@@ -138,11 +138,10 @@ aw639_draft <- function(d, codelists = FALSE, title = "Table 14.3.5", widths = N
     "  - id: T-14-3-5",
     "    kind: table",
     "    label: Shift table",
-    "    common: {population: SAF}",
 if (codelists) cl,
     "    template:",
     "      name: shift",
-    "      data: ADLB", "      where: \"ONTRTFL == 'Y'\"", "      percent_of: total",
+    "      population: SAF", "      data: ADLB", "      where: \"ONTRTFL == 'Y'\"", "      percent_of: total",
     if (!is.null(widths)) c("    content:", paste0("      - plan_columns: {widths: ", widths, "}")),
     sprintf("    page: {titles: {\"1\": {center: %s}}}", title),
     "assumptions: []", "```"), collapse = "\n"), "table")

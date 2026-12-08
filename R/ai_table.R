@@ -13,7 +13,7 @@
 # ============================================================================
 
 # The report file's keys an answer may write, in the order written.
-.ai_table_keys <- c("id", "kind", "label", "common", "template", "data", "analysis",
+.ai_table_keys <- c("id", "kind", "label", "tokens", "template", "data", "analysis",
                     "codelists", "content", "page")
 
 # The functions a table's content may call: the table's stage of the schema
@@ -233,10 +233,10 @@
       "- `id`*: the report's number as the user's message writes it (its file's name keeps letters, digits, '.', '_' and '-').",
       "- `kind`*: `table`; `listing` for a listing (its own section below).",
       "- `label`: the report's title, without its number and analysis set.",
-      "- `common`: what several steps read: `population`, the analysis set's `id` (spec/data.yml); `treatment`, the arm variable (`TRT01A`); `population_label`, the text `{OUTPUT_POPULATION}` prints when the report has no set. Never a top-level `population:`.",
+      "- `tokens`: the text `{OUTPUT_POPULATION}` prints when the report has no analysis set: `{OUTPUT_POPULATION: <text>}`. Never a top-level `population:`.",
       "- `template`*: the template the report uses, in this order: the one the TOC or the request names, else the series' template that fits the report's purpose, with its arguments (`{name: <template>, <argument>: <value>}`); else the series' most basic template, its kind's style of the study's series (`{name: <series>/standard_table}`, a listing `<series>/standard_listing`), or the nearest template, the page differences as override cards after the report's own items; on the basic one its own `data`, `analysis` and `content` fold. Never `extends:`.",
-      "- `data`: the report's datasets, a flat list of definitions made before any table (one dataset each; named data the analyses read). Below. A table writes no `data: {source: ard}`: it always reads its ARD.",
-      "- `analysis`: the report's analyses, made before any table: `analyses` (one cards / cardx call each). Below. Never `analysis: analysis_data` (that is `data:`).",
+      "- `data`: the report's datasets, a flat list of definitions made before any table (one dataset each; named data the analyses read). The analysis set is the `population:` of the subjects row (`{id: adsl_sub, from: ADSL, population: SAF}`), or the template's `population` argument. Below. A table writes no `data: {source: ard}`: it always reads its ARD.",
+      "- `analysis`: the list of the report's analyses, made before any table (one cards / cardx call each), each reading a data row by `data`; no `dataset` and no `population` on an analysis (the set is on the row). Below. Never `analysis: analysis_data` (that is `data:`).",
       "- `codelists`: by variable, its values in the order printed, each `{value: <as in the data>, label: <as printed>}`; the ARD holds the values (the codes) in that order, and the table prints the labels.",
       "- `content`: the table: a list of items, one a function call written `- <function>: {<argument>: <value>, ...}` (the functions below). `table_plan` first.",
       "- `page`: `titles` and `footnotes`, each a mapping by line number (`\"1\": {center: Table 14.1.1}`, `\"1\": {left: <footnote>}`); the line keys are quoted.",
@@ -248,7 +248,7 @@
     out <- c(out, "### data: the definitions", "",
              "Each a mapping with these fields (all optional but `id` and `from`); named `<dataset>_sub` (the report's part of a dataset: `adsl_sub` its subjects, `adae_sub` its records), `<dataset>_den` (a denominator) or `<dataset>_<noun>`:", "",
              sprintf("- `%s`: %s", f$analysis_data$field, f$analysis_data$description), "",
-             "### analysis: analyses", "",
+             "### analysis: the analyses", "",
              "Each a mapping with these fields (`id`, `method` and `variables` required; `variables` blank for a method whose note says so: its formula, model or columns in `args` say what it analyses):", "",
              sprintf("- `%s`: %s", f$analyses$field, f$analyses$description), "",
              "The methods (`method`):", "",
@@ -286,7 +286,7 @@
   }
   if ("listing" %in% parts) {
     out <- c(out, "### A listing", "",
-      "A listing (`kind: listing`) prints records, not statistics: it has no `analysis: analyses` and no `table_plan`.", "",
+      "A listing (`kind: listing`) prints records, not statistics: it has no `analysis` and no `table_plan`.", "",
       "- `data`*: the records, a flat list of definitions as a table's `data:` (one form for every report); the listing prints the last one: `- {id: <id>, from: <ADaM dataset>, population: <analysis set id>, where: !r '<R condition on its columns>', arrange: [<variable>, -<variable, descending>]}`, and before it the definitions it reads when the records need more than a condition (ADSL's columns added with `subjects_in` and `add`, derived columns).",
       "- The analysis set is required: `data.population`, or the analysis data's. A dataset of parameters (PARAMCD: ADLB, ADVS ...) is kept to the shell's (`where: !r 'PARAMCD == \"ALT\"'`) or shows PARAM / PARAMCD in a column. When the shell does not say them, ask -- do not guess.",
       "- `content`*: one `plan_listing` item, its `cols` the shell's columns in order, each `{fn: listing_col, args: {vars: [<variables stacked in the column>], label: <header>, width: <characters>, collapse_repeats: true}}` (`collapse_repeats`: a value printed once while it repeats, as a subject's id; that column has to be wide enough for its longest value on one line: a value that wraps repeats on every record); `type: multiline` unless the shell is one line a record. A listing with no page size pages at 22 rows (the header on every page); write `plan_paginate_rows: {max_rows: <n>}` only when the shell says otherwise.",
@@ -373,7 +373,12 @@
       } else if (identical(k, "ard")) {
         tflspec::.old_form_text("ard_key")
       } else {
-        sprintf("is not a key of a report file; its keys are %s", paste(.ai_table_keys, collapse = ", "))
+        paste0(sprintf("is not a key of a report file; its keys are %s", paste(.ai_table_keys, collapse = ", ")),
+               if (identical(k, "common")) paste0(
+                 ". `common:` is gone: its `population` is the `population:` of the report's subjects data row ",
+                 "(or the template's `population` argument), its `treatment` is not written (the arm is ",
+                 "`table_plan: {cols: ...}` and the analyses' `by`), its `population_label` is ",
+                 "`tokens: {OUTPUT_POPULATION: <text>}`"))
       })
     }
     r <- tryCatch(tflspec::.output_from_list(o[intersect(names(o), .ai_table_keys)], study_dir = study_dir),
@@ -539,7 +544,7 @@
       }
       cl <- .ai_draft_codelists(o, st)
       if (!is.null(cl)) p <- rbind(p, .ai_check_shift_levels(tp, cl, vars, at))
-      if (!is.null(o$ard)) {
+      if (length(o$ard$analyses %||% list())) {
         bad <- c(bad, names(outs)[i])
         p <- .ai_problem(p, paste(at, "analysis"), paste(
           "a report has `template` or `analysis`, not both: the template makes the analyses"))
@@ -581,7 +586,7 @@
     if (!is.null(m)) add(where, m)
   }
   # (the report's set as its data says it, A2-T: .report_set())
-  if (!is.na(tflspec::.report_set(o))) chk_pop("common population", tflspec::.report_set(o))
+  if (!is.na(tflspec::.report_set(o))) chk_pop("population", tflspec::.report_set(o))
   if (is.na(o[["label"]])) add("label", "the report has no label (its title)", "warning")
   # a code list under `page:` is ignored there: it belongs under `codelists:`
   for (k in setdiff(names(o[["page"]]), tflspec::.page_known)) {
@@ -647,7 +652,7 @@
   methods <- keys$method
   for (j in seq_along(an)) {
     a <- an[[j]]
-    w <- sprintf("analysis.analyses[%d]", j)
+    w <- sprintf("analysis[%d]", j)
     if (!is.list(a) || is.null(names(a))) {
       add(w, "is not a mapping")
       next
@@ -714,9 +719,9 @@
     }
   }
   if (!has_pop) {
-    add("common population", paste(
-      "the report names no analysis set (`common: population`: the report's, an analysis's or its data's):",
-      "write the one the shell says; if the shell does not say it, ask it in a question --",
+    add("population", paste(
+      "the report names no analysis set: write it on its subjects data row (`population:`) or as the template's",
+      "`population` argument, the one the shell says; if the shell does not say it, ask it in a question --",
       "do not guess"))
   }
   # code lists: variables of the data (a column that code makes is not

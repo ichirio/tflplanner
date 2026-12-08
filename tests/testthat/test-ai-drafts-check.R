@@ -26,8 +26,7 @@ test_that("one report's mistake stops that report alone: the ARD definition a re
   d <- dc_study(withr::local_tempdir())
   # T-14-3-1's analysis reads its data and names a population: refused
   o <- tflspec::tfl_read_output(dc_draft(d, "T-14-3-1"))
-  o$ard$analysis_data <- list(list(id = "ae_sub", from = "ADAE", population = "SAF", where = "TRTEMFL == \"Y\""))
-  o$ard$analyses[[1L]]$data <- "ae_sub"
+  o$ard$analyses[[1L]]$population <- "SAF"
   tflspec::tfl_write_output(o, dc_draft(d, "T-14-3-1"))
   withr::local_options(tflspec.outputs_dir = file.path("ai", "spec", "outputs"))
   st <- tflspec::tfl_read_study_spec(d)

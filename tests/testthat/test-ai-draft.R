@@ -12,7 +12,7 @@ skip_if_not_installed("haven")
 # sheet -- demographics-1, efficacy-1, ae-1 (the Safety sheet: T-14-3-1 and
 # T-14-3-5), figure-1); each test copies it into its own home.  tflspec's
 # example drafts beside it (drafts/<id>.yml).
-ai_example <- system.file("ai", "example", package = "tflspec")
+ai_example <- system.file("ai", "example", package = "tflplanner")
 ai_prepared <- local({
   d <- file.path(tempfile("ai-prep-"), "XYZ-1")
   dir.create(file.path(d, "adam"), recursive = TRUE)

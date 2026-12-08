@@ -24,7 +24,7 @@
   if (!is.na(tflspec::.report_set(o))) chk_pop("population", tflspec::.report_set(o))
   if (is.na(o[["label"]])) add("label", "the report has no label (its title)", "warning")
   if (length(o[["ard"]]$analyses %||% list())) {
-    add("analysis analyses", "a listing has no analyses: its records are its `data`")
+    add("analysis", "a listing has no analyses: its records are its `data`")
   }
   known_ds <- if (!is.null(vars)) unique(vars$dataset)
   bds <- if (!is.null(vars)) unique(vars$dataset[vars$variable %in% "PARAMCD"]) else character()
