@@ -76,7 +76,7 @@ test_that("a kind decides the group and its fields", {
   expect_true("region" %in% .ai_kind_fields("bedrock"))
   expect_false("region" %in% .ai_kind_fields("anthropic"))
   expect_identical(.ai_kind_instructions("claude_app"), "CLAUDE.md")
-  expect_setequal(.ai_kinds()$id[.ai_kinds()$tested & .ai_kinds()$group == "api"], c("anthropic", "bedrock"))
+  expect_setequal(.ai_conn_kinds()$id[.ai_conn_kinds()$tested & .ai_conn_kinds()$group == "api"], c("anthropic", "bedrock"))
 })
 
 test_that("the mock run sends, checks, sends again at most max_rounds times, and adds up the cost", {
@@ -173,11 +173,11 @@ test_that("an agent's pointer file says to read the kit, and is not written over
   dir.create(file.path(d, "ai"), recursive = TRUE)
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
   conn <- .ai_conn_new("C", "vscode_copilot")
-  expect_false(.ai_agent_files(d, conn)$kit)
+  expect_false(.ai_conn_agent_files(d, conn)$kit)
   writeLines("kit", file.path(d, "ai", "AGENTS.md"))
-  expect_false(.ai_agent_files(d, conn)$pointer)
+  expect_false(.ai_conn_agent_files(d, conn)$pointer)
   expect_true(.ai_pointer_write(d, conn))
-  expect_true(.ai_agent_files(d, conn)$pointer)
+  expect_true(.ai_conn_agent_files(d, conn)$pointer)
   expect_false(.ai_pointer_write(d, conn))
   expect_match(readLines(file.path(d, ".github", "copilot-instructions.md")), "ai/AGENTS.md")
 })

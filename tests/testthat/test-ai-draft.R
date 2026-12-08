@@ -196,8 +196,9 @@ test_that("the drafts checked: tflspec's list (reports, next_steps, assumptions)
   n <- .ai_counts(.ai_requests(path), co)
   expect_identical(n$drafts, 2L)
   expect_null(n$answers)
-  # (the reports': ok 1, no answer 2, error 2)
-  expect_identical(unname(n$status), c(1L, 0L, 2L, 2L))
+  # (the reports', each once by the rule screen 3's rows use (.ai_report_rows()):
+  # tfl_check_spec()'s level over the collect's ok -- warning 1, no answer 2, error 2)
+  expect_identical(unname(n$status), c(0L, 1L, 2L, 2L))
 })
 
 test_that("what a draft leaves to confirm: listed by .ai_confirm(), the drafts' and the study's", {
@@ -233,9 +234,9 @@ test_that("the tab is there unless turned off", {
   local_home()
   old <- options(tflplanner.ai_drafts = NULL)
   on.exit(options(old), add = TRUE)
-  expect_true(grepl("ai-requests", as.character(app_ui("en")), fixed = TRUE))
+  expect_true(grepl("ai-req_table", as.character(app_ui("en")), fixed = TRUE))
   options(tflplanner.ai_drafts = FALSE)
-  expect_false(grepl("ai-requests", as.character(app_ui("en")), fixed = TRUE))
+  expect_false(grepl("ai-req_table", as.character(app_ui("en")), fixed = TRUE))
 })
 
 test_that("steps 2 to 4: the list and its drafts, Check, the levels and what is to confirm, the copy", {
@@ -253,7 +254,7 @@ test_that("steps 2 to 4: the list and its drafts, Check, the levels and what is 
     # the request's text, as the copy and View give it
     expect_identical(ai$text("ae-1"), .ai_request_text(path, "ae-1"))
     # before a check: what Check does
-    expect_match(output$`ai-result_all`$html, "Check reads the agent's SPEC drafts", fixed = TRUE)
+    expect_match(output$`ai-result_all`$html, "Check reads the AI's SPEC drafts", fixed = TRUE)
     # the agent writes the drafts (ae-1's, one of them with a place to confirm)
     ai_drafts_of(path, "ae-1")
     ai_draft_confirm(path, "T-14-3-1")
@@ -772,10 +773,11 @@ test_that("step 1's labels: the language of the AI's questions and notes; no cha
   on.exit(options(old), add = TRUE)
   ui <- as.character(app_ui("en"))
   expect_match(ui, "Language of the AI's questions and notes (language)", fixed = TRUE)
-  expect_match(ui, "1 Write the prompt", fixed = TRUE)
-  expect_match(ui, "2 The agent writes the SPEC", fixed = TRUE)
-  expect_match(ui, "3 Check the SPEC", fixed = TRUE)
-  expect_match(ui, "4 Copy into the study", fixed = TRUE)
+  expect_match(ui, "0 AI settings", fixed = TRUE)
+  expect_match(ui, "1 Write the requests", fixed = TRUE)
+  expect_match(ui, "2 Ask the AI", fixed = TRUE)
+  expect_match(ui, "3 Check and questions", fixed = TRUE)
+  expect_match(ui, "4 Preview and adopt", fixed = TRUE)
   # (one way: no mode to choose, no chat's size, instructions or limits)
   for (id in c("ai-mode", "ai-size", "ai-instructions_each", "ai-workbook", "ai-max_chars",
                "ai-answer_text", "ai-questions", "ai-expected_outputs", "ai-run_all")) {

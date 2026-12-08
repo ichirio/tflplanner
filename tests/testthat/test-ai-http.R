@@ -353,7 +353,7 @@ test_that("a report the draft check refuses gets its repair text, even with no f
   local_mocked_bindings(.ai_check_drafts = function(...) list(
     reports = data.frame(output_id = "14.2.1", level = "OK"), fix = c(`14.1.1` = "other")))
   local_mocked_bindings(tfl_ai_collect_answers = function(...) list(reports = data.frame(
-    output_id = "14.2.1", request = "F-KM", status = "error")), .package = "tflspec")
+    output_id = "14.2.1", request = "F-KM", status = "error")))
   ck <- .ai_live_check(dir, "14.2.1", "F-KM")
   expect_identical(ck$level, "ERROR")
   expect_match(ck$fix, "refused by the draft check")
@@ -444,8 +444,7 @@ test_that("a request is not sent another request's repair text", {
   local_mocked_bindings(.ai_check_drafts = function(...) list(
     reports = data.frame(output_id = "14.1.1", level = "OK"), fix = character()))
   local_mocked_bindings(tfl_ai_collect_answers = function(...) list(reports = data.frame(
-    output_id = c("14.1.1", "14.1.1"), request = c("General", "T-DM"), status = c("error", "ok"))),
-    .package = "tflspec")
+    output_id = c("14.1.1", "14.1.1"), request = c("General", "T-DM"), status = c("error", "ok"))))
   ck <- .ai_live_check(dir, "14.1.1", "T-DM")
   expect_identical(ck$level, "OK")
   expect_identical(ck$fix, "")
@@ -458,7 +457,7 @@ test_that("a figure request is sent and checked as a figure: its task from tflsp
   writeLines("# Figure instructions", file.path(ai, "instructions-figure.md"))
   writeLines(c("# F-KM", "- 14.2.1"), file.path(ai, "requests", "F-KM.md"))
   local_mocked_bindings(tfl_ai_requests = function(...) data.frame(
-    request = c("T-DM", "F-KM"), type = c("table", "figure")), .package = "tflspec")
+    request = c("T-DM", "F-KM"), type = c("table", "figure")))
   expect_identical(.ai_request_kind(ai, "F-KM"), "figure")
   expect_match(.ai_kit_system(d, .ai_request_kind(ai, "F-KM"))[[2L]]$text, "Figure instructions")
   expect_identical(.ai_request_kind(ai, "T-DM"), "table")
@@ -472,7 +471,7 @@ test_that("a figure request is sent and checked as a figure: its task from tflsp
     reports = data.frame(output_id = "14.2.1", level = "OK"), fix = character()))
   local_mocked_bindings(tfl_ai_collect_answers = function(...) list(reports = data.frame(
     output_id = c("14.2.1", "14.2.1"), request = c("General", "F-KM"), type = c("table", "figure"),
-    status = c("error", "ok"))), .package = "tflspec")
+    status = c("error", "ok"))))
   ck <- .ai_live_check(d, "14.2.1", "F-KM")
   expect_identical(ck$level, "OK")
   expect_false(grepl("km", ck$fix))
@@ -487,7 +486,7 @@ test_that("a request's repair text is sent once, not once a report", {
   local_mocked_bindings(.ai_check_drafts = function(...) list(
     reports = data.frame(output_id = c("14.1.1", "14.1.2"), level = "OK"), fix = character()))
   local_mocked_bindings(tfl_ai_collect_answers = function(...) list(reports = data.frame(
-    output_id = c("14.1.1", "14.1.2"), request = "G", status = "error")), .package = "tflspec")
+    output_id = c("14.1.1", "14.1.2"), request = "G", status = "error")))
   ck <- .ai_live_check(dir, c("14.1.1", "14.1.2"), "G")
   expect_identical(ck$level, "ERROR")
   expect_identical(lengths(regmatches(ck$fix, gregexpr("REPAIR-OF-G", ck$fix))), 1L)

@@ -56,7 +56,7 @@
     } else if (ext %in% c("md", "txt", "xml", "csv", "yml", "yaml", "json", "html")) {
       out$text <- c(out$text, .ai_file_block(ai, rel))
     } else {
-      t <- tryCatch(tflspec::tfl_ai_doc_text(p), error = function(e) NULL)
+      t <- tryCatch(tfl_ai_doc_text(p), error = function(e) NULL)
       if (is.null(t) || !nzchar(t)) {
         out$skipped <- c(out$skipped, rel)
         next
@@ -73,7 +73,7 @@
 # as), then any other kind whose instructions file (instructions-<kind>.md)
 # the request names; table when neither says
 .ai_request_kind <- function(ai, request) {
-  rq <- tryCatch(tflspec::tfl_ai_requests(dirname(ai)), error = function(e) NULL)
+  rq <- tryCatch(tfl_ai_requests(dirname(ai)), error = function(e) NULL)
   task <- if (is.data.frame(rq) && !is.null(rq$type)) rq$type[match(request, rq$request)] else NA_character_
   txt <- .ai_kit_read(file.path(ai, "requests", paste0(request, ".md")))
   k <- c("table", "figure", "listing")
@@ -214,7 +214,7 @@
   # refuses gets its repair text, whatever tfl_check_spec() says -- this
   # request's rows only: another request that lists the same report (a
   # general one) has its own repair text, about its own reports
-  col <- tryCatch(suppressMessages(suppressWarnings(tflspec::tfl_ai_collect_answers(dir))), error = function(e) NULL)
+  col <- tryCatch(suppressMessages(suppressWarnings(tfl_ai_collect_answers(dir))), error = function(e) NULL)
   cr <- col$reports
   if (is.data.frame(cr)) {
     mine <- if (any(cr$request %in% request)) cr$request %in% request else rep(TRUE, nrow(cr))

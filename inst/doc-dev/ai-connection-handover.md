@@ -177,12 +177,12 @@ the browser. Replace the person store per user when there are several users
 - Vertex AI, Foundry, Claude Platform on AWS, "Other": listed, not sent ("built for Anthropic
   API and Amazon Bedrock only").
 - `ai/docs`: PDFs go as document blocks; Word / Excel need `officer` / `readxl` for
-  `tflspec::tfl_ai_doc_text()`, otherwise skipped (logged "not sent (no text)").
+  `tfl_ai_doc_text()`, otherwise skipped (logged "not sent (no text)").
 - Retries: 4 at most per request, only for "busy / failing" answers (no connection, 408,
   429, 5xx, `overloaded_error`, Bedrock's `ThrottlingException`, `ServiceUnavailableException`,
   `ModelNotReadyException`); the wait is the service's `retry-after` (at most 120 s), else
   5, 10, 20, 40 s. A 4xx the service refuses (bad request, auth) is not retried.
-- The API preamble lives in tflplanner (`inst/ai/api_preamble.md`), not in tflspec's kit.
+- The API preamble lives in tflplanner (`inst/ai/api_preamble.md`), next to the AI kit (both in tflplanner since #1006).
 - The check in a child R costs about 30 s a check over the session's (R and the packages
   start each time): 80-90 s against 45-55 s with build on the dummy study. A long-lived
   worker would remove it.
@@ -284,7 +284,7 @@ Per request: tokens, USD, seconds and the check's result are in the ledger (phas
 ### Open spec questions (not decided here)
 
 1. Should the API preamble (reply format, `<file path=...>` blocks, `<questions>`) move into
-   tflspec's AI kit, so the CLI path and the app send the same text?
+   the AI kit (`inst/ai`), so the CLI path and the app send the same text?
 2. Build before the check: now "any review depth >= 1 builds". Should it follow each
    type's depth (Figure / Table / Listing) instead?
 3. Cost: no cap on the screen (owner's decision); the developer option

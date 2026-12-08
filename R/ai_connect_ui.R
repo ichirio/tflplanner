@@ -195,7 +195,7 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
   conn <- shiny::reactive(.ai_conn_get(chosen(), conns()))
   group <- shiny::reactive(if (is.null(conn())) "agent" else .ai_kind_group(conn()$kind))
   kind_label <- function(kind) {
-    k <- .ai_kinds()
+    k <- .ai_conn_kinds()
     t(k$label[match(kind, k$id)])
   }
   group_label <- function(g) if (identical(g, "api")) "API" else t("agent")
@@ -357,7 +357,7 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
     form_ver(form_ver() + 1L)
   })
   kind_choices <- function() {
-    k <- .ai_kinds()
+    k <- .ai_conn_kinds()
     lab <- function(i) paste0(t(k$label[i]), if (k$tested[i]) paste0("  \u2014 ", t("supported")) else
       paste0("  \u2014 ", t("not tested")))
     api <- which(k$group == "api")
@@ -381,7 +381,7 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
     fl <- .ai_kind_fields(kind)
     fld <- function(on, tag) .ai_part(on, tag)
     inline <- function(...) shiny::div(class = "d-flex flex-wrap gap-2 align-items-end", ...)
-    tested <- .ai_kinds()$tested[match(kind, .ai_kinds()$id)]
+    tested <- .ai_conn_kinds()$tested[match(kind, .ai_conn_kinds()$id)]
     auths <- .ai_kind_auths(kind)
     if (grey && !api) auths <- "api_key"
     key_found <- if (api && identical(d$auth, "api_key")) isTRUE(stores$secret$has(.ai_key_ref(d)))
@@ -538,7 +538,7 @@ ai_connect_server <- function(input, output, session, path, requests, collected,
       result(list(ok = FALSE, text = t("Open a study: the files are looked for in its folder.")))
       return()
     }
-    f <- .ai_agent_files(p, d)
+    f <- .ai_conn_agent_files(p, d)
     ok <- f$kit && f$pointer
     d$last_test <- list(ok = ok, when = format(Sys.time(), "%m-%d %H:%M"))
     save_draft(d)

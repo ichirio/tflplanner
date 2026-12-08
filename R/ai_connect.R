@@ -16,7 +16,7 @@
 
 # The kinds: id, group (api / agent), the label (English, tr()), tested
 # (formally supported), and for an API its fields and auth choices
-.ai_kinds <- function() {
+.ai_conn_kinds <- function() {
   data.frame(
     id = c("anthropic", "bedrock", "vertex", "foundry", "aws_platform", "other_api",
            "vscode_copilot", "copilot_app", "claude_app", "codex", "other_agent"),
@@ -30,7 +30,7 @@
 }
 
 .ai_kind_group <- function(kind) {
-  k <- .ai_kinds()
+  k <- .ai_conn_kinds()
   g <- k$group[match(kind, k$id)]
   if (length(g) != 1L || is.na(g)) "agent" else g
 }
@@ -468,7 +468,7 @@
 
 # An agent's files in the study: the kit (ai/AGENTS.md) and the file the
 # agent reads first (a short pointer to the kit)
-.ai_agent_files <- function(dir, conn) {
+.ai_conn_agent_files <- function(dir, conn) {
   f <- conn$instructions %||% .ai_kind_instructions(conn$kind)
   list(kit = file.exists(file.path(dir, "ai", "AGENTS.md")),
        file = f, pointer = identical(f, "ai/AGENTS.md") || file.exists(file.path(dir, f)))
