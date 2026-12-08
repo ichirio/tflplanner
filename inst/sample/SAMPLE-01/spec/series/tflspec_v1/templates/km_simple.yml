@@ -2,7 +2,6 @@
 name: km_simple
 label: KM curves
 extends: [standard_letter, standard_figure_style]
-
 figure: km_curves
 params:
   population:

@@ -134,7 +134,7 @@ test_that("a figure's design taken out of its file, or put back, is taken in", {
   r <- suppressMessages(open_study("SP-2"))
   expect_identical(r$spec$status, "adopted")
   # (read back from its file, the report names its kind's style
-  # (tflspec_v1/standard_figure) and the layers carry the drawing, so the
+  # (standard_letter, standard_figure_style); the layers carry the drawing, so the
   # preset's name is not kept until tflspec#1074 saves `template: {name:
   # tflspec_v1/km_simple, ...}`; the drawing itself is the design's)
   back <- fig_design(r$planner, "F-1")

@@ -18,7 +18,6 @@
 name: tflspec_listing
 label: Listing of records
 extends: small_letter
-
 params:
   population:
     type: string

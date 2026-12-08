@@ -36,7 +36,6 @@
 name: tflspec_shift
 label: Shift from baseline
 extends: [standard_letter, standard_table_style]
-
 params:
   population:
     type: string

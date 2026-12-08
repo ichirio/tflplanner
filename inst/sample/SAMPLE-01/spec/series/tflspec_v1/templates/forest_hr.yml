@@ -2,7 +2,6 @@
 name: forest_hr
 label: Forest plot, hazard ratio by subgroup
 extends: [standard_letter, standard_figure_style]
-
 figure: forest_hr
 params:
   population:

@@ -10,7 +10,6 @@
 name: tflspec_summary
 label: Summary
 extends: [standard_letter, standard_table_style]
-
 params:
   population:
     type: string

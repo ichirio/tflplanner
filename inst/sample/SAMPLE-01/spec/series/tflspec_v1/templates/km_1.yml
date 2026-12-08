@@ -16,7 +16,6 @@
 name: km_1
 label: KM curves
 extends: [standard_letter, standard_figure_style]
-
 params:
   param:
     type: string
