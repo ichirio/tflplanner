@@ -75,3 +75,5 @@
 "Applied in this order: %s. Their steps do not overlap.","この順に適用します: %s。ステップはかぶりません。"
 "%s (layout: %s)","%s（レイアウト: %s）"
 "Report template","帳票テンプレート"
+"Page styles","ページスタイル"
+"Content styles","コンテンツスタイル"

@@ -310,7 +310,7 @@
             .tpl_pick_choices(tp, function(n) {
               d <- .tpl_desc_of(n, ser)
               if (nzchar(d)) paste0(n, " \u2014 ", t(d)) else n
-            }, c(t("Templates"), t("Styles"))),
+            }, c(t("Templates"), t("Page styles"), t("Content styles"))),
             selected = tp$name[1L], multiple = TRUE, width = "100%",
             options = list(searchField = list("label", "value"), plugins = list("remove_button"))),
           shiny::conditionalPanel(

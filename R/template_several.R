@@ -45,13 +45,15 @@
 }
 
 # The new-report dialog's template choices (.tpl_list(styles = TRUE)): the
-# templates, then the style definitions, each a group (`groups` their two
+# templates, the page styles (the page step only) and the content styles
+# (the other styles: content, figure_style), each a group (`groups` their three
 # headings, translated); `label` a name's line.  A group of one is still a
 # group (a list), an empty one left out.
 .tpl_pick_choices <- function(tp, label, groups) {
   one <- function(n) as.list(stats::setNames(n, vapply(n, label, "", USE.NAMES = FALSE)))
   style <- if (is.null(tp$style)) rep(FALSE, nrow(tp)) else tp$style
-  ch <- stats::setNames(list(one(tp$name[!style]), one(tp$name[style])), groups)
+  page <- style & (if (is.null(tp$steps)) is.na(tp$kind) else tp$steps %in% "page")
+  ch <- stats::setNames(list(one(tp$name[!style]), one(tp$name[page]), one(tp$name[style & !page])), groups)
   ch[lengths(ch) > 0L]
 }
 
@@ -82,3 +84,22 @@
 
 # A name as the template card's choice shows it: several "a + b"
 .tpl_name_shown <- function(name) paste(.tpl_name_parts(name), collapse = " + ")
+
+# Whether the study holds its own copy of a series template "<series>/<name>"
+# (a name of no series: TRUE, it is no copy); of several ("<series>/<a>+<b>"),
+# a copy of each
+.tpl_is_copied <- function(dir, name) {
+  if (!is.character(name) || length(name) != 1L || !grepl("^[^/]+/[^/]+$", name)) return(TRUE)
+  !is.null(dir) && all(file.exists(.tpl_copy_files(dir, name)))
+}
+
+# Whether a series template name is a style definition of the study's copy
+# of its series (tflspec's .tpl_is_style_name()); FALSE for a tflspec
+# without it
+.tpl_names_style <- function(name, study_dir) {
+  f <- get0(".tpl_is_style_name", envir = asNamespace("tflspec"), mode = "function")
+  is.function(f) && isTRUE(tryCatch(f(name, study_dir), error = function(e) FALSE))
+}
+
+# the steps a template sets, in the order a report runs them (canon 12-08)
+.tpl_steps <- c("data", "analysis", "content", "page", "figure_style")

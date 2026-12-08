@@ -43,12 +43,13 @@
   x <- tryCatch(tflspec::tfl_templates(), error = function(e) NULL)
   x <- if (is.null(x) || !nrow(x)) data.frame(name = character(), kind = character()) else
     x[, c("name", "kind"), drop = FALSE]
+  x$steps <- rep("", nrow(x))
   # (the series' templates first: "<series>/<template>"; with `styles`, the
   # style definitions after them -- a page style, of no kind, for every one)
   s <- if (is.null(dir)) .tpl_series_templates(styles = styles) else
     .tpl_series_templates(.tpl_copied_lister(dir), dir, styles = styles)
   x$style <- rep(FALSE, nrow(x))
-  x <- rbind(s[, c("name", "kind", "style"), drop = FALSE], x)
+  x <- rbind(s[, c("name", "kind", "style", "steps"), drop = FALSE], x[, c("name", "kind", "style", "steps")])
   x <- x[x$kind %in% kind | is.na(x$kind), , drop = FALSE]
   x <- x[order(x$style), , drop = FALSE]
   rownames(x) <- NULL
@@ -63,7 +64,8 @@
 # with no series.  `dir`: the study whose copies are listed, each read as
 # the study's (its own kind and label; one only in the copy read at all).
 .tpl_series_templates <- function(lister = .tpl_series_lister(), dir = NULL, styles = FALSE) {
-  none <- data.frame(name = character(), kind = character(), label = character(), style = logical())
+  none <- data.frame(name = character(), kind = character(), label = character(), style = logical(),
+                     steps = character())
   s <- if (is.function(lister)) tryCatch(lister(), error = function(e) NULL)
   if (!is.data.frame(s) || !nrow(s)) return(none)
   # (a series found in two folders: the first, as tflspec reads it)
@@ -76,7 +78,7 @@
       h <- .tpl_series_head(nm, fl, dir)
       if (isTRUE(h$style) && !styles) return(NULL)
       data.frame(name = nm, kind = if (isTRUE(h$page_only)) NA_character_ else h$kind, label = h$label,
-                 style = isTRUE(h$style))
+                 style = isTRUE(h$style), steps = paste(h$steps, collapse = ","))
     })
     do.call(rbind, rows)
   })
@@ -84,11 +86,12 @@
   if (is.null(out)) none else out
 }
 
-# A series template's kind, label and whether it is a style definition, as
+# A series template's kind, label, steps and whether it is a style definition, as
 # tflspec reads its definition (`name` "<series>/<t>", `file` its file):
 # its `extends:` chain folded, its kind the one kind its blocks and cards
 # take (tflspec's kinds table, else a table), a style when the definition
-# holds a style's keys only.  Kept by the file's time: the lists ask often.
+# holds a style's keys only; its steps the ones it sets, its parents' too
+# (.tpl_steps).  Kept by the file's time: the lists ask often.
 # A tflspec without the chain reader, or a file it cannot read: the file's
 # own lines (a `figure:` a figure, else a table), no style.  `dir`: the
 # study folder whose copy `file` is (tflspec reads the definition there;
@@ -107,18 +110,18 @@
               label = if (is.character(lab) && length(lab) == 1L && !is.na(lab)) trimws(lab) else "",
               # (a page style: the page and no step else, for a report of any kind)
               page_only = !is.null(y$page) &&
-                all(vapply(c("data", "analysis", "content", "figure_style"), function(k) is.null(y[[k]]), NA)))
+                all(vapply(c("data", "analysis", "content", "figure_style"), function(k) is.null(y[[k]]), NA)),
+              steps = .tpl_steps[!vapply(.tpl_steps, function(k) is.null(y[[k]]), NA)])
   } else {
     top <- readLines(file, n = 80L, warn = FALSE, encoding = "UTF-8")
     lab <- sub("^label:\\s*", "", grep("^label:", top, value = TRUE)[1L])
     h <- list(kind = if (any(grepl("^figure:", top))) "figure" else "table", style = FALSE,
-              label = if (is.na(lab)) "" else trimws(lab), page_only = FALSE)
+              label = if (is.na(lab)) "" else trimws(lab), page_only = FALSE, steps = character())
   }
   assign(key, h, envir = .tpl_head_cache)
   h
 }
 .tpl_head_cache <- new.env(parent = emptyenv())
-
 # a name as a part of an input's id (letters, digits and _)
 .tpl_id_part <- function(x) gsub("[^A-Za-z0-9_]", "_", x)
 
@@ -196,14 +199,6 @@
   }
 }
 
-# Whether the study holds its own copy of a series template "<series>/<name>"
-# (a name of no series: TRUE, it is no copy); of several ("<series>/<a>+<b>"),
-# a copy of each
-.tpl_is_copied <- function(dir, name) {
-  if (!is.character(name) || length(name) != 1L || !grepl("^[^/]+/[^/]+$", name)) return(TRUE)
-  !is.null(dir) && all(file.exists(.tpl_copy_files(dir, name)))
-}
-
 # A parameter marked "key" (tflspec's tier: a default that stays on top of
 # the card); a tflspec with no such tier, or a parameter with no tier: no
 .tpl_is_key <- function(x) identical(x$tier, "key")
@@ -243,14 +238,6 @@
   # converted one)
   if (.tpl_names_style(nm, p$spec$study$dir)) return(NULL)
   list(name = nm, args = .tpl_args_of(o$template))
-}
-
-# Whether a series template name is a style definition of the study's copy
-# of its series (tflspec's .tpl_is_style_name()); FALSE for a tflspec
-# without it
-.tpl_names_style <- function(name, study_dir) {
-  f <- get0(".tpl_is_style_name", envir = asNamespace("tflspec"), mode = "function")
-  is.function(f) && isTRUE(tryCatch(f(name, study_dir), error = function(e) FALSE))
 }
 
 # Whether a report (`o`, as its file says it) is a template report: it names
