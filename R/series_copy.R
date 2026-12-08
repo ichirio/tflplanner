@@ -602,7 +602,7 @@ tfl_copy_templates <- function(study_dir, templates = NULL, as = NULL, dir = NUL
 }
 
 # The templates a copy takes: each one asked for, then the definitions its
-# `extends:` chain names in the same series (PR-3a: a template extends a
+# `extends:` chain names in the same series (every parent of a list) (PR-3a: a template extends a
 # style or another layout of its series folder), each once.  The chain is
 # read in the source (the series' folder); a parent the study has already
 # is left as it is by the copy.
@@ -623,15 +623,29 @@ tfl_copy_templates <- function(study_dir, templates = NULL, as = NULL, dir = NUL
   out
 }
 
-# A definition file's `extends:` (a top-level key, one name of the same
-# series); NULL when it has none.  Read as text: a definition holds tags
-# (!r ...) a plain YAML read does not know.
+# A definition file's `extends:` (a top-level key): the names of the
+# definitions of the same series it extends, in the order written -- one
+# name, or a list of them (canon 12-07: several parents whose steps do not
+# overlap), written `[a, b]` or as a block of `- a` lines; NULL when it has
+# none.  Read as text: a definition holds tags (!r ...) a plain YAML read
+# does not know.
 .copy_extends_of <- function(file) {
-  x <- grep("^extends:", readLines(file, warn = FALSE, encoding = "UTF-8"), value = TRUE)
-  if (!length(x)) return(NULL)
-  v <- trimws(sub("#.*$", "", sub("^extends:", "", x[[1L]])))
-  v <- gsub("^[\"']|[\"']$", "", v)
-  if (grepl(.copy_name_re, v)) v
+  lines <- readLines(file, warn = FALSE, encoding = "UTF-8")
+  at <- grep("^extends:", lines)
+  if (!length(at)) return(NULL)
+  bare <- function(v) gsub("^[\"']|[\"']$", "", trimws(sub("#.*$", "", v)))
+  v <- bare(sub("^extends:", "", lines[[at[[1L]]]]))
+  v <- if (!nzchar(v)) {
+    # (a block list: the `- name` lines below it)
+    rest <- lines[-seq_len(at[[1L]])]
+    end <- which(!grepl("^\\s*(-.*)?(#.*)?$", rest))
+    rest <- rest[seq_len(if (length(end)) end[[1L]] - 1L else length(rest))]
+    bare(sub("^\\s*-", "", grep("^\\s*-", rest, value = TRUE)))
+  } else if (grepl("^\\[.*\\]$", v)) {
+    bare(strsplit(sub("^\\[(.*)\\]$", "\\1", v), ",", fixed = TRUE)[[1L]])
+  } else v
+  v <- v[grepl(.copy_name_re, v)]
+  if (length(v)) v
 }
 
 #' @rdname tfl_copy_templates
