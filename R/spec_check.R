@@ -145,7 +145,7 @@
     r <- tryCatch({
       # the report as the study has it (its data steps too), else the key alone
       y <- if (!is.null(p)) .code_output(p, id)
-      o <- if (!is.null(y)) .code_content(y) else tflspec::tfl_output(id, "figure")
+      o <- if (!is.null(y)) .code_content(y) else tflspec::tfl_output(id, "figure", template = NULL)
       o$figure <- d$figure
       suppressMessages(suppressWarnings(
         tflspec::tfl_content_code(o, study = .content_study(o, y$study))))

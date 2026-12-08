@@ -94,9 +94,11 @@ test_that("what the sheets cannot hold stays in a report the edits do not touch"
                   c("spec/outputs/T-14-1-1.yml", "spec/outputs/T-14-3-1.yml"))
   back <- tflspec::tfl_read_output(file.path(s$path, "spec/outputs/T-14-3-1.yml"))
   expect_identical(back$page$kept_key, "kept")
-  # the programs as before
-  expect_identical(program_code(s$planner, "T-14-3-1"),
-                   program_code(.planner_body(s$planner), "T-14-3-1"))
+  # the programs as the files say them, the study opened again (a planner
+  # with no spec writes from the sheets, which hold no study look since
+  # tflspec#1078: not the same program)
+  o2 <- suppressMessages(open_study("SAMPLE-01", home = home))
+  expect_identical(program_code(s$planner, "T-14-3-1"), program_code(o2$planner, "T-14-3-1"))
 })
 
 test_that("an edit of a report's sheets keeps what only its spec holds (#415)", {
@@ -247,13 +249,17 @@ test_that("a report's items say where each argument comes from (#417)", {
   na <- Filter(function(it) identical(it$fn, "normalize_ard"), y$items)[[1L]]
   expect_identical(na$from, "own")
   expect_true("hierarchy" %in% names(na$arg_from))
-  # no spec, no such report, or edits of the sheets not in it yet: NULL
+  # no spec, or no such report: NULL
   expect_null(.spec_items(.planner_body(p), "T-14-1-1"))
   expect_null(.spec_items(p, "T-99"))
+  # edits of the sheets not in it yet: the items of the spec the bridge
+  # writes of the view (option B, .code_spec()), the same cards
   d <- sheet_rows(p, "tables", "T-14-1-1")
   d$output_id <- NULL
   d$note <- "an edit"
-  expect_null(.spec_items(set_sheet_rows(p, "tables", "T-14-1-1", d), "T-14-1-1"))
+  e <- .spec_items(set_sheet_rows(p, "tables", "T-14-1-1", d), "T-14-1-1")
+  expect_false(is.null(e))
+  expect_identical(vapply(e$items, function(it) it$fn, ""), fns)
 })
 
 test_that("a study with no report keeps its spec a tfl_study_spec (#413)", {
@@ -261,7 +267,7 @@ test_that("a study with no report keeps its spec a tfl_study_spec (#413)", {
   old <- options(tflplanner.home = home)
   on.exit(options(old), add = TRUE)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
-  s <- suppressMessages(create_study("Z-01", home = home))
+  s <- suppressMessages(new_study("Z-01", home = home))
   expect_identical(nrow(s$planner$outputs), 0L)
   expect_s3_class(s$planner$spec$study, "tfl_study_spec")
   expect_identical(.study_format(s$path), "yaml")
@@ -445,7 +451,7 @@ test_that("the builder's rows and the items' arguments: one way and back (#417)"
   expect_length(.builder_items_from_rows(its, tb, vr, vr), 0L)
 })
 
-test_that("the builder's cells and decimals are plan_cells(); the rounding the study's defaults.yml (#417)", {
+test_that("the builder's cells and decimals are plan_cells(); the rounding the study's options.yml (#417)", {
   skip_on_cran()
   s <- model_sample()
   p <- s$planner
@@ -484,23 +490,98 @@ test_that("the builder's cells and decimals are plan_cells(); the rounding the s
   st4$value <- "stat_fmt"
   q <- builder_write(p, id, st4, was = st)
   expect_identical(cells(q)$value, "stat_fmt")
-  # the rounding: the study's defaults.yml only, every report's
+  # the rounding: the study's spec/options.yml `rounding:` only, every report's
   q <- .spec_set_rounding(p, "r")
-  expect_identical(changed_files(p$spec$text, q$spec$text), "spec/defaults.yml")
+  expect_identical(changed_files(p$spec$text, q$spec$text), "spec/options.yml")
   expect_identical(unname(q$study[["rounding"]]), "r")
+  expect_identical(.forced_rounding(q), "r")
   expect_false(is.null(.spec_items(q, id)))
-  # (said once, in study_setup.R's part 2, which every program sources; no
-  # report's program, and not report_setup.R again)
+  # (said once, in study_setup.R's common section, which every program
+  # sources; no report's program)
   expect_true(any(grepl("rtfreporter.rounding = \"r\"",
                         study_setup_code(list(), study = .study_rounding_source(q)),
                         fixed = TRUE)))
   expect_false(any(grepl("rounding = \"r\"", program_code(q, "T-14-3-1"), fixed = TRUE)))
-  expect_identical(.spec_set_rounding(q, "sas")$spec$text, p$spec$text)
-  # the card's write of it: the same
-  pd <- .builder_args(builder_items(p, id), "plan_digits")
-  q <- .builder_item_write(p, id, "plan_digits", utils::modifyList(pd, list(rounding = "r")))
-  expect_identical(changed_files(p$spec$text, q$spec$text), "spec/defaults.yml")
-  expect_match(as.character(.rounding_field("n", "sas")), "Applies to every report", fixed = TRUE)
+  # back to sas: the files as they were (the sample's options.yml as the writer writes it)
+  q2 <- .spec_set_rounding(q, "sas")
+  expect_identical(.forced_rounding(q2), "sas")
+  expect_identical(q2$spec$text, p$spec$text)
+  # the card's write of a rounding: no change of the study's (the card has
+  # no shortcut to options.yml), nor of the report's (the sample's reports
+  # have no plan_digits() card of the study's now: its only argument was
+  # the rounding)
+  expect_null(.builder_args(builder_items(p, id), "plan_digits"))
+  q <- .builder_item_write(p, id, "plan_digits", list(continuous = list(mean = 1L), rounding = "r"))
+  expect_identical(changed_files(p$spec$text, q$spec$text), rel)
+  expect_identical(.builder_args(builder_items(q, id), "plan_digits"), list(continuous = list(mean = 1L)))
+  expect_identical(.forced_rounding(q), "sas")
+  expect_match(as.character(.rounding_field("n", "sas")), "Study standard (forced)", fixed = TRUE)
+})
+
+test_that(".spec_set_rounding() writes options.yml `rounding:`, never defaults.yml, study.yml or a content card (canon 12-01)", {
+  skip_on_cran()
+  s <- model_sample()
+  p <- s$planner
+  dflt <- "spec/defaults.yml"
+  opt <- "spec/options.yml"
+  q <- .spec_set_rounding(p, "r")
+  expect_identical(changed_files(p$spec$text, q$spec$text), opt)
+  expect_identical(yaml::yaml.load(paste(q$spec$text[[opt]], collapse = "\n"))$rounding, "r")
+  expect_identical(sum(q$spec$text[[opt]] == "rounding: r"), 1L)
+  # defaults.yml as it was: no force: block, none written
+  expect_identical(q$spec$text[[dflt]], p$spec$text[[dflt]])
+  y <- yaml::yaml.load(paste(q$spec$text[[dflt]], collapse = "\n"))
+  expect_null(y$force)
+  # no plan_digits(rounding) card in the study's content; study.yml as it was
+  rd <- vapply(y$content, function(it) !is.null(it$plan_digits$rounding), NA)
+  expect_false(any(rd))
+  expect_identical(q$spec$text[["study.yml"]], p$spec$text[["study.yml"]])
+  expect_null(yaml::yaml.load(paste(q$spec$text[["study.yml"]], collapse = "\n"))$settings$rounding)
+  # the other blocks of defaults.yml kept (codelists:, adam_meta: ...), no force:
+  top <- function(x) sub(":.*$", "", grep("^[A-Za-z_]+:", x, value = TRUE))
+  expect_identical(sort(top(q$spec$text[[dflt]])), sort(top(p$spec$text[[dflt]])))
+  expect_false("force" %in% top(q$spec$text[[dflt]]))
+  # none: no options.yml; the reports' setups write no options() then
+  n <- .spec_set_rounding(q, NA)
+  expect_false(opt %in% names(n$spec$text))
+  expect_identical(n$spec$text[[dflt]], p$spec$text[[dflt]])
+  expect_identical(.forced_rounding(n), NA_character_)
+  expect_null(n$spec$study$options$rounding)
+  expect_false(any(grepl("rtfreporter.rounding", study_setup_code(list(), study = .study_rounding_source(n)),
+                         fixed = TRUE)))
+  # only sas or r
+  expect_error(.spec_set_rounding(p, "iec60559"), "\"sas\" or \"r\"")
+  # saved and opened again: the rounding read back, study.yml without it
+  home <- getOption("tflplanner.home")
+  s$planner <- q
+  s2 <- suppressMessages(save_study(s, home = home))
+  expect_identical(tflspec::tfl_read_study_spec(s2$path)$options$rounding, "r")
+  expect_null(yaml::read_yaml(file.path(s2$path, "study.yml"))$settings$rounding)
+  s3 <- suppressMessages(open_study("SAMPLE-01", home = home))
+  expect_identical(.forced_rounding(s3$planner), "r")
+  expect_identical(unname(s3$planner$study[["rounding"]]), "r")
+})
+
+test_that("the study sheet's rounding key (the view) goes to options.yml `rounding:` through the bridge", {
+  skip_on_cran()
+  s <- model_sample()
+  home <- getOption("tflplanner.home")
+  s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  m0 <- spec_md5(s$path)
+  s$planner$study[["rounding"]] <- "r"
+  s <- suppressMessages(save_study(s, home = home))
+  expect_identical(changed_files(m0, spec_md5(s$path)), "spec/options.yml")
+  expect_identical(tflspec::tfl_read_study_spec(s$path)$options$rounding, "r")
+  d <- readLines(file.path(s$path, "spec", "options.yml"), encoding = "UTF-8")
+  expect_identical(sum(d == "rounding: r"), 1L)
+  expect_false(any(grepl("rounding: sas", d, fixed = TRUE)))
+  expect_identical(.forced_rounding(s$planner), "r")
+  # blank: no rounding left
+  s$planner$study[["rounding"]] <- NA_character_
+  s <- suppressMessages(save_study(s, home = home))
+  expect_null(tflspec::tfl_read_study_spec(s$path)$options$rounding)
+  f <- file.path(s$path, "spec", "options.yml")
+  expect_false(file.exists(f) && any(grepl("^rounding:", readLines(f))))
 })
 
 test_that("the builder's header, order and pages are plan_col_header(), plan_sort(), plan_paginate_group() (#417)", {
@@ -528,7 +609,7 @@ test_that("the builder's header, order and pages are plan_col_header(), plan_sor
   expect_false(is.null(.spec_items(q, id)))
   # whose {n}: plan_col_header(values = )
   st2 <- st
-  st2$header_n <- "page"
+  st2$col_header_values <- "page"
   q <- builder_write(p, id, st2, was = st)
   expect_identical(arg(q, "plan_col_header")$values, list(n = "page"))
   # the order of each level: plan_sort(keys = )
@@ -610,7 +691,7 @@ test_that("a save merges what another session saved since; nothing saved since, 
   expect_true(any(grepl("overall: Any event", readLines(file.path(a4$path, "spec/outputs/T-14-3-1.yml")), fixed = TRUE)))
 })
 
-test_that("the rounding on plan_digits()' card: the study's defaults.yml, back and forth, no error (#417)", {
+test_that("the rounding: locked on plan_digits()' card, chosen on the Study tab into options.yml rounding:, back and forth (#417, canon 1.33)", {
   skip_on_cran()
   s <- model_sample()
   ard <- cards::ard_stack(cards::ADSL, .by = TRT01A, cards::ard_continuous(variables = AGE),
@@ -620,7 +701,11 @@ test_that("the rounding on plan_digits()' card: the study's defaults.yml, back a
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   saveRDS(ard_meta(ard, data), f)
   saveRDS(data, sub("[.]rds$", "_data.rds", f))
-  rel <- file.path(s$path, "spec", "defaults.yml")
+  # (the report's own plan_digits() card: the sample's study has none now)
+  s$planner <- .builder_item_write(s$planner, "T-14-1-1", "plan_digits",
+                                   list(continuous = list(mean = 1L, sd = 2L)))
+  s <- suppressMessages(save_study(s, home = getOption("tflplanner.home")))
+  rel <- file.path(s$path, "spec", "options.yml")
   d0 <- readLines(rel)
   shiny::testServer(server_for("SAMPLE-01"), {
     rv <- session$userData$rv
@@ -628,18 +713,24 @@ test_that("the rounding on plan_digits()' card: the study's defaults.yml, back a
     session$setInputs(target = "T-14-1-1", nav = "make", step = "content",
                       content_nav = "content", table_nav = "builder")
     session$elapse(1000)
-    expect_true(grepl("_card_plan_digits__rounding", output$builder_form$html, fixed = TRUE))
-    id <- paste0("b", bf$n, "_card_plan_digits__rounding")
+    h <- output$builder_form$html
+    # the card shows the forced rounding, locked: no input of it
+    fid <- paste0("b", bf$n, "_card_plan_digits__rounding")
+    expect_true(grepl(sprintf('data-field="%s"', fid), h, fixed = TRUE))
+    expect_false(grepl(sprintf('id="%s"', fid), h, fixed = TRUE))
+    expect_true(grepl("rp-field-locked", h, fixed = TRUE))
+    expect_true(grepl('data-from="force"', h, fixed = TRUE))
+    # chosen on the Study tab: the study's rounding (options.yml)
     for (v in c("r", "sas", "r")) {
-      a <- list()
-      a[[id]] <- v
-      do.call(session$setInputs, a)
+      session$setInputs(rounding = v)
       session$elapse(3000)
+      expect_identical(.forced_rounding(rv$p), v)
       expect_identical(unname(rv$p$study[["rounding"]]), v)
     }
     session$setInputs(save = 1)
-    expect_identical(setdiff(readLines(rel), d0), "      rounding: r")
+    expect_identical(setdiff(readLines(rel), d0), "rounding: r")
     expect_identical(length(readLines(rel)), length(d0))
+    expect_identical(tflspec::tfl_read_study_spec(s$path)$options$rounding, "r")
   })
 })
 
@@ -686,7 +777,8 @@ test_that("the treatment variable is study.yml's settings: treatment: (#444)", {
   expect_identical(changed_files(m0, spec_md5(s$path)), "study.yml")
   y <- yaml::read_yaml(file.path(s$path, "study.yml"))
   expect_identical(y$settings$treatment, "TRT01P")
-  expect_identical(y$settings$rounding, "sas")
+  # (the rounding is not study.yml's: options.yml rounding:)
+  expect_null(y$settings$rounding)
   expect_null(y$treatment)
   # tflspec reads it (a template's by / group)
   expect_identical(tflspec::tfl_read_study_spec(s$path)$study$settings$treatment, "TRT01P")
@@ -726,7 +818,7 @@ sd_missing_into <- function(root, text) {
   writeLines(append(x, paste0("  sd_missing: ", text), after = end), f, useBytes = TRUE)
 }
 
-test_that("settings: sd_missing survives open, an unchanged save and a change of rounding", {
+test_that("settings: sd_missing survives open, an unchanged save, a rewrite of study.yml and a change of rounding", {
   skip_on_cran()
   for (case in list(list(v = "NA", y = "\"NA\""), list(v = "", y = "''"),
                     list(v = "-", y = "\"-\""))) {
@@ -740,13 +832,16 @@ test_that("settings: sd_missing survives open, an unchanged save and a change of
     m0 <- spec_md5(s$path)
     s <- suppressMessages(save_study(s, home = home))
     expect_identical(changed_files(m0, spec_md5(s$path)), character())
-    # a change that rewrites study.yml: the value stays
+    # a change that rewrites study.yml (the treatment variable), and of the
+    # rounding (options.yml rounding:): the value stays
+    s$planner$study[["treatment"]] <- "TRT01P"
     s$planner$study[["rounding"]] <- "r"
     s <- suppressMessages(save_study(s, home = home))
-    expect_true("study.yml" %in% changed_files(m0, spec_md5(s$path)))
+    expect_true(all(c("study.yml", "spec/options.yml") %in% changed_files(m0, spec_md5(s$path))))
     y <- yaml::read_yaml(file.path(s$path, "study.yml"))
     expect_identical(y$settings$sd_missing, case$v)
-    expect_identical(y$settings$rounding, "r")
+    expect_null(y$settings$rounding)
+    expect_identical(tflspec::tfl_read_study_spec(s$path)$options$rounding, "r")
     expect_identical(sum(grepl("^  sd_missing:", readLines(file.path(s$path, "study.yml")))), 1L)
     expect_identical(tflspec::tfl_read_study_spec(s$path)$study$settings$sd_missing, case$v)
     s2 <- suppressMessages(open_study("SAMPLE-01", home = home))
@@ -959,56 +1054,81 @@ test_that("saving the study defaults keeps every block of defaults.yml the write
     ai = c("# The AI kit", "ai:", "  model: fictional"),
     codelists = c("# Code lists", "codelists:", "  SEX: [M, F]"),
     adam_meta = c("# ADaM metadata", "adam_meta:", "  variables: []"))
-  old <- c("content:", "- plan_style: {}", blk$figure_style, blk$options,
-           "page:", "- page_setup: {}", blk$ai, blk$codelists, blk$adam_meta,
+  old <- c("content:", "  defaults:", "    - plan_style: {}", blk$figure_style, blk$options,
+           "page:", "  defaults:", "    footer: {last: !unset}", blk$ai, blk$codelists, blk$adam_meta,
            "# The page sets", "styles:", "  standard: {}")
-  new <- c("content:", "- plan_style: {size: 9}", "page:", "- page_setup: {}",
-           "styles:", "  standard: {}")
-  # every old block back, unchanged, comments included, before styles:, in old order
+  new <- c("styles:", "  standard: {}", "content:", "  defaults:", "    - plan_style: {size: 9}",
+           "page:", "  defaults:", "    footer: {last: !unset}")
+  # every old block back, unchanged, comments included, in old order: before
+  # the page sets and the step blocks (tflspec's tfl_write_study_part() over
+  # the study's own file)
   expect_identical(.keep_study_blocks(new, old),
-                   c(new[1:4], unlist(blk, use.names = FALSE), new[5:6]))
+                   c(unlist(blk, use.names = FALSE), new))
   # a block the new lines have too: the old one, once (a writer's copy of it
-  # -- the bridge's code lists, tfl_write_study_part()'s from the file on
-  # disk -- is older than the spec's text, tflspec#977)
-  new2 <- append(new, c("codelists:", "  SEX: [F]"), after = 4L)
+  # -- the bridge's code lists -- is older than the spec's text, tflspec#977)
+  new2 <- append(new, c("codelists:", "  SEX: [F]"), after = 2L)
   expect_identical(.keep_study_blocks(new2, old),
-                   c(new[1:4], unlist(blk, use.names = FALSE), new[5:6]))
-  # no styles: in the new lines: at the end; a block after the old styles: after the others
+                   c(unlist(blk, use.names = FALSE), new))
+  # no page set or step block in the new lines: at the end; a block after
+  # the old styles: with the others
   old2 <- c(old, "# After", "extra:", "  a: 1")
-  expect_identical(.keep_study_blocks(new[1:4], old2),
-                   c(new[1:4], unlist(blk, use.names = FALSE), "# After", "extra:", "  a: 1"))
-  # the writer's own keys left out (emptied) are not brought back
-  expect_false(any(grepl("^page:", .keep_study_blocks(new[c(1:2, 5:6)], old))))
+  wr <- c("fictional_writer_block:", "  a: 1")
+  expect_identical(.keep_study_blocks(wr, old2),
+                   c(wr, unlist(blk, use.names = FALSE), "# After", "extra:", "  a: 1"))
+  # the writer's own keys left out (emptied) are not brought back ...
+  expect_false(any(grepl("^page:", .keep_study_blocks(new[1:5], old))))
+  # ... but one the read stopped on (the study read has nothing of it) is
+  # kept as the file has it, in its place among the kept blocks
+  expect_identical(.keep_study_blocks(new[1:5], old, keep = "page"),
+                   c(blk$figure_style, blk$options, old[10:12], blk$ai, blk$codelists,
+                     blk$adam_meta, new[1:5]))
   expect_identical(.keep_study_blocks(new, character()), new)
 })
 
-test_that("the study defaults saved in the app keep figure_style:, options: and ai: on disk (#794)", {
+test_that("a save keeps spec/defaults.yml's blocks, figure_style: among them, on disk (#794)", {
   skip_on_cran()
   s <- model_sample()
   home <- getOption("tflplanner.home")
   p <- .spec_ensure(s$planner)
   rel <- file.path("spec", "defaults.yml")
-  extra <- c("# The figures' style", "figure_style:", "  base_size: 10",
-             "# Options", "options:", "  digits: 2",
-             "# The AI kit", "ai:", "  model: fictional")
-  txt <- p$spec$text[[rel]]
-  p$spec$text[[rel]] <- append(txt, extra, after = which(grepl("^styles:", txt))[1L] - 1L)
-  q <- .spec_set_study_part(p, "defaults")
-  out <- q$spec$text[[rel]]
+  # (defaults.yml takes the whole study's codelists, adam_meta, figure_style
+  # and ard_statistics; tflspec writes none of it since PR-3b -- the study's
+  # page and content defaults are its copy of its series -- so nothing of
+  # tflplanner writes the file but the code lists and the ADaM levels)
+  expect_error(.study_part_lines(p$spec$study, "defaults"), "defaults.yml")
+  extra <- c("# The figures' style", "figure_style:", "  base_size: 10")
+  p$spec$text[[rel]] <- c(p$spec$text[[rel]], extra)
+  # an edit of a report, saved
+  d <- sheet_rows(p, "tables", "T-14-1-1")
+  d$output_id <- NULL
+  d$note <- "an edit"
+  s$planner <- set_sheet_rows(p, "tables", "T-14-1-1", d)
+  s <- suppressMessages(save_study(s, home = home))
+  out <- readLines(file.path(s$path, rel), encoding = "UTF-8", warn = FALSE)
   at <- which(out == extra[1L])
   expect_length(at, 1L)
   expect_identical(out[at + seq_along(extra) - 1L], extra)
-  expect_true(at < which(grepl("^styles:", out))[1L])
-  f <- tempfile(fileext = ".yml")
-  on.exit(unlink(f), add = TRUE)
-  writeLines(out, f)
-  expect_true(all(c("codelists", "adam_meta") %in% names(yaml::read_yaml(f))))
-  s$planner <- q
-  s <- suppressMessages(save_study(s, home = home))
-  y <- yaml::read_yaml(file.path(s$path, "spec", "defaults.yml"))
+  y <- yaml::read_yaml(file.path(s$path, rel))
   expect_identical(y$figure_style, list(base_size = 10L))
-  expect_identical(y$options, list(digits = 2L))
-  expect_identical(y$ai, list(model = "fictional"))
   expect_false(is.null(y$codelists))
   expect_false(is.null(y$adam_meta))
+})
+
+test_that(".planner_series() stops naming the series when a study copies several, and says how to copy one", {
+  d <- tempfile("two-series-")
+  dir.create(d)
+  on.exit(unlink(d, recursive = TRUE), add = TRUE)
+  for (s in c("acme_v1", "tflspec_v1")) {
+    dir.create(file.path(.series_copy_root(d), s), recursive = TRUE)
+    writeLines(paste0("name: ", s), file.path(.series_copy_root(d), s, "series.yml"))
+  }
+  p <- list(spec = list(study = list(dir = d)))
+  expect_error(.planner_series(p), "several series \\(acme_v1, tflspec_v1\\).*one series for now")
+  e <- tempfile("no-series-")
+  dir.create(e)
+  on.exit(unlink(e, recursive = TRUE), add = TRUE)
+  old <- options(tflplanner.series = NULL)
+  on.exit(options(old), add = TRUE)
+  expect_error(.planner_series(list(spec = NULL), dir = e), "tfl_copy_templates\\(")
+  expect_error(.planner_series(list(spec = NULL)), "create_study\\(series = \\)")
 })

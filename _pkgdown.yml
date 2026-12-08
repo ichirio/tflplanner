@@ -79,6 +79,8 @@ reference:
       - study_setup_code
       - study_files
       - study_status
+      - tfl_copy_templates
+      - tfl_series_values_set
   - title: The ARD definition and the study ARD
     contents:
       - study_ard_conditions
@@ -88,7 +90,7 @@ reference:
       - set_analysis_data
       - import_analysis_data
       - set_report_population
-      - ard_setup_code
+      - ard_program_code
       - study_helpers_code
       - run_ard
       - ard_view
@@ -119,8 +121,6 @@ reference:
       - output_ids
       - read_codelist
       - import_codelist
-      - page_patterns
-      - add_page_pattern
       - check_planner
       - report_info
       - lf_rows
@@ -160,7 +160,6 @@ reference:
   - title: Programs and runs
     contents:
       - program_code
-      - report_setup_code
       - autoexec_code
       - batch_code
       - run_study
@@ -168,3 +167,49 @@ reference:
       - batch_data_plan
       - compare_batches
       - batch_sets
+  - title: AI kit
+    desc: >
+      The AI kit: the functions that prepare a study's files for an AI agent,
+      read and check its answers, and adopt its drafts, and the manual it works from.
+    contents:
+      - tfl_adam_metadata
+      - tfl_ai_adam_summary
+      - tfl_ai_adopt
+      - tfl_ai_adopted_diff
+      - tfl_ai_assumptions
+      - tfl_ai_batches
+      - tfl_ai_check
+      - tfl_ai_collect_answers
+      - tfl_ai_compare
+      - tfl_ai_confirm
+      - tfl_ai_context
+      - tfl_ai_decisions_read
+      - tfl_ai_decisions_write
+      - tfl_ai_diff
+      - tfl_ai_doc_text
+      - tfl_ai_migrate
+      - tfl_ai_outputs
+      - tfl_ai_parse
+      - tfl_ai_prepare
+      - tfl_ai_prepare_settings
+      - tfl_ai_prompt
+      - tfl_ai_read_shell
+      - tfl_ai_reference_build
+      - tfl_ai_refresh_agents
+      - tfl_ai_repair_prompt
+      - tfl_ai_requests
+      - tfl_ai_review
+      - tfl_ai_run
+      - tfl_ai_sample_study
+      - tfl_ai_schema
+      - tfl_ai_study_init
+      - tfl_ai_style_adopt
+      - tfl_ai_style_diff
+      - tfl_ai_style_prompt
+      - tfl_ai_style_read
+      - tfl_ai_tasks
+      - tfl_ai_unpack
+      - tfl_ai_write_requests
+      - tfl_rtf_style_scan
+      - tfl_rtf_style_tables
+      - tflplanner_ai_manual

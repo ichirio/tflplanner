@@ -31,7 +31,7 @@ bs_planner <- function(ids = c("DM", "VS")) {
 # a study with the one dataset the reports of bs_planner() read
 rif_study <- function(id, env = parent.frame(), data = NULL) {
   bs_home(env)
-  s <- create_study(id, planner = bs_planner())
+  s <- new_study(id, planner = bs_planner())
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   open_study(id)
 }
@@ -91,7 +91,7 @@ test_that("an official run refuses a data path outside the study, and makes no f
   saveRDS(cards::ADSL, file.path(out, "adsl.rds"))
   p <- bs_planner()
   p$ard$datasets$path <- paste0(normalizePath(out, "/"), "/adsl.rds")
-  s <- create_study("RIF3", planner = p)
+  s <- new_study("RIF3", planner = p)
   o <- open_study("RIF3")
   b <- run_batch(o, "ard")
   expect_false(b$ok)
@@ -107,7 +107,7 @@ test_that("an official run refuses a data path outside the study, and makes no f
 
 test_that("list_batches lists real batch folders: not .lock, _2 is no set, kind is said", {
   bs_home()
-  s <- create_study("RIF4", planner = bs_planner())
+  s <- new_study("RIF4", planner = bs_planner())
   d <- file.path(s$path, "runs")
   mk <- function(name, txt = character()) {
     dir.create(file.path(d, name), recursive = TRUE)
@@ -135,7 +135,7 @@ test_that("list_batches lists real batch folders: not .lock, _2 is no set, kind 
 
 test_that("the generated study setup reads the data folders through the data root", {
   bs_home()
-  s <- create_study("RIF5")
+  s <- new_study("RIF5")
   txt <- readLines(file.path(s$path, "programs", "study_setup.R"), encoding = "UTF-8")
   root <- grep("^[.]tfl_data_root <- ", txt)
   adam <- grep("^path_adam +<- ", txt)
@@ -172,7 +172,7 @@ test_that("a batch folder holds the study key source files and runs again on its
   # a fictional function file, named by the study key `source`
   p$ard$study <- rbind(p$ard$study, data.frame(
     key = "source", value = "programs/ard/functions/ard_mine.R"))
-  s <- create_study("RIF792", planner = p)
+  s <- new_study("RIF792", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   fdir <- file.path(s$path, "programs", "ard", "functions")
   dir.create(fdir, recursive = TRUE, showWarnings = FALSE)

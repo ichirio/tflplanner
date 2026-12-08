@@ -21,14 +21,18 @@ own_levels <- function(p, id, args = list(SEX = c("Male", "Female"))) {
 test_that("the cards are the plan's items, in its order", {
   skip_on_cran()
   p <- sample_planner()
-  sp <- .spec_object_last(p, table_sheets(), .study_keys$table)
+  # (the plan: the report's file over its template's chain -- the study's
+  # copy of its series, standard_table's cards -- as tflspec reads it from
+  # the sample's files; the sheets hold the reports' rows only, no study
+  # cards, tflspec#1078, so their bridge says only a report's own)
+  dir <- system.file("sample", "SAMPLE-01", package = "tflplanner")
+  study <- tflspec::tfl_read_study_spec(dir)
   for (id in c("T-14-1-1", "T-14-3-1")) {
     items <- builder_items(p, id)
-    # (the bridge given the ARD's definition, as the builder gives it: no
-    # plan_levels() the ARD already says, #358)
-    plan <- .tflspec_fn(".plan_content_from_sheets")(sp, id, ard_spec = .ard_spec(p$ard))
+    o <- tflspec::tfl_read_output(file.path(dir, "spec", "outputs", paste0(id, ".yml")))
+    plan <- fns_of(tflspec::tfl_resolve_output(o, study)$content)
     # (the ARD's normalization first, then the plan's)
-    expect_identical(fns_of(items)[-1L], fns_of(plan), info = id)
+    expect_identical(fns_of(items), c("normalize_ard", plan[plan != "normalize_ard"]), info = id)
     expect_identical(fns_of(items)[1:2], c("normalize_ard", "table_plan"))
     h <- html(.table_cards(items))
     shown <- sub('data-fn="([^"]+)"', "\\1", regmatches(h, gregexpr('data-fn="[^"]+"', h))[[1L]])
@@ -285,7 +289,8 @@ test_that("a required card says Required; the arrow is the open state's; the sel
 
 test_that("the decimals' card: its heading, where they go, and plan_cells' lines lit with it", {
   skip_on_cran()
-  p <- sample_planner()
+  # (the report's own card: the sample's study standard has no plan_digits())
+  p <- .builder_item_write(sample_planner(), "T-14-1-1", "plan_digits", list(continuous = list(mean = 1L)))
   items <- builder_items(p, "T-14-1-1")
   h <- html(.table_cards(items[match("plan_digits", fns_of(items))]))
   expect_match(h, "rp-meaning\">Decimals and rounding<", fixed = TRUE)
@@ -397,11 +402,9 @@ test_that("a form of its own reads a check against the item's own value, as the 
   expect_length(r$check, 0L)
 })
 
-test_that("the rounding's choices say SAS, R, IEC 60559; the YAML keeps sas, r, iec60559 (#417)", {
-  h <- html(.rounding_field("n", "sas"))
-  expect_match(h, '<option value="sas" selected>SAS</option>', fixed = TRUE)
-  expect_match(h, '<option value="r">R</option>', fixed = TRUE)
-  expect_match(h, '<option value="iec60559">IEC 60559</option>', fixed = TRUE)
+test_that("the forced rounding says SAS or R; the YAML keeps sas, r (#417, canon 1.33)", {
+  expect_match(html(.rounding_field("n", "sas")), '<option value="sas" selected>SAS</option>', fixed = TRUE)
+  expect_match(html(.rounding_field("n", "r")), '<option value="r" selected>R</option>', fixed = TRUE)
 })
 
 test_that("an ordered field of several values is dragged to reorder (#417)", {

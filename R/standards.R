@@ -38,17 +38,16 @@
     about = tflspec::tfl_builtin_standards()$about,
     settings = .df(
       key = c("language", "rounding", "font", "font_size", "subject_id",
-              "ard_output", "listing_type", "listing_max_rows", "max_levels",
+              "listing_type", "listing_max_rows", "max_levels",
               "review_off", "ai_review_figure", "ai_review_table",
               "ai_review_listing"),
-      value = c("en", "", "", "", "USUBJID", "output/ard/ard.rds",
+      value = c("en", "", "", "", "USUBJID",
                 "multiline", "", "30", "", "3", "2", "1"),
       note = c("the app's language: en or ja",
-               "a new study's rounding: r, sas, or blank (rtfreporter's)",
+               "a new study's rounding, forced on its reports (spec/options.yml rounding:): r, sas, or blank (none)",
                "the reports' font (Courier New, Arial ...); blank: rtfreporter's (Courier)",
                "the reports' font size in points (9, 10 ...); blank: rtfreporter's (9)",
                "the subject key of the ARD definition",
-               "where the study ARD goes (relative to the study folder)",
                "the listing type a new listing starts with",
                "the rows per page a new listing starts with (blank: as many as fit, rtfreporter's)",
                "a key with more levels gets no levels list when filled from the ARD",
@@ -207,7 +206,7 @@
       list(line = "99", left = "{PROGRAM}       Generated on: {DATETIME}")),
     default_cells = default("cells",
       list(template = "{n:.0f} ({p:.1f%})", note = "every categorical cell")),
-    # the company's code lists, copied into a report (where its data is made)
+    # the company's code lists, copied into a study (company -> study -> report)
     codelists = .builtin_codelists(),
     default_layout = default("layout",
       list(blank_where = "between_groups", blank_first = "TRUE",
@@ -244,8 +243,7 @@
     # the study's words in every report's header, set once (the study tab)
     default_tokens = default("tokens",
       list(name = "COMPANY", value = "Company"),
-      list(name = "ANALYSIS_TYPE", value = "Final Analysis"),
-      list(name = "STUDY_ID", value = "{STUDY_ID}")))
+      list(name = "ANALYSIS_TYPE", value = "Final Analysis")))
   s
 }
 
@@ -412,6 +410,12 @@ read_standards <- function(path) {
     # a column added to the standards later may be left out
     for (k in intersect(.std_optional[[s]], setdiff(names(b[[s]]), names(d)))) {
       d[[k]] <- NA_character_
+    }
+    # (a study-row sheet takes the columns of the sheet it seeds: one that
+    # sheet gained later, e.g. default_report's `template`, is left blank in
+    # a workbook written before it)
+    if (startsWith(s, "default_")) {
+      for (k in setdiff(names(b[[s]]), names(d))) d[[k]] <- NA_character_
     }
     miss <- setdiff(names(b[[s]]), names(d))
     if (length(miss)) {
@@ -663,10 +667,13 @@ company_standards <- function(home = tflplanner_home()) {
 #' Add the company's study defaults a study lacks
 #'
 #' For a study made without them (before a new empty study started from the
-#' company standards): each definition sheet with no study-default rows
+#' company standards): each sheet that keeps study rows (the tokens, the
+#' statistics' decimals, the report sheet's file and program) with none
 #' gets the company's (`default_<sheet>`), and the analysis sets and data
 #' catalog get the company's they do not have (by id).  Nothing already
-#' there is changed.
+#' there is changed.  The sheets hold reports only: the company's look
+#' (header, footer, cells, layout ...) and font are no study rows -- a
+#' study's look is its copy of its series.
 #'
 #' @param x A `tflplanner`.
 #' @param study_id The study's id (`{STUDY_ID}` in the defaults).
@@ -691,12 +698,6 @@ add_standard_defaults <- function(x, study_id) {
     x$sheets[[sh]] <- rbind(def[names(mine)], mine)
     added <- c(added, sh)
   }
-  # the font and size, where the study's page row has none
-  f <- .std_font(x, only_missing = TRUE)
-  if (!identical(f, x)) {
-    x <- f
-    added <- c(added, "font")
-  }
   for (sh in c("populations", "datasets")) {
     key <- if (sh == "populations") "population_id" else "dataset"
     new <- std$ard[[sh]]
@@ -710,19 +711,33 @@ add_standard_defaults <- function(x, study_id) {
   x
 }
 
-# The company's font and size (the standards' settings `font`, `font_size`
-# in points) into the study's page row: every report's, written once as
-# options() in report_setup.R.  `only_missing`: where the study has none.
-# `std`: the company standards (company_standards()).
-.std_font <- function(x, only_missing = FALSE, std = company_standards()) {
-  want <- c(font = .std_setting("font", std = std),
-            font_size_half_points = .half_points(.std_setting("font_size", std = std)))
-  for (cn in names(want)) {
-    if (is.na(want[[cn]])) next
-    if (only_missing && !is.na(study_page_value(x, cn))) next
-    x <- set_study_page_value(x, cn, want[[cn]])
+# The sheets a study's view keeps study rows (a blank output_id) on: the
+# study's own tokens (study.yml `tokens:`), the statistics' decimals and
+# the report sheet's file and program settings (.study_report_cols).  The
+# study-wide look is no row (tflspec#1078: the sheets hold reports only; a
+# look is edited in the study's copy of its series), so the company's other
+# default_<sheet> rows, and its font, are not put into a study.
+.study_row_sheets <- c("report", "digits", "tokens")
+.study_report_cols <- c("file", "program", "type", "template", "pattern", "extends")
+
+# The columns of a sheet's grid that the Study defaults target (`target`
+# NA) shows but does not take: every one of a look sheet's, the report
+# sheet's but its settings (.study_report_cols).  None for a report or ALL.
+.study_rows_read_only <- function(sheet, cols, target) {
+  if (!(length(target) == 1L && is.na(target))) return(character())
+  if (!sheet %in% .study_row_sheets) return(cols)
+  if (identical(sheet, "report")) return(setdiff(cols, .study_report_cols))
+  character()
+}
+
+# A company default_<sheet>'s rows as a study's rows of that sheet: none
+# for a look sheet; of the report sheet, its settings only
+.std_study_rows <- function(d, sh) {
+  if (!sh %in% .study_row_sheets) return(d[0L, , drop = FALSE])
+  if (identical(sh, "report")) {
+    d[setdiff(names(d), c("output_id", .study_report_cols))] <- NA_character_
   }
-  x
+  d
 }
 
 # the rows a new study starts with: its study defaults, its ARD definition's
@@ -737,25 +752,19 @@ add_standard_defaults <- function(x, study_id) {
   if (length(su) && !is.na(su)) {
     p$setup <- gsub("{STUDY_ID}", study_id, su, fixed = TRUE)
   }
-  # {STUDY_ID} becomes the study's id -- in the tokens only, when they
-  # give it: the header then says the token, its value set in one place
-  tok <- s$default_tokens
-  as_token <- !is.null(tok) && "STUDY_ID" %in% trimws(tok$name)
+  # ({STUDY_ID} in the sheets stays the token: tflspec gives it the
+  # study's id, canon 12-01)
   for (sh in c(table_sheets(), report_sheets())) {
     d <- s[[paste0("default_", sh)]]
     if (is.null(d) || !nrow(d)) next
-    if (!as_token || sh == "tokens") {
-      d[] <- lapply(d, function(v) gsub("{STUDY_ID}", study_id, v, fixed = TRUE))
-    }
+    d <- .std_study_rows(d, sh)
+    if (!nrow(d)) next
     d$output_id <- NA_character_
     p$sheets[[sh]] <- .normalize_sheet(d, sh)
     if (sh == "report") p <- .old_program_default(p)
   }
-  p <- .std_font(p, std = s)
   p$ard$study$value[p$ard$study$key == "id"] <- .std_setting("subject_id",
                                                              "USUBJID", std = s)
-  p$ard$study$value[p$ard$study$key == "output"] <-
-    .std_setting("ard_output", "output/ard/ard.rds", std = s)
   # the company's note on a set is its label in the new study's sheet
   po <- s$populations
   if (is.null(po$label) && !is.null(po$note)) po$label <- po$note
@@ -764,26 +773,29 @@ add_standard_defaults <- function(x, study_id) {
   p
 }
 
-# A new study's planner (.standard_planner()) with the company standards'
-# code lists in its spec: defaults.yml `codelists:` (.std_codelists_block())
-# and the study's lists as tflspec reads them (study$codelists), put there
-# as [Data] -> ADaM levels puts `adam_meta:` (.adam_levels_apply()).  The
-# planner is given the spec its save would write (.spec_ensure(), after the
-# save's own .meta_tokens(); `meta`: the study's fields and `created`), so
-# the save writes the block with the rest.  `std`: the company standards
-# (company_standards() of the study's home, as .standard_planner() has
-# them).  A company with no code lists: the planner as it is (no
-# `codelists:`).  Only create_study() calls it: an existing study never
-# takes the company's lists.
-.std_codelists_into_spec <- function(p, meta, std = company_standards()) {
-  block <- .std_codelists_block(standard_codelists(std = std))
-  if (!length(block)) return(p)
-  p <- .spec_ensure(.meta_tokens(p, meta), meta)
+# A new study's planner with the company standards' default tokens
+# (COMPANY, ANALYSIS_TYPE ...: the standards' tokens sheet) in its spec:
+# spec/options.yml `tokens:`, the company's words every report may say
+# (canon 12-01).  The tokens sheet keeps them as the study tab's values; a
+# row that says the same is not written to study.yml (.planner_sheets()),
+# so a study's own word is only one the study changed.  `meta`: the
+# study's fields and `created`.  Only create_study() calls it.
+.std_tokens_into_spec <- function(p, meta, std = company_standards()) {
+  d <- std$default_tokens
+  if (is.null(d) || !nrow(d)) return(p)
+  keep <- !is.na(d$name) & nzchar(trimws(d$name)) & !is.na(d$value)
+  if (!any(keep)) return(p)
+  tok <- stats::setNames(as.list(d$value[keep]), trimws(d$name[keep]))
+  p <- .spec_ensure(p, meta)
   sp <- p$spec
-  dflt <- file.path(study_layout()[["spec"]], "defaults.yml")
-  sp$text[[dflt]] <- .set_study_block(sp$text[[dflt]], "codelists", block)
+  sp$study$options$tokens <- tok
+  sp$text[[file.path(study_layout()[["spec"]], "options.yml")]] <- .study_part_lines(sp$study, "options")
   sp$text <- sp$text[sort(names(sp$text), method = "radix")]
-  sp$study$codelists <- .defaults_block_read(block)$codelists
+  # (bridged again with them: study.yml's `tokens:` without the rows that
+  # say the company's words)
+  sp$base <- NULL
   p$spec <- sp
+  p <- .spec_sync(p, meta)
+  attr(p, "changed") <- NULL
   p
 }

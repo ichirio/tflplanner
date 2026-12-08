@@ -226,7 +226,7 @@
       pv <- tryCatch(preview_now(), error = function(e) NULL)
       cur <- shiny::isolate(input[[bid("hdr_n")]])
       now <- if (is.null(cur)) bform$hdr_n else if (nzchar(cur)) cur else NA_character_
-      ch <- header_n_choices(attr(pv$pages, "n_candidates"), keys, now, tr = t)
+      ch <- col_header_values_choices(attr(pv$pages, "n_candidates"), keys, now, tr = t)
       shiny::tagList(
         shiny::radioButtons(bid("hdr_n"), NULL, choiceNames = unname(as.list(names(ch$choices))),
                             choiceValues = unname(as.list(ch$choices)),
@@ -422,7 +422,7 @@
            l <- hdr_now()
            if (is.null(l)) "keep" else header_write(l)
          },
-         header_n = if (!is.null(get("hdr_n"))) {
+         col_header_values = if (!is.null(get("hdr_n"))) {
            v <- get("hdr_n")
            if (nzchar(v)) v else NA_character_
          },
@@ -620,17 +620,21 @@
   })
 
   # The table as it will print.  Made again only when what it is made from
-  # changes -- the report's rows of the table sheets, the study's rounding,
-  # its ARD rows -- so going back to a report, or a change elsewhere in the
-  # definition, does not make it again (it took about half a second).
+  # changes -- the report resolved (a planner with a spec,
+  # .preview_spec_output(), #964), else its rows of the table sheets and the
+  # study's rounding; its ARD rows -- so going back to a report, or a change
+  # elsewhere in the definition, does not make it again (it took about half
+  # a second).
   pv_cache <- new.env(parent = emptyenv())
   preview_cached <- function(p, id, d) {
-    from <- list(lapply(p$sheets[table_sheets()], function(s)
-      s[is.na(s$output_id) | s$output_id == id, , drop = FALSE]),
-      p$study["rounding"], d)
+    r <- .preview_spec_output(p, id)
+    from <- if (!is.null(r)) list(r, d) else
+      list(lapply(p$sheets[table_sheets()], function(s)
+        s[is.na(s$output_id) | s$output_id == id, , drop = FALSE]),
+        p$study["rounding"], d)
     hit <- pv_cache[[id]]
     if (!is.null(hit) && identical(hit$from, from)) return(hit$pages)
-    pages <- preview_pages(p, id, d)
+    pages <- if (!is.null(r)) .preview_spec_pages(r, d) else preview_pages(p, id, d)
     pv_cache[[id]] <- list(from = from, pages = pages)
     pages
   }

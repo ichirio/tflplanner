@@ -1,10 +1,16 @@
 id: T-14-1-1C
 kind: table
 label: Demographics (a code SPEC)
+template:
+  name: tflspec_v1/standard_table
+codelists:
+  TRT01A:
+    - value: Drug X
+      label: Drug X 200 mg
+    - value: Control
+      label: Control 100 mg
 common:
   treatment: TRT01A
-extends:
-  - defaults
 data:
   - id: adsl_sub
     from: ADSL
@@ -118,12 +124,6 @@ analysis:
         - p=xx.x%
         - AGE:mean=1
         - AGE:sd=2
-codelists:
-  TRT01A:
-    - value: Drug X
-      label: Drug X 200 mg
-    - value: Control
-      label: Control 100 mg
 content:
   - table_plan:
       cols: TRT01A
@@ -153,11 +153,11 @@ content:
   - plan_paginate_rows:
       max_rows: 30
       split: group_safe
+tokens:
+  OUTPUT_TITLE: Demographic Characteristics
+  OUTPUT_POPULATION: Safety Analysis Set
 page:
   footnotes:
     '1':
       left: SD = Standard Deviation.
-  tokens:
-    OUTPUT_TITLE: Demographic Characteristics
-    OUTPUT_POPULATION: Safety Analysis Set
 

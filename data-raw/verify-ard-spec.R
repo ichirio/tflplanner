@@ -54,8 +54,7 @@ S <- "SAF"
 lab <- "ANL01FL == \"Y\" & PARAMCD == \"ALT\""
 
 spec <- list(
-  study = tbl(list(row(key = "id", value = "USUBJID"),
-                   row(key = "output", value = "output/ard/ard.rds"))),
+  study = tbl(list(row(key = "id", value = "USUBJID"))),
   datasets = tbl(list(
     ds("ADSL", "adsl"),
     ds("ADAE", "adae", "TRTA = TRT01A"),
@@ -305,7 +304,13 @@ runs <- lapply(seq_len(nrow(a)), function(i) {
                                                     units = "secs")))
 })
 ard <- do.call(dplyr::bind_rows, lapply(runs, `[[`, "ard"))
-saveRDS(ard, file.path(s$path, "output", "ard", "ard.rds"))
+# (each report's ARD into its own file, as save_ard() keeps them)
+dir.create(file.path(s$path, "output", "ard", "report"), recursive = TRUE,
+           showWarnings = FALSE)
+for (id in unique(ard$output_id)) {
+  saveRDS(ard[ard$output_id == id, , drop = FALSE],
+          file.path(s$path, .report_ard_rel(id)))
+}
 
 # 2. the key numbers, computed another way
 saf <- adsl[adsl$SAFFL == "Y", ]

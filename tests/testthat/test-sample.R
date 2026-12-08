@@ -16,11 +16,13 @@ test_that("the sample study is copied, registered and written", {
                     "T-14-3-1", "T-14-3-1C", "L-16-2-7", "F-14-2-1", "F-14-2-2", "F-14-2-3",
                     "F-14-2-4"))
   expect_true(nrow(s$planner$ard$analyses) > 0)
-  # the figure made with the designer: the KM template, one layer added;
-  # its design read back from its report's file (and kept by the save)
+  # the figure made with the designer: the KM template's layers, one added;
+  # its design read back from its report's file (and kept by the save).
+  # (Its report names its kind's style, tflspec_v1/standard_figure, until
+  # #1074 moves it to km_simple: the design is its own, no template)
   expect_identical(report_info(s$planner, "F-14-2-3")$type, "figure")
   d <- fig_design(s$planner, "F-14-2-3")
-  expect_identical(d$template, "km_simple")
+  expect_null(d$template)
   # (and the medians and hazard ratios of T-14-2-2's ARD, its ARD source)
   expect_identical(vapply(d$layers, `[[`, "", "layer"),
                    c("km_curve", "censor_mark", "hline", rep("ard_number", 3L)))
@@ -140,7 +142,8 @@ test_that("the sample's Study tab has keys and a setup code of its own", {
   s <- suppressMessages(create_sample_study(run = FALSE))
   st <- s$planner$ard$study
   expect_identical(st$value[st$key == "id"], "USUBJID")
-  expect_identical(st$value[st$key == "output"], "output/ard/ard.rds")
+  # (no `output` key: the ARD's place is fixed, tflspec#1027)
+  expect_false("output" %in% st$key)
   # an ARD function of its own, named by the `source` key, written in the study
   src <- st$value[st$key == "source"]
   expect_identical(src, "programs/ard/functions/ard_cv_geomean.R")
@@ -196,4 +199,46 @@ test_that("the sample's SPEC fixes of the 2026-11-25 reviews reach its programs"
   t3 <- program_code(p, "T-14-2-3")
   expect_true(has(t3, "{p.value:stat_fmt}"))
   expect_false(has(t3, "{p.value:.3f}"))
+})
+
+test_that("the sample's rounding is spec/options.yml rounding:, not study.yml's nor defaults.yml's (canon 12-01)", {
+  skip_on_cran()
+  root <- system.file("sample", "SAMPLE-01", package = "tflplanner")
+  st <- tflspec::tfl_read_study_spec(root)
+  expect_identical(st$options$rounding, "sas")
+  # study.yml says no rounding; the study's content has no rounding card
+  expect_null(st$study$settings$rounding)
+  expect_false(any(grepl("rounding", readLines(file.path(root, "study.yml")), fixed = TRUE)))
+  expect_false(any(vapply(st$defaults$content, function(x) !is.null(x$args$rounding), NA)))
+  # the view: the study sheet's key; the setup: the forced rounding
+  p <- .planner_from_yaml(root)
+  expect_identical(unname(p$study[["rounding"]]), "sas")
+  expect_true(any(grepl("rtfreporter.rounding = \"sas\"", tflspec::tfl_study_setup_code(st), fixed = TRUE)))
+  # the rounding in its one place: options.yml, none in defaults.yml
+  o <- readLines(file.path(root, "spec", "options.yml"), encoding = "UTF-8", warn = FALSE)
+  expect_true("rounding: sas" %in% o)
+  d <- readLines(file.path(root, "spec", "defaults.yml"), encoding = "UTF-8", warn = FALSE)
+  expect_false(any(grepl("^force:", d)))
+  expect_identical(tflspec::tfl_study_rounding(st), "sas")
+})
+
+test_that("the sample's files take only the keys tflspec's list has, its reports in the writer's order (spec-keys-v2, CANON-3)", {
+  skip_on_cran()
+  root <- system.file("sample", "SAMPLE-01", package = "tflplanner")
+  # (a key a file does not take stops the read: tflspec_spec_keys)
+  expect_no_error(tflspec::tfl_read_study_spec(root))
+  y <- yaml::read_yaml(file.path(root, "study.yml"))
+  expect_true(all(names(y) %in% .study_yml_keys()))
+  expect_true(all(names(y$settings) %in% .study_yml_keys("settings")))
+  # each report's top-level keys in the order tflspec's writer writes them
+  # (codelists before data)
+  order_of <- .tflspec_fn(".spec_keys")
+  order_of <- unique(order_of$key[order_of$part == "report"])
+  fs <- list.files(file.path(root, "spec", "outputs"), "[.]yml$", full.names = TRUE)
+  expect_gt(length(fs), 0L)
+  for (f in fs) {
+    k <- names(yaml::read_yaml(f))
+    expect_true(all(k %in% order_of), info = basename(f))
+    expect_false(is.unsorted(match(k, order_of)), info = basename(f))
+  }
 })

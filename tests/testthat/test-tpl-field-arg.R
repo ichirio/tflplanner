@@ -106,7 +106,8 @@ test_that("tflspec_hierarchy's heading: untouched, blank, (none) and lines", {
   prm <- .tpl_params(h)
   skip_if(is.null(prm$heading), "tflspec has no tflspec_hierarchy heading")
   expect_identical(.tpl_type(prm$heading), "lines")
-  req <- list(from = "ADAE", by = "TRT01A", hierarchy = c("AEBODSYS", "AEDECOD"))
+  # (from and hierarchy have defaults, ADAE and SOC -> PT: tflspec#1156)
+  req <- list(by = "TRT01A")
   # every field untouched: only the required arguments are written
   a <- fa_dialog(h, req)
   expect_null(attr(a, "missing"))
@@ -124,11 +125,11 @@ test_that("tflspec_hierarchy's heading: untouched, blank, (none) and lines", {
   expect_identical(fa_card("Body system\n  Term", "lines", x)$heading, c("Body system", "  Term"))
 })
 
-test_that("km_cards' x_breaks: a number a line", {
+test_that("km_1's x_breaks: a number a line", {
   skip_if_not_installed("tflspec")
-  k <- "tflspec_v1/km_cards"
+  k <- "tflspec_v1/km_1"
   prm <- .tpl_params(k)
-  skip_if(is.null(prm$x_breaks), "tflspec has no km_cards x_breaks")
+  skip_if(is.null(prm$x_breaks), "tflspec has no km_1 x_breaks")
   x <- prm$x_breaks
   expect_identical(.tpl_type(x), "lines")
   expect_identical(.tpl_field_arg("0\n30", "lines", x), c(0, 30))

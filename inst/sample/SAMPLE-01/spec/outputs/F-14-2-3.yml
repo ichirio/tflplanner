@@ -1,8 +1,8 @@
 id: F-14-2-3
 kind: figure
 label: KM curves of the time to first skin disorder (designed)
-extends:
-  - defaults
+template:
+  name: tflspec_v1/standard_figure
 data:
   source: code
   steps:
@@ -66,19 +66,18 @@ content:
       'y': 0.15
       hjust: 1.02
       vjust: -0.6
+tokens:
+  OUTPUT_TITLE: Kaplan-Meier Curves of Time to First Treatment-Emergent Skin Disorder
+  OUTPUT_POPULATION: Safety Analysis Set
 page:
   footer:
     '1':
       left: 'x = censored.  Dashed line: the median (probability 0.5).  The medians
         are those of Table 14.2.2; the hazard ratios (Cox model) are in its ARD.'
-  tokens:
-    OUTPUT_TITLE: Kaplan-Meier Curves of Time to First Treatment-Emergent Skin Disorder
-    OUTPUT_POPULATION: Safety Analysis Set
   rtf_page:
     orientation: landscape
   report:
     ard_source: table:T-14-2-2
-template: km_simple
 plot:
   x_label: Time (Days)
   y_label: Probability of No Skin Disorder

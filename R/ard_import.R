@@ -309,8 +309,9 @@ remove_imported_ard <- function(study, import_id) {
 #' One report's ARD, wherever it comes from
 #'
 #' The rows a report's table reads: from the ARD taken in when the report
-#' row says `ard_source = import:<file>`, else from the study ARD the ARD
-#' definition makes (`output/ard/ard.rds`).  The id columns are dropped,
+#' row says `ard_source = import:<file>`, else from the report's ARD its
+#' ARD definition makes (its own file, `output/ard/report/<id>.rds`).  The
+#' id columns are dropped,
 #' as [tflspec::tfl_ard_for()] does.
 #'
 #' @param study An `rtfstudy`.

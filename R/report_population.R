@@ -376,15 +376,9 @@ set_report_population <- function(x, output_id, population) {
       if (is.null(o)) next
       # (the planner's own report of rows, no template and no data map: its
       # rows are the view's, synced above -- the set's data made, its
-      # analyses moved: the file says the set as its rows do, and the toc
-      # line is the report list's set)
-      d <- o$data
-      rows_own <- is.null(output) && !is.null(pops) && is.null(o$template) &&
-        !(is.list(d) && length(d) && !is.null(names(d)))
-      if (rows_own) {
-        x <- .spec_set_toc_population(x, id, pops[match(id, output_id)])
-        next
-      }
+      # analyses moved -- and tflspec's writer then gives every row that
+      # carries a set the new one: one set a report, never the old set's
+      # row beside the new one's, tflspec#997)
       if (!is.null(pops)) {
         o <- .o_write_set(o, pops[match(id, output_id)], x$spec$study)
       } else {
@@ -428,8 +422,9 @@ set_report_population <- function(x, output_id, population) {
   if (!has && is.null(args$population)) return(o)
   if (has && identical(as.character(unlist(args$population)), as.character(population[1L]))) return(o)
   if (has) args["population"] <- list(as.character(population[1L])) else args$population <- NULL
-  # (in the place the file has it, a new one in its step's: .tpl_write_args())
-  o$template <- .tpl_write_args(t, args, by_step = TRUE)
+  # (a series template's directly under `template:`, a built-in's where
+  # the file has it: .tpl_write_args())
+  o$template <- .tpl_write_args(t, args)
   o
 }
 

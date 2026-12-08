@@ -69,9 +69,9 @@
     adam = "Input data: ADaM", sdtm = "Input data: SDTM",
     other = "Input data: other",
     spec = "Definition workbooks (written on save)",
-    programs_ard = "ARD programs: one per output, ard_setup.R, autoexec_ard.R",
+    programs_ard = "ARD programs: one per output, autoexec_ard.R",
     programs_tfl = "Report programs, autoexec_report.R",
-    ard = "Working data: the study ARD (ard.rds)",
+    ard = "Working data: each report's ARD (output/ard/report/)",
     tfl = "Working reports: RTF",
     ard_import = "ARDs made elsewhere, taken in (imports.csv lists them)",
     toc_import = "TOCs taken in (imports.csv lists them; last.json: what the last one said)",
@@ -190,6 +190,8 @@ run_app <- function(study = NULL, ..., stop_on_close = FALSE,
 #' @rdname run_app
 #' @export
 planner_app <- function(study = NULL, stop_on_close = FALSE) {
+  # (the app's packages are in Suggests: checked before anything starts)
+  .need_pkg(.gui_pkgs, tr("The app"))
   if (!.is_set_up()) setup_tflplanner(home = NULL)
   .refresh_launcher()
   .serve_health()
@@ -208,11 +210,11 @@ planner_app <- function(study = NULL, stop_on_close = FALSE) {
 }
 
 # The option the app sets while it runs, given back when it stops: the
-# company's AI folder in the home as tflspec.ai_home (tflspec::tfl_ai_reference_build()
-# writes the company's reference pack there, tflspec::tfl_ai_prepare() copies
+# company's AI folder in the home as tflspec.ai_home (tflplanner::tfl_ai_reference_build()
+# writes the company's reference pack there, tflplanner::tfl_ai_prepare() copies
 # it into each study)
 .app_options <- function(on_stop = shiny::onStop) {
-  old <- options(tflspec.ai_home = .ai_home())
+  old <- options(tflspec.ai_home = .aitab_home())
   on_stop(function() options(old))
   invisible(old)
 }

@@ -125,6 +125,7 @@ test_that("a code listing's RTF has the pages of the preview for several `max_ro
   for (mr in c(10L, 22L, 50L)) {
     id <- sprintf("L-C%d", mr)
     o <- tflspec::tfl_output(id, "listing", data = list(source = "dataset", dataset = "ADAE"),
+      template = list(name = "tflspec_v1/standard_listing"),
       content = list(tflspec::tfl_item("plan_listing", list(cols = list(col("USUBJID"), col("AEDECOD", width = 30)),
                                                            type = "multiline")),
                      tflspec::tfl_item("plan_paginate_rows", list(max_rows = mr))))
@@ -146,6 +147,7 @@ test_that("a code listing's program names its columns, whether or not the save f
   h <- sample_in_home()
   col <- function(v, ...) list(fn = "listing_col", args = c(list(vars = v), list(...)))
   o <- tflspec::tfl_output("L-C1", "listing", data = list(source = "dataset", dataset = "ADAE"),
+    template = list(name = "tflspec_v1/standard_listing"),
     content = list(tflspec::tfl_item("plan_listing", list(cols = list(col("USUBJID"), col("AEDECOD", width = 30))))))
   s <- h$s
   s$planner <- .spec_add_output(s$planner, o, label = "Code listing")
@@ -165,6 +167,7 @@ test_that("a second save keeps the widths of the listings: the yml's are the pro
                                   list(vars = "AEDECOD", width = 31), list(vars = "AESEV")))))
   col <- function(v, ...) list(fn = "listing_col", args = c(list(vars = v), list(...)))
   code <- tflspec::tfl_output("L-W1", "listing", data = list(source = "dataset", dataset = "ADAE"),
+    template = list(name = "tflspec_v1/standard_listing"),
     content = list(tflspec::tfl_item("plan_listing", list(cols = list(
       col("USUBJID"), col("TRT01A"), col("AEDECOD", width = 31), col("AESEV"))))))
   s$planner <- .spec_add_output(s$planner, code, label = "Code")
@@ -219,12 +222,12 @@ test_that("a forest_hr template figure's program makes and reads its ARD, and it
   expect_true(file.exists(file.path(s$path, "programs", "ard", "F-9-1.R")))
   prog <- readLines(file.path(s$path, "programs", "tfl", "F-9-1.R"), warn = FALSE)
   expect_false(any(grepl("reads an ARD: choose", prog, fixed = TRUE)))
-  expect_true(any(grepl("readRDS(", prog, fixed = TRUE)))
-  expect_true(any(grepl("F-9-1", prog[grepl("output_id", prog, fixed = TRUE)], fixed = TRUE)))
+  # (its own ARD file, through the study helpers)
+  expect_true("ard <- read_ard(\"F-9-1\")" %in% prog)
   # the ARD program makes the rows of its own
   made <- run_program(s, "F-9-1", dir = "ard")
   expect_identical(made$status, 0L, info = made$out)
-  f <- list.files(file.path(s$path, "output", "ard"), "[.]rds$", full.names = TRUE)
+  f <- list.files(file.path(s$path, "output", "ard", "report"), "[.]rds$", full.names = TRUE)
   expect_gt(length(f), 0L)
   ard <- readRDS(f[1L])
   expect_true("F-9-1" %in% as.character(ard$output_id))

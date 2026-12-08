@@ -1,10 +1,13 @@
+# (the categorical template the report's own: the sheets hold reports only,
+# no study row -- the study's cells are its copy of its series,
+# tflspec#1078)
 dm_study_planner <- function() {
   p <- add_output(new_planner(), "DM")
   p$sheets$tables <- .normalize_sheet(data.frame(
     output_id = "DM", cols = "TRT01A", rows = "group = variable"), "tables")
   p$sheets$cells <- .normalize_sheet(data.frame(
-    output_id = c(NA, "DM", "DM", "DM", "DM"),
-    variable = c(NA, rep("continuous", 4)),
+    output_id = c("DM", "DM", "DM", "DM", "DM"),
+    variable = c("categorical", rep("continuous", 4)),
     row = c(NA, "n", "Mean (SD)", "Median", "Min, Max"),
     template = c("{n:.0f} ({p:.1f%})", "{N}", "{mean} ({sd})", "{median}",
                  "{min}, {max}"),
@@ -36,9 +39,11 @@ test_that("reading and writing back unchanged changes nothing", {
   expect_equal(sheet_rows(q, "variables", "DM")$order, c("1", "2", "3"))
   expect_true(all(is.na(sheet_rows(q, "variables", "DM")$levels)))
   # (written into the report's YAML, #417: its cells the same plan_cells(),
-  # the rows' digits in their templates as the spec writes them)
+  # the rows' digits in their templates as the spec writes them -- the
+  # spec's, over the study's copy of its series, against the same planner's
+  # spec before the write)
   cells_of <- function(x) .builder_args(builder_items(x, "DM"), "plan_cells")
-  expect_identical(cells_of(q), cells_of(p))
+  expect_identical(cells_of(.spec_ensure(q)), cells_of(.spec_ensure(p)))
   expect_identical(nrow(sheet_rows(q, "digits", "DM")), 0L)
   expect_identical(builder_write(q, "DM", builder_read(q, "DM", m))$sheets,
                    q$sheets)
@@ -79,7 +84,10 @@ test_that("the builder's choices land in the sheets", {
   expect_equal(c$template[c$variable %in% "AGE" & c$row %in% "Mean (SD)"], "{mean:.3f} ({sd:.3f})")
   expect_equal(c$template[c$variable %in% "categorical"],
                "{n:.0f}/{N:.0f} ({p:.0f%})")
-  expect_equal(nrow(sheet_rows(q, "col_header", "DM")), 4)
+  # (the "Arm / (N=n)" lines are the report's own header already --
+  # standard_table's "Characteristic / (N={n})" since tflspec#1117: no
+  # rows of its own, as test-col-header-form)
+  expect_equal(nrow(sheet_rows(q, "col_header", "DM")), 0)
   # and reads back as written
   back <- builder_read(q, "DM", m)
   expect_equal(back$rows, st$rows)

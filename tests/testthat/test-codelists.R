@@ -68,27 +68,24 @@ test_that("the company standards' code lists, and the variables a report uses", 
   expect_identical(.codelist_vars(p, NULL), character())
 })
 
-test_that("1-1: the report's code lists, copied in, a file read", {
+test_that("1-1: the report's code lists, edited, a file read", {
   skip_on_cran()
   local_home()
   p <- cl_planner()
   p <- set_analysis_data(p, "T1", "adsl_saf", from = "ADSL", population_id = "SAF")
-  p <- set_codelist(p, "T2", data.frame(variable = c("TRT01A", "TRT01A", "PARAMCD"),
-                                        value = c("Placebo", "Drug", "ALT"),
-                                        label = c("Placebo", "Drug X", "ALT")))
-  p <- set_codelist(p, "T1", data.frame(variable = "COUNTRY", value = "JPN"))
-  create_study("CL", planner = p)
+  p <- set_codelist(p, "T1", data.frame(variable = c("COUNTRY", "TRT01A", "TRT01A"),
+                                        value = c("JPN", "Placebo", "Drug"),
+                                        label = c(NA, "Placebo", "Drug X")))
+  new_study("CL", planner = p)
   test_frame <- environment()  # (a mock inside testServer() is undone with this test)
   shiny::testServer(server_for("CL"), {
     rv <- session$userData$rv
     session$setInputs(nav = "make", step = "ard", target = "T1")
     session$setInputs(ard_adata_pick = "adsl_saf")
     session$setInputs(adata_id = "adsl_saf", adata_add = "TRT01A", adata_keep = NULL)
-    # the copy dialog straight from part 4: T2's choices preselect what
-    # this data has
-    session$setInputs(cl21_copy = 1, cl21_from = "T2")
-    expect_match(output$cl21_which$html, "TRT01A: Placebo, Drug", fixed = TRUE)
-    session$setInputs(cl21_pick = "TRT01A", cl21_as_var = "TRT01A", cl21_copy_ok = 1)
+    # no copy from the company standards or another report (canon 11-29:
+    # company -> study -> report only)
+    expect_false(grepl("_copy", output$adata_cl$html, fixed = TRUE))
     d <- sheet_rows(rv$p, "codelists", "T1")
     expect_identical(d$value[d$variable == "TRT01A"], c("Placebo", "Drug"))
     # part 4 shows what the program makes of TRT01A's values
@@ -99,11 +96,6 @@ test_that("1-1: the report's code lists, copied in, a file read", {
     expect_match(output$cl21_hidden$html, "1", fixed = TRUE)
     session$setInputs(cl21_all = TRUE)
     expect_true(grepl("COUNTRY", paste(output$cl21_hot, collapse = ""), fixed = TRUE))
-    # the company standards' SEX, as SEX
-    session$setInputs(cl21_copy = 2, cl21_from = ".std")
-    session$setInputs(cl21_pick = "SEX", cl21_as_var = "SEX", cl21_copy_ok = 2)
-    d <- sheet_rows(rv$p, "codelists", "T1")
-    expect_identical(d$value[d$variable == "SEX"], c("F", "M", "U"))
     # a file read into T1
     f <- withr::local_tempfile(fileext = ".csv", .local_envir = test_frame)
     writeLines(c("variable,value,label", "RACE,ASIAN,Asian"), f)
@@ -134,7 +126,7 @@ test_that("a study of the old format: said once, and why step 2 is empty", {
                                                         variable = NA_character_), "codelists")
   expect_length(.old_format(blank), 0L)
   # a study saved before: its analysis data without a report
-  create_study("OLD", planner = p)
+  new_study("OLD", planner = p)
   s <- open_study("OLD")
   s$planner$ard$analysis_data$output_id <- NA_character_
   .write_state(s, tflplanner_home())
@@ -171,7 +163,7 @@ test_that("1-1 part 4: the values a list does not have, added from there", {
   p <- set_codelist(p, "T1", data.frame(variable = c("SEX", "OLD", "OLD", "COUNTRY"),
                                         value = c("F", "Y", "N", "JPN"),
                                         label = c("Female", "75 or older", "Under 75", NA)))
-  s <- create_study("CD", planner = p)
+  s <- new_study("CD", planner = p)
   dir.create(file.path(s$path, "data", "adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(data.frame(USUBJID = c("1", "2", "3"), SEX = c("F", "M", NA), AGE = c(70, 80, 60),
                      SAFFL = "Y"),
@@ -267,7 +259,7 @@ test_that("step 2: a variable's label is the variables sheet's, the code lists g
 test_that("a listing's and a figure's data: their code lists, where the data is made", {
   skip_on_cran()
   local_home()
-  s <- create_study("CF")
+  s <- new_study("CF")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   saveRDS(cards::ADAE, file.path(s$path, "data/adam/adae.rds"))
@@ -396,7 +388,7 @@ test_that("under in the app: the grids show it, edits and copies keep it", {
     data.frame(variable = "SEX", value = c("F", "M"), label = c("Female", "Male"),
                order = c("1", "2"), under = NA),
     under_rows()))
-  create_study("CU", planner = p)
+  new_study("CU", planner = p)
   # what rhandsontable sends when one cell of a grid is changed
   grid_edit <- function(session, output, id, row, col, value) {
     w <- jsonlite::fromJSON(output[[id]], simplifyVector = FALSE)$x
@@ -445,12 +437,6 @@ test_that("under in the app: the grids show it, edits and copies keep it", {
     session$setInputs(cl21_open = 1, cl21_all = TRUE)
     expect_true("under" %in% hdr("cl21_hot"))
     session$setInputs(cl21_done = 1)
-    # copied into T2: with it
-    open_report(session, "T2")
-    session$setInputs(cl21_copy = 1, cl21_from = "T1")
-    session$setInputs(cl21_pick = "AEDECOD", cl21_as_var = "AEDECOD", cl21_copy_ok = 1)
-    expect_identical(sheet_rows(rv$p, "codelists", "T2")$under,
-                     c("EYE DISORDERS", "EYE DISORDER"))
   })
 })
 
@@ -459,7 +445,7 @@ test_that("under survives open, an edit of another column, save and reopen", {
   local_home()
   p <- cl_planner()
   p <- set_codelist(p, "T1", under_rows())
-  s <- create_study("CS", planner = p)
+  s <- new_study("CS", planner = p)
   y <- file.path(s$path, "spec", "outputs", "T1.yml")
   expect_identical(tflspec::tfl_read_output(y)$codelists$AEDECOD[[1L]]$under, "EYE DISORDERS")
   s <- suppressMessages(open_study("CS"))
@@ -486,7 +472,7 @@ test_that("under survives open, an edit of another column, save and reopen", {
 test_that("an older study's study_helpers.R without complete_hierarchy() is written again on save", {
   skip_on_cran()
   local_home()
-  s <- create_study("CH", planner = cl_planner())
+  s <- new_study("CH", planner = cl_planner())
   f <- file.path(s$path, .study_helpers_path())
   expect_true(any(grepl("^complete_hierarchy <- function", readLines(f))))
   # the file an earlier tflspec wrote: no complete_hierarchy()
@@ -514,9 +500,13 @@ test_that("an old spec/codelists.yml in a study is noted, once opened", {
   expect_match(tr(msg, "ja"), "^spec/codelists.yml \u306f\u8aad\u307e\u308c\u307e\u305b\u3093")
 })
 
-test_that("a place's copy button is not its dialog's: one click opens one dialog", {
-  # the dialog's own button is <prefix>_copy; both on a page, one id would
-  # fire both observers
-  expect_identical(.codelist_part_ids("lf_cl", "cllf")[["copy"]], "cllf_copy_btn")
-  expect_identical(.codelist_part_ids("adata_cl", "cl21")[["copy"]], "cl21_copy_btn")
+test_that("a place's code lists part has no copy button (company -> study -> report)", {
+  expect_false("copy" %in% names(.codelist_part_ids("lf_cl", "cllf")))
+  expect_false("copy" %in% names(.codelist_part_ids("adata_cl", "cl21")))
+  html <- as.character(.codelist_part_ui(list(), list(), function(x) x,
+                                         .codelist_part_ids("adata_cl", "cl21"), "tip"))
+  expect_false(grepl("Copy", html, fixed = TRUE))
+  ui <- as.character(.codelist_editor_ui("cl21", function(x) x))
+  expect_false(grepl("Copy code lists", ui, fixed = TRUE))
+  expect_match(ui, "Read a file into this report", fixed = TRUE)
 })

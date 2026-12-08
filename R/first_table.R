@@ -535,12 +535,33 @@ first_hierarchy_table <- function(x, output_id, path, data, subjects_path, subje
 
 # Does a report's column header print the subjects per group (`{n}`,
 # `{n1}`, `{n:sum}`)?  Its own lines, else the ones it takes from the
-# study.
+# study: the sheets' study rows of a view built before tflspec#1078, else,
+# with a spec, the header of the report resolved -- its template chain's,
+# the study's copy of its series (#964)
 .header_asks_n <- function(x, output_id) {
   h <- sheet_rows(x, "col_header", output_id)
   if (!nrow(h)) h <- inherited_rows(x, "col_header", output_id)
   txt <- h$text[!is.na(h$text)]
+  if (!nrow(h)) txt <- .spec_header_texts(x, output_id)
   any(grepl("\\{n[0-9]*(:[^}]*)?\\}", txt))
+}
+
+# The texts of the column header of a report resolved (its plan_col_header()
+# items' lines, as tflspec reads them for BIGN's N); none with no spec, a
+# report the spec has not, or a definition that does not hold
+.spec_header_texts <- function(x, output_id) {
+  sp <- tryCatch(.code_spec(x), error = function(e) NULL)
+  o <- sp$outputs[[output_id]]
+  if (is.null(o)) return(character())
+  r <- tryCatch(tflspec::tfl_resolve_output(o, sp$study), error = function(e) NULL)
+  items <- r$content
+  if (!is.list(items) || inherits(items, "tfl_r")) return(character())
+  txt <- lapply(items, function(it) {
+    if (!is.list(it) || !identical(sub("^.*::", "", it$fn %||% ""), "plan_col_header")) return(NULL)
+    as.character(unlist(list(it$args$header, it$args$lines), use.names = FALSE))
+  })
+  txt <- unlist(txt, use.names = FALSE)
+  txt[!is.na(txt)]
 }
 
 # The header's N is the report's BIGN analysis, and only BIGN's

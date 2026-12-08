@@ -5,6 +5,7 @@
 
 bc_home <- function(env = parent.frame()) {
   home <- withr_tempdir(env)
+  local_series_opt(env)
   old <- options(tflplanner.home = home)
   do.call(on.exit, list(substitute(options(old)), add = TRUE), envir = env)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "ws")))
@@ -52,7 +53,7 @@ bc_planner <- function() {
 
 # a saved study, opened (needs bc_home() first)
 bc_make <- function(id, planner = bc_planner()) {
-  create_study(id, planner = planner)
+  new_study(id, planner = planner)
   open_study(id)
 }
 
@@ -488,10 +489,9 @@ test_that("a save writes the runner, the setups and the autoexec files, then non
   s <- bc_make("BCW")
   root <- s$path
   out <- .save_batch_programs(s$planner, root)
-  expect_identical(nrow(out), 5L)
+  expect_identical(nrow(out), 4L)
   expect_identical(basename(out$file),
-                   c("batch.R", "fig_setup.R", "report_setup.R", "autoexec_all.R",
-                     "autoexec_report.R"))
+                   c("batch.R", "fig_setup.R", "autoexec_all.R", "autoexec_report.R"))
   expect_true(all(file.exists(out$file)))
   # nothing changed: nothing written
   again <- .save_batch_programs(s$planner, root)
@@ -500,6 +500,19 @@ test_that("a save writes the runner, the setups and the autoexec files, then non
   unlink(file.path(root, "programs", "autoexec_all.R"))
   third <- .save_batch_programs(s$planner, root)
   expect_identical(third$status[basename(third$file) == "autoexec_all.R"], "written")
+  # a report_setup.R of before (tflspec#1038): removed, one edited by hand
+  # kept in programs/.edited/ first; a file of one's own of that name kept
+  rs <- file.path(root, "programs", "tfl", "report_setup.R")
+  .write_program(c("# the report setup of before", "#  Generated  : tflplanner 0.0.0",
+                   "x <- 1"), rs)
+  expect_true(file.exists(rs))
+  fourth <- .save_batch_programs(s$planner, root)
+  expect_identical(fourth$status[basename(fourth$file) == "report_setup.R"], "removed")
+  expect_false(file.exists(rs))
+  writeLines("mine <- 1", rs)
+  fifth <- .save_batch_programs(s$planner, root)
+  expect_false("report_setup.R" %in% basename(fifth$file))
+  expect_true(file.exists(rs))
 })
 
 # ---- run_batch(): what it refuses, and what it hands back ----------------------

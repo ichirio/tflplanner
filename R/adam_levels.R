@@ -187,7 +187,7 @@
   dir.create(file.path(d, "spec"), recursive = TRUE)
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
   writeLines(c("# defaults", block), file.path(d, "spec", "defaults.yml"), useBytes = TRUE)
-  tflspec::tfl_read_study_spec(d)
+  .study_spec_read(d)
 }
 
 # The lines of the top-level block `key` of `lines` (a YAML file's), the
@@ -213,12 +213,19 @@
   r <- .study_block_range(lines, key)
   if (length(r)) lines <- lines[-r]
   if (length(block)) {
+    lines <- .drop_empty_map(lines)
     at <- which(grepl("^styles:", lines))[1L]
     # (above the comment lines of styles:)
     if (!is.na(at)) while (at > 1L && grepl("^#", lines[at - 1L])) at <- at - 1L
     lines <- if (is.na(at)) c(lines, block) else append(lines, block, after = at - 1L)
   }
   lines
+}
+
+# `lines` of a YAML file without the line `{}` (an empty map, as tflspec's
+# bridge writes an empty defaults.yml), so that a block can follow
+.drop_empty_map <- function(lines) {
+  lines[!grepl("^[{][}][[:space:]]*$", lines)]
 }
 
 # Whether the study's adam_meta has rows (defaults.yml `adam_meta:`)

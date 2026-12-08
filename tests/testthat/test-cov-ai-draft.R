@@ -14,7 +14,7 @@ test_that("a text with a NUL byte (UTF-16, say) is an encoding error that names 
   f <- tempfile(fileext = ".md")
   on.exit(unlink(f), add = TRUE)
   writeBin(c(charToRaw("a"), as.raw(0L), charToRaw("b")), f)
-  err <- tryCatch(.ai_read_text(f), error = function(e) e)
+  err <- tryCatch(.aitab_read_text(f), error = function(e) e)
   expect_s3_class(err, "tflplanner_ai_encoding")
   expect_match(conditionMessage(err), basename(f), fixed = TRUE)
   expect_identical(err$file, f)
@@ -65,7 +65,7 @@ test_that("the requests of a tflspec that gives no family or book: the family fr
   local_mocked_bindings(tfl_ai_requests = function(path) data.frame(
     request = c("ae-1", "ae-1a"), outputs = c("T-1", "T-2"), n = 1L, chars = 10L,
     file = c("ai/requests/ae-1.md", "ai/requests/ae-1a.md"), stringsAsFactors = FALSE),
-    .package = "tflspec")
+    .package = "tflplanner")
   r <- .ai_requests(d)
   expect_identical(r$family, c("ae", "ae"))
   expect_true(all(is.na(r$book)))
@@ -80,10 +80,10 @@ test_that("the drafts' check is NULL when tflspec's check stops", {
 
 test_that("what is to confirm: NULL when tflspec says no table, the missing columns added as NA", {
   d <- cov_ai_dir()
-  local_mocked_bindings(tfl_ai_confirm = function(...) NULL, .package = "tflspec")
+  local_mocked_bindings(tfl_ai_confirm = function(...) NULL, .package = "tflplanner")
   expect_null(.ai_confirm(d))
   local_mocked_bindings(tfl_ai_confirm = function(...) data.frame(output_id = "T-1"),
-                        .package = "tflspec")
+                        .package = "tflplanner")
   cf <- .ai_confirm(d)
   expect_named(cf, c("output_id", "where", "item", "why", "file"), ignore.order = TRUE)
   expect_true(is.na(cf$why))
@@ -98,7 +98,7 @@ test_that("a dry run's reports already asked for: none with no study folder, tho
   expect_identical(nrow(.ai_already_asked(NULL, "T-1")), 0L)
   local_mocked_bindings(tfl_ai_requests = function(path) data.frame(
     request = c("ae-1", "ae-2"), outputs = c("T-1, T-2", "T-3"), stringsAsFactors = FALSE),
-    .package = "tflspec")
+    .package = "tflplanner")
   a <- .ai_already_asked(withr_tempdir(), c("T-2", "T-3", "T-9"))
   expect_identical(a$output_id, c("T-2", "T-3"))
   expect_identical(a$request, c("ae-1", "ae-2"))
@@ -157,7 +157,7 @@ test_that("shell workbooks and references chosen: the empty and NA ones left out
 
 test_that("drafts that cannot be put apart are said in a message, not an error", {
   d <- cov_ai_dir()
-  local_mocked_bindings(tfl_ai_migrate = function(path) stop("locked"), .package = "tflspec")
+  local_mocked_bindings(tfl_ai_migrate = function(path) stop("locked"), .package = "tflplanner")
   expect_message(out <- .ai_ensure_area(d), "not put apart: locked")
   expect_true(out)
 })
@@ -201,16 +201,16 @@ test_that("a stored path: a relative one kept as it is, one outside the study ab
 
 test_that("step 1's settings from tflspec: none, an error said, a time from the file when `written` does not read", {
   d <- withr_tempdir()
-  local_mocked_bindings(tfl_ai_prepare_settings = function(dir) NULL, .package = "tflspec")
+  local_mocked_bindings(tfl_ai_prepare_settings = function(dir) NULL, .package = "tflplanner")
   expect_identical(.ai_step1_prepared(d), list(x = NULL, error = NULL))
   local_mocked_bindings(tfl_ai_prepare_settings = function(dir) stop("a newer format"),
-                        .package = "tflspec")
+                        .package = "tflplanner")
   expect_identical(.ai_step1_prepared(d)$error, "a newer format")
   f <- file.path(d, "settings.yml")
   writeLines("toc: x", f)
   local_mocked_bindings(tfl_ai_prepare_settings = function(dir) structure(
     list(toc = "docs/toc.xlsx", define = "define.xml", templates = "yes"),
-    written = "not a time", file = f), .package = "tflspec")
+    written = "not a time", file = f), .package = "tflplanner")
   s <- .ai_step1_prepared(d)
   expect_identical(s$x$toc, "docs/toc.xlsx")
   expect_identical(s$x$adam_spec, "define.xml")

@@ -82,7 +82,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       if (identical(what, "rerun")) return(paste("Rscript run.R", id))
       if (identical(what, "build")) {
         .ai_check_request_name(id)
-        return(.ai_read_text(file.path(p, .ai_repairs_dir, paste0(id, "-build.md"))))
+        return(.aitab_read_text(file.path(p, .ai_repairs_dir, paste0(id, "-build.md"))))
       }
       kept <- attr(shiny::isolate(unbuilt()), "texts")
       if (identical(what, "unbuilt")) {
@@ -518,7 +518,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       # (set when the study or the choice of a new one changes, not at each save)
       if (identical(add_for, list(p, new))) return()
       add_for <<- list(p, new)
-      r <- if (!new && !is.null(p)) tryCatch(tflspec::tfl_ai_requests(p), error = function(e) NULL)
+      r <- if (!new && !is.null(p)) tryCatch(tfl_ai_requests(p), error = function(e) NULL)
       shiny::updateCheckboxInput(session, "add", value = !new && !is.null(r) && nrow(r) > 0L)
     })
     output$toc_check <- shiny::renderUI({
@@ -779,7 +779,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       shiny::withProgress(message = t("Writing the requests"), {
         out <- tryCatch(if (is_new()) {
           .ai_new_study(input$new_id, src$path, src$name, input$adam_dir, a,
-                        title = nz(trimws(input$new_title %||% "")), shells = shl)
+                        title = nz(trimws(input$new_title %||% "")), shells = shl,
+                        series = input$new_series)
         } else {
           list(study = NULL, prepared = .ai_write_requests(path(), src$path, src$name,
                                                            input$adam_dir, a, shells = shl))
@@ -1107,7 +1108,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       pr <- shiny::isolate(prepared())
       if (!is.null(pr) && !isTRUE(pr$dry_run) && length(pr$agent_prompt) &&
           !is.na(pr$agent_prompt)) return(pr$agent_prompt)
-      .ai_agent_prompt(path())
+      .aitab_agent_prompt(path())
     }
     # the one prompt for the agent: it works through the requests in the
     # folder's order, asks in its chat, stops and goes on there ("go on")

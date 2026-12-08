@@ -15,12 +15,12 @@ fk_study <- function(name = "km_curves", env = parent.frame()) {
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
   s <- suppressMessages(sample_study_copy(home))
   f <- file.path(s$path, "spec", "outputs", "F-9.yml")
-  writeLines(c("id: F-9", "kind: figure", "label: KM by arm", "extends:", "  - defaults",
+  writeLines(c("id: F-9", "kind: figure", "label: KM by arm",
                "data:", "  - id: adsl_sub", "    population: SAF",
                "template:", "  name: tflspec_v1/km_simple",
-               "  data:", "    time_unit: months", "  analysis:", "    by: TRT01A"), f)
+               "  time_unit: months", "  by: TRT01A"), f)
   # (the study reads only its own copy of the template)
-  invisible(tflspec::tfl_copy_templates(s$path, "tflspec_v1/km_simple"))
+  invisible(tfl_copy_templates(s$path, series = test_series))
   spec <- tflspec::tfl_template_to_spec(tflspec::tfl_read_output(f),
                                         tflspec::tfl_read_study_spec(s$path))
   spec$figure$name <- name
@@ -28,7 +28,7 @@ fk_study <- function(name = "km_curves", env = parent.frame()) {
   cat("  - id: F-9\n    kind: figure\n    label: KM by arm\n",
       file = file.path(s$path, "spec", "toc.yml"), append = TRUE)
   list(study = suppressMessages(reload_from_spec(s$meta$study_id, home = home)),
-       home = home, file = f, figure = spec$figure)
+       home = home, file = f, figure = spec$figure, template = spec$template)
 }
 
 test_that("the figure: key is kept in the planner's figure design", {
@@ -62,7 +62,9 @@ test_that("a save writes the figure: key back as it was (an edit of the report, 
   expect_true("figure:" %in% txt)
   back <- tflspec::tfl_read_output(k$file)
   expect_identical(back$figure, k$figure)
-  expect_null(back$template)
+  # (a code SPEC report names its kind's style as its template, as
+  # tfl_template_to_spec() wrote it: kept)
+  expect_identical(back$template, k$template)
   # and it still reads back into the planner, the same
   s2 <- suppressMessages(open_study(s$path, home = k$home))
   expect_identical(fig_design(s2$planner, "F-9")$figure, k$figure)

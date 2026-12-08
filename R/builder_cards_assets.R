@@ -45,11 +45,15 @@
   border: 1px solid #e5e7eb; white-space: nowrap; vertical-align: middle; }
 .rp-badge-own { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
 .rp-badge-absent { background: none; border-style: dashed; color: #6b7280; }
+.rp-badge-when { background: none; border: 1px dotted #9ca3af; color: #6b7280; }
 .rp-card.rp-card-absent { border-style: dashed; }
 .rp-card.rp-card-absent > .rp-card-head .rp-card-title { color: #6b7280; }
 .rp-badge-standards { background: #eef6ff; border-color: #cfe2ff; color: #1d4ed8; }
 .rp-badge-template { background: #f5f3ff; border-color: #ddd6fe; color: #6d28d9; }
 .rp-badge-ard { background: #fff7ed; border-color: #fed7aa; color: #9a3412; }
+.rp-badge-force { background: #f3f4f6; border-color: #9ca3af; color: #374151; }
+.rp-badge-force::before { content: '\\1F512'; margin-right: .2rem; font-size: 10px; }
+.rp-field-locked select.rp-locked { cursor: not-allowed; }
 .rp-card-stage { font-size: 10.5px; color: #9ca3af; margin-left: auto; white-space: nowrap; }
 .rp-card-stage + .rp-card-menu { margin-left: 0; }
 .rp-card-sep-note { color: #9ca3af; letter-spacing: 0; }
@@ -343,7 +347,8 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
     Shiny.addCustomMessageHandler('rp-card-mark', function(x) {
       var head = $('#' + x.card + ' > .rp-card-head');
       if (!head.length) return;
-      var old = head.children('.rp-badge, .rp-revert');
+      // (a card's when: badge stays: its condition is not the mark's)
+      var old = head.children('.rp-badge:not(.rp-badge-when), .rp-revert');
       Shiny.unbindAll(old.get(0) ? old.parent().get(0) : head.get(0));
       old.remove();
       var at = head.children('.rp-card-req');

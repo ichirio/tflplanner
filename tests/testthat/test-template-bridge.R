@@ -59,13 +59,13 @@ test_that("a template report is expanded before tflspec makes its sheets", {
     real(study, outputs)
   }, .package = "tflspec")
   back <- .sheets_from_spec(p$spec$study, p$spec$outputs["T-99"])
-  expect_false(is.list(seen[["T-99"]]$template))
+  expect_false(.names_template(seen[["T-99"]], p$spec$study$dir))  # (its style, PR-3b)
   expect_true(length(seen[["T-99"]]$content) > 0L)
   # the sheets hold the expanded items: its ARD (demog sets no cell rules of its own)
   an <- back$ard$analyses
   expect_true(any(!is.na(an$output_id) & an$output_id == "T-99"))
   # a report with no template is passed as it is
-  plain <- tflspec::tfl_output("T-98", "table", content = list())
+  plain <- tflspec::tfl_output("T-98", "table", content = list(), template = NULL)
   .sheets_from_spec(p$spec$study, list(`T-98` = plain))
   expect_identical(seen[["T-98"]], plain)
 })

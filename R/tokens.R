@@ -1,8 +1,9 @@
 # The study's tokens: words every report's header, footer, titles and
-# footnotes may say ({COMPANY}, {ANALYSIS_TYPE}, {STUDY_ID} ...), kept as the
-# tokens sheet's study rows (a blank output_id) and written once for every
-# report (programs/tfl/report_setup.R).  A report's own ({OUTPUT_TITLE} ...)
-# are its rows of the same sheet.
+# footnotes may say ({COMPANY}, {ANALYSIS_TYPE} ...), kept as the tokens
+# sheet's study rows (a blank output_id) and written once for every report
+# (programs/study_setup.R's page section).  A report's own ({OUTPUT_TITLE} ...)
+# are its rows of the same sheet.  The study's fields ({STUDY_ID},
+# {STUDY_TITLE} ...) are tflspec's, from study.yml (canon 12-01): no rows.
 
 # the study's words the study tab sets, in the order it shows them
 .study_token_names <- c("COMPANY", "ANALYSIS_TYPE")
@@ -15,14 +16,63 @@ study_token <- function(x, name) {
   if (length(i)) d$value[i[1L]] else NA_character_
 }
 
-# The study's font and size: the page sheet's study row (a blank
-# output_id), written once for every report as options() in
-# programs/tfl/report_setup.R (tflspec::tfl_report_setup_code()).  NA: none
-# (rtfreporter's own, Courier 9 pt).
-study_page_value <- function(x, col) page_value(x, col)
+# The study's font and size: the page of its copy of its series' `standard`
+# (the Page tab's study edit: rtf_document's font_table and font_lang,
+# rtf_style's font_size_half_points), written once for every report as
+# options() in programs/study_setup.R's page section
+# (tflspec::tfl_report_setup_code()).  The sheets hold reports only
+# (tflspec#1078): the page sheet has no study row.  By the page sheet's
+# column: its function, argument and how the field shows it.
+.study_page_args <- list(
+  font = c("rtf_document", "font_table", "font"),
+  font_lang = c("rtf_document", "font_lang", "slots"),
+  font_size_half_points = c("rtf_style", "font_size_half_points", "half"))
 
-# Set one of them (NA or "": none); a study row left with nothing goes
-set_study_page_value <- function(x, col, value) set_page_value(x, col, value)
+# The font is said in two places, and the study's setup takes `rtf_style:
+# font` over `rtf_document: font_table` (tflspec's .report_setup_lines():
+# the look option wins; the old defaults.yml `options:` move to it): the
+# field is the one the setup uses -- `rtf_style: font` when the study's
+# page says it, else `font_table`.  An edit goes to that same place.
+.study_page_args_of <- function(x, col, sp = .pgs_spec(x)) {
+  a <- .study_page_args[[col]]
+  if (is.null(a) || !identical(col, "font") || is.null(sp)) return(a)
+  sf <- tryCatch(.pgs_find(.pgs_layers(sp, NA_character_), c("rtf_style", "font")),
+                 error = function(e) NULL)
+  if (!is.null(sf) && !is.null(sf$value) && !isTRUE(sf$unset)) c("rtf_style", "font", "slots") else a
+}
+
+# One of them as the page sheet's column says it (the size in half-points).
+# NA: none (rtfreporter's own, Courier 9 pt), or a planner with no spec to
+# read it from.
+study_page_value <- function(x, col) {
+  a <- .study_page_args[[col]]
+  if (is.null(a)) return(NA_character_)
+  sp <- .pgs_spec(x)
+  if (is.null(sp)) return(NA_character_)
+  a <- .study_page_args_of(x, col, sp)
+  v <- tryCatch(.pgs_find(.pgs_layers(sp, NA_character_), a[1:2])$value, error = function(e) NULL)
+  if (is.null(v) || .pgs_unset(v)) return(NA_character_)
+  s <- if (identical(a[[3L]], "half")) as.character(v)[1L] else .pgs_show(v, a[[3L]])
+  if (length(s) != 1L || is.na(s) || !nzchar(s)) NA_character_ else s
+}
+
+# Set one of them (NA or "": none) in the study's copy of its series (the
+# Page tab's unsaved edits, which the study's save writes: .pgs_set_arg())
+set_study_page_value <- function(x, col, value) {
+  a <- .study_page_args[[col]]
+  if (is.null(a)) {
+    stop("The study's page has no ", col, " of its own here: set it in the Page tab.", call. = FALSE)
+  }
+  a <- .study_page_args_of(x, col)
+  v <- if (length(value) != 1L || is.na(value) || !nzchar(trimws(value))) NULL else
+    if (identical(a[[3L]], "half")) {
+      n <- suppressWarnings(as.integer(trimws(value)))
+      if (is.na(n)) stop("The size is a number of half-points (18, 20 ...).", call. = FALSE)
+      n
+    } else .pgs_value(value, a[[3L]])
+  if (is.null(v) && is.na(study_page_value(x, col))) return(x)
+  .pgs_set_arg(x, NA_character_, a[[1L]], a[[2L]], v)
+}
 
 # A value of the page sheet: the study's row (`output_id` NA) or a
 # report's own (the report's row: step 3's font and size).  NA: none.
@@ -98,52 +148,40 @@ set_study_token <- function(x, name, value) {
   x
 }
 
-# The study tab shows the Study ID read-only ({STUDY_ID} in a header is
-# it).  A study made before may have a STUDY_ID token that says something
-# else: that value is kept (the headers stay as they were) and the tab
-# says so, with a button to use the Study ID.
-.study_id_token_note <- function(x, study_id, t) {
-  tok <- study_token(x, "STUDY_ID")
-  if (is.na(tok) || !nzchar(tok) || identical(tok, study_id) ||
-      identical(tok, "{STUDY_ID}")) return(NULL)
-  shiny::div(class = "small text-muted mb-2",
-             sprintf(t("The headers say {STUDY_ID} = %s (the tokens sheet), not the Study ID."), tok),
-             shiny::actionLink("tok_study_id_use", t("Use the Study ID")))
-}
-
 # A field's label with the token it fills, small and pale after it (fixed,
 # not translated): for the study's words a header or footer can say.
 with_token <- function(label, token) {
+  # (no token: the label alone)
+  if (is.null(token) || is.na(token)) return(label)
   shiny::tagList(label, shiny::span(
     class = "text-muted ms-1 fw-normal",
     style = "font-family: monospace; font-size: .8em;",
     sprintf("{%s}", token)))
 }
 
-# The study's fields (study.yml: title, short title, compound, phase,
-# description) as tokens a header, footer, title or footnote may say
-# ({STUDY_TITLE} ...), named as study_setup.R's variables are
-.meta_token_fields <- c(title = "STUDY_TITLE", short_title = "STUDY_SHORT_TITLE",
-                        compound = "STUDY_COMPOUND", phase = "STUDY_PHASE",
-                        description = "STUDY_DESCRIPTION")
-
-# The tokens sheet's study rows for the fields a page says: each one a
-# line of the header, footer, titles or footnotes holds as {TOKEN} has its
-# row with the field's value (no row when the field is blank), kept up to
-# date as the field changes.  A field no line says adds nothing: a study
-# that does not use them is written as it was.
-.meta_tokens <- function(x, meta) {
-  text <- unlist(lapply(c("header", "footer", "titles", "footnotes"), function(sh) {
-    d <- x$sheets[[sh]]
-    if (is.null(d) || !nrow(d)) return(NULL)
-    unlist(d[intersect(c("left", "center", "right"), names(d))])
-  }))
-  for (k in names(.meta_token_fields)) {
-    tok <- .meta_token_fields[[k]]
-    if (!any(grepl(paste0("{", tok, "}"), text, fixed = TRUE))) next
-    v <- meta[[k]]
-    v <- if (is.null(v) || length(v) != 1L || is.na(v) || !nzchar(v)) NA_character_ else v
-    if (!identical(study_token(x, tok), v)) x <- set_study_token(x, tok, v)
-  }
+# The tokens tflspec makes of the study's fields (STUDY_ID, STUDY_TITLE ...,
+# canon 12-01): never a row of the tokens sheet.  A study made before kept
+# copies of them there (study.yml `tokens:`), which tflspec now stops on
+# (a study token may not shadow a field): the save drops them.
+# (the fields marked `token: true` in tflspec's list, tfl_study_fields())
+.study_field_tokens <- function() {
+  f <- tflspec::tfl_study_fields()
+  f$token_name[f$token]
+}
+# A field's token name ({STUDY_TITLE} for title), NULL when the field
+# makes none
+.study_field_token <- function(key) {
+  f <- tflspec::tfl_study_fields()
+  v <- f$token_name[f$key == key & f$token]
+  if (length(v)) v[[1L]]
+}
+.study_field_tokens_out <- function(x) {
+  d <- x$sheets$tokens
+  if (is.null(d) || !nrow(d)) return(x)
+  gone <- is.na(d$output_id) & trimws(d$name) %in% .study_field_tokens()
+  if (!any(gone)) return(x)
+  d <- d[!gone, , drop = FALSE]
+  rownames(d) <- NULL
+  x$sheets$tokens <- d
   x
 }

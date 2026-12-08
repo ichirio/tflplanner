@@ -12,10 +12,11 @@
   exists("tfl_series_list", envir = asNamespace("tflspec"), inherits = FALSE)
 }
 
-# one of tflspec's series functions (looked up when called: an older tflspec
-# has none, and tests replace them)
-.series_fn <- function(name) {
-  get(name, envir = asNamespace("tflspec"), inherits = FALSE)
+# The folder of the company's series: <home>/standards/series (canon 11-12,
+# 11-16), wherever the home is.  The one place that says it: the screen, the
+# copy (.copy_search_dirs()) and the programs (.program_series_dirs()) use it.
+.home_series_dir <- function(home = tflplanner_home()) {
+  file.path(home, "standards", "series")
 }
 
 # tflspec reads no home (PRINCIPLES 1.43): tflplanner tells it its home's
@@ -34,7 +35,7 @@
   invisible(want)
 }
 .series_dir_option <- function(home = tflplanner_home()) {
-  .home_option("tflspec.series_dir", file.path(home, "standards", "series"))
+  .home_option("tflspec.series_dir", .home_series_dir(home))
 }
 .tflspec_home_options <- function(home = tflplanner_home()) {
   .series_dir_option(home)
@@ -214,7 +215,7 @@
 .series_copies_ui <- function(d, t = identity) {
   if (is.null(d) || !NROW(d)) {
     return(shiny::p(class = "small text-muted",
-                    t("This study has no copies yet: adding a report from a template copies it into the study (tfl_copy_templates).")))
+                    t("This study has no copy of a series: a study is made with one (create_study(series =)); tfl_copy_templates() copies one into it.")))
   }
   rows <- lapply(seq_len(nrow(d)), function(i) {
     tpl <- d$template[i]

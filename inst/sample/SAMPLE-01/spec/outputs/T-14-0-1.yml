@@ -2,8 +2,8 @@ id: T-14-0-1
 kind: table
 label: 'Study information: dictionary versions and the dates of the data (no analysis
   set)'
-extends:
-  - defaults
+template:
+  name: tflspec_v1/standard_table
 analysis:
   analyses:
     - id: INFO
@@ -51,13 +51,13 @@ content:
           text: Value
   - plan_paginate_rows:
       max_rows: 24
+tokens:
+  OUTPUT_TITLE: Study Information
+  OUTPUT_POPULATION: All Subjects
 page:
   footer:
     '1':
       left: 'The dictionary versions are the study''s (data management plan); the
         dates are those of ADSL (the data cut-off: DCUTDT).'
-  tokens:
-    OUTPUT_TITLE: Study Information
-    OUTPUT_POPULATION: All Subjects
 note: 'Study information: one row a fact, its value text'
 

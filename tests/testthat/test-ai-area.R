@@ -5,7 +5,7 @@ test_that("a study's AI reports in spec/outputs are put apart, its own files kep
   d <- withr_tempdir()
   dir.create(file.path(d, "spec", "outputs"), recursive = TRUE)
   dir.create(file.path(d, "ai"))
-  o <- tflspec::tfl_output("T-1", "table")
+  o <- tflspec::tfl_output("T-1", "table", template = list(name = "tflspec_v1/standard_table"))
   tflspec::tfl_write_output(o, file.path(d, "spec", "outputs", "T-1.yml"))
   utils::write.csv(data.frame(output_id = "T-1", request = "r1"), file.path(d, "ai", "manifest.csv"),
                    row.names = FALSE)
@@ -26,7 +26,7 @@ test_that("requests written ask for the drafts' own folder; a dry run does not s
   local_mocked_bindings(tfl_ai_prepare = function(...) {
     seen[[length(seen) + 1L]] <<- list(...)
     structure(list(), class = "tfl_ai_prepared")
-  }, .package = "tflspec")
+  }, .package = "tflplanner")
   adam <- withr_tempdir()
   d <- file.path(withr_tempdir(), "S")
   .ai_prepare(d, "toc.xlsx", adam, dry_run = FALSE)

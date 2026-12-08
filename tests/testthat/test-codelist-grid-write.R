@@ -46,7 +46,7 @@ test_that("the code-list grid writes nothing for a redraw with no edit, and stil
     value = c("DRY EYE", "F", "M", "WHITE"),
     label = c("Dry eye", "Female", "Male", "White"),
     order = c("1", "1", "2", "1")))
-  create_study("CW", planner = p)
+  new_study("CW", planner = p)
   shiny::testServer(server_for("CW"), {
     rv <- session$userData$rv
     session$setInputs(nav = "make", step = "ard", target = "T1")
