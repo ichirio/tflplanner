@@ -310,13 +310,13 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   # (the series the study is made with: the bridges before the folder is
   # written copy it, .planner_series())
   p$series <- series
-  # a study made from the company standards takes their code lists too
-  # (defaults.yml `codelists:`); one made from a planner has that one's
+  # a study made from the company standards takes their tokens; its code
+  # lists are its copy of the series' (series.yml `codelists:`, which
+  # tflspec reads under the study's own): none written into defaults.yml
+  # (10-1-7, tflspec 5-3-12).  One made from a planner has that one's
   if (is.null(planner)) {
     p <- .std_tokens_into_spec(p, c(.meta_fields(meta)[.study_fields()],
                                     created = meta$created), std = std)
-    p <- .std_codelists_into_spec(p, c(.meta_fields(meta)[.study_fields()],
-                                       created = meta$created), std = std)
   }
   .make_dir(path)
   for (d in study_layout()) {
