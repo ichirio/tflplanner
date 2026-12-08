@@ -22,7 +22,7 @@ test_that("no templates from tflspec is an empty list of them", {
   # (and no series: their templates are listed too)
   testthat::local_mocked_bindings(.tpl_series_lister = function() NULL)
   x <- .tpl_list("table")
-  expect_identical(names(x), c("name", "kind"))
+  expect_identical(names(x), c("name", "kind", "style"))
   expect_identical(nrow(x), 0L)
 })
 
@@ -66,7 +66,7 @@ test_that("a series' templates are listed by kind, \"<series>/<template>\", with
 
 test_that("the templates of a kind nobody has are an empty list too", {
   x <- .tpl_list("no-such-kind")
-  expect_identical(names(x), c("name", "kind"))
+  expect_identical(names(x), c("name", "kind", "style"))
   expect_identical(nrow(x), 0L)
 })
 

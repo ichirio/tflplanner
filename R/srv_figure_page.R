@@ -141,7 +141,7 @@
       # how it is made: a template (its name) or code
       how = vapply(o$output_id, function(id) {
         tp <- .tpl_of(p, id)
-        if (is.null(tp)) t("Code") else paste0(t("Template"), ": ", tp$name)
+        if (is.null(tp)) t("Code") else paste0(t("Template"), ": ", .tpl_name_shown(tp$name))
       }, "", USE.NAMES = FALSE),
       program = vapply(info, `[[`, "", "program"),
       rtf = vapply(info, `[[`, "", "file"),

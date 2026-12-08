@@ -28,8 +28,9 @@
   sk <- if (!is.null(fn)) .cards_scope_key(fn)
   if (!is.null(sk)) key <- paste0(key, "@", sk)
   if (!is.null(template) && !is.null(study_dir)) {
-    f <- .tpl_copy_file(study_dir, template)
-    key <- paste0(key, "@", study_dir, "@", unname(tools::md5sum(f)))
+    # (several templates, "<series>/<a>+<b>": each one's copy)
+    f <- .tpl_copy_files(study_dir, template)
+    key <- paste0(key, "@", study_dir, "@", paste(unname(tools::md5sum(f)), collapse = ","))
   }
   if (exists(key, envir = .arg_defs_cache, inherits = FALSE)) {
     return(get(key, envir = .arg_defs_cache, inherits = FALSE))
