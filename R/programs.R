@@ -480,11 +480,12 @@ program_code <- function(x, output_id, date = Sys.Date()) {
   unique(c(getOption("tflspec.series_dir"), .home_series_dir()))
 }
 
-# The company's inputs a report or ARD program reads
+# The company's inputs a report or ARD program reads: the open study's copy
+# of its series' part files (.study_part(); canon 12-09)
 .report_standards <- function() {
-  s <- company_standards()
-  list(code_templates = s$code_templates, ard_statistics = .std_ard_statistics(),
-       ard_methods = .std_ard_methods(), settings = s$settings)
+  list(code_templates = .study_part("code_templates"),
+       ard_statistics = .std_ard_statistics(), ard_methods = .std_ard_methods(),
+       settings = .study_part("settings"))
 }
 
 # The values a report's program is made from (tflspec::tfl_report_program()'s

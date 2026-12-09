@@ -12,9 +12,51 @@
 # the sheets of an ARD definition and their columns (tflspec's)
 .ard_sheets <- function() lapply(tflspec::tfl_ard_spec_template(), names)
 
-# the company standards' catalogs, as the engine and the app read them
+# A part of the inputs the reports and their programs use (canon 12-09):
+# while a study is open (.use_study()), the study's copy of its series'
+# part file (spec/series/<series>/<file>, copied with the series:
+# tfl_copy_templates()), tflspec's own when the copy has none; with no
+# study open, the company standards' (company_standards()).  `part`:
+# "ard_methods", "ard_statistics", "code_templates" or "settings" (the
+# settings sheet of the copy's company_standards.xlsx; tflplanner's
+# built-in settings when it has none).
+.study_part <- function(part) {
+  root <- .code_context$root
+  if (is.null(root)) return(company_standards()[[part]])
+  f <- .study_part_file(root, part)
+  if (is.null(f)) {
+    return(switch(part, ard_methods = tflspec::tfl_ard_methods(),
+                  ard_statistics = tflspec::tfl_ard_statistics(),
+                  code_templates = tflspec::tfl_builtin_standards()$code_templates,
+                  settings = .builtin_standards()$settings))
+  }
+  key <- paste(f, file.mtime(f))
+  hit <- .study_part_cache[[part]]
+  if (!is.null(hit) && identical(hit$key, key)) return(hit$value)
+  read <- switch(part, ard_methods = tflspec::tfl_read_ard_methods,
+                 ard_statistics = tflspec::tfl_read_ard_statistics,
+                 code_templates = tflspec::tfl_read_code_templates,
+                 settings = function(f) read_standards(f)$settings)
+  value <- read(f)
+  assign(part, list(key = key, value = value), envir = .study_part_cache)
+  value
+}
+
+.study_part_cache <- new.env(parent = emptyenv())
+
+# The study's copy of a part file (its series' copy: one series a study),
+# NULL when it has none
+.study_part_file <- function(root, part) {
+  have <- .study_series_copy_of(list(spec = list(study = list(dir = root))))
+  if (!length(have$series)) return(NULL)
+  file <- if (identical(part, "settings")) "company_standards.xlsx" else paste0(part, ".yml")
+  f <- file.path(.series_copy_root(root), have$series[[1L]], file)
+  if (file.exists(f)) f
+}
+
+# the catalogs the engine and the app read (.study_part())
 .std_ard_methods <- function() {
-  m <- company_standards()$ard_methods
+  m <- .study_part("ard_methods")
   m[] <- lapply(m, function(v) ifelse(is.na(v), "", v))
   m
 }
@@ -45,7 +87,7 @@
 }
 
 .std_ard_statistics <- function(kind = NULL) {
-  d <- company_standards()$ard_statistics
+  d <- .study_part("ard_statistics")
   if (!is.null(kind)) d <- d[d$kind %in% kind, , drop = FALSE]
   rownames(d) <- NULL
   d
