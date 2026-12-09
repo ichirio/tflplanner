@@ -21,9 +21,10 @@
 #  <tflplanner.home>/ai): past_tfl/ (the past RTFs), AGENTS-learn.md (the
 #  learning kit), learn/ (what R read), company_hints.yml (what the agent
 #  writes) and reference/ (the optional pack, tfl_ai_reference_build()).
-#  tflspec reads no home of its own (PRINCIPLES 1.43): with no option, a
-#  function that needs the folder (`need`) stops and says so, and one that
-#  only copies what is there (a study's copy of the pack) finds nothing.
+#  The company AI folder is the option tflspec.ai_home, which tflplanner
+#  sets to ai/ of its home when loaded (no other default, tflspec#1048):
+#  with no option, a function that needs the folder (`need`) stops and says
+#  so, and one that only copies what is there finds nothing.
 .ai_home <- function(need = TRUE, fn = "tflspec") {
   h <- getOption("tflspec.ai_home")
   if (is.character(h) && length(h) == 1L && !is.na(h) && nzchar(h)) return(h)
