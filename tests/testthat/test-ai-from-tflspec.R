@@ -68,14 +68,13 @@ test_that("the kit prints a map of name and text as a mapping, and checks the li
   expect_true(any(grepl("mapping", p$problem, fixed = TRUE)))
 })
 
-test_that("the AI's list names a template once, its aliases on a line; an alias answers", {
+test_that("the AI's list names a template once, with no aliases line (tflspec#1164)", {
   l <- .ai_templates_list("table")
   expect_identical(sum(grepl("^- `ae_pt_freq`", l)), 1L)
-  expect_false(any(grepl("^- `stf_t15_ae_common`", l)))
-  expect_true(any(grepl("aliases (the same template): `stf_t15_ae_common`", l, fixed = TRUE)))
+  expect_false(any(grepl("aliases", l, fixed = TRUE)))
   p <- .ai_check_template(list(name = "stf_t15_ae_common",
                                args = list(population = "SAF")), "T-1")
-  expect_false(any(p$severity == "error"))
+  expect_true(any(p$severity == "error"))
 })
 
 test_that("ai/templates.md: a parameter that refers to the study standard says so", {
