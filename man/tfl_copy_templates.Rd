@@ -44,14 +44,15 @@ source, as \code{\link[tflspec:tfl_series_dir]{tflspec::tfl_series_dir()}} does.
 \value{
 \code{tfl_copy_templates()} and \code{tfl_recopy_templates()}: a data
 frame, one row a file -- \code{series}, \code{template} (the copy's name; \code{NA}
-for \code{series.yml}; \verb{R/<file>.R} for one of the series' R files),
+for \code{series.yml}; \verb{R/<file>.R} for one of the series' R files; the
+file's name for a part file, \code{ard_methods.yml}),
 \code{file} (the study's copy), \code{from} (the source file),
 \code{md5} (the copy's) and \code{status} (\code{"copied"} or \code{"present"}, already in
 the study and left as it is; \code{"recopied"}).
 
 \code{tfl_template_status()}: a data frame, one row a copied file --
 \code{series}, \code{template} (\code{NA} for \code{series.yml}, \verb{R/<file>.R} for an R
-file), \code{file}, \code{from},
+file, the file's name for a part file), \code{file}, \code{from},
 \code{copied_at} and \code{status}: \code{"same"}, \code{"source_changed"} (the source's
 md5 differs from \code{copied.yml}), \code{"study_changed"} (the copy's md5
 differs from \code{copied.yml}), \code{"both_changed"} or \code{"source_missing"}.
@@ -85,6 +86,16 @@ one copied, or the study's copy already there): a study whose copy of
 \code{series.yml} names none keeps its copy as it is, with no \verb{R/}.  A series
 installed as a package has no R files there: its functions are called
 from the package, and nothing is copied.
+
+A company series holds its part SPEC files beside its \code{series.yml}
+(\code{options.yml}, \code{ard_methods.yml}, \code{ard_statistics.yml},
+\code{code_templates.yml}, \code{setup_code.yml}: tflspec's part files, and the
+company standards' workbook \code{company_standards.xlsx}, each as it is).  Each one it has is copied with its \code{series.yml}, whole, into
+\verb{<study_dir>/spec/series/<series>/}, and recorded the same way (the key
+is the file's name).  While the study is open, tflplanner reads the ARD
+methods, the ARD statistics, the code templates and the settings
+(\code{listing_type}) from that copy (the built-in ones when the copy has
+none), not from the company standards.
 
 With \code{series}, it copies each series named whole: its \code{series.yml}, its
 R files and every template in its \verb{templates/} folder, from the same
