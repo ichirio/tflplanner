@@ -14,7 +14,11 @@
 #  hints after the documents and the standard, before its general knowledge.
 # ============================================================================
 
-.ai_reference_dir <- function() file.path(.ai_home(), "reference")
+# (`need` FALSE: NULL when no AI folder is set)
+.ai_reference_dir <- function(need = TRUE, fn = "tflspec") {
+  h <- .ai_home(need = need, fn = fn)
+  if (is.null(h)) NULL else file.path(h, "reference")
+}
 
 #' Adopt conventions learned from past TFLs
 #'
@@ -84,8 +88,8 @@ tfl_ai_style_adopt <- function(diff, rows = NULL, standard = NULL) {
 #'   `value` (kind `all` for every kind), such as [tfl_ai_style_adopt()]
 #'   returns.
 #' @param dir The pack's folder; `NULL`: `reference/` in the company's AI
-#'   folder (the option `tflspec.ai_home`, else `ai/` of tflspec's data
-#'   folder, [tools::R_user_dir()]).
+#'   folder (the option `tflspec.ai_home`, which tflplanner sets; with
+#'   neither, it stops).
 #' @param notes Lines the agent should read first (the company's own words),
 #'   or `NULL`.
 #' @return The files written, invisibly.
@@ -99,7 +103,7 @@ tfl_ai_style_adopt <- function(diff, rows = NULL, standard = NULL) {
 #' @export
 tfl_ai_reference_build <- function(conventions, dir = NULL, notes = NULL) {
   conv <- .ai_conventions_order(.ai_conventions_frame(conventions, "tfl_ai_reference_build()"))
-  dir <- dir %||% .ai_reference_dir()
+  dir <- dir %||% .ai_reference_dir(fn = "tfl_ai_reference_build()")
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   what <- stats::setNames(.ai_style_keys$what, .ai_style_keys$key)
   body <- unlist(lapply(unique(conv$kind), function(k) {
@@ -157,9 +161,12 @@ tfl_ai_reference_build <- function(conventions, dir = NULL, notes = NULL) {
 # pack and company_hints.yml, copied when the copy lacks it or differs; NULL
 # when there is none.  The files written.
 .ai_reference_copy <- function(study_dir) {
-  src <- .ai_reference_dir()
+  home <- .ai_home(need = FALSE)
+  if (is.null(home)) return(NULL)
+  src <- file.path(home, "reference")
+  hints <- file.path(home, "company_hints.yml")
   from <- c(if (dir.exists(src)) file.path(src, list.files(src, "[.]md$")),
-            file.path(.ai_home(), "company_hints.yml")[file.exists(file.path(.ai_home(), "company_hints.yml"))])
+            hints[file.exists(hints)])
   if (!length(from)) return(NULL)
   to <- file.path(study_dir, "ai", "reference")
   dir.create(to, recursive = TRUE, showWarnings = FALSE)
