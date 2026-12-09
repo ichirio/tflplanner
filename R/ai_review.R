@@ -15,7 +15,7 @@
 #  paste back into the chat, one to answer and paste back.
 
 .ai_rules <- function() {
-  p <- system.file("review", "ai_rules.csv", package = "tflspec")
+  p <- system.file("review", "ai_rules.csv", package = "tflplanner")
   r <- tflspec::.csv_read(p, stringsAsFactors = FALSE, na.strings = character())
   r$hint[is.na(r$hint)] <- ""
   r

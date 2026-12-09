@@ -130,7 +130,7 @@ tfl_ai_sample_study <- function(dir, overwrite = FALSE) {
   if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !nzchar(dir)) {
     stop("`dir` must be one folder path.", call. = FALSE)
   }
-  docs_from <- system.file("ai-sample", package = "tflspec")
+  docs_from <- system.file("ai-sample", package = "tflplanner")
   docs <- c("toc.xlsx", "shells.xlsx", "adam_spec.xlsx", "define.xml", "sap.docx")
   if (!nzchar(docs_from) || !all(file.exists(file.path(docs_from, c(docs, "GUIDE-ja.md"))))) {
     stop("The sample documents are not installed (inst/ai-sample).", call. = FALSE)

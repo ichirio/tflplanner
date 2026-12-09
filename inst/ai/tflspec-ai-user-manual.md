@@ -125,7 +125,7 @@ dir.create(file.path(d, "spec", "series"), recursive = TRUE, showWarnings = FALS
 file.copy(tfl_series_dir("tflspec_v1"), file.path(d, "spec", "series"), recursive = TRUE)
 
 # the report files: the AI kit's sample answer (four tables)
-tfl_ai_unpack(system.file("ai", "example", "onco-answer.md", package = "tflspec"),
+tfl_ai_unpack(system.file("ai", "example", "onco-answer.md", package = "tflplanner"),
               d, overwrite = TRUE)
 
 # the ARD, then each table: its plan and its RTF

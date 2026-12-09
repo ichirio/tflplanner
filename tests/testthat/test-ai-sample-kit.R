@@ -42,12 +42,12 @@ test_that("the sample ADSL has the baseline BMI the T-DM shell lists, and the sp
   .ai_sample_adam()
   expect_identical(.Random.seed, s1)
   # the documents the agent reads list them
-  dx <- paste(readLines(system.file("ai-sample", "define.xml", package = "tflspec"), warn = FALSE),
+  dx <- paste(readLines(system.file("ai-sample", "define.xml", package = "tflplanner"), warn = FALSE),
               collapse = "
 ")
   expect_match(dx, 'OID="IT.ADSL.BMIBL"', fixed = TRUE)
   skip_if_not_installed("readxl")
-  v <- readxl::read_excel(system.file("ai-sample", "adam_spec.xlsx", package = "tflspec"),
+  v <- readxl::read_excel(system.file("ai-sample", "adam_spec.xlsx", package = "tflplanner"),
                           sheet = "Variables")
   expect_true(all(c("HEIGHTBL", "WEIGHTBL", "BMIBL") %in% v$Variable[v$Dataset == "ADSL"]))
   expect_identical(v$Label[v$Variable == "BMIBL"], "Baseline BMI (kg/m2)")
