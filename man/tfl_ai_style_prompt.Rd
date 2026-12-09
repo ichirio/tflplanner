@@ -11,7 +11,7 @@ tfl_ai_style_prompt(rtf_dir = NULL, dir = NULL, standard = NULL)
 \code{NULL}: \verb{past_tfl/} in \code{dir}.}
 
 \item{dir}{The company's AI folder.  \code{NULL}: the option
-\code{tflspec.ai_home}, else \verb{ai/} of tflspec's data folder.}
+\code{tflspec.ai_home}.}
 
 \item{standard}{The company standard's conventions, or \code{NULL} for none:
 a data frame with \code{kind}, \code{key} and \code{value} (kind \code{all} for every
@@ -44,8 +44,8 @@ anywhere; the files and what is learned stay in the folder.
 }
 \details{
 The folder is the company's AI folder (\code{dir}; default the option
-\code{tflspec.ai_home}, else \verb{ai/} of tflspec's data folder,
-\code{\link[tools:R_user_dir]{tools::R_user_dir()}}; tflplanner sets it to \verb{ai/} of its home):
+\code{tflspec.ai_home}, which tflplanner sets to \verb{ai/} of its home; with
+neither, it stops):
 \verb{past_tfl/} (the past RTF reports, a subfolder a study: the person puts
 them there), \code{AGENTS-learn.md}, \verb{learn/} and \code{company_hints.yml}.
 }

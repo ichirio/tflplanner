@@ -9,8 +9,7 @@ tfl_ai_style_read(file = NULL)
 \arguments{
 \item{file}{The agent's file (YAML), with the header \code{tfl_company_hints};
 \code{NULL}: \code{company_hints.yml} in the company's AI folder (the option
-\code{tflspec.ai_home}, else \verb{ai/} of tflspec's data folder,
-\code{\link[tools:R_user_dir]{tools::R_user_dir()}}).}
+\code{tflspec.ai_home}).}
 }
 \value{
 A data frame, one row a convention, in the order written:

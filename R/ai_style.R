@@ -21,11 +21,19 @@
 #  <tflplanner.home>/ai): past_tfl/ (the past RTFs), AGENTS-learn.md (the
 #  learning kit), learn/ (what R read), company_hints.yml (what the agent
 #  writes) and reference/ (the optional pack, tfl_ai_reference_build()).
-.ai_home <- function() {
-  getOption("tflspec.ai_home") %||% file.path(tools::R_user_dir("tflspec", "data"), "ai")
+#  The company AI folder is the option tflspec.ai_home, which tflplanner
+#  sets to ai/ of its home when loaded (no other default, tflspec#1048):
+#  with no option, a function that needs the folder (`need`) stops and says
+#  so, and one that only copies what is there finds nothing.
+.ai_home <- function(need = TRUE, fn = "tflspec") {
+  h <- getOption("tflspec.ai_home")
+  if (is.character(h) && length(h) == 1L && !is.na(h) && nzchar(h)) return(h)
+  if (!isTRUE(need)) return(NULL)
+  tflspec::.ard_stop(sprintf(paste0("%s: no company AI folder: give the folder, or set the option ",
+                                    "tflspec.ai_home (tflplanner sets it to ai/ of its home)."), fn))
 }
 
-.ai_style_default_out <- function() file.path(.ai_home(), "company_hints.yml")
+.ai_style_default_out <- function(fn = "tflspec") file.path(.ai_home(fn = fn), "company_hints.yml")
 
 #' The look of a folder of RTF reports, as numbers
 #'
@@ -208,15 +216,15 @@ tfl_rtf_style_scan <- function(rtf_dir) {
 #' anywhere; the files and what is learned stay in the folder.
 #'
 #' The folder is the company's AI folder (`dir`; default the option
-#' `tflspec.ai_home`, else `ai/` of tflspec's data folder,
-#' [tools::R_user_dir()]; tflplanner sets it to `ai/` of its home):
+#' `tflspec.ai_home`, which tflplanner sets to `ai/` of its home; with
+#' neither, it stops):
 #' `past_tfl/` (the past RTF reports, a subfolder a study: the person puts
 #' them there), `AGENTS-learn.md`, `learn/` and `company_hints.yml`.
 #'
 #' @param rtf_dir The folder of the past RTF reports (a subfolder a study).
 #'   `NULL`: `past_tfl/` in `dir`.
 #' @param dir The company's AI folder.  `NULL`: the option
-#'   `tflspec.ai_home`, else `ai/` of tflspec's data folder.
+#'   `tflspec.ai_home`.
 #' @param standard The company standard's conventions, or `NULL` for none:
 #'   a data frame with `kind`, `key` and `value` (kind `all` for every
 #'   kind), as [tfl_ai_style_diff()] takes it.  Given, it is written to
@@ -229,7 +237,7 @@ tfl_rtf_style_scan <- function(rtf_dir) {
 #' @seealso [tfl_ai_style_read()], [tfl_ai_style_diff()]
 #' @export
 tfl_ai_style_prompt <- function(rtf_dir = NULL, dir = NULL, standard = NULL) {
-  dir <- dir %||% .ai_home()
+  dir <- dir %||% .ai_home(fn = "tfl_ai_style_prompt()")
   rtf_dir <- rtf_dir %||% file.path(dir, "past_tfl")
   if (!is.character(rtf_dir) || length(rtf_dir) != 1L || !dir.exists(rtf_dir)) {
     tflspec::.ard_stop("tfl_ai_style_prompt(): `rtf_dir` is a folder of RTF files.")
@@ -361,8 +369,7 @@ tfl_ai_style_prompt <- function(rtf_dir = NULL, dir = NULL, standard = NULL) {
 #'
 #' @param file The agent's file (YAML), with the header `tfl_company_hints`;
 #'   `NULL`: `company_hints.yml` in the company's AI folder (the option
-#'   `tflspec.ai_home`, else `ai/` of tflspec's data folder,
-#'   [tools::R_user_dir()]).
+#'   `tflspec.ai_home`).
 #' @return A data frame, one row a convention, in the order written:
 #'   `kind` (`all` for every kind), `key`, `value`, `seen`, `of`,
 #'   `evidence` (the kind's files the agent read, ` | ` between), `adopt`
@@ -377,7 +384,7 @@ tfl_ai_style_prompt <- function(rtf_dir = NULL, dir = NULL, standard = NULL) {
 #' @seealso [tfl_ai_style_diff()]
 #' @export
 tfl_ai_style_read <- function(file = NULL) {
-  file <- file %||% .ai_style_default_out()
+  file <- file %||% .ai_style_default_out("tfl_ai_style_read()")
   if (!file.exists(file)) tflspec::.ard_stop(sprintf("tfl_ai_style_read(): nothing learned at %s yet.", file))
   # (n, N, y as text: a statistic is called n)
   y <- tryCatch(tflspec::.yaml_read(file, handlers = tflspec::.yaml_handlers()), error = function(e) {
