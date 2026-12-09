@@ -200,6 +200,7 @@ setup_tflplanner <- function(home = NULL, studies_root = NULL,
     }
   }
   .write_config(cfg, home)
+  .tflspec_home_options(home)
   message("tflplanner home: ", home, "\nnew studies go to: ",
           cfg$studies_root)
   if (isTRUE(sample)) {

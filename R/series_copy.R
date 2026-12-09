@@ -9,6 +9,10 @@
 #   <study>/spec/series/<series>/R/<function>.R        a whole copy of each of the
 #                                                       series' own R functions
 #                                                       (tflspec#1096), when it has R/
+#   <study>/spec/series/<series>/ard_methods.yml ...   a whole copy of each of the
+#                                                       company's part SPEC files
+#                                                       the series holds beside its
+#                                                       series.yml (canon 12-09)
 #   <study>/spec/series/<series>/copied.yml            written by these functions
 #                                                       only: one entry a copied file
 #
@@ -155,6 +159,48 @@
   file.path(d, sub("^R/", "", key))
 }
 
+# ---- the company's part SPEC files a series holds (canon 12-09) ---------------
+
+# The part SPEC files a company series holds beside its series.yml, as they
+# are (tflspec's part files, tflspec 4-9-6): the study's copy of the series
+# takes them with it, and tflplanner reads the study's copy (.study_part()).
+# The company standards' workbook goes the same way, as it is: its settings
+# sheet (listing_type) is what the study's programs read of it.
+.copy_part_files <- c("options.yml", "ard_methods.yml", "ard_statistics.yml",
+                      "code_templates.yml", "setup_code.yml", "company_standards.xlsx")
+
+# whether a copied.yml key is a part file's ("ard_methods.yml")
+.copy_is_part_key <- function(key) key %in% .copy_part_files
+
+# "<series>/ard_methods.yml": a part file's id, as tfl_template_status()
+# lists it and tfl_template_diff() / tfl_recopy_templates() take it
+.copy_is_part_id <- function(id) {
+  is.character(id) && length(id) == 1L && !is.na(id) && grepl("^[^/]+/[^/]+$", id) &&
+    .copy_is_part_key(sub("^[^/]+/", "", id))
+}
+
+# The part files of series `s` the study's copy takes: each one beside the
+# source's series.yml (`src`, .copy_source(); NULL: none found) the copy
+# has not, copied and recorded as series.yml is; those it has, "present".
+# Gives list(entries, rows).
+.copy_part_series <- function(root, s, entries, src) {
+  rows <- list()
+  if (is.null(src)) return(list(entries = entries, rows = rows))
+  for (key in .copy_part_files) {
+    from <- file.path(src$path, key)
+    if (!file.exists(from)) next
+    dest <- file.path(root, s, key)
+    if (file.exists(dest)) {
+      rows[[length(rows) + 1L]] <- .copied_row(s, key, dest, .copied_from_file(entries[[key]], key),
+                                               .copy_md5(dest), "present")
+    } else {
+      entries[[key]] <- .copied_copy(from, dest, src)
+      rows[[length(rows) + 1L]] <- .copied_row(s, key, dest, from, entries[[key]]$md5, "copied")
+    }
+  }
+  list(entries = entries, rows = rows)
+}
+
 # "<series>/R/<file>.R": an R file's id, as tfl_template_status() lists it
 # and tfl_template_diff() / tfl_recopy_templates() take it
 .copy_is_r_id <- function(id) {
@@ -201,8 +247,9 @@
     entries <- .copied_read(root, s)
     src <- tryCatch(.copy_source(s, entries), error = function(e) NULL)
     r <- .copy_r_series(root, s, entries, src)
-    if (any(vapply(r$rows, function(x) identical(x$status, "copied"), NA))) {
-      .copied_write(root, s, r$entries)
+    pa <- .copy_part_series(root, s, r$entries, src)
+    if (any(vapply(c(r$rows, pa$rows), function(x) identical(x$status, "copied"), NA))) {
+      .copied_write(root, s, pa$entries)
     }
   }
   invisible()
@@ -306,6 +353,7 @@
   if (is.null(folder)) return(NA_character_)
   if (identical(key, "series.yml")) return(file.path(folder, "series.yml"))
   if (.copy_is_r_key(key)) return(.copy_r_source(folder, key))
+  if (.copy_is_part_key(key)) return(file.path(folder, key))
   file.path(folder, "templates", paste0(entry$from$template %||% .copied_key_name(key), ".yml"))
 }
 
@@ -416,6 +464,16 @@
 #' installed as a package has no R files there: its functions are called
 #' from the package, and nothing is copied.
 #'
+#' A company series holds its part SPEC files beside its `series.yml`
+#' (`options.yml`, `ard_methods.yml`, `ard_statistics.yml`,
+#' `code_templates.yml`, `setup_code.yml`: tflspec's part files, and the
+#' company standards' workbook `company_standards.xlsx`, each as it is).  Each one it has is copied with its `series.yml`, whole, into
+#' `<study_dir>/spec/series/<series>/`, and recorded the same way (the key
+#' is the file's name).  While the study is open, tflplanner reads the ARD
+#' methods, the ARD statistics, the code templates and the settings
+#' (`listing_type`) from that copy (the built-in ones when the copy has
+#' none), not from the company standards.
+#'
 #' With `series`, it copies each series named whole: its `series.yml`, its
 #' R files and every template in its `templates/` folder, from the same
 #' source and with the same record as one template.  Files the study has already are kept
@@ -453,14 +511,15 @@
 #'   `"<series>/R/<file>.R"`).
 #' @return `tfl_copy_templates()` and `tfl_recopy_templates()`: a data
 #'   frame, one row a file -- `series`, `template` (the copy's name; `NA`
-#'   for `series.yml`; `R/<file>.R` for one of the series' R files),
+#'   for `series.yml`; `R/<file>.R` for one of the series' R files; the
+#'   file's name for a part file, `ard_methods.yml`),
 #'   `file` (the study's copy), `from` (the source file),
 #'   `md5` (the copy's) and `status` (`"copied"` or `"present"`, already in
 #'   the study and left as it is; `"recopied"`).
 #'
 #'   `tfl_template_status()`: a data frame, one row a copied file --
 #'   `series`, `template` (`NA` for `series.yml`, `R/<file>.R` for an R
-#'   file), `file`, `from`,
+#'   file, the file's name for a part file), `file`, `from`,
 #'   `copied_at` and `status`: `"same"`, `"source_changed"` (the source's
 #'   md5 differs from `copied.yml`), `"study_changed"` (the copy's md5
 #'   differs from `copied.yml`), `"both_changed"` or `"source_missing"`.
@@ -577,6 +636,10 @@ tfl_copy_templates <- function(study_dir, templates = NULL, as = NULL, dir = NUL
       r_files <- .copy_r_series(root, s, entries, src)
       entries <- r_files$entries
       rows <- c(rows, r_files$rows)
+      # (the company's part SPEC files beside its series.yml, canon 12-09)
+      parts <- .copy_part_series(root, s, entries, src)
+      entries <- parts$entries
+      rows <- c(rows, parts$rows)
     }
     key <- paste0("templates/", to, ".yml")
     dest <- file.path(root, s, key)
@@ -602,7 +665,7 @@ tfl_copy_templates <- function(study_dir, templates = NULL, as = NULL, dir = NUL
 }
 
 # The templates a copy takes: each one asked for, then the definitions its
-# `extends:` chain names in the same series (PR-3a: a template extends a
+# `extends:` chain names in the same series (every parent of a list) (PR-3a: a template extends a
 # style or another layout of its series folder), each once.  The chain is
 # read in the source (the series' folder); a parent the study has already
 # is left as it is by the copy.
@@ -623,15 +686,29 @@ tfl_copy_templates <- function(study_dir, templates = NULL, as = NULL, dir = NUL
   out
 }
 
-# A definition file's `extends:` (a top-level key, one name of the same
-# series); NULL when it has none.  Read as text: a definition holds tags
-# (!r ...) a plain YAML read does not know.
+# A definition file's `extends:` (a top-level key): the names of the
+# definitions of the same series it extends, in the order written -- one
+# name, or a list of them (canon 12-07: several parents whose steps do not
+# overlap), written `[a, b]` or as a block of `- a` lines; NULL when it has
+# none.  Read as text: a definition holds tags (!r ...) a plain YAML read
+# does not know.
 .copy_extends_of <- function(file) {
-  x <- grep("^extends:", readLines(file, warn = FALSE, encoding = "UTF-8"), value = TRUE)
-  if (!length(x)) return(NULL)
-  v <- trimws(sub("#.*$", "", sub("^extends:", "", x[[1L]])))
-  v <- gsub("^[\"']|[\"']$", "", v)
-  if (grepl(.copy_name_re, v)) v
+  lines <- readLines(file, warn = FALSE, encoding = "UTF-8")
+  at <- grep("^extends:", lines)
+  if (!length(at)) return(NULL)
+  bare <- function(v) gsub("^[\"']|[\"']$", "", trimws(sub("#.*$", "", v)))
+  v <- bare(sub("^extends:", "", lines[[at[[1L]]]]))
+  v <- if (!nzchar(v)) {
+    # (a block list: the `- name` lines below it)
+    rest <- lines[-seq_len(at[[1L]])]
+    end <- which(!grepl("^\\s*(-.*)?(#.*)?$", rest))
+    rest <- rest[seq_len(if (length(end)) end[[1L]] - 1L else length(rest))]
+    bare(sub("^\\s*-", "", grep("^\\s*-", rest, value = TRUE)))
+  } else if (grepl("^\\[.*\\]$", v)) {
+    bare(strsplit(sub("^\\[(.*)\\]$", "\\1", v), ",", fixed = TRUE)[[1L]])
+  } else v
+  v <- v[grepl(.copy_name_re, v)]
+  if (length(v)) v
 }
 
 #' @rdname tfl_copy_templates
@@ -654,6 +731,7 @@ tfl_template_status <- function(study_dir, dir = NULL) {
       is_series <- identical(key, "series.yml")
       source <- if (is.null(src)) NA_character_ else if (is_series) file.path(src$path, "series.yml") else
         if (.copy_is_r_key(key)) .copy_r_source(src$path, key) else
+        if (.copy_is_part_key(key)) file.path(src$path, key) else
         file.path(src$path, "templates", paste0(e$from$template %||% .copied_key_name(key), ".yml"))
       rows[[length(rows) + 1L]] <- data.frame(
         series = s, template = if (is_series) NA_character_ else .copied_key_name(key),
@@ -672,7 +750,9 @@ tfl_template_status <- function(study_dir, dir = NULL) {
 
 # a copied template: its series, name, copy, entries and current source file
 .copy_copied_tpl <- function(study_dir, template, fn) {
-  if (.copy_is_r_id(template)) return(.copy_copied_r(study_dir, template, fn))
+  if (.copy_is_r_id(template) || .copy_is_part_id(template)) {
+    return(.copy_copied_r(study_dir, template, fn))
+  }
   p <- .copy_tpl_id(template, fn)
   root <- .copy_root(study_dir)
   key <- paste0("templates/", p[["template"]], ".yml")
@@ -695,8 +775,8 @@ tfl_template_status <- function(study_dir, dir = NULL) {
        entries = entries, copy = copy, source = source, src = src)
 }
 
-# ... a copied R file ("<series>/R/<file>.R"), the same way; its `template`
-# its key, "R/<file>.R"
+# ... a copied R file ("<series>/R/<file>.R") or part file
+# ("<series>/ard_methods.yml"), the same way; its `template` its key
 .copy_copied_r <- function(study_dir, id, fn) {
   s <- sub("/.*$", "", id)
   .copy_check_name(s, fn)
@@ -709,7 +789,8 @@ tfl_template_status <- function(study_dir, dir = NULL) {
          "\", series = \"", s, "\").", call. = FALSE)
   }
   src <- .copy_source(s, entries)
-  source <- if (is.null(src)) NA_character_ else .copy_r_source(src$path, key)
+  source <- if (is.null(src)) NA_character_ else
+    if (.copy_is_part_key(key)) file.path(src$path, key) else .copy_r_source(src$path, key)
   if (is.na(source) || !file.exists(source)) {
     stop(fn, ": the source of ", id, " is missing (", .copied_from_file(entries[[key]], key), ").",
          call. = FALSE)
@@ -794,7 +875,8 @@ tfl_recopy_templates <- function(study_dir, templates) {
     entries <- x$entries
     # (an R file's record names no template)
     entries[[x$key]] <- .copied_copy(x$source, x$copy, x$src,
-                                     template = if (!.copy_is_r_key(x$key)) e$from$template %||% x$template,
+                                     template = if (!.copy_is_r_key(x$key) && !.copy_is_part_key(x$key))
+                                       e$from$template %||% x$template,
                                      as = nm)
     .copied_write(x$root, x$series, entries)
     rows[[length(rows) + 1L]] <- .copied_row(x$series, x$template,
