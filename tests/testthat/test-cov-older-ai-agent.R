@@ -3,7 +3,7 @@
 # built.csv, status.md, toc.yml, progress.md, agent_inputs.yml).  Error and
 # edge paths first.  Fictional data only.
 
-cov_ns <- function() asNamespace("tflspec")
+cov_ns <- function() asNamespace("tflplanner")
 
 cov_adam_dir <- function(env = parent.frame()) {
   d <- withr_tempdir(env)
