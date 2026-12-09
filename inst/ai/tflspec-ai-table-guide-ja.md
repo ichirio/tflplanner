@@ -10,7 +10,7 @@
 **RTF** を作り、仕上げは tflplanner のビルダーで行って採用します。すべて手元の
 PC の R で動き、tflspec は何も送信しません。
 
-英語版: 同じフォルダの `tflspec-ai-table-guide.md`（`system.file("ai", package = "tflspec")`）。
+英語版: 同じフォルダの `tflspec-ai-table-guide.md`（`system.file("ai", package = "tflplanner")`）。
 
 ## おすすめの AI の環境
 
@@ -482,7 +482,7 @@ for (x in c("adsl", "adae", "adrs", "adlb", "adtte")) {
   for (v in names(df)) if (is.factor(df[[v]])) df[[v]] <- as.character(df[[v]])
   haven::write_xpt(df, file.path(d, "adam", paste0(x, ".xpt")))
 }
-ex <- system.file("ai", "example", package = "tflspec")
+ex <- system.file("ai", "example", package = "tflplanner")
 r  <- tfl_ai_prepare(d, file.path(ex, "onco_toc_shell.xlsx"), adam = "adam",
                      study_id = "XYZ-ONC-01", size = 3, overwrite = TRUE)
 # the study's copy of its series (tflplanner makes it with a study; here the package's

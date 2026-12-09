@@ -203,7 +203,7 @@ test_that("the dry run keeps step 1 in ai/step1.yml first; a study with no ai/ w
   haven::write_xpt(df, file.path(adam, "adsl.xpt"))
   toc <- file.path(s$path, "docs", "toc.xlsx")
   dir.create(dirname(toc), recursive = TRUE, showWarnings = FALSE)
-  file.copy(system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflspec"), toc)
+  file.copy(system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflplanner"), toc)
   old <- options(tflplanner.ai_drafts = TRUE)
   on.exit(options(old), add = TRUE)
   shiny::testServer(server_for("KEP-2"), {
@@ -241,7 +241,7 @@ test_that("a new study: step 1 held until the requests are written, then kept in
   df <- utils::head(tflspec::adsl, 5L)
   for (v in names(df)) if (is.factor(df[[v]])) df[[v]] <- as.character(df[[v]])
   haven::write_xpt(df, file.path(adam, "adsl.xpt"))
-  toc <- system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflspec")
+  toc <- system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflplanner")
   old <- options(tflplanner.ai_drafts = TRUE)
   on.exit(options(old), add = TRUE)
   shiny::testServer(server_for("KEP-3"), {
@@ -279,7 +279,7 @@ prepared_study <- function(id, ..., env = parent.frame()) {
   s <- new_study(id)
   dir.create(file.path(s$path, "docs"), showWarnings = FALSE)
   toc <- file.path(s$path, "docs", "toc.xlsx")
-  file.copy(system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflspec"), toc)
+  file.copy(system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflplanner"), toc)
   suppressWarnings(tfl_ai_prepare(s$path, toc = toc, adam = adam, dry_run = FALSE,
                                            quiet = TRUE, ...))
   list(study = s, toc = toc, adam = adam)
@@ -288,8 +288,8 @@ prepared_study <- function(id, ..., env = parent.frame()) {
 skip_if_no_prepare_settings <- function() {
   skip_if_not_installed("yaml")
   skip_if_not_installed("haven")
-  skip_if(!exists("tfl_ai_prepare_settings", envir = asNamespace("tflspec"), inherits = FALSE),
-          "this tflspec has no tfl_ai_prepare_settings()")
+  skip_if(!exists("tfl_ai_prepare_settings", envir = asNamespace("tflplanner"), inherits = FALSE),
+          "this tflplanner has no tfl_ai_prepare_settings()")
 }
 
 test_that("a study opened in the tab: step 1 filled from the ai/prepare.yml tflspec wrote", {
