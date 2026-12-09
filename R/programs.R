@@ -87,6 +87,9 @@ report_info <- function(x, output_id) {
       steps <- d$data %||% list()
       read <- unlist(lapply(steps, function(s)
         if (isTRUE(s$step %in% c("read", "join"))) s$dataset))
+      # (a series template's figure reads its analysis data: its datasets)
+      ad <- .adata_rows(x, output_id)
+      read <- c(read, unlist(lapply(ad$data_id, .adata_datasets, ad = ad, po = x$ard$populations)))
       if (length(read)) read else report_datasets(x, output_id)
     },
     character())
