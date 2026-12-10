@@ -8,8 +8,8 @@ tfl_ai_diff(current, answer, task = NULL)
 }
 \arguments{
 \item{current}{What there is now: \code{toc}, a data frame of TOC rows
-(\code{\link[=tfl_read_toc]{tfl_read_toc()}}'s fields as columns; \code{NULL} for none); \code{figure}, a
-\code{\link[=tfl_fig_design]{tfl_fig_design()}} (\code{NULL} for none).  A \code{tfl_ai_answer} is accepted
+(\code{\link[tflspec:tfl_read_toc]{tfl_read_toc()}}'s fields as columns; \code{NULL} for none); \code{figure}, a
+\code{\link[tflspec:tfl_fig_design]{tfl_fig_design()}} (\code{NULL} for none).  A \code{tfl_ai_answer} is accepted
 too.}
 
 \item{answer}{A \code{tfl_ai_answer}, or what \code{current} is.}

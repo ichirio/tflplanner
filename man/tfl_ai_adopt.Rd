@@ -45,7 +45,7 @@ redrafted a report replaces the adopted file only with \code{overwrite = TRUE} -
 \details{
 A draft that has no column widths (it went through neither
 \code{\link[=tfl_ai_collect_answers]{tfl_ai_collect_answers()}} nor \code{run.R}) gets tflspec's first, as
-\code{\link[=tfl_fill_widths]{tfl_fill_widths()}} writes them -- into the draft, so that the adopted
+\code{\link[tflspec:tfl_fill_widths]{tfl_fill_widths()}} writes them -- into the draft, so that the adopted
 file is the draft -- with their assumption; a report that has its widths
 is adopted as it is.  Where they cannot be filled, the report is adopted
 without, and a message says so.

@@ -20,7 +20,8 @@ A list of \code{rtftable} pages.
 Plans the report's table from the definition as it stands (saved or
 not) and the report's normalized data, and gives its pages -- what
 \code{\link[tflspec:tfl_report]{tflspec::tfl_report()}} lays out -- or an HTML rendering of them.
-
+}
+\details{
 With a study's spec, the definition is the report resolved -- its
 template chain and the study's copy of its series (its stub, cells,
 blanks, columns and column header) -- planned as its program plans it
