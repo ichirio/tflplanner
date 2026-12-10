@@ -404,7 +404,7 @@
     res <- toc_result()
     if (inherits(res, "error") || !.toc_has_item(res, "population") || !nrow(res$reports)) return(NULL)
     po <- rv$p$ard$populations
-    adsl <- tryCatch(an_data(po$dataset[1L] %||% "ADSL"), error = function(e) NULL)
+    adsl <- tryCatch(an_data(po$dataset[1L] %||% tflspec::.subject_data()), error = function(e) NULL)
     tryCatch(toc_populations(rv$p, res$reports, data = adsl), error = function(e) NULL)
   })
   toc_pop_ui <- function() {

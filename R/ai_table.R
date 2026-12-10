@@ -698,7 +698,7 @@
         ds <- if (isTRUE(attr(have, "coded"))) "" else toupper(attr(have, "dataset") %||% "")
       }
     } else if (!nzchar(ds) && !is.null(a[["population"]])) {
-      ds <- "ADSL"
+      ds <- tflspec::.subject_data()
     }
     if (!is.null(known_ds) && nzchar(ds) && !ds %in% known_ds) {
       add(paste(w, "dataset"), sprintf("%s is not among the datasets given (%s)", ds,

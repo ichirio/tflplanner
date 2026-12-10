@@ -538,7 +538,7 @@
   # without it would show "(not chosen)" and send it (#418)
   pop_choices <- function(now = NA) {
     po <- .study_set_rows(rv$p)
-    adsl <- tryCatch(an_data(po$dataset[1L] %||% "ADSL"), error = function(e) NULL)
+    adsl <- tryCatch(an_data(po$dataset[1L] %||% tflspec::.subject_data()), error = function(e) NULL)
     lab <- vapply(po$population_id, function(id) {
       l <- .pop_label(rv$p, id, adsl)
       if (identical(l, id)) id else sprintf("%s \u2014 %s", id, l)

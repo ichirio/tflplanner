@@ -621,7 +621,7 @@ toc_snapshot <- function(spec, title_offset = 0L, last = NULL) {
   have <- x$ard$datasets$dataset
   v <- have[match(toupper(v), toupper(have))]
   pds <- po$dataset[match(pop, po$population_id)]
-  v <- setdiff(v[!is.na(v)], c(pds, "ADSL"))
+  v <- setdiff(v[!is.na(v)], c(pds, tflspec::.subject_data()))
   if (!length(v)) return(out(x))
   x <- .ensure_pop_adata(x, output_id, pop)
   subj <- attr(x, "data_id")
@@ -642,7 +642,7 @@ toc_snapshot <- function(spec, title_offset = 0L, last = NULL) {
   ad <- .adata_rows(x, output_id)
   po <- x$ard$populations
   pds <- po$dataset[match(pop, po$population_id)]
-  subj <- .adata_same_as(ad, if (is.na(pds)) "ADSL" else pds, pop, NA, NA)
+  subj <- .adata_same_as(ad, if (is.na(pds)) tflspec::.subject_data() else pds, pop, NA, NA)
   if (is.na(subj)) return(character())
   v <- .split_bar(x$outputs$datasets[match(output_id, x$outputs$output_id)] %||% NA)
   have <- x$ard$datasets$dataset

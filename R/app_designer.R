@@ -158,7 +158,7 @@
   used <- vapply(dat, function(d) {
     if (is.na(d)) return(0L)
     ds <- toupper(trimws(unlist(strsplit(d, "[+/]"))))
-    length(intersect(setdiff(ds, "ADSL"), toupper(have)))
+    length(intersect(setdiff(ds, tflspec::.subject_data()), toupper(have)))
   }, 0L, USE.NAMES = FALSE)
   best <- if (any(ok)) which(ok)[which.max(used[ok])] else NA
   own <- if (length(current) == 1L && !is.na(current)) which(templates$template == current & ok)
