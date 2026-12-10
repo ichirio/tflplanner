@@ -1404,11 +1404,9 @@
     st <- .ard_program_state(code, f)
     shiny::p(class = "small text-muted mb-1",
              shiny::code(rel), " ",
-             t(switch(st,
+             t(.program_state_text(st,
                missing = "No file yet. Saving writes it.",
-               current = "The saved program is the one below.",
-               generated = "The definition has changed: saving rewrites the program as below.",
-               edited = "The saved program was edited by hand. Saving writes it again from the definition (the edited one is kept in programs/.edited/).")))
+               generated = "The definition has changed: saving rewrites the program as below.")))
   })
   shiny::observeEvent(input$ard_preview, {
     if (is.null(ard_target())) return(notify(t("Choose a report"), "warning"))

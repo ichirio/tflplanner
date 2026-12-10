@@ -1463,9 +1463,12 @@
   output$pd_yaml <- shiny::renderText({
     d <- design()
     shiny::req(d)
-    f <- tempfile(fileext = ".yml")
-    on.exit(unlink(f))
-    tflspec::tfl_write_fig_design(d, f)
-    paste(readLines(f, encoding = "UTF-8"), collapse = "\n")
+    # (as tflspec::tfl_write_fig_design() writes it, as text)
+    x <- tflspec::.fig_design_list(d)
+    if (length(x$content)) {
+      yaml::as.yaml(x, indent.mapping.sequence = TRUE, handlers = tflspec::.yaml_out_handlers())
+    } else {
+      yaml::as.yaml(x)
+    }
   })
 }
