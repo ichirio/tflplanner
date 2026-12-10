@@ -1146,7 +1146,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       asm <- y$assumptions %||% list()
       # (copied into the study: its own spec/outputs/<id>.yml -- the check
       # reads the draft, ai/spec/outputs, either way)
-      adopted <- file.exists(file.path(path(), "spec", "outputs", paste0(id, ".yml")))
+      adopted <- file.exists(file.path(tflspec::.study_path("outputs", path()), paste0(id, ".yml")))
       .ai_notes_block(asm, cf, id, adopted, ns(""), t)
     }
     output$result_all <- shiny::renderUI({

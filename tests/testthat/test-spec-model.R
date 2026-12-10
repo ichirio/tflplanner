@@ -30,7 +30,7 @@ test_that("an opened study holds its spec, in step with the sheets' view", {
   expect_setequal(names(sp$outputs), s$planner$outputs$output_id)
   expect_true(all(vapply(sp$outputs, inherits, NA, "tfl_output")))
   expect_identical(sp$where[["T-14-1-1"]], "spec/outputs/T-14-1-1.yml")
-  expect_true(all(c(.study_file, "spec/toc.yml") %in% names(sp$text)))
+  expect_true(all(c(.study_file(), "spec/toc.yml") %in% names(sp$text)))
   expect_true(.same_planner(sp$base, s$planner))
   # the view made from the spec is the sheets the screens read
   v <- .planner_from_spec(sp$study, sp$outputs)

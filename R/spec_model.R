@@ -201,7 +201,7 @@
   s <- .bridge_seed(body, tmp, seed)
   tflspec::tfl_yaml_from_sheets(.planner_sheets(body, meta, style, codelists, company), tmp,
                                 overwrite = TRUE, series = s$series)
-  .study_yml_own_settings(file.path(tmp, .study_file), body$study)
+  .study_yml_own_settings(file.path(tmp, .study_file()), body$study)
   rel <- list.files(tmp, recursive = TRUE)
   rel <- setdiff(rel, file.path(study_layout()[["spec"]], "_not_converted.yml"))
   # (the copy of the series the bridge started from is no file it writes: the
@@ -254,7 +254,7 @@
 .series_seeds <- new.env(parent = emptyenv())
 .series_seed <- function(series) {
   d <- .series_seeds[[series]]
-  if (!is.null(d) && file.exists(file.path(d, "series.yml"))) return(d)
+  if (!is.null(d) && file.exists(tflspec::.series_spec_file(d))) return(d)
   root <- tempfile("tflplanner-seed")
   dir.create(root, recursive = TRUE)
   invisible(tfl_copy_templates(root, series = series))
@@ -326,9 +326,9 @@
   tmp <- tempfile("tflplanner-yaml")
   s <- .bridge_seed(body, tmp, seed)
   tflspec::tfl_yaml_from_sheets(sh, tmp, overwrite = TRUE, series = s$series)
-  .study_yml_own_settings(file.path(tmp, .study_file), body$study)
+  .study_yml_own_settings(file.path(tmp, .study_file()), body$study)
   list(dir = tmp, text = stats::setNames(list(
-    readLines(file.path(tmp, .study_file), encoding = "UTF-8", warn = FALSE)), .study_file))
+    readLines(file.path(tmp, .study_file()), encoding = "UTF-8", warn = FALSE)), .study_file()))
 }
 
 # The study's own settings (.study_own_settings: the treatment variable and
@@ -390,7 +390,7 @@
 # series (a file of the study's copy of its series, spec/series/)
 .spec_part <- function(rel) {
   sp <- study_layout()[["spec"]]
-  if (identical(rel, .study_file)) return(list(kind = "study"))
+  if (identical(rel, .study_file())) return(list(kind = "study"))
   if (startsWith(rel, paste0(sp, "/outputs/"))) return(list(kind = "output"))
   if (startsWith(rel, paste0(sp, "/series/"))) return(list(kind = "series"))
   list(kind = tools::file_path_sans_ext(basename(rel)))
@@ -433,7 +433,7 @@
     ifelse(startsWith(f, r), substring(f, nchar(r) + 1L), f)
   }
   p <- e$problems
-  if (!NROW(p)) return(.spec_problems(rel(as.character(e$file %||% .study_file)[1L]), conditionMessage(e), severity))
+  if (!NROW(p)) return(.spec_problems(rel(as.character(e$file %||% .study_file())[1L]), conditionMessage(e), severity))
   more <- if ("more" %in% names(p)) ifelse(is.na(p$more) | !nzchar(p$more), "", paste0("\n", p$more)) else ""
   .spec_problems(rel(p$file), paste0("`", p$key, "`: ", p$text, more), severity)
 }
@@ -512,7 +512,7 @@
                     error = function(err) NULL)
     if (is.null(old)) return(NULL)
     unlink(old$dir, recursive = TRUE)
-    if (!identical(old$text[[.study_file]], e$was$text[[.study_file]])) return(NULL)
+    if (!identical(old$text[[.study_file()]], e$was$text[[.study_file()]])) return(NULL)
     now <- tryCatch(.spec_bridge_study(key[[1L]], key[[2L]], key[[3L]], key[4L][[1L]], key[5L][[1L]],
                                        key[6L][[1L]]),
                     error = function(err) NULL)
@@ -527,8 +527,8 @@
     }
     out <- e$was
     out$dir <- tmp
-    out$text[[.study_file]] <- now$text[[.study_file]]
-    writeLines(now$text[[.study_file]], file.path(tmp, .study_file), useBytes = TRUE)
+    out$text[[.study_file()]] <- now$text[[.study_file()]]
+    writeLines(now$text[[.study_file()]], file.path(tmp, .study_file()), useBytes = TRUE)
     return(out)
   }
   NULL
@@ -593,16 +593,16 @@
   if (length(changed)) {
     # study.yml with the study's own lines: when it was created, when
     # updated, by which tflplanner
-    sy <- file.path(now$dir, .study_file)
-    if (.study_file %in% changed && file.exists(sy)) {
+    sy <- file.path(now$dir, .study_file())
+    if (.study_file() %in% changed && file.exists(sy)) {
       more <- list(created = meta$created %||% format(Sys.Date()),
                    updated = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
                    tflplanner = as.character(utils::packageVersion("tflplanner")))
-      lines <- now$text[[.study_file]]
+      lines <- now$text[[.study_file()]]
       # (no blank line between tflspec's part and the study's)
       while (length(lines) && !nzchar(trimws(lines[length(lines)]))) lines <- lines[-length(lines)]
       writeLines(c(lines, sub("\n$", "", yaml::as.yaml(more))), sy, useBytes = TRUE)
-      now$text[[.study_file]] <- readLines(sy, encoding = "UTF-8", warn = FALSE)
+      now$text[[.study_file()]] <- readLines(sy, encoding = "UTF-8", warn = FALSE)
     }
     new <- .spec_load(now$dir)
     # (the study as the bridge wrote it before the edits: read when a layer needs it)
@@ -706,8 +706,8 @@
   # same configuration and fields)
   if (!is.null(keep_now) && identical(style, p$spec$study$study$settings$style) &&
       identical(.bridge_fields(meta), .bridge_fields(p$spec$meta))) {
-    if (!is.null(keep_now$text[[.study_file]])) {
-      writeLines(keep_now$text[[.study_file]], file.path(now$dir, .study_file), useBytes = TRUE)
+    if (!is.null(keep_now$text[[.study_file()]])) {
+      writeLines(keep_now$text[[.study_file()]], file.path(now$dir, .study_file()), useBytes = TRUE)
     }
     .spec_base_put(list(p$spec$base, p$spec$meta, style, scl, sco, seed), keep_now)
     kept_now <- TRUE
@@ -968,7 +968,7 @@
     files[nrow(files) + 1L, ] <- list(to, if (same) "unchanged" else "written")
   }
   # a report's file no longer in the definition
-  for (r in setdiff(.spec_files_yaml(root), c(names(text), .study_file))) {
+  for (r in setdiff(.spec_files_yaml(root), c(names(text), .study_file()))) {
     if (isTRUE(own(r))) {
       unlink(file.path(root, r))
       files[nrow(files) + 1L, ] <- list(file.path(root, r), "removed")
@@ -981,7 +981,7 @@
 # for the time it was updated)
 .spec_file_same <- function(root, rel, text) {
   to <- file.path(root, rel)
-  drop <- if (identical(rel, .study_file)) function(x) x[!startsWith(x, "updated:")] else identity
+  drop <- if (identical(rel, .study_file())) function(x) x[!startsWith(x, "updated:")] else identity
   file.exists(to) && identical(drop(readLines(to, encoding = "UTF-8", warn = FALSE)), drop(text))
 }
 
@@ -1143,7 +1143,7 @@
   attr(p, "changed") <- NULL
   sp <- p$spec
   sp$study <- tflspec::tfl_study_rounding(sp$study, if (is.na(v)) NULL else v)
-  rel <- file.path(study_layout()[["spec"]], "options.yml")
+  rel <- tflspec::.study_path("options")
   # (no rounding and no company tokens: no options.yml)
   sp$text[[rel]] <- if (length(.options_kept(sp$study$options, sp$study$options))) {
     .study_part_lines(sp$study, "options")

@@ -51,7 +51,9 @@ study_layout <- function() {
   tflspec::tfl_study_layout()
 }
 
-.study_file <- "study.yml"
+# The study SPEC's file name (study.yml): tflspec's table of the study's
+# files (tflspec::.study_files())
+.study_file <- function() tflspec::.study_file("study")
 .table_file <- "table_spec.xlsx"
 .report_file <- "report_spec.xlsx"
 
@@ -178,7 +180,7 @@ study_layout <- function() {
   meta$updated <- format(Sys.time(), "%Y-%m-%d %H:%M:%S")
   meta$tflplanner <- as.character(utils::packageVersion("tflplanner"))
   meta <- lapply(meta, function(v) if (length(v) == 1L && is.na(v)) "" else v)
-  f <- file.path(path, .study_file)
+  f <- file.path(path, .study_file())
   # study.yml holds the YAML spec's study part too (its settings, keys,
   # setup code as !r, tagged values, comments): the fields' lines set, every
   # other line as it is
@@ -189,7 +191,7 @@ study_layout <- function() {
 }
 
 .read_meta <- function(path) {
-  f <- file.path(path, .study_file)
+  f <- file.path(path, .study_file())
   if (!file.exists(f)) stop("Not a study folder (no study.yml): ", path,
                             call. = FALSE)
   .meta_fields(yaml::read_yaml(f))
@@ -331,9 +333,9 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   s <- save_study(s, home = home)
   # the company's review depth of the AI agent into study.yml (the study's
   # own from now on), and the state told of the file as it is now
-  if (file.exists(file.path(path, .study_file))) {
+  if (file.exists(file.path(path, .study_file()))) {
     .aitab_review_write(path, .ai_review_company(std))
-    rel <- .study_file
+    rel <- .study_file()
     if (!is.null(s$planner$spec$text[[rel]])) {
       s$planner$spec$text[[rel]] <- readLines(file.path(path, rel), encoding = "UTF-8", warn = FALSE)
     }
@@ -399,7 +401,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   }
   root <- .series_copy_root(dir)
   s <- if (dir.exists(root)) basename(list.dirs(root, recursive = FALSE)) else character()
-  s <- s[file.exists(file.path(root, s, "series.yml"))]
+  s <- s[file.exists(tflspec::.series_spec_file(file.path(root, s)))]
   list(dir = if (length(s)) dir, series = s)
 }
 
@@ -445,7 +447,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
 #' @export
 open_study <- function(study, home = tflplanner_home()) {
   is_dir <- dir.exists(study) &&
-    file.exists(file.path(study, .study_file))
+    file.exists(file.path(study, .study_file()))
   id <- if (is_dir) .read_meta(study)$study_id else study
   st <- .read_state(id, home)
   if (is.null(st)) {

@@ -790,7 +790,7 @@ add_standard_defaults <- function(x, study_id) {
   p <- .spec_ensure(p, meta)
   sp <- p$spec
   sp$study$options$tokens <- tok
-  sp$text[[file.path(study_layout()[["spec"]], "options.yml")]] <- .study_part_lines(sp$study, "options")
+  sp$text[[tflspec::.study_path("options")]] <- .study_part_lines(sp$study, "options")
   sp$text <- sp$text[sort(names(sp$text), method = "radix")]
   # (bridged again with them: study.yml's `tokens:` without the rows that
   # say the company's words)

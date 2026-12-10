@@ -159,7 +159,7 @@
   if (is.character(dir) && length(dir) == 1L && !is.na(dir) && dir.exists(dir)) {
     root <- .series_copy_root(dir)
     have <- if (dir.exists(root)) basename(list.dirs(root, recursive = FALSE)) else character()
-    have <- have[file.exists(file.path(root, have, "series.yml"))]
+    have <- have[file.exists(tflspec::.series_spec_file(file.path(root, have)))]
     if (length(have) > 1L) {
       stop("The study copies ", length(have), " series (", paste(have, collapse = ", "),
            "): name the series (<series>/<template>); a study has no main series.", call. = FALSE)
@@ -176,7 +176,7 @@
 .pgs_copied <- function(st, series) {
   dir <- if (is.list(st)) st$dir
   is.character(dir) && length(dir) == 1L && !is.na(dir) &&
-    file.exists(file.path(.copy_root(dir), series, "series.yml"))
+    file.exists(tflspec::.series_spec_file(file.path(.copy_root(dir), series)))
 }
 
 # The definition a target's page is read from, "<series>/<name>": a
@@ -233,7 +233,7 @@
   series <- sub("/.*$", "", id)
   copied <- .pgs_copied(st, series)
   dir <- if (copied) st$dir
-  fs <- if (copied) list.files(file.path(.copy_root(dir), series, "templates"), full.names = TRUE)
+  fs <- if (copied) list.files(tflspec::.series_templates_dir(file.path(.copy_root(dir), series)), full.names = TRUE)
   key <- list(dir, fs, if (length(fs)) file.mtime(fs))
   k <- .pgs_chain_cache[[id]]
   if (!is.null(k) && identical(k$key, key)) return(k$out)
@@ -625,7 +625,7 @@
   }
   if (!identical(new_tk %||% list(), old_tk %||% list())) {
     sp$study$study$tokens <- if (length(new_tk)) new_tk
-    sp$text[[.study_file]] <- .study_yml_tokens_lines(sp$text[[.study_file]], new_tk)
+    sp$text[[.study_file()]] <- .study_yml_tokens_lines(sp$text[[.study_file()]], new_tk)
     sp$style_edits <- NULL
     p$spec <- sp
     p <- .spec_view_study_page(p)

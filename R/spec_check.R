@@ -50,16 +50,16 @@
 # defaults' (spec/defaults.yml)
 .sheet_file <- function(part, sheet, ard_file = NULL, output_id = NA_character_) {
   sp <- study_layout()[["spec"]]
-  if (identical(part, "outputs") && identical(sheet, "(setup)")) return(.study_file)
+  if (identical(part, "outputs") && identical(sheet, "(setup)")) return(.study_file())
   if (identical(part, "ard") && sheet %in% c("datasets", "populations", "study")) {
-    return(file.path(sp, "data.yml"))
+    return(tflspec::.study_path("data"))
   }
   if (length(output_id) == 1L && !is.na(output_id) && nzchar(output_id)) {
-    return(file.path(sp, "outputs", paste0(output_id, ".yml")))
+    return(file.path(tflspec::.study_path("outputs"), paste0(output_id, ".yml")))
   }
   # (the ARD definition as a whole: the catalog's file)
-  if (identical(part, "ard")) return(file.path(sp, "data.yml"))
-  file.path(sp, "defaults.yml")
+  if (identical(part, "ard")) return(tflspec::.study_path("data"))
+  tflspec::.study_path("defaults")
 }
 
 .problem_rows <- function(file, sheet, row, column, message,

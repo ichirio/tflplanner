@@ -332,8 +332,8 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
   dry <- isTRUE(dry_run)
   # a study with a spec/data.yml already: its paths against the ADaM given
   # (#515); data.yml itself is never changed here
-  has_data_yml <- file.exists(file.path(dir, "spec", "data.yml")) &&
-    file.exists(file.path(dir, "study.yml")) && !(isTRUE(overwrite) && !isTRUE(add))
+  has_data_yml <- file.exists(tflspec::.study_path("data", dir)) &&
+    file.exists(tflspec::.study_path("study", dir)) && !(isTRUE(overwrite) && !isTRUE(add))
   ai <- file.path(dir, "ai")
   files <- character()
   agent_files <- character()
@@ -343,7 +343,7 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
     dir.create(dir, recursive = TRUE, showWarnings = FALSE)
     # (added to a study: its study.yml and spec/ as they are, whatever
     # `overwrite`, which then says only the requests)
-    if (!file.exists(file.path(dir, "study.yml")) || (isTRUE(overwrite) && !isTRUE(add))) {
+    if (!file.exists(tflspec::.study_path("study", dir)) || (isTRUE(overwrite) && !isTRUE(add))) {
       files <- tfl_ai_study_init(dir, adam = adam, study_id = study_id, title = title,
                                  overwrite = overwrite)
     }

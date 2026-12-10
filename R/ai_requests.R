@@ -814,7 +814,7 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
   # (paste0() of none and ".yml" is ".yml": none is none)
   stray <- if (length(drafts$stray)) paste0(drafts$stray, ".yml") else character()
   # each report's file (when written) and its request's repair prompt (when one waits)
-  yml <- rel(.ai_area(study_dir) %||% file.path("spec", "outputs"), paste0(out$output_id, ".yml"))
+  yml <- rel(.ai_area(study_dir) %||% tflspec::.study_path("outputs"), paste0(out$output_id, ".yml"))
   out$file <- ifelse(out$status %in% c("ok", "warning") & file.exists(file.path(study_dir, yml)),
                      yml, NA_character_)
   rp <- rel(repairs, paste0(out$request, ".md"))

@@ -16,7 +16,7 @@
 .spec_files <- function(root) {
   if (!identical(.study_format(root), "sheets")) return(.spec_files_yaml(root))
   sp <- study_layout()[["spec"]]
-  f <- c(.study_file, file.path(sp, c(.table_file, .report_file)))
+  f <- c(.study_file(), file.path(sp, c(.table_file, .report_file)))
   # the ARD definition: its JSON; an exported workbook only when there is
   # no JSON (then it is the source, as register_study() reads it)
   f <- c(f, if (file.exists(file.path(root, sp, .ard_json)))
@@ -70,9 +70,9 @@
   b <- basename(file)
   # a file of the YAML spec (spec/*.yml, spec/outputs/):
   # the study is read whole
-  yaml <- grepl("\\.ya?ml$", b) & b != .study_file &
+  yaml <- grepl("\\.ya?ml$", b) & b != .study_file() &
     !grepl(paste0("(^|/)", .fig_design_dir, "/"), file)
-  ifelse(yaml, "yaml", ifelse(b == .study_file, "meta",
+  ifelse(yaml, "yaml", ifelse(b == .study_file(), "meta",
     ifelse(b %in% c(.table_file, .report_file), "books",
       ifelse(b %in% c(.ard_json, .ard_file), "ard",
         ifelse(b == .lf_file, "lf",
@@ -157,11 +157,11 @@
     problems <- rbind(problems, .spec_problems(
       file.path(study_layout()[["spec"]], "outputs"), "The definition's files are missing."))
   }
-  m <- read(.study_file, .read_meta(root))
+  m <- read(.study_file(), .read_meta(root))
   if (!is.null(m)) {
     if (!identical(m$study_id, s$meta$study_id)) {
       problems <- rbind(problems, .spec_problems(
-        .study_file, sprintf("The study ID is %s, not %s.", m$study_id, s$meta$study_id)))
+        .study_file(), sprintf("The study ID is %s, not %s.", m$study_id, s$meta$study_id)))
     } else {
       meta <- m[.study_fields()]
     }
@@ -218,7 +218,7 @@
   }
   r <- normalizePath(root, "/", mustWork = FALSE)
   w <- if (!is.null(file)) normalizePath(file, "/", mustWork = FALSE) else
-    sub("^[A-Za-z_.]+\\(\\): ", "", as.character(e$where %||% .study_file)[1L])
+    sub("^[A-Za-z_.]+\\(\\): ", "", as.character(e$where %||% .study_file())[1L])
   if (startsWith(w, paste0(r, "/"))) w <- substring(w, nchar(r) + 2L)
   .spec_problems(w, conditionMessage(e))
 }
@@ -312,8 +312,8 @@
   # (the record names the YAML spec's reports: gone, they do not read)
   sp <- study_layout()[["spec"]]
   rec_files <- names(st$files) %||% character()
-  needed <- any(startsWith(rec_files, paste0(sp, "/outputs/")) |
-                  rec_files == file.path(sp, "toc.yml"))
+  needed <- any(startsWith(rec_files, paste0(tflspec::.study_path("outputs"), "/")) |
+                  rec_files == tflspec::.study_path("toc"))
   r <- .read_spec(s, s$path, parts, books_needed = needed)
   problems <- attr(r, "problems")
   attr(r, "problems") <- NULL
@@ -774,7 +774,7 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
       old <- c(old, f)
     } else if (identical(to, "(flat)")) {
       flat <- c(flat, f)
-    } else if (identical(to, .study_file) && file.exists(file.path(stage, to))) {
+    } else if (identical(to, .study_file()) && file.exists(file.path(stage, to))) {
       # another study's study.yml: its definition's part (settings, keys,
       # setup) comes in, the study keeps its own ID and fields
       .import_study_yml(f, file.path(stage, to))
@@ -799,7 +799,7 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
   if (length(old)) {
     tmp <- tempfile("tflplanner-old")
     dir.create(file.path(tmp, sp, .fig_design_dir), recursive = TRUE)
-    file.copy(file.path(stage, .study_file), file.path(tmp, .study_file))
+    file.copy(file.path(stage, .study_file()), file.path(tmp, .study_file()))
     # (the converter names the style of the study's series, read in the
     # copy where it writes: the study's own, nothing written into it)
     .stage_series(root, tmp)
@@ -817,7 +817,7 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
     cf <- setdiff(list.files(conv, recursive = TRUE), file.path(sp, "_not_converted.yml"))
     for (f in cf[!startsWith(cf, paste0(sp, "/series/"))]) {
       dir.create(dirname(file.path(stage, f)), recursive = TRUE, showWarnings = FALSE)
-      if (identical(f, .study_file) && file.exists(file.path(stage, f))) {
+      if (identical(f, .study_file()) && file.exists(file.path(stage, f))) {
         # (the study's own fields stay; the definition's parts come in)
         m <- yaml::read_yaml(file.path(stage, f))
         y <- readLines(file.path(conv, f), encoding = "UTF-8")
@@ -844,7 +844,7 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
     w <- r$files %||% character()
     w <- substring(normalizePath(w, "/", mustWork = FALSE),
                    nchar(normalizePath(stage, "/")) + 2L)
-    placed <- c(placed, if (length(w)) w else file.path(sp, "toc.yml"))
+    placed <- c(placed, if (length(w)) w else tflspec::.study_path("toc"))
   }
   if (!length(placed)) {
     stop("No definition file in ", path, ".", call. = FALSE)
@@ -868,8 +868,8 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
   if (ext == "json") return("(old)")
   if (!ext %in% c("yml", "yaml")) return(NA_character_)
   # a file of the YAML spec in its place (a folder or zip exported)
-  if (identical(rel, .study_file) || grepl(paste0("(^|/)", .study_file, "$"), rel) &&
-      !grepl("(^|/)spec/", rel)) return(.study_file)
+  if (identical(rel, .study_file()) || grepl(paste0("(^|/)", .study_file(), "$"), rel) &&
+      !grepl("(^|/)spec/", rel)) return(.study_file())
   # (a copy of a study folder's series, spec/series/<series>/: the study's
   # look, edited in the study's own copy -- no definition file of a report)
   if (grepl(paste0("(^|/)", sp, "/series/"), rel)) return(NA_character_)
@@ -891,13 +891,13 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
     b <- tools::file_path_sans_ext(basename(f))
     return(file.path(sp, "outputs", paste0(b, ".yml")))
   }
-  if (!is.null(y$study_id)) return(.study_file)
+  if (!is.null(y$study_id)) return(.study_file())
   if (!is.null(y$id) && !is.null(y$kind)) return(file.path(sp, "outputs", paste0(y$id, ".yml")))
-  if (!is.null(y$outputs)) return(file.path(sp, "toc.yml"))
-  if (!is.null(y$datasets) || !is.null(y$populations)) return(file.path(sp, "data.yml"))
-  if (!is.null(y$rounding) || !is.null(y$tokens)) return(file.path(sp, "options.yml"))
+  if (!is.null(y$outputs)) return(tflspec::.study_path("toc"))
+  if (!is.null(y$datasets) || !is.null(y$populations)) return(tflspec::.study_path("data"))
+  if (!is.null(y$rounding) || !is.null(y$tokens)) return(tflspec::.study_path("options"))
   if (!is.null(y$layers) || !is.null(y$template)) return("(old)")
-  if (!is.null(y$content) || !is.null(y$page) || !is.null(y$styles)) return(file.path(sp, "defaults.yml"))
+  if (!is.null(y$content) || !is.null(y$page) || !is.null(y$styles)) return(tflspec::.study_path("defaults"))
   NA_character_
 }
 

@@ -348,8 +348,8 @@
 # copy's file; NULL text: the copy has none
 .study_table_style <- function(p) {
   s <- .planner_series(p)
-  rel <- file.path(study_layout()[["spec"]], "series", s$series, "templates", "standard_table.yml")
-  f <- file.path(s$from, "templates", "standard_table.yml")
+  rel <- tflspec::.series_template_file(file.path(tflspec::.study_path("series"), s$series), "standard_table")
+  f <- tflspec::.series_template_file(s$from, "standard_table")
   text <- p$spec$text[[rel]]
   if (is.null(text) && file.exists(f)) text <- readLines(f, encoding = "UTF-8", warn = FALSE)
   list(series = s$series, from = s$from, rel = rel, text = text)
@@ -367,7 +367,7 @@
   root <- .series_copy_root(tmp)
   dir.create(root, recursive = TRUE)
   if (!isTRUE(all(file.copy(st$from, root, recursive = TRUE)))) return(list())
-  writeLines(enc2utf8(st$text), file.path(root, st$series, "templates", "standard_table.yml"),
+  writeLines(enc2utf8(st$text), tflspec::.series_template_file(file.path(root, st$series), "standard_table"),
              useBytes = TRUE)
   study <- list(dir = tmp, study = p$spec$study$study %||% list())
   tryCatch(.tflspec_fn(".series_style_below")(study, paste0(st$series, "/standard_table"), "table")$content %||%

@@ -183,7 +183,7 @@
 # The fix text's language: the study's (study.yml's ai: language), "ja" for
 # Japanese, else "en"
 .ai_fix_language <- function(path) {
-  f <- file.path(path, "study.yml")
+  f <- tflspec::.study_path("study", path)
   y <- if (file.exists(f)) tryCatch(yaml::read_yaml(f), error = function(e) NULL)
   l <- tolower(as.character(y$ai$language %||% "")[1L])
   if (!is.na(l) && l %in% c("ja", "japanese", "jp")) "ja" else "en"
@@ -368,7 +368,7 @@
   if (inherits(path, "error")) return(.error_view(conditionMessage(path), t))
   # (a folder with no study.yml yet -- the ADaM put in its data/adam first --
   # becomes the study; one that is a study is registered instead)
-  if (file.exists(file.path(path, "study.yml"))) {
+  if (file.exists(tflspec::.study_path("study", path))) {
     return(sprintf(t("A folder %s is already there: choose another ID, or register that folder (Studies > Register a folder)."),
                    path))
   }
@@ -831,7 +831,7 @@
 .ai_review_read <- function(path) {
   out <- .ai_review_company()
   if (is.null(path)) return(out)
-  for (f in c(file.path(path, study_layout()[["spec"]], "defaults.yml"), file.path(path, "study.yml"))) {
+  for (f in tflspec::.study_path(c("defaults", "study"), path)) {
     if (!file.exists(f)) next
     v <- .ai_review_file(f)
     out[!is.na(v)] <- v[!is.na(v)]
@@ -843,7 +843,7 @@
 # other line of the file as it is (.yml_set_key(): its tags and comments
 # kept).  `levels`: figure, table, listing as the select's text.
 .aitab_review_write <- function(path, levels) {
-  f <- file.path(path, "study.yml")
+  f <- tflspec::.study_path("study", path)
   review <- stats::setNames(lapply(.ai_review_kinds, function(k) {
     v <- levels[[k]]
     if (identical(v, "none")) "none" else as.integer(v)
@@ -898,7 +898,7 @@
 .ai_run_read <- function(path) {
   out <- .ai_run_default
   if (is.null(path)) return(out)
-  for (f in c(file.path(path, study_layout()[["spec"]], "defaults.yml"), file.path(path, "study.yml"))) {
+  for (f in tflspec::.study_path(c("defaults", "study"), path)) {
     if (!file.exists(f)) next
     v <- .ai_run_file(f)
     if (!is.na(v)) out <- v
@@ -909,7 +909,7 @@
 # The value written into study.yml's ai: run, every other line of the file
 # as it is (.yml_set_key(): its tags and comments kept)
 .ai_run_write <- function(path, value) {
-  f <- file.path(path, "study.yml")
+  f <- tflspec::.study_path("study", path)
   .study_yml_write(.yml_set_key(.study_yml_lines(f), "run", value, under = "ai"), f)
 }
 

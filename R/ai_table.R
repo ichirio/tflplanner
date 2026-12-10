@@ -109,8 +109,8 @@
       f <- file.path(tflspec::.spec_dir(d), f)
       if (file.exists(f)) paste(readLines(f, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
     }
-    out$data_yml <- .ai_data_yml_names(rd("data.yml"))
-    out$defaults_yml <- rd("defaults.yml")
+    out$data_yml <- .ai_data_yml_names(rd(tflspec::.study_file("data")))
+    out$defaults_yml <- rd(tflspec::.study_file("defaults"))
     # (the study's series, whose styles a report names: Q-A)
     out$series <- tryCatch(tflspec::.report_fold_series(st), error = function(e) NULL)
     out$populations <- tflspec::.study_set_ids(st$data)
@@ -880,10 +880,10 @@
   on.exit(options(op), add = TRUE)
   d <- tempfile("ai-table-")
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
-  dir.create(file.path(d, "spec", "outputs"), recursive = TRUE)
+  dir.create(tflspec::.study_path("outputs", d), recursive = TRUE)
   src <- context$study_dir
   if (!is.null(src)) {
-    for (f in c("study.yml", "spec/data.yml", "spec/defaults.yml")) {
+    for (f in tflspec::.study_path(c("study", "data", "defaults"))) {
       g <- file.path(src, f)
       if (file.exists(g)) file.copy(g, file.path(d, f))
     }
@@ -894,12 +894,12 @@
   # (no study, or a study that has copied no series yet: the package's
   # series the AI kit names, as tflplanner::tfl_copy_templates() would copy
   # it; the study's facts read the same, .ai_facts_series())
-  if (!length(Sys.glob(file.path(tflspec::.study_series_root(d), "*", "series.yml")))) {
+  if (!length(Sys.glob(tflspec::.series_spec_file(file.path(tflspec::.study_series_root(d), "*"))))) {
     dir.create(tflspec::.study_series_root(d), recursive = TRUE, showWarnings = FALSE)
     file.copy(tflspec::tfl_series_dir(tflspec::.style_series_default), tflspec::.study_series_root(d), recursive = TRUE)
   }
   for (id in names(outs)) {
-    tflspec::tfl_write_output(outs[[id]], file.path(d, "spec", "outputs", paste0(id, ".yml")))
+    tflspec::tfl_write_output(outs[[id]], file.path(tflspec::.study_path("outputs", d), paste0(id, ".yml")))
   }
   st <- tryCatch(tflspec::tfl_read_study_spec(d), error = function(e) e)
   if (inherits(st, "error")) {
@@ -963,7 +963,7 @@
   there <- paths[file.exists(paths)]
   if (length(there) && !isTRUE(overwrite)) {
     tflspec::.ard_stop(sprintf("tfl_ai_unpack(): %s already there; pass `overwrite = TRUE`.",
-                      paste(sQuote(file.path("spec", "outputs", basename(there)), FALSE),
+                      paste(sQuote(file.path(tflspec::.study_path("outputs"), basename(there)), FALSE),
                             collapse = ", ")))
   }
   # (the reports whose widths R sets: an assumption says so)

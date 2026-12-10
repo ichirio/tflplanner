@@ -10,7 +10,7 @@
 # (a study saved with no report yet has no outputs folder)
 .has_yaml_spec <- function(root) {
   sp <- file.path(root, study_layout()[["spec"]])
-  dir.exists(file.path(sp, "outputs")) || file.exists(file.path(sp, "toc.yml"))
+  dir.exists(file.path(sp, tflspec::.study_file("outputs"))) || file.exists(file.path(sp, tflspec::.study_file("toc")))
 }
 
 # The format of a study folder's definition: "yaml" (.has_yaml_spec()),
@@ -26,8 +26,8 @@
 # of what it could not convert and the backups are not the study's)
 .spec_files_yaml <- function(root) {
   sp <- study_layout()[["spec"]]
-  f <- c(.study_file, file.path(sp, c("data.yml", "defaults.yml", "options.yml", "toc.yml")))
-  dd <- file.path(root, sp, "outputs")
+  f <- tflspec::.study_path(c("study", "data", "defaults", "options", "toc"))
+  dd <- tflspec::.study_path("outputs", root)
   if (dir.exists(dd)) {
     f <- c(f, file.path(sp, "outputs", sort(list.files(dd, "\\.ya?ml$", recursive = TRUE))))
   }
@@ -247,12 +247,12 @@
 # A planner's spec with what of the study folder's study.yml the writer
 # does not write (.keep_study_yml_keys()) kept as the file has it
 .spec_keep_file_blocks <- function(p, root) {
-  f <- file.path(root, .study_file)
-  txt <- p$spec$text[[.study_file]]
+  f <- file.path(root, .study_file())
+  txt <- p$spec$text[[.study_file()]]
   if (is.null(txt) || !file.exists(f)) return(p)
   k <- .keep_study_yml_keys(txt, readLines(f, encoding = "UTF-8", warn = FALSE))
   if (!length(k$kept$top) && !length(k$kept$settings)) return(p)
-  p$spec$text[[.study_file]] <- k$lines
+  p$spec$text[[.study_file()]] <- k$lines
   if (!is.null(p$spec$study$study)) {
     y <- tryCatch(.study_spec_read(root)$study, error = .old_form_reraise)
     p$spec$study$study <- .keep_study_yml_values(p$spec$study$study, y, k$kept)

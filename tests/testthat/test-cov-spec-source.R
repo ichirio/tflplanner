@@ -98,7 +98,7 @@ test_that("where a copy's YAML files go: by their place, Windows separators too,
   # a file named spec/figures.yml is no figure design: a file of the spec
   expect_identical(.import_place(y("figures.yml", "layers: []"), "T-1", "spec/figures.yml"),
                    "spec/figures.yml")
-  expect_identical(.import_place(y("s.yml", "study_id: CS-1"), "T-1"), .study_file)
+  expect_identical(.import_place(y("s.yml", "study_id: CS-1"), "T-1"), .study_file())
   expect_identical(.import_place(y("l.yml", "layers: []"), "T-1"), "(old)")
   expect_identical(.import_place(y("d.yml", "styles: {}"), "T-1"), "spec/defaults.yml")
   expect_identical(.import_place(y("data.yml", "datasets: []"), "T-1"), "spec/data.yml")

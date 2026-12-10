@@ -79,11 +79,11 @@
 # given as the study, with defaults.yml or outputs/ in it: its series/)
 .copy_root <- function(study_dir) {
   spec <- file.path(study_dir, study_layout()[["spec"]])
-  if (!dir.exists(spec) && (file.exists(file.path(study_dir, "defaults.yml")) ||
-                            dir.exists(file.path(study_dir, "outputs")))) {
+  if (!dir.exists(spec) && (file.exists(file.path(study_dir, tflspec::.study_file("defaults"))) ||
+                            dir.exists(file.path(study_dir, tflspec::.study_file("outputs"))))) {
     spec <- study_dir
   }
-  file.path(spec, "series")
+  file.path(spec, tflspec::.study_file("series"))
 }
 
 .copy_check_dir <- function(study_dir, fn) {
@@ -217,7 +217,7 @@
 # list(entries, rows).
 .copy_r_series <- function(root, s, entries, src) {
   rows <- list()
-  if (!.copy_names_package(file.path(root, s, "series.yml"))) {
+  if (!.copy_names_package(tflspec::.series_spec_file(file.path(root, s)))) {
     return(list(entries = entries, rows = rows))
   }
   for (f in if (!is.null(src)) .copy_r_files(.copy_r_dir(src$path))) {
@@ -243,7 +243,7 @@
 .copy_r_fill <- function(study_dir) {
   root <- .copy_root(study_dir)
   for (s in list.dirs(root, full.names = FALSE, recursive = FALSE)) {
-    if (!file.exists(file.path(root, s, "series.yml"))) next
+    if (!file.exists(tflspec::.series_spec_file(file.path(root, s)))) next
     entries <- .copied_read(root, s)
     src <- tryCatch(.copy_source(s, entries), error = function(e) NULL)
     r <- .copy_r_series(root, s, entries, src)
@@ -351,21 +351,23 @@
 .copied_from_file <- function(entry, key) {
   folder <- entry$from$folder
   if (is.null(folder)) return(NA_character_)
-  if (identical(key, "series.yml")) return(file.path(folder, "series.yml"))
+  if (identical(key, tflspec::.series_spec_file())) return(tflspec::.series_spec_file(folder))
   if (.copy_is_r_key(key)) return(.copy_r_source(folder, key))
   if (.copy_is_part_key(key)) return(file.path(folder, key))
-  file.path(folder, "templates", paste0(entry$from$template %||% .copied_key_name(key), ".yml"))
+  tflspec::.series_template_file(folder, entry$from$template %||% .copied_key_name(key))
 }
 
 # "templates/tflspec_summary.yml" -> "tflspec_summary" (an R file's key,
 # "R/km_curves.R", as it is)
-.copied_key_name <- function(key) sub("^templates/(.*)[.]yml$", "\\1", key)
+.copied_key_name <- function(key) {
+  sub(paste0("^", tflspec::.series_templates_dir(), "/(.*)[.]yml$"), "\\1", key)
+}
 
 # The source of a study's series now: `dir` first, then the folder it was
 # copied from when that was a folder given (source "dir"), then the
 # option, tflplanner's home and the package (.copy_find()).
 .copy_source <- function(series, entries, dir = NULL) {
-  e <- entries[["series.yml"]]
+  e <- entries[[tflspec::.series_spec_file()]]
   rec <- if (identical(e$from$source, "dir") && !is.null(e$from$folder)) dirname(e$from$folder)
   .copy_find(series, unique(c(dir, rec)))
 }
@@ -580,10 +582,10 @@ tfl_copy_templates <- function(study_dir, templates = NULL, as = NULL, dir = NUL
   for (s in series) {
     src <- .copy_source(s, .copied_read(root, s), dir)
     if (is.null(src)) .copy_no_series(fn, s, dir)
-    tpl <- sub("[.]yml$", "", list.files(file.path(src$path, "templates"), "[.]yml$"))
+    tpl <- sub("[.]yml$", "", list.files(tflspec::.series_templates_dir(src$path), "[.]yml$"))
     tpl <- sort(tpl[grepl(.copy_name_re, tpl)])
     if (!length(tpl)) {
-      stop(fn, ": series ", s, " has no templates (no ", file.path(src$path, "templates", "<name>.yml"),
+      stop(fn, ": series ", s, " has no templates (no ", tflspec::.series_template_file(src$path, "<name>"),
            ").", call. = FALSE)
     }
     templates <- c(templates, paste0(s, "/", tpl))
@@ -618,16 +620,16 @@ tfl_copy_templates <- function(study_dir, templates = NULL, as = NULL, dir = NUL
     }
     if (!s %in% seen) {
       seen <- c(seen, s)
-      dest <- file.path(root, s, "series.yml")
+      dest <- tflspec::.series_spec_file(file.path(root, s))
       if (file.exists(dest)) {
-        e <- entries[["series.yml"]]
-        rows[[length(rows) + 1L]] <- .copied_row(s, NA_character_, dest, .copied_from_file(e, "series.yml"),
+        e <- entries[[tflspec::.series_spec_file()]]
+        rows[[length(rows) + 1L]] <- .copied_row(s, NA_character_, dest, .copied_from_file(e, tflspec::.series_spec_file()),
                                                  .copy_md5(dest), "present")
       } else {
         sc <- source_of()
-        from <- file.path(sc$path, "series.yml")
-        entries[["series.yml"]] <- .copied_copy(from, dest, sc)
-        rows[[length(rows) + 1L]] <- .copied_row(s, NA_character_, dest, from, entries[["series.yml"]]$md5,
+        from <- tflspec::.series_spec_file(sc$path)
+        entries[[tflspec::.series_spec_file()]] <- .copied_copy(from, dest, sc)
+        rows[[length(rows) + 1L]] <- .copied_row(s, NA_character_, dest, from, entries[[tflspec::.series_spec_file()]]$md5,
                                                  "copied")
       }
       # (its own R functions, R/: each file the copy has not, tflspec#1096;
@@ -641,14 +643,14 @@ tfl_copy_templates <- function(study_dir, templates = NULL, as = NULL, dir = NUL
       entries <- parts$entries
       rows <- c(rows, parts$rows)
     }
-    key <- paste0("templates/", to, ".yml")
+    key <- file.path(tflspec::.series_templates_dir(), paste0(to, ".yml"))
     dest <- file.path(root, s, key)
     if (file.exists(dest)) {
       rows[[length(rows) + 1L]] <- .copied_row(s, to, dest, .copied_from_file(entries[[key]], key),
                                                .copy_md5(dest), "present")
     } else {
       sc <- source_of()
-      from <- file.path(sc$path, "templates", paste0(t, ".yml"))
+      from <- tflspec::.series_template_file(sc$path, t)
       if (!file.exists(from)) {
         note <- .copy_retired_note(paste0(s, "/", t))
         stop(fn, ": no template ", s, "/", t, " in series ", s, " (no ", from, ").",
@@ -679,7 +681,7 @@ tfl_copy_templates <- function(study_dir, templates = NULL, as = NULL, dir = NUL
     out <- c(out, id)
     p <- .copy_tpl_id(id, fn)
     src <- .copy_source(p[["series"]], .copied_read(root, p[["series"]]), dir)
-    f <- if (!is.null(src)) file.path(src$path, "templates", paste0(p[["template"]], ".yml"))
+    f <- if (!is.null(src)) tflspec::.series_template_file(src$path, p[["template"]])
     ext <- if (!is.null(f) && file.exists(f)) .copy_extends_of(f)
     if (!is.null(ext)) todo <- c(todo, paste0(p[["series"]], "/", ext))
   }
@@ -724,15 +726,15 @@ tfl_template_status <- function(study_dir, dir = NULL) {
     if (!length(entries)) next
     src <- .copy_source(s, entries, dir)
     keys <- names(entries)
-    keys <- c(intersect("series.yml", keys), sort(setdiff(keys, "series.yml")))
+    keys <- c(intersect(tflspec::.series_spec_file(), keys), sort(setdiff(keys, tflspec::.series_spec_file())))
     for (key in keys) {
       e <- entries[[key]]
       copy <- file.path(root, s, key)
-      is_series <- identical(key, "series.yml")
-      source <- if (is.null(src)) NA_character_ else if (is_series) file.path(src$path, "series.yml") else
+      is_series <- identical(key, tflspec::.series_spec_file())
+      source <- if (is.null(src)) NA_character_ else if (is_series) tflspec::.series_spec_file(src$path) else
         if (.copy_is_r_key(key)) .copy_r_source(src$path, key) else
         if (.copy_is_part_key(key)) file.path(src$path, key) else
-        file.path(src$path, "templates", paste0(e$from$template %||% .copied_key_name(key), ".yml"))
+        tflspec::.series_template_file(src$path, e$from$template %||% .copied_key_name(key))
       rows[[length(rows) + 1L]] <- data.frame(
         series = s, template = if (is_series) NA_character_ else .copied_key_name(key),
         file = normalizePath(copy, winslash = "/", mustWork = FALSE),
@@ -764,7 +766,7 @@ tfl_template_status <- function(study_dir, dir = NULL) {
   }
   src <- .copy_source(p[["series"]], entries)
   source <- if (is.null(src)) NA_character_ else
-    file.path(src$path, "templates", paste0(entries[[key]]$from$template %||% p[["template"]], ".yml"))
+    tflspec::.series_template_file(src$path, entries[[key]]$from$template %||% p[["template"]])
   if (is.na(source) || !file.exists(source)) {
     note <- .copy_retired_note(paste0(p[["series"]], "/", entries[[key]]$from$template %||% p[["template"]]))
     stop(fn, ": the source of template ", template, " is missing (",
@@ -917,7 +919,7 @@ tfl_series_values_set <- function(study_dir, series, values) {
   study_dir <- .copy_check_dir(study_dir, fn)
   .copy_check_name(series, fn)
   root <- .copy_root(study_dir)
-  f <- file.path(root, series, "series.yml")
+  f <- tflspec::.series_spec_file(file.path(root, series))
   if (!file.exists(f)) {
     stop(fn, ": series ", series, " is not copied into the study (no ", f, "). Copy a template ",
          "of it first: ", .copy_hint(study_dir, paste0(series, "/<name>")), ".", call. = FALSE)

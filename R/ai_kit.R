@@ -346,7 +346,7 @@
   unlink(file.path(dir, "spec", "_not_converted.yml"))
   # (the company's tokens the series page names, {COMPANY} and {STATUS}:
   # options.yml's, as tfl_ai_study_init() writes them)
-  opt <- file.path(dir, "spec", "options.yml")
+  opt <- tflspec::.study_path("options", dir)
   writeLines(c(if (file.exists(opt)) readLines(opt, warn = FALSE, encoding = "UTF-8"),
                .ai_standard_token_lines()), opt, useBytes = TRUE)
   a <- .ai_example_assumptions()
@@ -361,7 +361,7 @@
     Filter(Negate(is.null), r)
   })
   tflspec::.ai_write_text(yaml::as.yaml(rows, indent.mapping.sequence = TRUE),
-                 file.path(dir, "spec", "_assumptions.yml"))
+                 tflspec::.study_path("assumptions", dir))
   invisible(r$files)
 }
 
@@ -400,7 +400,7 @@
     "where the value is R; a list, a map or a column name is written as YAML.",
     "What each function's arguments take is `03_spec_schema.yml`.",
     "",
-    blk("study.yml",
+    blk(tflspec::.study_file("study"),
         sprintf("spec_version: %d                # the SPEC's form (kept as written)", tflspec::.spec_version),
         "study_id: XYZ-001              # the study's id, as the TOC writes it",
         "title: A study title",
