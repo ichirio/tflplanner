@@ -401,12 +401,10 @@ run_ard <- function(study, output_id = NULL, timeout = 600) {
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
   f <- file.path(tmp, "make_ard.R")
   res <- file.path(tmp, "ard.rds")
-  writeLines(enc2utf8(c(code, sprintf("saveRDS(ard, %s)", encodeString(
-    normalizePath(res, "/", FALSE), quote = "\"")))), f, useBytes = TRUE)
   t0 <- Sys.time()
-  px <- processx::run(file.path(R.home("bin"), "Rscript"), f,
-                      wd = study$path, error_on_status = FALSE,
-                      timeout = timeout, stderr_to_stdout = TRUE)
+  px <- .run_rscript(c(code, sprintf("saveRDS(ard, %s)", encodeString(
+    normalizePath(res, "/", FALSE), quote = "\""))), study$path, timeout,
+    file = f)
   ok <- file.exists(res)
   list(ard = if (ok) readRDS(res),
        error = if (!ok) paste(utils::tail(strsplit(px$stdout, "\n")[[1L]],
