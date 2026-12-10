@@ -18,15 +18,12 @@
 #'   name, or one overwritten.
 #' * `rename_batch()`, `remove_batch()`: the name changed, or taken off
 #'   every report (the reports stay).
-#' * `batch_set_problems()`: what an official run would trip on: a name a
-#'   batch folder cannot carry, a batch of no report.
 #'
 #' @param x A `tflplanner`.
 #' @param name,from,to A batch's name.
 #' @param output_ids The reports of the batch.
 #' @return `batch_sets()`: a named list of output ids.  `set_batch()`,
 #'   `rename_batch()`, `remove_batch()`: the `tflplanner`.
-#'   `batch_set_problems()`: a data frame `batch`, `problem`.
 #' @examples
 #' p <- add_output(add_output(new_planner(), "DM"), "AE")
 #' p <- set_batch(p, "Topline", "DM")
@@ -73,20 +70,6 @@ remove_batch <- function(x, name) {
   .batch_members(x, name, rep(FALSE, nrow(x$outputs)))
 }
 
-#' @rdname batch_sets
-#' @noRd
-batch_set_problems <- function(x) {
-  sets <- batch_sets(x)
-  out <- data.frame(batch = character(), problem = character(),
-                    stringsAsFactors = FALSE)
-  for (n in names(sets)) {
-    if (!grepl("^[A-Za-z0-9][A-Za-z0-9 ._-]*$", n)) {
-      out[nrow(out) + 1L, ] <- list(n, "a batch folder cannot carry this name: letters, digits, spaces, . _ - only")
-    }
-  }
-  out
-}
-
 # One report's batches, as the report list's column holds them (" | "
 # between them; none: NA); each name checked
 .set_report_batches <- function(x, output_id, names) {
@@ -126,9 +109,6 @@ batch_set_problems <- function(x) {
   x$outputs$batches <- b
   x
 }
-
-# a batch's name as a batch folder carries it (runs/<stamp>_all_Topline)
-.batch_folder_name <- function(name) gsub("[^A-Za-z0-9._-]", "_", name)
 
 # The ticks of the Runs tab's report list after "Tick the shown" (`mode`
 # "add") or "Untick the shown" (`"remove"`) on the reports a filter shows

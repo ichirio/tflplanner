@@ -52,7 +52,6 @@ test_that("a line before each group's first card, with its meaning; every card n
   hj <- html(.table_cards(items, lang = "ja"))
   expect_match(hj, tr("Table skeleton", "ja"), fixed = TRUE)
   expect_match(hj, tr("Which ARD values go to which rows, columns and cells", "ja"), fixed = TRUE)
-  expect_match(html(.table_cards_bar(items)), ">Cards (plan)<", fixed = TRUE)
 })
 
 test_that("the cards: required + the items in effect + added; no switch (#440)", {

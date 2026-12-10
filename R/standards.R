@@ -247,8 +247,6 @@
   s
 }
 
-.standard_sheets <- function() names(.builtin_standards())
-
 # The built-in TOC rule sets: `standard` (today's layout, one report a
 # row) and `two-phase` (a phase column, a Topline flag, SAP numbers, shell
 # sheets named by the output number)

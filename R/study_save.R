@@ -158,7 +158,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
     .write_program(.program_code_last(p, id), f)
     files[nrow(files) + 1L, ] <- list(f, if (state == "edited") "rewritten" else "written")
   }
-  ard_files <- .save_ard(p, root, json = FALSE)
+  ard_files <- .save_ard(p, root)
   ard_problem <- attr(ard_files, "problem")
   if (!is.null(ard_problem)) {
     message("The ARD definition does not hold, so no ARD program was written ",

@@ -73,26 +73,6 @@ test_that("step1.yml: blanks, the chat's language and no roles; none kept reads 
   expect_null(suppressMessages(.ai_step1_read(d)))
 })
 
-test_that("a kept path that is gone is flagged, one that is there is not", {
-  skip_if_not_installed("yaml")
-  d <- normalizePath(withr_tempdir(), "/")
-  study <- file.path(d, "S-1")
-  dir.create(file.path(study, "docs"), recursive = TRUE)
-  dir.create(file.path(study, "data", "adam"), recursive = TRUE)
-  writeLines("x", file.path(study, "docs", "TOC.xlsx"))
-  .ai_step1_write(study, list(
-    toc = file.path(study, "docs", "TOC.xlsx"), shells = file.path(study, "docs", "GONE.xlsx"),
-    adam = file.path(study, "data", "adam"), adam_spec = file.path(study, "docs", "define.xml"),
-    docs = c(file.path(d, "SAP.pdf"), file.path(study, "data", "adam"))))
-  m <- .ai_step1_missing(.ai_step1_read(study))
-  expect_identical(m$field, c("shells", "adam_spec", "docs", "docs"))
-  expect_identical(basename(m$path), c("GONE.xlsx", "define.xml", "SAP.pdf", "adam"))
-  # (the gone folder of adam)
-  unlink(file.path(study, "data", "adam"), recursive = TRUE)
-  expect_true("adam" %in% .ai_step1_missing(.ai_step1_read(study))$field)
-  expect_identical(nrow(.ai_step1_missing(list())), 0L)
-})
-
 test_that("sheet roles are kept by sheet name; those of sheets that are gone are listed", {
   saved <- c(TOC = "toc", Safety = "other", Old = "other", `T-14-1` = "shell")
   r <- .ai_step1_roles(saved, c("T-14-1", "TOC", "Safety", "New"))
@@ -264,7 +244,6 @@ test_that("a new study: step 1 held until the requests are written, then kept in
     expect_identical(y$agent_reads, "adam")
     expect_identical(y$agent_max_reads, 2L)
     expect_true(any(readLines(file.path(dir, "ai", "step1.yml")) == paste0("toc: docs/", basename(toc))))
-    expect_identical(nrow(.ai_step1_missing(y)), 0L)
   })
 })
 

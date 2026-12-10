@@ -21,27 +21,6 @@
   "spec/codelists.yml is not read: a code list is now a report's or a layer's. Its rows have no effect; the file is left as it is."
 }
 
-.codelist_vars <- function(x, output_id) {
-  if (is.null(output_id)) return(character())
-  bar <- function(v) unlist(lapply(v[!is.na(v)], .split_bar))
-  a <- x$ard$analyses
-  a <- a[!is.na(a$output_id) & a$output_id == output_id, , drop = FALSE]
-  made <- function(d) if (!is.null(d$derive)) trimws(sub("=.*$", "", bar(d$derive)))
-  ad <- .adata_rows(x, output_id)
-  words <- function(v) {
-    v <- v[!is.na(v)]
-    unlist(regmatches(v, gregexpr("[A-Za-z][A-Za-z0-9_.]*", v)))
-  }
-  tb <- sheet_rows(x, "tables", "")
-  tb <- tb[is.na(tb$output_id) | tb$output_id == output_id, , drop = FALSE]
-  vs <- sheet_rows(x, "variables", "")
-  vs <- vs[is.na(vs$output_id) | vs$output_id == output_id, , drop = FALSE]
-  v <- unique(c(bar(a$by), bar(a$strata), bar(a$variables),
-                made(ad), made(x$ard$datasets), made(x$ard$populations),
-                words(tb$rows), words(tb$cols), vs$variable))
-  v[!is.na(v) & nzchar(v)]
-}
-
 #' A report's code lists: copy one in
 #'
 #' A code list is a report's: every row of the `codelists` sheet names its
