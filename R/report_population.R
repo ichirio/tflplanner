@@ -234,9 +234,9 @@ report_population <- function(x, output_id) {
 }
 
 # The words a TOC may use for an analysis set, by its flag
-# (tflspec::tfl_population_flags()'s `toc_words`)
+# (tflspec::.population_flags()'s `toc_words`)
 .pop_words <- function() {
-  pf <- tflspec::tfl_population_flags()
+  pf <- tflspec::.population_flags()
   stats::setNames(pf$toc_words, pf$flag)
 }
 

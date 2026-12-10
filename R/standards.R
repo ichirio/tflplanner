@@ -244,9 +244,9 @@
 .standard_sheets <- function() names(.builtin_standards())
 
 # The analysis sets of these population flags, as the populations sheet
-# writes them (tflspec::tfl_population_flags(): the set id and its name)
+# writes them (tflspec::.population_flags(): the set id and its name)
 .standard_populations <- function(flags) {
-  pf <- tflspec::tfl_population_flags()
+  pf <- tflspec::.population_flags()
   i <- match(flags, pf$flag)
   .df(population_id = pf$set_id[i], dataset = tflspec::.subject_data(),
       where = sprintf("%s == \"Y\"", flags), derive = NA_character_, note = pf$label[i])

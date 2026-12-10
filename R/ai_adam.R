@@ -472,7 +472,7 @@ tfl_ai_study_init <- function(dir, adam = "adam", study_id = "STUDY-01", title =
     l <- attr(d[[v]], "label", exact = TRUE)
     if (is.character(l) && length(l) == 1L) l else NA_character_
   }, "")
-  pop <- fl %in% tflspec::tfl_population_flags()$flag |
+  pop <- fl %in% tflspec::.population_flags()$flag |
     grepl("(?i)population|analysis set|\\bset\\b", ifelse(is.na(lab), "", lab), perl = TRUE)
   fl <- fl[pop]
   if (!length(fl)) return(none)

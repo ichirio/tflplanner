@@ -46,9 +46,9 @@
 # only when the data has one of its columns.  A flag that is not a
 # population's is an analysis flag in data of several rows a subject, one
 # of the others in a subject-level data (ADSL).  The flags a form lists
-# first, in that order (tflspec::tfl_population_flags()'s `order`)
+# first, in that order (tflspec::.population_flags()'s `order`)
 .cond_pop_flags <- function() {
-  pf <- tflspec::tfl_population_flags()
+  pf <- tflspec::.population_flags()
   pf$flag[!is.na(pf$order)][order(pf$order[!is.na(pf$order)])]
 }
 
@@ -59,7 +59,7 @@
 .cond_population_flags <- function(vars) {
   vars <- unique(as.character(vars))
   first <- .cond_pop_flags()
-  pop <- vars %in% tflspec::tfl_population_flags()$flag |
+  pop <- vars %in% tflspec::.population_flags()$flag |
     grepl("^(PP|PPS|MITT|EFF|EVAL|PK|PKAS|PKPD|SCRN|COMP[0-9]+|RAND[0-9]*)FL$", vars)
   v <- vars[pop]
   v[order(match(v, first), seq_along(v))]

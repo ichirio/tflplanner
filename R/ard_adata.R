@@ -295,10 +295,10 @@
 }
 
 # An analysis set's id for a population flag (SAFFL: SAF, PPROTFL: PPS;
-# tflspec::tfl_population_flags()), not one the study has (`taken`: the
+# tflspec::.population_flags()), not one the study has (`taken`: the
 # second of PPROTFL and PPSFL is PPS2)
 .population_id_for <- function(flag, taken = character()) {
-  pf <- tflspec::tfl_population_flags()
+  pf <- tflspec::.population_flags()
   id <- if (flag %in% pf$flag) pf$set_id[[match(flag, pf$flag)]] else sub("FL$", "", flag)
   base <- id
   k <- 1L
