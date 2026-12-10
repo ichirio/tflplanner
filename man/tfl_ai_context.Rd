@@ -45,16 +45,16 @@ result is one (its \code{codelist} and \code{source} are not sent); or the ADaM
 datasets themselves, a named list of data frames, of which only the
 names, the labels (the \code{label} attribute) and the kinds are taken.}
 
-\item{design}{\code{figure}: the current design (a \code{\link[=tfl_fig_design]{tfl_fig_design()}}), when
+\item{design}{\code{figure}: the current design (a \code{\link[tflspec:tfl_fig_design]{tfl_fig_design()}}), when
 there is one: the prompt shows it and asks for it whole, changed.}
 
 \item{templates}{\code{figure}: the templates the answer may start from
-(names of \code{\link[=tfl_fig_templates]{tfl_fig_templates()}}); \code{NULL} for all.}
+(names of \code{\link[tflspec:tfl_fig_templates]{tfl_fig_templates()}}); \code{NULL} for all.}
 
 \item{toc_fields}{\code{toc}: the columns the answer fills, among
 \code{output_id} (always), \code{type}, \code{title}, \code{population}, \code{footnote},
 \code{program}, \code{file}, \code{note}, \code{section}, \code{datasets}, \code{label}
-(\code{\link[=tfl_read_toc]{tfl_read_toc()}}'s fields); \code{NULL} for \code{output_id}, \code{type}, \code{title},
+(\code{\link[tflspec:tfl_read_toc]{tfl_read_toc()}}'s fields); \code{NULL} for \code{output_id}, \code{type}, \code{title},
 \code{population}, \code{footnote}, \code{section}, \code{datasets}, \code{label}.}
 
 \item{reports}{\code{toc}: the reports already in the TOC: their ids, or a

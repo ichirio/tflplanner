@@ -22,17 +22,17 @@ named by its file and key; \verb{spec/_assumptions.yml}), a spec workbook
 (\verb{spec/outputs/<id>.yml}: its items against the schema, and its \code{!r}
 where the schema has a form of its own).}
 
-\item{toc}{The TOC the specs were written from: a \code{\link[=tfl_read_toc]{tfl_read_toc()}}
+\item{toc}{The TOC the specs were written from: a \code{\link[tflspec:tfl_read_toc]{tfl_read_toc()}}
 result, or a list of its arguments (\code{path}, \code{map}, \code{sheet}, \code{skip}).
 With it, the outputs, titles and footnotes are checked against it.}
 
-\item{adam}{The study's data (\code{\link[=tfl_read_adam]{tfl_read_adam()}}), for the checks against
+\item{adam}{The study's data (\code{\link[tflspec:tfl_read_adam]{tfl_read_adam()}}), for the checks against
 the data; \code{NULL} for none.}
 
 \item{others}{Specs of the same study already read, for the checks
 across specs when the file holds only some: a list with any of \code{ard}
-(\code{\link[=tfl_read_ard_spec]{tfl_read_ard_spec()}}), \code{table} (\code{\link[=tfl_read_report_spec]{tfl_read_report_spec()}}) and
-\code{listing} (\code{\link[=tfl_read_listing_spec]{tfl_read_listing_spec()}}).}
+(\code{\link[tflspec:tfl_read_ard_spec]{tfl_read_ard_spec()}}), \code{table} (\code{\link[tflspec:tfl_read_report_spec]{tfl_read_report_spec()}}) and
+\code{listing} (\code{\link[tflspec:tfl_read_listing_spec]{tfl_read_listing_spec()}}).}
 
 \item{metadata}{The study's ADaM metadata (\code{\link[=tfl_adam_metadata]{tfl_adam_metadata()}}, or
 the kit's \verb{08_adam_metadata.csv} read back), for the checks of the
@@ -46,7 +46,7 @@ the file.}
 \item{overwrite}{Write over them if they are there.}
 }
 \value{
-A \code{tfl_ai_review}: the rows of \code{\link[=tfl_review_spec]{tfl_review_spec()}} plus \code{who}
+A \code{tfl_ai_review}: the rows of \code{\link[tflspec:tfl_review_spec]{tfl_review_spec()}} plus \code{who}
 (\code{ai} or \code{human}), with attributes \code{file}, \code{kinds}, \code{assumptions} (the
 assistant's own list), \code{repair} and \code{questions} (the two texts) and
 \code{paths} (the files written).  Invisibly when \code{write = TRUE}.
@@ -65,7 +65,7 @@ and the TOC: a sheet or column that is not the spec's, an output that
 is not the TOC's, a title or footnote that differs from it, \code{(N=86)}
 where \code{(N={n})} belongs, analyses no table uses, a missing
 \verb{_assumptions} sheet, and every error and check of the review
-(\code{\link[=tfl_review_spec]{tfl_review_spec()}}, \code{\link[=tfl_check_fig_design]{tfl_check_fig_design()}});
+(\code{\link[tflspec:tfl_review_spec]{tfl_review_spec()}}, \code{\link[tflspec:tfl_check_fig_design]{tfl_check_fig_design()}});
 \item \strong{the person}: what only they can decide -- each assumption the
 assistant listed, each analysis set's flag, each percentage's
 denominator, each test or model, each fixed order of levels -- and

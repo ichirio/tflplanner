@@ -55,7 +55,7 @@ into the spec files, the checklist the assistant runs, the assumptions
 it must list;
 \item \verb{03_spec_schema.yml} -- the installed \code{inst/spec/schema.yml}: every
 function a spec item calls, its arguments and their types
-(\code{\link[=tfl_schema]{tfl_schema()}}), and the spec sheets' columns (\code{\link[=tfl_spec_columns]{tfl_spec_columns()}});
+(\code{\link[tflspec:tfl_schema]{tfl_schema()}}), and the spec sheets' columns (\code{\link[tflspec:tfl_spec_columns]{tfl_spec_columns()}});
 \item \verb{04_blank_spec.md} -- every file of a study's YAML spec, blank, its
 keys said in comments, in the form of the answer;
 \item \verb{05_example_toc_shell.xlsx}, \verb{06_example_spec.md} -- a made-up study
@@ -63,7 +63,7 @@ end to end: its TOC and four shells (a demographics table, an AE table
 by SOC and PT, a listing of serious AEs, a figure of mean blood
 pressure), and the spec files written from them, with the
 \verb{spec/_assumptions.yml} the guide asks for.  The example is written now
-through the one-time conversion (\code{\link[=tfl_yaml_from_sheets]{tfl_yaml_from_sheets()}}), so it is
+through the one-time conversion (\code{\link[tflspec:tfl_yaml_from_sheets]{tfl_yaml_from_sheets()}}), so it is
 this version's.
 }
 

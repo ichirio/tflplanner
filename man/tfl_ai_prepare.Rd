@@ -186,9 +186,9 @@ parameter's AVAL), go into \code{ai/adam_summary.md} as the study's.
 CDISC ARS reporting event beside its drafts: \code{ai/ars/README.md} (what
 each object carries; a simple data subset, and a compound one -- a
 \code{compoundExpression} whose \code{whereClauses} each carry \code{subClauseId},
-\code{level} and \code{order} -- worked; \code{\link[=tfl_check_ars]{tfl_check_ars()}} as the check) and
+\code{level} and \code{order} -- worked; \code{\link[tflspec:tfl_check_ars]{tfl_check_ars()}} as the check) and
 \code{ai/ars/example-reporting-event.json} (a fictional reporting event
-that passes \code{\link[=tfl_check_ars]{tfl_check_ars()}}); \code{ai/AGENTS.md} names them.  Written
+that passes \code{\link[tflspec:tfl_check_ars]{tfl_check_ars()}}); \code{ai/AGENTS.md} names them.  Written
 again at each call.  \code{FALSE} (default): no \verb{ai/ars/} folder.}
 
 \item{outputs}{\code{NULL} (default): a request for every report of the TOC;
