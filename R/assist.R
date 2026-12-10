@@ -382,10 +382,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
     ".res$labels <- unlist(.lab); .res$orders <- .ord",
     paste0("saveRDS(.res, ", q(f_out), ")"))
   f_script <- file.path(tmp, "fetch.R")
-  writeLines(script, f_script)
-  px <- processx::run(file.path(R.home("bin"), "Rscript"), f_script,
-                      wd = study$path, error_on_status = FALSE,
-                      timeout = timeout, stderr_to_stdout = TRUE)
+  px <- .run_rscript(script, study$path, timeout, file = f_script)
   log <- px$stdout
   if (!file.exists(f_out)) {
     why <- .first_error(log)
