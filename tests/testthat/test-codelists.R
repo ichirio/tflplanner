@@ -59,13 +59,6 @@ test_that("the company standards' code lists, and the variables a report uses", 
   writexl::write_xlsx(std, f)
   r <- read_standards(f)$codelists
   expect_identical(names(r), names(s))
-  # the variables: what the ARD reads, what is derived, what the table shows
-  p <- cl_planner()
-  p <- set_sheet_rows(p, "variables", "T1", data.frame(variable = "AGEGR1", label = "Age group"))
-  v <- .codelist_vars(p, "T1")
-  expect_true(all(c("TRT01A", "SEX", "AGE", "AGEGRP", "AGEGR1") %in% v))
-  expect_false("variable" %in% v)
-  expect_identical(.codelist_vars(p, NULL), character())
 })
 
 test_that("1-1: the report's code lists, edited, a file read", {

@@ -784,18 +784,6 @@ remember_toc_map <- function(map, home = tflplanner_home(), rule_set = NULL,
   invisible(f)
 }
 
-# A TOC's column names (its header row, after `skip` rows)
-toc_headers <- function(path, sheet = NULL, skip = 0L) {
-  ext <- tolower(tools::file_ext(path))
-  if (ext == "csv") {
-    names(suppressWarnings(utils::read.csv(
-      path, skip = skip, nrows = 1L, check.names = FALSE,
-      colClasses = "character", fileEncoding = "UTF-8-BOM")))
-  } else {
-    names(readxl::read_excel(path, sheet = sheet %||% 1L, skip = skip, n_max = 0L))
-  }
-}
-
 # ---- the record: input/toc/ ---------------------------------------------------
 
 .toc_dir <- function(study) file.path(study$path, study_layout()[["toc_import"]])
@@ -839,10 +827,10 @@ toc_copy_profile <- function(from, to) {
 #' also `rule_set`, `standards_md5` -- the company standards' md5 then,
 #' blank for the built-in ones --, `sources`, `unread`, `warnings`; several
 #' files ` | ` between them).  `toc_last()`: what the last TOC taken in
-#' said, by report (`toc_snapshot()`), or `NULL`.  `toc_shell_links()`:
-#' each report's shell sheet (`input/toc/shells.csv`: `output_id`, `file`
-#' -- the copy in `input/toc` --, `original`, `sheet`, `phase`, `md5`,
-#' `import_id`).  `toc_profile()`: what the study's last import chose
+#' said, by report (`toc_snapshot()`), or `NULL`.  (Each report's shell
+#' sheet is kept in `input/toc/shells.csv`: `output_id`, `file` -- the copy
+#' in `input/toc` --, `original`, `sheet`, `phase`, `md5`, `import_id`.)
+#' `toc_profile()`: what the study's last import chose
 #' (`input/toc/profile.yml`: the rule set, the id rule, the overrides, each
 #' source's sheet and header row), or `NULL`.
 #'
@@ -897,18 +885,6 @@ toc_last <- function(study) {
     }
     r
   })
-}
-
-#' @rdname toc_imports
-#' @noRd
-toc_shell_links <- function(study) {
-  f <- file.path(.toc_dir(study), "shells.csv")
-  if (!file.exists(f)) {
-    return(data.frame(output_id = character(), file = character(), original = character(),
-                      sheet = character(), phase = character(), md5 = character(),
-                      import_id = character(), stringsAsFactors = FALSE))
-  }
-  utils::read.csv(f, colClasses = "character", na.strings = "")
 }
 
 #' @rdname toc_imports
@@ -1029,26 +1005,4 @@ toc_apply_extras <- function(x, result, last = NULL) {
     snap[[id]]$batches <- if (length(v)) as.list(v) else list()
   }
   snap
-}
-
-# A TOC's report IDs given on more than one row: one row an ID, with the
-# rows of the file they are on (the header is row skip + 1)
-.toc_dups <- function(path, sheet = NULL, skip = 0L, column) {
-  d <- tryCatch(
-    if (tolower(tools::file_ext(path)) == "csv") {
-      suppressWarnings(utils::read.csv(path, skip = skip, check.names = FALSE,
-                                       colClasses = "character",
-                                       fileEncoding = "UTF-8-BOM"))
-    } else {
-      as.data.frame(readxl::read_excel(path, sheet = sheet %||% 1L, skip = skip,
-                                       col_types = "text"))
-    }, error = function(e) NULL)
-  if (is.null(d) || !column %in% names(d)) return(NULL)
-  v <- trimws(as.character(d[[column]]))
-  v[!is.na(v) & !nzchar(v)] <- NA
-  dup <- unique(v[!is.na(v) & duplicated(v)])
-  if (!length(dup)) return(NULL)
-  data.frame(output_id = dup, rows = vapply(dup, function(id)
-    paste(which(v == id) + skip + 1L, collapse = ", "), ""),
-    stringsAsFactors = FALSE, row.names = NULL)
 }

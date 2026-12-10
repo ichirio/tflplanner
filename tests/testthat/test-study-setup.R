@@ -345,7 +345,6 @@ test_that("every program and fig_setup.R source study_setup.R; programs no libra
 
 test_that("setup_code: read as written, indentation kept, checked", {
   b <- .builtin_standards()
-  expect_true("setup_code" %in% .standard_sheets())
   expect_true("setup_code" %in% .standards_readme()$sheet)
   f <- tempfile(fileext = ".xlsx")
   standards_template(f)

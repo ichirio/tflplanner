@@ -1496,13 +1496,6 @@
       step_mark("\u25cb", sprintf(t("No data step yet: start the figure in step %s"), .step_no("content")), "text-muted")
   })
   output$step_mark_page <- shiny::renderUI(NULL)
-  output$step_mark_codelist <- shiny::renderUI({
-    id <- current()
-    if (is.null(id) || !has_study()) return(NULL)
-    n <- nrow(sheet_rows(rv$p, "codelists", id) %||% data.frame())
-    if (n) step_mark("\u25cf", sprintf(t("This report's own code list: %d rows"), n), "text-success") else
-      step_mark("\u25cb", t("Optional"), "text-muted")
-  })
   output$step_mark_ard <- shiny::renderUI({
     id <- current()
     if (is.null(id) || !has_study()) return(NULL)

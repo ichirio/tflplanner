@@ -141,13 +141,6 @@
   lapply(ord, function(i) list(fn = fns[[i]], group = group[[i]], ok = !fns[[i]] %in% shown))
 }
 
-# ... the schema of those verbs, for add_item_input() (NULL: none known)
-.plan_add_schema <- function(items) {
-  sch <- tryCatch(tflspec::tfl_schema(), error = function(e) NULL)
-  if (is.null(sch)) return(NULL)
-  sch[intersect(names(sch), .plan_addable(items))]
-}
-
 # What a card switched on (or added) is written with: its values from the
 # ARD and the usual ones (`st`: builder_read()'s state); NULL for a verb
 # with no such value (its card opens to be filled: its fields or R)
@@ -216,14 +209,6 @@
   txt <- tr(words, lang)
   if (isTRUE(from$differs)) txt <- paste(txt, tr(.level_order_words[["differs"]], lang))
   list(text = txt, warn = identical(src, "seen") || isTRUE(from$differs))
-}
-
-# ... as a line (NULL: none)
-.level_order_note <- function(from, lang = "en") {
-  w <- .level_order_text(from, lang)
-  if (is.null(w)) return(NULL)
-  shiny::div(class = paste("small rp-level-from", if (w$warn) "text-warning" else "text-muted"),
-             w$text)
 }
 
 # A card's own line above its body, by verb (`r`: the card's Edit as R is
@@ -367,37 +352,6 @@
       also = if (identical(it$fn, "plan_digits")) "plan_cells")
   }
   out
-}
-
-# The bar above the cards: "Cards (plan)" -- every card in the content's
-# order, by group, each a link that opens it and brings it into view (the
-# seldom changed ones faint)
-.table_cards_bar <- function(items, id = function(path) path, lang = "en") {
-  t <- function(x) tr(x, lang)
-  started <- character()
-  entries <- list()
-  for (it in items) {
-    sec <- .plan_section(it$fn)
-    if (!sec %in% started) {
-      started <- c(started, sec)
-      if (sec %in% names(.plan_section_notes)) {
-        entries[[length(entries) + 1L]] <- shiny::tags$li(
-          shiny::tags$h6(class = "dropdown-header", t(.plan_section_labels[[sec]])))
-      }
-    }
-    entries[[length(entries) + 1L]] <- shiny::tags$li(shiny::tags$a(
-      href = "#", class = paste("dropdown-item rp-layer-go",
-                                if (it$fn %in% .plan_rare) "rp-layer-rare"),
-      `data-target` = id(it$path),
-      builder_label(.verb_meaning(it$fn), it$fn, "fn", lang)))
-  }
-  shiny::div(
-    class = "rp-cards-bar",
-    shiny::div(class = "dropdown",
-               shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary dropdown-toggle rp-layers-btn",
-                                  `data-bs-toggle` = "dropdown", `aria-expanded` = "false",
-                                  t("Cards (plan)")),
-               shiny::tags$ul(class = "dropdown-menu", entries)))
 }
 
 # "+ Add a card" below the last card: a menu of every verb in the pipe's
