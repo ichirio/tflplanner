@@ -581,8 +581,7 @@ preview_figure <- function(study, output_id,
   own <- unlist(lapply(design$data, function(p) {
     k <- p$step %||% ""
     if (!is.null(p$name)) return(p$name)
-    if (k %in% names(.pd_named_steps)) return(.pd_named_steps[[k]])
-    if (identical(k, "ard_stats")) return("st")
+    if (k %in% names(.pd_named_steps())) return(.pd_named_steps()[[k]])
     NULL
   }))
   unique(c(tflspec::tfl_fig_data_name(design) %||% "df", own))

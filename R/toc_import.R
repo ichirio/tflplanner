@@ -698,9 +698,6 @@ toc_populations <- function(x, path, id_col = "output_id", pop_col = "population
 
 # ---- the mapping: which of a TOC's columns is what -------------------------
 
-.toc_items <- c("output_id", "type", "title", "population", "footnote",
-                "program", "file", "note", "section", "datasets", "label")
-
 # The company's toc_map with a TOC's column names added to its items'
 # candidates in one rule set (what "remember this mapping" writes; by
 # default the set `standard`, or the sheet's only set)

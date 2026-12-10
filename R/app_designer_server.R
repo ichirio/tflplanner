@@ -46,10 +46,10 @@
                              selected = shiny::isolate(input$pd_add))
     # (the data steps: the records' in step 1, the statistics' in step 2)
     shiny::updateSelectInput(session, "pd_add_data",
-                             choices = ch$data[!ch$data %in% .pd_stat_steps],
+                             choices = ch$data[!ch$data %in% .pd_stat_steps()],
                              selected = shiny::isolate(input$pd_add_data))
     shiny::updateSelectInput(session, "pd_add_stat",
-                             choices = ch$data[ch$data %in% .pd_stat_steps],
+                             choices = ch$data[ch$data %in% .pd_stat_steps()],
                              selected = shiny::isolate(input$pd_add_stat))
   })
   design <- shiny::reactive({
@@ -758,7 +758,7 @@
         else lapply(seen(sec), function(i) item(sec, i, d[[sec]][[i]], label_of(d[[sec]][[i]])))
       # the code lists go on df: before the first step that makes an object
       if (sec == "data" && !identical(step, "stat")) {
-        named <- which(vapply(d$data, function(p) isTRUE(p$step %in% names(.pd_named_steps)), NA))
+        named <- which(vapply(d$data, function(p) isTRUE(p$step %in% names(.pd_named_steps())), NA))
         items <- append(items, list(cl_item()),
                         after = if (length(named)) named[1L] - 1L else length(items))
       }
@@ -811,7 +811,7 @@
             class = "d-flex gap-1 mt-2 align-items-start",
             shiny::div(style = "flex: 1", shiny::selectInput(
               "pd_add_data", NULL, width = "100%",
-              pieces_of("data")[!pieces_of("data") %in% .pd_stat_steps])),
+              pieces_of("data")[!pieces_of("data") %in% .pd_stat_steps()])),
             .btn("pd_addbtn_data", t("Add"), class = "btn-sm btn-outline-primary"))),
         shiny::uiOutput("pd_form_data")),
       shiny::uiOutput("pd_stat_note"),
@@ -852,7 +852,7 @@
             class = "d-flex gap-1 mt-2 align-items-start",
             shiny::div(style = "flex: 1", shiny::selectInput(
               "pd_add_stat", NULL, width = "100%",
-              pieces_of("data")[pieces_of("data") %in% .pd_stat_steps])),
+              pieces_of("data")[pieces_of("data") %in% .pd_stat_steps()])),
             .btn("pd_addbtn_stat", t("Add"), class = "btn-sm btn-outline-primary"))),
         shiny::uiOutput("pd_form_stat")))
   })
@@ -1083,7 +1083,7 @@
       v <- pn$p[[r$field]]
       def <- r$default
       # a named step's name: its Out
-      as_out <- identical(r$field, "name") && pn$kind %in% names(.pd_named_steps)
+      as_out <- identical(r$field, "name") && pn$kind %in% names(.pd_named_steps())
       lab <- shiny::tags$span(
         title = if (!is.na(r$help) && nzchar(r$help)) t(r$help),
         if (as_out) t("Out") else t(r$label),
@@ -1168,7 +1168,7 @@
     # the objects it reads and leaves, on one line at its foot (a named
     # step's name is its Out); an ARD analysis reads an analysis data
     foot <- if (!identical(pn$kind, "ard")) c(which(f$field == "in"),
-      which(f$field == "out" | (f$field == "name" & pn$kind %in% names(.pd_named_steps))))
+      which(f$field == "out" | (f$field == "name" & pn$kind %in% names(.pd_named_steps()))))
     lead <- f$piece_help[1L] %||% ""
     shiny::tagList(
       shiny::h6(if (nzchar(lead)) with_tip(head, t(lead)) else head),

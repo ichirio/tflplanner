@@ -90,7 +90,7 @@
 tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
                                   dir = file.path("ai", "requests"),
                                   max_chars = NULL, families = NULL,
-                                  types = c("table", "listing", "figure"), language = NULL,
+                                  types = report_types(), language = NULL,
                                   examples = NULL, workbook = c("text", "file"),
                                   overwrite = FALSE, add = FALSE, templates = TRUE,
                                   progress = NULL, unit = c("sheet", "toc"),
