@@ -304,32 +304,18 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
 }
 
 # The ARD definition lives in the app (the study's state); saving writes the
-# ARD programs from it, and a copy of it for the study folder
-# (spec/ard_definition.json: a folder registered elsewhere keeps its ARD
-# definition -- not meant to be edited).  ard_spec.xlsx is only an export --
+# ARD programs from it (a study of the YAML spec keeps the definition in its
+# spec files).  ard_spec.xlsx is only an export --
 # to edit the definition in Excel, or keep it as a file -- and an import
 # (tfl_write_ard_spec(), tfl_read_ard_spec()).
 .ard_json <- "ard_definition.json"
 
-.save_ard <- function(p, root, json = TRUE) {
+.save_ard <- function(p, root) {
   a <- p$ard %||% .empty_ard_spec()
   out <- data.frame(file = character(), status = character(),
                     stringsAsFactors = FALSE)
   a <- stats::setNames(lapply(names(.ard_sheets()), function(s)
     .normalize_ard_sheet(a[[s]], s)), names(.ard_sheets()))
-  j <- file.path(root, study_layout()[["spec"]], .ard_json)
-  # (a study of the YAML spec keeps its ARD definition there: no JSON)
-  if (json && (nrow(a$analyses) || nrow(a$datasets) || nrow(a$populations) ||
-      nrow(a$analysis_data) || file.exists(j))) {
-    txt <- jsonlite::toJSON(a, dataframe = "columns", na = "null",
-                            pretty = TRUE, auto_unbox = FALSE)
-    old <- if (file.exists(j)) paste(readLines(j, warn = FALSE,
-                                               encoding = "UTF-8"),
-                                     collapse = "\n")
-    same <- identical(old, as.character(txt))
-    if (!same) writeLines(enc2utf8(as.character(txt)), j, useBytes = TRUE)
-    out[nrow(out) + 1L, ] <- list(j, if (same) "unchanged" else "written")
-  }
   # a definition that does not hold writes no ARD program: said, not
   # passed over (#323) -- the rest of the save is still worth keeping
   problem <- NULL
@@ -401,12 +387,10 @@ run_ard <- function(study, output_id = NULL, timeout = 600) {
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
   f <- file.path(tmp, "make_ard.R")
   res <- file.path(tmp, "ard.rds")
-  writeLines(enc2utf8(c(code, sprintf("saveRDS(ard, %s)", encodeString(
-    normalizePath(res, "/", FALSE), quote = "\"")))), f, useBytes = TRUE)
   t0 <- Sys.time()
-  px <- processx::run(file.path(R.home("bin"), "Rscript"), f,
-                      wd = study$path, error_on_status = FALSE,
-                      timeout = timeout, stderr_to_stdout = TRUE)
+  px <- .run_rscript(c(code, sprintf("saveRDS(ard, %s)", encodeString(
+    normalizePath(res, "/", FALSE), quote = "\""))), study$path, timeout,
+    file = f)
   ok <- file.exists(res)
   list(ard = if (ok) readRDS(res),
        error = if (!ok) paste(utils::tail(strsplit(px$stdout, "\n")[[1L]],

@@ -290,11 +290,8 @@ try_ard_function <- function(study, name, dataset = NA_character_,
     "}, error = function(e) { .res$error <<- paste(\"[function]\", conditionMessage(e)); NULL })",
     sprintf("saveRDS(.res, %s)", q(f_out)))
   f_script <- file.path(tmp, "try.R")
-  writeLines(enc2utf8(script), f_script, useBytes = TRUE)
   t0 <- Sys.time()
-  px <- processx::run(file.path(R.home("bin"), "Rscript"), f_script,
-                      wd = study$path, error_on_status = FALSE,
-                      timeout = timeout, stderr_to_stdout = TRUE)
+  px <- .run_rscript(script, study$path, timeout, file = f_script)
   res <- if (file.exists(f_out)) readRDS(f_out) else
     list(problems = NULL, ard = NULL,
          error = if (isTRUE(px$timeout)) sprintf("It did not finish in %d seconds.", timeout)

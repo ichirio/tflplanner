@@ -241,8 +241,6 @@
   s
 }
 
-.standard_sheets <- function() names(.builtin_standards())
-
 # The analysis sets of these population flags, as the populations sheet
 # writes them (tflspec::.population_flags(): the set id and its name)
 .standard_populations <- function(flags) {

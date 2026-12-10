@@ -309,14 +309,6 @@
   id
 }
 
-# The opposite of a condition, the rows it does not keep: a blank flag too
-# (SAFFL != "Y" would drop the rows where SAFFL is blank)
-.cond_not <- function(w) {
-  m <- regmatches(w, regexec('^\\s*([A-Za-z.][A-Za-z0-9._]*)\\s*==\\s*("[^"]*")\\s*$', w))[[1L]]
-  if (length(m)) sprintf("!(%s %%in%% %s)", m[2L], m[3L]) else
-    sprintf("!((%s) %%in%% TRUE)", w)
-}
-
 # the subjects data it is kept to: its own `subjects_in`, else the nearest
 # above it (NA when none)
 .adata_subjects_of <- function(ad, id) {

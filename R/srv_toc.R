@@ -148,7 +148,7 @@
     if (!.is_blank(rs) && !identical(rs, fd$rule_set$name)) ch$rule_set <- rs
     ir <- input[[toc_id("id_rule")]]
     if (!.is_blank(ir) && !identical(ir, fd$id_rule)) ch$id_rule <- ir
-    items <- c(.toc_items, .toc_extra_items)
+    items <- c(tflspec::.toc_fields, .toc_extra_items)
     m <- lapply(stats::setNames(items, items), function(it) input[[toc_id(paste0("map_", it))]])
     m <- m[!vapply(m, is.null, NA)]
     if (length(m)) ch$map <- lapply(m, function(v) v[!is.na(v) & nzchar(v)])
@@ -277,7 +277,7 @@
               phase = t("Phase"), topline = t("Topline flag"), sap_no = t("SAP number"),
               std_shell = t("Standard shell"), reference = t("Reference"),
               shell = t("Shell sheet"), number = t("Number"))
-    items <- c(.toc_items, intersect(.toc_extra_items, res$rule_set$map$item))
+    items <- c(tflspec::.toc_fields, intersect(.toc_extra_items, res$rule_set$map$item))
     choices <- c(stats::setNames("", t("(none)")), stats::setNames(h, h))
     miss <- attr(res$map, "missing") %||% character()
     miss <- intersect(miss, c("phase", "topline", "sap_no"))

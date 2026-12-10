@@ -1055,18 +1055,6 @@
     sheet_roles = if (length(s$sheet_roles)) s$sheet_roles), error = NULL, time = time)
 }
 
-# The paths of the settings `x` that are not there now: a data frame of
-# field and path (none: no rows).  The adam folder must be a folder, the rest files.
-.ai_step1_missing <- function(x) {
-  field <- c(rep("toc", length(x$toc)), rep("shells", length(x$shells)),
-             rep("adam", length(x$adam)), rep("adam_spec", length(x$adam_spec)),
-             rep("docs", length(x$docs)))
-  path <- c(x$toc, x$shells, x$adam, x$adam_spec, x$docs)
-  gone <- if (length(path)) ifelse(field == "adam", !dir.exists(path),
-                                   !file.exists(path) | dir.exists(path)) else logical()
-  data.frame(field = field[gone], path = path[gone], stringsAsFactors = FALSE)
-}
-
 # The sheet roles kept (named by sheet) taken to the sheets `sheets` the
 # workbooks have now: the roles of the sheets of that name, and the names
 # kept for sheets that are gone.  Gives list(roles, gone).

@@ -17,7 +17,6 @@
 #   from_badge(from)                     the mark of where a value came from
 #   code_jump(lines_map, output_id)      Code line <-> card
 #   nav_hint(text, where)                a sentence shown in nav mode only
-#   add_item_input(id, kinds, schema)    the "add an item" field with its list
 #
 # An input's ID is `<card id>__<arg>`; a field's R text `<id>__<arg>__r` and
 # its switch `<id>__<arg>__isr`; a mapping's entry `<id>__<arg>__<aes>`.

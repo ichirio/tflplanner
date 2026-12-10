@@ -138,7 +138,7 @@
 # `label` and `source` ("series" or "registry").  The attribute `study_dir`
 # is the study whose copy the series templates are read from (NULL: the
 # package's series).
-.ai_templates_shown <- function(kinds = c("table", "listing", "figure"), study_dir = NULL) {
+.ai_templates_shown <- function(kinds = report_types(), study_dir = NULL) {
   tt <- tflspec::tfl_templates()
   tt <- tt[tt$ai & tt$kind %in% kinds, , drop = FALSE]
   reg <- data.frame(name = tt$name, kind = tt$kind, layout = tt$layout, package = tt$package,
@@ -262,7 +262,7 @@
 # listed (a table request lists tables, a figure request figures).
 # (`short`: each template's arguments on one line, their names only -- a
 # chat's request over `max_chars` with the whole list)
-.ai_templates_list <- function(kinds = c("table", "listing", "figure"), short = FALSE,
+.ai_templates_list <- function(kinds = report_types(), short = FALSE,
                                study_dir = NULL) {
   tt <- .ai_templates_shown(kinds, study_dir)
   from <- attr(tt, "study_dir")
@@ -498,7 +498,7 @@
   # (the arguments as one list: under `args`, or beside `name`, a draft's
   # flat `template: {name:, from:}` read as a report file is)
   args <- tflspec::.tpl_args_placed(tp)$args
-  shown <- .ai_templates_shown(kinds %||% c("table", "listing", "figure"), study_dir)
+  shown <- .ai_templates_shown(kinds %||% report_types(), study_dir)
   # (a series template, `<series>/<template>`: one the series has)
   if (tflspec::.tpl_is_file_name(nm)) {
     return(.ai_check_series_template(nm, args, at, shown, attr(shown, "study_dir")))

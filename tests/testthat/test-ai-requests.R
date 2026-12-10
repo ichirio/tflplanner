@@ -17,6 +17,10 @@ req_study <- function() {
        adam = tfl_ai_adam_summary(file.path(d, "adam")))
 }
 
+test_that("tfl_ai_write_requests(types = ) default is the report types", {
+  expect_identical(eval(formals(tfl_ai_write_requests)$types), report_types())
+})
+
 test_that("tfl_ai_write_requests(): one file a request, an index, the contexts", {
   s <- req_study()
   r <- suppressMessages(tfl_ai_write_requests(unit = "toc", s$dir, s$shell, s$adam, size = 8))
