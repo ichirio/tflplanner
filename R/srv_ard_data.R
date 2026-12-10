@@ -37,7 +37,7 @@
   }
   adata_pop_ds <- function() {
     ds <- unique(stats::na.omit(rv$p$ard$populations$dataset))
-    if (length(ds)) ds else "ADSL"
+    if (length(ds)) ds else tflspec::.subject_data()
   }
   # the rows kept: the condition builder (a condition rows cannot hold
   # stays as R, as written)
@@ -174,7 +174,7 @@
     rp_data <- {
       rp <- report_population(p, ard_target() %||% "")
       pds <- p$ard$populations$dataset[match(rp, p$ard$populations$population_id)]
-      if (is.na(rp)) NA else .adata_same_as(ad, if (is.na(pds)) "ADSL" else pds, rp, NA, NA)
+      if (is.na(rp)) NA else .adata_same_as(ad, if (is.na(pds)) tflspec::.subject_data() else pds, rp, NA, NA)
     }
     subj_now <- if (!.is_blank(r$subjects_in)) r$subjects_in else
       if (!is.na(rp_data) && rp_data %in% cands) rp_data else if (length(cands)) cands[1L] else ""

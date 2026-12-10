@@ -384,7 +384,10 @@ test_that("the names tflplanner gives: <dataset>_<population>[_<PARAMCD>], one r
 })
 
 test_that("1-1's analysis set: the Population field, the study's sets only; the data's flags told (codex review 9)", {
-  expect_identical(.population_id_for("PPROTFL"), "PP")
+  expect_identical(.population_id_for("PPROTFL"), "PPS")
+  # (tflspec's table of population flags: the AI setup's ids too)
+  expect_identical(.population_id_for("ENRLFL"), "ENRL")
+  expect_identical(.population_id_for("PPSFL", "PPS"), "PPS2")
   expect_identical(.population_id_for("SAFFL", "SAF"), "SAF2")
   expect_identical(.adata_name_from("ADAE", NA, pop = "SAF"), "adae_saf")
   local_home()

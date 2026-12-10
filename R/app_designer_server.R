@@ -296,7 +296,7 @@
   # a forest's arm compared is never its reference: the choices follow it
   shiny::observeEvent(input$pd_tpl_ref, {
     ds <- input$pd_tpl_data
-    lv <- if (!is.null(ds) && nzchar(ds)) .group_levels(study_data(c(ds, "ADSL"))) else character()
+    lv <- if (!is.null(ds) && nzchar(ds)) .group_levels(study_data(c(ds, tflspec::.subject_data()))) else character()
     ref <- input$pd_tpl_ref
     rest <- setdiff(lv, if (nzchar(ref)) ref else lv[1L])
     cur <- input$pd_tpl_comparison
@@ -318,9 +318,9 @@
     shiny::req(!is.null(tp), nzchar(tp))
     kind <- templates$kind[templates$template == tp]
     ds <- input$pd_tpl_data
-    dat <- if (!is.null(ds) && nzchar(ds)) study_data(c(ds, "ADSL")) else list()
+    dat <- if (!is.null(ds) && nzchar(ds)) study_data(c(ds, tflspec::.subject_data())) else list()
     x <- dat[[toupper(ds %||% "")]]
-    vars <- unique(c(names(x), names(dat$ADSL)))
+    vars <- unique(c(names(x), names(dat[[tflspec::.subject_data()]])))
     prm <- if (!is.null(x) && "PARAMCD" %in% names(x)) sort(unique(x$PARAMCD))
     sz <- function(id, lab, ch, placeholder = t("the template's default"))
       shiny::selectizeInput(id, lab, c("", ch),
@@ -392,7 +392,7 @@
   empty_design <- function() {
     ds <- input$pd_tpl_data
     tflspec::tfl_fig_design(data = list(list(
-      step = "read", dataset = if (is.null(ds) || !nzchar(ds)) "ADSL" else ds)))
+      step = "read", dataset = if (is.null(ds) || !nzchar(ds)) tflspec::.subject_data() else ds)))
   }
   # the report's analysis set (its data's `population:`), NULL for none
   report_pop <- function() {
@@ -515,12 +515,12 @@
       d <- make(args)
       # the template's defaults the study's data has not got: the data's own
       if (!is.null(d) && !is.null(ds)) {
-        dat <- study_data(c(ds, "ADSL"))
+        dat <- study_data(c(ds, tflspec::.subject_data()))
         x <- dat[[toupper(ds)]]
         given <- c(param = "param", group = "group")[
           !vapply(list(args$param, grp), is.null, logical(1))]
         if (!is.null(x)) d <- .trim_join(d, x)
-        fit <- if (!is.null(x)) .template_fit(d, x, dat$ADSL, given, group = args$group) else character()
+        fit <- if (!is.null(x)) .template_fit(d, x, dat[[tflspec::.subject_data()]], given, group = args$group) else character()
         if (length(fit)) {
           args[names(fit)] <- as.list(fit)
           args$join_adsl <- if (!all(args$group %in% names(x))) TRUE

@@ -728,7 +728,7 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
   f <- structure(list(datasets = lapply(units, `[[`, "dataset"),
                       populations = do.call(c, c(list(list()), unname(lapply(units, `[[`, "populations")))),
                       conditions = cond, ard = list(),
-                      id = if (length(units)) units[[1L]]$id else "USUBJID",
+                      id = if (length(units)) units[[1L]]$id else .adata_subject_key(),
                       max_levels = if (length(units)) units[[1L]]$max_levels else 200L,
                       made = made),
                  class = "tfl_data_facts")

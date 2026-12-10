@@ -45,9 +45,12 @@
 # named vectors: label = name), the population flags first; each group
 # only when the data has one of its columns.  A flag that is not a
 # population's is an analysis flag in data of several rows a subject, one
-# of the others in a subject-level data (ADSL).
-.cond_pop_flags <- c("SAFFL", "ITTFL", "FASFL", "PPROTFL", "RANDFL", "ENRLFL",
-                     "COMPLFL")
+# of the others in a subject-level data (ADSL).  The flags a form lists
+# first, in that order (tflspec::tfl_population_flags()'s `order`)
+.cond_pop_flags <- function() {
+  pf <- tflspec::tfl_population_flags()
+  pf$flag[!is.na(pf$order)][order(pf$order[!is.na(pf$order)])]
+}
 
 # Which of `vars` are population flags (ADaM: SAFFL, ITTFL, FASFL, PPROTFL,
 # RANDFL, ENRLFL, COMPLFL first in that order, then PPSFL, MITTFL, PKFL ...
@@ -55,10 +58,11 @@
 # analysis sets of a data (1-1).
 .cond_population_flags <- function(vars) {
   vars <- unique(as.character(vars))
-  pop <- vars %in% .cond_pop_flags |
+  first <- .cond_pop_flags()
+  pop <- vars %in% tflspec::tfl_population_flags()$flag |
     grepl("^(PP|PPS|MITT|EFF|EVAL|PK|PKAS|PKPD|SCRN|COMP[0-9]+|RAND[0-9]*)FL$", vars)
   v <- vars[pop]
-  v[order(match(v, .cond_pop_flags), seq_along(v))]
+  v[order(match(v, first), seq_along(v))]
 }
 
 # Each variable's kind, as ADaM names it: "population", "analysis" (an
@@ -69,8 +73,9 @@
 .cond_var_kind <- function(vars, data = NULL, subject_level = NULL) {
   vars <- as.character(vars)
   if (is.null(subject_level)) {
-    subject_level <- !is.null(data) && "USUBJID" %in% names(data) &&
-      !anyDuplicated(data$USUBJID)
+    key <- .adata_subject_key()
+    subject_level <- !is.null(data) && key %in% names(data) &&
+      !anyDuplicated(data[[key]])
   }
   pop <- vars %in% .cond_population_flags(vars)
   flag <- grepl("FL$", vars) & !pop
@@ -88,7 +93,7 @@
     if (is.na(x) || !nzchar(x)) v else paste0(v, " \u2014 ", x)
   }, "")
   kind <- unname(.cond_var_kind(vars, subject_level = subject_level))
-  ord <- order(match(vars, .cond_pop_flags), seq_along(vars))
+  ord <- order(match(vars, .cond_pop_flags()), seq_along(vars))
   groups <- c(population = "Population flags", analysis = "Analysis flags",
               treatment = "Treatment", parameter = "Parameter", timing = "Timing",
               other = "Other")
@@ -406,7 +411,8 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
       if (is.null(dd)) return(NULL)
       # one row a subject: ADSL (its flags other than the populations' are
       # not analysis flags)
-      subj <- "USUBJID" %in% names(dd) && !anyDuplicated(dd$USUBJID)
+      key <- .adata_subject_key()
+      subj <- key %in% names(dd) && !anyDuplicated(dd[[key]])
       g <- .cond_var_groups(names(dd), labs(), subject_level = subj)
       stats::setNames(g, t(names(g)))
     }

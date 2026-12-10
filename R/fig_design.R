@@ -366,17 +366,18 @@ preview_figure <- function(study, output_id,
   k <- if (!is.na(pop) && !is.null(po)) match(pop, po$population_id) else NA_integer_
   if (is.na(k)) return(data)
   d0 <- po$dataset[k]
-  ds <- if (.is_blank(d0)) "ADSL" else toupper(d0)
+  ds <- if (.is_blank(d0)) tflspec::.subject_data() else toupper(d0)
   base <- data[[ds]] %||% .study_data(study, ds)[[ds]]
-  if (is.null(base) || !"USUBJID" %in% names(base)) return(data)
+  key <- .adata_subject_key(study$planner)
+  if (is.null(base) || !key %in% names(base)) return(data)
   w <- po$where[k]
   keep <- if (.is_blank(w)) rep(TRUE, nrow(base)) else
     tryCatch(eval(parse(text = w, keep.source = FALSE)[[1L]], base, baseenv()),
              error = function(e) NULL)
   if (!is.logical(keep) || length(keep) != nrow(base)) return(data)
-  ids <- unique(base$USUBJID[!is.na(keep) & keep])
+  ids <- unique(base[[key]][!is.na(keep) & keep])
   lapply(data, function(x) {
-    if (is.data.frame(x) && "USUBJID" %in% names(x)) x[x$USUBJID %in% ids, , drop = FALSE] else x
+    if (is.data.frame(x) && key %in% names(x)) x[x[[key]] %in% ids, , drop = FALSE] else x
   })
 }
 
@@ -420,7 +421,7 @@ preview_figure <- function(study, output_id,
   }
   ds <- .fig_design_datasets(design, output_id)
   # ADSL too: the advice counts the groups, which may be joined from it
-  data <- .study_data(study, union(ds, "ADSL"))
+  data <- .study_data(study, union(ds, tflspec::.subject_data()))
   # the report's analysis set's subjects, as its program keeps them
   data <- .report_subjects_data(study, output_id, data)
   # a join of ADSL gives only what the dataset has not: a dataset that holds
