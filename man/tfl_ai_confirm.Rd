@@ -18,6 +18,6 @@ A data frame: \code{output_id}, \code{where}, \code{item}, \code{why}, \code{fil
 The agent marks, in a report file's \code{ai: confirm}, what it
 could not settle and the person decides in the builder: one row a mark,
 from the drafts (\verb{ai/spec/outputs/}) and the adopted reports
-(\verb{spec/outputs/}).  \code{\link[=tfl_check_spec]{tfl_check_spec()}} lists them too (\code{level}
+(\verb{spec/outputs/}).  \code{\link[tflspec:tfl_check_spec]{tfl_check_spec()}} lists them too (\code{level}
 \code{"check"}), and the AI review as rule K19.
 }

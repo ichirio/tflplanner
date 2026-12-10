@@ -19,15 +19,15 @@ tflspec's checks reads its answer, and what its items are matched by.
 \details{
 \itemize{
 \item \code{toc}: the study's table of contents, one row a report, read through
-\code{\link[=tfl_read_toc]{tfl_read_toc()}} (one prompt for the study).
-\item \code{figure}: one report's whole figure design (\code{\link[=tfl_fig_design]{tfl_fig_design()}}),
-checked by \code{\link[=tfl_check_fig_design]{tfl_check_fig_design()}}.
+\code{\link[tflspec:tfl_read_toc]{tfl_read_toc()}} (one prompt for the study).
+\item \code{figure}: one report's whole figure design (\code{\link[tflspec:tfl_fig_design]{tfl_fig_design()}}),
+checked by \code{\link[tflspec:tfl_check_fig_design]{tfl_check_fig_design()}}.
 \item \code{table}: the report files of the YAML spec (\verb{spec/outputs/<id>.yml})
 of a batch of 5 to 10 tables -- each its \verb{analysis:} analyses, \verb{data:},
 \verb{codelists:}, \verb{content:} items (one call each: \code{normalize_ard},
 \code{table_plan}, \verb{plan_*}) and \verb{page:} -- over the study's defaults; read
-by \code{\link[=tfl_read_output]{tfl_read_output()}}, checked item by item against the schema
-(\code{\link[=tfl_schema_check]{tfl_schema_check()}}) and the ADaM summary, and written as files by
+by \code{\link[tflspec:tfl_read_output]{tfl_read_output()}}, checked item by item against the schema
+(\code{\link[tflspec:tfl_schema_check]{tfl_schema_check()}}) and the ADaM summary, and written as files by
 \code{\link[=tfl_ai_unpack]{tfl_ai_unpack()}}.
 }
 

@@ -27,7 +27,7 @@ most (PARAMCD, PARCAT, AVISIT, the grades: four times as many).}
 \item{file}{A file to write the text to (UTF-8), or \code{NULL}.}
 
 \item{define, adam_spec}{The study's \code{define.xml} (2.0 or 2.1), or its
-ADaM spec workbook in the Pinnacle 21 layout (\code{\link[=tfl_read_define_spec]{tfl_read_define_spec()}}),
+ADaM spec workbook in the Pinnacle 21 layout (\code{\link[tflspec:tfl_read_define_spec]{tfl_read_define_spec()}}),
 or what either reader returns -- one of them.  What the define says is
 added to what the data shows: each code list's decodes (\verb{[codes: M = Male | F = Female]}; the values listed stay the data's, in the code
 list's order where it has them), a variable's label the data lacks, the digits and
