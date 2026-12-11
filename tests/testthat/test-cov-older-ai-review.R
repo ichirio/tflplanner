@@ -393,7 +393,7 @@ test_that("a report .yml the reader refuses is S01 on the report, with no assump
 })
 
 test_that("what the AI marked `ai: confirm` is K19 for the person", {
-  f <- cov_airv_yml(c("id: T-1", "kind: table", "template: {name: tflspec_v1/standard_table}", "ai:", "  confirm:",
+  f <- cov_airv_yml(c("id: T-1", "kind: table", "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}", "ai:", "  confirm:",
                       "    - {where: content, item: plan_cells, why: the shell shows no denominator}",
                       "    - a bare reason",
                       "content:", "  - table_plan: {cols: ARM, rows: {group: variable}}"))
@@ -406,7 +406,7 @@ test_that("what the AI marked `ai: confirm` is K19 for the person", {
 })
 
 test_that("a report whose content is R code has no items to check: nothing found", {
-  f <- cov_airv_yml(c("id: T-1", "kind: table", "template: {name: tflspec_v1/standard_table}", "content: !r \"list()\""))
+  f <- cov_airv_yml(c("id: T-1", "kind: table", "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}", "content: !r \"list()\""))
   r <- tfl_ai_review(f, write = FALSE)
   expect_identical(nrow(r), 0L)
   expect_identical(attr(r, "kinds"), "report")
@@ -487,7 +487,7 @@ test_that("a folder's figure of a design (not items) is checked by the figure de
   # (a design's layers are its content's items; a report's `layers:` is an
   # old form)
   writeLines(c("id: F-9", "kind: figure", "label: A fictional figure",
-               "template: {name: tflspec_v1/standard_figure}", "content:", "  - km_ci: {}"),
+               "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_figure_style]}", "content:", "  - km_ci: {}"),
              file.path(d, "outputs", "F-9.yml"))
   r <- tfl_ai_review(d, write = FALSE)
   expect_true("figure" %in% attr(r, "kinds"))

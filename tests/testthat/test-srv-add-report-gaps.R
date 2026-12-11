@@ -665,13 +665,13 @@ test_that("a summary's preview (demog's arguments) reads the study standard the 
   ard <- ard_raw(s, "T-DM", home = home)
   skip_if(is.null(ard), "the report's ARD was not made")
   # (a study standard as tflspec's spec-yaml study says it: its copy's
-  # standard_table, plan_cells' categorical and plan_col_header's lines -- the
+  # standard_table_style, plan_cells' categorical and plan_col_header's lines -- the
   # template's study references -- the sample's copy's normalize_ard kept)
-  f <- file.path(s$path, "spec", "series", "tflspec_v1", "templates", "standard_table.yml")
+  f <- file.path(s$path, "spec", "series", "tflspec_v1", "templates", "standard_table_style.yml")
   own <- grep("^  - normalize_ard:", readLines(f, encoding = "UTF-8"), value = TRUE)
   expect_length(own, 1L)
   x <- readLines(system.file("extdata", "spec-yaml", "series", "tflspec_v1", "templates",
-                             "standard_table.yml", package = "tflspec"), encoding = "UTF-8")
+                             "standard_table_style.yml", package = "tflspec"), encoding = "UTF-8")
   writeLines(append(x, own, after = which(x == "content:")), f, useBytes = TRUE)
   r <- tflspec::tfl_resolve_output(.code_spec(s$planner)$outputs[["T-DM"]], .code_spec(s$planner)$study)
   cells <- Filter(function(it) identical(it$fn, "plan_cells"), r$content)[[1L]]$args

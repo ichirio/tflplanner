@@ -1,17 +1,17 @@
 # Step 3 on the YAML spec (#438, step B4 of the "YAML native" plan): a
 # page's values read layer by layer from the `page:` maps -- the report's
 # own (spec/outputs/<id>.yml) over each definition of its template's chain,
-# nearest first (tflspec_summary > standard_table > standard: the study's
+# nearest first (tflspec_summary > standard_table_style, standard_letter: the study's
 # copy of the series, spec/series/<series>/templates/<name>.yml; PR-3b, the
 # study has no page layer of its own, canon 11-29) and the study's tokens
 # (study.yml `tokens:`) -- each with where it comes from, and written into
 # the one layer's file, only the key changed.
 
 # A target is a report's id, a definition of the study's copy of a series
-# ("@<series>/<name>", the Page dialog's: standard, standard_table,
-# small_table ...) or NA (the study's standard, `@<series>/standard`).  A
+# ("@<series>/<name>", the Page dialog's: standard_letter, small_letter,
+# standard_table_style ...) or NA (the study's page, `@<series>/standard_letter`).  A
 # report's edit is its own; a definition's edit goes to the definition of
-# its chain the value comes from, standard for a key none sets (decision
+# its chain the value comes from, standard_letter for a key none sets (decision
 # 12-03; .pgs_def_target()).  The keys are rtfreporter's: a function, then
 # its argument (rtf_page: paper_size), or a band and its line (footer:
 # 'last:99': left; a definition's line is in its block `first` or `last`, a
@@ -19,6 +19,10 @@
 # the definition's), or tokens and a name.  `!unset` (tflspec::tfl_unset())
 # takes away what a layer below says: a line or a token left out, a value
 # none.
+
+# The series' page style a study's page is (tflspec's .page_style_default):
+# the Page dialog's first definition, a report's page when it names none
+.page_style_main <- "standard_letter"
 
 # ---- the fields: rtfreporter's functions and the arguments tflspec writes
 
@@ -181,19 +185,27 @@
 
 # The definition a target's page is read from, "<series>/<name>": a
 # report's template (a bare name: of the study's series), a definition
-# target's own, NA's standard
+# target's own, NA's standard_letter
 .pgs_def_id <- function(sp, target) {
   ser <- function() .pgs_study_series(sp$study)
-  if (is.na(target)) return(paste0(ser(), "/standard"))
+  if (is.na(target)) return(paste0(ser(), "/", .page_style_main))
   if (.is_pattern_id(target)) return(substring(target, 2L))
   o <- sp$outputs[[target]]
   nm <- if (is.list(o$template)) o$template$name else o$template
+  # (several, [<series>/standard_letter, <series>/standard_table_style]: the
+  # page is the first's, its page style)
+  if (is.list(nm)) nm <- unlist(nm, use.names = FALSE)
+  if (is.character(nm) && length(nm) > 1L) nm <- nm[1L]
+  # (as tflspec reads them, one name: "<series>/standard_letter+standard_table_style")
+  if (is.character(nm) && length(nm) == 1L && !is.na(nm) && grepl("+", nm, fixed = TRUE)) {
+    nm <- sub("[+].*$", "", nm)
+  }
   if (!is.character(nm) || length(nm) != 1L || is.na(nm) || !nzchar(nm)) {
-    return(paste0(ser(), "/standard"))
+    return(paste0(ser(), "/", .page_style_main))
   }
   if (grepl("/", nm, fixed = TRUE)) return(nm)
   # a registry template (demog ...): the study's style tflspec folds its
-  # report on (its `style` argument, else standard_<kind>), not
+  # report on (its `style` argument, else its kind's page style), not
   # "<series>/<name>", which no series has (review 2026-12-06, finding 6);
   # none when the template's own style set is its look (NA: no definition
   # of the series lies under it, and no series style reaches it)
@@ -203,17 +215,18 @@
 }
 
 # The style of the study's series a registry template's report `o` folds
-# on, as tflspec says (.registry_style()); standard_<kind> when tflspec
+# on, as tflspec says (.registry_style()), its page style (the first of
+# "standard_letter+standard_table_style"); standard_letter when tflspec
 # cannot say; NA when the template's own set of that name is its look
 # (tflspec takes the page from that set only: review of #980, M2)
 .pgs_registry_style <- function(o, nm) {
-  std <- paste0("standard_", o$kind %||% "table")
+  std <- .page_style_main
   sty <- tryCatch(.tflspec_fn(".registry_style")(o, .tflspec_fn(".tpl_get")(nm, "page")),
                   error = function(e) NULL)
   if (is.list(sty) && !is.null(sty$set)) return(NA_character_)
   if (is.list(sty) && is.character(sty$name) && length(sty$name) == 1L &&
       !is.na(sty$name) && nzchar(sty$name)) {
-    return(sty$name)
+    return(strsplit(sty$name, "+", fixed = TRUE)[[1L]][1L])
   }
   std
 }
@@ -249,8 +262,7 @@
     names(pages) <- chain
     # (a page stage only: a definition above the leaf whose own chain folds
     # no page -- a parent of several `extends:` that gives the cards only,
-    # standard_table_style, canon 12-07 -- is left out; standard_table,
-    # with no page of its own over standard's, stays)
+    # standard_table_style, canon 12-07 -- is left out)
     keep <- vapply(seq_along(chain), function(i) {
       i == 1L || !is.null(pages[[i]]) ||
         !is.null(tryCatch(tf(paste0(series, "/", chain[[i]]), dir, tags = "series")[["page"]],
@@ -337,6 +349,8 @@
 # The series of a report's template ("<series>/<name>"), NULL for none
 .pgs_series_of <- function(o) {
   nm <- if (is.list(o$template)) o$template$name else o$template
+  # (several, one series: the first's)
+  nm <- unlist(nm, use.names = FALSE)[1L]
   if (is.character(nm) && length(nm) == 1L && !is.na(nm) && grepl("/", nm, fixed = TRUE)) {
     sub("/.*$", "", nm)
   }
@@ -856,10 +870,24 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   if (is.null(ch)) return(target)
   layers <- .pgs_layers(sp, target)
   f <- .pgs_find(layers, path)
-  nm <- if (is.na(f$from)) ch$chain[[length(ch$chain)]] else if (identical(f$from, "own")) {
+  nm <- if (is.na(f$from)) .pgs_page_style(ch) else if (identical(f$from, "own")) {
     ch$chain[[1L]]
   } else sub("^def:", "", f$from)
   paste0("@", ch$series, "/", nm)
+}
+
+# The page style of a chain: the definition nearest its root that writes a
+# page (standard_letter under [standard_letter, standard_table_style]; a
+# look writes none), else its root
+.pgs_page_style <- function(ch) {
+  has <- vapply(ch$chain, function(nm) is.list(ch$pages[[nm]]) && length(ch$pages[[nm]]) > 0L, NA)
+  pg <- ch$chain[has]
+  if (length(pg)) pg[[length(pg)]] else ch$chain[[length(ch$chain)]]
+}
+
+# Whether a definition's chain gives a page (a look gives none)
+.pgs_has_page <- function(ch) {
+  !is.null(ch) && any(vapply(ch$pages, function(x) is.list(x) && length(x) > 0L, NA))
 }
 
 # The file a definition is written to (the study's copy) and the reports
@@ -877,18 +905,22 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
   }, NA)]
 }
 
-# The style definitions of the study's series (tflspec::tfl_styles(): the
-# copy's, else the installed series'), standard first
+# The style definitions of the study's series that give a page
+# (tflspec::tfl_styles(): the copy's, else the installed series'),
+# standard_letter first
 .pgs_style_names <- function(sp) {
   s <- .pgs_study_series(sp$study)
   d <- tryCatch(tflspec::tfl_styles(sp$study, s), error = function(e) NULL)
   nm <- if (is.data.frame(d) && "name" %in% names(d)) d$name else character()
-  c(intersect("standard", nm), sort(setdiff(nm, "standard")))
+  # (the ones that give a page: a look, standard_table_style, gives none)
+  nm <- nm[vapply(nm, function(x) .pgs_has_page(.pgs_chain(sp$study, paste0(s, "/", x))), NA)]
+  c(intersect(.page_style_main, nm), sort(setdiff(nm, .page_style_main)))
 }
 
-# A code report's style: its template is a style of its series
-# (`template: {name: <series>/<style>}`); a report whose template is a
-# layout takes the layout's style (none to choose here)
+# A code report's page style: its template is a page style and a look of
+# its series (`template: {name: [<series>/standard_letter,
+# <series>/standard_table_style]}`); the choice replaces the page style.  A
+# report whose template is a layout takes the layout's (none to choose here)
 .pgs_set_style <- function(p, id, style) {
   sp <- .pgs_spec(p)
   o <- sp$outputs[[id]]
@@ -899,9 +931,23 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
          call. = FALSE)
   }
   if (!style %in% .pgs_style_names(sp)) stop("No style ", style, ".", call. = FALSE)
-  if (identical(ch$chain[[1L]], style)) return(p)
+  # (a style that gives a page: a look gives none)
+  sc <- .pgs_chain(sp$study, paste0(ch$series, "/", style))
+  if (!.pgs_has_page(sc)) {
+    stop("The style ", style, " is no page style: choose one that writes the page.", call. = FALSE)
+  }
   tp <- if (is.list(o$template)) o$template else list()
-  tp$name <- paste0(ch$series, "/", style)
+  nm <- unlist(tp$name, use.names = FALSE)
+  parts <- if (is.character(nm) && length(nm)) {
+    sub("^[^/]*/", "", strsplit(paste(nm, collapse = "+"), "+", fixed = TRUE)[[1L]])
+  }
+  # (a page style replaces the report's, its look kept:
+  # "<series>/<page>+<look>"; a study's style on a page and a look, as
+  # compact, is the template alone)
+  own <- length(sc$chain) == 1L
+  new <- paste0(ch$series, "/", paste(c(style, if (own) parts[-1L]), collapse = "+"))
+  if (identical(paste0(ch$series, "/", paste(parts, collapse = "+")), new)) return(p)
+  tp$name <- new
   o["template"] <- list(tp)
   p <- .spec_ensure(p)
   p <- .spec_sync(p, p$spec$meta)

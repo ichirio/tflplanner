@@ -131,7 +131,7 @@ test_that("an agent's figure draft with its layers as content items (the instruc
   # the agent's file: no template, the layers beside an empty content
   f <- file.path(d, "ai", "spec", "outputs", "F-14-2-2.yml")
   writeLines(c(
-    "id: F-14-2-2", "kind: figure", "template: {name: tflspec_v1/standard_figure}", "label: Best overall response by arm",
+    "id: F-14-2-2", "kind: figure", "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_figure_style]}", "label: Best overall response by arm",
 "data:", "  source: code", "  population: ITT", "  steps:",
     "    - {step: read, dataset: ADRS}",
     "    - {step: param, value: OVR}",
@@ -177,7 +177,7 @@ test_that("a built figure's facts beside its PNG; a figure of the agent's own co
   # the fallback after two fixes: the data steps, and one layer_code that draws the whole plot
   f <- file.path(d, "ai", "spec", "outputs", "F-14-2-2.yml")
   writeLines(c(
-    "id: F-14-2-2", "kind: figure", "template: {name: tflspec_v1/standard_figure}", "label: Best overall response by arm",
+    "id: F-14-2-2", "kind: figure", "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_figure_style]}", "label: Best overall response by arm",
 "data:", "  source: code", "  population: ITT", "  steps:",
     "    - {step: read, dataset: ADRS}",
     "    - {step: param, value: OVR}",
@@ -227,7 +227,7 @@ test_that("a km draft with `codelists` for its arms is drawn (set_levels is arou
 
 test_that("codelists written as plain values are read as {value, label} (E9)", {
   f <- withr::local_tempfile(fileext = ".yml")
-  writeLines(c("id: F-1", "kind: figure", "template: {name: tflspec_v1/standard_figure}", "label: KM", "codelists:",
+  writeLines(c("id: F-1", "kind: figure", "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_figure_style]}", "label: KM", "codelists:",
                "  TRT01P: [Placebo, Drug A]",
                "  SEX:", "    - {value: F, label: Female}"), f)
   o <- tflspec::tfl_read_output(f)
@@ -339,7 +339,7 @@ fig_codelists_study <- function(own = FALSE) {
   ai_drafts_from_fixtures(d)
   f <- file.path(d, "ai", "spec", "outputs", "F-14-2-2.yml")
   writeLines(c(
-    "id: F-14-2-2", "kind: figure", if (!own) "template: {name: tflspec_v1/standard_figure}",
+    "id: F-14-2-2", "kind: figure", if (!own) "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_figure_style]}",
     "label: Best overall response by arm",
 "data:", "  source: code", "  population: ITT", "  steps:",
     if (own) c("    - {step: read, dataset: ADTTE}",
@@ -398,7 +398,7 @@ fig_cl_study <- function(own = NULL, layer = NULL) {
     writeLines(c(readLines(f), "codelists:", layer), f)
   }
   writeLines(c(
-    "id: F-14-2-2", "kind: figure", "template: {name: tflspec_v1/standard_figure}", "label: Best overall response by arm",
+    "id: F-14-2-2", "kind: figure", "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_figure_style]}", "label: Best overall response by arm",
 "data:", "  source: code", "  population: ITT", "  steps:",
     "    - {step: read, dataset: ADRS}",
     "    - {step: param, value: OVR}",

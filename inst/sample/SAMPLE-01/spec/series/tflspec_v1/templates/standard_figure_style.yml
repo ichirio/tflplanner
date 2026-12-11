@@ -1,12 +1,5 @@
-# tflspec_v1/templates/standard_figure.yml: the style of a figure (plan 12.2,
-# 21.3, 21.11): the standard page and the figure style -- `figure_style:`,
-# spec/defaults.yml's form (settings, colors, markers, a record a row):
-# tflspec's own catalog (tfl_fig_style()).  The figure layouts extend it
-# (km_simple, km_1, forest_hr); their programs set the tables that
-# differ from tflspec's catalog for the content call.
-name: standard_figure
-label: Standard figure
-extends: standard
+name: standard_figure_style
+label: Standard figure look
 figure_style:
   settings:
     - {key: "base_size", value: "10", note: "base font size (pt) of the theme"}

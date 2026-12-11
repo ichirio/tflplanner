@@ -1,7 +1,7 @@
 
 test_that("a YAML report: its items against the schema, its R code where the spec has a form", {
   f <- withr::local_tempfile(fileext = ".yml")
-  writeLines(c("id: T-1", "kind: table", "template: {name: tflspec_v1/standard_table}", "content:",
+  writeLines(c("id: T-1", "kind: table", "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}", "content:",
                "  - table_plan: {cols: ARM, rows: {group: variable}}",
                "  - plan_stub: {nmae: Characteristic}",
                "  - plan_labels: {AGE: !r 'paste(\"Age\")'}",

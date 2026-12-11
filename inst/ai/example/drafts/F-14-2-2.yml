@@ -1,6 +1,6 @@
 id: F-14-2-2
 kind: figure
-template: {name: tflspec_v1/standard_figure}
+template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_figure_style]}
 label: Kaplan-Meier Plot of Overall Survival
 data:
   source: code

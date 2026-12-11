@@ -10,7 +10,7 @@
 # inst/examples/dm-three-forms/.
 name: sample_dm_fn
 label: "Demographics: a sample of an analysis and a content function (use tflspec_summary)"
-extends: standard_table
+extends: [standard_letter, standard_table_style]
 params:
   population:
     type: string
@@ -20,12 +20,20 @@ params:
     step: data
     tier: usual
     description: The analysis set adsl_sub keeps (data.yml's populations).
+  where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: usual
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   by:
     type: list<column>
     input: pick
     choices: vars(adsl_sub)
     required: true
-    default: [TRT01A]
     step: analysis
     tier: required
     description: The column variable(s); the groups across.
@@ -161,8 +169,8 @@ params:
     step: content
     tier: usual
     description: The cell template of a categorical count; empty for the
-      study's, the plan_cells of its defaults.yml (an n (%) template has no
-      default of its own, canon 2026-11-16).
+      series' standard_table_style cells card (an n (%) template has no default
+      of its own, canon 2026-11-16).
   col_header:
     type: rows<line, cols, span, text>
     input: table
@@ -191,9 +199,9 @@ params:
     step: content
     tier: other
     description: "The whole column header, one row a cell (line, cols, span,
-      text), as the tables sheet's col_header; empty for the study's, the
-      plan_col_header of its defaults.yml (the arm name line and the (N={n})
-      line there)."
+      text), as the tables sheet's col_header; empty for the series'
+      standard_table_style header card (the arm name line and the (N={n}) line
+      there)."
   col_header_values:
     type: map<string,logical|string|r>
     input: table
@@ -220,6 +228,7 @@ data:
   - id: adsl_sub
     from: ADSL
     population: "{population}"
+    where: "{where}"
 analysis:
   # (the headings' N: its own row, as tflspec_summary's -- the ARD writer
   # gives a row's results one analysis id, and BIGN is read by its id)

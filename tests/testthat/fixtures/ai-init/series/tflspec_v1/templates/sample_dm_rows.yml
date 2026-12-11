@@ -32,7 +32,6 @@ params:
     step: analysis
     tier: required
     description: The analysis variables, one row each, in the table's order.
-  by: {default: [TRT01A]}
 analysis:
   - !unset {id: CONT}
   - !unset {id: CAT}

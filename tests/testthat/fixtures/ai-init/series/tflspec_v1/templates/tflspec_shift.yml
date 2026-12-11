@@ -6,9 +6,10 @@
 # (baseline, post); the toxicity grades' low and high directions in one
 # table stay lab_tox_shift's.  Not lab-specific: the dataset (from), the
 # pair, the parameter variable and the analysis set (population) are
-# arguments; the records kept are the report's `data:` row rec_sub (a
-# `where:` there), never an argument, and so is the record a subject has
-# for a parameter: the template computes no worst record (canon
+# arguments, and so are the records kept (`where`, rec_sub's) and the
+# subjects kept besides the analysis set (`subject_where`, adsl_sub's),
+# none by default (canon 12-07).  The record a subject has for a parameter
+# is not an argument: the template computes no worst record (canon
 # 2026-11-16).  An ADaM with no such record picks it with the row's
 # `then:`, for example a study's rule "a subject with both Low and High
 # after baseline counts as High" (the order worst first, one record a
@@ -36,7 +37,7 @@
 # left out.
 name: tflspec_shift
 label: Shift from baseline
-extends: standard_table
+extends: [standard_letter, standard_table_style]
 params:
   population:
     type: string
@@ -46,6 +47,24 @@ params:
     step: data
     tier: usual
     description: The analysis set adsl_sub keeps (data.yml's populations).
+  where:
+    type: r
+    input: condition
+    choices: vars(rec_sub)
+    step: data
+    tier: usual
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records rec_sub keeps, as R (AESER == \"Y\"); none - every record of the analysis set's subjects."
+    help: {ja: "rec_sub に残す記録の条件（R の式。例 AESER == \"Y\"）。指定しない時は、解析対象集団の被験者の全記録。"}
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: other
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   from:
     type: string
     input: pick
@@ -248,12 +267,11 @@ params:
   count_cell:
     type: string
     input: text
-    default: ~
+    default: !series count_cell
     step: content
     tier: usual
-    description: The cell template of a count; empty for the series'
-      standard_table cells card (n (%), 0 for no count; an n (%) template has
-      no default of its own, canon 2026-11-16).
+    description: The cell template of a count; the series' count_cell by
+      default.
   page_heading:
     type: string
     input: text
@@ -303,11 +321,12 @@ data:
   - id: adsl_sub
     from: ADSL
     population: "{population}"
+    where: "{subject_where}"
   - id: rec_sub
     from: "{from}"
     subjects_in: adsl_sub
     add: ["{by}"]
-    where: ~
+    where: "{where}"
 analysis:
   - id: BIGN
     label: Subjects per group

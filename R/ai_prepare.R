@@ -506,7 +506,7 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
     nxt <- c(
       paste0("the study's copy of a series (a study made in tflplanner has it; for a study made here, ",
              "copy its series with tflplanner::tfl_copy_templates()); edit the copy if the study ",
-             "needs it: the page in standard.yml, the cards in standard_table.yml"),
+             "needs it: the page in standard_letter.yml, the cards in standard_table_style.yml"),
       sprintf("open %s in VS Code (the ai folder alone: the agent reads its AGENTS.md)",
               file.path(normalizePath(dir, winslash = "/"), "ai",
                         paste0(.ai_file_id(basename(normalizePath(dir, mustWork = FALSE))),

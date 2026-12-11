@@ -3,7 +3,7 @@ kind: table
 label: 'Age group and sex: the ARD keeps cards'' default n, N and p; the table prints
   n (%) and leaves the N rows out'
 template:
-  name: tflspec_v1/standard_table
+  name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]
 codelists:
   TRT01A:
     - value: Drug X
