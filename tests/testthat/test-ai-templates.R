@@ -257,7 +257,7 @@ test_that("what every request repeats is a file, written once", {
                    readLines(file.path(d1, "AGENTS.md")))
   # the likely templates, from a title
   expect_identical(.ai_templates_likely("Demographic and Baseline Characteristics", "table"),
-                   c("demog", "stf_t02_demog", "tflspec_v1/sample_dm_fn"))
+                   c("tflspec_v1/demog_baseline", "demog", "stf_t02_demog"))
   # (the series' listing template ties with the registry's: the series' first)
   expect_identical(.ai_templates_likely("Listing of Deaths", "table"),
                    c("tflspec_v1/tflspec_listing", "listing"))
