@@ -431,8 +431,9 @@ print.tfl_ai_answer <- function(x, ...) {
   # the design's `template:` as its name
   if (tflspec::.fig_preset_named(x$template)) x$template <- x$template$name
   # a figure template (`template: {name, args}`, a mapping), its own layers;
-  # its kind's style (`<series>/standard_figure`) is no template: the
-  # figure's own design on it, as a table's (.ai_answer_template())
+  # its kind's styles (`[<series>/standard_letter,
+  # <series>/standard_figure_style]`) are no template: the figure's own
+  # design on it, as a table's (.ai_answer_template())
   if (is.list(x$template) && !is.null(x$template$name) && !tflspec::.tpl_is_style_name(x$template$name, study_dir)) {
     return(.ai_read_tpl_figure(x, p))
   }

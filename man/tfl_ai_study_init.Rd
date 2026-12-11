@@ -45,8 +45,9 @@ report starts from are the study's copy of a series
 (\verb{template: \{name: <series>/<name>\}}).  Copy the series as the next
 step, with \code{tflplanner::tfl_copy_templates()}; this function makes no
 copy.  A study made in tflplanner already has its copy.  Edit the
-copy if the study needs it (the page in \code{standard.yml} \verb{page:}, the
-cards every table starts from in \code{standard_table.yml} \verb{content:}), and
+copy if the study needs it (the page in \code{standard_letter.yml} \verb{page:},
+the cards every table starts from in \code{standard_table_style.yml}
+\verb{content:}), and
 then let the AI make the reports.
 
 The study's \code{spec/options.yml} holds the rounding and the company's

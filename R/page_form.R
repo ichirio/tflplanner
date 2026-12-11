@@ -11,9 +11,9 @@
 # by field.
 
 # whose value the form edits, as its marker says it: the report's, a
-# definition's (its name, in the study's page dialog), standard's
+# definition's (its name, in the study's page dialog), standard_letter's
 .pg_own_word <- function(id, t, kind = NULL) {
-  if (is.na(id)) "standard" else if (.is_pattern_id(id)) sub("^@[^/]*/", "", id) else
+  if (is.na(id)) .page_style_main else if (.is_pattern_id(id)) sub("^@[^/]*/", "", id) else
     if (is.null(kind) || identical(kind, "table")) t("This table") else t("This report")
 }
 # what Revert goes back to, its tooltip

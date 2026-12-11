@@ -1,21 +1,27 @@
 # tflspec_v1/templates/km_1.yml
 # KM curves as a figure of template cards (canon: KM is a template of
-# cards; plan 17.1).  The data are the figure's steps (the fit a named
-# step, survfit2()) and the content is ggsurvfit's cards, one `+` chain --
-# no figure content function (no `figure:` key).  The look is the study's
-# figure style (theme_tfl(), scale_colour_tfl()); the stroke of the marks, the band's alpha, the 0-1 range and the 0.2 breaks of the y axis
+# cards; plan 17.1).  Its data are two data rows (spec 2-7): adsl_sub, the
+# analysis set's subjects (`population`, and `subject_where` besides), and
+# adtte_sub, the records of the parameter (`param`, default OS: an ADaM
+# value keeps its default, canon 11-09; and `where` besides) of those
+# subjects, with the group variable added and the time converted to the
+# unit (tte_time()).  A report's data row of the same id adds to its row.
+# The content is ggsurvfit's cards, one `+` chain, no figure content
+# function: the first card makes the fit (survfit2() on adtte_sub, its
+# `x`), the last is the image (rtfplot; its size the page's).  The look is
+# the figure style's (theme_tfl(), scale_colour_tfl(), and the km rows of
+# standard_figure_style's figure_style -- line width, censor marks, the number
+# at risk's text -- read by the program's tfl_num() / tfl_setting(), canon
+# 12-07); the band's alpha, the 0-1 range and the 0.2 breaks of the y axis
 # are fixed on the cards (a report adds a card or replaces one by its id).
-# The analysis set is the data's (`population:`, A2), the argument
-# `population`: the program makes its subjects and joins the records to
-# them; no step keeps it.  The parameter is the argument `param`, default OS
-# (an ADaM value keeps its default, canon 11-09): the data are steps, which a
-# report's data rows do not reach.  The parts that come and go (the band,
-# the censor marks, the median line, the number at risk, the linetypes, the
-# colours) are cards whose argument is a derived value that is nothing when
-# the part is off: the card drops with it.
+# The parts that come and go (the band, the censor marks, the median line,
+# the number at risk, the linetypes, the colours, the legend's box) are
+# cards with a `when:` or whose argument is a derived value that is nothing
+# when the part is off: the card drops with it.  No R in `derive:` (spec
+# 6-8-6).
 name: km_1
 label: KM curves
-extends: standard_figure
+extends: [standard_letter, standard_figure_style]
 params:
   param:
     type: string
@@ -29,11 +35,11 @@ params:
   by:
     type: column
     input: pick
-    choices: vars(ADTTE)
+    choices: vars(adtte_sub)
     required: true
     step: data
     tier: required
-    description: The group variable; one curve a group.
+    description: The group variable; one curve a group (ADSL's, added to adtte_sub).
   population:
     type: string
     input: pick
@@ -53,10 +59,21 @@ params:
   where:
     type: r
     input: condition
-    choices: vars(ADTTE)
+    choices: vars(adtte_sub)
     step: data
     tier: other
-    description: Another condition on the records, besides the parameter (an evaluator, a flag ...), as R.
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records adtte_sub keeps besides the parameter (an evaluator, a flag ...), as R; none - every record of the parameter."
+    help: {ja: "パラメータに加えて、adtte_sub に残すレコードの条件（R の式。評価者、フラグなど）。指定しない時は、そのパラメータの全レコード。"}
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: other
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   time:
     type: column
     input: pick
@@ -84,9 +101,10 @@ params:
     type: enum[log|log-log|plain|logit|arcsin]
     input: pick
     choices: fixed
+    default: !series conf_type
     step: analysis
     tier: other
-    description: "The interval's transformation (survfit2(conf.type = )); not given: the KM method's default in the study's ARD methods (log-log in the sample standard, SAS PROC LIFETEST's default, which differs from survfit's own default, log; a company's ARD methods may say another)."
+    description: "The interval's transformation (survfit2(conf.type = )); the series' conf_type by default (log-log, SAS PROC LIFETEST's default, which differs from survfit's own default, log)."
   y_type:
     type: enum[survival|risk]
     input: pick
@@ -203,7 +221,8 @@ derive:
   y_label_survival: {if: "{y_type}", is: survival, then: Survival Probability}
   y_label_risk: {if: "{y_type}", is: risk, then: Cumulative Probability}
   y_title: {last: ["{y_label_survival}", "{y_label_risk}", "{y_label}"]}
-  where_step: {if: "{where}", then: {step: filter, expr: "{where}"}}
+  # adtte_sub's records: the parameter, and the where param after it
+  rec_where: {if: "{where}", then: 'PARAMCD == "{param}" & ({where})', else: 'PARAMCD == "{param}"'}
   use_linetypes: {if: "{linetypes}", then: true}
   linetype_item: {if: "{linetypes}", then: {values: "{linetypes}"}}
   colour_item: {if: "{colours}", then: {values: "{colours}"}}
@@ -231,23 +250,28 @@ derive:
   jy_bl: {if: "{inside}", is: bottom_left, then: 0}
   legend_jy: {last: ["{jy_tr}", "{jy_tl}", "{jy_br}", "{jy_bl}"]}
   legend_just: {if: "{inside}", then: ["{legend_jx}", "{legend_jy}"]}
-  legend_box: {if: "{inside}", then: !r 'element_rect(colour = "black", fill = "white", linewidth = 0.3)'}
-  legend_title_element: {if: "{legend_title}", then: !r 'element_text()', else: !r 'element_blank()'}
 data:
-  source: code
-  population: "{population}"
-  steps:
-    - {step: read, dataset: ADTTE}
-    - {step: param, value: "{param}"}
-    - "{where_step}"
-    - {step: time_unit, variable: "{time}", unit: "{time_unit}"}
-    - {step: survfit, name: fit, time: "{time}", censor: "{censor}", by: "{by}", conf_type: "{conf_type}", conf_level: "{conf_level}"}
+  - id: adsl_sub
+    from: ADSL
+    population: "{population}"
+    where: "{subject_where}"
+  - id: adtte_sub
+    from: ADTTE
+    subjects_in: adsl_sub
+    add: ["{by}"]
+    where: !r "{rec_where}"
+    then: !r 'tte_time("{time_unit}")'
 content:
-  - ggsurvfit: {x: fit, type: "{y_type}", linewidth: !series line_width, linetype_aes: "{use_linetypes}"}
+  - ggsurvfit:
+      x: !r 'survfit2(Surv({time}, {censor} == 0) ~ {by}, data = adtte_sub,
+        conf.type = "{conf_type}", conf.int = {conf_level})'
+      type: "{y_type}"
+      linewidth: !r 'tfl_num("line_width", "km")'
+      linetype_aes: "{use_linetypes}"
   - add_confidence_interval: {type: ribbon, alpha: 0.2}
     id: band
     when: {conf_band: pointwise}
-  - add_censor_mark: {shape: !series censor_shape, size: !series censor_size, stroke: 0.6}
+  - add_censor_mark: {shape: !r 'tfl_setting("censor_shape", "km")', size: !r 'tfl_num("censor_size", "km")', stroke: !r 'tfl_num("censor_stroke", "km")'}
     id: censor
     when: "{censor_mark}"
   - add_quantile: {y_value: 0.5, linetype: dashed, colour: grey50, linewidth: 0.3}
@@ -277,12 +301,15 @@ content:
       legend.position: "{legend_position}"
       legend.position.inside: "{legend_xy}"
       legend.justification: "{legend_just}"
-      legend.background: "{legend_box}"
-      legend.title: "{legend_title_element}"
     id: legend
-  - add_risktable: {risktable_stats: "{risktable_stats}", stats_label: "{risktable_labels}", times: "{x_breaks}", size: !series risk_text_size}
+  - theme: {legend.background: !r 'element_rect(colour = "black", fill = "white", linewidth = 0.3)'}
+    id: legend_box
+    when: {legend_position: inside}
+  - add_risktable: {risktable_stats: "{risktable_stats}", stats_label: "{risktable_labels}", times: "{x_breaks}", size: !r 'tfl_num("risk_text_size", "km")'}
     id: risktable
     when: "{risktable}"
+  - rtfplot: {render_dpi: 300}
+    id: render
 page:
   titles: ~
   footnotes: ~

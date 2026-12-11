@@ -3,9 +3,13 @@
 # first (SOC -> PT, a protocol deviation category -> term, a medication
 # class -> name ...), and show each level's number of subjects and
 # percentage for each group.  Not AE-specific: the dataset (from), the
-# levels (hierarchy) and the analysis set (population) are arguments; the
-# records kept (TRTEMFL == "Y", a serious event ...) are the report's
-# `data:` row rec_sub (a `where:` there), never an argument.  The same
+# levels (hierarchy) and the analysis set (population) are arguments (from
+# and hierarchy default to ADAE's SOC -> PT, AEBODSYS and AEDECOD: the
+# common use, canon 11-09, PM 12-07), and
+# so are the records kept (`where`: TRTEMFL == "Y", a serious event ...;
+# rec_sub's `where`) and the subjects kept besides the analysis set
+# (`subject_where`, adsl_sub's), none by default (canon 12-07); a report's
+# `data:` row of the same id still adds to its row.  The same
 # processing definition as ae_soc_pt, written for any dataset (canon 1.25:
 # one definition plus its own full set of defaults, no link to ae_soc_pt).
 # Its content, in the order the rows are made: normalize_ard, table_plan,
@@ -17,7 +21,7 @@
 # header, empty, paginate); a template that extends this replaces one by it.
 name: tflspec_hierarchy
 label: Records by hierarchy
-extends: standard_table
+extends: [standard_letter, standard_table_style]
 params:
   population:
     type: string
@@ -27,14 +31,32 @@ params:
     step: data
     tier: usual
     description: The analysis set adsl_sub keeps (data.yml's populations).
+  where:
+    type: r
+    input: condition
+    choices: vars(rec_sub)
+    step: data
+    tier: usual
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records rec_sub keeps, as R (AESER == \"Y\"); none - every record of the analysis set's subjects."
+    help: {ja: "rec_sub に残す記録の条件（R の式。例 AESER == \"Y\"）。指定しない時は、解析対象集団の被験者の全記録。"}
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: other
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   from:
     type: string
     input: pick
     choices: study_data
-    required: true
+    default: ADAE
     step: data
-    tier: required
-    description: The dataset of the records (the data row rec_sub's from), e.g. ADAE.
+    tier: usual
+    description: The dataset of the records (the data row rec_sub's from). Default ADAE.
   by:
     type: list<column>
     input: pick
@@ -48,10 +70,10 @@ params:
     input: pick
     choices: vars(rec_sub)
     ordered: true
-    required: true
+    default: [AEBODSYS, AEDECOD]
     step: analysis
-    tier: required
-    description: The levels of the rows, outer first.
+    tier: usual
+    description: The levels of the rows, outer first. Default SOC then PT (AEBODSYS, AEDECOD).
   any_row:
     type: logical
     input: pick
@@ -210,7 +232,7 @@ params:
     step: content
     tier: usual
     description: The cell template of a count; empty for the series'
-      standard_table cells card (n (%), 0 for no count; an n (%) template has
+      standard_table_style cells card (n (%), 0 for no count; an n (%) template has
       no default of its own, canon 2026-11-16).
   empty_text:
     type: string
@@ -271,11 +293,12 @@ data:
   - id: adsl_sub
     from: ADSL
     population: "{population}"
+    where: "{subject_where}"
   - id: rec_sub
     from: "{from}"
     subjects_in: adsl_sub
     add: ["{by}"]
-    where: ~
+    where: "{where}"
 analysis:
   - id: BIGN
     label: Subjects per group

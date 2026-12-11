@@ -9,7 +9,7 @@
 # version reads one ADSL-like row; a summary by visit is not in it yet.
 name: tflspec_summary
 label: Summary
-extends: standard_table
+extends: [standard_letter, standard_table_style]
 params:
   population:
     type: string
@@ -19,6 +19,15 @@ params:
     step: data
     tier: usual
     description: The analysis set adsl_sub keeps (data.yml's populations).
+  where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: usual
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   by:
     type: list<column>
     input: pick
@@ -165,7 +174,7 @@ params:
     step: content
     tier: usual
     description: The cell template of a categorical count; empty for the
-      series' standard_table cells card (n (%), 0 for no count; an n (%)
+      series' standard_table_style cells card (n (%), 0 for no count; an n (%)
       template has no default of its own, canon 2026-11-16).
   col_header:
     type: rows<line, cols, span, text>
@@ -224,10 +233,17 @@ derive:
   # the header's N counts (canon 11-28, CANON-6: two params, the same row
   # by default)
   denominator_row: {if: "{denominator}", then: "{denominator}", else: "{col_header_n_data}"}
+  # something to summarise: a continuous or a categorical variable
+  any_vars: {if: "{continuous}", then: true, else: "{categorical}"}
+check:
+  - fail: {if: "{any_vars}", else: true}
+    message: "Give continuous or categorical (or both): the variables of the rows."
+    args: [continuous, categorical]
 data:
   - id: adsl_sub
     from: ADSL
     population: "{population}"
+    where: "{where}"
 analysis:
   - id: BIGN
     label: Subjects per group

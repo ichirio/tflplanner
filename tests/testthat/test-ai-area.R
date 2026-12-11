@@ -5,7 +5,7 @@ test_that("a study's AI reports in spec/outputs are put apart, its own files kep
   d <- withr_tempdir()
   dir.create(file.path(d, "spec", "outputs"), recursive = TRUE)
   dir.create(file.path(d, "ai"))
-  o <- tflspec::tfl_output("T-1", "table", template = list(name = "tflspec_v1/standard_table"))
+  o <- tflspec::tfl_output("T-1", "table", template = list(name = "tflspec_v1/standard_letter+standard_table_style"))
   tflspec::tfl_write_output(o, file.path(d, "spec", "outputs", "T-1.yml"))
   utils::write.csv(data.frame(output_id = "T-1", request = "r1"), file.path(d, "ai", "manifest.csv"),
                    row.names = FALSE)

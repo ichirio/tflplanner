@@ -312,9 +312,10 @@
   walk <- function(v) {
     if (!is.list(v)) return(invisible())
     tp <- if (!is.null(names(v)) && "template" %in% names(v)) v[["template"]]
-    if (is.list(tp) && is.character(tp$name) && length(tp$name) == 1L &&
-        grepl("^[^/]+/[^/]+$", tp$name)) {
-      found[[length(found) + 1L]] <<- tp$name
+    # (one name, or several: [<series>/standard_letter, <series>/standard_table_style])
+    nm <- if (is.list(tp)) unlist(tp$name, use.names = FALSE)
+    if (is.character(nm) && length(nm) && all(grepl("^[^/]+/[^/]+$", nm))) {
+      found[[length(found) + 1L]] <<- nm
     }
     for (e in v) walk(e)
     invisible()
@@ -588,7 +589,11 @@ tfl_copy_templates <- function(study_dir, templates = NULL, as = NULL, dir = NUL
     }
     templates <- c(templates, paste0(s, "/", tpl))
   }
-  templates <- unique(templates)
+  # (a report's several, "<series>/<a>+<b>", as tflspec reads them: each one)
+  templates <- unique(unlist(lapply(templates, function(id) {
+    if (!is.character(id) || length(id) != 1L || is.na(id) || !grepl("+", id, fixed = TRUE)) return(id)
+    paste0(sub("/.*$", "", id), "/", strsplit(sub("^[^/]*/", "", id), "+", fixed = TRUE)[[1L]])
+  }), use.names = FALSE))
   if (!is.null(as)) {
     if (length(templates) != 1L) {
       stop(fn, ": `as` names the copy of one template; give one in `templates`.", call. = FALSE)

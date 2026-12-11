@@ -74,7 +74,7 @@
   study <- .bridge_fields(meta)
   # (`style`: not used.  A study has no default page configuration of its own
   # since PR-3b -- study.yml has no settings: style; its look is its copy of
-  # the series' standard and standard_table, no rows: the sheets hold
+  # the series' standard_letter and standard_table_style, no rows: the sheets hold
   # reports only, tflspec#1078)
   out <- list(table = unclass(.spec_object(p, c(table_sheets(), report_sheets()),
                                            unique(unlist(.study_keys)))),

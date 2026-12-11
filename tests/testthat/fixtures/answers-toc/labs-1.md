@@ -7,7 +7,7 @@ outputs:
     kind: table
     label: Shift from Baseline in Laboratory Normal Range Indicator at Cycle 2 Day 1
     common: {population: SAF}
-    template: {name: tflspec_v1/standard_table}
+    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
     data:
       - {id: adlb_c2, from: ADLB, population: SAF, where: !r 'AVISIT == "CYCLE 2 DAY 1" & PARAMCD %in% c("ALT", "AST")'}
     analysis:

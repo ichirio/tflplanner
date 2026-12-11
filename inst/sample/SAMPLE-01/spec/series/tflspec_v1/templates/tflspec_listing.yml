@@ -17,7 +17,7 @@
 # variable, by_heading is for pages, by_break and by_heading need `by`).
 name: tflspec_listing
 label: Listing of records
-extends: small_listing
+extends: small_letter
 params:
   population:
     type: string

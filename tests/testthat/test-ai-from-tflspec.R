@@ -194,7 +194,7 @@ test_that("an AI draft with pk_conc builds in tfl_ai_run(): the parts' objects, 
   expect_true(file.exists(file.path(d, rp$rtf)))
   rtf <- paste(readLines(file.path(d, rp$rtf), warn = FALSE), collapse = "\n")
   expect_match(rtf, "Summary Statistics", fixed = TRUE)
-  # its widths are the style's: standard_table's plan_columns (40 / 18,
+  # its widths are the style's: standard_table_style's plan_columns (40 / 18,
   # canon 12-06) is in the resolved report, so the AI writes none of its
   # own into its file (the style's fixed widths win over "auto")
   f <- file.path(d, "ai", "spec", "outputs", "T-14-3-5.yml")

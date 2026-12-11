@@ -329,13 +329,13 @@ test_that("a dataset part and a study-defaults part are not written by the cards
   f <- parts_fixture()
   p <- f$p
   # a part of the study's defaults: not the report's own, so none to write.
-  # (The study's default cards are its copy of the series' standard_table,
+  # (The study's default cards are its copy of the series' standard_table_style,
   # PR-3b: the part goes there, in a copy of the study's spec.)
   q <- p
   d <- tempfile("parts-defaults")
   dir.create(d)
   file.copy(file.path(p$spec$study$dir, c("study.yml", "spec")), d, recursive = TRUE)
-  tf <- file.path(d, "spec", "series", "tflspec_v1", "templates", "standard_table.yml")
+  tf <- file.path(d, "spec", "series", "tflspec_v1", "templates", "standard_table_style.yml")
   std <- strsplit(.part_items_yaml(.part_quickstart()), "\n", fixed = TRUE)[[1L]]
   writeLines(c(readLines(tf, warn = FALSE), "  - plan_append:", "      name: std", "      content:",
                paste0("        ", std)), tf)

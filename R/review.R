@@ -147,7 +147,7 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
 
 # tflspec's T10 "analyses but no cells row" looks for a report's own cells
 # rows and the study's (rows with no output_id); the study's are no sheet
-# rows now but the plan_cells card of its copy of its series' standard_table
+# rows now but the plan_cells card of its copy of its series' standard_table_style
 # (tflspec#1078, .cells_study()), which tflspec's review of the sheets does
 # not see: with that card, every table has cells, and T10 is dropped
 .review_study_cells <- function(r, p) {

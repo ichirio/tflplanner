@@ -191,7 +191,7 @@ test_that("prepare(): AGENTS.md asks and writes the drafts; the requests carry t
   # a draft YAML reads but that is no report file (a call's args as a text):
   # refused alone with why; the other drafts are read as before
   writeLines(c("id: T-14-3-5", "kind: figure", "label: Lab",
-               "template: {name: tflspec_v1/standard_figure}",
+               "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_figure_style]}",
                "plot: {add: [{fn: theme, args: 'axis.text.x = element_blank()'}]}"),
              file.path(area, "T-14-3-5.yml"))
   r4 <- suppressMessages(tfl_ai_collect_answers(d))
@@ -220,7 +220,7 @@ test_that("a draft YAML cannot read: the status names the line, and a quote insi
   writeLines(c("id: T-14-3-2", "kind: table", "ai:", "  confirm:", "    - {item: [b, text: x]"),
              file.path(area, "T-14-3-2.yml"))
   # a good file
-  writeLines(c("id: T-14-3-3", "kind: table", "template: {name: tflspec_v1/standard_table}", "label: Lab"),
+  writeLines(c("id: T-14-3-3", "kind: table", "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}", "label: Lab"),
              file.path(area, "T-14-3-3.yml"))
   r <- .ai_draft_blocks(d)
   m1 <- r$bad[["T-14-3-1"]]
