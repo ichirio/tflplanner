@@ -341,22 +341,22 @@
   out
 }
 
-# The study's copy of its series' standard_table.yml, the study standard
+# The study's copy of its series' standard_table_style.yml, the study standard
 # (the sheets hold reports only: no study rows, tflspec#1078): the series,
 # its copy's folder (`from`), the file's path in the study (`rel`) and its
 # text now -- the spec's unsaved edit (.spec_set_study_cells()), else the
 # copy's file; NULL text: the copy has none
 .study_table_style <- function(p) {
   s <- .planner_series(p)
-  rel <- file.path(study_layout()[["spec"]], "series", s$series, "templates", "standard_table.yml")
-  f <- file.path(s$from, "templates", "standard_table.yml")
+  rel <- file.path(study_layout()[["spec"]], "series", s$series, "templates", "standard_table_style.yml")
+  f <- file.path(s$from, "templates", "standard_table_style.yml")
   text <- p$spec$text[[rel]]
   if (is.null(text) && file.exists(f)) text <- readLines(f, encoding = "UTF-8", warn = FALSE)
   list(series = s$series, from = s$from, rel = rel, text = text)
 }
 
 # The study standard's items: the cards of the study's copy of
-# standard_table.yml (`content:`), as tflspec reads them
+# standard_table_style.yml (`content:`), as tflspec reads them
 # (.series_style_below()), read from a copy of the series with the text
 # now (`st`: .study_table_style())
 .cells_study_items <- function(p, st = NULL) {
@@ -367,10 +367,10 @@
   root <- .series_copy_root(tmp)
   dir.create(root, recursive = TRUE)
   if (!isTRUE(all(file.copy(st$from, root, recursive = TRUE)))) return(list())
-  writeLines(enc2utf8(st$text), file.path(root, st$series, "templates", "standard_table.yml"),
+  writeLines(enc2utf8(st$text), file.path(root, st$series, "templates", "standard_table_style.yml"),
              useBytes = TRUE)
   study <- list(dir = tmp, study = p$spec$study$study %||% list())
-  tryCatch(.tflspec_fn(".series_style_below")(study, paste0(st$series, "/standard_table"), "table")$content %||%
+  tryCatch(.tflspec_fn(".series_style_below")(study, paste0(st$series, "/standard_table_style"), "table")$content %||%
              list(), error = function(e) list())
 }
 
@@ -441,7 +441,7 @@
 }
 
 # The study standard's plan_cells() set to `args`: the `content:` of the
-# study's copy of its series' standard_table.yml, edited in the spec's text
+# study's copy of its series' standard_table_style.yml, edited in the spec's text
 # of that file (the save writes it; the sheets hold reports only, so no
 # study row takes it, tflspec#1078).  The card keeps its `id:` (a report's
 # card of the same id replaces it); a new one is `cells`.  The rest of the
@@ -452,7 +452,7 @@
   attr(p, "changed") <- NULL
   st <- .study_table_style(p)
   if (is.null(st$text)) {
-    stop("The study's copy of the series ", st$series, " has no standard_table (", st$rel,
+    stop("The study's copy of the series ", st$series, " has no standard_table_style (", st$rel,
          "): copy it into the study first (tfl_copy_templates()).", call. = FALSE)
   }
   items <- .cells_study_items(p, st)

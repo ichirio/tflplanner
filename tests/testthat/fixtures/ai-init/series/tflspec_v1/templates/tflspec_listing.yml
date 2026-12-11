@@ -2,13 +2,17 @@
 # Purpose: To list the records of one dataset, one row a record, in the
 # columns and the order given (ADSL variables can be added to the records).
 # Not AE-specific: the dataset (from), the columns, the records' order (sort)
-# and the analysis set (population) are arguments; the records kept (a
-# serious event, a severe one ...) are the report's `data:` row lst_sub (a
-# `where:` there), never an argument.  A listing has no analysis step (no
+# and the analysis set (population) are arguments, and so are the records
+# kept (`where`: a serious event, a severe one ...; lst_sub's `where`) and
+# the subjects kept besides the analysis set (`subject_where`, adsl_sub's),
+# none by default (canon 12-07); a report's `data:` row of the same id
+# still adds to its row.  A listing has no analysis step (no
 # BIGN, canon 2026-11-15: an output that counts nothing passes its data on)
 # and applies no labels (canon 2026-11-12: a listing prints the data's values).
-# One plan_listing, its type a param (`type`: multiline or wide, the
-# listing's look, canon section 1).  Its content, in
+# One plan_listing of type multiline (a column's values stacked in its
+# cell, the columns kept to the page): one listing template a
+# plan_listing type, no `type` param (owner 12-07, PRINCIPLES 2b2c867); a
+# listing of fixed columns is a company series' template.  Its content, in
 # order: plan_listing (the columns, then a hidden column a `by` variable),
 # plan_hide, plan_row_group (by_break block), plan_empty, plan_paginate_rows
 # (a page a `by` value with by_break page).  Its derive: names (not
@@ -20,7 +24,7 @@
 # paginate); a template that extends this replaces one by it.
 name: tflspec_listing
 label: Listing of records
-extends: small_listing
+extends: small_letter
 params:
   population:
     type: string
@@ -30,6 +34,24 @@ params:
     step: data
     tier: usual
     description: The analysis set adsl_sub keeps (data.yml's populations).
+  where:
+    type: r
+    input: condition
+    choices: vars(lst_sub)
+    step: data
+    tier: usual
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records lst_sub keeps, as R (AESER == \"Y\"); none - every record of the analysis set's subjects."
+    help: {ja: "lst_sub に残す記録の条件（R の式。例 AESER == \"Y\"）。指定しない時は、解析対象集団の被験者の全記録。"}
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: other
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   from:
     type: string
     input: pick
@@ -104,17 +126,6 @@ params:
     step: content
     tier: other
     description: The sentence shown when no record is left (plan_empty); empty for none.
-  type:
-    label: {en: "Listing type", ja: "リストの形式"}
-    type: enum[multiline|wide]
-    input: pick
-    choices: fixed
-    default: multiline
-    step: content
-    tier: usual
-    description: How a record is laid out (plan_listing's type) - multiline, a
-      column's values stacked in its cell, the columns kept to the page;
-      wide, one line a record, the columns across the page.
   max_rows:
     type: number
     input: text
@@ -169,14 +180,15 @@ data:
   - id: adsl_sub
     from: ADSL
     population: "{population}"
+    where: "{subject_where}"
   - id: lst_sub
     from: "{from}"
     subjects_in: adsl_sub
     add: "{subject_vars}"
-    where: ~
+    where: "{where}"
     arrange: ["{by}", "{sort}"]
 content:
-  - plan_listing: {type: "{type}", cols: ["{listing_cols}", "{by_cols}"]}
+  - plan_listing: {type: multiline, cols: ["{listing_cols}", "{by_cols}"]}
   - plan_hide: "{hide}"
     id: hide
   - plan_row_group: "{row_group}"

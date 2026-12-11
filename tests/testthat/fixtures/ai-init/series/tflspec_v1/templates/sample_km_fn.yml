@@ -1,14 +1,14 @@
 # tflspec_v1/templates/sample_km_fn.yml -- a SAMPLE of a template whose
 # content is one series function: KM curves drawn by sample_km_plot()
 # (R/sample_km_plot.R), which draws what km_1's cards draw.  The same params
-# and data as km_1; its derive keeps only what the data use (the where
-# step); the labels and the legend's place are worked out in the function.
+# and data as km_1; its derive keeps only what the data use (adtte_sub's
+# where); the labels and the legend's place are worked out in the function.
 # Use km_1 (cards); this shows how a content function is defined and
 # called, and a company may delete it from its copy.  The generated program
 # calls the function: what it draws is in R/, not in the program.
 name: sample_km_fn
 label: "KM curves: a sample of a content function (use km_1)"
-extends: standard_figure
+extends: [standard_letter, standard_figure_style]
 params:
   param:
     type: string
@@ -22,11 +22,11 @@ params:
   by:
     type: column
     input: pick
-    choices: vars(ADTTE)
+    choices: vars(adtte_sub)
     required: true
     step: data
     tier: required
-    description: The group variable; one curve a group.
+    description: The group variable; one curve a group (ADSL's, added to adtte_sub).
   population:
     type: string
     input: pick
@@ -46,10 +46,21 @@ params:
   where:
     type: r
     input: condition
-    choices: vars(ADTTE)
+    choices: vars(adtte_sub)
     step: data
     tier: other
-    description: Another condition on the records, besides the parameter (an evaluator, a flag ...), as R.
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records adtte_sub keeps besides the parameter (an evaluator, a flag ...), as R; none - every record of the parameter."
+    help: {ja: "パラメータに加えて、adtte_sub に残すレコードの条件（R の式。評価者、フラグなど）。指定しない時は、そのパラメータの全レコード。"}
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: other
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   time:
     type: column
     input: pick
@@ -77,9 +88,10 @@ params:
     type: enum[log|log-log|plain|logit|arcsin]
     input: pick
     choices: fixed
+    default: !series conf_type
     step: analysis
     tier: other
-    description: "The interval's transformation (survfit2(conf.type = )); not given: the KM method's default in the study's ARD methods (log-log in the sample standard)."
+    description: "The interval's transformation (survfit2(conf.type = )); the series' conf_type by default (log-log, SAS PROC LIFETEST's default, which differs from survfit's own default, log)."
   y_type:
     type: enum[survival|risk]
     input: pick
@@ -188,19 +200,23 @@ params:
     tier: other
     description: The heading of each row of the number at risk table.
 derive:
-  where_step: {if: "{where}", then: {step: filter, expr: "{where}"}}
+  # adtte_sub's records: the parameter, and the where param after it
+  rec_where: {if: "{where}", then: 'PARAMCD == "{param}" & ({where})', else: 'PARAMCD == "{param}"'}
 data:
-  source: code
-  population: "{population}"
-  steps:
-    - {step: read, dataset: ADTTE}
-    - {step: param, value: "{param}"}
-    - "{where_step}"
-    - {step: time_unit, variable: "{time}", unit: "{time_unit}"}
-    - {step: survfit, name: fit, time: "{time}", censor: "{censor}", by: "{by}", conf_type: "{conf_type}", conf_level: "{conf_level}"}
+  - id: adsl_sub
+    from: ADSL
+    population: "{population}"
+    where: "{subject_where}"
+  - id: adtte_sub
+    from: ADTTE
+    subjects_in: adsl_sub
+    add: ["{by}"]
+    where: !r "{rec_where}"
+    then: !r 'tte_time("{time_unit}")'
 content:
   - sample_km_plot:
-      fit: fit
+      fit: !r 'ggsurvfit::survfit2(survival::Surv({time}, {censor} == 0) ~ {by}, data = adtte_sub,
+        conf.type = "{conf_type}", conf.int = {conf_level})'
       type: "{y_type}"
       time_unit: "{time_unit}"
       colours: "{colours}"
@@ -217,10 +233,11 @@ content:
       risktable: "{risktable}"
       risktable_stats: "{risktable_stats}"
       risktable_labels: "{risktable_labels}"
-      linewidth: !series line_width
-      censor_shape: !series censor_shape
-      censor_size: !series censor_size
-      risk_text_size: !series risk_text_size
+      linewidth: !r 'tfl_num("line_width", "km")'
+      censor_shape: !r 'tfl_setting("censor_shape", "km")'
+      censor_size: !r 'tfl_num("censor_size", "km")'
+      risk_text_size: !r 'tfl_num("risk_text_size", "km")'
+  - rtfplot: {render_dpi: 300}
 page:
   titles: ~
   footnotes: ~

@@ -17,10 +17,10 @@ toc_map <- c(output_id = "No.", type = "Kind", title = "Title",
 # out of the copy.
 toc_study <- function(study_id) {
   s <- new_study(study_id, planner = new_planner())
-  pg <- .style_page_get(s$path, test_series, "standard")
+  pg <- .style_page_get(s$path, test_series, "standard_letter")
   own <- function(l) any(grepl("{OUTPUT_", unlist(l), fixed = TRUE))
   pg$header$first <- Filter(Negate(own), pg$header$first)
-  .style_page_set(s$path, test_series, "standard", pg)
+  .style_page_set(s$path, test_series, "standard_letter", pg)
   invisible(s)
 }
 

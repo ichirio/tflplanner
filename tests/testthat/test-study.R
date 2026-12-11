@@ -318,7 +318,7 @@ test_that("a study folder registered again keeps its designed figures", {
   s2 <- register_study(s$path)
   expect_identical(fig_design(s2$planner, "F-1")$template, "km_simple")
   # saved again: the design stays in its report's file.  Read back from it,
-  # the report names its kind's style (tflspec_v1/standard_figure) and the
+  # the report names its kind's styles (standard_letter, standard_figure_style); the
   # layers carry the drawing, so the preset's name is not kept until
   # tflspec#1074 saves `template: {name: tflspec_v1/km_simple, ...}`; the
   # drawing itself does not change

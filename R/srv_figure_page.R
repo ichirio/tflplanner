@@ -434,7 +434,7 @@
     shiny::req(!is.null(sp))
     id <- page_report()
     ch <- .pgs_chain(sp$study, .pgs_def_id(sp, if (is.null(id)) NA_character_ else id))
-    pat_now(if (!is.null(ch)) paste0(ch$series, "/", if (is.na(ch$style)) "standard" else ch$style)
+    pat_now(if (!is.null(ch)) paste0(ch$series, "/", .pgs_page_style(ch))
             else NA_character_)
     shiny::showModal(shiny::modalDialog(
       title = paste(t("Editing the study's series"), if (!is.null(ch)) ch$series),
@@ -459,7 +459,7 @@
       shiny::uiOutput("pat_count", inline = TRUE),
       shiny::p(class = "small text-muted w-100 mb-0",
                help_tip(c(t("A value is changed in the definition it comes from (its badge), so every report whose style has that definition takes it; a value no definition sets goes to standard. Until the study is saved, the preview and the program show the saved page."),
-                          t("The paper is the page's first property: a style that changes it says so in its name (a4_small_table).")))),
+                          t("The paper is the page's first property: a style that changes it says so in its name (small_a4).")))),
       copy_note(.pgs_spec(shiny::isolate(rv$p)), .pgs_chain(.pgs_spec(shiny::isolate(rv$p))$study, now)))
   })
   output$pat_count <- shiny::renderUI({

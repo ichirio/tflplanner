@@ -8,7 +8,7 @@ test_that("the ARD tab: the outline, a stack's form, one inside it, grouping and
                            "SAFFL", "TRT01A", c("AGE", "SEX"), description = "Demographics")
   # (T1's header prints N: the subjects per group counted for it.  The
   # study's header is its copy of its series since tflspec#1078 -- the test
-  # series' standard_table has no column header with {n} -- so first_table()
+  # series' standard_table_style has no column header with {n} -- so first_table()
   # writes no BIGN of itself)
   s$planner <- add_group_n(s$planner, "T1", "TRT01A")
   s$planner <- first_table(s$planner, "T2", "data/adam/adsl.rds", adsl,

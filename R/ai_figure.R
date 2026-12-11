@@ -29,7 +29,7 @@
   # kind's style of the study's series; a design's preset name is not a
   # report's template -- as tfl_convert_book() writes it, plan 23 P10, P11)
   tpl <- if (tflspec::.conv_is_tpl_spec(y$template)) y$template else
-    list(name = paste0(ctx$series %||% tflspec::.style_series_default, "/standard_figure"))
+    list(name = paste0(ctx$series %||% tflspec::.style_series_default, c("/standard_letter", "/standard_figure_style")))
   o <- tflspec::tfl_output(id, kind = "figure", label = if (length(ttl)) ttl[1L] else NA_character_,
                   data = data, content = content, template = tpl,
                   page = if (length(ttl)) list(titles = as.list(ttl)) else list())

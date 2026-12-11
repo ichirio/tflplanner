@@ -7,7 +7,7 @@
 # copy.
 name: sample_km_hybrid
 label: "KM curves: a sample of a part function among cards (use km_1)"
-extends: standard_figure
+extends: [standard_letter, standard_figure_style]
 params:
   param:
     type: string
@@ -21,11 +21,11 @@ params:
   by:
     type: column
     input: pick
-    choices: vars(ADTTE)
+    choices: vars(adtte_sub)
     required: true
     step: data
     tier: required
-    description: The group variable; one curve a group.
+    description: The group variable; one curve a group (ADSL's, added to adtte_sub).
   population:
     type: string
     input: pick
@@ -45,10 +45,21 @@ params:
   where:
     type: r
     input: condition
-    choices: vars(ADTTE)
+    choices: vars(adtte_sub)
     step: data
     tier: other
-    description: Another condition on the records, besides the parameter (an evaluator, a flag ...), as R.
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records adtte_sub keeps besides the parameter (an evaluator, a flag ...), as R; none - every record of the parameter."
+    help: {ja: "パラメータに加えて、adtte_sub に残すレコードの条件（R の式。評価者、フラグなど）。指定しない時は、そのパラメータの全レコード。"}
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: other
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   time:
     type: column
     input: pick
@@ -76,9 +87,10 @@ params:
     type: enum[log|log-log|plain|logit|arcsin]
     input: pick
     choices: fixed
+    default: !series conf_type
     step: analysis
     tier: other
-    description: "The interval's transformation (survfit2(conf.type = )); not given: the KM method's default in the study's ARD methods (log-log in the sample standard)."
+    description: "The interval's transformation (survfit2(conf.type = )); the series' conf_type by default (log-log, SAS PROC LIFETEST's default, which differs from survfit's own default, log)."
   y_type:
     type: enum[survival|risk]
     input: pick
@@ -195,25 +207,33 @@ derive:
   y_label_survival: {if: "{y_type}", is: survival, then: Survival Probability}
   y_label_risk: {if: "{y_type}", is: risk, then: Cumulative Probability}
   y_title: {last: ["{y_label_survival}", "{y_label_risk}", "{y_label}"]}
-  where_step: {if: "{where}", then: {step: filter, expr: "{where}"}}
+  # adtte_sub's records: the parameter, and the where param after it
+  rec_where: {if: "{where}", then: 'PARAMCD == "{param}" & ({where})', else: 'PARAMCD == "{param}"'}
   use_linetypes: {if: "{linetypes}", then: true}
   linetype_item: {if: "{linetypes}", then: {values: "{linetypes}"}}
   colour_item: {if: "{colours}", then: {values: "{colours}"}}
   palette_item: {if: "{colours}", else: {palette: treatment}}
 data:
-  source: code
-  population: "{population}"
-  steps:
-    - {step: read, dataset: ADTTE}
-    - {step: param, value: "{param}"}
-    - "{where_step}"
-    - {step: time_unit, variable: "{time}", unit: "{time_unit}"}
-    - {step: survfit, name: fit, time: "{time}", censor: "{censor}", by: "{by}", conf_type: "{conf_type}", conf_level: "{conf_level}"}
+  - id: adsl_sub
+    from: ADSL
+    population: "{population}"
+    where: "{subject_where}"
+  - id: adtte_sub
+    from: ADTTE
+    subjects_in: adsl_sub
+    add: ["{by}"]
+    where: !r "{rec_where}"
+    then: !r 'tte_time("{time_unit}")'
 content:
-  - ggsurvfit: {x: fit, type: "{y_type}", linewidth: !series line_width, linetype_aes: "{use_linetypes}"}
+  - ggsurvfit:
+      x: !r 'survfit2(Surv({time}, {censor} == 0) ~ {by}, data = adtte_sub,
+        conf.type = "{conf_type}", conf.int = {conf_level})'
+      type: "{y_type}"
+      linewidth: !r 'tfl_num("line_width", "km")'
+      linetype_aes: "{use_linetypes}"
   - add_confidence_interval: {type: ribbon, alpha: 0.2}
     when: {conf_band: pointwise}
-  - add_censor_mark: {shape: !series censor_shape, size: !series censor_size, stroke: 0.6}
+  - add_censor_mark: {shape: !r 'tfl_setting("censor_shape", "km")', size: !r 'tfl_num("censor_size", "km")', stroke: !r 'tfl_num("censor_stroke", "km")'}
     when: "{censor_mark}"
   - add_quantile: {y_value: 0.5, linetype: dashed, colour: grey50, linewidth: 0.3}
     when: "{median_line}"
@@ -228,8 +248,9 @@ content:
   - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", fill: "{legend_title}"}
   - theme_tfl: {}
   - sample_km_legend_theme: {position: "{legend_position}", inside: "{legend_inside}", title: "{legend_title}"}
-  - add_risktable: {risktable_stats: "{risktable_stats}", stats_label: "{risktable_labels}", times: "{x_breaks}", size: !series risk_text_size}
+  - add_risktable: {risktable_stats: "{risktable_stats}", stats_label: "{risktable_labels}", times: "{x_breaks}", size: !r 'tfl_num("risk_text_size", "km")'}
     when: "{risktable}"
+  - rtfplot: {render_dpi: 300}
 page:
   titles: ~
   footnotes: ~

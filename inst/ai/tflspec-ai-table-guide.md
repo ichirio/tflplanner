@@ -101,8 +101,8 @@ The flow has four steps. The first two are yours, before the agent starts:
    and copied in the same step (`tflplanner::tfl_copy_templates()` is the one
    copy path; tflspec makes no copy).
 2. **Edit the study information, and the copy if the study needs it.** The
-   page goes in the copy's `spec/series/<series>/templates/standard.yml`
-   `page:`. The cards every table starts from go in `standard_table.yml`
+   page goes in the copy's `spec/series/<series>/templates/standard_letter.yml`
+   `page:`. The cards every table starts from go in `standard_table_style.yml`
    `content:`.
 3. **The AI makes the reports** (this section and sections 4 and 5).
 4. **QC of the reports** (sections 6 and 7).
