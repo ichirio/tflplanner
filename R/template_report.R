@@ -65,7 +65,7 @@
   # (a series found in two folders: the first, as tflspec reads it)
   s <- s[!duplicated(s$name), , drop = FALSE]
   out <- lapply(seq_len(nrow(s)), function(i) {
-    files <- sort(list.files(file.path(s$path[[i]], "templates"), "\\.yml$", full.names = TRUE))
+    files <- sort(list.files(tflspec::.series_templates_dir(s$path[[i]]), "\\.yml$", full.names = TRUE))
     if (!length(files)) return(NULL)
     rows <- lapply(files, function(fl) {
       nm <- paste0(s$name[[i]], "/", sub("\\.yml$", "", basename(fl)))
@@ -173,8 +173,7 @@
 # A study's copy of a template "<series>/<name>"
 # (<study>/spec/series/<series>/templates/<name>.yml)
 .tpl_copy_file <- function(dir, name) {
-  file.path(.series_copy_root(dir), sub("/.*$", "", name), "templates",
-            paste0(sub("^[^/]*/", "", name), ".yml"))
+  tflspec::.series_template_file(file.path(.series_copy_root(dir), sub("/.*$", "", name)), sub("^[^/]*/", "", name))
 }
 
 # The study's copied series as tfl_series_list() gives series (name,
@@ -183,7 +182,7 @@
   function() {
     root <- .series_copy_root(dir)
     s <- if (dir.exists(root)) basename(list.dirs(root, recursive = FALSE)) else character()
-    s <- s[file.exists(file.path(root, s, "series.yml"))]
+    s <- s[file.exists(tflspec::.series_spec_file(file.path(root, s)))]
     data.frame(name = s, path = file.path(root, s), stringsAsFactors = FALSE)
   }
 }
@@ -1017,7 +1016,7 @@
   parts <- strsplit(name, "/", fixed = TRUE)[[1L]]
   path <- s$path[match(parts[[1L]], s$name)]
   if (!length(path) || is.na(path)) return(NULL)
-  f <- file.path(path, "templates", paste0(parts[[2L]], ".yml"))
+  f <- tflspec::.series_template_file(path, parts[[2L]])
   if (file.exists(f)) f
 }
 
@@ -1862,7 +1861,7 @@ $(document).on('shiny:connected', function() {
   lines <- append(lines, list(entry), after = k - 1L)
   toc$outputs <- lines
   p$spec$study$toc <- toc
-  rel <- file.path(study_layout()[["spec"]], "toc.yml")
+  rel <- tflspec::.study_path("toc")
   f <- tempfile("tflplanner-toc", fileext = ".yml")
   on.exit(unlink(f), add = TRUE)
   tflspec::tfl_write_study_part(p$spec$study, "toc", f)
@@ -1892,7 +1891,7 @@ $(document).on('shiny:connected', function() {
   lines[[k]]$population <- if (has) population[1L]
   toc$outputs <- lines
   p$spec$study$toc <- toc
-  rel <- file.path(study_layout()[["spec"]], "toc.yml")
+  rel <- tflspec::.study_path("toc")
   f <- tempfile("tflplanner-toc", fileext = ".yml")
   on.exit(unlink(f), add = TRUE)
   tflspec::tfl_write_study_part(p$spec$study, "toc", f)

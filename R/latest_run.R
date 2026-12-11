@@ -27,7 +27,7 @@
     if (!length(f)) return("")
     paste(length(f), format(max(file.mtime(f)), "%Y%m%d%H%M%OS3"), sum(file.size(f)))
   }
-  paste(one(bt), one(file.path(path, .study_file)), sep = "|")
+  paste(one(bt), one(file.path(path, .study_file())), sep = "|")
 }
 
 .run_index_memo <- new.env(parent = emptyenv())

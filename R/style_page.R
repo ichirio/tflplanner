@@ -10,7 +10,7 @@
 
 # The copied definition file of a style (it may not exist)
 .style_page_file <- function(study_dir, series, style) {
-  file.path(.copy_root(study_dir), series, "templates", paste0(style, ".yml"))
+  tflspec::.series_template_file(file.path(.copy_root(study_dir), series), style)
 }
 
 .style_page_check_style <- function(style, fn) {

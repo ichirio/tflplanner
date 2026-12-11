@@ -23,7 +23,7 @@
 # whether a study holds its own copy of a series (its series.yml)
 .series_copied <- function(dir, series) {
   !is.null(dir) && !is.null(series) &&
-    file.exists(file.path(.series_copy_root(dir), series, "series.yml"))
+    file.exists(tflspec::.series_spec_file(file.path(.series_copy_root(dir), series)))
 }
 
 # The series' values in the study's copy, NULL when the study has none
@@ -68,7 +68,7 @@
                      error = function(e) stop("A value of the series ", s, " is not YAML: ",
                                               conditionMessage(e), call. = FALSE))
     tfl_series_values_set(root, s, vals)
-    files[nrow(files) + 1L, ] <- list(file.path(.series_copy_root(root), s, "series.yml"), "written")
+    files[nrow(files) + 1L, ] <- list(tflspec::.series_spec_file(file.path(.series_copy_root(root), s)), "written")
   }
   files
 }
@@ -391,8 +391,7 @@
     # (an unsaved text of that file in the planner would write the study's
     # edit back at the next save: dropped, the copy is the file now)
     if (!grepl("/R/", id, fixed = TRUE)) {
-      rel <- file.path(study_layout()[["spec"]], "series", sub("/.*$", "", id), "templates",
-                       paste0(sub("^[^/]*/", "", id), ".yml"))
+      rel <- tflspec::.series_template_file(file.path(tflspec::.study_path("series"), sub("/.*$", "", id)), sub("^[^/]*/", "", id))
       p <- shiny::isolate(planner$get())
       q <- .spec_drop_series_text(p, rel)
       if (!identical(q, p)) planner$set(q)

@@ -436,7 +436,7 @@ tfl_ai_decisions_write <- function(study_dir, x) {
 # check, finding the widths there, still says they were the default ones.
 .ai_draft_blocks_restore <- function(study_dir, blocks) {
   area <- file.path(study_dir, "ai", "spec", "outputs")
-  af <- file.path(study_dir, "spec", "_assumptions.yml")
+  af <- tflspec::.study_path("assumptions", study_dir)
   asm <- if (file.exists(af)) tryCatch(tflspec::.yaml_read(af), error = function(e) NULL)
   if (!is.list(asm)) asm <- list()
   for (id in names(blocks)) {
@@ -477,7 +477,7 @@ tfl_ai_decisions_write <- function(study_dir, x) {
 tfl_ai_confirm <- function(study_dir, where = c("both", "drafts", "adopted")) {
   where <- match.arg(where)
   dirs <- c(if (where != "adopted") file.path(study_dir, "ai", "spec", "outputs"),
-            if (where != "drafts") file.path(study_dir, "spec", "outputs"))
+            if (where != "drafts") tflspec::.study_path("outputs", study_dir))
   rows <- list(data.frame(output_id = character(), where = character(), item = character(),
                           why = character(), file = character(), stringsAsFactors = FALSE))
   for (d in dirs) {
@@ -542,7 +542,7 @@ tfl_ai_confirm <- function(study_dir, where = c("both", "drafts", "adopted")) {
 # One of study.yml's ai: keys set (the others kept): tfl_ai_prepare(language =)
 # writes the chat's language there
 .ai_study_yml_set <- function(study_dir, key, value) {
-  f <- file.path(study_dir, "study.yml")
+  f <- tflspec::.study_path("study", study_dir)
   y <- if (file.exists(f)) tflspec::.yaml_read(f) else list()
   if (!is.list(y)) y <- list()
   if (!is.list(y$ai)) y$ai <- list()

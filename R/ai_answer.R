@@ -64,8 +64,8 @@
   if (!nzchar(p) || grepl("^/|^[A-Za-z]:", p)) return(FALSE)
   parts <- strsplit(p, "/", fixed = TRUE)[[1L]]
   if (any(parts %in% c("", ".", ".."))) return(FALSE)
-  if (identical(p, "study.yml")) return(TRUE)
-  identical(parts[1L], "spec") && length(parts) >= 2L && grepl("[.]ya?ml$", p)
+  if (identical(p, tflspec::.study_path("study"))) return(TRUE)
+  identical(parts[1L], study_layout()[["spec"]]) && length(parts) >= 2L && grepl("[.]ya?ml$", p)
 }
 
 # The files of a folder, in the answer's form: the folder's spec files in a
@@ -78,9 +78,9 @@
     files <- setdiff(files, "spec/_not_converted.yml")
   }
   rank <- function(f) {
-    if (identical(f, "study.yml")) return(1L)
-    if (identical(f, "spec/data.yml")) return(2L)
-    if (identical(f, "spec/defaults.yml")) return(3L)
+    if (identical(f, tflspec::.study_path("study"))) return(1L)
+    if (identical(f, tflspec::.study_path("data"))) return(2L)
+    if (identical(f, tflspec::.study_path("defaults"))) return(3L)
     if (identical(f, "spec/options.yml")) return(3L)
     if (identical(f, "spec/toc.yml")) return(4L)
     if (startsWith(f, "spec/outputs/")) return(6L)
@@ -186,7 +186,7 @@ tfl_ai_unpack <- function(answer, dir, overwrite = FALSE) {
   }
   # (the answer is written in the current form: its study.yml says so, the
   # line put first when the answer left it out)
-  sy <- which(paths == "study.yml")
+  sy <- which(paths == tflspec::.study_path("study"))
   if (length(sy) && !any(grepl("^spec_version:", blocks[[sy]]))) {
     blocks[[sy]] <- c(paste0("spec_version: ", tflspec::.spec_version), blocks[[sy]])
   }

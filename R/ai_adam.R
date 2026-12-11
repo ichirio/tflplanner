@@ -417,13 +417,13 @@ tfl_ai_study_init <- function(dir, adam = "adam", study_id = "STUDY-01", title =
                              "there, or give `adam` as their folder from %s."), fn,
                       sQuote(adam_dir, FALSE), sQuote(dir, FALSE)))
   }
-  paths <- file.path(dir, c("study.yml", "spec/data.yml", "spec/defaults.yml", "spec/options.yml"))
+  paths <- tflspec::.study_path(c("study", "data", "defaults", "options"), dir)
   there <- paths[file.exists(paths)]
   if (length(there) && !isTRUE(overwrite)) {
     tflspec::.ard_stop(sprintf("%s: %s already there; pass `overwrite = TRUE`.", fn,
                       paste(sQuote(basename(there), FALSE), collapse = ", ")))
   }
-  dir.create(file.path(dir, "spec", "outputs"), recursive = TRUE, showWarnings = FALSE)
+  dir.create(tflspec::.study_path("outputs", dir), recursive = TRUE, showWarnings = FALSE)
   nm <- toupper(tools::file_path_sans_ext(files))
   # (an ADaM folder in the study, given whole, from the study folder: the
   # study then reads it wherever it is copied; one outside it, whole)
@@ -488,7 +488,7 @@ tfl_ai_study_init <- function(dir, adam = "adam", study_id = "STUDY-01", title =
 # as the new study's options.yml writes them: the values are the file's
 # (#1051 T1 moves the standard into the standard catalog)
 .ai_standard_token_lines <- function() {
-  f <- system.file("extdata", "standard", "options.yml", package = "tflspec")
+  f <- system.file("extdata", "standard", tflspec::.study_file("options"), package = "tflspec")
   tk <- if (nzchar(f)) tflspec::.yaml_read(f)$tokens
   if (!length(tk)) return(character())
   c("# the company's tokens: the sample standard's (the header says {COMPANY}, {STATUS})",

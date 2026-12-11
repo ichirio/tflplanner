@@ -513,11 +513,11 @@
 .ai_review_folder <- function(dir, toc, adam, others, cat, metadata = NULL) {
   rows <- list()
   add <- function(r) rows[[length(rows) + 1L]] <<- r
-  outs <- list.files(file.path(dir, "spec", "outputs"), pattern = "[.]ya?ml$", full.names = TRUE)
+  outs <- list.files(tflspec::.study_path("outputs", dir), pattern = "[.]ya?ml$", full.names = TRUE)
   for (f in outs) {
     rr <- .ai_review_report(f, cat)$rows
     for (r in rr) {
-      r$sheet <- file.path("spec", "outputs", basename(f))
+      r$sheet <- file.path(tflspec::.study_path("outputs"), basename(f))
       add(r)
     }
   }
@@ -559,7 +559,7 @@
       pr <- tryCatch(tflspec::tfl_check_fig_design(tflspec::.fig_design_from_list(b$figures[[id]], dir), adam = adam),
                      error = function(e) NULL)
       for (i in seq_len(NROW(pr))) {
-        add(.ai_rv("S01", output_id = id, sheet = file.path("spec", "outputs", paste0(id, ".yml")),
+        add(.ai_rv("S01", output_id = id, sheet = file.path(tflspec::.study_path("outputs"), paste0(id, ".yml")),
                    row = pr$part[i], field = pr$field[i], args = pr$problem[i], cat = cat))
       }
     }
@@ -591,10 +591,10 @@
            listings = "data", listing_cols = "content: plan_listing", study = "")
   k <- if (!is.na(sheet) && sheet %in% names(key)) key[[sheet]] else sheet %||% ""
   own <- !is.na(output_id) && nzchar(output_id)
-  file <- if (own) file.path("spec", "outputs", paste0(output_id, ".yml"))
-          else if (sheet %in% c("datasets", "populations", "records", "objects", "analysis_data")) "spec/data.yml"
-          else if (sheet %in% c("study", "")) "study.yml"
-          else "spec/defaults.yml"
+  file <- if (own) file.path(tflspec::.study_path("outputs"), paste0(output_id, ".yml"))
+          else if (sheet %in% c("datasets", "populations", "records", "objects", "analysis_data")) tflspec::.study_path("data")
+          else if (sheet %in% c("study", "")) tflspec::.study_path("study")
+          else tflspec::.study_path("defaults")
   if (nzchar(k)) paste0(file, ": ", k) else file
 }
 

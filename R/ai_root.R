@@ -106,7 +106,7 @@
 .ai_study_facts_write <- function(dir, if_older = FALSE) {
   f <- file.path(dir, "ai", "study_facts.md")
   if (isTRUE(if_older) && file.exists(f)) {
-    src <- file.path(dir, "spec", c("data.yml", "defaults.yml"))
+    src <- tflspec::.study_path(c("data", "defaults"), dir)
     src <- src[file.exists(src)]
     if (!length(src) || all(file.mtime(src) <= file.mtime(f))) return(invisible(NULL))
   }

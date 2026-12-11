@@ -271,7 +271,7 @@ studies_root <- function(home = tflplanner_home()) {
 .study_folder_above <- function(path) {
   p <- normalizePath(path, "/", mustWork = FALSE)
   repeat {
-    if (file.exists(file.path(p, "study.yml"))) return(p)
+    if (file.exists(tflspec::.study_path("study", p))) return(p)
     up <- dirname(p)
     if (identical(up, p)) return(NA_character_)
     p <- up
@@ -447,7 +447,7 @@ studies_root <- function(home = tflplanner_home()) {
   sp <- study$planner$spec
   root <- study$path
   if (is.null(sp) || is.null(sp$base) || is.null(root) || !dir.exists(root)) return(NULL)
-  drop <- function(r, x) if (identical(r, .study_file)) x[!startsWith(x, "updated:")] else x
+  drop <- function(r, x) if (identical(r, .study_file())) x[!startsWith(x, "updated:")] else x
   disk <- function(r) {
     f <- file.path(root, r)
     if (file.exists(f)) readLines(f, encoding = "UTF-8", warn = FALSE)

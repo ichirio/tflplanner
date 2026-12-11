@@ -362,7 +362,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
 # toc.yml's batches: a data frame batch, output_id (none: no row)
 .ai_toc_batches <- function(p) {
   none <- data.frame(batch = character(), output_id = character(), stringsAsFactors = FALSE)
-  f <- if (!is.null(p)) file.path(p, "spec", "toc.yml")
+  f <- if (!is.null(p)) tflspec::.study_path("toc", p)
   if (is.null(f) || !file.exists(f)) return(none)
   y <- tryCatch(yaml::read_yaml(f), error = function(e) NULL)
   if (!is.list(y)) return(none)

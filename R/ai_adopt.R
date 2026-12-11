@@ -118,7 +118,7 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
   rows <- lapply(want, function(id) {
     src <- drafts[match(id, ids)]
     dest <- file.path(dest_dir, paste0(id, ".yml"))
-    rel <- file.path("spec", "outputs", paste0(id, ".yml"))
+    rel <- file.path(tflspec::.study_path("outputs"), paste0(id, ".yml"))
     if (is.na(src)) return(data.frame(output_id = id, status = "no draft", file = NA_character_))
     if (id %in% names(bad)) {
       return(data.frame(output_id = id, status = "skipped (error)", file = NA_character_))
@@ -363,7 +363,7 @@ tfl_ai_adopted_diff <- function(study_dir = ".", output_id = NULL) {
 
 # The ids spec/toc.yml lists
 .ai_toc_ids <- function(study_dir) {
-  f <- file.path(tflspec::.spec_dir(study_dir), "toc.yml")
+  f <- file.path(tflspec::.spec_dir(study_dir), tflspec::.study_file("toc"))
   if (!file.exists(f)) return(character())
   e <- tryCatch(tflspec::.yaml_read(f)$outputs, error = function(e) NULL) %||% list()
   vapply(e, function(x) as.character(x$id %||% NA_character_), "")
@@ -375,7 +375,7 @@ tfl_ai_adopted_diff <- function(study_dir = ".", output_id = NULL) {
 # end.  The ids added.
 .ai_toc_add <- function(study_dir, ids) {
   if (!length(ids)) return(character())
-  f <- file.path(tflspec::.spec_dir(study_dir), "toc.yml")
+  f <- file.path(tflspec::.spec_dir(study_dir), tflspec::.study_file("toc"))
   y <- if (file.exists(f)) tryCatch(tflspec::.yaml_read(f), error = function(e) NULL) else NULL
   toc <- y$outputs %||% list()
   base_key <- function(id) {

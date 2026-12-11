@@ -511,7 +511,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   pk <- function(p) if (requireNamespace(p, quietly = TRUE)) format(utils::packageVersion(p)) else "-"
   # (the packages whose version changes what a program makes: a new one
   # builds every report again)
-  paste(md5(c("study.yml", file.path("spec", c("data.yml", "defaults.yml")))), md5(tpl), adam,
+  paste(md5(tflspec::.study_path(c("study", "data", "defaults"))), md5(tpl), adam,
         "tflspec", pk("tflspec"), "rtfreporter", pk("rtfreporter"), "cards", pk("cards"),
         "cardx", pk("cardx"), "ggplot2", pk("ggplot2"), sep = "|")
 }
@@ -670,7 +670,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
 # TOC row names one of spec/data.yml's (its id or its label) and no other.
 # Written when the study has none (or `overwrite`); the path, else nothing.
 .ai_toc_yml <- function(dir, shell, overwrite = FALSE, add = FALSE) {
-  f <- file.path(dir, "spec", "toc.yml")
+  f <- tflspec::.study_path("toc", dir)
   t <- shell$toc
   # added to a study (add): the TOC there, these reports at its end
   had <- if (isTRUE(add) && file.exists(f)) {
@@ -685,7 +685,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   # the id written at the top of each item's shell (its best sheet): the
   # file name's {shell_code}; the study's own form (study.yml `ai:
   # shell_code`, the AI kit's settings)
-  sy <- file.path(dir, "study.yml")
+  sy <- tflspec::.study_path("study", dir)
   code_rx <- if (file.exists(sy)) tryCatch(tflspec::.yaml_read(sy)$ai$shell_code,
                                            error = function(e) NULL)
   code_of <- function(i) {
@@ -732,7 +732,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
 # id the row's text holds, and no other; NULL when none or several.  As
 # tfl_ai_context(population = ): id, label and where.
 .ai_population_of <- function(dir, txt) {
-  dy <- file.path(dir, "spec", "data.yml")
+  dy <- tflspec::.study_path("data", dir)
   if (is.null(txt) || is.na(txt) || !file.exists(dy)) return(NULL)
   pops <- tryCatch(tflspec::.yaml_read(dy, handlers = list(r = function(x) x))$populations,
                    error = function(e) NULL)

@@ -24,7 +24,7 @@
 # The reports' rows of the study's draft report files (ai/spec/outputs/,
 # or spec/outputs/ in a study of the form before): id, title, analysis set
 .ai_draft_rows <- function(study_dir) {
-  area <- .ai_area(study_dir) %||% file.path("spec", "outputs")
+  area <- .ai_area(study_dir) %||% tflspec::.study_path("outputs")
   fs <- list.files(file.path(study_dir, area), pattern = "\\.ya?ml$", full.names = TRUE)
   fs <- fs[!startsWith(basename(fs), "_")]
   rows <- lapply(fs, function(f) {
@@ -96,7 +96,7 @@ tfl_ai_outputs <- function(study_dir = ".") {
   rq <- tfl_ai_requests(study_dir)
   sheet <- rq$sheets[match(req, rq$request)]
   # the shell's code: the TOC entry's (toc.yml), a part's its number's
-  tf <- file.path(study_dir, "spec", "toc.yml")
+  tf <- tflspec::.study_path("toc", study_dir)
   toc <- if (file.exists(tf)) tryCatch(tflspec::.yaml_read(tf)$outputs, error = function(e) NULL)
   toc <- toc %||% list()
   tk <- vapply(toc, function(e) {
