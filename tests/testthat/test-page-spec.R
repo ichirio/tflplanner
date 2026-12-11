@@ -22,9 +22,10 @@ test_that("a value comes from the report or a definition of its template's chain
   p <- page_sample()
   sp <- .pgs_spec(p)
   # (T-14-3-1 is a compact table, the sample's own style in its copy:
-  # compact > its look standard_table_style and its page standard_letter)
+  # compact > its page standard_letter; its look standard_table_style has
+  # no page, so no layer)
   expect_identical(names(.pgs_layers(sp, "T-14-3-1")),
-                   c("own", "def:compact", "def:standard_table_style", "def:standard_letter"))
+                   c("own", "def:compact", "def:standard_letter"))
   a <- .pgs_arg(sp, "T-14-3-1", "rtf_page", "margin_left_in")
   expect_identical(a$from, "def:compact")
   expect_identical(a$value, 0.5)
