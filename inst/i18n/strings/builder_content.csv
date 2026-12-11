@@ -58,8 +58,6 @@
 "No arguments: the defaults of the function.","引数なし: 関数のデフォルトのまま。"
 "Overall row","全体の行"
 "Decimals and rounding","桁と丸め"
-"Set on the Study tab (spec/options.yml rounding:)","試験タブで設定します（spec/options.yml の rounding:）"
-"The rounding is the study's, forced on every report (the Study tab).","丸め方は試験全体の値で、すべての帳票に強制されます（試験タブ）。"
 "Finishing","仕上げ"
 "The decimals are written into plan_cells()'s formats.","桁は plan_cells() の書式に書き込まれます。"
 "Break before rows","この行の前で改ページ"

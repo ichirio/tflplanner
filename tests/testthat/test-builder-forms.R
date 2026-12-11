@@ -173,23 +173,11 @@ test_that("plan_columns(): a width a column, the decimal alignment, the row titl
   expect_identical(nrow(sheet_rows(r0, "columns", "T-14-1-1")), 0L)
 })
 
-test_that("plan_digits()' rounding: the study's forced one, shown locked; the card writes no rounding (canon 1.33)", {
+test_that("plan_digits()' rounding: not on the card (tfl_arg_defs() does not offer it); the card writes no rounding (SR0359)", {
   skip_on_cran()
-  h <- html(.rounding_field("d", "sas"))
-  # shown, not chosen: a disabled field with no input (nothing to read back)
-  expect_false(grepl('id="d__rounding"', h, fixed = TRUE))
-  expect_match(h, 'data-field="d__rounding"', fixed = TRUE)
-  expect_match(h, "rp-field-locked", fixed = TRUE)
-  expect_match(h, "disabled", fixed = TRUE)
-  expect_match(h, '<option value="sas" selected>SAS</option>', fixed = TRUE)
-  expect_false(grepl('value="r"', h, fixed = TRUE))
-  expect_match(h, 'data-from="force"', fixed = TRUE)
-  expect_match(h, ">Study standard (forced)<", fixed = TRUE)
-  expect_match(h, "Set on the Study tab", fixed = TRUE)
-  hj <- html(.rounding_field("d", "r", lang = "ja"))
-  expect_match(hj, "試験標準（強制）", fixed = TRUE)
-  expect_match(html(.rounding_field("d", NA)), "None forced", fixed = TRUE)
-  # the sample forces sas: the field says it
+  expect_false("rounding" %in% tflspec::tfl_arg_defs(fn = "plan_digits")$name)
+  expect_false(exists(".rounding_field", mode = "function"))
+  # the sample forces sas
   p <- sample_planner()
   expect_identical(.forced_rounding(p), "sas")
   # a rounding the card's arguments carry is not written: not the

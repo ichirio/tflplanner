@@ -515,7 +515,6 @@ test_that("the builder's cells and decimals are plan_cells(); the rounding the s
   expect_identical(changed_files(p$spec$text, q$spec$text), rel)
   expect_identical(.builder_args(builder_items(q, id), "plan_digits"), list(continuous = list(mean = 1L)))
   expect_identical(.forced_rounding(q), "sas")
-  expect_match(as.character(.rounding_field("n", "sas")), "Study standard (forced)", fixed = TRUE)
 })
 
 test_that(".spec_set_rounding() writes options.yml `rounding:`, never defaults.yml, study.yml or a content card (canon 12-01)", {
@@ -691,7 +690,7 @@ test_that("a save merges what another session saved since; nothing saved since, 
   expect_true(any(grepl("overall: Any event", readLines(file.path(a4$path, "spec/outputs/T-14-3-1.yml")), fixed = TRUE)))
 })
 
-test_that("the rounding: locked on plan_digits()' card, chosen on the Study tab into options.yml rounding:, back and forth (#417, canon 1.33)", {
+test_that("the rounding: not on plan_digits()' card, chosen on the Study tab into options.yml rounding:, back and forth (#417, SR0359)", {
   skip_on_cran()
   s <- model_sample()
   ard <- cards::ard_stack(cards::ADSL, .by = TRT01A, cards::ard_continuous(variables = AGE),
@@ -714,12 +713,9 @@ test_that("the rounding: locked on plan_digits()' card, chosen on the Study tab 
                       content_nav = "content", table_nav = "builder")
     session$elapse(1000)
     h <- output$builder_form$html
-    # the card shows the forced rounding, locked: no input of it
-    fid <- paste0("b", bf$n, "_card_plan_digits__rounding")
-    expect_true(grepl(sprintf('data-field="%s"', fid), h, fixed = TRUE))
-    expect_false(grepl(sprintf('id="%s"', fid), h, fixed = TRUE))
-    expect_true(grepl("rp-field-locked", h, fixed = TRUE))
-    expect_true(grepl('data-from="force"', h, fixed = TRUE))
+    # the card does not show the rounding: no field of it
+    expect_false(grepl("card_plan_digits__rounding", h, fixed = TRUE))
+    expect_false(grepl("rp-field-locked", h, fixed = TRUE))
     # chosen on the Study tab: the study's rounding (options.yml)
     for (v in c("r", "sas", "r")) {
       session$setInputs(rounding = v)

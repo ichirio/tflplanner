@@ -436,11 +436,9 @@
     bodies <- list(
       table_plan = tp_body, plan_cells = cells_body, plan_col_header = hdr_body,
       plan_total = shiny::uiOutput(bid("total_ui")),
-      # plan_digits(): the rounding (the study's, forced on every report:
-      # shown locked) and the statistics' decimals
-      plan_digits = if (has("plan_digits")) shiny::tagList(
-        .rounding_field(card_id("plan_digits"), .forced_rounding(shiny::isolate(rv$p)), lang),
-        if (cont) digits_ui),
+      # plan_digits(): the statistics' decimals (no rounding on the card: the
+      # study's, set on the Study tab)
+      plan_digits = if (has("plan_digits")) shiny::tagList(if (cont) digits_ui),
       plan_labels = labels_body,
       # plan_levels(): each variable's values in order (dragged), its empty
       # values hidden or not

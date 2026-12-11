@@ -381,8 +381,9 @@ rounding: sas
 ```
 
 It is written nowhere else; `defaults.yml` `force:` stops.  A `plan_digits: {rounding: }` card in
-the copy's `standard_table_style.yml` `content:` stops; a report's own `plan_digits(rounding
-= )` of another value is warned of and takes the forced one.
+the copy's `standard_table_style.yml` `content:` stops; a `plan_digits(rounding = )` in a report stops, whatever its value (a `plan_digits()` card
+does not offer `rounding`); the template `rounding` parameter does not exist either.
+
 
 ---
 ## 6. A table's report file — the report SPEC

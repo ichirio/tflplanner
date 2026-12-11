@@ -136,38 +136,6 @@
 
 # ---- plan_digits(), plan_levels(), plan_filter() -----------------------------------
 
-# plan_digits(rounding = ): the study's rounding, forced on every report
-# (options.yml `rounding:`, canon 1.33, 12-01) -- shown, locked: a
-# disabled field with no input (nothing to read back), its mark "Study
-# standard (forced)".  It is chosen on the Study tab only; a report's own
-# rounding that differs is tflspec's warning (tflspec_force_over).
-# `value`: the forced rounding, NULL / NA when the study forces none.
-.rounding_field <- function(cid, value = NULL, lang = "en") {
-  t <- function(x) tr(x, lang)
-  v <- if (length(value) == 1L && !is.na(value) && nzchar(value)) as.character(value)
-  lab <- if (!is.null(v)) unname(.enum_labels$rounding[v])
-  shown <- if (is.null(v)) t("None forced: options(rtfreporter.rounding)") else if (is.na(lab)) v else lab
-  shiny::div(
-    class = "rp-field rp-field-enum rp-field-locked rp-has-value", `data-arg` = "rounding",
-    `data-field` = paste0(cid, "__rounding"),
-    shiny::div(class = "rp-field-head",
-               shiny::tags$label(class = "rp-field-label",
-                                 builder_label(.arg_meaning("plan_digits", "rounding"), "rounding", "arg", lang),
-                                 from_badge("force", lang),
-                                 help_tip(t(paste("How a 5 is rounded: sas half away from zero, r half to even.",
-                                                  "The study's, forced on every report (spec/options.yml rounding:):",
-                                                  "chosen on the Study tab, not here. None forced:",
-                                                  "options(rtfreporter.rounding)."))))),
-    shiny::div(class = "rp-field-row",
-               shiny::div(class = "rp-form-input",
-                          shiny::tags$select(class = "form-select form-select-sm rp-locked",
-                                             disabled = NA, `aria-disabled` = "true",
-                                             title = t("Set on the Study tab (spec/options.yml rounding:)"),
-                                             shiny::tags$option(value = v %||% "", selected = NA, shown)))),
-    shiny::div(class = "small text-muted rp-forced-note",
-               t("Set on the Study tab (spec/options.yml rounding:)")))
-}
-
 # Each variable's empty values hidden (plan_levels(.drop_empty = ):
 # variables$empty_levels "hide"): a named logical, by variable
 .empty_levels_of <- function(vr) {
