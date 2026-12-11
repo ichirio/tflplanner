@@ -1946,3 +1946,4 @@
 "R for an item the keys cannot say.","キーでは書けない項目の R。"
 "fixed: the percentages are over the analysis set","固定：% の分母は解析対象集団"
 "Report ID (output_id)","帳票 ID (output_id)"
+"The numbers shown, in this order.","表示する数（この順）。"

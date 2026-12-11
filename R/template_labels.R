@@ -215,7 +215,10 @@
   legend_inside = "Legend corner inside the plot",
   risktable = "Number-at-risk table",
   risktable_stats = "Risk table rows",
-  risktable_labels = "Risk table row headings"
+  risktable_labels = "Risk table row headings",
+  summary_stats = "Summary table statistics",
+  summary_position = "Summary table corner",
+  summary_labels = "Summary table headings"
 )
 
 .tpl_doc_labels <- c(
