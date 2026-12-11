@@ -3,7 +3,7 @@
 # a request added over one there, and each next step of
 # tfl_ai_collect_answers().  Error and edge paths first.  Fictional data only.
 
-cov_req_ns <- function() asNamespace("tflspec")
+cov_req_ns <- function() asNamespace("tflplanner")
 
 cov_req_shell <- function() {
   ex <- system.file("ai", "example", package = "tflplanner")

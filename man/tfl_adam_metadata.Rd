@@ -12,11 +12,11 @@ tfl_adam_metadata(
 )
 }
 \arguments{
-\item{define}{A \code{define.xml}, or a \code{\link[=tfl_read_define]{tfl_read_define()}} result.}
+\item{define}{A \code{define.xml}, or a \code{\link[tflspec:tfl_read_define]{tfl_read_define()}} result.}
 
 \item{adam_spec}{An ADaM spec workbook (\code{.xlsx}, read by
-\code{\link[=tfl_read_define_spec]{tfl_read_define_spec()}} with its default profile), or a
-\code{\link[=tfl_read_define_spec]{tfl_read_define_spec()}} result.}
+\code{\link[tflspec:tfl_read_define_spec]{tfl_read_define_spec()}} with its default profile), or a
+\code{\link[tflspec:tfl_read_define_spec]{tfl_read_define_spec()}} result.}
 
 \item{datasets}{The ADaM datasets: a named list of data frames
 (\code{list(ADSL = adsl, ADAE = adae)}), or a metadata frame of this form
@@ -44,10 +44,10 @@ a spec's names against.
 Give \strong{one} source.  When several are given, the first of this order is
 used, and a message says which:
 \enumerate{
-\item \code{define}: the study's \code{define.xml} (\code{\link[=tfl_read_define]{tfl_read_define()}}), the delivered
+\item \code{define}: the study's \code{define.xml} (\code{\link[tflspec:tfl_read_define]{tfl_read_define()}}), the delivered
 datasets as described for submission;
 \item \code{adam_spec}: the ADaM specification workbook
-(\code{\link[=tfl_read_define_spec]{tfl_read_define_spec()}}), for when the define is older than the data
+(\code{\link[tflspec:tfl_read_define_spec]{tfl_read_define_spec()}}), for when the define is older than the data
 or not written yet;
 \item \code{datasets}: the datasets themselves, of which only the column
 information is taken: the names, the labels (the \code{label} attribute),

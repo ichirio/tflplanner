@@ -162,7 +162,7 @@ tfl_ai_adam_summary <- function(path, datasets = NULL, max_levels = 15L, file = 
     }, ""),
     records = vapply(x, nrow, 1L),
     subjects = vapply(x, function(d) {
-      u <- d[["USUBJID"]]
+      u <- d[[tflspec::.subject_key()]]
       if (is.null(u)) NA_integer_ else length(unique(u[!is.na(u)]))
     }, 1L),
     variables = vapply(x, ncol, 1L),
@@ -435,20 +435,20 @@ tfl_ai_study_init <- function(dir, adam = "adam", study_id = "STUDY-01", title =
     if (same) adam <- substring(q, nchar(root) + 1L)
   }
   rel <- gsub("\\\\", "/", file.path(adam, files))
-  pops <- .ai_adam_populations(file.path(adam_dir, files[nm == "ADSL"]), fn)
+  pops <- .ai_adam_populations(file.path(adam_dir, files[nm == tflspec::.subject_data()]), fn)
   study <- list(spec_version = tflspec::.spec_version, study_id = study_id, title = title %||% study_id,
                 settings = list(output_path = "output/tfl",
                                 program_dir = "programs/tfl", file = "{output_id}.rtf"),
-                keys = list(id = "USUBJID"))
+                keys = list(id = tflspec::.subject_key()))
   data <- list(
     datasets = lapply(seq_along(nm), function(i) list(dataset = nm[i], level = "ADaM",
                                                       path = rel[i])),
     # (the flags' sets, and every subject of ADSL as a set of its own: a
     # report of all subjects names ALL)
     populations = c(lapply(seq_len(nrow(pops)), function(i) list(
-      id = pops$id[i], dataset = "ADSL", where = tflspec::tfl_r(sprintf("%s == \"Y\"", pops$flag[i])),
+      id = pops$id[i], dataset = tflspec::.subject_data(), where = tflspec::tfl_r(sprintf("%s == \"Y\"", pops$flag[i])),
       label = pops$label[i])),
-      list(list(id = "ALL", dataset = "ADSL", label = "All subjects (every subject of ADSL)"))))
+      list(list(id = "ALL", dataset = tflspec::.subject_data(), label = "All subjects (every subject of ADSL)"))))
   tflspec::.ai_write_text(.ai_yaml_text(study), paths[1L])
   tflspec::.ai_write_text(.ai_yaml_text(data), paths[2L])
   tflspec::.ai_write_text(.ai_defaults_yml(), paths[3L])
@@ -473,13 +473,12 @@ tfl_ai_study_init <- function(dir, adam = "adam", study_id = "STUDY-01", title =
     l <- attr(d[[v]], "label", exact = TRUE)
     if (is.character(l) && length(l) == 1L) l else NA_character_
   }, "")
-  usual <- c(SAFFL = "SAF", FASFL = "FAS", ITTFL = "ITT", PPROTFL = "PPS", EFFFL = "EFF",
-             RANDFL = "RAND", ENRLFL = "ENRL", COMPLFL = "COMPL", PKFL = "PK")
-  pop <- fl %in% names(usual) |
+  pop <- fl %in% tflspec::.population_flags()$flag |
     grepl("(?i)population|analysis set|\\bset\\b", ifelse(is.na(lab), "", lab), perl = TRUE)
   fl <- fl[pop]
   if (!length(fl)) return(none)
-  id <- ifelse(fl %in% names(usual), usual[fl], sub("FL$", "", fl))
+  id <- character()
+  for (f in fl) id <- c(id, .population_id_for(f, id))
   label <- ifelse(is.na(lab[fl]) | !nzchar(lab[fl]), paste(id, "Population"),
                   sub("(?i)\\s+flag$", "", lab[fl], perl = TRUE))
   data.frame(id = unname(id), flag = fl, label = unname(label), stringsAsFactors = FALSE)

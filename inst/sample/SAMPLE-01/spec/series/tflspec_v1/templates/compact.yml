@@ -1,5 +1,5 @@
 # tflspec_v1/templates/compact.yml: a table on a compact page (the
-# sample's old `compact` style): only what differs from standard_table --
+# sample's old `compact` style): only what differs from standard_letter --
 # the four margins and the font size of the page's text.
 name: compact
 label: Compact table

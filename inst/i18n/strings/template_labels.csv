@@ -373,6 +373,7 @@
 "KM curves: a sample of a content function (use km_1)","KM 曲線: 内容関数の見本（実際には km_1 を使う）"
 "KM curves: a sample of a part function among cards (use km_1)","KM 曲線: カードの間に置く部品関数の見本（実際には km_1 を使う）"
 "Shift from baseline: a sample of an analysis function (use tflspec_shift)","ベースラインからのシフト: 解析関数の見本（実際には tflspec_shift を使う）"
+"Summary (two parents, prototype)","要約（親が 2 つ、試作）"
 "The group variable; one curve a group (ADSL's, added to adtte_sub).","群の変数。群ごとに 1 本の曲線（ADSL の変数を adtte_sub に足す）。"
 "The interval's transformation (survfit2(conf.type = )); the series' conf_type by default (log-log, SAS PROC LIFETEST's default, which differs from survfit's own default, log).","区間の変換（survfit2(conf.type = )）。デフォルトはシリーズの conf_type（log-log。SAS PROC LIFETEST のデフォルトで、survfit のデフォルトの log とは異なる）。"
 "The cell template of a categorical count; empty for the series' standard_table_style cells card (an n (%) template has no default of its own, canon 2026-11-16).","分類の変数の件数のセルの型紙。空の時はシリーズの standard_table_style のセルのカード（n (%) の型紙はテンプレート自身のデフォルトを持たない。正本 2026-11-16）。"

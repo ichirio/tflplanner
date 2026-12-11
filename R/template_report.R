@@ -1368,7 +1368,7 @@
   if (!is.null(pop) && has(pop$dataset)) {
     steps[[length(steps) + 1L]] <- c(list(step = "join", dataset = toupper(pop$dataset)),
                                      if (has(pop$where)) list(where = trimws(pop$where)),
-                                     list(by = "USUBJID", how = "semi"))
+                                     list(by = .adata_subject_key(), how = "semi"))
   }
   if (has(param)) steps[[length(steps) + 1L]] <- list(step = "param", value = trimws(param))
   if (has(filter)) steps[[length(steps) + 1L]] <- list(step = "filter", expr = trimws(filter))

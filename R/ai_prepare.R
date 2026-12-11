@@ -397,7 +397,7 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
     # the shell sheets' requests (as written)
     sz <- size %||% 1L
     only <- if (!is.null(outputs)) shell$toc$output_id[.ai_toc_rows(shell$toc, outputs, fn)]
-    req <- .ai_sheet_plan_table(.ai_sheet_plan(shell, sz, c("table", "listing", "figure"), only = only))
+    req <- .ai_sheet_plan_table(.ai_sheet_plan(shell, sz, report_types(), only = only))
     rownames(req) <- NULL
     nxt <- "look at the TOC and the requests; then run again with dry_run = FALSE to write them"
   } else if (dry) {

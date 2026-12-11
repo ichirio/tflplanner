@@ -3,7 +3,7 @@
 # built.csv, status.md, toc.yml, progress.md, agent_inputs.yml).  Error and
 # edge paths first.  Fictional data only.
 
-cov_ns <- function() asNamespace("tflspec")
+cov_ns <- function() asNamespace("tflplanner")
 
 cov_adam_dir <- function(env = parent.frame()) {
   d <- withr_tempdir(env)
@@ -85,7 +85,7 @@ test_that("tfl_ai_adam_summary(): a code variable whose pair is numeric has no c
 # ---- R/ai_adam.R: a define merged in ------------------------------------------
 
 cov_define <- function() {
-  ns <- cov_ns()
+  ns <- asNamespace("tflspec")  # the define reader is tflspec's
   v <- ns$.define_variables_empty()
   v[1:2, c("dataset", "variable", "label")] <- list(c("ADSL", "ADXX"), c("AGE", "FOO"),
                                                     c("Age in years", "Foo"))

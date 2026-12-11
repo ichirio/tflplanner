@@ -25,13 +25,13 @@ path (\verb{### spec/outputs/T-1.yml}) and its content in a \verb{```yaml}
 block, the way the kit's example (\verb{06_example_spec.md}) is written.
 \code{tfl_ai_unpack()} writes those files into a study folder, ready for
 \code{\link[=tfl_ai_review]{tfl_ai_review()}} and the study's other functions
-(\code{\link[=tfl_read_study_spec]{tfl_read_study_spec()}}, \code{\link[=tfl_read_outputs]{tfl_read_outputs()}}).
+(\code{\link[tflspec:tfl_read_study_spec]{tfl_read_study_spec()}}, \code{\link[tflspec:tfl_read_outputs]{tfl_read_outputs()}}).
 }
 \details{
 The answer to a \code{table} prompt (\code{\link[=tfl_ai_prompt]{tfl_ai_prompt()}}) -- one block, its
 \verb{outputs:} the report files of a batch -- is written too: give the
 answer read by \code{\link[=tfl_ai_parse]{tfl_ai_parse()}} (or its text).  Each report becomes
-\verb{spec/outputs/<id>.yml}, written as \code{\link[=tfl_write_output]{tfl_write_output()}} writes one,
+\verb{spec/outputs/<id>.yml}, written as \code{\link[tflspec:tfl_write_output]{tfl_write_output()}} writes one,
 and its assumptions join \verb{spec/_assumptions.yml} (the items of these
 reports replaced, the others kept), so the batches of a study add up in
 one folder.  Check the answer first (\code{\link[=tfl_ai_check]{tfl_ai_check()}}): a report that

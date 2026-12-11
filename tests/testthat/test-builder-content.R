@@ -315,20 +315,6 @@ test_that("the order of the values says where it is edited; the row order explai
   expect_match(h, "rp-tip", fixed = TRUE)
 })
 
-test_that("the cards' menu lists the cards in their order and brings one into view", {
-  skip_on_cran()
-  p <- sample_planner()
-  items <- builder_items(p, "T-14-1-1")
-  h <- html(.table_cards_bar(items, id = function(x) paste0("c_", x)))
-  expect_match(h, ">Cards (plan)<", fixed = TRUE)
-  tg <- sub('data-target="c_([^"]+)"', "\\1", regmatches(h, gregexpr('data-target="c_[^"]+"', h))[[1L]])
-  expect_identical(tg, vapply(items, function(it) it$path, ""))
-  expect_match(h, "dropdown-header", fixed = TRUE)
-  expect_match(h, "rp-layer-go rp-layer-rare", fixed = TRUE)
-  expect_match(.builder_cards_js, "rp-layer-go", fixed = TRUE)
-  expect_identical(tr("Cards (plan)", "ja"), "\u30ab\u30fc\u30c9\u4e00\u89a7 (plan)")
-})
-
 test_that("the chips of an order wrap when narrow, never cut", {
   expect_match(.builder_content_css, "horizontal .rank-list { flex-wrap: wrap;", fixed = TRUE)
   expect_match(.builder_content_css, "overflow: visible; white-space: nowrap;", fixed = TRUE)

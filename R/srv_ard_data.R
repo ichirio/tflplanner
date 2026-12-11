@@ -37,7 +37,7 @@
   }
   adata_pop_ds <- function() {
     ds <- unique(stats::na.omit(rv$p$ard$populations$dataset))
-    if (length(ds)) ds else "ADSL"
+    if (length(ds)) ds else tflspec::.subject_data()
   }
   # the rows kept: the condition builder (a condition rows cannot hold
   # stays as R, as written)
@@ -174,7 +174,7 @@
     rp_data <- {
       rp <- report_population(p, ard_target() %||% "")
       pds <- p$ard$populations$dataset[match(rp, p$ard$populations$population_id)]
-      if (is.na(rp)) NA else .adata_same_as(ad, if (is.na(pds)) "ADSL" else pds, rp, NA, NA)
+      if (is.na(rp)) NA else .adata_same_as(ad, if (is.na(pds)) tflspec::.subject_data() else pds, rp, NA, NA)
     }
     subj_now <- if (!.is_blank(r$subjects_in)) r$subjects_in else
       if (!is.na(rp_data) && rp_data %in% cands) rp_data else if (length(cands)) cands[1L] else ""
@@ -1404,11 +1404,9 @@
     st <- .ard_program_state(code, f)
     shiny::p(class = "small text-muted mb-1",
              shiny::code(rel), " ",
-             t(switch(st,
+             t(.program_state_text(st,
                missing = "No file yet. Saving writes it.",
-               current = "The saved program is the one below.",
-               generated = "The definition has changed: saving rewrites the program as below.",
-               edited = "The saved program was edited by hand. Saving writes it again from the definition (the edited one is kept in programs/.edited/).")))
+               generated = "The definition has changed: saving rewrites the program as below.")))
   })
   shiny::observeEvent(input$ard_preview, {
     if (is.null(ard_target())) return(notify(t("Choose a report"), "warning"))
@@ -1496,13 +1494,6 @@
       step_mark("\u25cb", sprintf(t("No data step yet: start the figure in step %s"), .step_no("content")), "text-muted")
   })
   output$step_mark_page <- shiny::renderUI(NULL)
-  output$step_mark_codelist <- shiny::renderUI({
-    id <- current()
-    if (is.null(id) || !has_study()) return(NULL)
-    n <- nrow(sheet_rows(rv$p, "codelists", id) %||% data.frame())
-    if (n) step_mark("\u25cf", sprintf(t("This report's own code list: %d rows"), n), "text-success") else
-      step_mark("\u25cb", t("Optional"), "text-muted")
-  })
   output$step_mark_ard <- shiny::renderUI({
     id <- current()
     if (is.null(id) || !has_study()) return(NULL)

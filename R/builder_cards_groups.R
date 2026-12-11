@@ -185,30 +185,6 @@ nav_hint <- function(text, where = c("group", "field"), lang = "en") {
 
 # ---- adding an item --------------------------------------------------------------------
 
-# The "add an item" field: a selectize of the schema's functions, narrowed
-# to `kinds` (a figure entry's `figure:`, or "plan" for a table's verbs),
-# each labelled "meaning (fn)", grouped by kind; `pkg::fn` typed is taken
-# as it is.  Enter adds (the button `<id>__add`), and the first field of
-# the new card gets the focus.  In the open report's scope, its series'
-# functions are offered too (tflspec#1096).
-#' @noRd
-add_item_input <- function(id, kinds = NULL, schema = NULL, lang = "en", placeholder = NULL) {
-  t <- function(x) tr(x, lang)
-  schema <- schema %||% (if (requireNamespace("tflspec", quietly = TRUE)) {
-    tryCatch(.in_cards_scope(tflspec::tfl_schema()), error = function(e) NULL)
-  })
-  entries <- .item_choices(schema, kinds, lang)
-  shiny::div(
-    class = "rp-add-item", `data-add` = id,
-    shiny::selectizeInput(
-      id, NULL, choices = c(stats::setNames("", ""), entries), selected = "", width = "100%",
-      options = list(create = TRUE, createOnBlur = FALSE, maxItems = 1,
-                     placeholder = placeholder %||% t("Add an item (type a function name)"),
-                     optgroupField = "kind", labelField = "label", searchField = list("label", "value"))),
-    shiny::tags$button(type = "button", id = paste0(id, "__add"),
-                       class = "btn btn-sm btn-outline-secondary action-button rp-add-btn", t("Add")))
-}
-
 # the functions offered: a named vector (value fn, name "meaning (fn)"),
 # in the schema's rank
 .item_choices <- function(schema, kinds = NULL, lang = "en") {

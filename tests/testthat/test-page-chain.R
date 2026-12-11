@@ -109,6 +109,24 @@ test_that("no copy of the series: the installed series' page, read only", {
   expect_error(.pgs_copy_series(list(study = list(dir = NULL))), "Save the study first")
 })
 
+test_that("the page stages only: a parent with no page (several `extends:`, canon 12-07) is left out", {
+  skip_on_cran()
+  pc_skip()
+  root <- tempfile("pgc")
+  dir.create(root)
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  st <- pc_study(root)
+  sp <- list(study = tflspec::tfl_read_study_spec(st),
+             outputs = list(`T-1` = list(id = "T-1", kind = "table",
+                                         template = list(name = "tflspec_v1/tflspec_summary",
+                                                         by = list("TRT01A")))))
+  ch <- .pgs_chain(sp$study, .pgs_def_id(sp, "T-1"))
+  expect_identical(ch$chain, c("tflspec_summary", "standard_letter"))
+  expect_identical(names(ch$pages), ch$chain)
+  expect_identical(names(.pgs_layers(sp, "T-1")), c("own", "def:tflspec_summary", "def:standard_letter"))
+  expect_identical(.pgs_arg(sp, "T-1", "rtf_page", "paper_size")$from, "def:standard_letter")
+})
+
 test_that("a definition's page written back keeps its blocks as sequences", {
   pg <- list(header = list(`first:1` = list(left = "A"), `first:2` = list(left = "B")),
              footer = list(`last:1` = list(left = "C")))

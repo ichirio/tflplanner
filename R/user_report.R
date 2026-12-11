@@ -131,10 +131,7 @@ preview_code <- function(study, output_id, timeout = 300) {
     "    .res$content <- lapply(.c, .png)",
     paste0("saveRDS(.res, ", q(f_out), ")"))
   f_script <- file.path(tmp, "run.R")
-  writeLines(script, f_script)
-  px <- processx::run(file.path(R.home("bin"), "Rscript"), f_script,
-                      wd = study$path, error_on_status = FALSE,
-                      timeout = timeout, stderr_to_stdout = TRUE)
+  px <- .run_rscript(script, study$path, timeout, file = f_script)
   res <- if (file.exists(f_out)) readRDS(f_out) else
     list(content = NULL, error = .first_error(px$stdout) %||% "The code did not run.")
   res$log <- px$stdout

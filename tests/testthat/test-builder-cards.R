@@ -282,12 +282,6 @@ test_that("the add field lists the schema's functions as meaning (fn), narrowed 
   expect_identical(unname(.item_choices(schema, c("plot", "layer"))), c("ggplot", "geom_line", "geom_point"))
   expect_identical(unname(.item_choices(schema, "plan")), c("table_plan", "plan_sort"))
   expect_identical(names(.item_choices(schema, "plot", lang = "ja")), "Plot \u4f5c\u6210 (ggplot())")
-  h <- html(add_item_input("add_layer", "layer", schema))
-  expect_match(h, 'id="add_layer"', fixed = TRUE)
-  expect_match(h, 'id="add_layer__add"', fixed = TRUE)
-  expect_match(h, "Lines (geom_line())", fixed = TRUE)
-  expect_match(h, '"create":true', fixed = TRUE)
-  expect_false(grepl("labs()", h, fixed = TRUE))
 })
 
 # ---- the arguments <-> R text -------------------------------------------------------

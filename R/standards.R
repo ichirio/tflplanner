@@ -169,15 +169,9 @@
                           note_ja = character(), note_en = character(),
                           args = character()),
     # the analysis sets, by ICH E9's names (a report's {OUTPUT_POPULATION}
-    # is its set's name when no row of the tokens sheet says one)
-    populations = .df(
-      population_id = c("SAF", "FAS", "PPS", "ENR", "RAND", "PK"),
-      dataset = "ADSL",
-      where = c("SAFFL == \"Y\"", "FASFL == \"Y\"", "PPROTFL == \"Y\"",
-                "ENRLFL == \"Y\"", "RANDFL == \"Y\"", "PKFL == \"Y\""),
-      derive = NA_character_,
-      note = c("Safety Analysis Set", "Full Analysis Set", "Per Protocol Set",
-               "Enrolled Set", "Randomized Set", "Pharmacokinetic Analysis Set")),
+    # is its set's name when no row of the tokens sheet says one): their
+    # ids and names are tflspec's table of population flags
+    populations = .standard_populations(c("SAFFL", "FASFL", "PPROTFL", "ENRLFL", "RANDFL", "PKFL")),
     datasets = .df(
       dataset = c("ADSL", "ADAE", "ADLB", "ADVS", "ADEG", "ADEX", "ADCM",
                   "ADMH", "ADTTE", "ADRS", "DM", "AE", "CM", "MH", "EX",
@@ -247,7 +241,14 @@
   s
 }
 
-.standard_sheets <- function() names(.builtin_standards())
+# The analysis sets of these population flags, as the populations sheet
+# writes them (tflspec::.population_flags(): the set id and its name)
+.standard_populations <- function(flags) {
+  pf <- tflspec::.population_flags()
+  i <- match(flags, pf$flag)
+  .df(population_id = pf$set_id[i], dataset = tflspec::.subject_data(),
+      where = sprintf("%s == \"Y\"", flags), derive = NA_character_, note = pf$label[i])
+}
 
 # The built-in TOC rule sets: `standard` (today's layout, one report a
 # row) and `two-phase` (a phase column, a Topline flag, SAP numbers, shell
@@ -764,7 +765,7 @@ add_standard_defaults <- function(x, study_id) {
     if (sh == "report") p <- .old_program_default(p)
   }
   p$ard$study$value[p$ard$study$key == "id"] <- .std_setting("subject_id",
-                                                             "USUBJID", std = s)
+                                                             tflspec::.subject_key(), std = s)
   # the company's note on a set is its label in the new study's sheet
   po <- s$populations
   if (is.null(po$label) && !is.null(po$note)) po$label <- po$note

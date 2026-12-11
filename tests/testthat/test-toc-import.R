@@ -176,8 +176,6 @@ test_that("a TOC's columns are mapped from the company's toc_map, and a mapping 
   home <- tempfile(); dir.create(home)
   remember_toc_map(list(note = "Remark"), home = home)
   expect_identical(toc_map_for("Remark", company_standards(home)$toc_map)$note, "Remark")
-  expect_identical(toc_headers(f), c("No.", "Kind", "Title 1", "Title 2", "Population",
-                                    "Footnote 1", "Footnote 2", "Remark"))
 })
 
 test_that("a TOC taken in is kept in input/toc with its record and what it said", {
@@ -334,15 +332,6 @@ test_that("a report once taken in from a TOC is said to be missing every time", 
   expect_identical(ch3$reports$status[ch3$reports$output_id == "T-2"], "missing")
 })
 
-test_that("a report ID on two rows is said with its rows", {
-  f <- tempfile(fileext = ".csv")
-  writeLines(c("No.,Title", "T-1,A", "T-2,B", "T-1,C"), f)
-  d <- .toc_dups(f, NULL, 0L, "No.")
-  expect_identical(d$output_id, "T-1")
-  expect_identical(d$rows, "2, 4")
-  expect_null(.toc_dups(f, NULL, 0L, "Title"))
-})
-
 test_that("the dialog: the last TOC said, the same file noticed, two rows of one ID refused, an xlsx read", {
   local_home()
   toc_study("TD")
@@ -363,8 +352,8 @@ test_that("the dialog: the last TOC said, the same file noticed, two rows of one
   up <- function(f) data.frame(name = basename(f), datapath = f, stringsAsFactors = FALSE)
   map <- function(n) {
     # the first three items mapped, the rest (however many) not
-    l <- c(list("No.", "Kind", "Title"), as.list(rep("", length(.toc_items) - 3L)))
-    names(l) <- paste0("toc", n, "_map_", .toc_items)
+    l <- c(list("No.", "Kind", "Title"), as.list(rep("", length(tflspec::.toc_fields) - 3L)))
+    names(l) <- paste0("toc", n, "_map_", tflspec::.toc_fields)
     l
   }
   shiny::testServer(server_for("TD"), {
@@ -409,8 +398,8 @@ test_that("the dialog: what was edited here is offered the TOC's text, line by l
   writeLines(c("No.,Kind,Title", "T-1,Table,Demographics"), f1)
   up <- function(f) data.frame(name = basename(f), datapath = f, stringsAsFactors = FALSE)
   map <- function(n) {
-    l <- c(list("No.", "Kind", "Title"), as.list(rep("", length(.toc_items) - 3L)))
-    names(l) <- paste0("toc", n, "_map_", .toc_items)
+    l <- c(list("No.", "Kind", "Title"), as.list(rep("", length(tflspec::.toc_fields) - 3L)))
+    names(l) <- paste0("toc", n, "_map_", tflspec::.toc_fields)
     l
   }
   shiny::testServer(server_for("TE"), {

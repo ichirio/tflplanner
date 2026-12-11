@@ -296,16 +296,6 @@
              shiny::updateTextAreaInput)
     }
   })
-  output$current_label <- shiny::renderUI({
-    id <- current()
-    if (is.null(id)) {
-      shiny::p(class = "text-muted",
-               t("Choose a report above, or in the list on the left (> opens it)."))
-    } else {
-      shiny::h5(id, shiny::span(class = "badge bg-secondary ms-1",
-                                .type_labels[[report_info(rv$p, id)$type]]))
-    }
-  })
   set_field <- function(input_id, value) {
     owner <- edit_of(input_id, value)
     if (is.null(owner) || !identical(owner$study, study_key())) return()

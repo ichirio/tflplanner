@@ -12,9 +12,51 @@
 # the sheets of an ARD definition and their columns (tflspec's)
 .ard_sheets <- function() lapply(tflspec::tfl_ard_spec_template(), names)
 
-# the company standards' catalogs, as the engine and the app read them
+# A part of the inputs the reports and their programs use (canon 12-09):
+# while a study is open (.use_study()), the study's copy of its series'
+# part file (spec/series/<series>/<file>, copied with the series:
+# tfl_copy_templates()), tflspec's own when the copy has none; with no
+# study open, the company standards' (company_standards()).  `part`:
+# "ard_methods", "ard_statistics", "code_templates" or "settings" (the
+# settings sheet of the copy's company_standards.xlsx; tflplanner's
+# built-in settings when it has none).
+.study_part <- function(part) {
+  root <- .code_context$root
+  if (is.null(root)) return(company_standards()[[part]])
+  f <- .study_part_file(root, part)
+  if (is.null(f)) {
+    return(switch(part, ard_methods = tflspec::tfl_ard_methods(),
+                  ard_statistics = tflspec::tfl_ard_statistics(),
+                  code_templates = tflspec::tfl_builtin_standards()$code_templates,
+                  settings = .builtin_standards()$settings))
+  }
+  key <- paste(f, file.mtime(f))
+  hit <- .study_part_cache[[part]]
+  if (!is.null(hit) && identical(hit$key, key)) return(hit$value)
+  read <- switch(part, ard_methods = tflspec::tfl_read_ard_methods,
+                 ard_statistics = tflspec::tfl_read_ard_statistics,
+                 code_templates = tflspec::tfl_read_code_templates,
+                 settings = function(f) read_standards(f)$settings)
+  value <- read(f)
+  assign(part, list(key = key, value = value), envir = .study_part_cache)
+  value
+}
+
+.study_part_cache <- new.env(parent = emptyenv())
+
+# The study's copy of a part file (its series' copy: one series a study),
+# NULL when it has none
+.study_part_file <- function(root, part) {
+  have <- .study_series_copy_of(list(spec = list(study = list(dir = root))))
+  if (!length(have$series)) return(NULL)
+  file <- if (identical(part, "settings")) "company_standards.xlsx" else paste0(part, ".yml")
+  f <- file.path(.series_copy_root(root), have$series[[1L]], file)
+  if (file.exists(f)) f
+}
+
+# the catalogs the engine and the app read (.study_part())
 .std_ard_methods <- function() {
-  m <- company_standards()$ard_methods
+  m <- .study_part("ard_methods")
   m[] <- lapply(m, function(v) ifelse(is.na(v), "", v))
   m
 }
@@ -45,7 +87,7 @@
 }
 
 .std_ard_statistics <- function(kind = NULL) {
-  d <- company_standards()$ard_statistics
+  d <- .study_part("ard_statistics")
   if (!is.null(kind)) d <- d[d$kind %in% kind, , drop = FALSE]
   rownames(d) <- NULL
   d
@@ -262,32 +304,18 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
 }
 
 # The ARD definition lives in the app (the study's state); saving writes the
-# ARD programs from it, and a copy of it for the study folder
-# (spec/ard_definition.json: a folder registered elsewhere keeps its ARD
-# definition -- not meant to be edited).  ard_spec.xlsx is only an export --
+# ARD programs from it (a study of the YAML spec keeps the definition in its
+# spec files).  ard_spec.xlsx is only an export --
 # to edit the definition in Excel, or keep it as a file -- and an import
 # (tfl_write_ard_spec(), tfl_read_ard_spec()).
 .ard_json <- "ard_definition.json"
 
-.save_ard <- function(p, root, json = TRUE) {
+.save_ard <- function(p, root) {
   a <- p$ard %||% .empty_ard_spec()
   out <- data.frame(file = character(), status = character(),
                     stringsAsFactors = FALSE)
   a <- stats::setNames(lapply(names(.ard_sheets()), function(s)
     .normalize_ard_sheet(a[[s]], s)), names(.ard_sheets()))
-  j <- file.path(root, study_layout()[["spec"]], .ard_json)
-  # (a study of the YAML spec keeps its ARD definition there: no JSON)
-  if (json && (nrow(a$analyses) || nrow(a$datasets) || nrow(a$populations) ||
-      nrow(a$analysis_data) || file.exists(j))) {
-    txt <- jsonlite::toJSON(a, dataframe = "columns", na = "null",
-                            pretty = TRUE, auto_unbox = FALSE)
-    old <- if (file.exists(j)) paste(readLines(j, warn = FALSE,
-                                               encoding = "UTF-8"),
-                                     collapse = "\n")
-    same <- identical(old, as.character(txt))
-    if (!same) writeLines(enc2utf8(as.character(txt)), j, useBytes = TRUE)
-    out[nrow(out) + 1L, ] <- list(j, if (same) "unchanged" else "written")
-  }
   # a definition that does not hold writes no ARD program: said, not
   # passed over (#323) -- the rest of the save is still worth keeping
   problem <- NULL
@@ -359,12 +387,10 @@ run_ard <- function(study, output_id = NULL, timeout = 600) {
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
   f <- file.path(tmp, "make_ard.R")
   res <- file.path(tmp, "ard.rds")
-  writeLines(enc2utf8(c(code, sprintf("saveRDS(ard, %s)", encodeString(
-    normalizePath(res, "/", FALSE), quote = "\"")))), f, useBytes = TRUE)
   t0 <- Sys.time()
-  px <- processx::run(file.path(R.home("bin"), "Rscript"), f,
-                      wd = study$path, error_on_status = FALSE,
-                      timeout = timeout, stderr_to_stdout = TRUE)
+  px <- .run_rscript(c(code, sprintf("saveRDS(ard, %s)", encodeString(
+    normalizePath(res, "/", FALSE), quote = "\""))), study$path, timeout,
+    file = f)
   ok <- file.exists(res)
   list(ard = if (ok) readRDS(res),
        error = if (!ok) paste(utils::tail(strsplit(px$stdout, "\n")[[1L]],

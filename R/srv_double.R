@@ -37,7 +37,6 @@
     shiny::updateSelectInput(session, "target", selected = id)
     bslib::nav_select("ard_sheet", "analyses")
   })
-  output$ard_state_data <- DT::renderDT(ard_state_view())
   # below the table: what the last preview printed, or -- a row chosen --
   # that output's log in the latest official run of the ARD
   output$ard_log <- shiny::renderText({

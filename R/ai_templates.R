@@ -138,7 +138,7 @@
 # `label` and `source` ("series" or "registry").  The attribute `study_dir`
 # is the study whose copy the series templates are read from (NULL: the
 # package's series).
-.ai_templates_shown <- function(kinds = c("table", "listing", "figure"), study_dir = NULL) {
+.ai_templates_shown <- function(kinds = report_types(), study_dir = NULL) {
   tt <- tflspec::tfl_templates()
   tt <- tt[tt$ai & tt$kind %in% kinds, , drop = FALSE]
   reg <- data.frame(name = tt$name, kind = tt$kind, layout = tt$layout, package = tt$package,
@@ -262,7 +262,7 @@
 # listed (a table request lists tables, a figure request figures).
 # (`short`: each template's arguments on one line, their names only -- a
 # chat's request over `max_chars` with the whole list)
-.ai_templates_list <- function(kinds = c("table", "listing", "figure"), short = FALSE,
+.ai_templates_list <- function(kinds = report_types(), short = FALSE,
                                study_dir = NULL) {
   tt <- .ai_templates_shown(kinds, study_dir)
   from <- attr(tt, "study_dir")
@@ -288,13 +288,6 @@
     # (what a trial found only by building: a line under the template)
     if (!short && !is.null(.ai_tpl_notes[[tt$name[i]]])) {
       out <- c(out, paste0("  - note: ", .ai_tpl_notes[[tt$name[i]]]))
-    }
-    # (its catalog aliases: the same template, by another collection's name)
-    al <- tflspec::.tpl_aliases_of(tt$name[i])
-    if (nrow(al)) {
-      out <- c(out, paste0("  - aliases (the same template): ",
-                           paste(sprintf("`%s` (%s %s)", al$alias, al$source, al$item),
-                                 collapse = ", ")))
     }
     if (short) {
       if (length(p)) {
@@ -505,17 +498,14 @@
   # (the arguments as one list: under `args`, or beside `name`, a draft's
   # flat `template: {name:, from:}` read as a report file is)
   args <- tflspec::.tpl_args_placed(tp)$args
-  shown <- .ai_templates_shown(kinds %||% c("table", "listing", "figure"), study_dir)
+  shown <- .ai_templates_shown(kinds %||% report_types(), study_dir)
   # (a series template, `<series>/<template>`: one the series has)
   if (tflspec::.tpl_is_file_name(nm)) {
     return(.ai_check_series_template(nm, args, at, shown, attr(shown, "study_dir")))
   }
   have <- tflspec::tfl_templates()
   if (!is.null(kinds)) have <- have[have$kind %in% kinds, , drop = FALSE]
-  # (an alias of the catalog's is its template, as itself)
-  real <- if (!is.null(nm) && !nm %in% have$name) {
-    tryCatch(tflspec::.tpl_alias_target(nm, "tfl_ai_check()"), error = function(e) NULL)
-  } else nm
+  real <- nm
   if (is.null(nm) || is.null(real) || !real %in% have$name) {
     add("template name", sprintf("%s is not a template; the templates are %s",
                                  sQuote(nm %||% "", FALSE),
@@ -629,8 +619,7 @@
   if (is.null(nm) || is.null(vars) || !all(c("dataset", "variable", "levels") %in% names(vars))) {
     return(p)
   }
-  real <- if (nm %in% tflspec::tfl_templates()$name) nm else
-    tryCatch(tflspec::.tpl_alias_target(nm, "tfl_ai_check()"), error = function(e) NULL)
+  real <- if (nm %in% tflspec::tfl_templates()$name) nm
   if (is.null(real) || !real %in% c("shift", "lab_shift")) return(p)
   args <- tp$args %||% list()
   pp <- tflspec::tfl_template_params(real)
@@ -913,8 +902,8 @@ tfl_ai_compare <- function(study_dir, file = file.path("ai", "compare.csv")) {
   with <- vapply(read, function(y) {
     if (is.null(y)) return(NA_character_)
     # (a report on its kind's style, `<series>/standard_<kind>`, is report SPEC)
-    tp <- if (is.list(y$template)) y$template$name
-    if (is.character(tp) && !tflspec::.tpl_is_style_name(tp, study_dir)) paste0("template:", tp) else "code"
+    tp <- if (is.list(y$template)) tryCatch(.tflspec_fn(".tpl_name_in")(y$template$name), error = function(e) NULL)
+    if (is.character(tp) && length(tp) == 1L && !tflspec::.tpl_is_style_name(tp, study_dir)) paste0("template:", tp) else "code"
   }, "")
   out <- data.frame(
     output_id = r$output_id, request = r$request,

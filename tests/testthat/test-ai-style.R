@@ -155,6 +155,15 @@ test_that("the app points tflspec at the home's AI folder while it runs", {
   expect_identical(getOption("tflspec.ai_home"), "before home")
 })
 
+test_that("no option and no folder given: the AI folder's functions stop, naming the option", {
+  withr::local_options(tflspec.ai_home = NULL)
+  expect_error(tfl_ai_style_prompt(withr::local_tempdir()), "tflspec.ai_home", fixed = TRUE)
+  expect_error(tfl_ai_style_read(), "tflspec.ai_home", fixed = TRUE)
+  expect_error(tfl_ai_reference_build(data.frame(kind = "all", key = "font", value = "x")),
+               "tflspec.ai_home", fixed = TRUE)
+  expect_null(.ai_reference_copy(withr::local_tempdir()))
+})
+
 # ---- tflspec's functions mocked --------------------
 
 # a diff of one learned line (the shape tfl_ai_style_diff() gives)

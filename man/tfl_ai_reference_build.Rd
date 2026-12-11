@@ -12,8 +12,8 @@ tfl_ai_reference_build(conventions, dir = NULL, notes = NULL)
 returns.}
 
 \item{dir}{The pack's folder; \code{NULL}: \verb{reference/} in the company's AI
-folder (the option \code{tflspec.ai_home}, else \verb{ai/} of tflspec's data
-folder, \code{\link[tools:R_user_dir]{tools::R_user_dir()}}).}
+folder (the option \code{tflspec.ai_home}, which tflplanner sets; with
+neither, it stops).}
 
 \item{notes}{Lines the agent should read first (the company's own words),
 or \code{NULL}.}

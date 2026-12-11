@@ -193,19 +193,6 @@ set_page_line <- function(x, sheet, output_id, line, left = NA, center = NA,
   x
 }
 
-omit_page_line <- function(x, sheet, output_id, line) {
-  set_page_line(x, sheet, output_id, line, left = "(none)")
-}
-
-drop_page_line <- function(x, sheet, output_id, line) {
-  d <- x$sheets[[sheet]]
-  keep <- !(.is_id(d$output_id, output_id) & d$line %in% line)
-  d <- d[keep, , drop = FALSE]
-  rownames(d) <- NULL
-  x$sheets[[sheet]] <- d
-  x
-}
-
 # The tokens a report's page has, nearest level first: name, value, from
 page_tokens_from <- function(x, output_id) {
   d <- .normalize_sheet(x$sheets$tokens, "tokens")

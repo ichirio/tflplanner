@@ -89,7 +89,7 @@ tflplanner_ai_manual <- function(dir = NULL, overwrite = FALSE,
   if (!nzchar(src) || !file.exists(src)) {
     stop(sprintf(paste0(
       "`tflplanner_ai_manual()`: %s is not in this installation.\n",
-      "  It ships in inst/ai/ from tflspec 0.0.24 on: reinstall."), name),
+      "  It ships in tflplanner's inst/ai/: reinstall tflplanner."), name),
       call. = FALSE)
   }
   if (is.null(dir)) return(src)

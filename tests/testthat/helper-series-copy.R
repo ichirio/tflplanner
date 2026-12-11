@@ -66,8 +66,10 @@ copy_series_templates <- function(study_dir, templates = NULL, dir = NULL, serie
     stopifnot(file.exists(src))
     dest <- file.path(root, s, "templates", f)
     if (!file.exists(dest)) stopifnot(file.copy(src, dest))
-    # (`extends:` one name, or a list of them, canon 12-07: every parent)
-    p <- tflspec:::.tpl_extends_names(tflspec:::.series_read_yaml(src)[["extends"]])
+    # (extends: one name, or a list of them: [a, b])
+    p <- sub("^extends:[ ]*", "", grep("^extends:", readLines(src, warn = FALSE), value = TRUE))
+    p <- trimws(unlist(strsplit(gsub("[][]", "", p), ",")))
+    p <- p[nzchar(p)]
     if (length(p)) todo <- c(todo, paste0(s, "/", p))
   }
   invisible(ids)

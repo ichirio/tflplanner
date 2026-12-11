@@ -167,12 +167,6 @@
 # place among the content's parts
 .part_name_of <- function(it, i) it$args$name %||% paste0("part", i + 1L)
 
-# the parts of a report's content: their names
-.part_names <- function(content) {
-  parts <- Filter(function(it) identical(it$fn, "plan_append"), content %||% list())
-  vapply(seq_along(parts), function(i) .part_name_of(parts[[i]], i), "")
-}
-
 # where the part called `name` is in a content (its index; NA none)
 .part_at <- function(content, name) {
   at <- which(vapply(content %||% list(), function(it) identical(it$fn, "plan_append"), NA))
