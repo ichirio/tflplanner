@@ -46,7 +46,7 @@ is written.  Each file is checked as YAML before any is written.
 }
 \examples{
 answer <- c("### spec/outputs/T-1.yml", "", "```yaml", "id: T-1", "kind: table",
-            "template: {name: tflspec_v1/standard_table}",
+            "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}",
             "content:", "  - table_plan: {cols: TRT01A}", "```")
 d <- tempfile("study-")
 tfl_ai_unpack(answer, d)
