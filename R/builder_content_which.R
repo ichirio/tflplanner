@@ -218,11 +218,9 @@
   t <- function(x) tr(x, lang)
   switch(
     fn,
-    # (said behind the (i): where the card writes -- plan_cells(); the
-    # rounding the study's, forced -- one card a function's exception)
+    # (said behind the (i): where the card writes -- plan_cells())
     plan_digits = shiny::div(class = "rp-card-note",
-                             help_tip(paste(t("The decimals are written into plan_cells()'s formats."),
-                                            t("The rounding is the study's, forced on every report (the Study tab).")))),
+                             help_tip(t("The decimals are written into plan_cells()'s formats."))),
     # (a line; what it does and one row before and after under the (i))
     normalize_ard = shiny::div(
       class = "rp-card-note",

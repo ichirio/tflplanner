@@ -388,11 +388,6 @@ test_that("a form of its own reads a check against the item's own value, as the 
   expect_length(r$check, 0L)
 })
 
-test_that("the forced rounding says SAS or R; the YAML keeps sas, r (#417, canon 1.33)", {
-  expect_match(html(.rounding_field("n", "sas")), '<option value="sas" selected>SAS</option>', fixed = TRUE)
-  expect_match(html(.rounding_field("n", "r")), '<option value="r" selected>R</option>', fixed = TRUE)
-})
-
 test_that("an ordered field of several values is dragged to reorder (#417)", {
   h <- html(arg_field("c", "hierarchy", "list<column>", value = c("AEBODSYS", "AEDECOD"),
                       choices = c("AEBODSYS", "AEDECOD")))
