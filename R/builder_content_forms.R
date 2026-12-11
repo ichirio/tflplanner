@@ -140,7 +140,7 @@
 # (options.yml `rounding:`, canon 1.33, 12-01) -- shown, locked: a
 # disabled field with no input (nothing to read back), its mark "Study
 # standard (forced)".  It is chosen on the Study tab only; a report's own
-# rounding that differs is tflspec's warning (tflspec_force_over).
+# rounding is an error in tflspec (SR0359; the card does not offer it).
 # `value`: the forced rounding, NULL / NA when the study forces none.
 .rounding_field <- function(cid, value = NULL, lang = "en") {
   t <- function(x) tr(x, lang)
