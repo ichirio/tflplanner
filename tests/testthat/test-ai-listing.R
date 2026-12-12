@@ -66,7 +66,7 @@ test_that("the TOC's listing: a request of its own, its answer checked and built
   invisible(tfl_ai_prepare(unit = "toc", d, book, adam = ad, quiet = TRUE,
                            templates = FALSE))
   # (its copy of the series, until the AI's study init copies one: plan 22.5)
-  file.copy(test_path("fixtures", "ai-init", "series"), file.path(d, "spec"), recursive = TRUE)
+  place_init_series(d)
   rq <- tfl_ai_requests(d)
   # (a request a report in an agent's study: named after it)
   req <- rq$request[grepl("^Listing", rq$request)]
