@@ -41,7 +41,8 @@ test_that("a company's workbook changes what the app offers", {
     call = "cards::ard_stack_hierarchical",
     kind = "categorical",
     defaults = "denominator = population, id = <id>, over_variables = TRUE",
-    statistics = NA, formats = NA, note = "AE by SOC / PT, with the Any row"))
+    statistics = NA, formats = NA, note = "AE by SOC / PT, with the Any row",
+    form = "", blank_as_missing = ""))
   s$settings$value[s$settings$key == "subject_id"] <- "SUBJID"
   s$default_header$left[1] <- "ACME Pharma"
   s$choices <- rbind(s$choices, data.frame(sheet = "page",
