@@ -1,5 +1,6 @@
 "en","ja"
 "Rows per page","1 ページの行数"
+"Rows per figure page","図の 1 ページの行数"
 "Condition (R)","条件 (R)"
 "Columns, in order","列（この順で表示）"
 "vars: variables stacked in the column (| between them); label: \n breaks the header; width: characters; collapse_repeats: print a repeated value once.","vars：列に積み重ねる変数（| 区切り）、label：\n で見出しを改行、width：文字数、collapse_repeats：繰り返す値を 1 回だけ表示。"

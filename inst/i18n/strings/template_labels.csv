@@ -258,6 +258,7 @@
 "The dataset of the records (the data row rec_sub's from), e.g. ADAE.","レコードのデータセット（データの行 rec_sub の from）。例: ADAE。"
 "A Total column from the overall rows.","全体の行から作る合計の列。"
 "The most rows a page holds.","1 ページの最大行数。"
+"The most rows a page of a figure holds; more rows go on to the next pages, on the same axes.","図の 1 ページの最大行数。超えた行は、同じ軸で次のページに続く。"
 "Change variable","変化量の変数"
 "Statistics computed","計算する統計量"
 "Missing value text","欠測値の表示"

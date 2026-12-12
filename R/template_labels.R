@@ -193,6 +193,7 @@
   widths = "Column widths",
   type = "Listing type",
   max_rows = "Rows per page",
+  figure_max_rows = "Rows per figure page",
   blanks = "Blank rows",
   blanks_first = "Blank row before the first block",
   blanks_last = "Blank row after the last block",
