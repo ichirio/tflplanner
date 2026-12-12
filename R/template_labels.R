@@ -225,7 +225,12 @@
   dodge = "Shift between groups",
   n_table = "N table under the x axis",
   n_title = "Title of the N table",
-  n_height = "Height of the N table"
+  n_height = "Height of the N table",
+  # (tflspec_box: the whiskers, the outliers, the mean, the box)
+  whiskers = "Whisker rule",
+  outliers = "Outliers as points",
+  mean_point = "Mean point",
+  box_width = "Box width"
 )
 
 .tpl_doc_labels <- c(
