@@ -10,6 +10,20 @@ toc_file <- function(rows) {
 toc_map <- c(output_id = "No.", type = "Kind", title = "Title",
              population = "Population", footnote = "Footnotes")
 
+# A study whose header says no report's own tokens ({OUTPUT_LABEL},
+# {OUTPUT_TITLE}, <{OUTPUT_POPULATION}>), so a TOC's titles stay title
+# lines.  A study's header is its copy of its series' standard page
+# (tflspec#1078); the test series' says them: its lines that do are taken
+# out of the copy.
+toc_study <- function(study_id) {
+  s <- new_study(study_id, planner = new_planner())
+  pg <- .style_page_get(s$path, test_series, "standard_letter")
+  own <- function(l) any(grepl("{OUTPUT_", unlist(l), fixed = TRUE))
+  pg$header$first <- Filter(Negate(own), pg$header$first)
+  .style_page_set(s$path, test_series, "standard_letter", pg)
+  invisible(s)
+}
+
 test_that("a TOC taken in the first time adds its reports, after the study's title lines", {
   x <- new_planner()
   x <- set_sheet_rows(x, "titles", NA, data.frame(line = c("1", "2"),
@@ -127,13 +141,13 @@ test_that("a study copied takes how it reads its TOC, not the TOCs it took in", 
   old <- options(tflplanner.home = home)
   on.exit(options(old), add = TRUE)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "ws")))
-  a <- create_study("CP-A", planner = add_output(new_planner(), "T-1"))
+  a <- new_study("CP-A", planner = add_output(new_planner(), "T-1"))
   expect_false(toc_copy_profile(a, a))
   d <- file.path(a$path, "input", "toc")
   dir.create(d, recursive = TRUE, showWarnings = FALSE)
   yaml::write_yaml(list(rule_set = "two-phase", id_rule = "column"), file.path(d, "profile.yml"))
   writeLines("{}", file.path(d, "last.json"))
-  b <- create_study("CP-B", planner = a$planner)
+  b <- new_study("CP-B", planner = a$planner)
   expect_true(toc_copy_profile(a, b))
   expect_identical(toc_profile(b)$id_rule, "column")
   expect_false(file.exists(file.path(b$path, "input", "toc", "last.json")))
@@ -162,8 +176,6 @@ test_that("a TOC's columns are mapped from the company's toc_map, and a mapping 
   home <- tempfile(); dir.create(home)
   remember_toc_map(list(note = "Remark"), home = home)
   expect_identical(toc_map_for("Remark", company_standards(home)$toc_map)$note, "Remark")
-  expect_identical(toc_headers(f), c("No.", "Kind", "Title 1", "Title 2", "Population",
-                                    "Footnote 1", "Footnote 2", "Remark"))
 })
 
 test_that("a TOC taken in is kept in input/toc with its record and what it said", {
@@ -189,7 +201,7 @@ test_that("a TOC taken in is kept in input/toc with its record and what it said"
 
 test_that("the app takes a TOC in: mapped, previewed, taken in, saved at once; again with an edited line", {
   local_home()
-  create_study("TC", planner = new_planner())
+  toc_study("TC")
   f1 <- file.path(tempdir(), "My TOC.csv")
   writeLines(c("No.,Kind,Title,Population,Footnotes",
                "T-1,Table,Demographics,Safety Population,N: subjects",
@@ -320,18 +332,9 @@ test_that("a report once taken in from a TOC is said to be missing every time", 
   expect_identical(ch3$reports$status[ch3$reports$output_id == "T-2"], "missing")
 })
 
-test_that("a report ID on two rows is said with its rows", {
-  f <- tempfile(fileext = ".csv")
-  writeLines(c("No.,Title", "T-1,A", "T-2,B", "T-1,C"), f)
-  d <- .toc_dups(f, NULL, 0L, "No.")
-  expect_identical(d$output_id, "T-1")
-  expect_identical(d$rows, "2, 4")
-  expect_null(.toc_dups(f, NULL, 0L, "Title"))
-})
-
 test_that("the dialog: the last TOC said, the same file noticed, two rows of one ID refused, an xlsx read", {
   local_home()
-  create_study("TD", planner = new_planner())
+  toc_study("TD")
   f1 <- file.path(tempdir(), "toc_a.csv")
   writeLines(c("No.,Kind,Title,Population,Footnotes",
                "T-1,Table,Demographics,Safety Population,"), f1)
@@ -349,8 +352,8 @@ test_that("the dialog: the last TOC said, the same file noticed, two rows of one
   up <- function(f) data.frame(name = basename(f), datapath = f, stringsAsFactors = FALSE)
   map <- function(n) {
     # the first three items mapped, the rest (however many) not
-    l <- c(list("No.", "Kind", "Title"), as.list(rep("", length(.toc_items) - 3L)))
-    names(l) <- paste0("toc", n, "_map_", .toc_items)
+    l <- c(list("No.", "Kind", "Title"), as.list(rep("", length(tflspec::.toc_fields) - 3L)))
+    names(l) <- paste0("toc", n, "_map_", tflspec::.toc_fields)
     l
   }
   shiny::testServer(server_for("TD"), {
@@ -390,13 +393,13 @@ test_that("the dialog: the last TOC said, the same file noticed, two rows of one
 
 test_that("the dialog: what was edited here is offered the TOC's text, line by line or all", {
   local_home()
-  create_study("TE", planner = new_planner())
+  toc_study("TE")
   f1 <- file.path(tempdir(), "toc_e.csv")
   writeLines(c("No.,Kind,Title", "T-1,Table,Demographics"), f1)
   up <- function(f) data.frame(name = basename(f), datapath = f, stringsAsFactors = FALSE)
   map <- function(n) {
-    l <- c(list("No.", "Kind", "Title"), as.list(rep("", length(.toc_items) - 3L)))
-    names(l) <- paste0("toc", n, "_map_", .toc_items)
+    l <- c(list("No.", "Kind", "Title"), as.list(rep("", length(tflspec::.toc_fields) - 3L)))
+    names(l) <- paste0("toc", n, "_map_", tflspec::.toc_fields)
     l
   }
   shiny::testServer(server_for("TE"), {

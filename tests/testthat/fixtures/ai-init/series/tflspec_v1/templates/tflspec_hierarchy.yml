@@ -1,0 +1,339 @@
+# tflspec_v1/templates/tflspec_hierarchy.yml
+# Purpose: To count the records of a dataset in a hierarchy, outer level
+# first (SOC -> PT, a protocol deviation category -> term, a medication
+# class -> name ...), and show each level's number of subjects and
+# percentage for each group.  Not AE-specific: the dataset (from), the
+# levels (hierarchy) and the analysis set (population) are arguments (from
+# and hierarchy default to ADAE's SOC -> PT, AEBODSYS and AEDECOD: the
+# common use, canon 11-09, PM 12-07), and
+# so are the records kept (`where`: TRTEMFL == "Y", a serious event ...;
+# rec_sub's `where`) and the subjects kept besides the analysis set
+# (`subject_where`, adsl_sub's), none by default (canon 12-07); a report's
+# `data:` row of the same id still adds to its row.  The same
+# processing definition as ae_soc_pt, written for any dataset (canon 1.25:
+# one definition plus its own full set of defaults, no link to ae_soc_pt).
+# Its content, in the order the rows are made: normalize_ard, table_plan,
+# plan_sort, plan_cells, plan_total, plan_col_header, plan_empty,
+# plan_paginate_rows.  Its derive: names (not arguments) are worked out from
+# the arguments when the template is resolved; plan_total and plan_empty are
+# left out when their derived arguments are nothing (total off, empty_text
+# empty).  Each card after table_plan has an `id:` (sort, count_cells, total,
+# header, empty, paginate); a template that extends this replaces one by it.
+name: tflspec_hierarchy
+label: Records by hierarchy
+extends: [standard_letter, standard_table_style]
+params:
+  population:
+    type: string
+    input: pick
+    choices: populations
+    default: !series population_safety
+    step: data
+    tier: usual
+    description: The analysis set adsl_sub keeps (data.yml's populations).
+  where:
+    type: r
+    input: condition
+    choices: vars(rec_sub)
+    step: data
+    tier: usual
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records rec_sub keeps, as R (AESER == \"Y\"); none - every record of the analysis set's subjects."
+    help: {ja: "rec_sub に残す記録の条件（R の式。例 AESER == \"Y\"）。指定しない時は、解析対象集団の被験者の全記録。"}
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: other
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
+  from:
+    type: string
+    input: pick
+    choices: study_data
+    default: ADAE
+    step: data
+    tier: usual
+    description: The dataset of the records (the data row rec_sub's from). Default ADAE.
+  by:
+    type: list<column>
+    input: pick
+    choices: vars(adsl_sub)
+    required: true
+    step: analysis
+    tier: required
+    description: The column variable(s); the groups across.
+  hierarchy:
+    type: list<column>
+    input: pick
+    choices: vars(rec_sub)
+    ordered: true
+    default: [AEBODSYS, AEDECOD]
+    step: analysis
+    tier: usual
+    description: The levels of the rows, outer first. Default SOC then PT (AEBODSYS, AEDECOD).
+  any_row:
+    type: logical
+    input: pick
+    choices: fixed
+    default: true
+    step: analysis
+    tier: usual
+    description: A first row of the subjects with at least one record.
+  total:
+    type: logical
+    input: pick
+    choices: fixed
+    default: !series total
+    step: analysis
+    tier: usual
+    description: A Total column from the overall rows.
+  col_header_n_data:
+    type: string
+    input: pick
+    choices: objects(data)
+    default: adsl_sub
+    step: analysis
+    tier: usual
+    description: The data row whose subjects are the column headers' N (the
+      BIGN item counts it; one row a subject in each group).
+  denominator:
+    type: string
+    input: pick
+    choices: objects(data)
+    default: ~
+    step: analysis
+    tier: usual
+    description: "The data row the percentages divide by; empty for
+      col_header_n_data's row.  For the subjects tested, a row of one record
+      a subject and parameter (from the records row, distinct: [USUBJID,
+      PARAMCD]): each parameter's count comes from the analysis's by."
+  min_pct:
+    type: number
+    input: text
+    default: 0
+    step: analysis
+    tier: other
+    description: Keep only the rows with at least this percentage; 0 keeps every row.
+  min_pct_in:
+    type: enum[any|all|total]
+    input: pick
+    choices: fixed
+    default: any
+    step: analysis
+    tier: other
+    description: Where min_pct must be reached; any group, all groups or the Total column.
+  analysis_ids:
+    type: map<string,string>
+    input: table
+    columns: {key: {label: {en: "Key", ja: "キー"}}, value: {label: {en: "Analysis ID", ja: "解析 ID"}}}
+    choices: fixed
+    default: ~
+    step: analysis
+    tier: other
+    description: An analysis id for a depth, keyed by its own - ANY (the any
+      row), L1, L2, ... one for each level; empty for ANY, L1, L2, ...
+  formats:
+    type: map<string,number|string>
+    input: table
+    columns: {key: {label: {en: "Statistic", ja: "統計量"}}, value: {label: {en: "Format", ja: "書式"}}}
+    choices: stats
+    free: true
+    default: !series formats
+    step: analysis
+    tier: usual
+    description: The decimals (or the format) of each statistic.
+      A report's names go over the series' formats; `!unset` removes one.
+  any_row_label:
+    type: string
+    input: text
+    default: !series any_row_label
+    step: content
+    tier: usual
+    description: The label of the first row, the subjects with at least one record (any_row).
+  heading:
+    type: list<string>
+    input: text
+    ordered: true
+    default: ~
+    step: content
+    tier: usual
+    description: The heading of the row-label column, one text a level (a line
+      each); empty for none.
+  value_header:
+    type: string
+    input: text
+    default: "{col}\n(N={n})\nn (%)"
+    step: content
+    tier: usual
+    description: "The heading over each value column ({col} the column, {n}
+      its N, \\n a line break); not with col_header."
+  col_header:
+    type: rows<line, cols, span, text>
+    input: table
+    columns:
+      line:
+        label: {en: "Line", ja: "行"}
+        type: string
+        input: text
+        description: The header row, a whole number (1 = the top).
+      cols:
+        label: {en: "Columns", ja: "列"}
+        type: string
+        input: text
+        description: "The columns the cell sits on: a name (row_label), .values (every value column), a position or range, or KEY = value."
+      span:
+        label: {en: "Span", ja: "またがり"}
+        type: string
+        input: text
+        description: "Blank: one cell over cols; each: one cell a column; a key's name: one cell per value of that key (a spanner)."
+      text:
+        label: {en: "Text", ja: "テキスト"}
+        type: string
+        input: text
+        description: "What prints, with the tokens {col} {col1} (the column's keys) and {n} {n1} (its N); \\n a line break."
+    default:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: each, text: "{col}\n(N={n})\nn (%)"}
+      - {line: "2", cols: row_label}
+      - {line: "2", cols: .values}
+    step: content
+    tier: other
+    description: "The whole column header, one row a cell (line, cols, span,
+      text), as the tables sheet's col_header; the default is the header
+      heading and value_header make.  Given, it replaces that header whole:
+      not with heading or value_header."
+  col_header_values:
+    type: map<string,logical|string|r>
+    input: table
+    columns: {key: {label: {en: "Token", ja: "トークン"}}, value: {label: {en: "Value", ja: "値"}}}
+    default: ~
+    step: content
+    tier: other
+    description: "What the header's tokens take, plan_col_header(values = ):
+      {n: page} each page's N, {n: table} the analysis set's; empty for the
+      BIGN item's N for {n}."
+  sort_column:
+    type: string
+    input: pick
+    choices: levels(from_args(by))
+    default: ~
+    step: content
+    tier: other
+    description: The group (column) whose count orders the rows, the most
+      frequent first; empty for the total of all columns.  A finer order is a
+      plan_sort card after this one.
+  count_cell:
+    type: string
+    input: text
+    default: ~
+    step: content
+    tier: usual
+    description: The cell template of a count; empty for the series'
+      standard_table_style cells card (n (%), 0 for no count; an n (%) template has
+      no default of its own, canon 2026-11-16).
+  empty_text:
+    type: string
+    input: text
+    default: !series empty_text
+    step: content
+    tier: other
+    description: The sentence shown when no record is left (plan_empty); empty
+      for none.
+  max_rows:
+    type: number
+    input: text
+    default: !series max_rows
+    step: content
+    tier: other
+    description: The most rows a page holds.
+derive:
+  # the percentages' denominator: the row denominator names, else the one
+  # the header's N counts (canon 11-28, CANON-6: two params, the same row
+  # by default)
+  denominator_row: {if: "{denominator}", then: "{denominator}", else: "{col_header_n_data}"}
+  # the outer levels, the row keys group1, group2, ... (nothing for one level)
+  hierarchy_outer: {but_last: "{hierarchy}"}
+  hierarchy_rows: {keys: "{hierarchy_outer}", prefix: group}
+  # the innermost level, the label column
+  hierarchy_label: {last: "{hierarchy}"}
+  # plan_empty's arguments, or nothing (no card)
+  hierarchy_empty: {if: "{empty_text}", then: {text: "{empty_text}"}}
+  # the heading, a line a level
+  hierarchy_heading: {join: "{heading}", sep: "\n"}
+  # the column header: col_header whole when the report gives it, else the
+  # one heading and value_header make (the two ways a header is made, canon
+  # 11-28: not both)
+  hierarchy_header_given: {given: [col_header]}
+  hierarchy_header_made:
+    value:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: each, text: "{value_header}"}
+      - {line: "2", cols: row_label, text: "{hierarchy_heading}"}
+      - {line: "2", cols: .values}
+  hierarchy_header: {if: "{hierarchy_header_given}", then: "{col_header}", else: "{hierarchy_header_made}"}
+  hierarchy_heading_given: {given: [heading]}
+  hierarchy_value_header_given: {given: [value_header]}
+  # plan_sort's keys: the overall row, the outer level by its own count (not
+  # for one level), the levels' own rows before those under them, then the
+  # most frequent first, the label last; the count is the column
+  # sort_column's, or all columns' total
+  hierarchy_count: {if: "{sort_column}", then: "[{sort_column}]", else: ""}
+  hierarchy_outer_sort: {if: "{hierarchy_outer}", then: ["-n@group1{hierarchy_count}", group1]}
+  hierarchy_sort:
+    value: [.overall, "{hierarchy_outer_sort}", .depth, "-n{hierarchy_count}", label]
+check:
+  - fail: {if: "{hierarchy_header_given}", then: "{hierarchy_heading_given}"}
+    message: "col_header writes the whole header; heading is a text inside the header the template makes. Give col_header or heading, not both."
+  - fail: {if: "{hierarchy_header_given}", then: "{hierarchy_value_header_given}"}
+    message: "col_header writes the whole header; value_header is a text inside the header the template makes. Give col_header or value_header, not both."
+data:
+  - id: adsl_sub
+    from: ADSL
+    population: "{population}"
+    where: "{subject_where}"
+  - id: rec_sub
+    from: "{from}"
+    subjects_in: adsl_sub
+    add: ["{by}"]
+    where: "{where}"
+analysis:
+  - id: BIGN
+    label: Subjects per group
+    method: categorical
+    data: "{col_header_n_data}"
+    variables: ["{by}"]
+    formats: "{formats}"
+  - id: HIER
+    analyses: {per: level, id_prefix: "", ids: "{analysis_ids}"}   # ANY, L1, L2, ...
+    label: Subjects by level of the hierarchy
+    method: hierarchical
+    data: rec_sub
+    by: ["{by}"]
+    overall: "{total}"
+    variables: "{hierarchy}"
+    denominator: "{denominator_row}"
+    args: !r over_variables = {any_row}
+    post: !r keep_min_pct({min_pct}, "{min_pct_in}")
+    formats: "{formats}"
+content:
+  - normalize_ard: {hierarchy: "{hierarchy}", overall: "{any_row_label}"}
+  - table_plan: {cols: "{by}", rows: "{hierarchy_rows}", label: {label: "{hierarchy_label}"}}
+  - plan_sort: {keys: "{hierarchy_sort}"}
+    id: sort
+  - plan_cells: {categorical: "{count_cell}"}
+    id: count_cells
+  - plan_total: {position: last}
+    id: total
+    when: "{total}"
+  - plan_col_header: {header: "{hierarchy_header}", values: "{col_header_values}"}
+    id: header
+  - plan_empty: "{hierarchy_empty}"
+    id: empty
+  - plan_paginate_rows: {max_rows: "{max_rows}", split: group_force}
+    id: paginate
+page:
+  titles: ~
+  footnotes: ~

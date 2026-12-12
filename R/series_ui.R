@@ -12,27 +12,35 @@
   exists("tfl_series_list", envir = asNamespace("tflspec"), inherits = FALSE)
 }
 
-# one of tflspec's series functions (looked up when called: an older tflspec
-# has none, and tests replace them)
-.series_fn <- function(name) {
-  get(name, envir = asNamespace("tflspec"), inherits = FALSE)
+# The folder of the company's series: <home>/standards/series (canon 11-12,
+# 11-16), wherever the home is.  The one place that says it: the screen, the
+# copy (.copy_search_dirs()) and the programs (.program_series_dirs()) use it.
+.home_series_dir <- function(home = tflplanner_home()) {
+  file.path(home, "standards", "series")
 }
 
-# Where a site's series are: tflplanner's home's standards/series, told to
-# tflspec when the home is not R_user_dir() (tflspec looks there itself).
-# An option set by the user is kept; one this function set before follows
-# the home.
+# tflspec reads no home (PRINCIPLES 1.43): tflplanner tells it its home's
+# folders as tflspec's options -- the site's template series
+# (standards/series, tflspec.series_dir) and the company's AI folder (ai/,
+# tflspec.ai_home).  Set when tflplanner is loaded, when its home is set up
+# and when the app or a series card starts.  An option the user set is
+# kept; one tflplanner set follows the home.
 .series_opt <- new.env(parent = emptyenv())
-.series_dir_option <- function(home = tflplanner_home()) {
-  user <- normalizePath(tools::R_user_dir("tflplanner", "data"), "/", mustWork = FALSE)
-  now <- getOption("tflspec.series_dir")
-  mine <- !is.null(now) && identical(now, .series_opt$set)
+.home_option <- function(name, want) {
+  now <- getOption(name)
+  mine <- !is.null(now) && identical(now, .series_opt[[name]])
   if (!is.null(now) && !mine) return(invisible(now))
-  want <- if (identical(normalizePath(home, "/", mustWork = FALSE), user)) NULL else
-    file.path(home, "standards", "series")
-  options(tflspec.series_dir = want)
-  .series_opt$set <- want
+  options(stats::setNames(list(want), name))
+  .series_opt[[name]] <- want
   invisible(want)
+}
+.series_dir_option <- function(home = tflplanner_home()) {
+  .home_option("tflspec.series_dir", .home_series_dir(home))
+}
+.tflspec_home_options <- function(home = tflplanner_home()) {
+  .series_dir_option(home)
+  .home_option("tflspec.ai_home", file.path(home, "ai"))
+  invisible()
 }
 
 # A value as YAML on one line ({a: 1, b: x}, [1, 2], 'a, b'), its tags as
@@ -97,10 +105,18 @@
   max(1L, sum(pmax(1L, ceiling(nchar(lines) / 40))))
 }
 
-# where tflspec found a series, in words
-.series_source_label <- function(source, t = identity) {
+# where tflspec found a series, in words: tflplanner's home is the option
+# tflplanner sets (a path under the home's standards/series)
+.series_source_label <- function(source, t = identity, path = NULL) {
+  if (!is.null(path) && length(path) == length(source)) {
+    home <- paste0(normalizePath(file.path(tflplanner_home(), "standards", "series"), "/",
+                                 mustWork = FALSE), "/")
+    at_home <- source == "option" & startsWith(normalizePath(path, "/", mustWork = FALSE), home)
+    source[at_home] <- "home"
+  }
   lab <- c(option = t("Set by an option (tflspec.series_dir)"),
            home = t("tflplanner's home (standards/series)"),
+           company = t("A company package (tflspec.series_packages)"),
            package = t("In tflspec (package)"))
   out <- unname(lab[source])
   ifelse(is.na(out), source, out)
@@ -113,7 +129,7 @@
                     source = character(), path = character())
   }
   out <- data.frame(name = d$name, label = d$label, released = as.character(d$released),
-                    source = .series_source_label(d$source, t), path = d$path,
+                    source = .series_source_label(d$source, t, d$path), path = d$path,
                     stringsAsFactors = FALSE)
   names(out) <- c(t("Series (name)"), t("Label (label)"), t("Released (released)"),
                   t("Found in (source)"), t("Folder (path)"))
@@ -199,7 +215,7 @@
 .series_copies_ui <- function(d, t = identity) {
   if (is.null(d) || !NROW(d)) {
     return(shiny::p(class = "small text-muted",
-                    t("This study has no copies yet: adding a report from a template copies it into the study (tfl_copy_templates).")))
+                    t("This study has no copy of a series: a study is made with one (create_study(series =)); tfl_copy_templates() copies one into it.")))
   }
   rows <- lapply(seq_len(nrow(d)), function(i) {
     tpl <- d$template[i]

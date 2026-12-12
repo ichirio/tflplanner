@@ -1,7 +1,8 @@
-# Step 3's form: the page of the report chosen -- or, in the pattern
-# dialog, of a pattern or Standard -- read from the YAML spec's `page:`
-# layers (R/page_spec.R, #438), each value with where it comes from: this
-# report, its pattern, the study's defaults.  It writes only the target's
+# Step 3's form: the page of the report chosen -- or, in the study's page
+# dialog, of a style definition of the study's copy of the series -- read
+# from the YAML spec's `page:` layers (R/page_spec.R, #438), each value with
+# where it comes from: this report, a definition of its template's chain,
+# the study's tokens.  It writes only the target's
 # own layer, the key changed.  One card an rtfreporter function (its label
 # "meaning (function())"), its arguments with a value first, the others
 # below ("More settings", as the content cards), in the function's order.  Inputs and buttons
@@ -9,33 +10,31 @@
 # (pg_edit, pg_act), so the form is drawn again as it is, not observed field
 # by field.
 
-# whose value the form edits, as its marker says it: the report's, the
-# pattern's (a page configuration, in the pattern dialog), Standard's (the
-# study's default configuration)
+# whose value the form edits, as its marker says it: the report's, a
+# definition's (its name, in the study's page dialog), standard_letter's
 .pg_own_word <- function(id, t, kind = NULL) {
-  if (is.na(id)) t("Standard") else if (.is_pattern_id(id)) t("this page configuration") else
+  if (is.na(id)) .page_style_main else if (.is_pattern_id(id)) sub("^@[^/]*/", "", id) else
     if (is.null(kind) || identical(kind, "table")) t("This table") else t("This report")
 }
-# what Revert goes back to, its tooltip (a configuration is complete: nothing
-# lies under its values)
+# what Revert goes back to, its tooltip
 .pg_back_word <- function(id, t) {
   if (is.na(id) || .is_pattern_id(id)) t("Clear") else t("Back to the study default")
 }
-# the form's target in the browser: a report's id, @name, or "" (Standard)
+# the form's target in the browser: a report's id, @<series>/<name>, or ""
+# (the study's standard)
 .pg_target <- function(id) if (is.na(id)) "" else id
 .pg_target_id <- function(v) if (is.null(v) || !nzchar(v)) NA_character_ else v
 
 # where a value comes from, as the form says it: the layer's name
-# (style:<name>, the report's page configuration; defaults, the study's
-# tokens)
+# (def:<name>, a definition of the template's chain: its name; study, the
+# study's tokens)
 .page_from_label <- function(from, id, t) {
   kind <- sub(":.*$", "", from %||% "")
   name <- sub("^[^:]*:", "", from %||% "")
   switch(kind,
          own = .pg_own_word(id, t),
-         defaults = t("Study standard"),
-         pattern = sprintf(t("Page configuration: %s"), name),
-         style = sprintf(t("Page configuration: %s"), name),
+         def = name,
+         study = t("Study standard"),
          "")
 }
 
@@ -346,8 +345,8 @@ $(document).on('shiny:value', function(e) {
                     t("(No lines: none of this report's own and none from the study standard)")),
     shiny::tags$button(type = "button", class = "pg-act btn btn-sm btn-outline-secondary py-0",
                        `data-act` = "addline", `data-band` = band,
-                       if (is.na(id)) t("Add a line") else if (.is_pattern_id(id))
-                         t("Add a line to this page configuration") else t(.pg_add_own_line[[band]])))
+                       if (is.na(id) || .is_pattern_id(id)) t("Add a line") else
+                         t(.pg_add_own_line[[band]])))
 }
 # a report's own line, the button naming its part
 .pg_add_own_line <- c(titles = "+ Add a title line for this report only",
@@ -509,7 +508,8 @@ $(document).on('shiny:value', function(e) {
     v <- if (own_row) rows$value[r] else if (identical(k, "OUTPUT_SECTION") && !.is_blank(sec)) sec else
       NA_character_
     own <- !is.na(v)
-    d <- dflt[[k]] %||% ""
+    # (a token tflspec does not make, as {OUTPUT_SECTION}: none)
+    d <- if (k %in% names(dflt)) dflt[[k]] else ""
     shiny::div(
       class = "pg-field",
       shiny::tags$label(shiny::code(paste0("{", k, "}")), " ", label),
@@ -580,7 +580,7 @@ $(document).on('shiny:value', function(e) {
                    if (is.na(v) || !nzchar(v)) t("(empty)") else v))
 }
 
-# the whole form of a target's page (a report, @pattern, NA: Standard)
+# the whole form of a target's page (a report, @<series>/<name>, NA: standard)
 .page_form_ui <- function(x, id, t) {
   sp <- .pgs_spec(x)
   if (is.null(sp)) return(shiny::p(class = "small text-muted", t("(no YAML spec)")))
@@ -626,7 +626,7 @@ $(document).on('shiny:value', function(e) {
                 fields = Filter(function(f) !f$arg %in% .page_paper_moved$rtf_document,
                                 .pgs_fields$rtf_document)),
     # the content's call: rtf_tables() for a table or a listing, rtf_figures()
-    # for a figure (a pattern's or Standard's: both)
+    # for a figure (a definition's: both)
     if (!identical(kind, "figure")) .page_fn_ui(sp, id, "rtf_tables", t, kind),
     if (!report || identical(kind, "figure")) .page_fn_ui(
       sp, id, "rtf_figures", t, kind,

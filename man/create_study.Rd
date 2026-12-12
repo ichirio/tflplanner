@@ -10,6 +10,7 @@
 \usage{
 create_study(
   study_id,
+  series,
   title = NA,
   compound = NA,
   phase = NA,
@@ -31,13 +32,21 @@ list_studies(home = tflplanner_home())
 \arguments{
 \item{study_id}{The study's id, which is also its folder name.}
 
+\item{series}{The template series the study starts from, one of
+\code{\link[tflspec:tfl_series_list]{tflspec::tfl_series_list()}}'s names (such as \code{"tflspec_v1"}): the
+whole series is copied into the study, which reads its reports'
+templates and styles from that copy only.  There is no default: a
+study's series is chosen when it is made.  With \code{planner} from a study
+that has its own copy, that copy is taken as it is (its \code{copied.yml}
+too), and \code{series} is one of its series.}
+
 \item{title, short_title, compound, phase, description}{What the study is
 (\code{short_title}: the title for a header or footer, \code{{STUDY_SHORT_TITLE}}).}
 
 \item{planner}{An \code{tflplanner} to start from (e.g. an earlier study's
 \code{open_study(...)$planner}); \code{NULL} starts from the company standards:
 their study-default rows, analysis sets, data catalog and code lists
-(\code{spec/defaults.yml} \code{codelists:}).}
+(\code{spec/defaults.yml} \verb{codelists:}).}
 
 \item{root}{The folder the new study folder goes in; defaults to the
 one set up with \code{\link[=setup_tflplanner]{setup_tflplanner()}}.}
@@ -61,7 +70,9 @@ deliverables.
 \details{
 \itemize{
 \item \code{create_study()} makes the study folder -- layout, \code{study.yml}, an
-RStudio project -- and saves the study, which registers it.
+RStudio project, its copy of the template series it starts from
+(\verb{spec/series/<series>/}, \code{\link[=tfl_copy_templates]{tfl_copy_templates()}}) -- and saves the
+study, which registers it.
 \item \code{open_study()} returns a study as it was last saved, its definition
 files compared with what tflplanner last wrote or read: one changed
 outside tflplanner (edited in Excel, copied in) is read and taken in
@@ -86,7 +97,7 @@ old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
 # (a few seconds: it writes the study's spec workbooks)
-s <- create_study("ABC-101", title = "A phase 2 study")
+s <- create_study("ABC-101", series = "tflspec_v1", title = "A phase 2 study")
 list_studies()
 s <- open_study("ABC-101")
 }

@@ -75,7 +75,7 @@ test_that("an official run says the AI's reports whose draft changed or that lea
   expect_identical(w$confirm, character())
   # a report in the study whose ai: block leaves a place to confirm
   dir.create(file.path(d, "spec", "outputs"), recursive = TRUE)
-  o <- tflspec::tfl_output("T-3", "table")
+  o <- tflspec::tfl_output("T-3", "table", template = list(name = "tflspec_v1/standard_letter+standard_table_style"))
   o$ai <- list(confirm = list(list(where = "content", item = "plan_cells", why = "the denominator")))
   tflspec::tfl_write_output(o, file.path(d, "spec", "outputs", "T-3.yml"))
   w <- .ai_run_warnings(d, c("T-1", "T-2", "T-3"))
@@ -155,7 +155,7 @@ test_that("step 4: one confirmation; overwrite copies both, the other button onl
       calls[[length(calls) + 1L]] <<- list(outputs = outputs, overwrite = overwrite)
       invisible(data.frame(output_id = outputs))
     },
-    .package = "tflspec")
+    .package = "tflplanner")
   local_mocked_bindings(showModal = function(ui, ...) shown[[length(shown) + 1L]] <<- as.character(ui),
                         removeModal = function(...) NULL, .package = "shiny")
   .copy_mocks()

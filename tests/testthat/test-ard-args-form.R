@@ -74,7 +74,7 @@ test_that("a level field offers the code lists (as the ARD has them), else the d
 test_that("the form picks a function, fills its arguments and writes args", {
   skip_on_cran()
   local_home()
-  s <- create_study("AG")
+  s <- new_study("AG")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   s$planner <- first_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
@@ -87,8 +87,11 @@ test_that("the form picks a function, fills its arguments and writes args", {
   shiny::testServer(server_for("AG"), {
     rv <- session$userData$rv
     session$setInputs(nav = "make", step = "ard", target = "T1")
-    # (BIGN, STACK, CONT, CAT: the study's header prints N)
-    session$setInputs(hot_ard_analyses_select = list(select = list(r = 4L)))
+    # (the grid's row of an analysis: STACK, CONT, CAT, and BIGN first when
+    # the header prints N -- the study's copy of its series says the
+    # header, no study row, tflspec#1078)
+    row_of <- function(an) match(an, ard_rows(rv$p, "analyses", "T1")$analysis_id)
+    session$setInputs(hot_ard_analyses_select = list(select = list(r = row_of("CAT"))))
     st_env <- session$userData$st_env
     id <- function(x) paste0("st", st_env$n, "_", x)
     h <- output$ard_stat_ui$html
@@ -131,7 +134,7 @@ test_that("the form picks a function, fills its arguments and writes args", {
     a2 <- ard_rows(rv$p, "analyses", "T1")
     a2$args[a2$analysis_id == "CONT"] <- NA
     rv$p <- set_ard_rows(rv$p, "analyses", "T1", a2)
-    session$setInputs(hot_ard_analyses_select = list(select = list(r = 3L)))
+    session$setInputs(hot_ard_analyses_select = list(select = list(r = row_of("CONT"))))
     inp <- list(); inp[[id("fn_pick")]] <- "cardx::ard_continuous_ci"
     do.call(session$setInputs, inp)
     r <- ard_rows(rv$p, "analyses", "T1")
@@ -172,7 +175,7 @@ test_that("what the catalog does not offer is not listed", {
 test_that("the form shows the variables, groups and strata in the definition's order", {
   skip_on_cran()
   local_home()
-  s <- create_study("VO")
+  s <- new_study("VO")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   saveRDS(cards::ADAE, file.path(s$path, "data/adam/adae.rds"))

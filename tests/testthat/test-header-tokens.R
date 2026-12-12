@@ -1,6 +1,6 @@
 # Every report's header defined once: the study's words are tokens set in
 # the study tab, a report's own (label, title, analysis set) its tokens,
-# from a TOC; programs/tfl/report_setup.R writes the header once.
+# from a TOC; programs/study_setup.R's page section writes the header once.
 
 hdr_toc_file <- function(rows) {
   f <- tempfile(fileext = ".csv")
@@ -26,30 +26,45 @@ test_that("a study token is one row of the tokens sheet, set and cleared", {
 
 test_that("a new study's header is the package's, its words tokens", {
   x <- .standard_planner("ABC-1")
-  h <- sheet_rows(x, "header", NA)
-  expect_identical(h$left[1:2], c("{COMPANY}", "PROTOCOL: {STUDY_ID}"))
-  expect_identical(h$center[4:6], c("{OUTPUT_LABEL}", "{OUTPUT_TITLE}",
-                                    "({OUTPUT_POPULATION})"))
-  expect_identical(study_token(x, "STUDY_ID"), "ABC-1")
+  # (the sheets hold reports only, tflspec#1078: the header's lines are the
+  # study's copy of its series' standard page, no study rows)
+  expect_identical(nrow(sheet_rows(x, "header", NA)), 0L)
+  # ({STUDY_ID} is tflspec's, from study.yml: no row of the tokens sheet)
+  expect_identical(study_token(x, "STUDY_ID"), NA_character_)
   expect_identical(study_token(x, "ANALYSIS_TYPE"), "Final Analysis")
-  expect_true(.uses_report_setup(x))
-  # the setup holds them once; a report's program sources it
-  x <- add_output(x, "T-14-1-1", type = "table")
-  set <- paste(report_setup_code(x), collapse = "\n")
+  expect_true(.uses_page_setup(x))
+  # a study with no tokens of its own: its header in each program, and
+  # study_setup.R sourced all the same (the study setup, #268)
+  y <- add_output(new_planner(), "T-1", type = "table")
+  expect_false(.uses_page_setup(y))
+  expect_true(grepl("source(\"programs/study_setup.R\")",
+                    paste(program_code(y, "T-1"), collapse = "\n"), fixed = TRUE))
+})
+
+test_that("a new study's setup holds its header and tokens once; a report's program sources it", {
+  # (slow: it writes a study folder)
+  skip_on_cran()
+  # (the header is the study's copy of its series' standard page,
+  # tflspec#1078: a study made, with its folder and its copy -- a planner
+  # with no spec writes its programs from the sheets, which hold no look)
+  local_home()
+  # (the test series' header says {COMPANY} and {STATUS}, which the test
+  # home's standards give no value: the sample's, as study tokens)
+  p <- .standard_planner("ABC-1")
+  tk <- yaml::read_yaml(sample_tokens_file())$tokens
+  for (k in names(tk)) p <- set_study_token(p, k, tk[[k]])
+  st <- new_study("ABC-1", planner = p)
+  x <- add_output(st$planner, "T-14-1-1", type = "table")
+  expect_true(.uses_page_setup(x))
+  set <- paste(setup_code_of(x), collapse = "\n")
   expect_match(set, "rtfreporter.tokens", fixed = TRUE)
-  expect_match(set, "STUDY_ID = \"ABC-1\"", fixed = TRUE)
-  expect_match(set, "header_standard <- rtf_header(", fixed = TRUE)
+  expect_match(set, "ANALYSIS_TYPE = \"Final Analysis\"", fixed = TRUE)
+  expect_match(set, "header_standard_letter <- rtf_header(", fixed = TRUE)
   prog <- paste(program_code(x, "T-14-1-1"), collapse = "\n")
-  expect_match(prog, "source(\"programs/tfl/report_setup.R\")", fixed = TRUE)
-  expect_match(prog, "header = header_standard", fixed = TRUE)
+  expect_match(prog, "source(\"programs/study_setup.R\")", fixed = TRUE)
+  expect_match(prog, "header = header_standard_letter", fixed = TRUE)
   expect_match(prog, "OUTPUT_LABEL = \"Table 14.1.1\"", fixed = TRUE)
   expect_false(grepl("ABC-1", sub("^.*report_id <-", "", prog), fixed = TRUE))
-  # a study with no tokens of its own: its header in each program, and
-  # report_setup.R sourced all the same (the study setup, #268)
-  y <- add_output(new_planner(), "T-1", type = "table")
-  expect_false(.uses_report_setup(y))
-  expect_true(grepl("report_setup", paste(program_code(y, "T-1"), collapse = "\n"),
-                    fixed = TRUE))
 })
 
 test_that("a TOC gives a report its own tokens, not the title lines the header has", {
@@ -94,7 +109,11 @@ test_that("a TOC gives a report its own tokens, not the title lines the header h
 })
 
 test_that("a study whose header says no report tokens gets none from a TOC", {
-  x <- new_planner()
+  # (a study's header is its copy of its series' standard page, tflspec#1078
+  # -- the test series' says {OUTPUT_TITLE} --, or the study's rows of a
+  # view built in memory, .study_band(): such a header, saying none)
+  x <- set_sheet_rows(new_planner(), "header", NA, data.frame(
+    line = c("1", "2"), left = c("{COMPANY}", "Protocol: {STUDY_ID}")))
   sp <- tflspec::tfl_read_toc(hdr_toc_file(
     "T-1,Table,Table 1,Demographics,Safety Analysis Set"), map = hdr_toc_map)
   # its titles stay title lines, and no tokens rows are written

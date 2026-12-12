@@ -2,9 +2,30 @@
 # and locally with NOT_CRAN=true, not in CRAN's check)
 skip_on_cran()
 
+# tflspec's example workbooks, their reports' rows: the workbooks' study rows
+# of the look (cells, header, footer ...) are no study's -- the sheets hold
+# reports only, tflspec#1078, and a study's look is its copy of its series
+# --; the study rows kept are the tokens, the decimals, the code lists and
+# the report sheet's settings (.study_row_sheets).  The study's tokens: the
+# sample standard's COMPANY and STATUS, which the header of the test series'
+# standard page says (a token with no value stops the program)
 sample_planner <- function() {
   d <- system.file("extdata", "ard-spec", package = "tflspec")
-  read_planner(file.path(d, c("report.xlsx", "study.xlsx")))
+  p <- read_planner(file.path(d, c("report.xlsx", "study.xlsx")))
+  for (sh in intersect(c(table_sheets(), report_sheets()), names(p$sheets))) {
+    x <- p$sheets[[sh]]
+    if (!is.data.frame(x) || !nrow(x) || is.null(x$output_id)) next
+    st <- is.na(x$output_id) | !nzchar(x$output_id)
+    if (!any(st)) next
+    if (identical(sh, "report")) {
+      for (cn in setdiff(names(x), c("output_id", "note", .study_report_cols))) x[[cn]][st] <- NA
+    } else if (!sh %in% c(.study_row_sheets, "codelists")) {
+      x <- x[!st, , drop = FALSE]
+      rownames(x) <- NULL
+    }
+    p$sheets[[sh]] <- x
+  }
+  with_sample_tokens(p)
 }
 
 # a fresh home and study root for one test
@@ -50,15 +71,15 @@ test_that("a home in the temporary folder is not remembered for later sessions",
 
 test_that("a new study has its layout and is registered", {
   home <- local_home()
-  s <- create_study("ABC-101", title = "A phase 2 study", phase = "2")
+  s <- new_study("ABC-101", title = "A phase 2 study", phase = "2")
   for (d in study_layout()) expect_true(dir.exists(file.path(s$path, d)))
   expect_true(file.exists(file.path(s$path, "study.yml")))
   expect_true(file.exists(file.path(s$path, "ABC-101.Rproj")))
   expect_true(file.exists(file.path(s$path, "spec", "toc.yml")))
   expect_true(file.exists(file.path(home, "state", "ABC-101",
                                     "state.json")))
-  expect_error(create_study("ABC-101"), "already registered")
-  expect_error(create_study("bad id"), "study id")
+  expect_error(create_study("ABC-101", series = test_series), "already registered")
+  expect_error(create_study("bad id", series = test_series), "study id")
 
   l <- list_studies()
   expect_equal(l$study_id, "ABC-101")
@@ -69,7 +90,7 @@ test_that("a new study has its layout and is registered", {
 
 test_that("a study whose workbooks are gone opens as it was last saved", {
   local_home()
-  s <- create_study("S1", planner = sample_planner())
+  s <- new_study("S1", planner = sample_planner())
   s$planner <- set_step_code(s$planner, "DM", "data", "data <- normalize_ard(my_ard)\n# 2")
   s$planner$outputs$description[2] <- "有害事象"
   s$planner$setup <- "library(cards)"
@@ -92,7 +113,7 @@ test_that("a study whose workbooks are gone opens as it was last saved", {
 
 test_that("each save that changes the study keeps the previous state", {
   home <- local_home()
-  s <- create_study("S1", planner = sample_planner())
+  s <- new_study("S1", planner = sample_planner())
   hist <- file.path(home, "state", "S1", "history")
   expect_length(list.files(hist), 0)
   s <- save_study(s)
@@ -104,7 +125,7 @@ test_that("each save that changes the study keeps the previous state", {
 
 test_that("an existing folder is registered from its workbooks", {
   local_home()
-  s <- create_study("S1", planner = sample_planner())
+  s <- new_study("S1", planner = sample_planner())
   unregister_study("S1")
   expect_equal(nrow(list_studies()), 0)
   expect_true(dir.exists(s$path))
@@ -125,12 +146,12 @@ test_that("an existing folder is registered from its workbooks", {
 
 test_that("a study's files export, and import into another study", {
   local_home()
-  s <- create_study("S1", planner = sample_planner())
+  s <- new_study("S1", planner = sample_planner())
   d <- withr_tempdir()
   export_spec_files("S1", d)
   expect_true(file.exists(file.path(d, "spec", "toc.yml")))
   expect_true(file.exists(file.path(d, .flat_xlsx)))
-  e <- create_study("S2")
+  e <- new_study("S2")
   e <- import_spec_files("S2", d)
   # (the study's own ID and fields kept, the definition's settings taken)
   expect_identical(e$meta$study_id, "S2")
@@ -141,11 +162,11 @@ test_that("a study's files export, and import into another study", {
 
 test_that("saving writes the programs from the definition, an edited one too", {
   local_home()
-  s <- create_study("S1", planner = sample_planner())
+  s <- new_study("S1", planner = sample_planner())
   # the YAML spec's files, the programs, batch.R, the two autoexec programs,
-  # fig_setup.R, report_setup.R, study_setup.R, study_helpers.R, and the
-  # company's and the user's setup files (company_setup.R, study_user.R)
-  expect_equal(sum(s$files$status == "written"), length(.spec_files_yaml(s$path)) + 5 + 9)
+  # fig_setup.R, study_setup.R, study_helpers.R, and the company's and the
+  # user's setup files (company_setup.R, study_user.R)
+  expect_equal(sum(s$files$status == "written"), length(.spec_files_yaml(s$path)) + 5 + 8)
   s0 <- save_study(s)
   expect_true(all(s0$files$status == "unchanged"))
   f <- file.path(s$path, "programs", "tfl", "DM.R")
@@ -208,7 +229,7 @@ test_that("a study runs end to end and reports what it produced", {
     "  .total_n = TRUE)",
     "data <- normalize_ard(ard)", sep = "\n"))
   p <- add_output(p, "L1", type = "listing")
-  s <- create_study("S2", planner = p)
+  s <- new_study("S2", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   expect_equal(study_files(s, "data")$file, "adsl.rds")
   expect_equal(nrow(read_data_head(study_files(s)$path, n = 5)), 5)
@@ -291,14 +312,21 @@ test_that("a study folder registered again keeps its designed figures", {
   local_home()
   p <- add_output(new_planner(), "F-1", type = "figure")
   p <- set_fig_design(p, "F-1", tflspec::tfl_fig_template("km_simple", data = "ADTTE", group = "TRT01P"))
-  s <- create_study("FD", planner = p)
+  s <- new_study("FD", planner = p)
   expect_true(file.exists(file.path(s$path, "spec/outputs/F-1.yml")))
   unregister_study("FD")
   s2 <- register_study(s$path)
   expect_identical(fig_design(s2$planner, "F-1")$template, "km_simple")
-  # saved again: the design stays in its report's file
+  # saved again: the design stays in its report's file.  Read back from it,
+  # the report names its kind's styles (standard_letter, standard_figure_style); the
+  # layers carry the drawing, so the preset's name is not kept until
+  # tflspec#1074 saves `template: {name: tflspec_v1/km_simple, ...}`; the
+  # drawing itself does not change
+  before <- fig_design(s2$planner, "F-1")$layers
   save_study(s2)
-  expect_identical(fig_design(.planner_from_yaml(s$path), "F-1")$template, "km_simple")
+  back <- fig_design(.planner_from_yaml(s$path), "F-1")
+  expect_null(back$template)
+  expect_identical(back$layers, before)
 })
 
 test_that("unregistering and registering again gives the study back as it was", {
@@ -309,7 +337,7 @@ test_that("unregistering and registering again gives the study back as it was", 
     st$tflplanner <- NULL
     .json(st)
   }
-  s <- suppressMessages(create_study("UR-1", title = "Kept"))
+  s <- suppressMessages(new_study("UR-1", title = "Kept"))
   s$planner <- add_output(s$planner, "T-1", type = "table")
   s$planner <- set_sheet_rows(s$planner, "titles", "T-1",
                               data.frame(line = "1", center = "My title"))
@@ -340,7 +368,7 @@ test_that("unregistering and registering again gives the study back as it was", 
 
 test_that("a study whose spec/ changed after unregistering comes back from spec/", {
   home <- local_home()
-  s <- suppressMessages(create_study("UR-2"))
+  s <- suppressMessages(new_study("UR-2"))
   s$planner <- add_output(s$planner, "T-1", type = "table", description = "kept")
   s <- suppressMessages(save_study(s, home = home))
   unregister_study("UR-2")
@@ -390,7 +418,7 @@ test_that("the home is never inside the study folders, nor inside a study", {
 
 test_that("a study's state at the old place is moved to <home>/state, never deleted", {
   home <- local_home()
-  s <- create_study("S1", planner = sample_planner())
+  s <- new_study("S1", planner = sample_planner())
   # as before 0.0.2.9200: <home>/studies/<ID>
   old <- file.path(home, "studies", "S1")
   dir.create(dirname(old), showWarnings = FALSE)
@@ -446,14 +474,14 @@ test_that("a new study's place: never one the home is in; a drive's root joined 
   expect_identical(.study_path("", "S-1", home = home), file.path(studies_root(home), "S-1"))
   # the home inside the place: refused, nothing made
   up <- dirname(home)
-  expect_error(create_study("S-2", root = up), "the home .+ is inside it")
+  expect_error(create_study("S-2", series = test_series, root = up), "the home .+ is inside it")
   expect_false(dir.exists(file.path(up, "S-2")))
   expect_error(create_sample_study(root = up, run = FALSE, study_id = "SAMPLE-09"),
                "the home .+ is inside it")
   expect_false(dir.exists(file.path(up, "SAMPLE-09")))
   # inside a study's folder: refused
-  s <- create_study("S-3")
-  expect_error(create_study("S-4", root = s$path), "inside the study folder")
+  s <- new_study("S-3")
+  expect_error(create_study("S-4", series = test_series, root = s$path), "inside the study folder")
   # a study folder the home is in: not registered
   fake <- dirname(home)
   writeLines("study_id: FAKE", file.path(fake, "study.yml"))
@@ -477,7 +505,7 @@ test_that("a folder that cannot be made says which and why; the app says it in i
 
 test_that("the new-study dialog says a place the home is in, under the field", {
   local_home()
-  create_study("S1")
+  new_study("S1")
   shiny::testServer(server_for("S1"), {
     session$setInputs(new_study = 1)
     session$setInputs(ns_id = "NEW-1", ns_root = dirname(tflplanner_home()))
@@ -563,7 +591,7 @@ test_that("the study's fields written into study.yml keep its tags, comments and
 test_that("the review depth written into study.yml's ai: review keeps the rest of the file", {
   d <- tags_study_dir()
   f <- file.path(d, "study.yml")
-  .ai_review_write(d, list(figure = "3", table = "none", listing = "1"))
+  .aitab_review_write(d, list(figure = "3", table = "none", listing = "1"))
   out <- readLines(f)
   expect_identical(tags_outside(out, "ai"), tags_outside(tags_study_yml, "ai"))
   expect_true(all(c("  language: Japanese", "  # the depth, by kind") %in% out))
@@ -610,4 +638,17 @@ test_that("another study's study.yml taken in keeps its tags and comments, the s
   expect_identical(readLines(to), c(
     "study_id: S1", "title: Mine", "setup: !r y <- 2", "# their comment", "keys:",
     "  population: !study ITTFL", "created: '2026-01-01 10:00:00'"))
+})
+
+test_that("a draft keeps the series card's unsaved values (series_edits)", {
+  home <- local_home()
+  s <- suppressMessages(create_study("DR-SE", series = test_series))
+  s <- suppressMessages(save_study(s, home = home))
+  d <- s
+  d$planner$series_edits <- list(tflspec_v1 = list(any_row_label = "Any TEAE", sd_missing = "true"))
+  .write_draft(d, home)
+  expect_identical(.read_draft("DR-SE", home)$planner$series_edits, d$planner$series_edits)
+  # (none: the planner read back has none either)
+  .write_draft(s, home)
+  expect_null(.read_draft("DR-SE", home)$planner$series_edits)
 })

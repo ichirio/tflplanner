@@ -27,7 +27,7 @@ dr_study <- function(id = "DR", files = character(), ard = FALSE) {
                                  variables = "AGE")
     for (sh in names(p$ard)) p$ard[[sh]] <- .normalize_ard_sheet(p$ard[[sh]], sh)
   }
-  s <- create_study(id, planner = p)
+  s <- new_study(id, planner = p)
   for (f in files) {
     dir.create(dirname(file.path(s$path, f)), recursive = TRUE, showWarnings = FALSE)
     saveRDS(data.frame(USUBJID = c("1", "2", "3"), AGE = c(50, 61, 47)), file.path(s$path, f))

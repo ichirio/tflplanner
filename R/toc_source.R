@@ -300,7 +300,7 @@ toc_rows <- function(source, sheet, header_row, map) {
   d <- data.frame(.source = rep(source$name, nrow(body)),
                   .sheet = rep(sheet, nrow(body)), .row = rown,
                   stringsAsFactors = FALSE)
-  for (it in setdiff(c(.toc_items, .toc_extra_items), c("title", "footnote"))) {
+  for (it in setdiff(c(tflspec::.toc_fields, .toc_extra_items), c("title", "footnote"))) {
     p <- pos(it)
     d[[it]] <- if (length(p) && !is.na(p)) body[, p] else NA_character_
   }
@@ -313,7 +313,7 @@ toc_rows <- function(source, sheet, header_row, map) {
 }
 
 .toc_no_rows <- function() {
-  cols <- setdiff(c(.toc_items, .toc_extra_items), c("title", "footnote"))
+  cols <- setdiff(c(tflspec::.toc_fields, .toc_extra_items), c("title", "footnote"))
   d <- data.frame(.source = character(), .sheet = character(), .row = integer(),
                   stringsAsFactors = FALSE)
   for (cn in cols) d[[cn]] <- character()

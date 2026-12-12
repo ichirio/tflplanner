@@ -18,7 +18,10 @@ By participating in this project you agree to abide by its
    `merge-after:` lines are the maintainers' own workflow; a maintainer adds
    any label that is needed.  The steps for updating the fork and rebasing a
    topic branch are in *Git work for a contributor* in `AGENTS.md`.
-4. Address review feedback; once CI is green and a maintainer approves,
+4. The package has three areas with owners (`.github/CODEOWNERS`, rules in
+   *Areas* in `AGENTS.md`); a change in an area waits for its owner's
+   approval.
+5. Address review feedback; once CI is green and a maintainer approves,
    it is merged.
 
 ## Before you open a pull request

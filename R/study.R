@@ -16,10 +16,10 @@
 #                          programs read them; ard_spec.xlsx only if exported)
 #     programs/            study_setup.R (what every program runs first),
 #                          batch.R, autoexec_all.R (official runs)
-#     programs/ard/        one ARD program per output, ard_setup.R,
-#                          autoexec_ard.R
+#     programs/ard/        one ARD program per output, autoexec_ard.R
 #     programs/tfl/        one program per report, autoexec_report.R
-#     output/ard/          the study's working ARD (ard.rds): what previews
+#     output/ard/report/   the study's working ARD, a file a report
+#                          (<id>.rds, its record <id>.csv): what previews
 #                          and hand runs of a program leave, for the design
 #                          aids to read; not an official result
 #     input/ard/           ARDs made elsewhere and taken in (import_ard()),
@@ -51,12 +51,21 @@ study_layout <- function() {
   tflspec::tfl_study_layout()
 }
 
-.study_file <- "study.yml"
+# The study SPEC's file name (study.yml): tflspec's table of the study's
+# files (tflspec::.study_files())
+.study_file <- function() tflspec::.study_file("study")
 .table_file <- "table_spec.xlsx"
 .report_file <- "report_spec.xlsx"
 
-.study_fields <- c("study_id", "title", "short_title", "compound", "phase",
-                   "description")
+# The study's fields a person writes (study.yml's text fields: study_id,
+# title ...), from tflspec's one list of study.yml's fields
+# (tfl_study_fields(), inst/spec/study_fields.yml): no field named here.
+# A function, so the installed tflspec says them, not the one tflplanner
+# was built with.
+.study_fields <- function() {
+  f <- tflspec::tfl_study_fields()
+  f$key[f$type == "text"]
+}
 
 .check_study_id <- function(id) {
   if (!is.character(id) || length(id) != 1L || is.na(id) ||
@@ -171,7 +180,7 @@ study_layout <- function() {
   meta$updated <- format(Sys.time(), "%Y-%m-%d %H:%M:%S")
   meta$tflplanner <- as.character(utils::packageVersion("tflplanner"))
   meta <- lapply(meta, function(v) if (length(v) == 1L && is.na(v)) "" else v)
-  f <- file.path(path, .study_file)
+  f <- file.path(path, .study_file())
   # study.yml holds the YAML spec's study part too (its settings, keys,
   # setup code as !r, tagged values, comments): the fields' lines set, every
   # other line as it is
@@ -182,7 +191,7 @@ study_layout <- function() {
 }
 
 .read_meta <- function(path) {
-  f <- file.path(path, .study_file)
+  f <- file.path(path, .study_file())
   if (!file.exists(f)) stop("Not a study folder (no study.yml): ", path,
                             call. = FALSE)
   .meta_fields(yaml::read_yaml(f))
@@ -191,7 +200,7 @@ study_layout <- function() {
 # `m` with each study field one string, NA when not given (or empty): as
 # study.yml is read back
 .meta_fields <- function(m) {
-  for (k in .study_fields) {
+  for (k in .study_fields()) {
     v <- as.character(m[[k]] %||% NA_character_)
     m[[k]] <- if (length(v) != 1L || is.na(v) || !nzchar(v)) NA_character_ else
       v
@@ -218,7 +227,9 @@ study_layout <- function() {
 #' deliverables.
 #'
 #' * `create_study()` makes the study folder -- layout, `study.yml`, an
-#'   RStudio project -- and saves the study, which registers it.
+#'   RStudio project, its copy of the template series it starts from
+#'   (`spec/series/<series>/`, [tfl_copy_templates()]) -- and saves the
+#'   study, which registers it.
 #' * `open_study()` returns a study as it was last saved, its definition
 #'   files compared with what tflplanner last wrote or read: one changed
 #'   outside tflplanner (edited in Excel, copied in) is read and taken in
@@ -236,6 +247,13 @@ study_layout <- function() {
 #' * `list_studies()` lists the registered studies.
 #'
 #' @param study_id The study's id, which is also its folder name.
+#' @param series The template series the study starts from, one of
+#'   [tflspec::tfl_series_list()]'s names (such as `"tflspec_v1"`): the
+#'   whole series is copied into the study, which reads its reports'
+#'   templates and styles from that copy only.  There is no default: a
+#'   study's series is chosen when it is made.  With `planner` from a study
+#'   that has its own copy, that copy is taken as it is (its `copied.yml`
+#'   too), and `series` is one of its series.
 #' @param title,short_title,compound,phase,description What the study is
 #'   (`short_title`: the title for a header or footer, `{STUDY_SHORT_TITLE}`).
 #' @param planner An `tflplanner` to start from (e.g. an earlier study's
@@ -257,17 +275,21 @@ study_layout <- function() {
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
 #' # (a few seconds: it writes the study's spec workbooks)
-#' s <- create_study("ABC-101", title = "A phase 2 study")
+#' s <- create_study("ABC-101", series = "tflspec_v1", title = "A phase 2 study")
 #' list_studies()
 #' s <- open_study("ABC-101")
 #' }
 #' options(old)
 #' @export
-create_study <- function(study_id, title = NA, compound = NA, phase = NA,
+create_study <- function(study_id, series, title = NA, compound = NA, phase = NA,
                          description = NA, short_title = NA, planner = NULL,
                          root = studies_root(home),
                          home = tflplanner_home()) {
   study_id <- .check_study_id(study_id)
+  # (the series first: a study is made with its copy of one, canon 11-24;
+  # a planner's study with a copy of its own gives that copy)
+  src_series <- .study_series_copy_of(planner)
+  series <- .check_series(series, src_series$series)
   if (!is.null(.read_state(study_id, home))) {
     stop("Study '", study_id, "' is already registered.", call. = FALSE)
   }
@@ -287,11 +309,16 @@ create_study <- function(study_id, title = NA, compound = NA, phase = NA,
   # analysis sets, data catalog, code lists and review depth all theirs.
   std <- company_standards(home)
   p <- .study_spec_keys(planner %||% .standard_planner(study_id, std))
-  # a study made from the company standards takes their code lists too
-  # (defaults.yml `codelists:`); one made from a planner has that one's
+  # (the series the study is made with: the bridges before the folder is
+  # written copy it, .planner_series())
+  p$series <- series
+  # a study made from the company standards takes their tokens; its code
+  # lists are its copy of the series' (series.yml `codelists:`, which
+  # tflspec reads under the study's own): none written into defaults.yml
+  # (10-1-7, tflspec 5-3-12).  One made from a planner has that one's
   if (is.null(planner)) {
-    p <- .std_codelists_into_spec(p, c(.meta_fields(meta)[.study_fields],
-                                       created = meta$created), std = std)
+    p <- .std_tokens_into_spec(p, c(.meta_fields(meta)[.study_fields()],
+                                    created = meta$created), std = std)
   }
   .make_dir(path)
   for (d in study_layout()) {
@@ -301,19 +328,101 @@ create_study <- function(study_id, title = NA, compound = NA, phase = NA,
   # study.yml without it; the save writes the file again as tflspec does)
   .write_meta(c(meta, list(spec_version = .tflspec_spec_version())), path)
   writeLines(.rproj, file.path(path, paste0(study_id, ".Rproj")))
-  s <- .new_study(path, .read_meta(path)[.study_fields], p)
+  .study_series_copy(path, series, src_series$dir)
+  s <- .new_study(path, .read_meta(path)[.study_fields()], p)
   s <- save_study(s, home = home)
   # the company's review depth of the AI agent into study.yml (the study's
   # own from now on), and the state told of the file as it is now
-  if (file.exists(file.path(path, .study_file))) {
-    .ai_review_write(path, .ai_review_company(std))
-    rel <- .study_file
+  if (file.exists(file.path(path, .study_file()))) {
+    .aitab_review_write(path, .ai_review_company(std))
+    rel <- .study_file()
     if (!is.null(s$planner$spec$text[[rel]])) {
       s$planner$spec$text[[rel]] <- readLines(file.path(path, rel), encoding = "UTF-8", warn = FALSE)
     }
     .write_state(s, home)
   }
   invisible(s)
+}
+
+# The series a study is made with: one name of tflspec::tfl_series_list()
+# (canon 11-24, chosen when the study is made; 11-16, no default).  `of`:
+# the series of the study copied from (its own copy), when it has one: the
+# name is one of those.
+.check_series <- function(series, of = character()) {
+  if (missing(series) || !is.character(series) || length(series) != 1L || is.na(series) ||
+      !nzchar(trimws(series))) {
+    stop("`series` is the template series the study starts from: one name of ",
+         "tflspec::tfl_series_list() (such as \"tflspec_v1\"). A study's series is chosen ",
+         "when it is made.", call. = FALSE)
+  }
+  series <- trimws(series)
+  if (length(of)) {
+    if (!series %in% of) {
+      stop("The study copied from has its own copy of the series ", paste(of, collapse = ", "),
+           ": `series` is one of them, not ", series, ".", call. = FALSE)
+    }
+    return(series)
+  }
+  have <- .series_names()
+  if (!series %in% have) {
+    stop("No template series ", series, " (tflspec::tfl_series_list(): ",
+         if (length(have)) paste(have, collapse = ", ") else "none", ").", call. = FALSE)
+  }
+  series
+}
+
+# The series a new study starts from, as a select: tflspec's series, the
+# first chosen (a study is made with one: there is no "none")
+.series_select_input <- function(id, t = identity, width = NULL) {
+  nm <- .series_names()
+  shiny::selectInput(id, with_tip(t("Template series"), t("The template series the study starts from: it is copied into the study (spec/series/), and its reports' templates and styles are that copy.")),
+                     choices = stats::setNames(nm, nm), selected = if (length(nm)) nm[[1L]],
+                     width = width)
+}
+
+# The names of tflspec's template series (tflspec::tfl_series_list()), the
+# first found of a name kept; none for a tflspec with no series
+.series_names <- function() {
+  f <- .tpl_series_lister()
+  s <- if (is.function(f)) tryCatch(f(), error = function(e) NULL)
+  if (!is.data.frame(s) || !nrow(s) || !"name" %in% names(s)) return(character())
+  unique(as.character(s$name))
+}
+
+# The study folder of a planner's study and the series it holds its own
+# copy of (spec/series/<series>/series.yml): list(dir, series); none for no
+# planner or a study with no copy (nor for a planner with no study folder,
+# whose spec's folder is the bridge's copy, .spec_view_dir())
+.study_series_copy_of <- function(planner) {
+  dir <- planner$spec$study$dir
+  if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !dir.exists(dir) ||
+      .spec_is_view_dir(dir)) {
+    return(list(dir = NULL, series = character()))
+  }
+  root <- .series_copy_root(dir)
+  s <- if (dir.exists(root)) basename(list.dirs(root, recursive = FALSE)) else character()
+  s <- s[file.exists(tflspec::.series_spec_file(file.path(root, s)))]
+  list(dir = if (length(s)) dir, series = s)
+}
+
+# A new study's copy of its series: the study copied from's copy as it is
+# (`from`: its folder; every series in it, its copied.yml too, so the
+# copies' status and differences still look at their sources), else the
+# whole series copied from tflspec (tfl_copy_templates())
+.study_series_copy <- function(path, series, from = NULL) {
+  if (!is.null(from)) {
+    to <- file.path(path, study_layout()[["spec"]])
+    dir.create(to, recursive = TRUE, showWarnings = FALSE)
+    if (!isTRUE(file.copy(.series_copy_root(from), to, recursive = TRUE, copy.date = TRUE))) {
+      stop("Could not copy the study's copy of the series (", .series_copy_root(from), ").",
+           call. = FALSE)
+    }
+    # (a copy whose series.yml names its package: R/ with it, from the
+    # series' source, when the study copied from has none)
+    .copy_r_fill(path)
+    return(invisible(NULL))
+  }
+  invisible(tfl_copy_templates(path, series = series))
 }
 
 # The form of the SPEC the installed tflspec reads and writes (study.yml's
@@ -329,7 +438,7 @@ create_study <- function(study_id, title = NA, compound = NA, phase = NA,
 }
 
 .study_from_state <- function(st) {
-  meta <- lapply(stats::setNames(.study_fields, .study_fields), function(k)
+  meta <- lapply(stats::setNames(.study_fields(), .study_fields()), function(k)
     as.character(st$meta[[k]] %||% NA_character_))
   .new_study(st$path, meta, .planner_from_state(st))
 }
@@ -338,7 +447,7 @@ create_study <- function(study_id, title = NA, compound = NA, phase = NA,
 #' @export
 open_study <- function(study, home = tflplanner_home()) {
   is_dir <- dir.exists(study) &&
-    file.exists(file.path(study, .study_file))
+    file.exists(file.path(study, .study_file()))
   id <- if (is_dir) .read_meta(study)$study_id else study
   st <- .read_state(id, home)
   if (is.null(st)) {
@@ -390,6 +499,13 @@ open_study <- function(study, home = tflplanner_home()) {
             "they are fixed (reload_from_spec()) or written back (write_spec()):\n",
             paste0("  ", sp$problems$file, ": ", sp$problems$message,
                    collapse = "\n"))
+  }
+  if (!identical(sp$status, "invalid") && isTRUE(sp$keys)) {
+    kp <- sp$problems[sp$problems$severity %in% "warning", , drop = FALSE]
+    message("Some keys of the definition files are not keys the SPEC takes; the ",
+            "study is open without them. Change the files as each line says ",
+            "(then reload_from_spec()):\n",
+            paste0("  ", kp$file, ": ", kp$message, collapse = "\n"))
   }
   invisible(s)
 }

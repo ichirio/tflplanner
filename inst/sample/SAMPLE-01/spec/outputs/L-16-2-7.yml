@@ -1,8 +1,8 @@
 id: L-16-2-7
 kind: listing
 label: Listing of severe treatment-emergent adverse events
-extends:
-  - defaults
+template:
+  name: tflspec_v1/standard_letter
 data:
   source: dataset
   dataset: ADAE
@@ -63,10 +63,10 @@ content:
       type: multiline
   - plan_paginate_rows:
       max_rows: 22
+tokens:
+  OUTPUT_TITLE: Severe Treatment-Emergent Adverse Events
+  OUTPUT_POPULATION: Safety Analysis Set
 page:
-  tokens:
-    OUTPUT_TITLE: Severe Treatment-Emergent Adverse Events
-    OUTPUT_POPULATION: Safety Analysis Set
   rtf_page:
     orientation: landscape
 

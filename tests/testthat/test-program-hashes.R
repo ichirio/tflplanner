@@ -175,3 +175,33 @@ test_that("an object's md5 works on R before 4.5 and leaves no file", {
   expect_false(identical(.code_hash_md5(list("report", "t2", 1:3)), h))
   expect_identical(list.files(tempdir()), before)
 })
+
+test_that("an edit of the study's series copy writes the reports' programs again (review 2026-12-06, 1)", {
+  skip_on_cran()
+  local_home()
+  s <- hashes_new_copy()
+  .use_study(s$path)
+  hashes_fresh()
+  hashes_title_save(s$meta$study_id)
+  # the study's look: the copy's standard_table_style (its plan_cells' text for NA)
+  f <- file.path(s$path, "spec", "series", "tflspec_v1", "templates", "standard_table_style.yml")
+  txt <- readLines(f, encoding = "UTF-8", warn = FALSE)
+  expect_true(any(grepl("^      na: '-'$", txt)))
+  writeLines(sub("^      na: '-'$", "      na: 'n/a'", txt), f, useBytes = TRUE)
+  # the same session (its programs cached by their key), and a new one (the
+  # record on disk): either way the tables' programs are written again
+  for (fresh in c(FALSE, TRUE)) {
+    if (fresh) {
+      writeLines(txt, f, useBytes = TRUE)
+      hashes_title_save(s$meta$study_id)
+      writeLines(sub("^      na: '-'$", "      na: 'n/a'", txt), f, useBytes = TRUE)
+      hashes_fresh()
+    }
+    out <- hashes_title_save(s$meta$study_id)
+    progs <- list.files(file.path(s$path, study_layout()[["programs_tfl"]]), "[.]R$", full.names = TRUE)
+    has <- vapply(progs, function(p) any(grepl("n/a", readLines(p, warn = FALSE), fixed = TRUE)), NA)
+    expect_true(any(has), info = paste("fresh:", fresh))
+    expect_true(any(out$files$status %in% c("written", "rewritten") &
+                      grepl("programs/tfl/.*[.]R$", out$files$file)), info = paste("fresh:", fresh))
+  }
+})

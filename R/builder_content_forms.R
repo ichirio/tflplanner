@@ -136,28 +136,6 @@
 
 # ---- plan_digits(), plan_levels(), plan_filter() -----------------------------------
 
-# plan_digits(rounding = ): the study's rounding (one for every report: the
-# study sheet's), a choice of the schema's
-.rounding_field <- function(cid, value = NULL, lang = "en") {
-  ty <- .schema_of("plan_digits")$args$rounding$type %||% "enum[sas|r|iec60559]"
-  v <- if (length(value) == 1L && !is.na(value) && nzchar(value)) value
-  shiny::tagList(
-    arg_field(cid, "rounding", ty, label = .arg_meaning("plan_digits", "rounding"), value = v,
-              from = if (!is.null(v)) "defaults" else "own",
-              help = tr(paste("How a 5 is rounded: sas half away from zero, r half to even,",
-                              "iec60559 as the machine stores the number. The study's: every",
-                              "report's (the Study tab's Rounding); blank there: options(rtfreporter.rounding)."),
-                        lang),
-              lang = lang),
-    # (a change here is the study's: every report's -- a mark, its words
-    # in its title)
-    shiny::span(class = "rp-badge rp-badge-defaults rp-every-report",
-                title = tr("Applies to every report (the study's defaults.yml)", lang),
-                tr("Applies to every report", lang)),
-    shiny::div(class = "small text-muted rp-every-report-note",
-               tr("Applies to every report (the study's defaults.yml)", lang)))
-}
-
 # Each variable's empty values hidden (plan_levels(.drop_empty = ):
 # variables$empty_levels "hide"): a named logical, by variable
 .empty_levels_of <- function(vr) {

@@ -45,6 +45,7 @@
   border: 1px solid #e5e7eb; white-space: nowrap; vertical-align: middle; }
 .rp-badge-own { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
 .rp-badge-absent { background: none; border-style: dashed; color: #6b7280; }
+.rp-badge-when { background: none; border: 1px dotted #9ca3af; color: #6b7280; }
 .rp-card.rp-card-absent { border-style: dashed; }
 .rp-card.rp-card-absent > .rp-card-head .rp-card-title { color: #6b7280; }
 .rp-badge-standards { background: #eef6ff; border-color: #cfe2ff; color: #1d4ed8; }
@@ -343,7 +344,8 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
     Shiny.addCustomMessageHandler('rp-card-mark', function(x) {
       var head = $('#' + x.card + ' > .rp-card-head');
       if (!head.length) return;
-      var old = head.children('.rp-badge, .rp-revert');
+      // (a card's when: badge stays: its condition is not the mark's)
+      var old = head.children('.rp-badge:not(.rp-badge-when), .rp-revert');
       Shiny.unbindAll(old.get(0) ? old.parent().get(0) : head.get(0));
       old.remove();
       var at = head.children('.rp-card-req');

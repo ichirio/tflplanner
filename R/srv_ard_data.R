@@ -37,7 +37,7 @@
   }
   adata_pop_ds <- function() {
     ds <- unique(stats::na.omit(rv$p$ard$populations$dataset))
-    if (length(ds)) ds else "ADSL"
+    if (length(ds)) ds else tflspec::.subject_data()
   }
   # the rows kept: the condition builder (a condition rows cannot hold
   # stays as R, as written)
@@ -174,7 +174,7 @@
     rp_data <- {
       rp <- report_population(p, ard_target() %||% "")
       pds <- p$ard$populations$dataset[match(rp, p$ard$populations$population_id)]
-      if (is.na(rp)) NA else .adata_same_as(ad, if (is.na(pds)) "ADSL" else pds, rp, NA, NA)
+      if (is.na(rp)) NA else .adata_same_as(ad, if (is.na(pds)) tflspec::.subject_data() else pds, rp, NA, NA)
     }
     subj_now <- if (!.is_blank(r$subjects_in)) r$subjects_in else
       if (!is.na(rp_data) && rp_data %in% cands) rp_data else if (length(cands)) cands[1L] else ""
@@ -1380,7 +1380,11 @@
     tryCatch(switch(scope,
       report = ard_program_code(a, id, dir = rv$study$path,
                                 codelists = .study_codelists(rv$p)),
-      setup = ard_setup_code(a),
+      setup = {
+        # (the study's setup, whose ARD section every ARD program uses)
+        i <- .study_setup_inputs(rv$p)
+        study_setup_code(rv$study$meta, study = i$study, ard = i$ard, setup = i$setup)
+      },
       autoexec = ard_autoexec_code(a)),
       error = function(e) msg(paste(
         if (length(.old_format(rv$p))) paste0(t(.old_format_line), "\n\n"),
@@ -1392,18 +1396,17 @@
     if (!is.null(attr(code, "msg"))) return(NULL)
     rv$status_ver
     lay <- study_layout()
-    name <- switch(input$ard_scope %||% "report",
-                   report = .ard_prog_name(ard_target()),
-                   setup = .ard_setup_file, autoexec = .ard_autoexec_file)
-    f <- file.path(rv$study$path, lay[["programs_ard"]], name)
+    rel <- switch(input$ard_scope %||% "report",
+                  report = file.path(lay[["programs_ard"]], .ard_prog_name(ard_target())),
+                  setup = .study_setup_path(),
+                  autoexec = file.path(lay[["programs_ard"]], .ard_autoexec_file))
+    f <- file.path(rv$study$path, rel)
     st <- .ard_program_state(code, f)
     shiny::p(class = "small text-muted mb-1",
-             shiny::code(file.path(lay[["programs_ard"]], name)), " ",
-             t(switch(st,
+             shiny::code(rel), " ",
+             t(.program_state_text(st,
                missing = "No file yet. Saving writes it.",
-               current = "The saved program is the one below.",
-               generated = "The definition has changed: saving rewrites the program as below.",
-               edited = "The saved program was edited by hand. Saving writes it again from the definition (the edited one is kept in programs/.edited/).")))
+               generated = "The definition has changed: saving rewrites the program as below.")))
   })
   shiny::observeEvent(input$ard_preview, {
     if (is.null(ard_target())) return(notify(t("Choose a report"), "warning"))
@@ -1491,13 +1494,6 @@
       step_mark("\u25cb", sprintf(t("No data step yet: start the figure in step %s"), .step_no("content")), "text-muted")
   })
   output$step_mark_page <- shiny::renderUI(NULL)
-  output$step_mark_codelist <- shiny::renderUI({
-    id <- current()
-    if (is.null(id) || !has_study()) return(NULL)
-    n <- nrow(sheet_rows(rv$p, "codelists", id) %||% data.frame())
-    if (n) step_mark("\u25cf", sprintf(t("This report's own code list: %d rows"), n), "text-success") else
-      step_mark("\u25cb", t("Optional"), "text-muted")
-  })
   output$step_mark_ard <- shiny::renderUI({
     id <- current()
     if (is.null(id) || !has_study()) return(NULL)
@@ -1537,14 +1533,14 @@
                              c("#15803d", "#b45309", "#6b7280", "#b91c1c")))
   }
   output$ard_state <- DT::renderDT(ard_state_view())
-  # the study ARD's errors and warnings, read again when the file changes
+  # the reports' ARDs' errors and warnings, read again when a file changes
   ard_conds <- shiny::reactive({
     rv$status_ver
     ard_state_ver()
     shiny::req(has_study())
     s <- current_study()
-    f <- .study_ard_file(s)
-    k <- paste(f, if (file.exists(f)) file.mtime(f))
+    f <- .report_ard_files(s)
+    k <- paste(f, file.mtime(f), collapse = "|")
     if (!identical(ard_cols[["conds_key"]], k)) {
       ard_cols[["conds"]] <- study_ard_conditions(s)
       ard_cols[["conds_key"]] <- k

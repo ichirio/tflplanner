@@ -36,7 +36,7 @@ test_that("1-1 part 4: a click opens a column's code list in place, one at a tim
                                         value = c("F", "M", "WHITE"),
                                         label = c("Female", "Male", "White"),
                                         order = c("1", "2", "1")))
-  s <- create_study("CI", planner = p)
+  s <- new_study("CI", planner = p)
   dir.create(file.path(s$path, "data", "adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(data.frame(USUBJID = c("1", "2"), SEX = c("F", "M"), RACE = "WHITE",
                      AGEGR1 = c("<65", ">=65"), SAFFL = "Y"),
@@ -83,9 +83,9 @@ test_that("1-1 part 4: a click opens a column's code list in place, one at a tim
     expect_match(output$adata_cl_detail$html, "Code list of AGEGR1", fixed = TRUE)
     d <- sheet_rows(rv$p, "codelists", "T1")
     expect_identical(d$value[d$variable == "AGEGR1"], c("<65", ">=65"))
-    # the dialog of every code list and the copy dialog stay
+    # the dialog of every code list stays; no copy (company -> study -> report)
     expect_match(output$adata_cl$html, "cl21_open", fixed = TRUE)
-    expect_match(output$adata_cl$html, "cl21_copy", fixed = TRUE)
+    expect_false(grepl("cl21_copy", output$adata_cl$html, fixed = TRUE))
     # another report: nothing open
     session$setInputs(target = NULL)
     session$setInputs(target = "T1")
@@ -97,7 +97,7 @@ test_that("the table builder's rows as the code list of variable: labels and ord
   skip_on_cran()
   local_home()
   p <- add_output(new_planner(), "T-DM", type = "table")
-  s <- create_study("BV", planner = p)
+  s <- new_study("BV", planner = p)
   ard <- cards::ard_stack(cards::ADSL, .by = TRT01A,
                           cards::ard_continuous(variables = AGE),
                           cards::ard_categorical(variables = SEX))

@@ -63,9 +63,13 @@ test_that("the tokens are the table's", {
 test_that("the builder's header form writes the report's col_header", {
   skip_on_cran()
   local_home()
-  # the company defaults (the row-header column the preview's header needs)
+  # the company defaults; the row-header column the preview's header needs
+  # (row_label) the report's own stub: the preview is made from the
+  # report's rows, and the study's look -- its copy of its series, whose
+  # standard_table_style has the stub -- is no study row since tflspec#1078
   p <- add_standard_defaults(add_output(new_planner(), "T-DM", type = "table"), "H1")
-  s <- create_study("H1", planner = p)
+  p <- set_sheet_rows(p, "layout", "T-DM", data.frame(stub_name = "row_label", stub_before = "TRUE"))
+  s <- new_study("H1", planner = p)
   ard <- cards::ard_stack(cards::ADSL, .by = TRT01A,
                           cards::ard_continuous(variables = AGE))
   data <- rtfreporter::normalize_ard(ard)
@@ -97,13 +101,16 @@ test_that("the builder's header form writes the report's col_header", {
     v2 <- list(); v2[[b("hdr_preset_ok")]] <- 1
     do.call(session$setInputs, v2)
     session$elapse(1000)
-    # the header as the report has it: its own rows, else the study's (the
-    # preset is the study default here, so nothing of its own is written)
+    # the header as the report has it: its own rows, else the study's (a
+    # study's rows of a view built before tflspec#1078)
     eff <- function() {
       own <- sheet_rows(rv$p, "col_header", "T-DM")
       if (nrow(own)) own else inherited_rows(rv$p, "col_header", "T-DM")
     }
-    expect_true(.same_header(eff(), header_presets()[["Arm / (N=n)"]]))
+    # (the report's own header is already this preset's lines: standard_table_style's
+    # "Characteristic / (N={n})" since tflspec#1117, canon 12-06 the old
+    # look; so no rows of its own are written, and the form shows the lines)
+    expect_identical(nrow(eff()), 0L)
     h <- output[[b("hdr_ui")]]$html
     expect_match(h, "Line 2", fixed = TRUE)
     tk <- output[[b("hdr_tok")]]$html
@@ -240,29 +247,29 @@ test_that("a line cell by cell: read, written back, merged and split", {
 
 test_that("what {n} counts: the ARD's populations, each with its values", {
   # no ARD yet: the three in words
-  ch <- header_n_choices(NULL, "TRT01A")
+  ch <- col_header_values_choices(NULL, "TRT01A")
   expect_identical(unname(ch$choices), c("", "table", "n = page | N = table"))
   expect_identical(ch$selected, "")
   expect_match(ch$note, "not known yet")
-  expect_identical(header_n_choices(NULL, "TRT01A", "page")$choices[[1L]], "page")
-  # one population: it alone, chosen, header_n as it is
+  expect_identical(col_header_values_choices(NULL, "TRT01A", "page")$choices[[1L]], "page")
+  # one population: it alone, chosen, col_header_values as it is
   one <- data.frame(scope = "all", page = NA, column = c("A", "B", NA),
                     value = c(86, 84, 170), stringsAsFactors = FALSE)
   attr(one, "differ") <- FALSE
-  ch <- header_n_choices(one, "TRT01A")
+  ch <- col_header_values_choices(one, "TRT01A")
   expect_identical(names(ch$choices), "Subjects, by TRT01A: 86 / 84")
   expect_identical(unname(ch$choices), "")
-  expect_identical(header_n_choices(one, "TRT01A", "table")$selected, "table")
+  expect_identical(col_header_values_choices(one, "TRT01A", "table")$selected, "table")
   # only the total stated: it
   tot <- one[3L, ]
   attr(tot, "differ") <- FALSE
-  expect_match(names(header_n_choices(tot, "TRT01A")$choices), ": 170$")
+  expect_match(names(col_header_values_choices(tot, "TRT01A")$choices), ": 170$")
   # a joined key's columns are not shown: the first key's
   two <- data.frame(scope = "all", page = NA,
                     column = c("A", "A____F", "A____M", "B"),
                     value = c(86, 40, 46, 84), stringsAsFactors = FALSE)
   attr(two, "differ") <- FALSE
-  expect_match(names(header_n_choices(two, c("TRT01A", "SEX"))$choices),
+  expect_match(names(col_header_values_choices(two, c("TRT01A", "SEX"))$choices),
                "by TRT01A \u00d7 SEX: 86 / 84$")
   # two populations that differ: each, both, nothing chosen and a warning
   pg <- data.frame(scope = c("page", "page", "page", "page", "table", "table"),
@@ -271,24 +278,24 @@ test_that("what {n} counts: the ARD's populations, each with its values", {
                    value = c(22, 24, 20, 21, 25, 26), stringsAsFactors = FALSE)
   attr(pg, "differ") <- TRUE
   attr(pg, "page_col") <- "PARAMCD"
-  ch <- header_n_choices(pg, "TRT01A")
+  ch <- col_header_values_choices(pg, "TRT01A")
   expect_identical(unname(ch$choices), c("page", "table", "n = page | N = table"))
   expect_identical(names(ch$choices)[1:2], c(
     "Subjects on each page (per PARAMCD, by TRT01A): 22 / 24 (the first page, ALT)",
     "Analysis set (by TRT01A, the same on every page): 25 / 26"))
   expect_null(ch$selected)
   expect_match(ch$warn, "different numbers")
-  ch <- header_n_choices(pg, "TRT01A", "table")
+  ch <- col_header_values_choices(pg, "TRT01A", "table")
   expect_identical(ch$selected, "table")
   expect_null(ch$warn)
   # the same numbers: one choice
   attr(pg, "differ") <- FALSE
-  ch <- header_n_choices(pg, "TRT01A")
+  ch <- col_header_values_choices(pg, "TRT01A")
   expect_length(ch$choices, 1L)
   expect_match(names(ch$choices), "the same numbers", fixed = TRUE)
   # in Japanese
   ja <- function(x) tr(x, lang = "ja")
-  expect_match(names(header_n_choices(one, "TRT01A", tr = ja)$choices), "\u88ab\u9a13\u8005\u6570")
+  expect_match(names(col_header_values_choices(one, "TRT01A", tr = ja)$choices), "\u88ab\u9a13\u8005\u6570")
 })
 
 test_that("what {n} counts, read from a page-split ARD as rtfreporter prints it", {
@@ -306,7 +313,7 @@ test_that("what {n} counts, read from a page-split ARD as rtfreporter prints it"
                                   label = c(label = ".label")) |>
     rtfreporter::plan_cells("{n}") |>
     rtfreporter::plan_paginate_group(keep = FALSE)
-  ch <- header_n_choices(rtfreporter::plan_n_candidates(plan), "BASEGR")
+  ch <- col_header_values_choices(rtfreporter::plan_n_candidates(plan), "BASEGR")
   expect_identical(unname(ch$choices), c("page", "table", "n = page | N = table"))
   expect_match(names(ch$choices)[1L], "per PARAM, by BASEGR", fixed = TRUE)
   expect_match(names(ch$choices)[1L], "(the first page, ALT)", fixed = TRUE)
@@ -320,4 +327,16 @@ test_that("a preset's lines in short, for the list it is chosen from", {
   expect_false(any(grepl("\n", smp, fixed = TRUE)))
   expect_match(smp[["Arm / (N=n)"]], "{n}", fixed = TRUE)
   expect_identical(header_preset_sample(NULL), "")
+})
+
+test_that("a preset with the report's own header lines writes no change", {
+  # (standard_table_style's header since tflspec#1117 is the "Arm / (N=n)" lines)
+  hp <- header_presets()
+  rows <- hp[["Arm / (N=n)"]]
+  rows$output_id <- NULL
+  its <- list(list(fn = "plan_col_header", args = list(header = .header_list(rows))))
+  expect_null(.builder_header_write(its, list(header = "Arm / (N=n)")))
+  w <- .builder_header_write(its, list(header = "Arm (N=n) n (%), SOC / PT"))
+  expect_identical(w$fn, "plan_col_header")
+  expect_false(.same_header(.header_df(w$args$header), rows))
 })

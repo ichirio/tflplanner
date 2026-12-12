@@ -212,6 +212,11 @@ preview_listing <- function(study, output_id) {
   owd <- setwd(study$path)
   on.exit(setwd(owd), add = TRUE)
   e <- new.env(parent = .helpers_env(asNamespace("rtfreporter")))
+  # the study's setup first, as the program runs it (its packages, setup
+  # code, helpers: tflspec#1038), then the data part; the app's options as
+  # they were afterwards (the setup sets the study's)
+  opts <- .source_study_setup(e)
+  on.exit(.restore_options(opts), add = TRUE)
   eval(parse(text = code, encoding = "UTF-8"), envir = e)
   # a template listing: the template's content on its records, as its
   # program plans it
@@ -225,28 +230,34 @@ preview_listing <- function(study, output_id) {
 
 .lf_file <- "listing_figure_spec.xlsx"
 
-# the workbook, written with the study when it defines a listing or figure
-# `was`: the listings and figures the file holds when it is known (the last
-# save's, its fingerprint unchanged): compared with, not read (#274)
-.save_lf <- function(p, root, was = NULL) {
-  lf <- p$lf %||% .empty_lf()
-  f <- file.path(root, study_layout()[["spec"]], .lf_file)
-  out <- data.frame(file = character(), status = character(),
-                    stringsAsFactors = FALSE)
-  if (!sum(vapply(lf, nrow, 1L)) && !file.exists(f)) return(out)
-  old <- if (!is.null(was)) {
-    stats::setNames(lapply(.lf_sheet_names, function(sh)
-      .normalize_lf_sheet(was[[sh]], sh)), .lf_sheet_names)
-  } else if (file.exists(f)) tryCatch(stats::setNames(lapply(.lf_sheet_names,
-    function(sh) .normalize_lf_sheet(.read_sheet_text(f, sh), sh)),
-    .lf_sheet_names), error = function(e) NULL)
-  new <- stats::setNames(lapply(.lf_sheet_names, function(sh)
-    .normalize_lf_sheet(lf[[sh]], sh)), .lf_sheet_names)
-  if (identical(old, new)) {
-    out[1L, ] <- list(f, "unchanged")
-  } else {
-    writexl::write_xlsx(new, f)
-    out[1L, ] <- list(f, "written")
-  }
-  out
+# A preview's first step: the study's setup (programs/study_setup.R, as the
+# saved study has it) sourced into `env`, from the study folder (the
+# working folder), as a program sources it before its data part; nothing
+# when the study has none yet.  The options as they were before, for
+# .restore_options().
+.source_study_setup <- function(env) {
+  before <- options()
+  f <- .study_setup_path()
+  if (file.exists(f)) source(f, local = env, encoding = "UTF-8")
+  invisible(before)
+}
+
+# The options as they were (`before`, options()): those changed since set
+# back, and those the study's setup adds (the reports', tflspec's, the
+# rounding cards uses) unset -- not a package's own, set as it loaded
+.restore_options <- function(before) {
+  now <- options()
+  same <- intersect(names(before), names(now))
+  back <- before[same[!vapply(same, function(k) identical(before[[k]], now[[k]]), TRUE)]]
+  added <- setdiff(names(now), names(before))
+  added <- added[grepl("^(rtfreporter|tflspec|tflplanner)[.]", added) |
+                   added == "cards.round_type"]
+  options(c(back, stats::setNames(rep(list(NULL), length(added)), added)))
+  invisible(NULL)
+}
+
+# the line a preview run in a fresh R starts its code with: the same
+.source_study_setup_line <- function(env = ".e") {
+  f <- encodeString(.study_setup_path(), quote = "\"")
+  sprintf("if (file.exists(%s)) source(%s, local = %s, encoding = \"UTF-8\")", f, f, env)
 }

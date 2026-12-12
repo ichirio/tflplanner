@@ -9,6 +9,13 @@
   vapply(pkg, function(p) requireNamespace(p, quietly = TRUE), NA, USE.NAMES = FALSE)
 }
 
+# The packages only the app (run_app(), its UI and server) uses.  They are
+# in Suggests, so the functions without the app work without them;
+# run_app() checks them first.  DESCRIPTION's Suggests names the same
+# (a test keeps the two together).
+.gui_pkgs <- c("bslib", "DT", "htmltools", "later", "rhandsontable", "shiny",
+               "sortable")
+
 # The message: what needs them, then which to install and how
 .need_pkg_message <- function(pkg, what = NULL, lang = tflplanner_language()) {
   pkg <- unique(pkg)

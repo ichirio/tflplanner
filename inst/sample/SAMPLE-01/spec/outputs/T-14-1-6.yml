@@ -2,8 +2,47 @@ id: T-14-1-6
 kind: table
 label: Demographics, race's Asian sub-categories as a block of their own (screened
   subjects by arm, Total; ASIANSUB derived for demonstration)
-extends:
-  - defaults
+template:
+  name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]
+codelists:
+  ARMGRP:
+    - value: Drug X
+    - value: Control
+    - value: Screen Failure
+  RACE:
+    - value: WHITE
+      label: White
+    - value: BLACK OR AFRICAN AMERICAN
+      label: Black or African American
+    - value: ASIAN
+      label: Asian
+    - value: AMERICAN INDIAN OR ALASKA NATIVE
+      label: American Indian or Alaska Native
+    - value: NATIVE HAWAIIAN OR OTHER PACIFIC ISLANDER
+      label: Native Hawaiian or Other Pacific Islander
+    - value: OTHER
+      label: Other
+  ASIANSUB:
+    - value: CHINESE
+      label: Chinese
+    - value: JAPANESE
+      label: Japanese
+    - value: KOREAN
+      label: Korean
+    - value: OTHER
+      label: Other
+  SEX:
+    - value: F
+      label: Female
+    - value: M
+      label: Male
+  AGEGR1:
+    - value: <65
+      label: <65 years
+    - value: '>=65'
+      label: '>=65 years'
+  ETHNIC:
+    list: ETHNIC
 data:
   - id: adsl_enr
     from: ADSL
@@ -84,45 +123,6 @@ analysis:
         - p
       denominator: adsl_enr
       purpose: PRIMARY OUTCOME MEASURE
-codelists:
-  ARMGRP:
-    - value: Drug X
-    - value: Control
-    - value: Screen Failure
-  RACE:
-    - value: WHITE
-      label: White
-    - value: BLACK OR AFRICAN AMERICAN
-      label: Black or African American
-    - value: ASIAN
-      label: Asian
-    - value: AMERICAN INDIAN OR ALASKA NATIVE
-      label: American Indian or Alaska Native
-    - value: NATIVE HAWAIIAN OR OTHER PACIFIC ISLANDER
-      label: Native Hawaiian or Other Pacific Islander
-    - value: OTHER
-      label: Other
-  ASIANSUB:
-    - value: CHINESE
-      label: Chinese
-    - value: JAPANESE
-      label: Japanese
-    - value: KOREAN
-      label: Korean
-    - value: OTHER
-      label: Other
-  SEX:
-    - value: F
-      label: Female
-    - value: M
-      label: Male
-  AGEGR1:
-    - value: <65
-      label: <65 years
-    - value: '>=65'
-      label: '>=65 years'
-  ETHNIC:
-    list: ETHNIC
 content:
   - table_plan:
       cols: ARMGRP
@@ -154,6 +154,9 @@ content:
         ETHNIC: Ethnicity, n (%)
   - plan_paginate_rows:
       max_rows: 45
+tokens:
+  OUTPUT_TITLE: Demographic Characteristics and the Asian Sub-categories of Race
+  OUTPUT_POPULATION: All Screened Subjects
 page:
   footer:
     '1':
@@ -164,8 +167,5 @@ page:
         derived for demonstration from the country (China, Japan, Korea; an Asian
         subject of another country: Other); they are not in the source data.  As an
         EDC collects them, each race has its own sub-category column.'
-  tokens:
-    OUTPUT_TITLE: Demographic Characteristics and the Asian Sub-categories of Race
-    OUTPUT_POPULATION: All Screened Subjects
 note: Demographics; race's Asian sub-categories as a block of their own
 

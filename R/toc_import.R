@@ -23,11 +23,13 @@
   stats::setNames(v, as.character(rows$line))
 }
 
-# Does the study's header (its default rows) say a token ("OUTPUT_TITLE")?
+# Does the study's header say a token ("OUTPUT_TITLE")?  Its lines are its
+# copy of its series' standard page (.study_band(): no study rows,
+# tflspec#1078)
 .study_header_says <- function(x, token) {
-  d <- x$sheets$header
+  d <- .study_band(x, "header")
   if (is.null(d) || !nrow(d)) return(FALSE)
-  d <- d[is.na(d$output_id), intersect(.toc_cells, names(d)), drop = FALSE]
+  d <- d[intersect(.toc_cells, names(d))]
   any(grepl(paste0("{", token, "}"), unlist(d), fixed = TRUE))
 }
 
@@ -46,11 +48,14 @@
   if (length(v)) as.list(v) else list()
 }
 .study_says <- function(x, token) {
-  any(vapply(c("header", "footer", "titles", "footnotes"), function(sh) {
-    d <- x$sheets[[sh]]
+  says <- function(d) {
     !is.null(d) && any(grepl(paste0("{", token, "}"),
                              unlist(d[intersect(.toc_cells, names(d))]),
                              fixed = TRUE))
+  }
+  # (the reports' rows, and the study's lines: its copy of its series)
+  any(vapply(.study_bands, function(sh) {
+    says(x$sheets[[sh]]) || says(.study_band(x, sh))
   }, NA))
 }
 
@@ -97,7 +102,9 @@
 # Where a TOC's title lines start: after the study's own title lines (those
 # every report prints), so a TOC's first title is the first line left
 toc_title_offset <- function(x) {
-  d <- sheet_rows(x, "titles", NA)
+  # (the study's title lines: its copy of its series, numbered as the sheets
+  # number them, .study_band())
+  d <- .study_band(x, "titles")
   ln <- suppressWarnings(as.integer(d$line))
   if (!length(ln) || all(is.na(ln))) 0L else max(ln, na.rm = TRUE)
 }
@@ -254,10 +261,26 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 
 # The tokens each report prints now, by its id (as its program gives them:
 # a value of its own, else the study's default); none when they cannot be
-# read
+# read.  Each of the report's information tokens is given whether or not
+# the sheets' lines say it: the study's header is its copy of its series'
+# standard page, not the sheets' rows (tflspec#1078), so the sheets say
+# none of them -- a title line of each report says them (as the page form
+# reads its defaults), and .toc_info_changes() asks only for those the
+# study's lines say (.study_says()).
 .toc_printed <- function(x) {
-  sp <- tryCatch(.spec_object_last(x, c(table_sheets(), report_sheets()),
-                                   unique(c(.study_keys$table, .study_keys$report))),
+  ids <- x$outputs$output_id
+  if (length(ids)) {
+    ti <- .normalize_sheet(x$sheets$titles, "titles")
+    ln <- suppressWarnings(as.integer(ti$line))
+    at <- as.character(max(c(0L, ln), na.rm = TRUE) + 1L)
+    x$sheets$titles <- rbind(ti, .normalize_sheet(data.frame(
+      output_id = ids, line = at,
+      center = paste0("{", setdiff(names(.toc_token_items), "OUTPUT_SECTION"), "}",
+                      collapse = " "),
+      stringsAsFactors = FALSE), "titles"))
+  }
+  sp <- tryCatch(.spec_object(.with_population_tokens(x), c(table_sheets(), report_sheets()),
+                              unique(c(.study_keys$table, .study_keys$report))),
                  error = function(e) NULL)
   function(id) {
     if (is.null(sp)) return(character())
@@ -598,7 +621,7 @@ toc_snapshot <- function(spec, title_offset = 0L, last = NULL) {
   have <- x$ard$datasets$dataset
   v <- have[match(toupper(v), toupper(have))]
   pds <- po$dataset[match(pop, po$population_id)]
-  v <- setdiff(v[!is.na(v)], c(pds, "ADSL"))
+  v <- setdiff(v[!is.na(v)], c(pds, tflspec::.subject_data()))
   if (!length(v)) return(out(x))
   x <- .ensure_pop_adata(x, output_id, pop)
   subj <- attr(x, "data_id")
@@ -619,7 +642,7 @@ toc_snapshot <- function(spec, title_offset = 0L, last = NULL) {
   ad <- .adata_rows(x, output_id)
   po <- x$ard$populations
   pds <- po$dataset[match(pop, po$population_id)]
-  subj <- .adata_same_as(ad, if (is.na(pds)) "ADSL" else pds, pop, NA, NA)
+  subj <- .adata_same_as(ad, if (is.na(pds)) tflspec::.subject_data() else pds, pop, NA, NA)
   if (is.na(subj)) return(character())
   v <- .split_bar(x$outputs$datasets[match(output_id, x$outputs$output_id)] %||% NA)
   have <- x$ard$datasets$dataset
@@ -674,9 +697,6 @@ toc_populations <- function(x, path, id_col = "output_id", pop_col = "population
 }
 
 # ---- the mapping: which of a TOC's columns is what -------------------------
-
-.toc_items <- c("output_id", "type", "title", "population", "footnote",
-                "program", "file", "note", "section", "datasets", "label")
 
 # The company's toc_map with a TOC's column names added to its items'
 # candidates in one rule set (what "remember this mapping" writes; by
@@ -761,18 +781,6 @@ remember_toc_map <- function(map, home = tflplanner_home(), rule_set = NULL,
   invisible(f)
 }
 
-# A TOC's column names (its header row, after `skip` rows)
-toc_headers <- function(path, sheet = NULL, skip = 0L) {
-  ext <- tolower(tools::file_ext(path))
-  if (ext == "csv") {
-    names(suppressWarnings(utils::read.csv(
-      path, skip = skip, nrows = 1L, check.names = FALSE,
-      colClasses = "character", fileEncoding = "UTF-8-BOM")))
-  } else {
-    names(readxl::read_excel(path, sheet = sheet %||% 1L, skip = skip, n_max = 0L))
-  }
-}
-
 # ---- the record: input/toc/ ---------------------------------------------------
 
 .toc_dir <- function(study) file.path(study$path, study_layout()[["toc_import"]])
@@ -796,7 +804,7 @@ toc_headers <- function(path, sheet = NULL, skip = 0L) {
 #' \donttest{
 #' # (a few seconds: it makes two studies)
 #' from <- create_sample_study(run = FALSE)
-#' to <- create_study("OTHER-01")
+#' to <- create_study("OTHER-01", series = "tflspec_v1")
 #' toc_copy_profile(from, to)  # FALSE: the sample took in no TOC, no profile
 #' }
 #' options(old)
@@ -816,10 +824,10 @@ toc_copy_profile <- function(from, to) {
 #' also `rule_set`, `standards_md5` -- the company standards' md5 then,
 #' blank for the built-in ones --, `sources`, `unread`, `warnings`; several
 #' files ` | ` between them).  `toc_last()`: what the last TOC taken in
-#' said, by report (`toc_snapshot()`), or `NULL`.  `toc_shell_links()`:
-#' each report's shell sheet (`input/toc/shells.csv`: `output_id`, `file`
-#' -- the copy in `input/toc` --, `original`, `sheet`, `phase`, `md5`,
-#' `import_id`).  `toc_profile()`: what the study's last import chose
+#' said, by report (`toc_snapshot()`), or `NULL`.  (Each report's shell
+#' sheet is kept in `input/toc/shells.csv`: `output_id`, `file` -- the copy
+#' in `input/toc` --, `original`, `sheet`, `phase`, `md5`, `import_id`.)
+#' `toc_profile()`: what the study's last import chose
 #' (`input/toc/profile.yml`: the rule set, the id rule, the overrides, each
 #' source's sheet and header row), or `NULL`.
 #'
@@ -874,18 +882,6 @@ toc_last <- function(study) {
     }
     r
   })
-}
-
-#' @rdname toc_imports
-#' @noRd
-toc_shell_links <- function(study) {
-  f <- file.path(.toc_dir(study), "shells.csv")
-  if (!file.exists(f)) {
-    return(data.frame(output_id = character(), file = character(), original = character(),
-                      sheet = character(), phase = character(), md5 = character(),
-                      import_id = character(), stringsAsFactors = FALSE))
-  }
-  utils::read.csv(f, colClasses = "character", na.strings = "")
 }
 
 #' @rdname toc_imports
@@ -1006,26 +1002,4 @@ toc_apply_extras <- function(x, result, last = NULL) {
     snap[[id]]$batches <- if (length(v)) as.list(v) else list()
   }
   snap
-}
-
-# A TOC's report IDs given on more than one row: one row an ID, with the
-# rows of the file they are on (the header is row skip + 1)
-.toc_dups <- function(path, sheet = NULL, skip = 0L, column) {
-  d <- tryCatch(
-    if (tolower(tools::file_ext(path)) == "csv") {
-      suppressWarnings(utils::read.csv(path, skip = skip, check.names = FALSE,
-                                       colClasses = "character",
-                                       fileEncoding = "UTF-8-BOM"))
-    } else {
-      as.data.frame(readxl::read_excel(path, sheet = sheet %||% 1L, skip = skip,
-                                       col_types = "text"))
-    }, error = function(e) NULL)
-  if (is.null(d) || !column %in% names(d)) return(NULL)
-  v <- trimws(as.character(d[[column]]))
-  v[!is.na(v) & !nzchar(v)] <- NA
-  dup <- unique(v[!is.na(v) & duplicated(v)])
-  if (!length(dup)) return(NULL)
-  data.frame(output_id = dup, rows = vapply(dup, function(id)
-    paste(which(v == id) + skip + 1L, collapse = ", "), ""),
-    stringsAsFactors = FALSE, row.names = NULL)
 }

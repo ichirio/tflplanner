@@ -7,7 +7,7 @@
 cov_st_study <- function(id = "ST-1") {
   p <- add_output(new_planner(), "T-1", type = "table", description = "one")
   p <- set_sheet_rows(p, "titles", "T-1", data.frame(line = "1", center = "A title"))
-  suppressMessages(create_study(id, planner = p))
+  suppressMessages(new_study(id, planner = p))
 }
 
 # what the server shows: notifications and modals, as functions that give them so far

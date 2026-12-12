@@ -200,6 +200,7 @@ setup_tflplanner <- function(home = NULL, studies_root = NULL,
     }
   }
   .write_config(cfg, home)
+  .tflspec_home_options(home)
   message("tflplanner home: ", home, "\nnew studies go to: ",
           cfg$studies_root)
   if (isTRUE(sample)) {
@@ -270,7 +271,7 @@ studies_root <- function(home = tflplanner_home()) {
 .study_folder_above <- function(path) {
   p <- normalizePath(path, "/", mustWork = FALSE)
   repeat {
-    if (file.exists(file.path(p, "study.yml"))) return(p)
+    if (file.exists(tflspec::.study_path("study", p))) return(p)
     up <- dirname(p)
     if (identical(up, p)) return(NA_character_)
     p <- up
@@ -385,6 +386,10 @@ studies_root <- function(home = tflplanner_home()) {
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   st <- .state_of(study)
   st$spec <- .draft_spec_of(study)
+  st$style_edits <- .draft_style_edits(study$planner$style_edits)
+  # (the series card's unsaved values: they are in no sheet and no spec
+  # file until the study is saved, .series_save_edits())
+  st$series_edits <- .draft_series_edits(study$planner$series_edits)
   writeLines(enc2utf8(.json(st)), f, useBytes = TRUE)
   invisible(f)
 }
@@ -401,7 +406,36 @@ studies_root <- function(home = tflplanner_home()) {
   if (!is.null(st$spec)) {
     d$planner$spec <- tryCatch(.draft_spec_back(st$spec, d$path), error = function(e) NULL)
   }
+  d$planner$style_edits <- .draft_style_edits_back(st$style_edits)
+  d$planner$series_edits <- .draft_series_edits(st$series_edits)
   d
+}
+
+# A planner's `style_edits` (the Page tab's unsaved study-wide page edits,
+# "<series>/<style>" -> the page, R/style_page.R) as a draft keeps them:
+# the R object as one text (its serialized bytes, base64), so that it comes
+# back exactly; NULL when there is none (review 2026-12-06, finding 4)
+.draft_style_edits <- function(e) {
+  if (!is.list(e) || !length(e)) return(NULL)
+  jsonlite::base64_enc(serialize(e, NULL, xdr = TRUE))
+}
+.draft_style_edits_back <- function(x) {
+  if (!is.character(x) || length(x) != 1L || !nzchar(x)) return(NULL)
+  e <- tryCatch(unserialize(jsonlite::base64_dec(x)), error = function(err) NULL)
+  if (is.list(e) && length(e)) e
+}
+
+# A planner's `series_edits` (series -> the study's own values as YAML
+# texts) as a draft keeps it and as it comes back: each value one text,
+# NULL when there is none (the planner then has no `series_edits`)
+.draft_series_edits <- function(e) {
+  if (!is.list(e) || !length(e) || is.null(names(e))) return(NULL)
+  out <- lapply(e, function(v) {
+    if (!is.list(v) || is.null(names(v))) return(NULL)
+    lapply(v, function(x) if (is.null(x)) NULL else paste(as.character(unlist(x)), collapse = "\n"))
+  })
+  out <- out[!vapply(out, is.null, NA)]
+  if (length(out)) out
 }
 
 # The spec's part of a draft (#415): the spec's files whose text differs
@@ -413,7 +447,7 @@ studies_root <- function(home = tflplanner_home()) {
   sp <- study$planner$spec
   root <- study$path
   if (is.null(sp) || is.null(sp$base) || is.null(root) || !dir.exists(root)) return(NULL)
-  drop <- function(r, x) if (identical(r, .study_file)) x[!startsWith(x, "updated:")] else x
+  drop <- function(r, x) if (identical(r, .study_file())) x[!startsWith(x, "updated:")] else x
   disk <- function(r) {
     f <- file.path(root, r)
     if (file.exists(f)) readLines(f, encoding = "UTF-8", warn = FALSE)
@@ -441,6 +475,14 @@ studies_root <- function(home = tflplanner_home()) {
   }
   new <- .spec_load(tmp)
   if (is.null(new)) return(NULL)
+  # (the texts of the study's copy of its series -- the Study tab's
+  # plan_cells: .spec_load() reads no spec/series/ file, so put back as the
+  # draft has them; review 2026-12-06, finding 4)
+  ser <- names(x$text)[startsWith(names(x$text), paste0(study_layout()[["spec"]], "/series/"))]
+  if (length(ser)) {
+    new$text[ser] <- text[ser]
+    new$text <- new$text[sort(names(new$text), method = "radix")]
+  }
   new$study$dir <- if (is.null(sp)) root else sp$study$dir
   new$base <- .planner_body(.study_spec_keys(.planner_from_state(list(planner = x$base))))
   new$meta <- .spec_meta(x$meta)
@@ -468,7 +510,7 @@ studies_root <- function(home = tflplanner_home()) {
        tflplanner = as.character(utils::packageVersion("tflplanner")),
        saved = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
        path = study$path,
-       meta = lapply(study$meta[.study_fields], function(v)
+       meta = lapply(study$meta[.study_fields()], function(v)
          if (is.na(v)) NULL else v),
        planner = .planner_state(study$planner))
 }

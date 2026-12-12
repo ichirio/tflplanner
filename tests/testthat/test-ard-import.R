@@ -23,7 +23,7 @@ imp_planner <- function() {
 test_that("an ARD made elsewhere is taken in, checked, recorded and used", {
   skip_on_cran()
   imp_home()
-  s <- create_study("IMP1", planner = imp_planner())
+  s <- new_study("IMP1", planner = imp_planner())
   # a CRO's ARD for DM, written as JSON
   cro <- cards::ard_summary(cards::ADSL, by = TRT01A, variables = AGE)
   cro <- dplyr::mutate(cro, output_id = "DM", .before = 1L)
@@ -49,14 +49,14 @@ test_that("an ARD made elsewhere is taken in, checked, recorded and used", {
   code <- data_lines(s$planner, "DM")
   expect_true(any(grepl(paste0("tfl_read_ard(\"input/ard/", row$file, "\")"),
                         code, fixed = TRUE)))
-  expect_false(any(grepl("ard.rds", code, fixed = TRUE)))
+  expect_false(any(grepl("output/ard/report/DM.rds", code, fixed = TRUE)))
   a <- study_ard(s, "DM")
   expect_false("output_id" %in% names(a))
   expect_identical(nrow(a), nrow(cro))
   # back to its own ARD definition
   s$planner <- use_imported_ard(s$planner, "DM", NULL)
   expect_null(.ard_import_of(s$planner, "DM"))
-  expect_true(any(grepl("ard.rds", data_lines(s$planner, "DM"), fixed = TRUE)))
+  expect_true(any(grepl("output/ard/report/DM.rds", data_lines(s$planner, "DM"), fixed = TRUE)))
 
   # removed: on the record still, the file kept
   d <- remove_imported_ard(s, "IMP002")
@@ -68,7 +68,7 @@ test_that("an ARD made elsewhere is taken in, checked, recorded and used", {
 test_that("the check of an ARD taken in is on the record", {
   skip_on_cran()
   imp_home()
-  s <- create_study("IMP2", planner = imp_planner())
+  s <- new_study("IMP2", planner = imp_planner())
   # no stat_name: not an ARD (a group without its level is not an error
   # since tflspec 0.0.24.9035 -- a test across groups has that shape)
   bad <- data.frame(output_id = "DM", group1 = "TRT01A", variable = "AGE",
@@ -96,7 +96,7 @@ test_that("a company's own ARD function is used by a study, as a copy", {
   p <- check_company_ard_function("ard_mean_only", cards::ADSL, by = ARM,
                                   variables = AGE, stat_names = "mean", home = home)
   expect_identical(p$level[p$level != "note"], character())
-  s <- create_study("OWN1", planner = imp_planner())
+  s <- new_study("OWN1", planner = imp_planner())
   s <- use_company_ard_function(s, "ard_mean_only", home = home)
   rel <- "programs/ard/functions/means.R"
   expect_true(file.exists(file.path(s$path, rel)))

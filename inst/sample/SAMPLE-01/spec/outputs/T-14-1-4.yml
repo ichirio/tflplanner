@@ -2,8 +2,35 @@ id: T-14-1-4
 kind: table
 label: Demographic characteristics of the screen failures (an analysis set by a condition
   alone)
-extends:
-  - defaults
+template:
+  name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]
+codelists:
+  ARMNRS:
+    - value: SCREEN FAILURE
+      label: Screen Failures
+  SEX:
+    - value: F
+      label: Female
+    - value: M
+      label: Male
+  AGEGR1:
+    - value: <65
+      label: <65 years
+    - value: '>=65'
+      label: '>=65 years'
+  RACE:
+    - value: WHITE
+      label: White
+    - value: BLACK OR AFRICAN AMERICAN
+      label: Black or African American
+    - value: ASIAN
+      label: Asian
+    - value: AMERICAN INDIAN OR ALASKA NATIVE
+      label: American Indian or Alaska Native
+    - value: NATIVE HAWAIIAN OR OTHER PACIFIC ISLANDER
+      label: Native Hawaiian or Other Pacific Islander
+    - value: OTHER
+      label: Other
 data:
   - id: adsl_scrf
     from: ADSL
@@ -46,33 +73,6 @@ analysis:
         - 'n'
         - p
       purpose: PRIMARY OUTCOME MEASURE
-codelists:
-  ARMNRS:
-    - value: SCREEN FAILURE
-      label: Screen Failures
-  SEX:
-    - value: F
-      label: Female
-    - value: M
-      label: Male
-  AGEGR1:
-    - value: <65
-      label: <65 years
-    - value: '>=65'
-      label: '>=65 years'
-  RACE:
-    - value: WHITE
-      label: White
-    - value: BLACK OR AFRICAN AMERICAN
-      label: Black or African American
-    - value: ASIAN
-      label: Asian
-    - value: AMERICAN INDIAN OR ALASKA NATIVE
-      label: American Indian or Alaska Native
-    - value: NATIVE HAWAIIAN OR OTHER PACIFIC ISLANDER
-      label: Native Hawaiian or Other Pacific Islander
-    - value: OTHER
-      label: Other
 content:
   - table_plan:
       cols: ARMNRS
@@ -93,13 +93,13 @@ content:
   - plan_paginate_rows:
       max_rows: 30
       split: group_safe
+tokens:
+  OUTPUT_TITLE: Demographic Characteristics of Screen Failures
+  OUTPUT_POPULATION: All Screen Failures
 page:
   footer:
     '1':
       left: 'SD = Standard Deviation.  Screen failures: screened subjects not randomized
         (ARMNRS is SCREEN FAILURE).'
-  tokens:
-    OUTPUT_TITLE: Demographic Characteristics of Screen Failures
-    OUTPUT_POPULATION: All Screen Failures
 note: The screen failures' demographics
 

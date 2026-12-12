@@ -102,12 +102,25 @@
   list(ct$rest, sheets = mine(ct$sheets), lf = mine(ct$lf),
        fig = p$fig_designs[intersect(id, names(p$fig_designs))],
        spec_output = p$spec$outputs[[id]], spec_study = .program_key_spec_study(p$spec$study),
+       series_copy = .program_key_series(p),
        in_step = ct$in_step)
 }
 
+# The study's copy of its series (spec/series/<series>/): each file's md5.
+# A report is resolved on the copy's templates (its style, the study's
+# look), which tflspec reads from the study folder, so an edit of the copy
+# -- the Study tab's plan_cells, the Page dialog's style -- makes the
+# report's program again (review 2026-12-06, finding 1).  Read at each
+# call: the files change on disk without the planner changing.
+.program_key_series <- function(p) {
+  dir <- .code_context$root %||% p$spec$study$dir
+  if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !nzchar(dir)) return(NULL)
+  .series_copy_md5(dir)
+}
+
 # The study keys a report's program is written from (#738): the planner's
-# own study keys, .study_keys -- rounding (builder_content_code.R, the
-# digits' source), output_path (programs.R, the RTF's place), program_dir.
+# own study keys, .study_keys -- rounding (the study's, forced: options.yml
+# `rounding:`), output_path (programs.R, the RTF's place), program_dir.
 # The study's own settings (treatment, sd_missing, adam_levels) reach a
 # program through the spec's study.yml settings: (kept whole below).
 .program_key_study <- function(study) {
@@ -120,13 +133,17 @@
 # from study.yml's settings: (spec_report.R, spec_setup.R, table_spec.R,
 # template defaults settings.<key>), tokens: and the rest
 # of the spec (defaults, styles, patterns, data); none of these fields.
-# Their values reach a page through the tokens sheet's study rows
-# (.meta_tokens()), which the key keeps.
-.program_key_unread <- c("title", "short_title", "compound", "phase", "description",
-                         "created", "updated", "tflplanner")
+# Their values reach a page as tflspec's STUDY_* tokens (canon 12-01),
+# which only the study setup's options(rtfreporter.tokens =) says (a
+# report's code leaves the study's tokens to it): the setup is written at
+# each save, no report's program again.
+# (the fields from tflspec's list, .study_fields(): study_id is read)
+.program_key_unread <- function() {
+  c(setdiff(.study_fields(), "study_id"), "created", "updated", "tflplanner")
+}
 .program_key_spec_study <- function(st) {
   if (is.list(st) && is.list(st$study)) {
-    st$study <- st$study[setdiff(names(st$study), .program_key_unread)]
+    st$study <- st$study[setdiff(names(st$study), .program_key_unread())]
   }
   st
 }
@@ -167,6 +184,18 @@
   state
 }
 .state_cache <- new.env()
+
+# The line a report's program shows for its state (the screens' program_state
+# / ard_prog_state): the English text, to be passed to t().  The texts every
+# state shares are here; `...` are the states' own wording of the screen
+# (missing = , generated = , todo = ), a state with none being an error.
+.program_state_text <- function(st, ...) {
+  own <- list(...)
+  switch(st,
+    current = "The saved program is the one below.",
+    edited = "The saved program was edited by hand. Saving writes it again from the definition (the edited one is kept in programs/.edited/).",
+    own[[st]] %||% stop("No text for the program state ", st, ".", call. = FALSE))
+}
 .program_state_read <- function(f, last) {
   have <- readLines(f, warn = FALSE, encoding = "UTF-8")
   chk <- sub("^#  Checksum   : *", "",

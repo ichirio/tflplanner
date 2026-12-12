@@ -9,7 +9,8 @@
 # The part's items as YAML lines (as the report's file says them)
 .part_items_yaml <- function(content) {
   if (!length(content)) return("")
-  o <- tflspec::tfl_output("PART", "table", content = content)
+  # (the items alone: no report, so no template)
+  o <- tflspec::tfl_output("PART", "table", content = content, template = NULL)
   f <- tempfile("tflplanner-part", fileext = ".yml")
   on.exit(unlink(f), add = TRUE)
   tflspec::tfl_write_output(o, f)
@@ -29,7 +30,10 @@
   text <- gsub("\r", "", as.character(text %||% ""))
   if (!nzchar(trimws(text))) return(list())
   lines <- strsplit(text, "\n", fixed = TRUE)[[1L]]
-  y <- c("id: PART", "kind: table", "content:", paste0("  ", lines))
+  # (a report file names its template, PR-3b: a table's style; only the
+  # items are read back)
+  y <- c("id: PART", "kind: table", "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}", "content:",
+         paste0("  ", lines))
   f <- tempfile("tflplanner-part", fileext = ".yml")
   on.exit(unlink(f), add = TRUE)
   writeLines(enc2utf8(y), f, useBytes = TRUE)
@@ -163,12 +167,6 @@
 # place among the content's parts
 .part_name_of <- function(it, i) it$args$name %||% paste0("part", i + 1L)
 
-# the parts of a report's content: their names
-.part_names <- function(content) {
-  parts <- Filter(function(it) identical(it$fn, "plan_append"), content %||% list())
-  vapply(seq_along(parts), function(i) .part_name_of(parts[[i]], i), "")
-}
-
 # where the part called `name` is in a content (its index; NA none)
 .part_at <- function(content, name) {
   at <- which(vapply(content %||% list(), function(it) identical(it$fn, "plan_append"), NA))
@@ -237,7 +235,11 @@
   if (is.null(it)) return(NULL)
   hit <- .part_virtual$last
   if (!is.null(hit) && identical(hit$key, it$own)) return(hit$sheets)
-  o <- tflspec::tfl_output("PART", "table", content = it$own)
+  # (a report of the part's items: as a code report, it names a table's
+  # style of the planner's series, PR-3b)
+  ser <- tryCatch(.planner_series(x)$series, error = function(e) NULL)
+  o <- tflspec::tfl_output("PART", "table", content = it$own,
+                           template = if (!is.null(ser)) list(name = paste0(ser, c("/standard_letter", "/standard_table_style"))))
   back <- tryCatch(
     .sheets_from_spec(.spec_study_lean(x$spec$study), list(PART = o)),
     error = function(e) NULL)

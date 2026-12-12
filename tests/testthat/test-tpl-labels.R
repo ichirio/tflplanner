@@ -41,7 +41,7 @@ test_that("the card's top group: a key argument stays up at its default, another
 
 test_that("the series base templates' arguments have a heading and its Japanese", {
   s <- .strings()
-  for (t in c("tflspec_hierarchy", "tflspec_listing", "tflspec_shift", "km_cards", "tflspec_event", "tflspec_by_visit", "tflspec_pk_conc")) {
+  for (t in c("tflspec_hierarchy", "tflspec_listing", "tflspec_shift", "km_1", "tflspec_event", "tflspec_by_visit", "tflspec_pk_conc")) {
     d <- tryCatch(tflspec::tfl_arg_defs(template = paste0("tflspec_v1/", t)), error = function(e) NULL)
     if (!is.data.frame(d)) next
     doc <- if (is.null(d$description)) rep("", nrow(d)) else d$description
@@ -61,7 +61,8 @@ test_that("every tflspec_v1 template's arguments, help tips and label have their
   has_ja <- s$en[!is.na(s$ja) & nzchar(s$ja)]
   for (t in paste0("tflspec_v1/", sub("[.]yml$", "", list.files(dir, "[.]yml$")))) {
     d <- tryCatch(tflspec::tfl_arg_defs(template = t), error = function(e) NULL)
-    if (!is.data.frame(d)) next
+    # (a style definition, standard_table_style ...: no arguments, no card)
+    if (!is.data.frame(d) || !nrow(d)) next
     doc <- if (is.null(d$description)) rep("", nrow(d)) else d$description
     short <- ifelse(doc %in% names(.tpl_doc_labels), .tpl_doc_labels[doc], .tpl_arg_labels[d$name])
     expect_identical(d$name[is.na(short)], character(), info = t)

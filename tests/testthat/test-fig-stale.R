@@ -29,7 +29,7 @@ test_that("a figure from an ARD records the definition it read; batch.R knows it
   # the others record no ARD
   expect_true("record_report(report_id)" %in% program_code(p, "T-14-2-2"))
   # record_report() has the column
-  rs <- report_setup_code(p)
+  rs <- setup_code_of(p)
   expect_true(any(grepl("record_report <- function(output_id, ard = \"\", empty = NA)", rs, fixed = TRUE)))
   # (one element a statement: a line each)
   lines_of <- function(x) unlist(strsplit(x, "\n", fixed = TRUE))
@@ -66,9 +66,8 @@ test_that("record_report(): a listing says whether it has no rows, in the column
   # a listing of `data` records whether it is empty; a table does not say
   expect_true("record_report(report_id, empty = nrow(data) == 0)" %in% program_code(p, "L-16-2-7"))
   expect_true("record_report(report_id)" %in% program_code(p, "T-14-2-2"))
-  # record_report() as report_setup.R has it, run in the study folder
-  rec <- report_setup_code(p)
-  rec <- rec[seq(grep("^record_report <- function", rec), length(rec) - 1L)]
+  # record_report() as study_setup.R has it, run in the study folder
+  rec <- record_report_code(setup_code_of(p))
   sf <- file.path(s$path, study_layout()[["tfl"]], .report_status_name)
   dir.create(dirname(sf), recursive = TRUE, showWarnings = FALSE)
   # a row an earlier record_report() wrote: no `empty` column
@@ -162,7 +161,6 @@ runner_env <- function() {
   e <- new.env()
   sys.source(tflspec::tfl_runner_file(), envir = e)
   e$.batch_root <- "runs"
-  e$.batch_ard <- "output/ard/ard.rds"
   e$.batch_study <- "S-1"
   e$.batch_spec <- "spec"
   e$.batch_programs <- list(ard = "programs/ard/T1.R", tfl = "programs/tfl/F1.R")
@@ -206,7 +204,6 @@ test_that("a hand run of a report that reads the ARD of a report not selected st
     paste0("sys.source(", encodeString(tflspec::tfl_runner_file(), quote = "'"),
            ", envir = globalenv())"),
     ".batch_root <- 'runs'",
-    ".batch_ard <- 'output/ard/ard.rds'",
     ".batch_programs <- list(ard = c('programs/ard/T1.R', 'programs/ard/T2.R'),",
     "                        tfl = c('programs/tfl/T1.R', 'programs/tfl/L1.R'))",
     ".batch_ard_outputs <- c(T1.R = 'T1', T2.R = 'T2')",
@@ -246,7 +243,6 @@ test_that("a hand run of the reports alone stops: their ARD is not made in this 
     paste0("sys.source(", encodeString(tflspec::tfl_runner_file(), quote = "'"),
            ", envir = globalenv())"),
     ".batch_root <- 'runs'",
-    ".batch_ard <- 'output/ard/ard.rds'",
     ".batch_programs <- list(ard = 'programs/ard/T1.R', tfl = 'programs/tfl/T1.R')",
     ".batch_ard_outputs <- c(T1.R = 'T1')",
     ".batch_report_ids <- c(`programs/tfl/T1.R` = 'T1')",

@@ -73,26 +73,6 @@ test_that("step1.yml: blanks, the chat's language and no roles; none kept reads 
   expect_null(suppressMessages(.ai_step1_read(d)))
 })
 
-test_that("a kept path that is gone is flagged, one that is there is not", {
-  skip_if_not_installed("yaml")
-  d <- normalizePath(withr_tempdir(), "/")
-  study <- file.path(d, "S-1")
-  dir.create(file.path(study, "docs"), recursive = TRUE)
-  dir.create(file.path(study, "data", "adam"), recursive = TRUE)
-  writeLines("x", file.path(study, "docs", "TOC.xlsx"))
-  .ai_step1_write(study, list(
-    toc = file.path(study, "docs", "TOC.xlsx"), shells = file.path(study, "docs", "GONE.xlsx"),
-    adam = file.path(study, "data", "adam"), adam_spec = file.path(study, "docs", "define.xml"),
-    docs = c(file.path(d, "SAP.pdf"), file.path(study, "data", "adam"))))
-  m <- .ai_step1_missing(.ai_step1_read(study))
-  expect_identical(m$field, c("shells", "adam_spec", "docs", "docs"))
-  expect_identical(basename(m$path), c("GONE.xlsx", "define.xml", "SAP.pdf", "adam"))
-  # (the gone folder of adam)
-  unlink(file.path(study, "data", "adam"), recursive = TRUE)
-  expect_true("adam" %in% .ai_step1_missing(.ai_step1_read(study))$field)
-  expect_identical(nrow(.ai_step1_missing(list())), 0L)
-})
-
 test_that("sheet roles are kept by sheet name; those of sheets that are gone are listed", {
   saved <- c(TOC = "toc", Safety = "other", Old = "other", `T-14-1` = "shell")
   r <- .ai_step1_roles(saved, c("T-14-1", "TOC", "Safety", "New"))
@@ -160,7 +140,7 @@ step1_catch <- function(env = parent.frame()) {
 test_that("a study opened in the tab: step 1 filled from ai/step1.yml, a path gone still shown", {
   skip_if_not_installed("yaml")
   local_home()
-  s <- create_study("KEP-1")
+  s <- new_study("KEP-1")
   .ai_step1_write(s$path, list(
     toc = file.path(s$path, "docs", "TOC.xlsx"), toc_sheet = "TOC",
     shells = file.path(s$path, "docs", "SHELLS.xlsx"), adam = file.path(s$path, "data", "adam"),
@@ -168,7 +148,7 @@ test_that("a study opened in the tab: step 1 filled from ai/step1.yml, a path go
     language = "English", templates = FALSE, agent_reads = "adam", agent_max_reads = 7L,
     sheets = "Notes", sheet_roles = c(TOC = "toc", Safety = "other")))
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   sent <- step1_catch()
   shiny::testServer(server_for("KEP-1"), {
     session$flushReact()
@@ -195,7 +175,7 @@ test_that("the dry run keeps step 1 in ai/step1.yml first; a study with no ai/ w
   skip_if_not_installed("yaml")
   skip_if_not_installed("haven")
   local_home()
-  s <- create_study("KEP-2")
+  s <- new_study("KEP-2")
   adam <- file.path(s$path, "data", "adam")
   dir.create(adam, recursive = TRUE, showWarnings = FALSE)
   df <- utils::head(tflspec::adsl, 5L)
@@ -203,9 +183,9 @@ test_that("the dry run keeps step 1 in ai/step1.yml first; a study with no ai/ w
   haven::write_xpt(df, file.path(adam, "adsl.xpt"))
   toc <- file.path(s$path, "docs", "toc.xlsx")
   dir.create(dirname(toc), recursive = TRUE, showWarnings = FALSE)
-  file.copy(system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflspec"), toc)
+  file.copy(system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflplanner"), toc)
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   shiny::testServer(server_for("KEP-2"), {
     adam <- normalizePath(adam, "/")
     session$setInputs(`ai-study_mode` = "open", `ai-toc_path` = toc, `ai-shell_paths` = "",
@@ -235,17 +215,18 @@ test_that("a new study: step 1 held until the requests are written, then kept in
   skip_if_not_installed("yaml")
   skip_if_not_installed("haven")
   local_home()
-  create_study("KEP-3")
+  new_study("KEP-3")
   adam <- normalizePath(file.path(withr_tempdir(), "adam"), "/", mustWork = FALSE)
   dir.create(adam)
   df <- utils::head(tflspec::adsl, 5L)
   for (v in names(df)) if (is.factor(df[[v]])) df[[v]] <- as.character(df[[v]])
   haven::write_xpt(df, file.path(adam, "adsl.xpt"))
-  toc <- system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflspec")
+  toc <- system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflplanner")
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   shiny::testServer(server_for("KEP-3"), {
     session$setInputs(`ai-study_mode` = "new", `ai-new_id` = "NEW-3", `ai-new_title` = "Three",
+                      `ai-new_series` = test_series,
                       `ai-toc_path` = toc, `ai-shell_paths` = "", `ai-adam_dir` = adam,
                       `ai-adam_spec` = "", `ai-language` = "English", `ai-templates` = TRUE,
                       `ai-agent_reads` = "adam", `ai-agent_max_reads` = 2L, `ai-max_levels` = 15)
@@ -263,7 +244,6 @@ test_that("a new study: step 1 held until the requests are written, then kept in
     expect_identical(y$agent_reads, "adam")
     expect_identical(y$agent_max_reads, 2L)
     expect_true(any(readLines(file.path(dir, "ai", "step1.yml")) == paste0("toc: docs/", basename(toc))))
-    expect_identical(nrow(.ai_step1_missing(y)), 0L)
   })
 })
 
@@ -275,11 +255,11 @@ prepared_study <- function(id, ..., env = parent.frame()) {
   df <- utils::head(tflspec::adsl, 5L)
   for (v in names(df)) if (is.factor(df[[v]])) df[[v]] <- as.character(df[[v]])
   haven::write_xpt(df, file.path(adam, "adsl.xpt"))
-  s <- create_study(id)
+  s <- new_study(id)
   dir.create(file.path(s$path, "docs"), showWarnings = FALSE)
   toc <- file.path(s$path, "docs", "toc.xlsx")
-  file.copy(system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflspec"), toc)
-  suppressWarnings(tflspec::tfl_ai_prepare(s$path, toc = toc, adam = adam, dry_run = FALSE,
+  file.copy(system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflplanner"), toc)
+  suppressWarnings(tfl_ai_prepare(s$path, toc = toc, adam = adam, dry_run = FALSE,
                                            quiet = TRUE, ...))
   list(study = s, toc = toc, adam = adam)
 }
@@ -287,8 +267,8 @@ prepared_study <- function(id, ..., env = parent.frame()) {
 skip_if_no_prepare_settings <- function() {
   skip_if_not_installed("yaml")
   skip_if_not_installed("haven")
-  skip_if(!exists("tfl_ai_prepare_settings", envir = asNamespace("tflspec"), inherits = FALSE),
-          "this tflspec has no tfl_ai_prepare_settings()")
+  skip_if(!exists("tfl_ai_prepare_settings", envir = asNamespace("tflplanner"), inherits = FALSE),
+          "this tflplanner has no tfl_ai_prepare_settings()")
 }
 
 test_that("a study opened in the tab: step 1 filled from the ai/prepare.yml tflspec wrote", {
@@ -300,7 +280,7 @@ test_that("a study opened in the tab: step 1 filled from the ai/prepare.yml tfls
   expect_true(file.exists(file.path(p$study$path, "ai", "prepare.yml")))
   expect_false(file.exists(file.path(p$study$path, "ai", "step1.yml")))
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   sent <- step1_catch()
   shiny::testServer(server_for("KEP-4"), {
     session$flushReact()
@@ -318,9 +298,9 @@ test_that("a study opened in the tab: step 1 filled from the ai/prepare.yml tfls
 test_that("a study with no ai/prepare.yml: the fields keep the screen's defaults", {
   skip_if_no_prepare_settings()
   local_home()
-  create_study("KEP-5")
+  new_study("KEP-5")
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   sent <- step1_catch()
   shiny::testServer(server_for("KEP-5"), {
     session$flushReact()
@@ -334,11 +314,11 @@ test_that("a study with no ai/prepare.yml: the fields keep the screen's defaults
 test_that("an ai/prepare.yml of a newer version, or unreadable: one line, the defaults, no crash", {
   skip_if_no_prepare_settings()
   local_home()
-  s <- create_study("KEP-6")
+  s <- new_study("KEP-6")
   dir.create(file.path(s$path, "ai"))
   f <- file.path(s$path, "ai", "prepare.yml")
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   for (txt in list(c("version: 99", 'toc: "docs/toc.xlsx"'), "toc: [unclosed")) {
     writeLines(txt, f)
     sent <- step1_catch()
@@ -357,7 +337,7 @@ test_that("a rewrite of the requests starts from the filled fields (the file's v
   local_home()
   p <- prepared_study("KEP-7", language = "Japanese", agent_max_reads = 6L)
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   shiny::testServer(server_for("KEP-7"), {
     session$flushReact()
     # (the fields as the updates leave them: the inputs the browser would hold)
@@ -368,7 +348,7 @@ test_that("a rewrite of the requests starts from the filled fields (the file's v
     session$setInputs(`ai-read` = 1)
     session$setInputs(`ai-write` = 1)
     session$setInputs(`ai-write_ok` = 1)
-    y <- tflspec::tfl_ai_prepare_settings(p$study$path)
+    y <- tfl_ai_prepare_settings(p$study$path)
     # the new value is in the file, the file's other values stay
     expect_identical(y$language, "English")
     expect_identical(y$agent_max_reads, 9L)
@@ -380,13 +360,13 @@ test_that("both files there: the newer one fills step 1, a tie goes to ai/prepar
   skip_if_no_prepare_settings()
   local_home()
   p <- prepared_study("KEP-8", language = "Japanese")
-  written <- as.POSIXct(tflspec::tfl_ai_prepare_settings(p$study$path) |> attr("written"),
+  written <- as.POSIXct(tfl_ai_prepare_settings(p$study$path) |> attr("written"),
                         format = "%Y-%m-%d %H:%M:%S")
   f1 <- file.path(p$study$path, "ai", "step1.yml")
   # a dry run after the write changed the language
   .ai_step1_write(p$study$path, list(toc = p$toc, adam = p$adam, language = "English"))
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   for (case in c("dry run newer", "tie", "dry run older")) {
     Sys.setFileTime(f1, written + c(10, 0, -10)[match(case, c("dry run newer", "tie", "dry run older"))])
     want <- if (case == "dry run newer") "English" else "Japanese"

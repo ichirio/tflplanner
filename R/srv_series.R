@@ -23,13 +23,13 @@
 # whether a study holds its own copy of a series (its series.yml)
 .series_copied <- function(dir, series) {
   !is.null(dir) && !is.null(series) &&
-    file.exists(file.path(.series_copy_root(dir), series, "series.yml"))
+    file.exists(tflspec::.series_spec_file(file.path(.series_copy_root(dir), series)))
 }
 
 # The series' values in the study's copy, NULL when the study has none
 .series_copy_values <- function(dir, series) {
   if (!.series_copied(dir, series)) return(NULL)
-  x <- .series_fn("tfl_series_read")(series, dir = .series_copy_root(dir))
+  x <- tflspec::tfl_series_read(series, dir = .series_copy_root(dir))
   as.list(x$values %||% list())
 }
 
@@ -63,12 +63,12 @@
       stop("The study has no copy of the series ", s, " (spec/series/", s,
            "/series.yml): its values cannot be saved.", call. = FALSE)
     }
-    src <- .series_fn("tfl_series_read")(s)$values %||% list()
+    src <- tflspec::tfl_series_read(s)$values %||% list()
     vals <- tryCatch(.series_values_to_set(edits[[s]], src, .series_own_text(root, s, src)),
                      error = function(e) stop("A value of the series ", s, " is not YAML: ",
                                               conditionMessage(e), call. = FALSE))
-    .series_fn("tfl_series_values_set")(root, s, vals)
-    files[nrow(files) + 1L, ] <- list(file.path(.series_copy_root(root), s, "series.yml"), "written")
+    tfl_series_values_set(root, s, vals)
+    files[nrow(files) + 1L, ] <- list(tflspec::.series_spec_file(file.path(.series_copy_root(root), s)), "written")
   }
   files
 }
@@ -151,7 +151,7 @@
 
   series_list <- shiny::reactive({
     rv$list_ver
-    tryCatch(.series_fn("tfl_series_list")(), error = fail)
+    tryCatch(tflspec::tfl_series_list(), error = fail)
   })
   output$series_list <- DT::renderDT({
     d <- series_list()
@@ -168,7 +168,7 @@
     copies_ver()
     dir <- study_dir()
     if (is.null(dir) || !dir.exists(dir)) return(NULL)
-    tryCatch(.series_fn("tfl_template_status")(dir), error = fail)
+    tryCatch(tfl_template_status(dir), error = fail)
   })
   # the series chosen: the row clicked, else one the study has copied,
   # else the first
@@ -186,7 +186,7 @@
     s <- rv$series
     rv$list_ver
     if (is.null(s)) return(NULL)
-    tryCatch(.series_fn("tfl_series_read")(s), error = fail)
+    tryCatch(tflspec::tfl_series_read(s), error = fail)
   })
   # the study's own values for the chosen series, as saved: its copy's
   # values that are not the source's (each value as YAML text)
@@ -326,7 +326,7 @@
           .series_values_ui(x$values, list(), list(), t, x$descriptions),
           shiny::p(class = "small text-muted",
                    if (is.null(dir)) t("Open a study to change its values.") else
-                     t("This study has no copy of this series yet: adding a report from one of its templates copies it.")))
+                     t("This study has no copy of this series: copy it into the study first (tfl_copy_templates()).")))
       } else {
         # (the fields' texts as drawn: their values coming back are no edit)
         d <- shiny::isolate(rv$draft)
@@ -360,7 +360,7 @@
     shiny::tagList(
       shiny::h6(class = "mt-3 mb-1",
                 with_tip(t("This study's copies (spec/series/)"),
-                         t("The series and templates this study reads, copied from their source when a report first used them (tfl_template_status). A source changed since is not taken in by itself: look at the differences and copy the template again."))),
+                         t("The series and templates this study reads, copied from their source when the study was made or with tfl_copy_templates() (tfl_template_status). A source changed since is not taken in by itself: look at the differences and copy the template again."))),
       .series_copies_ui(copies(), t))
   })
   status_of <- function(id) {
@@ -372,7 +372,7 @@
     dir <- study_dir()
     id <- input$series_diff$key
     if (is.null(dir) || is.null(id)) return()
-    lines <- tryCatch(.series_fn("tfl_template_diff")(dir, id), error = fail)
+    lines <- tryCatch(tfl_template_diff(dir, id), error = fail)
     if (is.null(lines)) return()
     shiny::showModal(shiny::modalDialog(
       title = sprintf(t("Differences of %s: this study's copy against the source"), id),
@@ -386,8 +386,16 @@
   })
   recopy <- function(dir, id) {
     # (the study's edits lost: asked before, so tflspec's warning is not said again)
-    out <- tryCatch(suppressWarnings(.series_fn("tfl_recopy_templates")(dir, id)), error = fail)
+    out <- tryCatch(suppressWarnings(tfl_recopy_templates(dir, id)), error = fail)
     if (is.null(out)) return()
+    # (an unsaved text of that file in the planner would write the study's
+    # edit back at the next save: dropped, the copy is the file now)
+    if (!grepl("/R/", id, fixed = TRUE)) {
+      rel <- tflspec::.series_template_file(file.path(tflspec::.study_path("series"), sub("/.*$", "", id)), sub("^[^/]*/", "", id))
+      p <- shiny::isolate(planner$get())
+      q <- .spec_drop_series_text(p, rel)
+      if (!identical(q, p)) planner$set(q)
+    }
     rv$copy_ver <- rv$copy_ver + 1L
     notify(sprintf(t("Copied %s again from the source."), id))
   }

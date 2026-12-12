@@ -1,8 +1,8 @@
 id: F-14-2-1
 kind: figure
 label: Mean change from baseline in systolic blood pressure
-extends:
-  - defaults
+template:
+  name: [tflspec_v1/standard_letter, tflspec_v1/standard_figure_style]
 data:
   source: code
   population: SAF
@@ -31,14 +31,14 @@ content: !r |-
     theme_tfl() + theme(legend.position = "bottom")
   tfl_check(plot)
   content <- plot
+tokens:
+  OUTPUT_TITLE: Mean (SE) Change from Baseline in Systolic Blood Pressure over Time
+  OUTPUT_POPULATION: Safety Analysis Set
 page:
   footer:
     '1':
       left: 'Vertical bars: mean +/- SE.  Systolic blood pressure on day 1 of each
         21-day cycle.'
-  tokens:
-    OUTPUT_TITLE: Mean (SE) Change from Baseline in Systolic Blood Pressure over Time
-    OUTPUT_POPULATION: Safety Analysis Set
   rtf_page:
     orientation: landscape
 

@@ -256,7 +256,7 @@
   }
   tpl_modal_ui <- function() {
     shiny::tagList(lapply(report_types(), function(kind) {
-      tp <- .tpl_list(kind)
+      tp <- .tpl_list(kind, shiny::isolate(rv$study$path))
       ser <- .tpl_series_templates()
       shiny::conditionalPanel(
         sprintf("input.modal_type == '%s'", kind),
@@ -338,7 +338,7 @@
   # it: not offered -- a flag that is an analysis set is registered in the
   # study first (#868, codex review 9).  NULL when there are none.
   tpl_flags_text <- function() {
-    fl <- .tpl_flags_undefined(tpl_data()[["ADSL"]], rv$p$ard$populations)
+    fl <- .tpl_flags_undefined(tpl_data()[[tflspec::.subject_data()]], rv$p$ard$populations)
     if (!length(fl)) return(NULL)
     sprintf(t("ADSL's Y/N flags %s are not study populations: a flag that is a real analysis set is registered as a study population (spec/data.yml populations) first, then chosen here."),
             paste(fl, collapse = ", "))
@@ -430,7 +430,7 @@
     ds <- toupper(trimws(input[[tpl_arg_id(nm, ".data_ds")]] %||% ""))
     par <- trimws(input[[tpl_arg_id(nm, ".data_param")]] %||% "")
     if (!nzchar(ds)) return(structure(list(), missing = t("Dataset (read)")))
-    if (ds != "ADSL" && !nzchar(par)) return(structure(list(), missing = t("Parameter (param)")))
+    if (ds != tflspec::.subject_data() && !nzchar(par)) return(structure(list(), missing = t("Parameter (param)")))
     list(steps = .tpl_steps_from(ds, NULL, par))
   }
   # what is in an argument's field (a picked "Add all suggested" is the suggestion)
@@ -564,21 +564,6 @@
     tpl_ready$id <- if (tpl) id
     tpl_mode_send(tpl, kind, loading = !is.null(id), ready = !is.null(id) && !tpl, id = id)
   }, ignoreNULL = FALSE, priority = 99)
-  # A series template copied into the open study (tflspec's
-  # tfl_copy_templates(); said when it is a new copy): FALSE when it
-  # could not be, tflspec's error said
-  tpl_copy <- function(name) {
-    msg <- tryCatch(.tpl_copy_into_study(rv$study$path, name, t), error = function(e) {
-      notify(conditionMessage(e), "error")
-      FALSE
-    })
-    if (isFALSE(msg)) return(FALSE)
-    if (!is.null(msg)) {
-      notify(msg, "message")
-      tpl_copies_ver(tpl_copies_ver() + 1L)
-    }
-    TRUE
-  }
   add_template_report <- function(id, desc) {
     .tpl_trace("OK", start = TRUE)
     # (not made: the page's "Loading ..." taken away again)
@@ -595,8 +580,11 @@
     if (is.null(rv$p$spec)) {
       return(fail(t("A template report needs the study's YAML spec (save the study first)."), "error"))
     }
-    # (the study reads only its own copy of a template: copied first)
-    if (!tpl_copy(nm)) return(fail(NULL, NULL))
+    # (the study reads only its own copy of a template, made with the
+    # study: nothing is copied here, canon 11-24)
+    if (!.tpl_is_copied(rv$study$path, nm)) {
+      return(fail(sprintf(t("The study has no copy of the template %s: copy it into the study first (tfl_copy_templates())."), nm), "error"))
+    }
     kind <- input$modal_type
     sec <- trimws(input$modal_section %||% "")
     # (the page shows the new report's steps from its first draw)
@@ -615,7 +603,7 @@
     pop <- as.character(attr(args, "population") %||% NA_character_)
     attr(args, "population") <- NULL
     o <- tflspec::tfl_output(id, kind, label = if (is.na(desc)) NA_character_ else desc,
-                             template = .tpl_write_args(list(name = nm), args, by_step = TRUE),
+                             template = .tpl_write_args(list(name = nm), args),
                              data = if (length(dat$steps)) list(steps = dat$steps))
     own <- tryCatch(tflspec::tfl_report_set(o, rv$p$spec$study), error = function(e) NA_character_)
     if (.is_blank(pop)) pop <- own
@@ -850,7 +838,10 @@
     tp <- .tpl_of(rv$p, id %||% "")
     to <- input$tpl_switch
     if (is.null(tp) || is.null(to)) return()
-    if (!tpl_copy(to)) return(tpl_ver(tpl_ver() + 1L))
+    if (!.tpl_is_copied(rv$study$path, to)) {
+      notify(sprintf(t("The study has no copy of the template %s: copy it into the study first (tfl_copy_templates())."), to), "error")
+      return(tpl_ver(tpl_ver() + 1L))
+    }
     to_prm <- .tpl_params(to)
     args <- tp$args[tpl_switch_keep(tp, to_prm)]
     # (to a KM type: the old template's data stage -- its dataset, its
@@ -862,11 +853,11 @@
     if (.tpl_own_data(to_prm)) {
       have <- rv$p$spec$outputs[[id]]$data$steps
       f <- .tpl_steps_fields(have)
-      if (!length(have) || (f$fields && !nzchar(f$param) && !identical(toupper(f$dataset), "ADSL"))) {
+      if (!length(have) || (f$fields && !nzchar(f$param) && !identical(toupper(f$dataset), tflspec::.subject_data()))) {
         from <- .tpl_params(tp$name)
         ds <- as.character(tp$args$data %||% from$data$default %||% "")[1L]
         par <- as.character(tp$args$param %||% from$param$default %||% "")[1L]
-        if (!nzchar(ds) || (!identical(toupper(ds), "ADSL") && !nzchar(par))) {
+        if (!nzchar(ds) || (!identical(toupper(ds), tflspec::.subject_data()) && !nzchar(par))) {
           tpl_ver(tpl_ver() + 1L)
           return(notify(sprintf(t("%s takes the report's data: fill in param (the PARAMCD) first."), to),
                         "warning"))
@@ -1170,6 +1161,14 @@
       none <- !any(sec_of %in% part) && !(part == "data" && own_data)
       # (a template with no page arguments: no card, the step is the page's)
       if (none && part == "page") return(NULL)
+      # (a step the template puts nothing in: no card, the step starts
+      # empty and the report's function cards define it -- unless a
+      # template item of the step was left out by its `when:`: the card
+      # stays, to say which and why, plan 18.2)
+      if (none && .tpl_step_card_gone(.tpl_step_has_items(p$spec$outputs[[id]], study, part),
+                                      .tpl_conditions(p, id, part))) {
+        return(NULL)
+      }
       return(bslib::card(
         class = "mb-2 border-primary",
         bslib::card_header(shiny::strong(sprintf(t("Template arguments: %s"), .tpl_step_word[[part]]))),
@@ -1183,6 +1182,9 @@
                                                 pop_choices(pid),
                                                 selected = pid, width = "100%"),
           block(part),
+          # (the template's items placed only when a param says so, and why
+          # one is left out: plan 18.2)
+          .tpl_conditions_ui(.tpl_conditions(p, id, part), t, tp$name, part, lang),
           if (none) shiny::p(class = "small text-muted mb-0", t("This template has no arguments in this step.")))))
     }
     # (the head: the required arguments empty in any step, with the step's name)
@@ -1194,7 +1196,7 @@
                   .tpl_arg_section(tp$name, a)
                 sprintf("%s (%s)", a, t(.step_labels[[sec]]))
               }, ""), collapse = ", ")))
-    others <- .tpl_list(kind)$name
+    others <- .tpl_list(kind, rv$study$path)$name
     # (what the report's template: holds that is no argument of the
     # template: kept as written and shown, tflspec stops on it -- #751)
     extra <- setdiff(names(args), names(prm_all))
@@ -1260,7 +1262,7 @@
       names(d) <- tolower(names(d))
       # a figure that reads an ARD (forest_hr): the ARD of its analyses made
       # for the preview, as a table template's preview makes its own (not
-      # the study's ard.rds, which may not be made); tfl_content_run() adds
+      # the report's own ARD file, which may not be made); tfl_content_run() adds
       # the helpers (ard_stats ...) when it has `ard`
       src <- .fig_ard_source(p, id)
       if (src$kind %in% c("own", "table")) {
@@ -1417,7 +1419,7 @@
       id <- tpl_now()
       shiny::req(id)
       rv$ard_ver
-      out <- .study_ard_rel(rv$p$ard)
+      out <- "output/ard/ard.rds"
       run <- shiny::p(class = "small text-muted mb-1",
                       sprintf(t("A run saves it in the study's ARD (%s)."), out))
       # no ARD made yet: Update preview makes it

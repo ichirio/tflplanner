@@ -1,0 +1,84 @@
+id: T-14-3-1
+kind: table
+template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
+label: Treatment-Emergent Adverse Events by System Organ Class and Preferred Term
+data:
+  - id: adsl_sub
+    from: ADSL
+    population: SAF
+  - id: adae_sub
+    from: ADAE
+    subjects_in: adsl_sub
+    where: !r TRTEMFL == "Y"
+analysis:
+  - id: AE
+    method: hierarchical
+    data: adae_sub
+    by:
+      - TRT01A
+    variables:
+      - AEBODSYS
+      - AEDECOD
+    args: !r over_variables = TRUE
+  - id: BIGN
+    method: categorical
+    data: adsl_sub
+    variables:
+      - TRT01A
+content:
+  - normalize_ard:
+      hierarchy:
+        - AEBODSYS
+        - AEDECOD
+      overall: Subjects with at least one TEAE
+  - table_plan:
+      cols: TRT01A
+      rows:
+        group1: AEBODSYS
+  - plan_levels:
+      TRT01A:
+        - Drug X
+        - Control
+  - plan_sort:
+      keys:
+        - .overall
+        - group1
+        - .depth
+        - -n
+        - label
+  - plan_col_header:
+      header:
+        - line: '1'
+          cols: row_label
+          text: System Organ Class
+        - line: '1'
+          cols: .values
+          span: each
+          text: '{col}'
+        - line: '2'
+          cols: row_label
+          text: '  Preferred Term'
+        - line: '2'
+          cols: .values
+          span: each
+          text: (N={n})
+page:
+  titles:
+    '1':
+      center: Table 14.3.1
+    '2':
+      center: Treatment-Emergent Adverse Events by System Organ Class and Preferred
+        Term
+    '3':
+      center: Safety Population
+  footnotes:
+    '1':
+      left: A subject is counted once in a system organ class and once in a preferred
+        term.
+ai:
+  assumptions:
+    - where: data
+      item: where
+      assumption: "treatment-emergent is TRTEMFL == 'Y'"
+      question: Is TRTEMFL the treatment-emergent flag?
+

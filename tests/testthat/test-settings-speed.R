@@ -87,7 +87,7 @@ test_that("a settings change and its save bridge no report and count the same fo
   big <- suppressMessages(sample_study_copy())
   speed_define(big)
   p2 <- add_output(add_output(new_planner(), "T1", description = "one"), "T2", description = "two")
-  small <- suppressMessages(create_study("SPEED2", planner = p2))
+  small <- suppressMessages(new_study("SPEED2", planner = p2))
   speed_define(small)
   expect_gt(nrow(big$planner$outputs), 10L)
   res <- lapply(c(big = big$meta$study_id, small = "SPEED2"), function(id) {
@@ -155,9 +155,9 @@ test_that("the study's own settings and the ADaM levels row change study.yml alo
   on.exit(unlink(c(w1$dir, w2$dir), recursive = TRUE), add = TRUE)
   expect_identical(names(w1$text), names(w2$text))
   differ <- names(w1$text)[!vapply(names(w1$text), function(r) identical(w1$text[[r]], w2$text[[r]]), NA)]
-  expect_identical(differ, .study_file)
+  expect_identical(differ, .study_file())
   # and study.yml is what the study-only bridge writes
   o2 <- .spec_bridge_study(b2, s$meta, codelists = scl)
   on.exit(unlink(o2$dir, recursive = TRUE), add = TRUE)
-  expect_identical(o2$text[[.study_file]], w2$text[[.study_file]])
+  expect_identical(o2$text[[.study_file()]], w2$text[[.study_file()]])
 })

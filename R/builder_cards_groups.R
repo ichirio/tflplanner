@@ -107,7 +107,9 @@ arg_more <- function(id, fn, used = character(), schema = NULL, lang = "en",
 # columns, step, tier, required, default, default_kind; .schema_with_defs())
 .schema_of <- function(fn) {
   if (is.null(fn) || !requireNamespace("tflspec", quietly = TRUE)) return(NULL)
-  ent <- tryCatch(tflspec::tfl_schema(fn), error = function(e) NULL)
+  # (in the open report's scope: a function of its template's series has
+  # its entry there, tflspec#1096)
+  ent <- tryCatch(.in_cards_scope(tflspec::tfl_schema(fn)), error = function(e) NULL)
   if (is.null(ent) || !is.character(fn) || length(fn) != 1L) return(ent)
   .schema_with_defs(ent, .arg_defs(fn = fn))
 }
@@ -115,7 +117,7 @@ arg_more <- function(id, fn, used = character(), schema = NULL, lang = "en",
 # an argument's help text, NULL for none
 .schema_help <- function(fn, arg) {
   if (!requireNamespace("tflspec", quietly = TRUE)) return(NULL)
-  h <- tryCatch(tflspec::tfl_schema_help(fn, arg), error = function(e) NA_character_)
+  h <- tryCatch(.in_cards_scope(tflspec::tfl_schema_help(fn, arg)), error = function(e) NA_character_)
   if (is.null(h) || length(h) != 1L || is.na(h) || !nzchar(h)) NULL else h
 }
 
@@ -181,29 +183,6 @@ nav_hint <- function(text, where = c("group", "field"), lang = "en") {
 }
 
 # ---- adding an item --------------------------------------------------------------------
-
-# The "add an item" field: a selectize of the schema's functions, narrowed
-# to `kinds` (a figure entry's `figure:`, or "plan" for a table's verbs),
-# each labelled "meaning (fn)", grouped by kind; `pkg::fn` typed is taken
-# as it is.  Enter adds (the button `<id>__add`), and the first field of
-# the new card gets the focus.
-#' @noRd
-add_item_input <- function(id, kinds = NULL, schema = NULL, lang = "en", placeholder = NULL) {
-  t <- function(x) tr(x, lang)
-  schema <- schema %||% (if (requireNamespace("tflspec", quietly = TRUE)) {
-    tryCatch(tflspec::tfl_schema(), error = function(e) NULL)
-  })
-  entries <- .item_choices(schema, kinds, lang)
-  shiny::div(
-    class = "rp-add-item", `data-add` = id,
-    shiny::selectizeInput(
-      id, NULL, choices = c(stats::setNames("", ""), entries), selected = "", width = "100%",
-      options = list(create = TRUE, createOnBlur = FALSE, maxItems = 1,
-                     placeholder = placeholder %||% t("Add an item (type a function name)"),
-                     optgroupField = "kind", labelField = "label", searchField = list("label", "value"))),
-    shiny::tags$button(type = "button", id = paste0(id, "__add"),
-                       class = "btn btn-sm btn-outline-secondary action-button rp-add-btn", t("Add")))
-}
 
 # the functions offered: a named vector (value fn, name "meaning (fn)"),
 # in the schema's rank

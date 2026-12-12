@@ -141,7 +141,20 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   spec$study <- spec$study %||% NULL
   r <- tflspec::tfl_review_spec(spec = spec, ard = p$ard, listings = p$lf,
                                 figures = p$fig_designs, facts = facts)
-  .review_bind(list(.review_no_read_ard(r, p), .rules_report_list(p), .rules_ard_list(p)))
+  r <- .review_study_cells(.review_no_read_ard(r, p), p)
+  .review_bind(list(r, .rules_report_list(p), .rules_ard_list(p)))
+}
+
+# tflspec's T10 "analyses but no cells row" looks for a report's own cells
+# rows and the study's (rows with no output_id); the study's are no sheet
+# rows now but the plan_cells card of its copy of its series' standard_table_style
+# (tflspec#1078, .cells_study()), which tflspec's review of the sheets does
+# not see: with that card, every table has cells, and T10 is dropped
+.review_study_cells <- function(r, p) {
+  if (!is.data.frame(r) || !any(r$rule %in% "T10")) return(r)
+  sc <- tryCatch(.cells_study(p), error = function(e) list())
+  if (!length(sc)) return(r)
+  r[!r$rule %in% "T10", , drop = FALSE]
 }
 
 # The page sheet's "(none)" (a value left out here, `!unset` in the YAML; the
@@ -715,7 +728,7 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
   f <- structure(list(datasets = lapply(units, `[[`, "dataset"),
                       populations = do.call(c, c(list(list()), unname(lapply(units, `[[`, "populations")))),
                       conditions = cond, ard = list(),
-                      id = if (length(units)) units[[1L]]$id else "USUBJID",
+                      id = if (length(units)) units[[1L]]$id else .adata_subject_key(),
                       max_levels = if (length(units)) units[[1L]]$max_levels else 200L,
                       made = made),
                  class = "tfl_data_facts")
@@ -724,19 +737,19 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
   f
 }
 
-# What each report's ARD holds (the study ARD's rows of it, an ARD taken
-# in), kept in the store while the files do not change
+# What each report's ARD holds (its own ARD file, an ARD taken in), kept in
+# the store while the files do not change
 .review_ard_facts <- function(study, home = tflplanner_home()) {
   p <- study$planner
-  f <- .study_ard_file(study)
-  if (!file.exists(f)) return(list())
+  f <- .report_ard_files(study)
+  if (!length(f)) return(list())
   i <- file.info(f)
   key <- list(path = normalizePath(f, "/"), mtime = as.numeric(i$mtime), size = i$size,
               tflspec = as.character(utils::packageVersion("tflspec")))
   cf <- file.path(.store_dir(study$meta$study_id, home), "facts", "_ard.rds")
   hit <- if (file.exists(cf)) tryCatch(readRDS(cf), error = function(e) NULL)
   if (!is.null(hit) && identical(hit$key, key)) return(hit$facts)
-  a <- tryCatch(readRDS(f), error = function(e) NULL)
+  a <- .bind_ard_parts(lapply(f, function(x) tryCatch(readRDS(x), error = function(e) NULL)))
   if (is.null(a) || !"output_id" %in% names(a)) return(list())
   ids <- unique(stats::na.omit(as.character(unlist(a$output_id))))
   oid <- as.character(unlist(lapply(a$output_id, function(x) x[1L])))

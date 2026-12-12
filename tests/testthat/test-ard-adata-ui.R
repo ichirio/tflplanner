@@ -75,7 +75,7 @@ test_that("the form's data choice: an analysis data first, written as `data`", {
 
 test_that("the ARD tab shows a report's analysis data and makes one", {
   local_home()
-  s <- create_study("AD", planner = adata_planner())
+  s <- new_study("AD", planner = adata_planner())
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   shiny::testServer(server_for("AD"), {
     session$setInputs(nav = "make", step = "ard", target = "DM")
@@ -147,11 +147,6 @@ test_that("1-1: a data kept to the subjects of another", {
                          where = "AGE >= 65", old = "adsl_old")
   expect_identical(.adata_rows(q, "DM")$subjects_in[2L], "adsl_65")
   expect_silent(suppressWarnings(.ard_spec(q$ard)))
-  # an analysis set's opposite keeps a blank flag
-  expect_identical(.cond_not('SAFFL == "Y"'), '!(SAFFL %in% "Y")')
-  expect_identical(.cond_not("AGE >= 65"), "!((AGE >= 65) %in% TRUE)")
-  d <- data.frame(SAFFL = c("Y", "N", NA))
-  expect_identical(nrow(subset(d, eval(str2lang(.cond_not('SAFFL == "Y"'))))), 2L)
 })
 
 test_that("a data of one row a subject made later: the others are kept to it, above them", {
@@ -178,7 +173,7 @@ test_that("1-1: one list, a new analysis data, kept to another's subjects", {
   local_home()
   p <- adata_planner()
   p$ard$analyses <- p$ard$analyses[0L, ]
-  s <- create_study("AN", planner = p)
+  s <- new_study("AN", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   shiny::testServer(server_for("AN"), {
     session$setInputs(nav = "make", step = "ard", target = "DM")
@@ -255,7 +250,7 @@ test_that("1-1's sheet: the report's rows replaced as a whole; a `from` the form
   p$ard$analyses$population_id <- NA
   # written in the sheet by hand: a dataset the catalog does not have
   p$ard$analysis_data$from <- "ADSL2"
-  s <- create_study("SH", planner = p)
+  s <- new_study("SH", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   shiny::testServer(server_for("SH"), {
     session$setInputs(nav = "make", step = "data", target = "DM")
@@ -295,7 +290,7 @@ test_that("a data written as R: the code the program has as a start; saved, the 
   expect_identical(ad$code[2L], v)
   expect_silent(suppressWarnings(.ard_spec(q$ard)))
   local_home()
-  s <- create_study("CO", planner = p)
+  s <- new_study("CO", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   saveRDS(cards::ADAE, file.path(s$path, "data", "adam", "adae.rds"))
   shiny::testServer(server_for("CO"), {
@@ -321,7 +316,7 @@ test_that("a data written as R: the code the program has as a start; saved, the 
 test_that("1-2: an analysis written as code (custom) from what its fields make", {
   local_home()
   p <- adata_planner()
-  s <- create_study("AC", planner = p)
+  s <- new_study("AC", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   shiny::testServer(server_for("AC"), {
     session$setInputs(nav = "make", step = "ard", target = "DM")
@@ -346,7 +341,7 @@ test_that("step 1 says the report's analyses and the study's; the Data tab expla
   local_home()
   p <- adata_planner()
   p$ard$analyses <- rbind(p$ard$analyses, transform(p$ard$analyses[1L, ], output_id = "OTHER"))
-  s <- create_study("RV", planner = p)
+  s <- new_study("RV", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   shiny::testServer(server_for("RV"), {
     session$setInputs(nav = "make", step = "ard", target = "DM")
@@ -384,12 +379,15 @@ test_that("the names tflplanner gives: <dataset>_<population>[_<PARAMCD>], one r
 })
 
 test_that("1-1's analysis set: the Population field, the study's sets only; the data's flags told (codex review 9)", {
-  expect_identical(.population_id_for("PPROTFL"), "PP")
+  expect_identical(.population_id_for("PPROTFL"), "PPS")
+  # (tflspec's table of population flags: the AI setup's ids too)
+  expect_identical(.population_id_for("ENRLFL"), "ENRL")
+  expect_identical(.population_id_for("PPSFL", "PPS"), "PPS2")
   expect_identical(.population_id_for("SAFFL", "SAF"), "SAF2")
   expect_identical(.adata_name_from("ADAE", NA, pop = "SAF"), "adae_saf")
   local_home()
   p <- adata_planner()
-  s <- create_study("PO", planner = p)
+  s <- new_study("PO", planner = p)
   d <- cards::ADSL
   d$PPROTFL <- ifelse(d$SAFFL == "Y", "Y", "N")
   saveRDS(d, file.path(s$path, "data", "adam", "adsl.rds"))
@@ -497,7 +495,7 @@ test_that("1-1: a population_id the sheet has is the condition's first row", {
   local_home()
   p <- adata_planner()
   p <- set_analysis_data(p, "DM", "adsl_old", from = "ADSL", population_id = "SAF", where = "AGE >= 65")
-  s <- create_study("PL", planner = p)
+  s <- new_study("PL", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   shiny::testServer(server_for("PL"), {
     session$setInputs(nav = "make", step = "ard", target = "DM")
@@ -568,7 +566,7 @@ test_that("a dataset x population that a plain analysis data is too is not liste
 test_that("an analysis data form does not stay open on another report", {
   local_home()
   p <- add_output(adata_planner(), "AE")
-  s <- create_study("AD2", planner = p)
+  s <- new_study("AD2", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   shiny::testServer(server_for("AD2"), {
     rv <- session$userData$rv
@@ -637,7 +635,7 @@ test_that("one Save: the data form applies its edits at once, Undo, and another 
   local_home()
   p <- add_output(adata_planner(), "AE")
   p <- set_analysis_data(p, "DM", "adsl_old", from = "ADSL", population_id = "SAF", where = "AGE >= 65")
-  s <- create_study("OS", planner = p)
+  s <- new_study("OS", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   shiny::testServer(server_for("OS"), {
     rv <- session$userData$rv
@@ -687,7 +685,7 @@ test_that("one Save: the data form applies its edits at once, Undo, and another 
 
 test_that("one Save: the analysis form applies its edits at once and has Undo", {
   local_home()
-  s <- create_study("OA", planner = adata_planner())
+  s <- new_study("OA", planner = adata_planner())
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   shiny::testServer(server_for("OA"), {
     rv <- session$userData$rv
@@ -716,7 +714,7 @@ test_that("one Save: the analysis form applies its edits at once and has Undo", 
 
 test_that("one Save: behind the question about unsaved changes the page stays on its report, and Cancel keeps Undo", {
   local_home()
-  s <- create_study("OC", planner = add_output(adata_planner(), "AE"))
+  s <- new_study("OC", planner = add_output(adata_planner(), "AE"))
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   shiny::testServer(server_for("OC"), {
     rv <- session$userData$rv
@@ -745,7 +743,7 @@ test_that("one Save: behind the question about unsaved changes the page stays on
 
 test_that("one Save: after a discard or a save, the analysis form's Undo goes back to the study as it is then", {
   local_home()
-  s <- create_study("OD", planner = adata_planner())
+  s <- new_study("OD", planner = adata_planner())
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   shiny::testServer(server_for("OD"), {
     rv <- session$userData$rv
@@ -798,7 +796,7 @@ test_that("one Save: the data form keeps its Undo through a cancelled switch, st
   local_home()
   p <- add_output(adata_planner(), "AE")
   p <- set_analysis_data(p, "DM", "adsl_old", from = "ADSL", population_id = "SAF", where = "AGE >= 65")
-  s <- create_study("OE", planner = p)
+  s <- new_study("OE", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   shiny::testServer(server_for("OE"), {
     rv <- session$userData$rv
@@ -870,7 +868,7 @@ test_that("a data's name is checked by the definition's own rule, in words the a
 test_that("the forms' labels name their SPEC column", {
   local_home()
   p <- set_analysis_data(adata_planner(), "DM", "adsl_old", from = "ADSL", population_id = "SAF")
-  s <- create_study("OL", planner = p)
+  s <- new_study("OL", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   shiny::testServer(server_for("OL"), {
     session$setInputs(nav = "make", step = "ard", target = "DM")

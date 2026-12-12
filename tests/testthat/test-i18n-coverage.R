@@ -28,10 +28,7 @@ test_that("every tflspec text the app shows has a row with its Japanese", {
     "part of a tflspec text",
   "(none here)" = "part of a tflspec comment",
   # words a comment or a longer text of tflplanner / rtfreporter has
-  "Modified" = "part of an rtfreporter comment",
   "as generated" = "part of a tflplanner comment",
-  "The whole study" = "part of a tflplanner comment",
-  "no section" = "part of a tflplanner comment",
   "Check the definition" = "part of a tflplanner function's title")
 
 test_that("every row's English is a text the app can show", {

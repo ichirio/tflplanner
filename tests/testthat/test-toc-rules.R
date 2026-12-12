@@ -398,7 +398,7 @@ test_that("a csv TOC is one sheet; heading rows are sections, rows with no title
 test_that("taken in by the rules: the reports, the Topline batch, the record, the profile, shells.csv", {
   skip_on_cran()
   local_home()
-  st <- create_study("TR", planner = new_planner())
+  st <- new_study("TR", planner = new_planner())
   f <- two_phase_book()
   res <- toc_import_read(f, toc_rules())
   sp <- toc_import_spec(res)
@@ -414,7 +414,7 @@ test_that("taken in by the rules: the reports, the Topline batch, the record, th
   expect_identical(log$sources, "1")
   expect_identical(log$unread, "2")
   expect_true(is.na(log$standards_md5))
-  links <- toc_shell_links(st)
+  links <- utils::read.csv(file.path(.toc_dir(st), "shells.csv"), colClasses = "character", na.strings = "")
   expect_identical(links$sheet[links$output_id == "t.14.1.1.b"], "t.14.1.1-2")
   expect_identical(links$file[1], "TOC001_XYZ_TFL_shells.xlsx")
   expect_identical(links$original[1], "XYZ_TFL_shells.xlsx")
@@ -456,7 +456,7 @@ test_that("taken in by the rules: the reports, the Topline batch, the record, th
 
 test_that("the dialog: two files found, a sheet switched, the id rule, Take it in with the Topline batch, again as the last time", {
   local_home()
-  create_study("TQ", planner = new_planner())
+  new_study("TQ", planner = new_planner())
   tfl <- two_phase_book(path = file.path(tempdir(), "XYZ_TFL_shells.xlsx"))
   lst <- toc_workbook(list(
     TOC_listing = list(c(NA), c("Shell Number", "g-", "Title1", "Title2"),
@@ -508,7 +508,7 @@ test_that("the dialog: two files found, a sheet switched, the id rule, Take it i
     expect_match(res, "Topline report set: 3 reports", fixed = TRUE)
     expect_match(res, "shells linked", fixed = TRUE)
     expect_identical(toc_imports(rv$study)$sources, "2")
-    expect_identical(nrow(toc_shell_links(rv$study)), 6L)
+    expect_identical(nrow(utils::read.csv(file.path(.toc_dir(rv$study), "shells.csv"))), 6L)
     expect_identical(toc_profile(rv$study)$rule_set, "two-phase")
     expect_identical(open_study(rv$study$path)$planner$outputs$batches[1], "Topline")
     # remembered: the sheet's name is a candidate of the two-phase set now

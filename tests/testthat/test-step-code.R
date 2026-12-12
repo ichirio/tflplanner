@@ -212,7 +212,7 @@ test_that("the review checks a step's code against the rules", {
 test_that("a report's own code runs out of the app; the line of an error is said", {
   skip_on_cran()
   local_home()
-  s <- create_study("UC")
+  s <- new_study("UC")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(as.data.frame(cards::ADSL), file.path(s$path, "data/adam/adsl.rds"))
   p <- catalog_add_files(add_standard_defaults(s$planner, "UC"), study_files(s))
@@ -295,8 +295,8 @@ test_that("the sample's figures of their own code: F-14-2-2 reads T-14-2-2's ARD
   code <- unlist(strsplit(program_code(p, "F-14-2-2"), "
 ", fixed = TRUE))
   expect_true("risk_df <- tfl_km_risk(ard, km_fit)" %in% code)
-  # the ARD read by the program (its source's rows), not by the code
-  expect_true(any(grepl("filter(output_id == \"T-14-2-2\")", code, fixed = TRUE)))
+  # the ARD read by the program (its source's own file), not by the code
+  expect_true("ard <- read_ard(\"T-14-2-2\")" %in% code)
   expect_false(any(grepl("km_ard", code, fixed = TRUE)))
   expect_true(any(grepl("ard_built <- ard_fingerprint", code, fixed = TRUE)))
   expect_true("record_report(report_id, ard = ard_built)" %in% code)
@@ -304,13 +304,17 @@ test_that("the sample's figures of their own code: F-14-2-2 reads T-14-2-2's ARD
   expect_identical(nrow(.rules_step_code(p)), 0L)
 })
 
-test_that("report_content() is written once, in the study's fig_setup.R", {
+test_that("report_content() is written once, in the study's study_setup.R", {
   skip_on_cran()
   local_home()
   s <- suppressMessages(sample_study_copy())
-  setup <- readLines(file.path(s$path, "programs", "tfl", "fig_setup.R"))
+  setup <- readLines(file.path(s$path, .study_setup_path()))
   expect_true(any(grepl("^report_content <- function", setup)))
   expect_true(any(grepl("^report_data <- function", setup)))
+  # (fig_sized() in fig_setup.R, the figures')
+  fig <- readLines(file.path(s$path, "programs", "tfl", "fig_setup.R"))
+  expect_true(any(grepl("^fig_sized <- function", fig)))
+  expect_false(any(grepl("^report_content <- function", fig)))
   prog <- readLines(file.path(s$path, "programs", "tfl", "F-14-2-1.R"))
   expect_true("content <- report_content(content)" %in% prog)
   expect_false(any(grepl("report_content <- function", prog, fixed = TRUE)))
@@ -383,7 +387,7 @@ test_that("a listing's ARD step is shut to its message; a code figure's data ste
   # a listing's note is the message that stays
   local_home()
   p <- add_output(new_planner(), "L1", type = "listing")
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     session$setInputs(target = "L1", nav = "make", step = "ard")
     expect_match(output$ard_kind_note$html, "A listing has no ARD", fixed = TRUE)

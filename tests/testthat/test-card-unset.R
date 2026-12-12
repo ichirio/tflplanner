@@ -158,9 +158,10 @@ test_that("a template argument that is unset is passed as !unset, and the templa
   s <- suppressMessages(save_study(s, home = home))
   y <- readLines(file.path(s$path, "spec", "outputs", "T-TPL.yml"), warn = FALSE)
   expect_true(any(grepl("sd_missing: !unset", y, fixed = TRUE)))
-  # the program hands it to the template as an unset, which takes the argument out of its own call
+  # the program writes the template's calls, made with the argument unset: no missing-SD alternative
   code <- paste(program_code(s$planner, "T-TPL"), collapse = "\n")
-  expect_match(code, "sd_missing = tflspec::tfl_unset()", fixed = TRUE)
+  expect_match(code, "\"Mean (SD)\" = \"{mean} ({sd})\",", fixed = TRUE)
+  expect_no_match(code, "tflspec::", fixed = TRUE)
   saf <- tflspec::adsl[tflspec::adsl$SAFFL == "Y", ]
   ard <- cards::bind_ard(cards::ard_tabulate(saf, variables = TRT01A),
                          cards::ard_summary(saf, by = TRT01A, variables = AGE))
@@ -196,7 +197,7 @@ test_that("the dialog: an optional argument offers (none), a required one does n
   prm <- .unset_prm(orig("listing"))
   local_mocked_bindings(.tpl_params = function(name) prm, .package = "tflplanner")
   local_home()
-  create_study("U1")
+  new_study("U1")
   shiny::testServer(server_for("U1"), {
     session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "listing",
                       modal_id = "L-AE", modal_desc = "AEs")
@@ -285,7 +286,7 @@ test_that("fields without an unset render as before; a required one has no (none
 })
 
 test_that("a template's defs: (none) only where !unset is allowed (not unset: stop, not required)", {
-  # (tflspec's tfl_arg_defs() as km_cards' `param` gives it: optional, but
+  # (tflspec's tfl_arg_defs() as km_1's `param` gives it: optional, but
   # `unset: stop`; tflspec gives every required argument "stop" too)
   defs <- data.frame(name = c("param", "by", "note"), step = "call", input = "text",
                      type = "string", required = c(FALSE, TRUE, FALSE),
@@ -495,5 +496,5 @@ test_that("a token's text typed as (none), in either language, is the token left
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))
   p <- .pgs_set_token(s$planner, "T-14-3-1", "CUTOFF", .pgs_token_value(tr("(none)", "ja")))
-  expect_s3_class(p$spec$outputs[["T-14-3-1"]]$page$tokens$CUTOFF, "tfl_unset")
+  expect_s3_class(p$spec$outputs[["T-14-3-1"]]$tokens$CUTOFF, "tfl_unset")
 })

@@ -126,7 +126,7 @@ report_population <- function(x, output_id) {
   k <- match(pop, po$population_id)
   if (is.na(k)) stop("No population '", pop, "'.", call. = FALSE)
   from <- po$dataset[k]
-  if (.is_blank(from)) from <- "ADSL"
+  if (.is_blank(from)) from <- tflspec::.subject_data()
   have <- .adata_same_as(.adata_rows(x, output_id), from, pop, NA, NA)
   if (!is.na(have)) {
     attr(x, "data_id") <- have
@@ -224,7 +224,7 @@ report_population <- function(x, output_id) {
 
 # How many subjects of `d` have another `flag` than in the subjects' data
 # `subj` (by `key`); NA when either has no such column
-.flag_disagrees <- function(d, subj, flag, key = "USUBJID") {
+.flag_disagrees <- function(d, subj, flag, key = .adata_subject_key()) {
   if (is.null(d) || is.null(subj) || !all(c(flag, key) %in% names(d)) ||
       !all(c(flag, key) %in% names(subj))) return(NA_integer_)
   v <- unique(d[c(key, flag)])
@@ -234,18 +234,11 @@ report_population <- function(x, output_id) {
 }
 
 # The words a TOC may use for an analysis set, by its flag
-.pop_words <- list(
-  SAFFL = c("safety", "safety population", "safety set", "safety analysis set",
-            "safety analysis population", "saf"),
-  ITTFL = c("intent-to-treat", "intent to treat", "intention-to-treat",
-            "intention to treat", "itt", "itt population", "itt set"),
-  FASFL = c("full analysis set", "full analysis population", "fas"),
-  PPROTFL = c("per-protocol", "per protocol", "per-protocol set", "per-protocol population",
-              "per protocol set", "per protocol population", "pp", "pps"),
-  EFFFL = c("efficacy", "efficacy population", "efficacy set", "efficacy analysis set"),
-  ENRLFL = c("enrolled", "enrolled set", "enrolled population", "all enrolled"),
-  RANDFL = c("randomized", "randomised", "randomized set", "randomized population",
-             "all randomized"))
+# (tflspec::.population_flags()'s `toc_words`)
+.pop_words <- function() {
+  pf <- tflspec::.population_flags()
+  stats::setNames(pf$toc_words, pf$flag)
+}
 
 # A TOC's word for an analysis set ("Safety Population") as a population_id
 # of the study: its id, its label (.pop_label()), a usual word for its flag;
@@ -266,7 +259,7 @@ report_population <- function(x, output_id) {
   # "... Population", "... Analysis Set" said or not
   w2 <- sub(" (analysis )?(population|set)$", "", w)
   for (k in seq_along(ids)) {
-    words <- .pop_words[[flags[k]]] %||% character()
+    words <- .pop_words()[[flags[k]]] %||% character()
     if (!is.na(flags[k]) && any(c(w, w2) %in% words)) return(ids[k])
   }
   # an id in brackets or as a word ("Safety Population (SAF)")
@@ -376,15 +369,9 @@ set_report_population <- function(x, output_id, population) {
       if (is.null(o)) next
       # (the planner's own report of rows, no template and no data map: its
       # rows are the view's, synced above -- the set's data made, its
-      # analyses moved: the file says the set as its rows do, and the toc
-      # line is the report list's set)
-      d <- o$data
-      rows_own <- is.null(output) && !is.null(pops) && is.null(o$template) &&
-        !(is.list(d) && length(d) && !is.null(names(d)))
-      if (rows_own) {
-        x <- .spec_set_toc_population(x, id, pops[match(id, output_id)])
-        next
-      }
+      # analyses moved -- and tflspec's writer then gives every row that
+      # carries a set the new one: one set a report, never the old set's
+      # row beside the new one's, tflspec#997)
       if (!is.null(pops)) {
         o <- .o_write_set(o, pops[match(id, output_id)], x$spec$study)
       } else {
@@ -428,8 +415,9 @@ set_report_population <- function(x, output_id, population) {
   if (!has && is.null(args$population)) return(o)
   if (has && identical(as.character(unlist(args$population)), as.character(population[1L]))) return(o)
   if (has) args["population"] <- list(as.character(population[1L])) else args$population <- NULL
-  # (in the place the file has it, a new one in its step's: .tpl_write_args())
-  o$template <- .tpl_write_args(t, args, by_step = TRUE)
+  # (a series template's directly under `template:`, a built-in's where
+  # the file has it: .tpl_write_args())
+  o$template <- .tpl_write_args(t, args)
   o
 }
 

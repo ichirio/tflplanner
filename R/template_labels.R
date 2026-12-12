@@ -5,6 +5,7 @@
 .tpl_arg_labels <- c(
   population = "Analysis set",
   subset = "Subjects kept",
+  subject_where = "Subjects kept",
   hierarchy = "Levels, outer first",
   data = "Source dataset",
   where = "Subset",
@@ -19,6 +20,7 @@
   sd_missing = "Missing SD",
   missing_row = "Missing row",
   denominator = "Percentage denominator",
+  col_header_n_data = "Column-header N data",
   total = "Total column",
   exposure = "Exposure days variable",
   start = "Event start day",
@@ -190,6 +192,7 @@
   stub_name = "Row-title column name",
   stub_before = "Row-title column before the row keys",
   widths = "Column widths",
+  type = "Listing type",
   max_rows = "Rows per page",
   blanks = "Blank rows",
   blanks_first = "Blank row before the first block",
@@ -199,11 +202,31 @@
   border_group = "Rule under each block",
   style = "Style set",
   conditions = "Analysis rows",
+  dm_rows = "Analysis variable rows",
   subgroup_vars = "Subgroup variables",
   responder = "Response category",
   overall_label = "Any-record row label",
   days_per_month = "Days per month",
-  record_where = "Worst record of each subject"
+  record_where = "Worst record of each subject",
+  colours = "Group colours",
+  linetypes = "Group line types",
+  censor_mark = "Censor marks",
+  conf_band = "Confidence band",
+  legend_position = "Legend position",
+  legend_inside = "Legend corner inside the plot",
+  risktable = "Number-at-risk table",
+  risktable_stats = "Risk table rows",
+  risktable_labels = "Risk table row headings",
+  # (tflspec_trend: the ARD's statistics drawn, the x axis, the N table)
+  estimate = "Statistic drawn as the point",
+  lower = "Statistic of the lower limit",
+  upper = "Statistic of the upper limit",
+  x_type = "How x is placed",
+  log_y = "Log y axis",
+  dodge = "Shift between groups",
+  n_table = "N table under the x axis",
+  n_title = "Title of the N table",
+  n_height = "Height of the N table"
 )
 
 .tpl_doc_labels <- c(
@@ -223,6 +246,7 @@
     "Analysis ID of each parameter",
   "The subgroup rows, one a subgroup level, after the ALL row." = "Subgroup rows",
   "The group variable; one curve a group." = "Variable that splits the curves",
+  "The group variable; a line a group (ADSL's, added to rec_sub)." = "Variable that splits the lines",
   "The treatment variable compared." = "Group",
   "The breaks of the time axis (and the times of the number at risk); none for ggplot2's." = "Time axis ticks"
 )

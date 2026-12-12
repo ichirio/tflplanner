@@ -1,0 +1,70 @@
+# tflspec_v1/series.yml: the series's one common file.  A template reads a
+# value here only where it writes `!series <key>`.  A study reads its own
+# copy (spec/series/tflspec_v1/series.yml, tflplanner::tfl_copy_templates()) and changes
+# a value there.  descriptions: says what each value means (one line of
+# English a key, for a screen that shows them).
+name: tflspec_v1
+# package: the R package the series' own functions (R/, beside this file)
+# would make; a company renames it in its copy (tflspec#1096)
+package: tflspecv1
+label: tflspec templates
+released: 2026-11-17
+needs: tflspec (>= 0.x)
+fixes: []
+values:
+  population_safety: SAF
+  population_efficacy: FAS
+  formats: {N: 0, mean: 2, sd: 3, median: 1, min: 0, max: 0, p: "xx.x%", "AGE:mean": 1, "AGE:sd": 2}
+  total: false
+  total_label: Total
+  missing_label: Missing
+  any_row_label: "Subjects with at least one event"
+  empty_text: "No records were reported."
+  count_cell: "{n} ({p:.1f%})"
+  max_rows: 30
+  conf_level: 0.95
+  conf_type: log-log
+  time: AVAL
+  censor: CNSR
+  time_unit: months
+  risktable_labels: {n.risk: Number at Risk}
+descriptions:
+  population_safety: "The analysis set of the safety reports."
+  population_efficacy: "The analysis set of the efficacy reports."
+  formats: "The decimals (a number) or the format of each statistic; AGE:mean is that variable's own. p: \"xx.x%\": % means ×100; no % sign is printed (e.g. 34.5)."
+  total: "Whether the tables have a Total column (all the groups together)."
+  total_label: "The heading of the Total column."
+  missing_label: "The row label of a categorical variable's missing values."
+  any_row_label: "The label of the first row: the subjects with at least one event."
+  empty_text: "The text of a Table or Listing that has no records."
+  count_cell: "The cell of a count and its percent; % means ×100; no % sign is printed (e.g. 12 (34.5))."
+  max_rows: "The most rows a page holds."
+  conf_level: "The level of the confidence intervals (0.95: 95%)."
+  conf_type: "The transformation of the confidence interval of a KM curve (survfit2(conf.type = )): log-log, SAS PROC LIFETEST's default (survfit's own is log)."
+  time: "The column of the time to event."
+  censor: "The censoring column (0 is the event, any other value a censoring)."
+  time_unit: "The unit the analysis and the axis use; AVAL is converted from its unit, AVALU, to it."
+  risktable_labels: "The heading of each row of the number at risk table of a KM figure, by its statistic."
+# codelists: the series' code lists, by variable name, in spec/defaults.yml's
+# form (each row a code and its print label).  A study reads them under its
+# own: a name its defaults.yml has is the study's list, whole; the others
+# come from here.  The print labels of a column's codes are its list's labels.
+codelists:
+  SEX:
+    - {value: F, label: Female}
+    - {value: M, label: Male}
+  AGEGR1:
+    - {value: '<65', label: <65 years}
+    - {value: '>=65', label: '>=65 years'}
+  RACE:
+    - {value: WHITE, label: White}
+    - {value: BLACK OR AFRICAN AMERICAN, label: Black or African American}
+    - {value: ASIAN, label: Asian}
+    - {value: AMERICAN INDIAN OR ALASKA NATIVE, label: American Indian or Alaska Native}
+    - {value: NATIVE HAWAIIAN OR OTHER PACIFIC ISLANDER, label: Native Hawaiian or Other Pacific Islander}
+    - {value: OTHER, label: Other}
+  ETHNIC:
+    - {value: HISPANIC OR LATINO, label: Hispanic or Latino}
+    - {value: NOT HISPANIC OR LATINO, label: Not Hispanic or Latino}
+    - {value: NOT REPORTED, label: Not Reported}
+    - {value: UNKNOWN, label: Unknown}
