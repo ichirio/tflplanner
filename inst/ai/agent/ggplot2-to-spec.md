@@ -60,6 +60,7 @@ p <- ggplot(sm, aes(AVISIT, mean, colour = TRT01A, group = TRT01A)) +
 | `group_by(...) \|> summarise(n, mean, sd, se ...)` | `{step: summary, name: sm, ...}` (`summary_by`: by group only) |
 | responders / n with a binomial CI | `{step: rate, ...}` |
 | `count(group, category)` with % | `{step: count, ...}` |
+| a bar's printed label, `paste0(round(rate, 1), "% (", x, "/", n, ")")` | the rate step's `label_cell: "{rate:.1f}% ({x}/{n})"` (its default; `{lcl}`, `{ucl}` too, `\n` for two lines); the count step's `label_cell: "{pct:.0f}%"` |
 | `survfit(Surv(AVAL, CNSR == 0) ~ TRT01P)` (CNSR 0 is the event, any other value a censoring) | `{step: survfit, name: fit, time: AVAL, censor: CNSR, by: TRT01P}` |
 | AVAL shown in days / weeks / months / years (from its AVALU: `tte_time("months")`) | `{step: time_unit, variable: AVAL, unit: months}` |
 | anything else that makes a data frame | `{step: code, code: 'df <- ...'}` (the datasets by their lower-case names) |
@@ -84,6 +85,7 @@ Each layer is one `content:` item, the layer's name its key:
 | `annotate(...)`, `guides(...)`, a `theme()` that `plot` cannot say | `{layer: layer_code, code: 'p <- p + annotate(...)'}`. It runs after the settings, so its `theme()` and `labs()` have the last word |
 
 ### The settings (`plot:`)
+| an axis title on two lines (`"...\n..."`) because it is long | nothing: a title longer than `axis_title_width` (the study's figure style, 50) wraps at the spaces; `axis_title_width: 40` for another width, `axis_title_width: !unset` for none |
 
 | ggplot2 | SPEC |
 |---|---|
