@@ -434,3 +434,4 @@
 "Title of the N table","N の表のタイトル"
 "Height of the N table","N の表の高さ"
 "Variable that splits the lines","線を分ける変数"
+"The analysis set adsl_sub keeps (data.yml's populations); none (the default) - not filtered, every subject of the source.","adsl_sub に残す解析対象集団（data.yml の解析対象集団）。デフォルトは絞り込みなしで、ソースの全被験者を残します。"
