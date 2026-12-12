@@ -97,3 +97,33 @@ templates/tflspec_summary.yml:
     template: tflspec_summary
   at: 2026-12-08 12:00:00
   md5: 73801078b6d1cc0868741e51eea16b99
+options.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+  at: 2026-12-12 12:00:00
+  md5: 440143c2241c58f1d1122a0e49d9fd11
+ard_methods.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+  at: 2026-12-12 12:00:00
+  md5: 302abb7ddf1309c6fe736ad3d98c6ec1
+ard_statistics.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+  at: 2026-12-12 12:00:00
+  md5: 1812d5c5cbe9aa2d6349445529396a3e
+code_templates.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+  at: 2026-12-12 12:00:00
+  md5: f81f1cc9835c3bdb2f15dd6ba83af655
+setup_code.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+  at: 2026-12-12 12:00:00
+  md5: 9a2e7d389c8e455fd34ac23e8d3d5694
