@@ -6,9 +6,10 @@
 # (baseline, post); the toxicity grades' low and high directions in one
 # table stay lab_tox_shift's.  Not lab-specific: the dataset (from), the
 # pair, the parameter variable and the analysis set (population) are
-# arguments; the records kept are the report's `data:` row rec_sub (a
-# `where:` there), never an argument, and so is the record a subject has
-# for a parameter: the template computes no worst record (canon
+# arguments, and so are the records kept (`where`, rec_sub's) and the
+# subjects kept besides the analysis set (`subject_where`, adsl_sub's),
+# none by default (canon 12-07).  The record a subject has for a parameter
+# is not an argument: the template computes no worst record (canon
 # 2026-11-16).  An ADaM with no such record picks it with the row's
 # `then:`, for example a study's rule "a subject with both Low and High
 # after baseline counts as High" (the order worst first, one record a
@@ -20,16 +21,21 @@
 #         dplyr::distinct(USUBJID, PARAMCD, .keep_all = TRUE)'
 # The categories' order and their rows with no subject come from the
 # study's code lists (study$adam's levels), not from an argument.
-# There is no Total column across the groups in this version: it needs a
-# count without the group variable that the ARD does not make yet; a
-# report that needs it adds an analysis item.  A page a parameter is
+# The Total column across the groups (`total`, the series' total by
+# default) is the subjects of all the groups together, each category after
+# baseline under it, as percentages of all the groups' N: the item's
+# overall, its calls again without the groups
+# (tflspec#1147); with baseline_total its Total row too, and with
+# post_total its own Total column.  A page a parameter is
 # fixed (a page holds its few rows: no max_rows); a report that wants one
 # page appends a plan_paginate card.
 # Fixed by its purpose: the ARD (the cells, and the Total row, the Total
-# column and their corner when asked for: the calls of one item), a page a
+# column and their corner when asked for, and the Total column across the
+# groups: the calls of one item, and its overall), a page a
 # parameter (plan_paginate_group), BIGN's N in the group headings.  Its
 # content, in order: table_plan, plan_labels, plan_cells, plan_total,
-# plan_col_header, plan_paginate_group.  Its derive:
+# plan_col_header, plan_paginate_group (each after table_plan has an `id:`:
+# labels, count_cells, total, header, paginate).  Its derive:
 # names (not arguments) are worked out from the arguments when the
 # template is resolved; a call or a step whose derived value is nothing is
 # left out.
@@ -45,6 +51,24 @@ params:
     step: data
     tier: usual
     description: The analysis set adsl_sub keeps (data.yml's populations).
+  where:
+    type: r
+    input: condition
+    choices: vars(rec_sub)
+    step: data
+    tier: usual
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records rec_sub keeps, as R (AESER == \"Y\"); none - every record of the analysis set's subjects."
+    help: {ja: "rec_sub に残す記録の条件（R の式。例 AESER == \"Y\"）。指定しない時は、解析対象集団の被験者の全記録。"}
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: other
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   from:
     type: string
     input: pick
@@ -118,6 +142,14 @@ params:
     tier: usual
     description: A Total column under each group, the subjects of all the
       categories after baseline.
+  total:
+    type: logical
+    input: pick
+    choices: fixed
+    default: !series total
+    step: analysis
+    tier: usual
+    description: A Total column from the overall rows.
   col_header_n_data:
     type: string
     input: pick
@@ -225,7 +257,7 @@ params:
     description: "The whole column header, one row a cell (line, cols, span,
       text), as the tables sheet's col_header; the default is the header
       heading, group_header and post_header make (span {by}: the group
-      variable's name).  Given, it replaces that header whole: not with
+      variable's name; with several by columns, a spanner line each).  Given, it replaces that header whole: not with
       heading, post_header or group_header."
   col_header_values:
     type: map<string,logical|string|r>
@@ -244,15 +276,21 @@ params:
     step: content
     tier: usual
     description: The label of the Total row (and of the Total column).
+  total_label:
+    type: string
+    input: text
+    default: !series total_label
+    step: content
+    tier: usual
+    description: The heading of the Total column.
   count_cell:
     type: string
     input: text
-    default: ~
+    default: !series count_cell
     step: content
     tier: usual
-    description: The cell template of a count; empty for the study's, the
-      plan_cells of its defaults.yml (an n (%) template has no default of its
-      own, canon 2026-11-16).
+    description: The cell template of a count; the series' count_cell by
+      default.
   page_heading:
     type: string
     input: text
@@ -272,21 +310,44 @@ derive:
   shift_cols_call: {if: "{post_total}", then: {by: ["{by}", "{param_var}"], variables: ["{baseline}"]}}
   shift_both: {if: "{baseline_total}", then: "{post_total}"}
   shift_corner: {if: "{shift_both}", then: {by: ["{by}"], variables: ["{param_var}"]}}
-  # plan_total's arguments: rows, cols or both; nothing (no card) for none
+  # plan_total's arguments: rows, cols or both; nothing (no card) for none.
+  # With the Total column across the groups (total): cols, both with the
+  # Total row (post_total's columns come from its calls); the columns'
+  # Total headed total_label, the Total row baseline_total_label
   shift_dir_on: {if: "{post_total}", then: both, else: rows}
   shift_dir_off: {if: "{post_total}", then: cols}
-  shift_dir: {if: "{baseline_total}", then: "{shift_dir_on}", else: "{shift_dir_off}"}
-  shift_total: {if: "{shift_dir}", then: {direction: "{shift_dir}", label: "{baseline_total_label}", position: last}}
+  shift_dir_groups: {if: "{baseline_total}", then: "{shift_dir_on}", else: "{shift_dir_off}"}
+  shift_dir_all: {if: "{baseline_total}", then: both, else: cols}
+  shift_dir: {if: "{total}", then: "{shift_dir_all}", else: "{shift_dir_groups}"}
+  shift_label: {if: "{total}", then: "{total_label}", else: "{baseline_total_label}"}
+  shift_row_label: {if: "{total}", then: "{baseline_total_label}"}
+  # the column keys totalled over: the groups, and with post_total the
+  # categories after baseline too
+  shift_over_all: {if: "{post_total}", then: ["{by}", "{post}"], else: ["{by}"]}
+  shift_over: {if: "{total}", then: "{shift_over_all}"}
+  shift_total: {if: "{shift_dir}", then: {direction: "{shift_dir}", label: "{shift_label}", row_label: "{shift_row_label}", over: "{shift_over}", position: last}}
   # the column header: col_header whole when the report gives it, else the
   # one heading, group_header and post_header make (the two ways a header
   # is made, canon 11-28: not both)
   shift_header_given: {given: [col_header]}
+  # (one spanner line a by column, from the column names split on the
+  # plan's sep (rtfreporter): the first's with group_header and its N, each
+  # other's below it with its own value; then the heading and the
+  # categories after baseline.  One by: the two lines as before, SR0918)
+  shift_by_first: {first: "{by}"}
+  shift_by_rest: {rest: "{by}"}
+  shift_header_inner_label: {each: "{shift_by_rest}", from: 2, to: {line: "{index}", cols: row_label}}
+  shift_header_inner: {each: "{shift_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
+  shift_header_lines: {each: "{by}", from: 2, to: "{index}"}
+  shift_header_last: {last: "{shift_header_lines}"}
   shift_header_made:
     value:
       - {line: "1", cols: row_label}
-      - {line: "1", cols: .values, span: "{by}", text: "{group_header}"}
-      - {line: "2", cols: row_label, text: "{heading}"}
-      - {line: "2", cols: .values, span: each, text: "{post_header}"}
+      - {line: "1", cols: .values, span: "{shift_by_first}", text: "{group_header}"}
+      - "{shift_header_inner_label}"
+      - "{shift_header_inner}"
+      - {line: "{shift_header_last}", cols: row_label, text: "{heading}"}
+      - {line: "{shift_header_last}", cols: .values, span: each, text: "{post_header}"}
   shift_header: {if: "{shift_header_given}", then: "{col_header}", else: "{shift_header_made}"}
   shift_heading_given: {given: [heading]}
   shift_post_header_given: {given: [post_header]}
@@ -302,11 +363,12 @@ data:
   - id: adsl_sub
     from: ADSL
     population: "{population}"
+    where: "{subject_where}"
   - id: rec_sub
     from: "{from}"
     subjects_in: adsl_sub
     add: ["{by}"]
-    where: ~
+    where: "{where}"
 analysis:
   - id: BIGN
     label: Subjects per group
@@ -319,8 +381,12 @@ analysis:
     label: Category at baseline by category after baseline
     method: categorical
     data: rec_sub
-    # (the item's variable: the rows, the one missing_row reads; each call
-    # below says its own by and variables)
+    # (the item's by: the groups, the ones its overall leaves out -- the
+    # Total column across them, each call again without them; the item's
+    # variable: the rows, the one missing_row reads; each call below says
+    # its own by and variables)
+    by: ["{by}"]
+    overall: "{total}"
     variables: ["{baseline}"]
     # (N, the analysis's own denominator, stays in the ARD: canon 2026-11-16)
     statistics: [n, N, p]
@@ -336,10 +402,15 @@ analysis:
 content:
   - table_plan: {cols: ["{by}", "{post}"], rows: {param: "{param_var}"}}
   - plan_labels: "{value_labels}"
+    id: labels
   - plan_cells: {categorical: "{count_cell}"}
+    id: count_cells
   - plan_total: "{shift_total}"
+    id: total
   - plan_col_header: {header: "{shift_header}", values: "{col_header_values}"}
+    id: header
   - plan_paginate_group: {col: param, keep: false, heading: "{page_heading}", heading_at: title}
+    id: paginate
 page:
   titles: ~
   footnotes: ~

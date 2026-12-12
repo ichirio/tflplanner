@@ -1,3 +1,10 @@
+# tflspec_v1/templates/standard_figure_style.yml: the look of a figure, its
+# figure style only (no page, no extends; canon 12-07): `figure_style:`,
+# spec/defaults.yml's form (settings, colors, markers, a record a row) --
+# tflspec's own catalog (tfl_fig_style()).  The figure layouts (km_simple,
+# km_1, forest_hr ...) extend it beside a page style
+# (`extends: [standard_letter, standard_figure_style]`); their programs set
+# the tables that differ from tflspec's catalog for the content call.
 name: standard_figure_style
 label: Standard figure look
 figure_style:
@@ -37,6 +44,7 @@ figure_style:
     - {type: "km", key: "y_by", value: "0.2", note: "survival axis breaks"}
     - {type: "km", key: "risk_title", value: "Number of Patients at Risk", note: "number at risk panel"}
     - {type: "km", key: "risk_height", value: "0.167", note: "number at risk panel / curve height (1:6)"}
+    - {type: "km", key: "risk_text_size", value: "3.5", note: "number at risk text (ggsurvfit's default)"}
     - {type: "km", key: "width", value: "8.33", note: "2500 x 1438 px at 300 dpi"}
     - {type: "km", key: "height", value: "4.79", note: ""}
     - {type: "waterfall", key: "bar_width", value: "0.8", note: ""}

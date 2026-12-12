@@ -1,0 +1,49 @@
+# tflspec_v1/templates/sample_dm_rows.yml -- a SAMPLE of a template whose
+# analysis is a series function (R/sample_dm_ard_rows.R) and whose content is
+# cards: tflspec_summary with its analysis variables as one definition table
+# (the param dm_rows, one row an analysis variable), analysed row by row,
+# each row's ARD tagged with its analysis_id.  Use tflspec_summary itself
+# (cards for the analysis too); this shows how a series function is
+# defined and called, and a company may delete it from its copy.  The same
+# demographics in three forms: inst/examples/dm-three-forms/.
+name: sample_dm_rows
+label: "Demographics: a sample of an analysis function (use tflspec_summary)"
+extends: tflspec_summary
+params:
+  continuous: !unset
+  categorical: !unset
+  analysis_ids: !unset
+  dm_rows:
+    type: rows<analysis_id, variable, type, statistics, format, label, order>
+    input: table
+    columns:
+      analysis_id: {label: {en: "Analysis ID", ja: "解析 ID"}, type: string, input: text, description: "The variable's analysis id; empty for its name."}
+      variable: {label: {en: "Variable", ja: "変数"}, type: column, input: pick, description: The analysis variable.}
+      type: {label: {en: "Type", ja: "種類"}, type: "enum[continuous|categorical]", input: pick, description: continuous or categorical.}
+      statistics: {label: {en: "Statistics", ja: "統計量"}, type: string, input: text, description: "The statistics, | between them; empty for the type's."}
+      format: {label: {en: "Format", ja: "書式"}, type: string, input: text, description: "Not read yet (the formats param formats)."}
+      label: {label: {en: "Label", ja: "ラベル"}, type: string, input: text, description: "Not read yet (the labels param labels)."}
+      order: {label: {en: "Order", ja: "並び順"}, type: string, input: text, description: The row's place in the table; empty for as written.}
+    default:
+      - {analysis_id: AGE, variable: AGE, type: continuous, statistics: "N|mean|sd|median|min|max"}
+      - {analysis_id: AGEGR1, variable: AGEGR1, type: categorical}
+      - {analysis_id: SEX, variable: SEX, type: categorical}
+      - {analysis_id: RACE, variable: RACE, type: categorical}
+    step: analysis
+    tier: required
+    description: The analysis variables, one row each, in the table's order.
+analysis:
+  - !unset {id: CONT}
+  - !unset {id: CAT}
+  - id: DM
+    label: Demographics
+    method: sample_dm_ard_rows
+    data: adsl_sub
+    by: ["{by}"]
+    defs: "{dm_rows}"
+    denominator: "{denominator_row}"
+    missing: "{missing_row}"
+    missing_text: "{missing_label}"
+    formats: "{formats}"
+    # (`total` as tflspec_summary's overall: given to the function under args:, #1103)
+    args: !r overall = {total}

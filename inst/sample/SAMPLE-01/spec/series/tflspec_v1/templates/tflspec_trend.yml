@@ -1,0 +1,322 @@
+# tflspec_v1/templates/tflspec_trend.yml
+# Purpose: To draw an estimate and its limits over an ordered x, a line a
+# group (canon 12-11): the mean (95% CI) of a lab, a vital sign or an
+# efficacy value or its change from baseline by visit, a PK mean
+# concentration by time, ... The figure draws only what the ARD holds --
+# `estimate`, `lower` and `upper` of one parameter's `value` by the
+# groups and x, read with ard_stats() -- and computes nothing, so another
+# analysis's estimates (LS means of a model) can be drawn from its ARD.
+# The ARD is tflspec_by_visit's (an analysis a parameter, its id the
+# parameter's code, the value by the groups, the parameter and x): a
+# report may read that table's ARD instead of its own.  Not lab-specific:
+# the dataset (from), the parameter (param), the variable drawn (value)
+# and the analysis set (population) are required, none fixed by the
+# purpose; x is AVISIT by default (a visit, or a time: x_type continuous).
+# The records kept besides the parameter are `where` (rec_sub's), the
+# subjects kept besides the analysis set `subject_where` (adsl_sub's), none
+# by default (canon 12-07).  x's order is the study's code list of it (the
+# ARD's order of x, study$adam's levels), not an argument; the colours the
+# figure style's treatment palette (a group's own by `colours`).  The look
+# shared with tflspec_box: the same x, by and figure style (line width and
+# text size of standard_figure_style, theme_tfl()).
+# Under the x axis, a table of the N at each x of each group (n_table,
+# on by default, as km_1's number at risk): a plot of its own under the
+# figure (wrap_plots), its x the figure's.
+# Fixed by its purpose: the ARD (TREND: the value's N, estimate, lower and
+# upper by the groups, the parameter and x, the records with a value), the
+# points joined by lines with the limits as error bars, dodged by group.
+# Its content, in order: the plot `trend` (ggplot, geom_line, geom_point,
+# geom_errorbar, the colour scale, the log y axis, labs, theme_tfl, theme),
+# the plot `n` (the N table, placed when n_table), wrap_plots and rtfplot
+# (id render).  Its derive: names (not arguments) are worked out from the
+# arguments when the template is resolved; a card whose derived value is
+# nothing is left out.
+# No R in derive: (spec 6-8-6).
+name: tflspec_trend
+label: Estimate with limits over x
+extends: [standard_letter, standard_figure_style]
+params:
+  population:
+    type: string
+    input: pick
+    choices: populations
+    required: true
+    step: data
+    tier: required
+    description: The analysis set adsl_sub keeps (data.yml's populations); no
+      default -- labs and vital signs are the safety set's, an efficacy
+      value the efficacy set's (canon 12-11).
+  where:
+    type: r
+    input: condition
+    choices: vars(rec_sub)
+    step: data
+    tier: usual
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records rec_sub keeps besides the parameter, as R (ANL01FL == \"Y\"); none - every record of the parameter."
+    help: {ja: "パラメータに加えて、rec_sub に残すレコードの条件（R の式。例 ANL01FL == \"Y\"）。指定しない時は、そのパラメータの全レコード。"}
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: other
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
+  from:
+    type: string
+    input: pick
+    choices: study_data
+    required: true
+    step: data
+    tier: required
+    description: The BDS dataset of the records (the data row rec_sub's
+      from), e.g. ADLB, ADVS, ADEG or ADPC; no default.
+  param:
+    type: string
+    input: pick
+    choices: levels(from_args(param_var))
+    required: true
+    step: data
+    tier: required
+    description: The parameter drawn (its code, a value of param_var); no
+      default (the study's, tflplanner proposes it from the data).
+  by:
+    type: column
+    input: pick
+    choices: vars(adsl_sub)
+    required: true
+    step: analysis
+    tier: required
+    description: The group variable; a line a group (ADSL's, added to rec_sub).
+  value:
+    type: column
+    input: pick
+    choices: vars(rec_sub)
+    required: true
+    step: analysis
+    tier: required
+    description: The variable whose estimate is drawn (AVAL, CHG, PCHG ...);
+      the records with a value are summarised.
+  x:
+    type: column
+    input: pick
+    choices: vars(rec_sub)
+    default: AVISIT
+    step: analysis
+    tier: usual
+    description: The x axis variable (the visit, a time ...), in the order of
+      its code list.
+  param_var:
+    type: column
+    input: pick
+    choices: vars(rec_sub)
+    default: PARAMCD
+    step: analysis
+    tier: other
+    description: The parameter variable; the analysis's id is the parameter.
+  estimate:
+    type: string
+    input: pick
+    choices: stats
+    default: mean
+    step: analysis
+    tier: usual
+    description: The statistic of the ARD drawn as the point (mean, median,
+      geo_mean, or an estimate of another analysis).
+  lower:
+    type: string
+    input: pick
+    choices: stats
+    default: mean_lcl
+    step: analysis
+    tier: usual
+    description: The statistic of the ARD drawn as the lower limit (mean_lcl,
+      geo_lcl, conf.low ...).
+  upper:
+    type: string
+    input: pick
+    choices: stats
+    default: mean_ucl
+    step: analysis
+    tier: usual
+    description: The statistic of the ARD drawn as the upper limit (mean_ucl,
+      geo_ucl, conf.high ...).
+  formats:
+    type: map<string,number|string>
+    input: table
+    columns: {key: {label: {en: "Statistic", ja: "統計量"}}, value: {label: {en: "Format", ja: "書式"}}}
+    choices: stats
+    free: true
+    default: !series formats
+    step: analysis
+    tier: other
+    description: "The decimals (or the format) of each statistic of the ARD
+      (the figure draws the values, not their text).
+      A report's names go over the series' formats; `!unset` removes one."
+  x_type:
+    type: enum[discrete|continuous]
+    input: pick
+    choices: fixed
+    default: discrete
+    step: content
+    tier: usual
+    description: "discrete: x's values evenly spaced, in their order (visits);
+      continuous: x as numbers on a scale (a time)."
+  log_y:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: content
+    tier: usual
+    description: The y axis on a log scale (a PK concentration).
+  dodge:
+    type: number
+    input: text
+    default: 0.2
+    step: content
+    tier: other
+    description: How far apart the groups' points at an x are drawn (0 for
+      none), in x's units.
+  colours:
+    type: map<string,colour>
+    input: table
+    step: content
+    tier: other
+    description: The colour of each group, by its name. None - the study's palette (scale_colour_tfl) in the group order.
+  x_label:
+    type: string
+    input: text
+    step: content
+    tier: usual
+    description: The x axis title. None - x's name.
+  y_label:
+    type: string
+    input: text
+    step: content
+    tier: usual
+    description: "The y axis title. None - Mean (95% CI) for the default
+      statistics, else the estimate's name."
+  legend_position:
+    type: enum[bottom|right|top|none]
+    input: pick
+    choices: fixed
+    default: bottom
+    step: content
+    tier: usual
+    description: Where the legend goes; none for no legend.
+  legend_title:
+    type: string
+    input: text
+    default: ""
+    step: content
+    tier: other
+    description: The legend title; empty for none.
+  n_table:
+    type: logical
+    input: pick
+    choices: fixed
+    default: true
+    step: content
+    tier: usual
+    description: A table of the N (the records with a value) of each group at
+      each x, under the x axis.
+  n_title:
+    type: string
+    input: text
+    default: "n"
+    step: content
+    tier: other
+    description: The title of the N table.
+  n_height:
+    type: number
+    input: text
+    default: 0.2
+    step: content
+    tier: other
+    description: The height of the N table, as a share of the figure's.
+derive:
+  # rec_sub's records: the parameter, and the where param after it
+  tr_param_where: {value: '{param_var} == "{param}"'}
+  tr_rec_where: {if: "{where}", then: "{tr_param_where} & ({where})", else: "{tr_param_where}"}
+  # the figure's data: the ARD's statistics of the parameter's value, a row
+  # a group and x (ard_stats(), the study's helpers)
+  tr_data: {value: 'ard_stats(ard, "{param}", variable = "{value}", stats = c("N", "{estimate}", "{lower}", "{upper}"), by = c("{by}", "{x}"))'}
+  # x as drawn: its values in the ARD's order (discrete) or as numbers
+  tr_x_discrete: {if: "{x_type}", is: discrete, then: "factor({x}, levels = unique({x}))"}
+  tr_x_continuous: {if: "{x_type}", is: continuous, then: "as.numeric({x})"}
+  tr_x: {last: ["{tr_x_discrete}", "{tr_x_continuous}"]}
+  # the groups as drawn, the first group on top in the N table
+  tr_n_group: {value: "factor({by}, levels = rev(unique({by})))"}
+  tr_dodge: {value: "position_dodge(width = {dodge})"}
+  x_title: {last: ["{x}", "{x_label}"]}
+  y_label_mean: {if: "{estimate}", is: mean, then: Mean (95% CI)}
+  y_title: {last: ["{estimate}", "{y_label_mean}", "{y_label}"]}
+  colour_item: {if: "{colours}", then: {values: "{colours}"}}
+  palette_item: {if: "{colours}", else: {palette: treatment}}
+  palette_n: {if: "{colours}", else: {palette: treatment, guide: none}}
+  colour_n: {if: "{colours}", then: {values: "{colours}", guide: none}}
+  # the log y axis's card: nothing (no card) when off
+  log_y_item: {if: "{log_y}", then: {}}
+  # the plots arranged: the trend, and the N table under it when n_table
+  tr_plots: {if: "{n_table}", then: [trend, n], else: [trend]}
+  tr_heights: {if: "{n_table}", then: [1, "{n_height}"], else: [1]}
+data:
+  - id: adsl_sub
+    from: ADSL
+    population: "{population}"
+    where: "{subject_where}"
+  - id: rec_sub
+    from: "{from}"
+    subjects_in: adsl_sub
+    add: ["{by}"]
+    where: !r "{tr_rec_where}"
+analysis:
+  - id: TREND
+    analyses: {per: ["{param_var}"]}
+    label: Estimate and limits by x
+    method: continuous
+    data: rec_sub
+    # (the records with a value: none of a visit with none, e.g. the
+    # change at baseline; no group with no record is kept)
+    where: !r '!is.na({value})'
+    by: ["{by}"]
+    variables: ["{value}"]
+    statistics: [N, "{estimate}", "{lower}", "{upper}"]
+    post: !r drop_empty_groups()
+    formats: "{formats}"
+    ards:
+      - {by: ["{by}", "{param_var}", "{x}"]}
+content:
+  - trend:
+      - ggplot:
+          data: !r "{tr_data}"
+          mapping: {x: !r "{tr_x}", "y": "{estimate}", colour: "{by}", group: "{by}"}
+      - geom_line: {position: !r "{tr_dodge}", linewidth: !r 'tfl_num("line_width")'}
+      - geom_point: {position: !r "{tr_dodge}"}
+      - geom_errorbar: {mapping: {ymin: "{lower}", ymax: "{upper}"}, width: 0.2, position: !r "{tr_dodge}", linewidth: !r 'tfl_num("line_width")'}
+      - scale_colour_tfl: "{palette_item}"
+      - scale_colour_manual: "{colour_item}"
+      - scale_y_log10: "{log_y_item}"
+      - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}"}
+      - theme_tfl: {}
+      - theme: {legend.position: "{legend_position}"}
+  - n:
+      - ggplot:
+          data: !r "{tr_data}"
+          mapping: {x: !r "{tr_x}", "y": !r "{tr_n_group}", label: N, colour: "{by}"}
+      - geom_text: {size: !r 'tfl_num("text_size")'}
+      - scale_colour_tfl: "{palette_n}"
+      - scale_colour_manual: "{colour_n}"
+      - labs: {title: "{n_title}", x: !r NULL, "y": !r NULL}
+      - theme_void: {}
+      - theme: {axis.text.y: !r 'element_text(hjust = 1)', plot.title: !r 'element_text(size = rel(0.9))'}
+    when: "{n_table}"
+  - wrap_plots: {plots: "{tr_plots}", ncol: 1, heights: "{tr_heights}"}
+  - rtfplot: {render_dpi: 300}
+    id: render
+page:
+  titles: ~
+  footnotes: ~
