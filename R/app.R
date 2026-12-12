@@ -286,6 +286,7 @@ app_server <- function(input, output, session, start) {
   .srv_part(.srv_first_table, environment())
   .srv_part(.srv_data_run, environment())
   .srv_part(.srv_adam_levels, environment())
+  .srv_part(.srv_study_codelists, environment())
 }
 
 # app_server()'s parts (R/srv_*.R) run in its environment, one after

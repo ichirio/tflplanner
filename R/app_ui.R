@@ -847,6 +847,8 @@ app_ui <- function(lang = "en") {
       bslib::card(
         bslib::card_header(with_tip(t("Template series"), t("tflspec's template series: their shared values (series.yml), and this study's own copies of the series and templates it uses (spec/series/): its values, and each copy against its source."))),
         shiny::uiOutput("series_card")),
+      # the study's code lists (R/srv_study_codelists.R)
+      .study_codelists_card(t),
       bslib::card(
           bslib::card_header(with_tip(t("Own ARD functions"), t("Your own ARD functions: the company's (every study) and this study's (programs/ard/functions/; it wins over the company's). They are R files, edited outside the app; try one after a change."))),
           shiny::uiOutput("own_counts"),
