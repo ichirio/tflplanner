@@ -9,45 +9,20 @@
 name: standard_table_style
 label: Standard table look
 content:
-  - normalize_ard: {}
   - id: cells
-    plan_cells:
-      default:
-        - !r n == 0 ~ "0"
-        - '{n:.0f} ({p:.1f%})'
-      na: '-'
-  - id: col_header
+    plan_cells: {categorical: [!r "n == 0 ~ '0'", "{n} ({p:.1f%})"], na: "-"}
+  - id: stub
+    plan_stub: {name: row_label, heading: "", before: true}
+  - id: blanks
+    plan_blanks: {where: between_groups, first: true, last: true, counted: true}
+  - id: columns
+    plan_columns: {widths: {row_label: 40, .values: 18}}
+  - id: style
+    plan_style: {align_count_pct: true}
+  - id: header
     plan_col_header:
       header:
-        - line: '1'
-          cols: row_label
-        - line: '1'
-          cols: .values
-          span: each
-          text: '{col}'
-        - line: '2'
-          cols: row_label
-          text: Characteristic
-        - line: '2'
-          cols: .values
-          span: each
-          text: (N={n})
-  - id: stub
-    plan_stub:
-      name: row_label
-      before: true
-      heading: ''
-  - id: blanks
-    plan_blanks:
-      where: between_groups
-      first: true
-      last: true
-      counted: true
-  - id: columns
-    plan_columns:
-      widths:
-        row_label: 40.0
-        .values: 18.0
-  - id: style
-    plan_style:
-      align_count_pct: true
+        - {line: "1", cols: row_label}
+        - {line: "1", cols: .values, span: each, text: "{col}"}
+        - {line: "2", cols: row_label, text: Characteristic}
+        - {line: "2", cols: .values, span: each, text: "(N={n})"}

@@ -1,0 +1,389 @@
+# tflspec_v1/templates/tflspec_by_visit.yml
+# Purpose: To summarise a BDS dataset (ADLB, ADVS, ADEG, an efficacy
+# dataset ...) by parameter and visit: the statistics of the value and of
+# the change from baseline, the columns each group's value and change, a
+# page a parameter (canon 11-18 V1-V6, 12-11).  Not lab-specific: the
+# dataset (from), the parameters (param), the analysis set (population) --
+# all three required, none fixed by the purpose -- and the value, change,
+# parameter and visit variables are arguments; the records kept besides the
+# parameters are `where` (rec_sub's), the subjects kept besides the analysis
+# set `subject_where` (adsl_sub's), none by default (canon 12-07), e.g. the
+# analysed records of an ADaM:
+#   where: !r ANL01FL == "Y"
+# The baseline is a visit like the others (its records are rec_sub's, its
+# place first in the visit code list): its value cells are the baseline's
+# statistics, its change cells empty (the change item reads the records
+# whose change is not missing and keeps no group with none, so the ARD has
+# no N = 0 change rows).  The visits' and the parameters' order come from
+# the study's code lists (study$adam's levels), not from an argument; the
+# parameters' text is value_labels' (by default the study's code list
+# PARAMCD, canon 11-23 Q3).
+# The ARD is the one tflspec_trend reads (canon 12-11): an analysis a
+# parameter (its id the parameter's code), the value and the change by the
+# groups and the visit, with the statistics of `statistics` -- by default
+# those of the table and the mean's 95% confidence limits, so that a trend
+# figure of the same parameters can read this table's ARD.
+# The decimals are `formats`, by statistic (a parameter's own as
+# `formats: {ALT: {mean: 2}}`, canon 11-23).
+# Fixed by its purpose: the ARD (BIGN; VALUE, the value of every record;
+# CHANGE, the change of the records that have one; each by the groups,
+# the parameter and the visit, and with `total` again without the groups),
+# the columns (each group's value and change), a page a parameter
+# (plan_paginate_group), BIGN's N in the group headings.  Its content, in
+# order: table_plan, plan_labels, plan_cells, plan_total, plan_col_header,
+# plan_paginate_group (each after table_plan has an `id:`: labels, cells,
+# total, header, paginate).  Its derive: names (not arguments) are worked
+# out from the arguments when the template is resolved; a call or a step
+# whose derived value is nothing is left out.
+name: tflspec_by_visit
+label: Value and change from baseline by visit
+extends: [standard_letter, standard_table_style]
+params:
+  population:
+    type: string
+    input: pick
+    choices: populations
+    required: true
+    step: data
+    tier: required
+    description: The analysis set adsl_sub keeps (data.yml's populations); no
+      default -- labs and vital signs are the safety set's, an efficacy
+      summary the efficacy set's (canon 12-11).
+  where:
+    type: r
+    input: condition
+    choices: vars(rec_sub)
+    step: data
+    tier: usual
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records rec_sub keeps besides the parameters, as R (ANL01FL == \"Y\"); none - every record of the parameters."
+    help: {ja: "パラメータに加えて、rec_sub に残すレコードの条件（R の式。例 ANL01FL == \"Y\"）。指定しない時は、そのパラメータの全レコード。"}
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: other
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
+  from:
+    type: string
+    input: pick
+    choices: study_data
+    required: true
+    step: data
+    tier: required
+    description: The BDS dataset of the records (the data row rec_sub's
+      from), e.g. ADLB, ADVS or ADEG; no default (canon 11-18 V1).
+  param:
+    type: list<string>
+    input: pick
+    choices: levels(from_args(param_var))
+    ordered: true
+    required: true
+    step: data
+    tier: required
+    description: The parameters summarised (their codes, the values of
+      param_var), a page each; no default (the study's, tflplanner proposes
+      them from the data).
+  by:
+    type: list<column>
+    input: pick
+    choices: vars(adsl_sub)
+    required: true
+    step: analysis
+    tier: required
+    description: The column variable(s); the groups across.
+  value:
+    type: column
+    input: pick
+    choices: vars(rec_sub)
+    default: AVAL
+    step: analysis
+    tier: usual
+    description: The value variable, summarised for every record.
+  change:
+    type: column
+    input: pick
+    choices: vars(rec_sub)
+    default: CHG
+    step: analysis
+    tier: usual
+    description: The change from baseline variable (PCHG for the percent
+      change), summarised for the records that have one.
+  param_var:
+    type: column
+    input: pick
+    choices: vars(rec_sub)
+    default: PARAMCD
+    step: analysis
+    tier: other
+    description: The parameter variable; an analysis and a page a parameter.
+  visit_var:
+    type: column
+    input: pick
+    choices: vars(rec_sub)
+    default: AVISIT
+    step: analysis
+    tier: usual
+    description: The visit, a block of rows each, in the order of its code list.
+  statistics:
+    type: list<string>
+    input: pick
+    choices: stats
+    ordered: true
+    default: [N, mean, sd, median, min, max, se, mean_lcl, mean_ucl]
+    step: analysis
+    tier: other
+    description: The statistics the ARD holds for the value and the change;
+      the cells print some of them.  The default adds the SE and the
+      mean's 95% confidence limits, which tflspec_trend draws.
+  total:
+    type: logical
+    input: pick
+    choices: fixed
+    default: !series total
+    step: analysis
+    tier: usual
+    description: A Total column from the overall rows (the records of all
+      the groups), its value and change.
+  col_header_n_data:
+    type: string
+    input: pick
+    choices: objects(data)
+    default: adsl_sub
+    step: analysis
+    tier: usual
+    description: The data row whose subjects are the column headers' N (the
+      BIGN item counts it; one row a subject in each group).
+  analysis_ids:
+    type: map<string,string>
+    input: table
+    columns: {key: {label: {en: "Value", ja: "値"}}, value: {label: {en: "Analysis ID", ja: "解析 ID"}}}
+    choices: fixed
+    default: ~
+    step: analysis
+    tier: other
+    description: An analysis id for a parameter, keyed by its value (ALT);
+      empty for the parameter's value.
+  formats:
+    type: map<string,number|string>
+    input: table
+    columns: {key: {label: {en: "Statistic", ja: "統計量"}}, value: {label: {en: "Format", ja: "書式"}}}
+    choices: stats
+    free: true
+    default: !series formats
+    step: analysis
+    tier: usual
+    description: "The decimals (or the format) of each statistic; a
+      parameter's own under its code ({ALT: {mean: 2}}).
+      A report's names go over the series' formats; `!unset` removes one."
+  value_labels:
+    type: map<column,map<string,string>>
+    input: table
+    columns: {key: {label: {en: "Variable", ja: "変数"}}, value: {label: {en: "Value labels", ja: "値のラベル"}, columns: {key: {label: {en: "Code", ja: "コード"}}, value: {label: {en: "Label", ja: "ラベル"}}}}}
+    choices: vars(rec_sub)
+    default:
+      PARAMCD: !r study$codelists$PARAMCD
+    step: content
+    tier: other
+    description: "The printed text of the values, a variable's codes to their
+      text (PARAMCD, the visits).  By default PARAMCD takes the study's code
+      list of that name (canon 11-23 Q3); a list the study has not got is
+      left out, the codes printed."
+  value_label:
+    type: string
+    input: text
+    default: Value
+    step: content
+    tier: usual
+    description: The heading of each group's value column.
+  change_label:
+    type: string
+    input: text
+    default: Change from Baseline
+    step: content
+    tier: usual
+    description: The heading of each group's change column.
+  heading:
+    type: string
+    input: text
+    default: Visit
+    step: content
+    tier: usual
+    description: The heading of the row-label column.
+  group_header:
+    type: string
+    input: text
+    default: "{col1} (N={n})"
+    step: content
+    tier: usual
+    description: "The heading over each group's value and change ({col1} the
+      group, {n} its N); not with col_header."
+  col_header:
+    type: rows<line, cols, span, text>
+    input: table
+    columns:
+      line:
+        label: {en: "Line", ja: "行"}
+        type: string
+        input: text
+        description: The header row, a whole number (1 = the top).
+      cols:
+        label: {en: "Columns", ja: "列"}
+        type: string
+        input: text
+        description: "The columns the cell sits on: a name (row_label), .values (every value column), a position or range, or KEY = value."
+      span:
+        label: {en: "Span", ja: "またがり"}
+        type: string
+        input: text
+        description: "Blank: one cell over cols; each: one cell a column; a key's name: one cell per value of that key (a spanner)."
+      text:
+        label: {en: "Text", ja: "テキスト"}
+        type: string
+        input: text
+        description: "What prints, with the tokens {col} {col1} (the column's keys) and {n} {n1} (its N); \\n a line break."
+    default: ~
+    step: content
+    tier: other
+    description: "The whole column header, one row a cell (line, cols, span,
+      text), as the tables sheet's col_header; empty for the header heading,
+      group_header, value_label and change_label make.  Given, it replaces
+      that header whole: not with heading, group_header, value_label or
+      change_label."
+  col_header_values:
+    type: map<string,logical|string|r>
+    input: table
+    columns: {key: {label: {en: "Token", ja: "トークン"}}, value: {label: {en: "Value", ja: "値"}}}
+    default: ~
+    step: content
+    tier: other
+    description: "What the header's tokens take, plan_col_header(values = ):
+      {n: page} each page's N, {n: table} the analysis set's; empty for the
+      BIGN item's N for {n}."
+  total_label:
+    type: string
+    input: text
+    default: !series total_label
+    step: content
+    tier: usual
+    description: The heading of the Total column.
+  cells:
+    type: map<string,string>
+    input: table
+    columns: {key: {label: {en: "Statistic", ja: "統計量"}}, value: {label: {en: "Text", ja: "テキスト"}}}
+    ordered: true
+    default:
+      "n": "{N}"
+      Mean (SD): "{mean} ({sd})"
+      Median: "{median}"
+      Min, Max: "{min}, {max}"
+    step: content
+    tier: usual
+    description: The rows of a visit, label to cell template, in order (the
+      statistics in braces, among `statistics`).
+  page_heading:
+    type: string
+    input: text
+    default: "Parameter: {value}"
+    step: content
+    tier: usual
+    description: The heading of a parameter's page ({value} the parameter).
+derive:
+  # rec_sub's records: the parameters, and the where param after them
+  bv_params: {join: "{param}", sep: '", "'}
+  bv_param_where: {value: '{param_var} %in% c("{bv_params}")'}
+  bv_rec_where: {if: "{where}", then: "{bv_param_where} & ({where})", else: "{bv_param_where}"}
+  # the Total column (the item's overall: its calls again without the
+  # groups), its value and change; nothing when off
+  bv_total: {if: "{total}", then: {direction: cols, label: "{total_label}", over: ["{by}"], position: last}}
+  # the column header: col_header whole when the report gives it, else the
+  # one heading, group_header and the two labels make (canon 11-28: the two
+  # ways a header is made, not both).  One spanner line a by column (the
+  # first's with group_header and its N, each other's its own value, as
+  # tflspec_shift, SR0918), then the value and change headings.
+  bv_header_given: {given: [col_header]}
+  bv_by_first: {first: "{by}"}
+  bv_by_rest: {rest: "{by}"}
+  bv_header_inner_label: {each: "{bv_by_rest}", from: 2, to: {line: "{index}", cols: row_label}}
+  bv_header_inner: {each: "{bv_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
+  bv_header_lines: {each: "{by}", from: 2, to: "{index}"}
+  bv_header_last: {last: "{bv_header_lines}"}
+  bv_header_made:
+    value:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: "{bv_by_first}", text: "{group_header}"}
+      - "{bv_header_inner_label}"
+      - "{bv_header_inner}"
+      - {line: "{bv_header_last}", cols: row_label, text: "{heading}"}
+      - {line: "{bv_header_last}", cols: "variable = {value}", span: each, text: "{value_label}"}
+      - {line: "{bv_header_last}", cols: "variable = {change}", span: each, text: "{change_label}"}
+  bv_header: {if: "{bv_header_given}", then: "{col_header}", else: "{bv_header_made}"}
+  bv_parts_given: {given: [heading, group_header, value_label, change_label]}
+check:
+  - fail: {if: "{bv_header_given}", then: "{bv_parts_given}"}
+    message: "col_header writes the whole header; heading, group_header, value_label and change_label are texts inside the header the template makes. Give col_header or those, not both."
+data:
+  - id: adsl_sub
+    from: ADSL
+    population: "{population}"
+    where: "{subject_where}"
+  - id: rec_sub
+    from: "{from}"
+    subjects_in: adsl_sub
+    add: ["{by}"]
+    where: !r "{bv_rec_where}"
+analysis:
+  - id: BIGN
+    label: Subjects per group
+    method: categorical
+    data: "{col_header_n_data}"
+    variables: ["{by}"]
+    formats: "{formats}"
+  - id: VALUE
+    analyses: {per: ["{param_var}"], ids: "{analysis_ids}"}   # ALT, HGB, ...
+    label: Value by visit
+    method: continuous
+    data: rec_sub
+    # (the item's by: the groups, the ones its overall leaves out -- the
+    # Total column, its call again without them)
+    by: ["{by}"]
+    overall: "{total}"
+    variables: ["{value}"]
+    statistics: "{statistics}"
+    formats: "{formats}"
+    ards:
+      - {by: ["{by}", "{param_var}", "{visit_var}"]}
+  - id: CHANGE
+    analyses: {per: ["{param_var}"], ids: "{analysis_ids}"}   # ALT, HGB, ...
+    label: Change from baseline by visit
+    method: continuous
+    data: rec_sub
+    # (the records with a change: none at baseline, whose change cells stay
+    # empty; no group with no record is kept, no N = 0 rows)
+    where: !r '!is.na({change})'
+    by: ["{by}"]
+    overall: "{total}"
+    variables: ["{change}"]
+    statistics: "{statistics}"
+    post: !r drop_empty_groups()
+    formats: "{formats}"
+    ards:
+      - {by: ["{by}", "{param_var}", "{visit_var}"]}
+content:
+  - table_plan: {cols: ["{by}", variable], rows: {param: "{param_var}", visit: "{visit_var}"}}
+  - plan_labels: "{value_labels}"
+    id: labels
+  - plan_cells: {continuous: "{cells}"}
+    id: cells
+  - plan_total: "{bv_total}"
+    id: total
+  - plan_col_header: {header: "{bv_header}", values: "{col_header_values}"}
+    id: header
+  - plan_paginate_group: {col: param, keep: false, heading: "{page_heading}", heading_at: title}
+    id: paginate
+page:
+  titles: ~
+  footnotes: ~

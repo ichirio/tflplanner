@@ -12,6 +12,24 @@ params:
     step: data
     tier: usual
     description: The analysis set adsl_sub keeps (data.yml's populations).
+  where:
+    type: r
+    input: condition
+    choices: vars(adtte_sub)
+    step: data
+    tier: other
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records adtte_sub keeps besides the parameter (an evaluator, a flag ...), as R; none - every record of the parameter."
+    help: {ja: "パラメータに加えて、adtte_sub に残すレコードの条件（R の式。評価者、フラグなど）。指定しない時は、そのパラメータの全レコード。"}
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: other
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   by:
     type: column
     input: pick
@@ -132,17 +150,23 @@ params:
     step: content
     tier: other
     description: The arms whose events / subjects are shown, a column each after N; empty for none.
+derive:
+  # adtte_sub's records: the parameter (the row's own, OS), and the where
+  # param after it (canon 12-07)
+  rec_where: {if: "{where}", then: 'PARAMCD == "OS" & ({where})', else: 'PARAMCD == "OS"'}
 data:
   - id: adsl_sub
     from: ADSL
     population: "{population}"
+    where: "{subject_where}"
   - id: adtte_sub
     from: ADTTE
     subjects_in: adsl_sub
     add: ["{by}", "{subgroup_vars}"]
-    # (the parameter: this row's default; a report's row of this id gives
-    # its own, data: [{id: adtte_sub, where: !r PARAMCD == "PFS"}])
-    where: !r PARAMCD == "OS"
+    # (the parameter: this row's default, with the where param after it;
+    # a report's row of this id gives its own,
+    # data: [{id: adtte_sub, where: !r PARAMCD == "PFS"}])
+    where: !r "{rec_where}"
     derive: !r '{by} = stats::relevel(factor({by}), ref = c(intersect("{ref}", {by}), levels(factor({by})))[1])'
 analysis:
   - id: BIGN
