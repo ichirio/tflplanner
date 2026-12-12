@@ -1234,6 +1234,8 @@
 "Titles","タイトル"
 "TRUE: the analysis again without its by, over all its subjects (cards' overall rows, no group): what a table shows as its Total column (tables$total). On a cards::ard_stack row: .overall = TRUE. Blank: by groups only.","TRUE：同じ解析を by なしでもう一度、全被験者で（cards の overall 行、群なし）。Table の Total 列（tables$total）になる。cards::ard_stack の行なら .overall = TRUE。空欄 = 群ごとだけ。"
 "The heading of a Total column (plan_total()): the ARD's overall rows, its analyses run again without their by (analyses$overall), as one more column; its {n} is the study total. Blank: none.","Total 列の見出し（plan_total()）：ARD の overall 行（analyses$overall で by なしにもう一度実行した解析）をもう 1 列に。その {n} は試験全体の人数。空欄 = なし。"
+"The label of the Total row (direction rows or both). Blank: the heading (label). e.g. ""All categories""","合計の行のラベル（direction が rows または both の時）。空欄 = 見出し（label）。例: ""All categories"""
+"The column keys totalled over, several at once: a shift table's [TRT01A, ANRIND] gives each arm its Total column and a Total group of the arms. Blank: the innermost column key with overall rows. e.g. [TRT01A, ANRIND]","合計を取る列キー（複数可）。シフト表の [TRT01A, ANRIND] なら、各群の Total 列と、群をまとめた Total のグループを作ります。空欄 = overall の行がある一番内側の列キー。例: [TRT01A, ANRIND]"
 "Where the Total column goes among the column key's values: last or first; blank: last.","Total 列の位置（列変数の値の中で）：last か first。空欄 = last。"
 "Total column","Total 列"
 "last","末尾"
