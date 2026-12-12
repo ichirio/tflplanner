@@ -216,6 +216,9 @@
   risktable = "Number-at-risk table",
   risktable_stats = "Risk table rows",
   risktable_labels = "Risk table row headings",
+  summary_stats = "Summary table statistics",
+  summary_position = "Summary table corner",
+  summary_labels = "Summary table headings",
   # (tflspec_trend: the ARD's statistics drawn, the x axis, the N table)
   estimate = "Statistic drawn as the point",
   lower = "Statistic of the lower limit",

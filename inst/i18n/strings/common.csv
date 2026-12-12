@@ -1948,3 +1948,5 @@
 "R for an item the keys cannot say.","キーでは書けない項目の R。"
 "fixed: the percentages are over the analysis set","固定：% の分母は解析対象集団"
 "Report ID (output_id)","帳票 ID (output_id)"
+"The numbers shown, in this order.","表示する数（この順）。"
+"The level of the intervals the ARD holds; the percent of the default headings of median_ci and hr_ci.","ARD にある区間の水準。median_ci と hr_ci の既定の見出しの百分率になる。"
