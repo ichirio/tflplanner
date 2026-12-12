@@ -1,0 +1,277 @@
+spec_version: 2
+statistics:
+  - statistic: 'N'
+    kind: continuous
+    group: cards
+    label: Number of non-missing values
+    fmt: xx
+    note: the missing are counted by the method `missing`
+  - statistic: mean
+    kind: continuous
+    group: cards
+    label: Mean
+    fmt: xx.x
+  - statistic: sd
+    kind: continuous
+    group: cards
+    label: SD
+    fmt: xx.xx
+  - statistic: median
+    kind: continuous
+    group: cards
+    label: Median
+    fmt: xx.x
+  - statistic: p25
+    kind: continuous
+    group: cards
+    label: Q1 (25th percentile)
+    fmt: xx.x
+  - statistic: p75
+    kind: continuous
+    group: cards
+    label: Q3 (75th percentile)
+    fmt: xx.x
+  - statistic: min
+    kind: continuous
+    group: cards
+    label: Min
+    fmt: xx
+  - statistic: max
+    kind: continuous
+    group: cards
+    label: Max
+    fmt: xx
+  - statistic: se
+    kind: continuous
+    group: spread
+    label: SE of the mean
+    fmt: xx.xx
+    fun: function(x) stats::sd(x) / sqrt(length(x))
+  - statistic: var
+    kind: continuous
+    group: spread
+    label: Variance
+    fmt: xx.xx
+    fun: stats::var
+  - statistic: cv
+    kind: continuous
+    group: spread
+    label: CV (%)
+    fmt: xx.x
+    fun: function(x) stats::sd(x) / mean(x) * 100
+  - statistic: range
+    kind: continuous
+    group: spread
+    label: Range (max - min)
+    fmt: xx
+    fun: function(x) max(x) - min(x)
+  - statistic: iqr
+    kind: continuous
+    group: spread
+    label: IQR (Q3 - Q1)
+    fmt: xx.x
+    fun: function(x) diff(stats::quantile(x, c(0.25, 0.75), type = 2, names = FALSE))
+  - statistic: sum
+    kind: continuous
+    group: spread
+    label: Sum
+    fmt: xx
+    fun: sum
+  - statistic: p5
+    kind: continuous
+    group: percentiles
+    label: 5th percentile
+    fmt: xx.x
+    fun: function(x) stats::quantile(x, 0.05, type = 2, names = FALSE)
+  - statistic: p10
+    kind: continuous
+    group: percentiles
+    label: 10th percentile
+    fmt: xx.x
+    fun: function(x) stats::quantile(x, 0.10, type = 2, names = FALSE)
+  - statistic: p90
+    kind: continuous
+    group: percentiles
+    label: 90th percentile
+    fmt: xx.x
+    fun: function(x) stats::quantile(x, 0.90, type = 2, names = FALSE)
+  - statistic: p95
+    kind: continuous
+    group: percentiles
+    label: 95th percentile
+    fmt: xx.x
+    fun: function(x) stats::quantile(x, 0.95, type = 2, names = FALSE)
+  - statistic: mean_lcl
+    kind: continuous
+    group: confidence limits
+    label: 'Mean: lower 95% confidence limit (t)'
+    fmt: xx.x
+    fun: function(x) (mean(x) - stats::qt(0.975, length(x) - 1) * stats::sd(x) / sqrt(length(x)))
+  - statistic: mean_ucl
+    kind: continuous
+    group: confidence limits
+    label: 'Mean: upper 95% confidence limit (t)'
+    fmt: xx.x
+    fun: function(x) (mean(x) + stats::qt(0.975, length(x) - 1) * stats::sd(x) / sqrt(length(x)))
+  - statistic: geo_mean
+    kind: continuous
+    group: log scale
+    label: Geometric mean
+    fmt: xx.xx
+    fun: function(x) if (any(x <= 0)) NA_real_ else exp(mean(log(x)))
+    note: computed on log(x); NA when a value is 0 or below
+  - statistic: geo_sd
+    kind: continuous
+    group: log scale
+    label: Geometric SD
+    fmt: xx.xx
+    fun: function(x) if (any(x <= 0)) NA_real_ else exp(stats::sd(log(x)))
+    note: computed on log(x); NA when a value is 0 or below
+  - statistic: geo_cv
+    kind: continuous
+    group: log scale
+    label: Geometric CV (%)
+    fmt: xx.x
+    fun: function(x) if (any(x <= 0)) NA_real_ else sqrt(exp(stats::sd(log(x))^2)
+      - 1) * 100
+    note: computed on log(x); NA when a value is 0 or below
+  - statistic: geo_lcl
+    kind: continuous
+    group: log scale
+    label: 'Geometric mean: lower 95% confidence limit'
+    fmt: xx.xx
+    fun: function(x) if (any(x <= 0)) NA_real_ else exp(mean(log(x)) - stats::qt(0.975,
+      length(x) - 1) * stats::sd(log(x)) / sqrt(length(x)))
+    note: computed on log(x); NA when a value is 0 or below
+  - statistic: geo_ucl
+    kind: continuous
+    group: log scale
+    label: 'Geometric mean: upper 95% confidence limit'
+    fmt: xx.xx
+    fun: function(x) if (any(x <= 0)) NA_real_ else exp(mean(log(x)) + stats::qt(0.975,
+      length(x) - 1) * stats::sd(log(x)) / sqrt(length(x)))
+    note: computed on log(x); NA when a value is 0 or below
+  - statistic: log_mean
+    kind: continuous
+    group: log scale
+    label: Mean of log values
+    fmt: xx.xxx
+    fun: function(x) if (any(x <= 0)) NA_real_ else mean(log(x))
+    note: computed on log(x); NA when a value is 0 or below
+  - statistic: log_sd
+    kind: continuous
+    group: log scale
+    label: SD of log values
+    fmt: xx.xxx
+    fun: function(x) if (any(x <= 0)) NA_real_ else stats::sd(log(x))
+    note: computed on log(x); NA when a value is 0 or below
+  - statistic: 'n'
+    kind: categorical
+    group: counts
+    label: n (subjects / records in the level)
+    fmt: xx
+  - statistic: 'N'
+    kind: categorical
+    group: counts
+    label: N (the denominator)
+    fmt: xx
+  - statistic: p
+    kind: categorical
+    group: counts
+    label: Percent (n / N)
+    fmt: xx.x%
+  - statistic: n_cum
+    kind: categorical
+    group: counts
+    label: Cumulative n
+    fmt: xx
+  - statistic: p_cum
+    kind: categorical
+    group: counts
+    label: Cumulative percent
+    fmt: xx.x%
+  - statistic: N_obs
+    kind: missing
+    group: missing
+    label: Number of records
+    fmt: xx
+  - statistic: N_miss
+    kind: missing
+    group: missing
+    label: Missing
+    fmt: xx
+  - statistic: N_nonmiss
+    kind: missing
+    group: missing
+    label: Non-missing
+    fmt: xx
+  - statistic: p_miss
+    kind: missing
+    group: missing
+    label: Percent missing
+    fmt: xx.x%
+  - statistic: p_nonmiss
+    kind: missing
+    group: missing
+    label: Percent non-missing
+    fmt: xx.x%
+  - statistic: estimate
+    kind: result
+    group: estimates
+    label: Estimate
+    fmt: xx.xx
+  - statistic: conf.low
+    kind: result
+    group: estimates
+    label: Lower confidence limit
+    fmt: xx.xx
+  - statistic: conf.high
+    kind: result
+    group: estimates
+    label: Upper confidence limit
+    fmt: xx.xx
+  - statistic: std.error
+    kind: result
+    group: estimates
+    label: Standard error
+    fmt: xx.xxx
+  - statistic: estimate1
+    kind: result
+    group: estimates
+    label: Estimate of group 1
+    fmt: xx.xx
+  - statistic: estimate2
+    kind: result
+    group: estimates
+    label: Estimate of group 2
+    fmt: xx.xx
+  - statistic: statistic
+    kind: result
+    group: tests
+    label: Test statistic
+    fmt: xx.xx
+  - statistic: parameter
+    kind: result
+    group: tests
+    label: Degrees of freedom
+    fmt: xx.x
+  - statistic: p.value
+    kind: result
+    group: tests
+    label: p-value
+    fmt: pvalue
+  - statistic: conf.level
+    kind: result
+    group: estimates
+    label: Confidence level
+    fmt: xx.xx
+  - statistic: n.risk
+    kind: result
+    group: survival
+    label: Number at risk
+    fmt: xx
+  - statistic: n.event
+    kind: result
+    group: survival
+    label: Number of events
+    fmt: xx

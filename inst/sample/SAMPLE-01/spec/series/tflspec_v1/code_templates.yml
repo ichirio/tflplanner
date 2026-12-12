@@ -1,0 +1,24 @@
+spec_version: 2
+code_templates:
+  - name: table_data
+    code: |-
+      # this report's rows of the study ARD (made by {ARD_PROGRAM})
+      ard <- readRDS("{ARD}") |>
+        dplyr::filter(output_id == report_id) |>
+        dplyr::select(-c(output_id, population_id))
+      if (!nrow(ard)) {
+        stop("The study ARD has no rows for ", report_id, ": run {ARD_PROGRAM} first.")
+      }
+    note: 'a table''s data code when it has none: its rows of the study ARD'
+  - name: table_process
+    code: data <- normalize_ard(ard)
+    note: 'a table''s normalization when it has none: after table_data'
+  - name: figure_plot
+    code: |-
+      # TODO: the plot (ggplot2), in the figure style of the company standards, e.g.
+      #   plot <- ggplot2::ggplot(adsl, ggplot2::aes(AGE, fill = TRT01A)) +
+      #     ggplot2::geom_histogram() + scale_fill_tfl("treatment", levels(adsl$TRT01A)) +
+      #     theme_tfl()
+    note: a figure's plot before it is written (a stop() follows it)
+  - name: setup
+    note: 'the setup code every report of a new study runs first (blank: none)'

@@ -218,7 +218,17 @@
   risktable_labels = "Risk table row headings",
   summary_stats = "Summary table statistics",
   summary_position = "Summary table corner",
-  summary_labels = "Summary table headings"
+  summary_labels = "Summary table headings",
+  # (tflspec_trend: the ARD's statistics drawn, the x axis, the N table)
+  estimate = "Statistic drawn as the point",
+  lower = "Statistic of the lower limit",
+  upper = "Statistic of the upper limit",
+  x_type = "How x is placed",
+  log_y = "Log y axis",
+  dodge = "Shift between groups",
+  n_table = "N table under the x axis",
+  n_title = "Title of the N table",
+  n_height = "Height of the N table"
 )
 
 .tpl_doc_labels <- c(
@@ -238,6 +248,7 @@
     "Analysis ID of each parameter",
   "The subgroup rows, one a subgroup level, after the ALL row." = "Subgroup rows",
   "The group variable; one curve a group." = "Variable that splits the curves",
+  "The group variable; a line a group (ADSL's, added to rec_sub)." = "Variable that splits the lines",
   "The treatment variable compared." = "Group",
   "The breaks of the time axis (and the times of the number at risk); none for ggplot2's." = "Time axis ticks"
 )
