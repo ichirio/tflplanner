@@ -16,8 +16,9 @@
 
 .df <- function(...) data.frame(..., stringsAsFactors = FALSE)
 
-# The ARD catalogs (sheets ard_methods, ard_statistics) start from tflspec's
-# built-in ones: tflspec::tfl_ard_methods(), tflspec::tfl_ard_statistics().
+# The ARD catalogs (sheets ard_methods, ard_statistics) start from the core
+# series' (tflspec_v1's part files, canon 12-12): tflspec::tfl_ard_methods(),
+# tflspec::tfl_ard_statistics().
 
 # the draft: what the app held before it read standards
 .builtin_standards <- function() {
@@ -144,11 +145,12 @@
     figure_settings = .tflspec_fig_style()$settings,
     figure_colors = .tflspec_fig_style()$colors,
     figure_markers = .tflspec_fig_style()$markers,
-    # (tflspec's: the report programs it makes write them where a report says
-    # none)
+    # (the core series' code_templates.yml: the report programs tflspec
+    # makes write them where a report says none)
     code_templates = tflspec::tfl_builtin_standards()$code_templates,
     # a new study's programs/company_setup.R (copied when the study is made;
-    # every program runs it first): one line of R a row (tflspec's)
+    # every program runs it first): one line of R a row (the core series'
+    # setup_code.yml)
     setup_code = tflspec::tfl_builtin_standards()$setup_code,
     listing_types = .df(type = "multiline", label = "multiline",
                         note = "rtfreporter's listing type: / separator, gutters, a blank row per record"),

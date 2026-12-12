@@ -4,7 +4,8 @@
 # Fictional names and data only.
 
 # a source series `<root>/src/acme_v1` with one template and, with `parts`,
-# an ARD methods file whose `continuous` row is labelled "Acme summary"
+# every part file (tflspec_v1's, canon 12-12), its ARD methods file's
+# `continuous` row labelled "Acme summary"
 sp_source <- function(root, parts = TRUE) {
   src <- file.path(root, "src")
   dir.create(file.path(src, "acme_v1", "templates"), recursive = TRUE)
@@ -15,6 +16,9 @@ sp_source <- function(root, parts = TRUE) {
     m <- tflspec::tfl_ard_methods()
     m$label[m$method == "continuous"] <- "Acme summary"
     tflspec::tfl_write_ard_methods(m, file.path(src, "acme_v1", "ard_methods.yml"))
+    core <- tflspec::tfl_series_dir("tflspec_v1")
+    file.copy(file.path(core, c("options.yml", "ard_statistics.yml", "code_templates.yml", "setup_code.yml")),
+              file.path(src, "acme_v1"))
     standards_template(file.path(src, "acme_v1", "company_standards.xlsx"))
   }
   src
@@ -64,7 +68,7 @@ test_that("an open study reads its copy's part files, not the company standards"
   expect_false(identical(label(), "Acme summary"))
 })
 
-test_that("an open study whose series has no part files reads tflspec's own", {
+test_that("SR0422 an open study whose series has no part files: an error naming the file, no fallback", {
   local_code_context()
   root <- tempfile("sp")
   dir.create(root)
@@ -72,8 +76,9 @@ test_that("an open study whose series has no part files reads tflspec's own", {
   st <- sp_study(root)
   tfl_copy_templates(st, series = "acme_v1", dir = sp_source(root, parts = FALSE))
   .use_study(st)
-  expect_identical(.std_ard_statistics(), tflspec::tfl_ard_statistics())
-  expect_identical(.report_standards()$code_templates,
-                   tflspec::tfl_builtin_standards()$code_templates)
-  expect_identical(.report_standards()$settings, .builtin_standards()$settings)
+  expect_error(.std_ard_statistics(), "has no ARD statistics: no ard_statistics.yml",
+               class = "tflspec_part_missing")
+  expect_error(.report_standards(), class = "tflspec_part_missing")
+  # (the settings, tflplanner's own workbook, are not a part SPEC file)
+  expect_identical(.study_part("settings"), .builtin_standards()$settings)
 })
