@@ -50,11 +50,20 @@ sample_one_arm <- function(study_path, keep = "Drug X", drop = "Control") {
   invisible(gone)
 }
 
+# The reports that exist only in a study of two arms: each with its reason.
+# They are left out of the 1-arm run (not the whole test): every other
+# program must run (T-14-2-3's ARD on a group of one subject gives missing
+# statistics, not an error: tflspec's na_small_n(), ichirio/tflplanner#1045).
+two_arm_only <- c(
+  "T-14-2-2" = "hazard ratio vs Control: a comparison of two arms, not in a 1-arm study",
+  "F-14-2-2" = "forest plot of the hazard ratio vs Control: a comparison of two arms, not in a 1-arm study",
+  "F-14-2-3" = "its HR annotation reads the ARD of T-14-2-2 (hazard ratio vs Control), and its text names the Control median"
+)
+
 test_that("the sample study's programs all run on a 1-arm subset", {
   skip_on_cran()
   skip_if_not(identical(tolower(Sys.getenv("TFLPLANNER_HEAVY")), "true"),
               "heavy test: set TFLPLANNER_HEAVY=true")
-  skip("the 1-arm run fails in T-14-2-2 and T-14-2-3 (ARD): ichirio/tflplanner#1045")
   skip_if_not_installed("cards")
   skip_if_not_installed("cardx")
   skip_if(length(tflplanner:::.sample_missing()) > 0L,
@@ -65,7 +74,7 @@ test_that("the sample study's programs all run on a 1-arm subset", {
   s <- suppressMessages(create_sample_study(run = FALSE))
   gone <- sample_one_arm(s$path)
   expect_gt(length(gone), 0L)
-  b <- suppressMessages(run_batch(s, c("ard", "tfl")))
+  b <- suppressMessages(run_batch(s, c("ard", "tfl"), exclude = names(two_arm_only)))
   if (!isTRUE(b$ok)) {
     for (f in file.path(b$batch, b$result$log[b$result$status != "OK"])) {
       cat("\n====", f, "\n")
