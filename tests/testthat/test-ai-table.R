@@ -423,9 +423,9 @@ test_that("a code list under `page:` is a problem naming the key and where it be
   d <- ai_table_study()
   ctx <- tfl_ai_context("table", outputs = c("T-14-1-1", "T-14-2-1"),
                         datasets = tfl_ai_adam_summary(file.path(d, "adam")), study_dir = d)
-  x <- sub("    page:\n      titles:\n",
+  x <- sub("    page:\n      footnotes:\n",
            paste0("    page:\n      ECOGBL:\n        - {value: '0', label: '0'}\n",
-                  "        - {value: '1', label: '1'}\n      titles:\n"),
+                  "        - {value: '1', label: '1'}\n      footnotes:\n"),
            paste(ai_answer(), collapse = "\n"), fixed = TRUE)
   p <- tfl_ai_check(tfl_ai_parse(x, "table"), ctx)
   hit <- grepl("page ECOGBL", p$where, fixed = TRUE)

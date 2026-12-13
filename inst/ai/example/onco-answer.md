@@ -29,11 +29,6 @@ outputs:
             - {line: "1", cols: .values, span: each, text: "{col}"}
             - {line: "2", cols: row_label, text: Characteristic}
             - {line: "2", cols: .values, span: each, text: "(N={n})"}
-    page:
-      titles:
-        "1": {center: Table 14.1.1}
-        "2": {center: Demographic and Baseline Characteristics}
-        "3": {center: Safety Population}
   - id: T-14-2-1
     kind: table
     label: Best Overall Response and Objective Response Rate
@@ -62,10 +57,6 @@ outputs:
             - {line: "2", cols: row_label, text: Response}
             - {line: "2", cols: .values, span: each, text: "(N={n})"}
     page:
-      titles:
-        "1": {center: Table 14.2.1}
-        "2": {center: Best Overall Response and Objective Response Rate}
-        "3": {center: Intent-To-Treat Population}
       footnotes:
         "1": {left: "95% CI: Clopper-Pearson exact confidence interval."}
   - id: T-14-3-1
@@ -89,10 +80,6 @@ outputs:
             - {line: "2", cols: row_label, text: "  Preferred Term"}
             - {line: "2", cols: .values, span: each, text: "(N={n})"}
     page:
-      titles:
-        "1": {center: Table 14.3.1}
-        "2": {center: Treatment-Emergent Adverse Events by System Organ Class and Preferred Term}
-        "3": {center: Safety Population}
       footnotes:
         "1": {left: A subject is counted once in a system organ class and once in a preferred term.}
   - id: T-14-3-5
@@ -114,11 +101,6 @@ outputs:
             - {line: "1", cols: .values, span: TRT01A, text: "{col1}"}
             - {line: "2", cols: row_label, text: "Parameter / Baseline"}
             - {line: "2", cols: .values, span: each, text: "{col}"}
-    page:
-      titles:
-        "1": {center: Table 14.3.5}
-        "2": {center: Shift from Baseline in Laboratory Normal Range Indicator at Cycle 2 Day 1}
-        "3": {center: Safety Population}
 assumptions:
   - {output_id: T-14-1-1, where: analysis, item: arm, assumption: "Treatment variable for the columns: TRT01A (actual), because the analysis set is the safety set (SAF)", value: TRT01A, question: "Actual (TRT01A) or planned (TRT01P) treatment?"}
   - {output_id: T-14-1-1, where: codelists, item: SEX, assumption: "the data code sex as M / F; printed Male, Female", question: "Is this the order the shell wants?"}
