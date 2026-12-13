@@ -1582,3 +1582,46 @@ test_that("step 1: a study change empties it (the read, an upload), a cleared pa
     expect_match(output$`ai-shells_check`$html, "b.xlsx", fixed = TRUE)
   })
 })
+
+test_that("step 1: after a study change the datasets to send come from the new study only", {
+  local_home()
+  ai_study()
+  new_study("NEW-AI")
+  old <- options(tflplanner.ai_drafts = TRUE)
+  on.exit(options(old), add = TRUE)
+  # A has ADLB (B lacks it), B has ADRS (A lacks it)
+  adam_in <- function(files) {
+    d <- tempfile("adam-")
+    dir.create(d)
+    file.copy(file.path(ai_adam, files), d)
+    d
+  }
+  dir_a <- adam_in(c("adsl.xpt", "adae.xpt", "adlb.xpt"))
+  dir_b <- adam_in(c("adsl.xpt", "adae.xpt", "adrs.xpt"))
+  sent_ds <- new.env()
+  testthat::local_mocked_bindings(
+    updateCheckboxGroupInput = function(session, inputId, label = NULL, choices = NULL,
+                                        selected = NULL, inline = FALSE, choiceNames = NULL,
+                                        choiceValues = NULL) {
+      assign(inputId, list(selected = selected, values = choiceValues), envir = sent_ds)
+    },
+    .package = "shiny")
+  shiny::testServer(server_for("XYZ-1"), {
+    rv <- session$userData$rv
+    ai <- session$userData$ai
+    session$setInputs(`ai-study_mode` = "new", `ai-new_id` = "NEW-9", `ai-new_title` = "Nine",
+                      `ai-new_series` = test_series, `ai-toc_path` = ai_toc, `ai-adam_dir` = dir_a,
+                      `ai-language` = "English", `ai-max_levels` = 15)
+    session$setInputs(`ai-read` = 1)
+    expect_setequal(sent_ds$datasets$selected, c("ADSL", "ADAE", "ADLB"))
+    # a subset ticked in A
+    session$setInputs(`ai-datasets` = c("ADSL", "ADLB"))
+    # ... the study changed to B, read from B's own ADaM folder
+    rv$study <- open_study("NEW-AI")
+    session$flushReact()
+    session$setInputs(`ai-adam_dir` = dir_b)
+    session$setInputs(`ai-read` = 2)
+    expect_setequal(sent_ds$datasets$values, c("ADSL", "ADAE", "ADRS"))
+    expect_setequal(sent_ds$datasets$selected, c("ADSL", "ADAE", "ADRS"))
+  })
+})
