@@ -564,6 +564,9 @@ A draft whose R calls a function outside *R functions a draft may use* is
 refused too, and is neither built nor adopted: the note names the function
 and where the R is (`data$adae_sub$where`). Rewrite that R with the listed
 functions, or with a template or a card.
+Write a data column by its real name, in capitals as ADaM has it (`ADY`,
+`AVAL`): a lower-case name that is also an R function (`time`, `order`,
+`file`) is refused as a value.
 
 ## Decisions
 
