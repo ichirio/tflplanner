@@ -17,9 +17,8 @@ tfl_ai_api_resend_answered(
 \item{connection}{The connection's name; \code{NULL}: study.yml's \code{ai: connection} (\code{\link[=tfl_ai_api_study_connection]{tfl_ai_api_study_connection()}}).}
 
 \item{dry_run}{\code{TRUE} to send nothing: the first round's bodies are
-written to the log folder and the tokens shown (6-6-1-12).  For the
-Anthropic API with a key, the tokens are counted by its count_tokens
-endpoint (free); otherwise estimated from the characters.}
+written to the log folder and the tokens estimated from the characters
+(6-6-1-12).}
 
 \item{effort}{The model's effort, \code{"low"}, \code{"medium"} (\code{NULL}),
 \code{"high"}, \code{"xhigh"} or \code{"max"}.}

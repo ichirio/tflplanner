@@ -73,36 +73,6 @@
   if (length(hit)) hit[1L] else NA_integer_
 }
 
-# The person's answers that a reply's decisions.md left out, put back
-# (6-6-6-3: answered while the request was out, its decisions.md older):
-# the line of the same decision replaced, else added
-.ai_api_keep_answers <- function(f, text) {
-  if (!file.exists(f)) return(text)
-  old <- readLines(f, warn = FALSE, encoding = "UTF-8")
-  pat <- "^- (D[0-9]+) .*\\(answer, (Q[0-9]+), [^()]*\\)\\s*$"
-  ans <- grep(pat, old, value = TRUE)
-  if (!length(ans)) return(text)
-  new <- sub("\r$", "", strsplit(text, "\n", fixed = TRUE)[[1L]])
-  for (a in ans) {
-    if (a %in% new) next
-    id <- sub(pat, "\\1", a)
-    q <- sub(pat, "\\2", a)
-    at <- which(startsWith(new, paste0("- ", id, " ")) &
-                  grepl(sprintf("\\((default\\s*,\\s*%s\\b|answer, %s,)[^()]*\\)\\s*$", q, q), new))
-    if (length(at)) {
-      new[at[1L]] <- a
-      next
-    }
-    # (its number taken by another decision: the next free one)
-    if (any(startsWith(new, paste0("- ", id, " ")))) {
-      n <- suppressWarnings(as.integer(sub("^- D([0-9]+) .*$", "\\1", grep("^- D[0-9]+ ", new, value = TRUE))))
-      a <- sub("^- D[0-9]+ ", sprintf("- D%d ", max(n, 0L, na.rm = TRUE) + 1L), a)
-    }
-    new <- c(new, a)
-  }
-  paste(new, collapse = "\n")
-}
-
 #' The questions of a study's AI API requests, and their answers
 #'
 #' `tfl_ai_api_questions()` lists the questions of the requests sent with

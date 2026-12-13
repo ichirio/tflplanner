@@ -37,9 +37,13 @@ test_that("6-6-1, 6-6-1-1, 6-6-5-2, 6-6-5-3, 6-6-6: a good reply: one round, ok,
   u1 <- b$messages[[1L]]$content[[1L]]$text
   for (k in c("=== FILE: agent_prompt.md ===", "=== FILE: decisions.md ===",
               "=== FILE: requests/demographics-1.md ===")) expect_match(u1, k, fixed = TRUE)
-  # 6-6-5, 6-6-5-1: the tokens before, no cost; the cost after each round and the total
-  expect_true(any(grepl("4,321 tokens (count_tokens)", msgs, fixed = TRUE)))
-  expect_false(any(grepl("$", msgs[grepl("tokens (count_tokens)", msgs, fixed = TRUE)], fixed = TRUE)))
+  for (k in c("=== FILE: questions-end.md ===", "=== FILE: defaults.md ===")) expect_no_match(u1, k, fixed = TRUE)
+  # 6-6-5, 6-6-5-1: the tokens before (estimated: nothing sent for it), no
+  # cost; the cost after each round and the total
+  expect_false("count_tokens" %in% seen$calls)
+  est <- msgs[grepl("Input to send", msgs, fixed = TRUE)]
+  expect_match(est, "(an estimate: characters / 3.5, nothing sent)", fixed = TRUE)
+  expect_no_match(est, "$", fixed = TRUE)
   expect_true(any(grepl("round 1: .*\\$0\\.0586", msgs)))
   expect_true(any(grepl("Total cost: $0.0586", msgs, fixed = TRUE)))
   # 6-6-6-2: the questions, per request
@@ -121,7 +125,7 @@ test_that("6-6-1-11: a refusal stops that request; the next one still runs", {
   expect_identical(res$reason[1L], "refused (bio)")
 })
 
-test_that("6-6-1-12: a dry run sends nothing, writes the bodies, shows the estimate", {
+test_that("6-6-1-12: a dry run sends nothing, writes the bodies, shows the estimate; count_tokens only when asked", {
   skip_on_cran()
   skip_if_not_installed("haven")
   d <- api_study()
@@ -134,11 +138,18 @@ test_that("6-6-1-12: a dry run sends nothing, writes the bodies, shows the estim
   expect_true(any(grepl("an estimate: characters / 3.5", msgs, fixed = TRUE)))
   fs <- list.files(attr(res, "log_dir"))
   expect_true(all(paste0(res$request, "-round1-request.json") %in% fs))
-  # with a key: count_tokens only
+  # with a key: still nothing sent
   withr::local_envvar(ANTHROPIC_API_KEY = fake_key)
   msgs <- capture_messages(tfl_ai_api_run(d, requests = "ae-1", connection = "claude", dry_run = TRUE))
+  expect_length(seen$calls, 0L)
+  expect_true(any(grepl("Dry run: nothing sent", msgs, fixed = TRUE)))
+  # count_tokens = TRUE: count_tokens only, and the message says so
+  msgs <- capture_messages(res <- tfl_ai_api_run(d, requests = "ae-1", connection = "claude", dry_run = TRUE,
+                                                 count_tokens = TRUE))
   expect_identical(unique(seen$calls), "count_tokens")
-  expect_true(any(grepl("(count_tokens)", msgs, fixed = TRUE)))
+  expect_identical(res$input_tokens, 4321L)
+  expect_true(any(grepl("4,321 tokens (count_tokens: the bodies were sent", msgs, fixed = TRUE)))
+  expect_true(any(grepl("no message sent (the bodies went to count_tokens only)", msgs, fixed = TRUE)))
 })
 
 test_that("6-6-1-8, 6-6-3-3: the logs: run.csv a row a round, the folder's files, no key in them", {
@@ -221,14 +232,244 @@ test_that("6-6-1-7: an interrupt stops the run; the logs so far stay", {
   expect_identical(rc$request, "demographics-1")
 })
 
-test_that("6-6-2-5: the connection is written into study.yml only when tflspec takes the key", {
+test_that("6-6-2-5: tfl_ai_api_study_connection_set() writes ai: connection, the block form and the inline form", {
   local_api_run_home()
   d <- withr::local_tempdir()
-  writeLines(c("study_id: X", "# a comment", "ai:", "  review: none"), file.path(d, "study.yml"))
+  writeLines(c("study_id: X", "ai:", "  review: none"), file.path(d, "study.yml"))
   local_mocked_bindings(.ai_api_takes_connection = function() FALSE)
-  expect_error(.ai_api_study_connection_set(d, "claude"), "does not take")
+  expect_error(tfl_ai_api_study_connection_set(d, "claude"), "does not take")
+  expect_error(tfl_ai_api_study_connection_set(d, "nope"), "nope")
   local_mocked_bindings(.ai_api_takes_connection = function() TRUE)
-  .ai_api_study_connection_set(d, "claude")
-  expect_identical(readLines(file.path(d, "study.yml")),
-                   c("study_id: X", "# a comment", "ai:", "  connection: claude", "  review: none"))
+  tfl_ai_api_study_connection_set(d, "claude")
+  y <- yaml::read_yaml(file.path(d, "study.yml"))
+  expect_identical(y$ai, list(review = "none", connection = "claude"))
+  expect_identical(y$study_id, "X")
+  # the inline form: one ai: key still, its settings kept
+  writeLines(c("study_id: X", "ai: {review: none, repair_rounds: 1}"), file.path(d, "study.yml"))
+  tfl_ai_api_study_connection_set(d, "claude")
+  lines <- readLines(file.path(d, "study.yml"))
+  expect_identical(sum(grepl("^ai:", lines)), 1L)
+  y <- yaml::read_yaml(file.path(d, "study.yml"))
+  expect_identical(y$ai, list(review = "none", repair_rounds = 1L, connection = "claude"))
+  expect_identical(tfl_ai_api_study_connection(d)$name, "claude")
+})
+
+test_that("6-6-2-5: with a tflspec that takes ai: connection, the study reads it back", {
+  skip_if_not(.ai_api_takes_connection(), "this tflspec does not take ai: connection")
+  local_api_run_home()
+  d <- withr::local_tempdir()
+  writeLines(c("study_id: X", "ai: {review: none}"), file.path(d, "study.yml"))
+  tfl_ai_api_study_connection_set(d, "claude")
+  expect_identical(tflspec::.ai_spec_settings(d)$connection %||% yaml::read_yaml(file.path(d, "study.yml"))$ai$connection,
+                   "claude")
+  expect_identical(tfl_ai_api_study_connection(d)$name, "claude")
+})
+
+test_that("a draft's !r code runs in a check process with no key; the log lists it", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  local_api_run_home()
+  withr::local_envvar(c(MY_SERVICE_TOKEN = "tok-fictional", ANTHROPIC_AUTH_TOKEN = "tok-fictional-2"))
+  marker <- file.path(withr::local_tempdir(), "seen.txt")
+  expr <- sprintf(paste0("!r \"is.null(writeLines(as.character(c(nzchar(Sys.getenv('ANTHROPIC_API_KEY')), ",
+                         "nzchar(Sys.getenv('MY_SERVICE_TOKEN')))), '%s')) & SAFFL == 'Y'\""), marker)
+  yml <- sub("    - id: AGE\n      method: continuous\n",
+             paste0("    - id: AGE\n      method: continuous\n      where: ", expr, "\n"),
+             api_study_cache$good[["T-14-1-1"]], fixed = TRUE)
+  expect_match(yml, "where: !r", fixed = TRUE)
+  local_api_mock(list(`demographics-1` = list(api_reply(draft_reply("T-14-1-1", yml)))))
+  res <- suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))
+  # the code ran (the build) and saw no key
+  expect_true(file.exists(marker))
+  expect_identical(readLines(marker), c("FALSE", "FALSE"))
+  log <- readLines(file.path(attr(res, "log_dir"), "demographics-1-round1-files.txt"))
+  rc <- grep("^R CODE ai/spec/outputs/T-14-1-1.yml:", log, value = TRUE)
+  expect_length(rc, 1L)
+  expect_match(rc, "nzchar(Sys.getenv('ANTHROPIC_API_KEY'))", fixed = TRUE)
+  # the parent's key is where it was
+  expect_identical(Sys.getenv("ANTHROPIC_API_KEY"), fake_key)
+})
+
+test_that("the check process's environment drops the secrets' variables", {
+  env <- c(ANTHROPIC_API_KEY = "a", AWS_SECRET_ACCESS_KEY = "b", CLAUDE_CODE_X = "c", FOO_API_KEY = "d",
+           GITHUB_TOKEN = "e", MY_SECRET_THING = "f", R_KEYRING_BACKEND = "g", HOME = "/h", PATH = "/p")
+  out <- .ai_api_child_env(env)
+  expect_identical(setdiff(names(out), "R_LIBS"), c("HOME", "PATH"))
+})
+
+test_that("6-6-6-4: decisions.md is merged: request 1's decision is in request 2's first message, both kept", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  local_api_run_home()
+  dec <- function(line) sprintf("<file path=\"decisions.md\">\n# Decisions\n\n%s\n</file>\n", line)
+  seen <- local_api_mock(list(
+    `demographics-1` = list(api_reply(paste0(
+      dec("- D1 [all] treatment_var.SAF: TRT01A (default, Q1)"),
+      draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]])))),
+    `ae-1` = list(api_reply(paste0(
+      # (its own D1, a whole file of the old content: request 1's line dropped)
+      dec("- D1 [ADAE] teae.where: TRTEMFL == \"Y\" (default, Q1)"),
+      draft_reply("T-14-3-1", api_study_cache$good[["T-14-3-1"]]))))))
+  res <- suppressMessages(tfl_ai_api_run(d, requests = c("demographics-1", "ae-1"), connection = "claude"))
+  expect_identical(res$status, c("ok", "ok"))
+  u2 <- seen$bodies[[2L]]$messages[[1L]]$content[[1L]]$text
+  expect_match(u2, "treatment_var.SAF: TRT01A", fixed = TRUE)
+  # (defaults.md: the check of request 1 wrote it)
+  expect_match(u2, "=== FILE: defaults.md ===", fixed = TRUE)
+  dd <- tfl_ai_decisions_read(d)
+  expect_identical(dd$topic[!is.na(dd$topic)], c("treatment_var.SAF", "teae.where"))
+  expect_identical(anyDuplicated(dd$id[!is.na(dd$id)]), 0L)
+})
+
+test_that("6-6-5-2: fallback models and Bedrock ids are priced; usage.iterations priced each; no price: at least", {
+  u <- c(input = 1e6, output = 0, cache_write = 0, cache_read = 0)
+  expect_identical(.ai_api_cost("claude-opus-4-8", u), 5)
+  expect_identical(.ai_api_cost("claude-sonnet-5", u), 2)
+  expect_identical(.ai_api_cost("claude-sonnet-5-5", u), 2)
+  for (p in c("anthropic.", "us.anthropic.", "global.anthropic.")) {
+    expect_identical(.ai_api_cost(paste0(p, "claude-opus-5-5"), u), 4)
+  }
+  res <- list(model = "claude-opus-4-8", usage = list(
+    input_tokens = 1000000L, output_tokens = 0L,
+    iterations = list(list(type = "message", input_tokens = 1000000L, output_tokens = 0L),
+                      list(type = "fallback_message", model = "claude-opus-4-8",
+                           input_tokens = 1000000L, output_tokens = 0L))))
+  expect_identical(.ai_api_round_cost(res, "claude-opus-5-5"), list(usd = 9, unpriced = 0L))
+  expect_identical(.ai_api_usage(res, "claude-opus-5-5")[["input"]], 2000000L)
+  expect_identical(.ai_api_round_cost(list(model = "claude-x-1", usage = list(input_tokens = 5L)), "claude-x-1"),
+                   list(usd = 0, unpriced = 1L))
+  expect_identical(.ai_api_usd(0.5, 1L), "at least $0.5000; some rounds unpriced")
+})
+
+test_that("6-6-5-3: a round with no price leaves the total a number: at least", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  local_api_run_home()
+  r1 <- api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]]))
+  r1$body$model <- "claude-unknown-9"
+  local_api_mock(list(`demographics-1` = list(r1),
+                      `ae-1` = list(api_reply(draft_reply("T-14-3-1", api_study_cache$good[["T-14-3-1"]])))))
+  msgs <- capture_messages(res <- tfl_ai_api_run(d, requests = c("demographics-1", "ae-1"), connection = "claude"))
+  expect_true(any(grepl("Total cost: at least $0.0586; some rounds unpriced", msgs, fixed = TRUE)))
+  expect_false(anyNA(res$cost_usd))
+  expect_output(print(res), "at least $0.0586", fixed = TRUE)
+  expect_output(print(res[, c("request", "status")]), "Total cost: -")
+})
+
+test_that("6-6-1-7: an interrupt during the check: the round's row is in run.csv and the result", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  local_api_run_home()
+  local_api_mock(list(`demographics-1` = list(api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]])))))
+  local_mocked_bindings(.ai_api_check = function(study_dir, request) {
+    stop(structure(class = c("interrupt", "condition"), list(message = "", call = NULL)))
+  })
+  res <- suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))
+  expect_identical(res$status, "stopped")
+  expect_identical(res$input_tokens, 20300L)
+  expect_gt(res$cost_usd, 0)
+  rc <- utils::read.csv(file.path(attr(res, "log_dir"), "run.csv"), stringsAsFactors = FALSE)
+  expect_identical(rc$request, "demographics-1")
+  expect_identical(rc$input_tokens, 300L)
+  expect_true(is.na(rc$check))
+})
+
+test_that("6-6-1-13: an error that is not the API's stops that request only; the total still shown", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  local_api_run_home()
+  local_api_mock(list(`demographics-1` = list(api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]]))),
+                      `ae-1` = list(api_reply(draft_reply("T-14-3-1", api_study_cache$good[["T-14-3-1"]])))))
+  real <- .ai_api_write_files
+  local_mocked_bindings(.ai_api_write_files = function(study_dir, files, ids) {
+    if ("T-14-1-1" %in% ids) stop("cannot open file 'x.yml': Permission denied")
+    real(study_dir, files, ids)
+  })
+  msgs <- capture_messages(res <- tfl_ai_api_run(d, requests = c("demographics-1", "ae-1"), connection = "claude"))
+  expect_identical(res$status, c("stopped", "ok"))
+  expect_match(res$reason[1L], "^error: .*Permission denied")
+  expect_identical(res$input_tokens[1L], 20300L)
+  expect_true(any(grepl("Total cost: $0.1172", msgs, fixed = TRUE)))
+})
+
+test_that("a BLOCKER on T-14-1-10 does not block T-14-1-1", {
+  expect_true(.ai_api_names_id("T-14-1-1", "Q1 BLOCKER [x] T-14-1-1: why"))
+  expect_true(.ai_api_names_id("T-14-1-1", "for T-14-1-1."))
+  expect_false(.ai_api_names_id("T-14-1-1", "Q1 BLOCKER [x] T-14-1-10: why"))
+  expect_false(.ai_api_names_id("T-14-1-1", "T-14-1-1.2"))
+})
+
+test_that("6-6-1-13: a time-out is its own stage: the reply may have been billed", {
+  local_api_run_home()
+  withr::local_options(tflplanner.ai_api_transport = function(connection, body) {
+    list(status = NA_integer_, error = "Timeout was reached", timeout = TRUE)
+  })
+  e <- tryCatch(.ai_api_send("claude", list(model = "x")), error = function(e) e)
+  expect_identical(e$stage, "timeout")
+  expect_match(conditionMessage(e), "billed", fixed = TRUE)
+  expect_no_match(conditionMessage(e), "no network", fixed = TRUE)
+})
+
+test_that("max_tokens: 16000 by default, set by the argument", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  local_api_run_home()
+  seen <- local_api_mock(list(`demographics-1` = list(api_reply("", stop_reason = "max_tokens"))))
+  res <- suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))
+  expect_identical(seen$bodies[[1L]]$max_tokens, 16000L)
+  res <- suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude", max_tokens = 8000))
+  expect_identical(seen$bodies[[2L]]$max_tokens, 8000L)
+  expect_identical(res$reason, "the reply reached the length limit (max_tokens 8000)")
+})
+
+test_that("6-6-4-3: a review left out for want of rounds is said", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  local_api_run_home()
+  y <- yaml::read_yaml(file.path(d, "study.yml"))
+  y$ai$review <- NULL
+  write_study_yml(d, y)
+  local_mocked_bindings(.ai_api_repair_rounds = function(study_dir) 0L)
+  local_api_mock(list(`demographics-1` = list(api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]])))))
+  res <- suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))
+  expect_identical(res$status, "ok")
+  expect_identical(res$reason, "review not done: study.yml's ai: repair_rounds is 0")
+})
+
+test_that("a failure on the PC is not sent back as a repair: the request stops", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  local_api_run_home()
+  seen <- local_api_mock(list(`demographics-1` = list(api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]])))))
+  local_mocked_bindings(.ai_api_check = function(study_dir, request) {
+    list(res = simpleError("the study could not be read: study.yml: bad indentation"), warnings = character())
+  })
+  res <- suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))
+  expect_identical(res$status, "stopped")
+  expect_identical(res$rounds, 1L)
+  expect_match(res$reason, "the check stopped: the study could not be read", fixed = TRUE)
+  expect_length(seen$bodies, 1L)
+  # a locked output file in the build: the same
+  rows <- data.frame(output_id = "T-14-1-1", request = "demographics-1", status = "ok", built = NA_character_,
+                     rtf_problem = "cannot open file 'output/t.rtf': Permission denied", first = NA_character_,
+                     stringsAsFactors = FALSE)
+  v <- .ai_api_verdict(list(res = list(reports = rows, next_kind = list())), "demographics-1", list())
+  expect_identical(v$kind, "pc")
+})
+
+test_that("6-6-1-10: questions-end.md is merged, its lines kept", {
+  d <- withr::local_tempdir()
+  dir.create(file.path(d, "ai"))
+  writeLines(c("# Questions", "- Q1 [ae-1] T-14-3-1: TRTEMFL?"), file.path(d, "ai", "questions-end.md"))
+  expect_identical(.ai_api_merge(d, "questions-end.md", "# Questions\n- Q1 [demographics-1] T-14-1-1: TRT01A?"), 1L)
+  expect_identical(readLines(file.path(d, "ai", "questions-end.md")),
+                   c("# Questions", "- Q1 [ae-1] T-14-3-1: TRTEMFL?", "- Q1 [demographics-1] T-14-1-1: TRT01A?"))
 })
