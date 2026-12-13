@@ -54,7 +54,8 @@ test_that("an analysis data made by code may name its population: the set's subj
   o <- tflspec::tfl_read_output(dc_draft(d, "T-14-3-1"))
   o$ard$analysis_data <- list(list(
     id = "ae_first", from = "ADAE", population = "SAF",
-    code = tflspec::tfl_r("dplyr::slice_head(dplyr::group_by(dplyr::filter(adae, USUBJID %in% adsl_sub$USUBJID, TRTEMFL == \"Y\"), USUBJID), n = 1)")))
+    code = tflspec::tfl_r(paste("dplyr::distinct(dplyr::filter(adae, USUBJID %in% adsl_sub$USUBJID, TRTEMFL == \"Y\"),",
+                                 "USUBJID, .keep_all = TRUE)"))))
   o$ard$analyses <- list(list(id = "AE1", method = "categorical", data = "ae_first", by = list("TRT01A"),
                               variables = list("AESEV"), denominator = "column"))
   o$content <- list(tflspec::tfl_item("table_plan", list(cols = "TRT01A", rows = "AESEV")),
@@ -82,7 +83,8 @@ test_that("the set a code reads as <dataset>_sub stays an object when another da
   o$ard$analysis_data <- list(
     list(id = "adsl_saf", from = "ADSL", population = "SAF", derive = tflspec::tfl_r("TRTA = TRT01A"), keep = list("TRTA")),
     list(id = "ae_first", from = "ADAE", population = "SAF",
-         code = tflspec::tfl_r("dplyr::slice_head(dplyr::group_by(dplyr::filter(adae, USUBJID %in% adsl_sub$USUBJID, TRTEMFL == \"Y\"), USUBJID), n = 1)")))
+         code = tflspec::tfl_r(paste("dplyr::distinct(dplyr::filter(adae, USUBJID %in% adsl_sub$USUBJID, TRTEMFL == \"Y\"),",
+                                 "USUBJID, .keep_all = TRUE)"))))
   o$ard$analyses <- list(
     list(id = "N", method = "categorical", data = "adsl_saf", by = list(), variables = list("TRTA"), statistics = list("n")),
     list(id = "AE1", method = "categorical", data = "ae_first", by = list("TRT01A"),

@@ -1,5 +1,9 @@
 ## Templates first (templates: TRUE)
 
+The order is fixed: 1) a template; 2) the template plus added cards; 3)
+embedded R only as the very last resort (*How to write a report: the
+order*, above).
+
 This study's requests were written with templates (each has the line
 `<!-- templates: TRUE -->` near its top). Read `ai/templates.md` once: the templates
 there are -- tflspec's and the company's -- with their arguments. Each request

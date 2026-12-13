@@ -535,6 +535,24 @@ If something does not work -- a file cannot be saved, a request cannot be
 read -- try again, up to three times in all.  If it still fails, *When you
 are stuck*.
 
+## How to write a report: the order
+
+Write each report in this fixed order; take the next way only when the one
+before cannot do what the report needs:
+
+1. a template (`template: {name: <template>, <argument>: <value>}`);
+2. the template plus cards added in `content`;
+3. embedded R (an analysis data's `code`, `content: !r`) -- only as the
+   very last resort.
+
+The small R that is ordinary SPEC syntax -- a `where:` condition
+(`TRTEMFL == "Y"`), a cell rule (`n == 0 ~ "0"`) -- is not embedded R:
+write it as the instructions show.
+
+## R functions a draft may use
+
+{{r_functions}}
+
 ## When the check refuses a draft
 
 The person's check reads your drafts.  One that breaks the form (a key the
@@ -542,6 +560,10 @@ schema does not have, a value of the wrong type, YAML that does not parse)
 is refused and stays a draft; the person pastes the check's note into the
 chat.  Fix the file as the note says -- the form only, the content as it
 was -- save it over `ai/spec/outputs/<id>.yml`, and tell the person.
+A draft whose R calls a function outside *R functions a draft may use* is
+refused too, and is neither built nor adopted: the note names the function
+and where the R is (`data$adae_sub$where`). Rewrite that R with the listed
+functions, or with a template or a card.
 
 ## Decisions
 

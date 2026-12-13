@@ -65,6 +65,12 @@
 #' asked for has an error, nothing is copied (and it is not an R error).
 #' A report with no draft (a request never answered) is `no draft`, quietly.
 #'
+#' Before anything is copied, each draft's R is checked for the functions an
+#' AI-written draft may use (tflspec's `tfl_check_r_allowlist()`, the list
+#' in `ai/AGENTS.md`): a draft that calls another is never copied, its
+#' status `refused` (with `dry_run` too), the function and the place of the
+#' R in `problem`, and a message names it.
+#'
 #' @param study_dir The study folder.
 #' @param outputs The reports to adopt (their ids); `NULL`, every draft.
 #' @param overwrite `TRUE` to write over a report already adopted (or
@@ -76,14 +82,17 @@
 #' @param dry_run `TRUE` to copy nothing and say what adopting would do:
 #'   `status` `new` (no study file yet), `replace` (the study's file differs
 #'   from the draft: adopting writes over it, with `overwrite = TRUE`),
-#'   `same`, `no draft` -- for a screen's question before it adopts.
+#'   `same`, `no draft`, `refused` -- for a screen's question before it
+#'   adopts.
 #' @return A data frame, one row a report: `output_id`, `status`
 #'   (`adopted`, `same` -- the study's file is the draft already --, `kept`
 #'   -- the study's file differs and was left, pass `overwrite = TRUE` --,
 #'   `skipped (error)` -- the draft has an error and was not copied; the
-#'   error is in `problem` --, `no draft`), `file` (the study's file; `NA`
-#'   for `skipped (error)` and `no draft`), `problem` (the draft's first
-#'   error for `skipped (error)`, else `NA`), `toc` (`added`: its entry was
+#'   error is in `problem` --, `refused` -- the draft's R calls a function a
+#'   draft may not; not copied --, `no draft`), `file` (the study's file;
+#'   `NA` for `skipped (error)`, `refused` and `no draft`), `problem` (the
+#'   draft's first error for `skipped (error)`; for `refused`, each function
+#'   and the place of its R; else `NA`), `toc` (`added`: its entry was
 #'   added to `spec/toc.yml`; with `dry_run`, `add`).  The adoptions are recorded in
 #'   `ai/adopted.csv` (the report, when, the draft's md5).
 #' @seealso [tfl_ai_migrate()], [tfl_ai_collect_answers()]
@@ -100,6 +109,11 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
   want <- outputs %||% ids
   # (a draft with an error is not adopted: it would make the study unreadable)
   bad <- .ai_adopt_errors(study_dir, a, drafts[match(want, ids)], want)
+  # (a draft whose R calls a function a draft may not: refused, before
+  # anything reads it further, 6-5-1-2)
+  refused <- .ai_adopt_refused(study_dir, drafts[match(setdiff(want, names(bad)), ids)],
+                               setdiff(want, names(bad)))
+  bad <- c(bad, refused)
   want_ok <- setdiff(want, names(bad))
   dest_dir <- file.path(tflspec::.spec_dir(study_dir), "outputs")
   dir.create(dest_dir, recursive = TRUE, showWarnings = FALSE)
@@ -120,6 +134,9 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
     dest <- file.path(dest_dir, paste0(id, ".yml"))
     rel <- file.path(tflspec::.study_path("outputs"), paste0(id, ".yml"))
     if (is.na(src)) return(data.frame(output_id = id, status = "no draft", file = NA_character_))
+    if (id %in% names(refused)) {
+      return(data.frame(output_id = id, status = "refused", file = NA_character_))
+    }
     if (id %in% names(bad)) {
       return(data.frame(output_id = id, status = "skipped (error)", file = NA_character_))
     }
@@ -169,11 +186,31 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
                     paste(sprintf("%s (%s)", skipped, bad[skipped]), collapse = "; "),
                     if (n == 1L) "it" else "them"))
   }
+  ref <- out$output_id[out$status == "refused"]
+  if (length(ref)) {
+    message(sprintf(paste0("tfl_ai_adopt(): not adopted, the R calls a function a draft may not: %s. ",
+                           "Fix the draft (the functions it may use are listed in ai/AGENTS.md) and ",
+                           "check again."),
+                    paste(sprintf("%s (%s)", ref, refused[ref]), collapse = "; ")))
+  }
   kept <- out$output_id[out$status == "kept"]
   if (length(kept)) {
     message(sprintf(paste0("tfl_ai_adopt(): %s left as the study has them (they differ from the ",
                            "drafts); pass overwrite = TRUE to adopt the drafts."),
                     paste(kept, collapse = ", ")))
+  }
+  out
+}
+
+# The drafts whose R calls a function a draft may not
+# (tfl_check_r_allowlist(), 6-5-1-3), named by report id: their problems,
+# each the function and the place, joined by "; ".  `src`: the drafts'
+# files (NA: none), `ids` theirs.
+.ai_adopt_refused <- function(study_dir, src, ids) {
+  out <- character()
+  for (i in which(!is.na(src))) {
+    r <- .ai_r_allow_rows(src[i], study_dir)
+    if (nrow(r)) out[ids[i]] <- paste(unique(r$message), collapse = "; ")
   }
   out
 }

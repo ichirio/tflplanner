@@ -67,6 +67,11 @@ test_that("its API list is exactly the package's exports", {
   listed <- gsub("`", "", unique(unlist(regmatches(
     block, gregexpr("`[A-Za-z_][A-Za-z0-9_.]*`", block)))), fixed = TRUE)
   exported <- .manual_api()
+  # (a tflspec before its check of a draft's R functions, tflspec#1258: its
+  # two names not there yet)
+  if (!"tfl_check_r_allowlist" %in% getNamespaceExports("tflspec")) {
+    listed <- setdiff(listed, c("tfl_check_r_allowlist", "tfl_ai_r_allowlist"))
+  }
   expect_identical(setdiff(exported, listed), character(0),
                    info = "exported but not in the manual's API list")
   expect_identical(setdiff(listed, exported), character(0),
