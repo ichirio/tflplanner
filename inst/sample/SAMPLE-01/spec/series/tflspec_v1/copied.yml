@@ -5,13 +5,13 @@ ard_methods.yml:
     source: package
     version: 0.0.24.9238
   at: 2026-12-13 00:47:36
-  md5: 7c94826e73e2656212a8f44e439a1160
+  md5: 91554036155a818932a90ab29b74d8f7
 ard_statistics.yml:
   from:
     source: package
     version: 0.0.24.9238
   at: 2026-12-13 00:47:36
-  md5: 96bcd674524aa3d19efb5413c626d2b3
+  md5: f228badb400e81c00d3423d03313128d
 code_templates.yml:
   from:
     source: package
