@@ -57,6 +57,8 @@ Suggests:
     haven,
     htmltools (>= 0.5.7),
     httpuv,
+    httr2,
+    keyring,
     later (>= 1.0.0),
     logrx,
     officer,
