@@ -14,8 +14,9 @@
 #  wait (its retry-after, else 2, 4, 8 seconds), 4 tries in all; then the
 #  request stops, saying why.  Every stop is an error of class
 #  `tflplanner_ai_api_error` with its `stage`: "no_key", "auth", "model",
-#  "network", "busy" or "http".  No message holds a key: it names the
-#  variable or the keyring entry.
+#  "network", "timeout" (no reply in time: it may have been made and
+#  billed), "busy" or "http"; a transport's list may say `timeout = TRUE`.
+#  No message holds a key: it names the variable or the keyring entry.
 
 .ai_api_version <- "2026-10-21"   # curl/examples.md, "Required Headers"
 .ai_api_tries <- 4L
@@ -59,8 +60,14 @@
     .ai_api_error(stage, paste0(sprintf("The connection \"%s\" stopped at: %s", conn$name, words), ...),
                   status = st)
   }
+  if (is.na(st) && isTRUE(res$timeout)) {
+    at("timeout", "a time-out", " (no reply in time",
+       if (length(res$error)) paste0(": ", res$error[1L]),
+       "). The reply may still have been made and billed: check the usage in the provider's console ",
+       "before sending again.")
+  }
   if (is.na(st)) {
-    at("network", "no network", " (", conn$endpoint, " could not be reached",
+    at("network", "no network", " (", sub("[?#].*$", "", conn$endpoint), " could not be reached",
        if (length(res$error)) paste0(": ", res$error[1L]), ").")
   }
   if (st %in% c(401L, 403L)) {
@@ -84,7 +91,7 @@
   if (!is.list(res)) res <- list()
   st <- suppressWarnings(as.integer(res$status %||% NA_integer_))
   list(status = if (length(st) == 1L) st else NA_integer_, headers = as.list(res$headers %||% list()),
-       body = res$body, error = res$error)
+       body = res$body, error = res$error, timeout = isTRUE(res$timeout))
 }
 
 .ai_api_send <- function(connection, body) {
@@ -146,8 +153,10 @@
   resp <- tryCatch(httr2::req_perform(req), error = function(e) e)
   if (inherits(resp, "error")) {
     # (a connection's error: curl's words, which hold no header)
-    msg <- conditionMessage(if (!is.null(resp$parent)) resp$parent else resp)
-    return(list(status = NA_integer_, error = msg))
+    cause <- if (!is.null(resp$parent)) resp$parent else resp
+    msg <- conditionMessage(cause)
+    timeout <- inherits(cause, "curl_error_operation_timedout") || grepl("Timeout was reached", msg, fixed = TRUE)
+    return(list(status = NA_integer_, error = msg, timeout = timeout))
   }
   parsed <- tryCatch(httr2::resp_body_json(resp), error = function(e) NULL)
   list(status = httr2::resp_status(resp), headers = as.list(httr2::resp_headers(resp)),

@@ -9,7 +9,9 @@ tfl_ai_api_run(
   requests = NULL,
   connection = NULL,
   dry_run = FALSE,
-  effort = NULL
+  effort = NULL,
+  count_tokens = FALSE,
+  max_tokens = 16000L
 )
 }
 \arguments{
@@ -20,12 +22,19 @@ tfl_ai_api_run(
 \item{connection}{The connection's name; \code{NULL}: study.yml's \code{ai: connection} (\code{\link[=tfl_ai_api_study_connection]{tfl_ai_api_study_connection()}}).}
 
 \item{dry_run}{\code{TRUE} to send nothing: the first round's bodies are
-written to the log folder and the tokens shown (6-6-1-12).  For the
-Anthropic API with a key, the tokens are counted by its count_tokens
-endpoint (free); otherwise estimated from the characters.}
+written to the log folder and the tokens estimated from the characters
+(6-6-1-12).}
 
 \item{effort}{The model's effort, \code{"low"}, \code{"medium"} (\code{NULL}),
 \code{"high"}, \code{"xhigh"} or \code{"max"}.}
+
+\item{count_tokens}{\code{TRUE} to count the first round's input tokens with
+the Anthropic API's count_tokens endpoint (free, but it is sent the
+whole prompt), in a dry run too; \code{FALSE} (the default) estimates them
+from the characters and sends nothing for it.}
+
+\item{max_tokens}{The reply's length limit (the request does not stream:
+a larger limit risks the time-out).}
 }
 \value{
 A \code{tfl_ai_api_run} data frame, a row a request: \code{request},
@@ -33,7 +42,7 @@ A \code{tfl_ai_api_run} data frame, a row a request: \code{request},
 warnings left after the repairs --, \code{"could_not_fix"}, \code{"stopped"},
 \code{"dry_run"}), \code{reason}, \code{n_questions}, \code{input_tokens} (all input,
 cached or not; a dry run's: the estimate), \code{output_tokens},
-\code{cost_usd}; the log folder in the
+\code{cost_usd} (of the rounds with a price); the log folder in the
 attribute \code{log_dir}.
 }
 \description{
@@ -49,33 +58,46 @@ Each request is one conversation.  Its first message holds the API notes
 (the package's \code{ai/prompts/api-preamble.md}) and the shared files of
 \verb{ai/} (\code{AGENTS.md}, \code{study_facts.md}, \code{adam_summary.md}, \code{templates.md})
 -- cached --, the instructions of its kind -- cached --, then
-\code{agent_prompt.md}, \code{decisions.md}, \code{progress.md} and the request.  The
-model is asked to take its default where it would ask, and to list the
-questions (spec 6-6-6).
+\code{agent_prompt.md}, \code{decisions.md}, \code{questions-end.md}, \code{defaults.md},
+\code{progress.md} and the request, read just before the request is sent (so
+it has what the requests before it decided).  The model is asked to take
+its default where it would ask, and to list the questions (spec 6-6-6).
 \itemize{
 \item Only \verb{ai/spec/outputs/<id>.yml} (the request's reports),
 \code{ai/decisions.md}, \code{ai/questions-end.md} and \code{ai/defaults.md} are
 written from a reply; any other path is not, and the log says
-\code{REFUSED} (6-6-1-10).
+\code{REFUSED} (6-6-1-10).  The last three are merged, never overwritten:
+their lines are kept and the reply's new lines added (a new decision
+with the next free \verb{D<n>}).
+\item The check and build run in a separate R process whose environment has
+no key or token: a draft's \code{!r} code runs there.  That code can still
+read and write your files and reach the OS keyring, so each \code{!r}
+expression a reply wrote is listed in the round's \code{-files.txt} (\verb{R CODE}): read them before adopting the drafts.
 \item A request whose drafts have errors or warnings, or could not be built,
 gets the repair \code{\link[=tfl_ai_run]{tfl_ai_run()}} wrote, up to study.yml's \code{ai: repair_rounds} times (default 2); still not right, it "could not be
-fixed" (6-6-1-3, 6-6-1-4).  Call again with \verb{requests =} to send it
-anew (6-6-1-5).  A request that passes is reviewed once, at study.yml's
-\code{ai: review} depth (its program, its facts, a figure's picture),
-within the same limit (6-6-4-3).
-\item A refusal, a reply cut at the length limit or an API error after the
-retries stops that request only (6-6-1-11, 6-6-1-13).
+fixed" (6-6-1-3, 6-6-1-4).  A failure the model cannot fix (a missing
+package, an unreadable study, a locked file) stops the request instead.
+Call again with \verb{requests =} to send it anew (6-6-1-5).  A request that
+passes is reviewed once, at study.yml's \code{ai: review} depth (its
+program, its facts, a figure's picture), within the same limit
+(6-6-4-3); when no round is left the reason says "review not done".
+\item A refusal, a reply cut at the length limit, an API error after the
+retries, a time-out (the reply may have been made and billed) or any
+other error stops that request only; the next one is sent (6-6-1-11,
+6-6-1-13).
 \item Before sending it shows the input tokens of the first round (no cost);
 after each round the cost so far, and at the end the total (6-6-5).
-There is no cost limit.
+There is no cost limit.  A round of a model with no price adds
+nothing, and the total says "at least".
 \item Everything is logged in \verb{ai/api/logs/<YYYYmmdd-HHMMSS>/} (6-6-1-8):
 each round's \verb{<request>-round<n>-request.json} (the body sent: no
 header, no key), \code{-reply.json}, \code{-reply.txt}, \code{-files.txt} (what was
-written or refused) and \code{-check.md}; \verb{questions-<request>.yml}
-(also kept as \verb{ai/api/questions-<request>.yml}); \code{run.csv} (a row a
-round: tokens and cost); \code{versions.txt}.
-\item Ctrl-C stops the run; the logs written stay, \code{run.csv} up to the last
-round finished (6-6-1-7).
+written or refused, and the drafts' \code{!r} code) and \code{-check.md};
+\verb{questions-<request>.yml} (also kept as
+\verb{ai/api/questions-<request>.yml}); \code{run.csv} (a row a round, written
+when the reply comes, its check filled in after: tokens and cost);
+\code{versions.txt}.
+\item Ctrl-C stops the run; the logs written stay (6-6-1-7).
 }
 }
 \examples{

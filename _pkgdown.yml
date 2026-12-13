@@ -181,6 +181,7 @@ reference:
       - tfl_ai_api_key_where
       - tfl_ai_api_run
       - tfl_ai_api_study_connection
+      - tfl_ai_api_study_connection_set
       - tfl_ai_assumptions
       - tfl_ai_batches
       - tfl_ai_check

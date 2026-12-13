@@ -11,7 +11,10 @@
 #              shared files of ai/ -- cached
 #    system 2  the instructions of the request's kind -- cached
 #    user 1    agent_prompt.md, the one-request batch line, decisions.md,
-#              progress.md and the request, each after "=== FILE: <path> ==="
+#              questions-end.md, defaults.md, progress.md and the request,
+#              each after "=== FILE: <path> ===" -- made just before the
+#              request is sent, so it holds what the requests before it
+#              wrote
 #
 #  The reply's <file> blocks are written where they may go (6-6-1-10), the
 #  drafts checked and built by tfl_ai_run(), and the repair it wrote sent
@@ -20,8 +23,17 @@
 #  `ai: review` depth (6-6-4-3).  Everything sent and received is logged in
 #  ai/api/logs/<YYYYmmdd-HHMMSS>/ (6-6-1-8).  Every request goes through
 #  .ai_api_send() / .ai_api_count() (R/ai_api_transport.R).
+#
+#  The check runs in a separate R process (.ai_api_check()) whose
+#  environment has no secret: a draft's `!r` code runs during the build, and
+#  a reply is not to be trusted with the key.  What stays open: that code
+#  can still read and write files the user can, and reach the OS keyring
+#  (keyring::key_get()) -- the drafts' `!r` lines are listed in each
+#  round's -files.txt for a person to read before adopting them.
 
-.ai_api_max_tokens <- 32000L
+# The reply's length limit: the reference's default for a request that does
+# not stream (larger replies risk the HTTP timeout)
+.ai_api_max_tokens <- 16000L
 .ai_api_fallback_beta <- "server-side-fallback-2026-07-01"
 .ai_api_efforts <- c("low", "medium", "high", "xhigh", "max")
 
@@ -43,7 +55,10 @@
   "claude-sonnet-5-5" = c(input = 2, output = 10, cache_write = 2.5, cache_read = 0.10),
   "claude-haiku-5-5" = c(input = 0.10, output = 0.50, cache_write = 0.125, cache_read = 0.01),
   "claude-fable-5-2" = c(input = 8, output = 40, cache_write = 10, cache_read = 0.20),
-  "claude-fable-5-1" = c(input = 10, output = 50, cache_write = 12.5, cache_read = 0.25)
+  "claude-fable-5-1" = c(input = 10, output = 50, cache_write = 12.5, cache_read = 0.25),
+  # (the targets of `fallbacks: "default"`; reads input x 0.1)
+  "claude-opus-4-8" = c(input = 5, output = 25, cache_write = 6.25, cache_read = 0.50),
+  "claude-sonnet-5" = c(input = 2, output = 10, cache_write = 2.5, cache_read = 0.20)
 )
 
 # ---- the study's settings ------------------------------------------------------
@@ -76,28 +91,43 @@
 }
 
 # The study's connection written into study.yml (6-6-2-5): `ai: connection`,
-# the file's other lines kept.  Only when tflspec takes the key.
+# through study.yml's writer of the `ai:` keys (the others kept; the block
+# and the inline form alike).  Only when tflspec takes the key.
 .ai_api_study_connection_set <- function(study_dir, name) {
   .ai_api_connection_get(name)
   if (!.ai_api_takes_connection()) {
     .ai_api_stop("This tflspec does not take study.yml's `ai: connection` yet: ",
                  "give the connection to tfl_ai_api_run(connection = \"", name, "\").")
   }
-  f <- file.path(study_dir, "study.yml")
-  lines <- if (file.exists(f)) readLines(f, warn = FALSE, encoding = "UTF-8") else character()
-  line <- paste0("  connection: ", name)
-  at <- grep("^ai:[[:space:]]*$", lines)
-  if (!length(at)) {
-    lines <- c(lines, "ai:", line)
-  } else {
-    end <- at[1L] + 1L
-    while (end <= length(lines) && (grepl("^[[:space:]]", lines[end]) || !nzchar(lines[end]))) end <- end + 1L
-    block <- seq.int(at[1L] + 1L, length.out = end - at[1L] - 1L)
-    have <- block[grepl("^  connection:", lines[block])]
-    if (length(have)) lines[have[1L]] <- line else lines <- append(lines, line, after = at[1L])
+  invisible(.ai_study_yml_set(study_dir, "connection", name))
+}
+
+#' Set the AI API connection a study uses
+#'
+#' Writes the connection's name into the study's `study.yml` as `ai:
+#' connection` (spec 6-6-2-5), the file's other settings kept;
+#' [tfl_ai_api_run()] then uses it when no `connection` is given.  The
+#' connection must be one of yours ([tfl_ai_api_connections()]); its key is
+#' not written.
+#'
+#' @param study_dir The study folder.
+#' @param name The connection's name.
+#' @return The path of `study.yml`, invisibly.
+#' @seealso [tfl_ai_api_study_connection()], [tfl_ai_api_connection_save()].
+#' @examples
+#' old <- options(tflplanner.home = tempfile("tflplanner-home"))
+#' tfl_ai_api_connection_save("claude", "anthropic")
+#' d <- tempfile("study")
+#' dir.create(d)
+#' writeLines("study_id: X", file.path(d, "study.yml"))
+#' try(tfl_ai_api_study_connection_set(d, "claude"))
+#' options(old)
+#' @export
+tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_length_linter.
+  if (!is.character(name) || length(name) != 1L || is.na(name) || !nzchar(name)) {
+    .ai_api_stop("`name` is a connection's name (tfl_ai_api_connections()).")
   }
-  tflspec::.ai_write_text(lines, f)
-  invisible(f)
+  .ai_api_study_connection_set(study_dir, name)
 }
 
 # ---- the request's body (design section 2) ----------------------------------------
@@ -128,14 +158,16 @@
        .ai_api_text(.ai_api_file_block(ai, instr, must = TRUE), cache = TRUE))
 }
 
-# user 1: the first message, the batch line, the decisions, the progress
-# and the request
+# user 1: the first message, the batch line, the decisions, the questions
+# and defaults so far, the progress and the request -- made just before the
+# request is sent (what earlier requests wrote is in it)
 .ai_api_user1 <- function(study_dir, request) {
   ai <- file.path(study_dir, "ai")
   paste(c(.ai_api_file_block(ai, "agent_prompt.md"),
           sprintf(paste0("This run's batch is this one request: %s. Work it as AGENTS.md's ",
                          "*A batch* says, and reply as the API notes at the start say.\n"), request),
-          .ai_api_file_block(ai, "decisions.md"), .ai_api_file_block(ai, "progress.md"),
+          .ai_api_file_block(ai, "decisions.md"), .ai_api_file_block(ai, "questions-end.md"),
+          .ai_api_file_block(ai, "defaults.md"), .ai_api_file_block(ai, "progress.md"),
           .ai_api_file_block(ai, file.path("requests", paste0(request, ".md")), must = TRUE)),
         collapse = "\n")
 }
@@ -146,8 +178,15 @@
   identical(conn$kind, "anthropic") && !grepl("^claude-haiku", conn$model)
 }
 
-.ai_api_body <- function(conn, system, messages, effort) {
-  b <- list(model = conn$model, max_tokens = .ai_api_max_tokens, system = system,
+# The first round's body of a request: its system blocks (made once a run,
+# the same bytes for every request of a kind) and user 1, made now
+.ai_api_first <- function(study_dir, conn, system, request, effort, max_tokens) {
+  .ai_api_body(conn, system, .ai_api_add_user(list(), list(.ai_api_text(.ai_api_user1(study_dir, request)))),
+               effort, max_tokens)
+}
+
+.ai_api_body <- function(conn, system, messages, effort, max_tokens = .ai_api_max_tokens) {
+  b <- list(model = conn$model, max_tokens = max_tokens, system = system,
             messages = messages, thinking = list(type = "adaptive"),
             output_config = list(effort = effort))
   if (.ai_api_fallbacks(conn)) b$fallbacks <- "default"
@@ -222,7 +261,10 @@
   c(path = NA_character_, why = "not a file the reply may write")
 }
 
-# The reply's files written; the log lines (WROTE / REFUSED)
+# The reply's files written; the log lines (WROTE / REFUSED, and the `!r`
+# code of the drafts written: R CODE).  decisions.md, questions-end.md
+# and defaults.md are merged, never overwritten (other requests write them
+# too): the lines there kept, the reply's new lines added.
 .ai_api_write_files <- function(study_dir, files, ids) {
   out <- character()
   for (i in seq_len(nrow(files))) {
@@ -232,11 +274,94 @@
       next
     }
     f <- file.path(study_dir, "ai", p[["path"]])
+    text <- sub("\n+$", "", files$text[i])
+    if (p[["path"]] %in% .ai_api_writable) {
+      n <- .ai_api_merge(study_dir, p[["path"]], text)
+      out <- c(out, sprintf("WROTE ai/%s (merged: %d line%s added or changed)", p[["path"]], n,
+                            if (n == 1L) "" else "s"))
+      next
+    }
     dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
-    tflspec::.ai_write_text(sub("\n+$", "", files$text[i]), f)
-    out <- c(out, sprintf("WROTE ai/%s", p[["path"]]))
+    tflspec::.ai_write_text(text, f)
+    out <- c(out, sprintf("WROTE ai/%s", p[["path"]]),
+             sprintf("R CODE ai/%s:%s", p[["path"]], .ai_api_r_code(text)))
   }
   out
+}
+
+# A shared file of ai/ merged with the reply's version; the lines added or
+# changed.  decisions.md, through tfl_ai_decisions_write() (the kit's line
+# form): a reply's decision already there (the same scope, topic and
+# decision) is left; one with the id, scope and topic of a line there but
+# another decision replaces that line in its place (not a person's answer:
+# that stays); any other is added with the next free id (another request
+# may have used its D<n>).  A line of another form is added as it is.  The
+# other files: the reply's lines not there, at the end.
+.ai_api_merge <- function(study_dir, rel, text) {
+  f <- file.path(study_dir, "ai", rel)
+  have <- if (file.exists(f)) readLines(f, warn = FALSE, encoding = "UTF-8") else character()
+  new <- strsplit(text, "\r?\n")[[1L]]
+  if (!identical(rel, "decisions.md")) {
+    add <- new[nzchar(trimws(new)) & !trimws(new) %in% trimws(have)]
+    if (length(add) || !file.exists(f)) {
+      dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+      tflspec::.ai_write_text(c(have, add), f)
+    }
+    return(length(add))
+  }
+  tmp <- file.path(tempfile("ai-api-decisions"), "study")
+  dir.create(file.path(tmp, "ai"), recursive = TRUE)
+  on.exit(unlink(dirname(tmp), recursive = TRUE), add = TRUE)
+  tflspec::.ai_write_text(new, file.path(tmp, "ai", "decisions.md"))
+  theirs <- tfl_ai_decisions_read(tmp)
+  ours <- tfl_ai_decisions_read(study_dir)
+  key <- function(d) paste(d$scope, d$topic, d$decision, sep = "\r")
+  theirs <- theirs[!key(theirs) %in% key(ours) & !trimws(new[theirs$line]) %in% trimws(have), , drop = FALSE]
+  if (!nrow(theirs)) return(0L)
+  kit <- !is.na(theirs$topic)
+  if (any(kit)) {
+    th <- theirs[kit, , drop = FALSE]
+    at <- match(th$id, ours$id)
+    same <- !is.na(at) & th$scope == ours$scope[at] & th$topic == ours$topic[at] &
+      !grepl("^(answer|person)", ours$source[at])
+    same[is.na(same)] <- FALSE
+    src <- th$source
+    tfl_ai_decisions_write(study_dir, data.frame(id = ifelse(same, th$id, NA_character_),
+                                                 scope = th$scope, topic = th$topic, decision = th$decision,
+                                                 source = ifelse(is.na(src), "AI", src),
+                                                 stringsAsFactors = FALSE))
+  }
+  if (any(!kit)) {
+    have <- if (file.exists(f)) readLines(f, warn = FALSE, encoding = "UTF-8") else character()
+    tflspec::.ai_write_text(c(have, new[theirs$line[!kit]]), f)
+  }
+  nrow(theirs)
+}
+
+# The `!r` expressions of a draft, "<line>: <expression>" each (a block
+# scalar's lines after it joined to it), for the log
+.ai_api_r_code <- function(text) {
+  lines <- strsplit(text, "\r?\n")[[1L]]
+  rx <- "!r\\s+('(?:[^']|'')*'|\"(?:[^\"\\\\]|\\\\.)*\"|[^,\\]\\}\\n]+)"
+  out <- character()
+  for (i in grep("!r\\b", lines)) {
+    hits <- trimws(regmatches(lines[i], gregexpr(rx, lines[i], perl = TRUE))[[1L]])
+    for (h in hits) {
+      if (grepl("^!r\\s+[|>][-+0-9]*$", h)) {
+        ind <- nchar(sub("^(\\s*).*$", "\\1", lines[i]))
+        j <- i + 1L
+        body <- character()
+        while (j <= length(lines) && (!nzchar(trimws(lines[j])) ||
+                                       nchar(sub("^(\\s*).*$", "\\1", lines[j])) > ind)) {
+          body <- c(body, trimws(lines[j]))
+          j <- j + 1L
+        }
+        h <- paste(c(h, body[nzchar(body)]), collapse = " ")
+      }
+      out <- c(out, sprintf("%d: %s", i, h))
+    }
+  }
+  if (length(out)) paste0(" ", out) else character()
 }
 
 # The <questions> block's entries, a list of (id, text, blocker)
@@ -257,16 +382,42 @@
 
 # ---- tokens and cost -------------------------------------------------------------------
 
-.ai_api_usage <- function(res) {
-  u <- res$usage %||% list()
+.ai_api_usage1 <- function(u) {
   n <- function(k) { v <- suppressWarnings(as.integer(u[[k]] %||% 0L)); if (length(v) && !is.na(v[1L])) v[1L] else 0L }
   c(input = n("input_tokens"), output = n("output_tokens"),
     cache_write = n("cache_creation_input_tokens"), cache_read = n("cache_read_input_tokens"))
 }
 
-# A round's cost in USD, NA for a model with no price
+# A reply's attempts, each its model and usage: `usage.iterations` when
+# there (a fallback: every attempt, at its own model's rates; the top-level
+# usage is only the attempt that answered -- model-migration.md, refusal
+# fallbacks, "Billing"), else the top-level usage
+.ai_api_attempts <- function(res, requested) {
+  it <- res$usage$iterations
+  if (is.list(it) && length(it)) {
+    return(lapply(it, function(e) {
+      m <- e$model %||% if (identical(e$type, "fallback_message")) res$model else requested
+      list(model = as.character(m %||% requested), usage = .ai_api_usage1(e))
+    }))
+  }
+  list(list(model = as.character(res$model %||% requested), usage = .ai_api_usage1(res$usage %||% list())))
+}
+
+.ai_api_usage <- function(res, requested = NA_character_) {
+  Reduce(`+`, lapply(.ai_api_attempts(res, requested), `[[`, "usage"))
+}
+
+# A round's cost in USD: list(usd, unpriced) -- usd the attempts with a
+# price, unpriced the number without one
+.ai_api_round_cost <- function(res, requested) {
+  cs <- vapply(.ai_api_attempts(res, requested), function(a) .ai_api_cost(a$model, a$usage), 0)
+  list(usd = sum(cs, na.rm = TRUE), unpriced = sum(is.na(cs)))
+}
+
+# An attempt's cost in USD, NA for a model with no price (Bedrock's
+# `anthropic.`, `us.anthropic.`, `global.anthropic.` taken off first)
 .ai_api_cost <- function(model, u) {
-  m <- sub("^[a-z]+[.]", "", as.character(model %||% ""))
+  m <- sub("^([a-z]+[.])+", "", as.character(model %||% ""))
   hit <- names(.ai_api_prices)[startsWith(m, names(.ai_api_prices))]
   if (!length(hit)) return(NA_real_)
   p <- .ai_api_prices[[hit[which.max(nchar(hit))]]]
@@ -275,51 +426,158 @@
   sum(u[names(p)] * p) / 1e6
 }
 
-.ai_api_usd <- function(x) if (is.na(x)) "cost unknown (no price for the model)" else sprintf("$%.4f", x)
+# A cost to show: "$0.0123"; with rounds that had no price, "at least
+# $0.0123; some rounds unpriced"
+.ai_api_usd <- function(x, unpriced = 0L) {
+  if (is.na(x)) return("cost unknown (no price for the model)")
+  if (unpriced > 0L) sprintf("at least $%.4f; some rounds unpriced", x) else sprintf("$%.4f", x)
+}
 
 # The estimated input tokens of the first round of each body (6-6-5,
-# 6-6-5-1: no cost): count_tokens for the anthropic kind when it can be
-# reached, else characters / 3.5
-.ai_api_estimate <- function(conn, bodies, count = TRUE) {
+# 6-6-5-1: no cost): characters / 3.5, nothing sent; with `count` (the
+# user's count_tokens = TRUE), the anthropic kind's count_tokens endpoint,
+# which is sent the bodies (free)
+.ai_api_estimate <- function(conn, bodies, count = FALSE) {
   chars <- function(b) nchar(paste(c(vapply(b$system, function(x) x$text, ""),
                                      unlist(lapply(b$messages, function(m) lapply(m$content, function(x) x$text)))),
                                    collapse = ""), type = "chars")
   n <- NULL
-  if (count && identical(conn$kind, "anthropic")) {
-    n <- tryCatch(vapply(bodies, function(b) .ai_api_count(conn, b), 0L), error = function(e) NULL)
+  why <- ""
+  if (count) {
+    if (identical(conn$kind, "anthropic")) {
+      n <- tryCatch(vapply(bodies, function(b) .ai_api_count(conn, b), 0L), error = function(e) NULL)
+      if (is.null(n)) why <- "; count_tokens could not be reached"
+    } else {
+      why <- "; count_tokens is the anthropic kind's only"
+    }
   }
-  how <- if (is.null(n)) "an estimate: characters / 3.5" else "count_tokens"
+  how <- if (is.null(n)) paste0("an estimate: characters / 3.5, nothing sent", why) else
+    "count_tokens: the bodies were sent to the API's count_tokens endpoint"
   if (is.null(n)) n <- vapply(bodies, function(b) as.integer(ceiling(chars(b) / 3.5)), 0L)
   message(sprintf("Input to send, first round of %d request%s: %s tokens (%s); the repairs add more.",
                   length(bodies), if (length(bodies) == 1L) "" else "s",
                   format(sum(n), big.mark = ","), how))
-  invisible(list(tokens = n, how = how))
+  invisible(list(tokens = n, how = how, counted = !startsWith(how, "an estimate")))
 }
 
 # ---- the check ---------------------------------------------------------------------------
 
-# tfl_ai_run() of one request; its warnings kept for the log
+# The environment of the check's R process: this one's, without the
+# secrets (ANTHROPIC_*, AWS_*, CLAUDE_*, *_API_KEY, *_TOKEN, *_SECRET*, the
+# keyring's variables), its library paths this R's
+.ai_api_child_env <- function(env = Sys.getenv()) {
+  nm <- names(env)
+  drop <- grepl("^(ANTHROPIC_|AWS_|CLAUDE_)", nm, ignore.case = TRUE) |
+    grepl("(_API_KEY|_TOKEN)$", nm, ignore.case = TRUE) | grepl("_SECRET", nm, ignore.case = TRUE) |
+    grepl("KEYRING", nm, ignore.case = TRUE)
+  env <- env[!drop]
+  env[["R_LIBS"]] <- paste(unique(c(.ai_api_own_lib(), .libPaths())), collapse = .Platform$path.sep)
+  env
+}
+
+# The library this tflplanner came from (NULL for a load_all() source folder)
+.ai_api_own_lib <- function() {
+  if (!is.null(.ai_api_dev_path())) return(NULL)
+  path <- tryCatch(getNamespaceInfo("tflplanner", "path"), error = function(e) NULL)
+  if (is.null(path)) NULL else dirname(path)
+}
+
+# The source folder of a tflplanner loaded with load_all(), else NULL
+.ai_api_dev_path <- function() {
+  ns <- asNamespace("tflplanner")
+  if (!exists(".__DEVTOOLS__", envir = ns, inherits = FALSE)) return(NULL)
+  tryCatch(getNamespaceInfo("tflplanner", "path"), error = function(e) NULL)
+}
+
+# tfl_ai_run() of one request, in a separate R process with no secret in
+# its environment (a draft's `!r` code runs in the build: it must not see
+# the key).  It reads neither .Rprofile nor .Renviron (a key may be set
+# there).  list(res = tfl_ai_run()'s value or the error, warnings), the
+# same as when it ran here.  Left open: the child can still read and write
+# the user's files and reach the OS keyring.
 .ai_api_check <- function(study_dir, request) {
-  warns <- character()
-  res <- tryCatch(withCallingHandlers(
-    suppressMessages(tfl_ai_run(study_dir, requests = request)),
-    warning = function(w) {
-      warns <<- c(warns, conditionMessage(w))
-      invokeRestart("muffleWarning")
-    }), error = function(e) e)
-  list(res = res, warnings = unique(warns))
+  tmp <- tempfile("ai-api-check")
+  dir.create(tmp)
+  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+  opts <- options()
+  opts <- opts[startsWith(names(opts), "tflplanner.") & !vapply(opts, is.function, NA)]
+  inp <- list(study_dir = normalizePath(study_dir, winslash = "/"), request = request, options = opts,
+              dev = .ai_api_dev_path(), out = file.path(tmp, "out.rds"))
+  saveRDS(inp, file.path(tmp, "in.rds"))
+  script <- c(
+    "inp <- readRDS(commandArgs(TRUE)[1L])",
+    "options(inp$options)",
+    "if (!is.null(inp$dev)) {",
+    "  suppressMessages(pkgload::load_all(inp$dev, quiet = TRUE, helpers = FALSE, export_all = FALSE))",
+    "} else loadNamespace(\"tflplanner\")",
+    "warns <- character()",
+    "res <- tryCatch(withCallingHandlers(",
+    "  suppressMessages(tflplanner::tfl_ai_run(inp$study_dir, requests = inp$request)),",
+    "  warning = function(w) {",
+    "    warns <<- c(warns, conditionMessage(w))",
+    "    invokeRestart(\"muffleWarning\")",
+    "  }), error = function(e) structure(class = class(e), list(message = conditionMessage(e), call = NULL)))",
+    "saveRDS(list(res = res, warnings = unique(warns)), inp$out)")
+  writeLines(script, file.path(tmp, "check.R"))
+  run <- processx::run(file.path(R.home("bin"), "Rscript"),
+                       c("--no-init-file", "--no-environ", file.path(tmp, "check.R"), file.path(tmp, "in.rds")),
+                       wd = study_dir, env = .ai_api_child_env(), error_on_status = FALSE,
+                       stderr_to_stdout = TRUE)
+  if (file.exists(inp$out)) {
+    got <- tryCatch(readRDS(inp$out), error = function(e) NULL)
+    if (is.list(got) && "res" %in% names(got)) return(got)
+  }
+  why <- .first_error(run$stdout)
+  if (is.na(why)) why <- paste0("exit status ", run$status)
+  list(res = structure(class = c("tflplanner_ai_api_check_crash", "error", "condition"),
+                       list(message = paste("the check's R process stopped:", why), call = NULL)),
+       warnings = character())
 }
 
 # A check's verdict for a request: "ok", "warning" (built, warnings only),
 # "problem", "no_package", "blocked" (the rest ok, the reports the questions
 # block not written), with the request's rows
-.ai_api_verdict <- function(chk, request, questions) {
-  if (inherits(chk$res, "error")) return(list(kind = "problem", rows = NULL))
+# A report id named in a text as a whole id (T-14-1-10 does not name
+# T-14-1-1)
+.ai_api_names_id <- function(id, text) {
+  re <- paste0("(?<![A-Za-z0-9.-])", gsub("([][{}()+*^$|\\\\?.])", "\\\\\\1", id),
+               "(?![A-Za-z0-9-]|[.][A-Za-z0-9])")
+  any(grepl(re, text, perl = TRUE))
+}
+
+# A build problem that a reply cannot fix: on this PC (a package missing,
+# the study unreadable, a file locked or not writable); NA when none
+.ai_api_pc_problem <- function(problems) {
+  p <- problems[!is.na(problems)]
+  hit <- p[!is.na(.ai_missing_package(p)) |
+             grepl(paste0("Permission denied|being used by another process|locked|cannot open (the )?file|",
+                          "could not be read|cannot create|not writable"), p, ignore.case = TRUE)]
+  if (length(hit)) hit[1L] else NA_character_
+}
+
+# The check stopped: a reply can fix it only when its drafts do not read
+# as YAML; otherwise the reason (the study unreadable, the check's R
+# crashed), NA when the drafts are at fault
+.ai_api_check_stop <- function(study_dir, ids, chk) {
+  f <- file.path(study_dir, "ai", "spec", "outputs", paste0(ids, ".yml"))
+  f <- f[file.exists(f)]
+  bad <- vapply(f, function(x) inherits(tryCatch(suppressWarnings(yaml::read_yaml(x)), error = function(e) e),
+                                        "error"), NA)
+  if (any(bad)) return(NA_character_)
+  paste("the check stopped:", tflspec::.ai_one_line(conditionMessage(chk$res)))
+}
+
+.ai_api_verdict <- function(chk, request, questions, study_dir = NULL, ids = character()) {
+  if (inherits(chk$res, "error")) {
+    why <- if (!is.null(study_dir)) .ai_api_check_stop(study_dir, ids, chk) else NA_character_
+    if (!is.na(why)) return(list(kind = "pc", rows = NULL, why = why))
+    return(list(kind = "problem", rows = NULL))
+  }
   r <- chk$res$reports
   rows <- r[r$request == request, , drop = FALSE]
   bq <- vapply(Filter(function(q) isTRUE(q$blocker), questions), function(q) q$text, "")
   blocked <- rows$output_id[rows$status == "no answer" &
-                              vapply(rows$output_id, function(id) any(grepl(id, bq, fixed = TRUE)), NA)]
+                              vapply(rows$output_id, function(id) .ai_api_names_id(id, bq), NA)]
   rest <- rows[!rows$output_id %in% blocked, , drop = FALSE]
   built <- !is.na(rest$built) & is.na(rest$rtf_problem)
   nk <- chk$res$next_kind[[request]] %||% NA_character_
@@ -327,6 +585,11 @@
     if (all(rest$status == "ok") && all(built)) "ok" else
       if (all(rest$status %in% c("ok", "warning")) && all(built)) "warning" else "problem"
   if (identical(kind, "ok") && length(blocked)) kind <- "blocked"
+  pc <- if (kind == "problem") .ai_api_pc_problem(rest$rtf_problem) else NA_character_
+  if (!is.na(pc)) {
+    return(list(kind = "pc", rows = rows, blocked = blocked,
+                why = paste("the build failed on this PC (not the drafts):", tflspec::.ai_one_line(pc))))
+  }
   list(kind = kind, rows = rows, blocked = blocked)
 }
 
@@ -420,12 +683,12 @@
                                                       digits = NA))), f, useBytes = TRUE)
 }
 
-.ai_api_versions <- function(log, conn, effort, rounds) {
+.ai_api_versions <- function(log, conn, effort, rounds, max_tokens = .ai_api_max_tokens) {
   v <- function(p) tryCatch(format(utils::packageVersion(p)), error = function(e) "-")
   writeLines(c(sprintf("date: %s", format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z")),
                sprintf("connection: %s (%s)", conn$name, conn$kind),
                sprintf("model: %s", conn$model), sprintf("effort: %s", effort),
-               sprintf("max_tokens: %d", .ai_api_max_tokens),
+               sprintf("max_tokens: %d", as.integer(max_tokens)),
                sprintf("fallbacks: %s", if (.ai_api_fallbacks(conn)) "default" else "none"),
                sprintf("repair_rounds: %d", rounds),
                sprintf("tflplanner: %s", v("tflplanner")), sprintf("tflspec: %s", v("tflspec")),
@@ -441,7 +704,7 @@
   yaml::write_yaml(x, file.path(d, paste0("questions-", request, ".yml")))
 }
 
-.ai_api_check_log <- function(f, chk, v, sent_next) {
+.ai_api_check_log <- function(f, chk, v, sent_next, note = NULL) {
   rows <- v$rows
   lines <- if (inherits(chk$res, "error")) {
     c("The check stopped:", tflspec::.ai_one_line(conditionMessage(chk$res)))
@@ -451,7 +714,8 @@
       sprintf("| %s | %s | %s | %s |", rows$output_id, rows$status, cell(rows$built),
               cell(ifelse(is.na(rows$rtf_problem), rows$first, rows$rtf_problem))))
   }
-  writeLines(enc2utf8(c(sprintf("# Check: %s", v$kind), "", lines,
+  writeLines(enc2utf8(c(sprintf("# Check: %s", v$kind), "", lines, if (!is.null(v$why)) c("", v$why),
+                        if (!is.null(note)) c("", note),
                         if (length(chk$warnings)) c("", "## Warnings", "", paste("-", chk$warnings)),
                         if (!is.null(sent_next)) c("", "## Sent next", "", sent_next))), f, useBytes = TRUE)
 }
@@ -471,51 +735,70 @@
 #' (the package's `ai/prompts/api-preamble.md`) and the shared files of
 #' `ai/` (`AGENTS.md`, `study_facts.md`, `adam_summary.md`, `templates.md`)
 #' -- cached --, the instructions of its kind -- cached --, then
-#' `agent_prompt.md`, `decisions.md`, `progress.md` and the request.  The
-#' model is asked to take its default where it would ask, and to list the
-#' questions (spec 6-6-6).
+#' `agent_prompt.md`, `decisions.md`, `questions-end.md`, `defaults.md`,
+#' `progress.md` and the request, read just before the request is sent (so
+#' it has what the requests before it decided).  The model is asked to take
+#' its default where it would ask, and to list the questions (spec 6-6-6).
 #'
 #' * Only `ai/spec/outputs/<id>.yml` (the request's reports),
 #'   `ai/decisions.md`, `ai/questions-end.md` and `ai/defaults.md` are
 #'   written from a reply; any other path is not, and the log says
-#'   `REFUSED` (6-6-1-10).
+#'   `REFUSED` (6-6-1-10).  The last three are merged, never overwritten:
+#'   their lines are kept and the reply's new lines added (a new decision
+#'   with the next free `D<n>`).
+#' * The check and build run in a separate R process whose environment has
+#'   no key or token: a draft's `!r` code runs there.  That code can still
+#'   read and write your files and reach the OS keyring, so each `!r`
+#'   expression a reply wrote is listed in the round's `-files.txt` (`R
+#'   CODE`): read them before adopting the drafts.
 #' * A request whose drafts have errors or warnings, or could not be built,
 #'   gets the repair [tfl_ai_run()] wrote, up to study.yml's `ai:
 #'   repair_rounds` times (default 2); still not right, it "could not be
-#'   fixed" (6-6-1-3, 6-6-1-4).  Call again with `requests =` to send it
-#'   anew (6-6-1-5).  A request that passes is reviewed once, at study.yml's
-#'   `ai: review` depth (its program, its facts, a figure's picture),
-#'   within the same limit (6-6-4-3).
-#' * A refusal, a reply cut at the length limit or an API error after the
-#'   retries stops that request only (6-6-1-11, 6-6-1-13).
+#'   fixed" (6-6-1-3, 6-6-1-4).  A failure the model cannot fix (a missing
+#'   package, an unreadable study, a locked file) stops the request instead.
+#'   Call again with `requests =` to send it anew (6-6-1-5).  A request that
+#'   passes is reviewed once, at study.yml's `ai: review` depth (its
+#'   program, its facts, a figure's picture), within the same limit
+#'   (6-6-4-3); when no round is left the reason says "review not done".
+#' * A refusal, a reply cut at the length limit, an API error after the
+#'   retries, a time-out (the reply may have been made and billed) or any
+#'   other error stops that request only; the next one is sent (6-6-1-11,
+#'   6-6-1-13).
 #' * Before sending it shows the input tokens of the first round (no cost);
 #'   after each round the cost so far, and at the end the total (6-6-5).
-#'   There is no cost limit.
+#'   There is no cost limit.  A round of a model with no price adds
+#'   nothing, and the total says "at least".
 #' * Everything is logged in `ai/api/logs/<YYYYmmdd-HHMMSS>/` (6-6-1-8):
 #'   each round's `<request>-round<n>-request.json` (the body sent: no
 #'   header, no key), `-reply.json`, `-reply.txt`, `-files.txt` (what was
-#'   written or refused) and `-check.md`; `questions-<request>.yml`
-#'   (also kept as `ai/api/questions-<request>.yml`); `run.csv` (a row a
-#'   round: tokens and cost); `versions.txt`.
-#' * Ctrl-C stops the run; the logs written stay, `run.csv` up to the last
-#'   round finished (6-6-1-7).
+#'   written or refused, and the drafts' `!r` code) and `-check.md`;
+#'   `questions-<request>.yml` (also kept as
+#'   `ai/api/questions-<request>.yml`); `run.csv` (a row a round, written
+#'   when the reply comes, its check filled in after: tokens and cost);
+#'   `versions.txt`.
+#' * Ctrl-C stops the run; the logs written stay (6-6-1-7).
 #'
 #' @param study_dir The study folder, prepared with [tfl_ai_prepare()].
 #' @param requests The requests to send (`"ae-1"`); `NULL`: all of them.
 #' @param connection The connection's name; `NULL`: study.yml's `ai:
 #'   connection` ([tfl_ai_api_study_connection()]).
 #' @param dry_run `TRUE` to send nothing: the first round's bodies are
-#'   written to the log folder and the tokens shown (6-6-1-12).  For the
-#'   Anthropic API with a key, the tokens are counted by its count_tokens
-#'   endpoint (free); otherwise estimated from the characters.
+#'   written to the log folder and the tokens estimated from the characters
+#'   (6-6-1-12).
 #' @param effort The model's effort, `"low"`, `"medium"` (`NULL`),
 #'   `"high"`, `"xhigh"` or `"max"`.
+#' @param count_tokens `TRUE` to count the first round's input tokens with
+#'   the Anthropic API's count_tokens endpoint (free, but it is sent the
+#'   whole prompt), in a dry run too; `FALSE` (the default) estimates them
+#'   from the characters and sends nothing for it.
+#' @param max_tokens The reply's length limit (the request does not stream:
+#'   a larger limit risks the time-out).
 #' @return A `tfl_ai_api_run` data frame, a row a request: `request`,
 #'   `rounds` (the messages sent), `status` (`"ok"`, `"warning"` -- built,
 #'   warnings left after the repairs --, `"could_not_fix"`, `"stopped"`,
 #'   `"dry_run"`), `reason`, `n_questions`, `input_tokens` (all input,
 #'   cached or not; a dry run's: the estimate), `output_tokens`,
-#'   `cost_usd`; the log folder in the
+#'   `cost_usd` (of the rounds with a price); the log folder in the
 #'   attribute `log_dir`.
 #' @seealso [tfl_ai_api_connection_test()], [tfl_ai_run()], [tfl_ai_adopt()].
 #' @examples
@@ -528,10 +811,14 @@
 #' }
 #' @export
 tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_run = FALSE,
-                           effort = NULL) {
+                           effort = NULL, count_tokens = FALSE, max_tokens = 16000L) {
   effort <- effort %||% "medium"
   if (!is.character(effort) || length(effort) != 1L || !effort %in% .ai_api_efforts) {
     .ai_api_stop("`effort` is one of ", paste0("\"", .ai_api_efforts, "\"", collapse = ", "), ".")
+  }
+  mt <- suppressWarnings(as.integer(max_tokens))
+  if (length(max_tokens) != 1L || length(mt) != 1L || is.na(mt) || mt < 1L || mt != max_tokens) {
+    .ai_api_stop("`max_tokens` is a whole number, 1 or more.")
   }
   conn <- if (is.null(connection)) tfl_ai_api_study_connection(study_dir) else .ai_api_connection_get(connection)
   if (.ai_api_fallbacks(conn)) conn$beta <- .ai_api_fallback_beta
@@ -547,14 +834,14 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
   }
   rounds <- .ai_api_repair_rounds(study_dir)
   log <- .ai_api_log_dir(study_dir)
-  .ai_api_versions(log, conn, effort, rounds)
+  .ai_api_versions(log, conn, effort, rounds, mt)
   q <- all_req[match(requests, all_req$request), , drop = FALSE]
-  first <- lapply(seq_len(nrow(q)), function(i) {
-    .ai_api_body(conn, .ai_api_system(study_dir, q$type[i]),
-                 .ai_api_add_user(list(), list(.ai_api_text(.ai_api_user1(study_dir, q$request[i])))), effort)
-  })
-  # 6-6-5: the input before sending, no cost; a dry run calls count_tokens only
-  est <- .ai_api_estimate(conn, first, count = !identical(key, "none"))
+  # the system blocks once (the same bytes for every request: the cache);
+  # each request's user 1 again just before it is sent
+  systems <- lapply(seq_len(nrow(q)), function(i) .ai_api_system(study_dir, q$type[i]))
+  first <- lapply(seq_len(nrow(q)), function(i) .ai_api_first(study_dir, conn, systems[[i]], q$request[i], effort, mt))
+  # 6-6-5: the input before sending, no cost; count_tokens only when asked
+  est <- .ai_api_estimate(conn, first, count = isTRUE(count_tokens) && !identical(key, "none"))
   out <- data.frame(request = q$request, rounds = 0L, status = NA_character_,
                     reason = NA_character_, n_questions = 0L, input_tokens = 0L,
                     output_tokens = 0L, cost_usd = 0, stringsAsFactors = FALSE)
@@ -566,17 +853,31 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
     out$input_tokens <- est$tokens
     out$reason <- paste0("input tokens: ", est$how)
     out$cost_usd <- NA_real_
-    message("Dry run: nothing sent; the bodies are in ", log, ".")
+    message(if (est$counted) "Dry run: no message sent (the bodies went to count_tokens only); the bodies are in " else
+      "Dry run: nothing sent; the bodies are in ", log, ".")
     return(.ai_api_result(out, log))
   }
   runs <- new.env()
   runs$rows <- NULL
   runs$total <- 0
+  runs$unpriced <- 0L
   i <- 0L
   tryCatch({
     for (i in seq_len(nrow(q))) {
       message(sprintf("Request %s (%d of %d)", q$request[i], i, nrow(q)))
-      one <- .ai_api_request(study_dir, conn, q[i, , drop = FALSE], first[[i]], effort, rounds, log, runs)
+      runs$current <- NULL
+      # 6-6-1-13: an error of any kind stops this request only
+      one <- tryCatch(.ai_api_request(study_dir, conn, q[i, , drop = FALSE], systems[[i]], effort, rounds,
+                                      log, runs, mt),
+                      error = function(e) {
+                        cur <- runs$current %||% list(rounds = 0L, n_questions = 0L, input_tokens = 0L,
+                                                      output_tokens = 0L, cost_usd = 0)
+                        cur$status <- "stopped"
+                        cur$reason <- paste("error:", tflspec::.ai_one_line(conditionMessage(e)))
+                        runs$current <- NULL
+                        message("  ", q$request[i], ": stopped -- ", cur$reason)
+                        cur
+                      })
       out[i, names(one)] <- one
     }
     TRUE
@@ -590,138 +891,166 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
     message("Stopped (interrupt). The logs so far are in ", log, ".")
     FALSE
   })
-  message(sprintf("Total cost: %s (%d request%s, %d round%s). Logs: %s", .ai_api_usd(runs$total),
+  message(sprintf("Total cost: %s (%d request%s, %d round%s). Logs: %s", .ai_api_usd(runs$total, runs$unpriced),
                   nrow(q), if (nrow(q) == 1L) "" else "s", sum(out$rounds),
                   if (sum(out$rounds) == 1L) "" else "s", log))
-  .ai_api_result(out, log)
+  .ai_api_result(out, log, runs$unpriced)
 }
 
-.ai_api_result <- function(out, log) {
+.ai_api_result <- function(out, log, unpriced = 0L) {
   rownames(out) <- NULL
-  structure(out, class = c("tfl_ai_api_run", "data.frame"), log_dir = log)
+  structure(out, class = c("tfl_ai_api_run", "data.frame"), log_dir = log, unpriced_rounds = unpriced)
 }
 
 #' @export
 print.tfl_ai_api_run <- function(x, ...) {
-  log <- attr(x, "log_dir")
+  log <- attr(x, "log_dir") %||% "-"
   df <- as.data.frame(unclass(x), stringsAsFactors = FALSE)
-  df$reason[is.na(df$reason)] <- ""
+  if ("reason" %in% names(df)) df$reason[is.na(df$reason)] <- ""
   print.data.frame(df, row.names = FALSE, ...)
-  cost <- sum(x$cost_usd)
-  cat(sprintf("Total cost: %s. Logs: %s\n", if (is.na(cost)) "-" else sprintf("$%.4f", cost), log))
+  cost <- if ("cost_usd" %in% names(df)) sum(df$cost_usd) else NA_real_
+  cat(sprintf("Total cost: %s. Logs: %s\n",
+              if (is.na(cost)) "-" else .ai_api_usd(cost, attr(x, "unpriced_rounds") %||% 0L), log))
   invisible(x)
 }
 
 # One request's conversation: the row's columns (rounds, status, reason,
 # n_questions, input_tokens, output_tokens, cost_usd).  `runs`: the run's
-# rows of run.csv, its total, the request in hand (for an interrupt).
-.ai_api_request <- function(study_dir, conn, rq, body, effort, max_repairs, log, runs) {
+# rows of run.csv, its total, the request in hand (for an interrupt or an
+# error: what it has cost so far).
+.ai_api_request <- function(study_dir, conn, rq, system, effort, max_repairs, log, runs,
+                            max_tokens = .ai_api_max_tokens) {
   req <- rq$request
   ids <- trimws(strsplit(rq$outputs, ",", fixed = TRUE)[[1L]])
   ids <- ids[nzchar(ids)]
   cur <- list(rounds = 0L, status = "stopped", reason = NA_character_, n_questions = 0L,
               input_tokens = 0L, output_tokens = 0L, cost_usd = 0)
-  messages <- body$messages
-  system <- body$system
+  # user 1 now: what the requests before this one wrote is in it
+  messages <- .ai_api_first(study_dir, conn, system, req, effort, max_tokens)$messages
   questions <- list()
   reviewed <- FALSE
   passed <- NULL
   chk <- NULL
   v <- NULL
   round <- 0L
+  repairs <- 0L
+  skipped <- NULL
   repeat {
     round <- round + 1L
     stem <- file.path(log, sprintf("%s-round%d", req, round))
-    body <- .ai_api_body(conn, system, messages, effort)
+    body <- .ai_api_body(conn, system, messages, effort, max_tokens)
     .ai_api_json_write(body, paste0(stem, "-request.json"))
     cur$rounds <- round
     runs$current <- cur
     sent <- tryCatch(.ai_api_send(conn, body), tflplanner_ai_api_error = function(e) e)
     if (inherits(sent, "error")) {
       writeLines(enc2utf8(conditionMessage(sent)), paste0(stem, "-error.txt"), useBytes = TRUE)
-      cur$reason <- paste("API error:", conditionMessage(sent))
+      cur$reason <- paste(if (identical(sent$stage, "timeout")) "API time-out:" else "API error:",
+                          conditionMessage(sent))
       message("  ", cur$reason)
-      .ai_api_run_row(log, runs, req, round, "error", conn$model, c(input = 0L, output = 0L,
-                      cache_write = 0L, cache_read = 0L), 0, NA_character_, cur$reason)
+      .ai_api_run_row(log, runs, req, round, if (identical(sent$stage, "timeout")) "timeout" else "error",
+                      conn$model, c(input = 0L, output = 0L, cache_write = 0L, cache_read = 0L), 0,
+                      NA_character_, cur$reason)
       break
     }
     res <- sent$response
+    # 6-6-1-7: the reply's cost is recorded before anything else is done
+    u <- .ai_api_usage(res, conn$model)
+    cost <- .ai_api_round_cost(res, conn$model)
+    cur$input_tokens <- cur$input_tokens + sum(u[c("input", "cache_write", "cache_read")])
+    cur$output_tokens <- cur$output_tokens + u[["output"]]
+    cur$cost_usd <- cur$cost_usd + cost$usd
+    runs$total <- runs$total + cost$usd
+    runs$unpriced <- runs$unpriced + cost$unpriced
+    runs$current <- cur
+    stop_reason <- as.character(res$stop_reason %||% NA_character_)
+    row_cost <- if (cost$unpriced > 0L) NA_real_ else cost$usd
+    at <- .ai_api_run_row(log, runs, req, round, stop_reason, res$model %||% conn$model, u, row_cost,
+                          NA_character_, NA_character_)
     .ai_api_json_write(res, paste0(stem, "-reply.json"))
     text <- .ai_api_reply_text(res)
     writeLines(enc2utf8(text), paste0(stem, "-reply.txt"), useBytes = TRUE)
-    u <- .ai_api_usage(res)
-    cost <- .ai_api_cost(res$model %||% conn$model, u)
-    cur$input_tokens <- cur$input_tokens + sum(u[c("input", "cache_write", "cache_read")])
-    cur$output_tokens <- cur$output_tokens + u[["output"]]
-    cur$cost_usd <- cur$cost_usd + cost
-    runs$total <- runs$total + cost
-    stop_reason <- as.character(res$stop_reason %||% NA_character_)
     message(sprintf("  round %d: input %s + cache write %s + cache read %s, output %s tokens: %s; the run so far %s",
                     round, format(u[["input"]], big.mark = ","), format(u[["cache_write"]], big.mark = ","),
                     format(u[["cache_read"]], big.mark = ","), format(u[["output"]], big.mark = ","),
-                    .ai_api_usd(cost), .ai_api_usd(runs$total)))
+                    .ai_api_usd(cost$usd, cost$unpriced), .ai_api_usd(runs$total, runs$unpriced)))
     # 6-6-1-11: a refusal or a cut reply stops this request only
     if (stop_reason %in% c("refusal", "max_tokens")) {
       cur$reason <- if (identical(stop_reason, "refusal")) {
         sprintf("refused (%s)", as.character(res$stop_details$category %||% "no category"))
-      } else sprintf("the reply reached the length limit (max_tokens %d)", .ai_api_max_tokens)
+      } else sprintf("the reply reached the length limit (max_tokens %d)", as.integer(max_tokens))
       message("  stopped: ", cur$reason)
-      .ai_api_run_row(log, runs, req, round, stop_reason, res$model %||% conn$model, u, cost,
-                      NA_character_, cur$reason)
+      .ai_api_run_row_set(log, runs, at, NA_character_, cur$reason)
       break
     }
     files <- .ai_api_files(text)
     wrote <- .ai_api_write_files(study_dir, files, ids)
     writeLines(enc2utf8(if (length(wrote)) wrote else "(no file)"), paste0(stem, "-files.txt"), useBytes = TRUE)
-    for (w in grep("^REFUSED ", wrote, value = TRUE)) message("  ", w)
+    for (w in grep("^(REFUSED|R CODE) ", wrote, value = TRUE)) message("  ", w)
+    wrote <- grep("^R CODE ", wrote, value = TRUE, invert = TRUE)
     new_q <- .ai_api_questions(.ai_api_tag(text, "questions"))
     if (length(new_q)) {
       questions <- c(questions, lapply(new_q, function(x) c(x, list(round = round))))
     }
     .ai_api_questions_write(study_dir, log, req, questions)
     cur$n_questions <- length(questions)
+    runs$current <- cur
     messages <- c(messages, list(.ai_api_assistant(res$content %||% list())))
     # the check, again only when the reply wrote something
     if (is.null(chk) || any(startsWith(wrote, "WROTE "))) chk <- .ai_api_check(study_dir, req)
-    v <- .ai_api_verdict(chk, req, questions)
+    v <- .ai_api_verdict(chk, req, questions, study_dir, ids)
     nxt <- NULL
+    note <- NULL
     if (identical(v$kind, "ok") && !is.null(passed) && reviewed) passed <- NULL
     left <- round <= max_repairs
     if (identical(v$kind, "ok")) {
       # 6-6-4-3: one review, within the limit
-      nxt <- if (!reviewed && left) .ai_api_review(study_dir, req, v$rows)
-      if (!is.null(nxt)) {
+      rv <- if (!reviewed) .ai_api_review(study_dir, req, v$rows)
+      if (!is.null(rv) && left) {
+        nxt <- rv
         reviewed <- TRUE
         passed <- .ai_api_snapshot(study_dir, ids)
+      } else if (!is.null(rv)) {
+        skipped <- if (max_repairs == 0L) "study.yml's ai: repair_rounds is 0" else "no round was left"
       }
     } else if (v$kind %in% c("warning", "problem") && left) {
       nxt <- list(.ai_api_text(.ai_api_repair(study_dir, req, chk, v, round)))
+      repairs <- repairs + 1L
+    } else if (identical(v$kind, "warning") && !reviewed &&
+               !is.null(.ai_api_review(study_dir, req, v$rows))) {
+      skipped <- "the drafts ended with warnings"
     }
+    if (!is.null(skipped) && is.null(nxt)) note <- paste("Review not done:", skipped)
     sent_text <- if (!is.null(nxt)) paste(vapply(nxt, function(b) b$text %||% "(an image)", ""), collapse = "\n")
-    .ai_api_check_log(paste0(stem, "-check.md"), chk, v, sent_text)
-    .ai_api_run_row(log, runs, req, round, stop_reason, res$model %||% conn$model, u, cost, v$kind,
-                    paste(sub(" .*$", "", wrote), collapse = " "))
+    .ai_api_check_log(paste0(stem, "-check.md"), chk, v, sent_text, note)
+    .ai_api_run_row_set(log, runs, at, v$kind, paste(sub(" .*$", "", wrote), collapse = " "))
     message(sprintf("  check: %s", v$kind))
     if (!is.null(nxt)) {
       messages <- .ai_api_add_user(messages, nxt)
-      runs$current <- cur
       next
     }
     # the review's fixes failed and no round is left: the checked drafts back
     if (!identical(v$kind, "ok") && !is.null(passed)) {
       .ai_api_restore(study_dir, passed)
       chk <- .ai_api_check(study_dir, req)
-      v <- .ai_api_verdict(chk, req, questions)
+      v <- .ai_api_verdict(chk, req, questions, study_dir, ids)
       cur$reason <- "the review's fixes did not pass; the checked drafts kept"
     }
+    plural <- function(n) sprintf("%d repair round%s", n, if (n == 1L) "" else "s")
     cur$status <- switch(v$kind, ok = "ok", warning = "warning", no_package = "stopped",
-                         blocked = "stopped", "could_not_fix")
+                         blocked = "stopped", pc = "stopped", "could_not_fix")
     cur$reason <- switch(v$kind,
-      warning = sprintf("warnings left after %d repair round%s", round - 1L, if (round == 2L) "" else "s"),
-      problem = sprintf("problems left after %d repair round%s", round - 1L, if (round == 2L) "" else "s"),
+      warning = paste("warnings left after", plural(repairs)),
+      problem = paste("problems left after", plural(repairs)),
       no_package = paste("R lacks a package:", chk$res$next_args[[req]]$package %||% "?"),
       blocked = paste("blocked (a question with no default):", paste(v$blocked, collapse = ", ")),
+      pc = v$why,
       cur$reason)
+    # 6-6-4-3: a review left out is said
+    if (!is.null(skipped) && !reviewed) {
+      cur$reason <- paste(c(if (!is.na(cur$reason)) cur$reason, paste("review not done:", skipped)),
+                          collapse = "; ")
+    }
     break
   }
   runs$current <- NULL
@@ -740,8 +1069,8 @@ print.tfl_ai_api_run <- function(x, ...) {
   for (f in names(snap)) writeBin(snap[[f]], f)
 }
 
-# One round's row of run.csv, the file written again whole (complete up to
-# the last round finished)
+# One round's row of run.csv, the file written again whole; the row's
+# number (.ai_api_run_row_set() fills in its check later)
 .ai_api_run_row <- function(log, runs, req, round, stop_reason, model, u, cost, check, files) {
   row <- data.frame(time = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), request = req, round = round,
                     stop_reason = stop_reason, model = as.character(model %||% NA_character_),
@@ -749,5 +1078,12 @@ print.tfl_ai_api_run <- function(x, ...) {
                     cache_read_tokens = u[["cache_read"]], output_tokens = u[["output"]],
                     cost_usd = round(cost, 6), check = check, files = files, stringsAsFactors = FALSE)
   runs$rows <- rbind(runs$rows, row)
+  utils::write.csv(runs$rows, file.path(log, "run.csv"), row.names = FALSE, na = "")
+  nrow(runs$rows)
+}
+
+.ai_api_run_row_set <- function(log, runs, at, check, files) {
+  runs$rows$check[at] <- check
+  runs$rows$files[at] <- files
   utils::write.csv(runs$rows, file.path(log, "run.csv"), row.names = FALSE, na = "")
 }
