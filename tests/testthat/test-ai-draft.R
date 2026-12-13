@@ -174,10 +174,10 @@ test_that("the drafts checked: tflspec's list (reports, next_steps, assumptions)
                     "repair", "problems_text") %in% names(r)))
   # (a row a report: ae-1's two)
   expect_identical(r$request, c("demographics-1", "efficacy-1", "ae-1", "ae-1", "figure-1"))
-  # (the first draft reads: OK, or a WARNING where the check finds one in it --
-  # the level is the check's raised over the collect's, one for every screen)
+  # (the shipped first draft checks clean: OK -- the level is the check's
+  # raised over the collect's, one for every screen)
   s1 <- r$status[1L]
-  expect_true(s1 %in% c("ok", "warning"))
+  expect_identical(s1, "ok")
   expect_identical(r$status, c(s1, "no answer", "error", "error", "no answer"))
   l1 <- .ai_check_level(s1)
   expect_identical(.ai_check_level(r$status), c(l1, "no draft", "ERROR", "ERROR", "no draft"))
@@ -323,6 +323,33 @@ test_that("steps 2 to 4: the list and its drafts, Check, the levels and what is 
   })
 })
 
+test_that("steps 3 and 4 in Japanese: the columns in Japanese, the levels kept as the check's codes", {
+  home <- local_home()
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "ws"), language = "ja"))
+  path <- ai_study()
+  old <- options(tflplanner.ai_drafts = TRUE)
+  on.exit(options(old), add = TRUE)
+  shiny::testServer(server_for("XYZ-1"), {
+    ai_drafts_of(path, "ae-1")
+    for (oid in c("T-14-3-1", "T-14-3-5")) ai_draft_no_page(path, oid)
+    session$setInputs(`ai-reread` = 1)
+    session$setInputs(`ai-status_reread` = 1)
+    # step 3: the headers in Japanese; OK / WARNING / ERROR are the check's
+    # codes (tflspec's, and its fix text's in Japanese too)
+    html <- output$`ai-result_all`$html
+    expect_match(html, "帳票 ID (output_id)", fixed = TRUE)
+    expect_match(html, "最初の問題", fixed = TRUE)
+    expect_match(html, "<td class=\"text-success\">OK</td>", fixed = TRUE)
+    expect_match(html, "下書きなし", fixed = TRUE)
+    expect_match(output$`ai-status_line`$html,
+                 "OK 2, WARNING 0, 下書きなし 3, ERROR 0", fixed = TRUE)
+    # step 4: the report ID's column as step 3's
+    tab <- output$`ai-list_table`
+    expect_match(tab, "帳票 ID (output_id)", fixed = TRUE)
+    expect_match(tab, "最初の問題", fixed = TRUE)
+  })
+})
+
 test_that("step 3: an ERROR row says its first problem and gives the fix text to copy", {
   local_home()
   path <- ai_study()
@@ -355,9 +382,11 @@ test_that("step 3: the table, the status line and step 4 show the same level for
   d <- file.path(path, "ai", "spec", "outputs")
   a <- readLines(file.path(d, "T-14-3-5.yml"), encoding = "UTF-8")
   writeLines(sub("table_plan:", "table_plann:", a), file.path(d, "T-14-3-5.yml"))
-  opt <- file.path(path, "spec", "options.yml")
-  with_status <- readLines(opt)
-  writeLines(grep("STATUS", with_status, invert = TRUE, value = TRUE), opt)
+  # (the token is in the study's options.yml and in its copy of the series'
+  # options.yml: a study made empty has neither)
+  opts <- list.files(file.path(path, "spec"), "^options[.]yml$", recursive = TRUE, full.names = TRUE)
+  with_status <- stats::setNames(lapply(opts, readLines), opts)
+  for (opt in opts) writeLines(grep("STATUS", with_status[[opt]], invert = TRUE, value = TRUE), opt)
   old <- options(tflplanner.ai_drafts = TRUE)
   on.exit(options(old), add = TRUE)
   shiny::testServer(server_for("XYZ-1"), {
@@ -404,7 +433,7 @@ test_that("step 3: the table, the status line and step 4 show the same level for
     expect_match(r$first[r$output_id == "T-14-3-5"], "table_plan", fixed = TRUE)
     # the token given: T-14-1-1 is no longer ERROR; the request of the broken
     # draft is an ERROR in the collect, both its reports
-    writeLines(with_status, opt)
+    for (opt in opts) writeLines(with_status[[opt]], opt)
     session$setInputs(`ai-status_reread` = 2)
     lv <- agree()
     expect_false(lv[["T-14-1-1"]] %in% "ERROR")
@@ -1547,5 +1576,48 @@ test_that("step 1: a study change empties it (the read, an upload), a cleared pa
     session$setInputs(`ai-shell_files` = data.frame(name = "b.xlsx", size = 1L, type = "x",
                                                     datapath = b))
     expect_match(output$`ai-shells_check`$html, "b.xlsx", fixed = TRUE)
+  })
+})
+
+test_that("step 1: after a study change the datasets to send come from the new study only", {
+  local_home()
+  ai_study()
+  new_study("NEW-AI")
+  old <- options(tflplanner.ai_drafts = TRUE)
+  on.exit(options(old), add = TRUE)
+  # A has ADLB (B lacks it), B has ADRS (A lacks it)
+  adam_in <- function(files) {
+    d <- tempfile("adam-")
+    dir.create(d)
+    file.copy(file.path(ai_adam, files), d)
+    d
+  }
+  dir_a <- adam_in(c("adsl.xpt", "adae.xpt", "adlb.xpt"))
+  dir_b <- adam_in(c("adsl.xpt", "adae.xpt", "adrs.xpt"))
+  sent_ds <- new.env()
+  testthat::local_mocked_bindings(
+    updateCheckboxGroupInput = function(session, inputId, label = NULL, choices = NULL,
+                                        selected = NULL, inline = FALSE, choiceNames = NULL,
+                                        choiceValues = NULL) {
+      assign(inputId, list(selected = selected, values = choiceValues), envir = sent_ds)
+    },
+    .package = "shiny")
+  shiny::testServer(server_for("XYZ-1"), {
+    rv <- session$userData$rv
+    ai <- session$userData$ai
+    session$setInputs(`ai-study_mode` = "new", `ai-new_id` = "NEW-9", `ai-new_title` = "Nine",
+                      `ai-new_series` = test_series, `ai-toc_path` = ai_toc, `ai-adam_dir` = dir_a,
+                      `ai-language` = "English", `ai-max_levels` = 15)
+    session$setInputs(`ai-read` = 1)
+    expect_setequal(sent_ds$datasets$selected, c("ADSL", "ADAE", "ADLB"))
+    # a subset ticked in A
+    session$setInputs(`ai-datasets` = c("ADSL", "ADLB"))
+    # ... the study changed to B, read from B's own ADaM folder
+    rv$study <- open_study("NEW-AI")
+    session$flushReact()
+    session$setInputs(`ai-adam_dir` = dir_b)
+    session$setInputs(`ai-read` = 2)
+    expect_setequal(sent_ds$datasets$values, c("ADSL", "ADAE", "ADRS"))
+    expect_setequal(sent_ds$datasets$selected, c("ADSL", "ADAE", "ADRS"))
   })
 })

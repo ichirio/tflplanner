@@ -34,6 +34,11 @@ analysis:
       - SEX
       - AGEGR1
       - RACE
+  - id: BIGN
+    method: categorical
+    data: adsl_sub
+    variables:
+      - TRT01A
 content:
   - table_plan:
       cols: TRT01A
@@ -74,14 +79,6 @@ content:
           cols: .values
           span: each
           text: (N={n})
-page:
-  titles:
-    '1':
-      center: Table 14.1.1
-    '2':
-      center: Demographic and Baseline Characteristics
-    '3':
-      center: Safety Population
 ai:
   assumptions:
     - where: analysis
