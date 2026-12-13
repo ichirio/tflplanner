@@ -280,14 +280,8 @@ test_that("a draft's !r code runs in a check process with no key; the log lists 
   expect_match(yml, "where: !r", fixed = TRUE)
   local_api_mock(list(`demographics-1` = list(api_reply(draft_reply("T-14-1-1", yml)))))
   res <- suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))
-  if (.ai_r_allow_ok()) {
-    # (with the check of the functions a draft may call: refused, never run)
-    expect_false(file.exists(marker))
-  } else {
-    # the code ran (the build) and saw no key
-    expect_true(file.exists(marker))
-    expect_identical(readLines(marker), c("FALSE", "FALSE"))
-  }
+  # (the check of the functions a draft may call, tfl_ai_check_r(): refused, never run)
+  expect_false(file.exists(marker))
   log <- readLines(file.path(attr(res, "log_dir"), "demographics-1-round1-files.txt"))
   rc <- grep("^R CODE ai/spec/outputs/T-14-1-1.yml:", log, value = TRUE)
   expect_length(rc, 1L)
@@ -299,7 +293,6 @@ test_that("a draft's !r code runs in a check process with no key; the log lists 
 test_that("6-6-1-2-1: a draft calling a function a draft may not is not built, and goes back as a repair", {
   skip_on_cran()
   skip_if_not_installed("haven")
-  skip_if_not(.ai_r_allow_ok(), "tflspec without tfl_check_r_allowlist() (tflspec#1258)")
   d <- api_study()
   local_api_run_home()
   yml <- sub("    - id: AGE\n      method: continuous\n",

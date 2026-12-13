@@ -63,7 +63,7 @@ asked for has an error, nothing is copied (and it is not an R error).
 A report with no draft (a request never answered) is \verb{no draft}, quietly.
 
 Before anything is copied, each draft's R is checked for the functions an
-AI-written draft may use (tflspec's \code{tfl_check_r_allowlist()}, the list
+AI-written draft may use (\code{\link[=tfl_ai_check_r]{tfl_ai_check_r()}}, the list
 in \code{ai/AGENTS.md}): a draft that calls another is never copied, its
 status \code{refused} (with \code{dry_run} too), the function and the place of the
 R in \code{problem}, and a message names it.

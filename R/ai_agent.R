@@ -108,7 +108,7 @@
     # (ai/reference/ is a common file only when it is listed under "What you read")
     ref_common = if (has_conv || has_hints) ", `ai/reference/`" else "",
     max_reads = as.character(max_reads),
-    # (the functions a draft's R may call: tflspec's table, 6-2-6-1)
+    # (the functions a draft's R may call: inst/ai/r_allowlist.csv, 6-2-6-1)
     r_functions = .ai_r_functions_text(),
     run_r = if (any(c("workbook", "adam") %in% reads)) {
       "Run a command only to read the files listed under \"What you read\"; nothing else."

@@ -1,0 +1,348 @@
+# The R functions an AI-written draft may use (spec 6-4-5 ... 6-4-5-13,
+# 6-2-6-1, 6-4-1-4, 6-4-1-4-1, 6-4-3-1..2, 6-5-1-2..4): tfl_ai_check_r() on
+# the drafts in ai/spec/outputs/, over tflspec's tfl_spec_r_exprs(), against
+# inst/ai/r_allowlist.csv.  The drafts' code would write nothing if it ran:
+# fictional, and it must not run.
+
+# The example study with the demographics request's draft, its AGE analysis
+# given a condition that reads the environment
+ra_study <- function(root, where = 'nchar(Sys.getenv(\"HOME\")) > 0') {
+  ad <- file.path(root, "adam")
+  dir.create(ad, recursive = TRUE)
+  for (x in c("adsl", "adae", "adrs", "adlb", "adtte")) {
+    haven::write_xpt(tflspec:::.ai_chr(getExportedValue("tflspec", x)), file.path(ad, paste0(x, ".xpt")))
+  }
+  d <- file.path(root, "study")
+  copy_init_series(d)
+  tfl_ai_prepare(unit = "toc", d, system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflplanner"),
+                 adam = normalizePath(ad, winslash = "/"), quiet = TRUE, size = 3L)
+  invisible(tfl_ai_migrate(d))
+  ai_drafts_from_fixtures(d, only = "demographics-1")
+  f <- file.path(d, "ai", "spec", "outputs", "T-14-1-1.yml")
+  y <- paste(readLines(f, encoding = "UTF-8"), collapse = "\n")
+  y2 <- sub("    - id: AGE\n      method: continuous\n",
+            sprintf("    - id: AGE\n      method: continuous\n      where: !r '%s'\n", where),
+            y, fixed = TRUE)
+  stopifnot(!identical(y, y2))
+  writeLines(y2, f, useBytes = TRUE)
+  d
+}
+
+test_that("6-4-1-4, 6-4-1-6, 6-4-3-1, 6-4-3-2: a draft calling Sys.getenv() is an error, not built, repaired", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  withr::local_options(tflplanner.home = withr::local_tempdir())
+  d <- ra_study(withr::local_tempdir())
+  res <- suppressMessages(tfl_ai_run(d, rtf = FALSE, requests = "demographics-1"))
+  r <- res$reports[res$reports$output_id == "T-14-1-1", , drop = FALSE]
+  expect_identical(r$status, "error")
+  expect_match(r$problems_text, "`Sys.getenv()`", fixed = TRUE)
+  expect_match(r$problems_text, "analysis$AGE$where", fixed = TRUE)
+  # nothing built from it
+  expect_true(is.na(r$built))
+  # the repair names the function and the place, and points to the list
+  rp <- paste(readLines(file.path(d, r$repair), encoding = "UTF-8"), collapse = "\n")
+  expect_match(rp, "`Sys.getenv()`", fixed = TRUE)
+  expect_match(rp, "T-14-1-1 R analysis$AGE$where", fixed = TRUE)
+  expect_match(rp, "AGENTS.md` (*R functions a draft may use*)", fixed = TRUE)
+})
+
+test_that("6-5-1-2, 6-5-1-3, 6-5-1-4, 6-1-6-3: such a draft is refused by tfl_ai_adopt(), dry run too, and step 4 says so", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  withr::local_options(tflplanner.home = withr::local_tempdir())
+  d <- ra_study(withr::local_tempdir())
+  dr <- tfl_ai_adopt(d, "T-14-1-1", dry_run = TRUE)
+  expect_identical(dr$status, "refused")
+  res <- suppressMessages(tfl_ai_adopt(d, "T-14-1-1"))
+  expect_identical(res$status, "refused")
+  expect_match(res$problem, "`Sys.getenv()`", fixed = TRUE)
+  expect_match(res$problem, "analysis$AGE$where", fixed = TRUE)
+  expect_false(file.exists(file.path(d, "spec", "outputs", "T-14-1-1.yml")))
+  # 6-1-6-3: step 4's list shows it not adoptable, the function named
+  l <- .ai_list(d)
+  i <- which(l$output_id == "T-14-1-1")
+  expect_false(.ai_adoptable(l)[i])
+  expect_match(l$problem[i], "`Sys.getenv()`", fixed = TRUE)
+})
+
+test_that("6-2-6-1: ai/AGENTS.md and the prompt list the allowed functions; AGENTS.md says the order", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  withr::local_options(tflplanner.home = withr::local_tempdir())
+  d <- ra_study(withr::local_tempdir())
+  ag <- paste(readLines(file.path(d, "ai", "AGENTS.md"), encoding = "UTF-8"), collapse = "\n")
+  expect_match(ag, "## R functions a draft may use", fixed = TRUE)
+  expect_match(ag, "`dplyr::filter`", fixed = TRUE)
+  expect_match(ag, "`is.na`", fixed = TRUE)
+  expect_no_match(ag, "{{r_functions}}", fixed = TRUE)
+  expect_match(ag, "embedded R (an analysis data's `code`, `content: !r`) -- only as the\n   very last resort",
+               fixed = TRUE)
+  p <- tfl_ai_prompt("table")
+  expect_match(p$system, "## R functions a draft may use", fixed = TRUE)
+  expect_match(p$system, "`dplyr::case_when`", fixed = TRUE)
+})
+
+test_that("6-4-1-4-1, 6-4-3-1: step 3's check does not build a draft the check refuses; its error comes first", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  withr::local_options(tflplanner.home = withr::local_tempdir())
+  # (MARKER_EVALUATED does not exist: an error naming it would mean the R ran)
+  d <- ra_study(withr::local_tempdir(), where = "nlevels(MARKER_EVALUATED) > 0")
+  co <- suppressMessages(.ai_collect(d, build = TRUE))
+  pb <- co$checks$problems
+  expect_false(any(grepl("MARKER_EVALUATED", pb$message, fixed = TRUE)))
+  mine <- pb[pb$output_id == "T-14-1-1", , drop = FALSE]
+  expect_false(any(mine$part == "build"))
+  expect_identical(mine$level[1L], "error")
+  expect_match(mine$message[1L], "`nlevels()`", fixed = TRUE)
+  expect_identical(co$checks$reports$level[co$checks$reports$output_id == "T-14-1-1"], "ERROR")
+})
+
+test_that("6-4-1-4: the kit's example drafts and the stored answers' drafts pass the check", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  withr::local_options(tflplanner.home = withr::local_tempdir())
+  r <- .ai_r_allow_rows(system.file("ai", "example", "drafts", package = "tflplanner"))
+  expect_identical(nrow(r), 0L, info = paste(r$item, r$message, collapse = "\n"))
+  d <- outs_study(withr::local_tempdir())
+  r <- .ai_r_allow_rows(file.path(d, "ai", "spec", "outputs"), d)
+  expect_identical(nrow(r), 0L, info = paste(r$item, r$message, collapse = "\n"))
+})
+
+test_that("6-4-1-4-1: the canary -- a draft passing a function as a value is not built", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  withr::local_options(tflplanner.home = withr::local_tempdir())
+  d <- ra_study(withr::local_tempdir(), where = "is.na(dplyr::coalesce(AGE, cat))")
+  co <- suppressMessages(.ai_collect(d, build = TRUE))
+  mine <- co$checks$problems[co$checks$problems$output_id == "T-14-1-1", , drop = FALSE]
+  expect_false(any(mine$part == "build"))
+  expect_match(mine$message[1L], "`cat` is a function or an environment of base", fixed = TRUE)
+  expect_identical(co$checks$reports$level[co$checks$reports$output_id == "T-14-1-1"], "ERROR")
+})
+
+test_that("6-4-5-6: tflspec's tfl_check_spec() does not run the check: a person's SPEC has no limit", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  withr::local_options(tflplanner.home = withr::local_tempdir())
+  d <- ra_study(withr::local_tempdir())
+  f <- file.path(d, "ai", "spec", "outputs", "T-14-1-1.yml")
+  file.copy(f, file.path(tflspec::.spec_dir(d), "outputs", "T-14-1-1.yml"), overwrite = TRUE)
+  p <- suppressMessages(tflspec::tfl_check_spec(d, output_id = "T-14-1-1"))
+  expect_false(any(grepl("AI-written draft", p$message, fixed = TRUE)))
+  # the same file as an AI draft: the check finds it
+  expect_true(any(grepl("`Sys.getenv()`", tfl_ai_check_r(f)$message, fixed = TRUE)))
+})
+
+# ---- the check itself, on fictional draft files ---------------------------
+
+# a fictional draft file of a table: its data rows, analyses and content as
+# YAML lines
+.allow_draft <- function(dir, id, lines) {
+  writeLines(c(sprintf("id: %s", id), "kind: table",
+               "template: {name: tflspec_v1/tflspec_summary}", "label: Fictional table", lines),
+             file.path(dir, paste0(id, ".yml")))
+  file.path(dir, paste0(id, ".yml"))
+}
+
+test_that("6-4-5, 6-4-5-1, 6-4-5-3: a draft that uses allowed functions passes; the table's columns", {
+  d <- withr::local_tempdir()
+  .allow_draft(d, "T-1", c(
+    "data:",
+    "  - id: adsl_sub",
+    "    from: ADSL",
+    "    population: SAF",
+    "    derive: 'AGEGR = ifelse(AGE >= 65, \">=65\", \"<65\")'",
+    "  - id: adae_sub",
+    "    from: ADAE",
+    "    subjects_in: adsl_sub",
+    "    where: !r TRTEMFL == \"Y\" & !is.na(AEDECOD)",
+    "analysis:",
+    "  - {id: A1, method: categorical, data: adae_sub, by: [TRT01A], variables: [AEDECOD]}",
+    "  - {id: A2, method: continuous, data: adsl_sub, by: [TRT01A], variables: [AGE],",
+    "     args: !r 'statistic = list(AGE = c(\"N\", \"mean\"))'}",
+    "content:",
+    "  - plan_filter: {where: !r 'dplyr::between(p, 0, 1)'}"))
+  r <- tfl_ai_check_r(d)
+  expect_identical(nrow(r), 0L, info = paste(r$item, r$message, collapse = "\n"))
+  expect_named(r, c("output_id", "part", "item", "level", "message", "kind"))
+  a <- .ai_r_allow_table()
+  expect_named(a, c("package", "name", "match", "rule", "use", "note"))
+  expect_true(all(a$rule %in% c("allow", "deny")))
+})
+
+test_that("6-4-5-5, 6-4-5-7 ... 6-4-5-12: each kind of problem is an error row with the function and the place", {
+  d <- withr::local_tempdir()
+  .allow_draft(d, "T-2", c(
+    "data:",
+    "  - id: adae_sub",
+    "    from: ADAE",
+    "    where: !r TRTEMFL == \"Y\" & nchar(readLines(\"x.txt\")) > 0",
+    "  - id: b",
+    "    from: ADSL",
+    "    derive: 'X = stats::filter(AGE) | Y = (f)(AGE) | Z = dplyr::coalesce(AGE, system)'",
+    "  - id: c",
+    "    from: ADSL",
+    "    then: 'filter <- 3'",
+    "  - id: e",
+    "    from: ADSL",
+    "    where: 'AGE >'",
+    "  - id: g",
+    "    from: ADSL",
+    "    where: !r 'nchar(Sys.getenv(\"HOME\")) > 0'"))
+  r <- tfl_ai_check_r(d)
+  shown <- paste(r$item, r$message, sep = ": ", collapse = "\n")
+  expect_true(all(r$level == "error"), info = shown)
+  expect_true(all(r$output_id == "T-2"), info = shown)
+  has <- function(item, text) any(r$item == item & grepl(text, r$message, fixed = TRUE))
+  # a function the table denies, by name and place (6-4-5-7)
+  expect_true(has("data$adae_sub$where", "`readLines()`"), info = shown)
+  expect_true(has("data$adae_sub$where", "(data$adae_sub$where)"), info = shown)
+  # deny over a prefix (Sys.*: 6-4-5-5)
+  expect_true(has("data$g$where", "`Sys.getenv()` may not be used"), info = shown)
+  # `pkg::fn` as the pair (6-4-5-8)
+  expect_true(has("data$b$derive", "`stats::filter()`"), info = shown)
+  # a call of something that is not a name (6-4-5-9)
+  expect_true(has("data$b$derive", "`(f)(AGE)`"), info = shown)
+  # a denied name as a value (6-4-5-10)
+  expect_true(has("data$b$derive", "`system` is a function"), info = shown)
+  # a value given to an allowed name (6-4-5-11)
+  expect_true(has("data$c$then", "gives a value to `filter`"), info = shown)
+  # R that does not read (6-4-5-12)
+  expect_true(has("data$e$where", "does not read as R"), info = shown)
+})
+
+test_that("6-4-5-4: a field that names a function: registered ones pass, denied ones fail", {
+  root <- withr::local_tempdir()
+  dir.create(file.path(root, "demo_v1", "R"), recursive = TRUE)
+  writeLines(c("name: demo_v1", "package: demoseries"), file.path(root, "demo_v1", "series.yml"))
+  writeLines(c(
+    "#' A fictional ARD of a series",
+    "#' @param data The rows.",
+    "#' @param variables The variables.",
+    "#' @section tflspec:",
+    "#' ```yaml",
+    "#' description: \"A fictional ARD.\"",
+    "#' stage: ard",
+    "#' ```",
+    "demo_ard <- function(data, variables) NULL"),
+    file.path(root, "demo_v1", "R", "demo_ard.R"))
+  withr::local_options(tflspec.series_dir = root)
+  d <- withr::local_tempdir()
+  one <- function(method) {
+    writeLines(c("id: T-3", "kind: table", "template: {name: demo_v1/demo_table}", "label: Fictional",
+                 "analysis:", sprintf("  - {id: A1, method: '%s', variables: [AGE]}", method)),
+               file.path(d, "T-3.yml"))
+    tfl_ai_check_r(d)
+  }
+  # the series' function: not in the table, registered
+  expect_identical(nrow(one("demoseries::demo_ard")), 0L)
+  # a method of the core series
+  expect_identical(nrow(one("continuous")), 0L)
+  # a denied function
+  r <- one("base::system")
+  expect_identical(r$item, "analysis$A1$method")
+  expect_match(r$message, "`base::system()` may not be used", fixed = TRUE)
+})
+
+test_that("6-4-5-3: a draft the report reader refuses is still checked, as its YAML reads", {
+  d <- withr::local_tempdir()
+  writeLines(c("id: Table 1.1", "kind: table", "label: Fictional",
+               "analysis:", "  - {id: A1, method: continuous, variables: [AGE], where: 'nchar(Sys.getenv(\"X\")) > 0'}"),
+             file.path(d, "T-9.yml"))
+  r <- tfl_ai_check_r(d)
+  expect_identical(r$item, "analysis$A1$where")
+  expect_match(r$message, "`Sys.getenv()`", fixed = TRUE)
+})
+
+test_that("6-4-5-10, 6-4-5-11, 6-4-5-13: a package's function or environment as a value is an error; the four shapes", {
+  d <- withr::local_tempdir()
+  # (`cat`, `rev`, `toupper`: stand-ins; nothing here runs)
+  .allow_draft(d, "T-4", c(
+    "data:",
+    "  - id: a",
+    "    from: ADRS",
+    "    then: !r 'dplyr::mutate(dplyr::across(dplyr::all_of(\"AVALC\"), cat))'",
+    "  - id: b",
+    "    from: ADRS",
+    "    then: !r 'dplyr::mutate(dplyr::across(dplyr::all_of(\"AVALC\"), .BaseNamespaceEnv$rev))'",
+    "  - id: c",
+    "    from: ADRS",
+    "    then: !r 'dplyr::mutate(dplyr::across(dplyr::all_of(\"AVALC\"), function(x, paste = rev) paste(x)))'",
+    "  - id: e",
+    "    from: ADRS",
+    "    code: !r '\"paste\" <- toupper'",
+    "  - id: g",
+    "    from: ADRS",
+    "    then: !r 'dplyr::mutate(dplyr::across(X, base::cat), Y = asNamespace(\"base\")[[\"cat\"]])'"))
+  r <- tfl_ai_check_r(d)
+  shown <- paste(r$item, r$kind, r$message, sep = ": ", collapse = "\n")
+  has <- function(item, kind, text) any(r$item == item & r$kind == kind & grepl(text, r$message, fixed = TRUE))
+  expect_true(has("data$a$then", "value", "`cat` is a function or an environment of base"), info = shown)
+  expect_true(has("data$b$then", "denied", "`.BaseNamespaceEnv`"), info = shown)
+  expect_true(has("data$c$then", "assign", "the formal `paste`"), info = shown)
+  expect_true(has("data$e$code", "assign", "gives a value to `paste`"), info = shown)
+  expect_true(has("data$g$then", "pkg", "`base::cat`"), info = shown)
+  expect_true(has("data$g$then", "denied", "`asNamespace()`"), info = shown)
+  # columns and the R's own names are no values of a package
+  .allow_draft(d, "T-4", c(
+    "data:",
+    "  - id: a",
+    "    from: ADRS",
+    "    then: !r 'f <- function(data, t) subset(data, t > 1); dplyr::mutate(f(data, AVAL), I = AVAL)'"))
+  r <- tfl_ai_check_r(d)
+  expect_false(any(r$kind == "value"), info = paste(r$message, collapse = "\n"))
+})
+
+test_that("6-4-5-3: a figure card's text the program writes as code is checked", {
+  d <- withr::local_tempdir()
+  writeLines(c("id: F-1", "kind: figure", "label: Fictional figure",
+               "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_figure_style]}",
+               "data: {source: code, steps: [{step: read, dataset: ADSL}]}",
+               "content:",
+               "  - scale_y_continuous: {labels: 'function(x) cat(x)'}",
+               "  - stat_summary: {fun: cat, geom: point}"),
+             file.path(d, "F-1.yml"))
+  r <- tfl_ai_check_r(d)
+  expect_true(any(r$item == "content$scale_y_continuous$args$labels" & r$kind == "call"))
+  expect_true(any(r$item == "content$stat_summary$args$fun" & r$kind == "value"))
+})
+
+test_that("6-4-5-3: a list of strings in a field of R is checked string by string; a short-form card of a refused file too", {
+  d <- withr::local_tempdir()
+  .allow_draft(d, "T-5", c("data:", "  - id: a", "    from: ADSL", "    then: ['x <- nlevels(AGE)', 'x']"))
+  r <- tfl_ai_check_r(d)
+  expect_true(any(r$item == "data$a$then" & r$kind == "call" & grepl("`nlevels()`", r$message, fixed = TRUE)))
+  unlink(file.path(d, "T-5.yml"))
+  writeLines(c("id: Table 14.1.1", "kind: table", "label: Fictional", "content:", "  - readLines: {con: a}"),
+             file.path(d, "T-6.yml"))
+  r <- tfl_ai_check_r(d)
+  expect_true(any(r$item == "content$readLines" & r$kind == "denied"))
+})
+
+test_that("6-4-5-12: the check fails closed: R it cannot go through is an error row", {
+  d <- withr::local_tempdir()
+  .allow_draft(d, "T-7", c("data:", "  - id: a", "    from: ADSL", "    where: 'AGE > 1'"))
+  local_mocked_bindings(.r_entry_leaves = function(...) stop("a fictional failure"), .package = "tflspec")
+  r <- tfl_ai_check_r(d)
+  expect_true(any(r$kind == "walk" & grepl("could not be checked", r$message, fixed = TRUE)))
+})
+
+test_that("6-4-5-4, 6-4-5-5: a method's package must be its own; a whole-package row only denies", {
+  d <- withr::local_tempdir()
+  writeLines(c("id: T-8", "kind: table", "template: {name: tflspec_v1/tflspec_summary}", "label: Fictional",
+               "analysis:", "  - {id: A1, method: 'tools::continuous', variables: [AGE]}"),
+             file.path(d, "T-8.yml"))
+  r <- tfl_ai_check_r(d)
+  expect_identical(r$kind, "unknown")
+  # the operator row `*` written with match `name`: still no package allowed whole
+  t <- .ai_r_allow_table()
+  t$match[t$package == "base" & t$name == "*"] <- "name"
+  old <- .ai_r_allow_store$table
+  withr::defer(.ai_r_allow_store$table <- old)
+  .ai_r_allow_store$table <- t
+  expect_identical(.ai_r_allow_rule("cat"), "none")
+  expect_identical(.ai_r_allow_rule("cat", "base"), "none")
+  expect_identical(.ai_r_allow_rule("*"), "allow")
+})

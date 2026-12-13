@@ -188,6 +188,7 @@ reference:
       - tfl_ai_assumptions
       - tfl_ai_batches
       - tfl_ai_check
+      - tfl_ai_check_r
       - tfl_ai_collect_answers
       - tfl_ai_compare
       - tfl_ai_confirm

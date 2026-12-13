@@ -249,7 +249,7 @@
   area <- file.path("ai", "spec", "outputs")
   old <- options(tflspec.outputs_dir = area)
   on.exit(options(old), add = TRUE)
-  # the drafts' R first (tfl_check_r_allowlist(), 6-4-3-1): a draft it
+  # the drafts' R first (tfl_ai_check_r(), 6-4-3-1, 6-4-1-4-1): a draft it
   # refuses is not built -- its R is never run -- and its error is its
   # first problem
   refused <- .ai_r_allow_rows(if (dir.exists(file.path(path, area))) file.path(path, area), path)

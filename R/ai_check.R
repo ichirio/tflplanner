@@ -38,8 +38,8 @@
 #'
 #' * The drafts' R, first: an answer read from the AI's draft files
 #'   ([tfl_ai_collect_answers()] sets its `draft_files`) has the R of those
-#'   files checked with tflspec's `tfl_check_r_allowlist()`: a function a
-#'   draft may not call (the table `tfl_ai_r_allowlist()`, listed in
+#'   files checked with [tfl_ai_check_r()]: a function a draft may not
+#'   call (the table `inst/ai/r_allowlist.csv`, listed in
 #'   `ai/AGENTS.md`) is an error whose `where` is the report and the place
 #'   of the R (`T-14-3-1 R data$adae_sub$where`), and no other check reads
 #'   the drafts until it is fixed.  An answer not read from draft files is

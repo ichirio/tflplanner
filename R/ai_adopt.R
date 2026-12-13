@@ -66,7 +66,7 @@
 #' A report with no draft (a request never answered) is `no draft`, quietly.
 #'
 #' Before anything is copied, each draft's R is checked for the functions an
-#' AI-written draft may use (tflspec's `tfl_check_r_allowlist()`, the list
+#' AI-written draft may use ([tfl_ai_check_r()], the list
 #' in `ai/AGENTS.md`): a draft that calls another is never copied, its
 #' status `refused` (with `dry_run` too), the function and the place of the
 #' R in `problem`, and a message names it.
@@ -203,7 +203,7 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
 }
 
 # The drafts whose R calls a function a draft may not
-# (tfl_check_r_allowlist(), 6-5-1-3), named by report id: their problems,
+# (tfl_ai_check_r(), 6-5-1-3), named by report id: their problems,
 # each the function and the place, joined by "; ".  `src`: the drafts'
 # files (NA: none), `ids` theirs.
 .ai_adopt_refused <- function(study_dir, src, ids) {
