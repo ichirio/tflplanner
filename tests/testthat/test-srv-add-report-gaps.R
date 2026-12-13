@@ -722,6 +722,8 @@ test_that("Add from a series template reads the study's copy; one the study has 
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "TC-1",
                       modal_desc = "", modal_tpl_table = nm)
     do.call(session$setInputs, stats::setNames(list("TRT01A"), paste0("mtpl_", .tpl_id_part(nm), "__by")))
+    # (population: required, no default, canon 12-11)
+    do.call(session$setInputs, stats::setNames(list("SAF"), paste0("mtpl_", .tpl_id_part(nm), "__population")))
     session$setInputs(add_ok = 1)
     expect_true("T-TC-1" %in% rv$p$outputs$output_id)
     expect_false(any(grepl("Copied the template", add_notes(shown), fixed = TRUE)))
@@ -731,6 +733,7 @@ test_that("Add from a series template reads the study's copy; one the study has 
     session$setInputs(add = 2, modal_type = "table", modal_how = "template", modal_id = "TC-2",
                       modal_desc = "", modal_tpl_table = nm)
     do.call(session$setInputs, stats::setNames(list("TRT01A"), paste0("mtpl_", .tpl_id_part(nm), "__by")))
+    do.call(session$setInputs, stats::setNames(list("SAF"), paste0("mtpl_", .tpl_id_part(nm), "__population")))
     session$setInputs(add_ok = 2)
     expect_false("T-TC-2" %in% rv$p$outputs$output_id)
     new <- add_notes(shown)[seq_len(length(shown$notes) - n) + n]
@@ -912,11 +915,11 @@ test_that("the dialog's set control gives the report's set alone, never an argum
     expect_true(.tpl_pop_is_arg(p1))
   }
   expect_false(isTRUE(.tpl_pop_param(p1)$required))
-  c1 <- .tpl_dialog_args(p1, list(population = "SAF", by = "TRT01A"))
+  c1 <- .tpl_dialog_args(p1, list(population = "SAF", param = "PFS", by = "TRT01A"))
   expect_null(attr(c1, "missing"))
   expect_identical(attr(c1, "population"), "SAF")
   expect_null(c1$population)
-  d1 <- .tpl_dialog_args(p1, list(population = "", by = "TRT01A"))
+  d1 <- .tpl_dialog_args(p1, list(population = "", param = "PFS", by = "TRT01A"))
   expect_null(attr(d1, "missing"))
   expect_null(attr(d1, "population"))
 })

@@ -12,21 +12,21 @@ templates/forest_hr.yml:
     version: 0.0.24.9238
     template: forest_hr
   at: 2026-12-08 12:00:00
-  md5: 04ebd6957153b5b59027f1b6f0a15dff
+  md5: 10aeda181bc0b70720ddb8ca39e1dbe7
 templates/km_1.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: km_1
   at: 2026-12-08 12:00:00
-  md5: 7cb7b1dd54ad04fec11f9291e3622654
+  md5: ba67137254db07ebe6588c401cf3935c
 templates/km_simple.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: km_simple
   at: 2026-12-08 12:00:00
-  md5: 52fdff4371784bea857c4fd5b30a8dfe
+  md5: ec661ff6769a0c30948c6c47b7617640
 templates/small_a4.yml:
   from:
     source: package
@@ -96,7 +96,7 @@ templates/tflspec_summary.yml:
     version: 0.0.24.9238
     template: tflspec_summary
   at: 2026-12-08 12:00:00
-  md5: 73801078b6d1cc0868741e51eea16b99
+  md5: f863384a3065af23111f4f2b08039b33
 options.yml:
   from:
     source: package

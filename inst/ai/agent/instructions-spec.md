@@ -171,8 +171,9 @@ ai:
     - {where: analysis, item: denominator, why: "the shell shows n (%) but not whether the % is of the arm or of all"}
 ```
 
-The same table with a template (only the arguments that differ from the
-template's default; nothing the template does on its own):
+The same table with a template (the required arguments -- `population`, `param`
+where the template has no default for them -- always, the others only when they
+differ from the template's default; nothing the template does on its own):
 
 ```yaml
 id: T-14-3-1
@@ -214,8 +215,8 @@ A figure from a template with its own data (`tflspec_v1/km_simple`): the templat
 own steps**: no `survfit`, no `time_unit` -- the template makes them, and
 the check refuses a draft that writes them.  Never drop `data.steps`
 either: without them the figure would be of every parameter.  The
-analysis set is the report's, on its data (`data: {population: ITT}`),
-never a step: the program joins the records to its subjects (the check
+analysis set is the template's required `population` argument (written
+once, beside `name`; not again on `data`), never a step: the program joins the records to its subjects (the check
 names a `flag` step on the set's flag, `ITTFL`; `flag` is for a record
 flag, `ANL01FL`).
 
@@ -225,12 +226,12 @@ kind: figure
 label: "Kaplan-Meier Plot of Overall Survival"
 template:
   name: tflspec_v1/km_simple
+  population: ITT
   by: TRT01P
   time_unit: months
   legend: inside
 data:
   source: code
-  population: ITT
   steps:
     - {step: read, dataset: ADTTE}
     - {step: param, value: OS}
