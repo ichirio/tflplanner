@@ -295,7 +295,8 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 # decision) is left; one with the id, scope and topic of a line there but
 # another decision replaces that line in its place (not a person's answer:
 # that stays); any other is added with the next free id (another request
-# may have used its D<n>).  A line of another form is added as it is.  The
+# may have used its D<n>); one on the scope and topic of a person's answer
+# is left out.  A line of another form is added as it is.  The
 # other files: the reply's lines not there, at the end.
 .ai_api_merge <- function(study_dir, rel, text) {
   f <- file.path(study_dir, "ai", rel)
@@ -317,6 +318,11 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   ours <- tfl_ai_decisions_read(study_dir)
   key <- function(d) paste(d$scope, d$topic, d$decision, sep = "\r")
   theirs <- theirs[!key(theirs) %in% key(ours) & !trimws(new[theirs$line]) %in% trimws(have), , drop = FALSE]
+  # (a person's answer on the same scope and topic wins: the reply's line is
+  # older, sent before the answer -- 6-6-6-3)
+  held <- ours[grepl("^(answer|person)", ours$source) & !is.na(ours$topic), , drop = FALSE]
+  theirs <- theirs[is.na(theirs$topic) | !paste(theirs$scope, theirs$topic) %in% paste(held$scope, held$topic), ,
+                   drop = FALSE]
   if (!nrow(theirs)) return(0L)
   kit <- !is.na(theirs$topic)
   if (any(kit)) {
@@ -907,7 +913,9 @@ print.tfl_ai_api_run <- function(x, ...) {
   log <- attr(x, "log_dir") %||% "-"
   df <- as.data.frame(unclass(x), stringsAsFactors = FALSE)
   if ("reason" %in% names(df)) df$reason[is.na(df$reason)] <- ""
-  print.data.frame(df, row.names = FALSE, ...)
+  if (nrow(df)) print.data.frame(df, row.names = FALSE, ...) else cat("No request sent.\n")
+  sk <- attr(x, "skipped")
+  if (!is.null(sk) && nrow(sk)) cat(paste0("Not sent again: ", sk$request, " -- ", sk$reason, "\n"), sep = "")
   cost <- if ("cost_usd" %in% names(df)) sum(df$cost_usd) else NA_real_
   cat(sprintf("Total cost: %s. Logs: %s\n",
               if (is.na(cost)) "-" else .ai_api_usd(cost, attr(x, "unpriced_rounds") %||% 0L), log))
