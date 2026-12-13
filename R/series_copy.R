@@ -537,7 +537,7 @@
 #' study <- tempfile("study")
 #' dir.create(file.path(study, "spec", "outputs"), recursive = TRUE)
 #' writeLines(c("id: T-1", "kind: table", "template:", "  name: tflspec_v1/tflspec_summary",
-#'              "  analysis: {by: TRT01A, continuous: [AGE]}"),
+#'              "  by: TRT01A", "  continuous: [AGE]"),
 #'            file.path(study, "spec", "outputs", "T-1.yml"))
 #' tfl_copy_templates(study)[, c("series", "template", "status")]
 #' tfl_copy_templates(study, "tflspec_v1/tflspec_summary", as = "summary_wide")$status

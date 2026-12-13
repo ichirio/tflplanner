@@ -41,14 +41,15 @@ remotes::install_github("ichirio/tflplanner")
 ```
 
 Without access to GitHub, install the three package files you were given,
-in this order:
+in this order. Use the versions that `DESCRIPTION` requires (the file names
+below are placeholders for the files you received):
 
 ```r
-install.packages(c("rtfreporter_0.8.2.tar.gz", "tflspec_0.0.24.tar.gz",
-                   "tflplanner_0.0.2.tar.gz"), repos = NULL, type = "source")
+install.packages(c("rtfreporter_<version>.tar.gz", "tflspec_<version>.tar.gz",
+                   "tflplanner_<version>.tar.gz"), repos = NULL, type = "source")
 ```
 
-R 4.1 or later; analyses that use cardx (e.g. t-tests, confidence intervals) need R 4.2 or later.
+R 4.3 or later.
 
 ## Getting started
 

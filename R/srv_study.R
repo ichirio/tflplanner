@@ -870,7 +870,7 @@
         .btn("register2", t("Register a study folder"),
              class = "btn btn-outline-secondary")),
       shiny::p(class = "small text-muted mb-0",
-               t("The sample uses tflspec's oncology sample data (simulated): it makes its ARD, 5 tables, a listing and 2 figures, to look at and change.")))
+               t("The sample uses tflspec's oncology sample data (simulated): it makes its ARD and the sample study's tables, listings and figures, to look at and change.")))
   })
   # both open the New study dialog: the sample chosen, or nothing chosen
   # yet; the study's ID is given there
@@ -1023,7 +1023,7 @@
       shiny::div(
         class = "mb-2",
         .btn("add_sample", t("Add the sample study"), class = "btn-sm btn-outline-primary"),
-        help_tip(t("The sample study: tflspec's oncology sample data (simulated), its ARD, 5 tables, a listing and 2 figures.")),
+        help_tip(t("The sample study: tflspec's oncology sample data (simulated), its ARD and the sample study's tables, listings and figures.")),
         if (.ai_sample_ok()) .btn("add_ai_sample", t("The sample for the AI tab..."),
                                   class = "btn-sm btn-outline-primary")),
       shiny::hr(),
