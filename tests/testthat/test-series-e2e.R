@@ -255,7 +255,7 @@ test_that("km_simple: a template report to its ARD (BIGN), the unit days", {
   skip_if_not_installed("survival")
   skip_if_not_installed("ggsurvfit")
   home <- local_home()
-  series_e2e("km_simple", "figure", list(population = "FAS", by = "TRT01A", time_unit = "days"),
+  series_e2e("km_simple", "figure", list(population = "FAS", param = "OS", by = "TRT01A", time_unit = "days"),
              ids = "BIGN", in_code = "[[\"days\"]]", home = home,
              gap = series_gap)
 })

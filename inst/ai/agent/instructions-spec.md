@@ -211,7 +211,7 @@ analysis:
 
 A figure from a template with its own data (`tflspec_v1/km_simple`): the template by `name`, its arguments beside it, and its data as
 `steps` under `data` (never a bare list) -- the data stage only: `read`,
-`param` (and a record condition the shell names).  **Not the template's
+`param` (the same endpoint as the template's required `param` argument; and a record condition the shell names).  **Not the template's
 own steps**: no `survfit`, no `time_unit` -- the template makes them, and
 the check refuses a draft that writes them.  Never drop `data.steps`
 either: without them the figure would be of every parameter.  The
@@ -227,6 +227,7 @@ label: "Kaplan-Meier Plot of Overall Survival"
 template:
   name: tflspec_v1/km_simple
   population: ITT
+  param: OS
   by: TRT01P
   time_unit: months
   legend: inside

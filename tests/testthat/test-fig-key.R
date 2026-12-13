@@ -18,7 +18,7 @@ fk_study <- function(name = "km_curves", env = parent.frame()) {
   writeLines(c("id: F-9", "kind: figure", "label: KM by arm",
                "data:", "  - id: adsl_sub", "    population: SAF",
                "template:", "  name: tflspec_v1/km_simple",
-               "  population: SAF", "  time_unit: months", "  by: TRT01A"), f)
+               "  population: SAF", "  param: OS", "  time_unit: months", "  by: TRT01A"), f)
   # (the study reads only its own copy of the template)
   invisible(tfl_copy_templates(s$path, series = test_series))
   spec <- tflspec::tfl_template_to_spec(tflspec::tfl_read_output(f),

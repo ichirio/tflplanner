@@ -26,7 +26,7 @@ templates/km_simple.yml:
     version: 0.0.24.9238
     template: km_simple
   at: 2026-12-08 12:00:00
-  md5: ec661ff6769a0c30948c6c47b7617640
+  md5: c461267a354fc3dd4c04f3c302e0ca29
 templates/small_a4.yml:
   from:
     source: package
