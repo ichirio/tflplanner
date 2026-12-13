@@ -80,3 +80,10 @@ test_that(".header_asks_n() reads the column header of the study's copy of its s
   r$spec <- NULL
   expect_false(.header_asks_n(r, "T1"))
 })
+
+test_that("the preview page takes a fixed width, not max-content (Chromium: 1e6 px)", {
+  src <- paste(deparse(.page_sample_html), collapse = "\n")
+  expect_false(grepl("width: max-content", src, fixed = TRUE))
+  expect_match(src, ".rp-page.rp-landscape { width: 60rem; }", fixed = TRUE)
+  expect_match(src, ".rp-page.rp-portrait { width: 46rem; }", fixed = TRUE)
+})
