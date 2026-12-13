@@ -323,6 +323,33 @@ test_that("steps 2 to 4: the list and its drafts, Check, the levels and what is 
   })
 })
 
+test_that("steps 3 and 4 in Japanese: the columns in Japanese, the levels kept as the check's codes", {
+  home <- local_home()
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "ws"), language = "ja"))
+  path <- ai_study()
+  old <- options(tflplanner.ai_drafts = TRUE)
+  on.exit(options(old), add = TRUE)
+  shiny::testServer(server_for("XYZ-1"), {
+    ai_drafts_of(path, "ae-1")
+    for (oid in c("T-14-3-1", "T-14-3-5")) ai_draft_no_page(path, oid)
+    session$setInputs(`ai-reread` = 1)
+    session$setInputs(`ai-status_reread` = 1)
+    # step 3: the headers in Japanese; OK / WARNING / ERROR are the check's
+    # codes (tflspec's, and its fix text's in Japanese too)
+    html <- output$`ai-result_all`$html
+    expect_match(html, "帳票 ID (output_id)", fixed = TRUE)
+    expect_match(html, "最初の問題", fixed = TRUE)
+    expect_match(html, "<td class=\"text-success\">OK</td>", fixed = TRUE)
+    expect_match(html, "下書きなし", fixed = TRUE)
+    expect_match(output$`ai-status_line`$html,
+                 "OK 2, WARNING 0, 下書きなし 3, ERROR 0", fixed = TRUE)
+    # step 4: the report ID's column as step 3's
+    tab <- output$`ai-list_table`
+    expect_match(tab, "帳票 ID (output_id)", fixed = TRUE)
+    expect_match(tab, "最初の問題", fixed = TRUE)
+  })
+})
+
 test_that("step 3: an ERROR row says its first problem and gives the fix text to copy", {
   local_home()
   path <- ai_study()
