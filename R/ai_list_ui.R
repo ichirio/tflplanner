@@ -103,14 +103,15 @@ ai_list_panel <- function(ns, t) {
 # answers are checked again, `reload_now()` the app's
 #' @noRd
 ai_list_server <- function(input, output, session, path, ver, reload_now, notify, guarded, t,
-                           dirty = function() FALSE) {
+                           dirty = function() FALSE, levels = function() NULL) {
   ns <- session$ns
   again <- shiny::reactiveVal(0L)
   shiny::observeEvent(input$list_reread, again(again() + 1L))
   listed <- shiny::reactive({
     ver()
     again()
-    .ai_list(path())
+    # (the levels step 3 shows laid over it: one level a report)
+    .ai_list_levels(.ai_list(path()), shiny::isolate(levels()))
   })
   # what copying each adoptable report would do (the plan asked once)
   copy_state <- shiny::reactive({
@@ -218,8 +219,8 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
                     .ai_status_cells(tw_status(d$status), d$status, d$output_id,
                                      .ai_manifest_reasons(path())),
                     copy_cell, rtf, d$problem, stringsAsFactors = FALSE)
-    names(v) <- c(t("Tick to copy"), "output_id", t("Title (title)"), t("Analysis set (population)"),
-                  t("Split (split)"), t("Check"), paste0(t("Adopted"), " (adopted)"), "RTF",
+    names(v) <- c(t("Tick to copy"), t("Report ID (output_id)"), t("Title (title)"),
+                  t("Analysis set (population)"), t("Split (split)"), t("Check"), paste0(t("Adopted"), " (adopted)"), "RTF",
                   t("First problem"))
     v[is.na(v)] <- ""
     # (the boxes and the RTF links: not escaped)
