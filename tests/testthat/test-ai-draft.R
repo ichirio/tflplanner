@@ -385,6 +385,12 @@ test_that("step 3: the table, the status line and step 4 show the same level for
   opt <- file.path(path, "spec", "options.yml")
   with_status <- readLines(opt)
   writeLines(grep("STATUS", with_status, invert = TRUE, value = TRUE), opt)
+  # the series copies' options.yml give STATUS a default (tflspec SR1169):
+  # drop it there too, so no layer gives the token
+  for (so in list.files(file.path(path, "spec", "series"), "^options[.]yml$",
+                        recursive = TRUE, full.names = TRUE)) {
+    writeLines(grep("STATUS", readLines(so), invert = TRUE, value = TRUE), so)
+  }
   old <- options(tflplanner.ai_drafts = TRUE)
   on.exit(options(old), add = TRUE)
   shiny::testServer(server_for("XYZ-1"), {
