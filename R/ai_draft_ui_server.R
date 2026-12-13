@@ -27,7 +27,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       x
     }
     # step 4: the list and the copying (R/ai_list_ui.R)
-    ai_list_server(input, output, session, path, ver, reload_now, notify, guarded, t, dirty = dirty)
+    ai_list_server(input, output, session, path, ver, reload_now, notify, guarded, t, dirty = dirty,
+                   levels = function() collected()$reports)
     # the look of past reports (R/ai_style_ui.R)
     ai_style_server(input, output, session, notify, guarded, t)
     # another study opened: its own check, none yet
@@ -1164,15 +1165,12 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
                   `no draft` = "text-muted")
       # an ERROR or WARNING row's fix text, for the agent's chat (its
       # request's: one report a request)
-      # each report's level and its fix text, tflspec's check of the drafts
-      # (tfl_check_reports(), tfl_check_fix_text()); the collect's status
-      # where the check said nothing of a report
-      ck <- co$checks$reports
+      # each report's level: r$status, the one the status line and step 4
+      # have too (the collect's, raised by the check -- the build -- where it
+      # finds worse: .ai_merge_levels()); its fix text, tflspec's
+      # (tfl_check_fix_text())
       fixes <- co$checks$fix
-      level_of <- function(i) {
-        k <- if (is.null(ck)) NA else match(r$output_id[i], ck$output_id)
-        if (!is.na(k)) ck$level[k] else .ai_check_level(r$status[i])
-      }
+      level_of <- function(i) .ai_check_level(r$status[i])
       fix_btn <- function(i) {
         id <- r$output_id[i]
         if (length(fixes) && id %in% names(fixes) && !is.na(fixes[[id]])) {
