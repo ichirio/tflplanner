@@ -233,7 +233,10 @@
     }
     f <- file.path(study_dir, "ai", p[["path"]])
     dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
-    tflspec::.ai_write_text(sub("\n+$", "", files$text[i]), f)
+    text <- sub("\n+$", "", files$text[i])
+    # 6-6-6-3: the person's answers, given while the request was out, kept
+    if (identical(p[["path"]], "decisions.md")) text <- .ai_api_keep_answers(f, text)
+    tflspec::.ai_write_text(text, f)
     out <- c(out, sprintf("WROTE ai/%s", p[["path"]]))
   }
   out
@@ -606,9 +609,11 @@ print.tfl_ai_api_run <- function(x, ...) {
   log <- attr(x, "log_dir")
   df <- as.data.frame(unclass(x), stringsAsFactors = FALSE)
   df$reason[is.na(df$reason)] <- ""
-  print.data.frame(df, row.names = FALSE, ...)
+  if (nrow(df)) print.data.frame(df, row.names = FALSE, ...) else cat("No request sent.\n")
+  sk <- attr(x, "skipped")
+  if (!is.null(sk) && nrow(sk)) cat(paste0("Not sent again: ", sk$request, " -- ", sk$reason, "\n"), sep = "")
   cost <- sum(x$cost_usd)
-  cat(sprintf("Total cost: %s. Logs: %s\n", if (is.na(cost)) "-" else sprintf("$%.4f", cost), log))
+  cat(sprintf("Total cost: %s. Logs: %s\n", if (is.na(cost)) "-" else sprintf("$%.4f", cost), log %||% "-"))
   invisible(x)
 }
 

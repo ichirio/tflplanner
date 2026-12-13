@@ -13,7 +13,8 @@ tfl_ai_decisions_write(study_dir, x)
 \item{study_dir}{The study folder.}
 
 \item{x}{The decisions to add: a data frame with \code{scope}, \code{topic},
-\code{decision}, \code{source} (\code{source} may be left out: \code{"person"}).}
+\code{decision}, \code{source} (\code{source} may be left out: \code{"person"}), and
+optionally \code{id}: the decision a row replaces (\code{NA}: a new one).}
 }
 \value{
 \code{tfl_ai_decisions_read()}: a data frame, one row a decision:
@@ -32,7 +33,9 @@ reports, no topic), and a person's own line without a scope is \code{all}.
 \details{
 \code{tfl_ai_decisions_read()} reads the file; \code{tfl_ai_decisions_write()} adds
 decisions (a data frame with \code{scope}, \code{topic}, \code{decision} and \code{source};
-their ids are given) and returns the file's path.
+their ids are given) and returns the file's path.  A row whose \code{id} is a
+decision of the file (\code{"D3"}) replaces that line, in its place; the
+file's other lines are kept.
 }
 \examples{
 d <- file.path(tempfile(), "study")
