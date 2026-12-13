@@ -11,6 +11,7 @@ figure_style:
   settings:
     - {key: "base_size", value: "10", note: "base font size (pt) of the theme"}
     - {key: "axis_title_size", value: "10", note: "axis titles (pt)"}
+    - {key: "axis_title_width", value: "50", note: "characters after which an axis title wraps onto a new line (a template's axis_title_width)"}
     - {key: "axis_text_size", value: "8", note: "axis tick labels (pt)"}
     - {key: "legend_text_size", value: "9", note: "legend text (pt)"}
     - {key: "legend_key_size", value: "0.7", note: "legend key size (lines)"}

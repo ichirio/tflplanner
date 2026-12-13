@@ -79,7 +79,7 @@ templates/forest_hr.yml:
     version: 0.0.24.9238
     template: forest_hr
   at: 2026-12-13 00:47:36
-  md5: 04f9a194eac767e238c134eda8ffba9f
+  md5: 09706306179e6b2fdba66eaf05bd40cb
 templates/km_1.yml:
   from:
     source: package
@@ -93,7 +93,7 @@ templates/km_simple.yml:
     version: 0.0.24.9238
     template: km_simple
   at: 2026-12-13 00:47:36
-  md5: 3ae11a8e5f41139475ab00bccf1d88d6
+  md5: 9c167d7892c0e6f79bf9384cc7ac7a0a
 templates/sample_dm_fn.yml:
   from:
     source: package
@@ -156,7 +156,7 @@ templates/standard_figure_style.yml:
     version: 0.0.24.9238
     template: standard_figure_style
   at: 2026-12-08 12:00:00
-  md5: 2d5a66732a51f4e5a0421506e6e67ae5
+  md5: 93e695b29ab3ffdabc43832e73411314
 templates/standard_letter.yml:
   from:
     source: package

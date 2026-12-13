@@ -150,6 +150,14 @@ params:
     step: content
     tier: other
     description: The arms whose events / subjects are shown, a column each after N; empty for none.
+  axis_title_width:
+    type: number
+    input: text
+    default: !study {key: figure_style.axis_title_width, fallback: 50}
+    step: content
+    tier: other
+    description: The number of characters after which an axis title wraps onto a new line
+      (the study's figure style, else 50); `!unset` for no wrap.
 derive:
   # adtte_sub's records: the parameter (the row's own, OS), and the where
   # param after it (canon 12-07)
