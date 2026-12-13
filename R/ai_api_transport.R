@@ -106,6 +106,21 @@
   }
 }
 
+# The input tokens a body would take, from the connection's count_tokens
+# endpoint (<endpoint>/count_tokens; curl: POST /v1/messages/count_tokens),
+# through the same entry point: the hook sees the connection with that
+# endpoint and `call = "count_tokens"`.  The body: model, system, messages.
+.ai_api_count <- function(connection, body) {
+  conn <- if (is.character(connection)) .ai_api_connection_get(connection) else connection
+  conn$endpoint <- paste0(sub("/+$", "", conn$endpoint), "/count_tokens")
+  conn$call <- "count_tokens"
+  conn$beta <- NULL
+  r <- .ai_api_send(conn, body[intersect(c("model", "system", "messages"), names(body))])
+  n <- suppressWarnings(as.integer(r$response$input_tokens %||% NA_integer_))
+  if (length(n) != 1L || is.na(n)) .ai_api_error("http", "count_tokens gave no input_tokens.")
+  n
+}
+
 # ---- the real transport (httr2) ----------------------------------------------
 
 .ai_api_http <- function(conn, body) {
@@ -118,6 +133,8 @@
   req <- httr2::req_method(req, "POST")
   req <- httr2::req_headers(req, `content-type` = "application/json",
                             `anthropic-version` = .ai_api_version)
+  # a beta feature the request uses (the anthropic kind's server-side fallbacks)
+  if (length(conn$beta)) req <- httr2::req_headers(req, `anthropic-beta` = paste(conn$beta, collapse = ","))
   if (identical(conn$kind, "claude_platform_aws")) {
     ws <- conn$workspace_id %||% Sys.getenv("ANTHROPIC_AWS_WORKSPACE_ID")
     if (nzchar(ws)) req <- httr2::req_headers(req, `anthropic-workspace-id` = ws)

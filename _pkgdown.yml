@@ -179,6 +179,7 @@ reference:
       - tfl_ai_api_connection_save
       - tfl_ai_api_connection_test
       - tfl_ai_api_key_where
+      - tfl_ai_api_run
       - tfl_ai_api_study_connection
       - tfl_ai_assumptions
       - tfl_ai_batches
