@@ -21,12 +21,12 @@ tflplanner の図の作り方は 3 つあります。この記事はこの順に
 
 | 作り方 | どんなときに | この記事 | サンプル試験の見本 |
 |---|---|---|---|
-| **テンプレートから**始め、デザイナーで足す・直す | よくある図（KM、平均の推移、Waterfall など） | 3 章：F-14-2-4 を作る | **F-14-2-3**（KM 曲線、中央値の破線つき） |
+| **テンプレートから**始め、デザイナーで足す・直す | よくある図（KM、平均の推移、Waterfall など） | 3 章：F-14-2-6 を作る | **F-14-2-3**（KM 曲線、中央値の破線つき） |
 | **空から**デザイナーで部品を 1 つずつ組む | 合うテンプレートが無いとき、部品の働きを確かめたいとき | 4 章：F-14-2-5 を作る | ― |
 | **R プログラム**（ggplot を自分で書く） | デザイナーで書けない図、既存のプログラムを持ち込むとき | 5 章 | **F-14-2-1**、**F-14-2-2** |
 
 使うのはサンプル試験 **SAMPLE-01**（[tflspec](https://github.com/ichirio/tflspec) の腫瘍領域サンプル試験 XYZ-ONC-01 のシミュレーション ADaM。Drug X 対 Control）です。
-3 章では、サンプルの F-14-2-3 と同じ図を、新しい帳票 F-14-2-4 として自分で作ります。
+3 章では、サンプルの F-14-2-3 と同じ図を、新しい帳票 F-14-2-6 として自分で作ります。
 できあがったら、2 つのデザインが同じになることを確かめます（3.3 節）。
 
 ### 図のデザイン（図 Spec）とは
@@ -46,7 +46,7 @@ tflplanner の図の作り方は 3 つあります。この記事はこの順に
 帳票プログラムでは、データ加工が `# ---- data ----`、図の組み立てが `# ---- plot ----` の節になり、
 図は `plot <- ggplot(...) + ...` のひとつながりの式で書かれます。
 
-デザインは 1 図 1 つの YAML ファイルとして試験フォルダの `spec/figures/<帳票ID>.yml` に保存され、
+デザインは 1 図 1 つの YAML ファイルとして試験フォルダの `spec/outputs/<帳票ID>.yml` に保存され、
 帳票プログラムはそこから生成される ggplot2 のコードで図を描きます。
 同じデザインから、画面（プロットデザイナー）でも R（tflspec の関数）でも同じコードができるので、
 この記事では **画面の操作** と **同じことを R で行うコード** を並べて説明します。
@@ -127,7 +127,7 @@ run_app("SAMPLE-01")             # サンプル試験を開いてアプリを起
 図は、表や Listing と同じく、**帳票一覧** タブで足し、**帳票の作成** タブで作ります。
 
 1. **帳票一覧** タブで、**追加** を押す。
-2. **output_id** に `F-14-2-4`、**種別** に **Figure** を選び、**説明** に「KM curves, made in this guide」などと書いて **OK** を押す。
+2. **output_id** に `F-14-2-6`、**種別** に **Figure** を選び、**説明** に「KM curves, made in this guide」などと書いて **OK** を押す。
 3. **帳票の作成** タブの **3 コンテンツ** に切り替わり、「新しい図です」と **最初の一歩** が出る。
 
 **最初の一歩** には 2 つの始め方があります。どちらで始めても、できるのは同じ形のデザイン（デザイナーのレイヤー）です。
@@ -143,7 +143,7 @@ run_app("SAMPLE-01")             # サンプル試験を開いてアプリを起
 
 デザインがある図では、**帳票の作成** タブの **3 コンテンツ** が 4 つの領域に分かれます。
 
-![プロットデザイナー（帳票の作成 > 3 コンテンツ。F-14-2-4 に km_simple を適用し、水平線を足したところ）](figures/fig-designer.png)
+![プロットデザイナー（帳票の作成 > 3 コンテンツ。F-14-2-6 に km_simple を適用し、水平線を足したところ）](figures/fig-designer.png)
 
 | 場所 | 名前 | 何をするか |
 |---|---|---|
@@ -156,14 +156,14 @@ run_app("SAMPLE-01")             # サンプル試験を開いてアプリを起
 **他のパラメータへ複製**（同じ図を別の PARAMCD で作る）、
 **プリセットとして保存**（会社の標準の型として残す）、**デザインを削除**（最初の一歩に戻る）。
 
-## 3. テンプレートから作り、デザイナーで足す：KM 曲線（F-14-2-4）
+## 3. テンプレートから作り、デザイナーで足す：KM 曲線（F-14-2-6）
 
 サンプルの F-14-2-3 は、KM 曲線のテンプレート（`km_simple`）から始め、デザイナーで **中央値の破線（y = 0.5 の水平線）** を 1 つ足した図です。
-同じ手順で F-14-2-4 を作ります。
+同じ手順で F-14-2-6 を作ります。
 
 ### 3.1 テンプレートを適用する
 
-1. 2.1 節で足した **F-14-2-4** の **3 コンテンツ** で、**テンプレートから始める** の **テンプレート** に「KM 曲線 · ADTTE」（`km_simple`）を選ぶ。
+1. 2.1 節で足した **F-14-2-6** の **3 コンテンツ** で、**テンプレートから始める** の **テンプレート** に「KM 曲線 · ADTTE」（`km_simple`）を選ぶ。
 2. **データセット** に `ADTTE` を選ぶと、そのデータの変数から選べる項目が出る。
    - **パラメータ（PARAMCD）**：`TTSKIN`（初めての治験薬投与後の皮膚・皮下組織障害までの日数）
    - **群（投与群）**：`TRT01A`
@@ -217,16 +217,22 @@ draw(km)
 
 ### 3.3 サンプルの F-14-2-3 と比べる
 
-サンプル試験の F-14-2-3 のデザインは、試験フォルダの `spec/figures/F-14-2-3.yml` にあります。
+サンプル試験の F-14-2-3 のデザインは、試験フォルダの `spec/outputs/F-14-2-3.yml` にあります。
 自分で作ったデザインと、生成されるコードが同じかを確かめます。
 
 ```{r}
-sample_km <- tfl_read_fig_design(
-  system.file("sample/SAMPLE-01/spec/figures/F-14-2-3.yml", package = "tflplanner"))
+# サンプル試験を一時フォルダに作り、その F-14-2-3 のデザインを取り出す
+sample_study <- create_sample_study(run = FALSE, home = tempfile("tflplanner-home"))
+sample_km <- fig_design(sample_study$planner, "F-14-2-3")
 # サンプルには、表の ARD の中央値を表示するレイヤーもある（3.5 節）
 sample_km$layers <- Filter(function(l) l$layer != "ard_number", sample_km$layers)
-identical(tfl_fig_design_code(km, "F-14-2-4"),
-          tfl_fig_design_code(sample_km, "F-14-2-4"))
+# サンプルは打ち切りマークの形を x に変えているので、テンプレートの形にそろえる
+for (i in seq_along(sample_km$layers)) {
+  if (sample_km$layers[[i]]$layer == "censor_mark") sample_km$layers[[i]]$shape <- "plus"
+}
+# （1 行目の見出しコメントは、テンプレート名の有無だけが違うので除く）
+identical(tfl_fig_design_code(km, "F-14-2-6")[-1],
+          tfl_fig_design_code(sample_km, "F-14-2-6")[-1])
 ```
 
 画面では、**F-14-2-3** を選んで **3 コンテンツ** を開くと、同じデザイン（レイヤーに水平線、そのあとに ARD の中央値）が出ます。
@@ -299,7 +305,7 @@ km_med$layers <- c(km_med$layers, list(list(
   stat = "estimate", group = "TRT01A = Control",
   label = "Median (days), Control: {value}", digits = 0,
   x = 0, y = "-Inf", hjust = 0, vjust = -0.6)))
-code <- tfl_fig_design_code(km_med, "F-14-2-4")
+code <- tfl_fig_design_code(km_med, "F-14-2-6")
 cat(code[grep("annotate", code):(grep("annotate", code) + 3)], sep = "\n")
 ```
 
@@ -504,7 +510,7 @@ tfl_fig_calls()[, c("package", "fn", "where", "label")]
 ### 7.1 書き出す・読み込む
 
 デザインは `tfl_write_fig_design()` で YAML に書き出し、`tfl_read_fig_design()` で読み込みます。
-試験では保存のたびに `spec/figures/<帳票ID>.yml` に書き出されるので、ファイルの差分でレビューできます。
+試験では保存のたびに `spec/outputs/<帳票ID>.yml` に書き出されるので、ファイルの差分でレビューできます。
 
 ```{r}
 f <- tempfile(fileext = ".yml")
@@ -526,15 +532,15 @@ cat(head(code, 40), sep = "\n")
 
 ### 7.3 R や YAML で作ったデザインを試験に入れる
 
-YAML ファイルを直接編集してもよいですが、正（マスター）はアプリが保持する試験の状態です。
+YAML ファイルを直接編集してもよく、正は `spec/` のファイルです（外で直したファイルは、開くときや保存するときにアプリが確かめて取り込みます）。
 R で作ったデザインは `set_fig_design()` で帳票に設定し、`save_study()` で保存します。
-保存すると `spec/figures/` の YAML と帳票プログラムが書き直され、アプリで開くとプロットデザイナーに表示されます。
+保存すると `spec/outputs/` の YAML と帳票プログラムが書き直され、アプリで開くとプロットデザイナーに表示されます。
 
 ```{r, eval = FALSE}
 library(tflplanner)
 st <- open_study("SAMPLE-01")
 design <- tflspec::tfl_read_fig_design("my-km.yml")   # 編集した YAML
-st$planner <- set_fig_design(st$planner, "F-14-2-4", design)
+st$planner <- set_fig_design(st$planner, "F-14-2-6", design)
 save_study(st)
 ```
 
@@ -600,7 +606,7 @@ tfl_check_fig_design(d, ggplot2_version = "3.5")
 
 ## 9. 保存・プログラムの実行・RTF の確認
 
-1. 画面右上の **保存** で試験を保存します。デザインは `spec/figures/<帳票ID>.yml` に書き出され、
+1. 画面右上の **保存** で試験を保存します。デザインは `spec/outputs/<帳票ID>.yml` に書き出され、
    帳票プログラム `programs/tfl/<帳票ID>.R` の図の部分がデザインから作り直されます
    （図の部分には「デザインをプロットデザイナーで編集し、このコードは直接編集しない」旨のコメントが入ります）。
 2. **実行** タブの **正式実行を開始**（「ARD、続いて帳票」）を押すと、毎回 ARD から全部作り直し、`output/tfl/<帳票ID>.rtf` ができます。
@@ -613,12 +619,12 @@ R では次のとおりです。
 ```{r, eval = FALSE}
 library(tflplanner)
 st <- open_study("SAMPLE-01")
-st$planner <- add_output(st$planner, "F-14-2-4", type = "figure")
-st$planner <- set_fig_design(st$planner, "F-14-2-4", km)
-save_study(st)                         # spec/figures/F-14-2-4.yml と programs/tfl/F-14-2-4.R
-pv <- preview_figure(st, "F-14-2-4")   # プレビューと同じ：PNG、チェック、アドバイス
+st$planner <- add_output(st$planner, "F-14-2-6", type = "figure")
+st$planner <- set_fig_design(st$planner, "F-14-2-6", km)
+save_study(st)                         # spec/outputs/F-14-2-6.yml と programs/tfl/F-14-2-6.R
+pv <- preview_figure(st, "F-14-2-6")   # プレビューと同じ：PNG、チェック、アドバイス
 pv$png
-run_study(st, "F-14-2-4")              # output/tfl/F-14-2-4.rtf
+run_study(st, "F-14-2-6")              # output/tfl/F-14-2-6.rtf
 ```
 
 ## 10. 困ったとき
