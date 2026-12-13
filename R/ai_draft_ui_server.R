@@ -1268,8 +1268,14 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       step1_gone$shells <- shiny::isolate(input$shell_files)$datapath
       step1_gen(shiny::isolate(step1_gen()) + 1L)
       session$sendCustomMessage("ai-clear-uploads", list(ids = c(ns("toc_file"), ns("shell_files"))))
-      shiny::updateTextInput(session, "toc_path", value = "")
-      shiny::updateTextAreaInput(session, "shell_paths", value = "")
+      # (an update only for a field that is not at its default: a study
+      # opened on a fresh screen sends nothing)
+      off <- function(id, default) {
+        v <- shiny::isolate(input[[id]])
+        !is.null(v) && !identical(as.character(v), as.character(default))
+      }
+      if (off("toc_path", "")) shiny::updateTextInput(session, "toc_path", value = "")
+      if (off("shell_paths", "")) shiny::updateTextAreaInput(session, "shell_paths", value = "")
       # (the ADaM folder: the study's own follows the study, above; one
       # typed or chosen for the other study goes to this study's)
       now <- trimws(shiny::isolate(input$adam_dir) %||% "")
@@ -1277,13 +1283,20 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         adam_auto <<- .ai_adam_auto(if (!is.null(p)) shiny::isolate(rv$study), new_id = "", root = studies_root())
         shiny::updateTextInput(session, "adam_dir", value = adam_auto)
       }
-      shiny::updateTextInput(session, "adam_spec", value = "")
-      shiny::updateSelectInput(session, "language", selected = if (identical(lang, "ja")) "Japanese" else "English")
-      shiny::updateCheckboxInput(session, "templates", value = TRUE)
-      shiny::updateCheckboxGroupInput(session, "agent_reads", selected = character())
-      shiny::updateNumericInput(session, "agent_max_reads", value = 3L)
-      shiny::updateSelectInput(session, "toc_sheet", choices = stats::setNames("", t("guess")), selected = "")
-      shiny::updateSelectizeInput(session, "sheets", choices = character(), selected = character())
+      if (off("adam_spec", "")) shiny::updateTextInput(session, "adam_spec", value = "")
+      lang_now <- if (identical(lang, "ja")) "Japanese" else "English"
+      if (off("language", lang_now)) shiny::updateSelectInput(session, "language", selected = lang_now)
+      if (off("templates", TRUE)) shiny::updateCheckboxInput(session, "templates", value = TRUE)
+      if (off("agent_reads", character())) {
+        shiny::updateCheckboxGroupInput(session, "agent_reads", selected = character())
+      }
+      if (off("agent_max_reads", 3L)) shiny::updateNumericInput(session, "agent_max_reads", value = 3L)
+      if (off("toc_sheet", "")) {
+        shiny::updateSelectInput(session, "toc_sheet", choices = stats::setNames("", t("guess")), selected = "")
+      }
+      if (off("sheets", character())) {
+        shiny::updateSelectizeInput(session, "sheets", choices = character(), selected = character())
+      }
       toc_from("upload")
       invisible(TRUE)
     }

@@ -1449,7 +1449,7 @@ test_that("step 1: a study change empties it (the read, an upload), a cleared pa
                       `ai-language` = "English", `ai-max_levels` = 15)
     session$setInputs(`ai-read` = 1)
     expect_false(is.null(ai$prepared()))
-    session$setInputs(`ai-shell_paths` = ai_toc)
+    session$setInputs(`ai-shell_paths` = ai_toc, `ai-adam_spec` = "A/spec.xlsx")
     expect_match(output$`ai-shells_check`$html, "Shells read from:", fixed = TRUE)
     # a path field cleared in the page is empty on the server: nothing read from it
     session$setInputs(`ai-shell_paths` = "")
