@@ -89,8 +89,9 @@ tfl_ai_check <- function(answer, context = NULL, adam = NULL) {
   # better: its row joins theirs
   ra <- .ai_problems()
   if (length(answer$draft_files)) {
-    ra <- .ai_r_allow_problems(.ai_r_allow_rows(answer$draft_files, context$study_dir))
-    if (any(!.ai_r_allow_unknown(ra$problem))) {
+    rows <- .ai_r_allow_rows(answer$draft_files, context$study_dir)
+    ra <- .ai_r_allow_problems(rows)
+    if (any(!.ai_r_allow_unknown(rows))) {
       p <- rbind(p, ra)
       rownames(p) <- NULL
       return(p[!duplicated(p), , drop = FALSE])

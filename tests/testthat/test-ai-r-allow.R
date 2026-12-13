@@ -7,7 +7,7 @@ skip_if_not(.ai_r_allow_ok(), "tflspec without tfl_check_r_allowlist() (tflspec#
 
 # The example study with the demographics request's draft, its AGE analysis
 # given a condition that reads the environment
-ra_study <- function(root) {
+ra_study <- function(root, where = 'nchar(Sys.getenv(\"HOME\")) > 0') {
   ad <- file.path(root, "adam")
   dir.create(ad, recursive = TRUE)
   for (x in c("adsl", "adae", "adrs", "adlb", "adtte")) {
@@ -22,7 +22,7 @@ ra_study <- function(root) {
   f <- file.path(d, "ai", "spec", "outputs", "T-14-1-1.yml")
   y <- paste(readLines(f, encoding = "UTF-8"), collapse = "\n")
   y2 <- sub("    - id: AGE\n      method: continuous\n",
-            "    - id: AGE\n      method: continuous\n      where: !r 'nchar(Sys.getenv(\"HOME\")) > 0'\n",
+            sprintf("    - id: AGE\n      method: continuous\n      where: !r '%s'\n", where),
             y, fixed = TRUE)
   stopifnot(!identical(y, y2))
   writeLines(y2, f, useBytes = TRUE)
@@ -82,4 +82,41 @@ test_that("6-2-6-1: ai/AGENTS.md and the prompt list the allowed functions; AGEN
   p <- tfl_ai_prompt("table")
   expect_match(p$system, "## R functions a draft may use", fixed = TRUE)
   expect_match(p$system, "`dplyr::case_when`", fixed = TRUE)
+})
+
+test_that("6-4-3-1: step 3's check does not build a draft the allowlist refuses; its error comes first", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  withr::local_options(tflplanner.home = withr::local_tempdir())
+  # (MARKER_EVALUATED does not exist: an error naming it would mean the R ran)
+  d <- ra_study(withr::local_tempdir(), where = "format(MARKER_EVALUATED) > 0")
+  co <- suppressMessages(.ai_collect(d, build = TRUE))
+  pb <- co$checks$problems
+  expect_false(any(grepl("MARKER_EVALUATED", pb$message, fixed = TRUE)))
+  mine <- pb[pb$output_id == "T-14-1-1", , drop = FALSE]
+  expect_false(any(mine$part == "build"))
+  expect_identical(mine$level[1L], "error")
+  expect_match(mine$message[1L], "`format()`", fixed = TRUE)
+  expect_identical(co$checks$reports$level[co$checks$reports$output_id == "T-14-1-1"], "ERROR")
+})
+
+test_that("6-4-1-4: the kit's example drafts and the stored answers' drafts pass the check", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  withr::local_options(tflplanner.home = withr::local_tempdir())
+  r <- .ai_r_allow_rows(system.file("ai", "example", "drafts", package = "tflplanner"))
+  expect_identical(nrow(r), 0L, info = paste(r$item, r$message, collapse = "\n"))
+  d <- outs_study(withr::local_tempdir())
+  r <- .ai_r_allow_rows(file.path(d, "ai", "spec", "outputs"), d)
+  expect_identical(nrow(r), 0L, info = paste(r$item, r$message, collapse = "\n"))
+})
+
+test_that("a tflspec without the check: one warning a session, no rows", {
+  local_mocked_bindings(.ai_r_allow_ok = function() FALSE)
+  old <- .ai_r_allow_store$warned
+  withr::defer(.ai_r_allow_store$warned <- old)
+  .ai_r_allow_store$warned <- NULL
+  expect_warning(r <- .ai_r_allow_rows("x.yml"), "no tfl_check_r_allowlist()", fixed = TRUE)
+  expect_identical(nrow(r), 0L)
+  expect_no_warning(.ai_r_allow_rows("x.yml"))
 })

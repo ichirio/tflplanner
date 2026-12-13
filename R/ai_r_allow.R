@@ -13,11 +13,23 @@
 #  the adopted reports and the templates are not checked.
 #
 #  The check is tflspec's (tflspec#1258); with a tflspec that has it not,
-#  nothing is checked and no list is written.
+#  nothing is checked and no list is written, and a warning says so once a
+#  session.  (Until tflspec's check is merged; then the fallback goes.)
 # ============================================================================
 
 # whether tflspec has the check
 .ai_r_allow_ok <- function() "tfl_check_r_allowlist" %in% getNamespaceExports("tflspec")
+
+.ai_r_allow_store <- new.env(parent = emptyenv())
+
+# The warning, once a session, that the installed tflspec cannot check the
+# drafts' R
+.ai_r_allow_warn <- function() {
+  if (isTRUE(.ai_r_allow_store$warned)) return(invisible())
+  .ai_r_allow_store$warned <- TRUE
+  warning(paste("The installed tflspec has no tfl_check_r_allowlist(): the R of the AI-written drafts",
+                "is not checked against the functions a draft may use. Update tflspec."), call. = FALSE)
+}
 
 # The check's error rows of drafts (report files, or reports): tflspec's
 # rows (output_id, part, item, level, message); none without the check.
@@ -25,7 +37,11 @@
 .ai_r_allow_rows <- function(drafts, study_dir = NULL) {
   none <- data.frame(output_id = character(), part = character(), item = character(),
                      level = character(), message = character(), stringsAsFactors = FALSE)
-  if (!.ai_r_allow_ok() || !length(drafts)) return(none)
+  if (!.ai_r_allow_ok()) {
+    .ai_r_allow_warn()
+    return(none)
+  }
+  if (!length(drafts)) return(none)
   chk <- getExportedValue("tflspec", "tfl_check_r_allowlist")
   r <- chk(drafts, study = study_dir)
   r[r$level == "error", , drop = FALSE]
@@ -38,12 +54,13 @@
   .ai_problems(sprintf("%s R %s", rows$output_id, rows$item), rows$message, "error")
 }
 
-# Is a problem a field naming, by a plain name, a function that neither the
+# Is a row of the check a field naming a function that neither the
 # dictionary, the series nor the table knows (a card misspelt): nothing a
-# check could run, said by the schema's checks as well
-.ai_r_allow_unknown <- function(problem) {
-  grepl(paste0("^`[A-Za-z.][A-Za-z0-9._]*(::[A-Za-z.][A-Za-z0-9._]*)?\\(\\)` is not a function an ",
-               "AI-written draft may call: it is not in the function dictionary"), problem)
+# check could run, said by the schema's checks as well (tflspec's `kind`
+# "unknown")
+.ai_r_allow_unknown <- function(rows) {
+  if (!"kind" %in% names(rows)) return(rep(FALSE, nrow(rows)))
+  rows$kind %in% "unknown"
 }
 
 # Is a problem's `where` one of this check's
