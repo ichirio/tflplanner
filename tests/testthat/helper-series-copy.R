@@ -80,16 +80,38 @@ copy_series_templates <- function(study_dir, templates = NULL, dir = NULL, serie
   invisible(ids)
 }
 
-# A copy of tflspec_v1 that writes its own page and cards: the committed
-# fixture fixtures/ai-init (what tfl_ai_study_init() wrote in
-# spec/defaults.yml before plan 23 P4: its standard_table_style's cards
-# normalize_ard, cells, stub, blanks; a one-line header), the package's
-# other templates beside it.  A study tfl_ai_study_init() makes now takes
-# the series' page as copied (canon 582c662); the golden files keep this one
+# A folder of series (<dir>/tflspec_v1/...) for copy_series_templates(dir =):
+# the INSTALLED tflspec's tflspec_v1 as it is now (so the part files and the
+# templates never drift from tflspec), with the few templates of the committed
+# overlay fixtures/ai-init laid over it.  The overlay is what tfl_ai_study_init()
+# wrote before plan 23 P4: a standard_table_style whose cards are normalize_ard,
+# cells, stub, blanks with a one-line header, and the pages (standard_*,
+# small_*) with their one-line header and footer; the golden files keep it.
+# Removed when `env` ends.
+ai_init_series_dir <- function(env = parent.frame()) {
+  root <- withr::local_tempdir(.local_envir = env)
+  to <- file.path(root, "tflspec_v1")
+  stopifnot(file.copy(system.file("series", "tflspec_v1", package = "tflspec", mustWork = TRUE),
+                      root, recursive = TRUE))
+  over <- list.files(testthat::test_path("fixtures", "ai-init", "series", "tflspec_v1", "templates"),
+                     full.names = TRUE)
+  stopifnot(length(over) > 0L, all(file.copy(over, file.path(to, "templates"), overwrite = TRUE)))
+  root
+}
+
+# A copy of tflspec_v1 that writes its own page and cards (ai_init_series_dir()),
+# the package's other templates beside it.  A study tfl_ai_study_init() makes
+# now takes the series' page as copied (canon 582c662)
 copy_init_series <- function(study_dir) {
-  copy_series_templates(study_dir, series = "tflspec_v1",
-                        dir = testthat::test_path("fixtures", "ai-init", "series"))
-  copy_series_templates(study_dir, series = "tflspec_v1")
+  copy_series_templates(study_dir, series = "tflspec_v1", dir = ai_init_series_dir())
+}
+
+# The same series as the study's own copy, whole (spec/series/tflspec_v1)
+place_init_series <- function(study_dir) {
+  to <- file.path(study_dir, "spec", "series")
+  dir.create(to, recursive = TRUE, showWarnings = FALSE)
+  stopifnot(file.copy(file.path(ai_init_series_dir(), "tflspec_v1"), to, recursive = TRUE))
+  invisible(to)
 }
 
 # A temporary folder (removed when `env` ends) that holds the study's copy of
