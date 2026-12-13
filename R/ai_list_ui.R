@@ -294,9 +294,24 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
                                   class = "btn-primary")),
       size = "xl", easyClose = TRUE))
   })
+  # One adopt at a time: the button off and a progress bar while it runs
+  # (the messages go out as they are sent, before the run ends), on again
+  # when it ends, on an error too
+  adopting <- FALSE
   do_adopt <- function(fresh, over) {
     shiny::removeModal()
+    if (adopting) return()
     if (unsaved()) return()
+    adopting <<- TRUE
+    session$sendCustomMessage("ai-disable", list(id = ns("adopt"), on = TRUE))
+    on.exit({
+      adopting <<- FALSE
+      session$sendCustomMessage("ai-disable", list(id = ns("adopt"), on = FALSE))
+    }, add = TRUE)
+    shiny::withProgress(message = t("Adopt (copy) into the study"),
+                        .do_adopt_run(fresh, over))
+  }
+  .do_adopt_run <- function(fresh, over) {
     p <- path()
     # (each call NULL when it failed: guarded() said why)
     r_fresh <- if (length(fresh)) guarded(tfl_ai_adopt(p, outputs = fresh, overwrite = FALSE))
