@@ -1430,3 +1430,47 @@ test_that("review depth: the built-in standards give the old defaults, a new stu
   y <- yaml::read_yaml(file.path(st$path, "study.yml"))
   expect_identical(y$ai$review, list(figure = 3L, table = 2L, listing = 1L))
 })
+
+# -- step 1 and a study change ----------------------------------------------
+
+test_that("step 1: a study change empties it (the read, an upload), a cleared path field is cleared on the server", {
+  local_home()
+  ai_study()
+  new_study("NEW-AI")
+  old <- options(tflplanner.ai_drafts = TRUE)
+  on.exit(options(old), add = TRUE)
+  sent <- ai_catch_updates()
+  shiny::testServer(server_for("XYZ-1"), {
+    rv <- session$userData$rv
+    ai <- session$userData$ai
+    # the first study's step 1: the workbook and the shells given, read
+    session$setInputs(`ai-study_mode` = "new", `ai-new_id` = "NEW-9", `ai-new_title` = "Nine",
+                      `ai-new_series` = test_series, `ai-toc_path` = ai_toc, `ai-adam_dir` = ai_adam,
+                      `ai-language` = "English", `ai-max_levels` = 15)
+    session$setInputs(`ai-read` = 1)
+    expect_false(is.null(ai$prepared()))
+    session$setInputs(`ai-shell_paths` = ai_toc)
+    expect_match(output$`ai-shells_check`$html, "Shells read from:", fixed = TRUE)
+    # a path field cleared in the page is empty on the server: nothing read from it
+    session$setInputs(`ai-shell_paths` = "")
+    expect_null(output$`ai-shells_check`)
+    # an upload from A ...
+    up <- data.frame(name = "shells.xlsx", size = 1L, type = "x", datapath = ai_toc)
+    session$setInputs(`ai-shell_files` = up)
+    expect_match(output$`ai-shells_check`$html, "Shells read from: shells.xlsx", fixed = TRUE)
+    # ... the study changed to B: the read is gone and the upload is A's, not read
+    rv$study <- open_study("NEW-AI")
+    session$flushReact()
+    expect_null(ai$prepared())
+    expect_null(output$`ai-shells_check`)
+    # (the fields emptied: B has no step 1 settings of its own)
+    expect_identical(sent$toc_path$value, "")
+    expect_identical(sent$adam_spec$value, "")
+    # another upload is read
+    b <- file.path(tempdir(), "b.xlsx")
+    file.copy(ai_toc, b, overwrite = TRUE)
+    session$setInputs(`ai-shell_files` = data.frame(name = "b.xlsx", size = 1L, type = "x",
+                                                    datapath = b))
+    expect_match(output$`ai-shells_check`$html, "b.xlsx", fixed = TRUE)
+  })
+})

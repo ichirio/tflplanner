@@ -475,8 +475,16 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     shiny::observeEvent(input$toc_path, {
       if (nzchar(trimws(input$toc_path %||% ""))) toc_from("path")
     })
+    # (an upload from before a study change is the other study's: ignored
+    # -- its temp path, kept in step1_gone -- until another is given)
+    step1_gone <- new.env()
+    step1_gen <- shiny::reactiveVal(0L)
+    fresh_upload <- function(f, key) {
+      step1_gen()
+      if (is.null(f) || !nrow(f) || identical(f$datapath, step1_gone[[key]])) NULL else f
+    }
     toc_src <- function() {
-      f <- input$toc_file
+      f <- fresh_upload(input$toc_file, "toc")
       p <- gsub('^"|"$', "", trimws(input$toc_path %||% ""))
       up <- if (!is.null(f) && nrow(f)) list(path = f$datapath[1L], name = f$name[1L], upload = TRUE)
       typed <- if (nzchar(p)) list(path = p, name = basename(p), upload = FALSE)
@@ -484,7 +492,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     }
     # the shell workbooks: those uploaded and those whose paths are typed
     shells_src <- function() {
-      f <- input$shell_files
+      f <- fresh_upload(input$shell_files, "shells")
       up <- if (!is.null(f) && nrow(f)) lapply(seq_len(nrow(f)), function(i)
         list(path = f$datapath[i], name = f$name[i], upload = TRUE))
       lines <- trimws(strsplit(input$shell_paths %||% "", "\n", fixed = TRUE)[[1L]])
@@ -1220,6 +1228,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         shiny::updateTextInput(session, "new_title", value = x$title %||% "")
       }
       keep_refs <<- x$path
+      kept_for <<- x$path
       shiny::updateTextInput(session, "toc_path", value = x$toc %||% "")
       shiny::updateTextAreaInput(session, "shell_paths",
                                  value = paste(x$shells %||% character(), collapse = "\n"))
@@ -1244,7 +1253,48 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     # those of sheets that are gone are listed (step1_note).
     step1_from <- shiny::reactiveVal(NULL)
     step1_error <- shiny::reactiveVal(NULL)
+    # Step 1 back to empty (and the defaults): every input, the read and
+    # what hangs on it -- another study's step 1 never shows the last one's
+    reset_step1 <- function(p) {
+      prepared(NULL)
+      prep_for(NULL)
+      prep_error(NULL)
+      used_levels(NULL)
+      read_with(NULL)
+      read_size(NULL)
+      refs(character())
+      roles_set(NULL)
+      step1_gone$toc <- shiny::isolate(input$toc_file)$datapath
+      step1_gone$shells <- shiny::isolate(input$shell_files)$datapath
+      step1_gen(shiny::isolate(step1_gen()) + 1L)
+      session$sendCustomMessage("ai-clear-uploads", list(ids = c(ns("toc_file"), ns("shell_files"))))
+      shiny::updateTextInput(session, "toc_path", value = "")
+      shiny::updateTextAreaInput(session, "shell_paths", value = "")
+      # (the ADaM folder: the study's own follows the study, above; one
+      # typed or chosen for the other study goes to this study's)
+      now <- trimws(shiny::isolate(input$adam_dir) %||% "")
+      if (nzchar(now) && !identical(now, adam_auto)) {
+        adam_auto <<- .ai_adam_auto(if (!is.null(p)) shiny::isolate(rv$study), new_id = "", root = studies_root())
+        shiny::updateTextInput(session, "adam_dir", value = adam_auto)
+      }
+      shiny::updateTextInput(session, "adam_spec", value = "")
+      shiny::updateSelectInput(session, "language", selected = if (identical(lang, "ja")) "Japanese" else "English")
+      shiny::updateCheckboxInput(session, "templates", value = TRUE)
+      shiny::updateCheckboxGroupInput(session, "agent_reads", selected = character())
+      shiny::updateNumericInput(session, "agent_max_reads", value = 3L)
+      shiny::updateSelectInput(session, "toc_sheet", choices = stats::setNames("", t("guess")), selected = "")
+      shiny::updateSelectizeInput(session, "sheets", choices = character(), selected = character())
+      toc_from("upload")
+      invisible(TRUE)
+    }
+    # (not for the study the requests were just written for, or just made
+    # with step 1 filled from outside: its fields are those)
+    kept_for <- NULL
     restore_step1 <- function(p) {
+      np <- function(x) if (is.null(x)) "" else normalizePath(x, "/", mustWork = FALSE)
+      same <- identical(np(kept_for), np(p)) || identical(np(shiny::isolate(prep_for())), np(p))
+      if (is.null(p) || !same) reset_step1(p)
+      kept_for <<- NULL
       pr <- if (!is.null(p)) .ai_step1_prepared(p)
       from <- "ai/prepare.yml"
       x <- pr$x
