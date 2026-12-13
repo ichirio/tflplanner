@@ -2,7 +2,7 @@
 # argument's value comes from; the card shows one badge per field.
 
 # A study folder (study.yml `lines`) with its copy of the test series, the
-# study's default cards (`content`, YAML lines) that copy's standard_table
+# study's default cards (`content`, YAML lines) that copy's standard_table_style
 # `content:` -- a study's default cards are its copy of its series, each
 # with an `id:` (tflspec#1078; spec/defaults.yml takes no `content:`)
 .badge_dir <- function(lines, content) {
@@ -10,7 +10,7 @@
   dir.create(file.path(d, "spec"), recursive = TRUE)
   writeLines(lines, file.path(d, "study.yml"))
   invisible(tfl_copy_templates(d, series = test_series))
-  f <- file.path(d, "spec", "series", test_series, "templates", "standard_table.yml")
+  f <- file.path(d, "spec", "series", test_series, "templates", "standard_table_style.yml")
   y <- readLines(f, encoding = "UTF-8")
   at <- grep("^content:", y)
   nxt <- grep("^[A-Za-z_]+:", y)

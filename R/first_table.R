@@ -808,7 +808,8 @@ first_listing <- function(x, output_id, path, data, columns, group = NULL,
     x <- add_output(x, id, description = description, type = "listing")
   }
   start <- intersect(c("ASTDT", "ASTDTM", "ADT", "ADTM"), names(data))[1L]
-  sort <- unique(stats::na.omit(c(group, intersect("USUBJID", names(data)), start)))
+  key <- .adata_subject_key(x)
+  sort <- unique(stats::na.omit(c(group, intersect(key, names(data)), start)))
   cols <- unique(c(group, columns))
   x <- set_lf_rows(x, "listings", id, data.frame(
     type = .std_setting("listing_type", "multiline"), dataset = cd$dataset,
@@ -823,7 +824,7 @@ first_listing <- function(x, output_id, path, data, columns, group = NULL,
     vars = cols, label = lab,
     width = vapply(seq_along(cols), function(i)
       as.character(.guess_width(data[[cols[i]]], lab[i])), ""),
-    collapse_repeats = ifelse(cols %in% c(group, "USUBJID"), "TRUE", NA),
+    collapse_repeats = ifelse(cols %in% c(group, key), "TRUE", NA),
     stringsAsFactors = FALSE))
 }
 

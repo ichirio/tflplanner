@@ -318,7 +318,7 @@ test_that("a study folder registered again keeps its designed figures", {
   s2 <- register_study(s$path)
   expect_identical(fig_design(s2$planner, "F-1")$template, "km_simple")
   # saved again: the design stays in its report's file.  Read back from it,
-  # the report names its kind's style (tflspec_v1/standard_figure) and the
+  # the report names its kind's styles (standard_letter, standard_figure_style); the
   # layers carry the drawing, so the preset's name is not kept until
   # tflspec#1074 saves `template: {name: tflspec_v1/km_simple, ...}`; the
   # drawing itself does not change
@@ -591,7 +591,7 @@ test_that("the study's fields written into study.yml keep its tags, comments and
 test_that("the review depth written into study.yml's ai: review keeps the rest of the file", {
   d <- tags_study_dir()
   f <- file.path(d, "study.yml")
-  .ai_review_write(d, list(figure = "3", table = "none", listing = "1"))
+  .aitab_review_write(d, list(figure = "3", table = "none", listing = "1"))
   out <- readLines(f)
   expect_identical(tags_outside(out, "ai"), tags_outside(tags_study_yml, "ai"))
   expect_true(all(c("  language: Japanese", "  # the depth, by kind") %in% out))

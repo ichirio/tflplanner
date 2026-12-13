@@ -20,7 +20,7 @@ test_that("a study's preview has its series' stub: a preset header naming row_la
   skip_on_cran()
   local_home()
   # the report's own header, a preset that names the stub's column
-  # (row_label); no stub of its own: the series' standard_table has it
+  # (row_label); no stub of its own: the series' standard_table_style has it
   p <- add_preset(pv_table_planner(), "T-DM", "Arm / (N=n)")
   expect_true("row_label" %in% sheet_rows(p, "col_header", "T-DM")$cols)
   expect_identical(nrow(sheet_rows(p, "layout", "T-DM")), 0L)
@@ -36,7 +36,7 @@ test_that("a study's preview has its series' stub: a preset header naming row_la
   # the preset's lines
   expect_true("Characteristic" %in% unlist(pages[[1]]$col_header))
   # the series' cells: a count and its percent, {n} ({p:.1f%}), aligned
-  # (standard_table's align_count_pct pads the count and the percent to
+  # (standard_table_style's align_count_pct pads the count and the percent to
   # their widths with no-break spaces: " 53 (61.6)", "  8  (9.3)")
   cells <- unlist(lapply(pages[[1]]$data[-1L], as.character))
   expect_true(any(grepl("^[ \u00a0]*[0-9]+[ \u00a0]+[(][0-9]+[.][0-9][)]$", cells)))
@@ -56,11 +56,11 @@ test_that(".header_asks_n() reads the column header of the study's copy of its s
   local_home()
   s <- suppressMessages(new_study("PV2", planner = pv_table_planner("T1")))
   expect_identical(nrow(sheet_rows(s$planner, "col_header", "T1")), 0L)
-  # the test series' standard_table shows "(N={n})" under each arm (its
+  # the test series' standard_table_style shows "(N={n})" under each arm (its
   # built-in look since tflspec#1117): the report asks N
   expect_true(.header_asks_n(s$planner, "T1"))
   # the study's copy says its header without {n}: the report takes it
-  f <- file.path(.series_copy_root(s$path), test_series, "templates", "standard_table.yml")
+  f <- file.path(.series_copy_root(s$path), test_series, "templates", "standard_table_style.yml")
   x <- readLines(f, encoding = "UTF-8")
   expect_true(any(grepl("(N={n})", x, fixed = TRUE)))
   writeLines(gsub("(N={n})", "Total", x, fixed = TRUE), f, useBytes = TRUE)

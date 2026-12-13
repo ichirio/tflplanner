@@ -66,7 +66,7 @@ test_that("the builder's header form writes the report's col_header", {
   # the company defaults; the row-header column the preview's header needs
   # (row_label) the report's own stub: the preview is made from the
   # report's rows, and the study's look -- its copy of its series, whose
-  # standard_table has the stub -- is no study row since tflspec#1078
+  # standard_table_style has the stub -- is no study row since tflspec#1078
   p <- add_standard_defaults(add_output(new_planner(), "T-DM", type = "table"), "H1")
   p <- set_sheet_rows(p, "layout", "T-DM", data.frame(stub_name = "row_label", stub_before = "TRUE"))
   s <- new_study("H1", planner = p)
@@ -107,7 +107,7 @@ test_that("the builder's header form writes the report's col_header", {
       own <- sheet_rows(rv$p, "col_header", "T-DM")
       if (nrow(own)) own else inherited_rows(rv$p, "col_header", "T-DM")
     }
-    # (the report's own header is already this preset's lines: standard_table's
+    # (the report's own header is already this preset's lines: standard_table_style's
     # "Characteristic / (N={n})" since tflspec#1117, canon 12-06 the old
     # look; so no rows of its own are written, and the form shows the lines)
     expect_identical(nrow(eff()), 0L)
@@ -330,7 +330,7 @@ test_that("a preset's lines in short, for the list it is chosen from", {
 })
 
 test_that("a preset with the report's own header lines writes no change", {
-  # (standard_table's header since tflspec#1117 is the "Arm / (N=n)" lines)
+  # (standard_table_style's header since tflspec#1117 is the "Arm / (N=n)" lines)
   hp <- header_presets()
   rows <- hp[["Arm / (N=n)"]]
   rows$output_id <- NULL

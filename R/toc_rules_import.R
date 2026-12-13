@@ -178,7 +178,7 @@ toc_import_read <- function(sources, rules = toc_rules(), profile = NULL,
   labs <- .toc_labels(rows)
   # each row's cells as given (a heading row's text is in any column)
   given <- lapply(seq_len(nrow(rows)), function(i) {
-    v <- c(unlist(rows[i, intersect(c(.toc_items, .toc_extra_items), names(rows))]),
+    v <- c(unlist(rows[i, intersect(c(tflspec::.toc_fields, .toc_extra_items), names(rows))]),
            rows$titles[[i]], rows$footnotes[[i]])
     unique(v[!is.na(v)])
   })

@@ -61,7 +61,7 @@ test_that("every tflspec_v1 template's arguments, help tips and label have their
   has_ja <- s$en[!is.na(s$ja) & nzchar(s$ja)]
   for (t in paste0("tflspec_v1/", sub("[.]yml$", "", list.files(dir, "[.]yml$")))) {
     d <- tryCatch(tflspec::tfl_arg_defs(template = t), error = function(e) NULL)
-    # (a style definition, standard_table ...: no arguments, no card)
+    # (a style definition, standard_table_style ...: no arguments, no card)
     if (!is.data.frame(d) || !nrow(d)) next
     doc <- if (is.null(d$description)) rep("", nrow(d)) else d$description
     short <- ifelse(doc %in% names(.tpl_doc_labels), .tpl_doc_labels[doc], .tpl_arg_labels[d$name])

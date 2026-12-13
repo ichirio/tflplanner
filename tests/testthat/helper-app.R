@@ -1,9 +1,23 @@
 # Shared by the app's tests: a home of its own, two studies, a server
 # started on one of them.
 
+# The series folder tflspec is told (.series_dir_option(): the screens,
+# the copy and the programs set it for the home, by design) put back when
+# the calling test ends, so no later test reads a removed home -- as
+# test-series-screen.R does for its file
+local_series_opt <- function(env = parent.frame()) {
+  was <- list(dir = getOption("tflspec.series_dir"), set = .series_opt$set)
+  do.call(on.exit, list(substitute({
+    options(tflspec.series_dir = was$dir)
+    .series_opt$set <- was$set
+  }), add = TRUE), envir = env)
+  invisible(was)
+}
+
 local_home <- function(env = parent.frame()) {
   home <- withr_tempdir(env)
   local_code_context(env)
+  local_series_opt(env)
   old <- options(tflplanner.home = home)
   do.call(on.exit, list(substitute(options(old)), add = TRUE), envir = env)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "ws")))

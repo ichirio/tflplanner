@@ -87,6 +87,9 @@ report_info <- function(x, output_id) {
       steps <- d$data %||% list()
       read <- unlist(lapply(steps, function(s)
         if (isTRUE(s$step %in% c("read", "join"))) s$dataset))
+      # (a series template's figure reads its analysis data: its datasets)
+      ad <- .adata_rows(x, output_id)
+      read <- c(read, unlist(lapply(ad$data_id, .adata_datasets, ad = ad, po = x$ard$populations)))
       if (length(read)) read else report_datasets(x, output_id)
     },
     character())
@@ -473,18 +476,19 @@ program_code <- function(x, output_id, date = Sys.Date()) {
          isTRUE(getOption("tflspec.study_setup")))
 }
 
-# The folders the template series are looked for in before tflspec's own:
-# a folder set by option, then the tflplanner home's, wherever it is
+# The folders the template series are looked for in before the company
+# packages' and tflspec's own: a folder set by option, then the tflplanner
+# home's (tflspec reads no home: tflplanner gives it)
 .program_series_dirs <- function() {
-  .series_dir_option()
   unique(c(getOption("tflspec.series_dir"), .home_series_dir()))
 }
 
-# The company's inputs a report or ARD program reads
+# The company's inputs a report or ARD program reads: the open study's copy
+# of its series' part files (.study_part(); canon 12-09)
 .report_standards <- function() {
-  s <- company_standards()
-  list(code_templates = s$code_templates, ard_statistics = .std_ard_statistics(),
-       ard_methods = .std_ard_methods(), settings = s$settings)
+  list(code_templates = .study_part("code_templates"),
+       ard_statistics = .std_ard_statistics(), ard_methods = .std_ard_methods(),
+       settings = .study_part("settings"))
 }
 
 # The values a report's program is made from (tflspec::tfl_report_program()'s

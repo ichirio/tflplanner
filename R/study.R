@@ -51,7 +51,9 @@ study_layout <- function() {
   tflspec::tfl_study_layout()
 }
 
-.study_file <- "study.yml"
+# The study SPEC's file name (study.yml): tflspec's table of the study's
+# files (tflspec::.study_files())
+.study_file <- function() tflspec::.study_file("study")
 .table_file <- "table_spec.xlsx"
 .report_file <- "report_spec.xlsx"
 
@@ -178,7 +180,7 @@ study_layout <- function() {
   meta$updated <- format(Sys.time(), "%Y-%m-%d %H:%M:%S")
   meta$tflplanner <- as.character(utils::packageVersion("tflplanner"))
   meta <- lapply(meta, function(v) if (length(v) == 1L && is.na(v)) "" else v)
-  f <- file.path(path, .study_file)
+  f <- file.path(path, .study_file())
   # study.yml holds the YAML spec's study part too (its settings, keys,
   # setup code as !r, tagged values, comments): the fields' lines set, every
   # other line as it is
@@ -189,7 +191,7 @@ study_layout <- function() {
 }
 
 .read_meta <- function(path) {
-  f <- file.path(path, .study_file)
+  f <- file.path(path, .study_file())
   if (!file.exists(f)) stop("Not a study folder (no study.yml): ", path,
                             call. = FALSE)
   .meta_fields(yaml::read_yaml(f))
@@ -310,13 +312,13 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   # (the series the study is made with: the bridges before the folder is
   # written copy it, .planner_series())
   p$series <- series
-  # a study made from the company standards takes their code lists too
-  # (defaults.yml `codelists:`); one made from a planner has that one's
+  # a study made from the company standards takes their tokens; its code
+  # lists are its copy of the series' (series.yml `codelists:`, which
+  # tflspec reads under the study's own): none written into defaults.yml
+  # (10-1-7, tflspec 5-3-12).  One made from a planner has that one's
   if (is.null(planner)) {
     p <- .std_tokens_into_spec(p, c(.meta_fields(meta)[.study_fields()],
                                     created = meta$created), std = std)
-    p <- .std_codelists_into_spec(p, c(.meta_fields(meta)[.study_fields()],
-                                       created = meta$created), std = std)
   }
   .make_dir(path)
   for (d in study_layout()) {
@@ -331,9 +333,9 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   s <- save_study(s, home = home)
   # the company's review depth of the AI agent into study.yml (the study's
   # own from now on), and the state told of the file as it is now
-  if (file.exists(file.path(path, .study_file))) {
-    .ai_review_write(path, .ai_review_company(std))
-    rel <- .study_file
+  if (file.exists(file.path(path, .study_file()))) {
+    .aitab_review_write(path, .ai_review_company(std))
+    rel <- .study_file()
     if (!is.null(s$planner$spec$text[[rel]])) {
       s$planner$spec$text[[rel]] <- readLines(file.path(path, rel), encoding = "UTF-8", warn = FALSE)
     }
@@ -399,7 +401,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   }
   root <- .series_copy_root(dir)
   s <- if (dir.exists(root)) basename(list.dirs(root, recursive = FALSE)) else character()
-  s <- s[file.exists(file.path(root, s, "series.yml"))]
+  s <- s[file.exists(tflspec::.series_spec_file(file.path(root, s)))]
   list(dir = if (length(s)) dir, series = s)
 }
 
@@ -445,7 +447,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
 #' @export
 open_study <- function(study, home = tflplanner_home()) {
   is_dir <- dir.exists(study) &&
-    file.exists(file.path(study, .study_file))
+    file.exists(file.path(study, .study_file()))
   id <- if (is_dir) .read_meta(study)$study_id else study
   st <- .read_state(id, home)
   if (is.null(st)) {

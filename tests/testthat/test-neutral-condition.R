@@ -5,7 +5,7 @@
 .nc_report <- function(where) {
   f <- tempfile(fileext = ".yml")
   writeLines(c("id: T-1", "kind: table", "label: x",
-               "template:", "  name: tflspec_v1/standard_table", "content:", "- plan_filter:",
+               "template:", "  name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]", "content:", "- plan_filter:",
                paste0("    ", where)), f)
   f
 }

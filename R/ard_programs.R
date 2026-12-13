@@ -269,9 +269,7 @@ update_study_ard <- function(study, output_id, timeout = 600) {
     out <- strsplit(study$ard_problem, "\r?\n")[[1L]]
     px <- list(status = 1L)
   } else {
-    px <- processx::run(file.path(R.home("bin"), "Rscript"), prog,
-                        wd = study$path, error_on_status = FALSE,
-                        timeout = timeout, stderr_to_stdout = TRUE)
+    px <- .run_rscript(NULL, study$path, timeout, file = prog)
     out <- strsplit(px$stdout, "\r?\n")[[1L]]
   }
   ok <- identical(px$status, 0L)

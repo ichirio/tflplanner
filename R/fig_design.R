@@ -210,46 +210,6 @@ set_fig_design <- function(x, output_id, design) {
   }))
 }
 
-# the designs as YAML files, written with the study
-# `own`: whether a file is the one tflplanner wrote (its fingerprint the
-# recorded one); only such a file goes when its figure has no design any
-# more -- one made or changed outside tflplanner is kept (#274)
-.save_fig_designs <- function(p, root, own = function(f) FALSE) {
-  out <- data.frame(file = character(), status = character(),
-                    stringsAsFactors = FALSE)
-  designs <- p$fig_designs %||% list()
-  dir <- file.path(root, study_layout()[["spec"]], .fig_design_dir)
-  have <- if (dir.exists(dir)) list.files(dir, "\\.yml$", full.names = TRUE)
-  if (!length(designs) && !length(have)) return(out)
-  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
-  for (id in names(designs)) {
-    f <- file.path(dir, paste0(id, ".yml"))
-    tmp <- tempfile(fileext = ".yml")
-    tflspec::tfl_write_fig_design(fig_design(p, id), tmp)
-    new <- readLines(tmp, encoding = "UTF-8")
-    old <- if (file.exists(f)) readLines(f, encoding = "UTF-8")
-    if (identical(old, new)) {
-      out[nrow(out) + 1L, ] <- list(f, "unchanged")
-    } else {
-      file.copy(tmp, f, overwrite = TRUE)
-      out[nrow(out) + 1L, ] <- list(f, "written")
-    }
-    unlink(tmp)
-  }
-  # a figure no longer designed (or gone): its file goes too, when it is
-  # the one tflplanner wrote
-  gone <- setdiff(have, file.path(dir, paste0(names(designs), ".yml")))
-  for (f in gone) {
-    if (own(f)) {
-      unlink(f)
-      out[nrow(out) + 1L, ] <- list(f, "removed")
-    } else {
-      out[nrow(out) + 1L, ] <- list(f, "kept")
-    }
-  }
-  out
-}
-
 # the designs from the study's state (JSON), as fig_designs
 # R code in a design (tflspec::tfl_r(), YAML's `!r`) as JSON keeps it:
 # list(`!r` = "code") in the state, the code again when it is read
@@ -366,17 +326,18 @@ preview_figure <- function(study, output_id,
   k <- if (!is.na(pop) && !is.null(po)) match(pop, po$population_id) else NA_integer_
   if (is.na(k)) return(data)
   d0 <- po$dataset[k]
-  ds <- if (.is_blank(d0)) "ADSL" else toupper(d0)
+  ds <- if (.is_blank(d0)) tflspec::.subject_data() else toupper(d0)
   base <- data[[ds]] %||% .study_data(study, ds)[[ds]]
-  if (is.null(base) || !"USUBJID" %in% names(base)) return(data)
+  key <- .adata_subject_key(study$planner)
+  if (is.null(base) || !key %in% names(base)) return(data)
   w <- po$where[k]
   keep <- if (.is_blank(w)) rep(TRUE, nrow(base)) else
     tryCatch(eval(parse(text = w, keep.source = FALSE)[[1L]], base, baseenv()),
              error = function(e) NULL)
   if (!is.logical(keep) || length(keep) != nrow(base)) return(data)
-  ids <- unique(base$USUBJID[!is.na(keep) & keep])
+  ids <- unique(base[[key]][!is.na(keep) & keep])
   lapply(data, function(x) {
-    if (is.data.frame(x) && "USUBJID" %in% names(x)) x[x$USUBJID %in% ids, , drop = FALSE] else x
+    if (is.data.frame(x) && key %in% names(x)) x[x[[key]] %in% ids, , drop = FALSE] else x
   })
 }
 
@@ -420,7 +381,7 @@ preview_figure <- function(study, output_id,
   }
   ds <- .fig_design_datasets(design, output_id)
   # ADSL too: the advice counts the groups, which may be joined from it
-  data <- .study_data(study, union(ds, "ADSL"))
+  data <- .study_data(study, union(ds, tflspec::.subject_data()))
   # the report's analysis set's subjects, as its program keeps them
   data <- .report_subjects_data(study, output_id, data)
   # a join of ADSL gives only what the dataset has not: a dataset that holds
@@ -581,8 +542,7 @@ preview_figure <- function(study, output_id,
   own <- unlist(lapply(design$data, function(p) {
     k <- p$step %||% ""
     if (!is.null(p$name)) return(p$name)
-    if (k %in% names(.pd_named_steps)) return(.pd_named_steps[[k]])
-    if (identical(k, "ard_stats")) return("st")
+    if (k %in% names(.pd_named_steps())) return(.pd_named_steps()[[k]])
     NULL
   }))
   unique(c(tflspec::tfl_fig_data_name(design) %||% "df", own))

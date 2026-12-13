@@ -11,7 +11,7 @@
 .live_dir <- function(home = tflplanner_home()) file.path(home, "live_runs")
 
 .live_file <- function(study_id, home = tflplanner_home()) {
-  file.path(.live_dir(home), paste0(gsub("[^A-Za-z0-9._-]", "_", study_id), ".dcf"))
+  file.path(.live_dir(home), paste0(tflspec::.file_safe(study_id), ".dcf"))
 }
 
 # The process's create time, as a number (seconds), NA when it is gone

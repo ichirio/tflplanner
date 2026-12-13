@@ -85,7 +85,7 @@ test_that("the builder's choices land in the sheets", {
   expect_equal(c$template[c$variable %in% "categorical"],
                "{n:.0f}/{N:.0f} ({p:.0f%})")
   # (the "Arm / (N=n)" lines are the report's own header already --
-  # standard_table's "Characteristic / (N={n})" since tflspec#1117: no
+  # standard_table_style's "Characteristic / (N={n})" since tflspec#1117: no
   # rows of its own, as test-col-header-form)
   expect_equal(nrow(sheet_rows(q, "col_header", "DM")), 0)
   # and reads back as written

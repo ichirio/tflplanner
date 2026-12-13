@@ -9,6 +9,7 @@
 "Found in (source)","見つかった場所 (source)"
 "Folder (path)","フォルダ (path)"
 "Set by an option (tflspec.series_dir)","オプションで指定 (tflspec.series_dir)"
+"A company package (tflspec.series_packages)","会社のパッケージ (tflspec.series_packages)"
 "tflplanner's home (standards/series)","tflplanner のホーム (standards/series)"
 "In tflspec (package)","tflspec 内 (package)"
 "Defaults shared by the %s series' templates (values:)","%s シリーズのテンプレートに共通のデフォルト値 (values:)"

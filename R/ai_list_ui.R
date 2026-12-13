@@ -1,8 +1,8 @@
-# The AI drafts tab's step 4, the list (tflspec::tfl_ai_outputs()): every
+# The AI drafts tab's step 4, the list (tflplanner::tfl_ai_outputs()): every
 # report the AI was asked for, its draft (ai/spec/outputs) and whether it
 # is adopted into the study (spec/outputs).  A row's RTF opens from here;
 # the reports ticked -- at first the drafts new to the study or newer than
-# its report -- are adopted (copied, tflspec::tfl_ai_adopt()).  One
+# its report -- are adopted (copied, tflplanner::tfl_ai_adopt()).  One
 # confirmation lists them: the ones the study has already are overwritten
 # only by their own button, beside the warning of what may be lost, with
 # what changes (tfl_ai_adopted_diff()).  The study is read again, so the
@@ -12,7 +12,7 @@
 # The list as the table shows it (NULL: no study, or tflspec cannot list)
 .ai_list <- function(dir) {
   if (is.null(dir) || !dir.exists(dir)) return(NULL)
-  d <- tryCatch(suppressWarnings(tflspec::tfl_ai_outputs(dir)), error = function(e) NULL)
+  d <- tryCatch(suppressWarnings(tfl_ai_outputs(dir)), error = function(e) NULL)
   if (!is.data.frame(d)) return(NULL)
   for (k in c("output_id", "title", "population", "split", "status", "adopted", "rtf", "problem",
               "questions", "file", "toc_id", "request")) {
@@ -24,16 +24,16 @@
 # What adopting the rows would do, or NULL when it cannot say: output_id,
 # status (new / replace / same / no draft)
 .ai_adopt_plan <- function(dir, ids) {
-  p <- tryCatch(tflspec::tfl_ai_adopt(dir, outputs = ids, dry_run = TRUE), error = function(e) NULL)
+  p <- tryCatch(tfl_ai_adopt(dir, outputs = ids, dry_run = TRUE), error = function(e) NULL)
   if (!is.data.frame(p)) return(NULL)
   p
 }
 
 # The differences of the reports adopting replaces
-# (tflspec::tfl_ai_adopted_diff()), or NULL
+# (tflplanner::tfl_ai_adopted_diff()), or NULL
 .ai_adopt_diff <- function(dir, ids) {
   if (!length(ids)) return(NULL)
-  d <- tryCatch(do.call(rbind, lapply(ids, function(id) tflspec::tfl_ai_adopted_diff(dir, id))),
+  d <- tryCatch(do.call(rbind, lapply(ids, function(id) tfl_ai_adopted_diff(dir, id))),
                 error = function(e) NULL)
   if (is.data.frame(d) && nrow(d)) d else NULL
 }
@@ -298,8 +298,8 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
     if (unsaved()) return()
     p <- path()
     # (each call NULL when it failed: guarded() said why)
-    r_fresh <- if (length(fresh)) guarded(tflspec::tfl_ai_adopt(p, outputs = fresh, overwrite = FALSE))
-    r_over <- if (length(over)) guarded(tflspec::tfl_ai_adopt(p, outputs = over, overwrite = TRUE))
+    r_fresh <- if (length(fresh)) guarded(tfl_ai_adopt(p, outputs = fresh, overwrite = FALSE))
+    r_over <- if (length(over)) guarded(tfl_ai_adopt(p, outputs = over, overwrite = TRUE))
     again(again() + 1L)
     # (a draft with an ERROR is not copied: tflspec says which, and why)
     skipped <- c(.ai_adopt_skipped(r_fresh), .ai_adopt_skipped(r_over))
@@ -334,7 +334,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   invisible(listed)
 }
 
-# The drafts tflspec::tfl_ai_adopt() did not copy because they have an
+# The drafts tflplanner::tfl_ai_adopt() did not copy because they have an
 # ERROR (status "skipped (error)"), each its first problem, named by the
 # report; none: character()
 .ai_adopt_skipped <- function(res) {
@@ -362,7 +362,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
 # toc.yml's batches: a data frame batch, output_id (none: no row)
 .ai_toc_batches <- function(p) {
   none <- data.frame(batch = character(), output_id = character(), stringsAsFactors = FALSE)
-  f <- if (!is.null(p)) file.path(p, "spec", "toc.yml")
+  f <- if (!is.null(p)) tflspec::.study_path("toc", p)
   if (is.null(f) || !file.exists(f)) return(none)
   y <- tryCatch(yaml::read_yaml(f), error = function(e) NULL)
   if (!is.list(y)) return(none)
@@ -417,7 +417,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   if (is.null(p) || !length(ids) || !dir.exists(file.path(p, "ai"))) return(none)
   m <- .ai_adopted_marks(p, ids)
   # (the study's reports with places still to confirm: tfl_ai_confirm())
-  cf <- tryCatch(tflspec::tfl_ai_confirm(p, where = "adopted"), error = function(e) NULL)
+  cf <- tryCatch(tfl_ai_confirm(p, where = "adopted"), error = function(e) NULL)
   confirm <- if (is.data.frame(cf) && nrow(cf)) intersect(ids, unique(cf$output_id)) else character()
   list(newer = names(m)[m == "newer"], confirm = confirm)
 }

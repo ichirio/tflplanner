@@ -20,7 +20,7 @@ tff_study <- function(home, id, args, template = "tflspec_v1/tflspec_summary") {
   for (x in c("adsl", "adae", "adtte")) {
     saveRDS(getExportedValue("tflspec", x), file.path(d, "adam", paste0(x, ".rds")))
   }
-  invisible(tflspec::tfl_ai_study_init(d, adam = "adam", study_id = id))
+  invisible(tfl_ai_study_init(d, adam = "adam", study_id = id))
   invisible(tfl_copy_templates(d, series = test_series))
   s <- suppressMessages(open_study(d, home = home))
   o <- tflspec::tfl_output("T-TF-1", "table", template = list(name = template, args = args))

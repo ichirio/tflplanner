@@ -205,18 +205,29 @@ test_that("!study with a fallback is shown and written as the map form", {
                               b = "study sponsor.name"))
 })
 
-test_that("the series folder is the home's when the home is not R_user_dir()", {
-  withr::local_options(tflspec.series_dir = NULL)
+test_that("tflspec is told the home's series and AI folders, whatever the home (tflspec reads no home, PRINCIPLES 1.43)", {
+  withr::local_options(tflspec.series_dir = NULL, tflspec.ai_home = NULL)
   home <- withr::local_tempdir()
-  expect_identical(.series_dir_option(home), file.path(home, "standards", "series"))
+  .tflspec_home_options(home)
   expect_identical(getOption("tflspec.series_dir"), file.path(home, "standards", "series"))
-  # back at R_user_dir(): the option this function set is taken away
-  expect_null(.series_dir_option(tools::R_user_dir("tflplanner", "data")))
-  expect_null(getOption("tflspec.series_dir"))
+  expect_identical(getOption("tflspec.ai_home"), file.path(home, "ai"))
+  # the home at R_user_dir() too: the options this function set follow it
+  user <- tools::R_user_dir("tflplanner", "data")
+  .tflspec_home_options(user)
+  expect_identical(getOption("tflspec.series_dir"), file.path(user, "standards", "series"))
+  expect_identical(getOption("tflspec.ai_home"), file.path(user, "ai"))
   # an option the user set stays
-  withr::local_options(tflspec.series_dir = "/site/series")
-  expect_identical(.series_dir_option(home), "/site/series")
+  withr::local_options(tflspec.series_dir = "/site/series", tflspec.ai_home = "/site/ai")
+  .tflspec_home_options(home)
   expect_identical(getOption("tflspec.series_dir"), "/site/series")
+  expect_identical(getOption("tflspec.ai_home"), "/site/ai")
+  # where a series was found, in words: the home's folder is the home
+  withr::local_options(tflplanner.home = home)
+  lab <- .series_source_label(c("option", "option", "company", "package"), path = c(
+    file.path(home, "standards", "series", "acme_v1"), "/site/series/acme_v1", "/lib/acme/series/x", "/lib/tflspec/series/y"),
+    t = identity)
+  expect_identical(lab, c("tflplanner's home (standards/series)", "Set by an option (tflspec.series_dir)",
+                          "A company package (tflspec.series_packages)", "In tflspec (package)"))
 })
 
 test_that("an older tflspec: the card only says it has no template series", {

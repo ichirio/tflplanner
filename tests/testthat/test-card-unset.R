@@ -158,9 +158,10 @@ test_that("a template argument that is unset is passed as !unset, and the templa
   s <- suppressMessages(save_study(s, home = home))
   y <- readLines(file.path(s$path, "spec", "outputs", "T-TPL.yml"), warn = FALSE)
   expect_true(any(grepl("sd_missing: !unset", y, fixed = TRUE)))
-  # the program hands it to the template as an unset, which takes the argument out of its own call
+  # the program writes the template's calls, made with the argument unset: no missing-SD alternative
   code <- paste(program_code(s$planner, "T-TPL"), collapse = "\n")
-  expect_match(code, "sd_missing = tflspec::tfl_unset()", fixed = TRUE)
+  expect_match(code, "\"Mean (SD)\" = \"{mean} ({sd})\",", fixed = TRUE)
+  expect_no_match(code, "tflspec::", fixed = TRUE)
   saf <- tflspec::adsl[tflspec::adsl$SAFFL == "Y", ]
   ard <- cards::bind_ard(cards::ard_tabulate(saf, variables = TRT01A),
                          cards::ard_summary(saf, by = TRT01A, variables = AGE))

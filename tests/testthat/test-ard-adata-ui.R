@@ -147,11 +147,6 @@ test_that("1-1: a data kept to the subjects of another", {
                          where = "AGE >= 65", old = "adsl_old")
   expect_identical(.adata_rows(q, "DM")$subjects_in[2L], "adsl_65")
   expect_silent(suppressWarnings(.ard_spec(q$ard)))
-  # an analysis set's opposite keeps a blank flag
-  expect_identical(.cond_not('SAFFL == "Y"'), '!(SAFFL %in% "Y")')
-  expect_identical(.cond_not("AGE >= 65"), "!((AGE >= 65) %in% TRUE)")
-  d <- data.frame(SAFFL = c("Y", "N", NA))
-  expect_identical(nrow(subset(d, eval(str2lang(.cond_not('SAFFL == "Y"'))))), 2L)
 })
 
 test_that("a data of one row a subject made later: the others are kept to it, above them", {
@@ -384,7 +379,10 @@ test_that("the names tflplanner gives: <dataset>_<population>[_<PARAMCD>], one r
 })
 
 test_that("1-1's analysis set: the Population field, the study's sets only; the data's flags told (codex review 9)", {
-  expect_identical(.population_id_for("PPROTFL"), "PP")
+  expect_identical(.population_id_for("PPROTFL"), "PPS")
+  # (tflspec's table of population flags: the AI setup's ids too)
+  expect_identical(.population_id_for("ENRLFL"), "ENRL")
+  expect_identical(.population_id_for("PPSFL", "PPS"), "PPS2")
   expect_identical(.population_id_for("SAFFL", "SAF"), "SAF2")
   expect_identical(.adata_name_from("ADAE", NA, pop = "SAF"), "adae_saf")
   local_home()

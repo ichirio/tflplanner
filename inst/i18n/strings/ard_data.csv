@@ -72,7 +72,6 @@
 "not made yet (nothing to show)","まだ作っていません"
 "Not used","使わない"
 "Optional","任意"
-"This report's own code list: %d rows","この帳票のコードリスト：%d 行"
 "%s (analysis data)","%s（解析データ）"
 "Delete %s? No analysis reads it.","%s を削除しますか？ 使っている解析はありません。"
 "Delete the analysis data","解析データの削除"

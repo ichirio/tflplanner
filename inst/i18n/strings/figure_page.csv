@@ -19,5 +19,5 @@
 "The series is copied into the study.","シリーズを試験にコピーしました。"
 "Editing the study's series","試験のシリーズの編集"
 "A value is changed in the definition it comes from (its badge), so every report whose style has that definition takes it; a value no definition sets goes to standard. Until the study is saved, the preview and the program show the saved page.","値は、その値を決めている定義（バッジ）で変わります。その定義を持つスタイルの帳票すべてに効きます。どの定義も決めていない値は standard に書かれます。試験を保存するまで、プレビューとプログラムは保存済みのページです。"
-"The paper is the page's first property: a style that changes it says so in its name (a4_small_table).","用紙はページのいちばん基本の設定です。用紙を変えるスタイルは、名前でそれを言ってください（a4_small_table）。"
+"The paper is the page's first property: a style that changes it says so in its name (small_a4).","用紙はページのいちばん基本の設定です。用紙を変えるスタイルは、名前でそれを言ってください（small_a4）。"
 "%s: reports whose page it reaches: %d","%s：このページが効く帳票: %d"

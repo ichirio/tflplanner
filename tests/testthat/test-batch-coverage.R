@@ -5,6 +5,7 @@
 
 bc_home <- function(env = parent.frame()) {
   home <- withr_tempdir(env)
+  local_series_opt(env)
   old <- options(tflplanner.home = home)
   do.call(on.exit, list(substitute(options(old)), add = TRUE), envir = env)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "ws")))
