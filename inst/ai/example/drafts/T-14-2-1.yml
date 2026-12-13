@@ -36,6 +36,11 @@ analysis:
     variables:
       - RESP
     args: !r method = "clopper-pearson"
+  - id: BIGN
+    method: categorical
+    data: adrs_bor
+    variables:
+      - TRT01P
 content:
   - table_plan:
       cols: TRT01P
@@ -69,13 +74,6 @@ content:
           span: each
           text: (N={n})
 page:
-  titles:
-    '1':
-      center: Table 14.2.1
-    '2':
-      center: Best Overall Response and Objective Response Rate
-    '3':
-      center: Intent-To-Treat Population
   footnotes:
     '1':
       left: '95% CI: Clopper-Pearson exact confidence interval.'

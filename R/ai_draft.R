@@ -1130,6 +1130,7 @@
     agent_reads = many(y$agent_reads),
     agent_max_reads = if (is.null(y$agent_max_reads)) NULL else as.integer(y$agent_max_reads),
     sheets = many(y$sheets),
+    datasets = many(y$datasets),
     sheet_roles = if (length(roles)) stats::setNames(as.character(roles), names(roles)))
 }
 
@@ -1155,6 +1156,7 @@
     agent_reads = many(s$agent_reads),
     agent_max_reads = if (is.null(s$agent_max_reads)) NULL else as.integer(s$agent_max_reads),
     sheets = many(s$sheets),
+    datasets = many(s$datasets),
     sheet_roles = if (length(s$sheet_roles)) s$sheet_roles), error = NULL, time = time)
 }
 
