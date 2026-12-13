@@ -382,7 +382,8 @@
       blocks[[length(blocks) + 1L]] <- .ai_api_text(sprintf("The picture of %s:", id))
       blocks[[length(blocks) + 1L]] <- list(type = "image", source = list(
         type = "base64", media_type = "image/png",
-        data = jsonlite::base64_enc(readBin(png, "raw", file.info(png)$size))))
+        # (one line: base64_enc() breaks lines, which the API refuses)
+        data = gsub("[\r\n]", "", jsonlite::base64_enc(readBin(png, "raw", file.info(png)$size)))))
     }
   }
   if (!length(blocks)) return(NULL)
