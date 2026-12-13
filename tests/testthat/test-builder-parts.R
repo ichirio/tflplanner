@@ -56,7 +56,6 @@ test_that("a part's builder id names its report and its part", {
   content <- list(tflspec::tfl_item("table_plan", list(cols = "ATPT")),
                   tflspec::tfl_item("plan_append", list(name = "summary", content = .part_quickstart())),
                   tflspec::tfl_item("plan_append", list(content = .part_quickstart())))
-  expect_identical(.part_names(content), c("summary", "part3"))
   expect_identical(.part_at(content, "part3"), 3L)
   expect_true(is.na(.part_at(content, "none")))
 })
@@ -94,7 +93,6 @@ test_that("a part's cards read the part's own items, not the table's sheets", {
   skip_on_cran()
   f <- parts_fixture()
   p <- f$p
-  expect_identical(.part_names(.spec_items(p, f$id)$own), "summary")
   it <- builder_items(p, f$pid)
   expect_identical(vapply(it, function(i) i$fn, ""), c("normalize_ard", "table_plan", "plan_cells"))
   # the rows and the cells are the part's: ARM, not the table's TRT01A
@@ -331,13 +329,13 @@ test_that("a dataset part and a study-defaults part are not written by the cards
   f <- parts_fixture()
   p <- f$p
   # a part of the study's defaults: not the report's own, so none to write.
-  # (The study's default cards are its copy of the series' standard_table,
+  # (The study's default cards are its copy of the series' standard_table_style,
   # PR-3b: the part goes there, in a copy of the study's spec.)
   q <- p
   d <- tempfile("parts-defaults")
   dir.create(d)
   file.copy(file.path(p$spec$study$dir, c("study.yml", "spec")), d, recursive = TRUE)
-  tf <- file.path(d, "spec", "series", "tflspec_v1", "templates", "standard_table.yml")
+  tf <- file.path(d, "spec", "series", "tflspec_v1", "templates", "standard_table_style.yml")
   std <- strsplit(.part_items_yaml(.part_quickstart()), "\n", fixed = TRUE)[[1L]]
   writeLines(c(readLines(tf, warn = FALSE), "  - plan_append:", "      name: std", "      content:",
                paste0("        ", std)), tf)

@@ -13,6 +13,23 @@
             list(message = message, call = NULL, detail = detail))
 }
 
+# Runs an R script in a separate R process (the one runner of the app: an
+# ARD program, a report's code, a function being tried).  `script` is the
+# script's lines, written to `file` as UTF-8 (labels and paths with non-ASCII
+# text must reach the child unchanged on Windows); with `script = NULL` the
+# existing `file` is run as it is.  The child's output is merged into one
+# stream.  Returns processx::run()'s list (`status`, `stdout`, `timeout`); an
+# error in the child is not an R error here: the caller reads `status` or the
+# result file it asked the script to save (and .first_error() of `stdout`).
+.run_rscript <- function(script, wd, timeout, file = tempfile(fileext = ".R")) {
+  if (!is.null(script)) {
+    writeLines(enc2utf8(script), file, useBytes = TRUE)
+  }
+  processx::run(file.path(R.home("bin"), "Rscript"), file,
+                wd = wd, error_on_status = FALSE,
+                timeout = timeout, stderr_to_stdout = TRUE)
+}
+
 # What R's output says went wrong, in one line: the first "Error" line
 # without the call it names ("Error in library(x) : there is no package
 # called 'x'" -> "there is no package called 'x'").  NA when there is none.

@@ -338,7 +338,7 @@
   # it: not offered -- a flag that is an analysis set is registered in the
   # study first (#868, codex review 9).  NULL when there are none.
   tpl_flags_text <- function() {
-    fl <- .tpl_flags_undefined(tpl_data()[["ADSL"]], rv$p$ard$populations)
+    fl <- .tpl_flags_undefined(tpl_data()[[tflspec::.subject_data()]], rv$p$ard$populations)
     if (!length(fl)) return(NULL)
     sprintf(t("ADSL's Y/N flags %s are not study populations: a flag that is a real analysis set is registered as a study population (spec/data.yml populations) first, then chosen here."),
             paste(fl, collapse = ", "))
@@ -430,7 +430,7 @@
     ds <- toupper(trimws(input[[tpl_arg_id(nm, ".data_ds")]] %||% ""))
     par <- trimws(input[[tpl_arg_id(nm, ".data_param")]] %||% "")
     if (!nzchar(ds)) return(structure(list(), missing = t("Dataset (read)")))
-    if (ds != "ADSL" && !nzchar(par)) return(structure(list(), missing = t("Parameter (param)")))
+    if (ds != tflspec::.subject_data() && !nzchar(par)) return(structure(list(), missing = t("Parameter (param)")))
     list(steps = .tpl_steps_from(ds, NULL, par))
   }
   # what is in an argument's field (a picked "Add all suggested" is the suggestion)
@@ -853,11 +853,11 @@
     if (.tpl_own_data(to_prm)) {
       have <- rv$p$spec$outputs[[id]]$data$steps
       f <- .tpl_steps_fields(have)
-      if (!length(have) || (f$fields && !nzchar(f$param) && !identical(toupper(f$dataset), "ADSL"))) {
+      if (!length(have) || (f$fields && !nzchar(f$param) && !identical(toupper(f$dataset), tflspec::.subject_data()))) {
         from <- .tpl_params(tp$name)
         ds <- as.character(tp$args$data %||% from$data$default %||% "")[1L]
         par <- as.character(tp$args$param %||% from$param$default %||% "")[1L]
-        if (!nzchar(ds) || (!identical(toupper(ds), "ADSL") && !nzchar(par))) {
+        if (!nzchar(ds) || (!identical(toupper(ds), tflspec::.subject_data()) && !nzchar(par))) {
           tpl_ver(tpl_ver() + 1L)
           return(notify(sprintf(t("%s takes the report's data: fill in param (the PARAMCD) first."), to),
                         "warning"))

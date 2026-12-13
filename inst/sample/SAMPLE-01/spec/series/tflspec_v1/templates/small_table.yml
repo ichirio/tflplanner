@@ -1,9 +1,0 @@
-# tflspec_v1/templates/small_table.yml: a table on a smaller page (plan
-# 12.2): only what differs from standard_table -- the left and right margins
-# and the font size of the page's text.
-name: small_table
-label: Small table
-extends: standard_table
-page:
-  rtf_page: {margin_left_in: 0.5, margin_right_in: 0.5}
-  rtf_style: {font_size_half_points: 14}

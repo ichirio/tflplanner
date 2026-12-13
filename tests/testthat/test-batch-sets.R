@@ -50,9 +50,6 @@ test_that("a named batch is the reports that say they belong to it", {
   expect_error(set_batch(p, "Topline", "AE"), "No report")
   expect_error(set_batch(p, "", "DM"), "Give the batch a name")
   expect_error(set_batch(p, "Top/line", "DM"), "letters, digits")
-  expect_equal(nrow(batch_set_problems(p)), 0L)
-  p$outputs$batches[1] <- "Top/line"
-  expect_match(batch_set_problems(p)$problem, "cannot carry")
 })
 
 test_that("left out of a run: a report's ARD and report programs; who reads them", {

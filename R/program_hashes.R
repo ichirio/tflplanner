@@ -28,8 +28,10 @@
     if (length(b) != 1L || is.na(b)) "" else as.character(b)
   }, "")
 }
+# (tflspec's options for tflplanner's home: .tflspec_home_options())
 .onLoad <- function(libname, pkgname) {
   .code_hash_rec$builds <- .code_hash_builds()
+  .tflspec_home_options()
   invisible()
 }
 

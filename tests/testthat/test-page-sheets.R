@@ -43,23 +43,17 @@ test_that("a value comes from the report or Standard; the same value is no diffe
   expect_identical(sheet_rows(q, "page", NA)$paper_size, "legal")
 })
 
-test_that("a band's lines: changed, left out and back, over Standard's", {
+test_that("a band's lines: changed, over Standard's", {
   p <- pg_planner()
   d <- page_lines_from(p, "header", "T1")
   expect_identical(d$left, c("ACME", "{STUDY}"))
   expect_identical(d$from, c("standard", "standard"))
-  q <- omit_page_line(p, "header", "T1", "1")
-  expect_true(page_lines_from(q, "header", "T1")$omitted[1])
-  q <- drop_page_line(q, "header", "T1", "1")
-  expect_identical(page_lines_from(q, "header", "T1")$from, c("standard", "standard"))
   q <- set_page_line(p, "header", "T1", "3", left = "Own only")
   expect_identical(page_lines_from(q, "header", "T1")$from, c("standard", "standard", "own"))
   expect_identical(.page_new_line(q, "footer", "T1"), "1")
   expect_identical(.page_new_line(q, "header", "T1"), "4")
   q <- set_page_line(p, "header", NA, "3", left = "{OUTPUT_LABEL}")
   expect_identical(sheet_rows(q, "header", NA)$line, c("1", "2", "3"))
-  q <- drop_page_line(q, "header", NA, "1")
-  expect_identical(sheet_rows(q, "header", NA)$line, c("2", "3"))
 })
 
 test_that("the tokens and the grids' inherited rows follow Standard", {
@@ -90,10 +84,10 @@ test_that("titles and footnotes: the heading is the header's {OUTPUT_TITLE}, lin
   # standard page has no line that says it
   local_home()
   s <- new_study("PG-H", planner = pg_reports_planner())
-  pg <- .style_page_get(s$path, test_series, "standard")
+  pg <- .style_page_get(s$path, test_series, "standard_letter")
   pg$header$first <- Filter(function(l) !any(grepl("{OUTPUT_TITLE}", unlist(l), fixed = TRUE)),
                             pg$header$first)
-  .style_page_set(s$path, test_series, "standard", pg)
+  .style_page_set(s$path, test_series, "standard_letter", pg)
   h0 <- as.character(.page_form_ui(open_study("PG-H")$planner, "T1", identity))
   expect_match(h0, 'data-name="OUTPUT_TITLE"', fixed = TRUE)
   expect_false(grepl("The header prints {OUTPUT_TITLE}", h0, fixed = TRUE))

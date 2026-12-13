@@ -10,7 +10,7 @@
 # (a study saved with no report yet has no outputs folder)
 .has_yaml_spec <- function(root) {
   sp <- file.path(root, study_layout()[["spec"]])
-  dir.exists(file.path(sp, "outputs")) || file.exists(file.path(sp, "toc.yml"))
+  dir.exists(file.path(sp, tflspec::.study_file("outputs"))) || file.exists(file.path(sp, tflspec::.study_file("toc")))
 }
 
 # The format of a study folder's definition: "yaml" (.has_yaml_spec()),
@@ -26,8 +26,8 @@
 # of what it could not convert and the backups are not the study's)
 .spec_files_yaml <- function(root) {
   sp <- study_layout()[["spec"]]
-  f <- c(.study_file, file.path(sp, c("data.yml", "defaults.yml", "options.yml", "toc.yml")))
-  dd <- file.path(root, sp, "outputs")
+  f <- tflspec::.study_path(c("study", "data", "defaults", "options", "toc"))
+  dd <- tflspec::.study_path("outputs", root)
   if (dir.exists(dd)) {
     f <- c(f, file.path(sp, "outputs", sort(list.files(dd, "\\.ya?ml$", recursive = TRUE))))
   }
@@ -60,7 +60,7 @@
 # say the same are not the study's own, so not written to study.yml --
 # tflspec's `study_options`, canon 12-01)
 .planner_sheets <- function(p, meta, style = NULL,
-                            codelists = if (!is.null(p$spec)) p$spec$study$codelists %||% list(),
+                            codelists = if (!is.null(p$spec)) .own_codelists(p$spec$study$codelists %||% list()),
                             company = p$spec$study$options$tokens) {
   o <- p$outputs[names(.empty_outputs())]
   o$setup_code <- rep(NA_character_, nrow(o))
@@ -74,7 +74,7 @@
   study <- .bridge_fields(meta)
   # (`style`: not used.  A study has no default page configuration of its own
   # since PR-3b -- study.yml has no settings: style; its look is its copy of
-  # the series' standard and standard_table, no rows: the sheets hold
+  # the series' standard_letter and standard_table_style, no rows: the sheets hold
   # reports only, tflspec#1078)
   out <- list(table = unclass(.spec_object(p, c(table_sheets(), report_sheets()),
                                            unique(unlist(.study_keys)))),
@@ -83,6 +83,17 @@
   if (!is.null(codelists)) out$study_codelists <- .study_codelists_sheet(codelists)
   if (length(company)) out$study_options <- list(tokens = company)
   out
+}
+
+# The study's own code lists of tflspec's study$codelists: its defaults.yml's,
+# without the names only its series copies have (attribute "from": "study"
+# or "series <name>", tflspec R/series_codelists.R).  The sheets and the
+# defaults.yml a save writes hold the study's own; a series' list stays in
+# the series.  Lists with no "from" are all the study's.
+.own_codelists <- function(cl) {
+  from <- attr(cl, "from")
+  if (is.null(from) || !length(cl)) return(cl)
+  cl[names(cl)[from[names(cl)] %in% "study"]]
 }
 
 # The study's code lists (study$codelists: by name, each its codes, named by
@@ -236,12 +247,12 @@
 # A planner's spec with what of the study folder's study.yml the writer
 # does not write (.keep_study_yml_keys()) kept as the file has it
 .spec_keep_file_blocks <- function(p, root) {
-  f <- file.path(root, .study_file)
-  txt <- p$spec$text[[.study_file]]
+  f <- file.path(root, .study_file())
+  txt <- p$spec$text[[.study_file()]]
   if (is.null(txt) || !file.exists(f)) return(p)
   k <- .keep_study_yml_keys(txt, readLines(f, encoding = "UTF-8", warn = FALSE))
   if (!length(k$kept$top) && !length(k$kept$settings)) return(p)
-  p$spec$text[[.study_file]] <- k$lines
+  p$spec$text[[.study_file()]] <- k$lines
   if (!is.null(p$spec$study$study)) {
     y <- tryCatch(.study_spec_read(root)$study, error = .old_form_reraise)
     p$spec$study$study <- .keep_study_yml_values(p$spec$study$study, y, k$kept)
@@ -266,7 +277,7 @@
   # (written whole: the study's code lists, which a report's `list` cell
   # names, are the folder's defaults.yml's -- the bridge writes them back)
   scl <- if (whole && .has_yaml_spec(root)) {
-    tryCatch(.study_spec_read(root)$codelists %||% list(), error = .old_form_reraise)
+    tryCatch(.own_codelists(.study_spec_read(root)$codelists %||% list()), error = .old_form_reraise)
   }
   # (and its copy of its series, the folder's: a planner read from its
   # state -- an import, write_spec() -- has no spec to say it)

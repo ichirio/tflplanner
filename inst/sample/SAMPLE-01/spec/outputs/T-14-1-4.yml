@@ -3,7 +3,7 @@ kind: table
 label: Demographic characteristics of the screen failures (an analysis set by a condition
   alone)
 template:
-  name: tflspec_v1/standard_table
+  name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]
 codelists:
   ARMNRS:
     - value: SCREEN FAILURE

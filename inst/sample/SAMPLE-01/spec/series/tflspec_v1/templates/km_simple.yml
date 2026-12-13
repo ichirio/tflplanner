@@ -1,7 +1,7 @@
 # tflspec_v1/templates/km_simple.yml
 name: km_simple
 label: KM curves
-extends: standard_figure
+extends: [standard_letter, standard_figure_style]
 figure: km_curves
 params:
   population:

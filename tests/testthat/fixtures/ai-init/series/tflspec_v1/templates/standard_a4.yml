@@ -1,0 +1,31 @@
+# tflspec_v1/templates/standard_a4.yml: the standard page on A4 paper.
+# The series' page styles (canon 12-07) are four -- standard_letter,
+# small_letter, standard_a4, small_a4 -- the page only (paper, orientation,
+# margins, font, the fixed header and footer lines).  A layout template
+# names one in `extends:` beside its kind's look (standard_table_style,
+# standard_figure_style), and so does a report written as its own items
+# (`template: name: [<page>, <look>]`, canon 12-08).  Every value is
+# written, rtfreporter's defaults too (rtf_page(): landscape Letter, 0.75"
+# margins; the font Courier New, 9 pt), so that a company's series
+# changes the values written here.
+name: standard_a4
+label: Standard page, A4
+page:
+  rtf_page:
+    paper_size: A4
+    orientation: landscape
+    margin_top_in: 0.75
+    margin_bottom_in: 0.75
+    margin_left_in: 0.75
+    margin_right_in: 0.75
+  rtf_style: {font: Courier New, font_size_half_points: 18}
+  header:
+    first:
+      '1':
+        left: '{STUDY_ID}'
+        right: Page {PAGE} of {TOTAL_PAGES}
+  footer:
+    last:
+      '1':
+        left: '{PROGRAM}'
+        right: '{DATETIME}'

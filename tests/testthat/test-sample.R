@@ -18,8 +18,9 @@ test_that("the sample study is copied, registered and written", {
   expect_true(nrow(s$planner$ard$analyses) > 0)
   # the figure made with the designer: the KM template's layers, one added;
   # its design read back from its report's file (and kept by the save).
-  # (Its report names its kind's style, tflspec_v1/standard_figure, until
-  # #1074 moves it to km_simple: the design is its own, no template)
+  # (Its report names its kind's styles, [tflspec_v1/standard_letter,
+  # tflspec_v1/standard_figure_style], until #1074 moves it to km_simple: the
+  # design is its own, no template)
   expect_identical(report_info(s$planner, "F-14-2-3")$type, "figure")
   d <- fig_design(s$planner, "F-14-2-3")
   expect_null(d$template)

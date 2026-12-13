@@ -1,30 +1,30 @@
 # The AI drafts tab's card for the look of past reports: an agent reads
 # the RTF files of a folder (their numbers only -- column widths, borders,
-# fonts, alignment: tflspec::tfl_rtf_style_scan()) and says the usual
+# fonts, alignment: tflplanner::tfl_rtf_style_scan()) and says the usual
 # forms in a file tflspec names (its result); the app shows the prompt to
 # give it and, when the file is there, sets what it learned against the
-# company standard a line at a time (tflspec::tfl_ai_style_diff()).  The
-# lines a person ticks are adopted (tflspec::tfl_ai_style_adopt()) and
-# written as the company's reference pack (tflspec::tfl_ai_reference_build(),
+# company standard a line at a time (tflplanner::tfl_ai_style_diff()).  The
+# lines a person ticks are adopted (tflplanner::tfl_ai_style_adopt()) and
+# written as the company's reference pack (tflplanner::tfl_ai_reference_build(),
 # <tflplanner home>/ai/reference), which every study's agent reads
-# (tflspec::tfl_ai_prepare() copies it).  Not a study's: the survey's
+# (tflplanner::tfl_ai_prepare() copies it).  Not a study's: the survey's
 # files are in <tflplanner home>/ai.  The company standards themselves
 # (the workbook) are not changed here.
 
 # The company's AI folder (the home's, not a study's): it holds the survey's
 # files and the company hints file.  The app sets tflspec's option
 # tflspec.ai_home to it while it runs (.app_options())
-.ai_home <- function() file.path(tflplanner_home(), "ai")
+.aitab_home <- function() file.path(tflplanner_home(), "ai")
 
 # The folder the card offers for past reports
-.ai_past_dir <- function() file.path(.ai_home(), "past_tfl")
+.ai_past_dir <- function() file.path(.aitab_home(), "past_tfl")
 
 # The company hints file: the agent's result
-.ai_hints_file <- function() file.path(.ai_home(), "company_hints.yml")
+.ai_hints_file <- function() file.path(.aitab_home(), "company_hints.yml")
 
 # The company's reference pack for AI agents (the home's):
 # tfl_ai_reference_build() writes it there
-.ai_reference_home <- function() file.path(.ai_home(), "reference")
+.ai_reference_home <- function() file.path(.aitab_home(), "reference")
 
 # ---- the company standard's conventions -------------------------------------
 
@@ -139,11 +139,11 @@
 # The prompt: its files go to <home>/ai, with the card's company standard so
 # the agent leaves out what the standard already says
 .ai_style_prompt <- function(rtf) {
-  tflspec::tfl_ai_style_prompt(rtf_dir = rtf, dir = .ai_home(), standard = .std_conventions())
+  tfl_ai_style_prompt(rtf_dir = rtf, dir = .aitab_home(), standard = .std_conventions())
 }
 
 # The result: always the company hints file in the AI folder
-.ai_style_read <- function() tflspec::tfl_ai_style_read(.ai_hints_file())
+.ai_style_read <- function() tfl_ai_style_read(.ai_hints_file())
 
 # The agent's notes (a named character vector, by kind) and the points where
 # the past reports differ from the standard (a data frame): two short lists
@@ -259,13 +259,13 @@ ai_style_server <- function(input, output, session, notify, guarded, t) {
   })
   shiny::observeEvent(input$style_read, {
     if (!file.exists(.ai_hints_file())) {
-      return(notify(sprintf(t("No result yet: the agent writes it in %s."), .ai_home()), "warning"))
+      return(notify(sprintf(t("No result yet: the agent writes it in %s."), .aitab_home()), "warning"))
     }
     s <- guarded(.ai_style_read())
     if (is.null(s)) return()
     std <- guarded(.std_conventions())
     if (is.null(std)) return()
-    d <- guarded(tflspec::tfl_ai_style_diff(s, std))
+    d <- guarded(tfl_ai_style_diff(s, std))
     if (is.null(d)) return()
     state$summary <- s
     state$standard <- std
@@ -273,7 +273,7 @@ ai_style_server <- function(input, output, session, notify, guarded, t) {
     state$gen <- state$gen + 1L
     state$built <- NULL
   })
-  shiny::observeEvent(input$style_open, .open_folder(.ai_home()))
+  shiny::observeEvent(input$style_open, .open_folder(.aitab_home()))
   # the rows ticked now: a box's value, else its first one
   ticked <- shiny::reactive({
     d <- state$diff
@@ -289,9 +289,9 @@ ai_style_server <- function(input, output, session, notify, guarded, t) {
     d <- state$diff
     if (is.null(d)) return()
     rows <- which(ticked())
-    conv <- guarded(tflspec::tfl_ai_style_adopt(d, rows, state$standard))
+    conv <- guarded(tfl_ai_style_adopt(d, rows, state$standard))
     if (is.null(conv)) return()
-    files <- guarded(tflspec::tfl_ai_reference_build(conv, dir = .ai_reference_home()))
+    files <- guarded(tfl_ai_reference_build(conv, dir = .ai_reference_home()))
     if (is.null(files)) return()
     state$built <- list(files = files, n = length(rows))
     notify(sprintf(t("The pack is built: %d line(s) adopted."), length(rows)))
@@ -307,7 +307,7 @@ ai_style_server <- function(input, output, session, notify, guarded, t) {
         shiny::tags$textarea(class = "form-control small", rows = 8, readonly = NA, state$prompt))
     }
     if (is.null(prompt) && is.null(state$diff)) {
-      return(shiny::p(class = "small text-muted", sprintf(t("The files go to %s."), .ai_home())))
+      return(shiny::p(class = "small text-muted", sprintf(t("The files go to %s."), .aitab_home())))
     }
     prompt
   })

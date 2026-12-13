@@ -184,6 +184,18 @@
   state
 }
 .state_cache <- new.env()
+
+# The line a report's program shows for its state (the screens' program_state
+# / ard_prog_state): the English text, to be passed to t().  The texts every
+# state shares are here; `...` are the states' own wording of the screen
+# (missing = , generated = , todo = ), a state with none being an error.
+.program_state_text <- function(st, ...) {
+  own <- list(...)
+  switch(st,
+    current = "The saved program is the one below.",
+    edited = "The saved program was edited by hand. Saving writes it again from the definition (the edited one is kept in programs/.edited/).",
+    own[[st]] %||% stop("No text for the program state ", st, ".", call. = FALSE))
+}
 .program_state_read <- function(f, last) {
   have <- readLines(f, warn = FALSE, encoding = "UTF-8")
   chk <- sub("^#  Checksum   : *", "",

@@ -84,16 +84,13 @@
   ad <- .adata_rows(x, output_id)
   if (!nrow(ad)) return(character())
   ds <- unique(stats::na.omit(x$ard$populations$dataset))
-  if (!length(ds)) ds <- "ADSL"
+  if (!length(ds)) ds <- tflspec::.subject_data()
   ad$data_id[vapply(ad$data_id, function(id) .adata_dataset(ad, id) %in% ds, NA)]
 }
 
-# The subject key of the study (study sheet `id`, USUBJID by default)
-.adata_subject_key <- function(x) {
-  st <- x$ard$study
-  v <- if (!is.null(st)) st$value[match("id", st$key)] else NA
-  if (is.null(v) || !length(v) || is.na(v) || !nzchar(v)) "USUBJID" else v
-}
+# The subject key of the study (study.yml `keys: id`, USUBJID by default
+# and when `x` is NULL: tflspec's one helper)
+.adata_subject_key <- function(x = NULL) tflspec::.subject_key(x$ard)
 
 # Keeps the analysis data `ids` to the subjects of `subj`: those kept to no
 # subjects nor analysis set yet (themselves or the data they are made from).
@@ -297,13 +294,12 @@
   NA_character_
 }
 
-# An analysis set's id for a population flag (SAFFL: SAF, PPROTFL: PP),
-# not one the study has
+# An analysis set's id for a population flag (SAFFL: SAF, PPROTFL: PPS;
+# tflspec::.population_flags()), not one the study has (`taken`: the
+# second of PPROTFL and PPSFL is PPS2)
 .population_id_for <- function(flag, taken = character()) {
-  known <- c(SAFFL = "SAF", ITTFL = "ITT", FASFL = "FAS", PPROTFL = "PP",
-             RANDFL = "RAND", ENRLFL = "ENRL", COMPLFL = "COMPL", MITTFL = "MITT",
-             PPSFL = "PPS", PKFL = "PK")
-  id <- if (flag %in% names(known)) known[[flag]] else sub("FL$", "", flag)
+  pf <- tflspec::.population_flags()
+  id <- if (flag %in% pf$flag) pf$set_id[[match(flag, pf$flag)]] else sub("FL$", "", flag)
   base <- id
   k <- 1L
   while (id %in% taken) {
@@ -311,14 +307,6 @@
     id <- paste0(base, k)
   }
   id
-}
-
-# The opposite of a condition, the rows it does not keep: a blank flag too
-# (SAFFL != "Y" would drop the rows where SAFFL is blank)
-.cond_not <- function(w) {
-  m <- regmatches(w, regexec('^\\s*([A-Za-z.][A-Za-z0-9._]*)\\s*==\\s*("[^"]*")\\s*$', w))[[1L]]
-  if (length(m)) sprintf("!(%s %%in%% %s)", m[2L], m[3L]) else
-    sprintf("!((%s) %%in%% TRUE)", w)
 }
 
 # the subjects data it is kept to: its own `subjects_in`, else the nearest
@@ -654,14 +642,15 @@ name_analysis_data <- function(x, output_id, dataset, population_id,
 .adata_count_words <- function(d, words) {
   if (is.null(d)) return(NA_character_)
   if (!is.null(attr(d, "error"))) return(NA_character_)
-  n <- if ("USUBJID" %in% names(d)) length(unique(d$USUBJID)) else nrow(d)
+  key <- .adata_subject_key()
+  n <- if (key %in% names(d)) length(unique(d[[key]])) else nrow(d)
   if (nrow(d) > n) sprintf(words$records, nrow(d), n) else
     sprintf(words$one_row %||% words$subjects, n)
 }
 
 # The preview's columns: the subject, those the data's own columns name
 # (its condition, added, derived, one row per), then the rest
-.adata_preview_cols <- function(d, r, subj = "USUBJID") {
+.adata_preview_cols <- function(d, r, subj = .adata_subject_key()) {
   named <- unique(c(subj, .split_bar(r$add), .split_bar(r$distinct),
                     sub("\\s*=.*$", "", .split_bar(r$derive)),
                     if (!.is_blank(r$where)) all.vars(str2lang(r$where))))

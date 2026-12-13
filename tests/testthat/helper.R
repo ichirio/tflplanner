@@ -106,14 +106,16 @@ sample_study_copy <- function(home = tflplanner_home()) {
   s
 }
 
-# The company's tokens of tflspec's sample standard (spec/options.yml
+# The company's tokens of the core series tflspec_v1 (its options.yml
 # `tokens:`: COMPANY, STATUS), which tflspec's built-in page header says.  A
 # token with no value stops a report's code (tflspec#1065), so a study made
 # from a bare planner (new_planner()) is given them: `p` with them as the
 # tokens sheet's study rows.  `sample_tokens_file()`: the file itself, for a folder
 # that has no study made by the app.
 sample_tokens_file <- function() {
-  system.file("extdata", "standard", "options.yml", package = "tflspec", mustWork = TRUE)
+  f <- file.path(tflspec::tfl_series_dir("tflspec_v1"), "options.yml")
+  stopifnot(file.exists(f))
+  f
 }
 with_sample_tokens <- function(p) {
   tk <- yaml::read_yaml(sample_tokens_file())$tokens

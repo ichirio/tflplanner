@@ -16,8 +16,9 @@
 
 .df <- function(...) data.frame(..., stringsAsFactors = FALSE)
 
-# The ARD catalogs (sheets ard_methods, ard_statistics) start from tflspec's
-# built-in ones: tflspec::tfl_ard_methods(), tflspec::tfl_ard_statistics().
+# The ARD catalogs (sheets ard_methods, ard_statistics) start from the core
+# series' (tflspec_v1's part files, canon 12-12): tflspec::tfl_ard_methods(),
+# tflspec::tfl_ard_statistics().
 
 # the draft: what the app held before it read standards
 .builtin_standards <- function() {
@@ -144,11 +145,12 @@
     figure_settings = .tflspec_fig_style()$settings,
     figure_colors = .tflspec_fig_style()$colors,
     figure_markers = .tflspec_fig_style()$markers,
-    # (tflspec's: the report programs it makes write them where a report says
-    # none)
+    # (the core series' code_templates.yml: the report programs tflspec
+    # makes write them where a report says none)
     code_templates = tflspec::tfl_builtin_standards()$code_templates,
     # a new study's programs/company_setup.R (copied when the study is made;
-    # every program runs it first): one line of R a row (tflspec's)
+    # every program runs it first): one line of R a row (the core series'
+    # setup_code.yml)
     setup_code = tflspec::tfl_builtin_standards()$setup_code,
     listing_types = .df(type = "multiline", label = "multiline",
                         note = "rtfreporter's listing type: / separator, gutters, a blank row per record"),
@@ -169,15 +171,9 @@
                           note_ja = character(), note_en = character(),
                           args = character()),
     # the analysis sets, by ICH E9's names (a report's {OUTPUT_POPULATION}
-    # is its set's name when no row of the tokens sheet says one)
-    populations = .df(
-      population_id = c("SAF", "FAS", "PPS", "ENR", "RAND", "PK"),
-      dataset = "ADSL",
-      where = c("SAFFL == \"Y\"", "FASFL == \"Y\"", "PPROTFL == \"Y\"",
-                "ENRLFL == \"Y\"", "RANDFL == \"Y\"", "PKFL == \"Y\""),
-      derive = NA_character_,
-      note = c("Safety Analysis Set", "Full Analysis Set", "Per Protocol Set",
-               "Enrolled Set", "Randomized Set", "Pharmacokinetic Analysis Set")),
+    # is its set's name when no row of the tokens sheet says one): their
+    # ids and names are tflspec's table of population flags
+    populations = .standard_populations(c("SAFFL", "FASFL", "PPROTFL", "ENRLFL", "RANDFL", "PKFL")),
     datasets = .df(
       dataset = c("ADSL", "ADAE", "ADLB", "ADVS", "ADEG", "ADEX", "ADCM",
                   "ADMH", "ADTTE", "ADRS", "DM", "AE", "CM", "MH", "EX",
@@ -247,7 +243,14 @@
   s
 }
 
-.standard_sheets <- function() names(.builtin_standards())
+# The analysis sets of these population flags, as the populations sheet
+# writes them (tflspec::.population_flags(): the set id and its name)
+.standard_populations <- function(flags) {
+  pf <- tflspec::.population_flags()
+  i <- match(flags, pf$flag)
+  .df(population_id = pf$set_id[i], dataset = tflspec::.subject_data(),
+      where = sprintf("%s == \"Y\"", flags), derive = NA_character_, note = pf$label[i])
+}
 
 # The built-in TOC rule sets: `standard` (today's layout, one report a
 # row) and `two-phase` (a phase column, a Topline flag, SAP numbers, shell
@@ -764,7 +767,7 @@ add_standard_defaults <- function(x, study_id) {
     if (sh == "report") p <- .old_program_default(p)
   }
   p$ard$study$value[p$ard$study$key == "id"] <- .std_setting("subject_id",
-                                                             "USUBJID", std = s)
+                                                             tflspec::.subject_key(), std = s)
   # the company's note on a set is its label in the new study's sheet
   po <- s$populations
   if (is.null(po$label) && !is.null(po$note)) po$label <- po$note
@@ -778,8 +781,8 @@ add_standard_defaults <- function(x, study_id) {
 # spec/options.yml `tokens:`, the company's words every report may say
 # (canon 12-01).  The tokens sheet keeps them as the study tab's values; a
 # row that says the same is not written to study.yml (.planner_sheets()),
-# so a study's own word is only one the study changed.  `meta` as
-# .std_codelists_into_spec() takes it.  Only create_study() calls it.
+# so a study's own word is only one the study changed.  `meta`: the
+# study's fields and `created`.  Only create_study() calls it.
 .std_tokens_into_spec <- function(p, meta, std = company_standards()) {
   d <- std$default_tokens
   if (is.null(d) || !nrow(d)) return(p)
@@ -789,7 +792,7 @@ add_standard_defaults <- function(x, study_id) {
   p <- .spec_ensure(p, meta)
   sp <- p$spec
   sp$study$options$tokens <- tok
-  sp$text[[file.path(study_layout()[["spec"]], "options.yml")]] <- .study_part_lines(sp$study, "options")
+  sp$text[[tflspec::.study_path("options")]] <- .study_part_lines(sp$study, "options")
   sp$text <- sp$text[sort(names(sp$text), method = "radix")]
   # (bridged again with them: study.yml's `tokens:` without the rows that
   # say the company's words)
@@ -797,29 +800,5 @@ add_standard_defaults <- function(x, study_id) {
   p$spec <- sp
   p <- .spec_sync(p, meta)
   attr(p, "changed") <- NULL
-  p
-}
-
-# A new study's planner (.standard_planner()) with the company standards'
-# code lists in its spec: defaults.yml `codelists:` (.std_codelists_block())
-# and the study's lists as tflspec reads them (study$codelists), put there
-# as [Data] -> ADaM levels puts `adam_meta:` (.adam_levels_apply()).  The
-# planner is given the spec its save would write (.spec_ensure(); `meta`:
-# the study's fields and `created`), so
-# the save writes the block with the rest.  `std`: the company standards
-# (company_standards() of the study's home, as .standard_planner() has
-# them).  A company with no code lists: the planner as it is (no
-# `codelists:`).  Only create_study() calls it: an existing study never
-# takes the company's lists.
-.std_codelists_into_spec <- function(p, meta, std = company_standards()) {
-  block <- .std_codelists_block(standard_codelists(std = std))
-  if (!length(block)) return(p)
-  p <- .spec_ensure(p, meta)
-  sp <- p$spec
-  dflt <- file.path(study_layout()[["spec"]], "defaults.yml")
-  sp$text[[dflt]] <- .set_study_block(sp$text[[dflt]], "codelists", block)
-  sp$text <- sp$text[sort(names(sp$text), method = "radix")]
-  sp$study$codelists <- .defaults_block_read(block)$codelists
-  p$spec <- sp
   p
 }

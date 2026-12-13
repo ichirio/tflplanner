@@ -1,0 +1,5 @@
+# tflspec_v1's options: the company's tokens a new study starts with.
+# The series' other part files are beside it (ard_methods.yml,
+# ard_statistics.yml, code_templates.yml, setup_code.yml); a study's copy
+# of the series takes them all (canon 12-12).
+tokens: {COMPANY: Sample Pharma, STATUS: DRAFT}

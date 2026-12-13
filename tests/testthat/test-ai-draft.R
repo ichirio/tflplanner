@@ -12,7 +12,7 @@ skip_if_not_installed("haven")
 # sheet -- demographics-1, efficacy-1, ae-1 (the Safety sheet: T-14-3-1 and
 # T-14-3-5), figure-1); each test copies it into its own home.  tflspec's
 # example drafts beside it (drafts/<id>.yml).
-ai_example <- system.file("ai", "example", package = "tflspec")
+ai_example <- system.file("ai", "example", package = "tflplanner")
 ai_prepared <- local({
   d <- file.path(tempfile("ai-prep-"), "XYZ-1")
   dir.create(file.path(d, "adam"), recursive = TRUE)
@@ -26,7 +26,7 @@ ai_prepared <- local({
             file.path(d, "adam"))
   # (as the AI tab prepares it, .ai_prepare(): a new study's drafts in the
   # AI's area, ai/spec/outputs, with a tflspec that has it)
-  utils::capture.output(suppressMessages(tflspec::tfl_ai_prepare(
+  utils::capture.output(suppressMessages(tfl_ai_prepare(
     d, file.path(ai_example, "onco_toc_shell.xlsx"), study_id = "XYZ-1", size = 3)))
   # (the study's copy of its series, as the AI tab's new study has it:
   # tflspec's kit copies none)
@@ -43,7 +43,7 @@ ai_drafts <- function(path) {
 # the drafts adopted into the study (step 4), when they are apart
 ai_adopt_all <- function(path) {
   if (identical(ai_drafts(path), "ai/spec/outputs")) {
-    utils::capture.output(suppressMessages(tflspec::tfl_ai_adopt(path)))
+    utils::capture.output(suppressMessages(tfl_ai_adopt(path)))
   }
   invisible(path)
 }
@@ -142,11 +142,11 @@ test_that("a text file not in UTF-8 (Shift-JIS) is an error that says how to sav
   f <- file.path(path, "ai", "note.md")
   sjis <- iconv("解析対象", "UTF-8", "CP932", toRaw = TRUE)[[1L]]
   writeBin(c(charToRaw("label: "), sjis, charToRaw("\n")), f)
-  expect_error(.ai_read_text(f), class = "tflplanner_ai_encoding")
-  expect_error(.ai_read_text(f), "not UTF-8")
+  expect_error(.aitab_read_text(f), class = "tflplanner_ai_encoding")
+  expect_error(.aitab_read_text(f), "not UTF-8")
   # a mark at the start (Notepad's UTF-8) is read without it, CR LF as LF
   writeBin(c(as.raw(c(0xef, 0xbb, 0xbf)), charToRaw("a\r\nb")), f)
-  expect_identical(.ai_read_text(f), "a\nb")
+  expect_identical(.aitab_read_text(f), "a\nb")
 })
 
 test_that("the check's levels: OK, WARNING, ERROR, no draft", {
@@ -232,7 +232,7 @@ test_that("after a check the study is read again from its files; never over unsa
 test_that("the tab is there unless turned off", {
   local_home()
   old <- options(tflplanner.ai_drafts = NULL)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   expect_true(grepl("ai-requests", as.character(app_ui("en")), fixed = TRUE))
   options(tflplanner.ai_drafts = FALSE)
   expect_false(grepl("ai-requests", as.character(app_ui("en")), fixed = TRUE))
@@ -242,7 +242,7 @@ test_that("steps 2 to 4: the list and its drafts, Check, the levels and what is 
   local_home()
   path <- ai_study()
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   shiny::testServer(server_for("XYZ-1"), {
     rv <- session$userData$rv
     ai <- session$userData$ai
@@ -324,7 +324,7 @@ test_that("step 3: an ERROR row says its first problem and gives the fix text to
   a <- readLines(file.path(ai_example, "drafts", "T-14-3-1.yml"), encoding = "UTF-8")
   writeLines(sub("table_plan:", "table_plann:", a), file.path(d, "T-14-3-1.yml"))
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   shiny::testServer(server_for("XYZ-1"), {
     ai <- session$userData$ai
     session$setInputs(`ai-status_reread` = 1)
@@ -414,7 +414,7 @@ test_that("a new study's requests describe the series chosen, copied before they
   expect_false(dir.exists(file.path(d, "spec", "series", "tflspec_v1")))
   ai <- unlist(lapply(list.files(file.path(d, "ai"), "[.]md$", full.names = TRUE, recursive = TRUE),
                       readLines, encoding = "UTF-8", warn = FALSE))
-  expect_true(any(grepl("acme_v1/standard_table", ai, fixed = TRUE)))
+  expect_true(any(grepl("acme_v1/standard_table_style", ai, fixed = TRUE)))
 })
 
 test_that("the requests written into a study open: its study.yml and spec kept", {
@@ -446,7 +446,7 @@ test_that("step 1 in the app: read, then a new study written, registered and ope
   local_home()
   ai_study()
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   shiny::testServer(server_for("XYZ-1"), {
     rv <- session$userData$rv
     ai <- session$userData$ai
@@ -498,7 +498,7 @@ test_that("step 1 in the app: the path given after an upload is the one read", {
   local_home()
   ai_study()
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   shiny::testServer(server_for("XYZ-1"), {
     session$setInputs(`ai-toc_path` = file.path(tempdir(), "missing.xlsx"))
     expect_match(output$`ai-toc_check`$html, "No file", fixed = TRUE)
@@ -513,7 +513,7 @@ test_that("Browse... fills the path from the computer's dialog; cancelled, nothi
   old <- options(tflplanner.ai_drafts = TRUE,
                  tflplanner.choose_dir = function(default) ai_adam,
                  tflplanner.choose_file = function(default) character())
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   expect_identical(.ai_choose_dir(), ai_adam)
   expect_true(is.na(.ai_choose_file()))
   shiny::testServer(server_for("XYZ-1"), {
@@ -612,7 +612,7 @@ test_that("Browse... in the app: the dialog is given the study's folder", {
                    got$files <- default
                    character()
                  })
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   shiny::testServer(server_for("XYZ-1"), {
     session$setInputs(`ai-study_mode` = "open", `ai-adam_dir` = "", `ai-toc_path` = "",
                       `ai-shell_paths` = "")
@@ -666,7 +666,7 @@ test_that("Browse... for the references in the app: the dialog is given the TOC'
                    got$refs <- default
                    character()
                  })
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   shiny::testServer(server_for("XYZ-1"), {
     session$setInputs(`ai-study_mode` = "new", `ai-new_id` = "", `ai-toc_path` = toc,
                       `ai-shell_paths` = "", `ai-adam_spec` = "", `ai-ref_path` = "")
@@ -680,7 +680,7 @@ test_that("New study > the AI sample: the study made at once, open in the AI tab
   local_home()
   ai_study()
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   sent <- ai_catch_updates()
   shiny::testServer(server_for("XYZ-1"), {
     session$setInputs(ns_from = "ai_sample", ns_id = "aitest-02", ns_root = studies_root(),
@@ -709,7 +709,7 @@ test_that("the ADaM folder put in: the chosen study's, following the ID; a folde
   expect_identical(.ai_adam_auto(NULL, "", root), "")
   expect_identical(.ai_adam_auto(NULL, "..", root), "")
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   sent <- ai_catch_updates()
   shiny::testServer(server_for("XYZ-1"), {
     adam <- function() sent$adam_dir$value
@@ -746,7 +746,7 @@ test_that("the sheets to choose from as soon as the workbook is given; the one c
                    sprintf("%s [%s]", sh[1L], basename(ai_toc)))
   expect_identical(nrow(.ai_sheet_names(file.path(tempdir(), "none.xlsx"))), 0L)
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   sent <- ai_catch_updates()
   shiny::testServer(server_for("XYZ-1"), {
     session$setInputs(`ai-toc_path` = ai_toc)
@@ -769,7 +769,7 @@ test_that("the sheets to choose from as soon as the workbook is given; the one c
 test_that("step 1's labels: the language of the AI's questions and notes; no chat's fields", {
   local_home()
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   ui <- as.character(app_ui("en"))
   expect_match(ui, "Language of the AI's questions and notes (language)", fixed = TRUE)
   expect_match(ui, "1 Write the prompt", fixed = TRUE)
@@ -792,7 +792,7 @@ test_that("the reports a request holds: one, the agent's; no chat's arguments gi
   ai_study()
   expect_identical(.ai_size_default("agent"), 1)
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   got <- new.env()
   local_mocked_bindings(.ai_prepare = function(dir, toc, adam, args = list(), ...) {
     got$args <- args
@@ -824,7 +824,7 @@ test_that("the requests to write: one report each; the workbook changed, read ag
   local_home()
   ai_study()
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   got <- new.env()
   local_mocked_bindings(.ai_write_requests = function(path, toc, toc_name, adam, args = list(),
                                                       shells = list()) {
@@ -865,7 +865,7 @@ test_that("the agent in the app: one prompt on step 2, to copy", {
   path <- out$study$path
   expect_true(file.exists(file.path(path, "AGENTS.md")))
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   shiny::testServer(server_for("AG-2"), {
     ai <- session$userData$ai
     expect_identical(ai$mode(), "agent")
@@ -873,7 +873,7 @@ test_that("the agent in the app: one prompt on step 2, to copy", {
     h <- output$`ai-agent_card`$html
     expect_match(h, "AGENTS.md", fixed = TRUE)
     expect_match(h, "Copy the prompt", fixed = TRUE)
-    expect_identical(ai$text("agent", "agent"), .ai_agent_prompt(path))
+    expect_identical(ai$text("agent", "agent"), .aitab_agent_prompt(path))
     # (one prompt: no message for the next requests, no other file to show)
     expect_no_match(h, "data-what=\"continue\"", fixed = TRUE)
     expect_no_match(h, "data-what=\"file\"", fixed = TRUE)
@@ -931,7 +931,7 @@ test_that("a report not built, from <request>-build.md: read first; its texts af
   ai_drafts_of(path, "demographics-1")
   ai_build_repair(path, "demographics-1", "T-14-1-1", "object 'ard' not found")
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   shiny::testServer(server_for("AG-4"), {
     ai <- session$userData$ai
     session$setInputs(`ai-status_reread` = 1)
@@ -1073,13 +1073,13 @@ test_that("the agent's first message: ai/agent_prompt.md when the study has it",
   out <- .ai_new_study("AG-3", ai_toc, "onco_toc_shell.xlsx", ai_adam, list(size = 3L), series = test_series)
   path <- out$study$path
   expect_true(file.exists(file.path(path, "ai", "agent_prompt.md")))
-  expect_identical(.ai_agent_prompt(path), out$prepared$agent_prompt)
+  expect_identical(.aitab_agent_prompt(path), out$prepared$agent_prompt)
   writeLines("Follow the steps.", file.path(path, "ai", "agent_prompt.md"))
-  expect_identical(.ai_agent_prompt(path), "Follow the steps.")
+  expect_identical(.aitab_agent_prompt(path), "Follow the steps.")
   # none (a study prepared before it was written): a plain one, its paths
   # from the study folder (no absolute path)
   unlink(file.path(path, "ai", "agent_prompt.md"))
-  m <- .ai_agent_prompt(path)
+  m <- .aitab_agent_prompt(path)
   expect_match(m, "ai/AGENTS.md", fixed = TRUE)
   expect_match(m, "continue", fixed = TRUE)
   expect_false(grepl(normalizePath(path, "/"), m, fixed = TRUE))
@@ -1092,7 +1092,7 @@ test_that("step 1 in the app: a workbook added to the requests; asked again, wri
   dir.create(d, showWarnings = FALSE)
   m <- ai_more_book(d)
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   shiny::testServer(server_for("XYZ-1"), {
     ai <- session$userData$ai
     n0 <- nrow(ai$requests())
@@ -1228,8 +1228,8 @@ test_that("the drafts' check: a level and what is to confirm a report, the fix t
   invisible(tfl_copy_templates(path, series = test_series))
   file.copy(sample_tokens_file(), file.path(path, "spec", "options.yml"))
   # (T-1 counts no BIGN: its own header, of the style's card id `header`, has
-  # no N -- standard_table's "(N={n})" would be a WARNING, N=NA)
-  writeLines(c("id: T-1", "kind: table", "label: One", "template: {name: tflspec_v1/standard_table}",
+  # no N -- standard_table_style's "(N={n})" would be a WARNING, N=NA)
+  writeLines(c("id: T-1", "kind: table", "label: One", "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}",
                "content:", "  - table_plan: {cols: TRT01A}", "  - id: header",
                "    plan_col_header: {header: [{line: '1', cols: .values, span: each, text: '{col}'}]}",
                "ai:", "  confirm:", "    - {where: content, item: plan_cells, why: the decimals}"),
@@ -1293,7 +1293,7 @@ test_that("review depth: a change is written into study.yml (its other keys kept
   local_home()
   path <- ai_study()
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   sy <- file.path(path, "study.yml")
   y0 <- yaml::read_yaml(sy)
   writeLines(c(readLines(sy, encoding = "UTF-8"), "ai:", "  language: Japanese"), sy, useBytes = TRUE)
@@ -1362,7 +1362,7 @@ test_that("run: a change is written into study.yml (other keys kept) and AGENTS.
   local_home()
   path <- ai_study()
   old <- options(tflplanner.ai_drafts = TRUE)
-  on.exit(options(old))
+  on.exit(options(old), add = TRUE)
   sy <- file.path(path, "study.yml")
   y0 <- yaml::read_yaml(sy)
   writeLines(c(readLines(sy, encoding = "UTF-8"), "ai:", "  language: Japanese"), sy, useBytes = TRUE)

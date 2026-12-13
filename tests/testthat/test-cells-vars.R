@@ -175,16 +175,16 @@ test_that("the company standard is copied into the study's, the chosen items onl
   co <- list(default = "n == 0 ~ \"0\"; {n:.0f} ({p:.1f%})",
              continuous = list(n = "{N:.0f}", `Mean (SD)` = "{mean:.1f} ({sd:.2f})"))
   d <- .cells_company_diff(p, co)
-  # the sample's study standard (its copy of the series' standard_table.yml)
+  # the sample's study standard (its copy of the series' standard_table_style.yml)
   # has the same default, no continuous rows:
   # the company's rows are one item
   expect_identical(d$key, "continuous")
   expect_true(is.na(d$study))
   expect_false(d$differs)
   q <- .spec_set_study_cells(p, .cells_company_apply(.cells_study(p), "continuous", co))
-  # (the study standard is its copy of the series' standard_table.yml)
+  # (the study standard is its copy of the series' standard_table_style.yml)
   expect_identical(files_changed(p$spec$text, q$spec$text),
-                   "spec/series/tflspec_v1/templates/standard_table.yml")
+                   "spec/series/tflspec_v1/templates/standard_table_style.yml")
   expect_identical(.cells_study(q)$continuous, co$continuous)
   expect_identical(nrow(.cells_company_diff(q, co)), 0L)
   # rows of its own: a row an item, the ticked one only copied

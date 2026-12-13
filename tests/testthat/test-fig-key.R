@@ -101,12 +101,12 @@ test_that("the checks pass a figure: report, and say an unknown name and a missi
   expect_match(.check_fig("F-9", d, p)$message, "needs time, censor")
 })
 
-test_that("the program is tflspec's call, the model's fit first", {
+test_that("the program calls the figure content, the model's fit first", {
   skip_on_cran()
   k <- fk_study()
   code <- program_code(k$study$planner, "F-9")
   fit <- grep("km_fit <-", code, fixed = TRUE)
-  call <- grep("^content <- tflspec::km_curves\\(", code)
+  call <- grep("^content <- km_curves\\(", code)
   expect_length(call, 1L)
   expect_true(length(fit) >= 1L && fit[1L] < call)
   expect_match(paste(code, collapse = "\n"), "Surv(AVAL, CNSR == 0) ~ TRT01A", fixed = TRUE)

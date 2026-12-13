@@ -3,7 +3,7 @@ kind: figure
 label: Hazard ratio of the time to first skin disorder by subgroup (forest plot, its
   own ARD)
 template:
-  name: tflspec_v1/standard_figure
+  name: [tflspec_v1/standard_letter, tflspec_v1/standard_figure_style]
 codelists:
   TRT01A:
     - value: Control

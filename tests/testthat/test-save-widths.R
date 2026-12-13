@@ -106,7 +106,7 @@ test_that("a listing's fitted widths are in the program the same save writes, an
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   col <- function(v, ...) list(fn = "listing_col", args = c(list(vars = v), list(...)))
   code <- tflspec::tfl_output("L-W1", "listing", data = list(source = "dataset", dataset = "ADAE"),
-    template = list(name = "tflspec_v1/standard_listing"),
+    template = list(name = "tflspec_v1/standard_letter"),
     content = list(tflspec::tfl_item("plan_listing", list(cols = list(
       col("USUBJID"), col("TRT01A"), col("AEDECOD", width = 31), col("AESEV"))))))
   tpl <- tflspec::tfl_output("L-W2", "listing", template = list(name = "listing", args = list(

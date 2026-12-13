@@ -1,7 +1,7 @@
 # A study-wide page edit (PR-3b: a study has no page layer of its own): it
 # writes the `page:` block of a style definition in the study's copy of a
-# series, <study>/spec/series/<series>/templates/<style>.yml (standard,
-# standard_table, small_listing ...; copied by tfl_copy_templates()).  The
+# series, <study>/spec/series/<series>/templates/<style>.yml (standard_letter,
+# small_letter, standard_a4 ...; copied by tfl_copy_templates()).  The
 # Page tab keeps its unsaved edits in the planner's `style_edits`
 # ("<series>/<style>" -> the page), as the series card keeps `series_edits`
 # (R/srv_series.R), and the study's save writes them (.save_yaml_spec(),
@@ -10,7 +10,7 @@
 
 # The copied definition file of a style (it may not exist)
 .style_page_file <- function(study_dir, series, style) {
-  file.path(.copy_root(study_dir), series, "templates", paste0(style, ".yml"))
+  tflspec::.series_template_file(file.path(.copy_root(study_dir), series), style)
 }
 
 .style_page_check_style <- function(style, fn) {

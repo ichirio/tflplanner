@@ -27,6 +27,7 @@ test_that("the draft writes and reads back as it is", {
 
 test_that("a company's workbook changes what the app offers", {
   skip_on_cran()
+  local_code_context()
   home <- home_for_test()
   f <- file.path(withr_tempdir(), "acme.xlsx")
   s <- .builtin_standards()
@@ -40,7 +41,8 @@ test_that("a company's workbook changes what the app offers", {
     call = "cards::ard_stack_hierarchical",
     kind = "categorical",
     defaults = "denominator = population, id = <id>, over_variables = TRUE",
-    statistics = NA, formats = NA, note = "AE by SOC / PT, with the Any row"))
+    statistics = NA, formats = NA, note = "AE by SOC / PT, with the Any row",
+    form = "", blank_as_missing = ""))
   s$settings$value[s$settings$key == "subject_id"] <- "SUBJID"
   s$default_header$left[1] <- "ACME Pharma"
   s$choices <- rbind(s$choices, data.frame(sheet = "page",
@@ -71,7 +73,10 @@ test_that("a company's workbook changes what the app offers", {
   expect_true("SAF" %in% st$planner$ard$populations$population_id)
   expect_true(all(c("ADaM", "SDTM") %in% st$planner$ard$datasets$level))
 
-  # the company keyword becomes its call with its defaults
+  # the company keyword becomes its call with its defaults (no study open:
+  # the company standards'; an open study reads its copy, canon 12-09,
+  # test-study-parts.R)
+  .use_study(NULL)
   st$planner$ard$analyses <- .normalize_ard_sheet(data.frame(
     output_id = "T1", analysis_id = "AE", method = "ae_socpt",
     dataset = "ADAE", population_id = "SAF", by = "TRTA",
@@ -97,6 +102,7 @@ test_that("a workbook that does not read is refused", {
 
 test_that("a table without data code starts from the company's template", {
   skip_on_cran()
+  local_code_context()
   home <- home_for_test()
   f <- file.path(withr_tempdir(), "acme.xlsx")
   s <- .builtin_standards()

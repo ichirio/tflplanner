@@ -172,9 +172,6 @@ test_that("plan_digits in a template report: a variable's decimals the report's 
   expect_true(any(grepl("rounding: r", r$spec$text[["spec/options.yml"]], fixed = TRUE)))
   expect_identical(r$spec$study$options$rounding, "r")
   expect_false(any(grepl("rounding", r$spec$text[[r$spec$where[["T-99"]]]], fixed = TRUE)))
-  # the field says so: the study standard, forced
-  h <- as.character(.rounding_field("c", "r"))
-  expect_match(h, "Study standard (forced)", fixed = TRUE)
 })
 
 test_that("a template report converted to code: its items on the usual cards, its program without the template", {

@@ -511,7 +511,7 @@ test_that("a report of its own rows set to another set has one set on its rows, 
   o$ard$analyses <- Filter(function(a) !identical(a$id, "BIGN"), o$ard$analyses)
   p <- .spec_set_output(p, id, o)
   o <- p$spec$outputs[[id]]
-  expect_identical(o$template, list(name = "tflspec_v1/standard_table"))
+  expect_identical(o$template, list(name = "tflspec_v1/standard_letter+standard_table_style"))
   expect_identical(tflspec::tfl_report_set(o), "SAF")
   q <- set_report_population(p, id, other)
   w <- q$spec$outputs[[id]]
