@@ -5,7 +5,7 @@ series.yml:
     source: package
     version: 0.0.24.9238
   at: 2026-12-03 16:21:39
-  md5: 778229640933c44970524fe767eee7f1
+  md5: fc788977ec69fa34091473051a1f6e77
 templates/forest_hr.yml:
   from:
     source: package
