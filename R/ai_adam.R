@@ -484,12 +484,12 @@ tfl_ai_study_init <- function(dir, adam = "adam", study_id = "STUDY-01", title =
   data.frame(id = unname(id), flag = fl, label = unname(label), stringsAsFactors = FALSE)
 }
 
-# The tokens of the package's sample standard (inst/extdata/standard/options.yml),
-# as the new study's options.yml writes them: the values are the file's
-# (#1051 T1 moves the standard into the standard catalog)
+# The tokens of the core series' options.yml (tflspec_v1's, read through the
+# series' folder: canon 12-12, tflspec has no standard of its own), as the
+# new study's options.yml writes them: the values are the file's
 .ai_standard_token_lines <- function() {
-  f <- system.file("extdata", "standard", tflspec::.study_file("options"), package = "tflspec")
-  tk <- if (nzchar(f)) tflspec::.yaml_read(f)$tokens
+  f <- file.path(tflspec::tfl_series_dir("tflspec_v1"), tflspec::.study_file("options"))
+  tk <- if (file.exists(f)) tflspec::.yaml_read(f)$tokens
   if (!length(tk)) return(character())
   c("# the company's tokens: the sample standard's (the header says {COMPANY}, {STATUS})",
     .ai_yaml_text(list(tokens = tk)))

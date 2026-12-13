@@ -12,24 +12,22 @@
 # the sheets of an ARD definition and their columns (tflspec's)
 .ard_sheets <- function() lapply(tflspec::tfl_ard_spec_template(), names)
 
-# A part of the inputs the reports and their programs use (canon 12-09):
-# while a study is open (.use_study()), the study's copy of its series'
-# part file (spec/series/<series>/<file>, copied with the series:
-# tfl_copy_templates()), tflspec's own when the copy has none; with no
-# study open, the company standards' (company_standards()).  `part`:
-# "ard_methods", "ard_statistics", "code_templates" or "settings" (the
-# settings sheet of the copy's company_standards.xlsx; tflplanner's
-# built-in settings when it has none).
+# A part of the inputs the reports and their programs use (canon 12-09,
+# 12-12): while a study is open (.use_study()), the study's copy of its
+# series' part file (spec/series/<series>/<file>, copied with the series:
+# tfl_copy_templates()); a part the copy has not is an error naming the
+# file and how to copy it (tflspec 5-11-11 SR0422: there is no standard in
+# tflspec to fall back to).  With no study open, the company standards'
+# (company_standards()), as with a context whose study folder is gone (a
+# study removed while it was open).  `part`: "ard_methods", "ard_statistics",
+# "code_templates" or "settings" (the settings sheet of the copy's
+# company_standards.xlsx, tflplanner's own workbook: tflplanner's built-in
+# settings when it has none).
 .study_part <- function(part) {
   root <- .code_context$root
-  if (is.null(root)) return(company_standards()[[part]])
+  if (is.null(root) || !dir.exists(root)) return(company_standards()[[part]])
   f <- .study_part_file(root, part)
-  if (is.null(f)) {
-    return(switch(part, ard_methods = tflspec::tfl_ard_methods(),
-                  ard_statistics = tflspec::tfl_ard_statistics(),
-                  code_templates = tflspec::tfl_builtin_standards()$code_templates,
-                  settings = .builtin_standards()$settings))
-  }
+  if (is.null(f)) return(.builtin_standards()$settings)
   key <- paste(f, file.mtime(f))
   hit <- .study_part_cache[[part]]
   if (!is.null(hit) && identical(hit$key, key)) return(hit$value)
@@ -44,13 +42,20 @@
 
 .study_part_cache <- new.env(parent = emptyenv())
 
-# The study's copy of a part file (its series' copy: one series a study),
-# NULL when it has none
+# tflspec's names of the part SPEC files (tflspec::.study_part_file())
+.study_part_names <- c(ard_methods = "methods", ard_statistics = "statistics",
+                       code_templates = "code_templates")
+
+# The study's copy of a part file (its series' copy: one series a study):
+# a part SPEC file's path, or an error when the copy has not it (tflspec's
+# reader); the settings' workbook's path, NULL when it has none
 .study_part_file <- function(root, part) {
+  if (part %in% names(.study_part_names)) {
+    return(tflspec::.study_part_file(root, .study_part_names[[part]]))
+  }
   have <- .study_series_copy_of(list(spec = list(study = list(dir = root))))
   if (!length(have$series)) return(NULL)
-  file <- if (identical(part, "settings")) "company_standards.xlsx" else paste0(part, ".yml")
-  f <- file.path(.series_copy_root(root), have$series[[1L]], file)
+  f <- file.path(.series_copy_root(root), have$series[[1L]], "company_standards.xlsx")
   if (file.exists(f)) f
 }
 

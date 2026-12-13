@@ -1,0 +1,322 @@
+spec_version: 2
+methods:
+  - method: continuous
+    label: Summary statistics
+    call: cards::ard_summary
+    kind: continuous
+    note: summary statistics of numeric variables
+  - method: categorical
+    label: Counts and percents
+    call: cards::ard_tabulate
+    kind: categorical
+    note: counts and percents of each level
+    blank_as_missing: 'true'
+  - method: dichotomous
+    label: Count of one level
+    call: cards::ard_tabulate_value
+    kind: categorical
+    note: 'counts of one level (args: value = list(VAR = "Y"))'
+  - method: missing
+    label: Missing counts
+    call: cards::ard_missing
+    kind: missing
+    note: missing and non-missing counts
+  - method: hierarchical
+    label: Nested counts (e.g. SOC / PT)
+    call: cards::ard_stack_hierarchical
+    kind: categorical
+    defaults: denominator = population, id = <id>
+    note: nested subject counts, outermost variable first (SOC | PT)
+  - method: max
+    label: Worst level per subject
+    call: cardx::ard_tabulate_max
+    kind: categorical
+    defaults: denominator = population, id = <id>
+    note: the worst level per subject; variables = the graded variable
+  - method: subjects
+    label: Subjects with a record
+    call: (subjects)
+    kind: categorical
+    note: subjects with a record of the data (after where); variables = a name for
+      the count
+    form: subjects
+  - method: total_n
+    label: Number of subjects
+    call: cards::ard_total_n
+    kind: none
+    note: number of subjects; variables blank
+  - method: proportion_ci
+    label: Proportion with CI
+    call: cardx::ard_categorical_ci
+    kind: none
+    formats: estimate=xx.x% | conf.low=xx.x% | conf.high=xx.x%
+    note: 'confidence interval of a proportion (args: method = "wilson" ...); statistics
+      keep some of estimate, conf.low, conf.high'
+  - method: mean_ci
+    label: Mean with CI
+    call: cardx::ard_continuous_ci
+    kind: none
+    formats: estimate=xx.x | conf.low=xx.x | conf.high=xx.x
+    note: 'confidence interval of a mean (args: conf.level = 0.9 ...); statistics
+      keep some of estimate, conf.low, conf.high'
+  - method: ttest
+    label: t test
+    call: cardx::ard_stats_t_test
+    kind: none
+    note: two-sample t test between the `by` groups (two of them)
+  - method: wilcox
+    label: Wilcoxon rank-sum test
+    call: cardx::ard_stats_wilcox_test
+    kind: none
+    note: Wilcoxon rank-sum test between the `by` groups (two of them)
+  - method: chisq
+    label: Chi-square test
+    call: cardx::ard_stats_chisq_test
+    kind: none
+    note: chi-square test of variables x by
+  - method: fisher
+    label: Fisher's exact test
+    call: cardx::ard_stats_fisher_test
+    kind: none
+    note: Fisher's exact test of variables x by
+  - method: cmh
+    label: Cochran-Mantel-Haenszel test
+    call: cardx::ard_stats_mantelhaen_test
+    kind: none
+    note: CMH test of variables x by, within the strata (strata column, e.g. a stratification
+      factor)
+  - method: prop_diff
+    label: Difference in proportions
+    call: cardx::ard_stats_prop_test
+    kind: none
+    note: difference in proportions between the two `by` groups, with its CI; variables
+      = a logical / 0-1 response
+  - method: lsmeans
+    label: Least-squares means
+    call: cardx::ard_emmeans_emmeans
+    kind: none
+    note: 'LS means of a model by arm, e.g. ANCOVA (args: formula = CHG ~ TRT01P +
+      BASE, method = "lm", response_type = "continuous"); by and variables blank'
+  - method: lsmeans_diff
+    label: Difference in least-squares means
+    call: cardx::ard_emmeans_contrast
+    kind: none
+    note: differences in LS means between arms, with CI and p-value (args as for lsmeans);
+      by and variables blank
+  - method: km
+    label: Kaplan-Meier estimates
+    call: cardx::ard_survival_survfit
+    kind: none
+    defaults: method.args = list(conf.type = "log-log")
+    note: 'Kaplan-Meier survival at times, or quantiles of the time to event (args:
+      y = "survival::Surv(AVAL, CNSR == 0)", times = c(6, 12) or probs = 0.5); variables
+      = the arm; the interval''s transformation is method.args = list(conf.type =
+      ) of the defaults column: log-log (SAS PROC LIFETEST''s default, which differs
+      from survfit''s own default, log) unless args gives method.args; a company''s
+      ARD methods may say another'
+  - method: logrank
+    label: Log-rank test
+    call: cardx::ard_survival_survdiff
+    kind: none
+    note: 'log-rank test between arms (args: formula = survival::Surv(AVAL, CNSR ==
+      0) ~ TRT01P); by and variables blank'
+  - method: abnormal
+    label: Abnormal post-baseline values
+    call: cardx::ard_tabulate_abnormal
+    kind: none
+    note: 'subjects with an abnormal post-baseline value, by baseline (args: postbaseline
+      = ANRIND, baseline = BNRIND, id = USUBJID); variables blank'
+  - method: incidence_rate
+    label: Incidence rate
+    call: cardx::ard_incidence_rate
+    kind: none
+    note: 'events per person-time with CI (args: time = <person-time column>, count
+      = <events column>, id = USUBJID); variables blank'
+  - method: regression
+    label: Model estimates
+    call: cardx::ard_regression
+    kind: none
+    note: 'a model''s estimates with CI, e.g. a Cox model''s hazard ratio (args: formula
+      = survival::Surv(AVAL, CNSR == 0) ~ TRTA, method = "coxph", package = "survival",
+      exponentiate = TRUE) or a logistic model''s odds ratio (method = "glm", method.args
+      = list(family = binomial), exponentiate = TRUE); by and variables blank'
+  - method: anova
+    label: ANOVA / ANCOVA table
+    call: cardx::ard_car_anova
+    kind: none
+    note: 'a model''s ANOVA table, type II or III (args: x = lm(CHG ~ TRTA + BASE,
+      data = data), type = "III"); by and variables blank'
+  - method: kruskal
+    label: Kruskal-Wallis test
+    call: cardx::ard_stats_kruskal_test
+    kind: none
+    note: Kruskal-Wallis test across the `by` groups (two or more)
+  - method: paired_ttest
+    label: Paired t test
+    call: cardx::ard_stats_paired_t_test
+    kind: none
+    note: 'paired t test between the two `by` levels (e.g. two visits) of each subject
+      (args: id = USUBJID)'
+  - method: paired_wilcox
+    label: Wilcoxon signed-rank test
+    call: cardx::ard_stats_paired_wilcox_test
+    kind: none
+    note: 'Wilcoxon signed-rank test between the two `by` levels of each subject (args:
+      id = USUBJID)'
+  - method: mcnemar
+    label: McNemar's test
+    call: cardx::ard_stats_mcnemar_test
+    kind: none
+    note: McNemar's test of variables x by, paired data (one record a subject, e.g.
+      a baseline and a post-baseline response)
+  - method: km_diff
+    label: Difference in Kaplan-Meier estimates
+    call: cardx::ard_survival_survfit_diff
+    kind: none
+    defaults: method.args = list(conf.type = "log-log")
+    note: 'differences in Kaplan-Meier survival between the arms at times, with CI
+      (args: x = survival::survfit(survival::Surv(AVAL, CNSR == 0) ~ TRTA, data =
+      data), times = c(6, 12)); by and variables blank; x is your own survfit() call
+      and gets nothing added: write conf.type = in it (the sample standard''s default
+      for the interval is log-log, SAS PROC LIFETEST''s default, while survfit''s
+      own is log; a company''s ARD methods may say another)'
+  - method: hierarchical_count
+    label: Nested event counts
+    call: cards::ard_stack_hierarchical_count
+    kind: none
+    defaults: denominator = population
+    note: 'events (records, not subjects) at each level of a hierarchy, e.g. AEBODSYS
+      | AEDECOD; with by and denominator for the overall column (args: overall = TRUE)'
+  - method: onesample_ttest
+    label: One-sample t test
+    call: cardx::ard_stats_t_test_onesample
+    kind: none
+    note: 'one-sample t test of each variable''s mean against mu, e.g. the change
+      from baseline in each arm (by), with CI (args: mu = 0)'
+  - method: onesample_wilcox
+    label: One-sample Wilcoxon signed-rank test
+    call: cardx::ard_stats_wilcox_test_onesample
+    kind: none
+    note: 'one-sample Wilcoxon signed-rank test of each variable against mu, in each
+      `by` group (args: mu = 0, conf.int = TRUE)'
+  - method: smd
+    label: Standardized mean difference
+    call: cardx::ard_smd_smd
+    kind: none
+    note: 'standardized mean difference between the two `by` groups, e.g. baseline
+      balance (args: std.error = TRUE)'
+  - method: poisson
+    label: Poisson rate test
+    call: cardx::ard_stats_poisson_test
+    kind: none
+    note: exact Poisson test of a rate, or the ratio of two arms' rates (by, two levels);
+      variables are the events and the person-time columns, in that order
+  - method: oneway
+    label: One-way ANOVA (Welch)
+    call: cardx::ard_stats_oneway_test
+    kind: none
+    note: 'one-way ANOVA across the groups, not assuming equal variances (args: formula
+      = AGE ~ TRT01A); by and variables blank'
+  - method: aov
+    label: Analysis of variance
+    call: cardx::ard_stats_aov
+    kind: none
+    note: 'analysis of variance of a model (args: formula = CHG ~ TRTA + BASE); by
+      and variables blank'
+  - method: mcnemar_long
+    label: McNemar's test, long data
+    call: cardx::ard_stats_mcnemar_test_long
+    kind: none
+    note: 'McNemar''s test on long data, a record per subject and `by` level, e.g.
+      baseline and week 12 responses (args: id = USUBJID)'
+  - method: records
+    label: Number of records
+    call: cards::ard_tabulate_rows
+    kind: none
+    note: the number of records (rows, not subjects) in each `by` group, e.g. the
+      number of adverse events per arm; variables blank
+  - method: labels
+    label: Variable labels
+    call: cards::ard_attributes
+    kind: none
+    note: the variables' labels (and classes), e.g. for a table's row headings
+  - method: nested_models
+    label: Test of nested models
+    call: cardx::ard_stats_anova
+    kind: none
+    note: 'nested models compared, e.g. a treatment-by-subgroup interaction (args:
+      formulas = list(AVALC ~ TRTA + SEX, AVALC ~ TRTA * SEX), method = "glm", method.args
+      = list(family = binomial)); by and variables blank'
+  - method: regression_basic
+    label: Model estimates (basic)
+    call: cardx::ard_regression_basic
+    kind: none
+    note: 'a model''s estimates with fewer columns than `regression` (args: formula
+      = CHG ~ TRTA + BASE, method = "lm"); by and variables blank'
+  - method: cohens_d
+    label: Cohen's d
+    call: cardx::ard_effectsize_cohens_d
+    kind: none
+    note: Cohen's d between the two `by` groups, with CI
+  - method: hedges_g
+    label: Hedges' g
+    call: cardx::ard_effectsize_hedges_g
+    kind: none
+    note: Hedges' g (Cohen's d corrected for small samples) between the two `by` groups,
+      with CI
+  - method: paired_cohens_d
+    label: Paired Cohen's d
+    call: cardx::ard_effectsize_paired_cohens_d
+    kind: none
+    note: 'Cohen''s d of paired data, the two `by` levels of each subject (args: id
+      = USUBJID)'
+  - method: paired_hedges_g
+    label: Paired Hedges' g
+    call: cardx::ard_effectsize_paired_hedges_g
+    kind: none
+    note: 'Hedges'' g of paired data, the two `by` levels of each subject (args: id
+      = USUBJID)'
+  - method: mood
+    label: Mood's test of scale
+    call: cardx::ard_stats_mood_test
+    kind: none
+    note: Mood's two-sample test of scale between the `by` groups (two of them)
+  - method: vif
+    label: Variance inflation factors
+    call: cardx::ard_car_vif
+    kind: none
+    note: 'variance inflation factors of a model''s terms (args: x = lm(CHG ~ TRTA
+      + BASE + AGE, data = data)); by and variables blank'
+  - method: wald
+    label: Wald test of model terms
+    call: cardx::ard_aod_wald_test
+    kind: none
+    note: 'Wald tests of a model''s terms (args: x = glm(AVALN ~ TRTA + SEX, family
+      = binomial, data = data)); by and variables blank'
+  - method: stack
+    label: Several analyses together
+    call: cards::ard_stack
+    kind: none
+    note: runs the analyses whose `parent` is this one on the same data, by the same
+      `by` (e.g. a demographics table's summaries and counts; overall = TRUE for a
+      Total column)
+  - method: subgroups
+    label: Within each subgroup
+    call: cards::ard_strata
+    kind: none
+    note: runs the analysis whose `parent` is this one within each level of `strata`
+      (and `by`), e.g. a response rate's difference in each subgroup of a forest plot's
+      table
+  - method: pairwise
+    label: Each pair of groups
+    call: cards::ard_pairwise
+    kind: none
+    note: 'runs the analysis whose `parent` is this one for each pair of levels of
+      the one column in `variables`, e.g. each arm against placebo (args: include
+      = "Placebo")'
+  - method: custom
+    label: Custom R code
+    call: (code)
+    kind: none
+    note: any R code in `code`; data and population are bound
+    form: code
