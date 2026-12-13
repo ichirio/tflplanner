@@ -102,9 +102,11 @@ tfl_series_add_templates <- function(to, from = "tflspec_v1", templates = NULL, 
     } else {
       row("template", t, if (identical(.copy_md5(dest), .copy_md5(f))) "same" else "kept_differs", why)
     }
-    p <- .copy_extends_of(f)
-    if (!is.null(p) && !(p %in% c(done, names(todo))) && file.exists(file.path(src$path, "templates", paste0(p, ".yml")))) {
-      todo[[p]] <- paste0("extended by ", t)
+    # (every parent of a list, each once; a parent the series does not have is skipped)
+    for (p in .copy_extends_of(f)) {
+      if (!(p %in% c(done, names(todo))) && file.exists(file.path(src$path, "templates", paste0(p, ".yml")))) {
+        todo[[p]] <- paste0("extended by ", t)
+      }
     }
   }
   srcs <- if (length(added)) file.path(src$path, "templates", paste0(added, ".yml")) else character()
