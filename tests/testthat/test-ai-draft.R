@@ -174,10 +174,10 @@ test_that("the drafts checked: tflspec's list (reports, next_steps, assumptions)
                     "repair", "problems_text") %in% names(r)))
   # (a row a report: ae-1's two)
   expect_identical(r$request, c("demographics-1", "efficacy-1", "ae-1", "ae-1", "figure-1"))
-  # (the first draft reads: OK, or a WARNING where the check finds one in it --
-  # the level is the check's raised over the collect's, one for every screen)
+  # (the shipped first draft checks clean: OK -- the level is the check's
+  # raised over the collect's, one for every screen)
   s1 <- r$status[1L]
-  expect_true(s1 %in% c("ok", "warning"))
+  expect_identical(s1, "ok")
   expect_identical(r$status, c(s1, "no answer", "error", "error", "no answer"))
   l1 <- .ai_check_level(s1)
   expect_identical(.ai_check_level(r$status), c(l1, "no draft", "ERROR", "ERROR", "no draft"))
@@ -382,15 +382,11 @@ test_that("step 3: the table, the status line and step 4 show the same level for
   d <- file.path(path, "ai", "spec", "outputs")
   a <- readLines(file.path(d, "T-14-3-5.yml"), encoding = "UTF-8")
   writeLines(sub("table_plan:", "table_plann:", a), file.path(d, "T-14-3-5.yml"))
-  opt <- file.path(path, "spec", "options.yml")
-  with_status <- readLines(opt)
-  writeLines(grep("STATUS", with_status, invert = TRUE, value = TRUE), opt)
-  # the series copies' options.yml give STATUS a default (tflspec SR1169):
-  # drop it there too, so no layer gives the token
-  for (so in list.files(file.path(path, "spec", "series"), "^options[.]yml$",
-                        recursive = TRUE, full.names = TRUE)) {
-    writeLines(grep("STATUS", readLines(so), invert = TRUE, value = TRUE), so)
-  }
+  # (the token is in the study's options.yml and in its copy of the series'
+  # options.yml: a study made empty has neither)
+  opts <- list.files(file.path(path, "spec"), "^options[.]yml$", recursive = TRUE, full.names = TRUE)
+  with_status <- stats::setNames(lapply(opts, readLines), opts)
+  for (opt in opts) writeLines(grep("STATUS", with_status[[opt]], invert = TRUE, value = TRUE), opt)
   old <- options(tflplanner.ai_drafts = TRUE)
   on.exit(options(old), add = TRUE)
   shiny::testServer(server_for("XYZ-1"), {
@@ -437,7 +433,7 @@ test_that("step 3: the table, the status line and step 4 show the same level for
     expect_match(r$first[r$output_id == "T-14-3-5"], "table_plan", fixed = TRUE)
     # the token given: T-14-1-1 is no longer ERROR; the request of the broken
     # draft is an ERROR in the collect, both its reports
-    writeLines(with_status, opt)
+    for (opt in opts) writeLines(with_status[[opt]], opt)
     session$setInputs(`ai-status_reread` = 2)
     lv <- agree()
     expect_false(lv[["T-14-1-1"]] %in% "ERROR")

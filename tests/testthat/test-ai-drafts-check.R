@@ -162,3 +162,21 @@ test_that("a page line with a key that is no cell (an unquoted comma): an error 
   expect_identical(z$status, "error")
   expect_match(z$problems_text, "must be quoted", fixed = TRUE)
 })
+
+test_that("every shipped example draft checks clean: no ERROR or WARNING, built", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  # (the example study: its TOC, its five ADaM files, its analysis sets ITT / SAF; the five drafts)
+  d <- dc_study(withr::local_tempdir())
+  ex <- list.files(system.file("ai", "example", "drafts", package = "tflplanner"))
+  expect_length(ex, 5L)
+  withr::local_options(tflspec.outputs_dir = file.path("ai", "spec", "outputs"))
+  st <- tflspec::tfl_read_study_spec(d)
+  p <- suppressWarnings(tflspec::tfl_check_spec(st, build = TRUE))
+  bad <- p[p$level %in% c("error", "warning"), , drop = FALSE]
+  expect_identical(nrow(bad), 0L, info = paste(bad$output_id, bad$message, collapse = "\n"))
+  # the drafts' own check agrees: every report OK
+  r <- suppressMessages(tfl_ai_collect_answers(d))
+  expect_setequal(r$reports$output_id, sub("[.]yml$", "", ex))
+  expect_true(all(r$reports$status == "ok"))
+})
