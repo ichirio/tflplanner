@@ -185,6 +185,13 @@ templates/tflspec_by_visit.yml:
     template: tflspec_by_visit
   at: 2026-12-13 00:47:36
   md5: fe2ea3c8a7e4b242562a00160b4a23c9
+templates/tflspec_event.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: tflspec_event
+  at: 2026-12-13 19:10:05
+  md5: 0a9194bd65ef2d9e7c4a3a63a331f49d
 templates/tflspec_hierarchy.yml:
   from:
     source: package
