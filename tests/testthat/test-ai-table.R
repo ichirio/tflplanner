@@ -19,7 +19,7 @@ ai_table_study <- function(env = parent.frame()) {
   }
   tfl_ai_study_init(d, adam = "adam", study_id = "XYZ-ONC-01")
   # (its copy of the series, until the AI's study init copies one: plan 22.5)
-  file.copy(test_path("fixtures", "ai-init", "series"), file.path(d, "spec"), recursive = TRUE)
+  place_init_series(d)
   d
 }
 
@@ -407,7 +407,7 @@ test_that("an ADaM folder: one file a dataset, .sas7bdat > .xpt > .rds > .parque
   on.exit(unlink(st_dir, recursive = TRUE), add = TRUE)
   tfl_ai_study_init(st_dir, adam = d, study_id = "X-1")
   # (its copy of the series, until the AI's study init copies one: plan 22.5)
-  file.copy(test_path("fixtures", "ai-init", "series"), file.path(st_dir, "spec"), recursive = TRUE)
+  place_init_series(st_dir)
   y <- yaml::read_yaml(file.path(st_dir, "spec", "data.yml"))
   ds <- vapply(y$datasets, `[[`, "", "dataset")
   expect_identical(ds, c("ADAE", "ADSL", "ADVS"))
