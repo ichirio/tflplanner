@@ -20,11 +20,11 @@ test_that("no word from deny-words.txt appears in R/, man/, vignettes/, inst/, t
   files <- files[normalizePath(files) != normalizePath(deny_file)]
   hits <- character()
   for (f in files) {
-    bytes <- readBin(f, "raw", n = file.size(f))
-    if (any(bytes == as.raw(0L))) next  # binary
+    bytes <- readBin(f, "raw", n = min(8192L, file.size(f)))
+    if (any(bytes == as.raw(0L))) next  # true binary (NUL byte), not by extension
     lines <- suppressWarnings(readLines(f, warn = FALSE, encoding = "UTF-8"))
     for (p in pats) {
-      n <- which(grepl(p, lines, perl = TRUE, useBytes = TRUE))
+      n <- which(grepl(p, lines, perl = TRUE, useBytes = TRUE, ignore.case = TRUE))
       if (length(n)) {
         hits <- c(hits, paste0(sub(paste0("^", root, "/?"), "", f), ":", n, "  [", p, "]"))
       }

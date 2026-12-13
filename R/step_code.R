@@ -1,5 +1,5 @@
-# A report's steps of its own code (the user-program design, 2026-10-12;
-# C:/Yrepo/_archive/user-program-per-step-design-2026-10-12.md).  A report
+# A report's steps of its own code (the user-program design note,
+# 2026-10-12).  A report
 # is a table, a listing or a figure; its data step and its content step are
 # each the definition (the GUI) or the user's own R -- the report sheet's
 # data_code and content_code (tflspec): a step whose code is not blank is

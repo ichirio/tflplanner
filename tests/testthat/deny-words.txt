@@ -1,7 +1,8 @@
 # Words that must not appear in the package's source tree (R/, man/,
 # vignettes/, inst/, tests/). One regular expression per line (extended,
-# case-sensitive). Blank lines and lines starting with # are ignored.
+# case-insensitive). Blank lines and lines starting with # are ignored.
 # test-deny-words.R fails and names file:line for every hit.
 TAK-[0-9]
 ydisctools
 Novartis
+Yrepo
