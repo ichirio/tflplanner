@@ -1,3 +1,4 @@
+spec_version: 3
 id: T-14-1-1S
 kind: table
 label: Demographic characteristics (its ARD one ard_stack call)
