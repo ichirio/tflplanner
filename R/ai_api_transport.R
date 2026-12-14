@@ -46,16 +46,41 @@
   2^i
 }
 
-# The API's own words for an error: its type and message
-.ai_api_said <- function(body) {
+# The API's own words for an error: its type and message (the Anthropic
+# shape, body$error).  Any other body (AWS's {"message": ...} or
+# {"Message": ...}, plain text) is shown as it came, on one line, cut at
+# about 300 characters (no headers).  `hide`: the request's secrets (its
+# key or token, the AWS key ID) -- taken out wherever they appear.
+.ai_api_said <- function(body, hide = character()) {
   e <- if (is.list(body)) body$error
-  if (!is.list(e)) return("")
-  paste0(": ", paste(c(e$type, e$message), collapse = ": "))
+  said <- if (is.list(e)) {
+    paste(c(e$type, e$message), collapse = ": ")
+  } else if (is.list(body) && length(body)) {
+    gsub("\\\\[nrt]", " ", as.character(jsonlite::toJSON(body, auto_unbox = TRUE, null = "null")))
+  } else if (is.character(body)) {
+    paste(body, collapse = " ")
+  } else {
+    ""
+  }
+  said <- trimws(gsub("[[:space:]]+", " ", said))
+  if (!nzchar(said)) return("")
+  for (h in hide[nzchar(hide)]) said <- gsub(h, "[hidden]", said, fixed = TRUE)
+  # a SigV4 signature or credential, whatever its key
+  said <- gsub("(Signature|Credential)=[^,; \"]+", "\\1=[hidden]", said)
+  if (nchar(said) > 300L) said <- paste0(substr(said, 1L, 300L), "...")
+  paste0(": ", said)
+}
+
+# The secrets of a connection's request, to keep out of a message
+.ai_api_hide <- function(conn) {
+  v <- tryCatch(.ai_api_secret(conn)$value, error = function(e) NULL)
+  v <- as.character(unlist(v, use.names = FALSE))
+  c(v, paste("Bearer", v))
 }
 
 .ai_api_fail <- function(conn, res, tries) {
   st <- res$status
-  said <- .ai_api_said(res$body)
+  said <- .ai_api_said(res$body, .ai_api_hide(conn))
   at <- function(stage, words, ...) {
     .ai_api_error(stage, paste0(sprintf("The connection \"%s\" stopped at: %s", conn$name, words), ...),
                   status = st)
@@ -159,6 +184,10 @@
     return(list(status = NA_integer_, error = msg, timeout = timeout))
   }
   parsed <- tryCatch(httr2::resp_body_json(resp), error = function(e) NULL)
+  # an error that is not JSON (an AWS plain-text body): its text
+  if (is.null(parsed) && httr2::resp_status(resp) >= 300L) {
+    parsed <- tryCatch(httr2::resp_body_string(resp), error = function(e) NULL)
+  }
   list(status = httr2::resp_status(resp), headers = as.list(httr2::resp_headers(resp)),
        body = parsed)
 }

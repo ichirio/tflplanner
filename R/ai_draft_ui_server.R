@@ -619,6 +619,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
            templates = !isFALSE(input$templates),
            agent_reads = as.character(input$agent_reads %||% character()),
            agent_max_reads = suppressWarnings(as.integer(input$agent_max_reads)),
+           max_levels = suppressWarnings(as.integer(input$max_levels)),
            sheets = as.character(input$sheets %||% character()),
            sheet_roles = roles_set() %||% roles_saved())
     }
@@ -1346,6 +1347,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       if (!is.null(x$templates)) shiny::updateCheckboxInput(session, "templates", value = x$templates)
       if (!is.null(x$agent_reads)) shiny::updateCheckboxGroupInput(session, "agent_reads", selected = x$agent_reads)
       if (!is.null(x$agent_max_reads)) shiny::updateNumericInput(session, "agent_max_reads", value = x$agent_max_reads)
+      if (!is.null(x$max_levels)) shiny::updateNumericInput(session, "max_levels", value = x$max_levels)
       refs(x$docs %||% character())
       # (the sheets: chosen once the workbooks' sheet names are known; until
       # then, and when the workbook is gone, the names kept are the choices)

@@ -280,3 +280,16 @@ test_that("tflspec's content calls get the study for a figure (its set's subject
   expect_identical(seen$kind, "table")
   expect_null(seen$study)
 })
+
+test_that("a sheets' edit of a spec read with no study fields keeps its study.yml's fields ({STUDY_ID})", {
+  skip_on_cran()
+  # (as a study's YAML read with no study fields given: .spec_rebase() with none)
+  p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
+  tb <- sheet_rows(p, "tables", "T-14-1-1")
+  tb$output_id <- NULL
+  tb$keep_where <- '!variable %in% "AGE"'
+  q <- set_sheet_rows(p, "tables", "T-14-1-1", tb)
+  st <- .code_spec(q)$study$study
+  expect_identical(st$study_id, "SAMPLE-01")
+  expect_identical(st$title, p$spec$study$study$title)
+})
