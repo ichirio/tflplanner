@@ -36,6 +36,15 @@
 #'   known, or not among the context's `templates`, and a dataset not in
 #'   the context's `datasets` are warnings.
 #'
+#' * The drafts' R, first: an answer read from the AI's draft files
+#'   ([tfl_ai_collect_answers()] sets its `draft_files`) has the R of those
+#'   files checked with [tfl_ai_check_r()]: a function a draft may not
+#'   call (the table `inst/ai/r_allowlist.csv`, listed in
+#'   `ai/AGENTS.md`) is an error whose `where` is the report and the place
+#'   of the R (`T-14-3-1 R data$adae_sub$where`), and no other check reads
+#'   the drafts until it is fixed.  An answer not read from draft files is
+#'   not checked so.
+#'
 #' @param answer A `tfl_ai_answer` ([tfl_ai_parse()]).
 #' @param context The [tfl_ai_context()] the prompt was made with; `NULL`
 #'   for none (only what needs no context is checked).
@@ -73,6 +82,21 @@ tfl_ai_check <- function(answer, context = NULL, adam = NULL) {
     }
   }
   p <- answer$problems
+  # the drafts' R (the files read as the drafts, `draft_files`: 6-4-1-5):
+  # a function they may not call is an error (6-4-1-4), and nothing else
+  # reads the drafts until it is fixed -- but a card or method named that
+  # is no function at all (a misspelt card), which the checks below say
+  # better: its row joins theirs
+  ra <- .ai_problems()
+  if (length(answer$draft_files)) {
+    rows <- .ai_r_allow_rows(answer$draft_files, context$study_dir)
+    ra <- .ai_r_allow_problems(rows)
+    if (any(!.ai_r_allow_unknown(rows))) {
+      p <- rbind(p, ra)
+      rownames(p) <- NULL
+      return(p[!duplicated(p), , drop = FALSE])
+    }
+  }
   more <- switch(answer$task,
     toc = if (!is.null(answer$sheets)) .ai_check_toc(answer, context),
     figure = if (!is.null(answer$design)) {
@@ -80,7 +104,7 @@ tfl_ai_check <- function(answer, context = NULL, adam = NULL) {
     },
     table = if (!is.null(answer$header)) .ai_check_table(answer, context)
   )
-  p <- rbind(p, more %||% .ai_problems())
+  p <- rbind(p, more %||% .ai_problems(), ra)
   p <- p[!duplicated(p), , drop = FALSE]
   rownames(p) <- NULL
   p
@@ -342,12 +366,19 @@ tfl_ai_repair_prompt <- function(answer, problems = NULL, context = NULL) {
     ""
   }
   syntax <- any(problems$where %in% c("block", "answer"))
+  # (a function a draft may not call: the list it may, 6-4-1-6)
+  r_allow <- any(.ai_r_allow_is(problems$where))
   fmt <- if (is.na(answer$format)) "yaml" else answer$format
   fill <- list(
     problems = paste(.ai_md_table(problems[c("severity", "where", "problem")]),
                      collapse = "\n"),
     schema = schema,
-    format_rules = if (syntax) paste0("\n", .ai_format_rules(fmt)) else ""
+    format_rules = if (syntax) paste0("\n", .ai_format_rules(fmt)) else "",
+    r_allow = if (r_allow) paste0(
+      "\nA problem `<report> R <place>` names a function the draft's R may not call and where ",
+      "the R is (`data$adae_sub$where`). Rewrite that R with the functions the list in ",
+      "`ai/AGENTS.md` (*R functions a draft may use*) allows -- or with a template or a card -- ",
+      "and nothing else.\n") else ""
   )
   .ai_text(sub("\n+$", "", .ai_fill(.ai_prompt_file("repair"), fill)))
 }
