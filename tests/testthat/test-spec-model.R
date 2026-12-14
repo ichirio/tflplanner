@@ -236,7 +236,7 @@ test_that("a report's items say where each argument comes from (#417)", {
   expect_identical(vapply(x$own, function(it) it$fn, "")[1L], "table_plan")
   # a named-dots verb key by key; any other verb the layer's whole
   pc <- x$items[[match("plan_cells", fns)]]
-  expect_identical(pc$arg_from[["default"]], "defaults")
+  expect_identical(pc$arg_from[["categorical"]], "defaults")
   expect_identical(pc$arg_from[["continuous"]], "own")
   expect_identical(pc$below$fn, "plan_cells")
   st <- x$items[[match("plan_stub", fns)]]
@@ -297,7 +297,7 @@ test_that("a card's edit writes that report's YAML only, its content only; Rever
   p <- .builder_item_write(s$planner, id, "plan_stub", utils::modifyList(it$args, list(indent = 3L)))
   st <- .spec_output(p, id)
   own <- Filter(function(x) identical(x$fn, "plan_stub"), st$content)[[1L]]
-  expect_identical(own$args, list(name = "row_label", before = TRUE, heading = "", indent = 3L))
+  expect_identical(own$args, list(name = "row_label", heading = "", before = TRUE, indent = 3L))
   # only the report's file changes, and in it only lines of the content
   expect_identical(changed_files(s$planner$spec$text, p$spec$text), rel)
   y1 <- p$spec$text[[rel]]
@@ -484,8 +484,8 @@ test_that("the builder's cells and decimals are plan_cells(); the rounding the s
   st3$cat_format <- "nNpct"
   q <- builder_write(p, id, st3, was = st)
   expect_identical(cells(q)$categorical, "{n:.0f}/{N:.0f} ({p:.1f%})")
-  # (the sample standard's `na` is a key of the cells too, after the default)
-  expect_identical(setdiff(names(cells(q)), "na")[1:3], c("default", "categorical", "continuous"))
+  # (the sample standard's `na` is a key of the cells too, after the categorical count)
+  expect_identical(setdiff(names(cells(q)), "na")[1:2], c("categorical", "continuous"))
   st4 <- st
   st4$value <- "stat_fmt"
   q <- builder_write(p, id, st4, was = st)

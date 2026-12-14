@@ -23,13 +23,12 @@ page:
   rtf_tables: {auto_section: true}
   header:
     first:
-      - {left: "Sample Pharma (tflplanner sample)", right: DRAFT}
-      - {left: "Protocol: SAMPLE-01 (tflspec's oncology sample data)", right: "Page {PAGE} of {TOTAL_PAGES}"}
-      - {}
-      - {center: "{OUTPUT_LABEL}"}
-      - {center: "{OUTPUT_TITLE}"}
-      - {center: "({OUTPUT_POPULATION})"}
+      '1': {left: "{COMPANY}", right: "{STATUS}"}
+      '2': {left: "PROTOCOL: {STUDY_ID}", right: "Page {PAGE} of {TOTAL_PAGES}"}
+      '3': []
+      '4': {center: "{OUTPUT_LABEL}"}
+      '5': {center: "{OUTPUT_TITLE}"}
+      '6': {center: "({OUTPUT_POPULATION})"}
   footer:
     last:
-      - {left: "Source: tflspec's oncology sample study XYZ-ONC-01 (simulated ADaM data; not real patients)."}
       - {left: "{PROGRAM}       Generated on: {DATETIME}"}

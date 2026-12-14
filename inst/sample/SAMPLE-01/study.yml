@@ -20,6 +20,9 @@ settings:
   adam_levels: define_xml
   adam_levels_file: data/adam/define.xml
   adam_levels_applied: '2026-11-22T00:00:00'
+tokens:
+  COMPANY: Sample Pharma
+  STATUS: DRAFT
 keys:
   id: USUBJID
 created: '2026-10-16'
