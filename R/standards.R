@@ -461,7 +461,7 @@ read_standards <- function(path) {
 
 # columns a company's workbook may lack (written before they were added):
 # they read as blank, and a method's blank label is its name (tflspec)
-.std_optional <- list(ard_methods = c("formats", "label"),
+.std_optional <- list(ard_methods = c("formats", "label", "min_n"),
                       ard_fn_keywords = "args",
                       toc_map = "rule_set",
                       toc_rules = c("label", "sheet_names", "topline_sheet_names",
