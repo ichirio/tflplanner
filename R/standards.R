@@ -395,7 +395,9 @@ standards_template <- function(path, from = c("builtin", "current")) {
 
 #' @rdname standards_template
 #' @export
-read_standards <- function(path) {
+read_standards <- function(path) .std_notes_once(.read_standards(path))
+
+.read_standards <- function(path) {
   b <- .builtin_standards()
   have <- readxl::excel_sheets(path)
   # a sheet name that is not a standard (a misspelling) is said, not ignored
@@ -508,11 +510,11 @@ read_standards <- function(path) {
     new <- ren[[old]]
     same <- if (endsWith(new, "_half_points")) " (the same half-point value)" else ""
     if (new %in% names(d)) {
-      warning("Standards sheet `", s, "`: both `", old, "` and `", new,
-              "`; `", new, "` is used, `", old, "` is not.", call. = FALSE)
+      .std_note(s, old, warn = TRUE, "Standards sheet `", s, "`: both `", old,
+                "` and `", new, "`; `", new, "` is used, `", old, "` is not.")
     } else {
-      message("Standards sheet `", s, "`: `", old, "` read as `", new, "`",
-              same, ".")
+      .std_note(s, old, warn = FALSE, "Standards sheet `", s, "`: `", old,
+                "` read as `", new, "`", same, ".")
       d[[new]] <- d[[old]]
     }
     d[[old]] <- NULL
@@ -520,12 +522,58 @@ read_standards <- function(path) {
   for (old in intersect(.std_removed[[s]], names(d))) {
     v <- as.character(d[[old]])
     if (any(!is.na(v) & nzchar(trimws(v)))) {
-      warning("Standards sheet `", s, "`: column `", old,
-              "` is no longer used; its values are not read.", call. = FALSE)
+      .std_note(s, old, warn = TRUE, "Standards sheet `", s, "`: column `", old,
+                "` is no longer used; its values are not read.")
     }
     d[[old]] <- NULL
   }
   d
+}
+
+# The notes of the old columns (.std_old_columns()) of one import -- a
+# study made, a workbook taken in -- each sheet's column once (spec
+# 7-2-2-2-3), however many times the import reads the workbook: collected
+# while .std_notes_once() runs, shown when its outermost call ends.
+# Outside one, a note is shown at once.
+.std_notes <- new.env(parent = emptyenv())
+
+.std_note <- function(sheet, column, warn, ...) {
+  text <- paste0(...)
+  key <- paste(sheet, column, sep = "\r")
+  if (is.null(.std_notes$keys)) return(.std_note_show(text, warn))
+  if (key %in% .std_notes$keys) return(invisible())
+  .std_notes$keys <- c(.std_notes$keys, key)
+  .std_notes$notes <- c(.std_notes$notes, list(list(text = text, warn = warn)))
+  invisible()
+}
+
+.std_note_show <- function(text, warn) {
+  if (warn) warning(text, call. = FALSE) else message(text)
+}
+
+.std_notes_once <- function(expr) {
+  if (!is.null(.std_notes$keys)) return(expr)
+  .std_notes$keys <- character()
+  .std_notes$notes <- list()
+  on.exit({
+    notes <- .std_notes$notes
+    .std_notes$keys <- NULL
+    .std_notes$notes <- NULL
+    for (n in notes) .std_note_show(n$text, n$warn)
+  }, add = TRUE)
+  expr
+}
+
+# `expr` with the notes it makes dropped (a check that a file reads)
+.std_notes_drop <- function(expr) {
+  old <- list(keys = .std_notes$keys, notes = .std_notes$notes)
+  .std_notes$keys <- character()
+  .std_notes$notes <- list()
+  on.exit({
+    .std_notes$keys <- old$keys
+    .std_notes$notes <- old$notes
+  }, add = TRUE)
+  expr
 }
 
 .standards_file <- function(home = tflplanner_home()) {
@@ -582,7 +630,7 @@ read_standards <- function(path) {
 # Does the workbook read (warnings are not failures)?
 .standards_reads <- function(path) {
   tryCatch({
-    suppressWarnings(read_standards(path))
+    .std_notes_drop(suppressWarnings(read_standards(path)))
     TRUE
   }, error = function(e) FALSE)
 }
