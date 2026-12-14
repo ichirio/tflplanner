@@ -90,6 +90,25 @@ test_that("a study-wide edit goes to the definition its value comes from; the pa
   expect_identical(texts_changed(p, s), "spec/outputs/T-14-1-1.yml")
 })
 
+test_that("a value set back to the file's leaves no edit when the file keys its lines by number", {
+  skip_on_cran()
+  p <- page_sample()
+  # (the study's copy of small_letter with its lines keyed, '1': ..., as
+  # tflspec's page styles write them)
+  ch <- .pgs_chain(.pgs_spec(p)$study, "tflspec_v1/small_letter")
+  f <- ch$files[[match("small_letter", ch$chain)]]
+  y <- readLines(f)
+  at <- grep("^      - ", y)
+  y[at] <- sprintf("      '%d': %s", seq_along(at), sub("^      - ", "", y[at]))
+  writeLines(y, f)
+  expect_identical(names(.pgs_chain(.pgs_spec(p)$study, "tflspec_v1/small_letter")$pages$small_letter$header$first)[1:2],
+                   c("1", "2"))
+  r <- .pgs_set_arg(p, "@tflspec_v1/small_letter", "rtf_page", "margin_left_in", 0.6)
+  expect_true("tflspec_v1/small_letter" %in% names(r$style_edits))
+  r <- .pgs_set_arg(r, "@tflspec_v1/small_letter", "rtf_page", "margin_left_in", 0.5)
+  expect_false("tflspec_v1/small_letter" %in% names(r$style_edits))
+})
+
 test_that("a code report chooses its page style (its look kept); a template report's is its template's", {
   skip_on_cran()
   p <- page_sample()

@@ -410,15 +410,12 @@ read_standards <- function(path) {
     if (s == "setup_code") return(.read_setup_code(path, b[[s]]))
     # a TOC rule set's suffixes keep their blanks (" - Phase 1 Part")
     d <- .read_sheet_text(path, s, trim_ws = s != "toc_rules")
-    # a column added to the standards later may be left out
-    for (k in intersect(.std_optional[[s]], setdiff(names(b[[s]]), names(d)))) {
-      d[[k]] <- NA_character_
-    }
-    # (a study-row sheet takes the columns of the sheet it seeds: one that
-    # sheet gained later, e.g. default_report's `template`, is left blank in
-    # a workbook written before it)
-    if (startsWith(s, "default_")) {
-      for (k in setdiff(names(b[[s]]), names(d))) d[[k]] <- NA_character_
+    d <- .std_old_columns(d, s)
+    # a column the workbook may leave out (added later) reads as blank (an
+    # empty sheet too: ard_fn_keywords' rows are none by default)
+    req <- .std_required(s, names(b[[s]]))
+    for (k in setdiff(names(b[[s]]), c(req, names(d)))) {
+      d[[k]] <- rep(NA_character_, nrow(d))
     }
     miss <- setdiff(names(b[[s]]), names(d))
     if (length(miss)) {
@@ -459,9 +456,15 @@ read_standards <- function(path) {
   d
 }
 
-# columns a company's workbook may lack (written before they were added):
-# they read as blank, and a method's blank label is its name (tflspec)
-.std_optional <- list(ard_methods = c("formats", "label"),
+# Columns a company's workbook may lack (written before they were added):
+# they read as blank, and a method's blank label is its name (tflspec).
+# Every column a sheet gained after its first version is here, so a
+# workbook of an earlier version reads (spec 7-2-2-2; test-standards.R
+# keeps each sheet's first columns).  ard_methods' later ones are the
+# catalog's (tflspec::tfl_ard_methods()): formats, label (tflspec 09-30),
+# form and blank_as_missing (tflspec#1215), min_n (tflspec#1248).
+.std_optional <- list(ard_methods = c("formats", "label", "form",
+                                      "blank_as_missing", "min_n"),
                       ard_fn_keywords = "args",
                       toc_map = "rule_set",
                       toc_rules = c("label", "sheet_names", "topline_sheet_names",
@@ -471,6 +474,59 @@ read_standards <- function(path) {
                                     "shell_phase_suffix", "id_rule", "id_pattern",
                                     "type_from", "note"),
                       codelists = c("set", "label", "order", "under", "note"))
+
+# The columns a sheet must have (`cols`: the built-in sheet's): all but the
+# optional ones.  A study-row sheet (default_*) needs none: it takes the
+# columns of the sheet it seeds, which gains columns as rtfreporter does
+# (default_report's `template`); setup_code needs `code`.
+.std_required <- function(sheet, cols) {
+  if (startsWith(sheet, "default_")) return(character())
+  if (sheet == "setup_code") return("code")
+  setdiff(cols, .std_optional[[sheet]])
+}
+
+# Columns a later version renamed or removed (tflspec's sheet columns,
+# its .ard_spec_retired): an old workbook's are read, not dropped silently
+# (spec 7-2-2-2-1, 7-2-2-2-2).  Reading old files only, not an alias.
+# The font sizes were half-points before their rename too (tflspec
+# bb3ba2f3): the same value.
+.std_renamed <- list(
+  default_layout = c(stub_into = "stub_name", group_show = "group_keep",
+                     colpages_carry = "colpages_keep"),
+  default_columns = c(width = "rel_width"),
+  default_report = c(table_font_size = "table_font_size_half_points",
+                     title_font_size = "title_font_size_half_points",
+                     footnote_font_size = "footnote_font_size_half_points"))
+.std_removed <- list(default_layout = "pages_by", default_report = "user_output")
+
+# Sheet `s` read (`d`) with its renamed columns under their new names (a
+# message; the new one wins when both are there, a warning) and its
+# removed columns left out (a warning when they hold values)
+.std_old_columns <- function(d, s) {
+  ren <- .std_renamed[[s]]
+  for (old in intersect(names(ren), names(d))) {
+    new <- ren[[old]]
+    same <- if (endsWith(new, "_half_points")) " (the same half-point value)" else ""
+    if (new %in% names(d)) {
+      warning("Standards sheet `", s, "`: both `", old, "` and `", new,
+              "`; `", new, "` is used, `", old, "` is not.", call. = FALSE)
+    } else {
+      message("Standards sheet `", s, "`: `", old, "` read as `", new, "`",
+              same, ".")
+      d[[new]] <- d[[old]]
+    }
+    d[[old]] <- NULL
+  }
+  for (old in intersect(.std_removed[[s]], names(d))) {
+    v <- as.character(d[[old]])
+    if (any(!is.na(v) & nzchar(trimws(v)))) {
+      warning("Standards sheet `", s, "`: column `", old,
+              "` is no longer used; its values are not read.", call. = FALSE)
+    }
+    d[[old]] <- NULL
+  }
+  d
+}
 
 .standards_file <- function(home = tflplanner_home()) {
   file.path(home, "standards", "company_standards.xlsx")

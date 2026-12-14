@@ -36,13 +36,16 @@ test_that("a company's workbook changes what the app offers", {
     row = c("n", "Mean (SD)"), template = c("{N}", "{mean} ({sd})"),
     digits = c("0", "1,2")))
   s$default_digits$digits[s$default_digits$statistic == "mean"] <- "2"
-  s$ard_methods <- rbind(s$ard_methods, data.frame(
+  m <- data.frame(
     method = "ae_socpt", label = "AE by SOC / PT",
     call = "cards::ard_stack_hierarchical",
     kind = "categorical",
     defaults = "denominator = population, id = <id>, over_variables = TRUE",
     statistics = NA, formats = NA, note = "AE by SOC / PT, with the Any row",
-    form = "", blank_as_missing = ""))
+    form = "", blank_as_missing = "")
+  # (the catalog's min_n, tflspec#1248: none for this method)
+  if ("min_n" %in% names(s$ard_methods)) m$min_n <- NA
+  s$ard_methods <- rbind(s$ard_methods, m)
   s$settings$value[s$settings$key == "subject_id"] <- "SUBJID"
   s$default_header$left[1] <- "ACME Pharma"
   s$choices <- rbind(s$choices, data.frame(sheet = "page",
@@ -158,6 +161,108 @@ test_that("a company's methods sheet written before labels still reads", {
   expect_true(all(is.na(m$label)))
 })
 
+test_that("a company's methods sheet written before min_n still reads, min_n missing", {
+  home_for_test()
+  f <- file.path(withr_tempdir(), "old.xlsx")
+  s <- .builtin_standards()
+  # (min_n: tflspec's catalog has it from tflspec#1248)
+  has <- "min_n" %in% names(s$ard_methods)
+  s$ard_methods$min_n <- NULL
+  writexl::write_xlsx(s, f)
+  m <- read_standards(f)$ard_methods
+  expect_identical("min_n" %in% names(m), has)
+  if (has) expect_true(all(is.na(m$min_n)))
+})
+
+# Each sheet's columns in its first version (spec 7-2-2-2): a workbook of
+# that version must read, so a column a sheet gains later is optional
+# (.std_optional).  Write a new sheet's here; never add to a sheet's list.
+# The study-row sheets (default_*) need none of their columns.
+first_columns <- list(
+  about = c("key", "value"),
+  settings = c("key", "value", "note"),
+  choices = c("sheet", "column", "value"),
+  cell_presets = c("preset", "variable", "row", "template", "digits"),
+  header_presets = c("preset", "line", "cols", "span", "text"),
+  statistics = c("key", "row", "template", "digits", "note"),  # digits: dropped 10-07
+  categorical_formats = c("key", "label", "template", "note"),
+  ard_methods = c("method", "call", "kind", "defaults", "statistics", "note"),
+  ard_statistics = c("statistic", "kind", "group", "label", "fmt", "fun", "note"),
+  figure_settings = c("type", "key", "value", "note"),
+  figure_colors = c("palette", "value", "colour", "note"),
+  figure_markers = c("marker", "shape", "fill", "colour", "size", "note"),
+  code_templates = c("name", "code", "note"),
+  setup_code = c("code", "note"),
+  listing_types = c("type", "label", "note"),
+  toc_map = c("item", "columns"),
+  toc_rules = c("rule_set", "label", "sheet_names", "topline_sheet_names",
+                "header_rows", "phase_values", "phase_blank", "number_suffix",
+                "title_suffix", "title_line", "topline_values", "topline_batch",
+                "shell_phase_suffix", "id_rule", "id_pattern", "type_from", "note"),
+  ard_fn_keywords = c("fn", "lang", "keyword", "rank", "note_ja", "note_en"),
+  populations = c("population_id", "dataset", "where", "derive", "note"),
+  datasets = c("dataset", "level", "path", "derive", "note"),
+  codelists = c("set", "variable", "value", "label", "order", "note"))
+
+test_that("no sheet requires a column it gained after its first version", {
+  home_for_test()
+  b <- .builtin_standards()
+  for (s in names(b)) {
+    req <- .std_required(s, names(b[[s]]))
+    if (startsWith(s, "default_")) {
+      expect_length(req, 0L)
+      next
+    }
+    expect_true(s %in% names(first_columns), label = paste("first columns of", s))
+    expect_identical(setdiff(req, first_columns[[s]]), character(), label = s)
+  }
+})
+
+test_that("a workbook with only each sheet's first columns reads, the later ones blank", {
+  home_for_test()
+  f <- file.path(withr_tempdir(), "first.xlsx")
+  b <- .builtin_standards()
+  old <- lapply(stats::setNames(names(b), names(b)), function(s) {
+    keep <- if (startsWith(s, "default_")) "note" else first_columns[[s]]
+    b[[s]][intersect(keep, names(b[[s]]))]
+  })
+  writexl::write_xlsx(old, f)
+  got <- read_standards(f)
+  expect_identical(names(got), names(b))
+  for (s in names(b)) {
+    expect_identical(names(got[[s]]), names(b[[s]]), label = s)
+    later <- setdiff(names(b[[s]]), names(old[[s]]))
+    expect_true(all(is.na(unlist(got[[s]][later]))), label = s)
+  }
+})
+
+test_that("a workbook without blank_as_missing gets the series' value, as a catalog without it", {
+  home_for_test()
+  f <- file.path(withr_tempdir(), "old-methods.xlsx")
+  s <- .builtin_standards()
+  s$ard_methods$blank_as_missing <- NULL
+  s$ard_methods$form <- NULL
+  writexl::write_xlsx(s, f)
+  suppressMessages(setup_tflplanner(standards = f))
+  on.exit(suppressMessages(setup_tflplanner(standards = "builtin")), add = TRUE)
+  st <- new_study("OLD-1")
+  .use_study(NULL)
+  st$planner$ard$analyses <- .normalize_ard_sheet(data.frame(
+    output_id = "T1", analysis_id = "SEX", method = "categorical",
+    dataset = "ADSL", population_id = "SAF", by = "TRT01A",
+    variables = "SEX"), "analyses")
+  spec <- .ard_spec(st$planner$ard)
+  code <- .ard_spec_code(spec)
+  # tflspec's own catalog without the columns: the same program
+  m <- .builtin_standards()$ard_methods
+  m$blank_as_missing <- NULL
+  m$form <- NULL
+  expect_identical(code, tflspec::tfl_ard_code(
+    spec, statistics = .std_ard_statistics(), methods = m))
+  # a blank text value of a categorical variable counts as missing
+  expect_true(any(grepl('na_if(.x, "")', code, fixed = TRUE)))
+})
+
 test_that("a company's report rows written before the report sheet's template column still read", {
   home_for_test()
   f <- file.path(withr_tempdir(), "old-report.xlsx")
@@ -168,6 +273,34 @@ test_that("a company's report rows written before the report sheet's template co
   expect_true("template" %in% names(r))
   expect_true(all(is.na(r$template)))
   expect_identical(r$file, .builtin_standards()$default_report$file)
+})
+
+test_that("7-2-2-2-1: a renamed column is read under its new name, with a message", {
+  home_for_test()
+  f <- file.path(withr_tempdir(), "old-names.xlsx")
+  s <- .builtin_standards()
+  names(s$default_columns)[names(s$default_columns) == "rel_width"] <- "width"
+  writexl::write_xlsx(s, f)
+  expect_message(r <- read_standards(f), "`width` read as `rel_width`")
+  expect_identical(r$default_columns$rel_width,
+                   .builtin_standards()$default_columns$rel_width)
+  # both there: the new one wins, with a warning
+  s$default_columns$rel_width <- "50"
+  writexl::write_xlsx(s, f)
+  expect_warning(r <- read_standards(f), "`rel_width` is used, `width` is not")
+  expect_true(all(r$default_columns$rel_width == "50"))
+})
+
+test_that("7-2-2-2-2: a removed column with values is warned about, an empty one is not", {
+  home_for_test()
+  f <- file.path(withr_tempdir(), "removed.xlsx")
+  s <- .builtin_standards()
+  s$default_layout$pages_by <- "PARAMCD"
+  writexl::write_xlsx(s, f)
+  expect_warning(read_standards(f), "`pages_by` is no longer used")
+  s$default_layout$pages_by <- NA_character_
+  writexl::write_xlsx(s, f)
+  expect_no_warning(read_standards(f))
 })
 
 # ---- safe writes of the company workbook
