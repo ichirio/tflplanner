@@ -256,23 +256,23 @@
   }
   tpl_modal_ui <- function() {
     shiny::tagList(lapply(report_types(), function(kind) {
-      tp <- .tpl_list(kind, shiny::isolate(rv$study$path))
+      # (the list as a tree: page and look, then the kind's templates by
+      # what each extends, spec 2-4-7-1)
+      tr <- .tpl_tree(kind, .tpl_tree_rows(shiny::isolate(rv$study$path)))
       ser <- .tpl_series_templates()
+      tp <- tr$name[tr$selectable]
       shiny::conditionalPanel(
         sprintf("input.modal_type == '%s'", kind),
-        if (!nrow(tp)) {
+        if (!length(tp)) {
           shiny::div(class = "alert alert-secondary py-1 small",
                      t("No template of this kind: choose Code."))
         } else shiny::tagList(
-          shiny::selectizeInput(
-            tpl_input(kind), t("Template"),
-            stats::setNames(tp$name, vapply(tp$name, function(n) {
-              d <- .tpl_desc_of(n, ser)
-              if (nzchar(d)) paste0(n, " \u2014 ", t(d)) else n
-            }, "")),
-            selected = tp$name[1L], width = "100%",
-            options = list(searchField = list("label", "value"))),
-          lapply(tp$name, function(nm) {
+          .tpl_tree_input(tpl_input(kind), t("Template"), tr, kind, t,
+                          desc = function(n) {
+                            d <- .tpl_desc_of(n, ser)
+                            if (nzchar(d)) t(d) else ""
+                          }),
+          lapply(tp, function(nm) {
             prm_all <- .tpl_params(nm)
             prm <- .tpl_shown(prm_all)
             req_p <- Filter(function(x) isTRUE(x$required), .tpl_dialog_shown(prm_all))
