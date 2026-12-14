@@ -658,9 +658,15 @@
       next
     }
     if (!is.null(a[["id"]])) w <- paste(w, a[["id"]])
-    for (k in setdiff(names(a), fields$analyses$field)) {
-      add(paste(w, k), sprintf("is not a field of analyses; its fields are %s",
-                               paste(fields$analyses$field, collapse = ", ")))
+    # (the keys tflspec reads an analysis for, its own and its method's
+    # arguments: the one rule of the reader, .analysis_item_keys(); a
+    # template's rows too, such as tflspec_shift's `ards:`)
+    ak <- .tflspec_fn(".analysis_item_keys")(a[["method"]])
+    if (!isTRUE(ak$any)) {
+      for (k in setdiff(names(a), ak$keys)) {
+        add(paste(w, k), sprintf("is not a field of analyses; its fields are %s",
+                                 paste(ak$keys, collapse = ", ")))
+      }
     }
     if (is.null(a[["id"]])) add(w, "has no id")
     m <- .ai_scalar_text(a[["method"]])
