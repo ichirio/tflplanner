@@ -9,7 +9,7 @@
 pc_study <- function(root) {
   st <- file.path(root, "STUDY-PC")
   dir.create(st)
-  writeLines(c("spec_version: 2", "study_id: STUDY-PC"), file.path(st, "study.yml"))
+  writeLines(c("spec_version: 3", "study_id: STUDY-PC"), file.path(st, "study.yml"))
   invisible(tfl_copy_templates(st, series = "tflspec_v1"))
   st
 }
@@ -97,7 +97,7 @@ test_that("no copy of the series: the installed series' page, read only", {
   on.exit(unlink(root, recursive = TRUE), add = TRUE)
   st <- file.path(root, "STUDY-NC")
   dir.create(st)
-  writeLines(c("spec_version: 2", "study_id: STUDY-NC"), file.path(st, "study.yml"))
+  writeLines(c("spec_version: 3", "study_id: STUDY-NC"), file.path(st, "study.yml"))
   sp <- list(study = tflspec::tfl_read_study_spec(st),
              outputs = list(`T-1` = list(id = "T-1", kind = "table",
                                          template = list(name = c("tflspec_v1/small_letter",

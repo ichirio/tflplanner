@@ -1,4 +1,4 @@
-spec_version: 2
+spec_version: 3
 statistics:
   - statistic: 'N'
     kind: continuous

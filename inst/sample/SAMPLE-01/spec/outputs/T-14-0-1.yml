@@ -5,26 +5,25 @@ label: 'Study information: dictionary versions and the dates of the data (no ana
 template:
   name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]
 analysis:
-  analyses:
-    - id: INFO
-      label: Study information
-      method: custom
-      dataset: ADSL
-      code: !r |-
-        facts <- c(
-          "MedDRA version" = "Version 26.1",
-          "WHODrug version" = "Global B3 March 2023",
-          "First dose" = format(min(data$TRTSDT, na.rm = TRUE)),
-          "Last dose" = format(max(data$TRTEDT, na.rm = TRUE)),
-          "Data cut-off" = format(max(data$DCUTDT, na.rm = TRUE))
-        )
-        cards::as_card(dplyr::tibble(
-          variable = "INFO", variable_level = as.list(names(facts)),
-          context = "study_info", stat_name = "value", stat_label = "Value",
-          stat = as.list(unname(facts)), fmt_fun = list(NULL),
-          warning = list(NULL), error = list(NULL)
-        ))
-      purpose: PRIMARY OUTCOME MEASURE
+  - id: INFO
+    label: Study information
+    method: custom
+    dataset: ADSL
+    code: !r |-
+      facts <- c(
+        "MedDRA version" = "Version 26.1",
+        "WHODrug version" = "Global B3 March 2023",
+        "First dose" = format(min(data$TRTSDT, na.rm = TRUE)),
+        "Last dose" = format(max(data$TRTEDT, na.rm = TRUE)),
+        "Data cut-off" = format(max(data$DCUTDT, na.rm = TRUE))
+      )
+      cards::as_card(dplyr::tibble(
+        variable = "INFO", variable_level = as.list(names(facts)),
+        context = "study_info", stat_name = "value", stat_label = "Value",
+        stat = as.list(unname(facts)), fmt_fun = list(NULL),
+        warning = list(NULL), error = list(NULL)
+      ))
+    purpose: PRIMARY OUTCOME MEASURE
 content:
   - table_plan:
       cols: context

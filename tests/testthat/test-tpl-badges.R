@@ -21,7 +21,7 @@
 
 .badge_study <- function() {
   skip_if_not(is.function(tryCatch(getExportedValue("tflspec", "tfl_tpl_args"), error = function(e) NULL)))
-  d <- .badge_dir(c("study_id: X", "spec_version: 2", "settings:", "  sd_missing: \"-\""),
+  d <- .badge_dir(c("study_id: X", "spec_version: 3", "settings:", "  sd_missing: \"-\""),
                   c("  - id: blanks", "    plan_blanks:", "      where: between_groups"))
   tflspec::tfl_read_study_spec(d)
 }
@@ -54,7 +54,7 @@ test_that("demog: each of the four badges is on the right argument", {
   expect_identical(b$key, "settings.sd_missing")
   expect_identical(as.character(b$study), "-")
   # a key the old lookup misses: given in the report, the study has plan_cells.default
-  d <- .badge_dir(c("study_id: X", "spec_version: 2"),
+  d <- .badge_dir(c("study_id: X", "spec_version: 3"),
                   c("  - id: cells", "    plan_cells:", "      default: \"{n} ({pct}%)\""))
   rows2 <- .tpl_args_rows("demog", tflspec::tfl_read_study_spec(d), "SAF")
   b2 <- .tpl_badge_of("count_cell", list(count_cell = "{n}"), rows2)

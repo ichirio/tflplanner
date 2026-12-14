@@ -613,7 +613,7 @@
   unkept <- character()
   for (j in seq_along(ad)) {
     a <- ad[[j]]
-    w <- sprintf("analysis.analysis_data[%d]", j)
+    w <- sprintf("data[%d]", j)
     if (!is.list(a) || is.null(names(a))) {
       add(w, "is not a mapping")
       next

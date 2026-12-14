@@ -55,74 +55,73 @@ data:
     from: ADSL
     population: ENR
 analysis:
-  analyses:
-    - id: BIGN
-      method: categorical
-      data: adsl_enr
-      variables:
-        - ARMGRP
-      purpose: PRIMARY OUTCOME MEASURE
-    - id: RACE
-      label: Race
-      method: categorical
-      data: adsl_enr
-      by:
-        - ARMGRP
-      overall: true
-      variables:
-        - RACE
-      statistics:
-        - 'n'
-        - p
-      denominator: adsl_enr
-      purpose: PRIMARY OUTCOME MEASURE
-    - id: ASIANSUB
-      label: Asian sub-category
-      method: categorical
-      data: adsl_enr
-      by:
-        - ARMGRP
-      overall: true
-      variables:
-        - ASIANSUB
-      statistics:
-        - 'n'
-        - p
-      denominator: adsl_enr
-      purpose: PRIMARY OUTCOME MEASURE
-    - id: CONT
-      label: Continuous
-      method: continuous
-      data: adsl_enr
-      by:
-        - ARMGRP
-      overall: true
-      variables:
-        - AGE
-      statistics:
-        - 'N'
-        - mean
-        - sd
-        - median
-        - min
-        - max
-      purpose: PRIMARY OUTCOME MEASURE
-    - id: CAT
-      label: Categorical
-      method: categorical
-      data: adsl_enr
-      by:
-        - ARMGRP
-      overall: true
-      variables:
-        - AGEGR1
-        - SEX
-        - ETHNIC
-      statistics:
-        - 'n'
-        - p
-      denominator: adsl_enr
-      purpose: PRIMARY OUTCOME MEASURE
+  - id: BIGN
+    method: categorical
+    data: adsl_enr
+    variables:
+      - ARMGRP
+    purpose: PRIMARY OUTCOME MEASURE
+  - id: RACE
+    label: Race
+    method: categorical
+    data: adsl_enr
+    by:
+      - ARMGRP
+    overall: true
+    variables:
+      - RACE
+    statistics:
+      - 'n'
+      - p
+    denominator: adsl_enr
+    purpose: PRIMARY OUTCOME MEASURE
+  - id: ASIANSUB
+    label: Asian sub-category
+    method: categorical
+    data: adsl_enr
+    by:
+      - ARMGRP
+    overall: true
+    variables:
+      - ASIANSUB
+    statistics:
+      - 'n'
+      - p
+    denominator: adsl_enr
+    purpose: PRIMARY OUTCOME MEASURE
+  - id: CONT
+    label: Continuous
+    method: continuous
+    data: adsl_enr
+    by:
+      - ARMGRP
+    overall: true
+    variables:
+      - AGE
+    statistics:
+      - 'N'
+      - mean
+      - sd
+      - median
+      - min
+      - max
+    purpose: PRIMARY OUTCOME MEASURE
+  - id: CAT
+    label: Categorical
+    method: categorical
+    data: adsl_enr
+    by:
+      - ARMGRP
+    overall: true
+    variables:
+      - AGEGR1
+      - SEX
+      - ETHNIC
+    statistics:
+      - 'n'
+      - p
+    denominator: adsl_enr
+    purpose: PRIMARY OUTCOME MEASURE
 content:
   - table_plan:
       cols: ARMGRP

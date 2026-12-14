@@ -16,46 +16,45 @@ data:
     subjects_in: adsl_saf
     where: !r TRTEMFL == "Y"
 analysis:
-  analyses:
-    - id: BIGN
-      label: Subjects per group
-      method: categorical
-      data: adsl_saf
-      variables:
-        - TRT01A
-      formats:
-        - N=0
-        - mean=2
-        - sd=3
-        - median=1
-        - min=0
-        - max=0
-        - p=xx.x%
-        - AGE:mean=1
-        - AGE:sd=2
-    - id: AE
-      label: TEAE by SOC / PT
-      method: hierarchical
-      data: adae_saf
-      by:
-        - TRT01A
-      variables:
-        - AEBODSYS
-        - AEDECOD
-      denominator: adsl_saf
-      formats:
-        - N=0
-        - mean=2
-        - sd=3
-        - median=1
-        - min=0
-        - max=0
-        - p=xx.x%
-        - AGE:mean=1
-        - AGE:sd=2
-      args: !r over_variables = TRUE
-      purpose: PRIMARY OUTCOME MEASURE
-      analysis_per: level
+  - id: BIGN
+    label: Subjects per group
+    method: categorical
+    data: adsl_saf
+    variables:
+      - TRT01A
+    formats:
+      - N=0
+      - mean=2
+      - sd=3
+      - median=1
+      - min=0
+      - max=0
+      - p=xx.x%
+      - AGE:mean=1
+      - AGE:sd=2
+  - id: AE
+    label: TEAE by SOC / PT
+    method: hierarchical
+    data: adae_saf
+    by:
+      - TRT01A
+    variables:
+      - AEBODSYS
+      - AEDECOD
+    denominator: adsl_saf
+    formats:
+      - N=0
+      - mean=2
+      - sd=3
+      - median=1
+      - min=0
+      - max=0
+      - p=xx.x%
+      - AGE:mean=1
+      - AGE:sd=2
+    args: !r over_variables = TRUE
+    purpose: PRIMARY OUTCOME MEASURE
+    analysis_per: level
 content:
   - normalize_ard:
       hierarchy:

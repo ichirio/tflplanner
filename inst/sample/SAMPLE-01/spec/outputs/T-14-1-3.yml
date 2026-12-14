@@ -23,23 +23,22 @@ data:
     from: ADSL
     population: SAF
 analysis:
-  analyses:
-    - id: BIGN
-      method: categorical
-      data: adsl_saf
-      variables:
-        - TRT01A
-      purpose: PRIMARY OUTCOME MEASURE
-    - id: CAT
-      label: Age group and sex
-      method: categorical
-      data: adsl_saf
-      by:
-        - TRT01A
-      variables:
-        - AGEGR1
-        - SEX
-      purpose: PRIMARY OUTCOME MEASURE
+  - id: BIGN
+    method: categorical
+    data: adsl_saf
+    variables:
+      - TRT01A
+    purpose: PRIMARY OUTCOME MEASURE
+  - id: CAT
+    label: Age group and sex
+    method: categorical
+    data: adsl_saf
+    by:
+      - TRT01A
+    variables:
+      - AGEGR1
+      - SEX
+    purpose: PRIMARY OUTCOME MEASURE
 content:
   - table_plan:
       cols: TRT01A

@@ -30,7 +30,7 @@ outputs:
         "2": {center: Shift from Baseline in Laboratory Normal Range Indicator at Cycle 2 Day 1}
         "3": {center: Safety Population}
 assumptions:
-  - {output_id: T-14-3-5, where: analysis.analysis_data, item: visit, assumption: "the shell's on-treatment visit is CYCLE 2 DAY 1; ALT and AST only", question: "Which visit, or the worst post-baseline value?"}
+  - {output_id: T-14-3-5, where: data, item: visit, assumption: "the shell's on-treatment visit is CYCLE 2 DAY 1; ALT and AST only", question: "Which visit, or the worst post-baseline value?"}
 ```
 
 Please check the assumptions before you use the file.
