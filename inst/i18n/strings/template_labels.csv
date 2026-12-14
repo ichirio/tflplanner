@@ -446,7 +446,6 @@
 "The parameter (PARAMCD) whose time to event is drawn; no default, give the endpoint (OS, PFS ...). A where on the report's own adtte_sub row replaces it.","イベントまでの時間を描くパラメータ（PARAMCD）。デフォルトはありません。エンドポイント（OS、PFS など）を指定します。帳票自身の adtte_sub の行に where を書くと、それがこの指定に代わります。"
 "The parameter (PARAMCD) whose time to event is compared; no default, give the endpoint (OS, PFS ...). A where on the report's own adtte_sub row replaces it.","イベントまでの時間を比べるパラメータ（PARAMCD）。デフォルトはありません。エンドポイント（OS、PFS など）を指定します。帳票自身の adtte_sub の行に where を書くと、それがこの指定に代わります。"
 "The analysis set adsl_sub keeps (data.yml's populations); the safety set by default.","adsl_sub に残す解析対象集団（data.yml の解析対象集団）。デフォルトは安全性解析対象集団です。"
-"The analysis set adsl_sub keeps (data.yml's populations); none (the default) - not filtered, every subject of the source.","adsl_sub に残す解析対象集団（data.yml の解析対象集団）。指定しない（デフォルト）と絞らず、元のデータの被験者全員です。"
 "Whisker rule","ひげの定義"
 "Outliers as points","外れ値の点"
 "Mean point","平均の点"
