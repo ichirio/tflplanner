@@ -188,6 +188,8 @@
   param_var = "Parameter variable",
   across = "Variable of the columns",
   across_heading = "Heading over the columns",
+  value_cell = "Cell template of the value",
+  na = "Text for no value",
   baseline_total = "Total row of the baseline categories",
   post_total = "Total column of the post-baseline categories",
   baseline_total_label = "Total row label",
@@ -243,8 +245,6 @@
     "Analysis ID of each parameter",
   "More statistics for the ARD, by their names in tfl_ard_statistics(); the ARD has the statistics the cells name, then these." =
     "More statistics to compute",
-  "What the listing prints for no value." =
-    "Text for no value",
   "The values aligned on the decimal point." =
     "Decimal alignment",
   "The value of `across` that starts a second block of columns; empty for one block." =
