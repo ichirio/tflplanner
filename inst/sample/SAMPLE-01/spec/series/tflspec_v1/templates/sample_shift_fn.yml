@@ -1,0 +1,46 @@
+# tflspec_v1/templates/sample_shift_fn.yml -- a SAMPLE of a template whose
+# analysis is a series function (R/sample_shift_ard.R) and whose content is
+# cards: tflspec_shift with its analyses as conditions, one row an
+# analysis (a parameter, and an R condition on the records if given), each
+# condition's ARD tagged with its analysis_id.  Only the analysis row SHIFT
+# is replaced (by its id); the data, derive, check and every content card
+# are tflspec_shift's.  Use tflspec_shift (an analysis a parameter, by
+# cards); this shows how an analysis function is defined and called, and a
+# company may delete it from its copy.
+name: sample_shift_fn
+label: "Shift from baseline: a sample of an analysis function (use tflspec_shift)"
+extends: tflspec_shift
+params:
+  analysis_ids: !unset
+  conditions:
+    type: rows<analysis_id, param, where, label, order>
+    input: table
+    columns:
+      analysis_id: {label: {en: "Analysis ID", ja: "解析 ID"}, type: string, input: text, description: "The analysis's id; empty for the parameter's value."}
+      param: {label: {en: "Parameter", ja: "パラメータ"}, type: string, input: text, description: "A value of the parameter variable (ALT)."}
+      where: {label: {en: "Condition", ja: "条件"}, type: string, input: text, description: "An R condition on the records (AVISIT == \"WEEK 24\"); empty for all of the parameter's."}
+      label: {label: {en: "Label", ja: "ラベル"}, type: string, input: text, description: "Not read yet."}
+      order: {label: {en: "Order", ja: "並び順"}, type: string, input: text, description: "The analysis's place; empty for as written."}
+    required: true
+    step: analysis
+    tier: required
+    description: The analyses, one row each (a parameter, and a condition on its records).
+analysis:
+  # (SHIFT replaced whole: removed by its id, then written again -- a row's
+  # own `<key>: !unset` keeps the key, so a row of another method is a new row)
+  - !unset {id: SHIFT}
+  - id: SHIFT
+    label: Category at baseline by category after baseline
+    method: sample_shift_ard
+    data: rec_sub
+    by: ["{by}"]
+    defs: "{conditions}"
+    param_var: "{param_var}"
+    baseline_var: "{baseline}"
+    post_var: "{post}"
+    denominator: "{denominator_row}"
+    missing: "{missing_row}"
+    missing_text: "{missing_label}"
+    baseline_total: "{baseline_total}"
+    post_total: "{post_total}"
+    formats: "{formats}"

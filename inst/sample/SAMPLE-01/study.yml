@@ -5,7 +5,7 @@ phase: '2'
 description: 'The sample study of tflplanner: tflspec''s simulated oncology study
   XYZ-ONC-01 (Drug X vs Control); one study ARD and tables, a listing and a figure
   made from it.'
-spec_version: 2
+spec_version: 3
 packages:
   tflspec: 0.0.24.9136
   rtfreporter: 0.8.2.9066
@@ -20,6 +20,9 @@ settings:
   adam_levels: define_xml
   adam_levels_file: data/adam/define.xml
   adam_levels_applied: '2026-11-22T00:00:00'
+tokens:
+  COMPANY: Sample Pharma
+  STATUS: DRAFT
 keys:
   id: USUBJID
 created: '2026-10-16'

@@ -291,6 +291,21 @@ test_that("7-2-2-2-1: a renamed column is read under its new name, with a messag
   expect_true(all(r$default_columns$rel_width == "50"))
 })
 
+test_that("7-2-2-2-3: one import shows an old column's note once", {
+  home_for_test()
+  f <- file.path(withr_tempdir(), "old-once.xlsx")
+  s <- .builtin_standards()
+  names(s$default_columns)[names(s$default_columns) == "rel_width"] <- "width"
+  writexl::write_xlsx(s, f)
+  said <- character()
+  withCallingHandlers(setup_tflplanner(standards = f), message = function(m) {
+    said <<- c(said, conditionMessage(m))
+    invokeRestart("muffleMessage")
+  })
+  on.exit(suppressMessages(setup_tflplanner(standards = "builtin")), add = TRUE)
+  expect_identical(sum(grepl("`width` read as `rel_width`", said, fixed = TRUE)), 1L)
+})
+
 test_that("7-2-2-2-2: a removed column with values is warned about, an empty one is not", {
   home_for_test()
   f <- file.path(withr_tempdir(), "removed.xlsx")

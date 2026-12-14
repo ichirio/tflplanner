@@ -149,7 +149,8 @@ test_that("plan_columns(): a width a column, the decimal alignment, the row titl
   # read back as the sheets give them: unchanged, no own arguments
   inp <- list(c__widths = st, c__auto_width = FALSE)
   r <- .plan_form_read(inp, "c", "plan_columns")
-  expect_identical(r$widths, it$args$widths)
+  # (the same numbers: the form reads them as doubles, the YAML gives integers)
+  expect_equal(r$widths, it$args$widths)
   own <- .plan_form_args(r, it, "plan_columns")
   expect_identical(args_to_r("plan_columns", own), args_to_r("plan_columns", it$args %||% list()))
   # a width, the alignment and the automatic width of the table's own

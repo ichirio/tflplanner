@@ -476,6 +476,7 @@ otherwise, and a condition copied as it is can keep no record.
 | `common: {population: SAF, treatment: TRT01A, population_label: ...}` | no `common`: the set on the subjects row (or the template's `population`), the arm in `table_plan: {cols: TRT01A}` and the analyses' `by`, the label in `tokens: {OUTPUT_POPULATION: ...}` |
 | `ard: {analysis_data: [...], analyses: [...]}` | `data: [...]` (the definitions) and `analysis: [...]` |
 | `ard: {analyses: [...]}` (and `template: {ard: ...}`) | `analysis: [...]`: the same list under `analysis:`; `ard:` is not read |
+| `analysis: {analyses: [...]}` | `analysis: [...]`: the list itself; the map of only `analyses:` is not read |
 | `data: {source: ard}` in a table | nothing: a table always reads its ARD |
 | a table's rework steps under `data:` or `ard: data:` | the first item of `content:`: `- rework: {steps: [...]}` |
 | a figure's `layers: [{layer: hline, yintercept: 40}]` | `content: [{hline: {yintercept: 40}}]`: one `content:` item a layer; `layers:` is not read |

@@ -1,3 +1,4 @@
+spec_version: 3
 id: T-14-2-3
 kind: table
 label: 'Systolic blood pressure: mean change at week 24 (95% CI), p-value; the ARD
@@ -17,33 +18,32 @@ data:
     subjects_in: adsl_saf
     where: !r PARAMCD == "SYSBP" & AVISIT == "CYCLE 9 DAY 1"
 analysis:
-  analyses:
-    - id: BIGN
-      method: categorical
-      data: adsl_saf
-      variables:
-        - TRT01A
-      purpose: PRIMARY OUTCOME MEASURE
-    - id: 'N'
-      label: Subjects
-      method: continuous
-      data: advs_saf_sysbp
-      by:
-        - TRT01A
-      variables:
-        - CHG
-      statistics:
-        - 'N'
-      purpose: PRIMARY OUTCOME MEASURE
-    - id: CI
-      label: Mean change (95% CI), one-sample t-test
-      method: mean_ci
-      data: advs_saf_sysbp
-      by:
-        - TRT01A
-      variables:
-        - CHG
-      purpose: SECONDARY OUTCOME MEASURE
+  - id: BIGN
+    method: categorical
+    data: adsl_saf
+    variables:
+      - TRT01A
+    purpose: PRIMARY OUTCOME MEASURE
+  - id: 'N'
+    label: Subjects
+    method: continuous
+    data: advs_saf_sysbp
+    by:
+      - TRT01A
+    variables:
+      - CHG
+    statistics:
+      - 'N'
+    purpose: PRIMARY OUTCOME MEASURE
+  - id: CI
+    label: Mean change (95% CI), one-sample t-test
+    method: mean_ci
+    data: advs_saf_sysbp
+    by:
+      - TRT01A
+    variables:
+      - CHG
+    purpose: SECONDARY OUTCOME MEASURE
 content:
   - table_plan:
       cols: TRT01A

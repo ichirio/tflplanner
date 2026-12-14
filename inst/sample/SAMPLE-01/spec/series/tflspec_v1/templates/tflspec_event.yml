@@ -1,0 +1,224 @@
+# tflspec_v1/templates/tflspec_event.yml
+# Purpose: To count, for each condition (a row), the subjects who meet it
+# and show their number and percentage for each group: an overview of
+# adverse events (any TEAE, serious, leading to discontinuation, related,
+# fatal, grade 3 or higher ...), the analysis sets (SAFFL, ITTFL ...), a
+# summary of deaths (canon 11-18, 12-11).  A row is a condition on the
+# records of a dataset (`from`, the data row rec_sub: the subjects with at
+# least one record meeting it) or on the subjects themselves (adsl_sub: the
+# subjects meeting it), its `data`; rec_sub by default.  Not AE-specific:
+# the rows (events), the dataset (from) and the analysis set (population)
+# are arguments; the rows have no default, nor have from and where
+# (canon 12-11: the 70% rule; an AE overview's six rows are a later
+# report template's).  from is needed only when a row reads rec_sub.
+# Fixed by its purpose: subjects counted (the ARD method `subjects`), one
+# row a condition in the order written, each row's analysis_id its id
+# (BIGN for the header's N), the rows flat, a row kept with 0.  Not in
+# this version (canon 11-18 E4): counts of events, the worst severity,
+# risk differences.  Its content, in order: table_plan, plan_levels,
+# plan_labels, plan_cells, plan_total, plan_col_header,
+# plan_paginate_rows (each after table_plan has an `id:`: order, labels,
+# count_cells, total, header, paginate).  Its derive: names (not
+# arguments) are worked out from the arguments when the template is
+# resolved; plan_total is left out when total is off.
+name: tflspec_event
+label: Subjects by condition
+extends: [standard_letter, standard_table_style]
+params:
+  population:
+    type: string
+    input: pick
+    choices: populations
+    default: !series population_safety
+    step: data
+    tier: usual
+    description: The analysis set adsl_sub keeps (data.yml's populations); !unset keeps every subject.
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: other
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
+  from:
+    type: string
+    input: pick
+    choices: study_data
+    step: data
+    tier: usual
+    description: The dataset of the records (the data row rec_sub's from); needed when a row reads rec_sub.
+  where:
+    type: r
+    input: condition
+    choices: vars(rec_sub)
+    step: data
+    tier: usual
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records rec_sub keeps, as R (TRTEMFL == \"Y\"); none - every record of the analysis set's subjects."
+    help: {ja: "rec_sub に残す記録の条件（R の式。例 TRTEMFL == \"Y\"）。指定しない時は、解析対象集団の被験者の全記録。"}
+  by:
+    type: list<column>
+    input: pick
+    choices: vars(adsl_sub)
+    required: true
+    step: analysis
+    tier: required
+    description: The column variable(s); the groups across.
+  events:
+    type: rows<id, label, where, data>
+    input: table
+    columns:
+      id:
+        label: {en: "ID", ja: "ID"}
+        type: string
+        input: text
+        item_id: true
+        description: The row's id, its analysis_id (ANY, SER ...).
+      label:
+        label: {en: "Label", ja: "ラベル"}
+        type: string
+        input: text
+        description: The text the row prints.
+      where:
+        label: {en: "Condition", ja: "条件"}
+        type: r
+        input: condition
+        description: "The condition, as R (AESER == \"Y\"); none - every record (or subject)."
+      data:
+        label: {en: "Data", ja: "データ"}
+        type: "enum[rec_sub|adsl_sub]"
+        input: pick
+        description: "The data row the condition is on: rec_sub (the records, default) or adsl_sub (the subjects)."
+    required: true
+    step: analysis
+    tier: required
+    description: "The rows, one a condition, in order: id, label, where (R) and data (rec_sub, the
+      records, by default; adsl_sub, the subjects)."
+  total:
+    type: logical
+    input: pick
+    choices: fixed
+    default: !series total
+    step: analysis
+    tier: usual
+    description: A Total column, all the groups' subjects together.
+  total_label:
+    type: string
+    input: text
+    default: !series total_label
+    step: content
+    tier: usual
+    description: The heading of the Total column.
+  col_header_n_data:
+    type: string
+    input: pick
+    choices: objects(data)
+    default: adsl_sub
+    step: analysis
+    tier: other
+    description: The data row whose subjects are the column headers' N and the
+      percentages' denominator (the BIGN item counts it; one row a subject in each group).
+  formats:
+    type: map<string,number|string>
+    input: table
+    columns: {key: {label: {en: "Statistic", ja: "統計量"}}, value: {label: {en: "Format", ja: "書式"}}}
+    choices: stats
+    free: true
+    default: !series formats
+    step: analysis
+    tier: usual
+    description: The decimals (or the format) of each statistic.
+      A report's names go over the series' formats; `!unset` removes one.
+  heading:
+    type: string
+    input: text
+    default: ~
+    step: content
+    tier: usual
+    description: The heading of the row-label column; empty for none.
+  value_header:
+    type: string
+    input: text
+    default: "{col}\n(N={n})\nn (%)"
+    step: content
+    tier: usual
+    description: "The heading over each value column ({col} the column, {n}
+      its N, \\n a line break)."
+  count_cell:
+    type: string
+    input: text
+    default: ~
+    step: content
+    tier: usual
+    description: The cell template of a count; empty for the series'
+      standard_table_style cells card (n (%), 0 for no count).
+  max_rows:
+    type: number
+    input: text
+    default: !series max_rows
+    step: content
+    tier: other
+    description: The most rows a page holds.
+derive:
+  # the condition rows: each row's id its analysis_id, its condition and
+  # its data (a blank data: the item's, rec_sub; SR0944)
+  event_conditions: {each: "{events}", to: {analysis_id: "{id}", where: "{where}", data: "{data}"}}
+  # the rows' order and their labels (the labels are the table's, not the
+  # ARD's: canon 1.42)
+  event_ids: {each: "{events}", to: "{id}"}
+  event_labels: {pairs: "{events}", key: id, value: label}
+  event_header:
+    value:
+      - {line: "1", cols: group}
+      - {line: "1", cols: .values, span: each, text: "{value_header}"}
+      - {line: "2", cols: group, text: "{heading}"}
+      - {line: "2", cols: .values}
+data:
+  - id: adsl_sub
+    from: ADSL
+    population: "{population}"
+    where: "{subject_where}"
+  - id: rec_sub
+    from: "{from}"
+    subjects_in: adsl_sub
+    add: ["{by}"]
+    where: "{where}"
+analysis:
+  - id: BIGN
+    label: Subjects per group
+    method: categorical
+    data: "{col_header_n_data}"
+    variables: ["{by}"]
+    formats: "{formats}"
+  - id: EVT
+    label: Subjects meeting each condition
+    method: subjects
+    data: rec_sub
+    by: ["{by}"]
+    overall: "{total}"
+    denominator: "{col_header_n_data}"
+    params: [where]
+    conditions: "{event_conditions}"
+    # (the row's id as the ARD's variable: one row of the table a condition)
+    post: !r dplyr::mutate(variable = .env$analysis_id)
+    formats: "{formats}"
+content:
+  - table_plan: {cols: "{by}", rows: {group: variable}, label: !r NA}
+  - plan_levels: {variable: "{event_ids}"}
+    id: order
+  - plan_labels: {variable: "{event_labels}"}
+    id: labels
+  - plan_cells: {categorical: "{count_cell}"}
+    id: count_cells
+  - plan_total: {label: "{total_label}", position: last}
+    id: total
+    when: "{total}"
+  - plan_col_header: {header: "{event_header}"}
+    id: header
+  - plan_paginate_rows: {max_rows: "{max_rows}", split: group_safe}
+    id: paginate
+page:
+  titles: ~
+  footnotes: ~
