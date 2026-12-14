@@ -13,6 +13,8 @@ params:
   continuous: !unset
   categorical: !unset
   analysis_ids: !unset
+  # (the statistics are each dm_rows row's own)
+  statistics: !unset
   dm_rows:
     type: rows<analysis_id, variable, type, statistics, format, label, order>
     input: table
@@ -32,6 +34,9 @@ params:
     step: analysis
     tier: required
     description: The analysis variables, one row each, in the table's order.
+derive:
+  cell_statistics: !unset
+  continuous_statistics: !unset
 analysis:
   - !unset {id: CONT}
   - !unset {id: CAT}

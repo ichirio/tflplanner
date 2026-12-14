@@ -106,8 +106,8 @@ templates/sample_dm_rows.yml:
     source: package
     version: 0.0.24.9238
     template: sample_dm_rows
-  at: 2026-12-13 00:47:36
-  md5: 6996c97a3ae237b3c66996bd77526e30
+  at: 2026-12-14 10:30:00
+  md5: e68f81b0897b5994958829103756ddec
 templates/sample_km_fn.yml:
   from:
     source: package
@@ -218,8 +218,8 @@ templates/tflspec_summary.yml:
     source: package
     version: 0.0.24.9238
     template: tflspec_summary
-  at: 2026-12-08 12:00:00
-  md5: 73801078b6d1cc0868741e51eea16b99
+  at: 2026-12-14 10:30:00
+  md5: cd804d7da8a6866a1d4efe6eb04b2cf8
 templates/tflspec_trend.yml:
   from:
     source: package

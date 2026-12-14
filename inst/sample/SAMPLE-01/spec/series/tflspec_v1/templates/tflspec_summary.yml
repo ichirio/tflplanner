@@ -111,6 +111,18 @@ params:
     step: analysis
     tier: other
     description: An analysis id for each variable; empty for the variable's name.
+  statistics:
+    type: list<string>
+    input: pick
+    choices: stats
+    ordered: true
+    default: ~
+    step: analysis
+    tier: other
+    description: More statistics of the continuous variables for the ARD, by
+      their names in the statistics catalog (tfl_ard_statistics(), or the
+      standard's ard_statistics.yml); the ARD has the statistics the cells
+      name, then these.
   formats:
     type: map<string,number|string>
     input: table
@@ -233,6 +245,10 @@ derive:
   # the header's N counts (canon 11-28, CANON-6: two params, the same row
   # by default)
   denominator_row: {if: "{denominator}", then: "{denominator}", else: "{col_header_n_data}"}
+  # the continuous variables' statistics: those the cells name, then the
+  # report's more (statistics)
+  cell_statistics: {tokens: "{cells}"}
+  continuous_statistics: {unique: ["{cell_statistics}", "{statistics}"]}
   # something to summarise: a continuous or a categorical variable
   any_vars: {if: "{continuous}", then: true, else: "{categorical}"}
 check:
@@ -259,7 +275,7 @@ analysis:
     by: ["{by}"]
     overall: "{total}"
     variables: "{continuous}"
-    statistics: [N, mean, sd, median, min, max]
+    statistics: "{continuous_statistics}"
     formats: "{formats}"
   - id: CAT
     analyses: {per: variable, ids: "{analysis_ids}"}
