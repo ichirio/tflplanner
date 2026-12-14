@@ -236,6 +236,33 @@ test_that("a workbook with only each sheet's first columns reads, the later ones
   }
 })
 
+test_that("a workbook without blank_as_missing gets the series' value, as a catalog without it", {
+  home_for_test()
+  f <- file.path(withr_tempdir(), "old-methods.xlsx")
+  s <- .builtin_standards()
+  s$ard_methods$blank_as_missing <- NULL
+  s$ard_methods$form <- NULL
+  writexl::write_xlsx(s, f)
+  suppressMessages(setup_tflplanner(standards = f))
+  on.exit(suppressMessages(setup_tflplanner(standards = "builtin")), add = TRUE)
+  st <- new_study("OLD-1")
+  .use_study(NULL)
+  st$planner$ard$analyses <- .normalize_ard_sheet(data.frame(
+    output_id = "T1", analysis_id = "SEX", method = "categorical",
+    dataset = "ADSL", population_id = "SAF", by = "TRT01A",
+    variables = "SEX"), "analyses")
+  spec <- .ard_spec(st$planner$ard)
+  code <- .ard_spec_code(spec)
+  # tflspec's own catalog without the columns: the same program
+  m <- .builtin_standards()$ard_methods
+  m$blank_as_missing <- NULL
+  m$form <- NULL
+  expect_identical(code, tflspec::tfl_ard_code(
+    spec, statistics = .std_ard_statistics(), methods = m))
+  # a blank text value of a categorical variable counts as missing
+  expect_true(any(grepl('na_if(.x, "")', code, fixed = TRUE)))
+})
+
 test_that("a company's report rows written before the report sheet's template column still read", {
   home_for_test()
   f <- file.path(withr_tempdir(), "old-report.xlsx")
