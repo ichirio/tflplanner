@@ -342,6 +342,9 @@ tfl_ai_prompt <- function(task, context = NULL, mode = c("chat", "api"),
                                          study_dir = context$study_dir),
                     sep = "\n\n")
   }
+  # the functions a draft's R may call (inst/ai/r_allowlist.csv, 6-2-6-1)
+  rf <- if (task %in% c("table", "figure")) .ai_r_functions_text() else ""
+  if (nzchar(rf)) system <- paste0(system, "\n\n## R functions a draft may use\n\n", rf)
   # (the examples follow the study's titles rule too: no `titles:` when
   # its header prints them)
   if (length(.ai_prompt_titles_in_header(context$study_dir))) system <- .ai_drop_page_titles(system)

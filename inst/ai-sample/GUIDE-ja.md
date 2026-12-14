@@ -35,7 +35,7 @@ tflplanner::add_shortcut()
 
 材料には、エージェントがチャットで質問すべき所をわざと残しています。黙って決めずに聞いてくるかを見てください。
 
-> R で材料だけを作ることもできます: `tflspec::tfl_ai_sample_study("C:/work/tflplanner-home/samples/ai-sample")`。この時は試験はできません。次の手順 1 の欄を自分で入れます（新規試験・ID `DMY-001`、TOC / SHELL ブック・SHELL ブック・ADaM フォルダ・ADaM の仕様・参考資料に、上のファイル）。
+> R で材料だけを作ることもできます: `tflplanner::tfl_ai_sample_study("C:/work/tflplanner-home/samples/ai-sample")`。この時は試験はできません。次の手順 1 の欄を自分で入れます（新規試験・ID `DMY-001`、TOC / SHELL ブック・SHELL ブック・ADaM フォルダ・ADaM の仕様・参考資料に、上のファイル）。
 
 ## 2. 手順 1「プロンプトを書く」
 
