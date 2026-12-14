@@ -1,0 +1,14 @@
+spec_version: 2
+setup_code:
+  - code: library(cards)
+    note: the ARD programs' cards calls
+  - code: library(dplyr)
+    note: the programs' data steps (filter(), mutate() ...)
+  - code: library(rtfreporter)
+    note: the report programs' rtfreporter calls
+  - code: options(warn = 1)
+    note: 'warnings are printed as they happen: a run''s log shows where'
+  - code: days_per_week <- 7
+    note: 'the days in a week, a month, a year: a figure''s time unit divides by them'
+  - code: days_per_month <- 30.4375
+  - code: days_per_year <- 365.25

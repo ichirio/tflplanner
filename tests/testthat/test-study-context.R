@@ -17,8 +17,8 @@ ctx_planner <- function() {
 # study A (the standard setup, with dplyr) and study B (its setup without
 # dplyr), both registered
 ctx_studies <- function() {
-  a <- create_study("CTX-A", planner = ctx_planner())
-  b <- create_study("CTX-B", planner = ctx_planner())
+  a <- new_study("CTX-A", planner = ctx_planner())
+  b <- new_study("CTX-B", planner = ctx_planner())
   f <- file.path(b$path, .company_setup_path())
   txt <- readLines(f)
   writeLines(txt[txt != "library(dplyr)"], f)

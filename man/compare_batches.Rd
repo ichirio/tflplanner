@@ -41,7 +41,7 @@ listed); \code{"not kept"} when either run did not keep that input.
 home <- tempfile()
 old <- options(tflplanner.home = home)
 setup_tflplanner(studies_root = file.path(home, "studies"))
-s <- create_study("CMP", planner = add_output(new_planner(), "T-1"))
+s <- create_study("CMP", series = "tflspec_v1", planner = add_output(new_planner(), "T-1"))
 d <- file.path(s$path, "runs")
 # two batch folders as two official runs leave them (the second made a
 # different RTF)

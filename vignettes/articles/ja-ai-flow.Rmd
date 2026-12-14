@@ -116,9 +116,9 @@ Opus または Fable を選べるプランを選んでください。
 > **アプリを使わない場合**: 手順 2・3 は R からもできます。上のボタンと同じ試験を作り、同じ依頼を書きます。
 >
 > ```{r}
-> made <- tflplanner::create_ai_sample_study()   # 新規試験 > AI 連携用のサンプル
+> made <- tflplanner::create_ai_sample_study(series = "tflspec_v1")   # 新規試験 > AI 連携用のサンプル
 > kit <- made$kit
-> p <- tflspec::tfl_ai_prepare(
+> p <- tflplanner::tfl_ai_prepare(
 >   dir = made$study$path, toc = kit$toc, adam = kit$adam,
 >   shells = kit$shells, adam_spec = kit$adam_spec, docs = kit$docs,
 >   sheet_roles = c("General conventions" = "other"),   # シート: その他へ動かす
@@ -194,7 +194,7 @@ ERROR・WARNING の行の直しの文をコピーして同じチャットに貼�
 2. 学ぶ手順を、AI 連携タブの「**過去の帳票の体裁**」カードか、R で実行します。
 
 ```{r}
-tflspec::tfl_ai_style_prompt(standard = company_standard)
+tflplanner::tfl_ai_style_prompt(standard = company_standard)
 ```
 
 3. エージェントに `AGENTS-learn.md` を渡します。

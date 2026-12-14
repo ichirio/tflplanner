@@ -173,23 +173,11 @@ test_that("plan_columns(): a width a column, the decimal alignment, the row titl
   expect_identical(nrow(sheet_rows(r0, "columns", "T-14-1-1")), 0L)
 })
 
-test_that("plan_digits()' rounding: the study's forced one, shown locked; the card writes no rounding (canon 1.33)", {
+test_that("plan_digits()' rounding: not on the card (tfl_arg_defs() does not offer it); the card writes no rounding (SR0359)", {
   skip_on_cran()
-  h <- html(.rounding_field("d", "sas"))
-  # shown, not chosen: a disabled field with no input (nothing to read back)
-  expect_false(grepl('id="d__rounding"', h, fixed = TRUE))
-  expect_match(h, 'data-field="d__rounding"', fixed = TRUE)
-  expect_match(h, "rp-field-locked", fixed = TRUE)
-  expect_match(h, "disabled", fixed = TRUE)
-  expect_match(h, '<option value="sas" selected>SAS</option>', fixed = TRUE)
-  expect_false(grepl('value="r"', h, fixed = TRUE))
-  expect_match(h, 'data-from="force"', fixed = TRUE)
-  expect_match(h, ">Study standard (forced)<", fixed = TRUE)
-  expect_match(h, "Set on the Study tab", fixed = TRUE)
-  hj <- html(.rounding_field("d", "r", lang = "ja"))
-  expect_match(hj, "試験標準（強制）", fixed = TRUE)
-  expect_match(html(.rounding_field("d", NA)), "None forced", fixed = TRUE)
-  # the sample forces sas: the field says it
+  expect_false("rounding" %in% tflspec::tfl_arg_defs(fn = "plan_digits")$name)
+  expect_false(exists(".rounding_field", mode = "function"))
+  # the sample forces sas
   p <- sample_planner()
   expect_identical(.forced_rounding(p), "sas")
   # a rounding the card's arguments carry is not written: not the
@@ -286,7 +274,8 @@ test_that("plan_labels(): the labels of the columns the plan makes are the item'
   q <- .builder_item_write(p, id, "plan_labels",
                            c(it$args, list(subgroup = c(ALL = "All Subjects", SEX = "Sex"))))
   got <- item(builder_items(q, id), "plan_labels")$args$subgroup
-  expect_identical(got, c(ALL = "All Subjects", SEX = "Sex"))
+  # (the fold reads a map as its file says it, a named list: PR-3b)
+  expect_identical(unlist(got), c(ALL = "All Subjects", SEX = "Sex"))
   # (the report's YAML says it; the data's code lists as they were)
   o <- .spec_output(q, id)
   pl <- Filter(function(x) identical(x$fn, "plan_labels"), o$content)[[1L]]
@@ -322,7 +311,7 @@ test_that("plan_compare(): its columns chosen, each its template, written with i
   q <- .builder_item_write(p, id, "plan_compare", list(p = "{p.value:.3f}", by = "TRT01A"))
   expect_identical(own_tables(q, id)$compare, "p")
   cl <- sheet_rows(q, "cells", id)
-  expect_identical(cl$template[cl$variable == "p"], "{p.value:.3f}")
+  expect_identical(cl$template[cl$variable %in% "p"], "{p.value:.3f}")
   it <- item(builder_items(q, id), "plan_compare")
   expect_identical(it$args$p, "{p.value:.3f}")
   h <- html(.compare_body("c", it, list(stats_t_test = c("p.value", "estimate")), by_choices = "TRT01A"))

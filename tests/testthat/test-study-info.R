@@ -5,7 +5,7 @@ test_that("a study keeps a short title in study.yml and says it in the setup", {
   skip_on_cran()
   withr::local_options(list(tflplanner.home = withr::local_tempdir()))
   root <- withr::local_tempdir()
-  s <- create_study("SI-1", title = "A long, formal title of the study",
+  s <- new_study("SI-1", title = "A long, formal title of the study",
                     short_title = "Short one", root = root)
   expect_identical(s$meta$short_title, "Short one")
   expect_identical(open_study("SI-1")$meta$short_title, "Short one")
@@ -13,7 +13,7 @@ test_that("a study keeps a short title in study.yml and says it in the setup", {
   txt <- readLines(file.path(s$path, "programs", "study_setup.R"))
   expect_true(any(grepl("^study_short_title +<- \"Short one\"$", txt)))
   # none: NA, as the other fields
-  t2 <- create_study("SI-2", root = root)
+  t2 <- new_study("SI-2", root = root)
   expect_true(is.na(t2$meta$short_title))
 })
 
@@ -21,7 +21,7 @@ test_that("a new study's company tokens are spec/options.yml's; study.yml says o
   skip_on_cran()
   withr::local_options(list(tflplanner.home = withr::local_tempdir()))
   root <- withr::local_tempdir()
-  s <- create_study("SI-3", title = "A title", root = root)
+  s <- new_study("SI-3", title = "A title", root = root)
   opt <- yaml::read_yaml(file.path(s$path, "spec", "options.yml"))
   co <- .builtin_standards()$default_tokens
   expect_identical(unlist(opt$tokens)[co$name], stats::setNames(co$value, co$name))

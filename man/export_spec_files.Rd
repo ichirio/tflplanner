@@ -54,6 +54,13 @@ study's definition files as they are to \verb{spec/.backup/<time>/}; after,
 the study is saved (its files written from it).  A copy with errors
 changes nothing (class \code{tflplanner_spec_invalid}, its \code{problems} the
 file, sheet, row, column and message of each); warnings do not stop it.
+An import that stops changes nothing either, and leaves no backup.
+
+The copy holds the study's copy of its series too (\verb{spec/series/}: the
+study's look -- header and footer, font and size -- and the templates
+its reports name).  A copy whose series differs from the study's offers
+it as the part \code{"series"}, taken whole; a copy with none is read with
+the study's.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing

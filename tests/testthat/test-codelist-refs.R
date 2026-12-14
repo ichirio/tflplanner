@@ -138,7 +138,7 @@ file_codelists <- function(lines) yaml::yaml.load(paste(lines, collapse = "
 
 # a study whose report T1 refers to the study's list SEX (and picks AGEGR1's codes)
 ref_study <- function(id = "REF") {
-  s <- create_study(id, planner = add_output(new_planner(), "T1", type = "table", description = "one"))
+  s <- new_study(id, planner = add_output(new_planner(), "T1", type = "table", description = "one"))
   dflt <- file.path(s$path, "spec", "defaults.yml")
   writeLines(.set_study_block(readLines(dflt, encoding = "UTF-8"), "codelists", c(
     "codelists:", "  SEX:", "    - {value: F, label: Female}", "    - {value: M, label: Male}",

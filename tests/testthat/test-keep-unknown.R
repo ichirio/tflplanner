@@ -37,7 +37,7 @@ test_that("1-1: an analysis data the form cannot show is saved back unchanged", 
     output_id = "DM", analysis_id = "A1", method = "cards::ard_tabulate",
     data = "adae_odd", variables = "AEDECOD"), "analyses")
   before <- .adata_rows(p, "DM")
-  s <- create_study("KU", planner = p)
+  s <- new_study("KU", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   saveRDS(cards::ADAE, file.path(s$path, "data", "adam", "adae.rds"))
   shiny::testServer(server_for("KU"), {
@@ -73,7 +73,7 @@ test_that("1-1: the preview's dummy analysis adds no column to select() when kee
   code <- .adata_code_start(p, "DM", "adae_s")
   expect_match(code, "select(adae, USUBJID, AEDECOD, AESEV)", fixed = TRUE)
   expect_false(grepl("TRY_", code, fixed = TRUE))
-  s <- create_study("KU4", planner = p)
+  s <- new_study("KU4", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   saveRDS(cards::ADAE, file.path(s$path, "data", "adam", "adae.rds"))
   d <- .adata_make(p, s$path, "DM", "adae_s")

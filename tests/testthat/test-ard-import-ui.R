@@ -20,7 +20,7 @@ test_that("the record lists the reports that use each ARD taken in", {
 test_that("ARDs are taken in, used, compared, replaced and removed on the ARD tab", {
   skip_on_cran()
   local_home()
-  s <- create_study("IM")
+  s <- new_study("IM")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   adsl <- as.data.frame(cards::ADSL)
   saveRDS(adsl, file.path(s$path, "data/adam/adsl.rds"))

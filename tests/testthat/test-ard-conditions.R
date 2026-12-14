@@ -1,7 +1,7 @@
 test_that("the study ARD's errors and warnings are listed, and a row opens its analysis", {
   skip_on_cran()
   local_home()
-  s <- create_study("CO")
+  s <- new_study("CO")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   adsl <- cards::ADSL
   saveRDS(adsl, file.path(s$path, "data/adam/adsl.rds"))

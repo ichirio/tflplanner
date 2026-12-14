@@ -134,10 +134,11 @@ field_type <- function(def) {
   unique(fns[nzchar(fns)])
 }
 
-# A function of tflspec's schema (its entry), NULL when it is none
+# A function of tflspec's schema (its entry), NULL when it is none (a
+# function of the open report's series too: .in_cards_scope())
 .field_schema_fn <- function(fn) {
   if (!requireNamespace("tflspec", quietly = TRUE)) return(NULL)
-  tryCatch(tflspec::tfl_schema(fn), error = function(e) NULL)
+  tryCatch(.in_cards_scope(tflspec::tfl_schema(fn)), error = function(e) NULL)
 }
 
 # Whether a def lists names to pick: its `values:` beyond the TRUE / FALSE a

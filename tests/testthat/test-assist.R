@@ -130,7 +130,7 @@ test_that("fetch_ard() runs the data part from the study folder", {
     "adsl <- readRDS(\"data/adam/adsl.rds\")",
     "ard <- cards::ard_stack(adsl, .by = TRT01A,",
     "  cards::ard_categorical(variables = SEX))", sep = "\n"))
-  s <- create_study("S1", planner = p)
+  s <- new_study("S1", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   m <- fetch_ard(s, "DM")
   expect_equal(m$source, "data")
@@ -184,6 +184,8 @@ test_that("the column header presets offered fit the table, named after its colu
   expect_identical(.key_label(list(labels = list(TRTA = "Actual Treatment")), "TRTA"),
                    "Actual Treatment")
   expect_identical(.key_label(list(labels = list()), "TRTA"), "TRTA")
+  # (labels as .with_source() keeps them: a named character vector)
+  expect_identical(.key_label(list(labels = c(SEX = "Sex")), "TRT01A"), "TRT01A")
 })
 
 test_that("the Japanese app says Listing, as the report types (no second word)", {

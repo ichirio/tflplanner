@@ -189,7 +189,7 @@ test_that("a question with no function of its own leads on", {
 test_that("the screen says why a function was found, and its category", {
   skip_on_cran()
   local_home()
-  s <- create_study("FS")
+  s <- new_study("FS")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   s$planner <- first_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
@@ -243,7 +243,7 @@ test_that("the screen says why a function was found, and its category", {
 test_that("the chooser is one line once a function is chosen", {
   skip_on_cran()
   local_home()
-  s <- create_study("FC")
+  s <- new_study("FC")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   s$planner <- first_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
@@ -324,7 +324,7 @@ test_that("the company's own words are added to the dictionary", {
 test_that("a new function of one's own has a keywords line to fill in", {
   skip_on_cran()
   local_home()
-  s <- create_study("KW")
+  s <- new_study("KW")
   s <- new_ard_function(s, "ard_kw", "summary", test = FALSE)
   f <- file.path(s$path, "programs/ard/functions/ard_kw.R")
   x <- readLines(f)
@@ -456,7 +456,7 @@ test_that("a word that means a setting brings it", {
 test_that("the form starts from the setting a word means", {
   skip_on_cran()
   local_home()
-  s <- create_study("FP")
+  s <- new_study("FP")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   s$planner <- first_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
@@ -491,7 +491,7 @@ test_that("the form starts from the setting a word means", {
 test_that("a setting that replaces the analysis's own arguments says so", {
   skip_on_cran()
   local_home()
-  s <- create_study("FR")
+  s <- new_study("FR")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   s$planner <- first_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,

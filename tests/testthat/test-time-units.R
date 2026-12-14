@@ -42,7 +42,7 @@ test_that("the preview divides by the study's value", {
 
 test_that("a dataset column named like a program constant is an error of the review (D03)", {
   local_home()
-  s <- suppressMessages(create_study("S1", planner = add_output(new_planner(), "T1")))
+  s <- suppressMessages(new_study("S1", planner = add_output(new_planner(), "T1")))
   dir.create(file.path(s$path, "data", "adam"), recursive = TRUE, showWarnings = FALSE)
   # the clash the programs' bare name would meet: AVAL / days_per_month
   saveRDS(data.frame(USUBJID = 1:2, AVAL = c(30, 60), days_per_month = 1),

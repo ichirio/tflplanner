@@ -57,7 +57,7 @@ test_that("a table the ARD definition serves reads its own ARD file", {
 test_that("the definition is saved, reopened and run", {
   skip_on_cran()
   local_home2()
-  s <- create_study("A1", planner = ard_planner())
+  s <- new_study("A1", planner = ard_planner())
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   # no workbook: the ARD definition in the report's YAML file, the catalog
   # in data.yml, and the programs
@@ -163,7 +163,7 @@ test_that("the study's analyses are exported as CDISC ARS", {
   local_home2()
   p <- ard_planner()
   p$ard$analyses$purpose <- "SECONDARY OUTCOME MEASURE"
-  s <- create_study("A2", planner = p)
+  s <- new_study("A2", planner = p)
   d <- withr_tempdir()
   f <- export_ars(s, d)
   expect_true(all(file.exists(f)))
@@ -202,7 +202,7 @@ test_that("the ARS is built once with its problems, each with its report", {
   skip_on_cran()
   local_home2()
   p <- ard_planner()
-  s <- create_study("A3", planner = p)
+  s <- new_study("A3", planner = p)
   b <- .ars_build(s)
   expect_identical(b$profile, "cdisc")
   expect_identical(names(b$problems), c("kind", "output_id", "where", "item", "note"))
@@ -256,7 +256,7 @@ test_that("a report's code lists reach its ARD program", {
   p <- set_codelist(p, "DM", data.frame(
     variable = "AGEGR1", value = c("<65", "65-80", ">80", "unknown"),
     order = c("1", "2", "3", "4"), stringsAsFactors = FALSE))
-  s <- create_study("A2", planner = p)
+  s <- new_study("A2", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   prog <- readLines(file.path(s$path, "programs", "ard", "DM.R"))
   # (the code lists put on as tflspec writes it: the list at the head,
@@ -292,7 +292,7 @@ test_that("the analysis data is saved, reopened and run (tflspec #135)", {
   a$data[a$analysis_id == "AGE"] <- "adsl_saf"
   a$population_id[a$analysis_id == "AGE"] <- NA
   p$ard$analyses <- .normalize_ard_sheet(a, "analyses")
-  s <- create_study("A2", planner = p)
+  s <- new_study("A2", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   o <- open_study("A2")
   expect_identical(o$planner$ard$analysis_data, p$ard$analysis_data)
@@ -316,7 +316,7 @@ test_that("a report's ARD program: only the code lists of what its analyses read
     variable = c("SEX", "SEX", "TRT01A", "TRT01A"), value = c("F", "M", "Drug", "Placebo"),
     order = c("1", "2", "2", "1"), stringsAsFactors = FALSE))
   expect_identical(unique(.study_codelists(p)$output_id), "DM")
-  s <- create_study("A3", planner = p)
+  s <- new_study("A3", planner = p)
   prog <- readLines(file.path(s$path, "programs", "ard", "DM.R"))
   expect_true("cl_trt01a <- c(\"Placebo\", \"Drug\")" %in% prog)
   expect_true(any(grepl("TRT01A = cl_trt01a", prog, fixed = TRUE)))
@@ -331,7 +331,7 @@ test_that("an ARD definition that does not hold is said: on save, in the Review,
   # an analysis data made by code, `from` left blank: not a valid definition
   p$ard$analysis_data <- .normalize_ard_sheet(data.frame(
     output_id = "DM", data_id = "adsl_x", code = "adsl"), "analysis_data")
-  s <- create_study("A2", planner = p)
+  s <- new_study("A2", planner = p)
   # saving: no ARD program, and a message that says why (the rest is saved)
   expect_message(s2 <- save_study(s), "no ARD program was written")
   expect_match(s2$ard_problem, "from", fixed = TRUE)
@@ -345,7 +345,7 @@ test_that("an ARD definition that does not hold is said: on save, in the Review,
   # an official run of a study never saved with a valid one: says why
   expect_error(run_batch(open_study("A2"), "ard"), "does not hold writes no ARD program")
   # a valid definition saves without the message
-  s3 <- create_study("A3", planner = ard_planner())
+  s3 <- new_study("A3", planner = ard_planner())
   expect_null(suppressMessages(save_study(s3))$ard_problem)
   # the runner: a program it is to run that is not there is said as such,
   # not failed on a log never written
@@ -366,7 +366,7 @@ test_that("a report whose analyses make no `ard`: its program stops saying so, t
     output_id = "FIT", analysis_id = "LM", method = "stats::lm", population_id = "SAF",
     args = "AGE ~ SEX", type = "model"), "analyses")
   p$ard$analyses <- rbind(p$ard$analyses, fit)
-  expect_message(s <- create_study("A9", planner = p), "no object named `ard`", fixed = TRUE)
+  expect_message(s <- new_study("A9", planner = p), "no object named `ard`", fixed = TRUE)
   ard_dir <- file.path(s$path, "programs", "ard")
   # (the other report's program as ever; the setup and the autoexec too)
   for (f in c("DM.R", "autoexec_ard.R")) expect_true(file.exists(file.path(ard_dir, f)))

@@ -254,6 +254,21 @@
     if (identical(rv$p, held$p)) rv$p <- held$before
     held$p <- held$before <- NULL
   }, ignoreInit = TRUE)
+  # (the report's cards in its scope: a function of its template's series
+  # has a card as tflspec's have, tflspec#1096 -- .cards_scope_set(); set
+  # before the cards are drawn, again when the study's copies change)
+  shiny::observe({
+    id <- current()
+    tpl_copies_ver()
+    dir <- rv$study$path
+    sp <- shiny::isolate(rv$p)$spec
+    o <- if (!is.null(id)) sp$outputs[[id]]
+    # (the study's spec when it knows its folder: the report is resolved
+    # once, with its copy of the series; else the folder)
+    st <- if (inherits(sp$study, "tfl_study_spec") && !is.null(sp$study$dir)) sp$study else dir
+    .cards_scope_set(o, st)
+  }, priority = 50)
+  session$onSessionEnded(function() .cards_scope_set(NULL))
 
   # -- where the user is ---------------------------------------------------
   # A report's screens are the Reports tab's sub-tabs (the list, its

@@ -721,19 +721,6 @@ set_sheet_rows <- function(x, sheet, output_id = "", rows) {
   invisible(path)
 }
 
-# What one workbook is written from: the table half (its sheets and the
-# rounding) or the report half (its sheets, the paths, the report list and
-# the data code)
-.book_half <- function(x, book) {
-  x <- unclass(x)
-  if (identical(book, "table")) {
-    list(x$sheets[table_sheets()], x$study[.study_keys$table])
-  } else {
-    list(x$sheets[report_sheets()], x$study[.study_keys$report], x$outputs,
-         x$setup)
-  }
-}
-
 #' Write the two definition workbooks
 #'
 #' `table_spec.xlsx` gets the table sheets and `rounding`

@@ -1,0 +1,103 @@
+# Areas of tflplanner.  The rules are in AGENTS.md, section "Areas".
+# The last matching line wins.  A change in another person's area needs
+# that person's approval; ask them in an Issue (label area:base, area:gui
+# or area:ai) instead of changing it yourself.
+
+# --- Base (PM): app frame, study, SPEC, series, standards, samples, CI,
+#     packaging, shared test setup, docs.  Everything not listed below.
+*                                   @ichirio
+
+# --- GUI: the report-building screens.
+/R/builder*.R                       @yoichi-masui
+/R/ard_*.R                          @yoichi-masui
+/R/toc*.R                           @yoichi-masui
+/R/fig_*.R                          @yoichi-masui
+/R/tpl_*.R                          @yoichi-masui
+/R/template_*.R                     @yoichi-masui
+/R/cells_*.R                        @yoichi-masui
+/R/col_header*.R                    @yoichi-masui
+/R/page_*.R                         @yoichi-masui
+/R/review*.R                        @yoichi-masui
+/R/report_*.R                       @yoichi-masui
+/R/user_report.R                    @yoichi-masui
+/R/batch*.R                         @yoichi-masui
+/R/ars_*.R                          @yoichi-masui
+/R/codelist*.R                      @yoichi-masui
+/R/adam_levels.R                    @yoichi-masui
+/R/arg_defs*.R                      @yoichi-masui
+/R/assist.R                         @yoichi-masui
+/R/code_options.R                   @yoichi-masui
+/R/condition_builder.R              @yoichi-masui
+/R/derive_builder.R                 @yoichi-masui
+/R/field_*.R                        @yoichi-masui
+/R/form_*.R                         @yoichi-masui
+/R/first_table.R                    @yoichi-masui
+/R/result_tabs.R                    @yoichi-masui
+/R/app_designer*.R                  @yoichi-masui
+/R/srv_adam_levels.R                @yoichi-masui
+/R/srv_add_report.R                 @yoichi-masui
+/R/srv_ard_*.R                      @yoichi-masui
+/R/srv_builder*.R                   @yoichi-masui
+/R/srv_col_header.R                 @yoichi-masui
+/R/srv_data_run.R                   @yoichi-masui
+/R/srv_double.R                     @yoichi-masui
+/R/srv_figure_page.R                @yoichi-masui
+/R/srv_first_table.R                @yoichi-masui
+/R/srv_report_list.R                @yoichi-masui
+/R/srv_toc.R                        @yoichi-masui
+/inst/ard_search/                   @yoichi-masui
+
+# --- AI connection: the AI screens, the API connection and the AI kit.
+/R/ai_*.R                           @ShoichiFujita
+/inst/ai/                           @ShoichiFujita
+/tests/testthat/test-ai*.R          @ShoichiFujita
+/inst/i18n/strings/ai_*.csv         @ShoichiFujita
+/vignettes/articles/ai-flow.Rmd     @ShoichiFujita
+/vignettes/articles/ja-ai-flow.Rmd  @ShoichiFujita
+
+# The tests and Japanese strings of a GUI file follow the file's name
+# (test-<file>*.R, inst/i18n/strings/<file>.csv); see AGENTS.md "Areas".
+/tests/testthat/test-ard*.R         @yoichi-masui
+/tests/testthat/test-builder*.R     @yoichi-masui
+/tests/testthat/test-toc*.R         @yoichi-masui
+/tests/testthat/test-fig*.R         @yoichi-masui
+/tests/testthat/test-tpl*.R         @yoichi-masui
+/tests/testthat/test-template*.R    @yoichi-masui
+/tests/testthat/test-cells*.R       @yoichi-masui
+/tests/testthat/test-col*.R         @yoichi-masui
+/tests/testthat/test-page*.R        @yoichi-masui
+/tests/testthat/test-review*.R      @yoichi-masui
+/tests/testthat/test-report*.R      @yoichi-masui
+/tests/testthat/test-batch*.R       @yoichi-masui
+/tests/testthat/test-ars*.R         @yoichi-masui
+/tests/testthat/test-codelist*.R    @yoichi-masui
+/tests/testthat/test-card*.R        @yoichi-masui
+/tests/testthat/test-field*.R       @yoichi-masui
+/tests/testthat/test-arg*.R         @yoichi-masui
+/tests/testthat/test-derive*.R      @yoichi-masui
+/tests/testthat/test-condition*.R   @yoichi-masui
+/inst/i18n/strings/adam_levels.csv  @yoichi-masui
+/inst/i18n/strings/add_report.csv   @yoichi-masui
+/inst/i18n/strings/ard_*.csv        @yoichi-masui
+/inst/i18n/strings/arg_defs*.csv    @yoichi-masui
+/inst/i18n/strings/ars_*.csv        @yoichi-masui
+/inst/i18n/strings/batch*.csv       @yoichi-masui
+/inst/i18n/strings/builder*.csv     @yoichi-masui
+/inst/i18n/strings/cells_*.csv      @yoichi-masui
+/inst/i18n/strings/codelist*.csv    @yoichi-masui
+/inst/i18n/strings/col_header*.csv  @yoichi-masui
+/inst/i18n/strings/condition_builder.csv@yoichi-masui
+/inst/i18n/strings/data_run.csv     @yoichi-masui
+/inst/i18n/strings/derive_builder.csv@yoichi-masui
+/inst/i18n/strings/double.csv       @yoichi-masui
+/inst/i18n/strings/fig_*.csv        @yoichi-masui
+/inst/i18n/strings/figure_page.csv  @yoichi-masui
+/inst/i18n/strings/first_table.csv  @yoichi-masui
+/inst/i18n/strings/page_*.csv       @yoichi-masui
+/inst/i18n/strings/report_*.csv     @yoichi-masui
+/inst/i18n/strings/result_tabs.csv  @yoichi-masui
+/inst/i18n/strings/review*.csv      @yoichi-masui
+/inst/i18n/strings/template_*.csv   @yoichi-masui
+/inst/i18n/strings/toc*.csv         @yoichi-masui
+/inst/i18n/strings/tpl_*.csv        @yoichi-masui
+/inst/i18n/strings/app_designer*.csv @yoichi-masui

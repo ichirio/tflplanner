@@ -37,7 +37,7 @@ three_reports_study <- function(id = "FT") {
   p <- add_output(new_planner(), "T-1", description = "one", at = "end")
   p <- add_output(p, "T-2", description = "two", at = "end")
   p <- add_output(p, "T-3", description = "three", at = "end")
-  create_study(id, planner = p)
+  new_study(id, planner = p)
 }
 
 ids <- function(p) p$outputs$output_id
@@ -148,7 +148,7 @@ test_that("Delete warns of the figures that read the table's ARD", {
   p <- add_output(new_planner(), "T-1", at = "end")
   p <- add_output(p, "F-1", type = "figure", at = "end")
   p$sheets$report$ard_source <- ifelse(p$sheets$report$output_id == "F-1", "table:T-1", NA)
-  create_study("FT", planner = p)
+  new_study("FT", planner = p)
   shown <- watch_screen()
   shiny::testServer(server_for("FT"), {
     session$setInputs(nav = "outputs", target = "T-1", remove = 1)
@@ -203,7 +203,7 @@ test_that("Sort by ID says how many reports move before it moves them", {
   p <- add_output(new_planner(), "T-10", at = "end")
   p <- add_output(p, "T-2", at = "end")
   p <- add_output(p, "T-1", at = "end")
-  create_study("FT", planner = p)
+  new_study("FT", planner = p)
   shown <- watch_screen()
   shiny::testServer(server_for("FT"), {
     rv <- session$userData$rv
@@ -226,7 +226,7 @@ catalog_study <- function(id = "FT") {
                     data.frame(dataset = "ADSL", level = "ADaM",
                                path = "data/adam/adsl.rds", derive = NA_character_,
                                stringsAsFactors = FALSE))
-  create_study(id, planner = p)
+  new_study(id, planner = p)
 }
 
 # what the datasets grid sends back for a change of one cell, or for a row

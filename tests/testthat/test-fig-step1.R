@@ -17,7 +17,7 @@ test_that("the data steps are step 1's, the settings and layers step 2's", {
   p <- add_output(new_planner(), "F1", type = "figure")
   d <- tflspec::tfl_fig_template("mean_se", data = "ADVS", param = "SYSBP", group = "TRT01A")
   p <- set_fig_design(p, "F1", d)
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
     session$setInputs(target = "F1", nav = "make", step = "data")
@@ -51,7 +51,7 @@ test_that("the data steps are step 1's, the settings and layers step 2's", {
 test_that("a figure without a design: step 1 says where to start it", {
   local_home()
   p <- add_output(new_planner(), "F1", type = "figure")
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     session$setInputs(target = "F1", nav = "make", step = "data")
     expect_match(output$pd_data_body$html, "start it in step 3 (content)", fixed = TRUE)
@@ -97,7 +97,7 @@ test_that("a step's In and Out: on one line, what they are when not said as plac
   d <- tflspec::tfl_fig_template("mean_se", data = "ADVS", param = "SYSBP", group = "TRT01A")
   d$data <- c(d$data, list(list(step = "function", fn = "survival::survfit")))
   p <- set_fig_design(p, "F1", d)
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     session$setInputs(target = "F1", nav = "make", step = "data")
     # the PARAMCD step: In df, Out df (the object above it, changed)
@@ -167,7 +167,7 @@ test_that("a figure's data steps are in two places: the records in step 1, the s
   d <- tflspec::tfl_fig_template("mean_se", data = "ADVS", param = "SYSBP", group = "TRT01A")
   d$data <- c(d$data, list(list(step = "function", fn = "survival::survfit")))
   p <- set_fig_design(p, "F1", d)
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     session$setInputs(target = "F1", nav = "make", step = "data")
     recs <- output$pd_stack_data$html

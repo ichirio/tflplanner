@@ -68,7 +68,7 @@ test_that("step 3 of a figure: its size, and its first page says where its figur
   p <- add_output(new_planner(), "F-1", type = "figure")
   p <- set_step_code(p, "F-1", "content", "content <- 1")
   p <- add_output(p, "T-1")
-  create_study("FS", planner = p)
+  new_study("FS", planner = p)
   shiny::testServer(server_for("FS"), {
     rv <- session$userData$rv
     session$setInputs(target = "F-1", nav = "make", step = "page")

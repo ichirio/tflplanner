@@ -10,7 +10,7 @@
 # (a study saved with no report yet has no outputs folder)
 .has_yaml_spec <- function(root) {
   sp <- file.path(root, study_layout()[["spec"]])
-  dir.exists(file.path(sp, "outputs")) || file.exists(file.path(sp, "toc.yml"))
+  dir.exists(file.path(sp, tflspec::.study_file("outputs"))) || file.exists(file.path(sp, tflspec::.study_file("toc")))
 }
 
 # The format of a study folder's definition: "yaml" (.has_yaml_spec()),
@@ -26,8 +26,8 @@
 # of what it could not convert and the backups are not the study's)
 .spec_files_yaml <- function(root) {
   sp <- study_layout()[["spec"]]
-  f <- c(.study_file, file.path(sp, c("data.yml", "defaults.yml", "options.yml", "toc.yml")))
-  dd <- file.path(root, sp, "outputs")
+  f <- tflspec::.study_path(c("study", "data", "defaults", "options", "toc"))
+  dd <- tflspec::.study_path("outputs", root)
   if (dir.exists(dd)) {
     f <- c(f, file.path(sp, "outputs", sort(list.files(dd, "\\.ya?ml$", recursive = TRUE))))
   }
@@ -59,8 +59,8 @@
 # tokens (`company`, spec/options.yml `tokens:`: the sheets' study rows that
 # say the same are not the study's own, so not written to study.yml --
 # tflspec's `study_options`, canon 12-01)
-.planner_sheets <- function(p, meta, style = p$spec$study$study$settings$style,
-                            codelists = if (!is.null(p$spec)) p$spec$study$codelists %||% list(),
+.planner_sheets <- function(p, meta, style = NULL,
+                            codelists = if (!is.null(p$spec)) .own_codelists(p$spec$study$codelists %||% list()),
                             company = p$spec$study$options$tokens) {
   o <- p$outputs[names(.empty_outputs())]
   o$setup_code <- rep(NA_character_, nrow(o))
@@ -72,14 +72,10 @@
                stringsAsFactors = FALSE),
     o)
   study <- .bridge_fields(meta)
-  # the study's default page configuration (study.yml settings: style) travels
-  # with the sheets: the bridge names the blank rows' configuration by it
-  # (else `standard`, and an edit of those rows would go to a set no report uses;
-  # `standard` itself is the bridge's own name, left out)
-  if (is.character(style) && length(style) == 1L && !is.na(style) && nzchar(style) &&
-      !identical(style, "standard")) {
-    study$settings <- list(style = style)
-  }
+  # (`style`: not used.  A study has no default page configuration of its own
+  # since PR-3b -- study.yml has no settings: style; its look is its copy of
+  # the series' standard_letter and standard_table_style, no rows: the sheets hold
+  # reports only, tflspec#1078)
   out <- list(table = unclass(.spec_object(p, c(table_sheets(), report_sheets()),
                                            unique(unlist(.study_keys)))),
               planner = planner, ard = p$ard, listing = p$lf,
@@ -87,6 +83,17 @@
   if (!is.null(codelists)) out$study_codelists <- .study_codelists_sheet(codelists)
   if (length(company)) out$study_options <- list(tokens = company)
   out
+}
+
+# The study's own code lists of tflspec's study$codelists: its defaults.yml's,
+# without the names only its series copies have (attribute "from": "study"
+# or "series <name>", tflspec R/series_codelists.R).  The sheets and the
+# defaults.yml a save writes hold the study's own; a series' list stays in
+# the series.  Lists with no "from" are all the study's.
+.own_codelists <- function(cl) {
+  from <- attr(cl, "from")
+  if (is.null(from) || !length(cl)) return(cl)
+  cl[names(cl)[from[names(cl)] %in% "study"]]
 }
 
 # The study's code lists (study$codelists: by name, each its codes, named by
@@ -124,13 +131,12 @@
 
 # The keys of study.yml's `settings:` the save writes: the study sheets'
 # (.study_keys; the study's rounding is options.yml's `rounding:`, not a
-# setting), the report sheet's study row (file, program), the study's
-# default page configuration (style) and the app's own
+# setting), the report sheet's study row (file, program) and the app's own
 # (.study_own_settings) -- of the keys `settings:` takes
 # (.study_yml_keys("settings")).  The same: never kept from the file
 # before.
 .study_yml_writer_settings <- function() {
-  intersect(c(unlist(.study_keys, use.names = FALSE), "file", "program", "style",
+  intersect(c(unlist(.study_keys, use.names = FALSE), "file", "program",
               .study_own_settings), .study_yml_keys("settings"))
 }
 
@@ -241,12 +247,12 @@
 # A planner's spec with what of the study folder's study.yml the writer
 # does not write (.keep_study_yml_keys()) kept as the file has it
 .spec_keep_file_blocks <- function(p, root) {
-  f <- file.path(root, .study_file)
-  txt <- p$spec$text[[.study_file]]
+  f <- file.path(root, .study_file())
+  txt <- p$spec$text[[.study_file()]]
   if (is.null(txt) || !file.exists(f)) return(p)
   k <- .keep_study_yml_keys(txt, readLines(f, encoding = "UTF-8", warn = FALSE))
   if (!length(k$kept$top) && !length(k$kept$settings)) return(p)
-  p$spec$text[[.study_file]] <- k$lines
+  p$spec$text[[.study_file()]] <- k$lines
   if (!is.null(p$spec$study$study)) {
     y <- tryCatch(.study_spec_read(root)$study, error = .old_form_reraise)
     p$spec$study$study <- .keep_study_yml_values(p$spec$study$study, y, k$kept)
@@ -271,9 +277,11 @@
   # (written whole: the study's code lists, which a report's `list` cell
   # names, are the folder's defaults.yml's -- the bridge writes them back)
   scl <- if (whole && .has_yaml_spec(root)) {
-    tryCatch(.study_spec_read(root)$codelists %||% list(), error = .old_form_reraise)
+    tryCatch(.own_codelists(.study_spec_read(root)$codelists %||% list()), error = .old_form_reraise)
   }
-  p <- .spec_sync(p, meta, codelists = scl)
+  # (and its copy of its series, the folder's: a planner read from its
+  # state -- an import, write_spec() -- has no spec to say it)
+  p <- .spec_sync(p, meta, codelists = scl, dir = if (whole) root)
   attr(p, "changed") <- NULL
   # (a planner with no spec is written whole: what of study.yml the writer
   # does not write -- the AI screens' ai:, a block by hand, a settings:
@@ -282,11 +290,22 @@
   p$spec$study$dir <- normalizePath(root, "/", mustWork = FALSE)
   if (is.function(before_write)) before_write(p)
   files <- .spec_write(p, root, own)
+  # (the study's copy of its series is its files from now on: a text kept
+  # here would write an older state over a later change of the file -- a
+  # copy again from the source, a Page dialog edit -- at the next save;
+  # review 2026-12-06, finding 3)
+  p <- .spec_drop_series_text(p)
   # the series card's unsaved values, into the study's copies of the
   # series (#753); the planner saved has none left
   if (length(p$series_edits)) {
     files <- rbind(files, .series_save_edits(root, p$series_edits))
     p$series_edits <- NULL
+  }
+  # the Page tab's unsaved study-wide page edits, into the `page:` block of
+  # the study's copied style definitions (R/style_page.R); none left either
+  if (length(p$style_edits)) {
+    files <- rbind(files, .style_save_edits(root, p$style_edits))
+    p$style_edits <- NULL
   }
   attr(files, "planner") <- p
   files
@@ -303,9 +322,15 @@
     # (the study's code lists, which a report's `list` cell names: the
     # spec's, else the folder's -- a study read from its state has no spec yet)
     st <- if (!is.null(s$planner$spec)) s$planner$spec$study else .study_spec_read(s$path)
+    # (written beside the study's copy of its series, as the bridge writes:
+    # a report's template and style are that copy, tflspec#1078.  A study
+    # read from its state has no spec yet: its folder's copy)
+    pp <- s$planner
+    if (is.null(pp$spec)) pp$spec <- list(study = list(dir = s$path))
+    sr <- .bridge_seed(pp, tmp, .planner_series(pp))
     tflspec::tfl_yaml_from_sheets(.planner_sheets(s$planner, s$meta, codelists = st$codelists %||% list(),
                                                   company = st$options$tokens),
-                                  tmp, overwrite = TRUE)
+                                  tmp, overwrite = TRUE, series = sr$series)
     .study_spec_keys(.planner_from_yaml(tmp))
   }, error = function(e) NULL)
   if (!is.null(p)) {
@@ -318,4 +343,18 @@
     s$planner <- p
   }
   s
+}
+
+# The planner without the spec texts of the study's copy of its series
+# (spec/series/...): all of them, or the files `rels` (paths in the study).
+# The copy's files are what tflspec and the screens read once they are
+# written or copied again.
+.spec_drop_series_text <- function(p, rels = NULL) {
+  tx <- p$spec$text
+  if (is.null(tx)) return(p)
+  pre <- paste0(study_layout()[["spec"]], "/series/")
+  drop <- startsWith(names(tx), pre)
+  if (!is.null(rels)) drop <- drop & names(tx) %in% rels
+  if (any(drop)) p$spec$text <- tx[!drop]
+  p
 }

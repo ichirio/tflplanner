@@ -9,13 +9,13 @@
 .pd_add_at <- function(x, k, sec, s) {
   at <- if (identical(s$sec, sec) && isTRUE(s$i >= 1L && s$i <= length(x))) s$i
   if (sec == "layers") return(at %||% if (identical(k, "km_curve")) 0L else length(x))
-  named <- which(vapply(x, function(p) isTRUE(p$step %in% names(.pd_named_steps)), NA))
+  named <- which(vapply(x, function(p) isTRUE(p$step %in% names(.pd_named_steps())), NA))
   df_end <- if (length(named)) named[1L] - 1L else length(x)
   # a step that reads or keeps ADaM rows is a step on df, whatever is
   # chosen; a step that makes an object goes among those; the others
   # (derive, filter ...) after the step chosen, so on its object
   if (k %in% .pd_source_steps) return(if (isTRUE(at <= df_end)) at else df_end)
-  if (k %in% names(.pd_named_steps)) return(if (isTRUE(at > df_end)) at else length(x))
+  if (k %in% names(.pd_named_steps())) return(if (isTRUE(at > df_end)) at else length(x))
   at %||% df_end
 }
 .pd_source_steps <- c("read", "join", "param", "flag", "time_unit")
@@ -71,9 +71,9 @@
 # first one on -- the steps after it go on in its object; the steps before
 # it are the records' (read, parameter, population, filter, derive, units),
 # step 1's.  Returns the index of the first, or length(x) + 1 when none.
-.pd_stat_steps <- c(names(.pd_named_steps), "ard_stats", "ard")
+.pd_stat_steps <- function() c(names(.pd_named_steps()), "ard")
 .pd_stat_start <- function(x) {
-  k <- which(vapply(x, function(p) isTRUE(p$step %in% .pd_stat_steps), NA))
+  k <- which(vapply(x, function(p) isTRUE(p$step %in% .pd_stat_steps()), NA))
   if (length(k)) k[1L] else length(x) + 1L
 }
 

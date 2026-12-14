@@ -42,9 +42,9 @@ test_that("a YAML study saves the files whose text changed, and keeps study.yml'
   s <- suppressMessages(save_study(s, home = home))
   f <- s$files
   spec <- f[startsWith(normalizePath(f$file, "/", FALSE), normalizePath(file.path(root, "spec"), "/")) |
-              basename(f$file) == .study_file, ]
-  expect_identical(spec$status[basename(spec$file) != .study_file],
-                   rep("unchanged", sum(basename(spec$file) != .study_file)))
+              basename(f$file) == .study_file(), ]
+  expect_identical(spec$status[basename(spec$file) != .study_file()],
+                   rep("unchanged", sum(basename(spec$file) != .study_file())))
   for (id in s$planner$outputs$output_id) {
     expect_identical(.program_state(s$planner, id, file.path(root, study_layout()[["programs_tfl"]],
                                                              report_info(s$planner, id)$program)),
@@ -56,7 +56,7 @@ test_that("a YAML study saves the files whose text changed, and keeps study.yml'
   s <- suppressMessages(save_study(s, home = home))
   w <- basename(s$files$file[s$files$status == "written" &
                                grepl("\\.yml$", s$files$file)])
-  expect_setequal(intersect(w, c("T-14-1-1.yml", "toc.yml", .study_file)), w)
+  expect_setequal(intersect(w, c("T-14-1-1.yml", "toc.yml", .study_file())), w)
   expect_true("toc.yml" %in% w || "T-14-1-1.yml" %in% w)
   # study.yml keeps the spec's keys and setup, and the study's fields
   st <- tflspec::tfl_read_study_spec(root)

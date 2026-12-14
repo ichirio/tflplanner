@@ -1,9 +1,23 @@
 # Shared by the app's tests: a home of its own, two studies, a server
 # started on one of them.
 
+# The series folder tflspec is told (.series_dir_option(): the screens,
+# the copy and the programs set it for the home, by design) put back when
+# the calling test ends, so no later test reads a removed home -- as
+# test-series-screen.R does for its file
+local_series_opt <- function(env = parent.frame()) {
+  was <- list(dir = getOption("tflspec.series_dir"), set = .series_opt$set)
+  do.call(on.exit, list(substitute({
+    options(tflspec.series_dir = was$dir)
+    .series_opt$set <- was$set
+  }), add = TRUE), envir = env)
+  invisible(was)
+}
+
 local_home <- function(env = parent.frame()) {
   home <- withr_tempdir(env)
   local_code_context(env)
+  local_series_opt(env)
   old <- options(tflplanner.home = home)
   do.call(on.exit, list(substitute(options(old)), add = TRUE), envir = env)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "ws")))
@@ -15,8 +29,8 @@ two_studies <- function() {
                    description = "first")
   p2 <- add_output(new_planner(), "B", process_code = "b <- 2",
                    description = "second")
-  create_study("S1", planner = p1)
-  create_study("S2", planner = p2)
+  new_study("S1", planner = p1)
+  new_study("S2", planner = p2)
 }
 
 # The whole app's server, started on a study.  5-10 s a block: off on CRAN
@@ -56,3 +70,10 @@ tpl_cards_html <- function(output, main = "tpl_card") {
                               error = function(e) "")
   paste(vapply(c("tpl_card_data", "tpl_card_ard", main, "tpl_card_page"), one, ""), collapse = " ")
 }
+
+# A study made for a test: create_study() with the series every test study
+# starts from (a study's series is chosen when it is made, canon 11-24)
+test_series <- "tflspec_v1"
+new_study <- function(study_id, ...) create_study(study_id, series = test_series, ...)
+# (a planner of no study bridges with the test series: .planner_series())
+options(tflplanner.series = test_series)

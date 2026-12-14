@@ -98,7 +98,7 @@ test_that("the ARD functions of a package not installed stay listed, marked", {
 test_that("the analysis form: a function needing a missing package is marked, choosing it says so", {
   skip_on_cran()
   local_home()
-  s <- create_study("NP")
+  s <- new_study("NP")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   s$planner <- first_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
@@ -165,7 +165,7 @@ test_that("a template report whose package is missing stops before it is run", {
 test_that("run_study(), run_batch() and preview_code() check the reports' packages first", {
   local_home()
   p <- add_output(new_planner(), "F1", process_code = "content <- 1")
-  s <- create_study("PK", planner = p)
+  s <- new_study("PK", planner = p)
   missing_pkgs("ggsurvfit")
   testthat::local_mocked_bindings(.report_needs = function(p, output_id, templates = NULL)
     if (identical(output_id, "F1")) c("survival", "ggsurvfit") else character())
@@ -181,4 +181,18 @@ test_that("run_study(), run_batch() and preview_code() check the reports' packag
   expect_error(run_batch(s, c("ard", "tfl"), only = "F1"), "The report F1",
                class = "tflplanner_need_pkg")
   expect_length(list_batches(s)$batch, 0L)
+})
+
+test_that("the GUI packages are in DESCRIPTION's Suggests, and the app (planner_app(), run_app()) names a missing one first", {
+  desc <- testthat::test_path("..", "..", "DESCRIPTION")
+  testthat::skip_if_not(file.exists(desc))
+  d <- read.dcf(desc, fields = c("Imports", "Suggests"))
+  pk <- function(x) trimws(sub("\\s*\\(.*$", "", strsplit(gsub("\\s+", " ", x), ",")[[1]]))
+  expect_true(all(.gui_pkgs %in% pk(d[1, "Suggests"])))
+  expect_false(any(.gui_pkgs %in% pk(d[1, "Imports"])))
+  missing_pkgs("shiny")
+  e <- tryCatch(planner_app(), error = function(e) e)
+  expect_s3_class(e, "tflplanner_need_pkg")
+  expect_identical(e$packages, "shiny")
+  expect_match(conditionMessage(e), "The app needs a package that is not installed.", fixed = TRUE)
 })

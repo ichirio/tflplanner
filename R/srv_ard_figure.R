@@ -184,7 +184,9 @@
       gc <- grid_choices(sh, meta_now())
       for (cn in names(gc)) ch[[cn]] <- unique(c(gc[[cn]], ch[[cn]]))
       grids_drawn()
-      .grid(d, sh, key(), ch)
+      # (Study defaults: the sheets hold reports only, tflspec#1078 -- a look
+      # sheet is shown, not typed into; of the report sheet, its settings)
+      .grid(d, sh, key(), ch, read_only = .study_rows_read_only(sh, names(d), tg))
     })
     shiny::observeEvent(input[[out_id]], {
       h <- input[[out_id]]
@@ -193,6 +195,10 @@
       if (!identical(h$params$planner_key, key())) return()
       d <- read_grid(h)
       if (is.null(d)) return()
+      # (a look sheet takes no study row: the study's look is its copy of its
+      # series, the Page tab)
+      ro <- .study_rows_read_only(sh, names(d), target())
+      if (length(ro) && all(names(d) %in% ro)) return()
       cand <- guarded(set_sheet_rows(rv$p, sh, target(), d))
       # (a grid drawn again sends its rows back with no edit: no write then)
       if (!is.null(cand) && !identical(cand$sheets[[sh]], rv$p$sheets[[sh]])) rv$p <- cand

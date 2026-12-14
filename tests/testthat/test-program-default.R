@@ -17,7 +17,7 @@ test_that("tflplanner's old default program is read as blank; a choice is kept",
 
 test_that("a new study's default report row names no program", {
   local_home()
-  s <- create_study("PD1")
+  s <- new_study("PD1")
   r <- s$planner$sheets$report
   expect_true(all(is.na(r$program[is.na(r$output_id)])))
   # the program file is still <output_id>.R

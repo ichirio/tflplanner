@@ -31,7 +31,7 @@ test_that("the packages a study's setup attaches: library() and require(), anywh
 
 test_that("a study's programs read its folders by their variables; previews as they are", {
   local_home()
-  s <- create_study("CO-1", planner = code_planner())
+  s <- new_study("CO-1", planner = code_planner())
   ard <- readLines(file.path(s$path, "programs", "ard", "DM.R"))
   # the data is read once, in the setup's part 2 (tflspec#794), through the
   # folder variable; where tflspec does not write it, the program reads it
@@ -67,7 +67,7 @@ test_that("a study's programs read its folders by their variables; previews as t
 
 test_that("a study whose setup does not attach dplyr keeps dplyr::", {
   local_home()
-  s <- create_study("CO-2", planner = code_planner())
+  s <- new_study("CO-2", planner = code_planner())
   f <- file.path(s$path, .company_setup_path())
   txt <- readLines(f)
   writeLines(txt[txt != "library(dplyr)"], f)

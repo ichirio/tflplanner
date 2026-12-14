@@ -10,7 +10,7 @@ test_that("a model's formula is written from columns", {
 
 test_that("the data choices say how many subjects (and records) each reads", {
   local_home()
-  s <- create_study("CN")
+  s <- new_study("CN")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   saveRDS(cards::ADAE, file.path(s$path, "data/adam/adae.rds"))
@@ -42,7 +42,7 @@ test_that("the data choices say how many subjects (and records) each reads", {
 
 test_that("a regression's form: its fitting function chosen, its formula written from columns", {
   local_home()
-  s <- create_study("RG")
+  s <- new_study("RG")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   s$planner$ard$datasets <- .normalize_ard_sheet(data.frame(

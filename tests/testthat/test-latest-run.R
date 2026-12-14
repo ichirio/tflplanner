@@ -16,7 +16,7 @@ lr_study <- function(id = "LR") {
     output_id = c("DM", "VS"), analysis_id = c("AGE", "SEX"),
     method = c("continuous", "categorical"), population_id = "SAF",
     by = "TRT01A", variables = c("AGE", "SEX")), "analyses")
-  create_study(id, planner = p)
+  new_study(id, planner = p)
 }
 
 # an ARD's record as a run (or a hand run) leaves it, for one output

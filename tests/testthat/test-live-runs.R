@@ -99,7 +99,7 @@ test_that("no update while an official run goes on", {
 test_that("the app follows an official run started before it, and leaves it running", {
   skip_on_cran()
   local_home()
-  create_study("LR", planner = add_output(new_planner(), "T1"))
+  new_study("LR", planner = add_output(new_planner(), "T1"))
   px <- sleeper()
   on.exit(px$kill(), add = TRUE)
   .record_run(px, open_study("LR"), "ard+tfl", before = "20261001_000000_all")

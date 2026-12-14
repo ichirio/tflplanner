@@ -212,7 +212,7 @@ test_that("the review checks a step's code against the rules", {
 test_that("a report's own code runs out of the app; the line of an error is said", {
   skip_on_cran()
   local_home()
-  s <- create_study("UC")
+  s <- new_study("UC")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(as.data.frame(cards::ADSL), file.path(s$path, "data/adam/adsl.rds"))
   p <- catalog_add_files(add_standard_defaults(s$planner, "UC"), study_files(s))
@@ -387,7 +387,7 @@ test_that("a listing's ARD step is shut to its message; a code figure's data ste
   # a listing's note is the message that stays
   local_home()
   p <- add_output(new_planner(), "L1", type = "listing")
-  create_study("S1", planner = p)
+  new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     session$setInputs(target = "L1", nav = "make", step = "ard")
     expect_match(output$ard_kind_note$html, "A listing has no ARD", fixed = TRUE)

@@ -14,7 +14,7 @@ rr_home <- function(env = parent.frame()) {
 # a study with one table and its ARD read (as the builder sees it)
 rr_study <- function(id, ard) {
   p <- add_standard_defaults(add_output(new_planner(), id, type = "table"), "RR")
-  s <- create_study("RR", planner = p)
+  s <- new_study("RR", planner = p)
   data <- rtfreporter::normalize_ard(ard)
   m <- ard_meta(ard, data)
   f <- .meta_file(s, id)

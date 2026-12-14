@@ -14,7 +14,7 @@ rz_home <- function(env = parent.frame()) {
 # a study of one report and a run folder with output, logs, code and data
 rz_study <- function(name = "20260101_100000_all") {
   p <- add_output(new_planner(), "DM", process_code = "x <- 1")
-  s <- create_study("RZ", planner = p)
+  s <- new_study("RZ", planner = p)
   d <- file.path(s$path, "runs", name)
   put <- function(f, x = "x") {
     dir.create(dirname(file.path(d, f)), recursive = TRUE, showWarnings = FALSE)

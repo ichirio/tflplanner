@@ -188,7 +188,7 @@ test_that("applying a define.xml, a Define Spec; a file with no code list, a bro
   skip_on_cran()
   skip_if_no_define_levels()
   local_home()
-  s <- suppressMessages(create_study("LV1", planner = add_output(new_planner(), "T1", description = "a table")))
+  s <- suppressMessages(new_study("LV1", planner = add_output(new_planner(), "T1", description = "a table")))
   adam <- file.path(s$path, study_layout()[["adam"]])
   dir.create(adam, recursive = TRUE, showWarnings = FALSE)
   file.copy(example_define(), file.path(adam, "define.xml"))
@@ -263,7 +263,7 @@ test_that("clearing a block written by hand keeps it as spec/adam_meta/previous.
   skip_on_cran()
   skip_if_no_define_levels()
   local_home()
-  s <- suppressMessages(create_study("LV3", planner = add_output(new_planner(), "T1", description = "a table")))
+  s <- suppressMessages(new_study("LV3", planner = add_output(new_planner(), "T1", description = "a table")))
   p <- .spec_ensure(s$planner)
   dflt <- file.path("spec", "defaults.yml")
   hand <- c("# by hand", "adam_meta:", "  variables: []")
@@ -277,7 +277,7 @@ test_that("[Study] has no ADaM levels field", {
   skip_on_cran()
   skip_if_quick()
   local_home()
-  suppressMessages(create_study("LV4", planner = add_output(new_planner(), "T1", description = "a table")))
+  suppressMessages(new_study("LV4", planner = add_output(new_planner(), "T1", description = "a table")))
   suppressWarnings(shiny::testServer(server_for("LV4"), {
     html <- output$study_detail$html
     expect_match(html, "study_treatment", fixed = TRUE)
@@ -294,7 +294,7 @@ test_that("the screen: [Data] has ADaM levels; an old codelists is dropped on op
   expect_match(html, "adam_levels_path", fixed = TRUE)
   expect_match(html, "ADaM \u306e\u4e8b\u524d\u52a0\u5de5", fixed = TRUE)
   local_home()
-  suppressMessages(create_study("LV2", planner = add_output(new_planner(), "T1", description = "a table")))
+  suppressMessages(new_study("LV2", planner = add_output(new_planner(), "T1", description = "a table")))
   # a study saved before #742: settings: adam_levels: codelists in its state
   orig <- open_study
   local_mocked_bindings(open_study = function(...) {
@@ -321,7 +321,7 @@ test_that("a file chosen and not applied stays in the field through a save, stil
   skip_if_quick()
   skip_if_no_define_levels()
   local_home()
-  suppressMessages(create_study("LV5", planner = add_output(new_planner(), "T1", description = "a table")))
+  suppressMessages(new_study("LV5", planner = add_output(new_planner(), "T1", description = "a table")))
   sent <- list()
   local_mocked_bindings(updateTextInput = function(session, inputId, ...) {
     sent[[length(sent) + 1L]] <<- list(id = inputId, value = list(...)$value)

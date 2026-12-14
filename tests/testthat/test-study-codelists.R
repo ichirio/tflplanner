@@ -32,8 +32,7 @@ cl_planner <- function() {
 }
 
 # A study of the YAML spec, in step with its files, with: DM and DM2
-# extending the defaults (code list SEX there), with the page configuration
-# pp; DM3 extending the
+# extending the defaults (code list SEX there); DM3 extending the
 # defaults, with a list SEX of its own; and
 # a left-over spec/codelists.yml (read by no one since tflspec #659) if
 # `file`.
@@ -48,16 +47,15 @@ cl_study <- function(id, file = TRUE) {
   p <- copy_output(p, "DM", "DM3")
   p <- set_codelist(p, "DM3", data.frame(variable = "SEX", value = c("F", "M"),
                                          label = c("OwnF", "OwnM"), order = c("1", "2")))
-  # (DM and DM2 pick the page configuration pp: their rows of the report
-  # sheet, which a program written from the sheets reads -- a report the
-  # sheets say nothing of has no row there)
-  p <- add_page_pattern(p, "pp")
-  for (o in c("DM", "DM2")) p <- set_report_pattern(p, o, "pp")
-  s <- create_study(id, planner = p)
+  s <- new_study(id, planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   sp <- file.path(s$path, "spec")
-  cat("codelists:\n  SEX: [{value: F, label: DefF}, {value: M, label: DefM}]\n",
-      file = file.path(sp, "defaults.yml"), append = TRUE)
+  # (a study with no lists has `{}` for its defaults.yml: no key can follow it)
+  dflt <- file.path(sp, "defaults.yml")
+  x <- readLines(dflt, encoding = "UTF-8", warn = FALSE)
+  x <- x[!grepl("^[{][}][[:space:]]*$", x)]
+  writeLines(c(x, "codelists:", "  SEX: [{value: F, label: DefF}, {value: M, label: DefM}]"),
+             dflt, useBytes = TRUE)
   if (file) writeLines(cl_file_text, file.path(sp, "codelists.yml"))
   # (taken in as an open does it: the files changed outside are read)
   open_study(id)
@@ -67,7 +65,7 @@ cl_file_text <- "ANRIND: [{value: LOW, label: Low}, {value: HIGH, label: High}]"
 
 # A study of one report (DM) in step with its files, nothing in the layers
 cl_plain <- function(id) {
-  s <- create_study(id, planner = cl_planner())
+  s <- new_study(id, planner = cl_planner())
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   save_study(s)
 }
@@ -99,9 +97,14 @@ cl_unlabel <- function(x) {
   x <- cl_unpage(x)
   i <- grep("  plan_labels(", x, fixed = TRUE)
   if (!length(i)) return(x)
-  j <- if (endsWith(x[i[1L]], ")")) i[1L] else i[1L] + which(x[-seq_len(i[1L])] == "  )")[1L]
-  x <- x[-(i[1L]:j)]
-  x[i[1L] - 1L] <- sub(" |>", "", x[i[1L] - 1L], fixed = TRUE)
+  i <- i[1L]
+  # (its last line: `)` when it ends the pipe, `) |>` when a step follows,
+  # as a fold of the style's cards may put after it)
+  one <- grepl("\\)( \\|>)?$", x[i]) && !endsWith(x[i], "(")
+  j <- if (one) i else i + which(grepl("^  \\)( \\|>)?$", x[-seq_len(i)]))[1L]
+  last <- !endsWith(x[j], "|>")
+  x <- x[-(i:j)]
+  if (last) x[i - 1L] <- sub(" |>", "", x[i - 1L], fixed = TRUE)
   x
 }
 cl_unpage <- function(x) {
@@ -284,7 +287,9 @@ test_that("a program is written with the view ahead of the spec, like the one fr
   expect_false(anyNA(p$sheets$codelists$output_id))
   expect_false(is.null(.code_spec(p)))
   ahead <- cl_ahead(p)
-  expect_null(.code_spec(ahead))
+  # (the view ahead of its spec is bridged into a temporary study, PR-3b:
+  # one report, one program by either path)
+  expect_false(is.null(attr(.code_spec(ahead), "bridged")))
   for (id in c("DM", "DM2", "DM3")) {
     a <- program_code(p, id)
     b <- expect_no_error(program_code(cl_ahead(p, id), id))
@@ -402,8 +407,12 @@ test_that("the other readers of the sheets leave an old workbook's rows with no 
     c("ANRIND", "LOW")
   expect_true(anyNA(s$planner$sheets$codelists$output_id))
   expect_false(anyNA(.study_table_spec(s)$codelists$output_id))
-  # (preview_pages() builds the table spec first: it stops later, on no data)
-  msg <- tryCatch(preview_pages(s$planner, "DM", data.frame()),
+  # (preview_pages() of the sheets -- a planner with no spec; with one it
+  # plans the report resolved, #964 -- builds the table spec first: it stops
+  # later, on no data)
+  p <- s$planner
+  p$spec <- NULL
+  msg <- tryCatch(preview_pages(p, "DM", data.frame()),
                   error = function(e) conditionMessage(e))
   expect_false(grepl("has no `output_id`", msg, fixed = TRUE))
 })

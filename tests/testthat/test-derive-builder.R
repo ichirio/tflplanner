@@ -80,7 +80,7 @@ test_that("1-1: a column made in the form, saved as the sheet's derive", {
   for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
   p <- set_analysis_data(p, "DM", "adsl_saf", from = "ADSL", population_id = "SAF",
                          derive = "G = ifelse(AGE < 65, \"a\", ifelse(AGE < 75, \"b\", \"c\"))")
-  s <- create_study("DV", planner = p)
+  s <- new_study("DV", planner = p)
   saveRDS(as.data.frame(cards::ADSL), file.path(s$path, "data", "adam", "adsl.rds"))
   shiny::testServer(server_for("DV"), {
     rv <- session$userData$rv

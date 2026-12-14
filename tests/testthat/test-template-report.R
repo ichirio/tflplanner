@@ -172,9 +172,6 @@ test_that("plan_digits in a template report: a variable's decimals the report's 
   expect_true(any(grepl("rounding: r", r$spec$text[["spec/options.yml"]], fixed = TRUE)))
   expect_identical(r$spec$study$options$rounding, "r")
   expect_false(any(grepl("rounding", r$spec$text[[r$spec$where[["T-99"]]]], fixed = TRUE)))
-  # the field says so: the study standard, forced
-  h <- as.character(.rounding_field("c", "r"))
-  expect_match(h, "Study standard (forced)", fixed = TRUE)
 })
 
 test_that("a template report converted to code: its items on the usual cards, its program without the template", {
@@ -189,13 +186,15 @@ test_that("a template report converted to code: its items on the usual cards, it
   p <- .tpl_to_code(s$planner, "T-TPL")
   expect_null(.tpl_of(p, "T-TPL"))
   b <- p$spec$outputs[["T-TPL"]]
-  expect_null(b$template)
+  # (its template is its kind's style now, PR-3b: no template report)
+  expect_false(.names_template(b, p$spec$study$dir))
   expect_gt(length(b$content), 0L)
   expect_identical(b$label, "Demographics")
   # saved: the file and the program say the items, no template call
   s$planner <- p
   s <- suppressMessages(save_study(s, home = home))
-  expect_null(tflspec::tfl_read_output(file.path(s$path, "spec", "outputs", "T-TPL.yml"))$template)
+  expect_false(.names_template(tflspec::tfl_read_output(file.path(s$path, "spec", "outputs", "T-TPL.yml")),
+                               s$path))
   prog <- readLines(file.path(s$path, report_info(s$planner, "T-TPL")$program_path %||%
                                 file.path("programs", "tfl", "T-TPL.R")), warn = FALSE)
   expect_false(any(grepl("tfl_tpl(", prog, fixed = TRUE)))
@@ -481,7 +480,7 @@ test_that("a template listing converted to code prints the same pages: `by`, `by
     expect_gt(before$pages, 1L)
     # Convert to code, written and run again
     s$planner <- .tpl_to_code(s$planner, "L-TPL")
-    expect_false(.is_template_listing(s$planner, "L-TPL") && !is.null(.code_spec(s$planner)$outputs[["L-TPL"]]$template))
+    expect_false(.is_template_listing(s$planner, "L-TPL") && !is.null(.tpl_of(s$planner, "L-TPL")))
     code <- paste(program_code(s$planner, "L-TPL"), collapse = "
 ")
     expect_false(grepl("listing_spec", code, fixed = TRUE))

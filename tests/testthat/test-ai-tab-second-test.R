@@ -4,7 +4,7 @@
 test_that("a new study has a docs/ folder for its reference documents", {
   local_home()
   expect_identical(study_layout()[["docs"]], "docs")
-  s <- create_study("DOC-1")
+  s <- new_study("DOC-1")
   expect_true(dir.exists(file.path(s$path, "docs")))
 })
 

@@ -1,8 +1,8 @@
-# The AI drafts tab's step 4, the list (tflspec::tfl_ai_outputs()): every
+# The AI drafts tab's step 4, the list (tflplanner::tfl_ai_outputs()): every
 # report the AI was asked for, its draft (ai/spec/outputs) and whether it
 # is adopted into the study (spec/outputs).  A row's RTF opens from here;
 # the reports ticked -- at first the drafts new to the study or newer than
-# its report -- are adopted (copied, tflspec::tfl_ai_adopt()).  One
+# its report -- are adopted (copied, tflplanner::tfl_ai_adopt()).  One
 # confirmation lists them: the ones the study has already are overwritten
 # only by their own button, beside the warning of what may be lost, with
 # what changes (tfl_ai_adopted_diff()).  The study is read again, so the
@@ -12,11 +12,24 @@
 # The list as the table shows it (NULL: no study, or tflspec cannot list)
 .ai_list <- function(dir) {
   if (is.null(dir) || !dir.exists(dir)) return(NULL)
-  d <- tryCatch(suppressWarnings(tflspec::tfl_ai_outputs(dir)), error = function(e) NULL)
+  d <- tryCatch(suppressWarnings(tfl_ai_outputs(dir)), error = function(e) NULL)
   if (!is.data.frame(d)) return(NULL)
   for (k in c("output_id", "title", "population", "split", "status", "adopted", "rtf", "problem",
               "questions", "file", "toc_id", "request")) {
     if (is.null(d[[k]])) d[[k]] <- rep(NA_character_, nrow(d))
+  }
+  # (a draft whose R calls a function a draft may not: not adoptable, the
+  # function and the place its problem when the check gave it none, 6-1-6-3)
+  d$refused <- rep(NA_character_, nrow(d))
+  has <- which(!is.na(d$file) & nzchar(d$file))
+  if (length(has)) {
+    ref <- tryCatch(.ai_adopt_refused(dir, file.path(dir, d$file[has]), d$output_id[has]),
+                    error = function(e) character())
+    hit <- match(names(ref), d$output_id)
+    d$refused[hit] <- unname(ref)
+    # (a report the collection marked error says the collection's problem)
+    say <- is.na(d$problem[hit]) & !as.character(d$status[hit]) %in% "error"
+    d$problem[hit[say]] <- unname(ref)[say]
   }
   d
 }
@@ -24,16 +37,16 @@
 # What adopting the rows would do, or NULL when it cannot say: output_id,
 # status (new / replace / same / no draft)
 .ai_adopt_plan <- function(dir, ids) {
-  p <- tryCatch(tflspec::tfl_ai_adopt(dir, outputs = ids, dry_run = TRUE), error = function(e) NULL)
+  p <- tryCatch(tfl_ai_adopt(dir, outputs = ids, dry_run = TRUE), error = function(e) NULL)
   if (!is.data.frame(p)) return(NULL)
   p
 }
 
 # The differences of the reports adopting replaces
-# (tflspec::tfl_ai_adopted_diff()), or NULL
+# (tflplanner::tfl_ai_adopted_diff()), or NULL
 .ai_adopt_diff <- function(dir, ids) {
   if (!length(ids)) return(NULL)
-  d <- tryCatch(do.call(rbind, lapply(ids, function(id) tflspec::tfl_ai_adopted_diff(dir, id))),
+  d <- tryCatch(do.call(rbind, lapply(ids, function(id) tfl_ai_adopted_diff(dir, id))),
                 error = function(e) NULL)
   if (is.data.frame(d) && nrow(d)) d else NULL
 }
@@ -76,7 +89,8 @@ ai_list_panel <- function(ns, t) {
 # The rows a draft can be adopted from (its file, a state not an error)
 # and, of them, the ones the list ticks at first: not adopted yet
 .ai_adoptable <- function(d) {
-  !is.na(d$file) & nzchar(d$file) & !(as.character(d$status) %in% c("error", "no answer"))
+  !is.na(d$file) & nzchar(d$file) & !(as.character(d$status) %in% c("error", "no answer")) &
+    (if (is.null(d$refused)) TRUE else is.na(d$refused))
 }
 # A report's copy state: "new" (not in the study), "replace" (the draft is
 # newer), "same", or NA (no draft to copy).  `plan` is .ai_adopt_plan()'s
@@ -103,14 +117,15 @@ ai_list_panel <- function(ns, t) {
 # answers are checked again, `reload_now()` the app's
 #' @noRd
 ai_list_server <- function(input, output, session, path, ver, reload_now, notify, guarded, t,
-                           dirty = function() FALSE) {
+                           dirty = function() FALSE, levels = function() NULL) {
   ns <- session$ns
   again <- shiny::reactiveVal(0L)
   shiny::observeEvent(input$list_reread, again(again() + 1L))
   listed <- shiny::reactive({
     ver()
     again()
-    .ai_list(path())
+    # (the levels step 3 shows laid over it: one level a report)
+    .ai_list_levels(.ai_list(path()), shiny::isolate(levels()))
   })
   # what copying each adoptable report would do (the plan asked once)
   copy_state <- shiny::reactive({
@@ -202,6 +217,8 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
     state_words <- c(new = t("Not copied"), replace = t("The draft is newer (can overwrite)"),
                      same = t("Copied (same)"))
     copy_cell <- unname(state_words[as.character(copy_state())])
+    # (a draft refused for its R: not adoptable, said in the row)
+    copy_cell[!is.na(d$refused)] <- t("Not adoptable: its R calls a function a draft may not use")
     # (a report's status in this list's words: "ok" and "error" are kept in
     # English elsewhere, as program states)
     # (the check's three levels: ERROR, WARNING, OK -- step 3's words)
@@ -218,8 +235,8 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
                     .ai_status_cells(tw_status(d$status), d$status, d$output_id,
                                      .ai_manifest_reasons(path())),
                     copy_cell, rtf, d$problem, stringsAsFactors = FALSE)
-    names(v) <- c(t("Tick to copy"), "output_id", t("Title (title)"), t("Analysis set (population)"),
-                  t("Split (split)"), t("Check"), paste0(t("Adopted"), " (adopted)"), "RTF",
+    names(v) <- c(t("Tick to copy"), t("Report ID (output_id)"), t("Title (title)"),
+                  t("Analysis set (population)"), t("Split (split)"), t("Check"), paste0(t("Adopted"), " (adopted)"), "RTF",
                   t("First problem"))
     v[is.na(v)] <- ""
     # (the boxes and the RTF links: not escaped)
@@ -298,8 +315,8 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
     if (unsaved()) return()
     p <- path()
     # (each call NULL when it failed: guarded() said why)
-    r_fresh <- if (length(fresh)) guarded(tflspec::tfl_ai_adopt(p, outputs = fresh, overwrite = FALSE))
-    r_over <- if (length(over)) guarded(tflspec::tfl_ai_adopt(p, outputs = over, overwrite = TRUE))
+    r_fresh <- if (length(fresh)) guarded(tfl_ai_adopt(p, outputs = fresh, overwrite = FALSE))
+    r_over <- if (length(over)) guarded(tfl_ai_adopt(p, outputs = over, overwrite = TRUE))
     again(again() + 1L)
     # (a draft with an ERROR is not copied: tflspec says which, and why)
     skipped <- c(.ai_adopt_skipped(r_fresh), .ai_adopt_skipped(r_over))
@@ -334,7 +351,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   invisible(listed)
 }
 
-# The drafts tflspec::tfl_ai_adopt() did not copy because they have an
+# The drafts tflplanner::tfl_ai_adopt() did not copy because they have an
 # ERROR (status "skipped (error)"), each its first problem, named by the
 # report; none: character()
 .ai_adopt_skipped <- function(res) {
@@ -362,7 +379,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
 # toc.yml's batches: a data frame batch, output_id (none: no row)
 .ai_toc_batches <- function(p) {
   none <- data.frame(batch = character(), output_id = character(), stringsAsFactors = FALSE)
-  f <- if (!is.null(p)) file.path(p, "spec", "toc.yml")
+  f <- if (!is.null(p)) tflspec::.study_path("toc", p)
   if (is.null(f) || !file.exists(f)) return(none)
   y <- tryCatch(yaml::read_yaml(f), error = function(e) NULL)
   if (!is.list(y)) return(none)
@@ -417,7 +434,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   if (is.null(p) || !length(ids) || !dir.exists(file.path(p, "ai"))) return(none)
   m <- .ai_adopted_marks(p, ids)
   # (the study's reports with places still to confirm: tfl_ai_confirm())
-  cf <- tryCatch(tflspec::tfl_ai_confirm(p, where = "adopted"), error = function(e) NULL)
+  cf <- tryCatch(tfl_ai_confirm(p, where = "adopted"), error = function(e) NULL)
   confirm <- if (is.data.frame(cf) && nrow(cf)) intersect(ids, unique(cf$output_id)) else character()
   list(newer = names(m)[m == "newer"], confirm = confirm)
 }

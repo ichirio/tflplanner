@@ -90,7 +90,7 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
   own_src <- .batch_own_sources(spec)
   # the study's id (study.yml's; a study folder is named by its id): each
   # run records it, and only its own runs count (tflspec::tfl_run_index())
-  sf <- file.path(root, .study_file)
+  sf <- file.path(root, .study_file())
   sid <- if (file.exists(sf)) tryCatch(.read_meta(root)$study_id,
                                        error = function(e) NA_character_)
   if (!length(sid) || is.na(sid)) {
@@ -174,14 +174,14 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
 # the definition (the YAML spec's files, study.yml)
 .batch_support <- function(spec, root) {
   lay <- study_layout()
-  spec_files <- setdiff(.spec_files_yaml(root), .study_file)
+  spec_files <- setdiff(.spec_files_yaml(root), .study_file())
   src <- .batch_sourced(spec)
   list(
     ard = unique(c(src$ard, file.path(lay[["programs_ard"]], .ard_autoexec_file),
                    spec_files)),
     tfl = unique(c(src$tfl, file.path(lay[["programs_tfl"]], .autoexec_report_file),
                    spec_files)),
-    all = unique(c(src$all, file.path("programs", .autoexec_all_file), .study_file)))
+    all = unique(c(src$all, file.path("programs", .autoexec_all_file), .study_file())))
 }
 
 # The data-folder variable (path_adam, path_sdtm, path_other) the generated
@@ -743,7 +743,7 @@ list_batches <- function(study) {
 #' home <- tempfile()
 #' old <- options(tflplanner.home = home)
 #' setup_tflplanner(studies_root = file.path(home, "studies"))
-#' s <- create_study("CMP", planner = add_output(new_planner(), "T-1"))
+#' s <- create_study("CMP", series = "tflspec_v1", planner = add_output(new_planner(), "T-1"))
 #' d <- file.path(s$path, "runs")
 #' # two batch folders as two official runs leave them (the second made a
 #' # different RTF)

@@ -49,6 +49,8 @@ builder_items <- function(x, output_id, meta = NULL) {
   items <- if (is.null(sp) && !is.null(.part_of(output_id))) list() else
     if (is.null(sp)) .builder_items_sheets(x, output_id, meta) else {
     own_fn <- vapply(sp$own, function(it) it$fn, "")
+    # (the report's template: a card's when: names its params by heading)
+    tpl <- tryCatch(.tpl_spec_name(x$spec$outputs[[output_id]]), error = function(e) NULL)
     seen <- character()
     lapply(sp$items, function(it) {
       fn <- it$fn
@@ -59,6 +61,8 @@ builder_items <- function(x, output_id, meta = NULL) {
       own_args <- if (length(at) >= k) sp$own[[at[k]]]$args %||% list()
       list(fn = fn, args = .args_with_unset(it$args %||% list(), own_args),
            own_args = own_args,
+           # (the report's own card's `when:`, plan 18.2)
+           when = if (length(at) >= k) .when_of_report(sp$own[[at[k]]][["when"]], tpl),
            from = from, arg_from = it$arg_from, below = it$below,
            path = if (k > 1L) paste0(fn, "#", k) else fn,
            revert = identical(from, "own") && !is.null(it$below),

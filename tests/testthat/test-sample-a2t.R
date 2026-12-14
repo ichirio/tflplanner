@@ -79,7 +79,7 @@ test_that("SAMPLE-01's ARD programs, report programs and page set lines are the 
     if ("OUTPUT_POPULATION" %in% names(v)) v[["OUTPUT_POPULATION"]] else NA_character_
   }
   no_tok <- function(o) {
-    if (is.list(o$page$tokens)) o$page$tokens$OUTPUT_POPULATION <- NULL
+    if (is.list(o$tokens)) o$tokens$OUTPUT_POPULATION <- NULL
     o
   }
   for (id in names(on)) {

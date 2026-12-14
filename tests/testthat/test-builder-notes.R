@@ -6,7 +6,7 @@
 builder_study <- function(id, ard, codelists = NULL, env = parent.frame()) {
   p <- add_standard_defaults(add_output(new_planner(), id, type = "table"), "BN")
   if (!is.null(codelists)) p <- set_sheet_rows(p, "codelists", id, codelists)
-  s <- create_study("BN", planner = p)
+  s <- new_study("BN", planner = p)
   data <- rtfreporter::normalize_ard(ard)
   m <- ard_meta(ard, data)
   f <- .meta_file(s, id)

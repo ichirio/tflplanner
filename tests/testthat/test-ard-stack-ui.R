@@ -1,19 +1,24 @@
 test_that("the ARD tab: the outline, a stack's form, one inside it, grouping and ungrouping", {
   local_home()
-  s <- create_study("ST")
+  s <- new_study("ST")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   adsl <- cards::ADSL
   saveRDS(adsl, file.path(s$path, "data/adam/adsl.rds"))
   s$planner <- first_table(s$planner, "T1", "data/adam/adsl.rds", adsl,
                            "SAFFL", "TRT01A", c("AGE", "SEX"), description = "Demographics")
+  # (T1's header prints N: the subjects per group counted for it.  The
+  # study's header is its copy of its series since tflspec#1078 -- the test
+  # series' standard_table_style has no column header with {n} -- so first_table()
+  # writes no BIGN of itself)
+  s$planner <- add_group_n(s$planner, "T1", "TRT01A")
   s$planner <- first_table(s$planner, "T2", "data/adam/adsl.rds", adsl,
                            "SAFFL", "TRT01A", c("AGE", "SEX"), stack = FALSE)
   save_study(s)
   shiny::testServer(server_for("ST"), {
     rv <- session$userData$rv
     session$setInputs(nav = "make", step = "ard", target = "T1")
-    # (the study's header prints N: BIGN first, the stack not counting the
-    # subjects per group again)
+    # (the header prints N: BIGN first, the stack not counting the subjects
+    # per group again)
     a <- ard_rows(rv$p, "analyses", "T1")
     expect_identical(a$analysis_id, c("BIGN", "STACK", "CONT", "CAT"))
     expect_identical(a$args[a$analysis_id == "STACK"], ".by_stats = FALSE, .total_n = TRUE")

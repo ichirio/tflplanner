@@ -29,6 +29,41 @@ e2e_libs <- function(env = parent.frame()) {
   withr::local_envvar(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep), .local_envir = env)
 }
 
+# The reports' programs (programs/ard/<id>.R, then programs/tfl/<id>.R) run
+# again after the official run, each by a child R whose library has this
+# session's packages but not tflspec nor tflplanner (an official run gives
+# its children this R's library): a generated program runs without them
+# (tflspec 6-2-7).  Fails for each program that stops, with its output's end.
+e2e_expect_no_tflspec <- function(s, ids) {
+  lib <- withr::local_tempdir()
+  link <- if (.Platform$OS.type == "windows") Sys.junction else file.symlink
+  for (l in setdiff(normalizePath(.libPaths()), normalizePath(.Library))) {
+    for (p in setdiff(list.files(l), c("tflspec", "tflplanner"))) {
+      if (!file.exists(file.path(lib, p))) link(file.path(l, p), file.path(lib, p))
+    }
+  }
+  # (no user's .Renviron either: its R_LIBS_USER would come back)
+  renv <- file.path(lib, ".Renviron")
+  file.create(renv)
+  env <- c("current", R_LIBS = lib, R_LIBS_USER = lib, R_LIBS_SITE = lib, R_ENVIRON_USER = renv)
+  rscript <- file.path(R.home("bin"), "Rscript")
+  run <- function(args) processx::run(rscript, args, wd = s$path, env = env, error_on_status = FALSE,
+                                      stderr_to_stdout = TRUE, timeout = 300)
+  expect_identical(run(c("-e", "cat(requireNamespace('tflspec', quietly = TRUE))"))$stdout, "FALSE")
+  # (every ARD first: a figure may read another report's)
+  for (f in c(file.path("programs", "ard", paste0(ids, ".R")), file.path("programs", "tfl", paste0(ids, ".R")))) {
+    if (!file.exists(file.path(s$path, f))) next
+    r <- run(f)
+    if (r$status != 0L) {
+      code <- readLines(file.path(s$path, f), warn = FALSE)
+      fail(sprintf("%s without tflspec: exit status %s; its output ends:\n%s\n(its lines naming tflspec: %s)",
+                   f, r$status, paste(utils::tail(strsplit(r$stdout, "\n")[[1L]], 6L), collapse = "\n"),
+                   paste(trimws(grep("tflspec::", code, value = TRUE, fixed = TRUE)), collapse = " | ")))
+    }
+  }
+  invisible(TRUE)
+}
+
 # An official run, waited for.  A run that makes no batch folder stopped
 # before any program ran (its runner, programs/batch.R, in the child R):
 # every report is "not run" and no report's log says why -- the child's
@@ -54,7 +89,10 @@ e2e_study <- function(id, datasets, home) {
     dat[[x]] <- e[[x]]
     saveRDS(e[[x]], file.path(d, study_layout()[["adam"]], paste0(x, ".rds")))
   }
-  invisible(tflspec::tfl_ai_study_init(d, adam = study_layout()[["adam"]], study_id = id, overwrite = TRUE))
+  invisible(tfl_ai_study_init(d, adam = study_layout()[["adam"]], study_id = id, overwrite = TRUE))
+  # (the study's copy of the whole series, as create_study() makes one:
+  # tflspec's kit copies none)
+  invisible(tfl_copy_templates(d, series = test_series))
   invisible(suppressMessages(register_study(d, home = home)))
   list(path = d, data = dat)
 }
@@ -116,6 +154,7 @@ test_that("the sample study's official run makes every report", {
   res <- e2e_results(s, s$planner$outputs$output_id)
   expect_identical(nrow(res), nrow(s$planner$outputs))
   e2e_expect_ok(res)
+  e2e_expect_no_tflspec(s, s$planner$outputs$output_id)
 })
 
 # a report from a template, converted to code as the template card's
@@ -124,8 +163,10 @@ test_that("the sample study's official run makes every report", {
 e2e_tpl_code <- function(p, id, name, args, kind = "table", population = args$population %||% NA_character_) {
   o <- tflspec::tfl_output(id, kind, label = name, common = list(population = population),
                            template = list(name = name, args = args))
-  b <- tflspec::tfl_template_to_spec(o, .code_spec(p)$study)
-  expect_null(b$template)
+  sp <- .code_spec(p)
+  b <- tflspec::tfl_template_to_spec(o, sp$study)
+  # (a code report names its kind's style, PR-3b: no template report)
+  expect_false(.names_template(b, sp$study$dir))
   .spec_add_output(p, b, label = name, population = population)
 }
 
@@ -145,9 +186,10 @@ test_that("tables from templates converted to code and a listing started from th
   p <- .set_report_batches(p, "C-DM", "Topline")
   s$planner <- p
   s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
-  # (code reports: no template left in their files)
+  # (code reports: no template left in their files, only their style)
   for (id in c("C-DM", "C-AE", "C-AEGR")) {
-    expect_null(tflspec::tfl_read_output(file.path(s$path, "spec", "outputs", paste0(id, ".yml")))$template)
+    o <- tflspec::tfl_read_output(file.path(s$path, "spec", "outputs", paste0(id, ".yml")))
+    expect_false(.names_template(o, s$path), info = id)
   }
   # the report set alone: its programs only
   before <- list_batches(s)$batch
@@ -176,7 +218,7 @@ test_that("a report adopted from the AI's draft is in the run and runs", {
   o$id <- "A-DM"
   dir.create(file.path(st$path, "ai", "spec", "outputs"), recursive = TRUE, showWarnings = FALSE)
   tflspec::tfl_write_output(o, file.path(st$path, "ai", "spec", "outputs", "A-DM.yml"))
-  invisible(suppressMessages(tflspec::tfl_ai_adopt(st$path, "A-DM")))
+  invisible(suppressMessages(tfl_ai_adopt(st$path, "A-DM")))
   s <- suppressMessages(reload_from_spec("AI-2", home = home))
   expect_true("A-DM" %in% s$planner$outputs$output_id)
   s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
@@ -253,4 +295,36 @@ test_that("every template of tflspec makes its report in an official run", {
   res <- e2e_results(s, ids)
   expect_identical(sort(res$output_id), sort(ids))
   e2e_expect_ok(res)
+  e2e_expect_no_tflspec(s, ids)
+})
+
+test_that("a figure of a series template, the same as figure: {name, args} and a table's ARD taken in run (tflspec 6-2-7)", {
+  e2e_skip()
+  home <- local_home()
+  e2e_libs()
+  st <- e2e_study("NOTFL-1", c("adsl", "adtte"), home)
+  s <- suppressMessages(open_study("NOTFL-1", home = home))
+  args <- list(by = "TRT01A", population = "SAF")
+  o <- tflspec::tfl_output("F-KM", "figure", label = "KM", common = list(population = "SAF"),
+                           template = list(name = "tflspec_v1/km_simple", args = args))
+  p <- .spec_add_output(s$planner, o, label = "KM", population = "SAF")
+  p <- e2e_tpl_code(p, "C-KM", "tflspec_v1/km_simple", args, kind = "figure", population = "SAF")
+  p <- e2e_tpl_code(p, "C-DM", "demog", list(by = "TRT01A", continuous = "AGE", categorical = "SEX"),
+                    population = "SAF")
+  s$planner <- p
+  s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
+  km <- tflspec::tfl_read_output(file.path(s$path, "spec", "outputs", "C-KM.yml"))
+  expect_identical(km$figure$name, "km_curves")
+  e2e_run(s)
+  # C-DM's ARD, handed over as another program's, then used by C-DM
+  f <- file.path(withr_tempdir(), "c_dm_cro.rds")
+  saveRDS(study_ard_rows(s, "C-DM"), f)
+  import_ard(s, f, output_id = "C-DM")
+  s$planner <- use_imported_ard(s$planner, "C-DM", "c_dm_cro.rds")
+  s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
+  expect_true(any(grepl("c_dm_cro.rds", readLines(file.path(s$path, "programs", "tfl", "C-DM.R")),
+                        fixed = TRUE)))
+  e2e_run(s)
+  e2e_expect_ok(e2e_results(s, c("F-KM", "C-KM", "C-DM")))
+  e2e_expect_no_tflspec(s, c("F-KM", "C-KM", "C-DM"))
 })

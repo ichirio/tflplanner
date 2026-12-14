@@ -113,7 +113,7 @@ test_that("read_data_head() keeps the columns' labels", {
 
 test_that("a row of the analyses grid is edited as a form", {
   local_home()
-  s <- create_study("AF")
+  s <- new_study("AF")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   adsl <- cards::ADSL
   attr(adsl$AGE, "label") <- "Age"
@@ -190,9 +190,11 @@ test_that("a study made without the company defaults can take them, missing ones
   p <- set_ard_rows(p, "populations", "", data.frame(
     population_id = "SAF", dataset = "ADSL", where = "MYFL == \"Y\""))
   p2 <- add_standard_defaults(p, "X1")
-  expect_true(all(c("layout", "col_header", "columns", "populations",
-                    "datasets") %in% attr(p2, "added")))
-  expect_true(any(sheet_rows(p2, "col_header", NA)$text %in% "(N={n})"))
+  expect_true(all(c("digits", "tokens", "populations", "datasets") %in% attr(p2, "added")))
+  # (the sheets hold reports only, tflspec#1078: the company's look is no
+  # study row -- a study's look is its copy of its series)
+  expect_false(any(c("layout", "col_header", "columns", "font") %in% attr(p2, "added")))
+  expect_identical(nrow(sheet_rows(p2, "col_header", NA)), 0L)
   # the study's own analysis set stays as it was
   po <- ard_rows(p2, "populations")
   expect_identical(po$where[po$population_id == "SAF"], "MYFL == \"Y\"")
@@ -311,7 +313,7 @@ test_that("a listing's columns are a field of their own: the data's, in order, e
 test_that("Add > Listing: the template listing, its columns from the field (no start from the data)", {
   skip_on_cran()
   local_home()
-  s <- create_study("L1")
+  s <- new_study("L1")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADAE, file.path(s$path, "data/adam/adae.rds"))
   shiny::testServer(server_for("L1"), {
@@ -346,7 +348,7 @@ test_that("the columns field says its rows from the start only where the server 
 test_that("an edit in a listing's columns field does not draw the template card again; one that changes it does", {
   skip_on_cran()
   local_home()
-  s <- create_study("L2")
+  s <- new_study("L2")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADAE, file.path(s$path, "data/adam/adae.rds"))
   shiny::testServer(server_for("L2"), {
@@ -386,7 +388,7 @@ test_that("a field saying the value a write just replaced is not an edit; the ca
   old_win <- options(tflplanner.tpl_stale_window = 3600)
   on.exit(options(old_win), add = TRUE)
   local_home()
-  s <- create_study("L3")
+  s <- new_study("L3")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADAE, file.path(s$path, "data/adam/adae.rds"))
   shiny::testServer(server_for("L3"), {
@@ -413,7 +415,7 @@ test_that("a new figure starts from a template the study's data can draw", {
   skip_on_cran()
   skip_if_not("data" %in% names(tflspec::tfl_fig_templates()))
   local_home()
-  s <- create_study("G1")
+  s <- new_study("G1")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   saveRDS(cards::ADAE, file.path(s$path, "data/adam/adae.rds"))
@@ -466,7 +468,7 @@ test_that("a new figure starts from a template the study's data can draw", {
 test_that("a figure starts empty; one whose content is its code shows the code", {
   skip_on_cran()
   local_home()
-  s <- create_study("G2")
+  s <- new_study("G2")
   s$planner <- add_output(s$planner, "F-E", type = "figure")
   s$planner <- add_output(s$planner, "F-U", type = "figure")
   s$planner <- set_step_code(s$planner, "F-U", "content",
@@ -649,7 +651,7 @@ test_that("the wizard runs the analyses together (ard_stack), unless a subject h
 test_that("a forest's blank comparison is left to the template: every other arm", {
   skip_on_cran()
   local_home()
-  s <- create_study("G2")
+  s <- new_study("G2")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   saveRDS(cards::ADTTE, file.path(s$path, "data/adam/adtte.rds"))
@@ -687,7 +689,7 @@ test_that("a figure template's group has no default: the study's treatment grey,
   skip_on_cran()
   skip_if_not(all(c("forest_hr", "km") %in% .fig_tpl_registered()), "this tflspec has no forest_hr or km template")
   local_home()
-  s <- create_study("G6")
+  s <- new_study("G6")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   saveRDS(cards::ADTTE, file.path(s$path, "data/adam/adtte.rds"))
@@ -736,7 +738,7 @@ test_that("a KM figure's time unit: the template's choices, its help behind the 
   km <- .tpl_params("km")$time_unit
   skip_if(is.null(km$choices), "this tflspec's km template has no time_unit choices")
   local_home()
-  s <- create_study("G4")
+  s <- new_study("G4")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   saveRDS(cards::ADTTE, file.path(s$path, "data/adam/adtte.rds"))
@@ -782,7 +784,7 @@ test_that("a template argument's help is the template's own description, else th
 test_that("a template figure has no population flag: a forest's analysis data is the report's set", {
   skip_on_cran()
   local_home()
-  s <- create_study("G3")
+  s <- new_study("G3")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   saveRDS(cards::ADTTE, file.path(s$path, "data/adam/adtte.rds"))

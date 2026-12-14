@@ -14,7 +14,7 @@ mock_no_default <- function(args, tpl = "demog", env = parent.frame()) {
 }
 
 ui_study <- function(id) {
-  s <- create_study(id)
+  s <- new_study(id)
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   d <- data.frame(USUBJID = paste0("EX-", 1:4), AGE = c(40, 52, 61, 33), SEX = c("F", "M", "F", "M"),
                   RACE = c("WHITE", "ASIAN", "WHITE", "BLACK"), WEIGHTBL = c(60, 80, 72, 90),

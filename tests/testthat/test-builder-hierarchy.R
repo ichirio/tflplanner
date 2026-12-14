@@ -132,7 +132,7 @@ test_that("a hierarchy's header N is its BIGN's, not the hierarchy's denominator
 test_that("the builder opens on a hierarchy table, and writes its order", {
   skip_on_cran()
   local_home()
-  s <- create_study("BH", planner = hier_planner())
+  s <- new_study("BH", planner = hier_planner())
   f <- .meta_file(s, "T-AE")
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   saveRDS(hier_meta(), f)
@@ -224,7 +224,7 @@ test_that("an order of the sheets' own is kept, and the card's order is one clic
   tb <- sheet_rows(p, "tables", "T-AE")
   tb$output_id <- NULL
   tb$sort <- "group1 | -n"
-  s <- create_study("BO", planner = set_sheet_rows(p, "tables", "T-AE", tb))
+  s <- new_study("BO", planner = set_sheet_rows(p, "tables", "T-AE", tb))
   f <- .meta_file(s, "T-AE")
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   saveRDS(hier_meta(), f)
@@ -305,7 +305,7 @@ test_that("an ARD read without its hierarchy takes the analysis's: the levels, n
 test_that("the hierarchy's levels are fixed chips, the last the label; normalize_ard() has the overall row", {
   skip_on_cran()
   local_home()
-  s <- create_study("BF", planner = hier_planner())
+  s <- new_study("BF", planner = hier_planner())
   f <- .meta_file(s, "T-AE")
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   saveRDS(hier_meta(), f)
@@ -344,7 +344,7 @@ test_that("the hierarchy's levels are fixed chips, the last the label; normalize
 test_that("opening the builder on an ARD just read writes nothing: the study stays saved", {
   skip_on_cran()
   local_home()
-  s <- create_study("BD", planner = hier_planner())
+  s <- new_study("BD", planner = hier_planner())
   f <- .meta_file(s, "T-AE")
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   # as the review's preview read it: no hierarchy seen (the old reading)
