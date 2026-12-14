@@ -459,7 +459,6 @@
 "The cell template of the risk difference ({estimate}, {conf.low}, {conf.high}; .1f% a percentage with one decimal).","リスク差のセルのテンプレート（{estimate}、{conf.low}、{conf.high}。.1f% は小数 1 桁の %）。"
 "The heading over the risk difference's column (\n a line break); write the confidence level in it when conf_level is not 0.95.","リスク差の列の見出し（\n で改行）。conf_level が 0.95 でない時は、見出しに信頼水準を書いてください。"
 "A graded column (AESEV, AETOXGR); each row's subjects split by their worst level of it, a column for each group and level.  Empty for none.  Not with risk_diff.","重症度などの段階の列（AESEV、AETOXGR）。各行の被験者を、その列の最も重い水準で分け、群と水準ごとに列を置きます。空欄なら分けません。risk_diff とは同時に使えません。"
-"The levels of worst_var, the mildest first; empty for its code list's order (its values sorted when it has none).  A record with no level is a Missing column, last, only when the data have one.","worst_var の水準。軽いものから順に。空欄ならコードリストの順（コードリストが無ければ値の昇順）。水準が無いレコードがある時だけ、最後に Missing の列を置きます。"
 "The levels of worst_var, the mildest first; empty for its code list's order.  With neither a code list nor worst_levels it is an error (the order is not read from the letters).  A record with no level is a Missing column, last, only when the data have one.","worst_var の水準。軽いものから順に。空欄ならコードリストの順。コードリストも worst_levels も無い時はエラーです（順番を文字から読み取ることはしません）。水準が無いレコードがある時だけ、最後に Missing の列を置きます。"
 "Whisker rule","ひげの定義"
 "Outliers as points","外れ値の点"
