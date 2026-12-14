@@ -410,6 +410,7 @@ read_standards <- function(path) {
     if (s == "setup_code") return(.read_setup_code(path, b[[s]]))
     # a TOC rule set's suffixes keep their blanks (" - Phase 1 Part")
     d <- .read_sheet_text(path, s, trim_ws = s != "toc_rules")
+    d <- .std_old_columns(d, s)
     # a column the workbook may leave out (added later) reads as blank (an
     # empty sheet too: ard_fn_keywords' rows are none by default)
     req <- .std_required(s, names(b[[s]]))
@@ -482,6 +483,49 @@ read_standards <- function(path) {
   if (startsWith(sheet, "default_")) return(character())
   if (sheet == "setup_code") return("code")
   setdiff(cols, .std_optional[[sheet]])
+}
+
+# Columns a later version renamed or removed (tflspec's sheet columns,
+# its .ard_spec_retired): an old workbook's are read, not dropped silently
+# (spec 7-2-2-2-1, 7-2-2-2-2).  Reading old files only, not an alias.
+# The font sizes were half-points before their rename too (tflspec
+# bb3ba2f3): the same value.
+.std_renamed <- list(
+  default_layout = c(stub_into = "stub_name", group_show = "group_keep",
+                     colpages_carry = "colpages_keep"),
+  default_columns = c(width = "rel_width"),
+  default_report = c(table_font_size = "table_font_size_half_points",
+                     title_font_size = "title_font_size_half_points",
+                     footnote_font_size = "footnote_font_size_half_points"))
+.std_removed <- list(default_layout = "pages_by", default_report = "user_output")
+
+# Sheet `s` read (`d`) with its renamed columns under their new names (a
+# message; the new one wins when both are there, a warning) and its
+# removed columns left out (a warning when they hold values)
+.std_old_columns <- function(d, s) {
+  ren <- .std_renamed[[s]]
+  for (old in intersect(names(ren), names(d))) {
+    new <- ren[[old]]
+    same <- if (endsWith(new, "_half_points")) " (the same half-point value)" else ""
+    if (new %in% names(d)) {
+      warning("Standards sheet `", s, "`: both `", old, "` and `", new,
+              "`; `", new, "` is used, `", old, "` is not.", call. = FALSE)
+    } else {
+      message("Standards sheet `", s, "`: `", old, "` read as `", new, "`",
+              same, ".")
+      d[[new]] <- d[[old]]
+    }
+    d[[old]] <- NULL
+  }
+  for (old in intersect(.std_removed[[s]], names(d))) {
+    v <- as.character(d[[old]])
+    if (any(!is.na(v) & nzchar(trimws(v)))) {
+      warning("Standards sheet `", s, "`: column `", old,
+              "` is no longer used; its values are not read.", call. = FALSE)
+    }
+    d[[old]] <- NULL
+  }
+  d
 }
 
 .standards_file <- function(home = tflplanner_home()) {

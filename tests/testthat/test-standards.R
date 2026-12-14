@@ -275,6 +275,34 @@ test_that("a company's report rows written before the report sheet's template co
   expect_identical(r$file, .builtin_standards()$default_report$file)
 })
 
+test_that("7-2-2-2-1: a renamed column is read under its new name, with a message", {
+  home_for_test()
+  f <- file.path(withr_tempdir(), "old-names.xlsx")
+  s <- .builtin_standards()
+  names(s$default_columns)[names(s$default_columns) == "rel_width"] <- "width"
+  writexl::write_xlsx(s, f)
+  expect_message(r <- read_standards(f), "`width` read as `rel_width`")
+  expect_identical(r$default_columns$rel_width,
+                   .builtin_standards()$default_columns$rel_width)
+  # both there: the new one wins, with a warning
+  s$default_columns$rel_width <- "50"
+  writexl::write_xlsx(s, f)
+  expect_warning(r <- read_standards(f), "`rel_width` is used, `width` is not")
+  expect_true(all(r$default_columns$rel_width == "50"))
+})
+
+test_that("7-2-2-2-2: a removed column with values is warned about, an empty one is not", {
+  home_for_test()
+  f <- file.path(withr_tempdir(), "removed.xlsx")
+  s <- .builtin_standards()
+  s$default_layout$pages_by <- "PARAMCD"
+  writexl::write_xlsx(s, f)
+  expect_warning(read_standards(f), "`pages_by` is no longer used")
+  s$default_layout$pages_by <- NA_character_
+  writexl::write_xlsx(s, f)
+  expect_no_warning(read_standards(f))
+})
+
 # ---- safe writes of the company workbook
 
 good_std <- function(env = parent.frame()) {
