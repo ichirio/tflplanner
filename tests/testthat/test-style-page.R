@@ -8,7 +8,7 @@
 sp_study <- function(root) {
   st <- file.path(root, "STUDY-P")
   dir.create(st)
-  writeLines(c("spec_version: 2", "study_id: STUDY-P"), file.path(st, "study.yml"))
+  writeLines(c("spec_version: 3", "study_id: STUDY-P"), file.path(st, "study.yml"))
   invisible(tfl_copy_templates(st, "tflspec_v1/tflspec_summary"))
   st
 }

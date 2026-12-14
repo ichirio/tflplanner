@@ -274,8 +274,8 @@ test_that("a draft's !r code runs in a check process with no key; the log lists 
   marker <- file.path(withr::local_tempdir(), "seen.txt")
   expr <- sprintf(paste0("!r \"is.null(writeLines(as.character(c(nzchar(Sys.getenv('ANTHROPIC_API_KEY')), ",
                          "nzchar(Sys.getenv('MY_SERVICE_TOKEN')))), '%s')) & SAFFL == 'Y'\""), marker)
-  yml <- sub("    - id: AGE\n      method: continuous\n",
-             paste0("    - id: AGE\n      method: continuous\n      where: ", expr, "\n"),
+  yml <- sub("  - id: AGE\n    method: continuous\n",
+             paste0("  - id: AGE\n    method: continuous\n    where: ", expr, "\n"),
              api_study_cache$good[["T-14-1-1"]], fixed = TRUE)
   expect_match(yml, "where: !r", fixed = TRUE)
   local_api_mock(list(`demographics-1` = list(api_reply(draft_reply("T-14-1-1", yml)))))
@@ -295,8 +295,8 @@ test_that("6-6-1-2-1: a draft calling a function a draft may not is not built, a
   skip_if_not_installed("haven")
   d <- api_study()
   local_api_run_home()
-  yml <- sub("    - id: AGE\n      method: continuous\n",
-             "    - id: AGE\n      method: continuous\n      where: !r 'nchar(Sys.getenv(\"HOME\")) > 0'\n",
+  yml <- sub("  - id: AGE\n    method: continuous\n",
+             "  - id: AGE\n    method: continuous\n    where: !r 'nchar(Sys.getenv(\"HOME\")) > 0'\n",
              api_study_cache$good[["T-14-1-1"]], fixed = TRUE)
   expect_match(yml, "Sys.getenv", fixed = TRUE)
   seen <- local_api_mock(list(`demographics-1` = list(

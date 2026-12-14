@@ -20,8 +20,8 @@ ra_study <- function(root, where = 'nchar(Sys.getenv(\"HOME\")) > 0') {
   ai_drafts_from_fixtures(d, only = "demographics-1")
   f <- file.path(d, "ai", "spec", "outputs", "T-14-1-1.yml")
   y <- paste(readLines(f, encoding = "UTF-8"), collapse = "\n")
-  y2 <- sub("    - id: AGE\n      method: continuous\n",
-            sprintf("    - id: AGE\n      method: continuous\n      where: !r '%s'\n", where),
+  y2 <- sub("  - id: AGE\n    method: continuous\n",
+            sprintf("  - id: AGE\n    method: continuous\n    where: !r '%s'\n", where),
             y, fixed = TRUE)
   stopifnot(!identical(y, y2))
   writeLines(y2, f, useBytes = TRUE)
