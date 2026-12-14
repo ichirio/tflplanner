@@ -392,6 +392,7 @@ tfl_ai_decisions_write <- function(study_dir, x) {
   d <- .ai_draft_blocks(study_dir)
   blocks <- d$blocks
   used <- character()
+  files <- list()
   keys <- tflspec::.ai_id_key(names(blocks))
   for (nm in names(ctxs)) {
     ids <- .ai_file_id(ctxs[[nm]]$ids)
@@ -399,6 +400,8 @@ tfl_ai_decisions_write <- function(study_dir, x) {
     have <- names(blocks)[vapply(keys, function(k) any(vapply(tflspec::.ai_id_key(ids), .ai_id_same, NA, b = k)), NA)]
     if (!length(have)) next
     used <- c(used, have)
+    # (the files read as the request's drafts: their R's functions are checked, 6-4-1-5)
+    files[[nm]] <- vapply(have, function(id) blocks[[id]]$file, "", USE.NAMES = FALSE)
     asm <- do.call(c, lapply(have, function(id) {
       a <- blocks[[id]]$ai$assumptions %||% list()
       lapply(a, function(e) { e$output_id <- id; e })
@@ -428,7 +431,8 @@ tfl_ai_decisions_write <- function(study_dir, x) {
              "```", "")
     tflspec::.ai_write_text(txt, file.path(answers, paste0(nm, ".md")))
   }
-  list(blocks = blocks, bad = d$bad, stray = setdiff(names(blocks) %||% character(), used))
+  list(blocks = blocks, bad = d$bad, stray = setdiff(names(blocks) %||% character(), used),
+       files = files)
 }
 
 # A draft's footer lines (the shell's footnotes, written as `page: footer`)

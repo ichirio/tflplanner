@@ -678,9 +678,13 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 # attribute `bridged`: that folder.  NULL when the bridge stops.
 .code_spec_bridged <- function(x) {
   sp <- x$spec
-  # (a spec read with no study fields given, .planner_from_yaml(): its
-  # study.yml's)
-  meta <- sp$meta %||% sp$study$study
+  # (a spec read with no study fields given, .planner_from_yaml() or
+  # .spec_rebase() with none: its study.yml's -- else {STUDY_ID} ... have
+  # no value in the programs)
+  meta <- sp$meta
+  if (is.null(meta) || all(vapply(meta, function(v) all(is.na(v)), NA))) {
+    meta <- sp$study$study
+  }
   now <- tryCatch(.spec_bridge(.planner_body(x), meta, sp$study$study$settings$style,
                                sp$study$codelists %||% list(), sp$study$options$tokens,
                                .planner_series(x)),
