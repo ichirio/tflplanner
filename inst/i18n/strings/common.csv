@@ -1917,7 +1917,7 @@
 "fixed: the percentages are over the analysis set","固定：% の分母は解析対象集団"
 "Report ID (output_id)","帳票 ID (output_id)"
 "The numbers shown, in this order.","表示する数（この順）。"
-"The level of the intervals the ARD holds; the percent of the default headings of median_ci and hr_ci.","ARD にある区間の水準。median_ci と hr_ci の既定の見出しの百分率になる。"
+"The level of the intervals the ARD holds; the percent of the default headings of median_ci and hr_ci.","ARD にある区間の水準。median_ci と hr_ci のデフォルトの見出しの百分率になる。"
 "Axis title width","軸タイトルの折り返し幅"
 "The number of characters after which an axis title wraps onto a new line; blank: the figure style's (50); !unset: no wrap.","軸タイトルを折り返す文字数。空欄 = Figure スタイルの値（50）。!unset = 折り返さない。"
 "The number of characters after which an axis title wraps onto a new line; blank: the figure style's (50).","軸タイトルを折り返す文字数。空欄 = Figure スタイルの値（50）。"
