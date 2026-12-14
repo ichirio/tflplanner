@@ -161,6 +161,7 @@
   split_at = "Time point that starts a second column block",
   favours = "Favours labels",
   x_breaks = "Hazard ratio axis ticks",
+  axis_title_width = "Axis title width",
   size_by_n = "Point size by subjects",
   bold_headings = "Bold subgroup headings",
   n_by_arm = "Events/N by arm",
@@ -225,7 +226,12 @@
   dodge = "Shift between groups",
   n_table = "N table under the x axis",
   n_title = "Title of the N table",
-  n_height = "Height of the N table"
+  n_height = "Height of the N table",
+  # (tflspec_box: the whiskers, the outliers, the mean, the box)
+  whiskers = "Whisker rule",
+  outliers = "Outliers as points",
+  mean_point = "Mean point",
+  box_width = "Box width"
 )
 
 .tpl_doc_labels <- c(

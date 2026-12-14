@@ -19,7 +19,7 @@ ai_table_study <- function(env = parent.frame()) {
   }
   tfl_ai_study_init(d, adam = "adam", study_id = "XYZ-ONC-01")
   # (its copy of the series, until the AI's study init copies one: plan 22.5)
-  file.copy(test_path("fixtures", "ai-init", "series"), file.path(d, "spec"), recursive = TRUE)
+  place_init_series(d)
   d
 }
 
@@ -407,7 +407,7 @@ test_that("an ADaM folder: one file a dataset, .sas7bdat > .xpt > .rds > .parque
   on.exit(unlink(st_dir, recursive = TRUE), add = TRUE)
   tfl_ai_study_init(st_dir, adam = d, study_id = "X-1")
   # (its copy of the series, until the AI's study init copies one: plan 22.5)
-  file.copy(test_path("fixtures", "ai-init", "series"), file.path(st_dir, "spec"), recursive = TRUE)
+  place_init_series(st_dir)
   y <- yaml::read_yaml(file.path(st_dir, "spec", "data.yml"))
   ds <- vapply(y$datasets, `[[`, "", "dataset")
   expect_identical(ds, c("ADAE", "ADSL", "ADVS"))
@@ -423,9 +423,9 @@ test_that("a code list under `page:` is a problem naming the key and where it be
   d <- ai_table_study()
   ctx <- tfl_ai_context("table", outputs = c("T-14-1-1", "T-14-2-1"),
                         datasets = tfl_ai_adam_summary(file.path(d, "adam")), study_dir = d)
-  x <- sub("    page:\n      titles:\n",
+  x <- sub("    page:\n      footnotes:\n",
            paste0("    page:\n      ECOGBL:\n        - {value: '0', label: '0'}\n",
-                  "        - {value: '1', label: '1'}\n      titles:\n"),
+                  "        - {value: '1', label: '1'}\n      footnotes:\n"),
            paste(ai_answer(), collapse = "\n"), fixed = TRUE)
   p <- tfl_ai_check(tfl_ai_parse(x, "table"), ctx)
   hit <- grepl("page ECOGBL", p$where, fixed = TRUE)

@@ -382,6 +382,16 @@ ai_ui <- function(id, lang = "en") {
       if (!navigator.clipboard || !window.isSecureContext) return fail();
       navigator.clipboard.writeText(x.text).then(function() { mark(b); }, fail);
     });
+    Shiny.addCustomMessageHandler('ai-clear-uploads', function(x) {
+      (x.ids || []).forEach(function(id) {
+        var f = document.getElementById(id);
+        if (!f) return;
+        f.value = '';
+        var t = $(f).closest('.input-group').find('input[type=text]');
+        t.val('');
+        $(f).closest('.shiny-input-container').find('.progress').css('visibility', 'hidden');
+      });
+    });
     Shiny.addCustomMessageHandler('ai-disable', function(x) {
       var b = document.getElementById(x.id);
       if (b) b.disabled = !!x.on;

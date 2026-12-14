@@ -85,7 +85,7 @@ test_that("a template tflspec does not know has no parameters", {
 
 # ---- the study's data -----------------------------------------------------------
 
-test_that("a study's data: the data frames of its .rds files, once; the rest left out", {
+test_that("a study's data: the data frames of its .rds files; the rest left out", {
   expect_identical(.tpl_data_cols(NULL), list())
   root <- tempfile("tpl-gaps-root")
   dir.create(file.path(root, "data", "adam"), recursive = TRUE)
@@ -97,9 +97,9 @@ test_that("a study's data: the data frames of its .rds files, once; the rest lef
   out <- .tpl_data_cols(root)
   expect_setequal(names(out), c("ADSL", "ADAE"))
   expect_identical(names(out$ADSL), c("USUBJID", "AGE"))
-  # read once: a file added later is not seen
+  # (a file added later is read: the files are the cache's key)
   saveRDS(data.frame(X = 1), file.path(root, "data", "late.rds"))
-  expect_setequal(names(.tpl_data_cols(root)), c("ADSL", "ADAE"))
+  expect_setequal(names(.tpl_data_cols(root)), c("ADSL", "ADAE", "LATE"))
 })
 
 # ---- the input a parameter gets -------------------------------------------------

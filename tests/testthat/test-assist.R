@@ -184,6 +184,8 @@ test_that("the column header presets offered fit the table, named after its colu
   expect_identical(.key_label(list(labels = list(TRTA = "Actual Treatment")), "TRTA"),
                    "Actual Treatment")
   expect_identical(.key_label(list(labels = list()), "TRTA"), "TRTA")
+  # (labels as .with_source() keeps them: a named character vector)
+  expect_identical(.key_label(list(labels = c(SEX = "Sex")), "TRT01A"), "TRT01A")
 })
 
 test_that("the Japanese app says Listing, as the report types (no second word)", {
