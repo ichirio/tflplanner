@@ -157,11 +157,15 @@
 #' @param auth The auth method (see the table).  `NULL`: the kind's first.
 #' @param region The region (`"bedrock"`, `"claude_platform_aws"`: required).
 #' @param ... Other settings, none of them secret: `workspace_id` (Claude
-#'   Platform on AWS; otherwise `ANTHROPIC_AWS_WORKSPACE_ID` is read).
+#'   Platform on AWS; otherwise `ANTHROPIC_AWS_WORKSPACE_ID` is read);
+#'   `aws_service` (`"bedrock"` with `auth = "sigv4"`): the service name
+#'   the request is signed with (AWS Signature Version 4), e.g.
+#'   `"bedrock"` or `"bedrock-mantle"`.  None: taken from the endpoint's
+#'   host (`"bedrock"`).
 #' @return `tfl_ai_api_connection_save()`, `tfl_ai_api_connection_delete()`:
 #'   the file, invisibly.  `tfl_ai_api_connections()`: a data frame, a row
 #'   per connection: `name`, `kind`, `model`, `endpoint`, `auth`, `region`,
-#'   `untested`.
+#'   `aws_service`, `untested`.
 #' @examples
 #' old <- options(tflplanner.home = tempfile("tflplanner-home"))
 #' tfl_ai_api_connection_save("claude", "anthropic")
@@ -183,7 +187,7 @@ tfl_ai_api_connection_save <- function(name, kind, model = NULL, endpoint = NULL
   }
   k <- .ai_api_kinds[[kind]]
   extra <- list(...)
-  bad <- setdiff(names(extra), "workspace_id")
+  bad <- setdiff(names(extra), c("workspace_id", "aws_service"))
   if (length(bad) || (length(extra) && is.null(names(extra)))) {
     .ai_api_stop("A connection takes no setting ", paste(bad, collapse = ", "),
                  "; a key or token is never saved with it: tfl_ai_api_key_set().")
@@ -195,6 +199,10 @@ tfl_ai_api_connection_save <- function(name, kind, model = NULL, endpoint = NULL
   }
   model <- one(model, "model"); endpoint <- one(endpoint, "endpoint")
   auth <- one(auth, "auth"); region <- one(region, "region")
+  extra$aws_service <- one(extra$aws_service, "aws_service")
+  if (!is.null(extra$aws_service) && !(identical(kind, "bedrock") && identical(auth, "sigv4"))) {
+    .ai_api_stop("`aws_service` is for a connection of kind \"bedrock\" with auth \"sigv4\".")
+  }
   # "other" (6-6-2-2), and the kinds whose URL the reference does not give
   if (is.na(k$endpoint) && is.null(endpoint)) {
     .ai_api_stop("A connection of kind \"", kind, "\" needs its `endpoint`.")
@@ -225,7 +233,7 @@ tfl_ai_api_connections <- function() {
   cell <- function(k) vapply(cs, function(x) as.character(x[[k]] %||% NA_character_), "", USE.NAMES = FALSE)
   data.frame(name = cell("name"), kind = cell("kind"), model = cell("model"),
              endpoint = cell("endpoint"), auth = cell("auth"), region = cell("region"),
-             untested = vapply(cs, function(x) x$untested, NA, USE.NAMES = FALSE),
+             aws_service = cell("aws_service"), untested = vapply(cs, function(x) x$untested, NA, USE.NAMES = FALSE),
              stringsAsFactors = FALSE)
 }
 
@@ -373,7 +381,7 @@ tfl_ai_api_connection_test <- function(name) {
 #'
 #' @param study_dir The study folder.
 #' @return The connection, a list (no key): `name`, `kind`, `model`,
-#'   `endpoint`, `auth`, `region`, `untested`.
+#'   `endpoint`, `auth`, `region`, `untested` (and `aws_service`, when set).
 #' @examples
 #' old <- options(tflplanner.home = tempfile("tflplanner-home"))
 #' tfl_ai_api_connection_save("claude", "anthropic")
