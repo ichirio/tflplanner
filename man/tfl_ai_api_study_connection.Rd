@@ -11,7 +11,7 @@ tfl_ai_api_study_connection(study_dir)
 }
 \value{
 The connection, a list (no key): \code{name}, \code{kind}, \code{model},
-\code{endpoint}, \code{auth}, \code{region}, \code{untested}.
+\code{endpoint}, \code{auth}, \code{region}, \code{untested} (and \code{aws_service}, when set).
 }
 \description{
 Reads the connection's name from the study's \code{study.yml} (\code{ai: connection}) and finds it among your connections (spec 6-6-2-5-1).
