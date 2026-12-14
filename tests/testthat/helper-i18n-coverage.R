@@ -117,7 +117,11 @@
   root <- system.file(package = pkg)
   fs <- list.files(root, recursive = TRUE, full.names = TRUE)
   rel <- substring(fs, nchar(root) + 2L)
+  # (NEWS.md and README.md are in an installed package's root, not in
+  # inst/ that load_all() gives: they tell the history, the app shows none
+  # of them -- the test must not depend on how the package is loaded)
   fs <- fs[!grepl("^(R|help|html|Meta|doc|tests|libs|i18n)/", rel) &
+             !grepl("^(NEWS|README)[.]md$", rel) &
              grepl("[.](ya?ml|csv|md|txt|json|R|Rmd)$", rel, ignore.case = TRUE)]
   txt <- vapply(fs, function(f) {
     paste(readLines(f, warn = FALSE, encoding = "UTF-8"), collapse = "\n")

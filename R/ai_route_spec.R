@@ -159,11 +159,14 @@
 #'
 #' `tfl_ai_decisions_read()` reads the file; `tfl_ai_decisions_write()` adds
 #' decisions (a data frame with `scope`, `topic`, `decision` and `source`;
-#' their ids are given) and returns the file's path.
+#' their ids are given) and returns the file's path.  A row whose `id` is a
+#' decision of the file (`"D3"`) replaces that line, in its place; the
+#' file's other lines are kept.
 #'
 #' @param study_dir The study folder.
 #' @param x The decisions to add: a data frame with `scope`, `topic`,
-#'   `decision`, `source` (`source` may be left out: `"person"`).
+#'   `decision`, `source` (`source` may be left out: `"person"`), and
+#'   optionally `id`: the decision a row replaces (`NA`: a new one).
 #' @return `tfl_ai_decisions_read()`: a data frame, one row a decision:
 #'   `id`, `scope`, `topic`, `decision`, `source`, `line` (the line's number
 #'   in the file); no rows when the file has none.
@@ -232,15 +235,24 @@ tfl_ai_decisions_write <- function(study_dir, x) {
   have <- tfl_ai_decisions_read(study_dir)
   n <- suppressWarnings(as.integer(sub("^D", "", have$id[grepl("^D[0-9]+$", have$id %||% "")])))
   next_id <- if (length(n)) max(n) + 1L else 1L
+  old <- readLines(f, warn = FALSE, encoding = "UTF-8")
+  if (!"id" %in% names(x)) x$id <- NA_character_
   lines <- character()
   for (i in seq_len(nrow(x))) {
     sc <- trimws(as.character(x$scope[i]))
     if (!nzchar(sc) || is.na(sc)) sc <- "all"
-    lines <- c(lines, sprintf("- D%d [%s] %s: %s (%s)", next_id, sc, trimws(x$topic[i]),
-                              trimws(x$decision[i]), trimws(x$source[i])))
+    # (a decision of the file: its line replaced, where it is)
+    at <- if (!is.na(x$id[i])) have$line[which(have$id == x$id[i])[1L]] else NA_integer_
+    id <- if (!is.na(at)) x$id[i] else sprintf("D%d", next_id)
+    line <- sprintf("- %s [%s] %s: %s (%s)", id, sc, trimws(x$topic[i]),
+                    trimws(x$decision[i]), trimws(x$source[i]))
+    if (!is.na(at)) {
+      old[at] <- line
+      next
+    }
+    lines <- c(lines, line)
     next_id <- next_id + 1L
   }
-  old <- readLines(f, warn = FALSE, encoding = "UTF-8")
   tflspec::.ai_write_text(c(old, lines), f)
   invisible(f)
 }
