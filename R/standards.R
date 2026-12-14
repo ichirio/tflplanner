@@ -462,9 +462,11 @@ read_standards <- function(path) {
 # workbook of an earlier version reads (spec 7-2-2-2; test-standards.R
 # keeps each sheet's first columns).  ard_methods' later ones are the
 # catalog's (tflspec::tfl_ard_methods()): formats, label (tflspec 09-30),
-# form and blank_as_missing (tflspec#1215), min_n (tflspec#1248).
+# form and blank_as_missing (tflspec#1215), min_n (tflspec#1248), and
+# ard_statistics' min_n (tflspec#1248).
 .std_optional <- list(ard_methods = c("formats", "label", "form",
                                       "blank_as_missing", "min_n"),
+                      ard_statistics = "min_n",
                       ard_fn_keywords = "args",
                       toc_map = "rule_set",
                       toc_rules = c("label", "sheet_names", "topline_sheet_names",
