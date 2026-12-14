@@ -153,7 +153,86 @@
   # each draft's check, ERROR / WARNING / OK, and the fix text of those
   # that are not OK (tflspec::tfl_check_spec() on ai/spec/outputs)
   x$checks <- .ai_check_drafts(path, build = build)
+  # one level a report, for the status line, the table and step 4 alike: the
+  # collect's, raised where the check (the build too) finds worse
+  x$reports <- .ai_merge_levels(x$reports, x$checks)
   x
+}
+
+# A problem text with nothing in it (NA, "", or only a colon: a message built
+# from empty fields)
+.ai_blank <- function(x) is.na(x) | !nzchar(gsub("^[[:space:]:]+$", "", x))
+
+# The level of each report as every screen says it (step 3's table and
+# status line, the requests' status, step 4): the collect's status, raised to
+# the check's where that finds worse (ERROR over WARNING over OK; the build
+# is part of the check, so a draft that reads but cannot be built is an
+# ERROR here as in the table's fix text).  A report raised, or at ERROR /
+# WARNING with no message, gets its first problem from the check (`part,
+# item: message`); with none there, the file it failed in.  `reports` is
+# tfl_ai_collect_answers()'s data frame, `checks` .ai_check_drafts()'s.
+.ai_merge_levels <- function(reports, checks) {
+  if (is.null(reports) || !nrow(reports) || is.null(checks$reports)) return(reports)
+  ck <- checks$reports
+  pr <- checks$problems
+  for (i in seq_len(nrow(reports))) {
+    id <- reports$output_id[i]
+    k <- match(id, ck$output_id)
+    st <- reports$status[i]
+    if (!is.na(k)) {
+      s2 <- c(OK = "ok", WARNING = "warning", ERROR = "error")[ck$level[k]]
+      if (!is.na(s2) && st %in% names(.ai_status_rank) && !identical(st, "no answer") &&
+          .ai_status_rank[[s2]] > .ai_status_rank[[st]]) {
+        reports$status[i] <- st <- unname(s2)
+        reports$first[i] <- NA_character_
+        reports$problems_text[i] <- NA_character_
+      }
+    }
+    if (!st %in% c("error", "warning") || !.ai_blank(reports$first[i])) next
+    txt <- character()
+    if (is.data.frame(pr) && nrow(pr)) {
+      p <- pr[pr$level == st & (is.na(pr$output_id) | pr$output_id == id), , drop = FALSE]
+      p <- p[!is.na(p$message) & nzchar(p$message), , drop = FALSE]
+      txt <- trimws(paste0(ifelse(nzchar(p$item), paste0(p$part, ", ", p$item), p$part), ": ", p$message))
+    }
+    # (a request's error that names no report: its other reports' first problem)
+    if (!length(txt) && "request" %in% names(reports)) {
+      sib <- reports$first[reports$request == reports$request[i] & reports$status == st &
+                             !.ai_blank(reports$first)]
+      if (length(sib)) txt <- sib[1L]
+    }
+    if (!length(txt)) {
+      f <- if (is.na(reports$file[i]) || !nzchar(reports$file[i])) paste0("ai/spec/outputs/", id, ".yml")
+           else reports$file[i]
+      txt <- sprintf("%s: the %s has no message (see the fix text)", f, toupper(st))
+    }
+    reports$first[i] <- txt[1L]
+    reports$problems_text[i] <- paste(txt, collapse = "\n")
+    if (is.na(reports$problems[i]) || reports$problems[i] < length(txt)) reports$problems[i] <- length(txt)
+  }
+  reports
+}
+
+# Step 4's list with the levels of the check laid over it: a report the check
+# (the build too) puts at ERROR or WARNING is that in the list, with its first
+# problem, as in step 3 (a draft in error is not adopted).  `reports`:
+# .ai_collect()'s (merged), NULL before a check.
+.ai_list_levels <- function(d, reports) {
+  if (is.null(d) || is.null(reports) || !nrow(reports)) return(d)
+  rk <- c(.ai_status_rank, draft = 1L, `not answered` = 3L)
+  for (i in seq_len(nrow(reports))) {
+    j <- match(reports$output_id[i], d$output_id)
+    s <- reports$status[i]
+    if (is.na(j) || !s %in% c("warning", "error")) next
+    cur <- as.character(d$status[j])
+    if (is.na(cur) || !cur %in% names(rk) || rk[[cur]] < rk[[s]]) {
+      d$status[j] <- s
+      d$problem[j] <- reports$first[i]
+    } else if (identical(cur, s) && .ai_blank(d$problem[j])) {
+      d$problem[j] <- reports$first[i]
+    }
+  }
+  d
 }
 
 # The drafts checked as the user's three levels say it: ERROR (the SPEC
@@ -167,17 +246,41 @@
 # table / figure / listing -- and a build that stops is an ERROR like the
 # others; a tflspec without tfl_check_spec(build =) checks only)
 .ai_check_drafts <- function(path, build = FALSE) {
-  old <- options(tflspec.outputs_dir = file.path("ai", "spec", "outputs"))
+  area <- file.path("ai", "spec", "outputs")
+  old <- options(tflspec.outputs_dir = area)
   on.exit(options(old), add = TRUE)
-  a <- list(path)
-  if (isTRUE(build) && "build" %in% names(formals(tflspec::tfl_check_spec))) a$build <- TRUE
-  probs <- tryCatch(suppressMessages(suppressWarnings(do.call(tflspec::tfl_check_spec, a))),
-                    error = function(e) NULL)
+  # the drafts' R first (tfl_ai_check_r(), 6-4-3-1, 6-4-1-4-1): a draft it
+  # refuses is not built -- its R is never run -- and its error is its
+  # first problem
+  refused <- .ai_r_allow_rows(if (dir.exists(file.path(path, area))) file.path(path, area), path)
+  refused <- refused[, intersect(c("output_id", "part", "item", "level", "message"), names(refused)),
+                     drop = FALSE]
+  can_build <- isTRUE(build) && "build" %in% names(formals(tflspec::tfl_check_spec))
+  check <- function(...) {
+    tryCatch(suppressMessages(suppressWarnings(tflspec::tfl_check_spec(path, ...))), error = function(e) NULL)
+  }
+  probs <- if (!can_build) check() else if (!nrow(refused)) check(build = TRUE) else {
+    # (each draft checked; only those the allowlist passes built)
+    p0 <- check()
+    ids <- tryCatch(names(tflspec::tfl_read_outputs(path, skip_bad = TRUE)), error = function(e) character())
+    clean <- setdiff(ids, refused$output_id)
+    pb <- if (length(clean) && !is.null(p0)) check(output_id = clean, build = TRUE)
+    if (!is.null(pb)) p0 <- rbind(p0, pb[pb$part == "build", names(p0), drop = FALSE])
+    p0
+  }
   if (is.null(probs)) return(NULL)
+  if (nrow(refused)) {
+    probs <- rbind(refused[names(probs)], probs)
+    rownames(probs) <- NULL
+  }
   reports <- tryCatch(tflspec::tfl_check_reports(probs), error = function(e) NULL)
   fix <- tryCatch(tflspec::tfl_check_fix_text(probs, language = .ai_fix_language(path)),
                   error = function(e) character())
-  list(reports = reports, fix = fix)
+  # (the error and warning rows: where each report's first problem is read)
+  keep <- c("output_id", "level", "part", "item", "message")
+  pb <- if (is.data.frame(probs) && all(keep %in% names(probs)))
+    probs[probs$level %in% c("error", "warning"), keep, drop = FALSE]
+  list(reports = reports, fix = fix, problems = pb)
 }
 
 # The fix text's language: the study's (study.yml's ai: language), "ja" for
@@ -994,6 +1097,7 @@
     templates = if (is.null(x$templates)) NULL else isTRUE(x$templates),
     agent_reads = many(x$agent_reads),
     agent_max_reads = if (is.null(one(x$agent_max_reads))) NULL else as.integer(one(x$agent_max_reads)),
+    max_levels = if (is.null(one(x$max_levels))) NULL else as.integer(one(x$max_levels)),
     sheets = many(x$sheets),
     sheet_roles = if (length(roles)) as.list(stats::setNames(as.character(roles), names(roles))) else list())
   y <- y[!vapply(y, is.null, TRUE)]
@@ -1026,7 +1130,9 @@
     templates = if (is.null(y$templates)) NULL else isTRUE(y$templates),
     agent_reads = many(y$agent_reads),
     agent_max_reads = if (is.null(y$agent_max_reads)) NULL else as.integer(y$agent_max_reads),
+    max_levels = if (is.null(y$max_levels)) NULL else as.integer(y$max_levels),
     sheets = many(y$sheets),
+    datasets = many(y$datasets),
     sheet_roles = if (length(roles)) stats::setNames(as.character(roles), names(roles)))
 }
 
@@ -1051,7 +1157,9 @@
     language = one(s$language), templates = if (is.null(s$templates)) NULL else isTRUE(s$templates),
     agent_reads = many(s$agent_reads),
     agent_max_reads = if (is.null(s$agent_max_reads)) NULL else as.integer(s$agent_max_reads),
+    max_levels = if (is.null(s$max_levels)) NULL else as.integer(s$max_levels),
     sheets = many(s$sheets),
+    datasets = many(s$datasets),
     sheet_roles = if (length(s$sheet_roles)) s$sheet_roles), error = NULL, time = time)
 }
 

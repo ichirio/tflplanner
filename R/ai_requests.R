@@ -678,6 +678,8 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
     if (sheet) ids <- .ai_sheet_answer_ids(ids, a, nm, own)
     listed[[nm]] <- .ai_manifest_rows(parent[[nm]], a)
     a <- .ai_answer_overall(a, tflspec::.ai_spec_settings(study_dir)$language)
+    # (the draft files: tfl_ai_check() checks their R's functions first, 6-4-1-4)
+    a$draft_files <- drafts$files[[nm]]
     pr <- tryCatch(tfl_ai_check(a, ctxs[[nm]]$context), error = function(e) e)
     # a figure's design under its report, as a table answer's reports
     if (identical(task, "figure") && !inherits(pr, "error")) {

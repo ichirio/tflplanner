@@ -54,7 +54,8 @@ test_that("an analysis data made by code may name its population: the set's subj
   o <- tflspec::tfl_read_output(dc_draft(d, "T-14-3-1"))
   o$ard$analysis_data <- list(list(
     id = "ae_first", from = "ADAE", population = "SAF",
-    code = tflspec::tfl_r("dplyr::slice_head(dplyr::group_by(dplyr::filter(adae, USUBJID %in% adsl_sub$USUBJID, TRTEMFL == \"Y\"), USUBJID), n = 1)")))
+    code = tflspec::tfl_r(paste("dplyr::distinct(dplyr::filter(adae, USUBJID %in% adsl_sub$USUBJID, TRTEMFL == \"Y\"),",
+                                 "USUBJID, .keep_all = TRUE)"))))
   o$ard$analyses <- list(list(id = "AE1", method = "categorical", data = "ae_first", by = list("TRT01A"),
                               variables = list("AESEV"), denominator = "column"))
   o$content <- list(tflspec::tfl_item("table_plan", list(cols = "TRT01A", rows = "AESEV")),
@@ -82,7 +83,8 @@ test_that("the set a code reads as <dataset>_sub stays an object when another da
   o$ard$analysis_data <- list(
     list(id = "adsl_saf", from = "ADSL", population = "SAF", derive = tflspec::tfl_r("TRTA = TRT01A"), keep = list("TRTA")),
     list(id = "ae_first", from = "ADAE", population = "SAF",
-         code = tflspec::tfl_r("dplyr::slice_head(dplyr::group_by(dplyr::filter(adae, USUBJID %in% adsl_sub$USUBJID, TRTEMFL == \"Y\"), USUBJID), n = 1)")))
+         code = tflspec::tfl_r(paste("dplyr::distinct(dplyr::filter(adae, USUBJID %in% adsl_sub$USUBJID, TRTEMFL == \"Y\"),",
+                                 "USUBJID, .keep_all = TRUE)"))))
   o$ard$analyses <- list(
     list(id = "N", method = "categorical", data = "adsl_saf", by = list(), variables = list("TRTA"), statistics = list("n")),
     list(id = "AE1", method = "categorical", data = "ae_first", by = list("TRT01A"),
@@ -161,4 +163,22 @@ test_that("a page line with a key that is no cell (an unquoted comma): an error 
   z <- r$reports[r$reports$output_id == "T-14-1-1", ]
   expect_identical(z$status, "error")
   expect_match(z$problems_text, "must be quoted", fixed = TRUE)
+})
+
+test_that("every shipped example draft checks clean: no ERROR or WARNING, built", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  # (the example study: its TOC, its five ADaM files, its analysis sets ITT / SAF; the five drafts)
+  d <- dc_study(withr::local_tempdir())
+  ex <- list.files(system.file("ai", "example", "drafts", package = "tflplanner"))
+  expect_length(ex, 5L)
+  withr::local_options(tflspec.outputs_dir = file.path("ai", "spec", "outputs"))
+  st <- tflspec::tfl_read_study_spec(d)
+  p <- suppressWarnings(tflspec::tfl_check_spec(st, build = TRUE))
+  bad <- p[p$level %in% c("error", "warning"), , drop = FALSE]
+  expect_identical(nrow(bad), 0L, info = paste(bad$output_id, bad$message, collapse = "\n"))
+  # the drafts' own check agrees: every report OK
+  r <- suppressMessages(tfl_ai_collect_answers(d))
+  expect_setequal(r$reports$output_id, sub("[.]yml$", "", ex))
+  expect_true(all(r$reports$status == "ok"))
 })

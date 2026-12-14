@@ -1089,7 +1089,7 @@ back): rename the value or choose another separator.
 `tfl_read_outputs` `tfl_resolve_output` `tfl_page_origins` `tfl_report_set` `tfl_set_report_set` `tfl_run_output` `tfl_study_value` `tfl_styles` `tfl_output_objects` `tfl_output_object_uses` `tfl_output_rename` `tfl_default_name` `tfl_output_name_check` `tfl_code_refs` `tfl_write_study_part` `tfl_study_rounding` `tfl_item_code`
 `tfl_item_written` `tfl_item_own` `tfl_convert_sheets_to_yaml`
 `tfl_yaml_from_sheets` `tfl_sheets_from_yaml` `tfl_sheets_from_spec` `tfl_report_codelists` `tfl_write_spec_xlsx`
-`tfl_import_spec_xlsx` `tfl_schema` `tfl_schema_check` `tfl_check_spec` `tfl_check_build` `tfl_check_reports` `tfl_check_fix_text` `tfl_check_study_refs` `tfl_study_refs` `tfl_data_code` `tfl_schema_help` `tfl_ai_decisions_read` `tfl_ai_decisions_write` `tfl_ai_confirm` `tfl_content_code` `tfl_content_run` `tfl_bign_values` `tfl_bign_drop`
+`tfl_import_spec_xlsx` `tfl_schema` `tfl_schema_check` `tfl_check_spec` `tfl_check_build` `tfl_check_reports` `tfl_check_fix_text` `tfl_spec_r_exprs` `tfl_check_study_refs` `tfl_study_refs` `tfl_data_code` `tfl_schema_help` `tfl_ai_decisions_read` `tfl_ai_decisions_write` `tfl_ai_confirm` `tfl_content_code` `tfl_content_run` `tfl_bign_values` `tfl_bign_drop`
 `tfl_ai_unpack` `tfl_args_to_r` `tfl_args_from_r` `tfl_fig_content_from_design` `tfl_fig_content_from_r`
 
 **Manual:** `tflplanner_ai_manual` `tfl_adam_metadata` `tfl_ai_review`
@@ -1107,12 +1107,14 @@ back): rename the value or choose another separator.
 **Template SPEC, series (versioned folders of templates; a study copies a whole series, `tflplanner::tfl_copy_templates(study, series = "tflspec_v1")`, or the templates its reports use into `spec/series/<series>/` and reads only its copy; the copy functions are tflplanner's):** `tfl_series_dir` `tfl_series_read` `tfl_series_look_from_sheets` `tfl_with_series_fns`
 
 **AI-assisted drafting:** `tfl_ai_tasks` `tfl_ai_context` `tfl_ai_schema`
-`tfl_ai_prompt` `tfl_ai_parse` `tfl_ai_check` `tfl_ai_repair_prompt`
+`tfl_ai_prompt` `tfl_ai_parse` `tfl_ai_check` `tfl_ai_check_r` `tfl_ai_repair_prompt`
 `tfl_ai_diff` `tfl_ai_read_shell` `tfl_ai_adam_summary` `tfl_ai_doc_text` `tfl_ai_batches`
 `tfl_ai_write_requests` `tfl_ai_collect_answers` `tfl_ai_adopt` `tfl_ai_adopted_diff` `tfl_ai_style_prompt` `tfl_ai_style_read` `tfl_ai_style_diff` `tfl_ai_style_adopt` `tfl_ai_reference_build` `tfl_rtf_style_scan` `tfl_rtf_style_tables` `tfl_ai_migrate` `tfl_ai_outputs` `tfl_ai_assumptions` `tfl_ai_study_init`
 `tfl_ai_prepare` `tfl_ai_prepare_settings` `tfl_ai_refresh_agents` `tfl_ai_sample_study` `tfl_ai_requests` `tfl_fill_widths` `tfl_ai_run` `tfl_ai_compare`
 
-**AI through the API (CUI; named connections, keys in the OS key store or the environment, never in a file):** `tfl_ai_api_connection_save` `tfl_ai_api_connections` `tfl_ai_api_connection_delete` `tfl_ai_api_connection_test` `tfl_ai_api_key_where` `tfl_ai_api_key_set` `tfl_ai_api_study_connection`
+**AI through the API (CUI; named connections, keys in the OS key store or the environment, never in a file):** `tfl_ai_api_connection_save` `tfl_ai_api_connections` `tfl_ai_api_connection_delete` `tfl_ai_api_connection_test` `tfl_ai_api_key_where` `tfl_ai_api_key_set` `tfl_ai_api_study_connection` `tfl_ai_api_study_connection_set` `tfl_ai_api_run` `tfl_ai_api_questions` `tfl_ai_api_answer` `tfl_ai_api_resend_answered`
+
+On the API route, read the `!r` lines listed (`R CODE`) in each round's log, `ai/api/logs/<run>/<req>-round<n>-files.txt`, before adopting the drafts: that code ran in the check and runs again in the build.
 
 **ARD spec:** `tfl_ard_spec` `tfl_read_ard_spec` `tfl_write_ard_spec`
 `tfl_ard_spec_template` `tfl_ard_code` `tfl_ard_data_names` `tfl_build_ard` `tfl_ard_for`

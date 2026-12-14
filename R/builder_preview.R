@@ -273,15 +273,16 @@ header_token_labels <- function(choices, tokens = NULL) {
   }
   land <- .preview_landscape(x, output_id)
   htmltools::div(
-    class = paste("rp-page", if (land) "rp-landscape"),
+    class = paste("rp-page", if (land) "rp-landscape" else "rp-portrait"),
     htmltools::tags$style(htmltools::HTML("
       .rp-page { border: 1px solid #ccc; padding: .6rem .8rem; font-size: .7rem;
                  font-family: 'Courier New', monospace; background: #fff; }
       .rp-page-wrap { overflow-x: auto; max-width: 100%; }
-      .rp-page-wrap .rp-page { width: max-content; min-width: 100%; }
+      .rp-page-wrap .rp-page { box-sizing: border-box; }
       .rp-page-wrap .rp-page-body { overflow-x: visible; }
       .rp-page-full .rp-page { zoom: 1 !important; }
-      .rp-page.rp-landscape { min-width: 60rem; }
+      .rp-page.rp-landscape { width: 60rem; }
+      .rp-page.rp-portrait { width: 46rem; }
       .rp-page-line { display: grid; grid-template-columns: 1fr auto 1fr; gap: .5rem; }
       .rp-page-line .c { text-align: center; } .rp-page-line .r { text-align: right; }
       .rp-page-body { margin: .5rem 0; overflow-x: auto; }

@@ -176,13 +176,19 @@ reference:
       - tfl_ai_adam_summary
       - tfl_ai_adopt
       - tfl_ai_adopted_diff
+      - tfl_ai_api_answer
       - tfl_ai_api_connection_save
       - tfl_ai_api_connection_test
       - tfl_ai_api_key_where
+      - tfl_ai_api_questions
+      - tfl_ai_api_resend_answered
+      - tfl_ai_api_run
       - tfl_ai_api_study_connection
+      - tfl_ai_api_study_connection_set
       - tfl_ai_assumptions
       - tfl_ai_batches
       - tfl_ai_check
+      - tfl_ai_check_r
       - tfl_ai_collect_answers
       - tfl_ai_compare
       - tfl_ai_confirm

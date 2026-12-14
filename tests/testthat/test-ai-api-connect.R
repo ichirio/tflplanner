@@ -166,6 +166,39 @@ test_that("6-6-1-13: the real transport's requests, the network mocked (bedrock 
   expect_identical(c(p$aws_access_key_id, p$aws_region), c("AKIDFICTIONAL", "us-east-1"))
 })
 
+test_that("6-6-1-14: an error body not in the Anthropic shape (AWS) is shown, without the token", {
+  local_api_home()
+  tfl_ai_api_connection_save("br", "bedrock", region = "us-east-1")
+  withr::local_envvar(AWS_BEARER_TOKEN_BEDROCK = "fictional-token-7777")
+  local_mock_transport(list(list(status = 403L, body = list(
+    message = "User is not authorized to perform: bedrock:InvokeModel\n with Bearer fictional-token-7777"))))
+  e <- tryCatch(tfl_ai_api_connection_test("br"), tflplanner_ai_api_error = function(e) e)
+  expect_identical(e$stage, "auth")
+  expect_match(conditionMessage(e), "HTTP 403: {\"message\":\"User is not authorized to perform: bedrock:InvokeModel with",
+               fixed = TRUE)
+  expect_false(grepl("fictional-token-7777", conditionMessage(e), fixed = TRUE))
+})
+
+test_that("6-6-2-6: a Bedrock connection's SigV4 service name goes to the signer; none: the host's", {
+  skip_if_not_installed("httr2")
+  local_api_home()
+  seen <- list()
+  httr2::local_mocked_responses(function(req) {
+    seen[[length(seen) + 1L]] <<- req
+    httr2::response_json(200L, body = list(model = "m", content = list()))
+  })
+  withr::local_envvar(AWS_ACCESS_KEY_ID = "AKIDFICTIONAL", AWS_SECRET_ACCESS_KEY = "fictional-secret")
+  body <- list(model = "x", max_tokens = 16L, messages = list())
+  tfl_ai_api_connection_save("bm", "bedrock", region = "us-east-1", auth = "sigv4",
+                             aws_service = "bedrock-mantle")
+  tfl_ai_api_connection_save("b0", "bedrock", region = "us-east-1", auth = "sigv4")
+  expect_identical(tfl_ai_api_connections()$aws_service, c("bedrock-mantle", NA))
+  .ai_api_send("bm", body)
+  .ai_api_send("b0", body)
+  expect_identical(seen[[1L]]$policies$auth_sign$params$aws_service, "bedrock-mantle")
+  expect_null(seen[[2L]]$policies$auth_sign$params$aws_service)
+})
+
 test_that("6-6-2-5-1: study.yml's connection that is not among yours says to choose again", {
   local_api_home()
   tfl_ai_api_connection_save("claude", "anthropic")

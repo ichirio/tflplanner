@@ -35,7 +35,7 @@ tflplanner::add_shortcut()
 
 材料には、エージェントがチャットで質問すべき所をわざと残しています。黙って決めずに聞いてくるかを見てください。
 
-> R で材料だけを作ることもできます: `tflspec::tfl_ai_sample_study("C:/work/tflplanner-home/samples/ai-sample")`。この時は試験はできません。次の手順 1 の欄を自分で入れます（新規試験・ID `DMY-001`、TOC / SHELL ブック・SHELL ブック・ADaM フォルダ・ADaM の仕様・参考資料に、上のファイル）。
+> R で材料だけを作ることもできます: `tflplanner::tfl_ai_sample_study("C:/work/tflplanner-home/samples/ai-sample")`。この時は試験はできません。次の手順 1 の欄を自分で入れます（新規試験・ID `DMY-001`、TOC / SHELL ブック・SHELL ブック・ADaM フォルダ・ADaM の仕様・参考資料に、上のファイル）。
 
 ## 2. 手順 1「プロンプトを書く」
 
@@ -46,9 +46,9 @@ tflplanner::add_shortcut()
 - 「**ADaM フォルダ**」（`data/adam`。欄の下に「5 ファイル」と出ます）、「**ADaM の仕様**」（`docs/adam_spec.xlsx`）
 - 「**参考資料を追加**」の一覧に `sap.docx`
 
-1. 「**読み取って確かめる**」を押し、右側で確かめます。
-   - TOC 項目が 8 つ、シェルが 6 つ。
-   - 「シート」で `General conventions`（全帳票の共通の決まり）を「**その他のシート（シェルではない）**」に動かし、「**当てはめて読み直す**」を押します。左の「**全依頼に足すシート**」で `General conventions` を選びます。
+1. 「**ドライラン**」を押し、右側で確かめます。
+   - TOC 項目が 8 つ、シェルが 7 つ（`General conventions` もシェルとして読まれます）。
+   - 「シート」で `General conventions`（全帳票の共通の決まり）を「**その他のシート（シェルではない）**」に動かし、「**当てはめて読み直す**」を押します。シェルが 6 つになります。左の「**全依頼に足すシート**」で `General conventions` を選びます。
 2. 「**依頼を書く**」を押します。試験に依頼とプロンプトが書かれます。
 
 ## 3. 手順 2「エージェントで SPEC を作成」（VS Code）

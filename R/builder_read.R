@@ -144,6 +144,14 @@
   own
 }
 
+# A plan_labels() value that is a variable's heading: one plain text.  A
+# value in R (`!r study$codelists$SEX`, tfl_r: the values' labels a
+# template's value_labels gives) is none -- kept as R, never shown or
+# written back as a heading (D1)
+.label_is_heading <- function(x) {
+  is.character(x) && length(x) == 1L && is.null(names(x)) && !inherits(x, "tfl_r")
+}
+
 # The `variables` rows of a report as its items say them: a variable's
 # heading (plan_labels()), its values in order and its empty values hidden
 # (plan_levels(), `.drop_empty`), the variables' order (plan_levels(variable
@@ -164,7 +172,7 @@
   lv <- .builder_args(its, "plan_levels") %||% list()
   lb <- .builder_args(its, "plan_labels") %||% list()
   ne <- .builder_args(its, "plan_nest") %||% list()
-  heading <- function(v) is.character(v) && length(v) == 1L && is.null(names(v))
+  heading <- .label_is_heading
   # (the headings as tflspec writes them: under `variable = c(AGE = ...)`)
   vm <- .labels_variable_map(lb)
   lb <- lb[vapply(lb, heading, NA)]
@@ -265,7 +273,7 @@
   # plan_labels(): a variable's heading (its values' labels kept)
   lb <- .builder_args(its, "plan_labels") %||% list()
   new <- lb
-  heading <- function(x) is.character(x) && length(x) == 1L && is.null(names(x))
+  heading <- .label_is_heading
   # the headings in the form the report has them: one argument each, or
   # (as tflspec writes them, #358) under `variable = c(AGE = ...)`
   map <- .labels_variable_map(lb)

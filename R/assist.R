@@ -731,7 +731,8 @@ header_presets <- function() {
 # (meta$labels, .with_source()), else its name.
 .key_label <- function(m, key) {
   if (length(key) != 1L || is.na(key)) return(NULL)
-  l <- m$labels[[key]]
+  # (labels a named character vector: a key it has no label for is the key)
+  l <- if (key %in% names(m$labels)) m$labels[[key]]
   if (length(l) == 1L && !is.na(l) && nzchar(l)) l else key
 }
 

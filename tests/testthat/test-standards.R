@@ -36,13 +36,16 @@ test_that("a company's workbook changes what the app offers", {
     row = c("n", "Mean (SD)"), template = c("{N}", "{mean} ({sd})"),
     digits = c("0", "1,2")))
   s$default_digits$digits[s$default_digits$statistic == "mean"] <- "2"
-  s$ard_methods <- rbind(s$ard_methods, data.frame(
+  m <- data.frame(
     method = "ae_socpt", label = "AE by SOC / PT",
     call = "cards::ard_stack_hierarchical",
     kind = "categorical",
     defaults = "denominator = population, id = <id>, over_variables = TRUE",
     statistics = NA, formats = NA, note = "AE by SOC / PT, with the Any row",
-    form = "", blank_as_missing = ""))
+    form = "", blank_as_missing = "")
+  # (the catalog's min_n, tflspec#1248: none for this method)
+  if ("min_n" %in% names(s$ard_methods)) m$min_n <- NA
+  s$ard_methods <- rbind(s$ard_methods, m)
   s$settings$value[s$settings$key == "subject_id"] <- "SUBJID"
   s$default_header$left[1] <- "ACME Pharma"
   s$choices <- rbind(s$choices, data.frame(sheet = "page",
@@ -156,6 +159,19 @@ test_that("a company's methods sheet written before labels still reads", {
   m <- read_standards(f)$ard_methods
   expect_true("label" %in% names(m))
   expect_true(all(is.na(m$label)))
+})
+
+test_that("a company's methods sheet written before min_n still reads, min_n missing", {
+  home_for_test()
+  f <- file.path(withr_tempdir(), "old.xlsx")
+  s <- .builtin_standards()
+  # (min_n: tflspec's catalog has it from tflspec#1248)
+  has <- "min_n" %in% names(s$ard_methods)
+  s$ard_methods$min_n <- NULL
+  writexl::write_xlsx(s, f)
+  m <- read_standards(f)$ard_methods
+  expect_identical("min_n" %in% names(m), has)
+  if (has) expect_true(all(is.na(m$min_n)))
 })
 
 test_that("a company's report rows written before the report sheet's template column still read", {

@@ -332,17 +332,27 @@
 
 # The study's datasets, by dataset (upper case), read once a study folder:
 # through spec/data.yml's paths and readers (`planner`'s datasets, as the
-# programs read them -- an .xpt too, #518), else the .rds files under data/
+# programs read them -- an .xpt too, #518), else the .rds files under data/.
+# Read again when data.yml's rows or the files change (a path pointed at the
+# .xpt given, a file replaced); none read is not kept.
 .tpl_cols_cache <- new.env()
 .tpl_data_cols <- function(root, planner = NULL) {
   if (is.null(root)) return(list())
-  ds <- if (!is.null(planner)) toupper(stats::na.omit(planner$ard$datasets$dataset))
-  key <- paste(c(normalizePath(root, "/", mustWork = FALSE), sort(ds)), collapse = "|")
+  dt <- if (!is.null(planner)) planner$ard$datasets
+  ds <- if (!is.null(dt)) toupper(stats::na.omit(dt$dataset))
+  files <- if (length(ds)) {
+    p <- as.character(dt$path %||% rep(NA_character_, nrow(dt)))
+    ifelse(grepl("^(/|~|[A-Za-z]:)", p), p, file.path(root, p))
+  } else {
+    list.files(file.path(root, "data"), "\\.(rds|RDS)$", recursive = TRUE, full.names = TRUE)
+  }
+  rows <- if (length(ds)) do.call(paste, c(lapply(dt, as.character), sep = ","))
+  key <- paste(c(normalizePath(root, "/", mustWork = FALSE), sort(rows), files,
+                 format(as.numeric(file.mtime(files)), digits = 15)), collapse = "|")
   if (!is.null(.tpl_cols_cache[[key]])) return(.tpl_cols_cache[[key]])
   out <- if (length(ds)) {
     .study_data(list(planner = planner, path = root), ds)
   } else {
-    files <- list.files(file.path(root, "data"), "\\.(rds|RDS)$", recursive = TRUE, full.names = TRUE)
     o <- list()
     for (f in files) {
       d <- tryCatch(readRDS(f), error = function(e) NULL)
@@ -350,7 +360,7 @@
     }
     o
   }
-  .tpl_cols_cache[[key]] <- out
+  if (length(out)) .tpl_cols_cache[[key]] <- out
   out
 }
 
