@@ -317,6 +317,25 @@ test_that("the stored answer reads, checks clean in its context, and unpacks", {
   expect_length(tfl_ai_unpack(ai_answer(), d2), 5L)
 })
 
+test_that("SR0011: a report file's spec_version is no problem at this tflspec's form; another is", {
+  d <- ai_table_study()
+  ctx <- tfl_ai_context("table", outputs = c("T-14-1-1", "T-14-2-1"),
+                        datasets = tfl_ai_adam_summary(file.path(d, "adam")), study_dir = d)
+  tpl <- "    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}"
+  with_form <- function(v) {
+    # (the first report only)
+    x <- ai_answer()
+    i <- which(x == tpl)[1L]
+    x[i] <- paste0(tpl, "\n    spec_version: ", v)
+    p <- tfl_ai_check(tfl_ai_parse(x, "table"), ctx)
+    p[grepl("spec_version", p$where, fixed = TRUE), , drop = FALSE]
+  }
+  expect_identical(nrow(with_form(tflspec::.spec_version)), 0L)
+  p <- with_form(2L)
+  expect_identical(nrow(p), 1L)
+  expect_match(p$problem, sprintf("write `spec_version: %d`", tflspec::.spec_version), fixed = TRUE)
+})
+
 test_that("a flawed answer: each problem names the report, the item and the key", {
   d <- ai_table_study()
   ctx <- tfl_ai_context("table", outputs = c("T-14-1-1", "T-14-2-1"),
