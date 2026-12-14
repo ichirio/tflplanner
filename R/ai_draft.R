@@ -1077,6 +1077,7 @@
     templates = if (is.null(x$templates)) NULL else isTRUE(x$templates),
     agent_reads = many(x$agent_reads),
     agent_max_reads = if (is.null(one(x$agent_max_reads))) NULL else as.integer(one(x$agent_max_reads)),
+    max_levels = if (is.null(one(x$max_levels))) NULL else as.integer(one(x$max_levels)),
     sheets = many(x$sheets),
     sheet_roles = if (length(roles)) as.list(stats::setNames(as.character(roles), names(roles))) else list())
   y <- y[!vapply(y, is.null, TRUE)]
@@ -1109,6 +1110,7 @@
     templates = if (is.null(y$templates)) NULL else isTRUE(y$templates),
     agent_reads = many(y$agent_reads),
     agent_max_reads = if (is.null(y$agent_max_reads)) NULL else as.integer(y$agent_max_reads),
+    max_levels = if (is.null(y$max_levels)) NULL else as.integer(y$max_levels),
     sheets = many(y$sheets),
     datasets = many(y$datasets),
     sheet_roles = if (length(roles)) stats::setNames(as.character(roles), names(roles)))
@@ -1135,6 +1137,7 @@
     language = one(s$language), templates = if (is.null(s$templates)) NULL else isTRUE(s$templates),
     agent_reads = many(s$agent_reads),
     agent_max_reads = if (is.null(s$agent_max_reads)) NULL else as.integer(s$agent_max_reads),
+    max_levels = if (is.null(s$max_levels)) NULL else as.integer(s$max_levels),
     sheets = many(s$sheets),
     datasets = many(s$datasets),
     sheet_roles = if (length(s$sheet_roles)) s$sheet_roles), error = NULL, time = time)
