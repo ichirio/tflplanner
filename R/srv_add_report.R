@@ -255,43 +255,50 @@
     if (is.null(nm) || !nzchar(nm)) NULL else nm
   }
   tpl_modal_ui <- function() {
+    # (the list as a tree: the kind's templates by what each extends, then
+    # page and look, spec 2-4-7-1)
+    rows <- .tpl_tree_rows(shiny::isolate(rv$study$path))
+    ser <- .tpl_series_templates()
+    trees <- stats::setNames(lapply(report_types(), .tpl_tree, rows = rows), report_types())
+    desc <- function(n) {
+      d <- .tpl_desc_of(n, ser)
+      if (!nzchar(d)) d <- rows$label[match(n, rows$name)] %||% ""
+      if (is.na(d) || !nzchar(d)) "" else t(d)
+    }
+    # each template's arguments drawn once, shown when it is the chosen one
+    # of the kind shown (a template of several kinds is in each one's list:
+    # one set of inputs)
+    picks <- lapply(trees, function(tr) tr$name[tr$selectable])
+    all_tp <- unique(unlist(picks, use.names = FALSE))
     shiny::tagList(lapply(report_types(), function(kind) {
-      # (the list as a tree: page and look, then the kind's templates by
-      # what each extends, spec 2-4-7-1)
-      tr <- .tpl_tree(kind, .tpl_tree_rows(shiny::isolate(rv$study$path)))
-      ser <- .tpl_series_templates()
-      tp <- tr$name[tr$selectable]
       shiny::conditionalPanel(
         sprintf("input.modal_type == '%s'", kind),
-        if (!length(tp)) {
+        if (!length(picks[[kind]])) {
           shiny::div(class = "alert alert-secondary py-1 small",
                      t("No template of this kind: choose Code."))
-        } else shiny::tagList(
-          .tpl_tree_input(tpl_input(kind), t("Template"), tr, kind, t,
-                          desc = function(n) {
-                            d <- .tpl_desc_of(n, ser)
-                            if (nzchar(d)) t(d) else ""
-                          }),
-          lapply(tp, function(nm) {
-            prm_all <- .tpl_params(nm)
-            prm <- .tpl_shown(prm_all)
-            req_p <- Filter(function(x) isTRUE(x$required), .tpl_dialog_shown(prm_all))
-            # (the report's analysis set: one control for every template,
-            # asked first -- in the box here, in the data block of a KM type's)
-            if (!.tpl_own_data(prm_all)) req_p <- c(list(.tpl_pop_param(prm_all)), req_p)
-            shiny::conditionalPanel(
-              sprintf("input.modal_type == '%s' && input['%s'] == '%s'", kind, tpl_input(kind), nm),
-              if (.tpl_own_data(prm_all)) tpl_modal_data_ui(nm),
-              if (!length(req_p)) {
-                shiny::p(class = "small text-muted",
-                         t("No argument is required: every one has its default."))
-              } else shiny::div(
-                class = "border rounded p-2 mb-2",
-                shiny::h6(t("Required arguments")),
-                # (a template with a `data` argument: drawn again when it changes)
-                if (is.null(prm$data)) tpl_req_widgets(nm) else
-                  shiny::uiOutput(tpl_arg_id(nm, ".req_box"))))
-          })))
+        } else .tpl_tree_input(tpl_input(kind), t("Template (template)"), trees[[kind]], kind, t, desc = desc))
+    }),
+    lapply(all_tp, function(nm) {
+      prm_all <- .tpl_params(nm)
+      prm <- .tpl_shown(prm_all)
+      req_p <- Filter(function(x) isTRUE(x$required), .tpl_dialog_shown(prm_all))
+      # (the report's analysis set: one control for every template,
+      # asked first -- in the box here, in the data block of a KM type's)
+      if (!.tpl_own_data(prm_all)) req_p <- c(list(.tpl_pop_param(prm_all)), req_p)
+      ks <- names(picks)[vapply(picks, function(p) nm %in% p, NA)]
+      shiny::conditionalPanel(
+        paste(sprintf("(input.modal_type == '%s' && input['%s'] == '%s')", ks, tpl_input(ks), nm),
+              collapse = " || "),
+        if (.tpl_own_data(prm_all)) tpl_modal_data_ui(nm),
+        if (!length(req_p)) {
+          shiny::p(class = "small text-muted",
+                   t("No argument is required: every one has its default."))
+        } else shiny::div(
+          class = "border rounded p-2 mb-2",
+          shiny::h6(t("Required arguments")),
+          # (a template with a `data` argument: drawn again when it changes)
+          if (is.null(prm$data)) tpl_req_widgets(nm) else
+            shiny::uiOutput(tpl_arg_id(nm, ".req_box"))))
     }),
     # the chosen template's other arguments, with their defaults (drawn for
     # it alone: a template has a dozen)

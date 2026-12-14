@@ -10,7 +10,7 @@ tree_rows <- function(...) {
   out
 }
 
-test_that("2-4-7-1: the list is page and look, then the kind; a content style of its kind only, none chosen", {
+test_that("2-4-7-1: the list is the kind, then page and look; a content style of its kind only, none chosen", {
   rows <- tree_rows(
     list(name = "s/page_standard", style = "page"),
     list(name = "s/style_table", style = "content", kinds = "table"),
@@ -18,11 +18,11 @@ test_that("2-4-7-1: the list is page and look, then the kind; a content style of
     list(name = "s/t_summary", kinds = "table"),
     list(name = "s/f_km", kinds = "figure"))
   tb <- .tpl_tree("table", rows)
-  expect_identical(tb$group, c("page_look", "page_look", "table"))
-  expect_identical(tb$name, c("s/page_standard", "s/style_table", "s/t_summary"))
-  expect_identical(tb$selectable, c(FALSE, FALSE, TRUE))
+  expect_identical(tb$group, c("table", "page_look", "page_look"))
+  expect_identical(tb$name, c("s/t_summary", "s/page_standard", "s/style_table"))
+  expect_identical(tb$selectable, c(TRUE, FALSE, FALSE))
   fg <- .tpl_tree("figure", rows)
-  expect_identical(fg$name, c("s/page_standard", "s/style_figure", "s/f_km"))
+  expect_identical(fg$name, c("s/f_km", "s/page_standard", "s/style_figure"))
 })
 
 test_that("2-4-7-1-1: a kind's templates as the tree of what each extends; a kind in each of its headings; none under Other", {
@@ -52,6 +52,8 @@ test_that("2-4-7-1-2: two processing parents, a parent not found, parents that g
   tb <- .tpl_tree("table", rows)
   w <- stats::setNames(tb$warn, tb$name)
   expect_identical(unname(w[c("s/two", "s/lost", "s/x", "s/y")]), c("parents", "missing", "cycle", "cycle"))
+  # (the parent not found is named)
+  expect_identical(tb$parent[tb$name == "s/lost"], "gone")
   expect_true(all(is.na(w[c("s/a", "s/b")])))
   # (under the first parent; at the top when none is found)
   expect_identical(tb$path[tb$name == "s/two"], "b > two")

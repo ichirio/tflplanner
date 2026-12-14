@@ -102,14 +102,16 @@
 }
 
 # The list of one kind of report (spec 2-4-7-1): a row a line, in the order
-# shown -- group ("page_look", the kind, or "other"), name, label, depth
-# (0 at the heading), path (the names from the top, "a > b"), warn (NA, or
-# why it is marked: "parents", "missing", "cycle"), selectable (a style is
-# not, until a report takes several templates, spec 2-4-7).
+# shown -- group (the kind, "page_look" or "other": the kind first while a
+# style is not chosen, spec 2-4-7), name, label, depth (0 at the heading),
+# path (the names from the top, "a > b"), warn (NA, or why it is marked:
+# "parents", "missing", "cycle"), parent (the first parent's name written,
+# NA for none), selectable (a style is not, until a report takes several
+# templates).
 .tpl_tree <- function(kind, rows = .tpl_tree_rows()) {
   none <- data.frame(group = character(), name = character(), label = character(),
                      depth = integer(), path = character(), warn = character(),
-                     selectable = logical())
+                     parent = character(), selectable = logical())
   if (!nrow(rows)) return(none)
   stem <- function(n) sub("^[^/]*/", "", n)
   # page and look: the page styles, the content styles of this kind
@@ -118,7 +120,7 @@
   st <- st[order(st$style != "page", st$name), , drop = FALSE]
   look <- if (nrow(st)) {
     data.frame(group = "page_look", name = st$name, label = st$label, depth = 0L,
-               path = stem(st$name), warn = NA_character_, selectable = FALSE)
+               path = stem(st$name), warn = NA_character_, parent = NA_character_, selectable = FALSE)
   } else none
   # processing templates: a kind of no template is its parent's
   pr <- rows[is.na(rows$style), , drop = FALSE]
@@ -161,7 +163,8 @@
       p <- c(path, stem(n))
       out[[length(out) + 1L]] <<- data.frame(
         group = group, name = n, label = pr$label[[i]], depth = depth,
-        path = paste(p, collapse = " > "), warn = warn[[i]], selectable = TRUE)
+        path = paste(p, collapse = " > "), warn = warn[[i]], parent = stem(first[[i]]),
+        selectable = TRUE)
       kids <- sort(pr$name[at][par %in% n])
       for (k in kids) walk(k, depth + 1L, p)
     }
@@ -172,5 +175,5 @@
   }
   in_kind <- which(vapply(ks, function(k) kind %in% k, NA))
   other <- which(!lengths(ks))
-  rbind(look, tree_of(in_kind, kind), tree_of(other, "other"))
+  rbind(tree_of(in_kind, kind), look, tree_of(other, "other"))
 }
