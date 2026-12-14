@@ -261,7 +261,7 @@ plan <- tfl_content_run(o, tfl_ard_for(ard, "T-1"))
 generate_rtfreport(tfl_report(o, content = plan, study = st), "T-1.rtf")
 ```
 
-**study.yml** — `spec_version: 2` (the SPEC's form: a study.yml with
+**study.yml** — `spec_version: 3` (the SPEC's form: a study.yml with
 none, or an older one, stops and lists the old forms to change);
 `study_id`, `title`; `settings:` the table and report
 study keys (`output_path`: the RTF files' folder; `program_dir`; `program` and

@@ -15,6 +15,9 @@
 # The report file's keys an answer may write, in the order written.
 .ai_table_keys <- c("id", "kind", "label", "tokens", "template", "data", "analysis",
                     "codelists", "content", "page")
+# (and the file's form, spec SR0011: every SPEC file may write it, and
+# tfl_write_output() does; not a part of the report)
+.ai_table_form_keys <- "spec_version"
 
 # The functions a table's content may call: the table's stage of the schema
 # (rtfreporter's plan verbs and normalize_ard), in their rank.
@@ -367,7 +370,13 @@
     # prompt asks): its file's id has letters, digits, . _ - only
     if (!is.null(id) && !grepl("^[A-Za-z0-9._-]+$", id)) o$id <- id <- .ai_file_id(id)
     if (!is.null(id)) at <- paste(at, id)
-    for (k in setdiff(names(o), .ai_table_keys)) {
+    sv <- o[["spec_version"]]
+    if (!is.null(sv) && !identical(suppressWarnings(as.integer(sv)), as.integer(tflspec::.spec_version))) {
+      p <- .ai_problem(p, paste(at, "spec_version"),
+                       sprintf("is %s; write `spec_version: %d` (the SPEC's form this tflspec reads)",
+                               paste(format(sv), collapse = " "), tflspec::.spec_version))
+    }
+    for (k in setdiff(names(o), c(.ai_table_keys, .ai_table_form_keys))) {
       p <- .ai_problem(p, paste(at, k), if (identical(k, "population")) {
         tflspec::.old_form_text("population")
       } else if (identical(k, "ard")) {
@@ -613,7 +622,7 @@
   unkept <- character()
   for (j in seq_along(ad)) {
     a <- ad[[j]]
-    w <- sprintf("analysis.analysis_data[%d]", j)
+    w <- sprintf("data[%d]", j)
     if (!is.list(a) || is.null(names(a))) {
       add(w, "is not a mapping")
       next

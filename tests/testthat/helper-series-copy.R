@@ -301,7 +301,7 @@ copy_series_from <- function(from, to) {
 local_study_with_style <- function(env = parent.frame()) {
   st <- withr::local_tempdir("sty", .local_envir = env)
   dir.create(file.path(st, "spec", "outputs"), recursive = TRUE)
-  writeLines(c("spec_version: 2", "study_id: STY-1"), file.path(st, "study.yml"))
+  writeLines(c("spec_version: 3", "study_id: STY-1"), file.path(st, "study.yml"))
   copy_series_templates(st, series = "tflspec_v1")
   writeLines(c("name: compact", "label: Compact", "extends: [standard_letter, standard_table_style]",
                "page:", "  rtf_style: {font_size_half_points: 14}"),

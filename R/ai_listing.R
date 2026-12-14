@@ -64,7 +64,7 @@
         seen <- c(seen, id)
         a <- ad[[match(id, ad_ids)]]
         coded <- coded || !is.null(a[["code"]])
-        chk_pop(sprintf("analysis.analysis_data %s population", id), .ai_scalar_text(a[["population"]]))
+        chk_pop(sprintf("data %s population", id), .ai_scalar_text(a[["population"]]))
         has_pop <- has_pop || !is.null(a[["population"]]) || !is.null(a[["subjects_in"]])
         kept <- kept || says_par(a[["where"]]) || says_par(a[["code"]])
         have <- c(have, .ai_derived_names(a[["derive"]]), unlist(a[["add"]]))
@@ -78,7 +78,7 @@
     add("data dataset", "is missing: the dataset the listing's records are read from")
   }
   if (!is.null(known_ds) && nzchar(ds) && !ds %in% known_ds) {
-    add(if (is.null(data_id)) "data dataset" else "analysis.analysis_data from",
+    add(if (is.null(data_id)) "data dataset" else "data from",
         sprintf("%s is not among the datasets given (%s)", ds, paste(known_ds, collapse = ", ")))
     ds <- ""
   }
