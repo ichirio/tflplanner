@@ -634,7 +634,10 @@
     own <- .pgs_unflat_page(page, TRUE) %||% list()
     e <- p$style_edits %||% list()
     nm <- sub("^[^/]*/", "", id)
-    if (identical(own, ch$pages[[nm]] %||% list())) e[[id]] <- NULL else e[id] <- list(own)
+    # (the file's page in the same form: its lines keyed by number, '1':,
+    # '2': ..., as a list, #1080)
+    file <- .pgs_unflat_page(.pgs_flat_page(ch$pages[[nm]] %||% list(), TRUE), TRUE)
+    if (identical(own, file)) e[[id]] <- NULL else e[id] <- list(own)
     p$style_edits <- if (length(e)) e
   }
   if (!identical(new_tk %||% list(), old_tk %||% list())) {
