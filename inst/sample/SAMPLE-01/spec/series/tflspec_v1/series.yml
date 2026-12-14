@@ -4,9 +4,6 @@
 # a value there.  descriptions: says what each value means (one line of
 # English a key, for a screen that shows them).
 name: tflspec_v1
-# package: the R package the series' own functions (R/, beside this file)
-# would make; a company renames it in its copy (tflspec#1096)
-package: tflspecv1
 label: tflspec templates
 released: 2026-11-17
 needs: tflspec (>= 0.x)
