@@ -174,6 +174,68 @@ test_that("a company's methods sheet written before min_n still reads, min_n mis
   if (has) expect_true(all(is.na(m$min_n)))
 })
 
+# Each sheet's columns in its first version (spec 7-2-2-2): a workbook of
+# that version must read, so a column a sheet gains later is optional
+# (.std_optional).  Write a new sheet's here; never add to a sheet's list.
+# The study-row sheets (default_*) need none of their columns.
+first_columns <- list(
+  about = c("key", "value"),
+  settings = c("key", "value", "note"),
+  choices = c("sheet", "column", "value"),
+  cell_presets = c("preset", "variable", "row", "template", "digits"),
+  header_presets = c("preset", "line", "cols", "span", "text"),
+  statistics = c("key", "row", "template", "digits", "note"),  # digits: dropped 10-07
+  categorical_formats = c("key", "label", "template", "note"),
+  ard_methods = c("method", "call", "kind", "defaults", "statistics", "note"),
+  ard_statistics = c("statistic", "kind", "group", "label", "fmt", "fun", "note"),
+  figure_settings = c("type", "key", "value", "note"),
+  figure_colors = c("palette", "value", "colour", "note"),
+  figure_markers = c("marker", "shape", "fill", "colour", "size", "note"),
+  code_templates = c("name", "code", "note"),
+  setup_code = c("code", "note"),
+  listing_types = c("type", "label", "note"),
+  toc_map = c("item", "columns"),
+  toc_rules = c("rule_set", "label", "sheet_names", "topline_sheet_names",
+                "header_rows", "phase_values", "phase_blank", "number_suffix",
+                "title_suffix", "title_line", "topline_values", "topline_batch",
+                "shell_phase_suffix", "id_rule", "id_pattern", "type_from", "note"),
+  ard_fn_keywords = c("fn", "lang", "keyword", "rank", "note_ja", "note_en"),
+  populations = c("population_id", "dataset", "where", "derive", "note"),
+  datasets = c("dataset", "level", "path", "derive", "note"),
+  codelists = c("set", "variable", "value", "label", "order", "note"))
+
+test_that("no sheet requires a column it gained after its first version", {
+  home_for_test()
+  b <- .builtin_standards()
+  for (s in names(b)) {
+    req <- .std_required(s, names(b[[s]]))
+    if (startsWith(s, "default_")) {
+      expect_length(req, 0L)
+      next
+    }
+    expect_true(s %in% names(first_columns), label = paste("first columns of", s))
+    expect_identical(setdiff(req, first_columns[[s]]), character(), label = s)
+  }
+})
+
+test_that("a workbook with only each sheet's first columns reads, the later ones blank", {
+  home_for_test()
+  f <- file.path(withr_tempdir(), "first.xlsx")
+  b <- .builtin_standards()
+  old <- lapply(stats::setNames(names(b), names(b)), function(s) {
+    keep <- if (startsWith(s, "default_")) "note" else first_columns[[s]]
+    b[[s]][intersect(keep, names(b[[s]]))]
+  })
+  writexl::write_xlsx(old, f)
+  got <- read_standards(f)
+  expect_identical(names(got), names(b))
+  for (s in names(b)) {
+    expect_identical(names(got[[s]]), names(b[[s]]), label = s)
+    later <- setdiff(names(b[[s]]), names(old[[s]]))
+    expect_true(all(is.na(unlist(got[[s]][later]))), label = s)
+  }
+})
+
 test_that("a company's report rows written before the report sheet's template column still read", {
   home_for_test()
   f <- file.path(withr_tempdir(), "old-report.xlsx")
