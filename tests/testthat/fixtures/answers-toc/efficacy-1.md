@@ -11,9 +11,8 @@ outputs:
     data:
       - {id: adrs_bor, from: ADRS, population: ITT, where: !r PARAMCD == "BOR", derive: !r 'RESP = AVALC %in% c("CR", "PR")'}
     analysis:
-      analyses:
-        - {id: BOR, method: categorical, data: adrs_bor, by: [TRT01P], variables: [AVALC]}
-        - {id: ORR, method: proportion_ci, data: adrs_bor, by: [TRT01P], variables: [RESP], args: !r method = "clopper-pearson"}
+      - {id: BOR, method: categorical, data: adrs_bor, by: [TRT01P], variables: [AVALC]}
+      - {id: ORR, method: proportion_ci, data: adrs_bor, by: [TRT01P], variables: [RESP], args: !r method = "clopper-pearson"}
     codelists:
       AVALC:
         - {value: CR, label: Complete response (CR)}

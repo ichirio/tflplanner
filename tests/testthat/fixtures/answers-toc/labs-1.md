@@ -11,8 +11,7 @@ outputs:
     data:
       - {id: adlb_c2, from: ADLB, population: SAF, where: !r 'AVISIT == "CYCLE 2 DAY 1" & PARAMCD %in% c("ALT", "AST")'}
     analysis:
-      analyses:
-        - {id: SHIFT, method: categorical, data: adlb_c2, by: [TRT01A, PARAMCD, BNRIND], variables: [ANRIND]}
+      - {id: SHIFT, method: categorical, data: adlb_c2, by: [TRT01A, PARAMCD, BNRIND], variables: [ANRIND]}
     content:
       - table_plan: {cols: [TRT01A, .label], rows: {group: PARAMCD}, label: BNRIND}
       - plan_cells: {categorical: "{n}"}
