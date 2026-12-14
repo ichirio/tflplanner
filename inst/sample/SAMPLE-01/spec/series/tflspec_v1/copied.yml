@@ -58,8 +58,8 @@ series.yml:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-13 00:47:36
-  md5: fc788977ec69fa34091473051a1f6e77
+  at: 2026-12-14 19:42:48
+  md5: 78b8ab62cbc2216be373f8fa806f7b1c
 setup_code.yml:
   from:
     source: package
@@ -85,8 +85,8 @@ templates/km_1.yml:
     source: package
     version: 0.0.24.9238
     template: km_1
-  at: 2026-12-08 12:00:00
-  md5: 7cb7b1dd54ad04fec11f9291e3622654
+  at: 2026-12-14 19:42:53
+  md5: 14ccaf33fd2417a7ab2c17b05a44afc8
 templates/km_simple.yml:
   from:
     source: package

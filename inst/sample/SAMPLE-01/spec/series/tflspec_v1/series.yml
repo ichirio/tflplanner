@@ -28,6 +28,7 @@ values:
   censor: CNSR
   time_unit: months
   risktable_labels: {n.risk: Number at Risk}
+  summary_labels: {n: N, events: Events, median: Median, hr: HR, pvalue: p-value}
 descriptions:
   population_safety: "The analysis set of the safety reports."
   population_efficacy: "The analysis set of the efficacy reports."
@@ -45,6 +46,7 @@ descriptions:
   censor: "The censoring column (0 is the event, any other value a censoring)."
   time_unit: "The unit the analysis and the axis use; AVAL is converted from its unit, AVALU, to it."
   risktable_labels: "The heading of each row of the number at risk table of a KM figure, by its statistic."
+  summary_labels: "The heading of each statistic of the summary table inside a KM figure's panel, by its name. The default headings of median_ci and hr_ci are made from conf_level (e.g. Median (90% CI)); a heading given wins."
 # codelists: the series' code lists, by variable name, in spec/defaults.yml's
 # form (each row a code and its print label).  A study reads them under its
 # own: a name its defaults.yml has is the study's list, whole; the others
