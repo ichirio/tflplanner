@@ -765,8 +765,9 @@ tfl_ai_unpack(a, "study")                           # spec/outputs/<id>.yml, spe
   from run to run.  It reads the request and the
   files it names only (`agent_reads = c("workbook", "adam")` and `docs =`
   allow more; a document inside the study folder -- its `docs/` -- is read
-  where it is, one outside is copied into `ai/docs/`; a `.docx`, `.pdf` or
-  workbook is written as Markdown in `ai/docs/`, `tfl_ai_doc_text()`, and
+  where it is, one outside is copied into `ai/docs/`; a `.docx`, `.pptx`,
+  `.pdf`, workbook, `.csv` / `.tsv`, `.rtf` or `.html` is written as
+  Markdown in `ai/docs/`, `tfl_ai_doc_text()`, and
   the agent reads the text), runs nothing, installs nothing.  `define =` (a `define.xml`)
   or `adam_spec =` (a Pinnacle 21 ADaM spec workbook) puts the study's
   code lists (in order, with decodes), digits and display formats --
