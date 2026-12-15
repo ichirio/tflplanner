@@ -1,5 +1,7 @@
 # STAT know-how: the index
 
+These entries are provisional: they will be reviewed after they are tried on several studies.
+
 General know-how of a statistical programmer, for drafting a report's
 SPEC.  Read this index, then every entry of your report's kind and every
 `any` entry, before you draft the SPEC.  An entry never overrides the
@@ -14,6 +16,4 @@ and its file, in this folder.
 |---|---|---|
 | any | The analysis set and the column headers' N (BIGN) from ADSL | `population-bign.md` |
 | table | A shift table's percentages: the denominator | `shift-denominator.md` |
-| table | AE counts: subjects or events | `ae-subjects-events.md` |
 | table | A summary by visit: analysis windows and unscheduled visits | `by-visit-windows.md` |
-| figure | Kaplan-Meier: the censoring convention | `km-censoring.md` |
