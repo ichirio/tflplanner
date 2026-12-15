@@ -42,22 +42,17 @@ tfl_ai_doc_text <- function(path, file = NULL) {
     tflspec::.ard_stop(sprintf("%s: no file '%s'.", fn, path))
   }
   ext <- tolower(tools::file_ext(path))
-  text <- switch(ext,
-    docx = .ai_doc_docx(path, fn),
-    pptx = .ai_doc_pptx(path, fn),
-    pdf = .ai_doc_pdf(path, fn),
-    xlsx = , xlsm = , xls = .ai_doc_xlsx(path, fn),
-    csv = .ai_doc_csv(path, ","),
-    tsv = .ai_doc_csv(path, "\t"),
-    rtf = .ai_doc_rtf(path),
-    html = , htm = .ai_doc_html(path),
-    md = , markdown = , txt = , xml = , json = , yaml = , yml = .ai_doc_lines(path),
-    doc = , ppt = tflspec::.ard_stop(sprintf(paste0(
-      "%s: '%s' is an old binary Office file, which this does not read: save it as .%sx ",
-      "and give that."), fn, basename(path), ext)),
+  if (ext %in% c("doc", "ppt")) {
     tflspec::.ard_stop(sprintf(paste0(
-      "%s: '%s' is not a document this reads (.docx, .pptx, .pdf, .xlsx, .xlsm, .xls, .csv, ",
-      ".tsv, .rtf, .html, .htm, .md, .txt, .xml, .json, .yaml, .yml)."), fn, basename(path))))
+      "%s: '%s' is an old binary Office file, which this does not read: save it as .%sx ",
+      "and give that."), fn, basename(path), ext))
+  }
+  formats <- .ai_doc_formats()
+  if (!ext %in% names(formats)) {
+    tflspec::.ard_stop(sprintf("%s: '%s' is not a document this reads (%s).", fn, basename(path),
+                               .ai_doc_format_list()))
+  }
+  text <- formats[[ext]]$read(path, fn)
   if (!is.null(file)) {
     tflspec::.ai_write_text(text, file)
     return(invisible(text))
@@ -65,9 +60,34 @@ tfl_ai_doc_text <- function(path, file = NULL) {
   text
 }
 
-# the documents tfl_ai_doc_text() turns into text (a .md / .txt, .xml,
-# .json or .yaml is text already)
-.ai_doc_exts <- c("docx", "pptx", "pdf", "xlsx", "xlsm", "xls", "csv", "tsv", "rtf", "html", "htm")
+# The formats tfl_ai_doc_text() reads, the one list of them: each its
+# reader and whether tfl_ai_prepare() writes a Markdown copy of it in
+# ai/docs/ (`copy`; a .md / .txt, .xml, .json or .yaml is text already).
+# The stop for another format and the AI tab's help name these.
+.ai_doc_formats <- function() {
+  as_is <- list(read = function(path, fn) .ai_doc_lines(path), copy = FALSE)
+  conv <- function(f) list(read = f, copy = TRUE)
+  list(
+    docx = conv(.ai_doc_docx),
+    pptx = conv(.ai_doc_pptx),
+    pdf = conv(.ai_doc_pdf),
+    xlsx = conv(.ai_doc_xlsx), xlsm = conv(.ai_doc_xlsx), xls = conv(.ai_doc_xlsx),
+    csv = conv(function(path, fn) .ai_doc_csv(path, ",")),
+    tsv = conv(function(path, fn) .ai_doc_csv(path, "\t")),
+    rtf = conv(function(path, fn) .ai_doc_rtf(path)),
+    html = conv(function(path, fn) .ai_doc_html(path)), htm = conv(function(path, fn) .ai_doc_html(path)),
+    md = as_is, markdown = as_is, txt = as_is, xml = as_is, json = as_is, yaml = as_is, yml = as_is)
+}
+
+# the formats as ".docx, .pptx, ...": all, or only those with a Markdown copy
+.ai_doc_format_list <- function(copy = NULL) {
+  f <- .ai_doc_formats()
+  if (!is.null(copy)) f <- Filter(function(x) identical(x$copy, copy), f)
+  paste0(".", names(f), collapse = ", ")
+}
+
+# the formats tfl_ai_prepare() writes a Markdown copy of
+.ai_doc_exts <- function() names(Filter(function(x) x$copy, .ai_doc_formats()))
 
 # a text file as it is
 .ai_doc_lines <- function(path) {
@@ -351,7 +371,7 @@ tfl_ai_doc_text <- function(path, file = NULL) {
   from <- rep(NA_character_, length(docs))
   files <- character()
   for (i in seq_along(docs)) {
-    text_kind <- tolower(tools::file_ext(docs[i])) %in% .ai_doc_exts
+    text_kind <- tolower(tools::file_ext(docs[i])) %in% .ai_doc_exts()
     to <- file.path(rd_, basename(docs[i]))
     .file_copy_safe(docs[i], to)
     refs[i] <- file.path("ai", "docs", basename(docs[i]))
