@@ -138,7 +138,7 @@ test_that("km_1's x_breaks: a number a line", {
   expect_null(.tpl_field_arg("", "lines", x))
   expect_s3_class(.tpl_field_arg("(none)", "lines", x), "tfl_unset")
   # the dialog: untouched writes no x_breaks; typed, the numbers
-  req <- list(by = "TRT01P", param = "OS")
+  req <- list(by = "TRT01P", param = "OS", population = "FAS")
   expect_null(fa_dialog(k, req)$x_breaks)
   expect_identical(fa_dialog(k, c(req, list(x_breaks = "0\n30")))$x_breaks, c(0, 30))
 })

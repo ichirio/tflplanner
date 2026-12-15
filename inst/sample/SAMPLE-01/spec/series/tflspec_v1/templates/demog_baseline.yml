@@ -14,6 +14,14 @@ name: demog_baseline
 label: Demographics
 extends: tflspec_summary
 params:
+  population:
+    default: !series population_safety
+    required: false
+    tier: usual
+    description: The analysis set adsl_sub keeps (data.yml's populations); the safety set by default.
+    help:
+      en: "The analysis set adsl_sub keeps (data.yml's populations); the safety set by default."
+      ja: "adsl_sub に残す解析対象集団（data.yml の populations）。デフォルトは安全性解析対象集団です。"
   by:
     default: [TRT01A]
     required: false

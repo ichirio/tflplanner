@@ -6,11 +6,13 @@ kind: figure
 label: "Kaplan-Meier Plot of Progression-Free Survival"
 template:
   name: tflspec_v1/km_simple
+  population: FAS
+  param: PFS
   by: TRT01A
   time_unit: months
 data:
   source: code
-  population: SAF
+  population: FAS
   steps:
     - {step: read, dataset: ADTTE}
     - {step: param, value: PFS}

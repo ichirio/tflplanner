@@ -15,10 +15,10 @@ params:
     type: string
     input: pick
     choices: populations
-    default: !series population_safety
+    required: true
     step: data
-    tier: usual
-    description: The analysis set adsl_sub keeps (data.yml's populations).
+    tier: required
+    description: The analysis set adsl_sub keeps (data.yml's populations); no default, give the one the table or figure is of.
   where:
     type: r
     input: condition
