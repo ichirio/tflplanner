@@ -50,5 +50,23 @@ By participating in this project you agree to abide by its
   ```
   The maintainers bump the version when they tag or release.
 
+## Sorting what tuning the AI finds
+
+When a study's tuning of the AI kit finds a mistake, sort the finding
+before writing it anywhere:
+
+- **A package bug** goes to the code: an issue and a fix with its test.
+- **A general point** -- what any statistical programmer would decide for
+  that kind of report -- goes to the STAT know-how, `inst/ai/knowledge/`:
+  one short entry a topic (situation, decision, what to ask the
+  statistician, an example), its line in `index.md`, fictional examples
+  only (DMY-001, SAMPLE-01), no company information.
+- **A company's practice** goes to that company's reference pack
+  (`tfl_ai_reference_build()`), not to this package.
+- **A point of one study only** is not kept.
+
+A new know-how entry, or a change to what one decides, needs the
+maintainer's OK in its pull request.
+
 tflplanner builds on [rtfreporter](https://github.com/ichirio/rtfreporter);
 a change the table layout needs belongs there.

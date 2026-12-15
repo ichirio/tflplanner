@@ -4,9 +4,10 @@
 #
 #  A chat model cannot read the user's disk: the user attaches files, and
 #  many chats take ten at most and no folders.  So the kit is one flat
-#  folder of seven files -- the request, the manual, the TOC / shell guide,
-#  the spec's schema, a blank study in the answer's form, and a made-up study
-#  end to end (its TOC and shells, the spec files written from them).  The
+#  folder of eight files -- the request, the manual, the TOC / shell guide,
+#  the spec's schema, a blank study in the answer's form, a made-up study
+#  end to end (its TOC and shells, the spec files written from them), and
+#  the STAT know-how (inst/ai/knowledge/ in one file, 6-8-1-1).  The
 #  answer is one Markdown text holding every file of the study's YAML spec
 #  (R/ai_answer.R: tfl_ai_unpack() writes it into a study folder).
 #  Everything is written when asked: the schema is the installed one, and
@@ -20,7 +21,8 @@
   blank    = "04_blank_spec.md",
   toc      = "05_example_toc_shell.xlsx",
   example  = "06_example_spec.md",
-  metadata = "07_adam_metadata.csv")
+  metadata = "07_adam_metadata.csv",
+  knowhow  = "08_stat_knowhow.md")
 
 # ---- the blank specs (what the workbook review reads) -------------------
 
@@ -624,6 +626,10 @@
     "> what every function's arguments take.  Look at the example:",
     sprintf("> %s is a TOC and shells, %s the files written from them.",
             f("toc"), f("example")),
+    sprintf("> Before you draft a report's SPEC, read %s: its index", f("knowhow")),
+    "> (knowledge/index.md) first, then the entries for the report's kind",
+    "> (table, listing, figure) and the `any` ones.  The documents I attach",
+    "> come first; an entry's *what to ask the statistician* is a question for me.",
     ">",
     "> Then write the same files for the TOC and shells I attached, as ONE",
     sprintf("> answer in the form of %s and %s: each file a heading", f("blank"), f("example")),
@@ -674,6 +680,7 @@
     "| `05_example_toc_shell.xlsx` | a made-up TOC (sheet `TOC`) and four shells |",
     "| `06_example_spec.md` | the files written from them, in the answer's form, with `_assumptions.yml` |",
     if (meta) "| `07_adam_metadata.csv` | the study's ADaM metadata: datasets, variables, labels, kinds, levels |",
+    "| `08_stat_knowhow.md` | the STAT know-how: its index (knowledge/index.md), then one entry a topic, by the report's kind |",
     "",
     "## Back in R",
     "",
@@ -692,6 +699,18 @@
     "answer each item and paste it back).  Then the study is read with",
     "`tfl_read_study_spec()` and `tfl_read_outputs()`, and its programs are",
     "written from it.")
+}
+
+# ---- 08_stat_knowhow.md ------------------------------------------------------------
+
+# The STAT know-how (inst/ai/knowledge/, 6-8-1) as one file of the flat kit:
+# the index, then each entry under a heading with its file's path
+.ai_knowhow_md <- function() {
+  fs <- .ai_knowledge_files()
+  unlist(lapply(fs, function(f) {
+    c(sprintf("<!-- knowledge/%s -->", basename(f)), "",
+      readLines(f, warn = FALSE, encoding = "UTF-8"), "")
+  }))
 }
 
 # ---- the kit -----------------------------------------------------------------------
@@ -717,7 +736,9 @@
   tflspec::.ai_write_text(.ai_blank_spec_md(), f("blank"))
   .ai_write_example_toc(f("toc"))
   tflspec::.ai_write_text(.ai_example_spec_md(), f("example"))
-  out <- c(f("start"), f("manual"), f("guide"), f("schema"), f("blank"), f("toc"), f("example"))
+  tflspec::.ai_write_text(.ai_knowhow_md(), f("knowhow"))
+  out <- c(f("start"), f("manual"), f("guide"), f("schema"), f("blank"), f("toc"), f("example"),
+           f("knowhow"))
   if (!is.null(meta)) {
     tflspec::.csv_write(meta, f("metadata"), na = "")
     out <- c(out, f("metadata"))
