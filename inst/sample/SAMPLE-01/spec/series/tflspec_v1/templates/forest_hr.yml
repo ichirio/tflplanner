@@ -4,6 +4,14 @@ label: Forest plot, hazard ratio by subgroup
 extends: [standard_letter, standard_figure_style]
 figure: forest_hr
 params:
+  param:
+    type: string
+    input: pick
+    choices: levels(PARAMCD)
+    required: true
+    step: data
+    tier: required
+    description: The parameter (PARAMCD) whose time to event is compared; no default, give the endpoint (OS, PFS ...). A where on the report's own adtte_sub row replaces it.
   population:
     type: string
     input: pick
@@ -159,9 +167,8 @@ params:
     description: The number of characters after which an axis title wraps onto a new line
       (the study's figure style, else 50); `!unset` for no wrap.
 derive:
-  # adtte_sub's records: the parameter (the row's own, OS), and the where
-  # param after it (canon 12-07)
-  rec_where: {if: "{where}", then: 'PARAMCD == "OS" & ({where})', else: 'PARAMCD == "OS"'}
+  # adtte_sub's records: the parameter (`param`), and the where param after it
+  rec_where: {if: "{where}", then: 'PARAMCD == "{param}" & ({where})', else: 'PARAMCD == "{param}"'}
 data:
   - id: adsl_sub
     from: ADSL

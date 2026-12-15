@@ -128,7 +128,8 @@
 #'   unclear (a SAP, a data guide): their paths.  A study's documents live
 #'   in the study folder (its `docs/`): one inside the folder is read where
 #'   it is, never copied -- a `.md` / `.txt` at its own path; a `.docx`,
-#'   `.pdf` or workbook, which an agent in the editor cannot read, as its
+#'   `.pptx`, `.pdf`, workbook, `.csv` / `.tsv`, `.rtf` or `.html`, which
+#'   an agent in the editor cannot read well, as its
 #'   text written to `ai/docs/<name>.md` ([tfl_ai_doc_text()]: the headings
 #'   and tables kept).  One outside the study folder is copied into
 #'   `ai/docs/` (the agent works in the study folder), the text beside it

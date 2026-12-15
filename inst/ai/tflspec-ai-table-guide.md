@@ -492,7 +492,7 @@ The hints never override the shell, the SAP or the standard.
 
 By default (`templates = TRUE`) each request asks the agent to draft a
 report with a template where one fits (`template: {name, args}`, only the
-arguments that differ from the default, and the report's own content items
+required arguments always, the others only when they differ from the default, and the report's own content items
 for what the template does not do), else as a report SPEC. `ai/templates.md`
 lists the templates registered when the requests were written -- tflspec's
 and the company's -- with their arguments, and each request names the ones

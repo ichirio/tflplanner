@@ -271,7 +271,8 @@ stop is *Running the requests*, below: one, or a batch.  For each request:
      template's `population` argument), and `analysis` (the list of the
      analyses: method, `data`, by, variables, the denominator);
    - the content: a template with its arguments when one fits
-     (`template: {name: ..., <argument>: <value>}`, only the arguments that differ
+     (`template: {name: ..., <argument>: <value>}`: the required arguments --
+     `population`, `param` -- always, the others only when they differ
      from the default; see *Templates first*), else the items that make
      the rows -- `table_plan` (cols, rows, label) and `plan_cells`;
    - the **digits** when the shell shows them (`xx.x`, `xx.xx`): in the

@@ -111,8 +111,18 @@
                      if (is.null(args$data) && !is.null(dataset)) c(args, list(data = dataset)) else args)
     } else character()
     w <- switch(type,
-      population = shiny::selectInput(input_id, lab, pop_choices(),
-                                      selected = as.character(shown %||% ""), width = "100%"),
+      population = {
+        # (a required set with no value: the report's purpose proposes one,
+        # grey, never filled in; when the purpose is not clear, a note)
+        ps <- if (isTRUE(prm$required) && !is.null(tpl) && .tpl_blank(shown)) {
+          .tpl_suggest_population(rv$p, tpl, shiny::isolate(input$modal_desc))
+        } else character()
+        if (length(ps)) .tpl_suggest_select(input_id, lab, pop_choices(), ps, FALSE, list(), t) else
+          shiny::tagList(
+            shiny::selectInput(input_id, lab, pop_choices(),
+                               selected = as.character(shown %||% ""), width = "100%"),
+            if (!is.null(attr(ps, "note"))) shiny::div(class = "form-text text-muted", t(attr(ps, "note"))))
+      },
       data = shiny::selectInput(
         input_id, lab,
         c(if (is.null(shown)) stats::setNames("", ph("(default)")),
@@ -167,8 +177,17 @@
         ch <- tryCatch(.choice_values(prm$sources, ctx, tflplanner_language(), values = prm$choices),
                        error = function(e) character())
         cur <- as.character(shown %||% character())
+        # (a required `param` with no value: the data's PARAMCD values are the
+        # proposals; the only one is used)
+        pv <- if (!several && identical(prm$name, "param") && isTRUE(prm$required) && !length(cur)) {
+          u <- unique(as.character(unlist(ch)))
+          u <- u[!is.na(u) & nzchar(u)]
+          if (length(u)) u else .tpl_suggest_param(data)
+        } else character()
+        if (length(pv) == 1L) cur <- pv
         miss <- setdiff(cur, unlist(ch))
         if (length(miss)) ch <- if (is.list(ch)) c(as.list(stats::setNames(miss, miss)), ch) else c(miss, ch)
+        if (length(pv) > 1L) .tpl_suggest_select(input_id, lab, c("", pv), pv, FALSE, list(), t) else
         shiny::selectizeInput(
           input_id, lab,
           if (several) ch else c(stats::setNames("", ph(if (is.null(prm$default)) "(not chosen)" else "(default)")),

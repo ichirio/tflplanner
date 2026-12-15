@@ -2,8 +2,7 @@
 # KM curves as a figure of template cards (canon: KM is a template of
 # cards; plan 17.1).  Its data are two data rows (spec 2-7): adsl_sub, the
 # analysis set's subjects (`population`, and `subject_where` besides), and
-# adtte_sub, the records of the parameter (`param`, default OS: an ADaM
-# value keeps its default, canon 11-09; and `where` besides) of those
+# adtte_sub, the records of the parameter (`param`, required; and `where` besides) of those
 # subjects, with the group variable added and the time converted to the
 # unit (tte_time()).  A report's data row of the same id adds to its row.
 # The content is ggsurvfit's cards, one `+` chain, no figure content
@@ -32,11 +31,10 @@ params:
     type: string
     input: pick
     choices: levels(PARAMCD)
-    default: OS
-    unset: stop
+    required: true
     step: data
-    tier: usual
-    description: The parameter (PARAMCD) whose time to event is drawn.
+    tier: required
+    description: The parameter (PARAMCD) whose time to event is drawn; no default, give the endpoint (OS, PFS ...). A where on the report's own adtte_sub row replaces it.
   by:
     type: column
     input: pick
@@ -49,10 +47,10 @@ params:
     type: string
     input: pick
     choices: populations
-    default: !series population_efficacy
+    required: true
     step: data
-    tier: usual
-    description: The analysis set whose subjects' records the figure draws (data.yml's populations).
+    tier: required
+    description: The analysis set whose subjects' records the figure draws (data.yml's populations); no default, give the one the figure is of.
   time_unit:
     type: enum[days|weeks|months|years]
     input: pick

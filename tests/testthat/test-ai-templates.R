@@ -607,3 +607,14 @@ test_that("a template is offered to the agent only when its `ai` flag is TRUE", 
   suppressMessages(reg(TRUE))
   expect_identical(shown(), c(TRUE, TRUE, TRUE))
 })
+
+test_that("the template prompts: required arguments always, the others only when they differ from the default (canon 12-11)", {
+  for (f in c("templates-table", "templates-figure")) {
+    txt <- .ai_prompt_file(f)
+    expect_match(txt, "Always give the required arguments", fixed = TRUE, info = f)
+    expect_match(txt, "only when it differs from the default", fixed = TRUE, info = f)
+    expect_false(grepl("asks to differ from the default", txt, fixed = TRUE), info = f)
+  }
+  # the figure example gives the efficacy set of its required `population`
+  expect_match(.ai_prompt_file("templates-figure"), "name: tflspec_v1/km_simple\n  population: FAS", fixed = TRUE)
+})

@@ -71,29 +71,29 @@ templates/demog_baseline.yml:
     source: package
     version: 0.0.24.9238
     template: demog_baseline
-  at: 2026-12-13 00:47:36
-  md5: 83421ac5d9df8d2cb6c0cd7d7d4f7618
+  at: 2026-12-15 11:00:00
+  md5: d3ec35415f5ce686661f81da44fbd502
 templates/forest_hr.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: forest_hr
-  at: 2026-12-13 00:47:36
-  md5: 09706306179e6b2fdba66eaf05bd40cb
+  at: 2026-12-15 11:00:00
+  md5: 10aeda181bc0b70720ddb8ca39e1dbe7
 templates/km_1.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: km_1
-  at: 2026-12-14 19:42:53
-  md5: 14ccaf33fd2417a7ab2c17b05a44afc8
+  at: 2026-12-15 11:00:00
+  md5: 8453d70b4b46909671ef9f0ced82ba98
 templates/km_simple.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: km_simple
-  at: 2026-12-13 00:47:36
-  md5: 9c167d7892c0e6f79bf9384cc7ac7a0a
+  at: 2026-12-15 11:00:00
+  md5: c461267a354fc3dd4c04f3c302e0ca29
 templates/sample_dm_fn.yml:
   from:
     source: package
@@ -106,8 +106,8 @@ templates/sample_dm_rows.yml:
     source: package
     version: 0.0.24.9238
     template: sample_dm_rows
-  at: 2026-12-14 10:30:00
-  md5: e68f81b0897b5994958829103756ddec
+  at: 2026-12-15 11:00:00
+  md5: 1d02b830dee9a4e4a68709f72b6a7e79
 templates/sample_km_fn.yml:
   from:
     source: package
@@ -218,8 +218,8 @@ templates/tflspec_summary.yml:
     source: package
     version: 0.0.24.9238
     template: tflspec_summary
-  at: 2026-12-14 10:30:00
-  md5: cd804d7da8a6866a1d4efe6eb04b2cf8
+  at: 2026-12-15 11:00:00
+  md5: c092ea63c04ce375bcfcee9596ab8e46
 templates/tflspec_trend.yml:
   from:
     source: package
