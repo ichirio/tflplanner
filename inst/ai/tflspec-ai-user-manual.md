@@ -261,7 +261,7 @@ plan <- tfl_content_run(o, tfl_ard_for(ard, "T-1"))
 generate_rtfreport(tfl_report(o, content = plan, study = st), "T-1.rtf")
 ```
 
-**study.yml** — `spec_version: 2` (the SPEC's form: a study.yml with
+**study.yml** — `spec_version: 3` (the SPEC's form: a study.yml with
 none, or an older one, stops and lists the old forms to change);
 `study_id`, `title`; `settings:` the table and report
 study keys (`output_path`: the RTF files' folder; `program_dir`; `program` and
@@ -1162,11 +1162,12 @@ On the API route, read the `!r` lines listed (`R CODE`) in each round's log, `ai
 `tfl_fig_forest` `tfl_fig_mean` `tfl_fig_box` `tfl_fig_bar`
 `tfl_fig_scatter` `tfl_fig_individual` `tfl_fig_pk` `tfl_fig_ae_dot`
 `tfl_fig_butterfly` `tfl_fig_edish` `tfl_fig_sankey` `tfl_fig_sunburst`
+`tfl_km_summary`
 
 **Sankey / sunburst:** `tfl_plot_sankey` `tfl_plot_sankey_batch`
 `tfl_sankey_data` `tfl_plot_sunburst` `tfl_sunburst_data`
 
-**Data:** `tfl_read_adam` `tfl_example_adam`
+**Data:** `tfl_read_adam` `tfl_example_adam` `tfl_check_groups`
 
 **Review:** `tfl_review_spec` `tfl_review_rules` `tfl_review_templates`
 `tfl_data_facts` `tfl_ard_facts`

@@ -44,7 +44,7 @@ stc_source <- function(root) {
 stc_study <- function(root) {
   st <- file.path(root, "STUDY-X")
   dir.create(file.path(st, "spec", "outputs", "sub"), recursive = TRUE)
-  writeLines(c("spec_version: 2", "study_id: STUDY-X"), file.path(st, "study.yml"))
+  writeLines(c("spec_version: 3", "study_id: STUDY-X"), file.path(st, "study.yml"))
   writeLines(c("id: T-1", "kind: table", "template:", "  name: acme_v1/demog"),
              file.path(st, "spec", "outputs", "T-1.yml"))
   writeLines(c("outputs:", "  - id: L-1", "    kind: listing", "    template: {name: acme_v1/listing}",
@@ -318,7 +318,7 @@ test_that("a study reads its own copy only; a template not copied stops with the
   on.exit(unlink(root, recursive = TRUE), add = TRUE)
   st <- file.path(root, "STUDY-R")
   dir.create(st)
-  writeLines(c("spec_version: 2", "study_id: STUDY-R"), file.path(st, "study.yml"))
+  writeLines(c("spec_version: 3", "study_id: STUDY-R"), file.path(st, "study.yml"))
   rep <- yaml::yaml.load(paste(c(
     "id: T-1", "kind: table",
     "template:", "  name: tflspec_v1/tflspec_summary", "  population: SAF", "  by: TRT01A",
@@ -372,7 +372,7 @@ ssc_root <- function() {
 ssc_study <- function(root, id = "STUDY-W") {
   st <- file.path(root, id)
   dir.create(file.path(st, "spec", "outputs"), recursive = TRUE)
-  writeLines(c("spec_version: 2", paste0("study_id: ", id)), file.path(st, "study.yml"))
+  writeLines(c("spec_version: 3", paste0("study_id: ", id)), file.path(st, "study.yml"))
   # (the study's rounding is spec/defaults.yml `force:`, not study.yml `settings:`)
   writeLines(c("force:", "  content:", "    - plan_digits:", "        rounding: sas"),
              file.path(st, "spec", "defaults.yml"))
@@ -527,7 +527,7 @@ test_that("a copy of a retired template whose source is gone: the stop says it w
   root <- withr::local_tempdir()
   st <- file.path(root, "STUDY-R")
   dir.create(st)
-  writeLines(c("spec_version: 2", "study_id: STUDY-R"), file.path(st, "study.yml"))
+  writeLines(c("spec_version: 3", "study_id: STUDY-R"), file.path(st, "study.yml"))
   suppressMessages(invisible(tfl_copy_templates(st, "tflspec_v1/tflspec_summary")))
   sd <- file.path(st, "spec", "series", "tflspec_v1")
   # (the copy made, in an earlier tflspec, from tflspec_v1/demog)
@@ -576,7 +576,7 @@ test_that("a template's several extends come with it: a flow list or a line each
   expect_null(.copy_extends_of(f))
   # (a layout copied: both its parents, and a report's several names each one)
   d <- withr::local_tempdir()
-  writeLines(c("spec_version: 2", "study_id: X-1"), file.path(d, "study.yml"))
+  writeLines(c("spec_version: 3", "study_id: X-1"), file.path(d, "study.yml"))
   suppressMessages(tfl_copy_templates(d, "tflspec_v1/tflspec_summary"))
   tpl <- file.path(d, "spec", "series", "tflspec_v1", "templates")
   expect_true(all(file.exists(file.path(tpl, c("tflspec_summary.yml", "standard_letter.yml",

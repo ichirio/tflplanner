@@ -1,9 +1,17 @@
+# tflspec_v1/templates/standard_figure_style.yml: the look of a figure, its
+# figure style only (no page, no extends; canon 12-07): `figure_style:`,
+# spec/defaults.yml's form (settings, colors, markers, a record a row) --
+# tflspec's own catalog (tfl_fig_style()).  The figure layouts (km_simple,
+# km_1, forest_hr ...) extend it beside a page style
+# (`extends: [standard_letter, standard_figure_style]`); their programs set
+# the tables that differ from tflspec's catalog for the content call.
 name: standard_figure_style
 label: Standard figure look
 figure_style:
   settings:
     - {key: "base_size", value: "10", note: "base font size (pt) of the theme"}
     - {key: "axis_title_size", value: "10", note: "axis titles (pt)"}
+    - {key: "axis_title_width", value: "50", note: "characters after which an axis title wraps onto a new line (a template's axis_title_width)"}
     - {key: "axis_text_size", value: "8", note: "axis tick labels (pt)"}
     - {key: "legend_text_size", value: "9", note: "legend text (pt)"}
     - {key: "legend_key_size", value: "0.7", note: "legend key size (lines)"}
@@ -37,6 +45,7 @@ figure_style:
     - {type: "km", key: "y_by", value: "0.2", note: "survival axis breaks"}
     - {type: "km", key: "risk_title", value: "Number of Patients at Risk", note: "number at risk panel"}
     - {type: "km", key: "risk_height", value: "0.167", note: "number at risk panel / curve height (1:6)"}
+    - {type: "km", key: "risk_text_size", value: "3.5", note: "number at risk text (ggsurvfit's default)"}
     - {type: "km", key: "width", value: "8.33", note: "2500 x 1438 px at 300 dpi"}
     - {type: "km", key: "height", value: "4.79", note: ""}
     - {type: "waterfall", key: "bar_width", value: "0.8", note: ""}

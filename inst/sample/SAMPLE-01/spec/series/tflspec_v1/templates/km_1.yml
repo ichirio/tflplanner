@@ -17,7 +17,12 @@
 # the number at risk, the linetypes, the colours, the legend's box) are
 # cards with a `when:` or whose argument is a derived value that is nothing
 # when the part is off: the card drops with it.  No R in `derive:` (spec
-# 6-8-6).
+# 6-8-6).  The summary table inside the panel (summary_stats, empty by
+# default: none, canon 12-11) is tfl_km_summary() on the ARD of its
+# analysis rows -- KM and EVENTS for the groups, COX only for a hazard
+# ratio, LOGRANK only for a p-value -- each placed only when asked for
+# (`when:` on a derived value, SR0104); a comparison asked of one group
+# stops before them (tfl_check_groups() on the records, SR0940).
 name: km_1
 label: KM curves
 extends: [standard_letter, standard_figure_style]
@@ -210,7 +215,40 @@ params:
     step: content
     tier: other
     description: The heading of each row of the number at risk table.
+  summary_stats:
+    type: list<enum[n|events|median|median_ci|hr|hr_ci|pvalue]>
+    input: pick
+    choices: fixed
+    default: []
+    step: content
+    tier: usual
+    description: "The statistics of the summary table inside the panel, in this order: per group (n, events, median, median_ci) a column each, the comparison (hr, hr_ci of each group against the first; pvalue, the log-rank test's) rows under the groups. None (empty) - no table, and no analysis for it."
+  summary_position:
+    type: enum[top_right|top_left|bottom_right|bottom_left]
+    input: pick
+    choices: fixed
+    default: bottom_left
+    step: content
+    tier: other
+    description: The corner of the panel the summary table takes.
+  summary_labels:
+    type: map<enum[n|events|median|median_ci|hr|hr_ci|pvalue],string>
+    input: table
+    default: !series summary_labels
+    step: content
+    tier: other
+    description: The heading of each statistic of the summary table. The default headings of median_ci and hr_ci are made from conf_level (e.g. Median (90% CI)); a heading given wins.
 derive:
+  # the summary (SR0162): its analysis rows each placed only when asked for
+  use_summary: {if: "{summary_stats}", then: true}
+  use_hr: {if: "{summary_stats}", has: hr, then: true}
+  use_hr_ci: {if: "{summary_stats}", has: hr_ci, then: true}
+  use_cox: {first: ["{use_hr}", "{use_hr_ci}"]}
+  use_logrank: {if: "{summary_stats}", has: pvalue, then: true}
+  use_compare: {first: ["{use_cox}", "{use_logrank}"]}
+  # adtte_sub's steps: the time in the unit, and, for a comparison, the
+  # check that there are two groups or more (SR0940)
+  rec_then: {if: "{use_compare}", then: 'tte_time("{time_unit}") |> tfl_check_groups("{by}", why = "The summary''s hr, hr_ci and pvalue compare the groups: take them out of summary_stats.")', else: 'tte_time("{time_unit}")'}
   x_label_days: {if: "{time_unit}", is: days, then: Time (Days)}
   x_label_weeks: {if: "{time_unit}", is: weeks, then: Time (Weeks)}
   x_label_months: {if: "{time_unit}", is: months, then: Time (Months)}
@@ -258,7 +296,41 @@ data:
     subjects_in: adsl_sub
     add: ["{by}"]
     where: !r "{rec_where}"
-    then: !r 'tte_time("{time_unit}")'
+    then: !r "{rec_then}"
+  # the comparisons' data: the levels with no subject dropped, so the first group
+  # with subjects is the Cox model's reference (the summary's HR rows read it so)
+  - id: adtte_cmp
+    from: adtte_sub
+    then: !r 'dplyr::mutate({by} = droplevels(as.factor({by})))'
+    when: "{use_compare}"
+analysis:
+  - id: KM
+    label: Median time to event of each group
+    method: km
+    data: adtte_sub
+    variables: ["{by}"]
+    args: !r 'y = "survival::Surv({time}, {censor} == 0)", probs = 0.5, method.args = list(conf.type = "{conf_type}", conf.int = {conf_level})'
+    when: "{use_summary}"
+  - id: EVENTS
+    label: Subjects and events of each group
+    method: dichotomous
+    data: adtte_sub
+    by: ["{by}"]
+    variables: ["{censor}"]
+    args: !r 'value = list({censor} = 0)'
+    when: "{use_summary}"
+  - id: COX
+    label: Hazard ratio of each group against the first
+    method: regression
+    data: adtte_cmp
+    args: !r 'formula = survival::Surv({time}, {censor} == 0) ~ {by}, method = "coxph", package = "survival", exponentiate = TRUE, conf.level = {conf_level}'
+    when: "{use_cox}"
+  - id: LOGRANK
+    label: Log-rank test of the groups
+    method: logrank
+    data: adtte_cmp
+    args: !r 'formula = survival::Surv({time}, {censor} == 0) ~ {by}'
+    when: "{use_logrank}"
 content:
   - ggsurvfit:
       x: !r 'survfit2(Surv({time}, {censor} == 0) ~ {by}, data = adtte_sub,
@@ -303,6 +375,9 @@ content:
   - theme: {legend.background: !r 'element_rect(colour = "black", fill = "white", linewidth = 0.3)'}
     id: legend_box
     when: {legend_position: inside}
+  - tfl_km_summary: {ard: !r ard, stats: "{summary_stats}", labels: "{summary_labels}", conf_level: "{conf_level}", position: "{summary_position}", size: !r 'tfl_num("risk_text_size", "km")'}
+    id: summary
+    when: "{use_summary}"
   - add_risktable: {risktable_stats: "{risktable_stats}", stats_label: "{risktable_labels}", times: "{x_breaks}", size: !r 'tfl_num("risk_text_size", "km")'}
     id: risktable
     when: "{risktable}"

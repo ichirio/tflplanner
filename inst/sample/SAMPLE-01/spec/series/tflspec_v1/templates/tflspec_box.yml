@@ -1,0 +1,364 @@
+# tflspec_v1/templates/tflspec_box.yml
+# Purpose: To draw the distribution of a value over an ordered x, a box a
+# group at each x (canon 12-11): a lab, a vital sign or an efficacy value
+# or its change from baseline by visit, a PK concentration by time, ...
+# The box -- the quartiles (p25, median, p75), the mean and the N -- is
+# what the ARD holds, read with ard_stats(): the same quartiles as a table
+# of the same ARD statistics (cards' type 2, SAS's default).  The whiskers
+# and the outliers are the subjects' records (canon 12-11, "the whiskers
+# and the outliers from the subjects' data"): the records of each group and
+# x are joined to their box, a record beyond 1.5 times the box's height
+# from it is an outlier (whiskers tukey; range: none), and the whiskers end
+# at the lowest and the highest record that is not.  Not lab-specific: the
+# dataset (from), the parameter (param), the variable drawn (value) and
+# the analysis set (population) are required, none fixed by the purpose;
+# x is AVISIT by default (a visit, or a time: x_type continuous).  The
+# records kept besides the parameter are `where` (rec_sub's), the subjects
+# kept besides the analysis set `subject_where` (adsl_sub's), none by
+# default (canon 12-07).  x's order is the study's code list of it (the
+# ARD's order of x, study$adam's levels), not an argument; the colours the
+# figure style's treatment palette (a group's own by `colours`).
+# The look shared with tflspec_trend: the same x, by and figure style (line
+# width and text size of standard_figure_style, theme_tfl()); the params
+# both have are defined alike (test-tpl-box.R checks it), and so is the N
+# table under the x axis (n_table, on by default): a plot of its own under
+# the figure (wrap_plots), its x the figure's.
+# Fixed by its purpose: the ARD (BOX: the value's N, mean, p25, median and
+# p75 by the groups, the parameter and x, the records with a value), the
+# boxes dodged by group, the whiskers' 1.5 times the box's height (tukey).
+# Its content, in order: the plot `box` (ggplot of the records joined to
+# their box, geom_boxplot of the boxes, geom_point of the outliers and of
+# the means, the colour scale, the log y axis, labs, theme_tfl, theme), the
+# plot `n` (the N table, placed when n_table), wrap_plots and rtfplot (id
+# render).  Its derive: names (not arguments) are worked out from the
+# arguments when the template is resolved; a card whose derived value is
+# nothing is left out.
+# No R in derive: (spec 6-8-6).
+name: tflspec_box
+label: Box plot over x
+extends: [standard_letter, standard_figure_style]
+params:
+  population:
+    type: string
+    input: pick
+    choices: populations
+    required: true
+    step: data
+    tier: required
+    description: The analysis set adsl_sub keeps (data.yml's populations); no
+      default -- labs and vital signs are the safety set's, an efficacy
+      value the efficacy set's (canon 12-11).
+  where:
+    type: r
+    input: condition
+    choices: vars(rec_sub)
+    step: data
+    tier: usual
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records rec_sub keeps besides the parameter, as R (ANL01FL == \"Y\"); none - every record of the parameter."
+    help: {ja: "パラメータに加えて、rec_sub に残すレコードの条件（R の式。例 ANL01FL == \"Y\"）。指定しない時は、そのパラメータの全レコード。"}
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: other
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
+  from:
+    type: string
+    input: pick
+    choices: study_data
+    required: true
+    step: data
+    tier: required
+    description: The BDS dataset of the records (the data row rec_sub's
+      from), e.g. ADLB, ADVS, ADEG or ADPC; no default.
+  param:
+    type: string
+    input: pick
+    choices: levels(from_args(param_var))
+    required: true
+    step: data
+    tier: required
+    description: The parameter drawn (its code, a value of param_var); no
+      default (the study's, tflplanner proposes it from the data).
+  by:
+    type: column
+    input: pick
+    choices: vars(adsl_sub)
+    required: true
+    step: analysis
+    tier: required
+    description: The group variable; a box a group at each x (ADSL's, added
+      to rec_sub).
+  value:
+    type: column
+    input: pick
+    choices: vars(rec_sub)
+    required: true
+    step: analysis
+    tier: required
+    description: The variable whose distribution is drawn (AVAL, CHG, PCHG
+      ...); the records with a value are summarised.
+  x:
+    type: column
+    input: pick
+    choices: vars(rec_sub)
+    default: AVISIT
+    step: analysis
+    tier: usual
+    description: The x axis variable (the visit, a time ...), in the order of
+      its code list.
+  param_var:
+    type: column
+    input: pick
+    choices: vars(rec_sub)
+    default: PARAMCD
+    step: analysis
+    tier: other
+    description: The parameter variable; the analysis's id is the parameter.
+  formats:
+    type: map<string,number|string>
+    input: table
+    columns: {key: {label: {en: "Statistic", ja: "統計量"}}, value: {label: {en: "Format", ja: "書式"}}}
+    choices: stats
+    free: true
+    default: !series formats
+    step: analysis
+    tier: other
+    description: "The decimals (or the format) of each statistic of the ARD
+      (the figure draws the values, not their text).
+      A report's names go over the series' formats; `!unset` removes one."
+  x_type:
+    type: enum[discrete|continuous]
+    input: pick
+    choices: fixed
+    default: discrete
+    step: content
+    tier: usual
+    description: "discrete: x's values evenly spaced, in their order (visits);
+      continuous: x as numbers on a scale (a time)."
+  log_y:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: content
+    tier: usual
+    description: The y axis on a log scale (a PK concentration).
+  whiskers:
+    type: enum[tukey|range]
+    input: pick
+    choices: fixed
+    default: tukey
+    step: content
+    tier: usual
+    label: {en: "Whiskers", ja: "ひげ"}
+    description: "tukey: the whiskers end at the lowest and the highest record
+      within 1.5 times the box's height of it, the records beyond are
+      outliers; range: at the lowest and the highest record, no outliers."
+    help: {ja: "tukey: ひげは、箱から箱の高さの 1.5 倍以内にある最小と最大のレコードまで。その外のレコードは外れ値。range: ひげは最小と最大のレコードまで（外れ値なし）。"}
+  outliers:
+    type: logical
+    input: pick
+    choices: fixed
+    default: true
+    step: content
+    tier: usual
+    label: {en: "Outliers", ja: "外れ値"}
+    description: The outliers drawn as points (whiskers tukey).
+    help: {ja: "外れ値を点で描く（ひげが tukey の時）。"}
+  mean_point:
+    type: logical
+    input: pick
+    choices: fixed
+    default: true
+    step: content
+    tier: usual
+    label: {en: "Mean point", ja: "平均の点"}
+    description: The mean drawn as a point in each box.
+    help: {ja: "各箱の中に平均を点で描く。"}
+  box_width:
+    type: number
+    input: text
+    default: 0.6
+    step: content
+    tier: other
+    label: {en: "Box width", ja: "箱の幅"}
+    description: The width of a box, in x's units.
+    help: {ja: "箱の幅（x の単位）。"}
+  dodge:
+    type: number
+    input: text
+    default: 0.75
+    step: content
+    tier: other
+    description: How far apart the groups' boxes at an x are drawn (0 for
+      none), in x's units.
+  colours:
+    type: map<string,colour>
+    input: table
+    step: content
+    tier: other
+    description: The colour of each group, by its name. None - the study's palette (scale_colour_tfl) in the group order.
+  x_label:
+    type: string
+    input: text
+    step: content
+    tier: usual
+    description: The x axis title. None - x's name.
+  y_label:
+    type: string
+    input: text
+    step: content
+    tier: usual
+    description: "The y axis title. None - the value's name."
+  legend_position:
+    type: enum[bottom|right|top|none]
+    input: pick
+    choices: fixed
+    default: bottom
+    step: content
+    tier: usual
+    description: Where the legend goes; none for no legend.
+  legend_title:
+    type: string
+    input: text
+    default: ""
+    step: content
+    tier: other
+    description: The legend title; empty for none.
+  n_table:
+    type: logical
+    input: pick
+    choices: fixed
+    default: true
+    step: content
+    tier: usual
+    description: A table of the N (the records with a value) of each group at
+      each x, under the x axis.
+  n_title:
+    type: string
+    input: text
+    default: "n"
+    step: content
+    tier: other
+    description: The title of the N table.
+  n_height:
+    type: number
+    input: text
+    default: 0.2
+    step: content
+    tier: other
+    description: The height of the N table, as a share of the figure's.
+derive:
+  # rec_sub's records: the parameter, and the where param after it
+  bx_param_where: {value: '{param_var} == "{param}"'}
+  bx_rec_where: {if: "{where}", then: "{bx_param_where} & ({where})", else: "{bx_param_where}"}
+  # the box of each group and x: the ARD's statistics of the parameter's
+  # value (ard_stats(), the study's helpers)
+  bx_stats: {value: 'ard_stats(ard, "{param}", variable = "{value}", stats = c("N", "mean", "p25", "median", "p75"), by = c("{by}", "{x}"))'}
+  # a record beyond the whiskers' reach (tukey), none (range)
+  bx_out_tukey: {if: "{whiskers}", is: tukey, then: "{value} < p25 - 1.5 * (p75 - p25) | {value} > p75 + 1.5 * (p75 - p25)"}
+  bx_out_range: {if: "{whiskers}", is: range, then: "FALSE"}
+  bx_out: {last: ["{bx_out_tukey}", "{bx_out_range}"]}
+  # the figure's data: each record with a value joined to its box (the
+  # keys as the ARD has them, text), an outlier's value in `outlier`
+  bx_data: {value: 'dplyr::inner_join({bx_stats}, dplyr::mutate(dplyr::filter(rec_sub, !is.na({value})), dplyr::across(c({by}, {x}), as.character)), by = c("{by}", "{x}")) |> dplyr::mutate(.outlier = {bx_out}, outlier = dplyr::if_else(.outlier, {value}, NA))'}
+  # the boxes: a row a group and x, the whiskers the records that are not
+  # outliers
+  bx_boxes: {value: '~ dplyr::summarise(.x, whisker_low = min({value}[!.outlier]), whisker_high = max({value}[!.outlier]), .by = c({by}, {x}, p25, median, p75))'}
+  bx_means: {value: '~ dplyr::distinct(.x, {by}, {x}, mean)'}
+  # the N table's data: the ARD's N of the parameter's value
+  bx_n_data: {value: 'ard_stats(ard, "{param}", variable = "{value}", stats = "N", by = c("{by}", "{x}"))'}
+  # x as drawn: its values in the ARD's order (discrete) or as numbers
+  bx_x_discrete: {if: "{x_type}", is: discrete, then: "factor({x}, levels = unique({x}))"}
+  bx_x_continuous: {if: "{x_type}", is: continuous, then: "as.numeric({x})"}
+  bx_x: {last: ["{bx_x_discrete}", "{bx_x_continuous}"]}
+  # a box a group and x (a continuous x too)
+  bx_group: {value: "interaction({x}, {by})"}
+  # the groups as drawn, the first group on top in the N table
+  bx_n_group: {value: "factor({by}, levels = rev(unique({by})))"}
+  bx_dodge: {value: "position_dodge(width = {dodge})"}
+  # the outliers' points (whiskers tukey and outliers) and the means'
+  # (mean_point): their cards, nothing (no card) when off
+  bx_tukey: {if: "{whiskers}", is: tukey, then: true}
+  bx_outliers: {if: "{outliers}", then: "{bx_tukey}"}
+  bx_outlier_item: {if: "{bx_outliers}", then: {mapping: {"y": outlier}, position: !r "{bx_dodge}", na.rm: true}}
+  bx_mean_item: {if: "{mean_point}", then: {data: !r "{bx_means}", mapping: {"y": mean}, shape: 5, position: !r "{bx_dodge}"}}
+  x_title: {last: ["{x}", "{x_label}"]}
+  y_title: {last: ["{value}", "{y_label}"]}
+  colour_item: {if: "{colours}", then: {values: "{colours}"}}
+  palette_item: {if: "{colours}", else: {palette: treatment}}
+  palette_n: {if: "{colours}", else: {palette: treatment, guide: none}}
+  colour_n: {if: "{colours}", then: {values: "{colours}", guide: none}}
+  # the log y axis's card: nothing (no card) when off
+  log_y_item: {if: "{log_y}", then: {}}
+  # the plots arranged: the boxes, and the N table under them when n_table
+  bx_plots: {if: "{n_table}", then: [box, n], else: [box]}
+  bx_heights: {if: "{n_table}", then: [1, "{n_height}"], else: [1]}
+data:
+  - id: adsl_sub
+    from: ADSL
+    population: "{population}"
+    where: "{subject_where}"
+  - id: rec_sub
+    from: "{from}"
+    subjects_in: adsl_sub
+    add: ["{by}"]
+    where: !r "{bx_rec_where}"
+analysis:
+  - id: BOX
+    analyses: {per: ["{param_var}"]}
+    label: Quartiles, mean and N by x
+    method: continuous
+    data: rec_sub
+    # (the records with a value: none of a visit with none, e.g. the
+    # change at baseline; no group with no record is kept)
+    where: !r '!is.na({value})'
+    by: ["{by}"]
+    variables: ["{value}"]
+    statistics: [N, mean, p25, median, p75]
+    post: !r drop_empty_groups()
+    formats: "{formats}"
+    ards:
+      - {by: ["{by}", "{param_var}", "{x}"]}
+content:
+  - box:
+      - ggplot:
+          data: !r "{bx_data}"
+          mapping: {x: !r "{bx_x}", colour: "{by}", group: !r "{bx_group}"}
+      - geom_boxplot:
+          data: !r "{bx_boxes}"
+          mapping: {lower: p25, middle: median, upper: p75, ymin: whisker_low, ymax: whisker_high}
+          stat: identity
+          width: "{box_width}"
+          position: !r "{bx_dodge}"
+          linewidth: !r 'tfl_num("line_width")'
+      - geom_point: "{bx_outlier_item}"
+      - geom_point: "{bx_mean_item}"
+      - scale_colour_tfl: "{palette_item}"
+      - scale_colour_manual: "{colour_item}"
+      - scale_y_log10: "{log_y_item}"
+      - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}"}
+      - theme_tfl: {}
+      - theme: {legend.position: "{legend_position}"}
+  - n:
+      - ggplot:
+          data: !r "{bx_n_data}"
+          mapping: {x: !r "{bx_x}", "y": !r "{bx_n_group}", label: N, colour: "{by}"}
+      - geom_text: {size: !r 'tfl_num("text_size")'}
+      - scale_colour_tfl: "{palette_n}"
+      - scale_colour_manual: "{colour_n}"
+      - labs: {title: "{n_title}", x: !r NULL, "y": !r NULL}
+      - theme_void: {}
+      - theme: {axis.text.y: !r 'element_text(hjust = 1)', plot.title: !r 'element_text(size = rel(0.9))'}
+    when: "{n_table}"
+  - wrap_plots: {plots: "{bx_plots}", ncol: 1, heights: "{bx_heights}"}
+  - rtfplot: {render_dpi: 300}
+    id: render
+page:
+  titles: ~
+  footnotes: ~

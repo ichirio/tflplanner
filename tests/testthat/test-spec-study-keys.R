@@ -94,7 +94,7 @@ test_that("saving study.yml keeps every key the writer does not write, a setting
            "created: '2026-01-01'", "updated: 2026-01-02 00:00:00", "tflplanner: 0.0.1",
            "# The AI kit", "ai:", "  language: Japanese",
            "texts:", "  a: b")
-  new <- c("study_id: X", "title: New", "spec_version: 2",
+  new <- c("study_id: X", "title: New", "spec_version: 3",
            "settings:", "  rounding: r",
            "created: '2026-01-01'", "updated: 2026-11-23 00:00:00", "tflplanner: 0.0.2")
   k <- .keep_study_yml_keys(new, old)

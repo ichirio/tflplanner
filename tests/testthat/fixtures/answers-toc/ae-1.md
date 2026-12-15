@@ -9,8 +9,7 @@ outputs:
     common: {population: SAF}
     template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
     analysis:
-      analyses:
-        - {id: AE, method: hierarchical, dataset: ADAE, population: SAF, where: !r TRTEMFL == "Y", by: [TRT01A], variables: [AEBODSYS, AEDECOD], args: !r over_variables = TRUE}
+      - {id: AE, method: hierarchical, dataset: ADAE, population: SAF, where: !r TRTEMFL == "Y", by: [TRT01A], variables: [AEBODSYS, AEDECOD], args: !r over_variables = TRUE}
     content:
       - normalize_ard: {hierarchy: [AEBODSYS, AEDECOD], overall: Subjects with at least one TEAE}
       - table_plan: {cols: TRT01A, rows: {group1: AEBODSYS}}

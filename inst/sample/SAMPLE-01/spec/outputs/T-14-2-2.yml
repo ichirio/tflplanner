@@ -1,3 +1,4 @@
+spec_version: 3
 id: T-14-2-2
 kind: table
 label: 'Time to first skin disorder: KM estimates'
@@ -16,34 +17,33 @@ data:
     subjects_in: adsl_saf
     where: !r PARAMCD == "TTSKIN"
 analysis:
-  analyses:
-    - id: BIGN
-      method: categorical
-      data: adsl_saf
-      variables:
-        - TRT01A
-      purpose: PRIMARY OUTCOME MEASURE
-    - id: KM
-      label: Kaplan-Meier estimates
-      method: custom
-      data: adtte_saf_ttskin
-      code: !r |-
-        fit <- survival::survfit(survival::Surv(AVAL, CNSR == 0) ~ TRT01A, data = data)
-        cards::bind_ard(
-          cardx::ard_survival_survfit(fit, probs = 0.5),
-          cardx::ard_survival_survfit(fit, times = c(0, 30, 60, 90, 120, 150, 180)),
-          .quiet = TRUE
-        )
-      purpose: PRIMARY OUTCOME MEASURE
-    - id: HR
-      label: Hazard ratio vs control (Cox), not printed in the table
-      method: custom
-      data: adtte_saf_ttskin
-      code: !r |-
-        data$TRT01A <- stats::relevel(factor(data$TRT01A), ref = "Control")
-        cox <- survival::coxph(survival::Surv(AVAL, CNSR == 0) ~ TRT01A, data = data)
-        cardx::ard_regression(cox, exponentiate = TRUE)
-      purpose: SECONDARY OUTCOME MEASURE
+  - id: BIGN
+    method: categorical
+    data: adsl_saf
+    variables:
+      - TRT01A
+    purpose: PRIMARY OUTCOME MEASURE
+  - id: KM
+    label: Kaplan-Meier estimates
+    method: custom
+    data: adtte_saf_ttskin
+    code: !r |-
+      fit <- survival::survfit(survival::Surv(AVAL, CNSR == 0) ~ TRT01A, data = data)
+      cards::bind_ard(
+        cardx::ard_survival_survfit(fit, probs = 0.5),
+        cardx::ard_survival_survfit(fit, times = c(0, 30, 60, 90, 120, 150, 180)),
+        .quiet = TRUE
+      )
+    purpose: PRIMARY OUTCOME MEASURE
+  - id: HR
+    label: Hazard ratio vs control (Cox), not printed in the table
+    method: custom
+    data: adtte_saf_ttskin
+    code: !r |-
+      data$TRT01A <- stats::relevel(factor(data$TRT01A), ref = "Control")
+      cox <- survival::coxph(survival::Surv(AVAL, CNSR == 0) ~ TRT01A, data = data)
+      cardx::ard_regression(cox, exponentiate = TRUE)
+    purpose: SECONDARY OUTCOME MEASURE
 content:
   - rework:
       source: ard

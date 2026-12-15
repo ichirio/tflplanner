@@ -23,26 +23,26 @@ test_that("a value comes from the report or a definition of its template's chain
   sp <- .pgs_spec(p)
   # (T-14-3-1 is a compact table, the sample's own style in its copy:
   # compact > its page standard_letter; its look standard_table_style has
-  # no page, so no layer)
+  # no page, so no layer; the study's tokens, study.yml)
   expect_identical(names(.pgs_layers(sp, "T-14-3-1")),
-                   c("own", "def:compact", "def:standard_letter"))
+                   c("own", "def:compact", "def:standard_letter", "study"))
   a <- .pgs_arg(sp, "T-14-3-1", "rtf_page", "margin_left_in")
   expect_identical(a$from, "def:compact")
   expect_identical(a$value, 0.5)
   expect_identical(.pgs_arg(sp, "L-16-2-7", "rtf_page", "orientation")$from, "own")
-  # (the report's body line, then standard_letter's last lines)
+  # (the report's body line, then standard_letter's last line)
   d <- .pgs_lines(sp, "T-14-3-1", "footer")
-  expect_identical(d$line, c("1", "last:1", "last:2"))
-  expect_identical(d$from, c("own", "def:standard_letter", "def:standard_letter"))
+  expect_identical(d$line, c("1", "last:1"))
+  expect_identical(d$from, c("own", "def:standard_letter"))
   d <- .pgs_lines(sp, "T-14-1-1", "header")
   expect_identical(d$line, paste0("first:", 1:6))
   expect_identical(unique(d$from), "def:standard_letter")
-  expect_identical(d$left[d$line == "first:1"], "Sample Pharma (tflplanner sample)")
+  expect_identical(d$left[d$line == "first:1"], "{COMPANY}")
   # a definition's form: its own values (a page style extends none, and
   # writes every value)
   expect_identical(names(.pgs_layers(sp, "@tflspec_v1/small_letter")), "own")
   expect_identical(.pgs_arg(sp, "@tflspec_v1/small_letter", "rtf_page", "margin_left_in")$from, "own")
-  expect_identical(.pgs_lines(sp, "@tflspec_v1/small_letter", "footer")$from, rep("own", 2L))
+  expect_identical(.pgs_lines(sp, "@tflspec_v1/small_letter", "footer")$from, "own")
   # (NA: the study's page, standard_letter)
   expect_identical(names(.pgs_layers(sp, NA_character_)), "own")
   expect_identical(.pgs_lines(sp, NA_character_, "header")$from, rep("own", 6L))
@@ -88,6 +88,25 @@ test_that("a study-wide edit goes to the definition its value comes from; the pa
   s <- .pgs_set_arg(p, "T-14-1-1", "rtf_page", "margin_left_in", 0.6)
   expect_null(s$style_edits)
   expect_identical(texts_changed(p, s), "spec/outputs/T-14-1-1.yml")
+})
+
+test_that("a value set back to the file's leaves no edit when the file keys its lines by number", {
+  skip_on_cran()
+  p <- page_sample()
+  # (the study's copy of small_letter with its lines keyed, '1': ..., as
+  # tflspec's page styles write them)
+  ch <- .pgs_chain(.pgs_spec(p)$study, "tflspec_v1/small_letter")
+  f <- ch$files[[match("small_letter", ch$chain)]]
+  y <- readLines(f)
+  at <- grep("^      - ", y)
+  y[at] <- sprintf("      '%d': %s", seq_along(at), sub("^      - ", "", y[at]))
+  writeLines(y, f)
+  expect_identical(names(.pgs_chain(.pgs_spec(p)$study, "tflspec_v1/small_letter")$pages$small_letter$header$first)[1:2],
+                   c("1", "2"))
+  r <- .pgs_set_arg(p, "@tflspec_v1/small_letter", "rtf_page", "margin_left_in", 0.6)
+  expect_true("tflspec_v1/small_letter" %in% names(r$style_edits))
+  r <- .pgs_set_arg(r, "@tflspec_v1/small_letter", "rtf_page", "margin_left_in", 0.5)
+  expect_false("tflspec_v1/small_letter" %in% names(r$style_edits))
 })
 
 test_that("a code report chooses its page style (its look kept); a template report's is its template's", {
@@ -172,14 +191,14 @@ test_that("!unset: a line, a token, a value left out; Revert takes it back", {
   skip_on_cran()
   p <- page_sample()
   # (a configuration's line is left out by its block and number: standard's
-  # last:2 is the "Generated on" line)
-  q <- .pgs_set_line(p, "T-14-1-1", "footer", "last:2", omit = TRUE)
+  # last:1 is the "Generated on" line)
+  q <- .pgs_set_line(p, "T-14-1-1", "footer", "last:1", omit = TRUE)
   expect_identical(lines_new(p, q, "spec/outputs/T-14-1-1.yml"),
-                   c("    last:", "      '2': !unset ''"))
+                   c("    last:", "      '1': !unset ''"))
   d <- .pgs_lines(.pgs_spec(q), "T-14-1-1", "footer")
-  expect_true(d$omitted[d$line == "last:2"])
+  expect_true(d$omitted[d$line == "last:1"])
   expect_false(any(grepl("Generated on", program_code(q, "T-14-1-1"), fixed = TRUE)))
-  r <- .pgs_set_line(q, "T-14-1-1", "footer", "last:2", drop = TRUE)
+  r <- .pgs_set_line(q, "T-14-1-1", "footer", "last:1", drop = TRUE)
   expect_identical(texts_changed(p, r), character())
   # a value of the study's standard taken away in one report (the standard
   # is the series copy's definition: an unsaved edit, the save writes it)
@@ -207,19 +226,21 @@ test_that("!unset: a line, a token, a value left out; Revert takes it back", {
 test_that("the study's token goes to study.yml tokens:, edited on the default configuration's form", {
   skip_on_cran()
   p <- page_sample()
-  q <- .pgs_set_token(p, NA, "COMPANY", "Sample Pharma")
+  # (the sample's study.yml has tokens: COMPANY and STATUS, the page's)
+  q <- .pgs_set_token(p, NA, "COMPANY", "Other Pharma")
   expect_identical(texts_changed(p, q), "study.yml")
-  expect_identical(q$spec$study$study$tokens, list(COMPANY = "Sample Pharma"))
+  expect_identical(q$spec$study$study$tokens, list(COMPANY = "Other Pharma", STATUS = "DRAFT"))
   expect_true(any(grepl("^tokens:", q$spec$text[["study.yml"]])))
   d <- .pgs_tokens(.pgs_spec(q), "T-14-1-1")
   expect_identical(d$from[d$name == "COMPANY"], "study")
   # (a report's own value goes over it, in its file)
   r <- .pgs_set_token(q, "T-14-1-1", "COMPANY", "Other")
   expect_identical(texts_changed(q, r), "spec/outputs/T-14-1-1.yml")
-  # (back: no block)
-  s <- .pgs_set_token(q, NA, "COMPANY", NULL)
+  # (none left: no block)
+  s <- .pgs_set_token(.pgs_set_token(q, NA, "COMPANY", NULL), NA, "STATUS", NULL)
   expect_false(any(grepl("^tokens:", s$spec$text[["study.yml"]])))
-  expect_identical(texts_changed(p, s), character())
+  # (back: the file as it was)
+  expect_identical(texts_changed(p, .pgs_set_token(q, NA, "COMPANY", "Sample Pharma")), character())
 })
 
 test_that("the form: a card a function, the arguments with a value first, labels with the argument", {
