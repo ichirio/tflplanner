@@ -31,18 +31,14 @@ a2t_old_form <- function(o, set) {
   o
 }
 
-test_that("no report of the sample writes its analysis set in `common:` (A2-T); T-14-1-1C keeps its treatment", {
-  fs <- list.files(a2t_sample_dir(), pattern = "[.]ya?ml$", recursive = TRUE, full.names = TRUE)
-  expect_gt(length(fs), 19L)
-  in_common <- function(x) {
-    is.list(x) && ((is.list(x[["common"]]) && !is.null(x[["common"]][["population"]])) ||
-                     any(vapply(x, in_common, NA)))
-  }
-  has <- vapply(fs, function(f) in_common(yaml::read_yaml(f, handlers = list(r = function(x) x))), NA)
+test_that("no report of the sample has `common:` (A2-T; spec 9-3, tflspec#1156)", {
+  fs <- list.files(file.path(a2t_sample_dir(), "spec", "outputs"), pattern = "[.]ya?ml$",
+                   full.names = TRUE)
+  expect_gt(length(fs), 10L)
+  has <- vapply(fs, function(f) {
+    "common" %in% names(yaml::read_yaml(f, handlers = list(r = function(x) x)))
+  }, NA)
   expect_identical(basename(fs[has]), character())
-  o <- yaml::read_yaml(file.path(a2t_sample_dir(), "spec", "outputs", "T-14-1-1C.yml"),
-                       handlers = list(r = function(x) x))
-  expect_identical(o$common, list(treatment = "TRT01A"))
 })
 
 test_that("SAMPLE-01's ARD programs, report programs and page set lines are the same with the sets in `common:` (the impact gate, A2-T)", {

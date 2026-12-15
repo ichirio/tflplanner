@@ -10,8 +10,6 @@ codelists:
       label: Drug X 200 mg
     - value: Control
       label: Control 100 mg
-common:
-  treatment: TRT01A
 data:
   - id: adsl_sub
     from: ADSL

@@ -6,7 +6,6 @@ outputs:
   - id: T-14-1-1
     kind: table
     label: Demographic and Baseline Characteristics
-    common: {population: SAF}
     template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
     analysis:
       - {id: N, method: total_n, dataset: ADSL, population: SAF}
