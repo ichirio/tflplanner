@@ -305,7 +305,7 @@ test_that("a figure of a series template, the same as figure: {name, args} and a
   e2e_libs()
   st <- e2e_study("NOTFL-1", c("adsl", "adtte"), home)
   s <- suppressMessages(open_study("NOTFL-1", home = home))
-  args <- list(by = "TRT01A", population = "SAF")
+  args <- list(by = "TRT01A", population = "SAF", param = "PFS")
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output("F-KM", "figure", label = "KM",
                            template = list(name = "tflspec_v1/km_simple", args = args)), "SAF")
   p <- .spec_add_output(s$planner, o, label = "KM", population = "SAF")
