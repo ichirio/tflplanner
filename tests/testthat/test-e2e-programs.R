@@ -161,8 +161,8 @@ test_that("the sample study's official run makes every report", {
 # button does it (tflspec::tfl_template_to_spec()); `population` the
 # report's (the argument's, for a template that still takes it)
 e2e_tpl_code <- function(p, id, name, args, kind = "table", population = args$population %||% NA_character_) {
-  o <- tflspec::tfl_output(id, kind, label = name, common = list(population = population),
-                           template = list(name = name, args = args))
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, kind, label = name,
+                           template = list(name = name, args = args)), population)
   sp <- .code_spec(p)
   b <- tflspec::tfl_template_to_spec(o, sp$study)
   # (a code report names its kind's style, PR-3b: no template report)
@@ -282,9 +282,10 @@ test_that("every template of tflspec makes its report in an official run", {
       pop <- "SAF"
     }
     id <- paste0("X-", gsub("_", "-", n))
-    o <- tflspec::tfl_output(id, tp$kind[i], label = n, common = list(population = pop),
+    o <- tflspec::tfl_output(id, tp$kind[i], label = n,
                              template = list(name = n, args = args),
                              data = if (length(steps)) list(steps = steps))
+    if (!is.na(pop)) o <- tflspec::tfl_set_report_set(o, pop)
     p <- .spec_add_output(p, o, label = n, population = pop)
     ids <- c(ids, id)
   }
@@ -305,8 +306,8 @@ test_that("a figure of a series template, the same as figure: {name, args} and a
   st <- e2e_study("NOTFL-1", c("adsl", "adtte"), home)
   s <- suppressMessages(open_study("NOTFL-1", home = home))
   args <- list(by = "TRT01A", population = "SAF")
-  o <- tflspec::tfl_output("F-KM", "figure", label = "KM", common = list(population = "SAF"),
-                           template = list(name = "tflspec_v1/km_simple", args = args))
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output("F-KM", "figure", label = "KM",
+                           template = list(name = "tflspec_v1/km_simple", args = args)), "SAF")
   p <- .spec_add_output(s$planner, o, label = "KM", population = "SAF")
   p <- e2e_tpl_code(p, "C-KM", "tflspec_v1/km_simple", args, kind = "figure", population = "SAF")
   p <- e2e_tpl_code(p, "C-DM", "demog", list(by = "TRT01A", continuous = "AGE", categorical = "SEX"),

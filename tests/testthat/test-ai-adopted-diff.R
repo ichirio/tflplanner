@@ -6,10 +6,11 @@ adiff_study <- function() {
   dir.create(file.path(d, "ai", "spec", "outputs"), recursive = TRUE)
   dir.create(file.path(d, "spec", "outputs"), recursive = TRUE)
   mk <- function(id, label, where) {
-    o <- spec_output("table", id, label = label, common = list(population = "SAF"))
-    o$ard <- list(analyses = list(list(id = "AE", method = "hierarchical", dataset = "ADAE",
+    o <- spec_output("table", id, label = label)
+    o$ard <- list(analysis_data = list(list(id = "adsl_sub", from = "ADSL")), analyses = list(list(id = "AE", method = "hierarchical", dataset = "ADAE",
                                        where = tflspec::tfl_r(where), variables = list("AEDECOD"))))
     o$page <- list(titles = list(`1` = list(center = id), `2` = list(center = label)))
+    o <- tflspec::tfl_set_report_set(o, "SAF")
     o
   }
   tflspec::tfl_write_output(mk("T-1", "Adverse events", "TRTEMFL == \"Y\""),
@@ -100,7 +101,7 @@ aw_study <- function(env = parent.frame()) {
   d
 }
 aw_table <- function(d, id, widths = FALSE) {
-  o <- spec_output("table", id, common = list(population = "SAF"))
+  o <- tflspec::tfl_set_report_set(spec_output("table", id), "SAF")
   o$ard <- list(analyses = list(list(id = "AGE", method = "continuous", dataset = "ADSL",
                                      population = "SAF", by = list("TRT01A"),
                                      variables = list("AGE"))))

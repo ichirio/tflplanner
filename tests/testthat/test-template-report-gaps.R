@@ -10,9 +10,9 @@ tpl_sample_planner <- function() {
 }
 
 tpl_demog_output <- function(id = "T-99") {
-  tflspec::tfl_output(id, "table", common = list(population = "SAF"),
+  tflspec::tfl_set_report_set(tflspec::tfl_output(id, "table",
                       template = list(name = "demog",
-                                    args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX")))
+                                    args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
 }
 
 # ---- tflspec gives nothing ------------------------------------------------------
@@ -327,9 +327,9 @@ test_that("the verbs after a template's call in the program tflspec writes now",
   # (demog and summary take the study standard's verbs as their arguments,
   # tflspec#764 / #785, in their call's `study = list(` (tflspec#780), and
   # their programs have none after the call)
-  o <- tflspec::tfl_output("T-99", "table", common = list(population = "SAF"),
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-99", "table",
                            template = list(name = "summary",
-                                         args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX")))
+                                         args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
   p <- .spec_add_output(tpl_sample_planner(), o, population = "SAF")
   expect_identical(.tpl_code_fns(p, "T-99"), .demog_study_fns)
   q <- .spec_add_output(tpl_sample_planner(), tpl_demog_output(), population = "SAF")

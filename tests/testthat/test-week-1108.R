@@ -208,10 +208,10 @@ tpl_fig_study <- function(h, id = "F-9-1") {
                       intersect(c("population_id", "dataset", "where"), names(pops)), drop = FALSE])
   name <- "forest_hr"
   steps <- if (.tpl_own_data(tflspec::tfl_template_params(name))) .tpl_steps_from("ADTTE", saf, "PFS")
-  o <- tflspec::tfl_output(id, "figure", label = name, common = list(population = "SAF"),
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, "figure", label = name,
                            template = list(name = name, args = list(param = "PFS", population = "SAF",
                                                                     group = "TRT01A")),
-                           data = if (length(steps)) list(steps = steps))
+                           data = if (length(steps)) list(steps = steps)), "SAF")
   s$planner <- .spec_add_output(p, o, label = name, population = "SAF")
   suppressWarnings(suppressMessages(save_study(s, home = h$home)))
 }
