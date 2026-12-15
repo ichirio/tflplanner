@@ -425,9 +425,9 @@ When no request is left, do not show the menu: finish (*Before you stop*).
 
 Each request is processed on its own: the common files plus ONE request.
 - Read the common files once: this file, the instructions, `ai/templates.md`,
-  `ai/adam_summary.md`, `study_facts.md`{{ref_common}},
-  `ai/knowledge/index.md` with its entries for the requests' kinds, and
-  `ai/decisions.md`. Then, for each request, read only that request and the
+  `ai/adam_summary.md`, `study_facts.md`{{ref_common}} and
+  `ai/decisions.md`, and `ai/knowledge/index.md` with its entries for the
+  requests' kinds. Then, for each request, read only that request and the
   files it names.
 - Do not reopen an earlier request, its shell, or its drafts. Only when
   `ai/decisions.md` points to one, read that one draft.
