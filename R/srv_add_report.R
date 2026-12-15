@@ -254,6 +254,14 @@
     nm <- input[[tpl_input(kind)]]
     if (is.null(nm) || !nzchar(nm)) NULL else nm
   }
+  # (the study's templates read ahead once its screen is drawn, #1086: the
+  # dialog's first opening then reads none of them, .tpl_warm())
+  shiny::observeEvent(rv$study$path, {
+    dir <- rv$study$path
+    session$onFlushed(function() later::later(function() {
+      if (!session$isClosed() && identical(shiny::isolate(rv$study$path), dir)) .tpl_warm(dir)
+    }), once = TRUE)
+  })
   tpl_modal_ui <- function() {
     shiny::tagList(lapply(report_types(), function(kind) {
       tp <- .tpl_list(kind, shiny::isolate(rv$study$path))

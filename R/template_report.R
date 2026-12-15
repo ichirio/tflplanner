@@ -133,10 +133,19 @@
 # A template's parameters, named, in its order (none: a template unknown).
 # A series template ("<series>/<template>") whose file tfl_arg_defs() reads:
 # its params from those defs (.tpl_params_from_defs()); else tflspec's
-# registered template's.
+# registered template's.  A series template's are kept with the defs they
+# came from (the dialog asks a template's several times, #1086): made again
+# only when .arg_defs() gives other defs (its file changed, or a reset).
 .tpl_params <- function(name) {
   defs <- .tpl_defs(name)
-  if (!is.null(defs)) return(.tpl_params_from_defs(defs))
+  if (!is.null(defs)) {
+    key <- paste0("params:", name, "@", .tpl_study_dir() %||% "")
+    hit <- get0(key, envir = .arg_defs_cache, inherits = FALSE)
+    if (!is.null(hit) && identical(hit$defs, defs)) return(hit$params)
+    p <- .tpl_params_from_defs(defs)
+    assign(key, list(defs = defs, params = p), envir = .arg_defs_cache)
+    return(p)
+  }
   # TODO(P1a-2): drop when series templates exist
   p <- tryCatch(tflspec::tfl_template_params(name), error = function(e) list())
   if (length(p) && is.null(names(p))) {
@@ -159,6 +168,20 @@
     .arg_defs(template = name)
   }
   if (is.data.frame(d) && nrow(d)) d
+}
+
+# The study's copied templates read ahead (#1086): each one's head
+# (.tpl_series_head(): its `extends:` chain folded) and its argument
+# definitions (.arg_defs()), into their caches, so that the add-report
+# dialog's first opening reads no template file.  `dir`: the study folder
+# (as .tpl_study_dir() is told it).  The names read, invisibly; none when
+# the folder is not there or a template cannot be read.
+.tpl_warm <- function(dir) {
+  if (is.null(dir) || !dir.exists(dir)) return(invisible(character()))
+  tp <- tryCatch(.tpl_series_templates(.tpl_copied_lister(dir), dir), error = function(e) NULL)
+  nm <- if (is.data.frame(tp)) tp$name else character()
+  for (n in nm) tryCatch(.arg_defs(template = n, study_dir = dir), error = function(e) NULL)
+  invisible(nm)
 }
 
 # The open study's folder, which the template cards read the study's
