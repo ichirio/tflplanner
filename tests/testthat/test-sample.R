@@ -171,7 +171,12 @@ test_that("the sample's SPEC fixes of the 2026-11-25 reviews reach its programs"
                                      warn = FALSE)
   # L-16-2-7: the records of the safety set's subjects (its title says so),
   # joined to them as the tables' records are; AESEV is upper case in the data
-  expect_identical(p$spec$outputs[["L-16-2-7"]]$data$population, "SAF")
+  # (on the data row it prints, spec 9-3)
+  lo <- p$spec$outputs[["L-16-2-7"]]
+  expect_identical(lo$data$data, "adae_sub")
+  lrow <- Filter(function(a) identical(a$id, "adae_sub"), lo$ard$analysis_data)
+  expect_length(lrow, 1L)
+  expect_identical(lrow[[1L]]$population, "SAF")
   l <- program_code(p, "L-16-2-7")
   expect_true(has(l, "inner_join("))
   expect_true(has(l, "SAFFL == \"Y\""))
