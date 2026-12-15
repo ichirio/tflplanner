@@ -10,6 +10,13 @@ name: sample_dm_rows
 label: "Demographics: a sample of an analysis function (use tflspec_summary)"
 extends: tflspec_summary
 params:
+  population:
+    default: !series population_safety
+    required: false
+    tier: usual
+    help:
+      en: "The analysis set adsl_sub keeps (data.yml's populations); the safety set by default."
+      ja: "adsl_sub に残す解析対象集団（data.yml の populations）。デフォルトは安全性解析対象集団です。"
   continuous: !unset
   categorical: !unset
   analysis_ids: !unset
