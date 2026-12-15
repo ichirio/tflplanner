@@ -260,3 +260,12 @@ test_that("study_facts.md says the study's count cell as the shell writes it, an
   expect_match(x[1L], "none set", fixed = TRUE)
   expect_match(x[2L], "no N", fixed = TRUE)
 })
+
+test_that("6-2-3-4-1, 6-2-3-4-2: the AI tab's docs help names every format tfl_ai_doc_text() reads", {
+  for (lang in c("en", "ja")) {
+    help <- .ai_docs_help(function(x) tr(x, lang))
+    for (ext in names(.ai_doc_formats())) {
+      expect_match(help, sprintf("\\.%s(?![a-z])", ext), perl = TRUE, info = paste(lang, ext))
+    }
+  }
+})
