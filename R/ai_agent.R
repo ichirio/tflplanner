@@ -140,7 +140,20 @@
            "`Rscript ../run.R <request>` from `ai/`")
   } else "the person runs it; the agent does not")), again = TRUE)
   put(file.path("ai", "decisions.md"), rd("decisions.md"))
+  # the STAT know-how (6-8-1): the kit's inst/ai/knowledge/ in ai/knowledge/,
+  # its index and the entries AGENTS.md says to read by the report's kind
+  for (f in .ai_knowledge_files()) {
+    put(file.path("ai", "knowledge", basename(f)),
+        paste(readLines(f, warn = FALSE, encoding = "UTF-8"), collapse = "\n"), again = TRUE)
+  }
   out
+}
+
+# The STAT know-how's files (6-8-1): the index first, then its entries
+.ai_knowledge_files <- function() {
+  src <- system.file("ai", "knowledge", package = "tflplanner")
+  f <- sort(list.files(src, "[.]md$", full.names = TRUE))
+  c(f[basename(f) == "index.md"], f[basename(f) != "index.md"])
 }
 
 # The levels as AGENTS.md says them, a kind a line

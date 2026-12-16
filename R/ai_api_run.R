@@ -202,7 +202,10 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 # request kind's instructions
 .ai_api_system <- function(study_dir, type, docs = .ai_api_docs(study_dir)) {
   ai <- file.path(study_dir, "ai")
-  common <- unlist(lapply(.ai_api_common_files, function(f) .ai_api_file_block(ai, f, must = f == "AGENTS.md")))
+  # (and the STAT know-how AGENTS.md points to, 6-8-1-1: the index and its entries)
+  know <- file.path("knowledge", basename(.ai_knowledge_files()))
+  common <- unlist(lapply(c(.ai_api_common_files, know),
+                          function(f) .ai_api_file_block(ai, f, must = f == "AGENTS.md")))
   instr <- paste0("instructions-", type, ".md")
   if (!file.exists(file.path(ai, instr))) instr <- "instructions-table.md"
   list(.ai_api_text(paste(c(.ai_prompt_file("api-preamble"), common, .ai_api_docs_text(docs)), collapse = "\n"),
