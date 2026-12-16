@@ -449,7 +449,7 @@ test_that("a TOC taken in moves a report's set where its data keeps it, its toc 
   # the listing: its row, its data's set, its toc line (L-16-2-7 kept SAF before)
   expect_identical(lf_rows(q, "listings", "L-16-2-7")$population_id, "SCRF")
   o <- q$spec$outputs[["L-16-2-7"]]
-  expect_identical(o$data$population, "SCRF")
+  expect_identical(tflspec::tfl_report_set(o), "SCRF")
   expect_null(o$common$population)
   expect_identical(toc_pop(q$spec$study, "L-16-2-7"), "SCRF")
   expect_identical(report_population(q, "L-16-2-7"), "SCRF")
@@ -464,7 +464,7 @@ test_that("a TOC taken in moves a report's set where its data keeps it, its toc 
   expect_identical(toc_pop(q$spec$study, "T-14-1-1"), "SCRF")
   # the view's edits taken in, as a save takes them: the sets stay
   now <- .spec_now(q)
-  expect_identical(now$outputs[["L-16-2-7"]]$data$population, "SCRF")
+  expect_identical(tflspec::tfl_report_set(now$outputs[["L-16-2-7"]]), "SCRF")
   expect_identical(now$outputs[["F-14-2-3"]]$data$population, "SCRF")
   expect_identical(toc_pop(now$study, "L-16-2-7"), "SCRF")
   # the summary: a line for each report already there whose set moved

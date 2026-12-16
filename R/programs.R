@@ -343,7 +343,8 @@ data_lines <- function(x, output_id, todo = TRUE) {
   .report_program(x, output_id, part = "data", todo = todo)
 }
 
-# A table of records (its YAML's `data: {source: dataset, ...}`): the code
+# A table of records (its YAML's `data: {source: dataset, ...}`), or a
+# listing (its YAML's `data:` rows, the last its records, spec 9-3): the code
 # that makes its `data` -- the dataset, or the report's analysis data, its
 # analysis set's subjects, its condition, its order -- as a listing's data
 # part is written (tflspec::tfl_listing_code(part = "data")); NULL for a

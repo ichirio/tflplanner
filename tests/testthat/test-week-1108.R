@@ -124,7 +124,8 @@ test_that("a code listing's RTF has the pages of the preview for several `max_ro
   col <- function(v, ...) list(fn = "listing_col", args = c(list(vars = v), list(...)))
   for (mr in c(10L, 22L, 50L)) {
     id <- sprintf("L-C%d", mr)
-    o <- tflspec::tfl_output(id, "listing", data = list(source = "dataset", dataset = "ADAE"),
+    o <- tflspec::tfl_output(id, "listing", data = list(source = "dataset", data = "adae_sub"),
+      ard = list(analysis_data = list(list(id = "adae_sub", from = "ADAE"))),
       template = list(name = "tflspec_v1/standard_letter"),
       content = list(tflspec::tfl_item("plan_listing", list(cols = list(col("USUBJID"), col("AEDECOD", width = 30)),
                                                            type = "multiline")),
@@ -146,7 +147,8 @@ test_that("a code listing's RTF has the pages of the preview for several `max_ro
 test_that("a code listing's program names its columns, whether or not the save fills widths", {
   h <- sample_in_home()
   col <- function(v, ...) list(fn = "listing_col", args = c(list(vars = v), list(...)))
-  o <- tflspec::tfl_output("L-C1", "listing", data = list(source = "dataset", dataset = "ADAE"),
+  o <- tflspec::tfl_output("L-C1", "listing", data = list(source = "dataset", data = "adae_sub"),
+    ard = list(analysis_data = list(list(id = "adae_sub", from = "ADAE"))),
     template = list(name = "tflspec_v1/standard_letter"),
     content = list(tflspec::tfl_item("plan_listing", list(cols = list(col("USUBJID"), col("AEDECOD", width = 30))))))
   s <- h$s
@@ -166,7 +168,8 @@ test_that("a second save keeps the widths of the listings: the yml's are the pro
     data = "ADAE", columns = list(list(vars = "USUBJID"), list(vars = "TRT01A"),
                                   list(vars = "AEDECOD", width = 31), list(vars = "AESEV")))))
   col <- function(v, ...) list(fn = "listing_col", args = c(list(vars = v), list(...)))
-  code <- tflspec::tfl_output("L-W1", "listing", data = list(source = "dataset", dataset = "ADAE"),
+  code <- tflspec::tfl_output("L-W1", "listing", data = list(source = "dataset", data = "adae_sub"),
+    ard = list(analysis_data = list(list(id = "adae_sub", from = "ADAE"))),
     template = list(name = "tflspec_v1/standard_letter"),
     content = list(tflspec::tfl_item("plan_listing", list(cols = list(
       col("USUBJID"), col("TRT01A"), col("AEDECOD", width = 31), col("AESEV"))))))

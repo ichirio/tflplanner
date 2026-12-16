@@ -446,7 +446,9 @@ preview_html <- function(pages, max_pages = 3L, align = "center") {
   htmltools::tagList(lapply(seq_len(n), function(i) one(pages[[i]], i)))
 }
 
-# A table of records (`data: {source: dataset}`), one with parts
+# A table of records (`data: {source: dataset}`), a listing (its records
+# the `data:` row it prints, spec 9-3: the model's `data$source` is
+# "dataset" too), one with parts
 # (plan_append()), or one from a template: its pages are its content run on
 # the objects its program makes -- `data` its records, `ard` the report's ARD
 # as read -- not the ARD's sheets (a template's items are not in them: the

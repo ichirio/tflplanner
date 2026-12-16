@@ -27,7 +27,8 @@ afts_book <- function() system.file("ai", "example", "onco_toc_shell.xlsx", pack
 test_that("the AI's TOC lines and draft rows read the report's set where its data keeps it (S3)", {
   l <- spec_output("listing", "L-1", label = "Records", content = list(tflspec::tfl_item("plan_listing", list(
     cols = list(tflspec::tfl_call("listing_col", list(vars = "USUBJID")))))))
-  l$data <- list(source = "dataset", dataset = "ADVS", population = "SAF")
+  l$data <- list(source = "dataset", data = "advs_sub")
+  l$ard$analysis_data <- list(list(id = "advs_sub", from = "ADVS", population = "SAF"))
   d <- afts_dir(list(l))
   expect_identical(.ai_draft_rows(d)$population, "SAF")
   expect_identical(.ai_toc_add(d, "L-1"), "L-1")

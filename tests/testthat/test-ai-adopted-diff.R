@@ -117,7 +117,8 @@ aw_table <- function(d, id, widths = FALSE) {
 aw_listing <- function(d, id) {
   cl <- function(v, label, width) tflspec::tfl_call("listing_col", list(vars = list(v), label = label, width = width))
   o <- spec_output("listing", id, label = id,
-                  data = list(source = "dataset", dataset = "ADAE", population = "SAF"),
+                  data = list(source = "dataset", data = "adae_sub"),
+                  ard = list(analysis_data = list(list(id = "adae_sub", from = "ADAE", population = "SAF"))),
                   content = list(tflspec::tfl_item("plan_listing", list(type = "multiline", cols = list(
                     cl("USUBJID", "Subject", 20L), cl("AEDECOD", "Preferred term", 40L))))))
   tflspec::tfl_write_output(o, file.path(d, "ai", "spec", "outputs", paste0(id, ".yml")))
