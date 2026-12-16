@@ -458,7 +458,7 @@ test_that("a series template's level params (the test series' responder, forest_
   # (orr_subgroup's responder left tflspec_v1 with it, canon 2026-11-24: the
   # test series has the same param)
   local_test_series()
-  for (x in list(c("tflplanner_test/params", "responder"), c("tflspec_v1/forest_hr", "ref"))) {
+  for (x in list(c("tflplanner_test/params", "responder"), c("tflspec_v1/f_forest_hr", "ref"))) {
     prm <- .tpl_params(x[[1L]])
     expect_true(x[[2L]] %in% names(prm), info = x[[1L]])
     expect_identical(.tpl_type(prm[[x[[2L]]]]), "levels", info = x[[1L]])
@@ -506,8 +506,8 @@ test_that("every series template's condition / R params get the R field", {
   # lab_tox_shift left tflspec_v1, canon 2026-11-24: the test series has one)
   local_test_series()
   n <- 0L
-  tps <- c(paste0("tflspec_v1/", c("forest_hr", "km_simple", "tflspec_hierarchy", "tflspec_listing",
-                                   "tflspec_shift", "tflspec_summary")),
+  tps <- c(paste0("tflspec_v1/", c("f_forest_hr", "f_km_fn", "t_hierarchy", "l_records",
+                                   "t_shift", "t_summary")),
            "tflplanner_test/params")
   for (tp in tps) {
     prm <- .tpl_params(tp)

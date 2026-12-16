@@ -47,7 +47,7 @@ test_that("the programs from the spec's items are the bridged view's programs", 
   o <- grep("^options\\($", sp)
   expect_true(length(o) >= 1L)
   expect_true(any(grepl('rtfreporter.font = "Courier New"', sp, fixed = TRUE)))
-  expect_true(any(startsWith(sp, "header_standard_letter <- rtf_header(")))
+  expect_true(any(startsWith(sp, "header_page_standard <- rtf_header(")))
   # (a planner of the sheets alone: none of the fields)
   expect_false(any(grepl("^    STUDY_[A-Z_]+ = ", ss(sheets))))
 })

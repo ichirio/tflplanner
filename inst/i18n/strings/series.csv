@@ -49,7 +49,6 @@
 "Whether the tables have a Total column (all the groups together).","Table に Total 列（全群を合わせた列）を付けるか。"
 "The heading of the Total column.","Total 列の見出し。"
 "The row label of a categorical variable's missing values.","カテゴリ変数の欠測の行のラベル。"
-"What stands for the SD when there is none (a group of one); """" for the mean alone.","SD が無い時（1 例の群）に SD の代わりに出す文字。"""" で平均だけ。"
 "The label of the first row: the subjects with at least one event.","先頭の行（イベントが 1 件以上の被験者）のラベル。"
 "The text of a Table or Listing that has no records.","レコードが無い Table・Listing に出す文。"
 "The cell of a count and its percent; % means ×100; no % sign is printed (e.g. 12 (34.5)).","件数と割合のセルの形。% は 100 倍の意味。記号は出ない（例: 12 (34.5)）。"

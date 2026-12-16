@@ -2,7 +2,7 @@
 # argument's value comes from; the card shows one badge per field.
 
 # A study folder (study.yml `lines`) with its copy of the test series, the
-# study's default cards (`content`, YAML lines) that copy's standard_table_style
+# study's default cards (`content`, YAML lines) that copy's style_table
 # `content:` -- a study's default cards are its copy of its series, each
 # with an `id:` (tflspec#1078; spec/defaults.yml takes no `content:`)
 .badge_dir <- function(lines, content) {
@@ -10,7 +10,7 @@
   dir.create(file.path(d, "spec"), recursive = TRUE)
   writeLines(lines, file.path(d, "study.yml"))
   invisible(tfl_copy_templates(d, series = test_series))
-  f <- file.path(d, "spec", "series", test_series, "templates", "standard_table_style.yml")
+  f <- file.path(d, "spec", "series", test_series, "templates", "style_table.yml")
   y <- readLines(f, encoding = "UTF-8")
   at <- grep("^content:", y)
   nxt <- grep("^[A-Za-z_]+:", y)
@@ -21,7 +21,7 @@
 
 .badge_study <- function() {
   skip_if_not(is.function(tryCatch(getExportedValue("tflspec", "tfl_tpl_args"), error = function(e) NULL)))
-  d <- .badge_dir(c("study_id: X", "spec_version: 2", "settings:", "  sd_missing: \"-\""),
+  d <- .badge_dir(c("study_id: X", "spec_version: 3", "settings:", "  sd_missing: \"-\""),
                   c("  - id: blanks", "    plan_blanks:", "      where: between_groups"))
   tflspec::tfl_read_study_spec(d)
 }
@@ -54,7 +54,7 @@ test_that("demog: each of the four badges is on the right argument", {
   expect_identical(b$key, "settings.sd_missing")
   expect_identical(as.character(b$study), "-")
   # a key the old lookup misses: given in the report, the study has plan_cells.default
-  d <- .badge_dir(c("study_id: X", "spec_version: 2"),
+  d <- .badge_dir(c("study_id: X", "spec_version: 3"),
                   c("  - id: cells", "    plan_cells:", "      default: \"{n} ({pct}%)\""))
   rows2 <- .tpl_args_rows("demog", tflspec::tfl_read_study_spec(d), "SAF")
   b2 <- .tpl_badge_of("count_cell", list(count_cell = "{n}"), rows2)

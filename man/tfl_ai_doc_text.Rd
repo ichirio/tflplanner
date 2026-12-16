@@ -21,8 +21,13 @@ reaches it as nothing.  This turns one into Markdown: a \code{.docx}'s
 paragraphs with its heading styles as \verb{#} headings, its list paragraphs
 as \code{-} items and its tables as Markdown tables (needs the officer
 package); a \code{.pdf}'s text page by page, each page marked \verb{<!-- page n -->} (needs pdftools); a \code{.xlsx} / \code{.xls} sheet by sheet, each sheet a
-heading and a Markdown table of its cells (readxl).  A \code{.md} or \code{.txt}
-is its own text.  \code{\link[=tfl_ai_prepare]{tfl_ai_prepare()}} calls it for \verb{docs = } and for the
+heading and a Markdown table of its cells (readxl); a \code{.pptx} slide by
+slide, each slide a heading, its text and its tables (officer); a
+\code{.csv} / \code{.tsv} as one Markdown table; an \code{.rtf} (a TLF or a shell) as
+its paragraphs and its table rows as Markdown tables; an \code{.html} /
+\code{.htm} page as its headings, tables and text.  A \code{.md}, \code{.txt}, \code{.xml},
+\code{.json}, \code{.yaml} or \code{.yml} is its own text.  An old binary \code{.doc} /
+\code{.ppt} is not read: save it as \code{.docx} / \code{.pptx}.  \code{\link[=tfl_ai_prepare]{tfl_ai_prepare()}} calls it for \verb{docs = } and for the
 TOC / SHELL workbook the agent may open, and names the text files in
 \code{AGENTS.md}.
 }

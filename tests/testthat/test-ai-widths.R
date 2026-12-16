@@ -99,7 +99,8 @@ test_that("a listing's columns get widths from their variables and headers", {
   o <- spec_output("listing", "L-1", content = list(tflspec::tfl_item("plan_listing", list(cols = list(
     col("USUBJID", "Subject"), col("ASTDT", "Start date"), col("ASTDY", "Study day of onset"),
     col(c("AEBODSYS", "AEDECOD"), "SOC / PT"), col("ASTDY", "Day", width = 6))))))
-  o$data <- list(source = "dataset", dataset = "ADAE")
+  o$data <- list(source = "dataset", data = "adae_sub")
+  o$ard$analysis_data <- list(list(id = "adae_sub", from = "ADAE"))
   w <- vapply(tflspec:::.ai_listing_widths(o, vars)$content[[1L]]$args$cols, function(cl) cl$args$width, 1)
   expect_identical(unname(w), c(12, 10, 18, 20, 6))
   # a table is not touched

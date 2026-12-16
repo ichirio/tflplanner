@@ -51,13 +51,83 @@ test_that("a PDF: its text page by page, each page marked", {
 })
 
 test_that("what is not a document, or a package missing, is said", {
-  f <- file.path(withr::local_tempdir(), "x.rtf")
+  f <- file.path(withr::local_tempdir(), "x.zzz")
   writeLines("x", f)
   expect_error(tfl_ai_doc_text(f), "not a document this reads")
   expect_error(tfl_ai_doc_text(file.path(dirname(f), "none.docx")), "no file")
   md <- file.path(dirname(f), "note.md")
   writeLines(c("# A note", "", "text"), md)
   expect_identical(tfl_ai_doc_text(md), "# A note\n\ntext")
+})
+
+test_that("6-2-3-4-1: a .csv / .tsv as a Markdown table", {
+  d <- withr::local_tempdir()
+  f <- file.path(d, "sets.csv")
+  utils::write.csv(data.frame(Set = c("SAF", "FAS"), Definition = c("all treated", "a, b")), f,
+                   row.names = FALSE)
+  expect_identical(tfl_ai_doc_text(f),
+                   "| Set | Definition |\n| --- | --- |\n| SAF | all treated |\n| FAS | a, b |")
+  f <- file.path(d, "sets.tsv")
+  writeLines(c("Set\tDefinition", "SAF\tall treated"), f)
+  expect_identical(tfl_ai_doc_text(f), "| Set | Definition |\n| --- | --- |\n| SAF | all treated |")
+})
+
+test_that("6-2-3-4-1: a .pptx slide by slide, its text and tables", {
+  skip_if_not_installed("officer")
+  p <- officer::read_pptx()
+  p <- officer::add_slide(p, layout = "Title and Content", master = "Office Theme")
+  p <- officer::ph_with(p, "Study DMY-001", location = officer::ph_location_type("title"))
+  p <- officer::ph_with(p, data.frame(Set = c("SAF", "FAS"), Definition = c("all treated", "all randomized")),
+                        location = officer::ph_location_type("body"))
+  f <- file.path(withr::local_tempdir(), "plan.pptx")
+  print(p, target = f)
+  expect_identical(tfl_ai_doc_text(f), paste0(
+    "## Slide 1\n\nStudy DMY-001\n\n| Set | Definition |\n| --- | --- |\n",
+    "| SAF | all treated |\n| FAS | all randomized |"))
+})
+
+test_that("6-2-3-4-1: an .rtf TLF: its titles and footnotes as text, its table as Markdown", {
+  skip_if_not_installed("rtfreporter")
+  df <- data.frame(Characteristic = c("Age", "Sex"), Placebo = c("50", "M"), Drug = c("51", "F"))
+  doc <- rtfreporter::rtf_document() |>
+    rtfreporter::rtf_tables(list(rtfreporter::rtftable(df)),
+                            titles = c("Table 14.1.1", "Demographics (DMY-001)"),
+                            footnotes = "Fictional data.")
+  f <- file.path(withr::local_tempdir(), "t1.rtf")
+  suppressMessages(rtfreporter::generate_rtfreport(doc, f, overwrite = TRUE))
+  expect_identical(tfl_ai_doc_text(f), paste0(
+    "Table 14.1.1\n\nDemographics (DMY-001)\n\n| Characteristic | Placebo | Drug |\n| --- | --- | --- |\n",
+    "| Age | 50 | 51 |\n| Sex | M | F |\n\nFictional data."))
+})
+
+test_that("6-2-3-4-1: an .html page: headings, tables and text", {
+  f <- file.path(withr::local_tempdir(), "sap.html")
+  writeLines(c("<html><head><title>x</title><style>p {}</style></head><body>",
+               "<h1>Study DMY-001</h1><p>Sets &amp; text</p><h2>Sets</h2>",
+               "<table><tr><th>Set</th><th>Definition</th></tr><tr><td>SAF</td><td>all <b>treated</b></td></tr></table>",
+               "</body></html>"), f)
+  expect_identical(tfl_ai_doc_text(f), paste0(
+    "# Study DMY-001\n\nSets & text\n\n## Sets\n\n| Set | Definition |\n| --- | --- |\n",
+    "| SAF | all treated |"))
+})
+
+test_that("6-2-3-4-1: an .xml / .json / .yaml as its own text", {
+  d <- withr::local_tempdir()
+  for (x in c("xml", "json", "yaml", "yml")) {
+    f <- file.path(d, paste0("study.", x))
+    writeLines(c("study: DMY-001", "  sets: SAF"), f)
+    expect_identical(tfl_ai_doc_text(f), "study: DMY-001\n  sets: SAF")
+  }
+})
+
+test_that("6-2-3-4-2: an old .doc / .ppt: save it as .docx / .pptx; another format: the list", {
+  d <- withr::local_tempdir()
+  writeLines("x", f <- file.path(d, "sap.doc"))
+  expect_error(tfl_ai_doc_text(f), "save it as .docx", fixed = TRUE)
+  writeLines("x", f <- file.path(d, "plan.ppt"))
+  expect_error(tfl_ai_doc_text(f), "save it as .pptx", fixed = TRUE)
+  writeLines("x", f <- file.path(d, "x.zzz"))
+  expect_error(tfl_ai_doc_text(f), "(.docx, .pptx, .pdf,", fixed = TRUE)
 })
 
 test_that("a document already in ai/docs/ and named from there is kept, not copied onto itself", {
@@ -189,4 +259,13 @@ test_that("study_facts.md says the study's count cell as the shell writes it, an
   x <- .ai_facts_cells(NULL)
   expect_match(x[1L], "none set", fixed = TRUE)
   expect_match(x[2L], "no N", fixed = TRUE)
+})
+
+test_that("6-2-3-4-1, 6-2-3-4-2: the AI tab's docs help names every format tfl_ai_doc_text() reads", {
+  for (lang in c("en", "ja")) {
+    help <- .ai_docs_help(function(x) tr(x, lang))
+    for (ext in names(.ai_doc_formats())) {
+      expect_match(help, sprintf("\\.%s(?![a-z])", ext), perl = TRUE, info = paste(lang, ext))
+    }
+  }
 })

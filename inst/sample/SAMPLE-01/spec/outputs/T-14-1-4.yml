@@ -1,9 +1,10 @@
+spec_version: 3
 id: T-14-1-4
 kind: table
 label: Demographic characteristics of the screen failures (an analysis set by a condition
   alone)
 template:
-  name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]
+  name: [tflspec_v1/page_standard, tflspec_v1/style_table]
 codelists:
   ARMNRS:
     - value: SCREEN FAILURE
@@ -36,43 +37,42 @@ data:
     from: ADSL
     population: SCRF
 analysis:
-  analyses:
-    - id: BIGN
-      method: categorical
-      data: adsl_scrf
-      variables:
-        - ARMNRS
-      purpose: PRIMARY OUTCOME MEASURE
-    - id: CONT
-      label: Continuous
-      method: continuous
-      data: adsl_scrf
-      by:
-        - ARMNRS
-      variables:
-        - AGE
-      statistics:
-        - 'N'
-        - mean
-        - sd
-        - median
-        - min
-        - max
-      purpose: PRIMARY OUTCOME MEASURE
-    - id: CAT
-      label: Categorical
-      method: categorical
-      data: adsl_scrf
-      by:
-        - ARMNRS
-      variables:
-        - AGEGR1
-        - SEX
-        - RACE
-      statistics:
-        - 'n'
-        - p
-      purpose: PRIMARY OUTCOME MEASURE
+  - id: BIGN
+    method: categorical
+    data: adsl_scrf
+    variables:
+      - ARMNRS
+    purpose: PRIMARY OUTCOME MEASURE
+  - id: CONT
+    label: Continuous
+    method: continuous
+    data: adsl_scrf
+    by:
+      - ARMNRS
+    variables:
+      - AGE
+    statistics:
+      - 'N'
+      - mean
+      - sd
+      - median
+      - min
+      - max
+    purpose: PRIMARY OUTCOME MEASURE
+  - id: CAT
+    label: Categorical
+    method: categorical
+    data: adsl_scrf
+    by:
+      - ARMNRS
+    variables:
+      - AGEGR1
+      - SEX
+      - RACE
+    statistics:
+      - 'n'
+      - p
+    purpose: PRIMARY OUTCOME MEASURE
 content:
   - table_plan:
       cols: ARMNRS

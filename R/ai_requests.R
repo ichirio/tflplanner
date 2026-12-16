@@ -542,10 +542,11 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
 #'   \item{`none_asked`}{the drafts are none of the reports asked for:
 #'     `asked`, `has`.}
 #' }
-#' [tfl_ai_run()] adds three, for a report that passed its checks:
-#' `not_built` (`reports`, not built in this run: `Rscript run.R
-#' <request>`), `no_package` (`report`, `package`: R has no such package),
-#' `build_failed` (`report`, `problem`, `repair`).
+#' [tfl_ai_run()] adds four, for a report that passed its checks:
+#' `check_problems` (`reports`, `repair`: the SPEC checks with the study's
+#' data found errors or warnings), `not_built` (`reports`, not built in
+#' this run: `Rscript run.R <request>`), `no_package` (`report`, `package`:
+#' R has no such package), `build_failed` (`report`, `problem`, `repair`).
 #'
 #'   The manifest is every report the drafts make, for the person to check
 #'   the count against the TOC (one TOC row can be several reports): a

@@ -1,4 +1,4 @@
-# tflspec_v1/templates/tflspec_summary.yml
+# tflspec_v1/templates/t_summary.yml
 # Purpose: To generate summary tables that display categorical and/or
 # descriptive statistics such as in Demography, baseline Characteristics,
 # analysis population, summary of result by visits ...
@@ -7,18 +7,27 @@
 # plus its own full set of defaults, no link to demog).  Not DM-specific:
 # the label, and the analysis set is a param (population).  This first
 # version reads one ADSL-like row; a summary by visit is not in it yet.
-name: tflspec_summary
+name: t_summary
 label: Summary
-extends: [standard_letter, standard_table_style]
+extends: [page_standard, style_table]
 params:
   population:
     type: string
     input: pick
     choices: populations
-    default: !series population_safety
+    required: true
+    step: data
+    tier: required
+    description: The analysis set adsl_sub keeps (data.yml's populations); no default, give the one the table or figure is of.
+  where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
     step: data
     tier: usual
-    description: The analysis set adsl_sub keeps (data.yml's populations).
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   by:
     type: list<column>
     input: pick
@@ -51,6 +60,13 @@ params:
     step: analysis
     tier: usual
     description: A Total column from the overall rows.
+  total_label:
+    type: string
+    input: text
+    default: !series total_label
+    step: content
+    tier: usual
+    description: The heading of the Total column.
   missing_row:
     type: logical
     input: pick
@@ -95,6 +111,18 @@ params:
     step: analysis
     tier: other
     description: An analysis id for each variable; empty for the variable's name.
+  statistics:
+    type: list<string>
+    input: pick
+    choices: stats
+    ordered: true
+    default: ~
+    step: analysis
+    tier: other
+    description: More statistics of the continuous variables for the ARD, by
+      their names in the statistics catalog (tfl_ard_statistics(), or the
+      standard's ard_statistics.yml); the ARD has the statistics the cells
+      name, then these.
   formats:
     type: map<string,number|string>
     input: table
@@ -158,8 +186,8 @@ params:
     step: content
     tier: usual
     description: The cell template of a categorical count; empty for the
-      study's, the plan_cells of its defaults.yml (an n (%) template has no
-      default of its own, canon 2026-11-16).
+      series' style_table cells card (n (%), 0 for no count; an n (%)
+      template has no default of its own, canon 2026-11-16).
   col_header:
     type: rows<line, cols, span, text>
     input: table
@@ -184,13 +212,17 @@ params:
         type: string
         input: text
         description: "What prints, with the tokens {col} {col1} (the column's keys) and {n} {n1} (its N); \\n a line break."
-    default: ~
+    default:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: each, text: "{col}"}
+      - {line: "2", cols: row_label, text: Characteristic}
+      - {line: "2", cols: .values, span: each, text: "(N={n})"}
     step: content
     tier: other
     description: "The whole column header, one row a cell (line, cols, span,
-      text), as the tables sheet's col_header; empty for the study's, the
-      plan_col_header of its defaults.yml (the arm name line and the (N={n})
-      line there)."
+      text), as the tables sheet's col_header.  The default is the arm name
+      line over Characteristic and the (N={n}) line under it.  Given, it
+      replaces that header whole, and so does a child template's default."
   col_header_values:
     type: map<string,logical|string|r>
     input: table
@@ -213,10 +245,21 @@ derive:
   # the header's N counts (canon 11-28, CANON-6: two params, the same row
   # by default)
   denominator_row: {if: "{denominator}", then: "{denominator}", else: "{col_header_n_data}"}
+  # the continuous variables' statistics: those the cells name, then the
+  # report's more (statistics)
+  cell_statistics: {tokens: "{cells}"}
+  continuous_statistics: {unique: ["{cell_statistics}", "{statistics}"]}
+  # something to summarise: a continuous or a categorical variable
+  any_vars: {if: "{continuous}", then: true, else: "{categorical}"}
+check:
+  - fail: {if: "{any_vars}", else: true}
+    message: "Give continuous or categorical (or both): the variables of the rows."
+    args: [continuous, categorical]
 data:
   - id: adsl_sub
     from: ADSL
     population: "{population}"
+    where: "{where}"
 analysis:
   - id: BIGN
     label: Subjects per group
@@ -232,7 +275,7 @@ analysis:
     by: ["{by}"]
     overall: "{total}"
     variables: "{continuous}"
-    statistics: [N, mean, sd, median, min, max]
+    statistics: "{continuous_statistics}"
     formats: "{formats}"
   - id: CAT
     analyses: {per: variable, ids: "{analysis_ids}"}
@@ -251,12 +294,21 @@ analysis:
 content:
   - table_plan: {cols: "{by}", rows: {group: variable}}
   - plan_labels: "{labels}"
+    id: labels
   - plan_nest: "{nest}"
+    id: nest
   - plan_cells:
       continuous: "{cells}"
       categorical: "{count_cell}"
+    id: count_cells
+  # (the Total column: the overall rows, as the built-in demographics wrote it)
+  - plan_total: {label: "{total_label}", position: last}
+    id: total
+    when: "{total}"
   - plan_col_header: {header: "{col_header}", values: "{col_header_values}"}
+    id: header
   - plan_paginate_rows: {max_rows: "{max_rows}", split: group_safe}
+    id: paginate
 page:
   titles: ~
   footnotes: ~
