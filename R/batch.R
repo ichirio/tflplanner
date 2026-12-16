@@ -65,7 +65,7 @@
 batch_code <- function(x, date = Sys.Date(), root = ".") {
   lay <- study_layout()
   spec <- x$ard %||% .empty_ard_spec()
-  ids <- unique(stats::na.omit(spec$analyses$output_id))
+  ids <- .ard_report_ids(x)
   ard_progs <- file.path(lay[["programs_ard"]],
                          vapply(ids, .ard_prog_name, ""))
   out_ids <- x$outputs$output_id
@@ -294,8 +294,7 @@ autoexec_all_code <- function(date = Sys.Date()) {
     p <- cat_ds$path[match(ds, cat_ds$dataset)]
     unique(p[!is.na(p) & nzchar(p)])
   }
-  spec <- x$ard %||% .empty_ard_spec()
-  a_ids <- unique(stats::na.omit(spec$analyses$output_id))
+  a_ids <- .ard_report_ids(x)
   ard <- lapply(a_ids, function(id) path_of(.report_datasets(x, id, "table")))
   names(ard) <- file.path(lay[["programs_ard"]], vapply(a_ids, .ard_prog_name, ""))
   ids <- x$outputs$output_id
@@ -557,8 +556,7 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
 # A report that reads none has no row; a lookup that fails is that report's
 # row, not an error.  A run must not start on a read not known.
 .batch_report_reads <- function(x) {
-  spec <- x$ard %||% .empty_ard_spec()
-  ids <- unique(stats::na.omit(spec$analyses$output_id))
+  ids <- .ard_report_ids(x)
   out_ids <- x$outputs$output_id
   row <- function(report, reads, kind, reason = NA_character_) {
     data.frame(report = report, reads = reads, kind = kind, reason = reason,
