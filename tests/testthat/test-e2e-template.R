@@ -106,8 +106,8 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
   # this study ("<series>/<template>": the study's copies, not typed here);
   # the ids of its fields derive from that name as the app derives them
   stp <- .tpl_list("table", file.path(base, "studies", "SAMPLE-01"))
-  tpl <- stp$name[grepl("^[^/]+/tflspec_summary$", stp$name)][1L]
-  skip_if(is.na(tpl), "no series template tflspec_summary in the dialog")
+  tpl <- stp$name[grepl("^[^/]+/t_summary$", stp$name)][1L]
+  skip_if(is.na(tpl), "no series template t_summary in the dialog")
   tpl_id <- .tpl_id_part(tpl)
 
   # (d) the dialog's first OK makes the report

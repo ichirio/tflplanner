@@ -1,7 +1,7 @@
-# tflspec_v1/templates/km_simple.yml
-name: km_simple
+# tflspec_v1/templates/f_km_fn.yml
+name: f_km_fn
 label: KM curves
-extends: [standard_letter, standard_figure_style]
+extends: [page_standard, style_figure]
 figure: km_curves
 params:
   param:

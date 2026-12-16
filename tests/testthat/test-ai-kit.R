@@ -56,8 +56,8 @@ test_that("the blank study unpacks, reads, and its items are what the schema tak
   files <- tfl_ai_unpack(kit_file("04_blank_spec.md"), d, overwrite = TRUE)
   # (the study's page and default cards: its copy of the series' styles)
   expect_true(all(c("study.yml", "spec/data.yml", "spec/toc.yml",
-                    "spec/series/tflspec_v1/templates/standard_letter.yml",
-                    "spec/series/tflspec_v1/templates/standard_table_style.yml",
+                    "spec/series/tflspec_v1/templates/page_standard.yml",
+                    "spec/series/tflspec_v1/templates/style_table.yml",
                     "spec/_assumptions.yml") %in%
                     sub(paste0("^", normalizePath(d, "/"), "/"), "", files)))
   st <- tflspec::tfl_read_study_spec(d)
@@ -143,7 +143,7 @@ test_that("tfl_ai_review(): a flawed answer gives the AI its fixes and writes th
   x <- sub("      name: row_label", "      nmae: row_label", x, fixed = TRUE)
   writeLines(x, t1)
   t9 <- file.path(d, "spec", "outputs", "T-9.yml")
-  writeLines(c("id: T-9", "kind: table", "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}", "content:",
+  writeLines(c("id: T-9", "kind: table", "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}", "content:",
                "  - table_plan: {cols: TRT01A}"), t9)
   unlink(file.path(d, "spec", "_assumptions.yml"))
   r <- NULL

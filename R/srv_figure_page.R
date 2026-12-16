@@ -459,7 +459,7 @@
       shiny::uiOutput("pat_count", inline = TRUE),
       shiny::p(class = "small text-muted w-100 mb-0",
                help_tip(c(t("A value is changed in the definition it comes from (its badge), so every report whose style has that definition takes it; a value no definition sets goes to standard. Until the study is saved, the preview and the program show the saved page."),
-                          t("The paper is the page's first property: a style that changes it says so in its name (small_a4).")))),
+                          t("The paper is the page's first property: a report on A4 sets it (paper_size) in its own page.")))),
       copy_note(.pgs_spec(shiny::isolate(rv$p)), .pgs_chain(.pgs_spec(shiny::isolate(rv$p))$study, now)))
   })
   output$pat_count <- shiny::renderUI({

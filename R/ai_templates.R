@@ -135,14 +135,16 @@
 # likely ones and the answer's check).  One row a template: `name`
 # (`<series>/<template>` or the registry's), `kind`, `layout` (NA for a
 # series template), `package` (`series <series>` or the registry's package),
-# `label` and `source` ("series" or "registry").  The attribute `study_dir`
+# `label`, `source` ("series" or "registry") and `ai` (FALSE: a series
+# template's `ai: false`, tflspec 1-5-8, no candidate).  The attribute `study_dir`
 # is the study whose copy the series templates are read from (NULL: the
 # package's series).
 .ai_templates_shown <- function(kinds = report_types(), study_dir = NULL) {
   tt <- tflspec::tfl_templates()
   tt <- tt[tt$ai & tt$kind %in% kinds, , drop = FALSE]
   reg <- data.frame(name = tt$name, kind = tt$kind, layout = tt$layout, package = tt$package,
-                    label = tt$label, source = rep("registry", nrow(tt)), stringsAsFactors = FALSE)
+                    label = tt$label, source = rep("registry", nrow(tt)), ai = rep(TRUE, nrow(tt)),
+                    stringsAsFactors = FALSE)
   ser <- .ai_series_shown(kinds, study_dir)
   out <- rbind(ser, reg)
   rownames(out) <- NULL
@@ -165,7 +167,9 @@
   tt <- tt[tt$kind %in% kinds, , drop = FALSE]
   out <- data.frame(name = paste0(tt$series, "/", tt$template), kind = tt$kind,
                     layout = rep(NA_character_, nrow(tt)), package = paste("series", tt$series),
-                    label = tt$label, source = rep("series", nrow(tt)), stringsAsFactors = FALSE)
+                    label = tt$label, source = rep("series", nrow(tt)),
+                    ai = if (is.null(tt$ai)) rep(TRUE, nrow(tt)) else tt$ai %in% TRUE,
+                    stringsAsFactors = FALSE)
   attr(out, "study_dir") <- from
   out
 }
@@ -427,25 +431,29 @@
 }
 
 # The templates likely for reports of these titles (at most `n`, the best
-# first): a template's name's words count twice its description's
+# first), by each template's own metadata: its kind and the words of its
+# label (a series template's) or description (a registry template's).  Its
+# name's words only break a tie, after the series' template, which goes
+# first when the two match equally; an `ai: false` template (a sample,
+# tflspec 1-5-8) is none (spec: tflplanner 6-3-3-3)
 .ai_templates_likely <- function(titles, task, n = 3L, study_dir = NULL) {
   w <- .ai_tpl_words(titles)
   kinds <- if (identical(task, "figure")) "figure" else if ("listing" %in% w) "listing" else "table"
   tt <- .ai_templates_shown(kinds, study_dir)
+  tt <- tt[tt$ai %in% TRUE, , drop = FALSE]
   if (!nrow(tt) || !length(w)) return(character())
-  score <- vapply(seq_len(nrow(tt)), function(i) {
-    # (a series template: its name after the series, its label)
+  own <- lapply(seq_len(nrow(tt)), function(i) {
     if (identical(tt$source[i], "series")) {
-      nm <- strsplit(sub("^.*/", "", tt$name[i]), "_", fixed = TRUE)[[1L]]
-      d <- .ai_tpl_words(if (is.na(tt$label[i])) "" else tt$label[i])
+      list(name = strsplit(sub("^.*/", "", tt$name[i]), "_", fixed = TRUE)[[1L]],
+           words = .ai_tpl_words(if (is.na(tt$label[i])) "" else tt$label[i]))
     } else {
-      nm <- strsplit(tt$name[i], "_", fixed = TRUE)[[1L]]
-      d <- .ai_tpl_words(.ai_tpl_description(tflspec::.tpl_get(tt$name[i], "tfl_ai_prepare()")))
+      list(name = strsplit(tt$name[i], "_", fixed = TRUE)[[1L]],
+           words = .ai_tpl_words(.ai_tpl_description(tflspec::.tpl_get(tt$name[i], "tfl_ai_prepare()"))))
     }
-    2 * sum(nm %in% w) + sum(setdiff(d, nm) %in% w)
-  }, 0)
-  # (a tie: the series' template first)
-  o <- order(-score, tt$source != "series", tt$name)
+  })
+  score <- vapply(seq_len(nrow(tt)), function(i) sum(unique(c(tt$kind[i], own[[i]]$words)) %in% w), 0)
+  by_name <- vapply(own, function(x) sum(x$name %in% w), 0)
+  o <- order(-score, tt$source != "series", -by_name, tt$name)
   o <- o[score[o] > 0]
   tt$name[utils::head(o, n)]
 }

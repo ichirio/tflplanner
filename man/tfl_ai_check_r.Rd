@@ -76,7 +76,7 @@ dir.create(d)
 writeLines(c(
   "id: T-1",
   "kind: table",
-  "template: {name: tflspec_v1/tflspec_summary}",
+  "template: {name: tflspec_v1/t_summary}",
   "label: Fictional summary",
   "data:",
   "  - id: adae_sub",

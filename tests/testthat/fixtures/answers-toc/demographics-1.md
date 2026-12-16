@@ -6,7 +6,7 @@ outputs:
   - id: T-14-1-1
     kind: table
     label: Demographic and Baseline Characteristics
-    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
+    template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}
     analysis:
       - {id: N, method: total_n, dataset: ADSL, population: SAF}
       - {id: AGE, method: continuous, dataset: ADSL, population: SAF, by: [TRT01A], overall: true, variables: [AGE]}

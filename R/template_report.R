@@ -53,8 +53,8 @@
 
 # The templates of tflspec's series (tflspec#819/#824: tfl_series_list(), each
 # series' templates/<t>.yml): name "<series>/<t>", kind and label as
-# .tpl_series_head() reads them.  A style definition (standard_letter,
-# standard_table_style ...: the page or look a template extends) is no
+# .tpl_series_head() reads them.  A style definition (page_standard,
+# style_table ...: the page or look a template extends) is no
 # template and is left out, as tflspec's own list leaves it out.  None for a tflspec
 # with no series.  `dir`: the study whose copies are listed, each read as
 # the study's (its own kind and label; one only in the copy read at all).
@@ -250,8 +250,8 @@
   o <- p$spec$outputs[[output_id]]
   if (is.null(o) || !is.list(o$template) || is.null(o$template$name)) return(NULL)
   nm <- as.character(o$template$name)
-  # (a report that names its kind's styles -- [tflspec_v1/standard_letter,
-  # tflspec_v1/standard_table_style] -- is its own cards over those styles,
+  # (a report that names its kind's styles -- [tflspec_v1/page_standard,
+  # tflspec_v1/style_table] -- is its own cards over those styles,
   # not a template report: PR-3b, as tfl_template_to_spec() writes a
   # converted one)
   if (.tpl_names_style(nm, p$spec$study$dir)) return(NULL)
@@ -269,7 +269,7 @@
 # Whether a report (`o`, as its file says it) is a template report: it names
 # a template that is not a style of its series.  Every report names one
 # (PR-3b): a report written as its own code names its kind's styles
-# ([tflspec_v1/standard_letter, tflspec_v1/standard_table_style]), as a
+# ([tflspec_v1/page_standard, tflspec_v1/style_table]), as a
 # converted one does, and is no template report.
 .names_template <- function(o, study_dir) {
   t <- o$template
@@ -1334,7 +1334,7 @@
 # template: every one does (#868, decided by coordinator 11-26 night): the
 # one control "This report's population", the study's populations only,
 # whatever the template says of its `population` -- hidden (demog, a KM
-# type), shown (forest_hr, tflspec_hierarchy) or not at all (tflspec_v1's
+# type), shown (forest_hr, t_hierarchy) or not at all (tflspec_v1's
 # figures).  A `population` argument is never drawn as a field of its own
 # (.tpl_dialog_shown()); where the set is written: .tpl_pop_is_arg()
 .tpl_asks_report_pop <- function(prm) TRUE
@@ -1354,7 +1354,7 @@
 }
 
 # Whether the template takes its set as a shown argument (forest_hr,
-# tflspec_hierarchy): the one setter of a report's set
+# t_hierarchy): the one setter of a report's set
 # (.write_report_population(), .o_write_set()) then also writes that
 # argument, the same value; a hidden one, or none, is the report's set alone
 .tpl_pop_is_arg <- function(prm) {

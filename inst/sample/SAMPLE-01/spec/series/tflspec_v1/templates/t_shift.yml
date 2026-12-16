@@ -1,4 +1,4 @@
-# tflspec_v1/templates/tflspec_shift.yml
+# tflspec_v1/templates/t_shift.yml
 # Purpose: To count the subjects by a category at baseline (the rows) and
 # the same category after it (the columns, under each group), a page a
 # parameter: a shift table, such as the normal range indicator at baseline
@@ -39,9 +39,9 @@
 # names (not arguments) are worked out from the arguments when the
 # template is resolved; a call or a step whose derived value is nothing is
 # left out.
-name: tflspec_shift
+name: t_shift
 label: Shift from baseline
-extends: [standard_letter, standard_table_style]
+extends: [page_standard, style_table]
 params:
   population:
     type: string
