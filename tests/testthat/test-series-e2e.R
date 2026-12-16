@@ -65,7 +65,7 @@ series_card_type <- function(name, input, type, choices = NULL) {
   # (a sequence of plain values, typed: a value a line)
   if (grepl("^list<(string|number|integer)>$", type) && !identical(input, "pick")) return("lines")
   if (identical(type, "list<string>")) return("list")
-  switch(type, logical = "flag", number = "number", `list<column>` = "vars",
+  switch(type, logical = "flag", number = "number", integer = "number", `list<column>` = "vars",
          column = "var", level = "levels", `list<level>` = "levels",
          if (startsWith(type, "list<")) "list" else "text")
 }
