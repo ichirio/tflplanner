@@ -46,8 +46,10 @@ test_that("the series base templates' arguments have a heading and its Japanese"
     if (!is.data.frame(d)) next
     doc <- if (is.null(d$description)) rep("", nrow(d)) else d$description
     short <- ifelse(doc %in% names(.tpl_doc_labels), .tpl_doc_labels[doc], .tpl_arg_labels[d$name])
-    expect_identical(d$name[is.na(short)], character(), info = t)
-    expect_identical(setdiff(short[!is.na(short)], s[[1L]]), character(), info = t)
+    # (a heading the definition gives in both languages needs no row here)
+    own <- !is.na(d$label_en) & !is.na(d$label_ja)
+    expect_identical(d$name[is.na(short) & !own], character(), info = t)
+    expect_identical(setdiff(short[!is.na(short) & !own], s[[1L]]), character(), info = t)
   }
   expect_false(identical(tr("Listing of records", "ja"), "Listing of records"))
   expect_identical(tr("Variables that divide the listing", "ja") == "Variables that divide the listing", FALSE)
