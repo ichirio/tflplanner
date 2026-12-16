@@ -154,7 +154,8 @@ mention them in the assumptions only when they change what you write
   `spec/series/<series>/templates/page_standard.yml` (the study has the copy
   before you write).  Under its
   `page:`, the running `header:` and `footer:` lines the shells show at
-  the top and bottom of the page (`{PAGE}`, `{TOTAL_PAGES}`, `{PROGRAM}`,
+  the top and bottom of the page (`{PAGE}`, `{TOTAL_PAGES}`, `{PROGRAM_FULL}`
+  (the program's absolute path; `{PROGRAM}` as the run names it),
   `{DATETIME}` where the shell shows "Page x of y", a program name, a run
   date; lines at the top of the band under `first:`, at the bottom under
   `last:`), and the page itself when the shells say it (`rtf_page:
@@ -345,7 +346,7 @@ rounding: sas
 Footnotes are the report's `page.footnotes` (one per line, `left`),
 never a content item.  Keep the shell's order and wording; a footnote
 that holds a token ("Generated on: ...", a program name) is a `footer`
-line with `{DATETIME}` / `{PROGRAM}`.  "N = number of subjects in the
+line with `{DATETIME}` / `{PROGRAM_FULL}`.  "N = number of subjects in the
 analysis set" is a footnote too, not an instruction.
 
 ### 3.7 Levels in a fixed order → code lists
@@ -764,7 +765,7 @@ assumption).
 population, all `center`; T-2's `page.footnotes` its two lines, `left`.
 → the page configuration in the copy's `page_standard.yml` `page:`: `header` line 1 (`left` "XYZ-001",
 `right` "Page {PAGE} of {TOTAL_PAGES}") and `footer` line 1 (`left`
-"{PROGRAM}", `right` "Generated on: {DATETIME}"), as the shells' page
+"{PROGRAM_FULL}", `right` "Generated on: {DATETIME}"), as the shells' page
 shows.
 
 ### Shell T-1

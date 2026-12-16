@@ -113,15 +113,15 @@ templates/page_small.yml:
     source: package
     version: 0.0.24.9238
     template: page_small
-  at: 2026-12-08 12:00:00
-  md5: ace1496894fd36fd5485b62c17837950
+  at: 2026-12-16 22:23:05
+  md5: 538040d7636d001504060410d47814f1
 templates/page_standard.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: page_standard
-  at: 2026-12-08 12:00:00
-  md5: 32864783f8ac10efbbd6232ec06a100d
+  at: 2026-12-16 22:23:05
+  md5: c5731702dd47873843e1c85dfb6f919a
 templates/sample_dm_fn.yml:
   from:
     source: package
