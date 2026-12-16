@@ -316,6 +316,31 @@ test_that("the times a file prints are put aside, the rest kept", {
                                         "no time here"))
 })
 
+# spec: SR0685, SR0698 (tflspec 3-3-4, 3-4-5): the footer's {PROGRAM_FULL}
+# names the run's own folder; two runs of a report differ only there
+test_that("a report's program path is the same in two runs but the run's folder", {
+  d <- withr_tempdir()
+  w <- function(name, lines) {
+    p <- file.path(d, name)
+    writeLines(lines, p)
+    p
+  }
+  line <- function(run, prog = "T-1.R", sep = "/") paste0(
+    "\\ql /s/S-01", sep, "runs", sep, run, sep, "programs", sep, "tfl", sep, prog,
+    "       Generated on: 16Dec2026  22:10\\cell")
+  expect_identical(.batch_compare_file(w("a.rtf", line("20261216_221051_all")),
+                                       w("b.rtf", line("20261217_090000_all"))),
+                   "same but the time")
+  # (a set's run; on Windows the RTF writes each \ as \\)
+  expect_identical(.batch_compare_file(w("c.rtf", line("20261216_221051_report_wk1", sep = "\\\\")),
+                                       w("d.rtf", line("20261217_090000_report_wk1", sep = "\\\\"))),
+                   "same but the time")
+  # a program of another name still differs
+  expect_identical(.batch_compare_file(w("e.rtf", line("20261216_221051_all")),
+                                       w("f.rtf", line("20261217_090000_all", "T-2.R"))),
+                   "different")
+})
+
 # ---- the texts of the runs table -----------------------------------------------
 
 test_that("a time taken never reads negative", {

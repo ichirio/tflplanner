@@ -839,7 +839,11 @@ compare_batches <- function(study, batch, against = NULL) {
 }
 
 # a text file with its dates and times put aside: 2026-10-12 08:49:26,
-# 12Oct2026  08:49 (a report's {DATETIME}), an RTF's \creatim ...
+# 12Oct2026  08:49 (a report's {DATETIME}), an RTF's \creatim ...; and the
+# run's own folder in a path (a report's {PROGRAM_FULL}, tflspec#1300:
+# runs/20261216_221051_all/programs/tfl/T-14-1-1.R): only the folder's
+# name, runs/<stamp>_<what>[_<set>], is put aside, so that a program of
+# another name, or of another folder, still differs
 .batch_untimed <- function(f) {
   x <- readLines(f, warn = FALSE, encoding = "UTF-8")
   for (p in c("[0-9]{4}-[0-9]{2}-[0-9]{2}[ T][0-9]{2}:[0-9]{2}(:[0-9]{2})?",
@@ -847,7 +851,9 @@ compare_batches <- function(study, batch, against = NULL) {
               "\\\\(creatim|revtim|printim)[^}]*")) {
     x <- gsub(p, "<time>", x, perl = TRUE, useBytes = TRUE)
   }
-  x
+  # (the separator / or \, which an RTF writes \\)
+  gsub("(runs[/\\\\]+)[0-9]{8}_[0-9]{6}_(ard|report|all)(_[^/\\\\]*)?(?=[/\\\\])",
+       "\\1<run>", x, perl = TRUE, useBytes = TRUE)
 }
 
 # A batch folder's state, short, for the runs table: running (and for how

@@ -134,7 +134,7 @@ sheets$header <- do.call(tbl, c(
         "Kaplan-Meier Plot of Time to First Dermatologic Event",
         "<Safety Analysis Set>")))
 sheets$footer <- tbl(
-  list(line = "99", left = "{PROGRAM}       Generated on: {DATETIME}"),
+  list(line = "99", left = "{PROGRAM_FULL}       Generated on: {DATETIME}"),
   list(output_id = "T-14-1-1", line = "1",
        left = "SD = Standard Deviation."),
   list(output_id = "T-14-3-1", line = "1",
