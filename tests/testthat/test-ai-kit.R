@@ -37,7 +37,7 @@ kit_study <- function(name = "ai-kit-study") {
   d
 }
 
-test_that("the kit is seven flat files, small enough to attach", {
+test_that("the kit is eight flat files, small enough to attach", {
   d <- file.path(tempdir(), "ai-kit-files")
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
   expect_message(kit <- tflplanner_ai_manual(d), "Attach all files in")
