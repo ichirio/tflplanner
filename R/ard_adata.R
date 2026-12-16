@@ -49,6 +49,23 @@
   if (length(out)) out
 }
 
+# The data a `join` cell (`join(<data>, ...) | join(...)`) reads
+.adata_join_data <- function(v) {
+  v <- as.character(v[!is.na(v)])
+  m <- unlist(regmatches(v, gregexpr("\\bjoin\\(\\s*[A-Za-z.][A-Za-z0-9._]*", v)))
+  unique(sub("^join\\(\\s*", "", m))
+}
+
+# `join` cells with the data named `from` (a vector) called `to`
+.adata_join_rename <- function(v, from, to) {
+  for (i in which(!is.na(v))) {
+    at <- gregexpr("\\bjoin\\(\\s*[A-Za-z.][A-Za-z0-9._]*", v[i])
+    nm <- sub("^join\\(\\s*", "", regmatches(v[i], at)[[1L]])
+    regmatches(v[i], at) <- list(paste0("join(", ifelse(nm %in% from, to[match(nm, from)], nm)))
+  }
+  v
+}
+
 # the datasets an analysis data is made from: the first one, its analysis
 # set's, and those of the data whose subjects it keeps (in that order)
 .adata_datasets <- function(ad, id, po = NULL, seen = character()) {
@@ -342,7 +359,9 @@
   ad <- .adata_rows(x, output_id)
   list(analyses = paste(a$output_id[hit], a$analysis_id[hit], sep = " / "),
        data = ad$data_id[(!is.na(ad$from) & ad$from == id) |
-                           (!is.na(ad$subjects_in) & ad$subjects_in == id)])
+                           (!is.na(ad$subjects_in) & ad$subjects_in == id) |
+                           vapply(ad[["join"]] %||% rep(NA, nrow(ad)),
+                                  function(v) id %in% .adata_join_data(v), NA)])
 }
 
 # A name for a new analysis data: the dataset (or data) and the value a
@@ -425,7 +444,8 @@
 #'   other columns (`subjects_in`: an analysis data above whose subjects it
 #'   keeps, instead of `population_id`; `add`, `keep`, `distinct`: several
 #'   columns with `" | "` between them).
-#' @param old The name of the one to replace; `NULL`: a new one.
+#' @param old The name of the one to replace; `NULL`: a new one.  Its
+#'   other columns (`arrange`, `then`, `join`, `levels`) stay as they are.
 #' @param code R that makes the data itself (its value is the data); with
 #'   it the other columns but `from` stay blank.
 #' @return The `tflplanner`.
@@ -468,6 +488,10 @@ set_analysis_data <- function(x, output_id, data_id, from, population_id = NA,
     if (!identical(old, row$data_id) && row$data_id %in% ad$data_id) {
       stop("There is an analysis data '", row$data_id, "' already.", call. = FALSE)
     }
+    # (the columns this has no argument for -- arrange, then, join, levels --
+    # stay as they are; R that makes the whole data has none of them)
+    other <- setdiff(names(row), c("output_id", names(formals(set_analysis_data))))
+    if (is.na(row$code)) row[other] <- ad[i, other]
     ad[i, ] <- row
     # a new name: what used the old one (in this report) uses it
     if (!identical(old, row$data_id)) {
@@ -478,6 +502,7 @@ set_analysis_data <- function(x, output_id, data_id, from, population_id = NA,
       x$ard$analyses <- a
       ad$from[!is.na(ad$from) & ad$from == old] <- row$data_id
       ad$subjects_in[!is.na(ad$subjects_in) & ad$subjects_in == old] <- row$data_id
+      if (!is.null(ad[["join"]])) ad$join <- .adata_join_rename(ad$join, old, row$data_id)
     }
   }
   .adata_set_rows(x, output_id, ad)
@@ -514,13 +539,14 @@ import_analysis_data <- function(x, from_output, output_id, data_ids = NULL) {
     stop("No analysis data ", paste(miss, collapse = ", "), " in ", from_output, ".",
          call. = FALSE)
   }
-  # with what they are made from and kept to (those of the same report)
+  # with what they are made from, kept to and join (those of the same report)
   want <- character()
   ids <- data_ids
   while (length(new <- setdiff(unique(unlist(lapply(ids, function(id) .adata_chain(src, id)))),
                                want))) {
     want <- c(want, new)
-    ids <- intersect(stats::na.omit(src$subjects_in[match(new, src$data_id)]), src$data_id)
+    at <- match(new, src$data_id)
+    ids <- intersect(c(stats::na.omit(src$subjects_in[at]), .adata_join_data(src[["join"]][at])), src$data_id)
   }
   rows <- src[src$data_id %in% want, , drop = FALSE]
   # the names: the same, unless the report's program has them
@@ -538,6 +564,7 @@ import_analysis_data <- function(x, from_output, output_id, data_ids = NULL) {
   ren <- function(v) ifelse(!is.na(v) & v %in% rows$data_id, new_id[match(v, rows$data_id)], v)
   rows$from <- ren(rows$from)
   rows$subjects_in <- ren(rows$subjects_in)
+  if (!is.null(rows[["join"]])) rows$join <- .adata_join_rename(rows$join, rows$data_id, unname(new_id))
   rows$data_id <- unname(new_id)
   x <- .adata_set_rows(x, output_id, rbind(.adata_rows(x, output_id), rows))
   attr(x, "copied") <- unname(new_id)

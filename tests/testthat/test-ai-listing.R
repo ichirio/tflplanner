@@ -29,8 +29,8 @@ lst_answer <- function(id, extra = "") {
     sprintf("  - id: %s", id),
     "    kind: listing",
     "    label: Listing of Serious Adverse Events",
-    "    template: {name: tflspec_v1/standard_letter}",
-    "    data: {source: dataset, dataset: ADAE, population: SAF, where: !r 'AESER == \"Y\"', sort: [TRT01A, USUBJID, ASTDY]}",
+    "    template: {name: tflspec_v1/page_standard}",
+    "    data: [{id: adae_sub, from: ADAE, population: SAF, where: !r 'AESER == \"Y\"', arrange: [TRT01A, USUBJID, ASTDY]}]",
     "    content:",
     "      - plan_listing:",
     "          type: multiline",
@@ -126,10 +126,23 @@ test_that("a listing's answer: no analysis set, a dataset of parameters not kept
   bad <- sub("vars: [ASTDY]", "vars: [NOPE]", lst_answer("L-1"), fixed = TRUE)
   p <- one(bad)
   expect_true(any(p$severity == "error" & grepl("NOPE is not a variable of ADAE", p$problem)))
+  # the order of the row it prints: variables of the data
+  p <- one(sub("arrange: [TRT01A, USUBJID, ASTDY]", "arrange: [TRT01A, USUBJID, NOPE]", lst_answer("L-1"),
+               fixed = TRUE))
+  expect_true(any(p$severity == "error" & grepl("data adae_sub arrange", p$where, fixed = TRUE) &
+                    grepl("NOPE is not a variable of ADAE", p$problem)))
+  # the old data map (spec 9-3): not read, the answer told to write a data row
+  old <- sub("data: [{id: adae_sub, from: ADAE, population: SAF, where: !r 'AESER == \"Y\"', arrange: [TRT01A, USUBJID, ASTDY]}]",
+             "data: {source: dataset, dataset: ADAE, population: SAF, where: !r 'AESER == \"Y\"', sort: [TRT01A, USUBJID, ASTDY]}",
+             lst_answer("L-1"), fixed = TRUE)
+  expect_true(any(grepl("sort: [TRT01A", old, fixed = TRUE)))
+  p <- one(old)
+  expect_true(any(p$severity == "error" & grepl("could not be read", p$problem, fixed = TRUE) &
+                    grepl("a `data:` row", p$problem, fixed = TRUE)))
   # a lab listing keeping no parameter
   lab <- lst_answer("L-2")
-  lab <- sub("dataset: ADAE, population: SAF, where: !r 'AESER == \"Y\"', sort: [TRT01A, USUBJID, ASTDY]",
-             "dataset: ADLB, population: SAF, sort: [USUBJID]", lab, fixed = TRUE)
+  lab <- sub("id: adae_sub, from: ADAE, population: SAF, where: !r 'AESER == \"Y\"', arrange: [TRT01A, USUBJID, ASTDY]",
+             "id: adlb_sub, from: ADLB, population: SAF, arrange: [USUBJID]", lab, fixed = TRUE)
   lab <- lab[!grepl("TRT01A|AEBODSYS|ASTDY", lab)]
   lab <- c(lab[seq_len(grep("cols:", lab))],
            "            - {fn: listing_col, args: {vars: [AVAL], label: Value}}",
@@ -137,7 +150,7 @@ test_that("a listing's answer: no analysis set, a dataset of parameters not kept
   p <- one(lab)
   expect_true(any(p$severity == "error" & grepl("keeps no parameter", p$problem)))
   # kept by its parameter: fine
-  p <- one(sub("population: SAF, sort", "population: SAF, where: !r 'PARAMCD == \"ALT\"', sort", lab, fixed = TRUE))
+  p <- one(sub("population: SAF, arrange", "population: SAF, where: !r 'PARAMCD == \"ALT\"', arrange", lab, fixed = TRUE))
   expect_false(any(grepl("keeps no parameter", p$problem)))
   # analyses in a listing; a table function in its content
   p <- one(c(lst_answer("L-1")[1:7], "    analysis: [{id: A, method: categorical, data: ae, variables: [AESER]}]",
@@ -152,7 +165,7 @@ test_that("a listing read from an analysis data with R code: its columns are not
   ctx <- structure(list(task = "table", datasets = vars, populations = c("SAF", "ITT")),
                    class = "tfl_ai_context")
   a <- lst_answer("L-3")
-  a <- sub("data: {source: dataset, dataset: ADAE, population: SAF, where: !r 'AESER == \"Y\"', sort: [TRT01A, USUBJID, ASTDY]}",
+  a <- sub("data: [{id: adae_sub, from: ADAE, population: SAF, where: !r 'AESER == \"Y\"', arrange: [TRT01A, USUBJID, ASTDY]}]",
            "data: [{id: sae, from: ADAE, population: SAF, code: !r 'dplyr::mutate(adae, AGE_SEX = \"x\")'}]", a, fixed = TRUE)
   a <- sub("vars: [ASTDY], label: Start day", "vars: [AGE_SEX], label: Age / Sex", a, fixed = TRUE)
   a <- sub("vars: [AEBODSYS, AEDECOD]", "vars: [AEDECOD]", a, fixed = TRUE)
@@ -168,10 +181,10 @@ test_that("a data definition with `arrange` (the listing's sort in the data step
   ctx <- structure(list(task = "table", datasets = vars, populations = c("SAF", "ITT")),
                    class = "tfl_ai_context")
   a <- lst_answer("L-4")
-  a <- sub("data: {source: dataset, dataset: ADAE, population: SAF, where: !r 'AESER == \"Y\"', sort: [TRT01A, USUBJID, ASTDY]}",
+  a <- sub("data: [{id: adae_sub, from: ADAE, population: SAF, where: !r 'AESER == \"Y\"', arrange: [TRT01A, USUBJID, ASTDY]}]",
            "data: [{id: sae, from: ADAE, population: SAF, where: !r 'AESER == \"Y\"', arrange: [TRT01A, USUBJID, -ASTDY]}]", a, fixed = TRUE)
   a <- sub("vars: [AEBODSYS, AEDECOD]", "vars: [AEDECOD]", a, fixed = TRUE)
-  expect_true(any(grepl("arrange: [TRT01A", a, fixed = TRUE)))
+  expect_true(any(grepl("arrange: [TRT01A, USUBJID, -ASTDY]", a, fixed = TRUE)))
   p <- tfl_ai_check(tfl_ai_parse(paste(a, collapse = "\n"), task = "table"), ctx)
   expect_false(any(p$severity == "error"))
   expect_false(any(grepl("arrange", p$problem)))

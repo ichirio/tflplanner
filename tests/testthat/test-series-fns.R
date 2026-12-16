@@ -58,7 +58,7 @@ sfn_source <- function(root, r_dir = TRUE) {
 sfn_study <- function(root) {
   st <- file.path(root, "STUDY-F")
   dir.create(file.path(st, "spec", "outputs"), recursive = TRUE)
-  writeLines(c("spec_version: 2", "study_id: STUDY-F"), file.path(st, "study.yml"))
+  writeLines(c("spec_version: 3", "study_id: STUDY-F"), file.path(st, "study.yml"))
   writeLines(c("id: F-DEMO", "kind: figure", "label: a fictional figure", "template:",
                "  name: demo_v1/demo_fig"),
              file.path(st, "spec", "outputs", "F-DEMO.yml"))

@@ -105,9 +105,8 @@ test_that("a report's analysis set is read and set where its file has it: the da
   expect_identical(o2$data$population, "ITT")
   expect_null(o2$common)
   expect_identical(.o_population(o2), "ITT")
-  # (a data map with the set in `common:`: moved onto the data)
-  o3 <- .o_set_population(list(kind = "figure", common = list(population = "SAF"), data = list(steps = list())),
-                          "ITT")
+  # (a data map with no set yet: the set goes onto the data)
+  o3 <- .o_set_population(list(kind = "figure", data = list(steps = list())), "ITT")
   expect_identical(o3$data$population, "ITT")
   expect_null(o3$common)
   expect_null(.o_set_population(o, NA_character_)$data$population)
@@ -129,10 +128,11 @@ test_that("a report's analysis set is read and set where its file has it: the da
   f0 <- .o_set_population(f1, NA_character_)
   expect_null(f0$data)
   expect_true(is.na(.o_population(f0)))
-  # (an old figure: its set in `common:`, its steps with the set's join --
-  # read as it is; set again, the set goes on the data, `common:` out)
-  old <- list(id = "F-2", kind = "figure", common = list(population = "SAF"),
-              data = list(steps = .tpl_steps_from("ADTTE", list(dataset = "ADSL", where = "SAFFL == \"Y\""))))
+  # (a figure whose steps carry the set's join, read as it is; set again,
+  # the set stays on the data)
+  old <- list(id = "F-2", kind = "figure",
+              data = list(population = "SAF",
+                          steps = .tpl_steps_from("ADTTE", list(dataset = "ADSL", where = "SAFFL == \"Y\""))))
   expect_identical(.o_population(old), "SAF")
   o4 <- .o_set_population(old, "SAF")
   expect_identical(names(o4$data), c("population", "steps"))

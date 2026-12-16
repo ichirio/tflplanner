@@ -55,14 +55,13 @@
   tpl_data <- function() .tpl_data_cols(rv$study$path, rv$p)
   tpl_all_cols <- function() unique(unlist(lapply(tpl_data(), names)))
   # an argument's heading: "meaning (name)", its doc in the (i)
-  # (.tpl_arg_heading(): .tpl_arg_labels; the doc itself when it has none)
+  # (.tpl_arg_heading(): its short meaning; the doc itself when it has none)
   tpl_label <- function(prm, key = NULL) {
     if (identical(prm$name, "population") && isTRUE(prm$hidden)) {
       prm$doc <- "the analysis set's id (SAF)"
       prm$doc_ja <- NULL
     }
-    doc <- prm$doc %||% ""
-    short <- if (doc %in% names(.tpl_doc_labels)) .tpl_doc_labels[[doc]] else .tpl_arg_labels[prm$name]
+    short <- .tpl_arg_short(prm, t)
     lab <- .tpl_arg_heading(prm, t)
     # (the help: tflspec's Japanese when it gives one, .tpl_doc_shown())
     help <- .tpl_doc_shown(prm, t, lang)
@@ -111,8 +110,18 @@
                      if (is.null(args$data) && !is.null(dataset)) c(args, list(data = dataset)) else args)
     } else character()
     w <- switch(type,
-      population = shiny::selectInput(input_id, lab, pop_choices(),
-                                      selected = as.character(shown %||% ""), width = "100%"),
+      population = {
+        # (a required set with no value: the report's purpose proposes one,
+        # grey, never filled in; when the purpose is not clear, a note)
+        ps <- if (isTRUE(prm$required) && !is.null(tpl) && .tpl_blank(shown)) {
+          .tpl_suggest_population(rv$p, tpl, shiny::isolate(input$modal_desc))
+        } else character()
+        if (length(ps)) .tpl_suggest_select(input_id, lab, pop_choices(), ps, FALSE, list(), t) else
+          shiny::tagList(
+            shiny::selectInput(input_id, lab, pop_choices(),
+                               selected = as.character(shown %||% ""), width = "100%"),
+            if (!is.null(attr(ps, "note"))) shiny::div(class = "form-text text-muted", t(attr(ps, "note"))))
+      },
       data = shiny::selectInput(
         input_id, lab,
         c(if (is.null(shown)) stats::setNames("", ph("(default)")),
@@ -167,8 +176,17 @@
         ch <- tryCatch(.choice_values(prm$sources, ctx, tflplanner_language(), values = prm$choices),
                        error = function(e) character())
         cur <- as.character(shown %||% character())
+        # (a required `param` with no value: the data's PARAMCD values are the
+        # proposals; the only one is used)
+        pv <- if (!several && identical(prm$name, "param") && isTRUE(prm$required) && !length(cur)) {
+          u <- unique(as.character(unlist(ch)))
+          u <- u[!is.na(u) & nzchar(u)]
+          if (length(u)) u else .tpl_suggest_param(data)
+        } else character()
+        if (length(pv) == 1L) cur <- pv
         miss <- setdiff(cur, unlist(ch))
         if (length(miss)) ch <- if (is.list(ch)) c(as.list(stats::setNames(miss, miss)), ch) else c(miss, ch)
+        if (length(pv) > 1L) .tpl_suggest_select(input_id, lab, c("", pv), pv, FALSE, list(), t) else
         shiny::selectizeInput(
           input_id, lab,
           if (several) ch else c(stats::setNames("", ph(if (is.null(prm$default)) "(not chosen)" else "(default)")),
@@ -254,6 +272,14 @@
     nm <- input[[tpl_input(kind)]]
     if (is.null(nm) || !nzchar(nm)) NULL else nm
   }
+  # (the study's templates read ahead once its screen is drawn, #1086: the
+  # dialog's first opening then reads none of them, .tpl_warm())
+  shiny::observeEvent(rv$study$path, {
+    dir <- rv$study$path
+    session$onFlushed(function() later::later(function() {
+      if (!session$isClosed() && identical(shiny::isolate(rv$study$path), dir)) .tpl_warm(dir)
+    }), once = TRUE)
+  })
   tpl_modal_ui <- function() {
     shiny::tagList(lapply(report_types(), function(kind) {
       tp <- .tpl_list(kind, shiny::isolate(rv$study$path))
@@ -1390,7 +1416,7 @@
   tpl_ard_program <- shiny::reactive({
     id <- tpl_now()
     shiny::req(id)
-    a <- structure(rv$p$ard, class = "tfl_ard_spec")
+    a <- .with_figures(structure(rv$p$ard, class = "tfl_ard_spec"), rv$p)
     code <- if (any(a$analyses$output_id %in% id)) tryCatch(
       ard_program_code(a, id, dir = rv$study$path, codelists = .study_codelists(rv$p)),
       error = function(e) paste(t("The code cannot be written yet:"), conditionMessage(e)))

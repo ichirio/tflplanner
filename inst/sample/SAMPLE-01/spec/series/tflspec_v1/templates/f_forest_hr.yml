@@ -1,0 +1,308 @@
+# tflspec_v1/templates/f_forest_hr.yml
+name: f_forest_hr
+label: Forest plot, hazard ratio by subgroup
+extends: [page_standard, style_figure]
+figure: forest_hr
+params:
+  param:
+    type: string
+    input: pick
+    choices: levels(PARAMCD)
+    required: true
+    step: data
+    tier: required
+    description: The parameter (PARAMCD) whose time to event is compared; no default, give the endpoint (OS, PFS ...). A where on the report's own adtte_sub row replaces it.
+  population:
+    type: string
+    input: pick
+    choices: populations
+    default: !series population_efficacy
+    step: data
+    tier: usual
+    description: The analysis set adsl_sub keeps (data.yml's populations).
+  where:
+    type: r
+    input: condition
+    choices: vars(adtte_sub)
+    step: data
+    tier: other
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records adtte_sub keeps besides the parameter (an evaluator, a flag ...), as R; none - every record of the parameter."
+    help: {ja: "パラメータに加えて、adtte_sub に残すレコードの条件（R の式。評価者、フラグなど）。指定しない時は、そのパラメータの全レコード。"}
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: other
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
+  by:
+    type: column
+    input: pick
+    choices: vars(adsl_sub)
+    required: true
+    step: analysis
+    tier: required
+    description: The treatment variable compared.
+  ref:
+    type: level
+    input: pick
+    choices: levels(from_args(by))
+    default: ~
+    step: data
+    tier: usual
+    description: The reference arm; empty for the first in the code list.
+  comparison:
+    type: string
+    input: pick
+    choices: levels(from_args(by))
+    default: ~
+    step: analysis
+    tier: usual
+    description: The arm compared against the reference
+  conditions:
+    type: rows<subgroup,subgroup_lvl,where>
+    input: table
+    columns: params
+    default: []
+    step: analysis
+    tier: usual
+    description: The subgroup rows, one a subgroup level, after the ALL row.
+  subgroup_vars:
+    type: list<column>
+    input: pick
+    choices: vars(adsl_sub)
+    ordered: true
+    default: []
+    step: data
+    tier: usual
+    description: The subject-level variables the subgroup conditions read, joined from adsl_sub.
+  strata:
+    type: list<column>
+    input: pick
+    choices: vars(adtte_sub)
+    step: analysis
+    tier: usual
+    label: {en: "Stratification variables", ja: "層別の変数"}
+    description: "The variables of adtte_sub that stratify the overall row's Cox model (the primary analysis's); none - not stratified. The subgroups' rows are never stratified."
+    help: {ja: "全体の行の Cox モデルを層別する変数（`adtte_sub` の変数。主解析と同じ層別）。指定しない時は層別しない。サブグループの行は、いつも層別しない。"}
+  time:
+    type: column
+    input: pick
+    choices: vars(adtte_sub)
+    default: !series time
+    step: analysis
+    tier: other
+    description: The column of the time to event.
+  censor:
+    type: column
+    input: pick
+    choices: vars(adtte_sub)
+    default: !series censor
+    step: analysis
+    tier: other
+    description: The censoring column (0 is the event, any other value a censoring).
+  conf_level:
+    type: number
+    input: text
+    default: !series conf_level
+    step: analysis
+    tier: other
+    label: {en: "Confidence level", ja: "信頼水準"}
+    description: "The level of the hazard ratios' confidence intervals (0.95 is 95%); the column's heading and the axis title say it."
+    help: {ja: "ハザード比の信頼区間の水準（0.95 は 95%）。列の見出しと軸の題に、この水準を表示する。"}
+  formats:
+    type: map<string,number|string>
+    input: table
+    columns: {key: {label: {en: "Statistic", ja: "統計量"}}, value: {label: {en: "Format", ja: "書式"}}}
+    choices: stats
+    free: true
+    default: !series formats
+    step: analysis
+    tier: other
+    description: The decimals (or the format) of each statistic.
+      A report's names go over the series' formats; `!unset` removes one.
+  # (the look: forest_hr()'s params with its defaults; the call writes each
+  # one the report or the default gives, .fig_content_table())
+  subgroup_labels:
+    type: map<column,string>
+    input: table
+    columns: {key: {label: {en: "Variable", ja: "変数"}}, value: {label: {en: "Heading", ja: "見出し"}}}
+    choices: from_args(subgroup_vars)
+    default: ~
+    step: content
+    tier: other
+    description: The heading of each subgroup, by its variable (one of subgroup_vars);
+      empty for the common ADaM variables' labels (SEX, AGEGR1, RACE ...), else the variable's name.
+  overall_label:
+    type: string
+    input: text
+    default: All subjects
+    step: content
+    tier: usual
+    label: {en: "Overall row", ja: "全体の行の名前"}
+    description: "The name of the overall row (Overall, All patients ...)."
+    help: {ja: "全体の行の名前（例 Overall）。"}
+  heading:
+    type: string
+    input: text
+    step: content
+    tier: other
+    label: {en: "Heading of the rows", ja: "行の名前の列の見出し"}
+    description: "The heading of the column of the rows' names (Subgroup); none - no heading."
+    help: {ja: "行の名前の列の見出し（例 Subgroup）。指定しない時は見出しなし。"}
+  favours:
+    type: list<string>
+    input: text
+    ordered: true
+    default: ~
+    step: content
+    tier: other
+    description: Two labels under the axis, left and right of 1 (exactly two); empty for none.
+  x_label:
+    type: string
+    input: text
+    step: content
+    tier: other
+    label: {en: "Axis title", ja: "軸の題"}
+    description: "The title of the hazard ratio axis; none - Hazard Ratio (95% CI), the level of conf_level."
+    help: {ja: "ハザード比の軸の題。指定しない時は `Hazard Ratio (95% CI)`（水準は `conf_level`）。"}
+  x_breaks:
+    type: list<number>
+    input: text
+    default: ~
+    step: content
+    tier: other
+    description: The ticks of the hazard ratio axis; empty for ggplot2's.
+  x_min:
+    type: number
+    input: text
+    step: content
+    tier: usual
+    label: {en: "Start of the axis", ja: "軸の始まり"}
+    description: "Where the hazard ratio axis starts (0.1). None - the mirror of x_max about 1, or the data's range when neither is given. Only what is shown: an interval beyond the axis has an arrow at its end, and its text does not change."
+    help: {ja: "ハザード比の軸の始まり（例 0.1）。指定しない時は、`x_max` と 1 を中心に左右同じ幅。どちらも無い時はデータの範囲。表示だけを変える。軸を超える区間の端には矢印を付け、文字の値は変えない。"}
+  x_max:
+    type: number
+    input: text
+    step: content
+    tier: usual
+    label: {en: "End of the axis", ja: "軸の終わり"}
+    description: "Where the hazard ratio axis ends (10). None - the mirror of x_min about 1, or the data's range when neither is given. Only what is shown: an interval beyond the axis has an arrow at its end, and its text does not change."
+    help: {ja: "ハザード比の軸の終わり（例 10）。指定しない時は、`x_min` と 1 を中心に左右同じ幅。どちらも無い時はデータの範囲。表示だけを変える。軸を超える区間の端には矢印を付け、文字の値は変えない。"}
+  size_by_n:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: content
+    tier: other
+    description: A point's size by its subjects (N).
+  bold_headings:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: content
+    tier: other
+    description: The subgroups' headings in bold.
+  n_text:
+    type: logical
+    input: pick
+    choices: fixed
+    default: true
+    step: content
+    tier: other
+    label: {en: "N column", ja: "N の列"}
+    description: "Whether the column of the rows' subjects (N) is shown (false, for one, when n_by_arm has each arm's)."
+    help: {ja: "行ごとの症例数（N）の列を示すか。`n_by_arm` で群ごとの数を示す時などは false。"}
+  n_by_arm:
+    type: list<level>
+    input: pick
+    choices: levels(from_args(by))
+    ordered: true
+    default: ~
+    step: content
+    tier: other
+    description: The arms whose events / subjects are shown, a column each after N; empty for none.
+  hr_header:
+    type: string
+    input: text
+    step: content
+    tier: other
+    label: {en: "Heading of the hazard ratios", ja: "ハザード比の列の見出し"}
+    description: "The heading of the hazard ratio column; none - HR (95% CI), the level of conf_level."
+    help: {ja: "ハザード比の列の見出し。指定しない時は `HR (95% CI)`（水準は `conf_level`）。"}
+  hr_cell:
+    type: string
+    input: text
+    default: "{estimate:.2f} ({conf.low:.2f}, {conf.high:.2f})"
+    step: content
+    tier: other
+    label: {en: "Text of the hazard ratios", ja: "ハザード比の文字の書式"}
+    description: "How a hazard ratio and its interval are written, of estimate, conf.low and conf.high with their decimals, as a table's cell."
+    help: {ja: "ハザード比と区間の文字の書き方。表のセルと同じ書き方で、`estimate`・`conf.low`・`conf.high` に小数の桁を付けて書く。"}
+  min_events:
+    type: integer
+    input: text
+    step: content
+    tier: other
+    label: {en: "Fewest events", ja: "必要なイベント数"}
+    description: "The smallest number of events, of the two arms together, for which a row's hazard ratio is shown; a row with fewer is NC, with its N. None - every row that can be estimated (NE for one that cannot)."
+    help: {ja: "ハザード比を示すのに必要な、2 群のイベント数の合計。これより少ない行は、ハザード比の代わりに `NC` と示す（N は示す）。指定しない時は、推定できる行をすべて示す（推定できない行は `NE`）。"}
+  axis_title_width:
+    type: number
+    input: text
+    default: !study {key: figure_style.axis_title_width, fallback: 50}
+    step: content
+    tier: other
+    description: The number of characters after which an axis title wraps onto a new line
+      (the study's figure style, else 50); `!unset` for no wrap.
+derive:
+  # adtte_sub's records: the parameter (`param`), and the where param after it
+  rec_where: {if: "{where}", then: 'PARAMCD == "{param}" & ({where})', else: 'PARAMCD == "{param}"'}
+  # the Cox model: `strata` in the overall row only (the subgroups' rows are
+  # small, and a stratified model of them often cannot be estimated)
+  strata_text: {join: "{strata}", sep: ", "}
+  cox_formula:
+    if: "{strata}"
+    then: 'if ("{{subgroup}}" == "ALL") survival::Surv({time}, {censor} == 0) ~ {by} + survival::strata({strata_text}) else survival::Surv({time}, {censor} == 0) ~ {by}'
+    else: 'survival::Surv({time}, {censor} == 0) ~ {by}'
+data:
+  - id: adsl_sub
+    from: ADSL
+    population: "{population}"
+    where: "{subject_where}"
+  - id: adtte_sub
+    from: ADTTE
+    subjects_in: adsl_sub
+    add: ["{by}", "{subgroup_vars}"]
+    # (the parameter: this row's default, with the where param after it;
+    # a report's row of this id gives its own,
+    # data: [{id: adtte_sub, where: !r PARAMCD == "PFS"}])
+    where: !r "{rec_where}"
+    derive: !r '{by} = stats::relevel(factor({by}), ref = c(intersect("{ref}", {by}), levels(factor({by})))[1])'
+analysis:
+  - id: BIGN
+    label: Subjects per group
+    method: categorical
+    data: adsl_sub
+    variables: ["{by}"]
+    formats: "{formats}"
+  - id: HR
+    label: Hazard ratio, overall and in each subgroup level
+    method: regression
+    data: adtte_sub
+    params: [subgroup, subgroup_lvl, where]
+    conditions:
+      - {subgroup: ALL, subgroup_lvl: ALL, where: !r TRUE}
+      - "{conditions}"
+    where: !r "{where}"
+    args: !r formula = {cox_formula}, method = "coxph", package = "survival", exponentiate = TRUE, conf.level = {conf_level}
+    post: !r dplyr::mutate(group1 = "subgroup", group1_level = list("{subgroup}"), group2 = "subgroup_lvl", group2_level = list("{subgroup_lvl}"))
+    formats: "{formats}"
+page:
+  titles: ~
+  footnotes: ~

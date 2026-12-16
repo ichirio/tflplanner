@@ -38,13 +38,17 @@ Required for \code{"vertex"}, \code{"foundry"} and \code{"other"}.}
 \item{region}{The region (\code{"bedrock"}, \code{"claude_platform_aws"}: required).}
 
 \item{...}{Other settings, none of them secret: \code{workspace_id} (Claude
-Platform on AWS; otherwise \code{ANTHROPIC_AWS_WORKSPACE_ID} is read).}
+Platform on AWS; otherwise \code{ANTHROPIC_AWS_WORKSPACE_ID} is read);
+\code{aws_service} (\code{"bedrock"} with \code{auth = "sigv4"}): the service name
+the request is signed with (AWS Signature Version 4), e.g.
+\code{"bedrock"} or \code{"bedrock-mantle"}.  None: taken from the endpoint's
+host (\code{"bedrock"}).}
 }
 \value{
 \code{tfl_ai_api_connection_save()}, \code{tfl_ai_api_connection_delete()}:
 the file, invisibly.  \code{tfl_ai_api_connections()}: a data frame, a row
 per connection: \code{name}, \code{kind}, \code{model}, \code{endpoint}, \code{auth}, \code{region},
-\code{untested}.
+\code{aws_service}, \code{untested}.
 }
 \description{
 A connection is a name for one way to reach Claude through its API (spec

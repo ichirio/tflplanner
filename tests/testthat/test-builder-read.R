@@ -1,5 +1,5 @@
 # The builder's rows of a template report whose plan_labels() values are R
-# (demog_baseline's value_labels default, `!r study$codelists$SEX`): no
+# (t_dm_baseline's value_labels default, `!r study$codelists$SEX`): no
 # heading is read from them, and the form as drawn after the preview writes
 # no own plan_labels(); a value in R written back stays R (D1).
 
@@ -7,7 +7,7 @@ test_that("a template's R value labels are no heading: not copied into content, 
   skip_on_cran()
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))
-  nm <- "tflspec_v1/demog_baseline"
+  nm <- "tflspec_v1/t_dm_baseline"
   invisible(tfl_copy_templates(s$path, nm))
   s <- suppressMessages(reload_from_spec(s, home = home))
   id <- "T-14-1-9"
