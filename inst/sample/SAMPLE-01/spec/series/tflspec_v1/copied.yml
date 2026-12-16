@@ -106,7 +106,7 @@ templates/l_records.yml:
     source: package
     version: 0.0.24.9238
     template: l_records
-  at: 2026-12-16 18:15:12
+  at: 2026-12-08 12:00:00
   md5: 5803ea2c6287a283f522a3f7d19700d4
 templates/page_small.yml:
   from:
