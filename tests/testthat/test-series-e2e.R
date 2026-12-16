@@ -277,6 +277,8 @@ series_more <- list(
   t_dm_baseline = list(continuous = "AGE"),
   t_summary = list(continuous = "AGE"),
   f_km = list(param = "OS"), f_km_fn = list(param = "OS"),
+  # (its defaults, ADPC and the set PK: this study has neither)
+  t_pk_conc = list(population = "SAF", from = "ADLB", across = "AVISIT"),
   # (a subgroup of its own: a row of the sheet conditions)
   f_forest_hr = list(param = "OS", ref = "Control", comparison = "Drug X", subgroup_vars = "SEX",
                      conditions = list(list(subgroup = "SEX", subgroup_lvl = "F", where = tflspec::tfl_r('SEX == "F"')))))
