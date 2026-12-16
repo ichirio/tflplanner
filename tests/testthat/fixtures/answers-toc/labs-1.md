@@ -6,13 +6,11 @@ outputs:
   - id: T-14-3-5
     kind: table
     label: Shift from Baseline in Laboratory Normal Range Indicator at Cycle 2 Day 1
-    common: {population: SAF}
-    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
+    template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}
     data:
       - {id: adlb_c2, from: ADLB, population: SAF, where: !r 'AVISIT == "CYCLE 2 DAY 1" & PARAMCD %in% c("ALT", "AST")'}
     analysis:
-      analyses:
-        - {id: SHIFT, method: categorical, data: adlb_c2, by: [TRT01A, PARAMCD, BNRIND], variables: [ANRIND]}
+      - {id: SHIFT, method: categorical, data: adlb_c2, by: [TRT01A, PARAMCD, BNRIND], variables: [ANRIND]}
     content:
       - table_plan: {cols: [TRT01A, .label], rows: {group: PARAMCD}, label: BNRIND}
       - plan_cells: {categorical: "{n}"}
@@ -30,7 +28,7 @@ outputs:
         "2": {center: Shift from Baseline in Laboratory Normal Range Indicator at Cycle 2 Day 1}
         "3": {center: Safety Population}
 assumptions:
-  - {output_id: T-14-3-5, where: analysis.analysis_data, item: visit, assumption: "the shell's on-treatment visit is CYCLE 2 DAY 1; ALT and AST only", question: "Which visit, or the worst post-baseline value?"}
+  - {output_id: T-14-3-5, where: data, item: visit, assumption: "the shell's on-treatment visit is CYCLE 2 DAY 1; ALT and AST only", question: "Which visit, or the worst post-baseline value?"}
 ```
 
 Please check the assumptions before you use the file.

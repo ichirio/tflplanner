@@ -1,21 +1,14 @@
-# tflspec_v1/templates/km_1.yml
-# KM curves as a code SPEC figure (canon: KM is a template of code-SPEC
-# cards; plan 17.1).  The data are the figure's steps (the fit a named
-# step, survfit2()) and the content is ggsurvfit's cards, one `+` chain --
-# no figure content function (no `figure:` key).  The look is the study's
-# figure style (theme_tfl(), scale_colour_tfl()); the stroke of the marks, the band's alpha, the 0-1 range and the 0.2 breaks of the y axis
-# are fixed on the cards (a report adds a card or replaces one by its id).
-# The analysis set is the data's (`population:`, A2), the argument
-# `population`: the program makes its subjects and joins the records to
-# them; no step keeps it.  The parameter is the argument `param`, default OS
-# (an ADaM value keeps its default, canon 11-09): the data are steps, which a
-# report's data rows do not reach.  The parts that come and go (the band,
-# the censor marks, the median line, the number at risk, the linetypes, the
-# colours) are cards whose argument is a derived value that is nothing when
-# the part is off: the card drops with it.
-name: km_1
-label: KM curves
-extends: [standard_letter, standard_figure_style]
+# tflspec_v1/templates/sample_km_hybrid.yml -- a SAMPLE of a template whose
+# content is cards with one series function among them: f_km's cards, the
+# legend's place and look from sample_km_legend_theme()
+# (R/sample_km_legend_theme.R), one card, instead of f_km's inside-legend
+# derive and its theme card.  Use f_km (cards); this shows how a part
+# function is defined and called, and a company may delete it from its
+# copy.
+name: sample_km_hybrid
+label: "KM curves: a sample of a part function among cards (use f_km)"
+ai: false
+extends: [page_standard, style_figure]
 params:
   param:
     type: string
@@ -29,11 +22,11 @@ params:
   by:
     type: column
     input: pick
-    choices: vars(ADTTE)
+    choices: vars(adtte_sub)
     required: true
     step: data
     tier: required
-    description: The group variable; one curve a group.
+    description: The group variable; one curve a group (ADSL's, added to adtte_sub).
   population:
     type: string
     input: pick
@@ -53,10 +46,21 @@ params:
   where:
     type: r
     input: condition
-    choices: vars(ADTTE)
+    choices: vars(adtte_sub)
     step: data
     tier: other
-    description: Another condition on the records, besides the parameter (an evaluator, a flag ...), as R.
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records adtte_sub keeps besides the parameter (an evaluator, a flag ...), as R; none - every record of the parameter."
+    help: {ja: "パラメータに加えて、adtte_sub に残すレコードの条件（R の式。評価者、フラグなど）。指定しない時は、そのパラメータの全レコード。"}
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: other
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   time:
     type: column
     input: pick
@@ -84,9 +88,10 @@ params:
     type: enum[log|log-log|plain|logit|arcsin]
     input: pick
     choices: fixed
+    default: !series conf_type
     step: analysis
     tier: other
-    description: "The interval's transformation (survfit2(conf.type = )); not given: the KM method's default in the study's ARD methods (log-log in the sample standard)."
+    description: "The interval's transformation (survfit2(conf.type = )); the series' conf_type by default (log-log, SAS PROC LIFETEST's default, which differs from survfit's own default, log)."
   y_type:
     type: enum[survival|risk]
     input: pick
@@ -203,50 +208,33 @@ derive:
   y_label_survival: {if: "{y_type}", is: survival, then: Survival Probability}
   y_label_risk: {if: "{y_type}", is: risk, then: Cumulative Probability}
   y_title: {last: ["{y_label_survival}", "{y_label_risk}", "{y_label}"]}
-  where_step: {if: "{where}", then: {step: filter, expr: "{where}"}}
+  # adtte_sub's records: the parameter, and the where param after it
+  rec_where: {if: "{where}", then: 'PARAMCD == "{param}" & ({where})', else: 'PARAMCD == "{param}"'}
   use_linetypes: {if: "{linetypes}", then: true}
   linetype_item: {if: "{linetypes}", then: {values: "{linetypes}"}}
   colour_item: {if: "{colours}", then: {values: "{colours}"}}
   palette_item: {if: "{colours}", else: {palette: treatment}}
-  inside: {if: "{legend_position}", is: inside, then: "{legend_inside}"}
-  x_tr: {if: "{inside}", is: top_right, then: 0.98}
-  x_br: {if: "{inside}", is: bottom_right, then: 0.98}
-  x_tl: {if: "{inside}", is: top_left, then: 0.02}
-  x_bl: {if: "{inside}", is: bottom_left, then: 0.02}
-  legend_x: {last: ["{x_tr}", "{x_br}", "{x_tl}", "{x_bl}"]}
-  y_tr: {if: "{inside}", is: top_right, then: 0.98}
-  y_tl: {if: "{inside}", is: top_left, then: 0.98}
-  y_br: {if: "{inside}", is: bottom_right, then: 0.02}
-  y_bl: {if: "{inside}", is: bottom_left, then: 0.02}
-  legend_y: {last: ["{y_tr}", "{y_tl}", "{y_br}", "{y_bl}"]}
-  legend_xy: {if: "{inside}", then: ["{legend_x}", "{legend_y}"]}
-  jx_tr: {if: "{inside}", is: top_right, then: 1}
-  jx_br: {if: "{inside}", is: bottom_right, then: 1}
-  jx_tl: {if: "{inside}", is: top_left, then: 0}
-  jx_bl: {if: "{inside}", is: bottom_left, then: 0}
-  legend_jx: {last: ["{jx_tr}", "{jx_br}", "{jx_tl}", "{jx_bl}"]}
-  jy_tr: {if: "{inside}", is: top_right, then: 1}
-  jy_tl: {if: "{inside}", is: top_left, then: 1}
-  jy_br: {if: "{inside}", is: bottom_right, then: 0}
-  jy_bl: {if: "{inside}", is: bottom_left, then: 0}
-  legend_jy: {last: ["{jy_tr}", "{jy_tl}", "{jy_br}", "{jy_bl}"]}
-  legend_just: {if: "{inside}", then: ["{legend_jx}", "{legend_jy}"]}
-  legend_box: {if: "{inside}", then: !r 'element_rect(colour = "black", fill = "white", linewidth = 0.3)'}
-  legend_title_element: {if: "{legend_title}", then: !r 'element_text()', else: !r 'element_blank()'}
 data:
-  source: code
-  population: "{population}"
-  steps:
-    - {step: read, dataset: ADTTE}
-    - {step: param, value: "{param}"}
-    - "{where_step}"
-    - {step: time_unit, variable: "{time}", unit: "{time_unit}"}
-    - {step: survfit, name: fit, time: "{time}", censor: "{censor}", by: "{by}", conf_type: "{conf_type}", conf_level: "{conf_level}"}
+  - id: adsl_sub
+    from: ADSL
+    population: "{population}"
+    where: "{subject_where}"
+  - id: adtte_sub
+    from: ADTTE
+    subjects_in: adsl_sub
+    add: ["{by}"]
+    where: !r "{rec_where}"
+    then: !r 'tte_time("{time_unit}")'
 content:
-  - ggsurvfit: {x: fit, type: "{y_type}", linewidth: !series line_width, linetype_aes: "{use_linetypes}"}
+  - ggsurvfit:
+      x: !r 'survfit2(Surv({time}, {censor} == 0) ~ {by}, data = adtte_sub,
+        conf.type = "{conf_type}", conf.int = {conf_level})'
+      type: "{y_type}"
+      linewidth: !r 'tfl_num("line_width", "km")'
+      linetype_aes: "{use_linetypes}"
   - add_confidence_interval: {type: ribbon, alpha: 0.2}
     when: {conf_band: pointwise}
-  - add_censor_mark: {shape: !series censor_shape, size: !series censor_size, stroke: 0.6}
+  - add_censor_mark: {shape: !r 'tfl_setting("censor_shape", "km")', size: !r 'tfl_num("censor_size", "km")', stroke: !r 'tfl_num("censor_stroke", "km")'}
     when: "{censor_mark}"
   - add_quantile: {y_value: 0.5, linetype: dashed, colour: grey50, linewidth: 0.3}
     when: "{median_line}"
@@ -260,14 +248,10 @@ content:
   - coord_cartesian: {ylim: [0, 1]}
   - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", fill: "{legend_title}"}
   - theme_tfl: {}
-  - theme:
-      legend.position: "{legend_position}"
-      legend.position.inside: "{legend_xy}"
-      legend.justification: "{legend_just}"
-      legend.background: "{legend_box}"
-      legend.title: "{legend_title_element}"
-  - add_risktable: {risktable_stats: "{risktable_stats}", stats_label: "{risktable_labels}", times: "{x_breaks}", size: !series risk_text_size}
+  - sample_km_legend_theme: {position: "{legend_position}", inside: "{legend_inside}", title: "{legend_title}"}
+  - add_risktable: {risktable_stats: "{risktable_stats}", stats_label: "{risktable_labels}", times: "{x_breaks}", size: !r 'tfl_num("risk_text_size", "km")'}
     when: "{risktable}"
+  - rtfplot: {render_dpi: 300}
 page:
   titles: ~
   footnotes: ~

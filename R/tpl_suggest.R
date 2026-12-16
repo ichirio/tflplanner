@@ -147,3 +147,74 @@
   shiny::selectizeInput(input_id, lab, all_choices, selected = if (several) character() else "",
                         multiple = several, width = "100%", options = options)
 }
+
+# ---- a required argument's proposal: population and param -------------------
+# The series templates that made `population` (t_summary, f_km,
+# f_km_fn, and f_trend / f_box / t_by_visit) and `param`
+# (f_km, f_forest_hr) required have no default.  The planner proposes a value
+# per report, shown grey like the other suggestions and never written until
+# the person picks it (3-4-3): the analysis set from the report's purpose,
+# the parameter from the data's PARAMCD.
+
+# The words that say a report is safety's or efficacy's
+.tpl_safety_words <- paste0("safety|adverse|\\bteaes?\\b|\\baes?\\b|exposure|laborator|\\blabs?\\b|vital|",
+                            "\\becg\\b|electrocardio|death|concomitant|medical history|discontinu")
+.tpl_efficacy_words <- paste0("efficacy|surviv|progression|response|\\b(os|pfs|orr|dfs|eff)\\b|hazard|",
+                              "kaplan|\\bkm\\b|forest|tumou?r|endpoint")
+
+# A report's purpose: "safety", "efficacy", or NA when it is not clear.  Its
+# words (title, description) first -- when they say one of the two; else the
+# template: a Kaplan-Meier or a forest plot is efficacy's.
+.tpl_purpose <- function(name, text = "") {
+  w <- tolower(paste(as.character(text), collapse = " "))
+  s <- grepl(.tpl_safety_words, w, perl = TRUE)
+  e <- grepl(.tpl_efficacy_words, w, perl = TRUE)
+  if (s && !e) return("safety")
+  if (e && !s) return("efficacy")
+  if (s && e) return(NA_character_)
+  if (grepl("(^|/)(f_)?(km|forest)", as.character(name)[1L])) "efficacy" else NA_character_
+}
+
+# The study's analysis set (a population_id of `x$ard$populations`) for a
+# purpose: safety's is the one whose flag is SAFFL, efficacy's the first of
+# FASFL, ITTFL, EFFFL (its id SAF, FAS, ITT, EFF when the flag is not told);
+# NA when the study has none
+.tpl_purpose_set <- function(x, purpose) {
+  po <- x$ard$populations
+  if (is.null(po) || !nrow(po) || is.na(purpose)) return(NA_character_)
+  ids <- as.character(po$population_id)
+  fl <- vapply(as.character(po$where), .pop_flag, "")
+  want <- if (identical(purpose, "safety")) "SAFFL" else c("FASFL", "ITTFL", "EFFFL")
+  for (f in want) {
+    hit <- ids[!is.na(fl) & fl == f]
+    if (length(hit)) return(hit[1L])
+    id <- sub("FL$", "", f)
+    if (id %in% ids) return(id)
+  }
+  NA_character_
+}
+
+# The proposal for a template's `population`: the set of the report's
+# purpose; character() when the purpose is not clear or the study has no such
+# set -- then attribute `note` says why (shown beside the field)
+.tpl_suggest_population <- function(x, name, text = "") {
+  purpose <- .tpl_purpose(name, text)
+  if (is.na(purpose)) {
+    return(structure(character(), note = "The report's purpose does not say its analysis set: choose it."))
+  }
+  id <- .tpl_purpose_set(x, purpose)
+  if (is.na(id)) {
+    return(structure(character(), note = "The study has no analysis set registered for the report's purpose: choose one."))
+  }
+  id
+}
+
+# The proposals for a template's `param`: the PARAMCD values of its dataset
+# (`dataset`: ADTTE), in the data's order of appearance; one value is the
+# proposal itself, several are the candidates
+.tpl_suggest_param <- function(data, dataset = "ADTTE") {
+  d <- data[[toupper(dataset)]]
+  if (!is.data.frame(d) || !"PARAMCD" %in% names(d)) return(character())
+  v <- as.character(d$PARAMCD)
+  unique(v[!is.na(v) & nzchar(v)])
+}

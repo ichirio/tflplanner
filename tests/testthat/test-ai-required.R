@@ -6,9 +6,9 @@ req_vars <- data.frame(dataset = c("ADSL", "ADSL", "ADLB", "ADLB", "ADLB", "ADLB
                        variable = c("USUBJID", "TRT01A", "USUBJID", "PARAMCD", "PARAM", "AVAL"),
                        stringsAsFactors = FALSE)
 req_out <- function(analysis, population = "SAF", rows = list(group = "variable"), data = NULL) {
-  spec_output("table", "T-1", label = "Labs", common = list(population = population),
+  tflspec::tfl_set_report_set(spec_output("table", "T-1", label = "Labs",
              ard = list(analysis_data = data, analyses = list(analysis)),
-             content = list(tflspec::tfl_item("table_plan", list(cols = "TRT01A", rows = rows))))
+             content = list(tflspec::tfl_item("table_plan", list(cols = "TRT01A", rows = rows)))), population)
 }
 req_problems <- function(o) {
   p <- .ai_check_table_output(o, "outputs[1] T-1", list(populations = "SAF"), req_vars)
@@ -47,4 +47,14 @@ test_that("a report with no analysis set anywhere is an error; one on an analysi
   expect_true(any(grepl("names no analysis set", p$problem)))
   a$population <- "SAF"
   expect_false(any(grepl("names no analysis set", req_problems(req_out(a, population = NA_character_))$problem)))
+})
+
+test_that("an analysis's keys: the ones tflspec reads (a template's `ards:`), no others", {
+  # (t_shift's SHIFT row has `ards:`; the check takes the reader's keys)
+  shift <- lab(ards = list(list(by = list("TRT01A", "PARAMCD", "ANRIND"), variables = list("BNRIND"))),
+               where = tflspec::tfl_r('PARAMCD == "ALT"'))
+  p <- .ai_check_table_output(req_out(shift), "outputs[1] T-1", list(populations = "SAF"), req_vars)
+  expect_false(any(grepl("ards", p$where, fixed = TRUE)))
+  p <- req_problems(req_out(lab(colour = "red", where = tflspec::tfl_r('PARAMCD == "ALT"'))))
+  expect_true(any(grepl("LB colour", p$where, fixed = TRUE) & grepl("is not a field of analyses", p$problem)))
 })

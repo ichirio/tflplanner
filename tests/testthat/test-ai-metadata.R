@@ -58,7 +58,7 @@ test_that("tflplanner_ai_manual(define = ): the kit holds the metadata and the r
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
   kit <- suppressMessages(tflplanner_ai_manual(d, define = md_define()))
   expect_identical(basename(kit)[length(kit)], "07_adam_metadata.csv")
-  expect_length(kit, 8L)
+  expect_length(kit, 9L)
   csv <- utils::read.csv(file.path(d, "07_adam_metadata.csv"), colClasses = "character")
   expect_identical(names(csv)[1:3], c("dataset", "dataset_label", "variable"))
   start <- readLines(file.path(d, "00_START_HERE.md"))
@@ -68,7 +68,7 @@ test_that("tflplanner_ai_manual(define = ): the kit holds the metadata and the r
   # written again without metadata, the kit keeps none of the last one
   kit2 <- suppressMessages(tflplanner_ai_manual(d, overwrite = TRUE))
   expect_false(file.exists(file.path(d, "07_adam_metadata.csv")))
-  expect_length(kit2, 7L)
+  expect_length(kit2, 8L)
   expect_false(any(grepl("take every dataset,", readLines(file.path(d, "00_START_HERE.md")),
                          fixed = TRUE)))
 })
