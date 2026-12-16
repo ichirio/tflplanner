@@ -359,8 +359,8 @@ derive:
   bx_out_p5: {if: "{whiskers}", is: p5_p95, then: "{value} < p5 | {value} > p95"}
   bx_out: {last: ["{bx_out_tukey}", "{bx_out_range}", "{bx_out_p5}"]}
   # the figure's data: each record with a value joined to its box (the
-  # keys as the ARD has them, text), an outlier's value in `outlier`
-  bx_data: {value: 'dplyr::inner_join({bx_stats}, dplyr::mutate(dplyr::filter(rec_sub, !is.na({value})), dplyr::across(c({by}, {x}), as.character)), by = c("{by}", "{x}")) |> dplyr::mutate(.outlier = {bx_out}, outlier = dplyr::if_else(.outlier, {value}, NA))'}
+  # keys in the ARD's order), an outlier's value in `outlier`
+  bx_data: {value: 'dplyr::inner_join({bx_stats}, dplyr::mutate(dplyr::filter(rec_sub, !is.na({value})), dplyr::across(c({by}, {x}), factor)), by = c("{by}", "{x}")) |> dplyr::mutate(.outlier = {bx_out}, outlier = dplyr::if_else(.outlier, {value}, NA))'}
   # the boxes: a row a group and x, the whiskers the records that are not
   # outliers (p5_p95: the percentiles of the ARD)
   bx_boxes_p5: {value: '~ dplyr::distinct(.x, {by}, {x}, p25, median, p75, whisker_low = p5, whisker_high = p95)'}

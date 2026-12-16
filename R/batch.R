@@ -214,7 +214,7 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
 }
 
 # programs/tfl/fig_setup.R: the study's setup, the packages the figures'
-# code uses (the designed figures': ggsurvfit for a KM ...), the figure
+# code uses (ggsurvfit for a KM ...), the figure
 # style of the company standards, and fig_sized() -- tflspec writes it
 # (tfl_setup_program(), G5-1b)
 .fig_setup_code <- function(p = NULL) {
@@ -227,14 +227,13 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
     layout = study_layout())
 }
 
-# ggplot2, patchwork, dplyr, and what the study's designed figures use
+# ggplot2, patchwork, dplyr, and what the study's figures use
 .fig_setup_libs <- function(p = NULL) {
   base <- c("ggplot2", "patchwork", "dplyr")
-  ids <- names(p$fig_designs %||% list())
-  libs <- unlist(lapply(ids, function(id) tryCatch(
-    attr(tflspec::tfl_fig_design_code(fig_design(p, id), id, setup = TRUE,
-                                      save = FALSE), "libs"),
-    error = function(e) NULL)))
+  ids <- union(names(p$fig_designs %||% list()),
+               Filter(function(id) identical(report_info(p, id)$type, "figure"),
+                      as.character(p$outputs$output_id)))
+  libs <- unlist(lapply(ids, function(id) .fig_libs(p, id)))
   c(base, sort(setdiff(unique(libs), base)))
 }
 

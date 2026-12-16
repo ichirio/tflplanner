@@ -250,6 +250,21 @@ test_that("f_forest_hr: a template report to its ARD (BIGN, HR), a subgroup row"
              gap = series_gap)
 })
 
+test_that("f_km: with its required arguments only, its programs are written and its package attached", {
+  series_skip()
+  skip_if_not_installed("survival")
+  skip_if_not_installed("ggsurvfit")
+  p <- series_study(local_home(), "SER-KM", "f_km")$planner
+  tpl <- .tpl_write_args(list(name = "tflspec_v1/f_km"), list(population = "FAS", param = "OS", by = "TRT01A"))
+  p <- .spec_add_output(p, tflspec::tfl_output("F-KM", "figure", template = tpl))
+  # (its items are values and models only: no ARD program to write)
+  expect_identical(nrow(.check_programs(p, "F-KM")), 0L)
+  expect_true("ggsurvfit" %in% .fig_setup_libs(p))
+  expect_true("ggsurvfit" %in% .report_needs(p, "F-KM"))
+  # drawn by its cards: the review does not say its design is empty
+  expect_false("F02" %in% .review_planner(p)$rule)
+})
+
 test_that("f_km_fn: a template report to its ARD (BIGN), the unit days", {
   series_skip()
   skip_if_not_installed("survival")

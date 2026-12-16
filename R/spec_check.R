@@ -183,7 +183,7 @@
 }
 
 # The programs of the reports `outputs` written (in memory) and parsed: the
-# report program, and the ARD program when the report has analyses
+# report program, and the ARD program when the report makes an ARD
 .check_programs <- function(p, outputs, ard_file = .ard_json) {
   out <- .problem_rows(character(), character(), character(), character(),
                        character())
@@ -197,6 +197,8 @@
       NULL
     })
   }
+  # (a figure whose items are only values and models has no ARD program)
+  ard_ids <- if (is.null(spec)) character() else .ard_report_ids(p)
   for (id in intersect(outputs, output_ids(p))) {
     code <- tryCatch(program_code(p, id), error = function(e) e)
     if (inherits(code, "error")) {
@@ -209,7 +211,7 @@
         .sheet_file("outputs", "", output_id = id), "", "", "",
         paste0(id, ": the report's program does not read as R: ", trimws(msg))))
     }
-    if (!is.null(spec) && id %in% a$analyses$output_id) {
+    if (!is.null(spec) && id %in% ard_ids) {
       code <- tryCatch(ard_program_code(.with_figures(spec, p), id, codelists = .study_codelists(p)),
                        error = function(e) e)
       if (inherits(code, "error")) {
