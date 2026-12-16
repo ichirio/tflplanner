@@ -63,8 +63,8 @@ test_that("hierarchical: the candidates are those of the dataset the field reads
 })
 
 # ---- the proposal of a newly required argument: population and param -------
-# (tflspec: `population` of t_summary, f_km, km_simple and `param` of
-# f_km, forest_hr have no default; the planner proposes a value per report)
+# (tflspec: `population` of t_summary, f_km, f_km_fn and `param` of
+# f_km, f_forest_hr have no default; the planner proposes a value per report)
 
 sug_planner <- function(...) {
   list(ard = list(populations = data.frame(

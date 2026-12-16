@@ -236,13 +236,13 @@ test_that("t_summary: a template report to its ARD (BIGN and a variable each)", 
              ids = c("BIGN", "AGE_STATS", "SEX", "RACE"), in_code = "AGE_STATS", home = home)
 })
 
-test_that("forest_hr: a template report to its ARD (BIGN, HR), a subgroup row", {
+test_that("f_forest_hr: a template report to its ARD (BIGN, HR), a subgroup row", {
   series_skip()
   skip_if_not_installed("survival")
   skip_if_not_installed("ggsurvfit")
   skip_if_not_installed("cardx")
   home <- local_home()
-  series_e2e("forest_hr", "figure",
+  series_e2e("f_forest_hr", "figure",
              list(param = "OS", by = "TRT01A", ref = "Control", comparison = "Drug X", subgroup_vars = "SEX",
                   conditions = list(list(subgroup = "SEX", subgroup_lvl = "F",
                                          where = tflspec::tfl_r("SEX == \"F\"")))),
@@ -250,12 +250,12 @@ test_that("forest_hr: a template report to its ARD (BIGN, HR), a subgroup row", 
              gap = series_gap)
 })
 
-test_that("km_simple: a template report to its ARD (BIGN), the unit days", {
+test_that("f_km_fn: a template report to its ARD (BIGN), the unit days", {
   series_skip()
   skip_if_not_installed("survival")
   skip_if_not_installed("ggsurvfit")
   home <- local_home()
-  series_e2e("km_simple", "figure", list(population = "FAS", param = "OS", by = "TRT01A", time_unit = "days"),
+  series_e2e("f_km_fn", "figure", list(population = "FAS", param = "OS", by = "TRT01A", time_unit = "days"),
              ids = "BIGN", in_code = "[[\"days\"]]", home = home,
              gap = series_gap)
 })
