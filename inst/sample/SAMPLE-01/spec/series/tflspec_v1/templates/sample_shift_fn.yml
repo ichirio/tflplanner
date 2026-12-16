@@ -1,15 +1,16 @@
 # tflspec_v1/templates/sample_shift_fn.yml -- a SAMPLE of a template whose
 # analysis is a series function (R/sample_shift_ard.R) and whose content is
-# cards: tflspec_shift with its analyses as conditions, one row an
+# cards: t_shift with its analyses as conditions, one row an
 # analysis (a parameter, and an R condition on the records if given), each
 # condition's ARD tagged with its analysis_id.  Only the analysis row SHIFT
 # is replaced (by its id); the data, derive, check and every content card
-# are tflspec_shift's.  Use tflspec_shift (an analysis a parameter, by
+# are t_shift's.  Use t_shift (an analysis a parameter, by
 # cards); this shows how an analysis function is defined and called, and a
 # company may delete it from its copy.
 name: sample_shift_fn
-label: "Shift from baseline: a sample of an analysis function (use tflspec_shift)"
-extends: tflspec_shift
+label: "Shift from baseline: a sample of an analysis function (use t_shift)"
+ai: false
+extends: t_shift
 params:
   analysis_ids: !unset
   conditions:

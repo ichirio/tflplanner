@@ -6,7 +6,7 @@ outputs:
   - id: T-14-3-1
     kind: table
     label: Treatment-Emergent Adverse Events by System Organ Class and Preferred Term
-    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
+    template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}
     analysis:
       - {id: AE, method: hierarchical, dataset: ADAE, population: SAF, where: !r TRTEMFL == "Y", by: [TRT01A], variables: [AEBODSYS, AEDECOD], args: !r over_variables = TRUE}
     content:

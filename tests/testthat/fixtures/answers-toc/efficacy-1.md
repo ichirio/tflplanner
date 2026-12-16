@@ -6,7 +6,7 @@ outputs:
   - id: T-14-2-1
     kind: table
     label: Best Overall Response and Objective Response Rate
-    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
+    template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}
     data:
       - {id: adrs_bor, from: ADRS, population: ITT, where: !r PARAMCD == "BOR", derive: !r 'RESP = AVALC %in% c("CR", "PR")'}
     analysis:

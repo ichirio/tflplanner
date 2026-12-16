@@ -36,11 +36,11 @@ definitions, each with a template that calls it:
 
 | Function | Kind | Its sample template | The template to use |
 |---|---|---|---|
-| `sample_dm_ard_rows()` | analysis (a definition table, one row an analysis variable) | `sample_dm_rows`, `sample_dm_fn` | `tflspec_summary` |
-| `sample_dm_table()` | content (the whole table's plan) | `sample_dm_fn` | `tflspec_summary` |
-| `sample_shift_ard()` | analysis (conditions, one row an analysis) | `sample_shift_fn` | `tflspec_shift` |
-| `sample_km_plot()` | content (the whole figure) | `sample_km_fn` | `km_1` |
-| `sample_km_legend_theme()` | a part (one card among cards) | `sample_km_hybrid` | `km_1` |
+| `sample_dm_ard_rows()` | analysis (a definition table, one row an analysis variable) | `sample_dm_rows`, `sample_dm_fn` | `t_summary` |
+| `sample_dm_table()` | content (the whole table's plan) | `sample_dm_fn` | `t_summary` |
+| `sample_shift_ard()` | analysis (conditions, one row an analysis) | `sample_shift_fn` | `t_shift` |
+| `sample_km_plot()` | content (the whole figure) | `sample_km_fn` | `f_km` |
+| `sample_km_legend_theme()` | a part (one card among cards) | `sample_km_hybrid` | `f_km` |
 
 Each gives the same output as the template to use. The templates use
 cards by default: the program generated from cards shows what it does to

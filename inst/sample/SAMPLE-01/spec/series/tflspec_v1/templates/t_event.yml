@@ -1,4 +1,4 @@
-# tflspec_v1/templates/tflspec_event.yml
+# tflspec_v1/templates/t_event.yml
 # Purpose: To count, for each condition (a row), the subjects who meet it
 # and show their number and percentage for each group: an overview of
 # adverse events (any TEAE, serious, leading to discontinuation, related,
@@ -21,9 +21,9 @@
 # count_cells, total, header, paginate).  Its derive: names (not
 # arguments) are worked out from the arguments when the template is
 # resolved; plan_total is left out when total is off.
-name: tflspec_event
+name: t_event
 label: Subjects by condition
-extends: [standard_letter, standard_table_style]
+extends: [page_standard, style_table]
 params:
   population:
     type: string
@@ -153,7 +153,7 @@ params:
     step: content
     tier: usual
     description: The cell template of a count; empty for the series'
-      standard_table_style cells card (n (%), 0 for no count).
+      style_table cells card (n (%), 0 for no count).
   max_rows:
     type: number
     input: text

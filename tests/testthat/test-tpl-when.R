@@ -58,11 +58,11 @@ test_that("an edit of a card keeps its when:", {
   expect_length(.content_put(list(it), "plan_total", 1L, NULL), 0L)
 })
 
-test_that("a template report's card left out by its param is in the template card's list (tflspec_hierarchy, total)", {
+test_that("a template report's card left out by its param is in the template card's list (t_hierarchy, total)", {
   skip_on_cran()
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))
-  nm <- "tflspec_v1/tflspec_hierarchy"
+  nm <- "tflspec_v1/t_hierarchy"
   invisible(tryCatch(tfl_copy_templates(s$path, nm), error = function(e) NULL))
   p <- s$planner
   o <- tflspec::tfl_output("T-W-1", "table", label = "T-W-1",

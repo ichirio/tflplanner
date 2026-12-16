@@ -1,4 +1,4 @@
-# tflspec_v1/templates/km_1.yml
+# tflspec_v1/templates/f_km.yml
 # KM curves as a figure of template cards (canon: KM is a template of
 # cards; plan 17.1).  Its data are two data rows (spec 2-7): adsl_sub, the
 # analysis set's subjects (`population`, and `subject_where` besides), and
@@ -9,7 +9,7 @@
 # function: the first card makes the fit (survfit2() on adtte_sub, its
 # `x`), the last is the image (rtfplot; its size the page's).  The look is
 # the figure style's (theme_tfl(), scale_colour_tfl(), and the km rows of
-# standard_figure_style's figure_style -- line width, censor marks, the number
+# style_figure's figure_style -- line width, censor marks, the number
 # at risk's text -- read by the program's tfl_num() / tfl_setting(), canon
 # 12-07); the band's alpha, the 0-1 range and the 0.2 breaks of the y axis
 # are fixed on the cards (a report adds a card or replaces one by its id).
@@ -23,9 +23,9 @@
 # ratio, LOGRANK only for a p-value -- each placed only when asked for
 # (`when:` on a derived value, SR0104); a comparison asked of one group
 # stops before them (tfl_check_groups() on the records, SR0940).
-name: km_1
+name: f_km
 label: KM curves
-extends: [standard_letter, standard_figure_style]
+extends: [page_standard, style_figure]
 params:
   param:
     type: string

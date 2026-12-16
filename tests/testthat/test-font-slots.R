@@ -56,7 +56,7 @@ test_that("the study tab's font is the one study_setup.R uses: rtf_style's when 
   s <- new_study("NEW-RS")
   # (the old defaults.yml `options: rtfreporter.font` moved as tflspec says,
   # to the series style's `page: rtf_style:`)
-  f <- file.path(s$path, "spec", "series", "tflspec_v1", "templates", "standard_letter.yml")
+  f <- file.path(s$path, "spec", "series", "tflspec_v1", "templates", "page_standard.yml")
   x <- readLines(f, warn = FALSE)
   expect_true(any(grepl("font: Courier New", x, fixed = TRUE)))
   writeLines(sub("font: Courier New", "font: Arial", x, fixed = TRUE), f)

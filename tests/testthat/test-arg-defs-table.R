@@ -521,7 +521,7 @@ test_that("the table's JS: tblValue reads only .rp-tbl-row, the (none) line come
   expect_null(attr(out, "status"), label = paste(out, collapse = "\n"))
 })
 
-test_that("a map of maps (tflspec_summary's nest, value_labels): a row each inner entry, read back nested", {
+test_that("a map of maps (t_summary's nest, value_labels): a row each inner entry, read back nested", {
   d <- list(input = "table", choices = "vars(from_args(data))")
   # nest: map<column,map<column,string>> -- the nested variable, the variable over it, its level
   v <- list(AGE = list(SEX = "Female"), TRT01A = list(SEX = "Male"))
@@ -544,7 +544,7 @@ test_that("a map of maps (tflspec_summary's nest, value_labels): a row each inne
   expect_null(.tbl_read(st))
 })
 
-test_that("a list<map<string,string>> (tflspec_summary's col_header): its maps in order, a row each", {
+test_that("a list<map<string,string>> (t_summary's col_header): its maps in order, a row each", {
   d <- list(input = "table")
   v <- list(list(row_label = "", .values = "{col}"), list(row_label = "", .values = "(N={n})"))
   h <- html(arg_field("c", "col_header", "list<map<string,string>>", def = d, ctx = ctx, value = v))

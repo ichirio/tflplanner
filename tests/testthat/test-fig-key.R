@@ -17,7 +17,7 @@ fk_study <- function(name = "km_curves", env = parent.frame()) {
   f <- file.path(s$path, "spec", "outputs", "F-9.yml")
   writeLines(c("id: F-9", "kind: figure", "label: KM by arm",
                "data:", "  - id: adsl_sub", "    population: SAF",
-               "template:", "  name: tflspec_v1/km_simple",
+               "template:", "  name: tflspec_v1/f_km_fn",
                "  population: SAF", "  param: OS", "  time_unit: months", "  by: TRT01A"), f)
   # (the study reads only its own copy of the template)
   invisible(tfl_copy_templates(s$path, series = test_series))
