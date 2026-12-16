@@ -255,7 +255,7 @@ test_that("f_km: with its required arguments only, its programs are written and 
   skip_if_not_installed("survival")
   skip_if_not_installed("ggsurvfit")
   p <- series_study(local_home(), "SER-KM", "f_km")$planner
-  tpl <- .tpl_write_args(list(name = "tflspec_v1/f_km"), list(population = "FAS", param = "OS", by = "TRT01A"))
+  tpl <- .tpl_write_args(list(name = "tflspec_v1/f_km"), list(population = "ITT", param = "OS", by = "TRT01A"))
   p <- .spec_add_output(p, tflspec::tfl_output("F-KM", "figure", template = tpl))
   # (its items are values and models only: no ARD program to write)
   expect_identical(nrow(.check_programs(p, "F-KM")), 0L)
