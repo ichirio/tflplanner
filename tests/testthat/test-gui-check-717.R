@@ -10,7 +10,7 @@ gc717_study <- function(home, id, args) {
   skip_if_not_installed("cards")
   need <- c("tfl_arg_defs", "tfl_ai_study_init")
   skip_if_not(all(need %in% getNamespaceExports("tflspec")), "this tflspec has no series templates")
-  skip_if_not(tryCatch(is.data.frame(tflspec::tfl_arg_defs(template = "tflspec_v1/tflspec_summary")),
+  skip_if_not(tryCatch(is.data.frame(tflspec::tfl_arg_defs(template = "tflspec_v1/t_summary")),
                        error = function(e) FALSE), "this tflspec has no series templates")
   d <- file.path(studies_root(home), id)
   dir.create(file.path(d, "adam"), recursive = TRUE)
@@ -22,7 +22,7 @@ gc717_study <- function(home, id, args) {
   # before it is opened, which reads it)
   invisible(tfl_copy_templates(d, series = test_series))
   s <- suppressMessages(open_study(d, home = home))
-  o <- tflspec::tfl_output("T-717-1", "table", template = list(name = "tflspec_v1/tflspec_summary", args = args))
+  o <- tflspec::tfl_output("T-717-1", "table", template = list(name = "tflspec_v1/t_summary", args = args))
   s$planner <- suppressWarnings(.spec_add_output(s$planner, o))
   # (a report missing its required arguments: the save writes the spec and
   # stops at its program, as the screen's save does -- the note there)
@@ -31,9 +31,9 @@ gc717_study <- function(home, id, args) {
 }
 
 test_that("a series template's columns are the data row's dataset's, not every dataset's", {
-  skip_if_not(tryCatch(is.data.frame(tflspec::tfl_arg_defs(template = "tflspec_v1/tflspec_summary")),
+  skip_if_not(tryCatch(is.data.frame(tflspec::tfl_arg_defs(template = "tflspec_v1/t_summary")),
                        error = function(e) FALSE), "this tflspec has no series templates")
-  prm <- .tpl_params("tflspec_v1/tflspec_summary")
+  prm <- .tpl_params("tflspec_v1/t_summary")
   data <- list(ADSL = data.frame(USUBJID = 1, TRT01A = "A", AGE = 1),
                ADAE = data.frame(USUBJID = 1, AEDECOD = "x"))
   expect_identical(.tpl_vars_dataset(prm$by, data), "ADSL")
@@ -51,13 +51,13 @@ test_that("a template card's switch with no default is drawn off: its first FALS
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(target = "T-717-1", nav = "make", step = "content", content_nav = "content")
-    expect_match(tpl_cards_html(output), "tpl_tflspec_v1_tflspec_summary__total", fixed = TRUE)
+    expect_match(tpl_cards_html(output), "tpl_tflspec_v1_t_summary__total", fixed = TRUE)
     before <- .tpl_of(rv$p, "T-717-1")$args
-    session$setInputs(`tpl_tflspec_v1_tflspec_summary__total` = FALSE)
+    session$setInputs(`tpl_tflspec_v1_t_summary__total` = FALSE)
     expect_identical(.tpl_of(rv$p, "T-717-1")$args, before)
     expect_false("total" %in% names(.tpl_of(rv$p, "T-717-1")$args))
     # (a change to on is one)
-    session$setInputs(`tpl_tflspec_v1_tflspec_summary__total` = TRUE)
+    session$setInputs(`tpl_tflspec_v1_t_summary__total` = TRUE)
     expect_true(isTRUE(.tpl_of(rv$p, "T-717-1")$args$total))
   })
 })
@@ -134,14 +134,14 @@ gc717_progress <- function(session) {
 test_that("#717 item 1: a series template's missing required arguments give one note naming them, and no ARD run", {
   # (the built-in demog's: test-tpl-args-missing-toast.R, #813.  This is the
   # same rule for the series template the screen check used; it holds once
-  # tflspec says which arguments tflspec_v1/tflspec_summary needs -- the PR's open point)
+  # tflspec says which arguments tflspec_v1/t_summary needs -- the PR's open point)
   skip_if_quick()
   home <- local_home()
   id <- gc717_study(home, "G717A", list(by = "TRT01A"))
   p <- open_study(id)$planner
   e <- tryCatch(tflspec::tfl_resolve_output(p$spec$outputs[["T-717-1"]], p$spec$study), error = identity)
   skip_if_not(inherits(e, "tflspec_template_args_missing"),
-              "tflspec_v1/tflspec_summary with `by` only is no tflspec_template_args_missing error (tflplanner#717 open point)")
+              "tflspec_v1/t_summary with `by` only is no tflspec_template_args_missing error (tflplanner#717 open point)")
   shown <- gc717_watch()
   ran <- 0L
   local_mocked_bindings(fetch_ard = function(...) {
@@ -162,24 +162,24 @@ test_that("#717 item 2: Add from a series template writes only what was filled i
   shown <- gc717_watch()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
-    nm <- "tflspec_v1/tflspec_summary"
+    nm <- "tflspec_v1/t_summary"
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = nm,
                       modal_id = "ZZ-717", modal_desc = "", modal_section = "",
-                      mtpl_tflspec_v1_tflspec_summary__population = "SAF", mtpl_tflspec_v1_tflspec_summary__by = "TRT01A",
-                      mtpl_tflspec_v1_tflspec_summary__continuous = "AGE",
+                      mtpl_tflspec_v1_t_summary__population = "SAF", mtpl_tflspec_v1_t_summary__by = "TRT01A",
+                      mtpl_tflspec_v1_t_summary__continuous = "AGE",
                       # (the dialog's switch, left as drawn: off)
-                      mtpl_tflspec_v1_tflspec_summary__total = FALSE)
+                      mtpl_tflspec_v1_t_summary__total = FALSE)
     suppressMessages(session$setInputs(add_ok = 1))
     expect_false(is.null(.tpl_of(rv$p, "T-ZZ-717")))
     expect_false("total" %in% names(.tpl_of(rv$p, "T-ZZ-717")$args))
     # the card, drawn and echoed back by the page: still no edit, no "This table", no Revert
     session$setInputs(target = "T-ZZ-717", nav = "make", step = "ard", content_nav = "content")
     html <- suppressMessages(tpl_cards_html(output))
-    expect_match(html, "tpl_tflspec_v1_tflspec_summary__total", fixed = TRUE)
-    session$setInputs(`tpl_tflspec_v1_tflspec_summary__total` = FALSE)
+    expect_match(html, "tpl_tflspec_v1_t_summary__total", fixed = TRUE)
+    session$setInputs(`tpl_tflspec_v1_t_summary__total` = FALSE)
     expect_false("total" %in% names(.tpl_of(rv$p, "T-ZZ-717")$args))
     html <- suppressMessages(tpl_cards_html(output))
-    at <- regexpr("tpl_tflspec_v1_tflspec_summary__total", html, fixed = TRUE)
+    at <- regexpr("tpl_tflspec_v1_t_summary__total", html, fixed = TRUE)
     total <- substr(html, at, at + 1500L)
     expect_false(grepl("rp-tpl-badge-own", total, fixed = TRUE))
     expect_false(grepl("tpl_revert', 'total'", html, fixed = TRUE))
@@ -266,14 +266,14 @@ test_that("#717 item 6: the Add dialog in Japanese shows no series template's En
   })
 })
 
-test_that("#717 item 7: a series template's column field lists its data's columns only (tflspec_summary: ADSL)", {
+test_that("#717 item 7: a series template's column field lists its data's columns only (t_summary: ADSL)", {
   id <- gc717_sample("G717F")
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     data <- .tpl_data_cols(rv$study$path, rv$p)
     skip_if(!all(c("ADSL", "ADAE") %in% names(data)), "the sample has no ADSL and ADAE")
     only_ae <- setdiff(names(data$ADAE), names(data$ADSL))
-    prm <- .tpl_params("tflspec_v1/tflspec_summary")
+    prm <- .tpl_params("tflspec_v1/t_summary")
     for (a in c("by", "continuous", "categorical")) {
       ds <- .tpl_vars_dataset(prm[[a]], data)
       expect_identical(ds, "ADSL", info = a)

@@ -108,6 +108,8 @@
     # (ai/reference/ is a common file only when it is listed under "What you read")
     ref_common = if (has_conv || has_hints) ", `ai/reference/`" else "",
     max_reads = as.character(max_reads),
+    # (the functions a draft's R may call: inst/ai/r_allowlist.csv, 6-2-6-1)
+    r_functions = .ai_r_functions_text(),
     run_r = if (any(c("workbook", "adam") %in% reads)) {
       "Run a command only to read the files listed under \"What you read\"; nothing else."
     } else if (build) "Run no other program." else "Do not run R or any other program."))
@@ -138,7 +140,20 @@
            "`Rscript ../run.R <request>` from `ai/`")
   } else "the person runs it; the agent does not")), again = TRUE)
   put(file.path("ai", "decisions.md"), rd("decisions.md"))
+  # the STAT know-how (6-8-1): the kit's inst/ai/knowledge/ in ai/knowledge/,
+  # its index and the entries AGENTS.md says to read by the report's kind
+  for (f in .ai_knowledge_files()) {
+    put(file.path("ai", "knowledge", basename(f)),
+        paste(readLines(f, warn = FALSE, encoding = "UTF-8"), collapse = "\n"), again = TRUE)
+  }
   out
+}
+
+# The STAT know-how's files (6-8-1): the index first, then its entries
+.ai_knowledge_files <- function() {
+  src <- system.file("ai", "knowledge", package = "tflplanner")
+  f <- sort(list.files(src, "[.]md$", full.names = TRUE))
+  c(f[basename(f) == "index.md"], f[basename(f) != "index.md"])
 }
 
 # The levels as AGENTS.md says them, a kind a line
@@ -236,7 +251,16 @@
 #'
 #' The person's check from the command line (`run.R` of [tfl_ai_prepare()]
 #' calls it): [tfl_ai_collect_answers()] (read the agent's drafts, check
-#' them, write the report files, a repair prompt for a draft with errors), then each report written (`ok`, `warning`) built -- its ARD
+#' them, write the report files, a repair prompt for a draft with errors),
+#' then the SPEC checks with the study's data ([tflspec::tfl_check_spec()])
+#' of the reports to build -- an error keeps a report from being built,
+#' warnings only do not; both go into its status, and its errors and the
+#' warnings of the checks with the data (a `!=` dropping the rows where the
+#' variable is NA, a header N against the counts, an n of subjects counting
+#' a subject twice) into the request's repair
+#' (`ai/repairs/<request>-check.md`, which asks for a fix only where a
+#' document shows the cause, else a question for the statistician) --
+#' then each report written (`ok`, `warning`) built -- its ARD
 #' ([tfl_build_ard()]) and its RTF (rtfreporter) into the study's
 #' `output_path` -- one report's failure not stopping the others.  It writes
 #' `ai/status.md` (each report's status, its RTF or why none, each
@@ -292,6 +316,27 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
                         paste(sQuote(bad, FALSE), collapse = ", "),
                         paste(unique(r$request), collapse = ", ")))
     }
+  }
+  # 6-4-3-3: the SPEC checks with the study's data (tflspec::tfl_check_spec())
+  # of the reports to build, before they are built: their errors and
+  # warnings in each report's status (an error: not built; warnings only:
+  # built).  6-4-3-4: the errors and the data checks' warnings go into the
+  # request's repair; the other warnings are only said.  `repair_warn`: a
+  # report whose warnings ask for a repair (the collect's own, as before,
+  # and the data checks'), for the API route's loop
+  r$repair_warn <- r$status %in% "warning"
+  ask <- which(r$status %in% c("ok", "warning") & !is.na(r$file) &
+                 (is.null(requests) | r$request %in% requests))
+  if (length(ask)) {
+    checks <- withCallingHandlers(
+      .ai_check_drafts(study_dir, output_id = unique(r$output_id[ask]), area = .ai_area(study_dir)),
+      message = log_message)
+    if (!is.null(checks)) r[ask, ] <- .ai_merge_levels(r[ask, , drop = FALSE], checks)
+    p <- checks$problems
+    if (is.data.frame(p)) p <- p[p$level == "error" | .ai_repair_check(p$message), , drop = FALSE]
+    r$repair_warn[ask] <- r$repair_warn[ask] |
+      r$output_id[ask] %in% p$output_id[p$level %in% "warning"]
+    res$check_repairs <- .ai_check_repairs(study_dir, r[ask, , drop = FALSE], p)
   }
   todo <- which(r$status %in% c("ok", "warning") & !is.na(r$file))
   # the reports not asked for this time: as the last run left them
@@ -532,6 +577,63 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   file.path(dir, "ai", "repairs", paste0(request, "-build.md"))
 }
 
+# The SPEC checks with the data before the build (6-4-3-3, 6-4-3-4): their
+# repair -- ai/repairs/<request>-check.md, run.R's, written again each run
+# of the request and removed when the checks find nothing for it (its
+# errors, its data checks' warnings).  A warning of a
+# data check says what the data show, not where the cause is: the repair
+# asks for a fix only when a document shows it, else a question.  `r` the
+# rows of the reports checked, `problems` .ai_check_drafts()'s.
+# A warning of the data checks whose warnings go into the repair (6-4-3-4:
+# tflspec 5-11-7, a `!=` that drops the rows where the variable is NA;
+# 5-11-8, the header N against the counts; 5-11-8-1, an n of subjects that
+# counts a subject twice), by its message
+.ai_repair_check <- function(message) {
+  grepl(paste0("^(the header N [(]|n counts records, not subjects)|",
+               " drops [0-9]+ rows? of \\S+ where \\S+ is NA [(]a filter keeps only TRUE[)]"),
+        ifelse(is.na(message), "", message))
+}
+
+.ai_check_repair_file <- function(dir, request) {
+  file.path(dir, "ai", "repairs", paste0(request, "-check.md"))
+}
+
+.ai_check_repairs <- function(dir, r, problems) {
+  p <- if (is.data.frame(problems)) problems[!is.na(problems$output_id), , drop = FALSE]
+  # (the requests given one: their reports, for the next step)
+  out <- list()
+  for (q in unique(r$request)) {
+    f <- .ai_check_repair_file(dir, q)
+    pq <- if (!is.null(p)) p[p$output_id %in% r$output_id[r$request == q], , drop = FALSE]
+    if (is.null(pq) || !nrow(pq)) {
+      if (file.exists(f)) unlink(f)
+      next
+    }
+    line <- function(x) {
+      if (!nrow(x)) return("- (none)")
+      sprintf("- %s: %s%s: %s", x$output_id, x$part, ifelse(!is.na(x$item) & nzchar(x$item), paste0(", ", x$item), ""),
+              x$message)
+    }
+    dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+    tflspec::.ai_write_text(c(
+      sprintf("# Repair: %s -- the checks with the study's data", q), "",
+      "The drafts read, and the program checked them with the study's data before building them.",
+      "A report with an error is not built; one with warnings only is built. (Other warnings",
+      "are in ai/status.md; they ask for no repair.)", "",
+      "A check says what the data show; it cannot know where the cause is (the draft, the data,",
+      "or what the shell means). For each problem:", "",
+      "- When a document (the shell, the SAP, the ADaM specification) shows the cause, fix the",
+      "  draft (ai/spec/outputs/<id>.yml) and return it whole.",
+      "- When none does, leave the draft as it is and write a question for the statistician,",
+      "  as you write your other questions: quote the problem and say what you would check.", "",
+      sprintf("Then run `Rscript ../run.R %s` from `ai/`.", q), "",
+      "## Errors", "", line(pq[pq$level == "error", , drop = FALSE]), "",
+      "## Warnings", "", line(pq[pq$level == "warning", , drop = FALSE])), f)
+    out[[q]] <- unique(pq$output_id)
+  }
+  invisible(out)
+}
+
 # The package a build problem says is missing (R's "there is no package
 # called 'x'", tflspec's "needs the x package"), else NA: the PC's to
 # install, no fault of the answer
@@ -607,6 +709,16 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
                       paste(ids, collapse = ", "), w)
     nk[w] <- "not_built"
     na[[w]] <- list(reports = ids)
+  }
+  # the SPEC checks with the data found problems (6-4-3-4): their repair
+  for (w in names(res$check_repairs)) {
+    ids <- res$check_repairs[[w]]
+    f <- sprintf("ai/repairs/%s-check.md", w)
+    nxt[w] <- sprintf(paste0("the checks with the study's data found problems in %s: follow %s (fix a ",
+                             "draft only where a document shows the cause, else ask the statistician)"),
+                      paste(ids, collapse = ", "), f)
+    nk[w] <- "check_problems"
+    na[[w]] <- list(reports = ids, repair = f)
   }
   pkg <- .ai_missing_package(bad$rtf_problem)
   for (i in seq_len(nrow(bad))) {

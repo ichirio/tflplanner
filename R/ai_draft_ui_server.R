@@ -619,6 +619,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
            templates = !isFALSE(input$templates),
            agent_reads = as.character(input$agent_reads %||% character()),
            agent_max_reads = suppressWarnings(as.integer(input$agent_max_reads)),
+           max_levels = suppressWarnings(as.integer(input$max_levels)),
            sheets = as.character(input$sheets %||% character()),
            sheet_roles = roles_set() %||% roles_saved())
     }
@@ -753,7 +754,13 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       in_toc <- if (is.null(bk)) TRUE else bk == bk[1L]
       update_sheets(sh, bk, in_toc)
       ds <- p$adam$datasets$dataset
-      keep <- intersect(input$datasets, ds)
+      # (the first read of a study just opened: the datasets its own saved
+      # settings list, else all of them -- never the previous study's ticks)
+      keep <- if (isTRUE(step1_pending$ds_fresh)) {
+        intersect(step1_pending$datasets, ds)
+      } else intersect(input$datasets, ds)
+      step1_pending$ds_fresh <- FALSE
+      step1_pending$datasets <- NULL
       shiny::updateCheckboxGroupInput(
         session, "datasets", inline = TRUE,
         choiceNames = lapply(seq_along(ds), function(i) sprintf(
@@ -1262,6 +1269,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       read_size(NULL)
       refs(character())
       roles_set(NULL)
+      step1_pending$ds_fresh <- TRUE
+      step1_pending$datasets <- NULL
       step1_gone$toc <- shiny::isolate(input$toc_file)$datapath
       step1_gone$shells <- shiny::isolate(input$shell_files)$datapath
       step1_gen(shiny::isolate(step1_gen()) + 1L)
@@ -1289,6 +1298,11 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         shiny::updateCheckboxGroupInput(session, "agent_reads", selected = character())
       }
       if (off("agent_max_reads", 3L)) shiny::updateNumericInput(session, "agent_max_reads", value = 3L)
+      if (off("ref_path", "")) shiny::updateTextInput(session, "ref_path", value = "")
+      if (off("max_levels", 15L)) shiny::updateNumericInput(session, "max_levels", value = 15L)
+      if (off("datasets", character())) {
+        shiny::updateCheckboxGroupInput(session, "datasets", choices = character(), selected = character())
+      }
       if (off("toc_sheet", "")) {
         shiny::updateSelectInput(session, "toc_sheet", choices = stats::setNames("", t("guess")), selected = "")
       }
@@ -1333,11 +1347,13 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       if (!is.null(x$templates)) shiny::updateCheckboxInput(session, "templates", value = x$templates)
       if (!is.null(x$agent_reads)) shiny::updateCheckboxGroupInput(session, "agent_reads", selected = x$agent_reads)
       if (!is.null(x$agent_max_reads)) shiny::updateNumericInput(session, "agent_max_reads", value = x$agent_max_reads)
+      if (!is.null(x$max_levels)) shiny::updateNumericInput(session, "max_levels", value = x$max_levels)
       refs(x$docs %||% character())
       # (the sheets: chosen once the workbooks' sheet names are known; until
       # then, and when the workbook is gone, the names kept are the choices)
       step1_pending$toc_sheet <- x$toc_sheet
       step1_pending$sheets <- x$sheets
+      step1_pending$datasets <- x$datasets
       if (length(x$toc_sheet) && nzchar(x$toc_sheet)) {
         shiny::updateSelectInput(session, "toc_sheet",
                                  choices = c(stats::setNames("", t("guess")), stats::setNames(x$toc_sheet, x$toc_sheet)),

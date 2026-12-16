@@ -1,0 +1,93 @@
+# The AI API's test study, its fictional key and the mock transport
+# (test-ai-api-run.R, test-ai-api-answers.R).  No request leaves the PC:
+# every reply comes from the mock (option tflplanner.ai_api_transport), the
+# key is a fictional string, the keyring is mocked.
+
+fake_key <- "sk-fictional-loop-9999"
+
+# A prepared study (two table requests, review none), built once; each test a copy
+api_study_cache <- new.env()
+api_study <- function(env = parent.frame()) {
+  if (is.null(api_study_cache$root)) {
+    root <- tempfile("ai-api-run")
+    d <- file.path(root, "study")
+    ad <- file.path(d, "adam")
+    dir.create(ad, recursive = TRUE)
+    for (x in c("adsl", "adae", "adrs", "adlb", "adtte")) {
+      df <- getExportedValue("tflspec", x)
+      for (v in names(df)) if (is.factor(df[[v]])) df[[v]] <- as.character(df[[v]])
+      haven::write_xpt(df, file.path(ad, paste0(x, ".xpt")))
+    }
+    copy_init_series(d)
+    book <- system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflplanner")
+    tfl_ai_prepare(unit = "toc", d, book, adam = "adam", quiet = TRUE, size = 3L)
+    y <- yaml::read_yaml(file.path(d, "study.yml"))
+    y$ai$review <- "none"
+    write_study_yml(d, y)
+    # (the good drafts pass tflspec::tfl_check_spec() too, which tfl_ai_run()
+    # runs before the build, 6-4-3-3: no TOC analysis set the drafts' data do
+    # not name, no header N the drafts' template does not count)
+    toc <- file.path(d, "spec", "toc.yml")
+    writeLines(grep("^    population: ", readLines(toc, encoding = "UTF-8"), value = TRUE, invert = TRUE), toc)
+    # the good drafts, as text, from the stored answers
+    scratch <- file.path(tempfile("ai-api-drafts"), "study")
+    dir.create(scratch, recursive = TRUE)
+    file.copy(list.files(d, full.names = TRUE, all.files = TRUE, no.. = TRUE), scratch, recursive = TRUE)
+    ai_drafts_from_fixtures(scratch, only = c("demographics-1", "ae-1"))
+    rd <- function(id) gsub("(N={n})", "(all)", paste(readLines(
+      file.path(scratch, "ai", "spec", "outputs", paste0(id, ".yml")), encoding = "UTF-8"), collapse = "\n"),
+      fixed = TRUE)
+    api_study_cache$good <- list(`T-14-1-1` = rd("T-14-1-1"), `T-14-3-1` = rd("T-14-3-1"))
+    api_study_cache$root <- root
+  }
+  to <- withr::local_tempdir(.local_envir = env)
+  file.copy(file.path(api_study_cache$root, "study"), to, recursive = TRUE)
+  file.path(to, "study")
+}
+
+local_api_run_home <- function(env = parent.frame()) {
+  withr::local_options(tflplanner.home = withr::local_tempdir(.local_envir = env), .local_envir = env)
+  withr::local_envvar(c(ANTHROPIC_API_KEY = fake_key, ANTHROPIC_AUTH_TOKEN = NA), .local_envir = env)
+  testthat::local_mocked_bindings(.ai_api_keyring_get = function(name) NULL, .env = env)
+  tfl_ai_api_connection_save("claude", "anthropic", model = "claude-sonnet-5-5")
+}
+
+# A reply of text blocks (after a thinking block), its usage
+api_reply <- function(text, stop_reason = "end_turn", ...) {
+  list(status = 200L, body = list(
+    model = "claude-sonnet-5-5", stop_reason = stop_reason, ...,
+    content = list(list(type = "thinking", thinking = "", signature = "sig-1"),
+                   list(type = "text", text = text)),
+    usage = list(input_tokens = 300L, output_tokens = 800L,
+                 cache_creation_input_tokens = 20000L, cache_read_input_tokens = 0L)))
+}
+draft_reply <- function(id, yml, questions = "") {
+  sprintf("<file path=\"spec/outputs/%s.yml\">\n%s\n</file>\n<questions>%s</questions>\n<summary>done</summary>",
+          id, yml, questions)
+}
+bad_yml <- function(id) sub("method: continuous", "method: nonsense_method", api_study_cache$good[[id]], fixed = TRUE)
+
+# The mock: replies queued by request (read from the batch line); the
+# bodies kept; count_tokens answered
+local_api_mock <- function(replies, env = parent.frame()) {
+  seen <- new.env()
+  seen$bodies <- list()
+  seen$calls <- character()
+  seen$n <- list()
+  withr::local_options(tflplanner.ai_api_transport = function(connection, body) {
+    if (identical(connection$call, "count_tokens")) {
+      seen$calls <- c(seen$calls, "count_tokens")
+      return(list(status = 200L, body = list(input_tokens = 4321L)))
+    }
+    seen$calls <- c(seen$calls, "messages")
+    seen$bodies[[length(seen$bodies) + 1L]] <- body
+    seen$beta <- connection$beta
+    u1 <- body$messages[[1L]]$content[[1L]]$text
+    req <- sub("^.*This run's batch is this one request: ([^ ]+)[.] .*$", "\\1", u1)
+    k <- (seen$n[[req]] %||% 0L) + 1L
+    seen$n[[req]] <- k
+    r <- replies[[req]]
+    r[[min(k, length(r))]]
+  }, .local_envir = env)
+  seen
+}

@@ -3,88 +3,7 @@
 # tflplanner.ai_api_transport), the key is a fictional string, the
 # keyring is mocked.  The check (tfl_ai_run()) is real.
 
-fake_key <- "sk-fictional-loop-9999"
-
-# A prepared study (two table requests, review none), built once; each test a copy
-api_study_cache <- new.env()
-api_study <- function(env = parent.frame()) {
-  if (is.null(api_study_cache$root)) {
-    root <- tempfile("ai-api-run")
-    d <- file.path(root, "study")
-    ad <- file.path(d, "adam")
-    dir.create(ad, recursive = TRUE)
-    for (x in c("adsl", "adae", "adrs", "adlb", "adtte")) {
-      df <- getExportedValue("tflspec", x)
-      for (v in names(df)) if (is.factor(df[[v]])) df[[v]] <- as.character(df[[v]])
-      haven::write_xpt(df, file.path(ad, paste0(x, ".xpt")))
-    }
-    copy_init_series(d)
-    book <- system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflplanner")
-    tfl_ai_prepare(unit = "toc", d, book, adam = "adam", quiet = TRUE, size = 3L)
-    y <- yaml::read_yaml(file.path(d, "study.yml"))
-    y$ai$review <- "none"
-    write_study_yml(d, y)
-    # the good drafts, as text, from the stored answers
-    scratch <- file.path(tempfile("ai-api-drafts"), "study")
-    dir.create(scratch, recursive = TRUE)
-    file.copy(list.files(d, full.names = TRUE, all.files = TRUE, no.. = TRUE), scratch, recursive = TRUE)
-    ai_drafts_from_fixtures(scratch, only = c("demographics-1", "ae-1"))
-    rd <- function(id) paste(readLines(file.path(scratch, "ai", "spec", "outputs", paste0(id, ".yml")),
-                                       encoding = "UTF-8"), collapse = "\n")
-    api_study_cache$good <- list(`T-14-1-1` = rd("T-14-1-1"), `T-14-3-1` = rd("T-14-3-1"))
-    api_study_cache$root <- root
-  }
-  to <- withr::local_tempdir(.local_envir = env)
-  file.copy(file.path(api_study_cache$root, "study"), to, recursive = TRUE)
-  file.path(to, "study")
-}
-
-local_api_run_home <- function(env = parent.frame()) {
-  withr::local_options(tflplanner.home = withr::local_tempdir(.local_envir = env), .local_envir = env)
-  withr::local_envvar(c(ANTHROPIC_API_KEY = fake_key, ANTHROPIC_AUTH_TOKEN = NA), .local_envir = env)
-  testthat::local_mocked_bindings(.ai_api_keyring_get = function(name) NULL, .env = env)
-  tfl_ai_api_connection_save("claude", "anthropic", model = "claude-sonnet-5-5")
-}
-
-# A reply of text blocks (after a thinking block), its usage
-api_reply <- function(text, stop_reason = "end_turn", ...) {
-  list(status = 200L, body = list(
-    model = "claude-sonnet-5-5", stop_reason = stop_reason, ...,
-    content = list(list(type = "thinking", thinking = "", signature = "sig-1"),
-                   list(type = "text", text = text)),
-    usage = list(input_tokens = 300L, output_tokens = 800L,
-                 cache_creation_input_tokens = 20000L, cache_read_input_tokens = 0L)))
-}
-draft_reply <- function(id, yml, questions = "") {
-  sprintf("<file path=\"spec/outputs/%s.yml\">\n%s\n</file>\n<questions>%s</questions>\n<summary>done</summary>",
-          id, yml, questions)
-}
-bad_yml <- function(id) sub("method: continuous", "method: nonsense_method", api_study_cache$good[[id]], fixed = TRUE)
-
-# The mock: replies queued by request (read from the batch line); the
-# bodies kept; count_tokens answered
-local_api_mock <- function(replies, env = parent.frame()) {
-  seen <- new.env()
-  seen$bodies <- list()
-  seen$calls <- character()
-  seen$n <- list()
-  withr::local_options(tflplanner.ai_api_transport = function(connection, body) {
-    if (identical(connection$call, "count_tokens")) {
-      seen$calls <- c(seen$calls, "count_tokens")
-      return(list(status = 200L, body = list(input_tokens = 4321L)))
-    }
-    seen$calls <- c(seen$calls, "messages")
-    seen$bodies[[length(seen$bodies) + 1L]] <- body
-    seen$beta <- connection$beta
-    u1 <- body$messages[[1L]]$content[[1L]]$text
-    req <- sub("^.*This run's batch is this one request: ([^ ]+)[.] .*$", "\\1", u1)
-    k <- (seen$n[[req]] %||% 0L) + 1L
-    seen$n[[req]] <- k
-    r <- replies[[req]]
-    r[[min(k, length(r))]]
-  }, .local_envir = env)
-  seen
-}
+# (The study, the key and the mock: helper-ai-api.R.)
 
 test_that("6-6-1, 6-6-1-1, 6-6-5-2, 6-6-5-3, 6-6-6: a good reply: one round, ok, the draft written, the cost shown", {
   skip_on_cran()
@@ -355,21 +274,41 @@ test_that("a draft's !r code runs in a check process with no key; the log lists 
   marker <- file.path(withr::local_tempdir(), "seen.txt")
   expr <- sprintf(paste0("!r \"is.null(writeLines(as.character(c(nzchar(Sys.getenv('ANTHROPIC_API_KEY')), ",
                          "nzchar(Sys.getenv('MY_SERVICE_TOKEN')))), '%s')) & SAFFL == 'Y'\""), marker)
-  yml <- sub("    - id: AGE\n      method: continuous\n",
-             paste0("    - id: AGE\n      method: continuous\n      where: ", expr, "\n"),
+  yml <- sub("  - id: AGE\n    method: continuous\n",
+             paste0("  - id: AGE\n    method: continuous\n    where: ", expr, "\n"),
              api_study_cache$good[["T-14-1-1"]], fixed = TRUE)
   expect_match(yml, "where: !r", fixed = TRUE)
   local_api_mock(list(`demographics-1` = list(api_reply(draft_reply("T-14-1-1", yml)))))
   res <- suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))
-  # the code ran (the build) and saw no key
-  expect_true(file.exists(marker))
-  expect_identical(readLines(marker), c("FALSE", "FALSE"))
+  # (the check of the functions a draft may call, tfl_ai_check_r(): refused, never run)
+  expect_false(file.exists(marker))
   log <- readLines(file.path(attr(res, "log_dir"), "demographics-1-round1-files.txt"))
   rc <- grep("^R CODE ai/spec/outputs/T-14-1-1.yml:", log, value = TRUE)
   expect_length(rc, 1L)
   expect_match(rc, "nzchar(Sys.getenv('ANTHROPIC_API_KEY'))", fixed = TRUE)
   # the parent's key is where it was
   expect_identical(Sys.getenv("ANTHROPIC_API_KEY"), fake_key)
+})
+
+test_that("6-6-1-2-1: a draft calling a function a draft may not is not built, and goes back as a repair", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  local_api_run_home()
+  yml <- sub("  - id: AGE\n    method: continuous\n",
+             "  - id: AGE\n    method: continuous\n    where: !r 'nchar(Sys.getenv(\"HOME\")) > 0'\n",
+             api_study_cache$good[["T-14-1-1"]], fixed = TRUE)
+  expect_match(yml, "Sys.getenv", fixed = TRUE)
+  seen <- local_api_mock(list(`demographics-1` = list(
+    api_reply(draft_reply("T-14-1-1", yml)), api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]])))))
+  res <- suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))
+  # a finding the model fixes, not a stop on the PC: the repair went back, the fix passed
+  expect_identical(res$status, "ok")
+  expect_identical(res$rounds, 2L)
+  fix <- seen$bodies[[2L]]$messages[[3L]]$content[[1L]]$text
+  expect_match(fix, "`Sys.getenv()`", fixed = TRUE)
+  expect_match(fix, "analysis$AGE$where", fixed = TRUE)
+  expect_match(fix, "AGENTS.md` (*R functions a draft may use*)", fixed = TRUE)
 })
 
 test_that("the check process's environment drops the secrets' variables", {
@@ -553,4 +492,91 @@ test_that("6-6-1-10: questions-end.md is merged, its lines kept", {
   expect_identical(.ai_api_merge(d, "questions-end.md", "# Questions\n- Q1 [demographics-1] T-14-1-1: TRT01A?"), 1L)
   expect_identical(readLines(file.path(d, "ai", "questions-end.md")),
                    c("# Questions", "- Q1 [ae-1] T-14-3-1: TRTEMFL?", "- Q1 [demographics-1] T-14-1-1: TRT01A?"))
+})
+
+# The study given documents as tfl_ai_prepare(docs = ) keeps them: placed in
+# ai/docs/ as text, listed in ai/agent_inputs.yml
+api_study_docs <- function(d, files) {
+  p <- .ai_docs_place(d, files)
+  .ai_agent_inputs_write(d, templates = TRUE, adam = "adam", book = NULL, reads = character(),
+                         docs = p$refs, docs_from = p$from, max_reads = 3L)
+}
+
+test_that("6-6-1-15, 6-6-1-15-1: the study's documents go with every request, named with their tokens before sending", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  skip_if_not_installed("xml2")
+  d <- api_study()
+  local_api_run_home()
+  src <- withr::local_tempdir()
+  writeLines(c("<html><body><h1>5.2 Analysis sets</h1>",
+               "<p>Efficacy is analysed in the FAS.</p></body></html>"), file.path(src, "sap.html"))
+  writeLines("Visit windows: Week 4 is Day 15 to 42.", file.path(src, "guide.md"))
+  api_study_docs(d, file.path(src, c("sap.html", "guide.md")))
+  seen <- local_api_mock(list())
+  msgs <- capture_messages(res <- tfl_ai_api_run(d, connection = "claude", dry_run = TRUE))
+  expect_length(seen$calls, 0L)
+  expect_gt(nrow(res), 1L)
+  body <- lapply(file.path(attr(res, "log_dir"), paste0(res$request, "-round1-request.json")),
+                 jsonlite::fromJSON, simplifyVector = FALSE)
+  s1 <- unique(vapply(body, function(b) b$system[[1L]]$text, ""))
+  # the same cached block for every request, the text of each document in it
+  expect_length(s1, 1L)
+  expect_false(is.null(body[[1L]]$system[[1L]]$cache_control))
+  expect_match(s1, "=== FILE: docs/sap.md ===", fixed = TRUE)
+  expect_match(s1, "Efficacy is analysed in the FAS.", fixed = TRUE)
+  expect_match(s1, "=== FILE: docs/guide.md ===\nVisit windows: Week 4 is Day 15 to 42.", fixed = TRUE)
+  expect_no_match(s1, "No document", fixed = TRUE)
+  expect_match(body[[1L]]$system[[2L]]$text, "=== FILE: instructions-", fixed = TRUE)
+  say <- msgs[startsWith(msgs, "Documents sent with every request: ")]
+  expect_length(say, 1L)
+  expect_match(say, "docs/sap\\.md \\(about [0-9,]+ tokens\\), docs/guide\\.md \\(about [0-9,]+ tokens\\)")
+  expect_no_match(say, "$", fixed = TRUE)
+  expect_false(any(grepl("documents are large", msgs, fixed = TRUE)))
+  # large documents: a warning, still sent
+  local_mocked_bindings(.ai_api_docs_large = 10L)
+  msgs <- capture_messages(tfl_ai_api_run(d, requests = "ae-1", connection = "claude", dry_run = TRUE))
+  expect_true(any(grepl("Warning: the documents are large (about ", msgs, fixed = TRUE)))
+})
+
+test_that("6-6-1-15: no document, or one that cannot be sent, is said to the model and to the person", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  local_api_run_home()
+  msgs <- capture_messages(.ai_api_docs_say(.ai_api_docs(d)))
+  expect_match(msgs, "Documents sent with every request: none", fixed = TRUE)
+  expect_match(.ai_api_system(d, "table")[[1L]]$text, "No document (a SAP, a data guide) was given", fixed = TRUE)
+  # one taken away after the study was prepared
+  src <- withr::local_tempdir()
+  writeLines("The FAS.", file.path(src, "sap.md"))
+  api_study_docs(d, file.path(src, "sap.md"))
+  unlink(file.path(d, "ai", "docs", "sap.md"))
+  msgs <- capture_messages(.ai_api_docs_say(.ai_api_docs(d)))
+  expect_true(any(grepl("Warning: not sent, the file is not there or is no text: ai/docs/sap.md", msgs, fixed = TRUE)))
+  expect_match(.ai_api_system(d, "table")[[1L]]$text,
+               "Not in this conversation, though AGENTS.md may name them: docs/sap.md", fixed = TRUE)
+})
+
+test_that("6-4-3-3, 6-4-3-4: a data check's warning reaches the verdict and the repair; a reply that leaves it with a question ends the loop", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  local_api_run_home()
+  # (fictional data: one subject's ADSL record twice)
+  sl <- haven::read_xpt(file.path(d, "adam", "adsl.xpt"))
+  haven::write_xpt(rbind(sl, sl[which(sl$SAFFL %in% "Y")[1L], ]), file.path(d, "adam", "adsl.xpt"))
+  ask <- api_reply(paste0("<questions>\nQ1 [demographics-1] T-14-1-1: ADSL has a subject twice; ",
+                          "is that the data's error? -- default taken: the draft as it is\n",
+                          "</questions>\n<summary>left as it is</summary>"))
+  seen <- local_api_mock(list(`demographics-1` = list(
+    api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]])), ask, ask)))
+  res <- suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))
+  expect_identical(res$status, "warning")
+  expect_identical(res$rounds, 2L)
+  expect_length(seen$bodies, 2L)
+  sent <- seen$bodies[[2L]]$messages[[3L]]$content[[1L]]$text
+  expect_match(sent, "=== FILE: repairs/demographics-1-check.md ===", fixed = TRUE)
+  expect_match(sent, "n counts records, not subjects", fixed = TRUE)
+  expect_match(sent, "write a question for the statistician", fixed = TRUE)
 })

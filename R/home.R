@@ -195,8 +195,11 @@ setup_tflplanner <- function(home = NULL, studies_root = NULL,
     if (identical(standards, "builtin")) {
       .standards_to_builtin(f)
     } else {
-      read_standards(standards)          # refuse a workbook that does not read
-      .install_standards_file(standards, f)
+      # (one import: each old column's note once, 7-2-2-2-3)
+      .std_notes_once({
+        read_standards(standards)          # refuse a workbook that does not read
+        .install_standards_file(standards, f)
+      })
     }
   }
   .write_config(cfg, home)

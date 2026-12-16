@@ -95,8 +95,8 @@ remotes::install_github(paste0("ichirio/tflplanner@", ref), upgrade = "never")
 1. **試験を作る。** tflplanner で作ります。試験で使うシリーズは、同じ手順で選んでコピーされます
    （コピーの道は `tflplanner::tfl_copy_templates()` の 1 つだけです。tflspec はコピーしません）。
 2. **試験の情報を直す。必要なら、コピーも直す。** ページは、コピーの
-   `spec/series/<シリーズ>/templates/standard_letter.yml` の `page:` に書きます。どの表も
-   そこから始めるカードは、`standard_table_style.yml` の `content:` に書きます。
+   `spec/series/<シリーズ>/templates/page_standard.yml` の `page:` に書きます。どの表も
+   そこから始めるカードは、`style_table.yml` の `content:` に書きます。
 3. **AI が帳票を作る**（この節と、4 と 5 の節）。
 4. **帳票の QC**（6 と 7 の節）。
 
@@ -454,7 +454,7 @@ tflplanner を使わないときは、先にフォルダを決めます: `option
 
 既定（`templates = TRUE`）では、各依頼がエージェントに、合う試験のテンプレートが
 あればそれで帳票を下書きするよう頼みます（`template: {name,
-args}`、既定と違う引数だけ。テンプレートにない部分は帳票自身の内容の項目で）。合わなければ
+args}`、必須の引数は必ず、ほかは既定と違う引数だけ。テンプレートにない部分は帳票自身の内容の項目で）。合わなければ
 帳票 SPEC で答えます。`ai/templates.md` には、依頼を書くときに登録されていた
 テンプレート（tflspec の物、会社の物、試験の変種）が引数つきで並び、各依頼には
 その帳票に合いそうなテンプレートの名前が入ります。テンプレートがエージェントに見えるのは、その `ai` フラグが TRUE のときだけです。カードが先で、関数は後です。エージェントは、目的に合うカードのテンプレートやカードがあればそれを使い、

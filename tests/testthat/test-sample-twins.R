@@ -1,6 +1,6 @@
 # SAMPLE-01's twins: the same report written as a template SPEC (T) and
-# as a code SPEC (C) -- T on the basic templates, tflspec_summary (DM) and
-# tflspec_hierarchy (AE; its ids, row label and sort given by the report).
+# as a code SPEC (C) -- T on the basic templates, t_summary (DM) and
+# t_hierarchy (AE; its ids, row label and sort given by the report).
 # Their ARDs are the same but for output_id: the analysis ids (the canon's: BIGN, an id a variable or a depth), groups,
 # variables, statistics and values.
 
@@ -48,7 +48,7 @@ twin_add_templates <- function(s, home) {
 test_that("SAMPLE-01's template and code twins make the same ARD (DM, AE)", {
   skip_on_cran()
   skip_if_not_installed("cards")
-  ok <- tryCatch(is.data.frame(tflspec::tfl_arg_defs(template = "tflspec_v1/tflspec_hierarchy")),
+  ok <- tryCatch(is.data.frame(tflspec::tfl_arg_defs(template = "tflspec_v1/t_hierarchy")),
                  error = function(e) FALSE)
   skip_if(!isTRUE(ok), "this tflspec has no series templates (tflspec#824)")
   home <- local_home()

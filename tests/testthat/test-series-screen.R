@@ -42,9 +42,9 @@ fake_series <- function(dir) {
     writeLines("name: tflspec_v1", file.path(dir, "spec", "series", "tflspec_v1", "series.yml"))
   }
   st$status <- data.frame(
-    series = "tflspec_v1", template = c(NA, "tflspec_hierarchy", "tflspec_summary", "km_simple"),
-    file = "x", from = c("/pkg/series/tflspec_v1/series.yml", "/pkg/series/tflspec_v1/templates/tflspec_hierarchy.yml",
-                         "/pkg/series/tflspec_v1/templates/tflspec_summary.yml", "/pkg/series/tflspec_v1/templates/km_simple.yml"),
+    series = "tflspec_v1", template = c(NA, "t_hierarchy", "t_summary", "f_km_fn"),
+    file = "x", from = c("/pkg/series/tflspec_v1/series.yml", "/pkg/series/tflspec_v1/templates/t_hierarchy.yml",
+                         "/pkg/series/tflspec_v1/templates/t_summary.yml", "/pkg/series/tflspec_v1/templates/f_km_fn.yml"),
     copied_at = "2026-11-20 10:00:00",
     status = c("same", "source_changed", "study_changed", "source_missing"), stringsAsFactors = FALSE)
   # what a value means: a text tflplanner translates, one it does not; the
@@ -426,18 +426,18 @@ test_that("the study's copies: each one's state in words, differences and a copy
     session$flushReact()
     h <- html_of(output$series_copies)
     expect_match(h, "This study's copies (spec/series/)", fixed = TRUE)
-    for (x in c("tflspec_v1/series.yml", "tflspec_v1/tflspec_hierarchy", "tflspec_v1/tflspec_summary", "tflspec_v1/km_simple",
+    for (x in c("tflspec_v1/series.yml", "tflspec_v1/t_hierarchy", "tflspec_v1/t_summary", "tflspec_v1/f_km_fn",
                 "Same as the source", "The source has changed", "Changed in this study",
-                "The source is missing", "2026-11-20 10:00:00", "/pkg/series/tflspec_v1/templates/tflspec_summary.yml")) {
+                "The source is missing", "2026-11-20 10:00:00", "/pkg/series/tflspec_v1/templates/t_summary.yml")) {
       expect_match(h, x, fixed = TRUE, info = x)
     }
     # the buttons: on the two templates whose copy is not the source's and
     # whose source is there
     expect_identical(lengths(regmatches(h, gregexpr("Show the differences", h, fixed = TRUE))), 2L)
     expect_identical(lengths(regmatches(h, gregexpr("Copy again from the source", h, fixed = TRUE))), 2L)
-    expect_match(h, 'data-key="tflspec_v1/tflspec_hierarchy"', fixed = TRUE)
-    expect_match(h, 'data-key="tflspec_v1/tflspec_summary"', fixed = TRUE)
-    expect_false(grepl('data-key="tflspec_v1/km_simple"', h, fixed = TRUE))
+    expect_match(h, 'data-key="tflspec_v1/t_hierarchy"', fixed = TRUE)
+    expect_match(h, 'data-key="tflspec_v1/t_summary"', fixed = TRUE)
+    expect_false(grepl('data-key="tflspec_v1/f_km_fn"', h, fixed = TRUE))
   })
   # the words for each state
   expect_identical(.series_status_label(c("same", "both_changed", "other")),
@@ -452,30 +452,30 @@ test_that("the differences in a dialog; a copy again goes at once, or asks first
   shown <- watch_modals()
   shiny::testServer(series_app(f$dir, notes), {
     session$flushReact()
-    session$setInputs(series_diff = list(key = "tflspec_v1/tflspec_summary", n = 1))
-    expect_identical(calls_of(f$st, "diff")[[1L]]$template, "tflspec_v1/tflspec_summary")
+    session$setInputs(series_diff = list(key = "tflspec_v1/t_summary", n = 1))
+    expect_identical(calls_of(f$st, "diff")[[1L]]$template, "tflspec_v1/t_summary")
     m <- shown$modals[length(shown$modals)]
-    expect_match(m, "Differences of tflspec_v1/tflspec_summary", fixed = TRUE)
+    expect_match(m, "Differences of tflspec_v1/t_summary", fixed = TRUE)
     expect_match(m, "Changed in this study", fixed = TRUE)
     expect_match(m, '<div class="rp-diff-copy">-  by: TRT01P</div>', fixed = TRUE)
     expect_match(m, '<div class="rp-diff-source">+  by: TRT01A</div>', fixed = TRUE)
     expect_match(m, "Copy again from the source", fixed = TRUE)
     # source changed only: copied again at once
-    session$setInputs(series_recopy = list(key = "tflspec_v1/tflspec_hierarchy", n = 2))
-    expect_identical(calls_of(f$st, "recopy")[[1L]]$template, "tflspec_v1/tflspec_hierarchy")
-    expect_identical(notes$all[length(notes$all)], "message: Copied tflspec_v1/tflspec_hierarchy again from the source.")
+    session$setInputs(series_recopy = list(key = "tflspec_v1/t_hierarchy", n = 2))
+    expect_identical(calls_of(f$st, "recopy")[[1L]]$template, "tflspec_v1/t_hierarchy")
+    expect_identical(notes$all[length(notes$all)], "message: Copied tflspec_v1/t_hierarchy again from the source.")
     expect_identical(f$st$status$status[2L], "same")
-    expect_false(grepl('data-key="tflspec_v1/tflspec_hierarchy"', html_of(output$series_copies), fixed = TRUE))
+    expect_false(grepl('data-key="tflspec_v1/t_hierarchy"', html_of(output$series_copies), fixed = TRUE))
     # the study's own edits: asked first, nothing copied yet
     n <- length(shown$modals)
-    session$setInputs(series_recopy = list(key = "tflspec_v1/tflspec_summary", n = 3))
+    session$setInputs(series_recopy = list(key = "tflspec_v1/t_summary", n = 3))
     expect_identical(length(calls_of(f$st, "recopy")), 1L)
     expect_identical(length(shown$modals), n + 1L)
-    expect_match(shown$modals[n + 1L], "Copy tflspec_v1/tflspec_summary again from the source?", fixed = TRUE)
+    expect_match(shown$modals[n + 1L], "Copy tflspec_v1/t_summary again from the source?", fixed = TRUE)
     expect_match(shown$modals[n + 1L], "loses them", fixed = TRUE)
     session$setInputs(series_recopy_ok = 1L)
-    expect_identical(calls_of(f$st, "recopy")[[2L]]$template, "tflspec_v1/tflspec_summary")
-    expect_identical(notes$all[length(notes$all)], "message: Copied tflspec_v1/tflspec_summary again from the source.")
+    expect_identical(calls_of(f$st, "recopy")[[2L]]$template, "tflspec_v1/t_summary")
+    expect_identical(notes$all[length(notes$all)], "message: Copied tflspec_v1/t_summary again from the source.")
     expect_identical(f$st$status$status[3L], "same")
   })
   # no differences said as such
@@ -518,7 +518,7 @@ test_that("the app's server starts the card on the open study", {
     expect_match(v, "Defaults shared by the tflspec_v1 series' templates (values:)", fixed = TRUE)
     expect_match(v, "This study has no copy of this series: copy it into the study first (tfl_copy_templates()).",
                  fixed = TRUE)
-    expect_match(html_of(output$series_copies), "tflspec_v1/tflspec_summary", fixed = TRUE)
+    expect_match(html_of(output$series_copies), "tflspec_v1/t_summary", fixed = TRUE)
     # the template cards read from the open study
     expect_identical(.tpl_study_dir(), session$userData$rv$study$path)
   }))
@@ -531,7 +531,7 @@ test_that("a template copied into a study: the cards read the copy, the card lis
   withr::defer(.tpl_study_dir(NULL))
   withr::defer(.arg_defs_reset())
   invisible(tfl_copy_templates(dir, series = test_series))
-  f <- .tpl_copy_file(dir, "tflspec_v1/tflspec_summary")
+  f <- .tpl_copy_file(dir, "tflspec_v1/t_summary")
   expect_true(file.exists(f))
   expect_true(file.exists(file.path(dir, "spec", "series", "tflspec_v1", "series.yml")))
   # the cards: the study's copy once the study is open, its edits too
@@ -543,9 +543,9 @@ test_that("a template copied into a study: the cards read the copy, the card lis
   writeLines(lines, f, useBytes = TRUE)
   .arg_defs_reset()
   .tpl_study_dir(NULL)
-  expect_false(identical(.tpl_params("tflspec_v1/tflspec_summary")$by$doc, "The arm the study's copy says."))
+  expect_false(identical(.tpl_params("tflspec_v1/t_summary")$by$doc, "The arm the study's copy says."))
   .tpl_study_dir(dir)
-  expect_identical(.tpl_params("tflspec_v1/tflspec_summary")$by$doc, "The arm the study's copy says.")
+  expect_identical(.tpl_params("tflspec_v1/t_summary")$by$doc, "The arm the study's copy says.")
   # the card: the copy's state, its differences
   notes <- new.env()
   shown <- watch_modals()
@@ -553,8 +553,8 @@ test_that("a template copied into a study: the cards read the copy, the card lis
     session$flushReact()
     h <- html_of(output$series_copies)
     expect_match(h, "Changed in this study", fixed = TRUE)
-    expect_match(h, 'data-key="tflspec_v1/tflspec_summary"', fixed = TRUE)
-    session$setInputs(series_diff = list(key = "tflspec_v1/tflspec_summary", n = 1))
+    expect_match(h, 'data-key="tflspec_v1/t_summary"', fixed = TRUE)
+    session$setInputs(series_diff = list(key = "tflspec_v1/t_summary", n = 1))
     # (the apostrophe as it is, or escaped: htmltools versions differ)
     expect_match(shown$modals[length(shown$modals)], "The arm the study(&#39;|')s copy says[.]")
     # a value of the study's copy, saved, read back
@@ -567,10 +567,10 @@ test_that("a template copied into a study: the cards read the copy, the card lis
                      "All arms")
     expect_identical(names(rv$saved), "total_label")
     # copied again, asked first: the study's edit of the template is gone
-    session$setInputs(series_recopy = list(key = "tflspec_v1/tflspec_summary", n = 3))
+    session$setInputs(series_recopy = list(key = "tflspec_v1/t_summary", n = 3))
     session$setInputs(series_recopy_ok = 1L)
     expect_match(html_of(output$series_copies), "Same as the source", fixed = TRUE)
-    expect_false(identical(.tpl_params("tflspec_v1/tflspec_summary")$by$doc, "The arm the study's copy says."))
+    expect_false(identical(.tpl_params("tflspec_v1/t_summary")$by$doc, "The arm the study's copy says."))
   })
 })
 

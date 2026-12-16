@@ -1,5 +1,9 @@
 ## Templates first (templates: TRUE)
 
+The order is fixed: 1) a template; 2) the template plus added cards; 3)
+embedded R only as the very last resort (*How to write a report: the
+order*, above).
+
 This study's requests were written with templates (each has the line
 `<!-- templates: TRUE -->` near its top). Read `ai/templates.md` once: the templates
 there are -- tflspec's and the company's -- with their arguments. Each request
@@ -11,8 +15,9 @@ needs, use it; use a template or a card of a series function (a sample_*
 template, a function of the series' `R/`) only when none does. Generated code
 stays readable to an R programmer when it is cards.
 When one fits a report, answer that report as the template:
-`template: {name: <template>, <argument>: <value>}`, only the arguments that
-differ from the default, and in `content` only the report's own items for what the
+`template: {name: <template>, <argument>: <value>}`, the required arguments
+(`population`, `param` where a template has no default for them) always and the other
+arguments only when they differ from the default, and in `content` only the report's own items for what the
 template does not do. When the TOC or the request names a template, use it
 (a SAS template name: the template of that name, else the nearest, said under
 `ai: confirm`); else the series' template that fits the report's purpose; when

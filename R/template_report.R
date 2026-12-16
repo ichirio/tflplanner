@@ -53,8 +53,8 @@
 
 # The templates of tflspec's series (tflspec#819/#824: tfl_series_list(), each
 # series' templates/<t>.yml): name "<series>/<t>", kind and label as
-# .tpl_series_head() reads them.  A style definition (standard_letter,
-# standard_table_style ...: the page or look a template extends) is no
+# .tpl_series_head() reads them.  A style definition (page_standard,
+# style_table ...: the page or look a template extends) is no
 # template and is left out, as tflspec's own list leaves it out.  None for a tflspec
 # with no series.  `dir`: the study whose copies are listed, each read as
 # the study's (its own kind and label; one only in the copy read at all).
@@ -133,10 +133,19 @@
 # A template's parameters, named, in its order (none: a template unknown).
 # A series template ("<series>/<template>") whose file tfl_arg_defs() reads:
 # its params from those defs (.tpl_params_from_defs()); else tflspec's
-# registered template's.
+# registered template's.  A series template's are kept with the defs they
+# came from (the dialog asks a template's several times, #1086): made again
+# only when .arg_defs() gives other defs (its file changed, or a reset).
 .tpl_params <- function(name) {
   defs <- .tpl_defs(name)
-  if (!is.null(defs)) return(.tpl_params_from_defs(defs))
+  if (!is.null(defs)) {
+    key <- paste0("params:", name, "@", .tpl_study_dir() %||% "")
+    hit <- get0(key, envir = .arg_defs_cache, inherits = FALSE)
+    if (!is.null(hit) && identical(hit$defs, defs)) return(hit$params)
+    p <- .tpl_params_from_defs(defs)
+    assign(key, list(defs = defs, params = p), envir = .arg_defs_cache)
+    return(p)
+  }
   # TODO(P1a-2): drop when series templates exist
   p <- tryCatch(tflspec::tfl_template_params(name), error = function(e) list())
   if (length(p) && is.null(names(p))) {
@@ -159,6 +168,20 @@
     .arg_defs(template = name)
   }
   if (is.data.frame(d) && nrow(d)) d
+}
+
+# The study's copied templates read ahead (#1086): each one's head
+# (.tpl_series_head(): its `extends:` chain folded) and its argument
+# definitions (.arg_defs()), into their caches, so that the add-report
+# dialog's first opening reads no template file.  `dir`: the study folder
+# (as .tpl_study_dir() is told it).  The names read, invisibly; none when
+# the folder is not there or a template cannot be read.
+.tpl_warm <- function(dir) {
+  if (is.null(dir) || !dir.exists(dir)) return(invisible(character()))
+  tp <- tryCatch(.tpl_series_templates(.tpl_copied_lister(dir), dir), error = function(e) NULL)
+  nm <- if (is.data.frame(tp)) tp$name else character()
+  for (n in nm) tryCatch(.arg_defs(template = n, study_dir = dir), error = function(e) NULL)
+  invisible(nm)
 }
 
 # The open study's folder, which the template cards read the study's
@@ -227,8 +250,8 @@
   o <- p$spec$outputs[[output_id]]
   if (is.null(o) || !is.list(o$template) || is.null(o$template$name)) return(NULL)
   nm <- as.character(o$template$name)
-  # (a report that names its kind's styles -- [tflspec_v1/standard_letter,
-  # tflspec_v1/standard_table_style] -- is its own cards over those styles,
+  # (a report that names its kind's styles -- [tflspec_v1/page_standard,
+  # tflspec_v1/style_table] -- is its own cards over those styles,
   # not a template report: PR-3b, as tfl_template_to_spec() writes a
   # converted one)
   if (.tpl_names_style(nm, p$spec$study$dir)) return(NULL)
@@ -246,7 +269,7 @@
 # Whether a report (`o`, as its file says it) is a template report: it names
 # a template that is not a style of its series.  Every report names one
 # (PR-3b): a report written as its own code names its kind's styles
-# ([tflspec_v1/standard_letter, tflspec_v1/standard_table_style]), as a
+# ([tflspec_v1/page_standard, tflspec_v1/style_table]), as a
 # converted one does, and is no template report.
 .names_template <- function(o, study_dir) {
   t <- o$template
@@ -332,17 +355,27 @@
 
 # The study's datasets, by dataset (upper case), read once a study folder:
 # through spec/data.yml's paths and readers (`planner`'s datasets, as the
-# programs read them -- an .xpt too, #518), else the .rds files under data/
+# programs read them -- an .xpt too, #518), else the .rds files under data/.
+# Read again when data.yml's rows or the files change (a path pointed at the
+# .xpt given, a file replaced); none read is not kept.
 .tpl_cols_cache <- new.env()
 .tpl_data_cols <- function(root, planner = NULL) {
   if (is.null(root)) return(list())
-  ds <- if (!is.null(planner)) toupper(stats::na.omit(planner$ard$datasets$dataset))
-  key <- paste(c(normalizePath(root, "/", mustWork = FALSE), sort(ds)), collapse = "|")
+  dt <- if (!is.null(planner)) planner$ard$datasets
+  ds <- if (!is.null(dt)) toupper(stats::na.omit(dt$dataset))
+  files <- if (length(ds)) {
+    p <- as.character(dt$path %||% rep(NA_character_, nrow(dt)))
+    ifelse(grepl("^(/|~|[A-Za-z]:)", p), p, file.path(root, p))
+  } else {
+    list.files(file.path(root, "data"), "\\.(rds|RDS)$", recursive = TRUE, full.names = TRUE)
+  }
+  rows <- if (length(ds)) do.call(paste, c(lapply(dt, as.character), sep = ","))
+  key <- paste(c(normalizePath(root, "/", mustWork = FALSE), sort(rows), files,
+                 format(as.numeric(file.mtime(files)), digits = 15)), collapse = "|")
   if (!is.null(.tpl_cols_cache[[key]])) return(.tpl_cols_cache[[key]])
   out <- if (length(ds)) {
     .study_data(list(planner = planner, path = root), ds)
   } else {
-    files <- list.files(file.path(root, "data"), "\\.(rds|RDS)$", recursive = TRUE, full.names = TRUE)
     o <- list()
     for (f in files) {
       d <- tryCatch(readRDS(f), error = function(e) NULL)
@@ -350,7 +383,7 @@
     }
     o
   }
-  .tpl_cols_cache[[key]] <- out
+  if (length(out)) .tpl_cols_cache[[key]] <- out
   out
 }
 
@@ -1301,7 +1334,7 @@
 # template: every one does (#868, decided by coordinator 11-26 night): the
 # one control "This report's population", the study's populations only,
 # whatever the template says of its `population` -- hidden (demog, a KM
-# type), shown (forest_hr, tflspec_hierarchy) or not at all (tflspec_v1's
+# type), shown (forest_hr, t_hierarchy) or not at all (tflspec_v1's
 # figures).  A `population` argument is never drawn as a field of its own
 # (.tpl_dialog_shown()); where the set is written: .tpl_pop_is_arg()
 .tpl_asks_report_pop <- function(prm) TRUE
@@ -1321,7 +1354,7 @@
 }
 
 # Whether the template takes its set as a shown argument (forest_hr,
-# tflspec_hierarchy): the one setter of a report's set
+# t_hierarchy): the one setter of a report's set
 # (.write_report_population(), .o_write_set()) then also writes that
 # argument, the same value; a hidden one, or none, is the report's set alone
 .tpl_pop_is_arg <- function(prm) {

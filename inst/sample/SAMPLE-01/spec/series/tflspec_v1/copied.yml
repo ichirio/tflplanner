@@ -1,129 +1,215 @@
 # copied.yml: written by tflplanner (tfl_copy_templates(), tfl_recopy_templates());
 # do not edit by hand.
-series.yml:
+R/sample_dm_ard_rows.R:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-03 16:21:39
-  md5: 778229640933c44970524fe767eee7f1
-templates/forest_hr.yml:
+  at: 2026-12-13 00:47:36
+  md5: 153886f7a9072555d893d857e1188b2a
+R/sample_dm_table.R:
   from:
     source: package
     version: 0.0.24.9238
-    template: forest_hr
-  at: 2026-12-08 12:00:00
-  md5: 04ebd6957153b5b59027f1b6f0a15dff
-templates/km_1.yml:
+  at: 2026-12-13 00:47:36
+  md5: 8db9f94978f6dc272b2d028cdc16f39f
+R/sample_km_legend_theme.R:
   from:
     source: package
     version: 0.0.24.9238
-    template: km_1
-  at: 2026-12-08 12:00:00
-  md5: 7cb7b1dd54ad04fec11f9291e3622654
-templates/km_simple.yml:
+  at: 2026-12-13 00:47:36
+  md5: 00949de0afbf7947310bb57e30706392
+R/sample_km_plot.R:
   from:
     source: package
     version: 0.0.24.9238
-    template: km_simple
-  at: 2026-12-08 12:00:00
-  md5: 52fdff4371784bea857c4fd5b30a8dfe
-templates/small_a4.yml:
+  at: 2026-12-13 00:47:36
+  md5: 1c81c5687f1bd3a6b798728f3b9912b7
+R/sample_shift_ard.R:
   from:
     source: package
     version: 0.0.24.9238
-    template: small_a4
-  at: 2026-12-08 12:00:00
-  md5: 3d820a8dd74a238b69abfafa45b6d6e4
-templates/small_letter.yml:
+  at: 2026-12-13 00:47:36
+  md5: 6421bf32a812ae968f0dc1fb38dd57df
+ard_methods.yml:
   from:
     source: package
     version: 0.0.24.9238
-    template: small_letter
-  at: 2026-12-08 12:00:00
-  md5: 02f0cc14431e62b9abbedea7ff09bb5f
-templates/standard_a4.yml:
+  at: 2026-12-13 00:47:36
+  md5: 91554036155a818932a90ab29b74d8f7
+ard_statistics.yml:
   from:
     source: package
     version: 0.0.24.9238
-    template: standard_a4
-  at: 2026-12-08 12:00:00
-  md5: 8c9c202e19c82609ec04139d62b481ba
-templates/standard_figure_style.yml:
+  at: 2026-12-13 00:47:36
+  md5: f228badb400e81c00d3423d03313128d
+code_templates.yml:
   from:
     source: package
     version: 0.0.24.9238
-    template: standard_figure_style
-  at: 2026-12-08 12:00:00
-  md5: 2d5a66732a51f4e5a0421506e6e67ae5
-templates/standard_letter.yml:
-  from:
-    source: package
-    version: 0.0.24.9238
-    template: standard_letter
-  at: 2026-12-08 12:00:00
-  md5: 9b5e66edc8ed32f0809f0831e6b6e7c9
-templates/standard_table_style.yml:
-  from:
-    source: package
-    version: 0.0.24.9238
-    template: standard_table_style
-  at: 2026-12-08 12:00:00
-  md5: 9f14d6e9904e88b5c04a223ccfea48f7
-templates/tflspec_hierarchy.yml:
-  from:
-    source: package
-    version: 0.0.24.9238
-    template: tflspec_hierarchy
-  at: 2026-12-08 12:00:00
-  md5: e7f504197a77ad12e549c597661e6417
-templates/tflspec_listing.yml:
-  from:
-    source: package
-    version: 0.0.24.9238
-    template: tflspec_listing
-  at: 2026-12-08 12:00:00
-  md5: edcba46d713209fa2af51aecc4b967f5
-templates/tflspec_shift.yml:
-  from:
-    source: package
-    version: 0.0.24.9238
-    template: tflspec_shift
-  at: 2026-12-08 12:00:00
-  md5: 3d691fa9404bd48b6ff61bcf439fce51
-templates/tflspec_summary.yml:
-  from:
-    source: package
-    version: 0.0.24.9238
-    template: tflspec_summary
-  at: 2026-12-08 12:00:00
-  md5: 73801078b6d1cc0868741e51eea16b99
+  at: 2026-12-13 00:47:36
+  md5: db277823842694fd721ba3cd6eca63c8
 options.yml:
   from:
     source: package
     version: 0.0.24.9238
   at: 2026-12-12 12:00:00
   md5: 440143c2241c58f1d1122a0e49d9fd11
-ard_methods.yml:
+series.yml:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-12 12:00:00
-  md5: 302abb7ddf1309c6fe736ad3d98c6ec1
-ard_statistics.yml:
-  from:
-    source: package
-    version: 0.0.24.9238
-  at: 2026-12-12 12:00:00
-  md5: 1812d5c5cbe9aa2d6349445529396a3e
-code_templates.yml:
-  from:
-    source: package
-    version: 0.0.24.9238
-  at: 2026-12-12 12:00:00
-  md5: f81f1cc9835c3bdb2f15dd6ba83af655
+  at: 2026-12-14 19:42:48
+  md5: 78b8ab62cbc2216be373f8fa806f7b1c
 setup_code.yml:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-12 12:00:00
-  md5: 9a2e7d389c8e455fd34ac23e8d3d5694
+  at: 2026-12-13 00:47:36
+  md5: e95e51ea260c3ba8e57cb84702140a72
+templates/f_box.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: f_box
+  at: 2026-12-13 00:47:36
+  md5: ecccc13f177528d235888e7aac65639a
+templates/f_forest_hr.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: f_forest_hr
+  at: 2026-12-15 11:00:00
+  md5: e0d05dc3321573c3998bc04813d8ecb6
+templates/f_km.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: f_km
+  at: 2026-12-15 11:00:00
+  md5: d76b982d2bb04aaab5144c59b4ab52d2
+templates/f_km_fn.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: f_km_fn
+  at: 2026-12-15 11:00:00
+  md5: 9f4a53aa694cffd283d002dce3c2be7b
+templates/f_trend.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: f_trend
+  at: 2026-12-13 00:47:36
+  md5: 4b1fa86d344ed3aab6c6a13883598f9f
+templates/l_records.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: l_records
+  at: 2026-12-08 12:00:00
+  md5: 02ecf3f67dd9b2826a3b8ebd2c16af38
+templates/page_small.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: page_small
+  at: 2026-12-08 12:00:00
+  md5: ace1496894fd36fd5485b62c17837950
+templates/page_standard.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: page_standard
+  at: 2026-12-08 12:00:00
+  md5: 32864783f8ac10efbbd6232ec06a100d
+templates/sample_dm_fn.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: sample_dm_fn
+  at: 2026-12-13 00:47:36
+  md5: 4e5915427b3e748cb847cb4fc1a8892a
+templates/sample_dm_rows.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: sample_dm_rows
+  at: 2026-12-15 11:00:00
+  md5: d7ceaaa440f9cc72b7f019c12cfa7bcd
+templates/sample_km_fn.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: sample_km_fn
+  at: 2026-12-13 00:47:36
+  md5: 326063d4db07e2077e7242e7f8b4c020
+templates/sample_km_hybrid.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: sample_km_hybrid
+  at: 2026-12-13 00:47:36
+  md5: f98d0d76c48681038960ef8eb85e64e0
+templates/sample_shift_fn.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: sample_shift_fn
+  at: 2026-12-13 00:47:36
+  md5: 3b4987622c89ef13ff5a75b71a3f348b
+templates/style_figure.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: style_figure
+  at: 2026-12-08 12:00:00
+  md5: 3870784b9dfbbb44ae878e27cf40961d
+templates/style_table.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: style_table
+  at: 2026-12-08 12:00:00
+  md5: 250fbbeadc879208fd89f9cf8508b42b
+templates/t_by_visit.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: t_by_visit
+  at: 2026-12-13 00:47:36
+  md5: ca2f0c8ffd52b5c992051c97b80c7497
+templates/t_dm_baseline.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: t_dm_baseline
+  at: 2026-12-15 11:00:00
+  md5: 46a8648161b1146a08afe5b462b035d2
+templates/t_event.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: t_event
+  at: 2026-12-13 19:10:05
+  md5: 0b896078d656121c315a2fa4b113c4b3
+templates/t_hierarchy.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: t_hierarchy
+  at: 2026-12-08 12:00:00
+  md5: 23cbd8b0462c1a6ab3da198017e78a0e
+templates/t_shift.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: t_shift
+  at: 2026-12-13 00:47:36
+  md5: 382f6dc1f7ed8b35ac3d5c3c08b96c3f
+templates/t_summary.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: t_summary
+  at: 2026-12-15 11:00:00
+  md5: 9092c66914aa3da87d6328a0d17eb090

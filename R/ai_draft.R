@@ -245,14 +245,42 @@
 # (`build`: each draft the checks pass is also built -- its data, ARD and
 # table / figure / listing -- and a build that stops is an ERROR like the
 # others; a tflspec without tfl_check_spec(build =) checks only)
-.ai_check_drafts <- function(path, build = FALSE) {
-  old <- options(tflspec.outputs_dir = file.path("ai", "spec", "outputs"))
-  on.exit(options(old), add = TRUE)
-  a <- list(path)
-  if (isTRUE(build) && "build" %in% names(formals(tflspec::tfl_check_spec))) a$build <- TRUE
-  probs <- tryCatch(suppressMessages(suppressWarnings(do.call(tflspec::tfl_check_spec, a))),
-                    error = function(e) NULL)
+# (`output_id`: only these drafts, tfl_ai_run()'s reports to build; NULL
+# every draft.  `area`: the drafts' folder; NULL the study's report folder,
+# as tfl_ai_run() reads a study with no drafts' folder)
+.ai_check_drafts <- function(path, build = FALSE, output_id = NULL,
+                             area = file.path("ai", "spec", "outputs")) {
+  if (!is.null(area)) {
+    old <- options(tflspec.outputs_dir = area)
+    on.exit(options(old), add = TRUE)
+  } else area <- tflspec::.study_path("outputs")
+  # the drafts' R first (tfl_ai_check_r(), 6-4-3-1, 6-4-1-4-1): a draft it
+  # refuses is not built -- its R is never run -- and its error is its
+  # first problem
+  refused <- .ai_r_allow_rows(if (dir.exists(file.path(path, area))) file.path(path, area), path)
+  refused <- refused[, intersect(c("output_id", "part", "item", "level", "message"), names(refused)),
+                     drop = FALSE]
+  if (!is.null(output_id)) refused <- refused[refused$output_id %in% output_id, , drop = FALSE]
+  can_build <- isTRUE(build) && "build" %in% names(formals(tflspec::tfl_check_spec))
+  check <- function(..., ids = output_id) {
+    tryCatch(suppressMessages(suppressWarnings(tflspec::tfl_check_spec(path, output_id = ids, ...))),
+             error = function(e) NULL)
+  }
+  probs <- if (!can_build) check() else if (!nrow(refused)) check(build = TRUE) else {
+    # (each draft checked; only those the allowlist passes built)
+    p0 <- check()
+    ids <- tryCatch(names(tflspec::tfl_read_outputs(path, skip_bad = TRUE)), error = function(e) character())
+    if (!is.null(output_id)) ids <- intersect(ids, output_id)
+    clean <- setdiff(ids, refused$output_id)
+    pb <- if (length(clean) && !is.null(p0)) check(ids = clean, build = TRUE)
+    if (!is.null(pb)) p0 <- rbind(p0, pb[pb$part == "build", names(p0), drop = FALSE])
+    p0
+  }
   if (is.null(probs)) return(NULL)
+  if (nrow(refused)) {
+    probs <- rbind(refused[names(probs)], probs)
+    rownames(probs) <- NULL
+  }
   reports <- tryCatch(tflspec::tfl_check_reports(probs), error = function(e) NULL)
   fix <- tryCatch(tflspec::tfl_check_fix_text(probs, language = .ai_fix_language(path)),
                   error = function(e) character())
@@ -1077,6 +1105,7 @@
     templates = if (is.null(x$templates)) NULL else isTRUE(x$templates),
     agent_reads = many(x$agent_reads),
     agent_max_reads = if (is.null(one(x$agent_max_reads))) NULL else as.integer(one(x$agent_max_reads)),
+    max_levels = if (is.null(one(x$max_levels))) NULL else as.integer(one(x$max_levels)),
     sheets = many(x$sheets),
     sheet_roles = if (length(roles)) as.list(stats::setNames(as.character(roles), names(roles))) else list())
   y <- y[!vapply(y, is.null, TRUE)]
@@ -1109,7 +1138,9 @@
     templates = if (is.null(y$templates)) NULL else isTRUE(y$templates),
     agent_reads = many(y$agent_reads),
     agent_max_reads = if (is.null(y$agent_max_reads)) NULL else as.integer(y$agent_max_reads),
+    max_levels = if (is.null(y$max_levels)) NULL else as.integer(y$max_levels),
     sheets = many(y$sheets),
+    datasets = many(y$datasets),
     sheet_roles = if (length(roles)) stats::setNames(as.character(roles), names(roles)))
 }
 
@@ -1134,7 +1165,9 @@
     language = one(s$language), templates = if (is.null(s$templates)) NULL else isTRUE(s$templates),
     agent_reads = many(s$agent_reads),
     agent_max_reads = if (is.null(s$agent_max_reads)) NULL else as.integer(s$agent_max_reads),
+    max_levels = if (is.null(s$max_levels)) NULL else as.integer(s$max_levels),
     sheets = many(s$sheets),
+    datasets = many(s$datasets),
     sheet_roles = if (length(s$sheet_roles)) s$sheet_roles), error = NULL, time = time)
 }
 

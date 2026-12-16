@@ -76,9 +76,11 @@ TOC items) have no draft.}
 \item{\code{none_asked}}{the drafts are none of the reports asked for:
 \code{asked}, \code{has}.}
 }
-\code{\link[=tfl_ai_run]{tfl_ai_run()}} adds three, for a report that passed its checks:
-\code{not_built} (\code{reports}, not built in this run: \verb{Rscript run.R <request>}), \code{no_package} (\code{report}, \code{package}: R has no such package),
-\code{build_failed} (\code{report}, \code{problem}, \code{repair}).
+\code{\link[=tfl_ai_run]{tfl_ai_run()}} adds four, for a report that passed its checks:
+\code{check_problems} (\code{reports}, \code{repair}: the SPEC checks with the study's
+data found errors or warnings), \code{not_built} (\code{reports}, not built in
+this run: \verb{Rscript run.R <request>}), \code{no_package} (\code{report}, \code{package}:
+R has no such package), \code{build_failed} (\code{report}, \code{problem}, \code{repair}).
 
 The manifest is every report the drafts make, for the person to check
 the count against the TOC (one TOC row can be several reports): a

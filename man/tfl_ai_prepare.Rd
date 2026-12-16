@@ -162,7 +162,8 @@ whatever tool the PC has (PowerShell, Python, R).  \code{character()}
 unclear (a SAP, a data guide): their paths.  A study's documents live
 in the study folder (its \verb{docs/}): one inside the folder is read where
 it is, never copied -- a \code{.md} / \code{.txt} at its own path; a \code{.docx},
-\code{.pdf} or workbook, which an agent in the editor cannot read, as its
+\code{.pptx}, \code{.pdf}, workbook, \code{.csv} / \code{.tsv}, \code{.rtf} or \code{.html}, which
+an agent in the editor cannot read well, as its
 text written to \verb{ai/docs/<name>.md} (\code{\link[=tfl_ai_doc_text]{tfl_ai_doc_text()}}: the headings
 and tables kept).  One outside the study folder is copied into
 \verb{ai/docs/} (the agent works in the study folder), the text beside it
@@ -231,7 +232,13 @@ among the sheets; \code{"set by the person"} for \code{"saved"} and \code{"given
 \code{in_data_yml} its path, \code{given} the ADaM file given (\code{NA}: none),
 \code{exists} whether data.yml's file is there and \code{differs} whether the
 file given is another file or type; a warning names the rows that are
-missing or differ; \code{data.yml} is not changed; \code{NULL} for a new study),
+missing or differ; its paths are not changed; \code{NULL} for a new study),
+\code{populations} (the analysis sets the TOC gives its reports and the
+study does not define: \code{text} (the TOC's words), \code{id}, \code{flag}
+(ADSL's flag named after the set, \code{ITT} -> \code{ITTFL}; \code{NA}: none),
+\code{label}, \code{outputs} and \code{action}: \code{"added"} to \code{spec/data.yml}, or
+\code{"ask"}, a question in the requests of its reports; \code{NULL} for a dry
+run),
 \code{files} (the
 files written, relative to \code{dir}), \code{hint} (what the workbook's reading
 could not find -- no TOC, a report with no shell -- and what to pass),
@@ -253,6 +260,9 @@ that is there is kept, so the call can be run again),
 the result's \code{hint}), \code{spec/toc.yml} (the TOC's reports in order, with
 their section and analysis set, as tflplanner reads it; when the study
 has none) and \code{\link[=tfl_ai_write_requests]{tfl_ai_write_requests()}}.  Nothing is sent anywhere.
+An analysis set the TOC gives a report and the study does not define is
+added to \code{spec/data.yml} when ADSL has the flag named after it (\code{ITT} ->
+\code{ITTFL}); else the requests of its reports ask the person about it.
 }
 \section{The agent's work}{
 

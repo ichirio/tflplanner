@@ -11,6 +11,9 @@
 #' the result's `hint`), `spec/toc.yml` (the TOC's reports in order, with
 #' their section and analysis set, as tflplanner reads it; when the study
 #' has none) and [tfl_ai_write_requests()].  Nothing is sent anywhere.
+#' An analysis set the TOC gives a report and the study does not define is
+#' added to `spec/data.yml` when ADSL has the flag named after it (`ITT` ->
+#' `ITTFL`); else the requests of its reports ask the person about it.
 #'
 #' @section The agent's work:
 #' The requests are for a coding agent (GitHub Copilot's agent in VS Code,
@@ -125,7 +128,8 @@
 #'   unclear (a SAP, a data guide): their paths.  A study's documents live
 #'   in the study folder (its `docs/`): one inside the folder is read where
 #'   it is, never copied -- a `.md` / `.txt` at its own path; a `.docx`,
-#'   `.pdf` or workbook, which an agent in the editor cannot read, as its
+#'   `.pptx`, `.pdf`, workbook, `.csv` / `.tsv`, `.rtf` or `.html`, which
+#'   an agent in the editor cannot read well, as its
 #'   text written to `ai/docs/<name>.md` ([tfl_ai_doc_text()]: the headings
 #'   and tables kept).  One outside the study folder is copied into
 #'   `ai/docs/` (the agent works in the study folder), the text beside it
@@ -242,7 +246,13 @@
 #'   `in_data_yml` its path, `given` the ADaM file given (`NA`: none),
 #'   `exists` whether data.yml's file is there and `differs` whether the
 #'   file given is another file or type; a warning names the rows that are
-#'   missing or differ; `data.yml` is not changed; `NULL` for a new study),
+#'   missing or differ; its paths are not changed; `NULL` for a new study),
+#'   `populations` (the analysis sets the TOC gives its reports and the
+#'   study does not define: `text` (the TOC's words), `id`, `flag`
+#'   (ADSL's flag named after the set, `ITT` -> `ITTFL`; `NA`: none),
+#'   `label`, `outputs` and `action`: `"added"` to `spec/data.yml`, or
+#'   `"ask"`, a question in the requests of its reports; `NULL` for a dry
+#'   run),
 #'   `files` (the
 #'   files written, relative to `dir`), `hint` (what the workbook's reading
 #'   could not find -- no TOC, a report with no shell -- and what to pass),
@@ -331,7 +341,8 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
   }
   dry <- isTRUE(dry_run)
   # a study with a spec/data.yml already: its paths against the ADaM given
-  # (#515); data.yml itself is never changed here
+  # (#515); data.yml's paths are never changed here (its analysis sets:
+  # .ai_toc_sets_add())
   has_data_yml <- file.exists(tflspec::.study_path("data", dir)) &&
     file.exists(tflspec::.study_path("study", dir)) && !(isTRUE(overwrite) && !isTRUE(add))
   ai <- file.path(dir, "ai")
@@ -393,6 +404,7 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
   attr(nums, "guess") <- NULL
   # (what the workbook's reading could not find, as the numbers left it)
   hint <- .ai_shell_hint(shell)
+  sets <- NULL
   if (dry && identical(unit, "sheet") && !is.null(shell$shells)) {
     # the shell sheets' requests (as written)
     sz <- size %||% 1L
@@ -437,6 +449,11 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
     rownames(req) <- NULL
     nxt <- "look at the TOC and the requests; then run again with dry_run = FALSE to write them"
   } else {
+    # the TOC's analysis sets the study does not define: added to
+    # spec/data.yml when ADSL has their flag, else asked in their requests
+    # (before the TOC and the requests, which name the study's sets)
+    sets <- .ai_toc_sets(dir, shell$toc, ad$variables)
+    files <- c(files, .ai_toc_sets_add(dir, sets))
     tflspec::.ai_write_text(format(ad), file.path(ai, "adam_summary.md"))
     # a workbook added: its text beside the first's
     shell_md <- if (isTRUE(add)) {
@@ -465,6 +482,7 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
         ids <- strsplit(req$outputs[i], ", ", fixed = TRUE)[[1L]]
         dec <- .ai_decisions_block(dir, ids, section = .ai_request_section(shell, req$outputs[i]))
         txt <- c(.ai_agent_request_head(req$request[i], ids = ids, build = .ai_build_on(dir)), dec,
+                 .ai_toc_sets_block(sets, ids),
                  readLines(f, warn = FALSE, encoding = "UTF-8"))
         tflspec::.ai_write_text(txt, f)
         req$chars[i] <- nchar(tflspec::.ai_paths_from_ai(paste(txt, collapse = "\n")))
@@ -506,7 +524,7 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
     nxt <- c(
       paste0("the study's copy of a series (a study made in tflplanner has it; for a study made here, ",
              "copy its series with tflplanner::tfl_copy_templates()); edit the copy if the study ",
-             "needs it: the page in standard_letter.yml, the cards in standard_table_style.yml"),
+             "needs it: the page in page_standard.yml, the cards in style_table.yml"),
       sprintf("open %s in VS Code (the ai folder alone: the agent reads its AGENTS.md)",
               file.path(normalizePath(dir, winslash = "/"), "ai",
                         paste0(.ai_file_id(basename(normalizePath(dir, mustWork = FALSE))),
@@ -585,6 +603,7 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
   }
   structure(list(requests = req, toc = tc, shells = shl, counts = counts,
                  sheets = shell$sheets, numbers = nums, adam = ad, data_paths = data_paths,
+                 populations = sets,
                  files = unique(files), hint = hint, next_steps = nxt, dry_run = dry,
                  agent_prompt = agent_prompt, agent_files = agent_files,
                  templates = templates,

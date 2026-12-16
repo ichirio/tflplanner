@@ -654,25 +654,23 @@ test_that("a summary's preview (demog's arguments) reads the study standard the 
   # (a report names <series>/<template>: the study holds its copy)
   invisible(tfl_copy_templates(s$path, series = test_series))
   # (the values' text from the study's code list, as demog's default said it)
-  o <- tflspec::tfl_output("T-DM", "table", label = "Demog", common = list(population = "SAF"),
-                           template = list(name = "tflspec_v1/tflspec_summary",
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-DM", "table", label = "Demog",
+                           template = list(name = "tflspec_v1/t_summary",
                                            args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX",
                                                        value_labels = list(
-                                                         SEX = tflspec::tfl_r("study$codelists$SEX")))))
+                                                         SEX = tflspec::tfl_r("study$codelists$SEX"))))), "SAF")
   s$planner <- .spec_add_output(s$planner, o, label = "Demog", population = "SAF")
   s <- suppressMessages(save_study(s, home = home))
   suppressMessages(fetch_ard(s, "T-DM", home = home))
   ard <- ard_raw(s, "T-DM", home = home)
   skip_if(is.null(ard), "the report's ARD was not made")
   # (a study standard as tflspec's spec-yaml study says it: its copy's
-  # standard_table_style, plan_cells' categorical and plan_col_header's lines -- the
-  # template's study references -- the sample's copy's normalize_ard kept)
-  f <- file.path(s$path, "spec", "series", "tflspec_v1", "templates", "standard_table_style.yml")
-  own <- grep("^  - normalize_ard:", readLines(f, encoding = "UTF-8"), value = TRUE)
-  expect_length(own, 1L)
+  # style_table, plan_cells' categorical and plan_col_header's lines -- the
+  # template's study references)
+  f <- file.path(s$path, "spec", "series", "tflspec_v1", "templates", "style_table.yml")
   x <- readLines(system.file("extdata", "spec-yaml", "series", "tflspec_v1", "templates",
-                             "standard_table_style.yml", package = "tflspec"), encoding = "UTF-8")
-  writeLines(append(x, own, after = which(x == "content:")), f, useBytes = TRUE)
+                             "style_table.yml", package = "tflspec"), encoding = "UTF-8")
+  writeLines(x, f, useBytes = TRUE)
   r <- tflspec::tfl_resolve_output(.code_spec(s$planner)$outputs[["T-DM"]], .code_spec(s$planner)$study)
   cells <- Filter(function(it) identical(it$fn, "plan_cells"), r$content)[[1L]]$args
   expect_false(is.null(cells$categorical))
@@ -715,13 +713,15 @@ test_that("Add from a series template reads the study's copy; one the study has 
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     dir <- rv$study$path
-    nm <- "tflspec_v1/tflspec_summary"
+    nm <- "tflspec_v1/t_summary"
     # (the study's copy is made with the study, or by the series screen: here
     # by hand, nothing on adding the report)
     invisible(tfl_copy_templates(dir, nm))
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "TC-1",
                       modal_desc = "", modal_tpl_table = nm)
     do.call(session$setInputs, stats::setNames(list("TRT01A"), paste0("mtpl_", .tpl_id_part(nm), "__by")))
+    # (population: required, no default, canon 12-11)
+    do.call(session$setInputs, stats::setNames(list("SAF"), paste0("mtpl_", .tpl_id_part(nm), "__population")))
     session$setInputs(add_ok = 1)
     expect_true("T-TC-1" %in% rv$p$outputs$output_id)
     expect_false(any(grepl("Copied the template", add_notes(shown), fixed = TRUE)))
@@ -731,10 +731,11 @@ test_that("Add from a series template reads the study's copy; one the study has 
     session$setInputs(add = 2, modal_type = "table", modal_how = "template", modal_id = "TC-2",
                       modal_desc = "", modal_tpl_table = nm)
     do.call(session$setInputs, stats::setNames(list("TRT01A"), paste0("mtpl_", .tpl_id_part(nm), "__by")))
+    do.call(session$setInputs, stats::setNames(list("SAF"), paste0("mtpl_", .tpl_id_part(nm), "__population")))
     session$setInputs(add_ok = 2)
     expect_false("T-TC-2" %in% rv$p$outputs$output_id)
     new <- add_notes(shown)[seq_len(length(shown$notes) - n) + n]
-    expect_true(any(grepl("has no copy of the template tflspec_v1/tflspec_summary", new, fixed = TRUE)))
+    expect_true(any(grepl("has no copy of the template tflspec_v1/t_summary", new, fixed = TRUE)))
     expect_false(file.exists(.tpl_copy_file(dir, nm)))
   })
 })
@@ -851,7 +852,7 @@ test_that("the dialog has one control for the report's set on every figure templ
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     figs <- .tpl_list("figure")$name
-    want <- intersect(c("km", "forest_hr", "tflspec_v1/forest_hr", "tflspec_v1/km_simple"), figs)
+    want <- intersect(c("km", "forest_hr", "tflspec_v1/f_forest_hr", "tflspec_v1/f_km_fn"), figs)
     skip_if(!length(want), "no figure template to look at")
     fl <- .tpl_flags_undefined(.tpl_data_cols(rv$study$path, rv$p)[["ADSL"]], rv$p$ard$populations)
     for (i in seq_along(want)) {
@@ -898,11 +899,11 @@ test_that("the dialog's set control gives the report's set alone, never an argum
   # (required by the template: no set, no Create)
   b <- .tpl_dialog_args(prm, list(population = "", param = "PFS"))
   expect_identical(attr(b, "missing"), "population")
-  # (tflspec_v1/forest_hr: a tflspec before A2-2 declares no `population`
+  # (tflspec_v1/f_forest_hr: a tflspec before A2-2 declares no `population`
   # -- a bare one then, optional, the report's set alone; A2-2 declares it
   # as a parameter -- the setter writes the argument too.  Either way the
   # dialog gives the set alone, optional)
-  v1 <- "tflspec_v1/forest_hr"
+  v1 <- "tflspec_v1/f_forest_hr"
   skip_if_not(v1 %in% .tpl_list("figure")$name)
   p1 <- .tpl_params(v1)
   if (is.null(p1$population)) {
@@ -912,22 +913,22 @@ test_that("the dialog's set control gives the report's set alone, never an argum
     expect_true(.tpl_pop_is_arg(p1))
   }
   expect_false(isTRUE(.tpl_pop_param(p1)$required))
-  c1 <- .tpl_dialog_args(p1, list(population = "SAF", by = "TRT01A"))
+  c1 <- .tpl_dialog_args(p1, list(population = "SAF", param = "PFS", by = "TRT01A"))
   expect_null(attr(c1, "missing"))
   expect_identical(attr(c1, "population"), "SAF")
   expect_null(c1$population)
-  d1 <- .tpl_dialog_args(p1, list(population = "", by = "TRT01A"))
+  d1 <- .tpl_dialog_args(p1, list(population = "", param = "PFS", by = "TRT01A"))
   expect_null(attr(d1, "missing"))
   expect_null(attr(d1, "population"))
 })
 
-test_that("tflspec_v1's forest_hr, km_simple and km_1 made in the dialog with a set: the set on the report's data, and its `population` argument where the template declares one; the report resolves on that set (review H4)", {
+test_that("tflspec_v1's forest_hr, km_simple and f_km made in the dialog with a set: the set on the report's data, and its `population` argument where the template declares one; the report resolves on that set (review H4)", {
   skip_on_cran()
   id <- sample_for_add("H4V")
   shown <- watch_add()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
-    want <- c(`H4-1` = "tflspec_v1/forest_hr", `H4-2` = "tflspec_v1/km_simple", `H4-3` = "tflspec_v1/km_1")
+    want <- c(`H4-1` = "tflspec_v1/f_forest_hr", `H4-2` = "tflspec_v1/f_km_fn", `H4-3` = "tflspec_v1/f_km")
     want <- want[want %in% .tpl_list("figure")$name]
     skip_if(!length(want), "this tflspec has no tflspec_v1 figure template")
     for (i in seq_along(want)) {
@@ -1013,7 +1014,7 @@ test_that("forest_hr made in the dialog, then its set changed in step 1: its dat
   })
 })
 
-test_that("one set of labels for the same meaning in forest_hr and tflspec_v1/forest_hr: group, reference, compared, subgroup (#868)", {
+test_that("one set of labels for the same meaning in forest_hr and tflspec_v1/f_forest_hr: group, reference, compared, subgroup (#868)", {
   head_of <- function(nm, a) .tpl_arg_heading(.tpl_params(nm)[[a]], identity)
   ja <- function(en) tr(en, "ja")
   expect_identical(ja("Group"), "群")
@@ -1030,7 +1031,7 @@ test_that("one set of labels for the same meaning in forest_hr and tflspec_v1/fo
     expect_identical(head_of("forest_hr", "ref"), "Reference treatment group (ref)")
     expect_identical(head_of("forest_hr", "comparison"), "Group compared with reference (comparison)")
   }
-  v1 <- "tflspec_v1/forest_hr"
+  v1 <- "tflspec_v1/f_forest_hr"
   if (v1 %in% .tpl_list("figure")$name) {
     expect_identical(head_of(v1, "by"), "Group (by)")
     expect_identical(head_of(v1, "ref"), "Reference treatment group (ref)")
