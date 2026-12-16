@@ -250,6 +250,35 @@ test_that("f_forest_hr: a template report to its ARD (BIGN, HR), a subgroup row"
              gap = series_gap)
 })
 
+test_that("a save over another session's keeps a forest plot's conditions and a trend's calls", {
+  series_skip()
+  s <- series_study(home <- local_home(), "SER-SAVE", c("f_forest_hr", "f_trend"))
+  add <- function(p, id, t, args) .spec_add_output(p, tflspec::tfl_output(id, "figure", template =
+    .tpl_write_args(list(name = paste0("tflspec_v1/", t)), args)))
+  p <- add(s$planner, "F-HR", "f_forest_hr", list(
+    param = "OS", by = "TRT01A", ref = "Control", comparison = "Drug X", subgroup_vars = "SEX",
+    conditions = list(list(subgroup = "SEX", subgroup_lvl = "F", where = tflspec::tfl_r('SEX == "F"')))))
+  s$planner <- add(p, "F-TR", "f_trend", list(population = "SAF", from = "ADLB", param = "ALT",
+                                              by = "TRT01A", value = "AVAL"))
+  s <- suppressMessages(save_study(s, home = home))
+  # the state another session reads has the sheets whole, their open columns too
+  back <- .planner_from_state(.read_state("SER-SAVE", home))
+  expect_true("where" %in% names(back$ard$conditions))
+  for (k in names(s$planner$ard)) expect_identical(back$ard[[k]], s$planner$ard[[k]], info = k)
+  # the app's save, merged with the state on disk: the reports and their ARD
+  # programs as they were (a program's checksum line aside)
+  files <- function() lapply(file.path(s$path, c("spec/outputs/F-HR.yml", "spec/outputs/F-TR.yml",
+                                                 "programs/ard/F-HR.R", "programs/ard/F-TR.R")),
+                             function(f) grep("Checksum", readLines(f, encoding = "UTF-8"), value = TRUE, invert = TRUE))
+  was <- files()
+  expect_true(any(grepl('quote(SEX == "F")', was[[3L]], fixed = TRUE)))
+  s <- suppressMessages(open_study("SER-SAVE", home = home))
+  f <- .state_file("SER-SAVE", home)
+  if (!is.null(.state_seen[[f]])) rm(list = f, envir = .state_seen)
+  expect_no_error(suppressMessages(save_study(s, home = home, base = s)))
+  expect_identical(files(), was)
+})
+
 test_that("f_km_fn: a template report to its ARD (BIGN), the unit days", {
   series_skip()
   skip_if_not_installed("survival")
