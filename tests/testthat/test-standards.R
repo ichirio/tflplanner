@@ -136,7 +136,7 @@ test_that("the figure style is part of the company standards", {
     expect_true(nrow(s[[sh]]) > 0, label = sh)
   }
   code <- tflspec::tfl_fig_setup_code(.std_fig_style())
-  expect_true(any(grepl('"twodash"', code, fixed = TRUE)))
+  expect_true(any(grepl('"median_linetype"', code, fixed = TRUE)))
 
   # a company's colour reaches the helper script
   f <- file.path(withr_tempdir(), "acme.xlsx")

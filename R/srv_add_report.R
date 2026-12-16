@@ -55,14 +55,13 @@
   tpl_data <- function() .tpl_data_cols(rv$study$path, rv$p)
   tpl_all_cols <- function() unique(unlist(lapply(tpl_data(), names)))
   # an argument's heading: "meaning (name)", its doc in the (i)
-  # (.tpl_arg_heading(): .tpl_arg_labels; the doc itself when it has none)
+  # (.tpl_arg_heading(): its short meaning; the doc itself when it has none)
   tpl_label <- function(prm, key = NULL) {
     if (identical(prm$name, "population") && isTRUE(prm$hidden)) {
       prm$doc <- "the analysis set's id (SAF)"
       prm$doc_ja <- NULL
     }
-    doc <- prm$doc %||% ""
-    short <- if (doc %in% names(.tpl_doc_labels)) .tpl_doc_labels[[doc]] else .tpl_arg_labels[prm$name]
+    short <- .tpl_arg_short(prm, t)
     lab <- .tpl_arg_heading(prm, t)
     # (the help: tflspec's Japanese when it gives one, .tpl_doc_shown())
     help <- .tpl_doc_shown(prm, t, lang)
@@ -1417,7 +1416,7 @@
   tpl_ard_program <- shiny::reactive({
     id <- tpl_now()
     shiny::req(id)
-    a <- structure(rv$p$ard, class = "tfl_ard_spec")
+    a <- .with_figures(structure(rv$p$ard, class = "tfl_ard_spec"), rv$p)
     code <- if (any(a$analyses$output_id %in% id)) tryCatch(
       ard_program_code(a, id, dir = rv$study$path, codelists = .study_codelists(rv$p)),
       error = function(e) paste(t("The code cannot be written yet:"), conditionMessage(e)))

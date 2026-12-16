@@ -1207,16 +1207,32 @@
        any = isTRUE(e$any))
 }
 
+# The language of a translator `t` (the app's, or identity): its ja text of
+# the heading's form is another than the English
+.t_lang <- function(t) if (identical(t("%s (%s)"), "%s (%s)")) "en" else "ja"
+
+# An argument's short meaning: its definition's own heading (`label:`), else
+# the app's, .tpl_doc_labels by its doc or .tpl_arg_labels by its name; NA
+# for none
+.tpl_arg_short <- function(prm, t = identity) {
+  own <- .label_text(prm$label, .t_lang(t))
+  if (!is.null(own)) return(own)
+  doc <- prm$doc %||% ""
+  short <- if (doc %in% names(.tpl_doc_labels)) .tpl_doc_labels[[doc]] else .tpl_arg_labels[prm$name]
+  if (is.na(short)) NA_character_ else t(unname(short))
+}
+
 # An argument's heading, as its card shows it: "meaning (name)" (the
-# meaning from .tpl_arg_labels, or .tpl_doc_labels by its doc; the doc
-# itself when it has neither; the name alone when it has no doc)
+# meaning .tpl_arg_short()'s; the doc itself when it has none; the name
+# alone when it has no doc)
 .tpl_arg_heading <- function(prm, t = identity) {
   doc <- prm$doc %||% ""
   # (the report's population a template hides (demog): the tip the other
   # templates' population has, not tflspec's note that it is no parameter)
   if (identical(prm$name, "population") && isTRUE(prm$hidden)) doc <- "the analysis set's id (SAF)"
-  short <- if (doc %in% names(.tpl_doc_labels)) .tpl_doc_labels[[doc]] else .tpl_arg_labels[prm$name]
-  head <- if (!is.na(short)) t(short) else if (nzchar(doc)) t(doc) else ""
+  prm$doc <- doc
+  short <- .tpl_arg_short(prm, t)
+  head <- if (!is.na(short)) short else if (nzchar(doc)) t(doc) else ""
   if (nzchar(head)) sprintf(t("%s (%s)"), head, prm$name) else prm$name
 }
 

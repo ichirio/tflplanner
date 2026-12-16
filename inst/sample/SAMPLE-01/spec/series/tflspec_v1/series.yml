@@ -14,7 +14,9 @@ fixes: []
 values:
   population_safety: SAF
   population_efficacy: FAS
+  population_pk: PK
   formats: {N: 0, mean: 2, sd: 3, median: 1, min: 0, max: 0, p: "xx.x%", "AGE:mean": 1, "AGE:sd": 2}
+  formats_pk: {N: 0, mean: 4s, sd: 5s, se: 5s, cv: 1, median: 4s, min: 3s, max: 3s}
   total: false
   total_label: Total
   missing_label: Missing
@@ -27,12 +29,14 @@ values:
   time: AVAL
   censor: CNSR
   time_unit: months
-  risktable_labels: {n.risk: Number at Risk}
+  risktable_labels: {n.risk: Number of Patients at Risk}
   summary_labels: {n: N, events: Events, median: Median, hr: HR, pvalue: p-value}
 descriptions:
   population_safety: "The analysis set of the safety reports."
   population_efficacy: "The analysis set of the efficacy reports."
+  population_pk: "The analysis set of the PK reports."
   formats: "The decimals (a number) or the format of each statistic; AGE:mean is that variable's own. p: \"xx.x%\": % means ×100; no % sign is printed (e.g. 34.5)."
+  formats_pk: "The decimals (a number) or the significant digits (4s) of each statistic of a PK concentration table."
   total: "Whether the tables have a Total column (all the groups together)."
   total_label: "The heading of the Total column."
   missing_label: "The row label of a categorical variable's missing values."
