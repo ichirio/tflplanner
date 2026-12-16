@@ -5,7 +5,7 @@ id: F-14-2-1
 kind: figure
 label: "Kaplan-Meier Plot of Progression-Free Survival"
 template:
-  name: tflspec_v1/km_simple
+  name: tflspec_v1/f_km_fn
   population: FAS
   param: PFS
   by: TRT01A
@@ -24,5 +24,5 @@ page:
     "1": {center: "Figure 14.2.1"}
 ai:
   assumptions:
-    - {where: template, item: km_simple, assumption: "the KM plot by arm in months, the legend at the bottom", value: tflspec_v1/km_simple}
+    - {where: template, item: km_simple, assumption: "the KM plot by arm in months, the legend at the bottom", value: tflspec_v1/f_km_fn}
 ```

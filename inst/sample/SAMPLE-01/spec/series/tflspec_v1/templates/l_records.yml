@@ -1,4 +1,4 @@
-# tflspec_v1/templates/tflspec_listing.yml
+# tflspec_v1/templates/l_records.yml
 # Purpose: To list the records of one dataset, one row a record, in the
 # columns and the order given (ADSL variables can be added to the records).
 # Not AE-specific: the dataset (from), the columns, the records' order (sort)
@@ -22,9 +22,9 @@
 # variable, by_heading is for pages, by_break and by_heading need `by`).
 # Each card after plan_listing has an `id:` (hide, row_group, empty,
 # paginate); a template that extends this replaces one by it.
-name: tflspec_listing
+name: l_records
 label: Listing of records
-extends: small_letter
+extends: page_small
 params:
   population:
     type: string

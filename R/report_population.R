@@ -331,7 +331,7 @@ set_report_population <- function(x, output_id, population) {
 #   view reaches the spec by the save, from the column and rows set here.
 #   (A report that shares its file with others: the save's, as before.)
 # - a template report whose template takes the set as an argument of its
-#   own (.tpl_pop_is_arg(): forest_hr, tflspec_hierarchy ...): that
+#   own (.tpl_pop_is_arg(): forest_hr, t_hierarchy ...): that
 #   argument too, the same value, so the two never disagree (.o_write_set();
 #   review H5).
 # `output`: one report's tfl_output written with its set (a template

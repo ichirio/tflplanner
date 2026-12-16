@@ -29,7 +29,7 @@ lst_answer <- function(id, extra = "") {
     sprintf("  - id: %s", id),
     "    kind: listing",
     "    label: Listing of Serious Adverse Events",
-    "    template: {name: tflspec_v1/standard_letter}",
+    "    template: {name: tflspec_v1/page_standard}",
     "    data: [{id: adae_sub, from: ADAE, population: SAF, where: !r 'AESER == \"Y\"', arrange: [TRT01A, USUBJID, ASTDY]}]",
     "    content:",
     "      - plan_listing:",

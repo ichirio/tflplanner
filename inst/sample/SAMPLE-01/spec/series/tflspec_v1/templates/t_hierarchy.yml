@@ -1,4 +1,4 @@
-# tflspec_v1/templates/tflspec_hierarchy.yml
+# tflspec_v1/templates/t_hierarchy.yml
 # Purpose: To count the records of a dataset in a hierarchy, outer level
 # first (SOC -> PT, a protocol deviation category -> term, a medication
 # class -> name ...), and show each level's number of subjects and
@@ -19,9 +19,9 @@
 # left out when their derived arguments are nothing (total off, empty_text
 # empty).  Each card after table_plan has an `id:` (sort, count_cells, total,
 # header, empty, paginate); a template that extends this replaces one by it.
-name: tflspec_hierarchy
+name: t_hierarchy
 label: Records by hierarchy
-extends: [standard_letter, standard_table_style]
+extends: [page_standard, style_table]
 params:
   population:
     type: string
@@ -232,7 +232,7 @@ params:
     step: content
     tier: usual
     description: The cell template of a count; empty for the series'
-      standard_table_style cells card (n (%), 0 for no count; an n (%) template has
+      style_table cells card (n (%), 0 for no count; an n (%) template has
       no default of its own, canon 2026-11-16).
   empty_text:
     type: string

@@ -84,15 +84,15 @@ test_that("the kit's texts write a template's arguments beside `name:`, and no o
 })
 
 test_that("the rule test finds what it looks for (on written examples)", {
-  ex <- list(a.md = c("A `tflspec_v1/demog` and `tflspec_v1/tflspec_listing`,",
+  ex <- list(a.md = c("A `tflspec_v1/demog` and `tflspec_v1/l_records`,",
                       "`template: {name: tflspec_v1/lab_tox_shift, data: {record_where: !r TRUE}}`",
-                      "see `tflspec_v1/templates/standard_table_style.yml`",
-                      "template: {name: tflspec_v1/tflspec_listing, from: ADAE}"),
+                      "see `tflspec_v1/templates/style_table.yml`",
+                      "template: {name: tflspec_v1/l_records, from: ADAE}"),
              b.yml = c("template:", "  name: km", "  by: TRT01A", "  analysis:", "    x: 1",
                        "page:", "  titles: ~"),
              c.yml = c("- template:", "    name: km", "    content: {}"))
   expect_identical(names_written(ex, "tflspec_v1"),
-                   c("a.md: tflspec_v1/demog", "a.md: tflspec_v1/tflspec_listing",
+                   c("a.md: tflspec_v1/demog", "a.md: tflspec_v1/l_records",
                      "a.md: tflspec_v1/lab_tox_shift"))
   expect_length(old_template_keys(ex), 3L)
   expect_match(old_template_keys(ex)[1L], "a.md:2", fixed = TRUE)

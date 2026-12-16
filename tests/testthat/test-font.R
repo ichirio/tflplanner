@@ -1,5 +1,5 @@
 # The reports' font and size: the page of the study's copy of its series'
-# standard_letter, set once (the study tab; the sheets hold reports only,
+# page_standard, set once (the study tab; the sheets hold reports only,
 # tflspec#1078), written once in study_setup.R's page section
 
 # (slow: its tests write study folders or start the app -- run on CI
@@ -8,7 +8,7 @@ skip_on_cran()
 
 test_that("the study's font and size are its series' standard page, no page sheet row", {
   # (the sheets hold reports only, tflspec#1078: the Page tab's study edit)
-  # (the series' standard_letter writes its font)
+  # (the series' page_standard writes its font)
   p <- new_planner()
   expect_identical(study_page_value(p, "font"), "Courier New")
   p <- set_study_page_value(p, "font", "Courier New")

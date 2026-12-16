@@ -149,9 +149,9 @@
 }
 
 # ---- a required argument's proposal: population and param -------------------
-# The series templates that made `population` (tflspec_summary, km_1,
-# km_simple, and tflspec_trend / tflspec_box / tflspec_by_visit) and `param`
-# (km_1, forest_hr) required have no default.  The planner proposes a value
+# The series templates that made `population` (t_summary, f_km,
+# f_km_fn, and f_trend / f_box / t_by_visit) and `param`
+# (f_km, f_forest_hr) required have no default.  The planner proposes a value
 # per report, shown grey like the other suggestions and never written until
 # the person picks it (3-4-3): the analysis set from the report's purpose,
 # the parameter from the data's PARAMCD.
@@ -172,7 +172,7 @@
   if (s && !e) return("safety")
   if (e && !s) return("efficacy")
   if (s && e) return(NA_character_)
-  if (grepl("(^|/)(km|forest)", as.character(name)[1L])) "efficacy" else NA_character_
+  if (grepl("(^|/)(f_)?(km|forest)", as.character(name)[1L])) "efficacy" else NA_character_
 }
 
 # The study's analysis set (a population_id of `x$ard$populations`) for a
