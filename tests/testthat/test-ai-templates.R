@@ -571,10 +571,10 @@ test_that("templates.md never cuts a default, and lists km's look as its paramet
   d <- tempfile()
   on.exit(unlink(d, recursive = TRUE))
   tplfig_study(d, c("adsl", "adtte"), "AIT-1")
-  o <- tflspec::tfl_output("F-9-ait", "figure", common = list(population = "SAF"), label = "KM",
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output("F-9-ait", "figure", label = "KM",
                   data = list(steps = list(list(step = "read", dataset = "ADTTE"),
                                            list(step = "param", value = "PFS"))),
-                  template = c(list(name = "km"), km_survival_args(by = "TRT01A")))
+                  template = c(list(name = "km"), km_survival_args(by = "TRT01A"))), "SAF")
   o$plot <- list(risk_title = "Number at risk")
   tflspec::tfl_write_output(o, file.path(d, "spec", "outputs", "F-9-ait.yml"))
   p <- suppressMessages(suppressWarnings(tflspec::tfl_check_spec(d)))

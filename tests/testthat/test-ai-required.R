@@ -6,9 +6,9 @@ req_vars <- data.frame(dataset = c("ADSL", "ADSL", "ADLB", "ADLB", "ADLB", "ADLB
                        variable = c("USUBJID", "TRT01A", "USUBJID", "PARAMCD", "PARAM", "AVAL"),
                        stringsAsFactors = FALSE)
 req_out <- function(analysis, population = "SAF", rows = list(group = "variable"), data = NULL) {
-  spec_output("table", "T-1", label = "Labs", common = list(population = population),
+  tflspec::tfl_set_report_set(spec_output("table", "T-1", label = "Labs",
              ard = list(analysis_data = data, analyses = list(analysis)),
-             content = list(tflspec::tfl_item("table_plan", list(cols = "TRT01A", rows = rows))))
+             content = list(tflspec::tfl_item("table_plan", list(cols = "TRT01A", rows = rows)))), population)
 }
 req_problems <- function(o) {
   p <- .ai_check_table_output(o, "outputs[1] T-1", list(populations = "SAF"), req_vars)

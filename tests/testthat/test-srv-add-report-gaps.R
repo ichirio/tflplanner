@@ -654,11 +654,11 @@ test_that("a summary's preview (demog's arguments) reads the study standard the 
   # (a report names <series>/<template>: the study holds its copy)
   invisible(tfl_copy_templates(s$path, series = test_series))
   # (the values' text from the study's code list, as demog's default said it)
-  o <- tflspec::tfl_output("T-DM", "table", label = "Demog", common = list(population = "SAF"),
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-DM", "table", label = "Demog",
                            template = list(name = "tflspec_v1/tflspec_summary",
                                            args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX",
                                                        value_labels = list(
-                                                         SEX = tflspec::tfl_r("study$codelists$SEX")))))
+                                                         SEX = tflspec::tfl_r("study$codelists$SEX"))))), "SAF")
   s$planner <- .spec_add_output(s$planner, o, label = "Demog", population = "SAF")
   s <- suppressMessages(save_study(s, home = home))
   suppressMessages(fetch_ard(s, "T-DM", home = home))
