@@ -268,12 +268,14 @@ params:
     step: content
     tier: other
     description: The line type of each group, by its name. None - the lines are all solid.
+    help: {ja: "群ごとの線の種類（群の名前で指定）。指定しない時は、線はすべて実線。"}
   x_label:
     type: string
     input: text
     step: content
     tier: usual
     description: The x axis title. None - x's label in the study's code lists (the list variable), else its name.
+    help: {ja: "x 軸のタイトル。指定しない時は、試験のコードリスト（リスト `variable`）にある x のラベル、無ければ変数名。"}
   y_label:
     type: string
     input: text
@@ -281,6 +283,7 @@ params:
     tier: usual
     description: "The y axis title. None - Mean (95% CI), of conf_level, for the
       default statistics, else the estimate's name."
+    help: {ja: "y 軸のタイトル。指定しない時は、既定の統計量なら Mean (95% CI)（水準は `conf_level`）、それ以外は推定値の名前。"}
   axis_title_width:
     type: number
     input: text

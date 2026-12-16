@@ -290,6 +290,7 @@ params:
     step: content
     tier: usual
     description: "The statistics of the summary table inside the panel, in this order: per group (n, events, median, median_ci) a column each, the comparison (hr, hr_ci of each group against ref_group; pvalue, the log-rank test's) rows under the groups. Leave it out (the default) for no table, and no analysis for it."
+    help: {ja: "図の枠の中の要約の表に出す統計量（この順）。群ごとの統計量（n・events・median・median_ci）は 1 つずつ列に、比較（hr・hr_ci は各群と `ref_group` の群の比、pvalue は log-rank 検定）は群の下の行に出す。書かない時（既定）は、表も、そのための解析も作らない。"}
   ref_group:
     type: level
     input: pick

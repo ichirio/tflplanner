@@ -279,12 +279,14 @@ params:
     step: content
     tier: usual
     description: The x axis title. None - x's label in the study's code lists (the list variable), else its name.
+    help: {ja: "x 軸のタイトル。指定しない時は、試験のコードリスト（リスト `variable`）にある x のラベル、無ければ変数名。"}
   y_label:
     type: string
     input: text
     step: content
     tier: usual
     description: "The y axis title. None - the value's label in the study's code lists (the list variable), else its name."
+    help: {ja: "y 軸のタイトル。指定しない時は、試験のコードリスト（リスト `variable`）にある値のラベル、無ければ変数名。"}
   axis_title_width:
     type: number
     input: text

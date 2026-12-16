@@ -40,8 +40,8 @@ ard_statistics.yml:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-16 15:04:18
-  md5: 9efda14281fa24b9b6283df1589459ce
+  at: 2026-12-16 15:10:57
+  md5: 94bece905d96c970b1fd7da57dd5e52a
 code_templates.yml:
   from:
     source: package
@@ -71,8 +71,8 @@ templates/f_box.yml:
     source: package
     version: 0.0.24.9238
     template: f_box
-  at: 2026-12-16 15:04:18
-  md5: 635503112e4d5b527dfd107cd0ae775d
+  at: 2026-12-16 15:10:57
+  md5: ceb3524fe4c4919565282aac74ed3e59
 templates/f_forest_hr.yml:
   from:
     source: package
@@ -85,8 +85,8 @@ templates/f_km.yml:
     source: package
     version: 0.0.24.9238
     template: f_km
-  at: 2026-12-16 15:04:04
-  md5: c8cb37b34534d9984d71203485cc32f4
+  at: 2026-12-16 15:10:57
+  md5: 87430e4859f5dc36dcaebc8f98590dab
 templates/f_km_fn.yml:
   from:
     source: package
@@ -99,8 +99,8 @@ templates/f_trend.yml:
     source: package
     version: 0.0.24.9238
     template: f_trend
-  at: 2026-12-16 15:04:18
-  md5: 95f51ac0c46572d6ecce46af34826f1f
+  at: 2026-12-16 15:10:57
+  md5: 9b5f9208aa33490ac8e4fc083d57e810
 templates/l_records.yml:
   from:
     source: package
