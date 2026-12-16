@@ -13,3 +13,4 @@
 "A dataset name is in the catalog twice: %s. Only the first row is read.","データセット名がカタログに重複しています：%s。最初の行だけが読まれます。"
 "outside the study folder","試験フォルダの外"
 "Outside the study folder: %s","試験フォルダの外：%s"
+"%s: kept in the data catalog, and listed here once its file is there.","%s：データカタログに残ります。ファイルがあると、この一覧に表示されます。"

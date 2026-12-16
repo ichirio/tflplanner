@@ -76,3 +76,34 @@ test_that("no dataset with a file: the tab asks to add files instead of a grid (
     expect_error(output[["hot_ard_datasets"]])
   })
 })
+
+test_that("a row typed whose file is not there is kept, and the user is told", {
+  local_home()
+  files_study()
+  notes <- character()
+  local_mocked_bindings(showNotification = function(ui, ...) {
+    notes <<- c(notes, paste(as.character(ui), collapse = " "))
+    invisible("id")
+  }, .package = "shiny")
+  shiny::testServer(server_for("DF"), {
+    rv <- session$userData$rv
+    session$setInputs(nav = "data", data_pill = "adam")
+    w <- grid_of(output)
+    hdr <- unlist(w$colHeaders)
+    data <- w$data
+    new <- as.list(rep("", length(hdr)))
+    new[[match("dataset", hdr)]] <- "ADX"
+    new[[match("path", hdr)]] <- "data/adam/adx.rds"
+    data[[length(data) + 1L]] <- new
+    session$setInputs(hot_ard_datasets = list(
+      data = data,
+      changes = list(event = "afterChange",
+                     changes = list(list(length(data) - 1L, "path", "", "data/adam/adx.rds"))),
+      params = list(planner_key = w$planner_key, rClass = "data.frame",
+                    rColHeaders = as.list(hdr), rColClasses = w$rColClasses,
+                    rDataDim = list(length(data), length(hdr)))))
+    expect_identical(ard_rows(rv$p, "datasets", "")$dataset, c("ADA", "ADB", "ADC", "ADX"))
+    expect_true(any(grepl("ADX: kept in the data catalog, and listed here once its file is there.",
+                          notes, fixed = TRUE)))
+  })
+})

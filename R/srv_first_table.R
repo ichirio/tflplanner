@@ -96,6 +96,7 @@
   # (.datasets_put_back()), never to a row not shown
   ds_shown <- new.env()
   ds_shown$keys <- character()
+  ds_shown$told <- character()
   ds_keys <- function(d) paste(d$dataset, d$path, sep = "\r")
   # the grid is the catalog's rows of the folder, with the file's size beside
   # (display only: it is not written back)
@@ -145,6 +146,15 @@
     guarded(rv$p <- set_ard_rows(rv$p, "datasets", "",
                                  .datasets_put_back(full, d, data_pill(), shown)))
     ds_shown$keys <- ds_keys(d)
+    # a row typed whose file is not there: it leaves the list when the list
+    # is drawn again (said once a row)
+    nm <- ifelse(is.na(d$dataset) | !nzchar(d$dataset), d$path, d$dataset)
+    gone <- setdiff(nm[!.dataset_file_there(rv$study$path, d$path)], ds_shown$told)
+    if (length(gone)) {
+      ds_shown$told <- c(ds_shown$told, gone)
+      notify(sprintf(t("%s: kept in the data catalog, and listed here once its file is there."),
+                     paste(gone, collapse = ", ")))
+    }
   })
   # no dataset of the folder has a file (1-10-1-3): say to add files
   output$data_empty <- shiny::renderUI({
