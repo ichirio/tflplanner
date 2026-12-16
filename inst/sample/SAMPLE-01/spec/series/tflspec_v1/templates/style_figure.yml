@@ -39,7 +39,7 @@ figure_style:
     - {type: "km", key: "censor_shape", value: "plus", note: "censor mark"}
     - {type: "km", key: "censor_size", value: "3", note: ""}
     - {type: "km", key: "censor_stroke", value: "0.6", note: ""}
-    - {type: "km", key: "median_linetype", value: "twodash", note: "the 50% line"}
+    - {type: "km", key: "median_linetype", value: "dashed", note: "the 50% line"}
     - {type: "km", key: "median_colour", value: "grey50", note: ""}
     - {type: "km", key: "median_line_width", value: "0.3", note: ""}
     - {type: "km", key: "y_by", value: "0.2", note: "survival axis breaks"}

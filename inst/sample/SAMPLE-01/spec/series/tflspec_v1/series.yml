@@ -27,7 +27,7 @@ values:
   time: AVAL
   censor: CNSR
   time_unit: months
-  risktable_labels: {n.risk: Number at Risk}
+  risktable_labels: {n.risk: Number of Patients at Risk}
   summary_labels: {n: N, events: Events, median: Median, hr: HR, pvalue: p-value}
 descriptions:
   population_safety: "The analysis set of the safety reports."

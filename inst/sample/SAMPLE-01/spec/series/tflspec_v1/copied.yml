@@ -58,8 +58,8 @@ series.yml:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-14 19:42:48
-  md5: 78b8ab62cbc2216be373f8fa806f7b1c
+  at: 2026-12-16 15:03:50
+  md5: b54a8c511a9f74745b91acc0ca8bef44
 setup_code.yml:
   from:
     source: package
@@ -85,8 +85,8 @@ templates/f_km.yml:
     source: package
     version: 0.0.24.9238
     template: f_km
-  at: 2026-12-15 11:00:00
-  md5: d76b982d2bb04aaab5144c59b4ab52d2
+  at: 2026-12-16 15:03:50
+  md5: f95227d7c131c4ed1acd43f1686f9726
 templates/f_km_fn.yml:
   from:
     source: package
@@ -162,8 +162,8 @@ templates/style_figure.yml:
     source: package
     version: 0.0.24.9238
     template: style_figure
-  at: 2026-12-08 12:00:00
-  md5: 3870784b9dfbbb44ae878e27cf40961d
+  at: 2026-12-16 15:03:50
+  md5: 13c08cfa0ec44ba19fc09bf8876a2e1d
 templates/style_table.yml:
   from:
     source: package
