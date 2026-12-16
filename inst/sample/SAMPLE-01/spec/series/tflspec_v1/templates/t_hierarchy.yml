@@ -146,6 +146,64 @@ params:
     tier: usual
     description: The decimals (or the format) of each statistic.
       A report's names go over the series' formats; `!unset` removes one.
+  risk_diff:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: analysis
+    tier: other
+    description: A column of the difference in the percentage of subjects
+      between two groups (risk_diff_arms), with its confidence interval, in
+      each row; the generated program needs the package ratesci.  Not with
+      worst_var.
+  risk_diff_arms:
+    type: list<level>
+    input: pick
+    choices: levels(from_args(by))
+    ordered: true
+    default: ~
+    step: analysis
+    tier: other
+    description: The two groups of the risk difference, the first minus the
+      second (Drug X, Placebo); needed with risk_diff.
+  risk_diff_method:
+    type: enum[newcombe]
+    input: pick
+    choices: fixed
+    default: newcombe
+    step: analysis
+    tier: other
+    description: The method of the risk difference's interval; newcombe,
+      Newcombe's hybrid score interval (MOVER-Wilson).
+  conf_level:
+    type: number
+    input: text
+    default: !series conf_level
+    step: analysis
+    tier: other
+    description: The level of the risk difference's confidence interval (0.95 is 95%).
+  worst_var:
+    type: string
+    input: pick
+    choices: vars(rec_sub)
+    default: ~
+    step: analysis
+    tier: other
+    description: A graded column (AESEV, AETOXGR); each row's subjects split by
+      their worst level of it, a column for each group and level.  Empty for
+      none.  Not with risk_diff.
+  worst_levels:
+    type: list<string>
+    input: text
+    ordered: true
+    default: ~
+    step: analysis
+    tier: other
+    description: The levels of worst_var, the mildest first; empty for its
+      code list's order.  With neither a code list nor worst_levels it is an
+      error (the order is not read from the letters).  A record with no level
+      is a Missing column, last, only when the data have one.
   any_row_label:
     type: string
     input: text
@@ -234,6 +292,22 @@ params:
     description: The cell template of a count; empty for the series'
       style_table cells card (n (%), 0 for no count; an n (%) template has
       no default of its own, canon 2026-11-16).
+  risk_diff_cell:
+    type: string
+    input: text
+    default: "{estimate:.1f%} ({conf.low:.1f%}, {conf.high:.1f%})"
+    step: content
+    tier: other
+    description: "The cell template of the risk difference ({estimate},
+      {conf.low}, {conf.high}; .1f% a percentage with one decimal)."
+  risk_diff_header:
+    type: string
+    input: text
+    default: "Risk difference (%)\n(95% CI)"
+    step: content
+    tier: other
+    description: "The heading over the risk difference's column (\\n a line
+      break); write the confidence level in it when conf_level is not 0.95."
   empty_text:
     type: string
     input: text
@@ -263,6 +337,32 @@ derive:
   hierarchy_empty: {if: "{empty_text}", then: {text: "{empty_text}"}}
   # the heading, a line a level
   hierarchy_heading: {join: "{heading}", sep: "\n"}
+  # the risk difference (risk_diff, canon 12-11): the RD analysis's rows,
+  # cards::diff_ard_hierarchical()'s (no group), a comparison column after
+  # the groups' (plan_compare(), its name risk_diff) and its heading.
+  # Nothing when risk_diff is off: the table as without it.
+  hierarchy_rd_arms: {join: "{risk_diff_arms}", sep: "\", \""}
+  hierarchy_rd_head: {if: "{risk_diff}", then: {line: "1", cols: risk_diff, text: "{risk_diff_header}"}}
+  # the worst level (worst_var): the column keys the groups and the level;
+  # the nested count's own call split by it (the study helper
+  # ard_hierarchical_worst(), the program's call in place of
+  # ard_hierarchical_or_none())
+  hierarchy_worst_levels: {join: "{worst_levels}", sep: "\", \""}
+  hierarchy_worst_levels_arg: {if: "{worst_levels}", then: ", worst_levels = c(\"{hierarchy_worst_levels}\")", else: ""}
+  hierarchy_worst_arg: {if: "{worst_var}", then: ", worst = {worst_var}{hierarchy_worst_levels_arg}", else: ""}
+  hierarchy_cols: {if: "{worst_var}", then: ["{by}", "{worst_var}"], else: "{by}"}
+  # (no any row: a table of no row has no group to read the columns from,
+  # so normalize_ard() is told them)
+  hierarchy_keys: {if: "{any_row}", else: "{hierarchy_cols}"}
+  # (checks: risk_diff without its two groups; risk_diff with worst_var)
+  hierarchy_rd_no_arms: {if: "{risk_diff_arms}", then: "", else: "{risk_diff}"}
+  # (risk_diff_arms of two: one fewer, then two fewer, are nothing and a list)
+  hierarchy_rd_butlast: {but_last: "{risk_diff_arms}"}
+  hierarchy_rd_extra: {but_last: "{hierarchy_rd_butlast}"}
+  hierarchy_rd_short: {if: "{hierarchy_rd_butlast}", else: "{risk_diff_arms}"}
+  hierarchy_rd_few: {if: "{risk_diff}", then: "{hierarchy_rd_short}"}
+  hierarchy_rd_many: {if: "{risk_diff}", then: "{hierarchy_rd_extra}"}
+  hierarchy_rd_and_worst: {if: "{worst_var}", then: "{risk_diff}"}
   # the column header: col_header whole when the report gives it, else the
   # one heading and value_header make (the two ways a header is made, canon
   # 11-28: not both)
@@ -273,7 +373,18 @@ derive:
       - {line: "1", cols: .values, span: each, text: "{value_header}"}
       - {line: "2", cols: row_label, text: "{hierarchy_heading}"}
       - {line: "2", cols: .values}
-  hierarchy_header: {if: "{hierarchy_header_given}", then: "{col_header}", else: "{hierarchy_header_made}"}
+      - "{hierarchy_rd_head}"
+  # (worst_var: each group's columns, a level each, under the group's own
+  # heading)
+  hierarchy_by_first: {first: "{by}"}
+  hierarchy_header_worst:
+    value:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: "{hierarchy_by_first}", text: "{{col1}}\n(N={{n1}})"}
+      - {line: "2", cols: row_label, text: "{hierarchy_heading}"}
+      - {line: "2", cols: .values, span: each, text: "{{col}}\nn (%)"}
+  hierarchy_header_auto: {if: "{worst_var}", then: "{hierarchy_header_worst}", else: "{hierarchy_header_made}"}
+  hierarchy_header: {if: "{hierarchy_header_given}", then: "{col_header}", else: "{hierarchy_header_auto}"}
   hierarchy_heading_given: {given: [heading]}
   hierarchy_value_header_given: {given: [value_header]}
   # plan_sort's keys: the overall row, the outer level by its own count (not
@@ -289,6 +400,19 @@ check:
     message: "col_header writes the whole header; heading is a text inside the header the template makes. Give col_header or heading, not both."
   - fail: {if: "{hierarchy_header_given}", then: "{hierarchy_value_header_given}"}
     message: "col_header writes the whole header; value_header is a text inside the header the template makes. Give col_header or value_header, not both."
+  - fail: {value: "{hierarchy_rd_no_arms}"}
+    args: [risk_diff_arms]
+    message: "risk_diff needs risk_diff_arms, the two groups of the difference (the first minus the second)."
+  - fail: {value: "{hierarchy_rd_few}"}
+    args: [risk_diff_arms]
+    message: "risk_diff_arms is two groups, the first minus the second; one is given."
+  - fail: {value: "{hierarchy_rd_many}"}
+    args: [risk_diff_arms]
+    message: "risk_diff_arms is two groups, the first minus the second; more than two are given."
+  - fail: {value: "{hierarchy_rd_and_worst}"}
+    message: "risk_diff and worst_var are two layouts of the columns; give one of them."
+  - fail: {if: "{worst_var}", then: "{hierarchy_value_header_given}"}
+    message: "value_header is the heading of a group's one column; with worst_var each group has a column a level. Give col_header for another header."
 data:
   - id: adsl_sub
     from: ADSL
@@ -315,12 +439,27 @@ analysis:
     overall: "{total}"
     variables: "{hierarchy}"
     denominator: "{denominator_row}"
-    args: !r over_variables = {any_row}
+    args: !r over_variables = {any_row}{hierarchy_worst_arg}
     post: !r keep_min_pct({min_pct}, "{min_pct_in}")
     formats: "{formats}"
+  # the risk difference of each row (risk_diff): the same nested count, its
+  # rows the terms HIER keeps, then the difference's (study helper
+  # ard_risk_diff(), ratesci); RD_ANY, RD_L1, RD_L2, ...
+  - id: RD
+    when: "{risk_diff}"
+    analyses: {per: level, id_prefix: RD}
+    label: Risk difference between two groups
+    method: hierarchical
+    data: rec_sub
+    by: ["{by}"]
+    overall: "{total}"
+    variables: "{hierarchy}"
+    denominator: "{denominator_row}"
+    args: !r over_variables = {any_row}
+    post: !r 'keep_min_pct({min_pct}, "{min_pct_in}") | ard_risk_diff(c("{hierarchy_rd_arms}"), method = "{risk_diff_method}", conf_level = {conf_level})'
 content:
-  - normalize_ard: {hierarchy: "{hierarchy}", overall: "{any_row_label}"}
-  - table_plan: {cols: "{by}", rows: "{hierarchy_rows}", label: {label: "{hierarchy_label}"}}
+  - normalize_ard: {hierarchy: "{hierarchy}", overall: "{any_row_label}", keys: "{hierarchy_keys}"}
+  - table_plan: {cols: "{hierarchy_cols}", rows: "{hierarchy_rows}", label: {label: "{hierarchy_label}"}}
   - plan_sort: {keys: "{hierarchy_sort}"}
     id: sort
   - plan_cells: {categorical: "{count_cell}"}
@@ -328,6 +467,14 @@ content:
   - plan_total: {position: last}
     id: total
     when: "{total}"
+  - plan_compare: {risk_diff: "{risk_diff_cell}"}
+    id: risk_diff
+    when: "{risk_diff}"
+  # (the widths with the difference's column: style_table's, and
+  # risk_diff; a later plan_columns() replaces the widths whole)
+  - plan_columns: {widths: {row_label: 40, .values: 18, risk_diff: 24}}
+    id: risk_diff_columns
+    when: "{risk_diff}"
   - plan_col_header: {header: "{hierarchy_header}", values: "{col_header_values}"}
     id: header
   - plan_empty: "{hierarchy_empty}"
