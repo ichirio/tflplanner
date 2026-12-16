@@ -100,7 +100,11 @@ app_languages <- function() c(English = "en", "\u65e5\u672c\u8a9e" = "ja")
   # object that joins the study ARD -- tflspec#1037)
   paste0("%s: the report has no object named `ard`, the one object that joins the study ARD ",
          "(its analyses %s make no ARD). Name its ARD `ard`, or bind several into one: ",
-         "`ard <- bind_rows(ard_1, ard_2) |> tidy_ard_column_order()`."))
+         "`ard <- bind_rows(ard_1, ard_2) |> tidy_ard_column_order()`."),
+  # (a study with the bundled series' old template names, 1-1-8-3:
+  # .old_names_check())
+  paste0("The study has old names of the bundled templates (%s), which this tflspec ",
+         "no longer reads, so it is not opened. Run this once in R, then open it again: %s"))
 
 .error_view <- function(msg, t = identity) {
   for (tp in .error_templates) {

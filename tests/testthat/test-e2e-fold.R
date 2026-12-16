@@ -115,6 +115,17 @@ test_that("Collapse all / Expand all in each step of the report screen", {
     sent <- unlist(js("window.rpSent"))
     expect_identical(length(sent), 0L, info = paste(st, ":", paste(sent, collapse = ", ")))
   }
+  # the table preview's page has a normal width (not ~1e6 px: Chromium
+  # resolves a width:100% fixed-layout table in a max-content box that way)
+  js("(() => { $('#step a[data-value=\"page\"]').tab('show'); return true; })()")
+  idle()
+  js("(() => { $('#page_fetch').click(); return true; })()")
+  expect_true(wait_for("$('.rp-page-wrap:visible .rp-pv-fixed').length > 0", 90))
+  Sys.sleep(1)
+  pg <- js("(() => { const p = $('.rp-page-wrap:visible .rp-page')[0];
+    return {w: p.getBoundingClientRect().width, zoom: parseFloat(p.style.zoom)}; })()")
+  expect_lt(pg$w, 5000)
+  expect_gt(pg$zoom, 0.2)
   # there were cards to fold
   expect_gt(seen, 0L)
   # nothing written

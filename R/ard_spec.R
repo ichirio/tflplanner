@@ -62,9 +62,20 @@
 # the catalogs the engine and the app read (.study_part())
 .std_ard_methods <- function() {
   m <- .study_part("ard_methods")
+  # a column the company's workbook did not have (read as all blank,
+  # spec 7-2-2-2) is left out, so tflspec gives each method the core
+  # series' value, as for its own catalog without it: blank would say
+  # "no" (blank_as_missing) where the series says "true"
+  for (k in .std_series_default_cols) {
+    if (k %in% names(m) && all(is.na(m[[k]]))) m[[k]] <- NULL
+  }
   m[] <- lapply(m, function(v) ifelse(is.na(v), "", v))
   m
 }
+
+# the methods' columns tflspec fills from the core series when a catalog
+# has none (tflspec#1215: its .method_col())
+.std_series_default_cols <- c("form", "blank_as_missing")
 
 # The keyword a method stands for: its own name, or the keyword whose
 # function it names (`cards::ard_tabulate` -> `categorical`; tflspec makes

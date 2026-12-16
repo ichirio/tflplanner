@@ -45,8 +45,8 @@ actually have.  For the rendering side attach rtfreporter's own manual
 instead (\code{rtfreporter::rtfreporter_ai_manual()}).
 
 With \code{dir}, it writes everything a chat needs to draft a study's specs
-from the company's TOC and shells into one flat folder -- seven files
-(eight with the ADaM metadata), under the ten files most chats take:
+from the company's TOC and shells into one flat folder -- eight files
+(nine with the ADaM metadata), under the ten files most chats take:
 \itemize{
 \item \verb{00_START_HERE.md} -- the request to paste, and what to attach;
 \item \verb{01_tflspec-ai-user-manual.md} -- this manual;
@@ -64,7 +64,11 @@ by SOC and PT, a listing of serious AEs, a figure of mean blood
 pressure), and the spec files written from them, with the
 \verb{spec/_assumptions.yml} the guide asks for.  The example is written now
 through the one-time conversion (\code{\link[tflspec:tfl_yaml_from_sheets]{tfl_yaml_from_sheets()}}), so it is
-this version's.
+this version's;
+\item \verb{08_stat_knowhow.md} -- the STAT know-how (\verb{inst/ai/knowledge/}): its
+index, then one entry a topic, each its situation, decision, what to
+ask the statistician and an example; the request says to read the
+index, then the entries for the report's kind, before drafting a SPEC.
 }
 
 The assistant answers with ONE text holding every file, each a heading

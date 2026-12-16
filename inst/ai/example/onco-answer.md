@@ -6,7 +6,7 @@ outputs:
   - id: T-14-1-1
     kind: table
     label: Demographic and Baseline Characteristics
-    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
+    template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}
     data:
       - {id: adsl_sub, from: ADSL, population: SAF}
     analysis:
@@ -29,15 +29,10 @@ outputs:
             - {line: "1", cols: .values, span: each, text: "{col}"}
             - {line: "2", cols: row_label, text: Characteristic}
             - {line: "2", cols: .values, span: each, text: "(N={n})"}
-    page:
-      titles:
-        "1": {center: Table 14.1.1}
-        "2": {center: Demographic and Baseline Characteristics}
-        "3": {center: Safety Population}
   - id: T-14-2-1
     kind: table
     label: Best Overall Response and Objective Response Rate
-    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
+    template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}
     data:
       - {id: adrs_bor, from: ADRS, population: ITT, where: !r PARAMCD == "BOR", derive: !r 'RESP = AVALC %in% c("CR", "PR")'}
     analysis:
@@ -62,16 +57,12 @@ outputs:
             - {line: "2", cols: row_label, text: Response}
             - {line: "2", cols: .values, span: each, text: "(N={n})"}
     page:
-      titles:
-        "1": {center: Table 14.2.1}
-        "2": {center: Best Overall Response and Objective Response Rate}
-        "3": {center: Intent-To-Treat Population}
       footnotes:
         "1": {left: "95% CI: Clopper-Pearson exact confidence interval."}
   - id: T-14-3-1
     kind: table
     label: Treatment-Emergent Adverse Events by System Organ Class and Preferred Term
-    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
+    template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}
     data:
       - {id: adsl_sub, from: ADSL, population: SAF}
       - {id: adae_sub, from: ADAE, subjects_in: adsl_sub, where: !r TRTEMFL == "Y"}
@@ -89,16 +80,12 @@ outputs:
             - {line: "2", cols: row_label, text: "  Preferred Term"}
             - {line: "2", cols: .values, span: each, text: "(N={n})"}
     page:
-      titles:
-        "1": {center: Table 14.3.1}
-        "2": {center: Treatment-Emergent Adverse Events by System Organ Class and Preferred Term}
-        "3": {center: Safety Population}
       footnotes:
         "1": {left: A subject is counted once in a system organ class and once in a preferred term.}
   - id: T-14-3-5
     kind: table
     label: Shift from Baseline in Laboratory Normal Range Indicator at Cycle 2 Day 1
-    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
+    template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}
     data:
       - {id: adlb_c2, from: ADLB, population: SAF, where: !r 'AVISIT == "CYCLE 2 DAY 1" & PARAMCD %in% c("ALT", "AST")'}
     analysis:
@@ -114,11 +101,6 @@ outputs:
             - {line: "1", cols: .values, span: TRT01A, text: "{col1}"}
             - {line: "2", cols: row_label, text: "Parameter / Baseline"}
             - {line: "2", cols: .values, span: each, text: "{col}"}
-    page:
-      titles:
-        "1": {center: Table 14.3.5}
-        "2": {center: Shift from Baseline in Laboratory Normal Range Indicator at Cycle 2 Day 1}
-        "3": {center: Safety Population}
 assumptions:
   - {output_id: T-14-1-1, where: analysis, item: arm, assumption: "Treatment variable for the columns: TRT01A (actual), because the analysis set is the safety set (SAF)", value: TRT01A, question: "Actual (TRT01A) or planned (TRT01P) treatment?"}
   - {output_id: T-14-1-1, where: codelists, item: SEX, assumption: "the data code sex as M / F; printed Male, Female", question: "Is this the order the shell wants?"}

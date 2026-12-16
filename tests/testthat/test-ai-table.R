@@ -19,7 +19,7 @@ ai_table_study <- function(env = parent.frame()) {
   }
   tfl_ai_study_init(d, adam = "adam", study_id = "XYZ-ONC-01")
   # (its copy of the series, until the AI's study init copies one: plan 22.5)
-  file.copy(test_path("fixtures", "ai-init", "series"), file.path(d, "spec"), recursive = TRUE)
+  place_init_series(d)
   d
 }
 
@@ -230,8 +230,8 @@ test_that("tfl_ai_study_init(): the datasets, ADSL's analysis sets, the defaults
   expect_s3_class(saf$where, "tfl_r")
   expect_identical(as.character(saf$where), "SAFFL == \"Y\"")
   expect_identical(st$data$datasets[[4L]]$path, "adam/adsl.xpt")
-  # (the study's default cards: its copied series' standard_table_style, plan 23 P4)
-  dc <- tflspec:::.series_style_below(st, "tflspec_v1/standard_letter+standard_table_style", "table")$content
+  # (the study's default cards: its copied series' style_table, plan 23 P4)
+  dc <- tflspec:::.series_style_below(st, "tflspec_v1/page_standard+style_table", "table")$content
   expect_identical(vapply(dc, `[[`, "", "fn")[1L], "normalize_ard")
   expect_error(tfl_ai_study_init(d, adam = "adam"), "already there")
 })
@@ -256,7 +256,7 @@ test_that("the table context and prompt: the reports, the study's files, the dat
   expect_match(p$system, "### data: the definitions", fixed = TRUE)
   expect_match(p$system, "## Example", fixed = TRUE)
   expect_match(p$user, "`spec/defaults.yml`: the study's code lists", fixed = TRUE)
-  expect_match(p$user, "`template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}`", fixed = TRUE)
+  expect_match(p$user, "`template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}`", fixed = TRUE)
   expect_match(p$user, "SEX (char) Sex: F | M", fixed = TRUE)
   expect_match(p$user, "## The TOC and the shells", fixed = TRUE)
   expect_identical(p$attach, character())
@@ -317,6 +317,25 @@ test_that("the stored answer reads, checks clean in its context, and unpacks", {
   expect_length(tfl_ai_unpack(ai_answer(), d2), 5L)
 })
 
+test_that("SR0011: a report file's spec_version is no problem at this tflspec's form; another is", {
+  d <- ai_table_study()
+  ctx <- tfl_ai_context("table", outputs = c("T-14-1-1", "T-14-2-1"),
+                        datasets = tfl_ai_adam_summary(file.path(d, "adam")), study_dir = d)
+  tpl <- "    template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}"
+  with_form <- function(v) {
+    # (the first report only)
+    x <- ai_answer()
+    i <- which(x == tpl)[1L]
+    x[i] <- paste0(tpl, "\n    spec_version: ", v)
+    p <- tfl_ai_check(tfl_ai_parse(x, "table"), ctx)
+    p[grepl("spec_version", p$where, fixed = TRUE), , drop = FALSE]
+  }
+  expect_identical(nrow(with_form(tflspec::.spec_version)), 0L)
+  p <- with_form(2L)
+  expect_identical(nrow(p), 1L)
+  expect_match(p$problem, sprintf("write `spec_version: %d`", tflspec::.spec_version), fixed = TRUE)
+})
+
 test_that("a flawed answer: each problem names the report, the item and the key", {
   d <- ai_table_study()
   ctx <- tfl_ai_context("table", outputs = c("T-14-1-1", "T-14-2-1"),
@@ -328,8 +347,8 @@ test_that("a flawed answer: each problem names the report, the item and the key"
   x <- sub("- plan_total: {label: Total}", "- plan_magic: {label: Total}", x, fixed = TRUE)
   x <- sub("population: ITT, where", "population: FULL, where", x, fixed = TRUE)
   x <- sub("method: proportion_ci", "method: proportion", x, fixed = TRUE)
-  x <- sub("    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}",
-           "    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}\n    colour: red", x, fixed = TRUE)
+  x <- sub("    template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}",
+           "    template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}\n    colour: red", x, fixed = TRUE)
   a <- tfl_ai_parse(x, "table")
   p <- tfl_ai_check(a, ctx)
   has <- function(where, what) {
@@ -339,7 +358,7 @@ test_that("a flawed answer: each problem names the report, the item and the key"
   expect_true(has("analysis[3] CAT variables", "AGEGRP is not a variable of ADSL"))
   expect_true(has("content[1] table_plan field colz", "table_plan has no argument `colz`"))
   expect_true(has("content[3] plan_magic", "not a function of a table's content"))
-  expect_true(has("analysis.analysis_data[1] population", "'FULL' is not an analysis set"))
+  expect_true(has("data[1] population", "'FULL' is not an analysis set"))
   expect_true(has("analysis[2] ORR method", "'proportion' is not a method"))
   expect_true(has("outputs T-14-3-1", "was not asked for"))
   expect_true(all(p$severity[!grepl("not asked", p$problem)] == "error"))
@@ -407,7 +426,7 @@ test_that("an ADaM folder: one file a dataset, .sas7bdat > .xpt > .rds > .parque
   on.exit(unlink(st_dir, recursive = TRUE), add = TRUE)
   tfl_ai_study_init(st_dir, adam = d, study_id = "X-1")
   # (its copy of the series, until the AI's study init copies one: plan 22.5)
-  file.copy(test_path("fixtures", "ai-init", "series"), file.path(st_dir, "spec"), recursive = TRUE)
+  place_init_series(st_dir)
   y <- yaml::read_yaml(file.path(st_dir, "spec", "data.yml"))
   ds <- vapply(y$datasets, `[[`, "", "dataset")
   expect_identical(ds, c("ADAE", "ADSL", "ADVS"))
@@ -423,9 +442,9 @@ test_that("a code list under `page:` is a problem naming the key and where it be
   d <- ai_table_study()
   ctx <- tfl_ai_context("table", outputs = c("T-14-1-1", "T-14-2-1"),
                         datasets = tfl_ai_adam_summary(file.path(d, "adam")), study_dir = d)
-  x <- sub("    page:\n      titles:\n",
+  x <- sub("    page:\n      footnotes:\n",
            paste0("    page:\n      ECOGBL:\n        - {value: '0', label: '0'}\n",
-                  "        - {value: '1', label: '1'}\n      titles:\n"),
+                  "        - {value: '1', label: '1'}\n      footnotes:\n"),
            paste(ai_answer(), collapse = "\n"), fixed = TRUE)
   p <- tfl_ai_check(tfl_ai_parse(x, "table"), ctx)
   hit <- grepl("page ECOGBL", p$where, fixed = TRUE)

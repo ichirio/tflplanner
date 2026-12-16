@@ -5,9 +5,9 @@
 test_that("a cells-sheet edit of a template report writes one item after the template", {
   skip_on_cran()
   p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
-  o <- tflspec::tfl_output("T-99", "table", common = list(population = "SAF"),
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-99", "table",
                            template = list(name = "demog",
-                                         args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX")))
+                                         args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
   p <- .spec_add_output(p, o, population = "SAF")
   ce <- sheet_rows(p, "cells", "T-99")
   i <- which(ce$row == "Median")[1L]
@@ -48,9 +48,9 @@ test_that("a template report is expanded before tflspec makes its sheets", {
   # the expanding to tflplanner: the sheets still hold the report's items
   skip_on_cran()
   p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
-  o <- tflspec::tfl_output("T-99", "table", common = list(population = "SAF"),
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-99", "table",
                            template = list(name = "demog",
-                                         args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX")))
+                                         args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
   p <- .spec_add_output(p, o, population = "SAF")
   seen <- NULL
   real <- tflspec::tfl_sheets_from_spec

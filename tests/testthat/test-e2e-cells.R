@@ -45,6 +45,12 @@ test_that("plan_cells() by variable in the browser: own template, condition, dec
   skip_if_not(up, "the app did not start")
   spec <- file.path(base, "studies", "SAMPLE-01", "spec")
   yml <- function(f) paste(readLines(file.path(spec, f), encoding = "UTF-8", warn = FALSE), collapse = "\n")
+  # the study standard: the cards of the study's copy of its series' style_table
+  # (spec/series/<series>/templates/), the series not typed here
+  std_file <- function() {
+    f <- list.files(file.path(spec, "series"), "^style_table\\.yml$", recursive = TRUE)
+    if (length(f)) file.path("series", f[[1L]]) else "series/style_table.yml"
+  }
 
   b <- chromote::ChromoteSession$new(width = 1280, height = 900)
   on.exit(try(b$close(), silent = TRUE), add = TRUE)
@@ -92,16 +98,28 @@ test_that("plan_cells() by variable in the browser: own template, condition, dec
   js("(() => { $('.modal.show button').last().click(); return true; })()")
   Sys.sleep(1)
   # T-14-2-2 (a KM table: prob, time of their own), its builder
-  js("(() => { $('#target')[0].selectize.setValue('T-14-2-2'); return true; })()")
+  # (the report is the one chosen once the app says so -- its input the id --
+  # not after a fixed time: the app's start report comes back over a choice
+  # made while it is settling, so it is chosen again till it stays)
+  for (k in 1:8) {
+    js("(() => { $('#target')[0].selectize.setValue('T-14-2-2'); return true; })()")
+    idle()
+    if (isTRUE(wait_for("$('#target')[0].selectize.getValue() == 'T-14-2-2' && Shiny.shinyapp.$inputValues.target == 'T-14-2-2'", 10))) break
+    Sys.sleep(3)
+  }
   Sys.sleep(1)
   js("(() => { $('#nav a[data-value=\"make\"]').tab('show'); return true; })()")
   Sys.sleep(1)
   js("(() => { $('#step a[data-value=\"content\"]').tab('show'); return true; })()")
-  wait_for("$('.rp-cv').length > 0 || $('.rp-pv-mark:contains(No ARD yet)').length > 0", 60)
-  # (4) no ARD yet: prob / time said, read only
-  if (isTRUE(js("$('.rp-pv-mark:contains(No ARD yet)').length > 0"))) {
+  wait_for("$('.tab-pane.active').text().indexOf('T-14-2-2') >= 0 && ($('.rp-cv').length > 0 || $('.rp-pv-mark.text-bg-secondary').length > 0)", 60)
+  # (4) no ARD yet (the mark's class, not its text: the app runs in ja): prob / time said, read only
+  if (isTRUE(js("$('.rp-pv-mark.text-bg-secondary').length > 0"))) {
+    # (the mark comes before the read-only summary: waited for by the
+    # variable names it lists, which no language changes)
+    wait_for("$('.rp-cv-sum').text().indexOf('prob') >= 0", 30)
     ro <- js("$('.rp-cv-sum').text()")
     check("(4) no ARD yet: the own templates read only", grepl("prob", ro %||% "") && grepl("time", ro %||% ""), ro %||% "")
+    idle()
     click("#b_preview")
   }
   check("the plan_cells() card's table", wait_for("$('.rp-cv-row[data-var=time]').length > 0", 240))
@@ -131,7 +149,8 @@ test_that("plan_cells() by variable in the browser: own template, condition, dec
           isTRUE(js("$('.rp-cv-kind').length == 0")), paste(unlist(opts), collapse = " "))
   mode("time", "own:categorical")
   save()
-  check("common -> own: a copy written", grepl("time: '{n:.0f} ({p:.1f%})'", yml("outputs/T-14-2-2.yml"), fixed = TRUE),
+  # (the copy is the common template as it is: the series' list, its condition first)
+  check("common -> own: a copy written", grepl("time:\\n\\s+- !r n == 0 ~ \"0\"\\n\\s+- '\\{n:\\.0f\\} \\(\\{p:\\.1f%\\}\\)'", yml("outputs/T-14-2-2.yml"), perl = TRUE),
         yml("outputs/T-14-2-2.yml"))
   set_field(paste(row("time"), ".rp-cv-unit[data-k='0'] input.rp-cv-tpl"), "{estimate:.1f%}")
 
@@ -142,7 +161,7 @@ test_that("plan_cells() by variable in the browser: own template, condition, dec
   save()
   y <- yml("outputs/T-14-2-2.yml")
   check("(2) a condition with no value is not written", !grepl("== \"\"", y, fixed = TRUE) &&
-          grepl("time: '{estimate:.1f%}'", y, fixed = TRUE), y)
+          grepl("- '{estimate:.1f%}'", y, fixed = TRUE), y)
   js(sprintf("(() => { const s = document.querySelector('%s .rp-cv-cond select[data-f=col]');
     s.value = 'estimate'; s.dispatchEvent(new Event('change', {bubbles: true})); return true; })()", row("time")))
   idle()
@@ -176,8 +195,8 @@ test_that("plan_cells() by variable in the browser: own template, condition, dec
   # (they once took a variable's conditions away)
   js("(() => { $('#target')[0].selectize.setValue('T-14-1-1'); return true; })()")
   idle()
-  wait_for("$('.rp-cv-addsel').length > 0 || $('.rp-pv-mark:contains(No ARD yet)').length > 0", 60)
-  if (isTRUE(js("$('.rp-pv-mark:contains(No ARD yet)').length > 0"))) click("#b_preview")
+  wait_for("$('.rp-cv-addsel').length > 0 || $('.rp-pv-mark.text-bg-secondary').length > 0", 60)
+  if (isTRUE(js("$('.rp-pv-mark.text-bg-secondary').length > 0"))) click("#b_preview")
   wait_for("$('.rp-cv-addsel').length > 0", 240)
   idle()
   js("(() => { const s = document.querySelector('.rp-cv-addsel'); s.value = 'SEX';
@@ -229,7 +248,7 @@ test_that("plan_cells() by variable in the browser: own template, condition, dec
   } else check("(c) the decimals of N", FALSE, js("$('input[id*=\"_dg_\"]').map((i, e) => e.id).get().join(' ')"))
 
   # (d) the study tab: the company standard's first item copied, it alone
-  d0 <- yml("defaults.yml")
+  d0 <- yml(std_file())
   js("(() => { $('#nav a[data-value=\"study\"]').tab('show'); return true; })()")
   wait_for("$('details.rp-sec[data-sec=cells]').length > 0", 30)
   js("(() => { document.querySelector('details.rp-sec[data-sec=cells]').open = true; return true; })()")
@@ -241,12 +260,13 @@ test_that("plan_cells() by variable in the browser: own template, condition, dec
   click("#std_cells_copy")
   note <- js("$('.shiny-notification').text() + ' | ' + JSON.stringify(Shiny.shinyapp.$inputValues['std_cells_pick']) + ' | ' + $('[id=std_cells_pick]').length + ' ' + $('#std_cells_pick input:checked').length")
   save()
-  d1 <- yml("defaults.yml")
-  # (the sample's study standard has no continuous rows: the company's
-  # rows are one item; its default stays)
-  check("(d) the ticked item copied", identical(picked, "continuous") &&
-          grepl("continuous:", d1, fixed = TRUE) && grepl("Mean (SD)", d1, fixed = TRUE), paste(picked, note))
-  check("(d) nothing else changed", grepl("default: '{n:.0f} ({p:.1f%})'", d1, fixed = TRUE) &&
-          nchar(d1) > nchar(d0), d1)
+  d1 <- yml(std_file())
+  # (the company's first item is the one ticked, whatever it is called: it is
+  # in the study's standard, and the rest of the standard is as it was)
+  check("(d) the ticked item copied", nzchar(picked %||% "") &&
+          grepl(sprintf("\\n\\s+%s:", sub(":.*", "", picked)), d1, perl = TRUE), paste(picked, note))
+  keep <- c("na: '-'", "plan_col_header:", "plan_blanks:", "plan_columns:")
+  check("(d) nothing else changed", all(vapply(keep, function(k) grepl(k, d1, fixed = TRUE) == grepl(k, d0, fixed = TRUE), TRUE)) &&
+          grepl("plan_cells:", d1, fixed = TRUE), d1)
   expect_true(all(unlist(res)))
 })

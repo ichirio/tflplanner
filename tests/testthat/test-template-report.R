@@ -121,9 +121,9 @@ test_that("a study standard's card edited in a template report: the report's own
   skip_on_cran()
   # (summary: its plan_style is the study standard's card; its stub and the rest are the template's arguments now)
   p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
-  o <- tflspec::tfl_output("T-99", "table", common = list(population = "SAF"),
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-99", "table",
                            template = list(name = "summary",
-                                         args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX")))
+                                         args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
   p <- .spec_add_output(p, o, population = "SAF")
   it <- Filter(function(x) identical(x$fn, "plan_style"), builder_items(p, "T-99"))[[1L]]
   expect_identical(it$from, "defaults")
@@ -155,9 +155,9 @@ test_that("plan_digits in a template report: a variable's decimals the report's 
   # (summary: no plan_digits of the study standard's -- the study's rounding
   # is its options.yml rounding:, not a card; demog has no rounding argument now)
   p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
-  o <- tflspec::tfl_output("T-99", "table", common = list(population = "SAF"),
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-99", "table",
                            template = list(name = "summary",
-                                         args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX")))
+                                         args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
   p <- .spec_add_output(p, o, population = "SAF")
   expect_length(Filter(function(x) identical(x$fn, "plan_digits"), builder_items(p, "T-99")), 0L)
   # a variable's decimals: this table's (a rounding given stays the study's)
@@ -178,9 +178,9 @@ test_that("a template report converted to code: its items on the usual cards, it
   skip_on_cran()
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))
-  o <- tflspec::tfl_output("T-TPL", "table", label = "Demographics", common = list(population = "SAF"),
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-TPL", "table", label = "Demographics",
                            template = list(name = "demog",
-                                         args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX")))
+                                         args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
   s$planner <- .spec_add_output(s$planner, o, label = "Demographics", population = "SAF")
   expect_false(is.null(.tpl_of(s$planner, "T-TPL")))
   p <- .tpl_to_code(s$planner, "T-TPL")
@@ -319,10 +319,10 @@ test_that("a template report's preview is its content run on its ARD, not the st
                     after = i),
              file.path(s$path, "spec", "data.yml"))
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
-  o <- tflspec::tfl_output("T-TPL", "table", label = "Shift", common = list(population = "SAF"),
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-TPL", "table", label = "Shift",
                            template = list(name = "shift",
                                            args = list(population = "SAF", by = "TRT01A",
-                                                       post_header = "Worst: {col}")))
+                                                       post_header = "Worst: {col}"))), "SAF")
   s$planner <- .spec_add_output(s$planner, o, label = "Shift", population = "SAF")
   s <- suppressMessages(save_study(s, home = home))
   # a template report is drawn by its content; a plain table of the ARD, not
@@ -590,9 +590,9 @@ test_that("demog's study items (inside tfl_tpl(study =), tflspec #780) still map
   skip_on_cran()
   skip_if_not("study" %in% names(formals(tflspec::tfl_tpl)), "tflspec without tfl_tpl(study =)")
   p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
-  o <- tflspec::tfl_output("T-99", "table", common = list(population = "SAF"),
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-99", "table",
                            template = list(name = "demog",
-                                         args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX")))
+                                         args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
   p <- .spec_add_output(p, o, population = "SAF")
   sp <- .code_spec(p)
   code <- tflspec::tfl_content_code(tflspec::tfl_resolve_output(sp$outputs[["T-99"]], sp$study),

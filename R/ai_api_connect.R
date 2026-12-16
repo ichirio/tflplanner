@@ -1,0 +1,408 @@
+# ============================================================================
+#  The AI API's connections (spec 6-6-2, 6-6-3): where a request goes, and
+#  where its key is
+# ============================================================================
+#
+#  A connection is a name for one way to reach Claude: its kind (the
+#  Anthropic API, Amazon Bedrock, ...), its endpoint, its auth method, its
+#  model and its region.  The person's connections are kept in one YAML
+#  file in the tflplanner home, `ai_connections.yml` (beside config.yml, the
+#  person's other settings).  The file holds no secret (6-6-3-3).
+#
+#  A key or token is read from the OS keyring (the keyring package, in
+#  Suggests: service "tflplanner-ai", user name the connection's name),
+#  else from the environment variable of the connection's kind (6-6-3-1,
+#  6-6-3-2).  Only the transport (R/ai_api_transport.R) gets the value;
+#  everything else gets where it came from: "keyring", "env" or "none".
+#
+#  The policy (spec 6-6): the settings and the secrets are read and
+#  written through one entry point each -- .ai_api_settings_read() /
+#  .ai_api_settings_write() and .ai_api_secret() -- so a server version
+#  swaps their insides and nothing else.
+#
+#  Endpoints, headers and auth come from the claude-api reference
+#  (shared/claude-platform-on-aws.md, shared/model-migration.md "Amazon
+#  Bedrock model IDs", curl/examples.md, php/claude-api/README.md for
+#  Foundry).  Only "anthropic" is to be run against the live API; every
+#  other kind is "untested" (the list's column and the docs).
+
+.ai_api_keyring_service <- "tflplanner-ai"
+
+# The kinds (6-6-2-1).  endpoint: the URL a request is POSTed to ("{region}"
+# filled from the connection; NA: the person gives it); auth: the methods,
+# the first the default; model: the default (NA: the person gives it).
+.ai_api_kinds <- list(
+  # curl/examples.md: POST https://api.anthropic.com/v1/messages, x-api-key
+  anthropic = list(endpoint = "https://api.anthropic.com/v1/messages",
+                   auth = c("x-api-key", "bearer"), model = "claude-opus-5-5",
+                   region = FALSE, untested = FALSE),
+  # model-migration.md: Claude in Amazon Bedrock (Mantle) is
+  # https://bedrock-mantle.{region}.api.aws/anthropic, the Messages API's
+  # shape, model IDs with the "anthropic." prefix; region required
+  bedrock = list(endpoint = "https://bedrock-mantle.{region}.api.aws/anthropic/v1/messages",
+                 auth = c("bearer", "sigv4"), model = "anthropic.claude-opus-5-5",
+                 region = TRUE, untested = TRUE),
+  # Vertex AI: the reference gives no URL (only "a host containing
+  # aiplatform") -- the person gives the whole URL
+  vertex = list(endpoint = NA_character_, auth = "bearer", model = "claude-opus-5-5",
+                region = FALSE, untested = TRUE),
+  # php/claude-api/README.md: base https://<resource>.services.ai.azure.com/anthropic/v1
+  # -- the person gives the URL, .../anthropic/v1/messages
+  foundry = list(endpoint = NA_character_, auth = c("x-api-key", "bearer"),
+                 model = "claude-opus-5-5", region = FALSE, untested = TRUE),
+  # claude-platform-on-aws.md: https://aws-external-anthropic.{region}.api.aws/v1/...,
+  # SigV4 with service aws-external-anthropic, bare model IDs, region required
+  claude_platform_aws = list(endpoint = "https://aws-external-anthropic.{region}.api.aws/v1/messages",
+                             auth = "sigv4", model = "claude-opus-5-5",
+                             region = TRUE, untested = TRUE),
+  # a relay that takes the Messages API's shape (6-6-2-2): all given
+  other = list(endpoint = NA_character_, auth = c("x-api-key", "bearer"),
+               model = NA_character_, region = FALSE, untested = TRUE)
+)
+
+# The environment variables of a kind and auth method (6-6-3-2).  sigv4:
+# the AWS keys, AWS_SESSION_TOKEN optional.  vertex, foundry's bearer: the
+# reference names no variable, so only the keyring.
+.ai_api_env_vars <- function(kind, auth) {
+  if (identical(auth, "sigv4")) return(c("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"))
+  switch(paste(kind, auth),
+         "anthropic x-api-key" = "ANTHROPIC_API_KEY",
+         "anthropic bearer" = "ANTHROPIC_AUTH_TOKEN",
+         "bedrock bearer" = "AWS_BEARER_TOKEN_BEDROCK",
+         "foundry x-api-key" = "ANTHROPIC_FOUNDRY_API_KEY",
+         "other x-api-key" = "ANTHROPIC_API_KEY",
+         "other bearer" = "ANTHROPIC_AUTH_TOKEN",
+         character())
+}
+
+# ---- the settings: one entry point (the file) -------------------------------
+
+.ai_api_settings_file <- function(home = tflplanner_home()) {
+  file.path(home, "ai_connections.yml")
+}
+
+# The person's connections, a list of lists by name
+.ai_api_settings_read <- function() {
+  f <- .ai_api_settings_file()
+  y <- if (file.exists(f)) yaml::read_yaml(f) else list()
+  cs <- y$connections
+  if (!length(cs)) return(list())
+  stats::setNames(cs, vapply(cs, function(x) as.character(x$name), ""))
+}
+
+.ai_api_settings_write <- function(connections) {
+  f <- .ai_api_settings_file()
+  dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+  keep <- function(x) x[!vapply(x, function(v) is.null(v) || (length(v) == 1L && is.na(v)), NA)]
+  yaml::write_yaml(list(connections = unname(lapply(connections, keep))), f)
+  invisible(f)
+}
+
+.ai_api_stop <- function(...) stop(paste0(...), call. = FALSE)
+
+# One connection by name, its defaults filled in (no secret)
+.ai_api_connection_get <- function(name) {
+  cs <- .ai_api_settings_read()
+  if (!is.character(name) || length(name) != 1L || !name %in% names(cs)) {
+    .ai_api_stop("There is no AI API connection named ", encodeString(as.character(name)[1L], quote = "\""),
+                 ". Your connections: tfl_ai_api_connections().")
+  }
+  .ai_api_connection_fill(cs[[name]])
+}
+
+.ai_api_connection_fill <- function(x) {
+  k <- .ai_api_kinds[[x$kind]]
+  x$auth <- x$auth %||% k$auth[1L]
+  x$model <- x$model %||% k$model
+  ep <- x$endpoint %||% k$endpoint
+  if (!is.null(x$region)) ep <- gsub("{region}", x$region, ep, fixed = TRUE)
+  x$endpoint <- ep
+  x$untested <- isTRUE(k$untested)
+  x
+}
+
+#' Save, list and delete the AI API's connections
+#'
+#' A connection is a name for one way to reach Claude through its API (spec
+#' 6-6-2): its kind, endpoint, auth method, model and region.  They are kept
+#' in `ai_connections.yml` in the tflplanner home ([tflplanner_home()]),
+#' which holds **no key or token**: those are in the OS keyring
+#' ([tfl_ai_api_key_set()]) or in an environment variable
+#' ([tfl_ai_api_key_where()]).
+#'
+#' The kinds:
+#'
+#' | `kind` | Endpoint | `auth` | Default model | Key (environment variable) |
+#' |---|---|---|---|---|
+#' | `"anthropic"` | `https://api.anthropic.com/v1/messages` | `"x-api-key"`, `"bearer"` | `claude-opus-5-5` | `ANTHROPIC_API_KEY`; bearer `ANTHROPIC_AUTH_TOKEN` |
+#' | `"bedrock"` | `https://bedrock-mantle.<region>.api.aws/anthropic/v1/messages` | `"bearer"`, `"sigv4"` | `anthropic.claude-opus-5-5` | `AWS_BEARER_TOKEN_BEDROCK`; sigv4 `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (`AWS_SESSION_TOKEN`) |
+#' | `"vertex"` | given | `"bearer"` | `claude-opus-5-5` | keyring only |
+#' | `"foundry"` | given (`https://<resource>.services.ai.azure.com/anthropic/v1/messages`) | `"x-api-key"`, `"bearer"` | `claude-opus-5-5` | `ANTHROPIC_FOUNDRY_API_KEY`; bearer keyring only |
+#' | `"claude_platform_aws"` | `https://aws-external-anthropic.<region>.api.aws/v1/messages` | `"sigv4"` | `claude-opus-5-5` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (`AWS_SESSION_TOKEN`) |
+#' | `"other"` | given | `"x-api-key"`, `"bearer"` | given | `ANTHROPIC_API_KEY`; bearer `ANTHROPIC_AUTH_TOKEN` |
+#'
+#' Only `"anthropic"` is meant to be tested against the live API; the other
+#' kinds are **untested** (the list's `untested` column): their requests
+#' follow the reference, but no request has been sent with them.  For
+#' Vertex AI the reference gives no URL, so the URL is yours to give.
+#'
+#' @param name The connection's name: letters, digits, `.`, `_` and `-`.
+#'   Saving a name again replaces that connection.
+#' @param kind One of `"anthropic"`, `"bedrock"`, `"vertex"`, `"foundry"`,
+#'   `"claude_platform_aws"`, `"other"` (spec 6-6-2-1).
+#' @param model The model.  `NULL`: the kind's default.  On Bedrock a
+#'   `claude-*` ID gets the `anthropic.` prefix.
+#' @param endpoint The URL a request is sent to.  `NULL`: the kind's.
+#'   Required for `"vertex"`, `"foundry"` and `"other"`.
+#' @param auth The auth method (see the table).  `NULL`: the kind's first.
+#' @param region The region (`"bedrock"`, `"claude_platform_aws"`: required).
+#' @param ... Other settings, none of them secret: `workspace_id` (Claude
+#'   Platform on AWS; otherwise `ANTHROPIC_AWS_WORKSPACE_ID` is read);
+#'   `aws_service` (`"bedrock"` with `auth = "sigv4"`): the service name
+#'   the request is signed with (AWS Signature Version 4), e.g.
+#'   `"bedrock"` or `"bedrock-mantle"`.  None: taken from the endpoint's
+#'   host (`"bedrock"`).
+#' @return `tfl_ai_api_connection_save()`, `tfl_ai_api_connection_delete()`:
+#'   the file, invisibly.  `tfl_ai_api_connections()`: a data frame, a row
+#'   per connection: `name`, `kind`, `model`, `endpoint`, `auth`, `region`,
+#'   `aws_service`, `untested`.
+#' @examples
+#' old <- options(tflplanner.home = tempfile("tflplanner-home"))
+#' tfl_ai_api_connection_save("claude", "anthropic")
+#' tfl_ai_api_connection_save("relay", "other", model = "claude-sonnet-5-5",
+#'                            endpoint = "https://relay.example.com/v1/messages",
+#'                            auth = "bearer")
+#' tfl_ai_api_connections()
+#' tfl_ai_api_connection_delete("relay")
+#' options(old)
+#' @export
+tfl_ai_api_connection_save <- function(name, kind, model = NULL, endpoint = NULL,
+                                       auth = NULL, region = NULL, ...) {
+  if (!is.character(name) || length(name) != 1L || !grepl("^[A-Za-z0-9._-]+$", name)) {
+    .ai_api_stop("A connection's name is letters, digits, '.', '_' and '-'.")
+  }
+  if (!is.character(kind) || length(kind) != 1L || !kind %in% names(.ai_api_kinds)) {
+    .ai_api_stop("A connection's kind is one of ",
+                 paste0("\"", names(.ai_api_kinds), "\"", collapse = ", "), ".")
+  }
+  k <- .ai_api_kinds[[kind]]
+  extra <- list(...)
+  bad <- setdiff(names(extra), c("workspace_id", "aws_service"))
+  if (length(bad) || (length(extra) && is.null(names(extra)))) {
+    .ai_api_stop("A connection takes no setting ", paste(bad, collapse = ", "),
+                 "; a key or token is never saved with it: tfl_ai_api_key_set().")
+  }
+  one <- function(v, what) {
+    if (is.null(v)) return(NULL)
+    if (!is.character(v) || length(v) != 1L || !nzchar(v)) .ai_api_stop("`", what, "` is one text.")
+    v
+  }
+  model <- one(model, "model"); endpoint <- one(endpoint, "endpoint")
+  auth <- one(auth, "auth"); region <- one(region, "region")
+  extra$aws_service <- one(extra$aws_service, "aws_service")
+  if (!is.null(extra$aws_service) && !(identical(kind, "bedrock") && identical(auth, "sigv4"))) {
+    .ai_api_stop("`aws_service` is for a connection of kind \"bedrock\" with auth \"sigv4\".")
+  }
+  # "other" (6-6-2-2), and the kinds whose URL the reference does not give
+  if (is.na(k$endpoint) && is.null(endpoint)) {
+    .ai_api_stop("A connection of kind \"", kind, "\" needs its `endpoint`.")
+  }
+  if (identical(kind, "other") && (is.null(auth) || is.null(model))) {
+    .ai_api_stop("A connection of kind \"other\" needs its `endpoint`, `auth` and `model`.")
+  }
+  if (!is.null(auth) && !auth %in% k$auth) {
+    .ai_api_stop("A connection of kind \"", kind, "\" signs in with ",
+                 paste0("\"", k$auth, "\"", collapse = " or "), "; not \"", auth, "\".")
+  }
+  if (isTRUE(k$region) && is.null(region)) {
+    .ai_api_stop("A connection of kind \"", kind, "\" needs its `region`.")
+  }
+  if (identical(kind, "bedrock") && !is.null(model) && startsWith(model, "claude-")) {
+    model <- paste0("anthropic.", model)
+  }
+  cs <- .ai_api_settings_read()
+  cs[[name]] <- c(list(name = name, kind = kind, model = model, endpoint = endpoint,
+                       auth = auth, region = region), extra)
+  .ai_api_settings_write(cs)
+}
+
+#' @rdname tfl_ai_api_connection_save
+#' @export
+tfl_ai_api_connections <- function() {
+  cs <- lapply(.ai_api_settings_read(), .ai_api_connection_fill)
+  cell <- function(k) vapply(cs, function(x) as.character(x[[k]] %||% NA_character_), "", USE.NAMES = FALSE)
+  data.frame(name = cell("name"), kind = cell("kind"), model = cell("model"),
+             endpoint = cell("endpoint"), auth = cell("auth"), region = cell("region"),
+             aws_service = cell("aws_service"), untested = vapply(cs, function(x) x$untested, NA, USE.NAMES = FALSE),
+             stringsAsFactors = FALSE)
+}
+
+#' @rdname tfl_ai_api_connection_save
+#' @export
+tfl_ai_api_connection_delete <- function(name) {
+  .ai_api_connection_get(name)
+  cs <- .ai_api_settings_read()
+  cs[[name]] <- NULL
+  .ai_api_settings_write(cs)
+}
+
+# ---- the secrets: one entry point -------------------------------------------
+
+.ai_api_keyring_ok <- function() .pkg_installed("keyring")
+
+# The keyring's entry, or NULL (none, or no keyring)
+.ai_api_keyring_get <- function(name) {
+  if (!.ai_api_keyring_ok()) return(NULL)
+  v <- tryCatch(keyring::key_get(service = .ai_api_keyring_service, username = name),
+                error = function(e) NULL)
+  if (is.character(v) && length(v) == 1L && nzchar(v)) v else NULL
+}
+
+# A connection's key or token and where it came from (6-6-3-1, 6-6-3-2):
+# list(value, where), where "keyring", "env" or "none".  Only the transport
+# takes `value`; for "sigv4" it is the AWS keys, a list.  `what`: the
+# secret asked for ("key", the only one today).
+.ai_api_secret <- function(connection, what = "key") {
+  conn <- if (is.character(connection)) .ai_api_connection_get(connection) else connection
+  if (!identical(what, "key")) .ai_api_stop("Unknown secret: ", what, ".")
+  if (!identical(conn$auth, "sigv4")) {
+    v <- .ai_api_keyring_get(conn$name)
+    if (!is.null(v)) return(list(value = v, where = "keyring"))
+  }
+  vars <- .ai_api_env_vars(conn$kind, conn$auth)
+  vals <- Sys.getenv(vars)
+  if (length(vars) && all(nzchar(vals))) {
+    if (identical(conn$auth, "sigv4")) {
+      tok <- Sys.getenv("AWS_SESSION_TOKEN")
+      v <- list(id = vals[[1L]], secret = vals[[2L]], token = if (nzchar(tok)) tok)
+      return(list(value = v, where = "env"))
+    }
+    return(list(value = unname(vals[[1L]]), where = "env"))
+  }
+  list(value = NULL, where = "none")
+}
+
+# Where a connection's key is looked for, in words (names only, never a value)
+.ai_api_secret_places <- function(conn) {
+  vars <- .ai_api_env_vars(conn$kind, conn$auth)
+  env <- if (length(vars)) paste0("the environment variable", if (length(vars) > 1L) "s", " ",
+                                  paste(vars, collapse = " and "))
+  ring <- if (!identical(conn$auth, "sigv4")) {
+    sprintf("the keyring entry \"%s\" / \"%s\" (tfl_ai_api_key_set(\"%s\"))",
+            .ai_api_keyring_service, conn$name, conn$name)
+  }
+  paste(c(ring, env), collapse = " or ")
+}
+
+#' Where an AI API connection's key is, and saving it in the keyring
+#'
+#' A key or token is never written to a file (spec 6-6-3-3) and never
+#' shown.  `tfl_ai_api_key_where()` says only where it is found: the OS
+#' keyring (the keyring package; service `"tflplanner-ai"`, user name the
+#' connection's name), else the environment variable of the connection's
+#' kind (see [tfl_ai_api_connection_save()]).  A connection that signs with
+#' AWS keys (`auth = "sigv4"`) reads them from the environment only.
+#'
+#' `tfl_ai_api_key_set()` asks for the key in the keyring's own prompt
+#' (it takes no value: a key typed into code would stay in the history).
+#'
+#' @param name The connection's name.
+#' @return `tfl_ai_api_key_where()`: `"keyring"`, `"env"` or `"none"`.
+#'   `tfl_ai_api_key_set()`: `"keyring"`, invisibly.
+#' @examples
+#' old <- options(tflplanner.home = tempfile("tflplanner-home"))
+#' tfl_ai_api_connection_save("claude", "anthropic")
+#' tfl_ai_api_key_where("claude")
+#' options(old)
+#' @export
+tfl_ai_api_key_where <- function(name) {
+  .ai_api_secret(.ai_api_connection_get(name))$where
+}
+
+#' @rdname tfl_ai_api_key_where
+#' @export
+tfl_ai_api_key_set <- function(name) {
+  conn <- .ai_api_connection_get(name)
+  if (identical(conn$auth, "sigv4")) {
+    .ai_api_stop("The connection \"", name, "\" signs with AWS keys, read from ",
+                 .ai_api_secret_places(conn), "; the keyring is not used.")
+  }
+  .need_pkg("keyring")
+  keyring::key_set(service = .ai_api_keyring_service, username = name,
+                   prompt = sprintf("Key or token for the connection %s: ", name))
+  invisible("keyring")
+}
+
+# ---- the connection test (6-6-2-4, 6-6-2-4-1) --------------------------------
+
+#' Try an AI API connection
+#'
+#' Sends one short message ("Reply with OK.") to the connection and says
+#' what came back (spec 6-6-2-4).  It costs a few tokens.  On failure it
+#' stops, saying where (6-6-2-4-1): no key, auth refused (HTTP 401 / 403),
+#' model not found, no network -- or the service still busy after the
+#' retries (6-6-1-13).
+#'
+#' @param name The connection's name.
+#' @return A list: `name`, `kind`, `auth_ok` (`TRUE`), `key_where`,
+#'   `model` (the model that answered), `seconds`, `input_tokens`,
+#'   `output_tokens`, `reply` (its text).
+#' @examples
+#' \dontrun{
+#' # sends a request (with your key)
+#' tfl_ai_api_connection_save("claude", "anthropic")
+#' tfl_ai_api_connection_test("claude")
+#' }
+#' @export
+tfl_ai_api_connection_test <- function(name) {
+  conn <- .ai_api_connection_get(name)
+  where <- .ai_api_secret(conn)$where
+  if (identical(where, "none")) .ai_api_fail_no_key(conn)
+  body <- list(model = conn$model, max_tokens = 256L,
+               messages = list(list(role = "user", content = "Reply with OK.")))
+  r <- .ai_api_send(conn, body)
+  res <- r$response
+  text <- vapply(Filter(function(b) identical(b$type, "text"), res$content %||% list()),
+                 function(b) as.character(b$text), "")
+  list(name = conn$name, kind = conn$kind, auth_ok = TRUE, key_where = where,
+       model = as.character(res$model %||% conn$model), seconds = r$seconds,
+       input_tokens = as.integer(res$usage$input_tokens %||% NA_integer_),
+       output_tokens = as.integer(res$usage$output_tokens %||% NA_integer_),
+       reply = paste(text, collapse = "\n"))
+}
+
+# ---- the study's connection (6-6-2-5-1) ---------------------------------------
+
+#' The AI API connection a study uses
+#'
+#' Reads the connection's name from the study's `study.yml` (`ai:
+#' connection`) and finds it among your connections (spec 6-6-2-5-1).
+#' Writing the name into `study.yml` comes with tflspec taking the key.
+#'
+#' @param study_dir The study folder.
+#' @return The connection, a list (no key): `name`, `kind`, `model`,
+#'   `endpoint`, `auth`, `region`, `untested` (and `aws_service`, when set).
+#' @examples
+#' old <- options(tflplanner.home = tempfile("tflplanner-home"))
+#' tfl_ai_api_connection_save("claude", "anthropic")
+#' d <- tempfile("study")
+#' dir.create(d)
+#' writeLines(c("study_id: X", "ai:", "  connection: claude"), file.path(d, "study.yml"))
+#' tfl_ai_api_study_connection(d)$kind
+#' options(old)
+#' @export
+tfl_ai_api_study_connection <- function(study_dir) {
+  f <- tflspec::.study_path("study", study_dir)
+  y <- if (file.exists(f)) tflspec::.yaml_read(f) else list()
+  nm <- if (is.list(y) && is.list(y$ai)) y$ai$connection
+  again <- "choose a connection again in the AI tab's \"0 AI settings\"."
+  if (is.null(nm) || !nzchar(as.character(nm)[1L])) {
+    .ai_api_stop("study.yml names no AI API connection (ai: connection): ", again)
+  }
+  nm <- as.character(nm)[1L]
+  if (!nm %in% names(.ai_api_settings_read())) {
+    .ai_api_stop("study.yml's AI API connection \"", nm, "\" is not among your connections ",
+                 "(tfl_ai_api_connections()): ", again)
+  }
+  .ai_api_connection_get(nm)
+}

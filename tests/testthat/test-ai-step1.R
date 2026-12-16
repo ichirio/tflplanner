@@ -295,6 +295,19 @@ test_that("a study opened in the tab: step 1 filled from the ai/prepare.yml tfls
   })
 })
 
+test_that("a study opened in the tab: max levels from its own ai/prepare.yml, not 15", {
+  skip_if_no_prepare_settings()
+  local_home()
+  prepared_study("KEP-8", max_levels = 20L)
+  old <- options(tflplanner.ai_drafts = TRUE)
+  on.exit(options(old), add = TRUE)
+  sent <- step1_catch()
+  shiny::testServer(server_for("KEP-8"), {
+    session$flushReact()
+    expect_identical(sent$max_levels$value, 20L)
+  })
+})
+
 test_that("a study with no ai/prepare.yml: the fields keep the screen's defaults", {
   skip_if_no_prepare_settings()
   local_home()

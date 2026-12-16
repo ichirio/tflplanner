@@ -2,7 +2,7 @@
 # spec-v3-review-2026-12-06-tflplanner.md): findings 3-6.  Finding 1 is in
 # test-program-hashes.R.  Fictional data only (the sample study).
 
-rv_rel <- function(style = "standard_table_style") {
+rv_rel <- function(style = "style_table") {
   file.path("spec", "series", "tflspec_v1", "templates", paste0(style, ".yml"))
 }
 
@@ -43,7 +43,7 @@ test_that("a draft keeps the Page tab's style edits and the series copy's texts 
   edited <- c(readLines(file.path(s$path, rel), encoding = "UTF-8", warn = FALSE), "# the study's edit")
   st <- s
   st$planner$spec$text[[rel]] <- edited
-  edits <- list(`tflspec_v1/small_letter` = list(settings = list(font_size = 8L),
+  edits <- list(`tflspec_v1/page_small` = list(settings = list(font_size = 8L),
                                                 header = list(first = list(`1` = list(left = "X")))))
   st$planner$style_edits <- edits
   .write_draft(st)
@@ -66,7 +66,7 @@ test_that("the template list reads each template of the study's copy as the stud
   all <- .tpl_list(c("table", "listing", "figure"), dir = s$path)
   expect_false("tflspec_v1/compact" %in% all$name)
   # a copy of a figure template under another name is a figure
-  suppressWarnings(tfl_copy_templates(s$path, "tflspec_v1/km_1", as = "km_wide"))
+  suppressWarnings(tfl_copy_templates(s$path, "tflspec_v1/f_km", as = "km_wide"))
   figs <- .tpl_list("figure", dir = s$path)
   expect_true("tflspec_v1/km_wide" %in% figs$name)
   expect_false("tflspec_v1/km_wide" %in% .tpl_list("table", dir = s$path)$name)
@@ -103,7 +103,7 @@ test_that("a registry template whose own style set is its look has no series sty
   expect_true(is.na(.pgs_registry_style(o, "stf_t02_demog")))
   expect_true(is.na(.pgs_def_id(sp, "T-STF")))
   expect_null(.pgs_chain(sp$study, .pgs_def_id(sp, "T-STF")))
-  # standard_letter's page does not reach it
-  std <- paste0(.pgs_study_series(sp$study), "/standard_letter")
+  # page_standard's page does not reach it
+  std <- paste0(.pgs_study_series(sp$study), "/page_standard")
   expect_false("T-STF" %in% .pgs_def_reports(sp, std))
 })

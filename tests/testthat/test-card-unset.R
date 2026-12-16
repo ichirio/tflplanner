@@ -52,8 +52,8 @@ test_that("a flag's (none) stays when the card is drawn again, its default TRUE 
   # demog's missing_row (default TRUE) and total (default FALSE)
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))
-  o <- tflspec::tfl_output("T-TPL", "table", label = "AEs", common = list(population = "SAF"),
-                           template = list(name = "demog", args = list(population = "SAF", by = "TRT01A", continuous = "AGE")))
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-TPL", "table", label = "AEs",
+                           template = list(name = "demog", args = list(population = "SAF", by = "TRT01A", continuous = "AGE"))), "SAF")
   s$planner <- .spec_add_output(s$planner, o, label = "AEs", population = "SAF")
   s <- suppressWarnings(suppressMessages(save_study(s, home = home)))
   # (each write says the template's flags override the study standard's)
@@ -148,10 +148,10 @@ test_that("a template argument that is unset is passed as !unset, and the templa
   skip_if_not_installed("cards")
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))
-  o <- tflspec::tfl_output("T-TPL", "table", label = "Demographics", common = list(population = "SAF"),
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-TPL", "table", label = "Demographics",
                            template = list(name = "demog",
                                          args = list(by = "TRT01A", continuous = "AGE",
-                                                     categorical = "SEX", sd_missing = U())))
+                                                     categorical = "SEX", sd_missing = U()))), "SAF")
   s$planner <- .spec_add_output(s$planner, o, label = "Demographics", population = "SAF")
   expect_s3_class(.tpl_of(s$planner, "T-TPL")$args$sd_missing, "tfl_unset")
   # the SPEC YAML keeps it
@@ -286,7 +286,7 @@ test_that("fields without an unset render as before; a required one has no (none
 })
 
 test_that("a template's defs: (none) only where !unset is allowed (not unset: stop, not required)", {
-  # (tflspec's tfl_arg_defs() as km_1's `param` gives it: optional, but
+  # (tflspec's tfl_arg_defs() as f_km's `param` gives it: optional, but
   # `unset: stop`; tflspec gives every required argument "stop" too)
   defs <- data.frame(name = c("param", "by", "note"), step = "call", input = "text",
                      type = "string", required = c(FALSE, TRUE, FALSE),

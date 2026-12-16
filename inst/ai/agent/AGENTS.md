@@ -38,6 +38,11 @@ Only these:
 - this file, once;
 - `ai/decisions.md` first: the decisions the person made; they override
   your own choices (see *Decisions* below);
+- `ai/knowledge/index.md`, the STAT know-how, then the entries it lists
+  for the kind of the request's reports (table, listing, figure) and the
+  `any` ones, before you draft a SPEC: read each once; the documents and
+  `ai/decisions.md` come first, and an entry's *STAT に聞くべき所* is
+  what its convention does not settle (step 3);
 - `ai/requests/index.md`: the requests in the order you do them;
 - the request you are working on, `ai/requests/<request>.md`, and the
   files it names: `ai/instructions-table.md` or
@@ -271,7 +276,8 @@ stop is *Running the requests*, below: one, or a batch.  For each request:
      template's `population` argument), and `analysis` (the list of the
      analyses: method, `data`, by, variables, the denominator);
    - the content: a template with its arguments when one fits
-     (`template: {name: ..., <argument>: <value>}`, only the arguments that differ
+     (`template: {name: ..., <argument>: <value>}`: the required arguments --
+     `population`, `param` -- always, the others only when they differ
      from the default; see *Templates first*), else the items that make
      the rows -- `table_plan` (cols, rows, label) and `plan_cells`;
    - the **digits** when the shell shows them (`xx.x`, `xx.xx`): in the
@@ -421,7 +427,8 @@ When no request is left, do not show the menu: finish (*Before you stop*).
 Each request is processed on its own: the common files plus ONE request.
 - Read the common files once: this file, the instructions, `ai/templates.md`,
   `ai/adam_summary.md`, `study_facts.md`{{ref_common}} and
-  `ai/decisions.md`. Then, for each request, read only that request and the
+  `ai/decisions.md`, and `ai/knowledge/index.md` with its entries for the
+  requests' kinds. Then, for each request, read only that request and the
   files it names.
 - Do not reopen an earlier request, its shell, or its drafts. Only when
   `ai/decisions.md` points to one, read that one draft.
@@ -535,6 +542,24 @@ If something does not work -- a file cannot be saved, a request cannot be
 read -- try again, up to three times in all.  If it still fails, *When you
 are stuck*.
 
+## How to write a report: the order
+
+Write each report in this fixed order; take the next way only when the one
+before cannot do what the report needs:
+
+1. a template (`template: {name: <template>, <argument>: <value>}`);
+2. the template plus cards added in `content`;
+3. embedded R (an analysis data's `code`, `content: !r`) -- only as the
+   very last resort.
+
+The small R that is ordinary SPEC syntax -- a `where:` condition
+(`TRTEMFL == "Y"`), a cell rule (`n == 0 ~ "0"`) -- is not embedded R:
+write it as the instructions show.
+
+## R functions a draft may use
+
+{{r_functions}}
+
 ## When the check refuses a draft
 
 The person's check reads your drafts.  One that breaks the form (a key the
@@ -542,6 +567,13 @@ schema does not have, a value of the wrong type, YAML that does not parse)
 is refused and stays a draft; the person pastes the check's note into the
 chat.  Fix the file as the note says -- the form only, the content as it
 was -- save it over `ai/spec/outputs/<id>.yml`, and tell the person.
+A draft whose R calls a function outside *R functions a draft may use* is
+refused too, and is neither built nor adopted: the note names the function
+and where the R is (`data$adae_sub$where`). Rewrite that R with the listed
+functions, or with a template or a card.
+Write a data column by its real name, in capitals as ADaM has it (`ADY`,
+`AVAL`): a lower-case name that is also an R function (`time`, `order`,
+`file`) is refused as a value.
 
 ## Decisions
 

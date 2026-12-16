@@ -18,6 +18,19 @@
               "questions", "file", "toc_id", "request")) {
     if (is.null(d[[k]])) d[[k]] <- rep(NA_character_, nrow(d))
   }
+  # (a draft whose R calls a function a draft may not: not adoptable, the
+  # function and the place its problem when the check gave it none, 6-1-6-3)
+  d$refused <- rep(NA_character_, nrow(d))
+  has <- which(!is.na(d$file) & nzchar(d$file))
+  if (length(has)) {
+    ref <- tryCatch(.ai_adopt_refused(dir, file.path(dir, d$file[has]), d$output_id[has]),
+                    error = function(e) character())
+    hit <- match(names(ref), d$output_id)
+    d$refused[hit] <- unname(ref)
+    # (a report the collection marked error says the collection's problem)
+    say <- is.na(d$problem[hit]) & !as.character(d$status[hit]) %in% "error"
+    d$problem[hit[say]] <- unname(ref)[say]
+  }
   d
 }
 
@@ -76,7 +89,8 @@ ai_list_panel <- function(ns, t) {
 # The rows a draft can be adopted from (its file, a state not an error)
 # and, of them, the ones the list ticks at first: not adopted yet
 .ai_adoptable <- function(d) {
-  !is.na(d$file) & nzchar(d$file) & !(as.character(d$status) %in% c("error", "no answer"))
+  !is.na(d$file) & nzchar(d$file) & !(as.character(d$status) %in% c("error", "no answer")) &
+    (if (is.null(d$refused)) TRUE else is.na(d$refused))
 }
 # A report's copy state: "new" (not in the study), "replace" (the draft is
 # newer), "same", or NA (no draft to copy).  `plan` is .ai_adopt_plan()'s
@@ -103,14 +117,15 @@ ai_list_panel <- function(ns, t) {
 # answers are checked again, `reload_now()` the app's
 #' @noRd
 ai_list_server <- function(input, output, session, path, ver, reload_now, notify, guarded, t,
-                           dirty = function() FALSE) {
+                           dirty = function() FALSE, levels = function() NULL) {
   ns <- session$ns
   again <- shiny::reactiveVal(0L)
   shiny::observeEvent(input$list_reread, again(again() + 1L))
   listed <- shiny::reactive({
     ver()
     again()
-    .ai_list(path())
+    # (the levels step 3 shows laid over it: one level a report)
+    .ai_list_levels(.ai_list(path()), shiny::isolate(levels()))
   })
   # what copying each adoptable report would do (the plan asked once)
   copy_state <- shiny::reactive({
@@ -202,6 +217,8 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
     state_words <- c(new = t("Not copied"), replace = t("The draft is newer (can overwrite)"),
                      same = t("Copied (same)"))
     copy_cell <- unname(state_words[as.character(copy_state())])
+    # (a draft refused for its R: not adoptable, said in the row)
+    copy_cell[!is.na(d$refused)] <- t("Not adoptable: its R calls a function a draft may not use")
     # (a report's status in this list's words: "ok" and "error" are kept in
     # English elsewhere, as program states)
     # (the check's three levels: ERROR, WARNING, OK -- step 3's words)
@@ -218,8 +235,8 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
                     .ai_status_cells(tw_status(d$status), d$status, d$output_id,
                                      .ai_manifest_reasons(path())),
                     copy_cell, rtf, d$problem, stringsAsFactors = FALSE)
-    names(v) <- c(t("Tick to copy"), "output_id", t("Title (title)"), t("Analysis set (population)"),
-                  t("Split (split)"), t("Check"), paste0(t("Adopted"), " (adopted)"), "RTF",
+    names(v) <- c(t("Tick to copy"), t("Report ID (output_id)"), t("Title (title)"),
+                  t("Analysis set (population)"), t("Split (split)"), t("Check"), paste0(t("Adopted"), " (adopted)"), "RTF",
                   t("First problem"))
     v[is.na(v)] <- ""
     # (the boxes and the RTF links: not escaped)

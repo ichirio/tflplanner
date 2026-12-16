@@ -174,8 +174,15 @@ test_that("the drafts checked: tflspec's list (reports, next_steps, assumptions)
                     "repair", "problems_text") %in% names(r)))
   # (a row a report: ae-1's two)
   expect_identical(r$request, c("demographics-1", "efficacy-1", "ae-1", "ae-1", "figure-1"))
-  expect_identical(r$status, c("ok", "no answer", "error", "error", "no answer"))
-  expect_identical(.ai_check_level(r$status), c("OK", "no draft", "ERROR", "ERROR", "no draft"))
+  # (the shipped first draft checks clean: OK -- the level is the check's
+  # raised over the collect's, one for every screen)
+  s1 <- r$status[1L]
+  expect_identical(s1, "ok")
+  expect_identical(r$status, c(s1, "no answer", "error", "error", "no answer"))
+  l1 <- .ai_check_level(s1)
+  expect_identical(.ai_check_level(r$status), c(l1, "no draft", "ERROR", "ERROR", "no draft"))
+  # (an ERROR or WARNING row always says its first problem)
+  expect_false(any(.ai_blank(r$first[r$status %in% c("error", "warning")])))
   expect_identical(r$file, c("ai/spec/outputs/T-14-1-1.yml", NA, NA, NA, NA))
   expect_identical(r$repair, c(NA, NA, "ai/repairs/ae-1.md", "ai/repairs/ae-1.md", NA))
   expect_match(.ai_request_text(path, "ae-1", "repair"), "table_plan", fixed = TRUE)
@@ -188,7 +195,7 @@ test_that("the drafts checked: tflspec's list (reports, next_steps, assumptions)
   # a request's status: its worst report's
   expect_identical(.ai_request_status(c("ae-1", "efficacy-1", "x"), r), c("error", "no answer", NA))
   expect_identical(.ai_status_label(c("demographics-1", "ae-1", "efficacy-1"), r),
-                   c("OK 1", "ERROR 2", "no draft"))
+                   c(paste(l1, 1), "ERROR 2", "no draft"))
   # (the app's words for the levels: the same as step 3's table)
   ja <- c(OK = "OK", ERROR = "ERROR", `no draft` = "下書きなし")
   expect_identical(.ai_status_label(c("ae-1", "efficacy-1"), r, function(x) unname(ja[x])),
@@ -197,7 +204,7 @@ test_that("the drafts checked: tflspec's list (reports, next_steps, assumptions)
   expect_identical(n$drafts, 2L)
   expect_null(n$answers)
   # (the reports': ok 1, no answer 2, error 2)
-  expect_identical(unname(n$status), c(1L, 0L, 2L, 2L))
+  expect_identical(unname(n$status), c(as.integer(s1 == "ok"), as.integer(s1 == "warning"), 2L, 2L))
 })
 
 test_that("what a draft leaves to confirm: listed by .ai_confirm(), the drafts' and the study's", {
@@ -316,6 +323,33 @@ test_that("steps 2 to 4: the list and its drafts, Check, the levels and what is 
   })
 })
 
+test_that("steps 3 and 4 in Japanese: the columns in Japanese, the levels kept as the check's codes", {
+  home <- local_home()
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "ws"), language = "ja"))
+  path <- ai_study()
+  old <- options(tflplanner.ai_drafts = TRUE)
+  on.exit(options(old), add = TRUE)
+  shiny::testServer(server_for("XYZ-1"), {
+    ai_drafts_of(path, "ae-1")
+    for (oid in c("T-14-3-1", "T-14-3-5")) ai_draft_no_page(path, oid)
+    session$setInputs(`ai-reread` = 1)
+    session$setInputs(`ai-status_reread` = 1)
+    # step 3: the headers in Japanese; OK / WARNING / ERROR are the check's
+    # codes (tflspec's, and its fix text's in Japanese too)
+    html <- output$`ai-result_all`$html
+    expect_match(html, "帳票 ID (output_id)", fixed = TRUE)
+    expect_match(html, "最初の問題", fixed = TRUE)
+    expect_match(html, "<td class=\"text-success\">OK</td>", fixed = TRUE)
+    expect_match(html, "下書きなし", fixed = TRUE)
+    expect_match(output$`ai-status_line`$html,
+                 "OK 2, WARNING 0, 下書きなし 3, ERROR 0", fixed = TRUE)
+    # step 4: the report ID's column as step 3's
+    tab <- output$`ai-list_table`
+    expect_match(tab, "帳票 ID (output_id)", fixed = TRUE)
+    expect_match(tab, "最初の問題", fixed = TRUE)
+  })
+})
+
 test_that("step 3: an ERROR row says its first problem and gives the fix text to copy", {
   local_home()
   path <- ai_study()
@@ -335,6 +369,76 @@ test_that("step 3: an ERROR row says its first problem and gives the fix text to
     expect_match(html, "Copy the fix text", fixed = TRUE)
     expect_match(ai$text("ae-1", "repair"), "table_plan", fixed = TRUE)
     expect_match(output$`ai-taken_note`$html, "No report could be taken in", fixed = TRUE)
+  })
+})
+
+test_that("step 3: the table, the status line and step 4 show the same level for each report", {
+  local_home()
+  path <- ai_study()
+  for (r in c("demographics-1", "ae-1")) ai_drafts_of(path, r)
+  # T-14-3-5: its form is wrong (the collect says ERROR).  The study's
+  # options.yml has no STATUS token (a study made empty): the others read,
+  # but the check -- not the collect -- says ERROR
+  d <- file.path(path, "ai", "spec", "outputs")
+  a <- readLines(file.path(d, "T-14-3-5.yml"), encoding = "UTF-8")
+  writeLines(sub("table_plan:", "table_plann:", a), file.path(d, "T-14-3-5.yml"))
+  # (the token is in the study's options.yml and in its copy of the series'
+  # options.yml: a study made empty has neither)
+  opts <- list.files(file.path(path, "spec"), "^options[.]yml$", recursive = TRUE, full.names = TRUE)
+  with_status <- stats::setNames(lapply(opts, readLines), opts)
+  for (opt in opts) writeLines(grep("STATUS", with_status[[opt]], invert = TRUE, value = TRUE), opt)
+  old <- options(tflplanner.ai_drafts = TRUE)
+  on.exit(options(old), add = TRUE)
+  shiny::testServer(server_for("XYZ-1"), {
+    ai <- session$userData$ai
+    # the three screens' levels for each report must agree
+    agree <- function() {
+      r <- ai$collected()$reports
+      lv <- stats::setNames(.ai_check_level(r$status), r$output_id)
+      # the table: each row's level
+      html <- output$`ai-result_all`$html
+      for (i in seq_len(nrow(r))) {
+        expect_match(html, sprintf("<td>%s</td>\\s*<td class=\"[a-z-]*\">%s</td>", r$output_id[i], lv[[i]]),
+                     perl = TRUE)
+      }
+      # every ERROR / WARNING row says its first problem, in the table too
+      bad <- r$status %in% c("error", "warning")
+      expect_true(all(!is.na(r$first[bad]) & nzchar(r$first[bad])))
+      for (f in r$first[bad]) expect_match(html, htmltools::htmlEscape(substr(f, 1L, 30L)), fixed = TRUE)
+      # the status line: the same counts
+      n <- table(factor(lv, c("OK", "WARNING", "no draft", "ERROR")))
+      expect_match(output$`ai-status_line`$html,
+                   sprintf("OK %d, WARNING %d, no draft %d, ERROR %d", n[["OK"]], n[["WARNING"]],
+                           n[["no draft"]], n[["ERROR"]]), fixed = TRUE)
+      # step 4: a report at ERROR cannot be adopted, the others can, and the
+      # list says the same level and first problem
+      dl <- .ai_list_levels(.ai_list(path), r)
+      dl <- dl[match(r$output_id, dl$output_id), ]
+      expect_identical(.ai_adoptable(dl)[!is.na(dl$file)] , r$status[!is.na(dl$file)] %in% c("ok", "warning"))
+      expect_identical(dl$status[r$status %in% "error"], r$status[r$status %in% "error"])
+      expect_identical(dl$problem[bad & r$status %in% "error"], r$first[bad & r$status %in% "error"])
+      ok <- r$output_id[r$status %in% c("ok", "warning")]
+      expect_match(output$`ai-list_ticked`$html, sprintf("%d ticked", length(ok)), fixed = TRUE)
+      lv
+    }
+    session$setInputs(`ai-status_reread` = 1)
+    lv <- agree()
+    # the check's ERROR is the report's level, not only the table's
+    expect_identical(lv[["T-14-1-1"]], "ERROR")
+    expect_identical(lv[["T-14-3-1"]], "ERROR")
+    expect_identical(lv[["T-14-3-5"]], "ERROR")
+    expect_identical(lv[["T-14-2-1"]], "no draft")
+    r <- ai$collected()$reports
+    expect_match(r$first[r$output_id == "T-14-1-1"], "STATUS", fixed = TRUE)
+    expect_match(r$first[r$output_id == "T-14-3-5"], "table_plan", fixed = TRUE)
+    # the token given: T-14-1-1 is no longer ERROR; the request of the broken
+    # draft is an ERROR in the collect, both its reports
+    for (opt in opts) writeLines(with_status[[opt]], opt)
+    session$setInputs(`ai-status_reread` = 2)
+    lv <- agree()
+    expect_false(lv[["T-14-1-1"]] %in% "ERROR")
+    expect_identical(lv[["T-14-3-1"]], "ERROR")
+    expect_identical(lv[["T-14-3-5"]], "ERROR")
   })
 })
 
@@ -414,7 +518,7 @@ test_that("a new study's requests describe the series chosen, copied before they
   expect_false(dir.exists(file.path(d, "spec", "series", "tflspec_v1")))
   ai <- unlist(lapply(list.files(file.path(d, "ai"), "[.]md$", full.names = TRUE, recursive = TRUE),
                       readLines, encoding = "UTF-8", warn = FALSE))
-  expect_true(any(grepl("acme_v1/standard_table_style", ai, fixed = TRUE)))
+  expect_true(any(grepl("acme_v1/style_table", ai, fixed = TRUE)))
 })
 
 test_that("the requests written into a study open: its study.yml and spec kept", {
@@ -1228,8 +1332,8 @@ test_that("the drafts' check: a level and what is to confirm a report, the fix t
   invisible(tfl_copy_templates(path, series = test_series))
   file.copy(sample_tokens_file(), file.path(path, "spec", "options.yml"))
   # (T-1 counts no BIGN: its own header, of the style's card id `header`, has
-  # no N -- standard_table_style's "(N={n})" would be a WARNING, N=NA)
-  writeLines(c("id: T-1", "kind: table", "label: One", "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}",
+  # no N -- style_table's "(N={n})" would be a WARNING, N=NA)
+  writeLines(c("id: T-1", "kind: table", "label: One", "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}",
                "content:", "  - table_plan: {cols: TRT01A}", "  - id: header",
                "    plan_col_header: {header: [{line: '1', cols: .values, span: each, text: '{col}'}]}",
                "ai:", "  confirm:", "    - {where: content, item: plan_cells, why: the decimals}"),
@@ -1429,4 +1533,91 @@ test_that("review depth: the built-in standards give the old defaults, a new stu
   st <- new_study("NEW-AI0")
   y <- yaml::read_yaml(file.path(st$path, "study.yml"))
   expect_identical(y$ai$review, list(figure = 3L, table = 2L, listing = 1L))
+})
+
+# -- step 1 and a study change ----------------------------------------------
+
+test_that("step 1: a study change empties it (the read, an upload), a cleared path field is cleared on the server", {
+  local_home()
+  ai_study()
+  new_study("NEW-AI")
+  old <- options(tflplanner.ai_drafts = TRUE)
+  on.exit(options(old), add = TRUE)
+  sent <- ai_catch_updates()
+  shiny::testServer(server_for("XYZ-1"), {
+    rv <- session$userData$rv
+    ai <- session$userData$ai
+    # the first study's step 1: the workbook and the shells given, read
+    session$setInputs(`ai-study_mode` = "new", `ai-new_id` = "NEW-9", `ai-new_title` = "Nine",
+                      `ai-new_series` = test_series, `ai-toc_path` = ai_toc, `ai-adam_dir` = ai_adam,
+                      `ai-language` = "English", `ai-max_levels` = 15)
+    session$setInputs(`ai-read` = 1)
+    expect_false(is.null(ai$prepared()))
+    session$setInputs(`ai-shell_paths` = ai_toc, `ai-adam_spec` = "A/spec.xlsx")
+    expect_match(output$`ai-shells_check`$html, "Shells read from:", fixed = TRUE)
+    # a path field cleared in the page is empty on the server: nothing read from it
+    session$setInputs(`ai-shell_paths` = "")
+    expect_null(output$`ai-shells_check`)
+    # an upload from A ...
+    up <- data.frame(name = "shells.xlsx", size = 1L, type = "x", datapath = ai_toc)
+    session$setInputs(`ai-shell_files` = up)
+    expect_match(output$`ai-shells_check`$html, "Shells read from: shells.xlsx", fixed = TRUE)
+    # ... the study changed to B: the read is gone and the upload is A's, not read
+    rv$study <- open_study("NEW-AI")
+    session$flushReact()
+    expect_null(ai$prepared())
+    expect_null(output$`ai-shells_check`)
+    # (the fields emptied: B has no step 1 settings of its own)
+    expect_identical(sent$toc_path$value, "")
+    expect_identical(sent$adam_spec$value, "")
+    # another upload is read
+    b <- file.path(tempdir(), "b.xlsx")
+    file.copy(ai_toc, b, overwrite = TRUE)
+    session$setInputs(`ai-shell_files` = data.frame(name = "b.xlsx", size = 1L, type = "x",
+                                                    datapath = b))
+    expect_match(output$`ai-shells_check`$html, "b.xlsx", fixed = TRUE)
+  })
+})
+
+test_that("step 1: after a study change the datasets to send come from the new study only", {
+  local_home()
+  ai_study()
+  new_study("NEW-AI")
+  old <- options(tflplanner.ai_drafts = TRUE)
+  on.exit(options(old), add = TRUE)
+  # A has ADLB (B lacks it), B has ADRS (A lacks it)
+  adam_in <- function(files) {
+    d <- tempfile("adam-")
+    dir.create(d)
+    file.copy(file.path(ai_adam, files), d)
+    d
+  }
+  dir_a <- adam_in(c("adsl.xpt", "adae.xpt", "adlb.xpt"))
+  dir_b <- adam_in(c("adsl.xpt", "adae.xpt", "adrs.xpt"))
+  sent_ds <- new.env()
+  testthat::local_mocked_bindings(
+    updateCheckboxGroupInput = function(session, inputId, label = NULL, choices = NULL,
+                                        selected = NULL, inline = FALSE, choiceNames = NULL,
+                                        choiceValues = NULL) {
+      assign(inputId, list(selected = selected, values = choiceValues), envir = sent_ds)
+    },
+    .package = "shiny")
+  shiny::testServer(server_for("XYZ-1"), {
+    rv <- session$userData$rv
+    ai <- session$userData$ai
+    session$setInputs(`ai-study_mode` = "new", `ai-new_id` = "NEW-9", `ai-new_title` = "Nine",
+                      `ai-new_series` = test_series, `ai-toc_path` = ai_toc, `ai-adam_dir` = dir_a,
+                      `ai-language` = "English", `ai-max_levels` = 15)
+    session$setInputs(`ai-read` = 1)
+    expect_setequal(sent_ds$datasets$selected, c("ADSL", "ADAE", "ADLB"))
+    # a subset ticked in A
+    session$setInputs(`ai-datasets` = c("ADSL", "ADLB"))
+    # ... the study changed to B, read from B's own ADaM folder
+    rv$study <- open_study("NEW-AI")
+    session$flushReact()
+    session$setInputs(`ai-adam_dir` = dir_b)
+    session$setInputs(`ai-read` = 2)
+    expect_setequal(sent_ds$datasets$values, c("ADSL", "ADAE", "ADRS"))
+    expect_setequal(sent_ds$datasets$selected, c("ADSL", "ADAE", "ADRS"))
+  })
 })

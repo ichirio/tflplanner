@@ -20,16 +20,19 @@ its number's, else at the end -- so the study's report list shows it.}
 \item{dry_run}{\code{TRUE} to copy nothing and say what adopting would do:
 \code{status} \code{new} (no study file yet), \code{replace} (the study's file differs
 from the draft: adopting writes over it, with \code{overwrite = TRUE}),
-\code{same}, \verb{no draft} -- for a screen's question before it adopts.}
+\code{same}, \verb{no draft}, \code{refused} -- for a screen's question before it
+adopts.}
 }
 \value{
 A data frame, one row a report: \code{output_id}, \code{status}
 (\code{adopted}, \code{same} -- the study's file is the draft already --, \code{kept}
 -- the study's file differs and was left, pass \code{overwrite = TRUE} --,
 \code{skipped (error)} -- the draft has an error and was not copied; the
-error is in \code{problem} --, \verb{no draft}), \code{file} (the study's file; \code{NA}
-for \code{skipped (error)} and \verb{no draft}), \code{problem} (the draft's first
-error for \code{skipped (error)}, else \code{NA}), \code{toc} (\code{added}: its entry was
+error is in \code{problem} --, \code{refused} -- the draft's R calls a function a
+draft may not; not copied --, \verb{no draft}), \code{file} (the study's file;
+\code{NA} for \code{skipped (error)}, \code{refused} and \verb{no draft}), \code{problem} (the
+draft's first error for \code{skipped (error)}; for \code{refused}, each function
+and the place of its R; else \code{NA}), \code{toc} (\code{added}: its entry was
 added to \code{spec/toc.yml}; with \code{dry_run}, \code{add}).  The adoptions are recorded in
 \code{ai/adopted.csv} (the report, when, the draft's md5).
 }
@@ -58,6 +61,12 @@ other drafts are adopted, and one message names each skipped report with
 its first error.  Drafts with warnings are adopted.  When every draft
 asked for has an error, nothing is copied (and it is not an R error).
 A report with no draft (a request never answered) is \verb{no draft}, quietly.
+
+Before anything is copied, each draft's R is checked for the functions an
+AI-written draft may use (\code{\link[=tfl_ai_check_r]{tfl_ai_check_r()}}, the list
+in \code{ai/AGENTS.md}): a draft that calls another is never copied, its
+status \code{refused} (with \code{dry_run} too), the function and the place of the
+R in \code{problem}, and a message names it.
 }
 \seealso{
 \code{\link[=tfl_ai_migrate]{tfl_ai_migrate()}}, \code{\link[=tfl_ai_collect_answers]{tfl_ai_collect_answers()}}

@@ -106,7 +106,7 @@ copied.
 
 The study changes a template by editing its copy, and a series's values
 in its copy's \verb{values:} (\code{\link[=tfl_series_values_set]{tfl_series_values_set()}}).  A report SPEC
-names a template as \code{template: name: tflspec_v1/tflspec_summary}; a
+names a template as \code{template: name: tflspec_v1/t_summary}; a
 report that names a template the study has not copied stops (in
 tflspec), with the call that copies it.  With \code{as}, a template is copied
 under a new name: a template of this study only (\code{copied.yml} keeps the
@@ -122,22 +122,22 @@ it, \code{"<series>/R/<file>.R"}.
 \examples{
 study <- tempfile("study")
 dir.create(file.path(study, "spec", "outputs"), recursive = TRUE)
-writeLines(c("id: T-1", "kind: table", "template:", "  name: tflspec_v1/tflspec_summary",
+writeLines(c("id: T-1", "kind: table", "template:", "  name: tflspec_v1/t_summary",
              "  analysis: {by: TRT01A, continuous: [AGE]}"),
            file.path(study, "spec", "outputs", "T-1.yml"))
 tfl_copy_templates(study)[, c("series", "template", "status")]
-tfl_copy_templates(study, "tflspec_v1/tflspec_summary", as = "summary_wide")$status
+tfl_copy_templates(study, "tflspec_v1/t_summary", as = "summary_wide")$status
 tfl_template_status(study)[, c("template", "status")]
 
 # a whole series; the files the study has already are kept
 table(tfl_copy_templates(study, series = "tflspec_v1")$status)
 
 # the study edits its copy; the copy now differs from the source
-f <- file.path(study, "spec", "series", "tflspec_v1", "templates", "tflspec_summary.yml")
+f <- file.path(study, "spec", "series", "tflspec_v1", "templates", "t_summary.yml")
 writeLines(c(readLines(f), "# the study's note"), f)
 tfl_template_status(study)$status
-tail(tfl_template_diff(study, "tflspec_v1/tflspec_summary"), 2)
-suppressWarnings(tfl_recopy_templates(study, "tflspec_v1/tflspec_summary"))$status
+tail(tfl_template_diff(study, "tflspec_v1/t_summary"), 2)
+suppressWarnings(tfl_recopy_templates(study, "tflspec_v1/t_summary"))$status
 unlink(study, recursive = TRUE)
 }
 \seealso{
