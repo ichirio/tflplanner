@@ -1,6 +1,19 @@
 # app_server(): study -- moved from R/app.R as it was.  Run in
 # app_server()'s environment (.srv_part()); what it makes is copied back
 # there for the parts after it (.srv_keep()).
+# How long an information or warning toast stays (seconds): a long text read
+# and a path copied. Only a toast the user must act on stays until closed.
+.note_secs <- 10
+
+# The ids of the toasts about the open study: taken away when the study
+# changes, so a toast does not cover the next study's steps
+.study_note_ids <- c("study_note_data_yml", "study_note_deparsed", "study_note_levels",
+                     "study_note_old_format", "study_note_headings", "tpl_args_missing")
+.drop_study_notes <- function() {
+  for (i in .study_note_ids) shiny::removeNotification(i)
+  invisible(NULL)
+}
+
 .srv_study <- function() {
   lang <- tflplanner_language()
   t <- function(x) tr(x, lang)
@@ -194,12 +207,14 @@
   # No study open (unregistered, or none to start with): the app's study
   # and the programs' code context cleared, in this one place (#680)
   close_study <- function() {
+    .drop_study_notes()
     rv$study <- rv$p <- rv$saved <- rv$meta <- rv$saved_meta <- NULL
     .use_study(NULL)
     bump()
   }
   set_study <- function(s) {
     rv$adopting <- FALSE
+    .drop_study_notes()
     s$planner <- .study_spec_keys(s$planner)
     rv$study <- s
     # its programs as its setup has it (a study registered or made here
@@ -215,35 +230,38 @@
       shiny::showNotification(sprintf(t("The data files differ from spec/data.yml: %s. The paths now point at the files that are there; save to write them to data.yml."),
                      paste(sprintf("%s %s -> %s", dl$changed$dataset, basename(dl$changed$from),
                                    basename(dl$changed$to)), collapse = ", ")),
-                              type = "warning", duration = NULL)
+                              type = "warning", duration = .note_secs, id = "study_note_data_yml")
     }
     # a report's argument saved as R code text by the card before 2026-11-10
-    # (rtfreporter#958): said on open, until closed
+    # (rtfreporter#958): said on open
     dp <- tryCatch(.deparsed_args(s$planner$spec$outputs %||% list()),
                    error = function(e) NULL)
     if (!is.null(dp) && nrow(dp)) {
       shiny::showNotification(sprintf(t("These arguments hold R code saved as text (list(structure(...), so their cells print that text: %s. They were written by the template card of a tflplanner before 2026-11-10. Run the AI step for these reports again, or put the values back from the YAML files the AI wrote (spec/outputs/<id>.yml)."),
                                       paste(paste0(dp$output_id, ": ", dp$where), collapse = ", ")),
-                              type = "warning", duration = NULL)
+                              type = "warning", duration = .note_secs, id = "study_note_deparsed")
     }
     # an old study's ADaM levels (#742): codelists or none taken away (not
     # set is none), and said once when its levels were or may have been
     # applied before
     lv <- .adam_levels_drop_old(rv$p)
     if (!identical(lv$p, rv$p)) rv$p <- lv$p
-    if (lv$notice) shiny::showNotification(t(.adam_levels_dropped_msg), type = "warning", duration = NULL)
+    if (lv$notice) shiny::showNotification(t(.adam_levels_dropped_msg), type = "warning",
+                                            duration = .note_secs, id = "study_note_levels")
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
     rv$want <- output_ids(s$planner)[1L]
     bump()
     rv$status_ver <- rv$status_ver + 1L
     rv$ard_ver <- rv$ard_ver + 1L
-    # a study of the old format: said once, until closed
+    # a study of the old format: said once
     if (length(.old_format(s$planner))) {
-      shiny::showNotification(t(.old_format_msg), type = "warning", duration = NULL)
+      shiny::showNotification(t(.old_format_msg), type = "warning",
+                              duration = .note_secs, id = "study_note_old_format")
     }
     # the variables' headings moved from the code lists: said once
     if (!is.null(attr(s$planner, "moved_headings"))) {
-      shiny::showNotification(sprintf(t(.moved_headings_msg), .step_no("content")), type = "message", duration = NULL)
+      shiny::showNotification(sprintf(t(.moved_headings_msg), .step_no("content")), type = "message",
+                              duration = .note_secs, id = "study_note_headings")
     }
     # the definition files changed outside tflplanner (#274): taken in, or
     # not readable (the study open as last saved, no save until resolved)
