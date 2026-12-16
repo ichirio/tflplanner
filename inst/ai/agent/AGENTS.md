@@ -38,6 +38,11 @@ Only these:
 - this file, once;
 - `ai/decisions.md` first: the decisions the person made; they override
   your own choices (see *Decisions* below);
+- `ai/knowledge/index.md`, the STAT know-how, then the entries it lists
+  for the kind of the request's reports (table, listing, figure) and the
+  `any` ones, before you draft a SPEC: read each once; the documents and
+  `ai/decisions.md` come first, and an entry's *STAT に聞くべき所* is
+  what its convention does not settle (step 3);
 - `ai/requests/index.md`: the requests in the order you do them;
 - the request you are working on, `ai/requests/<request>.md`, and the
   files it names: `ai/instructions-table.md` or
@@ -422,7 +427,8 @@ When no request is left, do not show the menu: finish (*Before you stop*).
 Each request is processed on its own: the common files plus ONE request.
 - Read the common files once: this file, the instructions, `ai/templates.md`,
   `ai/adam_summary.md`, `study_facts.md`{{ref_common}} and
-  `ai/decisions.md`. Then, for each request, read only that request and the
+  `ai/decisions.md`, and `ai/knowledge/index.md` with its entries for the
+  requests' kinds. Then, for each request, read only that request and the
   files it names.
 - Do not reopen an earlier request, its shell, or its drafts. Only when
   `ai/decisions.md` points to one, read that one draft.
