@@ -265,6 +265,89 @@ test_that("f_km: with its required arguments only, its programs are written and 
   expect_false("F02" %in% .review_planner(p)$rule)
 })
 
+# The least a report of each bundled template says, by the argument's name.
+# (A template with a required argument of another name fails the test below
+# until it is given one here.)
+series_least <- list(
+  population = "SAF", from = "ADLB", param = "ALT", by = "TRT01A", value = "AVAL", across = "AVISIT",
+  columns = list(list(vars = "USUBJID", label = "Subject", width = 1)),
+  events = list(list(id = "SAE", label = "Serious", where = tflspec::tfl_r('AESER == "Y"'))))
+series_more <- list(
+  t_event = list(from = "ADAE", population = "SAF"),
+  t_dm_baseline = list(continuous = "AGE"),
+  t_summary = list(continuous = "AGE"),
+  f_km = list(param = "OS"), f_km_fn = list(param = "OS"),
+  # (a subgroup of its own: a row of the sheet conditions)
+  f_forest_hr = list(param = "OS", ref = "Control", comparison = "Drug X", subgroup_vars = "SEX",
+                     conditions = list(list(subgroup = "SEX", subgroup_lvl = "F", where = tflspec::tfl_r('SEX == "F"')))))
+
+test_that("a study opened again and saved with nothing changed keeps every bundled template's report and ARD", {
+  series_skip()
+  tpl <- sub("[.]yml$", "", list.files(system.file("series/tflspec_v1/templates", package = "tflspec"),
+                                       "^[flt]_.*[.]yml$"))
+  expect_gt(length(tpl), 10)
+  s <- series_study(home <- local_home(), "SER-AGAIN", tpl)
+  p <- s$planner
+  kind <- c(f = "figure", l = "listing", t = "table")
+  for (t in tpl) {
+    d <- tflspec::tfl_arg_defs(template = paste0("tflspec_v1/", t))
+    need <- d$name[d$required %in% TRUE]
+    expect_identical(setdiff(need, names(series_least)), character(), info = t)
+    p <- .spec_add_output(p, tflspec::tfl_output(toupper(gsub("_", "-", t)), kind[[substr(t, 1, 1)]], template =
+      .tpl_write_args(list(name = paste0("tflspec_v1/", t)), utils::modifyList(series_least[need], series_more[[t]] %||% list()))))
+  }
+  # (a report of its own, one condition: lost, its numbers were everybody's)
+  f <- file.path(home, "T-WOMEN.yml")
+  writeLines(c("spec_version: 3", "id: T-WOMEN", "kind: table", "label: Women",
+               "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}",
+               "data:", "  - {id: adsl_sub, from: ADSL, population: SAF}",
+               "analysis:", "  - id: WOMEN", "    label: Women", "    method: cards::ard_tabulate", "    data: adsl_sub",
+               "    variables: [TRT01A]", "    params: [where]", "    conditions:", "      - {where: !r 'SEX == \"F\"'}"), f)
+  s$planner <- .spec_add_output(p, tflspec::tfl_read_output(f))
+  s <- suppressMessages(save_study(s, home = home))
+  # the reports and their ARD programs (a program's checksum line aside)
+  files <- function() {
+    x <- list.files(file.path(s$path, c("spec/outputs", "programs/ard")), full.names = TRUE)
+    lapply(stats::setNames(x, basename(x)), function(f)
+      grep("Checksum", readLines(f, encoding = "UTF-8", warn = FALSE), value = TRUE, invert = TRUE))
+  }
+  again <- function() {
+    s <- suppressMessages(open_study("SER-AGAIN", home = home))
+    expect_identical(s$spec$status, "same")
+    suppressMessages(save_study(s, home = home, base = s))
+  }
+  women <- function(s) {
+    r <- run_ard(s, "T-WOMEN")
+    expect_null(r$error)
+    as.integer(unlist(r$ard$stat[r$ard$stat_name == "n"]))
+  }
+  was <- files()
+  ard <- s$planner$ard
+  sl <- tflspec::adsl[tflspec::adsl$SAFFL == "Y" & tflspec::adsl$SEX == "F", ]
+  want <- as.integer(table(sl$TRT01A))
+  expect_setequal(women(s), want)
+  # (a new session has no record of the state: .state_seen)
+  f <- .state_file("SER-AGAIN", home)
+  rm(list = f, envir = .state_seen)
+  s <- again()
+  expect_identical(files(), was)
+  expect_identical(s$planner$ard$conditions, ard$conditions)
+  expect_identical(s$planner$ard$ards, ard$ards)
+  # a study an earlier version saved without them (a state of form 2, its
+  # program with no condition): put right when it is opened, the program by
+  # the next save
+  st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  st$format <- 2L
+  for (k in .ard_open_sheets) st$planner$ard[[k]] <- st$planner$ard[[k]][c("output_id", "analysis_id", "row")]
+  writeLines(enc2utf8(.json(st)), f, useBytes = TRUE)
+  g <- file.path(s$path, "programs/ard/T-WOMEN.R")
+  writeLines(gsub('quote(SEX == "F")', "quote(TRUE)", readLines(g), fixed = TRUE), g)
+  rm(list = f, envir = .state_seen)
+  s <- again()
+  expect_identical(files(), was)
+  expect_setequal(women(s), want)
+})
+
 test_that("f_km_fn: a template report to its ARD (BIGN), the unit days", {
   series_skip()
   skip_if_not_installed("survival")
