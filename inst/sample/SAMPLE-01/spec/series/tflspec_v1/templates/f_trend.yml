@@ -252,7 +252,10 @@ derive:
   tr_n_group: {value: "factor({by}, levels = rev(unique({by})))"}
   tr_dodge: {value: "position_dodge(width = {dodge})"}
   x_title: {last: ["{x}", "{x_label}"]}
-  y_label_mean: {if: "{estimate}", is: mean, then: Mean (95% CI)}
+  # (the default statistics' title; with another limit, the estimate's name)
+  y_label_lcl: {if: "{lower}", is: mean_lcl, then: Mean (95% CI)}
+  y_label_ucl: {if: "{upper}", is: mean_ucl, then: "{y_label_lcl}"}
+  y_label_mean: {if: "{estimate}", is: mean, then: "{y_label_ucl}"}
   y_title: {last: ["{estimate}", "{y_label_mean}", "{y_label}"]}
   colour_item: {if: "{colours}", then: {values: "{colours}"}}
   palette_item: {if: "{colours}", else: {palette: treatment}}
