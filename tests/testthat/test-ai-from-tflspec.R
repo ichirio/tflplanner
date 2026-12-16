@@ -190,7 +190,8 @@ test_that("an AI draft with pk_conc builds in tfl_ai_run(): the parts' objects, 
     "assumptions: []", "```"), collapse = "\n"), "table")
   res <- suppressMessages(tfl_ai_run(d, requests = "labs-1"))
   rp <- res$reports[res$reports$output_id == "T-14-3-5", ]
-  expect_identical(rp$status, "ok", info = rp$first)
+  # (built: tfl_check_spec()'s warnings reach the status since 6-4-3-3, and do not stop the build)
+  expect_true(rp$status %in% c("ok", "warning"), info = rp$first)
   expect_true(file.exists(file.path(d, rp$rtf)))
   rtf <- paste(readLines(file.path(d, rp$rtf), warn = FALSE), collapse = "\n")
   expect_match(rtf, "Summary Statistics", fixed = TRUE)

@@ -27,7 +27,13 @@ or \code{NA}), invisibly.
 \description{
 The person's check from the command line (\code{run.R} of \code{\link[=tfl_ai_prepare]{tfl_ai_prepare()}}
 calls it): \code{\link[=tfl_ai_collect_answers]{tfl_ai_collect_answers()}} (read the agent's drafts, check
-them, write the report files, a repair prompt for a draft with errors), then each report written (\code{ok}, \code{warning}) built -- its ARD
+them, write the report files, a repair prompt for a draft with errors),
+then the SPEC checks with the study's data (\code{\link[tflspec:tfl_check_spec]{tflspec::tfl_check_spec()}})
+of the reports to build -- an error keeps a report from being built,
+warnings only do not; both go into its status and into the request's
+repair (\verb{ai/repairs/<request>-check.md}, which asks for a fix only where
+a document shows the cause, else a question for the statistician) --
+then each report written (\code{ok}, \code{warning}) built -- its ARD
 (\code{\link[tflspec:tfl_build_ard]{tfl_build_ard()}}) and its RTF (rtfreporter) into the study's
 \code{output_path} -- one report's failure not stopping the others.  It writes
 \code{ai/status.md} (each report's status, its RTF or why none, each

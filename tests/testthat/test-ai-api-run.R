@@ -493,3 +493,26 @@ test_that("6-6-1-10: questions-end.md is merged, its lines kept", {
   expect_identical(readLines(file.path(d, "ai", "questions-end.md")),
                    c("# Questions", "- Q1 [ae-1] T-14-3-1: TRTEMFL?", "- Q1 [demographics-1] T-14-1-1: TRT01A?"))
 })
+
+test_that("6-4-3-3, 6-4-3-4: a data check's warning reaches the verdict and the repair; a reply that leaves it with a question ends the loop", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  local_api_run_home()
+  # (fictional data: one subject's ADSL record twice)
+  sl <- haven::read_xpt(file.path(d, "adam", "adsl.xpt"))
+  haven::write_xpt(rbind(sl, sl[which(sl$SAFFL %in% "Y")[1L], ]), file.path(d, "adam", "adsl.xpt"))
+  ask <- api_reply(paste0("<questions>\nQ1 [demographics-1] T-14-1-1: ADSL has a subject twice; ",
+                          "is that the data's error? -- default taken: the draft as it is\n",
+                          "</questions>\n<summary>left as it is</summary>"))
+  seen <- local_api_mock(list(`demographics-1` = list(
+    api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]])), ask, ask)))
+  res <- suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))
+  expect_identical(res$status, "warning")
+  expect_identical(res$rounds, 2L)
+  expect_length(seen$bodies, 2L)
+  sent <- seen$bodies[[2L]]$messages[[3L]]$content[[1L]]$text
+  expect_match(sent, "=== FILE: repairs/demographics-1-check.md ===", fixed = TRUE)
+  expect_match(sent, "n counts records, not subjects", fixed = TRUE)
+  expect_match(sent, "write a question for the statistician", fixed = TRUE)
+})
