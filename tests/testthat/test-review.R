@@ -106,6 +106,18 @@ test_that("a dataset with no file: once for the study and under each report read
   expect_identical(unique(r$level[r$rule == "D01"]), "error")
 })
 
+test_that("a dataset whose file is there with another extension: no D01 (1-10-4)", {
+  skip_on_cran()
+  s <- .rv_sample()
+  ad <- file.path(s$path, "data", "adam")
+  file.rename(file.path(ad, "adae.rds"), file.path(ad, "adae.xpt"))
+  d <- s$planner$ard$datasets
+  d$path[d$dataset == "ADAE"] <- "data/adam/adae.sas7bdat"
+  s$planner$ard$datasets <- d
+  r <- study_review(s, data = "none", lang = "en")
+  expect_false(any(r$rule == "D01"))
+})
+
 test_that("the data rules on the sample: a misspelt column, a value the code list lacks", {
   skip_on_cran()
   s <- .rv_sample()
