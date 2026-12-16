@@ -508,8 +508,15 @@ studies_root <- function(home = tflplanner_home()) {
   lapply(as.list(x), as.character)
 }
 
+# The form of the state file.  3: the ARD sheets conditions and ards have
+# their open columns (a state of form 2 may have lost them when it was read
+# back and saved)
+.state_format <- 3L
+
+.state_is_old <- function(st) !is.null(st$files) && (st$format %||% 1L) < .state_format
+
 .state_of <- function(study) {
-  list(format = 2L,
+  list(format = .state_format,
        tflplanner = as.character(utils::packageVersion("tflplanner")),
        saved = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
        path = study$path,
@@ -535,7 +542,10 @@ studies_root <- function(home = tflplanner_home()) {
                    null = "null")
 }
 
-.df_from <- function(cols, template) {
+# (`open`: a sheet of open columns, .ard_open_sheets -- the columns the
+# state has beside the template's are kept, after them)
+.df_from <- function(cols, template, open = FALSE) {
+  if (open) for (cn in setdiff(names(cols), names(template))) template[[cn]] <- rep(NA_character_, nrow(template))
   n <- if (length(cols)) max(0L, lengths(cols)) else 0L
   out <- lapply(names(template), function(cn) {
     v <- cols[[cn]]
@@ -573,7 +583,7 @@ studies_root <- function(home = tflplanner_home()) {
   p$fig_designs <- .fig_designs_from_state(ps$fig_designs)
   if (!is.null(ps$ard)) {
     for (s in names(p$ard)) {
-      p$ard[[s]] <- .normalize_ard_sheet(.df_from(ps$ard[[s]], p$ard[[s]]), s)
+      p$ard[[s]] <- .normalize_ard_sheet(.df_from(ps$ard[[s]], p$ard[[s]], open = s %in% .ard_open_sheets), s)
     }
   }
   p <- .migrate_step_code(p, old)

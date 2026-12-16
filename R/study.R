@@ -285,6 +285,9 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
                          description = NA, short_title = NA, planner = NULL,
                          root = studies_root(home),
                          home = tflplanner_home()) {
+  # (a tflspec of another SPEC form than tflplanner's would write a study
+  # neither reads as the other does, 8-7-1-2)
+  .check_pair()
   study_id <- .check_study_id(study_id)
   # (the series first: a study is made with its copy of one, canon 11-24;
   # a planner's study with a copy of its own gives that copy)
@@ -465,8 +468,8 @@ open_study <- function(study, home = tflplanner_home()) {
   if (moved) st$path <- normalizePath(study, "/")
   # the definition files, compared with what was last written or read: a
   # file changed outside tflplanner is read and taken in (#274); a state of
-  # an earlier version (no record) reads them all once
-  s <- .adopt_spec(st, home, full = is.null(st$files))
+  # an earlier version (no record, or an earlier form) reads them all once
+  s <- .adopt_spec(st, home, full = is.null(st$files) || .state_is_old(st))
   if (moved && !identical(s$spec$status, "invalid")) .write_state(s, home)
   .spec_note(s)
   # a report's argument saved as R code text by an old card (rtfreporter#958)

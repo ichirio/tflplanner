@@ -33,11 +33,13 @@ results data (ARD) and reports, writes their R programs and runs them.
 
 ## Installation
 
-Once, at the R console (rtfreporter and tflspec come with it):
+Once, at the R console -- the three together, so that none is kept at an
+older commit of the same version number:
 
 ```r
 install.packages("remotes")
-remotes::install_github("ichirio/tflplanner")
+remotes::install_github(c("ichirio/rtfreporter", "ichirio/tflspec", "ichirio/tflplanner"),
+                        upgrade = "never")
 ```
 
 Without access to GitHub, install the three package files you were given,

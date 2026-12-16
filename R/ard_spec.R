@@ -287,6 +287,26 @@ ard_rows <- function(x, sheet, output_id = "") {
   d[!is.na(d$output_id) & d$output_id == output_id, , drop = FALSE]
 }
 
+# Whether a report's analyses make an ARD: a figure's `type: value` and
+# `type: model` items are objects of the figure itself (tflspec 1-11-23 to
+# 1-11-25); a table's always do (its ARD is what it prints)
+.makes_ard <- function(x, output_id) {
+  a <- ard_rows(x, "analyses", output_id)
+  if (!NROW(a)) return(FALSE)
+  type <- a$type %||% rep(NA_character_, nrow(a))
+  any(is.na(type) | type == "ard") || !identical(report_info(x, output_id)$type, "figure")
+}
+
+# The reports with an ARD program of their own, in the analyses' order
+.ard_report_ids <- function(x) {
+  a <- x$ard$analyses
+  ids <- as.character(unique(stats::na.omit(a$output_id)))
+  # (only a report with no item that makes one is asked about)
+  type <- a$type %||% rep(NA_character_, NROW(a))
+  sure <- unique(a$output_id[is.na(type) | type == "ard"])
+  ids[vapply(ids, function(id) id %in% sure || .makes_ard(x, id), NA)]
+}
+
 #' @rdname ard_rows
 #' @export
 set_ard_rows <- function(x, sheet, output_id = "", rows) {
@@ -340,7 +360,7 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
     NULL
   })
   if (!is.null(spec) && nrow(a$analyses)) {
-    progs <- .save_ard_programs(spec, root, .study_codelists(p))
+    progs <- .save_ard_programs(spec, root, .study_codelists(p), ids = .ard_report_ids(p))
     out <- rbind(out, progs)
     attr(out, "no_ard") <- attr(progs, "no_ard")
   }
@@ -657,7 +677,7 @@ study_ard_rows <- function(study, output_id) {
 ard_status <- function(study, from = c("working", "run")) {
   from <- match.arg(from)
   a <- study$planner$ard
-  ids <- unique(stats::na.omit(a$analyses$output_id))
+  ids <- .ard_report_ids(study$planner)
   spec <- structure(a, class = "tfl_ard_spec")
   cl <- .study_codelists(study$planner)
   if (identical(from, "working")) {

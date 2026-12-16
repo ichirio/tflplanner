@@ -1,0 +1,7 @@
+"en","ja"
+"tflplanner is made for the SPEC form %s; the installed tflspec reads the form %s. The older package is %s.","tflplanner は SPEC の版 %s 用で、入っている tflspec は版 %s を読みます。古いのは %s です。"
+"tflplanner and tflspec do not belong together.","tflplanner と tflspec の組が合っていません。"
+"Restart R, then install the two together:","R を再起動してから、2 つを一緒に入れ直してください："
+"The error:","元のエラー："
+"commit %s","コミット %s"
+"installed from a file","ファイルから入れたもの"
