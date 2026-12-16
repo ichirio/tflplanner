@@ -493,3 +493,67 @@ test_that("6-6-1-10: questions-end.md is merged, its lines kept", {
   expect_identical(readLines(file.path(d, "ai", "questions-end.md")),
                    c("# Questions", "- Q1 [ae-1] T-14-3-1: TRTEMFL?", "- Q1 [demographics-1] T-14-1-1: TRT01A?"))
 })
+
+# The study given documents as tfl_ai_prepare(docs = ) keeps them: placed in
+# ai/docs/ as text, listed in ai/agent_inputs.yml
+api_study_docs <- function(d, files) {
+  p <- .ai_docs_place(d, files)
+  .ai_agent_inputs_write(d, templates = TRUE, adam = "adam", book = NULL, reads = character(),
+                         docs = p$refs, docs_from = p$from, max_reads = 3L)
+}
+
+test_that("6-6-1-15, 6-6-1-15-1: the study's documents go with every request, named with their tokens before sending", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  skip_if_not_installed("xml2")
+  d <- api_study()
+  local_api_run_home()
+  src <- withr::local_tempdir()
+  writeLines(c("<html><body><h1>5.2 Analysis sets</h1>",
+               "<p>Efficacy is analysed in the FAS.</p></body></html>"), file.path(src, "sap.html"))
+  writeLines("Visit windows: Week 4 is Day 15 to 42.", file.path(src, "guide.md"))
+  api_study_docs(d, file.path(src, c("sap.html", "guide.md")))
+  seen <- local_api_mock(list())
+  msgs <- capture_messages(res <- tfl_ai_api_run(d, connection = "claude", dry_run = TRUE))
+  expect_length(seen$calls, 0L)
+  expect_gt(nrow(res), 1L)
+  body <- lapply(file.path(attr(res, "log_dir"), paste0(res$request, "-round1-request.json")),
+                 jsonlite::fromJSON, simplifyVector = FALSE)
+  s1 <- unique(vapply(body, function(b) b$system[[1L]]$text, ""))
+  # the same cached block for every request, the text of each document in it
+  expect_length(s1, 1L)
+  expect_false(is.null(body[[1L]]$system[[1L]]$cache_control))
+  expect_match(s1, "=== FILE: docs/sap.md ===", fixed = TRUE)
+  expect_match(s1, "Efficacy is analysed in the FAS.", fixed = TRUE)
+  expect_match(s1, "=== FILE: docs/guide.md ===\nVisit windows: Week 4 is Day 15 to 42.", fixed = TRUE)
+  expect_no_match(s1, "No document", fixed = TRUE)
+  expect_match(body[[1L]]$system[[2L]]$text, "=== FILE: instructions-", fixed = TRUE)
+  say <- msgs[startsWith(msgs, "Documents sent with every request: ")]
+  expect_length(say, 1L)
+  expect_match(say, "docs/sap\\.md \\(about [0-9,]+ tokens\\), docs/guide\\.md \\(about [0-9,]+ tokens\\)")
+  expect_no_match(say, "$", fixed = TRUE)
+  expect_false(any(grepl("documents are large", msgs, fixed = TRUE)))
+  # large documents: a warning, still sent
+  local_mocked_bindings(.ai_api_docs_large = 10L)
+  msgs <- capture_messages(tfl_ai_api_run(d, requests = "ae-1", connection = "claude", dry_run = TRUE))
+  expect_true(any(grepl("Warning: the documents are large (about ", msgs, fixed = TRUE)))
+})
+
+test_that("6-6-1-15: no document, or one that cannot be sent, is said to the model and to the person", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  local_api_run_home()
+  msgs <- capture_messages(.ai_api_docs_say(.ai_api_docs(d)))
+  expect_match(msgs, "Documents sent with every request: none", fixed = TRUE)
+  expect_match(.ai_api_system(d, "table")[[1L]]$text, "No document (a SAP, a data guide) was given", fixed = TRUE)
+  # one taken away after the study was prepared
+  src <- withr::local_tempdir()
+  writeLines("The FAS.", file.path(src, "sap.md"))
+  api_study_docs(d, file.path(src, "sap.md"))
+  unlink(file.path(d, "ai", "docs", "sap.md"))
+  msgs <- capture_messages(.ai_api_docs_say(.ai_api_docs(d)))
+  expect_true(any(grepl("Warning: not sent, the file is not there or is no text: ai/docs/sap.md", msgs, fixed = TRUE)))
+  expect_match(.ai_api_system(d, "table")[[1L]]$text,
+               "Not in this conversation, though AGENTS.md may name them: docs/sap.md", fixed = TRUE)
+})
