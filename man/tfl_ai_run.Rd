@@ -31,8 +31,9 @@ them, write the report files, a repair prompt for a draft with errors),
 then the SPEC checks with the study's data (\code{\link[tflspec:tfl_check_spec]{tflspec::tfl_check_spec()}})
 of the reports to build -- an error keeps a report from being built,
 warnings only do not; both go into its status, and its errors and the
-warnings of the checks with the data (a header N against the counts, an
-n of subjects counting a subject twice) into the request's repair
+warnings of the checks with the data (a \code{!=} dropping the rows where the
+variable is NA, a header N against the counts, an n of subjects counting
+a subject twice) into the request's repair
 (\verb{ai/repairs/<request>-check.md}, which asks for a fix only where a
 document shows the cause, else a question for the statistician) --
 then each report written (\code{ok}, \code{warning}) built -- its ARD

@@ -242,8 +242,9 @@
 #' then the SPEC checks with the study's data ([tflspec::tfl_check_spec()])
 #' of the reports to build -- an error keeps a report from being built,
 #' warnings only do not; both go into its status, and its errors and the
-#' warnings of the checks with the data (a header N against the counts, an
-#' n of subjects counting a subject twice) into the request's repair
+#' warnings of the checks with the data (a `!=` dropping the rows where the
+#' variable is NA, a header N against the counts, an n of subjects counting
+#' a subject twice) into the request's repair
 #' (`ai/repairs/<request>-check.md`, which asks for a fix only where a
 #' document shows the cause, else a question for the statistician) --
 #' then each report written (`ok`, `warning`) built -- its ARD
@@ -571,10 +572,13 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
 # asks for a fix only when a document shows it, else a question.  `r` the
 # rows of the reports checked, `problems` .ai_check_drafts()'s.
 # A warning of the data checks whose warnings go into the repair (6-4-3-4:
-# tflspec 5-11-8, the header N against the counts; 5-11-8-1, an n of
-# subjects that counts a subject twice), by its message
+# tflspec 5-11-7, a `!=` that drops the rows where the variable is NA;
+# 5-11-8, the header N against the counts; 5-11-8-1, an n of subjects that
+# counts a subject twice), by its message
 .ai_repair_check <- function(message) {
-  grepl("^(the header N [(]|n counts records, not subjects)", ifelse(is.na(message), "", message))
+  grepl(paste0("^(the header N [(]|n counts records, not subjects)|",
+               " drops [0-9]+ rows? of \\S+ where \\S+ is NA [(]a filter keeps only TRUE[)]"),
+        ifelse(is.na(message), "", message))
 }
 
 .ai_check_repair_file <- function(dir, request) {
