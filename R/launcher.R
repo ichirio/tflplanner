@@ -919,6 +919,8 @@ remove_shortcut <- function(launcher = TRUE, ask = interactive(), xy = NULL) {
 #' @export
 launch_app <- function(port = NULL) {
   port <- if (is.null(port)) .app_port() else .check_port(port)
+  # (here, in this session: the app's own process has no console to say it)
+  .check_pair()
   if (!.is_set_up()) setup_tflplanner(language = .console_language())
   dir <- .write_launcher()
   rscript <- file.path(R.home("bin"),

@@ -245,26 +245,34 @@
 # (`build`: each draft the checks pass is also built -- its data, ARD and
 # table / figure / listing -- and a build that stops is an ERROR like the
 # others; a tflspec without tfl_check_spec(build =) checks only)
-.ai_check_drafts <- function(path, build = FALSE) {
-  area <- file.path("ai", "spec", "outputs")
-  old <- options(tflspec.outputs_dir = area)
-  on.exit(options(old), add = TRUE)
+# (`output_id`: only these drafts, tfl_ai_run()'s reports to build; NULL
+# every draft.  `area`: the drafts' folder; NULL the study's report folder,
+# as tfl_ai_run() reads a study with no drafts' folder)
+.ai_check_drafts <- function(path, build = FALSE, output_id = NULL,
+                             area = file.path("ai", "spec", "outputs")) {
+  if (!is.null(area)) {
+    old <- options(tflspec.outputs_dir = area)
+    on.exit(options(old), add = TRUE)
+  } else area <- tflspec::.study_path("outputs")
   # the drafts' R first (tfl_ai_check_r(), 6-4-3-1, 6-4-1-4-1): a draft it
   # refuses is not built -- its R is never run -- and its error is its
   # first problem
   refused <- .ai_r_allow_rows(if (dir.exists(file.path(path, area))) file.path(path, area), path)
   refused <- refused[, intersect(c("output_id", "part", "item", "level", "message"), names(refused)),
                      drop = FALSE]
+  if (!is.null(output_id)) refused <- refused[refused$output_id %in% output_id, , drop = FALSE]
   can_build <- isTRUE(build) && "build" %in% names(formals(tflspec::tfl_check_spec))
-  check <- function(...) {
-    tryCatch(suppressMessages(suppressWarnings(tflspec::tfl_check_spec(path, ...))), error = function(e) NULL)
+  check <- function(..., ids = output_id) {
+    tryCatch(suppressMessages(suppressWarnings(tflspec::tfl_check_spec(path, output_id = ids, ...))),
+             error = function(e) NULL)
   }
   probs <- if (!can_build) check() else if (!nrow(refused)) check(build = TRUE) else {
     # (each draft checked; only those the allowlist passes built)
     p0 <- check()
     ids <- tryCatch(names(tflspec::tfl_read_outputs(path, skip_bad = TRUE)), error = function(e) character())
+    if (!is.null(output_id)) ids <- intersect(ids, output_id)
     clean <- setdiff(ids, refused$output_id)
-    pb <- if (length(clean) && !is.null(p0)) check(output_id = clean, build = TRUE)
+    pb <- if (length(clean) && !is.null(p0)) check(ids = clean, build = TRUE)
     if (!is.null(pb)) p0 <- rbind(p0, pb[pb$part == "build", names(p0), drop = FALSE])
     p0
   }

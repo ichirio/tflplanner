@@ -24,13 +24,19 @@ api_study <- function(env = parent.frame()) {
     y <- yaml::read_yaml(file.path(d, "study.yml"))
     y$ai$review <- "none"
     write_study_yml(d, y)
+    # (the good drafts pass tflspec::tfl_check_spec() too, which tfl_ai_run()
+    # runs before the build, 6-4-3-3: no TOC analysis set the drafts' data do
+    # not name, no header N the drafts' template does not count)
+    toc <- file.path(d, "spec", "toc.yml")
+    writeLines(grep("^    population: ", readLines(toc, encoding = "UTF-8"), value = TRUE, invert = TRUE), toc)
     # the good drafts, as text, from the stored answers
     scratch <- file.path(tempfile("ai-api-drafts"), "study")
     dir.create(scratch, recursive = TRUE)
     file.copy(list.files(d, full.names = TRUE, all.files = TRUE, no.. = TRUE), scratch, recursive = TRUE)
     ai_drafts_from_fixtures(scratch, only = c("demographics-1", "ae-1"))
-    rd <- function(id) paste(readLines(file.path(scratch, "ai", "spec", "outputs", paste0(id, ".yml")),
-                                       encoding = "UTF-8"), collapse = "\n")
+    rd <- function(id) gsub("(N={n})", "(all)", paste(readLines(
+      file.path(scratch, "ai", "spec", "outputs", paste0(id, ".yml")), encoding = "UTF-8"), collapse = "\n"),
+      fixed = TRUE)
     api_study_cache$good <- list(`T-14-1-1` = rd("T-14-1-1"), `T-14-3-1` = rd("T-14-3-1"))
     api_study_cache$root <- root
   }
