@@ -57,16 +57,38 @@ before writing it anywhere:
 
 - **A package bug** goes to the code: an issue and a fix with its test.
 - **A general point** -- what any statistical programmer would decide for
-  that kind of report -- goes to the STAT know-how, `inst/ai/knowledge/`:
-  one short entry a topic (situation, decision, what to ask the
-  statistician, an example), its line in `index.md`, fictional examples
-  only (DMY-001, SAMPLE-01), no company information.
+  that kind of report, such as how to read a SAP or what ADaM implies --
+  is a candidate for the STAT know-how, `inst/ai/knowledge/` (see below).
 - **A company's practice** goes to that company's reference pack
   (`tfl_ai_reference_build()`), not to this package.
 - **A point of one study only** is not kept.
 
-A new know-how entry, or a change to what one decides, needs the
-maintainer's OK in its pull request.
+### STAT know-how entries
+
+A know-how entry starts as a candidate, one Markdown file a topic, kept
+apart from the package: a candidate is never given to the AI.  It has
+these parts:
+
+- **Status**: candidate, adopted or dropped.
+- **Kind**: SAP interpretation, ADaM knowledge, or report practice.
+- **Reports**: table, listing or figure, and the area if known (DM, AE,
+  efficacy).
+- **Situation**: the documents or instructions that call for it.
+- **Decision**: how a statistical programmer would read them and build
+  the report.
+- **What to ask the statistician**: what it cannot settle ("none" if
+  nothing).
+- **Example**: a short, general example with fictional values only.
+- **Basis**: the kind of document (SAP, shell, ADaM specification) and
+  how it was worded, in general terms; never a copy of the original.
+- **Tried**: a table of date, model, kind of study, and the result
+  without and with the entry.
+
+A candidate is adopted into `inst/ai/knowledge/`, with its line in
+`index.md`, only after it has helped on several studies, and with the
+maintainer's OK in its pull request.  Until an entry is adopted, the
+pack is the index alone.  No company information, and fictional data
+only (DMY-001, SAMPLE-01).
 
 tflplanner builds on [rtfreporter](https://github.com/ichirio/rtfreporter);
 a change the table layout needs belongs there.

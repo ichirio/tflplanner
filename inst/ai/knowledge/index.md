@@ -1,6 +1,8 @@
 # STAT know-how: the index
 
-These entries are provisional: they will be reviewed after they are tried on several studies.
+The pack has no entries yet: the table below is empty, and you draft as usual
+from the documents.  An entry is added only after it has helped on several
+studies, as the package's `CONTRIBUTING.md` says.
 
 General know-how of a statistical programmer, for drafting a report's
 SPEC.  Read this index, then every entry of your report's kind and every
@@ -14,6 +16,3 @@ and its file, in this folder.
 
 | Kind | Topic | File |
 |---|---|---|
-| any | The analysis set and the column headers' N (BIGN) from ADSL | `population-bign.md` |
-| table | A shift table's percentages: the denominator | `shift-denominator.md` |
-| table | A summary by visit: analysis windows and unscheduled visits | `by-visit-windows.md` |

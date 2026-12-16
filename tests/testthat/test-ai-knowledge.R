@@ -8,7 +8,7 @@ test_that("6-8-1, 6-8-1-2: the index lists every entry; each has the four sectio
   idx <- readLines(file.path(know_dir(), "index.md"), warn = FALSE, encoding = "UTF-8")
   rows <- grep("^\\| (table|listing|figure|any) \\|", idx, value = TRUE)
   files <- sub("^.*`([^`]+[.]md)` \\|$", "\\1", rows)
-  expect_gt(length(files), 0L)
+  # (the pack may have no entries yet: an empty table, no entry files)
   expect_setequal(files, setdiff(list.files(know_dir(), "[.]md$"), "index.md"))
   for (f in files) {
     x <- readLines(file.path(know_dir(), f), warn = FALSE, encoding = "UTF-8")
