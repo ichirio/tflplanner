@@ -217,7 +217,10 @@
   risktable = "Number-at-risk table",
   risktable_stats = "Risk table rows",
   risktable_labels = "Risk table row headings",
-  # (tflspec_trend: the ARD's statistics drawn, the x axis, the N table)
+  summary_stats = "Summary table statistics",
+  summary_position = "Summary table corner",
+  summary_labels = "Summary table headings",
+  # (f_trend: the ARD's statistics drawn, the x axis, the N table)
   estimate = "Statistic drawn as the point",
   lower = "Statistic of the lower limit",
   upper = "Statistic of the upper limit",
@@ -227,7 +230,7 @@
   n_table = "N table under the x axis",
   n_title = "Title of the N table",
   n_height = "Height of the N table",
-  # (tflspec_box: the whiskers, the outliers, the mean, the box)
+  # (f_box: the whiskers, the outliers, the mean, the box)
   whiskers = "Whisker rule",
   outliers = "Outliers as points",
   mean_point = "Mean point",
@@ -244,8 +247,8 @@
   "The variables that divide the listing (by_break); the records are ordered by them first. Empty for one listing." =
     "Variables that divide the listing",
   "the Total column's heading" = "Total column heading",
-  # (analysis_ids: "of each depth" is tflspec_hierarchy's; demog's and
-  # tflspec_summary's are per variable, tflspec_shift's per parameter)
+  # (analysis_ids: "of each depth" is t_hierarchy's; demog's and
+  # t_summary's are per variable, t_shift's per parameter)
   "An analysis id for each variable; empty for the variable's name." = "Analysis ID of each variable",
   "An analysis id for a parameter, keyed by its value (ALT); empty for the parameter's value." =
     "Analysis ID of each parameter",

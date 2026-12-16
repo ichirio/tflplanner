@@ -45,11 +45,11 @@ test_that("plan_cells() by variable in the browser: own template, condition, dec
   skip_if_not(up, "the app did not start")
   spec <- file.path(base, "studies", "SAMPLE-01", "spec")
   yml <- function(f) paste(readLines(file.path(spec, f), encoding = "UTF-8", warn = FALSE), collapse = "\n")
-  # the study standard: the cards of the study's copy of its series' standard_table_style
+  # the study standard: the cards of the study's copy of its series' style_table
   # (spec/series/<series>/templates/), the series not typed here
   std_file <- function() {
-    f <- list.files(file.path(spec, "series"), "^standard_table_style\\.yml$", recursive = TRUE)
-    if (length(f)) file.path("series", f[[1L]]) else "series/standard_table_style.yml"
+    f <- list.files(file.path(spec, "series"), "^style_table\\.yml$", recursive = TRUE)
+    if (length(f)) file.path("series", f[[1L]]) else "series/style_table.yml"
   }
 
   b <- chromote::ChromoteSession$new(width = 1280, height = 900)

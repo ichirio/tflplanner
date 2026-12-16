@@ -1,17 +1,17 @@
 # Step 3 on the YAML spec (#438, step B4 of the "YAML native" plan): a
 # page's values read layer by layer from the `page:` maps -- the report's
 # own (spec/outputs/<id>.yml) over each definition of its template's chain,
-# nearest first (tflspec_summary > standard_table_style, standard_letter: the study's
+# nearest first (t_summary > style_table, page_standard: the study's
 # copy of the series, spec/series/<series>/templates/<name>.yml; PR-3b, the
 # study has no page layer of its own, canon 11-29) and the study's tokens
 # (study.yml `tokens:`) -- each with where it comes from, and written into
 # the one layer's file, only the key changed.
 
 # A target is a report's id, a definition of the study's copy of a series
-# ("@<series>/<name>", the Page dialog's: standard_letter, small_letter,
-# standard_table_style ...) or NA (the study's page, `@<series>/standard_letter`).  A
+# ("@<series>/<name>", the Page dialog's: page_standard, page_small,
+# style_table ...) or NA (the study's page, `@<series>/page_standard`).  A
 # report's edit is its own; a definition's edit goes to the definition of
-# its chain the value comes from, standard_letter for a key none sets (decision
+# its chain the value comes from, page_standard for a key none sets (decision
 # 12-03; .pgs_def_target()).  The keys are rtfreporter's: a function, then
 # its argument (rtf_page: paper_size), or a band and its line (footer:
 # 'last:99': left; a definition's line is in its block `first` or `last`, a
@@ -22,7 +22,7 @@
 
 # The series' page style a study's page is (tflspec's .page_style_default):
 # the Page dialog's first definition, a report's page when it names none
-.page_style_main <- "standard_letter"
+.page_style_main <- "page_standard"
 
 # ---- the fields: rtfreporter's functions and the arguments tflspec writes
 
@@ -185,18 +185,18 @@
 
 # The definition a target's page is read from, "<series>/<name>": a
 # report's template (a bare name: of the study's series), a definition
-# target's own, NA's standard_letter
+# target's own, NA's page_standard
 .pgs_def_id <- function(sp, target) {
   ser <- function() .pgs_study_series(sp$study)
   if (is.na(target)) return(paste0(ser(), "/", .page_style_main))
   if (.is_pattern_id(target)) return(substring(target, 2L))
   o <- sp$outputs[[target]]
   nm <- if (is.list(o$template)) o$template$name else o$template
-  # (several, [<series>/standard_letter, <series>/standard_table_style]: the
+  # (several, [<series>/page_standard, <series>/style_table]: the
   # page is the first's, its page style)
   if (is.list(nm)) nm <- unlist(nm, use.names = FALSE)
   if (is.character(nm) && length(nm) > 1L) nm <- nm[1L]
-  # (as tflspec reads them, one name: "<series>/standard_letter+standard_table_style")
+  # (as tflspec reads them, one name: "<series>/page_standard+style_table")
   if (is.character(nm) && length(nm) == 1L && !is.na(nm) && grepl("+", nm, fixed = TRUE)) {
     nm <- sub("[+].*$", "", nm)
   }
@@ -216,7 +216,7 @@
 
 # The style of the study's series a registry template's report `o` folds
 # on, as tflspec says (.registry_style()), its page style (the first of
-# "standard_letter+standard_table_style"); standard_letter when tflspec
+# "page_standard+style_table"); page_standard when tflspec
 # cannot say; NA when the template's own set of that name is its look
 # (tflspec takes the page from that set only: review of #980, M2)
 .pgs_registry_style <- function(o, nm) {
@@ -262,7 +262,7 @@
     names(pages) <- chain
     # (a page stage only: a definition above the leaf whose own chain folds
     # no page -- a parent of several `extends:` that gives the cards only,
-    # standard_table_style, canon 12-07 -- is left out)
+    # style_table, canon 12-07 -- is left out)
     keep <- vapply(seq_along(chain), function(i) {
       i == 1L || !is.null(pages[[i]]) ||
         !is.null(tryCatch(tf(paste0(series, "/", chain[[i]]), dir, tags = "series")[["page"]],
@@ -634,7 +634,10 @@
     own <- .pgs_unflat_page(page, TRUE) %||% list()
     e <- p$style_edits %||% list()
     nm <- sub("^[^/]*/", "", id)
-    if (identical(own, ch$pages[[nm]] %||% list())) e[[id]] <- NULL else e[id] <- list(own)
+    # (the file's page in the same form: its lines keyed by number, '1':,
+    # '2': ..., as a list, #1080)
+    file <- .pgs_unflat_page(.pgs_flat_page(ch$pages[[nm]] %||% list(), TRUE), TRUE)
+    if (identical(own, file)) e[[id]] <- NULL else e[id] <- list(own)
     p$style_edits <- if (length(e)) e
   }
   if (!identical(new_tk %||% list(), old_tk %||% list())) {
@@ -877,7 +880,7 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
 }
 
 # The page style of a chain: the definition nearest its root that writes a
-# page (standard_letter under [standard_letter, standard_table_style]; a
+# page (page_standard under [page_standard, style_table]; a
 # look writes none), else its root
 .pgs_page_style <- function(ch) {
   has <- vapply(ch$chain, function(nm) is.list(ch$pages[[nm]]) && length(ch$pages[[nm]]) > 0L, NA)
@@ -907,19 +910,19 @@ $", "", yaml::as.yaml(list(tokens = tokens))), "
 
 # The style definitions of the study's series that give a page
 # (tflspec::tfl_styles(): the copy's, else the installed series'),
-# standard_letter first
+# page_standard first
 .pgs_style_names <- function(sp) {
   s <- .pgs_study_series(sp$study)
   d <- tryCatch(tflspec::tfl_styles(sp$study, s), error = function(e) NULL)
   nm <- if (is.data.frame(d) && "name" %in% names(d)) d$name else character()
-  # (the ones that give a page: a look, standard_table_style, gives none)
+  # (the ones that give a page: a look, style_table, gives none)
   nm <- nm[vapply(nm, function(x) .pgs_has_page(.pgs_chain(sp$study, paste0(s, "/", x))), NA)]
   c(intersect(.page_style_main, nm), sort(setdiff(nm, .page_style_main)))
 }
 
 # A code report's page style: its template is a page style and a look of
-# its series (`template: {name: [<series>/standard_letter,
-# <series>/standard_table_style]}`); the choice replaces the page style.  A
+# its series (`template: {name: [<series>/page_standard,
+# <series>/style_table]}`); the choice replaces the page style.  A
 # report whose template is a layout takes the layout's (none to choose here)
 .pgs_set_style <- function(p, id, style) {
   sp <- .pgs_spec(p)

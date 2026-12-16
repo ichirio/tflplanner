@@ -1,8 +1,6 @@
 id: T-14-1-1T
 kind: table
-label: Demographics (a template SPEC, tflspec_v1/tflspec_summary; the twin of T-14-1-1C)
-common:
-  treatment: TRT01A
+label: Demographics (a template SPEC, tflspec_v1/t_summary; the twin of T-14-1-1C)
 codelists:
   TRT01A:
     - value: Drug X
@@ -10,7 +8,7 @@ codelists:
     - value: Control
       label: Control 100 mg
 template:
-  name: tflspec_v1/tflspec_summary
+  name: tflspec_v1/t_summary
   population: SAF
   by:
     - TRT01A

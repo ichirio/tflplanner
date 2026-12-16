@@ -1,4 +1,4 @@
-spec_version: 2
+spec_version: 3
 methods:
   - method: continuous
     label: Summary statistics
@@ -59,6 +59,7 @@ methods:
     formats: estimate=xx.x | conf.low=xx.x | conf.high=xx.x
     note: 'confidence interval of a mean (args: conf.level = 0.9 ...); statistics
       keep some of estimate, conf.low, conf.high'
+    min_n: '2'
   - method: ttest
     label: t test
     call: cardx::ard_stats_t_test
@@ -193,6 +194,7 @@ methods:
     kind: none
     note: 'one-sample t test of each variable''s mean against mu, e.g. the change
       from baseline in each arm (by), with CI (args: mu = 0)'
+    min_n: '2'
   - method: onesample_wilcox
     label: One-sample Wilcoxon signed-rank test
     call: cardx::ard_stats_wilcox_test_onesample

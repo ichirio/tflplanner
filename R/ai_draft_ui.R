@@ -217,7 +217,7 @@ ai_ui <- function(id, lang = "en") {
                 value = 3L, min = 0L, step = 1L, width = "14rem"),
               .ai_path_input(ns("ref_path"),
                              with_tip(paste0(t("Add a reference"), " (docs)"),
-                                      t("Only the files chosen here (a SAP, say), named in AGENTS.md. Choose a file with Browse..., or type or paste its path and press Enter (or leave the field): it is added to the list below at once, and the \u00d7 beside it removes it. One in the study folder is read where it is (a .docx / .pdf / .xlsx gets a text copy in ai/docs/); one from elsewhere is copied into ai/docs/. None: the agent reads none.")),
+                                      .ai_docs_help(t)),
                              "C:/.../SAP.pdf", ns("ref_browse"), t("Browse..."), commit_id = ns("ref_commit")),
               shiny::uiOutput(ns("ref_list"))),
             shiny::div(
@@ -399,3 +399,10 @@ ai_ui <- function(id, lang = "en") {
   });
 })();
 "
+
+# The docs field's help: the formats from .ai_doc_formats(), so the list
+# follows what tfl_ai_doc_text() reads
+.ai_docs_help <- function(t) {
+  sprintf(t("Only the files chosen here (a SAP, say), named in AGENTS.md. Choose a file with Browse..., or type or paste its path and press Enter (or leave the field): it is added to the list below at once, and the \u00d7 beside it removes it. Formats read: %s. One in the study folder is read where it is (%s get a text copy in ai/docs/); one from elsewhere is copied into ai/docs/. None: the agent reads none."),
+          .ai_doc_format_list(), .ai_doc_format_list(copy = TRUE))
+}

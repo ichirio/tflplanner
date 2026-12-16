@@ -124,8 +124,9 @@ test_that("a code listing's RTF has the pages of the preview for several `max_ro
   col <- function(v, ...) list(fn = "listing_col", args = c(list(vars = v), list(...)))
   for (mr in c(10L, 22L, 50L)) {
     id <- sprintf("L-C%d", mr)
-    o <- tflspec::tfl_output(id, "listing", data = list(source = "dataset", dataset = "ADAE"),
-      template = list(name = "tflspec_v1/standard_letter"),
+    o <- tflspec::tfl_output(id, "listing", data = list(source = "dataset", data = "adae_sub"),
+      ard = list(analysis_data = list(list(id = "adae_sub", from = "ADAE"))),
+      template = list(name = "tflspec_v1/page_standard"),
       content = list(tflspec::tfl_item("plan_listing", list(cols = list(col("USUBJID"), col("AEDECOD", width = 30)),
                                                            type = "multiline")),
                      tflspec::tfl_item("plan_paginate_rows", list(max_rows = mr))))
@@ -146,8 +147,9 @@ test_that("a code listing's RTF has the pages of the preview for several `max_ro
 test_that("a code listing's program names its columns, whether or not the save fills widths", {
   h <- sample_in_home()
   col <- function(v, ...) list(fn = "listing_col", args = c(list(vars = v), list(...)))
-  o <- tflspec::tfl_output("L-C1", "listing", data = list(source = "dataset", dataset = "ADAE"),
-    template = list(name = "tflspec_v1/standard_letter"),
+  o <- tflspec::tfl_output("L-C1", "listing", data = list(source = "dataset", data = "adae_sub"),
+    ard = list(analysis_data = list(list(id = "adae_sub", from = "ADAE"))),
+    template = list(name = "tflspec_v1/page_standard"),
     content = list(tflspec::tfl_item("plan_listing", list(cols = list(col("USUBJID"), col("AEDECOD", width = 30))))))
   s <- h$s
   s$planner <- .spec_add_output(s$planner, o, label = "Code listing")
@@ -166,8 +168,9 @@ test_that("a second save keeps the widths of the listings: the yml's are the pro
     data = "ADAE", columns = list(list(vars = "USUBJID"), list(vars = "TRT01A"),
                                   list(vars = "AEDECOD", width = 31), list(vars = "AESEV")))))
   col <- function(v, ...) list(fn = "listing_col", args = c(list(vars = v), list(...)))
-  code <- tflspec::tfl_output("L-W1", "listing", data = list(source = "dataset", dataset = "ADAE"),
-    template = list(name = "tflspec_v1/standard_letter"),
+  code <- tflspec::tfl_output("L-W1", "listing", data = list(source = "dataset", data = "adae_sub"),
+    ard = list(analysis_data = list(list(id = "adae_sub", from = "ADAE"))),
+    template = list(name = "tflspec_v1/page_standard"),
     content = list(tflspec::tfl_item("plan_listing", list(cols = list(
       col("USUBJID"), col("TRT01A"), col("AEDECOD", width = 31), col("AESEV"))))))
   s$planner <- .spec_add_output(s$planner, code, label = "Code")
@@ -208,10 +211,10 @@ tpl_fig_study <- function(h, id = "F-9-1") {
                       intersect(c("population_id", "dataset", "where"), names(pops)), drop = FALSE])
   name <- "forest_hr"
   steps <- if (.tpl_own_data(tflspec::tfl_template_params(name))) .tpl_steps_from("ADTTE", saf, "PFS")
-  o <- tflspec::tfl_output(id, "figure", label = name, common = list(population = "SAF"),
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, "figure", label = name,
                            template = list(name = name, args = list(param = "PFS", population = "SAF",
                                                                     group = "TRT01A")),
-                           data = if (length(steps)) list(steps = steps))
+                           data = if (length(steps)) list(steps = steps)), "SAF")
   s$planner <- .spec_add_output(p, o, label = name, population = "SAF")
   suppressWarnings(suppressMessages(save_study(s, home = h$home)))
 }

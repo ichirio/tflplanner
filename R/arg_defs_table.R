@@ -51,7 +51,7 @@
   kv <- .type_split(sub("^(map|vec)<(.*)>$", "\\2", ty), ",")
   if (length(kv) != 2L) return(NULL)
   # (a map of maps, map<K,map<K2,V>>: a row an inner entry, its two keys
-  # and its value -- tflspec_summary's nest and value_labels)
+  # and its value -- t_summary's nest and value_labels)
   if (identical(shape, "map") && grepl("^map<.*>$", kv[[2L]])) {
     kv2 <- .type_split(sub("^map<(.*)>$", "\\1", kv[[2L]]), ",")
     if (length(kv2) != 2L || grepl("^(map|rows|list)<", kv2[[2L]])) return(NULL)

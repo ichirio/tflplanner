@@ -90,9 +90,9 @@ test_that("a save after an outside edit asks to load first; the same part change
 test_that("keeping my changes in a conflict keeps a template report's template", {
   home <- local_home()
   s0 <- suppressMessages(sample_study_copy(home))
-  o <- tflspec::tfl_output("T-TPL", "table", label = "Demographics", common = list(population = "SAF"),
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-TPL", "table", label = "Demographics",
                            template = list(name = "demog",
-                                         args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX")))
+                                         args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
   s0$planner <- .spec_add_output(s0$planner, o, label = "Demographics", population = "SAF")
   s <- suppressMessages(save_study(s0, home = home))
   f <- file.path(s$path, "spec", "outputs", "T-TPL.yml")

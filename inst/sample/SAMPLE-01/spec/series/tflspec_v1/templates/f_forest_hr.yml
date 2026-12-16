@@ -1,9 +1,17 @@
-# tflspec_v1/templates/forest_hr.yml
-name: forest_hr
+# tflspec_v1/templates/f_forest_hr.yml
+name: f_forest_hr
 label: Forest plot, hazard ratio by subgroup
-extends: [standard_letter, standard_figure_style]
+extends: [page_standard, style_figure]
 figure: forest_hr
 params:
+  param:
+    type: string
+    input: pick
+    choices: levels(PARAMCD)
+    required: true
+    step: data
+    tier: required
+    description: The parameter (PARAMCD) whose time to event is compared; no default, give the endpoint (OS, PFS ...). A where on the report's own adtte_sub row replaces it.
   population:
     type: string
     input: pick
@@ -12,6 +20,24 @@ params:
     step: data
     tier: usual
     description: The analysis set adsl_sub keeps (data.yml's populations).
+  where:
+    type: r
+    input: condition
+    choices: vars(adtte_sub)
+    step: data
+    tier: other
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records adtte_sub keeps besides the parameter (an evaluator, a flag ...), as R; none - every record of the parameter."
+    help: {ja: "パラメータに加えて、adtte_sub に残すレコードの条件（R の式。評価者、フラグなど）。指定しない時は、そのパラメータの全レコード。"}
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: other
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   by:
     type: column
     input: pick
@@ -132,17 +158,30 @@ params:
     step: content
     tier: other
     description: The arms whose events / subjects are shown, a column each after N; empty for none.
+  axis_title_width:
+    type: number
+    input: text
+    default: !study {key: figure_style.axis_title_width, fallback: 50}
+    step: content
+    tier: other
+    description: The number of characters after which an axis title wraps onto a new line
+      (the study's figure style, else 50); `!unset` for no wrap.
+derive:
+  # adtte_sub's records: the parameter (`param`), and the where param after it
+  rec_where: {if: "{where}", then: 'PARAMCD == "{param}" & ({where})', else: 'PARAMCD == "{param}"'}
 data:
   - id: adsl_sub
     from: ADSL
     population: "{population}"
+    where: "{subject_where}"
   - id: adtte_sub
     from: ADTTE
     subjects_in: adsl_sub
     add: ["{by}", "{subgroup_vars}"]
-    # (the parameter: this row's default; a report's row of this id gives
-    # its own, data: [{id: adtte_sub, where: !r PARAMCD == "PFS"}])
-    where: !r PARAMCD == "OS"
+    # (the parameter: this row's default, with the where param after it;
+    # a report's row of this id gives its own,
+    # data: [{id: adtte_sub, where: !r PARAMCD == "PFS"}])
+    where: !r "{rec_where}"
     derive: !r '{by} = stats::relevel(factor({by}), ref = c(intersect("{ref}", {by}), levels(factor({by})))[1])'
 analysis:
   - id: BIGN

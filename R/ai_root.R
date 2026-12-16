@@ -52,7 +52,7 @@
     "",
     "## The study's cells and column header",
     "",
-    .ai_facts_cells(tflspec::.series_style_below(st, paste0(ser, "/standard_table_style"),
+    .ai_facts_cells(tflspec::.series_style_below(st, paste0(ser, "/style_table"),
                                         "table")$content),
     "",
     "## The study's code lists",

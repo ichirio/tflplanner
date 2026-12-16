@@ -1,0 +1,34 @@
+# tflspec_v1/templates/page_small.yml: the small page on Letter paper: 0.5" left and
+# right margins and 7 pt text, for a layout that needs the room (a listing).
+# The series' page styles (canon 12-14) are two, on Letter paper --
+# page_standard, page_small -- the page only (paper, orientation,
+# margins, font, the fixed header and footer lines).  A layout template
+# names one in `extends:` beside its kind's look (style_table,
+# style_figure), and so does a report written as its own items
+# (`template: name: [<page>, <look>]`, canon 12-08).  Every value is
+# written, rtfreporter's defaults too (rtf_page(): landscape Letter, 0.75"
+# margins; the font Courier New, 9 pt), so that a company's series
+# changes the values written here.
+name: page_small
+label: Small page, Letter
+page:
+  rtf_page:
+    paper_size: letter
+    orientation: landscape
+    margin_top_in: 0.75
+    margin_bottom_in: 0.75
+    margin_left_in: 0.5
+    margin_right_in: 0.5
+  rtf_style: {font: Courier New, font_size_half_points: 14}
+  rtf_tables: {auto_section: true}
+  header:
+    first:
+      '1': {left: "{COMPANY}", right: "{STATUS}"}
+      '2': {left: "PROTOCOL: {STUDY_ID}", right: "Page {PAGE} of {TOTAL_PAGES}"}
+      '3': []
+      '4': {center: "{OUTPUT_LABEL}"}
+      '5': {center: "{OUTPUT_TITLE}"}
+      '6': {center: "({OUTPUT_POPULATION})"}
+  footer:
+    last:
+      - {left: "{PROGRAM}       Generated on: {DATETIME}"}

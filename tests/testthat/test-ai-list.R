@@ -75,7 +75,7 @@ test_that("an official run says the AI's reports whose draft changed or that lea
   expect_identical(w$confirm, character())
   # a report in the study whose ai: block leaves a place to confirm
   dir.create(file.path(d, "spec", "outputs"), recursive = TRUE)
-  o <- tflspec::tfl_output("T-3", "table", template = list(name = "tflspec_v1/standard_letter+standard_table_style"))
+  o <- tflspec::tfl_output("T-3", "table", template = list(name = "tflspec_v1/page_standard+style_table"))
   o$ai <- list(confirm = list(list(where = "content", item = "plan_cells", why = "the denominator")))
   tflspec::tfl_write_output(o, file.path(d, "spec", "outputs", "T-3.yml"))
   w <- .ai_run_warnings(d, c("T-1", "T-2", "T-3"))
@@ -177,4 +177,63 @@ test_that("step 4: one confirmation; overwrite copies both, the other button onl
     expect_identical(calls[[3]], list(outputs = "B", overwrite = TRUE))
     expect_length(shown, 1L)
   })
+})
+
+test_that("step 4: the adopt button is off while it adopts and on again after, on an error too", {
+  sent <- list()
+  fail <- FALSE
+  local_mocked_bindings(
+    tfl_ai_adopt = function(dir, outputs, overwrite = FALSE, ...) {
+      # (the button is already off while the adopt runs)
+      sent[[length(sent) + 1L]] <<- list(type = "running")
+      if (fail) stop("adopt failed")
+      invisible(data.frame(output_id = outputs))
+    },
+    .package = "tflplanner")
+  local_mocked_bindings(removeModal = function(...) NULL, .package = "shiny")
+  .copy_mocks()
+  shiny::testServer(.copy_app, {
+    session$sendCustomMessage <- function(type, message) {
+      sent[[length(sent) + 1L]] <<- list(type = type, id = message$id, on = message$on)
+    }
+    states <- function() {
+      vapply(sent, function(m) if (identical(m$type, "running")) "run" else
+        if (isTRUE(m$on)) "off" else "on", "")[vapply(sent, function(m)
+          identical(m$type, "running") || (identical(m$type, "ai-disable") && grepl("adopt$", m$id)), NA)]
+    }
+    session$setInputs(adopt = 1)
+    session$setInputs(adopt_fresh = 1)
+    expect_identical(states(), c("off", "run", "on"))
+    sent <<- list()
+    fail <<- TRUE
+    session$setInputs(adopt_fresh = 2)
+    expect_identical(states(), c("off", "run", "on"))
+  })
+})
+
+test_that("no information or warning toast stays until closed: duration = NULL only where the user acts", {
+  # (the toasts that stay: the language change, with its Reload link)
+  root <- test_path("..", "..", "R")
+  skip_if_not(dir.exists(root))
+  found <- character()
+  walk <- function(e, f) {
+    if (missing(e) || is.null(e)) return(invisible())
+    if (is.call(e)) {
+      fn <- e[[1]]
+      nm <- if (is.call(fn) && identical(fn[[1]], as.name("::"))) as.character(fn[[3]]) else if (is.name(fn)) as.character(fn)
+      if (identical(nm, "showNotification")) {
+        d <- e[["duration"]]
+        if (!is.null(names(e)) && "duration" %in% names(e) && is.null(d)) found <<- c(found, f)
+      }
+      for (i in seq_along(e)) {
+        walk(e[[i]], f)
+      }
+    } else if (is.pairlist(e) || is.expression(e)) {
+      for (i in seq_along(e)) walk(e[[i]], f)
+    }
+  }
+  for (f in list.files(root, pattern = "[.]R$", full.names = TRUE)) {
+    for (e in parse(f, keep.source = FALSE)) walk(e, basename(f))
+  }
+  expect_identical(sort(found), "srv_study.R")
 })

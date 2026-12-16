@@ -6,7 +6,7 @@ skip_on_cran()
 record_session <- function(session, log) {
   session$sendModal <- function(type, message) log$modal <- c(log$modal, type)
   session$sendNotification <- function(type, message) {
-    log$note <- c(log$note, paste(message$type, message$html))
+    if (identical(type, "show")) log$note <- c(log$note, paste(message$type, message$html))
   }
   invisible(session)
 }

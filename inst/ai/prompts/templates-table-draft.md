@@ -5,7 +5,7 @@ id: T-14-1-1
 kind: table
 label: "Demographic and Baseline Characteristics"
 template:
-  name: tflspec_v1/tflspec_summary
+  name: tflspec_v1/t_summary
   population: SAF
   by: TRT01A
   continuous: [AGE]
@@ -21,7 +21,7 @@ id: T-14-3-1
 kind: table
 label: "Treatment-Emergent Adverse Events by System Organ Class and Preferred Term"
 template:
-  name: tflspec_v1/tflspec_hierarchy
+  name: tflspec_v1/t_hierarchy
   population: SAF
   from: ADAE
   by: TRT01A
@@ -35,5 +35,5 @@ page:
     "1": {center: "Table 14.3.1"}
 ai:
   assumptions:
-    - {where: template, item: tflspec_hierarchy, assumption: "the standard SOC / PT table: the shell has the same rows and columns", value: tflspec_v1/tflspec_hierarchy}
+    - {where: template, item: t_hierarchy, assumption: "the standard SOC / PT table: the shell has the same rows and columns", value: tflspec_v1/t_hierarchy}
 ```
