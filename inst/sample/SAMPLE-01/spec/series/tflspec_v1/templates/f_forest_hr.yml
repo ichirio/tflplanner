@@ -4,6 +4,15 @@ label: Forest plot, hazard ratio by subgroup
 extends: [page_standard, style_figure]
 figure: forest_hr
 params:
+  from:
+    type: string
+    input: pick
+    choices: study_data
+    default: ADTTE
+    unset: stop
+    step: data
+    tier: usual
+    description: The dataset of the times to event (the data row adtte_sub's from). Default ADTTE.
   param:
     type: string
     input: pick
@@ -276,7 +285,7 @@ data:
     population: "{population}"
     where: "{subject_where}"
   - id: adtte_sub
-    from: ADTTE
+    from: "{from}"
     subjects_in: adsl_sub
     add: ["{by}", "{subgroup_vars}"]
     # (the parameter: this row's default, with the where param after it;

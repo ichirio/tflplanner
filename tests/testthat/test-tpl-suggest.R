@@ -105,4 +105,10 @@ test_that("param is proposed from the data's PARAMCD values", {
   expect_identical(.tpl_suggest_param(list(ADTTE = adtte)), c("OS", "PFS"))
   expect_identical(.tpl_suggest_param(list(ADTTE = data.frame(PARAMCD = "OS"))), "OS")
   expect_identical(.tpl_suggest_param(list(ADSL = example_adsl())), character())
+  # ... of the dataset the template reads: the report's `from`, else its default
+  prm <- .tpl_params("tflspec_v1/f_km")
+  expect_identical(.tpl_source_dataset(list(), prm), "ADTTE")
+  expect_identical(.tpl_source_dataset(list(from = "ADTTEX"), prm), "ADTTEX")
+  expect_null(.tpl_source_dataset(list(), .tpl_params("tflspec_v1/t_by_visit")))
+  expect_identical(.tpl_suggest_param(list(ADTTE = adtte), NULL), character())
 })

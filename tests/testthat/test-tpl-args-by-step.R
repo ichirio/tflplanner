@@ -44,10 +44,11 @@ test_that(".tpl_of() gives T-14-1-1T's values, and .tpl_output() writes them bac
   expect_identical(tp$name, "tflspec_v1/t_summary")
   expect_true(all(c("by", "continuous", "categorical", "labels", "cells") %in% names(tp$args)))
   # (unchanged: the same values in the file's order, moved up out of
-  # `args:` and the step sections)
+  # `args:` and the step sections; the source dataset, which the file does
+  # not say, written at its default, tflspec SR1286)
   w <- .tpl_output(p, "T-14-1-1T", tp$args)
-  expect_identical(w$template, c(list(name = "tflspec_v1/t_summary"), .tpl_args_of(o$template)))
-  expect_identical(names(w$template), c("name", "population", "by", "continuous", "categorical", "missing_row",
+  expect_identical(w$template, c(list(name = "tflspec_v1/t_summary", from = "ADSL"), .tpl_args_of(o$template)))
+  expect_identical(names(w$template), c("name", "from", "population", "by", "continuous", "categorical", "missing_row",
                                         "labels", "cells", "max_rows"))
   # (an edit: in its place, no `args:`, no step section -- the twin's set a
   # value like the others, A2-T)
@@ -67,6 +68,16 @@ test_that(".tpl_of() gives T-14-1-1T's values, and .tpl_output() writes them bac
   expect_false("max_rows" %in% names(w$template))
   expect_identical(w$tokens$OUTPUT_POPULATION, "Safety Analysis Set")
   expect_identical(w$page$footnotes[["1"]]$left, "SD = Standard Deviation.")
+})
+
+test_that("the source dataset is written again when it is cleared or the template is changed (tflspec SR1286)", {
+  p <- list(spec = list(outputs = list(`T-14-1-1T` = tpl_by_step())))
+  args <- .tpl_of(p, "T-14-1-1T")$args
+  # (a value of the report's own stays)
+  expect_identical(.tpl_output(p, "T-14-1-1T", c(args, list(from = "ADSLX")))$template$from, "ADSLX")
+  expect_identical(.tpl_output(p, "T-14-1-1T", c(args, list(from = NULL)))$template$from, "ADSL")
+  w <- .tpl_output(p, "T-14-1-1T", args["by"], name = "tflspec_v1/t_shift")
+  expect_identical(w$template$from, "ADLB")
 })
 
 test_that("a series report flat or by step is written back directly under template:, its values and order kept", {

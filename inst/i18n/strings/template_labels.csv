@@ -418,6 +418,8 @@
 "The cell template of a categorical count; empty for the series' style_table cells card (an n (%) template has no default of its own, canon 2026-11-16).","分類の変数の件数のセルの型紙。空の時はシリーズの style_table のセルのカード（n (%) の型紙はテンプレート自身のデフォルトを持たない。正本 2026-11-16）。"
 "The whole column header, one row a cell (line, cols, span, text), as the tables sheet's col_header; empty for the series' style_table header card (the arm name line and the (N={n}) line there).","列見出しの全体。1 行 1 セル（line・cols・span・text）で、tables シートの col_header と同じ。空の時はシリーズの style_table の見出しのカード（群の名前の行と (N={n}) の行）。"
 "The cell template of a count; the series' count_cell by default.","件数のセルの型紙。デフォルトはシリーズの count_cell。"
+"The dataset of the subjects (the data row adsl_sub's from), one row a subject. Default ADSL.","被験者のデータセット（データの行 adsl_sub の from）。1 行 1 被験者。デフォルトは ADSL。"
+"The dataset of the times to event (the data row adtte_sub's from). Default ADTTE.","イベントまでの時間のデータセット（データの行 adtte_sub の from）。デフォルトは ADTTE。"
 "The dataset of the records (the data row rec_sub's from). Default ADAE.","レコードのデータセット（データの行 rec_sub の from）。デフォルトは ADAE。"
 "The levels of the rows, outer first. Default SOC then PT (AEBODSYS, AEDECOD).","行の階層。外側から順に。デフォルトは SOC、PT の順（AEBODSYS、AEDECOD）。"
 "A condition on the records rec_sub keeps, as R (AESER == ""Y""); none - every record of the analysis set's subjects.","rec_sub に残すレコードの条件（R の式。例 AESER == ""Y""）。指定しない時は、解析対象集団の被験者の全レコード。"

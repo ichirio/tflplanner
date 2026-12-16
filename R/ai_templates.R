@@ -760,7 +760,8 @@
   o <- tflspec::tfl_output(id, kind = "figure", label = if (length(ttl)) ttl[1L] else NA_character_,
                   template = list(name = tp$name, args = tp$args %||% list()), content = content,
                   data = if (length(design$data)) list(steps = design$data) else NULL,
-                  page = if (length(ttl)) list(titles = as.list(ttl)) else list())
+                  page = if (length(ttl)) list(titles = as.list(ttl)) else list(),
+                  study = ctx$study_dir)
   if (length(design$plot)) o$plot <- design$plot
   # (the request's set where the template reads it, A2-T: its set argument
   # unless the answer gives one)

@@ -181,7 +181,7 @@
         pv <- if (!several && identical(prm$name, "param") && isTRUE(prm$required) && !length(cur)) {
           u <- unique(as.character(unlist(ch)))
           u <- u[!is.na(u) & nzchar(u)]
-          if (length(u)) u else .tpl_suggest_param(data)
+          if (length(u)) u else .tpl_suggest_param(data, .tpl_source_dataset(args, params))
         } else character()
         if (length(pv) == 1L) cur <- pv
         miss <- setdiff(cur, unlist(ch))
@@ -630,7 +630,8 @@
     attr(args, "population") <- NULL
     o <- tflspec::tfl_output(id, kind, label = if (is.na(desc)) NA_character_ else desc,
                              template = .tpl_write_args(list(name = nm), args),
-                             data = if (length(dat$steps)) list(steps = dat$steps))
+                             data = if (length(dat$steps)) list(steps = dat$steps),
+                             study = rv$p$spec$study)
     own <- tryCatch(tflspec::tfl_report_set(o, rv$p$spec$study), error = function(e) NA_character_)
     if (.is_blank(pop)) pop <- own
     write_set <- !.is_blank(pop) && !identical(pop, own)
