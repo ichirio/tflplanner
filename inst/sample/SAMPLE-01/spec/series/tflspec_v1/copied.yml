@@ -85,8 +85,8 @@ templates/f_km.yml:
     source: package
     version: 0.0.24.9238
     template: f_km
-  at: 2026-12-16 15:03:50
-  md5: f95227d7c131c4ed1acd43f1686f9726
+  at: 2026-12-16 15:10:44
+  md5: daf11dd74cc8a426a05ae5823f969566
 templates/f_km_fn.yml:
   from:
     source: package
