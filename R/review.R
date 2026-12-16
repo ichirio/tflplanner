@@ -140,9 +140,19 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   spec <- c(.review_page_unset(p$sheets), list(study = if (length(st)) st))
   spec$study <- spec$study %||% NULL
   r <- tflspec::tfl_review_spec(spec = spec, ard = p$ard, listings = p$lf,
-                                figures = p$fig_designs, facts = facts)
+                                figures = .review_fig_designs(p), facts = facts)
   r <- .review_study_cells(.review_no_read_ard(r, p), p)
   .review_bind(list(r, .rules_report_list(p), .rules_ard_list(p)))
+}
+
+# The figure designs the review reads.  A figure drawn by cards (its own
+# content, or its template's: f_km) keeps an empty design beside them: not
+# given, or the review would say that it has no layer and reads no dataset
+.review_fig_designs <- function(p) {
+  d <- p$fig_designs %||% list()
+  cards <- vapply(names(d), function(id) !length(d[[id]]$layers) && !length(d[[id]]$plots) &&
+    (!is.null(.tpl_of(p, id)) || length(p$spec$outputs[[id]]$content) > 0L), NA)
+  d[!cards]
 }
 
 # tflspec's T10 "analyses but no cells row" looks for a report's own cells

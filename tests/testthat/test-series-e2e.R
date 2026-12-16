@@ -65,7 +65,7 @@ series_card_type <- function(name, input, type, choices = NULL) {
   # (a sequence of plain values, typed: a value a line)
   if (grepl("^list<(string|number|integer)>$", type) && !identical(input, "pick")) return("lines")
   if (identical(type, "list<string>")) return("list")
-  switch(type, logical = "flag", number = "number", `list<column>` = "vars",
+  switch(type, logical = "flag", number = "number", integer = "number", `list<column>` = "vars",
          column = "var", level = "levels", `list<level>` = "levels",
          if (startsWith(type, "list<")) "list" else "text")
 }
@@ -250,6 +250,21 @@ test_that("f_forest_hr: a template report to its ARD (BIGN, HR), a subgroup row"
              gap = series_gap)
 })
 
+test_that("f_km: with its required arguments only, its programs are written and its package attached", {
+  series_skip()
+  skip_if_not_installed("survival")
+  skip_if_not_installed("ggsurvfit")
+  p <- series_study(local_home(), "SER-KM", "f_km")$planner
+  tpl <- .tpl_write_args(list(name = "tflspec_v1/f_km"), list(population = "ITT", param = "OS", by = "TRT01A"))
+  p <- .spec_add_output(p, tflspec::tfl_output("F-KM", "figure", template = tpl))
+  # (its items are values and models only: no ARD program to write)
+  expect_identical(nrow(.check_programs(p, "F-KM")), 0L)
+  expect_true("ggsurvfit" %in% .fig_setup_libs(p))
+  expect_true("ggsurvfit" %in% .report_needs(p, "F-KM"))
+  # drawn by its cards: the review does not say its design is empty
+  expect_false("F02" %in% .review_planner(p)$rule)
+})
+
 # The least a report of each bundled template says, by the argument's name.
 # (A template with a required argument of another name fails the test below
 # until it is given one here.)
@@ -262,6 +277,8 @@ series_more <- list(
   t_dm_baseline = list(continuous = "AGE"),
   t_summary = list(continuous = "AGE"),
   f_km = list(param = "OS"), f_km_fn = list(param = "OS"),
+  # (its defaults, ADPC and the set PK: this study has neither)
+  t_pk_conc = list(population = "SAF", from = "ADLB", across = "AVISIT"),
   # (a subgroup of its own: a row of the sheet conditions)
   f_forest_hr = list(param = "OS", ref = "Control", comparison = "Drug X", subgroup_vars = "SEX",
                      conditions = list(list(subgroup = "SEX", subgroup_lvl = "F", where = tflspec::tfl_r('SEX == "F"')))))

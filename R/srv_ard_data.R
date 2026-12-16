@@ -1367,7 +1367,7 @@
   })
   # what the Code panel shows, as the save would write it
   ard_code_now <- shiny::reactive({
-    a <- structure(rv$p$ard, class = "tfl_ard_spec")
+    a <- .with_figures(structure(rv$p$ard, class = "tfl_ard_spec"), rv$p)
     msg <- function(x) structure(x, msg = TRUE)
     scope <- input$ard_scope %||% "report"
     id <- ard_target()
