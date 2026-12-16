@@ -99,9 +99,19 @@
       d, output_id, setup = TRUE, save = FALSE), "libs"), error = function(e) NULL)))
   }
   if (!identical(report_info(p, output_id)$type, "figure")) return(character())
-  # (the program kept for it, as a save makes one only when it changed, #738)
-  code <- tryCatch(.program_code_last(p, output_id), error = function(e) character())
-  if (any(grepl(.fig_survfit_calls, code, perl = TRUE))) "ggsurvfit" else character()
+  # (recorded beside the program's checksum, by the same inputs: a new
+  # session's first save makes no program to ask it, R/program_hashes.R)
+  .program_cache_fresh()
+  prog <- paste0(output_id, " libs")
+  rec <- .code_hash_key("report", output_id, .program_key(p, output_id))
+  libs <- .code_hash_get(prog, rec)
+  if (is.null(libs)) {
+    code <- tryCatch(.program_code_last(p, output_id), error = function(e) NULL)
+    if (is.null(code)) return(character())
+    libs <- if (any(grepl(.fig_survfit_calls, code, perl = TRUE))) "ggsurvfit" else ""
+    .code_hash_put(prog, rec, libs)
+  }
+  libs[nzchar(libs)]
 }
 
 # A report's packages of Suggests: its template's, its file's code (its
