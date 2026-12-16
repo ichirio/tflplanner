@@ -10,9 +10,10 @@
 # (`where`, rec_sub's: the analyte, the visits, ANL01FL ...) and the
 # subjects kept besides the analysis set (`subject_where`, adsl_sub's), none
 # by default (canon 12-07).  Spec: tfl_dev 3-30 (SR1100-SR1130).
-# The columns' order and the columns with no record come from the study's
-# code lists (study$adam's levels), not from an argument; a study with no
-# code list for `across` gets them in the order of the text.
+# The columns' order comes from the study's code lists (study$adam's
+# levels), not from an argument; a study with no code list for `across`
+# gets them in the order they first come in the data.  A value of the code
+# list with no record has no column yet (rtfreporter#1204).
 # The listing is a table of values, one variable's value a column: it is
 # not a plan_listing (rtfreporter's plan_append does not take one).  A
 # listing of free columns with a summary is two reports, l_records
@@ -116,7 +117,9 @@ params:
     step: analysis
     tier: required
     description: The variable whose values are the columns (the time point,
-      the PK parameter, the visit), in the order of the study's code list.
+      the PK parameter, the visit), in the order of the study's code list;
+      with none, in the order they first come in the data, so give one when
+      the order matters. A value with no record has no column.
   value:
     type: column
     input: pick
