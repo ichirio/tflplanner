@@ -5,7 +5,7 @@
 #' `@section tflspec:` (its dictionary entry, below).  It is an analysis function: it
 #' returns ARD rows only, one definition row (an analysis variable) at a
 #' time, each tagged with its row's `analysis_id`.  tflspec_v1's
-#' templates build this with cards (tflspec_summary's analysis rows), the template to use; this
+#' templates build this with cards (t_summary's analysis rows), the template to use; this
 #' sample shows how a company defines a function of its own, and may be
 #' deleted from its copy of the series.
 #'

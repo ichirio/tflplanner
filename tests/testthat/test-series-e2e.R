@@ -1,6 +1,6 @@
 # The series templates of tflspec_v1 (tflspec#823, #824) end to end -- the
-# basic ones (tflspec_summary, tflspec_hierarchy, tflspec_shift,
-# tflspec_listing) and the figures with no basic one yet (forest_hr,
+# basic ones (t_summary, t_hierarchy, t_shift,
+# l_records) and the figures with no basic one yet (forest_hr,
 # km_simple); the purpose templates left the series (canon 2026-11-24) --
 # as the app takes them: a study of fictional ADaM data (tflspec's), a
 # report added as the Add dialog adds it (`template: {name: tflspec_v1/<t>,
@@ -17,8 +17,8 @@
 #   in the report's place, so the program and the ARD are the app's from there;
 # - an ARD program tflspec cannot write or run yet.
 
-series_templates <- c("forest_hr", "km_simple", "tflspec_hierarchy", "tflspec_listing",
-                      "tflspec_shift", "tflspec_summary")
+series_templates <- c("f_forest_hr", "f_km_fn", "t_hierarchy", "l_records",
+                      "t_shift", "t_summary")
 
 # tflspec with the series templates (not on its `next` before tflspec#824)
 series_skip <- function() {
@@ -31,7 +31,7 @@ series_skip <- function() {
   have <- need %in% getNamespaceExports("tflspec")
   skip_if_not(all(have), paste0("this tflspec has no ", paste(need[!have], collapse = ", "),
                                 " (tflspec#824)"))
-  ok <- tryCatch(is.data.frame(tflspec::tfl_arg_defs(template = "tflspec_v1/tflspec_summary")),
+  ok <- tryCatch(is.data.frame(tflspec::tfl_arg_defs(template = "tflspec_v1/t_summary")),
                  error = function(e) FALSE)
   skip_if_not(ok, "this tflspec has no basic series templates (tflspec#824)")
 }
@@ -219,30 +219,30 @@ test_that("the series templates are all there, each with its definitions", {
   }
 })
 
-test_that("tflspec_hierarchy: a template report to its ARD (BIGN, ANY, L1, L2)", {
+test_that("t_hierarchy: a template report to its ARD (BIGN, ANY, L1, L2)", {
   series_skip()
   home <- local_home()
-  series_e2e("tflspec_hierarchy", "table",
+  series_e2e("t_hierarchy", "table",
              list(from = "ADAE", by = "TRT01A", hierarchy = c("AEBODSYS", "AEDECOD"), min_pct = 5),
              ids = c("BIGN", "ANY", "L1", "L2"), in_code = "keep_min_pct(5", home = home)
 })
 
-test_that("tflspec_summary: a template report to its ARD (BIGN and a variable each)", {
+test_that("t_summary: a template report to its ARD (BIGN and a variable each)", {
   series_skip()
   home <- local_home()
-  series_e2e("tflspec_summary", "table",
+  series_e2e("t_summary", "table",
              list(population = "SAF", by = "TRT01A", continuous = "AGE", categorical = c("SEX", "RACE"),
                   analysis_ids = list(AGE = "AGE_STATS")),
              ids = c("BIGN", "AGE_STATS", "SEX", "RACE"), in_code = "AGE_STATS", home = home)
 })
 
-test_that("forest_hr: a template report to its ARD (BIGN, HR), a subgroup row", {
+test_that("f_forest_hr: a template report to its ARD (BIGN, HR), a subgroup row", {
   series_skip()
   skip_if_not_installed("survival")
   skip_if_not_installed("ggsurvfit")
   skip_if_not_installed("cardx")
   home <- local_home()
-  series_e2e("forest_hr", "figure",
+  series_e2e("f_forest_hr", "figure",
              list(param = "OS", by = "TRT01A", ref = "Control", comparison = "Drug X", subgroup_vars = "SEX",
                   conditions = list(list(subgroup = "SEX", subgroup_lvl = "F",
                                          where = tflspec::tfl_r("SEX == \"F\"")))),
@@ -250,29 +250,29 @@ test_that("forest_hr: a template report to its ARD (BIGN, HR), a subgroup row", 
              gap = series_gap)
 })
 
-test_that("km_simple: a template report to its ARD (BIGN), the unit days", {
+test_that("f_km_fn: a template report to its ARD (BIGN), the unit days", {
   series_skip()
   skip_if_not_installed("survival")
   skip_if_not_installed("ggsurvfit")
   home <- local_home()
-  series_e2e("km_simple", "figure", list(population = "FAS", param = "OS", by = "TRT01A", time_unit = "days"),
+  series_e2e("f_km_fn", "figure", list(population = "FAS", param = "OS", by = "TRT01A", time_unit = "days"),
              ids = "BIGN", in_code = "[[\"days\"]]", home = home,
              gap = series_gap)
 })
 
-test_that("tflspec_shift: a template report to its ARD (BIGN, an id a parameter)", {
+test_that("t_shift: a template report to its ARD (BIGN, an id a parameter)", {
   series_skip()
   home <- local_home()
-  series_e2e("tflspec_shift", "table",
+  series_e2e("t_shift", "table",
              list(by = "TRT01A", formats = list(n = 0, p = "xx.xx%"),
                   analysis_ids = list(ALT = "ALT_SHIFT")),
              ids = c("BIGN", "ALT_SHIFT", "HGB"), in_code = "ALT_SHIFT", home = home)
 })
 
-test_that("tflspec_listing: a template report and its cards (a listing has no ARD)", {
+test_that("l_records: a template report and its cards (a listing has no ARD)", {
   series_skip()
   home <- local_home()
-  series_e2e("tflspec_listing", "listing",
+  series_e2e("l_records", "listing",
              list(from = "ADAE", columns = list(list(vars = "USUBJID", label = "Subject"),
                                                 list(vars = "AEDECOD"))),
              ids = character(), home = home, ard = FALSE)

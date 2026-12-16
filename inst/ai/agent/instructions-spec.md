@@ -117,7 +117,7 @@ the guard before the template: `Mean (SD): [!r 'N < 3 ~ "{mean:.1f} (-)"',
 "{mean:.1f} ({sd:.2f})"]`.  A template's default drops the SD only at
 n = 1.
 What the study's copy of its series already gives -- the cell rules, the
-digits, in `spec/series/<series>/templates/standard_table_style.yml` and the
+digits, in `spec/series/<series>/templates/style_table.yml` and the
 templates it extends; `study_facts.md` states them -- is not written again; a
 cell form or an N the shell shows otherwise is (above).
 Nor what a template does by default: a template argument is written only
@@ -141,7 +141,7 @@ A table of statistics, as a report SPEC (an AE table by SOC and PT):
 id: T-14-3-1
 kind: table
 label: Treatment-Emergent Adverse Events by System Organ Class and Preferred Term
-template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
+template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}
 data:
   - {id: adsl_sub, from: ADSL, population: SAF}
   - {id: adae_sub, from: ADAE, subjects_in: adsl_sub, where: !r TRTEMFL == "Y"}
@@ -180,7 +180,7 @@ id: T-14-3-1
 kind: table
 label: Treatment-Emergent Adverse Events by System Organ Class and Preferred Term
 template:
-  name: tflspec_v1/tflspec_hierarchy
+  name: tflspec_v1/t_hierarchy
   population: SAF
   from: ADAE
   by: TRT01A
@@ -209,7 +209,7 @@ analysis:
   - {id: SHIFT, method: categorical, data: lb_worst, by: [TRT01A, PARAMCD], variables: [WORST], denominator: column}
 ```
 
-A figure from a template with its own data (`tflspec_v1/km_simple`): the template by `name`, its arguments beside it, and its data as
+A figure from a template with its own data (`tflspec_v1/f_km_fn`): the template by `name`, its arguments beside it, and its data as
 `steps` under `data` (never a bare list) -- the data stage only: `read`,
 `param` (the same endpoint as the template's required `param` argument; and a record condition the shell names).  **Not the template's
 own steps**: no `survfit`, no `time_unit` -- the template makes them, and
@@ -225,7 +225,7 @@ id: F-14-2-2
 kind: figure
 label: "Kaplan-Meier Plot of Overall Survival"
 template:
-  name: tflspec_v1/km_simple
+  name: tflspec_v1/f_km_fn
   population: ITT
   param: OS
   by: TRT01P
@@ -300,7 +300,7 @@ needs that variable in `by`.
   the PTs by theirs; `-n` alone is the count over every column.  `group1`
   alone in place of the `@` key keeps the SOCs alphabetical, whatever the
   PTs are sorted by.
-  With the template `tflspec_v1/tflspec_hierarchy`, its `sort_column` argument names the column whose count orders the rows.
+  With the template `tflspec_v1/t_hierarchy`, its `sort_column` argument names the column whose count orders the rows.
 - **Digits that differ by parameter** (a lab table: ALT one decimal, BILI
   three): by the parameter as the ARD holds it -- the variable the
   analyses' `by` names, each value its code as the data has it, not the
@@ -382,10 +382,10 @@ Group: {RENALGR}"`.
 - **PK concentrations by subject with their summary** (a row a subject
   `ID/Age/Sex`, the time points across, BLQ; N, Mean, SD ... under them, a
   page an analyte and arm): the series has no template for it; write the
-  report on `[<series>/standard_letter, <series>/standard_table_style]` with its own `data`, `analysis` and
+  report on `[<series>/page_standard, <series>/style_table]` with its own `data`, `analysis` and
   `content` items, the page groups by `page_by` (the shell says the rest).
 - **A shift table of counts** (baseline category down, worst post-baseline
-  category across): the template `tflspec_v1/tflspec_shift` (its
+  category across): the template `tflspec_v1/t_shift` (its
   `from`, `by`, `baseline`, `post`, `param_var`) counts a subject once a
   parameter, with a row for the subjects with no baseline category
   (`missing_row`) and a page a parameter; the records the study counts (the
@@ -393,11 +393,11 @@ Group: {RENALGR}"`.
   the template's: `data: [{id: rec_sub, where: !r ...}]`.
 - **A shift table with percents of the Total row** (the % of the arm's
   subjects with a post-baseline value for the parameter, the Missing row
-  among them): the template `tflspec_v1/tflspec_shift` with a cell with `{p}`:
+  among them): the template `tflspec_v1/t_shift` with a cell with `{p}`:
 
   ```yaml
   template:
-    name: tflspec_v1/tflspec_shift
+    name: tflspec_v1/t_shift
     population: SAF
     from: ADLB
     by: TRT01A
@@ -417,7 +417,7 @@ Group: {RENALGR}"`.
   `y_max`, `y_by`), `legend` and `legend_title`, and the colours of some
   values (`colours: {CR: darkgreen, PD: "#D62728"}`, the `colour_by`
   variable's values).  Prefer `plot:` for them.  `x_by`, `y_by` and
-  `colours` work only in `plot:`; `tflspec_v1/km_simple` also
+  `colours` work only in `plot:`; `tflspec_v1/f_km_fn` also
   takes `x_label`, `y_label` and `legend` as arguments under `template:`;
   set one thing in one place only.  A `content:` item (a layer of the
   figure's own, `- geom_hline: {yintercept: 0.5, linetype: dashed}`) is for
@@ -464,7 +464,7 @@ otherwise, and a condition copied as it is can keep no record.
 |---|---|
 | `{left: MedDRA version 27.0, fictional dictionary.}` | `{left: "MedDRA version 27.0, fictional dictionary."}` -- a comma, a colon or `#` in a text: quote it |
 | `label: Shift Table of Laboratory Values: Baseline versus Worst` | `label: "Shift Table of Laboratory Values: Baseline versus Worst"` -- `: ` inside a value is a YAML error; quote every free text |
-| `template: {name: tflspec_v1/km_simple, ...}` with `data.steps` holding `survfit`, or with no `data.steps` | the data stage only: `read`, `param` -- the template makes `time_unit` and `survfit` |
+| `template: {name: tflspec_v1/f_km_fn, ...}` with `data.steps` holding `survfit`, or with no `data.steps` | the data stage only: `read`, `param` -- the template makes `time_unit` and `survfit` |
 | a figure's `{step: flag, variable: SAFFL}` (or a condition on the set's flag) | `data: {source: code, population: SAF, steps: [...]}` -- the analysis set is the report's, on its data; the program joins the records to its subjects |
 | `where: !r TRTEMFL == "Y"` (works, but needs no tag) | `where: TRTEMFL == "Y"` -- a condition is written bare (names, numbers, strings, `== != < <= > >=`, `& \| !`, `%in% c(...)`, `is.na()`, parentheses); R beyond that (`between()`) carries `!r` |
 | `data: [{step: read, dataset: ADTTE}, ...]` | `data: {source: code, steps: [{step: read, dataset: ADTTE}, ...]}` |
@@ -500,7 +500,7 @@ otherwise, and a condition copied as it is can keep no record.
 7. Nothing of the look; the digits only where the shell shows them.
 8. `ai:` is the last top-level key: `assumptions` (each with `from` when
    from a decision) and `confirm`.
-9. A template with its own data (`tflspec_v1/km_simple`) has
+9. A template with its own data (`tflspec_v1/f_km_fn`) has
    `data.steps` of `read` and `param` -- and none of the template's own
    steps (`survfit`, `time_unit`).  A figure's analysis set is its
    data's `population:`, never a `flag` step on the set's flag.

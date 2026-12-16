@@ -31,14 +31,14 @@ test_that("a series' templates are listed by kind, \"<series>/<template>\", with
   # style definitions left out)
   src <- system.file("series", "tflspec_v1", package = "tflspec")
   skip_if_not(dir.exists(file.path(src, "templates")) &&
-                file.exists(file.path(src, "templates", "standard_letter.yml")), "a tflspec with no series styles")
+                file.exists(file.path(src, "templates", "page_standard.yml")), "a tflspec with no series styles")
   lister <- function() data.frame(name = "tflspec_v1", label = "tflspec", released = NA, path = src,
                                   source = "package")
   x <- .tpl_series_templates(lister)
   kind <- stats::setNames(x$kind, x$name)
-  expect_identical(unname(kind[c("tflspec_v1/tflspec_summary", "tflspec_v1/tflspec_listing",
-                                 "tflspec_v1/km_simple")]), c("table", "listing", "figure"))
-  expect_false(any(c("tflspec_v1/standard_letter", "tflspec_v1/standard_letter+standard_table_style", "tflspec_v1/small_letter") %in% x$name))
+  expect_identical(unname(kind[c("tflspec_v1/t_summary", "tflspec_v1/l_records",
+                                 "tflspec_v1/f_km_fn")]), c("table", "listing", "figure"))
+  expect_false(any(c("tflspec_v1/page_standard", "tflspec_v1/page_standard+style_table", "tflspec_v1/page_small") %in% x$name))
   expect_true(all(nzchar(x$label)))
   # a file tflspec does not read as a definition: its own lines (a
   # `figure:` a figure), listed with its label
@@ -364,7 +364,7 @@ test_that("a template's name in a report's file, and its call in the program", {
   expect_identical(.tpl_call_name("demog"), "tfl_tpl()")
   # (one form whatever the template, the name not repeated: #751 item 7)
   expect_identical(.tpl_call_name("no_such_template"), "tfl_tpl()")
-  expect_identical(.tpl_call_name("tflspec_v1/tflspec_summary"), "tfl_template_resolve()")
+  expect_identical(.tpl_call_name("tflspec_v1/t_summary"), "tfl_template_resolve()")
   # (data_id, the analysis data's id, is drawn in the data step)
   expect_identical(.tpl_arg_section("demog", "data_id"), "data")
   expect_identical(.tpl_arg_section("stf_t02_demog", "data_id"), "data")
@@ -393,7 +393,7 @@ test_that("a table field's column choices are the template's data's, not every d
   expect_identical(.tpl_columns(data, "ADAE"), c("USUBJID", "AEDECOD"))
   expect_identical(.tpl_columns(data, NULL), c("USUBJID", "AGE", "SEX", "AEDECOD"))
   expect_identical(.tpl_columns(data, "ADVS"), c("USUBJID", "AGE", "SEX", "AEDECOD"))
-  # tflspec_v1/tflspec_summary's labels (map<column,string>, choices vars(adsl_sub)),
+  # tflspec_v1/t_summary's labels (map<column,string>, choices vars(adsl_sub)),
   # the card's dataset none: ADSL's
   labels <- list(name = "labels", def = list(type = "map<column,string>", input = "table",
                                              choices = "vars(adsl_sub)"))

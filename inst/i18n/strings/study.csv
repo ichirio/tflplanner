@@ -231,3 +231,4 @@
 "Font (font)","フォント（font）"
 "Font language (font_lang)","フォントの言語（font_lang）"
 "Font size, pt (font_size_half_points)","文字の大きさ、pt（font_size_half_points）"
+"The study has old names of the bundled templates (%s), which this tflspec no longer reads, so it is not opened. Run this once in R, then open it again: %s","試験に、付属のシリーズのテンプレートの古い名前があります（%s）。今の tflspec はこの名前を読まないため、試験を開きません。R で次を 1 回実行してから、もう一度開いてください：%s"

@@ -1,4 +1,4 @@
-# tflspec_v1/templates/tflspec_by_visit.yml
+# tflspec_v1/templates/t_by_visit.yml
 # Purpose: To summarise a BDS dataset (ADLB, ADVS, ADEG, an efficacy
 # dataset ...) by parameter and visit: the statistics of the value and of
 # the change from baseline, the columns each group's value and change, a
@@ -18,7 +18,7 @@
 # the study's code lists (study$adam's levels), not from an argument; the
 # parameters' text is value_labels' (by default the study's code list
 # PARAMCD, canon 11-23 Q3).
-# The ARD is the one tflspec_trend reads (canon 12-11): an analysis a
+# The ARD is the one f_trend reads (canon 12-11): an analysis a
 # parameter (its id the parameter's code), the value and the change by the
 # groups and the visit, with the statistics of `statistics` -- by default
 # those of the table and the mean's 95% confidence limits, so that a trend
@@ -35,9 +35,9 @@
 # total, header, paginate).  Its derive: names (not arguments) are worked
 # out from the arguments when the template is resolved; a call or a step
 # whose derived value is nothing is left out.
-name: tflspec_by_visit
+name: t_by_visit
 label: Value and change from baseline by visit
-extends: [standard_letter, standard_table_style]
+extends: [page_standard, style_table]
 params:
   population:
     type: string
@@ -138,7 +138,7 @@ params:
     tier: other
     description: The statistics the ARD holds for the value and the change;
       the cells print some of them.  The default adds the SE and the
-      mean's 95% confidence limits, which tflspec_trend draws.
+      mean's 95% confidence limits, which f_trend draws.
   total:
     type: logical
     input: pick
@@ -303,7 +303,7 @@ derive:
   # one heading, group_header and the two labels make (canon 11-28: the two
   # ways a header is made, not both).  One spanner line a by column (the
   # first's with group_header and its N, each other's its own value, as
-  # tflspec_shift, SR0918), then the value and change headings.
+  # t_shift, SR0918), then the value and change headings.
   bv_header_given: {given: [col_header]}
   bv_by_first: {first: "{by}"}
   bv_by_rest: {rest: "{by}"}
