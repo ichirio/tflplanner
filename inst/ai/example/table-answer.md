@@ -12,7 +12,7 @@ outputs:
   - id: T-14-1-1
     kind: table
     label: Demographic and Baseline Characteristics
-    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
+    template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}
     data:
       - {id: adsl_sub, from: ADSL, population: SAF}
     analysis:
@@ -38,7 +38,7 @@ outputs:
   - id: T-14-3-1
     kind: table
     label: Treatment-Emergent Adverse Events by System Organ Class and Preferred Term
-    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
+    template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}
     data:
       - {id: adsl_sub, from: ADSL, population: SAF}
       - {id: adae_sub, from: ADAE, subjects_in: adsl_sub, where: !r TRTEMFL == "Y"}

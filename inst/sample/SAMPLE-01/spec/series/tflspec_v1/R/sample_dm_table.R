@@ -4,7 +4,7 @@
 #' function of the series becomes a card once its roxygen has a
 #' `@section tflspec:` (its dictionary entry, below).  It is a content function: it takes the
 #' ARD and returns the whole table's plan.  tflspec_v1's
-#' templates build this with cards (tflspec_summary's content cards), the template to use; this
+#' templates build this with cards (t_summary's content cards), the template to use; this
 #' sample shows how a company defines a function of its own, and may be
 #' deleted from its copy of the series.
 #'

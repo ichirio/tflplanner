@@ -7,11 +7,11 @@
 #' time, each tagged with its condition's `analysis_id`.  A condition is a
 #' parameter's value and, if given, an R condition on the records (a
 #' visit), so one parameter may be two analyses.  tflspec_v1's templates
-#' build this with cards (tflspec_shift's analysis row, an analysis a
+#' build this with cards (t_shift's analysis row, an analysis a
 #' parameter), the template to use; this sample shows how a company defines
 #' a function of its own, and may be deleted from its copy.
 #'
-#' It makes the calls tflspec_shift's analysis makes, with the same
+#' It makes the calls t_shift's analysis makes, with the same
 #' functions (cards' `ard_tabulate()`, the study helpers'
 #' `missing_level()`), so the counts are the same: the cells (by the
 #' groups, the parameter and the category after baseline), and with the
@@ -80,7 +80,7 @@ sample_shift_ard <- function(data, by, defs, param_var = "PARAMCD",
   if (any(!is.na(ord))) {
     defs <- defs[order(ord, seq_len(nrow(defs)), na.last = TRUE), , drop = FALSE]
   }
-  # (as tflspec_shift's program: the missing level at baseline first)
+  # (as t_shift's program: the missing level at baseline first)
   if (isTRUE(missing)) data[[baseline_var]] <- missing_level(data[[baseline_var]], missing_text)
   # the calls: the cells, and with the totals the Total row, the Total
   # column and their corner (the variables and the groups of each)
@@ -100,7 +100,7 @@ sample_shift_ard <- function(data, by, defs, param_var = "PARAMCD",
   out <- list()
   for (cl in calls) {
     # (blanks as NA and the call's variable's unused levels dropped, over all
-    # the records, as the program of tflspec_shift's calls does)
+    # the records, as the program of t_shift's calls does)
     dl <- dplyr::mutate(data, dplyr::across(dplyr::where(is.character), ~ dplyr::na_if(.x, "")),
                         dplyr::across(dplyr::any_of(cl$variables) & dplyr::where(is.factor), droplevels))
     for (i in seq_len(nrow(defs))) {

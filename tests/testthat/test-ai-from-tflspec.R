@@ -27,7 +27,8 @@ afts_book <- function() system.file("ai", "example", "onco_toc_shell.xlsx", pack
 test_that("the AI's TOC lines and draft rows read the report's set where its data keeps it (S3)", {
   l <- spec_output("listing", "L-1", label = "Records", content = list(tflspec::tfl_item("plan_listing", list(
     cols = list(tflspec::tfl_call("listing_col", list(vars = "USUBJID")))))))
-  l$data <- list(source = "dataset", dataset = "ADVS", population = "SAF")
+  l$data <- list(source = "dataset", data = "advs_sub")
+  l$ard$analysis_data <- list(list(id = "advs_sub", from = "ADVS", population = "SAF"))
   d <- afts_dir(list(l))
   expect_identical(.ai_draft_rows(d)$population, "SAF")
   expect_identical(.ai_toc_add(d, "L-1"), "L-1")
@@ -194,7 +195,7 @@ test_that("an AI draft with pk_conc builds in tfl_ai_run(): the parts' objects, 
   expect_true(file.exists(file.path(d, rp$rtf)))
   rtf <- paste(readLines(file.path(d, rp$rtf), warn = FALSE), collapse = "\n")
   expect_match(rtf, "Summary Statistics", fixed = TRUE)
-  # its widths are the style's: standard_table_style's plan_columns (40 / 18,
+  # its widths are the style's: style_table's plan_columns (40 / 18,
   # canon 12-06) is in the resolved report, so the AI writes none of its
   # own into its file (the style's fixed widths win over "auto")
   f <- file.path(d, "ai", "spec", "outputs", "T-14-3-5.yml")

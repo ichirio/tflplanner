@@ -1,17 +1,25 @@
-# tflspec_v1/templates/km_simple.yml
-name: km_simple
+# tflspec_v1/templates/f_km_fn.yml
+name: f_km_fn
 label: KM curves
-extends: [standard_letter, standard_figure_style]
+extends: [page_standard, style_figure]
 figure: km_curves
 params:
+  param:
+    type: string
+    input: pick
+    choices: levels(PARAMCD)
+    required: true
+    step: data
+    tier: required
+    description: The parameter (PARAMCD) whose time to event is drawn; no default, give the endpoint (OS, PFS ...). A where on the report's own adtte_sub row replaces it.
   population:
     type: string
     input: pick
     choices: populations
-    default: !series population_efficacy
+    required: true
     step: data
-    tier: usual
-    description: The analysis set adsl_sub keeps (data.yml's populations).
+    tier: required
+    description: The analysis set adsl_sub keeps (data.yml's populations); no default, give the one the table or figure is of.
   where:
     type: r
     input: condition
@@ -106,9 +114,9 @@ params:
     tier: other
     description: Where the legend goes (inside at the top right, bottom); none for no legend.
 derive:
-  # adtte_sub's records: the parameter (the row's own, OS), and the where
+  # adtte_sub's records: the parameter (`param`, required), and the where
   # param after it (canon 12-07)
-  rec_where: {if: "{where}", then: 'PARAMCD == "OS" & ({where})', else: 'PARAMCD == "OS"'}
+  rec_where: {if: "{where}", then: 'PARAMCD == "{param}" & ({where})', else: 'PARAMCD == "{param}"'}
 data:
   - id: adsl_sub
     from: ADSL

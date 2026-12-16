@@ -1,6 +1,6 @@
 id: T-14-2-1
 kind: table
-template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
+template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}
 label: Best Overall Response and Objective Response Rate
 codelists:
   AVALC:

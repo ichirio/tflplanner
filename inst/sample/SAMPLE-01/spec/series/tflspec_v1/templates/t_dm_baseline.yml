@@ -1,19 +1,27 @@
-# tflspec_v1/templates/demog_baseline.yml -- a report template: the
-# demographics and baseline characteristics as tflspec_summary with only
+# tflspec_v1/templates/t_dm_baseline.yml -- a report template: the
+# demographics and baseline characteristics as t_summary with only
 # its defaults changed (spec 3-1-7, canon 2026-12-11).  It adds no
-# processing: the data, the analysis and the cards are tflspec_summary's.
-# The base data is tflspec_summary's subject row, adsl_sub from ADSL.  Its
+# processing: the data, the analysis and the cards are t_summary's.
+# The base data is t_summary's subject row, adsl_sub from ADSL.  Its
 # defaults are the variable mapping -- the groups (by: TRT01A) and the
 # values' labels from the study's code lists (a list the study has not got,
 # or a variable no analysis reads, is left out) -- and the missing row.
 # The report number, its title and the analysis variables are not here:
 # tflspec cannot know them; tflplanner sets them (canon 1.12), so
-# continuous and categorical stay as tflspec_summary has them (one of the
+# continuous and categorical stay as t_summary has them (one of the
 # two given).
-name: demog_baseline
+name: t_dm_baseline
 label: Demographics
-extends: tflspec_summary
+extends: t_summary
 params:
+  population:
+    default: !series population_safety
+    required: false
+    tier: usual
+    description: The analysis set adsl_sub keeps (data.yml's populations); the safety set by default.
+    help:
+      en: "The analysis set adsl_sub keeps (data.yml's populations); the safety set by default."
+      ja: "adsl_sub に残す解析対象集団（data.yml の populations）。デフォルトは安全性解析対象集団です。"
   by:
     default: [TRT01A]
     required: false

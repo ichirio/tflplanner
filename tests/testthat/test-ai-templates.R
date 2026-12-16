@@ -54,7 +54,7 @@ test_that("templates = TRUE / FALSE: the setting at each request's head; FALSE a
   f1 <- paste(readLines(file.path(d1, "ai", "requests", "figure-1.md"), encoding = "UTF-8"), collapse = "
 ")
   expect_match(f1, "- F-14-2-2: [^
-]*`tflspec_v1/km")
+]*`tflspec_v1/f_km")
   expect_false(grepl("`demog`", f1, fixed = TRUE))
   # all of them, with their arguments, in the file every request names
   tp <- paste(readLines(file.path(d1, "ai", "templates.md"), encoding = "UTF-8"), collapse = "
@@ -169,7 +169,7 @@ test_that("answers with templates: checked, written, built (RTF, PNG); a bad arg
     "outputs:",
     "  - id: T-14-2-1",
     "    kind: table",
-    "    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}",
+    "    template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}",
     "    label: Sex by arm",
     "    data:",
     "      - {id: adsl_sub, from: ADSL, population: ITT}",
@@ -246,7 +246,7 @@ test_that("what every request repeats is a file, written once", {
   expect_false(grepl("### ADSL", ae, fixed = TRUE))
   fg <- paste(readLines(file.path(d1, "ai", "requests", "figure-1.md"), encoding = "UTF-8"), collapse = "\n")
   expect_match(fg, "Follow `instructions-figure.md`", fixed = TRUE)
-  expect_match(fg, "- F-14-2-2: `tflspec_v1/km", fixed = TRUE)
+  expect_match(fg, "- F-14-2-2: `tflspec_v1/f_km", fixed = TRUE)
   ae0 <- paste(readLines(file.path(d0, "ai", "requests", "ae-1.md"), encoding = "UTF-8"), collapse = "\n")
   expect_false(grepl("templates", ae0, fixed = TRUE))
   # AGENTS.md says to read them
@@ -256,11 +256,13 @@ test_that("what every request repeats is a file, written once", {
   expect_identical(readLines(file.path(d1, ".github", "copilot-instructions.md")),
                    readLines(file.path(d1, "AGENTS.md")))
   # the likely templates, from a title
+  # (by the labels: "Demographics", and t_shift's "Shift from baseline" ties
+  # with demog's "Demographics", the series' first; no sample, 6-3-3-3)
   expect_identical(.ai_templates_likely("Demographic and Baseline Characteristics", "table"),
-                   c("tflspec_v1/demog_baseline", "demog", "stf_t02_demog"))
+                   c("tflspec_v1/t_dm_baseline", "tflspec_v1/t_shift", "demog"))
   # (the series' listing template ties with the registry's: the series' first)
   expect_identical(.ai_templates_likely("Listing of Deaths", "table"),
-                   c("tflspec_v1/tflspec_listing", "listing"))
+                   c("tflspec_v1/l_records", "listing"))
   expect_identical(.ai_templates_likely("", "table"), character())
 })
 
@@ -344,9 +346,9 @@ test_that("a listing drafted from the listing template is checked as a template,
     "outputs:",
     "  - id: L-1",
     "    kind: listing",
-    "    template: {name: tflspec_v1/standard_letter}",
+    "    template: {name: tflspec_v1/page_standard}",
     "    label: Listing of adverse events",
-    "    data: {source: dataset, dataset: ADAE}",
+    "    data: [{id: adae_sub, from: ADAE}]",
     "    content:",
     "      - plan_listing: {cols: [{listing_col: {vars: [USUBJID]}}]}",
     "    page: {titles: {\"1\": {center: Listing 16.2.1}}}",
@@ -571,10 +573,10 @@ test_that("templates.md never cuts a default, and lists km's look as its paramet
   d <- tempfile()
   on.exit(unlink(d, recursive = TRUE))
   tplfig_study(d, c("adsl", "adtte"), "AIT-1")
-  o <- tflspec::tfl_output("F-9-ait", "figure", common = list(population = "SAF"), label = "KM",
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output("F-9-ait", "figure", label = "KM",
                   data = list(steps = list(list(step = "read", dataset = "ADTTE"),
                                            list(step = "param", value = "PFS"))),
-                  template = c(list(name = "km"), km_survival_args(by = "TRT01A")))
+                  template = c(list(name = "km"), km_survival_args(by = "TRT01A"))), "SAF")
   o$plot <- list(risk_title = "Number at risk")
   tflspec::tfl_write_output(o, file.path(d, "spec", "outputs", "F-9-ait.yml"))
   p <- suppressMessages(suppressWarnings(tflspec::tfl_check_spec(d)))
@@ -585,6 +587,14 @@ test_that("templates.md never cuts a default, and lists km's look as its paramet
   p <- suppressMessages(suppressWarnings(tflspec::tfl_check_spec(d)))
   expect_identical(p$item[p$level == "error"], "plot$censor_shape")
   expect_identical(tflspec::tfl_check_fig_design(tflspec:::.fig_design_of_output(o))$field, "censor_shape")
+})
+
+test_that("6-3-3-3: the likely templates by kind and title, the series' first on a tie, no ai: false sample", {
+  skip_on_cran()
+  dm <- .ai_templates_likely("Demographic and Baseline Characteristics", "table")
+  expect_identical(dm[[1L]], "tflspec_v1/t_dm_baseline")
+  expect_false(any(grepl("/sample_", dm, fixed = TRUE)))
+  expect_identical(.ai_templates_likely("Listing of Deaths", "table")[[1L]], "tflspec_v1/l_records")
 })
 
 test_that("a template is offered to the agent only when its `ai` flag is TRUE", {
@@ -606,4 +616,15 @@ test_that("a template is offered to the agent only when its `ai` flag is TRUE", 
   expect_identical(shown(), c(FALSE, FALSE, FALSE))
   suppressMessages(reg(TRUE))
   expect_identical(shown(), c(TRUE, TRUE, TRUE))
+})
+
+test_that("the template prompts: required arguments always, the others only when they differ from the default (canon 12-11)", {
+  for (f in c("templates-table", "templates-figure")) {
+    txt <- .ai_prompt_file(f)
+    expect_match(txt, "Always give the required arguments", fixed = TRUE, info = f)
+    expect_match(txt, "only when it differs from the default", fixed = TRUE, info = f)
+    expect_false(grepl("asks to differ from the default", txt, fixed = TRUE), info = f)
+  }
+  # the figure example gives the efficacy set of its required `population`
+  expect_match(.ai_prompt_file("templates-figure"), "name: tflspec_v1/f_km_fn\n  population: FAS", fixed = TRUE)
 })

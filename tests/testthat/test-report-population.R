@@ -449,7 +449,7 @@ test_that("a TOC taken in moves a report's set where its data keeps it, its toc 
   # the listing: its row, its data's set, its toc line (L-16-2-7 kept SAF before)
   expect_identical(lf_rows(q, "listings", "L-16-2-7")$population_id, "SCRF")
   o <- q$spec$outputs[["L-16-2-7"]]
-  expect_identical(o$data$population, "SCRF")
+  expect_identical(tflspec::tfl_report_set(o), "SCRF")
   expect_null(o$common$population)
   expect_identical(toc_pop(q$spec$study, "L-16-2-7"), "SCRF")
   expect_identical(report_population(q, "L-16-2-7"), "SCRF")
@@ -464,7 +464,7 @@ test_that("a TOC taken in moves a report's set where its data keeps it, its toc 
   expect_identical(toc_pop(q$spec$study, "T-14-1-1"), "SCRF")
   # the view's edits taken in, as a save takes them: the sets stay
   now <- .spec_now(q)
-  expect_identical(now$outputs[["L-16-2-7"]]$data$population, "SCRF")
+  expect_identical(tflspec::tfl_report_set(now$outputs[["L-16-2-7"]]), "SCRF")
   expect_identical(now$outputs[["F-14-2-3"]]$data$population, "SCRF")
   expect_identical(toc_pop(now$study, "L-16-2-7"), "SCRF")
   # the summary: a line for each report already there whose set moved
@@ -511,7 +511,7 @@ test_that("a report of its own rows set to another set has one set on its rows, 
   o$ard$analyses <- Filter(function(a) !identical(a$id, "BIGN"), o$ard$analyses)
   p <- .spec_set_output(p, id, o)
   o <- p$spec$outputs[[id]]
-  expect_identical(o$template, list(name = "tflspec_v1/standard_letter+standard_table_style"))
+  expect_identical(o$template, list(name = "tflspec_v1/page_standard+style_table"))
   expect_identical(tflspec::tfl_report_set(o), "SAF")
   q <- set_report_population(p, id, other)
   w <- q$spec$outputs[[id]]
@@ -535,9 +535,9 @@ test_that("a template that takes the set as an argument: every write of the repo
   p <- s$planner
   other <- setdiff(as.character(stats::na.omit(p$ard$populations$population_id)), "SAF")[1L]
   skip_if(is.na(other), "the sample study has one population")
-  # forest_hr (a figure: its set on its data) and tflspec_v1/tflspec_hierarchy
-  # (a table: its set in common:), each with a shown `population`
-  tpls <- c(`F-H5-1` = "forest_hr", `T-H5-2` = "tflspec_v1/tflspec_hierarchy")
+  # forest_hr (a figure: its set on its data) and tflspec_v1/t_hierarchy
+  # (a table: its set a template argument), each with a shown `population`
+  tpls <- c(`F-H5-1` = "forest_hr", `T-H5-2` = "tflspec_v1/t_hierarchy")
   invisible(tryCatch(tfl_copy_templates(s$path, tpls[["T-H5-2"]]), error = function(e) NULL))
   tpls <- tpls[vapply(tpls, function(nm) .tpl_pop_is_arg(.tpl_params(nm)), NA)]
   skip_if(!length(tpls), "this tflspec has no template that takes the set as an argument")

@@ -518,7 +518,7 @@ test_that("a new study's requests describe the series chosen, copied before they
   expect_false(dir.exists(file.path(d, "spec", "series", "tflspec_v1")))
   ai <- unlist(lapply(list.files(file.path(d, "ai"), "[.]md$", full.names = TRUE, recursive = TRUE),
                       readLines, encoding = "UTF-8", warn = FALSE))
-  expect_true(any(grepl("acme_v1/standard_table_style", ai, fixed = TRUE)))
+  expect_true(any(grepl("acme_v1/style_table", ai, fixed = TRUE)))
 })
 
 test_that("the requests written into a study open: its study.yml and spec kept", {
@@ -1332,8 +1332,8 @@ test_that("the drafts' check: a level and what is to confirm a report, the fix t
   invisible(tfl_copy_templates(path, series = test_series))
   file.copy(sample_tokens_file(), file.path(path, "spec", "options.yml"))
   # (T-1 counts no BIGN: its own header, of the style's card id `header`, has
-  # no N -- standard_table_style's "(N={n})" would be a WARNING, N=NA)
-  writeLines(c("id: T-1", "kind: table", "label: One", "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}",
+  # no N -- style_table's "(N={n})" would be a WARNING, N=NA)
+  writeLines(c("id: T-1", "kind: table", "label: One", "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}",
                "content:", "  - table_plan: {cols: TRT01A}", "  - id: header",
                "    plan_col_header: {header: [{line: '1', cols: .values, span: each, text: '{col}'}]}",
                "ai:", "  confirm:", "    - {where: content, item: plan_cells, why: the decimals}"),
