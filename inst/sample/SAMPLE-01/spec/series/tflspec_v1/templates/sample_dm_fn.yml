@@ -10,6 +10,7 @@
 # inst/examples/dm-three-forms/.
 name: sample_dm_fn
 label: "Demographics: a sample of an analysis and a content function (use t_summary)"
+ai: false
 extends: [page_standard, style_table]
 params:
   population:

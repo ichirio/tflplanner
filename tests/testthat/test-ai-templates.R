@@ -256,8 +256,10 @@ test_that("what every request repeats is a file, written once", {
   expect_identical(readLines(file.path(d1, ".github", "copilot-instructions.md")),
                    readLines(file.path(d1, "AGENTS.md")))
   # the likely templates, from a title
+  # (by the labels: "Demographics", and t_shift's "Shift from baseline" ties
+  # with demog's "Demographics", the series' first; no sample, 6-3-3-3)
   expect_identical(.ai_templates_likely("Demographic and Baseline Characteristics", "table"),
-                   c("tflspec_v1/t_dm_baseline", "demog", "stf_t02_demog"))
+                   c("tflspec_v1/t_dm_baseline", "tflspec_v1/t_shift", "demog"))
   # (the series' listing template ties with the registry's: the series' first)
   expect_identical(.ai_templates_likely("Listing of Deaths", "table"),
                    c("tflspec_v1/l_records", "listing"))
@@ -585,6 +587,14 @@ test_that("templates.md never cuts a default, and lists km's look as its paramet
   p <- suppressMessages(suppressWarnings(tflspec::tfl_check_spec(d)))
   expect_identical(p$item[p$level == "error"], "plot$censor_shape")
   expect_identical(tflspec::tfl_check_fig_design(tflspec:::.fig_design_of_output(o))$field, "censor_shape")
+})
+
+test_that("6-3-3-3: the likely templates by kind and title, the series' first on a tie, no ai: false sample", {
+  skip_on_cran()
+  dm <- .ai_templates_likely("Demographic and Baseline Characteristics", "table")
+  expect_identical(dm[[1L]], "tflspec_v1/t_dm_baseline")
+  expect_false(any(grepl("/sample_", dm, fixed = TRUE)))
+  expect_identical(.ai_templates_likely("Listing of Deaths", "table")[[1L]], "tflspec_v1/l_records")
 })
 
 test_that("a template is offered to the agent only when its `ai` flag is TRUE", {

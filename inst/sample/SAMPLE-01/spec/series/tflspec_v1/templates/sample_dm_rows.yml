@@ -8,6 +8,7 @@
 # demographics in three forms: inst/examples/dm-three-forms/.
 name: sample_dm_rows
 label: "Demographics: a sample of an analysis function (use t_summary)"
+ai: false
 extends: t_summary
 params:
   population:

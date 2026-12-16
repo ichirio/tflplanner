@@ -9,6 +9,7 @@
 # company may delete it from its copy.
 name: sample_shift_fn
 label: "Shift from baseline: a sample of an analysis function (use t_shift)"
+ai: false
 extends: t_shift
 params:
   analysis_ids: !unset

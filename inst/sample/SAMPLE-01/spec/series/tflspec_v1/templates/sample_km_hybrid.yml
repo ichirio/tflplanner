@@ -7,6 +7,7 @@
 # copy.
 name: sample_km_hybrid
 label: "KM curves: a sample of a part function among cards (use f_km)"
+ai: false
 extends: [page_standard, style_figure]
 params:
   param:

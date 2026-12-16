@@ -128,35 +128,35 @@ templates/sample_dm_fn.yml:
     version: 0.0.24.9238
     template: sample_dm_fn
   at: 2026-12-13 00:47:36
-  md5: 55c41791671e13e8798eaa097db9639e
+  md5: 4e5915427b3e748cb847cb4fc1a8892a
 templates/sample_dm_rows.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: sample_dm_rows
   at: 2026-12-15 11:00:00
-  md5: 6e2c2fe3596a8a4bc2bf627fa7de1170
+  md5: d7ceaaa440f9cc72b7f019c12cfa7bcd
 templates/sample_km_fn.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: sample_km_fn
   at: 2026-12-13 00:47:36
-  md5: 4303474b636de2270471ed8f3ac959ad
+  md5: 326063d4db07e2077e7242e7f8b4c020
 templates/sample_km_hybrid.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: sample_km_hybrid
   at: 2026-12-13 00:47:36
-  md5: 4dce39f52435a41e221991113a6f2b05
+  md5: f98d0d76c48681038960ef8eb85e64e0
 templates/sample_shift_fn.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: sample_shift_fn
   at: 2026-12-13 00:47:36
-  md5: 93573bd41ded5f029ee8deb6e40eefee
+  md5: 3b4987622c89ef13ff5a75b71a3f348b
 templates/style_figure.yml:
   from:
     source: package
