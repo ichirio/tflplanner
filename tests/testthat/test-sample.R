@@ -248,3 +248,16 @@ test_that("the sample's files take only the keys tflspec's list has, its reports
     expect_false(is.unsorted(match(k, order_of)), info = basename(f))
   }
 })
+
+test_that("the sample study's SPEC gives no error row from tfl_check_spec()", {
+  skip_on_cran()
+  home <- withr_tempdir()
+  old <- options(tflplanner.home = home)
+  on.exit(options(old), add = TRUE)
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
+  s <- suppressMessages(create_sample_study(run = FALSE))
+  p <- suppressMessages(tflspec::tfl_check_spec(s$path))
+  err <- p[p$level == "error", , drop = FALSE]
+  expect_identical(nrow(err), 0L,
+                   info = paste0("[", err$output_id, " | ", err$item, "] ", err$message, collapse = "\n"))
+})
