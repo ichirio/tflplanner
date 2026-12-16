@@ -508,8 +508,15 @@ studies_root <- function(home = tflplanner_home()) {
   lapply(as.list(x), as.character)
 }
 
+# The form of the state file.  3: the ARD sheets conditions and ards have
+# their open columns (a state of form 2 may have lost them when it was read
+# back and saved)
+.state_format <- 3L
+
+.state_is_old <- function(st) !is.null(st$files) && (st$format %||% 1L) < .state_format
+
 .state_of <- function(study) {
-  list(format = 2L,
+  list(format = .state_format,
        tflplanner = as.character(utils::packageVersion("tflplanner")),
        saved = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
        path = study$path,
