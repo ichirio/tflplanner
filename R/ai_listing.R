@@ -2,9 +2,10 @@
 #  AI-assisted drafting: a listing, in the table task
 # ----------------------------------------------------------------------------
 #  A TOC row of a listing is drafted with the tables (its family `listing`,
-#  its answer a report of `kind: listing`): its records (`data: {source:
-#  dataset, dataset, population, where, sort}`, or one of the report's
-#  analysis data) and one plan_listing item, its columns listing_col()s.
+#  its answer a report of `kind: listing`): its records (its `data:` rows,
+#  the listing printing the last -- `from`, `population`, `where`,
+#  `arrange`, spec 9-3; the model's map `{source: dataset, data: <id>}`
+#  names it) and one plan_listing item, its columns listing_col()s.
 #  What defines it is checked as a table's is: the analysis set, and a
 #  dataset of parameters kept to the shell's (or PARAM shown) -- without
 #  them it is no report, an error (10/24).
@@ -31,62 +32,59 @@
   par_rx <- "\\bPARAM(CD|N)?\\b"
   says_par <- function(x) any(grepl(par_rx, unlist(lapply(x, as.character))))
   d <- o[["data"]]
-  if (!is.list(d) || !length(d)) {
+  ad <- o[["ard"]]$analysis_data %||% list()
+  ad_ids <- vapply(ad, function(a) .ai_scalar_text(a[["id"]]) %||% NA_character_, "")
+  # (the row it prints: the one its data map names, spec 9-3)
+  data_id <- if (is.list(d)) .ai_scalar_text(d[["data"]])
+  if (!is.list(d) || !length(d) || is.null(data_id)) {
     add("data", paste("says no records: a flat list of definitions, the listing printing the last:",
                       "`- {id: <id>, from: <ADaM>, population: <analysis set>, where: ..., arrange: [...]}`"))
-    d <- list()
   } else if (!identical(.ai_scalar_text(d[["source"]]), "dataset")) {
     add("data source", "is `dataset` for a listing (its records, read from a dataset or an analysis data)")
   }
-  data_id <- .ai_scalar_text(d[["data"]])
-  ds <- toupper(.ai_scalar_text(d[["dataset"]]) %||% "")
-  pop <- .ai_scalar_text(d[["population"]])
-  chk_pop("data population", pop)
   have <- character()
-  has_pop <- !is.null(pop)
-  kept <- says_par(d[["where"]])
-  ad <- o[["ard"]]$analysis_data %||% list()
-  ad_ids <- vapply(ad, function(a) .ai_scalar_text(a[["id"]]) %||% NA_character_, "")
+  has_pop <- FALSE
+  kept <- FALSE
+  rec <- list()
+  ds <- ""
   if (!is.null(data_id)) {
-    both <- tflspec::.data_both(data_id, d[["dataset"]], pop)
-    if (length(both)) add("data", tflspec::.data_both_text(both))
     if (!data_id %in% ad_ids) {
       add("data data", sprintf("%s is not an analysis_data id of this report%s", sQuote(data_id, FALSE),
                                if (length(ad_ids)) sprintf(" (%s)", paste(ad_ids, collapse = ", ")) else ""))
-      ds <- ""
     } else {
-      # the data it is made from, to its dataset: its population, its
-      # parameters, the columns it adds or derives
+      # the row it prints, then the rows it is made from, to its dataset:
+      # their population, their parameters, the columns they add or derive
+      rec <- ad[[max(which(ad_ids == data_id))]]
+      a <- rec
       id <- data_id
       seen <- character()
       coded <- FALSE
-      while (!is.na(id) && id %in% ad_ids && !id %in% seen) {
+      repeat {
         seen <- c(seen, id)
-        a <- ad[[match(id, ad_ids)]]
         coded <- coded || !is.null(a[["code"]])
         chk_pop(sprintf("data %s population", id), .ai_scalar_text(a[["population"]]))
         has_pop <- has_pop || !is.null(a[["population"]]) || !is.null(a[["subjects_in"]])
         kept <- kept || says_par(a[["where"]]) || says_par(a[["code"]])
         have <- c(have, .ai_derived_names(a[["derive"]]), unlist(a[["add"]]))
         id <- .ai_scalar_text(a[["from"]]) %||% NA_character_
+        if (is.na(id) || !id %in% ad_ids || id %in% seen) break
+        a <- ad[[match(id, ad_ids)]]
       }
       # (a step of R code makes columns the check cannot know, as a
       # table's: its columns are not checked against the dataset's)
       ds <- toupper(if (!is.na(id) && !id %in% ad_ids && !coded) id else "")
+      if (is.na(id) && !coded) add(sprintf("data %s from", data_id), "says no dataset")
     }
-  } else if (!nzchar(ds)) {
-    add("data dataset", "is missing: the dataset the listing's records are read from")
   }
   if (!is.null(known_ds) && nzchar(ds) && !ds %in% known_ds) {
-    add(if (is.null(data_id)) "data dataset" else "data from",
-        sprintf("%s is not among the datasets given (%s)", ds, paste(known_ds, collapse = ", ")))
+    add("data from", sprintf("%s is not among the datasets given (%s)", ds, paste(known_ds, collapse = ", ")))
     ds <- ""
   }
   # (a listing made by a template has no analysis set: ADSL's subjects it
   # keeps are its `subset`)
   if (!has_pop && !from_template) {
     add("data population", paste(
-      "the listing names no analysis set (`data.population`, or its analysis data's):",
+      "the listing names no analysis set (the `population` of the data row it prints, or of a row it reads):",
       "write the one the shell says; if the shell does not say it, ask it in a question --",
       "do not guess"))
   }
@@ -131,10 +129,10 @@
   # the columns, the order, the condition: the dataset's (or made on the way)
   if (!is.null(vars) && nzchar(ds)) {
     p <- rbind(p, .ai_check_vars(shown, vars, ds, have, paste(at, "content plan_listing cols")))
-    p <- rbind(p, .ai_check_vars(sub("^-", "", unlist(d[["sort"]])), vars, ds, have,
-                                 paste(at, "data sort")))
-    p <- rbind(p, .ai_check_vars(.ai_r_names(d[["where"]]), vars, ds, have, paste(at, "data where"),
-                                 "warning"))
+    p <- rbind(p, .ai_check_vars(sub("^-", "", unlist(rec[["arrange"]])), vars, ds, have,
+                                 paste(at, "data", data_id, "arrange")))
+    p <- rbind(p, .ai_check_vars(.ai_r_names(rec[["where"]]), vars, ds, have,
+                                 paste(at, "data", data_id, "where"), "warning"))
   }
   # a dataset of parameters: kept to the shell's, or the parameter shown
   if (ds %in% bds && !kept && !any(grepl(par_rx, shown))) {

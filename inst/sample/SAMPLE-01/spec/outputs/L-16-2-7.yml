@@ -5,14 +5,14 @@ label: Listing of severe treatment-emergent adverse events
 template:
   name: tflspec_v1/standard_letter
 data:
-  source: dataset
-  dataset: ADAE
-  population: SAF
-  where: !r AESEV == "SEVERE" & TRTEMFL == "Y"
-  sort:
-    - TRT01AN
-    - USUBJID
-    - ASTDT
+  - id: adae_sub
+    from: ADAE
+    population: SAF
+    where: !r AESEV == "SEVERE" & TRTEMFL == "Y"
+    arrange:
+      - TRT01AN
+      - USUBJID
+      - ASTDT
 content:
   - plan_listing:
       cols:
