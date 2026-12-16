@@ -654,19 +654,29 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   list(kind = kind, rows = rows, blocked = blocked)
 }
 
+# Warnings that ask for a repair round (6-4-3-4): the collect's own and the
+# data checks' (tfl_ai_run()'s `repair_warn`), not the SPEC check's other
+# warnings, which are only said.  A run of an older tflplanner: all
+.ai_api_warn_repair <- function(rows) {
+  is.null(rows$repair_warn) || any(rows$repair_warn %in% TRUE & rows$status %in% "warning")
+}
+
 # The repair to send: tflplanner's repair files for the request, else
 # what the check said (an unreadable draft: design 4.6)
 .ai_api_repair <- function(study_dir, request, chk, v, round) {
   ai <- file.path(study_dir, "ai")
   head <- sprintf(paste0("The program checked and built your drafts for request %s (round %d). ",
-                         "Problems are left: fix them and return each changed draft whole, in ",
-                         "<file> blocks, as the API notes say.\n"), request, round)
+                         "Problems are left: deal with them as the repair below says, and return ",
+                         "each changed draft whole, in <file> blocks, as the API notes say.\n"),
+                  request, round)
   if (inherits(chk$res, "error")) {
     return(paste0(head, "\nThe check could not read the drafts: ",
                   tflspec::.ai_one_line(conditionMessage(chk$res)), "\n"))
   }
   rows <- v$rows
+  # (the SPEC checks with the data, run.R's, 6-4-3-4: <request>-check.md)
   files <- c(if (any(rows$status %in% c("error", "warning"))) file.path("repairs", paste0(request, ".md")),
+             if (any(rows$status %in% c("error", "warning"))) file.path("repairs", paste0(request, "-check.md")),
              if (any(!is.na(rows$rtf_problem))) file.path("repairs", paste0(request, "-build.md")))
   blocks <- unlist(lapply(files, function(f) .ai_api_file_block(ai, f)))
   said <- rows[rows$status %in% c("error", "warning") & !is.na(rows$first), , drop = FALSE]
@@ -1081,7 +1091,11 @@ print.tfl_ai_api_run <- function(x, ...) {
       } else if (!is.null(rv)) {
         skipped <- if (max_repairs == 0L) "study.yml's ai: repair_rounds is 0" else "no round was left"
       }
-    } else if (v$kind %in% c("warning", "problem") && left) {
+    } else if ((identical(v$kind, "problem") || (identical(v$kind, "warning") && .ai_api_warn_repair(v$rows))) &&
+               left &&
+               # (warnings a repair's reply left as they were, with no draft
+               # changed: kept, with its questions -- not sent again, 6-4-3-4)
+               !(identical(v$kind, "warning") && repairs > 0L && !any(startsWith(wrote, "WROTE ")))) {
       nxt <- list(.ai_api_text(.ai_api_repair(study_dir, req, chk, v, round)))
       repairs <- repairs + 1L
     } else if (identical(v$kind, "warning") && !reviewed &&
