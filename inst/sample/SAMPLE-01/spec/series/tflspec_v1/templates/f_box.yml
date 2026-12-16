@@ -1,4 +1,4 @@
-# tflspec_v1/templates/tflspec_box.yml
+# tflspec_v1/templates/f_box.yml
 # Purpose: To draw the distribution of a value over an ordered x, a box a
 # group at each x (canon 12-11): a lab, a vital sign or an efficacy value
 # or its change from baseline by visit, a PK concentration by time, ...
@@ -18,8 +18,8 @@
 # default (canon 12-07).  x's order is the study's code list of it (the
 # ARD's order of x, study$adam's levels), not an argument; the colours the
 # figure style's treatment palette (a group's own by `colours`).
-# The look shared with tflspec_trend: the same x, by and figure style (line
-# width and text size of standard_figure_style, theme_tfl()); the params
+# The look shared with f_trend: the same x, by and figure style (line
+# width and text size of style_figure, theme_tfl()); the params
 # both have are defined alike (test-tpl-box.R checks it), and so is the N
 # table under the x axis (n_table, on by default): a plot of its own under
 # the figure (wrap_plots), its x the figure's.
@@ -34,9 +34,9 @@
 # arguments when the template is resolved; a card whose derived value is
 # nothing is left out.
 # No R in derive: (spec 6-8-6).
-name: tflspec_box
+name: f_box
 label: Box plot over x
-extends: [standard_letter, standard_figure_style]
+extends: [page_standard, style_figure]
 params:
   population:
     type: string

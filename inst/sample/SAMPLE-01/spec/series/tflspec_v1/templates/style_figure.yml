@@ -1,11 +1,11 @@
-# tflspec_v1/templates/standard_figure_style.yml: the look of a figure, its
+# tflspec_v1/templates/style_figure.yml: the look of a figure, its
 # figure style only (no page, no extends; canon 12-07): `figure_style:`,
 # spec/defaults.yml's form (settings, colors, markers, a record a row) --
 # tflspec's own catalog (tfl_fig_style()).  The figure layouts (km_simple,
-# km_1, forest_hr ...) extend it beside a page style
-# (`extends: [standard_letter, standard_figure_style]`); their programs set
+# f_km, forest_hr ...) extend it beside a page style
+# (`extends: [page_standard, style_figure]`); their programs set
 # the tables that differ from tflspec's catalog for the content call.
-name: standard_figure_style
+name: style_figure
 label: Standard figure look
 figure_style:
   settings:

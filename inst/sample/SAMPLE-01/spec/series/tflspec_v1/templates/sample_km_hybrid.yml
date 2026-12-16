@@ -1,13 +1,13 @@
 # tflspec_v1/templates/sample_km_hybrid.yml -- a SAMPLE of a template whose
-# content is cards with one series function among them: km_1's cards, the
+# content is cards with one series function among them: f_km's cards, the
 # legend's place and look from sample_km_legend_theme()
-# (R/sample_km_legend_theme.R), one card, instead of km_1's inside-legend
-# derive and its theme card.  Use km_1 (cards); this shows how a part
+# (R/sample_km_legend_theme.R), one card, instead of f_km's inside-legend
+# derive and its theme card.  Use f_km (cards); this shows how a part
 # function is defined and called, and a company may delete it from its
 # copy.
 name: sample_km_hybrid
-label: "KM curves: a sample of a part function among cards (use km_1)"
-extends: [standard_letter, standard_figure_style]
+label: "KM curves: a sample of a part function among cards (use f_km)"
+extends: [page_standard, style_figure]
 params:
   param:
     type: string

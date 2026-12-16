@@ -63,8 +63,8 @@ test_that("hierarchical: the candidates are those of the dataset the field reads
 })
 
 # ---- the proposal of a newly required argument: population and param -------
-# (tflspec: `population` of tflspec_summary, km_1, km_simple and `param` of
-# km_1, forest_hr have no default; the planner proposes a value per report)
+# (tflspec: `population` of t_summary, f_km, km_simple and `param` of
+# f_km, forest_hr have no default; the planner proposes a value per report)
 
 sug_planner <- function(...) {
   list(ard = list(populations = data.frame(
@@ -75,20 +75,20 @@ sug_planner <- function(...) {
 test_that("a report's purpose gives its analysis set: safety, efficacy, or none", {
   x <- sug_planner()
   # words of the report first
-  expect_identical(.tpl_suggest_population(x, "tflspec_v1/tflspec_summary", "Adverse events by SOC"), "SAF")
-  expect_identical(.tpl_suggest_population(x, "tflspec_v1/tflspec_summary", "Overall survival, efficacy"), "FAS")
+  expect_identical(.tpl_suggest_population(x, "tflspec_v1/t_summary", "Adverse events by SOC"), "SAF")
+  expect_identical(.tpl_suggest_population(x, "tflspec_v1/t_summary", "Overall survival, efficacy"), "FAS")
   # the template next: a Kaplan-Meier or forest report is efficacy's
-  expect_identical(.tpl_suggest_population(x, "tflspec_v1/km_1", "Kaplan-Meier plot"), "FAS")
-  expect_identical(.tpl_suggest_population(x, "tflspec_v1/forest_hr", ""), "FAS")
+  expect_identical(.tpl_suggest_population(x, "tflspec_v1/f_km", "Kaplan-Meier plot"), "FAS")
+  expect_identical(.tpl_suggest_population(x, "tflspec_v1/f_forest_hr", ""), "FAS")
   # a safety Kaplan-Meier (time to adverse event) is safety's
-  expect_identical(.tpl_suggest_population(x, "tflspec_v1/km_1", "Time to first adverse event"), "SAF")
+  expect_identical(.tpl_suggest_population(x, "tflspec_v1/f_km", "Time to first adverse event"), "SAF")
   # unclear: empty, with a note
-  u <- .tpl_suggest_population(x, "tflspec_v1/tflspec_summary", "Summary table")
+  u <- .tpl_suggest_population(x, "tflspec_v1/t_summary", "Summary table")
   expect_identical(as.character(u), character())
   expect_match(attr(u, "note"), "does not say")
   # a study with no efficacy set: empty, with a note
   x$ard$populations <- x$ard$populations[1L, ]
-  e <- .tpl_suggest_population(x, "tflspec_v1/km_1", "")
+  e <- .tpl_suggest_population(x, "tflspec_v1/f_km", "")
   expect_identical(as.character(e), character())
   expect_match(attr(e, "note"), "no analysis set registered")
 })

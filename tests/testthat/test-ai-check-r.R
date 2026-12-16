@@ -141,7 +141,7 @@ test_that("6-4-5-6: tflspec's tfl_check_spec() does not run the check: a person'
 # YAML lines
 .allow_draft <- function(dir, id, lines) {
   writeLines(c(sprintf("id: %s", id), "kind: table",
-               "template: {name: tflspec_v1/tflspec_summary}", "label: Fictional table", lines),
+               "template: {name: tflspec_v1/t_summary}", "label: Fictional table", lines),
              file.path(dir, paste0(id, ".yml")))
   file.path(dir, paste0(id, ".yml"))
 }
@@ -298,7 +298,7 @@ test_that("6-4-5-10, 6-4-5-11, 6-4-5-13: a package's function or environment as 
 test_that("6-4-5-3: a figure card's text the program writes as code is checked", {
   d <- withr::local_tempdir()
   writeLines(c("id: F-1", "kind: figure", "label: Fictional figure",
-               "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_figure_style]}",
+               "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_figure]}",
                "data: {source: code, steps: [{step: read, dataset: ADSL}]}",
                "content:",
                "  - scale_y_continuous: {labels: 'function(x) cat(x)'}",
@@ -331,7 +331,7 @@ test_that("6-4-5-12: the check fails closed: R it cannot go through is an error 
 
 test_that("6-4-5-4, 6-4-5-5: a method's package must be its own; a whole-package row only denies", {
   d <- withr::local_tempdir()
-  writeLines(c("id: T-8", "kind: table", "template: {name: tflspec_v1/tflspec_summary}", "label: Fictional",
+  writeLines(c("id: T-8", "kind: table", "template: {name: tflspec_v1/t_summary}", "label: Fictional",
                "analysis:", "  - {id: A1, method: 'tools::continuous', variables: [AGE]}"),
              file.path(d, "T-8.yml"))
   r <- tfl_ai_check_r(d)

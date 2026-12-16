@@ -4,7 +4,7 @@
 #' function of the series becomes a card once its roxygen has a
 #' `@section tflspec:` (its dictionary entry, below).  It is a part function: one card among
 #' the template's other cards (sample_km_hybrid).  tflspec_v1's
-#' templates build this with cards (km_1's derive and `theme` card), the template to use; this
+#' templates build this with cards (f_km's derive and `theme` card), the template to use; this
 #' sample shows how a company defines a function of its own, and may be
 #' deleted from its copy of the series.
 #'

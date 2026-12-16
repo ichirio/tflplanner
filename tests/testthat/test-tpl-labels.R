@@ -41,7 +41,7 @@ test_that("the card's top group: a key argument stays up at its default, another
 
 test_that("the series base templates' arguments have a heading and its Japanese", {
   s <- .strings()
-  for (t in c("tflspec_hierarchy", "tflspec_listing", "tflspec_shift", "km_1", "tflspec_event", "tflspec_by_visit", "tflspec_pk_conc")) {
+  for (t in c("t_hierarchy", "l_records", "t_shift", "f_km", "t_event", "t_by_visit", "t_pk_conc")) {
     d <- tryCatch(tflspec::tfl_arg_defs(template = paste0("tflspec_v1/", t)), error = function(e) NULL)
     if (!is.data.frame(d)) next
     doc <- if (is.null(d$description)) rep("", nrow(d)) else d$description
@@ -61,7 +61,7 @@ test_that("every tflspec_v1 template's arguments, help tips and label have their
   has_ja <- s$en[!is.na(s$ja) & nzchar(s$ja)]
   for (t in paste0("tflspec_v1/", sub("[.]yml$", "", list.files(dir, "[.]yml$")))) {
     d <- tryCatch(tflspec::tfl_arg_defs(template = t), error = function(e) NULL)
-    # (a style definition, standard_table_style ...: no arguments, no card)
+    # (a style definition, style_table ...: no arguments, no card)
     if (!is.data.frame(d) || !nrow(d)) next
     doc <- if (is.null(d$description)) rep("", nrow(d)) else d$description
     short <- ifelse(doc %in% names(.tpl_doc_labels), .tpl_doc_labels[doc], .tpl_arg_labels[d$name])
@@ -72,13 +72,13 @@ test_that("every tflspec_v1 template's arguments, help tips and label have their
   # (the Add dialog's line of each series template)
   lab <- .tpl_series_templates()$label
   expect_identical(setdiff(lab[nzchar(lab)], has_ja), character())
-  # (analysis_ids: "each depth" is tflspec_hierarchy's alone)
+  # (analysis_ids: "each depth" is t_hierarchy's alone)
   head_of <- function(t) {
     x <- .tpl_params(paste0("tflspec_v1/", t))$analysis_ids
     if (x$doc %in% names(.tpl_doc_labels)) .tpl_doc_labels[[x$doc]] else .tpl_arg_labels[["analysis_ids"]]
   }
-  expect_identical(head_of("tflspec_summary"), "Analysis ID of each variable")
-  expect_identical(head_of("tflspec_hierarchy"), "Analysis ID of each depth")
+  expect_identical(head_of("t_summary"), "Analysis ID of each variable")
+  expect_identical(head_of("t_hierarchy"), "Analysis ID of each depth")
   # (the series card's unsaved mark)
   expect_identical(tr("unsaved", "ja"), "未保存")
 })

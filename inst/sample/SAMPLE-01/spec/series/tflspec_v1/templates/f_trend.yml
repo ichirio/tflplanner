@@ -1,4 +1,4 @@
-# tflspec_v1/templates/tflspec_trend.yml
+# tflspec_v1/templates/f_trend.yml
 # Purpose: To draw an estimate and its limits over an ordered x, a line a
 # group (canon 12-11): the mean (95% CI) of a lab, a vital sign or an
 # efficacy value or its change from baseline by visit, a PK mean
@@ -6,7 +6,7 @@
 # `estimate`, `lower` and `upper` of one parameter's `value` by the
 # groups and x, read with ard_stats() -- and computes nothing, so another
 # analysis's estimates (LS means of a model) can be drawn from its ARD.
-# The ARD is tflspec_by_visit's (an analysis a parameter, its id the
+# The ARD is t_by_visit's (an analysis a parameter, its id the
 # parameter's code, the value by the groups, the parameter and x): a
 # report may read that table's ARD instead of its own.  Not lab-specific:
 # the dataset (from), the parameter (param), the variable drawn (value)
@@ -17,10 +17,10 @@
 # by default (canon 12-07).  x's order is the study's code list of it (the
 # ARD's order of x, study$adam's levels), not an argument; the colours the
 # figure style's treatment palette (a group's own by `colours`).  The look
-# shared with tflspec_box: the same x, by and figure style (line width and
-# text size of standard_figure_style, theme_tfl()).
+# shared with f_box: the same x, by and figure style (line width and
+# text size of style_figure, theme_tfl()).
 # Under the x axis, a table of the N at each x of each group (n_table,
-# on by default, as km_1's number at risk): a plot of its own under the
+# on by default, as f_km's number at risk): a plot of its own under the
 # figure (wrap_plots), its x the figure's.
 # Fixed by its purpose: the ARD (TREND: the value's N, estimate, lower and
 # upper by the groups, the parameter and x, the records with a value), the
@@ -32,9 +32,9 @@
 # arguments when the template is resolved; a card whose derived value is
 # nothing is left out.
 # No R in derive: (spec 6-8-6).
-name: tflspec_trend
+name: f_trend
 label: Estimate with limits over x
-extends: [standard_letter, standard_figure_style]
+extends: [page_standard, style_figure]
 params:
   population:
     type: string

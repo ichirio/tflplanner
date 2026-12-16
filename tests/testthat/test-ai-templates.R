@@ -54,7 +54,7 @@ test_that("templates = TRUE / FALSE: the setting at each request's head; FALSE a
   f1 <- paste(readLines(file.path(d1, "ai", "requests", "figure-1.md"), encoding = "UTF-8"), collapse = "
 ")
   expect_match(f1, "- F-14-2-2: [^
-]*`tflspec_v1/km")
+]*`tflspec_v1/f_km")
   expect_false(grepl("`demog`", f1, fixed = TRUE))
   # all of them, with their arguments, in the file every request names
   tp <- paste(readLines(file.path(d1, "ai", "templates.md"), encoding = "UTF-8"), collapse = "
@@ -169,7 +169,7 @@ test_that("answers with templates: checked, written, built (RTF, PNG); a bad arg
     "outputs:",
     "  - id: T-14-2-1",
     "    kind: table",
-    "    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}",
+    "    template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}",
     "    label: Sex by arm",
     "    data:",
     "      - {id: adsl_sub, from: ADSL, population: ITT}",
@@ -246,7 +246,7 @@ test_that("what every request repeats is a file, written once", {
   expect_false(grepl("### ADSL", ae, fixed = TRUE))
   fg <- paste(readLines(file.path(d1, "ai", "requests", "figure-1.md"), encoding = "UTF-8"), collapse = "\n")
   expect_match(fg, "Follow `instructions-figure.md`", fixed = TRUE)
-  expect_match(fg, "- F-14-2-2: `tflspec_v1/km", fixed = TRUE)
+  expect_match(fg, "- F-14-2-2: `tflspec_v1/f_km", fixed = TRUE)
   ae0 <- paste(readLines(file.path(d0, "ai", "requests", "ae-1.md"), encoding = "UTF-8"), collapse = "\n")
   expect_false(grepl("templates", ae0, fixed = TRUE))
   # AGENTS.md says to read them
@@ -257,10 +257,10 @@ test_that("what every request repeats is a file, written once", {
                    readLines(file.path(d1, "AGENTS.md")))
   # the likely templates, from a title
   expect_identical(.ai_templates_likely("Demographic and Baseline Characteristics", "table"),
-                   c("tflspec_v1/demog_baseline", "demog", "stf_t02_demog"))
+                   c("tflspec_v1/t_dm_baseline", "demog", "stf_t02_demog"))
   # (the series' listing template ties with the registry's: the series' first)
   expect_identical(.ai_templates_likely("Listing of Deaths", "table"),
-                   c("tflspec_v1/tflspec_listing", "listing"))
+                   c("tflspec_v1/l_records", "listing"))
   expect_identical(.ai_templates_likely("", "table"), character())
 })
 
@@ -344,7 +344,7 @@ test_that("a listing drafted from the listing template is checked as a template,
     "outputs:",
     "  - id: L-1",
     "    kind: listing",
-    "    template: {name: tflspec_v1/standard_letter}",
+    "    template: {name: tflspec_v1/page_standard}",
     "    label: Listing of adverse events",
     "    data: [{id: adae_sub, from: ADAE}]",
     "    content:",
@@ -616,5 +616,5 @@ test_that("the template prompts: required arguments always, the others only when
     expect_false(grepl("asks to differ from the default", txt, fixed = TRUE), info = f)
   }
   # the figure example gives the efficacy set of its required `population`
-  expect_match(.ai_prompt_file("templates-figure"), "name: tflspec_v1/km_simple\n  population: FAS", fixed = TRUE)
+  expect_match(.ai_prompt_file("templates-figure"), "name: tflspec_v1/f_km_fn\n  population: FAS", fixed = TRUE)
 })

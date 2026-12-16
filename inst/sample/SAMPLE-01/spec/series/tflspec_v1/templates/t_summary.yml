@@ -1,4 +1,4 @@
-# tflspec_v1/templates/tflspec_summary.yml
+# tflspec_v1/templates/t_summary.yml
 # Purpose: To generate summary tables that display categorical and/or
 # descriptive statistics such as in Demography, baseline Characteristics,
 # analysis population, summary of result by visits ...
@@ -7,9 +7,9 @@
 # plus its own full set of defaults, no link to demog).  Not DM-specific:
 # the label, and the analysis set is a param (population).  This first
 # version reads one ADSL-like row; a summary by visit is not in it yet.
-name: tflspec_summary
+name: t_summary
 label: Summary
-extends: [standard_letter, standard_table_style]
+extends: [page_standard, style_table]
 params:
   population:
     type: string
@@ -186,7 +186,7 @@ params:
     step: content
     tier: usual
     description: The cell template of a categorical count; empty for the
-      series' standard_table_style cells card (n (%), 0 for no count; an n (%)
+      series' style_table cells card (n (%), 0 for no count; an n (%)
       template has no default of its own, canon 2026-11-16).
   col_header:
     type: rows<line, cols, span, text>

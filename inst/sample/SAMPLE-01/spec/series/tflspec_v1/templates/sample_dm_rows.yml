@@ -1,14 +1,14 @@
 # tflspec_v1/templates/sample_dm_rows.yml -- a SAMPLE of a template whose
 # analysis is a series function (R/sample_dm_ard_rows.R) and whose content is
-# cards: tflspec_summary with its analysis variables as one definition table
+# cards: t_summary with its analysis variables as one definition table
 # (the param dm_rows, one row an analysis variable), analysed row by row,
-# each row's ARD tagged with its analysis_id.  Use tflspec_summary itself
+# each row's ARD tagged with its analysis_id.  Use t_summary itself
 # (cards for the analysis too); this shows how a series function is
 # defined and called, and a company may delete it from its copy.  The same
 # demographics in three forms: inst/examples/dm-three-forms/.
 name: sample_dm_rows
-label: "Demographics: a sample of an analysis function (use tflspec_summary)"
-extends: tflspec_summary
+label: "Demographics: a sample of an analysis function (use t_summary)"
+extends: t_summary
 params:
   population:
     default: !series population_safety
@@ -57,5 +57,5 @@ analysis:
     missing: "{missing_row}"
     missing_text: "{missing_label}"
     formats: "{formats}"
-    # (`total` as tflspec_summary's overall: given to the function under args:, #1103)
+    # (`total` as t_summary's overall: given to the function under args:, #1103)
     args: !r overall = {total}

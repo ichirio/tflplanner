@@ -100,11 +100,11 @@ test_that("a sequence of plain values gets the value-a-line field, not the rows"
   expect_null(.tpl_field_arg(.tpl_lines_text(bad), "lines", list(name = "sort", type = "lines")))
 })
 
-test_that("tflspec_hierarchy's heading: untouched, blank, (none) and lines", {
+test_that("t_hierarchy's heading: untouched, blank, (none) and lines", {
   skip_if_not_installed("tflspec")
-  h <- "tflspec_v1/tflspec_hierarchy"
+  h <- "tflspec_v1/t_hierarchy"
   prm <- .tpl_params(h)
-  skip_if(is.null(prm$heading), "tflspec has no tflspec_hierarchy heading")
+  skip_if(is.null(prm$heading), "tflspec has no t_hierarchy heading")
   expect_identical(.tpl_type(prm$heading), "lines")
   # (from and hierarchy have defaults, ADAE and SOC -> PT: tflspec#1156)
   req <- list(by = "TRT01A")
@@ -125,11 +125,11 @@ test_that("tflspec_hierarchy's heading: untouched, blank, (none) and lines", {
   expect_identical(fa_card("Body system\n  Term", "lines", x)$heading, c("Body system", "  Term"))
 })
 
-test_that("km_1's x_breaks: a number a line", {
+test_that("f_km's x_breaks: a number a line", {
   skip_if_not_installed("tflspec")
-  k <- "tflspec_v1/km_1"
+  k <- "tflspec_v1/f_km"
   prm <- .tpl_params(k)
-  skip_if(is.null(prm$x_breaks), "tflspec has no km_1 x_breaks")
+  skip_if(is.null(prm$x_breaks), "tflspec has no f_km x_breaks")
   x <- prm$x_breaks
   expect_identical(.tpl_type(x), "lines")
   expect_identical(.tpl_field_arg("0\n30", "lines", x), c(0, 30))
