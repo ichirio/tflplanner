@@ -230,6 +230,7 @@
 "Total column of the post-baseline categories","ベースライン後のカテゴリーの合計の列"
 "Total row label","合計の行のラベル"
 "The analysis set adsl_sub keeps (data.yml's populations).","adsl_sub が残す解析対象集団（data.yml の populations）。"
+"The analysis set adsl_sub keeps (data.yml's populations); none (the default) - not filtered, every subject of the source.","adsl_sub に残す解析対象集団（data.yml の解析対象集団）。指定しない（デフォルト）と絞らず、元のデータの被験者全員です。"
 "The analysis set whose subjects' records the figure draws (data.yml's populations).","Figure に描くレコードの被験者を決める解析対象集団（data.yml の populations）。"
 "The dataset of the records (the data row rec_sub's from).","レコードのデータセット（データの行 rec_sub の from）。"
 "The column variable(s); the groups across.","列の変数。群を横に並べる。"
