@@ -1417,7 +1417,7 @@
   tpl_ard_program <- shiny::reactive({
     id <- tpl_now()
     shiny::req(id)
-    a <- structure(rv$p$ard, class = "tfl_ard_spec")
+    a <- .with_figures(structure(rv$p$ard, class = "tfl_ard_spec"), rv$p)
     code <- if (any(a$analyses$output_id %in% id)) tryCatch(
       ard_program_code(a, id, dir = rv$study$path, codelists = .study_codelists(rv$p)),
       error = function(e) paste(t("The code cannot be written yet:"), conditionMessage(e)))

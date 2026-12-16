@@ -307,6 +307,18 @@ ard_rows <- function(x, sheet, output_id = "") {
   ids[vapply(ids, function(id) id %in% sure || .makes_ard(x, id), NA)]
 }
 
+# The ARD definition `spec` with the study's figures named: a figure's ARD
+# program makes only the values and the models its ARD reads, the others are
+# made by the figure's own program (tflspec SR1203)
+.with_figures <- function(spec, x) {
+  if (is.null(spec)) return(NULL)
+  a <- spec$analyses
+  type <- a$type %||% rep(NA_character_, NROW(a))
+  ids <- as.character(unique(stats::na.omit(a$output_id[type %in% c("value", "model")])))
+  spec$figures <- ids[vapply(ids, function(id) identical(report_info(x, id)$type, "figure"), NA)]
+  spec
+}
+
 #' @rdname ard_rows
 #' @export
 set_ard_rows <- function(x, sheet, output_id = "", rows) {
@@ -360,7 +372,7 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
     NULL
   })
   if (!is.null(spec) && nrow(a$analyses)) {
-    progs <- .save_ard_programs(spec, root, .study_codelists(p), ids = .ard_report_ids(p))
+    progs <- .save_ard_programs(.with_figures(spec, p), root, .study_codelists(p), ids = .ard_report_ids(p))
     out <- rbind(out, progs)
     attr(out, "no_ard") <- attr(progs, "no_ard")
   }
@@ -414,7 +426,7 @@ run_ard <- function(study, output_id = NULL, timeout = 600) {
   if (inherits(spec, "error")) {
     return(list(ard = NULL, error = conditionMessage(spec), log = "", seconds = 0, code = character()))
   }
-  code <- .ard_spec_code(spec, output_id = output_id,
+  code <- .ard_spec_code(.with_figures(spec, study$planner), output_id = output_id,
                         save = is.null(output_id), dir = study$path,
                         codelists = .study_codelists(study$planner))
   if (is.null(output_id)) code <- .ard_no_collect(code)
