@@ -243,7 +243,7 @@ params:
   empty_text:
     type: string
     input: text
-    default: No observations meet the reporting criteria.
+    default: !series empty_text
     step: content
     tier: usual
     description: The sentence shown in place of the rows when every count is 0 in every column (plan_empty, when all_zero); empty for the 0 rows as they are.
@@ -259,8 +259,8 @@ derive:
   continuous_statistics: {unique: [N, "{cell_statistics}", "{statistics}"]}
   # something to summarise: a continuous or a categorical variable
   any_vars: {if: "{continuous}", then: true, else: "{categorical}"}
-  # plan_empty's arguments, or nothing (no card): the column headers and
-  # the sentence alone when every count is 0 (spec 3-9-14, 3-9-14-1)
+  # plan_empty's arguments, or nothing (no card): the sentence alone, no
+  # column header, when every count is 0 (spec 3-1-13, 3-9-14, 3-9-14-1)
   summary_empty: {if: "{empty_text}", then: {text: "{empty_text}", when: all_zero, position: replace}}
 check:
   - fail: {if: "{any_vars}", else: true}

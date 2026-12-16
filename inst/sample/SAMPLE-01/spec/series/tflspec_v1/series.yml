@@ -19,7 +19,7 @@ values:
   total_label: Total
   missing_label: Missing
   any_row_label: "Subjects with at least one event"
-  empty_text: "No records were reported."
+  empty_text: "No observations meet the reporting criteria."
   count_cell: "{n} ({p:.1f%})"
   max_rows: 30
   conf_level: 0.95
