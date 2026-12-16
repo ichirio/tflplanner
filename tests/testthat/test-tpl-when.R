@@ -101,5 +101,6 @@ test_that("a template report's card left out by its param is in the template car
   p <- .spec_set_output(p, "T-W-1", o2)
   d2 <- .tpl_conditions(p, "T-W-1", "content")
   expect_true(d2$placed[match("plan_total", d2$fn)])
-  expect_false(grepl("not placed", as.character(.tpl_conditions_ui(d2)), fixed = TRUE))
+  # (total's own line; the risk difference cards stay out, risk_diff off)
+  expect_false(grepl("not placed: total", as.character(.tpl_conditions_ui(d2)), fixed = TRUE))
 })

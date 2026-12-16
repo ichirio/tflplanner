@@ -468,8 +468,8 @@ open_study <- function(study, home = tflplanner_home()) {
   if (moved) st$path <- normalizePath(study, "/")
   # the definition files, compared with what was last written or read: a
   # file changed outside tflplanner is read and taken in (#274); a state of
-  # an earlier version (no record) reads them all once
-  s <- .adopt_spec(st, home, full = is.null(st$files))
+  # an earlier version (no record, or an earlier form) reads them all once
+  s <- .adopt_spec(st, home, full = is.null(st$files) || .state_is_old(st))
   if (moved && !identical(s$spec$status, "invalid")) .write_state(s, home)
   .spec_note(s)
   # a report's argument saved as R code text by an old card (rtfreporter#958)
