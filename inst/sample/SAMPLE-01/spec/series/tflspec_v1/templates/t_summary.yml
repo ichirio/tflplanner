@@ -240,17 +240,28 @@ params:
     step: content
     tier: other
     description: The most rows a page holds.
+  empty_text:
+    type: string
+    input: text
+    default: No observations meet the reporting criteria.
+    step: content
+    tier: usual
+    description: The sentence shown in place of the rows when every count is 0 in every column (plan_empty, when all_zero); empty for the 0 rows as they are.
 derive:
   # the percentages' denominator: the row denominator names, else the one
   # the header's N counts (canon 11-28, CANON-6: two params, the same row
   # by default)
   denominator_row: {if: "{denominator}", then: "{denominator}", else: "{col_header_n_data}"}
-  # the continuous variables' statistics: those the cells name, then the
-  # report's more (statistics)
+  # the continuous variables' statistics: N, those the cells name, then the
+  # report's more (statistics).  N always, a cell printing it or not: the
+  # count that tells an empty table (spec 3-9-4-1, 3-9-14)
   cell_statistics: {tokens: "{cells}"}
-  continuous_statistics: {unique: ["{cell_statistics}", "{statistics}"]}
+  continuous_statistics: {unique: [N, "{cell_statistics}", "{statistics}"]}
   # something to summarise: a continuous or a categorical variable
   any_vars: {if: "{continuous}", then: true, else: "{categorical}"}
+  # plan_empty's arguments, or nothing (no card): the column headers and
+  # the sentence alone when every count is 0 (spec 3-9-14, 3-9-14-1)
+  summary_empty: {if: "{empty_text}", then: {text: "{empty_text}", when: all_zero, position: replace}}
 check:
   - fail: {if: "{any_vars}", else: true}
     message: "Give continuous or categorical (or both): the variables of the rows."
@@ -307,6 +318,8 @@ content:
     when: "{total}"
   - plan_col_header: {header: "{col_header}", values: "{col_header_values}"}
     id: header
+  - plan_empty: "{summary_empty}"
+    id: empty
   - plan_paginate_rows: {max_rows: "{max_rows}", split: group_safe}
     id: paginate
 page:
