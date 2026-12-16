@@ -285,6 +285,9 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
                          description = NA, short_title = NA, planner = NULL,
                          root = studies_root(home),
                          home = tflplanner_home()) {
+  # (a tflspec of another SPEC form than tflplanner's would write a study
+  # neither reads as the other does, 8-7-1-2)
+  .check_pair()
   study_id <- .check_study_id(study_id)
   # (the series first: a study is made with its copy of one, canon 11-24;
   # a planner's study with a copy of its own gives that copy)

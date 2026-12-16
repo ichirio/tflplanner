@@ -192,6 +192,7 @@ run_app <- function(study = NULL, ..., stop_on_close = FALSE,
 planner_app <- function(study = NULL, stop_on_close = FALSE) {
   # (the app's packages are in Suggests: checked before anything starts)
   .need_pkg(.gui_pkgs, tr("The app"))
+  .check_pair()                  # tflplanner and tflspec made for one SPEC form (8-7-1-2)
   if (!.is_set_up()) setup_tflplanner(home = NULL)
   .refresh_launcher()
   .serve_health()

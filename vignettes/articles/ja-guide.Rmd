@@ -59,11 +59,12 @@ Listing / 図 : SDTM / ADaM ⇒ 帳票プログラム ⇒ RTF
 
 ## 1. インストール
 
-R 4.1 以上が必要です。最初の 1 回だけ、R のコンソールで入れます（rtfreporter と tflspec も一緒に入ります）。
+R 4.1 以上が必要です。最初の 1 回だけ、R のコンソールで 3 つを一緒に入れます（版の番号が同じでも、古いコミットのものが残らないように）。
 
 ```{r}
 install.packages("remotes")
-remotes::install_github("ichirio/tflplanner")
+remotes::install_github(c("ichirio/rtfreporter", "ichirio/tflspec", "ichirio/tflplanner"),
+                        upgrade = "never")
 ```
 
 GitHub に出られない環境では、受け取ったパッケージのファイルをこの順で入れます。
