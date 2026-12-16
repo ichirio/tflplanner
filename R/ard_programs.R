@@ -165,10 +165,11 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
 # (their setup is study_setup.R's ARD section); a program of an output no
 # longer defined goes, and an ard_setup.R of before (one edited by hand
 # copied to programs/.edited/ first)
-.save_ard_programs <- function(spec, root, codelists = NULL) {
+# (`ids`: the reports that have one, .ard_report_ids())
+.save_ard_programs <- function(spec, root, codelists = NULL,
+                               ids = unique(stats::na.omit(spec$analyses$output_id))) {
   lay <- study_layout()
   dir <- file.path(root, lay[["programs_ard"]])
-  ids <- unique(stats::na.omit(spec$analyses$output_id))
   out <- data.frame(file = character(), status = character(),
                     stringsAsFactors = FALSE)
   put <- function(code, name) {

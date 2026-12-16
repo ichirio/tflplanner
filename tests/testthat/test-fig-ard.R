@@ -14,6 +14,20 @@ fig_ard_study <- function(env = parent.frame()) {
   suppressMessages(sample_study_copy())
 }
 
+test_that("a figure with only values and models makes no ARD: no source, no ARD program", {
+  p <- new_planner()
+  p <- add_output(p, "T-1", type = "table")
+  p <- add_output(p, "F-1", type = "figure")
+  p <- add_output(p, "F-2", type = "figure")
+  p$ard$analyses <- .normalize_ard_sheet(data.frame(
+    output_id = c("T-1", "F-1", "F-2", "F-2"), analysis_id = c("N", "FIT", "FIT", "N"),
+    method = c("categorical", "survival::survfit", "survival::survfit", "categorical"),
+    data = "adsl_sub", type = c(NA, "model", "model", NA)), "analyses")
+  expect_identical(.ard_report_ids(p), c("T-1", "F-2"))
+  expect_false(.makes_ard(p, "F-1"))
+  expect_true(.makes_ard(p, "F-2"))
+})
+
 test_that("a figure's ARD source: own, a table's, none; nothing else", {
   p <- new_planner()
   p <- add_output(p, "T-1", type = "table")
