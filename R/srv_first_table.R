@@ -7,6 +7,7 @@
                                paste0(current(), "_2"))
   })
   shiny::observeEvent(input$copy_ok, {
+    if (!dlg_require(c(modal_id = t("Report ID (output_id)")))) return()
     id <- trimws(input$modal_id)
     after_id_change(guarded(copy_output(rv$p, current(), id)), id)
   })
@@ -15,6 +16,7 @@
                                "rename_ok", current())
   })
   shiny::observeEvent(input$rename_ok, {
+    if (!dlg_require(c(modal_id = t("Report ID (output_id)")))) return()
     id <- trimws(input$modal_id)
     after_id_change(guarded(rename_output(rv$p, current(), id)), id)
   })

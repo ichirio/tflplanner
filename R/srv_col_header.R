@@ -332,6 +332,12 @@
   }, {
     shiny::removeModal()
   })
+  shiny::observeEvent(input[[bid("hdr_preset_ok")]], {
+    pr <- input[[bid("hdr_preset")]]
+    if (!(length(pr) == 1L && nzchar(pr))) {
+      dlg_require(stats::setNames(t("Load a standard column header"), bid("hdr_preset")))
+    }
+  })
   shiny::observeEvent({
     bform_drawn()
     input[[bid("hdr_preset_ok")]]

@@ -38,6 +38,19 @@
       shiny::showNotification(msg, type = type, duration = 6)
     }
   }
+  # A dialog's deciding button stays pressable: with a required field empty
+  # it says which (by label), marks them and returns FALSE (the caller then
+  # does nothing and the dialog stays open); TRUE when all are filled.
+  # `fields`: input id = label.  `extra`: ids of other fields to clear.
+  dlg_require <- function(fields, extra = character()) {
+    miss <- .dlg_missing(fields, input)
+    session$sendCustomMessage("rp-dlg-mark",
+                              list(all = as.list(c(names(fields), extra)),
+                                   mark = as.list(names(miss))))
+    if (!length(miss)) return(TRUE)
+    notify(.dlg_message(unname(miss), t), "warning")
+    FALSE
+  }
   guarded <- function(expr, note_id = NULL, duration = NULL) {
     # the detail (the calls) goes to the console / log; the screen gets
     # the message only
@@ -1148,6 +1161,7 @@
     if (dirty()) {
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
+    if (!dlg_require(c(reg_path = t("Study folder (the one with study.yml)")))) return()
     s <- guarded(register_study(trimws(input$reg_path)))
     if (is.null(s)) return()
     shiny::removeModal()
@@ -1320,7 +1334,16 @@
     }
   }, ignoreInit = TRUE)
   shiny::observeEvent(input$ns_ok, {
-    if (!is.null(ns_id_problem(input$ns_id))) return()
+    if (!is.null(msg <- ns_id_problem(input$ns_id))) {
+      # (an empty ID: said as a missing field; another: its own reason)
+      if (!nzchar(trimws(input$ns_id %||% ""))) {
+        dlg_require(c(ns_id = t("Study ID (the folder name: letters, digits . _ -)")))
+      } else {
+        session$sendCustomMessage("rp-dlg-mark", list(all = list("ns_id"), mark = list("ns_id")))
+        notify(msg, "warning")
+      }
+      return()
+    }
     if (dirty()) {
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
@@ -1751,7 +1774,8 @@
                                    class = "btn-primary"))))
   })
   shiny::observeEvent(input$restore_show, {
-    shiny::req(has_study(), nzchar(input$restore_pick %||% ""))
+    shiny::req(has_study())
+    if (!dlg_require(c(restore_pick = t("Backup (the files as they were before an import)")))) return()
     id <- rv$study$meta$study_id
     pv <- guarded(preview_spec_backup(id, input$restore_pick))
     if (is.null(pv)) return()

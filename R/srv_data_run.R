@@ -281,6 +281,7 @@
                       t("A name the study has already is overwritten: it becomes these reports. Letters, digits, spaces, . _ -"))
   })
   shiny::observeEvent(input$batch_save_name_ok, {
+    if (!dlg_require(c(batch_save_name = t("Name")))) return()
     name <- trimws(input$batch_save_name %||% "")
     ticks <- intersect(input$batch_reports %||% character(), batch_ids())
     p2 <- guarded(set_batch(rv$p, name, ticks))

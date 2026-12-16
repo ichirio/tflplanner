@@ -156,15 +156,13 @@ test_that("the dialog's Create waits for an ID and the required arguments, and t
     for (k in c("table", "listing", "figure")) expect_match(dlg, sprintf('id="modal_tpl_%s"', k), fixed = TRUE)
     # (a template with a data argument: its required fields drawn apart, to follow the dataset)
     expect_match(add_html(output$mtpl_demog___req_box$html), 'id="mtpl_demog__by"', fixed = TRUE)
-    expect_match(add_html(output$modal_ok_js$html), "prop('disabled', true)", fixed = TRUE)
-    # an ID, but `by` is not chosen
+    # (the dialog's Create is never disabled: an empty ID or a required argument is refused when pressed)
     session$setInputs(modal_id = "ZZ-5")
-    expect_match(add_html(output$modal_ok_js$html), "prop('disabled', true)", fixed = TRUE)
-    # (the analysis set: its argument, the template's default SAF; `by` has no default)
     session$setInputs(mtpl_demog__population = "SAF")
-    expect_match(add_html(output$modal_ok_js$html), "prop('disabled', true)", fixed = TRUE)
+    session$setInputs(add_ok = 1)
+    expect_match(add_notes(shown)[length(shown$notes)], "Fill in the required", fixed = TRUE)
+    expect_false("ZZ-5" %in% rv$p$outputs$output_id)
     session$setInputs(mtpl_demog__by = "TRT01A")
-    expect_match(add_html(output$modal_ok_js$html), "prop('disabled', false)", fixed = TRUE)
     # the template's other arguments: each its own input, counted in the heading
     # (population not among them: the report's set control, asked first with
     # the required ones, its start the template's default SAF -- #868, A2-T)
