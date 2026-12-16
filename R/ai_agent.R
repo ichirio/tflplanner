@@ -241,9 +241,11 @@
 #' them, write the report files, a repair prompt for a draft with errors),
 #' then the SPEC checks with the study's data ([tflspec::tfl_check_spec()])
 #' of the reports to build -- an error keeps a report from being built,
-#' warnings only do not; both go into its status and into the request's
-#' repair (`ai/repairs/<request>-check.md`, which asks for a fix only where
-#' a document shows the cause, else a question for the statistician) --
+#' warnings only do not; both go into its status, and its errors and the
+#' warnings of the checks with the data (a header N against the counts, an
+#' n of subjects counting a subject twice) into the request's repair
+#' (`ai/repairs/<request>-check.md`, which asks for a fix only where a
+#' document shows the cause, else a question for the statistician) --
 #' then each report written (`ok`, `warning`) built -- its ARD
 #' ([tfl_build_ard()]) and its RTF (rtfreporter) into the study's
 #' `output_path` -- one report's failure not stopping the others.  It writes
@@ -304,7 +306,11 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   # 6-4-3-3: the SPEC checks with the study's data (tflspec::tfl_check_spec())
   # of the reports to build, before they are built: their errors and
   # warnings in each report's status (an error: not built; warnings only:
-  # built), and in the request's repair (6-4-3-4)
+  # built).  6-4-3-4: the errors and the data checks' warnings go into the
+  # request's repair; the other warnings are only said.  `repair_warn`: a
+  # report whose warnings ask for a repair (the collect's own, as before,
+  # and the data checks'), for the API route's loop
+  r$repair_warn <- r$status %in% "warning"
   ask <- which(r$status %in% c("ok", "warning") & !is.na(r$file) &
                  (is.null(requests) | r$request %in% requests))
   if (length(ask)) {
@@ -312,7 +318,11 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
       .ai_check_drafts(study_dir, output_id = unique(r$output_id[ask]), area = .ai_area(study_dir)),
       message = log_message)
     if (!is.null(checks)) r[ask, ] <- .ai_merge_levels(r[ask, , drop = FALSE], checks)
-    res$check_repairs <- .ai_check_repairs(study_dir, r[ask, , drop = FALSE], checks$problems)
+    p <- checks$problems
+    if (is.data.frame(p)) p <- p[p$level == "error" | .ai_repair_check(p$message), , drop = FALSE]
+    r$repair_warn[ask] <- r$repair_warn[ask] |
+      r$output_id[ask] %in% p$output_id[p$level %in% "warning"]
+    res$check_repairs <- .ai_check_repairs(study_dir, r[ask, , drop = FALSE], p)
   }
   todo <- which(r$status %in% c("ok", "warning") & !is.na(r$file))
   # the reports not asked for this time: as the last run left them
@@ -555,10 +565,18 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
 
 # The SPEC checks with the data before the build (6-4-3-3, 6-4-3-4): their
 # repair -- ai/repairs/<request>-check.md, run.R's, written again each run
-# of the request and removed when the checks find nothing.  A warning of a
+# of the request and removed when the checks find nothing for it (its
+# errors, its data checks' warnings).  A warning of a
 # data check says what the data show, not where the cause is: the repair
 # asks for a fix only when a document shows it, else a question.  `r` the
 # rows of the reports checked, `problems` .ai_check_drafts()'s.
+# A warning of the data checks whose warnings go into the repair (6-4-3-4:
+# tflspec 5-11-8, the header N against the counts; 5-11-8-1, an n of
+# subjects that counts a subject twice), by its message
+.ai_repair_check <- function(message) {
+  grepl("^(the header N [(]|n counts records, not subjects)", ifelse(is.na(message), "", message))
+}
+
 .ai_check_repair_file <- function(dir, request) {
   file.path(dir, "ai", "repairs", paste0(request, "-check.md"))
 }
@@ -583,7 +601,8 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     tflspec::.ai_write_text(c(
       sprintf("# Repair: %s -- the checks with the study's data", q), "",
       "The drafts read, and the program checked them with the study's data before building them.",
-      "A report with an error is not built; one with warnings only is built.", "",
+      "A report with an error is not built; one with warnings only is built. (Other warnings",
+      "are in ai/status.md; they ask for no repair.)", "",
       "A check says what the data show; it cannot know where the cause is (the draft, the data,",
       "or what the shell means). For each problem:", "",
       "- When a document (the shell, the SAP, the ADaM specification) shows the cause, fix the",

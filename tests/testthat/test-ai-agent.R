@@ -706,6 +706,13 @@ test_that("tfl_ai_run(): the SPEC checks with the data before the build -- a war
   copy_init_series(d)
   tfl_ai_prepare(unit = "toc", d, ex_book(), adam = ad, quiet = TRUE, size = 3L)
   ai_drafts_from_fixtures(d, only = "demographics-1")
+  f <- file.path(d, "ai", "repairs", "demographics-1-check.md")
+  # the stored draft's SPEC warnings (the TOC's set, a header N): said, no repair
+  res <- suppressMessages(tfl_ai_run(d, rtf = FALSE, requests = "demographics-1"))
+  r <- res$reports[res$reports$output_id == "T-14-1-1", ]
+  expect_identical(r$status, "warning")
+  expect_false(r$repair_warn)
+  expect_false(file.exists(f))
   # (the stored draft without the checks' other warnings: no TOC analysis set
   # its data do not name, no header N its template does not count)
   toc <- file.path(d, "spec", "toc.yml")
@@ -721,8 +728,8 @@ test_that("tfl_ai_run(): the SPEC checks with the data before the build -- a war
   expect_identical(r$status, "warning")
   expect_match(r$problems_text, "n counts records, not subjects", fixed = TRUE)
   expect_identical(r$built, "built")
+  expect_true(r$repair_warn)
   expect_identical(res$next_kind[["demographics-1"]], "check_problems")
-  f <- file.path(d, "ai", "repairs", "demographics-1-check.md")
   txt <- paste(readLines(f, encoding = "UTF-8"), collapse = "\n")
   expect_match(txt, "fix the\n  draft", fixed = TRUE)
   expect_match(txt, "leave the draft as it is and write a question for the statistician", fixed = TRUE)

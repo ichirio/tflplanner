@@ -599,6 +599,13 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   list(kind = kind, rows = rows, blocked = blocked)
 }
 
+# Warnings that ask for a repair round (6-4-3-4): the collect's own and the
+# data checks' (tfl_ai_run()'s `repair_warn`), not the SPEC check's other
+# warnings, which are only said.  A run of an older tflplanner: all
+.ai_api_warn_repair <- function(rows) {
+  is.null(rows$repair_warn) || any(rows$repair_warn %in% TRUE & rows$status %in% "warning")
+}
+
 # The repair to send: tflplanner's repair files for the request, else
 # what the check said (an unreadable draft: design 4.6)
 .ai_api_repair <- function(study_dir, request, chk, v, round) {
@@ -1024,7 +1031,8 @@ print.tfl_ai_api_run <- function(x, ...) {
       } else if (!is.null(rv)) {
         skipped <- if (max_repairs == 0L) "study.yml's ai: repair_rounds is 0" else "no round was left"
       }
-    } else if (v$kind %in% c("warning", "problem") && left &&
+    } else if ((identical(v$kind, "problem") || (identical(v$kind, "warning") && .ai_api_warn_repair(v$rows))) &&
+               left &&
                # (warnings a repair's reply left as they were, with no draft
                # changed: kept, with its questions -- not sent again, 6-4-3-4)
                !(identical(v$kind, "warning") && repairs > 0L && !any(startsWith(wrote, "WROTE ")))) {
