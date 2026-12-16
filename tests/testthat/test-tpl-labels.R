@@ -65,8 +65,12 @@ test_that("every tflspec_v1 template's arguments, help tips and label have their
     if (!is.data.frame(d) || !nrow(d)) next
     doc <- if (is.null(d$description)) rep("", nrow(d)) else d$description
     short <- ifelse(doc %in% names(.tpl_doc_labels), .tpl_doc_labels[doc], .tpl_arg_labels[d$name])
-    expect_identical(d$name[is.na(short)], character(), info = t)
-    expect_identical(setdiff(short[!is.na(short)], has_ja), character(), info = t)
+    # (a heading or a help the definition gives in both languages needs no
+    # row here)
+    own <- !is.na(d$label_en) & !is.na(d$label_ja)
+    expect_identical(d$name[is.na(short) & !own], character(), info = t)
+    expect_identical(setdiff(short[!is.na(short) & !own], has_ja), character(), info = t)
+    doc <- doc[is.na(d$help_ja)]
     expect_identical(setdiff(doc[!is.na(doc) & nzchar(doc)], has_ja), character(), info = t)
   }
   # (the Add dialog's line of each series template)
@@ -81,6 +85,18 @@ test_that("every tflspec_v1 template's arguments, help tips and label have their
   expect_identical(head_of("t_hierarchy"), "Analysis ID of each depth")
   # (the series card's unsaved mark)
   expect_identical(tr("unsaved", "ja"), "未保存")
+})
+
+test_that("a template argument's own label heads its field, in the UI's language", {
+  ja <- function(x) tr(x, "ja")
+  prm <- list(name = "where", doc = "Which records.", label = list(en = "Records kept", ja = "\u6b8b\u3059\u884c"))
+  expect_identical(.tpl_arg_heading(prm), "Records kept (where)")
+  expect_identical(.tpl_arg_heading(prm, ja), "\u6b8b\u3059\u884c\uff08where\uff09")
+  # none of its own: the app's
+  expect_identical(.tpl_arg_heading(prm[c("name", "doc")]), "Subset (where)")
+  # as tflspec's definition gives it
+  d <- data.frame(name = "where", type = "r", label_en = "Records kept", label_ja = NA_character_)
+  expect_identical(.def_label(d), list(en = "Records kept", ja = NA_character_))
 })
 
 test_that("the designer's template form heads its fields as the new report's dialog does (#861)", {

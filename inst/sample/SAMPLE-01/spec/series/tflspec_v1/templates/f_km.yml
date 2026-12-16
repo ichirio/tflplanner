@@ -5,14 +5,19 @@
 # adtte_sub, the records of the parameter (`param`, required; and `where` besides) of those
 # subjects, with the group variable added and the time converted to the
 # unit (tte_time()).  A report's data row of the same id adds to its row.
-# The content is ggsurvfit's cards, one `+` chain, no figure content
-# function: the first card makes the fit (survfit2() on adtte_sub, its
-# `x`), the last is the image (rtfplot; its size the page's).  The look is
+# The curves' model is an analysis item (km_fit, `type: model`: survfit2()
+# on adtte_sub), made by the report's program after its data.  The content
+# is ggsurvfit's cards, one `+` chain, no figure content function: the
+# cards only draw, the first one the model by its name, the last the image
+# (rtfplot; its size the page's).  The look is
 # the figure style's (theme_tfl(), scale_colour_tfl(), and the km rows of
-# style_figure's figure_style -- line width, censor marks, the number
-# at risk's text -- read by the program's tfl_num() / tfl_setting(), canon
-# 12-07); the band's alpha, the 0-1 range and the 0.2 breaks of the y axis
-# are fixed on the cards (a report adds a card or replaces one by its id).
+# style_figure's figure_style -- line width, censor marks, the median line,
+# the y axis's breaks, the number at risk's text -- read by the program's
+# tfl_num() / tfl_setting(), canon 12-07); the band's alpha is fixed on its
+# card (a report adds a card or replaces one by its id).  The axes' ranges
+# (x_max, y_min, y_max) are what is shown: coord_cartesian() changes no
+# estimate and no number at risk.  The number at risk is blank at the times
+# after a group has nobody left (SR1225).
 # The parts that come and go (the band, the censor marks, the median line,
 # the number at risk, the linetypes, the colours, the legend's box) are
 # cards with a `when:` or whose argument is a derived value that is nothing
@@ -158,6 +163,50 @@ params:
     step: content
     tier: usual
     description: The breaks of the time axis (and the times of the number at risk); none for ggplot2's.
+  x_max:
+    type: number
+    input: text
+    step: content
+    tier: usual
+    label: {en: "End of the time axis", ja: "時間の軸の終わり"}
+    description: "Where the time axis ends, in the time unit (it starts at 0); none - ggplot2's. Only what is shown: the estimates and the numbers at risk do not change."
+    help: {ja: "時間の軸の終わり（`time_unit` の単位。始まりは 0）。指定しない時は ggplot2 が決める。表示の範囲だけを変え、推定値とリスク集合の数は変えない。"}
+  y_min:
+    type: number
+    input: text
+    default: 0
+    step: content
+    tier: other
+    label: {en: "Lower end of the y axis", ja: "縦軸の下の端"}
+    description: "Where the y axis starts (0 to 1). Only what is shown: the estimates do not change."
+    help: {ja: "縦軸の下の端（0〜1）。表示の範囲だけを変え、推定値は変えない。"}
+  y_max:
+    type: number
+    input: text
+    default: 1
+    step: content
+    tier: other
+    label: {en: "Upper end of the y axis", ja: "縦軸の上の端"}
+    description: "Where the y axis ends (0 to 1), for a small cumulative risk (0.3). Only what is shown: the estimates do not change."
+    help: {ja: "縦軸の上の端（0〜1）。累積リスクが小さい時など（例 0.3）。表示の範囲だけを変え、推定値は変えない。"}
+  y_breaks:
+    type: list<number>
+    input: text
+    step: content
+    tier: other
+    label: {en: "Breaks of the y axis", ja: "縦軸の目盛り"}
+    description: "The breaks of the y axis (0 to 1); none - the figure style's step (its km row y_by, 0.2)."
+    help: {ja: "縦軸の目盛り（0〜1）。指定しない時は、図のスタイルの幅（`figure_style` の km の `y_by`、0.2）ごと。"}
+  y_percent:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: content
+    tier: usual
+    label: {en: "y axis in %", ja: "縦軸を % で表示"}
+    description: Whether the y axis's breaks are shown in % (80% for 0.8).
+    help: {ja: "縦軸の目盛りを % で表示するか（0.8 を 80% と表示）。"}
   x_label:
     type: string
     input: text
@@ -170,6 +219,14 @@ params:
     step: content
     tier: usual
     description: The y axis title. None - from y_type (Survival Probability, Cumulative Probability).
+  axis_title_width:
+    type: number
+    input: text
+    default: !study {key: figure_style.axis_title_width, fallback: 50}
+    step: content
+    tier: other
+    description: The number of characters after which an axis title wraps onto a new line
+      (the study's figure style, else 50); `!unset` for no wrap.
   legend_position:
     type: enum[bottom|right|top|inside|none]
     input: pick
@@ -222,7 +279,7 @@ params:
     default: []
     step: content
     tier: usual
-    description: "The statistics of the summary table inside the panel, in this order: per group (n, events, median, median_ci) a column each, the comparison (hr, hr_ci of each group against the first; pvalue, the log-rank test's) rows under the groups. None (empty) - no table, and no analysis for it."
+    description: "The statistics of the summary table inside the panel, in this order: per group (n, events, median, median_ci) a column each, the comparison (hr, hr_ci of each group against the first; pvalue, the log-rank test's) rows under the groups. Leave it out (the default) for no table, and no analysis for it."
   summary_position:
     type: enum[top_right|top_left|bottom_right|bottom_left]
     input: pick
@@ -253,10 +310,24 @@ derive:
   x_label_weeks: {if: "{time_unit}", is: weeks, then: Time (Weeks)}
   x_label_months: {if: "{time_unit}", is: months, then: Time (Months)}
   x_label_years: {if: "{time_unit}", is: years, then: Time (Years)}
-  x_title: {last: ["{x_label_days}", "{x_label_weeks}", "{x_label_months}", "{x_label_years}", "{x_label}"]}
+  x_title_text: {last: ["{x_label_days}", "{x_label_weeks}", "{x_label_months}", "{x_label_years}", "{x_label}"]}
+  x_title: {wrap: "{x_title_text}", width: "{axis_title_width}"}
   y_label_survival: {if: "{y_type}", is: survival, then: Survival Probability}
   y_label_risk: {if: "{y_type}", is: risk, then: Cumulative Probability}
-  y_title: {last: ["{y_label_survival}", "{y_label_risk}", "{y_label}"]}
+  y_title_text: {last: ["{y_label_survival}", "{y_label_risk}", "{y_label}"]}
+  y_title: {wrap: "{y_title_text}", width: "{axis_title_width}"}
+  # the axes: the y axis's breaks (the figure style's step when none are
+  # given), in % when asked for; the time from 0 to x_max, when it is given
+  y_break_text: {join: "{y_breaks}", sep: ", "}
+  y_ticks: {if: "{y_breaks}", then: "c({y_break_text})", else: 'seq(0, 1, by = tfl_num("y_by", "km"))'}
+  y_tick_labels: {if: "{y_percent}", then: "scales::label_percent()"}
+  x_limits: {if: "{x_max}", then: [0, "{x_max}"]}
+  # the number at risk's cells: blank at the times after a group's last
+  # subject (nobody at risk, and nobody left since the time before); its
+  # headings, ggsurvfit's own for a statistic with none given
+  risk_cells: {each: "{risktable_stats}", to: "{ifelse(n.risk == 0 & n.event == 0 & n.censor == 0, '', {item})}"}
+  risk_default_labels: {value: {n.risk: At Risk, cum.event: Events, cum.censor: Censored, n.event: Interval Events, n.censor: Interval Censored}}
+  risk_headings: {pick: "{risktable_stats}", from: "{risktable_labels}", else: "{risk_default_labels}"}
   # adtte_sub's records: the parameter, and the where param after it
   rec_where: {if: "{where}", then: 'PARAMCD == "{param}" & ({where})', else: 'PARAMCD == "{param}"'}
   use_linetypes: {if: "{linetypes}", then: true}
@@ -304,6 +375,12 @@ data:
     then: !r 'dplyr::mutate({by} = droplevels(as.factor({by})))'
     when: "{use_compare}"
 analysis:
+  # the curves (an object of the report, not in its ARD)
+  - id: km_fit
+    label: Kaplan-Meier curves
+    type: model
+    data: adtte_sub
+    code: !r 'survfit2(Surv({time}, {censor} == 0) ~ {by}, data = data, conf.type = "{conf_type}", conf.int = {conf_level})'
   - id: KM
     label: Median time to event of each group
     method: km
@@ -333,8 +410,7 @@ analysis:
     when: "{use_logrank}"
 content:
   - ggsurvfit:
-      x: !r 'survfit2(Surv({time}, {censor} == 0) ~ {by}, data = adtte_sub,
-        conf.type = "{conf_type}", conf.int = {conf_level})'
+      x: !r km_fit
       type: "{y_type}"
       linewidth: !r 'tfl_num("line_width", "km")'
       linetype_aes: "{use_linetypes}"
@@ -344,7 +420,7 @@ content:
   - add_censor_mark: {shape: !r 'tfl_setting("censor_shape", "km")', size: !r 'tfl_num("censor_size", "km")', stroke: !r 'tfl_num("censor_stroke", "km")'}
     id: censor
     when: "{censor_mark}"
-  - add_quantile: {y_value: 0.5, linetype: dashed, colour: grey50, linewidth: 0.3}
+  - add_quantile: {y_value: 0.5, linetype: !r 'tfl_setting("median_linetype", "km")', colour: !r 'tfl_setting("median_colour", "km")', linewidth: !r 'tfl_num("median_line_width", "km")'}
     id: median
     when: "{median_line}"
   - scale_colour_tfl: "{palette_item}"
@@ -359,9 +435,9 @@ content:
     id: linetype
   - scale_x_continuous: {breaks: "{x_breaks}"}
     id: x_scale
-  - scale_y_continuous: {breaks: !r 'seq(0, 1, by = 0.2)'}
+  - scale_y_continuous: {breaks: !r "{y_ticks}", labels: !r "{y_tick_labels}"}
     id: y_scale
-  - coord_cartesian: {ylim: [0, 1]}
+  - coord_cartesian: {xlim: "{x_limits}", ylim: ["{y_min}", "{y_max}"]}
     id: coord
   - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", fill: "{legend_title}"}
     id: labels
@@ -378,7 +454,7 @@ content:
   - tfl_km_summary: {ard: !r ard, stats: "{summary_stats}", labels: "{summary_labels}", conf_level: "{conf_level}", position: "{summary_position}", size: !r 'tfl_num("risk_text_size", "km")'}
     id: summary
     when: "{use_summary}"
-  - add_risktable: {risktable_stats: "{risktable_stats}", stats_label: "{risktable_labels}", times: "{x_breaks}", size: !r 'tfl_num("risk_text_size", "km")'}
+  - add_risktable: {risktable_stats: "{risk_cells}", stats_label: "{risk_headings}", times: "{x_breaks}", size: !r 'tfl_num("risk_text_size", "km")'}
     id: risktable
     when: "{risktable}"
   - rtfplot: {render_dpi: 300}

@@ -95,6 +95,15 @@ params:
     step: analysis
     tier: other
     description: The censoring column (0 is the event, any other value a censoring).
+  conf_level:
+    type: number
+    input: text
+    default: !series conf_level
+    step: analysis
+    tier: other
+    label: {en: "Confidence level", ja: "信頼水準"}
+    description: "The level of the hazard ratios' confidence intervals (0.95 is 95%); the column's heading and the axis title say it."
+    help: {ja: "ハザード比の信頼区間の水準（0.95 は 95%）。列の見出しと軸の題に、この水準を表示する。"}
   formats:
     type: map<string,number|string>
     input: table
@@ -199,7 +208,7 @@ analysis:
       - {subgroup: ALL, subgroup_lvl: ALL, where: !r TRUE}
       - "{conditions}"
     where: !r "{where}"
-    args: !r formula = survival::Surv({time}, {censor} == 0) ~ {by}, method = "coxph", package = "survival", exponentiate = TRUE
+    args: !r formula = survival::Surv({time}, {censor} == 0) ~ {by}, method = "coxph", package = "survival", exponentiate = TRUE, conf.level = {conf_level}
     post: !r dplyr::mutate(group1 = "subgroup", group1_level = list("{subgroup}"), group2 = "subgroup_lvl", group2_level = list("{subgroup_lvl}"))
     formats: "{formats}"
 page:
