@@ -99,7 +99,8 @@
       d, output_id, setup = TRUE, save = FALSE), "libs"), error = function(e) NULL)))
   }
   if (!identical(report_info(p, output_id)$type, "figure")) return(character())
-  code <- tryCatch(program_code(p, output_id), error = function(e) character())
+  # (the program kept for it, as a save makes one only when it changed, #738)
+  code <- tryCatch(.program_code_last(p, output_id), error = function(e) character())
   if (any(grepl(.fig_survfit_calls, code, perl = TRUE))) "ggsurvfit" else character()
 }
 
