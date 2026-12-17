@@ -223,11 +223,11 @@ test_that("tflspec is told the home's series and AI folders, whatever the home (
   expect_identical(getOption("tflspec.ai_home"), "/site/ai")
   # where a series was found, in words: the home's folder is the home
   withr::local_options(tflplanner.home = home)
-  lab <- .series_source_label(c("option", "option", "company", "package"), path = c(
+  lab <- .series_source_label(c("option", "option", "installed", "package"), package = c(NA, NA, "acme", NA), path = c(
     file.path(home, "standards", "series", "acme_v1"), "/site/series/acme_v1", "/lib/acme/series/x", "/lib/tflspec/series/y"),
     t = identity)
   expect_identical(lab, c("tflplanner's home (standards/series)", "Set by an option (tflspec.series_dir)",
-                          "A company package (tflspec.series_packages)", "In tflspec (package)"))
+                          "In the installed package acme", "In tflspec (package)"))
 })
 
 test_that("an older tflspec: the card only says it has no template series", {

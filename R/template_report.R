@@ -62,7 +62,9 @@
   none <- data.frame(name = character(), kind = character(), label = character())
   s <- if (is.function(lister)) tryCatch(lister(), error = function(e) NULL)
   if (!is.data.frame(s) || !nrow(s)) return(none)
-  # (a series found in two folders: the first, as tflspec reads it)
+  # (an installed package's series is read from a study's copy only; a series
+  # found in two folders: the first, as tflspec reads it)
+  s <- s[!.series_is_installed(s), , drop = FALSE]
   s <- s[!duplicated(s$name), , drop = FALSE]
   out <- lapply(seq_len(nrow(s)), function(i) {
     files <- sort(list.files(tflspec::.series_templates_dir(s$path[[i]]), "\\.yml$", full.names = TRUE))

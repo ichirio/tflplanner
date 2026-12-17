@@ -33,7 +33,8 @@ list_studies(home = tflplanner_home())
 \item{study_id}{The study's id, which is also its folder name.}
 
 \item{series}{The template series the study starts from, one of
-\code{\link[tflspec:tfl_series_list]{tflspec::tfl_series_list()}}'s names (such as \code{"tflspec_v1"}): the
+\code{\link[tflspec:tfl_series_list]{tflspec::tfl_series_list()}}'s names (such as \code{"tflspec_v1"}; one in an
+installed package with the package, \code{"<package>::<series>"}): the
 whole series is copied into the study, which reads its reports'
 templates and styles from that copy only.  There is no default: a
 study's series is chosen when it is made.  With \code{planner} from a study

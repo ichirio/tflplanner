@@ -27,9 +27,12 @@
 #     from: {folder: <source>/acme_v1, source: dir}
 #     at: 2026-12-05 10:00:00
 #     md5: 8d02e4...
+#   series.yml (a series in an installed package):
+#     from: {folder: <library>/acme/series/acme_v1, source: installed,
+#            package: acme, version: 1.0.0}
 #
-# `from:` is the source folder, where it was found ("package", "user", "dir"
-# or "option"), tflspec's version for the package's own series, and, for a
+# `from:` is the source folder, where it was found ("package", "user", "dir",
+# "option" or "installed"), tflspec's version for the package's own series, and, for a
 # template, the source template's name (another one for a copy made with
 # `as`).  `md5` is the file's when it was copied.  When a study is given,
 # tflspec reads a series only from its copy (tflspec::tfl_template_resolve()).
@@ -57,6 +60,34 @@
     system.file("series", package = "tflspec"))
 }
 
+# A series as a study is made with it: a name ("tflspec_v1", in the series
+# folders) or a name in an installed package ("acme::acme_v1", as R writes a
+# package's function).  list(name, package, dir): `dir` the folder to look in
+# first (the package's), NULL for a name alone
+.series_pick <- function(x) {
+  if (!grepl("::", x, fixed = TRUE)) return(list(name = x))
+  p <- sub("::.*$", "", x)
+  s <- sub("^.*::", "", x)
+  d <- .series_installed_dir(p)
+  if (is.null(d) || !file.exists(tflspec::.series_spec_file(file.path(d, s)))) {
+    stop("No template series ", s, " in an installed package ", p, ".", call. = FALSE)
+  }
+  list(name = s, package = p, dir = d)
+}
+# ... which rows of tfl_series_list() (or of a lister like it) are such a one
+.series_is_installed <- function(d) if (is.null(d$source)) rep(FALSE, nrow(d)) else d$source %in% "installed"
+# ... the series folder of an installed package, NULL for none
+.series_installed_dir <- function(package) {
+  d <- if (length(package) == 1L && nzchar(package)) system.file("series", package = package) else ""
+  if (nzchar(d)) d
+}
+# ... the package a series folder is in, NULL for another folder
+.series_installed_package <- function(parent) {
+  p <- basename(dirname(parent))
+  d <- if (basename(parent) == "series" && p != "tflspec") .series_installed_dir(p)
+  if (!is.null(d) && normalizePath(d, winslash = "/", mustWork = FALSE) == parent) p
+}
+
 # The source folder of a series and where it is from: list(path, source)
 # with source "dir", "option", "user" or "package"; NULL when none has it.
 .copy_find <- function(series, dir = NULL) {
@@ -69,6 +100,8 @@
     d <- d[nzchar(d)]
     length(d) > 0L && any(normalizePath(d, winslash = "/", mustWork = FALSE) == parent)
   }
+  pkg <- .series_installed_package(parent)
+  if (!is.null(pkg)) return(list(path = path, source = "installed", package = pkg))
   source <- if (under(dir)) "dir" else if (under(.home_series_dir())) "user" else
     if (under(getOption("tflspec.series_dir"))) "option" else
     if (under(system.file("series", package = "tflspec"))) "package" else "user"
@@ -371,8 +404,21 @@
 # option, tflplanner's home and the package (.copy_find()).
 .copy_source <- function(series, entries, dir = NULL) {
   e <- entries[[tflspec::.series_spec_file()]]
+  if (is.null(dir) && identical(e$from$source, "installed")) {
+    # (that package's only: gone, no other source of the name stands for it)
+    d <- .copied_package_dir(entries)
+    if (is.null(d) || !file.exists(tflspec::.series_spec_file(file.path(d, series)))) return(NULL)
+    return(.copy_find(series, d))
+  }
   rec <- if (identical(e$from$source, "dir") && !is.null(e$from$folder)) dirname(e$from$folder)
   .copy_find(series, unique(c(dir, rec)))
+}
+
+# ... the series folder of the installed package a copy is from (where that
+# package is now, not where it was), NULL for a copy from a series folder
+.copied_package_dir <- function(entries) {
+  fr <- entries[[tflspec::.series_spec_file()]]$from
+  if (identical(fr$source, "installed")) .series_installed_dir(fr$package)
 }
 
 # stops: no source of series `s` in the series folders
@@ -396,6 +442,10 @@
   }
   fr <- list(folder = src$path, source = src$source)
   if (identical(src$source, "package")) fr$version <- as.character(utils::packageVersion("tflspec"))
+  if (identical(src$source, "installed")) {
+    fr$package <- src$package
+    fr$version <- as.character(utils::packageVersion(src$package))
+  }
   if (!is.null(template)) fr$template <- template
   list(from = fr, at = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), md5 = .copy_md5(to))
 }
@@ -454,8 +504,9 @@
 #' `<study_dir>/spec/series/<series>/templates/<name>.yml`, and records in
 #' `<study_dir>/spec/series/<series>/copied.yml` (written by these
 #' functions only) where each file came from (the source folder, `package`,
-#' `user`, `dir` or `option`, and tflspec's version for the package's
-#' series), when, and its md5.  It never overwrites a file the study has.
+#' `user`, `dir`, `option` or `installed`, tflspec's version for the package's
+#' series, and the package and its version for an installed package's), when,
+#' and its md5.  It never overwrites a file the study has.
 #'
 #' A series with R functions of its own (`R/` beside its `series.yml`, or
 #' `../R` when `series.yml` is in a package source's `inst/`: the functions
@@ -511,7 +562,8 @@
 #' @param as A new name for the copy (one template only, not with
 #'   `series`): a template of this study only.
 #' @param dir A folder (or folders) of series, looked in first for the
-#'   source, as [tflspec::tfl_series_dir()] does.
+#'   source, as [tflspec::tfl_series_dir()] does.  For a series in an
+#'   installed package: `system.file("series", package = "<package>")`.
 #' @param series Series names (`"tflspec_v1"`): each is copied whole, its
 #'   `series.yml`, its R files and all its templates.  `NULL`: none.
 #' @param template One template id, `"<series>/<name>"` (or an R file's,
