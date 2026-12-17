@@ -46,6 +46,7 @@ params:
     type: string
     input: pick
     choices: study_data
+    sample: ADAE
     step: data
     tier: usual
     description: The dataset of the records (the data row rec_sub's from); needed when a row reads rec_sub.
