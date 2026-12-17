@@ -340,6 +340,7 @@
 .ai_templates_text <- function(task, short = FALSE, study_dir = NULL) {
   kinds <- if (identical(task, "figure")) "figure" else c("table", "listing")
   ex <- .ai_prompt_file(if (identical(task, "figure")) "templates-figure" else "templates-table")
+  ex <- .ai_series_names(ex, study_dir)
   paste(c(ex, "", "### The templates", "",
           if (short) {
             paste("Each: its name, what it is, its kind and layout; then its parameters'",
@@ -408,6 +409,70 @@
   # (its examples follow the study's titles rule: no `titles:` when its
   # header prints them)
   if (length(.ai_prompt_titles_in_header(study_dir))) txt <- .ai_drop_page_titles(txt)
+  .ai_series_names(txt, study_dir)
+}
+
+# The templates the kit's fixed examples name (inst/ai/prompts/templates-*,
+# inst/ai/agent/instructions-spec.md), as tflspec_v1 calls them, with their
+# kind and the arguments the examples give them.  In a study on another
+# series each is the study's series' template of that kind that takes those
+# arguments (the same name first), else `<series>/<template>`: never a name
+# the study has not (.ai_series_names()).
+.ai_example_templates <- list(
+  page_standard = list(kind = NA_character_, args = character()),
+  style_table = list(kind = NA_character_, args = character()),
+  style_figure = list(kind = NA_character_, args = character()),
+  t_summary = list(kind = "table", args = c("population", "by", "continuous", "categorical")),
+  t_hierarchy = list(kind = "table", args = c("population", "from", "by", "hierarchy", "any_row",
+                                              "any_row_label")),
+  t_shift = list(kind = "table", args = c("population", "from", "by", "count_cell")),
+  f_km_fn = list(kind = "figure", args = c("population", "param", "by", "time_unit", "legend"))
+)
+
+# Each example template's name in the study's series (.ai_example_templates):
+# a named character vector, tflspec_v1's name -> "<series>/<name>" (or
+# "<series>/<template>" when none fits); NULL when the study's series is
+# tflspec_v1 or it has none, or several (the examples stay as written).  A
+# style fits by its name (a series keeps them); a template by its name, else
+# one of the same kind that takes every argument the tflspec_v1 template
+# has (a renamed copy of it), never one that merely shares the example's
+.ai_series_example_names <- function(study_dir) {
+  s <- .ai_study_series(study_dir)
+  if (is.null(s) || identical(s, tflspec::.style_series_default)) return(NULL)
+  root <- file.path(tflspec::.study_series_root(study_dir), s)
+  have <- tryCatch(tflspec::.series_template_rows(dirname(root), s), error = function(e) NULL)
+  if (is.null(have)) have <- data.frame(template = character(), kind = character())
+  args_of <- function(name, dir) {
+    vapply(.ai_series_params(name, dir), function(x) x$name, "")
+  }
+  vapply(names(.ai_example_templates), function(nm) {
+    want <- .ai_example_templates[[nm]]
+    if (is.na(want$kind)) {
+      ok <- file.exists(tflspec::.series_template_file(root, nm))
+      return(paste0(s, "/", if (ok) nm else "<template>"))
+    }
+    orig <- unique(c(want$args, args_of(paste0(tflspec::.style_series_default, "/", nm), NULL)))
+    of_kind <- have$template[have$kind %in% want$kind]
+    if (nm %in% of_kind && all(want$args %in% args_of(paste0(s, "/", nm), study_dir))) {
+      return(paste0(s, "/", nm))
+    }
+    for (t in sort(setdiff(of_kind, nm))) {
+      if (all(orig %in% args_of(paste0(s, "/", t), study_dir))) return(paste0(s, "/", t))
+    }
+    paste0(s, "/<template>")
+  }, "")
+}
+
+# A kit text with its example templates named as the study's series has
+# them (.ai_series_example_names()): `tflspec_v1/<name>`, and an
+# assumption's `item: <name>`
+.ai_series_names <- function(txt, study_dir) {
+  map <- .ai_series_example_names(study_dir)
+  if (is.null(map)) return(txt)
+  for (nm in names(map)) {
+    txt <- gsub(paste0(tflspec::.style_series_default, "/", nm, "\\b"), map[[nm]], txt, perl = TRUE)
+    txt <- gsub(paste0("item: ", nm, "\\b"), paste0("item: ", sub("^[^/]+/", "", map[[nm]])), txt, perl = TRUE)
+  }
   txt
 }
 

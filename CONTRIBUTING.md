@@ -56,6 +56,11 @@ When a study's tuning of the AI kit finds a mistake, sort the finding
 before writing it anywhere:
 
 - **A package bug** goes to the code: an issue and a fix with its test.
+- **A fault of usage** -- how to call a function, an argument, the SPEC's
+  form, a screen -- goes to the AI manual and instructions
+  (`inst/ai/tflspec-ai-user-manual.md`, `inst/ai/agent/`): fix the manual,
+  never a know-how entry.  The know-how holds no usage of rtfreporter,
+  tflspec or tflplanner; the manuals of the installed versions win on it.
 - **A general point** -- what any statistical programmer would decide for
   that kind of report, such as how to read a SAP or what ADaM implies --
   is a candidate for the STAT know-how, `inst/ai/knowledge/` (see below).
