@@ -76,6 +76,16 @@ params:
     tier: required
     description: The BDS dataset of the records (the data row rec_sub's
       from), e.g. ADLB, ADVS or ADEG; no default (canon 11-18 V1).
+  subject_from:
+    label: {en: "Dataset of the subjects", ja: "被験者のデータセット"}
+    type: string
+    input: pick
+    choices: study_data
+    default: ADSL
+    unset: stop
+    step: data
+    tier: usual
+    description: The dataset of the subjects (the data row adsl_sub's from), one row a subject. Default ADSL.
   param:
     type: list<string>
     input: pick
@@ -324,7 +334,7 @@ derive:
   bv_header: {if: "{bv_header_given}", then: "{col_header}", else: "{bv_header_made}"}
 data:
   - id: adsl_sub
-    from: ADSL
+    from: "{subject_from}"
     population: "{population}"
     where: "{subject_where}"
   - id: rec_sub
