@@ -59,7 +59,8 @@ among the others) or \code{"end"}.}
 
 \item{template}{For a report of a template: the template and its arguments,
 \code{list(name = "tflspec_v1/t_summary", by = "TRT01A")}.  The study needs its
-YAML spec.  The report goes where its id sorts.}
+YAML spec.  The report goes where its id sorts (\code{at} is not used), and
+takes no \code{process_code}.}
 
 \item{params}{The template's arguments written in the report SPEC: \code{"full"}
 (every argument with its value) or \code{"minimal"} (the required ones and

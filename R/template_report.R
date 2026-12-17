@@ -914,6 +914,13 @@
   if (length(v)) v
 }
 
+# The value the dialog's field of an argument starts with: the study's, else
+# the template's default, else (`sample`: reports are written in full) its
+# sample value, which the user edits or takes away
+.tpl_dialog_start <- function(x, study = NULL, sample = FALSE) {
+  .tpl_study_value(study, x) %||% x$default %||% if (isTRUE(sample) && length(x$sample)) x$sample
+}
+
 # The arguments the add-report dialog writes for template `prm_all`
 # (.tpl_params()), from what its fields send: `raws` by argument name (a
 # pick's "Add all suggested" already expanded; `population` the report's
@@ -924,7 +931,10 @@
 # fields).  An optional argument is written only when its field says other
 # than what it sent untouched (.tpl_field_arg()); a required one empty
 # gives no args and attribute "missing" (its name).  No Shiny.
-.tpl_dialog_args <- function(prm_all, raws, study = NULL, nones = list()) {
+# (`sample`: the fields of arguments with no value started with the template's
+# sample values, .tpl_dialog_start(): an argument so started is written as its
+# field says, unchanged too)
+.tpl_dialog_args <- function(prm_all, raws, study = NULL, nones = list(), sample = FALSE) {
   args <- list()
   # (the report's set: not an argument -- the setter writes it, and the
   # template's `population` argument with it where it takes one (H5);
@@ -942,7 +952,14 @@
   for (x in .tpl_dialog_shown(prm_all)) {
     raw <- raws[[x$name]]
     type <- .tpl_type(x)
-    start <- .tpl_study_value(study, x) %||% x$default
+    start <- .tpl_dialog_start(x, study)
+    smp <- if (is.null(start)) .tpl_dialog_start(x, study, sample)
+    if (!is.null(smp)) {
+      v <- tryCatch(.tpl_field_arg(raw, type, x, smp, echo = FALSE), error = function(e) NULL)
+      if (is.null(v) && isTRUE(x$required)) return(structure(list(), missing = x$name))
+      if (!is.null(v)) args[[x$name]] <- v
+      next
+    }
     if (!isTRUE(x$required)) {
       # (an optional one: written only when changed from what its field
       # sent untouched -- not compared with the start value itself: a
@@ -1780,8 +1797,9 @@ $(document).on('shiny:connected', function() {
 
 # The study key of a field that is a study reference with no value (kind
 # "none"), else NULL: its placeholder says "(none)" and its (i) names the key
-.tpl_none_key <- function(a, args, rows) {
-  b <- .tpl_badge_of(a, args, rows)
+.tpl_none_key <- function(a, args, rows, changed = names(args)) {
+  # (one written out with no value is as good as left out)
+  b <- .tpl_badge_of(a, args[names(args) %in% changed], rows)
   if (!is.null(b) && identical(b$kind, "none")) b$key
 }
 

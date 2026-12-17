@@ -335,7 +335,7 @@
       # a template's `population` argument is no field of its own)
       if (!.tpl_own_data(prm_all)) tpl_pop_widget(nm),
       lapply(req_p, function(x) {
-        tpl_widget(tpl_arg_id(nm, x$name), x, .tpl_study_value(rv$p$spec$study, x),
+        tpl_widget(tpl_arg_id(nm, x$name), x, tpl_start(x),
                    dataset = ds %||% prm$data$default, params = prm, say_first = TRUE, tpl = nm,
                    rows = .tpl_data_rows(nm, params = prm_all))
       }))
@@ -356,7 +356,7 @@
       help_tip(c(
         t("The report's analysis set: one of the study's populations (spec/data.yml populations). The report's subjects are its subjects."),
         tpl_flags_text())))
-    tpl_widget(tpl_arg_id(nm, "population"), x, .tpl_study_value(rv$p$spec$study, x),
+    tpl_widget(tpl_arg_id(nm, "population"), x, tpl_start(x),
                label = lab, say_first = TRUE, tpl = nm)
   }
   # ADSL's Y/N flags no study population says, told in the (?) of a report's
@@ -384,9 +384,9 @@
     })
     shiny::outputOptions(output, box, suspendWhenHidden = FALSE)
   })
-  # (an optional argument's value as the dialog starts it: the study's,
-  # else the template's default)
-  tpl_opt_start <- function(x) .tpl_study_value(rv$p$spec$study, x) %||% x$default
+  # (an argument's value as the dialog starts it: the sample value too when
+  # reports are written in full)
+  tpl_start <- function(x) .tpl_dialog_start(x, rv$p$spec$study, identical(.report_params(), "full"))
   output$tpl_modal_more <- shiny::renderUI({
     nm <- tpl_chosen()
     shiny::req(nm)
@@ -399,7 +399,7 @@
     opt <- opt[setdiff(names(opt), names(top))]
     drows <- .tpl_data_rows(nm, params = .tpl_params(nm))
     draw <- function(x, label = tpl_label(x)) tpl_widget(
-      tpl_arg_id(nm, x$name), x, tpl_opt_start(x), dataset = prm$data$default, params = prm,
+      tpl_arg_id(nm, x$name), x, tpl_start(x), dataset = prm$data$default, params = prm,
       label = label, say_first = TRUE, tpl = nm, rows = drows)
     key_ui <- lapply(top, function(x) draw(x, shiny::span(tpl_label(x), " ", .tpl_key_tag(x, t))))
     if (!length(opt)) return(shiny::tagList(key_ui))
@@ -480,7 +480,8 @@
       raws[x$name] <- list(tpl_picked(nm, x))
       nones[x$name] <- list(input[[paste0(tpl_arg_id(nm, x$name), "__none")]])
     }
-    args <- .tpl_dialog_args(prm_all, raws, rv$p$spec$study, nones)
+    args <- .tpl_dialog_args(prm_all, raws, rv$p$spec$study, nones,
+                             sample = identical(.report_params(), "full"))
     if (!is.null(attr(args, "missing"))) return(args)
     dat <- tpl_modal_data(nm)
     if (!is.null(attr(dat, "missing"))) return(structure(list(), missing = attr(dat, "missing")))
@@ -628,15 +629,16 @@
     dat <- tpl_modal_data(nm)
     pop <- as.character(attr(args, "population") %||% NA_character_)
     attr(args, "population") <- NULL
-    o <- .new_template_output(id, kind, .tpl_write_args(list(name = nm), args), rv$p$spec$study,
-                              label = if (is.na(desc)) NA_character_ else desc,
-                              data = if (length(dat$steps)) list(steps = dat$steps))
     # (straight into the spec: its toc line and its file, the view of
     # that report alone -- .spec_add_output(); its set then written as every
     # report's is, .write_report_population())
-    p2 <- guarded(.spec_add_template(rv$p, o, label = desc,
-                                     section = if (nzchar(sec)) sec else NA_character_,
-                                     population = pop))
+    p2 <- guarded({
+      o <- .new_template_output(id, kind, .tpl_write_args(list(name = nm), args), rv$p$spec$study,
+                                label = if (is.na(desc)) NA_character_ else desc,
+                                data = if (length(dat$steps)) list(steps = dat$steps), sample = FALSE)
+      .spec_add_template(rv$p, o, label = desc, section = if (nzchar(sec)) sec else NA_character_,
+                         population = pop)
+    })
     .tpl_trace("written into the spec")
     if (is.null(p2)) {
       tpl_pending$id <- NULL
@@ -677,11 +679,14 @@
   # A report written in full stays so: an argument taken back is written at
   # its default, another template's are all written.
   tpl_write <- function(id, args, name = NULL, steps = NULL, redraw = TRUE, population = NULL) {
-    full <- .report_is_full(rv$p, id)
-    o <- .tpl_output(rv$p, id, args, name = name)
-    if (length(steps)) o$data$steps <- steps
-    p2 <- guarded(.write_report_population(rv$p, id, population, output = o))
-    if (!is.null(p2) && full) p2 <- guarded(set_report_params(p2, id, "full"))
+    p2 <- guarded({
+      p <- .spec_in_step(rv$p)
+      full <- .report_is_full(p, id)
+      o <- .tpl_output(p, id, args, name = name)
+      if (length(steps)) o$data$steps <- steps
+      if (full) o <- tflspec::tfl_report_params(o, p$spec$study, params = "full")
+      .write_report_population(p, id, population, output = o)
+    })
     if (is.null(p2)) return(invisible(FALSE))
     rv$p <- p2
     rv$bver <- rv$bver + 1L
@@ -738,7 +743,10 @@
       identical(.tpl_table_key(val, prm), .tpl_table_key(shown, prm))
     } else if (type %in% c("list", "columns")) {
       identical(list_key(val), list_key(shown))
-    } else !is.null(val) && identical(as.character(unlist(val)), as.character(unlist(shown)))
+    } else if (is.null(val) || is.null(shown)) {
+      # (an argument written `~` is drawn empty, and an empty field says so back)
+      is.null(val) && is.null(shown)
+    } else identical(as.character(unlist(val)), as.character(unlist(shown)))
     if (same) return()
     # (a field drawn from a card older than its last write says the value it
     # had then: not an edit -- drawn again, it shows the report's.  A person
@@ -843,9 +851,13 @@
   })
   # (the arguments of the same name the new template shows, but the set:
   # the report's, not an argument to carry.  A default of the old template
-  # written out is not carried either: the new one has its own)
+  # written out is not carried either, the new one has its own -- but where
+  # the new one asks for a value: its source dataset, say)
   tpl_switch_keep <- function(tp, to_prm) {
-    setdiff(intersect(tpl_changed(tp), names(.tpl_shown(to_prm))), "population")
+    asks <- names(to_prm)[vapply(to_prm, function(x) isTRUE(x$required) && is.null(x$default), NA)]
+    given <- names(tp$args)[!vapply(tp$args, is.null, NA)]
+    carry <- names(tp$args)[names(tp$args) %in% c(tpl_changed(tp), intersect(given, asks))]
+    setdiff(intersect(carry, names(.tpl_shown(to_prm))), "population")
   }
   tpl_changed <- function(tp) {
     tflspec::.tpl_changed_args(.tpl_write_args(list(name = tp$name), tp$args), rv$p$spec$study)
@@ -1172,7 +1184,7 @@
       x <- prm[[a]]
       og <- .tpl_arg_origin(study, x, args, filled)
       sv <- if (identical(og$from, "study")) og$study
-      nk <- .tpl_none_key(a, args, rows)
+      nk <- .tpl_none_key(a, args, rows, chg)
       shiny::div(
         class = "d-flex gap-2 align-items-start",
         shiny::div(style = "flex: 1 1 auto; min-width: 0",
@@ -1285,7 +1297,7 @@
           shiny::tags$ul(
             class = "dropdown-menu dropdown-menu-end",
             # (the report SPEC's form, 3-3-9: the output stays the same)
-            lapply(.report_params_forms, function(f) shiny::tags$li(shiny::tags$button(
+            if (.tpl_has_forms(tp$name)) lapply(.report_params_forms, function(f) shiny::tags$li(shiny::tags$button(
               type = "button", class = "dropdown-item",
               onclick = sprintf("Shiny.setInputValue('tpl_params', '%s', {priority: 'event'})", f),
               if (identical(f, "full")) t("Write every argument in the report SPEC (params: full)") else

@@ -298,6 +298,8 @@
     vals <- d$values
     list(name = n,
          default = if (identical(kind, "value")) (if (tagged) dv$value else dv),
+         # (a typical value to edit, written in a new full report only)
+         sample = d[["sample"]],
          required = isTRUE(d$required),
          # (what "(none)" does, tfl_arg_defs()'s `unset`: "stop" offers no
          # "(none)", .tpl_none_ok(); NULL for a tflspec that does not say)

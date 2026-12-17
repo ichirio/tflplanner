@@ -464,7 +464,8 @@ read_planner <- function(path) {
 #'   among the others) or `"end"`.
 #' @param template For a report of a template: the template and its arguments,
 #'   `list(name = "tflspec_v1/t_summary", by = "TRT01A")`.  The study needs its
-#'   YAML spec.  The report goes where its id sorts.
+#'   YAML spec.  The report goes where its id sorts (`at` is not used), and
+#'   takes no `process_code`.
 #' @param params The template's arguments written in the report SPEC: `"full"`
 #'   (every argument with its value) or `"minimal"` (the required ones and
 #'   those that differ from the template's defaults); `NULL`: the app's
@@ -489,6 +490,9 @@ add_output <- function(x, output_id, description = NA_character_,
   type <- match.arg(type, report_types())
   if (!is.null(template)) {
     if (is.null(x$spec)) stop("A template report needs the study's YAML spec.", call. = FALSE)
+    if (!is.na(process_code)) {
+      stop("`process_code` is not for a template's report: its processing is the template's.", call. = FALSE)
+    }
     o <- .new_template_output(id, type, template, x$spec$study, label = description, params = params)
     return(.spec_add_template(x, o, label = description, section = section, population = population))
   }

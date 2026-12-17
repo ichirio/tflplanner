@@ -4,12 +4,13 @@
 
 # A new report of a template (the Add dialog's, add_output()'s): `template`
 # its name and arguments, `params` how many of them are written ("full" /
-# "minimal", NULL: the app's setting); a full one shows the template's sample
-# values
+# "minimal", NULL: the app's setting); `sample`: a full one shows the
+# template's sample values (not the dialog's: its fields start with them, and
+# one the user empties stays empty)
 .new_template_output <- function(id, kind, template, study, label = NA_character_, data = NULL,
-                                 params = NULL) {
+                                 params = NULL, sample = TRUE) {
   o <- tflspec::tfl_output(id, kind, label = label, template = template, data = data, study = study)
-  tflspec::tfl_report_params(o, study, params = params %||% .report_params(), sample = TRUE)
+  tflspec::tfl_report_params(o, study, params = params %||% .report_params(), sample = sample)
 }
 
 # ... added to the spec with its analysis set (`population`, NA: the one its
@@ -50,24 +51,41 @@
 #' @export
 set_report_params <- function(x, output_id, params = c("full", "minimal")) {
   params <- match.arg(params)
-  o <- x$spec$outputs[[output_id]]
-  if (is.null(o)) stop("No report '", output_id, "' in the study's spec.", call. = FALSE)
+  if (is.null(x$spec$outputs[[output_id]])) {
+    stop("No report '", output_id, "' in the study's spec.", call. = FALSE)
+  }
   if (is.null(.tpl_of(x, output_id))) return(x)
+  x <- .spec_in_step(x)
+  o <- x$spec$outputs[[output_id]]
   o2 <- tflspec::tfl_report_params(o, x$spec$study, params = params)
   if (identical(o2, o)) x else .spec_set_output(x, output_id, o2)
 }
 
-# Is a report's SPEC written in full (converting it changes nothing)?  One with
-# an argument alone is not: no argument is left to write in either form
+# The planner with the edits of its view in its spec: to read a report from
+# before it is written again
+.spec_in_step <- function(p) {
+  p <- .spec_ensure(p)
+  p <- .spec_sync(p, p$spec$meta)
+  attr(p, "changed") <- NULL
+  p
+}
+
+# Is a report's SPEC written in full?  It writes most of what the minimal form
+# leaves out: a line or two missing (its set cleared, an argument new in the
+# template) is still a full one, whose next edit writes them
 .report_is_full <- function(p, output_id) {
   if (is.null(.tpl_of(p, output_id))) return(FALSE)
   o <- p$spec$outputs[[output_id]]
   args <- function(form) names(tflspec::tfl_report_params(o, p$spec$study, params = form)$template$args)
   tryCatch({
-    full <- args("full")
-    setequal(full, names(.tpl_of(p, output_id)$args)) && !setequal(full, args("minimal"))
+    more <- setdiff(args("full"), args("minimal"))
+    2L * sum(more %in% names(.tpl_of(p, output_id)$args)) > length(more)
   }, error = function(e) FALSE)
 }
+
+# Has a template's report the two forms?  (a template of a series: the
+# built-in ones are written as they are given)
+.tpl_has_forms <- function(name) tflspec::.tpl_is_file_name(name)
 
 # A new report written straight into the spec: its line in spec/toc.yml
 # (in the list's natural order, .natural_slot()) and its own file, the
