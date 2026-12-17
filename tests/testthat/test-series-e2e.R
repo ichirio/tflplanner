@@ -97,7 +97,9 @@ series_e2e <- function(t, kind, args, ids, in_code = character(), home, gap = NU
   tw <- .tpl_write_args(list(name = name), args)
   expect_identical(names(tw), c("name", names(args)))
   o <- tflspec::tfl_output(id, kind, template = tw)
-  expect_identical(names(o$template$args), names(args))
+  # (the source dataset is always written, tflspec SR1286)
+  written <- union(intersect("from", names(.tpl_params(name))), names(args))
+  expect_identical(names(o$template$args), written)
   p <- withCallingHandlers(.spec_add_output(p, o), warning = function(w) {
     later <<- c(later, paste0("adding the report: ", conditionMessage(w)))
     invokeRestart("muffleWarning")
@@ -109,7 +111,7 @@ series_e2e <- function(t, kind, args, ids, in_code = character(), home, gap = NU
   # (directly under `template:`, beside `name:`: no `args:` of the old form)
   expect_false(grepl("\n +args:", txt))
   expect_identical(.tpl_of(p, id)$name, name)
-  expect_identical(names(.tpl_of(p, id)$args), names(args))
+  expect_identical(names(.tpl_of(p, id)$args), written)
 
   # 3. the cards: every param shown, each with its input
   defs <- tflspec::tfl_arg_defs(template = name)
