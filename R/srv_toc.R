@@ -81,17 +81,16 @@
                sprintf(t("This is the same file as %s (%s), taken in before."),
                        log$import_id[i], log$original[i]))
   }
-  # Take it in: off while the TOC cannot be read; once pressed it says so
-  # and cannot be pressed again (taking in saves and rewrites the programs)
+  # Take it in: never greyed out (3-2-10); pressed with no readable TOC it
+  # says so.  Once pressed it says so and cannot be pressed again (taking in
+  # saves and rewrites the programs)
   toc_do_btn <- function() {
     toc_btn_ver()
     if (toc_done()) return(NULL)
-    ok <- tryCatch(!inherits(toc_ch(), "error"), error = function(e) FALSE)
     busy <- sprintf(
       "var b = this; setTimeout(function () { b.disabled = true; b.textContent = %s; }, 0);",
       jsonlite::toJSON(t("Taking it in..."), auto_unbox = TRUE))
     args <- list(toc_id("do"), t("Take it in"), class = "btn-primary", onclick = busy)
-    if (!ok) args$disabled <- TRUE
     do.call(.btn, args)
   }
   # the files under the names they were chosen by (the record keeps those
@@ -634,9 +633,9 @@
     shiny::req(!toc_done())
     refuse <- function(msg, level = "warning") {
       toc_btn_ver(toc_btn_ver() + 1L)
-      notify(msg, level)
+      if (!is.null(msg)) notify(msg, level)
     }
-    if (is.null(input[[toc_id("file")]])) return(refuse(t("Choose the TOC file.")))
+    if (!dlg_require(stats::setNames(t("TOC file"), toc_id("file")))) return(refuse(NULL))
     sp <- toc_spec()
     ch <- toc_ch()
     if (inherits(ch, "error")) return(refuse(conditionMessage(ch), "error"))

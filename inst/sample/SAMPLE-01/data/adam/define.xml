@@ -30,6 +30,7 @@
         <ItemRef ItemOID="IT.ADSL.SEX" OrderNumber="2" Mandatory="No"/>
         <ItemRef ItemOID="IT.ADSL.AGEGR1" OrderNumber="3" Mandatory="No"/>
         <ItemRef ItemOID="IT.ADSL.RACE" OrderNumber="4" Mandatory="No"/>
+        <ItemRef ItemOID="IT.ADSL.ETHNIC" OrderNumber="5" Mandatory="No"/>
         <def:Class Name="SUBJECT LEVEL ANALYSIS DATASET"/>
         <def:leaf ID="LF.ADSL" xlink:href="adsl.rds">
           <def:title>adsl.rds</def:title>
@@ -51,6 +52,10 @@
         <Description><TranslatedText xml:lang="en">Race</TranslatedText></Description>
         <CodeListRef CodeListOID="CL.RACE"/>
       </ItemDef>
+      <ItemDef OID="IT.ADSL.ETHNIC" Name="ETHNIC" SASFieldName="ETHNIC" DataType="text" Length="22">
+        <Description><TranslatedText xml:lang="en">Ethnicity</TranslatedText></Description>
+        <CodeListRef CodeListOID="CL.ETHNIC"/>
+      </ItemDef>
 
       <CodeList OID="CL.SEX" Name="Sex" DataType="text">
         <CodeListItem CodedValue="F" OrderNumber="1">
@@ -71,6 +76,12 @@
         <EnumeratedItem CodedValue="AMERICAN INDIAN OR ALASKA NATIVE" OrderNumber="4"/>
         <EnumeratedItem CodedValue="NATIVE HAWAIIAN OR OTHER PACIFIC ISLANDER" OrderNumber="5"/>
         <EnumeratedItem CodedValue="OTHER" OrderNumber="6"/>
+      </CodeList>
+      <CodeList OID="CL.ETHNIC" Name="Ethnicity" DataType="text">
+        <EnumeratedItem CodedValue="HISPANIC OR LATINO" OrderNumber="1"/>
+        <EnumeratedItem CodedValue="NOT HISPANIC OR LATINO" OrderNumber="2"/>
+        <EnumeratedItem CodedValue="NOT REPORTED" OrderNumber="3"/>
+        <EnumeratedItem CodedValue="UNKNOWN" OrderNumber="4"/>
       </CodeList>
     </MetaDataVersion>
   </Study>

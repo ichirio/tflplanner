@@ -117,7 +117,7 @@ test_that("a series with no R/ copies as before", {
   expect_identical(r$template, c(NA, "demo_fig"))
   expect_false(dir.exists(sfn_copy(st, "R")))
   expect_false(any(startsWith(names(yaml::read_yaml(sfn_copy(st, "copied.yml"))), "R/")))
-  expect_identical(tfl_template_status(st)$template, c(NA, "demo_fig"))
+  expect_identical(tfl_template_status(st)$template, c("series.yml", "demo_fig"))
 })
 
 test_that("tfl_template_status() lists the R files; diff and recopy take their ids", {
@@ -128,7 +128,7 @@ test_that("tfl_template_status() lists the R files; diff and recopy take their i
   tfl_copy_templates(st, dir = src)
   id <- "demo_v1/R/demo_curves.R"
   s0 <- tfl_template_status(st)
-  expect_identical(s0$template, c(NA, "R/demo_curves.R", "demo_fig"))
+  expect_identical(s0$template, c("series.yml", "R/demo_curves.R", "demo_fig"))
   expect_identical(s0$status, rep("same", 3L))
   # the source changed: its state, its differences
   sf <- file.path(src, "demo_v1", "R", "demo_curves.R")

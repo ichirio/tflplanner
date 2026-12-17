@@ -24,7 +24,9 @@ tfl_recopy_templates(study_dir, templates)
 \arguments{
 \item{study_dir}{The study folder (holds \code{study.yml} and \verb{spec/}).}
 
-\item{templates}{Template ids, \code{"<series>/<name>"}.  \code{NULL}
+\item{templates}{Template ids, \code{"<series>/<name>"} (and, to
+\code{tfl_recopy_templates()}, a part file's or the series' own file's,
+\code{"<series>/series.yml"}, as \code{tfl_template_status()} names it).  \code{NULL}
 (\code{tfl_copy_templates()}): every template the report SPECs
 (\verb{spec/outputs/*.yml}) name that the study has not copied yet; with
 \code{series}, none.}
@@ -39,7 +41,7 @@ source, as \code{\link[tflspec:tfl_series_dir]{tflspec::tfl_series_dir()}} does.
 \code{series.yml}, its R files and all its templates.  \code{NULL}: none.}
 
 \item{template}{One template id, \code{"<series>/<name>"} (or an R file's,
-\code{"<series>/R/<file>.R"}).}
+\code{"<series>/R/<file>.R"}, a part file's, or \code{"<series>/series.yml"}).}
 }
 \value{
 \code{tfl_copy_templates()} and \code{tfl_recopy_templates()}: a data
@@ -51,8 +53,9 @@ file's name for a part file, \code{ard_methods.yml}),
 the study and left as it is; \code{"recopied"}).
 
 \code{tfl_template_status()}: a data frame, one row a copied file --
-\code{series}, \code{template} (\code{NA} for \code{series.yml}, \verb{R/<file>.R} for an R
-file, the file's name for a part file), \code{file}, \code{from},
+\code{series}, \code{template} (\code{series.yml} for the series' own file, \verb{R/<file>.R}
+for an R file, the file's name for a part file: \code{series} and
+\code{template} make the id the other functions take), \code{file}, \code{from},
 \code{copied_at} and \code{status}: \code{"same"}, \code{"source_changed"} (the source's
 md5 differs from \code{copied.yml}), \code{"study_changed"} (the copy's md5
 differs from \code{copied.yml}), \code{"both_changed"} or \code{"source_missing"}.
