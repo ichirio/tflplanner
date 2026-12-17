@@ -51,8 +51,9 @@ the cards every table starts from in \code{style_table.yml}
 then let the AI make the reports.
 
 The study's \code{spec/options.yml} holds the rounding and the company's
-\verb{tokens:} (\code{COMPANY}, \code{STATUS}), copied from the package's sample standard;
-#1051 T1 moves it into the standard catalog.
+\verb{tokens:} (\code{COMPANY}, \code{STATUS}) of the study's series: those of its copy's
+\code{options.yml} when the study already has its copy, else none -- the copy
+made after (\code{\link[=tfl_copy_templates]{tfl_copy_templates()}}) gives them.
 }
 \examples{
 d <- file.path(tempdir(), "study-init")
