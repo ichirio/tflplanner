@@ -117,7 +117,7 @@
 
 # The package-made files of a study, from its folder (6-2-7-1): those the
 # kit writes and the person does not edit
-.ai_kit_files <- function(dir) {
+.ai_kit_made_files <- function(dir) {
   ai <- file.path(dir, "ai")
   rel <- c(file.path("ai", "AGENTS.md"), "AGENTS.md", file.path(".github", "copilot-instructions.md"),
            file.path("ai", ".github", "copilot-instructions.md"), file.path("ai", "CLAUDE.md"),
@@ -130,7 +130,7 @@
 # The package-made files there now: their bytes, named by the path from the
 # study folder
 .ai_kit_snapshot <- function(dir) {
-  rel <- .ai_kit_files(dir)
+  rel <- .ai_kit_made_files(dir)
   rel <- rel[file.exists(file.path(dir, rel))]
   stats::setNames(lapply(rel, function(r) {
     f <- file.path(dir, r)
