@@ -859,15 +859,32 @@ first_listing <- function(x, output_id, path, data, columns, group = NULL,
   }, "")
 }
 
-# The catalog's rows with a folder's rows (`now`, as edited) put back in
-# the place the folder's first row was; the other folders' rows as they were
-.datasets_put_back <- function(full, now, pill) {
-  mine <- .dataset_pill(full$path, full$level) == pill
-  at <- if (any(mine)) which(mine)[1L] else nrow(full) + 1L
-  rest <- seq_len(nrow(full))[!mine]
-  now <- now[, names(full), drop = FALSE]
-  out <- rbind(full[rest[rest < at], , drop = FALSE], now,
-               full[rest[rest > at], , drop = FALSE])
+# The catalog's rows with a folder's grid (`now`, as edited) put back.  The
+# grid shows the folder's rows that are `shown` (those with a file,
+# 1-10-1-2); each grid row goes back to the place of the row it shows, and
+# every other row -- another folder's, or one not shown -- stays as it was,
+# where it was.  The same number of rows: an edit, row for row.  Rows added
+# or removed: the rows kept are found by their dataset and path, a row
+# removed leaves, a row added goes after the folder's last row shown.
+.datasets_put_back <- function(full, now, pill, shown = rep(TRUE, nrow(full))) {
+  now <- .drop_blank_rows(now[, names(full), drop = FALSE])
+  n <- nrow(full)
+  slots <- which(.dataset_pill(full$path, full$level) == pill & shown)
+  idx <- seq_len(n)
+  if (length(slots) == nrow(now)) {
+    idx[slots] <- n + seq_len(nrow(now))
+    added <- integer()
+  } else {
+    key <- function(x) {
+      k <- paste(x$dataset, x$path, sep = "\r")
+      paste(k, stats::ave(seq_along(k), k, FUN = seq_along))
+    }
+    j <- match(key(full[slots, , drop = FALSE]), key(now))
+    idx[slots] <- n + j
+    added <- n + setdiff(seq_len(nrow(now)), j)
+  }
+  idx <- append(idx, added, after = if (length(slots)) slots[length(slots)] else n)
+  out <- rbind(full, now)[idx[!is.na(idx)], , drop = FALSE]
   rownames(out) <- NULL
   out
 }

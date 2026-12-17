@@ -163,7 +163,7 @@ test_that("the ADaM summary: variables, labels, types, short value lists, no rec
                    "ALT | AST | BILI | HGB | NEUT | PLAT")
   expect_true(is.na(v$levels[v$dataset == "ADSL" & v$variable == "USUBJID"]))
   txt <- format(s)
-  expect_match(txt, "## ADSL (200 records, 200 subjects, 45 variables)", fixed = TRUE)
+  expect_match(txt, "## ADSL (200 records, 200 subjects, 47 variables)", fixed = TRUE)
   expect_match(txt, "SEX (char) Sex: F | M [missing: none]", fixed = TRUE)
   # the subjects beside the records; the missing counts, NA and "" alike
   expect_identical(s$datasets$subjects[s$datasets$dataset == "ADSL"], 200L)

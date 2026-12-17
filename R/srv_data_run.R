@@ -35,7 +35,7 @@
     shiny::req(length(r) == 1L)
     d <- ds_sub()
     shiny::req(r >= 1L, r <= nrow(d), !is.na(d$path[r]))
-    path <- .data_file(rv$study$path, d$path[r])
+    path <- .data_file(rv$study$path, .dataset_delivered(rv$study$path, d$path[r]))
     shiny::req(file.exists(path))
     guarded(read_data_head(path, n = Inf))
   })
@@ -281,6 +281,7 @@
                       t("A name the study has already is overwritten: it becomes these reports. Letters, digits, spaces, . _ -"))
   })
   shiny::observeEvent(input$batch_save_name_ok, {
+    if (!dlg_require(c(batch_save_name = t("Name")))) return()
     name <- trimws(input$batch_save_name %||% "")
     ticks <- intersect(input$batch_reports %||% character(), batch_ids())
     p2 <- guarded(set_batch(rv$p, name, ticks))

@@ -291,6 +291,7 @@
     if (!is.null(d) && dir.exists(d)) utils::browseURL(normalizePath(d))
   })
   shiny::observeEvent(input$own_new_ok, {
+    if (!dlg_require(c(own_new_name = t("Its name (starts with ard_)")))) return()
     nm <- trimws(input$own_new_name %||% "")
     where <- input$own_new_where %||% "study"
     s <- guarded(new_ard_function(imp_study(), nm, type = input$own_new_type %||% "summary",

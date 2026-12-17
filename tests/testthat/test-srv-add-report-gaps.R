@@ -117,7 +117,7 @@ test_that("Add from a template refuses with no template chosen, a required argum
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "ZZ-3",
                       modal_desc = "", modal_tpl_table = "")
     session$setInputs(add_ok = 1)
-    expect_identical(add_notes(shown), "Choose a template")
+    expect_identical(add_notes(shown), "Fill in the required field: Template.")
     expect_identical(shown$notes[[1L]]$type, "warning")
     expect_identical(rv$p$outputs$output_id, before)
     # a required argument empty
@@ -126,7 +126,7 @@ test_that("Add from a template refuses with no template chosen, a required argum
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "ZZ-4",
                       modal_desc = "", modal_tpl_table = "hierarchical")
     session$setInputs(add_ok = 2)
-    expect_match(add_notes(shown)[length(shown$notes)], "Fill in the required argument ", fixed = TRUE)
+    expect_match(add_notes(shown)[length(shown$notes)], "Fill in the required field", fixed = TRUE)
     expect_identical(shown$notes[[length(shown$notes)]]$type, "warning")
     expect_identical(rv$p$outputs$output_id, before)
     # an ID that exists
@@ -156,15 +156,13 @@ test_that("the dialog's Create waits for an ID and the required arguments, and t
     for (k in c("table", "listing", "figure")) expect_match(dlg, sprintf('id="modal_tpl_%s"', k), fixed = TRUE)
     # (a template with a data argument: its required fields drawn apart, to follow the dataset)
     expect_match(add_html(output$mtpl_demog___req_box$html), 'id="mtpl_demog__by"', fixed = TRUE)
-    expect_match(add_html(output$modal_ok_js$html), "prop('disabled', true)", fixed = TRUE)
-    # an ID, but `by` is not chosen
-    session$setInputs(modal_id = "ZZ-5")
-    expect_match(add_html(output$modal_ok_js$html), "prop('disabled', true)", fixed = TRUE)
-    # (the analysis set: its argument, the template's default SAF; `by` has no default)
+    # (the dialog's Create is never disabled: an empty ID or a required argument is refused when pressed)
+    session$setInputs(modal_id = "ZZ-5", modal_desc = "")
     session$setInputs(mtpl_demog__population = "SAF")
-    expect_match(add_html(output$modal_ok_js$html), "prop('disabled', true)", fixed = TRUE)
+    session$setInputs(add_ok = 1)
+    expect_match(add_notes(shown)[length(shown$notes)], "Fill in the required", fixed = TRUE)
+    expect_false("ZZ-5" %in% rv$p$outputs$output_id)
     session$setInputs(mtpl_demog__by = "TRT01A")
-    expect_match(add_html(output$modal_ok_js$html), "prop('disabled', false)", fixed = TRUE)
     # the template's other arguments: each its own input, counted in the heading
     # (population not among them: the report's set control, asked first with
     # the required ones, its start the template's default SAF -- #868, A2-T)
@@ -511,7 +509,7 @@ test_that("a template figure with no group (it has no default, PRINCIPLES 1.14):
                       mtpl_mean_se__param = "SYSBP", mtpl_mean_se__population = "SAF")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     expect_null(rv$p$spec$outputs[["F-NG-1"]])
-    expect_true(any(grepl("Fill in the required argument", add_notes(shown), fixed = TRUE)))
+    expect_true(any(grepl("Fill in the required field", add_notes(shown), fixed = TRUE)))
     session$setInputs(mtpl_mean_se__group = "TRT01A")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 2)))
     rid <- "F-NG-1"

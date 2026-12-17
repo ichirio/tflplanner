@@ -782,6 +782,8 @@ app_ui <- function(lang = "en") {
                             shiny::tags$script(shiny::HTML(.result_tabs_js)),
                             shiny::tags$script(shiny::HTML(.unsaved_js)),
                             shiny::tags$script(shiny::HTML(.modal_scroll_js)),
+                            shiny::tags$style(shiny::HTML(.dlg_mark_css)),
+                            shiny::tags$script(shiny::HTML(.dlg_mark_js)),
                             shiny::tags$script(shiny::HTML(.updating_js)),
                             shiny::tags$script(shiny::HTML(.report_pick_js)),
                             shiny::tags$script(shiny::HTML(.dt_adjust_js)),
@@ -870,7 +872,7 @@ app_ui <- function(lang = "en") {
             bslib::card(
               bslib::card_header(with_tip(
                 paste0(t("Datasets"), " (datasets)"),
-                paste(t("The data files of the folder (data/) and what the study's programs read of them (the data catalog): a name, its level, its file, columns derived. A file put in the folder gets a row; a row with no file is a dataset made on the way. Defined once for the study, used by every report."),
+                paste(t("The data files of the folder (data/) and what the study's programs read of them (the data catalog): a name, its level, its file, columns derived. A file put in the folder gets a row; the list shows the datasets whose file is there. Defined once for the study, used by every report."),
                       t("A row's file may also be outside the study folder, by its full path (C:/adam/adsl.rds)."),
                       edit_note))),
               # the folder you are in: where Add files puts them
@@ -879,7 +881,7 @@ app_ui <- function(lang = "en") {
                 bslib::nav_panel("ADaM", value = "adam"),
                 bslib::nav_panel("SDTM", value = "sdtm"),
                 bslib::nav_panel(t("Other"), value = "other")),
-              shiny::uiOutput("catalog_missing"),
+              shiny::uiOutput("data_empty"),
               rhandsontable::rHandsontableOutput("hot_ard_datasets"),
               shiny::uiOutput("catalog_files_note"),
               shiny::div(

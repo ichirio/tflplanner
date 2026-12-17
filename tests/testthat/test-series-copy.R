@@ -169,7 +169,7 @@ test_that("tfl_template_status() gives each copied file's state, all five", {
   tfl_copy_templates(st, paste0("acme_v1/", c("demog", "listing", "ae", "km")), dir = src)
   s0 <- tfl_template_status(st)
   expect_identical(names(s0), c("series", "template", "file", "from", "copied_at", "status"))
-  expect_identical(s0$template, c(NA, "ae", "demog", "km", "listing"))
+  expect_identical(s0$template, c("series.yml", "ae", "demog", "km", "listing"))
   expect_true(all(s0$status == "same"))
   stmp <- file.path(src, "acme_v1", "templates")
   cat("# the study's note\n", file = stc_copy(st, "templates", "demog.yml"), append = TRUE)
@@ -178,7 +178,7 @@ test_that("tfl_template_status() gives each copied file's state, all five", {
   cat("# a source fix\n", file = file.path(stmp, "ae.yml"), append = TRUE)
   unlink(file.path(stmp, "km.yml"))
   s <- tfl_template_status(st)
-  got <- stats::setNames(s$status, ifelse(is.na(s$template), "series.yml", s$template))
+  got <- stats::setNames(s$status, s$template)
   expect_identical(got, c(series.yml = "same", ae = "both_changed", demog = "study_changed",
                           km = "source_missing", listing = "source_changed"))
   # no copy at all
@@ -259,6 +259,30 @@ test_that("tfl_recopy_templates() keeps the old copy in spec/.backup/ and the wa
   expect_length(kept2, 2L)
   expect_identical(readLines(kept), old)
   expect_true(any(vapply(kept2, function(k) identical(readLines(k), old2), NA)))
+})
+
+test_that("series.yml: a changed values: entry recopied by the id the status gives (#1134)", {
+  root <- stc_root()
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  src <- stc_source(root)
+  st <- stc_study(root)
+  tfl_copy_templates(st, "acme_v1/demog", dir = src)
+  # the study's own value, then a changed value in the source
+  tfl_series_values_set(st, "acme_v1", list(max_rows = 25L))
+  f <- file.path(src, "acme_v1", "series.yml")
+  writeLines(sub("total_label: Total", "total_label: All Patients", readLines(f), fixed = TRUE), f)
+  s <- tfl_template_status(st)
+  i <- which(s$template == "series.yml")
+  expect_identical(s$status[i], "both_changed")
+  id <- paste0(s$series[i], "/", s$template[i])
+  expect_true(any(grepl("^[+]  total_label: All Patients$", tfl_template_diff(st, id))))
+  expect_warning(r <- tfl_recopy_templates(st, id), "the study's edits of .* are lost")
+  expect_identical(r$status, "recopied")
+  expect_identical(yaml::read_yaml(stc_copy(st, "series.yml"))$values$total_label, "All Patients")
+  expect_true(all(tfl_template_status(st)$status == "same"))
+  kept <- list.files(file.path(st, "spec", ".backup"), "series[.]yml$", recursive = TRUE, full.names = TRUE)
+  expect_length(kept, 1L)
+  expect_identical(yaml::read_yaml(kept)$values$max_rows, 25L)
 })
 
 test_that("tfl_recopy_templates() of an identical copy makes no backup", {
@@ -510,7 +534,7 @@ test_that("a per-template copy and a series copy work together", {
   st_ <- tfl_template_status(st)
   expect_identical(sort(unique(st_$series)), c("acme_v1", "tflspec_v1"))
   expect_true(all(c(ssc_basic, "summary_wide") %in% st_$template[st_$series == "tflspec_v1"]))
-  expect_identical(st_$template[st_$series == "acme_v1"], c(NA, "demog"))
+  expect_identical(st_$template[st_$series == "acme_v1"], c("series.yml", "demog"))
 })
 
 # ---- a retired template's copy; the small helpers ----------------------------------

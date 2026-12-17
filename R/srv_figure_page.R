@@ -643,7 +643,6 @@
                         c(t("Template (converted to code when needed)"), t("Code (from empty)"))),
         selected = "template", inline = TRUE),
       if (type) shiny::conditionalPanel("input.modal_how == 'template'", tpl_modal_ui()),
-      if (type) shiny::uiOutput("modal_ok_js"),
       if (type) shiny::textInput("modal_desc", t("Description"),
                                  width = "100%"),
       # the section: the chosen report's, as a new one usually goes beside it
