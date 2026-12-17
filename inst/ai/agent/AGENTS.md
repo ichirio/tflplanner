@@ -299,9 +299,9 @@ stop is *Running the requests*, below: one, or a batch.  For each request:
      Change from Baseline): no header line -- it would replace the arm's
      name with `(N=NA)`;
    - a **zero count** as the SAP or the standard says (`0`, no percent):
-     a guarded cell -- a template's `count_cell: [!r 'n == 0 ~ "0"',
-     "{n} ({p:.1f%}%)"]`, a report SPEC's `plan_cells: {categorical: [...]}`
-     with the same list.  When the SAP prints a small percent as `<0.1%`,
+     a guarded cell -- a `plan_cells: {categorical: [!r 'n == 0 ~ "0"',
+     "{n} ({p:.1f%}%)"]}` item in `content:` (a template's `count_cell`
+     takes one text, never a guarded list).  When the SAP prints a small percent as `<0.1%`,
      the cell has three lines, the guards first:
      `[!r 'n == 0 ~ "0"', !r 'p > 0 & p < 0.0005 ~ "{n} (<0.1%)"',
      "{n} ({p:.1f%}%)"]`;
