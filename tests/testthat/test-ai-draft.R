@@ -386,7 +386,13 @@ test_that("step 3: the table, the status line and step 4 show the same level for
   # options.yml: a study made empty has neither)
   opts <- list.files(file.path(path, "spec"), "^options[.]yml$", recursive = TRUE, full.names = TRUE)
   with_status <- stats::setNames(lapply(opts, readLines), opts)
-  for (opt in opts) writeLines(grep("STATUS", with_status[[opt]], invert = TRUE, value = TRUE), opt)
+  # (STATUS only: a line of its own, or an entry of a flow map -- the copy's
+  # `tokens: {COMPANY: ..., STATUS: ...}` keeps its COMPANY, the study's
+  # options.yml has no tokens of its own before the copy)
+  for (opt in opts) {
+    x <- grep("^\\s*STATUS:", with_status[[opt]], invert = TRUE, value = TRUE)
+    writeLines(gsub(",?\\s*\\bSTATUS:\\s*[^,}]*", "", x, perl = TRUE), opt)
+  }
   old <- options(tflplanner.ai_drafts = TRUE)
   on.exit(options(old), add = TRUE)
   shiny::testServer(server_for("XYZ-1"), {
