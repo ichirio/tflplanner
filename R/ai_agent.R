@@ -36,7 +36,7 @@
 # paths written.
 .ai_agent_files <- function(dir, overwrite = FALSE, templates = FALSE, adam = NULL,
                             book = NULL, reads = character(), docs = character(),
-                            docs_from = character(), max_reads = 3L) {
+                            docs_from = character(), max_reads = 3L, root = overwrite) {
   src <- system.file("ai", "agent", package = "tflplanner")
   rd <- function(f) paste(readLines(file.path(src, f), warn = FALSE, encoding = "UTF-8"),
                           collapse = "\n")
@@ -130,8 +130,10 @@
   # the common instructions in ai/; the study folder's own AGENTS.md (what
   # an agent reads on its own) and the Copilot copy point to them
   put(file.path("ai", "AGENTS.md"), agents, again = TRUE)
-  put("AGENTS.md", rd("AGENTS-root.md"), again = TRUE)
-  put(file.path(".github", "copilot-instructions.md"), rd("AGENTS-root.md"), again = TRUE)
+  # (the files outside ai/ are the study folder's: made again only when
+  # `root` says so, as before 6-2-7; their own rule is 6-2-7-2-1, to come)
+  put("AGENTS.md", rd("AGENTS-root.md"), again = isTRUE(root))
+  put(file.path(".github", "copilot-instructions.md"), rd("AGENTS-root.md"), again = isTRUE(root))
   # (the workspace on ai/ alone: Copilot's copy there too, its paths from ai/)
   put(file.path("ai", ".github", "copilot-instructions.md"), rd("AGENTS-root.md"), again = TRUE)
   # (Claude Code: CLAUDE.md that imports AGENTS.md, and the project settings)
@@ -139,7 +141,7 @@
   put("run.R", .ai_fill(rd("run.R"), list(who_runs = if (build) {
     paste0("the person runs it; the agent runs it only for a request it built: ",
            "`Rscript ../run.R <request>` from `ai/`")
-  } else "the person runs it; the agent does not")), again = TRUE)
+  } else "the person runs it; the agent does not")), again = isTRUE(root))
   put(file.path("ai", "decisions.md"), rd("decisions.md"))
   # the STAT know-how (6-8-1): the kit's inst/ai/knowledge/ in ai/knowledge/,
   # its index and the entries AGENTS.md says to read by the report's kind
@@ -1003,15 +1005,16 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
 #'
 #' The instruction files in a study's `ai/` are the package's, not the
 #' person's: `ai/AGENTS.md`, `ai/instructions-table.md` and
-#' `ai/instructions-figure.md`, the study folder's `AGENTS.md`, both
-#' `copilot-instructions.md`, `ai/CLAUDE.md` and `ai/.claude/settings.json`,
-#' `run.R`, `ai/agent_prompt.md` and the know-how in `ai/knowledge/`.  Do not
-#' edit them: they are made again, whole, from the installed tflplanner and
-#' tflspec.  A study's own wishes go in its settings (`study.yml`'s `ai:`
+#' `ai/instructions-figure.md`, `ai/.github/copilot-instructions.md`,
+#' `ai/CLAUDE.md` and `ai/.claude/settings.json`, `ai/agent_prompt.md` and
+#' the know-how in `ai/knowledge/`.  Do not edit them: they are made again,
+#' whole, from the installed tflplanner and tflspec.  The study folder's
+#' `AGENTS.md`, `.github/copilot-instructions.md` and `run.R` are the
+#' study's: written only when missing, never replaced.  A study's own wishes go in its settings (`study.yml`'s `ai:`
 #' keys, [tfl_ai_prepare()]'s arguments), in `ai/decisions.md`, or in the
 #' company's reference ([tfl_ai_reference_build()]).
 #'
-#' This call makes all of them again from the installed version -- after a
+#' This call makes those in `ai/` again from the installed version -- after a
 #' package update, or after `study.yml`'s `ai:` keys change (review,
 #' language, ...) -- with the study's settings and the inputs
 #' [tfl_ai_prepare()] recorded (`ai/agent_inputs.yml`; a study prepared
@@ -1040,9 +1043,9 @@ tfl_ai_refresh_agents <- function(study_dir = ".") {
   if (is.null(x)) {
     message(fn, ": no ai/agent_inputs.yml (prepared before it was recorded): ",
             "the defaults; run tfl_ai_prepare() again to keep the documents and reads.")
-    out <- .ai_agent_files(study_dir, overwrite = TRUE)
+    out <- .ai_agent_files(study_dir, overwrite = TRUE, root = FALSE)
   } else {
-    out <- .ai_agent_files(study_dir, overwrite = TRUE, templates = x$templates,
+    out <- .ai_agent_files(study_dir, overwrite = TRUE, root = FALSE, templates = x$templates,
                            adam = x$adam, book = x$book, reads = x$reads, docs = x$docs,
                            docs_from = x$docs_from, max_reads = x$max_reads)
   }

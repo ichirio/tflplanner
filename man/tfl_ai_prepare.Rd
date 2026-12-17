@@ -96,7 +96,7 @@ one at a time): the new requests are named after those there
 end, and the workbook's text is \verb{ai/toc_shell-<workbook>.md}.  With
 \code{add}, \code{overwrite} is about the requests alone: the study's
 \code{study.yml}, \code{spec/data.yml} and \code{spec/defaults.yml} are kept as
-they are (the instruction files are made again, as always).}
+they are (the instruction files under \code{ai/} are made again, as always; \code{AGENTS.md}, \code{.github/copilot-instructions.md} and \code{run.R} are kept).}
 
 \item{templates}{\code{TRUE} (default): the agent writes a report with one of
 the study's templates where it fits (\verb{template: \{name, <argument>: <value>\}}, and the
@@ -290,7 +290,7 @@ it asks, what a draft holds), \code{AGENTS.md} and
 \code{.github/copilot-instructions.md} (short: read \code{ai/AGENTS.md}), \code{run.R}
 (\code{\link[=tfl_ai_run]{tfl_ai_run()}}: the check from the command line, with the ARD and RTF)
 and \code{ai/decisions.md}, which is never written over.  The instruction
-files are the package's and are not to be edited: each call makes them
+files under \code{ai/} are the package's and are not to be edited: each call makes them
 all again from the installed version, adding or not, the ones it
 replaces with a different text copied to \verb{ai/.backup/<date-time>/} and
 named in a message (see \code{\link[=tfl_ai_refresh_agents]{tfl_ai_refresh_agents()}}, which does the same

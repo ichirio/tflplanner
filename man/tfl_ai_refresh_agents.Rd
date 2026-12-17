@@ -17,16 +17,17 @@ The files written, invisibly, with the attributes \code{replaced}
 \description{
 The instruction files in a study's \verb{ai/} are the package's, not the
 person's: \code{ai/AGENTS.md}, \code{ai/instructions-table.md} and
-\code{ai/instructions-figure.md}, the study folder's \code{AGENTS.md}, both
-\code{copilot-instructions.md}, \code{ai/CLAUDE.md} and \code{ai/.claude/settings.json},
-\code{run.R}, \code{ai/agent_prompt.md} and the know-how in \verb{ai/knowledge/}.  Do not
-edit them: they are made again, whole, from the installed tflplanner and
-tflspec.  A study's own wishes go in its settings (\code{study.yml}'s \verb{ai:}
+\code{ai/instructions-figure.md}, \code{ai/.github/copilot-instructions.md},
+\code{ai/CLAUDE.md} and \code{ai/.claude/settings.json}, \code{ai/agent_prompt.md} and
+the know-how in \verb{ai/knowledge/}.  Do not edit them: they are made again,
+whole, from the installed tflplanner and tflspec.  The study folder's
+\code{AGENTS.md}, \code{.github/copilot-instructions.md} and \code{run.R} are the
+study's: written only when missing, never replaced.  A study's own wishes go in its settings (\code{study.yml}'s \verb{ai:}
 keys, \code{\link[=tfl_ai_prepare]{tfl_ai_prepare()}}'s arguments), in \code{ai/decisions.md}, or in the
 company's reference (\code{\link[=tfl_ai_reference_build]{tfl_ai_reference_build()}}).
 }
 \details{
-This call makes all of them again from the installed version -- after a
+This call makes those in \verb{ai/} again from the installed version -- after a
 package update, or after \code{study.yml}'s \verb{ai:} keys change (review,
 language, ...) -- with the study's settings and the inputs
 \code{\link[=tfl_ai_prepare]{tfl_ai_prepare()}} recorded (\code{ai/agent_inputs.yml}; a study prepared

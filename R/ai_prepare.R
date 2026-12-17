@@ -41,7 +41,7 @@
 #' `.github/copilot-instructions.md` (short: read `ai/AGENTS.md`), `run.R`
 #' ([tfl_ai_run()]: the check from the command line, with the ARD and RTF)
 #' and `ai/decisions.md`, which is never written over.  The instruction
-#' files are the package's and are not to be edited: each call makes them
+#' files under `ai/` are the package's and are not to be edited: each call makes them
 #' all again from the installed version, adding or not, the ones it
 #' replaces with a different text copied to `ai/.backup/<date-time>/` and
 #' named in a message (see [tfl_ai_refresh_agents()], which does the same
@@ -162,7 +162,8 @@
 #'   end, and the workbook's text is `ai/toc_shell-<workbook>.md`.  With
 #'   `add`, `overwrite` is about the requests alone: the study's
 #'   `study.yml`, `spec/data.yml` and `spec/defaults.yml` are kept as
-#'   they are (the instruction files are made again, as always).
+#'   they are (the instruction files under `ai/` are made again, as always;
+#'   `AGENTS.md`, `.github/copilot-instructions.md` and `run.R` are kept).
 #' @param outputs `NULL` (default): a request for every report of the TOC;
 #'   else the reports to try, by their numbers (`c("14.1.1", "14.3.1.1",
 #'   "16.2.7.1")`), as [tfl_ai_write_requests()]: only theirs are asked
@@ -514,7 +515,7 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
                              reads = agent_reads, docs = refs, docs_from = docs_from,
                              max_reads = agent_max_reads, add = isTRUE(add))
       # (6-2-7-2: all of them from the installed version, adding or not)
-      files <- c(files, .ai_agent_files(dir, overwrite = TRUE,
+      files <- c(files, .ai_agent_files(dir, overwrite = TRUE, root = overwrite && !isTRUE(add),
                                         templates = templates, adam = adam_at,
                                         book = book_at, reads = agent_reads,
                                         docs = refs, docs_from = docs_from,

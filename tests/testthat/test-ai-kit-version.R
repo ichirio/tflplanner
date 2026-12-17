@@ -41,6 +41,20 @@ test_that("tfl_ai_refresh_agents() after a version change: all made again, the o
   expect_false(.ai_kit_versions(d)$differ)
 })
 
+test_that("tfl_ai_refresh_agents() leaves the study folder's AGENTS.md, Copilot file and run.R as they are", {
+  d <- kit_study()
+  root <- file.path(d, c("AGENTS.md", file.path(".github", "copilot-instructions.md"), "run.R"))
+  for (f in root) cat("# the study's own line\n", file = f, append = TRUE)
+  before <- lapply(root, readLines)
+  w <- suppressMessages(tfl_ai_refresh_agents(d))
+  expect_identical(lapply(root, readLines), before)
+  expect_false(any(c("AGENTS.md", ".github/copilot-instructions.md", "run.R") %in% attr(w, "replaced")))
+  # a missing one is written
+  unlink(root[1L])
+  suppressMessages(tfl_ai_refresh_agents(d))
+  expect_true(file.exists(root[1L]))
+})
+
 test_that("no tflplanner version recorded counts as different; no agent's files, nothing to say", {
   d <- withr::local_tempdir()
   expect_null(.ai_kit_versions(d))
