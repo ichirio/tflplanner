@@ -93,9 +93,15 @@ The written program is what a study keeps: it needs rtfreporter (and
 cards), not tflspec.
 
 Listings (`plan_listing` items, §11) and figures (`ggplot`, `geom_*` ...
-items, §7) are report files too.  The sheet spec (Appendix A) runs the same
-way: `tfl_ard_code()` / `tfl_build_ard()`, `tfl_table_code()` /
-`tfl_table_plan()`, `tfl_report_code()` / `tfl_report()`.
+items, §7) are report files too, and are made the same way:
+**`tfl_run_output(id, dir)` makes any report's RTF** -- a table, a listing
+or a figure -- from its file: its ARD, its data, its content and its page,
+written where `tfl_report_path()` says.  `tfl_content_run()` is for a
+table's plan by hand (a listing's content needs its records, a figure's
+its datasets, which `tfl_run_output()` gives).  The sheet spec
+(Appendix A) runs the same way: `tfl_ard_code()` / `tfl_build_ard()`,
+`tfl_table_code()` / `tfl_table_plan()`, `tfl_report_code()` /
+`tfl_report()`.
 
 ---
 
@@ -112,6 +118,7 @@ library(tflplanner)
 # none, so it is copied below)
 d <- file.path(tempdir(), "XYZ-ONC-01")
 dir.create(file.path(d, "adam"), recursive = TRUE, showWarnings = FALSE)
+# haven writes the XPT: a Suggests, not installed with the packages -- install.packages("haven")
 for (x in c("adsl", "adae", "adrs", "adlb")) {
   df <- getExportedValue("tflspec", x)
   for (v in names(df)) if (is.factor(df[[v]])) df[[v]] <- as.character(df[[v]])
@@ -128,16 +135,13 @@ file.copy(tfl_series_dir("tflspec_v1"), file.path(d, "spec", "series"), recursiv
 tfl_ai_unpack(system.file("ai", "example", "onco-answer.md", package = "tflplanner"),
               d, overwrite = TRUE)
 
-# the ARD, then each table: its plan and its RTF
+# the study ARD (output/ard/), then each report's RTF (output/tfl/<id>.rtf):
+# tfl_run_output() is the same call for a table, a listing and a figure
 st   <- tfl_read_study_spec(d)
 outs <- tfl_read_outputs(d)
-ard  <- tfl_build_ard(st, dir = d, save = FALSE)
-for (id in names(outs)) {
-  o    <- tfl_resolve_output(outs[[id]], st)
-  plan <- tfl_content_run(o, subset(ard, output_id == id))
-  generate_rtfreport(tfl_report(o, content = plan, study = st),
-                     file.path(d, paste0(id, ".rtf")), overwrite = TRUE)
-}
+ard  <- tfl_build_ard(st, dir = d)
+for (id in names(outs)) print(tfl_run_output(id, dir = d))
+# a table's content, as the code its program keeps
 cat(tfl_content_code(tfl_resolve_output(outs[["T-14-1-1"]], st)), sep = "\n")
 ```
 
@@ -254,9 +258,11 @@ spec/_<name>.yml            a note, never read (_assumptions.yml)
 ```r
 st   <- tfl_read_study_spec("XYZ-001")          # the study's files
 outs <- tfl_read_outputs("XYZ-001")             # the reports, by id
-o    <- tfl_resolve_output(outs[["T-1"]], st)   # the report over its layers
 ard  <- tfl_build_ard(st, dir = "XYZ-001")      # the study ARD: every report's analysis:
-cat(tfl_content_code(o), sep = "\n")            # the table's plan, as code
+tfl_run_output("T-1", dir = "XYZ-001")          # a report's RTF: a table, a listing or a figure alike
+o    <- tfl_resolve_output(outs[["T-1"]], st)   # the report over its layers
+cat(tfl_content_code(o), sep = "\n")            # its content, as code
+# a table's plan by hand (only a table: tfl_run_output() gives a listing its records, a figure its datasets)
 plan <- tfl_content_run(o, tfl_ard_for(ard, "T-1"))
 generate_rtfreport(tfl_report(o, content = plan, study = st), "T-1.rtf")
 ```
@@ -402,6 +408,7 @@ analysis:
   - {id: N, method: total_n, data: adsl_sub}
   - {id: AGE, method: continuous, data: adsl_sub, by: [TRT01A], overall: true, variables: [AGE]}
   - {id: CAT, method: categorical, data: adsl_sub, by: [TRT01A], overall: true, variables: [SEX, AGEGR1, RACE]}
+  - {id: BIGN, method: categorical, data: adsl_sub, variables: [TRT01A]}
 codelists:
   SEX:
     - {value: M, label: Male}
@@ -418,21 +425,22 @@ content:
         - {line: "1", cols: .values, span: each, text: "{col}"}
         - {line: "2", cols: row_label, text: Characteristic}
         - {line: "2", cols: .values, span: each, text: "(N={n})"}
-page:
-  titles:
-    "1": {center: Table 14.1.1}
-    "2": {center: Demographic and Baseline Characteristics}
-    "3": {center: Safety Population}
 ```
+
+The file has no `page: titles`: the series' page header prints the
+report's label, its title and its analysis set already
+(`{OUTPUT_LABEL}`, `{OUTPUT_TITLE}`, `{OUTPUT_POPULATION}`, from `id`,
+`label:` and the subjects data row's `population:`), and titles written
+again print twice (`tfl_check_spec()` warns).
 
 **From a shell to the file.**
 
 | The shell shows | The file says |
 |---|---|
-| the arms across, `(N=xx)` under them | `analysis`: `by: [TRT01A]`; `table_plan: {cols: TRT01A}`; the header's `(N={n})` |
+| the arms across, `(N=xx)` under them | `analysis`: `by: [TRT01A]`; `table_plan: {cols: TRT01A}`; the header's `(N={n})`, whose numbers are the `BIGN` analysis's, counted apart (`{id: BIGN, method: categorical, data: adsl_sub, variables: [TRT01A]}`; the Total column's N is their sum) |
 | a Total column | `overall: true` on the analyses; `plan_total: {label: Total}` |
 | a block of rows per variable | one analysis for the variables one method summarises (`continuous`, `categorical`); `rows: {group: variable}` |
-| SOC / PT rows | `method: hierarchical`, `variables: [AEBODSYS, AEDECOD]`; `normalize_ard: {hierarchy: [AEBODSYS, AEDECOD], overall: <the any-AE row>}`; `rows: {group1: AEBODSYS}`; `plan_sort: {keys: [.overall, group1, .depth, -n, label]}` |
+| SOC / PT rows | `method: hierarchical`, `variables: [AEBODSYS, AEDECOD]`, `analysis_per: level` (the arms' counts are the BIGN analysis's, not repeated); `normalize_ard: {hierarchy: [AEBODSYS, AEDECOD], overall: <the any-AE row>}`; `rows: {group1: AEBODSYS}`; `plan_sort: {keys: [.overall, group1, .depth, -n, label]}` |
 | a rate with its CI (ORR) | a `data:` definition with `where` (the parameter) and `derive` (`!r 'RESP = AVALC %in% c("CR", "PR")'`); `method: proportion_ci`; `plan_cells: {proportion_ci: {"n (%)": "{n} ({estimate:.1f%})", 95% CI: "[{conf.low:.1f%}, {conf.high:.1f%}]"}}` |
 | a shift table (baseline down, worst post-baseline across, a Total row, the % of the arm's subjects with a post-baseline value) | a `data:` definition that `code` makes (a subject and parameter a row: `BASECAT`, `WORST`), a second one of its subjects a parameter each (`keep`, `distinct`: the denominator); `by: [TRT01A, PARAMCD]`, `strata: [WORST]`, `variables: [BASECAT]`, `denominator: lb_den`; a second analysis of `WORST` by the same keys for the Total row; `table_plan: {cols: [TRT01A, WORST], rows: {group1: PARAMCD}}`; `plan_total: {label: Total, direction: rows}` (the full form is in the agent's instructions) |
 | (the shift table as before, no Total row) | `by: [TRT01A, PARAMCD, BNRIND]`, `variables: [ANRIND]`; `table_plan: {cols: [TRT01A, .label], rows: {group: PARAMCD}, label: BNRIND}`; `plan_stub: {vars: [group, BNRIND]}`; the arm as a spanner `{line: "1", cols: .values, span: TRT01A, text: "{col1}"}` |
@@ -602,6 +610,9 @@ analyses do, and the figure starts from it.
   `setup = TRUE` (a report program, after the study's figure setup) it has
   no header and no `library()`; its attributes `reads`, `libs`, `needs`
   say what it needs.
+- The KM templates (`tflspec_v1/f_km`, `f_km_fn`) draw with ggsurvfit and
+  fit with survival: both are Suggests, not installed with the packages --
+  `install.packages(c("ggsurvfit", "survival"))` before the first KM figure.
 - The number at risk (`risk_table`): by default a panel of its own from
   the figure's fit (`summary(fit, times = x_breaks)`); `method:
   add_risktable` puts ggsurvfit's `add_risktable()` on the chain.

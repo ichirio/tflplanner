@@ -499,7 +499,7 @@ tfl_ai_study_init <- function(dir, adam = "adam", study_id = "STUDY-01", title =
   c("# The whole study's code lists (codelists:), ADaM metadata (adam_meta:),",
     "# figure style (figure_style:) and ARD statistics (ard_statistics:).  The",
     "# page and the cards every report starts from are the study's copy of a",
-    "# series: spec/series/<series>/templates/standard_*.yml.  This study has",
-    "# no copy yet; copy its series as the next step, with",
-    "# tflplanner::tfl_copy_templates().")
+    "# series: spec/series/<series>/templates/page_standard.yml (page:) and",
+    "# style_table.yml (content:).  This study has no copy yet; copy its",
+    "# series as the next step, with tflplanner::tfl_copy_templates().")
 }
