@@ -4,6 +4,25 @@ label: KM curves
 extends: [page_standard, style_figure]
 figure: km_curves
 params:
+  from:
+    type: string
+    input: pick
+    choices: study_data
+    default: ADTTE
+    unset: stop
+    step: data
+    tier: usual
+    description: The dataset of the times to event (the data row adtte_sub's from). Default ADTTE.
+  subject_from:
+    label: {en: "Dataset of the subjects", ja: "被験者のデータセット"}
+    type: string
+    input: pick
+    choices: study_data
+    default: ADSL
+    unset: stop
+    step: data
+    tier: usual
+    description: The dataset of the subjects (the data row adsl_sub's from), one row a subject. Default ADSL.
   param:
     type: string
     input: pick
@@ -119,11 +138,11 @@ derive:
   rec_where: {if: "{where}", then: 'PARAMCD == "{param}" & ({where})', else: 'PARAMCD == "{param}"'}
 data:
   - id: adsl_sub
-    from: ADSL
+    from: "{subject_from}"
     population: "{population}"
     where: "{subject_where}"
   - id: adtte_sub
-    from: ADTTE
+    from: "{from}"
     subjects_in: adsl_sub
     add: ["{by}"]
     # (the parameter: this row's default, with the where param after it;

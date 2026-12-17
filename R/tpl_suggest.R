@@ -213,8 +213,21 @@
 # (`dataset`: ADTTE), in the data's order of appearance; one value is the
 # proposal itself, several are the candidates
 .tpl_suggest_param <- function(data, dataset = "ADTTE") {
+  if (!length(dataset)) return(character())
   d <- data[[toupper(dataset)]]
   if (!is.data.frame(d) || !"PARAMCD" %in% names(d)) return(character())
   v <- as.character(d$PARAMCD)
   unique(v[!is.na(v) & nzchar(v)])
+}
+
+# The dataset a template's records are from: the value of its param that picks
+# a study dataset (its source words: `study_data`), the report's argument else
+# the param's default; NULL when neither says one
+.tpl_source_dataset <- function(args, params) {
+  for (p in params) {
+    if (!identical(as.character(unlist(p$sources)), "study_data")) next
+    v <- as.character(unlist(args[[p$name]] %||% p$default))
+    return(if (length(v) == 1L && !is.na(v) && nzchar(v)) v)
+  }
+  NULL
 }

@@ -391,7 +391,10 @@
     # (an unsaved text of that file in the planner would write the study's
     # edit back at the next save: dropped, the copy is the file now)
     if (!grepl("/R/", id, fixed = TRUE)) {
-      rel <- tflspec::.series_template_file(file.path(tflspec::.study_path("series"), sub("/.*$", "", id)), sub("^[^/]*/", "", id))
+      sdir <- file.path(tflspec::.study_path("series"), sub("/.*$", "", id))
+      # (a part file or series.yml: its own path in the copy)
+      rel <- if (.copy_is_part_id(id)) file.path(sdir, sub("^[^/]*/", "", id)) else
+        tflspec::.series_template_file(sdir, sub("^[^/]*/", "", id))
       p <- shiny::isolate(planner$get())
       q <- .spec_drop_series_text(p, rel)
       if (!identical(q, p)) planner$set(q)

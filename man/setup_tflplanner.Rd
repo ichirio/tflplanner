@@ -11,7 +11,8 @@ setup_tflplanner(
   standards = NULL,
   sample = FALSE,
   port = NULL,
-  check_updates = NULL
+  check_updates = NULL,
+  report_params = NULL
 )
 }
 \arguments{
@@ -43,6 +44,13 @@ starts (default \code{FALSE}; it only says so, it installs nothing); \code{NULL}
 keeps the setting.  tflplanner is updated only when you ask:
 \code{\link[=update_tflplanner]{update_tflplanner()}}, or the "update and launch" shortcut
 (\code{add_shortcut(update = TRUE)}).}
+
+\item{report_params}{The template arguments written in a new report SPEC:
+\code{"full"} (the default), every argument with its value, or \code{"minimal"},
+the required ones and those that differ from the template's defaults
+(\code{\link[tflspec:tfl_report_params]{tflspec::tfl_report_params()}}); \code{NULL} keeps the setting.  Reports that
+exist are not changed (\code{\link[=set_report_params]{set_report_params()}} converts one), and the AI's
+are always minimal.}
 }
 \value{
 The settings, invisibly.

@@ -11,6 +11,11 @@ documents (the shell, the TOC, the SAP, the ADaM and its specification,
 the company's and the study's standard) or a decision in
 `ai/decisions.md`; its *STAT に聞くべき所* lists what it does not settle.
 
+This pack holds no usage of rtfreporter, tflspec or tflplanner (functions,
+arguments, the SPEC's form, the screens): the AI manual and instructions of
+the installed versions say it, and they win on usage.  An entry holds only
+judgements: in this situation, decide this and build this report.
+
 One line an entry: its kind (table, listing, figure or any), its topic
 and its file, in this folder.
 

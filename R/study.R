@@ -320,8 +320,10 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   # tflspec reads under the study's own): none written into defaults.yml
   # (10-1-7, tflspec 5-3-12).  One made from a planner has that one's
   if (is.null(planner)) {
+    sdir <- .copy_find(series)$path
     p <- .std_tokens_into_spec(p, c(.meta_fields(meta)[.study_fields()],
-                                    created = meta$created), std = std)
+                                    created = meta$created), std = std,
+                               series = .series_options_tokens(sdir))
   }
   .make_dir(path)
   for (d in study_layout()) {

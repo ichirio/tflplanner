@@ -505,7 +505,8 @@
   shiny::tags$tr(
     class = paste("rp-tbl-row", if (isTRUE(cand)) "rp-tbl-cand"),
     lapply(seq_along(spec$cols), function(j) {
-      shiny::tags$td(class = paste0("rp-tbl-td rp-tbl-k-", spec$kinds[[j]]),
+      shiny::tags$td(class = paste0("rp-tbl-td rp-tbl-k-", spec$kinds[[j]],
+                                    if (spec$cols[[j]] %in% c("id", "label")) paste0(" rp-tbl-c-", spec$cols[[j]])),
                      .tbl_cell(spec$kinds[[j]], cells[[j]] %||% "", dls[[j]], spec$choices[[j]], lang,
                                ph = if (length(ph) >= j) ph[[j]]))
     }),

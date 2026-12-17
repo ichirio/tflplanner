@@ -81,6 +81,16 @@ params:
     tier: required
     description: The dataset of the records (the data row rec_sub's from),
       e.g. ADPC, ADPP, ADVS.
+  subject_from:
+    label: {en: "Dataset of the subjects", ja: "被験者のデータセット"}
+    type: string
+    input: pick
+    choices: study_data
+    default: ADSL
+    unset: stop
+    step: data
+    tier: usual
+    description: The dataset of the subjects (the data row adsl_sub's from), one row a subject. Default ADSL.
   subject_vars:
     type: list<column>
     input: pick
@@ -279,7 +289,7 @@ derive:
   ls_split: {if: "{split_at}", then: {at: "{split_at}", order: down}}
 data:
   - id: adsl_sub
-    from: ADSL
+    from: "{subject_from}"
     population: "{population}"
     where: "{subject_where}"
   - id: rec_sub

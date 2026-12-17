@@ -7,10 +7,10 @@
 # (the card tells tflspec its home's series folder for the session, by
 # design: .series_dir_option(); after this file's servers it is put back,
 # so no later file reads this file's home)
-ss_option_was <- list(dir = getOption("tflspec.series_dir"), set = .series_opt$set)
+ss_option_was <- list(dir = getOption("tflspec.series_dir"), set = .series_opt[["tflspec.series_dir"]])
 withr::defer({
   options(tflspec.series_dir = ss_option_was$dir)
-  .series_opt$set <- ss_option_was$set
+  .series_opt[["tflspec.series_dir"]] <- ss_option_was$set
 })
 
 local_series <- function(fns, env = parent.frame()) {

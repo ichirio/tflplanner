@@ -6,6 +6,7 @@ kind: table
 label: "Demographic and Baseline Characteristics"
 template:
   name: tflspec_v1/t_summary
+  from: ADSL
   population: SAF
   by: TRT01A
   continuous: [AGE]
@@ -24,6 +25,7 @@ template:
   name: tflspec_v1/t_hierarchy
   population: SAF
   from: ADAE
+  subject_from: ADSL
   by: TRT01A
   hierarchy: [AEBODSYS, AEDECOD]
   any_row: true
