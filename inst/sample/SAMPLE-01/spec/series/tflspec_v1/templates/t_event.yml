@@ -221,13 +221,32 @@ derive:
       - {line: "1", cols: .values, span: each, text: "{value_header}"}
       - {line: "2", cols: group, text: "{heading}"}
       - {line: "2", cols: .values}
+  # (event_count, several by columns: each group's columns under the group's
+  # own heading, a line a by column, as t_by_visit's; SR0918)
+  event_by_rest: {rest: "{by}"}
+  event_inner_label: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: group}}
+  event_inner: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
+  event_lines: {each: "{by}", from: 2, to: "{index}"}
+  event_last: {last: "{event_lines}"}
   event_header_events:
     value:
       - {line: "1", cols: group}
       - {line: "1", cols: .values, span: "{event_by_first}", text: "{{col1}}\n(N={{n1}})"}
-      - {line: "2", cols: group, text: "{heading}"}
-      - {line: "2", cols: .values, span: each, text: "{{col}}"}
-  event_header: {if: "{event_count}", then: "{event_header_events}", else: "{event_header_made}"}
+      - "{event_inner_label}"
+      - "{event_inner}"
+      - {line: "{event_last}", cols: group, text: "{heading}"}
+      - {line: "{event_last}", cols: .values, span: each, text: "{{col}}"}
+  event_header_by:
+    value:
+      - {line: "1", cols: group}
+      - {line: "1", cols: .values, span: "{event_by_first}", text: "{{col1}}\n(N={{n1}})"}
+      - "{event_inner_label}"
+      - "{event_inner}"
+      - {line: "{event_last}", cols: group, text: "{heading}"}
+      - {line: "{event_last}", cols: .values, span: each, text: "n (%)"}
+  event_by_many: {if: "{event_value_header_given}", then: "", else: "{event_by_rest}"}
+  event_header_one: {if: "{event_by_many}", then: "{event_header_by}", else: "{event_header_made}"}
+  event_header: {if: "{event_count}", then: "{event_header_events}", else: "{event_header_one}"}
 check:
   - fail: {value: "{event_count_value_header}"}
     message: "value_header is the heading of one column a group; with event_count a group has two (n (%) and event_count_header).  Remove value_header, or replace the card `header`."

@@ -434,23 +434,42 @@ derive:
       - {line: "2", cols: row_label, text: "{hierarchy_heading}"}
       - {line: "2", cols: .values}
       - "{hierarchy_rd_head}"
-  # (worst_var: each group's columns, a level each, under the group's own
-  # heading)
+  # (worst_var, event_count, several by columns: each group's columns under
+  # the group's own heading, a line a by column, as t_by_visit's; SR0918)
   hierarchy_by_first: {first: "{by}"}
+  hierarchy_by_rest: {rest: "{by}"}
+  hierarchy_inner_label: {each: "{hierarchy_by_rest}", from: 2, to: {line: "{index}", cols: row_label}}
+  hierarchy_inner: {each: "{hierarchy_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
+  hierarchy_lines: {each: "{by}", from: 2, to: "{index}"}
+  hierarchy_last: {last: "{hierarchy_lines}"}
   hierarchy_header_worst:
     value:
       - {line: "1", cols: row_label}
       - {line: "1", cols: .values, span: "{hierarchy_by_first}", text: "{{col1}}\n(N={{n1}})"}
-      - {line: "2", cols: row_label, text: "{hierarchy_heading}"}
-      - {line: "2", cols: .values, span: each, text: "{{col}}\nn (%)"}
-  # (event_count: each group's two columns under the group's own heading)
+      - "{hierarchy_inner_label}"
+      - "{hierarchy_inner}"
+      - {line: "{hierarchy_last}", cols: row_label, text: "{hierarchy_heading}"}
+      - {line: "{hierarchy_last}", cols: .values, span: each, text: "{{col}}\nn (%)"}
   hierarchy_header_events:
     value:
       - {line: "1", cols: row_label}
       - {line: "1", cols: .values, span: "{hierarchy_by_first}", text: "{{col1}}\n(N={{n1}})"}
-      - {line: "2", cols: row_label, text: "{hierarchy_heading}"}
-      - {line: "2", cols: .values, span: each, text: "{{col}}"}
-  hierarchy_header_single: {if: "{event_count}", then: "{hierarchy_header_events}", else: "{hierarchy_header_made}"}
+      - "{hierarchy_inner_label}"
+      - "{hierarchy_inner}"
+      - {line: "{hierarchy_last}", cols: row_label, text: "{hierarchy_heading}"}
+      - {line: "{hierarchy_last}", cols: .values, span: each, text: "{{col}}"}
+  hierarchy_header_by:
+    value:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: "{hierarchy_by_first}", text: "{{col1}}\n(N={{n1}})"}
+      - "{hierarchy_inner_label}"
+      - "{hierarchy_inner}"
+      - {line: "{hierarchy_last}", cols: row_label, text: "{hierarchy_heading}"}
+      - {line: "{hierarchy_last}", cols: .values, span: each, text: "n (%)"}
+      - "{hierarchy_rd_head}"
+  hierarchy_by_many: {if: "{hierarchy_value_header_given}", then: "", else: "{hierarchy_by_rest}"}
+  hierarchy_header_one: {if: "{hierarchy_by_many}", then: "{hierarchy_header_by}", else: "{hierarchy_header_made}"}
+  hierarchy_header_single: {if: "{event_count}", then: "{hierarchy_header_events}", else: "{hierarchy_header_one}"}
   hierarchy_header_auto: {if: "{worst_var}", then: "{hierarchy_header_worst}", else: "{hierarchy_header_single}"}
   hierarchy_header: {if: "{hierarchy_header_given}", then: "{col_header}", else: "{hierarchy_header_auto}"}
   # plan_sort's keys: the overall row, the outer level by its own count (not

@@ -281,7 +281,7 @@
 "The label of the Total row (and of the Total column).","合計の行（と合計の列）のラベル。"
 "The cell template of a count; empty for the series' style_table cells card (n (%), 0 for no count; an n (%) template has no default of its own, canon 2026-11-16).","件数のセルのテンプレート。空欄ならシリーズの style_table の cells のカード（n (%)、件数が無ければ 0）。n (%) のテンプレートには自分のデフォルトが無い（正本 2026-11-16）。"
 "The cell template of a categorical count; empty for the series' style_table cells card (n (%), 0 for no count; an n (%) template has no default of its own, canon 2026-11-16).","カテゴリーの件数のセルのテンプレート。空欄ならシリーズの style_table の cells のカード（n (%)、件数が無ければ 0）。n (%) のテンプレートには自分のデフォルトが無い（正本 2026-11-16）。"
-"The whole column header, one row a cell (line, cols, span, text), as the tables sheet's col_header.  The default is the arm name line over Characteristic and the (N={n}) line under it.  Given, it replaces that header whole, and so does a child template's default.","列見出し全体。1 行が 1 つのセル（line、cols、span、text）で、tables シートの col_header と同じ形です。デフォルトは群名の行、その下に Characteristic と (N={n}) の行です。指定すると、その見出しを丸ごと置き換えます。子のテンプレートのデフォルトも同じです。"
+"The whole column header, one row a cell (line, cols, span, text), as the tables sheet's col_header.  The default is the arm name line over Characteristic and the (N={n}) line under it (with several by columns, a line for each, the N the first's).  Given, it replaces that header whole, and so does a child template's default.","列見出し全体。1 行が 1 つのセル（line、cols、span、text）で、tables シートの col_header と同じ形です。デフォルトは群名の行、その下に Characteristic と (N={n}) の行です（by が 2 列以上の時は、列ごとに 1 行で、N は 1 行目だけ）。指定すると、その見出しを丸ごと置き換えます。子のテンプレートのデフォルトも同じです。"
 "The heading of a parameter's page ({value} the parameter).","パラメータのページの見出し（{value} はパラメータ）。"
 "Shift from baseline","ベースラインからのシフト"
 "Event rows","イベントの行"
