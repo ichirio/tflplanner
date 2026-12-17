@@ -12,9 +12,11 @@ label: "Shift from baseline: a sample of an analysis function (use t_shift)"
 ai: false
 extends: t_shift
 params:
-  # (the source dataset, written even at the parent's default: SR1286)
+  # (the source datasets, written even at the parent's default: SR1286)
   from:
     default: ADLB
+  subject_from:
+    default: ADSL
   analysis_ids: !unset
   conditions:
     type: rows<analysis_id, param, where, label, order>

@@ -57,6 +57,16 @@ params:
     step: data
     tier: usual
     description: The dataset of the records (the data row rec_sub's from). Default ADAE.
+  subject_from:
+    label: {en: "Dataset of the subjects", ja: "被験者のデータセット"}
+    type: string
+    input: pick
+    choices: study_data
+    default: ADSL
+    unset: stop
+    step: data
+    tier: usual
+    description: The dataset of the subjects (the data row adsl_sub's from), one row a subject. Default ADSL.
   by:
     type: list<column>
     input: pick
@@ -188,6 +198,7 @@ params:
     input: pick
     choices: vars(rec_sub)
     default: ~
+    instead_of: [value_header]
     step: analysis
     tier: other
     description: A graded column (AESEV, AETOXGR); each row's subjects split by
@@ -257,6 +268,7 @@ params:
       - {line: "1", cols: .values, span: each, text: "{col}\n(N={n})\nn (%)"}
       - {line: "2", cols: row_label}
       - {line: "2", cols: .values}
+    instead_of: [heading, value_header]
     step: content
     tier: other
     description: "The whole column header, one row a cell (line, cols, span,
@@ -386,8 +398,6 @@ derive:
       - {line: "2", cols: .values, span: each, text: "{{col}}\nn (%)"}
   hierarchy_header_auto: {if: "{worst_var}", then: "{hierarchy_header_worst}", else: "{hierarchy_header_made}"}
   hierarchy_header: {if: "{hierarchy_header_given}", then: "{col_header}", else: "{hierarchy_header_auto}"}
-  hierarchy_heading_given: {given: [heading]}
-  hierarchy_value_header_given: {given: [value_header]}
   # plan_sort's keys: the overall row, the outer level by its own count (not
   # for one level), the levels' own rows before those under them, then the
   # most frequent first, the label last; the count is the column
@@ -397,10 +407,6 @@ derive:
   hierarchy_sort:
     value: [.overall, "{hierarchy_outer_sort}", .depth, "-n{hierarchy_count}", label]
 check:
-  - fail: {if: "{hierarchy_header_given}", then: "{hierarchy_heading_given}"}
-    message: "col_header writes the whole header; heading is a text inside the header the template makes. Give col_header or heading, not both."
-  - fail: {if: "{hierarchy_header_given}", then: "{hierarchy_value_header_given}"}
-    message: "col_header writes the whole header; value_header is a text inside the header the template makes. Give col_header or value_header, not both."
   - fail: {value: "{hierarchy_rd_no_arms}"}
     args: [risk_diff_arms]
     message: "risk_diff needs risk_diff_arms, the two groups of the difference (the first minus the second)."
@@ -412,11 +418,9 @@ check:
     message: "risk_diff_arms is two groups, the first minus the second; more than two are given."
   - fail: {value: "{hierarchy_rd_and_worst}"}
     message: "risk_diff and worst_var are two layouts of the columns; give one of them."
-  - fail: {if: "{worst_var}", then: "{hierarchy_value_header_given}"}
-    message: "value_header is the heading of a group's one column; with worst_var each group has a column a level. Give col_header for another header."
 data:
   - id: adsl_sub
-    from: ADSL
+    from: "{subject_from}"
     population: "{population}"
     where: "{subject_where}"
   - id: rec_sub

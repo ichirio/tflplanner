@@ -172,8 +172,8 @@ ai:
 ```
 
 The same table with a template (the required arguments -- `population`, `param`
-where the template has no default for them -- and the source dataset `from`, also
-at its default, always; the others only when they
+where the template has no default for them -- and the source datasets, `from` and (where the template has it) `subject_from`, also
+at their defaults, always; the others only when they
 differ from the template's default; nothing the template does on its own):
 
 ```yaml
@@ -184,6 +184,7 @@ template:
   name: tflspec_v1/t_hierarchy
   population: SAF
   from: ADAE
+  subject_from: ADSL
   by: TRT01A
   hierarchy: [AEBODSYS, AEDECOD]
   any_row: true
@@ -228,6 +229,7 @@ label: "Kaplan-Meier Plot of Overall Survival"
 template:
   name: tflspec_v1/f_km_fn
   from: ADTTE
+  subject_from: ADSL
   population: ITT
   param: OS
   by: TRT01P

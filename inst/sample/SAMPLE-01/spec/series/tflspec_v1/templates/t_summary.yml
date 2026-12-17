@@ -12,6 +12,7 @@ label: Summary
 extends: [page_standard, style_table]
 params:
   from:
+    label: {en: "Dataset of the subjects", ja: "被験者のデータセット"}
     type: string
     input: pick
     choices: study_data
@@ -50,6 +51,7 @@ params:
     input: pick
     choices: vars(adsl_sub)
     ordered: true
+    sample: [AGE, HEIGHTBL]
     step: analysis
     tier: usual
     description: The continuous variables, in the order of the rows (this or categorical).
@@ -58,6 +60,7 @@ params:
     input: pick
     choices: vars(adsl_sub)
     ordered: true
+    sample: [SEX, RACE]
     step: analysis
     tier: usual
     description: The categorical variables, in the order of the rows (this or continuous).
