@@ -432,21 +432,32 @@
 # Each example template's name in the study's series (.ai_example_templates):
 # a named character vector, tflspec_v1's name -> "<series>/<name>" (or
 # "<series>/<template>" when none fits); NULL when the study's series is
-# tflspec_v1 or it has none, or several (the examples stay as written)
+# tflspec_v1 or it has none, or several (the examples stay as written).  A
+# style fits by its name (a series keeps them); a template by its name, else
+# one of the same kind that takes every argument the tflspec_v1 template
+# has (a renamed copy of it), never one that merely shares the example's
 .ai_series_example_names <- function(study_dir) {
   s <- .ai_study_series(study_dir)
   if (is.null(s) || identical(s, tflspec::.style_series_default)) return(NULL)
   root <- file.path(tflspec::.study_series_root(study_dir), s)
   have <- tryCatch(tflspec::.series_template_rows(dirname(root), s), error = function(e) NULL)
   if (is.null(have)) have <- data.frame(template = character(), kind = character())
+  args_of <- function(name, dir) {
+    vapply(.ai_series_params(name, dir), function(x) x$name, "")
+  }
   vapply(names(.ai_example_templates), function(nm) {
     want <- .ai_example_templates[[nm]]
-    cand <- if (is.na(want$kind)) intersect(nm, have$template) else
-      c(intersect(nm, have$template[have$kind %in% want$kind]),
-        sort(setdiff(have$template[have$kind %in% want$kind], nm)))
-    for (t in cand) {
-      p <- vapply(.ai_series_params(paste0(s, "/", t), study_dir), function(x) x$name, "")
-      if (all(want$args %in% p)) return(paste0(s, "/", t))
+    if (is.na(want$kind)) {
+      ok <- file.exists(tflspec::.series_template_file(root, nm))
+      return(paste0(s, "/", if (ok) nm else "<template>"))
+    }
+    orig <- unique(c(want$args, args_of(paste0(tflspec::.style_series_default, "/", nm), NULL)))
+    of_kind <- have$template[have$kind %in% want$kind]
+    if (nm %in% of_kind && all(want$args %in% args_of(paste0(s, "/", nm), study_dir))) {
+      return(paste0(s, "/", nm))
+    }
+    for (t in sort(setdiff(of_kind, nm))) {
+      if (all(orig %in% args_of(paste0(s, "/", t), study_dir))) return(paste0(s, "/", t))
     }
     paste0(s, "/<template>")
   }, "")
