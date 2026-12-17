@@ -39,7 +39,7 @@ figure_style:
     - {type: "km", key: "censor_shape", value: "plus", note: "censor mark"}
     - {type: "km", key: "censor_size", value: "3", note: ""}
     - {type: "km", key: "censor_stroke", value: "0.6", note: ""}
-    - {type: "km", key: "median_linetype", value: "twodash", note: "the 50% line"}
+    - {type: "km", key: "median_linetype", value: "dashed", note: "the 50% line"}
     - {type: "km", key: "median_colour", value: "grey50", note: ""}
     - {type: "km", key: "median_line_width", value: "0.3", note: ""}
     - {type: "km", key: "y_by", value: "0.2", note: "survival axis breaks"}
@@ -48,6 +48,16 @@ figure_style:
     - {type: "km", key: "risk_text_size", value: "3.5", note: "number at risk text (ggsurvfit's default)"}
     - {type: "km", key: "width", value: "8.33", note: "2500 x 1438 px at 300 dpi"}
     - {type: "km", key: "height", value: "4.79", note: ""}
+    - {type: "forest", key: "point_shape", value: "solid_square", note: "the estimate's point"}
+    - {type: "forest", key: "point_size", value: "2.5", note: ""}
+    - {type: "forest", key: "errorbar_width", value: "0.25", note: "the ends of an interval (rows)"}
+    - {type: "forest", key: "line_width", value: "0.5", note: "the interval (mm)"}
+    - {type: "forest", key: "ref_line_colour", value: "grey50", note: "the line at 1"}
+    - {type: "trend", key: "errorbar_width", value: "0.2", note: "the ends of the limits (x's units)"}
+    - {type: "trend", key: "band_alpha", value: "0.2", note: "the limits as a band: its opacity"}
+    - {type: "box", key: "mean_shape", value: "5", note: "the mean's point"}
+    - {type: "box", key: "point_size", value: "1", note: "all the records' points"}
+    - {type: "box", key: "point_alpha", value: "0.4", note: "their opacity"}
     - {type: "waterfall", key: "bar_width", value: "0.8", note: ""}
     - {type: "waterfall", key: "ref_lines", value: "20,-30", note: "threshold lines (%)"}
     - {type: "waterfall", key: "ref_label_size", value: "3.7", note: "labels of the threshold lines (mm)"}

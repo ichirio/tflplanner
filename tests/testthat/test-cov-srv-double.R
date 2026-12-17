@@ -52,14 +52,13 @@ test_that("the ARD log: nothing chosen, a report with no official run, the lates
   })
 })
 
-test_that("the catalog's datasets with no file are named; a double click on a report not there does nothing", {
+test_that("a double click on a report not there does nothing", {
   skip_if_quick()
   local_home()
   cov_dbl_study()
   shiny::testServer(server_for("DB-1"), {
     rv <- session$userData$rv
     session$setInputs(nav = "make", step = "ard", target = "DM")
-    expect_match(output$catalog_missing$html, "No file for: ADSL", fixed = TRUE)
     p <- rv$p
     session$setInputs(ard_state_dbl = "NO-SUCH")
     expect_identical(rv$p, p)

@@ -302,6 +302,8 @@
          # (what "(none)" does, tfl_arg_defs()'s `unset`: "stop" offers no
          # "(none)", .tpl_none_ok(); NULL for a tflspec that does not say)
          unset = .def_unset(d),
+         # (the definition's own heading, `label: {en, ja}`: .tpl_arg_heading())
+         label = .def_label(d),
          doc = if (length(d$description) && !is.na(d$description) && nzchar(d$description)) d$description,
          # (tflspec's Japanese help, `help: {en, ja}`: shown in the Japanese UI)
          doc_ja = if (length(d$help_ja) && !is.na(d$help_ja) && nzchar(d$help_ja)) as.character(d$help_ja),
@@ -326,6 +328,13 @@
          fixed_rows = .tpl_fixed_rows(d))
   })
   stats::setNames(out, defs$name)
+}
+
+# A def's own heading: list(en, ja), ja NA for none; NULL without a label
+.def_label <- function(d) {
+  one <- function(v) if (length(v) == 1L && !is.na(v) && nzchar(v)) as.character(v) else NA_character_
+  en <- one(d$label_en)
+  if (!is.na(en)) list(en = en, ja = one(d$label_ja))
 }
 
 # The variable a level def's choices read (its words levels(SEX),

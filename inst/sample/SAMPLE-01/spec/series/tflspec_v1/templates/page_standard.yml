@@ -29,5 +29,6 @@ page:
       '5': {center: "{OUTPUT_TITLE}"}
       '6': {center: "({OUTPUT_POPULATION})"}
   footer:
+    # the program that ran, by its absolute path (a long one wraps), and when
     last:
-      - {left: "{PROGRAM}       Generated on: {DATETIME}"}
+      - {left: "{PROGRAM_FULL}       Generated on: {DATETIME}"}

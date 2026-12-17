@@ -26,6 +26,9 @@ test_that("a figure with only values and models makes no ARD: no source, no ARD 
   expect_identical(.ard_report_ids(p), c("T-1", "F-2"))
   expect_false(.makes_ard(p, "F-1"))
   expect_true(.makes_ard(p, "F-2"))
+  # (the figures named for tflspec, whose ARD program leaves out a model no
+  # ARD item reads; a table is none)
+  expect_identical(.with_figures(p$ard, p)$figures, c("F-1", "F-2"))
 })
 
 test_that("a figure's ARD source: own, a table's, none; nothing else", {
