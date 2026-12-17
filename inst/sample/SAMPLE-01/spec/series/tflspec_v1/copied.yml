@@ -4,8 +4,8 @@ R/sample_dm_ard_rows.R:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-13 00:47:36
-  md5: 153886f7a9072555d893d857e1188b2a
+  at: 2026-12-18 05:17:29
+  md5: 32ef3b3fc898cf2c220f616aeec34be8
 R/sample_dm_table.R:
   from:
     source: package
@@ -78,8 +78,8 @@ templates/f_forest_hr.yml:
     source: package
     version: 0.0.24.9238
     template: f_forest_hr
-  at: 2026-12-17 10:30:53
-  md5: 482425fcf5fd28764c0d1707724a7c27
+  at: 2026-12-18 05:17:29
+  md5: 651186bd85e07770aa1281ce477d7b47
 templates/f_km.yml:
   from:
     source: package
@@ -127,15 +127,15 @@ templates/sample_dm_fn.yml:
     source: package
     version: 0.0.24.9238
     template: sample_dm_fn
-  at: 2026-12-17 10:30:53
-  md5: e4c1dcca00dda1c83cac256fb0af388c
+  at: 2026-12-18 05:17:29
+  md5: 16ca9a5e97f732fcd41c41ef7fe42bdd
 templates/sample_dm_rows.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: sample_dm_rows
-  at: 2026-12-17 08:57:11
-  md5: a1f471206ee935b60359f3fe9df3d47e
+  at: 2026-12-18 05:17:29
+  md5: 2ad2dae95c5be1d74e54f3e878e63ae1
 templates/sample_km_fn.yml:
   from:
     source: package

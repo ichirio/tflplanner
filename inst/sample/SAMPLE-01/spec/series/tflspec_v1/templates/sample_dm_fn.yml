@@ -55,16 +55,19 @@ params:
       analysis_id: {label: {en: "Analysis ID", ja: "解析 ID"}, type: string, input: text, description: "The variable's analysis id; empty for its name."}
       variable: {label: {en: "Variable", ja: "変数"}, type: column, input: pick, description: The analysis variable.}
       type: {label: {en: "Type", ja: "種類"}, type: "enum[continuous|categorical]", input: pick, description: continuous or categorical.}
-      statistics: {label: {en: "Statistics", ja: "統計量"}, type: string, input: text, description: "The statistics, | between them; empty for the type's."}
+      statistics: {label: {en: "Statistics", ja: "統計量"}, type: list<stat>, input: pick, choices: stats, ordered: true, description: "The statistics, in order; empty for the type's."}
       format: {label: {en: "Format", ja: "書式"}, type: string, input: text, description: "Not read yet (the formats param formats)."}
       label: {label: {en: "Label", ja: "ラベル"}, type: string, input: text, description: "Not read yet (the labels param labels)."}
       order: {label: {en: "Order", ja: "並び順"}, type: string, input: text, description: The row's place in the table; empty for as written.}
-    default:
-      - {analysis_id: AGE, variable: AGE, type: continuous, statistics: "N|mean|sd|median|min|max"}
+    # (which variables a table shows is the report's to say: a sample for
+    # a new report, no default)
+    sample:
+      - {analysis_id: AGE, variable: AGE, type: continuous, statistics: [N, mean, sd, median, min, max]}
       - {analysis_id: AGEGR1, variable: AGEGR1, type: categorical}
       - {analysis_id: SEX, variable: SEX, type: categorical}
       - {analysis_id: RACE, variable: RACE, type: categorical}
     step: analysis
+    required: true
     tier: required
     description: The analysis variables, one row each, in the table's order.
   total:
