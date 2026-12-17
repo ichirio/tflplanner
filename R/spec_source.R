@@ -354,6 +354,11 @@
   for (k in chg) a <- .set_study_part(a, k, inc[[k]])
   r <- .spec_attach(a)
   .write_state(r, home)
+  # (a state of an earlier form put right from files nobody changed: no notice)
+  if (!length(changed) && .state_is_old(st)) {
+    r$spec <- list(status = "same", files = diff)
+    return(.spec_said_keys(r))
+  }
   r$spec <- list(status = "adopted", files = diff[diff$status != "same", ,
                                                   drop = FALSE],
                  parts = chg, outputs = out,

@@ -149,6 +149,33 @@ test_that("1-1: a data kept to the subjects of another", {
   expect_silent(suppressWarnings(.ard_spec(q$ard)))
 })
 
+test_that("a data row's columns the form has no field for stay; a joined data's new name is followed", {
+  skip_if_not("join" %in% names(tflspec::tfl_ard_spec_template()$analysis_data))
+  p <- adata_planner()
+  p <- set_analysis_data(p, "DM", "base_age", from = "ADSL", population_id = "SAF")
+  p <- set_analysis_data(p, "DM", "adsl_old", from = "ADSL", population_id = "SAF", where = "AGE >= 65")
+  k <- match("adsl_old", p$ard$analysis_data$data_id)
+  p$ard$analysis_data$join[k] <- "join(base_age, AGE0 = AGE)"
+  p$ard$analysis_data$levels[k] <- "SEX = c(\"M\", \"F\")"
+  p$ard$analysis_data$then[k] <- "head(10)"
+  # the form's save: another condition
+  q <- set_analysis_data(p, "DM", "adsl_old", from = "ADSL", population_id = "SAF", where = "AGE >= 75",
+                         old = "adsl_old")
+  ad <- .adata_rows(q, "DM")
+  r <- ad[ad$data_id == "adsl_old", ]
+  expect_identical(c(r$where, r$join, r$levels, r$then),
+                   c("AGE >= 75", "join(base_age, AGE0 = AGE)", "SEX = c(\"M\", \"F\")", "head(10)"))
+  # the joined data is used: not deleted, and its new name is followed
+  expect_error(remove_analysis_data(q, "DM", "base_age"), "is used")
+  q <- set_analysis_data(q, "DM", "age_base", from = "ADSL", population_id = "SAF", old = "base_age")
+  ad <- .adata_rows(q, "DM")
+  expect_identical(ad$join[ad$data_id == "adsl_old"], "join(age_base, AGE0 = AGE)")
+  # R that makes the whole data: none of them
+  q <- set_analysis_data(q, "DM", "adsl_old", from = "ADSL", code = "adsl[adsl$AGE > 70, ]", old = "adsl_old")
+  ad <- .adata_rows(q, "DM")
+  expect_true(all(is.na(ad[ad$data_id == "adsl_old", c("join", "levels", "then")])))
+})
+
 test_that("a data of one row a subject made later: the others are kept to it, above them", {
   p <- adata_planner()
   p$ard$datasets <- .normalize_ard_sheet(data.frame(

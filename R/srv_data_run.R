@@ -606,10 +606,10 @@
       .batch_zip_bg_done(dir)
       out <- paste0(dir, ".zip")
       if (!is.null(px) && identical(px$get_exit_status(), 0L) && file.exists(out)) {
-        # (it stays until closed: the user may be elsewhere by now)
+        # (long enough to be seen when the user comes back to the page)
         shiny::showNotification(sprintf(t("The ZIP of %s is ready: %s"), basename(dir),
                                         normalizePath(out, "/", mustWork = FALSE)),
-                                type = "message", duration = NULL)
+                                type = "message", duration = .note_secs)
       } else {
         unlink(file.path(dirname(dir), paste0(".", basename(dir), ".zip.part")))
         err <- if (!is.null(px)) tryCatch(px$read_all_error(), error = function(e) "")

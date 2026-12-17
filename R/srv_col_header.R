@@ -797,7 +797,7 @@
       shiny::div(class = "text-muted small text-center py-4", sprintf(t("(the listing: see step %s)"), .step_no("content")))
     }
     .page_sample_html(p, id, rv$meta$study_id %||% "", body,
-                      program = info$program)
+                      program = info$program, root = rv$study$path)
   }
   .srv_keep(environment())
 }

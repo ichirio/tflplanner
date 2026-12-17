@@ -131,7 +131,8 @@ test_that("answers with templates: checked, written, built (RTF, PNG); a bad arg
   res <- suppressMessages(tfl_ai_run(d))
   rp <- res$reports
   st <- stats::setNames(rp$status, rp$output_id)
-  expect_identical(unname(st[c("T-14-1-1", "T-14-3-1", "F-14-2-2")]), rep("ok", 3L))
+  # (built: tfl_check_spec()'s warnings reach the status since 6-4-3-3, and do not stop the build)
+  expect_true(all(st[c("T-14-1-1", "T-14-3-1", "F-14-2-2")] %in% c("ok", "warning")))
   for (id in c("T-14-1-1", "T-14-3-1", "F-14-2-2")) {
     expect_true(file.exists(file.path(d, rp$rtf[rp$output_id == id])), info = id)
   }
@@ -383,7 +384,8 @@ test_that("a listing drafted from the listing template is built (RTF)", {
     "assumptions: []"), "table")
   res <- suppressMessages(tfl_ai_run(d))
   rp <- res$reports
-  expect_identical(rp$status[rp$output_id == "T-14-2-1"], "ok")
+  # (built: tfl_check_spec()'s warnings reach the status since 6-4-3-3, and do not stop the build)
+  expect_true(rp$status[rp$output_id == "T-14-2-1"] %in% c("ok", "warning"))
   expect_true(file.exists(file.path(d, rp$rtf[rp$output_id == "T-14-2-1"])))
 })
 
