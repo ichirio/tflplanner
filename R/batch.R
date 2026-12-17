@@ -440,7 +440,9 @@ batch_data_plan <- function(study, parts = c("ard", "tfl"), output_ids = NULL) {
 #'   `batch.txt` name it.  `NULL`: every report (or `only` / `exclude`).
 #' @param wait `FALSE` returns the running [processx::process] at once.
 #'   The run goes on by itself: closing the app, or R, does not stop it,
-#'   and a study runs one official run at a time.
+#'   and a study runs one official run at a time.  On Windows the run
+#'   keeps the R session's output open until it ends, so a script that
+#'   reads R's output through a pipe waits for the run.
 #' @return `run_batch()`: with `wait = TRUE`, a list: `ok`, `batch` (the
 #'   batch folder), `result` (its run.csv), `output` (what the run
 #'   printed); otherwise the process.  `list_batches()`: a data frame, one

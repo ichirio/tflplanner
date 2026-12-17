@@ -62,6 +62,9 @@ stops it.  One send is one job, logged in its folder
 one job going on at a time (6-6-1-16-3).  Before sending it shows the
 input tokens (no cost, 6-6-5-1); the cost so far is in the job list while
 it runs, and the total at the end (6-6-5-2, 6-6-5-3).
+On Windows the job keeps the R session's output open until it ends, so
+a script that reads R's output through a pipe (\verb{Rscript ... | ...})
+waits for the whole send; write that output to a file instead.
 }
 \details{
 \code{tfl_ai_api_jobs()} lists the study's jobs, the newest first (6-6-1-18).
