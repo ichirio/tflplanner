@@ -1621,3 +1621,29 @@ test_that("step 1: after a study change the datasets to send come from the new s
     expect_setequal(sent_ds$datasets$selected, c("ADSL", "ADAE", "ADRS"))
   })
 })
+
+test_that("6-2-7-3: instruction files of another version: a strip with Update, until they are made again", {
+  local_home()
+  path <- ai_study()
+  old <- options(tflplanner.ai_drafts = TRUE)
+  on.exit(options(old), add = TRUE)
+  shiny::testServer(server_for("XYZ-1"), {
+    ai <- session$userData$ai
+    # prepared by the installed version: no strip
+    expect_false(ai$kit()$differ)
+    expect_null(output$`ai-kit_notice`$html)
+    # an older version's files
+    f <- file.path(path, "ai", "agent_inputs.yml")
+    y <- yaml::read_yaml(f)
+    y$tflplanner <- "0.0.1"
+    yaml::write_yaml(y, f)
+    session$setInputs(`ai-reread` = 1)
+    expect_match(output$`ai-kit_notice`$html, "(made by: tflplanner 0.0.1, tflspec ", fixed = TRUE)
+    expect_match(output$`ai-kit_notice`$html, "\"Update\" makes them again.", fixed = TRUE)
+    expect_match(output$`ai-kit_notice`$html, "Update (tfl_ai_refresh_agents)", fixed = TRUE)
+    # Update: made again, the strip gone
+    session$setInputs(`ai-kit_update` = 1)
+    expect_false(ai$kit()$differ)
+    expect_null(output$`ai-kit_notice`$html)
+  })
+})
