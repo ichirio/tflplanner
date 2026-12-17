@@ -8,7 +8,7 @@
 skip_on_cran()
 
 # The series co_test under `root` (a folder of series), tflspec_v1 renamed
-co_series <- function(root) {
+co_series <- function(root, rename = character(), drop = character()) {
   to <- file.path(root, "co_test")
   dir.create(root, recursive = TRUE, showWarnings = FALSE)
   file.copy(tflspec::tfl_series_dir("tflspec_v1"), root, recursive = TRUE)
@@ -18,6 +18,16 @@ co_series <- function(root) {
     writeLines(gsub("tflspec_v1", "co_test", x, fixed = TRUE), f, useBytes = TRUE)
   }
   writeLines("tokens: {COMPANY: Co Test Inc., STATUS: CO DRAFT}", file.path(to, "options.yml"))
+  # (a template of its own name, one it has not)
+  for (nm in names(rename)) {
+    for (f in list.files(to, pattern = "[.]ya?ml$", recursive = TRUE, full.names = TRUE)) {
+      x <- readLines(f, encoding = "UTF-8", warn = FALSE)
+      writeLines(gsub(paste0("\\b", nm, "\\b"), rename[[nm]], x, perl = TRUE), f, useBytes = TRUE)
+    }
+    file.rename(file.path(to, "templates", paste0(nm, ".yml")),
+                file.path(to, "templates", paste0(rename[[nm]], ".yml")))
+  }
+  unlink(file.path(to, "templates", paste0(drop, ".yml")))
   to
 }
 
@@ -91,4 +101,30 @@ test_that("a figure request on a company series: the likely templates are the st
   expect_length(likely, 1L)
   expect_match(likely, "co_test/f_km", fixed = TRUE)
   expect_false(any(grepl("tflspec_v1", txt, fixed = TRUE)))
+})
+
+test_that("the kit's examples name the study's series' templates: one that fits, else <series>/<template>", {
+  skip_if_not_installed("haven")
+  skip_if_not_installed("readxl")
+  root <- withr::local_tempdir()
+  withr::local_options(tflspec.series_dir = dirname(co_series(file.path(root, "series"),
+                                                              rename = c(t_summary = "co_summary"),
+                                                              drop = c("t_shift", "sample_shift_fn"))))
+  d <- file.path(root, "S")
+  co_adam(d, c("adsl", "adae", "adrs", "adlb", "adtte"))
+  suppressMessages(tfl_copy_templates(d, series = "co_test"))
+  suppressMessages(tfl_ai_study_init(d, adam = "adam", study_id = "CO-S"))
+  ex <- system.file("ai", "example", package = "tflplanner")
+  shell <- tfl_ai_read_shell(file.path(ex, "onco_toc_shell.xlsx"))
+  suppressMessages(tfl_ai_write_requests(unit = "toc", d, shell, tfl_ai_adam_summary(file.path(d, "adam"))))
+  .ai_instructions_spec(d)
+  tpl <- .ai_templates_file_text(d)
+  ins <- readLines(file.path(d, "ai", "instructions-table.md"), encoding = "UTF-8")
+  expect_false(grepl("tflspec_v1", tpl, fixed = TRUE))
+  expect_false(any(grepl("tflspec_v1", ins, fixed = TRUE)))
+  expect_match(tpl, "name: co_test/co_summary", fixed = TRUE)
+  expect_match(tpl, "name: co_test/t_hierarchy", fixed = TRUE)
+  expect_match(tpl, "item: t_hierarchy", fixed = TRUE)
+  expect_true(any(grepl("co_test/<template>", ins, fixed = TRUE)))
+  expect_true(any(grepl("co_test/page_standard", ins, fixed = TRUE)))
 })
