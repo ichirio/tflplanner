@@ -89,6 +89,7 @@ reference:
       - copy_analysis
       - set_analysis_data
       - import_analysis_data
+      - set_report_params
       - set_report_population
       - ard_program_code
       - study_helpers_code

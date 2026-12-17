@@ -27,7 +27,7 @@
 # points joined by lines with the limits as error bars, dodged by group.
 # Its content, in order: the plot `trend` (ggplot, geom_line, geom_point,
 # geom_errorbar, the colour scale, the log y axis, labs, theme_tfl, theme),
-# the plot `n` (the N table, placed when n_table), wrap_plots and rtfplot
+# the plot `n_plot` (the N table, placed when n_table), wrap_plots and rtfplot
 # (id render).  Its derive: names (not arguments) are worked out from the
 # arguments when the template is resolved; a card whose derived value is
 # nothing is left out.
@@ -419,7 +419,7 @@ derive:
   palette_n: {if: "{colours}", else: {palette: treatment, guide: none}}
   colour_n: {if: "{colours}", then: {values: "{colours}", guide: none}}
   # the plots arranged: the trend, and the N table under it when n_table
-  tr_plots: {if: "{n_table}", then: [trend, n], else: [trend]}
+  tr_plots: {if: "{n_table}", then: [trend, n_plot], else: [trend]}
   tr_heights: {if: "{n_table}", then: [1, "{n_height}"], else: [1]}
 data:
   - id: adsl_sub
@@ -489,7 +489,7 @@ content:
       - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", fill: "{tr_band_title}", shape: "{tr_shape_title}", linetype: "{tr_linetype_title}"}
       - theme_tfl: {}
       - theme: {legend.position: "{legend_position}", axis.text.x: !r "{tr_x_text}"}
-  - n:
+  - n_plot:
       - ggplot:
           data: !r "{tr_data}"
           mapping: {x: !r "{tr_x}", "y": !r "{tr_n_group}", label: N, colour: "{by}"}

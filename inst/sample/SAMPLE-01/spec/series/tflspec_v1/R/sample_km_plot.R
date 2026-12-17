@@ -48,7 +48,7 @@
 #' # names and defaults come from the function's formals, the help from
 #' # @param: write only what they cannot say.
 #' args:
-#'   fit: {type: string}
+#'   fit: {type: object}
 #'   type: {type: "enum[survival|risk]"}
 #'   time_unit: {type: "enum[days|weeks|months|years]"}
 #'   colours: {type: "map<string,colour>"}

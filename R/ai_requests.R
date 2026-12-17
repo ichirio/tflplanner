@@ -446,7 +446,8 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
   for (task in unique(vapply(req, `[[`, "", "task"))) {
     sys <- unique(unlist(lapply(Filter(function(r) identical(r$task, task), req), `[[`, "system")))
     stopifnot(length(sys) == 1L)
-    tflspec::.ai_write_text(sys, file.path(study_dir, .ai_instructions_file(task)))
+    # (its example answer's templates the study's series': .ai_series_names())
+    tflspec::.ai_write_text(.ai_series_names(sys, study_dir), file.path(study_dir, .ai_instructions_file(task)))
   }
   if (templates) tflspec::.ai_write_text(.ai_templates_file_text(study_dir), file.path(study_dir, "ai", "templates.md"))
   # each request's workbook: its reports' shells'
