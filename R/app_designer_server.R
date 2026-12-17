@@ -457,7 +457,13 @@
   shiny::observeEvent(input$pd_retpl_ok, {
     shiny::req(current())
     d <- chosen_design()
-    if (is.null(d)) return()
+    if (is.null(d)) {
+      if (!is.null(tpl_need())) {
+        session$sendCustomMessage("rp-dlg-mark", list(all = list("pd_tpl_group"), mark = list("pd_tpl_group")))
+        notify(tpl_need(), "warning")
+      }
+      return()
+    }
     shiny::removeModal()
     # what the old design owned and the template does not set goes (the
     # dialog listed it); the template then writes what it sets
@@ -563,6 +569,7 @@
   })
   shiny::observeEvent(input$pd_batch_ok, {
     id <- current()
+    if (!dlg_require(c(pd_batch_params = t("Parameters (one figure each)")))) return()
     prms <- input$pd_batch_params
     shiny::req(design(), id, length(prms))
     shiny::removeModal()
@@ -588,6 +595,7 @@
   shiny::observeEvent(input$pd_preset_ok, {
     d <- design()
     shiny::req(d)
+    if (!dlg_require(c(pd_preset_name = t("Name")))) return()
     f <- guarded(save_fig_preset(d, input$pd_preset_name, input$pd_preset_desc %||% ""))
     if (is.null(f)) return()
     shiny::removeModal()

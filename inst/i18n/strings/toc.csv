@@ -17,7 +17,6 @@
 "Use the TOC's text","TOC の文にする"
 "What would change","何が変わるか"
 "New %d, changed %d, no change %d, not in the TOC %d.","新しい %d・変更あり %d・変更なし %d・TOC に無い %d。"
-"Choose the TOC file.","TOC のファイルを選んでください。"
 "Saved at once, with the other unsaved changes: the record of TOCs taken in and the reports must agree.","TOC の取り込みの記録と帳票を合わせるため、ほかの未保存の変更も含めてその場で保存しました。"
 "The mapping is remembered in %s.","対応づけを %s に覚えました。"
 "%s is taken in as %s: new %d, changed %d, not in the TOC %d.","%s を %s として取り込みました: 新しい %d・変更あり %d・TOC に無い %d。"

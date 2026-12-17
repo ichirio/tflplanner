@@ -525,7 +525,7 @@ test_that("the dialog: two files found, a sheet switched, the id rule, Take it i
     session$setInputs(toc_new = 3)
     session$setInputs(toc3_file = up(dup))
     expect_match(output$toc3_changes$html, "t.1 is on more than one row (rows 2, 3)", fixed = TRUE)
-    expect_match(output$toc3_do_btn$html, "disabled", fixed = TRUE)
+    expect_false(grepl("\\sdisabled(\\s|>|=)", output$toc3_do_btn$html))
   })
 })
 

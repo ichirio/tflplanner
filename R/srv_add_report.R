@@ -31,11 +31,16 @@
 }
 .srv_add_report <- function() {
   shiny::observeEvent(input$add_ok, {
+    # (OK is never greyed out: an empty ID says so and marks the field, 3-2-10)
+    if (!dlg_require(c(modal_id = t("Report ID (output_id)")), extra = tpl_missing_ids())) return()
     id <- .id_with_prefix(input$modal_id, input$modal_type)
-    # (a new report until the study is saved: the usual cards, empty -- #440)
-    bnew$ids <- unique(c(bnew$ids, id))
     d <- trimws(input$modal_desc)
     desc <- if (nzchar(d)) d else NA
+    if (identical(input$modal_how, "template")) {
+      if (!tpl_check_args()) return()
+    }
+    # (a new report until the study is saved: the usual cards, empty -- #440)
+    bnew$ids <- unique(c(bnew$ids, id))
     if (identical(input$modal_how, "template")) return(add_template_report(id, desc))
     sec <- trimws(input$modal_section %||% "")
     p2 <- guarded(add_output(rv$p, id, description = desc,
@@ -486,19 +491,38 @@
     if (!is.null(attr(dat, "missing"))) return(structure(list(), missing = attr(dat, "missing")))
     args
   }
-  # Create: not while a required argument is empty
-  output$modal_ok_js <- shiny::renderUI({
-    how <- input$modal_how
-    if (is.null(how)) return(NULL)
-    ok <- nzchar(trimws(input$modal_id %||% ""))
-    if (ok && identical(how, "template")) {
-      nm <- tpl_chosen()
-      ok <- !is.null(nm) && is.null(attr(tpl_modal_args(nm), "missing"))
+  # Create: its missing required fields are named and marked when it is
+  # pressed (it is never greyed out, 3-2-10)
+  tpl_missing_ids <- function() {
+    nm <- tpl_chosen()
+    unname(c(tpl_input(input$modal_type %||% "table"),
+      if (!is.null(nm)) c(tpl_arg_id(nm, ".data_ds"), tpl_arg_id(nm, ".data_param")),
+      if (!is.null(nm)) vapply(.tpl_dialog_shown(.tpl_params(nm)),
+                               function(x) tpl_arg_id(nm, x$name), "")))
+  }
+  # TRUE when the template and its required arguments are all there; else
+  # the empty ones are named and marked, and nothing is made
+  tpl_check_args <- function() {
+    nm <- tpl_chosen()
+    if (is.null(nm)) {
+      f <- stats::setNames(t("Template"), tpl_input(input$modal_type %||% "table"))
+      return(dlg_require(f, extra = tpl_missing_ids()))
     }
-    shiny::tags$script(shiny::HTML(sprintf(
-      "setTimeout(function() { $('#add_ok').prop('disabled', %s); }, 0);",
-      if (ok) "false" else "true")))
-  })
+    args <- tpl_modal_args(nm)
+    miss <- attr(args, "missing")
+    if (is.null(miss)) return(TRUE)
+    prm <- .tpl_params(nm)
+    id <- switch(miss,
+      "Dataset (read)" = tpl_arg_id(nm, ".data_ds"),
+      "Parameter (param)" = tpl_arg_id(nm, ".data_param"),
+      tpl_arg_id(nm, miss))
+    lab <- if (!is.null(prm[[miss]])) {
+      tryCatch(as.character(.tpl_arg_heading(prm[[miss]], t))[1L], error = function(e) miss)
+    } else miss
+    session$sendCustomMessage("rp-dlg-mark", list(all = as.list(tpl_missing_ids()), mark = list(id)))
+    notify(.dlg_message(lab, t), "warning")
+    FALSE
+  }
   # the report head's mark of the template: "Template: demog (summary)";
   tpl_head_link <- function(id) {
     tp <- .tpl_of(rv$p, id)
