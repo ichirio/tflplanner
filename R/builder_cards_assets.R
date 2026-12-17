@@ -106,8 +106,13 @@ button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
    width to read and type in, and the table scrolls rather than squeezing it */
 .rp-tbl { overflow-x: auto; }
 .rp-tbl-table { margin-bottom: .1rem; font-size: 13px; }
+.rp-tbl-table td.rp-tbl-td { min-width: 3.6rem; }
 .rp-tbl-table td.rp-tbl-td:first-child { min-width: 7rem; }
-.rp-tbl-table th { font-size: 11.5px; font-weight: 600; color: #4b5563; padding: .1rem .25rem; }
+/* (an id is short: the label and the condition take the width) */
+.rp-tbl-table td.rp-tbl-td.rp-tbl-c-id:first-child { min-width: 3.8rem; width: 14%; }
+.rp-tbl-table td.rp-tbl-c-label { width: 30%; }
+.rp-tbl-table td.rp-tbl-k-r { width: 44%; }
+.rp-tbl-table th { font-size: 11.5px; font-weight: 600; color: #4b5563; padding: .1rem .25rem; white-space: nowrap; }
 .rp-tbl-table td { padding: .1rem .25rem; vertical-align: top; }
 .rp-tbl-table td.rp-tbl-tools, .rp-tbl-table th.rp-tbl-tools { width: 1%; white-space: nowrap; }
 .rp-tbl-tools .btn { padding: 0 .2rem; text-decoration: none; color: #6b7280; }
@@ -523,6 +528,10 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
     });
     Shiny.inputBindings.register(tblBinding, 'tflplanner.table');
   }
+  // a text longer than its cell: the whole of it on hover
+  $(document).on('mouseenter', 'input.rp-tbl-cell', function() {
+    this.title = this.scrollWidth > this.clientWidth ? this.value : '';
+  });
   $(document).on('click', '.rp-tbl-addrow', function() {
     var box = $(this).closest('.rp-tbl'), tpl = box.children('template.rp-tbl-tpl')[0];
     if (!tpl) return;

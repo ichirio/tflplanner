@@ -78,6 +78,13 @@ test_that("3-1-14-3 the dialog of full reports starts with the sample values; em
   a <- .tpl_dialog_args(prm, raws, sample = TRUE)
   expect_identical(a$continuous, c("AGE", "HEIGHTBL"))
   expect_null(a$categorical)
+  # a `!series` default is the field's start too, and no edit when it is left
+  sv <- .tpl_series_values(NULL, "tflspec_v1/t_event")
+  ev <- .tpl_params("tflspec_v1/t_event")
+  expect_identical(.tpl_dialog_start(ev$population, series = sv), "SAF")
+  expect_identical(.tpl_dialog_start(ev$missing_label %||% prm$missing_label, series = sv), sv$missing_label)
+  raws$missing_label <- sv$missing_label
+  expect_null(.tpl_dialog_args(prm, raws, series = sv)$missing_label)
   # a required one: its rows as the table field sends them; emptied, it is missing
   prm <- .tpl_params("tflspec_v1/t_event")
   smp <- .tpl_dialog_start(prm$events, sample = TRUE)
@@ -109,6 +116,10 @@ test_that("8-6-4, 3-3-9 the Add dialog writes a full report, an edit keeps it fu
     put <- function(pre, a, v) {
       do.call(session$setInputs, stats::setNames(list(v), paste0(pre, .tpl_id_part(rp_tpl), "__", a)))
     }
+    # the fields with a sample value are open, before the folded others
+    ui <- strsplit(as.character(output$tpl_modal_more$html), "<details", fixed = TRUE)[[1L]]
+    expect_match(ui[[1L]], "HEIGHTBL", fixed = TRUE)
+    expect_match(ui[[1L]], "RACE", fixed = TRUE)
     put("mtpl_", "population", "SAF")
     put("mtpl_", "by", "TRT01A")
     put("mtpl_", "continuous", "AGE")

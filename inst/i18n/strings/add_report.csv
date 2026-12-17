@@ -72,6 +72,6 @@
 "The report's purpose does not say its analysis set: choose it.","帳票の目的からは解析対象集団が決まりません。選んでください。"
 "The study has no analysis set registered for the report's purpose: choose one.","この帳票の目的に合う解析対象集団が試験に登録されていません。選んでください。"
 "Same as the default","デフォルト値と同じ"
-"Write every argument in the report SPEC (params: full)","引数をすべて report SPEC に書く（params: full）"
+"Write every argument in the report SPEC (params: full)","引数をすべて帳票 SPEC に書く（params: full）"
 "Write only the arguments that differ from the defaults (params: minimal)","デフォルト値と違う引数だけを書く（params: minimal）"
-"The report SPEC writes %d arguments of the template. The output stays the same.","report SPEC に書いたテンプレートの引数: %d 個。帳票の出力は変わりません。"
+"The report SPEC writes %d arguments of the template. The output stays the same.","帳票 SPEC に書いたテンプレートの引数: %d 個。帳票の出力は変わりません。"

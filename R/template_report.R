@@ -915,10 +915,13 @@
 }
 
 # The value the dialog's field of an argument starts with: the study's, else
-# the template's default, else (`sample`: reports are written in full) its
-# sample value, which the user edits or takes away
-.tpl_dialog_start <- function(x, study = NULL, sample = FALSE) {
-  .tpl_study_value(study, x) %||% x$default %||% if (isTRUE(sample) && length(x$sample)) x$sample
+# the template's default (a `!series` one from `series`, the series' values;
+# a table shows those itself, light), else (`sample`: reports are written in
+# full) its sample value, which the user edits or takes away
+.tpl_dialog_start <- function(x, study = NULL, sample = FALSE, series = NULL) {
+  .tpl_study_value(study, x) %||% x$default %||%
+    (if (!identical(.tpl_type(x), "table")) .tpl_series_value(study, NULL, x, series)) %||%
+    if (isTRUE(sample) && length(x$sample)) x$sample
 }
 
 # The arguments the add-report dialog writes for template `prm_all`
@@ -931,10 +934,12 @@
 # fields).  An optional argument is written only when its field says other
 # than what it sent untouched (.tpl_field_arg()); a required one empty
 # gives no args and attribute "missing" (its name).  No Shiny.
+# `series`: the series' values, which a `!series` default's field starts with.
 # (`sample`: the fields of arguments with no value started with the template's
 # sample values, .tpl_dialog_start(): an argument so started is written as its
 # field says, unchanged too)
-.tpl_dialog_args <- function(prm_all, raws, study = NULL, nones = list(), sample = FALSE) {
+.tpl_dialog_args <- function(prm_all, raws, study = NULL, nones = list(), sample = FALSE,
+                             series = NULL) {
   args <- list()
   # (the report's set: not an argument -- the setter writes it, and the
   # template's `population` argument with it where it takes one (H5);
@@ -952,7 +957,7 @@
   for (x in .tpl_dialog_shown(prm_all)) {
     raw <- raws[[x$name]]
     type <- .tpl_type(x)
-    start <- .tpl_dialog_start(x, study)
+    start <- .tpl_dialog_start(x, study, series = series)
     smp <- if (is.null(start)) .tpl_dialog_start(x, study, sample)
     if (!is.null(smp)) {
       v <- tryCatch(.tpl_field_arg(raw, type, x, smp, echo = FALSE), error = function(e) NULL)
@@ -1107,12 +1112,17 @@
 # for a param whose default is no series value, a template of no series,
 # or a tflspec that cannot say.  `study`: the study spec (rv$p$spec$study,
 # its folder in $dir)
-.tpl_series_value <- function(study, name, prm) {
+.tpl_series_value <- function(study, name, prm, values = .tpl_series_values(study, name)) {
   key <- as.character(prm$series %||% "")[1L]
-  if (is.na(key) || !nzchar(key) || !is.character(name) || !grepl("/", name, fixed = TRUE)) return(NULL)
+  if (!is.na(key) && nzchar(key) && is.list(values)) values[[key]]
+}
+
+# ... all the values of the template's series (NULL: of no series)
+.tpl_series_values <- function(study, name) {
+  if (!is.character(name) || !grepl("/", name, fixed = TRUE)) return(NULL)
   s <- sub("/.*$", "", name)
   dir <- if (is.list(study) && is.character(study$dir)) study$dir
-  v <- tryCatch({
+  tryCatch({
     x <- if (.series_copied(dir, s)) {
       tflspec::tfl_series_read(s, dir = .series_copy_root(dir))
     } else {
@@ -1121,7 +1131,6 @@
     }
     x$values
   }, error = function(e) NULL)
-  if (is.list(v)) v[[key]]
 }
 
 # The args with one argument set (NULL, or the default itself: taken away)

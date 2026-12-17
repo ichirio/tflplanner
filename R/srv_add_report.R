@@ -330,12 +330,13 @@
     prm_all <- .tpl_params(nm)
     prm <- .tpl_shown(prm_all)
     req_p <- Filter(function(x) isTRUE(x$required), .tpl_dialog_shown(prm_all))
+    sv <- .tpl_series_values(rv$p$spec$study, nm)
     shiny::tagList(
       # (the report's analysis set, asked first, as in the static list above;
       # a template's `population` argument is no field of its own)
       if (!.tpl_own_data(prm_all)) tpl_pop_widget(nm),
       lapply(req_p, function(x) {
-        tpl_widget(tpl_arg_id(nm, x$name), x, tpl_start(x),
+        tpl_widget(tpl_arg_id(nm, x$name), x, tpl_start(x, nm, sv),
                    dataset = ds %||% prm$data$default, params = prm, say_first = TRUE, tpl = nm,
                    rows = .tpl_data_rows(nm, params = prm_all))
       }))
@@ -356,7 +357,7 @@
       help_tip(c(
         t("The report's analysis set: one of the study's populations (spec/data.yml populations). The report's subjects are its subjects."),
         tpl_flags_text())))
-    tpl_widget(tpl_arg_id(nm, "population"), x, tpl_start(x),
+    tpl_widget(tpl_arg_id(nm, "population"), x, tpl_start(x, nm),
                label = lab, say_first = TRUE, tpl = nm)
   }
   # ADSL's Y/N flags no study population says, told in the (?) of a report's
@@ -386,22 +387,31 @@
   })
   # (an argument's value as the dialog starts it: the sample value too when
   # reports are written in full)
-  tpl_start <- function(x) .tpl_dialog_start(x, rv$p$spec$study, identical(.report_params(), "full"))
+  tpl_start <- function(x, nm, sv = .tpl_series_values(rv$p$spec$study, nm)) {
+    .tpl_dialog_start(x, rv$p$spec$study, identical(.report_params(), "full"), sv)
+  }
   output$tpl_modal_more <- shiny::renderUI({
     nm <- tpl_chosen()
     shiny::req(nm)
     prm <- .tpl_shown(.tpl_params(nm))
     opt <- Filter(function(x) !isTRUE(x$required), .tpl_dialog_shown(.tpl_params(nm)))
     if (!length(opt)) return(NULL)
-    # (the key arguments right under the required ones, open, with their marker;
-    # the folded group holds the rest)
-    top <- Filter(.tpl_is_key, opt)
+    # (the key arguments right under the required ones, open, with their marker,
+    # and those that start with a sample value, to be seen and edited; the folded
+    # group holds the rest)
+    sv <- .tpl_series_values(rv$p$spec$study, nm)
+    smp <- function(x) {
+      is.null(.tpl_dialog_start(x, rv$p$spec$study, series = sv)) && !is.null(tpl_start(x, nm, sv))
+    }
+    top <- Filter(function(x) .tpl_is_key(x) || smp(x), opt)
     opt <- opt[setdiff(names(opt), names(top))]
     drows <- .tpl_data_rows(nm, params = .tpl_params(nm))
     draw <- function(x, label = tpl_label(x)) tpl_widget(
-      tpl_arg_id(nm, x$name), x, tpl_start(x), dataset = prm$data$default, params = prm,
+      tpl_arg_id(nm, x$name), x, tpl_start(x, nm, sv), dataset = prm$data$default, params = prm,
       label = label, say_first = TRUE, tpl = nm, rows = drows)
-    key_ui <- lapply(top, function(x) draw(x, shiny::span(tpl_label(x), " ", .tpl_key_tag(x, t))))
+    key_ui <- lapply(top, function(x) {
+      if (.tpl_is_key(x)) draw(x, shiny::span(tpl_label(x), " ", .tpl_key_tag(x, t))) else draw(x)
+    })
     if (!length(opt)) return(shiny::tagList(key_ui))
     shiny::tagList(key_ui, shiny::tags$details(
       class = "border rounded p-2 mb-2",
@@ -481,7 +491,8 @@
       nones[x$name] <- list(input[[paste0(tpl_arg_id(nm, x$name), "__none")]])
     }
     args <- .tpl_dialog_args(prm_all, raws, rv$p$spec$study, nones,
-                             sample = identical(.report_params(), "full"))
+                             sample = identical(.report_params(), "full"),
+                             series = .tpl_series_values(rv$p$spec$study, nm))
     if (!is.null(attr(args, "missing"))) return(args)
     dat <- tpl_modal_data(nm)
     if (!is.null(attr(dat, "missing"))) return(structure(list(), missing = attr(dat, "missing")))

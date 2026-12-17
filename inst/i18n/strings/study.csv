@@ -232,7 +232,7 @@
 "Font language (font_lang)","フォントの言語（font_lang）"
 "Font size, pt (font_size_half_points)","文字の大きさ、pt（font_size_half_points）"
 "The study has old names of the bundled templates (%s), which this tflspec no longer reads, so it is not opened. Run this once in R, then open it again: %s","試験に、付属のシリーズのテンプレートの古い名前があります（%s）。今の tflspec はこの名前を読まないため、試験を開きません。R で次を 1 回実行してから、もう一度開いてください：%s"
-"Template arguments written in a new report SPEC (params)","新しい report SPEC に書くテンプレートの引数 (params)"
+"Template arguments written in a new report SPEC (params)","新しい帳票 SPEC に書くテンプレートの引数 (params)"
 "Reports that exist are not changed; convert one from its template card. Reports the AI makes are always minimal.","今ある帳票は変わりません。帳票ごとにテンプレートのカードから変換できます。AI が作る帳票は常に minimal です。"
 "Every argument with its value (full)","すべての引数と値 (full)"
 "Required arguments and those that differ from the defaults (minimal)","必須の引数と、デフォルト値と違う引数だけ (minimal)"
