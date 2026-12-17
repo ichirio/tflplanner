@@ -526,7 +526,7 @@
     }
   }
   vars <- context$datasets
-  st <- NULL
+  st <- if (!is.null(context$study_dir)) tflspec::.study_spec_or_null(context$study_dir)
   bad <- character()
   for (i in seq_along(outs)) {
     at <- sprintf("outputs[%d] %s", i, names(outs)[i])
@@ -551,9 +551,6 @@
       }
       # (shift: `levels` / `worst` against the data's values, when the kit has
       # them; the code lists are the report's own)
-      if (is.null(st) && !is.null(context$study_dir)) {
-        st <- tflspec::.study_spec_or_null(context$study_dir)
-      }
       cl <- .ai_draft_codelists(o, st)
       if (!is.null(cl)) p <- rbind(p, .ai_check_shift_levels(tp, cl, vars, at))
       if (length(o$ard$analyses %||% list())) {
@@ -571,8 +568,13 @@
       }
     }
     # (a listing, drafted with the tables: R/ai_listing.R)
-    p <- rbind(p, if (identical(o[["kind"]], "listing")) .ai_check_listing_output(o, at, context, vars, from_template = !is.null(tp))
-               else .ai_check_table_output(o, at, context, vars))
+    p <- rbind(p, if (identical(o[["kind"]], "listing")) .ai_check_listing_output(o, at, context, vars, from_template = !is.null(tp), lists = st$codelists)
+               else .ai_check_table_output(o, at, context, vars, lists = st$codelists))
+    # (a code list the report names and the study has not got: tfl_check_spec()'s rule)
+    if (!is.null(st)) {
+      rf <- tryCatch(tflspec::tfl_check_study_refs(st, outs[i]), error = function(e) NULL)
+      for (k in seq_len(NROW(rf))) p <- .ai_problem(p, trimws(paste(at, "codelists", rf$item[k])), rf$message[k])
+    }
   }
   # (a report whose template is wrong: its run would say it again)
   rbind(p, .ai_check_table_run(outs[setdiff(names(outs), bad)], context))
@@ -584,7 +586,7 @@
     all(vapply(x, function(r) is.list(r) && "value" %in% names(r), NA))
 }
 
-.ai_check_table_output <- function(o, at, context, vars) {
+.ai_check_table_output <- function(o, at, context, vars, lists = NULL) {
   p <- .ai_problems()
   add <- function(where, what, severity = "error") {
     p <<- .ai_problem(p, paste(at, where), what, severity)
@@ -768,6 +770,8 @@
       unkept[[w]]))
   }
   known <- .ai_table_functions()
+  # (each item as tfl_check_spec() checks it: a study code list as its value)
+  checked <- tflspec::.content_to_check(o, lists)
   if (!"table_plan" %in% fns) add("content", "has no table_plan item (the roles: cols and rows)")
   for (j in seq_along(o[["content"]])) {
     it <- o[["content"]][[j]]
@@ -777,7 +781,7 @@
                      paste(known, collapse = ", ")))
       next
     }
-    chk <- tflspec::tfl_schema_check(it)
+    chk <- tflspec::tfl_schema_check(checked[[j]])
     for (r in seq_len(nrow(chk))) {
       # an argument the function does not have is the AI's invention: an error
       sev <- if (identical(chk$level[r], "error") || grepl("has no argument", chk$message[r], fixed = TRUE))

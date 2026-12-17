@@ -22,8 +22,8 @@ R/sample_km_plot.R:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-13 00:47:36
-  md5: 1c81c5687f1bd3a6b798728f3b9912b7
+  at: 2026-12-17 22:24:14
+  md5: 365473ad6790d3a630756980af7a2073
 R/sample_shift_ard.R:
   from:
     source: package
@@ -71,8 +71,8 @@ templates/f_box.yml:
     source: package
     version: 0.0.24.9238
     template: f_box
-  at: 2026-12-17 10:30:53
-  md5: 899ee7baa32eac52fc7698d55c297adb
+  at: 2026-12-17 22:24:14
+  md5: de02e6cefa75636598c422be891869c4
 templates/f_forest_hr.yml:
   from:
     source: package
@@ -99,8 +99,8 @@ templates/f_trend.yml:
     source: package
     version: 0.0.24.9238
     template: f_trend
-  at: 2026-12-17 10:30:53
-  md5: 650a6f08b223bc3a7232e0bd247a4a14
+  at: 2026-12-17 22:24:14
+  md5: a04ca1b6dd493bd69421683801afd8c6
 templates/l_records.yml:
   from:
     source: package

@@ -11,7 +11,7 @@
 #  them it is no report, an error (10/24).
 # ============================================================================
 
-.ai_check_listing_output <- function(o, at, context, vars, from_template = FALSE) {
+.ai_check_listing_output <- function(o, at, context, vars, from_template = FALSE, lists = NULL) {
   p <- .ai_problems()
   add <- function(where, what, severity = "error") {
     p <<- .ai_problem(p, paste(at, where), what, severity)
@@ -95,6 +95,7 @@
   }
   fns <- vapply(o[["content"]], `[[`, "", "fn")
   cols <- list()
+  checked <- tflspec::.content_to_check(o, lists)
   if (sum(fns == "plan_listing") != 1L) {
     add("content", "has no plan_listing item (one: the listing's columns)")
   }
@@ -106,7 +107,7 @@
                      paste(tflspec::.ai_listing_functions, collapse = ", ")))
       next
     }
-    chk <- tflspec::tfl_schema_check(it)
+    chk <- tflspec::tfl_schema_check(checked[[j]])
     for (r in seq_len(nrow(chk))) {
       sev <- if (identical(chk$level[r], "error") || grepl("has no argument", chk$message[r], fixed = TRUE))
         "error" else "warning"
