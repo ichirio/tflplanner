@@ -252,6 +252,7 @@ params:
       - {line: "1", cols: .values, span: "{by}", text: "{col1} (N={n})"}
       - {line: "2", cols: row_label, text: Baseline}
       - {line: "2", cols: .values, span: each, text: "{col}"}
+    instead_of: [heading, post_header, group_header]
     step: content
     tier: other
     description: "The whole column header, one row a cell (line, cols, span,
@@ -349,16 +350,6 @@ derive:
       - {line: "{shift_header_last}", cols: row_label, text: "{heading}"}
       - {line: "{shift_header_last}", cols: .values, span: each, text: "{post_header}"}
   shift_header: {if: "{shift_header_given}", then: "{col_header}", else: "{shift_header_made}"}
-  shift_heading_given: {given: [heading]}
-  shift_post_header_given: {given: [post_header]}
-  shift_group_header_given: {given: [group_header]}
-check:
-  - fail: {if: "{shift_header_given}", then: "{shift_heading_given}"}
-    message: "col_header writes the whole header; heading is a text inside the header the template makes. Give col_header or heading, not both."
-  - fail: {if: "{shift_header_given}", then: "{shift_post_header_given}"}
-    message: "col_header writes the whole header; post_header is a text inside the header the template makes. Give col_header or post_header, not both."
-  - fail: {if: "{shift_header_given}", then: "{shift_group_header_given}"}
-    message: "col_header writes the whole header; group_header is a text inside the header the template makes. Give col_header or group_header, not both."
 data:
   - id: adsl_sub
     from: ADSL

@@ -181,6 +181,7 @@ params:
     type: string
     input: text
     default: BLQ
+    only_with: blq
     step: content
     tier: other
     description: What the listing prints for a BLQ record (with blq).
@@ -307,10 +308,6 @@ derive:
   pk_title: {if: "{page_heading}", then: "{page_heading}", else: "{pk_tokens_text}"}
   pk_columns: {if: "{decimal_align}", then: {decimal: .values}}
   pk_split: {if: "{split_at}", then: {at: "{split_at}", order: down}}
-  pk_label_set: {given: [blq_label]}
-check:
-  - fail: {if: "{blq}", else: "{pk_label_set}"}
-    message: "blq_label needs blq (the condition of a BLQ record)."
 data:
   - id: adsl_sub
     from: ADSL

@@ -246,6 +246,7 @@ params:
         input: text
         description: "What prints, with the tokens {col} {col1} (the column's keys) and {n} {n1} (its N); \\n a line break."
     default: ~
+    instead_of: [heading, group_header, value_label, change_label]
     step: content
     tier: other
     description: "The whole column header, one row a cell (line, cols, span,
@@ -321,10 +322,6 @@ derive:
       - {line: "{bv_header_last}", cols: "variable = {value}", span: each, text: "{value_label}"}
       - {line: "{bv_header_last}", cols: "variable = {change}", span: each, text: "{change_label}"}
   bv_header: {if: "{bv_header_given}", then: "{col_header}", else: "{bv_header_made}"}
-  bv_parts_given: {given: [heading, group_header, value_label, change_label]}
-check:
-  - fail: {if: "{bv_header_given}", then: "{bv_parts_given}"}
-    message: "col_header writes the whole header; heading, group_header, value_label and change_label are texts inside the header the template makes. Give col_header or those, not both."
 data:
   - id: adsl_sub
     from: ADSL

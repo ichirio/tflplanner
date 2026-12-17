@@ -107,6 +107,7 @@ params:
     input: pick
     choices: fixed
     default: page
+    only_with: by
     step: content
     tier: other
     description: How by divides it - page, a page each value (named by by_heading);
@@ -115,6 +116,7 @@ params:
     type: string
     input: text
     default: ~
+    only_with: by
     step: content
     tier: other
     description: "With by_break page, the page's name, the last title line ({value}
@@ -158,9 +160,8 @@ derive:
   by_page: {if: "{by_break}", is: page, then: "{by_names}"}
   by_block: {if: "{by_break}", is: block, then: "{by_names}"}
   by_text: {join: "{by}"}
-  # for check: (more than one `by` variable; by_break / by_heading set by the report)
+  # for check: (more than one `by` variable)
   by_many: {but_last: "{by}"}
-  by_set: {given: [by_break, by_heading]}
   by_title: {if: "{by_heading}", then: "{by_heading}", else: "{by_text}: {{value}}"}
   row_group: {if: "{by_block}", then: {mode: value, group_col: "{by_block}"}}
   hide: {if: "{by_names}", then: {cols: "{by_names}"}}
@@ -174,8 +175,6 @@ check:
     message: "by_break: block needs exactly one `by` variable; got {by_text}."
   - fail: {if: "{by_heading}", then: "{by_block}"}
     message: "by_heading is not used with by_break: block (a block has no page name)."
-  - fail: {if: "{by}", else: "{by_set}"}
-    message: "by_break and by_heading need `by`."
 data:
   - id: adsl_sub
     from: ADSL
