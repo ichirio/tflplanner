@@ -169,8 +169,8 @@ templates/style_table.yml:
     source: package
     version: 0.0.24.9238
     template: style_table
-  at: 2026-12-08 12:00:00
-  md5: 250fbbeadc879208fd89f9cf8508b42b
+  at: 2026-12-17 21:01:46
+  md5: 3b906b22ee3ea41bef912193a34fa46b
 templates/t_by_visit.yml:
   from:
     source: package

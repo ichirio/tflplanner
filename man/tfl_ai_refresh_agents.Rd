@@ -2,7 +2,7 @@
 % Please edit documentation in R/ai_agent.R
 \name{tfl_ai_refresh_agents}
 \alias{tfl_ai_refresh_agents}
-\title{Write the agent's instructions again from the study's settings}
+\title{Make the agent's instruction files again from the installed version}
 \usage{
 tfl_ai_refresh_agents(study_dir = ".")
 }
@@ -10,13 +10,38 @@ tfl_ai_refresh_agents(study_dir = ".")
 \item{study_dir}{The study folder (default: the working directory).}
 }
 \value{
-The files written, invisibly.
+The files written, invisibly, with the attributes \code{replaced}
+(the files replaced with a different text, from the study folder) and
+\code{backup} (the folder of their old copies; \code{NULL} when none changed).
 }
 \description{
-After study.yml's \verb{ai:} keys change -- review, language, ... -- writes the
-agent's instructions again from the study's settings and the inputs
-\code{\link[=tfl_ai_prepare]{tfl_ai_prepare()}} recorded (\code{ai/agent_inputs.yml}); the drafts, requests
-and decisions are not touched.
+The instruction files in a study's \verb{ai/} are the package's, not the
+person's: \code{ai/AGENTS.md}, \code{ai/instructions-table.md} and
+\code{ai/instructions-figure.md}, \code{ai/.github/copilot-instructions.md},
+\code{ai/CLAUDE.md} and \code{ai/.claude/settings.json}, \code{ai/agent_prompt.md} and
+the know-how in \verb{ai/knowledge/}.  Do not edit them: they are made again,
+whole, from the installed tflplanner and tflspec.  The study folder's
+\code{AGENTS.md}, \code{.github/copilot-instructions.md} and \code{run.R} are the
+study's: written only when missing, never replaced.  A study's own wishes go in its settings (\code{study.yml}'s \verb{ai:}
+keys, \code{\link[=tfl_ai_prepare]{tfl_ai_prepare()}}'s arguments), in \code{ai/decisions.md}, or in the
+company's reference (\code{\link[=tfl_ai_reference_build]{tfl_ai_reference_build()}}).
+}
+\details{
+This call makes those in \verb{ai/} again from the installed version -- after a
+package update, or after \code{study.yml}'s \verb{ai:} keys change (review,
+language, ...) -- with the study's settings and the inputs
+\code{\link[=tfl_ai_prepare]{tfl_ai_prepare()}} recorded (\code{ai/agent_inputs.yml}; a study prepared
+before it was recorded: the defaults).  Each file it replaces with a
+different text is first copied to \verb{ai/.backup/<date-time>/}, at its path
+from the study folder, and a message names them all -- among them
+\code{ai/.claude/settings.json}: permissions added there by hand are replaced
+too, and are in the backup.  The requests, the drafts (\verb{ai/spec/}),
+\code{ai/decisions.md}, \code{ai/study_facts.md}, \code{ai/adam_summary.md},
+\code{ai/templates.md}, the progress, questions and defaults and the study's
+SPEC are not touched.  The versions that made the files are kept in
+\code{ai/agent_inputs.yml} (and \code{ai/prepare.yml}); while the installed ones
+differ, tflplanner's AI tab offers "Update" (this call), and \code{run.R}
+and \code{\link[=tfl_ai_api_run]{tfl_ai_api_run()}} say so.
 }
 \seealso{
 \code{\link[=tfl_ai_prepare]{tfl_ai_prepare()}}

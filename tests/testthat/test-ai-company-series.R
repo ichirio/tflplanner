@@ -128,3 +128,43 @@ test_that("the kit's examples name the study's series' templates: one that fits,
   expect_true(any(grepl("co_test/<template>", ins, fixed = TRUE)))
   expect_true(any(grepl("co_test/page_standard", ins, fixed = TRUE)))
 })
+
+test_that("a copyable example holds no placeholder: a block is written from a real template of the series", {
+  skip_if_not_installed("haven")
+  skip_if_not_installed("readxl")
+  root <- withr::local_tempdir()
+  # (a series with no t_summary, t_shift or f_km_fn: its summary template
+  # takes other arguments)
+  withr::local_options(tflspec.series_dir = dirname(co_series(file.path(root, "series"), drop = c(
+    "t_summary", "t_dm_baseline", "sample_dm_rows", "t_shift", "sample_shift_fn", "f_km_fn"))))
+  d <- file.path(root, "S")
+  co_adam(d, c("adsl", "adae", "adrs", "adlb", "adtte"))
+  suppressMessages(tfl_copy_templates(d, series = "co_test"))
+  suppressMessages(tfl_ai_study_init(d, adam = "adam", study_id = "CO-S"))
+  ex <- system.file("ai", "example", package = "tflplanner")
+  shell <- tfl_ai_read_shell(file.path(ex, "onco_toc_shell.xlsx"))
+  suppressMessages(tfl_ai_write_requests(unit = "toc", d, shell, tfl_ai_adam_summary(file.path(d, "adam"))))
+  .ai_instructions_spec(d)
+  writeLines(.ai_templates_file_text(d), file.path(d, "ai", "templates.md"), useBytes = TRUE)
+  # every file the kit writes it in, and a chat request's template text
+  txt <- c(lapply(file.path(d, "ai", c("templates.md", "instructions-table.md", "instructions-figure.md")),
+                  function(f) paste(readLines(f, encoding = "UTF-8"), collapse = "\n")),
+           list(.ai_templates_text("table", study_dir = d), .ai_templates_text("figure", study_dir = d)))
+  for (x in txt) {
+    expect_false(grepl("tflspec_v1", x, fixed = TRUE))
+    l <- strsplit(x, "\n", fixed = TRUE)[[1]]
+    inb <- cumsum(grepl("^ *```", l)) %% 2 == 1
+    expect_false(any(grepl("<template>", l[inb], fixed = TRUE)))
+    # (running text: the placeholder said what it is)
+    if (grepl("co_test/<template>", x, fixed = TRUE)) expect_match(x, "a placeholder, not a template name", fixed = TRUE)
+  }
+  # the demographics example: a real template of the series, and
+  # it passes the check
+  tpl <- txt[[1]]
+  dm <- regmatches(tpl, regexpr("(?s)```yaml\nid: T-14-1-1.*?```", tpl, perl = TRUE))
+  nm <- sub(".*\n  name: co_test/([a-z_]+)\n.*", "\\1", dm)
+  expect_true(file.exists(file.path(d, "spec", "series", "co_test", "templates", paste0(nm, ".yml"))))
+  writeLines(sub("```$", "", sub("^```yaml\n", "", dm)), file.path(d, "spec", "outputs", "T-14-1-1.yml"))
+  res <- tflspec::tfl_check_spec(d, output_id = "T-14-1-1")
+  expect_identical(res$message[res$level == "error"], character())
+})

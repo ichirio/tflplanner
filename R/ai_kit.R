@@ -463,7 +463,7 @@
         "label: Standard table look",
         "content:",
         "  - id: cells",
-        "    plan_cells: {categorical: [!r \"n == 0 ~ '0'\", '{n} ({p:.1f%})'], na: '-'}",
+        "    plan_cells: {categorical: [!r \"n == 0 ~ '0'\", !series count_cell], na: '-'}",
         "  - id: stub",
         "    plan_stub: {name: row_label, heading: '', before: true}",
         "  - id: blanks",

@@ -101,6 +101,9 @@ written or refused, and the drafts' \code{!r} code) and \code{-check.md};
 when the reply comes, its check filled in after: tokens and cost);
 \code{versions.txt}.
 \item Ctrl-C stops the run; the logs written stay (6-6-1-7).
+\item When the study's instruction files were made by another tflplanner or
+tflspec than the installed one, a message says so and names
+\code{\link[=tfl_ai_refresh_agents]{tfl_ai_refresh_agents()}}; the run goes on with the files as they are.
 }
 }
 \examples{
