@@ -23,7 +23,10 @@ local_home <- function(env = parent.frame()) {
   local_series_opt(env)
   old <- options(tflplanner.home = home)
   do.call(on.exit, list(substitute(options(old)), add = TRUE), envir = env)
-  suppressMessages(setup_tflplanner(studies_root = file.path(home, "ws")))
+  # (new reports minimal: the tests look at what a dialog gives the report; the
+  # full form, the app's default, has its own in test-report-params.R)
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "ws"),
+                                    report_params = "minimal"))
   home
 }
 

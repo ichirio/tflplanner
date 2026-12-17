@@ -125,6 +125,12 @@ tflplanner_home <- function() {
 #'   keeps the setting.  tflplanner is updated only when you ask:
 #'   [update_tflplanner()], or the "update and launch" shortcut
 #'   (`add_shortcut(update = TRUE)`).
+#' @param report_params The template arguments written in a new report SPEC:
+#'   `"full"` (the default), every argument with its value, or `"minimal"`,
+#'   the required ones and those that differ from the template's defaults
+#'   ([tflspec::tfl_report_params()]); `NULL` keeps the setting.  Reports that
+#'   exist are not changed ([set_report_params()] converts one), and the AI's
+#'   are always minimal.
 #' @return The settings, invisibly.
 #' @examples
 #' # a home in the temporary folder: used in this R session only, nothing
@@ -148,9 +154,10 @@ tflplanner_home <- function() {
 setup_tflplanner <- function(home = NULL, studies_root = NULL,
                              language = NULL, standards = NULL,
                              sample = FALSE, port = NULL,
-                             check_updates = NULL) {
+                             check_updates = NULL, report_params = NULL) {
   if (nargs() == 0L && interactive()) return(.setup_wizard())
   if (!is.null(port)) port <- .check_port(port)
+  if (!is.null(report_params)) report_params <- match.arg(report_params, .report_params_forms)
   # the home and the study folders: never the home inside the studies
   # (checked when either is set, or on a first setup)
   h <- if (is.null(home)) tflplanner_home() else normalizePath(home, "/", mustWork = FALSE)
@@ -190,6 +197,7 @@ setup_tflplanner <- function(home = NULL, studies_root = NULL,
   if (!is.null(language)) cfg$language <- match.arg(language, app_languages())
   if (!is.null(port)) cfg$port <- port
   if (!is.null(check_updates)) cfg$check_updates <- isTRUE(check_updates)
+  if (!is.null(report_params)) cfg$report_params <- report_params
   if (!is.null(standards)) {
     f <- .standards_file(home)
     if (identical(standards, "builtin")) {
@@ -223,7 +231,9 @@ setup_tflplanner <- function(home = NULL, studies_root = NULL,
 #'
 #' @param home The home folder.
 #' @return A list: `studies_root`, `last_study`, `language`, and when set
-#'   `port`, `update_channel`, `check_updates`, `zip_download_limit_mb` (the
+#'   `port`, `update_channel`, `check_updates`, `report_params` (the template
+#'   arguments written in a new report SPEC, `"full"` when not set),
+#'   `zip_download_limit_mb` (the
 #'   largest run folder the Runs tab downloads as one ZIP at once, in MB;
 #'   500 when not set).
 #' @examples
@@ -241,6 +251,14 @@ tflplanner_config <- function(home = tflplanner_home()) {
   cfg[keys] <- lapply(cfg[keys], function(v)
       if (is.null(v) || !nzchar(v)) NULL else as.character(v))
   cfg
+}
+
+# The template arguments written in a new report SPEC (8-6-4): the setting,
+# "full" when there is none or it says neither
+.report_params_forms <- c("full", "minimal")
+.report_params <- function(home = tflplanner_home()) {
+  v <- as.character(tflplanner_config(home)$report_params %||% "")[1L]
+  if (v %in% .report_params_forms) v else "full"
 }
 
 .write_config <- function(cfg, home = tflplanner_home()) {
