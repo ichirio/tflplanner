@@ -51,6 +51,7 @@ params:
     input: pick
     choices: vars(adsl_sub)
     ordered: true
+    sample: [AGE, HEIGHTBL]
     step: analysis
     tier: usual
     description: The continuous variables, in the order of the rows (this or categorical).
@@ -59,6 +60,7 @@ params:
     input: pick
     choices: vars(adsl_sub)
     ordered: true
+    sample: [SEX, RACE]
     step: analysis
     tier: usual
     description: The categorical variables, in the order of the rows (this or continuous).

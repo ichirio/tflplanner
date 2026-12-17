@@ -101,6 +101,9 @@ params:
         type: "enum[rec_sub|adsl_sub]"
         input: pick
         description: "The data row the condition is on: rec_sub (the records, default) or adsl_sub (the subjects)."
+    sample:
+      - {id: ANY, label: Any TEAE, where: !r TRTEMFL == "Y"}
+      - {id: SER, label: Any serious TEAE, where: !r TRTEMFL == "Y" & AESER == "Y"}
     required: true
     step: analysis
     tier: required
