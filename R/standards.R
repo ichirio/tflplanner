@@ -907,6 +907,9 @@ add_standard_defaults <- function(x, study_id) {
     }
   }
   if (!length(tok)) return(p)
+  # (the tokens sheet's study rows say the same: a row that differs from
+  # options.yml would be written to study.yml as the study's own word)
+  for (k in names(tok)) p <- set_study_token(p, k, tok[[k]])
   p <- .spec_ensure(p, meta)
   sp <- p$spec
   sp$study$options$tokens <- tok

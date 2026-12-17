@@ -62,6 +62,9 @@ test_that("create_study(series = ): the series' tokens over the built-in default
   expect_identical(tk$STATUS, "CO DRAFT")
   # (a token the series does not give: the company standards')
   expect_identical(tk$ANALYSIS_TYPE, "Final Analysis")
+  # (study.yml says none of them: they are not the study's own words)
+  expect_false(any(names(tk) %in% names(yaml::read_yaml(file.path(s$path, "study.yml"))$tokens)))
+  expect_identical(study_token(s$planner, "COMPANY"), "Co Test Inc.")
 })
 
 test_that("a figure request on a company series: the likely templates are the study's series'", {
