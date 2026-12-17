@@ -462,6 +462,13 @@ read_planner <- function(path) {
 #'   [set_report_population()], which also makes its analysis data).
 #' @param at Where the new report goes: `"natural"` (where its id sorts
 #'   among the others) or `"end"`.
+#' @param template For a report of a template: the template and its arguments,
+#'   `list(name = "tflspec_v1/t_summary", by = "TRT01A")`.  The study needs its
+#'   YAML spec.  The report goes where its id sorts.
+#' @param params The template's arguments written in the report SPEC: `"full"`
+#'   (every argument with its value) or `"minimal"` (the required ones and
+#'   those that differ from the template's defaults); `NULL`: the app's
+#'   setting (`setup_tflplanner(report_params = )`).
 #' @return The updated `tflplanner`.
 #' @examples
 #' p <- add_output(add_output(new_planner(), "T-14-1-10"), "T-14-1-1")
@@ -472,13 +479,19 @@ read_planner <- function(path) {
 add_output <- function(x, output_id, description = NA_character_,
                        type = "table",
                        process_code = NA_character_, section = NA_character_,
-                       population = NA_character_, at = c("natural", "end")) {
+                       population = NA_character_, at = c("natural", "end"),
+                       template = NULL, params = NULL) {
   at <- match.arg(at)
   id <- .check_id(output_id)
   if (id %in% x$outputs$output_id) {
     stop("Report '", id, "' is already on the list.", call. = FALSE)
   }
   type <- match.arg(type, report_types())
+  if (!is.null(template)) {
+    if (is.null(x$spec)) stop("A template report needs the study's YAML spec.", call. = FALSE)
+    o <- .new_template_output(id, type, template, x$spec$study, label = description, params = params)
+    return(.spec_add_template(x, o, label = description, section = section, population = population))
+  }
   if (!identical(report_info(x, id)$type, type)) x <- .set_report_type(x, id, type)
   row <- data.frame(
     output_id = id, description = as.character(description),

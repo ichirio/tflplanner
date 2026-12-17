@@ -234,12 +234,12 @@
 }
 
 # The card's arguments of a section in two groups: `up`, kept on top -- the
-# required, the report's own (in `args`) and the key ones, whatever their
-# value -- and `low`, the others, folded away (their order kept).  `prm`: the
-# section's parameters, named.
-.tpl_card_groups <- function(prm, args) {
+# required, the report's own (`changed`: what it writes but for the defaults
+# written out) and the key ones, whatever their value -- and `low`, the others,
+# folded away (their order kept).  `prm`: the section's parameters, named.
+.tpl_card_groups <- function(prm, args, changed = names(args)) {
   nm <- names(prm)
-  on_top <- vapply(nm, function(a) isTRUE(prm[[a]]$required) || a %in% names(args) ||
+  on_top <- vapply(nm, function(a) isTRUE(prm[[a]]$required) || a %in% changed ||
                      .tpl_is_key(prm[[a]]), NA)
   list(up = nm[on_top], low = nm[!on_top])
 }
@@ -1746,7 +1746,7 @@ $(document).on('shiny:connected', function() {
 }
 
 # The badge of one argument: list(kind = "own" | "study" | "fallback" |
-# "default", key = the study's key, for "study"), or NULL (no row: the old
+# "same" | "default", key = the study's key, for "study"), or NULL (no row: the old
 # text).  The report's own value first (tfl_tpl_args() has no report
 # arguments); then the layer tflspec names: "study: <key>" the study
 # standard, "report" the report's analysis set (output.population, kept as
@@ -1754,7 +1754,10 @@ $(document).on('shiny:connected', function() {
 # is undefined, "default" with a study key a study reference with no value
 # (kind "none": no badge, the field says "(none)"), the rest (template,
 # default with no key) the template's own.
-.tpl_badge_of <- function(a, args, rows) {
+# `changed`: the arguments the report changes; another it writes is the
+# template's default written out (kind "same", 3-3-8).
+.tpl_badge_of <- function(a, args, rows, changed = names(args)) {
+  if (a %in% names(args) && !a %in% changed) return(list(kind = "same", key = NA_character_))
   if (is.null(rows)) return(NULL)
   r <- rows[rows$param == a, , drop = FALSE]
   if (!nrow(r)) return(NULL)
@@ -1797,6 +1800,7 @@ $(document).on('shiny:connected', function() {
   txt <- switch(b$kind,
     own = t(if (identical(kind, "table")) "This table" else "This report"),
     study = sprintf(t("Study standard (%s)"), b$key),
+    same = t("Same as the default"),
     report = t("This report's analysis set"),
     fallback = if (!length(b$key) || is.na(b$key[1L])) t("Default when the study standard is undefined") else
       sprintf(t("Default when the study standard (%s) is undefined"), b$key),
@@ -1886,69 +1890,6 @@ $(document).on('shiny:connected', function() {
       shiny::tags$tbody(lapply(seq_len(nrow(pv$rows)), function(i) shiny::tags$tr(
         shiny::tags$td(shiny::code(pv$rows$id[i])), shiny::tags$td(pv$rows$from[i]),
         shiny::tags$td(if (is.na(pv$rows$population[i])) t("(none)") else pv$rows$population[i]))))))
-}
-
-# A new report written straight into the spec: its line in spec/toc.yml
-# (in the list's natural order, .natural_slot()) and its own file, the
-# view's rows made from them alone -- not add_output() and the bridge over
-# every report (#440: some 15 s for a study of 17 reports).  `output` a
-# tfl_output; `label`, `section`, `population` the toc line's.
-.spec_add_output <- function(p, output, label = NA_character_, section = NA_character_,
-                             population = NA_character_) {
-  p <- .spec_ensure(p)
-  p <- .spec_sync(p, p$spec$meta)
-  attr(p, "changed") <- NULL
-  id <- output$id
-  if (id %in% p$outputs$output_id) stop("Report '", id, "' is already on the list.", call. = FALSE)
-  toc <- p$spec$study$toc %||% list()
-  lines <- toc$outputs %||% list()
-  ids <- vapply(lines, function(e) as.character(e$id %||% ""), "")
-  entry <- list(id = id, kind = output$kind)
-  if (length(label) && !is.na(label) && nzchar(label)) entry$label <- label
-  if (length(section) && !is.na(section) && nzchar(section)) entry$section <- section
-  if (length(population) && !is.na(population) && nzchar(population)) entry$population <- population
-  k <- .natural_slot(ids, id)
-  lines <- append(lines, list(entry), after = k - 1L)
-  toc$outputs <- lines
-  p$spec$study$toc <- toc
-  rel <- tflspec::.study_path("toc")
-  f <- tempfile("tflplanner-toc", fileext = ".yml")
-  on.exit(unlink(f), add = TRUE)
-  tflspec::tfl_write_study_part(p$spec$study, "toc", f)
-  p$spec$text[[rel]] <- readLines(f, encoding = "UTF-8", warn = FALSE)
-  p <- .spec_set_output(p, id, output)
-  # (the list in the toc's order, in the view and in the base alike)
-  ord <- function(o) {
-    o <- o[order(match(o$output_id, append(ids, id, after = k - 1L), nomatch = length(ids) + 2L),
-                 seq_len(nrow(o))), , drop = FALSE]
-    rownames(o) <- NULL
-    o
-  }
-  p$outputs <- ord(p$outputs)
-  if (!is.null(p$spec$base)) p$spec$base$outputs <- ord(p$spec$base$outputs)
-  p
-}
-
-# A report's analysis set in its spec/toc.yml line too (the TOC and the
-# header's <OUTPUT_POPULATION> read it): NA, none -- the line's taken out
-.spec_set_toc_population <- function(p, output_id, population = NA_character_) {
-  toc <- p$spec$study$toc
-  lines <- toc$outputs %||% list()
-  k <- match(output_id, vapply(lines, function(e) as.character(e$id %||% ""), ""))
-  if (is.na(k)) return(p)
-  has <- length(population) && !is.na(population[1L]) && nzchar(population[1L])
-  if (identical(lines[[k]]$population, if (has) population[1L])) return(p)
-  lines[[k]]$population <- if (has) population[1L]
-  toc$outputs <- lines
-  p$spec$study$toc <- toc
-  rel <- tflspec::.study_path("toc")
-  f <- tempfile("tflplanner-toc", fileext = ".yml")
-  on.exit(unlink(f), add = TRUE)
-  tflspec::tfl_write_study_part(p$spec$study, "toc", f)
-  p$spec$text[[rel]] <- readLines(f, encoding = "UTF-8", warn = FALSE)
-  i <- match(output_id, p$outputs$output_id)
-  if (!is.na(i) && !is.null(p$outputs$population)) p$outputs$population[i] <- if (has) population[1L] else NA
-  p
 }
 
 # Timings of a template report's opening, for a check (#440):

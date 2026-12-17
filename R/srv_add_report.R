@@ -628,20 +628,15 @@
     dat <- tpl_modal_data(nm)
     pop <- as.character(attr(args, "population") %||% NA_character_)
     attr(args, "population") <- NULL
-    o <- tflspec::tfl_output(id, kind, label = if (is.na(desc)) NA_character_ else desc,
-                             template = .tpl_write_args(list(name = nm), args),
-                             data = if (length(dat$steps)) list(steps = dat$steps),
-                             study = rv$p$spec$study)
-    own <- tryCatch(tflspec::tfl_report_set(o, rv$p$spec$study), error = function(e) NA_character_)
-    if (.is_blank(pop)) pop <- own
-    write_set <- !.is_blank(pop) && !identical(pop, own)
+    o <- .new_template_output(id, kind, .tpl_write_args(list(name = nm), args), rv$p$spec$study,
+                              label = if (is.na(desc)) NA_character_ else desc,
+                              data = if (length(dat$steps)) list(steps = dat$steps))
     # (straight into the spec: its toc line and its file, the view of
     # that report alone -- .spec_add_output(); its set then written as every
     # report's is, .write_report_population())
-    p2 <- guarded(.spec_add_output(rv$p, o, label = desc,
-                                   section = if (nzchar(sec)) sec else NA_character_,
-                                   population = if (.is_blank(pop)) NA_character_ else pop))
-    if (!is.null(p2) && write_set) p2 <- guarded(.write_report_population(p2, id, pop, output = o))
+    p2 <- guarded(.spec_add_template(rv$p, o, label = desc,
+                                     section = if (nzchar(sec)) sec else NA_character_,
+                                     population = pop))
     .tpl_trace("written into the spec")
     if (is.null(p2)) {
       tpl_pending$id <- NULL
@@ -679,10 +674,14 @@
   # on the data map they make, .o_set_population(); NULL leaves it.  The toc
   # line always follows the report's set as written, also when an argument
   # write moved it, so the list and the designer read the same set)
+  # A report written in full stays so: an argument taken back is written at
+  # its default, another template's are all written.
   tpl_write <- function(id, args, name = NULL, steps = NULL, redraw = TRUE, population = NULL) {
+    full <- .report_is_full(rv$p, id)
     o <- .tpl_output(rv$p, id, args, name = name)
     if (length(steps)) o$data$steps <- steps
     p2 <- guarded(.write_report_population(rv$p, id, population, output = o))
+    if (!is.null(p2) && full) p2 <- guarded(set_report_params(p2, id, "full"))
     if (is.null(p2)) return(invisible(FALSE))
     rv$p <- p2
     rv$bver <- rv$bver + 1L
@@ -822,7 +821,7 @@
     # argument that is not the set is dropped)
     moved <- if (.tpl_own_data(to_prm)) setdiff(intersect(names(tp$args), c("data", "param")), keep)
     set <- tpl_switch_set(tp, id)
-    drop <- setdiff(names(tp$args), c(keep, moved, "population"))
+    drop <- setdiff(tpl_changed(tp), c(keep, moved, "population"))
     shiny::showModal(shiny::modalDialog(
       title = sprintf(t("Change the template to %s"), to),
       shiny::p(t("Arguments kept:"), " ",
@@ -843,9 +842,13 @@
       easyClose = FALSE))
   })
   # (the arguments of the same name the new template shows, but the set:
-  # the report's, not an argument to carry)
+  # the report's, not an argument to carry.  A default of the old template
+  # written out is not carried either: the new one has its own)
   tpl_switch_keep <- function(tp, to_prm) {
-    setdiff(intersect(names(tp$args), names(.tpl_shown(to_prm))), "population")
+    setdiff(intersect(tpl_changed(tp), names(.tpl_shown(to_prm))), "population")
+  }
+  tpl_changed <- function(tp) {
+    tflspec::.tpl_changed_args(.tpl_write_args(list(name = tp$name), tp$args), rv$p$spec$study)
   }
   # (the report's set, kept over the switch, whatever the two templates say
   # of it: as its file says it, .o_population() -- else, an older file's,
@@ -859,6 +862,23 @@
     if (is.na(pid) || !nzchar(pid)) NA_character_ else pid
   }
   shiny::observeEvent(input$tpl_switch_cancel, tpl_ver(tpl_ver() + 1L))
+  # the report SPEC written in full, or with what differs only (3-3-9)
+  shiny::observeEvent(input$tpl_params, {
+    id <- current()
+    form <- input$tpl_params
+    if (is.null(id) || is.null(.tpl_of(rv$p, id)) || !form %in% .report_params_forms) return()
+    p2 <- guarded(set_report_params(rv$p, id, form))
+    if (is.null(p2)) return()
+    n <- length(.tpl_of(p2, id)$args)
+    if (!identical(p2$spec$outputs[[id]], rv$p$spec$outputs[[id]])) {
+      rv$p <- p2
+      rv$bver <- rv$bver + 1L
+      rv$status_ver <- rv$status_ver + 1L
+      tpl_ver(tpl_ver() + 1L)
+      bump()
+    }
+    notify(sprintf(t("The report SPEC writes %d arguments of the template. The output stays the same."), n))
+  })
   shiny::observeEvent(input$tpl_switch_ok, {
     shiny::removeModal()
     id <- current()
@@ -1108,11 +1128,14 @@
     # function's default (and the report's over the study's, said)
     filled <- .tpl_filled(p, id)
     rows <- .tpl_args_rows(tp$name, study, .o_population(p$spec$outputs[[id]]))
+    # (what the report changes: the rest of what it writes is the template's
+    # defaults written out, drawn as defaults are)
+    chg <- tflspec::.tpl_changed_args(p$spec$outputs[[id]]$template, study)
     from_of <- function(a) {
-      b <- .tpl_badge_of(a, args, rows)
+      b <- .tpl_badge_of(a, args, rows, chg)
       # (a required argument with no value and no default: nothing to say the origin of)
-      if (!(a %in% names(args)) && .tpl_required_empty(prm[[a]]) &&
-          (is.null(b) || b$kind %in% c("default", "none"))) return(NULL)
+      if (is.null(args[[a]]) && .tpl_required_empty(prm[[a]]) &&
+          (is.null(b) || b$kind %in% c("default", "none", "same"))) return(NULL)
       og <- .tpl_arg_origin(study, prm[[a]], args, filled)
       sv <- og$study
       sk <- NULL
@@ -1157,7 +1180,7 @@
                               args = args, rows = drows, name = tp$name,
                               none = !is.null(nk),
                               label = shiny::span(tpl_label(x, nk), " ", key_tag(x), from_of(a)))),
-        if (upper && !isTRUE(x$required) && a %in% names(args)) shiny::tags$button(
+        if (upper && !isTRUE(x$required) && a %in% chg) shiny::tags$button(
           type = "button", class = "btn btn-sm btn-outline-secondary mt-4",
           title = t("Back to the default (the line is taken out of args)"),
           onclick = sprintf("Shiny.setInputValue('tpl_revert', '%s', {priority: 'event'})", a),
@@ -1167,7 +1190,7 @@
     block <- function(secs, head = NULL) {
       nm <- names(prm)[sec_of %in% secs]
       if (!length(nm)) return(NULL)
-      g <- .tpl_card_groups(prm[nm], args)
+      g <- .tpl_card_groups(prm[nm], args, chg)
       up <- g$up
       low <- g$low
       key <- paste0("tpl_open_", secs[1L])
@@ -1260,6 +1283,12 @@
                              `data-bs-toggle` = "dropdown", `aria-expanded` = "false", "\u22ef"),
           shiny::tags$ul(
             class = "dropdown-menu dropdown-menu-end",
+            # (the report SPEC's form, 3-3-9: the output stays the same)
+            lapply(.report_params_forms, function(f) shiny::tags$li(shiny::tags$button(
+              type = "button", class = "dropdown-item",
+              onclick = sprintf("Shiny.setInputValue('tpl_params', '%s', {priority: 'event'})", f),
+              if (identical(f, "full")) t("Write every argument in the report SPEC (params: full)") else
+                t("Write only the arguments that differ from the defaults (params: minimal)")))),
             shiny::tags$li(shiny::tags$a(class = "dropdown-item disabled", href = "#",
                                          t("Save as a template ..."))))),
         if (nzchar(.tpl_desc_of(tp$name))) shiny::div(class = "small text-muted w-100",

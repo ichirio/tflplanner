@@ -16,7 +16,9 @@ add_output(
   process_code = NA_character_,
   section = NA_character_,
   population = NA_character_,
-  at = c("natural", "end")
+  at = c("natural", "end"),
+  template = NULL,
+  params = NULL
 )
 
 sort_outputs(x)
@@ -54,6 +56,15 @@ before it is sorted.  (A step that is the report's own code instead:
 
 \item{at}{Where the new report goes: \code{"natural"} (where its id sorts
 among the others) or \code{"end"}.}
+
+\item{template}{For a report of a template: the template and its arguments,
+\code{list(name = "tflspec_v1/t_summary", by = "TRT01A")}.  The study needs its
+YAML spec.  The report goes where its id sorts.}
+
+\item{params}{The template's arguments written in the report SPEC: \code{"full"}
+(every argument with its value) or \code{"minimal"} (the required ones and
+those that differ from the template's defaults); \code{NULL}: the app's
+setting (\code{setup_tflplanner(report_params = )}).}
 }
 \value{
 The updated \code{tflplanner}.
