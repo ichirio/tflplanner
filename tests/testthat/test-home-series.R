@@ -6,8 +6,8 @@
 # under another name) in its standards/series; the option tflspec reads put
 # back after the test
 hs_home <- function(env = parent.frame()) {
-  was <- .series_opt$set
-  withr::defer(.series_opt$set <- was, envir = env)
+  was <- .series_opt[["tflspec.series_dir"]]
+  withr::defer(.series_opt[["tflspec.series_dir"]] <- was, envir = env)
   withr::local_options(tflspec.series_dir = NULL, .local_envir = env)
   home <- withr_tempdir(env)
   old <- options(tflplanner.home = home)

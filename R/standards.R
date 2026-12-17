@@ -888,13 +888,28 @@ add_standard_defaults <- function(x, study_id) {
 # (canon 12-01).  The tokens sheet keeps them as the study tab's values; a
 # row that says the same is not written to study.yml (.planner_sheets()),
 # so a study's own word is only one the study changed.  `meta`: the
-# study's fields and `created`.  Only create_study() calls it.
-.std_tokens_into_spec <- function(p, meta, std = company_standards()) {
+# study's fields and `created`.  `series`: the tokens of the study's series
+# (its options.yml `tokens:`): they take a token the company standards do
+# not give, or give only as the package's built-in default (COMPANY:
+# Company), so a company series' words reach its new study.  Only
+# create_study() calls it.
+.std_tokens_into_spec <- function(p, meta, std = company_standards(), series = list()) {
   d <- std$default_tokens
-  if (is.null(d) || !nrow(d)) return(p)
-  keep <- !is.na(d$name) & nzchar(trimws(d$name)) & !is.na(d$value)
-  if (!any(keep)) return(p)
-  tok <- stats::setNames(as.list(d$value[keep]), trimws(d$name[keep]))
+  tok <- list()
+  if (!is.null(d) && nrow(d)) {
+    keep <- !is.na(d$name) & nzchar(trimws(d$name)) & !is.na(d$value)
+    tok <- stats::setNames(as.list(d$value[keep]), trimws(d$name[keep]))
+  }
+  b <- .builtin_standards()$default_tokens
+  for (k in names(series)) {
+    if (is.null(tok[[k]]) || identical(tok[[k]], b$value[match(k, b$name)])) {
+      tok[[k]] <- as.character(series[[k]])
+    }
+  }
+  if (!length(tok)) return(p)
+  # (the tokens sheet's study rows say the same: a row that differs from
+  # options.yml would be written to study.yml as the study's own word)
+  for (k in names(tok)) p <- set_study_token(p, k, tok[[k]])
   p <- .spec_ensure(p, meta)
   sp <- p$spec
   sp$study$options$tokens <- tok
