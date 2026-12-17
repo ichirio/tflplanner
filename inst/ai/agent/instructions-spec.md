@@ -107,9 +107,9 @@ for a table a `plan_columns` item in `content:`, `- plan_columns:
 {widths: {...}}` -- never a template argument; `width:` for a listing
 column.  A figure has no column widths: write none.
 A zero count the SAP or the standard prints as `0`: a guarded list (a
-guard sees the cell's statistics), a template's `count_cell: [!r 'n == 0
-~ "0"', "{n} ({p:.1f%}%)"]` or a report SPEC's `plan_cells: {categorical:
-[!r 'n == 0 ~ "0"', "{n} ({p:.1f%}%)"]}`.
+guard sees the cell's statistics), a `plan_cells: {categorical:
+[!r 'n == 0 ~ "0"', "{n} ({p:.1f%}%)"]}` item in `content:` -- never a
+template's `count_cell`, which takes one text.
 When the SAP prints a small percent as `<0.1%`, the cell has three lines:
 `[!r 'n == 0 ~ "0"', !r 'p > 0 & p < 0.0005 ~ "{n} (<0.1%)"', "{n} ({p:.1f%}%)"]`.
 A Mean (SD) cell whose SD is not shown for a small n (the SAP: n < 3) has
@@ -410,8 +410,9 @@ Group: {RENALGR}"`.
     - {id: rec_sub, where: !r 'PARAMCD %in% c("ALT", "AST", "BILI", "HGB", "NEUT", "PLAT") & ONTRTFL == "Y"'}
   ```
 
-  A zero count the SAP prints as `0`: the cell a guarded list, `count_cell:
-  [!r 'n == 0 ~ "0"', "{n} ({p:.1f%}%)"]`.
+  A zero count the SAP prints as `0`: the cell a guarded list, a
+  `plan_cells: {categorical: [!r 'n == 0 ~ "0"', "{n} ({p:.1f%}%)"]}` item
+  in `content:` (`count_cell` takes one text).
 
 - **A figure's time axis**: its label carries the unit, `Time (Months)`
   (the data's `AVALU`), never `Time` alone.  A template's own argument
