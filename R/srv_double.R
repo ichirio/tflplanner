@@ -64,17 +64,6 @@
             readLines(log[1L], warn = FALSE, encoding = "UTF-8")),
           collapse = "\n")
   })
-  # the catalog's datasets whose file is not there (the grid is the catalog)
-  output$catalog_missing <- shiny::renderUI({
-    shiny::req(has_study())
-    d <- rv$p$ard$datasets
-    gone <- d$dataset[!is.na(d$path) & nzchar(d$path) &
-                        !file.exists(.data_file(rv$study$path, d$path))]
-    if (!length(gone)) return(NULL)
-    shiny::div(class = "alert alert-warning py-1 small",
-               sprintf(t("No file for: %s"), paste(gone, collapse = ", ")))
-  })
-
 
   # -- listings and figures ------------------------------------------------
   # The form is drawn per report with fresh input ids (as the builder's),
