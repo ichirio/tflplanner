@@ -240,6 +240,14 @@ params:
     label: {en: "Reference lines", ja: "基準の線"}
     description: "The y values of the horizontal reference lines (0 for a change, the limits of normal); none - no line. Their look is the figure style's (ref_line_colour, ref_linetype, ref_line_width)."
     help: {ja: "横の基準の線を引く y の値（変化量の 0、基準範囲の上限と下限など）。指定しない時は線なし。線の見た目は図のスタイル（`ref_line_colour`・`ref_linetype`・`ref_line_width`）。"}
+  ref_x:
+    type: list<number>
+    input: text
+    step: content
+    tier: other
+    label: {en: "Vertical reference lines", ja: "縦の基準の線"}
+    description: "The x values of the vertical reference lines (the start of a treatment period); for x_type discrete, the position among x's values (1 the first visit, 1.5 between the first and the second); none - no line. Their look is the figure style's, as ref_y's."
+    help: {ja: "縦の基準の線を引く x の値（投与期間の始まりなど）。`x_type` が discrete の時は、x の値の並びの位置（1 は最初の来院、1.5 は最初と 2 番目の間）。指定しない時は線なし。線の見た目は `ref_y` と同じ。"}
   interval:
     type: enum[errorbar|ribbon|none]
     input: pick
@@ -414,6 +422,7 @@ derive:
   tr_shape_by: {if: "{shapes}", then: "{by}"}
   tr_shape_title: {if: "{shapes}", then: "{legend_title}"}
   tr_use_ref: {if: "{ref_y}", then: true}
+  tr_use_ref_x: {if: "{ref_x}", then: true}
   tr_use_x_ticks: {if: "{tr_x_ticks}", then: true}
   tr_use_range: {if: "{tr_y_range}", then: true}
   palette_n: {if: "{colours}", else: {palette: treatment, guide: none}}
@@ -461,6 +470,8 @@ content:
           mapping: {x: !r "{tr_x}", "y": "{estimate}", colour: "{by}", shape: "{tr_shape_by}", linetype: "{tr_linetype_by}", group: "{by}"}
       - geom_hline: {yintercept: "{ref_y}", colour: !r 'tfl_setting("ref_line_colour")', linetype: !r 'tfl_setting("ref_linetype")', linewidth: !r 'tfl_num("ref_line_width")'}
         when: "{tr_use_ref}"
+      - geom_vline: {xintercept: "{ref_x}", colour: !r 'tfl_setting("ref_line_colour")', linetype: !r 'tfl_setting("ref_linetype")', linewidth: !r 'tfl_num("ref_line_width")'}
+        when: "{tr_use_ref_x}"
       - geom_ribbon: {mapping: {ymin: "{lower}", ymax: "{upper}", fill: "{by}"}, alpha: !r 'tfl_num("band_alpha", "trend")', colour: !r NA, position: !r "{tr_dodge}"}
         when: {interval: ribbon}
       - geom_line: {position: !r "{tr_dodge}", linewidth: !r 'tfl_num("line_width")'}
