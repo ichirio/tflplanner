@@ -214,7 +214,7 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
 }
 
 # programs/tfl/fig_setup.R: the study's setup, the packages the figures'
-# code uses (the designed figures': ggsurvfit for a KM ...), the figure
+# code uses (ggsurvfit for a KM ...), the figure
 # style of the company standards, and fig_sized() -- tflspec writes it
 # (tfl_setup_program(), G5-1b)
 .fig_setup_code <- function(p = NULL) {
@@ -227,14 +227,13 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
     layout = study_layout())
 }
 
-# ggplot2, patchwork, dplyr, and what the study's designed figures use
+# ggplot2, patchwork, dplyr, and what the study's figures use
 .fig_setup_libs <- function(p = NULL) {
   base <- c("ggplot2", "patchwork", "dplyr")
-  ids <- names(p$fig_designs %||% list())
-  libs <- unlist(lapply(ids, function(id) tryCatch(
-    attr(tflspec::tfl_fig_design_code(fig_design(p, id), id, setup = TRUE,
-                                      save = FALSE), "libs"),
-    error = function(e) NULL)))
+  ids <- union(names(p$fig_designs %||% list()),
+               Filter(function(id) identical(report_info(p, id)$type, "figure"),
+                      as.character(p$outputs$output_id)))
+  libs <- unlist(lapply(ids, function(id) .fig_libs(p, id)))
   c(base, sort(setdiff(unique(libs), base)))
 }
 
@@ -840,7 +839,11 @@ compare_batches <- function(study, batch, against = NULL) {
 }
 
 # a text file with its dates and times put aside: 2026-10-12 08:49:26,
-# 12Oct2026  08:49 (a report's {DATETIME}), an RTF's \creatim ...
+# 12Oct2026  08:49 (a report's {DATETIME}), an RTF's \creatim ...; and the
+# run's own folder in a path (a report's {PROGRAM_FULL}, tflspec#1300:
+# runs/20261216_221051_all/programs/tfl/T-14-1-1.R): only the folder's
+# name, runs/<stamp>_<what>[_<set>], is put aside, so that a program of
+# another name, or of another folder, still differs
 .batch_untimed <- function(f) {
   x <- readLines(f, warn = FALSE, encoding = "UTF-8")
   for (p in c("[0-9]{4}-[0-9]{2}-[0-9]{2}[ T][0-9]{2}:[0-9]{2}(:[0-9]{2})?",
@@ -848,7 +851,9 @@ compare_batches <- function(study, batch, against = NULL) {
               "\\\\(creatim|revtim|printim)[^}]*")) {
     x <- gsub(p, "<time>", x, perl = TRUE, useBytes = TRUE)
   }
-  x
+  # (the separator / or \, which an RTF writes \\)
+  gsub("(runs[/\\\\]+)[0-9]{8}_[0-9]{6}_(ard|report|all)(_[^/\\\\]*)?(?=[/\\\\])",
+       "\\1<run>", x, perl = TRUE, useBytes = TRUE)
 }
 
 # A batch folder's state, short, for the runs table: running (and for how
