@@ -59,7 +59,7 @@ series.yml:
     source: package
     version: 0.0.24.9238
   at: 2026-12-16 18:15:12
-  md5: c691c6c56f6240418926b9f15d310775
+  md5: 86f2c29396cdc830c4a12b5a2d0bf223
 setup_code.yml:
   from:
     source: package
@@ -198,7 +198,7 @@ templates/t_hierarchy.yml:
     version: 0.0.24.9238
     template: t_hierarchy
   at: 2026-12-08 12:00:00
-  md5: 7dbdbcbf1f5909c3e42574b4447ef6f2
+  md5: 573ac01ae1342cceb375aef809857452
 templates/t_listing_summary.yml:
   from:
     source: package
@@ -226,4 +226,4 @@ templates/t_summary.yml:
     version: 0.0.24.9238
     template: t_summary
   at: 2026-12-17 08:57:11
-  md5: f984cb6895289bea79592ae3bda5c356
+  md5: 3476d8318c2e15d0e5ac6de69cbdd1f2

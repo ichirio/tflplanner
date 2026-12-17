@@ -333,8 +333,9 @@ derive:
   hierarchy_rows: {keys: "{hierarchy_outer}", prefix: group}
   # the innermost level, the label column
   hierarchy_label: {last: "{hierarchy}"}
-  # plan_empty's arguments, or nothing (no card)
-  hierarchy_empty: {if: "{empty_text}", then: {text: "{empty_text}"}}
+  # plan_empty's arguments, or nothing (no card): the sentence alone, no
+  # column header, the overall row's 0 not beside it (spec 3-1-13, 3-10-8)
+  hierarchy_empty: {if: "{empty_text}", then: {text: "{empty_text}", position: replace}}
   # the heading, a line a level
   hierarchy_heading: {join: "{heading}", sep: "\n"}
   # the risk difference (risk_diff, canon 12-11): the RD analysis's rows,

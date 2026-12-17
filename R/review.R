@@ -453,14 +453,15 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
 
 # ---- the study folder (D01, D02, P01) ----------------------------------------
 
-# D01: a catalog dataset whose file is not there -- once for the study, and
-# under each report that reads it
+# D01: a catalog dataset whose file is not there (nor the same name with
+# another extension, as the study reads it: .dataset_delivered()) -- once
+# for the study, and under each report that reads it
 .rule_d01 <- function(study) {
   p <- study$planner
   d <- p$ard$datasets
   if (is.null(d) || !nrow(d)) return(NULL)
   gone <- d$dataset[!is.na(d$path) & nzchar(d$path) &
-                      !file.exists(.data_file(study$path, d$path))]
+                      !.dataset_file_there(study$path, d$path)]
   if (!length(gone)) return(NULL)
   out <- lapply(gone, function(g) .rv_row("D01", NA_character_, "datasets", g, "path",
                                           args = g))
