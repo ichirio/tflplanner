@@ -23,8 +23,8 @@ for a screen that fills its fields from them.
 }
 \details{
 The file is plain YAML, keys in a fixed order, strings quoted, the
-\verb{version:} of the format first (1), then \verb{written:} (the date-time) and
-\verb{tflspec:} (the version that wrote it), then the settings under the
+\verb{version:} of the format first (1), then \verb{written:} (the date-time),
+\verb{tflspec:} and \verb{tflplanner:} (the versions that wrote it), then the settings under the
 argument names of \code{\link[=tfl_ai_prepare]{tfl_ai_prepare()}}:
 \itemize{
 \item paths -- \code{toc}, \code{shells}, \code{adam}, \code{adam_spec}, \code{define}, \code{docs}: from

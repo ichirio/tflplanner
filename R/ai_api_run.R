@@ -851,6 +851,9 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 #'   when the reply comes, its check filled in after: tokens and cost);
 #'   `versions.txt`.
 #' * Ctrl-C stops the run; the logs written stay (6-6-1-7).
+#' * When the study's instruction files were made by another tflplanner or
+#'   tflspec than the installed one, a message says so and names
+#'   [tfl_ai_refresh_agents()]; the run goes on with the files as they are.
 #'
 #' @param study_dir The study folder, prepared with [tfl_ai_prepare()].
 #' @param requests The requests to send (`"ae-1"`); `NULL`: all of them.
@@ -894,6 +897,9 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
   if (length(max_tokens) != 1L || length(mt) != 1L || is.na(mt) || mt < 1L || mt != max_tokens) {
     .ai_api_stop("`max_tokens` is a whole number, 1 or more.")
   }
+  # 6-2-7-4: instruction files of another version said, the run going on
+  kit <- .ai_kit_note(study_dir)
+  if (length(kit)) message(kit)
   conn <- if (is.null(connection)) tfl_ai_api_study_connection(study_dir) else .ai_api_connection_get(connection)
   if (.ai_api_fallbacks(conn)) conn$beta <- .ai_api_fallback_beta
   key <- .ai_api_secret(conn)$where
