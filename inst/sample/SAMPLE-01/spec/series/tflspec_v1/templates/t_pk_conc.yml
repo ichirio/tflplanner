@@ -12,7 +12,10 @@
 # The time points' order comes from the study's code lists (study$adam's
 # levels), not from an argument; a study with no code list for the time
 # point gets them in the order they first come in the data.  A time point
-# of the code list with no record has no column yet (rtfreporter#1204).
+# of the code list with no sample has no column; to show it as an empty
+# column, in its place in the listing and the summary, add a card naming
+# the time points in order, e.g.
+# `- plan_levels: {ATPT: [Pre-Dose, 0.5 hr, ..., 48 hr]}` (rtfreporter#1204).
 # Below the limit of quantification (BLQ): with `blq` (an R condition on a
 # record, e.g. BLQFL == "Y") the listing prints blq_label for those records
 # (a data row of the listing's, pc_list, makes pk_value, -Inf for them; AVAL
