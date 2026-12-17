@@ -1,4 +1,4 @@
-# md5: fef8d1225c9a9e819bd847a8cf0b6425
+# md5: 7006f4ebe001774f5c2dee69db79bd89
 # The ADaM metadata read from the define.xml data/adam/define.xml by tflplanner ([Data] -> ADaM levels):
 # each variable's code list and the code lists' values. study$adam gets these levels.
 adam_meta:
@@ -12,6 +12,9 @@ adam_meta:
   - dataset: ADSL
     variable: RACE
     codelist: CL.RACE
+  - dataset: ADSL
+    variable: ETHNIC
+    codelist: CL.ETHNIC
   codelists:
   - codelist: CL.SEX
     name: Sex
@@ -55,3 +58,19 @@ adam_meta:
     name: Race
     value: OTHER
     order: 6
+  - codelist: CL.ETHNIC
+    name: Ethnicity
+    value: HISPANIC OR LATINO
+    order: 1
+  - codelist: CL.ETHNIC
+    name: Ethnicity
+    value: NOT HISPANIC OR LATINO
+    order: 2
+  - codelist: CL.ETHNIC
+    name: Ethnicity
+    value: NOT REPORTED
+    order: 3
+  - codelist: CL.ETHNIC
+    name: Ethnicity
+    value: UNKNOWN
+    order: 4
