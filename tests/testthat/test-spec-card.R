@@ -290,7 +290,7 @@ test_that("the four verbs that had no form have fields on the builder's cards", 
   expect_match(h, "&quot;A title&quot;, &quot;Another&quot;", fixed = TRUE)
   expect_identical(spec_card_fields("plan_titles")$name, c("titles", "pages", "border"))
   expect_identical(spec_card_fields("plan_after")$name, "steps")
-  expect_setequal(spec_card_fields("plan_empty")$name, c("text", "when", "position", "footnote", "border_top"))
+  expect_setequal(spec_card_fields("plan_empty")$name, c("text", "when", "position", "footnote", "border_top", "align"))
   # emptied: the argument goes
   r <- spec_card_read(list(c__titles = "", c__pages = "", c__border = ""), "c", "plan_titles")
   expect_null(spec_card_args(r, it, "plan_titles")$titles)
