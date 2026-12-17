@@ -281,6 +281,10 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
       placed_sheets(paste(c(.ai_sheet_lines(shell, sheet), .ai_sheet_text(shell, sheet)),
                           collapse = "\n"), sheet)
     if (!is.null(sheet)) ctx$sheets <- sheet
+    # (the study's series, not tflspec's: the likely templates and the
+    # figure's style are its copy's)
+    ctx$study_dir <- study_dir
+    ctx$series <- .ai_study_series(study_dir)
     ctx$ai_templates <- templates
     ctx$ai_files <- TRUE
     p <- tfl_ai_prompt("figure", ctx)

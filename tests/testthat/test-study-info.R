@@ -23,8 +23,13 @@ test_that("a new study's company tokens are spec/options.yml's; study.yml says o
   root <- withr::local_tempdir()
   s <- new_study("SI-3", title = "A title", root = root)
   opt <- yaml::read_yaml(file.path(s$path, "spec", "options.yml"))
+  # (the built-in standards' tokens, the series' over their built-in
+  # default ones: tflplanner 1-2-2, 6-3-1; tflspec SR0341)
   co <- .builtin_standards()$default_tokens
+  ser <- yaml::read_yaml(file.path(tflspec::tfl_series_dir(test_series), "options.yml"))$tokens
+  co$value[co$name %in% names(ser)] <- unlist(ser[co$name[co$name %in% names(ser)]])
   expect_identical(unlist(opt$tokens)[co$name], stats::setNames(co$value, co$name))
+  expect_identical(opt$tokens[names(ser)], ser)
   st <- yaml::read_yaml(file.path(s$path, "study.yml"))
   expect_false(any(co$name %in% names(st$tokens)))
   # the study tab shows them as the study's values
