@@ -456,7 +456,7 @@
         "      '6': {center: '({OUTPUT_POPULATION})'}",
         "  footer:",
         "    last:                      # its last lines, under the report's own",
-        "      - {left: '{PROGRAM}       Generated on: {DATETIME}'}"),
+        "      - {left: '{PROGRAM_FULL}       Generated on: {DATETIME}'}"),
     blk("spec/series/tflspec_v1/templates/style_table.yml",
         "# what every table starts from, as copied: its look, cards each with its id",
         "name: style_table",

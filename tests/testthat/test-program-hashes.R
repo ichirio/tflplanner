@@ -94,6 +94,46 @@ test_that("a new session's first save makes no program and writes the same files
   expect_identical(basename(with$files$file), basename(without$files$file))
 })
 
+test_that("a figure's packages are recorded with its checksum; a record without them asks its program once", {
+  skip_on_cran()
+  local_home()
+  s <- hashes_new_copy()
+  .use_study(s$path)
+  skip_if(is.null(.code_hash_env()), "tflplanner, tflspec or rtfreporter has no build time (load_all())")
+  p <- s$planner
+  # (a figure of cards: no design says its packages)
+  cards <- Filter(function(id) identical(report_info(p, id)$type, "figure") &&
+                    !length(fig_design(p, id)$layers) && !length(fig_design(p, id)$plots),
+                  as.character(p$outputs$output_id))
+  expect_gt(length(cards), 0L)
+  id <- cards[1L]
+  n <- 0L
+  prog <- program_code
+  local_mocked_bindings(program_code = function(p, output_id, ...) {
+    n <<- n + 1L
+    c(prog(p, output_id, ...), if (identical(output_id, id)) "p <- ggsurvfit(fit)")
+  })
+  hashes_fresh()
+  .program_hash_last(p, id)
+  expect_true("ggsurvfit" %in% .fig_setup_libs(p))
+  # a new session with the record: the same, no program made
+  hashes_fresh()
+  n <- 0L
+  expect_true("ggsurvfit" %in% .fig_setup_libs(p))
+  expect_identical(n, 0L)
+  # a record of an earlier version, the checksum with no packages: not known,
+  # so each program is made once
+  f <- .code_hash_file()
+  e <- readRDS(f)
+  expect_true(id %in% names(e))
+  saveRDS(e[!endsWith(names(e), " libs")], f)
+  hashes_fresh()
+  expect_true("ggsurvfit" %in% .fig_setup_libs(p))
+  expect_identical(n, length(cards))
+  expect_true("ggsurvfit" %in% .fig_setup_libs(p))
+  expect_identical(n, length(cards))
+})
+
 test_that("a program edited by hand is written again whatever the record says", {
   skip_on_cran()
   local_home()

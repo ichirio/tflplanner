@@ -16,6 +16,13 @@
   sort = "Row order",
   min_pct = "Minimum percentage to keep",
   min_pct_in = "Where minimum applies",
+  risk_diff = "Risk difference column",
+  risk_diff_arms = "Risk difference groups",
+  risk_diff_method = "Risk difference interval method",
+  risk_diff_cell = "Risk difference cell format",
+  risk_diff_header = "Risk difference heading",
+  worst_var = "Worst-level variable",
+  worst_levels = "Worst-level order",
   count_cell = "Count cell format",
   sd_missing = "Missing SD",
   missing_row = "Missing row",
@@ -186,6 +193,10 @@
   empty_text = "Text when no record is left",
   subject_vars = "ADSL variables added to each record",
   param_var = "Parameter variable",
+  across = "Variable of the columns",
+  across_heading = "Heading over the columns",
+  value_cell = "Cell template of the value",
+  na = "Text for no value",
   baseline_total = "Total row of the baseline categories",
   post_total = "Total column of the post-baseline categories",
   baseline_total_label = "Total row label",
@@ -238,6 +249,16 @@
 )
 
 .tpl_doc_labels <- c(
+  "The groups (an arm), a page each; the summary is by them too.  For one page, a variable with one value." =
+    "Variable that splits the pages",
+  "An analysis id for a value of param_var, keyed by the value; empty for the value itself (SUMM with no param_var)." =
+    "Analysis ID of each parameter",
+  "More statistics for the ARD, by their names in tfl_ard_statistics(); the ARD has the statistics the cells name, then these." =
+    "More statistics to compute",
+  "The values aligned on the decimal point." =
+    "Decimal alignment",
+  "The value of `across` that starts a second block of columns; empty for one block." =
+    "Column value that starts a second block",
   "the curves' variable (survfit2(~ by), the colours)" = "Variable that splits the curves",
   "a page's name in the titles ({<group>}: its value); NULL: the groups' values, a line each; the last title line, or where the title line `{PAGE_HEADING}` is" =
     "Page name in the titles",

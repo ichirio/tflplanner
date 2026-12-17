@@ -1,0 +1,332 @@
+# tflspec_v1/templates/t_listing_summary.yml
+# Purpose: To list one value of each record, one row a subject and the
+# values of one variable across (the time points, the PK parameters, the
+# visits), with their summary statistics (N, Mean (SD), Median, Min, Max)
+# under the same columns: one table, a page for each group (and analyte).
+# The dataset (from), the variable across (across), the value, the groups
+# (by), the analyte or parameter that divides the pages (param_var) and the
+# analysis set (population: required, no default -- PK parameters, vital
+# signs ..., canon 12-13) are arguments, and so are the records kept
+# (`where`, rec_sub's: the analyte, the visits, ANL01FL ...) and the
+# subjects kept besides the analysis set (`subject_where`, adsl_sub's), none
+# by default (canon 12-07).  Spec: tfl_dev 3-30 (SR1100-SR1130).
+# The columns' order comes from the study's code lists (study$adam's
+# levels), not from an argument; a study with no code list for `across`
+# gets them in the order they first come in the data.  A value of the code
+# list with no record has no column yet (rtfreporter#1204).
+# The listing is a table of values, one variable's value a column: it is
+# not a plan_listing (rtfreporter's plan_append does not take one).  A
+# listing of free columns with a summary is two reports, l_records
+# and a summary one, printed one after the other.
+# Digits: the series' `formats`, the ARD's stat_fmt (canon 2026-11-16); the
+# summary's cells are tokens without digits ({mean}).  A parameter's own
+# digits (across PARAMCD: CMAX and AUC differ) are its exception in
+# `formats`, keyed by the PARAMCD (`{mean: 1, AUCLST: {mean: 2}}`), and a
+# format may be significant digits (`4s`); never a plan_digits card after
+# the template (canon 2026-11-11: the ARD's formats are not formatted
+# again).  The listing's cell is `value_cell`, its empty cell `na`.
+# No BIGN: the column headings are the values of `across`, not the groups' N.
+# Fixed by its purpose: the listing above and its summary below (the part
+# "summary" of plan_append, its card id: summary: a report's card with
+# id: summary replaces the part whole), the blank line between them, the row-label column
+# (row_label, before the values), a page for each by (and param_var) value
+# (the page's name the last title line), method continuous.
+# Its content, in order: rework (the listing reads rec_sub's records),
+# table_plan, plan_cells, plan_append, plan_stub, plan_blanks,
+# plan_col_header, plan_paginate_rows, plan_columns, plan_paginate_cols
+# (each after table_plan has an `id:`: cells, summary, stub, blanks,
+# header, paginate, columns, paginate_cols).  Its page is the series'
+# page_small (SR1101).
+# Its derive: names (not arguments) are worked out from the arguments when
+# the template is resolved; a step whose derived value is nothing is left
+# out.
+name: t_listing_summary
+label: Listing of values by subject with their summary
+extends: page_small
+params:
+  population:
+    type: string
+    input: pick
+    choices: populations
+    required: true
+    step: data
+    tier: required
+    description: The analysis set adsl_sub keeps (data.yml's populations); no
+      default -- PK parameters are the PK set's, vital signs the safety
+      set's.
+  where:
+    type: r
+    input: condition
+    choices: vars(rec_sub)
+    step: data
+    tier: usual
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records rec_sub keeps, as R (ANL01FL == \"Y\"); none - every record of the analysis set's subjects."
+    help: {ja: "rec_sub に残すレコードの条件（R の式。例 ANL01FL == \"Y\"）。指定しない時は、解析対象集団の被験者の全レコード。"}
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: other
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
+  from:
+    type: string
+    input: pick
+    choices: study_data
+    required: true
+    step: data
+    tier: required
+    description: The dataset of the records (the data row rec_sub's from),
+      e.g. ADPC, ADPP, ADVS.
+  subject_vars:
+    type: list<column>
+    input: pick
+    choices: vars(adsl_sub)
+    ordered: true
+    default: []
+    step: data
+    tier: usual
+    description: ADSL variables added to each record (the data row rec_sub's
+      add), for the subject's row label (AGE, SEX); empty for none.
+  by:
+    type: list<column>
+    input: pick
+    choices: vars(adsl_sub)
+    required: true
+    step: analysis
+    tier: required
+    description: The groups (an arm), a page each; the summary is by them
+      too.  For one page, a variable with one value.
+  param_var:
+    type: column
+    input: pick
+    choices: vars(rec_sub)
+    default: ~
+    step: analysis
+    tier: usual
+    description: A variable of the records that divides the pages and the
+      analyses too (the analyte, the parameter); empty for none.
+  across:
+    type: column
+    input: pick
+    choices: vars(rec_sub)
+    required: true
+    step: analysis
+    tier: required
+    description: The variable whose values are the columns (the time point,
+      the PK parameter, the visit), in the order of the study's code list;
+      with none, in the order they first come in the data, so give one when
+      the order matters. A value with no record has no column.
+  value:
+    type: column
+    input: pick
+    choices: vars(rec_sub)
+    default: AVAL
+    step: analysis
+    tier: usual
+    description: The value in a cell, and the one the summary is of.
+  statistics:
+    type: list<string>
+    input: pick
+    choices: stats
+    ordered: true
+    default: ~
+    step: analysis
+    tier: other
+    description: More statistics for the ARD, by their names in
+      tfl_ard_statistics(); the ARD has the statistics the cells name, then
+      these.
+  analysis_ids:
+    type: map<string,string>
+    input: table
+    columns: {key: {label: {en: "Value", ja: "値"}}, value: {label: {en: "Analysis ID", ja: "解析 ID"}}}
+    choices: fixed
+    default: ~
+    step: analysis
+    tier: other
+    description: An analysis id for a value of param_var, keyed by the value;
+      empty for the value itself (SUMM with no param_var).
+  formats:
+    type: map<string,number|string>
+    input: table
+    columns: {key: {label: {en: "Statistic", ja: "統計量"}}, value: {label: {en: "Format", ja: "書式"}}}
+    choices: stats
+    free: true
+    default: !series formats
+    step: analysis
+    tier: usual
+    description: "The format of each summary statistic, decimals (1) or
+      significant digits (4s), the same in every column; a parameter's own
+      in a nested map keyed by its PARAMCD ({AUCLST: {mean: 2}}, when
+      PARAMCD is across or param_var).  A flat VAR:stat key is a
+      variable's own."
+  value_cell:
+    type: string
+    input: text
+    default: "{value}"
+    step: content
+    tier: usual
+    description: A subject's value in the listing ({value} the value).
+  na:
+    type: string
+    input: text
+    default: ""
+    step: content
+    tier: other
+    description: What the listing prints for no value (plan_cells' na).
+  subject:
+    type: string
+    input: text
+    default: "{USUBJID}"
+    step: content
+    tier: usual
+    description: A subject's row label ({<variable>}, e.g. {USUBJID}/{AGE}/{SEX}
+      with subject_vars AGE and SEX).
+  heading:
+    type: string
+    input: text
+    default: Subject ID
+    step: content
+    tier: usual
+    description: The heading of the row-label column (the subjects').
+  across_heading:
+    type: string
+    input: text
+    default: ~
+    step: content
+    tier: usual
+    description: The heading over the columns (e.g. Time Relative to Dose);
+      empty for one heading line.
+  summary_label:
+    type: string
+    input: text
+    default: Summary Statistics
+    step: content
+    tier: usual
+    description: The summary's heading row.
+  cells:
+    type: map<string,string>
+    input: table
+    columns: {key: {label: {en: "Statistic", ja: "統計量"}}, value: {label: {en: "Text", ja: "テキスト"}}}
+    ordered: true
+    default:
+      n: "{N}"
+      Mean (SD): "{mean} ({sd})"
+      Median: "{median}"
+      Min, Max: "{min}, {max}"
+    step: content
+    tier: usual
+    description: The summary's rows, label to cell template, in order (tokens
+      without digits; the digits are formats').
+  page_heading:
+    type: string
+    input: text
+    default: ~
+    step: content
+    tier: usual
+    description: A page's name, the last title line ({<variable>} the values
+      of param_var and the groups); empty for their values, a line each.
+  decimal_align:
+    type: logical
+    input: pick
+    choices: fixed
+    default: true
+    step: content
+    tier: other
+    description: The values aligned on the decimal point.
+  split_at:
+    type: string
+    input: text
+    default: ~
+    step: content
+    tier: other
+    description: The value of `across` that starts a second block of columns;
+      empty for one block.
+  max_rows:
+    type: number
+    input: text
+    default: !series max_rows
+    step: content
+    tier: other
+    description: The most rows a page holds.
+derive:
+  # the statistics: those the cells name, then the report's more
+  # (statistics), once each (canon 2026-11-28)
+  ls_cell_statistics: {tokens: "{cells}"}
+  ls_statistics: {unique: ["{ls_cell_statistics}", "{statistics}"]}
+  # the analyte (if any) and the groups: a page each
+  ls_pages: {value: ["{param_var}", "{by}"]}
+  # the column headings: the heading over the values (one line without it)
+  ls_header:
+    if: "{across_heading}"
+    then:
+      lines:
+        - {row_label: "", .values: "{across_heading}"}
+        - {row_label: "{heading}", .values: "{{col}}"}
+      span: [{.values: one}, {.values: each}]
+    else:
+      lines: [{row_label: "{heading}", .values: "{{col}}"}]
+  # a page's name: page_heading, else a token a page column, a line each
+  # ("{PARAMCD}\n{TRT01A}"; ls_rb is a closing brace)
+  ls_rb: {value: "}}"}
+  ls_tokens: {each: "{ls_pages}", to: "{{{item}{ls_rb}"}
+  ls_tokens_text: {join: "{ls_tokens}", sep: "\n"}
+  ls_title: {if: "{page_heading}", then: "{page_heading}", else: "{ls_tokens_text}"}
+  ls_columns: {if: "{decimal_align}", then: {decimal: .values}}
+  ls_split: {if: "{split_at}", then: {at: "{split_at}", order: down}}
+data:
+  - id: adsl_sub
+    from: ADSL
+    population: "{population}"
+    where: "{subject_where}"
+  - id: rec_sub
+    from: "{from}"
+    subjects_in: adsl_sub
+    add: ["{by}", "{subject_vars}"]
+    where: "{where}"
+analysis:
+  - id: SUMM
+    analyses: {per: ["{param_var}"], ids: "{analysis_ids}"}   # DRUGX, ...
+    label: Values summarised by column
+    method: continuous
+    data: rec_sub
+    where: !r '!is.na({value})'
+    by: ["{by}", "{param_var}", "{across}"]
+    variables: ["{value}"]
+    statistics: "{ls_statistics}"
+    formats: "{formats}"
+    # (a column with no value makes no row: its summary cells are empty)
+    post: !r drop_empty_groups()
+content:
+  # (the listing reads the records of rec_sub; the summary part the ARD)
+  - rework: {source: dataset, data: rec_sub}
+  - table_plan: {cols: "{across}", rows: {subject: !r '~ "{subject}"'}, value: "{value}"}
+  - plan_cells: {default: "{value_cell}", na: "{na}"}
+    id: cells
+  - plan_append:
+      name: summary
+      data: {source: ard}
+      content:
+        - normalize_ard: {}
+        - table_plan: {cols: "{across}", rows: {block: !r '~ "{summary_label}"'}}
+        - plan_cells: {continuous: "{cells}"}
+    id: summary
+  - plan_stub: {name: row_label, before: true}
+    id: stub
+  - plan_blanks: {first: true, last: true, where: between_parts}
+    id: blanks
+  - plan_col_header: "{ls_header}"
+    id: header
+  - plan_paginate_rows: {page_by: "{ls_pages}", max_rows: "{max_rows}", heading: "{ls_title}",
+                         heading_at: title}
+    id: paginate
+  - plan_columns: "{ls_columns}"
+    id: columns
+  - plan_paginate_cols: "{ls_split}"
+    id: paginate_cols
+page:
+  titles: ~
+  footnotes: ~

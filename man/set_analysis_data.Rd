@@ -41,7 +41,8 @@ other columns (\code{subjects_in}: an analysis data above whose subjects it
 keeps, instead of \code{population_id}; \code{add}, \code{keep}, \code{distinct}: several
 columns with \code{" | "} between them).}
 
-\item{old}{The name of the one to replace; \code{NULL}: a new one.}
+\item{old}{The name of the one to replace; \code{NULL}: a new one.  Its
+other columns (\code{arrange}, \code{then}, \code{join}, \code{levels}) stay as they are.}
 
 \item{code}{R that makes the data itself (its value is the data); with
 it the other columns but \code{from} stay blank.}

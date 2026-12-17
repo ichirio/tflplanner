@@ -9,6 +9,8 @@
 # else the makers read (.code_hash_env()).  A program is made again only
 # when its inputs are new; a file the record does not vouch for is
 # compared as before.  The record is a cache: losing it costs time only.
+# The packages a figure's program attaches are recorded the same way, as
+# "<output> libs" (.fig_libs(): programs/tfl/fig_setup.R is written from them).
 #
 # It lives in the tflplanner home (cache/programs/<md5 of the study
 # folder>.rds), never in the study folder.

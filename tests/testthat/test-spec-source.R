@@ -41,7 +41,7 @@ test_that("a save records each definition file's fingerprint", {
   home <- spec_home()
   s <- spec_study()
   st <- .read_state("SP-1", home)
-  expect_identical(st$format, 2L)
+  expect_identical(st$format, .state_format)
   expect_setequal(names(st$files), .spec_files_yaml(s$path))
   expect_true(all(c("study.yml", "spec/toc.yml", "spec/outputs/T-1.yml",
                     "spec/outputs/T-2.yml") %in% names(st$files)))

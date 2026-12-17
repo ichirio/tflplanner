@@ -35,19 +35,19 @@ ard_methods.yml:
     source: package
     version: 0.0.24.9238
   at: 2026-12-13 00:47:36
-  md5: 91554036155a818932a90ab29b74d8f7
+  md5: 1c2aa7655b5b663598778d8382e847ce
 ard_statistics.yml:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-13 00:47:36
-  md5: f228badb400e81c00d3423d03313128d
+  at: 2026-12-16 15:10:57
+  md5: 94bece905d96c970b1fd7da57dd5e52a
 code_templates.yml:
   from:
     source: package
     version: 0.0.24.9238
   at: 2026-12-13 00:47:36
-  md5: db277823842694fd721ba3cd6eca63c8
+  md5: fbbb117a4e6100176fdce6d2b0f042eb
 options.yml:
   from:
     source: package
@@ -58,35 +58,35 @@ series.yml:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-14 19:42:48
-  md5: 78b8ab62cbc2216be373f8fa806f7b1c
+  at: 2026-12-16 18:15:12
+  md5: 86f2c29396cdc830c4a12b5a2d0bf223
 setup_code.yml:
   from:
     source: package
     version: 0.0.24.9238
   at: 2026-12-13 00:47:36
-  md5: e95e51ea260c3ba8e57cb84702140a72
+  md5: 93a9b5876c2c0de2ba51a0e67f2f8717
 templates/f_box.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_box
-  at: 2026-12-13 00:47:36
-  md5: ecccc13f177528d235888e7aac65639a
+  at: 2026-12-16 22:30:39
+  md5: 010875375770fa525a586079e024f90e
 templates/f_forest_hr.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_forest_hr
-  at: 2026-12-15 11:00:00
-  md5: e0d05dc3321573c3998bc04813d8ecb6
+  at: 2026-12-16 15:04:11
+  md5: 9767b9e20cf05a43f589e3533294805e
 templates/f_km.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_km
-  at: 2026-12-15 11:00:00
-  md5: d76b982d2bb04aaab5144c59b4ab52d2
+  at: 2026-12-16 15:10:57
+  md5: 87430e4859f5dc36dcaebc8f98590dab
 templates/f_km_fn.yml:
   from:
     source: package
@@ -99,8 +99,8 @@ templates/f_trend.yml:
     source: package
     version: 0.0.24.9238
     template: f_trend
-  at: 2026-12-13 00:47:36
-  md5: 4b1fa86d344ed3aab6c6a13883598f9f
+  at: 2026-12-16 15:10:57
+  md5: 9b5f9208aa33490ac8e4fc083d57e810
 templates/l_records.yml:
   from:
     source: package
@@ -113,15 +113,15 @@ templates/page_small.yml:
     source: package
     version: 0.0.24.9238
     template: page_small
-  at: 2026-12-08 12:00:00
-  md5: ace1496894fd36fd5485b62c17837950
+  at: 2026-12-16 22:23:05
+  md5: 538040d7636d001504060410d47814f1
 templates/page_standard.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: page_standard
-  at: 2026-12-08 12:00:00
-  md5: 32864783f8ac10efbbd6232ec06a100d
+  at: 2026-12-16 22:23:05
+  md5: c5731702dd47873843e1c85dfb6f919a
 templates/sample_dm_fn.yml:
   from:
     source: package
@@ -162,8 +162,8 @@ templates/style_figure.yml:
     source: package
     version: 0.0.24.9238
     template: style_figure
-  at: 2026-12-08 12:00:00
-  md5: 3870784b9dfbbb44ae878e27cf40961d
+  at: 2026-12-16 15:04:18
+  md5: 4b4563dd19858999fc256f9ac338a73a
 templates/style_table.yml:
   from:
     source: package
@@ -198,7 +198,21 @@ templates/t_hierarchy.yml:
     version: 0.0.24.9238
     template: t_hierarchy
   at: 2026-12-08 12:00:00
-  md5: 23cbd8b0462c1a6ab3da198017e78a0e
+  md5: 573ac01ae1342cceb375aef809857452
+templates/t_listing_summary.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: t_listing_summary
+  at: 2026-12-16 19:16:58
+  md5: d603051628870b313273aa237cd9d0e9
+templates/t_pk_conc.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: t_pk_conc
+  at: 2026-12-16 19:16:58
+  md5: 469d0ccca57a843207bf008bcd224f3b
 templates/t_shift.yml:
   from:
     source: package
@@ -212,4 +226,4 @@ templates/t_summary.yml:
     version: 0.0.24.9238
     template: t_summary
   at: 2026-12-15 11:00:00
-  md5: 9092c66914aa3da87d6328a0d17eb090
+  md5: a6fe1cfd00afda9e36604ebc23fd369e

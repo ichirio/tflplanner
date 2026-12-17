@@ -108,7 +108,7 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   # makes, though its report row says nothing (derived here, not saved)
   # (a report with the content key `figure: {name, args}` too, tflspec#835)
   if ((!is.null(.tpl_of(x, output_id)) || !is.null((x$fig_designs %||% list())[[output_id]]$figure)) &&
-      NROW(ard_rows(x, "analyses", output_id))) {
+      .makes_ard(x, output_id)) {
     return(list(kind = "own", id = output_id))
   }
   list(kind = "none")
