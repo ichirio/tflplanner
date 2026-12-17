@@ -35,7 +35,7 @@
     shiny::req(length(r) == 1L)
     d <- ds_sub()
     shiny::req(r >= 1L, r <= nrow(d), !is.na(d$path[r]))
-    path <- .data_file(rv$study$path, d$path[r])
+    path <- .data_file(rv$study$path, .dataset_delivered(rv$study$path, d$path[r]))
     shiny::req(file.exists(path))
     guarded(read_data_head(path, n = Inf))
   })
