@@ -8,6 +8,8 @@
 # generated program calls the two functions: what they do is in R/, not in
 # the program.  The same demographics in three forms:
 # inst/examples/dm-three-forms/.
+# It takes one `by` variable: the heading of several is not made (t_summary
+# makes it).
 name: sample_dm_fn
 label: "Demographics: a sample of an analysis and a content function (use t_summary)"
 ai: false
