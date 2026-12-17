@@ -52,7 +52,7 @@ test_that("a new study is made with a series of an installed package, the one ch
     d <- tflspec::tfl_series_list()
     session$flushReact()
     expect_identical(rv$path, d$path[d$package %in% "pktwo"])
-    expect_identical(rv$saved, list())
+    expect_length(rv$saved, 0L)
     session$setInputs(series_list_rows_selected = which(d$package %in% "pkone"))
     expect_match(output$series_values$html, "This study has no copy of this series", fixed = TRUE)
   })

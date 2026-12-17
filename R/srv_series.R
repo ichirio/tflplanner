@@ -198,7 +198,11 @@
     i <- input$series_list_rows_selected
     if (!length(i)) {
       dir <- study_dir()
-      i <- c(unlist(lapply(intersect(copies()$series, d$name), function(s) .series_copied_row(dir, s, d))), 1L)
+      # (of a name the copies are of: the copy's own source, else its first row)
+      i <- c(unlist(lapply(intersect(copies()$series, d$name), function(s) {
+        r <- .series_copied_row(dir, s, d)
+        if (length(r)) r else which(d$name == s)[1L]
+      })), 1L)
     }
     i <- i[1L]
     if (!identical(d$path[i], shiny::isolate(rv$path))) {
