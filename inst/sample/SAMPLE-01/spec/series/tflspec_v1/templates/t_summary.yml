@@ -233,7 +233,8 @@ params:
     tier: other
     description: "The whole column header, one row a cell (line, cols, span,
       text), as the tables sheet's col_header.  The default is the arm name
-      line over Characteristic and the (N={n}) line under it.  Given, it
+      line over Characteristic and the (N={n}) line under it (with several by
+      columns, a line for each, the N the first's).  Given, it
       replaces that header whole, and so does a child template's default."
   col_header_values:
     type: map<string,logical|string|r>
@@ -271,6 +272,28 @@ derive:
   continuous_statistics: {unique: [N, "{cell_statistics}", "{statistics}"]}
   # something to summarise: a continuous or a categorical variable
   any_vars: {if: "{continuous}", then: true, else: "{categorical}"}
+  # several by columns: the default header is a line a by column, as
+  # t_by_visit's, the N the first's (SR0918).  The report's own header is
+  # used as it is, and a child template's, but one that writes {n}: a count
+  # is each by column's own, so a column of two has none
+  summary_by_first: {first: "{by}"}
+  summary_by_rest: {rest: "{by}"}
+  summary_inner_label: {each: "{summary_by_rest}", from: 2, to: {line: "{index}", cols: row_label}}
+  summary_inner: {each: "{summary_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
+  summary_lines: {each: "{summary_by_rest}", from: 2, to: "{index}"}
+  summary_last: {last: "{summary_lines}"}
+  summary_header_by:
+    value:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: "{summary_by_first}", text: "{{col1}}\n(N={{n1}})"}
+      - "{summary_inner_label}"
+      - {line: "{summary_last}", cols: row_label, text: Characteristic}
+      - "{summary_inner}"
+  summary_header_given: {given: [col_header]}
+  summary_header_tokens: {tokens: "{col_header}"}
+  summary_header_n: {if: "{summary_header_tokens}", has: 'n', then: "{summary_by_rest}"}
+  summary_header_many: {if: "{summary_header_given}", then: "", else: "{summary_header_n}"}
+  summary_header: {if: "{summary_header_many}", then: "{summary_header_by}", else: "{col_header}"}
   # plan_empty's arguments, or nothing (no card): the sentence alone, no
   # column header, when every count is 0 (spec 3-1-13, 3-9-14, 3-9-14-1)
   summary_empty: {if: "{empty_text}", then: {text: "{empty_text}", when: all_zero, position: replace}}
@@ -328,7 +351,7 @@ content:
   - plan_total: {label: "{total_label}", position: last}
     id: total
     when: "{total}"
-  - plan_col_header: {header: "{col_header}", values: "{col_header_values}"}
+  - plan_col_header: {header: "{summary_header}", values: "{col_header_values}"}
     id: header
   - plan_empty: "{summary_empty}"
     id: empty

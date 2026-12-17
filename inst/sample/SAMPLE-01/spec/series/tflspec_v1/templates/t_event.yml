@@ -14,9 +14,9 @@
 # Fixed by its purpose: subjects counted (the ARD method `subjects`), one
 # row a condition in the order written, each row's analysis_id its id
 # (BIGN for the header's N), the rows flat, a row kept with 0.  Not in
-# this version (canon 11-18 E4): counts of events, the worst severity,
-# risk differences.  Its content, in order: table_plan, plan_levels,
-# plan_labels, plan_cells, plan_total, plan_col_header,
+# this version (canon 11-18 E4): the worst severity, risk differences.  Its content, in order: table_plan, plan_levels,
+# plan_labels, plan_cells, (event_count: plan_stat_groups, plan_levels,
+# plan_labels, plan_cells), plan_total, plan_col_header,
 # plan_paginate_rows (each after table_plan has an `id:`: order, labels,
 # count_cells, total, header, paginate).  Its derive: names (not
 # arguments) are worked out from the arguments when the template is
@@ -102,14 +102,29 @@ params:
         type: "enum[rec_sub|adsl_sub]"
         input: pick
         description: "The data row the condition is on: rec_sub (the records, default) or adsl_sub (the subjects)."
+      indent:
+        label: {en: "Indent", ja: "字下げ"}
+        type: number
+        input: text
+        description: "How many levels the label is indented, a whole number: 0 (default), 1 for a row under the one above it."
     sample:
       - {id: ANY, label: Any TEAE, where: !r TRTEMFL == "Y"}
       - {id: SER, label: Any serious TEAE, where: !r TRTEMFL == "Y" & AESER == "Y"}
     required: true
     step: analysis
     tier: required
-    description: "The rows, one a condition, in order: id, label, where (R) and data (rec_sub, the
-      records, by default; adsl_sub, the subjects)."
+    description: "The rows, one a condition, in order: id, label, where (R), data (rec_sub, the
+      records, by default; adsl_sub, the subjects) and indent (0 by default; 1 for a breakdown of the row above)."
+  event_count:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: analysis
+    tier: usual
+    label: {en: "Number of events", ja: "イベントの件数"}
+    description: "A column of the number of events (records) beside each group's number and percentage of subjects, headed event_count_header. On a row of the subjects (data adsl_sub) it counts the subjects' rows."
+    help: {ja: "群ごとに、人数と割合の列の次に、イベントの件数（レコードの数）の列を表示する。見出しは `event_count_header`。 被験者の行（data が adsl_sub）では、被験者の行の数。"}
   total:
     type: logical
     input: pick
@@ -168,6 +183,15 @@ params:
     tier: usual
     description: The cell template of a count; empty for the series'
       style_table cells card (n (%), 0 for no count).
+  event_count_header:
+    type: string
+    input: text
+    default: Events
+    step: content
+    tier: other
+    label: {en: "Heading of the number of events", ja: "件数の列の見出し"}
+    description: "The heading of the column of the number of events (event_count)."
+    help: {ja: "イベントの件数の列（`event_count`）の見出し。"}
   max_rows:
     type: number
     input: text
@@ -182,13 +206,50 @@ derive:
   # the rows' order and their labels (the labels are the table's, not the
   # ARD's: canon 1.42)
   event_ids: {each: "{events}", to: "{id}"}
-  event_labels: {pairs: "{events}", key: id, value: label}
-  event_header:
+  event_labels: {pairs: "{events}", key: id, value: label, indent: indent}
+  # the number of events (event_count): a statistic added to each row's
+  # count, a column of its own beside each group's n (%)
+  # (plan_stat_groups()'s key)
+  event_post: {if: "{event_count}", then: "ard_event_count(data) | ", else: ""}
+  event_cols: {if: "{event_count}", then: ["{by}", .stat_group], else: "{by}"}
+  event_by_first: {first: "{by}"}
+  event_value_header_given: {given: [value_header]}
+  event_count_value_header: {if: "{event_count}", then: "{event_value_header_given}"}
+  event_header_made:
     value:
       - {line: "1", cols: group}
       - {line: "1", cols: .values, span: each, text: "{value_header}"}
       - {line: "2", cols: group, text: "{heading}"}
       - {line: "2", cols: .values}
+  # (event_count, several by columns: each group's columns under the group's
+  # own heading, a line a by column, as t_by_visit's; SR0918)
+  event_by_rest: {rest: "{by}"}
+  event_inner_label: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: group}}
+  event_inner: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
+  event_lines: {each: "{by}", from: 2, to: "{index}"}
+  event_last: {last: "{event_lines}"}
+  event_header_events:
+    value:
+      - {line: "1", cols: group}
+      - {line: "1", cols: .values, span: "{event_by_first}", text: "{{col1}}\n(N={{n1}})"}
+      - "{event_inner_label}"
+      - "{event_inner}"
+      - {line: "{event_last}", cols: group, text: "{heading}"}
+      - {line: "{event_last}", cols: .values, span: each, text: "{{col}}"}
+  event_header_by:
+    value:
+      - {line: "1", cols: group}
+      - {line: "1", cols: .values, span: "{event_by_first}", text: "{{col1}}\n(N={{n1}})"}
+      - "{event_inner_label}"
+      - "{event_inner}"
+      - {line: "{event_last}", cols: group, text: "{heading}"}
+      - {line: "{event_last}", cols: .values, span: each, text: "n (%)"}
+  event_by_many: {if: "{event_value_header_given}", then: "", else: "{event_by_rest}"}
+  event_header_one: {if: "{event_by_many}", then: "{event_header_by}", else: "{event_header_made}"}
+  event_header: {if: "{event_count}", then: "{event_header_events}", else: "{event_header_one}"}
+check:
+  - fail: {value: "{event_count_value_header}"}
+    message: "value_header is the heading of one column a group; with event_count a group has two (n (%) and event_count_header).  Remove value_header, or replace the card `header`."
 data:
   - id: adsl_sub
     from: "{subject_from}"
@@ -216,16 +277,28 @@ analysis:
     params: [where]
     conditions: "{event_conditions}"
     # (the row's id as the ARD's variable: one row of the table a condition)
-    post: !r dplyr::mutate(variable = .env$analysis_id)
+    post: !r "{event_post}dplyr::mutate(variable = .env$analysis_id)"
     formats: "{formats}"
 content:
-  - table_plan: {cols: "{by}", rows: {group: variable}, label: !r NA}
+  - table_plan: {cols: "{event_cols}", rows: {group: variable}, label: !r NA}
   - plan_levels: {variable: "{event_ids}"}
     id: order
   - plan_labels: {variable: "{event_labels}"}
     id: labels
   - plan_cells: {categorical: "{count_cell}"}
     id: count_cells
+  - plan_stat_groups: {subjects: [n, N, p], events: n_event}
+    id: event_count
+    when: "{event_count}"
+  - plan_levels: {.stat_group: [subjects, events]}
+    id: event_count_order
+    when: "{event_count}"
+  - plan_labels: {.stat_group: {subjects: "n (%)", events: "{event_count_header}"}}
+    id: event_count_labels
+    when: "{event_count}"
+  - plan_cells: {events: "{n_event}"}
+    id: event_count_cells
+    when: "{event_count}"
   - plan_total: {label: "{total_label}", position: last}
     id: total
     when: "{total}"
