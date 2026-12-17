@@ -114,7 +114,7 @@
 
 # where tflspec found a series, in words: tflplanner's home is the option
 # tflplanner sets (a path under the home's standards/series)
-.series_source_label <- function(source, t = identity, path = NULL) {
+.series_source_label <- function(source, t = identity, path = NULL, package = NULL) {
   if (!is.null(path) && length(path) == length(source)) {
     home <- paste0(normalizePath(file.path(tflplanner_home(), "standards", "series"), "/",
                                  mustWork = FALSE), "/")
@@ -123,9 +123,10 @@
   }
   lab <- c(option = t("Set by an option (tflspec.series_dir)"),
            home = t("tflplanner's home (standards/series)"),
-           company = t("A company package (tflspec.series_packages)"),
            package = t("In tflspec (package)"))
   out <- unname(lab[source])
+  inst <- source %in% "installed"
+  out[inst] <- sprintf(t("In the installed package %s"), package[inst])
   ifelse(is.na(out), source, out)
 }
 
@@ -136,7 +137,7 @@
                     source = character(), path = character())
   }
   out <- data.frame(name = d$name, label = d$label, released = as.character(d$released),
-                    source = .series_source_label(d$source, t, d$path), path = d$path,
+                    source = .series_source_label(d$source, t, d$path, d$package), path = d$path,
                     stringsAsFactors = FALSE)
   names(out) <- c(t("Series (name)"), t("Label (label)"), t("Released (released)"),
                   t("Found in (source)"), t("Folder (path)"))

@@ -246,7 +246,7 @@
          else sprintf("copy one into it with tfl_copy_templates(\"%s\", series = ).", d),
          call. = FALSE)
   }
-  list(series = s, from = .series_seed(s), own = FALSE)
+  list(series = .series_pick(s)$name, from = .series_seed(s), own = FALSE)
 }
 
 # One copy of a series, made once an R session (tfl_copy_templates() into a
@@ -257,8 +257,9 @@
   if (!is.null(d) && file.exists(tflspec::.series_spec_file(d))) return(d)
   root <- tempfile("tflplanner-seed")
   dir.create(root, recursive = TRUE)
-  invisible(tfl_copy_templates(root, series = series))
-  d <- file.path(.series_copy_root(root), series)
+  pick <- .series_pick(series)
+  invisible(tfl_copy_templates(root, series = pick$name, dir = pick$dir))
+  d <- file.path(.series_copy_root(root), pick$name)
   assign(series, d, envir = .series_seeds)
   d
 }

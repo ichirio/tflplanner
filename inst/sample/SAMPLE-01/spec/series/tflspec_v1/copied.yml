@@ -58,8 +58,8 @@ series.yml:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-16 18:15:12
-  md5: 86f2c29396cdc830c4a12b5a2d0bf223
+  at: 2026-12-18 05:16:55
+  md5: 2a4fd2c30db8a11eb0658265213ca7aa
 setup_code.yml:
   from:
     source: package

@@ -35,7 +35,8 @@ tfl_recopy_templates(study_dir, templates)
 \code{series}): a template of this study only.}
 
 \item{dir}{A folder (or folders) of series, looked in first for the
-source, as \code{\link[tflspec:tfl_series_dir]{tflspec::tfl_series_dir()}} does.}
+source, as \code{\link[tflspec:tfl_series_dir]{tflspec::tfl_series_dir()}} does.  For a series in an
+installed package: \code{system.file("series", package = "<package>")}.}
 
 \item{series}{Series names (\code{"tflspec_v1"}): each is copied whole, its
 \code{series.yml}, its R files and all its templates.  \code{NULL}: none.}
@@ -74,8 +75,9 @@ folders (the company's series and tflspec's own,
 \verb{<study_dir>/spec/series/<series>/templates/<name>.yml}, and records in
 \verb{<study_dir>/spec/series/<series>/copied.yml} (written by these
 functions only) where each file came from (the source folder, \code{package},
-\code{user}, \code{dir} or \code{option}, and tflspec's version for the package's
-series), when, and its md5.  It never overwrites a file the study has.
+\code{user}, \code{dir}, \code{option} or \code{installed}, tflspec's version for the package's
+series, and the package and its version for an installed package's), when,
+and its md5.  It never overwrites a file the study has.
 }
 \details{
 A series with R functions of its own (\verb{R/} beside its \code{series.yml}, or

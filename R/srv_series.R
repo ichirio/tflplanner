@@ -33,6 +33,23 @@
   as.list(x$values %||% list())
 }
 
+# The values of the source a study's copy of a series is from: an installed
+# package's when its copied.yml says so, else the series folders'
+.series_source_values <- function(dir, series) {
+  from <- .copied_package_dir(.copied_read(.series_copy_root(dir), series))
+  tflspec::tfl_series_read(series, dir = from)$values %||% list()
+}
+# ... which row of the series list (`d`, tfl_series_list()) a study's copy of
+# `series` is from: the row of that name; of several (two packages may hold a
+# series of one name) the copy's own source, none when that is not listed
+.series_copied_row <- function(dir, series, d) {
+  i <- which(d$name == series)
+  if (!length(i) || !.series_copied(dir, series)) return(integer())
+  if (length(i) == 1L) return(i)
+  src <- .copy_source(series, .copied_read(.series_copy_root(dir), series))
+  i[d$path[i] %in% src$path]
+}
+
 # The study's own values of a series as saved: its copy's values that are
 # not the source's `src`, each as YAML text (.series_flow())
 .series_own_text <- function(dir, series, src) {
@@ -63,7 +80,7 @@
       stop("The study has no copy of the series ", s, " (spec/series/", s,
            "/series.yml): its values cannot be saved.", call. = FALSE)
     }
-    src <- tflspec::tfl_series_read(s)$values %||% list()
+    src <- .series_source_values(root, s)
     vals <- tryCatch(.series_values_to_set(edits[[s]], src, .series_own_text(root, s, src)),
                      error = function(e) stop("A value of the series ", s, " is not YAML: ",
                                               conditionMessage(e), call. = FALSE))
@@ -129,7 +146,7 @@
   # values' fields drawn again (not at an edit typed in them)
   rv <- shiny::reactiveValues(list_ver = 0L, copy_ver = 0L, disk_ver = 0L,
                               redraw = 0L, saved = NULL, draft = NULL,
-                              series = NULL, recopy = NULL, problem = NULL)
+                              series = NULL, path = NULL, recopy = NULL, problem = NULL)
   fail <- function(e) {
     notify(conditionMessage(e), "error")
     NULL
@@ -155,7 +172,7 @@
   })
   output$series_list <- DT::renderDT({
     d <- series_list()
-    sel <- match(shiny::isolate(rv$series), d$name)
+    sel <- match(shiny::isolate(rv$path), d$path)
     if (is.na(sel %||% NA)) sel <- if (NROW(d)) 1L else integer()
     DT::datatable(.series_list_table(d, t), rownames = FALSE,
                   selection = list(mode = "single", selected = sel, target = "row"),
@@ -170,23 +187,32 @@
     if (is.null(dir) || !dir.exists(dir)) return(NULL)
     tryCatch(tfl_template_status(dir), error = fail)
   })
-  # the series chosen: the row clicked, else one the study has copied,
-  # else the first
+  # the series chosen (its name and its folder: two packages may have a series
+  # of one name): the row clicked, else one the study has copied, else the first
   shiny::observe({
     d <- series_list()
     if (!NROW(d)) {
-      rv$series <- NULL
+      rv$series <- rv$path <- NULL
       return()
     }
     i <- input$series_list_rows_selected
-    want <- if (length(i)) d$name[i[1L]] else c(intersect(copies()$series, d$name), d$name)[1L]
-    if (!identical(want, shiny::isolate(rv$series))) rv$series <- want
+    if (!length(i)) {
+      dir <- study_dir()
+      i <- c(unlist(lapply(intersect(copies()$series, d$name), function(s) .series_copied_row(dir, s, d))), 1L)
+    }
+    i <- i[1L]
+    if (!identical(d$path[i], shiny::isolate(rv$path))) {
+      rv$series <- d$name[i]
+      rv$path <- d$path[i]
+    }
   })
   chosen <- shiny::reactive({
     s <- rv$series
     rv$list_ver
     if (is.null(s)) return(NULL)
-    tryCatch(tflspec::tfl_series_read(s), error = fail)
+    d <- series_list()
+    inst <- rv$path %in% d$path[.series_is_installed(d)]
+    tryCatch(tflspec::tfl_series_read(s, dir = if (inst) dirname(rv$path)), error = fail)
   })
   # the study's own values for the chosen series, as saved: its copy's
   # values that are not the source's (each value as YAML text)
@@ -197,6 +223,7 @@
     rv$disk_ver
     copies_ver()
     if (is.null(s)) return(NULL)
+    if (!editable()) return(list())
     src <- chosen()$values %||% list()
     tryCatch(.series_own_text(dir, s, src), error = fail) %||% list()
   })
@@ -206,7 +233,7 @@
   shiny::observe({
     s <- rv$series
     sv <- saved_now()
-    d <- planner$get()$series_edits[[s %||% ""]] %||% sv
+    d <- (if (editable()) planner$get()$series_edits[[s %||% ""]]) %||% sv
     shiny::isolate({
       rv$saved <- sv
       # (an edit typed in the fields is not drawn again: the field keeps it)
@@ -239,7 +266,8 @@
   }
   editable <- function() {
     dir <- study_dir()
-    !is.null(dir) && !is.null(rv$series) && .series_copied(dir, rv$series)
+    d <- series_list()
+    !is.null(dir) && !is.null(rv$series) && rv$path %in% d$path[.series_copied_row(dir, rv$series, d)]
   }
   # what is typed goes into the draft as it is typed (a text that is not
   # YAML is said under the card, and not taken in).  A field's value is
@@ -315,7 +343,7 @@
     dir <- study_dir()
     rv$copy_ver
     rv$redraw
-    copied <- .series_copied(dir, x$name)
+    copied <- editable()
     shiny::tagList(
       shiny::h6(class = "mt-3 mb-1",
                 with_tip(sprintf(t("Defaults shared by the %s series' templates (values:)"), x$name),

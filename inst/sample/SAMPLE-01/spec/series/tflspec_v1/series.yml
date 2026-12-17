@@ -9,7 +9,9 @@ name: tflspec_v1
 package: tflspecv1
 label: tflspec templates
 released: 2026-11-17
-needs: tflspec (>= 0.x)
+# needs: the lowest versions that can read this series (changed only when it
+# starts to use something newer)
+needs: [tflspec (>= 0.0.24.9238)]
 fixes: []
 values:
   population_safety: SAF

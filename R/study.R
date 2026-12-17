@@ -248,7 +248,8 @@ study_layout <- function() {
 #'
 #' @param study_id The study's id, which is also its folder name.
 #' @param series The template series the study starts from, one of
-#'   [tflspec::tfl_series_list()]'s names (such as `"tflspec_v1"`): the
+#'   [tflspec::tfl_series_list()]'s names (such as `"tflspec_v1"`; one in an
+#'   installed package with the package, `"<package>::<series>"`): the
 #'   whole series is copied into the study, which reads its reports'
 #'   templates and styles from that copy only.  There is no default: a
 #'   study's series is chosen when it is made.  With `planner` from a study
@@ -320,7 +321,8 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   # tflspec reads under the study's own): none written into defaults.yml
   # (10-1-7, tflspec 5-3-12).  One made from a planner has that one's
   if (is.null(planner)) {
-    sdir <- .copy_find(series)$path
+    pick <- .series_pick(series)
+    sdir <- .copy_find(pick$name, pick$dir)$path
     p <- .std_tokens_into_spec(p, c(.meta_fields(meta)[.study_fields()],
                                     created = meta$created), std = std,
                                series = .series_options_tokens(sdir))
@@ -376,8 +378,9 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   series
 }
 
-# The series a new study starts from, as a select: tflspec's series, the
-# first chosen (a study is made with one: there is no "none")
+# The series a new study starts from, as a select: the series folders', then
+# the installed packages' (with the package), the first chosen (a study is
+# made with one: there is no "none")
 .series_select_input <- function(id, t = identity, width = NULL) {
   nm <- .series_names()
   shiny::selectInput(id, with_tip(t("Template series"), t("The template series the study starts from: it is copied into the study (spec/series/), and its reports' templates and styles are that copy.")),
@@ -385,13 +388,16 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
                      width = width)
 }
 
-# The names of tflspec's template series (tflspec::tfl_series_list()), the
-# first found of a name kept; none for a tflspec with no series
+# The series a study can be made with (tflspec::tfl_series_list()), as
+# .series_pick() reads them: a name, the first found of it kept, or
+# "<package>::<name>" for an installed package's; none for a tflspec with no
+# series
 .series_names <- function() {
   f <- .tpl_series_lister()
   s <- if (is.function(f)) tryCatch(f(), error = function(e) NULL)
   if (!is.data.frame(s) || !nrow(s) || !"name" %in% names(s)) return(character())
-  unique(as.character(s$name))
+  inst <- .series_is_installed(s)
+  unique(ifelse(inst, paste0(s$package, "::", s$name), as.character(s$name)))
 }
 
 # The study folder of a planner's study and the series it holds its own
@@ -427,7 +433,8 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
     .copy_r_fill(path)
     return(invisible(NULL))
   }
-  invisible(tfl_copy_templates(path, series = series))
+  pick <- .series_pick(series)
+  invisible(tfl_copy_templates(path, series = pick$name, dir = pick$dir))
 }
 
 # The form of the SPEC the installed tflspec reads and writes (study.yml's
