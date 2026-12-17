@@ -55,7 +55,11 @@ test_that("tfl_ai_study_init(): the tokens of the study's copy of its series, ne
 
 test_that("create_study(series = ): the series' tokens over the built-in default ones", {
   local_home()
-  co_series(.home_series_dir())
+  # (the series in a folder of its own, said by the option: not the
+  # machine's home or series, whatever they hold)
+  dir <- file.path(withr::local_tempdir(), "series")
+  co_series(dir)
+  withr::local_options(tflspec.series_dir = dir)
   s <- suppressMessages(create_study("CO-1", series = "co_test"))
   tk <- co_tokens(s$path)
   expect_identical(tk$COMPANY, "Co Test Inc.")
