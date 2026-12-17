@@ -32,6 +32,15 @@ name: f_km
 label: KM curves
 extends: [page_standard, style_figure]
 params:
+  from:
+    type: string
+    input: pick
+    choices: study_data
+    default: ADTTE
+    unset: stop
+    step: data
+    tier: usual
+    description: The dataset of the times to event (the data row adtte_sub's from). Default ADTTE.
   param:
     type: string
     input: pick
@@ -85,7 +94,7 @@ params:
   time:
     type: column
     input: pick
-    choices: vars(ADTTE)
+    choices: vars(adtte_sub)
     default: !series time
     step: analysis
     tier: other
@@ -93,7 +102,7 @@ params:
   censor:
     type: column
     input: pick
-    choices: vars(ADTTE)
+    choices: vars(adtte_sub)
     default: !series censor
     step: analysis
     tier: other
@@ -409,7 +418,7 @@ data:
     population: "{population}"
     where: "{subject_where}"
   - id: adtte_sub
-    from: ADTTE
+    from: "{from}"
     subjects_in: adsl_sub
     add: ["{by}"]
     where: !r "{rec_where}"

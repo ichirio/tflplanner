@@ -172,7 +172,8 @@ ai:
 ```
 
 The same table with a template (the required arguments -- `population`, `param`
-where the template has no default for them -- always, the others only when they
+where the template has no default for them -- and the source dataset `from`, also
+at its default, always; the others only when they
 differ from the template's default; nothing the template does on its own):
 
 ```yaml
@@ -226,6 +227,7 @@ kind: figure
 label: "Kaplan-Meier Plot of Overall Survival"
 template:
   name: tflspec_v1/f_km_fn
+  from: ADTTE
   population: ITT
   param: OS
   by: TRT01P

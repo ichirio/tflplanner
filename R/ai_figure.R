@@ -32,7 +32,8 @@
     list(name = paste0(ctx$series %||% tflspec::.style_series_default, c("/page_standard", "/style_figure")))
   o <- tflspec::tfl_output(id, kind = "figure", label = if (length(ttl)) ttl[1L] else NA_character_,
                   data = data, content = content, template = tpl,
-                  page = if (length(ttl)) list(titles = as.list(ttl)) else list())
+                  page = if (length(ttl)) list(titles = as.list(ttl)) else list(),
+                  study = ctx$study_dir)
   for (k in c("ggplot2_version", "plot", "plots", "compose")) {
     if (length(y[[k]])) o[[k]] <- y[[k]]
   }

@@ -1467,7 +1467,8 @@
   # (a template whose analysis set is the report's population (a hidden data
   # stage) holds it on the report's data, not in its arguments)
   if (.tpl_pop_of_report(prm)) args$population <- NULL
-  o$template <- .tpl_write_args(o$template, args)
+  # (the source dataset always in the file, at its default too: tflspec SR1286)
+  o$template <- tflspec::.tpl_source_in(.tpl_write_args(o$template, args), p$spec$study)
   o
 }
 

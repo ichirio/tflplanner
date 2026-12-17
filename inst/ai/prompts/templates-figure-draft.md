@@ -6,6 +6,7 @@ kind: figure
 label: "Kaplan-Meier Plot of Progression-Free Survival"
 template:
   name: tflspec_v1/f_km_fn
+  from: ADTTE
   population: FAS
   param: PFS
   by: TRT01A

@@ -13,6 +13,15 @@ label: "Demographics: a sample of an analysis and a content function (use t_summ
 ai: false
 extends: [page_standard, style_table]
 params:
+  from:
+    type: string
+    input: pick
+    choices: study_data
+    default: ADSL
+    unset: stop
+    step: data
+    tier: usual
+    description: The dataset of the subjects (the data row adsl_sub's from), one row a subject. Default ADSL.
   population:
     type: string
     input: pick
@@ -227,7 +236,7 @@ derive:
   denominator_row: {if: "{denominator}", then: "{denominator}", else: "{col_header_n_data}"}
 data:
   - id: adsl_sub
-    from: ADSL
+    from: "{from}"
     population: "{population}"
     where: "{where}"
 analysis:

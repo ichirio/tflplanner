@@ -11,6 +11,9 @@ label: "Demographics: a sample of an analysis function (use t_summary)"
 ai: false
 extends: t_summary
 params:
+  # (the source dataset, written even at the parent's default: SR1286)
+  from:
+    default: ADSL
   population:
     default: !series population_safety
     required: false

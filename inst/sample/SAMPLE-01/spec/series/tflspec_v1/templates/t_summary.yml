@@ -11,6 +11,15 @@ name: t_summary
 label: Summary
 extends: [page_standard, style_table]
 params:
+  from:
+    type: string
+    input: pick
+    choices: study_data
+    default: ADSL
+    unset: stop
+    step: data
+    tier: usual
+    description: The dataset of the subjects (the data row adsl_sub's from), one row a subject. Default ADSL.
   population:
     type: string
     input: pick
@@ -268,7 +277,7 @@ check:
     args: [continuous, categorical]
 data:
   - id: adsl_sub
-    from: ADSL
+    from: "{from}"
     population: "{population}"
     where: "{where}"
 analysis:

@@ -46,10 +46,12 @@ tff_field <- function(html, fid) {
 
 test_that("a template's data rows: their ids and datasets, a {param} filled, the report's own after", {
   skip_if_not(tff_has_series(), "this tflspec has no series templates")
-  r <- .tpl_data_rows("tflspec_v1/t_summary")
+  # (with the template's params, as the app calls it: a dataset left at its default)
+  r <- .tpl_data_rows("tflspec_v1/t_summary", params = .tpl_params("tflspec_v1/t_summary"))
   expect_identical(r$id, "adsl_sub")
   expect_identical(r$from, "ADSL")
-  r <- .tpl_data_rows("tflspec_v1/t_hierarchy", args = list(from = "ADAE"))
+  r <- .tpl_data_rows("tflspec_v1/t_hierarchy", args = list(from = "ADAE"),
+                      params = .tpl_params("tflspec_v1/t_hierarchy"))
   expect_identical(r$id, c("adsl_sub", "rec_sub"))
   expect_identical(r$from, c("ADSL", "ADAE"))
   # (from: "{from}" -- the report's argument, else the param's default, else NA)
