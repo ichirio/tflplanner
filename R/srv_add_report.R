@@ -1276,11 +1276,12 @@
           type = "button", class = "btn btn-sm btn-outline-primary",
           onclick = "Shiny.setInputValue('tpl_to_code', Math.random(), {priority: 'event'})",
           paste0(t("Convert to code"), " (tfl_template_to_spec)")),
-        # (for later: greyed)
         shiny::div(
           class = "dropdown",
           shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary dropdown-toggle",
-                             `data-bs-toggle` = "dropdown", `aria-expanded` = "false", "\u22ef"),
+                             `data-bs-toggle` = "dropdown", `aria-expanded` = "false",
+                             # (over the card, not cut off at its edge)
+                             `data-bs-popper-config` = '{"strategy":"fixed"}', "\u22ef"),
           shiny::tags$ul(
             class = "dropdown-menu dropdown-menu-end",
             # (the report SPEC's form, 3-3-9: the output stays the same)
@@ -1289,6 +1290,7 @@
               onclick = sprintf("Shiny.setInputValue('tpl_params', '%s', {priority: 'event'})", f),
               if (identical(f, "full")) t("Write every argument in the report SPEC (params: full)") else
                 t("Write only the arguments that differ from the defaults (params: minimal)")))),
+            # (for later: greyed)
             shiny::tags$li(shiny::tags$a(class = "dropdown-item disabled", href = "#",
                                          t("Save as a template ..."))))),
         if (nzchar(.tpl_desc_of(tp$name))) shiny::div(class = "small text-muted w-100",
