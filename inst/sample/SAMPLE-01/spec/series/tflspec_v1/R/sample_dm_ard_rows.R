@@ -14,8 +14,8 @@
 #' @param defs The definition table, one row an analysis variable: a data
 #'   frame or a list of rows, with
 #'   `analysis_id` (empty: the variable's name), `variable`, `type`
-#'   (`continuous` or `categorical`), `statistics` (the statistics, `|`
-#'   between them; empty: the type's default), `format`, `label` and
+#'   (`continuous` or `categorical`), `statistics` (the statistics in
+#'   order; empty: the type's default), `format`, `label` and
 #'   `order` (the table's order; empty: as written).  `format` and `label`
 #'   are the table's, not read here.
 #' @param denominator The rows a categorical percentage divides by.
@@ -44,23 +44,24 @@
 sample_dm_ard_rows <- function(data, by, defs, denominator = data, overall = FALSE,
                                missing = TRUE, missing_text = "Missing") {
   by <- all.vars(substitute(by))
-  # (the table as a report gives it: a list of rows, each a map)
-  if (!is.data.frame(defs)) {
-    cols <- c("analysis_id", "variable", "type", "statistics", "format", "label", "order")
-    defs <- as.data.frame(lapply(stats::setNames(cols, cols), function(k) {
-      vapply(defs, function(r) if (is.null(r[[k]])) NA_character_ else paste(unlist(r[[k]]), collapse = "|"), "")
-    }), stringsAsFactors = FALSE)
+  # (the table as a report gives it, a list of rows; a data frame: its rows)
+  if (is.data.frame(defs)) {
+    defs <- lapply(seq_len(nrow(defs)), function(i) lapply(defs, function(col) col[[i]]))
   }
-  given <- function(x) if (is.null(x) || is.na(x) || !nzchar(x)) NULL else x
-  ord <- suppressWarnings(as.numeric(defs$order))
-  if (any(!is.na(ord))) defs <- defs[order(ord, seq_len(nrow(defs)), na.last = TRUE), , drop = FALSE]
+  # a cell's value(s), NULL for an empty one
+  given <- function(x) {
+    x <- unlist(x)
+    x <- x[!is.na(x) & nzchar(x)]
+    if (length(x)) x
+  }
+  ord <- vapply(defs, function(r) as.numeric(c(given(r$order), NA)[1L]), 0)
+  if (any(!is.na(ord))) defs <- defs[order(ord, seq_along(defs), na.last = TRUE)]
   blank <- function(d) dplyr::mutate(d, dplyr::across(dplyr::where(is.character), ~ dplyr::na_if(.x, "")))
   # one definition row's ARD, by the groups `g`
   one <- function(i, g) {
-    v <- defs$variable[i]
-    stats <- given(defs$statistics[i])
-    stats <- if (is.null(stats)) NULL else strsplit(stats, "|", fixed = TRUE)[[1L]]
-    if (identical(defs$type[i], "continuous")) {
+    v <- defs[[i]]$variable
+    stats <- given(defs[[i]]$statistics)
+    if (identical(defs[[i]]$type, "continuous")) {
       return(cards::ard_summary(data, by = dplyr::all_of(g), variables = dplyr::all_of(v),
                                 statistic = ~ cards::continuous_summary_fns(
                                   if (is.null(stats)) c("N", "mean", "sd", "median", "min", "max") else stats)))
@@ -84,11 +85,11 @@ sample_dm_ard_rows <- function(data, by, defs, denominator = data, overall = FAL
   groups <- c(list(by), if (isTRUE(overall)) list(character()))
   out <- list()
   for (g in groups) {
-    for (i in seq_len(nrow(defs))) {
+    for (i in seq_along(defs)) {
       a <- one(i, g)
       # each row's ARD tagged with its analysis_id (tag_ard() keeps it)
-      id <- given(defs$analysis_id[i])
-      a$analysis_id <- if (is.null(id)) defs$variable[i] else id
+      id <- given(defs[[i]]$analysis_id)
+      a$analysis_id <- if (is.null(id)) defs[[i]]$variable else id
       out[[length(out) + 1L]] <- a
     }
   }

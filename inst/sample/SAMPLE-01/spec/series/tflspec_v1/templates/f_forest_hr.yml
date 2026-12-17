@@ -84,7 +84,22 @@ params:
   conditions:
     type: rows<subgroup,subgroup_lvl,where>
     input: table
-    columns: params
+    columns:
+      subgroup:
+        label: {en: "Subgroup", ja: "サブグループ"}
+        type: string
+        input: text
+        description: "The subgroup's name, printed over its levels (Age group)."
+      subgroup_lvl:
+        label: {en: "Level", ja: "水準"}
+        type: string
+        input: text
+        description: "The level's text, printed on its row (< 65)."
+      where:
+        label: {en: "Condition", ja: "条件"}
+        type: r
+        input: condition
+        description: "The level's subjects, as R (AGEGR1 == \"<65\"); its variables are also in subgroup_vars."
     default: []
     step: analysis
     tier: usual
