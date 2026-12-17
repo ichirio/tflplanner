@@ -57,6 +57,16 @@ params:
     step: data
     tier: usual
     description: The dataset of the records (the data row rec_sub's from). Default ADAE.
+  subject_from:
+    label: {en: "Dataset of the subjects", ja: "被験者のデータセット"}
+    type: string
+    input: pick
+    choices: study_data
+    default: ADSL
+    unset: stop
+    step: data
+    tier: usual
+    description: The dataset of the subjects (the data row adsl_sub's from), one row a subject. Default ADSL.
   by:
     type: list<column>
     input: pick
@@ -409,7 +419,7 @@ check:
     message: "risk_diff and worst_var are two layouts of the columns; give one of them."
 data:
   - id: adsl_sub
-    from: ADSL
+    from: "{subject_from}"
     population: "{population}"
     where: "{subject_where}"
   - id: rec_sub

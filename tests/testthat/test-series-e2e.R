@@ -97,8 +97,10 @@ series_e2e <- function(t, kind, args, ids, in_code = character(), home, gap = NU
   tw <- .tpl_write_args(list(name = name), args)
   expect_identical(names(tw), c("name", names(args)))
   o <- tflspec::tfl_output(id, kind, template = tw)
-  # (the source dataset is always written, tflspec SR1286)
-  written <- union(intersect("from", names(.tpl_params(name))), names(args))
+  # (the source datasets are always written, first or beside the `from` given,
+  # tflspec SR1286)
+  src <- setdiff(intersect(c("from", "subject_from"), names(.tpl_params(name))), names(args))
+  written <- append(names(args), src, after = match("from", names(args), nomatch = 0L))
   expect_identical(names(o$template$args), written)
   p <- withCallingHandlers(.spec_add_output(p, o), warning = function(w) {
     later <<- c(later, paste0("adding the report: ", conditionMessage(w)))

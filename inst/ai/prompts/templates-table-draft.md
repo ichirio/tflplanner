@@ -25,6 +25,7 @@ template:
   name: tflspec_v1/t_hierarchy
   population: SAF
   from: ADAE
+  subject_from: ADSL
   by: TRT01A
   hierarchy: [AEBODSYS, AEDECOD]
   any_row: true

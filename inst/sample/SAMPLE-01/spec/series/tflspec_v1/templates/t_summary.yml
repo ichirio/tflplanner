@@ -12,6 +12,7 @@ label: Summary
 extends: [page_standard, style_table]
 params:
   from:
+    label: {en: "Dataset of the subjects", ja: "被験者のデータセット"}
     type: string
     input: pick
     choices: study_data
