@@ -31,7 +31,7 @@ template:
     Mean (SD): '{mean} ({sd})'
     Median: '{median}'
     Min, Max: '{min}, {max}'
-  max_rows: 30
+  max_rows: 24
 tokens:
   OUTPUT_TITLE: Demographic Characteristics
   OUTPUT_POPULATION: Safety Analysis Set

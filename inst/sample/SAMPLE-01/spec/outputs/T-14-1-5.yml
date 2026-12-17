@@ -154,7 +154,7 @@ content:
       ASIANSUB:
         RACE: Asian
   - plan_paginate_rows:
-      max_rows: 45
+      max_rows: 24
 tokens:
   OUTPUT_TITLE: Demographic Characteristics, with the Asian Sub-categories of Race
   OUTPUT_POPULATION: All Screened Subjects
