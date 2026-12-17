@@ -16,7 +16,8 @@ template, a function of the series' `R/`) only when none does. Generated code
 stays readable to an R programmer when it is cards.
 When one fits a report, answer that report as the template:
 `template: {name: <template>, <argument>: <value>}`, the required arguments
-(`population`, `param` where a template has no default for them) always and the other
+(`population`, `param` where a template has no default for them) and the source datasets
+(`from`, and `subject_from` where the template has it, also when they are the default) always and the other
 arguments only when they differ from the default, and in `content` only the report's own items for what the
 template does not do. When the TOC or the request names a template, use it
 (a SAS template name: the template of that name, else the nearest, said under

@@ -1045,6 +1045,14 @@
         shiny::selectInput("language", t("Language"), app_languages(),
                            selected = lang),
         .btn("save_language", t("Change"), class = "btn-sm mb-3")),
+      shiny::selectInput(
+        "report_params",
+        with_tip(t("Template arguments written in a new report SPEC (params)"),
+                 t("Reports that exist are not changed; convert one from its template card. Reports the AI makes are always minimal.")),
+        stats::setNames(.report_params_forms,
+                        c(t("Every argument with its value (full)"),
+                          t("Required arguments and those that differ from the defaults (minimal)"))),
+        selected = .report_params(), width = "100%"),
       shiny::checkboxInput(
         "check_updates",
         with_tip(t("Look for a newer version when tflplanner starts"),
@@ -1138,6 +1146,11 @@
     if (!identical(isTRUE(input$check_updates), now)) {
       guarded(suppressMessages(setup_tflplanner(
         check_updates = isTRUE(input$check_updates))))
+    }
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$report_params, {
+    if (!identical(input$report_params, .report_params())) {
+      guarded(suppressMessages(setup_tflplanner(report_params = input$report_params)))
     }
   }, ignoreInit = TRUE)
   shiny::observeEvent(input$save_language, {

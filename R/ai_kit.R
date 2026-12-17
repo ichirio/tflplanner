@@ -350,7 +350,7 @@
   # options.yml's, as tfl_ai_study_init() writes them)
   opt <- tflspec::.study_path("options", dir)
   writeLines(c(if (file.exists(opt)) readLines(opt, warn = FALSE, encoding = "UTF-8"),
-               .ai_standard_token_lines()), opt, useBytes = TRUE)
+               .ai_standard_token_lines(dir)), opt, useBytes = TRUE)
   a <- .ai_example_assumptions()
   where <- c(populations = "spec/data.yml populations", datasets = "spec/data.yml datasets",
              variables = "content", codelists = "codelists", tables = "content",

@@ -46,9 +46,20 @@ params:
     type: string
     input: pick
     choices: study_data
+    sample: ADAE
     step: data
     tier: usual
     description: The dataset of the records (the data row rec_sub's from); needed when a row reads rec_sub.
+  subject_from:
+    label: {en: "Dataset of the subjects", ja: "被験者のデータセット"}
+    type: string
+    input: pick
+    choices: study_data
+    default: ADSL
+    unset: stop
+    step: data
+    tier: usual
+    description: The dataset of the subjects (the data row adsl_sub's from), one row a subject. Default ADSL.
   where:
     type: r
     input: condition
@@ -91,6 +102,9 @@ params:
         type: "enum[rec_sub|adsl_sub]"
         input: pick
         description: "The data row the condition is on: rec_sub (the records, default) or adsl_sub (the subjects)."
+    sample:
+      - {id: ANY, label: Any TEAE, where: !r TRTEMFL == "Y"}
+      - {id: SER, label: Any serious TEAE, where: !r TRTEMFL == "Y" & AESER == "Y"}
     required: true
     step: analysis
     tier: required
@@ -177,7 +191,7 @@ derive:
       - {line: "2", cols: .values}
 data:
   - id: adsl_sub
-    from: ADSL
+    from: "{subject_from}"
     population: "{population}"
     where: "{subject_where}"
   - id: rec_sub
