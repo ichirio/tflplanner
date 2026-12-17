@@ -219,14 +219,17 @@ test_that("Sort by ID says how many reports move before it moves them", {
 
 # ---- the data folder ---------------------------------------------------------------------
 
-# a catalog with one dataset row, drawn as the Data tab draws it
+# a catalog with one dataset row and its file, drawn as the Data tab draws it
 catalog_study <- function(id = "FT") {
   p <- add_output(new_planner(), "T-1", at = "end")
   p <- set_ard_rows(p, "datasets", "",
                     data.frame(dataset = "ADSL", level = "ADaM",
                                path = "data/adam/adsl.rds", derive = NA_character_,
                                stringsAsFactors = FALSE))
-  new_study(id, planner = p)
+  s <- new_study(id, planner = p)
+  dir.create(file.path(s$path, "data", "adam"), recursive = TRUE, showWarnings = FALSE)
+  saveRDS(data.frame(USUBJID = "S-1"), file.path(s$path, "data", "adam", "adsl.rds"))
+  s
 }
 
 # what the datasets grid sends back for a change of one cell, or for a row
@@ -264,8 +267,7 @@ test_that("the datasets grid shows the catalog row with its file's size, and the
     hdr <- unlist(w$colHeaders)
     expect_true("size_kb" %in% hdr)
     expect_identical(w$data[[1L]][[match("dataset", hdr)]], "ADSL")
-    # the file is not there
-    expect_identical(w$data[[1L]][[match("size_kb", hdr)]], "no file")
+    expect_match(w$data[[1L]][[match("size_kb", hdr)]], "^[0-9]+[.][0-9]$")
     # the folder is said under the grid
     expect_match(output$data_folder_where$html, "data/adam/", fixed = TRUE)
   })

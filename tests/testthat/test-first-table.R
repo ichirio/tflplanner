@@ -41,10 +41,10 @@ test_that("a catalog row is shown under its file's folder, a row with no file un
                      path = c("data/adam/a.rds", "data/sdtm/b.rds", "data/adam/c.rds"),
                      derive = NA_character_, stringsAsFactors = FALSE)
   # the ADaM rows edited (one gone, one added): the SDTM row stays where it was
-  now <- data.frame(dataset = c("A", "N"), level = "ADaM", path = c("data/adam/a.rds", NA),
+  now <- data.frame(dataset = c("A", "N", "M"), level = "ADaM", path = c("data/adam/a.rds", NA, NA),
                     derive = NA_character_, stringsAsFactors = FALSE)
   out <- .datasets_put_back(full, now, "adam")
-  expect_identical(out$dataset, c("A", "N", "B"))
+  expect_identical(out$dataset, c("A", "B", "N", "M"))
 })
 
 test_that("first_table() writes every sheet a summary table needs", {
