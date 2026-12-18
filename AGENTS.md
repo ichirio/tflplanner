@@ -13,6 +13,7 @@ rules for working on the code.
 | How to contribute: issues, fork and pull request, the checks before a PR | `CONTRIBUTING.md` |
 | What the app is made of (studies, specs, screens) | `vignettes/articles/concepts.Rmd` |
 | The AI tab's flow | `vignettes/articles/ai-flow.Rmd` |
+| Writing a template or a series (content with plan cards; a function only where cards cannot do it) | tflspec's `vignettes/articles/series-authoring.Rmd` |
 
 Where this file and `CONTRIBUTING.md` disagree, tell a maintainer.
 
@@ -93,6 +94,20 @@ The maintainers split the package into three areas, each with one owner
 
 ## Screens
 
+The app's top tabs, in order: **Study** (the study, its series and its
+values), **Data** (datasets, ADaM pre-processing, populations, ARDs taken
+in), **AI drafts**, **Report list**, **Make a report** (the steps data,
+ARD, content, page, with the preview), **Review** and **Runs** (the
+official runs).  `R/app_ui.R` has them; `vignettes/articles/concepts.Rmd`
+says what the steps make.
+
+- Fit the screen in 1,100 px wide (a 14-inch laptop, maximised); take
+  screenshots 1,600 px wide.
+- While the user must not act, the page is veiled with one spinner in its
+  middle (the busy veil, `R/app_ui.R`; the start veil `rp-starting`,
+  `.updating_js` in `R/app_helpers.R`).  While something loads, an action
+  that does not need it may stay usable, but what an action needs must have
+  finished loading.  Keep both when you change a screen.
 - Labels are "meaning (function / argument name)", e.g. "Parameter (param:
   PARAMCD)".
 - The standard screens are for expert users: cut guidance an expert would not
