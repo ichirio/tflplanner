@@ -3,7 +3,7 @@
 # likely templates are the series' own.  The series is made here from a
 # copy of tflspec_v1, renamed (no tflspec_v1 name left in it), its tokens
 # its own.
-# spec: tflplanner 1-2-2, 6-3-1, 6-3-3 (tfl_dev d163fae); tflspec SR0341
+# spec: tflplanner 1-2-2, 6-3-1, 6-3-3, 6-3-3-2, 6-3-3-4 (tfl_dev d163fae); tflspec SR0341
 
 skip_on_cran()
 
@@ -167,4 +167,32 @@ test_that("a copyable example holds no placeholder: a block is written from a re
   writeLines(sub("```$", "", sub("^```yaml\n", "", dm)), file.path(d, "spec", "outputs", "T-14-1-1.yml"))
   res <- tflspec::tfl_check_spec(d, output_id = "T-14-1-1")
   expect_identical(res$message[res$level == "error"], character())
+})
+
+test_that("a company series' demographics template: the kit says to take the series' template and why (6-3-3-4, 6-3-3-2)", {
+  skip_if_not_installed("haven")
+  skip_if_not_installed("readxl")
+  root <- withr::local_tempdir()
+  withr::local_options(tflspec.series_dir = dirname(co_series(file.path(root, "series"))))
+  d <- file.path(root, "S")
+  co_adam(d, c("adsl", "adae", "adrs", "adlb", "adtte"))
+  suppressMessages(tfl_copy_templates(d, series = "co_test"))
+  suppressMessages(tfl_ai_study_init(d, adam = "adam", study_id = "CO-S"))
+  ex <- system.file("ai", "example", package = "tflplanner")
+  shell <- tfl_ai_read_shell(file.path(ex, "onco_toc_shell.xlsx"))
+  suppressMessages(tfl_ai_write_requests(unit = "toc", d, shell, tfl_ai_adam_summary(file.path(d, "adam"))))
+  .ai_instructions_spec(d)
+  tpl <- .ai_templates_file_text(d)
+  req <- .ai_templates_text("table", study_dir = d)
+  ins <- paste(readLines(file.path(d, "ai", "instructions-table.md"), encoding = "UTF-8"), collapse = "\n")
+  expect_match(tpl, "co_test/t_dm_baseline", fixed = TRUE)
+  rule <- "use the series'; use the registered one only when the series' one cannot show a part of the shell"
+  for (x in list(tpl, req)) {
+    expect_match(gsub("\\s+", " ", x), rule, fixed = TRUE)
+    expect_match(x, "`{where: template, item: <template>, why: <one sentence>}`", fixed = TRUE)
+    expect_match(gsub("\\s+", " ", x), "Every template shows a value the data does not have as a 0 row", fixed = TRUE)
+    expect_match(gsub("\\s+", " ", x), "A default (`= ...`) is what a report gets when it does not write the argument",
+                 fixed = TRUE)
+  }
+  expect_match(gsub("\\s+", " ", ins), rule, fixed = TRUE)
 })

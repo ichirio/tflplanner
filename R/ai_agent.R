@@ -12,7 +12,8 @@
 #  text; R/ai_route_spec.R fills its settings).
 #
 #    .ai_agent_files()   the instructions, run.R, questions / decisions
-#    tfl_ai_refresh_agents()  the instructions again, after study.yml's ai: changes
+#    tfl_ai_refresh_agents()  the instructions again, from the installed version
+#                        (R/ai_kit_version.R: the backup, the versions)
 #    tfl_ai_run()        collect, build, status, questions
 # ============================================================================
 
@@ -35,7 +36,7 @@
 # paths written.
 .ai_agent_files <- function(dir, overwrite = FALSE, templates = FALSE, adam = NULL,
                             book = NULL, reads = character(), docs = character(),
-                            docs_from = character(), max_reads = 3L) {
+                            docs_from = character(), max_reads = 3L, root = overwrite) {
   src <- system.file("ai", "agent", package = "tflplanner")
   rd <- function(f) paste(readLines(file.path(src, f), warn = FALSE, encoding = "UTF-8"),
                           collapse = "\n")
@@ -129,8 +130,10 @@
   # the common instructions in ai/; the study folder's own AGENTS.md (what
   # an agent reads on its own) and the Copilot copy point to them
   put(file.path("ai", "AGENTS.md"), agents, again = TRUE)
-  put("AGENTS.md", rd("AGENTS-root.md"), again = TRUE)
-  put(file.path(".github", "copilot-instructions.md"), rd("AGENTS-root.md"), again = TRUE)
+  # (the files outside ai/ are the study folder's: made again only when
+  # `root` says so, as before 6-2-7; their own rule is 6-2-7-2-1, to come)
+  put("AGENTS.md", rd("AGENTS-root.md"), again = isTRUE(root))
+  put(file.path(".github", "copilot-instructions.md"), rd("AGENTS-root.md"), again = isTRUE(root))
   # (the workspace on ai/ alone: Copilot's copy there too, its paths from ai/)
   put(file.path("ai", ".github", "copilot-instructions.md"), rd("AGENTS-root.md"), again = TRUE)
   # (Claude Code: CLAUDE.md that imports AGENTS.md, and the project settings)
@@ -138,7 +141,7 @@
   put("run.R", .ai_fill(rd("run.R"), list(who_runs = if (build) {
     paste0("the person runs it; the agent runs it only for a request it built: ",
            "`Rscript ../run.R <request>` from `ai/`")
-  } else "the person runs it; the agent does not")), again = TRUE)
+  } else "the person runs it; the agent does not")), again = isTRUE(root))
   put(file.path("ai", "decisions.md"), rd("decisions.md"))
   # the STAT know-how (6-8-1): the kit's inst/ai/knowledge/ in ai/knowledge/,
   # its index and the entries AGENTS.md says to read by the report's kind
@@ -277,6 +280,10 @@
 #' still says it.  A report not built yet (only other requests run) says
 #' so in `ai/status.md`.
 #'
+#' When the study's instruction files were made by another tflplanner or
+#' tflspec than the installed one, a message says so and names
+#' [tfl_ai_refresh_agents()]; the run goes on and changes none of them.
+#'
 #' @param study_dir The study folder.
 #' @param rtf `FALSE` to build the ARDs only (no rtfreporter).
 #' @param requests The requests whose reports are built (`"ae-1"`); `NULL`
@@ -292,6 +299,9 @@
 #' @export
 tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = FALSE) {
   fn <- "tfl_ai_run()"
+  # 6-2-7-4: instruction files of another version said, the run going on
+  kit <- .ai_kit_note(study_dir)
+  if (length(kit)) message(kit)
   # (the study's own path: the run builds from inside it)
   here <- normalizePath(study_dir, winslash = "/", mustWork = FALSE)
   # the agent's study facts again when spec/ changed since they were written
@@ -980,6 +990,8 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   f <- file.path(dir, "ai", "agent_inputs.yml")
   if (!file.exists(f)) return(NULL)
   x <- tflspec::.yaml_read(f)
+  # (a file with the versions alone, .ai_kit_record(): no inputs kept)
+  if (is.list(x) && length(x) && all(names(x) %in% c("tflplanner", "tflspec"))) return(NULL)
   chr <- function(v) as.character(unlist(v, use.names = FALSE))
   docs <- chr(x$docs)
   from <- chr(x$docs_from)
@@ -989,25 +1001,51 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
        max_reads = as.integer(x$max_reads %||% 3L))
 }
 
-#' Write the agent's instructions again from the study's settings
+#' Make the agent's instruction files again from the installed version
 #'
-#' After study.yml's `ai:` keys change -- review, language, ... -- writes the
-#' agent's instructions again from the study's settings and the inputs
-#' [tfl_ai_prepare()] recorded (`ai/agent_inputs.yml`); the drafts, requests
-#' and decisions are not touched.
+#' The instruction files in a study's `ai/` are the package's, not the
+#' person's: `ai/AGENTS.md`, `ai/instructions-table.md` and
+#' `ai/instructions-figure.md`, `ai/.github/copilot-instructions.md`,
+#' `ai/CLAUDE.md` and `ai/.claude/settings.json`, `ai/agent_prompt.md` and
+#' the know-how in `ai/knowledge/`.  Do not edit them: they are made again,
+#' whole, from the installed tflplanner and tflspec.  The study folder's
+#' `AGENTS.md`, `.github/copilot-instructions.md` and `run.R` are the
+#' study's: written only when missing, never replaced.  A study's own wishes go in its settings (`study.yml`'s `ai:`
+#' keys, [tfl_ai_prepare()]'s arguments), in `ai/decisions.md`, or in the
+#' company's reference ([tfl_ai_reference_build()]).
+#'
+#' This call makes those in `ai/` again from the installed version -- after a
+#' package update, or after `study.yml`'s `ai:` keys change (review,
+#' language, ...) -- with the study's settings and the inputs
+#' [tfl_ai_prepare()] recorded (`ai/agent_inputs.yml`; a study prepared
+#' before it was recorded: the defaults).  Each file it replaces with a
+#' different text is first copied to `ai/.backup/<date-time>/`, at its path
+#' from the study folder, and a message names them all -- among them
+#' `ai/.claude/settings.json`: permissions added there by hand are replaced
+#' too, and are in the backup.  The requests, the drafts (`ai/spec/`),
+#' `ai/decisions.md`, `ai/study_facts.md`, `ai/adam_summary.md`,
+#' `ai/templates.md`, the progress, questions and defaults and the study's
+#' SPEC are not touched.  The versions that made the files are kept in
+#' `ai/agent_inputs.yml` (and `ai/prepare.yml`); while the installed ones
+#' differ, tflplanner's AI tab offers "Update" (this call), and `run.R`
+#' and [tfl_ai_api_run()] say so.
 #'
 #' @param study_dir The study folder (default: the working directory).
-#' @return The files written, invisibly.
+#' @return The files written, invisibly, with the attributes `replaced`
+#'   (the files replaced with a different text, from the study folder) and
+#'   `backup` (the folder of their old copies; `NULL` when none changed).
 #' @seealso [tfl_ai_prepare()]
 #' @export
 tfl_ai_refresh_agents <- function(study_dir = ".") {
+  fn <- "tfl_ai_refresh_agents()"
+  snap <- .ai_kit_snapshot(study_dir)
   x <- .ai_agent_inputs_read(study_dir)
   if (is.null(x)) {
-    message("tfl_ai_refresh_agents(): no ai/agent_inputs.yml (prepared before it was recorded): ",
+    message(fn, ": no ai/agent_inputs.yml (prepared before it was recorded): ",
             "the defaults; run tfl_ai_prepare() again to keep the documents and reads.")
-    out <- .ai_agent_files(study_dir, overwrite = TRUE)
+    out <- .ai_agent_files(study_dir, overwrite = TRUE, root = FALSE)
   } else {
-    out <- .ai_agent_files(study_dir, overwrite = TRUE, templates = x$templates,
+    out <- .ai_agent_files(study_dir, overwrite = TRUE, root = FALSE, templates = x$templates,
                            adam = x$adam, book = x$book, reads = x$reads, docs = x$docs,
                            docs_from = x$docs_from, max_reads = x$max_reads)
   }
@@ -1018,6 +1056,11 @@ tfl_ai_refresh_agents <- function(study_dir = ".") {
     tflspec::.ai_write_text(tflspec::.ai_paths_from_ai(.ai_agent_prompt(
       basename(normalizePath(study_dir, mustWork = FALSE)), templates = isTRUE(x$templates),
       language = s$language, run = s$run, build = .ai_build_on(study_dir))), file.path(ai, "agent_prompt.md"))
+    out <- c(out, file.path(ai, "agent_prompt.md"))
+    # the shared instructions of each task, from the study's settings
+    out <- c(out, .ai_instructions_remake(study_dir))
   }
-  invisible(out)
+  rep <- .ai_kit_backup(study_dir, snap, fn)
+  .ai_kit_record(study_dir)
+  invisible(structure(unique(out), replaced = as.character(rep), backup = attr(rep, "backup")))
 }

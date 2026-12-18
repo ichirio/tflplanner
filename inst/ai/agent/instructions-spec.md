@@ -34,7 +34,13 @@ report's skeleton and nothing of its look:
   most basic template (`<series>/standard_<kind>`) with the report written as
   its own items -- `content:` with `table_plan` (`cols`, `rows`, `label`) and
   `plan_cells`, and nothing else -- or the nearest template, the page
-  differences as override cards after the report's own items;
+  differences as override cards after the report's own items.  When a
+  series' template and a registered one both fit, use the series'; use the
+  registered one only when the series' one cannot show a part of the shell,
+  and name that part under `ai: confirm`.  A default that differs from the
+  shell is no reason: write the argument.  Write the template you took and
+  why as one `ai: confirm` item, `{where: template, item: <template>, why:
+  <one sentence>}`;
 - a figure's layers (a design's `layers`): `content:` items, one a layer,
   the layer's name the key -- `{layer: hline, yintercept: 40, linetype:
   dashed}` is `- hline: {yintercept: 40, linetype: dashed}`;
@@ -107,9 +113,9 @@ for a table a `plan_columns` item in `content:`, `- plan_columns:
 {widths: {...}}` -- never a template argument; `width:` for a listing
 column.  A figure has no column widths: write none.
 A zero count the SAP or the standard prints as `0`: a guarded list (a
-guard sees the cell's statistics), a template's `count_cell: [!r 'n == 0
-~ "0"', "{n} ({p:.1f%}%)"]` or a report SPEC's `plan_cells: {categorical:
-[!r 'n == 0 ~ "0"', "{n} ({p:.1f%}%)"]}`.
+guard sees the cell's statistics), a `plan_cells: {categorical:
+[!r 'n == 0 ~ "0"', "{n} ({p:.1f%}%)"]}` item in `content:` -- never a
+template's `count_cell`, which takes one text.
 When the SAP prints a small percent as `<0.1%`, the cell has three lines:
 `[!r 'n == 0 ~ "0"', !r 'p > 0 & p < 0.0005 ~ "{n} (<0.1%)"', "{n} ({p:.1f%}%)"]`.
 A Mean (SD) cell whose SD is not shown for a small n (the SAP: n < 3) has
@@ -410,8 +416,9 @@ Group: {RENALGR}"`.
     - {id: rec_sub, where: !r 'PARAMCD %in% c("ALT", "AST", "BILI", "HGB", "NEUT", "PLAT") & ONTRTFL == "Y"'}
   ```
 
-  A zero count the SAP prints as `0`: the cell a guarded list, `count_cell:
-  [!r 'n == 0 ~ "0"', "{n} ({p:.1f%}%)"]`.
+  A zero count the SAP prints as `0`: the cell a guarded list, a
+  `plan_cells: {categorical: [!r 'n == 0 ~ "0"', "{n} ({p:.1f%}%)"]}` item
+  in `content:` (`count_cell` takes one text).
 
 - **A figure's time axis**: its label carries the unit, `Time (Months)`
   (the data's `AVALU`), never `Time` alone.  A template's own argument

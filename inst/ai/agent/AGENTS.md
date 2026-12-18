@@ -270,7 +270,13 @@ stop is *Running the requests*, below: one, or a batch.  For each request:
      the report's purpose; else the series' most basic template (its kind's
      `<series>/standard_<kind>`, the report written as its own items) or the
      nearest one, the page differences as override cards after the report's
-     own items.  Never change the series;
+     own items.  Never change the series.  When a series' template and a
+     registered one both fit, use the series'; use the registered one only
+     when the series' one cannot show a part of the shell, and name that
+     part under `ai: confirm`.  A default that differs from the shell is no
+     reason: write the argument.  Write the template you took and why as one
+     `ai: confirm` item, `{where: template, item: <template>, why: <one
+     sentence>}`;
    - `data` (the analysis data; the analysis set is the `population:` of the
      subjects row, `{id: adsl_sub, from: ADSL, population: SAF}`, or the
      template's `population` argument), and `analysis` (the list of the
@@ -299,9 +305,9 @@ stop is *Running the requests*, below: one, or a batch.  For each request:
      Change from Baseline): no header line -- it would replace the arm's
      name with `(N=NA)`;
    - a **zero count** as the SAP or the standard says (`0`, no percent):
-     a guarded cell -- a template's `count_cell: [!r 'n == 0 ~ "0"',
-     "{n} ({p:.1f%}%)"]`, a report SPEC's `plan_cells: {categorical: [...]}`
-     with the same list.  When the SAP prints a small percent as `<0.1%`,
+     a guarded cell -- a `plan_cells: {categorical: [!r 'n == 0 ~ "0"',
+     "{n} ({p:.1f%}%)"]}` item in `content:` (a template's `count_cell`
+     takes one text, never a guarded list).  When the SAP prints a small percent as `<0.1%`,
      the cell has three lines, the guards first:
      `[!r 'n == 0 ~ "0"', !r 'p > 0 & p < 0.0005 ~ "{n} (<0.1%)"',
      "{n} ({p:.1f%}%)"]`;

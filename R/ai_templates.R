@@ -335,6 +335,22 @@
   out
 }
 
+# Which template, a series' or a registered one (spec 6-3-3-4), and the
+# confirm item naming it (6-3-3-2): the same words in every kit text
+.ai_tpl_choice_rule <- paste(
+  "When a series' template and a registered one both fit, use the series'; use",
+  "the registered one only when the series' one cannot show a part of the shell,",
+  "and name that part under `ai: confirm`. A default that differs from the shell",
+  "is no reason: write the argument. Write the template you took and why as one",
+  "`ai: confirm` item, `{where: template, item: <template>, why: <one sentence>}`.")
+
+# What the list's arguments do not say: what every template does
+.ai_tpl_list_notes <- c(
+  paste("- Every template shows a value the data does not have as a 0 row when the",
+        "report's `codelists:` lists it (value and label, in the shell's order)."),
+  paste("- A default (`= ...`) is what a report gets when it does not write the",
+        "argument: write the argument for the shell's value (`total_label: Total`)."))
+
 # The instructions, the list and the example a request with templates
 # holds (its system part, after the schema)
 .ai_templates_text <- function(task, short = FALSE, study_dir = NULL) {
@@ -355,7 +371,7 @@
                   "out takes its default, or the study standard's value where it says",
                   "`study: <key>, else <fallback>` (`no fallback`: left unset): it is not written again.",
                   "`!unset` (a default, or a value you write): leave the argument out of the call; for a flag (TRUE / FALSE) it is FALSE, the step off.")
-          }, "",
+          }, "", .ai_tpl_list_notes, "", .ai_tpl_choice_rule, "",
           .ai_templates_list(kinds, short = short, study_dir = study_dir)), collapse = "\n")
 }
 
@@ -392,8 +408,7 @@
           paste("Read when a request has `<!-- templates: TRUE -->` at its head. The",
                 "templates are written from the study's copy of its series, then tflspec's",
                 "and the company's registered templates, when the requests were; name no",
-                "other. When a series' template and a registered one both fit, use the",
-                "series'."), "",
+                "other."), "", .ai_tpl_choice_rule, "",
           unlist(lapply(names(kinds), function(task) {
             c(sub("^## ", sprintf("## %s: ", if (task == "table") "Tables and listings" else "Figures"),
                   how(task)), "",
@@ -404,6 +419,7 @@
                     "out takes its default, or the study standard's value where it says",
                     "`study: <key>, else <fallback>` (`no fallback`: left unset): it is not written again.",
                     "`!unset` (a default, or a value you write): leave the argument out of the call; for a flag (TRUE / FALSE) it is FALSE, the step off."), "",
+              .ai_tpl_list_notes, "",
               .ai_templates_list(kinds[[task]], study_dir = study_dir), "")
           }))), collapse = "\n")
   # (its examples follow the study's titles rule: no `titles:` when its
