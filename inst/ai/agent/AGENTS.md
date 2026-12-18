@@ -270,7 +270,13 @@ stop is *Running the requests*, below: one, or a batch.  For each request:
      the report's purpose; else the series' most basic template (its kind's
      `<series>/standard_<kind>`, the report written as its own items) or the
      nearest one, the page differences as override cards after the report's
-     own items.  Never change the series;
+     own items.  Never change the series.  When a series' template and a
+     registered one both fit, use the series'; use the registered one only
+     when the series' one cannot show a part of the shell, and name that
+     part under `ai: confirm`.  A default that differs from the shell is no
+     reason: write the argument.  Write the template you took and why as one
+     `ai: confirm` item, `{where: template, item: <template>, why: <one
+     sentence>}`;
    - `data` (the analysis data; the analysis set is the `population:` of the
      subjects row, `{id: adsl_sub, from: ADSL, population: SAF}`, or the
      template's `population` argument), and `analysis` (the list of the
