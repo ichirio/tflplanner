@@ -63,7 +63,7 @@ test_that("an update with no input in it is not sent", {
   expect_match(js, "return send.call(this, values);", fixed = TRUE)
   expect_match(js, "if (app.rpNoEmpty) return;", fixed = TRUE)
   # (only for the shiny versions with the fault: none other is touched)
-  expect_match(js, "if (!/^1[.](13|14|15)[.]/.test(v)) return;", fixed = TRUE)
+  expect_match(js, "if (!/^1[.]1[1-6][.]/.test(v)) return;", fixed = TRUE)
 })
 
 test_that("the study's fields and their tokens are tflspec's list", {

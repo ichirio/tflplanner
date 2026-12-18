@@ -260,15 +260,17 @@ $(document).on('shiny:value', function(e) {
   });
 })();
 // No update with nothing in it.  shiny's batch of inputs (InputBatchSender,
-// 1.13 to 1.15) queues a send for every input set -- it never marks one as
-// queued -- though the first sends them all: a form drawn again (its
-// inputs bound anew, ~200) sent ~200 empty updates, each a round trip and
-// a flush on the server.  Only for those versions: remove it when shiny
-// is fixed.  The updates with inputs are sent as they were, in order.
+// since its task queue of 2022: 1.11, the oldest DESCRIPTION allows, to
+// 1.16 and its main) queues a send for every input set -- it never marks
+// one as queued -- though the first sends them all: a form drawn again (its
+// inputs bound anew, ~200) sent ~200 empty updates on 1.14, each a round
+// trip and a flush on the server.  Only for those versions (a newer one is
+// left as it is till checked): remove it when shiny is fixed.  The updates
+// with inputs are sent as they were, in order.
 $(document).on('shiny:connected', function() {
   var app = Shiny.shinyapp;
   var v = String(Shiny.version || '');
-  if (!/^1[.](13|14|15)[.]/.test(v)) return;
+  if (!/^1[.]1[1-6][.]/.test(v)) return;
   if (app.rpNoEmpty) return;
   app.rpNoEmpty = true;
   var send = app.sendInput;
