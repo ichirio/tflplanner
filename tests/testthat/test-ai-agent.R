@@ -740,3 +740,31 @@ test_that("tfl_ai_run(): the SPEC checks with the data before the build -- a war
   expect_identical(res$reports$status[res$reports$output_id == "T-14-1-1"], "ok")
   expect_false(file.exists(f))
 })
+
+test_that("tfl_ai_run() reads the study's reports once for its checks and builds, not once a report", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  skip_if_not_installed("rtfreporter")
+  skip_if(is.null(get0(".outputs_once_open", envir = asNamespace("tflspec"), inherits = FALSE)),
+          "this tflspec has no keep of the reports")
+  root <- withr::local_tempdir()
+  d <- file.path(root, "study")
+  ad <- agent_study(root)
+  copy_init_series(d)
+  tfl_ai_prepare(unit = "toc", d, ex_book(), adam = ad, quiet = TRUE, size = 3L)
+  ai_drafts_from_fixtures(d)
+  # (the first run writes the tables' widths into their files)
+  suppressMessages(tfl_ai_run(d, rtf = FALSE))
+  read <- get(".read_outputs_files", envir = asNamespace("tflspec"))
+  n <- 0L
+  local_mocked_bindings(.read_outputs_files = function(...) {
+    n <<- n + 1L
+    read(...)
+  }, .package = "tflspec")
+  res <- suppressMessages(tfl_ai_run(d, rtf = FALSE, rebuild = TRUE))
+  built <- sum(res$reports$built %in% "built")
+  expect_gte(built, 4L)
+  # (once, and again only after a file the run wrote: fewer than a read a report)
+  expect_lt(n, built)
+  expect_false(isTRUE(get(".outputs_once", envir = asNamespace("tflspec"))$on))
+})
