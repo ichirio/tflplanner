@@ -1,0 +1,318 @@
+#  A send to the AI's API that goes on by itself (spec 6-6-1-16 to
+#  6-6-1-18): tfl_ai_api_start() starts tfl_ai_api_run() in its own R
+#  process, detached like an official run (run_batch(), live_runs.R), so it
+#  goes on when the app closes.  One send is one job: its log folder,
+#  ai/api/logs/<YYYYmmdd-HHMMSS>/, holds job.json, its state, written by the
+#  job's process at each request and at the end (beside the file, then
+#  renamed: never half written), so an app opened later reads where it is.
+#  A study has one job going on at a time (6-6-1-16-3), recorded in the
+#  home as live_runs/<study_id>.ai_api.dcf.
+#
+#  The key: the job's process reads it itself, from the OS keyring or its
+#  environment (the app's, as it is), as tfl_ai_api_run() does.  It is never
+#  on the command line, in job.json or in the log.
+
+.ai_api_job_file <- "job.json"
+.ai_api_done_status <- c("ok", "warning", "could_not_fix")
+.ai_api_job_counts <- c("ok", "warning", "could_not_fix", "stopped")
+
+# The study's id (study.yml), else the folder's name
+.ai_api_study_id <- function(study_dir) {
+  st <- tryCatch(yaml::read_yaml(file.path(study_dir, "study.yml")), error = function(e) NULL)
+  id <- if (is.list(st)) st$study_id %||% st$meta$study_id
+  if (is.character(id) && length(id) == 1L && nzchar(id)) id else basename(normalizePath(study_dir, mustWork = FALSE))
+}
+
+.ai_api_job_read <- function(log) {
+  f <- file.path(log, .ai_api_job_file)
+  if (!file.exists(f)) return(NULL)
+  tryCatch(jsonlite::read_json(f, simplifyVector = TRUE), error = function(e) NULL)
+}
+
+# job.json written beside, then renamed over the old one
+.ai_api_job_write <- function(log, st) {
+  f <- file.path(log, .ai_api_job_file)
+  tmp <- tempfile("job", tmpdir = log, fileext = ".tmp")
+  writeLines(enc2utf8(as.character(jsonlite::toJSON(st, auto_unbox = TRUE, null = "null", na = "null",
+                                                    pretty = TRUE, digits = NA))), tmp, useBytes = TRUE)
+  if (!file.rename(tmp, f)) {
+    file.copy(tmp, f, overwrite = TRUE)
+    unlink(tmp)
+  }
+  invisible(f)
+}
+
+# A job's state from the request statuses so far (`status`: NA not sent)
+.ai_api_job_fill <- function(st, status, questions = 0L, cost = 0, current = NA_character_) {
+  st$status <- as.list(stats::setNames(as.character(status), st$requests))
+  st$n <- sum(status %in% c(.ai_api_done_status, "stopped"))
+  st$counts <- as.list(stats::setNames(vapply(.ai_api_job_counts, function(s) sum(status %in% s), 0L),
+                                       .ai_api_job_counts))
+  st$questions <- as.integer(questions)
+  st$cost_usd <- round(cost, 6)
+  st$current <- current
+  st
+}
+
+# The cost so far: run.csv, a row a round (a reply billed is there,
+# whatever happened after)
+.ai_api_job_cost <- function(log, fallback = 0) {
+  f <- file.path(log, "run.csv")
+  if (!file.exists(f)) return(fallback %||% 0)
+  r <- tryCatch(utils::read.csv(f, colClasses = "character"), error = function(e) NULL)
+  if (is.null(r) || !"cost_usd" %in% names(r)) return(fallback %||% 0)
+  sum(suppressWarnings(as.numeric(r$cost_usd)), na.rm = TRUE)
+}
+
+# Is the job's process still the one that started it
+.ai_api_job_alive <- function(st) {
+  !is.null(st$pid) && !is.null(st$created) && .run_alive(list(pid = st$pid, created = st$created))
+}
+
+#' Send the AI requests in the background, see the jobs, stop one
+#'
+#' `tfl_ai_api_start()` sends a study's requests to the AI's API as
+#' [tfl_ai_api_run()] does, in an R process of its own that goes on when the
+#' app or R is closed (spec 6-6-1-16); turning the PC off or letting it sleep
+#' stops it.  One send is one job, logged in its folder
+#' `ai/api/logs/<YYYYmmdd-HHMMSS>/` with `job.json`, its state.  A study has
+#' one job going on at a time (6-6-1-16-3).  Before sending it shows the
+#' input tokens (no cost, 6-6-5-1); the cost so far is in the job list while
+#' it runs, and the total at the end (6-6-5-2, 6-6-5-3).
+#' On Windows the job keeps the R session's output open until it ends, so
+#' a script that reads R's output through a pipe (`Rscript ... | ...`)
+#' waits for the whole send; write that output to a file instead.
+#'
+#' `tfl_ai_api_jobs()` lists the study's jobs, the newest first (6-6-1-18).
+#' A job whose process has gone without its end written (the PC turned off,
+#' the process killed) is `"stopped"`, never `"running"`.
+#'
+#' `tfl_ai_api_stop()` stops the job going on at once (6-6-1-7,
+#' 6-6-1-16-2): its process ends, the request in hand is `"stopped"`; a
+#' reply already billed stays in its log.
+#'
+#' @inheritParams tfl_ai_api_run
+#' @param rest `TRUE`: send what the last job did not finish -- the requests
+#'   not sent, stopped, or ended by an error or a time-out; a request that
+#'   "could not be fixed" is finished (send it with `requests =`) (6-6-1-17).
+#'   It is sent from the start.
+#' @param answered `TRUE`: send again the requests an answer changes, as
+#'   [tfl_ai_api_resend_answered()] does (6-6-6-6), as a new job.
+#' @return `tfl_ai_api_start()`: (invisibly) a list: `job` (its id, the log
+#'   folder's name), `log_dir`, `requests`, `input_tokens` (the estimate)
+#'   and `process` (the [processx::process]).  `tfl_ai_api_jobs()`: a data
+#'   frame, a row a job: `job`, `state` (`"running"`, `"done"`,
+#'   `"cancelled"` -- stopped by the user --, `"stopped"`), `started`,
+#'   `ended`, `n` (requests finished or stopped), `N`, `ok`, `warning`,
+#'   `could_not_fix`, `stopped`, `questions`, `cost_usd`, `after` (the job
+#'   it follows: the rest of it, or the requests its answers change),
+#'   `current` (the request in hand), `log_dir`.  `tfl_ai_api_stop()`:
+#'   (invisibly) `TRUE` when a job was stopped.
+#' @seealso [tfl_ai_api_run()], [tfl_ai_api_questions()].
+#' @examples
+#' \dontrun{
+#' # sends the requests (with your key; it costs)
+#' tfl_ai_api_start("study")
+#' tfl_ai_api_jobs("study")
+#' tfl_ai_api_stop("study")
+#' tfl_ai_api_start("study", rest = TRUE)
+#' }
+#' @export
+tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effort = NULL, rest = FALSE,
+                             answered = FALSE, max_tokens = 16000L) {
+  study_dir <- normalizePath(study_dir, winslash = "/", mustWork = TRUE)
+  id <- .ai_api_study_id(study_dir)
+  live <- .live_run(id, kind = "ai_api")
+  if (!is.null(live)) {
+    .ai_api_stop("An AI send of ", id, " is going on (started ", live$started,
+                 "): wait until it has finished, or stop it (tfl_ai_api_stop()).")
+  }
+  effort <- effort %||% "medium"
+  if (!is.character(effort) || length(effort) != 1L || !effort %in% .ai_api_efforts) {
+    .ai_api_stop("`effort` is one of ", paste0("\"", .ai_api_efforts, "\"", collapse = ", "), ".")
+  }
+  conn <- if (is.null(connection)) tfl_ai_api_study_connection(study_dir) else .ai_api_connection_get(connection)
+  if (identical(.ai_api_secret(conn)$where, "none")) .ai_api_fail_no_key(conn)
+  all_req <- tfl_ai_requests(study_dir)
+  if (!nrow(all_req)) .ai_api_stop("The study has no AI requests: prepare it first (tfl_ai_prepare()).")
+  last <- tfl_ai_api_jobs(study_dir)
+  after <- NA_character_
+  if (isTRUE(rest) || isTRUE(answered)) {
+    if (!nrow(last)) .ai_api_stop("The study has no AI send before this one.")
+    after <- last$job[1L]
+    requests <- if (isTRUE(rest)) .ai_api_rest(last$log_dir[1L]) else .ai_api_answered(study_dir)$send
+    if (!length(requests)) {
+      message(if (isTRUE(rest)) "Nothing left to send: every request of the last send finished." else
+        "No request to send again.")
+      return(invisible(NULL))
+    }
+  }
+  if (is.null(requests)) requests <- all_req$request
+  bad <- setdiff(requests, all_req$request)
+  if (length(bad)) {
+    .ai_api_stop("No request ", paste(sQuote(bad, FALSE), collapse = ", "), "; the requests are ",
+                 paste(all_req$request, collapse = ", "), ".")
+  }
+  # 6-6-5-1: the input before sending (an estimate, nothing sent), no cost
+  q <- all_req[match(requests, all_req$request), , drop = FALSE]
+  docs <- .ai_api_docs(study_dir)
+  .ai_api_docs_say(docs)
+  est <- .ai_api_estimate(conn, .ai_api_first_bodies(study_dir, conn, q, effort, as.integer(max_tokens), docs))
+  # 6-6-1-16-4
+  message("The send goes on when the app or R is closed; turning the PC off or letting it sleep stops it.")
+  log <- .ai_api_log_dir(study_dir)
+  opts <- options()
+  opts <- opts[startsWith(names(opts), "tflplanner.") & !vapply(opts, is.function, NA)]
+  saveRDS(list(study_dir = study_dir, requests = requests, connection = conn$name, effort = effort,
+               max_tokens = as.integer(max_tokens), options = opts, dev = .ai_api_dev_path()),
+          file.path(log, "job-in.rds"))
+  st <- .ai_api_job_fill(list(job = basename(log), study_id = id, state = "running",
+                              started = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), ended = NA_character_,
+                              N = length(requests), requests = requests, after = after,
+                              connection = conn$name, input_tokens = sum(est$tokens)),
+                         rep(NA_character_, length(requests)))
+  .ai_api_job_write(log, st)
+  # (the process writes its pid in job.json: one that never started, or
+  # died, is "stopped" in the list)
+  px <- .ai_api_job_spawn(log, study_dir)
+  tryCatch(.record_run(px, list(meta = list(study_id = id), path = study_dir), basename(log), kind = "ai_api"),
+           error = function(e) NULL)
+  message(sprintf("Sending %d request%s in the background (job %s). Logs: %s", length(requests),
+                  if (length(requests) == 1L) "" else "s", basename(log), log))
+  invisible(list(job = basename(log), log_dir = log, requests = requests, input_tokens = sum(est$tokens),
+                 process = px))
+}
+
+# The job's process: Rscript reading neither .Rprofile nor .Renviron, this
+# R's library paths, the environment as it is (the key is read there, not
+# passed); detached (cleanup = FALSE)
+.ai_api_job_spawn <- function(log, study_dir) {
+  script <- c(
+    "log <- commandArgs(TRUE)[1L]",
+    "inp <- readRDS(file.path(log, \"job-in.rds\"))",
+    "options(inp$options)",
+    "if (!is.null(inp$dev)) {",
+    "  suppressMessages(pkgload::load_all(inp$dev, quiet = TRUE, helpers = FALSE, export_all = FALSE))",
+    "} else invisible(loadNamespace(\"tflplanner\"))",
+    "invisible(tflplanner:::.ai_api_job_main(log))")
+  writeLines(script, file.path(log, "job.R"))
+  processx::process$new(
+    file.path(R.home("bin"), "Rscript"),
+    c("--no-init-file", "--no-environ", file.path(log, "job.R"), log),
+    wd = study_dir,
+    env = c("current", R_LIBS = paste(unique(c(.ai_api_own_lib(), .libPaths())), collapse = .Platform$path.sep)),
+    stdout = file.path(log, "job-output.txt"), stderr = "2>&1", cleanup = FALSE)
+}
+
+# In the job's process: tfl_ai_api_run(), job.json written at each request
+# and at the end
+.ai_api_job_main <- function(log) {
+  inp <- readRDS(file.path(log, "job-in.rds"))
+  st0 <- .ai_api_job_read(log)
+  st0$pid <- Sys.getpid()
+  st0$created <- format(.proc_created(st0$pid), digits = 15)
+  .ai_api_job_write(log, st0)
+  put <- function(status, questions, cost, current = NA_character_, ...) {
+    st <- .ai_api_job_read(log) %||% st0
+    st <- .ai_api_job_fill(st, status, questions, cost, current)
+    extra <- list(...)
+    st[names(extra)] <- extra
+    .ai_api_job_write(log, st)
+  }
+  old <- options(tflplanner.ai_api_job = list(log_dir = log, on_request = function(i, out, runs) {
+    put(out$status, sum(out$n_questions), runs$total %||% 0,
+        if (i <= nrow(out)) out$request[i] else NA_character_)
+  }))
+  on.exit(options(old), add = TRUE)
+  res <- tryCatch(tfl_ai_api_run(inp$study_dir, requests = inp$requests, connection = inp$connection,
+                                 effort = inp$effort, max_tokens = inp$max_tokens),
+                  error = function(e) e)
+  end <- format(Sys.time(), "%Y-%m-%d %H:%M:%S")
+  if (inherits(res, "error")) {
+    message("The send stopped: ", conditionMessage(res))
+    st <- .ai_api_job_read(log) %||% st0
+    status <- unlist(st$status %||% list(), use.names = FALSE)
+    if (length(status) != length(inp$requests)) status <- rep(NA_character_, length(inp$requests))
+    put(status, st$questions %||% 0L, .ai_api_job_cost(log, st$cost_usd), state = "stopped", ended = end,
+        reason = tflspec::.ai_one_line(conditionMessage(res)))
+  } else {
+    put(res$status, sum(res$n_questions), sum(res$cost_usd), state = "done", ended = end)
+  }
+  invisible(res)
+}
+
+# The requests a job did not finish (6-6-1-17): not sent, stopped (an
+# error, a time-out, a refusal, the job stopped); "could not be fixed" is
+# finished
+.ai_api_rest <- function(log) {
+  st <- .ai_api_job_read(log)
+  if (is.null(st)) return(character())
+  status <- vapply(st$requests, function(r) as.character(st$status[[r]] %||% NA_character_), "")
+  st$requests[!status %in% .ai_api_done_status]
+}
+
+#' @rdname tfl_ai_api_start
+#' @export
+tfl_ai_api_jobs <- function(study_dir) {
+  logs <- rev(sort(list.dirs(file.path(study_dir, "ai", "api", "logs"), recursive = FALSE)))
+  rows <- lapply(logs, function(log) {
+    st <- .ai_api_job_read(log)
+    if (is.null(st)) return(NULL)
+    state <- st$state %||% "stopped"
+    # a process gone without its end written
+    if (identical(state, "running") && !.ai_api_job_alive(st)) state <- "stopped"
+    ct <- function(s) as.integer(st$counts[[s]] %||% 0L)
+    one <- function(x) if (is.null(x) || !length(x)) NA_character_ else as.character(x[[1L]])
+    data.frame(job = basename(log), state = state, started = one(st$started),
+               ended = one(st$ended), n = as.integer(st$n %||% 0L), N = as.integer(st$N %||% 0L),
+               ok = ct("ok"), warning = ct("warning"), could_not_fix = ct("could_not_fix"),
+               stopped = ct("stopped"), questions = as.integer(st$questions %||% 0L),
+               cost_usd = .ai_api_job_cost(log, st$cost_usd), after = one(st$after),
+               current = if (identical(state, "running")) one(st$current) else NA_character_,
+               log_dir = log, stringsAsFactors = FALSE)
+  })
+  rows <- Filter(Negate(is.null), rows)
+  if (!length(rows)) {
+    return(data.frame(job = character(), state = character(), started = character(), ended = character(),
+                      n = integer(), N = integer(), ok = integer(), warning = integer(),
+                      could_not_fix = integer(), stopped = integer(), questions = integer(),
+                      cost_usd = numeric(), after = character(), current = character(),
+                      log_dir = character(), stringsAsFactors = FALSE))
+  }
+  out <- do.call(rbind, rows)
+  rownames(out) <- NULL
+  out
+}
+
+#' @rdname tfl_ai_api_start
+#' @export
+tfl_ai_api_stop <- function(study_dir) {
+  study_dir <- normalizePath(study_dir, winslash = "/", mustWork = TRUE)
+  id <- .ai_api_study_id(study_dir)
+  rec <- .live_run(id, kind = "ai_api")
+  if (is.null(rec)) {
+    message("No AI send of ", id, " is going on.")
+    return(invisible(FALSE))
+  }
+  # the process and what it started (the check's R), at once
+  h <- tryCatch(ps::ps_handle(as.integer(rec$pid)), error = function(e) NULL)
+  if (!is.null(h)) {
+    kids <- tryCatch(ps::ps_children(h, recursive = TRUE), error = function(e) list())
+    try(ps::ps_kill(h), silent = TRUE)
+    for (k in kids) try(ps::ps_kill(k), silent = TRUE)
+  }
+  unlink(rec$file)
+  log <- file.path(study_dir, "ai", "api", "logs", rec$what)
+  st <- .ai_api_job_read(log)
+  if (!is.null(st)) {
+    status <- vapply(st$requests, function(r) as.character(st$status[[r]] %||% NA_character_), "")
+    cur <- st$current %||% NA_character_
+    if (!is.na(cur) && cur %in% st$requests) status[st$requests == cur] <- "stopped"
+    st <- .ai_api_job_fill(st, status, st$questions %||% 0L, .ai_api_job_cost(log, st$cost_usd))
+    st$state <- "cancelled"
+    st$ended <- format(Sys.time(), "%Y-%m-%d %H:%M:%S")
+    .ai_api_job_write(log, st)
+  }
+  message("Stopped the AI send of ", id, ". The logs so far are in ", log, ".")
+  invisible(TRUE)
+}

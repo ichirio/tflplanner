@@ -41,7 +41,9 @@ the batch folder (\verb{runs/<date>_<time>_<what>_<batch>/}) and its
 
 \item{wait}{\code{FALSE} returns the running \link[processx:process]{processx::process} at once.
 The run goes on by itself: closing the app, or R, does not stop it,
-and a study runs one official run at a time.}
+and a study runs one official run at a time.  On Windows the run
+keeps the R session's output open until it ends, so a script that
+reads R's output through a pipe waits for the run.}
 }
 \value{
 \code{run_batch()}: with \code{wait = TRUE}, a list: \code{ok}, \code{batch} (the

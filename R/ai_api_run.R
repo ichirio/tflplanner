@@ -521,6 +521,16 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   invisible(list(tokens = n, how = how, counted = !startsWith(how, "an estimate")))
 }
 
+# The first round's bodies of the requests `q` (rows of tfl_ai_requests()),
+# their system blocks in the attribute "systems"
+.ai_api_first_bodies <- function(study_dir, conn, q, effort, max_tokens, docs = .ai_api_docs(study_dir)) {
+  systems <- lapply(seq_len(nrow(q)), function(i) .ai_api_system(study_dir, q$type[i], docs))
+  first <- lapply(seq_len(nrow(q)), function(i) {
+    .ai_api_first(study_dir, conn, systems[[i]], q$request[i], effort, max_tokens)
+  })
+  structure(first, systems = systems)
+}
+
 # ---- the check ---------------------------------------------------------------------------
 
 # The environment of the check's R process: this one's, without the
@@ -913,14 +923,17 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
                  paste(all_req$request, collapse = ", "), ".")
   }
   rounds <- .ai_api_repair_rounds(study_dir)
-  log <- .ai_api_log_dir(study_dir)
+  # a send that goes on by itself (tfl_ai_api_start(), ai_api_job.R): its
+  # log folder made before, told of each request
+  job <- getOption("tflplanner.ai_api_job")
+  log <- job$log_dir %||% .ai_api_log_dir(study_dir)
   .ai_api_versions(log, conn, effort, rounds, mt)
   q <- all_req[match(requests, all_req$request), , drop = FALSE]
   # the system blocks once (the same bytes for every request: the cache);
   # each request's user 1 again just before it is sent
   docs <- .ai_api_docs(study_dir)
-  systems <- lapply(seq_len(nrow(q)), function(i) .ai_api_system(study_dir, q$type[i], docs))
-  first <- lapply(seq_len(nrow(q)), function(i) .ai_api_first(study_dir, conn, systems[[i]], q$request[i], effort, mt))
+  first <- .ai_api_first_bodies(study_dir, conn, q, effort, mt, docs)
+  systems <- attr(first, "systems")
   # 6-6-5: the input before sending, no cost; count_tokens only when asked
   .ai_api_docs_say(docs)
   est <- .ai_api_estimate(conn, first, count = isTRUE(count_tokens) && !identical(key, "none"))
@@ -948,6 +961,7 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
     for (i in seq_len(nrow(q))) {
       message(sprintf("Request %s (%d of %d)", q$request[i], i, nrow(q)))
       runs$current <- NULL
+      if (is.function(job$on_request)) job$on_request(i, out, runs)
       # 6-6-1-13: an error of any kind stops this request only
       one <- tryCatch(.ai_api_request(study_dir, conn, q[i, , drop = FALSE], systems[[i]], effort, rounds,
                                       log, runs, mt),
@@ -961,6 +975,7 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
                         cur
                       })
       out[i, names(one)] <- one
+      if (is.function(job$on_request)) job$on_request(i + 1L, out, runs)
     }
     TRUE
   }, interrupt = function(e) {

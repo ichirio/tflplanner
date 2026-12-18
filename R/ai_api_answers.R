@@ -229,16 +229,9 @@ tfl_ai_api_answer <- function(study_dir, answers) {
 #' }
 #' @export
 tfl_ai_api_resend_answered <- function(study_dir, connection = NULL, dry_run = FALSE, effort = NULL) {
-  q <- tfl_ai_api_questions(study_dir)
-  q <- q[!is.na(q$id), , drop = FALSE]
-  q$differs <- q$answered & (q$blocker | !.ai_api_same(q$answer, q$default_taken))
-  reqs <- unique(q$request)
-  send <- reqs[vapply(reqs, function(r) any(q$differs[q$request == r]), NA)]
-  rest <- setdiff(reqs, send)
-  skipped <- data.frame(request = rest, reason = vapply(rest, function(r) {
-    if (any(q$answered[q$request == r])) "every answer is the default it took" else "no question answered"
-  }, ""), stringsAsFactors = FALSE)
-  rownames(skipped) <- NULL
+  a <- .ai_api_answered(study_dir)
+  send <- a$send
+  skipped <- a$skipped
   for (i in seq_len(nrow(skipped))) message("Not sent again: ", skipped$request[i], " -- ", skipped$reason[i])
   if (!length(send)) {
     message("No request to send again.")
@@ -251,4 +244,20 @@ tfl_ai_api_resend_answered <- function(study_dir, connection = NULL, dry_run = F
   }
   attr(res, "skipped") <- skipped
   res
+}
+
+# The requests an answer changes (6-6-6-6): list(send, skipped), skipped a
+# data frame (request, reason)
+.ai_api_answered <- function(study_dir) {
+  q <- tfl_ai_api_questions(study_dir)
+  q <- q[!is.na(q$id), , drop = FALSE]
+  q$differs <- q$answered & (q$blocker | !.ai_api_same(q$answer, q$default_taken))
+  reqs <- unique(q$request)
+  send <- reqs[vapply(reqs, function(r) any(q$differs[q$request == r]), NA)]
+  rest <- setdiff(reqs, send)
+  skipped <- data.frame(request = rest, reason = vapply(rest, function(r) {
+    if (any(q$answered[q$request == r])) "every answer is the default it took" else "no question answered"
+  }, ""), stringsAsFactors = FALSE)
+  rownames(skipped) <- NULL
+  list(send = send, skipped = skipped)
 }
