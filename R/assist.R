@@ -454,10 +454,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
   data <- paste(basename(files), info$size, as.numeric(info$mtime), collapse = ";")
   txt <- c(defn, code, proc %||% "", if (!is.na(p$setup)) p$setup, .study_setup_hash(study$path),
            data)
-  f <- tempfile("print")
-  on.exit(unlink(f), add = TRUE)
-  writeLines(enc2utf8(as.character(txt)), f, useBytes = TRUE)
-  unname(tools::md5sum(f))
+  .md5_lines(txt)
 }
 
 # What the source data know and the ARD does not: a variable's label, and
