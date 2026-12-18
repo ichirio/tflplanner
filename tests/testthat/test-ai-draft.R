@@ -250,9 +250,18 @@ test_that("steps 2 to 4: the list and its drafts, Check, the levels and what is 
   path <- ai_study()
   old <- options(tflplanner.ai_drafts = TRUE)
   on.exit(options(old), add = TRUE)
+  # (step 4's list read only once its tab is opened, not at the start)
+  n_list <- 0L
+  real_list <- .ai_list
+  local_mocked_bindings(.ai_list = function(dir) {
+    n_list <<- n_list + 1L
+    real_list(dir)
+  })
   shiny::testServer(server_for("XYZ-1"), {
     rv <- session$userData$rv
     ai <- session$userData$ai
+    session$flushReact()
+    expect_identical(n_list, 0L)
     expect_identical(ai$requests()$request,
                      c("demographics-1", "efficacy-1", "ae-1", "figure-1"))
     expect_match(output$`ai-status_line`$html, "5 reports, 4 requests", fixed = TRUE)
@@ -299,6 +308,9 @@ test_that("steps 2 to 4: the list and its drafts, Check, the levels and what is 
     # (no ERROR or WARNING: no fix text)
     expect_false(grepl("Copy the fix text", html, fixed = TRUE))
     # step 4: the drafts not adopted yet are ticked at first, copied into the study
+    expect_identical(n_list, 0L)
+    session$setInputs(`ai-step` = "list")
+    expect_gt(n_list, 0L)
     expect_false("T-14-3-1" %in% output_ids(rv$p))
     expect_match(output$`ai-taken_note`$html, "step 4", fixed = TRUE)
     # (not while the study has unsaved changes: nothing written)
@@ -344,6 +356,7 @@ test_that("steps 3 and 4 in Japanese: the columns in Japanese, the levels kept a
     expect_match(output$`ai-status_line`$html,
                  "OK 2, WARNING 0, 下書きなし 3, ERROR 0", fixed = TRUE)
     # step 4: the report ID's column as step 3's
+    session$setInputs(`ai-step` = "list")
     tab <- output$`ai-list_table`
     expect_match(tab, "帳票 ID (output_id)", fixed = TRUE)
     expect_match(tab, "最初の問題", fixed = TRUE)
@@ -427,7 +440,7 @@ test_that("step 3: the table, the status line and step 4 show the same level for
       expect_match(output$`ai-list_ticked`$html, sprintf("%d ticked", length(ok)), fixed = TRUE)
       lv
     }
-    session$setInputs(`ai-status_reread` = 1)
+    session$setInputs(`ai-step` = "list", `ai-status_reread` = 1)
     lv <- agree()
     # the check's ERROR is the report's level, not only the table's
     expect_identical(lv[["T-14-1-1"]], "ERROR")
