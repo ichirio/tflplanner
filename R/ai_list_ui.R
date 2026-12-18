@@ -113,15 +113,34 @@ ai_list_panel <- function(ns, t) {
   d$output_id[.ai_adoptable(d) & state %in% c("new", "replace")]
 }
 
+# Whether step 4 has been opened in this session (`input$step`, the steps'
+# tabs, once "list"): TRUE from then on.  The list is read only from then:
+# it checks every draft's R, many seconds with a hundred reports, and is
+# not wanted at every start.
+.ai_list_opened <- function(input) {
+  opened <- shiny::reactiveVal(FALSE)
+  o <- shiny::observe({
+    if (identical(input$step, "list")) {
+      opened(TRUE)
+      o$destroy()
+    }
+  })
+  opened
+}
+
 # The server part: `path()` the study's folder, `ver()` bumped when the
-# answers are checked again, `reload_now()` the app's
+# answers are checked again, `reload_now()` the app's.  `shown()`: whether
+# step 4 has been opened (.ai_list_opened()); until then the list is not
+# read (NULL, as with no study).
 #' @noRd
 ai_list_server <- function(input, output, session, path, ver, reload_now, notify, guarded, t,
-                           dirty = function() FALSE, levels = function() NULL) {
+                           dirty = function() FALSE, levels = function() NULL,
+                           shown = function() TRUE) {
   ns <- session$ns
   again <- shiny::reactiveVal(0L)
   shiny::observeEvent(input$list_reread, again(again() + 1L))
   listed <- shiny::reactive({
+    if (!isTRUE(shown())) return(NULL)
     ver()
     again()
     # (the levels step 3 shows laid over it: one level a report)
