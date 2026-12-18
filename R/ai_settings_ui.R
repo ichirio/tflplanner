@@ -255,21 +255,21 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
                        if (identical(mine, r$name)) shiny::span(class = "badge text-bg-primary ms-1", t("This study"))),
         shiny::tags$td(.ai_settings_kind_label(r$kind, t),
                        if (isTRUE(r$untested)) shiny::div(class = "text-muted", paste0(t("Untested"), " (untested)"))),
-        shiny::tags$td(if (is.na(r$model)) "—" else r$model,
+        shiny::tags$td(if (is.na(r$model)) "\u2014" else r$model,
                        if (!r$model_set && !is.na(r$model)) shiny::span(class = "text-muted", t("(default)"))),
         shiny::tags$td(if (r$endpoint_set || is.na(.ai_api_kinds[[r$kind]]$endpoint)) {
           shiny::span(class = "text-muted text-break", title = r$endpoint, .ai_settings_short(r$endpoint))
         } else {
           t("default")
         }),
-        shiny::tags$td(if (is.na(r$region)) "—" else r$region),
+        shiny::tags$td(if (is.na(r$region)) "\u2014" else r$region),
         shiny::tags$td(r$auth),
         shiny::tags$td(
           paste0(w$place, if (length(w$vars) && identical(r$where, "env")) ":"), " ",
           .ai_settings_code(w$vars),
           if (identical(r$auth, "sigv4")) shiny::div(class = "text-muted", t("The keyring is not used (sigv4)"))),
         shiny::tags$td(class = "text-nowrap",
-                       if (is.null(lt)) "—" else shiny::tagList(
+                       if (is.null(lt)) "\u2014" else shiny::tagList(
                          .ai_settings_badge(lt$ok), shiny::br(),
                          shiny::span(class = "text-muted", .ai_settings_when(lt$at)))))
     })
