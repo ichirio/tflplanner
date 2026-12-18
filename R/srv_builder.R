@@ -106,7 +106,7 @@
                identical(builder_case(), "meta"))
     id <- current()
     if (isTRUE(auto_read[[id]])) return()
-    st <- tryCatch(ard_status(shiny::isolate(current_study())), error = function(e) NULL)
+    st <- tryCatch(.ard_status(shiny::isolate(current_study()), only = id), error = function(e) NULL)
     if (is.null(st) || !.ard_rows_ready(shiny::isolate(current_study()), id, st)) return()
     auto_read[[id]] <- TRUE
     m <- NULL

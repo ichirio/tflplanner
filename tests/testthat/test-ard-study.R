@@ -278,6 +278,25 @@ test_that("a report's code lists reach its ARD program", {
   o$planner <- set_codelist(o$planner, "DM", data.frame(variable = "AGEGR1",
     value = "none", order = "5", stringsAsFactors = FALSE))
   expect_equal(ard_status(o)$state, "outdated")
+  # (a preview's question, its one report: the same answer)
+  expect_identical(.ard_status(o, only = "DM"), ard_status(o))
+})
+
+test_that("one report's ARD state is its row of every report's", {
+  skip_on_cran()
+  local_home2()
+  s <- create_sample_study(run = FALSE)
+  all_w <- ard_status(s)
+  all_r <- ard_status(s, from = "run")
+  ids <- all_w$output_id[c(1L, 2L, nrow(all_w))]
+  for (id in ids) {
+    expect_identical(.ard_status(s, only = id), all_w[all_w$output_id == id, , drop = FALSE] |>
+                       `rownames<-`(NULL))
+    expect_identical(.ard_status(s, "run", only = id), all_r[all_r$output_id == id, , drop = FALSE] |>
+                       `rownames<-`(NULL))
+  }
+  # (a report the definition has no analyses for: no row)
+  expect_identical(nrow(.ard_status(s, only = "NO-SUCH")), 0L)
 })
 
 test_that("the analysis data is saved, reopened and run (tflspec #135)", {
