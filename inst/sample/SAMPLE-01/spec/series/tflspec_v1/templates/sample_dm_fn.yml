@@ -226,7 +226,7 @@ params:
   max_rows:
     type: number
     input: text
-    default: !series max_rows
+    default: !series max_rows_sample_dm_fn
     step: content
     tier: other
     description: The most rows a page holds.

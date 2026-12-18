@@ -397,8 +397,9 @@ derive:
   use_linetypes: {if: "{linetypes}", then: true}
   use_colours: {if: "{colours}", then: true}
   use_palette: {if: "{colours}", else: true}
-  # the legend's names, each with its N (BIGN), when asked for
-  legend_labels: {if: "{legend_n}", then: 'tfl_legend_n(ard, "{by}")'}
+  # the legend's names: each group's label in the report's code list (the
+  # data, the ARD and the colours keep the codes), with its N (BIGN) when asked for
+  legend_labels: {if: "{legend_n}", then: 'tfl_legend_n(ard, "{by}")', else: 'tfl_code_labels("{by}")'}
   inside: {if: "{legend_position}", is: inside, then: "{legend_inside}"}
   x_tr: {if: "{inside}", is: top_right, then: 0.98}
   x_br: {if: "{inside}", is: bottom_right, then: 0.98}
@@ -528,10 +529,11 @@ content:
   - theme: {legend.background: !r 'element_rect(colour = "black", fill = "white", linewidth = 0.3)'}
     id: legend_box
     when: {legend_position: inside}
-  - tfl_km_summary: {ard: !r ard, stats: "{summary_stats}", labels: "{summary_labels}", conf_level: "{conf_level}", formats: "{formats}", position: "{summary_position}", size: !r 'tfl_num("risk_text_size", "km")'}
+  - tfl_km_summary: {ard: !r ard, stats: "{summary_stats}", labels: "{summary_labels}", conf_level: "{conf_level}", formats: "{formats}", position: "{summary_position}", size: !r 'tfl_num("risk_text_size", "km")', group_labels: !r 'tfl_code_labels("{by}")'}
     id: summary
     when: "{use_summary}"
-  - add_risktable: {risktable_stats: "{risk_cells}", stats_label: "{risk_headings}", times: "{x_breaks}", size: !r 'tfl_num("risk_text_size", "km")'}
+  # (the groups' rows by their labels in the report's code list: the scale of the table's theme)
+  - add_risktable: {risktable_stats: "{risk_cells}", stats_label: "{risk_headings}", times: "{x_breaks}", size: !r 'tfl_num("risk_text_size", "km")', theme: !r 'list(theme_risktable_default(), scale_y_discrete(labels = tfl_code_labels("{by}")))'}
     id: risktable
     when: "{risktable}"
   - rtfplot: {render_dpi: 300}

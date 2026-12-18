@@ -25,9 +25,9 @@ template does not do. When the TOC or the request names a template, use it
 none fits, write the report as a report SPEC, as the schema says
 (`ai/instructions-table.md`), on the series' most basic template
 (`<series>/standard_<kind>`, the report's own items) or the nearest one, the
-page differences as override cards after the report's own items. When a series' template and a registered one
-both fit, use the series'; use the registered one only when the series' one cannot show a part of the shell, and
-name that part under `ai: confirm`. A default that differs from the shell is no reason: write the argument. Write
+page differences as override cards after the report's own items. Take a template only from the study's series
+(with the series it extends): there are no others. When none fits, write the report as its own items, as above, or
+ask. A default that differs from the shell is no reason that a template does not fit: write the argument. Write
 the template you took and why as one `ai: confirm` item, `{where: template, item: <template>, why: <one sentence>}`.
 A template or an argument `ai/templates.md` does
 not list is an error: use only those it lists.

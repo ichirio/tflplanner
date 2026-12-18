@@ -63,7 +63,7 @@ content:
         AVAL: Week 24, cycle 9 day 1 (mmHg)
         CHG: Change from baseline (mmHg)
   - plan_paginate_rows:
-      max_rows: 30
+      max_rows: 26
       split: group_safe
 tokens:
   OUTPUT_TITLE: 'Systolic Blood Pressure (mmHg): Change from Baseline at Week 24 (Cycle

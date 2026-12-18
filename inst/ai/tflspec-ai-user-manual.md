@@ -1124,7 +1124,7 @@ back): rename the value or choose another separator.
 `tfl_ai_write_requests` `tfl_ai_collect_answers` `tfl_ai_adopt` `tfl_ai_adopted_diff` `tfl_ai_style_prompt` `tfl_ai_style_read` `tfl_ai_style_diff` `tfl_ai_style_adopt` `tfl_ai_reference_build` `tfl_rtf_style_scan` `tfl_rtf_style_tables` `tfl_ai_migrate` `tfl_ai_outputs` `tfl_ai_assumptions` `tfl_ai_study_init`
 `tfl_ai_prepare` `tfl_ai_prepare_settings` `tfl_ai_refresh_agents` `tfl_ai_sample_study` `tfl_ai_requests` `tfl_fill_widths` `tfl_ai_run` `tfl_ai_compare`
 
-**AI through the API (CUI; named connections, keys in the OS key store or the environment, never in a file):** `tfl_ai_api_connection_save` `tfl_ai_api_connections` `tfl_ai_api_connection_delete` `tfl_ai_api_connection_test` `tfl_ai_api_key_where` `tfl_ai_api_key_set` `tfl_ai_api_study_connection` `tfl_ai_api_study_connection_set` `tfl_ai_api_run` `tfl_ai_api_questions` `tfl_ai_api_answer` `tfl_ai_api_resend_answered`
+**AI through the API (CUI; named connections, keys in the OS key store or the environment, never in a file):** `tfl_ai_api_connection_save` `tfl_ai_api_connections` `tfl_ai_api_connection_delete` `tfl_ai_api_connection_test` `tfl_ai_api_key_where` `tfl_ai_api_key_set` `tfl_ai_api_study_connection` `tfl_ai_api_study_connection_set` `tfl_ai_api_run` `tfl_ai_api_start` `tfl_ai_api_jobs` `tfl_ai_api_stop` `tfl_ai_api_questions` `tfl_ai_api_answer` `tfl_ai_api_resend_answered`
 
 On the API route, read the `!r` lines listed (`R CODE`) in each round's log, `ai/api/logs/<run>/<req>-round<n>-files.txt`, before adopting the drafts: that code ran in the check and runs again in the build.
 
@@ -1163,7 +1163,7 @@ On the API route, read the `!r` lines listed (`R CODE`) in each round's log, `ai
 **Figure content functions (a template's `figure:`):** `tfl_figure_fn` `km_curves` `forest_hr`
 
 **Figure style:** `tfl_fig_style` `tfl_fig_style_template`
-`tfl_read_fig_style` `tfl_fig_setup_code` `tfl_fig_palettes` `tfl_time_unit_days`
+`tfl_read_fig_style` `tfl_fig_setup_code` `tfl_fig_palettes` `tfl_time_unit_days` `tfl_code_labels`
 `tfl_check_fig`
 
 **Figure spec (sheets) and quick figures:** `tfl_fig_spec`

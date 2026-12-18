@@ -1,5 +1,5 @@
 # The AI's template catalog and the answer check read the study's series
-# (its copy, else the package's default series), not only the registry
+# (its copy, else the package's default series), and only it (6-3-3-4)
 
 series_study <- function(rename = NULL) {
   d <- tempfile("series-study-")
@@ -24,8 +24,8 @@ test_that("the catalog lists a series template with its required argument", {
   expect_match(txt[at], "series tflspec_v1", fixed = TRUE)
   expect_match(txt[at], "Listing of records", fixed = TRUE)
   expect_true(any(grepl("^  - `from`\\*", txt)))
-  # (the series' templates come before the registry's)
-  expect_lt(at, grep("^- `listing`", txt)[1L])
+  # (only the series' templates: no registered one, 6-3-3-4)
+  expect_false(any(grepl("^- `listing`", txt)))
   short <- .ai_templates_list("listing", short = TRUE)
   expect_true(any(grepl("`from`*", short, fixed = TRUE)))
 })
@@ -39,7 +39,10 @@ test_that("a series template's answer is checked against its definition", {
   bad <- ok(list(name = "tflspec_v1/nope", from = "ADAE"))
   expect_true(any(bad$severity == "error"))
   expect_match(bad$problem[1L], "tflspec_v1/l_records", fixed = TRUE)
-  expect_match(bad$problem[1L], "demog", fixed = TRUE)
+  expect_match(bad$problem[1L], "not a template of the study's series tflspec_v1", fixed = TRUE)
+  # (a registered template's name: not a template of the series, 6-3-3-4)
+  reg <- ok(list(name = "listing", from = "ADAE", columns = cols))
+  expect_match(reg$problem[1L], "'listing' is not a template of the study's series tflspec_v1", fixed = TRUE)
   # (an unknown argument, flat or under args)
   expect_match(ok(c(flat, list(zzz = 1)))$problem, "zzz is not an argument", fixed = TRUE)
   expect_match(ok(list(name = flat$name, args = list(from = "ADAE", columns = cols, zzz = 1)))$problem,
@@ -52,17 +55,6 @@ test_that("a series template's answer is checked against its definition", {
   expect_true(any(.ai_check_template(flat, "F-1", kinds = "figure")$severity == "error"))
 })
 
-test_that("a registry template still passes, flat or under args; an unknown flat argument stops", {
-  a <- list(population = "SAF")
-  expect_false(any(.ai_check_template(list(name = "ae_pt_freq", args = a), "T-1")$severity == "error"))
-  expect_false(any(.ai_check_template(list(name = "ae_pt_freq", population = "SAF"), "T-1")$severity == "error"))
-  p <- .ai_check_template(list(name = "ae_pt_freq", zzz = 1), "T-1")
-  expect_match(p$problem, "zzz is not an argument", fixed = TRUE)
-  p <- .ai_check_template(list(name = "no_such_one"), "T-1")
-  expect_match(p$problem, "tflspec_v1/l_records", fixed = TRUE)
-  expect_match(p$problem, "ae_pt_freq", fixed = TRUE)
-})
-
 test_that("a study's copy of its series is what the catalog and the check read", {
   d <- series_study(c("l_records", "renamed_listing"))
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
@@ -70,7 +62,7 @@ test_that("a study's copy of its series is what the catalog and the check read",
   expect_true("tflspec_v1/renamed_listing" %in% shown$name)
   expect_false("tflspec_v1/l_records" %in% shown$name)
   expect_identical(shown$source[shown$name == "tflspec_v1/renamed_listing"], "series")
-  expect_true("ae_pt_freq" %in% shown$name)
+  expect_false("ae_pt_freq" %in% shown$name)
   txt <- .ai_templates_list(c("table", "listing"), study_dir = d)
   expect_true(any(grepl("^- `tflspec_v1/renamed_listing`", txt)))
   expect_false(any(grepl("^- `tflspec_v1/l_records`", txt)))

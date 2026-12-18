@@ -50,7 +50,7 @@ content:
           cols: .values
           text: Value
   - plan_paginate_rows:
-      max_rows: 24
+      max_rows: 26
 tokens:
   OUTPUT_TITLE: Study Information
   OUTPUT_POPULATION: All Subjects

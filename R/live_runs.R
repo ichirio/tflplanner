@@ -10,8 +10,12 @@
 
 .live_dir <- function(home = tflplanner_home()) file.path(home, "live_runs")
 
-.live_file <- function(study_id, home = tflplanner_home()) {
-  file.path(.live_dir(home), paste0(tflspec::.file_safe(study_id), ".dcf"))
+# `kind`: "run" an official run (<study_id>.dcf); "ai_api" a send to the
+# AI's API (<study_id>.ai_api.dcf, ai_api_job.R): a study can have one of
+# each going on, and no update while any goes on
+.live_file <- function(study_id, home = tflplanner_home(), kind = "run") {
+  file.path(.live_dir(home), paste0(tflspec::.file_safe(study_id), if (!identical(kind, "run")) paste0(".", kind),
+                                    ".dcf"))
 }
 
 # The process's create time, as a number (seconds), NA when it is gone
@@ -22,15 +26,15 @@
 
 # Record a run that started: `px` a processx process
 .record_run <- function(px, study, what, before = character(),
-                        home = tflplanner_home()) {
-  f <- .live_file(study$meta$study_id, home)
+                        home = tflplanner_home(), kind = "run") {
+  f <- .live_file(study$meta$study_id, home, kind)
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   pid <- px$get_pid()
   write.dcf(data.frame(
     study_id = study$meta$study_id, path = study$path, pid = pid,
     created = format(.proc_created(pid), digits = 15),
     started = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), what = what,
-    before = paste(before, collapse = "|"),
+    before = paste(before, collapse = "|"), kind = kind,
     tflplanner = as.character(utils::packageVersion("tflplanner")),
     stringsAsFactors = FALSE), f)
   invisible(f)
@@ -44,13 +48,17 @@
 }
 
 # The official runs going on now, in any study of the home: a data frame,
-# one row a run (study_id, path, pid, started, what)
+# one row a run (study_id, path, pid, started, what, kind: "run" or
+# "ai_api"; a record without it is an official run's)
 .live_runs <- function(home = tflplanner_home()) {
-  cols <- c("study_id", "path", "pid", "started", "what")
+  cols <- c("study_id", "path", "pid", "started", "what", "kind")
   empty <- as.data.frame(stats::setNames(replicate(length(cols), character(), simplify = FALSE), cols))
   recs <- .live_records(home)
   if (!length(recs)) return(empty)
-  out <- do.call(rbind, lapply(recs, function(r) as.data.frame(r[cols], stringsAsFactors = FALSE)))
+  out <- do.call(rbind, lapply(recs, function(r) {
+    r$kind <- r$kind %||% "run"
+    as.data.frame(r[cols], stringsAsFactors = FALSE)
+  }))
   rownames(out) <- NULL
   out
 }
@@ -71,8 +79,8 @@
 }
 
 # The run going on in a study, or NULL
-.live_run <- function(study_id, home = tflplanner_home()) {
-  f <- .live_file(study_id, home)
+.live_run <- function(study_id, home = tflplanner_home(), kind = "run") {
+  f <- .live_file(study_id, home, kind)
   if (!file.exists(f)) return(NULL)
   r <- tryCatch(as.list(read.dcf(f)[1L, ]), error = function(e) NULL)
   if (is.null(r) || !.run_alive(r)) {
@@ -97,6 +105,8 @@
 
 # The message for runs going on, when they keep something from happening
 .live_runs_text <- function(runs, t = identity) {
-  paste(sprintf(t("The official run of %s is going on (started %s)."),
-                runs$study_id, substr(runs$started, 12L, 16L)), collapse = " ")
+  ai <- (runs$kind %||% rep("run", nrow(runs))) %in% "ai_api"
+  fmt <- rep(t("The official run of %s is going on (started %s)."), nrow(runs))
+  fmt[ai] <- t("The AI send of %s is going on (started %s).")
+  paste(sprintf(fmt, runs$study_id, substr(runs$started, 12L, 16L)), collapse = " ")
 }
