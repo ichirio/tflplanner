@@ -424,5 +424,5 @@ test_that("the template prompts: required arguments always, the others only when
     expect_false(grepl("asks to differ from the default", txt, fixed = TRUE), info = f)
   }
   # the figure example gives the efficacy set of its required `population`
-  expect_match(.ai_prompt_file("templates-figure"), "name: tflspec_v1/f_km_fn\n  from: ADTTE\n  subject_from: ADSL\n  population: FAS", fixed = TRUE)
+  expect_match(.ai_prompt_file("templates-figure"), "name: tflspec_v1/f_km\n  from: ADTTE\n  subject_from: ADSL\n  population: FAS", fixed = TRUE)
 })

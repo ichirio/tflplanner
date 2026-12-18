@@ -1,55 +1,30 @@
 id: F-14-2-2
 kind: figure
-template: {name: [tflspec_v1/page_standard, tflspec_v1/style_figure]}
 label: Kaplan-Meier Plot of Overall Survival
-data:
-  source: code
+template:
+  name: tflspec_v1/f_km
+  from: ADTTE
+  subject_from: ADSL
   population: ITT
-  steps:
-    - step: read
-      dataset: ADTTE
-    - step: param
-      value: OS
-    - step: survfit
-      name: fit
-      time: AVAL
-      censor: CNSR
-      by: TRT01P
-content:
-  - km_curve:
-      linewidth: 0.3
-  - censor_mark:
-      shape: plus
-      size: 3
-      stroke: 0.6
-plot:
+  param: OS
+  by: TRT01P
+  legend_position: inside
   x_label: Time (Months)
   y_label: Survival Probability
-  colour_by: TRT01P
-  palette: treatment
-  legend: inside
-  x_min: 0
-  y_min: 0
-  y_max: 1
-  y_by: 0.2
-  dpi: 300
-  base_size: 10
-  theme: boxed
 ai:
   assumptions:
-    - where: data
+    - where: template
       item: arm
       assumption: 'Treatment variable for the curves: TRT01P (planned), because the
         analysis set is the Intent-To-Treat population'
       value: TRT01P
       question: Planned (TRT01P) or actual (TRT01A) treatment for the curves?
-    - where: data
+    - where: template
       item: time
       assumption: 'AVAL is already in months (AVALU is MONTHS in the ADaM summary):
-        no conversion'
+        the template''s time unit, months, needs no conversion'
       question: Is OS's AVAL in months?
-    - where: plot
+    - where: template
       item: x axis
       assumption: the x axis' breaks are the default; the shell gives none
       question: Ticks every 6 months?
-
