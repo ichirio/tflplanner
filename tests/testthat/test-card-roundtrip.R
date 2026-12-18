@@ -335,3 +335,19 @@ test_that("a map table's headings are the definition's column labels", {
   th <- regmatches(hj, gregexpr("<th>[^<]*</th>", hj))[[1L]]
   expect_identical(enc2utf8(th[1:2]), c("<th>\u5217</th>", "<th>\u5e45</th>"))
 })
+
+test_that("SR1301: plan_empty's when written by hand as true, false or !r survives a save", {
+  skip_if_not(grepl("logical", tflspec::tfl_schema("plan_empty")$args$when$type, fixed = TRUE),
+              "tflspec whose plan_empty when takes no logical")
+  for (w in list(TRUE, FALSE)) {
+    r <- round_trip("plan_empty", list(text = "None.", when = w), fids = "when")
+    expect_identical(r$args$when, w)
+  }
+  expect_identical(round_trip("plan_empty", list(text = "None.", when = "all_zero"),
+                              fids = "when")$args$when, "all_zero")
+  # (the R switch on, as the card shows an R value)
+  r <- round_trip("plan_empty", list(text = "None.", when = tflspec::tfl_r("nrow(ard) == 0")),
+                  set = list(when__isr = TRUE, when__r = "nrow(ard) == 0"))
+  expect_true(shown_value(r$html, "c__when__isr"))
+  expect_match(args_to_r("plan_empty", r$args), "when = nrow(ard) == 0", fixed = TRUE)
+})
