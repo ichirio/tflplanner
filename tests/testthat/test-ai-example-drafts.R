@@ -53,3 +53,18 @@ test_that("#1195: the figure task's draft in the example study checks with no ti
   r <- suppressMessages(tflspec::tfl_check_spec(d, output_id = "F-14-2-2"))
   expect_false(any(r$part %in% "page" & r$item %in% "titles"))
 })
+
+test_that("#1192: the figure task's template example parses clean; data steps or plot: beside a template are refused", {
+  txt <- .ai_prompt_file("templates-figure")
+  expect_false(grepl("step: read", txt, fixed = TRUE))
+  ex <- regmatches(txt, regexpr("```yaml\n(.|\n)*?```", txt, perl = TRUE))
+  lines <- strsplit(ex, "\n", fixed = TRUE)[[1L]]
+  a <- tfl_ai_parse(lines, "figure")
+  expect_identical(NROW(a$problems), 0L)
+  expect_s3_class(a$design, "tfl_ai_tpl_figure")
+  expect_true("tflspec_v1/f_km" %in% unlist(a$design$template))
+  old <- append(lines, c("data:", "  - {step: read, dataset: ADTTE}"), after = 1L)
+  expect_gt(NROW(tfl_ai_parse(old, "figure")$problems), 0L)
+  old <- append(lines, "plot: {legend: bottom}", after = 1L)
+  expect_gt(NROW(tfl_ai_parse(old, "figure")$problems), 0L)
+})
