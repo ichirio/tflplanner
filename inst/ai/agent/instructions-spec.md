@@ -217,36 +217,32 @@ analysis:
   - {id: SHIFT, method: categorical, data: lb_worst, by: [TRT01A, PARAMCD], variables: [WORST], denominator: column}
 ```
 
-A figure from a template with its own data (`tflspec_v1/f_km_fn`): the template by `name`, its arguments beside it, and its data as
-`steps` under `data` (never a bare list) -- the data stage only: `read`,
-`param` (the same endpoint as the template's required `param` argument; and a record condition the shell names).  **Not the template's
-own steps**: no `survfit`, no `time_unit` -- the template makes them, and
-the check refuses a draft that writes them.  Never drop `data.steps`
-either: without them the figure would be of every parameter.  The
-analysis set is the template's required `population` argument (written
-once, beside `name`; not again on `data`), never a step: the program joins the records to its subjects (the check
-names a `flag` step on the set's flag, `ITTFL`; `flag` is for a record
-flag, `ANL01FL`).
+A figure from a series template (`tflspec_v1/f_km`, made of cards): the
+template by `name` and its arguments beside it.  The template reads and
+selects its own data: the endpoint is its required `param` argument, the
+analysis set its required `population` argument (each written once,
+beside `name`), a record condition the shell names its `where` argument.
+**No `data:` steps and no `plot:`**: the check refuses a template report
+whose `data` is `{source, steps}`, and a figure made of cards does not
+read `plot:`.  The axis titles, limits and the legend are the template's
+arguments (`x_label`, `y_label`, `x_max`, `y_max`, `legend_position`).
+The template makes the time unit and the fit (`survfit`) itself.
 
 ```yaml
 id: F-14-2-2
 kind: figure
 label: "Kaplan-Meier Plot of Overall Survival"
 template:
-  name: tflspec_v1/f_km_fn
+  name: tflspec_v1/f_km
   from: ADTTE
   subject_from: ADSL
   population: ITT
   param: OS
   by: TRT01P
   time_unit: months
-  legend: inside
-data:
-  source: code
-  steps:
-    - {step: read, dataset: ADTTE}
-    - {step: param, value: OS}
-plot: {x_label: "Time (Months)", y_label: "Survival Probability"}
+  legend_position: inside
+  x_label: "Time (Months)"
+  y_label: "Survival Probability"
 page:
   titles:
     "1": {center: "Figure 14.2.2"}
@@ -427,10 +423,11 @@ Group: {RENALGR}"`.
   titles (`x_label: ""` for none), limits and steps (`x_by`, `y_min`,
   `y_max`, `y_by`), `legend` and `legend_title`, and the colours of some
   values (`colours: {CR: darkgreen, PD: "#D62728"}`, the `colour_by`
-  variable's values).  Prefer `plot:` for them.  `x_by`, `y_by` and
-  `colours` work only in `plot:`; `tflspec_v1/f_km_fn` also
-  takes `x_label`, `y_label` and `legend` as arguments under `template:`;
-  set one thing in one place only.  A `content:` item (a layer of the
+  variable's values).  Prefer `plot:` for them in a figure of layers.
+  A figure from a series template made of cards (`tflspec_v1/f_km`)
+  reads no `plot:`: give its arguments under `template:` instead
+  (`x_label`, `y_label`, `x_max`, `y_max`, `legend_position`).  Set one
+  thing in one place only.  A `content:` item (a layer of the
   figure's own, `- geom_hline: {yintercept: 0.5, linetype: dashed}`) is for
   what no argument or setting does -- never both for one thing.
 - **A listing**: a listing column's `width:` in the shell's proportions,
@@ -475,7 +472,7 @@ otherwise, and a condition copied as it is can keep no record.
 |---|---|
 | `{left: MedDRA version 27.0, fictional dictionary.}` | `{left: "MedDRA version 27.0, fictional dictionary."}` -- a comma, a colon or `#` in a text: quote it |
 | `label: Shift Table of Laboratory Values: Baseline versus Worst` | `label: "Shift Table of Laboratory Values: Baseline versus Worst"` -- `: ` inside a value is a YAML error; quote every free text |
-| `template: {name: tflspec_v1/f_km_fn, ...}` with `data.steps` holding `survfit`, or with no `data.steps` | the data stage only: `read`, `param` -- the template makes `time_unit` and `survfit` |
+| `template: {name: tflspec_v1/f_km, ...}` with `data: {source: code, steps: [...]}`, or with `plot:` | the template's arguments only -- `param`, `population`, `where`, `x_label`, `y_label`, `legend_position`: the template reads its own data and does not read `plot:` |
 | a figure's `{step: flag, variable: SAFFL}` (or a condition on the set's flag) | `data: {source: code, population: SAF, steps: [...]}` -- the analysis set is the report's, on its data; the program joins the records to its subjects |
 | `where: !r TRTEMFL == "Y"` (works, but needs no tag) | `where: TRTEMFL == "Y"` -- a condition is written bare (names, numbers, strings, `== != < <= > >=`, `& \| !`, `%in% c(...)`, `is.na()`, parentheses); R beyond that (`between()`) carries `!r` |
 | `data: [{step: read, dataset: ADTTE}, ...]` | `data: {source: code, steps: [{step: read, dataset: ADTTE}, ...]}` |
@@ -511,7 +508,8 @@ otherwise, and a condition copied as it is can keep no record.
 7. Nothing of the look; the digits only where the shell shows them.
 8. `ai:` is the last top-level key: `assumptions` (each with `from` when
    from a decision) and `confirm`.
-9. A template with its own data (`tflspec_v1/f_km_fn`) has
-   `data.steps` of `read` and `param` -- and none of the template's own
-   steps (`survfit`, `time_unit`).  A figure's analysis set is its
-   data's `population:`, never a `flag` step on the set's flag.
+9. A figure from a series template (`tflspec_v1/f_km`) has no `data:`
+   steps and no `plot:`: the endpoint is its `param` argument, the
+   analysis set its `population` argument, the axes and legend its
+   arguments.  A figure's analysis set is never a `flag` step on the
+   set's flag.

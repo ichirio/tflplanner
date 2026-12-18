@@ -92,8 +92,8 @@ templates/f_km_fn.yml:
     source: package
     version: 0.0.24.9238
     template: f_km_fn
-  at: 2026-12-17 10:30:53
-  md5: 4efec5e1b09cee714cecdf0065515441
+  at: 2026-12-19 00:10:00
+  md5: 67b7f042bb75faf77b5924f7138a344a
 templates/f_trend.yml:
   from:
     source: package
