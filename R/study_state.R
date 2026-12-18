@@ -10,15 +10,7 @@
 # edited one first copied to programs/.edited/.
 .gen_line <- "^#  (Generated|Checksum)  *:"
 
-# (md5sum() reads a file: one file of the session's, written over each
-# time -- a new file made and deleted for each program made a save slow)
-.hash_file <- new.env()
-.body_hash <- function(lines) {
-  f <- .hash_file$path
-  if (is.null(f)) f <- .hash_file$path <- tempfile("tflplanner-hash-")
-  writeLines(enc2utf8(lines[!grepl(.gen_line, lines)]), f, useBytes = TRUE)
-  unname(tools::md5sum(f))
-}
+.body_hash <- function(lines) .md5_lines(lines[!grepl(.gen_line, lines)])
 
 # A program edited by hand, copied to programs/.edited/ before it is
 # written again: named after its place under programs/ and the time
