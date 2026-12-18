@@ -59,6 +59,16 @@ body::after { content: ''; position: fixed; inset: 0; z-index: 2000;
 html.shiny-busy.rp-user-busy body::after { visibility: visible;
   background: rgba(255,255,255,.35);
   transition: visibility 0s .4s, background .2s .4s; }
+/* One busy mark for the whole page, in the middle of the window, while the
+   server works (after 0.4 s: a short update shows none); the outputs show
+   no spinner of their own (shiny::useBusyIndicators(spinners = FALSE)) */
+body::before { content: ''; position: fixed; top: 50%; left: 50%; z-index: 2001;
+  width: 2.5rem; height: 2.5rem; margin: -1.25rem 0 0 -1.25rem;
+  border: .25rem solid var(--bs-primary, #0d6efd); border-right-color: transparent;
+  border-radius: 50%; pointer-events: none; visibility: hidden;
+  animation: rp-spin .75s linear infinite; }
+html.shiny-busy body::before { visibility: visible; transition: visibility 0s .4s; }
+@keyframes rp-spin { to { transform: rotate(360deg); } }
 .rp-code textarea, .rp-code pre { font-family: Consolas, 'Courier New',
   monospace; font-size: 12.5px; }
 /* the code: as tall as the window lets it (the sticky column's), its
@@ -785,6 +795,8 @@ app_ui <- function(lang = "en") {
                             shiny::tags$style(shiny::HTML(.dlg_mark_css)),
                             shiny::tags$script(shiny::HTML(.dlg_mark_js)),
                             shiny::tags$script(shiny::HTML(.updating_js)),
+                            # (one busy mark, the page's: none per output)
+                            shiny::useBusyIndicators(spinners = FALSE, pulse = FALSE),
                             shiny::tags$script(shiny::HTML(.report_pick_js)),
                             shiny::tags$script(shiny::HTML(.dt_adjust_js)),
                             shiny::tags$script(shiny::HTML(.sticky_top_js)),

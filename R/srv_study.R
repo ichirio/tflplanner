@@ -609,7 +609,9 @@
   # (outside any reactive context at startup: its bump() reads rv$ver)
   if (is.null(start)) {
     last <- tflplanner_config()$last_study
-    if (!is.null(last) && last %in% list_studies()$study_id) {
+    # (only one of this version, judged from its heads; an old one is not
+    # opened: its mark is in the list, 1-1-8-6)
+    if (!is.null(last) && .opens_at_start(last)) {
       start <- tryCatch(open_study(last), error = function(e) NULL)
     }
   }
