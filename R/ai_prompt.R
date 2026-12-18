@@ -118,6 +118,11 @@ tfl_ai_schema <- function(task, parts = NULL) {
 
 # The schema; `templates` restricts a figure's template list.
 .ai_schema <- function(task, parts = NULL, templates = NULL) {
+  .ai_call_memoized("schema", list(task, parts, templates),
+                    function() .ai_schema_make(task, parts, templates))
+}
+
+.ai_schema_make <- function(task, parts = NULL, templates = NULL) {
   known <- .ai_schema_parts(task)
   parts <- parts %||% known
   pieces <- if (task == "figure") {
