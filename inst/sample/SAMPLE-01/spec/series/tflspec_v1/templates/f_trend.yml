@@ -361,6 +361,8 @@ derive:
   tr_x_discrete: {if: "{x_type}", is: discrete, then: "factor({x}, levels = unique({x}))"}
   tr_x_continuous: {if: "{x_type}", is: continuous, then: "as.numeric({x})"}
   tr_x: {last: ["{tr_x_discrete}", "{tr_x_continuous}"]}
+  # (a discrete x's values by their labels in the report's code list)
+  tr_use_x_labels: {if: "{x_type}", is: discrete, then: true}
   # the groups as drawn, the first group on top in the N table
   tr_n_group: {value: "factor({by}, levels = rev(unique({by})))"}
   tr_dodge: {value: "position_dodge(width = {dodge})"}
@@ -405,8 +407,9 @@ derive:
   tr_level_args: {if: "{tr_has_level}", then: "conf.level = {conf_level}"}
   use_colours: {if: "{colours}", then: true}
   use_palette: {if: "{colours}", else: true}
-  # the legend's names, each with its N (BIGN), when asked for
-  legend_labels: {if: "{legend_n}", then: 'tfl_legend_n(ard, "{by}")'}
+  # the legend's names: each group's label in the report's code list (the
+  # data, the ARD and the colours keep the codes), with its N (BIGN) when asked for
+  legend_labels: {if: "{legend_n}", then: 'tfl_legend_n(ard, "{by}")', else: 'tfl_code_labels("{by}")'}
   # the limits as a band: its colours the groups'
   tr_band_palette: {if: "{interval}", is: ribbon, then: "{use_palette}"}
   tr_band_colours: {if: "{interval}", is: ribbon, then: "{use_colours}"}
@@ -484,6 +487,8 @@ content:
         when: "{tr_use_y_ticks}"
       - scale_x_continuous: {breaks: "{tr_x_ticks}"}
         when: "{tr_use_x_ticks}"
+      - scale_x_discrete: {labels: !r 'tfl_code_labels("{x}")'}
+        when: "{tr_use_x_labels}"
       - coord_cartesian: {ylim: !r "{tr_y_range}"}
         when: "{tr_use_range}"
       - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", fill: "{tr_band_title}", shape: "{tr_shape_title}", linetype: "{tr_linetype_title}"}
@@ -496,6 +501,7 @@ content:
       - geom_text: {size: !r 'tfl_num("text_size")'}
       - scale_colour_tfl: "{palette_n}"
       - scale_colour_manual: "{colour_n}"
+      - scale_y_discrete: {labels: !r 'tfl_code_labels("{by}")'}
       - labs: {title: "{n_title}", x: !r NULL, "y": !r NULL}
       - theme_void: {}
       - theme: {axis.text.y: !r 'element_text(hjust = 1)', plot.title: !r 'element_text(size = rel(0.9))'}

@@ -335,7 +335,7 @@
 "The levels of the rows, outer first.","行の階層。外側から順に。"
 "The printed columns, left to right, one row a column (listing_col).","出力する列。左から順に、1 行が 1 列（listing_col）。"
 "The records' order, a minus for descending (the data row lst_sub's arrange, after the by variables); empty for the data's order.","レコードの順。マイナスで降順（データの行 lst_sub の arrange。by の変数の後）。空欄ならデータの順。"
-"The reference arm; empty for the first in the code list.","基準群。空欄ならコードリストの最初。"
+"The reference arm of the hazard ratios, whatever the code list's order; empty for the first arm with subjects in the code list's order.","ハザード比の基準群（コードリストの順に関わらず）。空欄なら、コードリストの順で被験者のいる最初の群。"
 "The row label of each variable; empty for the variable's label.","変数ごとの行ラベル。空欄なら変数のラベル。"
 "The rows of a continuous variable, label to cell template, in order.","連続変数の行。ラベルからセルのテンプレートへ、順に。"
 "The sentence shown when no record is left (plan_empty); empty for none.","レコードが残らない時に出す文（plan_empty）。空欄ならなし。"
