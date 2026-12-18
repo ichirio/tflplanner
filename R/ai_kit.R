@@ -49,20 +49,22 @@
                                "data/adam/advs.rds")),
     populations = .ai_df(population_id = "SAF", dataset = "ADSL",
                          where = "SAFFL == \"Y\"", label = "Safety Analysis Set"),
-    # T-1: the Total column's N is the analysis set's (total_n)
+    # T-1: the Total column's N is the analysis set's (total_n); BIGN, each
+    # arm's N of the column header's (N={n})
     analyses = .ai_df(
-      output_id = c("T-1", "T-1", "T-1", "T-2"),
-      analysis_id = c("N", "AGE", "CAT", "AE"),
-      label = c("Subjects", "Age (years)", "Sex and age group", "TEAEs by SOC and PT"),
-      method = c("total_n", "continuous", "categorical", "hierarchical"),
-      dataset = c("ADSL", "ADSL", "ADSL", "ADAE"),
+      output_id = c("T-1", "T-1", "T-1", "T-1", "T-2", "T-2"),
+      analysis_id = c("N", "AGE", "CAT", "BIGN", "AE", "BIGN"),
+      label = c("Subjects", "Age (years)", "Sex and age group", "Subjects by arm",
+                "TEAEs by SOC and PT", "Subjects by arm"),
+      method = c("total_n", "continuous", "categorical", "categorical", "hierarchical", "categorical"),
+      dataset = c("ADSL", "ADSL", "ADSL", "ADSL", "ADAE", "ADSL"),
       population_id = "SAF",
-      where = c("", "", "", "TRTEMFL == \"Y\""),
-      by = c("", "TRT01A", "TRT01A", "TRT01A"),
-      overall = c("", "TRUE", "TRUE", ""),
-      variables = c("", "AGE", "SEX | AGEGR1", "AEBODSYS | AEDECOD"),
+      where = c("", "", "", "", "TRTEMFL == \"Y\"", ""),
+      by = c("", "TRT01A", "TRT01A", "", "TRT01A", ""),
+      overall = c("", "TRUE", "TRUE", "", "", ""),
+      variables = c("", "AGE", "SEX | AGEGR1", "TRT01A", "AEBODSYS | AEDECOD", "TRT01A"),
       # the subjects with at least one TEAE: the row above the SOCs
-      args = c("", "", "", "over_variables = TRUE")))
+      args = c("", "", "", "", "over_variables = TRUE", "")))
 }
 
 .ai_example_table <- function() {
@@ -346,6 +348,25 @@
                  title = "A made-up study (tflspec's oncology sample data)"))
   r <- suppressMessages(tflspec::tfl_yaml_from_sheets(sheets, dir, overwrite = TRUE, figures = "items"))
   unlink(file.path(dir, "spec", "_not_converted.yml"))
+  # (a table's analyses read the report's data rows, the subjects' row
+  # holding the analysis set, as an agent writes them)
+  for (f in file.path(dir, "spec", "outputs", paste0(ids[rep_$report$type == "table"], ".yml"))) {
+    if (file.exists(f)) tflspec::tfl_write_output(.ai_example_data_rows(tflspec::tfl_read_output(f)), f)
+  }
+  # (the series' header prints the titles -- {OUTPUT_LABEL}, the label,
+  # the analysis set: no `page: titles`, or they print twice; the printed
+  # label the TOC's, as the ids do not give it -- #1196)
+  if (length(.ai_prompt_titles_in_header(dir))) {
+    for (id in ids) {
+      f <- file.path(dir, "spec", "outputs", paste0(id, ".yml"))
+      if (!file.exists(f)) next
+      o <- tflspec::tfl_read_output(f)
+      o$page$titles <- NULL
+      if (!length(o$page)) o$page <- NULL
+      o$tokens <- c(list(OUTPUT_LABEL = title_of(id, "1")), o$tokens)
+      tflspec::tfl_write_output(o, f)
+    }
+  }
   # (the company's tokens the series page names, {COMPANY} and {STATUS}:
   # options.yml's, as tfl_ai_study_init() writes them)
   opt <- tflspec::.study_path("options", dir)
@@ -368,6 +389,37 @@
 }
 
 # 06_example_spec.md: the example study's files in the answer's form
+# A table report's analyses written on their dataset and analysis set (the
+# sheets' form) moved onto the report's data rows: `adsl_sub`, the analysis
+# set's subjects, and `<dataset>_sub`, a dataset's records of those
+# subjects with the analysis's `where:`; each analysis then names its row
+.ai_example_data_rows <- function(o) {
+  an <- o$ard$analyses
+  if (!length(an) || length(o$ard$analysis_data)) return(o)
+  pop <- unique(unlist(lapply(an, function(a) a$population)))
+  if (length(pop) != 1L) return(o)
+  rows <- list(list(id = "adsl_sub", from = "ADSL", population = pop))
+  for (i in seq_along(an)) {
+    a <- an[[i]]
+    ds <- as.character(a$dataset %||% "ADSL")
+    id <- "adsl_sub"
+    if (!identical(ds, "ADSL")) {
+      id <- paste0(tolower(ds), "_sub")
+      r <- list(id = id, from = ds, subjects_in = "adsl_sub")
+      if (!is.null(a$where)) r$where <- a$where
+      rows[[length(rows) + 1L]] <- r
+    }
+    a$dataset <- NULL
+    a$population <- NULL
+    if (!identical(id, "adsl_sub")) a$where <- NULL
+    an[[i]] <- c(a[c("id", "label", "method")], list(data = id),
+                 a[setdiff(names(a), c("id", "label", "method"))])
+  }
+  o$ard$analysis_data <- rows
+  o$ard$analyses <- an
+  o
+}
+
 .ai_example_spec_md <- function() {
   d <- file.path(tempfile("ai-example-"))
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
@@ -482,6 +534,8 @@
     blk("spec/outputs/T-1.yml",
         "id: T-1",
         "kind: table",
+        "label: Demographic Characteristics      # the title the header prints ({OUTPUT_TITLE})",
+        "tokens: {OUTPUT_LABEL: Table 14.1.1}    # the printed number, when the id does not give it",
         "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}   # its kind's page and look",
         "codelists:                     # a variable's values, in the order printed",
         "  SEX:",
@@ -505,15 +559,13 @@
         "      header:",
         "        - {line: '1', cols: .values, span: each, text: '{col}'}",
         "        - {line: '2', cols: .values, span: each, text: '(N={n})'}",
-        "page:",
-        "  titles:                      # only when the study's page header does not print the titles",
-        "    '1': {center: Table 14.1.1}",
-        "    '2': {center: Demographic Characteristics}",
+        "page:                          # no titles: the series' header prints them",
         "  footnotes:",
         "    '1': {left: A footnote of this table.}"),
     blk("spec/outputs/L-1.yml",
         "id: L-1",
         "kind: listing",
+        "label: Serious Adverse Events",
         "template: {name: tflspec_v1/page_standard}",
         "data:                          # the records: one definition each, the listing prints the last",
         "  - id: ae_ser",
@@ -527,15 +579,15 @@
         "      cols:                    # one listing_col() a printed column",
         "        - {fn: listing_col, args: {vars: [USUBJID], label: Subject}}",
         "        - {fn: listing_col, args: {vars: [AEBODSYS, AEDECOD], label: 'SOC /\\nPT'}}",
-        "page:",
-        "  titles:",
-        "    '1': {center: Listing 16.2.7}"),
+        "tokens: {OUTPUT_LABEL: Listing 16.2.7}"),
     blk("spec/outputs/F-1.yml",
         "id: F-1",
         "kind: figure",
+        "label: Mean (SE) Systolic Blood Pressure by Visit",
         "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_figure]}",
         "data:",
         "  source: code",
+        "  population: SAF              # the analysis set whose subjects' records are read",
         "  steps:                       # the figure's data, a step each",
         "    - {step: read, dataset: ADVS}",
         "    - {step: param, value: SYSBP}",
@@ -549,9 +601,7 @@
         "  - labs: {x: Visit, 'y': Mean (SE)}",
         "  - theme_tfl: {}                            # the company standard's theme",
         "  - rtfplot: {render_dpi: 300}              # the image: always the last item",
-        "page:",
-        "  titles:",
-        "    '1': {center: Figure 14.2.1}"),
+        "tokens: {OUTPUT_LABEL: Figure 14.2.1}"),
     blk("spec/_assumptions.yml",
         "# one item for everything decided without being told",
         "- output_id: T-1",

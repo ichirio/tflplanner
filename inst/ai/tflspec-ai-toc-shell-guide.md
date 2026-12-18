@@ -574,14 +574,15 @@ shells:
 | swimmer | `swimmer_*` | `ggplot`, `geom_segment`, `geom_point` | the events in the legend |
 | forest plot of subgroups | `forest_hr` / `forest_or` | `ggplot`, `geom_vline`, `geom_errorbar`, `geom_point`, `scale_x_log10`; the text at its right a plot of its own, `tfl_text_column` (`wrap_plots`) | the subgroups listed; the comparison arm |
 
-- A request that answers with templates (`tfl_templates()`, not the
-  designer's presets above) has one for a Kaplan-Meier shell, `km`, with
-  the form written as arguments: the survival (`y_type: survival,
-  median_line: true, risk_table: true, ci: none, pvalue: true,
-  censor_marks: true, legend: inside`) or the cumulative percentage (`y_type:
-  risk, y_percent: true, ci: bars, risk_table: true, median_line: false,
-  pvalue: true, censor_marks: false, legend: bottom` -- FDA STF Figures 1,
-  4 and 13, whose report definitions are in `extdata/report-definitions/`).
+- A request that answers with templates (the study's series' templates,
+  listed in `ai/templates.md`, not the designer's presets above) has one for
+  a Kaplan-Meier shell, `tflspec_v1/f_km`, with the form written as its
+  arguments: the survival (`y_type: survival, median_line: true,
+  risktable: true, conf_band: none, summary_stats: [pvalue],
+  censor_mark: true, legend_position: inside`) or the cumulative percentage
+  (`y_type: risk, y_percent: true, risktable: true, median_line: false,
+  summary_stats: [pvalue], censor_mark: false, legend_position: bottom` --
+  FDA STF Figures 1, 4 and 13).
 - The data steps: `read` the dataset, `param` the `PARAMCD`, `flag` the
   population flag, `filter`, `levels`, `summary` / `survfit` (an object
   of its own by `name`: `sm`, `fit`).  The time unit: a KM shell in

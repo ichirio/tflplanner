@@ -56,7 +56,7 @@ K01,ai,error,%s: the sheet %s is not a sheet of the spec.,"Rename it to one of t
 K02,ai,error,%s: the column %s is not a column of the sheet.,Use the blank workbook's headers exactly: %s.
 K03,ai,error,%s is not an output of the TOC.,"Use the TOC's output ids, character for character."
 K04,ai,error,The TOC's output %s has no row on the %s sheet.,"Add the output, or say in _assumptions why it is left out."
-K05,ai,check,"%s: the %s line %s is ""%s""; the TOC has ""%s"".",Copy the TOC's text exactly.
+K05,ai,check,"%s: the printed %s line %s is ""%s""; the TOC has ""%s"".","Copy the TOC's text exactly. Where the series' header prints the titles, they are the report's label ({OUTPUT_TITLE}), its tokens: OUTPUT_LABEL when its id does not give it, and its analysis set, with no page: titles; else the page: titles."
 K06,ai,check,"%s: %s writes a number the specs cannot know: ""%s"".","Use the token ({n}, {PAGE}, {DATETIME}) instead of the number."
 K07,ai,check,The analyses of %s are used by no table of the workbook.,"Add the table's rows, or remove the analyses."
 K08,ai,error,The file has no assumptions: %s.,"List every decision taken without being told: a sheet _assumptions (output_id, sheet, item, assumption, question), or assumptions: in a .yml."

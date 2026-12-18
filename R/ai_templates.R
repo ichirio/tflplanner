@@ -283,15 +283,9 @@
     t <- tflspec::.tpl_get(tt$name[i], "tfl_ai_prepare()")
     p <- tflspec::.tpl_shown(tflspec::tfl_template_params(tt$name[i]))
     pkg <- if (!identical(tt$package[i], "tflspec")) sprintf("; %s's", tt$package[i]) else ""
-    # (a template whose data stage is the report's: the rule beside it)
-    own <- any(vapply(t$params %||% list(), function(p) isTRUE(p$hidden) && identical(p$step, "data"), NA))
-    out <- c(out, sprintf("- `%s`: %s (%s, layout %s%s)%s", tt$name[i], .ai_tpl_description(t),
-                          tt$kind[i], tt$layout[i], pkg,
-                          if (own) paste0(" -- own data: the report writes `data` steps `read`, the analysis ",
-                                          "set, `param`; not the template's own steps (`survfit`, `time_unit`)",
-                                          if (startsWith(tt$name[i], "km_")) paste0(
-                                            "; the arms' order: a `levels` data step on the arm ",
-                                            "variable, not `codelists`")) else ""))
+    # (a report on a template writes its arguments only: no data steps, #1192)
+    out <- c(out, sprintf("- `%s`: %s (%s, layout %s%s)", tt$name[i], .ai_tpl_description(t),
+                          tt$kind[i], tt$layout[i], pkg))
     # (what a trial found only by building: a line under the template)
     if (!short && !is.null(.ai_tpl_notes[[tt$name[i]]])) {
       out <- c(out, paste0("  - note: ", .ai_tpl_notes[[tt$name[i]]]))
@@ -973,11 +967,12 @@
 
 # ---- a figure answered with a template --------------------------------------
 
-# The answer's template, its data stage (`data`: a design's data steps,
-# before the template's call: read, the analysis set, param, filter) and
-# its own layers (each a mapping, a design's layer) and its settings
-# (`plot`, over the template's, as a report written by hand); a design's
-# other parts beside it are not read
+# The answer's template and its own layers (each a mapping, a design's
+# layer).  A report on a series template takes the template's arguments
+# only (spec v3): no data steps -- the template makes its data, the
+# analysis set is its argument -- and no `plot:` -- the axes and the legend
+# are its arguments (#1192); either is an error.  A design's other parts
+# beside it are not read
 .ai_read_tpl_figure <- function(x, p) {
   layers <- x$layers %||% list()
   if (!is.list(layers) || !is.null(names(layers)) ||
@@ -985,16 +980,15 @@
     p <- .ai_problem(p, "layers", "is a list of layers, each a mapping that starts with its `layer`")
     layers <- list()
   }
-  data <- x$data
-  if (!is.null(data) && (!is.list(data) || !is.null(names(data)) ||
-                         !all(vapply(data, function(z) is.list(z) && !is.null(z$step), NA)))) {
-    p <- .ai_problem(p, "data", "is a list of data steps, each a mapping that starts with its `step`")
-    data <- NULL
+  if (length(x$data)) {
+    p <- .ai_problem(p, "data", paste0(
+      "is not written with a template: the template makes its data, and the analysis set is its ",
+      "`population` argument; take the data steps out"))
   }
-  plot <- x$plot
-  if (!is.null(plot) && (!is.list(plot) || (length(plot) && is.null(names(plot))))) {
-    p <- .ai_problem(p, "plot", "is a mapping of the figure's settings (x_label, y_by, legend ...)")
-    plot <- NULL
+  if (length(x$plot)) {
+    p <- .ai_problem(p, "plot", paste0(
+      "is not written with a template: the axes and the legend are the template's arguments ",
+      "(tflspec_v1/f_km: x_label, y_label, x_max, y_max, legend_position ...); take `plot` out"))
   }
   for (k in intersect(names(x), c("stats", "plots", "compose"))) {
     p <- .ai_problem(p, k, "is a design's part: with a template it is not read (the template makes it)",
@@ -1002,8 +996,8 @@
   }
   # (its template as a report holds it, {name, args}: the answer writes the
   # arguments beside `name:`, as a report file does, .tpl_spec_in())
-  list(design = structure(list(template = tflspec::.tpl_spec_in(x$template, "tfl_ai_parse()"), data = data,
-                                layers = layers, plot = plot),
+  list(design = structure(list(template = tflspec::.tpl_spec_in(x$template, "tfl_ai_parse()"),
+                                layers = layers),
                          class = "tfl_ai_tpl_figure"),
        problems = p)
 }
@@ -1018,10 +1012,7 @@
   })
   o <- tflspec::tfl_output(id, kind = "figure", label = if (length(ttl)) ttl[1L] else NA_character_,
                   template = list(name = tp$name, args = tp$args %||% list()), content = content,
-                  data = if (length(design$data)) list(steps = design$data) else NULL,
-                  page = if (length(ttl)) list(titles = as.list(ttl)) else list(),
-                  study = ctx$study_dir)
-  if (length(design$plot)) o$plot <- design$plot
+                  page = list(), study = ctx$study_dir)
   # (the request's set where the template reads it, A2-T: its set argument
   # unless the answer gives one)
   # (a template the kit does not know: on its data, where the checks find it)
@@ -1031,7 +1022,7 @@
       o
     })
   }
-  o
+  .ai_fig_titles(o, ttl, ctx$study_dir)
 }
 
 # Its checks: the request's figure, the template's name and arguments, and

@@ -25,7 +25,16 @@ cov_airv_base <- function() {
   f
 }
 
-cov_airv_sheets <- function() .ai_read_sheets(cov_airv_base())
+# (a workbook reviewed on its own has no study header: its titles sheet is
+# what prints, the TOC's lines -- the example's reports leave theirs to
+# tflspec_v1's header, #1196)
+cov_airv_sheets <- function() {
+  sh <- .ai_read_sheets(cov_airv_base())
+  tc <- .ai_toc(cov_airv_toc())
+  tl <- tc$titles[tc$titles$output_id %in% sh$report$output_id, , drop = FALSE]
+  sh$titles <- tl[intersect(names(sh$titles), names(tl))]
+  sh
+}
 
 # the sheets written to a workbook of their own, removed when the caller ends
 cov_airv_book <- function(sheets, env = parent.frame()) {
@@ -33,6 +42,16 @@ cov_airv_book <- function(sheets, env = parent.frame()) {
   do.call(on.exit, list(substitute(unlink(f)), add = TRUE), envir = env)
   .ai_write_sheets(sheets, f)
   f
+}
+
+# a report's analysis data rows copied to other reports (an analysis
+# copied to them reads its report's rows)
+cov_airv_data_for <- function(ad, from, to) {
+  one <- ad[ad$output_id == from, , drop = FALSE]
+  rbind(ad, do.call(rbind, lapply(to, function(id) {
+    one$output_id <- id
+    one
+  })))
 }
 
 cov_airv_toc <- function() {
@@ -229,6 +248,7 @@ test_that("an analysis no table uses is K07, unless the report says it is a figu
   extra$output_id <- c("T-99", "F-99")
   extra$analysis_id <- c("A-T99", "A-F99")
   sh$analyses <- rbind(an, extra)
+  sh$analysis_data <- cov_airv_data_for(sh$analysis_data, an$output_id[1L], c("T-99", "F-99"))
   rp <- sh$report[1L, , drop = FALSE]
   rp$output_id <- "F-99"
   rp$type <- "figure"
@@ -244,6 +264,7 @@ test_that("a workbook of the ARD and the tables, no report: an analysis no table
   rep_sheets <- c("report", "page", "header", "footer", "titles", "footnotes", "tokens")
   sh <- sh[!names(sh) %in% rep_sheets]
   extra <- sh$analyses[1L, , drop = FALSE]
+  sh$analysis_data <- cov_airv_data_for(sh$analysis_data, extra$output_id, "T-99")
   extra$output_id <- "T-99"
   extra$analysis_id <- "A-T99"
   sh$analyses <- rbind(sh$analyses, extra)
