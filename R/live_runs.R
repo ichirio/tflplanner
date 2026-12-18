@@ -106,7 +106,7 @@
 # The message for runs going on, when they keep something from happening
 .live_runs_text <- function(runs, t = identity) {
   ai <- (runs$kind %||% rep("run", nrow(runs))) %in% "ai_api"
-  paste(sprintf(ifelse(ai, t("The AI send of %s is going on (started %s)."),
-                       t("The official run of %s is going on (started %s).")),
-                runs$study_id, substr(runs$started, 12L, 16L)), collapse = " ")
+  fmt <- rep(t("The official run of %s is going on (started %s)."), nrow(runs))
+  fmt[ai] <- t("The AI send of %s is going on (started %s).")
+  paste(sprintf(fmt, runs$study_id, substr(runs$started, 12L, 16L)), collapse = " ")
 }
