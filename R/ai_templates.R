@@ -141,7 +141,8 @@
 # package's series).
 .ai_templates_shown <- function(kinds = report_types(), study_dir = NULL) {
   # (only the study's series': there are no templates outside it, 6-3-3-4)
-  out <- .ai_series_shown(kinds, study_dir)
+  out <- .ai_call_memoized("templates_shown", list(kinds, study_dir),
+                           function() .ai_series_shown(kinds, study_dir))
   rownames(out) <- NULL
   out
 }
@@ -228,6 +229,11 @@
 # The lines of a series template: its block (`- name: label (kind, series
 # <s>)`), then a line a parameter, as a registry template's
 .ai_series_lines <- function(name, label, kind, study_dir = NULL, short = FALSE) {
+  .ai_call_memoized("series_lines", list(name, label, kind, study_dir, short),
+                    function() .ai_series_lines_make(name, label, kind, study_dir, short))
+}
+
+.ai_series_lines_make <- function(name, label, kind, study_dir = NULL, short = FALSE) {
   target <- c("population", "subset", "where")
   series <- sub("/.*$", "", name)
   out <- sprintf("- `%s`: %s (%s, series %s)", name,

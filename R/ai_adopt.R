@@ -208,11 +208,39 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
 # files (NA: none), `ids` theirs.
 .ai_adopt_refused <- function(study_dir, src, ids) {
   out <- character()
-  for (i in which(!is.na(src))) {
+  has <- which(!is.na(src))
+  if (!length(has)) return(out)
+  # (one check of every draft: the study's functions and methods read once.
+  # A check's rows name the report by the id its file writes, so they are
+  # the draft's when each file's id is its name; else each file on its own)
+  named <- .ai_file_ids(src[has])
+  r <- if (!anyNA(named) && all(named == ids[has])) .ai_r_allow_rows(src[has], study_dir)
+  # (a row of no draft's id -- a file the check could not name -- and the
+  # drafts are checked each on its own, as before)
+  if (!is.null(r) && all(r$output_id %in% ids[has])) {
+    for (i in has) {
+      m <- r$message[r$output_id %in% ids[i]]
+      if (length(m)) out[ids[i]] <- paste(unique(m), collapse = "; ")
+    }
+    return(out)
+  }
+  for (i in has) {
     r <- .ai_r_allow_rows(src[i], study_dir)
     if (nrow(r)) out[ids[i]] <- paste(unique(r$message), collapse = "; ")
   }
   out
+}
+
+# The `id:` each report file writes at its top level (NA: none found), read
+# from its lines without the YAML reader
+.ai_file_ids <- function(files) {
+  vapply(files, function(f) {
+    x <- tryCatch(readLines(f, warn = FALSE, encoding = "UTF-8"), error = function(e) character())
+    hit <- grep("^id:[ \t]*", x, value = TRUE)
+    if (!length(hit)) return(NA_character_)
+    v <- trimws(sub("[ \t]+#.*$", "", sub("^id:[ \t]*", "", hit[1L])))
+    gsub("^(['\"])(.*)\\1$", "\\2", v)
+  }, "", USE.NAMES = FALSE)
 }
 
 # The drafts that have an error, named by report id: the first error, one

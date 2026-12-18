@@ -38,6 +38,10 @@
 # The fields of the ARD's two parts, as the spec's columns say them, under
 # their YAML names.
 .ai_table_ard_fields <- function() {
+  .ai_call_memoized("table_ard_fields", list(), .ai_table_ard_fields_make)
+}
+
+.ai_table_ard_fields_make <- function() {
   cols <- tflspec::tfl_spec_columns()
   part <- function(sheet, rename) {
     d <- cols[cols$sheet %in% sheet & !is.na(cols$column), , drop = FALSE]
