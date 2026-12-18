@@ -266,7 +266,7 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   now <- .ard_print(study, tb)
   hit <- .fig_ard_memo[[key]]
   if (!is.null(hit) && identical(hit$print, now)) return(hit)
-  st <- tryCatch(ard_status(study), error = function(e) NULL)
+  st <- tryCatch(.ard_status(study, only = tb), error = function(e) NULL)
   out <- if (.ard_rows_ready(study, tb, st)) {
     list(rows = study_ard_rows(study, tb), print = now, error = NULL)
   } else {

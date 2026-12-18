@@ -522,6 +522,40 @@ test_that("in the app: a switch writes and takes away; Add; the variables shown;
   })
 })
 
+test_that("the form is drawn again for a new ARD only when what it reads of it changed", {
+  # (a preview makes the same ARD again: its inputs, about 200 on a large
+  # table, are not bound anew for it)
+  skip_on_cran()
+  local_home()
+  ard <- cards::ard_stack(cards::ADSL, .by = TRT01A,
+                          cards::ard_continuous(variables = AGE),
+                          cards::ard_categorical(variables = SEX), .overall = TRUE)
+  s <- stage1_study("T-S1", ard)
+  f <- .meta_file(s, "T-S1")
+  shiny::testServer(server_for("BS"), {
+    stage1_open(session, "T-S1")
+    session$flushReact()
+    rv <- session$userData$rv
+    bf <- session$userData$bform
+    n0 <- bf$n
+    # the same ARD made again: when, and its R output, differ
+    m <- readRDS(f)
+    m$fetched <- "2026-12-18 20:00"
+    m$log <- "made again"
+    saveRDS(m, f)
+    rv$ard_ver <- rv$ard_ver + 1L
+    session$flushReact()
+    expect_identical(bf$n, n0)
+    # an ARD with a variable less: drawn again, from the ARD it reads now
+    m$variables <- m$variables[m$variables$variable != "SEX", , drop = FALSE]
+    saveRDS(m, f)
+    rv$ard_ver <- rv$ard_ver + 1L
+    session$flushReact()
+    expect_gt(bf$n, n0)
+    expect_identical(bf$meta$variables, m$variables)
+  })
+})
+
 test_that("Remove: only a card of the report's own, or one shown empty (#440)", {
   skip_on_cran()
   p <- sample_planner()
