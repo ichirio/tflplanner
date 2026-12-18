@@ -34,13 +34,13 @@ report's skeleton and nothing of its look:
   most basic template (`<series>/standard_<kind>`) with the report written as
   its own items -- `content:` with `table_plan` (`cols`, `rows`, `label`) and
   `plan_cells`, and nothing else -- or the nearest template, the page
-  differences as override cards after the report's own items.  When a
-  series' template and a registered one both fit, use the series'; use the
-  registered one only when the series' one cannot show a part of the shell,
-  and name that part under `ai: confirm`.  A default that differs from the
-  shell is no reason: write the argument.  Write the template you took and
-  why as one `ai: confirm` item, `{where: template, item: <template>, why:
-  <one sentence>}`;
+  differences as override cards after the report's own items.  Take a
+  template only from the study's series (with the series it extends): there
+  are no others.  When none fits, write the report as its own items, as
+  above, or ask.  A default that differs from the shell is no reason that a
+  template does not fit: write the argument.  Write the template you took
+  and why as one `ai: confirm` item, `{where: template, item: <template>,
+  why: <one sentence>}`;
 - a figure's layers (a design's `layers`): `content:` items, one a layer,
   the layer's name the key -- `{layer: hline, yintercept: 40, linetype:
   dashed}` is `- hline: {yintercept: 40, linetype: dashed}`;

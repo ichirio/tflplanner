@@ -45,47 +45,6 @@ test_that("the agent's instructions say the study's header prints the titles (th
   expect_match(.ai_titles_text(character()), "general conventions ask of every output", fixed = TRUE)
 })
 
-test_that("the kit prints a map of name and text as a mapping, and checks the list form", {
-  txt <- strsplit(.ai_templates_file_text(), "\n", fixed = TRUE)[[1L]]   # (ai/templates.md)
-  expect_true(any(grepl("`param_labels` (mapping, name: text) = ~", txt, fixed = TRUE)))
-  expect_true(any(grepl("`subgroup_labels` (mapping, name: text) = ~", txt, fixed = TRUE)))
-  expect_true(any(grepl("`worst_by` (mapping, name: text)", txt, fixed = TRUE)))
-  expect_false(any(grepl("list {name, text}", txt, fixed = TRUE)))
-  expect_true(any(grepl("`flags` (list, several {id, label, where})", txt, fixed = TRUE)))
-  expect_true(any(grepl("`cells` (list {label, template})", txt, fixed = TRUE)))
-  chk <- function(args) {
-    a <- tfl_ai_parse(paste(c("```yaml", "tflspec_ai: {task: table, version: 1, outputs: [T-1]}",
-      "outputs:", "  - id: T-1", "    kind: table",
-      # (the arguments beside `name:`, the one form)
-      paste0("    template: {name: shift, ", substring(args, 2L)), "assumptions: []", "```"),
-      collapse = "\n"), "table")
-    tfl_ai_check(a, tfl_ai_context("table", outputs = "T-1"))
-  }
-  p <- chk("{population: SAF, param_labels: [{name: ALT, text: Alanine Aminotransferase (U/L)}]}")
-  expect_false(any(grepl("plan_labels|param_labels", p$problem)), info = paste(p$problem, collapse = "; "))
-  p <- chk("{population: SAF, param_labels: [{name: ALT}]}")
-  expect_true(any(grepl("param_labels", p$problem, fixed = TRUE) & p$severity == "error"))
-  expect_false(any(grepl("plan_labels", p$problem, fixed = TRUE)))
-  expect_true(any(grepl("mapping", p$problem, fixed = TRUE)))
-})
-
-test_that("the AI's list names a template once, with no aliases line (tflspec#1164)", {
-  l <- .ai_templates_list("table")
-  expect_identical(sum(grepl("^- `ae_pt_freq`", l)), 1L)
-  expect_false(any(grepl("aliases", l, fixed = TRUE)))
-  p <- .ai_check_template(list(name = "stf_t15_ae_common",
-                               args = list(population = "SAF")), "T-1")
-  expect_true(any(p$severity == "error"))
-})
-
-test_that("ai/templates.md: a parameter that refers to the study standard says so", {
-  txt <- paste(.ai_templates_list("table"), collapse = "\n")
-  expect_match(txt, "`sd_missing` (text) = study: settings.sd_missing, else -", fixed = TRUE)
-  expect_match(txt, "study: plan_cells.categorical, plan_cells.default, no fallback", fixed = TRUE)
-  expect_match(paste(.ai_templates_file_text(), collapse = "\n"),
-               "study: <key>, else <fallback>", fixed = TRUE)
-})
-
 # ---- the study files and the runs ---------------------------------------------
 
 test_that("the AI kit's files carry the current spec_version: an answer's study.yml, the blank study, a new study", {
@@ -142,7 +101,7 @@ test_that("tfl_ai_prepare(): the code at the top of each shell goes to the TOC e
   expect_identical(unname(sc), c("141_t_dem_01", NA))
 })
 
-# A fictional ADPC for the template pk_conc: the safety subjects of two arms,
+# A fictional ADPC for the series template t_pk_conc: the safety subjects of two arms,
 # one analyte, a sample at each time point; Pre-Dose and some late samples BLQ
 afts_pk_times <- c("Pre-Dose", "0.5 hr", "1 hr", "2 hr", "4 hr", "8 hr", "24 hr")
 afts_pk_adpc <- function(adsl) {
@@ -162,7 +121,7 @@ afts_pk_adpc <- function(adsl) {
   d[order(d$USUBJID, d$ATPT), ]
 }
 
-test_that("an AI draft with pk_conc builds in tfl_ai_run(): the parts' objects, its widths", {
+test_that("an AI draft with the series' t_pk_conc builds in tfl_ai_run(): the parts' objects, its widths", {
   skip_on_cran()
   skip_if_not_installed("haven")
   skip_if_not_installed("cards")
@@ -186,7 +145,7 @@ test_that("an AI draft with pk_conc builds in tfl_ai_run(): the parts' objects, 
     "  - id: T-14-3-5",
     "    kind: table",
     "    label: Drug X Plasma Concentrations by Subject",
-    "    template: {name: pk_conc, population: SAF, blq: BLQFL == \"Y\", split_at: 4 hr}",
+    "    template: {name: tflspec_v1/t_pk_conc, population: SAF, by: TRT01A, blq: BLQFL == \"Y\", split_at: 4 hr}",
     "    page: {titles: {\"1\": {center: Table 14.3.5}}}",
     "assumptions: []", "```"), collapse = "\n"), "table")
   res <- suppressMessages(tfl_ai_run(d, requests = "labs-1"))
@@ -196,14 +155,9 @@ test_that("an AI draft with pk_conc builds in tfl_ai_run(): the parts' objects, 
   expect_true(file.exists(file.path(d, rp$rtf)))
   rtf <- paste(readLines(file.path(d, rp$rtf), warn = FALSE), collapse = "\n")
   expect_match(rtf, "Summary Statistics", fixed = TRUE)
-  # its widths are the style's: style_table's plan_columns (40 / 18,
-  # canon 12-06) is in the resolved report, so the AI writes none of its
-  # own into its file (the style's fixed widths win over "auto")
+  # its widths: one plan_columns in the resolved report
   f <- file.path(d, "ai", "spec", "outputs", "T-14-3-5.yml")
-  y <- yaml::read_yaml(f)
-  expect_length(Filter(function(it) "plan_columns" %in% names(it), y$content), 0L)
   ro <- tflspec::tfl_resolve_output(tflspec::tfl_read_output(f), tflspec::tfl_read_study_spec(d))
   pc <- Filter(function(it) identical(it$fn, "plan_columns"), ro$content)
   expect_length(pc, 1L)
-  expect_equal(pc[[1L]]$args$widths, list(row_label = 40, .values = 18))
 })

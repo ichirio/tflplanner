@@ -2,36 +2,6 @@
 # of names to values, the page titles a study's header prints, the column
 # widths, a listing's records -- and the kit's own examples pass its check
 
-test_that("categorical_levels: a mapping, name: values; the list of {name, values} read as it", {
-  t <- tflspec:::.tpl_get("demog", "f()")
-  p <- Filter(function(x) identical(x$name, "categorical_levels"), t$params)[[1L]]
-  expect_identical(tflspec:::.tpl_map_field(p), "values")
-  m <- tflspec:::.tpl_name_text_map(list(list(name = "RACE", values = c("ASIAN", "WHITE"))),
-                                    "demog", "categorical_levels", "f()", "values")
-  expect_identical(m, list(RACE = c("ASIAN", "WHITE")))
-  # the mapping itself passes as it is
-  expect_identical(tflspec:::.tpl_name_text_map(list(RACE = "ASIAN"), "demog", "categorical_levels",
-                                                "f()", "values"),
-                   list(RACE = "ASIAN"))
-  expect_error(tflspec:::.tpl_name_text_map(list(list(variable = "RACE", values = "ASIAN")),
-                                            "demog", "categorical_levels", "f()", "values"),
-               "categorical_levels: {RACE: [ASIAN, WHITE]}", fixed = TRUE)
-  # the labels' mappings keep their `text`
-  expect_identical(tflspec:::.tpl_name_text_map(list(list(name = "ALT", text = "ALT (U/L)")), "x",
-                                                "labels", "f()"),
-                   list(ALT = "ALT (U/L)"))
-  # templates.md says the mapping, and where the widths are written
-  txt <- .ai_templates_list("table")
-  i <- grep("^- `demog`:", txt)
-  expect_length(i, 1L)
-  nxt <- grep("^- `", txt)
-  blk <- txt[i:(min(c(nxt[nxt > i], length(txt) + 1L)) - 1L)]
-  expect_true(any(grepl("`categorical_levels`.*\\(mapping, name: values\\)", blk)))
-  expect_false(any(grepl("variable, values", blk, fixed = TRUE)))
-  w <- blk[grepl("^  - `widths`", blk)]
-  if (length(w)) expect_match(w, "`plan_columns` item in `content:`", fixed = TRUE)
-})
-
 test_that(".ai_drop_page_titles(): the titles blocks go, a page left empty goes too", {
   x <- paste(c("id: T-1", "page:", "  titles:", "    \"1\": {center: T}", "    \"2\": {center: U}",
                "content:", "  - a", "", "outputs:", "  - id: T-2", "    page:", "      titles:",

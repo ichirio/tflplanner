@@ -140,15 +140,9 @@
 # is the study whose copy the series templates are read from (NULL: the
 # package's series).
 .ai_templates_shown <- function(kinds = report_types(), study_dir = NULL) {
-  tt <- tflspec::tfl_templates()
-  tt <- tt[tt$ai & tt$kind %in% kinds, , drop = FALSE]
-  reg <- data.frame(name = tt$name, kind = tt$kind, layout = tt$layout, package = tt$package,
-                    label = tt$label, source = rep("registry", nrow(tt)), ai = rep(TRUE, nrow(tt)),
-                    stringsAsFactors = FALSE)
-  ser <- .ai_series_shown(kinds, study_dir)
-  out <- rbind(ser, reg)
+  # (only the study's series': there are no templates outside it, 6-3-3-4)
+  out <- .ai_series_shown(kinds, study_dir)
   rownames(out) <- NULL
-  attr(out, "study_dir") <- attr(ser, "study_dir")
   out
 }
 
@@ -335,14 +329,15 @@
   out
 }
 
-# Which template, a series' or a registered one (spec 6-3-3-4), and the
-# confirm item naming it (6-3-3-2): the same words in every kit text
+# Which template: only the study's series' (spec 6-3-3-4), and the confirm
+# item naming it (6-3-3-2): the same words in every kit text
 .ai_tpl_choice_rule <- paste(
-  "When a series' template and a registered one both fit, use the series'; use",
-  "the registered one only when the series' one cannot show a part of the shell,",
-  "and name that part under `ai: confirm`. A default that differs from the shell",
-  "is no reason: write the argument. Write the template you took and why as one",
-  "`ai: confirm` item, `{where: template, item: <template>, why: <one sentence>}`.")
+  "Take a template only from the study's series (with the series it extends):",
+  "there are no others. When none fits, write the report as its own items (the",
+  "series' most basic template), or ask. A default that differs from the shell is",
+  "no reason that a template does not fit: write the argument. Write the template",
+  "you took and why as one `ai: confirm` item, `{where: template, item: <template>,",
+  "why: <one sentence>}`.")
 
 # What the list's arguments do not say: what every template does
 .ai_tpl_list_notes <- c(
@@ -392,7 +387,7 @@
   widths = "the kit writes the column widths as a `plan_columns` item in `content:` (AGENTS.md), not as this argument")
 
 # ai/templates.md: how to answer with a template, for a table and a figure,
-# and every template registered, with its arguments
+# and every template of the study's series, with its arguments
 .ai_templates_file_text <- function(study_dir = NULL) {
   # (the example a draft file, as the agent writes it, not a chat's answer)
   how <- function(task) {
@@ -406,9 +401,8 @@
   kinds <- list(table = c("table", "listing"), figure = "figure")
   txt <- paste(c("# The study's templates", "",
           paste("Read when a request has `<!-- templates: TRUE -->` at its head. The",
-                "templates are written from the study's copy of its series, then tflspec's",
-                "and the company's registered templates, when the requests were; name no",
-                "other."), "", .ai_tpl_choice_rule, "",
+                "templates are the study's series' (its copy), when the requests were",
+                "written; name no other."), "", .ai_tpl_choice_rule, "",
           unlist(lapply(names(kinds), function(task) {
             c(sub("^## ", sprintf("## %s: ", if (task == "table") "Tables and listings" else "Figures"),
                   how(task)), "",
@@ -794,53 +788,12 @@
   if (tflspec::.tpl_is_file_name(nm)) {
     return(.ai_check_series_template(nm, args, at, shown, attr(shown, "study_dir")))
   }
-  have <- tflspec::tfl_templates()
-  if (!is.null(kinds)) have <- have[have$kind %in% kinds, , drop = FALSE]
-  real <- nm
-  if (is.null(nm) || is.null(real) || !real %in% have$name) {
-    add("template name", sprintf("%s is not a template; the templates are %s",
-                                 sQuote(nm %||% "", FALSE),
-                                 paste(c(shown$name[shown$source == "series"], have$name), collapse = ", ")))
-    return(p)
-  }
-  params <- tflspec::tfl_template_params(nm)
-  if (!is.list(args) || (length(args) && is.null(names(args)))) {
-    add("template args", "is a mapping of the template's parameters by name")
-    return(p)
-  }
-  for (a in setdiff(names(args), names(params))) {
-    add(paste("template args", a), sprintf("%s is not an argument of template %s; its parameters are %s",
-                                           a, nm, paste(names(params), collapse = ", ")))
-  }
-  for (x in params) {
-    v <- args[[x$name]]
-    if (is.null(v)) next
-    # (a map written as a list of {name, text} is read as the mapping; one
-    # that cannot be read says so here, not at the expanded item)
-    if (tflspec::.tpl_is_name_text(x)) {
-      chk <- tryCatch(tflspec::.tpl_name_text_map(v, nm, x$name, "tfl_ai_check()", tflspec::.tpl_map_field(x)),
-                      error = function(e) e)
-      if (inherits(chk, "error")) {
-        add(paste("template args", x$name), sub("^[^:]*: ", "", conditionMessage(chk)))
-        next
-      }
-    }
-    ok <- switch(x$type %||% "text",
-                 flag = is.logical(v) && length(v) == 1L,
-                 # (YAML reads [0.25, 1, 2] -- decimals and whole numbers -- as a list)
-                 number = is.numeric(v) || (is.list(v) && length(v) &&
-                                              all(vapply(v, function(e) is.numeric(e) && length(e) == 1L, NA))),
-                 vars = , levels = , text = , choice = is.character(v) || inherits(v, "tfl_r") ||
-                   (is.list(v) && all(vapply(v, is.character, NA))),
-                 TRUE)
-    if (!isTRUE(ok)) {
-      add(paste("template args", x$name), sprintf("of template %s is %s%s", nm, x$type,
-                                                  if (isTRUE(x$multiple)) " (several)" else ""))
-    } else if (identical(x$type, "choice") && length(x$choices) && !all(as.character(unlist(v)) %in% x$choices)) {
-      add(paste("template args", x$name), sprintf("of template %s is one of %s", nm,
-                                                  paste(x$choices, collapse = ", ")))
-    }
-  }
+  # (a name outside the study's series: none, 6-3-3-4)
+  series <- unique(sub("/.*$", "", shown$name))
+  add("template name", sprintf(paste("%s is not a template of the study's series %s: take one of its",
+                                     "templates (%s), or write the report as its own items"),
+                               sQuote(nm %||% "", FALSE), paste(series, collapse = ", "),
+                               paste(shown$name[shown$ai %in% TRUE], collapse = ", ")))
   p
 }
 
@@ -852,8 +805,10 @@
   p <- .ai_problems()
   add <- function(where, what) p <<- .ai_problem(p, paste(at, where), what)
   if (!nm %in% shown$name) {
-    add("template name", sprintf("%s is not a template; the templates are %s", sQuote(nm, FALSE),
-                                 paste(shown$name, collapse = ", ")))
+    add("template name", sprintf(paste("%s is not a template of the study's series %s: take one of its",
+                                       "templates (%s), or write the report as its own items"),
+                                 sQuote(nm, FALSE), paste(unique(sub("/.*$", "", shown$name)), collapse = ", "),
+                                 paste(shown$name[shown$ai %in% TRUE], collapse = ", ")))
     return(p)
   }
   if (!is.list(args) || (length(args) && is.null(names(args)))) {

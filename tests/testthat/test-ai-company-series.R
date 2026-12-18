@@ -169,7 +169,7 @@ test_that("a copyable example holds no placeholder: a block is written from a re
   expect_identical(res$message[res$level == "error"], character())
 })
 
-test_that("a company series' demographics template: the kit says to take the series' template and why (6-3-3-4, 6-3-3-2)", {
+test_that("a company series' demographics template: the kit says to take only the series' templates, and why (6-3-3-4, 6-3-3-2)", {
   skip_if_not_installed("haven")
   skip_if_not_installed("readxl")
   root <- withr::local_tempdir()
@@ -186,7 +186,7 @@ test_that("a company series' demographics template: the kit says to take the ser
   req <- .ai_templates_text("table", study_dir = d)
   ins <- paste(readLines(file.path(d, "ai", "instructions-table.md"), encoding = "UTF-8"), collapse = "\n")
   expect_match(tpl, "co_test/t_dm_baseline", fixed = TRUE)
-  rule <- "use the series'; use the registered one only when the series' one cannot show a part of the shell"
+  rule <- "Take a template only from the study's series (with the series it extends): there are no others."
   for (x in list(tpl, req)) {
     expect_match(gsub("\\s+", " ", x), rule, fixed = TRUE)
     expect_match(x, "`{where: template, item: <template>, why: <one sentence>}`", fixed = TRUE)
@@ -195,4 +195,11 @@ test_that("a company series' demographics template: the kit says to take the ser
                  fixed = TRUE)
   }
   expect_match(gsub("\\s+", " ", ins), rule, fixed = TRUE)
+  # only the series' templates are listed; another name is an error naming the series
+  expect_false(grepl("- `demog`:", tpl, fixed = TRUE))
+  expect_false(grepl("- `demog`:", req, fixed = TRUE))
+  p <- .ai_check_template(list(name = "demog", population = "SAF"), "T-1", "table", d)
+  expect_match(p$problem, "'demog' is not a template of the study's series co_test", fixed = TRUE, all = FALSE)
+  p <- .ai_check_template(list(name = "co_test/t_dm_baseline", population = "SAF", by = "TRT01A"), "T-1", "table", d)
+  expect_false(any(grepl("is not a template", p$problem, fixed = TRUE)))
 })
