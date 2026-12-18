@@ -31,6 +31,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
                    levels = function() collected()$reports, shown = .ai_list_opened(input))
     # the look of past reports (R/ai_style_ui.R)
     ai_style_server(input, output, session, notify, guarded, t)
+    # step 0: the API connections and the study's (R/ai_settings_ui.R)
+    ai_settings_server(input, output, session, path, ver, reload_now, dirty, notify, t)
     # another study opened: its own check, none yet
     was <- NULL
     shiny::observe({
