@@ -50,3 +50,7 @@
 "draft","下書き"
 "%d drafts were not copied: they have an ERROR (fix them in step 3 and check again).","%d 件の下書きは ERROR があるため写していません（ステップ 3 で直して、もう一度確かめてください）。"
 "Not adoptable: its R calls a function a draft may not use","採用できません: R が、下書きで使えない関数を呼んでいます"
+"listed in the answer's `reports`, but the answer has no report file for it","回答の reports にはありますが、回答にその帳票のファイルがありません"
+"no draft has been written for it yet","下書きはまだ書かれていません"
+"the check gave no reason: check again","確認で理由が出ませんでした。もう一度確かめてください"
+"another draft of request %s has an error: fix it, then check again","依頼 %s の別の下書きに ERROR があります。それを直して、もう一度確かめてください"

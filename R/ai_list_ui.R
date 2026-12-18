@@ -73,6 +73,14 @@ ai_list_panel <- function(ns, t) {
       .btn(ns("adopt"), paste0(t("Adopt (copy) the reports ticked into the study"), " (tfl_ai_adopt)"),
            class = "btn-sm btn-primary ms-auto")),
     shiny::uiOutput(ns("list_empty")),
+    # (the table within the window: its columns' widths fixed, a long text
+    # cut to two lines -- .ai_clamp_cells())
+    shiny::tags$style(shiny::HTML(
+      "table.ai-list-fixed { table-layout: fixed; width: 100% !important; }
+       table.ai-list-fixed td, table.ai-list-fixed th { vertical-align: top; white-space: normal !important; }
+       table.ai-list-fixed td { overflow-wrap: anywhere; }
+       .ai-clamp2 { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
+         -webkit-box-orient: vertical; overflow: hidden; }")),
     DT::DTOutput(ns("list_table")),
     shiny::tags$script(shiny::HTML(
       "$(document).off('click.airtf').on('click.airtf', '.ai-open-rtf', function(e) {
@@ -250,18 +258,24 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
       out
     }
     # (a warning's or an error's reason under it, from ai/manifest.csv)
-    v <- data.frame(ck, d$output_id, d$title, d$population, d$split,
+    v <- data.frame(ck, d$output_id, .ai_clamp_cells(d$title), d$population, d$split,
                     .ai_status_cells(tw_status(d$status), d$status, d$output_id,
-                                     .ai_manifest_reasons(path())),
-                    copy_cell, rtf, d$problem, stringsAsFactors = FALSE)
+                                     .ai_manifest_reasons(path()), t),
+                    copy_cell, rtf, .ai_clamp_cells(d$problem), stringsAsFactors = FALSE)
     names(v) <- c(t("Tick to copy"), t("Report ID (output_id)"), t("Title (title)"),
                   t("Analysis set (population)"), t("Split (split)"), t("Check"), paste0(t("Adopted"), " (adopted)"), "RTF",
                   t("First problem"))
     v[is.na(v)] <- ""
-    # (the boxes and the RTF links: not escaped)
-    DT::datatable(v, rownames = FALSE, escape = which(!names(v) %in% c(t("Tick to copy"), t("Check"), "RTF")),
-                  selection = "none",
-                  options = list(dom = "t", paging = FALSE, ordering = FALSE, scrollX = TRUE))
+    # (the boxes, the RTF links and the cells cut to two lines: HTML made
+    # here, their texts escaped)
+    html <- c(t("Tick to copy"), t("Title (title)"), t("Check"), "RTF", t("First problem"))
+    # (within 1100 px: the columns' widths fixed, a long text two lines and
+    # its whole on hover)
+    DT::datatable(v, rownames = FALSE, escape = which(!names(v) %in% html),
+                  selection = "none", class = "display compact ai-list-fixed",
+                  style = "default", width = "100%",
+                  options = list(dom = "t", paging = FALSE, ordering = FALSE, scrollX = FALSE,
+                                 autoWidth = FALSE, columnDefs = .ai_list_col_defs()))
   })
   shiny::observeEvent(input$open_rtf, {
     f <- input$open_rtf$file %||% ""
@@ -490,16 +504,52 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   stats::setNames(trimws(m$reason), m$output_id)
 }
 
+# Step 4's columns' widths (percent of the table: the table fits a window
+# 1100 px wide, 6-6-6-5), in the order of the list's columns
+.ai_list_col_defs <- function() {
+  w <- c("5%", "10%", "19%", "11%", "7%", "12%", "11%", "5%", "20%")
+  lapply(seq_along(w), function(i) list(targets = i - 1L, width = w[[i]]))
+}
+
+# A long text cut to two lines in its cell, the whole of it on hover
+# (HTML, escaped; NA or empty: "")
+.ai_clamp_cells <- function(x) {
+  x <- as.character(x)
+  out <- rep("", length(x))
+  has <- !is.na(x) & nzchar(x)
+  e <- htmltools::htmlEscape(x[has], attribute = TRUE)
+  out[has] <- sprintf("<div class=\"ai-clamp2\" title=\"%s\">%s</div>", e, e)
+  out
+}
+
 # The Check cell of step 4's list: the status, and under it the reason of a
 # warning or an error (HTML; the texts escaped).  `status`: the cell's words,
 # `raw`: the report's status (ok / warning / error ...), `reason`: the
 # reasons, as .ai_manifest_reasons() gives them, or NULL.
-.ai_status_cells <- function(status, raw, ids, reason) {
+.ai_status_cells <- function(status, raw, ids, reason, t = identity) {
   out <- htmltools::htmlEscape(status)
   if (is.null(reason)) return(out)
-  why <- unname(reason[match(ids, names(reason))])
+  why <- .ai_reason_words(unname(reason[match(ids, names(reason))]), t)
   show <- as.character(raw) %in% c("warning", "error") & !is.na(why)
-  out[show] <- sprintf("%s<div class=\"small text-muted ai-reason\">%s</div>", out[show],
-                       htmltools::htmlEscape(why[show]))
+  out[show] <- sprintf("%s<div class=\"small text-muted ai-reason ai-clamp2\" title=\"%s\">%s</div>", out[show],
+                       htmltools::htmlEscape(why[show], attribute = TRUE), htmltools::htmlEscape(why[show]))
   out
+}
+
+# A reason of the collection's own (ai/manifest.csv, the check's `first`)
+# in the app's words; a check's problem (a draft's place and what is wrong
+# there) stays as the check wrote it
+.ai_reason_words <- function(x, t = identity) {
+  x <- as.character(x)
+  fixed <- c("listed in the answer's `reports`, but the answer has no report file for it",
+             "no draft has been written for it yet", .ai_no_reason_text)
+  words <- c(t("listed in the answer's `reports`, but the answer has no report file for it"),
+             t("no draft has been written for it yet"), t("the check gave no reason: check again"))
+  i <- match(x, fixed)
+  x[!is.na(i)] <- words[i[!is.na(i)]]
+  pat <- "^another draft of request (.+) has an error: fix it, then check again$"
+  o <- !is.na(x) & grepl(pat, x)
+  x[o] <- sprintf(t("another draft of request %s has an error: fix it, then check again"),
+                  sub(pat, "\\1", x[o]))
+  x
 }

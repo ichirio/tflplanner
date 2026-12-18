@@ -110,6 +110,8 @@ test_that("sigv4 has no keyring button; with no keyring package the button is of
     h <- html_of(output$conn_key)
     expect_match(h, "<button[^>]*(disabled[^>]*key_open|key_open[^>]*disabled)")
     expect_match(h, "The keyring package is not installed", fixed = TRUE)
+    # (#1182: how to install it, in one line)
+    expect_match(h, "install.packages(", fixed = TRUE)
   })
 })
 
