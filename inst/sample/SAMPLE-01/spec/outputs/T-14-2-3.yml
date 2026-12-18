@@ -63,7 +63,7 @@ content:
       variable:
         CHG: Change from baseline at week 24 (mmHg)
   - plan_paginate_rows:
-      max_rows: 24
+      max_rows: 26
 tokens:
   OUTPUT_TITLE: 'Systolic Blood Pressure (mmHg): Mean Change from Baseline at Week
     24 (Cycle 9 Day 1) (95% CI)'

@@ -45,7 +45,7 @@ content:
       variable:
         EOSSTT: Status at end of study, n (%)
   - plan_paginate_rows:
-      max_rows: 24
+      max_rows: 26
 tokens:
   OUTPUT_TITLE: Subject Disposition
   OUTPUT_POPULATION: Safety Analysis Set

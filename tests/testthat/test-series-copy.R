@@ -352,7 +352,7 @@ test_that("a study reads its own copy only; a template not copied stops with the
                paste0("tfl_copy_templates(\"", normalizePath(st, winslash = "/"), "\", \"tflspec_v1/t_summary\")"),
                fixed = TRUE)
   tfl_copy_templates(st, "tflspec_v1/t_summary")
-  tfl_series_values_set(st, "tflspec_v1", list(max_rows = 25L))
+  tfl_series_values_set(st, "tflspec_v1", list(max_rows_t_summary = 25L))
   f <- file.path(st, "spec", "series", "tflspec_v1", "templates", "t_summary.yml")
   x <- readLines(f)
   x[x == "label: Summary"] <- "label: Summary of STUDY-R"
@@ -364,7 +364,7 @@ test_that("a study reads its own copy only; a template not copied stops with the
     expect_identical(out$label, "Summary of STUDY-R")
   }
   # a study given as a list, without its folder: the package's series
-  expect_identical(attr(tflspec::tfl_template_resolve(rep, study = list()), "args")$max_rows, 24L)
+  expect_identical(attr(tflspec::tfl_template_resolve(rep, study = list()), "args")$max_rows, 26L)
   # a template of the study only (as)
   tfl_copy_templates(st, "tflspec_v1/t_summary", as = "summary_wide")
   rep$template$name <- "tflspec_v1/summary_wide"
@@ -459,7 +459,7 @@ test_that("series = again keeps every file the study has; nothing is overwritten
   first <- tfl_copy_templates(st, series = "tflspec_v1")
   f <- ssc_copy(st, "templates", "t_summary.yml")
   writeLines(c(readLines(f), "# the study's note"), f)
-  tfl_series_values_set(st, "tflspec_v1", list(max_rows = 25L))
+  tfl_series_values_set(st, "tflspec_v1", list(max_rows_t_summary = 25L))
   before <- yaml::read_yaml(ssc_copy(st, "copied.yml"))
   # a template the study removed is copied again; the rest are present
   unlink(ssc_copy(st, "templates", "f_km.yml"))
@@ -468,7 +468,7 @@ test_that("series = again keeps every file the study has; nothing is overwritten
   expect_identical(again$status[again$template %in% "f_km"], "copied")
   expect_identical(unique(again$status[!again$template %in% "f_km"]), "present")
   expect_identical(utils::tail(readLines(f), 1L), "# the study's note")
-  expect_identical(yaml::read_yaml(ssc_copy(st, "series.yml"))$values$max_rows, 25L)
+  expect_identical(yaml::read_yaml(ssc_copy(st, "series.yml"))$values$max_rows_t_summary, 25L)
   after <- yaml::read_yaml(ssc_copy(st, "copied.yml"))
   expect_identical(after[["templates/t_summary.yml"]], before[["templates/t_summary.yml"]])
   expect_identical(after[["series.yml"]], before[["series.yml"]])

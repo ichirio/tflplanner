@@ -99,7 +99,7 @@ content:
         RACE: Race, n (%)
         ETHNIC: Ethnicity, n (%)
   - plan_paginate_rows:
-      max_rows: 24
+      max_rows: 26
       split: group_safe
 tokens:
   OUTPUT_TITLE: Demographic Characteristics
