@@ -1681,13 +1681,16 @@ test_that("6-2-7-3 (2): the AI tab opened makes them again in the background; th
     y <- yaml::read_yaml(f)
     y$tflplanner <- "0.0.1"
     yaml::write_yaml(y, f)
+    writeLines("edited by hand", file.path(path, "ai", "AGENTS.md"))
+    # started in the background (it may have ended by the time the tab is
+    # drawn); the check waits for one still running, then goes on
     session$setInputs(nav = "ai")
-    expect_false(is.null(.ai_kit_bg_state(path)))
-    # the check waits for it, then goes on
     session$setInputs(`ai-status_reread` = 1)
     expect_null(.ai_kit_bg_state(path))
     expect_false(ai$kit()$differ)
-    expect_length(list.dirs(file.path(path, "ai", ".backup"), recursive = FALSE), 1L)
+    bk <- list.dirs(file.path(path, "ai", ".backup"), recursive = FALSE)
+    expect_length(bk, 1L)
+    expect_identical(readLines(file.path(bk[1L], "ai", "AGENTS.md")), "edited by hand")
     expect_null(output$`ai-kit_notice`$html)
   })
 })
