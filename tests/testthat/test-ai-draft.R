@@ -899,6 +899,9 @@ test_that("step 1's labels: the language of the AI's questions and notes; no cha
   expect_match(ui, "2 The agent writes the SPEC", fixed = TRUE)
   expect_match(ui, "3 Check the SPEC", fixed = TRUE)
   expect_match(ui, "4 Copy into the study", fixed = TRUE)
+  # (the step bar on one line at 1100 px: each step's function is its tooltip)
+  expect_match(ui, "<span title=\"tfl_ai_prepare\">1 Write the prompt</span>", fixed = TRUE)
+  expect_match(ui, "<span title=\"tfl_ai_adopt\">4 Copy into the study</span>", fixed = TRUE)
   # (one way: no mode to choose, no chat's size, instructions or limits)
   for (id in c("ai-mode", "ai-size", "ai-instructions_each", "ai-workbook", "ai-max_chars",
                "ai-answer_text", "ai-questions", "ai-expected_outputs", "ai-run_all")) {
