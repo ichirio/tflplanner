@@ -248,7 +248,7 @@ params:
   max_rows:
     type: number
     input: text
-    default: !series max_rows
+    default: !series max_rows_t_summary
     step: content
     tier: other
     description: The most rows a page holds.

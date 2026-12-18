@@ -322,15 +322,37 @@ tfl_ai_api_key_where <- function(name) {
 #' @rdname tfl_ai_api_key_where
 #' @export
 tfl_ai_api_key_set <- function(name) {
+  .ai_api_key_store(name)
+  invisible("keyring")
+}
+
+# The one way a key goes into the keyring: tfl_ai_api_key_set() (`value`
+# NULL: the keyring's own prompt asks for it) and the AI settings screen's
+# field (`value` the text typed, straight on to the keyring).  The value is
+# never kept, shown, logged or put in a message.
+.ai_api_key_store <- function(name, value = NULL) {
   conn <- .ai_api_connection_get(name)
   if (identical(conn$auth, "sigv4")) {
     .ai_api_stop("The connection \"", name, "\" signs with AWS keys, read from ",
                  .ai_api_secret_places(conn), "; the keyring is not used.")
   }
-  .need_pkg("keyring")
-  keyring::key_set(service = .ai_api_keyring_service, username = name,
-                   prompt = sprintf("Key or token for the connection %s: ", name))
+  if (!is.null(value) && !(is.character(value) && length(value) == 1L && !is.na(value) && nzchar(value))) {
+    .ai_api_stop("Type the key or token for the connection \"", name, "\".")
+  }
+  if (!.ai_api_keyring_ok()) .need_pkg("keyring")
+  .ai_api_keyring_set(name, value)
   invisible("keyring")
+}
+
+# The keyring's entry set (the tests' seam: no test touches a real keyring)
+.ai_api_keyring_set <- function(name, value = NULL) {
+  if (is.null(value)) {
+    keyring::key_set(service = .ai_api_keyring_service, username = name,
+                     prompt = sprintf("Key or token for the connection %s: ", name))
+  } else {
+    keyring::key_set_with_value(service = .ai_api_keyring_service, username = name, password = value)
+  }
+  invisible()
 }
 
 # ---- the connection test (6-6-2-4, 6-6-2-4-1) --------------------------------
@@ -370,6 +392,31 @@ tfl_ai_api_connection_test <- function(name) {
        output_tokens = as.integer(res$usage$output_tokens %||% NA_integer_),
        reply = paste(text, collapse = "\n"))
 }
+
+# The last test of a connection (6-6-2-4), kept beside it in the settings
+# file between sessions: `last_test`, list(ok, at, model, seconds,
+# input_tokens, output_tokens; stage, status when it failed) -- no key, no
+# reply text.  Saving the connection again starts it afresh.
+.ai_api_last_test_set <- function(name, result = NULL, error = NULL) {
+  cs <- .ai_api_settings_read()
+  if (!name %in% names(cs)) return(invisible(NULL))
+  num <- function(v) if (length(v) == 1L && !is.na(v)) v
+  lt <- if (is.null(error)) {
+    list(ok = TRUE, at = format(Sys.time(), "%Y-%m-%d %H:%M"), model = as.character(result$model)[1L],
+         seconds = num(round(as.numeric(result$seconds), 1L)),
+         input_tokens = num(as.integer(result$input_tokens)),
+         output_tokens = num(as.integer(result$output_tokens)))
+  } else {
+    list(ok = FALSE, at = format(Sys.time(), "%Y-%m-%d %H:%M"),
+         stage = as.character(error$stage %||% "http")[1L],
+         status = num(suppressWarnings(as.integer(error$status %||% NA_integer_))))
+  }
+  cs[[name]]$last_test <- lt[!vapply(lt, is.null, NA)]
+  .ai_api_settings_write(cs)
+  invisible(cs[[name]]$last_test)
+}
+
+.ai_api_last_test <- function(name) .ai_api_settings_read()[[name]]$last_test
 
 # ---- the study's connection (6-6-2-5-1) ---------------------------------------
 

@@ -129,6 +129,31 @@ test_that("step 4: Tick only those not in the study yet", {
                  t = function(x) x)
 }
 
+test_that("step 4: the list is read only once its tab is opened, then as before", {
+  n <- 0L
+  local_mocked_bindings(.ai_list = function(dir) {
+    n <<- n + 1L
+    .copy_list()
+  }, .ai_adopt_plan = .copy_plan)
+  ver <- shiny::reactiveVal(0L)
+  shiny::testServer(function(input, output, session) {
+    ai_list_server(input, output, session, function() tempdir(), ver,
+                   function(...) TRUE, notify = function(...) NULL, guarded = function(x) x,
+                   t = function(x) x, shown = .ai_list_opened(input))
+  }, {
+    session$setInputs(step = "prepare")
+    expect_identical(n, 0L)
+    session$setInputs(step = "list")
+    expect_identical(n, 1L)
+    expect_match(output$list_ticked$html, "2 ticked", fixed = TRUE)
+    # (another step, then the answers checked again: read again, as before)
+    session$setInputs(step = "check")
+    ver(1L)
+    session$flushReact()
+    expect_identical(n, 2L)
+  })
+})
+
 test_that("step 4: the buttons tick the new, the updated and the changed drafts", {
   .copy_mocks()
   shiny::testServer(.copy_app, {

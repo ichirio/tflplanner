@@ -72,6 +72,8 @@ ai_ui <- function(id, lang = "en") {
     shiny::div(class = "small mb-2 ai-status", shiny::uiOutput(ns("status_line"))),
     bslib::navset_card_underline(
       id = ns("step"), selected = "prepare",
+      # step 0: the API connections and the study's (R/ai_settings_ui.R)
+      ai_settings_panel(ns, t),
       # (the agent writes the SPEC drafts itself, asking in its chat:
       # tfl_ai_prepare(mode = "agent", route = "spec") -- the four steps:
       # the prompt, the agent's SPEC, its check, the copy into the study)

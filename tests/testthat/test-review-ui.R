@@ -133,3 +133,21 @@ test_that("rules switched off in the company standards are left out, and said", 
   expect_false(any(r$rule %in% c("A06", "D01")))
   expect_identical(attr(r, "off"), c("A06", "D01"))
 })
+
+test_that("the review waits while only the Study tab has been seen", {
+  local_home()
+  new_study("RV", planner = .rv_ui_study())
+  shiny::testServer(server_for("RV"), {
+    review_now <- session$userData$review_now
+    session$setInputs(nav = "study")
+    session$elapse(2100)
+    expect_null(review_now())
+    # (another tab: made, and kept when the Study tab is back)
+    session$setInputs(nav = "outputs")
+    session$elapse(2100)
+    expect_s3_class(review_now(), "tfl_review")
+    session$setInputs(nav = "study")
+    session$elapse(2100)
+    expect_s3_class(review_now(), "tfl_review")
+  })
+})
