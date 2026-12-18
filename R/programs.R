@@ -456,10 +456,12 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 .report_program <- function(x, output_id, date = Sys.Date(), part = "program",
                             todo = TRUE) {
   ctx <- .live_context_args()
-  v <- .report_values(x, output_id)
+  # (the report as its file says it, resolved once: its values' and its tokens')
+  co <- .code_output(x, output_id)
+  v <- .report_values(x, output_id, co)
   # (the report's set and section from the report list, a YAML report's
   # only: tflspec's `tokens =`)
-  tk <- if (inherits(v$output, "tfl_output")) .code_output(x, output_id)$tokens
+  tk <- if (inherits(v$output, "tfl_output")) co$tokens
   tflspec::tfl_report_program(
     v, study = .code_spec(x)$study,
     shared = .report_shared(x, output_id), standards = .report_standards(),
@@ -494,8 +496,9 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 
 # The values a report's program is made from (tflspec::tfl_report_program()'s
 # `report`).  A figure's size on the page is worked out only when its
-# program draws it.
-.report_values <- function(x, output_id) {
+# program draws it.  `co`: the report as its file says it (.code_output()),
+# when the caller has it already.
+.report_values <- function(x, output_id, co = .code_output(x, output_id)) {
   info <- report_info(x, output_id)
   o <- x$outputs[x$outputs$output_id == output_id, , drop = FALSE]
   type <- info$type
@@ -509,7 +512,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     process = if (nrow(o) && !is.na(o$process_code)) o$process_code else NA_character_,
     ard_import = .ard_import_of(x, output_id),
     ard_object = .ard_object(x, output_id),
-    output = .code_output(x, output_id)$output,
+    output = co$output,
     spec_output = .code_spec(x)$outputs[[output_id]],
     template_listing = .is_template_listing(x, output_id),
     listing = NULL, design = NULL, ard_source = list(kind = "none"))

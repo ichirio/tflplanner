@@ -54,7 +54,7 @@
 #' @noRd
 ai_list_panel <- function(ns, t) {
   bslib::nav_panel(
-    paste0("4 ", t("Copy into the study"), " (tfl_ai_adopt)"), value = "list",
+    .ai_step_title("4", t("Copy into the study"), "tfl_ai_adopt"), value = "list",
     shiny::div(
       class = "d-flex flex-wrap gap-2 align-items-center mb-2",
       shiny::h6(class = "mb-0 me-auto", with_tip(
