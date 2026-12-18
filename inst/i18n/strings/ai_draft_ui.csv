@@ -109,6 +109,7 @@
 "Other files or commands a request may use, at most","依頼 1 件で使ってよいほかのファイル・コマンドの回数（上限）"
 "Besides the request and the files it names. At the limit the agent writes what it does not know as assumptions and questions, and goes on.","依頼と、依頼に名前のあるファイルのほか。上限に来たら、分からない点は仮定と質問にして、先へ進みます。"
 "Checked %s","%s に検査"
+"Checked %s (kept from before the app was closed; the drafts have not changed since)","%s に検査（アプリを閉じる前の結果。その後、下書きは変わっていません）"
 "Language of the AI's questions and notes","AI の質問と注記の言語"
 "The language the agent asks in, in its chat, and writes its notes in (its assumptions, what is to confirm): study.yml's ai: language. Not the language of the reports' titles and labels (those stay as in the shell).","エージェントがチャットで質問し、注記（仮定・要確認）を書く言語です（study.yml の ai: language）。帳票のタイトルやラベルの言語ではありません（それはシェルのままです）。"
 "The agent writes the SPEC","エージェントで SPEC を作成"

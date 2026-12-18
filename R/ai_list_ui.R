@@ -31,7 +31,51 @@
     say <- is.na(d$problem[hit]) & !as.character(d$status[hit]) %in% "error"
     d$problem[hit[say]] <- unname(ref)[say]
   }
+  d$rtf <- .ai_list_rtf(dir, d$output_id, d$rtf)
   d
+}
+
+# Each report's RTF as step 4 opens it (#1185): the latest official run's
+# (runs/<id>/output/tfl, .latest_ok(): the one reader of the runs), else
+# the agent's build's (ai/built.csv, output/tfl) while that file is there;
+# NA when neither is.  `rtf`: tfl_ai_outputs()'s, relative to the study.
+# The run's file: the same relative path in the batch folder, else the
+# report's own name there ({output_id}.rtf, the default file).
+.ai_list_rtf <- function(dir, ids, rtf) {
+  ids <- as.character(ids)
+  rtf <- as.character(rtf)
+  if (!length(ids)) return(rtf)
+  ok <- tryCatch(.latest_ok(list(path = dir), ids), error = function(e) NULL)
+  out <- rep(NA_character_, length(ids))
+  for (i in seq_along(ids)) {
+    b <- if (is.null(ok)) NA_character_ else ok$path[i]
+    if (!is.na(b)) {
+      cand <- c(if (!is.na(rtf[i]) && nzchar(rtf[i])) file.path(b, rtf[i]),
+                file.path(b, "output", "tfl", paste0(ids[i], ".rtf")))
+      cand <- cand[file.exists(cand)]
+      if (length(cand)) {
+        out[i] <- cand[1L]
+        next
+      }
+    }
+    if (!is.na(rtf[i]) && nzchar(rtf[i]) && file.exists(file.path(dir, rtf[i]))) out[i] <- rtf[i]
+  }
+  out
+}
+
+# A file opened by the OS (`opener`, the app's): NULL when it went, else
+# why not -- the opener stopped or warned, or (Linux) there is no
+# xdg-open to hand it to
+.ai_open_file <- function(full, opener) {
+  if (identical(opener, .external_browser) && .Platform$OS.type != "windows" &&
+      !identical(Sys.info()[["sysname"]], "Darwin") &&
+      !nzchar(Sys.which(Sys.getenv("R_BROWSER", "xdg-open")))) {
+    return("no program to open it")
+  }
+  tryCatch({
+    opener(full)
+    NULL
+  }, warning = function(w) conditionMessage(w), error = function(e) conditionMessage(e))
 }
 
 # What adopting the rows would do, or NULL when it cannot say: output_id,
@@ -85,7 +129,7 @@ ai_list_panel <- function(ns, t) {
     shiny::tags$script(shiny::HTML(
       "$(document).off('click.airtf').on('click.airtf', '.ai-open-rtf', function(e) {
          e.preventDefault();
-         Shiny.setInputValue(this.dataset.ns + 'open_rtf', {file: this.dataset.file, n: Date.now()},
+         Shiny.setInputValue(this.dataset.ns + 'open_rtf', {file: this.dataset.file, id: this.dataset.id, n: Date.now()},
                              {priority: 'event'});
        });
        $(document).off('change.aick').on('change.aick', '.ai-adopt-ck', function() {
@@ -235,9 +279,13 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
     ck <- sprintf("<input type=\"checkbox\" class=\"ai-adopt-ck\" data-ns=\"%s\" data-id=\"%s\"%s%s>",
                   ns(""), htmltools::htmlEscape(d$output_id, attribute = TRUE),
                   ifelse(d$output_id %in% on, " checked", ""), ifelse(ok, "", " disabled"))
-    rtf <- ifelse(!is.na(d$rtf) & nzchar(d$rtf), sprintf(
-      "<a href=\"#\" class=\"ai-open-rtf\" data-ns=\"%s\" data-file=\"%s\">%s</a>",
-      ns(""), htmltools::htmlEscape(d$rtf, attribute = TRUE), t("Open")), "")
+    # (no RTF: a dash that says why when clicked, not an empty cell)
+    has_rtf <- !is.na(d$rtf) & nzchar(d$rtf)
+    rtf <- sprintf(
+      "<a href=\"#\" class=\"ai-open-rtf%s\" data-ns=\"%s\" data-id=\"%s\" data-file=\"%s\">%s</a>",
+      ifelse(has_rtf, "", " text-muted"), ns(""), htmltools::htmlEscape(d$output_id, attribute = TRUE),
+      htmltools::htmlEscape(ifelse(has_rtf, d$rtf, ""), attribute = TRUE),
+      ifelse(has_rtf, t("Open"), "\u2014"))
     # (tflspec's words in the app's language: the state, adopted)
     tw <- function(x) ifelse(is.na(x) | !nzchar(x), "", vapply(as.character(x), t, ""))
     # (what copying would do, in plain words)
@@ -280,11 +328,16 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
   shiny::observeEvent(input$open_rtf, {
     f <- input$open_rtf$file %||% ""
     p <- path()
-    if (!nzchar(f) || is.null(p)) return()
+    if (is.null(p)) return()
+    if (!nzchar(f)) {
+      return(notify(sprintf(t("%s has no RTF yet: copy it into the study, then make an official run."),
+                            input$open_rtf$id %||% ""), "warning"))
+    }
     full <- if (grepl("^(/|[A-Za-z]:)", f)) f else file.path(p, f)
     if (!file.exists(full)) return(notify(sprintf(t("No file %s."), f), "warning"))
-    opener <- getOption("tflplanner.open_folder", .external_browser)
-    opener(normalizePath(full))
+    full <- normalizePath(full)
+    why <- .ai_open_file(full, getOption("tflplanner.open_folder", .external_browser))
+    if (!is.null(why)) notify(sprintf(t("The RTF could not be opened (%s): it is %s"), why, full), "warning")
   })
   # the reports ticked, apart: those not in the study yet, those it has
   # with an older draft (copying overwrites the study's), and the same ones
