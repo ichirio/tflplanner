@@ -20,10 +20,10 @@ test_that("the study's save writes the series card's edits into the copy, and ke
   skip_on_cran()
   s <- series_study()
   src <- tflspec::tfl_series_read("tflspec_v1")$values
-  expect_false(identical(copy_value(s, "max_rows"), 12L))
-  s$planner$series_edits <- list(tflspec_v1 = list(max_rows = "12"))
+  expect_false(identical(copy_value(s, "max_rows_t_summary"), 12L))
+  s$planner$series_edits <- list(tflspec_v1 = list(max_rows_t_summary = "12"))
   out <- suppressMessages(save_study(s))
-  expect_identical(copy_value(s, "max_rows"), 12L)
+  expect_identical(copy_value(s, "max_rows_t_summary"), 12L)
   expect_null(out$planner$series_edits)
   expect_true(any(endsWith(out$files$file, file.path("spec", "series", "tflspec_v1", "series.yml"))))
   # (the other values stay the source's)
@@ -34,7 +34,7 @@ test_that("the study's save writes the series card's edits into the copy, and ke
   o <- open_study(s$meta$study_id)
   o$planner$series_edits <- list(tflspec_v1 = stats::setNames(list(), character()))
   suppressMessages(save_study(o))
-  expect_identical(copy_value(s, "max_rows"), src$max_rows)
+  expect_identical(copy_value(s, "max_rows_t_summary"), src$max_rows_t_summary)
 })
 
 test_that("a save that stops writes no series value either (#751 item 4)", {
@@ -42,13 +42,13 @@ test_that("a save that stops writes no series value either (#751 item 4)", {
   s <- series_study()
   f <- file.path(.series_copy_root(s$path), "tflspec_v1", "series.yml")
   before <- tools::md5sum(f)
-  s$planner$series_edits <- list(tflspec_v1 = list(max_rows = "12"))
+  s$planner$series_edits <- list(tflspec_v1 = list(max_rows_t_summary = "12"))
   testthat::with_mocked_bindings(
     expect_error(suppressMessages(save_study(s)), "no program"),
     .save_ard = function(...) stop("no program", call. = FALSE))
   expect_identical(tools::md5sum(f), before)
   # (a value that is not YAML stops the save: nothing written)
-  s$planner$series_edits <- list(tflspec_v1 = list(max_rows = "[12"))
+  s$planner$series_edits <- list(tflspec_v1 = list(max_rows_t_summary = "[12"))
   expect_error(suppressMessages(save_study(s)), "is not YAML")
   expect_identical(tools::md5sum(f), before)
 })

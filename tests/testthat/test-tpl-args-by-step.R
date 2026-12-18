@@ -24,7 +24,7 @@ test_that("a template's arguments by step are read as one map, flat ones first",
   expect_identical(a$continuous, "AGE")
   expect_identical(a$by, "TRT01A")
   expect_identical(a$labels$AGE, "Age (years)")
-  expect_identical(a$max_rows, 30L)
+  expect_identical(a$max_rows, 26L)
   # (flat `args:` alone, as before)
   expect_identical(.tpl_args_of(list(name = "x", args = list(by = "ARM"))), list(by = "ARM"))
   # (a name in both: the later in the file, here the flat value written
