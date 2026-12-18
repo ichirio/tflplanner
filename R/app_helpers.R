@@ -265,8 +265,9 @@ $(document).on('shiny:value', function(e) {
 // one as queued -- though the first sends them all: a form drawn again (its
 // inputs bound anew, ~200) sent ~200 empty updates on 1.14, each a round
 // trip and a flush on the server.  Only for those versions (a newer one is
-// left as it is till checked): remove it when shiny is fixed.  The updates
-// with inputs are sent as they were, in order.
+// left as it is till checked).  The fault is rstudio/shiny#4436, its fix
+// rstudio/shiny#4438: remove this once a shiny with that fix is released.
+// The updates with inputs are sent as they were, in order.
 $(document).on('shiny:connected', function() {
   var app = Shiny.shinyapp;
   var v = String(Shiny.version || '');
