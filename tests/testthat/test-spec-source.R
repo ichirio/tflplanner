@@ -80,6 +80,37 @@ test_that("a direct edit that reads is taken in on open", {
                    "New title")
 })
 
+test_that("report files added outside the app: checked in one pass, nothing bridged, each report resolved once", {
+  spec_home()
+  s <- spec_study()
+  for (k in 3:5) {
+    o <- tflspec::tfl_read_output(report_file(s, "T-1"))
+    o$id <- paste0("T-", k)
+    tflspec::tfl_write_output(o, report_file(s, o$id))
+  }
+  n <- new.env()
+  n$check <- n$bridge <- n$resolve <- 0L
+  check_real <- .check_spec
+  output_real <- .code_output
+  local_mocked_bindings(
+    .check_spec = function(...) {
+      n$check <- n$check + 1L
+      check_real(...)
+    },
+    .code_spec_bridged = function(...) {
+      n$bridge <- n$bridge + 1L
+      NULL
+    },
+    .code_output = function(...) {
+      n$resolve <- n$resolve + 1L
+      output_real(...)
+    })
+  o <- suppressMessages(open_study("SP-1"))
+  expect_identical(o$spec$status, "adopted")
+  expect_setequal(o$spec$outputs, c("T-3", "T-4", "T-5"))
+  expect_identical(c(n$check, n$bridge, n$resolve), c(1L, 0L, 3L))
+})
+
 test_that("a direct edit that does not read: open as saved, no save, write back or reload", {
   home <- spec_home()
   s <- spec_study()

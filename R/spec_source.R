@@ -331,7 +331,7 @@
   # what changed, checked as an import is: its R cells, its figure
   # designs, the programs of the reports it touches written and parsed
   if (length(chg)) {
-    problems <- rbind(problems, .check_spec(r, .changed_outputs(n, r, chg)))
+    problems <- rbind(problems, .check_spec(.read_in_step(r), .changed_outputs(n, r, chg)))
     if (.has_errors(problems)) {
       s$spec <- list(status = "invalid", files = diff, problems = problems)
       return(s)
@@ -367,6 +367,18 @@
                  # made against (merged with .merge_parts())
                  was = list(planner = s$planner, meta = s$meta))
   .spec_said_keys(r)
+}
+
+# A study just read from its files (.read_spec()) with its view and its
+# spec in step, as .spec_attach() puts them: its programs are then made
+# from the spec read, not from a spec the bridge writes again from the view
+# (the whole study written to a temporary folder, read back).  A study
+# whose spec is already in step, or that has none, is as it is.
+.read_in_step <- function(s) {
+  p <- s$planner
+  if (is.null(p$spec) || !is.null(p$spec$base)) return(s)
+  s$planner <- .spec_rebase(.spec_codelist_refs(p), s$meta)
+  s
 }
 
 # A study opened (`s`, its `spec` the open's status) whose study.yml has keys
