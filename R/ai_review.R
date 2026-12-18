@@ -445,6 +445,17 @@
   list(rows = rows, kinds = "figure", assumptions = a)
 }
 
+# The code lists of the study a report file is in, two to four folders up:
+# spec/outputs, ai/spec/outputs; NULL for a file in no study
+.ai_review_lists <- function(path) {
+  d <- dirname(normalizePath(path, "/", mustWork = FALSE))
+  for (k in 1:4) {
+    d <- dirname(d)
+    if (file.exists(tflspec::.study_path("study", d))) return(tflspec::.study_spec_or_null(d)$codelists)
+  }
+  NULL
+}
+
 # A report of the YAML spec: each content item against the schema (K16 an
 # error, K17 a warning: an unknown argument, a version), and the R code it
 # holds where the spec has a form of its own for the value (K18: decision 7
@@ -469,9 +480,10 @@
   # a figure's named plots: their items, each
   items <- unlist(lapply(items, function(it) if (inherits(it, "tfl_plot")) it$items else list(it)),
                   recursive = FALSE)
+  checked <- tflspec::.content_to_check(list(content = items), .ai_review_lists(path))
   for (i in seq_along(items)) {
     it <- items[[i]]
-    p <- tflspec::tfl_schema_check(it)
+    p <- tflspec::tfl_schema_check(checked[[i]])
     for (j in seq_len(nrow(p))) {
       rule <- if (identical(p$level[j], "error")) "K16" else "K17"
       add(.ai_rv(rule, output_id = id, sheet = "content", row = as.character(i),

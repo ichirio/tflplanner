@@ -1,0 +1,198 @@
+# ============================================================================
+#  The agent's instruction files and the package versions that made them
+# ----------------------------------------------------------------------------
+#  The instruction files in a study's ai/ (ai/AGENTS.md, ai/instructions-*.md,
+#  the know-how copies, run.R, ...) are the package's (6-2-7-1).  Each time
+#  they are made again -- tfl_ai_refresh_agents(), tfl_ai_prepare(), the AI
+#  tab's "Update" -- all of them come from the installed version, the old
+#  ones kept in ai/.backup/<stamp>/ (6-2-7-2).  The versions that made them
+#  are kept in ai/agent_inputs.yml (and prepare.yml's head); when the
+#  installed ones differ, the AI tab (6-2-7-3), run.R and the API run
+#  (6-2-7-4) say so.
+#
+#    .ai_kit_versions()       recorded and installed versions, differ or not
+#    .ai_kit_note()           the difference as a message (NULL: none)
+#    .ai_kit_snapshot()       the package-made files as they are now
+#    .ai_kit_backup()         the changed ones' old text to ai/.backup/<stamp>/
+#    .ai_instructions_remake() ai/instructions-*.md from the study's settings
+# ============================================================================
+
+# The installed versions, named
+.ai_kit_installed <- function() {
+  v <- function(p) tryCatch(as.character(utils::packageVersion(p)), error = function(e) NA_character_)
+  c(tflplanner = v("tflplanner"), tflspec = v("tflspec"))
+}
+
+# Whether the study has the agent's files at all (prepared by some version)
+.ai_kit_prepared <- function(dir) {
+  file.exists(file.path(dir, "ai", "AGENTS.md")) || file.exists(file.path(dir, "run.R")) ||
+    length(list.files(file.path(dir, "ai"), "^instructions-.*[.]md$")) > 0L
+}
+
+# The versions recorded with the instruction files: ai/agent_inputs.yml's,
+# else prepare.yml's head (an older study: its tflspec only)
+.ai_kit_recorded <- function(dir) {
+  one <- function(x) if (length(x) && !is.na(x[[1L]]) && nzchar(x[[1L]])) as.character(x[[1L]]) else NA_character_
+  rd <- function(f) if (file.exists(f)) tryCatch(tflspec::.yaml_read(f), error = function(e) NULL)
+  a <- rd(file.path(dir, "ai", "agent_inputs.yml"))
+  if (!is.null(a$tflplanner) || !is.null(a$tflspec)) {
+    return(c(tflplanner = one(a$tflplanner), tflspec = one(a$tflspec)))
+  }
+  p <- rd(.ai_prepare_file(dir))
+  c(tflplanner = one(p$tflplanner), tflspec = one(p$tflspec))
+}
+
+# Recorded and installed versions: list(recorded, installed, differ); NULL
+# for a study with no agent's files.  No tflplanner version recorded counts
+# as different (6-2-7-3).
+.ai_kit_versions <- function(dir) {
+  if (is.null(dir) || !.ai_kit_prepared(dir)) return(NULL)
+  rec <- .ai_kit_recorded(dir)
+  now <- .ai_kit_installed()
+  list(recorded = rec, installed = now,
+       differ = is.na(rec[["tflplanner"]]) || !identical(rec[["tflplanner"]], now[["tflplanner"]]) ||
+         !identical(rec[["tflspec"]], now[["tflspec"]]))
+}
+
+# The difference in words, for the AI tab's strip and for run.R and the API
+# run (the same text): the versions, how to make the files again -- the
+# "Update" button, or with `dir` the call -- and what stays.  `t`
+# translates (the app's tr()).
+.ai_kit_text <- function(v, t = tr, dir = NULL) {
+  rec <- v$recorded
+  now <- v$installed
+  what <- if (is.na(rec[["tflplanner"]])) {
+    sprintf(t("The AI instruction files were made by a different package version (made by: unknown / installed: tflplanner %s, tflspec %s)."),
+            now[["tflplanner"]], now[["tflspec"]])
+  } else {
+    sprintf(t("The AI instruction files were made by a different package version (made by: tflplanner %s, tflspec %s / installed: tflplanner %s, tflspec %s)."),
+            rec[["tflplanner"]], ifelse(is.na(rec[["tflspec"]]), "?", rec[["tflspec"]]),
+            now[["tflplanner"]], now[["tflspec"]])
+  }
+  how <- if (is.null(dir)) t('"Update" makes them again.') else
+    sprintf(t("%s makes them again."), sprintf("tfl_ai_refresh_agents(\"%s\")",
+                                              normalizePath(dir, winslash = "/", mustWork = FALSE)))
+  # (Japanese sentences run on with no space)
+  sep <- if (grepl("\u3002$", what)) "" else " "
+  paste(c(what, how, t("Requests, decisions and draft specs do not change. The old files stay in ai/.backup/.")),
+        collapse = sep)
+}
+
+# 6-2-7-4: the difference as a message for run.R and the API run (NULL when
+# the versions are the same); they go on, and change no file
+.ai_kit_note <- function(dir) {
+  v <- .ai_kit_versions(dir)
+  if (is.null(v) || !isTRUE(v$differ)) return(NULL)
+  .ai_kit_text(v, dir = dir)
+}
+
+# The installed versions written to ai/agent_inputs.yml (the other keys kept)
+# and to prepare.yml's head when there is one
+.ai_kit_record <- function(dir) {
+  now <- .ai_kit_installed()
+  f <- file.path(dir, "ai", "agent_inputs.yml")
+  x <- if (file.exists(f)) tryCatch(tflspec::.yaml_read(f), error = function(e) NULL)
+  if (!is.list(x)) x <- list()
+  x$tflplanner <- now[["tflplanner"]]
+  x$tflspec <- now[["tflspec"]]
+  dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+  tryCatch(tflspec::.yaml_write(x, f), error = function(e) NULL)
+  p <- .ai_prepare_file(dir)
+  if (file.exists(p)) {
+    l <- readLines(p, warn = FALSE, encoding = "UTF-8")
+    for (k in names(now)) {
+      line <- sprintf("%s: \"%s\"", k, now[[k]])
+      at <- grep(sprintf("^%s:", k), l)
+      if (length(at)) {
+        l[at[1L]] <- line
+      } else {
+        after <- c(grep("^tflspec:", l), grep("^written:", l))[1L]
+        l <- append(l, line, after = if (is.na(after)) length(l) else after)
+      }
+    }
+    tflspec::.ai_write_text(l, p)
+  }
+  invisible(f)
+}
+
+# The package-made files of a study, from its folder (6-2-7-1): those the
+# kit writes and the person does not edit
+.ai_kit_made_files <- function(dir) {
+  ai <- file.path(dir, "ai")
+  rel <- c(file.path("ai", "AGENTS.md"), "AGENTS.md", file.path(".github", "copilot-instructions.md"),
+           file.path("ai", ".github", "copilot-instructions.md"), file.path("ai", "CLAUDE.md"),
+           file.path("ai", ".claude", "settings.json"), "run.R", file.path("ai", "agent_prompt.md"),
+           file.path("ai", list.files(ai, "^instructions-.*[.]md$")),
+           file.path("ai", "knowledge", list.files(file.path(ai, "knowledge"), "[.]md$")))
+  unique(rel)
+}
+
+# The package-made files there now: their bytes, named by the path from the
+# study folder
+.ai_kit_snapshot <- function(dir) {
+  rel <- .ai_kit_made_files(dir)
+  rel <- rel[file.exists(file.path(dir, rel))]
+  stats::setNames(lapply(rel, function(r) {
+    f <- file.path(dir, r)
+    readBin(f, "raw", file.size(f))
+  }), rel)
+}
+
+# After the files were made again: the old text of each one that changed (or
+# is gone) to ai/.backup/<stamp>/, at its path from the study folder; a
+# message names them.  The paths from the study folder replaced, with the
+# backup folder as the attribute `backup` (NULL when nothing changed).
+.ai_kit_backup <- function(dir, snap, fn) {
+  changed <- vapply(names(snap), function(r) {
+    f <- file.path(dir, r)
+    !file.exists(f) || !identical(readBin(f, "raw", file.size(f)), snap[[r]])
+  }, NA)
+  rel <- names(snap)[changed]
+  if (!length(rel)) return(structure(character(), backup = NULL))
+  stamp <- format(Sys.time(), "%Y%m%d-%H%M%S")
+  to <- file.path(dir, "ai", ".backup", stamp)
+  i <- 1L
+  while (dir.exists(to)) {
+    i <- i + 1L
+    to <- file.path(dir, "ai", ".backup", paste0(stamp, "-", i))
+  }
+  for (r in rel) {
+    f <- file.path(to, r)
+    dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+    writeBin(snap[[r]], f)
+  }
+  at <- .ai_check_rel(to, dir) %||% to
+  message(sprintf("%s: made again from the installed version, %d file%s replaced (the old ones are in %s/): %s.",
+                  fn, length(rel), if (length(rel) == 1L) "" else "s", at, paste(rel, collapse = ", ")))
+  structure(rel, backup = at)
+}
+
+# ai/instructions-<task>.md made again from the study's settings alone: the
+# bare instructions of each task whose file is there (tfl_ai_prompt()'s
+# system text, as tfl_ai_write_requests() writes it), then the skeleton's
+# section (.ai_instructions_spec(), which skips a file that has it already).
+# The language and templates from ai/prepare.yml and ai/agent_inputs.yml,
+# else the defaults.
+.ai_instructions_remake <- function(dir) {
+  st <- tryCatch(tfl_ai_prepare_settings(dir), error = function(e) NULL)
+  inp <- .ai_agent_inputs_read(dir)
+  lang <- st$language
+  if (!length(lang)) lang <- NULL
+  templates <- if (!is.null(inp)) isTRUE(inp$templates) else !isFALSE(st$templates)
+  have <- list.files(file.path(dir, "ai"), "^instructions-.*[.]md$")
+  tasks <- intersect(sub("^instructions-(.*)[.]md$", "\\1", have), c("table", "figure"))
+  out <- character()
+  for (task in tasks) {
+    ctx <- if (identical(task, "figure")) {
+      tfl_ai_context(task, output_id = "X-0", language = lang)
+    } else tfl_ai_context(task, language = lang)
+    ctx$study_dir <- dir
+    ctx$ai_templates <- templates
+    ctx$ai_files <- TRUE
+    f <- file.path(dir, .ai_instructions_file(task))
+    tflspec::.ai_write_text(tfl_ai_prompt(task, ctx)$system, f)
+    out <- c(out, f)
+  }
+  .ai_instructions_spec(dir)
+  out
+}

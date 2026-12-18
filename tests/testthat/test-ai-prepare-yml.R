@@ -42,7 +42,7 @@ test_that("the call's arguments are written to ai/prepare.yml, paths from the st
   expect_false(any(c("dir", "overwrite", "dry_run", "quiet", "progress", "add", "adam",
                      "templates", "adam_summary", "numbers") %in% names(y)))
   # in the keys' order, strings quoted, the comment says what is left out
-  expect_identical(names(y), c("version", "written", "tflspec", "toc", "study_id", "size",
+  expect_identical(names(y), c("version", "written", "tflspec", "tflplanner", "toc", "study_id", "size",
                                "language", "unit", "agent_reads"))
   txt <- readLines(f, warn = FALSE)
   expect_true(any(grepl('^toc: "onco_toc_shell.xlsx"$', txt)))

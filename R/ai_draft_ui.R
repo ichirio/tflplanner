@@ -67,6 +67,8 @@ ai_ui <- function(id, lang = "en") {
       "$(document).off('click.aibrowse').on('click.aibrowse', '.ai-browse', function() { $('#%s').show(); });
        Shiny.addCustomMessageHandler('ai-browse-done', function(x) { $('#%s').hide(); });",
       ns("browse_wait"), ns("browse_wait")))),
+    # (6-2-7-3: the instruction files made by another version, with "Update")
+    shiny::uiOutput(ns("kit_notice")),
     shiny::div(class = "small mb-2 ai-status", shiny::uiOutput(ns("status_line"))),
     bslib::navset_card_underline(
       id = ns("step"), selected = "prepare",

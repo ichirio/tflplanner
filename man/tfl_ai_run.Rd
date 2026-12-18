@@ -53,6 +53,10 @@ request's reports are built; its RTF (and PNG) of an earlier run are
 removed, and \code{ai/built.csv} keeps why, so that a run of other requests
 still says it.  A report not built yet (only other requests run) says
 so in \code{ai/status.md}.
+
+When the study's instruction files were made by another tflplanner or
+tflspec than the installed one, a message says so and names
+\code{\link[=tfl_ai_refresh_agents]{tfl_ai_refresh_agents()}}; the run goes on and changes none of them.
 }
 \seealso{
 \code{\link[=tfl_ai_prepare]{tfl_ai_prepare()}}, \code{\link[=tfl_ai_outputs]{tfl_ai_outputs()}}.

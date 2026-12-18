@@ -138,6 +138,41 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
               collapse = "  |  "))
     })
 
+    # -- 6-2-7-3: instruction files of another version -----------------------
+    # a strip above the status line, with "Update" (tfl_ai_refresh_agents()),
+    # shown until the files are the installed version's
+    kit_ver <- shiny::reactiveVal(0L)
+    kit <- shiny::reactive({
+      ver()
+      kit_ver()
+      p <- path()
+      if (is.null(p)) return(NULL)
+      tryCatch(.ai_kit_versions(p), error = function(e) NULL)
+    })
+    output$kit_notice <- shiny::renderUI({
+      v <- kit()
+      if (is.null(v) || !isTRUE(v$differ)) return(NULL)
+      shiny::div(
+        class = "alert alert-warning d-flex flex-wrap align-items-center gap-2 py-2 mb-2 ai-kit-notice",
+        role = "status",
+        shiny::span(class = "flex-grow-1", .ai_kit_text(v, t)),
+        shiny::actionButton(ns("kit_update"), paste0(t("Update"), " (tfl_ai_refresh_agents)"),
+                            class = "btn-sm btn-warning"))
+    })
+    shiny::observeEvent(input$kit_update, {
+      p <- path()
+      shiny::req(p)
+      out <- guarded(suppressMessages(tfl_ai_refresh_agents(p)))
+      kit_ver(kit_ver() + 1L)
+      if (is.null(out)) return(invisible())
+      rep <- attr(out, "replaced")
+      notify(if (length(rep)) {
+        sprintf(t("The AI instructions were made again: %d files replaced (the old ones are in %s)."),
+                length(rep), attr(out, "backup"))
+      } else t("The AI instructions were made again: no file changed."), "message")
+      ver(ver() + 1L)
+    })
+
     # -- step 2: the requests ------------------------------------------------
     # a row's buttons: Copy, View (the page tells the server which, by data-*)
     act <- function(what, id, labels = c(copy = t("Copy text"), view = t("View"))) {
@@ -1389,7 +1424,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       if (!is.null(msg)) shiny::div(class = "small text-danger mb-2", msg)
     })
 
-    list(requests = requests, collected = collected, prepared = prepared,
+    list(requests = requests, collected = collected, prepared = prepared, kit = kit,
          mode = mode_now, prefill = prefill,
          text = function(id, what = "request") shiny::isolate(text_of(what, id)))
   })
