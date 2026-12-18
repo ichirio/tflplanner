@@ -1669,3 +1669,28 @@ test_that("6-2-7-3: instruction files of another version: a strip with Update, u
     expect_null(output$`ai-kit_notice`$html)
   })
 })
+
+test_that("6-2-7-3 (2): the AI tab opened makes them again in the background; the check waits for it", {
+  local_home()
+  path <- ai_study()
+  old <- options(tflplanner.ai_drafts = TRUE)
+  on.exit(options(old), add = TRUE)
+  shiny::testServer(server_for("XYZ-1"), {
+    ai <- session$userData$ai
+    f <- file.path(path, "ai", "agent_inputs.yml")
+    y <- yaml::read_yaml(f)
+    y$tflplanner <- "0.0.1"
+    yaml::write_yaml(y, f)
+    writeLines("edited by hand", file.path(path, "ai", "AGENTS.md"))
+    # started in the background (it may have ended by the time the tab is
+    # drawn); the check waits for one still running, then goes on
+    session$setInputs(nav = "ai")
+    session$setInputs(`ai-status_reread` = 1)
+    expect_null(.ai_kit_bg_state(path))
+    expect_false(ai$kit()$differ)
+    bk <- list.dirs(file.path(path, "ai", ".backup"), recursive = FALSE)
+    expect_length(bk, 1L)
+    expect_identical(readLines(file.path(bk[1L], "ai", "AGENTS.md")), "edited by hand")
+    expect_null(output$`ai-kit_notice`$html)
+  })
+})
