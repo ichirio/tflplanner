@@ -13,7 +13,8 @@
 # in Suggests, so the functions without the app work without them;
 # run_app() checks them first.  DESCRIPTION's Suggests names the same
 # (a test keeps the two together).
-.gui_pkgs <- c("bslib", "DT", "htmltools", "later", "rhandsontable", "shiny",
+# (keyring: the AI settings screen keeps the API keys in the OS keyring)
+.gui_pkgs <- c("bslib", "DT", "htmltools", "keyring", "later", "rhandsontable", "shiny",
                "sortable")
 
 # The message: what needs them, then which to install and how
