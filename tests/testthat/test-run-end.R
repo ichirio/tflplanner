@@ -104,11 +104,13 @@ test_that("the report list's ARD marks wait till a tab that shows them is opened
   skip_on_cran()
   local_home()
   suppressMessages(sample_study_copy())
+  # (the report list's ARD state: ard_status(from = "run").  The Study ARD
+  # table's own call is an output, drawn by testServer but not on a hidden tab)
   n <- 0L
   real <- ard_status
-  local_mocked_bindings(ard_status = function(...) {
-    n <<- n + 1L
-    real(...)
+  local_mocked_bindings(ard_status = function(study, ...) {
+    if (identical(list(...)$from, "run")) n <<- n + 1L
+    real(study, ...)
   })
   shiny::testServer(run_end_server(), {
     re <- session$userData$run_end
