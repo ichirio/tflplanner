@@ -94,6 +94,10 @@ study_status <- function(study) {
                  file.path(run$run_path[k], info$file),
                preview_error = prev[k], stringsAsFactors = FALSE)
   })
+  # (the programs' checksums this pass worked out, kept for the next
+  # session: without it a session that opens the study and saves nothing
+  # makes every report's program again -- seconds a report -- R/program_hashes.R)
+  .code_hash_flush()
   out <- do.call(rbind, c(list(data.frame(
     output_id = character(), type = character(), program = character(),
     program_state = character(), rtf = character(),

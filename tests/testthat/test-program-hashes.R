@@ -245,3 +245,30 @@ test_that("an edit of the study's series copy writes the reports' programs again
                       grepl("programs/tfl/.*[.]R$", out$files$file)), info = paste("fresh:", fresh))
   }
 })
+
+test_that("a session that only shows the reports' state leaves the record: the next makes no program", {
+  skip_on_cran()
+  local_home()
+  count <- hashes_counting()
+  s <- hashes_new_copy()
+  .use_study(s$path)
+  skip_if(is.null(.code_hash_env()), "tflplanner, tflspec or rtfreporter has no build time (load_all())")
+  hashes_fresh()
+  unlink(file.path(tflplanner_home(), "cache"), recursive = TRUE)
+  # (a session that ends without a save: its memory gone, nothing written
+  # on the way out -- hashes_fresh() writes the record first, an app closed
+  # does not)
+  session_ends <- function() {
+    .code_hash_rec$dirty <- FALSE
+    hashes_fresh()
+  }
+  n0 <- count()
+  st1 <- study_status(open_study(s$meta$study_id))
+  expect_gt((count() - n0)[["report"]], 10L)
+  expect_length(list.files(file.path(tflplanner_home(), "cache", "programs")), 1L)
+  session_ends()
+  n0 <- count()
+  st2 <- study_status(open_study(s$meta$study_id))
+  expect_identical((count() - n0)[["report"]], 0L)
+  expect_identical(st2, st1)
+})
