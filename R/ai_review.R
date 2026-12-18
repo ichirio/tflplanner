@@ -225,7 +225,7 @@
 
 # ---- the checks --------------------------------------------------------------------
 
-.ai_review_book <- function(path, toc, adam, others, cat, metadata = NULL) {
+.ai_review_book <- function(path, toc, adam, others, cat, metadata = NULL, printed = list()) {
   sheets <- .ai_read_sheets(path)
   known <- .ai_sheet_columns()
   rows <- list()
@@ -305,7 +305,10 @@
       for (part in c("titles", "footnotes")) {
         for (id in intersect(ids, got$report$report$output_id)) {
           want <- .ai_lines(tc[[part]], id)
-          have <- .ai_lines(got$report[[part]], id)
+          # (K05 is about the titles printed: where the header prints them,
+          # its tokens' values and the page's own -- .ai_printed_titles())
+          have <- if (identical(part, "titles") && !is.null(printed[[id]])) printed[[id]] else
+            .ai_lines(got$report[[part]], id)
           n <- max(length(want), length(have))
           for (i in seq_len(n)) {
             w <- if (i <= length(want)) want[i] else ""
@@ -555,7 +558,8 @@
       FALSE
     })
     if (ok) {
-      br <- .ai_review_book(f, toc, adam, others, cat, metadata = metadata)$rows
+      br <- .ai_review_book(f, toc, adam, others, cat, metadata = metadata,
+                            printed = .ai_printed_titles(dir))$rows
       for (r in br) {
         # the assumptions are the folder's own file
         r <- r[!r$rule %in% c("K01", "K02", "K08", "K09"), , drop = FALSE]
@@ -586,6 +590,33 @@
     }
   }
   list(rows = rows, kinds = kinds, assumptions = a)
+}
+
+# The titles a study folder's reports print where the series' header
+# prints them ({OUTPUT_LABEL}, {OUTPUT_TITLE}, {OUTPUT_POPULATION}): the
+# tokens' values, then the report's own `page: titles`, by report id; none
+# for a header that prints no titles (the page's titles are the printed
+# ones) -- #1196
+.ai_printed_titles <- function(dir) {
+  if (!length(.ai_prompt_titles_in_header(dir))) return(list())
+  st <- tryCatch(suppressMessages(tflspec::tfl_read_study_spec(dir)), error = function(e) NULL)
+  if (is.null(st)) return(list())
+  out <- list()
+  for (f in list.files(tflspec::.study_path("outputs", dir), pattern = "[.]ya?ml$", full.names = TRUE)) {
+    ro <- tryCatch(suppressMessages(suppressWarnings(
+      tflspec::tfl_resolve_output(tflspec::tfl_read_output(f), st))), error = function(e) NULL)
+    if (is.null(ro) || is.null(ro$id)) next
+    used <- tflspec::.page_output_tokens_used(ro$page %||% list())
+    if (!length(used)) next
+    tk <- tryCatch(tflspec::tfl_report_tokens(ro, study = st), error = function(e) character())
+    v <- unname(as.character(tk[intersect(used, names(tk))]))
+    own <- vapply(ro$page$titles %||% list(), function(l) {
+      x <- unlist(l[intersect(c("left", "center", "right"), names(l))])
+      trimws(paste(x[!is.na(x) & nzchar(x)], collapse = " "))
+    }, "")
+    out[[ro$id]] <- c(v[nzchar(v)], unname(own))
+  }
+  out
 }
 
 # The file (and key) of a study folder a sheet's row is in: a report's row

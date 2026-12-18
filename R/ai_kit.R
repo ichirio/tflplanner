@@ -353,6 +353,20 @@
   for (f in file.path(dir, "spec", "outputs", paste0(ids[rep_$report$type == "table"], ".yml"))) {
     if (file.exists(f)) tflspec::tfl_write_output(.ai_example_data_rows(tflspec::tfl_read_output(f)), f)
   }
+  # (the series' header prints the titles -- {OUTPUT_LABEL}, the label,
+  # the analysis set: no `page: titles`, or they print twice; the printed
+  # label the TOC's, as the ids do not give it -- #1196)
+  if (length(.ai_prompt_titles_in_header(dir))) {
+    for (id in ids) {
+      f <- file.path(dir, "spec", "outputs", paste0(id, ".yml"))
+      if (!file.exists(f)) next
+      o <- tflspec::tfl_read_output(f)
+      o$page$titles <- NULL
+      if (!length(o$page)) o$page <- NULL
+      o$tokens <- c(list(OUTPUT_LABEL = title_of(id, "1")), o$tokens)
+      tflspec::tfl_write_output(o, f)
+    }
+  }
   # (the company's tokens the series page names, {COMPANY} and {STATUS}:
   # options.yml's, as tfl_ai_study_init() writes them)
   opt <- tflspec::.study_path("options", dir)
@@ -520,7 +534,8 @@
     blk("spec/outputs/T-1.yml",
         "id: T-1",
         "kind: table",
-        "label: Demographic Characteristics",
+        "label: Demographic Characteristics      # the title the header prints ({OUTPUT_TITLE})",
+        "tokens: {OUTPUT_LABEL: Table 14.1.1}    # the printed number, when the id does not give it",
         "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}   # its kind's page and look",
         "codelists:                     # a variable's values, in the order printed",
         "  SEX:",
@@ -544,10 +559,7 @@
         "      header:",
         "        - {line: '1', cols: .values, span: each, text: '{col}'}",
         "        - {line: '2', cols: .values, span: each, text: '(N={n})'}",
-        "page:",
-        "  titles:                      # only when the study's page header does not print the titles",
-        "    '1': {center: Table 14.1.1}",
-        "    '2': {center: Demographic Characteristics}",
+        "page:                          # no titles: the series' header prints them",
         "  footnotes:",
         "    '1': {left: A footnote of this table.}"),
     blk("spec/outputs/L-1.yml",
@@ -567,9 +579,7 @@
         "      cols:                    # one listing_col() a printed column",
         "        - {fn: listing_col, args: {vars: [USUBJID], label: Subject}}",
         "        - {fn: listing_col, args: {vars: [AEBODSYS, AEDECOD], label: 'SOC /\\nPT'}}",
-        "page:",
-        "  titles:",
-        "    '1': {center: Listing 16.2.7}"),
+        "tokens: {OUTPUT_LABEL: Listing 16.2.7}"),
     blk("spec/outputs/F-1.yml",
         "id: F-1",
         "kind: figure",
@@ -591,9 +601,7 @@
         "  - labs: {x: Visit, 'y': Mean (SE)}",
         "  - theme_tfl: {}                            # the company standard's theme",
         "  - rtfplot: {render_dpi: 300}              # the image: always the last item",
-        "page:",
-        "  titles:",
-        "    '1': {center: Figure 14.2.1}"),
+        "tokens: {OUTPUT_LABEL: Figure 14.2.1}"),
     blk("spec/_assumptions.yml",
         "# one item for everything decided without being told",
         "- output_id: T-1",

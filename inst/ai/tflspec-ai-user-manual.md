@@ -431,7 +431,11 @@ The file has no `page: titles`: the series' page header prints the
 report's label, its title and its analysis set already
 (`{OUTPUT_LABEL}`, `{OUTPUT_TITLE}`, `{OUTPUT_POPULATION}`, from `id`,
 `label:` and the subjects data row's `population:`), and titles written
-again print twice (`tfl_check_spec()` warns).
+again print twice (`tfl_check_spec()` warns). When the id does not give
+the printed number (`T-1` for Table 14.1.1), the report says it:
+`tokens: {OUTPUT_LABEL: Table 14.1.1}`. `tfl_ai_review()` compares these
+printed titles with the TOC's (K05); under a header that prints no
+titles, it compares the `page: titles`.
 
 **From a shell to the file.**
 
