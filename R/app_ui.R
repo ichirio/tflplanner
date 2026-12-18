@@ -68,6 +68,10 @@ body::before { content: ''; position: fixed; top: 50%; left: 50%; z-index: 2001;
   border-radius: 50%; pointer-events: none; visibility: hidden;
   animation: rp-spin .75s linear infinite; }
 html.shiny-busy body::before { visibility: visible; transition: visibility 0s .4s; }
+/* ... and from the page's load till the session's first screen is drawn
+   (rp-starting, .updating_js): nothing to click before what it needs is there */
+html.rp-starting body::after { visibility: visible; background: rgba(255,255,255,.35); }
+html.rp-starting body::before { visibility: visible; }
 @keyframes rp-spin { to { transform: rotate(360deg); } }
 .rp-code textarea, .rp-code pre { font-family: Consolas, 'Courier New',
   monospace; font-size: 12.5px; }
