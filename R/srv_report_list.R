@@ -57,6 +57,16 @@
   # review's counts come a moment later -- #440, the first render)
   review_go <- shiny::reactiveVal(FALSE)
   session$onFlushed(function() if (!session$isClosed()) review_go(TRUE), once = TRUE)
+  # (nor while the Study tab is the only one seen: nothing on it shows the
+  # review, and a big study's review takes seconds at the start.  Made once
+  # another tab is opened, and kept from then on; with no tabs -- a session
+  # without the page -- as before)
+  review_seen <- shiny::reactiveVal(FALSE)
+  shiny::observe({
+    if (review_seen()) return()
+    nav <- input$nav
+    if (is.null(nav) || !identical(nav, "study")) review_seen(TRUE)
+  })
   # (nor while a report is being opened: the last review is kept till it
   # is drawn -- tpl_mode_send())
   review_hold <- shiny::reactiveVal(FALSE)
@@ -70,7 +80,7 @@
     } else if (is.null(review_last$held)) review_last$held <- Sys.time()
   })
   review_now <- shiny::reactive({
-    if (!has_study() || !review_go()) return(NULL)
+    if (!has_study() || !review_go() || !review_seen()) return(NULL)
     if (review_hold()) return(review_last$r)
     review_p()
     review_ver()
