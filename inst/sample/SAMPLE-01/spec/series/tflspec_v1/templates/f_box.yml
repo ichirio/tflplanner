@@ -382,6 +382,8 @@ derive:
   bx_x_discrete: {if: "{x_type}", is: discrete, then: "factor({x}, levels = unique({x}))"}
   bx_x_continuous: {if: "{x_type}", is: continuous, then: "as.numeric({x})"}
   bx_x: {last: ["{bx_x_discrete}", "{bx_x_continuous}"]}
+  # (a discrete x's values by their labels in the report's code list)
+  bx_use_x_labels: {if: "{x_type}", is: discrete, then: true}
   # a box a group and x (a continuous x too)
   bx_group: {value: "interaction({x}, {by})"}
   # the groups as drawn, the first group on top in the N table
@@ -422,8 +424,9 @@ derive:
   y_title: {wrap: "{y_title_text}", width: "{axis_title_width}"}
   use_colours: {if: "{colours}", then: true}
   use_palette: {if: "{colours}", else: true}
-  # the legend's names, each with its N (BIGN), when asked for
-  legend_labels: {if: "{legend_n}", then: 'tfl_legend_n(ard, "{by}")'}
+  # the legend's names: each group's label in the report's code list (the
+  # data, the ARD and the colours keep the codes), with its N (BIGN) when asked for
+  legend_labels: {if: "{legend_n}", then: 'tfl_legend_n(ard, "{by}")', else: 'tfl_code_labels("{by}")'}
   bx_use_shapes: {if: "{shapes}", then: true}
   bx_shape_title: {if: "{shapes}", then: "{legend_title}"}
   bx_use_ref: {if: "{ref_y}", then: true}
@@ -495,6 +498,8 @@ content:
         when: "{bx_use_y_ticks}"
       - scale_x_continuous: {breaks: "{bx_x_ticks}"}
         when: "{bx_use_x_ticks}"
+      - scale_x_discrete: {labels: !r 'tfl_code_labels("{x}")'}
+        when: "{bx_use_x_labels}"
       - coord_cartesian: {ylim: !r "{bx_y_range}"}
         when: "{bx_use_range}"
       - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", shape: "{bx_shape_title}"}
@@ -507,6 +512,7 @@ content:
       - geom_text: {size: !r 'tfl_num("text_size")'}
       - scale_colour_tfl: "{palette_n}"
       - scale_colour_manual: "{colour_n}"
+      - scale_y_discrete: {labels: !r 'tfl_code_labels("{by}")'}
       - labs: {title: "{n_title}", x: !r NULL, "y": !r NULL}
       - theme_void: {}
       - theme: {axis.text.y: !r 'element_text(hjust = 1)', plot.title: !r 'element_text(size = rel(0.9))'}
