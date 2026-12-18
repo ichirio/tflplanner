@@ -151,3 +151,26 @@ test_that("the review waits while only the Study tab has been seen", {
     expect_s3_class(review_now(), "tfl_review")
   })
 })
+
+test_that("a tab opened: drawn first, the review's counts '...' till the next turn makes them", {
+  local_home()
+  new_study("RV", planner = .rv_ui_study())
+  n <- 0L
+  real <- study_review
+  local_mocked_bindings(study_review = function(...) {
+    n <<- n + 1L
+    real(...)
+  })
+  shiny::testServer(server_for("RV"), {
+    session$setInputs(nav = "study")
+    session$elapse(2100)
+    # (the flush that draws the tab: no review in it, its counts waiting)
+    session$setInputs(nav = "outputs")
+    expect_identical(n, 0L)
+    expect_match(output$`rp-list`$html, "The review is being made", fixed = TRUE)
+    # the next turn: made, and the counts are its own
+    session$elapse(100)
+    expect_gt(n, 0L)
+    expect_no_match(output$`rp-list`$html, "The review is being made", fixed = TRUE)
+  })
+})
