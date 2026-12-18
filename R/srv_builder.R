@@ -149,14 +149,30 @@
     shiny::div(class = "alert alert-info py-2 small", msg)
   })
   bid <- function(x) paste0("b", bform$n, "_", x)
+  # The report's ARD as the form reads it (its variables, levels, keys):
+  # set again only when that changed.  A preview makes the ARD again, most
+  # often the same; the form is not drawn again for it -- every input of
+  # it bound anew, about 200 on a large table, each a round trip to the
+  # server.  (When it was made and the R output of making it are the
+  # preview's, not the form's.)
+  bmeta <- shiny::reactiveVal(NULL)
+  shiny::observe({
+    id <- bcur()
+    m <- meta_of(id)
+    key <- if (is.list(m)) m[setdiff(names(m), c("fetched", "log"))] else m
+    old <- shiny::isolate(bmeta())
+    if (is.null(old) || !identical(old$id, id) || !identical(old$key, key)) {
+      bmeta(list(id = id, m = m, key = key))
+    }
+  }, priority = 10)
   output$builder_form <- shiny::renderUI({
     rv$bver
-    rv$ard_ver
+    b <- bmeta()
     shiny::req(builder_case() %in% c("ok", "hierarchy"))
     on.exit(.tpl_trace("builder cards drawn"), add = TRUE)
     id <- bcur()
     part <- !is.null(.part_of(id))
-    m <- meta_of(id)
+    m <- if (identical(b$id, id)) b$m else shiny::isolate(meta_of(id))
     st <- builder_read(shiny::isolate(rv$p), id, m)
     # a table with no row of its own yet: the ARD's cards are put on once
     # (a table with no table_plan() of its own yet: a new one)
