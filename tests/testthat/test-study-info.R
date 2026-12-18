@@ -54,6 +54,18 @@ test_that("editing a field or Save does not put up the busy veil", {
                fixed = TRUE)
 })
 
+test_that("an update with no input in it is not sent", {
+  # (shiny 1.14 queues a send for every input set: a form drawn again sent
+  # one empty update -- a round trip and a server flush -- an input)
+  js <- .updating_js
+  expect_match(js, "if (values && typeof values === 'object' && !Object.keys(values).length) return;",
+               fixed = TRUE)
+  expect_match(js, "return send.call(this, values);", fixed = TRUE)
+  expect_match(js, "if (app.rpNoEmpty) return;", fixed = TRUE)
+  # (only for the shiny versions with the fault: none other is touched)
+  expect_match(js, "if (!/^1[.]1[1-6][.]/.test(v)) return;", fixed = TRUE)
+})
+
 test_that("the session's start veils the page till the server has been idle a second", {
   # (8-7-7: nothing to click before the first screen is drawn; the background
   # poll, busy a moment every few seconds, does not hold the veil)
