@@ -67,8 +67,6 @@
 "The most rows a page of t_listing_summary holds (page_small; a wrapped cell's lines count as rows; about 4 footnote lines).","t_listing_summary の 1 ページに入る最大の行数（page_small。折り返したセルは 1 行ずつ数える。脚注は約 4 行）。"
 "The most rows a page of t_pk_conc holds (page_small; a wrapped cell's lines count as rows; about 4 footnote lines).","t_pk_conc の 1 ページに入る最大の行数（page_small。折り返したセルは 1 行ずつ数える。脚注は約 4 行）。"
 "The transformation of the confidence interval of a KM curve (survfit2(conf.type = )): log-log, SAS PROC LIFETEST's default (survfit's own is log).","KM 曲線の信頼区間の変換 (survfit2(conf.type = ))。log-log は SAS PROC LIFETEST のデフォルト（survfit のデフォルトは log）。"
-"The column of the time to event.","イベントまでの時間の列。"
-"The censoring column (0 is the event, any other value a censoring).","打ち切りの列（0 がイベント、それ以外の値は打ち切り）。"
 "The unit the analysis and the axis use; AVAL is converted from its unit, AVALU, to it.","解析と軸で使う時間の単位。AVAL はその単位 (AVALU) からこの単位に換算します。"
 "The heading of each row of the number at risk table of a KM figure, by its statistic.","KM 図の Number at risk の表の各行の見出し（統計量ごと）。"
 "The heading of each statistic of the summary table inside a KM figure's panel, by its name. The default headings of median_ci and hr_ci are made from conf_level (e.g. Median (90% CI)); a heading given wins.","KM 図のパネル内の要約表の各統計量の見出し（名前ごと）。median_ci と hr_ci のデフォルトの見出しは conf_level から作ります（例: Median (90% CI)）。見出しを指定すればそちらが優先。"
