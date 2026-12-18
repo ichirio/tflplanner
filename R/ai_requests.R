@@ -96,6 +96,9 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
                                   progress = NULL, unit = c("sheet", "toc"),
                                   outputs = NULL) {
   fn <- "tfl_ai_write_requests()"
+  # (the parts every request's prompt shares: made once for the call)
+  .ai_call_memo_open()
+  on.exit(.ai_call_memo_close(), add = TRUE)
   if (!is.null(progress) && !is.function(progress)) {
     tflspec::.ard_stop(sprintf("%s: `progress` is a function(step, i, n), or NULL.", fn))
   }

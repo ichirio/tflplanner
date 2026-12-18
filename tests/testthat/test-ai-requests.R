@@ -21,6 +21,29 @@ test_that("tfl_ai_write_requests(types = ) default is the report types", {
   expect_identical(eval(formals(tfl_ai_write_requests)$types), report_types())
 })
 
+test_that("the requests' shared parts are made once a call, the same requests as without", {
+  s <- req_study()
+  n <- 0L
+  shown <- .ai_series_shown
+  local_mocked_bindings(.ai_series_shown = function(...) {
+    n <<- n + 1L
+    shown(...)
+  })
+  r <- suppressMessages(tfl_ai_write_requests(unit = "toc", s$dir, s$shell, s$adam))
+  expect_gt(nrow(r), 2L)
+  # (once for each set of kinds asked, not once a request)
+  expect_lte(n, 3L)
+  with_memo <- lapply(file.path(s$dir, r$file), readLines, encoding = "UTF-8")
+  expect_identical(.ai_call_memo$depth, 0L)
+  expect_length(.ai_call_memo$values, 0L)
+  # (the memo off: each request makes its own, the same text)
+  local_mocked_bindings(.ai_call_memo_open = function() invisible())
+  n <- 0L
+  r2 <- suppressMessages(tfl_ai_write_requests(unit = "toc", s$dir, s$shell, s$adam, overwrite = TRUE))
+  expect_gt(n, 3L)
+  expect_identical(lapply(file.path(s$dir, r2$file), readLines, encoding = "UTF-8"), with_memo)
+})
+
 test_that("tfl_ai_write_requests(): one file a request, an index, the contexts", {
   s <- req_study()
   r <- suppressMessages(tfl_ai_write_requests(unit = "toc", s$dir, s$shell, s$adam, size = 8))
