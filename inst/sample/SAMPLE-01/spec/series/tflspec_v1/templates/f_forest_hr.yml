@@ -72,7 +72,7 @@ params:
     default: ~
     step: data
     tier: usual
-    description: The reference arm; empty for the first in the code list.
+    description: The reference arm of the hazard ratios, whatever the code list's order; empty for the first arm with subjects in the code list's order.
   comparison:
     type: string
     input: pick
@@ -285,6 +285,10 @@ derive:
   # the Cox model: `strata` in the overall row only (the subgroups' rows are
   # small, and a stratified model of them often cannot be estimated)
   strata_text: {join: "{strata}", sep: ", "}
+  # the model's arms: those with subjects, the reference first (`ref`, else
+  # the first in the code list's order) -- set after the code lists, which
+  # give the data their list's order (tflspec#1342)
+  ref_groups: {if: "{ref}", then: 'stats::relevel(droplevels(as.factor({by})), ref = "{ref}")', else: 'droplevels(as.factor({by}))'}
   cox_formula:
     if: "{strata}"
     then: 'if ("{{subgroup}}" == "ALL") survival::Surv({time}, {censor} == 0) ~ {by} + survival::strata({strata_text}) else survival::Surv({time}, {censor} == 0) ~ {by}'
@@ -302,7 +306,7 @@ data:
     # a report's row of this id gives its own,
     # data: [{id: adtte_sub, where: !r PARAMCD == "PFS"}])
     where: !r "{rec_where}"
-    derive: !r '{by} = stats::relevel(factor({by}), ref = c(intersect("{ref}", {by}), levels(factor({by})))[1])'
+    then: !r 'dplyr::mutate({by} = {ref_groups})'
 analysis:
   - id: BIGN
     label: Subjects per group
