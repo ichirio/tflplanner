@@ -330,7 +330,7 @@ sections follow this order.
 | `content` | the report, a list of items, each one call: `- plan_cells: {categorical: '{n} ({p:.1f%})'}`.  A table's items are rtfreporter's `normalize_ard()`, `table_plan()` and `plan_*()` verbs; a listing's `plan_listing()` (its columns `listing_col()` calls); a figure's the calls of its plot -- `ggplot`, `geom_*`, `scale_*`, `labs`, `theme` ..., and `rtfplot` last (§7.1).  Or `content: !r ...`, the report's own R |
 | `tokens` | the report's tokens, `{NAME: text}`, at the top of the report (before `page:`), the same layer as `tokens =` of `tfl_report()`, `tfl_report_code()`, `tfl_report_tokens()` and `tfl_check_spec()`; a name in both stops. It is read before study.yml's `tokens:` and the `STUDY_*` fields, then options.yml's. `page: tokens:` is an old form: move the map here. A template holds no tokens |
 | `page` | the document: `titles`, `footnotes`, `header`, `footer` (maps by line number: `'1': {center: Table 14.1.1}`), and rtfreporter's calls by name (`rtf_page: {orientation: landscape}`, `rtf_tables: {auto_section: true}`, `rtf_document: {watermark: DRAFT}`); where a table's page names print is better said in its content, `plan_paginate_group: {heading_at: section}` -- a page's `rtf_tables: {auto_section: }` given wins |
-| `template` | a template SPEC, `{name: tflspec_v1/f_km_fn, population: FAS, param: OS, by: TRT01A, ...}`, the arguments beside `name` (`tfl_templates()`; `tfl_templates(source = "FDA STF IG v2")` / `"PhUSE CSS"` / `"CDISC ARS"` lists a collection's every item with its template; FDA STF Figures 1, 4, 13: `tflspec_v1/f_km` with `population: SAF, param: OS, y_type: risk, legend_position: bottom`, its data step in `data:` steps, samples in `extdata/report-definitions/`); a figure designer's preset is a name (`km_simple` ...), the designer's `plot`, `plots`, `compose` its old form (§7).  A series template, `{name: tflspec_v1/t_summary, population: SAF, by: [TRT01A], continuous: [AGE]}` (its arguments beside `name`), is read from the study's own copy only: tflplanner makes the copy when it makes the study (`tflplanner::tfl_copy_templates(<study>)` is the one copy path; it copies the series and the templates into `spec/series/<series>/`), and a report on a template not copied stops, naming the call; a report that no template fits names its kind's style of the copy, `{name: [tflspec_v1/page_standard, tflspec_v1/style_table]}` (a listing `tflspec_v1/page_standard`, a figure `[tflspec_v1/page_standard, tflspec_v1/style_figure]`); the study changes a template in its copy, and a series value in the copy's `series.yml` `values:` (tflplanner's `tflplanner::tfl_series_values_set()` writes it).  A template's content card, data row or analysis row, and a report's own content card on a template, may carry `when:` beside its function (`- add_risktable: {...}` with `when: "{risk_table}"` under it): the item is placed only when the logical param is true (`when: "{x}"`) or the param equals the value or one of a list of values (`when: {x: value}`); no R, any other form stops, `x` must be a param of the template.  An item left out is listed in the resolved output's attribute `"not_placed"` (`kind`, `id`, `position`, `fn`, `reason`) |
+| `template` | a template SPEC, `{name: tflspec_v1/f_km, population: FAS, param: OS, by: TRT01A, ...}`, the arguments beside `name` (only the study's series' templates, and only those not marked `ai: false`: the list is the study's `ai/templates.md`, a template's arguments `tfl_arg_defs(template = "tflspec_v1/f_km")`; FDA STF Figures 1, 4, 13: `tflspec_v1/f_km` with `population: SAF, param: OS, y_type: risk, legend_position: bottom`, its data step in `data:` steps, samples in `extdata/report-definitions/`); a figure designer's preset is a name (`km_simple` ...), the designer's `plot`, `plots`, `compose` its old form (§7).  A series template, `{name: tflspec_v1/t_summary, population: SAF, by: [TRT01A], continuous: [AGE]}` (its arguments beside `name`), is read from the study's own copy only: tflplanner makes the copy when it makes the study (`tflplanner::tfl_copy_templates(<study>)` is the one copy path; it copies the series and the templates into `spec/series/<series>/`), and a report on a template not copied stops, naming the call; a report that no template fits names its kind's style of the copy, `{name: [tflspec_v1/page_standard, tflspec_v1/style_table]}` (a listing `tflspec_v1/page_standard`, a figure `[tflspec_v1/page_standard, tflspec_v1/style_figure]`); the study changes a template in its copy, and a series value in the copy's `series.yml` `values:` (tflplanner's `tflplanner::tfl_series_values_set()` writes it).  A template's content card, data row or analysis row, and a report's own content card on a template, may carry `when:` beside its function (`- add_risktable: {...}` with `when: "{risk_table}"` under it): the item is placed only when the logical param is true (`when: "{x}"`) or the param equals the value or one of a list of values (`when: {x: value}`); no R, any other form stops, `x` must be a param of the template.  An item left out is listed in the resolved output's attribute `"not_placed"` (`kind`, `id`, `position`, `fn`, `reason`) |
 | `figure` | a figure report's content as one function of tflspec, `{name: forest_hr, args: {comparison: Drug X}}` -- `name` one of `km_curves`, `forest_hr` (`tfl_figure_fn()`), `args` the function's `params` (and, for `km_curves`, the model's `by`, `time`, `censor`); `tfl_content_code(report)` writes the call, `ard` its ARD.  A figure with `figure:` has no `content:`.  `tfl_template_to_spec()` writes it for a series figure template |
 | `note` | a note for people; no program reads it |
 | `ai` | an AI draft's `assumptions` and `confirm` (§9.1); no other key inside |
@@ -464,6 +464,18 @@ listing's file is §11's; a figure's §7's.
 ---
 
 ## 7. Figure design (YAML)
+
+**A figure on a series template takes the template's arguments only.**
+A report `template: {name: tflspec_v1/f_km, population: FAS, param: OS,
+by: TRT01A, x_label: Time (Months), x_max: 24, legend_position: bottom}`
+says its analysis set as the `population` argument (or `data: {population:
+FAS}`), and nothing else of its data: no `data: {source: code, steps:
+[...]}` (`tfl_template_resolve()` refuses it), and no `plot:` (a figure of
+cards does not read it).  Its axes and legend are the template's arguments
+(`tfl_arg_defs(template = "tflspec_v1/f_km")`); what the template does not
+draw is a `content:` item after it (`- geom_hline: {yintercept: 0.5}`).
+The data steps and `plot:` below are for a figure written as its own
+design, never for one on a template.
 
 A figure report's `content:` is written as **function calls** (§7.1).
 The figure designer's design below -- its pieces (`km_curve`, `line` ...)
@@ -610,7 +622,7 @@ analyses do, and the figure starts from it.
   `setup = TRUE` (a report program, after the study's figure setup) it has
   no header and no `library()`; its attributes `reads`, `libs`, `needs`
   say what it needs.
-- The KM templates (`tflspec_v1/f_km`, `f_km_fn`) draw with ggsurvfit and
+- The KM template (`tflspec_v1/f_km`) draws with ggsurvfit and
   fit with survival: both are Suggests, not installed with the packages --
   `install.packages(c("ggsurvfit", "survival"))` before the first KM figure.
 - The number at risk (`risk_table`): by default a panel of its own from
@@ -759,6 +771,7 @@ tfl_ai_unpack(a, "study")                           # spec/outputs/<id>.yml, spe
   builder; `tfl_ai_confirm()` lists them, `tfl_check_spec()` shows them as
   `check` rows).  `study.yml`'s `ai:` keys set its rules (`language`,
   `run`, `review`, `requests_per_chat`, `carry`, `max_rounds`,
+  `connection` and `repair_rounds` (the API's, §9.5),
   `shell_footnotes` (where the shell's footnotes go: `footer` or `table`),
   `shell_code` (a regular expression: the form of the code at the top of
   each shell); no other name: an unknown one stops the read).  `language` is the chat's language (`en` by default, `ja` for Japanese; `tfl_ai_prepare(language = "Japanese")` writes it): the agent's questions, assumptions and confirm items are in it, keys and values stay as they are.  `run` is `one` (the
@@ -946,6 +959,70 @@ after the documents and the standard and before its general knowledge
 (`from: "company hints"`; a hint seen in under half the files is put to `ai: confirm`).
 `tfl_ai_style_read()` shows the file; `tfl_ai_style_diff()`, `tfl_ai_style_adopt()`
 and `tfl_ai_reference_build()` are optional, to start a company standard.
+
+### 9.5 In tflplanner: the AI tab, and sending to the API from R
+
+tflplanner's AI tab has five steps (the Japanese screen names in brackets):
+
+0. **AI settings** [0 AI の設定] -- the connections to the AI's API, one a
+   row (`tfl_ai_api_connections()`).  *Add a connection* [つなぎ先を加える]
+   saves its kind, model and endpoint (`tfl_ai_api_connection_save()`;
+   never a key); *Put the key in the keyring* [キーを鍵の保管所に入れる]
+   asks for the key and keeps it only in the OS keyring
+   (`tfl_ai_api_key_set()`; without the keyring package, the kind's
+   environment variable, `tfl_ai_api_key_where()`); *Try the connection*
+   [つなぎ方を試す] sends one short message (`tfl_ai_api_connection_test()`).
+   The study's connection is written into `study.yml` as `ai: connection`
+   (`tfl_ai_api_study_connection_set()`).
+1. **Write the prompt** [プロンプトを書く] -- `tfl_ai_prepare()`: the
+   requests in `ai/requests/` and the agent's files.
+2. **The agent writes the SPEC** [エージェントで SPEC を作成] -- the drafts
+   `ai/spec/outputs/<id>.yml`, by a coding agent in its chat, or through the
+   API.  The app has no send screen yet: send from R.
+3. **Check the SPEC** [SPEC を検査] -- *Check* [検査] reads and builds every
+   draft (`tfl_ai_collect_answers()`, `tfl_check_spec()`): ERROR, the draft
+   does not read; WARNING, it reads but no program can be made yet; OK, a
+   program can be made (whether the report is right is the person's to see).
+4. **Copy into the study** [試験エリアにコピー] -- the drafts ticked are
+   copied into `spec/outputs/` (`tfl_ai_adopt()`; `tfl_ai_adopted_diff()`:
+   what changed since).
+
+Sending through the API, from R (no key is ever written to a file or a log):
+
+```r
+tfl_ai_api_start("study")             # a job in its own R process; the app or R may close
+tfl_ai_api_jobs("study")              # the jobs, newest first: state, requests done, cost so far
+tfl_ai_api_stop("study")              # stops the job going on
+tfl_ai_api_start("study", rest = TRUE)       # what the last job did not finish
+tfl_ai_api_questions("study")         # the questions the AI listed (it took its default)
+tfl_ai_api_start("study", answered = TRUE)   # after tfl_ai_api_answer(): the requests the answers change
+tfl_ai_api_run("study", dry_run = TRUE)      # nothing sent: the bodies and the estimate, in ai/api/logs/
+```
+
+* **The connection**: `connection =`, else `study.yml`'s `ai: connection`.
+* **Before sending** it shows the input tokens of the first round (an
+  estimate, no cost) split in two: the system blocks the requests share
+  (`AGENTS.md` and the study's shared files, the documents, the kind's
+  instructions), which are sent once and then read from the cache at the
+  cache price, and each request's own part (its request, the decisions and
+  progress so far).  After each round the cost so far; at the end the total.
+* **The rounds of a request**: the reply's drafts are checked and built
+  (`tfl_ai_run()`); a draft with errors or warnings gets the check's repair,
+  up to `study.yml`'s `ai: repair_rounds` times (2 by default).  A request
+  that passes gets **one review round** within the same limit: its
+  program, its facts and a figure's picture are sent back for the AI to
+  check against the shell, as deep as `ai: review` says for the kind
+  (`{figure: 3, table: 2, listing: 1}` by default; `0` or `none` for a kind
+  sends no review round for it).  No round left: the request's reason says
+  "review not done".
+* **The result**, a row a request: `ok`, `warning` (built, warnings left),
+  `could_not_fix`, `stopped`.  Everything sent and received is in
+  `ai/api/logs/<YYYYmmdd-HHMMSS>/`: each round's `-request.json` (the body
+  sent), `-reply.txt`, `-files.txt` (the files written or refused, and the
+  drafts' `!r` code: read it before adopting) and `-check.md`; `run.csv`
+  (tokens and cost a round); `job.json` for a job.
+* Then step 3 (*Check*) and step 4 (*Copy into the study*) as for an
+  agent's drafts.
 
 ---
 
