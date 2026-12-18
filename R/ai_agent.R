@@ -281,8 +281,9 @@
 #' so in `ai/status.md`.
 #'
 #' When the study's instruction files were made by another tflplanner or
-#' tflspec than the installed one, a message says so and names
-#' [tfl_ai_refresh_agents()]; the run goes on and changes none of them.
+#' tflspec than the installed one, they are made again first, as
+#' [tfl_ai_refresh_agents()] does (the old ones in `ai/.backup/<stamp>/`),
+#' and one line says so; the requests, decisions and drafts do not change.
 #'
 #' @param study_dir The study folder.
 #' @param rtf `FALSE` to build the ARDs only (no rtfreporter).
@@ -303,9 +304,13 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   # builds -- not again for each report: tflspec's keep, when it has one; a
   # file the run writes, a draft or its widths, is read again)
   if (.ai_outputs_once_open()) on.exit(.ai_outputs_once_close(), add = TRUE)
-  # 6-2-7-4: instruction files of another version said, the run going on
-  kit <- .ai_kit_note(study_dir)
-  if (length(kit)) message(kit)
+  # 6-2-7-4: instruction files of another version made again before the
+  # run; inside the API's send (its check, .ai_api_check()) only said: the
+  # send made them before it started
+  if (isTRUE(getOption("tflplanner.ai_kit_keep"))) {
+    kit <- .ai_kit_note(study_dir)
+    if (length(kit)) message(kit)
+  } else .ai_kit_remake(study_dir)
   # (the study's own path: the run builds from inside it)
   here <- normalizePath(study_dir, winslash = "/", mustWork = FALSE)
   # the agent's study facts again when spec/ changed since they were written
@@ -1032,7 +1037,9 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
 #' SPEC are not touched.  The versions that made the files are kept in
 #' `ai/agent_inputs.yml` (and `ai/prepare.yml`); while the installed ones
 #' differ, tflplanner's AI tab offers "Update" (this call), and `run.R`
-#' and [tfl_ai_api_run()] say so.
+#' ([tfl_ai_run()]), the API's send ([tfl_ai_api_start()]) and making or
+#' adding requests ([tfl_ai_prepare()], [tfl_ai_write_requests()]) make
+#' them again first, as this call does.
 #'
 #' @param study_dir The study folder (default: the working directory).
 #' @return The files written, invisibly, with the attributes `replaced`

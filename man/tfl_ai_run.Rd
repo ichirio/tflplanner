@@ -55,8 +55,9 @@ still says it.  A report not built yet (only other requests run) says
 so in \code{ai/status.md}.
 
 When the study's instruction files were made by another tflplanner or
-tflspec than the installed one, a message says so and names
-\code{\link[=tfl_ai_refresh_agents]{tfl_ai_refresh_agents()}}; the run goes on and changes none of them.
+tflspec than the installed one, they are made again first, as
+\code{\link[=tfl_ai_refresh_agents]{tfl_ai_refresh_agents()}} does (the old ones in \verb{ai/.backup/<stamp>/}),
+and one line says so; the requests, decisions and drafts do not change.
 }
 \seealso{
 \code{\link[=tfl_ai_prepare]{tfl_ai_prepare()}}, \code{\link[=tfl_ai_outputs]{tfl_ai_outputs()}}.

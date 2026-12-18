@@ -93,3 +93,32 @@ test_that("6-6-1-16-2, 6-6-1-16-3, 6-6-1-17: stop ends the process at once; a de
   .ai_api_job_write(log, st)
   expect_identical(tfl_ai_api_jobs(d)$state, "stopped")
 })
+
+test_that("6-2-7-4: the start makes instruction files of another version again, before the job; once", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  local_api_run_home()
+  local_no_spawn()
+  local_api_mock(list())
+  f <- file.path(d, "ai", "agent_inputs.yml")
+  y <- yaml::read_yaml(f)
+  y$tflplanner <- "0.0.1"
+  yaml::write_yaml(y, f)
+  agents <- file.path(d, "ai", "AGENTS.md")
+  writeLines("edited by hand", agents)
+  msgs <- capture_messages(tfl_ai_api_start(d, requests = "ae-1", connection = "claude"))
+  line <- grep("AI instruction files remade for tflplanner", msgs, value = TRUE, fixed = TRUE)
+  expect_length(line, 1L)
+  expect_match(line, "the old ones are in ai/.backup/", fixed = TRUE)
+  # remade, the old one in the backup, the installed version recorded
+  expect_false(identical(readLines(agents), "edited by hand"))
+  bk <- list.dirs(file.path(d, "ai", ".backup"), recursive = FALSE)
+  expect_length(bk, 1L)
+  expect_identical(readLines(file.path(bk, "ai", "AGENTS.md")), "edited by hand")
+  expect_identical(yaml::read_yaml(f)$tflplanner, as.character(packageVersion("tflplanner")))
+  # no version change: nothing made, nothing said
+  msgs <- capture_messages(tfl_ai_api_start(d, requests = "ae-1", connection = "claude"))
+  expect_false(any(grepl("AI instruction files", msgs, fixed = TRUE)))
+  expect_length(list.dirs(file.path(d, "ai", ".backup"), recursive = FALSE), 1L)
+})

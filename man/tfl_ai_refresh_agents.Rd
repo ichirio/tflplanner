@@ -41,7 +41,9 @@ too, and are in the backup.  The requests, the drafts (\verb{ai/spec/}),
 SPEC are not touched.  The versions that made the files are kept in
 \code{ai/agent_inputs.yml} (and \code{ai/prepare.yml}); while the installed ones
 differ, tflplanner's AI tab offers "Update" (this call), and \code{run.R}
-and \code{\link[=tfl_ai_api_run]{tfl_ai_api_run()}} say so.
+(\code{\link[=tfl_ai_run]{tfl_ai_run()}}), the API's send (\code{\link[=tfl_ai_api_start]{tfl_ai_api_start()}}) and making or
+adding requests (\code{\link[=tfl_ai_prepare]{tfl_ai_prepare()}}, \code{\link[=tfl_ai_write_requests]{tfl_ai_write_requests()}}) make
+them again first, as this call does.
 }
 \seealso{
 \code{\link[=tfl_ai_prepare]{tfl_ai_prepare()}}

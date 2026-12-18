@@ -79,6 +79,9 @@
 #' one job going on at a time (6-6-1-16-3).  Before sending it shows the
 #' input tokens (no cost, 6-6-5-1); the cost so far is in the job list while
 #' it runs, and the total at the end (6-6-5-2, 6-6-5-3).
+#' Instruction files made by another tflplanner or tflspec are made again
+#' first, here, as [tfl_ai_refresh_agents()] does (the old ones in
+#' `ai/.backup/<stamp>/`), and one line says so (6-2-7-4).
 #' On Windows the job keeps the R session's output open until it ends, so
 #' a script that reads R's output through a pipe (`Rscript ... | ...`)
 #' waits for the whole send; write that output to a file instead.
@@ -153,6 +156,10 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
     .ai_api_stop("No request ", paste(sQuote(bad, FALSE), collapse = ", "), "; the requests are ",
                  paste(all_req$request, collapse = ", "), ".")
   }
+  # 6-2-7-4: instruction files of another version made again here, in the
+  # calling session, before the bodies are made and the job starts (never
+  # in the job)
+  .ai_kit_remake(study_dir)
   # 6-6-5-1: the input before sending (an estimate, nothing sent), no cost
   q <- all_req[match(requests, all_req$request), , drop = FALSE]
   docs <- .ai_api_docs(study_dir)

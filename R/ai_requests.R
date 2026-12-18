@@ -162,6 +162,9 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
                              "pass `types` or `families` that pick them."), fn, nrow(shell$toc),
                       paste(types, collapse = " or ")))
   }
+  # 6-2-7-3 (3): instruction files of another version made again before
+  # the requests are made or added (one line names the backup)
+  .ai_kit_remake(study_dir)
   out_dir <- file.path(study_dir, dir)
   cf <- file.path(out_dir, "_contexts.rds")
   # add = TRUE: the requests there are kept, these added beside them

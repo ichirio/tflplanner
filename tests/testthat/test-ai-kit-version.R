@@ -1,6 +1,7 @@
 # The agent's instruction files and the versions that made them (6-2-7-2 to
 # 6-2-7-4): made again from the installed version, the old ones backed up;
-# a difference said by run.R and the API run without changing a file
+# made again before run.R's run, the API's send and new requests (inside
+# the send: only said)
 
 # a study folder with the agent's files as an older version left them
 kit_study <- function(env = parent.frame()) {
@@ -76,17 +77,33 @@ test_that("no tflplanner version recorded counts as different; no agent's files,
   expect_match(ja, "\u300c\u66f4\u65b0\u300d\u3067\u4f5c\u308a\u76f4\u3057\u307e\u3059")
 })
 
-test_that("run.R and the API run say the difference and the function, and change no file", {
+test_that("6-2-7-4: run.R's run makes the files again first, one line naming the backup", {
+  d <- kit_study()
+  ai <- file.path(d, "ai")
+  msgs <- capture_messages(try(tfl_ai_run(d, rtf = FALSE), silent = TRUE))
+  line <- grep("AI instruction files remade for tflplanner", msgs, value = TRUE, fixed = TRUE)
+  expect_length(line, 1L)
+  expect_match(line, sprintf("tflplanner %s / tflspec %s; the old ones are in ai/.backup/",
+                             packageVersion("tflplanner"), packageVersion("tflspec")), fixed = TRUE)
+  bk <- list.dirs(file.path(ai, ".backup"), recursive = FALSE)
+  expect_length(bk, 1L)
+  expect_identical(readLines(file.path(bk, "ai", "AGENTS.md")), "edited by hand")
+  expect_false(.ai_kit_versions(d)$differ)
+  # the requests, drafts and decisions as they were
+  expect_identical(readLines(file.path(ai, "decisions.md")), "my decision")
+  expect_identical(readLines(file.path(ai, "requests", "ae-1.md")), "the request")
+  expect_identical(readLines(file.path(ai, "spec", "outputs", "T-1.yml")), "output_id: T-1")
+})
+
+test_that("6-2-7-4: inside the API's send, the run says the difference and changes no file", {
   d <- kit_study()
   snap <- .ai_kit_snapshot(d)
   note <- .ai_kit_note(d)
   expect_match(note, "(made by: tflplanner 0.0.1, tflspec 0.0.1 / installed: tflplanner ", fixed = TRUE)
   expect_match(note, sprintf("tfl_ai_refresh_agents(\"%s\") makes them again.",
                              normalizePath(d, winslash = "/")), fixed = TRUE)
-  expect_match(note, "Requests, decisions and draft specs do not change. The old files stay in ai/.backup/.",
-               fixed = TRUE)
+  withr::local_options(tflplanner.ai_kit_keep = TRUE)
   expect_message(try(tfl_ai_run(d, rtf = FALSE), silent = TRUE), "tfl_ai_refresh_agents(", fixed = TRUE)
-  expect_message(try(tfl_ai_api_run(d, dry_run = TRUE), silent = TRUE), "tfl_ai_refresh_agents(",
-                 fixed = TRUE)
   expect_identical(.ai_kit_snapshot(d), snap)
+  expect_false(dir.exists(file.path(d, "ai", ".backup")))
 })

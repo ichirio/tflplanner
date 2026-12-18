@@ -102,8 +102,10 @@ when the reply comes, its check filled in after: tokens and cost);
 \code{versions.txt}.
 \item Ctrl-C stops the run; the logs written stay (6-6-1-7).
 \item When the study's instruction files were made by another tflplanner or
-tflspec than the installed one, a message says so and names
-\code{\link[=tfl_ai_refresh_agents]{tfl_ai_refresh_agents()}}; the run goes on with the files as they are.
+tflspec than the installed one, they are made again before sending, as
+\code{\link[=tfl_ai_refresh_agents]{tfl_ai_refresh_agents()}} does (the old ones in \verb{ai/.backup/<stamp>/}),
+and one line says so (in \code{\link[=tfl_ai_api_start]{tfl_ai_api_start()}}'s job: its start made
+them).
 }
 }
 \examples{
