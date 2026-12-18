@@ -1,4 +1,4 @@
-An example: Kaplan-Meier curves of progression-free survival by arm, with a dashed line at the median (`spec/outputs/F-14-2-1.yml`).  The `data` steps are the data stage only -- `read`, `param` (the analysis set is the report's, `population:` on its data, never a step); the template makes the time unit and the fit (`survfit`): never write those, and never leave `data.steps` out.  `plot:` changes the template's settings as a designed figure's `plot:` does (axis titles, limits and steps, the legend); a `content:` item adds a layer after the template's (`- geom_hline: {...}`).
+An example: Kaplan-Meier curves of progression-free survival by arm, with a dashed line at the median (`spec/outputs/F-14-2-1.yml`).  The template reads its own data: the endpoint is its `param` argument and the analysis set its `population` argument -- no `data:` steps (the check refuses them) and no `plot:` (a figure of cards does not read it); the axis titles, limits and the legend are its arguments (`x_label`, `y_label`, `x_max`, `legend_position`).  A `content:` item adds a layer after the template's (`- geom_hline: {...}`).
 
 ```yaml
 id: F-14-2-1
@@ -12,13 +12,6 @@ template:
   param: PFS
   by: TRT01A
   time_unit: months
-data:
-  source: code
-  population: FAS
-  steps:
-    - {step: read, dataset: ADTTE}
-    - {step: param, value: PFS}
-plot: {legend: bottom}
 content:
   - geom_hline: {yintercept: 0.5, linetype: dashed}
 page:

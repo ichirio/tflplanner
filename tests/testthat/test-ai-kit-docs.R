@@ -92,3 +92,47 @@ test_that("the kit's own examples pass its check: templates.md and instructions-
   expect_match(txt, "template:", fixed = TRUE)
   expect_false(any(grepl("^ *titles:", strsplit(txt, "\n", fixed = TRUE)[[1L]])))
 })
+
+test_that("a study whose header prints the titles: the instructions it is given write none in their examples", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- kitdoc_study(withr::local_tempdir())
+  real <- tflspec::.ai_spec_settings
+  testthat::local_mocked_bindings(.ai_spec_settings = function(study_dir) {
+    s <- real(study_dir)
+    s$titles_in_header <- "title"
+    s
+  }, .package = "tflspec")
+  # (the instructions written again: the skeleton's section goes in afresh)
+  for (f in list.files(file.path(d, "ai"), "^instructions-.*[.]md$", full.names = TRUE)) {
+    x <- readLines(f, warn = FALSE, encoding = "UTF-8")
+    at <- which(x == "## The skeleton (what a draft holds)")
+    if (length(at)) writeLines(x[seq_len(at[1L] - 1L)], f, useBytes = TRUE)
+  }
+  .ai_instructions_spec(d)
+  for (f in c("instructions-table.md", "instructions-figure.md")) {
+    x <- readLines(file.path(d, "ai", f), warn = FALSE, encoding = "UTF-8")
+    expect_true(any(x == "## The skeleton (what a draft holds)"), info = f)
+    expect_false(any(grepl("^ *titles:\\s*$", x)), info = f)
+  }
+})
+
+test_that("the figure draft example is a v3 template report: no data steps, no plot:", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- kitdoc_study(withr::local_tempdir())
+  x <- readLines(system.file("ai", "prompts", "templates-figure-draft.md", package = "tflplanner"),
+                 warn = FALSE, encoding = "UTF-8")
+  st <- which(x == "```yaml")[1L]
+  b <- x[(st + 1L):(st + which(x[(st + 1L):length(x)] == "```")[1L] - 1L)]
+  f <- file.path(d, "ai", "spec", "outputs", "F-14-2-1.yml")
+  dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+  writeLines(b, f, useBytes = TRUE)
+  o <- tflspec::tfl_read_output(f)
+  expect_identical(o$template$name %||% o$template[[1L]], "tflspec_v1/f_km")
+  expect_null(o$data$steps)
+  expect_null(o$plot)
+  # (the template resolves: its data and arguments as the series takes them)
+  r <- tryCatch(tflspec::tfl_template_resolve(o, study = d), error = function(e) e)
+  expect_false(inherits(r, "error"), info = if (inherits(r, "error")) conditionMessage(r))
+})
