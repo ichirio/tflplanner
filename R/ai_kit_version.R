@@ -7,11 +7,12 @@
 #  tab's "Update" -- all of them come from the installed version, the old
 #  ones kept in ai/.backup/<stamp>/ (6-2-7-2).  The versions that made them
 #  are kept in ai/agent_inputs.yml (and prepare.yml's head); when the
-#  installed ones differ, the AI tab (6-2-7-3), run.R and the API run
-#  (6-2-7-4) say so.
+#  installed ones differ, the AI tab says so (6-2-7-3), and run.R and the
+#  API's send make them again before they run (6-2-7-4).
 #
 #    .ai_kit_versions()       recorded and installed versions, differ or not
 #    .ai_kit_note()           the difference as a message (NULL: none)
+#    .ai_kit_remake()         made again before a run or a send, one line
 #    .ai_kit_snapshot()       the package-made files as they are now
 #    .ai_kit_backup()         the changed ones' old text to ai/.backup/<stamp>/
 #    .ai_instructions_remake() ai/instructions-*.md from the study's settings
@@ -78,12 +79,39 @@
         collapse = sep)
 }
 
-# 6-2-7-4: the difference as a message for run.R and the API run (NULL when
-# the versions are the same); they go on, and change no file
+# The difference as a message (NULL when the versions are the same): what
+# a run says when it does not make the files again itself -- one inside
+# the API's send, whose start made them (6-2-7-4)
 .ai_kit_note <- function(dir) {
   v <- .ai_kit_versions(dir)
   if (is.null(v) || !isTRUE(v$differ)) return(NULL)
   .ai_kit_text(v, dir = dir)
+}
+
+# 6-2-7-4: before run.R's run (tfl_ai_run()) and the API's send
+# (tfl_ai_api_start(), tfl_ai_api_run() called by itself), files of another
+# version made again as tfl_ai_refresh_agents() does (6-2-7-2: the old ones
+# in ai/.backup/<stamp>/), then one line naming the backup.  Requests,
+# decisions and draft specs do not change.  The backup folder (from the
+# study folder) invisibly; NULL when the versions are the same.  When the
+# files cannot be made again, the difference is said and the run goes on.
+.ai_kit_remake <- function(dir) {
+  v <- .ai_kit_versions(dir)
+  if (is.null(v) || !isTRUE(v$differ)) return(invisible(NULL))
+  w <- tryCatch(suppressMessages(tfl_ai_refresh_agents(dir)), error = function(e) e)
+  if (inherits(w, "error")) {
+    message(.ai_kit_text(v, dir = dir))
+    return(invisible(NULL))
+  }
+  now <- v$installed
+  bk <- attr(w, "backup")
+  message(if (is.null(bk)) {
+    sprintf(tr("AI instruction files remade for tflplanner %s / tflspec %s."), now[["tflplanner"]], now[["tflspec"]])
+  } else {
+    sprintf(tr("AI instruction files remade for tflplanner %s / tflspec %s; the old ones are in %s/"),
+            now[["tflplanner"]], now[["tflspec"]], bk)
+  })
+  invisible(bk %||% "")
 }
 
 # The installed versions written to ai/agent_inputs.yml (the other keys kept)

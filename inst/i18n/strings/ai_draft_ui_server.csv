@@ -53,3 +53,5 @@
 """Update"" makes them again.","「更新」で作り直します。"
 "%s makes them again.","%s で作り直します。"
 "Requests, decisions and draft specs do not change. The old files stay in ai/.backup/.","依頼・決定・帳票 SPEC 案は変わりません。前のファイルは ai/.backup/ に残ります。"
+"AI instruction files remade for tflplanner %s / tflspec %s.","AI への指示のファイルを tflplanner %s／tflspec %s で作り直しました。"
+"AI instruction files remade for tflplanner %s / tflspec %s; the old ones are in %s/","AI への指示のファイルを tflplanner %s／tflspec %s で作り直しました。前のファイルは %s/ にあります。"

@@ -461,7 +461,10 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
     # the TOC's analysis sets the study does not define: added to
     # spec/data.yml when ADSL has their flag, else asked in their requests
     # (before the TOC and the requests, which name the study's sets)
-    # the package-made instruction files as they are, for their backup
+    # 6-2-7-3 (3): instruction files of another version made again first
+    # (one line names the backup); then the package-made instruction files
+    # as they are, for the backup of what this call replaces
+    .ai_kit_remake(dir)
     kit_snap <- .ai_kit_snapshot(dir)
     sets <- .ai_toc_sets(dir, shell$toc, ad$variables)
     files <- c(files, .ai_toc_sets_add(dir, sets))

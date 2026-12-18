@@ -602,6 +602,9 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
   opts <- options()
   opts <- opts[startsWith(names(opts), "tflplanner.") & !vapply(opts, is.function, NA)]
+  # (6-2-7-4: the send made the instruction files before it began; the
+  # check's run does not make them again)
+  opts$tflplanner.ai_kit_keep <- TRUE
   inp <- list(study_dir = normalizePath(study_dir, winslash = "/"), request = request, options = opts,
               dev = .ai_api_dev_path(), out = file.path(tmp, "out.rds"))
   saveRDS(inp, file.path(tmp, "in.rds"))
@@ -892,8 +895,10 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 #'   `versions.txt`.
 #' * Ctrl-C stops the run; the logs written stay (6-6-1-7).
 #' * When the study's instruction files were made by another tflplanner or
-#'   tflspec than the installed one, a message says so and names
-#'   [tfl_ai_refresh_agents()]; the run goes on with the files as they are.
+#'   tflspec than the installed one, they are made again before sending, as
+#'   [tfl_ai_refresh_agents()] does (the old ones in `ai/.backup/<stamp>/`),
+#'   and one line says so (in [tfl_ai_api_start()]'s job: its start made
+#'   them).
 #'
 #' @param study_dir The study folder, prepared with [tfl_ai_prepare()].
 #' @param requests The requests to send (`"ae-1"`); `NULL`: all of them.
@@ -937,9 +942,13 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
   if (length(max_tokens) != 1L || length(mt) != 1L || is.na(mt) || mt < 1L || mt != max_tokens) {
     .ai_api_stop("`max_tokens` is a whole number, 1 or more.")
   }
-  # 6-2-7-4: instruction files of another version said, the run going on
-  kit <- .ai_kit_note(study_dir)
-  if (length(kit)) message(kit)
+  # 6-2-7-4: instruction files of another version made again before the
+  # send; in the job of tfl_ai_api_start() only said (the start made them
+  # in the calling session: never in the job)
+  if (is.null(getOption("tflplanner.ai_api_job"))) .ai_kit_remake(study_dir) else {
+    kit <- .ai_kit_note(study_dir)
+    if (length(kit)) message(kit)
+  }
   conn <- if (is.null(connection)) tfl_ai_api_study_connection(study_dir) else .ai_api_connection_get(connection)
   if (.ai_api_fallbacks(conn)) conn$beta <- .ai_api_fallback_beta
   key <- .ai_api_secret(conn)$where
