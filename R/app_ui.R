@@ -1056,10 +1056,13 @@ app_ui <- function(lang = "en") {
         bslib::card_header(with_tip(t("Official runs (run folders)"), t("An official run makes a run folder runs/<date>_<time>_<what>/ with each program's log (logrx), what the run made (the study ARD, the RTFs), the R and package versions (session_info.txt) and, if kept, the programs and definition workbooks it ran and the data they read. Every run makes a new run folder; the earlier ones are never deleted. The reports are made from the ARD the same run makes. A row's Download (ZIP): Output is output/, logs/, run.csv and batch.txt; All files is the whole run folder, made in the background as runs/<folder>.zip when it is over zip_download_limit_mb (config.yml, 500 MB)."))),
         shiny::div(
           class = "d-flex flex-wrap gap-3 align-items-center",
+          # (the reports by default, as run_batch()'s own: a first click
+          # makes the RTFs -- #1186)
           shiny::radioButtons(
             "batch_parts", NULL, inline = TRUE,
             stats::setNames(c("ard", "all"),
-                            t(c("ARD", "ARD, then reports")))),
+                            t(c("ARD", "ARD, then reports"))),
+            selected = "all"),
           shiny::checkboxInput("batch_code",
                                t("keep the code in the run folder"),
                                value = TRUE),
