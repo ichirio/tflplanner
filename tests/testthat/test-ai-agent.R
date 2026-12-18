@@ -761,10 +761,17 @@ test_that("tfl_ai_run() reads the study's reports once for its checks and builds
     n <<- n + 1L
     read(...)
   }, .package = "tflspec")
+  # every report built, then one request's
   res <- suppressMessages(tfl_ai_run(d, rtf = FALSE, rebuild = TRUE))
-  built <- sum(res$reports$built %in% "built")
-  expect_gte(built, 4L)
-  # (once, and again only after a file the run wrote: fewer than a read a report)
-  expect_lt(n, built)
+  n_all <- n
+  built_all <- sum(res$reports$built %in% "built")
+  one <- res$reports$request[res$reports$built %in% "built"][1L]
+  n <- 0L
+  res1 <- suppressMessages(tfl_ai_run(d, rtf = FALSE, rebuild = TRUE, requests = one))
+  built_one <- sum(res1$reports$built %in% "built")
+  expect_gt(built_all, built_one)
+  # (the reads do not grow with the reports built: before, each report read
+  # the folder several times)
+  expect_lt(n_all - n, built_all - built_one)
   expect_false(isTRUE(get(".outputs_once", envir = asNamespace("tflspec"))$on))
 })
