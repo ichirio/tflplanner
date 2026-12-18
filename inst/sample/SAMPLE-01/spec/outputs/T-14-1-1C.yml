@@ -149,7 +149,7 @@ content:
         min: 0
         max: 0
   - plan_paginate_rows:
-      max_rows: 30
+      max_rows: 26
       split: group_safe
 tokens:
   OUTPUT_TITLE: Demographic Characteristics
