@@ -259,6 +259,24 @@ $(document).on('shiny:value', function(e) {
     setTimeout(function() { window.scrollTo(0, at); }, 150);
   });
 })();
+// No update with nothing in it.  shiny's batch of inputs (InputBatchSender,
+// 1.13 to 1.15) queues a send for every input set -- it never marks one as
+// queued -- though the first sends them all: a form drawn again (its
+// inputs bound anew, ~200) sent ~200 empty updates, each a round trip and
+// a flush on the server.  Only for those versions: remove it when shiny
+// is fixed.  The updates with inputs are sent as they were, in order.
+$(document).on('shiny:connected', function() {
+  var app = Shiny.shinyapp;
+  var v = String(Shiny.version || '');
+  if (!/^1[.](13|14|15)[.]/.test(v)) return;
+  if (app.rpNoEmpty) return;
+  app.rpNoEmpty = true;
+  var send = app.sendInput;
+  app.sendInput = function(values) {
+    if (values && typeof values === 'object' && !Object.keys(values).length) return;
+    return send.call(this, values);
+  };
+});
 // Outputs shown just now (a part drawn, a panel opened): shiny resumes a
 // hidden output after the update that shows it and schedules none, so it
 // waited for some unrelated timer (seconds).  A word to the server once

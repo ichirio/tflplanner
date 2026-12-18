@@ -54,6 +54,18 @@ test_that("editing a field or Save does not put up the busy veil", {
                fixed = TRUE)
 })
 
+test_that("an update with no input in it is not sent", {
+  # (shiny 1.14 queues a send for every input set: a form drawn again sent
+  # one empty update -- a round trip and a server flush -- an input)
+  js <- .updating_js
+  expect_match(js, "if (values && typeof values === 'object' && !Object.keys(values).length) return;",
+               fixed = TRUE)
+  expect_match(js, "return send.call(this, values);", fixed = TRUE)
+  expect_match(js, "if (app.rpNoEmpty) return;", fixed = TRUE)
+  # (only for the shiny versions with the fault: none other is touched)
+  expect_match(js, "if (!/^1[.](13|14|15)[.]/.test(v)) return;", fixed = TRUE)
+})
+
 test_that("the study's fields and their tokens are tflspec's list", {
   f <- tflspec::tfl_study_fields()
   expect_identical(.study_fields(), f$key[f$type == "text"])
