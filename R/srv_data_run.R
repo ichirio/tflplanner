@@ -791,13 +791,22 @@
         took <- .elapsed_text(difftime(as.POSIXct(b$finished, format = "%Y-%m-%d %H:%M:%S"),
                                        as.POSIXct(b$started, format = "%Y-%m-%d %H:%M:%S"),
                                        units = "secs"))
+        # (in the list's words: its reports and their ARDs, not programs)
+        n <- .run_counts(b$path)
         notify(if (b$state == "done") {
-          sprintf(t("The official run is done: %d of %d programs without error (%s, %s)."),
-                  b$programs, b$programs, took, b$batch)
+          sprintf(t("The official run is done: %d reports and %d ARDs without error (%s, %s)."),
+                  n$reports, n$ards, took, b$batch)
         } else {
           sprintf(t("The official run ended with errors: %d of %d programs failed (%s, %s)."),
                   b$errors, b$programs, took, b$batch)
         }, if (b$state == "done") "message" else "warning")
+        # (what the programs warned of: issues.csv, not only a count in batch.txt)
+        w <- n$warnings
+        if (nrow(w)) {
+          notify(sprintf(t("%d warning(s) in the run (Runs: the run's issues): %s"), nrow(w),
+                         paste(utils::head(paste0(w$output_id, ": ", w$text), 3L), collapse = " / ")),
+                 "warning")
+        }
       } else {
         notify(sprintf(if (identical(rc, 0L)) t("Finished: %s") else
                          t("Finished with errors: %s"), rv$job_what),

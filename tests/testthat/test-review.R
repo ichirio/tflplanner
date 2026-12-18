@@ -312,3 +312,20 @@ test_that("P02: a program calling a function tflspec no longer has", {
   put("broken.R", "library(tflspec)", "set_levels(")
   expect_false("programs/broken.R" %in% .rule_p02(list(path = root, planner = p))$row)
 })
+
+test_that("R01: a study header that prints the report's title ({OUTPUT_TITLE}) gives it one (#1186)", {
+  local_home()
+  p <- add_output(new_planner(), "T1", type = "table", description = "one", population = "SAF")
+  p <- add_output(p, "T2", type = "table", description = "two", population = "SAF")
+  p <- set_sheet_rows(p, "header", NA, data.frame(line = "1", center = "{OUTPUT_TITLE}"))
+  p <- set_sheet_rows(p, "tokens", "T1", data.frame(name = "OUTPUT_TITLE", value = "Age"))
+  testthat::local_mocked_bindings(tfl_report_tokens = function(spec, output_id, ...) {
+    c(OUTPUT_LABEL = paste("Table", output_id), OUTPUT_TITLE = if (output_id == "T1") "Age" else "")
+  }, .package = "tflspec")
+  r <- review_problems(p, lang = "en")
+  # T1 has a title the header prints; T2's is empty: still none
+  expect_false(.has(r, "R01", "T1"))
+  expect_true(.has(r, "R01", "T2", "titles"))
+  expect_true(.title_printed_by_token(p, "T1"))
+  expect_false(.title_printed_by_token(p, "T2"))
+})

@@ -73,7 +73,9 @@ study_status <- function(study) {
     info <- report_info(p, id)
     prog <- file.path(root, lay[["programs_tfl"]], info$program)
     pstate <- .program_state(p, id, prog)
-    # (the log shown: the failed run's; else what the last preview printed)
+    # (the log shown: the failed run's; else the latest of what the last
+    # preview printed and the OK run's -- a run after a preview is shown,
+    # #1186)
     plog <- file.path(root, lay[["logs_preview"]], sub("\\.[Rr]$", ".log", info$program))
     status <- if (pstate == "missing") "no program" else
       if (pstate == "generated") "unsaved" else
@@ -89,7 +91,7 @@ study_status <- function(study) {
                rtf = fmt(t_run), status = status,
                why = why,
                log = if (identical(run$state[k], "error")) run$log[k] else
-                 if (file.exists(plog)) plog else NA_character_,
+                 .latest_log(plog, run$log[k]),
                rtf_path = if (is.na(run$run_path[k])) NA_character_ else
                  file.path(run$run_path[k], info$file),
                preview_error = prev[k], stringsAsFactors = FALSE)
@@ -182,4 +184,13 @@ run_study <- function(study, output_id = NULL, wait = TRUE) {
   if (!wait) return(px)
   px$wait()
   study_status(study)
+}
+
+# The newer of a report's logs that exist (the last preview's, the OK
+# run's): NA when there is none
+.latest_log <- function(...) {
+  f <- c(...)
+  f <- f[!is.na(f) & file.exists(f)]
+  if (!length(f)) return(NA_character_)
+  f[which.max(vapply(f, function(x) as.numeric(.mtime(x)), 0))]
 }
