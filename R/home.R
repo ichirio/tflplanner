@@ -658,6 +658,80 @@ studies_root <- function(home = tflplanner_home()) {
 
 .from_json <- function(txt) jsonlite::fromJSON(txt, simplifyVector = FALSE)
 
+# A study's row of the study list, kept beside its state (summary.json):
+# what the list shows, read without the whole state (its planner and its
+# ARD sheets).  Made again from the state whenever the state is not the
+# one it was made from (the state file's time and size are kept in it), so
+# every write of the state is followed, whoever wrote it.
+.summary_file <- function(id, home = tflplanner_home()) {
+  file.path(.store_dir(id, home), "summary.json")
+}
+
+.state_stamp <- function(f) {
+  i <- file.info(f, extra_cols = FALSE)
+  paste(format(as.numeric(i$mtime), digits = 15L), format(i$size, scientific = FALSE))
+}
+
+.study_summary <- function(id, home = tflplanner_home()) {
+  f <- .state_file(id, home)
+  if (!file.exists(f)) return(NULL)
+  stamp <- .state_stamp(f)
+  sf <- .summary_file(id, home)
+  if (file.exists(sf)) {
+    s <- tryCatch(jsonlite::fromJSON(sf, simplifyVector = FALSE), error = function(e) NULL)
+    if (identical(s$stamp, stamp)) return(s)
+  }
+  st <- .read_state(id, home)
+  if (is.null(st)) return(NULL)
+  n <- function(x) length(x$output_id %||% list())
+  s <- list(stamp = stamp, format = st$format %||% 1L, files = !is.null(st$files),
+            tflplanner = st$tflplanner, saved = st$saved, path = st$path,
+            meta = st$meta, reports = n(st$planner$outputs),
+            analyses = n(st$planner$ard$analyses))
+  # (not written: the list is still right, made from the state next time)
+  try(writeLines(enc2utf8(.json(s)), sf, useBytes = TRUE), silent = TRUE)
+  s
+}
+
+# The head of a study's study.yml, read as lines (no yaml, no tflspec): its
+# SPEC form (`spec_version:`) and the tflplanner that saved it last
+# (`tflplanner:`, the last line of that name)
+.study_yml_head <- function(path) {
+  f <- file.path(path %||% "", .study_file())
+  l <- if (file.exists(f)) {
+    tryCatch(readLines(f, warn = FALSE, encoding = "UTF-8"), error = function(e) character())
+  } else character()
+  key <- function(k) {
+    v <- grep(paste0("^", k, ":"), l, value = TRUE)
+    v <- gsub("^['\"]|['\"]$", "", trimws(sub(paste0("^", k, ":"), "", v)))
+    if (length(v)) v[[length(v)]] else NA_character_
+  }
+  list(found = length(l) > 0L,
+       spec_version = suppressWarnings(as.integer(key("spec_version"))),
+       tflplanner = key("tflplanner"))
+}
+
+# A study of an older version than this tflplanner (1-1-8-4): its study.yml
+# of another SPEC form, or its state of an earlier form (one opening reads
+# all its files again).  Judged from the heads only, never by opening it
+# (1-1-8-6).  A folder not found is not judged (the list marks it).
+.study_is_old <- function(sm, head) {
+  state_old <- !isTRUE(sm$files) || (sm$format %||% 1L) < .state_format
+  spec_old <- isTRUE(head$found) &&
+    !identical(head$spec_version, as.integer(.tflspec_spec_version()))
+  state_old || spec_old
+}
+
+# Whether the study opened last is opened when a session starts: registered
+# and of this version.  An old one is not (1-1-8-6): the session starts with
+# no study open, the list shows its old mark, and opening it from there
+# shows what its older version needs (1-1-8-5)
+.opens_at_start <- function(id, home = tflplanner_home()) {
+  .move_old_stores(home)
+  sm <- tryCatch(.study_summary(id, home), error = function(e) NULL)
+  !is.null(sm) && !.study_is_old(sm, .study_yml_head(sm$path))
+}
+
 # The state file as this process last wrote it, and the planner it wrote it
 # from (.merge_saved(): a save from that planner with the file unchanged
 # since has nothing to merge)
