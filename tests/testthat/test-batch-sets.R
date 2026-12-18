@@ -547,3 +547,14 @@ test_that("every file the saved programs source() is in the batch's support list
   sup <- .batch_support(o$planner$ard, o$path)
   expect_identical(setdiff(found, unlist(sup, use.names = FALSE)), character())
 })
+
+test_that("the official run makes the reports by default: a first click makes the RTFs (#1186)", {
+  html <- as.character(app_ui("en"))
+  # the run's parts: "ARD, then reports" chosen, as run_batch()'s own default
+  m <- regmatches(html, regexpr('<input[^>]*name="batch_parts"[^>]*value="all"[^>]*>', html))
+  expect_length(m, 1L)
+  expect_match(m, "checked", fixed = TRUE)
+  ard <- regmatches(html, regexpr('<input[^>]*name="batch_parts"[^>]*value="ard"[^>]*>', html))
+  expect_false(grepl("checked", ard, fixed = TRUE))
+  expect_identical(eval(formals(run_batch)$parts), c("ard", "tfl"))
+})

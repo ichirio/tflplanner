@@ -11,6 +11,8 @@
 #   help when the schema has none, a series template's argument);
 # - "template": a template parameter's doc (tfl_template_params(); the
 #   template form's (i), .tpl_doc_shown()).
+# - "series": a series value's description (series.yml's descriptions:,
+#   tfl_series_read(); the start screen's series table, .series_values_ui()).
 # A text tflspec gives in Japanese itself (`help: {en, ja}`, a def's
 # `help_ja`) is shown so in a template's form: not listed there.
 # A figure layer's arguments that tflspec takes from the installed ggplot2
@@ -56,6 +58,10 @@
         if (!one(ja[i])) add(d$description[i], paste0(sr, "/", tn, " ", d$name[i]), "defs")
       }
     }
+  }
+  for (sr in tflspec::tfl_series_list()$name) {
+    docs <- tryCatch(tflspec::tfl_series_read(sr)$descriptions, error = function(e) NULL)
+    for (k in names(docs)) add(as.character(docs[[k]])[1L], paste(sr, k), "series")
   }
   out <- do.call(rbind, rows)
   out[!duplicated(out$text), , drop = FALSE]

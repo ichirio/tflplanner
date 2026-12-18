@@ -299,6 +299,10 @@
 #' @export
 tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = FALSE) {
   fn <- "tfl_ai_run()"
+  # (the study's reports read once for the run -- the drafts' checks, the
+  # builds -- not again for each report: tflspec's keep, when it has one; a
+  # file the run writes, a draft or its widths, is read again)
+  if (.ai_outputs_once_open()) on.exit(.ai_outputs_once_close(), add = TRUE)
   # 6-2-7-4: instruction files of another version said, the run going on
   kit <- .ai_kit_note(study_dir)
   if (length(kit)) message(kit)
@@ -1063,4 +1067,18 @@ tfl_ai_refresh_agents <- function(study_dir = ".") {
   rep <- .ai_kit_backup(study_dir, snap, fn)
   .ai_kit_record(study_dir)
   invisible(structure(unique(out), replaced = as.character(rep), backup = attr(rep, "backup")))
+}
+
+# tflspec's keep of the study's reports for a pass (R/outputs_once.R there):
+# open it (TRUE when this call opened it, to close it after) and close it.
+# A tflspec without it: nothing kept, every build reads as before
+.ai_outputs_once_open <- function() {
+  f <- get0(".outputs_once_open", envir = asNamespace("tflspec"), mode = "function", inherits = FALSE)
+  is.function(f) && isTRUE(f())
+}
+
+.ai_outputs_once_close <- function() {
+  f <- get0(".outputs_once_close", envir = asNamespace("tflspec"), mode = "function", inherits = FALSE)
+  if (is.function(f)) f()
+  invisible()
 }

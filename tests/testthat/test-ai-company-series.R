@@ -133,10 +133,10 @@ test_that("a copyable example holds no placeholder: a block is written from a re
   skip_if_not_installed("haven")
   skip_if_not_installed("readxl")
   root <- withr::local_tempdir()
-  # (a series with no t_summary, t_shift or f_km_fn: its summary template
+  # (a series with no t_summary, t_shift or f_km: its summary template
   # takes other arguments)
   withr::local_options(tflspec.series_dir = dirname(co_series(file.path(root, "series"), drop = c(
-    "t_summary", "t_dm_baseline", "sample_dm_rows", "t_shift", "sample_shift_fn", "f_km_fn"))))
+    "t_summary", "t_dm_baseline", "sample_dm_rows", "t_shift", "sample_shift_fn", "f_km", "f_km_fn"))))
   d <- file.path(root, "S")
   co_adam(d, c("adsl", "adae", "adrs", "adlb", "adtte"))
   suppressMessages(tfl_copy_templates(d, series = "co_test"))

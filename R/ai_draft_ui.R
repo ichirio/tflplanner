@@ -17,6 +17,14 @@
 # the tab is shown (options(tflplanner.ai_drafts = FALSE) hides it)
 .ai_drafts_on <- function() !isFALSE(getOption("tflplanner.ai_drafts", TRUE))
 
+# A step's name in the step bar: its number and meaning, with the function
+# (or folder) it runs as the name's tooltip -- the six steps on one line in
+# a window 1100 px wide, in either language
+#' @noRd
+.ai_step_title <- function(n, label, fn) {
+  shiny::span(title = fn, paste0(n, " ", label))
+}
+
 # A path typed, with Browse... (the computer's dialog) beside it when one
 # can be opened: an input group, as tall as shiny's upload field.
 # `commit_id`: the input the page sets (priority "event") with the path
@@ -78,7 +86,7 @@ ai_ui <- function(id, lang = "en") {
       # tfl_ai_prepare(mode = "agent", route = "spec") -- the four steps:
       # the prompt, the agent's SPEC, its check, the copy into the study)
       bslib::nav_panel(
-        paste0("1 ", t("Write the prompt"), " (tfl_ai_prepare)"), value = "prepare",
+        .ai_step_title("1", t("Write the prompt"), "tfl_ai_prepare"), value = "prepare",
         bslib::layout_columns(
           col_widths = bslib::breakpoints(sm = 12, lg = c(5, 7)),
           shiny::div(
@@ -262,7 +270,7 @@ ai_ui <- function(id, lang = "en") {
                                shiny::uiOutput(ns("roles_ui")),
                                DT::DTOutput(ns("sheets_table"))))))),
       bslib::nav_panel(
-        paste0("2 ", t("The agent writes the SPEC"), " (ai/requests)"), value = "requests",
+        .ai_step_title("2", t("The agent writes the SPEC"), "ai/requests"), value = "requests",
         shiny::div(
           class = "d-flex flex-wrap gap-2 align-items-center mb-2",
           shiny::h6(class = "mb-0 me-auto", with_tip(
@@ -287,7 +295,7 @@ ai_ui <- function(id, lang = "en") {
         shiny::uiOutput(ns("agent_card")),
         DT::DTOutput(ns("requests"))),
       bslib::nav_panel(
-        paste0("3 ", t("Check the SPEC"), " (tfl_check_spec)"), value = "answers",
+        .ai_step_title("3", t("Check the SPEC"), "tfl_check_spec"), value = "answers",
         # (the last check: what was taken in, and step 4 to copy it)
         shiny::uiOutput(ns("taken_note")),
         bslib::card(

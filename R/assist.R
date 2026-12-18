@@ -297,7 +297,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
   rows <- NULL
   f_make <- NULL
   if (.ard_from_definition(p, output_id)) {
-    st <- tryCatch(ard_status(study), error = function(e) NULL)
+    st <- tryCatch(.ard_status(study, only = output_id), error = function(e) NULL)
     if (.ard_rows_ready(study, output_id, st)) {
       rows <- tryCatch(study_ard_rows(study, output_id), error = function(e) NULL)
     }
@@ -454,10 +454,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
   data <- paste(basename(files), info$size, as.numeric(info$mtime), collapse = ";")
   txt <- c(defn, code, proc %||% "", if (!is.na(p$setup)) p$setup, .study_setup_hash(study$path),
            data)
-  f <- tempfile("print")
-  on.exit(unlink(f), add = TRUE)
-  writeLines(enc2utf8(as.character(txt)), f, useBytes = TRUE)
-  unname(tools::md5sum(f))
+  .md5_lines(txt)
 }
 
 # What the source data know and the ARD does not: a variable's label, and

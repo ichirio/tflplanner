@@ -245,3 +245,50 @@ test_that("an edit of the study's series copy writes the reports' programs again
                       grepl("programs/tfl/.*[.]R$", out$files$file)), info = paste("fresh:", fresh))
   }
 })
+
+test_that("a session that only shows the reports' state leaves the record: the next makes no program", {
+  skip_on_cran()
+  local_home()
+  count <- hashes_counting()
+  s <- hashes_new_copy()
+  .use_study(s$path)
+  skip_if(is.null(.code_hash_env()), "tflplanner, tflspec or rtfreporter has no build time (load_all())")
+  hashes_fresh()
+  unlink(file.path(tflplanner_home(), "cache"), recursive = TRUE)
+  # (a session that ends without a save: its memory gone, nothing written
+  # on the way out -- hashes_fresh() writes the record first, an app closed
+  # does not)
+  session_ends <- function() {
+    .code_hash_rec$dirty <- FALSE
+    hashes_fresh()
+  }
+  n0 <- count()
+  st1 <- study_status(open_study(s$meta$study_id))
+  expect_gt((count() - n0)[["report"]], 10L)
+  expect_length(list.files(file.path(tflplanner_home(), "cache", "programs")), 1L)
+  session_ends()
+  n0 <- count()
+  st2 <- study_status(open_study(s$meta$study_id))
+  expect_identical((count() - n0)[["report"]], 0L)
+  expect_identical(st2, st1)
+})
+
+test_that("an md5 worked out in memory is the md5 of the file the bytes or lines were written to", {
+  # (a checksum written in a program before is the same after: the bytes
+  # hashed are the ones the file had, each line ended as this platform's)
+  lines <- c("# a program", "x <- \"caf\u00e9\"", "", "y <- 1 # two\nlines", "z <- \"\u65e5\u672c\"")
+  f <- withr::local_tempfile()
+  writeLines(enc2utf8(lines), f, useBytes = TRUE)
+  expect_identical(.md5_lines(lines), unname(tools::md5sum(f)))
+  expect_identical(.body_hash(c(lines, "#  Generated  : today")), unname(tools::md5sum(f)))
+  b <- serialize(list(a = 1, b = "x"), NULL, xdr = FALSE)
+  writeBin(b, f)
+  expect_identical(.md5_raw(b), unname(tools::md5sum(f)))
+  # (an R without md5sum(bytes =): the file route, the same md5)
+  was <- .code_hash_rec$bytes
+  on.exit(.code_hash_rec$bytes <- was, add = TRUE)
+  .code_hash_rec$bytes <- FALSE
+  expect_identical(.md5_raw(b), unname(tools::md5sum(f)))
+  writeLines(enc2utf8(lines), f, useBytes = TRUE)
+  expect_identical(.md5_lines(lines), unname(tools::md5sum(f)))
+})

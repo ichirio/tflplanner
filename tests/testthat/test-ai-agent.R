@@ -740,3 +740,38 @@ test_that("tfl_ai_run(): the SPEC checks with the data before the build -- a war
   expect_identical(res$reports$status[res$reports$output_id == "T-14-1-1"], "ok")
   expect_false(file.exists(f))
 })
+
+test_that("tfl_ai_run() reads the study's reports once for its checks and builds, not once a report", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  skip_if_not_installed("rtfreporter")
+  skip_if(is.null(get0(".outputs_once_open", envir = asNamespace("tflspec"), inherits = FALSE)),
+          "this tflspec has no keep of the reports")
+  root <- withr::local_tempdir()
+  d <- file.path(root, "study")
+  ad <- agent_study(root)
+  copy_init_series(d)
+  tfl_ai_prepare(unit = "toc", d, ex_book(), adam = ad, quiet = TRUE, size = 3L)
+  ai_drafts_from_fixtures(d)
+  # (the first run writes the tables' widths into their files)
+  suppressMessages(tfl_ai_run(d, rtf = FALSE))
+  read <- get(".read_outputs_files", envir = asNamespace("tflspec"))
+  n <- 0L
+  local_mocked_bindings(.read_outputs_files = function(...) {
+    n <<- n + 1L
+    read(...)
+  }, .package = "tflspec")
+  # every report built, then one request's
+  res <- suppressMessages(tfl_ai_run(d, rtf = FALSE, rebuild = TRUE))
+  n_all <- n
+  built_all <- sum(res$reports$built %in% "built")
+  one <- res$reports$request[res$reports$built %in% "built"][1L]
+  n <- 0L
+  res1 <- suppressMessages(tfl_ai_run(d, rtf = FALSE, rebuild = TRUE, requests = one))
+  built_one <- sum(res1$reports$built %in% "built")
+  expect_gt(built_all, built_one)
+  # (the reads do not grow with the reports built: before, each report read
+  # the folder several times)
+  expect_lt(n_all - n, built_all - built_one)
+  expect_false(isTRUE(get(".outputs_once", envir = asNamespace("tflspec"))$on))
+})

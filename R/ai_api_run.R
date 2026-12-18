@@ -518,7 +518,37 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   message(sprintf("Input to send, first round of %d request%s: %s tokens (%s); the repairs add more.",
                   length(bodies), if (length(bodies) == 1L) "" else "s",
                   format(sum(n), big.mark = ","), how))
-  invisible(list(tokens = n, how = how, counted = !startsWith(how, "an estimate")))
+  sp <- .ai_api_estimate_split(bodies)
+  message(.ai_api_split_text(sp))
+  invisible(c(list(tokens = n, how = how, counted = !startsWith(how, "an estimate")), sp))
+}
+
+# The first rounds' input split (#1184): the system blocks every request of
+# a kind shares -- cached, so sent once and then read at the cache price --
+# and each request's own (characters / 3.5).  `shared` the shared blocks'
+# tokens once, `shared_reads` the tokens read back from the cache, `own`
+# the requests' (one a body).  No cost (6-6-5-1).
+.ai_api_estimate_split <- function(bodies) {
+  tok <- function(x) as.integer(ceiling(nchar(x, type = "chars") / 3.5))
+  sys <- unlist(lapply(bodies, function(b) vapply(b$system, function(x) x$text %||% "", "")))
+  u <- unique(sys)
+  k <- tabulate(match(sys, u), length(u))
+  own <- vapply(bodies, function(b) {
+    tok(paste(unlist(lapply(b$messages, function(m) lapply(m$content, function(x) x$text))), collapse = ""))
+  }, 0L)
+  shared <- sum(tok(u))
+  reads <- sum(tok(u) * pmax(k - 1L, 0L))
+  list(shared = shared, shared_reads = reads, own = own)
+}
+
+.ai_api_split_text <- function(sp) {
+  num <- function(x) format(x, big.mark = ",", trim = TRUE)
+  n <- length(sp$own)
+  sprintf(paste0("Of it: the system blocks the requests share, about %s tokens, are sent once and then ",
+                 "read from the cache at the cache price (about %s tokens read); the requests' own ",
+                 "are about %s tokens (%s a request on average)."),
+          num(sp$shared), num(sp$shared_reads), num(sum(sp$own)),
+          num(if (n) round(sum(sp$own) / n) else 0L))
 }
 
 # The first round's bodies of the requests `q` (rows of tfl_ai_requests()),

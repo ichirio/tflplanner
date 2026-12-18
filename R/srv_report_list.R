@@ -72,11 +72,18 @@
   # review, and a big study's review takes seconds at the start.  Made once
   # another tab is opened, and kept from then on; with no tabs -- a session
   # without the page -- as before)
+  # ... and then in the server's next turn, not in the one that draws the
+  # tab: the report list is there and usable first, its counts "..." till
+  # the review is made (8-7-7, 2: nothing on the list needs them)
   review_seen <- shiny::reactiveVal(FALSE)
+  review_wait <- shiny::reactiveVal(FALSE)
   shiny::observe({
     if (review_seen()) return()
     nav <- input$nav
-    if (is.null(nav) || !identical(nav, "study")) review_seen(TRUE)
+    if (is.null(nav)) return(review_seen(TRUE))
+    if (identical(nav, "study") || shiny::isolate(review_wait())) return()
+    review_wait(TRUE)
+    session$onFlushed(function() if (!session$isClosed()) review_seen(TRUE), once = TRUE)
   })
   # (nor while a report is being opened: the last review is kept till it
   # is drawn -- tpl_mode_send())
@@ -117,6 +124,7 @@
   })
   session$userData$review_now <- review_now
   review_counts <- shiny::reactive({
+    if (review_wait() && !review_seen()) return(.review_counts_waiting())
     r <- review_now()
     if (is.null(r) || !nrow(r)) NULL else .review_counts(r)
   })

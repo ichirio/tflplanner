@@ -687,9 +687,16 @@ study_ard_rows <- function(study, output_id) {
 #' options(old)
 #' @export
 ard_status <- function(study, from = c("working", "run")) {
-  from <- match.arg(from)
+  .ard_status(study, match.arg(from))
+}
+
+# ard_status() for some of the reports (`only`: their ids; NULL, all): a
+# preview or a figure asks where its one report's ARD stands, and the
+# others' definitions are not hashed for it
+.ard_status <- function(study, from = "working", only = NULL) {
   a <- study$planner$ard
   ids <- .ard_report_ids(study$planner)
+  if (!is.null(only)) ids <- ids[ids %in% only]
   spec <- structure(a, class = "tfl_ard_spec")
   cl <- .study_codelists(study$planner)
   if (identical(from, "working")) {

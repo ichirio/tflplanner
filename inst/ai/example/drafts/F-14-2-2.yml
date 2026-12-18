@@ -3,28 +3,28 @@ kind: figure
 label: Kaplan-Meier Plot of Overall Survival
 template:
   name: tflspec_v1/f_km
+  from: ADTTE
+  subject_from: ADSL
   population: ITT
   param: OS
   by: TRT01P
-  time_unit: months
+  legend_position: inside
   x_label: Time (Months)
   y_label: Survival Probability
-  legend_position: inside
 ai:
   assumptions:
     - where: template
-      item: by
+      item: arm
       assumption: 'Treatment variable for the curves: TRT01P (planned), because the
         analysis set is the Intent-To-Treat population'
       value: TRT01P
       question: Planned (TRT01P) or actual (TRT01A) treatment for the curves?
     - where: template
-      item: time_unit
-      assumption: 'the x axis in months, as the shell; the time is converted from
-        AVALU'
-      value: months
-      question: Is the x axis in months?
+      item: time
+      assumption: 'AVAL is already in months (AVALU is MONTHS in the ADaM summary):
+        the template''s time unit, months, needs no conversion'
+      question: Is OS's AVAL in months?
     - where: template
-      item: x_breaks
+      item: x axis
       assumption: the x axis' breaks are the default; the shell gives none
       question: Ticks every 6 months?

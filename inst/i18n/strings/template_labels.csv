@@ -520,3 +520,4 @@
 "The mean drawn as a point in each box.","各箱の平均を点で描きます。"
 "The width of a box, in x's units.","箱の幅（x の単位）。"
 "How far apart the groups' boxes at an x are drawn (0 for none), in x's units.","x での群ごとの箱の間隔（x の単位。0 でずらさない）。"
+"KM curves: function version (a sample; use f_km)","KM 曲線: 関数版（見本。実際には f_km を使う）"

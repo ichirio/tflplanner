@@ -343,6 +343,12 @@ builder_card_read <- function(input, id, schema = NULL, args = NULL, logical_fal
     return(if (is.na(n)) v else if (kind == "integer") as.integer(n) else n)
   }
   if (kind == "logical") return(isTRUE(as.logical(v)))
+  # (an enum that takes a logical too, plan_empty's `when` (SR1301): TRUE /
+  # FALSE written by hand stay a logical)
+  if (kind == "enum" && is.character(v) && length(v) == 1L && v %in% c("TRUE", "FALSE") &&
+        "logical" %in% .type_split(trimws(ty), "|")) {
+    return(as.logical(v))
+  }
   if (kind %in% c("string", "enum", "column", "stat", "template", "colour", "shape")) {
     return(as.character(v))
   }
