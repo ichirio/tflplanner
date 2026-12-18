@@ -1163,7 +1163,7 @@ On the API route, read the `!r` lines listed (`R CODE`) in each round's log, `ai
 **Figure content functions (a template's `figure:`):** `tfl_figure_fn` `km_curves` `forest_hr`
 
 **Figure style:** `tfl_fig_style` `tfl_fig_style_template`
-`tfl_read_fig_style` `tfl_fig_setup_code` `tfl_fig_palettes` `tfl_time_unit_days`
+`tfl_read_fig_style` `tfl_fig_setup_code` `tfl_fig_palettes` `tfl_time_unit_days` `tfl_code_labels`
 `tfl_check_fig`
 
 **Figure spec (sheets) and quick figures:** `tfl_fig_spec`

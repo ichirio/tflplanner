@@ -99,3 +99,33 @@ test_that("the stamp of a study's run results: the batches' run.csv and batch.tx
   expect_identical(s3[["runs"]], s2[["runs"]])
   expect_match(s3[["done"]], "^1 ")
 })
+
+test_that("the report list's ARD marks wait till a tab that shows them is opened", {
+  skip_on_cran()
+  local_home()
+  suppressMessages(sample_study_copy())
+  # (the report list's ARD state: ard_status(from = "run").  The Study ARD
+  # table's own call is an output, drawn by testServer but not on a hidden tab)
+  n <- 0L
+  real <- ard_status
+  local_mocked_bindings(ard_status = function(study, ...) {
+    if (identical(list(...)$from, "run")) n <<- n + 1L
+    real(study, ...)
+  })
+  shiny::testServer(run_end_server(), {
+    re <- session$userData$run_end
+    session$setInputs(nav = "study")
+    session$elapse(1100)
+    # the rows are there, without the ARD's state
+    expect_true("T-14-1-5" %in% re$rows()$output_id)
+    expect_identical(n, 0L)
+    # the report list: worked out, and kept when the Study tab is back
+    session$setInputs(nav = "outputs")
+    expect_true("T-14-1-5" %in% re$rows()$output_id)
+    expect_gt(n, 0L)
+    seq1 <- attr(re$rows(), "seq")
+    session$setInputs(nav = "study")
+    session$elapse(1100)
+    expect_identical(attr(re$rows(), "seq"), seq1)
+  })
+})
