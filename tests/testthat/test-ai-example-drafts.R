@@ -31,3 +31,25 @@ test_that("a figure example draft on a template writes no data steps and no plot
     expect_null(y$data$steps)
   }
 })
+
+test_that("#1195: a figure task's draft leaves its titles to a header that prints them", {
+  o <- list(id = "F-1", kind = "figure", label = "A", page = list())
+  # no study, or a header that does not print the report's titles: they stay
+  expect_identical(.ai_fig_titles(o, c("A", "B"))$page$titles, list("A", "B"))
+  # a header that prints them (tflspec_v1's page_standard): none, the label holds the title
+  local_mocked_bindings(.ai_prompt_titles_in_header = function(study_dir) c("OUTPUT_LABEL", "OUTPUT_TITLE"))
+  expect_null(.ai_fig_titles(o, c("A", "B"), "study")$page$titles)
+})
+
+test_that("#1195: the figure task's draft in the example study checks with no titles warning", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  withr::local_options(tflplanner.home = withr::local_tempdir())
+  d <- outs_study(withr::local_tempdir())
+  f <- file.path(d, "ai", "spec", "outputs", "F-14-2-2.yml")
+  expect_true(file.exists(f))
+  expect_identical(yaml::read_yaml(f)$label, "Kaplan-Meier Plot of Overall Survival")
+  file.copy(f, file.path(d, "spec", "outputs"), overwrite = TRUE)
+  r <- suppressMessages(tflspec::tfl_check_spec(d, output_id = "F-14-2-2"))
+  expect_false(any(r$part %in% "page" & r$item %in% "titles"))
+})
