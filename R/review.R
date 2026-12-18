@@ -343,10 +343,12 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
     type <- info$type %||% "table"
     files[id] <- info$file %||% NA
     # R01: no title -- no line of the titles (its own, the defaults), no
-    # OUTPUT_TITLE of its own
+    # OUTPUT_TITLE of its own, and no header or title line that prints its
+    # title ({OUTPUT_TITLE}, the report's label) with a value (#1186)
     own_title <- tok$value[!is.na(tok$output_id) & tok$output_id == id &
                              tok$name %in% "OUTPUT_TITLE"]
-    if (!length(.title_lines(p, id)) && !any(nzchar(trimws(own_title %|% "")))) {
+    if (!length(.title_lines(p, id)) && !any(nzchar(trimws(own_title %|% ""))) &&
+        !.title_printed_by_token(p, id)) {
       add("R01", id, "titles", "", "", args = id)
     }
     pop <- report_population(p, id)
@@ -769,4 +771,25 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
   dir.create(dirname(cf), recursive = TRUE, showWarnings = FALSE)
   saveRDS(list(key = key, facts = facts), cf)
   facts
+}
+
+# A header or title line of the report (its own, the defaults) prints its
+# title ({OUTPUT_TITLE}: the report's label) and the report has one: the
+# page shows a title though no title line is written out.  ({OUTPUT_LABEL}
+# is the report's number, made from its id when blank: not a title.)
+.title_printed_by_token <- function(p, id) {
+  # (the study's header or titles band: .study_header_says()'s rule)
+  says <- any(vapply(c("header", "titles"), function(band) {
+    d <- .study_band(p, band)
+    !is.null(d) && nrow(d) > 0L &&
+      any(grepl("{OUTPUT_TITLE}", unlist(d[intersect(.toc_cells, names(d))]), fixed = TRUE))
+  }, NA))
+  if (!says) return(FALSE)
+  tk <- tryCatch(tflspec::tfl_report_tokens(
+    .spec_object_last(p, c(table_sheets(), report_sheets()),
+                      unique(c(.study_keys$table, .study_keys$report))),
+    id, study = if (inherits(p$spec$study, "tfl_study_spec")) p$spec$study),
+    error = function(e) character())
+  v <- tk["OUTPUT_TITLE"]
+  !is.na(v) && nzchar(trimws(v))
 }

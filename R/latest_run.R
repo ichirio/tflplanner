@@ -145,7 +145,7 @@
 #             is not the run's), "ard:<id>" (the ARD it prints is not the
 #             one it was made from)
 #   `finished` the OK run's end; `run_path` its batch folder (NA: none)
-#   `log`     the failed attempt's log
+#   `log`     the failed attempt's log; else the OK run's (NA: none)
 .report_run_state <- function(study, ids = study$planner$outputs$output_id) {
   p <- study$planner
   root <- study$path
@@ -167,6 +167,8 @@
     } else if (is.na(ok$path[k])) {
       state[k] <- "not run"
     } else {
+      # (the OK run is the latest attempt: its log)
+      if (identical(att$path[k], ok$path[k])) log[k] <- att$log[k]
       info <- report_info(p, ids[k])
       prog <- file.path(root, lay[["programs_tfl"]], info$program)
       w <- c(if (.program_changed(prog, root, ok$md5[k], ok$finished[k])) "program",

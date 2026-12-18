@@ -881,3 +881,18 @@ compare_batches <- function(study, batch, against = NULL) {
     if (mb >= 10) sprintf("%.0f MB", mb) else
       if (mb >= 1) sprintf("%.1f MB", mb) else sprintf("%.0f KB", mb * 1024)
 }
+
+# What an official run made, from its batch folder: `reports` and `ards`
+# (the programs of each part in run.csv), and `warnings` (issues.csv's
+# warnings: output_id, text)
+.run_counts <- function(path) {
+  rd <- function(f) tryCatch(utils::read.csv(file.path(path, f), colClasses = "character"),
+                             error = function(e) NULL, warning = function(w) NULL)
+  r <- rd("run.csv")
+  iss <- rd("issues.csv")
+  w <- if (is.data.frame(iss) && all(c("level", "output_id", "text") %in% names(iss))) {
+    iss[iss$level %in% "warning", c("output_id", "text"), drop = FALSE]
+  } else data.frame(output_id = character(), text = character())
+  part <- if (is.data.frame(r) && "part" %in% names(r)) r$part else character()
+  list(reports = sum(part %in% "tfl"), ards = sum(part %in% "ard"), warnings = w)
+}

@@ -324,7 +324,7 @@ test_that("the official run: nothing ticked is refused; reports left out; a repo
   })
 })
 
-test_that("an official run that ends is said from its run folder: how many programs, how long", {
+test_that("an official run that ends is said from its run folder: how many reports and ARDs, how long", {
   skip_on_cran()
   dr_home()
   s <- dr_study("DR", ard = TRUE)
@@ -345,7 +345,7 @@ test_that("an official run that ends is said from its run folder: how many progr
     end_run()
     session$elapse(1100)
     expect_identical(last()$text,
-                     "The official run is done: 1 of 1 programs without error (0:30, 20260102_100000_report).")
+                     "The official run is done: 1 reports and 0 ARDs without error (0:30, 20260102_100000_report).")
     expect_identical(last()$type, "message")
     expect_null(rv$job_batches_before)
     expect_null(rv$job)

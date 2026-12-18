@@ -229,3 +229,49 @@ test_that("the stamp of the runs changes when a run's batch.txt appears", {
   expect_identical(nrow(.run_index(s)), i0 + 1L)
   expect_identical(.run_index(s), .run_index(s))
 })
+
+test_that("after an official run, a report's log is the run's, unless a preview printed later (#1186)", {
+  local_home()
+  s <- lr_study("LR9")
+  # a preview's log, then a run: the run's log is shown
+  plog <- file.path(s$path, study_layout()[["logs_preview"]],
+                    sub("[.][Rr]$", ".log", report_info(s$planner, "DM")$program))
+  dir.create(dirname(plog), recursive = TRUE, showWarnings = FALSE)
+  writeLines("the preview", plog)
+  Sys.setFileTime(plog, Sys.time() - 3600)
+  d <- fake_run(s$path, "20260101_100000_all", "tfl", "DM", finished = Sys.time() + 600)
+  # (a real run's log of a good program, as logrx leaves it)
+  rlog <- file.path(d, "logs", basename(plog))
+  dir.create(dirname(rlog), recursive = TRUE, showWarnings = FALSE)
+  writeLines("the run", rlog)
+  st <- study_status(s)
+  k <- match("DM", st$output_id)
+  expect_false(is.na(st$log[k]))
+  expect_identical(readLines(st$log[k]), "the run")
+  # (a report no run made and with no preview: none)
+  expect_true(is.na(st$log[match("VS", st$output_id)]))
+  # a preview after the run: its log
+  Sys.setFileTime(plog, Sys.time() + 3600)
+  st <- study_status(s)
+  expect_identical(st$log[match("DM", st$output_id)], plog)
+})
+
+test_that("a run's counts are its reports and ARDs, and its warnings issues.csv's (#1186)", {
+  d <- file.path(tempfile("runc"), "20260101_100000_all")
+  dir.create(d, recursive = TRUE)
+  on.exit(unlink(dirname(d), recursive = TRUE), add = TRUE)
+  utils::write.csv(data.frame(part = rep(c("ard", "tfl"), each = 2L), output_id = c("A", "B", "A", "B"),
+                              status = "OK"), file.path(d, "run.csv"), row.names = FALSE)
+  n <- .run_counts(d)
+  expect_identical(c(n$reports, n$ards), c(2L, 2L))
+  expect_identical(nrow(n$warnings), 0L)
+  utils::write.csv(data.frame(program = c("programs/ard/A.R", "programs/tfl/B.R"), output_id = c("A", "B"),
+                              level = c("warning", "error"), source = "log",
+                              text = c("bind_items(): the same key", "x")),
+                   file.path(d, "issues.csv"), row.names = FALSE)
+  w <- .run_counts(d)$warnings
+  expect_identical(w$output_id, "A")
+  expect_match(w$text, "bind_items", fixed = TRUE)
+  # (a folder without them: none)
+  expect_identical(.run_counts(tempfile())$reports, 0L)
+})
