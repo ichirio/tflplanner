@@ -138,7 +138,7 @@ ai_settings_panel <- function(ns, t) {
         shiny::selectInput(ns("conn_study"), NULL, choices = c(" " = ""), width = "13rem",
                            selectize = FALSE),
         shiny::span(class = "small text-muted",
-                    t("The next send of \"2 Ask the AI\" uses this connection."))),
+                    t("The API sends for \"2 The agent writes the SPEC\" use this connection. For now they are sent from R: tfl_ai_api_start(), the jobs tfl_ai_api_jobs()."))),
       shiny::uiOutput(ns("conn_study_note")),
       shiny::h6(class = "mt-3 mb-1", paste0(t("Connections"), " (tfl_ai_api_connections)")),
       shiny::uiOutput(ns("conn_list")),
@@ -435,7 +435,7 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
           .btn(ns("key_open"), paste0(t("Put the key in the keyring"), " (tfl_ai_api_key_set)"),
                class = "btn-sm btn-outline-secondary ms-3", disabled = !ring_ok),
           if (!ring_ok) shiny::span(class = "small text-muted",
-                                    t("The keyring package is not installed: put the key in its environment variable.")))
+                                    t("The keyring package is not installed: run install.packages(\"keyring\") in R and start the app again, or put the key in its environment variable.")))
       })
   })
   key_for <- shiny::reactiveVal(NULL)

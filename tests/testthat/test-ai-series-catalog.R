@@ -76,3 +76,17 @@ test_that("a study's copy of its series is what the catalog and the check read",
   # (templates.md of the study)
   expect_match(.ai_templates_file_text(d), "`tflspec_v1/renamed_listing`", fixed = TRUE)
 })
+
+test_that("a series template marked ai: false (a sample) is not in the catalog, and a draft that names it is warned (tflspec#1354)", {
+  txt <- .ai_templates_list(c("table", "figure"))
+  # (the samples of the function route: not offered; their card versions are)
+  expect_false(any(grepl("^- `tflspec_v1/sample_", txt)))
+  expect_true(any(grepl("^- `tflspec_v1/f_km`", txt)))
+  expect_true(any(grepl("^- `tflspec_v1/t_summary`", txt)))
+  # (still a template of the series: a warning, not an error, naming the card version)
+  p <- .ai_check_template(list(name = "tflspec_v1/sample_km_fn", population = "ITT", param = "OS", by = "TRT01P"),
+                          "F-1", kinds = "figure")
+  w <- p$problem[p$severity == "warning"]
+  expect_true(any(grepl("is a sample of the series, not for a draft: use 'tflspec_v1/f_km'", w, fixed = TRUE)))
+  expect_false(any(grepl("is not a template of the study's series", p$problem, fixed = TRUE)))
+})

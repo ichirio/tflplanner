@@ -148,5 +148,17 @@ for (p in pkgs) {
   }
   say(p, ": now ", installed(p))
 }
+# the app's own packages (tflplanner's .gui_pkgs and .gui_soft_pkgs: in its
+# Suggests, which the installs above leave out), from CRAN when missing; one
+# that cannot be installed is said and does not stop the update -- the app
+# names what it misses
+app_pkgs <- c("bslib", "DT", "htmltools", "later", "rhandsontable", "shiny", "sortable",
+              "keyring")
+miss <- app_pkgs[is.na(vapply(app_pkgs, installed, ""))]
+for (p in miss) {
+  say(p, ": not installed -> CRAN")
+  tryCatch(utils::install.packages(p, lib = lib),
+           error = function(e) say("NOT INSTALLED: ", p, ": ", conditionMessage(e)))
+}
 say("done")
 quit(status = 0L)

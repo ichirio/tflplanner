@@ -68,7 +68,7 @@ study_status <- function(study) {
   # list's lighter state); the program's own state from its file
   run <- .report_run_state(study, ids)
   prev <- .preview_failed(study, ids)
-  rows <- lapply(seq_along(ids), function(k) {
+  rows <- .code_hash_pass(lapply(seq_along(ids), function(k) {
     id <- ids[k]
     info <- report_info(p, id)
     prog <- file.path(root, lay[["programs_tfl"]], info$program)
@@ -93,7 +93,10 @@ study_status <- function(study) {
                rtf_path = if (is.na(run$run_path[k])) NA_character_ else
                  file.path(run$run_path[k], info$file),
                preview_error = prev[k], stringsAsFactors = FALSE)
-  })
+  }))
+  # (.code_hash_pass() writes the checksums the pass worked out, kept for
+  # the next session: without it a session that opens the study and saves
+  # nothing makes every report's program again -- seconds a report)
   out <- do.call(rbind, c(list(data.frame(
     output_id = character(), type = character(), program = character(),
     program_state = character(), rtf = character(),

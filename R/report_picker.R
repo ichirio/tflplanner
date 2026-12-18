@@ -330,6 +330,10 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
     # a report's review: its errors, checks and what to set by hand (a
     # dash for none), apart from the run's mark
     review_n <- function(value, cn) {
+      if (isTRUE(attr(cn, "waiting"))) {
+        return(shiny::span(class = "rp-review-n small text-muted",
+                           title = t("The review is being made"), "\u2026"))
+      }
       if (is.null(cn) || !nrow(cn)) return(NULL)
       k <- match(value, cn$output_id)
       if (is.na(k)) return(NULL)

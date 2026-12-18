@@ -1246,7 +1246,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
                 shiny::tags$td(class = { lc <- unname(lv_cls[level_of(i)]); if (is.na(lc)) "" else lc },
                                t(level_of(i))),
                 shiny::tags$td(if (k) shiny::span(class = "text-warning", sprintf(t("%d to confirm"), k)) else ""),
-                shiny::tags$td(if (is.na(r$first[i])) "" else r$first[i]),
+                shiny::tags$td(if (is.na(r$first[i])) "" else .ai_reason_words(r$first[i], t)),
                 shiny::tags$td(fix_btn(i))),
               # (opened: what the draft's ai: block says)
               if (!r$status[i] %in% "no answer") shiny::tags$tr(shiny::tags$td(

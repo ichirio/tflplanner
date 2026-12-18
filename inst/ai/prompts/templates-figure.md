@@ -8,7 +8,7 @@ These figure templates are available: a figure kind written from a few arguments
 - Then `assumptions`, as always.
 - When no template fits, answer with the design, as the schema above says (the series' most basic figure template, written as its own layers).
 - An argument a template does not list is an error. Name only the templates and arguments below.
-- Kaplan-Meier figures: `tflspec_v1/f_km_fn`, with `by` (the curves' variable, required), `population` (required: the analysis set, no default), `param` (required: the PARAMCD of the endpoint, no default), `time_unit`, `x_label`, `y_label` and `legend` as arguments. The look (censor marks' shape, line widths, palette, theme) is the study's figure style, not an argument.
+- Kaplan-Meier figures: `tflspec_v1/f_km`, with `by` (the curves' variable, required), `population` (required: the analysis set, no default), `param` (required: the PARAMCD of the endpoint, no default), `time_unit`, `x_label`, `y_label` and `legend_position` as arguments. The look (censor marks' shape, line widths, palette, theme) is the study's figure style, not an argument.
 
 An example: Kaplan-Meier curves of progression-free survival by arm, with a dashed line at the median.  The `data` steps are the data stage only -- `read`, `param` (the analysis set is the report's, never a step); the template makes the time unit and the fit (`survfit`): never write those, and never leave `data` out.
 
@@ -18,14 +18,14 @@ data:
   - {step: read, dataset: ADTTE}
   - {step: param, value: PFS}
 template:
-  name: tflspec_v1/f_km_fn
+  name: tflspec_v1/f_km
   from: ADTTE
   subject_from: ADSL
   population: FAS
   param: PFS
   by: TRT01A
   time_unit: months
-  legend: inside
+  legend_position: inside
 layers:
   - {layer: geom_hline, yintercept: 0.5, linetype: dashed}
 assumptions:

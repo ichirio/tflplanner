@@ -459,7 +459,9 @@ test_that("a figure's own ARD for its preview: the study ARD's while built, else
   rows_df <- data.frame(output_id = "F-9-1", analysis_id = "HR")
   local_mocked_bindings(
     .ard_print = function(study, output_id) pr,
-    ard_status = function(study) data.frame(output_id = "F-9-1", state = built),
+    .ard_status = function(study, from = "working", only = NULL) {
+      data.frame(output_id = "F-9-1", state = built)
+    },
     run_ard = function(study, output_id = NULL, ...) {
       made <<- made + 1L
       list(ard = rows_df)

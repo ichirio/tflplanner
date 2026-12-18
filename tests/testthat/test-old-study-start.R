@@ -1,4 +1,4 @@
-# Old studies at the start (1-1-8-3, 1-1-8-4, 1-1-8-6): no study opened to
+# Old studies at the start (1-1-8-7, 1-1-8-4, 1-1-8-6): no study opened to
 # find out, the list's row from a small summary, its version from study.yml's
 # head, and an old study opened last not opened when a session starts.
 

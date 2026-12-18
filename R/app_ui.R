@@ -68,6 +68,10 @@ body::before { content: ''; position: fixed; top: 50%; left: 50%; z-index: 2001;
   border-radius: 50%; pointer-events: none; visibility: hidden;
   animation: rp-spin .75s linear infinite; }
 html.shiny-busy body::before { visibility: visible; transition: visibility 0s .4s; }
+/* ... and from the page's load till the session's first screen is drawn
+   (rp-starting, .updating_js): nothing to click before what it needs is there */
+html.rp-starting body::after { visibility: visible; background: rgba(255,255,255,.35); }
+html.rp-starting body::before { visibility: visible; }
 @keyframes rp-spin { to { transform: rotate(360deg); } }
 .rp-code textarea, .rp-code pre { font-family: Consolas, 'Courier New',
   monospace; font-size: 12.5px; }
@@ -1052,10 +1056,13 @@ app_ui <- function(lang = "en") {
         bslib::card_header(with_tip(t("Official runs (run folders)"), t("An official run makes a run folder runs/<date>_<time>_<what>/ with each program's log (logrx), what the run made (the study ARD, the RTFs), the R and package versions (session_info.txt) and, if kept, the programs and definition workbooks it ran and the data they read. Every run makes a new run folder; the earlier ones are never deleted. The reports are made from the ARD the same run makes. A row's Download (ZIP): Output is output/, logs/, run.csv and batch.txt; All files is the whole run folder, made in the background as runs/<folder>.zip when it is over zip_download_limit_mb (config.yml, 500 MB)."))),
         shiny::div(
           class = "d-flex flex-wrap gap-3 align-items-center",
+          # (the reports by default, as run_batch()'s own: a first click
+          # makes the RTFs -- #1186)
           shiny::radioButtons(
             "batch_parts", NULL, inline = TRUE,
             stats::setNames(c("ard", "all"),
-                            t(c("ARD", "ARD, then reports")))),
+                            t(c("ARD", "ARD, then reports"))),
+            selected = "all"),
           shiny::checkboxInput("batch_code",
                                t("keep the code in the run folder"),
                                value = TRUE),

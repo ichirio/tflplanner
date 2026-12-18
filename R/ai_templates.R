@@ -141,7 +141,8 @@
 # package's series).
 .ai_templates_shown <- function(kinds = report_types(), study_dir = NULL) {
   # (only the study's series': there are no templates outside it, 6-3-3-4)
-  out <- .ai_series_shown(kinds, study_dir)
+  out <- .ai_call_memoized("templates_shown", list(kinds, study_dir),
+                           function() .ai_series_shown(kinds, study_dir))
   rownames(out) <- NULL
   out
 }
@@ -228,6 +229,11 @@
 # The lines of a series template: its block (`- name: label (kind, series
 # <s>)`), then a line a parameter, as a registry template's
 .ai_series_lines <- function(name, label, kind, study_dir = NULL, short = FALSE) {
+  .ai_call_memoized("series_lines", list(name, label, kind, study_dir, short),
+                    function() .ai_series_lines_make(name, label, kind, study_dir, short))
+}
+
+.ai_series_lines_make <- function(name, label, kind, study_dir = NULL, short = FALSE) {
   target <- c("population", "subset", "where")
   series <- sub("/.*$", "", name)
   out <- sprintf("- `%s`: %s (%s, series %s)", name,
@@ -264,6 +270,9 @@
                                study_dir = NULL) {
   tt <- .ai_templates_shown(kinds, study_dir)
   from <- attr(tt, "study_dir")
+  # (not a template the series marks `ai: false`: a sample of the function
+  # route, whose card version the list has -- tflspec#1354)
+  tt <- tt[!tt$ai %in% FALSE, , drop = FALSE]
   target <- c("population", "subset", "where")
   out <- character()
   for (i in seq_len(nrow(tt))) {
@@ -436,7 +445,7 @@
   t_hierarchy = list(kind = "table", args = c("population", "from", "by", "hierarchy", "any_row",
                                               "any_row_label")),
   t_shift = list(kind = "table", args = c("population", "from", "by", "count_cell")),
-  f_km_fn = list(kind = "figure", args = c("population", "param", "by", "time_unit", "legend"))
+  f_km = list(kind = "figure", args = c("population", "param", "by", "time_unit", "legend_position"))
 )
 
 # Each example template's name in the study's series (.ai_example_templates):
@@ -810,6 +819,18 @@
                                  sQuote(nm, FALSE), paste(unique(sub("/.*$", "", shown$name)), collapse = ", "),
                                  paste(shown$name[shown$ai %in% TRUE], collapse = ", ")))
     return(p)
+  }
+  # (a template the series marks `ai: false`: a sample, not for a draft;
+  # its label names the card version, "(use f_km)" -- tflspec#1354)
+  if (any(shown$ai[shown$name == nm] %in% FALSE)) {
+    lab <- shown$label[match(nm, shown$name)]
+    use <- regmatches(lab, regexpr("(?<=use )[A-Za-z0-9_]+", lab, perl = TRUE))
+    alt <- if (length(use)) paste0(sub("/.*$", "", nm), "/", use) else NULL
+    p <- .ai_problem(p, paste(at, "template name"), sprintf(
+      "%s is a sample of the series, not for a draft%s",
+      sQuote(nm, FALSE),
+      if (!is.null(alt) && alt %in% shown$name) sprintf(": use %s, its card version", sQuote(alt, FALSE)) else ""),
+      "warning")
   }
   if (!is.list(args) || (length(args) && is.null(names(args)))) {
     add("template args", "is a mapping of the template's parameters by name")

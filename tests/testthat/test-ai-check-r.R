@@ -66,6 +66,36 @@ test_that("6-5-1-2, 6-5-1-3, 6-5-1-4, 6-1-6-3: such a draft is refused by tfl_ai
   expect_match(l$problem[i], "`Sys.getenv()`", fixed = TRUE)
 })
 
+test_that("the refused drafts of a list are checked in one pass, each its own problem", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  withr::local_options(tflplanner.home = withr::local_tempdir())
+  d <- ra_study(withr::local_tempdir())
+  od <- file.path(d, "ai", "spec", "outputs")
+  # two clean copies of the refused draft, under ids of their own
+  y <- readLines(file.path(od, "T-14-1-1.yml"), encoding = "UTF-8")
+  clean <- grep("Sys.getenv", y, fixed = TRUE, invert = TRUE, value = TRUE)
+  for (id in c("T-14-1-1A", "T-14-1-1B")) {
+    writeLines(sub("^id: .*$", paste("id:", id), clean), file.path(od, paste0(id, ".yml")), useBytes = TRUE)
+  }
+  ids <- c("T-14-1-1", "T-14-1-1A", "T-14-1-1B")
+  n <- 0L
+  rows <- .ai_r_allow_rows
+  local_mocked_bindings(.ai_r_allow_rows = function(...) {
+    n <<- n + 1L
+    rows(...)
+  })
+  ref <- .ai_adopt_refused(d, file.path(od, paste0(ids, ".yml")), ids)
+  expect_identical(n, 1L)
+  expect_identical(names(ref), "T-14-1-1")
+  expect_match(ref[["T-14-1-1"]], "`Sys.getenv()`", fixed = TRUE)
+  # (a file whose id is not its name: each file on its own, as before)
+  writeLines(sub("^id: .*$", "id: T-OTHER", clean), file.path(od, "T-14-1-1B.yml"), useBytes = TRUE)
+  n <- 0L
+  expect_identical(names(.ai_adopt_refused(d, file.path(od, paste0(ids, ".yml")), ids)), "T-14-1-1")
+  expect_identical(n, 3L)
+})
+
 test_that("6-2-6-1: ai/AGENTS.md and the prompt list the allowed functions; AGENTS.md says the order", {
   skip_on_cran()
   skip_if_not_installed("haven")

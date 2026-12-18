@@ -66,6 +66,20 @@ test_that("an update with no input in it is not sent", {
   expect_match(js, "if (!/^1[.]1[1-6][.]/.test(v)) return;", fixed = TRUE)
 })
 
+test_that("the session's start veils the page till the server has been idle a second", {
+  # (8-7-7: nothing to click before the first screen is drawn; the background
+  # poll, busy a moment every few seconds, does not hold the veil)
+  js <- .updating_js
+  expect_match(js, "h.add('rp-starting');", fixed = TRUE)
+  expect_match(js, "done = setTimeout(function() { h.remove('rp-starting'); }, 1000);", fixed = TRUE)
+  expect_match(js, "$(document).on('shiny:busy', function() { clearTimeout(done); });", fixed = TRUE)
+  expect_match(js, "shiny:disconnected', function() { clearTimeout(done); h.remove('rp-starting'); }",
+               fixed = TRUE)
+  html <- as.character(app_ui())
+  expect_match(html, "html.rp-starting body::after { visibility: visible;", fixed = TRUE)
+  expect_match(html, "html.rp-starting body::before { visibility: visible; }", fixed = TRUE)
+})
+
 test_that("the study's fields and their tokens are tflspec's list", {
   f <- tflspec::tfl_study_fields()
   expect_identical(.study_fields(), f$key[f$type == "text"])

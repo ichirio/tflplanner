@@ -170,6 +170,20 @@ $(document).on('change', '[data-tfl-report] select', function() {
   $(document).on('shiny:idle', function() {
     document.documentElement.classList.remove('rp-user-busy');
   });
+  // (the session's start is the user's too: the page veiled from its load
+  // till the server has been idle for a second -- the start's later steps,
+  // the study opened, drawn too: the first screen usable -- or the
+  // connection is lost, its own notice then shown.  The background poll,
+  // busy a moment every few seconds, does not hold it)
+  var h = document.documentElement.classList, done = null;
+  h.add('rp-starting');
+  $(document).on('shiny:busy', function() { clearTimeout(done); });
+  $(document).on('shiny:idle', function() {
+    if (!h.contains('rp-starting') || !(window.Shiny && Shiny.shinyapp && Shiny.shinyapp.isConnected())) return;
+    clearTimeout(done);
+    done = setTimeout(function() { h.remove('rp-starting'); }, 1000);
+  });
+  $(document).on('shiny:disconnected', function() { clearTimeout(done); h.remove('rp-starting'); });
 })();
 $(document).on('shiny:connected', function() {
   Shiny.addCustomMessageHandler('builder-updating', function(x) {
