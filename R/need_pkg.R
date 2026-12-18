@@ -13,9 +13,13 @@
 # in Suggests, so the functions without the app work without them;
 # run_app() checks them first.  DESCRIPTION's Suggests names the same
 # (a test keeps the two together).
-# (keyring: the AI settings screen keeps the API keys in the OS keyring)
-.gui_pkgs <- c("bslib", "DT", "htmltools", "keyring", "later", "rhandsontable", "shiny",
+.gui_pkgs <- c("bslib", "DT", "htmltools", "later", "rhandsontable", "shiny",
                "sortable")
+# The app's packages it starts without: installed with it all the same
+# (inst/launcher/update.R's `app_pkgs`; a test keeps the lists together),
+# their screen saying what is missing and how to install it.  keyring: the
+# AI settings screen keeps the API keys in the OS keyring (#1182).
+.gui_soft_pkgs <- "keyring"
 
 # The message: what needs them, then which to install and how
 .need_pkg_message <- function(pkg, what = NULL, lang = tflplanner_language()) {

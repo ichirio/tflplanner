@@ -38,11 +38,24 @@ test_that("#1181: step 4's columns fit the window: fixed widths, a long text cut
   expect_identical(cell[2:3], c("", ""))
 })
 
-test_that("#1182: keyring is one of the app's packages, in Suggests", {
-  expect_true("keyring" %in% .gui_pkgs)
+test_that("#1182: the launcher installs keyring with the app's packages; without it the app starts", {
+  # (a package the app starts without, in Suggests)
+  expect_false("keyring" %in% .gui_pkgs)
+  expect_true("keyring" %in% .gui_soft_pkgs)
   d <- read.dcf(system.file("DESCRIPTION", package = "tflplanner"), fields = c("Imports", "Suggests"))
   expect_match(d[1, "Suggests"], "keyring")
   expect_no_match(d[1, "Imports"], "keyring")
+  # the launcher's update installs every one of the app's packages missing
+  up <- readLines(system.file("launcher", "update.R", package = "tflplanner"))
+  at <- grep("^app_pkgs <- ", up)
+  expect_length(at, 1L)
+  app_pkgs <- eval(parse(text = paste(up[at + 0:1], collapse = "\n"))[[1L]][[3L]])
+  expect_setequal(app_pkgs, c(.gui_pkgs, .gui_soft_pkgs))
+  # keyring missing: the app starts
+  local_home()
+  two_studies()
+  testthat::local_mocked_bindings(.pkg_installed = function(pkg) !pkg %in% "keyring")
+  expect_s3_class(planner_app("S1"), "shiny.appobj")
 })
 
 test_that("#1183: the settings name the real step 2 and say the send is from R", {
