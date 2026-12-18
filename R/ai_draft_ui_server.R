@@ -149,8 +149,40 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       kit_ver()
       p <- path()
       if (is.null(p)) return(NULL)
+      # (being made again in the background: no strip meanwhile)
+      if (identical(.ai_kit_bg_state(p), "running")) return(NULL)
       tryCatch(.ai_kit_versions(p), error = function(e) NULL)
     })
+    # 6-2-7-3 (1), (2): made again in the background (R/ai_kit_bg.R) when the
+    # study is opened (set_study()) and when this tab is opened; looked at
+    # each second while it runs, its notice when it has ended
+    kit_done <- function(res) {
+      if (is.null(res)) return(invisible())
+      line <- .ai_kit_bg_line(res, t)
+      if (!is.null(line)) notify(line, "message")
+      kit_ver(kit_ver() + 1L)
+      if (isTRUE(res$remade)) ver(ver() + 1L)
+      invisible()
+    }
+    kit_bg_ver <- shiny::reactiveVal(0L)
+    shiny::observe({
+      kit_bg_ver()
+      p <- path()
+      st <- .ai_kit_bg_state(p)
+      if (identical(st, "running")) shiny::invalidateLater(1000) else
+        if (identical(st, "done")) shiny::isolate(kit_done(.ai_kit_bg_collect(p)))
+    })
+    tab <- shiny::reactive(tryCatch(session$rootScope()$input$nav, error = function(e) NULL))
+    shiny::observeEvent(tab(), {
+      if (identical(tab(), "ai") && !is.null(.ai_kit_refresh_bg(path()))) kit_bg_ver(kit_bg_ver() + 1L)
+    })
+    # the operations that use the files wait for it (the ring in the middle
+    # shows only then: the click's wait, 8-7-7)
+    kit_wait <- function() {
+      p <- path()
+      if (!is.null(.ai_kit_bg_state(p))) kit_done(.ai_kit_bg_wait(p))
+      invisible()
+    }
     output$kit_notice <- shiny::renderUI({
       v <- kit()
       if (is.null(v) || !isTRUE(v$differ)) return(NULL)
@@ -164,6 +196,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     shiny::observeEvent(input$kit_update, {
       p <- path()
       shiny::req(p)
+      kit_wait()
       out <- guarded(suppressMessages(tfl_ai_refresh_agents(p)))
       kit_ver(kit_ver() + 1L)
       if (is.null(out)) return(invisible())
@@ -253,6 +286,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         notify(t("Save first: the study has unsaved changes."), "warning")
         return()
       }
+      kit_wait()
       keep_unbuilt()
       # (each draft built too: a few seconds a report)
       co <- shiny::withProgress(message = t("Checking and building each draft..."),
@@ -814,6 +848,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       p <- prepared()
       shiny::req(p)
       if (!inputs_ok()) return()
+      if (!is_new()) kit_wait()
       # (a new study's, or one with no ai/ yet: kept once the requests are written)
       if (!is_new()) save_step1(path())
       src <- toc_src()

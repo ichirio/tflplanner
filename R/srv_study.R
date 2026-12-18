@@ -233,6 +233,7 @@
     # its programs as its setup has it (a study registered or made here
     # too, not only one opened: #680)
     .use_study(s$path)
+    .ai_kit_refresh_bg(s$path)
     rv$p <- rv$saved <- s$planner
     # a dataset delivered in another form than data.yml says (.xpt for .rds):
     # its path set to the file that is there, shown as an unsaved change and
