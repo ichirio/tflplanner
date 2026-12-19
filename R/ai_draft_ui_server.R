@@ -33,12 +33,13 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     ai_style_server(input, output, session, notify, guarded, t)
     # step 0: the API connections and the study's (R/ai_settings_ui.R)
     ai_settings_server(input, output, session, path, ver, reload_now, dirty, notify, t)
-    # another study opened: its own check, none yet
+    # another study opened (the app opened too): its own check, the one kept
+    # from before when the drafts are the same (#1185, .ai_check_kept())
     was <- NULL
     shiny::observe({
       p <- path()
       if (!identical(p, was)) {
-        collected(NULL)
+        collected(.ai_check_kept(p))
         unbuilt(NULL)
       }
       was <<- p
@@ -294,6 +295,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
                                 guarded(.ai_collect(path(), build = TRUE)))
       if (is.null(co)) return()
       collected(co)
+      .ai_check_keep(path(), co)
       ver(ver() + 1L)
       # the reports written: the study read from its files at once (no save
       # between, which would see them as made outside the app)
@@ -1268,7 +1270,9 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       }
       shiny::tagList(
         if (!is.null(co$time)) shiny::div(class = "small text-muted mt-2",
-                                          sprintf(t("Checked %s"), format(co$time, "%Y-%m-%d %H:%M"))),
+                                          sprintf(if (isTRUE(co$kept)) {
+                                            t("Checked %s (kept from before the app was closed; the drafts have not changed since)")
+                                          } else t("Checked %s"), format(co$time, "%Y-%m-%d %H:%M"))),
         shiny::tags$table(
           class = "table table-sm small mt-2 ai-result-all",
           shiny::tags$thead(shiny::tags$tr(lapply(c(t("Report ID (output_id)"), t("Check"), t("To confirm"),

@@ -262,3 +262,22 @@ test_that("no information or warning toast stays until closed: duration = NULL o
   }
   expect_identical(sort(found), "srv_study.R")
 })
+
+test_that("#1185: step 4's RTF is the latest official run's, else the build's, else none", {
+  d <- withr::local_tempdir()
+  run <- file.path(d, "runs", "20261219_1000_all")
+  dir.create(file.path(run, "output", "tfl"), recursive = TRUE)
+  dir.create(file.path(d, "output", "tfl"), recursive = TRUE)
+  file.create(file.path(run, "output", "tfl", c("t-1.rtf", "T-3.rtf")))
+  file.create(file.path(d, "output", "tfl", "t-2.rtf"))
+  local_mocked_bindings(.latest_ok = function(study, ids, ...) {
+    data.frame(output_id = ids, path = ifelse(ids %in% c("T-1", "T-3"), run, NA_character_))
+  })
+  got <- .ai_list_rtf(d, c("T-1", "T-2", "T-3", "T-4"),
+                      c("output/tfl/t-1.rtf", "output/tfl/t-2.rtf", NA, "output/tfl/t-4.rtf"))
+  expect_identical(got, c(file.path(run, "output/tfl/t-1.rtf"), "output/tfl/t-2.rtf",
+                          file.path(run, "output", "tfl", "T-3.rtf"), NA_character_))
+  # an opener that fails: why, for the notice
+  expect_match(.ai_open_file("x.rtf", function(f) stop("no viewer")), "no viewer")
+  expect_null(.ai_open_file("x.rtf", function(f) invisible(f)))
+})
