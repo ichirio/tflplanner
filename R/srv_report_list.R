@@ -97,21 +97,73 @@
       review_hold(FALSE)
     } else if (is.null(review_last$held)) review_last$held <- Sys.time()
   })
-  review_now <- shiny::reactive({
-    if (!has_study() || !review_go() || !review_seen()) return(NULL)
-    if (review_hold()) return(review_last$r)
+  # (in the app, made in an R process of its own, the session's worker
+  # (R/review_bg.R): an edit does not wait for the review, the last rows
+  # are kept till the new ones come -- 8-7-7-1, #1203.  In a session with no
+  # app -- the tests -- made here, as before)
+  review_bg <- if (.review_bg_on()) .review_bg_new()
+  if (!is.null(review_bg)) session$onSessionEnded(function() .review_bg_stop(review_bg))
+  review_bg_wait <- shiny::reactiveVal(FALSE)
+  session$userData$review_waiting <- function() shiny::isolate(review_bg_wait())
+  # the worker's rows taken last: list(path = the study's folder, r = the
+  # rows) (a reactiveVal: rows the same as before draw nothing again)
+  review_rows <- shiny::reactiveVal(NULL)
+  review_made <- function(res) {
+    if (!is.null(res$error)) message("tflplanner: the review: ", res$error)
+    review_rows(list(path = res$path, r = res$rows))
+  }
+  # the study sent to the worker when what the review reads has changed
+  shiny::observe({
+    if (is.null(review_bg) || !has_study() || !review_go() || !review_seen() ||
+        review_hold()) return()
+    ask <- list(review_p(), review_ver(), rv$status_ver, rv$ard_ver, study_open())
+    if (identical(ask, review_bg$ask)) return()
+    review_bg$ask <- ask
+    s <- shiny::isolate(current_study())
+    sent <- tryCatch(.review_bg_send(review_bg, s, lang), error = function(e) NULL)
+    # (no process could be started: made here, as before)
+    if (is.null(sent)) {
+      review_made(.review_bg_job(list(n = 0L, study = s, lang = lang, home = tflplanner_home(),
+                                      options = list())))
+    } else review_bg_wait(TRUE)
+  })
+  # ... and its rows taken as they come: looked for 4 times a second while
+  # it makes them, not otherwise
+  shiny::observe({
+    if (!review_bg_wait()) return()
+    shiny::invalidateLater(250)
+    res <- .review_bg_take(review_bg)
+    if (is.null(res)) return()
+    review_made(res)
+    if (!.review_bg_pending(review_bg)) review_bg_wait(FALSE)
+  })
+  review_light <- function() {
+    if (!is.null(review_bg)) {
+      # (the worker's newest rows, while they are this study's: an edit
+      # alone draws nothing again)
+      x <- review_rows()
+      study_open()
+      path <- shiny::isolate(rv$study$path)
+      return(if (!is.null(x) && identical(x$path, path)) x$r)
+    }
     review_p()
     review_ver()
     rv$status_ver
     rv$ard_ver
     study_open()
     s <- shiny::isolate(current_study())
-    r <- tryCatch(study_review(s, data = "cached", ard = TRUE, lang = lang),
-                  error = function(e) {
-                    message("tflplanner: the review: ", conditionMessage(e))
-                    NULL
-                  })
+    tryCatch(study_review(s, data = "cached", ard = TRUE, lang = lang),
+             error = function(e) {
+               message("tflplanner: the review: ", conditionMessage(e))
+               NULL
+             })
+  }
+  review_now <- shiny::reactive({
+    if (!has_study() || !review_go() || !review_seen()) return(NULL)
+    if (review_hold()) return(review_last$r)
+    r <- review_light()
     if (is.null(r)) return(NULL)
+    s <- shiny::isolate(current_study())
     dp <- review_deep()
     if (!is.null(dp) && identical(dp$p, s$planner) && nrow(dp$rows)) {
       keep <- attributes(r)
@@ -126,6 +178,8 @@
   review_counts <- shiny::reactive({
     if (review_wait() && !review_seen()) return(.review_counts_waiting())
     r <- review_now()
+    # (the worker making the study's first rows: "..." too)
+    if (is.null(r) && !is.null(review_bg) && review_bg_wait()) return(.review_counts_waiting())
     if (is.null(r) || !nrow(r)) NULL else .review_counts(r)
   })
   # a row of the review, gone to: the report chosen, its page, the tabs,
