@@ -2,9 +2,23 @@
 % Please edit documentation in R/combine_batch.R
 \name{combine_batch}
 \alias{combine_batch}
+\alias{combine_batch_reports}
 \title{Combine an official run's reports into one RTF with a table of contents}
 \usage{
-combine_batch(study, batch = NULL, set = NULL, file = NULL, overwrite = TRUE)
+combine_batch(
+  study,
+  batch = NULL,
+  output_ids = NULL,
+  set = NULL,
+  file = "combined.rtf",
+  overwrite = TRUE,
+  cover = NULL,
+  toc = TRUE,
+  toc_title = NULL,
+  book_page = NULL
+)
+
+combine_batch_reports(study, batch = NULL, set = NULL)
 }
 \arguments{
 \item{study}{The study (\code{\link[=open_study]{open_study()}}).}
@@ -12,37 +26,53 @@ combine_batch(study, batch = NULL, set = NULL, file = NULL, overwrite = TRUE)
 \item{batch}{The run's folder name (\code{\link[=list_batches]{list_batches()}}); \code{NULL}: the newest
 official run that made reports.}
 
-\item{set}{\code{NULL}: every report the run made.  A report set's name: only
-its reports.}
+\item{output_ids}{The reports to combine, in their order; \code{NULL}: every
+report the run made well (or a report set's: \code{set}), in the TOC's order.
+A report the run did not make well is an error.}
+
+\item{set}{A report set's name (\code{\link[=batch_sets]{batch_sets()}}): with \code{output_ids = NULL},
+only its reports.}
 
 \item{file}{The combined file's name in the run's \verb{output/} folder (or a
-full path); \code{NULL}: \code{combined.rtf} (\verb{combined_<set>.rtf}).}
+full path).}
 
 \item{overwrite}{Whether an existing file may be written over.}
+
+\item{cover}{\code{NULL} (no cover page) or \code{list(title, subtitle, date, version)} (\code{\link[rtfreporter:assemble_rtf]{rtfreporter::assemble_rtf()}}'s \code{cover}).}
+
+\item{toc}{Whether the file starts with a table of contents.}
+
+\item{toc_title}{The table of contents' heading; \code{NULL}: rtfreporter's.}
+
+\item{book_page}{\code{NULL}, or the text put into every \code{{BOOK_PAGE}} slot of
+the reports: the book's page number, e.g. \code{"Page {AUTO_PAGE} of {AUTO_TOTAL_PAGES}"}.}
 }
 \value{
-Invisibly, \code{\link[tflspec:tfl_combine_rtf]{tflspec::tfl_combine_rtf()}}'s result -- \code{file},
-\code{included} (the reports in it, in order) and \code{missing} (those without
-an RTF) -- with \code{failed}: the output ids whose program failed in the
-run (left out), and \code{batch}, the run's folder name.
+\code{combine_batch()}: invisibly, \code{\link[tflspec:tfl_combine_rtf]{tflspec::tfl_combine_rtf()}}'s
+result -- \code{file}, \code{included} (the reports in it, in order) -- with
+\code{batch}, the run's folder name.  \code{combine_batch_reports()}: a data frame,
+one row a report in the TOC's order -- \code{output_id}, \code{number}, \code{title},
+\code{state} (\code{"ok"}, \code{"not made"}, \code{"failed"}) and \code{in_set} (whether \code{set}
+has it; all \code{TRUE} without one).
 }
 \description{
-\code{combine_batch()} puts the RTF files an official run made into one RTF
-file, a table of contents first (spec 5-7): the study's reports in its
-TOC's order, each line the report's number and title.  The SPEC's part --
-which reports, their order and TOC lines -- is
-\code{\link[tflspec:tfl_combine_rtf]{tflspec::tfl_combine_rtf()}}'s; this function picks the run, leaves out
-what it did not make well and keeps the file with the run.
+\code{combine_batch()} puts RTF files an official run made into one RTF file
+(spec 5-7): the reports chosen, in the order given, with a cover page, a
+table of contents and the book's page number if asked.
+\code{\link[=combine_batch_reports]{combine_batch_reports()}} lists what a run can combine: the study's
+reports in its TOC's order, each with its number, title and whether the
+run made it well.  The SPEC's part -- the TOC's order, its lines, a report
+set's reports -- is \code{\link[tflspec:tfl_combine_rtf]{tflspec::tfl_combine_rtf()}}'s; these functions pick
+the run, leave out what it did not make well and keep the file with the
+run.
 }
 \details{
 \itemize{
-\item \strong{The reports:} every report of the study that the run made, or only
-those of a report set (\code{set}, \code{\link[=batch_sets]{batch_sets()}}).
-\item \strong{Left out, and said:} a report the run did not make, and a report
+\item \strong{Not combined, and said:} a report the run did not make, and a report
 whose program failed in the run (its \code{run.csv}), even if it left a file.
 \item \strong{The file:} in the run's folder, \verb{runs/<run>/output/}, named
-\code{combined.rtf} (\verb{combined_<set>.rtf} for a set) unless \code{file} names
-another.  The run's \code{batch.txt} gets a line \verb{Combined :} naming it.
+\code{combined.rtf} unless \code{file} names another.  The run's \code{batch.txt} gets
+a line \verb{Combined :} naming it.
 }
 }
 \examples{
@@ -55,11 +85,11 @@ s <- create_study("CMB", series = "tflspec_v1",
 # (an official run's folder as run_batch() leaves it: here, made by hand)
 b <- file.path(s$path, "runs", "20260101_100000_report")
 dir.create(file.path(b, "output", "tfl"), recursive = TRUE)
-writeLines(c("part,program,status", "tfl,programs/tfl/T-1.R,OK"),
+writeLines(c("part,program,output_id,status", "tfl,programs/tfl/T-1.R,T-1,OK"),
            file.path(b, "run.csv"))
 writeLines("Finished : 2026-01-01 10:00:00", file.path(b, "batch.txt"))
-# with no RTF in it, there is nothing to combine
-try(combine_batch(s, "20260101_100000_report"))
+# the run made no RTF: nothing it can combine
+combine_batch_reports(s, "20260101_100000_report")
 options(old)
 }
 }

@@ -98,7 +98,7 @@
 "The reports of %s are combined: %d reports in %s.","%s の帳票を結合しました：帳票 %d 本を %s に。"
 "No combined file to open.","開く結合ファイルがありません。"
 "%s made no RTF that can be combined.","%s には結合できる RTF がありません。"
-"The run's RTFs, in the order below, in one RTF: runs/<run>/output/combined.rtf (written over if there), noted in the run's batch.txt. The order starts as the study's report list; a report the run did not make, or whose program failed, cannot be chosen.","その実行の RTF を、下の並びで 1 つの RTF にまとめます：runs/<実行>/output/combined.rtf（あれば上書き）。実行の batch.txt に記録します。並びは試験の帳票の一覧の順から始まります。その実行で作られていない帳票と、プログラムが失敗した帳票は選べません。"
+"The run's RTFs, in the order below, in one RTF: runs/<run>/output/combined.rtf (written over if there), noted in the run's batch.txt. The order starts as the study's report list; a report the run did not make, or whose program failed, cannot be chosen.","その実行の RTF を、下の並びで 1 つの RTF にまとめます：runs/<実行>/output/combined.rtf（あれば上書き）。実行の batch.txt に書き残します。並びは試験の帳票の一覧の順から始まります。その実行で作られていない帳票と、プログラムが失敗した帳票は選べません。"
 "Tick a report set's reports","帳票セットの帳票に印を付ける"
 "(as below)","（下のとおり）"
 "A table of contents","目次を付ける"

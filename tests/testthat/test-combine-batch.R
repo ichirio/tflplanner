@@ -98,16 +98,22 @@ test_that("the Runs tab's dialog: the run's reports, ticked and moved; none made
            files = list("output/tfl/DM.rtf" = cb_rtf("Demographics"),
                         "output/tfl/VS.rtf" = cb_rtf("Vital Signs")))
   shiny::testServer(server_for("CB4"), {
+    html <- function() paste(as.character(output$batch_combine_list$html), collapse = "")
+    # (a row's tick names its report; the attribute's quotes are escaped)
+    pos <- function(id) regexpr(sprintf("id: &#39;%s&#39;, on:", id), html(), fixed = TRUE)
     session$setInputs(batch_combine = 1)
-    x <- cmb()
-    expect_identical(x$batch, "20260101_100000_report")
-    expect_setequal(x$order, c("DM", "VS"))
-    first <- x$order[1L]
+    expect_match(html(), "2 of 2 reports chosen", fixed = TRUE)
+    expect_gt(pos("DM"), 0)
+    first <- if (pos("DM") < pos("VS")) "DM" else "VS"
+    second <- setdiff(c("DM", "VS"), first)
+    # moved down: the other first
     session$setInputs(batch_combine_move = list(id = first, dir = "down"))
-    expect_identical(cmb()$order[2L], first)
+    expect_lt(pos(second), pos(first))
     session$setInputs(batch_combine_tick = list(id = first, on = FALSE))
-    expect_false(first %in% cmb()$on)
-    expect_match(paste(as.character(output$batch_combine_list$html), collapse = ""), "AE", fixed = TRUE)
+    expect_match(html(), "1 of 2 reports chosen", fixed = TRUE)
+    # AE failed in the run: named, not choosable
+    expect_match(html(), "AE (failed in the run)", fixed = TRUE)
+    expect_identical(pos("AE")[[1L]], -1L)
   })
   expect_true(grepl("batch_combine", paste(as.character(app_ui()), collapse = "")))
 })
