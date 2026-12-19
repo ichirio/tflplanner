@@ -33,6 +33,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     ai_style_server(input, output, session, notify, guarded, t)
     # step 0: the API connections and the study's (R/ai_settings_ui.R)
     ai_settings_server(input, output, session, path, ver, reload_now, dirty, notify, t)
+    # step 2's API sends, read only (R/ai_api_jobs_ui.R)
+    api_jobs <- ai_api_jobs_server(input, output, session, path, t, guarded)
     # another study opened: its own check, none yet
     was <- NULL
     shiny::observe({
@@ -1462,7 +1464,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     })
 
     list(requests = requests, collected = collected, prepared = prepared, kit = kit,
-         mode = mode_now, prefill = prefill,
+         mode = mode_now, prefill = prefill, api_jobs = api_jobs,
          text = function(id, what = "request") shiny::isolate(text_of(what, id)))
   })
 }
