@@ -11,9 +11,10 @@
 #  the newest job's folder and in a job read as running -- a few file
 #  times, no file read.  While a job is running it is read again every 15 s
 #  too, so that a process gone without its end written shows as stopped
-#  (tfl_ai_api_jobs()).  The poll is the page's background work: it never
-#  veils the page (.updating_js: only a busy state within 1.5 s of a click
-#  does), and it stops while step 2 is not shown (its output is hidden).
+#  (tfl_ai_api_jobs()).  The list is set only when it was read again, so
+#  the card is drawn again only then (and not while step 2 is hidden).  The
+#  poll is the page's background work: it never veils the page
+#  (.updating_js: only a busy state within 1.5 s of a click does).
 # ============================================================================
 
 .ai_jobs_poll_ms <- 3000L
@@ -131,19 +132,34 @@ ai_api_jobs_server <- function(input, output, session, path, t, guarded = identi
   ns <- session$ns
   seen <- new.env()
   running <- character()
-  stamp_now <- function() {
-    .ai_jobs_stamp(shiny::isolate(path()), running, seen)
-  }
+  # (the poll looks at the folder the list last read: path() is not read
+  # from the poll -- reactivePoll() calls it at once, before a study is
+  # open, and the app's path() would keep that)
+  study_dir <- NULL
+  stamp_now <- function() .ai_jobs_stamp(study_dir, running, seen)
   stamp <- shiny::reactivePoll(.ai_jobs_poll_ms, session, checkFunc = stamp_now, valueFunc = stamp_now)
   reads <- 0L
-  jobs <- shiny::reactive({
+  # the list, set only when it was read again (a reactiveVal set to what it
+  # holds tells no one: the card is not drawn again)
+  jobs <- shiny::reactiveVal(NULL)
+  last <- list()
+  shiny::observe({
     p <- path()
+    study_dir <<- p
     stamp()
-    if (is.null(p)) return(NULL)
+    now <- stamp_now()
+    if (identical(p, last$p) && identical(now, last$stamp)) return()
+    last <<- list(p = p, stamp = now)
+    if (is.null(p)) {
+      jobs(NULL)
+      return()
+    }
     reads <<- reads + 1L
     d <- tryCatch(tfl_ai_api_jobs(p), error = function(e) NULL)
     running <<- if (is.null(d)) character() else d$job[d$state == "running"]
-    d
+    # (what the poll will see now that the running jobs are known)
+    last$stamp <<- stamp_now()
+    jobs(d)
   })
   output$api_jobs <- shiny::renderUI({
     p <- path()
