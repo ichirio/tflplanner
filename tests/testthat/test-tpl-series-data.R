@@ -36,6 +36,23 @@ test_that("the steps move to the template's arguments, what no argument says is 
   expect_null(.tpl_series_data_move(o, prm)$output$data)
 })
 
+test_that("the record filters are on top, right under the analysis set (tflspec 3-1-18, tier key)", {
+  for (nm in c("tflspec_v1/t_summary", "tflspec_v1/f_km", "tflspec_v1/t_event")) {
+    prm <- .tpl_params(nm)
+    prm <- Filter(function(x) identical(x$step, "data"), prm)
+    skip_if_not(.tpl_is_key(prm$where), "a tflspec whose where is not tier key")
+    up <- .tpl_card_groups(prm, list())$up
+    filt <- intersect(c("where", "subject_where"), names(prm))
+    i <- match("population", up)
+    if (is.na(i)) i <- 0L
+    expect_identical(up[i + seq_along(filt)], filt[order(match(filt, names(prm)))], info = nm)
+  }
+  # (the set drawn above the step: the filters first)
+  prm <- list(from = list(required = TRUE, step = "data"),
+              where = list(tier = "key", step = "data", input = "condition"))
+  expect_identical(.tpl_card_groups(prm, list())$up, c("where", "from"))
+})
+
 skip_if_quick()  # slow: the app's server below (helper.R)
 
 test_that("on a series template report the data card writes no steps: a step tried is told, steps in the file are moved to the arguments, and tflspec reads and resolves the file", {

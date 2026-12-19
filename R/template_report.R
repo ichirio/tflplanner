@@ -241,7 +241,23 @@
   nm <- names(prm)
   on_top <- vapply(nm, function(a) isTRUE(prm[[a]]$required) || a %in% changed ||
                      .tpl_is_key(prm[[a]]), NA)
-  list(up = nm[on_top], low = nm[!on_top])
+  up <- nm[on_top]
+  # (the data step's record filters -- key, a condition: where,
+  # subject_where -- right under the analysis set, or first in the step
+  # when the set is drawn above it; #1219, tflspec 3-1-18)
+  filt <- up[vapply(up, function(a) .tpl_is_record_filter(prm[[a]]), NA)]
+  if (length(filt)) {
+    rest <- setdiff(up, filt)
+    at <- match("population", rest, nomatch = 0L)
+    up <- append(rest, filt, after = at)
+  }
+  list(up = up, low = nm[!on_top])
+}
+
+# Whether a parameter is a record filter of the data step (tflspec's
+# `where`, `subject_where`: tier key, input condition)
+.tpl_is_record_filter <- function(x) {
+  .tpl_is_key(x) && identical(x$step, "data") && identical(x$input, "condition")
 }
 
 # A report's template, as its file says it (NULL: none; a figure
