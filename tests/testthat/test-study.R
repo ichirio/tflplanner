@@ -249,8 +249,8 @@ test_that("a program's state is read from its file and its record: no program ma
   writeLines(c(readLines(f), "# mine"), f)
   fresh()
   expect_equal(study_status(s)$program_state[1], "edited")
-  # programs an earlier tflplanner wrote (no records): compared as before;
-  # the next save records them, the programs as they are
+  # no record (its file removed): the programs compared with the ones made
+  # again; the next save records them, the programs as they are
   s <- save_study(s)
   old <- lapply(list.files(dirname(f), "[.]R$", full.names = TRUE), tools::md5sum)
   unlink(defs)
