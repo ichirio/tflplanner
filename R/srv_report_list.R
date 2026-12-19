@@ -249,8 +249,12 @@
     review_mod$set_filter(g$id, g$level)
   })
 
+  # (the list marks the report shown: while the study's unsaved changes
+  # are asked about, the one still open, not the one clicked -- current()
+  # is that report; a row that is no report, the study defaults or every
+  # row, as chosen)
   report_picker_server(
-    "rp", picker_rows, now = shiny::reactive(input$target),
+    "rp", picker_rows, now = shiny::reactive(current() %||% input$target),
     pick = function(v) shiny::updateSelectInput(session, "target", selected = v),
     fixed = stats::setNames(list(t("Study defaults"), t("ALL (every row)")),
                             c(.default_rows, .all_rows)),
