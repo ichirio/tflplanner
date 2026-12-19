@@ -112,7 +112,7 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
               "install ", paste(miss, collapse = ", "),
               " and run it from the app (Results: official run).")
     } else {
-      message("Making the sample study's ARD and reports (about a minute) ...")
+      message("Making the sample study's ARD and reports (one to two minutes) ...")
       b <- run_batch(s, c("ard", "tfl"))
       message(if (b$ok) "Done: " else "Done, with errors: ",
               sum(b$result$status == "OK"), " of ", nrow(b$result),

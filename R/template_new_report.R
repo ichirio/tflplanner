@@ -20,10 +20,13 @@
                                population = NA_character_) {
   own <- tryCatch(tflspec::tfl_report_set(o, p$spec$study), error = function(e) NA_character_)
   pop <- if (.is_blank(population)) own else population
-  p2 <- .spec_add_output(p, o, label = label, section = section,
-                         population = if (.is_blank(pop)) NA_character_ else pop)
-  if (.is_blank(pop) || identical(pop, own)) return(p2)
-  .write_report_population(p2, o$id, pop, output = o)
+  # (the set in the report's file first, then the report added once: its
+  # view is made from a whole report, never from one whose template still
+  # lacks its set -- that half-made view warned of a TOC set and template
+  # arguments "not kept", #1203 G7)
+  if (!.is_blank(pop) && !identical(pop, own)) o <- .o_write_set(o, pop, p$spec$study)
+  .spec_add_output(p, o, label = label, section = section,
+                   population = if (.is_blank(pop)) NA_character_ else pop)
 }
 
 #' Write all of a template report's arguments, or only those it changes

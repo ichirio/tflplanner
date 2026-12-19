@@ -39,7 +39,7 @@
   c(.ard_autoexec_file, .batch_file, .fig_setup_file,
     .autoexec_all_file, .autoexec_report_file,
     .study_setup_file, .study_helpers_file, .company_setup_file, .study_user_file,
-    .old_setup_files)
+    .def_file_name, .old_setup_files)
 }
 
 # the setups of before (tflspec#1038), which a save removes

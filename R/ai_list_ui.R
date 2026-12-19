@@ -123,6 +123,7 @@ ai_list_panel <- function(ns, t) {
       "table.ai-list-fixed { table-layout: fixed; width: 100% !important; }
        table.ai-list-fixed td, table.ai-list-fixed th { vertical-align: top; white-space: normal !important; }
        table.ai-list-fixed td { overflow-wrap: anywhere; }
+       table.ai-list-fixed th { word-break: keep-all; }
        .ai-clamp2 { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
          -webkit-box-orient: vertical; overflow: hidden; }")),
     DT::DTOutput(ns("list_table")),
@@ -323,7 +324,8 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
                   selection = "none", class = "display compact ai-list-fixed",
                   style = "default", width = "100%",
                   options = list(dom = "t", paging = FALSE, ordering = FALSE, scrollX = FALSE,
-                                 autoWidth = FALSE, columnDefs = .ai_list_col_defs()))
+                                 autoWidth = FALSE,
+                                 columnDefs = .ai_list_col_defs(problems = any(nzchar(v[[ncol(v)]])))))
   })
   shiny::observeEvent(input$open_rtf, {
     f <- input$open_rtf$file %||% ""
@@ -559,9 +561,14 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
 
 # Step 4's columns' widths (percent of the table: the table fits a window
 # 1100 px wide, 6-6-6-5), in the order of the list's columns
-.ai_list_col_defs <- function() {
-  w <- c("5%", "10%", "19%", "11%", "7%", "12%", "11%", "5%", "20%")
-  lapply(seq_along(w), function(i) list(targets = i - 1L, width = w[[i]]))
+.ai_list_col_defs <- function(problems = TRUE) {
+  # (no report with a problem: the First problem column not shown, its room
+  # the title's; a heading not broken inside a word, #1203 G17)
+  w <- if (problems) c("6%", "10%", "18%", "11%", "7%", "12%", "11%", "5%", "20%")
+       else c("6%", "11%", "36%", "12%", "8%", "13%", "9%", "5%", "0%")
+  d <- lapply(seq_along(w), function(i) list(targets = i - 1L, width = w[[i]]))
+  if (!problems) d[[length(d)]]$visible <- FALSE
+  d
 }
 
 # A long text cut to two lines in its cell, the whole of it on hover

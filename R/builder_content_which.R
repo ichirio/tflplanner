@@ -167,6 +167,9 @@
         lv <- Filter(length, c(lv, kl))
         lv <- lv[intersect(names(lv), fac)]
       }
+      # (a variable whose values are not known yet -- the ARD not read --
+      # has none: no card of blank levels)
+      lv <- Filter(function(x) any(!is.na(x) & nzchar(x)), lv)
       if (!length(lv)) NULL else lv
     },
     # (no rounding: the study's, forced -- options.yml `rounding:`)
