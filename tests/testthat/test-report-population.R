@@ -608,3 +608,28 @@ test_that("a report whose template takes no set argument gets none from the sett
   expect_false(.o_takes_set_arg(list(id = "F2", kind = "figure", template = "forest_hr")))
   expect_true(is.na(.o_arg_population(o)))
 })
+
+test_that("a report's set changed bridges that report only, the spec the same as bridging the study (#1203)", {
+  p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
+  ids <- p$outputs$output_id
+  ids <- ids[!vapply(ids, function(id) !is.null(.tpl_of(p, id)), NA)][1:2]
+  to <- setdiff(p$ard$populations$population_id, .o_population(p$spec$outputs[[ids[1]]], p$spec$study))[1]
+  cut <- list()
+  local_mocked_bindings(.spec_bridge = function(body, meta, style = NULL, codelists = NULL, company = NULL,
+                                                seed = NULL, only = NULL) {
+    cut[[length(cut) + 1L]] <<- only
+    .spec_bridge_run(body, meta, style, codelists, company, seed, only)
+  })
+  a <- .write_report_population(p, ids, to)
+  expect_true(length(cut) > 0L && all(vapply(cut, function(o) setequal(o, ids), NA)))
+  # the same as the whole study bridged
+  local_mocked_bindings(.spec_sync = function(p, meta, codelists = NULL, dir = NULL, only = NULL)
+    .spec_sync_run(p, meta, codelists, dir))
+  b <- .write_report_population(p, ids, to)
+  expect_identical(a$spec$outputs, b$spec$outputs)
+  expect_identical(a$spec$text, b$spec$text)
+  expect_identical(a$spec$where, b$spec$where)
+  expect_identical(a$spec$study, b$spec$study)
+  expect_identical(.planner_body(a), .planner_body(b))
+  expect_identical(attr(a, "made"), attr(b, "made"))
+})
