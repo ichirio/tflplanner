@@ -8,7 +8,7 @@
 # wrote it; one that does not match was edited by hand.  Either is written
 # again from the definition (a program is never edited: design 13-00), the
 # edited one first copied to programs/.edited/.
-.gen_line <- "^#  (Generated|Checksum)  *:"
+.gen_line <- "^#  (Generated|Checksum|Definition)  *:"
 
 .body_hash <- function(lines) .md5_lines(lines[!grepl(.gen_line, lines)])
 
@@ -27,10 +27,39 @@
   invisible(dest)
 }
 
-.write_program <- function(code, f) {
+.write_program <- function(code, f, def = NULL) {
   at <- grep("^#  Generated  :", code)[1L]
-  code <- append(code, paste("#  Checksum   :", .body_hash(code)), at)
+  code <- append(code, c(paste("#  Checksum   :", .body_hash(code)),
+                         if (!is.null(def)) paste("#  Definition :", def)), at)
   writeLines(enc2utf8(code), f, useBytes = TRUE)
+}
+
+# A report's program says in its banner what it was written from: the md5
+# of its definition (.program_key(): the report, the study's rows and
+# settings it reads, the study's copy of its series) and the study's code
+# options.  Its state is then the file and the definition only -- the
+# program is not made again to compare (#1204; 200 s of a first open, 49 s
+# of a save on 100 reports).  The md5 follows the study's definition only:
+# not R's version (the serialization's header, which names it, is left
+# out), not the packages'.
+.program_def_md5 <- function(p, id) {
+  b <- serialize(list(.program_key(p, id), .code_context$opts), NULL, xdr = FALSE, version = 3)
+  .md5_raw(b[-seq_len(.ser_head())])
+}
+# (a current program's banner without the definition line: the line put
+# under its checksum; a banner that has it is left as it is)
+.program_def_add <- function(f, def) {
+  have <- readLines(f, warn = FALSE, encoding = "UTF-8")
+  if (!is.na(.program_def_of(have))) return(invisible(FALSE))
+  at <- grep("^#  Checksum   :", have)[1L]
+  if (is.na(at)) return(invisible(FALSE))
+  writeLines(enc2utf8(append(have, paste("#  Definition :", def), at)), f, useBytes = TRUE)
+  invisible(TRUE)
+}
+.ser_head <- function() length(serialize(NULL, NULL, xdr = FALSE, version = 3)) - 4L
+.program_def_of <- function(lines) {
+  d <- sub("^#  Definition : *", "", grep("^#  Definition :", lines, value = TRUE))
+  if (length(d)) d[1L] else NA_character_
 }
 
 # missing   no file yet
@@ -165,15 +194,28 @@
 
 .program_state <- function(p, id, f) {
   if (!file.exists(f)) return("missing")
-  # (the file as last read, the definition's program the same: its state
-  # again, without reading it)
+  # (the file as last read, the definition the same: its state again,
+  # without reading it)
   md5 <- unname(tools::md5sum(f))
-  last <- .program_hash_last(p, id)
+  def <- .program_def_md5(p, id)
   hit <- .state_cache[[f]]
-  if (!is.null(hit) && identical(hit$md5, md5) && identical(hit$last, last)) return(hit$state)
-  state <- .program_state_read(f, last)
-  .state_cache[[f]] <- list(md5 = md5, last = last, state = state)
+  if (!is.null(hit) && identical(hit$md5, md5) && identical(hit$def, def)) return(hit$state)
+  have <- readLines(f, warn = FALSE, encoding = "UTF-8")
+  rec <- .program_def_of(have)
+  state <- if (!is.na(rec)) .program_state_def(have, rec, def) else
+    # (a program an earlier tflplanner wrote, its banner without the
+    # definition: compared with the program made again, as before)
+    .program_state_read(f, .program_hash_last(p, id))
+  .state_cache[[f]] <- list(md5 = md5, def = def, state = state)
   state
+}
+# (the state from the banner: edited when its body is not its checksum's;
+# current when written from this definition; else the definition moved on)
+.program_state_def <- function(have, rec, def) {
+  chk <- sub("^#  Checksum   : *", "", grep("^#  Checksum   :", have, value = TRUE))
+  if (!length(chk) || !identical(chk[1L], .body_hash(have))) return("edited")
+  if (!identical(rec, def)) return("generated")
+  if (any(grepl("tflplanner: the data part of", have, fixed = TRUE))) "todo" else "current"
 }
 .state_cache <- new.env()
 

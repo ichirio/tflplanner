@@ -151,11 +151,15 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
     id <- p$outputs$output_id[i]
     state <- .program_state(p, id, f)
     if (state %in% c("current", "todo")) {
+      # (one an earlier tflplanner wrote: its banner given the definition
+      # it is current for, its body as it is -- the next state needs no
+      # program made again)
+      .program_def_add(f, .program_def_md5(p, id))
       files[nrow(files) + 1L, ] <- list(f, "unchanged")
       next
     }
     if (state == "edited") .back_up_edited(f, root)
-    .write_program(.program_code_last(p, id), f)
+    .write_program(.program_code_last(p, id), f, def = .program_def_md5(p, id))
     files[nrow(files) + 1L, ] <- list(f, if (state == "edited") "rewritten" else "written")
   }
   ard_files <- .save_ard(p, root)

@@ -212,6 +212,51 @@ test_that("saving writes the programs from the definition, an edited one too", {
                         list.files(file.path(s$path, "programs", ".edited")))))
 })
 
+test_that("a program's state is read from its banner: no program made again; a save makes only the changed report's (#1204)", {
+  local_home()
+  s <- save_study(new_study("S1D", planner = sample_planner()))
+  f <- file.path(s$path, "programs", "tfl", "DM.R")
+  expect_match(readLines(f), "^#  Definition : [0-9a-f]{32}$", all = FALSE)
+  made <- character()
+  # (program_code() counted, the cache of programs made in this session
+  # emptied: what a new session or a new install starts from)
+  local_mocked_bindings(program_code = function(x, output_id, date = Sys.Date()) {
+    made <<- c(made, output_id)
+    .with_study_code(.program_code(x, output_id, date))
+  })
+  fresh <- function() {
+    rm(list = ls(.program_cache, all.names = TRUE), envir = .program_cache)
+    rm(list = ls(.state_cache, all.names = TRUE), envir = .state_cache)
+    .code_hash_rec$rec <- NULL
+  }
+  fresh()
+  expect_equal(study_status(s)$program_state, rep("current", 5))
+  expect_identical(made, character())
+  # one report's definition changed: only its program is made, the save
+  # writes only it
+  s$planner <- set_step_code(s$planner, "DM", "data", "data <- normalize_ard(my_ard)")
+  fresh()
+  expect_equal(study_status(s)$program_state, c("generated", rep("current", 4)))
+  expect_identical(made, character())
+  s <- save_study(s)
+  expect_identical(unique(made), "DM")
+  expect_equal(s$files$status[basename(s$files$file) == "DM.R"], "written")
+  # a hand edit is still an edit
+  writeLines(c(readLines(f), "# mine"), f)
+  fresh()
+  expect_equal(study_status(s)$program_state[1], "edited")
+  # a program an earlier tflplanner wrote (no definition line): compared as
+  # before, and the next save gives its banner the line, its body as it is
+  s <- save_study(s)
+  g <- file.path(s$path, "programs", "tfl", report_info(s$planner, s$planner$outputs$output_id[2])$program)
+  old <- readLines(g)
+  writeLines(old[!grepl("^#  Definition :", old)], g)
+  fresh()
+  expect_equal(study_status(s)$program_state[2], "current")
+  s <- save_study(s)
+  expect_identical(readLines(g), old)
+})
+
 test_that("a study runs end to end and reports what it produced", {
   skip_on_cran()
   local_home()
