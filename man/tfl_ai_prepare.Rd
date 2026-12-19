@@ -101,8 +101,8 @@ they are (the instruction files under \code{ai/} are made again, as always; \cod
 \item{templates}{\code{TRUE} (default): the agent writes a report with one of
 the study's templates where it fits (\verb{template: \{name, <argument>: <value>\}}, and the
 report's own content items for what it does not cover), else as a code
-SPEC; the requests (and \code{AGENTS.md}) list the templates registered now
--- tflspec's, a company's, the study's variants.  \code{FALSE}: the code
+SPEC; the requests (and \code{AGENTS.md}) list the templates of the study's
+series as they are now.  \code{FALSE}: the code
 SPEC only, the requests as they were before templates.  The setting is
 a line near the top of each request (\code{templates: TRUE}) and \code{ai/status.md}'s.}
 

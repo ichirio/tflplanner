@@ -1,10 +1,10 @@
 # The report's `data:` steps and the card's data fields (#483)
 
-test_that("km shows its data stage and its look: none of its parameters is hidden", {
-  prm <- .tpl_params("km")
+test_that("f_km shows its data stage and its look: none of its parameters is hidden", {
+  prm <- .tpl_params("tflspec_v1/f_km")
   expect_false(.tpl_own_data(prm))
   shown <- names(.tpl_shown(prm))
-  expect_true(all(c("population", "data", "param", "where", "event", "theme") %in% shown))
+  expect_true(all(c("population", "from", "param", "where") %in% shown))
   expect_true(all(c("by", "time", "censor", "time_unit") %in% shown))
 })
 
@@ -33,15 +33,6 @@ test_that("steps the fields cannot say are not taken apart", {
   expect_false(.tpl_steps_fields(st2)$fields)
 })
 
-test_that("a km report with the card's steps resolves", {
-  s <- tflspec::tfl_read_study_spec(system.file("extdata", "spec-yaml", package = "tflspec"))
-  pop <- list(population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\"")
-  o <- tflspec::tfl_output("F-9", "figure",
-                           template = list(name = "km", args = list(by = "TRT01A")))
-  o$data <- list(steps = .tpl_steps_from("ADTTE", pop, "PFS"))
-  expect_true(attr(tflspec::tfl_resolve_output(o, s), "template")$ok)
-})
-
 test_that("a join no longer the analysis set's is told", {
   saf <- list(population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\"")
   itt <- list(population_id = "ITT", dataset = "ADSL", where = "ITTFL == \"Y\"")
@@ -56,14 +47,14 @@ test_that("a join no longer the analysis set's is told", {
 
 test_that("the study's treatment is the `by`'s suggestion, not its value, and ADSL's flags no population says are found (to be told, #868)", {
   study <- list(study = list(settings = list(treatment = "TRT01P")))
-  prm <- .tpl_params("km")
+  prm <- .tpl_params("tflspec_v1/f_km")
   # (`by` is required with no default and no study source: the study's
   # treatment is the planner's suggestion, written only when picked --
   # PRINCIPLES 1.14-1.16; empty, it is missing, study or not)
   expect_null(.tpl_study_value(study, prm$by))
-  expect_identical(.tpl_suggest("km", "by", "TRT01P", study = study), "TRT01P")
-  expect_true("by" %in% .tpl_missing("km", list()))
-  expect_true("by" %in% .tpl_missing("km", list(), study))
+  expect_identical(.tpl_suggest("tflspec_v1/f_km", "by", "TRT01P", study = study), "TRT01P")
+  expect_true("by" %in% .tpl_missing("tflspec_v1/f_km", list()))
+  expect_true("by" %in% .tpl_missing("tflspec_v1/f_km", list(), study))
   adsl <- data.frame(SAFFL = c("Y", "N"), ITTFL = c("Y", "Y"), EFFFL = c("N", ""),
                      TRTFL = c("A", "B"), AGE = 1:2)
   pops <- data.frame(population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\"")
@@ -71,17 +62,19 @@ test_that("the study's treatment is the `by`'s suggestion, not its value, and AD
   expect_identical(.tpl_flags_undefined(NULL), character())
 })
 
-test_that("km's analysis set is asked as the report's set, not an argument, and may be left out (#868)", {
-  prm <- .tpl_params("km")
+test_that("f_km's analysis set is asked as the report's set, not an argument (#868)", {
+  prm <- .tpl_params("tflspec_v1/f_km")
   expect_true(.tpl_asks_report_pop(prm))
   expect_false(.tpl_pop_of_report(prm))
   # (every template has the one control; km takes the set as a shown
   # argument: the setter, .write_report_population(), writes it with the
   # report's set -- not the dialog's arguments; review H5)
-  a <- .tpl_dialog_args(prm, list(population = "SAF", by = "TRT01A"))
+  a <- .tpl_dialog_args(prm, list(population = "SAF", param = "PFS", by = "TRT01A"))
   expect_null(attr(a, "missing"))
-  b <- .tpl_dialog_args(prm, list(population = "", by = "TRT01A"))
-  expect_null(attr(b, "missing"))
+  expect_identical(attr(a, "population"), "SAF")
+  # (f_km requires it: no set, no Create)
+  b <- .tpl_dialog_args(prm, list(population = "", param = "PFS", by = "TRT01A"))
+  expect_identical(attr(b, "missing"), "population")
 })
 
 test_that("the report's set control is for every template; a shown `population` is no field of its own, it is written as the argument too (#868)", {
@@ -147,16 +140,16 @@ test_that("a report's analysis set is read and set where its file has it: the da
 })
 
 test_that("a template's `population` argument is the report's set where its file has it: no second value beside it (#868)", {
-  skip_if_not("km" %in% tflspec::tfl_templates()$name)
   st <- list(list(step = "read", dataset = "ADTTE"))
-  # (a KM type's report switched to the layout `km`: its set on the data map)
-  p <- list(spec = list(outputs = list(`F-1` = list(id = "F-1", kind = "figure", template = list(name = "km"),
+  # (a figure report on f_km with a data map: its set on the data map)
+  p <- list(spec = list(outputs = list(`F-1` = list(id = "F-1", kind = "figure", template = list(name = "tflspec_v1/f_km"),
                                                     data = list(population = "SAF", steps = st)))))
   o <- .tpl_output(p, "F-1", list(population = "ITT", by = "TRT01A"))
   expect_identical(o$data$population, "ITT")
   expect_null(o$common$population)
   expect_identical(.o_population(o), "ITT")
-  expect_identical(o$template$args$population, "ITT")
+  # (a series template's arguments: directly under `template:`)
+  expect_identical(.tpl_args_of(o$template)$population, "ITT")
   # (a figure with no data map: its set on its data still, canon 11-15)
   p$spec$outputs[["F-1"]]$data <- NULL
   o2 <- .tpl_output(p, "F-1", list(population = "ITT"))

@@ -76,12 +76,12 @@ test_that("a Rework that does not touch `data` gives the stop, in the program an
 # ---- #603: a template listing is written and previewed from its content ----
 
 tpl_listing <- function(h, where = NULL, id = "L-TPL") {
-  args <- list(data = "ADAE",
+  args <- list(from = "ADAE",
                columns = list(list(vars = "USUBJID", label = "Subject"),
                               list(vars = "AEDECOD", label = "Term", width = 30L)))
   if (!is.null(where)) args$where <- where
   o <- tflspec::tfl_output(id, "listing", label = "AE listing",
-                           template = list(name = "listing", args = args))
+                           template = list(name = "tflspec_v1/l_records", args = args))
   s <- h$s
   s$planner <- .spec_add_output(s$planner, o, label = "AE listing")
   suppressWarnings(suppressMessages(save_study(s, home = h$home)))
@@ -92,7 +92,7 @@ test_that("a template listing's saved program plans with plan_listing and plan_p
   s <- tpl_listing(h)
   prog <- readLines(file.path(s$path, "programs", "tfl", "L-TPL.R"), warn = FALSE)
   expect_true(any(grepl("plan_listing(", prog, fixed = TRUE)))
-  expect_true(any(grepl("plan_paginate_rows(max_rows = 22)", prog, fixed = TRUE)))
+  expect_true(any(grepl("plan_paginate_rows[(]max_rows = [0-9]+[)]", prog)))
   expect_true(any(grepl("table_plan(data)", prog, fixed = TRUE)))
   expect_false(any(grepl("listing_spec|as_rtftables", prog)))
   # the paging comes after the listing
@@ -103,14 +103,16 @@ test_that("a template listing's saved program plans with plan_listing and plan_p
 
 test_that("a template listing's RTF has the pages the preview shows, for several row counts", {
   h <- sample_in_home()
-  # (a listing template has no rows-a-page argument: it pages at 22, so the
-  # pages move with the records kept)
+  # (the listing template pages at the series' rows a page, so the pages
+  # move with the records kept)
   for (w in list(NULL, "AESEV == 'SEVERE'", "AESEV == 'MODERATE'", "AESEV == 'MILD' & AESER == 'Y'")) {
     s <- tpl_listing(h, where = w)
     pages <- preview_listing(s, "L-TPL")
     n <- vapply(pages, function(p) nrow(p$data), 1L)
     label <- paste("where:", w %||% "(none)")
-    expect_true(all(n <= 22L), info = label)
+    prog <- paste(readLines(file.path(s$path, "programs", "tfl", "L-TPL.R"), warn = FALSE), collapse = "\n")
+    mr <- as.integer(sub("^.*plan_paginate_rows[(]max_rows = ([0-9]+)[)].*$", "\\1", prog))
+    expect_true(all(n <= mr), info = label)
     expect_gt(length(pages), 0L)
     run <- run_program(s, "L-TPL")
     expect_identical(run$status, 0L, info = run$out)
@@ -164,8 +166,8 @@ test_that("a code listing's program names its columns, whether or not the save f
 test_that("a second save keeps the widths of the listings: the yml's are the program's, a typed one stays", {
   h <- sample_in_home()
   s <- suppressMessages(open_study("SAMPLE-01", home = h$home))
-  tpl <- tflspec::tfl_output("L-W2", "listing", template = list(name = "listing", args = list(
-    data = "ADAE", columns = list(list(vars = "USUBJID"), list(vars = "TRT01A"),
+  tpl <- tflspec::tfl_output("L-W2", "listing", template = list(name = "tflspec_v1/l_records", args = list(
+    from = "ADAE", columns = list(list(vars = "USUBJID"), list(vars = "TRT01A"),
                                   list(vars = "AEDECOD", width = 31), list(vars = "AESEV")))))
   col <- function(v, ...) list(fn = "listing_col", args = c(list(vars = v), list(...)))
   code <- tflspec::tfl_output("L-W1", "listing", data = list(source = "dataset", data = "adae_sub"),
@@ -209,17 +211,17 @@ tpl_fig_study <- function(h, id = "F-9-1") {
   pops <- p$ard$populations
   saf <- as.list(pops[match("SAF", pops$population_id),
                       intersect(c("population_id", "dataset", "where"), names(pops)), drop = FALSE])
-  name <- "forest_hr"
-  steps <- if (.tpl_own_data(tflspec::tfl_template_params(name))) .tpl_steps_from("ADTTE", saf, "PFS")
+  name <- "tflspec_v1/f_forest_hr"
+  steps <- if (.tpl_own_data(.tpl_params(name))) .tpl_steps_from("ADTTE", saf, "PFS")
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, "figure", label = name,
                            template = list(name = name, args = list(param = "PFS", population = "SAF",
-                                                                    group = "TRT01A")),
+                                                                    by = "TRT01A")),
                            data = if (length(steps)) list(steps = steps)), "SAF")
   s$planner <- .spec_add_output(p, o, label = name, population = "SAF")
   suppressWarnings(suppressMessages(save_study(s, home = h$home)))
 }
 
-test_that("a forest_hr template figure's program makes and reads its ARD, and its RTF has the figure", {
+test_that("an f_forest_hr template figure's program makes and reads its ARD, and its RTF has the figure", {
   h <- sample_in_home()
   s <- tpl_fig_study(h)
   expect_true(file.exists(file.path(s$path, "programs", "ard", "F-9-1.R")))

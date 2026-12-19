@@ -705,7 +705,7 @@ remove_fig_preset <- function(name, home = tflplanner_home()) {
 # `x` is the dataset, `adsl` ADSL (where the group may be);
 # `given` the names the user chose (param, group); `group` the value of
 # the template's group argument as the template was applied (its
-# tfl_param() named group, or by: .fig_tpl_args()), NULL when it has none.
+# parameter named group, or by: .fig_tpl_args()), NULL when it has none.
 # Returns the arguments to give the template instead, named (empty when
 # none); its attribute "was" holds the template's own value of each.
 .template_fit <- function(d, x, adsl = NULL, given = character(), group = NULL) {

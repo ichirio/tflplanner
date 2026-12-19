@@ -160,9 +160,10 @@ for (fn in .walk_fns) local({
 
 # ---- the template cards -------------------------------------------------------------
 
-# the templates and the parameters their cards draw
+# the templates and the parameters their cards draw: the series' (there are
+# no others, tflspec#1340)
 .walk_tpls <- local({
-  tt <- tflspec::tfl_templates()
+  tt <- do.call(rbind, lapply(report_types(), .tpl_list))
   stats::setNames(tt$kind, tt$name)
 })
 
@@ -191,6 +192,9 @@ for (fn in .walk_fns) local({
           prm <- .tpl_params(n)
           for (x in .tpl_shown(prm)) {
             type <- .tpl_type(x)
+            # (a series template's table parameter -- a map or rows of its
+            # own type -- is walked by test-template-card-all-params.R)
+            if (identical(type, "table")) next
             sm <- tryCatch(field_samples(x, n, x$name, kind = paste0("tpl:", type)),
                            error = function(e) list(e))
             for (v in sm) {

@@ -128,7 +128,7 @@
   visit_order = "Visit order",
   responders = "Responder categories",
   # (the figure designer's template form, tfl_fig_template()'s arguments
-  # no tfl_param() defines, #861)
+  # no template parameter defines, #861)
   x = "Variable on the x axis",
   y = "Variable on the y axis",
   duration = "Duration in days",

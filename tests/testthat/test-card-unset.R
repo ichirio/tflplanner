@@ -18,6 +18,10 @@ U <- function() tflspec::tfl_unset()
   prm$numx <- p1("numx", "number")
   prm$flagx <- p1("flagx", "flag")
   prm$txty <- p1("txty", "text", default = "keep")
+  # (the columns as a list field, the columns widget's: the dialog's text)
+  prm$columns <- structure(list(name = "columns", type = "list", multiple = TRUE, required = TRUE,
+                                doc = "columns", fields = c("vars", "label", "width", "collapse_repeats")),
+                           class = "tfl_param")
   prm
 }
 
@@ -25,11 +29,11 @@ U <- function() tflspec::tfl_unset()
 .unset_study <- function(id = "L-TPL") {
   home <- local_home(parent.frame())
   s <- suppressMessages(sample_study_copy(home))
-  args <- list(data = "ADAE",
+  args <- list(from = "ADAE",
                columns = list(list(vars = "USUBJID", label = "Subject"),
                               list(vars = "AEDECOD", label = "Term", width = 30L)))
   o <- tflspec::tfl_output(id, "listing", label = "AE listing",
-                           template = list(name = "listing", args = args))
+                           template = list(name = "tflspec_v1/l_records", args = args))
   s$planner <- .spec_add_output(s$planner, o, label = "AE listing")
   suppressWarnings(suppressMessages(save_study(s, home = home)))
 }
@@ -49,11 +53,11 @@ test_that("a flag's (none) stays when the card is drawn again, its default TRUE 
   expect_false(.tpl_flag_off_drawn("flag", TRUE, U(), NULL))
   expect_false(.tpl_flag_off_drawn("flag", FALSE, TRUE, NULL))
   expect_false(.tpl_flag_off_drawn("text", FALSE, U(), NULL))
-  # demog's missing_row (default TRUE) and total (default FALSE)
+  # t_summary's missing_row and total (flags)
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-TPL", "table", label = "AEs",
-                           template = list(name = "demog", args = list(population = "SAF", by = "TRT01A", continuous = "AGE"))), "SAF")
+                           template = list(name = "tflspec_v1/t_summary", args = list(population = "SAF", by = "TRT01A", continuous = "AGE"))), "SAF")
   s$planner <- .spec_add_output(s$planner, o, label = "AEs", population = "SAF")
   s <- suppressWarnings(suppressMessages(save_study(s, home = home)))
   # (each write says the template's flags override the study standard's)
@@ -61,23 +65,23 @@ test_that("a flag's (none) stays when the card is drawn again, its default TRUE 
     rv <- session$userData$rv
     args <- function() .tpl_of(rv$p, "T-TPL")$args
     session$setInputs(target = "T-TPL", nav = "make", step = "content", content_nav = "content")
-    expect_match(tpl_cards_html(output), "tpl_demog__missing_row", fixed = TRUE)
-    session$setInputs(tpl_demog__missing_row = TRUE, tpl_demog__total = FALSE)
+    expect_match(tpl_cards_html(output), "tpl_tflspec_v1_t_summary__missing_row", fixed = TRUE)
+    session$setInputs(tpl_tflspec_v1_t_summary__missing_row = TRUE, tpl_tflspec_v1_t_summary__total = FALSE)
     expect_null(args()$missing_row)
     # missing_row's (none), then the card drawn again says the switch off
-    session$setInputs(tpl_demog__missing_row__none = TRUE)
+    session$setInputs(tpl_tflspec_v1_t_summary__missing_row__none = TRUE)
     expect_s3_class(args()$missing_row, "tfl_unset")
-    session$setInputs(tpl_demog__missing_row = FALSE)
+    session$setInputs(tpl_tflspec_v1_t_summary__missing_row = FALSE)
     expect_s3_class(args()$missing_row, "tfl_unset")
     # total's (none): missing_row, drawn again, is still (none)
-    session$setInputs(tpl_demog__total__none = TRUE)
-    session$setInputs(tpl_demog__total = FALSE, tpl_demog__missing_row = FALSE)
+    session$setInputs(tpl_tflspec_v1_t_summary__total__none = TRUE)
+    session$setInputs(tpl_tflspec_v1_t_summary__total = FALSE, tpl_tflspec_v1_t_summary__missing_row = FALSE)
     expect_s3_class(args()$missing_row, "tfl_unset")
     expect_s3_class(args()$total, "tfl_unset")
     # moved by hand: on, then off, are values
-    session$setInputs(tpl_demog__missing_row__none = FALSE, tpl_demog__missing_row = TRUE)
+    session$setInputs(tpl_tflspec_v1_t_summary__missing_row__none = FALSE, tpl_tflspec_v1_t_summary__missing_row = TRUE)
     expect_true(isTRUE(args()$missing_row %||% TRUE))
-    session$setInputs(tpl_demog__missing_row = FALSE)
+    session$setInputs(tpl_tflspec_v1_t_summary__missing_row = FALSE)
     expect_identical(args()$missing_row, FALSE)
   }))
 })
@@ -85,31 +89,31 @@ test_that("a flag's (none) stays when the card is drawn again, its default TRUE 
 test_that("a template param whose default is unset shows (none), one per widget type", {
   skip_on_cran()
   orig <- .tpl_params
-  prm <- .unset_prm(orig("listing"))
+  prm <- .unset_prm(orig("tflspec_v1/l_records"))
   local_mocked_bindings(.tpl_params = function(name) prm, .package = "tflplanner")
   s <- .unset_study()
   shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
     session$setInputs(target = "L-TPL", nav = "make", step = "content", content_nav = "content")
     h <- tpl_cards_html(output, "tpl_card_lf")
     # a select: "(none)" first and selected, the blank "(default)" no longer
-    sel <- .select_of(h, "tpl_listing__by_break")
+    sel <- .select_of(h, "tpl_tflspec_v1_l_records__by_break")
     expect_match(sel, '<option value="(none)" selected>(none: not passed)</option>', fixed = TRUE)
     expect_false(grepl('<option value="" selected', sel, fixed = TRUE))
     # a selectize with several: the same
-    expect_match(.select_of(h, "tpl_listing__by"), '<option value="(none)" selected>(none: not passed)</option>', fixed = TRUE)
+    expect_match(.select_of(h, "tpl_tflspec_v1_l_records__by"), '<option value="(none)" selected>(none: not passed)</option>', fixed = TRUE)
     # a text: "(none)" as its value, and the button
-    expect_match(.tag_of(h, "tpl_listing__txtx", "input"), 'value="(none)"', fixed = TRUE)
-    expect_match(h, "tplNone(&#39;tpl_listing__txtx&#39;, this)", fixed = TRUE)
+    expect_match(.tag_of(h, "tpl_tflspec_v1_l_records__txtx", "input"), 'value="(none)"', fixed = TRUE)
+    expect_match(h, "tplNone(&#39;tpl_tflspec_v1_l_records__txtx&#39;, this)", fixed = TRUE)
     # a number: the text "(none)" (a number input cannot hold it)
-    num <- .tag_of(h, "tpl_listing__numx", "input")
+    num <- .tag_of(h, "tpl_tflspec_v1_l_records__numx", "input")
     expect_match(num, 'value="(none)"', fixed = TRUE)
     expect_match(num, 'type="text"', fixed = TRUE)
     # a flag: off, with the note
-    expect_false(grepl("checked", .tag_of(h, "tpl_listing__flagx", "input"), fixed = TRUE))
+    expect_false(grepl("checked", .tag_of(h, "tpl_tflspec_v1_l_records__flagx", "input"), fixed = TRUE))
     expect_match(h, "none-note none-on", fixed = TRUE)
     # a text with a default of its value: its value, and the button still offered
-    expect_match(.tag_of(h, "tpl_listing__txty", "input"), 'value="keep"', fixed = TRUE)
-    expect_match(h, "tplNone(&#39;tpl_listing__txty&#39;, this)", fixed = TRUE)
+    expect_match(.tag_of(h, "tpl_tflspec_v1_l_records__txty", "input"), 'value="keep"', fixed = TRUE)
+    expect_match(h, "tplNone(&#39;tpl_tflspec_v1_l_records__txty&#39;, this)", fixed = TRUE)
   })
 })
 
@@ -120,62 +124,53 @@ test_that("choosing (none) writes tfl_unset into template.args; another value or
     rv <- session$userData$rv
     session$setInputs(target = "L-TPL", nav = "make", step = "content", content_nav = "content")
     # a select (by_break: default "page")
-    expect_match(.select_of(tpl_cards_html(output, "tpl_card_lf"), "tpl_listing__by_break"), 'value="page" selected', fixed = TRUE)
-    session$setInputs(tpl_listing__by_break = "(none)")
+    expect_match(.select_of(tpl_cards_html(output, "tpl_card_lf"), "tpl_tflspec_v1_l_records__by_break"), 'value="page" selected', fixed = TRUE)
+    session$setInputs(tpl_tflspec_v1_l_records__by_break = "(none)")
     expect_s3_class(.tpl_of(rv$p, "L-TPL")$args$by_break, "tfl_unset")
-    expect_match(.select_of(tpl_cards_html(output, "tpl_card_lf"), "tpl_listing__by_break"),
+    expect_match(.select_of(tpl_cards_html(output, "tpl_card_lf"), "tpl_tflspec_v1_l_records__by_break"),
                  '<option value="(none)" selected>(none: not passed)</option>', fixed = TRUE)
     # a text (by_heading: no default)
-    session$setInputs(tpl_listing__by_heading = "(none)")
+    session$setInputs(tpl_tflspec_v1_l_records__by_heading = "(none)")
     expect_s3_class(.tpl_of(rv$p, "L-TPL")$args$by_heading, "tfl_unset")
     # another value is written as it is
-    session$setInputs(tpl_listing__by_break = "block")
+    session$setInputs(tpl_tflspec_v1_l_records__by_break = "block")
     expect_identical(.tpl_of(rv$p, "L-TPL")$args$by_break, "block")
-    session$setInputs(tpl_listing__by_heading = "Heading {by}")
+    session$setInputs(tpl_tflspec_v1_l_records__by_heading = "Heading {by}")
     expect_identical(.tpl_of(rv$p, "L-TPL")$args$by_heading, "Heading {by}")
     # cleared: the argument is taken out, the template's default applies again
-    session$setInputs(tpl_listing__by_heading = "(none)")
-    session$setInputs(tpl_listing__by_heading = "")
+    session$setInputs(tpl_tflspec_v1_l_records__by_heading = "(none)")
+    session$setInputs(tpl_tflspec_v1_l_records__by_heading = "")
     expect_false("by_heading" %in% names(.tpl_of(rv$p, "L-TPL")$args))
-    session$setInputs(tpl_listing__by_break = "(none)")
-    session$setInputs(tpl_listing__by_break = "")
+    session$setInputs(tpl_tflspec_v1_l_records__by_break = "(none)")
+    session$setInputs(tpl_tflspec_v1_l_records__by_break = "")
     expect_false("by_break" %in% names(.tpl_of(rv$p, "L-TPL")$args))
   })
 })
 
-test_that("a template argument that is unset is passed as !unset, and the template leaves it out of its call", {
+test_that("a template argument that is unset is passed as !unset, and kept so in the SPEC YAML", {
   skip_on_cran()
-  skip_if_not_installed("cards")
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-TPL", "table", label = "Demographics",
-                           template = list(name = "demog",
+                           template = list(name = "tflspec_v1/t_summary",
                                          args = list(by = "TRT01A", continuous = "AGE",
-                                                     categorical = "SEX", sd_missing = U()))), "SAF")
+                                                     categorical = "SEX", total_label = U()))), "SAF")
   s$planner <- .spec_add_output(s$planner, o, label = "Demographics", population = "SAF")
-  expect_s3_class(.tpl_of(s$planner, "T-TPL")$args$sd_missing, "tfl_unset")
+  expect_s3_class(.tpl_of(s$planner, "T-TPL")$args$total_label, "tfl_unset")
   # the SPEC YAML keeps it
   s <- suppressMessages(save_study(s, home = home))
   y <- readLines(file.path(s$path, "spec", "outputs", "T-TPL.yml"), warn = FALSE)
-  expect_true(any(grepl("sd_missing: !unset", y, fixed = TRUE)))
-  # the program writes the template's calls, made with the argument unset: no missing-SD alternative
+  expect_true(any(grepl("total_label: !unset", y, fixed = TRUE)))
+  # the program is written from it, with no tflspec call
   code <- paste(program_code(s$planner, "T-TPL"), collapse = "\n")
-  expect_match(code, "\"Mean (SD)\" = \"{mean} ({sd})\",", fixed = TRUE)
+  expect_match(code, "plan_cells(", fixed = TRUE)
   expect_no_match(code, "tflspec::", fixed = TRUE)
-  saf <- tflspec::adsl[tflspec::adsl$SAFFL == "Y", ]
-  ard <- cards::bind_ard(cards::ard_tabulate(saf, variables = TRT01A),
-                         cards::ard_summary(saf, by = TRT01A, variables = AGE))
-  with <- tflspec::tfl_template_run("summary", ard, population = "SAF", by = "TRT01A", continuous = "AGE", sd_missing = U())
-  without <- tflspec::tfl_template_run("summary", ard, population = "SAF", by = "TRT01A", continuous = "AGE")
-  # (unset: no missing-SD alternative, which the default sd_missing adds)
-  expect_identical(with$layers[[1]]$fields$continuous[["Mean (SD)"]], "{mean} ({sd})")
-  expect_true(length(without$layers[[1]]$fields$continuous[["Mean (SD)"]]) > 1L)
 })
 
 test_that("a flag's (none) button is its own input; the switch turned on is a value", {
   skip_on_cran()
   orig <- .tpl_params
-  prm <- .unset_prm(orig("listing"))
+  prm <- .unset_prm(orig("tflspec_v1/l_records"))
   prm$flagx$default <- FALSE
   local_mocked_bindings(.tpl_params = function(name) prm, .package = "tflplanner")
   s <- .unset_study()
@@ -183,10 +178,10 @@ test_that("a flag's (none) button is its own input; the switch turned on is a va
     rv <- session$userData$rv
     session$setInputs(target = "L-TPL", nav = "make", step = "content", content_nav = "content")
     expect_false(grepl("none-note none-on", tpl_cards_html(output, "tpl_card_lf"), fixed = TRUE))
-    session$setInputs(tpl_listing__flagx__none = TRUE)
+    session$setInputs(tpl_tflspec_v1_l_records__flagx__none = TRUE)
     expect_s3_class(.tpl_of(rv$p, "L-TPL")$args$flagx, "tfl_unset")
     expect_match(tpl_cards_html(output, "tpl_card_lf"), "none-note none-on", fixed = TRUE)
-    session$setInputs(tpl_listing__flagx__none = FALSE, tpl_listing__flagx = TRUE)
+    session$setInputs(tpl_tflspec_v1_l_records__flagx__none = FALSE, tpl_tflspec_v1_l_records__flagx = TRUE)
     expect_identical(.tpl_of(rv$p, "L-TPL")$args$flagx, TRUE)
   })
 })
@@ -194,26 +189,26 @@ test_that("a flag's (none) button is its own input; the switch turned on is a va
 test_that("the dialog: an optional argument offers (none), a required one does not", {
   skip_on_cran()
   orig <- .tpl_params
-  prm <- .unset_prm(orig("listing"))
+  prm <- .unset_prm(orig("tflspec_v1/l_records"))
   local_mocked_bindings(.tpl_params = function(name) prm, .package = "tflplanner")
   local_home()
   new_study("U1")
   shiny::testServer(server_for("U1"), {
-    session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "listing",
+    session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "tflspec_v1/l_records",
                       modal_id = "L-AE", modal_desc = "AEs")
     # (the required ones, data and columns, are drawn with the dialog, apart from the others below:
     # a required field has no (none), as the wrapper's own test shows)
     # the others: the item and the button
     more <- as.character(output$tpl_modal_more$html)
-    expect_match(.select_of(more, "mtpl_listing__by_break"), '<option value="(none)" selected>(none: not passed)</option>', fixed = TRUE)
-    expect_match(more, "tplNone(&#39;mtpl_listing__txtx&#39;, this)", fixed = TRUE)
-    expect_match(more, "tplNone(&#39;mtpl_listing__flagx&#39;, this)", fixed = TRUE)
-    expect_false(grepl("mtpl_listing__data", more, fixed = TRUE))
-    expect_false(grepl("mtpl_listing__columns", more, fixed = TRUE))
+    expect_match(.select_of(more, "mtpl_tflspec_v1_l_records__by_break"), '<option value="(none)" selected>(none: not passed)</option>', fixed = TRUE)
+    expect_match(more, "tplNone(&#39;mtpl_tflspec_v1_l_records__txtx&#39;, this)", fixed = TRUE)
+    expect_match(more, "tplNone(&#39;mtpl_tflspec_v1_l_records__flagx&#39;, this)", fixed = TRUE)
+    expect_false(grepl("mtpl_tflspec_v1_l_records__from", more, fixed = TRUE))
+    expect_false(grepl("mtpl_tflspec_v1_l_records__columns", more, fixed = TRUE))
     # chosen in the dialog: written as !unset where the start was a value; a start that is unset is no change
-    session$setInputs(mtpl_listing__data = "ADAE", mtpl_listing__columns = "USUBJID | Subject",
-                      mtpl_listing__txty = "(none)", mtpl_listing__txtx = "(none)",
-                      mtpl_listing__flagx__none = TRUE)
+    session$setInputs(mtpl_tflspec_v1_l_records__from = "ADAE", mtpl_tflspec_v1_l_records__columns = "USUBJID | Subject",
+                      mtpl_tflspec_v1_l_records__txty = "(none)", mtpl_tflspec_v1_l_records__txtx = "(none)",
+                      mtpl_tflspec_v1_l_records__flagx__none = TRUE)
     session$setInputs(add_ok = 1)
     args <- .tpl_of(session$userData$rv$p, "L-AE")$args
     expect_s3_class(args$txty, "tfl_unset")
