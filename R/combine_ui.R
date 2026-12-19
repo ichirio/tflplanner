@@ -14,7 +14,8 @@
   item <- function(i) {
     r <- rows[i, ]
     off <- r$state != "ok"
-    sec <- unname(sections[r$output_id]) %|NA|% ""
+    sec <- unname(sections[r$output_id])
+    if (length(sec) != 1L || is.na(sec)) sec <- ""
     in_sets <- names(sets)[vapply(sets, function(s) r$output_id %in% s, NA)]
     label <- paste(c(r$number, r$title), collapse = "  ")
     shiny::tags$div(
@@ -74,18 +75,18 @@
                               btn("↓", "down", t("Down")), btn("⤓", "bottom", t("To the bottom")))))))
 }
 
-`%|NA|%` <- function(x, y) if (length(x) != 1L || is.na(x)) y else x
-
 .combine_css <- "
 .rp-cmb { display: flex; gap: .75rem; }
 .rp-cmb-pane { flex: 1 1 0; min-width: 0; }
-.rp-cmb-list { height: 34vh; overflow-y: auto; border: 1px solid var(--bs-border-color);
+.rp-cmb-list { height: 27vh; min-height: 9rem; overflow-y: auto; border: 1px solid var(--bs-border-color);
   border-radius: .25rem; }
 .rp-cmb-item { padding: .15rem .4rem; cursor: pointer; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; user-select: none; font-size: .875rem; }
 .rp-cmb-item:hover { background: var(--bs-tertiary-bg); }
 .rp-cmb-item.active { background: var(--bs-primary-bg-subtle); }
 .rp-cmb-item.disabled { cursor: default; color: var(--bs-secondary-color); }
+.rp-cmb-opts .form-group { margin-bottom: 0; }
+.rp-cmb-opts .shiny-input-container:not([style*=width]) { width: auto; }
 "
 
 .combine_js <- "

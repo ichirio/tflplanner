@@ -151,8 +151,9 @@ test_that("the Runs tab's dialog: the list kept is shown at once; Combine sends 
     expect_match(h, "AE", fixed = TRUE)
     # the order the page sends
     session$setInputs(batch_combine_ids = list(ids = list("VS", "DM")))
-    key <- paste(s$path, b)
-    expect_true(exists(key, envir = .combine_jobs))
+    # (the server's study path: the job's key)
+    key <- grep(paste0(" ", b, "$"), ls(.combine_jobs), value = TRUE)
+    expect_length(key, 1L)
     .combine_jobs[[key]]$px$wait(180000)
     res <- .combine_bg_result(key)
     expect_null(res$error)
