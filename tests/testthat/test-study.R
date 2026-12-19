@@ -232,15 +232,18 @@ test_that("a program's state is read from its banner: no program made again; a s
   fresh()
   expect_equal(study_status(s)$program_state, rep("current", 5))
   expect_identical(made, character())
-  # one report's definition changed: only its program is made, the save
-  # writes only it
+  # one report's definition changed: it is the one written; once saved,
+  # every state is read from the banners again
   s$planner <- set_step_code(s$planner, "DM", "data", "data <- normalize_ard(my_ard)")
   fresh()
   expect_equal(study_status(s)$program_state, c("generated", rep("current", 4)))
-  expect_identical(made, character())
   s <- save_study(s)
-  expect_identical(unique(made), "DM")
   expect_equal(s$files$status[basename(s$files$file) == "DM.R"], "written")
+  expect_true(all(s$files$status[grepl("programs/tfl/", s$files$file) & basename(s$files$file) != "DM.R"] == "unchanged"))
+  fresh()
+  made <- character()
+  expect_equal(study_status(s)$program_state, rep("current", 5))
+  expect_identical(made, character())
   # a hand edit is still an edit
   writeLines(c(readLines(f), "# mine"), f)
   fresh()

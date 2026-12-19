@@ -65,11 +65,22 @@ hashes_new_copy <- function(old = NULL) {
   suppressMessages(sample_study_copy())
 }
 
+# (the study's programs as an earlier tflplanner wrote them: no definition
+# in their banners, so their states need the record -- what these tests
+# are about; a banner with it needs none, test-study.R)
+hashes_old_banners <- function(path) {
+  for (f in list.files(file.path(path, "programs", "tfl"), "[.]R$", full.names = TRUE)) {
+    x <- readLines(f, warn = FALSE, encoding = "UTF-8")
+    writeLines(enc2utf8(x[!grepl("^#  Definition :", x)]), f, useBytes = TRUE)
+  }
+}
+
 test_that("a new session's first save makes no program and writes the same files as without the record", {
   skip_on_cran()
   local_home()
   count <- hashes_counting()
   s <- hashes_new_copy()
+  hashes_old_banners(s$path)
   .use_study(s$path)
   skip_if(is.null(.code_hash_env()), "tflplanner, tflspec or rtfreporter has no build time (load_all())")
   # without a record (its file removed): every program made to compare it
@@ -85,6 +96,7 @@ test_that("a new session's first save makes no program and writes the same files
   expect_length(list.files(file.path(tflplanner_home(), "cache", "programs")), 1L)
   # the same study again, the same edit, in a new session with the record
   s <- hashes_new_copy(s)
+  hashes_old_banners(s$path)
   hashes_fresh()
   n0 <- count()
   with <- hashes_title_save(s$meta$study_id)
@@ -251,6 +263,7 @@ test_that("a session that only shows the reports' state leaves the record: the n
   local_home()
   count <- hashes_counting()
   s <- hashes_new_copy()
+  hashes_old_banners(s$path)
   .use_study(s$path)
   skip_if(is.null(.code_hash_env()), "tflplanner, tflspec or rtfreporter has no build time (load_all())")
   hashes_fresh()
@@ -297,6 +310,7 @@ test_that("a cold record: the programs' states are worked out in an R process of
   skip_on_cran()
   local_home()
   s <- hashes_new_copy()
+  hashes_old_banners(s$path)
   .use_study(s$path)
   skip_if(is.null(.code_hash_env()), "tflplanner, tflspec or rtfreporter has no build time (load_all())")
   hashes_fresh()

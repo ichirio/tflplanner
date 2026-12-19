@@ -154,7 +154,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
       # (one an earlier tflplanner wrote: its banner given the definition
       # it is current for, its body as it is -- the next state needs no
       # program made again)
-      .program_def_add(f, .program_def_md5(p, id))
+      .program_def_set(f, .program_def_md5(p, id))
       files[nrow(files) + 1L, ] <- list(f, "unchanged")
       next
     }

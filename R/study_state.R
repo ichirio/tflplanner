@@ -46,15 +46,25 @@
   b <- serialize(list(.program_key(p, id), .code_context$opts), NULL, xdr = FALSE, version = 3)
   .md5_raw(b[-seq_len(.ser_head())])
 }
-# (a current program's banner without the definition line: the line put
-# under its checksum; a banner that has it is left as it is)
-.program_def_add <- function(f, def) {
+# (a current program's banner given the definition it is current for: the
+# line put under its checksum, or set; its body as it is.  The file is
+# written only when the line changes)
+.program_def_set <- function(f, def) {
   have <- readLines(f, warn = FALSE, encoding = "UTF-8")
-  if (!is.na(.program_def_of(have))) return(invisible(FALSE))
+  if (identical(.program_def_of(have), def)) return(invisible(FALSE))
+  have <- have[!grepl("^#  Definition :", have)]
   at <- grep("^#  Checksum   :", have)[1L]
   if (is.na(at)) return(invisible(FALSE))
   writeLines(enc2utf8(append(have, paste("#  Definition :", def), at)), f, useBytes = TRUE)
   invisible(TRUE)
+}
+# (whether a report's program file says, in its banner, it was written from
+# the definition the planner has now)
+.program_banner_current <- function(p, id, root) {
+  if (!is.character(root) || length(root) != 1L || is.na(root)) return(FALSE)
+  f <- file.path(root, study_layout()[["programs_tfl"]], report_info(p, id)$program)
+  if (!file.exists(f)) return(FALSE)
+  identical(.program_def_of(readLines(f, warn = FALSE, encoding = "UTF-8")), .program_def_md5(p, id))
 }
 .ser_head <- function() length(serialize(NULL, NULL, xdr = FALSE, version = 3)) - 4L
 .program_def_of <- function(lines) {
@@ -202,9 +212,12 @@
   if (!is.null(hit) && identical(hit$md5, md5) && identical(hit$def, def)) return(hit$state)
   have <- readLines(f, warn = FALSE, encoding = "UTF-8")
   rec <- .program_def_of(have)
-  state <- if (!is.na(rec)) .program_state_def(have, rec, def) else
-    # (a program an earlier tflplanner wrote, its banner without the
-    # definition: compared with the program made again, as before)
+  # (written from this very definition: current or todo -- or edited --
+  # read from the banner.  Else -- a definition that moved on, or a banner
+  # an earlier tflplanner wrote -- compared with the program made again,
+  # as before: the definition's md5 takes in more than the program reads,
+  # so a new one does not by itself mean a new program)
+  state <- if (identical(rec, def)) .program_state_def(have, rec, def) else
     .program_state_read(f, .program_hash_last(p, id))
   .state_cache[[f]] <- list(md5 = md5, def = def, state = state)
   state
