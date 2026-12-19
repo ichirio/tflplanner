@@ -13,7 +13,10 @@
 # The columns' order comes from the study's code lists (study$adam's
 # levels), not from an argument; a study with no code list for `across`
 # gets them in the order they first come in the data.  A value of the code
-# list with no record has no column yet (rtfreporter#1204).
+# list with no record has no column; to show it as an empty column, in its
+# place in the listing and the summary, add a card naming the values in
+# order, e.g. `- plan_levels: {PARAMCD: [TMAX, CMAX, LAMZ, AUCLST]}`
+# (rtfreporter#1204).
 # The listing is a table of values, one variable's value a column: it is
 # not a plan_listing (rtfreporter's plan_append does not take one).  A
 # listing of free columns with a summary is two reports, l_records
