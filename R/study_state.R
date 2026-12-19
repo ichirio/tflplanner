@@ -198,7 +198,17 @@
 .program_key_series <- function(p) {
   dir <- .code_context$root %||% p$spec$study$dir
   if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !nzchar(dir)) return(NULL)
-  .series_copy_md5(dir)
+  # (the md5s again only when a file's size or time changed: a report each
+  # read them all, 1.6 s of a save of 100 reports)
+  d <- .series_copy_root(dir)
+  f <- if (dir.exists(d)) sort(list.files(d, recursive = TRUE)) else character()
+  fi <- file.info(file.path(d, f), extra_cols = FALSE)[c("size", "mtime")]
+  stamp <- list(dir, f, fi$size, as.numeric(fi$mtime))
+  hit <- .program_cache$series
+  if (!is.null(hit) && identical(hit$stamp, stamp)) return(hit$md5)
+  md5 <- .series_copy_md5(dir)
+  .program_cache$series <- list(stamp = stamp, md5 = md5)
+  md5
 }
 
 # The study keys a report's program is written from (#738): the planner's
