@@ -143,7 +143,11 @@ test_that("a drag list's levels show their code list's text, the values given ba
   expect_match(as.character(x[[1L]]), "text-muted small ms-1\">Female", fixed = TRUE)
   expect_false(grepl("text-muted", as.character(x[[2L]]), fixed = TRUE))
   # nothing to show: the values as they are
-  expect_identical(.levels_with_labels(c("A", "B"), "ARM", cl), c("A", "B"))
+  expect_identical(.levels_with_labels(c("A", "B"), "ARM", cl), c(A = "A", B = "B"))
+  # (values that reach it with blank names: each named by its value, the
+  # drag list's ids -- blank ones came back blank, #1204)
+  expect_identical(.levels_with_labels(stats::setNames(c("<65", ">=65"), c("", "")), "AGEGR1", NULL),
+                   c(`<65` = "<65", `>=65` = ">=65"))
   expect_identical(.levels_with_labels(character(), "SEX", cl), character())
 })
 

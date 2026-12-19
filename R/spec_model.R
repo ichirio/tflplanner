@@ -1064,10 +1064,32 @@
   sp <- .code_spec(p)
   o <- sp$outputs[[output_id]]
   if (is.null(o) || inherits(o$content, "tfl_r")) return(NULL)
+  # (resolved once while the report, the study and the study's copy of its
+  # series are the same: a report opened again, or its form drawn again,
+  # resolved it each time -- a second and more of a report's opening, #1204)
+  key <- list(o, sp$study, .series_copy_state(sp$study$dir))
+  hit <- .spec_items_cache[[output_id]]
+  if (!is.null(hit) && identical(hit$key, key)) return(hit$value)
   r <- tryCatch(tflspec::tfl_resolve_output(o, sp$study, provenance = TRUE),
                 error = function(e) NULL)
-  if (is.null(r) || inherits(r$content, "tfl_r")) return(NULL)
-  list(items = r$content %||% list(), own = o$content %||% list())
+  value <- if (!is.null(r) && !inherits(r$content, "tfl_r")) {
+    list(items = r$content %||% list(), own = o$content %||% list())
+  }
+  assign(output_id, list(key = key, value = value), envir = .spec_items_cache)
+  value
+}
+
+.spec_items_cache <- new.env(parent = emptyenv())
+
+# The study's copy of its series as files, sizes and times (NULL: no
+# folder): what a resolved report also depends on, cheaply
+.series_copy_state <- function(dir) {
+  if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !nzchar(dir)) return(NULL)
+  d <- .series_copy_root(dir)
+  if (!dir.exists(d)) return(NULL)
+  f <- sort(list.files(d, recursive = TRUE, full.names = TRUE))
+  fi <- file.info(f, extra_cols = FALSE)
+  paste(f, fi$size, as.numeric(fi$mtime))
 }
 
 # A planner with a spec in step with its view: one with none (a study not

@@ -390,7 +390,12 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
 # by the value, which the list gives back; the values as they are when the
 # code list says nothing of them
 .levels_with_labels <- function(values, variable, codelists) {
-  if (!length(values) || is.null(codelists) || !nrow(codelists)) return(values)
+  # (each named by its value: a drag list sends back its items' names, and
+  # values with blank names -- as some reach here -- came back blank, written
+  # as a levels card of blanks at each opening, the study unsaved, #1204)
+  if (!length(values)) return(character())
+  values <- stats::setNames(as.character(values), as.character(values))
+  if (is.null(codelists) || !nrow(codelists)) return(values)
   cl <- codelists[!is.na(codelists$variable) & codelists$variable == variable, , drop = FALSE]
   lab <- cl$label[match(values, cl$value)]
   if (all(is.na(lab) | lab == values)) return(values)

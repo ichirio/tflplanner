@@ -21,7 +21,15 @@
 # tflspec::tfl_ard_statistics().
 
 # the draft: what the app held before it read standards
+# (made once a session: they are tflspec's and tflplanner's, fixed, and
+# making them took seconds of every call -- a study's settings with no
+# workbook of its own read them at each save, #1204)
 .builtin_standards <- function() {
+  if (is.null(.std_cache$builtin)) .std_cache$builtin <- .builtin_standards_make()
+  .std_cache$builtin
+}
+
+.builtin_standards_make <- function() {
   ch <- function(sheet, column, values) .df(sheet = sheet, column = column,
                                             value = values)
   default <- function(sheet, ...) {
@@ -735,8 +743,7 @@ company_standards <- function(home = tflplanner_home()) {
   # the built-in ones are made once a session (they are tflspec's, fixed):
   # making them is most of the time of every call that reads a standard
   if (!file.exists(f)) {
-    if (is.null(.std_cache$builtin)) .std_cache$builtin <- .builtin_standards()
-    return(.std_cache$builtin)
+    return(.builtin_standards())
   }
   key <- paste(f, file.mtime(f))
   if (!identical(.std_cache$key, key)) {
