@@ -53,6 +53,7 @@ nav.navbar .navbar-nav > li:has(> #open_study_id) { flex-shrink: 1; min-width: 0
    1100 px in either language, unsaved changes said or not (#1203 G6) */
 @media (min-width: 992px) and (max-width: 1279.98px) {
 nav.navbar .navbar-nav .nav-link { --bs-nav-link-padding-x: .4rem; padding-left: .4rem; padding-right: .4rem; }
+nav.navbar .navbar-nav { column-gap: .25rem; }
 }
 /* Japanese breaks at the end of a phrase, not inside one: a label or a
    notice does not end a line with half of (...) (the page's lang says which) */
