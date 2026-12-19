@@ -32,7 +32,7 @@ arg_group <- function(label = NULL, fields, as = NULL, lang = "en") {
 #' @noRd
 arg_more <- function(id, fn, used = character(), schema = NULL, lang = "en",
                      values = list(), choices = NULL, rest = NULL, fields = NULL,
-                     label = "More settings") {
+                     label = "More settings", lazy = FALSE) {
   t <- function(x) tr(x, lang)
   schema <- schema %||% .schema_of(fn)
   all <- .fn_formals(fn, schema)
@@ -53,7 +53,7 @@ arg_more <- function(id, fn, used = character(), schema = NULL, lang = "en",
               choices = choices, lang = lang, def = schema$args[[a]])
   })
   shiny::div(
-    class = "rp-more", `data-card` = id,
+    class = "rp-more", `data-card` = id, `data-lazy` = if (isTRUE(lazy)) "1",
     shiny::tags$button(type = "button", class = "rp-more-toggle",
                        shiny::tags$span(class = "rp-more-arrow", "\u25b8"), " ",
                        sprintf("%s (%d)", t(label), length(rest))),

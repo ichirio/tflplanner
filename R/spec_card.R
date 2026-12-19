@@ -299,9 +299,13 @@ spec_card_fields <- function(fn, item = list(), ard = character(), defs = spec_c
 #          argument), `fixed_link` (the way to the ARD's step), `sources`
 #          (.choice_values()'s ctx, for the definitions' choice words)
 #   only   the arguments drawn (default: all); `class`: the body's own
+#   fold   an environment: the fold's fields not drawn now -- how to draw
+#          them kept there by the card's id, for when the fold is opened
+#          (.spec_fold_fill(); tflplanner#1203 G2: a report's form comes
+#          with none of its folds' many fields to build, send and bind)
 #' @noRd
 spec_card <- function(id, fn, item = list(), ctx = list(), lang = "en",
-                      defs = spec_card_defs(fn), only = NULL, class = NULL) {
+                      defs = spec_card_defs(fn), only = NULL, class = NULL, fold = NULL) {
   a <- item$args %||% list()
   fields <- spec_card_fields(fn, item, ard = names(Filter(length, ctx$ard)), defs = defs,
                              only = only)
@@ -312,12 +316,21 @@ spec_card <- function(id, fn, item = list(), ctx = list(), lang = "en",
     if (inherits(f, "shiny.tag") && isTRUE(fields$keep[fields$name == k])) {
       f <- htmltools::tagAppendAttributes(f, `data-keep-up` = "1")
     }
+    # (a folded field with no value: in a <template>, put on the page and
+    # bound when its fold opens -- a report's form comes with its folds'
+    # many inputs unbound, none of them sent back (tflplanner#1203 G2); an
+    # unbound field reads as one left blank, as it is)
+    if (!shown && inherits(f, "shiny.tag") &&
+          !grepl("rp-has-value", htmltools::tagGetAttribute(f, "class") %||% "", fixed = TRUE)) {
+      f <- shiny::tags$template(class = "rp-lazy", f)
+    }
     f
   }
   groups <- .spec_groups(defs, fields)
+  low <- fields$name[!fields$shown]
   if (is.null(groups)) {
     upper <- arg_group(NULL, lapply(fields$name[fields$shown], draw, shown = TRUE), lang = lang)
-    lower <- lapply(fields$name[!fields$shown], draw, shown = FALSE)
+    lower_of <- function() lapply(low, draw, shown = FALSE)
   } else {
     # (the fields of no group first, no heading; then each group's, in the
     # definitions' order -- above and in the fold alike.  A group with no
@@ -332,20 +345,38 @@ spec_card <- function(id, fn, item = list(), ctx = list(), lang = "en",
         arg_group(g$label, lapply(of(g, TRUE), draw, shown = TRUE), lang = lang),
         `data-group` = g$id %||% "")
     })
-    lower <- c(lapply(of(NULL, FALSE), draw, shown = FALSE),
-               lapply(groups, function(g) {
-                 shiny::div(class = "rp-more-group", `data-group` = g$id,
-                            shiny::div(class = "rp-group-label", .label_text(g$label, lang)),
-                            lapply(of(g, FALSE), draw, shown = FALSE))
-               }))
+    lower_of <- function() {
+      c(lapply(of(NULL, FALSE), draw, shown = FALSE),
+        lapply(groups, function(g) {
+          shiny::div(class = "rp-more-group", `data-group` = g$id,
+                     shiny::div(class = "rp-group-label", .label_text(g$label, lang)),
+                     lapply(of(g, FALSE), draw, shown = FALSE))
+        }))
+    }
   }
-  low <- fields$name[!fields$shown]
+  lazy <- is.environment(fold) && length(low) > 0L
+  if (lazy) assign(id, lower_of, envir = fold)
+  lower <- if (lazy) shiny::div(class = "rp-more-wait") else lower_of()
   shiny::div(
     class = paste(c("rp-plan-args", class), collapse = " "), `data-card` = id,
     shiny::div(class = "rp-args-up",
                `data-formals` = paste(if (is.null(only)) defs$formals else fields$name, collapse = ","),
                upper),
-    arg_more(id, fn, schema = defs, lang = lang, rest = low, fields = lower, label = .spec_more_label))
+    arg_more(id, fn, schema = defs, lang = lang, rest = low, fields = lower, label = .spec_more_label,
+             lazy = lazy))
+}
+
+# A fold kept by spec_card(fold = ) put on the page when it is opened: its
+# fields after the fold's mark (.rp-more-wait), bound there; nothing for a
+# fold not kept (drawn already, or of a form drawn since)
+.spec_fold_fill <- function(fold, id, session = shiny::getDefaultReactiveDomain()) {
+  if (!is.character(id) || length(id) != 1L || !exists(id, envir = fold, inherits = FALSE)) return(invisible(FALSE))
+  draw <- get(id, envir = fold, inherits = FALSE)
+  rm(list = id, envir = fold)
+  at <- sprintf(".rp-more[data-card=\"%s\"] > .rp-more-body > .rp-more-wait", id)
+  shiny::insertUI(at, where = "afterEnd", ui = shiny::tagList(draw()), immediate = TRUE, session = session)
+  shiny::removeUI(at, immediate = TRUE, session = session)
+  invisible(TRUE)
 }
 
 # the fold's name, with the number of its fields: "More settings (4)"

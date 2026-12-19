@@ -601,8 +601,32 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
       if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue('tpl_tbl_left', box.id, {priority: 'event'});
     }, 400);
   });
+  // a fold's fields kept in <template>s (spec_card()): put on the page
+  // and bound the first time the fold opens, or a field is moved into it
+  function moreFill(more) {
+    var tpl = more.find('template.rp-lazy');
+    if (!tpl.length) return;
+    tpl.each(function() {
+      this.parentNode.insertBefore(document.importNode(this.content, true), this);
+      this.parentNode.removeChild(this);
+    });
+    more.find('input[type=checkbox]:not([data-init])').each(function() {
+      this.setAttribute('data-init', this.checked ? '1' : '0');
+    });
+    if (window.Shiny && Shiny.bindAll) {
+      if (Shiny.initializeInputs) Shiny.initializeInputs(more[0]);
+      Shiny.bindAll(more[0]);
+    }
+  }
   $(document).on('click', '.rp-more-toggle', function() {
-    $(this).closest('.rp-more').toggleClass('rp-open');
+    var more = $(this).closest('.rp-more');
+    more.toggleClass('rp-open');
+    if (more.hasClass('rp-open')) moreFill(more);
+    // (a fold the server keeps: asked for once)
+    if (more.hasClass('rp-open') && more.attr('data-lazy') === '1' && window.Shiny && Shiny.setInputValue) {
+      more.attr('data-lazy', '2');
+      Shiny.setInputValue('rp_more_fill', more.attr('data-card'), {priority: 'event'});
+    }
   });
   $(document).on('input', '.rp-more-search', function() {
     var q = this.value.toLowerCase();
@@ -672,6 +696,7 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
         placeField(f, up, true, order);
       } else if (!below && !has && f.attr('data-keep-up') !== '1') {
         var cell = f.parent('.rp-group-cell');
+        moreFill(low.closest('.rp-more'));
         placeField(f, low, false, order);
         if (cell.length && !cell.children().length) cell.remove();
       }

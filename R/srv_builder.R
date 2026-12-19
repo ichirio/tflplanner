@@ -17,6 +17,9 @@
   bform$n <- sample.int(1e6L, 1L) * 10L
   session$userData$bform <- bform
   bform_drawn <- shiny::reactiveVal(0L)
+  bform$folds <- new.env(parent = emptyenv())
+  # a card's "More settings" opened: its fields drawn now (spec_card(fold = ))
+  shiny::observeEvent(input$rp_more_fill, .spec_fold_fill(bform$folds, input$rp_more_fill))
   # the reports added since the study was last saved (their usual cards
   # are shown, empty: .builder_items_cards(fresh = ))
   bnew <- new.env()
@@ -174,6 +177,8 @@
     part <- !is.null(.part_of(id))
     m <- if (identical(b$id, id)) b$m else shiny::isolate(meta_of(id))
     st <- builder_read(shiny::isolate(rv$p), id, m)
+    # (the folds of the form drawn before: gone with it)
+    bform$folds <- new.env(parent = emptyenv())
     # a table with no row of its own yet: the ARD's cards are put on once
     # (a table with no table_plan() of its own yet: a new one)
     # (a part: its cards as they are, none put on)
@@ -471,7 +476,8 @@
     for (fn in names(.special_covered)) {
       it <- item_of(fn)
       if (is.null(bodies[[fn]]) || is.null(it) || !(isTRUE(it$present) || isTRUE(it$added))) next
-      bodies[[fn]] <- shiny::tagList(bodies[[fn]], .special_more(card_id(it$path), fn, it, lang))
+      bodies[[fn]] <- shiny::tagList(bodies[[fn]], .special_more(card_id(it$path), fn, it, lang,
+                                                                  fold = bform$folds))
     }
     # the layout cards with a form: their arguments as fields (a number, a
     # choice ...), the columns offered the table's keys and row layers
@@ -511,7 +517,7 @@
                        plan_row_group = list(group_col = character()),
                        normalize_ard = .norm_arg_choices(ch, keys, st, m))
       body <- spec_card(
-        card_id(it$path), fn, it, lang = lang,
+        card_id(it$path), fn, it, lang = lang, fold = bform$folds,
         ctx = list(choices = ch, arg_choices = arg_ch,
                    ard = if (identical(fn, "normalize_ard")) list(hierarchy = st$hierarchy),
                    fixed_link = if (identical(fn, "normalize_ard"))
