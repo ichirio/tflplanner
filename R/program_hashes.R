@@ -34,6 +34,7 @@
 .onLoad <- function(libname, pkgname) {
   .code_hash_rec$builds <- .code_hash_builds()
   .tflspec_home_options()
+  .study_copies_only()
   invisible()
 }
 
