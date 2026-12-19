@@ -292,3 +292,50 @@ test_that("an md5 worked out in memory is the md5 of the file the bytes or lines
   writeLines(enc2utf8(lines), f, useBytes = TRUE)
   expect_identical(.md5_lines(lines), unname(tools::md5sum(f)))
 })
+
+test_that("a cold record: the programs' states are worked out in an R process of its own, then read from the record (#1204)", {
+  skip_on_cran()
+  local_home()
+  s <- hashes_new_copy()
+  .use_study(s$path)
+  skip_if(is.null(.code_hash_env()), "tflplanner, tflspec or rtfreporter has no build time (load_all())")
+  hashes_fresh()
+  unlink(file.path(tflplanner_home(), "cache"), recursive = TRUE)
+  .use_study(s$path)
+  expect_false(.runs_state_warm(s$planner))
+  px <- .runs_state_bg_start(s)
+  skip_if(is.null(px), "no R process could be started")
+  expect_true(.runs_state_bg_running(s$path))
+  # (a second start while it works: none)
+  expect_null(.runs_state_bg_start(s))
+  px$wait(180000)
+  expect_identical(px$get_exit_status(), 0L, info = paste(readLines(file.path(dirname(px$get_cmdline()[4L]),
+                                                                              "output.txt")), collapse = "\n"))
+  # ended: taken off, the record read again -- it vouches for the reports
+  expect_false(.runs_state_bg_running(s$path))
+  .use_study(s$path)
+  expect_true(.runs_state_warm(s$planner))
+  # a warm record: none started
+  expect_null(.runs_state_bg_start(s))
+})
+
+test_that("a record another process wrote is taken in, the session's own entries kept (#1204)", {
+  local_home()
+  f <- file.path(tflplanner_home(), "cache", "programs", "x.rds")
+  dir.create(dirname(f), recursive = TRUE)
+  old <- as.list(.code_hash_rec)
+  on.exit({
+    rm(list = ls(.code_hash_rec, all.names = TRUE), envir = .code_hash_rec)
+    for (n in names(old)) assign(n, old[[n]], envir = .code_hash_rec)
+  }, add = TRUE)
+  .code_hash_rec$file <- f
+  .code_hash_rec$entries <- list(A = list(k1 = "mine"))
+  .code_hash_rec$dirty <- TRUE
+  saveRDS(list(A = list(k1 = "theirs", k0 = "old"), B = list(k2 = "b")), f)
+  .code_hash_take_file()
+  e <- readRDS(f)
+  expect_identical(e$A$k1, "mine")
+  expect_identical(e$A$k0, "old")
+  expect_identical(e$B$k2, "b")
+  expect_identical(.code_hash_rec$entries, e)
+})

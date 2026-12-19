@@ -88,3 +88,4 @@
 "%s is %s, over %s: its ZIP is being made in the background as %s. You will be told when it is ready.","%s は %s で、%s を超えます。ZIP はバックグラウンドで %s として作成しています。できたらお知らせします。"
 "The ZIP of %s is ready: %s","%s の ZIP ができました：%s"
 "The ZIP of %s could not be made: %s","%s の ZIP を作れませんでした：%s"
+"Working out the programs' states (the first open after an install), in the background...","プログラムの状態を裏で確かめています（インストール後に初めて開いた時）…"

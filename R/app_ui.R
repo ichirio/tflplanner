@@ -36,9 +36,18 @@ html { scroll-padding-top: calc(var(--rp-top, 0px) + .5rem); }
 @media (min-width: 992px) {
 nav.navbar .navbar-collapse, nav.navbar .navbar-nav.nav { min-width: 0; flex-wrap: nowrap; }
 nav.navbar .navbar-nav > li { flex-shrink: 0; white-space: nowrap; }
-nav.navbar .navbar-nav > li:has(> #open_study_bar) { flex-shrink: 1; min-width: 0; }
+nav.navbar .navbar-nav > li:has(> #open_study_bar) { flex-shrink: 1000; min-width: 0; }
 #open_study_bar { min-width: 0; overflow: hidden; }
 #open_study_bar > a { max-width: 100% !important; }
+/* what gives way in a narrow window (1100 px, #1186): the study's title
+   first, then its id (cut with ...), never the buttons */
+nav.navbar .navbar-nav > li:has(> #open_study_id) { flex-shrink: 1; min-width: 0; }
+#open_study_id { min-width: 0; overflow: hidden; }
+#open_study_id > a { display: inline-flex; max-width: 100%; margin-left: .5rem !important; }
+/* (actionLink() puts the label in a span: it, and the badge in it, shrink) */
+#open_study_id > a, #open_study_id .action-label { min-width: 0; overflow: hidden; }
+#open_study_id .action-label { display: inline-flex; max-width: 100%; }
+#open_study_id .badge { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 /* Japanese breaks at the end of a phrase, not inside one: a label or a
    notice does not end a line with half of (...) (the page's lang says which) */
@@ -111,6 +120,9 @@ details.ard-fn[open] .ard-fn-closed, details.ard-fn:not([open]) .ard-fn-open { d
 .rp-pv-wrap { max-width: 100%; overflow-x: auto; }
 .rp-pv.rp-pv-fixed { table-layout: fixed; }
 .rp-pv.rp-pv-fixed td { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* a value is never broken inside (73 (93.6%) on one line): the table's
+   least width holds them, a narrow card scrolls it (#1186) */
+.rp-pv.rp-pv-fixed td.rp-pv-val { white-space: pre; overflow-wrap: normal; }
 .rp-b-card { border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: .5rem; padding: .6rem .8rem; margin-bottom: .6rem; }
 .rp-b-card h6 { font-weight: 600; margin-bottom: .4rem; }
@@ -1093,6 +1105,7 @@ app_ui <- function(lang = "en") {
         bslib::card_header(t("Log")),
         shiny::div(class = "rp-code", shiny::verbatimTextOutput("log")))),
 
+    bslib::nav_item(shiny::uiOutput("open_study_id")),
     bslib::nav_item(shiny::uiOutput("open_study_bar")),
     bslib::nav_spacer(),
     bslib::nav_item(shiny::uiOutput("save_state")),

@@ -365,14 +365,19 @@ header_token_labels <- function(choices, tokens = NULL) {
 
 # The preview table's <colgroup> and width: the report's widths
 # (`col_rel_width`, as the RTF is laid out) over the card's width, else the
-# pages' longest lines; NULL when there is no column
+# pages' longest lines; NULL when there is no column.  Never narrower than
+# the pages' longest lines: a narrow card (1100 px) scrolls the table, it
+# does not wrap a value ("73 (93.6" / ")") or cut a column (#1186)
 .pv_colgroup <- function(rel, n, fallback) {
   if (!n) return(NULL)
   col <- function(w) htmltools::tags$col(style = paste0("width: ", w, ";"))
   if (is.numeric(rel) && length(rel) == n && all(is.finite(rel)) && all(rel > 0)) {
+    least <- if (!is.null(fallback) && length(fallback) == n) {
+      sprintf("max(36em, calc(%dch + %dpx))", sum(as.integer(fallback)), 12L * n)
+    } else "36em"
     return(list(group = htmltools::tags$colgroup(lapply(
       sprintf("%.3f%%", rel / sum(rel) * 100), col)),
-      style = "width: 100%; min-width: 36em;"))
+      style = sprintf("width: 100%%; min-width: %s;", least)))
   }
   if (is.null(fallback) || length(fallback) != n) return(NULL)
   w <- sprintf("calc(%dch + 12px)", as.integer(fallback))
