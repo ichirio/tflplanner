@@ -48,7 +48,7 @@
 #'   workbook its reports' shells are in.
 #' @param templates `TRUE` (default): each request asks the AI to write a
 #'   report with a template (`template: {name, <argument>: <value>}`) where one fits --
-#'   the templates registered when the requests are written listed in
+#'   the study's series' templates when the requests are written listed in
 #'   `ai/templates.md`, each request naming the ones likely for its reports,
 #'   a line near its top, `<!-- templates: TRUE -->` -- else as a report SPEC.
 #'   `FALSE`: the report SPEC only.

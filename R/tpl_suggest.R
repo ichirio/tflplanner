@@ -52,11 +52,12 @@
 .tpl_blank <- function(x) length(x) == 0L || !any(nzchar(trimws(as.character(unlist(x)))))
 
 # The suggestion for a template's argument: the columns of the dataset the
-# report reads (its `data` argument, the template's default, else the table's
+# report reads (its `from` argument, the template's default, else the table's
 # `data:`), taken as the add-report dialog takes them (.tpl_columns).
 .tpl_suggest_for <- function(name, arg, data, args = list(), prm = .tpl_params(name), study = NULL) {
   if (!arg %in% .tpl_group_args && is.null(.tpl_suggest_table()[[name]][[arg]])) return(character())
-  dataset <- args$data %||% prm$data$default %||% .tpl_suggest_table()[[name]]$data
+  dataset <- args$from %||% args$data %||% prm$from$default %||% prm$data$default %||%
+    .tpl_suggest_table()[[name]]$data
   .tpl_suggest(name, arg, .tpl_columns(data, dataset), study = study, dataset = dataset)
 }
 

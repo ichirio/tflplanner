@@ -227,18 +227,13 @@ test_that("a template's defaults the data has not got are replaced by the data's
 })
 
 test_that("the group fallback reads the template's group argument as applied, never the design (#872, M11)", {
-  figs <- .fig_tpl_registered()
-  skip_if_not(all(c("forest_hr", "km") %in% figs), "this tflspec has no forest_hr or km template")
   x <- data.frame(USUBJID = "A", PARAMCD = "OS", AVAL = 1, CNSR = 0)
   # (ADSL without the group applied, with another arm variable and the
   # forest's subgroup variables)
   adsl <- data.frame(USUBJID = "A", TRT01A = "P", AGEGR1 = "<65", SEX = "F")
-  # the template's group argument: forest_hr's own `group`, km_simple's the
-  # km template's `by` -- what the designer gives the group to, and the
-  # default it applies when none is chosen (the declared one)
-  expect_identical(.fig_tpl_own_arg("forest_hr", "forest", "group")$name, "group")
-  expect_identical(.fig_tpl_own_arg("km_simple", "km", "group")$name, "by")
-  # (never another template's: a template with no group argument of its own)
+  # (a designer template has no parameters of its own -- no templates
+  # outside the series, tflspec#1340 -- and never another template's)
+  expect_null(.fig_tpl_own_arg("forest_hr", "forest", "group"))
   expect_null(.fig_tpl_own_arg("waterfall_plain", "waterfall", "group"))
   for (tk in list(c("forest_hr", "forest"), c("km_simple", "km"))) {
     d <- tflspec::tfl_fig_template(tk[1L], data = "ADTTE", group = "TRT01P")
@@ -256,14 +251,6 @@ test_that("the group fallback reads the template's group argument as applied, ne
     expect_false("group" %in% names(.template_fit(d, x, adsl, given = "group", group = "TRT01P")),
                  info = tk[1L])
   }
-  # forest_hr's declared default, applied when none is chosen, is the group read
-  gd <- .fig_tpl_own_arg("forest_hr", "forest", "group")$default
-  skip_if(is.null(gd), "this tflspec's forest_hr declares no group default")
-  d <- tflspec::tfl_fig_template("forest_hr", data = "ADTTE", group = gd)
-  adsl2 <- data.frame(USUBJID = "A", ARM = "P", AGEGR1 = "<65", SEX = "F")
-  fit <- .template_fit(d, x, adsl2, group = gd)
-  expect_identical(attr(fit, "was")[["group"]], gd)
-  expect_identical(fit[["group"]], "ARM")
 })
 
 test_that("the designer shows a piece's own lines of the design's code", {

@@ -34,8 +34,8 @@
   !isTRUE(whole) && .fig_tpl_has_group(tp, kind)
 }
 
-# A designer template's own parameter of an argument: tflspec's
-# tfl_param() of it -- or of its alias (.fig_tpl_arg_alias: the KM
+# A designer template's own parameter of an argument: the template's
+# definition of it (.tpl_params()) -- or of its alias (.fig_tpl_arg_alias: the KM
 # template's group is `by`) -- in the template's parameters, else in its
 # kind's (km_simple is km's); NULL when neither has it.  Never another
 # template's (.fig_tpl_args() falls back to one for a field's heading): the

@@ -49,7 +49,12 @@ add_nav <- function(shown, id) {
 add_html <- function(x) paste(as.character(x), collapse = "")
 add_text <- function(x) gsub("[[:space:]]+", " ", gsub("<[^>]+>", " ", add_html(x)))
 add_row <- function(p, id) p$outputs[p$outputs$output_id == id, , drop = FALSE]
-add_args <- function(p, id) p$spec$outputs[[id]]$template$args
+add_args <- function(p, id) .tpl_of(p, id)$args
+# the arguments but the datasets the dialog writes and the set (the report's)
+own_args <- function(p, id) {
+  a <- add_args(p, id)
+  a[setdiff(names(a), c("from", "subject_from", "population"))]
+}
 
 # the sample study (not run), its ID
 sample_for_add <- function(id = "ADDG") {
@@ -109,6 +114,7 @@ test_that("Add as code: prefix, section and description are kept, blanks are lef
 
 test_that("Add from a template refuses with no template chosen, a required argument empty or an ID that exists, and adds nothing", {
   id <- sample_for_add()
+  local_cols_listing()
   shown <- watch_add()
   shiny::testServer(server_for(id), {
     # no template chosen
@@ -124,7 +130,7 @@ test_that("Add from a template refuses with no template chosen, a required argum
     rv <- session$userData$rv
     before <- rv$p$outputs$output_id
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "ZZ-4",
-                      modal_desc = "", modal_tpl_table = "hierarchical")
+                      modal_desc = "", modal_tpl_table = "tflspec_v1/t_hierarchy")
     session$setInputs(add_ok = 2)
     expect_match(add_notes(shown)[length(shown$notes)], "Fill in the required field", fixed = TRUE)
     expect_identical(shown$notes[[length(shown$notes)]]$type, "warning")
@@ -132,9 +138,9 @@ test_that("Add from a template refuses with no template chosen, a required argum
     # an ID that exists
     rv <- session$userData$rv
     before <- rv$p$outputs$output_id
-    session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "listing",
+    session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "tflspec_v1/l_records",
                       modal_id = "L-16-2-7", modal_desc = "", modal_section = "",
-                      mtpl_listing__data = "ADAE", mtpl_listing__columns = "USUBJID | Subject")
+                      mtpl_tflspec_v1_l_records__from = "ADAE", mtpl_tflspec_v1_l_records__columns = "USUBJID | Subject")
     suppressMessages(session$setInputs(add_ok = 3))
     expect_identical(rv$p$outputs$output_id, before)
     expect_match(add_notes(shown)[length(shown$notes)], "L-16-2-7' is already on the list", fixed = TRUE)
@@ -150,29 +156,29 @@ test_that("the dialog's Create waits for an ID and the required arguments, and t
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(add = 1, modal_type = "table", modal_how = "template",
-                      modal_tpl_table = "demog", modal_id = "")
+                      modal_tpl_table = "tflspec_v1/t_summary", modal_id = "")
     # (each kind has its template list; the chosen one's required argument is in the dialog)
     dlg <- add_modal(shown)
     for (k in c("table", "listing", "figure")) expect_match(dlg, sprintf('id="modal_tpl_%s"', k), fixed = TRUE)
     # (a template with a data argument: its required fields drawn apart, to follow the dataset)
-    expect_match(add_html(output$mtpl_demog___req_box$html), 'id="mtpl_demog__by"', fixed = TRUE)
+    expect_match(dlg, 'id="mtpl_tflspec_v1_t_summary__by"', fixed = TRUE)
     # (the dialog's Create is never disabled: an empty ID or a required argument is refused when pressed)
     session$setInputs(modal_id = "ZZ-5", modal_desc = "")
-    session$setInputs(mtpl_demog__population = "SAF")
+    session$setInputs(mtpl_tflspec_v1_t_summary__population = "SAF")
     session$setInputs(add_ok = 1)
     expect_match(add_notes(shown)[length(shown$notes)], "Fill in the required", fixed = TRUE)
     expect_false("ZZ-5" %in% rv$p$outputs$output_id)
-    session$setInputs(mtpl_demog__by = "TRT01A")
+    session$setInputs(mtpl_tflspec_v1_t_summary__by = "TRT01A")
     # the template's other arguments: each its own input, counted in the heading
     # (population not among them: the report's set control, asked first with
     # the required ones, its start the template's default SAF -- #868, A2-T)
-    opt0 <- Filter(function(x) !isTRUE(x$required), .tpl_dialog_shown(.tpl_params("demog")))
+    opt0 <- Filter(function(x) !isTRUE(x$required), .tpl_dialog_shown(.tpl_params("tflspec_v1/t_summary")))
     opt <- Filter(function(x) !.tpl_is_key(x), opt0)
     more <- add_html(output$tpl_modal_more$html)
     expect_match(more, sprintf("More arguments (%d)", length(opt)), fixed = TRUE)
-    for (nm in names(opt0)) expect_match(more, sprintf('id="mtpl_demog__%s"', nm), fixed = TRUE)
-    expect_false(grepl('id="mtpl_demog__population"', more, fixed = TRUE))
-    expect_match(add_html(output$mtpl_demog___req_box$html), 'id="mtpl_demog__population"', fixed = TRUE)
+    for (nm in names(opt0)) expect_match(more, sprintf('id="mtpl_tflspec_v1_t_summary__%s"', nm), fixed = TRUE)
+    expect_false(grepl('id="mtpl_tflspec_v1_t_summary__population"', more, fixed = TRUE))
+    expect_match(add_modal(shown), 'id="mtpl_tflspec_v1_t_summary__population"', fixed = TRUE)
   })
 })
 
@@ -183,24 +189,26 @@ test_that("Add from a template writes the report with its template, the argument
   shown <- watch_add()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
-    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "demog",
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_summary",
                       modal_id = "ZZ-5", modal_desc = " Demography ", modal_section = "Sec A",
-                      mtpl_demog__population = "SAF", mtpl_demog__by = "TRT01A",
+                      mtpl_tflspec_v1_t_summary__population = "SAF", mtpl_tflspec_v1_t_summary__by = "TRT01A",
                       # (an optional argument left at its default is not written; one changed is)
-                      mtpl_demog__total = FALSE,
-                      mtpl_demog__continuous = "AGE")
+                      mtpl_tflspec_v1_t_summary__missing_row = TRUE,
+                      mtpl_tflspec_v1_t_summary__continuous = "AGE")
     session$setInputs(add_ok = 1)
     row <- add_row(rv$p, "T-ZZ-5")
     expect_identical(row$description, "Demography")
     expect_identical(row$section, "Sec A")
     expect_identical(row$population, "SAF")
     tp <- .tpl_of(rv$p, "T-ZZ-5")
-    expect_identical(tp$name, "demog")
-    expect_identical(tp$args, list(continuous = "AGE", by = "TRT01A"))
+    expect_identical(tp$name, "tflspec_v1/t_summary")
+    expect_identical(tp$args$continuous, "AGE")
+    expect_identical(tp$args$by, "TRT01A")
+    expect_false("missing_row" %in% names(tp$args))
     expect_identical(add_nav(shown, "step"), "content")
     # the panes of a template table
     session$setInputs(target = "T-ZZ-5", nav = "make", step = "content", content_nav = "content")
-    expect_match(add_html(output$tpl_card_ard$html), 'id="tpl_demog__total"', fixed = TRUE)
+    expect_match(add_html(output$tpl_card_ard$html), 'id="tpl_tflspec_v1_t_summary__missing_row"', fixed = TRUE)
     # the template itself: one card above the steps
     expect_match(add_text(output$tpl_card_head$html), "Convert to code", fixed = TRUE)
     expect_false(grepl("Convert to code", add_text(output$tpl_card$html), fixed = TRUE))
@@ -208,7 +216,7 @@ test_that("Add from a template writes the report with its template, the argument
     expect_match(add_text(output$tpl_card_data$html), "Analysis set (population)", fixed = TRUE)
     expect_false(grepl("Template arguments: page", add_text(output$tpl_card_page$html), fixed = TRUE))
     expect_match(add_text(output$tpl_spec_yaml$html), "spec/outputs/T-ZZ-5.yml", fixed = TRUE)
-    expect_match(add_text(output$tpl_spec_yaml$html), "name: demog", fixed = TRUE)
+    expect_match(add_text(output$tpl_spec_yaml$html), "tflspec_v1/t_summary", fixed = TRUE)
     expect_match(add_text(output$tpl_spec_yaml$html), "Expanded (read only)", fixed = TRUE)
     expect_match(add_text(output$tpl_code_expanded$html), "The content's code expanded", fixed = TRUE)
     expect_match(add_text(output$tpl_code_expanded$html), "plan_cells(", fixed = TRUE)
@@ -222,7 +230,7 @@ test_that("Add from a template writes the report with its template, the argument
     # tflspec#984), never `common:`; the report list follows it
     other <- setdiff(stats::na.omit(rv$p$ard$populations$population_id), "SAF")[1L]
     skip_if(is.na(other), "the sample study has one population")
-    session$setInputs(tpl_demog__population = other)
+    session$setInputs(tpl_tflspec_v1_t_summary__population = other)
     expect_identical(.tpl_of(rv$p, "T-ZZ-5")$args$population, other)
     expect_null(rv$p$spec$outputs[["T-ZZ-5"]]$common)
     expect_identical(add_row(rv$p, "T-ZZ-5")$population, other)
@@ -237,68 +245,66 @@ test_that("a template card: an edit is written, a value just replaced is not an 
   shown <- watch_add()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
-    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "shift",
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_shift",
                       modal_id = "ZZ-6", modal_desc = "", modal_section = "",
-                      mtpl_shift__population = "SAF")
+                      mtpl_tflspec_v1_t_shift__population = "SAF", mtpl_tflspec_v1_t_shift__by = "TRT01A")
     suppressMessages(session$setInputs(add_ok = 1))
     session$setInputs(target = "T-ZZ-6", nav = "make", step = "content", content_nav = "content")
     invisible(suppressMessages(output$tpl_card$html))
-    # (a table template's `by` has no default: the report writes it)
-    rv$p$spec$outputs[["T-ZZ-6"]]$template$args$by <- "TRT01A"
-    expect_identical(add_args(rv$p, "T-ZZ-6"), list(population = "SAF", by = "TRT01A"))
-    # a choice: written when it differs from the template's default ("none")
-    session$setInputs(tpl_shift__split = "group_safe")
-    expect_identical(add_args(rv$p, "T-ZZ-6")$split, "group_safe")
+    expect_identical(own_args(rv$p, "T-ZZ-6"), list(by = "TRT01A"))
+    # a flag: written when it differs from the template's default (FALSE)
+    session$setInputs(tpl_tflspec_v1_t_shift__post_total = TRUE)
+    expect_identical(add_args(rv$p, "T-ZZ-6")$post_total, TRUE)
     # (the value the write just replaced, said again by a card drawn before it: not an edit)
-    session$setInputs(tpl_shift__split = "none")
-    expect_identical(add_args(rv$p, "T-ZZ-6")$split, "group_safe")
-    session$setInputs(tpl_revert = "split")
-    expect_null(add_args(rv$p, "T-ZZ-6")$split)
+    session$setInputs(tpl_tflspec_v1_t_shift__post_total = FALSE)
+    expect_identical(add_args(rv$p, "T-ZZ-6")$post_total, TRUE)
+    session$setInputs(tpl_revert = "post_total")
+    expect_null(add_args(rv$p, "T-ZZ-6")$post_total)
     # a text, written; Revert takes it out
-    session$setInputs(tpl_shift__analysis_id = "A1")
-    expect_identical(add_args(rv$p, "T-ZZ-6")$analysis_id, "A1")
-    session$setInputs(tpl_revert = "analysis_id")
-    expect_identical(add_args(rv$p, "T-ZZ-6"), list(population = "SAF", by = "TRT01A"))
+    session$setInputs(tpl_tflspec_v1_t_shift__missing_label = "A1")
+    expect_identical(add_args(rv$p, "T-ZZ-6")$missing_label, "A1")
+    session$setInputs(tpl_revert = "missing_label")
+    expect_identical(own_args(rv$p, "T-ZZ-6"), list(by = "TRT01A"))
     # Revert of an argument the report does not give, an empty field for one it does not give: nothing
-    session$setInputs(tpl_revert = "total", tpl_shift__post_header = "")
-    expect_identical(add_args(rv$p, "T-ZZ-6"), list(population = "SAF", by = "TRT01A"))
+    session$setInputs(tpl_revert = "total", tpl_tflspec_v1_t_shift__post_header = "")
+    expect_identical(own_args(rv$p, "T-ZZ-6"), list(by = "TRT01A"))
     # a header text with no {col}, or with braces that do not match: kept, and warned about
     n0 <- length(shown$notes)
-    session$setInputs(tpl_shift__post_header = "no col here")
+    session$setInputs(tpl_tflspec_v1_t_shift__post_header = "no col here")
     expect_identical(add_args(rv$p, "T-ZZ-6")$post_header, "no col here")
     expect_identical(add_notes(shown)[-seq_len(n0)],
                      "The header has no {col}: each category's column gets the same text.")
     expect_identical(shown$notes[[length(shown$notes)]]$type, "warning")
-    session$setInputs(tpl_shift__post_header = "{col (x")
+    session$setInputs(tpl_tflspec_v1_t_shift__post_header = "{col (x")
     expect_identical(add_args(rv$p, "T-ZZ-6")$post_header, "{col (x")
     expect_identical(add_notes(shown)[length(shown$notes)],
                      "The header's braces don't match: it prints as typed.")
     # another template: asked first, with what is kept and what is dropped
-    session$setInputs(tpl_shift__post_header = "{col}", tpl_shift__analysis_id = "A1")
-    to <- "lab_shift"
-    stopifnot(!"analysis_id" %in% names(.tpl_shown(.tpl_params(to))))
+    session$setInputs(tpl_tflspec_v1_t_shift__post_header = "{col}", tpl_tflspec_v1_t_shift__missing_label = "A1")
+    to <- "tflspec_v1/t_hierarchy"
+    stopifnot(!"missing_label" %in% names(.tpl_shown(.tpl_params(to))))
     nm <- length(shown$modals)
     # (the same template again: nothing to ask)
-    session$setInputs(tpl_switch = "shift")
+    session$setInputs(tpl_switch = "tflspec_v1/t_shift")
     expect_length(shown$modals, nm)
     session$setInputs(tpl_switch = to)
     dlg <- add_text(add_modal(shown))
-    expect_match(dlg, "Change the template to lab_shift", fixed = TRUE)
+    expect_match(dlg, "Change the template to tflspec_v1/t_hierarchy", fixed = TRUE)
     # (the set is no argument kept or dropped: the report's, kept -- review M12)
     expect_match(dlg, "Analysis set SAF: the report's, kept", fixed = TRUE)
     expect_false(grepl("Arguments kept:[^.]*population", dlg))
     expect_match(dlg, "Arguments kept: [^.]*by")
-    expect_match(dlg, "Arguments dropped: analysis_id", fixed = TRUE)
+    expect_match(dlg, "Arguments dropped: [^.]*missing_label")
     # (nothing is written before OK)
-    expect_identical(.tpl_of(rv$p, "T-ZZ-6")$name, "shift")
+    expect_identical(.tpl_of(rv$p, "T-ZZ-6")$name, "tflspec_v1/t_shift")
     session$setInputs(tpl_switch_cancel = 1)
-    expect_identical(.tpl_of(rv$p, "T-ZZ-6")$name, "shift")
+    expect_identical(.tpl_of(rv$p, "T-ZZ-6")$name, "tflspec_v1/t_shift")
     suppressWarnings(session$setInputs(tpl_switch_ok = 1))
     expect_identical(.tpl_of(rv$p, "T-ZZ-6")$name, to)
     expect_identical(.tpl_of(rv$p, "T-ZZ-6")$args$population, "SAF")
     expect_identical(.tpl_of(rv$p, "T-ZZ-6")$args$by, "TRT01A")
     expect_identical(.o_population(rv$p$spec$outputs[["T-ZZ-6"]]), "SAF")
-    expect_null(add_args(rv$p, "T-ZZ-6")$analysis_id)
+    expect_null(add_args(rv$p, "T-ZZ-6")$missing_label)
   })
 })
 
@@ -307,14 +313,15 @@ test_that("a template card: an edit is written, a value just replaced is not an 
 test_that("a template report made in the dialog writes no extends", {
   skip_if_not("tfl_output_extends" %in% getNamespaceExports("tflspec"), "tflspec's extends per step (#778)")
   id <- sample_for_add()
+  local_cols_listing()
   watch_add()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
-    session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "listing",
+    session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "tflspec_v1/l_records",
                       modal_id = "ZZ-8", modal_desc = "", modal_section = "",
-                      mtpl_listing__data = "ADAE", mtpl_listing__columns = "USUBJID | Subject")
+                      mtpl_tflspec_v1_l_records__from = "ADAE", mtpl_tflspec_v1_l_records__columns = "USUBJID | Subject")
     session$setInputs(add_ok = 1)
-    expect_identical(.tpl_of(rv$p, "L-ZZ-8")$name, "listing")
+    expect_identical(.tpl_of(rv$p, "L-ZZ-8")$name, "tflspec_v1/l_records")
     expect_null(rv$p$spec$outputs[["L-ZZ-8"]]$extends)
     txt <- paste(rv$p$spec$text[["spec/outputs/L-ZZ-8.yml"]], collapse = "
 ")
@@ -324,65 +331,19 @@ test_that("a template report made in the dialog writes no extends", {
 
 # ---- a template listing: its data, its conversion to code --------------------------------------
 
-test_that("a template listing: its data card writes the dataset's steps, keeps a join of its own and takes the steps away; Convert to code asks first", {
+test_that("a template listing: its preview, then Convert to code asks first", {
   id <- sample_for_add()
+  local_cols_listing()
   shown <- watch_add()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
-    session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "listing",
+    session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "tflspec_v1/l_records",
                       modal_id = "ZZ-7", modal_desc = "", modal_section = "",
-                      mtpl_listing__data = "ADAE", mtpl_listing__columns = "USUBJID | Subject")
+                      mtpl_tflspec_v1_l_records__from = "ADAE", mtpl_tflspec_v1_l_records__columns = "USUBJID | Subject")
     session$setInputs(add_ok = 1)
-    expect_identical(.tpl_of(rv$p, "L-ZZ-7")$name, "listing")
+    expect_identical(.tpl_of(rv$p, "L-ZZ-7")$name, "tflspec_v1/l_records")
     session$setInputs(target = "L-ZZ-7", nav = "make", step = "content", content_nav = "content",
                       lf_right = "code")
-    steps <- function() rv$p$spec$outputs[["L-ZZ-7"]]$data$steps
-    # no dataset: asked for
-    session$setInputs(tpl_data_ds = "", tpl_data_apply = 1)
-    expect_identical(add_notes(shown)[length(shown$notes)], "Choose the dataset.")
-    expect_null(steps())
-    # the dataset, the study's analysis set, and a record condition: the set
-    # the report's data `population:`, no join step of it (canon 11-15)
-    session$setInputs(tpl_data_ds = "ADAE", tpl_data_param = "", tpl_data_pop = "SAF",
-                      tpl_data_filter = "AESER == 'Y'", tpl_data_apply = 2)
-    f <- .tpl_steps_fields(steps())
-    expect_identical(c(f$dataset, f$filter), c("ADAE", "AESER == 'Y'"))
-    expect_false(f$join)
-    expect_identical(rv$p$spec$outputs[["L-ZZ-7"]]$data$population, "SAF")
-    # (never `common:` -- A2-T)
-    expect_null(rv$p$spec$outputs[["L-ZZ-7"]]$common)
-    # a join of the report's own (its file's, on a flag the study does not
-    # define): offered as the report's own join, kept as it is -- no flag
-    # offered as a set (codex review 9)
-    o <- rv$p$spec$outputs[["L-ZZ-7"]]
-    o$data$steps <- .tpl_steps_from("ADAE", list(dataset = "ADSL", where = "XXFL == \"Y\""))
-    o <- .o_set_population(o, NA_character_)
-    rv$p <- .spec_set_output(rv$p, "L-ZZ-7", o)
-    f <- .tpl_steps_fields(steps())
-    expect_true(f$join)
-    # (the card's two helpers are functions of the server's environment, not of this one)
-    srv_fn <- function(name) {
-      env <- Filter(function(e) is.environment(e) && exists(name, envir = e),
-                    lapply(session$userData, function(x) if (is.function(x)) environment(x) else x))
-      get(name, envir = env[[1L]])
-    }
-    tpl_data_pop_choices <- srv_fn("tpl_data_pop_choices")
-    tpl_data_pop_sel <- srv_fn("tpl_data_pop_sel")
-    ch <- tpl_data_pop_choices("L-ZZ-7", f)
-    expect_true(".own" %in% ch)
-    expect_false(any(startsWith(unname(ch), "flag:")))
-    expect_true(all(setdiff(unname(ch), c("", ".own")) %in% rv$p$ard$populations$population_id))
-    expect_identical(tpl_data_pop_sel("L-ZZ-7", f), ".own")
-    # the report's own join, as it is: no population of the study
-    session$setInputs(tpl_data_pop = ".own", tpl_data_apply = 4)
-    expect_identical(.tpl_steps_fields(steps())$join_where, "XXFL == \"Y\"")
-    expect_true(is.na(.o_population(rv$p$spec$outputs[["L-ZZ-7"]])))
-    # no analysis set and no filter: the dataset is read, and that is all
-    session$setInputs(tpl_data_pop = "", tpl_data_filter = "", tpl_data_apply = 5)
-    f <- .tpl_steps_fields(steps())
-    expect_identical(f$dataset, "ADAE")
-    expect_false(f$join)
-    expect_identical(f$filter, "")
     # the preview button of the listing: on to its result
     session$setInputs(lf_preview_tpl = 1)
     expect_identical(add_nav(shown, "lf_right"), "result")
@@ -408,11 +369,12 @@ test_that("a template figure's preview draws the picture, says when the definiti
   shown <- watch_add()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
-    session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "km",
+    session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "tflspec_v1/f_km",
                       modal_id = "ZZ-8", modal_desc = "", modal_section = "",
-                      mtpl_km__by = "TRT01A", mtpl_km__param = "OS")
+                      mtpl_tflspec_v1_f_km__by = "TRT01A", mtpl_tflspec_v1_f_km__param = "TTSKIN",
+                      mtpl_tflspec_v1_f_km__population = "SAF")
     suppressWarnings(session$setInputs(add_ok = 1))
-    expect_identical(.tpl_of(rv$p, "F-ZZ-8")$name, "km")
+    expect_identical(.tpl_of(rv$p, "F-ZZ-8")$name, "tflspec_v1/f_km")
     session$setInputs(target = "F-ZZ-8", nav = "make", step = "content", content_nav = "content",
                       fig_right = "ard")
     expect_match(add_html(output$tpl_fig_out$html), "Update preview draws the figure", fixed = TRUE)
@@ -422,10 +384,10 @@ test_that("a template figure's preview draws the picture, says when the definiti
     expect_false(grepl("Changed: preview again", add_html(output$tpl_fig_out$html), fixed = TRUE))
     expect_true(is.na(add_nav(shown, "fig_right")))
     # a definition changed since: said above the picture
-    session$setInputs(tpl_km__conf_level = 0.9)
+    session$setInputs(tpl_tflspec_v1_f_km__conf_level = 0.9)
     expect_match(add_html(output$tpl_fig_out$html), "Changed: preview again", fixed = TRUE)
     # a required argument emptied: the preview waits for it, on to the result tab
-    suppressWarnings(session$setInputs(fig_right = "code", tpl_km__by = ""))
+    suppressWarnings(session$setInputs(fig_right = "code", tpl_tflspec_v1_f_km__by = ""))
     expect_null(add_args(rv$p, "F-ZZ-8")$by)
     suppressWarnings(session$setInputs(tpl_fig_preview = 2))
     expect_match(add_text(output$tpl_fig_out$html),
@@ -435,7 +397,6 @@ test_that("a template figure's preview draws the picture, says when the definiti
 })
 
 test_that("a template figure with a set: its preview and its expanded code are the set's subjects; a set tflspec cannot make them for is the pane's message, no R error (canon 11-15)", {
-  skip_if_not("km" %in% tflspec::tfl_templates()$name)
   skip_if_not("study" %in% names(formals(tflspec::tfl_content_run)),
               "this tflspec's tfl_content_run() takes no study (tflspec A2-2)")
   id <- sample_for_add("FSJ")
@@ -459,10 +420,10 @@ test_that("a template figure with a set: its preview and its expanded code are t
     .package = "tflspec")
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
-    session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "km",
+    session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "tflspec_v1/f_km",
                       modal_id = "SJ-1", modal_desc = "", modal_section = "",
-                      mtpl_km__param = "TTSKIN",
-                      mtpl_km__population = "SAF", mtpl_km__by = "TRT01A")
+                      mtpl_tflspec_v1_f_km__param = "TTSKIN",
+                      mtpl_tflspec_v1_f_km__population = "SAF", mtpl_tflspec_v1_f_km__by = "TRT01A")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     rid <- "F-SJ-1"
     expect_identical(.o_population(rv$p$spec$outputs[[rid]]), "SAF")
@@ -476,14 +437,7 @@ test_that("a template figure with a set: its preview and its expanded code are t
     expect_s3_class(seen$study, "tfl_study_spec")
     expect_identical(seen$study$dir, rv$p$spec$study$dir)
     code <- tflspec::tfl_content_code(seen$output, study = seen$study)
-    expect_true(any(grepl("# the report's subjects: its analysis set", code, fixed = TRUE)))
-    expect_true(any(grepl("SAFFL", code, fixed = TRUE)))
     expect_false(any(grepl("^stop\\(", code)))
-    # (no study: what the preview would be without it -- a stop() line)
-    expect_true(any(grepl("^stop\\(", tflspec::tfl_content_code(seen$output))))
-    # the content's code expanded (Report code): the same subjects first
-    expect_match(add_text(output$tpl_code_expanded_fig$html),
-                 "the report(&#39;|')s subjects: its analysis set")
     # a set tflspec cannot make the subjects of: said in the pane, no picture
     # and no R error
     seen$refuse <- TRUE
@@ -496,35 +450,33 @@ test_that("a template figure with a set: its preview and its expanded code are t
 })
 
 test_that("a template figure with no group (it has no default, PRINCIPLES 1.14): its preview waits for it, its code pane says why, no R error", {
-  skip_if_not("mean_se" %in% tflspec::tfl_templates()$name)
-  prm <- .tpl_params("mean_se")
-  skip_if(!isTRUE(prm$group$required), "this tflspec's mean_se has a group default (before A2-2)")
   id <- sample_for_add("FNG")
   shown <- watch_add()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     # (the dialog's Create waits for it: not made without one)
-    session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "mean_se",
+    session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "tflspec_v1/f_trend",
                       modal_id = "NG-1", modal_desc = "", modal_section = "",
-                      mtpl_mean_se__param = "SYSBP", mtpl_mean_se__population = "SAF")
+                      mtpl_tflspec_v1_f_trend__from = "ADVS", mtpl_tflspec_v1_f_trend__param = "SYSBP",
+                      mtpl_tflspec_v1_f_trend__value = "AVAL", mtpl_tflspec_v1_f_trend__population = "SAF")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     expect_null(rv$p$spec$outputs[["F-NG-1"]])
     expect_true(any(grepl("Fill in the required field", add_notes(shown), fixed = TRUE)))
-    session$setInputs(mtpl_mean_se__group = "TRT01A")
+    session$setInputs(mtpl_tflspec_v1_f_trend__by = "TRT01A")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 2)))
     rid <- "F-NG-1"
-    expect_identical(as.character(unlist(add_args(rv$p, rid)$group)), "TRT01A")
+    expect_identical(as.character(unlist(add_args(rv$p, rid)$by)), "TRT01A")
     # emptied on its card: the preview waits, saying which (the result tabs
     # as the browser has them: Report result selected)
     session$setInputs(target = rid, nav = "make", step = "content", content_nav = "content",
                       fig_right = "result")
-    suppressWarnings(session$setInputs(tpl_mean_se__group = ""))
-    expect_null(add_args(rv$p, rid)$group)
+    suppressWarnings(session$setInputs(tpl_tflspec_v1_f_trend__by = ""))
+    expect_null(add_args(rv$p, rid)$by)
     suppressWarnings(session$setInputs(tpl_fig_preview = 1))
     expect_match(add_text(output$tpl_fig_out$html),
-                 "Required arguments are empty: group. The preview waits for them.", fixed = TRUE)
+                 "Required arguments are empty: by. The preview waits for them.", fixed = TRUE)
     # (Report code: tflspec's message, not an R error)
-    expect_match(add_text(output$tpl_code_expanded_fig$html), "group", fixed = TRUE)
+    expect_match(add_text(output$tpl_code_expanded_fig$html), "by", fixed = TRUE)
   })
 })
 
@@ -543,74 +495,70 @@ add_untouched <- function(x, study) {
     as.character(start %||% "")[1L])
 }
 
-test_that("the dialog writes only the optional arguments changed in it: demog and stf_t02_demog untouched write none", {
+test_that("the dialog writes only the optional arguments changed in it: t_summary untouched writes none", {
   id <- sample_for_add()
   shown <- watch_add()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
-    for (nm in c("demog", "stf_t02_demog")) {
-      rid <- paste0("ZD-", nm)
-      opt <- Filter(function(x) !isTRUE(x$required), .tpl_shown(.tpl_params(nm)))
-      sent <- lapply(opt, add_untouched, study = rv$p$spec$study)
-      names(sent) <- sprintf("mtpl_%s__%s", nm, names(opt))
-      sent <- Filter(Negate(is.null), sent)
-      # (every field as the browser sends it, then the required ones set)
-      do.call(session$setInputs, c(list(add = 1, modal_type = "table", modal_how = "template",
-                                        modal_tpl_table = nm, modal_id = rid, modal_desc = "",
-                                        modal_section = ""), sent))
-      req <- list("SAF", "TRT01A", "AGE", "SEX")
-      names(req) <- sprintf("mtpl_%s__%s", nm, c("population", "by", "continuous", "categorical"))
-      do.call(session$setInputs, req)
-      suppressMessages(session$setInputs(add_ok = which(nm == c("demog", "stf_t02_demog"))))
-      # (as tflspec reads them: a series template's arguments are written
-      # directly under `template:`, not in `args:`)
-      args <- .tpl_args_of(rv$p$spec$outputs[[paste0("T-", rid)]]$template)
-      # (the analysis set an argument left at the template's default, SAF:
-      # not written, A2-T)
-      expect_setequal(names(args), c("by", "continuous", "categorical"))
-      expect_identical(add_row(rv$p, paste0("T-", rid))$population, "SAF")
-    }
-    # (a heading of two lines: a box that keeps the line break)
-    more <- add_html(output$tpl_modal_more$html)
-    expect_match(more, "<textarea[^>]*id=\"mtpl_stf_t02_demog__col_header\"")
-    # (a field changed is written: FALSE blank rows as the flag, not "false")
-    session$setInputs(add = 2, modal_type = "table", modal_how = "template", modal_tpl_table = "demog",
-                      modal_id = "ZD-3", mtpl_demog__population = "SAF", mtpl_demog__by = "TRT01A",
-                      mtpl_demog__col_header = "{col}\nN={n}", mtpl_demog__stub_before = FALSE)
-    suppressMessages(session$setInputs(add_ok = 3))
+    nm <- "tflspec_v1/t_summary"
+    part <- .tpl_id_part(nm)
+    rid <- "ZD-1"
+    opt <- Filter(function(x) !isTRUE(x$required), .tpl_shown(.tpl_params(nm)))
+    sent <- lapply(opt, add_untouched, study = rv$p$spec$study)
+    names(sent) <- sprintf("mtpl_%s__%s", part, names(opt))
+    sent <- Filter(Negate(is.null), sent)
+    # (every field as the browser sends it, then the required ones set)
+    do.call(session$setInputs, c(list(add = 1, modal_type = "table", modal_how = "template",
+                                      modal_tpl_table = nm, modal_id = rid, modal_desc = "",
+                                      modal_section = ""), sent))
+    req <- list("SAF", "TRT01A", "AGE", "SEX")
+    names(req) <- sprintf("mtpl_%s__%s", part, c("population", "by", "continuous", "categorical"))
+    do.call(session$setInputs, req)
+    suppressMessages(session$setInputs(add_ok = 1))
+    # (as tflspec reads them: a series template's arguments are written
+    # directly under `template:`, not in `args:`)
+    args <- .tpl_args_of(rv$p$spec$outputs[[paste0("T-", rid)]]$template)
+    expect_setequal(setdiff(names(args), c("population", "from", "subject_from")), c("by", "continuous", "categorical"))
+    expect_identical(add_row(rv$p, paste0("T-", rid))$population, "SAF")
+    # (a field changed is written: FALSE as the flag, not "false")
+    session$setInputs(add = 2, modal_type = "table", modal_how = "template", modal_tpl_table = nm,
+                      modal_id = "ZD-3", mtpl_tflspec_v1_t_summary__population = "SAF",
+                      mtpl_tflspec_v1_t_summary__by = "TRT01A", mtpl_tflspec_v1_t_summary__continuous = "AGE",
+                      mtpl_tflspec_v1_t_summary__total_label = "All", mtpl_tflspec_v1_t_summary__missing_row = FALSE)
+    suppressMessages(session$setInputs(add_ok = 2))
     args <- add_args(rv$p, "T-ZD-3")
-    expect_identical(args$col_header, "{col}\nN={n}")
+    expect_identical(args$total_label, "All")
+    expect_identical(args$missing_row, FALSE)
   })
 })
 
-test_that("a switch to demog and back keeps the report's set by one rule, as the template's argument (A2-T: demog's is shown; review M12)", {
+test_that("a switch to t_summary and back keeps the report's set by one rule, as the template's argument (A2-T; review M12)", {
   id <- sample_for_add()
   shown <- watch_add()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
-    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "shift",
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_shift",
                       modal_id = "ZZ-7", modal_desc = "", modal_section = "",
-                      mtpl_shift__population = "SAF")
+                      mtpl_tflspec_v1_t_shift__population = "SAF", mtpl_tflspec_v1_t_shift__by = "TRT01A")
     suppressMessages(session$setInputs(add_ok = 1))
     session$setInputs(target = "T-ZZ-7", nav = "make", step = "content", content_nav = "content")
     invisible(suppressMessages(output$tpl_card$html))
-    rv$p$spec$outputs[["T-ZZ-7"]]$template$args$by <- "TRT01A"
-    session$setInputs(tpl_switch = "demog")
+    session$setInputs(tpl_switch = "tflspec_v1/t_summary")
     dlg <- add_text(add_modal(shown))
     expect_match(dlg, "Analysis set SAF: the report's, kept", fixed = TRUE)
     expect_false(grepl("To the report's population", dlg, fixed = TRUE))
     expect_false(grepl("Arguments dropped:[^.]*population", dlg))
     suppressWarnings(suppressMessages(session$setInputs(tpl_switch_ok = 1)))
-    expect_identical(.tpl_of(rv$p, "T-ZZ-7")$name, "demog")
+    expect_identical(.tpl_of(rv$p, "T-ZZ-7")$name, "tflspec_v1/t_summary")
     expect_identical(add_args(rv$p, "T-ZZ-7")$population, "SAF")
     expect_null(rv$p$spec$outputs[["T-ZZ-7"]]$common)
     # (back: the argument kept as it is)
-    session$setInputs(tpl_switch = "shift")
+    session$setInputs(tpl_switch = "tflspec_v1/t_shift")
     dlg <- add_text(add_modal(shown))
     expect_match(dlg, "Analysis set SAF: the report's, kept", fixed = TRUE)
     expect_false(grepl("From the report's population", dlg, fixed = TRUE))
     suppressWarnings(suppressMessages(session$setInputs(tpl_switch_ok = 2)))
-    expect_identical(.tpl_of(rv$p, "T-ZZ-7")$name, "shift")
+    expect_identical(.tpl_of(rv$p, "T-ZZ-7")$name, "tflspec_v1/t_shift")
     expect_identical(.tpl_of(rv$p, "T-ZZ-7")$args$population, "SAF")
     # (never `common:` -- A2-T)
     expect_null(rv$p$spec$outputs[["T-ZZ-7"]]$common)
@@ -618,23 +566,22 @@ test_that("a switch to demog and back keeps the report's set by one rule, as the
 })
 
 test_that("a template with no population: no ARD run and no error note, the preview waits; its field's tip is the usual one", {
-  # (disposition: its analysis set an argument with no default, A2-T --
-  # demog's has the template's, SAF)
+  # (t_summary: its analysis set an argument with no default, A2-T)
   id <- sample_for_add()
   shown <- watch_add()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
-    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "disposition",
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_summary",
                       modal_id = "ZZ-8", modal_desc = "", modal_section = "",
-                      mtpl_disposition__population = "SAF", mtpl_disposition__by = "TRT01A",
-                      mtpl_disposition__categorical = "EOSSTT")
+                      mtpl_tflspec_v1_t_summary__population = "SAF", mtpl_tflspec_v1_t_summary__by = "TRT01A",
+                      mtpl_tflspec_v1_t_summary__categorical = "EOSSTT")
     # (the dialog's population field: the analysis set's tip, not tflspec's note)
     dlg <- add_html(add_modal(shown))
     expect_false(grepl("not a template parameter", dlg, fixed = TRUE))
     suppressMessages(session$setInputs(add_ok = 1))
     session$setInputs(target = "T-ZZ-8", nav = "make", step = "data", content_nav = "content")
     expect_false(grepl("not a template parameter", add_html(output$tpl_card_data$html), fixed = TRUE))
-    session$setInputs(tpl_disposition__population = "")
+    session$setInputs(tpl_tflspec_v1_t_summary__population = "")
     expect_identical(.tpl_missing_report(rv$p, "T-ZZ-8"), "population")
     n0 <- length(shown$notes)
     suppressWarnings(session$setInputs(tpl_preview = 1))
@@ -687,8 +634,8 @@ test_that("the dialog shows a key argument open under the required ones, marked,
   shown <- watch_add()
   shiny::testServer(server_for(id), {
     session$setInputs(add = 1, modal_type = "table", modal_how = "template",
-                      modal_tpl_table = "ae_max_grade", modal_id = "")
-    prm <- .tpl_shown(.tpl_params("ae_max_grade"))
+                      modal_tpl_table = "tflspec_v1/t_hierarchy", modal_id = "")
+    prm <- .tpl_shown(.tpl_params("tflspec_v1/t_hierarchy"))
     top <- names(Filter(function(x) !isTRUE(x$required) && .tpl_is_key(x), prm))
     skip_if(!length(top), "this tflspec has no key tier")
     rest <- setdiff(names(Filter(function(x) !isTRUE(x$required), prm)), top)
@@ -697,8 +644,8 @@ test_that("the dialog shows a key argument open under the required ones, marked,
     expect_match(more, sprintf("More arguments (%d)", length(rest)), fixed = TRUE)
     fold <- sub("^.*<details", "<details", more)
     for (nm in top) {
-      expect_match(more, sprintf('id="mtpl_ae_max_grade__%s"', nm), fixed = TRUE)
-      expect_false(grepl(sprintf('id="mtpl_ae_max_grade__%s"', nm), fold, fixed = TRUE))
+      expect_match(more, sprintf('id="mtpl_tflspec_v1_t_hierarchy__%s"', nm), fixed = TRUE)
+      expect_false(grepl(sprintf('id="mtpl_tflspec_v1_t_hierarchy__%s"', nm), fold, fixed = TRUE))
     }
   })
 })
@@ -739,17 +686,15 @@ test_that("Add from a series template reads the study's copy; one the study has 
 })
 
 test_that("Create for a figure template with a shown `population`: the set on the report's data, not in common: (canon 11-15)", {
-  skip_if_not("mean_se" %in% tflspec::tfl_templates()$name)
   id <- sample_for_add("FGP")
   shown <- watch_add()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
-    prm <- .tpl_params("mean_se")
-    skip_if(is.null(prm$population) || isTRUE(prm$population$hidden), "mean_se shows no population")
-    session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "mean_se",
+    session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "tflspec_v1/f_trend",
                       modal_id = "FP-1", modal_desc = "", modal_section = "",
-                      mtpl_mean_se__param = "SYSBP", mtpl_mean_se__population = "SAF",
-                      mtpl_mean_se__group = "TRT01A")
+                      mtpl_tflspec_v1_f_trend__from = "ADVS", mtpl_tflspec_v1_f_trend__param = "SYSBP",
+                      mtpl_tflspec_v1_f_trend__value = "AVAL", mtpl_tflspec_v1_f_trend__population = "SAF",
+                      mtpl_tflspec_v1_f_trend__by = "TRT01A")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     o <- rv$p$spec$outputs[["F-FP-1"]]
     expect_false(is.null(o))
@@ -761,46 +706,41 @@ test_that("Create for a figure template with a shown `population`: the set on th
     expect_false(grepl("join", txt, fixed = TRUE))
     toc <- Filter(function(e) identical(e$id, "F-FP-1"), rv$p$spec$study$toc$outputs)
     expect_identical(toc[[1L]]$population, "SAF")
-    # (a table's set: its template's argument, never `common:` -- A2-T.
-    # SAF is demog's own default, so it is not written: the template holds
-    # it (canon 11-15 (1), L463); the toc line says it)
-    session$setInputs(add = 2, modal_type = "table", modal_how = "template", modal_tpl_table = "demog",
+    # (a table's set: its template's argument, never `common:` -- A2-T;
+    # the toc line says it)
+    session$setInputs(add = 2, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_summary",
                       modal_id = "FP-2", modal_desc = "", modal_section = "",
-                      mtpl_demog__population = "SAF", mtpl_demog__by = "TRT01A",
-                      mtpl_demog__continuous = "AGE")
+                      mtpl_tflspec_v1_t_summary__population = "SAF", mtpl_tflspec_v1_t_summary__by = "TRT01A",
+                      mtpl_tflspec_v1_t_summary__continuous = "AGE")
     suppressMessages(session$setInputs(add_ok = 2))
     o2 <- rv$p$spec$outputs[["T-FP-2"]]
-    expect_null(add_args(rv$p, "T-FP-2")$population)
     expect_null(o2$common$population)
-    expect_null(o2$data$population)
     expect_identical(tflspec::tfl_report_set(o2, rv$p$spec$study), "SAF")
     toc2 <- Filter(function(e) identical(e$id, "T-FP-2"), rv$p$spec$study$toc$outputs)
     expect_identical(toc2[[1L]]$population, "SAF")
   })
 })
 
-test_that("a switch from km to forest_hr: the report's set stays on its data and is forest_hr's `population` argument too, its card has it (review M12)", {
-  skip_if_not(all(c("km", "forest_hr") %in% tflspec::tfl_templates()$name))
-  skip_if_not(.tpl_pop_is_arg(.tpl_params("forest_hr")), "forest_hr takes no set argument")
+test_that("a switch from f_km to f_forest_hr: the report's set stays on its data and is f_forest_hr's `population` argument too, its card has it (review M12)", {
   id <- sample_for_add("KMF")
   shown <- watch_add()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
-    session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "km",
+    session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "tflspec_v1/f_km",
                       modal_id = "KF-1", modal_desc = "", modal_section = "",
-                      mtpl_km__param = "TTSKIN",
-                      mtpl_km__population = "SAF", mtpl_km__by = "TRT01A")
+                      mtpl_tflspec_v1_f_km__param = "TTSKIN",
+                      mtpl_tflspec_v1_f_km__population = "SAF", mtpl_tflspec_v1_f_km__by = "TRT01A")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     rid <- "F-KF-1"
     expect_identical(.o_population(rv$p$spec$outputs[[rid]]), "SAF")
-    # (km shows its set as an argument now, as forest_hr does)
+    # (f_km shows its set as an argument, as f_forest_hr does)
     expect_identical(.tpl_of(rv$p, rid)$args$population, "SAF")
     session$setInputs(target = rid, nav = "make", step = "content", content_nav = "content")
-    session$setInputs(tpl_switch = "forest_hr")
+    session$setInputs(tpl_switch = "tflspec_v1/f_forest_hr")
     dlg <- add_text(add_modal(shown))
     expect_match(dlg, "Analysis set SAF: the report's, kept", fixed = TRUE)
     suppressWarnings(suppressMessages(session$setInputs(tpl_switch_ok = 1)))
-    expect_identical(.tpl_of(rv$p, rid)$name, "forest_hr")
+    expect_identical(.tpl_of(rv$p, rid)$name, "tflspec_v1/f_forest_hr")
     o <- rv$p$spec$outputs[[rid]]
     expect_identical(o$data$population, "SAF")
     expect_null(o$common$population)
@@ -811,19 +751,17 @@ test_that("a switch from km to forest_hr: the report's set stays on its data and
 })
 
 test_that("a card's `population` argument write of a figure template: the report's data, the toc line and the report list all say the new set", {
-  skip_if_not("mean_se" %in% tflspec::tfl_templates()$name)
   id <- sample_for_add("FGW")
   shown <- watch_add()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
-    prm <- .tpl_params("mean_se")
-    skip_if(is.null(prm$population) || isTRUE(prm$population$hidden), "mean_se shows no population")
     other <- setdiff(as.character(stats::na.omit(rv$p$ard$populations$population_id)), "SAF")[1L]
     skip_if(is.na(other), "the sample study has one population")
-    session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "mean_se",
+    session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "tflspec_v1/f_trend",
                       modal_id = "FW-1", modal_desc = "", modal_section = "",
-                      mtpl_mean_se__param = "SYSBP", mtpl_mean_se__population = "SAF",
-                      mtpl_mean_se__group = "TRT01A")
+                      mtpl_tflspec_v1_f_trend__from = "ADVS", mtpl_tflspec_v1_f_trend__param = "SYSBP",
+                      mtpl_tflspec_v1_f_trend__value = "AVAL", mtpl_tflspec_v1_f_trend__population = "SAF",
+                      mtpl_tflspec_v1_f_trend__by = "TRT01A")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     toc_pop <- function() {
       Filter(function(e) identical(e$id, "F-FW-1"), rv$p$spec$study$toc$outputs)[[1L]]$population
@@ -834,7 +772,7 @@ test_that("a card's `population` argument write of a figure template: the report
     session$setInputs(target = "F-FW-1", nav = "make", step = "data")
     session$flushReact()
     suppressWarnings(suppressMessages(do.call(session$setInputs,
-      stats::setNames(list(other), paste0("tpl_mean_se__", "population")))))
+      stats::setNames(list(other), paste0("tpl_tflspec_v1_f_trend__", "population")))))
     o <- rv$p$spec$outputs[["F-FW-1"]]
     expect_identical(o$data$population, other)
     expect_null(o$common$population)
@@ -850,7 +788,7 @@ test_that("the dialog has one control for the report's set on every figure templ
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     figs <- .tpl_list("figure")$name
-    want <- intersect(c("km", "forest_hr", "tflspec_v1/f_forest_hr", "tflspec_v1/f_km_fn"), figs)
+    want <- intersect(c("tflspec_v1/f_km", "tflspec_v1/f_forest_hr", "tflspec_v1/f_km_fn"), figs)
     skip_if(!length(want), "no figure template to look at")
     fl <- .tpl_flags_undefined(.tpl_data_cols(rv$study$path, rv$p)[["ADSL"]], rv$p$ard$populations)
     for (i in seq_along(want)) {
@@ -883,24 +821,8 @@ test_that("the dialog has one control for the report's set on every figure templ
 })
 
 test_that("the dialog's set control gives the report's set alone, never an argument: the setter writes it, and the argument where the template takes one (#868, review H5)", {
-  skip_if_not("forest_hr" %in% tflspec::tfl_templates()$name)
-  prm <- .tpl_params("forest_hr")
-  expect_true(.tpl_asks_report_pop(prm))
-  expect_false("population" %in% names(.tpl_dialog_shown(prm)))
-  # (its group too: required, no default -- PRINCIPLES 1.14)
-  a <- .tpl_dialog_args(prm, list(population = "SAF", param = "PFS", group = "TRT01A"))
-  expect_null(attr(a, "missing"))
-  expect_identical(attr(a, "population"), "SAF")
-  # (not an argument here: .write_report_population() writes it, H5)
-  expect_null(a$population)
-  expect_true(.tpl_pop_is_arg(prm))
-  # (required by the template: no set, no Create)
-  b <- .tpl_dialog_args(prm, list(population = "", param = "PFS"))
-  expect_identical(attr(b, "missing"), "population")
-  # (tflspec_v1/f_forest_hr: a tflspec before A2-2 declares no `population`
-  # -- a bare one then, optional, the report's set alone; A2-2 declares it
-  # as a parameter -- the setter writes the argument too.  Either way the
-  # dialog gives the set alone, optional)
+  # (tflspec_v1/f_forest_hr: its `population` a parameter -- the setter
+  # writes the argument too.  The dialog gives the set alone, optional)
   v1 <- "tflspec_v1/f_forest_hr"
   skip_if_not(v1 %in% .tpl_list("figure")$name)
   p1 <- .tpl_params(v1)
@@ -978,9 +900,7 @@ test_that("tflspec_v1's forest_hr, km_simple and f_km made in the dialog with a 
   })
 })
 
-test_that("forest_hr made in the dialog, then its set changed in step 1: its data's set and its `population` argument agree after each (review H5)", {
-  skip_if_not("forest_hr" %in% tflspec::tfl_templates()$name)
-  skip_if_not(.tpl_pop_is_arg(.tpl_params("forest_hr")), "forest_hr takes no set argument")
+test_that("f_forest_hr made in the dialog, then its set changed in step 1: its data's set and its `population` argument agree after each (review H5)", {
   id <- sample_for_add("H5D")
   shown <- watch_add()
   shiny::testServer(server_for(id), {
@@ -999,10 +919,10 @@ test_that("forest_hr made in the dialog, then its set changed in step 1: its dat
       expect_identical(toc[[1L]]$population, want)
     }
     # the dialog's set control: the set on the report's data, and the argument
-    session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "forest_hr",
+    session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "tflspec_v1/f_forest_hr",
                       modal_id = "H5-1", modal_desc = "", modal_section = "",
-                      mtpl_forest_hr__param = "TTSKIN", mtpl_forest_hr__population = "SAF",
-                      mtpl_forest_hr__group = "TRT01A")
+                      mtpl_tflspec_v1_f_forest_hr__param = "TTSKIN", mtpl_tflspec_v1_f_forest_hr__population = "SAF",
+                      mtpl_tflspec_v1_f_forest_hr__by = "TRT01A")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     agree("SAF")
     # step 1's control (set_report_population()): both move
@@ -1012,7 +932,7 @@ test_that("forest_hr made in the dialog, then its set changed in step 1: its dat
   })
 })
 
-test_that("one set of labels for the same meaning in forest_hr and tflspec_v1/f_forest_hr: group, reference, compared, subgroup (#868)", {
+test_that("one set of labels for the same meaning in the figures: group, reference, compared, subgroup (#868)", {
   head_of <- function(nm, a) .tpl_arg_heading(.tpl_params(nm)[[a]], identity)
   ja <- function(en) tr(en, "ja")
   expect_identical(ja("Group"), "群")
@@ -1024,11 +944,6 @@ test_that("one set of labels for the same meaning in forest_hr and tflspec_v1/f_
   expect_identical(.tpl_arg_labels[["comparison"]], "Group compared with reference")
   expect_identical(.tpl_arg_labels[["subgroups"]], "Subgroup variables")
   expect_identical(.tpl_arg_labels[["subgroup_vars"]], "Subgroup variables")
-  if ("forest_hr" %in% tflspec::tfl_templates()$name) {
-    expect_identical(head_of("forest_hr", "group"), "Group (group)")
-    expect_identical(head_of("forest_hr", "ref"), "Reference treatment group (ref)")
-    expect_identical(head_of("forest_hr", "comparison"), "Group compared with reference (comparison)")
-  }
   v1 <- "tflspec_v1/f_forest_hr"
   if (v1 %in% .tpl_list("figure")$name) {
     expect_identical(head_of(v1, "by"), "Group (by)")

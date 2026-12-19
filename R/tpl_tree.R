@@ -1,0 +1,187 @@
+# The add-report dialog's template list as a tree (spec 2-4-7-1, 2-4-7-1-1,
+# 2-4-7-1-2; canon 12-14): two kinds of template -- the page and look
+# styles (no processing: a page style holds a page only, a content style
+# content cards or a figure's style), and the templates with processing,
+# shown by kind as the tree of the processing template each extends (its
+# `extends:` less the styles).  The list of a kind: the "Page and look"
+# heading (every page style; the content styles of that kind) and the
+# kind's heading; templates of no kind and no parent under "Other".  A
+# template with two processing parents, a parent not found, or parents
+# that go round is not hidden: it is marked, under its first parent (or at
+# the top of its heading when none is found).  No shiny here (canon 1.43).
+
+# Every template a study may use, a row each: name ("<series>/<t>", or a
+# tflspec template's own name), label, style ("page", "content" or NA for
+# a template with processing), kinds (a list: the kinds of its blocks and
+# cards, none for none), parents (a list: the names its `extends:` gives
+# that are no style, in the order written).  `dir`: the study whose
+# series copies are listed (NULL: the installed series).
+.tpl_tree_rows <- function(dir = NULL, lister = NULL) {
+  if (is.null(lister)) lister <- if (is.null(dir)) .tpl_series_lister() else .tpl_copied_lister(dir)
+  s <- if (is.function(lister)) tryCatch(lister(), error = function(e) NULL)
+  rows <- list()
+  if (is.data.frame(s) && nrow(s)) {
+    s <- s[!duplicated(s$name), , drop = FALSE]
+    for (i in seq_len(nrow(s))) {
+      files <- sort(list.files(tflspec::.series_templates_dir(s$path[[i]]), "\\.yml$", full.names = TRUE))
+      for (fl in files) {
+        nm <- paste0(s$name[[i]], "/", sub("\\.yml$", "", basename(fl)))
+        rows[[length(rows) + 1L]] <- .tpl_tree_head(nm, fl, dir)
+      }
+    }
+  }
+  # (the series' templates only: no registered ones, tflspec#1340 B1)
+  if (!length(rows)) {
+    return(data.frame(name = character(), label = character(), style = character(),
+                      kinds = I(list()), parents = I(list())))
+  }
+  out <- data.frame(name = vapply(rows, `[[`, "", "name"),
+                    label = vapply(rows, `[[`, "", "label"),
+                    style = vapply(rows, `[[`, "", "style"))
+  out$kinds <- I(lapply(rows, `[[`, "kinds"))
+  # (a parent's name in the template's own series; a style is no parent)
+  styles <- out$name[!is.na(out$style)]
+  out$parents <- I(lapply(rows, function(r) {
+    if (!length(r$extends)) return(character())
+    ser <- if (grepl("/", r$name, fixed = TRUE)) sub("/.*$", "", r$name) else ""
+    p <- ifelse(grepl("/", r$extends, fixed = TRUE) | !nzchar(ser), r$extends, paste0(ser, "/", r$extends))
+    p[!p %in% styles]
+  }))
+  out
+}
+
+# One series template's row (.tpl_tree_rows()): its definition as tflspec
+# reads it (the chain folded: its kinds, whether it is a style), its own
+# file's `extends:`.  A chain tflspec cannot read (a parent not found, a
+# chain that goes round): the file alone.  Kept by the file's time.
+.tpl_tree_head <- function(name, file, dir = NULL) {
+  key <- paste("tree", name, file, as.numeric(file.mtime(file)), dir %||% "")
+  hit <- .tpl_head_cache[[key]]
+  if (!is.null(hit)) return(hit)
+  ns <- asNamespace("tflspec")
+  rd <- get0(".tpl_def", envir = ns, mode = "function")
+  en <- get0(".tpl_extends_names", envir = ns, mode = "function")
+  ki <- get0(".tpl_kind_items", envir = ns, mode = "function")
+  rf <- get0(".series_read_yaml", envir = ns, mode = "function")
+  own <- if (is.function(rf)) tryCatch(rf(file), error = function(e) NULL)
+  if (!is.list(own)) own <- list()
+  ext <- if (is.function(en)) en(own[["extends"]]) else unlist(own[["extends"]])
+  ext <- as.character(ext[vapply(ext, function(e) is.character(e) && length(e) == 1L, NA)])
+  y <- if (is.function(rd)) tryCatch(rd(name, dir), error = function(e) NULL)
+  stem <- sub("^.*/", "", name)
+  if (is.list(y)) {
+    kinds <- as.character(attr(y, "kinds"))
+    is_style <- identical(attr(y, "style"), stem)
+  } else {
+    k <- if (is.function(ki)) tryCatch(ki(own, ""), error = function(e) NULL)
+    kinds <- if (is.data.frame(k) && nrow(k)) {
+      Reduce(intersect, strsplit(k$kinds, "|", fixed = TRUE))
+    } else character()
+    is_style <- length(own) > 0L && all(names(own) %in% c("name", "label", "extends", "page", "content", "figure_style")) &&
+      any(c("page", "content", "figure_style") %in% names(own))
+  }
+  style <- NA_character_
+  if (is_style) {
+    # (a page style holds a page only; a content style its kind's look)
+    look <- any(c("content", "figure_style") %in% names(own))
+    style <- if (look) "content" else "page"
+    if (look && !length(kinds) && !is.null(own[["figure_style"]])) kinds <- "figure"
+  }
+  lab <- own[["label"]]
+  h <- list(name = name, style = style, kinds = kinds, extends = ext,
+            label = if (is.character(lab) && length(lab) == 1L && !is.na(lab)) trimws(lab) else "")
+  assign(key, h, envir = .tpl_head_cache)
+  h
+}
+
+# The template a kind's list is opened with: the kind's usual one
+# (.tpl_list_first: t_summary, f_km, l_records), else the first that is
+# no sample ("sample_*": a series' example is never the choice made for
+# the user, tflplanner#1203 G8), else the first; "" for none
+.tpl_tree_first <- function(names, kind) {
+  if (!length(names)) return("")
+  short <- sub("^.*/", "", names)
+  at <- c(which(short %in% .tpl_list_first[[kind]]), which(!startsWith(short, "sample_")), 1L)
+  names[[at[[1L]]]]
+}
+
+# The list of one kind of report (spec 2-4-7-1): a row a line, in the order
+# shown -- group (the kind, "other", then "page_look" at the bottom: the
+# templates with processing above, the styles last, 2-4-7-1), name, label,
+# depth (0 at the heading), path (the names from the top, "a > b"), warn
+# (NA, or why it is marked: "parents", "missing", "cycle"), parent (the
+# first parent's name written, NA for none), selectable (a style is not,
+# until a report takes several templates), by_name (the line's place in
+# its heading in name order, 2-4-7-1-3: the list shown either way).
+.tpl_tree <- function(kind, rows = .tpl_tree_rows()) {
+  none <- data.frame(group = character(), name = character(), label = character(),
+                     depth = integer(), path = character(), warn = character(),
+                     parent = character(), selectable = logical(), by_name = integer())
+  if (!nrow(rows)) return(none)
+  stem <- function(n) sub("^[^/]*/", "", n)
+  # page and look: the page styles, the content styles of this kind
+  st <- rows[!is.na(rows$style), , drop = FALSE]
+  st <- st[st$style == "page" | vapply(st$kinds, function(k) kind %in% k, NA), , drop = FALSE]
+  st <- st[order(st$style != "page", st$name), , drop = FALSE]
+  look <- if (nrow(st)) {
+    data.frame(group = "page_look", name = st$name, label = st$label, depth = 0L,
+               path = stem(st$name), warn = NA_character_, parent = NA_character_, selectable = FALSE,
+               by_name = seq_len(nrow(st)))
+  } else none
+  # processing templates: a kind of no template is its parent's
+  pr <- rows[is.na(rows$style), , drop = FALSE]
+  if (!nrow(pr)) return(look)
+  first <- vapply(pr$parents, function(p) if (length(p)) p[[1L]] else NA_character_, "")
+  kinds_of <- function(i, seen = character()) {
+    k <- pr$kinds[[i]]
+    if (length(k)) return(k)
+    j <- match(first[[i]], pr$name)
+    if (is.na(j) || pr$name[[i]] %in% seen) return(character())
+    kinds_of(j, c(seen, pr$name[[i]]))
+  }
+  ks <- lapply(seq_len(nrow(pr)), kinds_of)
+  # (a parent's chain that comes back to the template)
+  goes_round <- function(i) {
+    seen <- pr$name[[i]]
+    j <- match(first[[i]], pr$name)
+    while (!is.na(j)) {
+      if (pr$name[[j]] %in% seen) return(TRUE)
+      seen <- c(seen, pr$name[[j]])
+      j <- match(first[[j]], pr$name)
+    }
+    FALSE
+  }
+  warn <- rep(NA_character_, nrow(pr))
+  for (i in seq_len(nrow(pr))) {
+    if (length(pr$parents[[i]]) > 1L) warn[[i]] <- "parents"
+    if (!is.na(first[[i]]) && is.na(match(first[[i]], pr$name))) warn[[i]] <- "missing"
+    if (goes_round(i)) warn[[i]] <- "cycle"
+  }
+  # the heading's tree: roots (no parent, a parent not in this heading or
+  # not found, a chain that goes round), then each one's children
+  tree_of <- function(at, group) {
+    if (!length(at)) return(none)
+    par <- first[at]
+    par[!par %in% pr$name[at] | warn[at] %in% "cycle"] <- NA_character_
+    out <- list()
+    walk <- function(n, depth, path) {
+      i <- at[match(n, pr$name[at])]
+      p <- c(path, stem(n))
+      out[[length(out) + 1L]] <<- data.frame(
+        group = group, name = n, label = pr$label[[i]], depth = depth,
+        path = paste(p, collapse = " > "), warn = warn[[i]], parent = stem(first[[i]]),
+        selectable = TRUE, by_name = NA_integer_)
+      kids <- sort(pr$name[at][par %in% n])
+      for (k in kids) walk(k, depth + 1L, p)
+    }
+    tops <- pr$name[at][is.na(par)]
+    for (r in sort(tops)) walk(r, 0L, character())
+    d <- do.call(rbind, out)
+    # (in name order: by the name without its series, then the series)
+    d$by_name <- order(order(tolower(stem(d$name)), d$name))
+    d
+  }
+  in_kind <- which(vapply(ks, function(k) kind %in% k, NA))
+  other <- which(!lengths(ks))
+  rbind(tree_of(in_kind, kind), tree_of(other, "other"), look)
+}

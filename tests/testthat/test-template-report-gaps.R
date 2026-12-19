@@ -11,19 +11,27 @@ tpl_sample_planner <- function() {
 
 tpl_demog_output <- function(id = "T-99") {
   tflspec::tfl_set_report_set(tflspec::tfl_output(id, "table",
-                      template = list(name = "demog",
+                      template = list(name = "tflspec_v1/t_summary",
                                     args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
 }
 
 # ---- tflspec gives nothing ------------------------------------------------------
 
-test_that("no templates from tflspec is an empty list of them", {
-  testthat::local_mocked_bindings(tfl_templates = function(...) stop("none"), .package = "tflspec")
-  # (and no series: their templates are listed too)
+test_that("no series is an empty list of templates (there are none outside the series, tflspec#1340)", {
   testthat::local_mocked_bindings(.tpl_series_lister = function() NULL)
   x <- .tpl_list("table")
   expect_identical(names(x), c("name", "kind"))
   expect_identical(nrow(x), 0L)
+})
+
+test_that("a kind's list starts with its usual template, the series' samples last, still listed (tflplanner#1203 G8)", {
+  for (k in names(.tpl_list_first)) {
+    x <- .tpl_list(k)$name
+    expect_identical(x[1L], paste0("tflspec_v1/", .tpl_list_first[[k]]), info = k)
+    smp <- grepl("/sample_", x, fixed = TRUE)
+    if (any(smp)) expect_true(all(which(smp) > max(which(!smp))), info = k)
+  }
+  expect_true("tflspec_v1/sample_dm_fn" %in% .tpl_list("table")$name)
 })
 
 test_that("a series' templates are listed by kind, \"<series>/<template>\", with their labels", {
@@ -55,7 +63,7 @@ test_that("a series' templates are listed by kind, \"<series>/<template>\", with
   expect_identical(x$kind, c("table", "figure"))
   expect_identical(x$label, c("Demographics", "KM curves"))
   expect_identical(.tpl_desc_of("demo_v1/km", x), "KM curves")
-  expect_identical(.tpl_desc_of("demog", x), .tpl_desc[["demog"]])
+  expect_identical(.tpl_desc_of("demog", x), "")
   expect_identical(.tpl_desc_of("no/such", x), "")
   # (no series, or a tflspec without them: none)
   expect_identical(nrow(.tpl_series_templates(NULL)), 0L)
@@ -70,17 +78,9 @@ test_that("the templates of a kind nobody has are an empty list too", {
   expect_identical(nrow(x), 0L)
 })
 
-test_that("parameters tflspec gives without names are named by their own name", {
-  testthat::local_mocked_bindings(
-    tfl_template_params = function(name) list(list(name = "by"), list(name = "data")),
-    .package = "tflspec")
-  expect_identical(names(.tpl_params("whatever")), c("by", "data"))
-})
-
-test_that("a template tflspec does not know has no parameters", {
-  testthat::local_mocked_bindings(tfl_template_params = function(name) stop("unknown"),
-                                  .package = "tflspec")
+test_that("a name of no series (an old study's registered template) has no parameters", {
   expect_identical(.tpl_params("whatever"), list())
+  expect_identical(.tpl_params("demog"), list())
 })
 
 # ---- the study's data -----------------------------------------------------------
@@ -249,15 +249,17 @@ test_that("a report's file with the template and arguments set, in the template'
   skip_on_cran()
   p <- tpl_sample_planner()
   p <- .spec_add_output(p, tpl_demog_output(), population = "SAF")
-  o <- .tpl_output(p, "T-99", list(zzz = 1, population = "ENR"), name = "disposition")
-  expect_identical(o$template$name, "disposition")
+  o <- .tpl_output(p, "T-99", list(zzz = 1, population = "ENR"), name = "tflspec_v1/t_dm_baseline")
+  expect_identical(o$template$name, "tflspec_v1/t_dm_baseline")
   # (the analysis set is the template's argument, A2-T: the report's old
   # `common: population` goes, the set written once)
-  expect_identical(names(o$template$args), c("population", "zzz"))
-  expect_identical(o$template$args$population, "ENR")
+  # (a series template's arguments: directly under `template:`)
+  args <- .tpl_args_of(o$template)
+  expect_identical(setdiff(names(args), c("from", "subject_from")), c("population", "zzz"))
+  expect_identical(args$population, "ENR")
   expect_null(o$common)
   # the name kept when none is given
-  expect_identical(.tpl_output(p, "T-99", list())$template$name, "demog")
+  expect_identical(.tpl_output(p, "T-99", list())$template$name, "tflspec_v1/t_summary")
 })
 
 test_that("what tflspec filled from the study: nothing for a report that is not there", {
@@ -275,7 +277,7 @@ test_that("a report added with a section, and one added twice is refused", {
   expect_identical(entry$section, "Safety")
   expect_identical(entry$label, "Demographics")
   expect_identical(entry$population, "SAF")
-  expect_identical(.tpl_of(q, "T-99")$name, "demog")
+  expect_identical(.tpl_of(q, "T-99")$name, "tflspec_v1/t_summary")
   expect_error(.spec_add_output(q, tpl_demog_output()), "already on the list")
 })
 
@@ -317,25 +319,17 @@ test_that("the verbs after a template's call: the ones its program has", {
   expect_identical(.tpl_code_fns(p, code_id), character())
 })
 
-# demog's study items: in its call with tflspec#780 (tfl_tpl(study = )), none with #764
-.demog_study_fns <- if ("study" %in% names(formals(tflspec::tfl_tpl))) {
-  c("plan_cells", "plan_stub", "plan_style")
-} else character()
+# a series template's program has no template call: the study standard's
+# items are the resolved report's own (.tpl_code_fns() finds none after a call)
+.demog_study_fns <- character()
 
 test_that("the verbs after a template's call in the program tflspec writes now", {
   skip_on_cran()
-  # (demog and summary take the study standard's verbs as their arguments,
-  # tflspec#764 / #785, in their call's `study = list(` (tflspec#780), and
-  # their programs have none after the call)
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-99", "table",
-                           template = list(name = "summary",
+                           template = list(name = "tflspec_v1/t_summary",
                                          args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
   p <- .spec_add_output(tpl_sample_planner(), o, population = "SAF")
   expect_identical(.tpl_code_fns(p, "T-99"), .demog_study_fns)
-  q <- .spec_add_output(tpl_sample_planner(), tpl_demog_output(), population = "SAF")
-  # (demog's study items are in its call, `study = list(`, tflspec#780: the
-  # verbs of those, from the template record; none with tflspec#764)
-  expect_identical(.tpl_code_fns(q, "T-99"), .demog_study_fns)
 })
 
 test_that("a program with no template call, or that tflspec cannot make, has no verbs", {
@@ -344,45 +338,33 @@ test_that("a program with no template call, or that tflspec cannot make, has no 
   testthat::local_mocked_bindings(tfl_content_code = function(...) c("plan_cells(x)", "plan_labels(y)"),
                                   .package = "tflspec")
   expect_identical(.tpl_code_fns(p, "T-99"), .demog_study_fns)
-  testthat::local_mocked_bindings(
-    tfl_content_code = function(...) c("tpl_demog(x)", "  plan_cells(x)", "not a verb", "plan_labels(y)"),
-    .package = "tflspec")
-  # (the call's own items first, those the lines after it say again counted
-  # there: the lines' verbs last, in their order)
-  expect_identical(.tpl_code_fns(p, "T-99"),
-                   c(setdiff(.demog_study_fns, c("plan_cells", "plan_labels")), "plan_cells", "plan_labels"))
   testthat::local_mocked_bindings(tfl_content_code = function(...) stop("cannot"),
                                   .package = "tflspec")
   expect_identical(.tpl_code_fns(p, "T-99"), .demog_study_fns)
 })
 
 test_that("a template's name in a report's file, and its call in the program", {
-  expect_identical(.tpl_spec_name(list(template = list(name = "demog"))), "demog")
+  expect_identical(.tpl_spec_name(list(template = list(name = "tflspec_v1/t_summary"))), "tflspec_v1/t_summary")
   expect_null(.tpl_spec_name(list(template = list(args = list()))))
   expect_null(.tpl_spec_name(list(template = "km_simple")))
   expect_null(.tpl_spec_name(list()))
-  expect_identical(.tpl_call_name("demog"), "tfl_tpl()")
   # (one form whatever the template, the name not repeated: #751 item 7)
-  expect_identical(.tpl_call_name("no_such_template"), "tfl_tpl()")
   expect_identical(.tpl_call_name("tflspec_v1/t_summary"), "tfl_template_resolve()")
   # (data_id, the analysis data's id, is drawn in the data step)
-  expect_identical(.tpl_arg_section("demog", "data_id"), "data")
-  expect_identical(.tpl_arg_section("stf_t02_demog", "data_id"), "data")
   expect_identical(.tpl_arg_section("no_such_template", "data_id"), "data")
 })
 
 test_that("a template's analysis set is its argument, in the data step: none takes it from the report's population (A2-T)", {
-  # (demog's and stf_t02_demog's a shown argument now, tflspec#984)
-  expect_false(.tpl_pop_of_report(.tpl_params("demog")))
-  expect_false(.tpl_pop_of_report(.tpl_params("stf_t02_demog")))
-  expect_identical(.tpl_arg_section("demog", "population"), "data")
-  expect_false(.tpl_pop_of_report(.tpl_params("hierarchical")))
-  expect_false(.tpl_pop_of_report(.tpl_params("km")))
+  # (a shown argument of the series' templates)
+  expect_false(.tpl_pop_of_report(.tpl_params("tflspec_v1/t_summary")))
+  expect_false(.tpl_pop_of_report(.tpl_params("tflspec_v1/t_dm_baseline")))
+  expect_identical(.tpl_arg_section("tflspec_v1/t_summary", "population"), "data")
+  expect_false(.tpl_pop_of_report(.tpl_params("tflspec_v1/t_hierarchy")))
+  expect_false(.tpl_pop_of_report(.tpl_params("tflspec_v1/f_km")))
   expect_false(.tpl_pop_of_report(list()))
-  # (demog's has the template's default, SAF: not empty; disposition's none)
-  expect_identical(.tpl_missing("demog", list(by = "TRT01A")), character())
-  expect_identical(.tpl_missing("demog", list()), "by")
-  expect_true("population" %in% .tpl_missing("disposition", list(by = "TRT01A")))
+  # (t_summary's population and by required, neither with a default)
+  expect_identical(.tpl_missing("tflspec_v1/t_summary", list(population = "SAF", by = "TRT01A")), character())
+  expect_true("by" %in% .tpl_missing("tflspec_v1/t_summary", list(population = "SAF")))
 })
 
 test_that("a table field's column choices are the template's data's, not every dataset's (gui-checks-1 D3)", {

@@ -275,14 +275,13 @@ test_that("the choice words are tflspec's list, no copy (CG-4)", {
   for (w in words) expect_length(.choice_values(w, ctx, values = "f"), 1L)
 })
 
-test_that("a template of no series file: today's params and sections", {
+test_that("a template of no series file: no params; its sections by the argument's name", {
   local_defs_reset()
   testthat::local_mocked_bindings(
     tfl_arg_defs = function(fn = NULL, template = NULL) stop("template: no file"),
     .package = "tflspec")
-  old <- tryCatch(tflspec::tfl_template_params("demog"), error = function(e) list())
-  p <- .tpl_params("demog")
-  expect_identical(names(p), unname(vapply(old, function(x) x$name, "")))
+  # (a name of no series -- an old study's registered template, tflspec#1340)
+  expect_identical(.tpl_params("demog"), list())
   expect_identical(.tpl_arg_section("demog", "population"), "data")
   expect_identical(.tpl_arg_section("demog", "title"), "page")
   expect_null(.tpl_defs("demog"))

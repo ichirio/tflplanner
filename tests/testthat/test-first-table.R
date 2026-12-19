@@ -255,13 +255,13 @@ test_that("a template says whether the study's data can draw it", {
                    tr(c("Efficacy: time to event", "Safety"), "ja"))
   expect_false(identical(tr("Efficacy: time to event", "ja"), "Efficacy: time to event"))
   # a template's line: the new report's dialog's for the same name (a series
-  # template's label first, the app's own next), else its own label (#864)
+  # template's label), else its own label (#864)
   ser <- data.frame(name = c("s1/forest_hr", "s1/demog"), kind = c("figure", "table"),
                     label = c("Forest plot, hazard ratio by subgroup", "Demog"))
   lab <- .fig_template_label(c("forest_hr", "mean_se", "demog", "zz"),
                              c("Forest: own", "Mean SE", "Demog own", "ZZ"), ser)
-  expect_identical(lab, c("Forest plot, hazard ratio by subgroup", .tpl_desc_of("mean_se", ser),
-                          .tpl_desc_of("demog", ser), "ZZ"))
+  # (a figure's line: the series' figure templates only -- "demog" is a table)
+  expect_identical(lab, c("Forest plot, hazard ratio by subgroup", "Mean SE", "Demog own", "ZZ"))
   expect_false(identical(tr(lab[1L], "ja"), lab[1L]))
   # a tflspec without the columns: grouped by kind, nothing greyed
   tc2 <- .fig_template_choices(tp[c("template", "kind", "label")], character(), w)
@@ -292,51 +292,51 @@ test_that("first_listing() writes the listing and its columns from the data", {
 })
 
 test_that("a listing's columns are a field of their own: the data's, in order, each its heading and width", {
-  prm <- .tpl_params("listing")
+  prm <- list(columns = .cols_prm())
   expect_true(.tpl_is_columns(prm$columns))
   expect_identical(.tpl_type(prm$columns), "columns")
-  expect_identical(.tpl_type(prm$sort), "vars")
   # the field says the list field's lines: read back as the template's columns
   v <- .tpl_value("USUBJID | Subject\nAEDECOD | Preferred term | 30 | TRUE", "columns", prm$columns)
   expect_identical(v[[2L]], list(vars = "AEDECOD", label = "Preferred term", width = 30L, collapse_repeats = TRUE))
   # drawn: the dataset's columns with their labels, the rows as they start
   d <- list(ADAE = data.frame(USUBJID = "1", AEDECOD = "Headache"))
   attr(d$ADAE$AEDECOD, "label") <- "Dictionary-Derived Term"
-  h <- as.character(.tpl_columns_widget("mtpl_listing__columns", "Columns", v, d,
-                                        data_id = "mtpl_listing__data", dataset = "ADAE"))
-  expect_match(h, "data-src=\"mtpl_listing__data\"", fixed = TRUE)
+  h <- as.character(.tpl_columns_widget("mtpl_tflspec_v1_l_records__columns", "Columns", v, d,
+                                        data_id = "mtpl_tflspec_v1_l_records__data", dataset = "ADAE"))
+  expect_match(h, "data-src=\"mtpl_tflspec_v1_l_records__data\"", fixed = TRUE)
   expect_match(h, "Dictionary-Derived Term", fixed = TRUE)
   expect_match(h, "Preferred term", fixed = TRUE)
-  expect_match(h, "rpLcolsStart('mtpl_listing__columns')", fixed = TRUE)
+  expect_match(h, "rpLcolsStart('mtpl_tflspec_v1_l_records__columns')", fixed = TRUE)
 })
 
 test_that("Add > Listing: the template listing, its columns from the field (no start from the data)", {
   skip_on_cran()
   local_home()
   s <- new_study("L1")
+  local_cols_listing()
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADAE, file.path(s$path, "data/adam/adae.rds"))
   shiny::testServer(server_for("L1"), {
     rv <- session$userData$rv
-    session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "listing",
+    session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "tflspec_v1/l_records",
                       modal_id = "L-AE", modal_desc = "AEs")
-    session$setInputs(mtpl_listing__data = "ADAE",
-                      mtpl_listing__columns = "USUBJID | Subject\nAEDECOD | Preferred term | 30")
+    session$setInputs(mtpl_tflspec_v1_l_records__from = "ADAE",
+                      mtpl_tflspec_v1_l_records__columns = "USUBJID | Subject\nAEDECOD | Preferred term | 30")
     session$setInputs(add_ok = 1)
     tp <- .tpl_of(rv$p, "L-AE")
-    expect_identical(tp$name, "listing")
-    expect_identical(tp$args$data, "ADAE")
+    expect_identical(tp$name, "tflspec_v1/l_records")
+    expect_identical(tp$args$from, "ADAE")
     expect_identical(vapply(tp$args$columns, function(x) x$vars, ""), c("USUBJID", "AEDECOD"))
     expect_identical(tp$args$columns[[2L]]$width, 30L)
   })
 })
 
 test_that("the columns field says its rows from the start only where the server has not got them (the dialog)", {
-  v <- .tpl_value("USUBJID | Subject", "columns", .tpl_params("listing")$columns)
+  v <- .tpl_value("USUBJID | Subject", "columns", .cols_prm())
   d <- list(ADSL = data.frame(USUBJID = "1"))
-  card <- as.character(.tpl_columns_widget("tpl_listing__columns", "Columns", v, d, data_id = "tpl_listing__data"))
-  dlg <- as.character(.tpl_columns_widget("mtpl_listing__columns", "Columns", v, d,
-                                          data_id = "mtpl_listing__data", say_first = TRUE))
+  card <- as.character(.tpl_columns_widget("tpl_tflspec_v1_l_records__columns", "Columns", v, d, data_id = "tpl_tflspec_v1_l_records__data"))
+  dlg <- as.character(.tpl_columns_widget("mtpl_tflspec_v1_l_records__columns", "Columns", v, d,
+                                          data_id = "mtpl_tflspec_v1_l_records__data", say_first = TRUE))
   expect_false(grepl("data-say0", card, fixed = TRUE))
   expect_match(dlg, "data-say0=\"1\"", fixed = TRUE)
   # (the page: the first draw is quiet unless it says so; a later change says, as an event)
@@ -349,22 +349,23 @@ test_that("an edit in a listing's columns field does not draw the template card 
   skip_on_cran()
   local_home()
   s <- new_study("L2")
+  local_cols_listing()
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADAE, file.path(s$path, "data/adam/adae.rds"))
   shiny::testServer(server_for("L2"), {
     rv <- session$userData$rv
-    session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "listing",
+    session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "tflspec_v1/l_records",
                       modal_id = "L-AE", modal_desc = "AEs")
-    session$setInputs(mtpl_listing__data = "ADAE", mtpl_listing__columns = "USUBJID | Subject\nAEDECOD | Term")
+    session$setInputs(mtpl_tflspec_v1_l_records__from = "ADAE", mtpl_tflspec_v1_l_records__columns = "USUBJID | Subject\nAEDECOD | Term")
     session$setInputs(add_ok = 1)
     session$setInputs(target = "L-AE", nav = "make", step = "content", content_nav = "content")
     expect_false(grepl("rp-keep", output$tpl_card_lf$html, fixed = TRUE))
     # a heading changed: written, the card left as it is (the page shows it)
-    session$setInputs(tpl_listing__columns = "USUBJID | Subject 1\nAEDECOD | Term")
+    session$setInputs(tpl_tflspec_v1_l_records__columns = "USUBJID | Subject 1\nAEDECOD | Term")
     expect_identical(.tpl_of(rv$p, "L-AE")$args$columns[[1L]]$label, "Subject 1")
     expect_match(output$tpl_card_lf$html, "rp-keep", fixed = TRUE)
     # the field emptied: the required argument is missing now, the card says so
-    suppressWarnings(session$setInputs(tpl_listing__columns = ""))
+    suppressWarnings(session$setInputs(tpl_tflspec_v1_l_records__columns = ""))
     expect_null(.tpl_of(rv$p, "L-AE")$args$columns)
     expect_false(grepl("rp-keep", output$tpl_card_lf$html, fixed = TRUE))
     expect_match(output$tpl_card_lf$html, "Required arguments are empty: columns", fixed = TRUE)
@@ -389,24 +390,25 @@ test_that("a field saying the value a write just replaced is not an edit; the ca
   on.exit(options(old_win), add = TRUE)
   local_home()
   s <- new_study("L3")
+  local_cols_listing()
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADAE, file.path(s$path, "data/adam/adae.rds"))
   shiny::testServer(server_for("L3"), {
     rv <- session$userData$rv
-    session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "listing",
+    session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "tflspec_v1/l_records",
                       modal_id = "L-AE", modal_desc = "AEs")
-    session$setInputs(mtpl_listing__data = "ADAE", mtpl_listing__columns = "USUBJID | Subject\nAEDECOD | Term")
+    session$setInputs(mtpl_tflspec_v1_l_records__from = "ADAE", mtpl_tflspec_v1_l_records__columns = "USUBJID | Subject\nAEDECOD | Term")
     session$setInputs(add_ok = 1)
     session$setInputs(target = "L-AE", nav = "make", step = "content", content_nav = "content")
-    session$setInputs(tpl_listing__columns = "USUBJID | Subject 1\nAEDECOD | Term")
+    session$setInputs(tpl_tflspec_v1_l_records__columns = "USUBJID | Subject 1\nAEDECOD | Term")
     expect_match(output$tpl_card_lf$html, "rp-keep", fixed = TRUE)
     # a card drawn before that write says the old lines: no write, the card drawn
-    session$setInputs(tpl_listing__columns = "USUBJID | Subject\nAEDECOD | Term")
+    session$setInputs(tpl_tflspec_v1_l_records__columns = "USUBJID | Subject\nAEDECOD | Term")
     expect_identical(.tpl_of(rv$p, "L-AE")$args$columns[[1L]]$label, "Subject 1")
     expect_false(grepl("rp-keep", output$tpl_card_lf$html, fixed = TRUE))
     expect_match(output$tpl_card_lf$html, "Subject 1", fixed = TRUE)
     # and what it says now is the report's: nothing more happens
-    session$setInputs(tpl_listing__columns = "USUBJID | Subject 1\nAEDECOD | Term")
+    session$setInputs(tpl_tflspec_v1_l_records__columns = "USUBJID | Subject 1\nAEDECOD | Term")
     expect_identical(.tpl_of(rv$p, "L-AE")$args$columns[[1L]]$label, "Subject 1")
   })
 })
@@ -687,7 +689,6 @@ test_that("a figure template's group has no default: the study's treatment grey,
   # the study's settings.treatment; 1.16: grey in the field, written only
   # when picked)
   skip_on_cran()
-  skip_if_not(all(c("forest_hr", "km") %in% .fig_tpl_registered()), "this tflspec has no forest_hr or km template")
   local_home()
   s <- new_study("G6")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
@@ -703,7 +704,7 @@ test_that("a figure template's group has no default: the study's treatment grey,
     rv$p <- p
     n <- 0L
     for (case in list(c("F-HR", "forest_hr", "Group (group)"),
-                      c("F-KM", "km_simple", "Variable that splits the curves (by)"))) {
+                      c("F-KM", "km_simple", "Group (group)"))) {
       # (the first figure's design is not saved: the app asks before it
       # opens the second, and the test keeps it -- open_report())
       open_report(session, case[1L], nav = "make", step = "content", content_nav = "content")
@@ -735,8 +736,9 @@ test_that("a figure template's group has no default: the study's treatment grey,
 
 test_that("a KM figure's time unit: the template's choices, its help behind the ? (#862)", {
   skip_on_cran()
-  km <- .tpl_params("km")$time_unit
-  skip_if(is.null(km$choices), "this tflspec's km template has no time_unit choices")
+  # (the form's field: the series' figure templates' time_unit, .fig_tpl_args())
+  km <- .fig_tpl_args("km_simple", "km")$time_unit
+  expect_false(is.null(km$choices))
   local_home()
   s <- new_study("G4")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
@@ -751,26 +753,26 @@ test_that("a KM figure's time unit: the template's choices, its help behind the 
     # the label is the meaning and the argument; the note is the tip's
     expect_match(h, "Time unit (time_unit)", fixed = TRUE)
     expect_false(grepl("Time shown in", h, fixed = TRUE))
-    # (the help: the km template's own description of time_unit, M10)
+    # (the help: the argument's shared text, M10 -- the designer's KM template
+    # describes it nowhere else now)
     expect_match(h, htmltools::htmlEscape(.tpl_arg_help("km_simple", "km", "time_unit")), fixed = TRUE)
     expect_match(h, "rp-tip", fixed = TRUE)
-    # the choices and the default: tflspec's tfl_param("time_unit")
+    # the choices and the default: the series' time_unit
     for (u in km$choices) expect_match(h, sprintf('<option value="%s"', u), fixed = TRUE)
-    expect_match(h, sprintf('<option value="%s" selected>', km$default), fixed = TRUE)
+    if (length(km$default)) expect_match(h, sprintf('<option value="%s" selected>', km$default), fixed = TRUE)
   })
 })
 
 test_that("a template argument's help is the template's own description, else the argument's shared text (M10)", {
-  # km_simple: the km template's tfl_param("time_unit") doc, as a doc is shown
-  km <- .tpl_params("km")$time_unit
-  skip_if(is.null(km) || !nzchar(km$doc %||% ""), "this tflspec's km template has no time_unit doc")
-  expect_identical(.tpl_arg_help("km_simple", "km", "time_unit"), .tpl_doc_shown(km))
+  # a template's own description, as a doc is shown
+  doc <- list(name = "time_unit", doc = "Its own words.")
+  testthat::local_mocked_bindings(.fig_tpl_own_arg = function(tp, kind, arg) if (identical(tp, "own")) doc)
+  expect_identical(.tpl_arg_help("own", "km", "time_unit"), .tpl_doc_shown(doc))
   ja <- function(x) tr(x, "ja")
-  expect_identical(.tpl_arg_help("km_simple", "km", "time_unit", ja, "ja"), .tpl_doc_shown(km, ja, "ja"))
-  # a template that does not describe it (swimmer, spider): the argument's
-  # shared text -- never another template's doc (KM's AVALU)
+  # a template that does not describe it (km_simple, swimmer, spider): the
+  # argument's shared text -- never another template's doc (KM's AVALU)
   shared <- .tpl_arg_shared_help[["time_unit"]]
-  for (tk in list(c("swimmer_bar", "swimmer"), c("individual_spider", "individual"))) {
+  for (tk in list(c("km_simple", "km"), c("swimmer_bar", "swimmer"), c("individual_spider", "individual"))) {
     if (!is.null(.tpl_params(tk[1L])$time_unit) || !is.null(.tpl_params(tk[2L])$time_unit)) next
     expect_identical(.tpl_arg_help(tk[1L], tk[2L], "time_unit"), shared)
     expect_identical(.tpl_arg_help(tk[1L], tk[2L], "time_unit", ja, "ja"), ja(shared))

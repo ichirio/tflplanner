@@ -1,0 +1,114 @@
+# The add-report dialog's template list as a tree (spec 2-4-7-1, 2-4-7-1-1,
+# 2-4-7-1-2): .tpl_tree() on rows made here, and on the installed series
+
+tree_rows <- function(...) {
+  r <- list(...)
+  out <- data.frame(name = vapply(r, `[[`, "", "name"), label = "",
+                    style = vapply(r, function(x) x$style %||% NA_character_, ""))
+  out$kinds <- I(lapply(r, function(x) x$kinds %||% character()))
+  out$parents <- I(lapply(r, function(x) x$parents %||% character()))
+  out
+}
+
+test_that("2-4-7-1: the list is the kind, then page and look; a content style of its kind only, none chosen", {
+  rows <- tree_rows(
+    list(name = "s/page_standard", style = "page"),
+    list(name = "s/style_table", style = "content", kinds = "table"),
+    list(name = "s/style_figure", style = "content", kinds = "figure"),
+    list(name = "s/t_summary", kinds = "table"),
+    list(name = "s/f_km", kinds = "figure"))
+  tb <- .tpl_tree("table", rows)
+  expect_identical(tb$group, c("table", "page_look", "page_look"))
+  expect_identical(tb$name, c("s/t_summary", "s/page_standard", "s/style_table"))
+  expect_identical(tb$selectable, c(TRUE, FALSE, FALSE))
+  fg <- .tpl_tree("figure", rows)
+  expect_identical(fg$name, c("s/f_km", "s/page_standard", "s/style_figure"))
+})
+
+test_that("2-4-7-1-1: a kind's templates as the tree of what each extends; a kind in each of its headings; none under Other", {
+  rows <- tree_rows(
+    list(name = "s/t_summary", kinds = "table"),
+    list(name = "s/t_ds_1", kinds = "table", parents = "s/t_summary"),
+    list(name = "s/t_dm_1", kinds = "table", parents = "s/t_summary"),
+    list(name = "s/t_dm_1_sub", parents = "s/t_dm_1"),
+    list(name = "s/t_both", kinds = c("table", "listing")),
+    list(name = "s/odd"))
+  tb <- .tpl_tree("table", rows)
+  expect_identical(tb$name, c("s/t_both", "s/t_summary", "s/t_dm_1", "s/t_dm_1_sub", "s/t_ds_1", "s/odd"))
+  expect_identical(tb$depth, c(0L, 0L, 1L, 2L, 1L, 0L))
+  expect_identical(tb$path[[4L]], "t_summary > t_dm_1 > t_dm_1_sub")
+  expect_identical(tb$group, c(rep("table", 5L), "other"))
+  expect_identical(.tpl_tree("listing", rows)$name, c("s/t_both", "s/odd"))
+})
+
+test_that("2-4-7-1, 2-4-7-1-3: the styles at the bottom, below Other; each heading's lines in name order too", {
+  rows <- tree_rows(
+    list(name = "s/page_standard", style = "page"),
+    list(name = "s/t_summary", kinds = "table"),
+    list(name = "s/t_dm_1", kinds = "table", parents = "s/t_summary"),
+    list(name = "s/a_first", kinds = "table"),
+    list(name = "s/odd"))
+  tb <- .tpl_tree("table", rows)
+  expect_identical(tb$group, c("table", "table", "table", "other", "page_look"))
+  expect_identical(tb$name, c("s/a_first", "s/t_summary", "s/t_dm_1", "s/odd", "s/page_standard"))
+  # (name order: a_first, t_dm_1, t_summary -- the child before its parent)
+  t1 <- tb[tb$group == "table", ]
+  expect_identical(t1$name[order(t1$by_name)], c("s/a_first", "s/t_dm_1", "s/t_summary"))
+  expect_identical(tb$by_name[tb$group != "table"], c(1L, 1L))
+})
+
+test_that("2-4-7-1-2: two processing parents, a parent not found, parents that go round: shown and marked", {
+  rows <- tree_rows(
+    list(name = "s/a", kinds = "table"),
+    list(name = "s/b", kinds = "table"),
+    list(name = "s/two", kinds = "table", parents = c("s/b", "s/a")),
+    list(name = "s/lost", kinds = "table", parents = "s/gone"),
+    list(name = "s/x", kinds = "table", parents = "s/y"),
+    list(name = "s/y", kinds = "table", parents = "s/x"))
+  tb <- .tpl_tree("table", rows)
+  w <- stats::setNames(tb$warn, tb$name)
+  expect_identical(unname(w[c("s/two", "s/lost", "s/x", "s/y")]), c("parents", "missing", "cycle", "cycle"))
+  # (the parent not found is named)
+  expect_identical(tb$parent[tb$name == "s/lost"], "gone")
+  expect_true(all(is.na(w[c("s/a", "s/b")])))
+  # (under the first parent; at the top when none is found)
+  expect_identical(tb$path[tb$name == "s/two"], "b > two")
+  expect_identical(tb$depth[tb$name %in% c("s/lost", "s/x", "s/y")], c(0L, 0L, 0L))
+})
+
+test_that("2-4-7-1: the installed series' list -- its styles under page and look, its templates by what they extend", {
+  skip_if(!nrow(.tpl_series_templates()), "no series")
+  rows <- .tpl_tree_rows()
+  tb <- .tpl_tree("table", rows)
+  look <- tb[tb$group == "page_look", ]
+  expect_gt(nrow(look), 0L)
+  expect_false(any(look$selectable))
+  # (a page style is no table template)
+  expect_false(any(tb$name[tb$group == "table"] %in% look$name))
+  expect_true(all(tb$selectable[tb$group == "table"]))
+})
+
+test_that("the list opens with the kind's usual template, never a sample", {
+  expect_identical(.tpl_tree_first(c("s/sample_dm_fn", "s/t_event", "s/t_summary"), "table"), "s/t_summary")
+  expect_identical(.tpl_tree_first(c("s/sample_dm_fn", "s/t_event"), "table"), "s/t_event")
+  expect_identical(.tpl_tree_first("s/sample_dm_fn", "table"), "s/sample_dm_fn")
+  expect_identical(.tpl_tree_first(character(), "table"), "")
+})
+
+test_that("2-4-7-1-4: the lines show the names without their series; the value is the series' name", {
+  rows <- tree_rows(
+    list(name = "s/t_summary", kinds = "table"),
+    list(name = "s/t_dm", kinds = "table", parents = "s/t_summary"),
+    list(name = "s/page_standard", style = "page"))
+  tb <- .tpl_tree("table", rows)
+  h <- as.character(.tpl_tree_input("x", "T", tb, "table", function(x) x, function(n) ""))
+  dd <- regmatches(h, gregexpr("data-data=\"[^\"]*\"", h))[[1L]]
+  dd <- lapply(gsub("&quot;", "\"", sub("^data-data=\"(.*)\"$", "\\1", dd)), jsonlite::fromJSON)
+  expect_identical(vapply(dd, `[[`, "", "value"), c("s/t_summary", "s/t_dm", "s/page_standard"))
+  expect_identical(vapply(dd, `[[`, "", "name"), c("t_summary", "t_dm", "page_standard"))
+  expect_false(any(grepl("s/", vapply(dd, `[[`, "", "text"), fixed = TRUE)))
+  # (the switch: "Hierarchy view" / "A-Z")
+  o <- as.character(.tpl_tree_order_input(function(x) x))
+  expect_match(o, "Hierarchy view", fixed = TRUE)
+  expect_match(o, ">A-Z<", fixed = TRUE)
+})

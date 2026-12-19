@@ -38,3 +38,19 @@ km_form_template <- function(form = c("km_survival", "km_cumulative"), ...) {
   form <- match.arg(form)
   list(name = "km", args = if (form == "km_survival") km_survival_args(...) else km_cumulative_args(...))
 }
+
+# A list field of columns (type list, several, its first field `vars`): the
+# columns widget's (.tpl_is_columns()).  l_records declares its columns as a
+# table; a series template that declares them so gets this field -- here a
+# mock of l_records with it
+.cols_prm <- function() structure(list(
+  name = "columns", type = "list", multiple = TRUE, required = TRUE, doc = "The columns",
+  fields = c("vars", "label", "width", "collapse_repeats")), class = "tfl_param")
+local_cols_listing <- function(env = parent.frame()) {
+  orig <- .tpl_params
+  testthat::local_mocked_bindings(.tpl_params = function(name) {
+    p <- orig(name)
+    if (identical(name, "tflspec_v1/l_records")) p$columns <- .cols_prm()
+    p
+  }, .package = "tflplanner", .env = env)
+}

@@ -74,8 +74,8 @@
                 if (!is.null(key)) help_tip(.tpl_info_text(help, key, t)) else
                   if (!is.na(short) && nzchar(help)) help_tip(help))
   }
-  # the input of an argument, by its type (.tpl_type(): tflspec's
-  # tfl_param(type = ), guessed only when it declares none).  `params`,
+  # the input of an argument, by its type (.tpl_type(): the type its
+  # definition declares, guessed only when it declares none).  `params`,
   # `args`: the template's parameters and the report's arguments (a levels
   # parameter's variable is another's value).  `say_first`: the dialog's, whose
   # columns field tells the server its rows from the start.  `tpl`: the
@@ -286,43 +286,50 @@
     }), once = TRUE)
   })
   tpl_modal_ui <- function() {
-    shiny::tagList(lapply(report_types(), function(kind) {
-      tp <- .tpl_list(kind, shiny::isolate(rv$study$path))
-      ser <- .tpl_series_templates()
+    # (the list as a tree: the kind's templates by what each extends, then
+    # page and look, spec 2-4-7-1)
+    rows <- .tpl_tree_rows(shiny::isolate(rv$study$path))
+    ser <- .tpl_series_templates()
+    trees <- stats::setNames(lapply(report_types(), .tpl_tree, rows = rows), report_types())
+    desc <- function(n) {
+      d <- .tpl_desc_of(n, ser)
+      if (!nzchar(d)) d <- rows$label[match(n, rows$name)] %||% ""
+      if (is.na(d) || !nzchar(d)) "" else t(d)
+    }
+    # each template's arguments drawn once, shown when it is the chosen one
+    # of the kind shown (a template of several kinds is in each one's list:
+    # one set of inputs)
+    picks <- lapply(trees, function(tr) tr$name[tr$selectable])
+    all_tp <- unique(unlist(picks, use.names = FALSE))
+    shiny::tagList(.tpl_tree_order_input(t), lapply(report_types(), function(kind) {
       shiny::conditionalPanel(
         sprintf("input.modal_type == '%s'", kind),
-        if (!nrow(tp)) {
+        if (!length(picks[[kind]])) {
           shiny::div(class = "alert alert-secondary py-1 small",
                      t("No template of this kind: choose Code."))
-        } else shiny::tagList(
-          shiny::selectizeInput(
-            tpl_input(kind), t("Template"),
-            stats::setNames(tp$name, vapply(tp$name, function(n) {
-              d <- .tpl_desc_of(n, ser)
-              if (nzchar(d)) paste0(n, " \u2014 ", t(d)) else n
-            }, "")),
-            selected = tp$name[1L], width = "100%",
-            options = list(searchField = list("label", "value"))),
-          lapply(tp$name, function(nm) {
-            prm_all <- .tpl_params(nm)
-            prm <- .tpl_shown(prm_all)
-            req_p <- Filter(function(x) isTRUE(x$required), .tpl_dialog_shown(prm_all))
-            # (the report's analysis set: one control for every template,
-            # asked first -- in the box here, in the data block of a KM type's)
-            if (!.tpl_own_data(prm_all)) req_p <- c(list(.tpl_pop_param(prm_all)), req_p)
-            shiny::conditionalPanel(
-              sprintf("input.modal_type == '%s' && input['%s'] == '%s'", kind, tpl_input(kind), nm),
-              if (.tpl_own_data(prm_all)) tpl_modal_data_ui(nm),
-              if (!length(req_p)) {
-                shiny::p(class = "small text-muted",
-                         t("No argument is required: every one has its default."))
-              } else shiny::div(
-                class = "border rounded p-2 mb-2",
-                shiny::h6(t("Required arguments")),
-                # (a template with a `data` argument: drawn again when it changes)
-                if (is.null(prm$data)) tpl_req_widgets(nm) else
-                  shiny::uiOutput(tpl_arg_id(nm, ".req_box"))))
-          })))
+        } else .tpl_tree_input(tpl_input(kind), t("Template (template)"), trees[[kind]], kind, t, desc = desc))
+    }),
+    lapply(all_tp, function(nm) {
+      prm_all <- .tpl_params(nm)
+      prm <- .tpl_shown(prm_all)
+      req_p <- Filter(function(x) isTRUE(x$required), .tpl_dialog_shown(prm_all))
+      # (the report's analysis set: one control for every template,
+      # asked first -- in the box here, in the data block of a KM type's)
+      if (!.tpl_own_data(prm_all)) req_p <- c(list(.tpl_pop_param(prm_all)), req_p)
+      ks <- names(picks)[vapply(picks, function(p) nm %in% p, NA)]
+      shiny::conditionalPanel(
+        paste(sprintf("(input.modal_type == '%s' && input['%s'] == '%s')", ks, tpl_input(ks), nm),
+              collapse = " || "),
+        if (.tpl_own_data(prm_all)) tpl_modal_data_ui(nm),
+        if (!length(req_p)) {
+          shiny::p(class = "small text-muted",
+                   t("No argument is required: every one has its default."))
+        } else shiny::div(
+          class = "border rounded p-2 mb-2",
+          shiny::h6(t("Required arguments")),
+          # (a template with a `data` argument: drawn again when it changes)
+          if (is.null(prm$data)) tpl_req_widgets(nm) else
+            shiny::uiOutput(tpl_arg_id(nm, ".req_box"))))
     }),
     # the chosen template's other arguments, with their defaults (drawn for
     # it alone: a template has a dozen)
@@ -535,17 +542,14 @@
     notify(.dlg_message(lab, t), "warning")
     FALSE
   }
-  # the report head's mark of the template: "Template: demog (summary)";
+  # the report head's mark of the template: "Template: tflspec_v1/f_km"
   tpl_head_link <- function(id) {
     tp <- .tpl_of(rv$p, id)
     if (is.null(tp)) return(NULL)
-    info <- tryCatch(tflspec::tfl_templates(), error = function(e) NULL)
-    row <- if (!is.null(info)) info[info$name == tp$name, , drop = FALSE]
-    extra <- if (!is.null(row) && nrow(row) && "layout" %in% names(row)) row$layout[1L] else NA
     shiny::tags$a(
       href = "#", class = "small",
       onclick = "Shiny.setInputValue('tpl_goto_card', Math.random(), {priority: 'event'}); return false;",
-      paste0(t("Template"), ": ", tp$name, if (!is.na(extra)) paste0(" (", extra, ")")))
+      paste0(t("Template"), ": ", tp$name))
   }
   # a template report made a code one: the template's items, with the
   # study's defaults and the report's own over them, written into the
@@ -1174,7 +1178,9 @@
     # where a value comes from: this report / the study standard / the
     # function's default (and the report's over the study's, said)
     filled <- .tpl_filled(p, id)
-    rows <- .tpl_args_rows(tp$name, study, .o_population(p$spec$outputs[[id]]))
+    # (no account of each value's layer from tflspec for a series template:
+    # the origin is said from the study and the report, .tpl_arg_origin())
+    rows <- NULL
     # (what the report changes: the rest of what it writes is the template's
     # defaults written out, drawn as defaults are)
     chg <- tflspec::.tpl_changed_args(p$spec$outputs[[id]]$template, study)
@@ -1187,7 +1193,7 @@
       sv <- og$study
       sk <- NULL
       if (!is.null(b) && !is.null(b$study)) {
-        # (tfl_tpl_args() names the study's key and value, also for keys the
+        # (a row names the study's key and value, also for keys the
         # old lookup misses: plan_cells.default ...)
         sv <- b$study
         sk <- b$key
@@ -1294,6 +1300,10 @@
                 sprintf("%s (%s)", a, t(.step_labels[[sec]]))
               }, ""), collapse = ", ")))
     others <- .tpl_list(kind, rv$study$path)$name
+    # (a template outside the study's series -- an old study's, which this
+    # tflspec still reads -- shown as the one chosen, greyed: not offered)
+    outside <- if (!tp$name %in% others) tp$name
+    others <- c(outside, others)
     # (what the report's template: holds that is no argument of the
     # template: kept as written and shown, tflspec stops on it -- #751)
     extra <- setdiff(names(args), names(prm_all))
@@ -1316,7 +1326,8 @@
           title = t("Change the template"),
           onchange = "Shiny.setInputValue('tpl_switch', this.value, {priority: 'event'})",
           lapply(others, function(n) shiny::tags$option(
-            value = n, selected = if (identical(n, tp$name)) NA, n))),
+            value = n, selected = if (identical(n, tp$name)) NA,
+            disabled = if (identical(n, outside)) NA, n))),
         # (one way: the template's items written into the report as code;
         # a plain button, not an input)
         shiny::tags$button(

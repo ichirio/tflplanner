@@ -5,16 +5,15 @@
 # sample's tables, figures and listing; tables from templates converted to
 # code and a listing started from the data; one report set's run; a report
 # adopted from the AI's draft;
-# every template of tflspec.  A report that fails for a known reason of
+# every template of the series.  A report that fails for a known reason of
 # tflspec's (its message below) is skipped, so the test runs it again once
 # tflspec is fixed; any other failure fails.
 #
 # Slow (several minutes): not on CRAN, not on CI.
 
 # tflspec's known failures, by their message (none now: the four found on
-# 10/29 -- tfl_tpl() without tflspec::, PARAMN, ancova's endsWith(), a
-# record-level grade taken from ADSL -- were fixed in tflspec 45b466be and
-# eb4d6e05; a new one goes here while tflspec fixes it)
+# 10/29 were fixed in tflspec 45b466be and eb4d6e05; a new one goes here
+# while tflspec fixes it)
 e2e_known <- character()
 
 e2e_skip <- function() {
@@ -177,10 +176,13 @@ test_that("tables from templates converted to code and a listing started from th
   st <- e2e_study("CODE-1", c("adsl", "adae"), home)
   s <- suppressMessages(open_study("CODE-1", home = home))
   p <- s$planner
-  p <- e2e_tpl_code(p, "C-DM", "demog", list(by = "TRT01A", continuous = "AGE", categorical = "SEX"),
-                    population = "SAF")
-  p <- e2e_tpl_code(p, "C-AE", "hierarchical", list(population = "SAF", by = "TRT01A", hierarchy = c("AEBODSYS", "AEDECOD")))
-  p <- e2e_tpl_code(p, "C-AEGR", "ae_max_grade", list(population = "SAF", by = "TRT01A"))
+  p <- e2e_tpl_code(p, "C-DM", "tflspec_v1/t_summary", list(population = "SAF", by = "TRT01A",
+                                                             continuous = "AGE", categorical = "SEX"))
+  p <- e2e_tpl_code(p, "C-AE", "tflspec_v1/t_hierarchy", list(population = "SAF", by = "TRT01A",
+                                                               hierarchy = c("AEBODSYS", "AEDECOD")))
+  p <- e2e_tpl_code(p, "C-AEGR", "tflspec_v1/t_hierarchy", list(population = "SAF", by = "TRT01A",
+                                                                 worst_var = "AESEV",
+                                                                 worst_levels = c("MILD", "MODERATE", "SEVERE")))
   p <- first_listing(p, "F-LAE", file.path(study_layout()[["adam"]], "adae.rds"), st$data$adae, columns = c("USUBJID", "AEDECOD", "AESEV"),
                      group = "TRT01A")
   p <- .set_report_batches(p, "C-DM", "Topline")
@@ -226,7 +228,7 @@ test_that("a report adopted from the AI's draft is in the run and runs", {
   e2e_expect_ok(e2e_results(s, c("F-DM", "A-DM")))
 })
 
-test_that("every template of tflspec makes its report in an official run", {
+test_that("every template of the study's series makes its report in an official run", {
   e2e_skip()
   home <- local_home()
   e2e_libs()
@@ -234,62 +236,40 @@ test_that("every template of tflspec makes its report in an official run", {
   s <- suppressMessages(open_study("TPL-ALL", home = home))
   dat <- st$data
   first <- function(x) as.character(unique(x[!is.na(x)]))[1L]
-  # (a visit with the most changes from baseline of the parameter: an
-  # ANCOVA needs subjects in each arm)
-  lb <- dat$adlb[dat$adlb$PARAMCD %in% first(dat$adlb$PARAMCD) & !is.na(dat$adlb$CHG) &
-                   !is.na(dat$adlb$AVISIT) & dat$adlb$AVISIT != "BASELINE", ]
-  visit <- names(sort(table(as.character(lb$AVISIT)), decreasing = TRUE))[1L]
-  # what the dialog's fields would hold, as typed
-  typed <- list(population = "SAF", hierarchy = c("AEBODSYS", "AEDECOD"), by = "TRT01A",
-                group = "TRT01A", visit = visit,
-                params = as.character(unique(dat$adlb$PARAMCD))[1:2], variable = "AGE",
-                columns = "USUBJID\nAEDECOD\nAESEV")
-  param_of <- list(ancova = first(dat$adlb$PARAMCD), mean_ci = first(dat$adlb$PARAMCD),
-                   mean_se = first(dat$adlb$PARAMCD), forest_hr = first(dat$adtte$PARAMCD),
-                   waterfall = first(dat$adtr$PARAMCD))
-  data_of <- list(ancova = "ADLB", listing = "ADAE", param_change = "ADLB")
-  # (km_table and stat_block read an ARD defined in the ARD step: not from
-  # the template alone; pk_conc reads ADPC, which this study has not: its ARD
-  # definition would not hold, and no report would have an ARD)
-  tp <- tflspec::tfl_templates()
-  # (disposition needs its status variable, EOSSTT, which this study has not)
-  tp <- tp[!tp$name %in% c("km_table", "stat_block", "pk_conc", "disposition"), , drop = FALSE]
-  pops <- s$planner$ard$populations
-  saf <- as.list(pops[match("SAF", pops$population_id), intersect(c("population_id", "dataset", "where"),
-                                                                    names(pops)), drop = FALSE])
+  # what the dialog's required fields would hold, as typed: the series'
+  # arguments (the data a template reads by its kind of report)
+  from_of <- list(l_records = "ADAE", f_trend = "ADVS", f_box = "ADVS", t_by_visit = "ADVS",
+                  t_listing_summary = "ADVS")
+  param_of <- list(f_trend = first(dat$advs$PARAMCD), f_box = first(dat$advs$PARAMCD),
+                   t_by_visit = first(dat$advs$PARAMCD), f_km = first(dat$adtte$PARAMCD),
+                   f_km_fn = first(dat$adtte$PARAMCD), f_forest_hr = first(dat$adtte$PARAMCD))
+  typed <- list(population = "SAF", by = "TRT01A", value = "AVAL", across = "AVISIT",
+                columns = list(list(vars = "USUBJID"), list(vars = "AEDECOD"), list(vars = "AESEV")),
+                events = list(list(label = "Any adverse event", where = "TRUE")))
+  # (the samples of the series -- `ai: false`, sample_*: not a report's
+  # template; t_pk_conc reads ADPC, which this study has not)
+  kinds <- report_types()
+  tp <- do.call(rbind, lapply(kinds, function(k) .tpl_list(k, s$path)))
+  tp <- tp[!grepl("/(sample_|t_pk_conc$)", tp$name), , drop = FALSE]
   p <- s$planner
   ids <- character()
   for (i in seq_len(nrow(tp))) {
     n <- tp$name[i]
-    prm <- tflspec::tfl_template_params(n)
+    short <- sub("^.*/", "", n)
+    prm <- .tpl_params(n)
     args <- list()
     for (x in .tpl_shown(prm)) {
       if (!isTRUE(x$required)) next
-      v <- switch(x$name, param = param_of[[n]], data = data_of[[n]], typed[[x$name]])
-      args[[x$name]] <- .tpl_value(v, .tpl_type(x), x)
+      v <- switch(x$name, param = param_of[[short]], from = from_of[[short]], typed[[x$name]])
+      if (!is.null(v)) args[[x$name]] <- v
     }
-    if (n %in% c("summary", "demog", "stf_t02_demog")) {
-      args <- c(args, list(continuous = "AGE", categorical = "SEX"))
-    }
-    # (km's param is not required, but ADTTE has several: tflspec#727 stops then)
-    if (identical(n, "km")) args$param <- first(dat$adtte$PARAMCD)
-    # (the analysis set: an argument, or the report's `population:` when the
-    # template hides it -- demog, stf_t02_demog)
-    pop <- if ("population" %in% names(prm)) "SAF" else NA_character_
-    steps <- NULL
-    if (.tpl_own_data(prm)) {
-      steps <- .tpl_steps_from("ADTTE", saf, first(dat$adtte$PARAMCD))
-      pop <- "SAF"
-    }
-    id <- paste0("X-", gsub("_", "-", n))
-    o <- tflspec::tfl_output(id, tp$kind[i], label = n,
-                             template = list(name = n, args = args),
-                             data = if (length(steps)) list(steps = steps))
-    if (!is.na(pop)) o <- tflspec::tfl_set_report_set(o, pop)
-    p <- .spec_add_output(p, o, label = n, population = pop)
+    if (identical(short, "t_summary")) args <- c(args, list(continuous = "AGE", categorical = "SEX"))
+    id <- paste0("X-", gsub("_", "-", short))
+    o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, tp$kind[i], label = short,
+                                                         template = list(name = n, args = args)), "SAF")
+    p <- .spec_add_output(p, o, label = short, population = "SAF")
     ids <- c(ids, id)
   }
-  if ("X-forest-hr" %in% ids) p <- set_fig_ard_source(p, "X-forest-hr", "own")
   s$planner <- p
   s <- suppressWarnings(suppressMessages(save_study(s, home = home, fill_widths = TRUE)))
   e2e_run(s)

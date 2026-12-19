@@ -1,5 +1,5 @@
 # A template report with a required argument empty that tflspec finds
-# (demog: `continuous` or `categorical`, #752): its error is said in the
+# (t_summary: `continuous` or `categorical`, #752): its error is said in the
 # app's language, naming the arguments by their card headings and the step
 # they are filled in; its ARD code is not run while the error stands (no
 # second note, "The ARD code ... did not run"); filled in, it runs.
@@ -32,12 +32,12 @@ watch_toasts <- function(env = parent.frame()) {
 toast_texts <- function(seen) trimws(vapply(seen$notes, function(n) n$text, ""))
 toast_ids <- function(seen) vapply(seen$notes, function(n) n$id, "")
 
-# a new demog report with no variables, in the sample study (not run), on
+# a new t_summary report with no variables, in the sample study (not run), on
 # its content step
 add_demog_no_vars <- function(session) {
-  session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "demog",
+  session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_summary",
                     modal_id = "99-1", modal_desc = "Demography", modal_section = "Sec A",
-                    mtpl_demog__population = "SAF", mtpl_demog__by = "TRT01A")
+                    mtpl_tflspec_v1_t_summary__population = "SAF", mtpl_tflspec_v1_t_summary__by = "TRT01A")
   session$setInputs(add_ok = 1)
   session$setInputs(target = "T-99-1", nav = "make", step = "content", content_nav = "content")
 }
@@ -49,12 +49,6 @@ toast_study <- function(lang, env = parent.frame()) {
   "TOAST"
 }
 
-skip_if_no_args_class <- function() {
-  e <- tryCatch(tflspec::tfl_template_expand("demog", list(population = "SAF", by = "TRT01A")),
-                error = identity)
-  skip_if_not(inherits(e, "tflspec_template_args_missing"),
-              "a tflspec without tflspec_template_args_missing")
-}
 
 ja_want <- paste0("連続変数（continuous）か ",
                   "カテゴリ変数（categorical）を 2 analysis ",
@@ -64,33 +58,32 @@ en_want <- "Fill in Continuous variables (continuous) or Categorical variables (
 test_that("the text names the arguments by their card headings and the step; English and Japanese", {
   local_home()
   ja <- function(x) tr(x, "ja")
-  expect_identical(.tpl_args_missing_text("demog", c("continuous", "categorical"), any = TRUE), en_want)
-  expect_identical(.tpl_args_missing_text("demog", c("continuous", "categorical"), any = TRUE, t = ja),
+  expect_identical(.tpl_args_missing_text("tflspec_v1/t_summary", c("continuous", "categorical"), any = TRUE), en_want)
+  expect_identical(.tpl_args_missing_text("tflspec_v1/t_summary", c("continuous", "categorical"), any = TRUE, t = ja),
                    ja_want)
   # (each needed: "and"; the report's population a template hides: step 1)
-  expect_identical(.tpl_args_missing_text("demog", c("population", "by")),
+  expect_identical(.tpl_args_missing_text("tflspec_v1/t_summary", c("population", "by")),
                    paste("Fill in Analysis set (population) and Variable that splits the columns (by)",
                          "in 1 data, 2 analysis."))
   # (the heading is the card's)
-  prm <- .tpl_params("demog")
+  prm <- .tpl_params("tflspec_v1/t_summary")
   expect_identical(.tpl_arg_heading(prm$continuous, ja), "連続変数（continuous）")
   # tflspec's condition, read as data; another error keeps its own message
   e <- structure(class = c("tflspec_template_args_missing", "error", "condition"),
-                 list(message = "template demog: give ...", call = NULL, template = "demog",
+                 list(message = "template t_summary: give ...", call = NULL, template = "tflspec_v1/t_summary",
                       args = c("continuous", "categorical"), any = TRUE))
   expect_identical(.error_text(e), en_want)
   expect_identical(.error_note_id(e), "tpl_args_missing")
   expect_identical(.error_text(simpleError("No file x")), "No file x")
   expect_null(.error_note_id(simpleError("No file x")))
   # where the preview waits: the rule as the text above, the card's own by name
-  rule <- list(template = "demog", args = c("continuous", "categorical"), any = TRUE)
+  rule <- list(template = "tflspec_v1/t_summary", args = c("continuous", "categorical"), any = TRUE)
   expect_identical(.tpl_missing_say(structure(rule$args, rule = rule)), en_want)
   expect_identical(.tpl_missing_say("population"),
                    "Required arguments are empty: population. The preview waits for them.")
 })
 
 test_that("ja: the save's error names the arguments in Japanese; the ARD code is not run, no second note", {
-  skip_if_no_args_class()
   id <- toast_study("ja")
   seen <- watch_toasts()
   shiny::testServer(server_for(id), {
@@ -118,7 +111,6 @@ test_that("ja: the save's error names the arguments in Japanese; the ARD code is
 })
 
 test_that("en: a clear English text; once a variable is filled in, the ARD code runs as before", {
-  skip_if_no_args_class()
   id <- toast_study("en")
   seen <- watch_toasts()
   shiny::testServer(server_for(id), {
@@ -131,7 +123,7 @@ test_that("en: a clear English text; once a variable is filled in, the ARD code 
     expect_length(seen$notes, 1L)
     expect_match(toast_texts(seen), en_want, fixed = TRUE)
     # filled in: the gate opens, and Update preview runs the report's ARD code
-    session$setInputs(tpl_demog__continuous = "AGE")
+    session$setInputs(tpl_tflspec_v1_t_summary__continuous = "AGE")
     expect_identical(.tpl_of(rv$p, "T-99-1")$args$continuous, "AGE")
     expect_length(.tpl_missing_report(rv$p, "T-99-1"), 0L)
     seen$notes <- list()
