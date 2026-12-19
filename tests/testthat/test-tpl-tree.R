@@ -41,6 +41,22 @@ test_that("2-4-7-1-1: a kind's templates as the tree of what each extends; a kin
   expect_identical(.tpl_tree("listing", rows)$name, c("s/t_both", "s/odd"))
 })
 
+test_that("2-4-7-1, 2-4-7-1-3: the styles at the bottom, below Other; each heading's lines in name order too", {
+  rows <- tree_rows(
+    list(name = "s/page_standard", style = "page"),
+    list(name = "s/t_summary", kinds = "table"),
+    list(name = "s/t_dm_1", kinds = "table", parents = "s/t_summary"),
+    list(name = "s/a_first", kinds = "table"),
+    list(name = "s/odd"))
+  tb <- .tpl_tree("table", rows)
+  expect_identical(tb$group, c("table", "table", "table", "other", "page_look"))
+  expect_identical(tb$name, c("s/a_first", "s/t_summary", "s/t_dm_1", "s/odd", "s/page_standard"))
+  # (name order: a_first, t_dm_1, t_summary -- the child before its parent)
+  t1 <- tb[tb$group == "table", ]
+  expect_identical(t1$name[order(t1$by_name)], c("s/a_first", "s/t_dm_1", "s/t_summary"))
+  expect_identical(tb$by_name[tb$group != "table"], c(1L, 1L))
+})
+
 test_that("2-4-7-1-2: two processing parents, a parent not found, parents that go round: shown and marked", {
   rows <- tree_rows(
     list(name = "s/a", kinds = "table"),

@@ -7,8 +7,9 @@
 # styles are shown but not chosen yet (spec 2-4-7).  `desc(name)`: a
 # template's one line.
 .tpl_tree_input <- function(input_id, label, tree, kind, t, desc, selected = NULL) {
-  heads <- c(stats::setNames(t(.type_labels[[kind]]), kind), page_look = t("Page and look"),
-             other = t("Other"))
+  # (the templates with processing above, the styles at the bottom, 2-4-7-1)
+  heads <- c(stats::setNames(t(.type_labels[[kind]]), kind), other = t("Other"),
+             page_look = t("Page and look"))
   style_tip <- t("A style is chosen with a template once a report takes several templates.")
   warn_of <- function(r) {
     switch(r$warn,
@@ -32,7 +33,7 @@
         value = r$name, text = txt, path = full,
         name = if (r$depth) sub("^[^/]*/", "", r$name) else r$name, desc = d,
         depth = r$depth, warn = w, tip = if (r$selectable) w else style_tip,
-        disabled = !r$selectable), auto_unbox = TRUE))
+        disabled = !r$selectable, bn = r$by_name), auto_unbox = TRUE))
   }
   groups <- lapply(names(heads), function(g) {
     at <- which(tree$group == g)
@@ -43,6 +44,9 @@
     input_id, label, choices = NULL, width = "100%",
     options = list(
       searchField = list("text", "value"),
+      # (the headings stay in their order; the lines in either order,
+      # .tpl_tree_order_input())
+      lockOptgroupOrder = TRUE, sortField = "$order",
       dropdownClass = "selectize-dropdown rp-tpl-tree-dd",
       onInitialize = I(.tpl_tree_init_js),
       render = I(.tpl_tree_render_js)))
@@ -54,13 +58,50 @@
        .selectize-dropdown.rp-tpl-tree-dd .option.disabled { opacity: 1; }")))
 }
 
-# (a line drawn again while a search is typed: selectize keeps a drawn line)
+# The order of the template lists (spec 2-4-7-1-3): the tree of what each
+# extends, or the names' order -- one switch for the lists of every kind,
+# the lists put in order in the page (the browser keeps the choice)
+.tpl_tree_order_input <- function(t) {
+  shiny::tagList(
+    shiny::radioButtons("modal_tpl_order", t("Order of the templates"),
+                        stats::setNames(c("tree", "name"),
+                                        c(t("By what each extends"), t("By name (A-Z)"))),
+                        selected = "tree", inline = TRUE),
+    shiny::tags$script(shiny::HTML(.tpl_tree_order_js)))
+}
+
+.tpl_tree_order_js <- "
+(function() {
+  var KEY = 'tflplanner.tplOrder';
+  function put(v) { try { window.localStorage.setItem(KEY, v); } catch (e) {} }
+  $(document).off('change.rptplorder').on('change.rptplorder', 'input[name=modal_tpl_order]', function() {
+    put(this.value);
+    $('select').each(function() { if (this.selectize && this.selectize.rpTplTree) this.selectize.rpOrder(this.selectize); });
+  });
+  setTimeout(function() {
+    var v = null; try { v = window.localStorage.getItem(KEY); } catch (e) {}
+    if (v === 'name') $('input[name=modal_tpl_order][value=name]').prop('checked', true).trigger('change');
+  }, 0);
+})();
+"
+
+# (a line drawn again while a search is typed or the order changes:
+# selectize keeps a drawn line; the order the switch says,
+# .tpl_tree_order_input())
 .tpl_tree_init_js <- "function() {
   var s = this, draw = s.render;
   s.render = function(name, d) {
     if (name === 'option') s.clearCache('option');
     return draw.call(s, name, d);
   };
+  s.rpTplTree = true;
+  s.rpOrder = function(s) {
+    s.rpByName = $('input[name=modal_tpl_order]:checked').val() === 'name';
+    s.settings.sortField = s.rpByName ? [{field: 'bn', direction: 'asc'}] : '$order';
+    s.clearCache('option');
+    if (s.isOpen) s.refreshOptions(false);
+  };
+  s.rpOrder(s);
 }"
 
 # a line: the name indented by its depth (a top line's full name, its
@@ -70,8 +111,9 @@
 .tpl_tree_render_js <- "{
   option: function(d, esc) {
     var q = this.lastQuery || '';
-    var pad = q ? 0.5 : 0.5 + 1.25 * (d.depth || 0);
-    var nm = q ? d.path : ((d.depth ? '\\u2514 ' : '') + d.name);
+    var flat = q || this.rpByName;
+    var pad = flat ? 0.5 : 0.5 + 1.25 * (d.depth || 0);
+    var nm = flat ? d.path : ((d.depth ? '\\u2514 ' : '') + d.name);
     var mark = d.warn ? ' <span class=\"text-warning\" aria-hidden=\"true\">\\u26a0</span>' : '';
     return '<div class=\"option' + (d.disabled ? ' text-muted' : '') + '\" style=\"padding-left:' + pad +
       'em\" title=\"' + esc(d.tip || '') + '\" aria-label=\"' + esc(d.text) + '\">' + esc(nm) +

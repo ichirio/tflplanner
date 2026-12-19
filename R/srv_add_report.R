@@ -301,7 +301,7 @@
     # one set of inputs)
     picks <- lapply(trees, function(tr) tr$name[tr$selectable])
     all_tp <- unique(unlist(picks, use.names = FALSE))
-    shiny::tagList(lapply(report_types(), function(kind) {
+    shiny::tagList(.tpl_tree_order_input(t), lapply(report_types(), function(kind) {
       shiny::conditionalPanel(
         sprintf("input.modal_type == '%s'", kind),
         if (!length(picks[[kind]])) {

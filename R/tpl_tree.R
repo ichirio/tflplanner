@@ -102,16 +102,17 @@
 }
 
 # The list of one kind of report (spec 2-4-7-1): a row a line, in the order
-# shown -- group (the kind, "page_look" or "other": the kind first while a
-# style is not chosen, spec 2-4-7), name, label, depth (0 at the heading),
-# path (the names from the top, "a > b"), warn (NA, or why it is marked:
-# "parents", "missing", "cycle"), parent (the first parent's name written,
-# NA for none), selectable (a style is not, until a report takes several
-# templates).
+# shown -- group (the kind, "other", then "page_look" at the bottom: the
+# templates with processing above, the styles last, 2-4-7-1), name, label,
+# depth (0 at the heading), path (the names from the top, "a > b"), warn
+# (NA, or why it is marked: "parents", "missing", "cycle"), parent (the
+# first parent's name written, NA for none), selectable (a style is not,
+# until a report takes several templates), by_name (the line's place in
+# its heading in name order, 2-4-7-1-3: the list shown either way).
 .tpl_tree <- function(kind, rows = .tpl_tree_rows()) {
   none <- data.frame(group = character(), name = character(), label = character(),
                      depth = integer(), path = character(), warn = character(),
-                     parent = character(), selectable = logical())
+                     parent = character(), selectable = logical(), by_name = integer())
   if (!nrow(rows)) return(none)
   stem <- function(n) sub("^[^/]*/", "", n)
   # page and look: the page styles, the content styles of this kind
@@ -120,7 +121,8 @@
   st <- st[order(st$style != "page", st$name), , drop = FALSE]
   look <- if (nrow(st)) {
     data.frame(group = "page_look", name = st$name, label = st$label, depth = 0L,
-               path = stem(st$name), warn = NA_character_, parent = NA_character_, selectable = FALSE)
+               path = stem(st$name), warn = NA_character_, parent = NA_character_, selectable = FALSE,
+               by_name = seq_len(nrow(st)))
   } else none
   # processing templates: a kind of no template is its parent's
   pr <- rows[is.na(rows$style), , drop = FALSE]
@@ -164,16 +166,19 @@
       out[[length(out) + 1L]] <<- data.frame(
         group = group, name = n, label = pr$label[[i]], depth = depth,
         path = paste(p, collapse = " > "), warn = warn[[i]], parent = stem(first[[i]]),
-        selectable = TRUE)
+        selectable = TRUE, by_name = NA_integer_)
       kids <- sort(pr$name[at][par %in% n])
       for (k in kids) walk(k, depth + 1L, p)
     }
     # (the series' templates first, as the list was; then tflspec's own)
     tops <- pr$name[at][is.na(par)]
     for (r in tops[order(!grepl("/", tops, fixed = TRUE), tops)]) walk(r, 0L, character())
-    do.call(rbind, out)
+    d <- do.call(rbind, out)
+    # (in name order: by the name without its series, then the series)
+    d$by_name <- order(order(tolower(stem(d$name)), d$name))
+    d
   }
   in_kind <- which(vapply(ks, function(k) kind %in% k, NA))
   other <- which(!lengths(ks))
-  rbind(tree_of(in_kind, kind), look, tree_of(other, "other"))
+  rbind(tree_of(in_kind, kind), tree_of(other, "other"), look)
 }

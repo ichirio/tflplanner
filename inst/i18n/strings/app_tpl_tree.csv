@@ -4,3 +4,6 @@
 "It extends several templates with processing (shown under the first).","処理を持つテンプレートを複数引き継いでいます（最初の 1 つの下に表示）。"
 "The template it extends (%s) is not found.","引き継ぐテンプレート（%s）が見つかりません。"
 "What it extends goes round.","引き継ぎが循環しています。"
+"Order of the templates","テンプレートの並べ方"
+"By what each extends","引き継ぎの木"
+"By name (A-Z)","名前の順（A-Z）"
