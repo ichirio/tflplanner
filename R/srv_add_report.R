@@ -1087,6 +1087,8 @@
   shiny::observeEvent(input$tpl_data_apply, {
     id <- current()
     if (is.null(id) || is.null(.tpl_of(rv$p, id))) return()
+    # (a series template report takes no steps: said, nothing written -- #1218)
+    if (.tpl_is_series(.tpl_of(rv$p, id)$name)) return(notify(.tpl_series_data_says(t), "warning"))
     if (!nzchar(trimws(input$tpl_data_ds %||% ""))) return(notify(t("Choose the dataset."), "warning"))
     o <- rv$p$spec$outputs[[id]]
     f <- .tpl_steps_fields(o$data$steps)
@@ -1271,6 +1273,7 @@
         bslib::card_header(shiny::strong(sprintf(t("Template arguments: %s"), .tpl_step_word[[part]]))),
         bslib::card_body(
           missing_alert,
+          if (part == "data") tpl_series_data_block(id),
           if (part == "data" && own_data) tpl_data_block(id, steps),
           # (the analysis set of a template that takes it from the report:
           # shown, #751 item 6)
