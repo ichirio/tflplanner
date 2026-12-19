@@ -66,11 +66,18 @@
 # extends, or the names' order -- one switch for the lists of every kind,
 # the lists put in order in the page (the browser keeps the choice)
 .tpl_tree_order_input <- function(t) {
+  # (a small switch under the list's heading, no field of its own: how the
+  # list is shown, not a setting of the report -- its name read aloud only)
+  sw <- shiny::radioButtons("modal_tpl_order", NULL,
+                            stats::setNames(c("tree", "name"),
+                                            c(t("Hierarchy view"), t("A-Z"))),
+                            selected = "tree", inline = TRUE)
+  sw <- htmltools::tagAppendAttributes(sw, class = "rp-tpl-order small mb-1",
+                                       `aria-label` = t("Order of the templates"))
   shiny::tagList(
-    shiny::radioButtons("modal_tpl_order", t("Order of the templates"),
-                        stats::setNames(c("tree", "name"),
-                                        c(t("Hierarchy view"), t("A-Z"))),
-                        selected = "tree", inline = TRUE),
+    sw,
+    shiny::tags$style(shiny::HTML(
+      ".rp-tpl-order { margin-top: -.25rem; } .rp-tpl-order .form-check-inline { margin-right: .75rem; }")),
     shiny::tags$script(shiny::HTML(.tpl_tree_order_js)))
 }
 

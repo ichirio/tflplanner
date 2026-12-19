@@ -338,13 +338,17 @@
     lines <- lapply(trees, function(tr) tr$name[tr$selectable])
     picks <- lapply(trees, function(tr) tr$name[tr$selectable & tr$group != "page_look"])
     all_tp <- unique(unlist(picks, use.names = FALSE))
-    shiny::tagList(.tpl_tree_order_input(t), lapply(report_types(), function(kind) {
+    # (the list's heading once, its order's switch under it, then the list
+    # of the kind shown)
+    shiny::tagList(
+      shiny::tags$label(class = "control-label mb-0", t("Template (template)")),
+      .tpl_tree_order_input(t), lapply(report_types(), function(kind) {
       shiny::conditionalPanel(
         sprintf("input.modal_type == '%s'", kind),
         if (!length(lines[[kind]])) {
           shiny::div(class = "alert alert-secondary py-1 small",
                      t("No template of this kind: choose Code."))
-        } else .tpl_tree_input(tpl_input(kind), t("Template (template)"), trees[[kind]], kind, t, desc = desc))
+        } else .tpl_tree_input(tpl_input(kind), NULL, trees[[kind]], kind, t, desc = desc))
     }),
     shiny::uiOutput("modal_tpl_error"),
     lapply(all_tp, function(nm) {

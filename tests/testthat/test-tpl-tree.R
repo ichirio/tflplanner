@@ -159,3 +159,11 @@ test_that("2-4-7-2: the error said in the screen's words -- the two templates an
   expect_match(.tpl_pick_error_text(.tpl_pick(c("tflspec_v1/t_summary", "tflspec_v1/page_small"))$error, ja),
                "一緒に選べません", fixed = TRUE)
 })
+
+test_that("2-4-7-1-3: the order is a small switch under the list's heading, no field of its own", {
+  h <- as.character(.tpl_tree_order_input(identity))
+  expect_match(h, 'aria-label="Order of the templates"', fixed = TRUE)
+  expect_false(grepl(">Order of the templates<", h, fixed = TRUE))
+  expect_match(h, "rp-tpl-order small", fixed = TRUE)
+  expect_match(h, "Hierarchy view", fixed = TRUE)
+})
