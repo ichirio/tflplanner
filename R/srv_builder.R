@@ -191,8 +191,8 @@
                        added = bform$added_by[[id]], off = bform$off_by[[id]],
                        fresh = id %in% bnew$ids)
     }
-    hit <- if (!is.null(ckey)) bform$cache[[id]]
-    if (!is.null(hit) && identical(hit$key, ckey)) return(bform_restore(hit, id))
+    hit <- if (!is.null(ckey)) Find(function(e) identical(e$key, ckey), bform$cache[[id]])
+    if (!is.null(hit)) return(bform_restore(hit, id))
     st <- builder_read(shiny::isolate(rv$p), id, m)
     # (the folds of the form drawn before: gone with it)
     bform$folds <- new.env(parent = emptyenv())
@@ -606,13 +606,17 @@
   })
   # A form drawn kept (bform$cache, by report): the page, its number (its
   # inputs' ids), the folds not opened, and the builder's state as the
-  # drawing left it -- the last 30 reports
+  # drawing left it -- the last 30 reports, 3 forms each: an opening draws a
+  # report twice when it writes the report's usual cards (before and after),
+  # and both come again at the next opening
   bform_keep <- function(id, key, ui) {
     kept <- mget(intersect(.bform_kept, ls(bform)), envir = bform)
     cache <- bform$cache
+    mine <- Filter(function(e) !identical(e$key, key), cache[[id]])
     cache[[id]] <- NULL
-    cache[[id]] <- list(key = key, n = bform$n, ui = ui, state = kept,
-                        folds = as.list(bform$folds, all.names = TRUE))
+    cache[[id]] <- utils::tail(c(mine, list(list(
+      key = key, n = bform$n, ui = ui, state = kept,
+      folds = as.list(bform$folds, all.names = TRUE)))), 3L)
     if (length(cache) > 30L) cache <- utils::tail(cache, 30L)
     bform$cache <- cache
   }

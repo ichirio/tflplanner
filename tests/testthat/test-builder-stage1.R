@@ -464,16 +464,23 @@ test_that("in the app: A, B, A again -- A drawn from the cache, its ids and spec
     }
     rv <- session$userData$rv
     bf <- session$userData$bform
-    # (each opened twice first: the usual cards a first opening writes)
+    # (only opened: a user who goes back to a report types nothing)
+    back <- function(id) {
+      open_report(session, id)
+      session$flushReact()
+    }
+    # (each opened and its form filled in first, as stage1_open() does: the
+    # usual cards a first opening writes; then saved by the switch)
     for (id in c("T-A", "T-B", "T-A", "T-B")) go(id)
-    go("T-A")
+    back("T-A")
     n_a <- bf$n
     spec_a <- .spec_output(rv$p, "T-A")
     p_before <- rv$p
     h_a <- output$builder_form$html
-    go("T-B")
+    back("T-B")
     expect_false(identical(bf$n, n_a))
-    go("T-A")
+    back("T-A")
+    expect_false(session$userData$dirty())
     # the same form: its number (its inputs' ids), its page, its spec
     expect_identical(bf$n, n_a)
     expect_identical(bf$id, "T-A")
@@ -484,8 +491,8 @@ test_that("in the app: A, B, A again -- A drawn from the cache, its ids and spec
     p2 <- rv$p
     p2$outputs$description[p2$outputs$output_id == "T-A"] <- "Another title"
     rv$p <- p2
-    go("T-B")
-    go("T-A")
+    back("T-B")
+    back("T-A")
     expect_false(identical(bf$n, n_a))
     expect_true(bf$n > n_a)
   })
