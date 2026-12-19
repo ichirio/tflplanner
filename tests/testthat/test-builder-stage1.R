@@ -132,6 +132,11 @@ test_that("added: a verb with usual values is written; one without waits, on, fo
              row_keys = c("AEBODSYS", "AEDECOD"), hierarchy = c("AEBODSYS", "AEDECOD"))
   expect_identical(.plan_starter_args("plan_labels", st), list(AGE = "Age"))
   expect_identical(.plan_starter_args("plan_levels", st), list(SEX = c("F", "M")))
+  # values not known yet (the ARD not read): no levels card of blanks -- it
+  # was put on at each opening, the study unsaved by opening a report (#1204)
+  st0 <- st
+  st0$levels <- list(SEX = c("", ""), RACE = NA_character_)
+  expect_null(.plan_starter_args("plan_levels", st0, meta = list(factor_vars = c("SEX", "RACE"))))
   expect_identical(.plan_starter_args("plan_sort", st, hier = TRUE)$keys,
                    c(".overall", "group1", ".depth", "-n", "label"))
   expect_null(.plan_starter_args("plan_compare", st))
