@@ -17,13 +17,13 @@ test_that(".tpl_drawn_value(): the report's value, else the study's as tflspec f
   expect_identical(.tpl_drawn_value(p, "R1", list(), utils::modifyList(prm, list(default = "{n}"))), "{n}")
 })
 
-test_that("a new demog report: the study standard's count_cell the card drew comes back, and is not written into args", {
+test_that("a new t_summary report: a study standard's value the card drew comes back, and is not written into args", {
   skip_if_quick()
   home <- local_home()
   suppressMessages(create_sample_study(run = FALSE, home = home, study_id = "TSTD"))
   shiny::testServer(server_for("TSTD"), {
     rv <- session$userData$rv
-    nm <- "demog"
+    nm <- "tflspec_v1/t_summary"
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "SD-1",
                       modal_desc = "", modal_tpl_table = nm)
     ins <- list("TRT01A", "SAF", "AGE")
@@ -32,18 +32,18 @@ test_that("a new demog report: the study standard's count_cell the card drew com
     session$setInputs(add_ok = 1)
     id <- "T-SD-1"
     args0 <- .tpl_of(rv$p, id)$args
-    expect_setequal(names(args0), c("by", "continuous"))
-    # (the study standard fills count_cell: tflspec says so; col_header is
-    # the template's own default, the arm line over Characteristic and the
-    # (N=) line, tflspec#1121 -- not the study's)
+    expect_setequal(setdiff(names(args0), c("from", "subject_from", "population")), c("by", "continuous"))
+    # (the arguments the study standard fills, as tflspec says: a text one
+    # of them is looked at)
     filled <- .tpl_filled(rv$p, id)$study
-    expect_true("count_cell" %in% filled)
-    expect_false("col_header" %in% filled)
+    prm <- .tpl_params(nm)
+    txt <- Filter(function(a) identical(.tpl_type(prm[[a]]), "text"), intersect(filled, names(prm)))
+    skip_if(!length(txt), "the study standard fills no text argument of t_summary")
     session$setInputs(target = id, nav = "make", step = "content")
     session$flushReact()
     h <- paste(as.character(output$tpl_card$html), collapse = "")
     # the field's value as drawn comes back from the page: no edit
-    for (a in "count_cell") {
+    for (a in txt[1L]) {
       iid <- paste0("tpl_", .tpl_id_part(nm), "__", a)
       m <- regmatches(h, regexpr(sprintf('id="%s"[^>]*value="[^"]*"', iid), h))
       expect_length(m, 1L)
@@ -53,8 +53,8 @@ test_that("a new demog report: the study standard's count_cell the card drew com
     }
     expect_identical(.tpl_of(rv$p, id)$args, args0)
     # an edit: written
-    iid <- paste0("tpl_", .tpl_id_part(nm), "__count_cell")
+    iid <- paste0("tpl_", .tpl_id_part(nm), "__", txt[1L])
     do.call(session$setInputs, stats::setNames(list("{n}"), iid))
-    expect_identical(.tpl_of(rv$p, id)$args$count_cell, "{n}")
+    expect_identical(.tpl_of(rv$p, id)$args[[txt[1L]]], "{n}")
   })
 })

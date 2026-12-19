@@ -176,8 +176,8 @@
 #' @param templates `TRUE` (default): the agent writes a report with one of
 #'   the study's templates where it fits (`template: {name, <argument>: <value>}`, and the
 #'   report's own content items for what it does not cover), else as a code
-#'   SPEC; the requests (and `AGENTS.md`) list the templates registered now
-#'   -- tflspec's, a company's, the study's variants.  `FALSE`: the code
+#'   SPEC; the requests (and `AGENTS.md`) list the templates of the study's
+#'   series as they are now.  `FALSE`: the code
 #'   SPEC only, the requests as they were before templates.  The setting is
 #'   a line near the top of each request (`templates: TRUE`) and `ai/status.md`'s.
 #' @param sheet_roles As [tfl_ai_read_shell()]: sheets' roles over the guess.

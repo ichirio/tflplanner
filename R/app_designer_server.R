@@ -346,7 +346,7 @@
              placeholder = if (whole) t("the template's default") else t("Required"))
         }
       },
-      # (its choices and default: the template's tfl_param("time_unit"),
+      # (its choices and default: the template's parameter time_unit,
       # tfl_fig_template()'s own default when tflspec defines none; the
       # help behind "?", not in the label, #862)
       if (kind %in% c("km", "swimmer") || tp == "individual_spider")

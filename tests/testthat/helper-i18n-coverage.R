@@ -9,8 +9,6 @@
 #   (tfl_schema(); the builder's and the spec card's (i), .arg_help());
 # - "defs": an argument's description in tfl_arg_defs() (the spec card's
 #   help when the schema has none, a series template's argument);
-# - "template": a template parameter's doc (tfl_template_params(); the
-#   template form's (i), .tpl_doc_shown()).
 # - "series": a series value's description (series.yml's descriptions:,
 #   tfl_series_read(); the start screen's series table, .series_values_ui()).
 # A text tflspec gives in Japanese itself (`help: {en, ja}`, a def's
@@ -42,11 +40,6 @@
     # (the file's arguments only: the others are the installed ggplot2's)
     keep <- if (fn %in% names(sch)) d$name %in% names(sch[[fn]]$args) else rep(TRUE, nrow(d))
     for (i in which(keep)) add(d$description[i], paste(fn, d$name[i]), "defs")
-  }
-  for (tp in tflspec::tfl_templates()$name) {
-    for (p in tryCatch(tflspec::tfl_template_params(tp), error = function(e) list())) {
-      add(p$doc, paste(tp, p$name), "template")
-    }
   }
   for (sr in tflspec::tfl_series_list()$name) {
     dir <- file.path(tflspec::tfl_series_dir(sr), "templates")

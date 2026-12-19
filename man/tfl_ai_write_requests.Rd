@@ -70,7 +70,7 @@ workbook its reports' shells are in.}
 
 \item{templates}{\code{TRUE} (default): each request asks the AI to write a
 report with a template (\verb{template: \{name, <argument>: <value>\}}) where one fits --
-the templates registered when the requests are written listed in
+the study's series' templates when the requests are written listed in
 \code{ai/templates.md}, each request naming the ones likely for its reports,
 a line near its top, \verb{<!-- templates: TRUE -->} -- else as a report SPEC.
 \code{FALSE}: the report SPEC only.}

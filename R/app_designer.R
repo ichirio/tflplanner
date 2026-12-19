@@ -185,12 +185,12 @@
 # the designer gives them
 .fig_tpl_fields <- c("param", "group", "time_unit", "value", "x", "y", "time", "category",
                      "responders", "duration", "subgroups", "ref", "comparison", "at_visit")
-# tfl_fig_template()'s arguments a template's tfl_param() names otherwise
+# tfl_fig_template()'s arguments a template's parameters name otherwise
 # (the Kaplan-Meier template's group is `by`)
 .fig_tpl_arg_alias <- c(group = "by")
 
-# The template form's fields, each as tflspec's figure templates define it
-# (tfl_param(): its name, doc, choices, default), so that the form heads it
+# The template form's fields, each as the series' figure templates define it
+# (.tpl_params(): its name, doc, choices, default), so that the form heads it
 # as the new report's dialog does (.tpl_arg_heading(): "meaning (name)"
 # from .tpl_arg_labels, one copy for both).  A field's definition: the
 # template's own -- by its name, else its kind's (km_simple is km's) --
@@ -198,7 +198,7 @@
 # has the field; else the name alone.  `params`, `figures`: the templates'
 # parameters (.tpl_params()) and the figure templates' names.
 .fig_tpl_args <- function(template, kind, fields = .fig_tpl_fields, params = .tpl_params,
-                          figures = .fig_tpl_registered()) {
+                          figures = .fig_tpl_series()) {
   seen <- list()
   prm <- function(nm) {
     if (is.null(seen[[nm]])) seen[[nm]] <<- params(nm) %||% list()
@@ -232,11 +232,11 @@
               step)))
 }
 
-# tflspec's figure templates (tfl_templates(), kind figure), in its order
-.fig_tpl_registered <- function() {
-  x <- tryCatch(tflspec::tfl_templates(), error = function(e) NULL)
-  if (!is.data.frame(x) || !all(c("name", "kind") %in% names(x))) return(character())
-  x$name[x$kind %in% "figure"]
+# The series' figure templates ("<series>/<name>", .tpl_list()), in its order
+.fig_tpl_series <- function() {
+  x <- tryCatch(.tpl_list("figure"), error = function(e) NULL)
+  if (!is.data.frame(x)) return(character())
+  x$name
 }
 
 # the value an input gives, as a field: NULL = not set (the default)

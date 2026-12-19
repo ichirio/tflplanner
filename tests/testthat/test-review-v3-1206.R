@@ -72,38 +72,18 @@ test_that("the template list reads each template of the study's copy as the stud
   expect_false("tflspec_v1/km_wide" %in% .tpl_list("table", dir = s$path)$name)
 })
 
-test_that("step 4 page of a registry template's report reads the style tflspec folds it on (6)", {
+test_that("step 4 page of a report on a template outside the series reads the study's page standard (tflspec#1340)", {
   skip_on_cran()
   local_home()
   s <- suppressMessages(sample_study_copy())
   sp <- s$planner$spec
   skip_if(is.null(sp), "the sample study has no spec")
+  # (an old study's registered template: no "<series>/demog", which no
+  # series has)
   o <- tflspec::tfl_output("T-REG", "table", label = "demog",
                            template = list(name = "demog", args = list(population = "SAF")))
   sp$outputs[["T-REG"]] <- o
   id <- .pgs_def_id(sp, "T-REG")
-  expect_false(identical(id, "tflspec_v1/demog"))
-  expect_true(startsWith(id, "tflspec_v1/"))
+  expect_identical(id, paste0(.pgs_study_series(sp$study), "/page_standard"))
   expect_false(is.null(.pgs_chain(sp$study, id)))
-  # the report is one the style's page reaches
-  expect_true("T-REG" %in% .pgs_def_reports(sp, id))
-})
-
-test_that("a registry template whose own style set is its look has no series style under it (review of #980, M2)", {
-  skip_on_cran()
-  local_home()
-  s <- suppressMessages(sample_study_copy())
-  sp <- s$planner$spec
-  skip_if(is.null(sp), "the sample study has no spec")
-  # (stf_t02_demog's style is fixed to its own set stf_t02: tflspec takes
-  # the page from that set only)
-  o <- tflspec::tfl_output("T-STF", "table", label = "stf",
-                           template = list(name = "stf_t02_demog", args = list(population = "SAF")))
-  sp$outputs[["T-STF"]] <- o
-  expect_true(is.na(.pgs_registry_style(o, "stf_t02_demog")))
-  expect_true(is.na(.pgs_def_id(sp, "T-STF")))
-  expect_null(.pgs_chain(sp$study, .pgs_def_id(sp, "T-STF")))
-  # page_standard's page does not reach it
-  std <- paste0(.pgs_study_series(sp$study), "/page_standard")
-  expect_false("T-STF" %in% .pgs_def_reports(sp, std))
 })

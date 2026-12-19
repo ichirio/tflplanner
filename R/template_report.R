@@ -1,55 +1,34 @@
 # Template reports (#440, _archive/template-spec-input-design-2026-10-20.md):
-# a report whose YAML file says `template: {name, args}` -- one of
-# tflspec's templates (tflspec::tfl_templates()) and the values of its
-# parameters (tflspec::tfl_template_params()).  The view (the sheets) has
-# the template's items, as tflspec::tfl_sheets_from_spec() expands them, so
-# the ARD, the preview and the program are made as for any report; the
-# report's file keeps the template and its arguments only.
-
-# one line on each template (tflspec's templates; the app translates it)
-.tpl_desc <- c(
-  ae_overview = "Overview of adverse events",
-  demog = "Demographics",
-  stf_t02_demog = "Demographics, after FDA STF IG v2 Table 2",
-  disposition = "Disposition",
-  hierarchical = "A hierarchy's counts",
-  km_simple = "Kaplan-Meier curves",
-  km_table = "Kaplan-Meier estimates",
-  lab_shift = "Shift table of a lab parameter",
-  listing = "A listing",
-  ae_max_grade = "Adverse events by maximum grade",
-  ae_pt_freq = "Adverse events by PT (frequent ones)",
-  orr = "Objective response",
-  shift = "Shift table",
-  summary = "Continuous and categorical variables by a column key",
-  vs_change = "A vital sign's change",
-  ae_eair = "Exposure-adjusted incidence rates by SOC and PT",
-  ae_rel_soc_pt = "Related adverse events by SOC and PT",
-  lab_abnormal = "Laboratory abnormalities",
-  param_change = "Parameters' value and change",
-  pk_conc = "PK concentrations by time point",
-  stat_block = "Statistics from the study's ARD, a block a row",
-  forest_hr = "Hazard ratio by subgroup (forest plot)",
-  km = "Kaplan-Meier curves by group",
-  mean_ci = "Mean by visit with its CI",
-  mean_se = "Mean by visit with its SE",
-  waterfall = "Waterfall plot",
-  ancova = "Analysis of covariance (ANCOVA) of a change")
+# a report whose YAML file says `template: {name, args}` -- one of the
+# study's series templates ("<series>/<template>") and the values of its
+# arguments (tflspec::tfl_arg_defs()).  The view (the sheets) has the
+# template's items, as tflspec::tfl_sheets_from_spec() expands them, so the
+# ARD, the preview and the program are made as for any report; the
+# report's file keeps the template and its arguments only.  There are no
+# templates outside the series (tflspec#1340): a report naming another is
+# read by tflspec, which says what to write instead.
 
 # The templates of a kind of report: name and kind.  `dir`: the study's
 # folder -- its series' templates are its own copies only (a study is made
 # with its copy of a series, canon 11-24; nothing is copied on first use)
 .tpl_list <- function(kind, dir = NULL) {
-  x <- tryCatch(tflspec::tfl_templates(), error = function(e) NULL)
-  x <- if (is.null(x) || !nrow(x)) data.frame(name = character(), kind = character()) else
-    x[, c("name", "kind"), drop = FALSE]
-  # (the series' templates first: "<series>/<template>")
+  # (the series' templates only, "<series>/<template>": there are no others,
+  # tflspec#1340)
   s <- if (is.null(dir)) .tpl_series_templates() else .tpl_series_templates(.tpl_copied_lister(dir), dir)
-  x <- rbind(s[, c("name", "kind"), drop = FALSE], x)
-  x <- x[x$kind %in% kind, , drop = FALSE]
+  x <- s[s$kind %in% kind, c("name", "kind"), drop = FALSE]
+  # (the series' samples -- a function's or a part's example, "sample_*" --
+  # after the templates a report is made from, still offered; first, the
+  # kind's usual template, .tpl_list_first: the list's first is the
+  # dialog's choice when it opens, tflplanner#1203 G8)
+  short <- sub("^.*/", "", x$name)
+  x <- x[order(grepl("^sample_", short), !short %in% .tpl_list_first), , drop = FALSE]
   rownames(x) <- NULL
   x
 }
+
+# The template a kind's list starts with (its name in the series): a table's
+# summary, a figure's Kaplan-Meier curves, a listing's records
+.tpl_list_first <- c(table = "t_summary", figure = "f_km", listing = "l_records")
 
 # The templates of tflspec's series (tflspec#819/#824: tfl_series_list(), each
 # series' templates/<t>.yml): name "<series>/<t>", kind and label as
@@ -122,18 +101,17 @@
   }
 }
 
-# A template's one line for the list: the app's own (.tpl_desc), else a
-# series template's label; "" for none
+# A template's one line for the list: its label (the series template's);
+# "" for none
 .tpl_desc_of <- function(name, series = .tpl_series_templates()) {
-  if (!is.na(.tpl_desc[name])) return(.tpl_desc[[name]])
   lab <- series$label[match(name, series$name)]
   if (length(lab) && !is.na(lab)) lab else ""
 }
 
 # A template's parameters, named, in its order (none: a template unknown).
 # A series template ("<series>/<template>") whose file tfl_arg_defs() reads:
-# its params from those defs (.tpl_params_from_defs()); else tflspec's
-# registered template's.  A series template's are kept with the defs they
+# its params from those defs (.tpl_params_from_defs()); any other name has
+# none (no templates outside the series, tflspec#1340).  A series template's are kept with the defs they
 # came from (the dialog asks a template's several times, #1086): made again
 # only when .arg_defs() gives other defs (its file changed, or a reset).
 .tpl_params <- function(name) {
@@ -146,12 +124,7 @@
     assign(key, list(defs = defs, params = p), envir = .arg_defs_cache)
     return(p)
   }
-  # TODO(P1a-2): drop when series templates exist
-  p <- tryCatch(tflspec::tfl_template_params(name), error = function(e) list())
-  if (length(p) && is.null(names(p))) {
-    names(p) <- vapply(p, function(x) x$name, "")
-  }
-  p
+  list()
 }
 
 # A series template's argument definitions ("<series>/<template>": a
@@ -425,10 +398,10 @@
 
 # The input a parameter gets: population, data, var (one column), vars
 # (columns, in order), levels (a variable's values), flag, number, text,
-# chips (several texts), choice (one of tfl_param(choices = )), choices
+# chips (several texts), choice (one of the parameter's choices), choices
 # (several of them), pick / picks (from a def's source words), list (a small table of lines, "a | b"), columns (a
 # listing's: R/tpl_columns_ui.R).  By the type
-# tflspec declares (tfl_param(type = )); guessed from the default and the
+# its definition declares; guessed from the default and the
 # doc only when it declares none.
 .tpl_type <- function(prm, columns = character()) {
   n <- prm$name
@@ -523,7 +496,7 @@
 
 # A list parameter as lines of a small table, "a | b" a line: a named
 # vector or list of one value each (fields name, text -- "AGE | Age
-# (years)"), or records (tfl_param(multiple = TRUE, fields = )) a line
+# (years)"), or records (a parameter of several records, its fields) a line
 # each, a field's several values comma separated.  NULL: a value the lines
 # cannot hold (edited in R).
 .tpl_list_fields <- function(prm) {
@@ -1063,7 +1036,7 @@
 }
 
 # A series template's file (<series>/templates/<template>.yml), NULL for
-# none (a template of tflspec's registry, a series not found)
+# none (a name of no series, a series not found)
 .tpl_series_file <- function(name, lister = .tpl_series_lister()) {
   if (!is.character(name) || length(name) != 1L || !grepl("^[^/]+/[^/]+$", name)) return(NULL)
   s <- if (is.function(lister)) tryCatch(lister(), error = function(e) NULL)
@@ -1316,36 +1289,18 @@
 
 # The editor step a template's argument is drawn in (#514): "data" (the
 # analysis data: which records), "ard" (what is computed), "content" (how it
-# is shown) or "page" (the page's titles).  A tflplanner-side lookup, not a
-# part of the template: the table inst/extdata/template_arg_sections.csv
-# (the shipped templates' arguments), else the argument's name (the
-# company's templates, a template not in the table), else "ard".
+# is shown) or "page" (the page's titles).  A series template's definition
+# says it (its step); else the argument's name (a definition with no
+# step), else "ard".
 # Where an argument is drawn only; it is saved as it was, in the report's
 # `template: {name, args}`.
 .tpl_sections <- c("data", "ard", "content", "page")
-.tpl_section_table <- local({
-  tab <- NULL
-  function() {
-    if (is.null(tab)) {
-      f <- system.file("extdata", "template_arg_sections.csv", package = "tflplanner")
-      tab <<- if (nzchar(f)) {
-        utils::read.csv(f, stringsAsFactors = FALSE, na.strings = character())
-      } else data.frame(template = character(), argument = character(), section = character())
-    }
-    tab
-  }
-})
 .tpl_arg_section <- function(template, argument) {
   # (a series template's def: its step)
   st <- .arg_def(.tpl_defs(template), argument)$step
   if (length(st) == 1L && !is.na(st) && st %in% names(.tpl_step_section)) {
     return(.tpl_step_section[[st]])
   }
-  # TODO(P1a-2): drop when series templates exist (and the table
-  # inst/extdata/template_arg_sections.csv with it)
-  tab <- .tpl_section_table()
-  i <- which(tab$template == template & tab$argument == argument)
-  if (length(i)) return(tab$section[i[1L]])
   if (argument %in% c("population", "subset", "where", "data", "data_id", "param", "paramcd")) return("data")
   if (argument %in% c("title", "page_by", "page_heading")) return("page")
   if (argument %in% c("labels", "heading", "order", "sort", "formats") ||
@@ -1499,7 +1454,7 @@
 }
 
 # The study standard's value of a parameter that says where it is
-# (tfl_param(study = "<verb>.<argument>")): that argument of the verb's
+# (its study key, "<verb>.<argument>"): that argument of the verb's
 # item in the study's defaults (NULL: none)
 .tpl_study_value <- function(study, prm) {
   at <- as.character(prm$study %||% "")[1L]
@@ -1757,24 +1712,10 @@ $(document).on('shiny:connected', function() {
   list(from = if (!is.null(sv)) "study" else "default", study = sv, source = src)
 }
 
-# One row per shown argument of a template, in its order, from tflspec's
-# own account of where each value comes from (tfl_tpl_args(): type, layer,
-# study_key, effective, fallback ...).  `study` the study's spec,
-# `population` the report's.  NULL when tflspec cannot say (an older
-# tflspec, a study spec it cannot read): the card then says it as before
-# (.tpl_arg_origin()).
-.tpl_args_rows <- function(name, study, population = NULL) {
-  pop <- as.character(population %||% "")[1L]
-  if (is.na(pop) || !nzchar(pop)) pop <- NULL
-  r <- tryCatch(tflspec::tfl_tpl_args(name, study = study, population = pop),
-                error = function(e) NULL)
-  if (is.data.frame(r) && nrow(r) && all(c("param", "layer") %in% names(r))) r
-}
-
 # The badge of one argument: list(kind = "own" | "study" | "fallback" |
 # "same" | "default", key = the study's key, for "study"), or NULL (no row: the old
-# text).  The report's own value first (tfl_tpl_args() has no report
-# arguments); then the layer tflspec names: "study: <key>" the study
+# text).  The report's own value first; then the layer `rows` names (a row
+# an argument: param, layer, study_key, effective; NULL: none known): "study: <key>" the study
 # standard, "report" the report's analysis set (output.population, kept as
 # "study" with no key), "fallback" the default for when the study standard
 # is undefined, "default" with a study key a study reference with no value
@@ -1971,15 +1912,9 @@ $(document).on('shiny:connected', function() {
 
 # The function that makes a template's report, as one name whatever the
 # template (#751 item 7; the template's own name is in the card beside it):
-# a built-in template's call in its program (tfl_tpl()); a series template
-# (`<series>/<name>`), whose program is the code tflspec resolves it to,
+# a series template's program is the code tflspec resolves it to,
 # tfl_template_resolve()
-.tpl_call_name <- function(name) {
-  if (.tpl_is_series(name)) return("tfl_template_resolve()")
-  x <- tryCatch(tflspec::tfl_templates(), error = function(e) NULL)
-  call <- if (!is.null(x) && "call" %in% names(x)) x$call[match(name, x$name)] else NA
-  paste0(if (length(call) && !is.na(call) && nzchar(call)) call else "tfl_tpl", "()")
-}
+.tpl_call_name <- function(name) "tfl_template_resolve()"
 
 # A template report made a code one (the template card's "Convert to
 # code"): the template's items, with the study's defaults and the report's

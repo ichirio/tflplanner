@@ -7,7 +7,7 @@
 # argument changed: the page not veiled; (d) the dialog's first OK makes
 # the report; (e) a study standard's field edited: the card is "This table".
 # The template report shows the template's card and the cards overridden
-# (none at first: tfl_tpl() writes no study-standard plan_*() line); the
+# (none at first: the template writes no study-standard plan_*() line); the
 # test waits for the page's state, not for fixed times.
 
 test_that("a template report in the browser: add, empty card, no veil, OK, this table", {

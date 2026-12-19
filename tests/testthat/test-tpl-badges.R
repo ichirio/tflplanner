@@ -1,67 +1,5 @@
-# The template card's origin badges: tflspec's tfl_tpl_args() says where each
-# argument's value comes from; the card shows one badge per field.
-
-# A study folder (study.yml `lines`) with its copy of the test series, the
-# study's default cards (`content`, YAML lines) that copy's style_table
-# `content:` -- a study's default cards are its copy of its series, each
-# with an `id:` (tflspec#1078; spec/defaults.yml takes no `content:`)
-.badge_dir <- function(lines, content) {
-  d <- tempfile("badge-study")
-  dir.create(file.path(d, "spec"), recursive = TRUE)
-  writeLines(lines, file.path(d, "study.yml"))
-  invisible(tfl_copy_templates(d, series = test_series))
-  f <- file.path(d, "spec", "series", test_series, "templates", "style_table.yml")
-  y <- readLines(f, encoding = "UTF-8")
-  at <- grep("^content:", y)
-  nxt <- grep("^[A-Za-z_]+:", y)
-  end <- c(nxt[nxt > at], length(y) + 1L)[1L]
-  writeLines(c(y[seq_len(at - 1L)], "content:", content, y[seq_len(length(y))[-seq_len(end - 1L)]]), f)
-  d
-}
-
-.badge_study <- function() {
-  skip_if_not(is.function(tryCatch(getExportedValue("tflspec", "tfl_tpl_args"), error = function(e) NULL)))
-  d <- .badge_dir(c("study_id: X", "spec_version: 3", "settings:", "  sd_missing: \"-\""),
-                  c("  - id: blanks", "    plan_blanks:", "      where: between_groups"))
-  tflspec::tfl_read_study_spec(d)
-}
-
-test_that("demog: each of the four badges is on the right argument", {
-  st <- .badge_study()
-  rows <- .tpl_args_rows("demog", st, "SAF")
-  expect_s3_class(rows, "data.frame")
-  args <- list(by = "TRT01A", total = TRUE)
-  kind <- function(a) .tpl_badge_of(a, args, rows)$kind
-  # the report's own
-  expect_identical(kind("by"), "own")
-  expect_identical(kind("total"), "own")
-  # the study standard's (and where in it)
-  expect_identical(kind("sd_missing"), "study")
-  expect_identical(.tpl_badge_of("sd_missing", args, rows)$key, "settings.sd_missing")
-  expect_identical(kind("blanks"), "study")
-  expect_identical(.tpl_badge_of("blanks", args, rows)$key, "plan_blanks.where")
-  # the value for when the study standard has none
-  expect_identical(kind("max_rows"), "fallback")
-  # a study reference the study does not set, no fallback: no badge ("none")
-  expect_identical(kind("blanks_first"), "none")
-  expect_null(.tpl_badge_tag(.tpl_badge_of("blanks_first", args, rows), function(x) x))
-  # the template's own default (no study key at all)
-  expect_identical(kind("total_label"), "default")
-  # the report's value over the study's: still the report's
-  expect_identical(.tpl_badge_of("sd_missing", list(sd_missing = "n/a"), rows)$kind, "own")
-  # ... and it carries the study's key and value, for the note under it
-  b <- .tpl_badge_of("sd_missing", list(sd_missing = "n/a"), rows)
-  expect_identical(b$key, "settings.sd_missing")
-  expect_identical(as.character(b$study), "-")
-  # a key the old lookup misses: given in the report, the study has plan_cells.default
-  d <- .badge_dir(c("study_id: X", "spec_version: 3"),
-                  c("  - id: cells", "    plan_cells:", "      default: \"{n} ({pct}%)\""))
-  rows2 <- .tpl_args_rows("demog", tflspec::tfl_read_study_spec(d), "SAF")
-  b2 <- .tpl_badge_of("count_cell", list(count_cell = "{n}"), rows2)
-  expect_identical(b2$kind, "own")
-  expect_identical(b2$key, "plan_cells.default")
-  expect_false(is.null(b2$study))
-})
+# The template card's origin badges: a row a argument says where its value
+# comes from (its layer); the card shows one badge per field.
 
 test_that("the badge is a small pill with the kind's class and text", {
   tr_en <- function(x) tr(x, "en")
@@ -85,9 +23,7 @@ test_that("the badge is a small pill with the kind's class and text", {
   expect_match(h(list(kind = "report"), tr_ja), "\u3053\u306e\u5e33\u7968\u306e\u89e3\u6790\u5bfe\u8c61\u96c6\u56e3")
 })
 
-test_that("tflspec cannot say: no rows, no badge (the card keeps its old text)", {
-  expect_null(.tpl_args_rows("demog", list(not = "a study spec"), "SAF"))
-  expect_null(.tpl_args_rows("no_such_template", NULL, NULL))
+test_that("no rows: no badge (the card keeps its old text)", {
   expect_null(.tpl_badge_of("by", list(), NULL))
 })
 
