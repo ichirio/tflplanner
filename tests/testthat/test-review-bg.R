@@ -1,0 +1,125 @@
+# The app's light review made by the session's worker, an R process of its
+# own (R/review_bg.R, #1203): its rows are the session's study_review()'s
+# after each kind of edit, an edit does not wait for them, the last rows
+# are kept till the new ones come.
+
+# (slow: its tests write study folders and start R processes -- run on CI
+# and locally with NOT_CRAN=true, not in CRAN's check)
+skip_on_cran()
+
+# the worker's rows for the study, waited for
+.bg_rows <- function(w, s, lang = "en") {
+  n <- .review_bg_send(w, s, lang)
+  for (i in seq_len(1200L)) {
+    res <- .review_bg_take(w)
+    if (!is.null(res) && res$n == n) return(res)
+    Sys.sleep(0.1)
+  }
+  stop("The review's worker gave no rows in 120 s.")
+}
+
+# The edits: a card's (plan_digits), a report's description, its analysis
+# set to one the study has not, its code of its own, a dataset the catalog
+# does not have, a report removed
+.bg_edits <- function(p) {
+  ids <- p$outputs$output_id
+  tab <- ids[vapply(ids, function(id) {
+    o <- p$spec$outputs[[id]]
+    identical(report_info(p, id)$type, "table") && !is.null(o) &&
+      !inherits(o$content, "tfl_r")
+  }, NA)][1L]
+  other <- setdiff(ids, tab)
+  list(
+    card = function(p) .spec_set_item(p, tab, "plan_digits", list(AGE = 1L),
+                                      below_args = "rounding"),
+    description = function(p) {
+      p$outputs$description[p$outputs$output_id == other[1L]] <- "An edited description"
+      p
+    },
+    population = function(p) set_report_population(p, other[2L], "NOSUCHSET"),
+    code = function(p) set_step_code(p, other[3L], "content", "x <- 1"),
+    datasets = function(p) set_report_datasets(p, other[4L], c("ADSL", "ADNONE")),
+    removed = function(p) remove_output(p, other[5L]))
+}
+
+test_that("the worker's rows are the session's study_review() after each kind of edit", {
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  w <- .review_bg_new()
+  on.exit(.review_bg_stop(w), add = TRUE)
+  res <- .bg_rows(w, s)
+  expect_null(res$error)
+  expect_identical(res$path, s$path)
+  expect_equal(res$rows, study_review(s, data = "cached", ard = TRUE, lang = "en"))
+  edits <- .bg_edits(s$planner)
+  for (e in names(edits)) {
+    s$planner <- edits[[e]](s$planner)
+    res <- .bg_rows(w, s)
+    expect_equal(res$rows, study_review(s, data = "cached", ard = TRUE, lang = "en"),
+                 label = paste("the worker's rows after the", e, "edit"))
+  }
+  # (the edits gave rows of their own: the comparison is not of empty sets)
+  expect_true(all(c("R05", "R08") %in% res$rows$rule))
+  # the app's language: its messages
+  res <- .bg_rows(w, s, lang = "ja")
+  expect_equal(res$rows, study_review(s, data = "cached", ard = TRUE, lang = "ja"))
+  # a worker that has ended with a review still to make: made in the
+  # session
+  w2 <- .review_bg_new()
+  w2$n <- 1L
+  w2$job <- list(n = 1L, study = s, lang = "en", home = tflplanner_home(), options = list())
+  res <- .review_bg_take(w2)
+  expect_identical(res$n, 1L)
+  expect_equal(res$rows, study_review(s, data = "cached", ard = TRUE, lang = "en"))
+  expect_false(.review_bg_pending(w2))
+})
+
+test_that("in the app an edit does not wait for the review: the last rows kept till the worker's come", {
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  old <- options(tflplanner.review_background = TRUE)
+  on.exit(options(old), add = TRUE)
+  shiny::testServer(server_for(s$meta$study_id), {
+    review_now <- session$userData$review_now
+    waiting <- session$userData$review_waiting
+    rv <- session$userData$rv
+    settle <- function() {
+      for (i in seq_len(1200L)) {
+        session$elapse(300)
+        if (!waiting()) return(TRUE)
+        Sys.sleep(0.1)
+      }
+      FALSE
+    }
+    here <- function() {
+      st <- open_study(s$path)
+      st$planner <- rv$p
+      study_review(st, data = "cached", ard = TRUE, lang = "en")
+    }
+    session$setInputs(nav = "make")
+    session$elapse(2100)
+    # sent to the worker, not made here: the list's counts "..." meanwhile
+    expect_true(waiting())
+    expect_match(output$`rp-list`$html, "The review is being made", fixed = TRUE)
+    expect_true(settle())
+    r1 <- review_now()
+    expect_s3_class(r1, "tfl_review")
+    expect_equal(r1, here())
+    expect_no_match(output$`rp-list`$html, "The review is being made", fixed = TRUE)
+    # an edit: the review sent once the edits pause, the last rows shown
+    # meanwhile
+    edits <- .bg_edits(rv$p)
+    rv$p <- edits$population(rv$p)
+    session$flushReact()
+    session$elapse(2100)
+    expect_true(waiting())
+    expect_identical(review_now(), r1)
+    expect_true(settle())
+    r2 <- review_now()
+    expect_true("R05" %in% r2$rule)
+    expect_equal(r2, here())
+    # a row of the worker's, gone to
+    k <- which(r2$rule == "R05")[1L]
+    expect_no_error(session$userData$review_jump(r2[k, , drop = FALSE]))
+  })
+})
