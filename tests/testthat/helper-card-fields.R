@@ -154,7 +154,7 @@ field_class <- function(kind) {
 # its default, by the kind of field it draws (field_kind()): a logical TRUE,
 # FALSE and "(none)"; a number, a text, the first and the last of a pick's
 # entries, R code, a list of columns or of numbers, a table's map, a `...`'s
-# entries.  A template's parameter (its definition a tfl_param): by the
+# entries.  A template's parameter (its card's definition): by the
 # input .tpl_type() gives it, the kind "tpl:<input>".  A kind not known here
 # is an error naming the function and the argument: a new kind of field
 # cannot slip past the walk.
@@ -211,6 +211,7 @@ field_samples <- function(def, fn = "?", arg = "?", kind = field_kind(def)) {
     "tpl:number" = list(3L, 2.5),
     "tpl:text" = list("Fictional text", "Text {value} B", U),
     "tpl:chips" = list("Chip A", c("Chip A", "Chip B")),
+    "tpl:lines" = list("Line A", c("Line A", "Line B")),
     "tpl:choice" = , "tpl:pick" = if (length(ch)) pick2(ch) else list("Pick A", "Pick B"),
     "tpl:choices" = , "tpl:picks" = if (length(ch)) list(ch[[1L]], unique(c(ch[[1L]], ch[[length(ch)]]))) else
       list("Pick A", c("Pick A", "Pick B")),

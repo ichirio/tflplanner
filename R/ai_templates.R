@@ -4,9 +4,9 @@
 #  A request then asks the AI to answer a report with `template: {name,
 #  args}` when one of the study's templates fits (and the report's own
 #  content items for what the template does not cover), else as a code
-#  SPEC.  The templates are listed from the registry as it is when the
-#  requests are written (tflspec's and a company's), never
-#  by hand.  An answer's template is checked (its name, its arguments' names
+#  SPEC.  The templates are the study's series' (there are no others,
+#  tflspec#1340), listed from the series as it is when the requests are
+#  written, never by hand.  An answer's template is checked (its name, its arguments' names
 #  and, cheaply, their types) and then expanded, so the report SPEC's checks
 #  run on what it stands for.  `templates = FALSE` writes the requests as
 #  before, byte for byte.
@@ -24,41 +24,6 @@
 # The line a request starts with, and status.md's
 .ai_templates_line <- function(templates) sprintf("templates: %s", if (isTRUE(templates)) "TRUE" else "FALSE")
 
-# A template's description: its tpl_*() help page's title (before the
-# colon), else its label, else its layout
-.ai_tpl_description <- function(t) {
-  title <- .ai_tpl_rd_title(paste0("tpl_", t$name))
-  d <- if (!is.null(t$label) && nzchar(t$label)) t$label else title %||% sprintf("on the %s layout", t$layout)
-  sub(":.*$", "", d)
-}
-
-.ai_tpl_rd_titles <- new.env(parent = emptyenv())
-.ai_tpl_rd_title <- function(call) {
-  if (is.null(.ai_tpl_rd_titles$db)) {
-    db <- tryCatch(tools::Rd_db("tflspec"), error = function(e) list())
-    if (!length(db)) {
-      # (a source tree, devtools::load_all(): its man/ files)
-      man <- system.file("man", package = "tflspec")
-      f <- if (nzchar(man)) list.files(man, "[.]Rd$", full.names = TRUE) else character()
-      db <- stats::setNames(lapply(f, function(x) tryCatch(tools::parse_Rd(x), error = function(e) NULL)),
-                            basename(f))
-    }
-    titles <- character()
-    for (rd in db) {
-      if (is.null(rd)) next
-      tags <- vapply(rd, function(x) attr(x, "Rd_tag") %||% "", "")
-      al <- unlist(lapply(rd[tags == "\\alias"], function(x) paste(unlist(x), collapse = "")))
-      tt <- rd[tags == "\\title"]
-      if (!length(tt)) next
-      ttl <- trimws(gsub("\\s+", " ", paste(unlist(tt[[1L]]), collapse = "")))
-      for (a in al) titles[[a]] <- ttl
-    }
-    .ai_tpl_rd_titles$db <- titles
-  }
-  t <- .ai_tpl_rd_titles$db[call]
-  if (is.na(t)) NULL else unname(t)
-}
-
 # A parameter's value as one line of YAML -- whole: the agent copies it, so
 # it is never cut (a long one goes on its own line under the parameter)
 .ai_tpl_value <- function(v) {
@@ -71,72 +36,13 @@
 # A long default goes under its parameter, on a line of its own
 .ai_tpl_long <- 70L
 
-# What the km report types read that is not an ordinary parameter, from the
-# registry's own objects: the `plot:` keys the template routes (risk_title:
-# .tpl_plot_routed), the figure's own `plot:` settings the look shares
-# (theme, palette, base_size) and the look the study's figure style sets,
-# which `plot:` does not take (.tpl_km_look, .tpl_km_look_what)
-.ai_tpl_plot_lines <- function(t) {
-  routed <- tflspec::.tpl_plot_routed[[t$layout]]
-  look <- tflspec::.tpl_plot_unused(t, stats::setNames(rep(list(1), length(tflspec::.tpl_km_look)), tflspec::.tpl_km_look))
-  if (is.null(routed) || !length(look)) return(character())
-  own <- intersect(names(Filter(function(p) isTRUE(p$hidden), t$params)),
-                   intersect(tflspec::.tpl_km_look, tflspec::.fig_plot_fields()$field))
-  what <- tflspec::.tpl_km_look_what[look]
-  c(sprintf("  - settings that are not parameters (they have no place among the arguments written under `template:`): %s",
-            paste(sprintf("`%s` (a `plot:` key of the report, read by the template)", routed), collapse = ", ")),
-    sprintf("    - write `plot: {%s: \"<the shell's text>\"}` in the report, beside the template, not as an argument",
-            routed[1L]),
-    if (length(own)) sprintf("    - `plot: {%s: <value>}` are the figure's own settings (accepted)",
-                             paste(own, collapse = ": <value>, ")),
-    sprintf("    - the look is the study's figure style, set once for the study (`%s`), not in a report: %s; a `plot:` key of these names is rejected (tfl_check_spec() and tfl_check_fig_design() give an error), and the arguments under `template:` have no such argument: leave them out",
-            paste(sprintf("km.%s", look), collapse = ", "),
-            paste(sprintf("`%s` %s", look, sub("^its ", "", what)), collapse = ", ")))
-}
-
-# A line a template's block adds: a fact the agent found only by building
-.ai_tpl_notes <- list(
-  param_change = paste0(
-    "`baseline: true` adds a Baseline column (rows, with `layout: rows`) from the same ",
-    "records `where` keeps: with `where: ONTRTFL == \"Y\"` the baseline is empty; for a ",
-    "baseline, `where: ONTRTFL == \"Y\" | ABLFL == \"Y\"`. The stub's heading goes in the ",
-    "template's `heading` argument: a `plan_stub: {heading: ...}` is not printed (the ",
-    "template's header wins)."),
-  shift = paste0(
-    "`levels` are the data's values, in order (`LOW`, `NORMAL`, `HIGH`); to print other ",
-    "text (`Low`), give the report's `codelists` for both the post and the baseline ",
-    "column (value, label), and `levels` may then be the codes or the labels; ",
-    "`Missing` and `Total` are the template's rows: not in `levels`, and they need not ",
-    "be in the code list; the rows are `levels`, then `Missing` (only with ",
-    "`missing_label: Missing`: by default a subject with no baseline is left out), then ",
-    "`Total`; the header N (`header_n`: `set` by default) and the % denominator ",
-    "(`percent_of`: `total` by default) are set separately; a group text over the ",
-    "categories (`Worst post-baseline [a]: Low`) is `post_header` (`{col}`: the ",
-    "category), not the code list's label."),
-  lab_shift = paste0(
-    "`levels` are the data's values, in order (`LOW`, `NORMAL`, `HIGH`); to print other ",
-    "text (`Low`), give the report's `codelists` for both the post and the baseline ",
-    "column (value, label), and `levels` may then be the codes or the labels; ",
-    "`Missing` and `Total` are the template's rows: not in `levels`, and they need not ",
-    "be in the code list; the rows are `levels`, then `Missing` (only with ",
-    "`missing_label: Missing`: by default a subject with no baseline is left out), then ",
-    "`Total`; the header N (`header_n`: `set` by default) and the % denominator ",
-    "(`percent_of`: `total` by default) are set separately; a group text over the ",
-    "categories (`Worst post-baseline [a]: Low`) is `post_header` (`{col}`: the ",
-    "category), not the code list's label."),
-  forest_hr = paste0(
-    "the subgroup headings read the common ADaM variables' labels (SEX Sex, AGEGR1 Age ",
-    "group, REGION1 Region ...); `subgroup_labels: {ECOGBL: ECOG}` gives the shell's own."))
-
-# The templates the AI sees: the study's series' templates first (the study's
+# The templates the AI sees: the study's series' templates (the study's
 # own copy, `<study_dir>/spec/series/`; with no study, or none copied, the
-# package's default series), then the registry's, those whose `ai` flag is
-# TRUE, of these kinds -- the one place the flag is read (the list, the
-# likely ones and the answer's check).  One row a template: `name`
-# (`<series>/<template>` or the registry's), `kind`, `layout` (NA for a
-# series template), `package` (`series <series>` or the registry's package),
-# `label`, `source` ("series" or "registry") and `ai` (FALSE: a series
-# template's `ai: false`, tflspec 1-5-8, no candidate).  The attribute `study_dir`
+# package's default series), of these kinds -- the one place the `ai` flag
+# is read (the list, the likely ones and the answer's check).  One row a
+# template: `name` (`<series>/<template>`), `kind`, `layout` (NA), `package`
+# (`series <series>`), `label`, `source` ("series") and `ai` (FALSE: a
+# series template's `ai: false`, tflspec 1-5-8, no candidate).  The attribute `study_dir`
 # is the study whose copy the series templates are read from (NULL: the
 # package's series).
 .ai_templates_shown <- function(kinds = report_types(), study_dir = NULL) {
@@ -169,8 +75,8 @@
   out
 }
 
-# A series template's parameters (tfl_arg_defs()) as the list a registry
-# template's are: name, type, choices, required, default, doc, group; read
+# A series template's parameters (tfl_arg_defs()) as a list: name, type,
+# choices, required, default, doc, group; read
 # from the study's copy when the template is the study's
 .ai_series_params <- function(name, study_dir = NULL) {
   d <- tryCatch(tflspec::tfl_arg_defs(template = name, study_dir = study_dir), error = function(e) NULL)
@@ -185,7 +91,7 @@
   })
 }
 
-# A series template's parameter type as the registry's words: flag, number,
+# A series template's parameter type in the list's words: flag, number,
 # text, choice (its values), several of them; another type as written
 .ai_series_type <- function(x) {
   one <- function(ty) {
@@ -201,8 +107,8 @@
   what
 }
 
-# A series template parameter's default as one line: a value as the registry's
-# are; `!series K` as the series' value of K when it is one (else the tag's
+# A series template parameter's default as one line: a value as YAML;
+# `!series K` as the series' value of K when it is one (else the tag's
 # text); `!study K`, `!unset`, `!r`, `!fixed`
 .ai_series_default <- function(x, series, study_dir = NULL) {
   v <- x$default
@@ -218,7 +124,7 @@
            if (is.null(val)) sprintf("!series %s", key) else
              sprintf("%s (the series' `%s`)", .ai_tpl_value(val), key)
          },
-         study = tflspec::.tpl_ref_text(as.character(unlist(if (is.list(w) && !is.null(w$key)) w$key else w)),
+         study = .ai_ref_text(as.character(unlist(if (is.list(w) && !is.null(w$key)) w$key else w)),
                                if (is.list(w) && !is.null(w$fallback)) .ai_tpl_value(w$fallback) else NA_character_,
                                x$required),
          unset = "!unset",
@@ -226,8 +132,20 @@
          .ai_tpl_value(w))
 }
 
+# A parameter's reference to the study standard as text: "study: <key>,
+# else <fallback>" (a fallback), "study: <key>, no fallback" (unset when the
+# study has none) or "study: <key>, required"; the report's own field as
+# "report: <field>"
+.ai_ref_text <- function(key, fallback = NA_character_, required = FALSE) {
+  key <- paste(key, collapse = ", ")
+  src <- if (startsWith(key, "output.")) paste0("report: ", sub("^output[.]", "", key)) else
+    paste0("study: ", key)
+  if (isTRUE(required)) return(paste0(src, ", required"))
+  if (is.na(fallback)) paste0(src, ", no fallback") else paste0(src, ", else ", fallback)
+}
+
 # The lines of a series template: its block (`- name: label (kind, series
-# <s>)`), then a line a parameter, as a registry template's
+# <s>)`), then a line a parameter
 .ai_series_lines <- function(name, label, kind, study_dir = NULL, short = FALSE) {
   .ai_call_memoized("series_lines", list(name, label, kind, study_dir, short),
                     function() .ai_series_lines_make(name, label, kind, study_dir, short))
@@ -273,61 +191,9 @@
   # (not a template the series marks `ai: false`: a sample of the function
   # route, whose card version the list has -- tflspec#1354)
   tt <- tt[!tt$ai %in% FALSE, , drop = FALSE]
-  target <- c("population", "subset", "where")
   out <- character()
   for (i in seq_len(nrow(tt))) {
-    if (identical(tt$source[i], "series")) {
-      out <- c(out, .ai_series_lines(tt$name[i], tt$label[i], tt$kind[i], from, short))
-      next
-    }
-    t <- tflspec::.tpl_get(tt$name[i], "tfl_ai_prepare()")
-    p <- tflspec::.tpl_shown(tflspec::tfl_template_params(tt$name[i]))
-    pkg <- if (!identical(tt$package[i], "tflspec")) sprintf("; %s's", tt$package[i]) else ""
-    # (a report on a template writes its arguments only: no data steps, #1192)
-    out <- c(out, sprintf("- `%s`: %s (%s, layout %s%s)", tt$name[i], .ai_tpl_description(t),
-                          tt$kind[i], tt$layout[i], pkg))
-    # (what a trial found only by building: a line under the template)
-    if (!short && !is.null(.ai_tpl_notes[[tt$name[i]]])) {
-      out <- c(out, paste0("  - note: ", .ai_tpl_notes[[tt$name[i]]]))
-    }
-    if (short) {
-      if (length(p)) {
-        out <- c(out, paste0("  - ", paste(vapply(p, function(x) {
-          tgt <- if (identical(x$group, "target") || (is.null(x$group) && x$name %in% target)) " [target]" else ""
-          sprintf("`%s`%s%s", x$name, tgt, if (isTRUE(x$required)) "*" else "")
-        }, ""), collapse = ", ")))
-      }
-      next
-    }
-    for (x in p) {
-      what <- x$type %||% "text"
-      if (isTRUE(x$multiple)) what <- paste0(what, ", several")
-      if (!is.null(x$of)) what <- paste0(what, " of ", x$of)
-      if (length(x$choices)) what <- paste0(what, ": ", paste(x$choices, collapse = " | "))
-      if (tflspec::.tpl_is_name_text(x)) {
-        what <- paste("mapping, name:", tflspec::.tpl_map_field(x))
-      } else if (length(x$fields)) {
-        what <- paste0(what, " {", paste(x$fields, collapse = ", "), "}")
-      }
-      tgt <- if (identical(x$group, "target") || (is.null(x$group) && x$name %in% target)) " [target]" else ""
-      val <- .ai_tpl_value(x$default)
-      # (a parameter that refers to the study standard: its key and fallback)
-      if (is.character(x$study) && !startsWith(x$study[1L], "output.")) {
-        val <- tflspec::.tpl_ref_text(x$study, if (is.null(x$default)) NA_character_ else val, x$required)
-      }
-      # (what the kit writes in another place: said where the argument is listed)
-      if (x$name %in% names(.ai_tpl_written_elsewhere)) {
-        x$doc <- paste0(x$doc %||% "", " -- ", .ai_tpl_written_elsewhere[[x$name]])
-      }
-      long <- nchar(val) > .ai_tpl_long
-      out <- c(out, sprintf("  - `%s`%s%s (%s) = %s%s", x$name, tgt,
-                            if (isTRUE(x$required)) "*" else "", what,
-                            if (long) "(the default, whole, on the next line)" else val,
-                            if (!is.null(x$doc) && nzchar(x$doc)) paste0(": ", x$doc) else ""))
-      if (long) out <- c(out, paste0("    ", val))
-    }
-    # (what the template reads that is not a parameter)
-    if (!short) out <- c(out, .ai_tpl_plot_lines(t))
+    out <- c(out, .ai_series_lines(tt$name[i], tt$label[i], tt$kind[i], from, short))
   }
   out
 }
@@ -382,12 +248,6 @@
 
 # The file of a task's instructions
 .ai_instructions_file <- function(task) file.path("ai", paste0("instructions-", task, ".md"))
-
-# A template argument the kit writes in another place (AGENTS.md): what
-# templates.md says beside it.  The check takes the argument too; the kit
-# writes one form.
-.ai_tpl_written_elsewhere <- c(
-  widths = "the kit writes the column widths as a `plan_columns` item in `content:` (AGENTS.md), not as this argument")
 
 # ai/templates.md: how to answer with a template, for a table and a figure,
 # and every template of the study's series, with its arguments
@@ -712,10 +572,8 @@
 
 # The templates likely for reports of these titles (at most `n`, the best
 # first), by each template's own metadata: its kind and the words of its
-# label (a series template's) or description (a registry template's).  Its
-# name's words only break a tie, after the series' template, which goes
-# first when the two match equally; an `ai: false` template (a sample,
-# tflspec 1-5-8) is none (spec: tflplanner 6-3-3-3)
+# label.  Its name's words only break a tie; an `ai: false` template (a
+# sample, tflspec 1-5-8) is none (spec: tflplanner 6-3-3-3)
 .ai_templates_likely <- function(titles, task, n = 3L, study_dir = NULL) {
   w <- .ai_tpl_words(titles)
   kinds <- if (identical(task, "figure")) "figure" else if ("listing" %in% w) "listing" else "table"
@@ -723,17 +581,12 @@
   tt <- tt[tt$ai %in% TRUE, , drop = FALSE]
   if (!nrow(tt) || !length(w)) return(character())
   own <- lapply(seq_len(nrow(tt)), function(i) {
-    if (identical(tt$source[i], "series")) {
-      list(name = strsplit(sub("^.*/", "", tt$name[i]), "_", fixed = TRUE)[[1L]],
-           words = .ai_tpl_words(if (is.na(tt$label[i])) "" else tt$label[i]))
-    } else {
-      list(name = strsplit(tt$name[i], "_", fixed = TRUE)[[1L]],
-           words = .ai_tpl_words(.ai_tpl_description(tflspec::.tpl_get(tt$name[i], "tfl_ai_prepare()"))))
-    }
+    list(name = strsplit(sub("^.*/", "", tt$name[i]), "_", fixed = TRUE)[[1L]],
+         words = .ai_tpl_words(if (is.na(tt$label[i])) "" else tt$label[i]))
   })
   score <- vapply(seq_len(nrow(tt)), function(i) sum(unique(c(tt$kind[i], own[[i]]$words)) %in% w), 0)
   by_name <- vapply(own, function(x) sum(x$name %in% w), 0)
-  o <- order(-score, tt$source != "series", -by_name, tt$name)
+  o <- order(-score, -by_name, tt$name)
   o <- o[score[o] > 0]
   tt$name[utils::head(o, n)]
 }
@@ -865,104 +718,12 @@
   p
 }
 
-# A shift template's `levels` and `worst` against the data's values (the
-# kit's `vars`: a variable's `levels`, ` | ` between the values, NA when the
-# data was not read, the variable has too many values or is not coded).
-# `levels` are the data's values; the report's `codelists` (value, label) for
-# the post and the baseline column give other printed text, so a code list's
-# values and labels pass too.  `worst` is matched against the raw data before
-# any code list (.tpl_shift_code()): the data's values only.  No entry
-# matches: an error; some do not: a warning (a category the data lacks has
-# no row or column).  Nothing is said when the values are not known.
-.ai_check_shift_levels <- function(tp, codelists, vars, at) {
-  p <- .ai_problems()
-  nm <- .ai_scalar_text(tp$name)
-  if (is.null(nm) || is.null(vars) || !all(c("dataset", "variable", "levels") %in% names(vars))) {
-    return(p)
-  }
-  real <- if (nm %in% tflspec::tfl_templates()$name) nm
-  if (is.null(real) || !real %in% c("shift", "lab_shift")) return(p)
-  args <- tp$args %||% list()
-  pp <- tflspec::tfl_template_params(real)
-  # (lab_shift has no data / baseline / post parameter: the shift defaults)
-  arg <- function(k) args[[k]] %||% (pp[[k]] %||% tflspec::.tpl_shift_params[[k]])$default
-  texts <- function(v) {
-    if (is.null(v) || inherits(v, "tfl_r")) return(NULL)
-    v <- unlist(v, use.names = FALSE)
-    if (is.character(v) && length(v) && !anyNA(v)) v else NULL
-  }
-  ds <- texts(arg("data"))
-  post <- texts(arg("post"))
-  base <- texts(arg("baseline"))
-  if (length(ds) != 1L || length(post) != 1L || length(base) != 1L) return(p)
-  r <- which(vars$dataset == toupper(ds) & vars$variable == post)
-  have <- if (length(r)) vars$levels[r[1L]] else NA_character_
-  if (is.na(have) || !nzchar(have)) return(p)
-  vals <- strsplit(have, " | ", fixed = TRUE)[[1L]]
-  # (a report's code list for a column: its values and its labels)
-  cl_text <- function(v) {
-    tryCatch(unlist(lapply(tflspec::.tpl_cl_rows(codelists[[v]]), function(r) {
-      c(as.character(r$value), as.character(r$label))
-    })), error = function(e) character())
-  }
-  where <- sprintf("%s (%s)", sprintf("%s.%s", toupper(ds), post), paste(vals, collapse = ", "))
-  one <- function(k, ok, allowed_in, fix, wont = "they will not print",
-                  entries = texts(args[[k]])) {
-    if (is.null(entries)) return()
-    good <- entries %in% ok
-    if (all(good)) return()
-    bad <- paste(entries[!good], collapse = ", ")
-    p <<- if (any(good)) {
-      .ai_problem(p, paste(at, "template args", k), sprintf(
-        "%s of template %s: %s match no value of %s%s; %s",
-        k, real, bad, where, allowed_in, wont), "warning")
-    } else {
-      .ai_problem(p, paste(at, "template args", k), sprintf(
-        "%s of template %s: %s match no value of %s%s; %s",
-        k, real, bad, where, allowed_in, fix))
-    }
-  }
-  # (the Missing and Total rows are the template's: an entry of them in
-  # `levels` would be a second one -- the build stops on the duplicate)
-  lv <- texts(args$levels)
-  own <- c(texts(arg("missing_label")), texts(arg("total_label")))
-  for (e in unique(lv[lv %in% own])) {
-    p <- .ai_problem(p, paste(at, "template args levels"), sprintf(
-      "levels of template %s: `%s` is a row the template adds: leave it out of `levels`", real, e))
-  }
-  # (a code list's text counts when both columns have it: one column's alone
-  # leaves the other unmatched)
-  one("levels", c(vals, intersect(cl_text(post), cl_text(base))),
-      sprintf(" or a value or label the report's `codelists` give for both %s and %s", post, base),
-      sprintf(paste0("`levels` are the data's values; for other printed text give ",
-                     "`codelists` with value and label for %s and %s"), post, base),
-      entries = lv[!lv %in% own])
-  one("worst", vals, " (a code list's label does not count)",
-      "`worst` is matched against the data's values, before any code list: write the values",
-      wont = "they rank nothing, so check the order")
-  p
-}
-
-# A draft report's code lists as its build has them: its own (no layer
-# gives a report a list)
-.ai_draft_codelists <- function(o, study) {
-  tflspec::.codelists_norm(o$codelists %||% list())
-}
-
 # A template report as the items it stands for (its own after them): as
-# tfl_template_to_spec() writes it with the study, else from the template
-# alone (the study's defaults of its parameters then not taken)
+# tfl_template_to_spec() writes it with the study (a series template is
+# read in its study: none, a stop)
 .ai_template_items <- function(o, study = NULL) {
-  if (!is.null(study)) return(tflspec::tfl_template_to_spec(o, study))
-  tp <- o$template
-  # (its set parameter: the report's set when it does not give it, A2-T)
-  args <- tflspec::.tpl_set_fill(tp$args %||% list(), tflspec::.tpl_set_param(tp$name), o, o$id %||% "the report")
-  x <- tflspec::tfl_template_expand(tp$name, args)
-  o$ard <- x$ard
-  if (!is.null(x$data)) o$data <- x$data
-  o$content <- c(x$content, o$content %||% list())
-  o$template <- NULL
-  o
+  if (is.null(study)) tflspec::.ard_stop("a template is expanded in its study: the study's spec could not be read")
+  tflspec::tfl_template_to_spec(o, study)
 }
 
 # ---- a figure answered with a template --------------------------------------
@@ -1044,12 +805,6 @@
     .ai_check_template(tp, "", kinds = "figure", study_dir = context$study_dir)
   tpp$where <- trimws(tpp$where)
   p <- rbind(p, tpp)
-  # a `plot:` key that does nothing in the template: a warning (the figure
-  # still builds); the template alone says it, no study needed
-  t <- if (!own) tryCatch(tflspec::.tpl_get(tp$name, "tfl_ai_check()"), error = function(e) NULL)
-  for (k in if (!is.null(t)) tflspec::.tpl_plot_unused(t, answer$design$plot)) {
-    p <- .ai_problem(p, paste("plot", k), tflspec::.tpl_plot_unused_text(t, k), "warning")
-  }
   if (any(tpp$severity == "error") || is.null(context$study_dir)) return(p)
   st <- tryCatch(tflspec::tfl_read_study_spec(context$study_dir), error = function(e) e)
   if (inherits(st, "error")) return(p)

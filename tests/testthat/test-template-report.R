@@ -119,10 +119,10 @@ test_that("a template report: one card a line after its call -- the study standa
 
 test_that("a study standard's card edited in a template report: the report's own, in its YAML", {
   skip_on_cran()
-  # (summary: its plan_style is the study standard's card; its stub and the rest are the template's arguments now)
+  # (t_summary: its plan_style is the study standard's card; its stub and the rest are the template's arguments)
   p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-99", "table",
-                           template = list(name = "summary",
+                           template = list(name = "tflspec_v1/t_summary",
                                          args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
   p <- .spec_add_output(p, o, population = "SAF")
   it <- Filter(function(x) identical(x$fn, "plan_style"), builder_items(p, "T-99"))[[1L]]
@@ -130,7 +130,7 @@ test_that("a study standard's card edited in a template report: the report's own
   q <- .builder_item_write(p, "T-99", "plan_style", utils::modifyList(it$args, list(align_count_pct = FALSE)))
   own <- q$spec$outputs[["T-99"]]$content
   expect_true("plan_style" %in% vapply(own, function(x) x$fn, ""))
-  expect_identical(q$spec$outputs[["T-99"]]$template$name, "summary")
+  expect_identical(q$spec$outputs[["T-99"]]$template$name, "tflspec_v1/t_summary")
   it2 <- Filter(function(x) identical(x$fn, "plan_style"), builder_items(q, "T-99"))[[1L]]
   expect_identical(it2$from, "own")
   expect_true(any(grepl("align_count_pct: false", unlist(q$spec$text), fixed = TRUE)))
@@ -152,11 +152,11 @@ test_that("an argument tflspec filled from the study is the study standard's, wi
 
 test_that("plan_digits in a template report: a variable's decimals the report's own, the rounding every report's", {
   skip_on_cran()
-  # (summary: no plan_digits of the study standard's -- the study's rounding
-  # is its options.yml rounding:, not a card; demog has no rounding argument now)
+  # (t_summary: no plan_digits of the study standard's -- the study's rounding
+  # is its options.yml rounding:, not a card)
   p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-99", "table",
-                           template = list(name = "summary",
+                           template = list(name = "tflspec_v1/t_summary",
                                          args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
   p <- .spec_add_output(p, o, population = "SAF")
   expect_length(Filter(function(x) identical(x$fn, "plan_digits"), builder_items(p, "T-99")), 0L)
@@ -179,7 +179,7 @@ test_that("a template report converted to code: its items on the usual cards, it
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-TPL", "table", label = "Demographics",
-                           template = list(name = "demog",
+                           template = list(name = "tflspec_v1/t_summary",
                                          args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
   s$planner <- .spec_add_output(s$planner, o, label = "Demographics", population = "SAF")
   expect_false(is.null(.tpl_of(s$planner, "T-TPL")))
@@ -197,23 +197,16 @@ test_that("a template report converted to code: its items on the usual cards, it
                                s$path))
   prog <- readLines(file.path(s$path, report_info(s$planner, "T-TPL")$program_path %||%
                                 file.path("programs", "tfl", "T-TPL.R")), warn = FALSE)
-  expect_false(any(grepl("tfl_tpl(", prog, fixed = TRUE)))
+  expect_false(any(grepl("tfl_template_resolve(", prog, fixed = TRUE)))
   expect_true(any(grepl("plan_cells", prog, fixed = TRUE)))
   # (not a template report: said)
   expect_error(.tpl_to_code(p, "T-TPL"), "not a template report")
 })
 
-test_that("the step an argument is drawn in: the table, the name's default, else ARD (#514)", {
-  tab <- .tpl_section_table()
-  expect_identical(names(tab), c("template", "argument", "section"))
-  expect_true(all(tab$section %in% .tpl_sections))
-  expect_false(anyDuplicated(tab[c("template", "argument")]) > 0L)
-  # a table hit wins over the name's default (param_order filters the data,
-  # and is drawn with the content: the user's decision)
-  expect_identical(.tpl_arg_section(tab$template[1L], tab$argument[1L]), tab$section[1L])
-  i <- which(tab$argument == "param_order")[1L]
-  expect_identical(.tpl_arg_section(tab$template[i], "param_order"), "content")
-  # not in the table (a company template): by the name
+test_that("the step an argument is drawn in: its definition's step, the name's default, else ARD (#514)", {
+  # a series template's definition says the step
+  expect_identical(.tpl_arg_section("tflspec_v1/t_summary", "population"), "data")
+  # with no definition: by the name
   for (a in c("population", "subset", "where", "data", "param", "paramcd")) {
     expect_identical(.tpl_arg_section("company_tpl", a), "data")
   }
@@ -294,15 +287,11 @@ test_that("post_header: the soft warning says which, or nothing", {
   for (m in c(nocol, braces)) expect_false(identical(tr(m, "ja"), m))
 })
 
-test_that("the Japanese says one word for post-baseline, and the tip has its \\n row", {
+test_that("the Japanese says one word for post-baseline", {
   s <- .strings()
   ja <- s$ja
   expect_false(any(grepl("\u30dd\u30b9\u30c8\u30d9\u30fc\u30b9\u30e9\u30a4\u30f3", ja)))
   expect_identical(tr("Worst post-baseline category", "ja"), "\u30d9\u30fc\u30b9\u30e9\u30a4\u30f3\u5f8c\u306e\u6700\u60aa\u306e\u30ab\u30c6\u30b4\u30ea")
-  tip <- "the header over each post-baseline category (`{col}`: the category; a typed \\n breaks the line)"
-  expect_true(tip %in% s$en)
-  expect_match(tr(tip, "ja"), "\u3068\u5165\u529b\u3059\u308b\u3068\u6539\u884c\uff09$")
-  expect_true(grepl("\\n", tr(tip, "ja"), fixed = TRUE))
   # the common Copy
   expect_identical(tr("Copy", "ja"), "\u8907\u88fd")
 })
@@ -320,7 +309,7 @@ test_that("a template report's preview is its content run on its ARD, not the st
              file.path(s$path, "spec", "data.yml"))
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-TPL", "table", label = "Shift",
-                           template = list(name = "shift",
+                           template = list(name = "tflspec_v1/t_shift",
                                            args = list(population = "SAF", by = "TRT01A",
                                                        post_header = "Worst: {col}"))), "SAF")
   s$planner <- .spec_add_output(s$planner, o, label = "Shift", population = "SAF")
@@ -403,16 +392,15 @@ test_that("a template report's step has five tabs in the order they are made, th
   home <- local_home(parent.frame())
   s <- suppressMessages(sample_study_copy(home))
   args <- utils::modifyList(
-    list(data = "ADAE",
+    list(from = "ADAE",
          columns = list(list(vars = "USUBJID", label = "Subject"),
                         list(vars = "AEDECOD", label = "Term", width = 30L))),
     extra)
   o <- tflspec::tfl_output(id, "listing", label = "AE listing",
-                           template = list(name = "listing", args = args))
+                           template = list(name = "tflspec_v1/l_records", args = args))
   s$planner <- .spec_add_output(s$planner, o, label = "AE listing")
   suppressWarnings(suppressMessages(save_study(s, home = home)))
 }
-.listing_has_by <- function() "by" %in% names(tflspec::tfl_template_params("listing"))
 
 test_that("a template listing's program is the template's plan, not the listing sheets' code", {
   skip_on_cran()
@@ -420,7 +408,8 @@ test_that("a template listing's program is the template's plan, not the listing 
   expect_true(.is_template_listing(s$planner, "L-TPL"))
   expect_false(.is_template_listing(s$planner, "L-16-2-7"))
   code <- paste(program_code(s$planner, "L-TPL"), collapse = "\n")
-  expect_match(code, "plan_paginate_rows(max_rows = 22)", fixed = TRUE)
+  # (the rows a page: the series' l_records value, tflspec#1338)
+  expect_match(code, "plan_paginate_rows[(]max_rows = [0-9]+[)]")
   expect_match(code, "plan_listing(", fixed = TRUE)
   expect_false(grepl("listing_spec", code, fixed = TRUE))
   expect_false(grepl("as_rtftables", code, fixed = TRUE))
@@ -430,13 +419,16 @@ test_that("a template listing's program is the template's plan, not the listing 
   expect_false(grepl("plan_paginate_rows", old, fixed = TRUE))
 })
 
-test_that("a template listing's preview is its content: pages at 22 rows, as the program's", {
+test_that("a template listing's preview is its content: pages at the template's rows, as the program's", {
   skip_on_cran()
   s <- .listing_tpl_study()
   expect_true(.preview_by_content(s$planner, "L-TPL"))
   pages <- preview_listing(s, "L-TPL")
   expect_gt(length(pages), 1L)
-  expect_true(all(vapply(pages, function(p) nrow(p$data), 1L) <= 22L))
+  code <- paste(program_code(s$planner, "L-TPL"), collapse = "\n")
+  mr <- as.integer(sub("^.*plan_paginate_rows[(]max_rows = ([0-9]+)[)].*$", "\\1", code))
+  expect_false(is.na(mr))
+  expect_true(all(vapply(pages, function(p) nrow(p$data), 1L) <= mr))
   # (the program writes the same number of pages: a section a page)
   owd <- setwd(s$path)
   on.exit(setwd(owd), add = TRUE)
@@ -448,10 +440,9 @@ test_that("a template listing's preview is its content: pages at 22 rows, as the
 
 test_that("a template listing's `by` divides its pages in the preview and the program", {
   skip_on_cran()
-  skip_if_not(.listing_has_by(), "the installed tflspec has no `by` for a listing template")
   s <- .listing_tpl_study(list(by = "AESEV"))
   code <- paste(program_code(s$planner, "L-TPL"), collapse = "\n")
-  expect_match(code, "page_by = \"AESEV\"", fixed = TRUE)
+  expect_match(code, "page_by = \"(by_)?AESEV\"")
   pages <- preview_listing(s, "L-TPL")
   n <- length(unique(readRDS(file.path(s$path, "data/adam/adae.rds"))$AESEV))
   expect_gte(length(pages), n)
@@ -459,7 +450,6 @@ test_that("a template listing's `by` divides its pages in the preview and the pr
 
 test_that("a template listing converted to code prints the same pages: `by`, `by_break`, `by_heading` kept (#605)", {
   skip_on_cran()
-  skip_if_not(.listing_has_by(), "the installed tflspec has no `by` for a listing template")
   # a child R runs the program; its RTF: the pages, and each page's heading
   run_rtf <- function(s) {
     owd <- setwd(s$path)
@@ -500,7 +490,6 @@ test_that("a template listing converted to code prints the same pages: `by`, `by
 
 test_that("a converted template listing follows an edit of its columns: program, preview and YAML (#605)", {
   skip_on_cran()
-  skip_if_not(.listing_has_by(), "the installed tflspec has no `by` for a listing template")
   s <- .listing_tpl_study(list(by = "AESEV", by_break = "page", by_heading = "Severity {value}"))
   home <- dirname(dirname(s$path))
   p <- .tpl_to_code(s$planner, "L-TPL")
@@ -514,7 +503,7 @@ test_that("a converted template listing follows an edit of its columns: program,
   code <- paste(program_code(s$planner, "L-TPL"), collapse = "
 ")
   expect_match(code, "listing_col(vars = \"AEDECOD\", label = \"Event term\", width = 41)", fixed = TRUE)
-  expect_match(code, "page_by = \"AESEV\"", fixed = TRUE)
+  expect_match(code, "page_by = \"(by_)?AESEV\"")
   expect_false(grepl("listing_spec", code, fixed = TRUE))
   expect_gt(length(preview_listing(s, "L-TPL")), 5L)
   s <- suppressWarnings(suppressMessages(save_study(s, home = home)))
@@ -522,14 +511,13 @@ test_that("a converted template listing follows an edit of its columns: program,
 ")
   expect_match(y, "label: Event term", fixed = TRUE)
   expect_match(y, "width: 41", fixed = TRUE)
-  expect_match(y, "page_by: AESEV", fixed = TRUE)
+  expect_match(y, "page_by: (by_)?AESEV")
   expect_match(paste(program_code(open_study(s$path)$planner, "L-TPL"), collapse = "
 "), "width = 41", fixed = TRUE)
 })
 
 test_that("a template listing whose definition does not hold says so once, in the preview and the program", {
   skip_on_cran()
-  skip_if_not(.listing_has_by(), "the installed tflspec has no `by` for a listing template")
   s <- suppressWarnings(.listing_tpl_study(list(by_break = "block")))
   expect_error(suppressWarnings(preview_listing(s, "L-TPL")), "The definition of L-TPL does not hold: .*by_break", perl = TRUE)
   # (the program is still written, and stops with that)
@@ -584,37 +572,4 @@ test_that("a template listing with no columns left says so in Report result, not
     expect_match(html, "Required arguments are empty: columns", fixed = TRUE)
     expect_false(grepl("pages", html, fixed = TRUE))
   })
-})
-
-test_that("demog's study items (inside tfl_tpl(study =), tflspec #780) still map to their cards", {
-  skip_on_cran()
-  skip_if_not("study" %in% names(formals(tflspec::tfl_tpl)), "tflspec without tfl_tpl(study =)")
-  p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
-  o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-99", "table",
-                           template = list(name = "demog",
-                                         args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
-  p <- .spec_add_output(p, o, population = "SAF")
-  sp <- .code_spec(p)
-  code <- tflspec::tfl_content_code(tflspec::tfl_resolve_output(sp$outputs[["T-99"]], sp$study),
-                                    pipe = "|>")
-  code <- unlist(strsplit(paste(code, collapse = "
-"), "
-", fixed = TRUE))
-  # the study's plan_stub (and others) are in the call's `study = list(`, not after it
-  expect_true(any(grepl("study = list(", code, fixed = TRUE)))
-  expect_true(any(grepl("^\\s+plan_stub = list\\(", code)))
-  expect_false(any(grepl("^\\s*plan_stub\\(", code)))
-  fns <- .tpl_code_fns(p, "T-99")
-  expect_true(all(c("plan_stub", "plan_cells") %in% fns))
-  # the cards: one each, the study's mark and not the report's own
-  items <- builder_items(p, "T-99")
-  cards <- .builder_items_cards(items, template = TRUE, code_fns = fns)
-  cf <- stats::setNames(vapply(cards, function(x) x$from, ""), vapply(cards, function(x) x$fn, ""))
-  expect_true(all(c("plan_stub", "plan_cells") %in% names(cf)))
-  expect_false(any(cf[c("plan_stub", "plan_cells")] == "own"))
-  # the Code tab: the study's lines are those items' lines
-  m <- builder_code_map(code, items)
-  expect_true(all(c("plan_stub", "plan_cells") %in% m$path))
-  at <- grep("^\\s+plan_stub = list\\(", code)
-  expect_identical(m$path[m$line == at], "plan_stub")
 })

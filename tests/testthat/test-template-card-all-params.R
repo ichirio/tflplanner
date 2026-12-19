@@ -1,5 +1,5 @@
 # Every template parameter is a field on the template card: a list the rows
-# box cannot show (demog's `cells`, with `!r` guards) is edited as YAML text.
+# box cannot show (a `cells` map with `!r` guards) is edited as YAML text.
 
 .tca_cells <- function() {
   list(
@@ -10,7 +10,7 @@
     Median = "{median:.1f}",
     `Min, Max` = "{min}, {max}")
 }
-.tca_prm <- function() .tpl_params("demog")$cells
+.tca_prm <- function() .tpl_params("tflspec_v1/t_summary")$cells
 
 test_that("a list the rows cannot show is drawn as YAML text and reads back as itself", {
   skip_if_not_installed("tflspec")
@@ -21,7 +21,7 @@ test_that("a list the rows cannot show is drawn as YAML text and reads back as i
   expect_true(grepl("- !r N < 3 ~", txt, fixed = TRUE))
   expect_gt(length(strsplit(txt, "\n")[[1L]]), 3L)
   expect_identical(.tpl_yaml_read(txt), x)
-  d <- .tpl_params("demog")$cells$default
+  d <- .tca_prm()$default
   expect_identical(.tpl_yaml_read(.tpl_yaml_block(d)), d)
 })
 
@@ -76,10 +76,11 @@ test_that("the edit is written to template.args and nothing to content", {
 
 test_that("every parameter of every template is drawn on the card, but the hidden ones", {
   skip_if_not_installed("tflspec")
-  tt <- tflspec::tfl_templates()
-  nms <- if (is.data.frame(tt)) tt$name else names(tt) %||% tt
+  # (the series' templates: there are no others, tflspec#1340)
+  nms <- unlist(lapply(report_types(), function(k) .tpl_list(k)$name))
+  expect_gt(length(nms), 0L)
   known <- c("population", "data", "columns", "chips", "choice", "choices", "flag", "levels",
-             "list", "number", "text", "var", "vars")
+             "list", "number", "text", "var", "vars", "pick", "picks", "table", "r", "lines")
   for (n in nms) {
     for (a in .tpl_shown(.tpl_params(n))) {
       expect_true(.tpl_type(a, character()) %in% known, info = paste(n, a$name))
