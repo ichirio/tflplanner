@@ -57,7 +57,7 @@
         shiny::div(id = "cmb_left", class = "rp-cmb-list", onclick = "rpCmb.click(event)",
                    lapply(setdiff(seq_len(nrow(rows)), ok), item)),
         shiny::div(class = "d-flex gap-1 mt-1 justify-content-end",
-                   btn(t("Add all shown →"), "addShown"), btn(t("Add →"), "add"))),
+                   btn(t("Add all shown \u2192"), "addShown"), btn(t("Add \u2192"), "add"))),
       shiny::div(
         class = "rp-cmb-pane",
         shiny::div(class = "fw-semibold small mb-1",
@@ -72,10 +72,10 @@
                    title = t("Click to choose; Ctrl or Shift for several."),
                    lapply(ok, item)),
         shiny::div(class = "d-flex gap-1 mt-1",
-                   btn(t("← Remove"), "remove"), btn(t("← Remove all shown"), "removeAll"),
+                   btn(t("\u2190 Remove"), "remove"), btn(t("\u2190 Remove all shown"), "removeAll"),
                    shiny::div(class = "ms-auto d-flex gap-1",
-                              btn("⤒", "top", t("To the top")), btn("↑", "up", t("Up")),
-                              btn("↓", "down", t("Down")), btn("⤓", "bottom", t("To the bottom")))))))
+                              btn("\u2912", "top", t("To the top")), btn("\u2191", "up", t("Up")),
+                              btn("\u2193", "down", t("Down")), btn("\u2913", "bottom", t("To the bottom")))))))
 }
 
 # A text field with its label on its left, in one line (the combine
