@@ -52,7 +52,8 @@
   .md5_raw(b[-seq_len(.ser_head())])
 }
 .ser_head <- function() length(serialize(NULL, NULL, xdr = FALSE, version = 3)) - 4L
-.def_file <- function(dir) file.path(dir, ".definitions.csv")
+.def_file_name <- ".definitions.csv"
+.def_file <- function(dir) file.path(dir, .def_file_name)
 .def_memo <- new.env()
 # (the folder's records: a data frame program, checksum, definition; read
 # again only when the file changed)
