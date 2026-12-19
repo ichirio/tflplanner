@@ -94,3 +94,21 @@ test_that("the list opens with the kind's usual template, never a sample", {
   expect_identical(.tpl_tree_first("s/sample_dm_fn", "table"), "s/sample_dm_fn")
   expect_identical(.tpl_tree_first(character(), "table"), "")
 })
+
+test_that("2-4-7-1-4: the lines show the names without their series; the value is the series' name", {
+  rows <- tree_rows(
+    list(name = "s/t_summary", kinds = "table"),
+    list(name = "s/t_dm", kinds = "table", parents = "s/t_summary"),
+    list(name = "s/page_standard", style = "page"))
+  tb <- .tpl_tree("table", rows)
+  h <- as.character(.tpl_tree_input("x", "T", tb, "table", function(x) x, function(n) ""))
+  dd <- regmatches(h, gregexpr("data-data=\"[^\"]*\"", h))[[1L]]
+  dd <- lapply(gsub("&quot;", "\"", sub("^data-data=\"(.*)\"$", "\\1", dd)), jsonlite::fromJSON)
+  expect_identical(vapply(dd, `[[`, "", "value"), c("s/t_summary", "s/t_dm", "s/page_standard"))
+  expect_identical(vapply(dd, `[[`, "", "name"), c("t_summary", "t_dm", "page_standard"))
+  expect_false(any(grepl("s/", vapply(dd, `[[`, "", "text"), fixed = TRUE)))
+  # (the switch: "Hierarchy view" / "A-Z")
+  o <- as.character(.tpl_tree_order_input(function(x) x))
+  expect_match(o, "Hierarchy view", fixed = TRUE)
+  expect_match(o, ">A-Z<", fixed = TRUE)
+})

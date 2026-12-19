@@ -23,15 +23,16 @@
     r <- tree[i, , drop = FALSE]
     d <- desc(r$name)
     w <- if (is.na(r$warn)) "" else warn_of(r)
-    # (the text, searched and read: the full name, its path, its line, its mark)
-    full <- if (grepl("/", r$name, fixed = TRUE)) paste0(sub("/.*$", "", r$name), "/", r$path) else r$path
-    txt <- paste(c(full, if (nzchar(d)) d, if (nzchar(w)) w), collapse = " \u2014 ")
+    # (the text, searched and read: its path, its line, its mark -- the
+    # names without their series, 2-4-7-1-4: the value, "<series>/<name>",
+    # is what the SPEC writes)
+    short <- sub("^[^/]*/", "", r$name)
+    txt <- paste(c(r$path, if (nzchar(d)) d, if (nzchar(w)) w), collapse = " \u2014 ")
     shiny::tags$option(
       value = r$name, txt, selected = if (identical(r$name, selected)) NA,
       disabled = if (!r$selectable) NA,
       `data-data` = jsonlite::toJSON(list(
-        value = r$name, text = txt, path = full,
-        name = if (r$depth) sub("^[^/]*/", "", r$name) else r$name, desc = d,
+        value = r$name, text = txt, path = r$path, name = short, desc = d,
         depth = r$depth, warn = w, tip = if (r$selectable) w else style_tip,
         disabled = !r$selectable, bn = r$by_name), auto_unbox = TRUE))
   }
@@ -65,7 +66,7 @@
   shiny::tagList(
     shiny::radioButtons("modal_tpl_order", t("Order of the templates"),
                         stats::setNames(c("tree", "name"),
-                                        c(t("By what each extends"), t("By name (A-Z)"))),
+                                        c(t("Hierarchy view"), t("A-Z"))),
                         selected = "tree", inline = TRUE),
     shiny::tags$script(shiny::HTML(.tpl_tree_order_js)))
 }
@@ -107,17 +108,15 @@
   s.rpOrder(s);
 }"
 
-# a line: the name indented by its depth (a top line's full name, its
-# series; a child's its own), its one line muted, a mark when marked; while
-# a search is typed, flat with its path.  The field's value: the full name,
-# its line, its mark, on one line.
+# a line: the name (without its series) indented by its depth, its one line
+# muted, a mark when marked; while a search is typed, flat with its path.
+# The field's value: the name, its line, its mark, on one line.
 .tpl_tree_render_js <- "{
   option: function(d, esc) {
     var q = this.lastQuery || '';
     var flat = q || this.rpByName;
     var pad = flat ? 0.5 : 0.5 + 1.25 * (d.depth || 0);
-    // (in name order, each its full name: the place it is put by)
-    var nm = q ? d.path : this.rpByName ? d.value : ((d.depth ? '\\u2514 ' : '') + d.name);
+    var nm = q ? d.path : this.rpByName ? d.name : ((d.depth ? '\\u2514 ' : '') + d.name);
     var mark = d.warn ? ' <span class=\"text-warning\" aria-hidden=\"true\">\\u26a0</span>' : '';
     return '<div class=\"option' + (d.disabled ? ' text-muted' : '') + '\" style=\"padding-left:' + pad +
       'em\" title=\"' + esc(d.tip || '') + '\" aria-label=\"' + esc(d.text) + '\">' + esc(nm) +
@@ -125,7 +124,7 @@
   },
   item: function(d, esc) {
     return '<div class=\"item\" title=\"' + esc(d.text) + '\" style=\"max-width: 100%; white-space: nowrap; ' +
-      'overflow: hidden; text-overflow: ellipsis\">' + esc(d.value) +
+      'overflow: hidden; text-overflow: ellipsis\">' + esc(d.name || d.value) +
       (d.desc ? ' <span class=\"small text-muted\">\\u2014 ' + esc(d.desc) + '</span>' : '') +
       (d.warn ? ' <span class=\"text-warning\">\\u26a0 ' + esc(d.warn) + '</span>' : '') + '</div>';
   }
