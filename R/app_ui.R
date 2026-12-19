@@ -49,6 +49,12 @@ nav.navbar .navbar-nav > li:has(> #open_study_id) { flex-shrink: 1; min-width: 0
 #open_study_id .action-label { display: inline-flex; max-width: 100%; }
 #open_study_id .badge { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+/* below 1280 px the pages' tabs sit closer, so the study's id is whole at
+   1100 px in either language, unsaved changes said or not (#1203 G6) */
+@media (min-width: 992px) and (max-width: 1279.98px) {
+nav.navbar .navbar-nav .nav-link { --bs-nav-link-padding-x: .4rem; padding-left: .4rem; padding-right: .4rem; }
+nav.navbar .navbar-nav { column-gap: .25rem; }
+}
 /* Japanese breaks at the end of a phrase, not inside one: a label or a
    notice does not end a line with half of (...) (the page's lang says which) */
 .control-label, .form-label, .form-check-label, .shiny-notification { word-break: auto-phrase; }
@@ -70,13 +76,16 @@ html.shiny-busy.rp-user-busy body::after { visibility: visible;
   transition: visibility 0s .4s, background .2s .4s; }
 /* One busy mark for the whole page, in the middle of the window, while the
    server works (after 0.4 s: a short update shows none); the outputs show
-   no spinner of their own (shiny::useBusyIndicators(spinners = FALSE)) */
+   no spinner of their own (shiny::useBusyIndicators(spinners = FALSE)).
+   Work done in several turns of the server (a card's change: its value,
+   then the code, then the preview) keeps it: rp-ring (.updating_js) bridges
+   the short idle moments between them (#1203 G1) */
 body::before { content: ''; position: fixed; top: 50%; left: 50%; z-index: 2001;
   width: 2.5rem; height: 2.5rem; margin: -1.25rem 0 0 -1.25rem;
   border: .25rem solid var(--bs-primary, #0d6efd); border-right-color: transparent;
   border-radius: 50%; pointer-events: none; visibility: hidden;
   animation: rp-spin .75s linear infinite; }
-html.shiny-busy body::before { visibility: visible; transition: visibility 0s .4s; }
+html.rp-ring body::before { visibility: visible; }
 /* ... and from the page's load till the session's first screen is drawn
    (rp-starting, .updating_js): nothing to click before what it needs is there */
 html.rp-starting body::after { visibility: visible; background: rgba(255,255,255,.35); }

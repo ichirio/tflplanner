@@ -190,6 +190,9 @@
               if (length(set) && nzchar(set)) sprintf(t("(the report set %s)"), set),
               if (length(exclude)) sprintf(t("(%d left out)"), length(exclude)))
     rv$job_what <- paste(what[nzchar(what)], collapse = " ")
+    # (the run's own row -- running, then how it ended -- in sight: at
+    # 800 px it is below the run's options)
+    session$sendCustomMessage("rp-into-view", "batches")
   }
   # the reports of the run: every report, ticked; a report unticked is left
   # out (its ARD program and its report program)
