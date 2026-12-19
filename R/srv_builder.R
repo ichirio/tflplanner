@@ -180,7 +180,12 @@
     bform$fresh <- if (part) FALSE else {
       o <- tryCatch(.spec_output(shiny::isolate(rv$p), id), error = function(e) NULL)
       tp <- if (!is.null(o)) Filter(function(it) identical(it$fn, "table_plan"), o$content %||% list())
-      if (!is.null(o)) !length(tp) || !length(tp[[1L]]$args) else
+      # (a table whose content has a card of the plan's is defined, with or
+      # without a table_plan(): its cards are its own -- a report written
+      # as content cards was otherwise new at each opening, its cards put
+      # on again and the study unsaved by opening it)
+      cards <- vapply(o$content %||% list(), function(it) it$fn %||% "", "")
+      if (!is.null(o)) (!length(tp) || !length(tp[[1L]]$args)) && !any(startsWith(cards, "plan_")) else
         !nrow(sheet_rows(shiny::isolate(rv$p), "tables", id))
     }
     bform$n <- bform$n + 1L
