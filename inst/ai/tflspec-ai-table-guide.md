@@ -101,8 +101,8 @@ The flow has four steps. The first two are yours, before the agent starts:
    and copied in the same step (`tflplanner::tfl_copy_templates()` is the one
    copy path; tflspec makes no copy).
 2. **Edit the study information, and the copy if the study needs it.** The
-   page goes in the copy's `spec/series/<series>/templates/standard_letter.yml`
-   `page:`. The cards every table starts from go in `standard_table_style.yml`
+   page goes in the copy's `spec/series/<series>/templates/page_standard.yml`
+   `page:`. The cards every table starts from go in `style_table.yml`
    `content:`.
 3. **The AI makes the reports** (this section and sections 4 and 5).
 4. **QC of the reports** (sections 6 and 7).
@@ -492,17 +492,18 @@ The hints never override the shell, the SAP or the standard.
 
 By default (`templates = TRUE`) each request asks the agent to draft a
 report with a template where one fits (`template: {name, args}`, only the
-arguments that differ from the default, and the report's own content items
+required arguments always, the others only when they differ from the default, and the report's own content items
 for what the template does not do), else as a report SPEC. `ai/templates.md`
-lists the templates registered when the requests were written -- tflspec's
-and the company's -- with their arguments, and each request names the ones
-likely for its reports. A template appears to the agent only when its `ai`
-flag is TRUE. A template has no study variant: a report changes
+lists the templates of the study's series (its copy in `spec/series/`;
+there are no templates outside the series) with their arguments, and each
+request names the ones likely for its reports. A template appears to the
+agent only when its `ai` flag is TRUE: the samples (`sample_*`, `f_km_fn`,
+`ai: false`) are not listed and are not to be copied. A template has no study variant: a report changes
 it with an argument, or with override cards added after it (the last one
 wins).
 Cards come before functions: the agent uses a card template or a card
-where one does the job, and a series function's template or card (a
-`sample_*` template, a function of the series' `R/`) only where none does.
+where one does the job, and a card that calls a function of the series'
+`R/` only where none does.
 `templates = FALSE`: the report SPEC only. The setting is a line near the
 top of each request (`<!-- templates: TRUE -->`) and `ai/status.md`'s.
 `tfl_ai_compare()` says, a row a report, which was used.

@@ -534,6 +534,11 @@ tfl_ai_confirm <- function(study_dir, where = c("both", "drafts", "adopted")) {
   s <- tflspec::.ai_spec_settings(study_dir)
   txt <- .ai_fill(txt, list(shell_footnotes = .ai_footnotes_text(s$shell_footnotes),
                             titles_rule = .ai_titles_text(s$titles_in_header)))
+  txt <- .ai_series_names(txt, study_dir)
+  # (its examples without `page: titles` when the study's header prints
+  # them, as the prompts and ai/templates.md: else a draft copied from one
+  # prints them twice)
+  if (length(s$titles_in_header)) txt <- .ai_drop_page_titles(txt)
   for (f in list.files(file.path(study_dir, "ai"), "^instructions-.*[.]md$", full.names = TRUE)) {
     old <- readLines(f, warn = FALSE, encoding = "UTF-8")
     if (any(grepl("^## The skeleton (what a draft holds)", old, fixed = TRUE))) next

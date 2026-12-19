@@ -140,14 +140,24 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   spec <- c(.review_page_unset(p$sheets), list(study = if (length(st)) st))
   spec$study <- spec$study %||% NULL
   r <- tflspec::tfl_review_spec(spec = spec, ard = p$ard, listings = p$lf,
-                                figures = p$fig_designs, facts = facts)
+                                figures = .review_fig_designs(p), facts = facts)
   r <- .review_study_cells(.review_no_read_ard(r, p), p)
   .review_bind(list(r, .rules_report_list(p), .rules_ard_list(p)))
 }
 
+# The figure designs the review reads.  A figure drawn by cards (its own
+# content, or its template's: f_km) keeps an empty design beside them: not
+# given, or the review would say that it has no layer and reads no dataset
+.review_fig_designs <- function(p) {
+  d <- p$fig_designs %||% list()
+  cards <- vapply(names(d), function(id) !length(d[[id]]$layers) && !length(d[[id]]$plots) &&
+    (!is.null(.tpl_of(p, id)) || length(p$spec$outputs[[id]]$content) > 0L), NA)
+  d[!cards]
+}
+
 # tflspec's T10 "analyses but no cells row" looks for a report's own cells
 # rows and the study's (rows with no output_id); the study's are no sheet
-# rows now but the plan_cells card of its copy of its series' standard_table_style
+# rows now but the plan_cells card of its copy of its series' style_table
 # (tflspec#1078, .cells_study()), which tflspec's review of the sheets does
 # not see: with that card, every table has cells, and T10 is dropped
 .review_study_cells <- function(r, p) {
@@ -328,15 +338,20 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   ad_all <- .adata_rows(p)
   tok <- p$sheets$tokens
   files <- character()
+  # (R01: whether the study's header prints a report's title, read once;
+  # the reports' tokens worked out from one spec object, when it does)
+  title_tok <- .title_token_reader(p)
   for (id in ids) {
     info <- tryCatch(report_info(p, id), error = function(e) NULL)
     type <- info$type %||% "table"
     files[id] <- info$file %||% NA
     # R01: no title -- no line of the titles (its own, the defaults), no
-    # OUTPUT_TITLE of its own
+    # OUTPUT_TITLE of its own, and no header or title line that prints its
+    # title ({OUTPUT_TITLE}, the report's label) with a value (#1186)
     own_title <- tok$value[!is.na(tok$output_id) & tok$output_id == id &
                              tok$name %in% "OUTPUT_TITLE"]
-    if (!length(.title_lines(p, id)) && !any(nzchar(trimws(own_title %|% "")))) {
+    if (!length(.title_lines(p, id)) && !any(nzchar(trimws(own_title %|% ""))) &&
+        !title_tok(id)) {
       add("R01", id, "titles", "", "", args = id)
     }
     pop <- report_population(p, id)
@@ -443,14 +458,15 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
 
 # ---- the study folder (D01, D02, P01) ----------------------------------------
 
-# D01: a catalog dataset whose file is not there -- once for the study, and
-# under each report that reads it
+# D01: a catalog dataset whose file is not there (nor the same name with
+# another extension, as the study reads it: .dataset_delivered()) -- once
+# for the study, and under each report that reads it
 .rule_d01 <- function(study) {
   p <- study$planner
   d <- p$ard$datasets
   if (is.null(d) || !nrow(d)) return(NULL)
   gone <- d$dataset[!is.na(d$path) & nzchar(d$path) &
-                      !file.exists(.data_file(study$path, d$path))]
+                      !.dataset_file_there(study$path, d$path)]
   if (!length(gone)) return(NULL)
   out <- lapply(gone, function(g) .rv_row("D01", NA_character_, "datasets", g, "path",
                                           args = g))
@@ -758,4 +774,33 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
   dir.create(dirname(cf), recursive = TRUE, showWarnings = FALSE)
   saveRDS(list(key = key, facts = facts), cf)
   facts
+}
+
+# A reader of whether a report's page shows its title by a token: the
+# study's header or titles band prints {OUTPUT_TITLE} (the report's label)
+# and the report has one -- though no title line is written out.  The
+# bands are read once and the spec object made once (at most), not per
+# report: a review reads every report.  ({OUTPUT_LABEL} is the report's
+# number, made from its id when blank: not a title.)
+.title_token_reader <- function(p) {
+  says <- any(vapply(c("header", "titles"), function(band) {
+    d <- .study_band(p, band)
+    !is.null(d) && nrow(d) > 0L &&
+      any(grepl("{OUTPUT_TITLE}", unlist(d[intersect(.toc_cells, names(d))]), fixed = TRUE))
+  }, NA))
+  if (!says) return(function(id) FALSE)
+  spec <- NULL
+  function(id) {
+    if (is.null(spec)) {
+      spec <<- tryCatch(.spec_object_last(p, c(table_sheets(), report_sheets()),
+                                          unique(c(.study_keys$table, .study_keys$report))),
+                        error = function(e) NA)
+    }
+    if (identical(spec, NA)) return(FALSE)
+    tk <- tryCatch(tflspec::tfl_report_tokens(
+      spec, id, study = if (inherits(p$spec$study, "tfl_study_spec")) p$spec$study),
+      error = function(e) character())
+    v <- tk["OUTPUT_TITLE"]
+    !is.na(v) && nzchar(trimws(v))
+  }
 }

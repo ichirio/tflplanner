@@ -192,6 +192,7 @@ run_app <- function(study = NULL, ..., stop_on_close = FALSE,
 planner_app <- function(study = NULL, stop_on_close = FALSE) {
   # (the app's packages are in Suggests: checked before anything starts)
   .need_pkg(.gui_pkgs, tr("The app"))
+  .check_pair()                  # tflplanner and tflspec made for one SPEC form (8-7-1-2)
   if (!.is_set_up()) setup_tflplanner(home = NULL)
   .refresh_launcher()
   .serve_health()
@@ -302,9 +303,14 @@ app_server <- function(input, output, session, start) {
 }
 
 # The study list's first column: the ID, a mark when its folder is not
-# found, when it is the study open, and when its run is going on
+# found, when it is the study open, when its run is going on, and when it is
+# of an older version (1-1-8-4: with the tflplanner that saved it last)
 .study_list_ids <- function(d, open_id = NULL, running = NULL, t = identity) {
+  old <- d$old %in% TRUE
+  ver <- d$saved_with %||% rep(NA_character_, nrow(d))
+  old_mark <- ifelse(is.na(ver), t("old"), sprintf(t("old, last saved with %s"), ver))
   paste0(d$study_id, ifelse(d$folder, "", " \u26a0"),
          ifelse(d$study_id %in% open_id, " \u25cf", ""),
-         ifelse(d$study_id %in% running, paste0(" (", t("running"), ")"), ""))
+         ifelse(d$study_id %in% running, paste0(" (", t("running"), ")"), ""),
+         ifelse(old, paste0(" (", old_mark, ")"), ""))
 }

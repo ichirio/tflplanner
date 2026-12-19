@@ -53,8 +53,8 @@
 
 # The templates of tflspec's series (tflspec#819/#824: tfl_series_list(), each
 # series' templates/<t>.yml): name "<series>/<t>", kind and label as
-# .tpl_series_head() reads them.  A style definition (standard_letter,
-# standard_table_style ...: the page or look a template extends) is no
+# .tpl_series_head() reads them.  A style definition (page_standard,
+# style_table ...: the page or look a template extends) is no
 # template and is left out, as tflspec's own list leaves it out.  None for a tflspec
 # with no series.  `dir`: the study whose copies are listed, each read as
 # the study's (its own kind and label; one only in the copy read at all).
@@ -133,10 +133,19 @@
 # A template's parameters, named, in its order (none: a template unknown).
 # A series template ("<series>/<template>") whose file tfl_arg_defs() reads:
 # its params from those defs (.tpl_params_from_defs()); else tflspec's
-# registered template's.
+# registered template's.  A series template's are kept with the defs they
+# came from (the dialog asks a template's several times, #1086): made again
+# only when .arg_defs() gives other defs (its file changed, or a reset).
 .tpl_params <- function(name) {
   defs <- .tpl_defs(name)
-  if (!is.null(defs)) return(.tpl_params_from_defs(defs))
+  if (!is.null(defs)) {
+    key <- paste0("params:", name, "@", .tpl_study_dir() %||% "")
+    hit <- get0(key, envir = .arg_defs_cache, inherits = FALSE)
+    if (!is.null(hit) && identical(hit$defs, defs)) return(hit$params)
+    p <- .tpl_params_from_defs(defs)
+    assign(key, list(defs = defs, params = p), envir = .arg_defs_cache)
+    return(p)
+  }
   # TODO(P1a-2): drop when series templates exist
   p <- tryCatch(tflspec::tfl_template_params(name), error = function(e) list())
   if (length(p) && is.null(names(p))) {
@@ -159,6 +168,20 @@
     .arg_defs(template = name)
   }
   if (is.data.frame(d) && nrow(d)) d
+}
+
+# The study's copied templates read ahead (#1086): each one's head
+# (.tpl_series_head(): its `extends:` chain folded) and its argument
+# definitions (.arg_defs()), into their caches, so that the add-report
+# dialog's first opening reads no template file.  `dir`: the study folder
+# (as .tpl_study_dir() is told it).  The names read, invisibly; none when
+# the folder is not there or a template cannot be read.
+.tpl_warm <- function(dir) {
+  if (is.null(dir) || !dir.exists(dir)) return(invisible(character()))
+  tp <- tryCatch(.tpl_series_templates(.tpl_copied_lister(dir), dir), error = function(e) NULL)
+  nm <- if (is.data.frame(tp)) tp$name else character()
+  for (n in nm) tryCatch(.arg_defs(template = n, study_dir = dir), error = function(e) NULL)
+  invisible(nm)
 }
 
 # The open study's folder, which the template cards read the study's
@@ -211,12 +234,12 @@
 }
 
 # The card's arguments of a section in two groups: `up`, kept on top -- the
-# required, the report's own (in `args`) and the key ones, whatever their
-# value -- and `low`, the others, folded away (their order kept).  `prm`: the
-# section's parameters, named.
-.tpl_card_groups <- function(prm, args) {
+# required, the report's own (`changed`: what it writes but for the defaults
+# written out) and the key ones, whatever their value -- and `low`, the others,
+# folded away (their order kept).  `prm`: the section's parameters, named.
+.tpl_card_groups <- function(prm, args, changed = names(args)) {
   nm <- names(prm)
-  on_top <- vapply(nm, function(a) isTRUE(prm[[a]]$required) || a %in% names(args) ||
+  on_top <- vapply(nm, function(a) isTRUE(prm[[a]]$required) || a %in% changed ||
                      .tpl_is_key(prm[[a]]), NA)
   list(up = nm[on_top], low = nm[!on_top])
 }
@@ -227,8 +250,8 @@
   o <- p$spec$outputs[[output_id]]
   if (is.null(o) || !is.list(o$template) || is.null(o$template$name)) return(NULL)
   nm <- as.character(o$template$name)
-  # (a report that names its kind's styles -- [tflspec_v1/standard_letter,
-  # tflspec_v1/standard_table_style] -- is its own cards over those styles,
+  # (a report that names its kind's styles -- [tflspec_v1/page_standard,
+  # tflspec_v1/style_table] -- is its own cards over those styles,
   # not a template report: PR-3b, as tfl_template_to_spec() writes a
   # converted one)
   if (.tpl_names_style(nm, p$spec$study$dir)) return(NULL)
@@ -246,7 +269,7 @@
 # Whether a report (`o`, as its file says it) is a template report: it names
 # a template that is not a style of its series.  Every report names one
 # (PR-3b): a report written as its own code names its kind's styles
-# ([tflspec_v1/standard_letter, tflspec_v1/standard_table_style]), as a
+# ([tflspec_v1/page_standard, tflspec_v1/style_table]), as a
 # converted one does, and is no template report.
 .names_template <- function(o, study_dir) {
   t <- o$template
@@ -891,6 +914,16 @@
   if (length(v)) v
 }
 
+# The value the dialog's field of an argument starts with: the study's, else
+# the template's default (a `!series` one from `series`, the series' values;
+# a table shows those itself, light), else (`sample`: reports are written in
+# full) its sample value, which the user edits or takes away
+.tpl_dialog_start <- function(x, study = NULL, sample = FALSE, series = NULL) {
+  .tpl_study_value(study, x) %||% x$default %||%
+    (if (!identical(.tpl_type(x), "table")) .tpl_series_value(study, NULL, x, series)) %||%
+    if (isTRUE(sample) && length(x$sample)) x$sample
+}
+
 # The arguments the add-report dialog writes for template `prm_all`
 # (.tpl_params()), from what its fields send: `raws` by argument name (a
 # pick's "Add all suggested" already expanded; `population` the report's
@@ -901,7 +934,12 @@
 # fields).  An optional argument is written only when its field says other
 # than what it sent untouched (.tpl_field_arg()); a required one empty
 # gives no args and attribute "missing" (its name).  No Shiny.
-.tpl_dialog_args <- function(prm_all, raws, study = NULL, nones = list()) {
+# `series`: the series' values, which a `!series` default's field starts with.
+# (`sample`: the fields of arguments with no value started with the template's
+# sample values, .tpl_dialog_start(): an argument so started is written as its
+# field says, unchanged too)
+.tpl_dialog_args <- function(prm_all, raws, study = NULL, nones = list(), sample = FALSE,
+                             series = NULL) {
   args <- list()
   # (the report's set: not an argument -- the setter writes it, and the
   # template's `population` argument with it where it takes one (H5);
@@ -919,7 +957,14 @@
   for (x in .tpl_dialog_shown(prm_all)) {
     raw <- raws[[x$name]]
     type <- .tpl_type(x)
-    start <- .tpl_study_value(study, x) %||% x$default
+    start <- .tpl_dialog_start(x, study, series = series)
+    smp <- if (is.null(start)) .tpl_dialog_start(x, study, sample)
+    if (!is.null(smp)) {
+      v <- tryCatch(.tpl_field_arg(raw, type, x, smp, echo = FALSE), error = function(e) NULL)
+      if (is.null(v) && isTRUE(x$required)) return(structure(list(), missing = x$name))
+      if (!is.null(v)) args[[x$name]] <- v
+      next
+    }
     if (!isTRUE(x$required)) {
       # (an optional one: written only when changed from what its field
       # sent untouched -- not compared with the start value itself: a
@@ -1067,12 +1112,17 @@
 # for a param whose default is no series value, a template of no series,
 # or a tflspec that cannot say.  `study`: the study spec (rv$p$spec$study,
 # its folder in $dir)
-.tpl_series_value <- function(study, name, prm) {
+.tpl_series_value <- function(study, name, prm, values = .tpl_series_values(study, name)) {
   key <- as.character(prm$series %||% "")[1L]
-  if (is.na(key) || !nzchar(key) || !is.character(name) || !grepl("/", name, fixed = TRUE)) return(NULL)
+  if (!is.na(key) && nzchar(key) && is.list(values)) values[[key]]
+}
+
+# ... all the values of the template's series (NULL: of no series)
+.tpl_series_values <- function(study, name) {
+  if (!is.character(name) || !grepl("/", name, fixed = TRUE)) return(NULL)
   s <- sub("/.*$", "", name)
   dir <- if (is.list(study) && is.character(study$dir)) study$dir
-  v <- tryCatch({
+  tryCatch({
     x <- if (.series_copied(dir, s)) {
       tflspec::tfl_series_read(s, dir = .series_copy_root(dir))
     } else {
@@ -1081,7 +1131,6 @@
     }
     x$values
   }, error = function(e) NULL)
-  if (is.list(v)) v[[key]]
 }
 
 # The args with one argument set (NULL, or the default itself: taken away)
@@ -1184,16 +1233,32 @@
        any = isTRUE(e$any))
 }
 
+# The language of a translator `t` (the app's, or identity): its ja text of
+# the heading's form is another than the English
+.t_lang <- function(t) if (identical(t("%s (%s)"), "%s (%s)")) "en" else "ja"
+
+# An argument's short meaning: its definition's own heading (`label:`), else
+# the app's, .tpl_doc_labels by its doc or .tpl_arg_labels by its name; NA
+# for none
+.tpl_arg_short <- function(prm, t = identity) {
+  own <- .label_text(prm$label, .t_lang(t))
+  if (!is.null(own)) return(own)
+  doc <- prm$doc %||% ""
+  short <- if (doc %in% names(.tpl_doc_labels)) .tpl_doc_labels[[doc]] else .tpl_arg_labels[prm$name]
+  if (is.na(short)) NA_character_ else t(unname(short))
+}
+
 # An argument's heading, as its card shows it: "meaning (name)" (the
-# meaning from .tpl_arg_labels, or .tpl_doc_labels by its doc; the doc
-# itself when it has neither; the name alone when it has no doc)
+# meaning .tpl_arg_short()'s; the doc itself when it has none; the name
+# alone when it has no doc)
 .tpl_arg_heading <- function(prm, t = identity) {
   doc <- prm$doc %||% ""
   # (the report's population a template hides (demog): the tip the other
   # templates' population has, not tflspec's note that it is no parameter)
   if (identical(prm$name, "population") && isTRUE(prm$hidden)) doc <- "the analysis set's id (SAF)"
-  short <- if (doc %in% names(.tpl_doc_labels)) .tpl_doc_labels[[doc]] else .tpl_arg_labels[prm$name]
-  head <- if (!is.na(short)) t(short) else if (nzchar(doc)) t(doc) else ""
+  prm$doc <- doc
+  short <- .tpl_arg_short(prm, t)
+  head <- if (!is.na(short)) short else if (nzchar(doc)) t(doc) else ""
   if (nzchar(head)) sprintf(t("%s (%s)"), head, prm$name) else prm$name
 }
 
@@ -1311,7 +1376,7 @@
 # template: every one does (#868, decided by coordinator 11-26 night): the
 # one control "This report's population", the study's populations only,
 # whatever the template says of its `population` -- hidden (demog, a KM
-# type), shown (forest_hr, tflspec_hierarchy) or not at all (tflspec_v1's
+# type), shown (forest_hr, t_hierarchy) or not at all (tflspec_v1's
 # figures).  A `population` argument is never drawn as a field of its own
 # (.tpl_dialog_shown()); where the set is written: .tpl_pop_is_arg()
 .tpl_asks_report_pop <- function(prm) TRUE
@@ -1331,7 +1396,7 @@
 }
 
 # Whether the template takes its set as a shown argument (forest_hr,
-# tflspec_hierarchy): the one setter of a report's set
+# t_hierarchy): the one setter of a report's set
 # (.write_report_population(), .o_write_set()) then also writes that
 # argument, the same value; a hidden one, or none, is the report's set alone
 .tpl_pop_is_arg <- function(prm) {
@@ -1428,7 +1493,8 @@
   # (a template whose analysis set is the report's population (a hidden data
   # stage) holds it on the report's data, not in its arguments)
   if (.tpl_pop_of_report(prm)) args$population <- NULL
-  o$template <- .tpl_write_args(o$template, args)
+  # (the source dataset always in the file, at its default too: tflspec SR1286)
+  o$template <- tflspec::.tpl_source_in(.tpl_write_args(o$template, args), p$spec$study)
   o
 }
 
@@ -1706,7 +1772,7 @@ $(document).on('shiny:connected', function() {
 }
 
 # The badge of one argument: list(kind = "own" | "study" | "fallback" |
-# "default", key = the study's key, for "study"), or NULL (no row: the old
+# "same" | "default", key = the study's key, for "study"), or NULL (no row: the old
 # text).  The report's own value first (tfl_tpl_args() has no report
 # arguments); then the layer tflspec names: "study: <key>" the study
 # standard, "report" the report's analysis set (output.population, kept as
@@ -1714,7 +1780,10 @@ $(document).on('shiny:connected', function() {
 # is undefined, "default" with a study key a study reference with no value
 # (kind "none": no badge, the field says "(none)"), the rest (template,
 # default with no key) the template's own.
-.tpl_badge_of <- function(a, args, rows) {
+# `changed`: the arguments the report changes; another it writes is the
+# template's default written out (kind "same", 3-3-8).
+.tpl_badge_of <- function(a, args, rows, changed = names(args)) {
+  if (a %in% names(args) && !a %in% changed) return(list(kind = "same", key = NA_character_))
   if (is.null(rows)) return(NULL)
   r <- rows[rows$param == a, , drop = FALSE]
   if (!nrow(r)) return(NULL)
@@ -1737,8 +1806,9 @@ $(document).on('shiny:connected', function() {
 
 # The study key of a field that is a study reference with no value (kind
 # "none"), else NULL: its placeholder says "(none)" and its (i) names the key
-.tpl_none_key <- function(a, args, rows) {
-  b <- .tpl_badge_of(a, args, rows)
+.tpl_none_key <- function(a, args, rows, changed = names(args)) {
+  # (one written out with no value is as good as left out)
+  b <- .tpl_badge_of(a, args[names(args) %in% changed], rows)
   if (!is.null(b) && identical(b$kind, "none")) b$key
 }
 
@@ -1757,6 +1827,7 @@ $(document).on('shiny:connected', function() {
   txt <- switch(b$kind,
     own = t(if (identical(kind, "table")) "This table" else "This report"),
     study = sprintf(t("Study standard (%s)"), b$key),
+    same = t("Same as the default"),
     report = t("This report's analysis set"),
     fallback = if (!length(b$key) || is.na(b$key[1L])) t("Default when the study standard is undefined") else
       sprintf(t("Default when the study standard (%s) is undefined"), b$key),
@@ -1846,69 +1917,6 @@ $(document).on('shiny:connected', function() {
       shiny::tags$tbody(lapply(seq_len(nrow(pv$rows)), function(i) shiny::tags$tr(
         shiny::tags$td(shiny::code(pv$rows$id[i])), shiny::tags$td(pv$rows$from[i]),
         shiny::tags$td(if (is.na(pv$rows$population[i])) t("(none)") else pv$rows$population[i]))))))
-}
-
-# A new report written straight into the spec: its line in spec/toc.yml
-# (in the list's natural order, .natural_slot()) and its own file, the
-# view's rows made from them alone -- not add_output() and the bridge over
-# every report (#440: some 15 s for a study of 17 reports).  `output` a
-# tfl_output; `label`, `section`, `population` the toc line's.
-.spec_add_output <- function(p, output, label = NA_character_, section = NA_character_,
-                             population = NA_character_) {
-  p <- .spec_ensure(p)
-  p <- .spec_sync(p, p$spec$meta)
-  attr(p, "changed") <- NULL
-  id <- output$id
-  if (id %in% p$outputs$output_id) stop("Report '", id, "' is already on the list.", call. = FALSE)
-  toc <- p$spec$study$toc %||% list()
-  lines <- toc$outputs %||% list()
-  ids <- vapply(lines, function(e) as.character(e$id %||% ""), "")
-  entry <- list(id = id, kind = output$kind)
-  if (length(label) && !is.na(label) && nzchar(label)) entry$label <- label
-  if (length(section) && !is.na(section) && nzchar(section)) entry$section <- section
-  if (length(population) && !is.na(population) && nzchar(population)) entry$population <- population
-  k <- .natural_slot(ids, id)
-  lines <- append(lines, list(entry), after = k - 1L)
-  toc$outputs <- lines
-  p$spec$study$toc <- toc
-  rel <- tflspec::.study_path("toc")
-  f <- tempfile("tflplanner-toc", fileext = ".yml")
-  on.exit(unlink(f), add = TRUE)
-  tflspec::tfl_write_study_part(p$spec$study, "toc", f)
-  p$spec$text[[rel]] <- readLines(f, encoding = "UTF-8", warn = FALSE)
-  p <- .spec_set_output(p, id, output)
-  # (the list in the toc's order, in the view and in the base alike)
-  ord <- function(o) {
-    o <- o[order(match(o$output_id, append(ids, id, after = k - 1L), nomatch = length(ids) + 2L),
-                 seq_len(nrow(o))), , drop = FALSE]
-    rownames(o) <- NULL
-    o
-  }
-  p$outputs <- ord(p$outputs)
-  if (!is.null(p$spec$base)) p$spec$base$outputs <- ord(p$spec$base$outputs)
-  p
-}
-
-# A report's analysis set in its spec/toc.yml line too (the TOC and the
-# header's <OUTPUT_POPULATION> read it): NA, none -- the line's taken out
-.spec_set_toc_population <- function(p, output_id, population = NA_character_) {
-  toc <- p$spec$study$toc
-  lines <- toc$outputs %||% list()
-  k <- match(output_id, vapply(lines, function(e) as.character(e$id %||% ""), ""))
-  if (is.na(k)) return(p)
-  has <- length(population) && !is.na(population[1L]) && nzchar(population[1L])
-  if (identical(lines[[k]]$population, if (has) population[1L])) return(p)
-  lines[[k]]$population <- if (has) population[1L]
-  toc$outputs <- lines
-  p$spec$study$toc <- toc
-  rel <- tflspec::.study_path("toc")
-  f <- tempfile("tflplanner-toc", fileext = ".yml")
-  on.exit(unlink(f), add = TRUE)
-  tflspec::tfl_write_study_part(p$spec$study, "toc", f)
-  p$spec$text[[rel]] <- readLines(f, encoding = "UTF-8", warn = FALSE)
-  i <- match(output_id, p$outputs$output_id)
-  if (!is.na(i) && !is.null(p$outputs$population)) p$outputs$population[i] <- if (has) population[1L] else NA
-  p
 }
 
 # Timings of a template report's opening, for a check (#440):

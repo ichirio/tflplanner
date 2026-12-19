@@ -13,7 +13,7 @@ test_that("a home with no record has no run, with the columns the screens read",
   home <- withr_tempdir()
   runs <- .live_runs(home)
   expect_identical(nrow(runs), 0L)
-  expect_identical(names(runs), c("study_id", "path", "pid", "started", "what"))
+  expect_identical(names(runs), c("study_id", "path", "pid", "started", "what", "kind"))
   expect_null(.live_run("S1", home))
 })
 

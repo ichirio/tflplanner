@@ -170,6 +170,37 @@ $(document).on('change', '[data-tfl-report] select', function() {
   $(document).on('shiny:idle', function() {
     document.documentElement.classList.remove('rp-user-busy');
   });
+  // The busy mark (CSS rp-ring): on when the server is still busy 0.4 s
+  // after it began, off once it has been idle for 0.6 s -- so work in
+  // several turns shows one steady mark, and a background poll (busy a
+  // moment now and then) shows none
+  var ring = document.documentElement.classList, busyNow = false, onT = null, offT = null;
+  $(document).on('shiny:busy', function() {
+    busyNow = true;
+    clearTimeout(offT);
+    if (!onT && !ring.contains('rp-ring')) {
+      onT = setTimeout(function() { onT = null; if (busyNow) ring.add('rp-ring'); }, 400);
+    }
+  });
+  $(document).on('shiny:idle', function() {
+    busyNow = false;
+    clearTimeout(offT);
+    offT = setTimeout(function() { if (!busyNow) ring.remove('rp-ring'); }, 600);
+  });
+  // (the session's start is the user's too: the page veiled from its load
+  // till the server has been idle for a second -- the start's later steps,
+  // the study opened, drawn too: the first screen usable -- or the
+  // connection is lost, its own notice then shown.  The background poll,
+  // busy a moment every few seconds, does not hold it)
+  var h = document.documentElement.classList, done = null;
+  h.add('rp-starting');
+  $(document).on('shiny:busy', function() { clearTimeout(done); });
+  $(document).on('shiny:idle', function() {
+    if (!h.contains('rp-starting') || !(window.Shiny && Shiny.shinyapp && Shiny.shinyapp.isConnected())) return;
+    clearTimeout(done);
+    done = setTimeout(function() { h.remove('rp-starting'); }, 1000);
+  });
+  $(document).on('shiny:disconnected', function() { clearTimeout(done); h.remove('rp-starting'); });
 })();
 $(document).on('shiny:connected', function() {
   Shiny.addCustomMessageHandler('builder-updating', function(x) {
@@ -259,6 +290,27 @@ $(document).on('shiny:value', function(e) {
     setTimeout(function() { window.scrollTo(0, at); }, 150);
   });
 })();
+// No update with nothing in it.  shiny's batch of inputs (InputBatchSender,
+// since its task queue of 2022: 1.11, the oldest DESCRIPTION allows, to
+// 1.16 and its main) queues a send for every input set -- it never marks
+// one as queued -- though the first sends them all: a form drawn again (its
+// inputs bound anew, ~200) sent ~200 empty updates on 1.14, each a round
+// trip and a flush on the server.  Only for those versions (a newer one is
+// left as it is till checked).  The fault is rstudio/shiny#4436, its fix
+// rstudio/shiny#4438: remove this once a shiny with that fix is released.
+// The updates with inputs are sent as they were, in order.
+$(document).on('shiny:connected', function() {
+  var app = Shiny.shinyapp;
+  var v = String(Shiny.version || '');
+  if (!/^1[.]1[1-6][.]/.test(v)) return;
+  if (app.rpNoEmpty) return;
+  app.rpNoEmpty = true;
+  var send = app.sendInput;
+  app.sendInput = function(values) {
+    if (values && typeof values === 'object' && !Object.keys(values).length) return;
+    return send.call(this, values);
+  };
+});
 // Outputs shown just now (a part drawn, a panel opened): shiny resumes a
 // hidden output after the update that shows it and schedules none, so it
 // waited for some unrelated timer (seconds).  A word to the server once
@@ -299,6 +351,16 @@ $(document).on('shiny:value', function(e) {
 })();
 // The top tabs the chosen report's kind has nothing on: faded
 $(document).on('shiny:connected', function() {
+  // an element brought into view (the runs' list once a run starts, #1203
+  // G15), when it is drawn: tried for a few seconds
+  Shiny.addCustomMessageHandler('rp-into-view', function(id) {
+    var n = 0, go = function() {
+      var e = document.getElementById(id);
+      if (e && e.offsetParent) e.scrollIntoView({block: 'center', behavior: 'smooth'});
+      else if (n++ < 20) setTimeout(go, 250);
+    };
+    go();
+  });
   Shiny.addCustomMessageHandler('rp-idle-tabs', function(x) {
     $('#nav a[data-value], #step a[data-value]').each(function() {
       $(this).toggleClass('rp-idle', x.indexOf($(this).attr('data-value')) >= 0);

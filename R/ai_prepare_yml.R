@@ -101,13 +101,14 @@
         set[[k]] <- as.list(unique(c(unlist(old[[k]]), unlist(set[[k]]))))
       }
     }
-    keep <- setdiff(names(old), c("version", "written", "tflspec", names(set)))
+    keep <- setdiff(names(old), c("version", "written", "tflspec", "tflplanner", names(set)))
     set <- c(old[keep], set)
     set <- set[intersect(.ai_prepare_keys, names(set))]
   }
   head <- list(version = .ai_prepare_version,
                written = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
-               tflspec = as.character(utils::packageVersion("tflspec")))
+               tflspec = as.character(utils::packageVersion("tflspec")),
+               tflplanner = as.character(utils::packageVersion("tflplanner")))
   quote_chr <- function(x) {
     attr(x, "quoted") <- TRUE
     x
@@ -144,8 +145,8 @@
 #' for a screen that fills its fields from them.
 #'
 #' The file is plain YAML, keys in a fixed order, strings quoted, the
-#' `version:` of the format first (1), then `written:` (the date-time) and
-#' `tflspec:` (the version that wrote it), then the settings under the
+#' `version:` of the format first (1), then `written:` (the date-time),
+#' `tflspec:` and `tflplanner:` (the versions that wrote it), then the settings under the
 #' argument names of [tfl_ai_prepare()]:
 #'
 #' * paths -- `toc`, `shells`, `adam`, `adam_spec`, `define`, `docs`: from

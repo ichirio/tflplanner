@@ -696,3 +696,82 @@ test_that("ai: run reaches agent_prompt.md; requests_per_chat and ai/progress.md
   write_study_yml(d, y)
   expect_error(tfl_ai_refresh_agents(d), "requests_per_chat is a whole number")
 })
+
+test_that("tfl_ai_run(): the SPEC checks with the data before the build -- a warning in the status and the repair, still built (6-4-3-3, 6-4-3-4)", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  root <- withr::local_tempdir()
+  d <- file.path(root, "study")
+  ad <- agent_study(root)
+  copy_init_series(d)
+  tfl_ai_prepare(unit = "toc", d, ex_book(), adam = ad, quiet = TRUE, size = 3L)
+  ai_drafts_from_fixtures(d, only = "demographics-1")
+  f <- file.path(d, "ai", "repairs", "demographics-1-check.md")
+  # the stored draft's SPEC warnings (the TOC's set, a header N): said, no repair
+  res <- suppressMessages(tfl_ai_run(d, rtf = FALSE, requests = "demographics-1"))
+  r <- res$reports[res$reports$output_id == "T-14-1-1", ]
+  expect_identical(r$status, "warning")
+  expect_false(r$repair_warn)
+  expect_false(file.exists(f))
+  # (the stored draft without the checks' other warnings: no TOC analysis set
+  # its data do not name, no header N its template does not count)
+  toc <- file.path(d, "spec", "toc.yml")
+  writeLines(grep("^    population: ", readLines(toc, encoding = "UTF-8"), value = TRUE, invert = TRUE), toc)
+  dr <- file.path(d, "ai", "spec", "outputs", "T-14-1-1.yml")
+  writeLines(gsub("(N={n})", "(all)", readLines(dr, encoding = "UTF-8"), fixed = TRUE), dr)
+  # (fictional data: one subject's ADSL record twice)
+  sl <- haven::read_xpt(file.path(ad, "adsl.xpt"))
+  k <- which(sl$SAFFL %in% "Y")[1L]
+  haven::write_xpt(rbind(sl, sl[k, ]), file.path(ad, "adsl.xpt"))
+  res <- suppressMessages(tfl_ai_run(d, rtf = FALSE, requests = "demographics-1"))
+  r <- res$reports[res$reports$output_id == "T-14-1-1", ]
+  expect_identical(r$status, "warning")
+  expect_match(r$problems_text, "n counts records, not subjects", fixed = TRUE)
+  expect_identical(r$built, "built")
+  expect_true(r$repair_warn)
+  expect_identical(res$next_kind[["demographics-1"]], "check_problems")
+  txt <- paste(readLines(f, encoding = "UTF-8"), collapse = "\n")
+  expect_match(txt, "fix the\n  draft", fixed = TRUE)
+  expect_match(txt, "leave the draft as it is and write a question for the statistician", fixed = TRUE)
+  expect_match(txt, "- T-14-1-1: ard, analysis AGE: n counts records", fixed = TRUE)
+  # the data as they were: no warning, the repair gone
+  haven::write_xpt(sl, file.path(ad, "adsl.xpt"))
+  res <- suppressMessages(tfl_ai_run(d, rtf = FALSE, requests = "demographics-1"))
+  expect_identical(res$reports$status[res$reports$output_id == "T-14-1-1"], "ok")
+  expect_false(file.exists(f))
+})
+
+test_that("tfl_ai_run() reads the study's reports once for its checks and builds, not once a report", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  skip_if_not_installed("rtfreporter")
+  skip_if(is.null(get0(".outputs_once_open", envir = asNamespace("tflspec"), inherits = FALSE)),
+          "this tflspec has no keep of the reports")
+  root <- withr::local_tempdir()
+  d <- file.path(root, "study")
+  ad <- agent_study(root)
+  copy_init_series(d)
+  tfl_ai_prepare(unit = "toc", d, ex_book(), adam = ad, quiet = TRUE, size = 3L)
+  ai_drafts_from_fixtures(d)
+  # (the first run writes the tables' widths into their files)
+  suppressMessages(tfl_ai_run(d, rtf = FALSE))
+  read <- get(".read_outputs_files", envir = asNamespace("tflspec"))
+  n <- 0L
+  local_mocked_bindings(.read_outputs_files = function(...) {
+    n <<- n + 1L
+    read(...)
+  }, .package = "tflspec")
+  # every report built, then one request's
+  res <- suppressMessages(tfl_ai_run(d, rtf = FALSE, rebuild = TRUE))
+  n_all <- n
+  built_all <- sum(res$reports$built %in% "built")
+  one <- res$reports$request[res$reports$built %in% "built"][1L]
+  n <- 0L
+  res1 <- suppressMessages(tfl_ai_run(d, rtf = FALSE, rebuild = TRUE, requests = one))
+  built_one <- sum(res1$reports$built %in% "built")
+  expect_gt(built_all, built_one)
+  # (the reads do not grow with the reports built: before, each report read
+  # the folder several times)
+  expect_lt(n_all - n, built_all - built_one)
+  expect_false(isTRUE(get(".outputs_once", envir = asNamespace("tflspec"))$on))
+})

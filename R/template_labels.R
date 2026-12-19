@@ -16,6 +16,13 @@
   sort = "Row order",
   min_pct = "Minimum percentage to keep",
   min_pct_in = "Where minimum applies",
+  risk_diff = "Risk difference column",
+  risk_diff_arms = "Risk difference groups",
+  risk_diff_method = "Risk difference interval method",
+  risk_diff_cell = "Risk difference cell format",
+  risk_diff_header = "Risk difference heading",
+  worst_var = "Worst-level variable",
+  worst_levels = "Worst-level order",
   count_cell = "Count cell format",
   sd_missing = "Missing SD",
   missing_row = "Missing row",
@@ -186,6 +193,10 @@
   empty_text = "Text when no record is left",
   subject_vars = "ADSL variables added to each record",
   param_var = "Parameter variable",
+  across = "Variable of the columns",
+  across_heading = "Heading over the columns",
+  value_cell = "Cell template of the value",
+  na = "Text for no value",
   baseline_total = "Total row of the baseline categories",
   post_total = "Total column of the post-baseline categories",
   baseline_total_label = "Total row label",
@@ -217,7 +228,10 @@
   risktable = "Number-at-risk table",
   risktable_stats = "Risk table rows",
   risktable_labels = "Risk table row headings",
-  # (tflspec_trend: the ARD's statistics drawn, the x axis, the N table)
+  summary_stats = "Summary table statistics",
+  summary_position = "Summary table corner",
+  summary_labels = "Summary table headings",
+  # (f_trend: the ARD's statistics drawn, the x axis, the N table)
   estimate = "Statistic drawn as the point",
   lower = "Statistic of the lower limit",
   upper = "Statistic of the upper limit",
@@ -227,7 +241,7 @@
   n_table = "N table under the x axis",
   n_title = "Title of the N table",
   n_height = "Height of the N table",
-  # (tflspec_box: the whiskers, the outliers, the mean, the box)
+  # (f_box: the whiskers, the outliers, the mean, the box)
   whiskers = "Whisker rule",
   outliers = "Outliers as points",
   mean_point = "Mean point",
@@ -235,6 +249,16 @@
 )
 
 .tpl_doc_labels <- c(
+  "The groups (an arm), a page each; the summary is by them too.  For one page, a variable with one value." =
+    "Variable that splits the pages",
+  "An analysis id for a value of param_var, keyed by the value; empty for the value itself (SUMM with no param_var)." =
+    "Analysis ID of each parameter",
+  "More statistics for the ARD, by their names in tfl_ard_statistics(); the ARD has the statistics the cells name, then these." =
+    "More statistics to compute",
+  "The values aligned on the decimal point." =
+    "Decimal alignment",
+  "The value of `across` that starts a second block of columns; empty for one block." =
+    "Column value that starts a second block",
   "the curves' variable (survfit2(~ by), the colours)" = "Variable that splits the curves",
   "a page's name in the titles ({<group>}: its value); NULL: the groups' values, a line each; the last title line, or where the title line `{PAGE_HEADING}` is" =
     "Page name in the titles",
@@ -244,8 +268,8 @@
   "The variables that divide the listing (by_break); the records are ordered by them first. Empty for one listing." =
     "Variables that divide the listing",
   "the Total column's heading" = "Total column heading",
-  # (analysis_ids: "of each depth" is tflspec_hierarchy's; demog's and
-  # tflspec_summary's are per variable, tflspec_shift's per parameter)
+  # (analysis_ids: "of each depth" is t_hierarchy's; demog's and
+  # t_summary's are per variable, t_shift's per parameter)
   "An analysis id for each variable; empty for the variable's name." = "Analysis ID of each variable",
   "An analysis id for a parameter, keyed by its value (ALT); empty for the parameter's value." =
     "Analysis ID of each parameter",

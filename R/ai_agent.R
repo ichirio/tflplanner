@@ -12,7 +12,8 @@
 #  text; R/ai_route_spec.R fills its settings).
 #
 #    .ai_agent_files()   the instructions, run.R, questions / decisions
-#    tfl_ai_refresh_agents()  the instructions again, after study.yml's ai: changes
+#    tfl_ai_refresh_agents()  the instructions again, from the installed version
+#                        (R/ai_kit_version.R: the backup, the versions)
 #    tfl_ai_run()        collect, build, status, questions
 # ============================================================================
 
@@ -35,7 +36,7 @@
 # paths written.
 .ai_agent_files <- function(dir, overwrite = FALSE, templates = FALSE, adam = NULL,
                             book = NULL, reads = character(), docs = character(),
-                            docs_from = character(), max_reads = 3L) {
+                            docs_from = character(), max_reads = 3L, root = overwrite) {
   src <- system.file("ai", "agent", package = "tflplanner")
   rd <- function(f) paste(readLines(file.path(src, f), warn = FALSE, encoding = "UTF-8"),
                           collapse = "\n")
@@ -129,8 +130,10 @@
   # the common instructions in ai/; the study folder's own AGENTS.md (what
   # an agent reads on its own) and the Copilot copy point to them
   put(file.path("ai", "AGENTS.md"), agents, again = TRUE)
-  put("AGENTS.md", rd("AGENTS-root.md"), again = TRUE)
-  put(file.path(".github", "copilot-instructions.md"), rd("AGENTS-root.md"), again = TRUE)
+  # (the files outside ai/ are the study folder's: made again only when
+  # `root` says so, as before 6-2-7; their own rule is 6-2-7-2-1, to come)
+  put("AGENTS.md", rd("AGENTS-root.md"), again = isTRUE(root))
+  put(file.path(".github", "copilot-instructions.md"), rd("AGENTS-root.md"), again = isTRUE(root))
   # (the workspace on ai/ alone: Copilot's copy there too, its paths from ai/)
   put(file.path("ai", ".github", "copilot-instructions.md"), rd("AGENTS-root.md"), again = TRUE)
   # (Claude Code: CLAUDE.md that imports AGENTS.md, and the project settings)
@@ -138,9 +141,22 @@
   put("run.R", .ai_fill(rd("run.R"), list(who_runs = if (build) {
     paste0("the person runs it; the agent runs it only for a request it built: ",
            "`Rscript ../run.R <request>` from `ai/`")
-  } else "the person runs it; the agent does not")), again = TRUE)
+  } else "the person runs it; the agent does not")), again = isTRUE(root))
   put(file.path("ai", "decisions.md"), rd("decisions.md"))
+  # the STAT know-how (6-8-1): the kit's inst/ai/knowledge/ in ai/knowledge/,
+  # its index and the entries AGENTS.md says to read by the report's kind
+  for (f in .ai_knowledge_files()) {
+    put(file.path("ai", "knowledge", basename(f)),
+        paste(readLines(f, warn = FALSE, encoding = "UTF-8"), collapse = "\n"), again = TRUE)
+  }
   out
+}
+
+# The STAT know-how's files (6-8-1): the index first, then its entries
+.ai_knowledge_files <- function() {
+  src <- system.file("ai", "knowledge", package = "tflplanner")
+  f <- sort(list.files(src, "[.]md$", full.names = TRUE))
+  c(f[basename(f) == "index.md"], f[basename(f) != "index.md"])
 }
 
 # The levels as AGENTS.md says them, a kind a line
@@ -238,7 +254,16 @@
 #'
 #' The person's check from the command line (`run.R` of [tfl_ai_prepare()]
 #' calls it): [tfl_ai_collect_answers()] (read the agent's drafts, check
-#' them, write the report files, a repair prompt for a draft with errors), then each report written (`ok`, `warning`) built -- its ARD
+#' them, write the report files, a repair prompt for a draft with errors),
+#' then the SPEC checks with the study's data ([tflspec::tfl_check_spec()])
+#' of the reports to build -- an error keeps a report from being built,
+#' warnings only do not; both go into its status, and its errors and the
+#' warnings of the checks with the data (a `!=` dropping the rows where the
+#' variable is NA, a header N against the counts, an n of subjects counting
+#' a subject twice) into the request's repair
+#' (`ai/repairs/<request>-check.md`, which asks for a fix only where a
+#' document shows the cause, else a question for the statistician) --
+#' then each report written (`ok`, `warning`) built -- its ARD
 #' ([tfl_build_ard()]) and its RTF (rtfreporter) into the study's
 #' `output_path` -- one report's failure not stopping the others.  It writes
 #' `ai/status.md` (each report's status, its RTF or why none, each
@@ -255,6 +280,11 @@
 #' still says it.  A report not built yet (only other requests run) says
 #' so in `ai/status.md`.
 #'
+#' When the study's instruction files were made by another tflplanner or
+#' tflspec than the installed one, they are made again first, as
+#' [tfl_ai_refresh_agents()] does (the old ones in `ai/.backup/<stamp>/`),
+#' and one line says so; the requests, decisions and drafts do not change.
+#'
 #' @param study_dir The study folder.
 #' @param rtf `FALSE` to build the ARDs only (no rtfreporter).
 #' @param requests The requests whose reports are built (`"ae-1"`); `NULL`
@@ -270,6 +300,17 @@
 #' @export
 tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = FALSE) {
   fn <- "tfl_ai_run()"
+  # (the study's reports read once for the run -- the drafts' checks, the
+  # builds -- not again for each report: tflspec's keep, when it has one; a
+  # file the run writes, a draft or its widths, is read again)
+  if (.ai_outputs_once_open()) on.exit(.ai_outputs_once_close(), add = TRUE)
+  # 6-2-7-4: instruction files of another version made again before the
+  # run; inside the API's send (its check, .ai_api_check()) only said: the
+  # send made them before it started
+  if (isTRUE(getOption("tflplanner.ai_kit_keep"))) {
+    kit <- .ai_kit_note(study_dir)
+    if (length(kit)) message(kit)
+  } else .ai_kit_remake(study_dir)
   # (the study's own path: the run builds from inside it)
   here <- normalizePath(study_dir, winslash = "/", mustWork = FALSE)
   # the agent's study facts again when spec/ changed since they were written
@@ -294,6 +335,27 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
                         paste(sQuote(bad, FALSE), collapse = ", "),
                         paste(unique(r$request), collapse = ", ")))
     }
+  }
+  # 6-4-3-3: the SPEC checks with the study's data (tflspec::tfl_check_spec())
+  # of the reports to build, before they are built: their errors and
+  # warnings in each report's status (an error: not built; warnings only:
+  # built).  6-4-3-4: the errors and the data checks' warnings go into the
+  # request's repair; the other warnings are only said.  `repair_warn`: a
+  # report whose warnings ask for a repair (the collect's own, as before,
+  # and the data checks'), for the API route's loop
+  r$repair_warn <- r$status %in% "warning"
+  ask <- which(r$status %in% c("ok", "warning") & !is.na(r$file) &
+                 (is.null(requests) | r$request %in% requests))
+  if (length(ask)) {
+    checks <- withCallingHandlers(
+      .ai_check_drafts(study_dir, output_id = unique(r$output_id[ask]), area = .ai_area(study_dir)),
+      message = log_message)
+    if (!is.null(checks)) r[ask, ] <- .ai_merge_levels(r[ask, , drop = FALSE], checks)
+    p <- checks$problems
+    if (is.data.frame(p)) p <- p[p$level == "error" | .ai_repair_check(p$message), , drop = FALSE]
+    r$repair_warn[ask] <- r$repair_warn[ask] |
+      r$output_id[ask] %in% p$output_id[p$level %in% "warning"]
+    res$check_repairs <- .ai_check_repairs(study_dir, r[ask, , drop = FALSE], p)
   }
   todo <- which(r$status %in% c("ok", "warning") & !is.na(r$file))
   # the reports not asked for this time: as the last run left them
@@ -534,6 +596,63 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   file.path(dir, "ai", "repairs", paste0(request, "-build.md"))
 }
 
+# The SPEC checks with the data before the build (6-4-3-3, 6-4-3-4): their
+# repair -- ai/repairs/<request>-check.md, run.R's, written again each run
+# of the request and removed when the checks find nothing for it (its
+# errors, its data checks' warnings).  A warning of a
+# data check says what the data show, not where the cause is: the repair
+# asks for a fix only when a document shows it, else a question.  `r` the
+# rows of the reports checked, `problems` .ai_check_drafts()'s.
+# A warning of the data checks whose warnings go into the repair (6-4-3-4:
+# tflspec 5-11-7, a `!=` that drops the rows where the variable is NA;
+# 5-11-8, the header N against the counts; 5-11-8-1, an n of subjects that
+# counts a subject twice), by its message
+.ai_repair_check <- function(message) {
+  grepl(paste0("^(the header N [(]|n counts records, not subjects)|",
+               " drops [0-9]+ rows? of \\S+ where \\S+ is NA [(]a filter keeps only TRUE[)]"),
+        ifelse(is.na(message), "", message))
+}
+
+.ai_check_repair_file <- function(dir, request) {
+  file.path(dir, "ai", "repairs", paste0(request, "-check.md"))
+}
+
+.ai_check_repairs <- function(dir, r, problems) {
+  p <- if (is.data.frame(problems)) problems[!is.na(problems$output_id), , drop = FALSE]
+  # (the requests given one: their reports, for the next step)
+  out <- list()
+  for (q in unique(r$request)) {
+    f <- .ai_check_repair_file(dir, q)
+    pq <- if (!is.null(p)) p[p$output_id %in% r$output_id[r$request == q], , drop = FALSE]
+    if (is.null(pq) || !nrow(pq)) {
+      if (file.exists(f)) unlink(f)
+      next
+    }
+    line <- function(x) {
+      if (!nrow(x)) return("- (none)")
+      sprintf("- %s: %s%s: %s", x$output_id, x$part, ifelse(!is.na(x$item) & nzchar(x$item), paste0(", ", x$item), ""),
+              x$message)
+    }
+    dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+    tflspec::.ai_write_text(c(
+      sprintf("# Repair: %s -- the checks with the study's data", q), "",
+      "The drafts read, and the program checked them with the study's data before building them.",
+      "A report with an error is not built; one with warnings only is built. (Other warnings",
+      "are in ai/status.md; they ask for no repair.)", "",
+      "A check says what the data show; it cannot know where the cause is (the draft, the data,",
+      "or what the shell means). For each problem:", "",
+      "- When a document (the shell, the SAP, the ADaM specification) shows the cause, fix the",
+      "  draft (ai/spec/outputs/<id>.yml) and return it whole.",
+      "- When none does, leave the draft as it is and write a question for the statistician,",
+      "  as you write your other questions: quote the problem and say what you would check.", "",
+      sprintf("Then run `Rscript ../run.R %s` from `ai/`.", q), "",
+      "## Errors", "", line(pq[pq$level == "error", , drop = FALSE]), "",
+      "## Warnings", "", line(pq[pq$level == "warning", , drop = FALSE])), f)
+    out[[q]] <- unique(pq$output_id)
+  }
+  invisible(out)
+}
+
 # The package a build problem says is missing (R's "there is no package
 # called 'x'", tflspec's "needs the x package"), else NA: the PC's to
 # install, no fault of the answer
@@ -609,6 +728,16 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
                       paste(ids, collapse = ", "), w)
     nk[w] <- "not_built"
     na[[w]] <- list(reports = ids)
+  }
+  # the SPEC checks with the data found problems (6-4-3-4): their repair
+  for (w in names(res$check_repairs)) {
+    ids <- res$check_repairs[[w]]
+    f <- sprintf("ai/repairs/%s-check.md", w)
+    nxt[w] <- sprintf(paste0("the checks with the study's data found problems in %s: follow %s (fix a ",
+                             "draft only where a document shows the cause, else ask the statistician)"),
+                      paste(ids, collapse = ", "), f)
+    nk[w] <- "check_problems"
+    na[[w]] <- list(reports = ids, repair = f)
   }
   pkg <- .ai_missing_package(bad$rtf_problem)
   for (i in seq_len(nrow(bad))) {
@@ -870,6 +999,8 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   f <- file.path(dir, "ai", "agent_inputs.yml")
   if (!file.exists(f)) return(NULL)
   x <- tflspec::.yaml_read(f)
+  # (a file with the versions alone, .ai_kit_record(): no inputs kept)
+  if (is.list(x) && length(x) && all(names(x) %in% c("tflplanner", "tflspec"))) return(NULL)
   chr <- function(v) as.character(unlist(v, use.names = FALSE))
   docs <- chr(x$docs)
   from <- chr(x$docs_from)
@@ -879,25 +1010,53 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
        max_reads = as.integer(x$max_reads %||% 3L))
 }
 
-#' Write the agent's instructions again from the study's settings
+#' Make the agent's instruction files again from the installed version
 #'
-#' After study.yml's `ai:` keys change -- review, language, ... -- writes the
-#' agent's instructions again from the study's settings and the inputs
-#' [tfl_ai_prepare()] recorded (`ai/agent_inputs.yml`); the drafts, requests
-#' and decisions are not touched.
+#' The instruction files in a study's `ai/` are the package's, not the
+#' person's: `ai/AGENTS.md`, `ai/instructions-table.md` and
+#' `ai/instructions-figure.md`, `ai/.github/copilot-instructions.md`,
+#' `ai/CLAUDE.md` and `ai/.claude/settings.json`, `ai/agent_prompt.md` and
+#' the know-how in `ai/knowledge/`.  Do not edit them: they are made again,
+#' whole, from the installed tflplanner and tflspec.  The study folder's
+#' `AGENTS.md`, `.github/copilot-instructions.md` and `run.R` are the
+#' study's: written only when missing, never replaced.  A study's own wishes go in its settings (`study.yml`'s `ai:`
+#' keys, [tfl_ai_prepare()]'s arguments), in `ai/decisions.md`, or in the
+#' company's reference ([tfl_ai_reference_build()]).
+#'
+#' This call makes those in `ai/` again from the installed version -- after a
+#' package update, or after `study.yml`'s `ai:` keys change (review,
+#' language, ...) -- with the study's settings and the inputs
+#' [tfl_ai_prepare()] recorded (`ai/agent_inputs.yml`; a study prepared
+#' before it was recorded: the defaults).  Each file it replaces with a
+#' different text is first copied to `ai/.backup/<date-time>/`, at its path
+#' from the study folder, and a message names them all -- among them
+#' `ai/.claude/settings.json`: permissions added there by hand are replaced
+#' too, and are in the backup.  The requests, the drafts (`ai/spec/`),
+#' `ai/decisions.md`, `ai/study_facts.md`, `ai/adam_summary.md`,
+#' `ai/templates.md`, the progress, questions and defaults and the study's
+#' SPEC are not touched.  The versions that made the files are kept in
+#' `ai/agent_inputs.yml` (and `ai/prepare.yml`); while the installed ones
+#' differ, tflplanner's AI tab offers "Update" (this call), and `run.R`
+#' ([tfl_ai_run()]), the API's send ([tfl_ai_api_start()]) and making or
+#' adding requests ([tfl_ai_prepare()], [tfl_ai_write_requests()]) make
+#' them again first, as this call does.
 #'
 #' @param study_dir The study folder (default: the working directory).
-#' @return The files written, invisibly.
+#' @return The files written, invisibly, with the attributes `replaced`
+#'   (the files replaced with a different text, from the study folder) and
+#'   `backup` (the folder of their old copies; `NULL` when none changed).
 #' @seealso [tfl_ai_prepare()]
 #' @export
 tfl_ai_refresh_agents <- function(study_dir = ".") {
+  fn <- "tfl_ai_refresh_agents()"
+  snap <- .ai_kit_snapshot(study_dir)
   x <- .ai_agent_inputs_read(study_dir)
   if (is.null(x)) {
-    message("tfl_ai_refresh_agents(): no ai/agent_inputs.yml (prepared before it was recorded): ",
+    message(fn, ": no ai/agent_inputs.yml (prepared before it was recorded): ",
             "the defaults; run tfl_ai_prepare() again to keep the documents and reads.")
-    out <- .ai_agent_files(study_dir, overwrite = TRUE)
+    out <- .ai_agent_files(study_dir, overwrite = TRUE, root = FALSE)
   } else {
-    out <- .ai_agent_files(study_dir, overwrite = TRUE, templates = x$templates,
+    out <- .ai_agent_files(study_dir, overwrite = TRUE, root = FALSE, templates = x$templates,
                            adam = x$adam, book = x$book, reads = x$reads, docs = x$docs,
                            docs_from = x$docs_from, max_reads = x$max_reads)
   }
@@ -908,6 +1067,25 @@ tfl_ai_refresh_agents <- function(study_dir = ".") {
     tflspec::.ai_write_text(tflspec::.ai_paths_from_ai(.ai_agent_prompt(
       basename(normalizePath(study_dir, mustWork = FALSE)), templates = isTRUE(x$templates),
       language = s$language, run = s$run, build = .ai_build_on(study_dir))), file.path(ai, "agent_prompt.md"))
+    out <- c(out, file.path(ai, "agent_prompt.md"))
+    # the shared instructions of each task, from the study's settings
+    out <- c(out, .ai_instructions_remake(study_dir))
   }
-  invisible(out)
+  rep <- .ai_kit_backup(study_dir, snap, fn)
+  .ai_kit_record(study_dir)
+  invisible(structure(unique(out), replaced = as.character(rep), backup = attr(rep, "backup")))
+}
+
+# tflspec's keep of the study's reports for a pass (R/outputs_once.R there):
+# open it (TRUE when this call opened it, to close it after) and close it.
+# A tflspec without it: nothing kept, every build reads as before
+.ai_outputs_once_open <- function() {
+  f <- get0(".outputs_once_open", envir = asNamespace("tflspec"), mode = "function", inherits = FALSE)
+  is.function(f) && isTRUE(f())
+}
+
+.ai_outputs_once_close <- function() {
+  f <- get0(".outputs_once_close", envir = asNamespace("tflspec"), mode = "function", inherits = FALSE)
+  if (is.function(f)) f()
+  invisible()
 }

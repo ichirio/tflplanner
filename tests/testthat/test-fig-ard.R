@@ -14,6 +14,23 @@ fig_ard_study <- function(env = parent.frame()) {
   suppressMessages(sample_study_copy())
 }
 
+test_that("a figure with only values and models makes no ARD: no source, no ARD program", {
+  p <- new_planner()
+  p <- add_output(p, "T-1", type = "table")
+  p <- add_output(p, "F-1", type = "figure")
+  p <- add_output(p, "F-2", type = "figure")
+  p$ard$analyses <- .normalize_ard_sheet(data.frame(
+    output_id = c("T-1", "F-1", "F-2", "F-2"), analysis_id = c("N", "FIT", "FIT", "N"),
+    method = c("categorical", "survival::survfit", "survival::survfit", "categorical"),
+    data = "adsl_sub", type = c(NA, "model", "model", NA)), "analyses")
+  expect_identical(.ard_report_ids(p), c("T-1", "F-2"))
+  expect_false(.makes_ard(p, "F-1"))
+  expect_true(.makes_ard(p, "F-2"))
+  # (the figures named for tflspec, whose ARD program leaves out a model no
+  # ARD item reads; a table is none)
+  expect_identical(.with_figures(p$ard, p)$figures, c("F-1", "F-2"))
+})
+
 test_that("a figure's ARD source: own, a table's, none; nothing else", {
   p <- new_planner()
   p <- add_output(p, "T-1", type = "table")
@@ -296,9 +313,9 @@ tpl_fig_planner <- function(p, name, id, ...) {
   saf <- as.list(pops[match("SAF", pops$population_id),
                       intersect(c("population_id", "dataset", "where"), names(pops)), drop = FALSE])
   steps <- if (.tpl_own_data(tflspec::tfl_template_params(name))) .tpl_steps_from("ADTTE", saf, "PFS")
-  o <- tflspec::tfl_output(id, "figure", label = name, common = list(population = "SAF"),
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, "figure", label = name,
                            template = list(name = name, args = list(...)),
-                           data = if (length(steps)) list(steps = steps))
+                           data = if (length(steps)) list(steps = steps)), "SAF")
   .spec_add_output(p, o, label = name, population = "SAF")
 }
 
@@ -442,7 +459,9 @@ test_that("a figure's own ARD for its preview: the study ARD's while built, else
   rows_df <- data.frame(output_id = "F-9-1", analysis_id = "HR")
   local_mocked_bindings(
     .ard_print = function(study, output_id) pr,
-    ard_status = function(study) data.frame(output_id = "F-9-1", state = built),
+    .ard_status = function(study, from = "working", only = NULL) {
+      data.frame(output_id = "F-9-1", state = built)
+    },
     run_ard = function(study, output_id = NULL, ...) {
       made <<- made + 1L
       list(ard = rows_df)

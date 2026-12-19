@@ -12,13 +12,14 @@ outputs:
   - id: T-14-1-1
     kind: table
     label: Demographic and Baseline Characteristics
-    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
+    template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}
     data:
       - {id: adsl_sub, from: ADSL, population: SAF}
     analysis:
       - {id: N, method: total_n, data: adsl_sub}
       - {id: AGE, method: continuous, data: adsl_sub, by: [TRT01A], overall: true, variables: [AGE]}
       - {id: CAT, method: categorical, data: adsl_sub, by: [TRT01A], overall: true, variables: [SEX, AGEGR1, RACE]}
+      - {id: BIGN, method: categorical, data: adsl_sub, variables: [TRT01A]}
     codelists:
       SEX:
         - {value: M, label: Male}
@@ -38,12 +39,13 @@ outputs:
   - id: T-14-3-1
     kind: table
     label: Treatment-Emergent Adverse Events by System Organ Class and Preferred Term
-    template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
+    template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}
     data:
       - {id: adsl_sub, from: ADSL, population: SAF}
       - {id: adae_sub, from: ADAE, subjects_in: adsl_sub, where: !r TRTEMFL == "Y"}
     analysis:
-      - {id: AE, method: hierarchical, data: adae_sub, by: [TRT01A], variables: [AEBODSYS, AEDECOD], args: !r over_variables = TRUE}
+      - {id: AE, analysis_per: level, method: hierarchical, data: adae_sub, by: [TRT01A], variables: [AEBODSYS, AEDECOD], args: !r over_variables = TRUE}
+      - {id: BIGN, method: categorical, data: adsl_sub, variables: [TRT01A]}
     content:
       - normalize_ard: {hierarchy: [AEBODSYS, AEDECOD], overall: Subjects with at least one TEAE}
       - table_plan: {cols: TRT01A, rows: {group1: AEBODSYS}}

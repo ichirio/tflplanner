@@ -24,7 +24,7 @@ test_that("a template's arguments by step are read as one map, flat ones first",
   expect_identical(a$continuous, "AGE")
   expect_identical(a$by, "TRT01A")
   expect_identical(a$labels$AGE, "Age (years)")
-  expect_identical(a$max_rows, 30L)
+  expect_identical(a$max_rows, 26L)
   # (flat `args:` alone, as before)
   expect_identical(.tpl_args_of(list(name = "x", args = list(by = "ARM"))), list(by = "ARM"))
   # (a name in both: the later in the file, here the flat value written
@@ -41,13 +41,14 @@ test_that(".tpl_of() gives T-14-1-1T's values, and .tpl_output() writes them bac
   o <- tpl_by_step()
   p <- list(spec = list(outputs = list(`T-14-1-1T` = o)))
   tp <- .tpl_of(p, "T-14-1-1T")
-  expect_identical(tp$name, "tflspec_v1/tflspec_summary")
+  expect_identical(tp$name, "tflspec_v1/t_summary")
   expect_true(all(c("by", "continuous", "categorical", "labels", "cells") %in% names(tp$args)))
   # (unchanged: the same values in the file's order, moved up out of
-  # `args:` and the step sections)
+  # `args:` and the step sections; the source dataset, which the file does
+  # not say, written at its default, tflspec SR1286)
   w <- .tpl_output(p, "T-14-1-1T", tp$args)
-  expect_identical(w$template, c(list(name = "tflspec_v1/tflspec_summary"), .tpl_args_of(o$template)))
-  expect_identical(names(w$template), c("name", "population", "by", "continuous", "categorical", "missing_row",
+  expect_identical(w$template, c(list(name = "tflspec_v1/t_summary", from = "ADSL"), .tpl_args_of(o$template)))
+  expect_identical(names(w$template), c("name", "from", "population", "by", "continuous", "categorical", "missing_row",
                                         "labels", "cells", "max_rows"))
   # (an edit: in its place, no `args:`, no step section -- the twin's set a
   # value like the others, A2-T)
@@ -69,11 +70,21 @@ test_that(".tpl_of() gives T-14-1-1T's values, and .tpl_output() writes them bac
   expect_identical(w$page$footnotes[["1"]]$left, "SD = Standard Deviation.")
 })
 
+test_that("the source dataset is written again when it is cleared or the template is changed (tflspec SR1286)", {
+  p <- list(spec = list(outputs = list(`T-14-1-1T` = tpl_by_step())))
+  args <- .tpl_of(p, "T-14-1-1T")$args
+  # (a value of the report's own stays)
+  expect_identical(.tpl_output(p, "T-14-1-1T", c(args, list(from = "ADSLX")))$template$from, "ADSLX")
+  expect_identical(.tpl_output(p, "T-14-1-1T", c(args, list(from = NULL)))$template$from, "ADSL")
+  w <- .tpl_output(p, "T-14-1-1T", args["by"], name = "tflspec_v1/t_shift")
+  expect_identical(w$template$from, "ADLB")
+})
+
 test_that("a series report flat or by step is written back directly under template:, its values and order kept", {
   # (flat `args:`: moved up, a new value after the file's)
-  t <- list(name = "tflspec_v1/tflspec_summary", args = list(by = "TRT01A", max_rows = 30L))
+  t <- list(name = "tflspec_v1/t_summary", args = list(by = "TRT01A", max_rows = 30L))
   w <- .tpl_write_args(t, list(continuous = "AGE", by = "TRT01A", max_rows = 12L))
-  expect_identical(w, list(name = "tflspec_v1/tflspec_summary", by = "TRT01A", max_rows = 12L, continuous = "AGE"))
+  expect_identical(w, list(name = "tflspec_v1/t_summary", by = "TRT01A", max_rows = 12L, continuous = "AGE"))
   # (a name in two places is read in the file's order, the later winning,
   # as tflspec's .tr_given(); written once, where it first came)
   t2 <- list(name = "s/x", args = list(by = "ARM"), analysis = list(by = "TRT01A", continuous = "AGE"))
@@ -97,20 +108,20 @@ test_that("a series report flat or by step is written back directly under templa
 })
 
 test_that("a new series report is written direct; a section's name that is an own parameter stays a value", {
-  w <- .tpl_write_args(list(name = "tflspec_v1/tflspec_summary"), list(continuous = "AGE", max_rows = 9L))
-  expect_identical(w, list(name = "tflspec_v1/tflspec_summary", continuous = "AGE", max_rows = 9L))
+  w <- .tpl_write_args(list(name = "tflspec_v1/t_summary"), list(continuous = "AGE", max_rows = 9L))
+  expect_identical(w, list(name = "tflspec_v1/t_summary", continuous = "AGE", max_rows = 9L))
   # (an argument whose step the template does not say: direct as well)
-  w <- .tpl_write_args(list(name = "tflspec_v1/tflspec_summary"), list(nosuch = 1L))
-  expect_identical(w, list(name = "tflspec_v1/tflspec_summary", nosuch = 1L))
+  w <- .tpl_write_args(list(name = "tflspec_v1/t_summary"), list(nosuch = 1L))
+  expect_identical(w, list(name = "tflspec_v1/t_summary", nosuch = 1L))
   # (no values: the name alone)
   expect_identical(.tpl_write_args(list(name = "s/x"), list()), list(name = "s/x"))
   # (`ard:` is no section of a series template -- tflspec reads it as an
   # argument named ard and stops -- so it is a value here too, kept until
   # the card's values leave it out)
-  t3 <- list(name = "tflspec_v1/tflspec_summary", ard = list(by = "TRT01A"))
+  t3 <- list(name = "tflspec_v1/t_summary", ard = list(by = "TRT01A"))
   expect_identical(names(.tpl_args_of(t3)), "ard")
   w <- .tpl_write_args(t3, list(by = "TRT01A", continuous = "AGE"))
-  expect_identical(w, list(name = "tflspec_v1/tflspec_summary", by = "TRT01A", continuous = "AGE"))
+  expect_identical(w, list(name = "tflspec_v1/t_summary", by = "TRT01A", continuous = "AGE"))
   # (a template whose own parameter is named `data`: its map is that value,
   # not a section -- neither flattened nor dropped -- while `analysis:` is one)
   prm <- list(data = list(name = "data"), by = list(name = "by"))
@@ -140,7 +151,7 @@ test_that("a built-in template's report keeps its arguments in one args list, an
 
 test_that("T-14-1-1T in SAMPLE-01 has no empty required argument and its preview code runs", {
   skip_on_cran()
-  ok <- tryCatch(is.data.frame(tflspec::tfl_arg_defs(template = "tflspec_v1/tflspec_summary")), error = function(e) FALSE)
+  ok <- tryCatch(is.data.frame(tflspec::tfl_arg_defs(template = "tflspec_v1/t_summary")), error = function(e) FALSE)
   skip_if(!isTRUE(ok), "this tflspec has no series templates (tflspec#824)")
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))
@@ -215,7 +226,7 @@ test_that("the reader agrees with tflspec's for a series template (#751 item 1)"
 
 test_that("T-14-1-1T's analysis set is seen in step 1 (data) (#751 item 6)", {
   skip_on_cran()
-  ok <- tryCatch(is.data.frame(tflspec::tfl_arg_defs(template = "tflspec_v1/tflspec_summary")), error = function(e) FALSE)
+  ok <- tryCatch(is.data.frame(tflspec::tfl_arg_defs(template = "tflspec_v1/t_summary")), error = function(e) FALSE)
   skip_if(!isTRUE(ok), "this tflspec has no series templates (tflspec#824)")
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))

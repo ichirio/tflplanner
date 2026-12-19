@@ -34,7 +34,13 @@ report's skeleton and nothing of its look:
   most basic template (`<series>/standard_<kind>`) with the report written as
   its own items -- `content:` with `table_plan` (`cols`, `rows`, `label`) and
   `plan_cells`, and nothing else -- or the nearest template, the page
-  differences as override cards after the report's own items;
+  differences as override cards after the report's own items.  Take a
+  template only from the study's series (with the series it extends): there
+  are no others.  When none fits, write the report as its own items, as
+  above, or ask.  A default that differs from the shell is no reason that a
+  template does not fit: write the argument.  Write the template you took
+  and why as one `ai: confirm` item, `{where: template, item: <template>,
+  why: <one sentence>}`;
 - a figure's layers (a design's `layers`): `content:` items, one a layer,
   the layer's name the key -- `{layer: hline, yintercept: 40, linetype:
   dashed}` is `- hline: {yintercept: 40, linetype: dashed}`;
@@ -107,9 +113,9 @@ for a table a `plan_columns` item in `content:`, `- plan_columns:
 {widths: {...}}` -- never a template argument; `width:` for a listing
 column.  A figure has no column widths: write none.
 A zero count the SAP or the standard prints as `0`: a guarded list (a
-guard sees the cell's statistics), a template's `count_cell: [!r 'n == 0
-~ "0"', "{n} ({p:.1f%}%)"]` or a report SPEC's `plan_cells: {categorical:
-[!r 'n == 0 ~ "0"', "{n} ({p:.1f%}%)"]}`.
+guard sees the cell's statistics), a `plan_cells: {categorical:
+[!r 'n == 0 ~ "0"', "{n} ({p:.1f%}%)"]}` item in `content:` -- never a
+template's `count_cell`, which takes one text.
 When the SAP prints a small percent as `<0.1%`, the cell has three lines:
 `[!r 'n == 0 ~ "0"', !r 'p > 0 & p < 0.0005 ~ "{n} (<0.1%)"', "{n} ({p:.1f%}%)"]`.
 A Mean (SD) cell whose SD is not shown for a small n (the SAP: n < 3) has
@@ -117,7 +123,7 @@ the guard before the template: `Mean (SD): [!r 'N < 3 ~ "{mean:.1f} (-)"',
 "{mean:.1f} ({sd:.2f})"]`.  A template's default drops the SD only at
 n = 1.
 What the study's copy of its series already gives -- the cell rules, the
-digits, in `spec/series/<series>/templates/standard_table_style.yml` and the
+digits, in `spec/series/<series>/templates/style_table.yml` and the
 templates it extends; `study_facts.md` states them -- is not written again; a
 cell form or an N the shell shows otherwise is (above).
 Nor what a template does by default: a template argument is written only
@@ -141,7 +147,7 @@ A table of statistics, as a report SPEC (an AE table by SOC and PT):
 id: T-14-3-1
 kind: table
 label: Treatment-Emergent Adverse Events by System Organ Class and Preferred Term
-template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
+template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}
 data:
   - {id: adsl_sub, from: ADSL, population: SAF}
   - {id: adae_sub, from: ADAE, subjects_in: adsl_sub, where: !r TRTEMFL == "Y"}
@@ -171,17 +177,20 @@ ai:
     - {where: analysis, item: denominator, why: "the shell shows n (%) but not whether the % is of the arm or of all"}
 ```
 
-The same table with a template (only the arguments that differ from the
-template's default; nothing the template does on its own):
+The same table with a template (the required arguments -- `population`, `param`
+where the template has no default for them -- and the source datasets, `from` and (where the template has it) `subject_from`, also
+at their defaults, always; the others only when they
+differ from the template's default; nothing the template does on its own):
 
 ```yaml
 id: T-14-3-1
 kind: table
 label: Treatment-Emergent Adverse Events by System Organ Class and Preferred Term
 template:
-  name: tflspec_v1/tflspec_hierarchy
+  name: tflspec_v1/t_hierarchy
   population: SAF
   from: ADAE
+  subject_from: ADSL
   by: TRT01A
   hierarchy: [AEBODSYS, AEDECOD]
   any_row: true
@@ -208,33 +217,32 @@ analysis:
   - {id: SHIFT, method: categorical, data: lb_worst, by: [TRT01A, PARAMCD], variables: [WORST], denominator: column}
 ```
 
-A figure from a template with its own data (`tflspec_v1/km_simple`): the template by `name`, its arguments beside it, and its data as
-`steps` under `data` (never a bare list) -- the data stage only: `read`,
-`param` (and a record condition the shell names).  **Not the template's
-own steps**: no `survfit`, no `time_unit` -- the template makes them, and
-the check refuses a draft that writes them.  Never drop `data.steps`
-either: without them the figure would be of every parameter.  The
-analysis set is the report's, on its data (`data: {population: ITT}`),
-never a step: the program joins the records to its subjects (the check
-names a `flag` step on the set's flag, `ITTFL`; `flag` is for a record
-flag, `ANL01FL`).
+A figure from a series template (`tflspec_v1/f_km`, made of cards): the
+template by `name` and its arguments beside it.  The template reads and
+selects its own data: the endpoint is its required `param` argument, the
+analysis set its required `population` argument (each written once,
+beside `name`), a record condition the shell names its `where` argument.
+**No `data:` steps and no `plot:`**: the check refuses a template report
+whose `data` is `{source, steps}`, and a figure made of cards does not
+read `plot:`.  The axis titles, limits and the legend are the template's
+arguments (`x_label`, `y_label`, `x_max`, `y_max`, `legend_position`).
+The template makes the time unit and the fit (`survfit`) itself.
 
 ```yaml
 id: F-14-2-2
 kind: figure
 label: "Kaplan-Meier Plot of Overall Survival"
 template:
-  name: tflspec_v1/km_simple
+  name: tflspec_v1/f_km
+  from: ADTTE
+  subject_from: ADSL
+  population: ITT
+  param: OS
   by: TRT01P
   time_unit: months
-  legend: inside
-data:
-  source: code
-  population: ITT
-  steps:
-    - {step: read, dataset: ADTTE}
-    - {step: param, value: OS}
-plot: {x_label: "Time (Months)", y_label: "Survival Probability"}
+  legend_position: inside
+  x_label: "Time (Months)"
+  y_label: "Survival Probability"
 page:
   titles:
     "1": {center: "Figure 14.2.2"}
@@ -298,7 +306,7 @@ needs that variable in `by`.
   the PTs by theirs; `-n` alone is the count over every column.  `group1`
   alone in place of the `@` key keeps the SOCs alphabetical, whatever the
   PTs are sorted by.
-  With the template `tflspec_v1/tflspec_hierarchy`, its `sort_column` argument names the column whose count orders the rows.
+  With the template `tflspec_v1/t_hierarchy`, its `sort_column` argument names the column whose count orders the rows.
 - **Digits that differ by parameter** (a lab table: ALT one decimal, BILI
   three): by the parameter as the ARD holds it -- the variable the
   analyses' `by` names, each value its code as the data has it, not the
@@ -380,10 +388,10 @@ Group: {RENALGR}"`.
 - **PK concentrations by subject with their summary** (a row a subject
   `ID/Age/Sex`, the time points across, BLQ; N, Mean, SD ... under them, a
   page an analyte and arm): the series has no template for it; write the
-  report on `[<series>/standard_letter, <series>/standard_table_style]` with its own `data`, `analysis` and
+  report on `[<series>/page_standard, <series>/style_table]` with its own `data`, `analysis` and
   `content` items, the page groups by `page_by` (the shell says the rest).
 - **A shift table of counts** (baseline category down, worst post-baseline
-  category across): the template `tflspec_v1/tflspec_shift` (its
+  category across): the template `tflspec_v1/t_shift` (its
   `from`, `by`, `baseline`, `post`, `param_var`) counts a subject once a
   parameter, with a row for the subjects with no baseline category
   (`missing_row`) and a page a parameter; the records the study counts (the
@@ -391,11 +399,11 @@ Group: {RENALGR}"`.
   the template's: `data: [{id: rec_sub, where: !r ...}]`.
 - **A shift table with percents of the Total row** (the % of the arm's
   subjects with a post-baseline value for the parameter, the Missing row
-  among them): the template `tflspec_v1/tflspec_shift` with a cell with `{p}`:
+  among them): the template `tflspec_v1/t_shift` with a cell with `{p}`:
 
   ```yaml
   template:
-    name: tflspec_v1/tflspec_shift
+    name: tflspec_v1/t_shift
     population: SAF
     from: ADLB
     by: TRT01A
@@ -404,8 +412,9 @@ Group: {RENALGR}"`.
     - {id: rec_sub, where: !r 'PARAMCD %in% c("ALT", "AST", "BILI", "HGB", "NEUT", "PLAT") & ONTRTFL == "Y"'}
   ```
 
-  A zero count the SAP prints as `0`: the cell a guarded list, `count_cell:
-  [!r 'n == 0 ~ "0"', "{n} ({p:.1f%}%)"]`.
+  A zero count the SAP prints as `0`: the cell a guarded list, a
+  `plan_cells: {categorical: [!r 'n == 0 ~ "0"', "{n} ({p:.1f%}%)"]}` item
+  in `content:` (`count_cell` takes one text).
 
 - **A figure's time axis**: its label carries the unit, `Time (Months)`
   (the data's `AVALU`), never `Time` alone.  A template's own argument
@@ -414,10 +423,11 @@ Group: {RENALGR}"`.
   titles (`x_label: ""` for none), limits and steps (`x_by`, `y_min`,
   `y_max`, `y_by`), `legend` and `legend_title`, and the colours of some
   values (`colours: {CR: darkgreen, PD: "#D62728"}`, the `colour_by`
-  variable's values).  Prefer `plot:` for them.  `x_by`, `y_by` and
-  `colours` work only in `plot:`; `tflspec_v1/km_simple` also
-  takes `x_label`, `y_label` and `legend` as arguments under `template:`;
-  set one thing in one place only.  A `content:` item (a layer of the
+  variable's values).  Prefer `plot:` for them in a figure of layers.
+  A figure from a series template made of cards (`tflspec_v1/f_km`)
+  reads no `plot:`: give its arguments under `template:` instead
+  (`x_label`, `y_label`, `x_max`, `y_max`, `legend_position`).  Set one
+  thing in one place only.  A `content:` item (a layer of the
   figure's own, `- geom_hline: {yintercept: 0.5, linetype: dashed}`) is for
   what no argument or setting does -- never both for one thing.
 - **A listing**: a listing column's `width:` in the shell's proportions,
@@ -462,7 +472,7 @@ otherwise, and a condition copied as it is can keep no record.
 |---|---|
 | `{left: MedDRA version 27.0, fictional dictionary.}` | `{left: "MedDRA version 27.0, fictional dictionary."}` -- a comma, a colon or `#` in a text: quote it |
 | `label: Shift Table of Laboratory Values: Baseline versus Worst` | `label: "Shift Table of Laboratory Values: Baseline versus Worst"` -- `: ` inside a value is a YAML error; quote every free text |
-| `template: {name: tflspec_v1/km_simple, ...}` with `data.steps` holding `survfit`, or with no `data.steps` | the data stage only: `read`, `param` -- the template makes `time_unit` and `survfit` |
+| `template: {name: tflspec_v1/f_km, ...}` with `data: {source: code, steps: [...]}`, or with `plot:` | the template's arguments only -- `param`, `population`, `where`, `x_label`, `y_label`, `legend_position`: the template reads its own data and does not read `plot:` |
 | a figure's `{step: flag, variable: SAFFL}` (or a condition on the set's flag) | `data: {source: code, population: SAF, steps: [...]}` -- the analysis set is the report's, on its data; the program joins the records to its subjects |
 | `where: !r TRTEMFL == "Y"` (works, but needs no tag) | `where: TRTEMFL == "Y"` -- a condition is written bare (names, numbers, strings, `== != < <= > >=`, `& \| !`, `%in% c(...)`, `is.na()`, parentheses); R beyond that (`between()`) carries `!r` |
 | `data: [{step: read, dataset: ADTTE}, ...]` | `data: {source: code, steps: [{step: read, dataset: ADTTE}, ...]}` |
@@ -476,6 +486,7 @@ otherwise, and a condition copied as it is can keep no record.
 | `common: {population: SAF, treatment: TRT01A, population_label: ...}` | no `common`: the set on the subjects row (or the template's `population`), the arm in `table_plan: {cols: TRT01A}` and the analyses' `by`, the label in `tokens: {OUTPUT_POPULATION: ...}` |
 | `ard: {analysis_data: [...], analyses: [...]}` | `data: [...]` (the definitions) and `analysis: [...]` |
 | `ard: {analyses: [...]}` (and `template: {ard: ...}`) | `analysis: [...]`: the same list under `analysis:`; `ard:` is not read |
+| `analysis: {analyses: [...]}` | `analysis: [...]`: the list itself; the map of only `analyses:` is not read |
 | `data: {source: ard}` in a table | nothing: a table always reads its ARD |
 | a table's rework steps under `data:` or `ard: data:` | the first item of `content:`: `- rework: {steps: [...]}` |
 | a figure's `layers: [{layer: hline, yintercept: 40}]` | `content: [{hline: {yintercept: 40}}]`: one `content:` item a layer; `layers:` is not read |
@@ -497,7 +508,8 @@ otherwise, and a condition copied as it is can keep no record.
 7. Nothing of the look; the digits only where the shell shows them.
 8. `ai:` is the last top-level key: `assumptions` (each with `from` when
    from a decision) and `confirm`.
-9. A template with its own data (`tflspec_v1/km_simple`) has
-   `data.steps` of `read` and `param` -- and none of the template's own
-   steps (`survfit`, `time_unit`).  A figure's analysis set is its
-   data's `population:`, never a `flag` step on the set's flag.
+9. A figure from a series template (`tflspec_v1/f_km`) has no `data:`
+   steps and no `plot:`: the endpoint is its `param` argument, the
+   analysis set its `population` argument, the axes and legend its
+   arguments.  A figure's analysis set is never a `flag` step on the
+   set's flag.

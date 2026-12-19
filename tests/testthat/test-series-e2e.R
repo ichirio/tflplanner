@@ -1,6 +1,6 @@
 # The series templates of tflspec_v1 (tflspec#823, #824) end to end -- the
-# basic ones (tflspec_summary, tflspec_hierarchy, tflspec_shift,
-# tflspec_listing) and the figures with no basic one yet (forest_hr,
+# basic ones (t_summary, t_hierarchy, t_shift,
+# l_records) and the figures with no basic one yet (forest_hr,
 # km_simple); the purpose templates left the series (canon 2026-11-24) --
 # as the app takes them: a study of fictional ADaM data (tflspec's), a
 # report added as the Add dialog adds it (`template: {name: tflspec_v1/<t>,
@@ -17,8 +17,8 @@
 #   in the report's place, so the program and the ARD are the app's from there;
 # - an ARD program tflspec cannot write or run yet.
 
-series_templates <- c("forest_hr", "km_simple", "tflspec_hierarchy", "tflspec_listing",
-                      "tflspec_shift", "tflspec_summary")
+series_templates <- c("f_forest_hr", "f_km_fn", "t_hierarchy", "l_records",
+                      "t_shift", "t_summary")
 
 # tflspec with the series templates (not on its `next` before tflspec#824)
 series_skip <- function() {
@@ -31,7 +31,7 @@ series_skip <- function() {
   have <- need %in% getNamespaceExports("tflspec")
   skip_if_not(all(have), paste0("this tflspec has no ", paste(need[!have], collapse = ", "),
                                 " (tflspec#824)"))
-  ok <- tryCatch(is.data.frame(tflspec::tfl_arg_defs(template = "tflspec_v1/tflspec_summary")),
+  ok <- tryCatch(is.data.frame(tflspec::tfl_arg_defs(template = "tflspec_v1/t_summary")),
                  error = function(e) FALSE)
   skip_if_not(ok, "this tflspec has no basic series templates (tflspec#824)")
 }
@@ -65,7 +65,7 @@ series_card_type <- function(name, input, type, choices = NULL) {
   # (a sequence of plain values, typed: a value a line)
   if (grepl("^list<(string|number|integer)>$", type) && !identical(input, "pick")) return("lines")
   if (identical(type, "list<string>")) return("list")
-  switch(type, logical = "flag", number = "number", `list<column>` = "vars",
+  switch(type, logical = "flag", number = "number", integer = "number", `list<column>` = "vars",
          column = "var", level = "levels", `list<level>` = "levels",
          if (startsWith(type, "list<")) "list" else "text")
 }
@@ -97,7 +97,11 @@ series_e2e <- function(t, kind, args, ids, in_code = character(), home, gap = NU
   tw <- .tpl_write_args(list(name = name), args)
   expect_identical(names(tw), c("name", names(args)))
   o <- tflspec::tfl_output(id, kind, template = tw)
-  expect_identical(names(o$template$args), names(args))
+  # (the source datasets are always written, first or beside the `from` given,
+  # tflspec SR1286)
+  src <- setdiff(intersect(c("from", "subject_from"), names(.tpl_params(name))), names(args))
+  written <- append(names(args), src, after = match("from", names(args), nomatch = 0L))
+  expect_identical(names(o$template$args), written)
   p <- withCallingHandlers(.spec_add_output(p, o), warning = function(w) {
     later <<- c(later, paste0("adding the report: ", conditionMessage(w)))
     invokeRestart("muffleWarning")
@@ -109,7 +113,7 @@ series_e2e <- function(t, kind, args, ids, in_code = character(), home, gap = NU
   # (directly under `template:`, beside `name:`: no `args:` of the old form)
   expect_false(grepl("\n +args:", txt))
   expect_identical(.tpl_of(p, id)$name, name)
-  expect_identical(names(.tpl_of(p, id)$args), names(args))
+  expect_identical(names(.tpl_of(p, id)$args), written)
 
   # 3. the cards: every param shown, each with its input
   defs <- tflspec::tfl_arg_defs(template = name)
@@ -219,60 +223,160 @@ test_that("the series templates are all there, each with its definitions", {
   }
 })
 
-test_that("tflspec_hierarchy: a template report to its ARD (BIGN, ANY, L1, L2)", {
+test_that("t_hierarchy: a template report to its ARD (BIGN, ANY, L1, L2)", {
   series_skip()
   home <- local_home()
-  series_e2e("tflspec_hierarchy", "table",
+  series_e2e("t_hierarchy", "table",
              list(from = "ADAE", by = "TRT01A", hierarchy = c("AEBODSYS", "AEDECOD"), min_pct = 5),
              ids = c("BIGN", "ANY", "L1", "L2"), in_code = "keep_min_pct(5", home = home)
 })
 
-test_that("tflspec_summary: a template report to its ARD (BIGN and a variable each)", {
+test_that("t_summary: a template report to its ARD (BIGN and a variable each)", {
   series_skip()
   home <- local_home()
-  series_e2e("tflspec_summary", "table",
-             list(by = "TRT01A", continuous = "AGE", categorical = c("SEX", "RACE"),
+  series_e2e("t_summary", "table",
+             list(population = "SAF", by = "TRT01A", continuous = "AGE", categorical = c("SEX", "RACE"),
                   analysis_ids = list(AGE = "AGE_STATS")),
              ids = c("BIGN", "AGE_STATS", "SEX", "RACE"), in_code = "AGE_STATS", home = home)
 })
 
-test_that("forest_hr: a template report to its ARD (BIGN, HR), a subgroup row", {
+test_that("f_forest_hr: a template report to its ARD (BIGN, HR), a subgroup row", {
   series_skip()
   skip_if_not_installed("survival")
   skip_if_not_installed("ggsurvfit")
   skip_if_not_installed("cardx")
   home <- local_home()
-  series_e2e("forest_hr", "figure",
-             list(by = "TRT01A", ref = "Control", comparison = "Drug X", subgroup_vars = "SEX",
+  series_e2e("f_forest_hr", "figure",
+             list(param = "OS", by = "TRT01A", ref = "Control", comparison = "Drug X", subgroup_vars = "SEX",
                   conditions = list(list(subgroup = "SEX", subgroup_lvl = "F",
                                          where = tflspec::tfl_r("SEX == \"F\"")))),
              ids = c("BIGN", "HR"), in_code = "ref = \"Control\"", home = home,
              gap = series_gap)
 })
 
-test_that("km_simple: a template report to its ARD (BIGN), the unit days", {
+test_that("f_km: with its required arguments only, its programs are written and its package attached", {
+  series_skip()
+  skip_if_not_installed("survival")
+  skip_if_not_installed("ggsurvfit")
+  p <- series_study(local_home(), "SER-KM", "f_km")$planner
+  tpl <- .tpl_write_args(list(name = "tflspec_v1/f_km"), list(population = "ITT", param = "OS", by = "TRT01A"))
+  p <- .spec_add_output(p, tflspec::tfl_output("F-KM", "figure", template = tpl))
+  # (its items are values and models only: no ARD program to write)
+  expect_identical(nrow(.check_programs(p, "F-KM")), 0L)
+  expect_true("ggsurvfit" %in% .fig_setup_libs(p))
+  expect_true("ggsurvfit" %in% .report_needs(p, "F-KM"))
+  # drawn by its cards: the review does not say its design is empty
+  expect_false("F02" %in% .review_planner(p)$rule)
+})
+
+# The least a report of each bundled template says, by the argument's name.
+# (A template with a required argument of another name fails the test below
+# until it is given one here.)
+series_least <- list(
+  population = "SAF", from = "ADLB", param = "ALT", by = "TRT01A", value = "AVAL", across = "AVISIT",
+  columns = list(list(vars = "USUBJID", label = "Subject", width = 1)),
+  events = list(list(id = "SAE", label = "Serious", where = tflspec::tfl_r('AESER == "Y"'))))
+series_more <- list(
+  t_event = list(from = "ADAE", population = "SAF"),
+  t_dm_baseline = list(continuous = "AGE"),
+  t_summary = list(continuous = "AGE"),
+  f_km = list(param = "OS"), f_km_fn = list(param = "OS"),
+  # (its defaults, ADPC and the set PK: this study has neither)
+  t_pk_conc = list(population = "SAF", from = "ADLB", across = "AVISIT"),
+  # (a subgroup of its own: a row of the sheet conditions)
+  f_forest_hr = list(param = "OS", ref = "Control", comparison = "Drug X", subgroup_vars = "SEX",
+                     conditions = list(list(subgroup = "SEX", subgroup_lvl = "F", where = tflspec::tfl_r('SEX == "F"')))))
+
+test_that("a study opened again and saved with nothing changed keeps every bundled template's report and ARD", {
+  series_skip()
+  tpl <- sub("[.]yml$", "", list.files(system.file("series/tflspec_v1/templates", package = "tflspec"),
+                                       "^[flt]_.*[.]yml$"))
+  expect_gt(length(tpl), 10)
+  s <- series_study(home <- local_home(), "SER-AGAIN", tpl)
+  p <- s$planner
+  kind <- c(f = "figure", l = "listing", t = "table")
+  for (t in tpl) {
+    d <- tflspec::tfl_arg_defs(template = paste0("tflspec_v1/", t))
+    need <- d$name[d$required %in% TRUE]
+    expect_identical(setdiff(need, names(series_least)), character(), info = t)
+    p <- .spec_add_output(p, tflspec::tfl_output(toupper(gsub("_", "-", t)), kind[[substr(t, 1, 1)]], template =
+      .tpl_write_args(list(name = paste0("tflspec_v1/", t)), utils::modifyList(series_least[need], series_more[[t]] %||% list()))))
+  }
+  # (a report of its own, one condition: lost, its numbers were everybody's)
+  f <- file.path(home, "T-WOMEN.yml")
+  writeLines(c("spec_version: 3", "id: T-WOMEN", "kind: table", "label: Women",
+               "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}",
+               "data:", "  - {id: adsl_sub, from: ADSL, population: SAF}",
+               "analysis:", "  - id: WOMEN", "    label: Women", "    method: cards::ard_tabulate", "    data: adsl_sub",
+               "    variables: [TRT01A]", "    params: [where]", "    conditions:", "      - {where: !r 'SEX == \"F\"'}"), f)
+  s$planner <- .spec_add_output(p, tflspec::tfl_read_output(f))
+  s <- suppressMessages(save_study(s, home = home))
+  # the reports and their ARD programs (a program's checksum line aside)
+  files <- function() {
+    x <- list.files(file.path(s$path, c("spec/outputs", "programs/ard")), full.names = TRUE)
+    lapply(stats::setNames(x, basename(x)), function(f)
+      grep("Checksum", readLines(f, encoding = "UTF-8", warn = FALSE), value = TRUE, invert = TRUE))
+  }
+  again <- function() {
+    s <- suppressMessages(open_study("SER-AGAIN", home = home))
+    expect_identical(s$spec$status, "same")
+    suppressMessages(save_study(s, home = home, base = s))
+  }
+  women <- function(s) {
+    r <- run_ard(s, "T-WOMEN")
+    expect_null(r$error)
+    as.integer(unlist(r$ard$stat[r$ard$stat_name == "n"]))
+  }
+  was <- files()
+  ard <- s$planner$ard
+  sl <- tflspec::adsl[tflspec::adsl$SAFFL == "Y" & tflspec::adsl$SEX == "F", ]
+  want <- as.integer(table(sl$TRT01A))
+  expect_setequal(women(s), want)
+  # (a new session has no record of the state: .state_seen)
+  f <- .state_file("SER-AGAIN", home)
+  rm(list = f, envir = .state_seen)
+  s <- again()
+  expect_identical(files(), was)
+  expect_identical(s$planner$ard$conditions, ard$conditions)
+  expect_identical(s$planner$ard$ards, ard$ards)
+  # a study an earlier version saved without them (a state of form 2, its
+  # program with no condition): put right when it is opened, the program by
+  # the next save
+  st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  st$format <- 2L
+  for (k in .ard_open_sheets) st$planner$ard[[k]] <- st$planner$ard[[k]][c("output_id", "analysis_id", "row")]
+  writeLines(enc2utf8(.json(st)), f, useBytes = TRUE)
+  g <- file.path(s$path, "programs/ard/T-WOMEN.R")
+  writeLines(gsub('quote(SEX == "F")', "quote(TRUE)", readLines(g), fixed = TRUE), g)
+  rm(list = f, envir = .state_seen)
+  s <- again()
+  expect_identical(files(), was)
+  expect_setequal(women(s), want)
+})
+
+test_that("f_km_fn: a template report to its ARD (BIGN), the unit days", {
   series_skip()
   skip_if_not_installed("survival")
   skip_if_not_installed("ggsurvfit")
   home <- local_home()
-  series_e2e("km_simple", "figure", list(by = "TRT01A", time_unit = "days"),
+  series_e2e("f_km_fn", "figure", list(population = "FAS", param = "OS", by = "TRT01A", time_unit = "days"),
              ids = "BIGN", in_code = "[[\"days\"]]", home = home,
              gap = series_gap)
 })
 
-test_that("tflspec_shift: a template report to its ARD (BIGN, an id a parameter)", {
+test_that("t_shift: a template report to its ARD (BIGN, an id a parameter)", {
   series_skip()
   home <- local_home()
-  series_e2e("tflspec_shift", "table",
+  series_e2e("t_shift", "table",
              list(by = "TRT01A", formats = list(n = 0, p = "xx.xx%"),
                   analysis_ids = list(ALT = "ALT_SHIFT")),
              ids = c("BIGN", "ALT_SHIFT", "HGB"), in_code = "ALT_SHIFT", home = home)
 })
 
-test_that("tflspec_listing: a template report and its cards (a listing has no ARD)", {
+test_that("l_records: a template report and its cards (a listing has no ARD)", {
   series_skip()
   home <- local_home()
-  series_e2e("tflspec_listing", "listing",
+  series_e2e("l_records", "listing",
              list(from = "ADAE", columns = list(list(vars = "USUBJID", label = "Subject"),
                                                 list(vars = "AEDECOD"))),
              ids = character(), home = home, ard = FALSE)

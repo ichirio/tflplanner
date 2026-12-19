@@ -89,6 +89,7 @@ reference:
       - copy_analysis
       - set_analysis_data
       - import_analysis_data
+      - set_report_params
       - set_report_population
       - ard_program_code
       - study_helpers_code
@@ -183,6 +184,7 @@ reference:
       - tfl_ai_api_questions
       - tfl_ai_api_resend_answered
       - tfl_ai_api_run
+      - tfl_ai_api_start
       - tfl_ai_api_study_connection
       - tfl_ai_api_study_connection_set
       - tfl_ai_assumptions

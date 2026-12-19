@@ -7,6 +7,7 @@
                                paste0(current(), "_2"))
   })
   shiny::observeEvent(input$copy_ok, {
+    if (!dlg_require(c(modal_id = t("Report ID (output_id)")))) return()
     id <- trimws(input$modal_id)
     after_id_change(guarded(copy_output(rv$p, current(), id)), id)
   })
@@ -15,6 +16,7 @@
                                "rename_ok", current())
   })
   shiny::observeEvent(input$rename_ok, {
+    if (!dlg_require(c(modal_id = t("Report ID (output_id)")))) return()
     id <- trimws(input$modal_id)
     after_id_change(guarded(rename_output(rv$p, current(), id)), id)
   })
@@ -82,13 +84,22 @@
   })
   # the folder open (the pill): where Add files puts them
   data_pill <- shiny::reactive(input$data_pill %||% "adam")
-  # the catalog's rows of the folder open: by their file's folder, a row
-  # with no file by its level
+  # the catalog's rows of the folder open whose file is there (1-10-1-2;
+  # the file in another form counts, 1-10-4): by their file's folder.  The
+  # rows with no file are not shown, and stay in the catalog as they are.
   ds_sub <- shiny::reactive({
     shiny::req(has_study())
+    data_files()
     d <- ard_rows(rv$p, "datasets", "")
-    d[.dataset_pill(d$path, d$level) == data_pill(), , drop = FALSE]
+    d[.dataset_pill(d$path, d$level) == data_pill() &
+        .dataset_file_there(rv$study$path, d$path), , drop = FALSE]
   })
+  # the rows the grid shows, by dataset and path: an edit goes back to them
+  # (.datasets_put_back()), never to a row not shown
+  ds_shown <- new.env()
+  ds_shown$keys <- character()
+  ds_shown$told <- character()
+  ds_keys <- function(d) paste(d$dataset, d$path, sep = "\r")
   # the grid is the catalog's rows of the folder, with the file's size beside
   # (display only: it is not written back)
   ds_key <- shiny::reactive(paste("datasets", data_pill(), rv$ver, data_ver(), sep = "|"))
@@ -100,10 +111,12 @@
     lay <- study_layout()
     f <- shiny::isolate(data_files())
     mine <- f[f$folder == lay[[data_pill()]], , drop = FALSE]
-    p <- .data_file(rv$study$path, d$path)
-    d$size_kb <- ifelse(is.na(d$path), NA_character_,
-                        ifelse(file.exists(p), sprintf("%.1f", file.size(p) / 1024),
-                               t("no file")))
+    ds_shown$keys <- ds_keys(d)
+    # no dataset with a file in the folder: the request to add files instead
+    shiny::req(nrow(d) > 0L)
+    p <- .data_file(rv$study$path,
+                    vapply(d$path, function(x) .dataset_delivered(rv$study$path, x), ""))
+    d$size_kb <- sprintf("%.1f", file.size(p) / 1024)
     # a file outside the study folder (ADaM kept elsewhere), said (its
     # folder under the grid)
     out <- .data_outside(rv$study$path, d$path)
@@ -123,6 +136,7 @@
     d <- read_grid(h)
     if (is.null(d)) return()
     d$size_kb <- d$where <- NULL
+    d <- .drop_blank_rows(d)
     # a new row of ADaM / SDTM is of that level (it stays under its pill)
     lv <- c(adam = "ADaM", sdtm = "SDTM")[data_pill()]
     if (!is.na(lv)) {
@@ -130,8 +144,30 @@
       d$level[blank] <- lv
     }
     full <- ard_rows(rv$p, "datasets", "")
+    shown <- ds_keys(full) %in% ds_shown$keys
     guarded(rv$p <- set_ard_rows(rv$p, "datasets", "",
-                                 .datasets_put_back(full, d, data_pill())))
+                                 .datasets_put_back(full, d, data_pill(), shown)))
+    ds_shown$keys <- ds_keys(d)
+    # a row typed whose file is not there: it leaves the list when the list
+    # is drawn again (said once a row)
+    nm <- ifelse(is.na(d$dataset) | !nzchar(d$dataset), d$path, d$dataset)
+    gone <- setdiff(nm[!.dataset_file_there(rv$study$path, d$path)], ds_shown$told)
+    if (length(gone)) {
+      ds_shown$told <- c(ds_shown$told, gone)
+      notify(sprintf(t("%s: kept in the data catalog, and listed here once its file is there."),
+                     paste(gone, collapse = ", ")))
+    }
+  })
+  # no dataset of the folder has a file (1-10-1-3): say to add files
+  output$data_empty <- shiny::renderUI({
+    shiny::req(has_study())
+    if (nrow(ds_sub())) return(NULL)
+    shiny::tagList(
+      # (the grid's place, which fills the card, given up while it is empty)
+      shiny::tags$style("#hot_ard_datasets { display: none; }"),
+      shiny::div(class = "alert alert-info py-2 small mb-2",
+                 sprintf(t("No dataset with a file in %s yet. Add the files below (Add files), or put them in the folder and press Refresh."),
+                         paste0(study_layout()[[data_pill()]], "/"))))
   })
   # the files of the folder that have no row, and the names that have
   # several files (the row uses one)

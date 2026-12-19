@@ -225,7 +225,7 @@
 
 # ---- the checks --------------------------------------------------------------------
 
-.ai_review_book <- function(path, toc, adam, others, cat, metadata = NULL) {
+.ai_review_book <- function(path, toc, adam, others, cat, metadata = NULL, printed = list()) {
   sheets <- .ai_read_sheets(path)
   known <- .ai_sheet_columns()
   rows <- list()
@@ -305,7 +305,11 @@
       for (part in c("titles", "footnotes")) {
         for (id in intersect(ids, got$report$report$output_id)) {
           want <- .ai_lines(tc[[part]], id)
-          have <- .ai_lines(got$report[[part]], id)
+          # (K05 is about the titles printed: where the header prints them,
+          # its tokens' values and the page's own -- tflspec's rule, as the
+          # combined RTF's TOC has them: .ai_printed_titles())
+          have <- if (identical(part, "titles") && !is.null(printed[[id]])) printed[[id]] else
+            .ai_lines(got$report[[part]], id)
           n <- max(length(want), length(have))
           for (i in seq_len(n)) {
             w <- if (i <= length(want)) want[i] else ""
@@ -445,6 +449,17 @@
   list(rows = rows, kinds = "figure", assumptions = a)
 }
 
+# The code lists of the study a report file is in, two to four folders up:
+# spec/outputs, ai/spec/outputs; NULL for a file in no study
+.ai_review_lists <- function(path) {
+  d <- dirname(normalizePath(path, "/", mustWork = FALSE))
+  for (k in 1:4) {
+    d <- dirname(d)
+    if (file.exists(tflspec::.study_path("study", d))) return(tflspec::.study_spec_or_null(d)$codelists)
+  }
+  NULL
+}
+
 # A report of the YAML spec: each content item against the schema (K16 an
 # error, K17 a warning: an unknown argument, a version), and the R code it
 # holds where the spec has a form of its own for the value (K18: decision 7
@@ -469,9 +484,10 @@
   # a figure's named plots: their items, each
   items <- unlist(lapply(items, function(it) if (inherits(it, "tfl_plot")) it$items else list(it)),
                   recursive = FALSE)
+  checked <- tflspec::.content_to_check(list(content = items), .ai_review_lists(path))
   for (i in seq_along(items)) {
     it <- items[[i]]
-    p <- tflspec::tfl_schema_check(it)
+    p <- tflspec::tfl_schema_check(checked[[i]])
     for (j in seq_len(nrow(p))) {
       rule <- if (identical(p$level[j], "error")) "K16" else "K17"
       add(.ai_rv(rule, output_id = id, sheet = "content", row = as.character(i),
@@ -543,7 +559,8 @@
       FALSE
     })
     if (ok) {
-      br <- .ai_review_book(f, toc, adam, others, cat, metadata = metadata)$rows
+      br <- .ai_review_book(f, toc, adam, others, cat, metadata = metadata,
+                            printed = .ai_printed_titles(dir))$rows
       for (r in br) {
         # the assumptions are the folder's own file
         r <- r[!r$rule %in% c("K01", "K02", "K08", "K09"), , drop = FALSE]
@@ -576,12 +593,32 @@
   list(rows = rows, kinds = kinds, assumptions = a)
 }
 
+# The titles a study folder's reports print where the series' header
+# prints them ({OUTPUT_LABEL}, {OUTPUT_TITLE}, {OUTPUT_POPULATION}), by
+# report id: tflspec's rule (tfl_report_printed_titles(), the bare token
+# values, then the report's own `page: titles`) -- the same as the combined
+# RTF's TOC lines (#1208); none for a header that prints no titles (the
+# page's titles are the printed ones, #1196), or a report that prints none
+.ai_printed_titles <- function(dir) {
+  if (!length(.ai_prompt_titles_in_header(dir))) return(list())
+  st <- tryCatch(suppressMessages(tflspec::tfl_read_study_spec(dir)), error = function(e) NULL)
+  if (is.null(st)) return(list())
+  ids <- sub("[.]ya?ml$", "", list.files(tflspec::.study_path("outputs", dir), pattern = "[.]ya?ml$"))
+  out <- list()
+  for (id in ids) {
+    v <- tryCatch(suppressMessages(suppressWarnings(
+      tflspec::tfl_report_printed_titles(st, id, fill = FALSE))), error = function(e) character())
+    if (length(v)) out[[id]] <- v
+  }
+  out
+}
+
 # The file (and key) of a study folder a sheet's row is in: a report's row
 # is in its own file, the study's in data.yml (the data), defaults.yml (the
 # rest) or study.yml
 .ai_yaml_place <- function(sheet, output_id) {
   key <- c(datasets = "datasets", populations = "populations",
-           analysis_data = "analysis.analysis_data", analyses = "analysis",
+           analysis_data = "data", analyses = "analysis",
            tables = "content", variables = "content", codelists = "codelists",
            cells = "content: plan_cells", digits = "content: plan_digits",
            layout = "content", columns = "content: plan_columns", style = "content: plan_style",

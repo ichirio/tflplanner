@@ -331,7 +331,7 @@ set_report_population <- function(x, output_id, population) {
 #   view reaches the spec by the save, from the column and rows set here.
 #   (A report that shares its file with others: the save's, as before.)
 # - a template report whose template takes the set as an argument of its
-#   own (.tpl_pop_is_arg(): forest_hr, tflspec_hierarchy ...): that
+#   own (.tpl_pop_is_arg(): forest_hr, t_hierarchy ...): that
 #   argument too, the same value, so the two never disagree (.o_write_set();
 #   review H5).
 # `output`: one report's tfl_output written with its set (a template
@@ -347,6 +347,25 @@ set_report_population <- function(x, output_id, population) {
     pops <- as.character(rep_len(population, n))
     pops[vapply(pops, .is_blank, NA)] <- NA_character_
   }
+  # (a template report's set lives in its file only -- its template's
+  # argument or its subjects rows -- and its view's data and analyses are
+  # its template's, not its own: each one written through its file, as the
+  # template card writes it.  Through the view, the template's expanded
+  # data and analyses became the report's own on the save, #1203 G7)
+  if (is.null(output) && !is.null(x$spec) && n) {
+    tpl <- vapply(output_id, function(id) !is.null(.tpl_of(x, id)), NA)
+    if (any(tpl)) {
+      for (k in which(tpl)) {
+        x <- .write_report_population(x, output_id[k], if (!is.null(pops)) pops[k],
+                                      output = x$spec$outputs[[output_id[k]]])
+      }
+      if (all(tpl)) {
+        attr(x, "made") <- attr(x, "left") <- character()
+        return(x)
+      }
+      return(.write_report_population(x, output_id[!tpl], if (!is.null(pops)) pops[!tpl]))
+    }
+  }
   if (is.null(output)) {
     if (is.null(pops)) pops <- rep(NA_character_, n)
     made <- left <- character()
@@ -361,7 +380,8 @@ set_report_population <- function(x, output_id, population) {
     if (is.null(output) && length(ids)) {
       # (the view's edits -- the analyses moved, the data made -- in the
       # spec first: the file is written from it)
-      x <- .spec_sync(x, x$spec$meta)
+      # (those reports' rows only: the TOC's line is written below)
+      x <- .spec_sync(x, x$spec$meta, only = ids)
       attr(x, "changed") <- NULL
     }
     for (id in ids) {

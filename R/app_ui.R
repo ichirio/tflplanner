@@ -36,9 +36,24 @@ html { scroll-padding-top: calc(var(--rp-top, 0px) + .5rem); }
 @media (min-width: 992px) {
 nav.navbar .navbar-collapse, nav.navbar .navbar-nav.nav { min-width: 0; flex-wrap: nowrap; }
 nav.navbar .navbar-nav > li { flex-shrink: 0; white-space: nowrap; }
-nav.navbar .navbar-nav > li:has(> #open_study_bar) { flex-shrink: 1; min-width: 0; }
+nav.navbar .navbar-nav > li:has(> #open_study_bar) { flex-shrink: 1000; min-width: 0; }
 #open_study_bar { min-width: 0; overflow: hidden; }
 #open_study_bar > a { max-width: 100% !important; }
+/* what gives way in a narrow window (1100 px, #1186): the study's title
+   first, then its id (cut with ...), never the buttons */
+nav.navbar .navbar-nav > li:has(> #open_study_id) { flex-shrink: 1; min-width: 0; }
+#open_study_id { min-width: 0; overflow: hidden; }
+#open_study_id > a { display: inline-flex; max-width: 100%; margin-left: .5rem !important; }
+/* (actionLink() puts the label in a span: it, and the badge in it, shrink) */
+#open_study_id > a, #open_study_id .action-label { min-width: 0; overflow: hidden; }
+#open_study_id .action-label { display: inline-flex; max-width: 100%; }
+#open_study_id .badge { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+/* below 1280 px the pages' tabs sit closer, so the study's id is whole at
+   1100 px in either language, unsaved changes said or not (#1203 G6) */
+@media (min-width: 992px) and (max-width: 1279.98px) {
+nav.navbar .navbar-nav .nav-link { --bs-nav-link-padding-x: .4rem; padding-left: .4rem; padding-right: .4rem; }
+nav.navbar .navbar-nav { column-gap: .25rem; }
 }
 /* Japanese breaks at the end of a phrase, not inside one: a label or a
    notice does not end a line with half of (...) (the page's lang says which) */
@@ -59,6 +74,23 @@ body::after { content: ''; position: fixed; inset: 0; z-index: 2000;
 html.shiny-busy.rp-user-busy body::after { visibility: visible;
   background: rgba(255,255,255,.35);
   transition: visibility 0s .4s, background .2s .4s; }
+/* One busy mark for the whole page, in the middle of the window, while the
+   server works (after 0.4 s: a short update shows none); the outputs show
+   no spinner of their own (shiny::useBusyIndicators(spinners = FALSE)).
+   Work done in several turns of the server (a card's change: its value,
+   then the code, then the preview) keeps it: rp-ring (.updating_js) bridges
+   the short idle moments between them (#1203 G1) */
+body::before { content: ''; position: fixed; top: 50%; left: 50%; z-index: 2001;
+  width: 2.5rem; height: 2.5rem; margin: -1.25rem 0 0 -1.25rem;
+  border: .25rem solid var(--bs-primary, #0d6efd); border-right-color: transparent;
+  border-radius: 50%; pointer-events: none; visibility: hidden;
+  animation: rp-spin .75s linear infinite; }
+html.rp-ring body::before { visibility: visible; }
+/* ... and from the page's load till the session's first screen is drawn
+   (rp-starting, .updating_js): nothing to click before what it needs is there */
+html.rp-starting body::after { visibility: visible; background: rgba(255,255,255,.35); }
+html.rp-starting body::before { visibility: visible; }
+@keyframes rp-spin { to { transform: rotate(360deg); } }
 .rp-code textarea, .rp-code pre { font-family: Consolas, 'Courier New',
   monospace; font-size: 12.5px; }
 /* the code: as tall as the window lets it (the sticky column's), its
@@ -97,6 +129,9 @@ details.ard-fn[open] .ard-fn-closed, details.ard-fn:not([open]) .ard-fn-open { d
 .rp-pv-wrap { max-width: 100%; overflow-x: auto; }
 .rp-pv.rp-pv-fixed { table-layout: fixed; }
 .rp-pv.rp-pv-fixed td { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* a value is never broken inside (73 (93.6%) on one line): the table's
+   least width holds them, a narrow card scrolls it (#1186) */
+.rp-pv.rp-pv-fixed td.rp-pv-val { white-space: pre; overflow-wrap: normal; }
 .rp-b-card { border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: .5rem; padding: .6rem .8rem; margin-bottom: .6rem; }
 .rp-b-card h6 { font-weight: 600; margin-bottom: .4rem; }
@@ -782,7 +817,11 @@ app_ui <- function(lang = "en") {
                             shiny::tags$script(shiny::HTML(.result_tabs_js)),
                             shiny::tags$script(shiny::HTML(.unsaved_js)),
                             shiny::tags$script(shiny::HTML(.modal_scroll_js)),
+                            shiny::tags$style(shiny::HTML(.dlg_mark_css)),
+                            shiny::tags$script(shiny::HTML(.dlg_mark_js)),
                             shiny::tags$script(shiny::HTML(.updating_js)),
+                            # (one busy mark, the page's: none per output)
+                            shiny::useBusyIndicators(spinners = FALSE, pulse = FALSE),
                             shiny::tags$script(shiny::HTML(.report_pick_js)),
                             shiny::tags$script(shiny::HTML(.dt_adjust_js)),
                             shiny::tags$script(shiny::HTML(.sticky_top_js)),
@@ -870,7 +909,7 @@ app_ui <- function(lang = "en") {
             bslib::card(
               bslib::card_header(with_tip(
                 paste0(t("Datasets"), " (datasets)"),
-                paste(t("The data files of the folder (data/) and what the study's programs read of them (the data catalog): a name, its level, its file, columns derived. A file put in the folder gets a row; a row with no file is a dataset made on the way. Defined once for the study, used by every report."),
+                paste(t("The data files of the folder (data/) and what the study's programs read of them (the data catalog): a name, its level, its file, columns derived. A file put in the folder gets a row; the list shows the datasets whose file is there. Defined once for the study, used by every report."),
                       t("A row's file may also be outside the study folder, by its full path (C:/adam/adsl.rds)."),
                       edit_note))),
               # the folder you are in: where Add files puts them
@@ -879,7 +918,7 @@ app_ui <- function(lang = "en") {
                 bslib::nav_panel("ADaM", value = "adam"),
                 bslib::nav_panel("SDTM", value = "sdtm"),
                 bslib::nav_panel(t("Other"), value = "other")),
-              shiny::uiOutput("catalog_missing"),
+              shiny::uiOutput("data_empty"),
               rhandsontable::rHandsontableOutput("hot_ard_datasets"),
               shiny::uiOutput("catalog_files_note"),
               shiny::div(
@@ -1038,10 +1077,13 @@ app_ui <- function(lang = "en") {
         bslib::card_header(with_tip(t("Official runs (run folders)"), t("An official run makes a run folder runs/<date>_<time>_<what>/ with each program's log (logrx), what the run made (the study ARD, the RTFs), the R and package versions (session_info.txt) and, if kept, the programs and definition workbooks it ran and the data they read. Every run makes a new run folder; the earlier ones are never deleted. The reports are made from the ARD the same run makes. A row's Download (ZIP): Output is output/, logs/, run.csv and batch.txt; All files is the whole run folder, made in the background as runs/<folder>.zip when it is over zip_download_limit_mb (config.yml, 500 MB)."))),
         shiny::div(
           class = "d-flex flex-wrap gap-3 align-items-center",
+          # (the reports by default, as run_batch()'s own: a first click
+          # makes the RTFs -- #1186)
           shiny::radioButtons(
             "batch_parts", NULL, inline = TRUE,
             stats::setNames(c("ard", "all"),
-                            t(c("ARD", "ARD, then reports")))),
+                            t(c("ARD", "ARD, then reports"))),
+            selected = "all"),
           shiny::checkboxInput("batch_code",
                                t("keep the code in the run folder"),
                                value = TRUE),
@@ -1072,6 +1114,7 @@ app_ui <- function(lang = "en") {
         bslib::card_header(t("Log")),
         shiny::div(class = "rp-code", shiny::verbatimTextOutput("log")))),
 
+    bslib::nav_item(shiny::uiOutput("open_study_id")),
     bslib::nav_item(shiny::uiOutput("open_study_bar")),
     bslib::nav_spacer(),
     bslib::nav_item(shiny::uiOutput("save_state")),

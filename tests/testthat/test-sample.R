@@ -18,8 +18,8 @@ test_that("the sample study is copied, registered and written", {
   expect_true(nrow(s$planner$ard$analyses) > 0)
   # the figure made with the designer: the KM template's layers, one added;
   # its design read back from its report's file (and kept by the save).
-  # (Its report names its kind's styles, [tflspec_v1/standard_letter,
-  # tflspec_v1/standard_figure_style], until #1074 moves it to km_simple: the
+  # (Its report names its kind's styles, [tflspec_v1/page_standard,
+  # tflspec_v1/style_figure], until #1074 moves it to km_simple: the
   # design is its own, no template)
   expect_identical(report_info(s$planner, "F-14-2-3")$type, "figure")
   d <- fig_design(s$planner, "F-14-2-3")
@@ -171,7 +171,12 @@ test_that("the sample's SPEC fixes of the 2026-11-25 reviews reach its programs"
                                      warn = FALSE)
   # L-16-2-7: the records of the safety set's subjects (its title says so),
   # joined to them as the tables' records are; AESEV is upper case in the data
-  expect_identical(p$spec$outputs[["L-16-2-7"]]$data$population, "SAF")
+  # (on the data row it prints, spec 9-3)
+  lo <- p$spec$outputs[["L-16-2-7"]]
+  expect_identical(lo$data$data, "adae_sub")
+  lrow <- Filter(function(a) identical(a$id, "adae_sub"), lo$ard$analysis_data)
+  expect_length(lrow, 1L)
+  expect_identical(lrow[[1L]]$population, "SAF")
   l <- program_code(p, "L-16-2-7")
   expect_true(has(l, "inner_join("))
   expect_true(has(l, "SAFFL == \"Y\""))
@@ -242,4 +247,17 @@ test_that("the sample's files take only the keys tflspec's list has, its reports
     expect_true(all(k %in% order_of), info = basename(f))
     expect_false(is.unsorted(match(k, order_of)), info = basename(f))
   }
+})
+
+test_that("the sample study's SPEC gives no error or warning row from tfl_check_spec()", {
+  skip_on_cran()
+  home <- withr_tempdir()
+  old <- options(tflplanner.home = home)
+  on.exit(options(old), add = TRUE)
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
+  s <- suppressMessages(create_sample_study(run = FALSE))
+  p <- suppressMessages(tflspec::tfl_check_spec(s$path))
+  err <- p[p$level %in% c("error", "warning"), , drop = FALSE]
+  expect_identical(nrow(err), 0L,
+                   info = paste0("[", err$output_id, " | ", err$item, "] ", err$message, collapse = "\n"))
 })

@@ -250,9 +250,18 @@ test_that("steps 2 to 4: the list and its drafts, Check, the levels and what is 
   path <- ai_study()
   old <- options(tflplanner.ai_drafts = TRUE)
   on.exit(options(old), add = TRUE)
+  # (step 4's list read only once its tab is opened, not at the start)
+  n_list <- 0L
+  real_list <- .ai_list
+  local_mocked_bindings(.ai_list = function(dir) {
+    n_list <<- n_list + 1L
+    real_list(dir)
+  })
   shiny::testServer(server_for("XYZ-1"), {
     rv <- session$userData$rv
     ai <- session$userData$ai
+    session$flushReact()
+    expect_identical(n_list, 0L)
     expect_identical(ai$requests()$request,
                      c("demographics-1", "efficacy-1", "ae-1", "figure-1"))
     expect_match(output$`ai-status_line`$html, "5 reports, 4 requests", fixed = TRUE)
@@ -299,6 +308,9 @@ test_that("steps 2 to 4: the list and its drafts, Check, the levels and what is 
     # (no ERROR or WARNING: no fix text)
     expect_false(grepl("Copy the fix text", html, fixed = TRUE))
     # step 4: the drafts not adopted yet are ticked at first, copied into the study
+    expect_identical(n_list, 0L)
+    session$setInputs(`ai-step` = "list")
+    expect_gt(n_list, 0L)
     expect_false("T-14-3-1" %in% output_ids(rv$p))
     expect_match(output$`ai-taken_note`$html, "step 4", fixed = TRUE)
     # (not while the study has unsaved changes: nothing written)
@@ -344,6 +356,7 @@ test_that("steps 3 and 4 in Japanese: the columns in Japanese, the levels kept a
     expect_match(output$`ai-status_line`$html,
                  "OK 2, WARNING 0, 下書きなし 3, ERROR 0", fixed = TRUE)
     # step 4: the report ID's column as step 3's
+    session$setInputs(`ai-step` = "list")
     tab <- output$`ai-list_table`
     expect_match(tab, "帳票 ID (output_id)", fixed = TRUE)
     expect_match(tab, "最初の問題", fixed = TRUE)
@@ -386,7 +399,13 @@ test_that("step 3: the table, the status line and step 4 show the same level for
   # options.yml: a study made empty has neither)
   opts <- list.files(file.path(path, "spec"), "^options[.]yml$", recursive = TRUE, full.names = TRUE)
   with_status <- stats::setNames(lapply(opts, readLines), opts)
-  for (opt in opts) writeLines(grep("STATUS", with_status[[opt]], invert = TRUE, value = TRUE), opt)
+  # (STATUS only: a line of its own, or an entry of a flow map -- the copy's
+  # `tokens: {COMPANY: ..., STATUS: ...}` keeps its COMPANY, the study's
+  # options.yml has no tokens of its own before the copy)
+  for (opt in opts) {
+    x <- grep("^\\s*STATUS:", with_status[[opt]], invert = TRUE, value = TRUE)
+    writeLines(gsub(",?\\s*\\bSTATUS:\\s*[^,}]*", "", x, perl = TRUE), opt)
+  }
   old <- options(tflplanner.ai_drafts = TRUE)
   on.exit(options(old), add = TRUE)
   shiny::testServer(server_for("XYZ-1"), {
@@ -421,7 +440,7 @@ test_that("step 3: the table, the status line and step 4 show the same level for
       expect_match(output$`ai-list_ticked`$html, sprintf("%d ticked", length(ok)), fixed = TRUE)
       lv
     }
-    session$setInputs(`ai-status_reread` = 1)
+    session$setInputs(`ai-step` = "list", `ai-status_reread` = 1)
     lv <- agree()
     # the check's ERROR is the report's level, not only the table's
     expect_identical(lv[["T-14-1-1"]], "ERROR")
@@ -518,7 +537,7 @@ test_that("a new study's requests describe the series chosen, copied before they
   expect_false(dir.exists(file.path(d, "spec", "series", "tflspec_v1")))
   ai <- unlist(lapply(list.files(file.path(d, "ai"), "[.]md$", full.names = TRUE, recursive = TRUE),
                       readLines, encoding = "UTF-8", warn = FALSE))
-  expect_true(any(grepl("acme_v1/standard_table_style", ai, fixed = TRUE)))
+  expect_true(any(grepl("acme_v1/style_table", ai, fixed = TRUE)))
 })
 
 test_that("the requests written into a study open: its study.yml and spec kept", {
@@ -880,6 +899,9 @@ test_that("step 1's labels: the language of the AI's questions and notes; no cha
   expect_match(ui, "2 The agent writes the SPEC", fixed = TRUE)
   expect_match(ui, "3 Check the SPEC", fixed = TRUE)
   expect_match(ui, "4 Copy into the study", fixed = TRUE)
+  # (the step bar on one line at 1100 px: each step's function is its tooltip)
+  expect_match(ui, "<span title=\"tfl_ai_prepare\">1 Write the prompt</span>", fixed = TRUE)
+  expect_match(ui, "<span title=\"tfl_ai_adopt\">4 Copy into the study</span>", fixed = TRUE)
   # (one way: no mode to choose, no chat's size, instructions or limits)
   for (id in c("ai-mode", "ai-size", "ai-instructions_each", "ai-workbook", "ai-max_chars",
                "ai-answer_text", "ai-questions", "ai-expected_outputs", "ai-run_all")) {
@@ -1332,8 +1354,8 @@ test_that("the drafts' check: a level and what is to confirm a report, the fix t
   invisible(tfl_copy_templates(path, series = test_series))
   file.copy(sample_tokens_file(), file.path(path, "spec", "options.yml"))
   # (T-1 counts no BIGN: its own header, of the style's card id `header`, has
-  # no N -- standard_table_style's "(N={n})" would be a WARNING, N=NA)
-  writeLines(c("id: T-1", "kind: table", "label: One", "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}",
+  # no N -- style_table's "(N={n})" would be a WARNING, N=NA)
+  writeLines(c("id: T-1", "kind: table", "label: One", "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}",
                "content:", "  - table_plan: {cols: TRT01A}", "  - id: header",
                "    plan_col_header: {header: [{line: '1', cols: .values, span: each, text: '{col}'}]}",
                "ai:", "  confirm:", "    - {where: content, item: plan_cells, why: the decimals}"),
@@ -1619,5 +1641,56 @@ test_that("step 1: after a study change the datasets to send come from the new s
     session$setInputs(`ai-read` = 2)
     expect_setequal(sent_ds$datasets$values, c("ADSL", "ADAE", "ADRS"))
     expect_setequal(sent_ds$datasets$selected, c("ADSL", "ADAE", "ADRS"))
+  })
+})
+
+test_that("6-2-7-3: instruction files of another version: a strip with Update, until they are made again", {
+  local_home()
+  path <- ai_study()
+  old <- options(tflplanner.ai_drafts = TRUE)
+  on.exit(options(old), add = TRUE)
+  shiny::testServer(server_for("XYZ-1"), {
+    ai <- session$userData$ai
+    # prepared by the installed version: no strip
+    expect_false(ai$kit()$differ)
+    expect_null(output$`ai-kit_notice`$html)
+    # an older version's files
+    f <- file.path(path, "ai", "agent_inputs.yml")
+    y <- yaml::read_yaml(f)
+    y$tflplanner <- "0.0.1"
+    yaml::write_yaml(y, f)
+    session$setInputs(`ai-reread` = 1)
+    expect_match(output$`ai-kit_notice`$html, "(made by: tflplanner 0.0.1, tflspec ", fixed = TRUE)
+    expect_match(output$`ai-kit_notice`$html, "\"Update\" makes them again.", fixed = TRUE)
+    expect_match(output$`ai-kit_notice`$html, "Update (tfl_ai_refresh_agents)", fixed = TRUE)
+    # Update: made again, the strip gone
+    session$setInputs(`ai-kit_update` = 1)
+    expect_false(ai$kit()$differ)
+    expect_null(output$`ai-kit_notice`$html)
+  })
+})
+
+test_that("6-2-7-3 (2): the AI tab opened makes them again in the background; the check waits for it", {
+  local_home()
+  path <- ai_study()
+  old <- options(tflplanner.ai_drafts = TRUE)
+  on.exit(options(old), add = TRUE)
+  shiny::testServer(server_for("XYZ-1"), {
+    ai <- session$userData$ai
+    f <- file.path(path, "ai", "agent_inputs.yml")
+    y <- yaml::read_yaml(f)
+    y$tflplanner <- "0.0.1"
+    yaml::write_yaml(y, f)
+    writeLines("edited by hand", file.path(path, "ai", "AGENTS.md"))
+    # started in the background (it may have ended by the time the tab is
+    # drawn); the check waits for one still running, then goes on
+    session$setInputs(nav = "ai")
+    session$setInputs(`ai-status_reread` = 1)
+    expect_null(.ai_kit_bg_state(path))
+    expect_false(ai$kit()$differ)
+    bk <- list.dirs(file.path(path, "ai", ".backup"), recursive = FALSE)
+    expect_length(bk, 1L)
+    expect_identical(readLines(file.path(bk[1L], "ai", "AGENTS.md")), "edited by hand")
+    expect_null(output$`ai-kit_notice`$html)
   })
 })

@@ -385,8 +385,8 @@ print.tfl_ai_adam <- function(x, ...) {
 #' (`template: {name: <series>/<name>}`).  Copy the series as the next
 #' step, with `tflplanner::tfl_copy_templates()`; this function makes no
 #' copy.  A study made in tflplanner already has its copy.  Edit the
-#' copy if the study needs it (the page in `standard_letter.yml` `page:`,
-#' the cards every table starts from in `standard_table_style.yml`
+#' copy if the study needs it (the page in `page_standard.yml` `page:`,
+#' the cards every table starts from in `style_table.yml`
 #' `content:`), and
 #' then let the AI make the reports.
 #'
@@ -398,8 +398,9 @@ print.tfl_ai_adam <- function(x, ...) {
 #' @param overwrite Write over files already there?
 #' @return The paths written, invisibly.
 #' @details The study's `spec/options.yml` holds the rounding and the company's
-#'   `tokens:` (`COMPANY`, `STATUS`), copied from the package's sample standard;
-#'   #1051 T1 moves it into the standard catalog.
+#'   `tokens:` (`COMPANY`, `STATUS`) of the study's series: those of its copy's
+#'   `options.yml` when the study already has its copy, else none -- the copy
+#'   made after ([tfl_copy_templates()]) gives them.
 #' @examples
 #' d <- file.path(tempdir(), "study-init")
 #' dir.create(file.path(d, "adam"), recursive = TRUE, showWarnings = FALSE)
@@ -452,7 +453,7 @@ tfl_ai_study_init <- function(dir, adam = "adam", study_id = "STUDY-01", title =
   tflspec::.ai_write_text(.ai_yaml_text(study), paths[1L])
   tflspec::.ai_write_text(.ai_yaml_text(data), paths[2L])
   tflspec::.ai_write_text(.ai_defaults_yml(), paths[3L])
-  tflspec::.ai_write_text(c(tflspec::.rounding_lines("sas"), .ai_standard_token_lines()), paths[4L])
+  tflspec::.ai_write_text(c(tflspec::.rounding_lines("sas"), .ai_standard_token_lines(dir)), paths[4L])
   invisible(normalizePath(paths, winslash = "/"))
 }
 
@@ -484,22 +485,42 @@ tfl_ai_study_init <- function(dir, adam = "adam", study_id = "STUDY-01", title =
   data.frame(id = unname(id), flag = fl, label = unname(label), stringsAsFactors = FALSE)
 }
 
-# The tokens of the core series' options.yml (tflspec_v1's, read through the
-# series' folder: canon 12-12, tflspec has no standard of its own), as the
-# new study's options.yml writes them: the values are the file's
-.ai_standard_token_lines <- function() {
-  f <- file.path(tflspec::tfl_series_dir("tflspec_v1"), tflspec::.study_file("options"))
-  tk <- if (file.exists(f)) tflspec::.yaml_read(f)$tokens
+# The company's tokens of the study's series (its copy's options.yml
+# `tokens:`, spec/series/<series>/options.yml), as the new study's
+# options.yml writes them: none when the study has no copy yet, or several
+# -- the copy made after gives them (tflspec reads a copy's tokens under
+# the study's own), never another series'
+.ai_standard_token_lines <- function(dir) {
+  s <- .ai_study_series(dir)
+  if (is.null(s)) return(character())
+  tk <- .series_options_tokens(file.path(tflspec::.study_series_root(dir), s))
   if (!length(tk)) return(character())
-  c("# the company's tokens: the sample standard's (the header says {COMPANY}, {STATUS})",
+  c(sprintf("# the company's tokens: the series %s's (the header says {COMPANY}, {STATUS})", s),
     .ai_yaml_text(list(tokens = tk)))
+}
+
+# The one series a study has a copy of (spec/series/<series>/series.yml);
+# NULL for none, several or no study
+.ai_study_series <- function(dir) {
+  if (is.null(dir)) return(NULL)
+  root <- tflspec::.study_series_root(dir)
+  s <- if (dir.exists(root)) list.dirs(root, full.names = FALSE, recursive = FALSE) else character()
+  s <- s[file.exists(tflspec::.series_spec_file(file.path(root, s)))]
+  if (length(s) == 1L) s
+}
+
+# The `tokens:` of a series folder's options.yml (a named list; none: empty)
+.series_options_tokens <- function(dir) {
+  f <- file.path(dir, tflspec::.study_file("options"))
+  tk <- if (length(dir) == 1L && file.exists(f)) tryCatch(tflspec::.yaml_read(f)$tokens, error = function(e) NULL)
+  if (is.list(tk) && length(tk) && !is.null(names(tk))) tk else list()
 }
 
 .ai_defaults_yml <- function() {
   c("# The whole study's code lists (codelists:), ADaM metadata (adam_meta:),",
     "# figure style (figure_style:) and ARD statistics (ard_statistics:).  The",
     "# page and the cards every report starts from are the study's copy of a",
-    "# series: spec/series/<series>/templates/standard_*.yml.  This study has",
-    "# no copy yet; copy its series as the next step, with",
-    "# tflplanner::tfl_copy_templates().")
+    "# series: spec/series/<series>/templates/page_standard.yml (page:) and",
+    "# style_table.yml (content:).  This study has no copy yet; copy its",
+    "# series as the next step, with tflplanner::tfl_copy_templates().")
 }

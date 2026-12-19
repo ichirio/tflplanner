@@ -96,6 +96,9 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
                                   progress = NULL, unit = c("sheet", "toc"),
                                   outputs = NULL) {
   fn <- "tfl_ai_write_requests()"
+  # (the parts every request's prompt shares: made once for the call)
+  .ai_call_memo_open()
+  on.exit(.ai_call_memo_close(), add = TRUE)
   if (!is.null(progress) && !is.function(progress)) {
     tflspec::.ard_stop(sprintf("%s: `progress` is a function(step, i, n), or NULL.", fn))
   }
@@ -159,6 +162,9 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
                              "pass `types` or `families` that pick them."), fn, nrow(shell$toc),
                       paste(types, collapse = " or ")))
   }
+  # 6-2-7-3 (3): instruction files of another version made again before
+  # the requests are made or added (one line names the backup)
+  .ai_kit_remake(study_dir)
   out_dir <- file.path(study_dir, dir)
   cf <- file.path(out_dir, "_contexts.rds")
   # add = TRUE: the requests there are kept, these added beside them
@@ -281,6 +287,10 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
       placed_sheets(paste(c(.ai_sheet_lines(shell, sheet), .ai_sheet_text(shell, sheet)),
                           collapse = "\n"), sheet)
     if (!is.null(sheet)) ctx$sheets <- sheet
+    # (the study's series, not tflspec's: the likely templates and the
+    # figure's style are its copy's)
+    ctx$study_dir <- study_dir
+    ctx$series <- .ai_study_series(study_dir)
     ctx$ai_templates <- templates
     ctx$ai_files <- TRUE
     p <- tfl_ai_prompt("figure", ctx)
@@ -442,7 +452,8 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
   for (task in unique(vapply(req, `[[`, "", "task"))) {
     sys <- unique(unlist(lapply(Filter(function(r) identical(r$task, task), req), `[[`, "system")))
     stopifnot(length(sys) == 1L)
-    tflspec::.ai_write_text(sys, file.path(study_dir, .ai_instructions_file(task)))
+    # (its example answer's templates the study's series': .ai_series_names())
+    tflspec::.ai_write_text(.ai_series_names(sys, study_dir), file.path(study_dir, .ai_instructions_file(task)))
   }
   if (templates) tflspec::.ai_write_text(.ai_templates_file_text(study_dir), file.path(study_dir, "ai", "templates.md"))
   # each request's workbook: its reports' shells'
@@ -542,10 +553,11 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
 #'   \item{`none_asked`}{the drafts are none of the reports asked for:
 #'     `asked`, `has`.}
 #' }
-#' [tfl_ai_run()] adds three, for a report that passed its checks:
-#' `not_built` (`reports`, not built in this run: `Rscript run.R
-#' <request>`), `no_package` (`report`, `package`: R has no such package),
-#' `build_failed` (`report`, `problem`, `repair`).
+#' [tfl_ai_run()] adds four, for a report that passed its checks:
+#' `check_problems` (`reports`, `repair`: the SPEC checks with the study's
+#' data found errors or warnings), `not_built` (`reports`, not built in
+#' this run: `Rscript run.R <request>`), `no_package` (`report`, `package`:
+#' R has no such package), `build_failed` (`report`, `problem`, `repair`).
 #'
 #'   The manifest is every report the drafts make, for the person to check
 #'   the count against the TOC (one TOC row can be several reports): a
@@ -759,8 +771,11 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
                                     if (length(a$outputs)) paste(names(a$outputs), collapse = ", ")
                                     else "no report")
                else if (!is.null(wrote)) wrote
+               else if (nrow(err) && !any(p$severity == "error")) .ai_other_error_text(parent[[nm]])
                else if (nrow(p)) paste0(p$where[1L], ": ", p$problem[1L]) else NA_character_
-      all <- c(if (missing || !is.null(wrote)) first,
+      # (an error of the request's other drafts: this one is not written either)
+      other <- !missing && is.null(wrote) && nrow(err) && !any(p$severity == "error")
+      all <- c(if (missing || !is.null(wrote) || other) first,
                if (nrow(p)) paste0(p$where, ": ", p$problem))
       row(nm, id, st, nrow(p) + missing, first,
           if (length(all)) paste(all, collapse = "\n") else NA_character_)
@@ -822,6 +837,9 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
   rp <- rel(repairs, paste0(out$request, ".md"))
   out$repair <- ifelse(file.exists(file.path(study_dir, rp)), rp, NA_character_)
   out$request <- unname(parent[out$request])
+  # (a report two requests drafted: the row of the one that wrote its draft
+  # last, one row a report)
+  out <- .ai_one_row_a_report(out, study_dir)
   # each assumption its id and kind (ai/assumption_ids.csv), kept across collections
   asm <- .ai_asm_stamp(study_dir)
   asm <- asm[is.na(asm$output_id) | asm$output_id %in% out$output_id,
@@ -836,6 +854,10 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
   # the manifest: every report the answers say they make, for the person to
   # check the count against the TOC (ai/manifest.csv)
   man <- .ai_manifest(out, listed)
+  man <- man[is.na(match(man$output_id, out$output_id)) |
+               paste(man$request, man$output_id) %in% paste(out$request, out$output_id), , drop = FALSE]
+  man <- man[!duplicated(man$output_id), , drop = FALSE]
+  rownames(man) <- NULL
   mf <- file.path(dirname(file.path(study_dir, requests)), "manifest.csv")
   tflspec::.csv_write(man, mf, na = "")
   req <- unique(out$request)
@@ -927,6 +949,56 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
   cbind(request = request, rl, stringsAsFactors = FALSE)
 }
 
+# A report's reason when another draft of its request has the error (the
+# request's drafts are written together: none is) -- a screen says it in its
+# own words (.ai_reason_words())
+.ai_other_error_text <- function(request) {
+  sprintf("another draft of request %s has an error: fix it, then check again", request)
+}
+# (a warning or an error the check gave no problem for)
+.ai_no_reason_text <- "the check gave no reason: check again"
+
+# One row a report: a report two requests drafted (a conventions request
+# and the report's own) keeps the row of the request that wrote its draft
+# last -- the API's last round that wrote it (ai/api/logs/*/<request>-round<k>-files.txt),
+# else the later request -- a row with an answer before one with none
+.ai_one_row_a_report <- function(out, study_dir) {
+  dup <- unique(out$output_id[duplicated(out$output_id)])
+  if (!length(dup)) return(out)
+  by <- .ai_api_last_writers(study_dir, dup)
+  keep <- rep(TRUE, nrow(out))
+  for (id in dup) {
+    i <- which(out$output_id == id)
+    ans <- i[out$status[i] != "no answer"]
+    if (length(ans)) i <- ans
+    w <- unname(by[id])
+    j <- if (!is.na(w) && w %in% out$request[i]) max(i[out$request[i] == w]) else max(i)
+    keep[out$output_id == id] <- FALSE
+    keep[j] <- TRUE
+  }
+  out <- out[keep, , drop = FALSE]
+  rownames(out) <- NULL
+  out
+}
+
+# The request whose API round wrote each draft `ids` last (named by the
+# id; NA: no round wrote it)
+.ai_api_last_writers <- function(study_dir, ids) {
+  out <- stats::setNames(rep(NA_character_, length(ids)), ids)
+  f <- list.files(file.path(study_dir, "ai", "api", "logs"), pattern = "-round[0-9]+-files[.]txt$",
+                  recursive = TRUE, full.names = TRUE)
+  if (!length(f)) return(out)
+  f <- f[order(file.mtime(f))]
+  for (x in f) {
+    l <- tryCatch(readLines(x, warn = FALSE, encoding = "UTF-8"), error = function(e) character())
+    l <- grep("^WROTE ai/spec/outputs/", l, value = TRUE)
+    w <- sub("^WROTE ai/spec/outputs/(.+?)[.]yml( .*)?$", "\\1", l, perl = TRUE)
+    req <- sub("-round[0-9]+-files[.]txt$", "", basename(x))
+    out[intersect(w, ids)] <- req
+  }
+  out
+}
+
 # The study's manifest: one row a report -- each answer's list, and the
 # reports of a request with no answer (or one not read) as asked; with the
 # report's status from the collection ("not answered": listed, but no
@@ -958,8 +1030,7 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
     "listed in the answer's `reports`, but the answer has no report file for it"
   rows$reason[rows$status == "no answer"] <- "no draft has been written for it yet"
   nil <- rows$status %in% c("warning", "error") & (is.na(rows$reason) | !nzchar(rows$reason))
-  rows$reason[nil] <- paste("no reason was recorded: read the report's problems in",
-                            "tfl_ai_collect_answers()$reports")
+  rows$reason[nil] <- .ai_no_reason_text
   # in the requests' order
   rows <- rows[order(match(rows$request, unique(out$request))), , drop = FALSE]
   rownames(rows) <- NULL

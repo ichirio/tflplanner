@@ -16,10 +16,11 @@ test_that("a table's cell edited: the ARD state and the report list are not work
   n <- new.env()
   n$ard <- 0L
   n$rows <- 0L
-  real_status <- ard_status
+  # (.ard_status(): ard_status()'s, and a preview's for its one report)
+  real_status <- .ard_status
   real_rows <- .report_rows
   local_mocked_bindings(
-    ard_status = function(...) {
+    .ard_status = function(...) {
       n$ard <- n$ard + 1L
       real_status(...)
     },

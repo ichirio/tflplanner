@@ -53,6 +53,7 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
                                 home = tflplanner_home()) {
   src <- system.file("sample", .sample_id, package = "tflplanner")
   if (!nzchar(src)) stop("The sample study is not installed.", call. = FALSE)
+  .check_pair()
   study_id <- .check_study_id(study_id)
   if (!is.null(.read_state(study_id, home))) {
     stop("Study '", study_id, "' is already registered.", call. = FALSE)
@@ -63,6 +64,10 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
          call. = FALSE)
   }
   .make_dir(path)
+  # a sample that stops half-way leaves no folder and no registration: the
+  # same call can be run again
+  made <- FALSE
+  on.exit(if (!made) .sample_undo(study_id, path, home), add = TRUE)
   for (f in list.files(src, recursive = TRUE, all.files = TRUE)) {
     to <- if (identical(f, paste0(.sample_id, ".Rproj"))) {
       paste0(study_id, ".Rproj")
@@ -86,10 +91,20 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
   .write_meta(meta, path)
   # (its template reports read the study's copies: the templates they
   # use, copied in from tflspec)
-  invisible(tfl_copy_templates(path))
-  s <- register_study(path, home)
-  s <- .sample_study_words(s)
-  s <- save_study(s, home = home)
+  # The sample is tflplanner's own, never the user's file: when the
+  # installed tflspec does not read it, the two packages do not belong
+  # together (1-1-2-1), whatever the error says
+  s <- tryCatch({
+    invisible(tfl_copy_templates(path))
+    s <- register_study(path, home)
+    s <- .sample_study_words(s)
+    save_study(s, home = home)
+  }, error = function(e) {
+    lang <- .console_language()
+    stop(.pair_condition(tr("The installed tflspec does not read tflplanner's own sample study.", lang),
+                         detail = conditionMessage(e), lang = lang))
+  })
+  made <- TRUE
   if (run) {
     miss <- .sample_missing()
     if (length(miss)) {
@@ -97,7 +112,7 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
               "install ", paste(miss, collapse = ", "),
               " and run it from the app (Results: official run).")
     } else {
-      message("Making the sample study's ARD and reports (about a minute) ...")
+      message("Making the sample study's ARD and reports (one to two minutes) ...")
       b <- run_batch(s, c("ard", "tfl"))
       message(if (b$ok) "Done: " else "Done, with errors: ",
               sum(b$result$status == "OK"), " of ", nrow(b$result),
@@ -106,6 +121,16 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
   }
   message("The sample study: ", path)
   invisible(s)
+}
+
+# Remove a sample study that stopped half-way: its registration (if it got
+# that far) and its folder
+.sample_undo <- function(study_id, path, home) {
+  if (!is.null(tryCatch(.read_state(study_id, home), error = function(e) NULL))) {
+    try(unregister_study(study_id, home), silent = TRUE)
+  }
+  unlink(path, recursive = TRUE)
+  invisible()
 }
 
 # The packages the sample's ARD programs need beyond tflplanner's own:

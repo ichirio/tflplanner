@@ -1,4 +1,4 @@
-spec_version: 2
+spec_version: 3
 statistics:
   - statistic: 'N'
     kind: continuous
@@ -47,24 +47,28 @@ statistics:
     label: SE of the mean
     fmt: xx.xx
     fun: function(x) stats::sd(x) / sqrt(length(x))
+    min_n: '2'
   - statistic: var
     kind: continuous
     group: spread
     label: Variance
     fmt: xx.xx
     fun: stats::var
+    min_n: '2'
   - statistic: cv
     kind: continuous
     group: spread
     label: CV (%)
     fmt: xx.x
     fun: function(x) stats::sd(x) / mean(x) * 100
+    min_n: '2'
   - statistic: range
     kind: continuous
     group: spread
     label: Range (max - min)
     fmt: xx
     fun: function(x) max(x) - min(x)
+    min_n: '1'
   - statistic: iqr
     kind: continuous
     group: spread
@@ -104,15 +108,19 @@ statistics:
   - statistic: mean_lcl
     kind: continuous
     group: confidence limits
-    label: 'Mean: lower 95% confidence limit (t)'
+    label: 'Mean: lower confidence limit (t; 95% by default)'
     fmt: xx.x
-    fun: function(x) (mean(x) - stats::qt(0.975, length(x) - 1) * stats::sd(x) / sqrt(length(x)))
+    fun: function(x, conf.level = 0.95) (mean(x) - stats::qt((1 + conf.level) / 2, length(x) - 1) * stats::sd(x) / sqrt(length(x)))
+    note: an analysis's conf.level (its args) gives another level
+    min_n: '2'
   - statistic: mean_ucl
     kind: continuous
     group: confidence limits
-    label: 'Mean: upper 95% confidence limit (t)'
+    label: 'Mean: upper confidence limit (t; 95% by default)'
     fmt: xx.x
-    fun: function(x) (mean(x) + stats::qt(0.975, length(x) - 1) * stats::sd(x) / sqrt(length(x)))
+    fun: function(x, conf.level = 0.95) (mean(x) + stats::qt((1 + conf.level) / 2, length(x) - 1) * stats::sd(x) / sqrt(length(x)))
+    note: an analysis's conf.level (its args) gives another level
+    min_n: '2'
   - statistic: geo_mean
     kind: continuous
     group: log scale
@@ -120,6 +128,7 @@ statistics:
     fmt: xx.xx
     fun: function(x) if (any(x <= 0)) NA_real_ else exp(mean(log(x)))
     note: computed on log(x); NA when a value is 0 or below
+    min_n: '1'
   - statistic: geo_sd
     kind: continuous
     group: log scale
@@ -127,6 +136,7 @@ statistics:
     fmt: xx.xx
     fun: function(x) if (any(x <= 0)) NA_real_ else exp(stats::sd(log(x)))
     note: computed on log(x); NA when a value is 0 or below
+    min_n: '2'
   - statistic: geo_cv
     kind: continuous
     group: log scale
@@ -135,22 +145,25 @@ statistics:
     fun: function(x) if (any(x <= 0)) NA_real_ else sqrt(exp(stats::sd(log(x))^2)
       - 1) * 100
     note: computed on log(x); NA when a value is 0 or below
+    min_n: '2'
   - statistic: geo_lcl
     kind: continuous
     group: log scale
-    label: 'Geometric mean: lower 95% confidence limit'
+    label: 'Geometric mean: lower confidence limit (95% by default)'
     fmt: xx.xx
-    fun: function(x) if (any(x <= 0)) NA_real_ else exp(mean(log(x)) - stats::qt(0.975,
+    fun: function(x, conf.level = 0.95) if (any(x <= 0)) NA_real_ else exp(mean(log(x)) - stats::qt((1 + conf.level) / 2,
       length(x) - 1) * stats::sd(log(x)) / sqrt(length(x)))
-    note: computed on log(x); NA when a value is 0 or below
+    note: computed on log(x); NA when a value is 0 or below; an analysis's conf.level (its args) gives another level
+    min_n: '2'
   - statistic: geo_ucl
     kind: continuous
     group: log scale
-    label: 'Geometric mean: upper 95% confidence limit'
+    label: 'Geometric mean: upper confidence limit (95% by default)'
     fmt: xx.xx
-    fun: function(x) if (any(x <= 0)) NA_real_ else exp(mean(log(x)) + stats::qt(0.975,
+    fun: function(x, conf.level = 0.95) if (any(x <= 0)) NA_real_ else exp(mean(log(x)) + stats::qt((1 + conf.level) / 2,
       length(x) - 1) * stats::sd(log(x)) / sqrt(length(x)))
-    note: computed on log(x); NA when a value is 0 or below
+    note: computed on log(x); NA when a value is 0 or below; an analysis's conf.level (its args) gives another level
+    min_n: '2'
   - statistic: log_mean
     kind: continuous
     group: log scale
@@ -158,6 +171,7 @@ statistics:
     fmt: xx.xxx
     fun: function(x) if (any(x <= 0)) NA_real_ else mean(log(x))
     note: computed on log(x); NA when a value is 0 or below
+    min_n: '1'
   - statistic: log_sd
     kind: continuous
     group: log scale
@@ -165,6 +179,7 @@ statistics:
     fmt: xx.xxx
     fun: function(x) if (any(x <= 0)) NA_real_ else stats::sd(log(x))
     note: computed on log(x); NA when a value is 0 or below
+    min_n: '2'
   - statistic: 'n'
     kind: categorical
     group: counts

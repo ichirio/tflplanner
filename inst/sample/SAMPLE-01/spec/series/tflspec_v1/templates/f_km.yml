@@ -1,0 +1,543 @@
+# tflspec_v1/templates/f_km.yml
+# KM curves as a figure of template cards (canon: KM is a template of
+# cards; plan 17.1).  Its data are two data rows (spec 2-7): adsl_sub, the
+# analysis set's subjects (`population`, and `subject_where` besides), and
+# adtte_sub, the records of the parameter (`param`, required; and `where` besides) of those
+# subjects, with the group variable added and the time converted to the
+# unit (tte_time()).  A report's data row of the same id adds to its row.
+# The curves' model is an analysis item (km_fit, `type: model`: survfit2()
+# on adtte_sub), made by the report's program after its data.  The content
+# is ggsurvfit's cards, one `+` chain, no figure content function: the
+# cards only draw, the first one the model by its name, the last the image
+# (rtfplot; its size the page's).  The look is
+# the figure style's (theme_tfl(), scale_colour_tfl(), and the km rows of
+# style_figure's figure_style -- line width, censor marks, the median line,
+# the y axis's breaks, the number at risk's text -- read by the program's
+# tfl_num() / tfl_setting(), canon 12-07); the band's alpha is fixed on its
+# card (a report adds a card or replaces one by its id).  The axes' ranges
+# (x_max, y_min, y_max) are what is shown: coord_cartesian() changes no
+# estimate and no number at risk.  The number at risk is blank at the times
+# after a group has nobody left (SR1225).
+# The parts that come and go (the band, the censor marks, the median line,
+# the number at risk, the linetypes, the colours, the legend's box) are
+# cards with a `when:` or whose argument is a derived value that is nothing
+# when the part is off: the card drops with it.  No R in `derive:` (spec
+# 6-8-6).  The summary table inside the panel (summary_stats, empty by
+# default: none, canon 12-11) is tfl_km_summary() on the ARD of its
+# analysis rows -- KM and EVENTS for the groups, COX only for a hazard
+# ratio, LOGRANK only for a p-value -- each placed only when asked for
+# (`when:` on a derived value, SR0104); a comparison asked of one group
+# stops before them (tfl_check_groups() on the records, SR0940).
+name: f_km
+label: KM curves
+extends: [page_standard, style_figure]
+params:
+  from:
+    type: string
+    input: pick
+    choices: study_data
+    default: ADTTE
+    unset: stop
+    step: data
+    tier: usual
+    description: The dataset of the times to event (the data row adtte_sub's from). Default ADTTE.
+  subject_from:
+    label: {en: "Dataset of the subjects", ja: "被験者のデータセット"}
+    type: string
+    input: pick
+    choices: study_data
+    default: ADSL
+    unset: stop
+    step: data
+    tier: usual
+    description: The dataset of the subjects (the data row adsl_sub's from), one row a subject. Default ADSL.
+  param:
+    type: string
+    input: pick
+    choices: levels(PARAMCD)
+    required: true
+    step: data
+    tier: required
+    description: The parameter (PARAMCD) whose time to event is drawn; no default, give the endpoint (OS, PFS ...). A where on the report's own adtte_sub row replaces it.
+  by:
+    type: column
+    input: pick
+    choices: vars(adtte_sub)
+    required: true
+    step: data
+    tier: required
+    description: The group variable; one curve a group (ADSL's, added to adtte_sub).
+  population:
+    type: string
+    input: pick
+    choices: populations
+    required: true
+    step: data
+    tier: required
+    description: The analysis set whose subjects' records the figure draws (data.yml's populations); no default, give the one the figure is of.
+  time_unit:
+    type: enum[days|weeks|months|years]
+    input: pick
+    choices: fixed
+    default: !series time_unit
+    step: data
+    tier: usual
+    description: The unit the analysis and the axis use; the time is converted from its unit, AVALU, to it (tte_time()).
+  where:
+    type: r
+    input: condition
+    choices: vars(adtte_sub)
+    step: data
+    tier: other
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records adtte_sub keeps besides the parameter (an evaluator, a flag ...), as R; none - every record of the parameter."
+    help: {ja: "パラメータに加えて、adtte_sub に残すレコードの条件（R の式。評価者、フラグなど）。指定しない時は、そのパラメータの全レコード。"}
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: other
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
+  time:
+    type: column
+    input: pick
+    choices: vars(adtte_sub)
+    default: !series time
+    step: analysis
+    tier: other
+    description: The time variable.
+  censor:
+    type: column
+    input: pick
+    choices: vars(adtte_sub)
+    default: !series censor
+    step: analysis
+    tier: other
+    description: The censoring variable (0 is the event, any other value a censoring).
+  conf_level:
+    type: number
+    input: text
+    default: !series conf_level
+    step: analysis
+    tier: other
+    description: The level of the confidence interval of the curves (0.95 is 95%).
+  conf_type:
+    type: enum[log|log-log|plain|logit|arcsin]
+    input: pick
+    choices: fixed
+    default: !series conf_type
+    step: analysis
+    tier: other
+    description: "The interval's transformation (survfit2(conf.type = )); the series' conf_type by default (log-log, SAS PROC LIFETEST's default, which differs from survfit's own default, log)."
+  y_type:
+    type: enum[survival|risk]
+    input: pick
+    choices: fixed
+    default: survival
+    step: content
+    tier: usual
+    description: The y axis, survival S(t) or the cumulative 1 - S(t) (ggsurvfit's type).
+  colours:
+    type: map<string,colour>
+    input: table
+    step: content
+    tier: other
+    description: The colour of each group, by its name. None - the study's palette (scale_colour_tfl) in the group order.
+  linetypes:
+    type: map<string,string>
+    input: table
+    step: content
+    tier: other
+    description: The line type of each group, by its name. None - the curves are all solid.
+  censor_mark:
+    type: logical
+    input: pick
+    choices: fixed
+    default: true
+    step: content
+    tier: usual
+    description: Whether the censored times are marked on the curves.
+  median_line:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: content
+    tier: usual
+    description: Whether a dashed line at 50% is drawn (down to each group's median).
+  conf_band:
+    type: enum[none|pointwise]
+    input: pick
+    choices: fixed
+    default: none
+    step: content
+    tier: usual
+    description: The confidence band of the curves, none or the pointwise one.
+  x_breaks:
+    type: list<number>
+    input: text
+    step: content
+    tier: usual
+    description: The breaks of the time axis (and the times of the number at risk); none for ggplot2's.
+  x_max:
+    type: number
+    input: text
+    step: content
+    tier: usual
+    label: {en: "End of the time axis", ja: "時間の軸の終わり"}
+    description: "Where the time axis ends, in the time unit (it starts at 0); none - ggplot2's. Only what is shown: the estimates and the numbers at risk do not change."
+    help: {ja: "時間の軸の終わり（`time_unit` の単位。始まりは 0）。指定しない時は ggplot2 が決める。表示の範囲だけを変え、推定値とリスク集合の数は変えない。"}
+  y_min:
+    type: number
+    input: text
+    default: 0
+    step: content
+    tier: other
+    label: {en: "Lower end of the y axis", ja: "縦軸の下の端"}
+    description: "Where the y axis starts (0 to 1). Only what is shown: the estimates do not change."
+    help: {ja: "縦軸の下の端（0〜1）。表示の範囲だけを変え、推定値は変えない。"}
+  y_max:
+    type: number
+    input: text
+    default: 1
+    step: content
+    tier: other
+    label: {en: "Upper end of the y axis", ja: "縦軸の上の端"}
+    description: "Where the y axis ends (0 to 1), for a small cumulative risk (0.3). Only what is shown: the estimates do not change."
+    help: {ja: "縦軸の上の端（0〜1）。累積リスクが小さい時など（例 0.3）。表示の範囲だけを変え、推定値は変えない。"}
+  y_breaks:
+    type: list<number>
+    input: text
+    step: content
+    tier: other
+    label: {en: "Breaks of the y axis", ja: "縦軸の目盛り"}
+    description: "The breaks of the y axis (0 to 1); none - the figure style's step (its km row y_by, 0.2)."
+    help: {ja: "縦軸の目盛り（0〜1）。指定しない時は、図のスタイルの幅（`figure_style` の km の `y_by`、0.2）ごと。"}
+  y_percent:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: content
+    tier: usual
+    label: {en: "y axis in %", ja: "縦軸を % で表示"}
+    description: Whether the y axis's breaks are shown in % (80% for 0.8).
+    help: {ja: "縦軸の目盛りを % で表示するか（0.8 を 80% と表示）。"}
+  x_label:
+    type: string
+    input: text
+    step: content
+    tier: usual
+    description: The x axis title. None - Time (<unit>) of the time unit.
+  y_label:
+    type: string
+    input: text
+    step: content
+    tier: usual
+    description: The y axis title. None - from y_type (Survival Probability, Cumulative Probability).
+  axis_title_width:
+    type: number
+    input: text
+    default: !study {key: figure_style.axis_title_width, fallback: 50}
+    step: content
+    tier: other
+    description: The number of characters after which an axis title wraps onto a new line
+      (the study's figure style, else 50); `!unset` for no wrap.
+  legend_position:
+    type: enum[bottom|right|top|inside|none]
+    input: pick
+    choices: fixed
+    default: bottom
+    step: content
+    tier: usual
+    description: Where the legend goes; none for no legend.
+  legend_inside:
+    type: enum[top_right|top_left|bottom_right|bottom_left]
+    input: pick
+    choices: fixed
+    default: top_right
+    step: content
+    tier: other
+    description: The corner of the plot the legend takes when its position is inside.
+  legend_title:
+    type: string
+    input: text
+    step: content
+    tier: other
+    description: The legend title. None - no title.
+  legend_n:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: content
+    tier: usual
+    label: {en: "N in the legend", ja: "凡例に N を付ける"}
+    description: "Whether each group's name in the legend has its number of subjects, Drug X (N=20): the analysis set's, from the report's ARD."
+    help: {ja: "凡例の群の名前に、被験者数を付けるか（例 `Drug X (N=20)`）。解析対象集団の被験者数で、帳票の ARD から取る。"}
+  risktable:
+    type: logical
+    input: pick
+    choices: fixed
+    default: true
+    step: content
+    tier: usual
+    description: The number of subjects at risk under the curves.
+  risktable_stats:
+    type: list<enum[n.risk|cum.event|cum.censor|n.event|n.censor]>
+    input: pick
+    choices: fixed
+    default: [n.risk]
+    step: content
+    tier: other
+    description: The rows of the number at risk table (ggsurvfit's statistics).
+  risktable_labels:
+    type: map<enum[n.risk|cum.event|cum.censor|n.event|n.censor],string>
+    input: table
+    default: !series risktable_labels
+    step: content
+    tier: other
+    description: The heading of each row of the number at risk table.
+  summary_stats:
+    type: list<enum[n|events|median|median_ci|hr|hr_ci|pvalue]>
+    input: pick
+    choices: fixed
+    default: []
+    step: content
+    tier: usual
+    description: "The statistics of the summary table inside the panel, in this order: per group (n, events, median, median_ci) a column each, the comparison (hr, hr_ci of each group against ref_group; pvalue, the log-rank test's) rows under the groups. Leave it out (the default) for no table, and no analysis for it."
+    help: {ja: "図の枠の中の要約の表に出す統計量（この順）。群ごとの統計量（n・events・median・median_ci）は 1 つずつ列に、比較（hr・hr_ci は各群と `ref_group` の群の比、pvalue は log-rank 検定）は群の下の行に出す。書かない時（既定）は、表も、そのための解析も作らない。"}
+  ref_group:
+    type: level
+    input: pick
+    choices: levels(from_args(by))
+    step: analysis
+    tier: usual
+    label: {en: "Reference group", ja: "対照の群"}
+    description: "The group the summary's hazard ratios are against; none - the first level of by that has subjects. The order of the groups in the legend does not change."
+    help: {ja: "要約のハザード比の対照にする群。指定しない時は、`by` の水準のうち被験者のいる最初の水準。凡例の群の順は変えない。"}
+  strata:
+    type: list<column>
+    input: pick
+    choices: vars(adtte_sub)
+    step: analysis
+    tier: usual
+    label: {en: "Stratification variables", ja: "層別の変数"}
+    description: "The variables of adtte_sub that stratify the summary's comparisons: the hazard ratios of a stratified Cox model, the p-value of a stratified log-rank test; none - not stratified. The curves and the numbers at risk do not change."
+    help: {ja: "要約の比較を層別する変数（`adtte_sub` の変数）。ハザード比は層別 Cox モデル、p 値は層別 log-rank 検定で求める。指定しない時は層別しない。曲線とリスク集合の数は変えない。"}
+  formats:
+    type: map<enum[median|median_ci|hr|hr_ci|pvalue],integer>
+    input: table
+    columns: {key: {label: {en: "Statistic", ja: "統計量"}}, value: {label: {en: "Decimals", ja: "小数の桁"}}}
+    default: {median: 1, median_ci: 1, hr: 2, hr_ci: 2, pvalue: 4}
+    step: content
+    tier: other
+    label: {en: "Summary decimals", ja: "要約の小数の桁"}
+    description: "The decimals of the summary table's statistics; one left out keeps its default. A p-value below the last decimal is shown as <0.0001 (4 decimals)."
+    help: {ja: "要約の表の統計量の小数の桁。書かない統計量は既定の桁。最後の桁より小さい p 値は、`<0.0001`（4 桁の時）と示す。"}
+  summary_position:
+    type: enum[top_right|top_left|bottom_right|bottom_left]
+    input: pick
+    choices: fixed
+    default: bottom_left
+    step: content
+    tier: other
+    description: The corner of the panel the summary table takes.
+  summary_labels:
+    type: map<enum[n|events|median|median_ci|hr|hr_ci|pvalue],string>
+    input: table
+    default: !series summary_labels
+    step: content
+    tier: other
+    description: The heading of each statistic of the summary table. The default headings of median_ci and hr_ci are made from conf_level (e.g. Median (90% CI)); a heading given wins.
+derive:
+  # the summary (SR0162): its analysis rows each placed only when asked for
+  use_summary: {if: "{summary_stats}", then: true}
+  use_hr: {if: "{summary_stats}", has: hr, then: true}
+  use_hr_ci: {if: "{summary_stats}", has: hr_ci, then: true}
+  use_cox: {first: ["{use_hr}", "{use_hr_ci}"]}
+  use_logrank: {if: "{summary_stats}", has: pvalue, then: true}
+  use_compare: {first: ["{use_cox}", "{use_logrank}"]}
+  # adtte_sub's steps: the time in the unit, and, for a comparison, the
+  # check that there are two groups or more (SR0940)
+  rec_then: {if: "{use_compare}", then: 'tte_time("{time_unit}") |> tfl_check_groups("{by}", why = "The summary''s hr, hr_ci and pvalue compare the groups: take them out of summary_stats.")', else: 'tte_time("{time_unit}")'}
+  # the comparisons: their reference group, and the strata of their models
+  cmp_groups: {if: "{ref_group}", then: 'relevel(droplevels(as.factor({by})), ref = "{ref_group}")', else: 'droplevels(as.factor({by}))'}
+  strata_text: {join: "{strata}", sep: ", "}
+  cmp_terms: {if: "{strata}", then: "{by} + survival::strata({strata_text})", else: "{by}"}
+  # (cardx names no variable in the ARD of a log-rank test with strata: it is by)
+  logrank_post: {if: "{strata}", then: 'dplyr::select(!dplyr::starts_with("group_")) | dplyr::mutate(variable = "{by}", .before = 1)'}
+  x_label_days: {if: "{time_unit}", is: days, then: Time (Days)}
+  x_label_weeks: {if: "{time_unit}", is: weeks, then: Time (Weeks)}
+  x_label_months: {if: "{time_unit}", is: months, then: Time (Months)}
+  x_label_years: {if: "{time_unit}", is: years, then: Time (Years)}
+  x_title_text: {last: ["{x_label_days}", "{x_label_weeks}", "{x_label_months}", "{x_label_years}", "{x_label}"]}
+  x_title: {wrap: "{x_title_text}", width: "{axis_title_width}"}
+  y_label_survival: {if: "{y_type}", is: survival, then: Survival Probability}
+  y_label_risk: {if: "{y_type}", is: risk, then: Cumulative Probability}
+  y_title_text: {last: ["{y_label_survival}", "{y_label_risk}", "{y_label}"]}
+  y_title: {wrap: "{y_title_text}", width: "{axis_title_width}"}
+  # the axes: the y axis's breaks (the figure style's step when none are
+  # given), in % when asked for; the time from 0 to x_max, when it is given
+  y_break_text: {join: "{y_breaks}", sep: ", "}
+  y_ticks: {if: "{y_breaks}", then: "c({y_break_text})", else: 'seq(0, 1, by = tfl_num("y_by", "km"))'}
+  y_tick_labels: {if: "{y_percent}", then: "scales::label_percent()"}
+  x_limits: {if: "{x_max}", then: [0, "{x_max}"]}
+  # the number at risk's cells: blank at the times after a group's last
+  # subject (nobody at risk, and nobody left since the time before); its
+  # headings, ggsurvfit's own for a statistic with none given
+  risk_cells: {each: "{risktable_stats}", to: "{ifelse(n.risk == 0 & n.event == 0 & n.censor == 0, '', {item})}"}
+  risk_default_labels: {value: {n.risk: At Risk, cum.event: Events, cum.censor: Censored, n.event: Interval Events, n.censor: Interval Censored}}
+  risk_headings: {pick: "{risktable_stats}", from: "{risktable_labels}", else: "{risk_default_labels}"}
+  # adtte_sub's records: the parameter, and the where param after it
+  rec_where: {if: "{where}", then: 'PARAMCD == "{param}" & ({where})', else: 'PARAMCD == "{param}"'}
+  use_linetypes: {if: "{linetypes}", then: true}
+  use_colours: {if: "{colours}", then: true}
+  use_palette: {if: "{colours}", else: true}
+  # the legend's names: each group's label in the report's code list (the
+  # data, the ARD and the colours keep the codes), with its N (BIGN) when asked for
+  legend_labels: {if: "{legend_n}", then: 'tfl_legend_n(ard, "{by}")', else: 'tfl_code_labels("{by}")'}
+  inside: {if: "{legend_position}", is: inside, then: "{legend_inside}"}
+  x_tr: {if: "{inside}", is: top_right, then: 0.98}
+  x_br: {if: "{inside}", is: bottom_right, then: 0.98}
+  x_tl: {if: "{inside}", is: top_left, then: 0.02}
+  x_bl: {if: "{inside}", is: bottom_left, then: 0.02}
+  legend_x: {last: ["{x_tr}", "{x_br}", "{x_tl}", "{x_bl}"]}
+  y_tr: {if: "{inside}", is: top_right, then: 0.98}
+  y_tl: {if: "{inside}", is: top_left, then: 0.98}
+  y_br: {if: "{inside}", is: bottom_right, then: 0.02}
+  y_bl: {if: "{inside}", is: bottom_left, then: 0.02}
+  legend_y: {last: ["{y_tr}", "{y_tl}", "{y_br}", "{y_bl}"]}
+  legend_xy: {if: "{inside}", then: ["{legend_x}", "{legend_y}"]}
+  jx_tr: {if: "{inside}", is: top_right, then: 1}
+  jx_br: {if: "{inside}", is: bottom_right, then: 1}
+  jx_tl: {if: "{inside}", is: top_left, then: 0}
+  jx_bl: {if: "{inside}", is: bottom_left, then: 0}
+  legend_jx: {last: ["{jx_tr}", "{jx_br}", "{jx_tl}", "{jx_bl}"]}
+  jy_tr: {if: "{inside}", is: top_right, then: 1}
+  jy_tl: {if: "{inside}", is: top_left, then: 1}
+  jy_br: {if: "{inside}", is: bottom_right, then: 0}
+  jy_bl: {if: "{inside}", is: bottom_left, then: 0}
+  legend_jy: {last: ["{jy_tr}", "{jy_tl}", "{jy_br}", "{jy_bl}"]}
+  legend_just: {if: "{inside}", then: ["{legend_jx}", "{legend_jy}"]}
+data:
+  - id: adsl_sub
+    from: "{subject_from}"
+    population: "{population}"
+    where: "{subject_where}"
+  - id: adtte_sub
+    from: "{from}"
+    subjects_in: adsl_sub
+    add: ["{by}"]
+    where: !r "{rec_where}"
+    then: !r "{rec_then}"
+  # the comparisons' data: the levels with no subject dropped, the first one the
+  # Cox model's reference: ref_group, else the first group with subjects
+  - id: adtte_cmp
+    from: adtte_sub
+    then: !r 'dplyr::mutate({by} = {cmp_groups})'
+    when: "{use_compare}"
+analysis:
+  # the curves (an object of the report, not in its ARD)
+  - id: km_fit
+    label: Kaplan-Meier curves
+    type: model
+    data: adtte_sub
+    code: !r 'survfit2(Surv({time}, {censor} == 0) ~ {by}, data = data, conf.type = "{conf_type}", conf.int = {conf_level})'
+  - id: BIGN
+    label: Subjects per group
+    method: categorical
+    data: adsl_sub
+    variables: ["{by}"]
+    when: "{legend_n}"
+  - id: KM
+    label: Median time to event of each group
+    method: km
+    data: adtte_sub
+    variables: ["{by}"]
+    args: !r 'y = "survival::Surv({time}, {censor} == 0)", probs = 0.5, method.args = list(conf.type = "{conf_type}", conf.int = {conf_level})'
+    when: "{use_summary}"
+  - id: EVENTS
+    label: Subjects and events of each group
+    method: dichotomous
+    data: adtte_sub
+    by: ["{by}"]
+    variables: ["{censor}"]
+    args: !r 'value = list({censor} = 0)'
+    when: "{use_summary}"
+  - id: COX
+    label: Hazard ratio of each group against the reference
+    method: regression
+    data: adtte_cmp
+    args: !r 'formula = survival::Surv({time}, {censor} == 0) ~ {cmp_terms}, method = "coxph", package = "survival", exponentiate = TRUE, conf.level = {conf_level}'
+    when: "{use_cox}"
+  - id: LOGRANK
+    label: Log-rank test of the groups
+    method: logrank
+    data: adtte_cmp
+    args: !r 'formula = survival::Surv({time}, {censor} == 0) ~ {cmp_terms}'
+    post: !r "{logrank_post}"
+    when: "{use_logrank}"
+content:
+  - ggsurvfit:
+      x: !r km_fit
+      type: "{y_type}"
+      linewidth: !r 'tfl_num("line_width", "km")'
+      linetype_aes: "{use_linetypes}"
+  - add_confidence_interval: {type: ribbon, alpha: 0.2}
+    id: band
+    when: {conf_band: pointwise}
+  - add_censor_mark: {shape: !r 'tfl_setting("censor_shape", "km")', size: !r 'tfl_num("censor_size", "km")', stroke: !r 'tfl_num("censor_stroke", "km")'}
+    id: censor
+    when: "{censor_mark}"
+  - add_quantile: {y_value: 0.5, linetype: !r 'tfl_setting("median_linetype", "km")', colour: !r 'tfl_setting("median_colour", "km")', linewidth: !r 'tfl_num("median_line_width", "km")'}
+    id: median
+    when: "{median_line}"
+  - scale_colour_tfl: {palette: treatment, labels: !r "{legend_labels}"}
+    id: palette_colour
+    when: "{use_palette}"
+  - scale_fill_tfl: {palette: treatment, labels: !r "{legend_labels}"}
+    id: palette_fill
+    when: "{use_palette}"
+  - scale_colour_manual: {values: "{colours}", labels: !r "{legend_labels}"}
+    id: colour
+    when: "{use_colours}"
+  - scale_fill_manual: {values: "{colours}", labels: !r "{legend_labels}"}
+    id: fill
+    when: "{use_colours}"
+  - scale_linetype_manual: {values: "{linetypes}", labels: !r "{legend_labels}"}
+    id: linetype
+    when: "{use_linetypes}"
+  - scale_x_continuous: {breaks: "{x_breaks}"}
+    id: x_scale
+  - scale_y_continuous: {breaks: !r "{y_ticks}", labels: !r "{y_tick_labels}"}
+    id: y_scale
+  - coord_cartesian: {xlim: "{x_limits}", ylim: ["{y_min}", "{y_max}"]}
+    id: coord
+  - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", fill: "{legend_title}"}
+    id: labels
+  - theme_tfl: {}
+    id: theme_tfl
+  - theme:
+      legend.position: "{legend_position}"
+      legend.position.inside: "{legend_xy}"
+      legend.justification: "{legend_just}"
+    id: legend
+  - theme: {legend.background: !r 'element_rect(colour = "black", fill = "white", linewidth = 0.3)'}
+    id: legend_box
+    when: {legend_position: inside}
+  - tfl_km_summary: {ard: !r ard, stats: "{summary_stats}", labels: "{summary_labels}", conf_level: "{conf_level}", formats: "{formats}", position: "{summary_position}", size: !r 'tfl_num("risk_text_size", "km")', group_labels: !r 'tfl_code_labels("{by}")'}
+    id: summary
+    when: "{use_summary}"
+  # (the groups' rows by their labels in the report's code list: the scale of the table's theme)
+  - add_risktable: {risktable_stats: "{risk_cells}", stats_label: "{risk_headings}", times: "{x_breaks}", size: !r 'tfl_num("risk_text_size", "km")', theme: !r 'list(theme_risktable_default(), scale_y_discrete(labels = tfl_code_labels("{by}")))'}
+    id: risktable
+    when: "{risktable}"
+  - rtfplot: {render_dpi: 300}
+    id: render
+page:
+  titles: ~
+  footnotes: ~

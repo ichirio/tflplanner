@@ -38,6 +38,11 @@ Only these:
 - this file, once;
 - `ai/decisions.md` first: the decisions the person made; they override
   your own choices (see *Decisions* below);
+- `ai/knowledge/index.md`, the STAT know-how, then the entries it lists
+  for the kind of the request's reports (table, listing, figure) and the
+  `any` ones, before you draft a SPEC: read each once; the documents and
+  `ai/decisions.md` come first, and an entry's *STAT に聞くべき所* is
+  what its convention does not settle (step 3);
 - `ai/requests/index.md`: the requests in the order you do them;
 - the request you are working on, `ai/requests/<request>.md`, and the
   files it names: `ai/instructions-table.md` or
@@ -265,13 +270,20 @@ stop is *Running the requests*, below: one, or a batch.  For each request:
      the report's purpose; else the series' most basic template (its kind's
      `<series>/standard_<kind>`, the report written as its own items) or the
      nearest one, the page differences as override cards after the report's
-     own items.  Never change the series;
+     own items.  Never change the series.  Take a template only from the
+     study's series (with the series it extends): there are no others.
+     When none fits, write the report as its own items, as above, or ask.
+     A default that differs from the shell is no reason that a template does
+     not fit: write the argument.  Write the template you took and why as
+     one `ai: confirm` item, `{where: template, item: <template>, why: <one
+     sentence>}`;
    - `data` (the analysis data; the analysis set is the `population:` of the
      subjects row, `{id: adsl_sub, from: ADSL, population: SAF}`, or the
      template's `population` argument), and `analysis` (the list of the
      analyses: method, `data`, by, variables, the denominator);
    - the content: a template with its arguments when one fits
-     (`template: {name: ..., <argument>: <value>}`, only the arguments that differ
+     (`template: {name: ..., <argument>: <value>}`: the required arguments --
+     `population`, `param` -- always, the others only when they differ
      from the default; see *Templates first*), else the items that make
      the rows -- `table_plan` (cols, rows, label) and `plan_cells`;
    - the **digits** when the shell shows them (`xx.x`, `xx.xx`): in the
@@ -293,9 +305,9 @@ stop is *Running the requests*, below: one, or a batch.  For each request:
      Change from Baseline): no header line -- it would replace the arm's
      name with `(N=NA)`;
    - a **zero count** as the SAP or the standard says (`0`, no percent):
-     a guarded cell -- a template's `count_cell: [!r 'n == 0 ~ "0"',
-     "{n} ({p:.1f%}%)"]`, a report SPEC's `plan_cells: {categorical: [...]}`
-     with the same list.  When the SAP prints a small percent as `<0.1%`,
+     a guarded cell -- a `plan_cells: {categorical: [!r 'n == 0 ~ "0"',
+     "{n} ({p:.1f%}%)"]}` item in `content:` (a template's `count_cell`
+     takes one text, never a guarded list).  When the SAP prints a small percent as `<0.1%`,
      the cell has three lines, the guards first:
      `[!r 'n == 0 ~ "0"', !r 'p > 0 & p < 0.0005 ~ "{n} (<0.1%)"',
      "{n} ({p:.1f%}%)"]`;
@@ -421,7 +433,8 @@ When no request is left, do not show the menu: finish (*Before you stop*).
 Each request is processed on its own: the common files plus ONE request.
 - Read the common files once: this file, the instructions, `ai/templates.md`,
   `ai/adam_summary.md`, `study_facts.md`{{ref_common}} and
-  `ai/decisions.md`. Then, for each request, read only that request and the
+  `ai/decisions.md`, and `ai/knowledge/index.md` with its entries for the
+  requests' kinds. Then, for each request, read only that request and the
   files it names.
 - Do not reopen an earlier request, its shell, or its drafts. Only when
   `ai/decisions.md` points to one, read that one draft.

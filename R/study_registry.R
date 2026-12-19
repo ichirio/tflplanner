@@ -88,7 +88,10 @@ register_study <- function(path, home = tflplanner_home()) {
   r <- .read_spec(s, path)
   problems <- attr(r, "problems")
   attr(r, "problems") <- NULL
-  if (.has_errors(problems)) stop(.spec_invalid_condition(problems))
+  if (.has_errors(problems)) {
+    if (isTRUE(attr(r, "old_form"))) .old_names_check(path)
+    stop(.spec_invalid_condition(problems))
+  }
   # a figure design for no report of the study is not taken in
   fd <- names(r$planner$fig_designs %||% list())
   for (f in setdiff(fd, r$planner$outputs$output_id)) {
@@ -127,18 +130,22 @@ unregister_study <- function(study_id, home = tflplanner_home()) {
 list_studies <- function(home = tflplanner_home()) {
   .move_old_stores(home)
   ids <- basename(list.dirs(file.path(home, "state"), recursive = FALSE))
+  # (each study's row from its summary, not its whole state, and its
+  # version from its study.yml's head: .study_summary(), .study_is_old())
   rows <- lapply(ids, function(id) {
-    st <- tryCatch(.read_state(id, home), error = function(e) NULL)
+    st <- tryCatch(.study_summary(id, home), error = function(e) NULL)
     if (is.null(st)) return(NULL)
     v <- function(k) as.character(st$meta[[k]] %||% NA_character_)
-    n <- function(x) length(x$output_id %||% list())
+    hd <- .study_yml_head(st$path)
     data.frame(study_id = id, title = v("title"),
                short_title = v("short_title"), compound = v("compound"),
                phase = v("phase"), saved = as.character(st$saved %||% NA),
                path = st$path, folder = dir.exists(st$path),
                description = v("description"),
-               reports = n(st$planner$outputs),
-               analyses = n(st$planner$ard$analyses),
+               reports = as.integer(st$reports %||% 0L),
+               analyses = as.integer(st$analyses %||% 0L),
+               saved_with = if (is.na(hd$tflplanner)) as.character(st$tflplanner %||% NA) else hd$tflplanner,
+               old = .study_is_old(st, hd),
                stringsAsFactors = FALSE)
   })
   out <- do.call(rbind, c(list(data.frame(
@@ -146,7 +153,7 @@ list_studies <- function(home = tflplanner_home()) {
     short_title = character(), compound = character(),
     phase = character(), saved = character(), path = character(),
     folder = logical(), description = character(), reports = integer(),
-    analyses = integer())), rows))
+    analyses = integer(), saved_with = character(), old = logical())), rows))
   rownames(out) <- NULL
   out
 }

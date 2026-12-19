@@ -1,6 +1,19 @@
 # app_server(): study -- moved from R/app.R as it was.  Run in
 # app_server()'s environment (.srv_part()); what it makes is copied back
 # there for the parts after it (.srv_keep()).
+# How long an information or warning toast stays (seconds): a long text read
+# and a path copied. Only a toast the user must act on stays until closed.
+.note_secs <- 10
+
+# The ids of the toasts about the open study: taken away when the study
+# changes, so a toast does not cover the next study's steps
+.study_note_ids <- c("study_note_data_yml", "study_note_deparsed", "study_note_levels",
+                     "study_note_old_format", "study_note_headings", "tpl_args_missing")
+.drop_study_notes <- function() {
+  for (i in .study_note_ids) shiny::removeNotification(i)
+  invisible(NULL)
+}
+
 .srv_study <- function() {
   lang <- tflplanner_language()
   t <- function(x) tr(x, lang)
@@ -37,6 +50,19 @@
     } else {
       shiny::showNotification(msg, type = type, duration = 6)
     }
+  }
+  # A dialog's deciding button stays pressable: with a required field empty
+  # it says which (by label), marks them and returns FALSE (the caller then
+  # does nothing and the dialog stays open); TRUE when all are filled.
+  # `fields`: input id = label.  `extra`: ids of other fields to clear.
+  dlg_require <- function(fields, extra = character()) {
+    miss <- .dlg_missing(fields, input)
+    session$sendCustomMessage("rp-dlg-mark",
+                              list(all = as.list(c(names(fields), extra)),
+                                   mark = as.list(names(miss))))
+    if (!length(miss)) return(TRUE)
+    notify(.dlg_message(unname(miss), t), "warning")
+    FALSE
   }
   guarded <- function(expr, note_id = NULL, duration = NULL) {
     # the detail (the calls) goes to the console / log; the screen gets
@@ -194,17 +220,20 @@
   # No study open (unregistered, or none to start with): the app's study
   # and the programs' code context cleared, in this one place (#680)
   close_study <- function() {
+    .drop_study_notes()
     rv$study <- rv$p <- rv$saved <- rv$meta <- rv$saved_meta <- NULL
     .use_study(NULL)
     bump()
   }
   set_study <- function(s) {
     rv$adopting <- FALSE
+    .drop_study_notes()
     s$planner <- .study_spec_keys(s$planner)
     rv$study <- s
     # its programs as its setup has it (a study registered or made here
     # too, not only one opened: #680)
     .use_study(s$path)
+    .ai_kit_refresh_bg(s$path)
     rv$p <- rv$saved <- s$planner
     # a dataset delivered in another form than data.yml says (.xpt for .rds):
     # its path set to the file that is there, shown as an unsaved change and
@@ -215,35 +244,48 @@
       shiny::showNotification(sprintf(t("The data files differ from spec/data.yml: %s. The paths now point at the files that are there; save to write them to data.yml."),
                      paste(sprintf("%s %s -> %s", dl$changed$dataset, basename(dl$changed$from),
                                    basename(dl$changed$to)), collapse = ", ")),
-                              type = "warning", duration = NULL)
+                              type = "warning", duration = .note_secs, id = "study_note_data_yml")
     }
     # a report's argument saved as R code text by the card before 2026-11-10
-    # (rtfreporter#958): said on open, until closed
+    # (rtfreporter#958): said on open
     dp <- tryCatch(.deparsed_args(s$planner$spec$outputs %||% list()),
                    error = function(e) NULL)
     if (!is.null(dp) && nrow(dp)) {
       shiny::showNotification(sprintf(t("These arguments hold R code saved as text (list(structure(...), so their cells print that text: %s. They were written by the template card of a tflplanner before 2026-11-10. Run the AI step for these reports again, or put the values back from the YAML files the AI wrote (spec/outputs/<id>.yml)."),
                                       paste(paste0(dp$output_id, ": ", dp$where), collapse = ", ")),
-                              type = "warning", duration = NULL)
+                              type = "warning", duration = .note_secs, id = "study_note_deparsed")
     }
     # an old study's ADaM levels (#742): codelists or none taken away (not
     # set is none), and said once when its levels were or may have been
     # applied before
     lv <- .adam_levels_drop_old(rv$p)
     if (!identical(lv$p, rv$p)) rv$p <- lv$p
-    if (lv$notice) shiny::showNotification(t(.adam_levels_dropped_msg), type = "warning", duration = NULL)
+    if (lv$notice) shiny::showNotification(t(.adam_levels_dropped_msg), type = "warning",
+                                            duration = .note_secs, id = "study_note_levels")
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
+    # (its programs' states worked out in the background when the record of
+    # their checksums is cold -- a new install, #1204 -- from the study as
+    # this session has it now: the record's keys are this session's)
+    # (current_study() is not defined yet when the first study is set)
+    .runs_state_bg_start(local({
+      cs <- rv$study
+      cs$planner <- rv$p
+      cs$meta[.study_fields()] <- rv$meta
+      cs
+    }))
     rv$want <- output_ids(s$planner)[1L]
     bump()
     rv$status_ver <- rv$status_ver + 1L
     rv$ard_ver <- rv$ard_ver + 1L
-    # a study of the old format: said once, until closed
+    # a study of the old format: said once
     if (length(.old_format(s$planner))) {
-      shiny::showNotification(t(.old_format_msg), type = "warning", duration = NULL)
+      shiny::showNotification(t(.old_format_msg), type = "warning",
+                              duration = .note_secs, id = "study_note_old_format")
     }
     # the variables' headings moved from the code lists: said once
     if (!is.null(attr(s$planner, "moved_headings"))) {
-      shiny::showNotification(sprintf(t(.moved_headings_msg), .step_no("content")), type = "message", duration = NULL)
+      shiny::showNotification(sprintf(t(.moved_headings_msg), .step_no("content")), type = "message",
+                              duration = .note_secs, id = "study_note_headings")
     }
     # the definition files changed outside tflplanner (#274): taken in, or
     # not readable (the study open as last saved, no save until resolved)
@@ -578,7 +620,9 @@
   # (outside any reactive context at startup: its bump() reads rv$ver)
   if (is.null(start)) {
     last <- tflplanner_config()$last_study
-    if (!is.null(last) && last %in% list_studies()$study_id) {
+    # (only one of this version, judged from its heads; an old one is not
+    # opened: its mark is in the list, 1-1-8-6)
+    if (!is.null(last) && .opens_at_start(last)) {
       start <- tryCatch(open_study(last), error = function(e) NULL)
     }
   }
@@ -744,25 +788,38 @@
   # an update that showing a tab does not send (the list is cheap, 0.07 s)
   shiny::outputOptions(output, "studies", suspendWhenHidden = FALSE)
   # the study open, in the bar of the tabs on every tab (a study is chosen
-  # on the Study tab)
+  # on the Study tab): its id whole, in an item of its own; its title, in the
+  # next, gives way in a narrow window (cut with ..., #1186)
+  study_hover <- function(m, ttl) {
+    paste0(m$study_id, " ", ttl, " -- ", t("studies are chosen on the Study tab"))
+  }
+  output$open_study_id <- shiny::renderUI({
+    if (!has_study()) return(NULL)
+    m <- rv$meta
+    ttl <- if (is.na(m$title %||% NA)) "" else m$title
+    shiny::actionLink(
+      "open_study_id_go", class = "small ms-3 align-middle text-body text-decoration-none",
+      title = study_hover(m, ttl),
+      shiny::tagList(shiny::span(class = "badge text-bg-light border", m$study_id),
+                     if (identical(rv$spec$status, "invalid"))
+                       shiny::span(class = "badge text-bg-warning ms-1",
+                                   title = t("The definition files do not read"),
+                                   "\u26a0")))
+  })
   output$open_study_bar <- shiny::renderUI({
     if (!has_study()) {
       return(shiny::span(class = "small text-muted me-2", t("No study open")))
     }
     m <- rv$meta
     ttl <- if (is.na(m$title %||% NA)) "" else m$title
+    if (!nzchar(ttl)) return(NULL)
     shiny::actionLink(
       "open_study_go",
-      class = "small ms-3 d-inline-block text-truncate align-middle text-body text-decoration-none",
-      style = "max-width: 32em;",
-      title = paste0(m$study_id, " ", ttl, " -- ", t("studies are chosen on the Study tab")),
-      shiny::tagList(shiny::span(class = "badge text-bg-light border me-1", m$study_id), ttl,
-                     if (identical(rv$spec$status, "invalid"))
-                       shiny::span(class = "badge text-bg-warning ms-1",
-                                   title = t("The definition files do not read"),
-                                   "\u26a0")))
+      class = "small ms-1 d-inline-block text-truncate align-middle text-body text-decoration-none",
+      style = "max-width: 32em;", title = study_hover(m, ttl), ttl)
   })
   shiny::observeEvent(input$open_study_go, go("study"))
+  shiny::observeEvent(input$open_study_id_go, go("study"))
   output$n_studies <- shiny::renderText(nrow(studies()))
   shiny::outputOptions(output, "n_studies", suspendWhenHidden = FALSE)
   output$save_btn <- shiny::renderUI({
@@ -1014,6 +1071,14 @@
         shiny::selectInput("language", t("Language"), app_languages(),
                            selected = lang),
         .btn("save_language", t("Change"), class = "btn-sm mb-3")),
+      shiny::selectInput(
+        "report_params",
+        with_tip(t("Template arguments written in a new report SPEC (params)"),
+                 t("Reports that exist are not changed; convert one from its template card. Reports the AI makes are always minimal.")),
+        stats::setNames(.report_params_forms,
+                        c(t("Every argument with its value (full)"),
+                          t("Required arguments and those that differ from the defaults (minimal)"))),
+        selected = .report_params(), width = "100%"),
       shiny::checkboxInput(
         "check_updates",
         with_tip(t("Look for a newer version when tflplanner starts"),
@@ -1109,6 +1174,11 @@
         check_updates = isTRUE(input$check_updates))))
     }
   }, ignoreInit = TRUE)
+  shiny::observeEvent(input$report_params, {
+    if (!identical(input$report_params, .report_params())) {
+      guarded(suppressMessages(setup_tflplanner(report_params = input$report_params)))
+    }
+  }, ignoreInit = TRUE)
   shiny::observeEvent(input$save_language, {
     if (dirty()) {
       return(notify(t("There are unsaved changes. Save first."), "warning"))
@@ -1148,6 +1218,7 @@
     if (dirty()) {
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
+    if (!dlg_require(c(reg_path = t("Study folder (the one with study.yml)")))) return()
     s <- guarded(register_study(trimws(input$reg_path)))
     if (is.null(s)) return()
     shiny::removeModal()
@@ -1320,7 +1391,16 @@
     }
   }, ignoreInit = TRUE)
   shiny::observeEvent(input$ns_ok, {
-    if (!is.null(ns_id_problem(input$ns_id))) return()
+    if (!is.null(msg <- ns_id_problem(input$ns_id))) {
+      # (an empty ID: said as a missing field; another: its own reason)
+      if (!nzchar(trimws(input$ns_id %||% ""))) {
+        dlg_require(c(ns_id = t("Study ID (the folder name: letters, digits . _ -)")))
+      } else {
+        session$sendCustomMessage("rp-dlg-mark", list(all = list("ns_id"), mark = list("ns_id")))
+        notify(msg, "warning")
+      }
+      return()
+    }
     if (dirty()) {
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
@@ -1751,7 +1831,8 @@
                                    class = "btn-primary"))))
   })
   shiny::observeEvent(input$restore_show, {
-    shiny::req(has_study(), nzchar(input$restore_pick %||% ""))
+    shiny::req(has_study())
+    if (!dlg_require(c(restore_pick = t("Backup (the files as they were before an import)")))) return()
     id <- rv$study$meta$study_id
     pv <- guarded(preview_spec_backup(id, input$restore_pick))
     if (is.null(pv)) return()

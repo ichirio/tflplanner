@@ -7,11 +7,11 @@ skip_on_cran()
 
 tff_has_series <- function() {
   "tfl_arg_defs" %in% getNamespaceExports("tflspec") &&
-    tryCatch(is.data.frame(tflspec::tfl_arg_defs(template = "tflspec_v1/tflspec_summary")), error = function(e) FALSE)
+    tryCatch(is.data.frame(tflspec::tfl_arg_defs(template = "tflspec_v1/t_summary")), error = function(e) FALSE)
 }
 
 # a study with tflspec's fictional ADaM data and a series template report
-tff_study <- function(home, id, args, template = "tflspec_v1/tflspec_summary") {
+tff_study <- function(home, id, args, template = "tflspec_v1/t_summary") {
   skip_if_not_installed("cards")
   skip_if_not("tfl_ai_study_init" %in% getNamespaceExports("tflspec"))
   skip_if_not(tff_has_series(), "this tflspec has no series templates")
@@ -46,23 +46,25 @@ tff_field <- function(html, fid) {
 
 test_that("a template's data rows: their ids and datasets, a {param} filled, the report's own after", {
   skip_if_not(tff_has_series(), "this tflspec has no series templates")
-  r <- .tpl_data_rows("tflspec_v1/tflspec_summary")
+  # (with the template's params, as the app calls it: a dataset left at its default)
+  r <- .tpl_data_rows("tflspec_v1/t_summary", params = .tpl_params("tflspec_v1/t_summary"))
   expect_identical(r$id, "adsl_sub")
   expect_identical(r$from, "ADSL")
-  r <- .tpl_data_rows("tflspec_v1/tflspec_hierarchy", args = list(from = "ADAE"))
+  r <- .tpl_data_rows("tflspec_v1/t_hierarchy", args = list(from = "ADAE"),
+                      params = .tpl_params("tflspec_v1/t_hierarchy"))
   expect_identical(r$id, c("adsl_sub", "rec_sub"))
   expect_identical(r$from, c("ADSL", "ADAE"))
   # (from: "{from}" -- the report's argument, else the param's default, else NA)
-  r <- .tpl_data_rows("tflspec_v1/tflspec_hierarchy", args = list(from = "ADAE"))
+  r <- .tpl_data_rows("tflspec_v1/t_hierarchy", args = list(from = "ADAE"))
   expect_identical(r$from[r$id == "rec_sub"], "ADAE")
-  r <- .tpl_data_rows("tflspec_v1/tflspec_hierarchy", params = list(from = list(default = "ADCM")))
+  r <- .tpl_data_rows("tflspec_v1/t_hierarchy", params = list(from = list(default = "ADCM")))
   expect_identical(r$from[r$id == "rec_sub"], "ADCM")
-  expect_true(is.na(.tpl_data_rows("tflspec_v1/tflspec_hierarchy", params = list())$from[2L]))
+  expect_true(is.na(.tpl_data_rows("tflspec_v1/t_hierarchy", params = list())$from[2L]))
   # (the report's own rows after the template's; a row of the same id once)
   own <- list(list(id = "adsl_itt", from = "ADSL"), list(id = "adsl_sub", from = "ADSL"))
-  expect_identical(.tpl_data_rows("tflspec_v1/tflspec_summary", own = own)$id, c("adsl_sub", "adsl_itt"))
+  expect_identical(.tpl_data_rows("tflspec_v1/t_summary", own = own)$id, c("adsl_sub", "adsl_itt"))
   # (old data steps, a map: not rows)
-  expect_identical(.tpl_data_rows("tflspec_v1/tflspec_summary", own = list(steps = list()))$id, "adsl_sub")
+  expect_identical(.tpl_data_rows("tflspec_v1/t_summary", own = list(steps = list()))$id, "adsl_sub")
   # (a template of no series: none)
   expect_identical(nrow(.tpl_data_rows("demog")), 0L)
   expect_null(.tpl_series_file("no_such/x"))
@@ -85,8 +87,8 @@ test_that("a table field's columns are its data row's dataset's, the report's da
   # (nothing it can name: every column, as before)
   expect_setequal(unname(.choice_values("vars(zz_sub)", ctx0)), c("USUBJID", "TRT01A", "AGE", "AEDECOD"))
   skip_if_not(tff_has_series(), "this tflspec has no series templates")
-  prm <- .tpl_params("tflspec_v1/tflspec_summary")
-  ctx <- .tpl_table_ctx(data, NULL, rows = .tpl_data_rows("tflspec_v1/tflspec_summary"), params = prm)
+  prm <- .tpl_params("tflspec_v1/t_summary")
+  ctx <- .tpl_table_ctx(data, NULL, rows = .tpl_data_rows("tflspec_v1/t_summary"), params = prm)
   spec <- .tpl_table_spec(prm$labels, ctx)
   expect_identical(unname(.choice_vec(spec$choices[[1L]])), c("USUBJID", "TRT01A", "AGE"))
   expect_identical(unname(.choice_values(prm$denominator$sources, ctx)), "adsl_sub")
@@ -94,21 +96,21 @@ test_that("a table field's columns are its data row's dataset's, the report's da
 
 test_that("a !series default's value is the study's copy's, else the source's", {
   skip_if_not(tff_has_series(), "this tflspec has no series templates")
-  prm <- .tpl_params("tflspec_v1/tflspec_summary")
+  prm <- .tpl_params("tflspec_v1/t_summary")
   expect_identical(prm$formats$series, "formats")
   expect_null(prm$labels$series)
-  sv <- .tpl_series_value(list(study = list()), "tflspec_v1/tflspec_summary", prm$formats)
+  sv <- .tpl_series_value(list(study = list()), "tflspec_v1/t_summary", prm$formats)
   expect_identical(sv, tflspec::tfl_series_read("tflspec_v1")$values$formats)
   # a study with no copy of the series: the source's
   dir <- withr::local_tempdir()
-  expect_identical(.tpl_series_value(list(study = list(), dir = dir), "tflspec_v1/tflspec_summary", prm$formats), sv)
+  expect_identical(.tpl_series_value(list(study = list(), dir = dir), "tflspec_v1/t_summary", prm$formats), sv)
   # its copy, changed: the copy's
-  invisible(tfl_copy_templates(dir, "tflspec_v1/tflspec_summary"))
+  invisible(tfl_copy_templates(dir, "tflspec_v1/t_summary"))
   tfl_series_values_set(dir, "tflspec_v1", list(formats = list(mean = 3L)))
   own <- list(study = list(), dir = dir)
-  expect_identical(.tpl_series_value(own, "tflspec_v1/tflspec_summary", prm$formats), list(mean = 3L))
+  expect_identical(.tpl_series_value(own, "tflspec_v1/t_summary", prm$formats), list(mean = 3L))
   # (no series default, no series template: none)
-  expect_null(.tpl_series_value(list(), "tflspec_v1/tflspec_summary", prm$labels))
+  expect_null(.tpl_series_value(list(), "tflspec_v1/t_summary", prm$labels))
   expect_null(.tpl_series_value(list(), "demog", prm$formats))
 })
 
@@ -168,43 +170,43 @@ test_that("a summary card (demog's arguments): its columns ADSL's, its denominat
     card <- function() tpl_cards_html(output)
     html <- card()
     # (1) the labels' columns: ADSL's only
-    lab <- tff_field(html, "tpl_tflspec_v1_tflspec_summary__labels")
+    lab <- tff_field(html, "tpl_tflspec_v1_t_summary__labels")
     expect_match(lab, "value=\"AGE\"", fixed = TRUE)
     expect_false(grepl("AEDECOD", lab, fixed = TRUE))
     expect_false(grepl("PARAMCD", lab, fixed = TRUE))
     # (4) the denominator: the data row adsl_sub, not a dataset's name
     expect_match(html, "<option value=\"adsl_sub\"", fixed = TRUE)
     # (8) formats: the series' values light
-    fm <- tff_field(html, "tpl_tflspec_v1_tflspec_summary__formats")
+    fm <- tff_field(html, "tpl_tflspec_v1_t_summary__formats")
     expect_match(fm, "rp-tbl-cand", fixed = TRUE)
     expect_match(fm, "placeholder=\"2\"", fixed = TRUE)
     # (3) "(none)" on the table and on the pick
-    expect_match(html, "tplNone(&#39;tpl_tflspec_v1_tflspec_summary__labels&#39;, this)", fixed = TRUE)
+    expect_match(html, "tplNone(&#39;tpl_tflspec_v1_t_summary__labels&#39;, this)", fixed = TRUE)
 
     # (2) the first value typed: written, the card not drawn again until the table is left
-    session$setInputs(`tpl_tflspec_v1_tflspec_summary__labels` = tff_state(list(c("AGE", "Age (y"))))
+    session$setInputs(`tpl_tflspec_v1_t_summary__labels` = tff_state(list(c("AGE", "Age (y"))))
     expect_identical(.tpl_of(rv$p, "T-TF-1")$args$labels, list(AGE = "Age (y"))
     expect_false(grepl("Age (y", card(), fixed = TRUE))
-    session$setInputs(`tpl_tflspec_v1_tflspec_summary__labels` = tff_state(list(c("AGE", "Age (years)"))))
+    session$setInputs(`tpl_tflspec_v1_t_summary__labels` = tff_state(list(c("AGE", "Age (years)"))))
     expect_identical(.tpl_of(rv$p, "T-TF-1")$args$labels, list(AGE = "Age (years)"))
     expect_false(grepl("Age (years)", card(), fixed = TRUE))
-    session$setInputs(tpl_tbl_left = "tpl_tflspec_v1_tflspec_summary__labels")
+    session$setInputs(tpl_tbl_left = "tpl_tflspec_v1_t_summary__labels")
     expect_match(card(), "value=\"Age (years)\"", fixed = TRUE)
 
     # (8) an entry typed over is the report's; the others stay the series'; cleared, it goes back
     fstate <- function(mean) tff_state(list(c("N", ""), c("mean", mean), c("sd", "")), c("text", "number_text"))
-    session$setInputs(`tpl_tflspec_v1_tflspec_summary__formats` = fstate("1"))
+    session$setInputs(`tpl_tflspec_v1_t_summary__formats` = fstate("1"))
     expect_identical(.tpl_of(rv$p, "T-TF-1")$args$formats, list(mean = 1))
-    session$setInputs(`tpl_tflspec_v1_tflspec_summary__formats` = fstate(""))
+    session$setInputs(`tpl_tflspec_v1_t_summary__formats` = fstate(""))
     expect_false("formats" %in% names(.tpl_of(rv$p, "T-TF-1")$args))
 
     # (3) "(none)" on a table: !unset; the empty table it is drawn as is no edit
-    session$setInputs(`tpl_tflspec_v1_tflspec_summary__labels__none` = TRUE)
+    session$setInputs(`tpl_tflspec_v1_t_summary__labels__none` = TRUE)
     expect_true(.is_unset(.tpl_of(rv$p, "T-TF-1")$args$labels))
-    session$setInputs(`tpl_tflspec_v1_tflspec_summary__labels` = tff_state(list()))
+    session$setInputs(`tpl_tflspec_v1_t_summary__labels` = tff_state(list()))
     expect_true(.is_unset(.tpl_of(rv$p, "T-TF-1")$args$labels))
     # (and on the denominator's pick)
-    session$setInputs(`tpl_tflspec_v1_tflspec_summary__denominator` = "(none)")
+    session$setInputs(`tpl_tflspec_v1_t_summary__denominator` = "(none)")
     expect_true(.is_unset(.tpl_of(rv$p, "T-TF-1")$args$denominator))
   })
 })

@@ -67,10 +67,11 @@ test_that("tfl_ai_prepare() writes ai/ars/ only when asked, and AGENTS.md names 
   expect_false(any(grepl("^ai/ars/", r$files)))
   expect_false(any(grepl("ars/README.md", readLines(file.path(d, "ai", "AGENTS.md")),
                          fixed = TRUE)))
-  # a study already there: the guide written, AGENTS.md kept (and said so)
+  # a study already there: the guide written, AGENTS.md made again and naming it (6-2-7-2)
   expect_message(tfl_ai_prepare(d, book, study_id = "XYZ-DEMO-01", ars = TRUE),
-                 "tfl_ai_refresh_agents")
+                 "ai/.backup/", fixed = TRUE)
   expect_true(file.exists(file.path(d, "ai", "ars", "README.md")))
+  expect_true(any(grepl("ars/README.md", readLines(file.path(d, "ai", "AGENTS.md")), fixed = TRUE)))
   # a new study asking for it
   d <- adam_in(withr::local_tempdir())
   copy_series_templates(d, series = "tflspec_v1")

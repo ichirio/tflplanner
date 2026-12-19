@@ -23,8 +23,13 @@ test_that("a new study's company tokens are spec/options.yml's; study.yml says o
   root <- withr::local_tempdir()
   s <- new_study("SI-3", title = "A title", root = root)
   opt <- yaml::read_yaml(file.path(s$path, "spec", "options.yml"))
+  # (the built-in standards' tokens, the series' over their built-in
+  # default ones: tflplanner 1-2-2, 6-3-1; tflspec SR0341)
   co <- .builtin_standards()$default_tokens
+  ser <- yaml::read_yaml(file.path(tflspec::tfl_series_dir(test_series), "options.yml"))$tokens
+  co$value[co$name %in% names(ser)] <- unlist(ser[co$name[co$name %in% names(ser)]])
   expect_identical(unlist(opt$tokens)[co$name], stats::setNames(co$value, co$name))
+  expect_identical(opt$tokens[names(ser)], ser)
   st <- yaml::read_yaml(file.path(s$path, "study.yml"))
   expect_false(any(co$name %in% names(st$tokens)))
   # the study tab shows them as the study's values
@@ -47,6 +52,32 @@ test_that("editing a field or Save does not put up the busy veil", {
   expect_match(js, "#save", fixed = TRUE)
   expect_match(js, "if (e.target && e.target.closest && e.target.closest(quiet)) return;",
                fixed = TRUE)
+})
+
+test_that("an update with no input in it is not sent", {
+  # (shiny 1.14 queues a send for every input set: a form drawn again sent
+  # one empty update -- a round trip and a server flush -- an input)
+  js <- .updating_js
+  expect_match(js, "if (values && typeof values === 'object' && !Object.keys(values).length) return;",
+               fixed = TRUE)
+  expect_match(js, "return send.call(this, values);", fixed = TRUE)
+  expect_match(js, "if (app.rpNoEmpty) return;", fixed = TRUE)
+  # (only for the shiny versions with the fault: none other is touched)
+  expect_match(js, "if (!/^1[.]1[1-6][.]/.test(v)) return;", fixed = TRUE)
+})
+
+test_that("the session's start veils the page till the server has been idle a second", {
+  # (8-7-7: nothing to click before the first screen is drawn; the background
+  # poll, busy a moment every few seconds, does not hold the veil)
+  js <- .updating_js
+  expect_match(js, "h.add('rp-starting');", fixed = TRUE)
+  expect_match(js, "done = setTimeout(function() { h.remove('rp-starting'); }, 1000);", fixed = TRUE)
+  expect_match(js, "$(document).on('shiny:busy', function() { clearTimeout(done); });", fixed = TRUE)
+  expect_match(js, "shiny:disconnected', function() { clearTimeout(done); h.remove('rp-starting'); }",
+               fixed = TRUE)
+  html <- as.character(app_ui())
+  expect_match(html, "html.rp-starting body::after { visibility: visible;", fixed = TRUE)
+  expect_match(html, "html.rp-starting body::before { visibility: visible; }", fixed = TRUE)
 })
 
 test_that("the study's fields and their tokens are tflspec's list", {

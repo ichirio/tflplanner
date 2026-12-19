@@ -106,6 +106,18 @@ test_that("a dataset with no file: once for the study and under each report read
   expect_identical(unique(r$level[r$rule == "D01"]), "error")
 })
 
+test_that("a dataset whose file is there with another extension: no D01 (1-10-4)", {
+  skip_on_cran()
+  s <- .rv_sample()
+  ad <- file.path(s$path, "data", "adam")
+  file.rename(file.path(ad, "adae.rds"), file.path(ad, "adae.xpt"))
+  d <- s$planner$ard$datasets
+  d$path[d$dataset == "ADAE"] <- "data/adam/adae.sas7bdat"
+  s$planner$ard$datasets <- d
+  r <- study_review(s, data = "none", lang = "en")
+  expect_false(any(r$rule == "D01"))
+})
+
 test_that("the data rules on the sample: a misspelt column, a value the code list lacks", {
   skip_on_cran()
   s <- .rv_sample()
@@ -299,4 +311,26 @@ test_that("P02: a program calling a function tflspec no longer has", {
   # a file that does not parse is passed over
   put("broken.R", "library(tflspec)", "set_levels(")
   expect_false("programs/broken.R" %in% .rule_p02(list(path = root, planner = p))$row)
+})
+
+test_that("R01: a study header that prints the report's title ({OUTPUT_TITLE}) gives it one (#1186)", {
+  local_home()
+  p <- add_output(new_planner(), "T1", type = "table", description = "one", population = "SAF")
+  p <- add_output(p, "T2", type = "table", description = "two", population = "SAF")
+  p <- set_sheet_rows(p, "header", NA, data.frame(line = "1", center = "{OUTPUT_TITLE}"))
+  p <- set_sheet_rows(p, "tokens", "T1", data.frame(name = "OUTPUT_TITLE", value = "Age"))
+  testthat::local_mocked_bindings(tfl_report_tokens = function(spec, output_id, ...) {
+    c(OUTPUT_LABEL = paste("Table", output_id), OUTPUT_TITLE = if (output_id == "T1") "Age" else "")
+  }, .package = "tflspec")
+  r <- review_problems(p, lang = "en")
+  # T1 has a title the header prints; T2's is empty: still none
+  expect_false(.has(r, "R01", "T1"))
+  expect_true(.has(r, "R01", "T2", "titles"))
+  rd <- .title_token_reader(p)
+  expect_true(rd("T1"))
+  expect_false(rd("T2"))
+  # (a study header without {OUTPUT_TITLE}: no report's tokens read at all)
+  p2 <- set_sheet_rows(p, "header", NA, data.frame(line = "1", center = "{STUDY_ID}"))
+  testthat::local_mocked_bindings(tfl_report_tokens = function(...) stop("read"), .package = "tflspec")
+  expect_false(.title_token_reader(p2)("T1"))
 })

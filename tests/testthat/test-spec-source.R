@@ -41,7 +41,7 @@ test_that("a save records each definition file's fingerprint", {
   home <- spec_home()
   s <- spec_study()
   st <- .read_state("SP-1", home)
-  expect_identical(st$format, 2L)
+  expect_identical(st$format, .state_format)
   expect_setequal(names(st$files), .spec_files_yaml(s$path))
   expect_true(all(c("study.yml", "spec/toc.yml", "spec/outputs/T-1.yml",
                     "spec/outputs/T-2.yml") %in% names(st$files)))
@@ -78,6 +78,37 @@ test_that("a direct edit that reads is taken in on open", {
   o2 <- save_study(o)
   expect_identical(sheet_rows(open_study("SP-1")$planner, "titles", "T-1")$center,
                    "New title")
+})
+
+test_that("report files added outside the app: checked in one pass, nothing bridged, each report resolved once", {
+  spec_home()
+  s <- spec_study()
+  for (k in 3:5) {
+    o <- tflspec::tfl_read_output(report_file(s, "T-1"))
+    o$id <- paste0("T-", k)
+    tflspec::tfl_write_output(o, report_file(s, o$id))
+  }
+  n <- new.env()
+  n$check <- n$bridge <- n$resolve <- 0L
+  check_real <- .check_spec
+  output_real <- .code_output
+  local_mocked_bindings(
+    .check_spec = function(...) {
+      n$check <- n$check + 1L
+      check_real(...)
+    },
+    .code_spec_bridged = function(...) {
+      n$bridge <- n$bridge + 1L
+      NULL
+    },
+    .code_output = function(...) {
+      n$resolve <- n$resolve + 1L
+      output_real(...)
+    })
+  o <- suppressMessages(open_study("SP-1"))
+  expect_identical(o$spec$status, "adopted")
+  expect_setequal(o$spec$outputs, c("T-3", "T-4", "T-5"))
+  expect_identical(c(n$check, n$bridge, n$resolve), c(1L, 0L, 3L))
 })
 
 test_that("a direct edit that does not read: open as saved, no save, write back or reload", {
@@ -122,7 +153,7 @@ test_that("a figure's design taken out of its file, or put back, is taken in", {
   o <- tflspec::tfl_read_output(f)
   # (a figure with no design names its kind's style: every report names a
   # template, tflspec#1078)
-  o$template <- list(name = paste0(test_series, c("/standard_letter", "/standard_figure_style")))
+  o$template <- list(name = paste0(test_series, c("/page_standard", "/style_figure")))
   o$content <- list()
   o$data$steps <- NULL
   for (k in c("plot", "plots", "compose", "ggplot2_version")) o[[k]] <- NULL
@@ -134,9 +165,9 @@ test_that("a figure's design taken out of its file, or put back, is taken in", {
   r <- suppressMessages(open_study("SP-2"))
   expect_identical(r$spec$status, "adopted")
   # (read back from its file, the report names its kind's style
-  # (standard_letter, standard_figure_style); the layers carry the drawing, so the
+  # (page_standard, style_figure); the layers carry the drawing, so the
   # preset's name is not kept until tflspec#1074 saves `template: {name:
-  # tflspec_v1/km_simple, ...}`; the drawing itself is the design's)
+  # tflspec_v1/f_km_fn, ...}`; the drawing itself is the design's)
   back <- fig_design(r$planner, "F-1")
   expect_null(back$template)
   expect_identical(back$layers, fig_design(s$planner, "F-1")$layers)
@@ -294,8 +325,8 @@ edit_data_yml <- function(s) {
   writeLines(sub("label: Screened Set", "label: Enrolled Set", readLines(f), fixed = TRUE), f)
 }
 template_report <- function(id = "T-TPL", args = list(by = "TRT01A", categorical = "SEX")) {
-  tflspec::tfl_output(id, "table", label = "Demographics", common = list(population = "SAF"),
-                      template = list(name = "demog", args = args))
+  tflspec::tfl_set_report_set(tflspec::tfl_output(id, "table", label = "Demographics",
+                      template = list(name = "demog", args = args)), "SAF")
 }
 # the app's reload: the files read, `mine` merged over them, then a save
 merge_and_save <- function(base, mine, home) {

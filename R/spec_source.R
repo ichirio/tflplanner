@@ -299,6 +299,7 @@
     # open as last saved, and no save until they are changed)
     a <- tryCatch(.spec_attach(s), tflspec_spec_form = function(e) e)
     if (inherits(a, "tflspec_spec_form")) {
+      .old_names_check(s$path)
       s$spec <- list(status = "invalid", files = diff, problems = .old_form_problems(a, s$path),
                      old_form = TRUE)
       return(s)
@@ -318,6 +319,7 @@
   problems <- attr(r, "problems")
   attr(r, "problems") <- NULL
   if (.has_errors(problems)) {
+    if (isTRUE(attr(r, "old_form"))) .old_names_check(s$path)
     s$spec <- list(status = "invalid", files = diff, problems = problems,
                    old_form = isTRUE(attr(r, "old_form")))
     return(s)
@@ -329,7 +331,7 @@
   # what changed, checked as an import is: its R cells, its figure
   # designs, the programs of the reports it touches written and parsed
   if (length(chg)) {
-    problems <- rbind(problems, .check_spec(r, .changed_outputs(n, r, chg)))
+    problems <- rbind(problems, .check_spec(.read_in_step(r), .changed_outputs(n, r, chg)))
     if (.has_errors(problems)) {
       s$spec <- list(status = "invalid", files = diff, problems = problems)
       return(s)
@@ -352,6 +354,11 @@
   for (k in chg) a <- .set_study_part(a, k, inc[[k]])
   r <- .spec_attach(a)
   .write_state(r, home)
+  # (a state of an earlier form put right from files nobody changed: no notice)
+  if (!length(changed) && .state_is_old(st)) {
+    r$spec <- list(status = "same", files = diff)
+    return(.spec_said_keys(r))
+  }
   r$spec <- list(status = "adopted", files = diff[diff$status != "same", ,
                                                   drop = FALSE],
                  parts = chg, outputs = out,
@@ -360,6 +367,18 @@
                  # made against (merged with .merge_parts())
                  was = list(planner = s$planner, meta = s$meta))
   .spec_said_keys(r)
+}
+
+# A study just read from its files (.read_spec()) with its view and its
+# spec in step, as .spec_attach() puts them: its programs are then made
+# from the spec read, not from a spec the bridge writes again from the view
+# (the whole study written to a temporary folder, read back).  A study
+# whose spec is already in step, or that has none, is as it is.
+.read_in_step <- function(s) {
+  p <- s$planner
+  if (is.null(p$spec) || !is.null(p$spec$base)) return(s)
+  s$planner <- .spec_rebase(.spec_codelist_refs(p), s$meta)
+  s
 }
 
 # A study opened (`s`, its `spec` the open's status) whose study.yml has keys
@@ -560,6 +579,32 @@ spec_status <- function(study, home = tflplanner_home()) {
       ".  Open the study again (or reload_from_spec()) to take them in, or ",
       "write_spec() to write them back from the last save."),
       call = NULL, files = files))
+}
+
+# A study (its folder `root`) whose reports name the bundled series' old
+# template names (tflspec 9-3-3, canon 12-14) is not opened (1-1-8-3): it
+# stops, saying so and the one line of R that renames them.  The reports
+# are read on their own, an old name being tflspec's old form
+# `old_template_name`; a tflspec without that form finds none.
+.old_names_check <- function(root) {
+  out_dir <- file.path(root, study_layout()[["spec"]], "outputs")
+  files <- sort(list.files(out_dir, "\\.ya?ml$", recursive = TRUE, full.names = TRUE))
+  hit <- vapply(files, function(f) tryCatch({
+    suppressMessages(suppressWarnings(tflspec::tfl_read_output(f)))
+    FALSE
+  }, tflspec_old_form = function(e) identical(e$form, "old_template_name"),
+  error = function(e) FALSE), NA)
+  if (!any(hit)) return(invisible())
+  dir <- normalizePath(root, "/", mustWork = FALSE)
+  stop(structure(class = c("tflplanner_old_template_names", "error", "condition"),
+    list(message = sprintf(.old_names_msg(), paste(basename(files[hit]), collapse = ", "),
+                           sprintf("tflspec::tfl_spec_rename_templates(\"%s\")", dir)),
+         call = NULL, files = files[hit])))
+}
+
+# (its English, the key of its translation: one of .error_templates)
+.old_names_msg <- function() {
+  .error_templates[startsWith(.error_templates, "The study has old names of the bundled templates")][[1L]]
 }
 
 .spec_invalid_condition <- function(problems) {

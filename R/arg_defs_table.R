@@ -51,7 +51,7 @@
   kv <- .type_split(sub("^(map|vec)<(.*)>$", "\\2", ty), ",")
   if (length(kv) != 2L) return(NULL)
   # (a map of maps, map<K,map<K2,V>>: a row an inner entry, its two keys
-  # and its value -- tflspec_summary's nest and value_labels)
+  # and its value -- t_summary's nest and value_labels)
   if (identical(shape, "map") && grepl("^map<.*>$", kv[[2L]])) {
     kv2 <- .type_split(sub("^map<(.*)>$", "\\1", kv[[2L]]), ",")
     if (length(kv2) != 2L || grepl("^(map|rows|list)<", kv2[[2L]])) return(NULL)
@@ -505,7 +505,8 @@
   shiny::tags$tr(
     class = paste("rp-tbl-row", if (isTRUE(cand)) "rp-tbl-cand"),
     lapply(seq_along(spec$cols), function(j) {
-      shiny::tags$td(class = paste0("rp-tbl-td rp-tbl-k-", spec$kinds[[j]]),
+      shiny::tags$td(class = paste0("rp-tbl-td rp-tbl-k-", spec$kinds[[j]],
+                                    if (spec$cols[[j]] %in% c("id", "label")) paste0(" rp-tbl-c-", spec$cols[[j]])),
                      .tbl_cell(spec$kinds[[j]], cells[[j]] %||% "", dls[[j]], spec$choices[[j]], lang,
                                ph = if (length(ph) >= j) ph[[j]]))
     }),

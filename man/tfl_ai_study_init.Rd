@@ -45,14 +45,15 @@ report starts from are the study's copy of a series
 (\verb{template: \{name: <series>/<name>\}}).  Copy the series as the next
 step, with \code{tflplanner::tfl_copy_templates()}; this function makes no
 copy.  A study made in tflplanner already has its copy.  Edit the
-copy if the study needs it (the page in \code{standard_letter.yml} \verb{page:},
-the cards every table starts from in \code{standard_table_style.yml}
+copy if the study needs it (the page in \code{page_standard.yml} \verb{page:},
+the cards every table starts from in \code{style_table.yml}
 \verb{content:}), and
 then let the AI make the reports.
 
 The study's \code{spec/options.yml} holds the rounding and the company's
-\verb{tokens:} (\code{COMPANY}, \code{STATUS}), copied from the package's sample standard;
-#1051 T1 moves it into the standard catalog.
+\verb{tokens:} (\code{COMPANY}, \code{STATUS}) of the study's series: those of its copy's
+\code{options.yml} when the study already has its copy, else none -- the copy
+made after (\code{\link[=tfl_copy_templates]{tfl_copy_templates()}}) gives them.
 }
 \examples{
 d <- file.path(tempdir(), "study-init")

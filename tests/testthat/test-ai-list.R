@@ -75,7 +75,7 @@ test_that("an official run says the AI's reports whose draft changed or that lea
   expect_identical(w$confirm, character())
   # a report in the study whose ai: block leaves a place to confirm
   dir.create(file.path(d, "spec", "outputs"), recursive = TRUE)
-  o <- tflspec::tfl_output("T-3", "table", template = list(name = "tflspec_v1/standard_letter+standard_table_style"))
+  o <- tflspec::tfl_output("T-3", "table", template = list(name = "tflspec_v1/page_standard+style_table"))
   o$ai <- list(confirm = list(list(where = "content", item = "plan_cells", why = "the denominator")))
   tflspec::tfl_write_output(o, file.path(d, "spec", "outputs", "T-3.yml"))
   w <- .ai_run_warnings(d, c("T-1", "T-2", "T-3"))
@@ -129,6 +129,31 @@ test_that("step 4: Tick only those not in the study yet", {
                  t = function(x) x)
 }
 
+test_that("step 4: the list is read only once its tab is opened, then as before", {
+  n <- 0L
+  local_mocked_bindings(.ai_list = function(dir) {
+    n <<- n + 1L
+    .copy_list()
+  }, .ai_adopt_plan = .copy_plan)
+  ver <- shiny::reactiveVal(0L)
+  shiny::testServer(function(input, output, session) {
+    ai_list_server(input, output, session, function() tempdir(), ver,
+                   function(...) TRUE, notify = function(...) NULL, guarded = function(x) x,
+                   t = function(x) x, shown = .ai_list_opened(input))
+  }, {
+    session$setInputs(step = "prepare")
+    expect_identical(n, 0L)
+    session$setInputs(step = "list")
+    expect_identical(n, 1L)
+    expect_match(output$list_ticked$html, "2 ticked", fixed = TRUE)
+    # (another step, then the answers checked again: read again, as before)
+    session$setInputs(step = "check")
+    ver(1L)
+    session$flushReact()
+    expect_identical(n, 2L)
+  })
+})
+
 test_that("step 4: the buttons tick the new, the updated and the changed drafts", {
   .copy_mocks()
   shiny::testServer(.copy_app, {
@@ -177,4 +202,82 @@ test_that("step 4: one confirmation; overwrite copies both, the other button onl
     expect_identical(calls[[3]], list(outputs = "B", overwrite = TRUE))
     expect_length(shown, 1L)
   })
+})
+
+test_that("step 4: the adopt button is off while it adopts and on again after, on an error too", {
+  sent <- list()
+  fail <- FALSE
+  local_mocked_bindings(
+    tfl_ai_adopt = function(dir, outputs, overwrite = FALSE, ...) {
+      # (the button is already off while the adopt runs)
+      sent[[length(sent) + 1L]] <<- list(type = "running")
+      if (fail) stop("adopt failed")
+      invisible(data.frame(output_id = outputs))
+    },
+    .package = "tflplanner")
+  local_mocked_bindings(removeModal = function(...) NULL, .package = "shiny")
+  .copy_mocks()
+  shiny::testServer(.copy_app, {
+    session$sendCustomMessage <- function(type, message) {
+      sent[[length(sent) + 1L]] <<- list(type = type, id = message$id, on = message$on)
+    }
+    states <- function() {
+      vapply(sent, function(m) if (identical(m$type, "running")) "run" else
+        if (isTRUE(m$on)) "off" else "on", "")[vapply(sent, function(m)
+          identical(m$type, "running") || (identical(m$type, "ai-disable") && grepl("adopt$", m$id)), NA)]
+    }
+    session$setInputs(adopt = 1)
+    session$setInputs(adopt_fresh = 1)
+    expect_identical(states(), c("off", "run", "on"))
+    sent <<- list()
+    fail <<- TRUE
+    session$setInputs(adopt_fresh = 2)
+    expect_identical(states(), c("off", "run", "on"))
+  })
+})
+
+test_that("no information or warning toast stays until closed: duration = NULL only where the user acts", {
+  # (the toasts that stay: the language change, with its Reload link)
+  root <- test_path("..", "..", "R")
+  skip_if_not(dir.exists(root))
+  found <- character()
+  walk <- function(e, f) {
+    if (missing(e) || is.null(e)) return(invisible())
+    if (is.call(e)) {
+      fn <- e[[1]]
+      nm <- if (is.call(fn) && identical(fn[[1]], as.name("::"))) as.character(fn[[3]]) else if (is.name(fn)) as.character(fn)
+      if (identical(nm, "showNotification")) {
+        d <- e[["duration"]]
+        if (!is.null(names(e)) && "duration" %in% names(e) && is.null(d)) found <<- c(found, f)
+      }
+      for (i in seq_along(e)) {
+        walk(e[[i]], f)
+      }
+    } else if (is.pairlist(e) || is.expression(e)) {
+      for (i in seq_along(e)) walk(e[[i]], f)
+    }
+  }
+  for (f in list.files(root, pattern = "[.]R$", full.names = TRUE)) {
+    for (e in parse(f, keep.source = FALSE)) walk(e, basename(f))
+  }
+  expect_identical(sort(found), "srv_study.R")
+})
+
+test_that("#1185: step 4's RTF is the latest official run's, else the build's, else none", {
+  d <- withr::local_tempdir()
+  run <- file.path(d, "runs", "20261219_1000_all")
+  dir.create(file.path(run, "output", "tfl"), recursive = TRUE)
+  dir.create(file.path(d, "output", "tfl"), recursive = TRUE)
+  file.create(file.path(run, "output", "tfl", c("t-1.rtf", "T-3.rtf")))
+  file.create(file.path(d, "output", "tfl", "t-2.rtf"))
+  local_mocked_bindings(.latest_ok = function(study, ids, ...) {
+    data.frame(output_id = ids, path = ifelse(ids %in% c("T-1", "T-3"), run, NA_character_))
+  })
+  got <- .ai_list_rtf(d, c("T-1", "T-2", "T-3", "T-4"),
+                      c("output/tfl/t-1.rtf", "output/tfl/t-2.rtf", NA, "output/tfl/t-4.rtf"))
+  expect_identical(got, c(file.path(run, "output/tfl/t-1.rtf"), "output/tfl/t-2.rtf",
+                          file.path(run, "output", "tfl", "T-3.rtf"), NA_character_))
+  # an opener that fails: why, for the notice
+  expect_match(.ai_open_file("x.rtf", function(f) stop("no viewer")), "no viewer")
+  expect_null(.ai_open_file("x.rtf", function(f) invisible(f)))
 })

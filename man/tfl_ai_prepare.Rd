@@ -95,8 +95,8 @@ one at a time): the new requests are named after those there
 (\code{ae-2}), a report asked for already stops the call (\code{overwrite = TRUE} asks for it again), \code{spec/toc.yml} gets the new reports at its
 end, and the workbook's text is \verb{ai/toc_shell-<workbook>.md}.  With
 \code{add}, \code{overwrite} is about the requests alone: the study's
-\code{study.yml}, \code{spec/data.yml}, \code{spec/defaults.yml} and the agent's
-files are kept as they are.}
+\code{study.yml}, \code{spec/data.yml} and \code{spec/defaults.yml} are kept as
+they are (the instruction files under \code{ai/} are made again, as always; \code{AGENTS.md}, \code{.github/copilot-instructions.md} and \code{run.R} are kept).}
 
 \item{templates}{\code{TRUE} (default): the agent writes a report with one of
 the study's templates where it fits (\verb{template: \{name, <argument>: <value>\}}, and the
@@ -162,7 +162,8 @@ whatever tool the PC has (PowerShell, Python, R).  \code{character()}
 unclear (a SAP, a data guide): their paths.  A study's documents live
 in the study folder (its \verb{docs/}): one inside the folder is read where
 it is, never copied -- a \code{.md} / \code{.txt} at its own path; a \code{.docx},
-\code{.pdf} or workbook, which an agent in the editor cannot read, as its
+\code{.pptx}, \code{.pdf}, workbook, \code{.csv} / \code{.tsv}, \code{.rtf} or \code{.html}, which
+an agent in the editor cannot read well, as its
 text written to \verb{ai/docs/<name>.md} (\code{\link[=tfl_ai_doc_text]{tfl_ai_doc_text()}}: the headings
 and tables kept).  One outside the study folder is copied into
 \verb{ai/docs/} (the agent works in the study folder), the text beside it
@@ -288,7 +289,15 @@ folder gets \code{ai/AGENTS.md} (the instructions: what the agent reads, how
 it asks, what a draft holds), \code{AGENTS.md} and
 \code{.github/copilot-instructions.md} (short: read \code{ai/AGENTS.md}), \code{run.R}
 (\code{\link[=tfl_ai_run]{tfl_ai_run()}}: the check from the command line, with the ARD and RTF)
-and \code{ai/decisions.md}, which is never written over.  One message
+and \code{ai/decisions.md}, which is never written over.  The instruction
+files under \code{ai/} are the package's and are not to be edited: each call makes them
+all again from the installed version, adding or not, the ones it
+replaces with a different text copied to \verb{ai/.backup/<date-time>/} and
+named in a message (see \code{\link[=tfl_ai_refresh_agents]{tfl_ai_refresh_agents()}}, which does the same
+alone, \code{ai/.claude/settings.json} among them).  A study's own wishes go
+in its settings (\code{study.yml}'s \verb{ai:} keys, these arguments), in
+\code{ai/decisions.md} or in the company's reference
+(\code{\link[=tfl_ai_reference_build]{tfl_ai_reference_build()}}).  One message
 (\code{ai/agent_prompt.md}) starts the agent: with one request, then a menu, or
 with a batch of all the requests (\code{ai: run}); \code{ai/progress.md}, the work
 queue (every request \code{todo}; never written over), says where it goes on.

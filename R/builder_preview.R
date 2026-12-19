@@ -223,7 +223,8 @@ header_token_labels <- function(choices, tokens = NULL) {
 
 # A page's sample in HTML: each line in three parts (left, centre, right),
 # the {PLACEHOLDERS} filled as a first page would have them.
-.page_sample_html <- function(x, output_id, study_id, body, program = "") {
+.page_sample_html <- function(x, output_id, study_id, body, program = "",
+                              root = NULL) {
   # the report's tokens, as its program gives them ({OUTPUT_LABEL} ...;
   # the study's, {STUDY_ID} {COMPANY} ..., from its spec: canon 12-01)
   tok <- tryCatch(tflspec::tfl_report_tokens(
@@ -248,12 +249,17 @@ header_token_labels <- function(choices, tokens = NULL) {
     length(m) && all(nm %in% names(tok)) && !any(nzchar(trimws(tok[nm]))) &&
       !nzchar(gsub("[][[:space:]<>():;,.|/-]", "", gsub(rx, "", txt)))
   }
+  prog <- .preview_program(program, root)
   fill <- function(s) {
     if (is.na(s)) return("")
     for (k in names(tok)) s <- gsub(paste0("{", k, "}"), tok[[k]], s, fixed = TRUE)
     s <- gsub("{PAGE}", "1", s, fixed = TRUE)
     s <- gsub("{TOTAL_PAGES}", "N", s, fixed = TRUE)
     s <- gsub("{STUDY_ID}", study_id, s, fixed = TRUE)
+    # the longer tokens first: {PROGRAM_FULL} is never read as {PROGRAM}
+    s <- gsub("{PROGRAM_FULL}", prog[["full"]], s, fixed = TRUE)
+    s <- gsub("{PROGRAM_NAME}", prog[["name"]], s, fixed = TRUE)
+    s <- gsub("{PROGRAM_DIR}", prog[["dir"]], s, fixed = TRUE)
     s <- gsub("{PROGRAM}", program %||% "", s, fixed = TRUE)
     s <- gsub("{DATETIME}", format(Sys.time(), "%Y-%m-%d %H:%M"), s, fixed = TRUE)
     s <- gsub("{output_id}", output_id, s, fixed = TRUE)
@@ -292,6 +298,24 @@ header_token_labels <- function(choices, tokens = NULL) {
     htmltools::div(class = "rp-page-body", body),
     block("footnotes", "note"),
     htmltools::div(class = "rp-page-foot", block("footer", "foot")))
+}
+
+# The program tokens of the page sample (as rtfreporter fills them):
+# {PROGRAM_FULL} is the report's program in the study folder, made absolute
+# -- what a run from the study folder prints; an official run's copy is
+# under runs/<date_time>_all/, which the sample cannot know -- with the
+# system's separator; with no study, the program as given
+.preview_program <- function(program, root = NULL) {
+  program <- program %||% ""
+  if (is.na(program) || !nzchar(program)) return(c(full = "", name = "", dir = ""))
+  rel <- program
+  full <- program
+  if (!is.null(root) && length(root) == 1L && !is.na(root) && nzchar(root)) {
+    rel <- file.path(study_layout()[["programs_tfl"]], program)
+    full <- file.path(normalizePath(root, winslash = "/", mustWork = FALSE), rel)
+    if (.Platform$OS.type == "windows") full <- gsub("/", "\\\\", full)
+  }
+  c(full = full, name = basename(program), dir = dirname(rel))
 }
 
 # Is the report's page landscape?  With a spec, its page resolved (its own,
@@ -341,14 +365,19 @@ header_token_labels <- function(choices, tokens = NULL) {
 
 # The preview table's <colgroup> and width: the report's widths
 # (`col_rel_width`, as the RTF is laid out) over the card's width, else the
-# pages' longest lines; NULL when there is no column
+# pages' longest lines; NULL when there is no column.  Never narrower than
+# the pages' longest lines: a narrow card (1100 px) scrolls the table, it
+# does not wrap a value ("73 (93.6" / ")") or cut a column (#1186)
 .pv_colgroup <- function(rel, n, fallback) {
   if (!n) return(NULL)
   col <- function(w) htmltools::tags$col(style = paste0("width: ", w, ";"))
   if (is.numeric(rel) && length(rel) == n && all(is.finite(rel)) && all(rel > 0)) {
+    least <- if (!is.null(fallback) && length(fallback) == n) {
+      sprintf("max(36em, calc(%dch + %dpx))", sum(as.integer(fallback)), 12L * n)
+    } else "36em"
     return(list(group = htmltools::tags$colgroup(lapply(
       sprintf("%.3f%%", rel / sum(rel) * 100), col)),
-      style = "width: 100%; min-width: 36em;"))
+      style = sprintf("width: 100%%; min-width: %s;", least)))
   }
   if (is.null(fallback) || length(fallback) != n) return(NULL)
   w <- sprintf("calc(%dch + 12px)", as.integer(fallback))
@@ -446,7 +475,9 @@ preview_html <- function(pages, max_pages = 3L, align = "center") {
   htmltools::tagList(lapply(seq_len(n), function(i) one(pages[[i]], i)))
 }
 
-# A table of records (`data: {source: dataset}`), one with parts
+# A table of records (`data: {source: dataset}`), a listing (its records
+# the `data:` row it prints, spec 9-3: the model's `data$source` is
+# "dataset" too), one with parts
 # (plan_append()), or one from a template: its pages are its content run on
 # the objects its program makes -- `data` its records, `ard` the report's ARD
 # as read -- not the ARD's sheets (a template's items are not in them: the

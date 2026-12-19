@@ -54,8 +54,8 @@ differ, trust the package, not this file, and fetch the matching copy with
 5. **`id` (`output_id`) is the key.**  A report file names one template,
    `template: {name: <series>/<template>}`, and says only what differs from
    it.  The page and the cards every report starts from are the study's copy
-   of a series (`spec/series/<series>/templates/standard_letter.yml` `page:`,
-   `standard_table_style.yml` `content:`), which the report's template extends.
+   of a series (`spec/series/<series>/templates/page_standard.yml` `page:`,
+   `style_table.yml` `content:`), which the report's template extends.
 6. **Write values as YAML**: a list `[TRT01A, SEX]`, a map
    `{AGE: Age (years)}`, a number, `true` / `false`; a cell template is
    always quoted (`"{n} ({p:.1f%})"`); `!r` marks R code and only where the
@@ -93,9 +93,15 @@ The written program is what a study keeps: it needs rtfreporter (and
 cards), not tflspec.
 
 Listings (`plan_listing` items, §11) and figures (`ggplot`, `geom_*` ...
-items, §7) are report files too.  The sheet spec (Appendix A) runs the same
-way: `tfl_ard_code()` / `tfl_build_ard()`, `tfl_table_code()` /
-`tfl_table_plan()`, `tfl_report_code()` / `tfl_report()`.
+items, §7) are report files too, and are made the same way:
+**`tfl_run_output(id, dir)` makes any report's RTF** -- a table, a listing
+or a figure -- from its file: its ARD, its data, its content and its page,
+written where `tfl_report_path()` says.  `tfl_content_run()` is for a
+table's plan by hand (a listing's content needs its records, a figure's
+its datasets, which `tfl_run_output()` gives).  The sheet spec
+(Appendix A) runs the same way: `tfl_ard_code()` / `tfl_build_ard()`,
+`tfl_table_code()` / `tfl_table_plan()`, `tfl_report_code()` /
+`tfl_report()`.
 
 ---
 
@@ -112,6 +118,7 @@ library(tflplanner)
 # none, so it is copied below)
 d <- file.path(tempdir(), "XYZ-ONC-01")
 dir.create(file.path(d, "adam"), recursive = TRUE, showWarnings = FALSE)
+# haven writes the XPT: a Suggests, not installed with the packages -- install.packages("haven")
 for (x in c("adsl", "adae", "adrs", "adlb")) {
   df <- getExportedValue("tflspec", x)
   for (v in names(df)) if (is.factor(df[[v]])) df[[v]] <- as.character(df[[v]])
@@ -128,16 +135,13 @@ file.copy(tfl_series_dir("tflspec_v1"), file.path(d, "spec", "series"), recursiv
 tfl_ai_unpack(system.file("ai", "example", "onco-answer.md", package = "tflplanner"),
               d, overwrite = TRUE)
 
-# the ARD, then each table: its plan and its RTF
+# the study ARD (output/ard/), then each report's RTF (output/tfl/<id>.rtf):
+# tfl_run_output() is the same call for a table, a listing and a figure
 st   <- tfl_read_study_spec(d)
 outs <- tfl_read_outputs(d)
-ard  <- tfl_build_ard(st, dir = d, save = FALSE)
-for (id in names(outs)) {
-  o    <- tfl_resolve_output(outs[[id]], st)
-  plan <- tfl_content_run(o, subset(ard, output_id == id))
-  generate_rtfreport(tfl_report(o, content = plan, study = st),
-                     file.path(d, paste0(id, ".rtf")), overwrite = TRUE)
-}
+ard  <- tfl_build_ard(st, dir = d)
+for (id in names(outs)) print(tfl_run_output(id, dir = d))
+# a table's content, as the code its program keeps
 cat(tfl_content_code(tfl_resolve_output(outs[["T-14-1-1"]], st)), sep = "\n")
 ```
 
@@ -254,14 +258,16 @@ spec/_<name>.yml            a note, never read (_assumptions.yml)
 ```r
 st   <- tfl_read_study_spec("XYZ-001")          # the study's files
 outs <- tfl_read_outputs("XYZ-001")             # the reports, by id
-o    <- tfl_resolve_output(outs[["T-1"]], st)   # the report over its layers
 ard  <- tfl_build_ard(st, dir = "XYZ-001")      # the study ARD: every report's analysis:
-cat(tfl_content_code(o), sep = "\n")            # the table's plan, as code
+tfl_run_output("T-1", dir = "XYZ-001")          # a report's RTF: a table, a listing or a figure alike
+o    <- tfl_resolve_output(outs[["T-1"]], st)   # the report over its layers
+cat(tfl_content_code(o), sep = "\n")            # its content, as code
+# a table's plan by hand (only a table: tfl_run_output() gives a listing its records, a figure its datasets)
 plan <- tfl_content_run(o, tfl_ard_for(ard, "T-1"))
 generate_rtfreport(tfl_report(o, content = plan, study = st), "T-1.rtf")
 ```
 
-**study.yml** — `spec_version: 2` (the SPEC's form: a study.yml with
+**study.yml** — `spec_version: 3` (the SPEC's form: a study.yml with
 none, or an older one, stops and lists the old forms to change);
 `study_id`, `title`; `settings:` the table and report
 study keys (`output_path`: the RTF files' folder; `program_dir`; `program` and
@@ -316,15 +322,15 @@ sections follow this order.
 | Key | What it holds |
 |---|---|
 | `id`, `kind`, `label` | as in the TOC; the file is named after `id` |
-| the analysis set (there is no `common`) | the `population:` of the report's subjects data row, `data: [{id: adsl_sub, from: ADSL, population: SAF}]` (an analysis set's `id`), or the template's `population` argument; a figure's or a listing's set is on its data, `data: {population: SAF}`; a report may have no population.  The arm is `table_plan: {cols: TRT01A}` and the analyses' `by`; the text `{OUTPUT_POPULATION}` prints when the report has no set is `tokens: {OUTPUT_POPULATION: <text>}`.  A top-level `population:` and a `common:` stop |
-| `data` (a table, a listing) | the report's datasets: a flat list of definitions (`id`, `from`, `population`, `subjects_in`, `where`, `add`, `derive`, `arrange`, `keep`, `distinct`, `then`, `code`: the `analysis_data` sheet's rows, `data_id` as `id`), in build order, named `<dataset>_sub` / `_den` / `_<noun>` (`adsl_sub`, `adae_sub`, `adlb_den`) -- §A.1.  `then` is R piped onto the end of the definition's data after all its other keys (and the code lists' levels), as written: the data is its first argument, a pipe of several steps is fine (`dplyr::mutate(...) |> dplyr::filter(...)`), and it may do anything R does; it is not written with `code` (an error: `code` makes the whole data).  A report on a template writes a definition of the template's id to change that definition: its keys go over the template's key by key, but a definition with `code` replaces the template's one whole (none of the template's `from`, `subjects_in`, `add`, `where`, `derive` stay).  For example, `tflspec_v1/tflspec_shift` (a category at baseline by the same after it, `BNRIND` by `ANRIND` by default, a page a `PARAMCD`) computes no worst record: the shell's rule goes on the template's `rec_sub` as `where` and `then`, for example "a subject with both Low and High after baseline counts as High": `data: [{id: rec_sub, where: !r 'PARAMCD %in% c("ALT", "HGB") & !ABLFL %in% "Y"', then: !r 'dplyr::arrange(match(ANRIND, c("HIGH", "LOW", "NORMAL"))) |> dplyr::distinct(USUBJID, PARAMCD, .keep_all = TRUE)'}]` (the order is the study's rule, worst first; one record a subject and parameter).  A subjects definition (`from: ADSL`, no `subjects_in`) without a `population` of its own has no analysis set: a report on `[<series>/standard_letter, <series>/standard_table_style]` writes it, a template's `population` argument gives it.  A table writes no `data: {source: ard}` (it always reads its ARD: that map stops) |
+| the analysis set (there is no `common`) | the `population:` of the report's subjects data row, `data: [{id: adsl_sub, from: ADSL, population: SAF}]` (an analysis set's `id`), or the template's `population` argument; a figure's set is on its data, `data: {population: SAF}`, a listing's on the definition it prints (`population:`); a report may have no population.  The arm is `table_plan: {cols: TRT01A}` and the analyses' `by`; the text `{OUTPUT_POPULATION}` prints when the report has no set is `tokens: {OUTPUT_POPULATION: <text>}`.  A top-level `population:` and a `common:` stop |
+| `data` (a table, a listing) | the report's datasets: a flat list of definitions (`id`, `from`, `population`, `subjects_in`, `where`, `add`, `derive`, `arrange`, `keep`, `distinct`, `then`, `code`: the `analysis_data` sheet's rows, `data_id` as `id`), in build order, named `<dataset>_sub` / `_den` / `_<noun>` (`adsl_sub`, `adae_sub`, `adlb_den`) -- §A.1.  `then` is R piped onto the end of the definition's data after all its other keys (and the code lists' levels), as written: the data is its first argument, a pipe of several steps is fine (`dplyr::mutate(...) |> dplyr::filter(...)`), and it may do anything R does; it is not written with `code` (an error: `code` makes the whole data).  A report on a template writes a definition of the template's id to change that definition: its keys go over the template's key by key, but a definition with `code` replaces the template's one whole (none of the template's `from`, `subjects_in`, `add`, `where`, `derive` stay).  For example, `tflspec_v1/t_shift` (a category at baseline by the same after it, `BNRIND` by `ANRIND` by default, a page a `PARAMCD`) computes no worst record: the shell's rule goes on the template's `rec_sub` as `where` and `then`, for example "a subject with both Low and High after baseline counts as High": `data: [{id: rec_sub, where: !r 'PARAMCD %in% c("ALT", "HGB") & !ABLFL %in% "Y"', then: !r 'dplyr::arrange(match(ANRIND, c("HIGH", "LOW", "NORMAL"))) |> dplyr::distinct(USUBJID, PARAMCD, .keep_all = TRUE)'}]` (the order is the study's rule, worst first; one record a subject and parameter).  A subjects definition (`from: ADSL`, no `subjects_in`) without a `population` of its own has no analysis set: a report on `[<series>/page_standard, <series>/style_table]` writes it, a template's `population` argument gives it.  A table writes no `data: {source: ard}` (it always reads its ARD: that map stops) |
 | `analysis` | the list of the report's analyses (the `analyses` sheet's rows, `analysis_id` as `id`), each reading a data row by `data: <row id>`: no `dataset` and no `population` on an analysis, the set is on the row -- §A.1 |
-| `data` (a figure, or a listing's records) | what the report reads, a map.  a table's Rework is not written here: it is the first item of `content:`, `- rework: {steps: [...]}` (optional R after the content's `normalize_ard()` and before `table_plan()`: it starts from `data`, which is the object normalized by the `normalize_ard` item (`data <- ard` when there is none), and leaves `data`; a Rework that never names `data` is an error; `object: ard` names the ARD object; never under `data:`); a listing: the flat list of definitions (`- {id, from, population, where, arrange}`, the last one printed); `source: code` (a figure: `steps:`, the design's data steps of §7; or `code: !r ...`, the report's own R) |
-| `codelists` | the report's own, by variable, a list of `{value, label}` in the order printed (the `codelists` sheet); a nested count's inner value may say `under:` (its parent's value, for `complete_hierarchy()`).  No layer gives a report a list: the study's lists (`spec/defaults.yml` `codelists:`, by name) are named where used, in R: `plan_labels: {SEX: !r study$codelists$SEX}` (the template `tflspec_v1/tflspec_summary` does so by default, its `value_labels`; a list the study has not got is left out) |
+| `data` (a figure, or a listing's records) | what a figure reads, a map.  a table's Rework is not written here: it is the first item of `content:`, `- rework: {steps: [...]}` (optional R after the content's `normalize_ard()` and before `table_plan()`: it starts from `data`, which is the object normalized by the `normalize_ard` item (`data <- ard` when there is none), and leaves `data`; a Rework that never names `data` is an error; `object: ard` names the ARD object; never under `data:`); a listing: the flat list of definitions (`- {id, from, population, where, arrange}`, the last one printed); `source: code` (a figure: `steps:`, the design's data steps of §7; or `code: !r ...`, the report's own R) |
+| `codelists` | the report's own, by variable, a list of `{value, label}` in the order printed (the `codelists` sheet); a nested count's inner value may say `under:` (its parent's value, for `complete_hierarchy()`).  No layer gives a report a list: the study's lists (`spec/defaults.yml` `codelists:`, by name) are named where used, in R: `plan_labels: {SEX: !r study$codelists$SEX}` (the template `tflspec_v1/t_summary` does so by default, its `value_labels`; a list the study has not got is left out) |
 | `content` | the report, a list of items, each one call: `- plan_cells: {categorical: '{n} ({p:.1f%})'}`.  A table's items are rtfreporter's `normalize_ard()`, `table_plan()` and `plan_*()` verbs; a listing's `plan_listing()` (its columns `listing_col()` calls); a figure's the calls of its plot -- `ggplot`, `geom_*`, `scale_*`, `labs`, `theme` ..., and `rtfplot` last (§7.1).  Or `content: !r ...`, the report's own R |
 | `tokens` | the report's tokens, `{NAME: text}`, at the top of the report (before `page:`), the same layer as `tokens =` of `tfl_report()`, `tfl_report_code()`, `tfl_report_tokens()` and `tfl_check_spec()`; a name in both stops. It is read before study.yml's `tokens:` and the `STUDY_*` fields, then options.yml's. `page: tokens:` is an old form: move the map here. A template holds no tokens |
 | `page` | the document: `titles`, `footnotes`, `header`, `footer` (maps by line number: `'1': {center: Table 14.1.1}`), and rtfreporter's calls by name (`rtf_page: {orientation: landscape}`, `rtf_tables: {auto_section: true}`, `rtf_document: {watermark: DRAFT}`); where a table's page names print is better said in its content, `plan_paginate_group: {heading_at: section}` -- a page's `rtf_tables: {auto_section: }` given wins |
-| `template` | a template SPEC, `{name: tflspec_v1/km_simple, by: TRT01A, ...}`, the arguments beside `name` (`tfl_templates()`; `tfl_templates(source = "FDA STF IG v2")` / `"PhUSE CSS"` / `"CDISC ARS"` lists a collection's every item with its template; FDA STF Figures 1, 4, 13: `tflspec_v1/km_1` with `y_type: risk, legend_position: bottom`, its data step in `data:` steps, samples in `extdata/report-definitions/`); a figure designer's preset is a name (`km_simple` ...), the designer's `plot`, `plots`, `compose` its old form (§7).  A series template, `{name: tflspec_v1/tflspec_summary, by: [TRT01A], continuous: [AGE]}` (its arguments beside `name`), is read from the study's own copy only: tflplanner makes the copy when it makes the study (`tflplanner::tfl_copy_templates(<study>)` is the one copy path; it copies the series and the templates into `spec/series/<series>/`), and a report on a template not copied stops, naming the call; a report that no template fits names its kind's style of the copy, `{name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}` (a listing `tflspec_v1/standard_letter`, a figure `[tflspec_v1/standard_letter, tflspec_v1/standard_figure_style]`); the study changes a template in its copy, and a series value in the copy's `series.yml` `values:` (tflplanner's `tflplanner::tfl_series_values_set()` writes it).  A template's content card, data row or analysis row, and a report's own content card on a template, may carry `when:` beside its function (`- add_risktable: {...}` with `when: "{risk_table}"` under it): the item is placed only when the logical param is true (`when: "{x}"`) or the param equals the value or one of a list of values (`when: {x: value}`); no R, any other form stops, `x` must be a param of the template.  An item left out is listed in the resolved output's attribute `"not_placed"` (`kind`, `id`, `position`, `fn`, `reason`) |
+| `template` | a template SPEC, `{name: tflspec_v1/f_km, population: FAS, param: OS, by: TRT01A, ...}`, the arguments beside `name` (only the study's series' templates, and only those not marked `ai: false`: the list is the study's `ai/templates.md`, a template's arguments `tfl_arg_defs(template = "tflspec_v1/f_km")`; FDA STF Figures 1, 4, 13: `tflspec_v1/f_km` with `population: SAF, param: OS, y_type: risk, legend_position: bottom`, its data step in `data:` steps, samples in `extdata/report-definitions/`); a figure designer's preset is a name (`km_simple` ...), the designer's `plot`, `plots`, `compose` its old form (§7).  A series template, `{name: tflspec_v1/t_summary, population: SAF, by: [TRT01A], continuous: [AGE]}` (its arguments beside `name`), is read from the study's own copy only: tflplanner makes the copy when it makes the study (`tflplanner::tfl_copy_templates(<study>)` is the one copy path; it copies the series and the templates into `spec/series/<series>/`), and a report on a template not copied stops, naming the call; a report that no template fits names its kind's style of the copy, `{name: [tflspec_v1/page_standard, tflspec_v1/style_table]}` (a listing `tflspec_v1/page_standard`, a figure `[tflspec_v1/page_standard, tflspec_v1/style_figure]`); the study changes a template in its copy, and a series value in the copy's `series.yml` `values:` (tflplanner's `tflplanner::tfl_series_values_set()` writes it).  A template's content card, data row or analysis row, and a report's own content card on a template, may carry `when:` beside its function (`- add_risktable: {...}` with `when: "{risk_table}"` under it): the item is placed only when the logical param is true (`when: "{x}"`) or the param equals the value or one of a list of values (`when: {x: value}`); no R, any other form stops, `x` must be a param of the template.  An item left out is listed in the resolved output's attribute `"not_placed"` (`kind`, `id`, `position`, `fn`, `reason`) |
 | `figure` | a figure report's content as one function of tflspec, `{name: forest_hr, args: {comparison: Drug X}}` -- `name` one of `km_curves`, `forest_hr` (`tfl_figure_fn()`), `args` the function's `params` (and, for `km_curves`, the model's `by`, `time`, `censor`); `tfl_content_code(report)` writes the call, `ard` its ARD.  A figure with `figure:` has no `content:`.  `tfl_template_to_spec()` writes it for a series figure template |
 | `note` | a note for people; no program reads it |
 | `ai` | an AI draft's `assumptions` and `confirm` (§9.1); no other key inside |
@@ -348,11 +354,11 @@ removes what a layer below set. It reads in flow style too: `{b: !unset}`.
 
 **The layers.**  A report names one template and says only what differs
 from it (`tfl_resolve_output()`).  The template's chain is the study's copy
-of its series: a page style (`standard_letter.yml`, `small_letter.yml`,
-`standard_a4.yml`, `small_a4.yml`) and the look of its kind
-(`standard_table_style.yml` and its cards, `standard_figure_style.yml`),
+of its series: a page style (`page_standard.yml`, `page_small.yml`;
+a report on A4 sets `paper_size` in its `page:`) and the look of its kind
+(`style_table.yml` and its cards, `style_figure.yml`),
 which the template extends side by side, then the template itself
-(`tflspec_summary` ...).  `page` lines and a call's arguments merge by key
+(`t_summary` ...).  `page` lines and a call's arguments merge by key
 along the chain and then the report's own; no layer gives a report a code
 list: the study's `codelists:` in `defaults.yml` are `study$codelists`, by
 name, which a report or a template names where it uses one, `!r
@@ -362,10 +368,10 @@ a function only the report has goes after them.  The page is the chain's,
 then the report's own: the lines (by number), cells and call arguments it
 writes (`tfl_page_origins()` says which layer gave each field).  The study
 changes its page, or the cards every table starts from, by editing its
-copy: the page in `standard_letter.yml` `page:`, the cards in `standard_table_style.yml`
+copy: the page in `page_standard.yml` `page:`, the cards in `style_table.yml`
 `content:`, each card with an `id:`; a style the study needs besides them is
 a definition of its own in the copy (`templates/<name>.yml`, a page style
-written whole, or `extends: [standard_letter, standard_table_style]`), which
+written whole, or `extends: [page_standard, style_table]`), which
 a report names as its template.  `tfl_styles()` lists the
 styles.  The study's tokens are `study.yml`'s `tokens:`; a report's are its
 top-level `tokens:`.  `defaults.yml` holds the study's code lists and
@@ -381,7 +387,7 @@ rounding: sas
 ```
 
 It is written nowhere else; `defaults.yml` `force:` stops.  A `plan_digits: {rounding: }` card in
-the copy's `standard_table_style.yml` `content:` stops; a `plan_digits(rounding = )` in a report stops, whatever its value (a `plan_digits()` card
+the copy's `style_table.yml` `content:` stops; a `plan_digits(rounding = )` in a report stops, whatever its value (a `plan_digits()` card
 does not offer `rounding`); the template `rounding` parameter does not exist either.
 
 
@@ -395,13 +401,14 @@ The sample study's demographics table (`spec/outputs/T-14-1-1.yml`):
 id: T-14-1-1
 kind: table
 label: Demographic and Baseline Characteristics
-template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}
+template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}
 data:
   - {id: adsl_sub, from: ADSL, population: SAF}
 analysis:
   - {id: N, method: total_n, data: adsl_sub}
   - {id: AGE, method: continuous, data: adsl_sub, by: [TRT01A], overall: true, variables: [AGE]}
   - {id: CAT, method: categorical, data: adsl_sub, by: [TRT01A], overall: true, variables: [SEX, AGEGR1, RACE]}
+  - {id: BIGN, method: categorical, data: adsl_sub, variables: [TRT01A]}
 codelists:
   SEX:
     - {value: M, label: Male}
@@ -418,21 +425,26 @@ content:
         - {line: "1", cols: .values, span: each, text: "{col}"}
         - {line: "2", cols: row_label, text: Characteristic}
         - {line: "2", cols: .values, span: each, text: "(N={n})"}
-page:
-  titles:
-    "1": {center: Table 14.1.1}
-    "2": {center: Demographic and Baseline Characteristics}
-    "3": {center: Safety Population}
 ```
+
+The file has no `page: titles`: the series' page header prints the
+report's label, its title and its analysis set already
+(`{OUTPUT_LABEL}`, `{OUTPUT_TITLE}`, `{OUTPUT_POPULATION}`, from `id`,
+`label:` and the subjects data row's `population:`), and titles written
+again print twice (`tfl_check_spec()` warns). When the id does not give
+the printed number (`T-1` for Table 14.1.1), the report says it:
+`tokens: {OUTPUT_LABEL: Table 14.1.1}`. `tfl_ai_review()` compares these
+printed titles with the TOC's (K05); under a header that prints no
+titles, it compares the `page: titles`.
 
 **From a shell to the file.**
 
 | The shell shows | The file says |
 |---|---|
-| the arms across, `(N=xx)` under them | `analysis`: `by: [TRT01A]`; `table_plan: {cols: TRT01A}`; the header's `(N={n})` |
+| the arms across, `(N=xx)` under them | `analysis`: `by: [TRT01A]`; `table_plan: {cols: TRT01A}`; the header's `(N={n})`, whose numbers are the `BIGN` analysis's, counted apart (`{id: BIGN, method: categorical, data: adsl_sub, variables: [TRT01A]}`; the Total column's N is their sum) |
 | a Total column | `overall: true` on the analyses; `plan_total: {label: Total}` |
 | a block of rows per variable | one analysis for the variables one method summarises (`continuous`, `categorical`); `rows: {group: variable}` |
-| SOC / PT rows | `method: hierarchical`, `variables: [AEBODSYS, AEDECOD]`; `normalize_ard: {hierarchy: [AEBODSYS, AEDECOD], overall: <the any-AE row>}`; `rows: {group1: AEBODSYS}`; `plan_sort: {keys: [.overall, group1, .depth, -n, label]}` |
+| SOC / PT rows | `method: hierarchical`, `variables: [AEBODSYS, AEDECOD]`, `analysis_per: level` (the arms' counts are the BIGN analysis's, not repeated); `normalize_ard: {hierarchy: [AEBODSYS, AEDECOD], overall: <the any-AE row>}`; `rows: {group1: AEBODSYS}`; `plan_sort: {keys: [.overall, group1, .depth, -n, label]}` |
 | a rate with its CI (ORR) | a `data:` definition with `where` (the parameter) and `derive` (`!r 'RESP = AVALC %in% c("CR", "PR")'`); `method: proportion_ci`; `plan_cells: {proportion_ci: {"n (%)": "{n} ({estimate:.1f%})", 95% CI: "[{conf.low:.1f%}, {conf.high:.1f%}]"}}` |
 | a shift table (baseline down, worst post-baseline across, a Total row, the % of the arm's subjects with a post-baseline value) | a `data:` definition that `code` makes (a subject and parameter a row: `BASECAT`, `WORST`), a second one of its subjects a parameter each (`keep`, `distinct`: the denominator); `by: [TRT01A, PARAMCD]`, `strata: [WORST]`, `variables: [BASECAT]`, `denominator: lb_den`; a second analysis of `WORST` by the same keys for the Total row; `table_plan: {cols: [TRT01A, WORST], rows: {group1: PARAMCD}}`; `plan_total: {label: Total, direction: rows}` (the full form is in the agent's instructions) |
 | (the shift table as before, no Total row) | `by: [TRT01A, PARAMCD, BNRIND]`, `variables: [ANRIND]`; `table_plan: {cols: [TRT01A, .label], rows: {group: PARAMCD}, label: BNRIND}`; `plan_stub: {vars: [group, BNRIND]}`; the arm as a spanner `{line: "1", cols: .values, span: TRT01A, text: "{col1}"}` |
@@ -456,6 +468,18 @@ listing's file is §11's; a figure's §7's.
 ---
 
 ## 7. Figure design (YAML)
+
+**A figure on a series template takes the template's arguments only.**
+A report `template: {name: tflspec_v1/f_km, population: FAS, param: OS,
+by: TRT01A, x_label: Time (Months), x_max: 24, legend_position: bottom}`
+says its analysis set as the `population` argument (or `data: {population:
+FAS}`), and nothing else of its data: no `data: {source: code, steps:
+[...]}` (`tfl_template_resolve()` refuses it), and no `plot:` (a figure of
+cards does not read it).  Its axes and legend are the template's arguments
+(`tfl_arg_defs(template = "tflspec_v1/f_km")`); what the template does not
+draw is a `content:` item after it (`- geom_hline: {yintercept: 0.5}`).
+The data steps and `plot:` below are for a figure written as its own
+design, never for one on a template.
 
 A figure report's `content:` is written as **function calls** (§7.1).
 The figure designer's design below -- its pieces (`km_curve`, `line` ...)
@@ -602,6 +626,9 @@ analyses do, and the figure starts from it.
   `setup = TRUE` (a report program, after the study's figure setup) it has
   no header and no `library()`; its attributes `reads`, `libs`, `needs`
   say what it needs.
+- The KM template (`tflspec_v1/f_km`) draws with ggsurvfit and
+  fit with survival: both are Suggests, not installed with the packages --
+  `install.packages(c("ggsurvfit", "survival"))` before the first KM figure.
 - The number at risk (`risk_table`): by default a panel of its own from
   the figure's fit (`summary(fit, times = x_breaks)`); `method:
   add_risktable` puts ggsurvfit's `add_risktable()` on the chain.
@@ -682,8 +709,8 @@ of 5 to 10 tables of one family at a time.  The flow has four steps:
    chosen and copied in the same step (`tflplanner::tfl_copy_templates()` is
    the one copy path; tflspec makes no copy).
 2. **Edit the study information, and the copy if the study needs it.**  The
-   page goes in the copy's `standard_letter.yml` `page:`; the cards every table
-   starts from go in `standard_table_style.yml` `content:`.
+   page goes in the copy's `page_standard.yml` `page:`; the cards every table
+   starts from go in `style_table.yml` `content:`.
 3. **The AI makes the reports.**
 4. **QC of the reports.**
 
@@ -748,6 +775,7 @@ tfl_ai_unpack(a, "study")                           # spec/outputs/<id>.yml, spe
   builder; `tfl_ai_confirm()` lists them, `tfl_check_spec()` shows them as
   `check` rows).  `study.yml`'s `ai:` keys set its rules (`language`,
   `run`, `review`, `requests_per_chat`, `carry`, `max_rounds`,
+  `connection` and `repair_rounds` (the API's, §9.5),
   `shell_footnotes` (where the shell's footnotes go: `footer` or `table`),
   `shell_code` (a regular expression: the form of the code at the top of
   each shell); no other name: an unknown one stops the read).  `language` is the chat's language (`en` by default, `ja` for Japanese; `tfl_ai_prepare(language = "Japanese")` writes it): the agent's questions, assumptions and confirm items are in it, keys and values stay as they are.  `run` is `one` (the
@@ -765,8 +793,9 @@ tfl_ai_unpack(a, "study")                           # spec/outputs/<id>.yml, spe
   from run to run.  It reads the request and the
   files it names only (`agent_reads = c("workbook", "adam")` and `docs =`
   allow more; a document inside the study folder -- its `docs/` -- is read
-  where it is, one outside is copied into `ai/docs/`; a `.docx`, `.pdf` or
-  workbook is written as Markdown in `ai/docs/`, `tfl_ai_doc_text()`, and
+  where it is, one outside is copied into `ai/docs/`; a `.docx`, `.pptx`,
+  `.pdf`, workbook, `.csv` / `.tsv`, `.rtf` or `.html` is written as
+  Markdown in `ai/docs/`, `tfl_ai_doc_text()`, and
   the agent reads the text), runs nothing, installs nothing.  `define =` (a `define.xml`)
   or `adam_spec =` (a Pinnacle 21 ADaM spec workbook) puts the study's
   code lists (in order, with decodes), digits and display formats --
@@ -873,7 +902,7 @@ heading with the file's path (`### spec/outputs/T-1.yml`), then a `yaml`
 block, for `study.yml`, `spec/data.yml`, `spec/toc.yml`,
 `spec/defaults.yml`, one `spec/outputs/<id>.yml` a report, the files of
 the study's copy of its series that the shells change (the page:
-`spec/series/<series>/templates/standard_letter.yml`), and
+`spec/series/<series>/templates/page_standard.yml`), and
 `spec/_assumptions.yml` -- its guesses, a list of `output_id`, `where`,
 `item`, `assumption` (one sentence: what it decided and how), `value`
 (the value it used), `question` -- the choices that change the numbers or
@@ -934,6 +963,70 @@ after the documents and the standard and before its general knowledge
 (`from: "company hints"`; a hint seen in under half the files is put to `ai: confirm`).
 `tfl_ai_style_read()` shows the file; `tfl_ai_style_diff()`, `tfl_ai_style_adopt()`
 and `tfl_ai_reference_build()` are optional, to start a company standard.
+
+### 9.5 In tflplanner: the AI tab, and sending to the API from R
+
+tflplanner's AI tab has five steps (the Japanese screen names in brackets):
+
+0. **AI settings** [0 AI の設定] -- the connections to the AI's API, one a
+   row (`tfl_ai_api_connections()`).  *Add a connection* [つなぎ先を加える]
+   saves its kind, model and endpoint (`tfl_ai_api_connection_save()`;
+   never a key); *Put the key in the keyring* [キーを鍵の保管所に入れる]
+   asks for the key and keeps it only in the OS keyring
+   (`tfl_ai_api_key_set()`; without the keyring package, the kind's
+   environment variable, `tfl_ai_api_key_where()`); *Try the connection*
+   [つなぎ方を試す] sends one short message (`tfl_ai_api_connection_test()`).
+   The study's connection is written into `study.yml` as `ai: connection`
+   (`tfl_ai_api_study_connection_set()`).
+1. **Write the prompt** [プロンプトを書く] -- `tfl_ai_prepare()`: the
+   requests in `ai/requests/` and the agent's files.
+2. **The agent writes the SPEC** [エージェントで SPEC を作成] -- the drafts
+   `ai/spec/outputs/<id>.yml`, by a coding agent in its chat, or through the
+   API.  The app has no send screen yet: send from R.
+3. **Check the SPEC** [SPEC を検査] -- *Check* [検査] reads and builds every
+   draft (`tfl_ai_collect_answers()`, `tfl_check_spec()`): ERROR, the draft
+   does not read; WARNING, it reads but no program can be made yet; OK, a
+   program can be made (whether the report is right is the person's to see).
+4. **Copy into the study** [試験エリアにコピー] -- the drafts ticked are
+   copied into `spec/outputs/` (`tfl_ai_adopt()`; `tfl_ai_adopted_diff()`:
+   what changed since).
+
+Sending through the API, from R (no key is ever written to a file or a log):
+
+```r
+tfl_ai_api_start("study")             # a job in its own R process; the app or R may close
+tfl_ai_api_jobs("study")              # the jobs, newest first: state, requests done, cost so far
+tfl_ai_api_stop("study")              # stops the job going on
+tfl_ai_api_start("study", rest = TRUE)       # what the last job did not finish
+tfl_ai_api_questions("study")         # the questions the AI listed (it took its default)
+tfl_ai_api_start("study", answered = TRUE)   # after tfl_ai_api_answer(): the requests the answers change
+tfl_ai_api_run("study", dry_run = TRUE)      # nothing sent: the bodies and the estimate, in ai/api/logs/
+```
+
+* **The connection**: `connection =`, else `study.yml`'s `ai: connection`.
+* **Before sending** it shows the input tokens of the first round (an
+  estimate, no cost) split in two: the system blocks the requests share
+  (`AGENTS.md` and the study's shared files, the documents, the kind's
+  instructions), which are sent once and then read from the cache at the
+  cache price, and each request's own part (its request, the decisions and
+  progress so far).  After each round the cost so far; at the end the total.
+* **The rounds of a request**: the reply's drafts are checked and built
+  (`tfl_ai_run()`); a draft with errors or warnings gets the check's repair,
+  up to `study.yml`'s `ai: repair_rounds` times (2 by default).  A request
+  that passes gets **one review round** within the same limit: its
+  program, its facts and a figure's picture are sent back for the AI to
+  check against the shell, as deep as `ai: review` says for the kind
+  (`{figure: 3, table: 2, listing: 1}` by default; `0` or `none` for a kind
+  sends no review round for it).  No round left: the request's reason says
+  "review not done".
+* **The result**, a row a request: `ok`, `warning` (built, warnings left),
+  `could_not_fix`, `stopped`.  Everything sent and received is in
+  `ai/api/logs/<YYYYmmdd-HHMMSS>/`: each round's `-request.json` (the body
+  sent), `-reply.txt`, `-files.txt` (the files written or refused, and the
+  drafts' `!r` code: read it before adopting) and `-check.md`; `run.csv`
+  (tokens and cost a round); `job.json` for a job.
+* Then step 3 (*Check*) and step 4 (*Copy into the study*) as for an
+  agent's drafts.
 
 ---
 
@@ -1086,10 +1179,10 @@ back): rename the value or choose another separator.
 
 **Spec files (YAML, one file a report):** `tfl_output` `tfl_item` `tfl_plot` `tfl_call` `tfl_r`
 `tfl_unset` `tfl_read_output` `tfl_write_output` `tfl_read_study_spec`
-`tfl_read_outputs` `tfl_resolve_output` `tfl_page_origins` `tfl_report_set` `tfl_set_report_set` `tfl_run_output` `tfl_study_value` `tfl_styles` `tfl_output_objects` `tfl_output_object_uses` `tfl_output_rename` `tfl_default_name` `tfl_output_name_check` `tfl_code_refs` `tfl_write_study_part` `tfl_study_rounding` `tfl_item_code`
+`tfl_read_outputs` `tfl_resolve_output` `tfl_page_origins` `tfl_report_set` `tfl_set_report_set` `tfl_run_output` `tfl_study_value` `tfl_styles` `tfl_output_objects` `tfl_output_object_uses` `tfl_output_rename` `tfl_default_name` `tfl_output_name_check` `tfl_code_refs` `tfl_write_study_part` `tfl_study_rounding` `tfl_item_code` `tfl_formats`
 `tfl_item_written` `tfl_item_own` `tfl_convert_sheets_to_yaml`
 `tfl_yaml_from_sheets` `tfl_sheets_from_yaml` `tfl_sheets_from_spec` `tfl_report_codelists` `tfl_write_spec_xlsx`
-`tfl_import_spec_xlsx` `tfl_schema` `tfl_schema_check` `tfl_check_spec` `tfl_check_build` `tfl_check_reports` `tfl_check_fix_text` `tfl_spec_r_exprs` `tfl_check_study_refs` `tfl_study_refs` `tfl_data_code` `tfl_schema_help` `tfl_ai_decisions_read` `tfl_ai_decisions_write` `tfl_ai_confirm` `tfl_content_code` `tfl_content_run` `tfl_bign_values` `tfl_bign_drop`
+`tfl_import_spec_xlsx` `tfl_schema` `tfl_schema_check` `tfl_check_spec` `tfl_check_build` `tfl_check_reports` `tfl_check_fix_text` `tfl_spec_r_exprs` `tfl_spec_rename_templates` `tfl_check_study_refs` `tfl_study_refs` `tfl_data_code` `tfl_schema_help` `tfl_ai_decisions_read` `tfl_ai_decisions_write` `tfl_ai_confirm` `tfl_content_code` `tfl_content_run` `tfl_bign_values` `tfl_bign_drop`
 `tfl_ai_unpack` `tfl_args_to_r` `tfl_args_from_r` `tfl_fig_content_from_design` `tfl_fig_content_from_r`
 
 **Manual:** `tflplanner_ai_manual` `tfl_adam_metadata` `tfl_ai_review`
@@ -1100,7 +1193,7 @@ back): rename the value or choose another separator.
 
 **A study's folders and its programs' files (what the study's program generator reads as values):** `tfl_study_layout` `tfl_study_program_files` `tfl_setup_values` `tfl_setup_program` `tfl_report_program` `tfl_ard_program` `tfl_builtin_standards` `tfl_read_code_templates` `tfl_write_code_templates` `tfl_read_setup_code` `tfl_write_setup_code`
 
-**Template SPEC (prototype):** `tfl_tpl` `tfl_tpl_args` `tfl_tpl_help` `tfl_templates` `tfl_template_expand` `tfl_template_to_spec` `tfl_template_routes` `tfl_template` `tfl_param` `tfl_template_params` `tfl_template_run` `tfl_test_templates` `tfl_template_resolve` `tfl_arg_defs` `tfl_choice_sources` `tfl_fn_defs` `tfl_object_defs` `tfl_series_list`
+**Template SPEC (prototype):** `tfl_tpl` `tfl_tpl_args` `tfl_tpl_help` `tfl_templates` `tfl_template_expand` `tfl_template_to_spec` `tfl_template_routes` `tfl_template` `tfl_param` `tfl_template_params` `tfl_template_run` `tfl_test_templates` `tfl_template_resolve` `tfl_report_params` `tfl_arg_defs` `tfl_choice_sources` `tfl_fn_defs` `tfl_object_defs` `tfl_series_list`
 `tpl_demog` `tpl_summary` `tpl_disposition` `tpl_ae_pt_freq` `tpl_ae_max_grade` `tpl_hierarchical`
 `tpl_shift` `tpl_lab_shift` `tpl_listing` `tpl_km_table` `tpl_param_change` `tpl_pk_conc` `tpl_lab_abnormal` `tpl_ae_eair` `tpl_ancova` `tpl_mean_se` `tpl_mean_ci` `tpl_waterfall` `tpl_forest_hr` `tpl_forest_layout` `tpl_orr` `tpl_stat_block` `tpl_ae_overview`
 
@@ -1112,7 +1205,7 @@ back): rename the value or choose another separator.
 `tfl_ai_write_requests` `tfl_ai_collect_answers` `tfl_ai_adopt` `tfl_ai_adopted_diff` `tfl_ai_style_prompt` `tfl_ai_style_read` `tfl_ai_style_diff` `tfl_ai_style_adopt` `tfl_ai_reference_build` `tfl_rtf_style_scan` `tfl_rtf_style_tables` `tfl_ai_migrate` `tfl_ai_outputs` `tfl_ai_assumptions` `tfl_ai_study_init`
 `tfl_ai_prepare` `tfl_ai_prepare_settings` `tfl_ai_refresh_agents` `tfl_ai_sample_study` `tfl_ai_requests` `tfl_fill_widths` `tfl_ai_run` `tfl_ai_compare`
 
-**AI through the API (CUI; named connections, keys in the OS key store or the environment, never in a file):** `tfl_ai_api_connection_save` `tfl_ai_api_connections` `tfl_ai_api_connection_delete` `tfl_ai_api_connection_test` `tfl_ai_api_key_where` `tfl_ai_api_key_set` `tfl_ai_api_study_connection` `tfl_ai_api_study_connection_set` `tfl_ai_api_run` `tfl_ai_api_questions` `tfl_ai_api_answer` `tfl_ai_api_resend_answered`
+**AI through the API (CUI; named connections, keys in the OS key store or the environment, never in a file):** `tfl_ai_api_connection_save` `tfl_ai_api_connections` `tfl_ai_api_connection_delete` `tfl_ai_api_connection_test` `tfl_ai_api_key_where` `tfl_ai_api_key_set` `tfl_ai_api_study_connection` `tfl_ai_api_study_connection_set` `tfl_ai_api_run` `tfl_ai_api_start` `tfl_ai_api_jobs` `tfl_ai_api_stop` `tfl_ai_api_questions` `tfl_ai_api_answer` `tfl_ai_api_resend_answered`
 
 On the API route, read the `!r` lines listed (`R CODE`) in each round's log, `ai/api/logs/<run>/<req>-round<n>-files.txt`, before adopting the drafts: that code ran in the check and runs again in the build.
 
@@ -1132,7 +1225,7 @@ On the API route, read the `!r` lines listed (`R CODE`) in each round's log, `ai
 `tfl_as_table_spec`
 
 **Report spec:** `tfl_read_report_spec` `tfl_read_toc` `tfl_report` `tfl_report_code`
-`tfl_report_overwrite` `tfl_report_path` `tfl_report_setup_code` `tfl_study_setup_code` `tfl_report_tokens` `tfl_study_fields` `tfl_check_code`
+`tfl_report_overwrite` `tfl_report_path` `tfl_combine_rtf` `tfl_report_setup_code` `tfl_study_setup_code` `tfl_report_tokens` `tfl_study_fields` `tfl_check_code`
 
 **Document import (a define, by rule):** `tfl_read_define`
 `tfl_read_define_spec` `tfl_define_profile` `tfl_define_codelists`
@@ -1151,7 +1244,7 @@ On the API route, read the `!r` lines listed (`R CODE`) in each round's log, `ai
 **Figure content functions (a template's `figure:`):** `tfl_figure_fn` `km_curves` `forest_hr`
 
 **Figure style:** `tfl_fig_style` `tfl_fig_style_template`
-`tfl_read_fig_style` `tfl_fig_setup_code` `tfl_fig_palettes` `tfl_time_unit_days`
+`tfl_read_fig_style` `tfl_fig_setup_code` `tfl_fig_palettes` `tfl_time_unit_days` `tfl_code_labels`
 `tfl_check_fig`
 
 **Figure spec (sheets) and quick figures:** `tfl_fig_spec`
@@ -1159,14 +1252,14 @@ On the API route, read the `!r` lines listed (`R CODE`) in each round's log, `ai
 `tfl_example_fig_spec` `tfl_fig_code` `tfl_write_fig_code` `tfl_fig_schema`
 `tfl_fig_types` `tfl_fig_catalog` `tfl_fig_list_template`
 `tfl_fig_list_code` `tfl_fig_km` `tfl_fig_waterfall` `tfl_fig_swimmer`
-`tfl_fig_forest` `tfl_fig_mean` `tfl_fig_box` `tfl_fig_bar`
-`tfl_fig_scatter` `tfl_fig_individual` `tfl_fig_pk` `tfl_fig_ae_dot`
+`tfl_fig_forest` `tfl_fig_individual` `tfl_fig_ae_dot`
 `tfl_fig_butterfly` `tfl_fig_edish` `tfl_fig_sankey` `tfl_fig_sunburst`
+`tfl_km_summary` `tfl_legend_n`
 
-**Sankey / sunburst:** `tfl_plot_sankey` `tfl_plot_sankey_batch`
+**Sankey / sunburst:** `tfl_plot_sankey`
 `tfl_sankey_data` `tfl_plot_sunburst` `tfl_sunburst_data`
 
-**Data:** `tfl_read_adam` `tfl_example_adam`
+**Data:** `tfl_read_adam` `tfl_example_adam` `tfl_check_groups`
 
 **Review:** `tfl_review_spec` `tfl_review_rules` `tfl_review_templates`
 `tfl_data_facts` `tfl_ard_facts`
@@ -1375,7 +1468,7 @@ cat(tfl_report_code(sp, content = "plan"), sep = "\n")
   own R call and gets nothing added). Log-log is the sample standard's
   default (SAS PROC LIFETEST's default) and differs from survfit's own
   default, log; a company's ARD methods may say another. The KM figures
-  (`km_1`, `km`, `km_simple`) take the same default when their own
+  (`f_km`, `km`, `km_simple`) take the same default when their own
   `conf_type` is not given.
 
 Rows of `analyses` for a Kaplan-Meier estimate and a Cox model (the

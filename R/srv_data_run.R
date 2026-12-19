@@ -35,7 +35,7 @@
     shiny::req(length(r) == 1L)
     d <- ds_sub()
     shiny::req(r >= 1L, r <= nrow(d), !is.na(d$path[r]))
-    path <- .data_file(rv$study$path, d$path[r])
+    path <- .data_file(rv$study$path, .dataset_delivered(rv$study$path, d$path[r]))
     shiny::req(file.exists(path))
     guarded(read_data_head(path, n = Inf))
   })
@@ -73,6 +73,13 @@
     runs_ver()
     input$status_refresh
     shiny::req(has_study())
+    # (the programs' states being worked out in the background: this list
+    # and its log wait, saying so; the rest of the app does not, 8-7-7)
+    if (.runs_state_bg_running(rv$study$path)) {
+      shiny::invalidateLater(1500)
+      shiny::validate(shiny::need(FALSE, t(
+        "Working out the programs' states (the first open after an install), in the background...")))
+    }
     study_status(current_study())
   })
   output$status_loading_txt <- shiny::renderText({
@@ -183,6 +190,9 @@
               if (length(set) && nzchar(set)) sprintf(t("(the report set %s)"), set),
               if (length(exclude)) sprintf(t("(%d left out)"), length(exclude)))
     rv$job_what <- paste(what[nzchar(what)], collapse = " ")
+    # (the run's own row -- running, then how it ended -- in sight: at
+    # 800 px it is below the run's options)
+    session$sendCustomMessage("rp-into-view", "batches")
   }
   # the reports of the run: every report, ticked; a report unticked is left
   # out (its ARD program and its report program)
@@ -281,6 +291,7 @@
                       t("A name the study has already is overwritten: it becomes these reports. Letters, digits, spaces, . _ -"))
   })
   shiny::observeEvent(input$batch_save_name_ok, {
+    if (!dlg_require(c(batch_save_name = t("Name")))) return()
     name <- trimws(input$batch_save_name %||% "")
     ticks <- intersect(input$batch_reports %||% character(), batch_ids())
     p2 <- guarded(set_batch(rv$p, name, ticks))
@@ -605,10 +616,10 @@
       .batch_zip_bg_done(dir)
       out <- paste0(dir, ".zip")
       if (!is.null(px) && identical(px$get_exit_status(), 0L) && file.exists(out)) {
-        # (it stays until closed: the user may be elsewhere by now)
+        # (long enough to be seen when the user comes back to the page)
         shiny::showNotification(sprintf(t("The ZIP of %s is ready: %s"), basename(dir),
                                         normalizePath(out, "/", mustWork = FALSE)),
-                                type = "message", duration = NULL)
+                                type = "message", duration = .note_secs)
       } else {
         unlink(file.path(dirname(dir), paste0(".", basename(dir), ".zip.part")))
         err <- if (!is.null(px)) tryCatch(px$read_all_error(), error = function(e) "")
@@ -790,13 +801,22 @@
         took <- .elapsed_text(difftime(as.POSIXct(b$finished, format = "%Y-%m-%d %H:%M:%S"),
                                        as.POSIXct(b$started, format = "%Y-%m-%d %H:%M:%S"),
                                        units = "secs"))
+        # (in the list's words: its reports and their ARDs, not programs)
+        n <- .run_counts(b$path)
         notify(if (b$state == "done") {
-          sprintf(t("The official run is done: %d of %d programs without error (%s, %s)."),
-                  b$programs, b$programs, took, b$batch)
+          sprintf(t("The official run is done: %d reports and %d ARDs without error (%s, %s)."),
+                  n$reports, n$ards, took, b$batch)
         } else {
           sprintf(t("The official run ended with errors: %d of %d programs failed (%s, %s)."),
                   b$errors, b$programs, took, b$batch)
         }, if (b$state == "done") "message" else "warning")
+        # (what the programs warned of: issues.csv, not only a count in batch.txt)
+        w <- n$warnings
+        if (nrow(w)) {
+          notify(sprintf(t("%d warning(s) in the run (Runs: the run's issues): %s"), nrow(w),
+                         paste(utils::head(paste0(w$output_id, ": ", w$text), 3L), collapse = " / ")),
+                 "warning")
+        }
       } else {
         notify(sprintf(if (identical(rc, 0L)) t("Finished: %s") else
                          t("Finished with errors: %s"), rv$job_what),

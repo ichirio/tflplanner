@@ -1,9 +1,10 @@
+spec_version: 3
 id: T-14-1-6
 kind: table
 label: Demographics, race's Asian sub-categories as a block of their own (screened
   subjects by arm, Total; ASIANSUB derived for demonstration)
 template:
-  name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]
+  name: [tflspec_v1/page_standard, tflspec_v1/style_table]
 codelists:
   ARMGRP:
     - value: Drug X
@@ -55,74 +56,73 @@ data:
     from: ADSL
     population: ENR
 analysis:
-  analyses:
-    - id: BIGN
-      method: categorical
-      data: adsl_enr
-      variables:
-        - ARMGRP
-      purpose: PRIMARY OUTCOME MEASURE
-    - id: RACE
-      label: Race
-      method: categorical
-      data: adsl_enr
-      by:
-        - ARMGRP
-      overall: true
-      variables:
-        - RACE
-      statistics:
-        - 'n'
-        - p
-      denominator: adsl_enr
-      purpose: PRIMARY OUTCOME MEASURE
-    - id: ASIANSUB
-      label: Asian sub-category
-      method: categorical
-      data: adsl_enr
-      by:
-        - ARMGRP
-      overall: true
-      variables:
-        - ASIANSUB
-      statistics:
-        - 'n'
-        - p
-      denominator: adsl_enr
-      purpose: PRIMARY OUTCOME MEASURE
-    - id: CONT
-      label: Continuous
-      method: continuous
-      data: adsl_enr
-      by:
-        - ARMGRP
-      overall: true
-      variables:
-        - AGE
-      statistics:
-        - 'N'
-        - mean
-        - sd
-        - median
-        - min
-        - max
-      purpose: PRIMARY OUTCOME MEASURE
-    - id: CAT
-      label: Categorical
-      method: categorical
-      data: adsl_enr
-      by:
-        - ARMGRP
-      overall: true
-      variables:
-        - AGEGR1
-        - SEX
-        - ETHNIC
-      statistics:
-        - 'n'
-        - p
-      denominator: adsl_enr
-      purpose: PRIMARY OUTCOME MEASURE
+  - id: BIGN
+    method: categorical
+    data: adsl_enr
+    variables:
+      - ARMGRP
+    purpose: PRIMARY OUTCOME MEASURE
+  - id: RACE
+    label: Race
+    method: categorical
+    data: adsl_enr
+    by:
+      - ARMGRP
+    overall: true
+    variables:
+      - RACE
+    statistics:
+      - 'n'
+      - p
+    denominator: adsl_enr
+    purpose: PRIMARY OUTCOME MEASURE
+  - id: ASIANSUB
+    label: Asian sub-category
+    method: categorical
+    data: adsl_enr
+    by:
+      - ARMGRP
+    overall: true
+    variables:
+      - ASIANSUB
+    statistics:
+      - 'n'
+      - p
+    denominator: adsl_enr
+    purpose: PRIMARY OUTCOME MEASURE
+  - id: CONT
+    label: Continuous
+    method: continuous
+    data: adsl_enr
+    by:
+      - ARMGRP
+    overall: true
+    variables:
+      - AGE
+    statistics:
+      - 'N'
+      - mean
+      - sd
+      - median
+      - min
+      - max
+    purpose: PRIMARY OUTCOME MEASURE
+  - id: CAT
+    label: Categorical
+    method: categorical
+    data: adsl_enr
+    by:
+      - ARMGRP
+    overall: true
+    variables:
+      - AGEGR1
+      - SEX
+      - ETHNIC
+    statistics:
+      - 'n'
+      - p
+    denominator: adsl_enr
+    purpose: PRIMARY OUTCOME MEASURE
 content:
   - table_plan:
       cols: ARMGRP
@@ -153,7 +153,7 @@ content:
         ASIANSUB: Asian sub-category, n (%)
         ETHNIC: Ethnicity, n (%)
   - plan_paginate_rows:
-      max_rows: 45
+      max_rows: 22
 tokens:
   OUTPUT_TITLE: Demographic Characteristics and the Asian Sub-categories of Race
   OUTPUT_POPULATION: All Screened Subjects

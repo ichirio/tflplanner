@@ -1,0 +1,49 @@
+# tflspec_v1/templates/t_dm_baseline.yml -- a report template: the
+# demographics and baseline characteristics as t_summary with only
+# its defaults changed (spec 3-1-7, canon 2026-12-11).  It adds no
+# processing: the data, the analysis and the cards are t_summary's.
+# The base data is t_summary's subject row, adsl_sub from ADSL.  Its
+# defaults are the variable mapping -- the groups (by: TRT01A) and the
+# values' labels from the study's code lists (a list the study has not got,
+# or a variable no analysis reads, is left out) -- and the missing row.
+# The report number, its title and the analysis variables are not here:
+# tflspec cannot know them; tflplanner sets them (canon 1.12), so
+# continuous and categorical stay as t_summary has them (one of the
+# two given).
+name: t_dm_baseline
+label: Demographics
+extends: t_summary
+params:
+  # (the source dataset, written even at the parent's default: SR1286)
+  from:
+    default: ADSL
+  population:
+    default: !series population_safety
+    required: false
+    tier: usual
+    description: The analysis set adsl_sub keeps (data.yml's populations); the safety set by default.
+    help:
+      en: "The analysis set adsl_sub keeps (data.yml's populations); the safety set by default."
+      ja: "adsl_sub に残す解析対象集団（data.yml の populations）。デフォルトは安全性解析対象集団です。"
+  by:
+    default: [TRT01A]
+    required: false
+    tier: usual
+    unset: stop
+    help:
+      en: "The column variable(s); the groups across.  TRT01A (the actual treatment) by default."
+      ja: "列に並べる群の変数。既定は TRT01A（実際に投与された群）。"
+  value_labels:
+    default:
+      SEX: !r study$codelists$SEX
+      AGEGR1: !r study$codelists$AGEGR1
+      RACE: !r study$codelists$RACE
+      ETHNIC: !r study$codelists$ETHNIC
+    help:
+      en: "The label of each value of a variable.  By default SEX, AGEGR1, RACE and ETHNIC take the study's code lists of those names; a list the study has not got, or a variable not in the table, is left out."
+      ja: "変数の値ごとのラベル。既定では、SEX・AGEGR1・RACE・ETHNIC に試験の同じ名前のコードリストを使う。試験に無いコードリストと、表に無い変数は除く。"
+  missing_row:
+    default: true
+    help:
+      en: "A row for the missing values of a categorical variable; on by default."
+      ja: "分類の変数の欠測の行を置くか。既定は置く。"

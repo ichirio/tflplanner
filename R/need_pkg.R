@@ -15,6 +15,11 @@
 # (a test keeps the two together).
 .gui_pkgs <- c("bslib", "DT", "htmltools", "later", "rhandsontable", "shiny",
                "sortable")
+# The app's packages it starts without: installed with it all the same
+# (inst/launcher/update.R's `app_pkgs`; a test keeps the lists together),
+# their screen saying what is missing and how to install it.  keyring: the
+# AI settings screen keeps the API keys in the OS keyring (#1182).
+.gui_soft_pkgs <- "keyring"
 
 # The message: what needs them, then which to install and how
 .need_pkg_message <- function(pkg, what = NULL, lang = tflplanner_language()) {
@@ -87,6 +92,33 @@
   as.character(unique(.template_pkgs[[name]]))
 }
 
+# The packages a figure's code calls without `pkg::` (programs/tfl/fig_setup.R
+# attaches them): a design's as tflspec says them; a content of cards (its
+# own or its template's: f_km) or of the report's own code has no design, so
+# its program's text says whether it calls ggsurvfit's KM functions
+.fig_survfit_calls <- "(?<![:.\\w])(ggsurvfit|ggcuminc|survfit2)[(]"
+.fig_libs <- function(p, output_id) {
+  d <- tryCatch(fig_design(p, output_id), error = function(e) NULL)
+  if (length(d$layers) || length(d$plots)) {
+    return(as.character(tryCatch(attr(tflspec::tfl_fig_design_code(
+      d, output_id, setup = TRUE, save = FALSE), "libs"), error = function(e) NULL)))
+  }
+  if (!identical(report_info(p, output_id)$type, "figure")) return(character())
+  # (recorded beside the program's checksum, by the same inputs: a new
+  # session's first save makes no program to ask it, R/program_hashes.R)
+  .program_cache_fresh()
+  prog <- paste0(output_id, " libs")
+  rec <- .code_hash_key("report", output_id, .program_key(p, output_id))
+  libs <- .code_hash_get(prog, rec)
+  if (is.null(libs)) {
+    code <- tryCatch(.program_code_last(p, output_id), error = function(e) NULL)
+    if (is.null(code)) return(character())
+    libs <- if (any(grepl(.fig_survfit_calls, code, perl = TRUE))) "ggsurvfit" else ""
+    .code_hash_put(prog, rec, libs)
+  }
+  libs[nzchar(libs)]
+}
+
 # A report's packages of Suggests: its template's, its file's code (its
 # own `analysis:`, its R items), its ARD analyses', its designed figure's
 .report_needs <- function(p, output_id) {
@@ -94,11 +126,7 @@
     p$spec$outputs[[output_id]]
   tpl <- if (is.list(o$template)) as.character(o$template$name %||% NA_character_) else NA_character_
   an <- tryCatch(ard_rows(p, "analyses", output_id), error = function(e) NULL)
-  fig <- tryCatch({
-    d <- fig_design(p, output_id)
-    if (is.null(d)) character() else attr(tflspec::tfl_fig_design_code(
-      d, output_id, setup = TRUE, save = FALSE), "libs")
-  }, error = function(e) character())
+  fig <- .fig_libs(p, output_id)
   unique(c(.template_needs(tpl),
            if (!is.null(o)) .pkgs_in_code(tryCatch(deparse(unclass(o)), error = function(e) "")),
            if (NROW(an)) .pkgs_in_code(c(an$method, an$args, an$code)),

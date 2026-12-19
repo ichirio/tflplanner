@@ -37,7 +37,7 @@ kit_study <- function(name = "ai-kit-study") {
   d
 }
 
-test_that("the kit is seven flat files, small enough to attach", {
+test_that("the kit is eight flat files, small enough to attach", {
   d <- file.path(tempdir(), "ai-kit-files")
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
   expect_message(kit <- tflplanner_ai_manual(d), "Attach all files in")
@@ -56,8 +56,8 @@ test_that("the blank study unpacks, reads, and its items are what the schema tak
   files <- tfl_ai_unpack(kit_file("04_blank_spec.md"), d, overwrite = TRUE)
   # (the study's page and default cards: its copy of the series' styles)
   expect_true(all(c("study.yml", "spec/data.yml", "spec/toc.yml",
-                    "spec/series/tflspec_v1/templates/standard_letter.yml",
-                    "spec/series/tflspec_v1/templates/standard_table_style.yml",
+                    "spec/series/tflspec_v1/templates/page_standard.yml",
+                    "spec/series/tflspec_v1/templates/style_table.yml",
                     "spec/_assumptions.yml") %in%
                     sub(paste0("^", normalizePath(d, "/"), "/"), "", files)))
   st <- tflspec::tfl_read_study_spec(d)
@@ -85,12 +85,13 @@ test_that("the example's answer reads, reviews clean, and is the example TOC's",
   expect_identical(sum(r$rule == "K09"), nrow(attr(r, "assumptions")))
   # a finding names the file and the key it is in
   expect_true(all(grepl("[.]yml", r$sheet[r$rule != "K09"])))
-  # the titles are the TOC's
+  # the titles printed are the TOC's (the series' header prints them: the
+  # label is the title, no page: titles -- #1196)
   st <- tflspec::tfl_read_study_spec(d)
   t2 <- tflspec::tfl_resolve_output(outs[["T-2"]], st)
   toc <- kit_toc()
-  expect_identical(t2$page$titles[["2"]]$center,
-                   toc$titles$center[toc$titles$output_id == "T-2" & toc$titles$line == 2])
+  expect_null(outs[["T-2"]]$page$titles)
+  expect_identical(t2$label, toc$titles$center[toc$titles$output_id == "T-2" & toc$titles$line == 2])
 })
 
 test_that("the example runs on the sample data: the ARD, the tables, the listing, the figure", {
@@ -132,6 +133,38 @@ test_that("the example runs on the sample data: the ARD, the tables, the listing
   expect_s3_class(p, "ggplot")
 })
 
+test_that("#1196: K05 compares the printed titles, from the header or from page: titles", {
+  skip_on_cran()
+  d <- kit_study("ai-kit-k05")
+  on.exit(unlink(d, recursive = TRUE), add = TRUE)
+  # tflspec_v1's header prints them: the example has no page: titles, and
+  # its label, OUTPUT_LABEL and analysis set are the TOC's
+  t1 <- yaml::read_yaml(file.path(d, "spec", "outputs", "T-1.yml"))
+  expect_null(t1$page$titles)
+  expect_identical(.ai_printed_titles(d)[["T-1"]],
+                   c("Table 14.1.1", "Demographic Characteristics", "Safety Analysis Set"))
+  # (tflspec's rule, #1208: its bare values; the combined RTF's TOC line
+  # prints each of them, in the header's lines)
+  expect_identical(.ai_printed_titles(d)[["T-1"]],
+                   tflspec::tfl_report_printed_titles(d, "T-1", fill = FALSE))
+  toc <- paste(tflspec::tfl_report_printed_titles(d, "T-1", fill = TRUE), collapse = " ")
+  for (v in .ai_printed_titles(d)[["T-1"]]) expect_true(grepl(v, toc, fixed = TRUE))
+  r <- NULL
+  out <- utils::capture.output(r <- tfl_ai_review(d, toc = kit_toc(), write = FALSE))
+  expect_false(any(r$rule == "K05"))
+  # a header that prints no titles: the page's titles are the printed ones
+  local_mocked_bindings(.ai_prompt_titles_in_header = function(study_dir) character())
+  expect_identical(.ai_printed_titles(d), list())
+  f <- file.path(d, "spec", "outputs", "T-1.yml")
+  o <- tflspec::tfl_read_output(f)
+  o$page$titles <- list("1" = list(center = "Table 14.1.1"), "2" = list(center = "Demographic Characteristics"),
+                        "3" = list(center = "Safety Analysis Set"))
+  tflspec::tfl_write_output(o, f)
+  out <- utils::capture.output(r <- tfl_ai_review(d, toc = kit_toc(), write = FALSE))
+  expect_false(any(r$rule == "K05" & r$output_id == "T-1"))
+  expect_true(any(r$rule == "K05" & r$output_id == "T-2"))
+})
+
 test_that("tfl_ai_review(): a flawed answer gives the AI its fixes and writes the two prompts", {
   # about 10 s or more; CI runs it on every configuration
   skip_on_cran()
@@ -139,11 +172,11 @@ test_that("tfl_ai_review(): a flawed answer gives the AI its fixes and writes th
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
   t1 <- file.path(d, "spec", "outputs", "T-1.yml")
   x <- readLines(t1)
-  x <- sub("center: Demographic Characteristics", "center: Demographics", x, fixed = TRUE)
+  x <- sub("label: Demographic Characteristics", "label: Demographics", x, fixed = TRUE)
   x <- sub("      name: row_label", "      nmae: row_label", x, fixed = TRUE)
   writeLines(x, t1)
   t9 <- file.path(d, "spec", "outputs", "T-9.yml")
-  writeLines(c("id: T-9", "kind: table", "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}", "content:",
+  writeLines(c("id: T-9", "kind: table", "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}", "content:",
                "  - table_plan: {cols: TRT01A}"), t9)
   unlink(file.path(d, "spec", "_assumptions.yml"))
   r <- NULL

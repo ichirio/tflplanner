@@ -131,7 +131,7 @@ test_that("an agent's figure draft with its layers as content items (the instruc
   # the agent's file: no template, the layers beside an empty content
   f <- file.path(d, "ai", "spec", "outputs", "F-14-2-2.yml")
   writeLines(c(
-    "id: F-14-2-2", "kind: figure", "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_figure_style]}", "label: Best overall response by arm",
+    "id: F-14-2-2", "kind: figure", "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_figure]}", "label: Best overall response by arm",
 "data:", "  source: code", "  population: ITT", "  steps:",
     "    - {step: read, dataset: ADRS}",
     "    - {step: param, value: OVR}",
@@ -177,7 +177,7 @@ test_that("a built figure's facts beside its PNG; a figure of the agent's own co
   # the fallback after two fixes: the data steps, and one layer_code that draws the whole plot
   f <- file.path(d, "ai", "spec", "outputs", "F-14-2-2.yml")
   writeLines(c(
-    "id: F-14-2-2", "kind: figure", "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_figure_style]}", "label: Best overall response by arm",
+    "id: F-14-2-2", "kind: figure", "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_figure]}", "label: Best overall response by arm",
 "data:", "  source: code", "  population: ITT", "  steps:",
     "    - {step: read, dataset: ADRS}",
     "    - {step: param, value: OVR}",
@@ -209,14 +209,12 @@ test_that("a km draft with `codelists` for its arms is drawn (set_levels is arou
   f <- file.path(d, "ai", "spec", "outputs", "F-14-2-2.yml")
   writeLines(c(
     "id: F-14-2-2", "kind: figure", "label: Kaplan-Meier Plot of Overall Survival",
-"data:", "  source: code", "  population: ITT", "  steps:",
-    "    - {step: read, dataset: ADTTE}",
-    "    - {step: param, value: OS}",
+"data: {population: ITT}",
     "content: []",
     "codelists:", "  TRT01P:",
     "    - {value: Control, label: Control}", "    - {value: Drug X, label: Drug X}",
-    "template:", "  name: km",
-    "  by: TRT01P", "  time_unit: months", "  y_type: survival", "  median_line: true", "  risk_table: true", "  ci: none", "  pvalue: true", "  censor_marks: true", "  legend: inside",
+    "template:", "  name: tflspec_v1/f_km",
+    "  from: ADTTE", "  population: ITT", "  param: OS", "  by: TRT01P", "  time_unit: months", "  median_line: true",
     "page:", "  titles:", "    '1': {center: Figure 14.2.2}"), f)
   res <- suppressMessages(tfl_ai_run(d, requests = "figure-1"))
   fr <- res$reports[res$reports$output_id == "F-14-2-2", ]
@@ -227,7 +225,7 @@ test_that("a km draft with `codelists` for its arms is drawn (set_levels is arou
 
 test_that("codelists written as plain values are read as {value, label} (E9)", {
   f <- withr::local_tempfile(fileext = ".yml")
-  writeLines(c("id: F-1", "kind: figure", "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_figure_style]}", "label: KM", "codelists:",
+  writeLines(c("id: F-1", "kind: figure", "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_figure]}", "label: KM", "codelists:",
                "  TRT01P: [Placebo, Drug A]",
                "  SEX:", "    - {value: F, label: Female}"), f)
   o <- tflspec::tfl_read_output(f)
@@ -338,19 +336,18 @@ fig_codelists_study <- function(own = FALSE) {
   tfl_ai_prepare(unit = "toc", d, fig_book(), adam = fig_study(root), quiet = TRUE, size = 3L)
   ai_drafts_from_fixtures(d)
   f <- file.path(d, "ai", "spec", "outputs", "F-14-2-2.yml")
+  # (the figure's own code list, `own`, Drug X first: on a layer_code
+  # figure, whose set_levels takes its order)
   writeLines(c(
-    "id: F-14-2-2", "kind: figure", if (!own) "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_figure_style]}",
+    "id: F-14-2-2", "kind: figure", "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_figure]}",
     "label: Best overall response by arm",
-"data:", "  source: code", "  population: ITT", "  steps:",
-    if (own) c("    - {step: read, dataset: ADTTE}",
-               "    - {step: param, value: OS}") else
-      c("    - {step: read, dataset: ADRS}",
-        "    - {step: param, value: OVR}"),
+    "data:", "  source: code", "  population: ITT", "  steps:",
+    "    - {step: read, dataset: ADRS}",
+    "    - {step: param, value: OVR}",
     if (own) c("codelists:", "  TRT01P:",
-               "    - {value: Control, label: Own Control}", "    - {value: Drug X, label: Own Drug X}"),
-    if (own) c("content: []", "template:", "  name: km",
-               "  by: TRT01P", "  time_unit: months", "  y_type: survival", "  median_line: true", "  risk_table: true", "  ci: none", "  pvalue: true", "  censor_marks: true", "  legend: inside") else c("content:",
-    "  - layer_code: {code: 'p <- ggplot(df, aes(AVISITN, AVAL, colour = TRT01P)) + geom_point() + labs(x = \"Visit\", y = \"Value\")'}"),
+               "    - {value: Drug X, label: Own Drug X}", "    - {value: Control, label: Own Control}"),
+    "content:",
+    "  - layer_code: {code: 'p <- ggplot(df, aes(AVISITN, AVAL, colour = TRT01P)) + geom_point() + labs(x = \"Visit\", y = \"Value\")'}",
     "page:", "  titles:", "    '1': {center: Figure 14.2.2}"), f)
   d
 }
@@ -369,22 +366,6 @@ test_that("a figure of a study with spec/codelists.yml is drawn, the file ignore
   expect_true(file.exists(file.path(d, fr$png)))
 })
 
-test_that("a figure's own code list applies, not the file's of the same variable (#649, #659)", {
-  skip_on_cran()
-  skip_if_not_installed("haven")
-  skip_if_not_installed("rtfreporter")
-  skip_if_not_installed("ggsurvfit")
-  d <- fig_codelists_study(own = TRUE)
-  writeLines("TRT01P: [{value: Control, label: File Control}, {value: Drug X, label: File Drug X}]",
-             file.path(d, "spec", "codelists.yml"))
-  res <- suppressMessages(tfl_ai_run(d, requests = "figure-1"))
-  fr <- res$reports[res$reports$output_id == "F-14-2-2", ]
-  expect_false(is.na(fr$png), info = paste(fr$first, fr$rtf_problem))
-  x <- readLines(sub("[.]png$", "-facts.txt", file.path(d, fr$png)), encoding = "UTF-8")
-  expect_true(any(grepl("Own Control", x, fixed = TRUE)), info = paste(x, collapse = "\n"))
-  expect_false(any(grepl("File ", x, fixed = TRUE)))
-})
-
 # a figure of the agent's own layer_code, with `codelists` lines of its own
 # (in its file) and in the study's defaults.yml (in a layer it extends)
 fig_cl_study <- function(own = NULL, layer = NULL) {
@@ -398,7 +379,7 @@ fig_cl_study <- function(own = NULL, layer = NULL) {
     writeLines(c(readLines(f), "codelists:", layer), f)
   }
   writeLines(c(
-    "id: F-14-2-2", "kind: figure", "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_figure_style]}", "label: Best overall response by arm",
+    "id: F-14-2-2", "kind: figure", "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_figure]}", "label: Best overall response by arm",
 "data:", "  source: code", "  population: ITT", "  steps:",
     "    - {step: read, dataset: ADRS}",
     "    - {step: param, value: OVR}",
@@ -428,6 +409,23 @@ fig_cl_levels <- function(p) {
   sc <- b$plot$scales$get_scales("colour")
   list(levels = levels(p$data$TRT01P), labels = if (!is.null(sc)) sc$get_labels())
 }
+
+test_that("a figure's own code list applies, not the file's of the same variable (#649, #659)", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  skip_if_not_installed("rtfreporter")
+  skip_if_not_installed("ggsurvfit")
+  d <- fig_codelists_study(own = TRUE)
+  writeLines("TRT01P: [{value: Control, label: File Control}, {value: Drug X, label: File Drug X}]",
+             file.path(d, "spec", "codelists.yml"))
+  res <- suppressMessages(tfl_ai_run(d, requests = "figure-1"))
+  fr <- res$reports[res$reports$output_id == "F-14-2-2", ]
+  expect_false(is.na(fr$png), info = paste(fr$first, fr$rtf_problem))
+  x <- readLines(sub("[.]png$", "-facts.txt", file.path(d, fr$png)), encoding = "UTF-8")
+  expect_false(any(grepl("File ", x, fixed = TRUE)))
+  # (the own list's order, Drug X first; the file's, Control first, not read)
+  expect_identical(fig_cl_levels(fig_cl_draw(d))$levels, c("Drug X", "Control"))
+})
 
 test_that("a figure with layer_code and its own codelists is drawn (set_levels is around it) (#652)", {
   skip_on_cran()

@@ -862,13 +862,20 @@
     k <- if (!is.null(stt)) match(tg, stt$output_id) else NA
     state_line <- if (!is.na(k)) {
       s0 <- stt$state[k]
+      # (no working ARD, the official runs' then: a run made it, the
+      # working one -- Preview's -- not yet, #1203 G9)
+      ran <- if (identical(s0, "not built")) tryCatch(
+        .ard_status(shiny::isolate(current_study()), "run", only = tg)$state[1L],
+        error = function(e) NA_character_) else NA_character_
       # what the state means, and the next step (the Preview button makes
       # this report's ARD)
-      words <- switch(s0,
+      words <- if (identical(ran, "built")) t("made by an official run (Preview makes the working one)") else
+        if (identical(ran, "outdated")) t("made by an official run, before its definition changed") else
+        switch(s0,
         outdated = t("needs making again (its definition has changed)"),
         `not built` = t("not made yet (nothing to show)"),
         t(.ard_state_labels[[s0]]))
-      why <- switch(s0,
+      why <- if (!is.na(ran) && ran %in% c("built", "outdated")) t("The official run's ARD is in Results (Runs). Preview in the report builder makes the working ARD this step shows.") else switch(s0,
         outdated = t("Since this report's ARD was made, something it is made from has changed: its analyses, their populations or datasets, the study's settings, the study's own ARD functions or the code lists. Press Preview in the report builder (it makes the working ARD to look at), or start an official run (Runs)."),
         `not built` = t("This report's ARD has not been made yet. Press Preview in the report builder (it makes the working ARD to look at), or start an official run (Runs)."),
         error = t("Its ARD program failed: see what it printed (Data > Study ARD), fix it, then press Preview in the report builder or start an official run (Runs)."),
@@ -1367,7 +1374,7 @@
   })
   # what the Code panel shows, as the save would write it
   ard_code_now <- shiny::reactive({
-    a <- structure(rv$p$ard, class = "tfl_ard_spec")
+    a <- .with_figures(structure(rv$p$ard, class = "tfl_ard_spec"), rv$p)
     msg <- function(x) structure(x, msg = TRUE)
     scope <- input$ard_scope %||% "report"
     id <- ard_target()

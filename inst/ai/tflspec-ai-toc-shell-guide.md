@@ -151,19 +151,20 @@ mention them in the assumptions only when they change what you write
   shell shows them left-aligned); `footnotes:` by line number, each
   `{left: ...}`.  Line numbers are quoted keys: `'1':`, `'2':`.
 - **the page every output shares: the study's copy of its series**,
-  `spec/series/<series>/templates/standard_letter.yml` (the study has the copy
+  `spec/series/<series>/templates/page_standard.yml` (the study has the copy
   before you write).  Under its
   `page:`, the running `header:` and `footer:` lines the shells show at
-  the top and bottom of the page (`{PAGE}`, `{TOTAL_PAGES}`, `{PROGRAM}`,
+  the top and bottom of the page (`{PAGE}`, `{TOTAL_PAGES}`, `{PROGRAM_FULL}`
+  (the program's absolute path; `{PROGRAM}` as the run names it),
   `{DATETIME}` where the shell shows "Page x of y", a program name, a run
   date; lines at the top of the band under `first:`, at the bottom under
   `last:`), and the page itself when the shells say it (`rtf_page:
   {orientation: landscape}`).  Write the file only when the shells differ
   from what the copy has.  A look only some reports have (smaller,
   landscape) is another page style in the copy, `templates/<name>.yml`
-  with its whole `page:` (as `small_letter.yml` writes it), which a report
+  with its whole `page:` (as `page_small.yml` writes it), which a report
   names with its look (`template: {name: [<series>/<name>,
-  <series>/standard_table_style]}`).  `spec/defaults.yml`
+  <series>/style_table]}`).  `spec/defaults.yml`
   holds no page.
 - `study.yml`'s `settings:` `program` / `file` only when the TOC names the
   programs or the files by a rule (`{output_id}.R`); else leave them out.
@@ -177,7 +178,7 @@ mention them in the assumptions only when they change what you write
 A table shell has, top to bottom:
 
 1. The **running header** (study, "Page x of y", "Confidential") --
-   the page configuration's `page: header` (the copy's `standard_letter.yml`).
+   the page configuration's `page: header` (the copy's `page_standard.yml`).
 2. The **titles** -- the TOC has them; the shell's title lines for the
    report are the ones printed.
 3. The **column header**: the arms ("Placebo", "Drug X 10 mg"), often a
@@ -330,7 +331,7 @@ named by the shell's label:
 - Columns that do not fit one page (many visits): `plan_paginate_cols`.
 
 What every table of the study shares (the stub, the blank rows,
-`normalize_ard`) can go once in the copy's `standard_table_style.yml`
+`normalize_ard`) can go once in the copy's `style_table.yml`
 `content:`, each card with an `id:`; a report's own item of the same
 function replaces it.  The rounding is not
 a card there: it is the study's `spec/options.yml` `rounding:`
@@ -345,7 +346,7 @@ rounding: sas
 Footnotes are the report's `page.footnotes` (one per line, `left`),
 never a content item.  Keep the shell's order and wording; a footnote
 that holds a token ("Generated on: ...", a program name) is a `footer`
-line with `{DATETIME}` / `{PROGRAM}`.  "N = number of subjects in the
+line with `{DATETIME}` / `{PROGRAM_FULL}`.  "N = number of subjects in the
 analysis set" is a footnote too, not an instruction.
 
 ### 3.7 Levels in a fixed order → code lists
@@ -573,14 +574,15 @@ shells:
 | swimmer | `swimmer_*` | `ggplot`, `geom_segment`, `geom_point` | the events in the legend |
 | forest plot of subgroups | `forest_hr` / `forest_or` | `ggplot`, `geom_vline`, `geom_errorbar`, `geom_point`, `scale_x_log10`; the text at its right a plot of its own, `tfl_text_column` (`wrap_plots`) | the subgroups listed; the comparison arm |
 
-- A request that answers with templates (`tfl_templates()`, not the
-  designer's presets above) has one for a Kaplan-Meier shell, `km`, with
-  the form written as arguments: the survival (`y_type: survival,
-  median_line: true, risk_table: true, ci: none, pvalue: true,
-  censor_marks: true, legend: inside`) or the cumulative percentage (`y_type:
-  risk, y_percent: true, ci: bars, risk_table: true, median_line: false,
-  pvalue: true, censor_marks: false, legend: bottom` -- FDA STF Figures 1,
-  4 and 13, whose report definitions are in `extdata/report-definitions/`).
+- A request that answers with templates (the study's series' templates,
+  listed in `ai/templates.md`, not the designer's presets above) has one for
+  a Kaplan-Meier shell, `tflspec_v1/f_km`, with the form written as its
+  arguments: the survival (`y_type: survival, median_line: true,
+  risktable: true, conf_band: none, summary_stats: [pvalue],
+  censor_mark: true, legend_position: inside`) or the cumulative percentage
+  (`y_type: risk, y_percent: true, risktable: true, median_line: false,
+  summary_stats: [pvalue], censor_mark: false, legend_position: bottom` --
+  FDA STF Figures 1, 4 and 13).
 - The data steps: `read` the dataset, `param` the `PARAMCD`, `flag` the
   population flag, `filter`, `levels`, `summary` / `survfit` (an object
   of its own by `name`: `sm`, `fit`).  The time unit: a KM shell in
@@ -608,7 +610,7 @@ The figure's titles and footnotes are its `page:`, as a table's.
 
 From the shell (else the TOC, §2.4): each report's `page.titles` and `page.footnotes`.
 From the shells' page, once in the study's copy of its series
-(`standard_letter.yml`'s `page:`): the
+(`page_standard.yml`'s `page:`): the
 `header` and `footer` lines, the page (`rtf_page: {orientation:
 landscape, paper_size: letter}` -- ask when not shown), the font when the
 shell names it.  `tokens:` (in `study.yml`) only for a text the shells repeat as a
@@ -762,9 +764,9 @@ assumption).
 `label` (Title2), `section` (`'14.1'` ...), `population: SAF` (a TOC entry's; the report file writes it as `population: SAF` on its subjects data row).
 → each report's `page.titles`: `'1'` Title1, `'2'` Title2, `'3'` the
 population, all `center`; T-2's `page.footnotes` its two lines, `left`.
-→ the page configuration in the copy's `standard_letter.yml` `page:`: `header` line 1 (`left` "XYZ-001",
+→ the page configuration in the copy's `page_standard.yml` `page:`: `header` line 1 (`left` "XYZ-001",
 `right` "Page {PAGE} of {TOTAL_PAGES}") and `footer` line 1 (`left`
-"{PROGRAM}", `right` "Generated on: {DATETIME}"), as the shells' page
+"{PROGRAM_FULL}", `right` "Generated on: {DATETIME}"), as the shells' page
 shows.
 
 ### Shell T-1

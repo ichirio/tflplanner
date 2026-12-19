@@ -65,11 +65,19 @@ hashes_new_copy <- function(old = NULL) {
   suppressMessages(sample_study_copy())
 }
 
+# (the study's programs without the record of their definitions beside
+# them, so their states need the session's record -- what these tests are
+# about; with it they need neither, test-study.R)
+hashes_no_defs <- function(path) {
+  unlink(file.path(path, "programs", "tfl", ".definitions.csv"))
+}
+
 test_that("a new session's first save makes no program and writes the same files as without the record", {
   skip_on_cran()
   local_home()
   count <- hashes_counting()
   s <- hashes_new_copy()
+  hashes_no_defs(s$path)
   .use_study(s$path)
   skip_if(is.null(.code_hash_env()), "tflplanner, tflspec or rtfreporter has no build time (load_all())")
   # without a record (its file removed): every program made to compare it
@@ -85,6 +93,7 @@ test_that("a new session's first save makes no program and writes the same files
   expect_length(list.files(file.path(tflplanner_home(), "cache", "programs")), 1L)
   # the same study again, the same edit, in a new session with the record
   s <- hashes_new_copy(s)
+  hashes_no_defs(s$path)
   hashes_fresh()
   n0 <- count()
   with <- hashes_title_save(s$meta$study_id)
@@ -92,6 +101,46 @@ test_that("a new session's first save makes no program and writes the same files
   expect_identical(hashes_files(s$path), files_without)
   expect_identical(with$files$status, without$files$status)
   expect_identical(basename(with$files$file), basename(without$files$file))
+})
+
+test_that("a figure's packages are recorded with its checksum; a record without them asks its program once", {
+  skip_on_cran()
+  local_home()
+  s <- hashes_new_copy()
+  .use_study(s$path)
+  skip_if(is.null(.code_hash_env()), "tflplanner, tflspec or rtfreporter has no build time (load_all())")
+  p <- s$planner
+  # (a figure of cards: no design says its packages)
+  cards <- Filter(function(id) identical(report_info(p, id)$type, "figure") &&
+                    !length(fig_design(p, id)$layers) && !length(fig_design(p, id)$plots),
+                  as.character(p$outputs$output_id))
+  expect_gt(length(cards), 0L)
+  id <- cards[1L]
+  n <- 0L
+  prog <- program_code
+  local_mocked_bindings(program_code = function(p, output_id, ...) {
+    n <<- n + 1L
+    c(prog(p, output_id, ...), if (identical(output_id, id)) "p <- ggsurvfit(fit)")
+  })
+  hashes_fresh()
+  .program_hash_last(p, id)
+  expect_true("ggsurvfit" %in% .fig_setup_libs(p))
+  # a new session with the record: the same, no program made
+  hashes_fresh()
+  n <- 0L
+  expect_true("ggsurvfit" %in% .fig_setup_libs(p))
+  expect_identical(n, 0L)
+  # a record of an earlier version, the checksum with no packages: not known,
+  # so each program is made once
+  f <- .code_hash_file()
+  e <- readRDS(f)
+  expect_true(id %in% names(e))
+  saveRDS(e[!endsWith(names(e), " libs")], f)
+  hashes_fresh()
+  expect_true("ggsurvfit" %in% .fig_setup_libs(p))
+  expect_identical(n, length(cards))
+  expect_true("ggsurvfit" %in% .fig_setup_libs(p))
+  expect_identical(n, length(cards))
 })
 
 test_that("a program edited by hand is written again whatever the record says", {
@@ -183,18 +232,18 @@ test_that("an edit of the study's series copy writes the reports' programs again
   .use_study(s$path)
   hashes_fresh()
   hashes_title_save(s$meta$study_id)
-  # the study's look: the copy's standard_table_style (its plan_cells' text for NA)
-  f <- file.path(s$path, "spec", "series", "tflspec_v1", "templates", "standard_table_style.yml")
+  # the study's look: the copy's style_table (its plan_cells' text for NA)
+  f <- file.path(s$path, "spec", "series", "tflspec_v1", "templates", "style_table.yml")
   txt <- readLines(f, encoding = "UTF-8", warn = FALSE)
-  expect_true(any(grepl("^      na: '-'$", txt)))
-  writeLines(sub("^      na: '-'$", "      na: 'n/a'", txt), f, useBytes = TRUE)
+  expect_true(any(grepl('na: "-"}$', txt)))
+  writeLines(sub('na: "-"}$', 'na: "n/a"}', txt), f, useBytes = TRUE)
   # the same session (its programs cached by their key), and a new one (the
   # record on disk): either way the tables' programs are written again
   for (fresh in c(FALSE, TRUE)) {
     if (fresh) {
       writeLines(txt, f, useBytes = TRUE)
       hashes_title_save(s$meta$study_id)
-      writeLines(sub("^      na: '-'$", "      na: 'n/a'", txt), f, useBytes = TRUE)
+      writeLines(sub('na: "-"}$', 'na: "n/a"}', txt), f, useBytes = TRUE)
       hashes_fresh()
     }
     out <- hashes_title_save(s$meta$study_id)
@@ -204,4 +253,100 @@ test_that("an edit of the study's series copy writes the reports' programs again
     expect_true(any(out$files$status %in% c("written", "rewritten") &
                       grepl("programs/tfl/.*[.]R$", out$files$file)), info = paste("fresh:", fresh))
   }
+})
+
+test_that("a session that only shows the reports' state leaves the record: the next makes no program", {
+  skip_on_cran()
+  local_home()
+  count <- hashes_counting()
+  s <- hashes_new_copy()
+  hashes_no_defs(s$path)
+  .use_study(s$path)
+  skip_if(is.null(.code_hash_env()), "tflplanner, tflspec or rtfreporter has no build time (load_all())")
+  hashes_fresh()
+  unlink(file.path(tflplanner_home(), "cache"), recursive = TRUE)
+  # (a session that ends without a save: its memory gone, nothing written
+  # on the way out -- hashes_fresh() writes the record first, an app closed
+  # does not)
+  session_ends <- function() {
+    .code_hash_rec$dirty <- FALSE
+    hashes_fresh()
+  }
+  n0 <- count()
+  st1 <- study_status(open_study(s$meta$study_id))
+  expect_gt((count() - n0)[["report"]], 10L)
+  expect_length(list.files(file.path(tflplanner_home(), "cache", "programs")), 1L)
+  session_ends()
+  n0 <- count()
+  st2 <- study_status(open_study(s$meta$study_id))
+  expect_identical((count() - n0)[["report"]], 0L)
+  expect_identical(st2, st1)
+})
+
+test_that("an md5 worked out in memory is the md5 of the file the bytes or lines were written to", {
+  # (a checksum written in a program before is the same after: the bytes
+  # hashed are the ones the file had, each line ended as this platform's)
+  lines <- c("# a program", "x <- \"caf\u00e9\"", "", "y <- 1 # two\nlines", "z <- \"\u65e5\u672c\"")
+  f <- withr::local_tempfile()
+  writeLines(enc2utf8(lines), f, useBytes = TRUE)
+  expect_identical(.md5_lines(lines), unname(tools::md5sum(f)))
+  expect_identical(.body_hash(c(lines, "#  Generated  : today")), unname(tools::md5sum(f)))
+  b <- serialize(list(a = 1, b = "x"), NULL, xdr = FALSE)
+  writeBin(b, f)
+  expect_identical(.md5_raw(b), unname(tools::md5sum(f)))
+  # (an R without md5sum(bytes =): the file route, the same md5)
+  was <- .code_hash_rec$bytes
+  on.exit(.code_hash_rec$bytes <- was, add = TRUE)
+  .code_hash_rec$bytes <- FALSE
+  expect_identical(.md5_raw(b), unname(tools::md5sum(f)))
+  writeLines(enc2utf8(lines), f, useBytes = TRUE)
+  expect_identical(.md5_lines(lines), unname(tools::md5sum(f)))
+})
+
+test_that("a cold record: the programs' states are worked out in an R process of its own, then read from the record (#1204)", {
+  skip_on_cran()
+  local_home()
+  s <- hashes_new_copy()
+  hashes_no_defs(s$path)
+  .use_study(s$path)
+  skip_if(is.null(.code_hash_env()), "tflplanner, tflspec or rtfreporter has no build time (load_all())")
+  hashes_fresh()
+  unlink(file.path(tflplanner_home(), "cache"), recursive = TRUE)
+  .use_study(s$path)
+  expect_false(.runs_state_warm(s$planner))
+  px <- .runs_state_bg_start(s)
+  skip_if(is.null(px), "no R process could be started")
+  expect_true(.runs_state_bg_running(s$path))
+  # (a second start while it works: none)
+  expect_null(.runs_state_bg_start(s))
+  px$wait(180000)
+  expect_identical(px$get_exit_status(), 0L, info = paste(readLines(file.path(dirname(px$get_cmdline()[4L]),
+                                                                              "output.txt")), collapse = "\n"))
+  # ended: taken off, the record read again -- it vouches for the reports
+  expect_false(.runs_state_bg_running(s$path))
+  .use_study(s$path)
+  expect_true(.runs_state_warm(s$planner))
+  # a warm record: none started
+  expect_null(.runs_state_bg_start(s))
+})
+
+test_that("a record another process wrote is taken in, the session's own entries kept (#1204)", {
+  local_home()
+  f <- file.path(tflplanner_home(), "cache", "programs", "x.rds")
+  dir.create(dirname(f), recursive = TRUE)
+  old <- as.list(.code_hash_rec)
+  on.exit({
+    rm(list = ls(.code_hash_rec, all.names = TRUE), envir = .code_hash_rec)
+    for (n in names(old)) assign(n, old[[n]], envir = .code_hash_rec)
+  }, add = TRUE)
+  .code_hash_rec$file <- f
+  .code_hash_rec$entries <- list(A = list(k1 = "mine"))
+  .code_hash_rec$dirty <- TRUE
+  saveRDS(list(A = list(k1 = "theirs", k0 = "old"), B = list(k2 = "b")), f)
+  .code_hash_take_file()
+  e <- readRDS(f)
+  expect_identical(e$A$k1, "mine")
+  expect_identical(e$A$k0, "old")
+  expect_identical(e$B$k2, "b")
+  expect_identical(.code_hash_rec$entries, e)
 })

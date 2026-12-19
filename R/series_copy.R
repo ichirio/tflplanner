@@ -18,9 +18,9 @@
 #
 # copied.yml, by the file's path in the series folder:
 #
-#   templates/tflspec_summary.yml:
+#   templates/t_summary.yml:
 #     from: {folder: <source>/tflspec_v1, source: package, version: 0.1.0,
-#            template: tflspec_summary}
+#            template: t_summary}
 #     at: 2026-11-19 10:00:00
 #     md5: 3f9c1a...
 #   R/km_curves.R:
@@ -99,7 +99,7 @@
 .copy_tpl_id <- function(id, fn) {
   if (!is.character(id) || length(id) != 1L || is.na(id) || !grepl("^[^/]+/[^/]+$", id)) {
     stop(fn, ": template ", encodeString(as.character(id)[1L], quote = "\""),
-         ": write <series>/<name>, e.g. \"tflspec_v1/tflspec_summary\".", call. = FALSE)
+         ": write <series>/<name>, e.g. \"tflspec_v1/t_summary\".", call. = FALSE)
   }
   s <- sub("/.*$", "", id)
   t <- sub("^.*/", "", id)
@@ -173,10 +173,12 @@
 .copy_is_part_key <- function(key) key %in% .copy_part_files
 
 # "<series>/ard_methods.yml": a part file's id, as tfl_template_status()
-# lists it and tfl_template_diff() / tfl_recopy_templates() take it
+# lists it and tfl_template_diff() / tfl_recopy_templates() take it; the
+# series' own file, "<series>/series.yml", too (its `values:`, #1134)
 .copy_is_part_id <- function(id) {
   is.character(id) && length(id) == 1L && !is.na(id) && grepl("^[^/]+/[^/]+$", id) &&
-    .copy_is_part_key(sub("^[^/]+/", "", id))
+    (.copy_is_part_key(sub("^[^/]+/", "", id)) ||
+       identical(sub("^[^/]+/", "", id), tflspec::.series_spec_file()))
 }
 
 # The part files of series `s` the study's copy takes: each one beside the
@@ -312,7 +314,7 @@
   walk <- function(v) {
     if (!is.list(v)) return(invisible())
     tp <- if (!is.null(names(v)) && "template" %in% names(v)) v[["template"]]
-    # (one name, or several: [<series>/standard_letter, <series>/standard_table_style])
+    # (one name, or several: [<series>/page_standard, <series>/style_table])
     nm <- if (is.list(tp)) unlist(tp$name, use.names = FALSE)
     if (is.character(nm) && length(nm) && all(grepl("^[^/]+/[^/]+$", nm))) {
       found[[length(found) + 1L]] <<- nm
@@ -358,7 +360,7 @@
   tflspec::.series_template_file(folder, entry$from$template %||% .copied_key_name(key))
 }
 
-# "templates/tflspec_summary.yml" -> "tflspec_summary" (an R file's key,
+# "templates/t_summary.yml" -> "t_summary" (an R file's key,
 # "R/km_curves.R", as it is)
 .copied_key_name <- function(key) {
   sub(paste0("^", tflspec::.series_templates_dir(), "/(.*)[.]yml$"), "\\1", key)
@@ -486,7 +488,7 @@
 #'
 #' The study changes a template by editing its copy, and a series's values
 #' in its copy's `values:` ([tfl_series_values_set()]).  A report SPEC
-#' names a template as `template: name: tflspec_v1/tflspec_summary`; a
+#' names a template as `template: name: tflspec_v1/t_summary`; a
 #' report that names a template the study has not copied stops (in
 #' tflspec), with the call that copies it.  With `as`, a template is copied
 #' under a new name: a template of this study only (`copied.yml` keeps the
@@ -500,7 +502,9 @@
 #' it, `"<series>/R/<file>.R"`.
 #'
 #' @param study_dir The study folder (holds `study.yml` and `spec/`).
-#' @param templates Template ids, `"<series>/<name>"`.  `NULL`
+#' @param templates Template ids, `"<series>/<name>"` (and, to
+#'   `tfl_recopy_templates()`, a part file's or the series' own file's,
+#'   `"<series>/series.yml"`, as `tfl_template_status()` names it).  `NULL`
 #'   (`tfl_copy_templates()`): every template the report SPECs
 #'   (`spec/outputs/*.yml`) name that the study has not copied yet; with
 #'   `series`, none.
@@ -511,7 +515,7 @@
 #' @param series Series names (`"tflspec_v1"`): each is copied whole, its
 #'   `series.yml`, its R files and all its templates.  `NULL`: none.
 #' @param template One template id, `"<series>/<name>"` (or an R file's,
-#'   `"<series>/R/<file>.R"`).
+#'   `"<series>/R/<file>.R"`, a part file's, or `"<series>/series.yml"`).
 #' @return `tfl_copy_templates()` and `tfl_recopy_templates()`: a data
 #'   frame, one row a file -- `series`, `template` (the copy's name; `NA`
 #'   for `series.yml`; `R/<file>.R` for one of the series' R files; the
@@ -521,8 +525,9 @@
 #'   the study and left as it is; `"recopied"`).
 #'
 #'   `tfl_template_status()`: a data frame, one row a copied file --
-#'   `series`, `template` (`NA` for `series.yml`, `R/<file>.R` for an R
-#'   file, the file's name for a part file), `file`, `from`,
+#'   `series`, `template` (`series.yml` for the series' own file, `R/<file>.R`
+#'   for an R file, the file's name for a part file: `series` and
+#'   `template` make the id the other functions take), `file`, `from`,
 #'   `copied_at` and `status`: `"same"`, `"source_changed"` (the source's
 #'   md5 differs from `copied.yml`), `"study_changed"` (the copy's md5
 #'   differs from `copied.yml`), `"both_changed"` or `"source_missing"`.
@@ -536,22 +541,22 @@
 #' @examples
 #' study <- tempfile("study")
 #' dir.create(file.path(study, "spec", "outputs"), recursive = TRUE)
-#' writeLines(c("id: T-1", "kind: table", "template:", "  name: tflspec_v1/tflspec_summary",
+#' writeLines(c("id: T-1", "kind: table", "template:", "  name: tflspec_v1/t_summary",
 #'              "  analysis: {by: TRT01A, continuous: [AGE]}"),
 #'            file.path(study, "spec", "outputs", "T-1.yml"))
 #' tfl_copy_templates(study)[, c("series", "template", "status")]
-#' tfl_copy_templates(study, "tflspec_v1/tflspec_summary", as = "summary_wide")$status
+#' tfl_copy_templates(study, "tflspec_v1/t_summary", as = "summary_wide")$status
 #' tfl_template_status(study)[, c("template", "status")]
 #'
 #' # a whole series; the files the study has already are kept
 #' table(tfl_copy_templates(study, series = "tflspec_v1")$status)
 #'
 #' # the study edits its copy; the copy now differs from the source
-#' f <- file.path(study, "spec", "series", "tflspec_v1", "templates", "tflspec_summary.yml")
+#' f <- file.path(study, "spec", "series", "tflspec_v1", "templates", "t_summary.yml")
 #' writeLines(c(readLines(f), "# the study's note"), f)
 #' tfl_template_status(study)$status
-#' tail(tfl_template_diff(study, "tflspec_v1/tflspec_summary"), 2)
-#' suppressWarnings(tfl_recopy_templates(study, "tflspec_v1/tflspec_summary"))$status
+#' tail(tfl_template_diff(study, "tflspec_v1/t_summary"), 2)
+#' suppressWarnings(tfl_recopy_templates(study, "tflspec_v1/t_summary"))$status
 #' unlink(study, recursive = TRUE)
 #' @export
 tfl_copy_templates <- function(study_dir, templates = NULL, as = NULL, dir = NULL,
@@ -741,7 +746,7 @@ tfl_template_status <- function(study_dir, dir = NULL) {
         if (.copy_is_part_key(key)) file.path(src$path, key) else
         tflspec::.series_template_file(src$path, e$from$template %||% .copied_key_name(key))
       rows[[length(rows) + 1L]] <- data.frame(
-        series = s, template = if (is_series) NA_character_ else .copied_key_name(key),
+        series = s, template = if (is_series) key else .copied_key_name(key),
         file = normalizePath(copy, winslash = "/", mustWork = FALSE),
         from = .copied_from_file(e, key), copied_at = as.character(e$at %||% NA_character_),
         status = .copied_state(copy, source, as.character(e$md5 %||% NA_character_),
@@ -797,6 +802,7 @@ tfl_template_status <- function(study_dir, dir = NULL) {
   }
   src <- .copy_source(s, entries)
   source <- if (is.null(src)) NA_character_ else
+    if (identical(key, tflspec::.series_spec_file())) tflspec::.series_spec_file(src$path) else
     if (.copy_is_part_key(key)) file.path(src$path, key) else .copy_r_source(src$path, key)
   if (is.na(source) || !file.exists(source)) {
     stop(fn, ": the source of ", id, " is missing (", .copied_from_file(entries[[key]], key), ").",
@@ -882,7 +888,8 @@ tfl_recopy_templates <- function(study_dir, templates) {
     entries <- x$entries
     # (an R file's record names no template)
     entries[[x$key]] <- .copied_copy(x$source, x$copy, x$src,
-                                     template = if (!.copy_is_r_key(x$key) && !.copy_is_part_key(x$key))
+                                     template = if (!.copy_is_r_key(x$key) && !.copy_is_part_key(x$key) &&
+                                                    !identical(x$key, tflspec::.series_spec_file()))
                                        e$from$template %||% x$template,
                                      as = nm)
     .copied_write(x$root, x$series, entries)
@@ -912,7 +919,7 @@ tfl_recopy_templates <- function(study_dir, templates) {
 #' @examples
 #' study <- tempfile("study")
 #' dir.create(study)
-#' invisible(tfl_copy_templates(study, "tflspec_v1/tflspec_hierarchy"))
+#' invisible(tfl_copy_templates(study, "tflspec_v1/t_hierarchy"))
 #' tfl_series_values_set(study, "tflspec_v1",
 #'                       list(any_row_label = "Subjects with at least one TEAE"))
 #' f <- file.path(study, "spec", "series", "tflspec_v1", "series.yml")

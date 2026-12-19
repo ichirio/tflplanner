@@ -7,8 +7,9 @@
 #  (tfl_ai_prepare()) to a connection (R/ai_api_connect.R), one request one
 #  conversation:
 #
-#    system 1  the API preamble (inst/ai/prompts/api-preamble.md) and the
-#              shared files of ai/ -- cached
+#    system 1  the API preamble (inst/ai/prompts/api-preamble.md), the
+#              shared files of ai/ and the study's documents (the SAP,
+#              6-6-1-15) -- cached
 #    system 2  the instructions of the request's kind -- cached
 #    user 1    agent_prompt.md, the one-request batch line, decisions.md,
 #              questions-end.md, defaults.md, progress.md and the request,
@@ -41,6 +42,9 @@
 # reference when the study has it
 .ai_api_common_files <- c("AGENTS.md", "study_facts.md", "adam_summary.md", "templates.md",
                           "reference/conventions.md", "reference/company_hints.yml")
+
+# The study's documents are large from this many estimated tokens (6-6-1-15-1)
+.ai_api_docs_large <- 60000L
 
 # The files the reply may write, from ai/ (6-6-1-10)
 .ai_api_writable <- c("decisions.md", "questions-end.md", "defaults.md")
@@ -147,14 +151,65 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   b
 }
 
-# system 1 and 2: the preamble and the shared files; the request kind's
-# instructions
-.ai_api_system <- function(study_dir, type) {
+# The tokens of a text, estimated (6-6-5): characters / 3.5
+.ai_api_tokens <- function(text) as.integer(ceiling(sum(nchar(text, type = "chars")) / 3.5))
+
+# The documents the person gave tfl_ai_prepare() (a SAP, ...: the `docs` of
+# ai/agent_inputs.yml, their text in ai/docs/), which AGENTS.md names but a
+# model reached through the API cannot open (6-6-1-15): `file` (from ai/),
+# `text` the block each is sent as, NA for one that cannot be sent (not
+# there, or no text format), `tokens` its estimate
+.ai_api_docs <- function(study_dir) {
+  file <- unique(sub("^ai/", "", as.character(.ai_agent_inputs_read(study_dir)$docs)))
+  text <- vapply(file, function(f) {
+    if (!tolower(tools::file_ext(f)) %in% names(.ai_doc_formats())) return(NA_character_)
+    .ai_api_file_block(file.path(study_dir, "ai"), f) %||% NA_character_
+  }, "", USE.NAMES = FALSE)
+  tokens <- vapply(text, function(x) if (is.na(x)) 0L else .ai_api_tokens(x), 0L, USE.NAMES = FALSE)
+  data.frame(file = file, text = text, tokens = tokens, stringsAsFactors = FALSE)
+}
+
+# The documents as system 1 ends with them; none, or one that cannot be
+# sent, is said (the model does not look for it)
+.ai_api_docs_text <- function(docs) {
+  no <- docs$file[is.na(docs$text)]
+  c(docs$text[!is.na(docs$text)],
+    if (!nrow(docs)) paste0("No document (a SAP, a data guide) was given for this study: settle what a request ",
+                            "leaves unclear from the files above, as AGENTS.md says.\n"),
+    if (length(no)) paste0("Not in this conversation, though AGENTS.md may name them: ", paste(no, collapse = ", "),
+                           ". Where one would settle a point, take your default and list the question.\n"))
+}
+
+# What is said of the documents before sending (6-6-1-15-1): each with its
+# estimated tokens (no cost, 6-6-5-1); large ones and those not sent
+.ai_api_docs_say <- function(docs) {
+  num <- function(n) format(n, big.mark = ",", trim = TRUE)
+  ok <- !is.na(docs$text)
+  message("Documents sent with every request: ", if (!any(ok)) "none (tfl_ai_prepare(docs = ) gives them)." else
+    paste0(paste(sprintf("%s (about %s tokens)", docs$file[ok], num(docs$tokens[ok])), collapse = ", "), "."))
+  if (any(!ok)) {
+    message("Warning: not sent, the file is not there or is no text: ", paste0("ai/", docs$file[!ok], collapse = ", "),
+            ". Prepare the study again with tfl_ai_prepare(docs = ).")
+  }
+  if (sum(docs$tokens) > .ai_api_docs_large) {
+    message("Warning: the documents are large (about ", num(sum(docs$tokens)), " tokens in all), and every request is ",
+            "sent them: give tfl_ai_prepare(docs = ) only the parts the reports need.")
+  }
+  invisible(docs)
+}
+
+# system 1 and 2: the preamble, the shared files and the documents; the
+# request kind's instructions
+.ai_api_system <- function(study_dir, type, docs = .ai_api_docs(study_dir)) {
   ai <- file.path(study_dir, "ai")
-  common <- unlist(lapply(.ai_api_common_files, function(f) .ai_api_file_block(ai, f, must = f == "AGENTS.md")))
+  # (and the STAT know-how AGENTS.md points to, 6-8-1-1: the index and its entries)
+  know <- file.path("knowledge", basename(.ai_knowledge_files()))
+  common <- unlist(lapply(c(.ai_api_common_files, know),
+                          function(f) .ai_api_file_block(ai, f, must = f == "AGENTS.md")))
   instr <- paste0("instructions-", type, ".md")
   if (!file.exists(file.path(ai, instr))) instr <- "instructions-table.md"
-  list(.ai_api_text(paste(c(.ai_prompt_file("api-preamble"), common), collapse = "\n"), cache = TRUE),
+  list(.ai_api_text(paste(c(.ai_prompt_file("api-preamble"), common, .ai_api_docs_text(docs)), collapse = "\n"),
+                    cache = TRUE),
        .ai_api_text(.ai_api_file_block(ai, instr, must = TRUE), cache = TRUE))
 }
 
@@ -463,7 +518,47 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   message(sprintf("Input to send, first round of %d request%s: %s tokens (%s); the repairs add more.",
                   length(bodies), if (length(bodies) == 1L) "" else "s",
                   format(sum(n), big.mark = ","), how))
-  invisible(list(tokens = n, how = how, counted = !startsWith(how, "an estimate")))
+  sp <- .ai_api_estimate_split(bodies)
+  message(.ai_api_split_text(sp))
+  invisible(c(list(tokens = n, how = how, counted = !startsWith(how, "an estimate")), sp))
+}
+
+# The first rounds' input split (#1184): the system blocks every request of
+# a kind shares -- cached, so sent once and then read at the cache price --
+# and each request's own (characters / 3.5).  `shared` the shared blocks'
+# tokens once, `shared_reads` the tokens read back from the cache, `own`
+# the requests' (one a body).  No cost (6-6-5-1).
+.ai_api_estimate_split <- function(bodies) {
+  tok <- function(x) as.integer(ceiling(nchar(x, type = "chars") / 3.5))
+  sys <- unlist(lapply(bodies, function(b) vapply(b$system, function(x) x$text %||% "", "")))
+  u <- unique(sys)
+  k <- tabulate(match(sys, u), length(u))
+  own <- vapply(bodies, function(b) {
+    tok(paste(unlist(lapply(b$messages, function(m) lapply(m$content, function(x) x$text))), collapse = ""))
+  }, 0L)
+  shared <- sum(tok(u))
+  reads <- sum(tok(u) * pmax(k - 1L, 0L))
+  list(shared = shared, shared_reads = reads, own = own)
+}
+
+.ai_api_split_text <- function(sp) {
+  num <- function(x) format(x, big.mark = ",", trim = TRUE)
+  n <- length(sp$own)
+  sprintf(paste0("Of it: the system blocks the requests share, about %s tokens, are sent once and then ",
+                 "read from the cache at the cache price (about %s tokens read); the requests' own ",
+                 "are about %s tokens (%s a request on average)."),
+          num(sp$shared), num(sp$shared_reads), num(sum(sp$own)),
+          num(if (n) round(sum(sp$own) / n) else 0L))
+}
+
+# The first round's bodies of the requests `q` (rows of tfl_ai_requests()),
+# their system blocks in the attribute "systems"
+.ai_api_first_bodies <- function(study_dir, conn, q, effort, max_tokens, docs = .ai_api_docs(study_dir)) {
+  systems <- lapply(seq_len(nrow(q)), function(i) .ai_api_system(study_dir, q$type[i], docs))
+  first <- lapply(seq_len(nrow(q)), function(i) {
+    .ai_api_first(study_dir, conn, systems[[i]], q$request[i], effort, max_tokens)
+  })
+  structure(first, systems = systems)
 }
 
 # ---- the check ---------------------------------------------------------------------------
@@ -507,6 +602,9 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
   opts <- options()
   opts <- opts[startsWith(names(opts), "tflplanner.") & !vapply(opts, is.function, NA)]
+  # (6-2-7-4: the send made the instruction files before it began; the
+  # check's run does not make them again)
+  opts$tflplanner.ai_kit_keep <- TRUE
   inp <- list(study_dir = normalizePath(study_dir, winslash = "/"), request = request, options = opts,
               dev = .ai_api_dev_path(), out = file.path(tmp, "out.rds"))
   saveRDS(inp, file.path(tmp, "in.rds"))
@@ -599,19 +697,29 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   list(kind = kind, rows = rows, blocked = blocked)
 }
 
+# Warnings that ask for a repair round (6-4-3-4): the collect's own and the
+# data checks' (tfl_ai_run()'s `repair_warn`), not the SPEC check's other
+# warnings, which are only said.  A run of an older tflplanner: all
+.ai_api_warn_repair <- function(rows) {
+  is.null(rows$repair_warn) || any(rows$repair_warn %in% TRUE & rows$status %in% "warning")
+}
+
 # The repair to send: tflplanner's repair files for the request, else
 # what the check said (an unreadable draft: design 4.6)
 .ai_api_repair <- function(study_dir, request, chk, v, round) {
   ai <- file.path(study_dir, "ai")
   head <- sprintf(paste0("The program checked and built your drafts for request %s (round %d). ",
-                         "Problems are left: fix them and return each changed draft whole, in ",
-                         "<file> blocks, as the API notes say.\n"), request, round)
+                         "Problems are left: deal with them as the repair below says, and return ",
+                         "each changed draft whole, in <file> blocks, as the API notes say.\n"),
+                  request, round)
   if (inherits(chk$res, "error")) {
     return(paste0(head, "\nThe check could not read the drafts: ",
                   tflspec::.ai_one_line(conditionMessage(chk$res)), "\n"))
   }
   rows <- v$rows
+  # (the SPEC checks with the data, run.R's, 6-4-3-4: <request>-check.md)
   files <- c(if (any(rows$status %in% c("error", "warning"))) file.path("repairs", paste0(request, ".md")),
+             if (any(rows$status %in% c("error", "warning"))) file.path("repairs", paste0(request, "-check.md")),
              if (any(!is.na(rows$rtf_problem))) file.path("repairs", paste0(request, "-build.md")))
   blocks <- unlist(lapply(files, function(f) .ai_api_file_block(ai, f)))
   said <- rows[rows$status %in% c("error", "warning") & !is.na(rows$first), , drop = FALSE]
@@ -740,7 +848,8 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 #' Each request is one conversation.  Its first message holds the API notes
 #' (the package's `ai/prompts/api-preamble.md`) and the shared files of
 #' `ai/` (`AGENTS.md`, `study_facts.md`, `adam_summary.md`, `templates.md`)
-#' -- cached --, the instructions of its kind -- cached --, then
+#' with the documents [tfl_ai_prepare()] was given (`docs`: the SAP, as
+#' text) -- cached --, the instructions of its kind -- cached --, then
 #' `agent_prompt.md`, `decisions.md`, `questions-end.md`, `defaults.md`,
 #' `progress.md` and the request, read just before the request is sent (so
 #' it has what the requests before it decided).  The model is asked to take
@@ -770,7 +879,9 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 #'   retries, a time-out (the reply may have been made and billed) or any
 #'   other error stops that request only; the next one is sent (6-6-1-11,
 #'   6-6-1-13).
-#' * Before sending it shows the input tokens of the first round (no cost);
+#' * Before sending it shows the documents sent, each with its estimated
+#'   tokens, with a warning when they are large (6-6-1-15-1), and the input
+#'   tokens of the first round (no cost);
 #'   after each round the cost so far, and at the end the total (6-6-5).
 #'   There is no cost limit.  A round of a model with no price adds
 #'   nothing, and the total says "at least".
@@ -783,6 +894,11 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 #'   when the reply comes, its check filled in after: tokens and cost);
 #'   `versions.txt`.
 #' * Ctrl-C stops the run; the logs written stay (6-6-1-7).
+#' * When the study's instruction files were made by another tflplanner or
+#'   tflspec than the installed one, they are made again before sending, as
+#'   [tfl_ai_refresh_agents()] does (the old ones in `ai/.backup/<stamp>/`),
+#'   and one line says so (in [tfl_ai_api_start()]'s job: its start made
+#'   them).
 #'
 #' @param study_dir The study folder, prepared with [tfl_ai_prepare()].
 #' @param requests The requests to send (`"ae-1"`); `NULL`: all of them.
@@ -826,6 +942,13 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
   if (length(max_tokens) != 1L || length(mt) != 1L || is.na(mt) || mt < 1L || mt != max_tokens) {
     .ai_api_stop("`max_tokens` is a whole number, 1 or more.")
   }
+  # 6-2-7-4: instruction files of another version made again before the
+  # send; in the job of tfl_ai_api_start() only said (the start made them
+  # in the calling session: never in the job)
+  if (is.null(getOption("tflplanner.ai_api_job"))) .ai_kit_remake(study_dir) else {
+    kit <- .ai_kit_note(study_dir)
+    if (length(kit)) message(kit)
+  }
   conn <- if (is.null(connection)) tfl_ai_api_study_connection(study_dir) else .ai_api_connection_get(connection)
   if (.ai_api_fallbacks(conn)) conn$beta <- .ai_api_fallback_beta
   key <- .ai_api_secret(conn)$where
@@ -839,14 +962,19 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
                  paste(all_req$request, collapse = ", "), ".")
   }
   rounds <- .ai_api_repair_rounds(study_dir)
-  log <- .ai_api_log_dir(study_dir)
+  # a send that goes on by itself (tfl_ai_api_start(), ai_api_job.R): its
+  # log folder made before, told of each request
+  job <- getOption("tflplanner.ai_api_job")
+  log <- job$log_dir %||% .ai_api_log_dir(study_dir)
   .ai_api_versions(log, conn, effort, rounds, mt)
   q <- all_req[match(requests, all_req$request), , drop = FALSE]
   # the system blocks once (the same bytes for every request: the cache);
   # each request's user 1 again just before it is sent
-  systems <- lapply(seq_len(nrow(q)), function(i) .ai_api_system(study_dir, q$type[i]))
-  first <- lapply(seq_len(nrow(q)), function(i) .ai_api_first(study_dir, conn, systems[[i]], q$request[i], effort, mt))
+  docs <- .ai_api_docs(study_dir)
+  first <- .ai_api_first_bodies(study_dir, conn, q, effort, mt, docs)
+  systems <- attr(first, "systems")
   # 6-6-5: the input before sending, no cost; count_tokens only when asked
+  .ai_api_docs_say(docs)
   est <- .ai_api_estimate(conn, first, count = isTRUE(count_tokens) && !identical(key, "none"))
   out <- data.frame(request = q$request, rounds = 0L, status = NA_character_,
                     reason = NA_character_, n_questions = 0L, input_tokens = 0L,
@@ -872,6 +1000,7 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
     for (i in seq_len(nrow(q))) {
       message(sprintf("Request %s (%d of %d)", q$request[i], i, nrow(q)))
       runs$current <- NULL
+      if (is.function(job$on_request)) job$on_request(i, out, runs)
       # 6-6-1-13: an error of any kind stops this request only
       one <- tryCatch(.ai_api_request(study_dir, conn, q[i, , drop = FALSE], systems[[i]], effort, rounds,
                                       log, runs, mt),
@@ -885,6 +1014,7 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
                         cur
                       })
       out[i, names(one)] <- one
+      if (is.function(job$on_request)) job$on_request(i + 1L, out, runs)
     }
     TRUE
   }, interrupt = function(e) {
@@ -1021,7 +1151,11 @@ print.tfl_ai_api_run <- function(x, ...) {
       } else if (!is.null(rv)) {
         skipped <- if (max_repairs == 0L) "study.yml's ai: repair_rounds is 0" else "no round was left"
       }
-    } else if (v$kind %in% c("warning", "problem") && left) {
+    } else if ((identical(v$kind, "problem") || (identical(v$kind, "warning") && .ai_api_warn_repair(v$rows))) &&
+               left &&
+               # (warnings a repair's reply left as they were, with no draft
+               # changed: kept, with its questions -- not sent again, 6-4-3-4)
+               !(identical(v$kind, "warning") && repairs > 0L && !any(startsWith(wrote, "WROTE ")))) {
       nxt <- list(.ai_api_text(.ai_api_repair(study_dir, req, chk, v, round)))
       repairs <- repairs + 1L
     } else if (identical(v$kind, "warning") && !reviewed &&

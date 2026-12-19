@@ -82,10 +82,7 @@
     cr <- which(x[-length(x)] == as.raw(13L) & x[-1L] == as.raw(10L))
     if (length(cr)) x <- x[-cr]
   }
-  tmp <- tempfile("tflplanner-md5")
-  on.exit(unlink(tmp), add = TRUE)
-  writeBin(x, tmp)
-  unname(tools::md5sum(tmp))
+  .md5_raw(x)
 }
 
 # spec/adam_meta/<source>.yml's path in the study

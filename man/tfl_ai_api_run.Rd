@@ -57,7 +57,8 @@ but to answer the questions and adopt the drafts.
 Each request is one conversation.  Its first message holds the API notes
 (the package's \code{ai/prompts/api-preamble.md}) and the shared files of
 \verb{ai/} (\code{AGENTS.md}, \code{study_facts.md}, \code{adam_summary.md}, \code{templates.md})
--- cached --, the instructions of its kind -- cached --, then
+with the documents \code{\link[=tfl_ai_prepare]{tfl_ai_prepare()}} was given (\code{docs}: the SAP, as
+text) -- cached --, the instructions of its kind -- cached --, then
 \code{agent_prompt.md}, \code{decisions.md}, \code{questions-end.md}, \code{defaults.md},
 \code{progress.md} and the request, read just before the request is sent (so
 it has what the requests before it decided).  The model is asked to take
@@ -85,7 +86,9 @@ program, its facts, a figure's picture), within the same limit
 retries, a time-out (the reply may have been made and billed) or any
 other error stops that request only; the next one is sent (6-6-1-11,
 6-6-1-13).
-\item Before sending it shows the input tokens of the first round (no cost);
+\item Before sending it shows the documents sent, each with its estimated
+tokens, with a warning when they are large (6-6-1-15-1), and the input
+tokens of the first round (no cost);
 after each round the cost so far, and at the end the total (6-6-5).
 There is no cost limit.  A round of a model with no price adds
 nothing, and the total says "at least".
@@ -98,6 +101,11 @@ written or refused, and the drafts' \code{!r} code) and \code{-check.md};
 when the reply comes, its check filled in after: tokens and cost);
 \code{versions.txt}.
 \item Ctrl-C stops the run; the logs written stay (6-6-1-7).
+\item When the study's instruction files were made by another tflplanner or
+tflspec than the installed one, they are made again before sending, as
+\code{\link[=tfl_ai_refresh_agents]{tfl_ai_refresh_agents()}} does (the old ones in \verb{ai/.backup/<stamp>/}),
+and one line says so (in \code{\link[=tfl_ai_api_start]{tfl_ai_api_start()}}'s job: its start made
+them).
 }
 }
 \examples{

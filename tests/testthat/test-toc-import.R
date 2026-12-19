@@ -17,10 +17,10 @@ toc_map <- c(output_id = "No.", type = "Kind", title = "Title",
 # out of the copy.
 toc_study <- function(study_id) {
   s <- new_study(study_id, planner = new_planner())
-  pg <- .style_page_get(s$path, test_series, "standard_letter")
+  pg <- .style_page_get(s$path, test_series, "page_standard")
   own <- function(l) any(grepl("{OUTPUT_", unlist(l), fixed = TRUE))
   pg$header$first <- Filter(Negate(own), pg$header$first)
-  .style_page_set(s$path, test_series, "standard_letter", pg)
+  .style_page_set(s$path, test_series, "page_standard", pg)
   invisible(s)
 }
 
@@ -375,7 +375,9 @@ test_that("the dialog: the last TOC said, the same file noticed, two rows of one
     session$setInputs(toc3_file = up(f2), toc3_skip = 0)
     do.call(session$setInputs, map(3))
     expect_match(output$toc3_changes$html, "T-1 is on more than one row (rows 2, 3)", fixed = TRUE)
-    expect_match(output$toc3_do_btn$html, "disabled", fixed = TRUE)
+    expect_false(grepl("\\sdisabled(\\s|>|=)", output$toc3_do_btn$html))
+    session$setInputs(toc3_do = 1)
+    expect_identical(nrow(toc_imports(rv$study)), 1L)
     # an xlsx: its sheet and the rows above its header
     session$setInputs(toc_new = 4)
     session$setInputs(toc4_file = up(f3))

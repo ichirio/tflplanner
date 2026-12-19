@@ -26,17 +26,22 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       session$sendCustomMessage("ai-browse-done", TRUE)
       x
     }
-    # step 4: the list and the copying (R/ai_list_ui.R)
+    # step 4: the list and the copying (R/ai_list_ui.R), read once step 4 is opened
     ai_list_server(input, output, session, path, ver, reload_now, notify, guarded, t, dirty = dirty,
-                   levels = function() collected()$reports)
+                   levels = function() collected()$reports, shown = .ai_list_opened(input))
     # the look of past reports (R/ai_style_ui.R)
     ai_style_server(input, output, session, notify, guarded, t)
-    # another study opened: its own check, none yet
+    # step 0: the API connections and the study's (R/ai_settings_ui.R)
+    ai_settings_server(input, output, session, path, ver, reload_now, dirty, notify, t)
+    # step 2's API sends, read only (R/ai_api_jobs_ui.R)
+    api_jobs <- ai_api_jobs_server(input, output, session, path, t, guarded)
+    # another study opened (the app opened too): its own check, the one kept
+    # from before when the drafts are the same (#1185, .ai_check_kept())
     was <- NULL
     shiny::observe({
       p <- path()
       if (!identical(p, was)) {
-        collected(NULL)
+        collected(.ai_check_kept(p))
         unbuilt(NULL)
       }
       was <<- p
@@ -138,6 +143,74 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
               collapse = "  |  "))
     })
 
+    # -- 6-2-7-3: instruction files of another version -----------------------
+    # a strip above the status line, with "Update" (tfl_ai_refresh_agents()),
+    # shown until the files are the installed version's
+    kit_ver <- shiny::reactiveVal(0L)
+    kit <- shiny::reactive({
+      ver()
+      kit_ver()
+      p <- path()
+      if (is.null(p)) return(NULL)
+      # (being made again in the background: no strip meanwhile)
+      if (identical(.ai_kit_bg_state(p), "running")) return(NULL)
+      tryCatch(.ai_kit_versions(p), error = function(e) NULL)
+    })
+    # 6-2-7-3 (1), (2): made again in the background (R/ai_kit_bg.R) when the
+    # study is opened (set_study()) and when this tab is opened; looked at
+    # each second while it runs, its notice when it has ended
+    kit_done <- function(res) {
+      if (is.null(res)) return(invisible())
+      line <- .ai_kit_bg_line(res, t)
+      if (!is.null(line)) notify(line, "message")
+      kit_ver(kit_ver() + 1L)
+      if (isTRUE(res$remade)) ver(ver() + 1L)
+      invisible()
+    }
+    kit_bg_ver <- shiny::reactiveVal(0L)
+    shiny::observe({
+      kit_bg_ver()
+      p <- path()
+      st <- .ai_kit_bg_state(p)
+      if (identical(st, "running")) shiny::invalidateLater(1000) else
+        if (identical(st, "done")) shiny::isolate(kit_done(.ai_kit_bg_collect(p)))
+    })
+    tab <- shiny::reactive(tryCatch(session$rootScope()$input$nav, error = function(e) NULL))
+    shiny::observeEvent(tab(), {
+      if (identical(tab(), "ai") && !is.null(.ai_kit_refresh_bg(path()))) kit_bg_ver(kit_bg_ver() + 1L)
+    })
+    # the operations that use the files wait for it (the ring in the middle
+    # shows only then: the click's wait, 8-7-7)
+    kit_wait <- function() {
+      p <- path()
+      if (!is.null(.ai_kit_bg_state(p))) kit_done(.ai_kit_bg_wait(p))
+      invisible()
+    }
+    output$kit_notice <- shiny::renderUI({
+      v <- kit()
+      if (is.null(v) || !isTRUE(v$differ)) return(NULL)
+      shiny::div(
+        class = "alert alert-warning d-flex flex-wrap align-items-center gap-2 py-2 mb-2 ai-kit-notice",
+        role = "status",
+        shiny::span(class = "flex-grow-1", .ai_kit_text(v, t)),
+        shiny::actionButton(ns("kit_update"), paste0(t("Update"), " (tfl_ai_refresh_agents)"),
+                            class = "btn-sm btn-warning"))
+    })
+    shiny::observeEvent(input$kit_update, {
+      p <- path()
+      shiny::req(p)
+      kit_wait()
+      out <- guarded(suppressMessages(tfl_ai_refresh_agents(p)))
+      kit_ver(kit_ver() + 1L)
+      if (is.null(out)) return(invisible())
+      rep <- attr(out, "replaced")
+      notify(if (length(rep)) {
+        sprintf(t("The AI instructions were made again: %d files replaced (the old ones are in %s)."),
+                length(rep), attr(out, "backup"))
+      } else t("The AI instructions were made again: no file changed."), "message")
+      ver(ver() + 1L)
+    })
+
     # -- step 2: the requests ------------------------------------------------
     # a row's buttons: Copy, View (the page tells the server which, by data-*)
     act <- function(what, id, labels = c(copy = t("Copy text"), view = t("View"))) {
@@ -216,6 +289,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         notify(t("Save first: the study has unsaved changes."), "warning")
         return()
       }
+      kit_wait()
       keep_unbuilt()
       # (each draft built too: a few seconds a report)
       co <- shiny::withProgress(message = t("Checking and building each draft..."),
@@ -223,6 +297,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
                                 guarded(.ai_collect(path(), build = TRUE)))
       if (is.null(co)) return()
       collected(co)
+      .ai_check_keep(path(), co)
       ver(ver() + 1L)
       # the reports written: the study read from its files at once (no save
       # between, which would see them as made outside the app)
@@ -777,6 +852,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       p <- prepared()
       shiny::req(p)
       if (!inputs_ok()) return()
+      if (!is_new()) kit_wait()
       # (a new study's, or one with no ai/ yet: kept once the requests are written)
       if (!is_new()) save_step1(path())
       src <- toc_src()
@@ -1196,7 +1272,9 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       }
       shiny::tagList(
         if (!is.null(co$time)) shiny::div(class = "small text-muted mt-2",
-                                          sprintf(t("Checked %s"), format(co$time, "%Y-%m-%d %H:%M"))),
+                                          sprintf(if (isTRUE(co$kept)) {
+                                            t("Checked %s (kept from before the app was closed; the drafts have not changed since)")
+                                          } else t("Checked %s"), format(co$time, "%Y-%m-%d %H:%M"))),
         shiny::tags$table(
           class = "table table-sm small mt-2 ai-result-all",
           shiny::tags$thead(shiny::tags$tr(lapply(c(t("Report ID (output_id)"), t("Check"), t("To confirm"),
@@ -1209,7 +1287,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
                 shiny::tags$td(class = { lc <- unname(lv_cls[level_of(i)]); if (is.na(lc)) "" else lc },
                                t(level_of(i))),
                 shiny::tags$td(if (k) shiny::span(class = "text-warning", sprintf(t("%d to confirm"), k)) else ""),
-                shiny::tags$td(if (is.na(r$first[i])) "" else r$first[i]),
+                shiny::tags$td(if (is.na(r$first[i])) "" else .ai_reason_words(r$first[i], t)),
                 shiny::tags$td(fix_btn(i))),
               # (opened: what the draft's ai: block says)
               if (!r$status[i] %in% "no answer") shiny::tags$tr(shiny::tags$td(
@@ -1389,8 +1467,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       if (!is.null(msg)) shiny::div(class = "small text-danger mb-2", msg)
     })
 
-    list(requests = requests, collected = collected, prepared = prepared,
-         mode = mode_now, prefill = prefill,
+    list(requests = requests, collected = collected, prepared = prepared, kit = kit,
+         mode = mode_now, prefill = prefill, api_jobs = api_jobs,
          text = function(id, what = "request") shiny::isolate(text_of(what, id)))
   })
 }

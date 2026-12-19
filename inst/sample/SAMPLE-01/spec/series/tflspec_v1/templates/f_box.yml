@@ -1,0 +1,525 @@
+# tflspec_v1/templates/f_box.yml
+# Purpose: To draw the distribution of a value over an ordered x, a box a
+# group at each x (canon 12-11): a lab, a vital sign or an efficacy value
+# or its change from baseline by visit, a PK concentration by time, ...
+# The box -- the quartiles (p25, median, p75), the mean and the N -- is
+# what the ARD holds, read with ard_stats(): the same quartiles as a table
+# of the same ARD statistics (cards' type 2, SAS's default).  The whiskers
+# and the outliers are the subjects' records (canon 12-11, "the whiskers
+# and the outliers from the subjects' data"): the records of each group and
+# x are joined to their box, a record beyond 1.5 times the box's height
+# from it is an outlier (whiskers tukey; range: none), and the whiskers end
+# at the lowest and the highest record that is not.  Not lab-specific: the
+# dataset (from), the parameter (param), the variable drawn (value) and
+# the analysis set (population) are required, none fixed by the purpose;
+# x is AVISIT by default (a visit, or a time: x_type continuous).  The
+# records kept besides the parameter are `where` (rec_sub's), the subjects
+# kept besides the analysis set `subject_where` (adsl_sub's), none by
+# default (canon 12-07).  x's order is the study's code list of it (the
+# ARD's order of x, study$adam's levels), not an argument; the colours the
+# figure style's treatment palette (a group's own by `colours`).
+# The look shared with f_trend: the same x, by and figure style (line
+# width and text size of style_figure, theme_tfl()); the params
+# both have are defined alike (test-tpl-box.R checks it), and so is the N
+# table under the x axis (n_table, on by default): a plot of its own under
+# the figure (wrap_plots), its x the figure's.
+# Fixed by its purpose: the ARD (BOX: the value's N, mean, p25, median and
+# p75 by the groups, the parameter and x, the records with a value), the
+# boxes dodged by group, the whiskers' 1.5 times the box's height (tukey).
+# Its content, in order: the plot `box` (ggplot of the records joined to
+# their box, geom_boxplot of the boxes, geom_point of the outliers and of
+# the means, the colour scale, the log y axis, labs, theme_tfl, theme), the
+# plot `n_plot` (the N table, placed when n_table), wrap_plots and rtfplot (id
+# render).  Its derive: names (not arguments) are worked out from the
+# arguments when the template is resolved; a card whose derived value is
+# nothing is left out.
+# No R in derive: (spec 6-8-6).
+name: f_box
+label: Box plot over x
+extends: [page_standard, style_figure]
+params:
+  population:
+    type: string
+    input: pick
+    choices: populations
+    required: true
+    step: data
+    tier: required
+    description: The analysis set adsl_sub keeps (data.yml's populations); no
+      default -- labs and vital signs are the safety set's, an efficacy
+      value the efficacy set's (canon 12-11).
+  where:
+    type: r
+    input: condition
+    choices: vars(rec_sub)
+    step: data
+    tier: usual
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records rec_sub keeps besides the parameter, as R (ANL01FL == \"Y\"); none - every record of the parameter."
+    help: {ja: "パラメータに加えて、rec_sub に残すレコードの条件（R の式。例 ANL01FL == \"Y\"）。指定しない時は、そのパラメータの全レコード。"}
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: other
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
+  from:
+    type: string
+    input: pick
+    choices: study_data
+    required: true
+    step: data
+    tier: required
+    description: The BDS dataset of the records (the data row rec_sub's
+      from), e.g. ADLB, ADVS, ADEG or ADPC; no default.
+  subject_from:
+    label: {en: "Dataset of the subjects", ja: "被験者のデータセット"}
+    type: string
+    input: pick
+    choices: study_data
+    default: ADSL
+    unset: stop
+    step: data
+    tier: usual
+    description: The dataset of the subjects (the data row adsl_sub's from), one row a subject. Default ADSL.
+  param:
+    type: string
+    input: pick
+    choices: levels(from_args(param_var))
+    required: true
+    step: data
+    tier: required
+    description: The parameter drawn (its code, a value of param_var); no
+      default (the study's, tflplanner proposes it from the data).
+  by:
+    type: column
+    input: pick
+    choices: vars(adsl_sub)
+    required: true
+    step: analysis
+    tier: required
+    description: The group variable; a box a group at each x (ADSL's, added
+      to rec_sub).
+  value:
+    type: column
+    input: pick
+    choices: vars(rec_sub)
+    required: true
+    step: analysis
+    tier: required
+    description: The variable whose distribution is drawn (AVAL, CHG, PCHG
+      ...); the records with a value are summarised.
+  x:
+    type: column
+    input: pick
+    choices: vars(rec_sub)
+    default: AVISIT
+    step: analysis
+    tier: usual
+    description: The x axis variable (the visit, a time ...), in the order of
+      its code list.
+  param_var:
+    type: column
+    input: pick
+    choices: vars(rec_sub)
+    default: PARAMCD
+    step: analysis
+    tier: other
+    description: The parameter variable; the analysis's id is the parameter.
+  formats:
+    type: map<string,number|string>
+    input: table
+    columns: {key: {label: {en: "Statistic", ja: "統計量"}}, value: {label: {en: "Format", ja: "書式"}}}
+    choices: stats
+    free: true
+    default: !series formats
+    step: analysis
+    tier: other
+    description: "The decimals (or the format) of each statistic of the ARD
+      (the figure draws the values, not their text).
+      A report's names go over the series' formats; `!unset` removes one."
+  x_type:
+    type: enum[discrete|continuous]
+    input: pick
+    choices: fixed
+    default: discrete
+    step: content
+    tier: usual
+    description: "discrete: x's values evenly spaced, in their order (visits);
+      continuous: x as numbers on a scale (a time)."
+  log_y:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: content
+    tier: usual
+    description: The y axis on a log scale (a PK concentration).
+  y_min:
+    type: number
+    input: text
+    step: content
+    tier: usual
+    label: {en: "Lower end of the y axis", ja: "縦軸の下の端"}
+    description: "Where the y axis starts; none - ggplot2's. Only what is shown: the ARD's values do not change."
+    help: {ja: "縦軸の下の端。指定しない時は ggplot2 が決める。表示の範囲だけを変え、ARD の値は変えない。"}
+  y_max:
+    type: number
+    input: text
+    step: content
+    tier: usual
+    label: {en: "Upper end of the y axis", ja: "縦軸の上の端"}
+    description: "Where the y axis ends; none - ggplot2's. Only what is shown: the ARD's values do not change."
+    help: {ja: "縦軸の上の端。指定しない時は ggplot2 が決める。表示の範囲だけを変え、ARD の値は変えない。"}
+  y_breaks:
+    type: list<number>
+    input: text
+    step: content
+    tier: other
+    label: {en: "Breaks of the y axis", ja: "縦軸の目盛り"}
+    description: "The breaks of the y axis; none - ggplot2's."
+    help: {ja: "縦軸の目盛り。指定しない時は ggplot2 が決める。"}
+  x_breaks:
+    type: list<number>
+    input: text
+    step: content
+    tier: other
+    label: {en: "Breaks of the x axis", ja: "横軸の目盛り"}
+    description: "The breaks of the x axis (the sampling times), for x_type continuous; none - ggplot2's. A discrete x has a break at each value."
+    help: {ja: "横軸の目盛り（採血の時点など）。`x_type` が continuous の時に使う。指定しない時は ggplot2 が決める。discrete の時は、値ごとに目盛りがある。"}
+  x_angle:
+    type: enum[0|45|90]
+    input: pick
+    choices: fixed
+    default: 0
+    step: content
+    tier: usual
+    label: {en: "Angle of the x axis texts", ja: "横軸の文字の角度"}
+    description: "The angle of the x axis's texts in degrees, for long visit names: 0 (level), 45 or 90."
+    help: {ja: "横軸の目盛りの文字の角度（度）。来院の名前が長い時に 45 か 90 にする。0 は水平。"}
+  ref_y:
+    type: list<number>
+    input: text
+    step: content
+    tier: usual
+    label: {en: "Reference lines", ja: "基準の線"}
+    description: "The y values of the horizontal reference lines (0 for a change, the limits of normal); none - no line. Their look is the figure style's (ref_line_colour, ref_linetype, ref_line_width)."
+    help: {ja: "横の基準の線を引く y の値（変化量の 0、基準範囲の上限と下限など）。指定しない時は線なし。線の見た目は図のスタイル（`ref_line_colour`・`ref_linetype`・`ref_line_width`）。"}
+  whiskers:
+    type: enum[tukey|range|p5_p95]
+    input: pick
+    choices: fixed
+    default: tukey
+    step: content
+    tier: usual
+    label: {en: "Whiskers", ja: "ひげ"}
+    description: "tukey: the whiskers end at the lowest and the highest record
+      within 1.5 times the box's height of it, the records beyond are
+      outliers; range: at the lowest and the highest record, no outliers;
+      p5_p95: at the 5th and the 95th percentile (the ARD's p5 and p95), the
+      records beyond are outliers."
+    help: {ja: "tukey: ひげは、箱から箱の高さの 1.5 倍以内にある最小と最大のレコードまで。その外のレコードは外れ値。range: ひげは最小と最大のレコードまで（外れ値なし）。p5_p95: ひげは 5 パーセンタイルから 95 パーセンタイルまで（ARD の p5 と p95）。その外のレコードは外れ値。"}
+  outliers:
+    type: logical
+    input: pick
+    choices: fixed
+    default: true
+    step: content
+    tier: usual
+    label: {en: "Outliers", ja: "外れ値"}
+    description: The outliers drawn as points (whiskers tukey or p5_p95).
+    help: {ja: "外れ値を点で描く（ひげが tukey か p5_p95 の時）。"}
+  points:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: content
+    tier: other
+    label: {en: "All records as points", ja: "全部のレコードの点"}
+    description: "Every record drawn as a point over its box (a small study); the outliers are among them, not drawn again. The points are spread sideways only, so that equal values are seen."
+    help: {ja: "全部のレコードを、箱に重ねて点で描く（少人数の試験）。外れ値もその中に含まれ、二重には描かない。同じ値の点が重ならないように、横にだけ少しずらす。"}
+  mean_point:
+    type: logical
+    input: pick
+    choices: fixed
+    default: true
+    step: content
+    tier: usual
+    label: {en: "Mean point", ja: "平均の点"}
+    description: The mean drawn as a point in each box.
+    help: {ja: "各箱の中に平均を点で描く。"}
+  box_width:
+    type: number
+    input: text
+    default: 0.6
+    step: content
+    tier: other
+    label: {en: "Box width", ja: "箱の幅"}
+    description: The width of a box, in x's units.
+    help: {ja: "箱の幅（x の単位）。"}
+  dodge:
+    type: number
+    input: text
+    default: 0.75
+    step: content
+    tier: other
+    description: How far apart the groups' boxes at an x are drawn (0 for
+      none), in x's units.
+  colours:
+    type: map<string,colour>
+    input: table
+    step: content
+    tier: other
+    description: The colour of each group, by its name. None - the study's palette (scale_colour_tfl) in the group order.
+  shapes:
+    type: map<string,string>
+    input: table
+    step: content
+    tier: other
+    label: {en: "Point shapes", ja: "点の形"}
+    description: "The shape of each group's points (the outliers, and all the records when points), by its name (triangle, square; ggplot2's shape names). None - one shape."
+    help: {ja: "群の点（外れ値と、`points` の時の全部のレコード）の形。群の名前ごとに、ggplot2 の形の名前（triangle、square など）を書く。指定しない時は 1 種類。"}
+  x_label:
+    type: string
+    input: text
+    step: content
+    tier: usual
+    description: The x axis title. None - x's label in the study's code lists (the list variable), else its name.
+    help: {ja: "x 軸のタイトル。指定しない時は、試験のコードリスト（リスト `variable`）にある x のラベル、無ければ変数名。"}
+  y_label:
+    type: string
+    input: text
+    step: content
+    tier: usual
+    description: "The y axis title. None - the value's label in the study's code lists (the list variable), else its name."
+    help: {ja: "y 軸のタイトル。指定しない時は、試験のコードリスト（リスト `variable`）にある値のラベル、無ければ変数名。"}
+  axis_title_width:
+    type: number
+    input: text
+    default: !study {key: figure_style.axis_title_width, fallback: 50}
+    step: content
+    tier: other
+    description: The number of characters after which an axis title wraps onto a new line
+      (the study's figure style, else 50); `!unset` for no wrap.
+  legend_position:
+    type: enum[bottom|right|top|none]
+    input: pick
+    choices: fixed
+    default: bottom
+    step: content
+    tier: usual
+    description: Where the legend goes; none for no legend.
+  legend_title:
+    type: string
+    input: text
+    default: ""
+    step: content
+    tier: other
+    description: The legend title; empty for none.
+  legend_n:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: content
+    tier: usual
+    label: {en: "N in the legend", ja: "凡例に N を付ける"}
+    description: "Whether each group's name in the legend has its number of subjects, Drug X (N=20): the analysis set's, from the report's ARD."
+    help: {ja: "凡例の群の名前に、被験者数を付けるか（例 `Drug X (N=20)`）。解析対象集団の被験者数で、帳票の ARD から取る。"}
+  n_table:
+    type: logical
+    input: pick
+    choices: fixed
+    default: true
+    step: content
+    tier: usual
+    description: A table of the N (the records with a value) of each group at
+      each x, under the x axis.
+  n_title:
+    type: string
+    input: text
+    default: "n"
+    step: content
+    tier: other
+    description: The title of the N table.
+  n_height:
+    type: number
+    input: text
+    default: 0.2
+    step: content
+    tier: other
+    description: The height of the N table, as a share of the figure's.
+derive:
+  # rec_sub's records: the parameter, and the where param after it
+  bx_param_where: {value: '{param_var} == "{param}"'}
+  bx_rec_where: {if: "{where}", then: "{bx_param_where} & ({where})", else: "{bx_param_where}"}
+  # the box of each group and x: the ARD's statistics of the parameter's
+  # value (ard_stats(), the study's helpers)
+  bx_tails: {if: "{whiskers}", is: p5_p95, then: [p5, p95]}
+  bx_statistics: {unique: [[N, mean, p25, median, p75], "{bx_tails}"]}
+  bx_stat_text: {join: "{bx_statistics}", sep: '", "'}
+  bx_stats: {value: 'ard_stats(ard, "{param}", variable = "{value}", stats = c("{bx_stat_text}"), by = c("{by}", "{x}"))'}
+  # a record beyond the whiskers' reach (tukey, p5_p95), none (range)
+  bx_out_tukey: {if: "{whiskers}", is: tukey, then: "{value} < p25 - 1.5 * (p75 - p25) | {value} > p75 + 1.5 * (p75 - p25)"}
+  bx_out_range: {if: "{whiskers}", is: range, then: "FALSE"}
+  bx_out_p5: {if: "{whiskers}", is: p5_p95, then: "{value} < p5 | {value} > p95"}
+  bx_out: {last: ["{bx_out_tukey}", "{bx_out_range}", "{bx_out_p5}"]}
+  # the figure's data: each record with a value joined to its box (the
+  # keys in the ARD's order), an outlier's value in `outlier`
+  bx_data: {value: 'dplyr::inner_join({bx_stats}, dplyr::mutate(dplyr::filter(rec_sub, !is.na({value})), dplyr::across(c({by}, {x}), factor)), by = c("{by}", "{x}")) |> dplyr::mutate(.outlier = {bx_out}, outlier = dplyr::if_else(.outlier, {value}, NA))'}
+  # the boxes: a row a group and x, the whiskers the records that are not
+  # outliers (p5_p95: the percentiles of the ARD)
+  bx_boxes_p5: {value: '~ dplyr::distinct(.x, {by}, {x}, p25, median, p75, whisker_low = p5, whisker_high = p95)'}
+  bx_boxes: {if: "{whiskers}", is: p5_p95, then: "{bx_boxes_p5}", else: '~ dplyr::summarise(.x, whisker_low = min({value}[!.outlier]), whisker_high = max({value}[!.outlier]), .by = c({by}, {x}, p25, median, p75))'}
+  bx_means: {value: '~ dplyr::distinct(.x, {by}, {x}, mean)'}
+  # the N table's data: the ARD's N of the parameter's value
+  bx_n_data: {value: 'ard_stats(ard, "{param}", variable = "{value}", stats = "N", by = c("{by}", "{x}"))'}
+  # x as drawn: its values in the ARD's order (discrete) or as numbers
+  bx_x_discrete: {if: "{x_type}", is: discrete, then: "factor({x}, levels = unique({x}))"}
+  bx_x_continuous: {if: "{x_type}", is: continuous, then: "as.numeric({x})"}
+  bx_x: {last: ["{bx_x_discrete}", "{bx_x_continuous}"]}
+  # (a discrete x's values by their labels in the report's code list)
+  bx_use_x_labels: {if: "{x_type}", is: discrete, then: true}
+  # a box a group and x (a continuous x too)
+  bx_group: {value: "interaction({x}, {by})"}
+  # the groups as drawn, the first group on top in the N table
+  bx_n_group: {value: "factor({by}, levels = rev(unique({by})))"}
+  bx_dodge: {value: "position_dodge(width = {dodge})"}
+  # all the records' points: beside each other within the box, the same each run
+  bx_spread: {value: "position_jitterdodge(jitter.width = 0.3, jitter.height = 0, dodge.width = {dodge}, seed = 1)"}
+  bx_shape_by: {if: "{shapes}", then: "{by}"}
+  # the outliers' points (outliers, not whiskers range) or all the records'
+  # (points), and the means'
+  # (mean_point): their cards, nothing (no card) when off
+  bx_beyond: {if: "{whiskers}", is: range, else: true}
+  bx_not_all: {if: "{points}", else: "{bx_beyond}"}
+  bx_outliers: {if: "{outliers}", then: "{bx_not_all}"}
+  bx_outlier_item: {if: "{bx_outliers}", then: {mapping: {"y": outlier, shape: "{bx_shape_by}"}, position: !r "{bx_dodge}", na.rm: true}}
+  bx_mean_item: {if: "{mean_point}", then: {data: !r "{bx_means}", mapping: {"y": mean}, shape: !r 'tfl_num("mean_shape", "box")', position: !r "{bx_dodge}"}}
+  # the axes: the y axis's breaks and range, a continuous x's breaks, the
+  # angle of x's texts
+  bx_y_ticks: {if: "{log_y}", else: "{y_breaks}"}
+  # (a log y axis's card: nothing, no card, when off)
+  log_y_args: {if: "{y_breaks}", then: {breaks: "{y_breaks}"}, else: {}}
+  log_y_item: {if: "{log_y}", then: "{log_y_args}"}
+  bx_use_y_ticks: {if: "{bx_y_ticks}", then: true}
+  bx_y_from: {if: "{y_min}", then: "{y_min}", else: "NA"}
+  bx_y_to: {if: "{y_max}", then: "{y_max}", else: "NA"}
+  bx_use_y_range: {first: ["{y_min}", "{y_max}"]}
+  bx_y_range: {if: "{bx_use_y_range}", then: "c({bx_y_from}, {bx_y_to})"}
+  bx_x_ticks: {if: "{x_type}", is: continuous, then: "{x_breaks}"}
+  bx_x_text_45: {if: "{x_angle}", is: 45, then: "element_text(angle = 45, hjust = 1)"}
+  bx_x_text_90: {if: "{x_angle}", is: 90, then: "element_text(angle = 90, hjust = 1, vjust = 0.5)"}
+  bx_x_text: {first: ["{bx_x_text_45}", "{bx_x_text_90}"]}
+  # x's title: its label in the study's code lists, else its name
+  bx_x_name: {label: "{x}"}
+  x_title_text: {last: ["{bx_x_name}", "{x_label}"]}
+  x_title: {wrap: "{x_title_text}", width: "{axis_title_width}"}
+  bx_y_name: {label: "{value}"}
+  y_title_text: {last: ["{bx_y_name}", "{y_label}"]}
+  y_title: {wrap: "{y_title_text}", width: "{axis_title_width}"}
+  use_colours: {if: "{colours}", then: true}
+  use_palette: {if: "{colours}", else: true}
+  # the legend's names: each group's label in the report's code list (the
+  # data, the ARD and the colours keep the codes), with its N (BIGN) when asked for
+  legend_labels: {if: "{legend_n}", then: 'tfl_legend_n(ard, "{by}")', else: 'tfl_code_labels("{by}")'}
+  bx_use_shapes: {if: "{shapes}", then: true}
+  bx_shape_title: {if: "{shapes}", then: "{legend_title}"}
+  bx_use_ref: {if: "{ref_y}", then: true}
+  bx_use_x_ticks: {if: "{bx_x_ticks}", then: true}
+  bx_use_range: {if: "{bx_y_range}", then: true}
+  palette_n: {if: "{colours}", else: {palette: treatment, guide: none}}
+  colour_n: {if: "{colours}", then: {values: "{colours}", guide: none}}
+  # the plots arranged: the boxes, and the N table under them when n_table
+  bx_plots: {if: "{n_table}", then: [box, n_plot], else: [box]}
+  bx_heights: {if: "{n_table}", then: [1, "{n_height}"], else: [1]}
+data:
+  - id: adsl_sub
+    from: "{subject_from}"
+    population: "{population}"
+    where: "{subject_where}"
+  - id: rec_sub
+    from: "{from}"
+    subjects_in: adsl_sub
+    add: ["{by}"]
+    where: !r "{bx_rec_where}"
+analysis:
+  - id: BIGN
+    label: Subjects per group
+    method: categorical
+    data: adsl_sub
+    variables: ["{by}"]
+    when: "{legend_n}"
+  - id: BOX
+    analyses: {per: ["{param_var}"]}
+    label: Quartiles, mean and N by x
+    method: continuous
+    data: rec_sub
+    # (the records with a value: none of a visit with none, e.g. the
+    # change at baseline; no group with no record is kept)
+    where: !r '!is.na({value})'
+    by: ["{by}"]
+    variables: ["{value}"]
+    statistics: "{bx_statistics}"
+    post: !r drop_empty_groups()
+    formats: "{formats}"
+    ards:
+      - {by: ["{by}", "{param_var}", "{x}"]}
+content:
+  - box:
+      - ggplot:
+          data: !r "{bx_data}"
+          mapping: {x: !r "{bx_x}", colour: "{by}", group: !r "{bx_group}"}
+      - geom_hline: {yintercept: "{ref_y}", colour: !r 'tfl_setting("ref_line_colour")', linetype: !r 'tfl_setting("ref_linetype")', linewidth: !r 'tfl_num("ref_line_width")'}
+        when: "{bx_use_ref}"
+      - geom_boxplot:
+          data: !r "{bx_boxes}"
+          mapping: {lower: p25, middle: median, upper: p75, ymin: whisker_low, ymax: whisker_high}
+          stat: identity
+          width: "{box_width}"
+          position: !r "{bx_dodge}"
+          linewidth: !r 'tfl_num("line_width")'
+      - geom_point: "{bx_outlier_item}"
+      - geom_point: {mapping: {"y": "{value}", shape: "{bx_shape_by}"}, position: !r "{bx_spread}", size: !r 'tfl_num("point_size", "box")', alpha: !r 'tfl_num("point_alpha", "box")'}
+        when: "{points}"
+      - geom_point: "{bx_mean_item}"
+      - scale_colour_tfl: {palette: treatment, labels: !r "{legend_labels}"}
+        when: "{use_palette}"
+      - scale_colour_manual: {values: "{colours}", labels: !r "{legend_labels}"}
+        when: "{use_colours}"
+      - scale_shape_manual: {values: "{shapes}", labels: !r "{legend_labels}"}
+        when: "{bx_use_shapes}"
+      - scale_y_log10: "{log_y_item}"
+      - scale_y_continuous: {breaks: "{bx_y_ticks}"}
+        when: "{bx_use_y_ticks}"
+      - scale_x_continuous: {breaks: "{bx_x_ticks}"}
+        when: "{bx_use_x_ticks}"
+      - scale_x_discrete: {labels: !r 'tfl_code_labels("{x}")'}
+        when: "{bx_use_x_labels}"
+      - coord_cartesian: {ylim: !r "{bx_y_range}"}
+        when: "{bx_use_range}"
+      - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", shape: "{bx_shape_title}"}
+      - theme_tfl: {}
+      - theme: {legend.position: "{legend_position}", axis.text.x: !r "{bx_x_text}"}
+  - n_plot:
+      - ggplot:
+          data: !r "{bx_n_data}"
+          mapping: {x: !r "{bx_x}", "y": !r "{bx_n_group}", label: N, colour: "{by}"}
+      - geom_text: {size: !r 'tfl_num("text_size")'}
+      - scale_colour_tfl: "{palette_n}"
+      - scale_colour_manual: "{colour_n}"
+      - scale_y_discrete: {labels: !r 'tfl_code_labels("{by}")'}
+      - labs: {title: "{n_title}", x: !r NULL, "y": !r NULL}
+      - theme_void: {}
+      - theme: {axis.text.y: !r 'element_text(hjust = 1)', plot.title: !r 'element_text(size = rel(0.9))'}
+    when: "{n_table}"
+  - wrap_plots: {plots: "{bx_plots}", ncol: 1, heights: "{bx_heights}"}
+  - rtfplot: {render_dpi: 300}
+    id: render
+page:
+  titles: ~
+  footnotes: ~

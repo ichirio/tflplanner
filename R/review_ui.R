@@ -193,6 +193,10 @@ review_server <- function(id, review, rows, jump, apply_fix, run_light, run_data
 }
 
 # output_id x level counts (the study's rows under ".study")
+# (the review's counts not made yet: no report's, "..." on the list)
+.review_counts_waiting <- function() {
+  structure(data.frame(output_id = character(), stringsAsFactors = FALSE), waiting = TRUE)
+}
 .review_counts <- function(r) {
   id <- ifelse(is.na(r$output_id), ".study", r$output_id)
   ids <- unique(id)

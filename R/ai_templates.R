@@ -135,18 +135,15 @@
 # likely ones and the answer's check).  One row a template: `name`
 # (`<series>/<template>` or the registry's), `kind`, `layout` (NA for a
 # series template), `package` (`series <series>` or the registry's package),
-# `label` and `source` ("series" or "registry").  The attribute `study_dir`
+# `label`, `source` ("series" or "registry") and `ai` (FALSE: a series
+# template's `ai: false`, tflspec 1-5-8, no candidate).  The attribute `study_dir`
 # is the study whose copy the series templates are read from (NULL: the
 # package's series).
 .ai_templates_shown <- function(kinds = report_types(), study_dir = NULL) {
-  tt <- tflspec::tfl_templates()
-  tt <- tt[tt$ai & tt$kind %in% kinds, , drop = FALSE]
-  reg <- data.frame(name = tt$name, kind = tt$kind, layout = tt$layout, package = tt$package,
-                    label = tt$label, source = rep("registry", nrow(tt)), stringsAsFactors = FALSE)
-  ser <- .ai_series_shown(kinds, study_dir)
-  out <- rbind(ser, reg)
+  # (only the study's series': there are no templates outside it, 6-3-3-4)
+  out <- .ai_call_memoized("templates_shown", list(kinds, study_dir),
+                           function() .ai_series_shown(kinds, study_dir))
   rownames(out) <- NULL
-  attr(out, "study_dir") <- attr(ser, "study_dir")
   out
 }
 
@@ -165,7 +162,9 @@
   tt <- tt[tt$kind %in% kinds, , drop = FALSE]
   out <- data.frame(name = paste0(tt$series, "/", tt$template), kind = tt$kind,
                     layout = rep(NA_character_, nrow(tt)), package = paste("series", tt$series),
-                    label = tt$label, source = rep("series", nrow(tt)), stringsAsFactors = FALSE)
+                    label = tt$label, source = rep("series", nrow(tt)),
+                    ai = if (is.null(tt$ai)) rep(TRUE, nrow(tt)) else tt$ai %in% TRUE,
+                    stringsAsFactors = FALSE)
   attr(out, "study_dir") <- from
   out
 }
@@ -230,6 +229,11 @@
 # The lines of a series template: its block (`- name: label (kind, series
 # <s>)`), then a line a parameter, as a registry template's
 .ai_series_lines <- function(name, label, kind, study_dir = NULL, short = FALSE) {
+  .ai_call_memoized("series_lines", list(name, label, kind, study_dir, short),
+                    function() .ai_series_lines_make(name, label, kind, study_dir, short))
+}
+
+.ai_series_lines_make <- function(name, label, kind, study_dir = NULL, short = FALSE) {
   target <- c("population", "subset", "where")
   series <- sub("/.*$", "", name)
   out <- sprintf("- `%s`: %s (%s, series %s)", name,
@@ -266,6 +270,9 @@
                                study_dir = NULL) {
   tt <- .ai_templates_shown(kinds, study_dir)
   from <- attr(tt, "study_dir")
+  # (not a template the series marks `ai: false`: a sample of the function
+  # route, whose card version the list has -- tflspec#1354)
+  tt <- tt[!tt$ai %in% FALSE, , drop = FALSE]
   target <- c("population", "subset", "where")
   out <- character()
   for (i in seq_len(nrow(tt))) {
@@ -276,15 +283,9 @@
     t <- tflspec::.tpl_get(tt$name[i], "tfl_ai_prepare()")
     p <- tflspec::.tpl_shown(tflspec::tfl_template_params(tt$name[i]))
     pkg <- if (!identical(tt$package[i], "tflspec")) sprintf("; %s's", tt$package[i]) else ""
-    # (a template whose data stage is the report's: the rule beside it)
-    own <- any(vapply(t$params %||% list(), function(p) isTRUE(p$hidden) && identical(p$step, "data"), NA))
-    out <- c(out, sprintf("- `%s`: %s (%s, layout %s%s)%s", tt$name[i], .ai_tpl_description(t),
-                          tt$kind[i], tt$layout[i], pkg,
-                          if (own) paste0(" -- own data: the report writes `data` steps `read`, the analysis ",
-                                          "set, `param`; not the template's own steps (`survfit`, `time_unit`)",
-                                          if (startsWith(tt$name[i], "km_")) paste0(
-                                            "; the arms' order: a `levels` data step on the arm ",
-                                            "variable, not `codelists`")) else ""))
+    # (a report on a template writes its arguments only: no data steps, #1192)
+    out <- c(out, sprintf("- `%s`: %s (%s, layout %s%s)", tt$name[i], .ai_tpl_description(t),
+                          tt$kind[i], tt$layout[i], pkg))
     # (what a trial found only by building: a line under the template)
     if (!short && !is.null(.ai_tpl_notes[[tt$name[i]]])) {
       out <- c(out, paste0("  - note: ", .ai_tpl_notes[[tt$name[i]]]))
@@ -331,11 +332,29 @@
   out
 }
 
+# Which template: only the study's series' (spec 6-3-3-4), and the confirm
+# item naming it (6-3-3-2): the same words in every kit text
+.ai_tpl_choice_rule <- paste(
+  "Take a template only from the study's series (with the series it extends):",
+  "there are no others. When none fits, write the report as its own items (the",
+  "series' most basic template), or ask. A default that differs from the shell is",
+  "no reason that a template does not fit: write the argument. Write the template",
+  "you took and why as one `ai: confirm` item, `{where: template, item: <template>,",
+  "why: <one sentence>}`.")
+
+# What the list's arguments do not say: what every template does
+.ai_tpl_list_notes <- c(
+  paste("- Every template shows a value the data does not have as a 0 row when the",
+        "report's `codelists:` lists it (value and label, in the shell's order)."),
+  paste("- A default (`= ...`) is what a report gets when it does not write the",
+        "argument: write the argument for the shell's value (`total_label: Total`)."))
+
 # The instructions, the list and the example a request with templates
 # holds (its system part, after the schema)
 .ai_templates_text <- function(task, short = FALSE, study_dir = NULL) {
   kinds <- if (identical(task, "figure")) "figure" else c("table", "listing")
   ex <- .ai_prompt_file(if (identical(task, "figure")) "templates-figure" else "templates-table")
+  ex <- .ai_series_names(ex, study_dir)
   paste(c(ex, "", "### The templates", "",
           if (short) {
             paste("Each: its name, what it is, its kind and layout; then its parameters'",
@@ -350,7 +369,7 @@
                   "out takes its default, or the study standard's value where it says",
                   "`study: <key>, else <fallback>` (`no fallback`: left unset): it is not written again.",
                   "`!unset` (a default, or a value you write): leave the argument out of the call; for a flag (TRUE / FALSE) it is FALSE, the step off.")
-          }, "",
+          }, "", .ai_tpl_list_notes, "", .ai_tpl_choice_rule, "",
           .ai_templates_list(kinds, short = short, study_dir = study_dir)), collapse = "\n")
 }
 
@@ -371,7 +390,7 @@
   widths = "the kit writes the column widths as a `plan_columns` item in `content:` (AGENTS.md), not as this argument")
 
 # ai/templates.md: how to answer with a template, for a table and a figure,
-# and every template registered, with its arguments
+# and every template of the study's series, with its arguments
 .ai_templates_file_text <- function(study_dir = NULL) {
   # (the example a draft file, as the agent writes it, not a chat's answer)
   how <- function(task) {
@@ -385,10 +404,8 @@
   kinds <- list(table = c("table", "listing"), figure = "figure")
   txt <- paste(c("# The study's templates", "",
           paste("Read when a request has `<!-- templates: TRUE -->` at its head. The",
-                "templates are written from the study's copy of its series, then tflspec's",
-                "and the company's registered templates, when the requests were; name no",
-                "other. When a series' template and a registered one both fit, use the",
-                "series'."), "",
+                "templates are the study's series' (its copy), when the requests were",
+                "written; name no other."), "", .ai_tpl_choice_rule, "",
           unlist(lapply(names(kinds), function(task) {
             c(sub("^## ", sprintf("## %s: ", if (task == "table") "Tables and listings" else "Figures"),
                   how(task)), "",
@@ -399,12 +416,279 @@
                     "out takes its default, or the study standard's value where it says",
                     "`study: <key>, else <fallback>` (`no fallback`: left unset): it is not written again.",
                     "`!unset` (a default, or a value you write): leave the argument out of the call; for a flag (TRUE / FALSE) it is FALSE, the step off."), "",
+              .ai_tpl_list_notes, "",
               .ai_templates_list(kinds[[task]], study_dir = study_dir), "")
           }))), collapse = "\n")
   # (its examples follow the study's titles rule: no `titles:` when its
   # header prints them)
   if (length(.ai_prompt_titles_in_header(study_dir))) txt <- .ai_drop_page_titles(txt)
-  txt
+  .ai_series_names(txt, study_dir)
+}
+
+# The templates the kit's fixed examples name (inst/ai/prompts/templates-*,
+# inst/ai/agent/instructions-spec.md), as tflspec_v1 calls them, with their
+# kind and the arguments the examples give them.  In a study on another
+# series each is the study's series' template of that kind that takes those
+# arguments (the same name first), else `<series>/<template>`: never a name
+# the study has not (.ai_series_names()).
+.ai_example_templates <- list(
+  page_standard = list(kind = NA_character_, args = character()),
+  style_table = list(kind = NA_character_, args = character()),
+  style_figure = list(kind = NA_character_, args = character()),
+  t_summary = list(kind = "table", args = c("population", "by", "continuous", "categorical")),
+  t_hierarchy = list(kind = "table", args = c("population", "from", "by", "hierarchy", "any_row",
+                                              "any_row_label")),
+  t_shift = list(kind = "table", args = c("population", "from", "by", "count_cell")),
+  f_km = list(kind = "figure", args = c("population", "param", "by", "time_unit", "legend_position"))
+)
+
+# Each example template's name in the study's series (.ai_example_templates):
+# a named character vector, tflspec_v1's name -> "<series>/<name>" (or
+# "<series>/<template>" when none fits); NULL when the study's series is
+# tflspec_v1 or it has none, or several (the examples stay as written).  A
+# style fits by its name (a series keeps them); a template by its name, else
+# one of the same kind that takes every argument the tflspec_v1 template
+# has (a renamed copy of it), never one that merely shares the example's
+.ai_series_example_names <- function(study_dir) {
+  s <- .ai_study_series(study_dir)
+  if (is.null(s) || identical(s, tflspec::.style_series_default)) return(NULL)
+  root <- file.path(tflspec::.study_series_root(study_dir), s)
+  have <- tryCatch(tflspec::.series_template_rows(dirname(root), s), error = function(e) NULL)
+  if (is.null(have)) have <- data.frame(template = character(), kind = character())
+  args_of <- function(name, dir) {
+    vapply(.ai_series_params(name, dir), function(x) x$name, "")
+  }
+  vapply(names(.ai_example_templates), function(nm) {
+    want <- .ai_example_templates[[nm]]
+    if (is.na(want$kind)) {
+      ok <- file.exists(tflspec::.series_template_file(root, nm))
+      return(paste0(s, "/", if (ok) nm else "<template>"))
+    }
+    orig <- unique(c(want$args, args_of(paste0(tflspec::.style_series_default, "/", nm), NULL)))
+    of_kind <- have$template[have$kind %in% want$kind]
+    if (nm %in% of_kind && all(want$args %in% args_of(paste0(s, "/", nm), study_dir))) {
+      return(paste0(s, "/", nm))
+    }
+    for (t in sort(setdiff(of_kind, nm))) {
+      if (all(orig %in% args_of(paste0(s, "/", t), study_dir))) return(paste0(s, "/", t))
+    }
+    paste0(s, "/<template>")
+  }, "")
+}
+
+# A kit text with its example templates named as the study's series has
+# them (.ai_series_example_names()): `tflspec_v1/<name>`, and an
+# assumption's `item: <name>`
+.ai_series_names <- function(txt, study_dir) {
+  map <- .ai_series_example_names(study_dir)
+  if (is.null(map)) return(txt)
+  # (a copyable example holds no placeholder: its block is written from a
+  # real template of the series, else left out)
+  ph <- names(map)[endsWith(map, "/<template>") &
+                     !is.na(vapply(.ai_example_templates[names(map)], function(w) w$kind, ""))]
+  if (length(ph)) txt <- .ai_example_blocks(txt, ph, study_dir)
+  for (nm in names(map)) {
+    txt <- gsub(paste0(tflspec::.style_series_default, "/", nm, "\\b"), map[[nm]], txt, perl = TRUE)
+    txt <- gsub(paste0("item: ", nm, "\\b"), paste0("item: ", sub("^[^/]+/", "", map[[nm]])), txt, perl = TRUE)
+  }
+  .ai_placeholder_said(txt)
+}
+
+# ---- a copyable example holds no placeholder (spec 6-3-1, 6-3-3) -----------
+#  An example template the study's series has nothing to fit
+#  (.ai_series_example_names(): "<series>/<template>") is not written as
+#  such in a code block, which an AI copies as it stands: the block is
+#  written from a real template of the series of the same kind (its name and
+#  its arguments, tfl_report_params() minimal), else left out.  Running text
+#  keeps the placeholder and says once a file what it is.
+
+.ai_placeholder_note <- paste(
+  "(a placeholder, not a template name: name one of the series' templates",
+  "from `ai/templates.md`, or write the analysis without a template when none fits)")
+
+# A series template's `template:` lines as a report writes them: the
+# template's defaults and samples, the example's values (`args`) where it
+# has none, then the minimal form (tfl_report_params()), indented
+# by two; NULL when a required argument has no value or it cannot be written
+.ai_example_template_lines <- function(name, kind, study_dir, args = list()) {
+  tryCatch({
+    o <- tflspec::tfl_output("T-0", kind, template = list(name = name))
+    o <- tflspec::tfl_report_params(o, study_dir, "full", sample = TRUE)
+    # (the template's own defaults and samples first: the example's values
+    # only where it has none)
+    a <- o$template$args
+    for (p in intersect(names(a)[vapply(a, is.null, NA)], names(args))) a[p] <- list(args[[p]])
+    o$template$args <- a
+    o <- tflspec::tfl_report_params(o, study_dir, "minimal")
+    if (any(vapply(o$template$args, is.null, NA))) return(NULL)
+    f <- tempfile(fileext = ".yml")
+    on.exit(unlink(f))
+    tflspec::tfl_write_output(o, f)
+    x <- readLines(f, warn = FALSE, encoding = "UTF-8")
+    at <- which(x == "template:")
+    if (length(at) != 1L) return(NULL)
+    j <- at + 1L
+    while (j <= length(x) && startsWith(x[j], "  ")) j <- j + 1L
+    x[seq.int(at + 1L, length.out = j - at - 1L)]
+  }, error = function(e) NULL)
+}
+
+# The series template an example (`nm`, tflspec_v1's name, `args` the
+# example's arguments) is written from: of the example's kind, a name with
+# the example's stem first (`summary`), else in the series' order; the first
+# whose report passes the study's check (tfl_check_spec(), on a copy of the
+# study's spec): list(name, label, lines, same: of the example's stem);
+# NULL when none does
+.ai_example_real <- function(nm, study_dir, args = list()) {
+  want <- .ai_example_templates[[nm]]
+  s <- .ai_study_series(study_dir)
+  have <- tryCatch(tflspec::.series_template_rows(tflspec::.study_series_root(study_dir), s, study_dir),
+                   error = function(e) NULL)
+  if (is.null(have) || !nrow(have)) return(NULL)
+  have <- have[have$kind %in% want$kind & !have$ai %in% FALSE, , drop = FALSE]
+  stem <- sub("_fn$", "", sub("^[a-z]_", "", nm))
+  have <- have[order(!grepl(stem, have$template, fixed = TRUE)), , drop = FALSE]
+  tmp <- NULL
+  on.exit(if (!is.null(tmp)) unlink(tmp, recursive = TRUE))
+  for (k in seq_len(nrow(have))) {
+    name <- paste0(s, "/", have$template[[k]])
+    l <- .ai_example_template_lines(name, want$kind, study_dir, args)
+    if (is.null(l)) next
+    label <- if (is.na(have$label[[k]]) || !nzchar(have$label[[k]])) have$template[[k]] else have$label[[k]]
+    if (is.null(tmp)) tmp <- .ai_example_check_copy(study_dir)
+    if (.ai_example_passes(tmp, want$kind, label, l)) {
+      return(list(name = name, label = label, lines = l, same = grepl(stem, have$template[[k]], fixed = TRUE)))
+    }
+  }
+  NULL
+}
+
+# A copy of the study's spec (study.yml and spec/, no reports) to check an
+# example in
+.ai_example_check_copy <- function(study_dir) {
+  tmp <- tempfile("ai-example-")
+  dir.create(tmp)
+  file.copy(file.path(study_dir, "study.yml"), tmp)
+  file.copy(file.path(study_dir, "spec"), tmp, recursive = TRUE)
+  unlink(file.path(tmp, "spec", "outputs"), recursive = TRUE)
+  dir.create(file.path(tmp, "spec", "outputs"))
+  tmp
+}
+
+# Whether an example report (its `template:` lines) passes the check: no
+# error row of it (the data not read: it is the spec's check)
+.ai_example_passes <- function(tmp, kind, label, lines) {
+  f <- file.path(tmp, "spec", "outputs", "T-0.yml")
+  on.exit(unlink(f))
+  writeLines(enc2utf8(c("id: T-0", paste0("kind: ", kind), paste0("label: ", .ai_yaml_str(label)),
+                        "template:", lines)), f, useBytes = TRUE)
+  res <- tryCatch(suppressMessages(suppressWarnings(tflspec::tfl_check_spec(tmp, output_id = "T-0", adam = FALSE))),
+                  error = function(e) NULL)
+  !is.null(res) && !any(res$level == "error")
+}
+
+.ai_yaml_str <- function(x) sub("\n$", "", yaml::as.yaml(x))
+
+.ai_indent <- function(x) nchar(x) - nchar(sub("^ *", "", x))
+
+# A kit text's code blocks that name an example in `ph` (tflspec_v1's
+# names the series has nothing to fit): the template's mapping written from
+# a real template (.ai_example_real()), and what the block gives for the old
+# template (`data`, `content`, `plot` beside it) taken out; a block of a
+# kind the series has no template of: left out, the list named instead
+.ai_example_blocks <- function(txt, ph, study_dir) {
+  x <- strsplit(txt, "\n", fixed = TRUE)[[1L]]
+  fence <- grep("^ *```", x)
+  if (length(fence) < 2L) return(txt)
+  fence <- fence[seq_len(length(fence) %/% 2L * 2L)]
+  st <- fence[c(TRUE, FALSE)]
+  en <- fence[c(FALSE, TRUE)]
+  v1 <- tflspec::.style_series_default
+  real <- list()
+  for (b in rev(seq_along(st))) {
+    gone <- FALSE
+    for (nm in ph) {
+      if (gone) break
+      pat <- paste0("^ *name: ", v1, "/", nm, "\\b")
+      repeat {
+        i <- st[b] + which(grepl(pat, x[seq.int(st[b] + 1L, en[b] - 1L)]))
+        if (!length(i)) break
+        i <- i[[1L]]
+        ind_n <- .ai_indent(x[i])
+        k <- i + 1L
+        while (k < en[b] && nzchar(trimws(x[k])) && .ai_indent(x[k]) >= ind_n) k <- k + 1L
+        if (is.null(real[[nm]])) {
+          given <- tryCatch(yaml::yaml.load(paste(substring(x[(i + 1L):(k - 1L)], ind_n + 1L), collapse = "\n")),
+                            error = function(e) NULL)
+          if (i + 1L > k - 1L || !is.list(given)) given <- list()
+          real[nm] <- list(.ai_example_real(nm, study_dir, given) %||% FALSE)
+        }
+        r <- real[[nm]]
+        if (isFALSE(r) || !grepl("^ *template: *$", x[i - 1L]) || .ai_indent(x[i - 1L]) >= ind_n) {
+          kind <- .ai_example_templates[[nm]]$kind
+          x <- c(x[seq_len(st[b] - 1L)],
+                 sprintf("(No example here: the study's series has no %s template that fits it; its templates are listed in `ai/templates.md`.)", kind),
+                 x[-seq_len(en[b])])
+          gone <- TRUE
+          break
+        }
+        ind_t <- .ai_indent(x[i - 1L])
+        new <- paste0(strrep(" ", ind_n), substring(r$lines, 3L))
+        x <- c(x[seq_len(i - 1L)], new, x[k:length(x)])
+        en[b] <- en[b] + length(new) - (k - i)
+        # (the old template's items, data and plot beside it)
+        k <- i + length(new)
+        while (k < en[b] && .ai_indent(x[k]) >= ind_t) {
+          if (.ai_indent(x[k]) == ind_t && grepl("^ *(data|content|plot):", x[k])) {
+            e <- k + 1L
+            while (e < en[b] && (.ai_indent(x[e]) > ind_t ||
+                                 (.ai_indent(x[e]) == ind_t && startsWith(trimws(x[e]), "- ")))) e <- e + 1L
+            x <- x[-seq.int(k, e - 1L)]
+            en[b] <- en[b] - (e - k)
+          } else k <- k + 1L
+        }
+        # (its label the template's when it is of another stem: the old
+        # title says nothing of it)
+        blk <- seq.int(st[b] + 1L, en[b] - 1L)
+        lab <- if (!r$same) blk[grepl(paste0("^", strrep(" ", ind_t), "label: "), x[blk]) & blk < i]
+        if (length(lab)) {
+          lab <- lab[length(lab)]
+          old <- yaml::yaml.load(sub("^ *label: ", "", x[lab]))
+          x[lab] <- paste0(strrep(" ", ind_t), "label: ", .ai_yaml_str(r$label))
+          if (is.character(old) && nzchar(old)) x[blk] <- gsub(old, r$label, x[blk], fixed = TRUE)
+        }
+        # (an assumption on it names the real one)
+        x[blk] <- gsub(paste0(v1, "/", nm, "\\b"), r$name, x[blk], perl = TRUE)
+        x[blk] <- gsub(paste0("item: ", nm, "\\b"), paste0("item: ", sub("^[^/]+/", "", r$name)), x[blk], perl = TRUE)
+      }
+    }
+  }
+  paste0(paste(x, collapse = "\n"), if (endsWith(txt, "\n")) "\n" else "")
+}
+
+# A kit text's placeholders said once: the first `<series>/<template>` of
+# its running text with what it is (.ai_placeholder_note); in a code block
+# (a style the series has not, in a list of styles) taken out
+.ai_placeholder_said <- function(txt) {
+  if (!grepl("/<template>", txt, fixed = TRUE)) return(txt)
+  x <- strsplit(txt, "\n", fixed = TRUE)[[1L]]
+  inb <- cumsum(grepl("^ *```", x)) %% 2L == 1L
+  pat <- "[A-Za-z0-9_.-]+/<template>"
+  for (i in which(inb & grepl(pat, x))) {
+    x[i] <- gsub(paste0(", ", pat, "|", pat, ", "), "", x[i], perl = TRUE)
+  }
+  i <- which(!inb & grepl(pat, x))
+  if (length(i)) {
+    i <- i[[1L]]
+    m <- regexpr(pat, x[i], perl = TRUE)
+    at <- m + attr(m, "match.length") - 1L
+    # (after the code span it is in)
+    if (lengths(regmatches(substr(x[i], 1L, m - 1L), gregexpr("`", substr(x[i], 1L, m - 1L)))) %% 2L == 1L) {
+      at <- at + regexpr("`", substring(x[i], at + 1L), fixed = TRUE)
+    }
+    x[i] <- paste0(substr(x[i], 1L, at), " ", .ai_placeholder_note, substring(x[i], at + 1L))
+  }
+  paste0(paste(x, collapse = "\n"), if (endsWith(txt, "\n")) "\n" else "")
 }
 
 # The words a title and a template are matched by: lower case, the usual
@@ -427,25 +711,29 @@
 }
 
 # The templates likely for reports of these titles (at most `n`, the best
-# first): a template's name's words count twice its description's
+# first), by each template's own metadata: its kind and the words of its
+# label (a series template's) or description (a registry template's).  Its
+# name's words only break a tie, after the series' template, which goes
+# first when the two match equally; an `ai: false` template (a sample,
+# tflspec 1-5-8) is none (spec: tflplanner 6-3-3-3)
 .ai_templates_likely <- function(titles, task, n = 3L, study_dir = NULL) {
   w <- .ai_tpl_words(titles)
   kinds <- if (identical(task, "figure")) "figure" else if ("listing" %in% w) "listing" else "table"
   tt <- .ai_templates_shown(kinds, study_dir)
+  tt <- tt[tt$ai %in% TRUE, , drop = FALSE]
   if (!nrow(tt) || !length(w)) return(character())
-  score <- vapply(seq_len(nrow(tt)), function(i) {
-    # (a series template: its name after the series, its label)
+  own <- lapply(seq_len(nrow(tt)), function(i) {
     if (identical(tt$source[i], "series")) {
-      nm <- strsplit(sub("^.*/", "", tt$name[i]), "_", fixed = TRUE)[[1L]]
-      d <- .ai_tpl_words(if (is.na(tt$label[i])) "" else tt$label[i])
+      list(name = strsplit(sub("^.*/", "", tt$name[i]), "_", fixed = TRUE)[[1L]],
+           words = .ai_tpl_words(if (is.na(tt$label[i])) "" else tt$label[i]))
     } else {
-      nm <- strsplit(tt$name[i], "_", fixed = TRUE)[[1L]]
-      d <- .ai_tpl_words(.ai_tpl_description(tflspec::.tpl_get(tt$name[i], "tfl_ai_prepare()")))
+      list(name = strsplit(tt$name[i], "_", fixed = TRUE)[[1L]],
+           words = .ai_tpl_words(.ai_tpl_description(tflspec::.tpl_get(tt$name[i], "tfl_ai_prepare()"))))
     }
-    2 * sum(nm %in% w) + sum(setdiff(d, nm) %in% w)
-  }, 0)
-  # (a tie: the series' template first)
-  o <- order(-score, tt$source != "series", tt$name)
+  })
+  score <- vapply(seq_len(nrow(tt)), function(i) sum(unique(c(tt$kind[i], own[[i]]$words)) %in% w), 0)
+  by_name <- vapply(own, function(x) sum(x$name %in% w), 0)
+  o <- order(-score, tt$source != "series", -by_name, tt$name)
   o <- o[score[o] > 0]
   tt$name[utils::head(o, n)]
 }
@@ -503,53 +791,12 @@
   if (tflspec::.tpl_is_file_name(nm)) {
     return(.ai_check_series_template(nm, args, at, shown, attr(shown, "study_dir")))
   }
-  have <- tflspec::tfl_templates()
-  if (!is.null(kinds)) have <- have[have$kind %in% kinds, , drop = FALSE]
-  real <- nm
-  if (is.null(nm) || is.null(real) || !real %in% have$name) {
-    add("template name", sprintf("%s is not a template; the templates are %s",
-                                 sQuote(nm %||% "", FALSE),
-                                 paste(c(shown$name[shown$source == "series"], have$name), collapse = ", ")))
-    return(p)
-  }
-  params <- tflspec::tfl_template_params(nm)
-  if (!is.list(args) || (length(args) && is.null(names(args)))) {
-    add("template args", "is a mapping of the template's parameters by name")
-    return(p)
-  }
-  for (a in setdiff(names(args), names(params))) {
-    add(paste("template args", a), sprintf("%s is not an argument of template %s; its parameters are %s",
-                                           a, nm, paste(names(params), collapse = ", ")))
-  }
-  for (x in params) {
-    v <- args[[x$name]]
-    if (is.null(v)) next
-    # (a map written as a list of {name, text} is read as the mapping; one
-    # that cannot be read says so here, not at the expanded item)
-    if (tflspec::.tpl_is_name_text(x)) {
-      chk <- tryCatch(tflspec::.tpl_name_text_map(v, nm, x$name, "tfl_ai_check()", tflspec::.tpl_map_field(x)),
-                      error = function(e) e)
-      if (inherits(chk, "error")) {
-        add(paste("template args", x$name), sub("^[^:]*: ", "", conditionMessage(chk)))
-        next
-      }
-    }
-    ok <- switch(x$type %||% "text",
-                 flag = is.logical(v) && length(v) == 1L,
-                 # (YAML reads [0.25, 1, 2] -- decimals and whole numbers -- as a list)
-                 number = is.numeric(v) || (is.list(v) && length(v) &&
-                                              all(vapply(v, function(e) is.numeric(e) && length(e) == 1L, NA))),
-                 vars = , levels = , text = , choice = is.character(v) || inherits(v, "tfl_r") ||
-                   (is.list(v) && all(vapply(v, is.character, NA))),
-                 TRUE)
-    if (!isTRUE(ok)) {
-      add(paste("template args", x$name), sprintf("of template %s is %s%s", nm, x$type,
-                                                  if (isTRUE(x$multiple)) " (several)" else ""))
-    } else if (identical(x$type, "choice") && length(x$choices) && !all(as.character(unlist(v)) %in% x$choices)) {
-      add(paste("template args", x$name), sprintf("of template %s is one of %s", nm,
-                                                  paste(x$choices, collapse = ", ")))
-    }
-  }
+  # (a name outside the study's series: none, 6-3-3-4)
+  series <- unique(sub("/.*$", "", shown$name))
+  add("template name", sprintf(paste("%s is not a template of the study's series %s: take one of its",
+                                     "templates (%s), or write the report as its own items"),
+                               sQuote(nm %||% "", FALSE), paste(series, collapse = ", "),
+                               paste(shown$name[shown$ai %in% TRUE], collapse = ", ")))
   p
 }
 
@@ -561,9 +808,23 @@
   p <- .ai_problems()
   add <- function(where, what) p <<- .ai_problem(p, paste(at, where), what)
   if (!nm %in% shown$name) {
-    add("template name", sprintf("%s is not a template; the templates are %s", sQuote(nm, FALSE),
-                                 paste(shown$name, collapse = ", ")))
+    add("template name", sprintf(paste("%s is not a template of the study's series %s: take one of its",
+                                       "templates (%s), or write the report as its own items"),
+                                 sQuote(nm, FALSE), paste(unique(sub("/.*$", "", shown$name)), collapse = ", "),
+                                 paste(shown$name[shown$ai %in% TRUE], collapse = ", ")))
     return(p)
+  }
+  # (a template the series marks `ai: false`: a sample, not for a draft;
+  # its label names the card version, "(use f_km)" -- tflspec#1354)
+  if (any(shown$ai[shown$name == nm] %in% FALSE)) {
+    lab <- shown$label[match(nm, shown$name)]
+    use <- regmatches(lab, regexpr("(?<=use )[A-Za-z0-9_]+", lab, perl = TRUE))
+    alt <- if (length(use)) paste0(sub("/.*$", "", nm), "/", use) else NULL
+    p <- .ai_problem(p, paste(at, "template name"), sprintf(
+      "%s is a sample of the series, not for a draft%s",
+      sQuote(nm, FALSE),
+      if (!is.null(alt) && alt %in% shown$name) sprintf(": use %s, its card version", sQuote(alt, FALSE)) else ""),
+      "warning")
   }
   if (!is.list(args) || (length(args) && is.null(names(args)))) {
     add("template args", "is a mapping of the template's parameters by name")
@@ -706,11 +967,12 @@
 
 # ---- a figure answered with a template --------------------------------------
 
-# The answer's template, its data stage (`data`: a design's data steps,
-# before the template's call: read, the analysis set, param, filter) and
-# its own layers (each a mapping, a design's layer) and its settings
-# (`plot`, over the template's, as a report written by hand); a design's
-# other parts beside it are not read
+# The answer's template and its own layers (each a mapping, a design's
+# layer).  A report on a series template takes the template's arguments
+# only (spec v3): no data steps -- the template makes its data, the
+# analysis set is its argument -- and no `plot:` -- the axes and the legend
+# are its arguments (#1192); either is an error.  A design's other parts
+# beside it are not read
 .ai_read_tpl_figure <- function(x, p) {
   layers <- x$layers %||% list()
   if (!is.list(layers) || !is.null(names(layers)) ||
@@ -718,16 +980,15 @@
     p <- .ai_problem(p, "layers", "is a list of layers, each a mapping that starts with its `layer`")
     layers <- list()
   }
-  data <- x$data
-  if (!is.null(data) && (!is.list(data) || !is.null(names(data)) ||
-                         !all(vapply(data, function(z) is.list(z) && !is.null(z$step), NA)))) {
-    p <- .ai_problem(p, "data", "is a list of data steps, each a mapping that starts with its `step`")
-    data <- NULL
+  if (length(x$data)) {
+    p <- .ai_problem(p, "data", paste0(
+      "is not written with a template: the template makes its data, and the analysis set is its ",
+      "`population` argument; take the data steps out"))
   }
-  plot <- x$plot
-  if (!is.null(plot) && (!is.list(plot) || (length(plot) && is.null(names(plot))))) {
-    p <- .ai_problem(p, "plot", "is a mapping of the figure's settings (x_label, y_by, legend ...)")
-    plot <- NULL
+  if (length(x$plot)) {
+    p <- .ai_problem(p, "plot", paste0(
+      "is not written with a template: the axes and the legend are the template's arguments ",
+      "(tflspec_v1/f_km: x_label, y_label, x_max, y_max, legend_position ...); take `plot` out"))
   }
   for (k in intersect(names(x), c("stats", "plots", "compose"))) {
     p <- .ai_problem(p, k, "is a design's part: with a template it is not read (the template makes it)",
@@ -735,8 +996,8 @@
   }
   # (its template as a report holds it, {name, args}: the answer writes the
   # arguments beside `name:`, as a report file does, .tpl_spec_in())
-  list(design = structure(list(template = tflspec::.tpl_spec_in(x$template, "tfl_ai_parse()"), data = data,
-                                layers = layers, plot = plot),
+  list(design = structure(list(template = tflspec::.tpl_spec_in(x$template, "tfl_ai_parse()"),
+                                layers = layers),
                          class = "tfl_ai_tpl_figure"),
        problems = p)
 }
@@ -751,9 +1012,7 @@
   })
   o <- tflspec::tfl_output(id, kind = "figure", label = if (length(ttl)) ttl[1L] else NA_character_,
                   template = list(name = tp$name, args = tp$args %||% list()), content = content,
-                  data = if (length(design$data)) list(steps = design$data) else NULL,
-                  page = if (length(ttl)) list(titles = as.list(ttl)) else list())
-  if (length(design$plot)) o$plot <- design$plot
+                  page = list(), study = ctx$study_dir)
   # (the request's set where the template reads it, A2-T: its set argument
   # unless the answer gives one)
   # (a template the kit does not know: on its data, where the checks find it)
@@ -763,7 +1022,7 @@
       o
     })
   }
-  o
+  .ai_fig_titles(o, ttl, ctx$study_dir)
 }
 
 # Its checks: the request's figure, the template's name and arguments, and

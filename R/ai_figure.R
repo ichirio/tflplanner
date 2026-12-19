@@ -29,13 +29,22 @@
   # kind's style of the study's series; a design's preset name is not a
   # report's template -- as tfl_convert_book() writes it, plan 23 P10, P11)
   tpl <- if (tflspec::.conv_is_tpl_spec(y$template)) y$template else
-    list(name = paste0(ctx$series %||% tflspec::.style_series_default, c("/standard_letter", "/standard_figure_style")))
+    list(name = paste0(ctx$series %||% tflspec::.style_series_default, c("/page_standard", "/style_figure")))
   o <- tflspec::tfl_output(id, kind = "figure", label = if (length(ttl)) ttl[1L] else NA_character_,
-                  data = data, content = content, template = tpl,
-                  page = if (length(ttl)) list(titles = as.list(ttl)) else list())
+                  data = data, content = content, template = tpl, page = list(),
+                  study = ctx$study_dir)
   for (k in c("ggplot2_version", "plot", "plots", "compose")) {
     if (length(y[[k]])) o[[k]] <- y[[k]]
   }
+  .ai_fig_titles(o, ttl, ctx$study_dir)
+}
+
+# A figure draft's titles (#1195): its `label:` is the first; `page:
+# titles` only where the study's header does not print the report's titles
+# itself (study.yml's titles_in_header, as the prompts' examples drop
+# theirs: .ai_drop_page_titles()) -- or they would print twice
+.ai_fig_titles <- function(o, ttl, study_dir = NULL) {
+  if (length(ttl) && !length(.ai_prompt_titles_in_header(study_dir))) o$page$titles <- as.list(ttl)
   o
 }
 

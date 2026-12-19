@@ -169,22 +169,22 @@ test_that("the company standard is copied into the study's, the chosen items onl
   skip_on_cran()
   s <- cells_sample()
   p <- s$planner
-  # (the sample standard's default: the zero guard, then the template)
-  zero_default <- list(tflspec::tfl_r("n == 0 ~ \"0\""), "{n:.0f} ({p:.1f%})")
+  # (the sample standard's categorical count: the zero guard, then the template)
+  zero_default <- list(tflspec::tfl_r("n == 0 ~ '0'"), "{n} ({p:.1f%})")
   # (the company standard's cells are text: the entry as .cells_entry_text() shows it)
-  co <- list(default = "n == 0 ~ \"0\"; {n:.0f} ({p:.1f%})",
+  co <- list(categorical = "n == 0 ~ '0'; {n} ({p:.1f%})",
              continuous = list(n = "{N:.0f}", `Mean (SD)` = "{mean:.1f} ({sd:.2f})"))
   d <- .cells_company_diff(p, co)
-  # the sample's study standard (its copy of the series' standard_table_style.yml)
-  # has the same default, no continuous rows:
+  # the sample's study standard (its copy of the series' style_table.yml)
+  # has the same categorical count, no continuous rows:
   # the company's rows are one item
   expect_identical(d$key, "continuous")
   expect_true(is.na(d$study))
   expect_false(d$differs)
   q <- .spec_set_study_cells(p, .cells_company_apply(.cells_study(p), "continuous", co))
-  # (the study standard is its copy of the series' standard_table_style.yml)
+  # (the study standard is its copy of the series' style_table.yml)
   expect_identical(files_changed(p$spec$text, q$spec$text),
-                   "spec/series/tflspec_v1/templates/standard_table_style.yml")
+                   "spec/series/tflspec_v1/templates/style_table.yml")
   expect_identical(.cells_study(q)$continuous, co$continuous)
   expect_identical(nrow(.cells_company_diff(q, co)), 0L)
   # rows of its own: a row an item, the ticked one only copied
@@ -196,16 +196,16 @@ test_that("the company standard is copied into the study's, the chosen items onl
   expect_identical(d$differs, c(TRUE, FALSE))
   q <- .spec_set_study_cells(p1, .cells_company_apply(.cells_study(p1), "continuous:Mean (SD)", co))
   got <- .cells_study(q)
-  expect_identical(got$default, zero_default)
+  expect_identical(got$categorical, zero_default)
   expect_identical(got$continuous, list(n = "{N}", `Mean (SD)` = "{mean:.1f} ({sd:.2f})"))
   expect_identical(.cells_company_diff(q, co)$key, "continuous:n")
   # a value of its own: differs
   sc2 <- .cells_study(q)
-  sc2$default <- "{n}"
+  sc2$categorical <- "{n}"
   q2 <- .spec_set_study_cells(q, sc2)
   d2 <- .cells_company_diff(q2, co)
-  expect_true(d2$differs[d2$key == "default"])
-  expect_identical(.cells_company_apply(.cells_study(q2), "default", co)$default, co$default)
+  expect_true(d2$differs[d2$key == "categorical"])
+  expect_identical(.cells_company_apply(.cells_study(q2), "categorical", co)$categorical, co$categorical)
   # the company standards' own
   cc <- .cells_company()
   expect_type(cc$continuous, "list")

@@ -40,7 +40,15 @@
 #' it asks, what a draft holds), `AGENTS.md` and
 #' `.github/copilot-instructions.md` (short: read `ai/AGENTS.md`), `run.R`
 #' ([tfl_ai_run()]: the check from the command line, with the ARD and RTF)
-#' and `ai/decisions.md`, which is never written over.  One message
+#' and `ai/decisions.md`, which is never written over.  The instruction
+#' files under `ai/` are the package's and are not to be edited: each call makes them
+#' all again from the installed version, adding or not, the ones it
+#' replaces with a different text copied to `ai/.backup/<date-time>/` and
+#' named in a message (see [tfl_ai_refresh_agents()], which does the same
+#' alone, `ai/.claude/settings.json` among them).  A study's own wishes go
+#' in its settings (`study.yml`'s `ai:` keys, these arguments), in
+#' `ai/decisions.md` or in the company's reference
+#' ([tfl_ai_reference_build()]).  One message
 #' (`ai/agent_prompt.md`) starts the agent: with one request, then a menu, or
 #' with a batch of all the requests (`ai: run`); `ai/progress.md`, the work
 #' queue (every request `todo`; never written over), says where it goes on.
@@ -128,7 +136,8 @@
 #'   unclear (a SAP, a data guide): their paths.  A study's documents live
 #'   in the study folder (its `docs/`): one inside the folder is read where
 #'   it is, never copied -- a `.md` / `.txt` at its own path; a `.docx`,
-#'   `.pdf` or workbook, which an agent in the editor cannot read, as its
+#'   `.pptx`, `.pdf`, workbook, `.csv` / `.tsv`, `.rtf` or `.html`, which
+#'   an agent in the editor cannot read well, as its
 #'   text written to `ai/docs/<name>.md` ([tfl_ai_doc_text()]: the headings
 #'   and tables kept).  One outside the study folder is copied into
 #'   `ai/docs/` (the agent works in the study folder), the text beside it
@@ -152,8 +161,9 @@
 #'   TRUE` asks for it again), `spec/toc.yml` gets the new reports at its
 #'   end, and the workbook's text is `ai/toc_shell-<workbook>.md`.  With
 #'   `add`, `overwrite` is about the requests alone: the study's
-#'   `study.yml`, `spec/data.yml`, `spec/defaults.yml` and the agent's
-#'   files are kept as they are.
+#'   `study.yml`, `spec/data.yml` and `spec/defaults.yml` are kept as
+#'   they are (the instruction files under `ai/` are made again, as always;
+#'   `AGENTS.md`, `.github/copilot-instructions.md` and `run.R` are kept).
 #' @param outputs `NULL` (default): a request for every report of the TOC;
 #'   else the reports to try, by their numbers (`c("14.1.1", "14.3.1.1",
 #'   "16.2.7.1")`), as [tfl_ai_write_requests()]: only theirs are asked
@@ -451,6 +461,11 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
     # the TOC's analysis sets the study does not define: added to
     # spec/data.yml when ADSL has their flag, else asked in their requests
     # (before the TOC and the requests, which name the study's sets)
+    # 6-2-7-3 (3): instruction files of another version made again first
+    # (one line names the backup); then the package-made instruction files
+    # as they are, for the backup of what this call replaces
+    .ai_kit_remake(dir)
+    kit_snap <- .ai_kit_snapshot(dir)
     sets <- .ai_toc_sets(dir, shell$toc, ad$variables)
     files <- c(files, .ai_toc_sets_add(dir, sets))
     tflspec::.ai_write_text(format(ad), file.path(ai, "adam_summary.md"))
@@ -498,17 +513,12 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
       }
       # the ARS guide, when asked: before the instructions, which name it
       if (isTRUE(ars)) files <- c(files, .ai_ars_guide(dir))
-      ag <- file.path(ai, "AGENTS.md")
-      if (isTRUE(ars) && file.exists(ag) && !(overwrite && !isTRUE(add)) &&
-          !any(grepl("ars/README.md", readLines(ag, warn = FALSE), fixed = TRUE))) {
-        message("ai/ars/ written; ai/AGENTS.md is kept as it was: ",
-                "tfl_ai_refresh_agents() names the ARS guide in it.")
-      }
       # (the inputs, kept for tfl_ai_refresh_agents())
       .ai_agent_inputs_write(dir, templates = templates, adam = adam_at, book = book_at,
                              reads = agent_reads, docs = refs, docs_from = docs_from,
                              max_reads = agent_max_reads, add = isTRUE(add))
-      files <- c(files, .ai_agent_files(dir, overwrite = overwrite && !isTRUE(add),
+      # (6-2-7-2: all of them from the installed version, adding or not)
+      files <- c(files, .ai_agent_files(dir, overwrite = TRUE, root = overwrite && !isTRUE(add),
                                         templates = templates, adam = adam_at,
                                         book = book_at, reads = agent_reads,
                                         docs = refs, docs_from = docs_from,
@@ -523,7 +533,7 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
     nxt <- c(
       paste0("the study's copy of a series (a study made in tflplanner has it; for a study made here, ",
              "copy its series with tflplanner::tfl_copy_templates()); edit the copy if the study ",
-             "needs it: the page in standard_letter.yml, the cards in standard_table_style.yml"),
+             "needs it: the page in page_standard.yml, the cards in style_table.yml"),
       sprintf("open %s in VS Code (the ai folder alone: the agent reads its AGENTS.md)",
               file.path(normalizePath(dir, winslash = "/"), "ai",
                         paste0(.ai_file_id(basename(normalizePath(dir, mustWork = FALSE))),
@@ -599,6 +609,10 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
     files <- c(files, "ai/agent_prompt.md", if (!is.null(pf)) "ai/prepare.yml",
                .ai_check_rel(.ai_study_facts_write(dir), dir),
                .ai_check_rel(.ai_workspace_write(dir), dir))
+    # 6-2-7-2: the instruction files replaced kept in ai/.backup/, named;
+    # the versions that made them recorded
+    .ai_kit_backup(dir, kit_snap, fn)
+    .ai_kit_record(dir)
   }
   structure(list(requests = req, toc = tc, shells = shl, counts = counts,
                  sheets = shell$sheets, numbers = nums, adam = ad, data_paths = data_paths,

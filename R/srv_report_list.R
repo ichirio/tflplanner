@@ -24,17 +24,28 @@
     run_ard_memo$st <- st
     st
   }
+  # (it hashes every report's ARD inputs: seconds for a big study.  Worked
+  # out once a tab that shows the marks is opened -- the report list, Make
+  # a report, Review -- and from then on; till then the rows have the runs'
+  # marks only.  With no tabs -- a session without the page -- as before)
+  reports_seen <- shiny::reactiveVal(FALSE)
+  shiny::observe({
+    if (reports_seen()) return()
+    nav <- input$nav
+    if (is.null(nav) || nav %in% c("outputs", "make", "review")) reports_seen(TRUE)
+  })
   picker_rows <- shiny::reactive({
     rv$ver
     rv$status_ver
     # what the list shows changed (not a table's cell, say)
     p_list()
+    seen <- reports_seen()
     p <- shiny::isolate(rv$p)
     if (is.null(p) || !has_study()) return(.report_rows(new_planner()))
     # the ARD's state and the runs' from the latest official runs, read from
     # their files
     # (study_status() writes every program again: slow for a big study)
-    d <- .report_rows(p, run_ard_state(),
+    d <- .report_rows(p, if (seen) run_ard_state(),
                       tryCatch(.report_run_light(shiny::isolate(current_study())),
                                error = function(e) NULL))
     mark_clock$n <- mark_clock$n + 1
@@ -57,6 +68,23 @@
   # review's counts come a moment later -- #440, the first render)
   review_go <- shiny::reactiveVal(FALSE)
   session$onFlushed(function() if (!session$isClosed()) review_go(TRUE), once = TRUE)
+  # (nor while the Study tab is the only one seen: nothing on it shows the
+  # review, and a big study's review takes seconds at the start.  Made once
+  # another tab is opened, and kept from then on; with no tabs -- a session
+  # without the page -- as before)
+  # ... and then in the server's next turn, not in the one that draws the
+  # tab: the report list is there and usable first, its counts "..." till
+  # the review is made (8-7-7, 2: nothing on the list needs them)
+  review_seen <- shiny::reactiveVal(FALSE)
+  review_wait <- shiny::reactiveVal(FALSE)
+  shiny::observe({
+    if (review_seen()) return()
+    nav <- input$nav
+    if (is.null(nav)) return(review_seen(TRUE))
+    if (identical(nav, "study") || shiny::isolate(review_wait())) return()
+    review_wait(TRUE)
+    session$onFlushed(function() if (!session$isClosed()) review_seen(TRUE), once = TRUE)
+  })
   # (nor while a report is being opened: the last review is kept till it
   # is drawn -- tpl_mode_send())
   review_hold <- shiny::reactiveVal(FALSE)
@@ -70,7 +98,7 @@
     } else if (is.null(review_last$held)) review_last$held <- Sys.time()
   })
   review_now <- shiny::reactive({
-    if (!has_study() || !review_go()) return(NULL)
+    if (!has_study() || !review_go() || !review_seen()) return(NULL)
     if (review_hold()) return(review_last$r)
     review_p()
     review_ver()
@@ -96,6 +124,7 @@
   })
   session$userData$review_now <- review_now
   review_counts <- shiny::reactive({
+    if (review_wait() && !review_seen()) return(.review_counts_waiting())
     r <- review_now()
     if (is.null(r) || !nrow(r)) NULL else .review_counts(r)
   })

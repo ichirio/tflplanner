@@ -4,9 +4,10 @@
 #
 #  A chat model cannot read the user's disk: the user attaches files, and
 #  many chats take ten at most and no folders.  So the kit is one flat
-#  folder of seven files -- the request, the manual, the TOC / shell guide,
-#  the spec's schema, a blank study in the answer's form, and a made-up study
-#  end to end (its TOC and shells, the spec files written from them).  The
+#  folder of eight files -- the request, the manual, the TOC / shell guide,
+#  the spec's schema, a blank study in the answer's form, a made-up study
+#  end to end (its TOC and shells, the spec files written from them), and
+#  the STAT know-how (inst/ai/knowledge/ in one file, 6-8-1-1).  The
 #  answer is one Markdown text holding every file of the study's YAML spec
 #  (R/ai_answer.R: tfl_ai_unpack() writes it into a study folder).
 #  Everything is written when asked: the schema is the installed one, and
@@ -20,7 +21,8 @@
   blank    = "04_blank_spec.md",
   toc      = "05_example_toc_shell.xlsx",
   example  = "06_example_spec.md",
-  metadata = "07_adam_metadata.csv")
+  metadata = "07_adam_metadata.csv",
+  knowhow  = "08_stat_knowhow.md")
 
 # ---- the blank specs (what the workbook review reads) -------------------
 
@@ -47,20 +49,22 @@
                                "data/adam/advs.rds")),
     populations = .ai_df(population_id = "SAF", dataset = "ADSL",
                          where = "SAFFL == \"Y\"", label = "Safety Analysis Set"),
-    # T-1: the Total column's N is the analysis set's (total_n)
+    # T-1: the Total column's N is the analysis set's (total_n); BIGN, each
+    # arm's N of the column header's (N={n})
     analyses = .ai_df(
-      output_id = c("T-1", "T-1", "T-1", "T-2"),
-      analysis_id = c("N", "AGE", "CAT", "AE"),
-      label = c("Subjects", "Age (years)", "Sex and age group", "TEAEs by SOC and PT"),
-      method = c("total_n", "continuous", "categorical", "hierarchical"),
-      dataset = c("ADSL", "ADSL", "ADSL", "ADAE"),
+      output_id = c("T-1", "T-1", "T-1", "T-1", "T-2", "T-2"),
+      analysis_id = c("N", "AGE", "CAT", "BIGN", "AE", "BIGN"),
+      label = c("Subjects", "Age (years)", "Sex and age group", "Subjects by arm",
+                "TEAEs by SOC and PT", "Subjects by arm"),
+      method = c("total_n", "continuous", "categorical", "categorical", "hierarchical", "categorical"),
+      dataset = c("ADSL", "ADSL", "ADSL", "ADSL", "ADAE", "ADSL"),
       population_id = "SAF",
-      where = c("", "", "", "TRTEMFL == \"Y\""),
-      by = c("", "TRT01A", "TRT01A", "TRT01A"),
-      overall = c("", "TRUE", "TRUE", ""),
-      variables = c("", "AGE", "SEX | AGEGR1", "AEBODSYS | AEDECOD"),
+      where = c("", "", "", "", "TRTEMFL == \"Y\"", ""),
+      by = c("", "TRT01A", "TRT01A", "", "TRT01A", ""),
+      overall = c("", "TRUE", "TRUE", "", "", ""),
+      variables = c("", "AGE", "SEX | AGEGR1", "TRT01A", "AEBODSYS | AEDECOD", "TRT01A"),
       # the subjects with at least one TEAE: the row above the SOCs
-      args = c("", "", "", "over_variables = TRUE")))
+      args = c("", "", "", "", "over_variables = TRUE", "")))
 }
 
 .ai_example_table <- function() {
@@ -344,11 +348,30 @@
                  title = "A made-up study (tflspec's oncology sample data)"))
   r <- suppressMessages(tflspec::tfl_yaml_from_sheets(sheets, dir, overwrite = TRUE, figures = "items"))
   unlink(file.path(dir, "spec", "_not_converted.yml"))
+  # (a table's analyses read the report's data rows, the subjects' row
+  # holding the analysis set, as an agent writes them)
+  for (f in file.path(dir, "spec", "outputs", paste0(ids[rep_$report$type == "table"], ".yml"))) {
+    if (file.exists(f)) tflspec::tfl_write_output(.ai_example_data_rows(tflspec::tfl_read_output(f)), f)
+  }
+  # (the series' header prints the titles -- {OUTPUT_LABEL}, the label,
+  # the analysis set: no `page: titles`, or they print twice; the printed
+  # label the TOC's, as the ids do not give it -- #1196)
+  if (length(.ai_prompt_titles_in_header(dir))) {
+    for (id in ids) {
+      f <- file.path(dir, "spec", "outputs", paste0(id, ".yml"))
+      if (!file.exists(f)) next
+      o <- tflspec::tfl_read_output(f)
+      o$page$titles <- NULL
+      if (!length(o$page)) o$page <- NULL
+      o$tokens <- c(list(OUTPUT_LABEL = title_of(id, "1")), o$tokens)
+      tflspec::tfl_write_output(o, f)
+    }
+  }
   # (the company's tokens the series page names, {COMPANY} and {STATUS}:
   # options.yml's, as tfl_ai_study_init() writes them)
   opt <- tflspec::.study_path("options", dir)
   writeLines(c(if (file.exists(opt)) readLines(opt, warn = FALSE, encoding = "UTF-8"),
-               .ai_standard_token_lines()), opt, useBytes = TRUE)
+               .ai_standard_token_lines(dir)), opt, useBytes = TRUE)
   a <- .ai_example_assumptions()
   where <- c(populations = "spec/data.yml populations", datasets = "spec/data.yml datasets",
              variables = "content", codelists = "codelists", tables = "content",
@@ -366,6 +389,37 @@
 }
 
 # 06_example_spec.md: the example study's files in the answer's form
+# A table report's analyses written on their dataset and analysis set (the
+# sheets' form) moved onto the report's data rows: `adsl_sub`, the analysis
+# set's subjects, and `<dataset>_sub`, a dataset's records of those
+# subjects with the analysis's `where:`; each analysis then names its row
+.ai_example_data_rows <- function(o) {
+  an <- o$ard$analyses
+  if (!length(an) || length(o$ard$analysis_data)) return(o)
+  pop <- unique(unlist(lapply(an, function(a) a$population)))
+  if (length(pop) != 1L) return(o)
+  rows <- list(list(id = "adsl_sub", from = "ADSL", population = pop))
+  for (i in seq_along(an)) {
+    a <- an[[i]]
+    ds <- as.character(a$dataset %||% "ADSL")
+    id <- "adsl_sub"
+    if (!identical(ds, "ADSL")) {
+      id <- paste0(tolower(ds), "_sub")
+      r <- list(id = id, from = ds, subjects_in = "adsl_sub")
+      if (!is.null(a$where)) r$where <- a$where
+      rows[[length(rows) + 1L]] <- r
+    }
+    a$dataset <- NULL
+    a$population <- NULL
+    if (!identical(id, "adsl_sub")) a$where <- NULL
+    an[[i]] <- c(a[c("id", "label", "method")], list(data = id),
+                 a[setdiff(names(a), c("id", "label", "method"))])
+  }
+  o$ard$analysis_data <- rows
+  o$ard$analyses <- an
+  o
+}
+
 .ai_example_spec_md <- function() {
   d <- file.path(tempfile("ai-example-"))
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
@@ -428,11 +482,11 @@
         "    population: SAF"),
     blk("spec/options.yml",
         "rounding: sas                  # sas: half away from zero; r: half to even"),
-    blk("spec/series/tflspec_v1/templates/standard_letter.yml",
+    blk("spec/series/tflspec_v1/templates/page_standard.yml",
         "# the study's copy of its series (tflplanner::tfl_copy_templates()), as",
         "# copied: its page style; change it only where the study's page differs",
-        "# (and in each other page style the study uses: small_letter ...)",
-        "name: standard_letter",
+        "# (and in each other page style the study uses: page_small ...)",
+        "name: page_standard",
         "label: Standard page, Letter",
         "page:",
         "  rtf_page:",
@@ -454,14 +508,14 @@
         "      '6': {center: '({OUTPUT_POPULATION})'}",
         "  footer:",
         "    last:                      # its last lines, under the report's own",
-        "      - {left: '{PROGRAM}       Generated on: {DATETIME}'}"),
-    blk("spec/series/tflspec_v1/templates/standard_table_style.yml",
+        "      - {left: '{PROGRAM_FULL}       Generated on: {DATETIME}'}"),
+    blk("spec/series/tflspec_v1/templates/style_table.yml",
         "# what every table starts from, as copied: its look, cards each with its id",
-        "name: standard_table_style",
+        "name: style_table",
         "label: Standard table look",
         "content:",
         "  - id: cells",
-        "    plan_cells: {categorical: [!r \"n == 0 ~ '0'\", '{n} ({p:.1f%})'], na: '-'}",
+        "    plan_cells: {categorical: [!r \"n == 0 ~ '0'\", !series count_cell], na: '-'}",
         "  - id: stub",
         "    plan_stub: {name: row_label, heading: '', before: true}",
         "  - id: blanks",
@@ -480,7 +534,9 @@
     blk("spec/outputs/T-1.yml",
         "id: T-1",
         "kind: table",
-        "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_table_style]}   # its kind's page and look",
+        "label: Demographic Characteristics      # the title the header prints ({OUTPUT_TITLE})",
+        "tokens: {OUTPUT_LABEL: Table 14.1.1}    # the printed number, when the id does not give it",
+        "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_table]}   # its kind's page and look",
         "codelists:                     # a variable's values, in the order printed",
         "  SEX:",
         "    - {value: M, label: Male}",
@@ -503,16 +559,14 @@
         "      header:",
         "        - {line: '1', cols: .values, span: each, text: '{col}'}",
         "        - {line: '2', cols: .values, span: each, text: '(N={n})'}",
-        "page:",
-        "  titles:                      # only when the study's page header does not print the titles",
-        "    '1': {center: Table 14.1.1}",
-        "    '2': {center: Demographic Characteristics}",
+        "page:                          # no titles: the series' header prints them",
         "  footnotes:",
         "    '1': {left: A footnote of this table.}"),
     blk("spec/outputs/L-1.yml",
         "id: L-1",
         "kind: listing",
-        "template: {name: tflspec_v1/standard_letter}",
+        "label: Serious Adverse Events",
+        "template: {name: tflspec_v1/page_standard}",
         "data:                          # the records: one definition each, the listing prints the last",
         "  - id: ae_ser",
         "    from: ADAE",
@@ -525,15 +579,15 @@
         "      cols:                    # one listing_col() a printed column",
         "        - {fn: listing_col, args: {vars: [USUBJID], label: Subject}}",
         "        - {fn: listing_col, args: {vars: [AEBODSYS, AEDECOD], label: 'SOC /\\nPT'}}",
-        "page:",
-        "  titles:",
-        "    '1': {center: Listing 16.2.7}"),
+        "tokens: {OUTPUT_LABEL: Listing 16.2.7}"),
     blk("spec/outputs/F-1.yml",
         "id: F-1",
         "kind: figure",
-        "template: {name: [tflspec_v1/standard_letter, tflspec_v1/standard_figure_style]}",
+        "label: Mean (SE) Systolic Blood Pressure by Visit",
+        "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_figure]}",
         "data:",
         "  source: code",
+        "  population: SAF              # the analysis set whose subjects' records are read",
         "  steps:                       # the figure's data, a step each",
         "    - {step: read, dataset: ADVS}",
         "    - {step: param, value: SYSBP}",
@@ -547,9 +601,7 @@
         "  - labs: {x: Visit, 'y': Mean (SE)}",
         "  - theme_tfl: {}                            # the company standard's theme",
         "  - rtfplot: {render_dpi: 300}              # the image: always the last item",
-        "page:",
-        "  titles:",
-        "    '1': {center: Figure 14.2.1}"),
+        "tokens: {OUTPUT_LABEL: Figure 14.2.1}"),
     blk("spec/_assumptions.yml",
         "# one item for everything decided without being told",
         "- output_id: T-1",
@@ -624,6 +676,10 @@
     "> what every function's arguments take.  Look at the example:",
     sprintf("> %s is a TOC and shells, %s the files written from them.",
             f("toc"), f("example")),
+    sprintf("> Before you draft a report's SPEC, read %s: its index", f("knowhow")),
+    "> (knowledge/index.md) first, then the entries for the report's kind",
+    "> (table, listing, figure) and the `any` ones.  The documents I attach",
+    "> come first; an entry's *what to ask the statistician* is a question for me.",
     ">",
     "> Then write the same files for the TOC and shells I attached, as ONE",
     sprintf("> answer in the form of %s and %s: each file a heading", f("blank"), f("example")),
@@ -674,6 +730,7 @@
     "| `05_example_toc_shell.xlsx` | a made-up TOC (sheet `TOC`) and four shells |",
     "| `06_example_spec.md` | the files written from them, in the answer's form, with `_assumptions.yml` |",
     if (meta) "| `07_adam_metadata.csv` | the study's ADaM metadata: datasets, variables, labels, kinds, levels |",
+    "| `08_stat_knowhow.md` | the STAT know-how: its index (knowledge/index.md), then one entry a topic, by the report's kind |",
     "",
     "## Back in R",
     "",
@@ -692,6 +749,18 @@
     "answer each item and paste it back).  Then the study is read with",
     "`tfl_read_study_spec()` and `tfl_read_outputs()`, and its programs are",
     "written from it.")
+}
+
+# ---- 08_stat_knowhow.md ------------------------------------------------------------
+
+# The STAT know-how (inst/ai/knowledge/, 6-8-1) as one file of the flat kit:
+# the index, then each entry under a heading with its file's path
+.ai_knowhow_md <- function() {
+  fs <- .ai_knowledge_files()
+  unlist(lapply(fs, function(f) {
+    c(sprintf("<!-- knowledge/%s -->", basename(f)), "",
+      readLines(f, warn = FALSE, encoding = "UTF-8"), "")
+  }))
 }
 
 # ---- the kit -----------------------------------------------------------------------
@@ -717,7 +786,9 @@
   tflspec::.ai_write_text(.ai_blank_spec_md(), f("blank"))
   .ai_write_example_toc(f("toc"))
   tflspec::.ai_write_text(.ai_example_spec_md(), f("example"))
-  out <- c(f("start"), f("manual"), f("guide"), f("schema"), f("blank"), f("toc"), f("example"))
+  tflspec::.ai_write_text(.ai_knowhow_md(), f("knowhow"))
+  out <- c(f("start"), f("manual"), f("guide"), f("schema"), f("blank"), f("toc"), f("example"),
+           f("knowhow"))
   if (!is.null(meta)) {
     tflspec::.csv_write(meta, f("metadata"), na = "")
     out <- c(out, f("metadata"))

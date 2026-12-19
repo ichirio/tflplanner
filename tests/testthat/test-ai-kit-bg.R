@@ -1,0 +1,34 @@
+# 6-2-7-3 (1), (2): the app makes instruction files of another version again
+# in an R process of its own (R/ai_kit_bg.R); a wait for it collects the
+# result once
+
+test_that("6-2-7-3: made again in the background, the backup named; nothing when the versions are the same", {
+  skip_on_cran()
+  d <- withr::local_tempdir()
+  writeLines("study_id: XYZ-1", file.path(d, "study.yml"))
+  suppressMessages(.ai_agent_files(d, overwrite = TRUE))
+  ai <- file.path(d, "ai")
+  writeLines("edited by hand", file.path(ai, "AGENTS.md"))
+  writeLines("my decision", file.path(ai, "decisions.md"))
+  writeLines(c("tflplanner: \"0.0.1\"", "tflspec: \"0.0.1\""), file.path(ai, "agent_inputs.yml"))
+  px <- .ai_kit_refresh_bg(d)
+  expect_false(is.null(px))
+  expect_true(.ai_kit_bg_state(d) %in% c("running", "done"))
+  # a second start while it runs: none
+  expect_null(.ai_kit_refresh_bg(d))
+  res <- .ai_kit_bg_wait(d)
+  expect_null(.ai_kit_bg_state(d))
+  expect_true(res$remade)
+  expect_true("ai/AGENTS.md" %in% res$replaced)
+  expect_identical(readLines(file.path(d, res$backup, "ai", "AGENTS.md")), "edited by hand")
+  expect_match(.ai_kit_bg_line(res, function(x) tr(x, "en")),
+               sprintf("files replaced (the old ones are in %s).", res$backup), fixed = TRUE)
+  expect_false(identical(readLines(file.path(ai, "AGENTS.md")), "edited by hand"))
+  expect_identical(readLines(file.path(ai, "decisions.md")), "my decision")
+  expect_identical(yaml::read_yaml(file.path(ai, "agent_inputs.yml"))$tflplanner,
+                   as.character(packageVersion("tflplanner")))
+  # the same versions now: nothing started, nothing to wait for
+  expect_null(.ai_kit_refresh_bg(d))
+  expect_null(.ai_kit_bg_wait(d))
+  expect_null(.ai_kit_bg_line(list(remade = FALSE)))
+})
