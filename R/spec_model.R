@@ -82,7 +82,16 @@
     if (!.names_template(o, study$dir)) return(o)
     tryCatch(tflspec::tfl_template_to_spec(o, study), error = function(e) o)
   })
-  tflspec::tfl_sheets_from_spec(study, outputs)
+  # (what the sheets cannot hold is the view's loss only: a save keeps the
+  # spec's own text for whatever the edits do not change (.spec_sync()),
+  # and the view records it in `not_converted`.  tflspec's warnings of it
+  # -- "... is not kept" -- are not shown: they never meant a loss in the
+  # study's files, #1203 G7)
+  withCallingHandlers(
+    tflspec::tfl_sheets_from_spec(study, outputs),
+    warning = function(w) {
+      if (grepl("not kept", conditionMessage(w), fixed = TRUE)) invokeRestart("muffleWarning")
+    })
 }
 
 # The planner (the sheets' view) made from a spec in memory: the sheets,
@@ -196,11 +205,16 @@
 # bridge reads its rows from them (defaults.yml's `codelists:` text itself
 # is the spec's, .spec_sync_run()).  `company`: the study's company tokens
 # (spec/options.yml `tokens:`, .planner_sheets())
-.spec_bridge <- function(body, meta, style = NULL, codelists = NULL, company = NULL, seed = NULL) {
+.spec_bridge <- function(body, meta, style = NULL, codelists = NULL, company = NULL, seed = NULL,
+                         only = NULL) {
+  .spec_bridge_run(body, meta, style, codelists, company, seed, only)
+}
+.spec_bridge_run <- function(body, meta, style, codelists, company, seed, only) {
   tmp <- tempfile("tflplanner-yaml")
   s <- .bridge_seed(body, tmp, seed)
-  tflspec::tfl_yaml_from_sheets(.planner_sheets(body, meta, style, codelists, company), tmp,
-                                overwrite = TRUE, series = s$series)
+  sh <- .planner_sheets(body, meta, style, codelists, company)
+  if (!is.null(only)) sh <- .sheets_only(sh, only)
+  tflspec::tfl_yaml_from_sheets(sh, tmp, overwrite = TRUE, series = s$series)
   .study_yml_own_settings(file.path(tmp, .study_file()), body$study)
   rel <- list.files(tmp, recursive = TRUE)
   rel <- setdiff(rel, file.path(study_layout()[["spec"]], "_not_converted.yml"))
@@ -304,6 +318,22 @@
   s[c("series", "own")]
 }
 
+# The sheets with the study's rows and the rows of reports `only` (NULL:
+# the study's rows alone), the other reports' rows and figures left out
+.sheets_only <- function(sh, only = NULL) {
+  own <- function(d) {
+    if (!is.data.frame(d) || !"output_id" %in% names(d)) return(d)
+    o <- d$output_id
+    d[is.na(o) | !nzchar(o) | startsWith(o, "@") | o %in% only, , drop = FALSE]
+  }
+  sh$planner <- own(sh$planner)
+  for (k in c("table", "ard", "listing")) {
+    if (is.list(sh[[k]])) for (s in names(sh[[k]])) sh[[k]][[s]] <- own(sh[[k]][[s]])
+  }
+  sh$figures <- if (length(only)) sh$figures[intersect(names(sh$figures), only)] else list()
+  sh
+}
+
 # The bridge of a view whose reports did not change: study.yml alone (its
 # text the only one returned).  The study's fields (`meta`) reach study.yml
 # only -- tfl_yaml_from_sheets() writes them nowhere else -- so a change to
@@ -312,17 +342,7 @@
 # study (data, defaults, toc), for .spec_load().
 .spec_bridge_study <- function(body, meta, style = NULL, codelists = NULL, company = NULL,
                                seed = NULL) {
-  sh <- .planner_sheets(body, meta, style, codelists, company)
-  own <- function(d) {
-    if (!is.data.frame(d) || !"output_id" %in% names(d)) return(d)
-    o <- d$output_id
-    d[is.na(o) | !nzchar(o) | startsWith(o, "@"), , drop = FALSE]
-  }
-  sh$planner <- own(sh$planner)
-  for (k in c("table", "ard", "listing")) {
-    if (is.list(sh[[k]])) for (s in names(sh[[k]])) sh[[k]][[s]] <- own(sh[[k]][[s]])
-  }
-  sh$figures <- list()
+  sh <- .sheets_only(.planner_sheets(body, meta, style, codelists, company))
   tmp <- tempfile("tflplanner-yaml")
   s <- .bridge_seed(body, tmp, seed)
   tflspec::tfl_yaml_from_sheets(sh, tmp, overwrite = TRUE, series = s$series)
@@ -448,11 +468,11 @@
 # plan_cells() card asks for the spec at each edit, twice, and a bridge
 # writes the whole study -- a select took a minute, #738)
 .spec_sync_cache <- new.env(parent = emptyenv())
-.spec_sync <- function(p, meta, codelists = NULL, dir = NULL) {
+.spec_sync <- function(p, meta, codelists = NULL, dir = NULL, only = NULL) {
   k <- .spec_sync_cache
   if (!is.null(k$out) && identical(k$meta, meta) && identical(k$p, p) &&
       identical(k$codelists, codelists) && identical(k$dir, dir)) return(k$out)
-  out <- .spec_sync_run(p, meta, codelists, dir)
+  out <- .spec_sync_run(p, meta, codelists, dir, only)
   k$out <- NULL
   k$p <- p
   k$meta <- meta
@@ -538,7 +558,7 @@
 # study folder's, .save_yaml_spec(); a spec's are its own).  `dir`: the
 # study folder a planner with no spec is saved into (its copy of its
 # series, .planner_series())
-.spec_sync_run <- function(p, meta, codelists = NULL, dir = NULL) {
+.spec_sync_run <- function(p, meta, codelists = NULL, dir = NULL, only = NULL) {
   sp <- p$spec
   body <- .planner_body(p)
   m <- .spec_meta(meta)
@@ -566,16 +586,43 @@
   now <- if (study_only) tryCatch(.spec_bridge_study(body, meta, style, scl, sco, seed), error = function(e) NULL)
   was <- if (!is.null(now)) tryCatch(.spec_bridge_study(sp$base, sp$meta, style, scl, sco, seed),
                                      error = function(e) NULL)
-  if (is.null(now) || is.null(was)) {
+  # (the edits the caller says are reports `only`'s own: those reports
+  # bridged alone, the base's and the view's, their files the only ones
+  # taken -- the study's files and the TOC are the caller's to write, as
+  # .write_report_population() does.  Else, or when a file of theirs holds
+  # another report too, or the study's rows differ: bridged whole)
+  cut <- !study_only && length(only) && !is.null(sp) && !is.null(sp$base) &&
+    all(only %in% names(sp$where)) &&
+    all(names(sp$where)[sp$where %in% sp$where[only]] %in% only)
+  if (cut) {
+    now <- tryCatch(.spec_bridge(body, meta, style, scl, sco, seed, only = only), error = function(e) NULL)
+    was <- if (!is.null(now)) tryCatch(.spec_bridge(sp$base, sp$meta, style, scl, sco, seed, only = only),
+                                       error = function(e) NULL)
+    own <- function(b) b$text[!vapply(names(b$text), function(r)
+      .spec_part(r)$kind %in% c("output", "toc"), NA)]
+    if (is.null(now) || is.null(was) || !identical(own(now), own(was))) {
+      for (d in c(now$dir, was$dir)) unlink(d, recursive = TRUE)
+      now <- was <- NULL
+      cut <- FALSE
+    } else {
+      on.exit(unlink(c(now$dir, was$dir), recursive = TRUE), add = TRUE)
+      for (b in c("now", "was")) {
+        x <- get(b)
+        x$text <- x$text[vapply(names(x$text), function(r) identical(.spec_part(r)$kind, "output"), NA)]
+        assign(b, x)
+      }
+    }
+  }
+  if (!cut && (is.null(now) || is.null(was))) {
     for (d in c(now$dir, was$dir)) unlink(d, recursive = TRUE)
     study_only <- FALSE
     now <- .spec_bridge(body, meta, style, scl, sco, seed)
   }
   # (the view's bridge, as the bridge wrote it: the base's once in step)
-  keep_now <- if (!study_only) now
+  keep_now <- if (!study_only && !cut) now
   kept_now <- FALSE
   on.exit(if (!kept_now) unlink(now$dir, recursive = TRUE), add = TRUE)
-  if (!study_only) was <- NULL
+  if (!study_only && !cut) was <- NULL
   if (is.null(sp) || is.null(sp$base)) {
     changed <- union(names(sp$text), names(now$text))
     # (a file of the study's copy of its series is no file of the bridge's:
@@ -584,7 +631,7 @@
   } else {
     if (study_only) {
       on.exit(unlink(was$dir, recursive = TRUE), add = TRUE)
-    } else {
+    } else if (!cut) {
       was <- .spec_bridge_base(sp$base, sp$meta, style, scl, sco, seed)
     }
     rels <- union(names(was$text), names(now$text))
@@ -1017,10 +1064,32 @@
   sp <- .code_spec(p)
   o <- sp$outputs[[output_id]]
   if (is.null(o) || inherits(o$content, "tfl_r")) return(NULL)
+  # (resolved once while the report, the study and the study's copy of its
+  # series are the same: a report opened again, or its form drawn again,
+  # resolved it each time -- a second and more of a report's opening, #1204)
+  key <- list(o, sp$study, .series_copy_state(sp$study$dir))
+  hit <- .spec_items_cache[[output_id]]
+  if (!is.null(hit) && identical(hit$key, key)) return(hit$value)
   r <- tryCatch(tflspec::tfl_resolve_output(o, sp$study, provenance = TRUE),
                 error = function(e) NULL)
-  if (is.null(r) || inherits(r$content, "tfl_r")) return(NULL)
-  list(items = r$content %||% list(), own = o$content %||% list())
+  value <- if (!is.null(r) && !inherits(r$content, "tfl_r")) {
+    list(items = r$content %||% list(), own = o$content %||% list())
+  }
+  assign(output_id, list(key = key, value = value), envir = .spec_items_cache)
+  value
+}
+
+.spec_items_cache <- new.env(parent = emptyenv())
+
+# The study's copy of its series as files, sizes and times (NULL: no
+# folder): what a resolved report also depends on, cheaply
+.series_copy_state <- function(dir) {
+  if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !nzchar(dir)) return(NULL)
+  d <- .series_copy_root(dir)
+  if (!dir.exists(d)) return(NULL)
+  f <- sort(list.files(d, recursive = TRUE, full.names = TRUE))
+  fi <- file.info(f, extra_cols = FALSE)
+  paste(f, fi$size, as.numeric(fi$mtime))
 }
 
 # A planner with a spec in step with its view: one with none (a study not
