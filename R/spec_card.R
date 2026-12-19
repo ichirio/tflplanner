@@ -319,8 +319,9 @@ spec_card <- function(id, fn, item = list(), ctx = list(), lang = "en",
     # (a folded field with no value: in a <template>, put on the page and
     # bound when its fold opens -- a report's form comes with its folds'
     # many inputs unbound, none of them sent back (tflplanner#1203 G2); an
-    # unbound field reads as one left blank, as it is)
-    if (!shown && inherits(f, "shiny.tag") &&
+    # unbound field reads as one left blank, as it is; a fold kept, `fold`:
+    # its fields come when it opens, as they are)
+    if (!shown && !isTRUE(lazy) && inherits(f, "shiny.tag") &&
           !grepl("rp-has-value", htmltools::tagGetAttribute(f, "class") %||% "", fixed = TRUE)) {
       f <- shiny::tags$template(class = "rp-lazy", f)
     }
