@@ -635,6 +635,163 @@
     st <- t(c(done = "done", failed = "errors", incomplete = "stopped", running = "running")[d$state])
     stats::setNames(d$batch, paste0(d$batch, "  \u00b7 ", what, " \u00b7 ", st))
   }
+  # an official run's reports combined into one RTF (5-7, #1205): the run
+  # chosen in the list (else the newest that made reports).  Its reports in
+  # two lists (.combine_panes()): at first all it made well chosen, in the
+  # report number's order; the user takes some out, adds or moves them.  A
+  # cover, the TOC and the book's page number if asked.  The run's list is
+  # worked out in an R process of its own and kept (seconds for 200 reports);
+  # the combining too (8-7-7), said when done, with a link to open the file.
+  combine_mine <- shiny::reactiveVal(character())
+  combine_done <- shiny::reactiveVal(NULL)
+  # the dialog's run and its list (NULL while it is worked out: `key`)
+  cmb <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(input$batch_combine, {
+    d <- batches()
+    ok <- d$what %in% c("report", "all") & d$kind %in% "run" & d$state %in% c("done", "failed")
+    i <- input$batches_rows_selected
+    b <- if (length(i)) d$batch[i[1L]] else d$batch[ok][1L]
+    if (is.na(b)) return(notify(t("No official run that made reports yet: make one, then combine its reports."),
+                                "warning"))
+    k <- match(b, d$batch)
+    if (!ok[k]) {
+      return(notify(sprintf(t("%s cannot be combined: choose an official run that made reports and has ended."), b),
+                    "warning"))
+    }
+    s <- current_study()
+    stamp <- .combine_rows_stamp(s, b)
+    rows <- .combine_rows_cached(s, b)
+    key <- if (is.null(rows)) guarded(.combine_bg_start(s, b, mode = "rows"))
+    if (is.null(rows) && is.null(key)) return()
+    if (!is.null(rows) && !any(rows$state == "ok")) {
+      return(notify(sprintf(t("%s made no RTF that can be combined."), b), "warning"))
+    }
+    cmb(list(batch = b, rows = rows, key = key, stamp = stamp))
+    m <- shiny::modalDialog(
+      title = with_tip(sprintf(t("Combine the reports of %s"), b),
+                       t("The run's RTFs in one RTF, in the right list's order: runs/<run>/output/combined.rtf (written over if there), noted in the run's batch.txt. At first every report the run made well is on the right, in the order of the report numbers. A report the run did not make, or whose program failed, cannot be chosen.")),
+      size = "xl", easyClose = TRUE,
+      shiny::uiOutput("batch_combine_list"),
+      # (the options in one row, each field beside its tick with its own
+      # label, shown only when ticked: in sight with the lists at 800 px; the
+      # cover's four fields two rows of their own)
+      shiny::div(
+        class = "rp-cmb-opts d-flex flex-wrap align-items-center mt-2", style = "gap: .25rem 1rem;",
+        shiny::div(class = "d-flex align-items-center gap-2",
+          shiny::checkboxInput("batch_combine_toc", t("A table of contents"), TRUE),
+          shiny::conditionalPanel("input.batch_combine_toc",
+            .combine_field("batch_combine_toc_title", t("Its heading"), "Table of Contents", "12rem"))),
+        shiny::div(class = "d-flex align-items-center gap-2",
+          shiny::checkboxInput("batch_combine_book", with_tip(t("The book's page number"),
+            t("Put into the reports' {BOOK_PAGE} places: the page of the combined file and its total.")), TRUE),
+          shiny::conditionalPanel("input.batch_combine_book",
+            .combine_field("batch_combine_book_page", t("Format"), "Page {AUTO_PAGE} of {AUTO_TOTAL_PAGES}",
+                           "15rem"))),
+        shiny::checkboxInput("batch_combine_cover", t("A cover page"), FALSE)),
+      shiny::conditionalPanel("input.batch_combine_cover",
+        shiny::div(
+          class = "rp-cmb-opts rp-cmb-cover mt-1",
+          .combine_field("batch_combine_cover_title", t("Cover's title"), "", "100%"),
+          .combine_field("batch_combine_cover_subtitle", t("Cover's subtitle"), "", "100%"),
+          .combine_field("batch_combine_cover_date", t("Cover's date"), format(Sys.Date()), "100%"),
+          .combine_field("batch_combine_cover_version", t("Cover's version"), "", "100%"))),
+      footer = shiny::tagList(
+        shiny::modalButton(t("Cancel")),
+        shiny::tags$button(id = "batch_combine_ok", type = "button", class = "btn btn-primary",
+                           onclick = "window.rpCmb && rpCmb.ok()", t("Combine"))))
+    # (the options and the buttons stay in sight: the body scrolls, not the page)
+    shiny::showModal(htmltools::tagQuery(m)$find(".modal-dialog")$addClass("modal-dialog-scrollable")$allTags())
+  })
+  # the run's list, worked out in its own R process: taken when it ends
+  shiny::observe({
+    x <- cmb()
+    if (is.null(x) || !is.null(x$rows) || is.null(x$key)) return()
+    res <- .combine_bg_result(x$key)
+    if (is.null(res)) return(shiny::invalidateLater(400))
+    if (!is.null(res$error)) {
+      shiny::removeModal()
+      cmb(NULL)
+      return(notify(res$error, "error"))
+    }
+    s <- current_study()
+    .combine_rows_keep(s, x$batch, res$rows, x$stamp)
+    if (!any(res$rows$state == "ok")) {
+      shiny::removeModal()
+      cmb(NULL)
+      return(notify(sprintf(t("%s made no RTF that can be combined."), x$batch), "warning"))
+    }
+    x$rows <- res$rows
+    cmb(x)
+  })
+  output$batch_combine_list <- shiny::renderUI({
+    x <- cmb()
+    if (is.null(x)) return(NULL)
+    if (is.null(x$rows)) {
+      return(shiny::div(class = "d-flex flex-column align-items-center justify-content-center",
+                        style = "height: 27vh;",
+                        shiny::div(class = "spinner-border text-secondary", role = "status"),
+                        shiny::div(class = "small text-muted mt-2", t("Reading the run's reports..."))))
+    }
+    o <- rv$p$outputs
+    .combine_panes(x$rows, sets = batch_sets(rv$p),
+                   sections = stats::setNames(as.character(o$section), o$output_id), t = t)
+  })
+  shiny::observeEvent(input$batch_combine_ids, {
+    x <- cmb()
+    if (is.null(x) || is.null(x$rows)) return()
+    ids <- as.character(unlist(input$batch_combine_ids$ids))
+    if (!length(ids)) return(notify(t("Choose the reports to combine: the right list is empty."), "warning"))
+    txt <- function(id) trimws(input[[id]] %||% "")
+    cover <- if (isTRUE(input$batch_combine_cover)) {
+      cv <- list(title = txt("batch_combine_cover_title"), subtitle = txt("batch_combine_cover_subtitle"),
+                 date = txt("batch_combine_cover_date"), version = txt("batch_combine_cover_version"))
+      cv[nzchar(unlist(cv))]
+    }
+    args <- list(output_ids = ids, toc = isTRUE(input$batch_combine_toc),
+                 toc_title = if (isTRUE(input$batch_combine_toc)) txt("batch_combine_toc_title"),
+                 cover = cover,
+                 book_page = if (isTRUE(input$batch_combine_book) && nzchar(txt("batch_combine_book_page")))
+                   txt("batch_combine_book_page"))
+    shiny::removeModal()
+    key <- guarded(.combine_bg_start(current_study(), x$batch, args))
+    if (is.null(key)) return()
+    combine_mine(union(combine_mine(), key))
+    # (taken away when it is done: the done notice says the rest)
+    shiny::showNotification(sprintf(t("Combining the reports of %s in the background: you will be told when it is done."), x$batch),
+                            type = "message", duration = NULL, id = paste0("batch_combining_", x$batch))
+  })
+  # the combinings this session started: said when each ends
+  shiny::observe({
+    mine <- combine_mine()
+    if (!length(mine)) return()
+    left <- character()
+    for (key in mine) {
+      res <- .combine_bg_result(key)
+      if (is.null(res)) {
+        left <- c(left, key)
+        next
+      }
+      shiny::removeNotification(paste0("batch_combining_", res$batch))
+      if (!is.null(res$error)) {
+        notify(sprintf(t("The reports of %s could not be combined: %s"), res$batch, res$error), "error")
+        next
+      }
+      combine_done(res)
+      shiny::showNotification(shiny::tagList(
+        sprintf(t("The reports of %s are combined: %d reports in %s."), res$batch,
+                NROW(res$included), basename(res$file)),
+        if (isTRUE(app_local())) shiny::tags$div(shiny::actionLink("batch_combined_open", t("Open it")))),
+        type = "message", duration = NULL, id = "batch_combined")
+    }
+    shiny::isolate(combine_mine(left))
+    if (length(left)) shiny::invalidateLater(1000)
+  })
+  shiny::observeEvent(input$batch_combined_open, {
+    res <- combine_done()
+    if (is.null(res) || !file.exists(res$file)) return(notify(t("No combined file to open."), "warning"))
+    why <- .ai_open_file(normalizePath(res$file), getOption("tflplanner.open_folder", .external_browser))
+    if (!is.null(why)) notify(sprintf(t("The RTF could not be opened (%s): it is %s"), why, res$file), "warning")
+  })
   shiny::observeEvent(input$batch_compare, {
     d <- batches()
     if (nrow(d) < 2L) return(notify(t("Two official runs are needed to compare."), "warning"))

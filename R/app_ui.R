@@ -1085,7 +1085,8 @@ app_ui <- function(lang = "en") {
           .btn("batch_run", t("Start the official run"),
                class = "btn-sm btn-primary"),
           shiny::uiOutput("batch_open_ui", inline = TRUE),
-          .btn("batch_compare", t("Compare..."))),
+          .btn("batch_compare", t("Compare...")),
+          .btn("batch_combine", t("Combine reports..."))),
         # the data the run would keep: its size, before the run
         shiny::uiOutput("batch_data_size"),
         # the reports the run takes: all, unless some are left out
