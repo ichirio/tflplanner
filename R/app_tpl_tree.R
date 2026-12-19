@@ -99,6 +99,9 @@
     s.rpByName = $('input[name=modal_tpl_order]:checked').val() === 'name';
     s.settings.sortField = s.rpByName ? [{field: 'bn', direction: 'asc'}] : '$order';
     s.clearCache('option');
+    // (selectize keeps the last search's result: sorted again only when
+    // it is forgotten)
+    s.lastQuery = null;
     if (s.isOpen) s.refreshOptions(false);
   };
   s.rpOrder(s);
@@ -113,7 +116,8 @@
     var q = this.lastQuery || '';
     var flat = q || this.rpByName;
     var pad = flat ? 0.5 : 0.5 + 1.25 * (d.depth || 0);
-    var nm = flat ? d.path : ((d.depth ? '\\u2514 ' : '') + d.name);
+    // (in name order, each its full name: the place it is put by)
+    var nm = q ? d.path : this.rpByName ? d.value : ((d.depth ? '\\u2514 ' : '') + d.name);
     var mark = d.warn ? ' <span class=\"text-warning\" aria-hidden=\"true\">\\u26a0</span>' : '';
     return '<div class=\"option' + (d.disabled ? ' text-muted' : '') + '\" style=\"padding-left:' + pad +
       'em\" title=\"' + esc(d.tip || '') + '\" aria-label=\"' + esc(d.text) + '\">' + esc(nm) +
