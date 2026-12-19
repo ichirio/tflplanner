@@ -56,7 +56,7 @@ params:
     input: condition
     choices: vars(rec_sub)
     step: data
-    tier: usual
+    tier: key
     label: {en: "Records kept", ja: "残すレコードの条件"}
     description: "A condition on the records rec_sub keeps, as R (AESER == \"Y\"); none - every record of the analysis set's subjects."
     help: {ja: "rec_sub に残す記録の条件（R の式。例 AESER == \"Y\"）。指定しない時は、解析対象集団の被験者の全記録。"}
@@ -65,7 +65,7 @@ params:
     input: condition
     choices: vars(adsl_sub)
     step: data
-    tier: other
+    tier: key
     label: {en: "Subjects kept", ja: "残す被験者の条件"}
     description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
     help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
