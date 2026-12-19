@@ -19,8 +19,9 @@ skip_on_cran()
 }
 
 # The edits: a card's (plan_digits), a report's description, its analysis
-# set to one the study has not, its code of its own, a dataset the catalog
-# does not have, a report removed
+# set changed, its code of its own, a dataset the catalog does not have, a
+# report removed, and the study's: an analysis set its reports read taken
+# off the populations
 .bg_edits <- function(p) {
   ids <- p$outputs$output_id
   tab <- ids[vapply(ids, function(id) {
@@ -36,10 +37,21 @@ skip_on_cran()
       p$outputs$description[p$outputs$output_id == other[1L]] <- "An edited description"
       p
     },
-    population = function(p) set_report_population(p, other[2L], "NOSUCHSET"),
+    population = function(p) {
+      pops <- p$ard$populations$population_id
+      now <- report_population(p, other[2L])
+      set_report_population(p, other[2L], setdiff(pops, now)[1L])
+    },
     code = function(p) set_step_code(p, other[3L], "content", "x <- 1"),
     datasets = function(p) set_report_datasets(p, other[4L], c("ADSL", "ADNONE")),
-    removed = function(p) remove_output(p, other[5L]))
+    removed = function(p) remove_output(p, other[5L]),
+    populations = function(p) {
+      used <- vapply(p$outputs$output_id, function(id) report_population(p, id), "")
+      gone <- used[!is.na(used)][1L]
+      p$ard$populations <- p$ard$populations[p$ard$populations$population_id != gone, ,
+                                             drop = FALSE]
+      p
+    })
 }
 
 test_that("the worker's rows are the session's study_review() after each kind of edit", {
@@ -109,7 +121,7 @@ test_that("in the app an edit does not wait for the review: the last rows kept t
     # an edit: the review sent once the edits pause, the last rows shown
     # meanwhile
     edits <- .bg_edits(rv$p)
-    rv$p <- edits$population(rv$p)
+    rv$p <- edits$populations(rv$p)
     session$flushReact()
     session$elapse(2100)
     expect_true(waiting())
