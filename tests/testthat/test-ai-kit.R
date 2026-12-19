@@ -143,6 +143,12 @@ test_that("#1196: K05 compares the printed titles, from the header or from page:
   expect_null(t1$page$titles)
   expect_identical(.ai_printed_titles(d)[["T-1"]],
                    c("Table 14.1.1", "Demographic Characteristics", "Safety Analysis Set"))
+  # (tflspec's rule, #1208: its bare values; the combined RTF's TOC line
+  # prints each of them, in the header's lines)
+  expect_identical(.ai_printed_titles(d)[["T-1"]],
+                   tflspec::tfl_report_printed_titles(d, "T-1", fill = FALSE))
+  toc <- paste(tflspec::tfl_report_printed_titles(d, "T-1", fill = TRUE), collapse = " ")
+  for (v in .ai_printed_titles(d)[["T-1"]]) expect_true(grepl(v, toc, fixed = TRUE))
   r <- NULL
   out <- utils::capture.output(r <- tfl_ai_review(d, toc = kit_toc(), write = FALSE))
   expect_false(any(r$rule == "K05"))
