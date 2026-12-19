@@ -1252,12 +1252,11 @@ On the API route, read the `!r` lines listed (`R CODE`) in each round's log, `ai
 `tfl_example_fig_spec` `tfl_fig_code` `tfl_write_fig_code` `tfl_fig_schema`
 `tfl_fig_types` `tfl_fig_catalog` `tfl_fig_list_template`
 `tfl_fig_list_code` `tfl_fig_km` `tfl_fig_waterfall` `tfl_fig_swimmer`
-`tfl_fig_forest` `tfl_fig_mean` `tfl_fig_box` `tfl_fig_bar`
-`tfl_fig_scatter` `tfl_fig_individual` `tfl_fig_pk` `tfl_fig_ae_dot`
+`tfl_fig_forest` `tfl_fig_individual` `tfl_fig_ae_dot`
 `tfl_fig_butterfly` `tfl_fig_edish` `tfl_fig_sankey` `tfl_fig_sunburst`
 `tfl_km_summary` `tfl_legend_n`
 
-**Sankey / sunburst:** `tfl_plot_sankey` `tfl_plot_sankey_batch`
+**Sankey / sunburst:** `tfl_plot_sankey`
 `tfl_sankey_data` `tfl_plot_sunburst` `tfl_sunburst_data`
 
 **Data:** `tfl_read_adam` `tfl_example_adam` `tfl_check_groups`
