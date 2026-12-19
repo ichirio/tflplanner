@@ -132,6 +132,12 @@ test_that("the two lists: the run's good reports chosen, in tflspec's order; the
   expect_match(h, "<option value=\"14.3\">14.3</option>", fixed = TRUE)
   expect_match(h, "data-text=\"dm table 14.1.1 demographics 14.1\"", fixed = TRUE)
   expect_match(h, "rpCmb", fixed = TRUE)
+  # each list its own filter
+  expect_match(left, "id=\"cmb_q\"", fixed = TRUE)
+  expect_match(sub(".*id=\"cmb_count\"", "", h), "id=\"cmb_rq\"", fixed = TRUE)
+  # a field of the options: its label on its left
+  f <- as.character(.combine_field("batch_combine_book_page", "Format", "Page {AUTO_PAGE}", "15rem"))
+  expect_true(regexpr("<label for=\"batch_combine_book_page\"", f) < regexpr("<input id=\"batch_combine_book_page\"", f))
 })
 
 test_that("the Runs tab's dialog: the list kept is shown at once; Combine sends the right list's order", {

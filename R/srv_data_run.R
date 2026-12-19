@@ -672,30 +672,29 @@
                        t("The run's RTFs in one RTF, in the right list's order: runs/<run>/output/combined.rtf (written over if there), noted in the run's batch.txt. At first every report the run made well is on the right, in the order of the report numbers. A report the run did not make, or whose program failed, cannot be chosen.")),
       size = "xl", easyClose = TRUE,
       shiny::uiOutput("batch_combine_list"),
-      # (the options in one row, their fields beside them: in sight with the
-      # lists at 800 px; the cover's four fields a row of their own)
+      # (the options in one row, each field beside its tick with its own
+      # label, shown only when ticked: in sight with the lists at 800 px; the
+      # cover's four fields two rows of their own)
       shiny::div(
         class = "rp-cmb-opts d-flex flex-wrap gap-3 align-items-center mt-2",
-        shiny::checkboxInput("batch_combine_toc", t("A table of contents"), TRUE),
-        shiny::conditionalPanel("input.batch_combine_toc",
-          shiny::textInput("batch_combine_toc_title", NULL, "Table of Contents", width = "12rem",
-                           placeholder = t("Its heading"))),
-        shiny::checkboxInput("batch_combine_book", with_tip(t("The book's page number"),
-          t("Put into the reports' {BOOK_PAGE} places: the page of the combined file and its total.")), TRUE),
-        shiny::conditionalPanel("input.batch_combine_book",
-          shiny::textInput("batch_combine_book_page", NULL, "Page {AUTO_PAGE} of {AUTO_TOTAL_PAGES}",
-                           width = "15rem", placeholder = t("Its text"))),
+        shiny::div(class = "d-flex align-items-center gap-2",
+          shiny::checkboxInput("batch_combine_toc", t("A table of contents"), TRUE),
+          shiny::conditionalPanel("input.batch_combine_toc",
+            .combine_field("batch_combine_toc_title", t("Its heading"), "Table of Contents", "12rem"))),
+        shiny::div(class = "d-flex align-items-center gap-2",
+          shiny::checkboxInput("batch_combine_book", with_tip(t("The book's page number"),
+            t("Put into the reports' {BOOK_PAGE} places: the page of the combined file and its total.")), TRUE),
+          shiny::conditionalPanel("input.batch_combine_book",
+            .combine_field("batch_combine_book_page", t("Format"), "Page {AUTO_PAGE} of {AUTO_TOTAL_PAGES}",
+                           "15rem"))),
         shiny::checkboxInput("batch_combine_cover", t("A cover page"), FALSE)),
       shiny::conditionalPanel("input.batch_combine_cover",
         shiny::div(
-          class = "rp-cmb-opts d-flex flex-wrap gap-2 mt-1",
-          shiny::textInput("batch_combine_cover_title", NULL, "", width = "14rem", placeholder = t("Cover's title")),
-          shiny::textInput("batch_combine_cover_subtitle", NULL, "", width = "12rem",
-                           placeholder = t("Cover's subtitle")),
-          shiny::textInput("batch_combine_cover_date", NULL, format(Sys.Date()), width = "8rem",
-                           placeholder = t("Cover's date")),
-          shiny::textInput("batch_combine_cover_version", NULL, "", width = "8rem",
-                           placeholder = t("Cover's version")))),
+          class = "rp-cmb-opts rp-cmb-cover mt-1",
+          .combine_field("batch_combine_cover_title", t("Cover's title"), "", "100%"),
+          .combine_field("batch_combine_cover_subtitle", t("Cover's subtitle"), "", "100%"),
+          .combine_field("batch_combine_cover_date", t("Cover's date"), format(Sys.Date()), "100%"),
+          .combine_field("batch_combine_cover_version", t("Cover's version"), "", "100%"))),
       footer = shiny::tagList(
         shiny::modalButton(t("Cancel")),
         shiny::tags$button(id = "batch_combine_ok", type = "button", class = "btn btn-primary",

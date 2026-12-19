@@ -64,15 +64,27 @@
                    t("Combined, in this order"), " ",
                    shiny::tags$span(id = "cmb_count", class = "badge text-bg-secondary",
                                     `data-fmt` = t("%d reports"), sprintf(t("%d reports"), length(ok)))),
-        shiny::div(class = "small text-muted mb-1", style = "height: 1.9rem;",
-                   t("Click to choose; Ctrl or Shift for several.")),
+        shiny::div(
+          class = "d-flex gap-1 mb-1",
+          shiny::tags$input(id = "cmb_rq", type = "search", class = "form-control form-control-sm",
+                            placeholder = t("Filter: number, title, section"), oninput = "rpCmb.filter()")),
         shiny::div(id = "cmb_right", class = "rp-cmb-list", onclick = "rpCmb.click(event)",
+                   title = t("Click to choose; Ctrl or Shift for several."),
                    lapply(ok, item)),
         shiny::div(class = "d-flex gap-1 mt-1",
-                   btn(t("← Remove"), "remove"), btn(t("← Remove all"), "removeAll"),
+                   btn(t("← Remove"), "remove"), btn(t("← Remove all shown"), "removeAll"),
                    shiny::div(class = "ms-auto d-flex gap-1",
                               btn("⤒", "top", t("To the top")), btn("↑", "up", t("Up")),
                               btn("↓", "down", t("Down")), btn("⤓", "bottom", t("To the bottom")))))))
+}
+
+# A text field with its label on its left, in one line (the combine
+# dialog's options)
+.combine_field <- function(id, label, value, width) {
+  shiny::div(
+    class = "d-flex align-items-center gap-1",
+    shiny::tags$label(`for` = id, class = "small text-nowrap mb-0", label),
+    shiny::textInput(id, NULL, value, width = width))
 }
 
 .combine_css <- "
@@ -87,6 +99,13 @@
 .rp-cmb-item.disabled { cursor: default; color: var(--bs-secondary-color); }
 .rp-cmb-opts .form-group { margin-bottom: 0; }
 .rp-cmb-opts .shiny-input-container:not([style*=width]) { width: auto; }
+/* the cover's fields: two rows of two (title and subtitle, date and
+   version); the lists shorter while they are shown, the footer in sight
+   at 800 px */
+.rp-cmb-cover { display: grid; grid-template-columns: 3fr 2fr; gap: .25rem 1rem; }
+.rp-cmb-cover > div { min-width: 0; }
+.rp-cmb-cover .shiny-input-container { flex: 1 1 auto; }
+.modal-body:has(#batch_combine_cover:checked) .rp-cmb-list { height: 21vh; }
 "
 
 .combine_js <- "
@@ -133,6 +152,7 @@ window.rpCmb = (function () {
       var q = (document.getElementById('cmb_q') || {}).value || '';
       var s = (document.getElementById('cmb_set') || {}).value || '';
       var c = (document.getElementById('cmb_sec') || {}).value || '';
+      var r = ((document.getElementById('cmb_rq') || {}).value || '').toLowerCase();
       q = q.toLowerCase();
       items('left').forEach(function (e) {
         var ok = (!q || e.dataset.text.indexOf(q) >= 0) && (!c || e.dataset.section === c) &&
@@ -140,15 +160,22 @@ window.rpCmb = (function () {
         e.hidden = !ok;
         if (!ok) e.classList.remove('active');
       });
+      // (the right list: its own filter, which hides and never reorders)
+      items('right').forEach(function (e) {
+        var ok = !r || e.dataset.text.indexOf(r) >= 0;
+        e.hidden = !ok;
+        if (!ok) e.classList.remove('active');
+      });
     },
-    add: function () { chosen('left').forEach(function (e) { into('right', e); }); count(); },
+    add: function () { chosen('left').forEach(function (e) { into('right', e); }); this.filter(); count(); },
     addShown: function () {
       shown('left').filter(function (e) { return !e.classList.contains('disabled'); })
         .forEach(function (e) { into('right', e); });
+      this.filter();
       count();
     },
     remove: function () { chosen('right').forEach(function (e) { into('left', e); }); this.filter(); count(); },
-    removeAll: function () { items('right').forEach(function (e) { into('left', e); }); this.filter(); count(); },
+    removeAll: function () { shown('right').forEach(function (e) { into('left', e); }); this.filter(); count(); },
     top: function () {
       var l = document.getElementById('cmb_right');
       chosen('right').reverse().forEach(function (e) { l.insertBefore(e, l.firstChild); });
@@ -159,9 +186,12 @@ window.rpCmb = (function () {
       chosen('right').forEach(function (e) { l.appendChild(e); });
       seen();
     },
+    // (one place up or down among the reports shown: past a report the
+    // filter hides)
     up: function () {
       chosen('right').forEach(function (e) {
         var p = e.previousElementSibling;
+        while (p && p.hidden) p = p.previousElementSibling;
         if (p && !p.classList.contains('active')) e.parentNode.insertBefore(e, p);
       });
       seen();
@@ -169,7 +199,8 @@ window.rpCmb = (function () {
     down: function () {
       chosen('right').reverse().forEach(function (e) {
         var n = e.nextElementSibling;
-        if (n && !n.classList.contains('active')) e.parentNode.insertBefore(n, e);
+        while (n && n.hidden) n = n.nextElementSibling;
+        if (n && !n.classList.contains('active')) e.parentNode.insertBefore(e, n.nextSibling);
       });
       seen();
     },
