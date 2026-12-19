@@ -82,7 +82,16 @@
     if (!.names_template(o, study$dir)) return(o)
     tryCatch(tflspec::tfl_template_to_spec(o, study), error = function(e) o)
   })
-  tflspec::tfl_sheets_from_spec(study, outputs)
+  # (what the sheets cannot hold is the view's loss only: a save keeps the
+  # spec's own text for whatever the edits do not change (.spec_sync()),
+  # and the view records it in `not_converted`.  tflspec's warnings of it
+  # -- "... is not kept" -- are not shown: they never meant a loss in the
+  # study's files, #1203 G7)
+  withCallingHandlers(
+    tflspec::tfl_sheets_from_spec(study, outputs),
+    warning = function(w) {
+      if (grepl("not kept", conditionMessage(w), fixed = TRUE)) invokeRestart("muffleWarning")
+    })
 }
 
 # The planner (the sheets' view) made from a spec in memory: the sheets,

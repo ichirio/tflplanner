@@ -306,7 +306,8 @@
         for (id in intersect(ids, got$report$report$output_id)) {
           want <- .ai_lines(tc[[part]], id)
           # (K05 is about the titles printed: where the header prints them,
-          # its tokens' values and the page's own -- .ai_printed_titles())
+          # its tokens' values and the page's own -- tflspec's rule, as the
+          # combined RTF's TOC has them: .ai_printed_titles())
           have <- if (identical(part, "titles") && !is.null(printed[[id]])) printed[[id]] else
             .ai_lines(got$report[[part]], id)
           n <- max(length(want), length(have))
@@ -593,28 +594,21 @@
 }
 
 # The titles a study folder's reports print where the series' header
-# prints them ({OUTPUT_LABEL}, {OUTPUT_TITLE}, {OUTPUT_POPULATION}): the
-# tokens' values, then the report's own `page: titles`, by report id; none
-# for a header that prints no titles (the page's titles are the printed
-# ones) -- #1196
+# prints them ({OUTPUT_LABEL}, {OUTPUT_TITLE}, {OUTPUT_POPULATION}), by
+# report id: tflspec's rule (tfl_report_printed_titles(), the bare token
+# values, then the report's own `page: titles`) -- the same as the combined
+# RTF's TOC lines (#1208); none for a header that prints no titles (the
+# page's titles are the printed ones, #1196), or a report that prints none
 .ai_printed_titles <- function(dir) {
   if (!length(.ai_prompt_titles_in_header(dir))) return(list())
   st <- tryCatch(suppressMessages(tflspec::tfl_read_study_spec(dir)), error = function(e) NULL)
   if (is.null(st)) return(list())
+  ids <- sub("[.]ya?ml$", "", list.files(tflspec::.study_path("outputs", dir), pattern = "[.]ya?ml$"))
   out <- list()
-  for (f in list.files(tflspec::.study_path("outputs", dir), pattern = "[.]ya?ml$", full.names = TRUE)) {
-    ro <- tryCatch(suppressMessages(suppressWarnings(
-      tflspec::tfl_resolve_output(tflspec::tfl_read_output(f), st))), error = function(e) NULL)
-    if (is.null(ro) || is.null(ro$id)) next
-    used <- tflspec::.page_output_tokens_used(ro$page %||% list())
-    if (!length(used)) next
-    tk <- tryCatch(tflspec::tfl_report_tokens(ro, study = st), error = function(e) character())
-    v <- unname(as.character(tk[intersect(used, names(tk))]))
-    own <- vapply(ro$page$titles %||% list(), function(l) {
-      x <- unlist(l[intersect(c("left", "center", "right"), names(l))])
-      trimws(paste(x[!is.na(x) & nzchar(x)], collapse = " "))
-    }, "")
-    out[[ro$id]] <- c(v[nzchar(v)], unname(own))
+  for (id in ids) {
+    v <- tryCatch(suppressMessages(suppressWarnings(
+      tflspec::tfl_report_printed_titles(st, id, fill = FALSE))), error = function(e) character())
+    if (length(v)) out[[id]] <- v
   }
   out
 }

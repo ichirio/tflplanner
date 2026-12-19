@@ -190,6 +190,9 @@
               if (length(set) && nzchar(set)) sprintf(t("(the report set %s)"), set),
               if (length(exclude)) sprintf(t("(%d left out)"), length(exclude)))
     rv$job_what <- paste(what[nzchar(what)], collapse = " ")
+    # (the run's own row -- running, then how it ended -- in sight: at
+    # 800 px it is below the run's options)
+    session$sendCustomMessage("rp-into-view", "batches")
   }
   # the reports of the run: every report, ticked; a report unticked is left
   # out (its ARD program and its report program)
@@ -756,9 +759,10 @@
     key <- guarded(.combine_bg_start(current_study(), x$batch, args))
     if (is.null(key)) return()
     combine_mine(union(combine_mine(), key))
-    # (taken away when it is done: the done notice says the rest)
+    # (a notice for a while, not one that stays: the done notice says the
+    # rest; taken away then if still up)
     shiny::showNotification(sprintf(t("Combining the reports of %s in the background: you will be told when it is done."), x$batch),
-                            type = "message", duration = NULL, id = paste0("batch_combining_", x$batch))
+                            type = "message", duration = 10, id = paste0("batch_combining_", x$batch))
   })
   # the combinings this session started: said when each ends
   shiny::observe({
@@ -781,7 +785,7 @@
         sprintf(t("The reports of %s are combined: %d reports in %s."), res$batch,
                 NROW(res$included), basename(res$file)),
         if (isTRUE(app_local())) shiny::tags$div(shiny::actionLink("batch_combined_open", t("Open it")))),
-        type = "message", duration = NULL, id = "batch_combined")
+        type = "message", duration = 20, id = "batch_combined")
     }
     shiny::isolate(combine_mine(left))
     if (length(left)) shiny::invalidateLater(1000)

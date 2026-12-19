@@ -27,10 +27,82 @@
   invisible(dest)
 }
 
+# (its checksum, invisibly)
 .write_program <- function(code, f) {
   at <- grep("^#  Generated  :", code)[1L]
-  code <- append(code, paste("#  Checksum   :", .body_hash(code)), at)
+  chk <- .body_hash(code)
+  code <- append(code, paste("#  Checksum   :", chk), at)
   writeLines(enc2utf8(code), f, useBytes = TRUE)
+  invisible(chk)
+}
+
+# What each report's program was written from, kept beside the programs
+# (programs/tfl/.definitions.csv: the program's file, its checksum, the md5
+# of its definition -- .program_key(): the report, the study's rows and
+# settings it reads, the study's copy of its series -- and the study's code
+# options).  A program whose checksum and definition are the ones recorded
+# is current, or todo, read from its file: the program is not made again to
+# compare (#1204; 200 s of a first open, 49 s of a save on 100 reports).
+# The md5 follows the study's definition only: not R's version (the
+# serialization's header, which names it, is left out), not the packages'.
+# (Beside the programs, not in their banners: a program's file changes only
+# when its code does -- a run's md5 of it stays the run's.)
+.program_def_md5 <- function(p, id) {
+  b <- serialize(list(.program_key(p, id), .code_context$opts), NULL, xdr = FALSE, version = 3)
+  .md5_raw(b[-seq_len(.ser_head())])
+}
+.ser_head <- function() length(serialize(NULL, NULL, xdr = FALSE, version = 3)) - 4L
+.def_file_name <- ".definitions.csv"
+.def_file <- function(dir) file.path(dir, .def_file_name)
+.def_memo <- new.env()
+# (the folder's records: a data frame program, checksum, definition; read
+# again only when the file changed)
+.program_defs <- function(dir) {
+  df <- .def_file(dir)
+  none <- data.frame(program = character(), checksum = character(),
+                     definition = character(), stringsAsFactors = FALSE)
+  if (!file.exists(df)) return(none)
+  k <- unname(tools::md5sum(df))
+  hit <- .def_memo[[df]]
+  if (!is.null(hit) && identical(hit$k, k)) return(hit$x)
+  x <- tryCatch(utils::read.csv(df, colClasses = "character"), error = function(e) NULL)
+  if (!is.data.frame(x) || !all(names(none) %in% names(x))) x <- none
+  x <- x[names(none)]
+  .def_memo[[df]] <- list(k = k, x = x)
+  x
+}
+# (records put: a named list program = c(checksum, definition); the file
+# written once, only when a record changed)
+.program_defs_put <- function(dir, recs) {
+  if (!length(recs) || !dir.exists(dir)) return(invisible(FALSE))
+  x <- .program_defs(dir)
+  new <- data.frame(program = names(recs), checksum = vapply(recs, `[[`, "", 1L),
+                    definition = vapply(recs, `[[`, "", 2L), stringsAsFactors = FALSE)
+  y <- rbind(x[!x$program %in% new$program, , drop = FALSE], new)
+  y <- y[order(y$program), , drop = FALSE]
+  rownames(y) <- NULL
+  if (identical(y, x)) return(invisible(FALSE))
+  utils::write.csv(y, .def_file(dir), row.names = FALSE)
+  invisible(TRUE)
+}
+.program_checksum <- function(lines) {
+  chk <- sub("^#  Checksum   : *", "", grep("^#  Checksum   :", lines, value = TRUE))
+  if (length(chk)) chk[1L] else NA_character_
+}
+# (whether a program's record is for this checksum and definition)
+.program_def_current <- function(f, chk, def) {
+  x <- .program_defs(dirname(f))
+  k <- match(basename(f), x$program)
+  !is.na(k) && !is.na(chk) && identical(x$checksum[k], chk) && identical(x$definition[k], def)
+}
+# (whether a report's program is recorded as written from the definition
+# the planner has now)
+.program_banner_current <- function(p, id, root) {
+  if (!is.character(root) || length(root) != 1L || is.na(root)) return(FALSE)
+  f <- file.path(root, study_layout()[["programs_tfl"]], report_info(p, id)$program)
+  if (!file.exists(f)) return(FALSE)
+  .program_def_current(f, .program_checksum(readLines(f, warn = FALSE, encoding = "UTF-8")),
+                       .program_def_md5(p, id))
 }
 
 # missing   no file yet
@@ -165,15 +237,28 @@
 
 .program_state <- function(p, id, f) {
   if (!file.exists(f)) return("missing")
-  # (the file as last read, the definition's program the same: its state
-  # again, without reading it)
+  # (the file as last read, the definition the same: its state again,
+  # without reading it)
   md5 <- unname(tools::md5sum(f))
-  last <- .program_hash_last(p, id)
+  def <- .program_def_md5(p, id)
   hit <- .state_cache[[f]]
-  if (!is.null(hit) && identical(hit$md5, md5) && identical(hit$last, last)) return(hit$state)
-  state <- .program_state_read(f, last)
-  .state_cache[[f]] <- list(md5 = md5, last = last, state = state)
+  if (!is.null(hit) && identical(hit$md5, md5) && identical(hit$def, def)) return(hit$state)
+  have <- readLines(f, warn = FALSE, encoding = "UTF-8")
+  chk <- .program_checksum(have)
+  # (recorded as written from this very definition: current or todo -- or
+  # edited -- read from the file.  Else -- a definition that moved on, a
+  # program without a record -- compared with the program made again, as
+  # before: the definition's md5 takes in more than the program reads, so
+  # a new one does not by itself mean a new program)
+  state <- if (.program_def_current(f, chk, def)) .program_state_file(have, chk) else
+    .program_state_read(f, .program_hash_last(p, id))
+  .state_cache[[f]] <- list(md5 = md5, def = def, state = state)
   state
+}
+# (the state from the file: edited when its body is not its checksum's)
+.program_state_file <- function(have, chk) {
+  if (!identical(chk, .body_hash(have))) return("edited")
+  if (any(grepl("tflplanner: the data part of", have, fixed = TRUE))) "todo" else "current"
 }
 .state_cache <- new.env()
 
