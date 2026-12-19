@@ -56,7 +56,10 @@
     # (a taller list: the tree in one view; a style's line readable)
     shiny::tags$style(shiny::HTML(
       ".selectize-dropdown.rp-tpl-tree-dd .selectize-dropdown-content { max-height: 26rem; }
-       .selectize-dropdown.rp-tpl-tree-dd .option.disabled { opacity: 1; }")))
+       .selectize-dropdown.rp-tpl-tree-dd .option.disabled { opacity: 1; }
+       select[id^='modal_tpl_'] + .shiny-input-select .selectize-input > .item > a.remove:not(:first-child) {
+         display: inline-block; margin-left: .35em; padding: 0 .3em; color: inherit;
+         text-decoration: none; border-left: 1px solid rgba(0, 0, 0, .2); }")))
 }
 
 # The order of the template lists (spec 2-4-7-1-3): the tree of what each
