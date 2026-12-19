@@ -30,14 +30,7 @@
       }
     }
   }
-  # (tflspec's own templates, of no series: no parent)
-  x <- tryCatch(tflspec::tfl_templates(), error = function(e) NULL)
-  if (is.data.frame(x) && nrow(x)) {
-    for (j in seq_len(nrow(x))) {
-      rows[[length(rows) + 1L]] <- list(name = x$name[[j]], label = "", style = NA_character_,
-                                        kinds = as.character(x$kind[[j]]), extends = character())
-    }
-  }
+  # (the series' templates only: no registered ones, tflspec#1340 B1)
   if (!length(rows)) {
     return(data.frame(name = character(), label = character(), style = character(),
                       kinds = I(list()), parents = I(list())))
@@ -170,9 +163,8 @@
       kids <- sort(pr$name[at][par %in% n])
       for (k in kids) walk(k, depth + 1L, p)
     }
-    # (the series' templates first, as the list was; then tflspec's own)
     tops <- pr$name[at][is.na(par)]
-    for (r in tops[order(!grepl("/", tops, fixed = TRUE), tops)]) walk(r, 0L, character())
+    for (r in sort(tops)) walk(r, 0L, character())
     d <- do.call(rbind, out)
     # (in name order: by the name without its series, then the series)
     d$by_name <- order(order(tolower(stem(d$name)), d$name))
