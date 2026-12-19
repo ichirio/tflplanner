@@ -677,7 +677,9 @@
     key <- guarded(.combine_bg_start(current_study(), b, if (nzchar(set)) set))
     if (is.null(key)) return()
     combine_mine(union(combine_mine(), key))
-    notify(sprintf(t("Combining the reports of %s in the background: you will be told when it is done."), b))
+    # (taken away when it is done: the done notice says the rest)
+    shiny::showNotification(sprintf(t("Combining the reports of %s in the background: you will be told when it is done."), b),
+                            type = "message", duration = NULL, id = paste0("batch_combining_", b))
   })
   # the combinings this session started: said when each ends
   shiny::observe({
@@ -690,6 +692,7 @@
         left <- c(left, key)
         next
       }
+      shiny::removeNotification(paste0("batch_combining_", res$batch))
       if (!is.null(res$error)) {
         notify(sprintf(t("The reports of %s could not be combined: %s"), res$batch, res$error), "error")
         next
