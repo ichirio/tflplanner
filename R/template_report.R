@@ -1360,6 +1360,10 @@
 # Whether the report says the template's data in its own `data:` steps
 # (the template hides its data stage)
 .tpl_own_data <- function(prm) {
+  # (never a series template's: its data are its arguments and the data's
+  # population only, tflspec v3 -- a parameter read from its definition has
+  # `def`; #1218)
+  if (any(vapply(prm, function(x) !is.null(x$def), NA))) return(FALSE)
   any(vapply(prm, function(x) isTRUE(x$hidden) && identical(x$step, "data"), NA))
 }
 
