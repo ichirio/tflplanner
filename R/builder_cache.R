@@ -12,6 +12,9 @@
                              fresh = FALSE) {
   def <- tryCatch(.program_def_md5(p, id), error = function(e) NULL)
   if (is.null(def)) return(NULL)
+  # (the ARD as bmeta compares it: when it was made and its log are the
+  # preview's, not the form's)
+  if (is.list(m)) m <- m[setdiff(names(m), c("fetched", "log"))]
   list(def = def, m = m, lang = lang, case = case, added = added, off = off,
        fresh = isTRUE(fresh))
 }
