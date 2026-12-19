@@ -263,6 +263,16 @@
     if (lv$notice) shiny::showNotification(t(.adam_levels_dropped_msg), type = "warning",
                                             duration = .note_secs, id = "study_note_levels")
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
+    # (its programs' states worked out in the background when the record of
+    # their checksums is cold -- a new install, #1204 -- from the study as
+    # this session has it now: the record's keys are this session's)
+    # (current_study() is not defined yet when the first study is set)
+    .runs_state_bg_start(local({
+      cs <- rv$study
+      cs$planner <- rv$p
+      cs$meta[.study_fields()] <- rv$meta
+      cs
+    }))
     rv$want <- output_ids(s$planner)[1L]
     bump()
     rv$status_ver <- rv$status_ver + 1L
@@ -778,25 +788,38 @@
   # an update that showing a tab does not send (the list is cheap, 0.07 s)
   shiny::outputOptions(output, "studies", suspendWhenHidden = FALSE)
   # the study open, in the bar of the tabs on every tab (a study is chosen
-  # on the Study tab)
+  # on the Study tab): its id whole, in an item of its own; its title, in the
+  # next, gives way in a narrow window (cut with ..., #1186)
+  study_hover <- function(m, ttl) {
+    paste0(m$study_id, " ", ttl, " -- ", t("studies are chosen on the Study tab"))
+  }
+  output$open_study_id <- shiny::renderUI({
+    if (!has_study()) return(NULL)
+    m <- rv$meta
+    ttl <- if (is.na(m$title %||% NA)) "" else m$title
+    shiny::actionLink(
+      "open_study_id_go", class = "small ms-3 align-middle text-body text-decoration-none",
+      title = study_hover(m, ttl),
+      shiny::tagList(shiny::span(class = "badge text-bg-light border", m$study_id),
+                     if (identical(rv$spec$status, "invalid"))
+                       shiny::span(class = "badge text-bg-warning ms-1",
+                                   title = t("The definition files do not read"),
+                                   "\u26a0")))
+  })
   output$open_study_bar <- shiny::renderUI({
     if (!has_study()) {
       return(shiny::span(class = "small text-muted me-2", t("No study open")))
     }
     m <- rv$meta
     ttl <- if (is.na(m$title %||% NA)) "" else m$title
+    if (!nzchar(ttl)) return(NULL)
     shiny::actionLink(
       "open_study_go",
-      class = "small ms-3 d-inline-block text-truncate align-middle text-body text-decoration-none",
-      style = "max-width: 32em;",
-      title = paste0(m$study_id, " ", ttl, " -- ", t("studies are chosen on the Study tab")),
-      shiny::tagList(shiny::span(class = "badge text-bg-light border me-1", m$study_id), ttl,
-                     if (identical(rv$spec$status, "invalid"))
-                       shiny::span(class = "badge text-bg-warning ms-1",
-                                   title = t("The definition files do not read"),
-                                   "\u26a0")))
+      class = "small ms-1 d-inline-block text-truncate align-middle text-body text-decoration-none",
+      style = "max-width: 32em;", title = study_hover(m, ttl), ttl)
   })
   shiny::observeEvent(input$open_study_go, go("study"))
+  shiny::observeEvent(input$open_study_id_go, go("study"))
   output$n_studies <- shiny::renderText(nrow(studies()))
   shiny::outputOptions(output, "n_studies", suspendWhenHidden = FALSE)
   output$save_btn <- shiny::renderUI({

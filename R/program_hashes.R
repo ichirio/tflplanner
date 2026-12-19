@@ -148,6 +148,25 @@
   .code_hash_rec$entries
 }
 
+# The record's file as another R process left it (.runs_state_bg_start(),
+# #1204) taken in: its entries added to this session's (the session's own
+# kept first), then written -- not the session's alone written over it
+.code_hash_take_file <- function() {
+  f <- .code_hash_rec$file
+  if (is.null(f) || !file.exists(f)) return(invisible())
+  disk <- tryCatch(readRDS(f), error = function(e) NULL)
+  if (!is.list(disk)) return(invisible())
+  mine <- .code_hash_rec$entries %||% list()
+  for (prog in names(disk)) {
+    e <- mine[[prog]] %||% list()
+    add <- disk[[prog]][setdiff(names(disk[[prog]]), names(e))]
+    mine[[prog]] <- utils::head(c(e, add), .code_hash_keep)
+  }
+  .code_hash_rec$entries <- mine
+  .code_hash_rec$dirty <- TRUE
+  .code_hash_flush()
+}
+
 # The checksum recorded for a program's inputs (`key`, .code_hash_key()),
 # or NULL
 .code_hash_get <- function(prog, key) {

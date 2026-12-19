@@ -54,3 +54,5 @@
 "no draft has been written for it yet","下書きはまだ書かれていません"
 "the check gave no reason: check again","確認で理由が出ませんでした。もう一度確かめてください"
 "another draft of request %s has an error: fix it, then check again","依頼 %s の別の下書きに ERROR があります。それを直して、もう一度確かめてください"
+"%s has no RTF yet: copy it into the study, then make an official run.","%s の RTF はまだありません。試験エリアにコピーしてから正式実行してください。"
+"The RTF could not be opened (%s): it is %s","RTF を開けませんでした（%s）。ファイルは %s です。"

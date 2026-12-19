@@ -183,3 +183,11 @@ test_that("the step's texts have their Japanese, and the step comes first in the
   expect_match(html, "0 AI の設定", fixed = TRUE)
   expect_lt(regexpr("data-value=\"settings\"", html), regexpr("data-value=\"prepare\"", html))
 })
+
+test_that("#1185: on load the study's connection, else the only one, is selected", {
+  expect_identical(.ai_settings_first(c("a", "b"), "b"), "b")
+  expect_identical(.ai_settings_first("a", NA), "a")
+  expect_identical(.ai_settings_first("a", "gone"), "a")
+  expect_null(.ai_settings_first(c("a", "b"), NA))
+  expect_null(.ai_settings_first(character(), NA))
+})

@@ -56,6 +56,14 @@
   d
 }
 
+# The connection selected on load: the study's (study.yml ai: connection)
+# when it is one of `names`, else the only one; NULL when neither
+.ai_settings_first <- function(names, study = NA) {
+  if (length(study) == 1L && !is.na(study) && study %in% names) return(study)
+  if (length(names) == 1L) return(names[[1L]])
+  NULL
+}
+
 # Where a key is, in words (never its value): the place, and for "env" the
 # variables' names.  sigv4: the AWS variables, and that the keyring is not used.
 .ai_settings_where <- function(where, kind, auth, t) {
@@ -292,6 +300,19 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
   })
   shiny::observeEvent(input$conn_pick, sel(input$conn_pick))
   shiny::observeEvent(input$conn_add, sel(""))
+  # (on load -- after a restart too -- and when another study is opened: the
+  # study's connection, else the only one, in the form, so its key and its
+  # test show without a click; #1185, 6-6-2-5)
+  picked_for <- NA
+  shiny::observe({
+    d <- rows()
+    now <- study_conn()
+    p <- path() %||% ""
+    if (identical(p, picked_for) || !is.data.frame(d) || !nrow(d)) return()
+    picked_for <<- p
+    nm <- .ai_settings_first(d$name, now)
+    if (!is.null(nm) && is.null(shiny::isolate(sel()))) sel(nm)
+  })
 
   # -- the form: a connection added or changed (6-6-2, 6-6-2-1, 6-6-2-3) ---------
   form_conn <- shiny::reactive({

@@ -73,6 +73,13 @@
     runs_ver()
     input$status_refresh
     shiny::req(has_study())
+    # (the programs' states being worked out in the background: this list
+    # and its log wait, saying so; the rest of the app does not, 8-7-7)
+    if (.runs_state_bg_running(rv$study$path)) {
+      shiny::invalidateLater(1500)
+      shiny::validate(shiny::need(FALSE, t(
+        "Working out the programs' states (the first open after an install), in the background...")))
+    }
     study_status(current_study())
   })
   output$status_loading_txt <- shiny::renderText({

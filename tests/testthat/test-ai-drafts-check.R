@@ -182,3 +182,18 @@ test_that("every shipped example draft checks clean: no ERROR or WARNING, built"
   expect_setequal(r$reports$output_id, sub("[.]yml$", "", ex))
   expect_true(all(r$reports$status == "ok"))
 })
+
+test_that("#1185: the last check is kept on disk until a draft changes", {
+  d <- withr::local_tempdir()
+  dir.create(file.path(d, "ai", "spec", "outputs"), recursive = TRUE)
+  writeLines("output_id: T-1", file.path(d, "ai", "spec", "outputs", "T-1.yml"))
+  expect_null(.ai_check_kept(d))
+  co <- list(time = Sys.time(), reports = data.frame(output_id = "T-1", status = "ok"))
+  expect_true(.ai_check_keep(d, co))
+  k <- .ai_check_kept(d)
+  expect_true(k$kept)
+  expect_identical(k$reports, co$reports)
+  expect_identical(k$time, co$time)
+  writeLines("output_id: T-1\ntitle: changed", file.path(d, "ai", "spec", "outputs", "T-1.yml"))
+  expect_null(.ai_check_kept(d))
+})

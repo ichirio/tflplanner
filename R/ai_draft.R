@@ -159,6 +159,45 @@
   x
 }
 
+# ---- the last check kept (#1185) -------------------------------------------
+# Step 3's check, kept on disk so that it is still there after the app is
+# closed and opened again (a long API send): ai/check-last.rds, the
+# .ai_collect() list with a signature of the files it read.  It is shown
+# only while those files are the same (the drafts, the answers and the
+# requests: their md5); a draft changed since, and no check is shown.
+.ai_check_keep_file <- function(path) file.path(path, "ai", "check-last.rds")
+
+.ai_check_sig <- function(path) {
+  dirs <- file.path(path, "ai", c("spec", "requests", "answers"))
+  fs <- unlist(lapply(dirs[dir.exists(dirs)], list.files, recursive = TRUE, full.names = TRUE))
+  fs <- sort(fs[!dir.exists(fs)])
+  if (!length(fs)) return("")
+  paste(substring(fs, nchar(path) + 2L), unname(tools::md5sum(fs)), collapse = "\n")
+}
+
+# (written after each check; a failure to write only loses the keeping)
+.ai_check_keep <- function(path, co) {
+  if (is.null(path) || is.null(co) || !dir.exists(file.path(path, "ai"))) return(invisible(FALSE))
+  ok <- tryCatch({
+    saveRDS(list(sig = .ai_check_sig(path), collected = co), .ai_check_keep_file(path))
+    TRUE
+  }, error = function(e) FALSE)
+  invisible(ok)
+}
+
+# The kept check, `kept = TRUE` in it; NULL when there is none or the files
+# changed since
+.ai_check_kept <- function(path) {
+  if (is.null(path)) return(NULL)
+  f <- .ai_check_keep_file(path)
+  if (!file.exists(f)) return(NULL)
+  x <- tryCatch(readRDS(f), error = function(e) NULL)
+  if (!is.list(x) || !is.list(x$collected) || !identical(x$sig, .ai_check_sig(path))) return(NULL)
+  co <- x$collected
+  co$kept <- TRUE
+  co
+}
+
 # A problem text with nothing in it (NA, "", or only a colon: a message built
 # from empty fields)
 .ai_blank <- function(x) is.na(x) | !nzchar(gsub("^[[:space:]:]+$", "", x))
