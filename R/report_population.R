@@ -380,7 +380,8 @@ set_report_population <- function(x, output_id, population) {
     if (is.null(output) && length(ids)) {
       # (the view's edits -- the analyses moved, the data made -- in the
       # spec first: the file is written from it)
-      x <- .spec_sync(x, x$spec$meta)
+      # (those reports' rows only: the TOC's line is written below)
+      x <- .spec_sync(x, x$spec$meta, only = ids)
       attr(x, "changed") <- NULL
     }
     for (id in ids) {
