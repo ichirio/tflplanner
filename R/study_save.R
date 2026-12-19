@@ -146,22 +146,24 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   for (d in lay) dir.create(file.path(root, d), recursive = TRUE,
                             showWarnings = FALSE)
   .move_old_programs(root, progs)
+  defs <- list()
+  rec <- function(f, chk, def) defs[[dirname(f)]][[basename(f)]] <<- c(chk, def)
   for (i in seq_along(progs)) {
     f <- file.path(root, lay[["programs_tfl"]], progs[[i]])
     id <- p$outputs$output_id[i]
     state <- .program_state(p, id, f)
     if (state %in% c("current", "todo")) {
-      # (one an earlier tflplanner wrote: its banner given the definition
-      # it is current for, its body as it is -- the next state needs no
+      # (recorded as current for this definition: the next state needs no
       # program made again)
-      .program_def_set(f, .program_def_md5(p, id))
+      rec(f, .program_checksum(readLines(f, warn = FALSE, encoding = "UTF-8")), .program_def_md5(p, id))
       files[nrow(files) + 1L, ] <- list(f, "unchanged")
       next
     }
     if (state == "edited") .back_up_edited(f, root)
-    .write_program(.program_code_last(p, id), f, def = .program_def_md5(p, id))
+    rec(f, .write_program(.program_code_last(p, id), f), .program_def_md5(p, id))
     files[nrow(files) + 1L, ] <- list(f, if (state == "edited") "rewritten" else "written")
   }
+  for (d in names(defs)) .program_defs_put(d, defs[[d]])
   ard_files <- .save_ard(p, root)
   ard_problem <- attr(ard_files, "problem")
   if (!is.null(ard_problem)) {

@@ -65,14 +65,11 @@ hashes_new_copy <- function(old = NULL) {
   suppressMessages(sample_study_copy())
 }
 
-# (the study's programs as an earlier tflplanner wrote them: no definition
-# in their banners, so their states need the record -- what these tests
-# are about; a banner with it needs none, test-study.R)
+# (the study's programs as an earlier tflplanner wrote them: no record of
+# their definitions beside them, so their states need the session's record
+# -- what these tests are about; with one they need neither, test-study.R)
 hashes_old_banners <- function(path) {
-  for (f in list.files(file.path(path, "programs", "tfl"), "[.]R$", full.names = TRUE)) {
-    x <- readLines(f, warn = FALSE, encoding = "UTF-8")
-    writeLines(enc2utf8(x[!grepl("^#  Definition :", x)]), f, useBytes = TRUE)
-  }
+  unlink(file.path(path, "programs", "tfl", ".definitions.csv"))
 }
 
 test_that("a new session's first save makes no program and writes the same files as without the record", {

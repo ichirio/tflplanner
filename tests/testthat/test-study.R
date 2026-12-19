@@ -212,11 +212,12 @@ test_that("saving writes the programs from the definition, an edited one too", {
                         list.files(file.path(s$path, "programs", ".edited")))))
 })
 
-test_that("a program's state is read from its banner: no program made again; a save makes only the changed report's (#1204)", {
+test_that("a program's state is read from its file and its record: no program made again (#1204)", {
   local_home()
   s <- save_study(new_study("S1D", planner = sample_planner()))
   f <- file.path(s$path, "programs", "tfl", "DM.R")
-  expect_match(readLines(f), "^#  Definition : [0-9a-f]{32}$", all = FALSE)
+  defs <- file.path(dirname(f), ".definitions.csv")
+  expect_true(basename(f) %in% utils::read.csv(defs)$program)
   made <- character()
   # (program_code() counted, the cache of programs made in this session
   # emptied: what a new session or a new install starts from)
@@ -233,7 +234,7 @@ test_that("a program's state is read from its banner: no program made again; a s
   expect_equal(study_status(s)$program_state, rep("current", 5))
   expect_identical(made, character())
   # one report's definition changed: it is the one written; once saved,
-  # every state is read from the banners again
+  # every state is read from the records again
   s$planner <- set_step_code(s$planner, "DM", "data", "data <- normalize_ard(my_ard)")
   fresh()
   expect_equal(study_status(s)$program_state, c("generated", rep("current", 4)))
@@ -248,16 +249,17 @@ test_that("a program's state is read from its banner: no program made again; a s
   writeLines(c(readLines(f), "# mine"), f)
   fresh()
   expect_equal(study_status(s)$program_state[1], "edited")
-  # a program an earlier tflplanner wrote (no definition line): compared as
-  # before, and the next save gives its banner the line, its body as it is
+  # programs an earlier tflplanner wrote (no records): compared as before;
+  # the next save records them, the programs as they are
   s <- save_study(s)
-  g <- file.path(s$path, "programs", "tfl", report_info(s$planner, s$planner$outputs$output_id[2])$program)
-  old <- readLines(g)
-  writeLines(old[!grepl("^#  Definition :", old)], g)
+  old <- lapply(list.files(dirname(f), "[.]R$", full.names = TRUE), tools::md5sum)
+  unlink(defs)
   fresh()
-  expect_equal(study_status(s)$program_state[2], "current")
+  expect_equal(study_status(s)$program_state, rep("current", 5))
   s <- save_study(s)
-  expect_identical(readLines(g), old)
+  expect_true(all(s$files$status[grepl("programs/tfl/", s$files$file)] == "unchanged"))
+  expect_true(file.exists(defs))
+  expect_identical(lapply(list.files(dirname(f), "[.]R$", full.names = TRUE), tools::md5sum), old)
 })
 
 test_that("a study runs end to end and reports what it produced", {
