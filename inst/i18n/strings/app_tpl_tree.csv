@@ -6,3 +6,7 @@
 "Order of the templates","テンプレートの並べ方"
 "Hierarchy view","階層表示"
 "A-Z","ABC 順"
+"%s and %s both set the step %s: they cannot be picked together.","%s と %s は、どちらも %s のステップを持つため、一緒に選べません。"
+"The templates picked come from two series (%s): pick them from one series.","選んだテンプレートのシリーズが 2 つあります（%s）。1 つのシリーズから選んでください。"
+"These templates cannot be picked together.","これらのテンプレートは一緒に選べません。"
+"tflspec's message","tflspec のメッセージ"

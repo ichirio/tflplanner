@@ -127,6 +127,25 @@
   list(name = nm, error = err)
 }
 
+# Why the templates picked cannot go together, in the screen's words
+# (2-4-7-2): from tflspec's error (.tpl_pick()) -- the two templates and
+# the step both set, or the series they come from; the error itself kept
+# behind its toggle.  `t`: the translator.
+.tpl_pick_error_text <- function(err, t) {
+  m <- regmatches(err, regexec("names ([A-Za-z0-9_]+) and ([A-Za-z0-9_]+), and both set the ([a-z_]+) step", err))[[1L]]
+  if (length(m) == 4L) {
+    step <- c(analysis = "ard")[m[[4L]]]
+    if (is.na(step)) step <- m[[4L]]
+    lab <- if (step %in% names(.step_labels)) t(.step_labels[[step]]) else m[[4L]]
+    return(sprintf(t("%s and %s both set the step %s: they cannot be picked together."), m[[2L]], m[[3L]], lab))
+  }
+  s <- regmatches(err, regexec("it names (.+)\\.$", err))[[1L]]
+  if (length(s) == 2L) {
+    return(sprintf(t("The templates picked come from two series (%s): pick them from one series."), s[[2L]]))
+  }
+  t("These templates cannot be picked together.")
+}
+
 # A report's template name as the screens show it (2-4-7-1-4, 2-4-7-4): no
 # series, several joined by " + " ("page_small + style_table")
 .tpl_name_shown <- function(name) gsub("+", " + ", sub("^[^/]*/", "", name), fixed = TRUE)

@@ -145,3 +145,17 @@ test_that("2-4-7-1: a style is picked like a template; the list takes several", 
   expect_match(h, "multiple", fixed = TRUE)
   expect_match(h, "remove_button", fixed = TRUE)
 })
+
+test_that("2-4-7-2: the error said in the screen's words -- the two templates and the step, or the series", {
+  skip_if_not(dir.exists(tflspec::tfl_series_dir("tflspec_v1")))
+  err <- .tpl_pick(c("tflspec_v1/t_summary", "tflspec_v1/page_small"))$error
+  expect_identical(.tpl_pick_error_text(err, identity),
+                   "t_summary and page_small both set the step 4 page: they cannot be picked together.")
+  err <- .tpl_pick(c("tflspec_v1/page_small", "other/style_table"))$error
+  expect_match(.tpl_pick_error_text(err, identity), "come from two series (tflspec_v1 and other)", fixed = TRUE)
+  expect_identical(.tpl_pick_error_text("something else", identity), "These templates cannot be picked together.")
+  # (in Japanese)
+  ja <- function(x) tr(x, "ja")
+  expect_match(.tpl_pick_error_text(.tpl_pick(c("tflspec_v1/t_summary", "tflspec_v1/page_small"))$error, ja),
+               "一緒に選べません", fixed = TRUE)
+})

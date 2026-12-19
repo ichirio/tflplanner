@@ -38,7 +38,7 @@
     desc <- if (nzchar(d)) d else NA
     # (templates that cannot go together: tflspec's error, nothing made, 2-4-7-2)
     pk <- tpl_pick_now()
-    if (!is.null(pk$error)) return(notify(pk$error, "error"))
+    if (!is.null(pk$error)) return(notify(.tpl_pick_error_text(pk$error, t), "error"))
     style_only <- tpl_style_only()
     if (!style_only && !tpl_check_args()) return()
     # (a new report until the study is saved: the usual cards, empty -- #440)
@@ -305,7 +305,12 @@
   # picked, 2-4-7-2)
   output$modal_tpl_error <- shiny::renderUI({
     err <- tpl_pick_now()$error
-    if (!is.null(err)) shiny::div(class = "alert alert-danger py-1 small", role = "alert", err)
+    if (!is.null(err)) shiny::div(
+      class = "alert alert-danger py-1 small", role = "alert",
+      .tpl_pick_error_text(err, t),
+      # (tflspec's own words, for the one who asks)
+      shiny::tags$details(class = "mt-1", shiny::tags$summary(t("tflspec's message")),
+                          shiny::tags$code(class = "small", err)))
   })
   # (the study's templates read ahead once its screen is drawn, #1086: the
   # dialog's first opening then reads none of them, .tpl_warm())
