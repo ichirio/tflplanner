@@ -749,7 +749,7 @@
       if (nrow(off)) shiny::tags$div(
         class = "small text-muted mt-2",
         sprintf(t("Cannot be chosen: %s"),
-                paste(sprintf("%s (%s)", off$output_id,
+                paste(sprintf("%s (%s)", off$number,
                               ifelse(off$state == "failed", t("failed in the run"), t("not made in the run"))),
                       collapse = ", "))))
   })
