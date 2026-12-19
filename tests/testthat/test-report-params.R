@@ -159,3 +159,34 @@ test_that("8-6-4, 3-3-9 the Add dialog writes a full report, an edit keeps it fu
     expect_true(.report_is_full(rv$p, id))
   })
 })
+
+test_that("a template report's set written from the report list or step 1 stays in its file; adding one makes no half view (#1203 G7)", {
+  p <- rp_sample()$planner
+  tpl <- list(name = rp_tpl, by = "TRT01A", continuous = "AGE", categorical = "SEX")
+  # (added with the TOC's set, not the template's: no warning of a view
+  # made while the report lacked it)
+  expect_no_warning(a <- add_output(p, "T-ZZ-1", "Demography", template = tpl, population = "SAF"))
+  expect_identical(report_population(a, "T-ZZ-1"), "SAF")
+  file_of <- function(x) paste(x$spec$text[[x$spec$where[["T-ZZ-1"]]]], collapse = "\n")
+  before <- a$spec$outputs[["T-ZZ-1"]]
+  b <- set_report_population(a, "T-ZZ-1", "ENR")
+  o <- b$spec$outputs[["T-ZZ-1"]]
+  expect_identical(report_population(b, "T-ZZ-1"), "ENR")
+  # its file: the template and its arguments, no data or analyses of its own
+  expect_null(o$data)
+  expect_null(o$analysis)
+  expect_identical(setdiff(names(o), names(before)), character())
+  expect_false(grepl("analysis_id", file_of(b), fixed = TRUE))
+  # back to SAF: the report as it was added
+  c2 <- set_report_population(b, "T-ZZ-1", "SAF")
+  expect_identical(c2$spec$outputs[["T-ZZ-1"]]$template, before$template)
+  # with a report of no template, in one call (the report list's column):
+  # each written its own way
+  own <- Filter(function(id) is.null(.tpl_of(c2, id)) && !is.na(report_population(c2, id)),
+                intersect(c2$outputs$output_id, names(c2$spec$outputs)))
+  skip_if(!length(own), "no report of its own rows in the sample")
+  d <- .write_report_population(c2, c("T-ZZ-1", own[1L]), c(NA, "ENR"))
+  expect_true(is.na(report_population(d, "T-ZZ-1")))
+  expect_null(d$spec$outputs[["T-ZZ-1"]]$analysis)
+  expect_identical(report_population(d, own[1L]), "ENR")
+})
