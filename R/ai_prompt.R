@@ -340,7 +340,7 @@ tfl_ai_prompt <- function(task, context = NULL, mode = c("chat", "api"),
   )
   system <- .ai_fill(.ai_prompt_file("system"), fill)
   # a study's request with templates (tfl_ai_prepare(templates = TRUE)):
-  # answer with one where it fits; the templates, from the registry
+  # answer with one where it fits; the templates, the study's series'
   # (an agent's: in ai/templates.md, the request naming the likely ones)
   if (isTRUE(context$ai_templates) && task %in% c("table", "figure") && !shared) {
     system <- paste(system, .ai_templates_text(task, short = isTRUE(context$ai_templates_short),

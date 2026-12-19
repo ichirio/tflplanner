@@ -259,7 +259,7 @@
 
 # ---- a template's params from its defs ---------------------------------------
 
-# A def's type as a template parameter's (tfl_param()'s type)
+# A def's type as a template parameter's (the card's field type)
 .tpl_param_type <- function(d) {
   type <- d$type %||% "string"
   # (a table of a map or rows: the table field, R/arg_defs_table.R)
@@ -283,8 +283,8 @@
   "text"
 }
 
-# A template's defs as the parameters its card reads (the fields of
-# tflspec's tfl_param(), and the def's own): a default tagged !study is the
+# A template's defs as the parameters its card reads (name, type, doc,
+# choices, default ..., and the def's own): a default tagged !study is the
 # study key it reads, one tagged !fixed a parameter the card does not show
 # (`hidden`), a !series or !unset one no default the card can show.
 .tpl_params_from_defs <- function(defs) {

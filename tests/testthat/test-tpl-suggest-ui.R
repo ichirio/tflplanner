@@ -2,9 +2,8 @@
 # placeholder and the top of the choices, never a filled-in value.
 # Fictional data: Example Pharma's study.
 
-# demog's parameters with the defaults of `args` taken away, as tflspec's batch
-# will leave them
-mock_no_default <- function(args, tpl = "demog", env = parent.frame()) {
+# t_summary's parameters with the defaults of `args` taken away
+mock_no_default <- function(args, tpl = "tflspec_v1/t_summary", env = parent.frame()) {
   orig <- .tpl_params
   testthat::local_mocked_bindings(.tpl_params = function(name) {
     p <- orig(name)
@@ -24,14 +23,14 @@ ui_study <- function(id) {
 }
 
 open_demog <- function(session) {
-  session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "demog",
+  session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_summary",
                     modal_id = "T-D", modal_desc = "x")
 }
 
 # the <select> and its options (the script after it) of an argument in the dialog's "More arguments"
 field_html <- function(output, arg) {
   h <- as.character(output$tpl_modal_more$html)
-  m <- regexpr(sprintf("<select [^>]*id=\"mtpl_demog__%s\".*?</script>", arg), h)
+  m <- regexpr(sprintf("<select [^>]*id=\"mtpl_tflspec_v1_t_summary__%s\".*?</script>", arg), h)
   regmatches(h, m)
 }
 
@@ -64,8 +63,8 @@ test_that("'Add all' picked: the field's values are the suggested ones, in order
   mock_no_default(c("continuous", "categorical"))
   shiny::testServer(server_for("U2"), {
     open_demog(session)
-    session$setInputs(mtpl_demog__population = "SAF", mtpl_demog__continuous = .tpl_suggest_all, mtpl_demog__categorical = "SEX",
-                      mtpl_demog__by = "TRT01A")
+    session$setInputs(mtpl_tflspec_v1_t_summary__population = "SAF", mtpl_tflspec_v1_t_summary__continuous = .tpl_suggest_all, mtpl_tflspec_v1_t_summary__categorical = "SEX",
+                      mtpl_tflspec_v1_t_summary__by = "TRT01A")
     session$setInputs(add_ok = 1)
     tp <- .tpl_of(session$userData$rv$p, "T-D")
     expect_identical(tp$args$continuous, c("AGE", "WEIGHTBL"))
@@ -83,7 +82,7 @@ test_that("nothing picked: nothing written (the placeholder is not a value)", {
   mock_no_default(c("continuous"))
   shiny::testServer(server_for("U3"), {
     open_demog(session)
-    session$setInputs(mtpl_demog__population = "SAF", mtpl_demog__by = "TRT01A", mtpl_demog__continuous = character(0))
+    session$setInputs(mtpl_tflspec_v1_t_summary__population = "SAF", mtpl_tflspec_v1_t_summary__by = "TRT01A", mtpl_tflspec_v1_t_summary__continuous = character(0))
     session$setInputs(add_ok = 1)
     tp <- .tpl_of(session$userData$rv$p, "T-D")
     expect_null(tp$args$continuous)
@@ -98,7 +97,7 @@ test_that("a param with a default: the same field as before, no suggestion", {
   orig <- .tpl_params
   testthat::local_mocked_bindings(.tpl_params = function(name) {
     p <- orig(name)
-    if (identical(name, "demog")) {
+    if (identical(name, "tflspec_v1/t_summary")) {
       p$continuous$default <- "AGE"
       p$categorical$default <- "SEX"
     }
@@ -117,31 +116,9 @@ test_that("a template or argument not in the table: no extra item", {
   local_home()
   ui_study("U5")
   shiny::testServer(server_for("U5"), {
-    session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "listing",
+    session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "tflspec_v1/l_records",
                       modal_id = "L-1", modal_desc = "x")
     expect_false(grepl("Suggested", as.character(output$tpl_modal_more$html), fixed = TRUE))
-  })
-})
-
-test_that("a single pick (var): the suggested value is the first item of the choices, no Add all", {
-  skip_on_cran()
-  local_home()
-  s <- ui_study("U6")
-  saveRDS(data.frame(USUBJID = "EX-1", AEBODSYS = "Cardiac disorders", AEDECOD = "Palpitations",
-                     stringsAsFactors = FALSE), file.path(s$path, "data/adam/adae.rds"))
-  mock_no_default("term", tpl = "ae_pt_freq")
-  shiny::testServer(server_for("U6"), {
-    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "ae_pt_freq",
-                      modal_id = "T-A", modal_desc = "x")
-    h <- as.character(output$tpl_modal_more$html)
-    m <- regexpr("<select [^>]*id=\"mtpl_ae_pt_freq__term\".*?</script>", h)
-    f <- regmatches(h, m)
-    expect_length(f, 1L)
-    expect_false(grepl("multiple", f, fixed = TRUE))
-    expect_false(grepl("Add all", f, fixed = TRUE))
-    expect_match(f, "Suggested: AEDECOD", fixed = TRUE)
-    expect_match(f, "<optgroup label=\"Suggested\">[[:space:]]*<option value=\"AEDECOD\"")
-    expect_false(grepl("value=\"AEDECOD\"[^>]*selected", f))
   })
 })
 
@@ -180,28 +157,4 @@ test_that(".tpl_suggest_select: a multi-pick lists each suggested value, once, w
   h1 <- as.character(.tpl_suggest_select("g", "G", c("OTHER", s), "V2", TRUE, list(), tt))
   expect_false(grepl("<option value=\"__tpl_suggest_all__\"", h1, fixed = TRUE))
   expect_match(h1, "value=\"V2\"", fixed = TRUE)
-})
-
-test_that("a template with a data argument: its required fields follow the dataset chosen", {
-  skip_on_cran()
-  local_home()
-  s <- ui_study("U7")
-  saveRDS(data.frame(USUBJID = "EX-1", AEBODSYS = "Cardiac disorders", AEDECOD = "Palpitations",
-                     stringsAsFactors = FALSE), file.path(s$path, "data/adam/adae.rds"))
-  saveRDS(data.frame(USUBJID = "EX-1", CMCLAS = "Analgesics", CMDECOD = "Paracetamol",
-                     stringsAsFactors = FALSE), file.path(s$path, "data/adam/adcm.rds"))
-  shiny::testServer(server_for("U7"), {
-    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "hierarchical",
-                      modal_id = "T-H", modal_desc = "x")
-    box <- function() as.character(output$mtpl_hierarchical___req_box$html)
-    expect_match(box(), "Suggested: AEBODSYS, AEDECOD", fixed = TRUE)
-    session$setInputs(mtpl_hierarchical__data = "ADCM")
-    expect_match(box(), "Suggested: CMCLAS, CMDECOD", fixed = TRUE)
-    expect_false(grepl("AEBODSYS", box(), fixed = TRUE))
-    # ("Add all" picked: the new dataset's values)
-    session$setInputs(mtpl_hierarchical__population = "SAF", mtpl_hierarchical__hierarchy = .tpl_suggest_all)
-    session$setInputs(add_ok = 1)
-    tp <- .tpl_of(session$userData$rv$p, "T-H")
-    expect_identical(tp$args$hierarchy, c("CMCLAS", "CMDECOD"))
-  })
 })

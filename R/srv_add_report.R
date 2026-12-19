@@ -74,8 +74,8 @@
                 if (!is.null(key)) help_tip(.tpl_info_text(help, key, t)) else
                   if (!is.na(short) && nzchar(help)) help_tip(help))
   }
-  # the input of an argument, by its type (.tpl_type(): tflspec's
-  # tfl_param(type = ), guessed only when it declares none).  `params`,
+  # the input of an argument, by its type (.tpl_type(): the type its
+  # definition declares, guessed only when it declares none).  `params`,
   # `args`: the template's parameters and the report's arguments (a levels
   # parameter's variable is another's value).  `say_first`: the dialog's, whose
   # columns field tells the server its rows from the start.  `tpl`: the
@@ -535,17 +535,14 @@
     notify(.dlg_message(lab, t), "warning")
     FALSE
   }
-  # the report head's mark of the template: "Template: demog (summary)";
+  # the report head's mark of the template: "Template: tflspec_v1/f_km"
   tpl_head_link <- function(id) {
     tp <- .tpl_of(rv$p, id)
     if (is.null(tp)) return(NULL)
-    info <- tryCatch(tflspec::tfl_templates(), error = function(e) NULL)
-    row <- if (!is.null(info)) info[info$name == tp$name, , drop = FALSE]
-    extra <- if (!is.null(row) && nrow(row) && "layout" %in% names(row)) row$layout[1L] else NA
     shiny::tags$a(
       href = "#", class = "small",
       onclick = "Shiny.setInputValue('tpl_goto_card', Math.random(), {priority: 'event'}); return false;",
-      paste0(t("Template"), ": ", tp$name, if (!is.na(extra)) paste0(" (", extra, ")")))
+      paste0(t("Template"), ": ", tp$name))
   }
   # a template report made a code one: the template's items, with the
   # study's defaults and the report's own over them, written into the
@@ -1174,7 +1171,9 @@
     # where a value comes from: this report / the study standard / the
     # function's default (and the report's over the study's, said)
     filled <- .tpl_filled(p, id)
-    rows <- .tpl_args_rows(tp$name, study, .o_population(p$spec$outputs[[id]]))
+    # (no account of each value's layer from tflspec for a series template:
+    # the origin is said from the study and the report, .tpl_arg_origin())
+    rows <- NULL
     # (what the report changes: the rest of what it writes is the template's
     # defaults written out, drawn as defaults are)
     chg <- tflspec::.tpl_changed_args(p$spec$outputs[[id]]$template, study)
@@ -1187,7 +1186,7 @@
       sv <- og$study
       sk <- NULL
       if (!is.null(b) && !is.null(b$study)) {
-        # (tfl_tpl_args() names the study's key and value, also for keys the
+        # (a row names the study's key and value, also for keys the
         # old lookup misses: plan_cells.default ...)
         sv <- b$study
         sk <- b$key
@@ -1294,6 +1293,10 @@
                 sprintf("%s (%s)", a, t(.step_labels[[sec]]))
               }, ""), collapse = ", ")))
     others <- .tpl_list(kind, rv$study$path)$name
+    # (a template outside the study's series -- an old study's, which this
+    # tflspec still reads -- shown as the one chosen, greyed: not offered)
+    outside <- if (!tp$name %in% others) tp$name
+    others <- c(outside, others)
     # (what the report's template: holds that is no argument of the
     # template: kept as written and shown, tflspec stops on it -- #751)
     extra <- setdiff(names(args), names(prm_all))
@@ -1316,7 +1319,8 @@
           title = t("Change the template"),
           onchange = "Shiny.setInputValue('tpl_switch', this.value, {priority: 'event'})",
           lapply(others, function(n) shiny::tags$option(
-            value = n, selected = if (identical(n, tp$name)) NA, n))),
+            value = n, selected = if (identical(n, tp$name)) NA,
+            disabled = if (identical(n, outside)) NA, n))),
         # (one way: the template's items written into the report as code;
         # a plain button, not an input)
         shiny::tags$button(

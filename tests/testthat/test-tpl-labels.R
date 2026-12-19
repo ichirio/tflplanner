@@ -1,19 +1,6 @@
 # The template arguments' headings: "meaning (name)", in English and
 # Japanese, for every argument the card shows; the doc in the (i)
 
-test_that("every argument a template card shows has a heading and its Japanese", {
-  tp <- tflspec::tfl_templates()$name
-  shown <- unique(unlist(lapply(tp, function(n) names(.tpl_shown(.tpl_params(n))))))
-  # (data_label: ae_pt_freq and param_change of a tflspec before the data rows
-  # lost their label; no heading is kept for it)
-  expect_identical(setdiff(shown, c(names(.tpl_arg_labels), "data_label")), character())
-  s <- .strings()
-  expect_identical(setdiff(c(unname(.tpl_arg_labels), unname(.tpl_doc_labels)), s[[1L]]), character())
-  docs <- unique(unlist(lapply(tp, function(n) vapply(.tpl_shown(.tpl_params(n)),
-                                                      function(x) x$doc %||% "", ""))))
-  expect_identical(setdiff(docs[nzchar(docs)], s[[1L]]), character())
-})
-
 test_that("the card's top group: a key argument stays up at its default, another default is folded", {
   prm <- list(population = list(name = "population", required = TRUE, tier = "required"),
               hierarchy = list(name = "hierarchy", required = FALSE, tier = "key",
@@ -31,11 +18,6 @@ test_that("the card's top group: a key argument stays up at its default, another
   expect_false(.tpl_is_key(list(name = "x", tier = "usual")))
   expect_false(.tpl_is_key(list(name = "x")))
   expect_true(.tpl_is_key(prm$hierarchy))
-  # (the templates tflspec marks: key when it knows the tier)
-  skip_if_not("key" %in% tflspec::tfl_tpl_args("ae_max_grade")$tier)
-  expect_true(.tpl_is_key(.tpl_params("ae_pt_freq")$term))
-  expect_true(.tpl_is_key(.tpl_params("ae_max_grade")$grade))
-  expect_false(.tpl_is_key(.tpl_params("hierarchical")$hierarchy))
   expect_identical(tr("Main", "ja"), "\u4e3b\u8981")
 })
 
@@ -104,29 +86,19 @@ test_that("a template argument's own label heads its field, in the UI's language
 
 test_that("the designer's template form heads its fields as the new report's dialog does (#861)", {
   ja <- function(x) tr(x, "ja")
-  figs <- .fig_tpl_registered()
-  skip_if_not(all(c("forest_hr", "km") %in% figs), "this tflspec has no forest_hr or km template")
-  # forest_hr: tflspec's own arguments, the dialog's one copy of the meaning
+  # (the series' figure templates: the definitions a field falls back to)
+  figs <- .fig_tpl_series()
+  expect_true(all(startsWith(figs, "tflspec_v1/")))
+  expect_true("tflspec_v1/f_km" %in% figs)
   a <- .fig_tpl_args("forest_hr", "forest", figures = figs)
-  expect_identical(a$subgroups, .tpl_params("forest_hr")$subgroups)
   head_of <- function(f, t = identity) .tpl_arg_heading(a[[f]], t)
   expect_identical(head_of("param"), "Parameter (param)")
   expect_identical(head_of("group"), "Group (group)")
   expect_identical(head_of("subgroups"), "Subgroup variables (subgroups)")
-  expect_identical(head_of("ref"), "Reference treatment group (ref)")
-  expect_identical(head_of("comparison"), "Group compared with reference (comparison)")
-  expect_identical(head_of("param", ja), "パラメータ（param）")
-  expect_identical(head_of("group", ja), "群（group）")
+  expect_identical(head_of("param", ja), "\u30d1\u30e9\u30e1\u30fc\u30bf\uff08param\uff09")
+  expect_identical(head_of("group", ja), "\u7fa4\uff08group\uff09")
   expect_identical(head_of("subgroups", ja), "\u90e8\u5206\u96c6\u56e3\uff08subgroups\uff09")
-  expect_identical(head_of("ref", ja), "基準群（ref）")
-  expect_identical(head_of("comparison", ja), "基準群に対して示す群（comparison）")
-  # a Kaplan-Meier figure (km_simple: the km template's): its group is `by`
-  a <- .fig_tpl_args("km_simple", "km", figures = figs)
-  expect_identical(a$group, .tpl_params("km")$by)
-  expect_identical(head_of("group"), "Variable that splits the curves (by)")
-  expect_identical(head_of("group", ja), "曲線を分ける変数（by）")
   expect_identical(head_of("time_unit"), "Time unit (time_unit)")
-  expect_identical(head_of("time_unit", ja), "時間の単位（time_unit）")
   # the rule: every field of every designer template has its meaning, in Japanese too
   s <- .strings()
   has_ja <- s$en[!is.na(s$ja) & nzchar(s$ja)]

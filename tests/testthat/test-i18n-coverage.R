@@ -5,8 +5,9 @@
 test_that("every tflspec text the app shows has a row with its Japanese", {
   skip_if_not_installed("tflspec")
   tx <- .i18n_tflspec_texts()
-  # (the kinds the app shows: the schema's, the definitions', the templates')
-  expect_true(all(c("schema", "defs", "template") %in% tx$kind))
+  # (the kinds the app shows: the schema's and the definitions' -- a series
+  # template's arguments among them)
+  expect_true(all(c("schema", "defs") %in% tx$kind))
   s <- .strings()
   miss <- tx[!tx$text %in% s$en[nzchar(s$ja)], , drop = FALSE]
   expect_identical(paste(miss$where, miss$text, sep = ": "), character())

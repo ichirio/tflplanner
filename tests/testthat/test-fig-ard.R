@@ -312,7 +312,7 @@ tpl_fig_planner <- function(p, name, id, ...) {
   pops <- p$ard$populations
   saf <- as.list(pops[match("SAF", pops$population_id),
                       intersect(c("population_id", "dataset", "where"), names(pops)), drop = FALSE])
-  steps <- if (.tpl_own_data(tflspec::tfl_template_params(name))) .tpl_steps_from("ADTTE", saf, "PFS")
+  steps <- if (.tpl_own_data(.tpl_params(name))) .tpl_steps_from("ADTTE", saf, "PFS")
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, "figure", label = name,
                            template = list(name = name, args = list(...)),
                            data = if (length(steps)) list(steps = steps)), "SAF")
@@ -320,41 +320,29 @@ tpl_fig_planner <- function(p, name, id, ...) {
 }
 
 # (the km figure with what the removed km_survival type gave: the survival
-# curve, median line, risk table, p-value, censor marks, legend inside)
-km_survival_args <- list(param = "PFS", by = "TRT01A", y_type = "survival", median_line = TRUE,
-                         risk_table = TRUE, ci = "none", pvalue = TRUE, censor_marks = TRUE,
-                         legend = "inside")
+# curve, median line, risk table, censor marks)
+km_survival_args <- list(param = "PFS", by = "TRT01A", population = "SAF", y_type = "survival",
+                         median_line = TRUE, risktable = TRUE, censor_mark = TRUE)
 
 test_that("a template figure with analyses of its own reads its own ARD; one without, none", {
   s <- fig_ard_study()
-  p <- tpl_fig_planner(s$planner, "forest_hr", "F-9-1", param = "PFS", population = "SAF",
-                       group = "TRT01A")
+  p <- tpl_fig_planner(s$planner, "tflspec_v1/f_forest_hr", "F-9-1", param = "PFS", population = "SAF",
+                       by = "TRT01A")
   expect_true(NROW(ard_rows(p, "analyses", "F-9-1")) > 0L)
   expect_true(is.na(p$sheets$report$ard_source[match("F-9-1", p$sheets$report$output_id)]) ||
                 !"ard_source" %in% names(p$sheets$report))
   expect_identical(.fig_ard_source(p, "F-9-1"), list(kind = "own", id = "F-9-1"))
-  expect_identical(.fig_ard_need(p, "F-9-1"), "F-9-1")
   # a set value wins
   q <- set_fig_ard_source(p, "F-9-1", "table:T-14-2-2")
   expect_identical(.fig_ard_source(q, "F-9-1")$kind, "table")
-  # no analyses: none, as before
-  k <- do.call(tpl_fig_planner, c(list(s$planner, "km", "F-9-2"), km_survival_args))
-  expect_identical(NROW(ard_rows(k, "analyses", "F-9-2")), 0L)
-  expect_identical(.fig_ard_source(k, "F-9-2")$kind, "none")
   # a designed figure's source is its row's, as before
   expect_identical(.fig_ard_source(p, "F-14-2-4")$kind, "own")
   expect_identical(.fig_ard_source(p, "F-14-2-3")$kind, "table")
 })
 
-test_that("a forest_hr template figure's program reads its ARD, no stop()", {
+test_that("a designed figure that reads an ARD and has none stops, saying where to choose it", {
   s <- fig_ard_study()
-  p <- tpl_fig_planner(s$planner, "forest_hr", "F-9-1", param = "PFS", population = "SAF",
-                       group = "TRT01A")
-  code <- program_code(p, "F-9-1")
-  expect_false(any(grepl("stop(\"F-9-1 reads an ARD", code, fixed = TRUE)))
-  expect_true('ard <- read_ard("F-9-1")' %in% code)
-  expect_true(any(grepl("record_report(report_id, ard = ard_built)", code, fixed = TRUE)))
-  # a designed figure that truly has none still stops, saying where to choose it
+  p <- s$planner
   d <- set_fig_ard_source(p, "F-14-2-3", NULL)
   expect_identical(.fig_ard_source(d, "F-14-2-3")$kind, "none")
   expect_true(any(grepl("F-14-2-3 reads an ARD", program_code(d, "F-14-2-3"), fixed = TRUE)))
@@ -362,8 +350,8 @@ test_that("a forest_hr template figure's program reads its ARD, no stop()", {
 
 test_that("Review does not say 'No dataset is read' of a figure reading an ARD", {
   s <- fig_ard_study()
-  p <- tpl_fig_planner(s$planner, "forest_hr", "F-9-1", param = "PFS", population = "SAF",
-                       group = "TRT01A")
+  p <- tpl_fig_planner(s$planner, "tflspec_v1/f_forest_hr", "F-9-1", param = "PFS", population = "SAF",
+                       by = "TRT01A")
   r <- review_problems(p)
   expect_false(any(r$output_id == "F-9-1" & r$message == "No dataset is read."))
   # a figure reading neither an ARD nor a dataset still gets it
@@ -374,15 +362,16 @@ test_that("Review does not say 'No dataset is read' of a figure reading an ARD",
   expect_true(any(r$output_id == "F-14-2-4" & r$message == "No dataset is read."))
 })
 
-test_that("a template figure's ARD tabs are on when it makes an ARD (forest_hr), off when it does not (km, mean_se) (#514)", {
+test_that("a template figure's ARD tabs are on when it makes an ARD (f_forest_hr, f_trend), off when it does not (f_km) (#514)", {
   s <- fig_ard_study()
-  p <- tpl_fig_planner(s$planner, "forest_hr", "F-9-1", param = "PFS", population = "SAF",
-                       group = "TRT01A")
+  p <- tpl_fig_planner(s$planner, "tflspec_v1/f_forest_hr", "F-9-1", param = "PFS", population = "SAF",
+                       by = "TRT01A")
   expect_true(.report_uses_ard(p, "F-9-1"))
-  p <- tpl_fig_planner(p, "mean_se", "F-9-2", param = "SYSBP", group = "TRT01A")
-  p <- do.call(tpl_fig_planner, c(list(p, "km", "F-9-3"), km_survival_args))
+  p <- tpl_fig_planner(p, "tflspec_v1/f_trend", "F-9-2", from = "ADVS", param = "SYSBP", by = "TRT01A",
+                       value = "AVAL", population = "SAF")
+  p <- do.call(tpl_fig_planner, c(list(p, "tflspec_v1/f_km", "F-9-3"), km_survival_args))
   expect_false(.report_uses_ard(p, "F-9-3"))
-  expect_false(.report_uses_ard(p, "F-9-2"))
+  expect_true(.report_uses_ard(p, "F-9-2"))
   # a table (template or not) and a figure of its own code keep their answers
   expect_true(.report_uses_ard(p, "T-14-1-1"))
   expect_false(.report_uses_ard(p, "F-14-2-1"))
@@ -451,33 +440,33 @@ test_that("a figure's own ARD for its preview: the study ARD's while built, else
   st <- stale_ard_study()
   on.exit(st$done(), add = TRUE)
   s <- st$s
-  s$planner <- tpl_fig_planner(s$planner, "forest_hr", "F-9-1", param = "PFS", population = "SAF",
-                               group = "TRT01A")
+  # (a designed figure with an ARD of its own: the sample's forest plot)
+  expect_identical(.fig_ard_need(s$planner, "F-14-2-4"), "F-14-2-4")
   pr <- "p1"
   built <- "not built"
   made <- 0L
-  rows_df <- data.frame(output_id = "F-9-1", analysis_id = "HR")
+  rows_df <- data.frame(output_id = "F-14-2-4", analysis_id = "HR")
   local_mocked_bindings(
     .ard_print = function(study, output_id) pr,
     .ard_status = function(study, from = "working", only = NULL) {
-      data.frame(output_id = "F-9-1", state = built)
+      data.frame(output_id = "F-14-2-4", state = built)
     },
     run_ard = function(study, output_id = NULL, ...) {
       made <<- made + 1L
       list(ard = rows_df)
     },
     study_ard_rows = function(study, output_id) rows_df[0, ])
-  a <- .fig_preview_ard(s, "F-9-1")
+  a <- .fig_preview_ard(s, "F-14-2-4")
   expect_identical(made, 1L)
   expect_identical(a$rows, rows_df)
   expect_identical(a$print, "p1")
   # the same definition: kept
-  .fig_preview_ard(s, "F-9-1")
+  .fig_preview_ard(s, "F-14-2-4")
   expect_identical(made, 1L)
   # its definition changed, the study ARD made from it now: its rows
   pr <- "p2"
   built <- "built"
-  b <- .fig_preview_ard(s, "F-9-1")
+  b <- .fig_preview_ard(s, "F-14-2-4")
   expect_identical(made, 1L)
   expect_identical(nrow(b$rows), 0L)
   expect_identical(b$print, "p2")

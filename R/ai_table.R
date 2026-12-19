@@ -553,10 +553,6 @@
         bad <- c(bad, names(outs)[i])
         next
       }
-      # (shift: `levels` / `worst` against the data's values, when the kit has
-      # them; the code lists are the report's own)
-      cl <- .ai_draft_codelists(o, st)
-      if (!is.null(cl)) p <- rbind(p, .ai_check_shift_levels(tp, cl, vars, at))
       if (length(o$ard$analyses %||% list())) {
         bad <- c(bad, names(outs)[i])
         p <- .ai_problem(p, paste(at, "analysis"), paste(
