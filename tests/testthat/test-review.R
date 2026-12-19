@@ -326,6 +326,11 @@ test_that("R01: a study header that prints the report's title ({OUTPUT_TITLE}) g
   # T1 has a title the header prints; T2's is empty: still none
   expect_false(.has(r, "R01", "T1"))
   expect_true(.has(r, "R01", "T2", "titles"))
-  expect_true(.title_printed_by_token(p, "T1"))
-  expect_false(.title_printed_by_token(p, "T2"))
+  rd <- .title_token_reader(p)
+  expect_true(rd("T1"))
+  expect_false(rd("T2"))
+  # (a study header without {OUTPUT_TITLE}: no report's tokens read at all)
+  p2 <- set_sheet_rows(p, "header", NA, data.frame(line = "1", center = "{STUDY_ID}"))
+  testthat::local_mocked_bindings(tfl_report_tokens = function(...) stop("read"), .package = "tflspec")
+  expect_false(.title_token_reader(p2)("T1"))
 })

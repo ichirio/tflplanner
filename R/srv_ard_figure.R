@@ -599,8 +599,10 @@
     } else if (identical(state, "current") && !isTRUE(force)) {
       notify(sprintf(t("Preview of %s: its ARD is up to date (not made again)."), id))
     } else {
-      notify(sprintf(t("Preview of %s: %d keys, %d variables"), id,
-                     length(m$keys), nrow(m$variables)))
+      # (what was made, in the person's terms: its rows and the time; the
+      # ARD's key and variable counts said little, #1186)
+      notify(sprintf(t("Preview of %s: its ARD is made (%d rows, %.1f s)."), id,
+                     NROW(a), as.numeric(difftime(Sys.time(), t0, units = "secs"))))
     }
     invisible(TRUE)
   }

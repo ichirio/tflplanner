@@ -338,6 +338,9 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   ad_all <- .adata_rows(p)
   tok <- p$sheets$tokens
   files <- character()
+  # (R01: whether the study's header prints a report's title, read once;
+  # the reports' tokens worked out from one spec object, when it does)
+  title_tok <- .title_token_reader(p)
   for (id in ids) {
     info <- tryCatch(report_info(p, id), error = function(e) NULL)
     type <- info$type %||% "table"
@@ -348,7 +351,7 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
     own_title <- tok$value[!is.na(tok$output_id) & tok$output_id == id &
                              tok$name %in% "OUTPUT_TITLE"]
     if (!length(.title_lines(p, id)) && !any(nzchar(trimws(own_title %|% ""))) &&
-        !.title_printed_by_token(p, id)) {
+        !title_tok(id)) {
       add("R01", id, "titles", "", "", args = id)
     }
     pop <- report_population(p, id)
@@ -773,23 +776,31 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
   facts
 }
 
-# A header or title line of the report (its own, the defaults) prints its
-# title ({OUTPUT_TITLE}: the report's label) and the report has one: the
-# page shows a title though no title line is written out.  ({OUTPUT_LABEL}
-# is the report's number, made from its id when blank: not a title.)
-.title_printed_by_token <- function(p, id) {
-  # (the study's header or titles band: .study_header_says()'s rule)
+# A reader of whether a report's page shows its title by a token: the
+# study's header or titles band prints {OUTPUT_TITLE} (the report's label)
+# and the report has one -- though no title line is written out.  The
+# bands are read once and the spec object made once (at most), not per
+# report: a review reads every report.  ({OUTPUT_LABEL} is the report's
+# number, made from its id when blank: not a title.)
+.title_token_reader <- function(p) {
   says <- any(vapply(c("header", "titles"), function(band) {
     d <- .study_band(p, band)
     !is.null(d) && nrow(d) > 0L &&
       any(grepl("{OUTPUT_TITLE}", unlist(d[intersect(.toc_cells, names(d))]), fixed = TRUE))
   }, NA))
-  if (!says) return(FALSE)
-  tk <- tryCatch(tflspec::tfl_report_tokens(
-    .spec_object_last(p, c(table_sheets(), report_sheets()),
-                      unique(c(.study_keys$table, .study_keys$report))),
-    id, study = if (inherits(p$spec$study, "tfl_study_spec")) p$spec$study),
-    error = function(e) character())
-  v <- tk["OUTPUT_TITLE"]
-  !is.na(v) && nzchar(trimws(v))
+  if (!says) return(function(id) FALSE)
+  spec <- NULL
+  function(id) {
+    if (is.null(spec)) {
+      spec <<- tryCatch(.spec_object_last(p, c(table_sheets(), report_sheets()),
+                                          unique(c(.study_keys$table, .study_keys$report))),
+                        error = function(e) NA)
+    }
+    if (identical(spec, NA)) return(FALSE)
+    tk <- tryCatch(tflspec::tfl_report_tokens(
+      spec, id, study = if (inherits(p$spec$study, "tfl_study_spec")) p$spec$study),
+      error = function(e) character())
+    v <- tk["OUTPUT_TITLE"]
+    !is.na(v) && nzchar(trimws(v))
+  }
 }

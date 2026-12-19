@@ -43,3 +43,19 @@ test_that("opening a study without the old file says nothing about it", {
   }))
   expect_false(any(grepl("codelists.yml", log$note)))
 })
+
+test_that("the top bar: the study's id whole in an item of its own, its title apart (#1186)", {
+  local_home()
+  two_studies()
+  suppressWarnings(shiny::testServer(server_for("S1"), {
+    rv <- session$userData$rv
+    rv$meta$title <- "A long title of a study that a narrow window cuts"
+    id <- output$open_study_id$html
+    expect_match(id, "badge text-bg-light border\">S1<", fixed = TRUE)
+    # (its text: the id; the title is only in its hover)
+    expect_no_match(gsub(" title=\"[^\"]*\"", "", id), "A long title", fixed = TRUE)
+    expect_match(output$open_study_bar$html, "A long title of a study", fixed = TRUE)
+    expect_match(output$open_study_bar$html, "text-truncate", fixed = TRUE)
+  }))
+  expect_match(as.character(app_ui()), "open_study_id", fixed = TRUE)
+})

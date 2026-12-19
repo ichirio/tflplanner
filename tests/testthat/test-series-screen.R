@@ -595,3 +595,8 @@ test_that("the values' descriptions are in the app's language when tflplanner ha
   expect_identical(sprintf(ja("Defaults shared by the %s series' templates (values:)"), "tflspec_v1"),
                    "tflspec_v1 \u30B7\u30EA\u30FC\u30BA\u306E\u30C6\u30F3\u30D7\u30EC\u30FC\u30C8\u306B\u5171\u901A\u306E\u30C7\u30D5\u30A9\u30EB\u30C8\u5024 (values:)")
 })
+
+test_that("the values table's action stays on one line in a narrow window (#1186)", {
+  h <- as.character(.series_values_ui(list(max_rows = 30L), list(), list(), identity, NULL))
+  expect_match(h, "<td class=\"text-nowrap\">\\s*<button[^>]*series_change", perl = TRUE)
+})

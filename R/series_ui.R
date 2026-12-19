@@ -171,7 +171,8 @@
         } else {
           shiny::span(class = "text-muted", "-")
         }),
-      shiny::tags$td(
+      # (the action on one line: a narrow window wrapped it a character a line, #1186)
+      shiny::tags$td(class = "text-nowrap",
         if (mine) .series_act("series_back", k, t("Back to the series value")) else
           if (has) .series_act("series_change", k, t("Change for this study"))))
   })
