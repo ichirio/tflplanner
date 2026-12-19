@@ -521,3 +521,7 @@
 "The width of a box, in x's units.","箱の幅（x の単位）。"
 "How far apart the groups' boxes at an x are drawn (0 for none), in x's units.","x での群ごとの箱の間隔（x の単位。0 でずらさない）。"
 "KM curves: function version (a sample; use f_km)","KM 曲線: 関数版（見本。実際には f_km を使う）"
+"Small page, Letter","小さいページ（Letter）"
+"Standard page, Letter","標準ページ（Letter）"
+"Standard table look","Table の標準スタイル"
+"Standard figure look","Figure の標準スタイル"
