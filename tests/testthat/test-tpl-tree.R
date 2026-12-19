@@ -159,3 +159,12 @@ test_that("2-4-7-2: the error said in the screen's words -- the two templates an
   expect_match(.tpl_pick_error_text(.tpl_pick(c("tflspec_v1/t_summary", "tflspec_v1/page_small"))$error, ja),
                "一緒に選べません", fixed = TRUE)
 })
+
+test_that("2-4-7-3: a style's line says it is one (the page waits for a template's steps only)", {
+  skip_if_not(dir.exists(tflspec::tfl_series_dir("tflspec_v1")))
+  tr <- .tpl_tree("table", .tpl_tree_rows(NULL))
+  h <- as.character(.tpl_tree_input("x", NULL, tr, "table", identity, desc = function(n) ""))
+  expect_match(h, '&quot;name&quot;:&quot;style_table&quot;[^>]*&quot;style&quot;:true', perl = TRUE)
+  expect_match(h, '&quot;name&quot;:&quot;t_summary&quot;[^>]*&quot;style&quot;:false', perl = TRUE)
+  expect_false(grepl("modal_how", .tpl_js, fixed = TRUE))
+})
