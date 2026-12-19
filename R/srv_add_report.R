@@ -329,12 +329,14 @@
     # each template's arguments drawn once, shown when it is the chosen one
     # of the kind shown (a template of several kinds is in each one's list:
     # one set of inputs)
-    picks <- lapply(trees, function(tr) tr$name[tr$selectable])
+    # (a style asks no argument: the templates with processing only)
+    lines <- lapply(trees, function(tr) tr$name[tr$selectable])
+    picks <- lapply(trees, function(tr) tr$name[tr$selectable & tr$group != "page_look"])
     all_tp <- unique(unlist(picks, use.names = FALSE))
     shiny::tagList(.tpl_tree_order_input(t), lapply(report_types(), function(kind) {
       shiny::conditionalPanel(
         sprintf("input.modal_type == '%s'", kind),
-        if (!length(picks[[kind]])) {
+        if (!length(lines[[kind]])) {
           shiny::div(class = "alert alert-secondary py-1 small",
                      t("No template of this kind: choose Code."))
         } else .tpl_tree_input(tpl_input(kind), t("Template (template)"), trees[[kind]], kind, t, desc = desc))

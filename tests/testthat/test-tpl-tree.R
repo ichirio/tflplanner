@@ -20,7 +20,8 @@ test_that("2-4-7-1: the list is the kind, then page and look; a content style of
   tb <- .tpl_tree("table", rows)
   expect_identical(tb$group, c("table", "page_look", "page_look"))
   expect_identical(tb$name, c("s/t_summary", "s/page_standard", "s/style_table"))
-  expect_identical(tb$selectable, c(TRUE, FALSE, FALSE))
+  # (a style is picked as a template is, 2-4-7)
+  expect_identical(tb$selectable, c(TRUE, TRUE, TRUE))
   fg <- .tpl_tree("figure", rows)
   expect_identical(fg$name, c("s/f_km", "s/page_standard", "s/style_figure"))
 })
@@ -82,7 +83,7 @@ test_that("2-4-7-1: the installed series' list -- its styles under page and look
   tb <- .tpl_tree("table", rows)
   look <- tb[tb$group == "page_look", ]
   expect_gt(nrow(look), 0L)
-  expect_false(any(look$selectable))
+  expect_true(all(look$selectable))
   # (a page style is no table template)
   expect_false(any(tb$name[tb$group == "table"] %in% look$name))
   expect_true(all(tb$selectable[tb$group == "table"]))
