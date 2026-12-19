@@ -24,37 +24,41 @@ cb_rtf <- function(title) {
   readLines(f, warn = FALSE)
 }
 
-test_that("combine_batch(): the run's good RTFs in one file; a failed or missing report left out and said", {
+test_that("combine_batch_reports(): the TOC's order, what the run made well; combine_batch(): the chosen ones, in the order given", {
   local_home()
   s <- cb_study()
   for (id in c("DM", "VS", "AE")) {
     writeLines("x <- 1", file.path(s$path, "programs", "tfl", paste0(id, ".R")))
   }
   b <- "20260101_100000_report"
-  # DM and VS made; VS failed but left a file; AE not made
-  fake_run(s$path, b, ids = c("DM", "VS"), status = c("OK", "Error"),
+  # DM and AE made; VS failed but left a file
+  fake_run(s$path, b, ids = c("DM", "VS", "AE"), status = c("OK", "Error", "OK"),
            files = list("output/tfl/DM.rtf" = cb_rtf("Demographics"),
-                        "output/tfl/VS.rtf" = cb_rtf("Vital Signs")))
+                        "output/tfl/VS.rtf" = cb_rtf("Vital Signs"),
+                        "output/tfl/AE.rtf" = cb_rtf("Adverse Events")))
   s <- open_study(s$path)
-  msgs <- character()
-  res <- withCallingHandlers(combine_batch(s, b),
-                             message = function(m) {
-                               msgs <<- c(msgs, conditionMessage(m))
-                               invokeRestart("muffleMessage")
-                             })
+  r <- combine_batch_reports(s, b)
+  # (the study's TOC's order)
+  toc <- vapply(yaml::read_yaml(file.path(s$path, "spec", "toc.yml"))$outputs, `[[`, "", "id")
+  expect_identical(r$output_id, toc)
+  expect_identical(r$state[match(c("DM", "VS", "AE"), r$output_id)], c("ok", "failed", "ok"))
+  # the order given, not the TOC's
+  res <- combine_batch(s, b, output_ids = c("DM", "AE"))
   expect_identical(res$batch, b)
+  expect_identical(res$included$output_id, c("DM", "AE"))
   expect_identical(normalizePath(res$file, "/"),
                    normalizePath(file.path(s$path, "runs", b, "output", "combined.rtf"), "/"))
-  expect_true(file.exists(res$file))
-  expect_identical(res$included$output_id, "DM")
-  expect_setequal(res$missing$output_id, c("VS", "AE"))
-  expect_identical(res$failed, "VS")
-  expect_true(any(grepl("VS", msgs)))
-  # the run's record names the file
+  res <- combine_batch(s, b, output_ids = c("AE", "DM"), toc = FALSE,
+                       cover = list(title = "Study X"), book_page = "Page {AUTO_PAGE} of {AUTO_TOTAL_PAGES}")
+  expect_identical(res$included$output_id, c("AE", "DM"))
+  # a report the run did not make well: an error naming it
+  expect_error(combine_batch(s, b, output_ids = c("DM", "VS")), "VS \\(failed\\)")
+  # none given: every report it made well
+  expect_setequal(combine_batch(s, b)$included$output_id, c("DM", "AE"))
+  # the run's record names the file; the file is not one of the run's RTFs
   bt <- readLines(file.path(s$path, "runs", b, "batch.txt"))
-  expect_true(any(grepl("^Combined : .* output/combined.rtf \\(1 reports; left out: ", bt)))
-  # (the combined file is not an RTF of the run's next time)
-  rtf <- .combine_run_rtfs(s, file.path(s$path, "runs", b), exclude = character())
+  expect_true(any(grepl("^Combined : .* output/combined.rtf \\(2 reports", bt)))
+  rtf <- .combine_run_rtfs(s, file.path(s$path, "runs", b))
   expect_false(any(grepl("combined", basename(rtf$files))))
   expect_identical(rtf$failed, "VS")
 })
@@ -73,7 +77,7 @@ test_that("the Runs tab combines in an R process of its own and reads its result
   writeLines("x <- 1", file.path(s$path, "programs", "tfl", "DM.R"))
   b <- "20260101_100000_report"
   fake_run(s$path, b, ids = "DM", files = list("output/tfl/DM.rtf" = cb_rtf("Demographics")))
-  key <- .combine_bg_start(open_study(s$path), b)
+  key <- .combine_bg_start(open_study(s$path), b, list(output_ids = "DM"))
   expect_true(.combine_bg_busy(key))
   expect_error(.combine_bg_start(open_study(s$path), b), "being combined")
   expect_null(.combine_bg_result(key))
@@ -86,11 +90,24 @@ test_that("the Runs tab combines in an R process of its own and reads its result
   expect_false(.combine_bg_busy(key))
 })
 
-test_that("the Runs tab: no run to combine is said; the button is on the tab", {
+test_that("the Runs tab's dialog: the run's reports, ticked and moved; none made: said", {
   local_home()
-  new_study("CB4", planner = add_output(new_planner(), "DM"))
+  s <- cb_study("CB4")
+  for (id in c("DM", "VS", "AE")) writeLines("x <- 1", file.path(s$path, "programs", "tfl", paste0(id, ".R")))
+  fake_run(s$path, "20260101_100000_report", ids = c("DM", "VS", "AE"), status = c("OK", "OK", "Error"),
+           files = list("output/tfl/DM.rtf" = cb_rtf("Demographics"),
+                        "output/tfl/VS.rtf" = cb_rtf("Vital Signs")))
   shiny::testServer(server_for("CB4"), {
     session$setInputs(batch_combine = 1)
+    x <- cmb()
+    expect_identical(x$batch, "20260101_100000_report")
+    expect_setequal(x$order, c("DM", "VS"))
+    first <- x$order[1L]
+    session$setInputs(batch_combine_move = list(id = first, dir = "down"))
+    expect_identical(cmb()$order[2L], first)
+    session$setInputs(batch_combine_tick = list(id = first, on = FALSE))
+    expect_false(first %in% cmb()$on)
+    expect_match(paste(as.character(output$batch_combine_list$html), collapse = ""), "AE", fixed = TRUE)
   })
   expect_true(grepl("batch_combine", paste(as.character(app_ui()), collapse = "")))
 })
