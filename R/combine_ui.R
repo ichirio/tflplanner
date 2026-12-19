@@ -105,7 +105,10 @@
 .rp-cmb-cover { display: grid; grid-template-columns: 3fr 2fr; gap: .25rem 1rem; }
 .rp-cmb-cover > div { min-width: 0; }
 .rp-cmb-cover .shiny-input-container { flex: 1 1 auto; }
-.modal-body:has(#batch_combine_cover:checked) .rp-cmb-list { height: 21vh; }
+.modal-body:has(#batch_combine_cover:checked) .rp-cmb-list { height: 18vh; min-height: 7rem; }
+/* the options' fields a small control's height (the dialog's rows at 800 px) */
+.rp-cmb-opts input.form-control { padding: .15rem .5rem; font-size: .875rem; min-height: 0; }
+.rp-cmb-opts .checkbox { margin: 0; }
 "
 
 .combine_js <- "

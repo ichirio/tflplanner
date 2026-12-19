@@ -676,7 +676,7 @@
       # label, shown only when ticked: in sight with the lists at 800 px; the
       # cover's four fields two rows of their own)
       shiny::div(
-        class = "rp-cmb-opts d-flex flex-wrap gap-3 align-items-center mt-2",
+        class = "rp-cmb-opts d-flex flex-wrap align-items-center mt-2", style = "gap: .25rem 1rem;",
         shiny::div(class = "d-flex align-items-center gap-2",
           shiny::checkboxInput("batch_combine_toc", t("A table of contents"), TRUE),
           shiny::conditionalPanel("input.batch_combine_toc",
