@@ -118,6 +118,31 @@ combine_batch_reports <- function(study, batch = NULL, set = NULL) {
   d$path[i]
 }
 
+# A run's list of reports (combine_batch_reports()), kept for the R
+# session: working it out reads every report's titles (seconds for 200), and
+# it changes only when the run's files or the study's reports do -- the
+# stamp: their files' sizes and times
+.combine_rows_cache <- new.env(parent = emptyenv())
+
+.combine_rows_stamp <- function(study, batch) {
+  dir <- file.path(study$path, "runs", batch)
+  f <- c(list.files(file.path(study$path, "spec"), recursive = TRUE, full.names = TRUE),
+         file.path(dir, c("run.csv", "batch.txt")),
+         list.files(file.path(dir, "output"), pattern = "[.]rtf$", recursive = TRUE, full.names = TRUE))
+  i <- file.info(f, extra_cols = FALSE)
+  paste(f, i$size, format(i$mtime, "%Y%m%d%H%M%OS3"), collapse = "|")
+}
+
+.combine_rows_cached <- function(study, batch) {
+  x <- .combine_rows_cache[[paste(study$path, batch)]]
+  if (!is.null(x) && identical(x$stamp, .combine_rows_stamp(study, batch))) x$rows
+}
+
+.combine_rows_keep <- function(study, batch, rows, stamp) {
+  .combine_rows_cache[[paste(study$path, batch)]] <- list(stamp = stamp, rows = rows)
+  invisible(rows)
+}
+
 # The RTF files an official run made well: the run's output/ folder's RTFs
 # but `exclude` and the files combined from it before (its batch.txt's
 # `Combined :` lines) and those of the reports whose
@@ -171,22 +196,28 @@ combine_batch_reports <- function(study, batch = NULL, set = NULL) {
 
 # A run's reports combined in the background: the process started (its
 # result written to an .rds the app reads when it ends)
-.combine_bg_start <- function(study, batch, args = list()) {
-  key <- paste(study$path, batch)
-  if (.combine_bg_busy(key)) stop("The reports of ", batch, " are being combined.", call. = FALSE)
+.combine_bg_start <- function(study, batch, args = list(), mode = c("combine", "rows")) {
+  mode <- match.arg(mode)
+  key <- paste(study$path, batch, if (identical(mode, "rows")) "rows")
+  if (.combine_bg_busy(key)) {
+    if (identical(mode, "rows")) return(invisible(key))
+    stop("The reports of ", batch, " are being combined.", call. = FALSE)
+  }
   tmp <- tempfile("combine")
   dir.create(tmp)
   opts <- options()
   opts <- opts[grepl("^(tflplanner|tflspec|rtfreporter)[.]", names(opts)) &
                  !vapply(opts, is.function, NA)]
-  saveRDS(list(path = study$path, batch = batch, args = args, options = opts,
+  saveRDS(list(path = study$path, batch = batch, args = args, mode = mode, options = opts,
                out = file.path(tmp, "result.rds")), file.path(tmp, "in.rds"))
   writeLines(c(
     "inp <- readRDS(commandArgs(TRUE)[1L])",
     "options(inp$options)",
     "msgs <- character()",
     "res <- withCallingHandlers(",
-    "  tryCatch(do.call(tflplanner::combine_batch, c(list(tflplanner::open_study(inp$path), inp$batch), inp$args)),",
+    "  tryCatch(if (identical(inp$mode, 'rows'))",
+    "             list(rows = tflplanner::combine_batch_reports(tflplanner::open_study(inp$path), inp$batch)) else",
+    "             do.call(tflplanner::combine_batch, c(list(tflplanner::open_study(inp$path), inp$batch), inp$args)),",
     "           error = function(e) list(error = conditionMessage(e))),",
     "  message = function(m) { msgs <<- c(msgs, trimws(conditionMessage(m))); invokeRestart('muffleMessage') })",
     "res$messages <- msgs",
