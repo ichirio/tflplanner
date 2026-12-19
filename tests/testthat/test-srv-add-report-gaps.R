@@ -635,7 +635,9 @@ test_that("the dialog shows a key argument open under the required ones, marked,
   shiny::testServer(server_for(id), {
     session$setInputs(add = 1, modal_type = "table", modal_how = "template",
                       modal_tpl_table = "tflspec_v1/t_hierarchy", modal_id = "")
-    prm <- .tpl_shown(.tpl_params("tflspec_v1/t_hierarchy"))
+    # (the fields the dialog draws: `population` is the report's set control,
+    # not a field, .tpl_dialog_shown())
+    prm <- .tpl_dialog_shown(.tpl_params("tflspec_v1/t_hierarchy"))
     top <- names(Filter(function(x) !isTRUE(x$required) && .tpl_is_key(x), prm))
     skip_if(!length(top), "this tflspec has no key tier")
     rest <- setdiff(names(Filter(function(x) !isTRUE(x$required), prm)), top)

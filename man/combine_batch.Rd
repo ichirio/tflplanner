@@ -15,7 +15,7 @@ combine_batch(
   cover = NULL,
   toc = TRUE,
   toc_title = NULL,
-  book_page = NULL
+  book_page
 )
 
 combine_batch_reports(study, batch = NULL, set = NULL)
@@ -44,8 +44,10 @@ full path).}
 
 \item{toc_title}{The table of contents' heading; \code{NULL}: rtfreporter's.}
 
-\item{book_page}{\code{NULL}, or the text put into every \code{{BOOK_PAGE}} slot of
-the reports: the book's page number, e.g. \code{"Page {AUTO_PAGE} of {AUTO_TOTAL_PAGES}"}.}
+\item{book_page}{The text put into every \code{{BOOK_PAGE}} slot of the
+reports: the book's page number, e.g. \code{"Page {AUTO_PAGE} of {AUTO_TOTAL_PAGES}"}; \code{NULL}: none (the slots stay empty).  Not given:
+\code{\link[tflspec:tfl_combine_rtf]{tflspec::tfl_combine_rtf()}}'s, the book's page number (spec 5-7-6).
+A report with no slot is not changed.}
 }
 \value{
 \code{combine_batch()}: invisibly, \code{\link[tflspec:tfl_combine_rtf]{tflspec::tfl_combine_rtf()}}'s

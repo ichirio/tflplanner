@@ -31,9 +31,11 @@
 #'   version)` ([rtfreporter::assemble_rtf()]'s `cover`).
 #' @param toc Whether the file starts with a table of contents.
 #' @param toc_title The table of contents' heading; `NULL`: rtfreporter's.
-#' @param book_page `NULL`, or the text put into every `{BOOK_PAGE}` slot of
-#'   the reports: the book's page number, e.g. `"Page {AUTO_PAGE} of
-#'   {AUTO_TOTAL_PAGES}"`.
+#' @param book_page The text put into every `{BOOK_PAGE}` slot of the
+#'   reports: the book's page number, e.g. `"Page {AUTO_PAGE} of
+#'   {AUTO_TOTAL_PAGES}"`; `NULL`: none (the slots stay empty).  Not given:
+#'   [tflspec::tfl_combine_rtf()]'s, the book's page number (spec 5-7-6).
+#'   A report with no slot is not changed.
 #' @return `combine_batch()`: invisibly, [tflspec::tfl_combine_rtf()]'s
 #'   result -- `file`, `included` (the reports in it, in order) -- with
 #'   `batch`, the run's folder name.  `combine_batch_reports()`: a data frame,
@@ -61,7 +63,7 @@
 #' @export
 combine_batch <- function(study, batch = NULL, output_ids = NULL, set = NULL,
                           file = "combined.rtf", overwrite = TRUE, cover = NULL,
-                          toc = TRUE, toc_title = NULL, book_page = NULL) {
+                          toc = TRUE, toc_title = NULL, book_page) {
   dir <- .combine_run_dir(study, batch)
   out <- if (grepl("^(/|[A-Za-z]:)", file)) file else file.path(dir, "output", file)
   rows <- combine_batch_reports(study, basename(dir), set = set)
@@ -78,8 +80,10 @@ combine_batch <- function(study, batch = NULL, output_ids = NULL, set = NULL,
   rtf <- .combine_run_rtfs(study, dir, exclude = out)
   # (toc_title NULL: tflspec's default, rtfreporter's)
   args <- list(study$path, rtf$files, output_ids = output_ids, output_file = out,
-               overwrite = overwrite, cover = cover, toc = toc, book_page = book_page)
+               overwrite = overwrite, cover = cover, toc = toc)
   if (!is.null(toc_title)) args$toc_title <- toc_title
+  # (not given: tflspec's default, the book's page number; NULL: none)
+  if (!missing(book_page)) args["book_page"] <- list(book_page)
   res <- do.call(tflspec::tfl_combine_rtf, args)
   res$batch <- basename(dir)
   .combine_note(dir, res)
@@ -116,6 +120,31 @@ combine_batch_reports <- function(study, batch = NULL, set = NULL) {
                  batch), call. = FALSE)
   }
   d$path[i]
+}
+
+# A run's list of reports (combine_batch_reports()), kept for the R
+# session: working it out reads every report's titles (seconds for 200), and
+# it changes only when the run's files or the study's reports do -- the
+# stamp: their files' sizes and times
+.combine_rows_cache <- new.env(parent = emptyenv())
+
+.combine_rows_stamp <- function(study, batch) {
+  dir <- file.path(study$path, "runs", batch)
+  f <- c(list.files(file.path(study$path, "spec"), recursive = TRUE, full.names = TRUE),
+         file.path(dir, c("run.csv", "batch.txt")),
+         list.files(file.path(dir, "output"), pattern = "[.]rtf$", recursive = TRUE, full.names = TRUE))
+  i <- file.info(f, extra_cols = FALSE)
+  paste(f, i$size, format(i$mtime, "%Y%m%d%H%M%OS3"), collapse = "|")
+}
+
+.combine_rows_cached <- function(study, batch) {
+  x <- .combine_rows_cache[[paste(study$path, batch)]]
+  if (!is.null(x) && identical(x$stamp, .combine_rows_stamp(study, batch))) x$rows
+}
+
+.combine_rows_keep <- function(study, batch, rows, stamp) {
+  .combine_rows_cache[[paste(study$path, batch)]] <- list(stamp = stamp, rows = rows)
+  invisible(rows)
 }
 
 # The RTF files an official run made well: the run's output/ folder's RTFs
@@ -171,22 +200,28 @@ combine_batch_reports <- function(study, batch = NULL, set = NULL) {
 
 # A run's reports combined in the background: the process started (its
 # result written to an .rds the app reads when it ends)
-.combine_bg_start <- function(study, batch, args = list()) {
-  key <- paste(study$path, batch)
-  if (.combine_bg_busy(key)) stop("The reports of ", batch, " are being combined.", call. = FALSE)
+.combine_bg_start <- function(study, batch, args = list(), mode = c("combine", "rows")) {
+  mode <- match.arg(mode)
+  key <- paste(c(study$path, batch, if (identical(mode, "rows")) "rows"), collapse = " ")
+  if (.combine_bg_busy(key)) {
+    if (identical(mode, "rows")) return(invisible(key))
+    stop("The reports of ", batch, " are being combined.", call. = FALSE)
+  }
   tmp <- tempfile("combine")
   dir.create(tmp)
   opts <- options()
   opts <- opts[grepl("^(tflplanner|tflspec|rtfreporter)[.]", names(opts)) &
                  !vapply(opts, is.function, NA)]
-  saveRDS(list(path = study$path, batch = batch, args = args, options = opts,
+  saveRDS(list(path = study$path, batch = batch, args = args, mode = mode, options = opts,
                out = file.path(tmp, "result.rds")), file.path(tmp, "in.rds"))
   writeLines(c(
     "inp <- readRDS(commandArgs(TRUE)[1L])",
     "options(inp$options)",
     "msgs <- character()",
     "res <- withCallingHandlers(",
-    "  tryCatch(do.call(tflplanner::combine_batch, c(list(tflplanner::open_study(inp$path), inp$batch), inp$args)),",
+    "  tryCatch(if (identical(inp$mode, 'rows'))",
+    "             list(rows = tflplanner::combine_batch_reports(tflplanner::open_study(inp$path), inp$batch)) else",
+    "             do.call(tflplanner::combine_batch, c(list(tflplanner::open_study(inp$path), inp$batch), inp$args)),",
     "           error = function(e) list(error = conditionMessage(e))),",
     "  message = function(m) { msgs <<- c(msgs, trimws(conditionMessage(m))); invokeRestart('muffleMessage') })",
     "res$messages <- msgs",
