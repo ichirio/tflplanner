@@ -47,9 +47,28 @@
 # serialization's header, which names it, is left out), not the packages'.
 # (Beside the programs, not in their banners: a program's file changes only
 # when its code does -- a run's md5 of it stays the run's.)
+# (the key cut to the report: the rest of the planner's tables -- the
+# report list, the ARD's analyses ... -- their shared rows and the
+# report's own, as .program_key() cuts the sheets; whether the view is in
+# step with the spec left out: the program is the same either way.  So an
+# edit of one report leaves the others' md5s as they were)
 .program_def_md5 <- function(p, id) {
-  b <- serialize(list(.program_key(p, id), .code_context$opts), NULL, xdr = FALSE, version = 3)
+  k <- .program_key(p, id)
+  k$in_step <- NULL
+  k[[1L]] <- .cut_to_report(k[[1L]], id)
+  b <- serialize(list(k, .code_context$opts), NULL, xdr = FALSE, version = 3)
   .md5_raw(b[-seq_len(.ser_head())])
+}
+.cut_to_report <- function(x, id) {
+  if (is.data.frame(x)) {
+    if (!"output_id" %in% names(x)) return(x)
+    o <- x$output_id
+    x <- x[is.na(o) | !nzchar(o) | startsWith(o, "@") | o == id, , drop = FALSE]
+    rownames(x) <- NULL
+    return(x)
+  }
+  if (is.list(x) && length(x)) x[] <- lapply(x, .cut_to_report, id)
+  x
 }
 .ser_head <- function() length(serialize(NULL, NULL, xdr = FALSE, version = 3)) - 4L
 .def_file_name <- ".definitions.csv"

@@ -235,10 +235,13 @@ test_that("a program's state is read from its file and its record: no program ma
   expect_identical(made, character())
   # one report's definition changed: it is the one written; once saved,
   # every state is read from the records again
+  # (the others' md5s as they were: only its program is made)
   s$planner <- set_step_code(s$planner, "DM", "data", "data <- normalize_ard(my_ard)")
   fresh()
   expect_equal(study_status(s)$program_state, c("generated", rep("current", 4)))
+  expect_setequal(unique(made), "DM")
   s <- save_study(s)
+  expect_setequal(unique(made), "DM")
   expect_equal(s$files$status[basename(s$files$file) == "DM.R"], "written")
   expect_true(all(s$files$status[grepl("programs/tfl/", s$files$file) & basename(s$files$file) != "DM.R"] == "unchanged"))
   fresh()
