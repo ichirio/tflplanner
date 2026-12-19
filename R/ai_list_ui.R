@@ -325,7 +325,7 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
                   style = "default", width = "100%",
                   options = list(dom = "t", paging = FALSE, ordering = FALSE, scrollX = FALSE,
                                  autoWidth = FALSE,
-                                 columnDefs = .ai_list_col_defs(problems = any(nzchar(v[[ncol(v)]]))))))
+                                 columnDefs = .ai_list_col_defs(problems = any(nzchar(v[[ncol(v)]])))))
   })
   shiny::observeEvent(input$open_rtf, {
     f <- input$open_rtf$file %||% ""
