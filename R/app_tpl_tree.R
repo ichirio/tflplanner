@@ -18,7 +18,7 @@
            cycle = t("What it extends goes round."))
   }
   ok <- tree$name[tree$selectable]
-  if (is.null(selected) || !selected %in% ok) selected <- if (length(ok)) ok[[1L]] else ""
+  if (is.null(selected) || !selected %in% ok) selected <- .tpl_tree_first(ok, kind)
   one <- function(i) {
     r <- tree[i, , drop = FALSE]
     d <- desc(r$name)

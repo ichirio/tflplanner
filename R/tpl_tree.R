@@ -94,6 +94,17 @@
   h
 }
 
+# The template a kind's list is opened with: the kind's usual one
+# (.tpl_list_first: t_summary, f_km, l_records), else the first that is
+# no sample ("sample_*": a series' example is never the choice made for
+# the user, tflplanner#1203 G8), else the first; "" for none
+.tpl_tree_first <- function(names, kind) {
+  if (!length(names)) return("")
+  short <- sub("^.*/", "", names)
+  at <- c(which(short %in% .tpl_list_first[[kind]]), which(!startsWith(short, "sample_")), 1L)
+  names[[at[[1L]]]]
+}
+
 # The list of one kind of report (spec 2-4-7-1): a row a line, in the order
 # shown -- group (the kind, "other", then "page_look" at the bottom: the
 # templates with processing above, the styles last, 2-4-7-1), name, label,

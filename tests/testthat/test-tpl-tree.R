@@ -87,3 +87,10 @@ test_that("2-4-7-1: the installed series' list -- its styles under page and look
   expect_false(any(tb$name[tb$group == "table"] %in% look$name))
   expect_true(all(tb$selectable[tb$group == "table"]))
 })
+
+test_that("the list opens with the kind's usual template, never a sample", {
+  expect_identical(.tpl_tree_first(c("s/sample_dm_fn", "s/t_event", "s/t_summary"), "table"), "s/t_summary")
+  expect_identical(.tpl_tree_first(c("s/sample_dm_fn", "s/t_event"), "table"), "s/t_event")
+  expect_identical(.tpl_tree_first("s/sample_dm_fn", "table"), "s/sample_dm_fn")
+  expect_identical(.tpl_tree_first(character(), "table"), "")
+})
