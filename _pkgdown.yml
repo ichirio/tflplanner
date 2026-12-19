@@ -167,6 +167,7 @@ reference:
       - run_batch
       - batch_data_plan
       - compare_batches
+      - combine_batch
       - batch_sets
   - title: AI kit
     desc: >
