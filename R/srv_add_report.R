@@ -36,12 +36,18 @@
     id <- .id_with_prefix(input$modal_id, input$modal_type)
     d <- trimws(input$modal_desc)
     desc <- if (nzchar(d)) d else NA
-    if (identical(input$modal_how, "template")) {
-      if (!tpl_check_args()) return()
-    }
+    # (templates that cannot go together: tflspec's error, nothing made, 2-4-7-2)
+    pk <- tpl_pick_now()
+    if (!is.null(pk$error)) return(notify(pk$error, "error"))
+    style_only <- tpl_style_only()
+    if (!style_only && !tpl_check_args()) return()
     # (a new report until the study is saved: the usual cards, empty -- #440)
     bnew$ids <- unique(c(bnew$ids, id))
-    if (identical(input$modal_how, "template")) return(add_template_report(id, desc))
+    if (!style_only) return(add_template_report(id, desc))
+    # styles only: the report's own cards over them, a report as code
+    # (2-4-7-3); written into the spec with their names (a study with no
+    # YAML spec yet: the sheets, its kind's usual styles)
+    if (!is.null(rv$p$spec)) return(add_style_report(id, desc, pk$name))
     sec <- trimws(input$modal_section %||% "")
     p2 <- guarded(add_output(rv$p, id, description = desc,
                              type = input$modal_type,
@@ -272,11 +278,35 @@
   tpl_input <- function(kind) paste0("modal_tpl_", kind)
   # (a series template's name has a "/": an id of letters, digits and _)
   tpl_arg_id <- function(nm, a) paste0("mtpl_", .tpl_id_part(nm), "__", .tpl_id_part(a))
-  tpl_chosen <- function() {
-    kind <- input$modal_type %||% "table"
-    nm <- input[[tpl_input(kind)]]
-    if (is.null(nm) || !nzchar(nm)) NULL else nm
+  # (the templates picked, in their order, 2-4-7)
+  tpl_picks <- function() {
+    v <- input[[tpl_input(input$modal_type %||% "table")]]
+    v <- as.character(v %||% character())
+    v[!is.na(v) & nzchar(v)]
   }
+  # (... as one name and whether they go together, .tpl_pick())
+  tpl_pick_now <- function() .tpl_pick(tpl_picks(), rv$study$path)
+  # (... styles only: the report's own cards over them, 2-4-7-3)
+  tpl_style_only <- function() {
+    v <- tpl_picks()
+    length(v) > 0L && all(vapply(v, .tpl_names_style, NA, study_dir = rv$study$path))
+  }
+  # The template whose arguments the dialog asks: the one picked with
+  # processing (the styles picked with it have none to ask); NULL for none
+  tpl_chosen <- function() {
+    v <- tpl_picks()
+    v <- v[!vapply(v, .tpl_names_style, NA, study_dir = rv$study$path)]
+    if (length(v)) v[[1L]]
+  }
+  # (whether the dialog's population is asked: a report of styles only)
+  output$modal_style_only <- shiny::reactive(tpl_style_only())
+  shiny::outputOptions(output, "modal_style_only", suspendWhenHidden = FALSE)
+  # (templates that cannot go together: said under the list as they are
+  # picked, 2-4-7-2)
+  output$modal_tpl_error <- shiny::renderUI({
+    err <- tpl_pick_now()$error
+    if (!is.null(err)) shiny::div(class = "alert alert-danger py-1 small", role = "alert", err)
+  })
   # (the study's templates read ahead once its screen is drawn, #1086: the
   # dialog's first opening then reads none of them, .tpl_warm())
   shiny::observeEvent(rv$study$path, {
@@ -309,6 +339,7 @@
                      t("No template of this kind: choose Code."))
         } else .tpl_tree_input(tpl_input(kind), t("Template (template)"), trees[[kind]], kind, t, desc = desc))
     }),
+    shiny::uiOutput("modal_tpl_error"),
     lapply(all_tp, function(nm) {
       prm_all <- .tpl_params(nm)
       prm <- .tpl_shown(prm_all)
@@ -317,8 +348,10 @@
       # asked first -- in the box here, in the data block of a KM type's)
       if (!.tpl_own_data(prm_all)) req_p <- c(list(.tpl_pop_param(prm_all)), req_p)
       ks <- names(picks)[vapply(picks, function(p) nm %in% p, NA)]
+      # (shown while it is one of the templates picked)
       shiny::conditionalPanel(
-        paste(sprintf("(input.modal_type == '%s' && input['%s'] == '%s')", ks, tpl_input(ks), nm),
+        paste(sprintf("(input.modal_type == '%s' && [].concat(input['%s'] || []).indexOf('%s') >= 0)",
+                      ks, tpl_input(ks), nm),
               collapse = " || "),
         if (.tpl_own_data(prm_all)) tpl_modal_data_ui(nm),
         if (!length(req_p)) {
@@ -648,9 +681,11 @@
     }
     # (the study reads only its own copy of a template, made with the
     # study: nothing is copied here, canon 11-24)
-    if (!.tpl_is_copied(rv$study$path, nm)) {
-      return(fail(sprintf(t("The study has no copy of the template %s: copy it into the study first (tfl_copy_templates())."), nm), "error"))
+    for (n in tpl_picks()) if (!.tpl_is_copied(rv$study$path, n)) {
+      return(fail(sprintf(t("The study has no copy of the template %s: copy it into the study first (tfl_copy_templates())."), n), "error"))
     }
+    # (the name written: the template with the styles picked with it, 2-4-7)
+    full <- tpl_pick_now()$name %||% nm
     kind <- input$modal_type
     sec <- trimws(input$modal_section %||% "")
     # (the page shows the new report's steps from its first draw)
@@ -672,7 +707,7 @@
     # that report alone -- .spec_add_output(); its set then written as every
     # report's is, .write_report_population())
     p2 <- guarded({
-      o <- .new_template_output(id, kind, .tpl_write_args(list(name = nm), args), rv$p$spec$study,
+      o <- .new_template_output(id, kind, .tpl_write_args(list(name = full), args), rv$p$spec$study,
                                 label = if (is.na(desc)) NA_character_ else desc,
                                 data = if (length(dat$steps)) list(steps = dat$steps), sample = FALSE)
       .spec_add_template(rv$p, o, label = desc, section = if (nzchar(sec)) sec else NA_character_,
@@ -683,6 +718,24 @@
       tpl_pending$id <- NULL
       return(tpl_mode_send(!is.null(.tpl_of(rv$p, current() %||% "")), report_kind()))
     }
+    after_id_change(p2, id)
+    if (!is.null(p2)) go(switch(kind, table = "tables", listing = "lf", figure = "designer", "outputs"))
+  }
+  # A report of styles only (2-4-7-3): no template's processing, its own
+  # cards over the styles picked -- a report as code, the usual cards empty
+  # (#440), its analysis set the dialog's.  `name`: the styles as one name
+  # (.tpl_pick()).
+  add_style_report <- function(id, desc, name) {
+    for (n in tpl_picks()) if (!.tpl_is_copied(rv$study$path, n)) {
+      return(notify(sprintf(t("The study has no copy of the template %s: copy it into the study first (tfl_copy_templates())."), n), "error"))
+    }
+    kind <- input$modal_type
+    sec <- trimws(input$modal_section %||% "")
+    pop <- input$modal_pop %||% ""
+    p2 <- guarded(.spec_add_template(
+      rv$p, tflspec::tfl_output(id, kind, template = list(name = name)),
+      label = desc, section = if (nzchar(sec)) sec else NA_character_,
+      population = if (nzchar(pop)) pop else NA_character_))
     after_id_change(p2, id)
     if (!is.null(p2)) go(switch(kind, table = "tables", listing = "lf", figure = "designer", "outputs"))
   }
@@ -1327,7 +1380,9 @@
           onchange = "Shiny.setInputValue('tpl_switch', this.value, {priority: 'event'})",
           lapply(others, function(n) shiny::tags$option(
             value = n, selected = if (identical(n, tp$name)) NA,
-            disabled = if (identical(n, outside)) NA, n))),
+            disabled = if (identical(n, outside)) NA,
+            # (several templates: "a + b", 2-4-7-4)
+            if (grepl("+", n, fixed = TRUE)) .tpl_name_shown(n) else n))),
         # (one way: the template's items written into the report as code;
         # a plain button, not an input)
         shiny::tags$button(

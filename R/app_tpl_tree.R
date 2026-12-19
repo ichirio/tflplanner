@@ -10,7 +10,6 @@
   # (the templates with processing above, the styles at the bottom, 2-4-7-1)
   heads <- c(stats::setNames(t(.type_labels[[kind]]), kind), other = t("Other"),
              page_look = t("Page and look"))
-  style_tip <- t("A style is chosen with a template once a report takes several templates.")
   warn_of <- function(r) {
     switch(r$warn,
            parents = t("It extends several templates with processing (shown under the first)."),
@@ -30,11 +29,9 @@
     txt <- paste(c(r$path, if (nzchar(d)) d, if (nzchar(w)) w), collapse = " \u2014 ")
     shiny::tags$option(
       value = r$name, txt, selected = if (identical(r$name, selected)) NA,
-      disabled = if (!r$selectable) NA,
       `data-data` = jsonlite::toJSON(list(
         value = r$name, text = txt, path = r$path, name = short, desc = d,
-        depth = r$depth, warn = w, tip = if (r$selectable) w else style_tip,
-        disabled = !r$selectable, bn = r$by_name), auto_unbox = TRUE))
+        depth = r$depth, warn = w, tip = w, bn = r$by_name), auto_unbox = TRUE))
   }
   groups <- lapply(names(heads), function(g) {
     at <- which(tree$group == g)
@@ -42,8 +39,11 @@
     shiny::tags$optgroup(label = heads[[g]], lapply(at, one))
   })
   w <- shiny::selectizeInput(
-    input_id, label, choices = NULL, width = "100%",
+    input_id, label, choices = NULL, width = "100%", multiple = TRUE,
     options = list(
+      # (one or more, in the order picked: a template, or a page style and
+      # a look style, 2-4-7; each taken away with its x)
+      plugins = list("remove_button"),
       searchField = list("text", "value"),
       # (the headings stay in their order; the lines in either order,
       # .tpl_tree_order_input())

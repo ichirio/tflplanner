@@ -78,7 +78,7 @@ test_that("Add as code: prefix, section and description are kept, blanks are lef
     rv <- session$userData$rv
     session$setInputs(add = 1)
     expect_match(add_modal(shown), "Add a report", fixed = TRUE)
-    session$setInputs(modal_type = "listing", modal_how = "code", modal_id = "ZZ-1",
+    session$setInputs(modal_type = "listing", modal_tpl_listing = "tflspec_v1/page_standard", modal_id = "ZZ-1",
                       modal_desc = "  Zebra listing ", modal_section = " Zebras ")
     session$setInputs(add_ok = 1)
     row <- add_row(rv$p, "L-ZZ-1")
@@ -90,7 +90,7 @@ test_that("Add as code: prefix, section and description are kept, blanks are lef
     expect_gte(shown$removed, 1L)
     # a blank description and section
     rv <- session$userData$rv
-    session$setInputs(add = 1, modal_type = "figure", modal_how = "code", modal_id = "ZZ-2",
+    session$setInputs(add = 1, modal_type = "figure", modal_tpl_figure = c("tflspec_v1/page_standard", "tflspec_v1/style_figure"), modal_id = "ZZ-2",
                       modal_desc = "   ", modal_section = "")
     session$setInputs(add_ok = 2)
     row <- add_row(rv$p, "F-ZZ-2")
@@ -101,11 +101,38 @@ test_that("Add as code: prefix, section and description are kept, blanks are lef
     # an ID that exists
     rv <- session$userData$rv
     before <- rv$p$outputs$output_id
-    session$setInputs(add = 1, modal_type = "listing", modal_how = "code", modal_id = "L-16-2-7",
+    session$setInputs(add = 1, modal_type = "listing", modal_tpl_listing = "tflspec_v1/page_standard", modal_id = "L-16-2-7",
                       modal_desc = "")
     suppressMessages(session$setInputs(add_ok = 3))
     expect_identical(rv$p$outputs$output_id, before)
     expect_match(add_notes(shown)[length(shown$notes)], "L-16-2-7' is already on the list", fixed = TRUE)
+    expect_identical(shown$notes[[length(shown$notes)]]$type, "error")
+  })
+})
+
+test_that("2-4-7, 2-4-7-2, 2-4-7-3: a page style and a look style make a report of its own cards over them; templates whose steps overlap make none", {
+  id <- sample_for_add()
+  shown <- watch_add()
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    # styles only: the report's own cards over the styles, in the order picked
+    session$setInputs(add = 1, modal_type = "table", modal_id = "ZZ-5", modal_desc = "", modal_section = "",
+                      modal_tpl_table = c("tflspec_v1/page_small", "tflspec_v1/style_table"))
+    session$setInputs(add_ok = 1)
+    expect_identical(nrow(add_row(rv$p, "T-ZZ-5")), 1L)
+    nm <- unlist(rv$p$spec$outputs[["T-ZZ-5"]]$template$name)
+    expect_true(identical(nm, "tflspec_v1/page_small+style_table") ||
+                  identical(nm, c("tflspec_v1/page_small", "tflspec_v1/style_table")))
+    expect_null(.tpl_of(rv$p, "T-ZZ-5"))
+    # a template with its own page and a page style: tflspec's error under
+    # the list and when pressed; nothing made
+    before <- rv$p$outputs$output_id
+    session$setInputs(add = 2, modal_type = "table", modal_id = "ZZ-6",
+                      modal_tpl_table = c("tflspec_v1/t_summary", "tflspec_v1/page_small"))
+    expect_match(add_html(output$modal_tpl_error$html), "both set the page step", fixed = TRUE)
+    suppressMessages(session$setInputs(add_ok = 2))
+    expect_identical(rv$p$outputs$output_id, before)
+    expect_match(add_notes(shown)[length(shown$notes)], "t_summary and page_small", fixed = TRUE)
     expect_identical(shown$notes[[length(shown$notes)]]$type, "error")
   })
 })
@@ -812,7 +839,7 @@ test_that("the dialog has one control for the report's set on every figure templ
       }
     }
     # (the code dialog's control has its (?) too)
-    session$setInputs(add = length(want) + 1L, modal_type = "figure", modal_how = "code")
+    session$setInputs(add = length(want) + 1L, modal_type = "figure", modal_tpl_figure = c("tflspec_v1/page_standard", "tflspec_v1/style_figure"))
     session$flushReact()
     code <- add_html(add_modal(shown))
     at <- regexpr('for="modal_pop"', code, fixed = TRUE)

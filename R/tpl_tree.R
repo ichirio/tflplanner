@@ -105,13 +105,39 @@
   names[[at[[1L]]]]
 }
 
+# The templates picked in the add-report dialog (spec 2-4-7: one or more,
+# in the order picked): `name`, the one name tflspec reads for them,
+# "<series>/<a>+<b>" (its .tpl_name_in(); the report's file writes the
+# list), and `error`, tflspec's when they cannot go together -- two series,
+# or steps that overlap, the step and both names (2-4-7-2); NULL for none.
+# `study_dir`: the study whose copies are read.
+.tpl_pick <- function(v, study_dir = NULL) {
+  v <- as.character(unlist(v %||% character(), use.names = FALSE))
+  v <- v[!is.na(v) & nzchar(v)]
+  if (!length(v)) return(list(name = NULL, error = NULL))
+  if (length(v) == 1L) return(list(name = v, error = NULL))
+  nm <- tryCatch(.tflspec_fn(".tpl_name_in")(v), error = function(e) e)
+  if (inherits(nm, "error")) return(list(name = NULL, error = conditionMessage(nm)))
+  err <- tryCatch({
+    if (is.null(study_dir)) tflspec::tfl_arg_defs(template = nm) else {
+      tflspec::tfl_arg_defs(template = nm, study_dir = study_dir)
+    }
+    NULL
+  }, error = function(e) conditionMessage(e))
+  list(name = nm, error = err)
+}
+
+# A report's template name as the screens show it (2-4-7-1-4, 2-4-7-4): no
+# series, several joined by " + " ("page_small + style_table")
+.tpl_name_shown <- function(name) gsub("+", " + ", sub("^[^/]*/", "", name), fixed = TRUE)
+
 # The list of one kind of report (spec 2-4-7-1): a row a line, in the order
 # shown -- group (the kind, "other", then "page_look" at the bottom: the
 # templates with processing above, the styles last, 2-4-7-1), name, label,
 # depth (0 at the heading), path (the names from the top, "a > b"), warn
 # (NA, or why it is marked: "parents", "missing", "cycle"), parent (the
-# first parent's name written, NA for none), selectable (a style is not,
-# until a report takes several templates), by_name (the line's place in
+# first parent's name written, NA for none), selectable (every line: a
+# style too, alone or with others, 2-4-7), by_name (the line's place in
 # its heading in name order, 2-4-7-1-3: the list shown either way).
 .tpl_tree <- function(kind, rows = .tpl_tree_rows()) {
   none <- data.frame(group = character(), name = character(), label = character(),
@@ -125,7 +151,7 @@
   st <- st[order(st$style != "page", st$name), , drop = FALSE]
   look <- if (nrow(st)) {
     data.frame(group = "page_look", name = st$name, label = st$label, depth = 0L,
-               path = stem(st$name), warn = NA_character_, parent = NA_character_, selectable = FALSE,
+               path = stem(st$name), warn = NA_character_, parent = NA_character_, selectable = TRUE,
                by_name = seq_len(nrow(st)))
   } else none
   # processing templates: a kind of no template is its parent's
