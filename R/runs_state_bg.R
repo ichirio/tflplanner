@@ -23,8 +23,11 @@
 .runs_state_warm <- function(p, n = 3L) {
   ids <- utils::head(p$outputs$output_id[!is.na(p$outputs$output_id)], n)
   if (!length(ids)) return(TRUE)
+  # (a program whose banner names this definition needs no record)
+  root <- .code_context$root %||% p$spec$study$dir
   tryCatch(all(vapply(ids, function(id) {
-    !is.null(.code_hash_get(id, .code_hash_key("report", id, .program_key(p, id))))
+    .program_banner_current(p, id, root) ||
+      !is.null(.code_hash_get(id, .code_hash_key("report", id, .program_key(p, id))))
   }, NA)), error = function(e) FALSE)
 }
 
