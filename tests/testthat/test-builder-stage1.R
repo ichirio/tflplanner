@@ -476,7 +476,9 @@ test_that("in the app: A, B, A again -- A drawn from the cache, its ids and spec
     n_a <- bf$n
     spec_a <- .spec_output(rv$p, "T-A")
     p_before <- rv$p
-    h_a <- output$builder_form$html
+    # (a widget's id is made each time its tags are written out as HTML)
+    html <- function() gsub("htmlwidget-[0-9a-f]+", "htmlwidget", output$builder_form$html)
+    h_a <- html()
     back("T-B")
     expect_false(identical(bf$n, n_a))
     back("T-A")
@@ -484,7 +486,7 @@ test_that("in the app: A, B, A again -- A drawn from the cache, its ids and spec
     # the same form: its number (its inputs' ids), its page, its spec
     expect_identical(bf$n, n_a)
     expect_identical(bf$id, "T-A")
-    expect_identical(output$builder_form$html, h_a)
+    expect_identical(html(), h_a)
     expect_identical(.spec_output(rv$p, "T-A"), spec_a)
     expect_identical(rv$p, p_before)
     # an edit of the report: drawn anew, a number of its own
