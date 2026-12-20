@@ -89,7 +89,7 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
   support <- .batch_support(spec, root)
   own_src <- .batch_own_sources(spec)
   # the study's id (study.yml's; a study folder is named by its id): each
-  # run records it, and only its own runs count (.run_index_read())
+  # run records it, and only its own runs count (tfl_run_index())
   sf <- file.path(root, .study_file())
   sid <- if (file.exists(sf)) tryCatch(.read_meta(root)$study_id,
                                        error = function(e) NA_character_)
@@ -98,7 +98,7 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
   }
   made <- stats::setNames(lapply(made, as.character), tfl_progs)
   dat <- lapply(.batch_data_files(x), as.character)
-  # the runner (R/runner.R): the lists of the study's programs (the
+  # the runner (tfl_runner_code()): the lists of the study's programs (the
   # manifest), then its lines
   manifest <- list(
     root = lay[["runs"]], study = sid, spec = lay[["spec"]],
@@ -127,7 +127,7 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
       paste0("Generated  : tflplanner ", utils::packageVersion("tflplanner"),
              ", ", format(date, "%Y-%m-%d"))),
     "",
-    .runner_code(manifest),
+    tfl_runner_code(manifest),
     "")
 }
 

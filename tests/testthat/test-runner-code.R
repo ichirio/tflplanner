@@ -1,4 +1,4 @@
-# The runner of the official runs (R/runner.R, moved from tflspec): the
+# The runner of the official runs (tfl_runner_code(), moved from tflspec): the
 # base-R file tflplanner ships and the manifest of the study's programs that
 # goes in front of it.  Fictional data only; nothing is written outside
 # tempdir().
@@ -72,23 +72,23 @@ runner_manifest_min <- function() {
 }
 
 runner_head <- function(m) {
-  code <- .runner_code(m)
+  code <- tfl_runner_code(m)
   env <- new.env(parent = baseenv())
   eval(parse(text = code[seq_len(which(code == "")[[1L]] - 1L)]), envir = env)
   env
 }
 
-test_that(".runner_file() is the shipped runner", {
-  f <- .runner_file()
+test_that("tfl_runner_file() is the shipped runner", {
+  f <- tfl_runner_file()
   expect_true(nzchar(f))
   expect_true(file.exists(f))
   expect_identical(basename(dirname(f)), "batch")
   expect_identical(basename(f), "runner.R")
 })
 
-test_that(".runner_code(): the head, then the runner's lines", {
-  code <- .runner_code(runner_manifest())
-  runner <- readLines(.runner_file(), warn = FALSE, encoding = "UTF-8")
+test_that("tfl_runner_code(): the head, then the runner's lines", {
+  code <- tfl_runner_code(runner_manifest())
+  runner <- readLines(tfl_runner_file(), warn = FALSE, encoding = "UTF-8")
   n <- length(code) - length(runner)
   expect_gt(n, 10L)
   expect_identical(utils::tail(code, length(runner)), runner)
@@ -109,24 +109,24 @@ test_that(".runner_code(): the head, then the runner's lines", {
   expect_false(any(grepl("^run_batch[(]", code)))
 })
 
-test_that(".runner_code(): kind and paths are checked", {
+test_that("tfl_runner_code(): kind and paths are checked", {
   m <- runner_manifest()
   m$kind <- "other"
-  expect_error(.runner_code(m), "manifest[$]kind`")
+  expect_error(tfl_runner_code(m), "manifest[$]kind`")
   m <- runner_manifest()
   m$paths <- list(data = c(ADSL = "a.rds"))
-  expect_error(.runner_code(m), "manifest[$]paths`.*run")
+  expect_error(tfl_runner_code(m), "manifest[$]paths`.*run")
   m$kind <- "preview"
-  expect_no_error(.runner_code(m))
+  expect_no_error(tfl_runner_code(m))
   m$paths <- list(data = "a.rds")
-  expect_error(.runner_code(m), "manifest[$]paths`.*named")
+  expect_error(tfl_runner_code(m), "manifest[$]paths`.*named")
   m$paths <- list(elsewhere = "a")
-  expect_error(.runner_code(m), "manifest[$]paths`")
+  expect_error(tfl_runner_code(m), "manifest[$]paths`")
   m$paths <- list(output = c("a", "b"))
-  expect_error(.runner_code(m), "manifest[$]paths`.*output")
+  expect_error(tfl_runner_code(m), "manifest[$]paths`.*output")
 })
 
-test_that(".runner_code(): a study with no programs still gives the head", {
+test_that("tfl_runner_code(): a study with no programs still gives the head", {
   m <- runner_manifest()
   m$programs <- list(ard = character(), tfl = character())
   m$ard_outputs <- character()
@@ -136,17 +136,17 @@ test_that(".runner_code(): a study with no programs still gives the head", {
   m$sets <- list()
   m$outputs <- list()
   m$data <- list()
-  code <- .runner_code(m)
+  code <- tfl_runner_code(m)
   expect_true(".batch_report_ids <- character()" %in% code)
   expect_true(".batch_needs <- list()" %in% code)
 })
 
-test_that(".runner_code(): an empty element stays character()", {
+test_that("tfl_runner_code(): an empty element stays character()", {
   m <- runner_manifest()
   m$sets$none <- character()
   m$outputs[["programs/tfl/t_demo.R"]] <- character()
   m$needs[["programs/tfl/t_demo.R"]] <- character()
-  code <- .runner_code(m)
+  code <- tfl_runner_code(m)
   env <- new.env()
   eval(parse(text = code[seq_len(which(code == "")[[1L]])]), env)
   expect_identical(env$.batch_sets, m$sets)
@@ -155,21 +155,21 @@ test_that(".runner_code(): an empty element stays character()", {
   expect_identical(env$.batch_data, m$data)
 })
 
-test_that(".runner_code(): a missing field stops, naming it", {
+test_that("tfl_runner_code(): a missing field stops, naming it", {
   for (f in names(runner_manifest())) {
     m <- runner_manifest()
     m[[f]] <- NULL
-    expect_error(.runner_code(m), paste0("manifest[$]", f, "`"), info = f)
+    expect_error(tfl_runner_code(m), paste0("manifest[$]", f, "`"), info = f)
   }
-  expect_error(.runner_code("runs"), "named list")
-  expect_error(.runner_code(c(runner_manifest(), list(extra = 1))),
+  expect_error(tfl_runner_code("runs"), "named list")
+  expect_error(tfl_runner_code(c(runner_manifest(), list(extra = 1))),
                "manifest[$]extra`")
   # the retired `ard` (the study ARD's file) is not a field any more
-  expect_error(.runner_code(c(runner_manifest(), list(ard = "output/ard/ard.rds"))),
+  expect_error(tfl_runner_code(c(runner_manifest(), list(ard = "output/ard/ard.rds"))),
                "manifest[$]ard` is not a field of the manifest")
 })
 
-test_that(".runner_code(): a field of the wrong type stops, naming it", {
+test_that("tfl_runner_code(): a field of the wrong type stops, naming it", {
   wrong <- list(
     root = 1, study = character(), spec = NA_character_, programs = list(ard = "a"),
     ard_outputs = c("T-1"), report_ids = list("T-1"), needs = "T-1",
@@ -180,39 +180,39 @@ test_that(".runner_code(): a field of the wrong type stops, naming it", {
   for (f in names(wrong)) {
     m <- runner_manifest()
     m[[f]] <- wrong[[f]]
-    expect_error(.runner_code(m), paste0("manifest[$]", f, "`"), info = f)
+    expect_error(tfl_runner_code(m), paste0("manifest[$]", f, "`"), info = f)
   }
   m <- runner_manifest()
   m$programs$tfl <- 1:2
-  expect_error(.runner_code(m), "manifest[$]programs`")
+  expect_error(tfl_runner_code(m), "manifest[$]programs`")
   m <- runner_manifest()
   m$needs[[1L]] <- 1
-  expect_error(.runner_code(m), "manifest[$]needs`")
+  expect_error(tfl_runner_code(m), "manifest[$]needs`")
   m <- runner_manifest()
   m$root <- NA_character_
-  expect_error(.runner_code(m), "manifest[$]root`")
+  expect_error(tfl_runner_code(m), "manifest[$]root`")
 })
 
-test_that(".runner_code(): the names must agree", {
+test_that("tfl_runner_code(): the names must agree", {
   m <- runner_manifest()
   names(m$needs) <- "programs/tfl/t_other.R"
-  expect_error(.runner_code(m), "manifest[$]needs`.*t_other")
+  expect_error(tfl_runner_code(m), "manifest[$]needs`.*t_other")
   m <- runner_manifest()
   names(m$unresolved) <- "programs/tfl/t_other.R"
-  expect_error(.runner_code(m), "manifest[$]unresolved`.*t_other")
+  expect_error(tfl_runner_code(m), "manifest[$]unresolved`.*t_other")
   m <- runner_manifest()
   names(m$ard_outputs)[[1L]] <- "ard_t_other.R"
-  expect_error(.runner_code(m), "manifest[$]ard_outputs`.*ard_t_other")
+  expect_error(tfl_runner_code(m), "manifest[$]ard_outputs`.*ard_t_other")
   m <- runner_manifest()
   m$report_ids <- m$report_ids[1L]
-  expect_error(.runner_code(m), "manifest[$]report_ids`.*t_ae")
+  expect_error(tfl_runner_code(m), "manifest[$]report_ids`.*t_ae")
   m <- runner_manifest()
   m$outputs <- m$outputs[2L]
-  expect_error(.runner_code(m), "manifest[$]outputs`.*t_demo")
+  expect_error(tfl_runner_code(m), "manifest[$]outputs`.*t_demo")
 })
 
 test_that("the runner file is base R", {
-  pd <- utils::getParseData(parse(.runner_file(), keep.source = TRUE))
+  pd <- utils::getParseData(parse(tfl_runner_file(), keep.source = TRUE))
   pkg <- unique(pd$text[pd$token == "SYMBOL_PACKAGE"])
   expect_true(all(pkg %in% c("utils", "tools", "stats")), info = toString(pkg))
   calls <- pd$text[pd$token == "SYMBOL_FUNCTION_CALL"]
@@ -220,21 +220,21 @@ test_that("the runner file is base R", {
   # the run's programs used, read after they ran)
   expect_false(any(calls %in% c("library", "require")))
   # requireNamespace() only asks whether an optional engine is there (logrx)
-  rn <- grep("requireNamespace(", readLines(.runner_file()), fixed = TRUE, value = TRUE)
+  rn <- grep("requireNamespace(", readLines(tfl_runner_file()), fixed = TRUE, value = TRUE)
   expect_true(all(grepl("requireNamespace(\"logrx\"", rn, fixed = TRUE)), info = toString(rn))
   expect_false(any(grepl("^(tfl|tflspec|tflplanner)", pkg)))
   # no call of tflspec's or tflplanner's functions
   expect_false(any(grepl("^(tfl_|tflplanner)", calls)))
 })
 
-test_that(".runner_code() parses", {
-  expect_no_error(parse(text = .runner_code(runner_manifest())))
+test_that("tfl_runner_code() parses", {
+  expect_no_error(parse(text = tfl_runner_code(runner_manifest())))
 })
 
-test_that(".runner_code(): data_dirs is named by the layout keys", {
+test_that("tfl_runner_code(): data_dirs is named by the layout keys", {
   m <- runner_manifest()
   m$data_dirs <- c("data/adam", "data/sdtm")
-  expect_error(.runner_code(m), "manifest[$]data_dirs`")
+  expect_error(tfl_runner_code(m), "manifest[$]data_dirs`")
 })
 
 test_that("the manifest's field list is the fields of a valid manifest, nothing more", {
@@ -251,8 +251,8 @@ test_that("a valid manifest passes the check and gives TRUE without printing", {
 test_that("a stop from the manifest check starts with the function's name and has no call", {
   m <- runner_manifest_full()
   m$root <- NULL
-  expect_error(.runner_code(m), "^\\.runner_code\\(\\): `manifest\\$root` is missing\\.$")
-  err <- tryCatch(.runner_code(m), error = function(e) e)
+  expect_error(tfl_runner_code(m), "^tfl_runner_code\\(\\): `manifest\\$root` is missing\\.$")
+  err <- tryCatch(tfl_runner_code(m), error = function(e) e)
   expect_null(conditionCall(err))
 })
 
@@ -312,7 +312,7 @@ test_that("a preview with every path written: they all read back", {
 test_that("a preview with no paths is allowed and writes list()", {
   m <- runner_manifest_full()
   m$kind <- "preview"
-  expect_no_error(code <- .runner_code(m))
+  expect_no_error(code <- tfl_runner_code(m))
   expect_true(".batch_paths <- list()" %in% code)
   expect_true(".batch_kind <- \"preview\"" %in% code)
 })
@@ -321,9 +321,9 @@ test_that("paths: an unnamed list, or two names alike, stops", {
   m <- runner_manifest_full()
   m$kind <- "preview"
   m$paths <- list("/fictional/out")
-  expect_error(.runner_code(m), "manifest\\$paths` must be a named list")
+  expect_error(tfl_runner_code(m), "manifest\\$paths` must be a named list")
   m$paths <- list(output = "/fictional/a", output = "/fictional/b")
-  expect_error(.runner_code(m), "manifest\\$paths` must be a named list")
+  expect_error(tfl_runner_code(m), "manifest\\$paths` must be a named list")
 })
 
 test_that("paths: an empty string for one of the three strings stops", {
@@ -331,14 +331,14 @@ test_that("paths: an empty string for one of the three strings stops", {
   m$kind <- "preview"
   for (k in c("company_setup", "study_user", "output")) {
     m$paths <- stats::setNames(list(""), k)
-    expect_error(.runner_code(m), paste0("`", k, "` must be one non-empty string"), info = k)
+    expect_error(tfl_runner_code(m), paste0("`", k, "` must be one non-empty string"), info = k)
   }
 })
 
 test_that("an ARD output is named by the program's file name, not its path", {
   m <- runner_manifest_full()
   names(m$ard_outputs)[[1L]] <- "programs/ard/ard_a.R"
-  expect_error(.runner_code(m), "manifest\\$ard_outputs` names an ARD program that is not in")
+  expect_error(tfl_runner_code(m), "manifest\\$ard_outputs` names an ARD program that is not in")
 })
 
 test_that("data, sources and check_code are not matched against the programs", {
@@ -360,15 +360,15 @@ test_that("an extra element of programs is accepted and left out of the head", {
 test_that("an ARD program list with the same file name twice names it in the stop", {
   m <- runner_manifest_full()
   m$programs$ard <- c("programs/ard/a/ard_a.R", "programs/ard/b/ard_a.R", "programs/ard/ard_b.R")
-  expect_error(.runner_code(m), "manifest\\$programs` `ard` has two programs named ard_a\\.R\\.")
+  expect_error(tfl_runner_code(m), "manifest\\$programs` `ard` has two programs named ard_a\\.R\\.")
 })
 
-test_that("the code is the head followed by whatever runner file .runner_file() gives", {
+test_that("the code is the head followed by whatever runner file tfl_runner_file() gives", {
   f <- tempfile(fileext = ".R")
   on.exit(unlink(f), add = TRUE)
   writeLines(c("# fictional runner", "x <- 1"), f)
-  local_mocked_bindings(.runner_file = function() f)
-  code <- .runner_code(runner_manifest_full())
+  local_mocked_bindings(tfl_runner_file = function() f)
+  code <- tfl_runner_code(runner_manifest_full())
   expect_identical(utils::tail(code, 2L), c("# fictional runner", "x <- 1"))
   expect_identical(code[[which(code == "")[[1L]] + 1L]], "# fictional runner")
   expect_type(code, "character")
@@ -379,68 +379,68 @@ test_that("a runner file that is empty gives the head and a blank line only", {
   f <- tempfile(fileext = ".R")
   on.exit(unlink(f), add = TRUE)
   file.create(f)
-  local_mocked_bindings(.runner_file = function() f)
-  code <- .runner_code(runner_manifest_full())
+  local_mocked_bindings(tfl_runner_file = function() f)
+  code <- tfl_runner_code(runner_manifest_full())
   expect_identical(code[[length(code)]], "")
   expect_gt(length(code), 10L)
 })
 
 test_that("a manifest that is a data frame, or a list with an empty or NA name, stops", {
-  expect_error(.runner_code(data.frame(root = "runs")), "`manifest` must be a named list")
+  expect_error(tfl_runner_code(data.frame(root = "runs")), "`manifest` must be a named list")
   m <- runner_manifest_min()
   names(m)[[2L]] <- ""
-  expect_error(.runner_code(m), "`manifest` must be a named list")
+  expect_error(tfl_runner_code(m), "`manifest` must be a named list")
   m <- runner_manifest_min()
   names(m)[[2L]] <- NA
-  expect_error(.runner_code(m), "`manifest` must be a named list")
+  expect_error(tfl_runner_code(m), "`manifest` must be a named list")
   m <- runner_manifest_min()
-  expect_error(.runner_code(c(m, list(root = "x"))), "`manifest` must be a named list")
-  expect_error(.runner_code(list()), "manifest[$]root` is missing")
-  expect_error(.runner_code(NULL), "`manifest` must be a named list")
+  expect_error(tfl_runner_code(c(m, list(root = "x"))), "`manifest` must be a named list")
+  expect_error(tfl_runner_code(list()), "manifest[$]root` is missing")
+  expect_error(tfl_runner_code(NULL), "`manifest` must be a named list")
 })
 
 test_that("one string fields: empty, two values, NA stop", {
   for (v in list("", c("runs", "runs2"), NA_character_, character())) {
     m <- runner_manifest_min()
     m$study <- v
-    expect_error(.runner_code(m), "manifest[$]study` must be one non-empty string", info = deparse(v))
+    expect_error(tfl_runner_code(m), "manifest[$]study` must be one non-empty string", info = deparse(v))
   }
 })
 
 test_that("programs: not a list, or without tfl, or with NA, stops", {
   m <- runner_manifest_min()
   m$programs <- c(ard = "a.R", tfl = "b.R")
-  expect_error(.runner_code(m), "`ard` and `tfl`")
+  expect_error(tfl_runner_code(m), "`ard` and `tfl`")
   m <- runner_manifest_min()
   m$programs$tfl <- NULL
-  expect_error(.runner_code(m), "`ard` and `tfl`")
+  expect_error(tfl_runner_code(m), "`ard` and `tfl`")
   m <- runner_manifest_min()
   m$programs$ard <- c("programs/ard/ard_t1.R", NA)
-  expect_error(.runner_code(m), "`ard` must be a character vector")
+  expect_error(tfl_runner_code(m), "`ard` must be a character vector")
 })
 
 test_that("named character vectors: no names, two names alike, an NA name stop", {
   m <- runner_manifest_min()
   m$data_dirs <- c(adam = "data/adam", adam = "data/adam2")
-  expect_error(.runner_code(m), "manifest[$]data_dirs` must be a named character vector")
+  expect_error(tfl_runner_code(m), "manifest[$]data_dirs` must be a named character vector")
   m <- runner_manifest_min()
   m$data_vars <- stats::setNames("path_adam", NA)
-  expect_error(.runner_code(m), "manifest[$]data_vars`")
+  expect_error(tfl_runner_code(m), "manifest[$]data_vars`")
   m <- runner_manifest_min()
   m$unresolved <- c(`programs/tfl/t1.R` = NA_character_)
-  expect_error(.runner_code(m), "manifest[$]unresolved`")
+  expect_error(tfl_runner_code(m), "manifest[$]unresolved`")
 })
 
 test_that("named lists: an element with NA, or two names alike, stop", {
   m <- runner_manifest_min()
   m$sets <- list(main = c("T-1", NA))
-  expect_error(.runner_code(m), "manifest[$]sets` must be a named list of character vectors")
+  expect_error(tfl_runner_code(m), "manifest[$]sets` must be a named list of character vectors")
   m <- runner_manifest_min()
   m$data <- list(`programs/tfl/t1.R` = "a.csv", `programs/tfl/t1.R` = "b.csv")
-  expect_error(.runner_code(m), "manifest[$]data`")
+  expect_error(tfl_runner_code(m), "manifest[$]data`")
   m <- runner_manifest_min()
   m$outputs <- list(`programs/tfl/t1.R` = NULL)
-  expect_error(.runner_code(m), "manifest[$]outputs`")
+  expect_error(tfl_runner_code(m), "manifest[$]outputs`")
 })
 
 test_that("support: not a list, an element missing, or NA in one, stops", {
@@ -448,31 +448,31 @@ test_that("support: not a list, an element missing, or NA in one, stops", {
                  list(ard = character(), tfl = NA_character_, all = character()))) {
     m <- runner_manifest_min()
     m$support <- s
-    expect_error(.runner_code(m), "manifest[$]support` must be a list with", info = deparse(s))
+    expect_error(tfl_runner_code(m), "manifest[$]support` must be a list with", info = deparse(s))
   }
 })
 
 test_that("kind: two values, or an empty one, stops", {
   m <- runner_manifest_min()
   m$kind <- c("run", "preview")
-  expect_error(.runner_code(m), "manifest[$]kind` must be")
+  expect_error(tfl_runner_code(m), "manifest[$]kind` must be")
   m$kind <- ""
-  expect_error(.runner_code(m), "manifest[$]kind` must be")
+  expect_error(tfl_runner_code(m), "manifest[$]kind` must be")
 })
 
 test_that("paths: a data frame, a data with NA or no names, a study_user of two values stop", {
   m <- runner_manifest_min()
   m$kind <- "preview"
   m$paths <- data.frame(data = "x")
-  expect_error(.runner_code(m), "manifest[$]paths` must be a named list")
+  expect_error(tfl_runner_code(m), "manifest[$]paths` must be a named list")
   m$paths <- list(data = c(adsl = NA_character_))
-  expect_error(.runner_code(m), "`data` must be a named character vector")
+  expect_error(tfl_runner_code(m), "`data` must be a named character vector")
   m$paths <- list(data = "adsl.csv")
-  expect_error(.runner_code(m), "`data` must be a named character vector")
+  expect_error(tfl_runner_code(m), "`data` must be a named character vector")
   m$paths <- list(study_user = c("a.R", "b.R"))
-  expect_error(.runner_code(m), "`study_user` must be one non-empty string")
+  expect_error(tfl_runner_code(m), "`study_user` must be one non-empty string")
   m$paths <- list(company_setup = NA_character_)
-  expect_error(.runner_code(m), "`company_setup` must be one non-empty string")
+  expect_error(tfl_runner_code(m), "`company_setup` must be one non-empty string")
 })
 
 test_that("a preview with paths: an empty data stays character(), the strings are written", {
@@ -491,21 +491,21 @@ test_that("a preview with paths: an empty data stays character(), the strings ar
 test_that("the names of the manifest are compared as written: a Windows path is another program", {
   m <- runner_manifest_min()
   m$report_ids <- c(`programs\\tfl\\t1.R` = "T-1")
-  expect_error(.runner_code(m),
+  expect_error(tfl_runner_code(m),
                "manifest[$]report_ids` names a program that is not in `programs[$]tfl`: programs\\\\tfl\\\\t1.R")
   m <- runner_manifest_min()
   m$outputs <- list(`Programs/tfl/t1.R` = "output/tfl/t1.rtf")
-  expect_error(.runner_code(m), "manifest[$]outputs` names a program")
+  expect_error(tfl_runner_code(m), "manifest[$]outputs` names a program")
   m <- runner_manifest_min()
   m$ard_outputs <- c(ARD_T1.R = "T-1")
-  expect_error(.runner_code(m), "manifest[$]ard_outputs` names an ARD program that is not in")
+  expect_error(tfl_runner_code(m), "manifest[$]ard_outputs` names an ARD program that is not in")
 })
 
 test_that("a runner file that is not installed stops", {
-  local_mocked_bindings(.runner_file = function() "")
-  expect_error(.runner_code(runner_manifest_min()), "the runner file is not installed")
-  local_mocked_bindings(.runner_file = function() file.path(tempdir(), "no-such-runner.R"))
-  expect_error(.runner_code(runner_manifest_min()), "the runner file is not installed")
+  local_mocked_bindings(tfl_runner_file = function() "")
+  expect_error(tfl_runner_code(runner_manifest_min()), "the runner file is not installed")
+  local_mocked_bindings(tfl_runner_file = function() file.path(tempdir(), "no-such-runner.R"))
+  expect_error(tfl_runner_code(runner_manifest_min()), "the runner file is not installed")
 })
 
 test_that("the head reads back as the manifest: names with quotes and backticks too", {

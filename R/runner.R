@@ -1,89 +1,115 @@
-# The runner of a study's official runs (moved from tflspec, tflspec#1412's
-# follow-up: the app owns the workflow).
-#
-# The runner is base R, so the study's programs run without tflspec or
-# tflplanner.  It makes a batch folder `runs/<date>_<time>_<what>/`, copies
-# the study's `programs/`, `spec/`, `input/`, `study.yml` and `renv.lock`
-# into it, and runs the programs there: what they make lands in the folder's
-# own `output/` and `logs/`, never in the study's.  The data are read through
-# the data root (`run_paths.R`).  The folder holds three entry files
-# (`autoexec_all.R`, `autoexec_ard.R`, `autoexec_report.R`) that run it again
-# elsewhere (never in place in a study's `runs/`) and, at the end,
-# `issues.csv` and a `batch.txt` ending in `Verified : yes`.  Each ARD
-# program saves its report's ARD to its own file
-# (`output/ard/report/<id>.rds`); at the end of a run that made ARDs the
-# runner calls the study's `collect_ard()` (`programs/study_helpers.R`)
-# once, which writes the study ARD (`output/ard/ard.rds`) and
-# `ard_status.csv`.  A path outside the study that a run would read stops it
-# before any folder is made.
-#
-# .runner_file() is the runner file shipped with tflplanner
-# (inst/batch/runner.R).  .runner_code() returns the code of a study's
-# `batch.R` without its banner and without the call that starts a run (the
-# program that sources the runner adds it, as it differs between the
-# autoexec files): the lists of the study's programs, written as R, then the
-# runner's lines.
-#
-# The manifest is a named list; every element is required.  Character
-# vectors are never `NA`.
-#   root        the folder of the runs (a string)
-#   study       the study's id (study.yml's `study_id`), written into each
-#               run's batch.txt: .run_index_read() counts only the runs of
-#               its study
-#   spec        the study's spec folder (a string), whose md5 batch.txt
-#               records
-#   programs    list(ard = , tfl = ) of the programs, each a character
-#               vector of paths, in the order they run
-#   ard_outputs named character: the ARD program's file name (a name of
-#               `programs$ard`'s files) -> the output it makes
-#   report_ids  named character: a report program (an element of
-#               `programs$tfl`) -> its output id
-#   needs       named list: a report program -> the reports whose ARD it
-#               reads; list() for none
-#   unresolved  named character: a report program -> why the ARD it reads
-#               cannot be worked out (a run that selects it does not start);
-#               character() for none
-#   sets        named list: the name of a batch -> its outputs; list() for none
-#   outputs     named list: a report program -> the files it makes
-#   support     list(ard = , tfl = , all = ) of character vectors: the files
-#               kept with the code of a run
-#   data        named list: a program -> the data files it reads; list() for
-#               none
-#   data_vars   named character: a data catalog path -> the data-folder
-#               variable (`path_adam`) the generated code reads it through,
-#               or "" when no variable maps it.  A path of `data` that no
-#               variable maps stops the run, except the files of input/ard/
-#   data_dirs   named character: the layout key -> the study's data folder,
-#               copied with --data; a string in the study's code that starts
-#               with one stops the run (it bypasses the data root)
-#   sources     the files the study's keys `source` name; each inside
-#               programs/, spec/ or input/
-#   check_code  the study's own code files the user writes (company_setup.R,
-#               study_user.R, programs/ard/functions/*.R; not the generated
-#               study_helpers.R), scanned before the run: a string constant
-#               with the shape of an absolute path (/dir/, //server/, C:/,
-#               ~/), one holding a separator and a `..` segment, or one that
-#               starts with a data folder stops the run, naming file and
-#               line.  A line ending in `# tfl: not a path` is not scanned.
-#   kind        "run" (an official run) or "preview"; batch.txt records it;
-#               only a "run" ends in `Verified : yes`
-#   paths       named list with optional `data` (named character, dataset ->
-#               file; a preview reads these outside the study),
-#               `company_setup`, `study_user` and `output` (strings); list()
-#               when not used.  A "run" takes none.
-#
-# The end record.  A program's `status` is ERROR when its exit status is not
-# 0, or when it has an error-level issue from any source (a log line, an
-# error stored in the ARD, a condition of class error, a declared output not
-# made).  An ERROR program with no error issue gets one from the log, "the
-# program ended with status N; see <log>".  The log patterns match R's own
-# prefixes in English and Japanese.  `errors` in run.csv, `Errors :` and
-# `N of M program(s) without error` in batch.txt follow the same rule, and
-# the runner ends with status 1 when any program is ERROR.
-#
-# A missing or wrong element of the manifest stops with a message that
-# names it.  Returns the code, one element per line.
-.runner_code <- function(manifest) {
+# The runner of a study's official runs (moved from tflspec, spec 5-6-5:
+# tflplanner provides it).
+
+#' The runner of a study's official runs
+#'
+#' The code of the runner a study's official runs use: base R, so the
+#' study's programs run without tflspec or tflplanner.  [batch_code()] writes
+#' it into a study's `programs/batch.R`.  It makes a batch folder
+#' `runs/<date>_<time>_<what>/`, copies the study's `programs/`, `spec/`,
+#' `input/`, `study.yml` and `renv.lock` into it, and runs the programs there:
+#' what they make lands in the folder's own `output/` and `logs/`, never in
+#' the study's.  The data are read through the data root (`run_paths.R`).  The
+#' folder holds three entry files (`autoexec_all.R`, `autoexec_ard.R`,
+#' `autoexec_report.R`) that run it again elsewhere (never in place in a
+#' study's `runs/`) and, at the end, `issues.csv` and a `batch.txt` ending
+#' in `Verified : yes`.  Each ARD program saves its report's ARD to its own
+#' file (`output/ard/report/<id>.rds`, a fixed place); at the end of a run
+#' that made ARDs the runner calls the study's `collect_ard()`
+#' (`programs/study_helpers.R`) once, which writes the study ARD
+#' (`output/ard/ard.rds`) and `ard_status.csv`.  A path outside the study that a run would read
+#' stops it before any folder is made.  `tfl_runner_file()` is the path of the runner file shipped with
+#' tflplanner.  `tfl_runner_code()` returns the code of a study's `batch.R`
+#' without its banner and without the call that starts a run (the program
+#' that sources the runner adds it, as it differs between the autoexec files):
+#' the lists of the study's programs, written as R, then the runner's lines.
+#'
+#' The manifest is a named list; every element is required.  Character
+#' vectors are never `NA`.
+#'
+#' * `root` -- the folder of the runs (a string).
+#' * `study` -- the study's id (study.yml's `study_id`), written into each
+#'   run's batch.txt: [tfl_run_index()] counts only the runs of its study.
+#' * `spec` -- the study's spec folder (a string), whose md5 batch.txt
+#'   records.
+#' * `programs` -- a list `list(ard = , tfl = )` of the programs, each a
+#'   character vector of paths, in the order they run.
+#' * `ard_outputs` -- a named character vector: the ARD program's file name
+#'   (a name of `programs$ard`'s files) -> the output it makes.
+#' * `report_ids` -- a named character vector: a report program (an element of
+#'   `programs$tfl`) -> its output id.
+#' * `needs` -- a named list: a report program -> a character vector of the
+#'   reports whose ARD it reads.  `list()` for none.
+#' * `unresolved` -- a named character vector: a report program -> why the
+#'   ARD it reads cannot be worked out (a run that selects it does not
+#'   start).  `character()` for none.
+#' * `sets` -- a named list: the name of a batch -> a character vector of
+#'   its outputs.  `list()` for none.
+#' * `outputs` -- a named list: a report program -> the files it makes.
+#' * `support` -- a list `list(ard = , tfl = , all = )` of character vectors:
+#'   the files kept with the code of a run.
+#' * `data` -- a named list: a program -> the data files it reads.  `list()`
+#'   for none.
+#' * `data_vars` -- a named character vector: a data catalog path -> the
+#'   data-folder variable (`path_adam`) the generated code reads it through,
+#'   or `""` when no variable maps it.  A path of `data` that no variable maps
+#'   stops the run, except the files of `input/ard/`.  `character()` for none.
+#' * `data_dirs` -- a named character vector: the layout key -> the study's data
+#'   folder (`c(adam = "data/adam", sdtm = "data/sdtm", other = "data/other")`),
+#'   copied with `--data`; a string in the study's code that starts with one
+#'   stops the run (it bypasses the data root).  The names are used in the
+#'   message for a data path that no folder maps.
+#' * `sources` -- the files the study's keys `source` name; each must lie
+#'   inside `programs/`, `spec/` or `input/`.  `character()` for none.
+#' * `check_code` -- the study's own code files that the user writes
+#'   (`company_setup.R`, `study_user.R`, `programs/ard/functions/*.R`; not the
+#'   generated `study_helpers.R`) the runner scans before the run.  What is
+#'   scanned: the string constants of the code.  What stops the run, naming
+#'   file and line: a string with the shape of an absolute path (`/dir/`,
+#'   `//server/`, `C:/`, `~/`, either slash), a string that holds a separator
+#'   and a `..` segment (`"../x"`), or a string that starts with a data folder
+#'   (case and repeated slashes ignored).  Other strings (`"/N"`, `"N:"`, `".."`
+#'   alone) pass.  A line that is not a path is marked by ending it with the
+#'   comment `# tfl: not a path`; that line is not scanned.  The scan cannot
+#'   prove there is no such path (`paste()` and `getOption()` escape it).
+#' * `kind` -- `"run"` (an official run) or `"preview"`.  batch.txt records it;
+#'   only a `"run"` ends in `Verified : yes`.
+#' * `paths` -- a named list with optional elements `data` (a named character
+#'   vector, dataset -> file; a preview reads these outside the study),
+#'   `company_setup`, `study_user` and `output` (strings); `list()` when not
+#'   used.  A `kind` of `"run"` takes none.  `company_setup`, `study_user` and
+#'   `output` are checked and written but used by the preview (a later
+#'   change); the runner reads only `data` today.
+#'
+#' The end record.  A program's `status` is `ERROR` when its exit status is
+#' not 0, or when it has an error-level issue from any source (a log line, an
+#' error stored in the ARD, a condition of class error, a declared output
+#' not made).  An `ERROR` program with no error issue gets one, from the log,
+#' "the program ended with status N; see <log>".  The log patterns match R's
+#' own prefixes in English and Japanese.  `errors` in run.csv, `Errors :` and
+#' `N of M program(s) without error` in batch.txt follow the same rule, and
+#' the runner ends with status 1 when any program is `ERROR`.
+#'
+#' @param manifest The named list above.  A missing or wrong element stops
+#'   with a message that names it.
+#' @return `tfl_runner_code()`: the code, one element per line.
+#'   `tfl_runner_file()`: the path of the runner file (`""` if tflplanner is
+#'   not installed with it).
+#' @examples
+#' m <- list(
+#'   root = "runs", study = "S-1", spec = "spec",
+#'   programs = list(ard = "programs/ard/ard_t1.R", tfl = "programs/tfl/t1.R"),
+#'   ard_outputs = c(ard_t1.R = "T-1"), report_ids = c(`programs/tfl/t1.R` = "T-1"),
+#'   needs = list(), unresolved = character(), sets = list(),
+#'   outputs = list(`programs/tfl/t1.R` = "output/tfl/t1.rtf"),
+#'   support = list(ard = character(), tfl = character(), all = character()),
+#'   data = list(), data_vars = character(), data_dirs = c(adam = "data/adam"),
+#'   sources = character(), check_code = character(), kind = "run",
+#'   paths = list())
+#' head(tfl_runner_code(m), 8)
+#' @keywords internal
+#' @export
+tfl_runner_code <- function(manifest) {
   .runner_check(manifest)
   m <- manifest
   bq <- function(x) encodeString(x, quote = "`")
@@ -157,10 +183,10 @@
     "# a preview's files outside the study (data, company_setup, study_user, output)",
     paste0(".batch_paths <- ", paths_code),
     "",
-    readLines(.runner_file(), warn = FALSE, encoding = "UTF-8"))
+    readLines(tfl_runner_file(), warn = FALSE, encoding = "UTF-8"))
 }
 
-# The manifest .runner_code() takes: every field there, of its type, and the
+# The manifest tfl_runner_code() takes: every field there, of its type, and the
 # names agreeing with each other.  Stops with a message naming the field.
 .runner_fields <- c("root", "study", "spec", "programs", "ard_outputs", "report_ids",
                     "needs", "unresolved", "sets", "outputs", "support", "data",
@@ -168,7 +194,7 @@
 
 .runner_check <- function(manifest) {
   bad <- function(field, what) {
-    stop(".runner_code(): `manifest$", field, "` ", what, call. = FALSE)
+    stop("tfl_runner_code(): `manifest$", field, "` ", what, call. = FALSE)
   }
   is_chr <- function(x) is.character(x) && !anyNA(x)
   is_str <- function(x) is_chr(x) && length(x) == 1L && nzchar(x)
@@ -176,7 +202,7 @@
     all(nzchar(names(x))) && !anyDuplicated(names(x))
   if (!is.list(manifest) || is.data.frame(manifest) ||
       (length(manifest) && !named(manifest))) {
-    stop(".runner_code(): `manifest` must be a named list.", call. = FALSE)
+    stop("tfl_runner_code(): `manifest` must be a named list.", call. = FALSE)
   }
   miss <- setdiff(.runner_fields, names(manifest))
   if (length(miss)) bad(miss[[1L]], "is missing.")
@@ -273,13 +299,15 @@
   if (length(d)) {
     bad("outputs", paste0("has no files for the program ", d[[1L]], "."))
   }
-  if (!file.exists(.runner_file()) || !nzchar(.runner_file())) {
-    stop(".runner_code(): the runner file is not installed.", call. = FALSE)
+  if (!file.exists(tfl_runner_file()) || !nzchar(tfl_runner_file())) {
+    stop("tfl_runner_code(): the runner file is not installed.", call. = FALSE)
   }
   invisible(TRUE)
 }
 
-.runner_file <- function() {
+#' @rdname tfl_runner_code
+#' @export
+tfl_runner_file <- function() {
   system.file("batch", "runner.R", package = "tflplanner")
 }
 

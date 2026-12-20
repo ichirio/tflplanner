@@ -55,7 +55,7 @@ rr_study <- function(m = rr_manifest()) {
 }
 
 rr_write_batch <- function(s, m) {
-  writeLines(.runner_code(m), file.path(s, "programs", "batch.R"))
+  writeLines(tfl_runner_code(m), file.path(s, "programs", "batch.R"))
   parts <- c(all = "c(\"ard\", \"tfl\")", ard = "\"ard\"", report = "\"tfl\"")
   for (n in names(parts)) {
     writeLines(c("source(\"programs/batch.R\")",
@@ -97,7 +97,7 @@ rr_tree <- function(d) {
 # the runner's code in an environment, to call its functions in-process
 rr_env <- function(m = rr_manifest()) {
   e <- new.env(parent = globalenv())
-  eval(parse(text = .runner_code(m), keep.source = FALSE), e)
+  eval(parse(text = tfl_runner_code(m), keep.source = FALSE), e)
   e
 }
 
@@ -167,7 +167,7 @@ test_that("a run keeps everything in its batch folder", {
   expect_false(any(grepl("^data/", sn$path)))
   expect_identical(sn$md5[sn$path == "study.yml"],
                    unname(tools::md5sum(file.path(x$s, "study.yml"))))
-  expect_identical(nrow(.run_index_read(x$s)), 3L)
+  expect_identical(nrow(tfl_run_index(x$s)), 3L)
 })
 
 test_that("a path outside the batch folder is refused before any folder is made", {
@@ -281,7 +281,7 @@ test_that("a batch folder runs again elsewhere, with its selection, and is never
   file.copy(list.files(b2, full.names = TRUE, all.files = TRUE, no.. = TRUE),
             back, recursive = TRUE)
   expect_true(file.exists(file.path(back, "batch.txt")))
-  idx <- .run_index_read(x$s)
+  idx <- tfl_run_index(x$s)
   expect_identical(unique(idx$run), basename(x$batch))
 })
 
@@ -591,7 +591,7 @@ test_that("a preview: no Verified, its own data files, not in the run index", {
   # copied into runs/, it is still not counted
   dir.create(file.path(s, "runs"))
   file.copy(b, file.path(s, "runs"), recursive = TRUE)
-  expect_identical(nrow(.run_index_read(s)), 0L)
+  expect_identical(nrow(tfl_run_index(s)), 0L)
 })
 
 test_that("an empty report: run.csv says TRUE and issues.csv notes 'no rows'", {
@@ -757,7 +757,7 @@ test_that("a program's R reads no .Rprofile, no .Renviron (B2); the run records 
   si <- readLines(file.path(b, "session_info.txt"))
   expect_true(any(startsWith(si, "The library paths the programs' R used")))
   # both ways of running a program take the flags (logrx's Rscript, R CMD BATCH)
-  code <- .runner_code(rr_manifest())
+  code <- tfl_runner_code(rr_manifest())
   flags <- '.batch_r_flags <- c("--no-init-file", "--no-environ")'
   expect_true(any(grepl(flags, code, fixed = TRUE)))
   expect_identical(sum(grepl(".batch_r_flags,", code, fixed = TRUE)), 2L)
