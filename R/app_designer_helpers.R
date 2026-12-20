@@ -27,12 +27,9 @@
   !tp %in% c("km_single_arm", "individual_spider") && !kind %in% c("waterfall", "swimmer")
 }
 
-# ... and whether it needs one chosen: a template in parts that has one --
-# figure group / by have no default (PRINCIPLES 1.14); a whole-script
-# template passes it to its type's function only when given
-.fig_tpl_needs_group <- function(tp, kind, whole = FALSE) {
-  !isTRUE(whole) && .fig_tpl_has_group(tp, kind)
-}
+# ... and whether it needs one chosen: a template that has one -- figure
+# group / by have no default (PRINCIPLES 1.14)
+.fig_tpl_needs_group <- function(tp, kind) .fig_tpl_has_group(tp, kind)
 
 # A designer template's own parameter of an argument: the template's
 # definition of it (.tpl_params()) -- or of its alias (.fig_tpl_arg_alias: the KM
@@ -103,14 +100,11 @@
 # The lines of a design's script that one piece makes: the lines the
 # script has with it and not without it (`make(d)` writes a design's
 # script; for the code lists, `make(d, codelists = FALSE)`), its parts
-# apart by "# ..."; the figure settings: the plot section; a whole-script
-# layer: the script.
+# apart by "# ..."; the figure settings: the plot section.
 .piece_code <- function(code, d, s, make) {
   # (the piece itself: `d` loses it below, to make the code without it)
   p <- if (identical(s$sec, "data") && s$i <= length(d$data)) d$data[[s$i]]
-  whole <- identical(s$sec, "layers") &&
-    identical(d$layers[[s$i]]$layer %||% "", "figure")
-  out <- if (whole) code else if (identical(s$sec, "plot")) {
+  out <- if (identical(s$sec, "plot")) {
     from <- grep("^# ---- plot ", code)
     if (length(from)) code[seq(from[1L], length(code))] else character()
   } else {

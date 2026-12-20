@@ -326,7 +326,6 @@
       shiny::selectizeInput(id, lab, c("", ch),
                             options = list(placeholder = placeholder, create = TRUE))
     cols <- .data_columns(dat)
-    whole <- !templates$parts[templates$template == tp]
     # each field headed "meaning (argument)" as the new report's dialog
     # heads it: the template's own argument, one copy of the meaning (#861)
     args <- .fig_tpl_args(tp, kind)
@@ -342,8 +341,7 @@
           .tpl_suggest_select("pd_tpl_group", lab("group"), c("", .group_choices(cols)), sugg,
                               FALSE, list(create = TRUE), t)
         } else {
-          sz("pd_tpl_group", lab("group"), .group_choices(cols),
-             placeholder = if (whole) t("the template's default") else t("Required"))
+          sz("pd_tpl_group", lab("group"), .group_choices(cols), placeholder = t("Required"))
         }
       },
       # (its choices and default: the template's parameter time_unit,
@@ -355,7 +353,7 @@
                                     .tpl_arg_help(tp, kind, "time_unit", t, tflplanner_language())),
                            args$time_unit$choices %||% "months",
                            selected = args$time_unit$default),
-      if (kind %in% c("mean", "box", "individual", "pk") && !whole)
+      if (kind %in% c("mean", "box", "individual", "pk"))
         sz("pd_tpl_value", lab("value"), intersect(c("AVAL", "CHG", "PCHG"), vars)),
       if (kind == "scatter") sz("pd_tpl_x", lab("x"), vars),
       if (kind == "scatter") sz("pd_tpl_y", lab("y"), vars),
@@ -365,7 +363,7 @@
       if (kind == "swimmer") sz("pd_tpl_duration", lab("duration"), vars),
       # a forest plot: its subgroups (ADSL's categorical columns) and the arm
       # compared with the reference (the group's first level)
-      if (kind == "forest" && !whole) {
+      if (kind == "forest") {
         cat_cols <- names(cols)[vapply(cols, function(v)
           (is.character(v) || is.factor(v)) && length(unique(stats::na.omit(v))) <= 12L, NA)]
         cat_cols <- setdiff(cat_cols, c(.group_choices(cols), grep("FL$", cat_cols, value = TRUE)))
@@ -373,7 +371,7 @@
                               intersect(c("SEX", "AGEGR1"), cat_cols), multiple = TRUE,
                               options = list(plugins = list("remove_button", "drag_drop")))
       },
-      if (kind == "forest" && !whole) {
+      if (kind == "forest") {
         # (the arms in their order: a factor's levels, else by the number
         # column; the reference left out of the arm compared)
         lv <- .group_levels(dat)
@@ -384,9 +382,7 @@
              placeholder = t("every other arm")))
       },
       if (tp %in% c("box_by_group", "scatter_shift")) sz("pd_tpl_at_visit", lab("at_visit"),
-        if (!is.null(x) && "AVISIT" %in% names(x)) unique(x$AVISIT)),
-      if (whole) shiny::p(class = "small text-muted",
-        t("This type is not yet in parts: the design is its whole script, with the type's arguments to edit.")))
+        if (!is.null(x) && "AVISIT" %in% names(x)) unique(x$AVISIT)))
   }
 
   empty_design <- function() {
@@ -486,7 +482,7 @@
       grp <- nz(input$pd_tpl_group)
       kind <- templates$kind[templates$template == tp]
       tpl_need(NULL)
-      if (is.null(grp) && .fig_tpl_needs_group(tp, kind, !templates$parts[templates$template == tp])) {
+      if (is.null(grp) && .fig_tpl_needs_group(tp, kind)) {
         tpl_need(sprintf(t("Fill in %s: the template has no default for it."),
                          .tpl_arg_heading(.fig_tpl_args(tp, kind)$group, t)))
         return(NULL)
@@ -1024,7 +1020,6 @@
     shiny::req(pn)
     if (identical(pn$kind, "codelists")) {
       pd$fields <- NULL
-      pd$fig_args <- NULL
       return(shiny::tagList(shiny::uiOutput("pd_cl"), shiny::uiOutput("pd_cl_detail")))
     }
     f <- parts[parts$piece == pn$kind, , drop = FALSE]
@@ -1036,22 +1031,11 @@
     cl_var <- switch(pn$kind, levels = pn$p$variable, count = pn$p$category, NULL)
     by_cl <- !is.null(cl_var) && cl_var %in% listed
     if (by_cl) f <- f[!f$field %in% c("levels", "labels", "order_by"), , drop = FALSE]
-    # a whole-script layer: the type's own arguments, from its schema
-    fig_args <- NULL
-    if (identical(pn$kind, "figure")) {
-      sc <- tflspec::tfl_fig_schema(pn$p$type)
-      fig_args <- data.frame(
-        field = sc$arg, kind = sc$kind, label = sc$label, default = sc$default,
-        choices = sc$choices, help = sc$help, required = FALSE, of = sc$of,
-        stringsAsFactors = FALSE)
-      f <- f[f$field == "type", , drop = FALSE]
-    }
     pd$n <- pd$n + 1L
     pd_drawn(pd$n)
     pd$id <- shiny::isolate(current())
     pd$sel <- s
     pd$fields <- f
-    pd$fig_args <- fig_args
     # each field's value as the browser first sends it (as drawn): a field
     # is written only once it differs, so a value the form cannot show
     # (text in a number field, a choice it does not offer) stays as it is
@@ -1148,31 +1132,6 @@
       else el
     }
     head <- if (pn$kind == "plot") t("Figure settings") else t(f$piece_label[1L])
-    if (!is.null(fig_args)) {
-      # the arguments' values are pn$p$args; the style has its own choices
-      a <- pn$p$args %||% list()
-      one_arg <- function(r) {
-        v <- a[[r$field]]
-        if (r$field == "style") v <- pn$p$style
-        id <- pd_id(paste0("arg_", r$field))
-        lab <- shiny::tags$span(title = r$help, t(r$label),
-          if (!is.na(r$default)) shiny::tags$small(class = "text-muted", paste0(" (", t("default"), ": ", r$default, ")")))
-        ch <- if (!is.na(r$choices)) strsplit(r$choices, " | ", fixed = TRUE)[[1L]]
-        switch(r$kind,
-          choice = shiny::selectizeInput(id, lab, unique(c("", ch, v)), selected = v %||% "", width = "100%",
-                                         options = list(placeholder = r$default %||% "")),
-          number = shiny::numericInput(id, lab, value = .num_or_null(v), width = "100%"),
-          logical = shiny::checkboxInput(id, lab, value = isTRUE(as.logical(v %||% r$default))),
-          shiny::selectizeInput(id, lab, unique(c("", if (r$kind %in% c("variable", "variables", "flag")) vars,
-                                                   if (r$kind == "param") params, if (r$kind == "dataset") cat_ds, v)),
-                                selected = v %||% "", multiple = r$kind %in% c("variables", "param"),
-                                width = "100%", options = list(placeholder = r$default %||% "", create = TRUE)))
-      }
-      return(shiny::tagList(
-        shiny::h6(paste0(t("Whole figure"), ": ", pn$p$type)),
-        shiny::p(class = "small text-muted", t(f$piece_help[1L])),
-        lapply(seq_len(nrow(fig_args)), function(i) one_arg(fig_args[i, ]))))
-    }
     # the objects it reads and leaves, on one line at its foot (a named
     # step's name is its Out); an ARD analysis reads an analysis data
     foot <- if (!identical(pn$kind, "ard")) c(which(f$field == "in"),
@@ -1242,17 +1201,6 @@
       raw[[key]] <<- v
       list(v)
     }
-    if (!is.null(pd$fig_args)) {
-      fa <- pd$fig_args
-      for (i in seq_len(nrow(fa))) {
-        v <- moved(paste0("arg_", fa$field[i]))
-        if (is.null(v)) next
-        out[fa$field[i]] <- list(.pd_value(
-          if (fa$kind[i] %in% c("variables", "param")) "variables" else fa$kind[i], v[[1L]]))
-      }
-      shiny::req(length(raw))
-      return(list(sel = pd$sel, fields = out, raw = raw, whole = TRUE, gen = pd$gen))
-    }
     for (i in seq_len(nrow(f))) {
       v <- moved(f$field[i])
       if (is.null(v)) next
@@ -1274,18 +1222,7 @@
     if (is.null(old)) return()
     for (k in names(v$raw)) pd$raw[[k]] <- list(v$raw[[k]])
     new <- old
-    if (isTRUE(v$whole)) {
-      # the whole figure's arguments: those changed, the others (one the
-      # schema does not list too) as they were
-      args <- old$args %||% list()
-      for (k in names(v$fields)) {
-        if (k == "style") new["style"] <- list(v$fields[[k]]) else args[k] <- list(v$fields[[k]])
-      }
-      args <- args[!vapply(args, is.null, logical(1))]
-      new["args"] <- list(if (length(args)) args)
-    } else {
-      for (k in names(v$fields)) new[k] <- list(v$fields[[k]])
-    }
+    for (k in names(v$fields)) new[k] <- list(v$fields[[k]])
     new <- new[!vapply(new, is.null, logical(1))]
     if (s$sec == "plot") d$plot <- new else d[[s$sec]][[s$i]] <- new
     if (identical(.fig_norm(unclass(d)), .fig_norm(unclass(design())))) return()
