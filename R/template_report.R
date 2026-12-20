@@ -1649,7 +1649,12 @@ $(document).on('shiny:connected', function() {
   });
   // OK of a new template report: its steps and Loading ... at the click
   $(document).on('click', '#add_ok', function() {
-    if ($('input[name=\"modal_how\"]:checked').val() !== 'template') return;
+    // (a template with processing picked: a report of styles only is made
+    // as code, no steps to wait for, 2-4-7-3)
+    var k = $('input[name=\"modal_type\"]:checked').val() || 'table';
+    var sel = $('#modal_tpl_' + k)[0];
+    var sz = sel && sel.selectize;
+    if (!sz || !sz.items.some(function(v) { return !(sz.options[v] || {}).style; })) return;
     if ($(this).prop('disabled')) return;
     $('body').addClass('rp-tpl rp-switching rp-adding');
     clearTimeout(timer);

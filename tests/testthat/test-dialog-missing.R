@@ -26,7 +26,7 @@ test_that("the add-report dialog's OK is never greyed out and an empty ID makes 
   shiny::testServer(server_for("DG"), {
     rv <- session$userData$rv
     n0 <- nrow(rv$p$outputs)
-    session$setInputs(add = 1, modal_type = "table", modal_how = "code", modal_id = "",
+    session$setInputs(add = 1, modal_type = "table", modal_tpl_table = c("tflspec_v1/page_standard", "tflspec_v1/style_table"), modal_id = "",
                       modal_desc = "", modal_section = "")
     session$setInputs(add_ok = 1)
     expect_identical(nrow(rv$p$outputs), n0)
