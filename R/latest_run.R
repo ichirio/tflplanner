@@ -6,15 +6,76 @@
 # a report's state, the report list's marks, the RTF a report has (its
 # `rtf_path`), the ARD state the report list shows.
 #
-# This file is the one reader of the runs.  tflspec's tfl_run_index() says
-# what each finished run made; the three functions here answer the
-# screens' questions from it.
+# This file is the one reader of the runs.  .run_index_read() says what
+# each finished run made; the functions after it answer the screens'
+# questions from it.
+
+# A time as batch.txt writes it (year-month-day hour:minute:second); NA in
+# any other form
+.as_time <- function(x) as.POSIXct(x, format = "%Y-%m-%d %H:%M:%S")
 
 .empty_run_index <- function() {
-  data.frame(run = character(), started = .POSIXct(numeric()),
-             finished = .POSIXct(numeric()), part = character(),
+  data.frame(run = character(), started = .as_time(character()),
+             finished = .as_time(character()), part = character(),
              program = character(), output_id = character(),
              status = character(), md5 = character(), path = character(),
+             stringsAsFactors = FALSE)
+}
+
+# Every finished official run of a study (the batch folders the runner,
+# R/runner.R, makes): one row per program it ran, newest run first: `run`
+# (the batch folder's name), `started`, `finished` (POSIXct), `part`,
+# `program`, `output_id`, `status`, `md5` (the program's), `path` (the
+# batch folder).
+#
+# A run counts when its batch.txt says when it finished (a `Finished :`
+# time that reads as year-month-day hour:minute:second) and names this study
+# (study.yml's `study_id`), has the line `Verified : yes` (the runner writes
+# it last, after issues.csv, so the run's end record is whole) and
+# `Kind : run`, and has no `Re-run :` line, and its run.csv has the
+# `output_id` column.  So a run still going, a run folder of another study
+# put under runs/, the runs of an older runner, a preview, and a batch folder
+# that was run again (even when copied back into runs/) do not count.
+.run_index_read <- function(study_dir) {
+  root <- file.path(study_dir, "runs")
+  sf <- file.path(study_dir, .study_file())
+  id <- if (file.exists(sf)) tryCatch(tflspec::.yaml_read(sf)$study_id,
+                                      error = function(e) NULL)
+  if (!length(id) || !dir.exists(root)) return(.empty_run_index())
+  id <- as.character(id)[[1L]]
+  rows <- lapply(list.dirs(root, full.names = FALSE, recursive = FALSE),
+                 function(d) .run_index_one(file.path(root, d), d, id))
+  out <- do.call(rbind, c(list(.empty_run_index()), rows))
+  out <- out[order(out$started, out$run, decreasing = TRUE), , drop = FALSE]
+  rownames(out) <- NULL
+  out
+}
+
+# one batch folder's rows, or NULL when it does not count
+.run_index_one <- function(path, run, study_id) {
+  bt <- file.path(path, "batch.txt")
+  csv <- file.path(path, "run.csv")
+  if (!file.exists(bt) || !file.exists(csv)) return(NULL)
+  lines <- readLines(bt, warn = FALSE, encoding = "UTF-8")
+  field <- function(key) {
+    v <- grep(paste0("^", key, "\\s*:"), lines, value = TRUE)
+    if (length(v)) trimws(sub("^[^:]*:", "", v[[1L]])) else NA_character_
+  }
+  # (finished: a Finished time that reads; an empty or broken one is not)
+  fin <- .as_time(field("Finished"))
+  if (is.na(fin) || !identical(field("Study"), study_id)) return(NULL)
+  # the end record: verified, an official run, never a run again
+  if (!identical(field("Verified"), "yes") || !identical(field("Kind"), "run") ||
+      any(grepl("^Re-run\\s*:", lines))) {
+    return(NULL)
+  }
+  r <- tryCatch(tflspec::.csv_read(csv, colClasses = "character"),
+                error = function(e) NULL)
+  need <- c("part", "program", "output_id", "status", "md5")
+  if (is.null(r) || !nrow(r) || !all(need %in% names(r))) return(NULL)
+  data.frame(run = run, started = .as_time(field("Started")),
+             finished = fin, r[need],
+             path = normalizePath(path, winslash = "/", mustWork = FALSE),
              stringsAsFactors = FALSE)
 }
 
@@ -32,24 +93,24 @@
 
 .run_index_memo <- new.env(parent = emptyenv())
 
-# Every finished run of the study, newest first (tflspec::tfl_run_index()),
-# read again only when a run ended since; the empty index when it cannot be
-# read.
+# Every finished run of the study, newest first (.run_index_read()), read
+# again only when a run ended since; the empty index when it cannot be read.
 .run_index <- function(study) {
   path <- study$path
   key <- .run_index_stamp(path)
   hit <- .run_index_memo[[path]]
   if (!is.null(hit) && identical(hit$key, key)) return(hit$idx)
-  idx <- tryCatch(tflspec::tfl_run_index(path), error = function(e) NULL)
+  idx <- tryCatch(.run_index_read(path), error = function(e) NULL)
   if (!is.data.frame(idx)) idx <- .empty_run_index()
   .run_index_memo[[path]] <- list(key = key, idx = idx)
   idx
 }
 
-# The latest run that made each id without error (the rule of
-# tflspec::tfl_latest_run(), from the index read once): `output_id`, `path`
-# (the batch folder), `finished`, `md5` (of the program it ran); NA where
-# there is none.  `part`: "tfl" (the report) or "ard" (its ARD).
+# The latest run that made each id without error, from the index read once
+# (a failed run still answers for the reports it made; a run of the ARD only
+# answers for the ARD): `output_id`, `path` (the batch folder), `finished`,
+# `md5` (of the program it ran); NA where there is none.  `part`: "tfl" (the
+# report) or "ard" (its ARD).
 .latest_ok <- function(study, ids, part = "tfl", idx = .run_index(study)) {
   ids <- as.character(ids)
   x <- idx[idx$part %in% part & idx$status %in% "OK" & !is.na(idx$output_id) &

@@ -28,8 +28,11 @@
                                as.character))
   expect_true(length(for_planner) > 0L)
   # (until tflspec drops the kit, its own copies of the kit's names are the kit's)
+  # (the runner moved to tflplanner, internal: a tflspec that still exports
+  # it does not list it either)
   own <- setdiff(getNamespaceExports("tflspec"),
-                 c(for_planner, .manual_kit(), "tflspec_ai_manual"))
+                 c(for_planner, .manual_kit(), "tflspec_ai_manual",
+                   "tfl_runner_file", "tfl_runner_code", "tfl_run_index", "tfl_latest_run"))
   union(own, .manual_kit())
 }
 
