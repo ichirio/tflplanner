@@ -1709,7 +1709,7 @@
 "The row's name; the analysis items read it by this id.","行の名前。解析の項目はこの ID で読む。"
 "The dataset the row reads: a study dataset or a row above.","行が読むデータセット：試験のデータセットか、上の行。"
 "The analysis set the row keeps (data.yml's where).","行で絞る解析対象集団（data.yml の where）。"
-"The row whose subjects are kept (inner join); none keeps all.","被験者を絞る行（inner join）。なしならすべて残す。"
+"The row whose subjects are kept (inner join); blank: the report's subject-level row adsl_sub, when one is above (SR0237); none keeps all.","被験者を絞る行（inner join）。空欄なら、上にある症例レベルの行 adsl_sub（SR0237）。なしならすべて残す。"
 "The columns the subjects of subjects_in are kept by (default: USUBJID).","subjects_in の被験者と照合する列（被験者の照合キー。デフォルト：USUBJID）。"
 "Columns of the subjects' row added by USUBJID.","USUBJID で結合して足す、被験者の行の列。"
 "The records kept.","残すレコード。"
