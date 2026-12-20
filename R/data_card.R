@@ -38,16 +38,26 @@
 # C -- is one label, its lines under it).  `value(name)` the report's value
 # of a param; `step_of(name)` its step ("data" when the data step's);
 # `input_id(name)` the input of a param, `own_id(field)` of a field the
-# report writes itself (its own row's fields, any row's id: 3-6-6-2)
-.dcard_field_ui <- function(fs, t, value, step_of, input_id, own_id = NULL) {
+# report writes itself.  A template row's field the template fixes is an
+# input like a row of the report's own (canon 12-20: the same form for both):
+# `over(field)` the report's value written over it (NULL: none), a changed
+# one shown so with the template's value under it.  A value the template
+# computes ({rec_then}) is shown as `computed(name)` gives it, read only,
+# with what it is made from.
+.dcard_field_ui <- function(fs, t, value, step_of, input_id, own_id = NULL,
+                            over = function(field) NULL, computed = function(name) NULL) {
   field <- fs$field[[1L]]
   note <- function(...) shiny::div(class = "text-muted rp-dc-note", ...)
   inp <- function(id, v, ph = NULL, title = NULL, cls = "", size = NULL) shiny::tags$input(
     type = "text", id = id, value = v %||% "", placeholder = ph, title = title, size = size,
     class = paste("form-control form-control-sm", cls))
+  made_from <- function(f) if (!is.null(f$via) && !all(is.na(unlist(f$via))) && length(unlist(f$via)))
+    note(sprintf(t("Made from the template's arguments: %s"), paste(unlist(f$via), collapse = "; ")))
   line <- function(f) {
     prm <- unlist(f$params)
-    edit <- if (identical(field, "id")) "own" else f$edit %||% "own"
+    edit <- f$edit %||% "own"
+    if (identical(edit, "fixed") && !length(.dcard_params_in(f$text))) edit <- "tpl"
+    if (identical(field, "id")) edit <- if (identical(f$edit, "own")) "own" else "tpl"
     switch(edit,
       param = {
         nm <- prm[[1L]]
@@ -68,18 +78,41 @@
           inp(input_id(b$param), value(b$param), ph = b$param,
               title = sprintf(t("Template argument %s"), b$param), cls = "w-auto rp-dc-in",
               size = max(6L, nchar(value(b$param) %||% "") + 2L))),
-        if (!is.null(f$via) && !all(is.na(unlist(f$via))) && length(unlist(f$via)))
-          note(sprintf(t("Made from the template's arguments: %s"), paste(unlist(f$via), collapse = "; ")))),
+        made_from(f)),
+      # (the code a computed value makes, as the report's params make it)
       fixed = shiny::tagList(
-        shiny::div(class = "font-monospace small rp-dc-ro", f$text),
-        if (!is.null(f$via) && !all(is.na(unlist(f$via))) && length(unlist(f$via)))
-          note(sprintf(t("Made from the template's arguments: %s"), paste(unlist(f$via), collapse = "; ")))),
+        shiny::div(class = "font-monospace small rp-dc-ro", .dcard_fill(f$text, computed)),
+        made_from(f)),
+      tpl = {
+        o <- over(field)
+        ch <- !is.null(o) && !identical(o, f$text)
+        shiny::tagList(
+          inp(own_id(field), if (ch) o else f$text, cls = if (ch) "border-warning rp-dc-changed"),
+          if (ch) note(sprintf(t("The template's value: %s"), f$text)))
+      },
       own = inp(own_id(field), f$text))
   }
   shiny::div(class = "d-flex gap-2 mb-1 rp-dc-field", `data-field` = field,
     shiny::tags$label(class = "small pt-1 rp-dc-lab", t(.dcard_labels[[field]])),
     shiny::div(class = "flex-grow-1 d-grid gap-1",
       lapply(seq_len(nrow(fs)), function(i) shiny::div(line(as.list(fs[i, ]))))))
+}
+
+# The params a text names ({name})
+.dcard_params_in <- function(text) {
+  m <- regmatches(text, gregexpr("\\{[A-Za-z_][A-Za-z0-9_.]*\\}", text))[[1L]]
+  substr(m, 2L, nchar(m) - 1L)
+}
+
+# A text with each computed value put in ({rec_then} -> its code); one
+# not known left as written
+.dcard_fill <- function(text, computed) {
+  for (nm in .dcard_params_in(text)) {
+    v <- computed(nm)
+    if (!is.null(v) && length(v) && !is.na(v[1L]))
+      text <- gsub(paste0("{", nm, "}"), paste(v, collapse = "\n"), text, fixed = TRUE)
+  }
+  text
 }
 
 # "PARAMCD == \"{param}\"" -> its fixed bits and its params, in order
@@ -101,14 +134,16 @@
 
 # The card: a box per data row, in the map's order; `own` the rows the
 # report added (a data frame of the fields, one row each), drawn the same
-.dcard_ui <- function(map, t, value, step_of, input_id, own = NULL, own_id = NULL) {
+.dcard_ui <- function(map, t, value, step_of, input_id, own = NULL, own_id = NULL,
+                      over = function(row, field) NULL, computed = function(name) NULL) {
   rows <- unique(map$row_id[order(map$order %||% seq_len(nrow(map)))])
   one <- function(fields, kind, from_tpl, rid) {
     shown <- fields[fields$field %in% .dcard_shown, , drop = FALSE]
     more <- fields[!fields$field %in% .dcard_shown, , drop = FALSE]
     draw <- function(d) lapply(unique(d$field), function(k) .dcard_field_ui(
       d[d$field == k, , drop = FALSE], t, value, step_of, input_id,
-      own_id = function(fld) own_id(rid, fld)))
+      own_id = function(fld) own_id(rid, fld), over = function(fld) over(rid, fld),
+      computed = computed))
     shiny::div(
       class = "rp-b-card mb-2 rp-dc-row", `data-row` = rid, `data-kind` = kind,
       shiny::div(class = "d-flex justify-content-between align-items-baseline mb-1",

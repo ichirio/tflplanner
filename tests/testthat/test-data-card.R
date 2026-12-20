@@ -21,12 +21,13 @@ dcard_map <- function() {
   m
 }
 
-dcard_html <- function(own = NULL) {
+dcard_html <- function(own = NULL, over = function(row, field) NULL) {
   vals <- list(population = "ITTFL", param = "OS", where = "", by = "TRT01P", has_cmp = "TRUE")
   as.character(.dcard_ui(dcard_map(), identity, value = function(n) vals[[n]],
                          step_of = function(n) if (n == "by") "ard" else "data",
                          input_id = function(n) paste0("dcp_", n), own = own,
-                         own_id = function(r, f) paste0("dco_", r, "_", f)))
+                         own_id = function(r, f) paste0("dco_", r, "_", f), over = over,
+                         computed = function(n) if (n == "rec_then") "mutate(AVAL = AVAL / 30.4375)"))
 }
 
 test_that("a part's text is split into its fixed bits and its params", {
@@ -58,7 +59,9 @@ test_that("3-6-6-1: a param's field edits its value and names it; a part's param
   # (by is the analysis step's: shown, no input here)
   expect_false(grepl('id="dcp_by"', h, fixed = TRUE))
   expect_match(h, "Template argument by, set in step 2 analysis", fixed = TRUE)
-  # (a computed value: its text, and what it is made from)
+  # (a computed value: the code it makes, read only, and what it is made from)
+  expect_match(h, "mutate(AVAL = AVAL / 30.4375)", fixed = TRUE)
+  expect_false(grepl("{rec_then}", h, fixed = TRUE))
   expect_match(h, "rec_then &lt;- time_unit", fixed = TRUE)
 })
 
@@ -81,4 +84,16 @@ test_that("a computed value in a field: its params, each an input, and what it i
   expect_false(grepl('id="dcp_rec_where"', r, fixed = TRUE))
   expect_match(r, "Made from the template's arguments: rec_where", fixed = TRUE)
   expect_false(grepl('data-field="when"', h, fixed = TRUE))
+})
+
+test_that("a template row's fixed field is an input like an own row's; a changed one shows the template's value", {
+  h <- dcard_html()
+  expect_match(h, 'id="dco_adtte_sub_subjects_in"[^>]*value="adsl_sub"', perl = TRUE)
+  expect_false(grepl("The template's value", h, fixed = TRUE))
+  h <- dcard_html(over = function(row, field) if (row == "adtte_sub" && field == "subjects_in") "adsl_saf")
+  expect_match(h, 'id="dco_adtte_sub_subjects_in"[^>]*value="adsl_saf"', perl = TRUE)
+  expect_match(h, "The template's value: adsl_sub", fixed = TRUE)
+  # (written back as the template's: no longer shown changed)
+  h <- dcard_html(over = function(row, field) if (field == "subjects_in") "adsl_sub")
+  expect_false(grepl("The template's value", h, fixed = TRUE))
 })
