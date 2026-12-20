@@ -1289,14 +1289,13 @@
   .error_view(conditionMessage(e), t)
 }
 
-# A report's set written where it has no subject row to apply to
+# A report's set written where it has no subject-level row to apply to
 # (tflspec::tfl_set_report_set() stops, class tflspec_no_subject_row,
 # tflspec#1156): the report and the set named, and what to do
 .no_subject_row_text <- function(id, population, t = identity) {
   id <- as.character(id %||% NA_character_)[1L]
-  sprintf(t(paste0("%s has no subject row (the data row with population that makes its subjects), ",
-                   "so the analysis set %s cannot be set. Add a subject row with population to its data, ",
-                   "or choose a template whose data has one.")),
+  sprintf(t(paste0("%s has no subject-level row (the row that writes population), so the analysis set %s ",
+                   "cannot be set. Add a subject-level row to its data, or choose a template whose data has one.")),
           if (is.na(id)) t("This report") else id, as.character(population)[1L])
 }
 

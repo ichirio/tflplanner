@@ -20,4 +20,4 @@
 "Fill in %s in %s.","%sを %s で入れてください。"
 "%s or %s","%sか %s"
 "%s and %s","%sと %s"
-"%s has no subject row (the data row with population that makes its subjects), so the analysis set %s cannot be set. Add a subject row with population to its data, or choose a template whose data has one.","%s には被験者の行（population を書く、被験者を作るデータの行）がないため、解析対象集団 %s を設定できません。データに population を書いた被験者の行を追加するか、被験者の行があるテンプレートを選んでください。"
+"%s has no subject-level row (the row that writes population), so the analysis set %s cannot be set. Add a subject-level row to its data, or choose a template whose data has one.","%s には症例レベルの行（population を書く行）がないため、解析対象集団 %s を設定できません。data に症例レベルの行を追加するか、症例レベルの行があるテンプレートを選んでください。"

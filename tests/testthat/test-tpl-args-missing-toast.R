@@ -133,11 +133,11 @@ test_that("en: a clear English text; once a variable is filled in, the ARD code 
   })
 })
 
-test_that("a set on a report with no subject row: tflspec's stop said in the app's language, nothing written (tflspec#1156)", {
+test_that("a set on a report with no subject-level row: tflspec's stop said in the app's language, nothing written (tflspec#1156)", {
   id <- toast_study("ja")
   path <- open_study(id)$path
-  # (a study's own template whose data has no subject row, and a report of it)
-  writeLines(c("name: t_ae_records", "label: AE records (no subject row)",
+  # (a study's own template whose data has no subject-level row, and a report of it)
+  writeLines(c("name: t_ae_records", "label: AE records (no subject-level row)",
                "extends: [page_standard, style_table]",
                "data:", "  - {id: rec_ae, from: ADAE}",
                "analysis:", "  - {id: AE, method: categorical, data: rec_ae, by: [TRT01A], variables: [AEDECOD]}",
@@ -171,5 +171,5 @@ test_that("a set on a report with no subject row: tflspec's stop said in the app
   # (English)
   e <- structure(class = c("tflspec_no_subject_row", "error", "condition"),
                  list(message = "x", call = NULL, output_id = "T-NS", population = "SAF"))
-  expect_match(.error_text(e), "^T-NS has no subject row .*Add a subject row with population")
+  expect_match(.error_text(e), "^T-NS has no subject-level row .*Add a subject-level row to its data")
 })

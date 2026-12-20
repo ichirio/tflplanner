@@ -131,11 +131,11 @@ test_that("a report's analysis set is read and set where its file has it: the da
   expect_identical(names(o4$data), c("population", "steps"))
   expect_identical(o4$data$steps, old$data$steps)
   expect_null(o4$common)
-  # (a table with no subject row: the writer stops, a set on no data is an
+  # (a table with no subject-level row: the writer stops, a set on no data is an
   # error -- tflspec#1156; the screen's text names the report and the set)
   e <- expect_error(.o_set_population(list(id = "T-1", kind = "table"), "SAF"),
                     class = "tflspec_no_subject_row")
-  expect_match(.error_text(e), "^T-1 has no subject row .* the analysis set SAF cannot be set")
+  expect_match(.error_text(e), "^T-1 has no subject-level row .* the analysis set SAF cannot be set")
   expect_match(.error_text(e, function(x) tr(x, "ja")), "^T-1 \u306b\u306f")
 })
 
