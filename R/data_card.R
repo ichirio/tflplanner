@@ -44,7 +44,14 @@
   d <- o[["data"]]
   if (!.dcard_is_rows(d)) return(NULL)
   ad <- o[["ard"]][["analysis_data"]]
-  c(d, if (is.list(ad) && !is.object(ad) && is.null(names(ad))) ad) %||% list()
+  .dcard_once(c(d, if (is.list(ad) && !is.object(ad) && is.null(names(ad))) ad) %||% list())
+}
+
+# entries once: a row by its id (the first), another entry as written
+# (a model that keeps the rows in both places gives each once)
+.dcard_once <- function(x) {
+  ids <- vapply(x, function(r) if (.dcard_is_row(r)) .dcard_id(r) else NA_character_, "")
+  x[ifelse(is.na(ids), !duplicated(x), !duplicated(ids))]
 }
 
 # ... and put there: written as the file says them (data:) and read back,
@@ -77,16 +84,17 @@
   bare <- .dcard_put_rows(o, NULL)
   res <- Filter(.dcard_is_row, .dcard_own(.tpl_resolve_kept(bare, study, .dcard_resolved_cache)) %||% list())
   raw <- Filter(.dcard_is_row, raw %||% list())
-  if (!length(res)) return(raw)
+  # (each row keeps the template's text of it: attribute "raw")
+  if (!length(res)) return(lapply(raw, function(r) structure(r, raw = r)))
   rid <- vapply(raw, .dcard_id, "")
-  empty <- function(v) is.null(v) || !length(v) || (is.character(v) && !any(nzchar(v)))
   lapply(res, function(r) {
     k <- match(.dcard_id(r), rid)
     if (is.na(k)) return(r)
-    for (key in names(raw[[k]])) if (empty(r[[key]])) r[key] <- list(raw[[k]][[key]])
-    r
+    for (key in names(raw[[k]])) if (.dcard_empty(r[[key]])) r[key] <- list(raw[[k]][[key]])
+    structure(r, raw = raw[[k]])
   })
 }
+.dcard_empty <- function(v) is.null(v) || !length(v) || (is.character(v) && !any(nzchar(v)))
 
 # the place of the report's entry of row `id` in its data: (NA: none)
 .dcard_at <- function(own, id) {
@@ -102,15 +110,15 @@
 # Attribute "kept": the report's entries that are no row (`!unset {id:
 # x}` ...), kept as written.
 .dcard_rows <- function(tpl, own) {
-  tpl <- Filter(.dcard_is_row, tpl %||% list())
-  own <- if (.dcard_is_rows(own)) own %||% list() else list()
+  tpl <- .dcard_once(Filter(.dcard_is_row, tpl %||% list()))
+  own <- if (.dcard_is_rows(own)) .dcard_once(own %||% list()) else list()
   tid <- vapply(tpl, .dcard_id, "")
   mine <- Filter(.dcard_is_row, own)
   oid <- vapply(mine, .dcard_id, "")
   rows <- c(
     lapply(seq_along(tpl), function(i) {
       k <- match(tid[i], oid)
-      list(id = tid[i], tpl = tpl[[i]], over = if (!is.na(k)) mine[[k]])
+      list(id = tid[i], tpl = tpl[[i]], over = if (!is.na(k)) mine[[k]], raw = attr(tpl[[i]], "raw"))
     }),
     lapply(which(!oid %in% tid), function(k) list(id = oid[k], tpl = NULL, over = mine[[k]])))
   for (i in seq_along(rows)) {
@@ -221,6 +229,54 @@
   is.character(v) && length(v) == 1L && !is.na(v) && nzchar(trimws(v)) && !trimws(v) %in% others
 }
 
+# The kinds of data rows the definitions say (their `rows`: each field's
+# kind of row, `all` a field of every row) -- character() for definitions
+# without it
+.dcard_kinds <- function(defs) {
+  if (!"rows" %in% names(defs)) return(character())
+  setdiff(unique(stats::na.omit(as.character(defs$rows))), c("all", ""))
+}
+# ... a field's (NA: every row's)
+.dcard_kind_of <- function(defs, k) {
+  v <- as.character(unlist(.arg_def(defs, k)$rows))[1L]
+  if (length(v) && !is.na(v) && nzchar(v) && !identical(v, "all")) v else NA_character_
+}
+
+# The kind of row `i` the report added (NA: definitions without kinds):
+# `fresh`, the kind it was added as in this session; else the kind of the
+# fields it sets, when they say one; else a row another row names by a
+# field that picks a row (objects(data)) is of the kind that field's row is
+# not; else the kind of the rows that name others.  Nothing is saved for it.
+.dcard_kind <- function(rows, i, defs, fresh = NULL) {
+  kinds <- .dcard_kinds(defs)
+  if (!length(kinds)) return(NA_character_)
+  if (length(fresh) == 1L && fresh %in% kinds) return(fresh)
+  r <- rows[[i]]
+  set <- setdiff(names(Filter(function(k) !is.null(.dcard_value(r, k)),
+                              stats::setNames(nm = names(r$over)))), "id")
+  k <- intersect(unique(vapply(set, function(x) .dcard_kind_of(defs, x), "")), kinds)
+  if (length(k) == 1L) return(k)
+  namers <- defs$name[vapply(defs$name, function(f) {
+    !is.na(.dcard_kind_of(defs, f)) &&
+      any(grepl("objects(data)", unlist(.arg_def(defs, f)$choices), fixed = TRUE))
+  }, NA)]
+  for (f in namers) {
+    by <- vapply(rows[-i], function(x) as.character(unlist(.dcard_value(x, f)))[1L] %||% NA_character_, "")
+    other <- setdiff(kinds, .dcard_kind_of(defs, f))
+    if (r$id %in% by && length(other) == 1L) return(other)
+  }
+  if (length(namers)) .dcard_kind_of(defs, namers[[1L]]) else kinds[[1L]]
+}
+
+# a template field's value that is one "{param}" of an argument the
+# template's cards draw (`drawn`): that argument's name, else NULL
+.dcard_param_of <- function(raw, drawn) {
+  x <- as.character(unlist(raw))
+  if (length(x) != 1L || is.na(x)) return(NULL)
+  m <- regmatches(x, regexec("^[{]([A-Za-z][A-Za-z0-9_.]*)[}]$", x))[[1L]]
+  if (length(m) == 2L && m[[2L]] %in% drawn) m[[2L]]
+}
+
 # What the choices of row `i`'s fields are made from (.choice_values()'s
 # ctx): the study's datasets and populations, the rows above it
 # (objects(data)), the columns of a dataset or of a row (by the dataset it
@@ -251,20 +307,33 @@
        args = Filter(Negate(is.null), args))
 }
 
-# One row's card: its fields by the definitions (`defs`, a row each key) --
-# required and key ones and those with a value above, the rest in the fold
-# (a key that needs another, `only_with`, only when that one has a value).
-# A template row's field: the template's value its hint, the report's
-# its value; its id read only, no remove.  `sources`: .dcard_sources().
-.dcard_card <- function(r, defs, sources, lang = "en", template = NULL) {
+# One row's card: its fields by the definitions (`defs`, a row each key;
+# a key that needs another, `only_with`, only when that one has a value).
+# A template row: the required fields, those the template sets and those
+# the report sets above, the rest in the fold -- a field that is one
+# "{param}" of an argument drawn on the template's cards (`drawn`) folded,
+# its note naming that argument and its value.  A row the report added:
+# the fields of its kind (`kind`, .dcard_kind(); NA: every field), the
+# required and key ones and those with a value above.  A template row's
+# field: the template's value its hint, the report's its value; its id
+# read only, no remove.  `sources`: .dcard_sources().
+.dcard_card <- function(r, defs, sources, lang = "en", template = NULL, drawn = character(),
+                        kind = NA_character_) {
   t <- function(x) tr(x, lang)
   tpl <- !is.null(r$tpl)
   has <- function(k) !is.null(.dcard_value(r, k))
-  given <- function(k) !is.null(r$over[[k]]) || (tpl && !is.null(r$tpl[[k]]))
   keys <- defs$name[vapply(defs$name, function(k) {
     need <- as.character(unlist(.arg_def(defs, k)$only_with))
     all(vapply(need, has, NA))
   }, NA)]
+  # (a row of the report's own: the fields of its kind, and any it has)
+  if (!tpl && !is.na(kind)) {
+    keys <- keys[vapply(keys, function(k) {
+      kk <- .dcard_kind_of(defs, k)
+      is.na(kk) || identical(kk, kind) || has(k)
+    }, NA)]
+  }
+  param_of <- function(k) if (tpl) .dcard_param_of(r$raw[[k]], drawn)
   field <- function(k) {
     d <- .arg_def(defs, k)
     hint <- if (tpl) .dcard_text(r$tpl[[k]])
@@ -282,14 +351,27 @@
     # (the template's value under the field where the field cannot hint
     # it, or the report's is over it)
     look <- field_look(d, k, v, field_ctx("card", lang = lang, type = d$type, sources = sources))
-    if (!is.null(hint) && !identical(k, "id") && (!is.null(v) || look %in% c("table", "map", "logical"))) {
+    a <- param_of(k)
+    if (!is.null(a)) {
+      # (the value is a template argument's: said, with what it is now)
+      now <- if (identical(hint, .dcard_text(r$raw[[k]]))) t(.none_word) else hint
+      f <- htmltools::tagAppendChild(f, shiny::div(class = "rp-field-hint rp-dc-param",
+                                                   sprintf(t("= %s (template argument): %s"), a, now)))
+    } else if (!is.null(hint) && !identical(k, "id") && (!is.null(v) || look %in% c("table", "map", "logical"))) {
       f <- htmltools::tagAppendChild(f, shiny::div(class = "rp-field-hint rp-dc-tpl",
                                                    sprintf(t("The template's value: %s"), hint)))
     }
     f
   }
-  tier <- vapply(keys, function(k) as.character(.arg_def(defs, k)$tier %||% NA_character_)[1L], "")
-  up <- keys[tier %in% c("required", "key") | vapply(keys, given, NA)]
+  up <- if (tpl) {
+    keys[vapply(keys, function(k) {
+      isTRUE(.arg_def(defs, k)$required) || !is.null(r$over[[k]]) ||
+        (!.dcard_empty(r$tpl[[k]]) && is.null(param_of(k)))
+    }, NA)]
+  } else {
+    tier <- vapply(keys, function(k) as.character(.arg_def(defs, k)$tier %||% NA_character_)[1L], "")
+    keys[tier %in% c("required", "key") | vapply(keys, function(k) !is.null(r$over[[k]]), NA)]
+  }
   low <- setdiff(keys, up)
   fn <- as.character(attr(defs, "fn")$fn %||% "data_row")[1L]
   builder_card(r$cid, fn, label = r$id, lang = lang, switchable = FALSE,
@@ -302,19 +384,35 @@
                                            rest = low, fields = lapply(low, field))))
 }
 
-# The step's cards, a row each (.dcard_rows()), and "+ Add a data row";
+# The step's cards, a row each (.dcard_rows()), and "+ Add a data row" --
+# one a kind of row where the definitions say kinds (tpl_dc_add__<kind>);
 # the report's entries that are no row shown as written.  `sources_of(i)`:
-# row i's .dcard_sources().  NULL without the definitions.
-.dcard_ui <- function(rows, defs, sources_of, lang = "en", template = NULL) {
+# row i's .dcard_sources(); `kind_of(i)`: a row the report added, its kind
+# (.dcard_kind()); `drawn`: the arguments the template's cards draw.  NULL
+# without the definitions.
+.dcard_ui <- function(rows, defs, sources_of, lang = "en", template = NULL, drawn = character(),
+                      kind_of = function(i) NA_character_) {
   if (!is.data.frame(defs) || !nrow(defs)) return(NULL)
   t <- function(x) tr(x, lang)
   kept <- attr(rows, "kept")
+  kinds <- .dcard_kinds(defs)
+  add <- paste0("+ ", t("Add a data row"))
   shiny::div(
     class = "rp-dc mb-2",
-    lapply(seq_along(rows), function(i) .dcard_card(rows[[i]], defs, sources_of(i), lang, template)),
+    lapply(seq_along(rows), function(i) {
+      .dcard_card(rows[[i]], defs, sources_of(i), lang, template, drawn = drawn,
+                  kind = if (is.null(rows[[i]]$tpl)) kind_of(i) else NA_character_)
+    }),
     if (length(kept)) shiny::div(
       class = "small text-muted",
       t("The report's data: entries kept as written:"),
       shiny::tags$pre(class = "small mb-1", yaml::as.yaml(kept))),
-    .btn("tpl_dc_add", paste0("+ ", t("Add a data row")), class = "btn-sm btn-outline-primary"))
+    if (!length(kinds)) .btn("tpl_dc_add", add, class = "btn-sm btn-outline-primary") else
+      shiny::div(class = "d-flex flex-wrap gap-1", lapply(kinds, function(k) {
+        .btn(paste0("tpl_dc_add__", k), paste0(add, ": ", t(.dcard_kind_words[[k]] %||% k)),
+             class = "btn-sm btn-outline-primary")
+      })))
 }
+
+# a kind of row's words on its "Add" button (a kind not listed: its name)
+.dcard_kind_words <- list(subject = "Subject-level row", records = "Record-level row")

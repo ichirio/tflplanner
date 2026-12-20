@@ -64,6 +64,10 @@ button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
 .rp-field-label { font-size: 12.5px; margin-bottom: .1rem; display: flex; align-items: center;
   gap: .25rem; flex-wrap: wrap; }
 .rp-field-label .rp-req { color: #dc3545; font-weight: 600; }
+/* a field's own notes: small and grey, under its control (never read as
+   the next field's heading); the "in order" mark on its label's line */
+.rp-field-hint { font-size: 11px; color: #6b7280; margin-top: .1rem; }
+.rp-field-label .rp-ordered-hint { font-size: 11px; color: #6b7280; font-weight: normal; }
 .rp-field-label .rp-help-link { font-family: Consolas, 'Courier New', monospace; font-size: 11px;
   color: #6b7280; text-decoration: none; }
 .rp-field-row { display: flex; align-items: center; gap: .3rem; }

@@ -1241,10 +1241,17 @@
     ds <- sort(unique(c(names(d), toupper(stats::na.omit(rv$p$ard$datasets$dataset)))))
     pops <- as.character(.study_set_rows(rv$p)$population_id)
     tpl_dc_observe(vapply(st$rows, function(r) r$cid, ""), defs$name)
+    tpl_dc_observe_add(.dcard_kinds(defs))
     .dcard_ui(st$rows, defs, function(i) {
       .dcard_sources(st$rows, i, ds, pops, cols = function(x) names(d[[toupper(x)]]),
                      fill = function(x) .tpl_fill_one(x, args, prm))
-    }, lang, st$tp$name)
+    }, lang, st$tp$name,
+    # (the arguments the template's cards draw: a row's field that is one
+    # of them is said so, not drawn twice)
+    drawn = names(.tpl_shown(prm)),
+    kind_of = function(i) {
+      .dcard_kind(st$rows, i, defs, fresh = tpl_dc_fresh[[paste0(id, "\r", st$rows[[i]]$id)]])
+    })
   }
   # (the report's data: written; `redraw` FALSE: the cards stay as they
   # are, a field typed in keeps its focus)
@@ -1294,12 +1301,30 @@
     new <- .dcard_drop(st$own, r$id)
     if (!is.null(new)) tpl_dc_write(id, new)
   }
-  shiny::observeEvent(input$tpl_dc_add, {
+  # "+ Add a data row" (`kind`: the kind of row its button adds, kept for
+  # this session only -- nothing is saved for it; the row's fields say it
+  # once they are set, .dcard_kind())
+  tpl_dc_fresh <- new.env()
+  tpl_dc_add_row <- function(kind = NULL) {
     id <- current()
     st <- tpl_dc_state(id)
     new <- if (!is.null(st)) .dcard_add(st$own, st$rows)
-    if (!is.null(new)) tpl_dc_write(id, new)
-  })
+    if (is.null(new)) return()
+    if (!is.null(kind)) assign(paste0(id, "\r", .dcard_id(new[[length(new)]])), kind, envir = tpl_dc_fresh)
+    tpl_dc_write(id, new)
+  }
+  shiny::observeEvent(input$tpl_dc_add, tpl_dc_add_row())
+  tpl_dc_observe_add <- function(kinds) {
+    for (k in kinds) {
+      b <- paste0("tpl_dc_add__", k)
+      if (exists(b, envir = tpl_dc_obs, inherits = FALSE)) next
+      assign(b, TRUE, envir = tpl_dc_obs)
+      local({
+        k <- k
+        shiny::observeEvent(input[[paste0("tpl_dc_add__", k)]], tpl_dc_add_row(k), ignoreInit = TRUE)
+      })
+    }
+  }
   # the cards' inputs observed once a card id (a card is a row's by its
   # place: the observers stay, and read the row there when they fire)
   tpl_dc_obs <- new.env()
