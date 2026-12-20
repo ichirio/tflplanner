@@ -37,6 +37,7 @@ label: Estimate with limits over x
 extends: [page_standard, style_figure]
 params:
   population:
+    role: population
     type: string
     input: pick
     choices: populations
