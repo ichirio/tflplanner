@@ -200,7 +200,7 @@
     id <- v$output_id[.dt_row_shown(input$outputs_dbl, input$outputs_rows_current)]
     if (!length(id) || is.na(id)) return()
     shiny::updateSelectInput(session, "target", selected = id)
-    go(switch(report_info(rv$p, id)$type, listing = "lf", figure = "designer",
+    go(switch(report_info(rv$p, id)$type, listing = "lf", figure = "content",
               "tables"))
   })
   shiny::observeEvent(input$outputs_rows_selected, {
