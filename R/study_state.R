@@ -179,7 +179,16 @@
 .program_key_series <- function(p) {
   dir <- .code_context$root %||% p$spec$study$dir
   if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !nzchar(dir)) return(NULL)
-  .series_copy_md5(dir)
+  # (a pass over every report -- .code_hash_pass() -- reads the copy once:
+  # its files do not change during it)
+  pass <- .code_hash_rec$pass
+  if (is.null(pass)) return(.series_copy_md5(dir))
+  m <- pass$series[[dir]]
+  if (is.null(m)) {
+    m <- .series_copy_md5(dir)
+    .code_hash_rec$pass$series[[dir]] <- m
+  }
+  m
 }
 
 # The study keys a report's program is written from (#738): the planner's

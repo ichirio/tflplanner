@@ -713,9 +713,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
   spec <- .code_spec(x)
   o <- spec$outputs[[output_id]]
   if (is.null(o) || is.null(spec$study)) return(NULL)
-  said <- union(names(o$tokens),
-                names(tryCatch(tflspec::tfl_resolve_output(o, spec$study)$tokens,
-                               error = function(e) NULL)))
+  said <- .tokens_said(o, spec$study)
   i <- match(output_id, x$outputs$output_id)
   add <- list()
   if (!is.na(i)) {
@@ -731,6 +729,15 @@ program_code <- function(x, output_id, date = Sys.Date()) {
   if (length(o$tokens)) o$tokens <- .page_sheet_text(list(tokens = o$tokens))$tokens
   if (length(add)) add <- .page_sheet_text(list(tokens = add))$tokens
   list(output = o, study = spec$study, tokens = if (length(add)) add)
+}
+
+# The names of the tokens a report's layers give (tflspec's merged set,
+# tfl_resolve_output()$tokens): its own `tokens:`, study.yml's, options.yml's
+# and its series copies' defaults -- read off the study spec, not by
+# resolving the report again
+.tokens_said <- function(o, st) {
+  unique(c(names(o$tokens), names(st$study$tokens), names(st$options$tokens),
+           names(st$series_tokens)))
 }
 
 # A study spec's page text as its sheets' cells mean it (.page_sheet_text()):
