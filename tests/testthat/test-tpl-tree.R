@@ -166,4 +166,11 @@ test_that("2-4-7-1-3: the order is a small switch under the list's heading, no f
   expect_false(grepl(">Order of the templates<", h, fixed = TRUE))
   expect_match(h, "rp-tpl-order small", fixed = TRUE)
   expect_match(h, "Hierarchy view", fixed = TRUE)
+test_that("2-4-7-3: a style's line says it is one (the page waits for a template's steps only)", {
+  skip_if_not(dir.exists(tflspec::tfl_series_dir("tflspec_v1")))
+  tr <- .tpl_tree("table", .tpl_tree_rows(NULL))
+  h <- as.character(.tpl_tree_input("x", NULL, tr, "table", identity, desc = function(n) ""))
+  expect_match(h, '&quot;name&quot;:&quot;style_table&quot;[^>]*&quot;style&quot;:true', perl = TRUE)
+  expect_match(h, '&quot;name&quot;:&quot;t_summary&quot;[^>]*&quot;style&quot;:false', perl = TRUE)
+  expect_false(grepl("modal_how", .tpl_js, fixed = TRUE))
 })

@@ -31,7 +31,8 @@
       value = r$name, txt, selected = if (identical(r$name, selected)) NA,
       `data-data` = jsonlite::toJSON(list(
         value = r$name, text = txt, path = r$path, name = short, desc = d,
-        depth = r$depth, warn = w, tip = w, bn = r$by_name), auto_unbox = TRUE))
+        depth = r$depth, warn = w, tip = w, bn = r$by_name,
+        style = identical(r$group, "page_look")), auto_unbox = TRUE))
   }
   groups <- lapply(names(heads), function(g) {
     at <- which(tree$group == g)
