@@ -127,9 +127,6 @@ test_that("a figure's draft keeps its own file through the check: its page, its 
   skip_if_not_installed("haven")
   d <- dc_study(withr::local_tempdir())
   f <- dc_draft(d, "F-14-2-2")
-  writeLines(c("id: F-14-2-2", "kind: figure", "label: Kaplan-Meier Plot of Overall Survival",
-               "template:", "  name: tflspec_v1/f_km", "  from: ADTTE", "  subject_from: ADSL",
-               "  population: ITT", "  param: OS", "  by: TRT01P", "  legend_position: inside"), f)
   o <- tflspec::tfl_read_output(f)
   o$page$titles <- list("1" = list(center = "Figure 14.2.2"), "2" = list(center = "Kaplan-Meier Plot of Overall Survival"))
   o$page$footer <- list("1" = list(left = "CI = confidence interval."))
@@ -171,10 +168,10 @@ test_that("a page line with a key that is no cell (an unquoted comma): an error 
 test_that("every shipped example draft checks clean: no ERROR or WARNING, built", {
   skip_on_cran()
   skip_if_not_installed("haven")
-  # (the example study: its TOC, its five ADaM files, its analysis sets ITT / SAF; the four drafts)
+  # (the example study: its TOC, its five ADaM files, its analysis sets ITT / SAF; the five drafts)
   d <- dc_study(withr::local_tempdir())
   ex <- list.files(system.file("ai", "example", "drafts", package = "tflplanner"))
-  expect_length(ex, 4L)
+  expect_length(ex, 5L)
   withr::local_options(tflspec.outputs_dir = file.path("ai", "spec", "outputs"))
   st <- tflspec::tfl_read_study_spec(d)
   p <- suppressWarnings(tflspec::tfl_check_spec(st, build = TRUE))
