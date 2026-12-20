@@ -119,3 +119,28 @@ test_that("a section is the heading when there is one, else the ID's numbers", {
   expect_true("section" %in% names(p$outputs))
   expect_identical(.report_rows(p)$section, "14.1")
 })
+
+test_that("a change of marks alone is put in place; anything else draws the list again (#1203)", {
+  d <- data.frame(output_id = c("T-1", "T-2"), section = "14.1", title = c("a", "b"),
+                  state = c("not built", "not built"), preview_error = FALSE,
+                  stringsAsFactors = FALSE)
+  k <- names(.report_state_marks)[1:2]
+  d$state <- k[1]
+  expect_null(.report_marks_only(NULL, d))
+  expect_identical(.report_marks_only(d, d), character())
+  e <- d; e$state[2] <- k[2]
+  expect_identical(.report_marks_only(d, e), "T-2")
+  e2 <- d; e2$preview_error[1] <- TRUE
+  expect_identical(.report_marks_only(d, e2), "T-1")
+  # (another title, another report, a mark taken away: drawn again)
+  e3 <- d; e3$title[1] <- "c"
+  expect_null(.report_marks_only(d, e3))
+  expect_null(.report_marks_only(d, d[2:1, ]))
+  e4 <- d; e4$state[1] <- NA
+  expect_null(.report_marks_only(d, e4))
+  # (the rows' own attributes, a seq, do not count)
+  e5 <- d; attr(e5, "seq") <- 3
+  expect_identical(.report_marks_only(d, e5), character())
+  m <- .report_mark_msg(stats::setNames(e2$state, e2$output_id)["T-1"], errors = "T-1")
+  expect_match(m[["T-1"]]$title, .preview_error_words, fixed = TRUE)
+})
