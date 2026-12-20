@@ -24,6 +24,7 @@ params:
     tier: usual
     description: The dataset of the subjects (the data row adsl_sub's from), one row a subject. Default ADSL.
   population:
+    role: population
     type: string
     input: pick
     choices: populations
