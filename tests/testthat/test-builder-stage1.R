@@ -444,6 +444,67 @@ set_in <- function(session, name, value) {
   session$elapse(1000)
 }
 
+test_that("in the app: A, B, A again -- A drawn from the cache, its ids and spec as they were; an edit draws it anew", {
+  skip_on_cran()
+  local_home()
+  ard <- cards::ard_stack(cards::ADSL, .by = TRT01A,
+                          cards::ard_continuous(variables = AGE),
+                          cards::ard_categorical(variables = SEX), .overall = TRUE)
+  p <- add_standard_defaults(add_output(add_output(new_planner(), "T-A", type = "table"),
+                                        "T-B", type = "table"), "BS")
+  s <- new_study("BS", planner = p)
+  data <- rtfreporter::normalize_ard(ard)
+  m <- ard_meta(ard, data)
+  for (id in c("T-A", "T-B")) {
+    f <- .meta_file(s, id)
+    dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+    saveRDS(m, f)
+    saveRDS(data, sub("[.]rds$", "_data.rds", f))
+  }
+  shiny::testServer(server_for("BS"), {
+    go <- function(id) {
+      open_report(session, id)
+      stage1_open(session, id)
+      session$flushReact()
+    }
+    rv <- session$userData$rv
+    bf <- session$userData$bform
+    # (only opened: a user who goes back to a report types nothing)
+    back <- function(id) {
+      open_report(session, id)
+      session$flushReact()
+    }
+    # (each opened and its form filled in first, as stage1_open() does: the
+    # usual cards a first opening writes; then saved by the switch)
+    for (id in c("T-A", "T-B", "T-A", "T-B")) go(id)
+    back("T-A")
+    n_a <- bf$n
+    spec_a <- .spec_output(rv$p, "T-A")
+    p_before <- rv$p
+    # (a widget's id is made each time its tags are written out as HTML)
+    html <- function() gsub("htmlwidget-[0-9a-f]+", "htmlwidget", output$builder_form$html)
+    h_a <- html()
+    back("T-B")
+    expect_false(identical(bf$n, n_a))
+    back("T-A")
+    expect_false(session$userData$dirty())
+    # the same form: its number (its inputs' ids), its page, its spec
+    expect_identical(bf$n, n_a)
+    expect_identical(bf$id, "T-A")
+    expect_identical(html(), h_a)
+    expect_identical(.spec_output(rv$p, "T-A"), spec_a)
+    expect_identical(rv$p, p_before)
+    # an edit of the report: drawn anew, a number of its own
+    p2 <- rv$p
+    p2$outputs$description[p2$outputs$output_id == "T-A"] <- "Another title"
+    rv$p <- p2
+    back("T-B")
+    back("T-A")
+    expect_false(identical(bf$n, n_a))
+    expect_true(bf$n > n_a)
+  })
+})
+
 test_that("in the app: a switch writes and takes away; Add; the variables shown; Total on", {
   skip_on_cran()
   local_home()

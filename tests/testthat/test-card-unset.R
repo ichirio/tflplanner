@@ -411,8 +411,11 @@ test_that("a special card's other arguments: the (none) toggle is written as !un
     # (the ARD the builder reads: made by the preview, as in test-builder-cards.R)
     session$setInputs(b_preview = 1)
     session$elapse(2000)
-    # (the form drawn: its fields are read from then on)
-    expect_match(output$builder_form$html, "show_keys__none", fixed = TRUE)
+    # (the form drawn: its fields are read from then on; show_keys is in
+    # its card's "More settings", drawn when the fold opens -- #1203 G2)
+    folds <- session$userData$bform$folds
+    more <- vapply(ls(folds), function(k) as.character(shiny::tagList(folds[[k]]())), "")
+    expect_true(any(grepl("show_keys__none", more, fixed = TRUE)))
     session$elapse(2000)
     rv <- session$userData$rv
     n <- session$userData$bform$n
