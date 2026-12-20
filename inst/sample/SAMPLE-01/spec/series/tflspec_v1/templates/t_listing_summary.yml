@@ -45,6 +45,7 @@ label: Listing of values by subject with their summary
 extends: page_small
 params:
   population:
+    role: population
     type: string
     input: pick
     choices: populations
