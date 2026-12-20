@@ -43,16 +43,37 @@
 # `over(field)` the report's value written over it (NULL: none), a changed
 # one shown so with the template's value under it.  A value the template
 # computes ({rec_then}) is shown as `computed(name)` gives it, read only,
-# with what it is made from.
+# with what it is made from.  `param_ui(name)` the input of a data step's
+# param, as its step's card draws it (NULL: a text input); a param drawn
+# once (`seen`), again read only.  `fixed_ro`: a template row's fixed
+# fields shown, not written (until the report can write over one key of a
+# template row: tflspec#1383 G).
 .dcard_field_ui <- function(fs, t, value, step_of, input_id, own_id = NULL,
-                            over = function(field) NULL, computed = function(name) NULL) {
+                            over = function(field) NULL, computed = function(name) NULL,
+                            param_ui = function(name) NULL, seen = new.env(), fixed_ro = FALSE) {
   field <- fs$field[[1L]]
   note <- function(...) shiny::div(class = "text-muted rp-dc-note", ...)
-  inp <- function(id, v, ph = NULL, title = NULL, cls = "", size = NULL) shiny::tags$input(
+  inp <- function(id, v, ph = NULL, title = NULL, cls = "", size = NULL, ro = FALSE) shiny::tags$input(
     type = "text", id = id, value = v %||% "", placeholder = ph, title = title, size = size,
-    class = paste("form-control form-control-sm", cls))
+    readonly = if (ro) NA, class = paste("form-control form-control-sm", cls))
+  # (a param's input once: drawn again, its value read only)
+  ro_val <- function(nm) shiny::div(class = "form-control form-control-sm bg-light rp-dc-ro", value(nm) %||% "")
+  first <- function(nm) {
+    if (!is.null(seen[[nm]])) return(FALSE)
+    seen[[nm]] <- TRUE
+    TRUE
+  }
   made_from <- function(f) if (!is.null(f$via) && !all(is.na(unlist(f$via))) && length(unlist(f$via)))
     note(sprintf(t("Made from the template's arguments: %s"), paste(unlist(f$via), collapse = "; ")))
+  # (a param in a part: in place; one of another step, or drawn already,
+  # read only)
+  part_in <- function(nm) {
+    ro <- !identical(step_of(nm), "data") || !first(nm)
+    inp(if (!ro) input_id(nm), value(nm), ph = nm, ro = ro,
+        title = if (ro) sprintf(t("Template argument %s, set in step %s"), nm, t(.step_labels[[step_of(nm)]])) else
+          sprintf(t("Template argument %s"), nm),
+        cls = "w-auto rp-dc-in", size = max(6L, nchar(value(nm) %||% "") + 2L))
+  }
   line <- function(f) {
     prm <- unlist(f$params)
     edit <- f$edit %||% "own"
@@ -63,21 +84,19 @@
         nm <- prm[[1L]]
         st <- step_of(nm)
         if (!identical(st, "data")) shiny::tagList(
-          shiny::div(class = "form-control form-control-sm bg-light rp-dc-ro", value(nm) %||% ""),
+          ro_val(nm),
           note(sprintf(t("Template argument %s, set in step %s"), nm, t(.step_labels[[st]])))) else
-          shiny::tagList(inp(input_id(nm), value(nm), ph = nm),
+          if (!first(nm)) shiny::tagList(ro_val(nm), note(sprintf(t("Template argument %s"), nm))) else
+          shiny::tagList(param_ui(nm) %||% inp(input_id(nm), value(nm), ph = nm),
                          note(sprintf(t("Template argument %s"), nm)))
       },
       part = shiny::div(class = "rp-dc-part font-monospace small d-flex flex-wrap align-items-center gap-1",
         lapply(.dcard_split(f$text), function(b) if (is.null(b$param)) shiny::span(b$text) else
           # (a value the template computes, {rec_where}: its params, each
           # an input, named -- what it is made from said below)
-          if (!b$param %in% prm) shiny::tagList(lapply(prm, function(nm) inp(
-            input_id(nm), value(nm), ph = nm, title = sprintf(t("Template argument %s"), nm),
-            cls = "w-auto rp-dc-in", size = max(6L, nchar(value(nm) %||% "") + 2L)))) else
-          inp(input_id(b$param), value(b$param), ph = b$param,
-              title = sprintf(t("Template argument %s"), b$param), cls = "w-auto rp-dc-in",
-              size = max(6L, nchar(value(b$param) %||% "") + 2L))),
+          if (!b$param %in% prm) shiny::tagList(lapply(prm, function(nm) shiny::span(
+            class = "d-inline-flex align-items-center gap-1 me-2",
+            shiny::span(class = "text-muted", paste0(nm, ":")), part_in(nm)))) else part_in(b$param)),
         made_from(f)),
       # (the code a computed value makes, as the report's params make it)
       fixed = shiny::tagList(
@@ -87,7 +106,7 @@
         o <- over(field)
         ch <- !is.null(o) && !identical(o, f$text)
         shiny::tagList(
-          inp(own_id(field), if (ch) o else f$text, cls = if (ch) "border-warning rp-dc-changed"),
+          inp(own_id(field), if (ch) o else f$text, cls = if (ch) "border-warning rp-dc-changed", ro = fixed_ro),
           if (ch) note(sprintf(t("The template's value: %s"), f$text)))
       },
       own = inp(own_id(field), f$text))
@@ -135,7 +154,9 @@
 # The card: a box per data row, in the map's order; `own` the rows the
 # report added (a data frame of the fields, one row each), drawn the same
 .dcard_ui <- function(map, t, value, step_of, input_id, own = NULL, own_id = NULL,
-                      over = function(row, field) NULL, computed = function(name) NULL) {
+                      over = function(row, field) NULL, computed = function(name) NULL,
+                      param_ui = function(name) NULL, fixed_ro = FALSE) {
+  seen <- new.env()
   rows <- unique(map$row_id[order(map$order %||% seq_len(nrow(map)))])
   one <- function(fields, kind, from_tpl, rid) {
     shown <- fields[fields$field %in% .dcard_shown, , drop = FALSE]
@@ -143,7 +164,7 @@
     draw <- function(d) lapply(unique(d$field), function(k) .dcard_field_ui(
       d[d$field == k, , drop = FALSE], t, value, step_of, input_id,
       own_id = function(fld) own_id(rid, fld), over = function(fld) over(rid, fld),
-      computed = computed))
+      computed = computed, param_ui = param_ui, seen = seen, fixed_ro = fixed_ro && from_tpl))
     shiny::div(
       class = "rp-b-card mb-2 rp-dc-row", `data-row` = rid, `data-kind` = kind,
       shiny::div(class = "d-flex justify-content-between align-items-baseline mb-1",

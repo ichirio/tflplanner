@@ -1048,6 +1048,22 @@
   if (file.exists(f)) f
 }
 
+# The data card's map of a template's data rows (tflspec's
+# tfl_template_data_fields(), tflspec#1383 B; 3-6-6): from the study's copy
+# of its series, as the report runs it.  NULL for a template of no series,
+# one with no data rows, or a tflspec without it.
+.tpl_data_map <- function(name, lister = .tpl_series_lister()) {
+  if (!is.character(name) || length(name) != 1L || !grepl("^[^/]+/[^/]+$", name)) return(NULL)
+  fn <- if (requireNamespace("tflspec", quietly = TRUE))
+    get0("tfl_template_data_fields", envir = asNamespace("tflspec"), inherits = FALSE)
+  if (!is.function(fn)) return(NULL)
+  s <- if (is.function(lister)) tryCatch(lister(), error = function(e) NULL)
+  path <- if (is.data.frame(s)) s$path[match(sub("/.*$", "", name), s$name)]
+  m <- tryCatch(fn(name, series_dir = if (length(path) && !is.na(path)) path),
+                error = function(e) NULL)
+  if (is.data.frame(m) && nrow(m)) m
+}
+
 # A template report's data rows: the template's `data:` rows and the
 # report's own (its `data:` rows, a list of maps with an id), each its id and
 # the dataset it reads (`from`; a "{param}" is the report's argument or the

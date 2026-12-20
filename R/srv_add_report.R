@@ -1305,8 +1305,8 @@
           t("Revert")))
     }
     # a section's arguments: those required, given or key, then the others folded
-    block <- function(secs, head = NULL) {
-      nm <- names(prm)[sec_of %in% secs]
+    block <- function(secs, head = NULL, skip = character()) {
+      nm <- setdiff(names(prm)[sec_of %in% secs], skip)
       if (!length(nm)) return(NULL)
       g <- .tpl_card_groups(prm[nm], args, chg)
       up <- g$up
@@ -1321,12 +1321,40 @@
           shiny::tags$summary(class = "small", sprintf("%s (%d)", t("More settings"), length(low))),
           shiny::div(class = "mt-2", lapply(low, row, upper = FALSE))))
     }
+    # The data step: the template's data rows, field by field (3-6-6, canon
+    # 12-20); a data step's param edited in its field, by the widget its
+    # card draws (its observer writes it), the others' read only.  The
+    # params it draws are not drawn again below it.
+    dcard <- if (part == "data") {
+      map <- .tpl_data_map(tp$name)
+      if (!is.null(map)) {
+        val <- function(nm) {
+          v <- args[[nm]] %||% .tpl_arg_origin(study, prm_all[[nm]] %||% list(), args, filled)$study %||%
+            prm_all[[nm]]$default
+          if (is.null(v) || .is_unset(v)) "" else paste(as.character(unlist(v)), collapse = ", ")
+        }
+        step_of <- function(nm) .tpl_arg_section(tp$name, nm)
+        drawn <- unique(unlist(map$params))
+        drawn <- drawn[vapply(drawn, function(nm) identical(step_of(nm), "data"), NA)]
+        list(drawn = drawn, pop = "population" %in% unlist(map$params), ui = .dcard_ui(
+          map, t, value = val, step_of = step_of, input_id = function(nm) tpl_iid(tp$name, nm),
+          own_id = function(r, f) paste0("dc_", .tpl_id_part(r), "__", f), fixed_ro = TRUE,
+          # (a template whose set is the report's: its population field
+          # is the report's set, as the list sets it)
+          param_ui = function(nm) if (identical(nm, "population") && pop_of_report) {
+            shiny::selectInput("tpl_report_pop", NULL, pop_choices(pid), selected = pid, width = "100%")
+          } else if (nm %in% names(prm)) tpl_widget(
+            tpl_iid(tp$name, nm), prm[[nm]], args[[nm]] %||% .tpl_arg_origin(study, prm[[nm]], args, filled)$study,
+            dataset, params = prm, args = args, rows = drows, name = tp$name,
+            label = shiny::span(class = "small", from_of(nm)))))
+      }
+    }
     missing_alert <- if (length(miss)) shiny::div(
       class = "alert alert-danger py-1 small",
       sprintf(t("Required arguments are empty: %s. The preview waits for them."),
               paste(miss, collapse = ", ")))
     if (part != "head") {
-      none <- !any(sec_of %in% part) && !(part == "data" && own_data)
+      none <- !any(sec_of %in% part) && !(part == "data" && own_data) && is.null(dcard)
       # (a template with no page arguments: no card, the step is the page's)
       if (none && part == "page") return(NULL)
       # (a step the template puts nothing in: no card, the step starts
@@ -1345,11 +1373,13 @@
           if (part == "data" && own_data) tpl_data_block(id, steps),
           # (the analysis set of a template that takes it from the report:
           # shown, #751 item 6)
-          if (part == "data" && !own_data && !pop_of_report) .tpl_pop_view_ui(.tpl_pop_view(p, id), t),
-          if (pop_of_report) shiny::selectInput("tpl_report_pop", tpl_label(prm_all$population),
+          # (the card shows the rows and their set: not said again)
+          if (part == "data" && !own_data && !pop_of_report && is.null(dcard)) .tpl_pop_view_ui(.tpl_pop_view(p, id), t),
+          if (pop_of_report && !isTRUE(dcard$pop)) shiny::selectInput("tpl_report_pop", tpl_label(prm_all$population),
                                                 pop_choices(pid),
                                                 selected = pid, width = "100%"),
-          block(part),
+          dcard$ui,
+          block(part, skip = dcard$drawn),
           # (the template's items placed only when a param says so, and why
           # one is left out: plan 18.2)
           .tpl_conditions_ui(.tpl_conditions(p, id, part), t, tp$name, part, lang),

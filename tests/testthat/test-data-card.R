@@ -97,3 +97,19 @@ test_that("a template row's fixed field is an input like an own row's; a changed
   h <- dcard_html(over = function(row, field) if (field == "subjects_in") "adsl_sub")
   expect_false(grepl("The template's value", h, fixed = TRUE))
 })
+
+test_that("3-6-6: the data step's card is drawn from the template's own map (f_km)", {
+  skip_if_not(exists("tfl_template_data_fields", envir = asNamespace("tflspec"), inherits = FALSE))
+  m <- .tpl_data_map("tflspec_v1/f_km")
+  skip_if(is.null(m))
+  expect_true(all(c("adsl_sub", "adtte_sub") %in% m$row_id))
+  h <- as.character(.dcard_ui(m, identity, value = function(n) "", step_of = function(n) "data",
+                              input_id = function(n) paste0("p_", n),
+                              own_id = function(r, f) paste0("o_", r, "_", f), fixed_ro = TRUE))
+  # (each param's input once; a fixed field shown, read only until written over)
+  ids <- regmatches(h, gregexpr('id="p_[A-Za-z0-9_.]+"', h))[[1L]]
+  expect_false(anyDuplicated(ids) > 0L)
+  expect_match(h, 'id="o_adtte_sub_subjects_in"[^>]*readonly|readonly[^>]*id="o_adtte_sub_subjects_in"', perl = TRUE)
+  expect_false(grepl('data-field="when"', h, fixed = TRUE))
+  expect_null(.tpl_data_map("not-a-series-name"))
+})
