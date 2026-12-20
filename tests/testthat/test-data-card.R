@@ -259,9 +259,9 @@ test_that("a template that extends another: its rows are its parent's, as tflspe
     expect_identical(as.character(tpl[[1L]]$where), "{where}")
     expect_false(grepl("{from}", h, fixed = TRUE))
     expect_false(grepl("{population}", h, fixed = TRUE))
-    # (the analysis data are the cards: no table of them above; the set's line stays)
-    expect_false(grepl(tr("Analysis data (id)", "en"), h, fixed = TRUE))
-    expect_match(h, tr("Analysis set (population)", "en"), fixed = TRUE)
+    # (the analysis data are the cards: no table of them, no line of the set above)
+    expect_false(grepl('class="table table-sm small mb-0"', h, fixed = TRUE))
+    expect_false(grepl("set on the report list", h, fixed = TRUE))
   })
 })
 

@@ -355,9 +355,12 @@
       prm_all <- .tpl_params(nm)
       prm <- .tpl_shown(prm_all)
       req_p <- Filter(function(x) isTRUE(x$required), .tpl_dialog_shown(prm_all))
-      # (the report's analysis set: one control for every template,
-      # asked first -- in the box here, in the data block of a KM type's)
-      if (!.tpl_own_data(prm_all)) req_p <- c(list(.tpl_pop_param(prm_all)), req_p)
+      # (the report's analysis set: one control for every template with an
+      # argument of role population, asked first -- in the box here, in the
+      # data block of a KM type's)
+      if (.tpl_asks_report_pop(prm_all) && !.tpl_own_data(prm_all)) {
+        req_p <- c(list(.tpl_pop_param(prm_all)), req_p)
+      }
       ks <- names(picks)[vapply(picks, function(p) nm %in% p, NA)]
       # (shown while it is one of the templates picked)
       shiny::conditionalPanel(
@@ -390,7 +393,7 @@
     shiny::tagList(
       # (the report's analysis set, asked first, as in the static list above;
       # a template's `population` argument is no field of its own)
-      if (!.tpl_own_data(prm_all)) tpl_pop_widget(nm),
+      if (.tpl_asks_report_pop(prm_all) && !.tpl_own_data(prm_all)) tpl_pop_widget(nm),
       lapply(req_p, function(x) {
         tpl_widget(tpl_arg_id(nm, x$name), x, tpl_start(x, nm, sv),
                    dataset = ds %||% prm$data$default, params = prm, say_first = TRUE, tpl = nm,
@@ -1061,6 +1064,7 @@
   # fields cannot say are kept and shown as they are.
   tpl_data_block <- function(id, steps) {
     f <- .tpl_steps_fields(steps)
+    asks <- .tpl_asks_report_pop(.tpl_params(.tpl_of(rv$p, id)$name))
     pop <- tpl_data_pop(id)
     d <- tpl_data()
     ds_all <- sort(unique(c(names(d), toupper(stats::na.omit(rv$p$ard$datasets$dataset)))))
@@ -1085,13 +1089,15 @@
                                    choices = unique(c("", f$param, pcd)), selected = f$param,
                                    width = "100%", options = list(create = TRUE)))),
       # (the analysis set, then the subset: CDISC ARS's AnalysisSet and
-      # DataSubset)
-      shiny::selectInput("tpl_data_pop", shiny::span(
-                           t("Analysis set (population)"),
-                           help_tip(c(t("The report's analysis set: one of the study's populations (spec/data.yml populations). The report's subjects are its subjects."),
-                                      tpl_flags_text()))),
-                         tpl_data_pop_choices(id, f),
-                         selected = tpl_data_pop_sel(id, f), width = "100%"),
+      # DataSubset; a template with no argument of role population has none)
+      if (asks) {
+        shiny::selectInput("tpl_data_pop", shiny::span(
+                             t("Analysis set (population)"),
+                             help_tip(c(t("The report's analysis set: one of the study's populations (spec/data.yml populations). The report's subjects are its subjects."),
+                                        tpl_flags_text()))),
+                           tpl_data_pop_choices(id, f),
+                           selected = tpl_data_pop_sel(id, f), width = "100%")
+      },
       shiny::textInput("tpl_data_filter", t("Record condition (filter)"), f$filter, width = "100%",
                        placeholder = t("an R condition on the records, e.g. AVAL > 0")),
       shiny::div(class = "small text-muted mb-1",
@@ -1177,8 +1183,10 @@
     if (is.null(steps)) o$data$steps <- NULL else o$data$steps <- steps
     # (the set written after the steps: on the data map they make --
     # .write_report_population())
-    o <- .o_set_population(o, if (is.null(join) && nzchar(sel)) sel else NA_character_,
-                            rv$p$spec$study)
+    if (.tpl_asks_report_pop(.tpl_params(.tpl_of(rv$p, id)$name))) {
+      o <- .o_set_population(o, if (is.null(join) && nzchar(sel)) sel else NA_character_,
+                              rv$p$spec$study)
+    }
     if (!length(o$data)) o$data <- NULL
     p2 <- guarded(.write_report_population(rv$p, id, output = o))
     if (is.null(p2)) return()
@@ -1455,14 +1463,10 @@
         bslib::card_body(
           missing_alert,
           if (part == "data" && own_data) tpl_data_block(id, steps),
-          # (the analysis set of a template that takes it from the report:
-          # shown, #751 item 6)
-          # (its analysis data are the cards when they are drawn: the set alone)
-          if (part == "data" && !own_data && !pop_of_report) {
-            .tpl_pop_view_ui(if (is.null(dcard)) .tpl_pop_view(p, id) else
-                               list(population = .o_population(p$spec$outputs[[id]])), t)
-          },
-          if (pop_of_report) shiny::selectInput("tpl_report_pop", tpl_label(prm_all$population),
+          # (the analysis set is the template's argument of role population,
+          # drawn by its definition among the step's arguments; no line of
+          # its own above them)
+          if (pop_of_report) shiny::selectInput("tpl_report_pop", tpl_label(.tpl_role_param(prm_all)),
                                                 pop_choices(pid),
                                                 selected = pid, width = "100%"),
           dcard,
@@ -1477,7 +1481,7 @@
       class = "alert alert-danger py-1 small mb-0 w-100",
       sprintf(t("Required arguments are empty: %s. The preview waits for them."),
               paste(vapply(miss_all, function(a) {
-                sec <- if (identical(a, "population") && .tpl_pop_of_report(prm_all)) "data" else
+                sec <- if (identical(a, .tpl_role_arg(prm_all)) && .tpl_pop_of_report(prm_all)) "data" else
                   .tpl_arg_section(tp$name, a)
                 sprintf("%s (%s)", a, t(.step_labels[[sec]]))
               }, ""), collapse = ", ")))
