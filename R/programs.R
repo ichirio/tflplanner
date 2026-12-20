@@ -526,6 +526,9 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     src <- .fig_ard_source(x, output_id)
     src$step <- .step_no("ard")
     out$ard_source <- src
+    # (its list, the sheets' figures: what tflspec writes a figure from when
+    # the report's spec is not given, .fig_list())
+    out$design <- .fig_list(x, output_id)
     ad <- .adata_rows(x, output_id)
     out$adata <- list(ids = ad$data_id, reads = unique(unlist(lapply(ad$data_id, function(i)
       .adata_datasets(ad, i, x$ard$populations)))))

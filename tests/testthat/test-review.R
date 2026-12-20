@@ -242,21 +242,18 @@ test_that("every sentence a review row can carry beyond its rule's has its Japan
     m <- do.call(sprintf, c(list(ja[[i]]), as.list(a)))
     expect_true(all(vapply(a, grepl, NA, x = m, fixed = TRUE)), info = tp$template[i])
   }
-  # and the app's own (the figure's ARD, F04-F07)
+  # and the app's own (the figure's ARD source, F04)
   own <- c("%s is not a table of the study",
-           "%s is not a table of the study (deleted, or renamed by hand)",
-           "the design reads an ARD, but the figure has none: choose it in step %s",
-           "%s has no analysis %s (any more): the figure prints from it",
-           "the ARD of %s is not made yet: make it first (its step %s)")
+           "%s is not a table of the study (deleted, or renamed by hand)")
   expect_false(any(vapply(own, tr, "", lang = "ja") == own))
 })
 
 test_that("a row's own sentence is translated and filled with its values", {
-  r <- .rv_row("F06", "F-1", "report", "", "analysis_id", args = c("T-1", "KM"),
-               template = "%s has no analysis %s (any more): the figure prints from it")
-  expect_identical(r$message, "T-1 has no analysis KM (any more): the figure prints from it")
+  r <- .rv_row("F04", "F-1", "report", "", "ard_source", args = "T-1",
+               template = "%s is not a table of the study (deleted, or renamed by hand)")
+  expect_identical(r$message, "T-1 is not a table of the study (deleted, or renamed by hand)")
   j <- .review_language(.review_bind(list(r)), "ja")
-  expect_match(j$message, "^T-1 \u306b\u89e3\u6790 KM")
+  expect_match(j$message, "^T-1 \u306f\u8a66\u9a13\u306e Table")
   expect_identical(j$message_en, r$message)
   # a row without the column (tflspec before 0.0.24.9078): the rule's
   r$template <- NULL

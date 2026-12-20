@@ -318,7 +318,6 @@
 "No layer: nothing is drawn.","レイヤーがありません。何も描かれません。"
 "No dataset is read.","データセットを読んでいません。"
 "The figure is taller than wide; a landscape page usually wants the reverse.","Figure が縦長です。横向きのページでは通常、横長にします。"
-"The design has no 'Keep a parameter' step to change.","このデザインには変更できる「パラメータで絞る」がありません。"
 "Swimmer: bars + ongoing arrows","Swimmer：棒 + 継続中の矢印"
 "Swimmer: bars by best response + ongoing arrows","Swimmer：最良総合効果で色分け + 継続中の矢印"
 "Swimmer: bars by best response + response at each assessment","Swimmer：最良総合効果で色分け + 各評価時点の反応"

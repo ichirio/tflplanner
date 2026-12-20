@@ -401,7 +401,10 @@ read_planner <- function(path) {
   p <- .planner_from_sheets(sp, pl)
   old <- attr(p, "old_data_code")
   attr(p, "old_data_code") <- NULL
-  p <- .migrate_step_code(p, old, user)
+  # (a figure has its own list when its old figure file is beside the workbooks)
+  fig_dir <- file.path(dirname(path0[1L]), .fig_design_dir)
+  p <- .migrate_step_code(p, old, user,
+                          has_list = function(id) file.exists(file.path(fig_dir, paste0(id, ".yml"))))
   .renamed_outputs(p)
 }
 
