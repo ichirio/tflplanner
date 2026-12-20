@@ -68,6 +68,7 @@ params:
     tier: required
     description: The group variable; one curve a group (ADSL's, added to adtte_sub).
   population:
+    role: population
     type: string
     input: pick
     choices: populations

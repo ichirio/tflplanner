@@ -243,7 +243,7 @@ test_that("every template of the study's series makes its report in an official 
   param_of <- list(f_trend = first(dat$advs$PARAMCD), f_box = first(dat$advs$PARAMCD),
                    t_by_visit = first(dat$advs$PARAMCD), f_km = first(dat$adtte$PARAMCD),
                    f_km_fn = first(dat$adtte$PARAMCD), f_forest_hr = first(dat$adtte$PARAMCD))
-  typed <- list(population = "SAF", by = "TRT01A", value = "AVAL", across = "AVISIT",
+  typed <- list(population = "SAF", by = "TRT01A", value = "AVAL", across = "AVISIT", param_var = "PARAMCD",
                 columns = list(list(vars = "USUBJID"), list(vars = "AEDECOD"), list(vars = "AESEV")),
                 events = list(list(label = "Any adverse event", where = "TRUE")))
   # (the samples of the series -- `ai: false`, sample_*: not a report's
@@ -260,10 +260,19 @@ test_that("every template of the study's series makes its report in an official 
     args <- list()
     for (x in .tpl_shown(prm)) {
       if (!isTRUE(x$required)) next
-      v <- switch(x$name, param = param_of[[short]], from = from_of[[short]], typed[[x$name]])
+      # (the def's own sample first; the typed values only where it has none)
+      v <- .tpl_dialog_start(x, sample = TRUE) %||%
+        switch(x$name, param = param_of[[short]], from = from_of[[short]], typed[[x$name]])
       if (!is.null(v)) args[[x$name]] <- v
     }
-    if (identical(short, "t_summary")) args <- c(args, list(continuous = "AGE", categorical = "SEX"))
+    # (an argument with no default starts with the template's sample value,
+    # as a new full report is written: .tpl_dialog_start(sample = TRUE) --
+    # the analysis variables a template has no default for, e.g. t_summary's)
+    for (x in .tpl_shown(prm)) {
+      if (!is.null(args[[x$name]]) || !is.null(.tpl_dialog_start(x))) next
+      v <- .tpl_dialog_start(x, sample = TRUE) %||% typed[[x$name]]
+      if (!is.null(v)) args[[x$name]] <- v
+    }
     id <- paste0("X-", gsub("_", "-", short))
     o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, tp$kind[i], label = short,
                                                          template = list(name = n, args = args)), "SAF")
