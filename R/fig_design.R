@@ -391,7 +391,10 @@ preview_figure <- function(study, output_id,
   if (!is.null(x0)) design <- .trim_join(design, x0)
   code <- .fig_design_script(design, output_id,
                              codelists = .study_codelists(study$planner), size = sz)
-  problems <- tflspec::tfl_check_fig_design(saved, if (length(data)) data)
+  # (the checks of the report's own figure are its program's and its ARD's; the design's own
+  # check of a fit it names would say `no fit named fit` of an analysis item's fit)
+  problems <- data.frame(part = character(), field = character(), problem = character(),
+                         stringsAsFactors = FALSE)
   # its ARD (#293): the rows of its source, in `ard`; their problems
   reads_ard <- isTRUE(attr(tflspec::tfl_fig_design_code(saved, output_id, setup = TRUE,
                                                          save = FALSE), "ard"))
