@@ -316,7 +316,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
       rows <- NULL
       f_make <- file.path(tmp, "make_ard.R")
       f_made <- file.path(tmp, "ard_made.rds")
-      code <- .ard_spec_code(.with_figures(.ard_spec(p$ard), p), output_id = output_id, save = FALSE,
+      code <- .ard_spec_code(.with_figures(.ard_spec_last(p$ard), p), output_id = output_id, save = FALSE,
                              dir = study$path, codelists = .study_codelists(p))
       writeLines(enc2utf8(c(code, sprintf("saveRDS(ard, %s)", q(f_made)))), f_make,
                  useBytes = TRUE)
@@ -382,7 +382,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
     ".res$labels <- unlist(.lab); .res$orders <- .ord",
     paste0("saveRDS(.res, ", q(f_out), ")"))
   f_script <- file.path(tmp, "fetch.R")
-  px <- .run_rscript(script, study$path, timeout, file = f_script)
+  px <- .run_rscript(script, study$path, timeout, file = f_script, warm = TRUE)
   log <- px$stdout
   if (!file.exists(f_out)) {
     why <- .first_error(log)

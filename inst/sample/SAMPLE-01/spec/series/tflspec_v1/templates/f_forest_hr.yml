@@ -70,7 +70,7 @@ params:
     input: pick
     choices: levels(from_args(by))
     default: ~
-    step: data
+    step: analysis
     tier: usual
     description: The reference arm of the hazard ratios, whatever the code list's order; empty for the first arm with subjects in the code list's order.
   comparison:
@@ -95,7 +95,7 @@ params:
     choices: vars(adsl_sub)
     ordered: true
     default: []
-    step: data
+    step: analysis
     tier: usual
     description: The subject-level variables the subgroup conditions read, joined from adsl_sub.
   strata:
