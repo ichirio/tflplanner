@@ -572,7 +572,7 @@ shells:
 | boxplots by arm | `box_by_visit` / `box_by_group` / `box_change` | `ggplot`, `geom_boxplot` | the parameter, the visit |
 | waterfall of best change | `waterfall_response` / `waterfall_plain` | `ggplot`, `geom_col`, `geom_hline` (20 %, -30 %) | the parameter; the reference lines |
 | swimmer | `swimmer_*` | `ggplot`, `geom_segment`, `geom_point` | the events in the legend |
-| forest plot of subgroups | `forest_hr` / `forest_or` | `ggplot`, `geom_vline`, `geom_errorbar`, `geom_point`, `scale_x_log10`; the text at its right a plot of its own, `tfl_text_column` (`wrap_plots`) | the subgroups listed; the comparison arm |
+| forest plot of subgroups (hazard ratios) | `forest_hr` | `ggplot`, `geom_vline`, `geom_errorbar`, `geom_point`, `scale_x_log10`; the text at its right a plot of its own, `tfl_text_column` (`wrap_plots`) | the subgroups listed; the comparison arm |
 
 - A request that answers with templates (the study's series' templates,
   listed in `ai/templates.md`, not the designer's presets above) has one for
