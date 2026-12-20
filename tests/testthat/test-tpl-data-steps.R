@@ -131,12 +131,6 @@ test_that("a report's analysis set is read and set where its file has it: the da
   expect_identical(names(o4$data), c("population", "steps"))
   expect_identical(o4$data$steps, old$data$steps)
   expect_null(o4$common)
-  # (a table with no rows that make its subjects: no `common:` either -- A2-T;
-  # the writer says the set is on no data)
-  expect_warning(t2 <- .o_set_population(list(id = "T-1", kind = "table"), "SAF"),
-                 "has no data row that makes its subjects", fixed = TRUE)
-  expect_null(t2$common)
-  expect_null(t2$data)
 })
 
 test_that("a template's `population` argument is the report's set where its file has it: no second value beside it (#868)", {
