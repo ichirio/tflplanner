@@ -101,7 +101,7 @@ params:
     choices: vars(adsl_sub)
     ordered: true
     default: []
-    step: data
+    step: content
     tier: usual
     description: ADSL variables added to each record (the data row pc_sub's add),
       for the subject's row label (AGE, SEX); empty for none.
@@ -110,7 +110,7 @@ params:
     input: condition
     choices: vars(pc_sub)
     default: ~
-    step: data
+    step: analysis
     tier: usual
     description: The records below the limit of quantification (R, e.g. BLQFL ==
       "Y"); the listing prints blq_label for them. Empty for none. The summary

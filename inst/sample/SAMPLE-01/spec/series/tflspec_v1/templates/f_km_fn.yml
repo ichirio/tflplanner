@@ -71,7 +71,7 @@ params:
     input: pick
     choices: fixed
     default: !series time_unit
-    step: data
+    step: analysis
     tier: usual
     description: The unit the analysis and the axis use; AVAL is converted from its unit, AVALU, to it (tte_time()).
   time:

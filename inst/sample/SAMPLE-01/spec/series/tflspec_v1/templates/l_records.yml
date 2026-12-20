@@ -76,7 +76,7 @@ params:
     choices: vars(adsl_sub)
     ordered: true
     default: []
-    step: data
+    step: content
     tier: usual
     description: ADSL variables added to each record (the data row lst_sub's add); empty for none.
   sort:
@@ -85,7 +85,7 @@ params:
     choices: vars(lst_sub)
     ordered: true
     default: ~
-    step: data
+    step: content
     tier: usual
     description: The records' order, a minus for descending (the data row lst_sub's
       arrange, after the by variables); empty for the data's order.
