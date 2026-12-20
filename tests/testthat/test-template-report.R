@@ -609,3 +609,39 @@ test_that("data rows that cannot be made here are a note, not a warning (#1234)"
   expect_match(h, "rp-data-note", fixed = TRUE)
   expect_match(h, "object 'adtte' not found", fixed = TRUE)
 })
+test_that("the data rows' code reads a dataset the saved study setup does not load: the previews' data (#1234)", {
+  skip_on_cran()
+  root <- tempfile("tfl-glance-")
+  dir.create(file.path(root, "programs"), recursive = TRUE)
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  # (a study setup saved before ADTTE was in the catalog: it loads ADSL only)
+  writeLines(c("adsl <- data.frame(USUBJID = c(\"1\", \"2\", \"3\"), SAFFL = c(\"Y\", \"Y\", \"N\"))"),
+             file.path(root, "programs", "study_setup.R"))
+  fig <- c("source(\"programs/study_setup.R\")", "report_id <- \"F1\"",
+           "# ---- data ----",
+           "adsl_sub <- adsl[adsl$SAFFL == \"Y\", ]",
+           "adtte_sub <- adtte[adtte$USUBJID %in% adsl_sub$USUBJID & adtte$PARAMCD == \"OS\", ]",
+           "# ---- data --------", "# ---- plot --------", "content <- plot(adtte_sub)")
+  dc <- .data_rows_code(list(fig), c("adsl_sub", "adtte_sub"))
+  expect_identical(dc$start, 3L)
+  adtte <- data.frame(USUBJID = c("1", "1", "2", "3"), PARAMCD = c("OS", "PFS", "OS", "OS"), AVAL = 1:4)
+  adsl_app <- data.frame(USUBJID = "9", SAFFL = "Y")
+  data <- list(adtte = adtte, adsl = adsl_app)
+  data <- data[vapply(names(data), function(n) .code_names(dc$lines, n), NA)]
+  expect_setequal(names(data), c("adtte", "adsl"))
+  r <- .report_data_glance(list(path = root, planner = NULL), "F1", dc$run, .code_targets(dc$lines),
+                           data = data, at = dc$start)
+  expect_null(r$error)
+  # (the setup's own ADSL kept: what the lines before the data rows make wins)
+  expect_identical(r$objects$adsl_sub$rows, 2L)
+  # (ADTTE from the previews' data)
+  expect_identical(r$objects$adtte_sub$rows, 2L)
+  expect_identical(r$objects$adtte_sub$subjects, 2L)
+  # without it, the program stops where the saved setup has no ADTTE: a note
+  r0 <- .report_data_glance(list(path = root, planner = NULL), "F1", dc$run, .code_targets(dc$lines))
+  expect_match(r0$error, "adtte", fixed = TRUE)
+  expect_identical(r0$objects$adsl_sub$rows, 2L)
+  # (a name inside another, or in a comment, is not named)
+  expect_false(.code_names(c("adtte2 <- 1", "# adtte"), "adtte"))
+  expect_true(.code_names("x <- f(adtte)", "adtte"))
+})

@@ -191,3 +191,35 @@ test_that("every field of a card, a template's argument's too, is laid out by on
   expect_match(src, "rp-tpl-revert", fixed = TRUE)
   expect_false(grepl("btn-outline-secondary mt-4", src, fixed = TRUE))
 })
+test_that("a template argument's (none), Revert and marks are on its label's line, for every kind of field (#1234)", {
+  head <- function() shiny::span(class = "rp-tpl-arg-head", shiny::span("Lab"),
+                                 shiny::span(class = "rp-tpl-arg-marks", .tpl_from_badge("Default", "default", "The function's default")))
+  prm <- list(name = "x", required = FALSE)
+  back <- shiny::tags$button(class = "rp-tpl-revert", "Revert")
+  kinds <- list(
+    text = shiny::textInput("x", head()),
+    lines = shiny::textAreaInput("x", head()),
+    flag = shiny::checkboxInput("x", head()),
+    pick = shiny::selectInput("x", head(), c("a", "b")))
+  for (k in names(kinds)) {
+    w <- .tpl_none_wrap(kinds[[k]], "x", k, prm, none = FALSE)
+    h <- as.character(htmltools::doRenderTags(.tpl_arg_marks_line(w, back)))
+    from <- regexpr('class="rp-tpl-arg-marks"', h, fixed = TRUE)
+    to <- regexpr("</label>", h, fixed = TRUE)
+    expect_true(from > 0 && to > from, info = k)
+    # (the label's line holds the marks and Revert, and (none) when the field has one)
+    marks <- substr(h, from, to)
+    expect_match(marks, "rp-tpl-revert", fixed = TRUE, info = k)
+    if (grepl("none-btn", h, fixed = TRUE)) expect_match(marks, "none-btn", fixed = TRUE, info = k)
+    # (nothing of them after the label: under it is the control alone)
+    after <- substring(h, regexpr("</label>", h, fixed = TRUE))
+    expect_false(grepl("none-row|rp-tpl-revert", after), info = k)
+  }
+  # (where the value is from: one short badge, its words in the title)
+  b <- as.character(.tpl_from_badge("Default", "default", "The function's default"))
+  expect_match(b, ">Default</span>", fixed = TRUE)
+  expect_match(b, "title=\"The function&#39;s default\"", fixed = TRUE)
+  # (one line: the label cut, the marks never wrapped)
+  css <- gsub("[[:space:]]+", " ", .builder_cards_css)
+  expect_match(css, ".rp-tpl-arg-marks { margin-left: auto; display: inline-flex; align-items: center; gap: .3rem; flex: 0 0 auto; white-space: nowrap; }", fixed = TRUE)
+})

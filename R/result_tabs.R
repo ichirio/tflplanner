@@ -175,6 +175,12 @@ $(document).on('click', '.rp-code-view [data-copy]', function() {
 # data-kind, data-code: .preview_col_js).
 .preview_col_css <- "
 .rp-make-left { min-width: 0; }
+/* the steps' pills on one line at any width: tighter when narrow, the
+   row scrolls sideways before it wraps */
+#step { flex-wrap: nowrap; white-space: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+@media (max-width: 1279.98px) {
+  #step > .nav-item > .nav-link { padding: .35rem .6rem; font-size: .95rem; }
+}
 .rp-preview-col { position: relative; min-width: 0; }
 .rp-preview-body, .rp-page-right, .rp-page-right > .rp-tabs { min-width: 0; max-width: 100%; }
 .rp-preview-bar { display: flex; justify-content: flex-end; }
@@ -337,6 +343,32 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
     if (f >= 0.3 && f <= 0.75) m.style.setProperty('--rp-preview-w', (f * 100).toFixed(1) + '%');
     fold(read(KEY_OPEN) !== '0');
     step();
+  });
+  // the report list beside the steps (sidebar #side): narrower than 1280
+  // px it starts folded, so the cards and the preview have the room; the
+  // user's own open or fold is kept in this browser and wins after
+  var KEY_SIDE = 'tflplanner.side_open';
+  function side() {
+    var s = document.getElementById('side');
+    return s && s.closest('.bslib-sidebar-layout');
+  }
+  function sideStart() {
+    var l = side(), S = window.bslib && window.bslib.Sidebar;
+    var sb = l && S && S.getInstance(l);
+    if (!sb) return false;
+    var mine = read(KEY_SIDE);
+    var open = mine === '1' ? true : mine === '0' ? false : window.innerWidth >= 1280;
+    sb.toggle(open ? 'open' : 'close', true);
+    return true;
+  }
+  $(document).on('shiny:connected', function() {
+    var n = 0;
+    (function again() { if (!sideStart() && ++n < 20) setTimeout(again, 100); })();
+  });
+  $(document).on('click', '.bslib-sidebar-layout > .collapse-toggle', function() {
+    var l = side();
+    if (!l || this.parentElement !== l) return;
+    setTimeout(function() { store(KEY_SIDE, l.classList.contains('sidebar-collapsed') ? '0' : '1'); }, 0);
   });
 })();
 "

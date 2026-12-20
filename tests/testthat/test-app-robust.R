@@ -758,3 +758,23 @@ test_that("each step's preview keeps its head in view: only the tab shown scroll
   }
   expect_false(grepl("tpl_show_result", src, fixed = TRUE))
 })
+test_that("making a report at a narrow width: the report list starts folded, the steps on one line (#1234)", {
+  js <- .preview_col_js
+  # (below 1280 px the list beside the steps starts folded; the user's open
+  # or fold is kept in the browser and wins)
+  expect_match(js, "var KEY_SIDE = 'tflplanner.side_open';", fixed = TRUE)
+  expect_match(js, "mine === '1' ? true : mine === '0' ? false : window.innerWidth >= 1280", fixed = TRUE)
+  expect_match(js, "store(KEY_SIDE, l.classList.contains('sidebar-collapsed') ? '0' : '1')", fixed = TRUE)
+  ui <- paste(as.character(app_ui()), collapse = "\n")
+  expect_match(ui, 'id="side"', fixed = TRUE)
+  # (the step pills never wrap)
+  expect_match(.preview_col_css, "#step { flex-wrap: nowrap;", fixed = TRUE)
+  # (a card's parts placed on a condition: folded to one line with their count)
+  d <- data.frame(kind = "card", fn = "plan_total", position = 1L, id = NA_character_, placed = FALSE,
+                  param = "total", stringsAsFactors = FALSE)
+  d$value <- list(NULL)
+  d$expect <- list(TRUE)
+  h <- as.character(.tpl_conditions_ui(d))
+  expect_match(h, "<details class=\"rp-tpl-when", fixed = TRUE)
+  expect_match(h, "<summary class=\"text-muted mb-1\">Parts placed on a condition (1)</summary>", fixed = TRUE)
+})

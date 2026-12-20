@@ -91,15 +91,23 @@ button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
 .rp-field .selectize-control.multi .selectize-input, .rp-tpl-arg-row .selectize-control.multi .selectize-input {
   min-height: 26px; padding-top: 1px; padding-bottom: 1px; }
 .rp-field-label .rp-req, .rp-tpl-arg-row .rp-req { color: #dc3545; font-weight: 600; }
-/* a template argument's label line as a field's: its label on the left,
-   its marks (Main, where its value is from) on the right edge -- the
-   right of the Revert button when it has one */
-.rp-tpl-arg-row .control-label { display: block; width: 100%; }
+/* a template argument's label line as a field's, whatever its kind
+   (switch, select, text, lines): its label on the left on one line (cut,
+   whole in its title), its marks and controls -- Main, where its value is
+   from, (none), Revert -- on one line at the right edge (.tpl_arg_marks_line());
+   nothing under the label but the control */
+.rp-tpl-arg-row .control-label, .rp-tpl-arg-row .form-check-label,
+.rp-tpl-arg-row .checkbox > label { display: block; width: 100%; }
+.rp-tpl-arg-row .form-check:has(.rp-tpl-arg-head), .rp-tpl-arg-row .checkbox:has(.rp-tpl-arg-head) {
+  display: flex; align-items: center; gap: .4rem; }
+.rp-tpl-arg-row .form-check:has(.rp-tpl-arg-head) > .form-check-label { flex: 1 1 auto; min-width: 0; }
 .rp-tpl-arg-head { display: flex; align-items: center; gap: .3rem; min-height: 1.25rem; width: 100%; }
-.rp-tpl-arg-head > :first-child { min-width: 0; }
+.rp-tpl-arg-head > :first-child { flex: 0 1 auto; min-width: 0; display: block; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
 .rp-tpl-arg-marks { margin-left: auto; display: inline-flex; align-items: center; gap: .3rem;
-  flex: 0 1 auto; min-width: 0; text-align: right; }
-.rp-tpl-arg-row:has(> .rp-tpl-revert) .rp-tpl-arg-marks { margin-right: 4.75rem; }
+  flex: 0 0 auto; white-space: nowrap; }
+.rp-tpl-arg-marks .none-row { display: inline-flex; margin: 0; min-height: 0; }
+.rp-tpl-arg-marks > .rp-tpl-revert { padding: 0 .35rem; font-size: 11px; line-height: 1.5; }
 /* the template's arguments beside its data rows' cards: at the cards'
    fields' left edge and width (inside the card's border and padding) */
 .card-body:has(.rp-card) .rp-tpl-arg-row { margin-left: calc(.8rem + 1px); margin-right: calc(.8rem + 1px); }
@@ -131,11 +139,6 @@ button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
 /* (a selectize's typing box and its placeholder -- the value a field
    shows unset -- in the control's type, not the page's) */
 .rp-field .selectize-input > input, .rp-tpl-arg-row .selectize-input > input { font-size: 13px; }
-/* (a template argument's Back to the default: on its label's line, right,
-   as a field's switches -- the control keeps the whole width) */
-.rp-tpl-arg-row { position: relative; }
-.rp-tpl-arg-row > .rp-tpl-revert { position: absolute; top: 0; right: 0; z-index: 1;
-  padding: 0 .35rem; font-size: 11px; line-height: 1.5; }
 .rp-mono { font-family: Consolas, 'Courier New', monospace; }
 .rp-check { margin: 0; padding: 0; min-height: 0; }
 .rp-check .form-check-input { margin: 0; }

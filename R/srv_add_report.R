@@ -1393,6 +1393,8 @@
     # (what the report changes: the rest of what it writes is the template's
     # defaults written out, drawn as defaults are)
     chg <- tflspec::.tpl_changed_args(p$spec$outputs[[id]]$template, study)
+    # where an argument's value is from: one short badge on its label's
+    # line, its whole words in the badge's title (.tpl_from_badge())
     from_of <- function(a) {
       b <- .tpl_badge_of(a, args, rows, chg)
       # (a required argument with no value and no default: nothing to say the origin of)
@@ -1407,26 +1409,29 @@
         sv <- b$study
         sk <- b$key
       }
-      if (!is.null(b)) {
-        # (the report's value over the study's: said small, not a second badge)
-        return(shiny::tagList(
-          .tpl_badge_tag(b, t, kind),
-          if (identical(b$kind, "own") && !is.null(sv))
-            shiny::span(class = "rp-tpl-arg-from",
-                        paste0(" ", if (is.null(sk)) sprintf(t("over the study standard (%s)"), .tpl_show(sv)) else
-                          sprintf(t("over the study standard (%s: %s)"), sk, .tpl_show(sv))))))
+      # (the report's value over the study's: said in the title, not a second badge)
+      over <- if (!is.null(sv)) {
+        if (is.null(sk)) sprintf(t("over the study standard (%s)"), .tpl_show(sv)) else
+          sprintf(t("over the study standard (%s: %s)"), sk, .tpl_show(sv))
       }
+      if (!is.null(b)) {
+        tag <- .tpl_badge_tag(b, t, kind)
+        if (is.null(tag)) return(NULL)
+        if (identical(b$kind, "own") && !is.null(over)) {
+          tag <- htmltools::tagAppendAttributes(tag, title = paste(tag$children[[1L]], "\u2014", over))
+        }
+        return(tag)
+      }
+      own_word <- t(if (identical(kind, "table")) "This table" else "This report")
       # (tflspec cannot say: the text it was)
       if (identical(og$from, "own")) {
-        return(shiny::span(class = "rp-tpl-arg-from",
-                           t(if (identical(kind, "table")) "This table" else "This report"),
-                           if (!is.null(sv)) paste0(" \u2014 ", sprintf(t("over the study standard (%s)"),
-                                                                       .tpl_show(sv)))))
+        return(.tpl_from_badge(own_word, "own", if (!is.null(over)) paste(own_word, "\u2014", over)))
       }
-      std <- if (!is.na(og$source)) sprintf(t("Study standard (%s)"), og$source) else t("Study standard")
-      shiny::span(class = "rp-tpl-arg-from",
-                  if (identical(og$from, "study")) paste0(std, ": ", .tpl_show(sv)) else
-                    t("The function's default"))
+      if (identical(og$from, "study")) {
+        std <- if (!is.na(og$source)) sprintf(t("Study standard (%s)"), og$source) else t("Study standard")
+        return(.tpl_from_badge(t("Study standard"), "study", paste0(std, ": ", .tpl_show(sv))))
+      }
+      .tpl_from_badge(t("Default"), "default", t("The function's default"))
     }
     # (a key argument's marker, small, beside its label)
     key_tag <- function(x) .tpl_key_tag(x, t)
@@ -1436,20 +1441,19 @@
       sv <- if (identical(og$from, "study")) og$study
       nk <- .tpl_none_key(a, args, rows, chg)
       # (a field as a card's: the one rule of .builder_cards_css, #1234)
-      shiny::div(
-        class = "rp-tpl-arg-row",
-        shiny::div(style = "min-width: 0",
-                   tpl_widget(tpl_iid(tp$name, a), x, args[[a]] %||% sv, dataset, params = prm,
-                              args = args, rows = drows, name = tp$name,
-                              none = !is.null(nk),
-                              # (its marks on the right of the label's line, as a field's switches)
-                              label = shiny::span(class = "rp-tpl-arg-head", tpl_label(x, nk),
-                                                  shiny::span(class = "rp-tpl-arg-marks", key_tag(x), from_of(a))))),
-        if (upper && !isTRUE(x$required) && a %in% chg) shiny::tags$button(
-          type = "button", class = "btn btn-sm btn-outline-secondary rp-tpl-revert",
-          title = t("Back to the default (the line is taken out of args)"),
-          onclick = sprintf("Shiny.setInputValue('tpl_revert', '%s', {priority: 'event'})", a),
-          t("Revert")))
+      w <- tpl_widget(tpl_iid(tp$name, a), x, args[[a]] %||% sv, dataset, params = prm,
+                      args = args, rows = drows, name = tp$name,
+                      none = !is.null(nk),
+                      # (its marks on the right of the label's line, as a field's switches)
+                      label = shiny::span(class = "rp-tpl-arg-head", tpl_label(x, nk),
+                                          shiny::span(class = "rp-tpl-arg-marks", key_tag(x), from_of(a))))
+      back <- if (upper && !isTRUE(x$required) && a %in% chg) shiny::tags$button(
+        type = "button", class = "btn btn-sm btn-outline-secondary rp-tpl-revert",
+        title = t("Back to the default (the line is taken out of args)"),
+        onclick = sprintf("event.preventDefault(); Shiny.setInputValue('tpl_revert', '%s', {priority: 'event'})", a),
+        t("Revert"))
+      shiny::div(class = "rp-tpl-arg-row",
+                 shiny::div(style = "min-width: 0", .tpl_arg_marks_line(w, back)))
     }
     # a section's arguments: those required, given or key, then the others folded
     block <- function(secs, head = NULL) {
@@ -1796,7 +1800,12 @@
       tryCatch({
         # (a data part alone: after the study's setup, as its program runs it)
         run <- if (isTRUE(dc$setup)) c(.source_study_setup_line("globalenv()"), dc$run) else dc$run
-        .report_data_glance(current_study(), w$id, run, dc$targets)
+        at <- if (isTRUE(dc$setup)) 2L else dc$start %||% 1L
+        # (the study's datasets as the previews read them, those the code names)
+        d <- tpl_data()
+        names(d) <- make.names(tolower(names(d)))
+        d <- d[vapply(names(d), function(n) .code_names(dc$lines, n), NA)]
+        .report_data_glance(current_study(), w$id, run, dc$targets, data = d, at = at)
       }, error = function(e) list(objects = list(), error = conditionMessage(e)))
     tpl_data_res(c(w, r))
   })

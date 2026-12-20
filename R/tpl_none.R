@@ -51,7 +51,7 @@
     # (the note and the button inside the field: an edit of the table takes the note off)
     return(q$addClass("tpl-tbl-field")$append(shiny::div(
       class = "none-row",
-      .none_btn(t, onclick = sprintf("tplNone('%s', this)", input_id)),
+      .none_btn(t, onclick = sprintf("event.preventDefault(); tplNone('%s', this)", input_id)),
       shiny::span(class = paste("none-note", if (none) "none-on"), t(.none_word))))$allTags())
   }
   if (identical(type, "flag")) {
@@ -66,7 +66,7 @@
   }
   row <- shiny::div(
     class = "none-row",
-    .none_btn(t, onclick = sprintf("tplNone('%s', this)", input_id)),
+    .none_btn(t, onclick = sprintf("event.preventDefault(); tplNone('%s', this)", input_id)),
     if (identical(type, "flag")) shiny::span(class = paste("none-note", if (none) "none-on"), t(.none_word)))
   htmltools::tagList(q$allTags(), row)
 }

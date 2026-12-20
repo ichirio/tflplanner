@@ -1859,6 +1859,31 @@ $(document).on('shiny:connected', function() {
                              if (is.na(cls)) "default" else cls), txt)
 }
 
+# Where an argument's value is from as one short badge (`word`, of class
+# rp-tpl-badge-<cls>), its whole words (`full`) its title
+.tpl_from_badge <- function(word, cls, full = NULL) {
+  shiny::span(class = paste0("badge rounded-pill rp-tpl-badge rp-tpl-badge-", cls),
+              title = full, word)
+}
+
+# A template argument's field `w` (tpl_widget(), its label's line made with
+# a span.rp-tpl-arg-marks) with its controls on that line, at its right
+# edge as a card field's (none) and R are: its "(none)" (.tpl_none_wrap()'s
+# row, which is put under the control) and `extra` (its Revert).  Nothing
+# under the label overlaps the control.
+.tpl_arg_marks_line <- function(w, extra = NULL) {
+  q <- htmltools::tagQuery(w)
+  marks <- q$find(".rp-tpl-arg-marks")
+  if (!length(marks$selectedTags())) return(w)
+  q$resetSelected()
+  none <- q$find(".none-row")
+  moved <- none$selectedTags()
+  if (length(moved)) none$remove()
+  q$resetSelected()
+  q$find(".rp-tpl-arg-marks")$append(moved, extra)
+  q$allTags()
+}
+
 # The value a report's card draws for an argument (`prm`, its parameter;
 # `args`, the report's): its own, else the study's as the card says it
 # (.tpl_arg_origin(): what tflspec filled from the study first), else the
@@ -2033,8 +2058,9 @@ $(document).on('shiny:connected', function() {
 # lines, in order: the report's, its ARD's), the first one with sections --
 # its `# ---- ` headings -- that assign one of the rows' `ids`; the sections
 # from the first to the last that do.  `lines`: those sections; `run`: the
-# program up to their end (what they need runs before them); `program`: its
-# index.  NULL when none assigns one.
+# program up to their end (what they need runs before them); `start`: the
+# line of `run` they start at; `program`: its index.  NULL when none
+# assigns one.
 .data_rows_code <- function(programs, ids) {
   ids <- unique(as.character(ids))
   ids <- ids[!is.na(ids) & nzchar(ids)]
@@ -2050,9 +2076,16 @@ $(document).on('shiny:connected', function() {
     a <- h[hit[1L]]
     b <- ends[max(hit)]
     while (b > a && !nzchar(trimws(l[b]))) b <- b - 1L
-    return(list(lines = l[a:b], run = l[seq_len(b)], program = k))
+    return(list(lines = l[a:b], run = l[seq_len(b)], start = a, program = k))
   }
   NULL
+}
+
+# Whether code `lines` name object `name` (as a whole word, not in a comment)
+.code_names <- function(lines, name) {
+  code <- sub("#.*$", "", as.character(lines))
+  rx <- paste0("(^|[^A-Za-z0-9._])", gsub("([.])", "\\\\\\1", name), "($|[^A-Za-z0-9._])")
+  any(grepl(rx, code, perl = TRUE))
 }
 
 # The objects a piece of code assigns at its top level (`x <- ...`), in order
@@ -2065,13 +2098,27 @@ $(document).on('shiny:connected', function() {
 # the end of that code) run as the program runs -- in another R, from the
 # study folder -- and each data frame `targets` names, as list(rows,
 # columns, subjects, head); `error`: why it stopped (the ones made before
-# are kept).
-.report_data_glance <- function(study, output_id, run, targets, timeout = 120) {
+# are kept).  `data`: the study's datasets as the app's previews read them
+# (by their names in the code, `adtte`), put in before line `at` of `run`
+# (where the data rows' code starts) for those the lines before it have
+# not made: the study's setup as saved may be older than its data catalog,
+# and the preview draws from the catalog's data -- so does this.
+.report_data_glance <- function(study, output_id, run, targets, data = list(), at = 1L,
+                                timeout = 120) {
   if (!length(run)) return(list(objects = list(), error = NULL))
   tmp <- tempfile("tflplanner-data-")
   dir.create(tmp)
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
   q <- function(x) encodeString(normalizePath(x, "/", FALSE), quote = "\"")
+  if (length(data)) {
+    f_data <- file.path(tmp, "data.rds")
+    saveRDS(data, f_data)
+    put <- paste0(".tfl_pv <- readRDS(", q(f_data), "); for (.n in names(.tfl_pv)) ",
+                  "if (!exists(.n, envir = globalenv(), inherits = FALSE)) ",
+                  "assign(.n, .tfl_pv[[.n]], envir = globalenv()); rm(.tfl_pv, .n)")
+    at <- max(1L, min(as.integer(at), length(run) + 1L))
+    run <- append(run, put, after = at - 1L)
+  }
   f_code <- file.path(tmp, "data.R")
   # (the report's id first, as its program has it)
   writeLines(enc2utf8(c(.report_id_line(output_id), run)), f_code, useBytes = TRUE)
