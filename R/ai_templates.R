@@ -766,6 +766,7 @@
 # The figure's report file: its template, its own layers as content items
 .ai_tpl_fig_output <- function(design, id, ctx) {
   ttl <- ctx$titles %||% character()
+  pop <- ctx$population$id
   tp <- design$template
   content <- lapply(design$layers %||% list(), function(l) {
     tflspec::tfl_item(l$layer, l[setdiff(names(l), "layer")])
@@ -773,6 +774,12 @@
   o <- tflspec::tfl_output(id, kind = "figure", label = if (length(ttl)) ttl[1L] else NA_character_,
                   template = list(name = tp$name, args = tp$args %||% list()), content = content,
                   page = list(), study = ctx$study_dir)
+  # (the request's set where the template reads it, A2-T: its set argument
+  # unless the answer gives one; a template with none: the report's
+  # subjects row, as every report's)
+  if (length(pop) && is.na(tflspec::.tpl_set_arg(o))) {
+    o <- tryCatch(tflspec::tfl_set_report_set(o, pop), error = function(e) .o_set_population(o, pop))
+  }
   .ai_fig_titles(o, ttl, ctx$study_dir)
 }
 
