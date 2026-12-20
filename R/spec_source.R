@@ -12,21 +12,9 @@
 # ---------------------------------------------------------- fingerprints
 
 # The definition files tflplanner knows, relative to the study folder (as
-# they are now; the record may name others, gone since)
-.spec_files <- function(root) {
-  if (!identical(.study_format(root), "sheets")) return(.spec_files_yaml(root))
-  sp <- study_layout()[["spec"]]
-  f <- c(.study_file(), file.path(sp, c(.table_file, .report_file)))
-  # the ARD definition: its JSON; an exported workbook only when there is
-  # no JSON (then it is the source, as register_study() reads it)
-  f <- c(f, if (file.exists(file.path(root, sp, .ard_json)))
-    file.path(sp, .ard_json) else file.path(sp, .ard_file))
-  f <- c(f, file.path(sp, .lf_file))
-  fd <- file.path(root, sp, .fig_design_dir)
-  f <- c(f, file.path(sp, .fig_design_dir,
-                      sort(list.files(fd, "\\.yml$"))))
-  f[file.exists(file.path(root, f))]
-}
+# they are now; the record may name others, gone since): the YAML spec's.
+# (The workbooks of an earlier tflplanner are not read: .read_spec() says so.)
+.spec_files <- function(root) .spec_files_yaml(root)
 
 # Each known file's md5 and size, by its path relative to the study folder
 .spec_fingerprints <- function(root) {
@@ -64,33 +52,17 @@
              stringsAsFactors = FALSE)
 }
 
-# Which part of the study a file holds: books (the two workbooks, read
-# together), ard, lf, meta, or fig:<output_id>
-.spec_part_of <- function(file) {
-  b <- basename(file)
-  # a file of the YAML spec (spec/*.yml, spec/outputs/):
-  # the study is read whole
-  yaml <- grepl("\\.ya?ml$", b) & b != .study_file() &
-    !grepl(paste0("(^|/)", .fig_design_dir, "/"), file)
-  ifelse(yaml, "yaml", ifelse(b == .study_file(), "meta",
-    ifelse(b %in% c(.table_file, .report_file), "books",
-      ifelse(b %in% c(.ard_json, .ard_file), "ard",
-        ifelse(b == .lf_file, "lf",
-          paste0("fig:", sub("\\.yml$", "", b)))))))
-}
-
 # ---------------------------------------------------------------- reading
 
-# A study's definition read from its files: the parts named (books, ard,
-# lf, meta, fig:<id>; "fig" all the designs), over `s` (a study; its
-# planner and meta are what a part not read keeps).  Problems -- an error
-# or a warning of a reader -- are collected, not thrown: the result has
-# `problems` (file, sheet, row, message), and the parts with one are left
-# as `s` had them.  An error that is one of tflspec's forms of the SPEC it
+# A study's definition read from its files -- the YAML spec, whole, and
+# study.yml -- over `s` (a study; its planner and meta are what a file that
+# does not read keeps).  Problems -- an error or a warning of a reader --
+# are collected, not thrown: the result has `problems` (file, sheet, row,
+# message), and the parts with one are left as `s` had them.  `outputs_needed`:
+# a study with no YAML spec is a problem (its record names reports).  An error that is one of tflspec's forms of the SPEC it
 # does not read (`tflspec_spec_form`: an old form, a key a file does not
 # take) also sets the attribute `old_form` (TRUE).
-.read_spec <- function(s, root, parts = c("books", "ard", "lf", "meta", "fig"),
-                       books_needed = FALSE) {
+.read_spec <- function(s, root, outputs_needed = FALSE) {
   sp <- file.path(root, study_layout()[["spec"]])
   problems <- .spec_problems()
   old_form <- FALSE
@@ -114,18 +86,10 @@
         warns <<- c(warns, conditionMessage(w))
         invokeRestart("muffleWarning")
       })
-    # files read together (the two workbooks): the one a message names
+    # files read together (the YAML spec's): the one a message names
     which_file <- function(msgs) vapply(msgs, function(m) {
       k <- file[vapply(basename(file), grepl, NA, x = m, fixed = TRUE)]
-      if (length(k)) return(k[1L])
-      if (length(file) > 1L) {
-        # the workbook the sheet a message names is in
-        sh <- gsub("`", "", regmatches(m, regexpr("`[^`]+`", m)))
-        sh <- if (length(sh)) sh else ""
-        if (sh %in% report_sheets()) return(file[basename(file) == .report_file][1L])
-        if (sh %in% table_sheets()) return(file[basename(file) == .table_file][1L])
-      }
-      paste(file, collapse = ", ")
+      if (length(k)) k[1L] else paste(file, collapse = ", ")
     }, "", USE.NAMES = FALSE)
     if (length(warns)) problems <<- rbind(
       problems, .spec_problems(which_file(warns), warns, "warning"))
@@ -153,7 +117,7 @@
       p <- .study_spec_keys(y)
       attr(p, "not_converted") <- NULL
     }
-  } else if (books_needed) {
+  } else if (outputs_needed) {
     problems <- rbind(problems, .spec_problems(
       file.path(study_layout()[["spec"]], "outputs"), "The definition's files are missing."))
   }
@@ -308,14 +272,12 @@
     s$spec <- list(status = "same", files = diff)
     return(.spec_said_keys(s))
   }
-  parts <- if (full) c("books", "ard", "lf", "meta", "fig") else
-    unique(.spec_part_of(changed))
   # (the record names the YAML spec's reports: gone, they do not read)
   sp <- study_layout()[["spec"]]
   rec_files <- names(st$files) %||% character()
   needed <- any(startsWith(rec_files, paste0(tflspec::.study_path("outputs"), "/")) |
                   rec_files == tflspec::.study_path("toc"))
-  r <- .read_spec(s, s$path, parts, books_needed = needed)
+  r <- .read_spec(s, s$path, outputs_needed = needed)
   problems <- attr(r, "problems")
   attr(r, "problems") <- NULL
   if (.has_errors(problems)) {
@@ -977,7 +939,7 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
   stage <- .stage_import(s$path, path, output_ids(s$planner))
   kept <- FALSE
   on.exit(if (!kept) unlink(stage, recursive = TRUE), add = TRUE)
-  r <- .read_spec(s, stage, books_needed = TRUE)
+  r <- .read_spec(s, stage, outputs_needed = TRUE)
   problems <- attr(r, "problems")
   attr(r, "problems") <- NULL
   parts <- character()

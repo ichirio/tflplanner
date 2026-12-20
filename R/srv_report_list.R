@@ -233,7 +233,7 @@
       p <- rv$p
       rows <- NULL
       shiny::withProgress(message = t("Reading the definition as the programs do"), {
-        rows <- guarded(.rule_p01(p))
+        rows <- guarded(.rule_p01(rv$study$path))
       })
       rows <- .review_language(rows %||% .review_bind(list()), lang)
       review_deep(list(p = p, rows = rows))

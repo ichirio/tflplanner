@@ -96,8 +96,7 @@
 
 # The planner (the sheets' view) made from a spec in memory: the sheets,
 # the report list and setup, the ARD definition, the listing and figure
-# sheets and the figure designs, as read_planner() and the ARD and listing
-# readers give them.  What the spec holds that the sheets cannot is the
+# sheets and the figure designs.  What the spec holds that the sheets cannot is the
 # attribute `not_converted`.
 .planner_from_spec <- function(study, outputs) {
   back <- .sheets_from_spec(study, outputs)

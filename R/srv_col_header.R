@@ -772,8 +772,8 @@
     out <- Filter(Negate(is.null), lapply(report_sheets(), sheet_table))
     shiny::tagList(
       shiny::p(class = "small text-muted mb-1",
-               sprintf(t("%s's own rows, as written to %s (edit them on the left). Study defaults fill what they leave out."),
-                       id, file.path(study_layout()[["spec"]], .report_file))),
+               sprintf(t("%s's own rows, saved in %s (edit them on the left). Study defaults fill what they leave out."),
+                       id, file.path(tflspec::.study_path("outputs"), paste0(id, ".yml")))),
       if (length(out)) out else
         shiny::p(class = "small text-muted", t("No rows of its own: the study defaults make its page.")))
   })

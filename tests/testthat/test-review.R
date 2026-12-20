@@ -41,6 +41,16 @@ test_that("the sample study has no error and nothing to set by hand", {
   expect_identical(sort(unique(r0$rule)), c("F02", "F07"))
 })
 
+test_that("P01, the deep check: each saved report read back as the programs read it", {
+  s <- .rv_sample()
+  expect_false(any(study_review(s, data = "none", ard = FALSE, deep = TRUE, lang = "en")$rule == "P01"))
+  f <- file.path(tflspec::.outputs_dir(s$path), "T-14-1-1.yml")
+  write(c("content:", "  - [unclosed"), f, append = TRUE)
+  r <- study_review(s, data = "none", ard = FALSE, deep = TRUE, lang = "en")
+  expect_true(.has(r, "P01", "T-14-1-1"))
+  expect_false(any(r$rule == "P01" & r$output_id %in% setdiff(output_ids(s$planner), "T-14-1-1")))
+})
+
 test_that("the report list's rules (R01-R08) and the analyses' (A11-A13)", {
   local_home()
   p <- add_output(new_planner(), "T1", type = "table", description = "one",

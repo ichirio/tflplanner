@@ -237,35 +237,6 @@ code_step_ui <- function(prefix, t = identity, lang = "en") {
 
 # ---- migration: "user" is no longer a type --------------------------------
 
-# Before tflspec reads the workbooks: a report sheet that says `type = user`
-# is read from a copy that says table / listing / figure (from the report's
-# ID), and the reports are named for .migrate_step_code().  The files are
-# not changed: the next save writes them as they now are.
-.old_user_type_copies <- function(path) {
-  ids <- character()
-  out <- path
-  for (k in seq_along(path)) {
-    f <- path[k]
-    if (!"report" %in% readxl::excel_sheets(f)) next
-    d <- .read_sheet_text(f, "report")
-    if (!"type" %in% names(d) || !"output_id" %in% names(d)) next
-    i <- which(tolower(trimws(d$type)) %in% "user")
-    if (!length(i)) next
-    ids <- c(ids, d$output_id[i])
-    wb <- openxlsx::loadWorkbook(f)
-    j <- match("type", names(d))
-    for (r in i) {
-      openxlsx::writeData(wb, "report", .type_of_id(d$output_id[r] %||% ""),
-                          startCol = j, startRow = r + 1L, colNames = FALSE)
-    }
-    tmp <- file.path(tempfile("tflplanner-user-"), basename(f))
-    dir.create(dirname(tmp))
-    openxlsx::saveWorkbook(wb, tmp, overwrite = TRUE)
-    out[k] <- tmp
-  }
-  structure(out, user = ids[!is.na(ids)])
-}
-
 # a report's type from its ID: F... a figure, L... a listing, else a table
 .type_of_id <- function(id) {
   if (grepl("^F", id, ignore.case = TRUE)) "figure" else

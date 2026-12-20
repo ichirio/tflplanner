@@ -10,8 +10,7 @@ skip_on_cran()
 # sample standard's COMPANY and STATUS, which the header of the test series'
 # standard page says (a token with no value stops the program)
 sample_planner <- function() {
-  d <- system.file("extdata", "ard-spec", package = "tflspec")
-  p <- read_planner(file.path(d, c("report.xlsx", "study.xlsx")))
+  p <- books_planner()
   for (sh in intersect(c(table_sheets(), report_sheets()), names(p$sheets))) {
     x <- p$sheets[[sh]]
     if (!is.data.frame(x) || !nrow(x) || is.null(x$output_id)) next

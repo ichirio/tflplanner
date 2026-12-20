@@ -3,8 +3,8 @@
 # outputs/<id>.yml), one file a report.  The planner holds the spec itself
 # and the sheets every screen edits are a view of it (spec_model.R, #407);
 # the view's edits go back through tflspec's tfl_yaml_from_sheets().  A study whose
-# spec/ still holds the workbooks is of the sheets' format: it opens as
-# before until it is converted.
+# spec/ still holds the workbooks of an earlier tflplanner is not read: it
+# says the old files are no longer read, and how to convert them.
 
 # Whether a study folder has a YAML spec: spec/outputs/, or spec/toc.yml
 # (a study saved with no report yet has no outputs folder)
@@ -14,7 +14,8 @@
 }
 
 # The format of a study folder's definition: "yaml" (.has_yaml_spec()),
-# "sheets" (the workbooks, the ARD's JSON) or "none" (nothing yet)
+# "sheets" (the old files of an earlier tflplanner -- the workbooks, the
+# ARD's JSON -- no longer read: only said) or "none" (nothing yet)
 .study_format <- function(root) {
   sp <- file.path(root, study_layout()[["spec"]])
   if (.has_yaml_spec(root)) return("yaml")

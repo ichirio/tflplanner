@@ -19,8 +19,7 @@ cov_airv_base <- function() {
     # the answer's styles kept)
     copy_series_templates(st, series = "tflspec_v1")
     b <- suppressMessages(tflspec::tfl_sheets_from_yaml(st, templates = "expand"))
-    tflspec::tfl_write_specs(f, ard = tflspec::tfl_ard_spec(b$ard), table = tflspec::tfl_table_spec(b$table),
-                    report = tflspec::tfl_table_spec(b$table), listing = tflspec::tfl_listing_spec(b$listing))
+    .ai_write_sheets(.ai_folder_sheets(b), f)
   }
   f
 }

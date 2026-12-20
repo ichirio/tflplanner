@@ -1,27 +1,3 @@
-sample_paths <- function() {
-  d <- system.file("extdata", "ard-spec", package = "tflspec")
-  file.path(d, c("report.xlsx", "study.xlsx"))
-}
-
-test_that("the sample reads, writes and reads back unchanged", {
-  skip_on_cran()
-  p <- read_planner(sample_paths())
-  expect_equal(p$outputs$output_id, c("DM", "AE", "ORR", "LB", "PK"))
-  p$outputs$process_code[1] <- "data <- data |> dplyr::mutate(x = 1)\n# two lines"
-  p <- set_step_code(p, "AE", "content", "content <- 1\n# two lines")
-  p$outputs$description[2] <- "有害事象"
-  p$setup <- "library(cards)"
-
-  dir <- withr_tempdir()
-  paths <- write_planner(p, dir)
-  expect_true(all(file.exists(paths)))
-  q <- read_planner(paths)
-  expect_identical(q$sheets, p$sheets)
-  expect_identical(q$study, p$study)
-  expect_identical(q$outputs, p$outputs)
-  expect_identical(q$setup, p$setup)
-})
-
 test_that("a layout with the former column names is refused, not emptied", {
   old <- data.frame(output_id = "T1", stub_into = "row_label",
                     group_show = "FALSE", stringsAsFactors = FALSE)
@@ -41,10 +17,10 @@ test_that("code saved with tflspec's former engine names is read with rtfreporte
     c("data <- normalize_ard(ard)",
       "d <- rtfreporter::normalize_ard(a, hierarchy = h)",
       "my_tfl_ard_normalize(x)", NA))
-  p <- read_planner(sample_paths())
+  p <- books_planner()
   p$outputs$process_code[1] <- "data <- tfl_ard_normalize(ard)"
   p$setup <- "x <- tflspec::tfl_ard_normalize(y)"
-  q <- read_planner(write_planner(p, withr_tempdir()))
+  q <- .renamed_outputs(p)
   expect_equal(q$outputs$process_code[1], "data <- normalize_ard(ard)")
   expect_equal(q$setup, "x <- rtfreporter::normalize_ard(y)")
   # a state of before 0.0.2.9206: its data code the table's data step
@@ -56,26 +32,8 @@ test_that("code saved with tflspec's former engine names is read with rtfreporte
   expect_false("data_code" %in% names(st$outputs))
 })
 
-test_that("each workbook carries its half and tflspec reads each alone", {
-  skip_on_cran()
-  p <- read_planner(sample_paths())
-  paths <- write_planner(p, withr_tempdir())
-  t <- tflspec::tfl_read_table_spec(paths[["table"]])
-  r <- tflspec::tfl_read_report_spec(paths[["report"]])
-  expect_gt(nrow(t$tables), 0)
-  expect_equal(nrow(t$report), 0)
-  expect_equal(nrow(r$tables), 0)
-  expect_gt(nrow(r$header), 0)
-  expect_equal(t$study$value[t$study$key == "rounding"], "sas")
-  expect_equal(r$study$value[r$study$key == "output_path"], "output")
-  expect_true("_tflplanner" %in% readxl::excel_sheets(paths[["report"]]))
-  expect_false("_README" %in% readxl::excel_sheets(paths[["table"]]))
-  expect_false("header" %in% readxl::excel_sheets(paths[["table"]]))
-  expect_false("tables" %in% readxl::excel_sheets(paths[["report"]]))
-})
-
 test_that("copy, rename and remove act on every sheet", {
-  p <- read_planner(sample_paths())
+  p <- books_planner()
   n <- vapply(p$sheets, function(d) sum(d$output_id %in% "DM"), 1L)
   q <- copy_output(p, "DM", "DM_ITT")
   expect_equal(vapply(q$sheets, function(d) sum(d$output_id %in% "DM_ITT"),
@@ -89,7 +47,7 @@ test_that("copy, rename and remove act on every sheet", {
 })
 
 test_that("a filtered edit puts the rows back where they were", {
-  p <- read_planner(sample_paths())
+  p <- books_planner()
   before <- p$sheets$variables
   ae <- sheet_rows(p, "variables", "AE")
   ae$output_id <- NULL
@@ -115,7 +73,7 @@ test_that("a filtered edit puts the rows back where they were", {
 })
 
 test_that("a grid's empty rows never become rows of an output_id", {
-  p <- read_planner(sample_paths())
+  p <- books_planner()
   v <- sheet_rows(p, "variables", "AE")
   v$output_id <- NULL
   spare <- v[1, ]
@@ -129,33 +87,6 @@ test_that("a grid's empty rows never become rows of an output_id", {
   r$output_id <- NULL
   r[2, ] <- NA
   expect_identical(set_ard_rows(a, "analyses", "T1", r)$ard, a$ard)
-})
-
-test_that("check_planner() reports what tflspec refuses", {
-  skip_on_cran()
-  p <- read_planner(sample_paths())
-  expect_true(all(check_planner(p)$ok))
-  p$sheets$layout$pages_max_rows[1] <- "twenty"
-  r <- check_planner(p)
-  expect_false(all(r$ok))
-  expect_match(paste(r$message, collapse = " "), "pages_max_rows")
-})
-
-test_that("the cell_styles sheet is a table sheet, written and read back", {
-  skip_on_cran()
-  expect_true("cell_styles" %in% table_sheets())
-  p <- add_output(new_planner(), "T1")
-  p <- set_sheet_rows(p, "cell_styles", "T1", data.frame(
-    cols = ".values", where = "label == \"Any TEAE\"", bold = "TRUE",
-    stringsAsFactors = FALSE))
-  d <- tempfile("pl")
-  on.exit(unlink(d, recursive = TRUE), add = TRUE)
-  dir.create(d)
-  write_planner(p, d)
-  q <- read_planner(file.path(d, c("table_spec.xlsx", "report_spec.xlsx")))
-  r <- sheet_rows(q, "cell_styles", "T1")
-  expect_identical(r$where, "label == \"Any TEAE\"")
-  expect_identical(r$bold, "TRUE")
 })
 
 test_that("a code list file is read into a report's code lists", {

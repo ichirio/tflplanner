@@ -31,8 +31,8 @@
 #' @param data `"cached"`, `"read"` or `"none"`: see above.
 #' @param ard `TRUE` also checks each report's table against what the
 #'   study ARD holds, and lists what went wrong while it was made.
-#' @param deep `TRUE` also reads the definition back as the report programs
-#'   will ([check_planner()]): slow, one read a report.
+#' @param deep `TRUE` also reads each saved report back as the report
+#'   programs will (tflspec's readers): slow, one read a report.
 #' @param home The tflplanner home.
 #' @param lang The language of the messages (the app's by default).
 #' @param progress A function called with each dataset's name before its
@@ -95,7 +95,7 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
     more <- c(more, list(.rule_d02(study, attr(facts, "not_read")),
                          .rule_d03(facts)))
   }
-  if (isTRUE(deep)) more <- c(more, list(.rule_p01(p)))
+  if (isTRUE(deep)) more <- c(more, list(.rule_p01(study$path)))
   r <- .review_bind(c(list(r), more))
   r <- .review_narrow(r, output_id)
   r <- .review_off(r)
@@ -609,14 +609,26 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   out
 }
 
-# P01: the deep check, the definition read back as the programs read it
-.rule_p01 <- function(p) {
-  ck <- tryCatch(check_planner(p), error = function(e) NULL)
-  if (is.null(ck)) return(NULL)
-  bad <- ck[!ck$ok, , drop = FALSE]
-  .review_bind(lapply(seq_len(nrow(bad)), function(i)
-    .rv_row("P01", if (identical(bad$output_id[i], "(workbook)")) NA_character_ else
-      bad$output_id[i], "", "", "", args = bad$message[i])))
+# P01: the deep check, the definition read back as the programs read it:
+# each saved report (spec/outputs/<id>.yml) read and resolved against the
+# study by tflspec's readers; a report that does not read is a row, with
+# what tflspec said
+.rule_p01 <- function(dir) {
+  if (is.null(dir)) return(NULL)
+  st <- tryCatch(tflspec::tfl_read_study_spec(dir), error = function(e) e)
+  if (inherits(st, "error")) {
+    return(.rv_row("P01", NA_character_, "", "", "", args = conditionMessage(st)))
+  }
+  files <- list.files(tflspec::.outputs_dir(dir), "[.]ya?ml$", full.names = TRUE)
+  .review_bind(lapply(files, function(f) {
+    msg <- tryCatch({
+      suppressMessages(tflspec::tfl_resolve_output(tflspec::tfl_read_output(f), st))
+      NULL
+    }, error = conditionMessage)
+    if (!is.null(msg)) {
+      .rv_row("P01", tools::file_path_sans_ext(basename(f)), "", "", "", args = msg)
+    }
+  }))
 }
 
 # ---- the facts of the data, kept in the store --------------------------------

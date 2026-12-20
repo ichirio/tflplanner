@@ -26,8 +26,8 @@ study-wide rows.}
 \item{ard}{\code{TRUE} also checks each report's table against what the
 study ARD holds, and lists what went wrong while it was made.}
 
-\item{deep}{\code{TRUE} also reads the definition back as the report programs
-will (\code{\link[=check_planner]{check_planner()}}): slow, one read a report.}
+\item{deep}{\code{TRUE} also reads each saved report back as the report
+programs will (tflspec's readers): slow, one read a report.}
 
 \item{home}{The tflplanner home.}
 
