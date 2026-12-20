@@ -166,6 +166,23 @@ test_that("group headings where the definitions give groups, none where they do 
                perl = TRUE)
   # (a group with no field on a side is there for the page to move a field into)
   expect_match(h1, '(?s)rp-args-up.*data-group="edges".*data-group="place".*data-arg="where".*rp-more', perl = TRUE)
+  # a fold kept (tflplanner#1203 G2): its mark and count drawn, its fields
+  # not -- how to draw them kept by the card's id, the same fields
+  e <- new.env(parent = emptyenv())
+  hk <- html(spec_card("c", fn, it1, defs = d, fold = e))
+  expect_match(hk, "More settings (3)", fixed = TRUE)
+  expect_match(hk, 'data-lazy="1"', fixed = TRUE)
+  expect_match(hk, "rp-more-wait", fixed = TRUE)
+  expect_identical(data_args_of(sub("(?s)^.*rp-more-body", "", hk, perl = TRUE)), character())
+  expect_identical(ls(e), "c")
+  expect_identical(data_args_of(html(shiny::tagList(e$c()))), c("counted", "first", "last"))
+  expect_false(grepl("rp-lazy", html(shiny::tagList(e$c())), fixed = TRUE))
+  # (not kept: its empty fields in <template>s, bound when it opens)
+  expect_match(h1, '<template class="rp-lazy">', fixed = TRUE)
+  # (nothing folded: nothing kept)
+  e2 <- new.env(parent = emptyenv())
+  spec_card("c", fn, list(fn = fn, args = list(counted = TRUE, first = 1, last = 1, where = "x")), defs = d, fold = e2)
+  expect_identical(ls(e2), character())
   # no groups: the fold as it was, its fields in the function's order
   h01 <- html(spec_card("c", fn, it1, defs = d0))
   expect_match(h01, "More settings (3)", fixed = TRUE)

@@ -15,8 +15,17 @@
   # -- and sends them; with the same numbers they would be read as this
   # session's form (a Total column switched on for a report without one)
   bform$n <- sample.int(1e6L, 1L) * 10L
+  # (the last number given: a form drawn again from the cache keeps its own,
+  # a new one takes the next -- no two forms share their inputs' ids)
+  bform$top <- bform$n
+  # the forms drawn, by report: drawn again as they were while the report
+  # is the same (.bform_cache_key())
+  bform$cache <- list()
   session$userData$bform <- bform
   bform_drawn <- shiny::reactiveVal(0L)
+  bform$folds <- new.env(parent = emptyenv())
+  # a card's "More settings" opened: its fields drawn now (spec_card(fold = ))
+  shiny::observeEvent(input$rp_more_fill, .spec_fold_fill(bform$folds, input$rp_more_fill))
   # the reports added since the study was last saved (their usual cards
   # are shown, empty: .builder_items_cards(fresh = ))
   bnew <- new.env()
@@ -173,7 +182,20 @@
     id <- bcur()
     part <- !is.null(.part_of(id))
     m <- if (identical(b$id, id)) b$m else shiny::isolate(meta_of(id))
+    # (a report drawn before and the same since -- its definition, its ARD,
+    # the cards added or switched off here, the language: its form again,
+    # with its inputs' ids and the builder's state as drawn; a return to a
+    # report draws nothing, tflplanner#1203 G2)
+    ckey <- if (!part && is.null(bform$just_added)) {
+      .bform_cache_key(shiny::isolate(rv$p), id, m, lang, case = builder_case(),
+                       added = bform$added_by[[id]], off = bform$off_by[[id]],
+                       fresh = id %in% bnew$ids)
+    }
+    hit <- if (!is.null(ckey)) Find(function(e) identical(e$key, ckey), bform$cache[[id]])
+    if (!is.null(hit)) return(bform_restore(hit, id))
     st <- builder_read(shiny::isolate(rv$p), id, m)
+    # (the folds of the form drawn before: gone with it)
+    bform$folds <- new.env(parent = emptyenv())
     # a table with no row of its own yet: the ARD's cards are put on once
     # (a table with no table_plan() of its own yet: a new one)
     # (a part: its cards as they are, none put on)
@@ -188,7 +210,8 @@
       if (!is.null(o)) (!length(tp) || !length(tp[[1L]]$args)) && !any(startsWith(cards, "plan_")) else
         !nrow(sheet_rows(shiny::isolate(rv$p), "tables", id))
     }
-    bform$n <- bform$n + 1L
+    bform$top <- max(bform$top, bform$n) + 1L
+    bform$n <- bform$top
     bform_drawn(bform$n)
     # (conditions not said yet are the form's: another report, gone)
     if (!identical(bform$id, id)) bform$cv_edit <- list()
@@ -476,7 +499,8 @@
     for (fn in names(.special_covered)) {
       it <- item_of(fn)
       if (is.null(bodies[[fn]]) || is.null(it) || !(isTRUE(it$present) || isTRUE(it$added))) next
-      bodies[[fn]] <- shiny::tagList(bodies[[fn]], .special_more(card_id(it$path), fn, it, lang))
+      bodies[[fn]] <- shiny::tagList(bodies[[fn]], .special_more(card_id(it$path), fn, it, lang,
+                                                                  fold = bform$folds))
     }
     # the layout cards with a form: their arguments as fields (a number, a
     # choice ...), the columns offered the table's keys and row layers
@@ -516,7 +540,7 @@
                        plan_row_group = list(group_col = character()),
                        normalize_ard = .norm_arg_choices(ch, keys, st, m))
       body <- spec_card(
-        card_id(it$path), fn, it, lang = lang,
+        card_id(it$path), fn, it, lang = lang, fold = bform$folds,
         ctx = list(choices = ch, arg_choices = arg_ch,
                    ard = if (identical(fn, "normalize_ard")) list(hierarchy = st$hierarchy),
                    fixed_link = if (identical(fn, "normalize_ard"))
@@ -573,7 +597,7 @@
     bodies <- Filter(Negate(is.null), bodies)
     menu <- .plan_add_menu(items, made = if (tpl) bform$made, template = tpl)
     if (part) menu <- Filter(function(m) !m$fn %in% .part_skip, menu)
-    shiny::div(
+    ui <- shiny::div(
       class = "rp-builder-cards", `data-back` = t("Back to the code"),
       # (the table's cards or a part's: only for a table with a part they can edit)
       .part_scope_bar(if (part) .part_modes(.spec_items(p0, current())$items) else modes,
@@ -582,7 +606,36 @@
                    level_from = st$level_from),
       # the other verbs: "+ Add a card", in the pipe's order, below the last
       .plan_add_menu_ui("b_add_pick", menu, lang = lang))
+    if (!is.null(ckey) && is.null(new_card)) bform_keep(id, ckey, ui)
+    ui
   })
+  # A form drawn kept (bform$cache, by report): the page, its number (its
+  # inputs' ids), the folds not opened, and the builder's state as the
+  # drawing left it -- the last 30 reports, 3 forms each: an opening draws a
+  # report twice when it writes the report's usual cards (before and after),
+  # and both come again at the next opening
+  bform_keep <- function(id, key, ui) {
+    kept <- mget(intersect(.bform_kept, ls(bform)), envir = bform)
+    cache <- bform$cache
+    mine <- Filter(function(e) !identical(e$key, key), cache[[id]])
+    cache[[id]] <- NULL
+    cache[[id]] <- utils::tail(c(mine, list(list(
+      key = key, n = bform$n, ui = ui, state = kept,
+      folds = as.list(bform$folds, all.names = TRUE)))), 3L)
+    if (length(cache) > 30L) cache <- utils::tail(cache, 30L)
+    bform$cache <- cache
+  }
+  # ... and drawn again: its state put back, as a drawing sets it
+  bform_restore <- function(hit, id) {
+    if (!identical(bform$id, id)) bform$cv_edit <- list()
+    for (k in names(hit$state)) assign(k, hit$state[[k]], envir = bform)
+    bform$n <- hit$n
+    bform$folds <- list2env(hit$folds, parent = emptyenv())
+    bform$just_added <- NULL
+    bform_drawn(bform$n)
+    hdr_ver(shiny::isolate(hdr_ver()) + 1L)
+    hit$ui
+  }
   # the kind of Total the report's ARD has (.ard_total_kind()); an older
   # saved meta without `overall`: read from the ARD itself
   ard_total_of <- function(id, m) {

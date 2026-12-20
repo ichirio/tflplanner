@@ -30,10 +30,10 @@
 .special_args <- function(fn) {
   setdiff(.plan_form_schema(fn)$formals, c(.data_args, .special_covered[[fn]]))
 }
-.special_more <- function(cid, fn, it, lang = "en") {
+.special_more <- function(cid, fn, it, lang = "en", fold = NULL) {
   ex <- .special_args(fn)
   if (!length(ex)) return(NULL)
-  spec_card(cid, fn, it, lang = lang, only = ex, class = "rp-special-more")
+  spec_card(cid, fn, it, lang = lang, only = ex, class = "rp-special-more", fold = fold)
 }
 # ... read back: those fields' values (`set`; "(none)" its toggle on: `!unset`,
 # tflspec::tfl_unset()), the fields emptied (`unset`: taken out of the
