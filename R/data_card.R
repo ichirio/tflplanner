@@ -36,6 +36,31 @@
 # a report's data: that is rows (a list, not a map): NULL and none too
 .dcard_is_rows <- function(own) is.null(own) || (is.list(own) && !is.object(own) && is.null(names(own)))
 
+# A report's own data rows where its model keeps them -- its data: list and
+# its ARD's analysis_data (tflspec's reader puts a table's data: list
+# there, as its .data_rows() reads both); NULL for a report whose data: is a
+# map (the steps, a figure's data map), which has no rows
+.dcard_own <- function(o) {
+  d <- o[["data"]]
+  if (!.dcard_is_rows(d)) return(NULL)
+  ad <- o[["ard"]][["analysis_data"]]
+  c(d, if (is.list(ad) && !is.object(ad) && is.null(names(ad))) ad) %||% list()
+}
+
+# ... and put there: written as the file says them (data:) and read back,
+# so that tflspec's reader places them as it does when the study opens
+.dcard_put <- function(o, rows) {
+  o$data <- if (length(rows)) rows
+  if (is.list(o$ard)) {
+    o$ard$analysis_data <- NULL
+    if (!length(o$ard)) o$ard <- NULL
+  }
+  f <- tempfile("tflplanner-dcard", fileext = ".yml")
+  on.exit(unlink(f), add = TRUE)
+  tflspec::tfl_write_output(o, f)
+  tflspec::tfl_read_output(f)
+}
+
 # the place of the report's entry of row `id` in its data: (NA: none)
 .dcard_at <- function(own, id) {
   ids <- vapply(own, function(r) if (.dcard_is_row(r)) .dcard_id(r) else NA_character_, "")

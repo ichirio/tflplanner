@@ -211,29 +211,29 @@ test_that("in the app: a key typed on a template row writes {id, key}; cleared, 
     h <- dc_draw(session, output)
     expect_match(h, 'id="tpl_dc1"', fixed = TRUE)
     expect_match(h, "adsl_sub", fixed = TRUE)
-    expect_null(rv$p$spec$outputs[[id]]$data)
+    expect_length(.dcard_own(rv$p$spec$outputs[[id]]), 0L)
     session$setInputs(tpl_dc1__where = "AGE >= 18")
-    d <- rv$p$spec$outputs[[id]]$data
+    d <- .dcard_own(rv$p$spec$outputs[[id]])
     expect_length(d, 1L)
     expect_identical(d[[1L]]$id, "adsl_sub")
     expect_identical(as.character(d[[1L]]$where), "AGE >= 18")
     expect_setequal(names(d[[1L]]), c("id", "where"))
     session$setInputs(tpl_dc1__where = "")
-    expect_null(rv$p$spec$outputs[[id]]$data)
+    expect_length(.dcard_own(rv$p$spec$outputs[[id]]), 0L)
     # add: a row of its own, a new id
     session$setInputs(tpl_dc_add = 1)
-    d <- rv$p$spec$outputs[[id]]$data
+    d <- .dcard_own(rv$p$spec$outputs[[id]])
     expect_identical(vapply(d, function(e) as.character(e$id), ""), "data1")
     h <- dc_draw(session, output)
     expect_match(h, 'id="tpl_dc2__remove"', fixed = TRUE)
     expect_false(grepl('id="tpl_dc1__remove"', h, fixed = TRUE))
     session$setInputs(tpl_dc2__remove = 1)
-    expect_null(rv$p$spec$outputs[[id]]$data)
+    expect_length(.dcard_own(rv$p$spec$outputs[[id]]), 0L)
   })
 })
 
-# Expected to fail until tflspec #1379(1): a template report's own data:
-# rows through the sheets (save_study() and the reading back).
+# Needs tflspec#1400 (#1379 part 1): a template report's own data: rows
+# through the sheets (save_study() and the reading back).
 test_that("round trip: an added row, a key over the template's and a key unset are saved and resolved", {
   dc_server_report("TDC2")
   shiny::testServer(server_for("TDC2"), {
@@ -249,10 +249,11 @@ test_that("round trip: an added row, a key over the template's and a key unset a
   })
   s <- open_study("TDC2")
   o <- s$planner$spec$outputs[["T-DC-1"]]
-  ids <- vapply(o$data, function(e) as.character(unlist(e$id))[1L], "")
+  ids <- vapply(.dcard_own(o), function(e) as.character(unlist(e$id))[1L], "")
   expect_identical(ids, c("adsl_sub", "data1"))
   r <- tflspec::tfl_resolve_output(o, s$planner$spec$study)
-  rows <- stats::setNames(r$data, vapply(r$data, function(e) as.character(unlist(e$id))[1L], ""))
+  rows <- .dcard_own(r)
+  rows <- stats::setNames(rows, vapply(rows, function(e) as.character(unlist(e$id))[1L], ""))
   expect_identical(names(rows), c("adsl_sub", "data1"))
   expect_identical(as.character(unlist(rows$adsl_sub$keep)), c("USUBJID", "AGE", "SEX", "TRT01A"))
   expect_null(rows$adsl_sub$where)

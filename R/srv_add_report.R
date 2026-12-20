@@ -1216,8 +1216,8 @@
     p <- shiny::isolate(rv$p)
     tp <- .tpl_of(p, id %||% "")
     if (is.null(tp)) return(NULL)
-    own <- p$spec$outputs[[id]]$data
-    if (!.dcard_is_rows(own)) return(NULL)
+    own <- .dcard_own(p$spec$outputs[[id]])
+    if (is.null(own)) return(NULL)
     rows <- .dcard_rows(.tpl_data_raw(.tpl_series_file(tp$name)), own)
     if (!length(rows) && !length(attr(rows, "kept"))) return(NULL)
     list(tp = tp, own = own, rows = rows)
@@ -1238,9 +1238,7 @@
   # (the report's data: written; `redraw` FALSE: the cards stay as they
   # are, a field typed in keeps its focus)
   tpl_dc_write <- function(id, data, redraw = TRUE) {
-    o <- rv$p$spec$outputs[[id]]
-    o$data <- if (length(data)) data
-    p2 <- guarded(.write_report_population(rv$p, id, output = o))
+    p2 <- guarded(.write_report_population(rv$p, id, output = .dcard_put(rv$p$spec$outputs[[id]], data)))
     if (is.null(p2)) return(invisible(FALSE))
     rv$p <- p2
     rv$bver <- rv$bver + 1L
@@ -1329,7 +1327,7 @@
     dataset <- if (own_data) .tpl_steps_fields(steps)$dataset else args$data %||% prm$data$default
     # (the template's data rows and the report's own: their ids the report's
     # data, their datasets the columns a vars(<id>) offers)
-    drows <- .tpl_data_rows(tp$name, args, prm_all, own = p$spec$outputs[[id]]$data)
+    drows <- .tpl_data_rows(tp$name, args, prm_all, own = .dcard_own(p$spec$outputs[[id]]))
     sec_of <- vapply(names(prm), function(a) .tpl_arg_section(tp$name, a), "")
     miss <- .tpl_missing(tp$name, args, p$spec$study)
     # (the required arguments empty, said in the step they are drawn in)
