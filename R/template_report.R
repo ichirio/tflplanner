@@ -1060,6 +1060,25 @@
   if (is.list(y$data) && is.null(names(y$data))) y$data
 }
 
+# A series template's `data:` rows as its definition writes them, its
+# `extends:` chain folded (tflspec's tfl_template_data_fields(): each
+# field's text, a "{param}" as written); a list of maps, NULL for none.
+# A tflspec without it: the template's own file (.tpl_data_raw()).
+.tpl_data_def_rows <- function(name) {
+  f <- if (requireNamespace("tflspec", quietly = TRUE)) {
+    get0("tfl_template_data_fields", envir = asNamespace("tflspec"), inherits = FALSE)
+  }
+  if (!is.function(f)) return(.tpl_data_raw(.tpl_series_file(name)))
+  .series_dir_option()
+  m <- tryCatch(f(name), error = function(e) NULL)
+  if (!is.data.frame(m) || !nrow(m)) return(NULL)
+  ids <- unique(m$row_id)
+  lapply(ids, function(id) {
+    k <- m$row_id == id
+    stats::setNames(as.list(m$text[k]), m$field[k])
+  })
+}
+
 # A data row's value that names one thing (its `from`), filled: a
 # "{param}" is the report's argument or the param's default; NA when
 # neither says, or the value is not one text
@@ -1079,9 +1098,8 @@
 # the dataset it reads (`from`; a "{param}" is the report's argument or the
 # param's default, NA when neither says).  A data frame (id, from), no rows
 # for a template with none.
-.tpl_data_rows <- function(name, args = list(), params = list(), own = NULL,
-                           file = .tpl_series_file(name)) {
-  tpl <- .tpl_data_raw(file)
+.tpl_data_rows <- function(name, args = list(), params = list(), own = NULL) {
+  tpl <- .tpl_data_def_rows(name)
   mine <- if (is.list(own) && length(own) && is.null(names(own))) own
   rows <- Filter(function(r) is.list(r) && length(r$id) == 1L && !is.na(r$id), c(tpl, mine))
   fill <- function(x) .tpl_fill_one(x, args, params)
@@ -1816,17 +1834,20 @@ $(document).on('shiny:connected', function() {
 # as they come back: .tpl_drawn_value()).
 .tpl_resolved_cache <- new.env(parent = emptyenv())
 .tpl_resolved <- function(p, output_id) {
-  o <- p$spec$outputs[[output_id]]
+  .tpl_resolve_kept(p$spec$outputs[[output_id]], p$spec$study, .tpl_resolved_cache)
+}
+
+# ... of a report `o` in `study`, the last one kept in the environment `k`
+.tpl_resolve_kept <- function(o, study, k) {
   if (is.null(o)) return(NULL)
-  k <- .tpl_resolved_cache
   # (the study's copies of the templates read too: a copy again is a change)
-  dir <- p$spec$study$dir
+  dir <- study$dir
   cp <- if (is.character(dir) && length(dir) == 1L) {
     list.files(.series_copy_root(dir), recursive = TRUE, full.names = TRUE)
   }
-  key <- list(o, p$spec$study, cp, file.mtime(cp))
+  key <- list(o, study, cp, file.mtime(cp))
   if (isTRUE(k$has) && identical(k$key, key)) return(k$out)
-  out <- tryCatch(tflspec::tfl_resolve_output(o, p$spec$study), error = function(e) NULL)
+  out <- tryCatch(tflspec::tfl_resolve_output(o, study), error = function(e) NULL)
   k$key <- key
   k$out <- out
   k$has <- TRUE

@@ -64,16 +64,21 @@ test_that("a template report's data step: one card a template row, the template'
   expect_match(c1, "{population}", fixed = TRUE)
   expect_match(c1, 'placeholder="{where}"', fixed = TRUE)
   expect_false(grepl('id="tpl_dc1__where"[^>]*value=', c1, perl = TRUE))
-  # (a template row's id: read only)
+  # (a template row's id: read only, and looks it)
   expect_match(c1, '<input[^>]*id="tpl_dc1__id"[^>]*readonly|<input[^>]*readonly[^>]*id="tpl_dc1__id"', perl = TRUE)
+  expect_match(c1, '<input[^>]*id="tpl_dc1__id"[^>]*disabled|<input[^>]*disabled[^>]*id="tpl_dc1__id"', perl = TRUE)
   # (a table the field cannot hint: the template's value under it)
   c2 <- dc_card(h, "tpl_dc2")
   expect_match(c2, "The template's value: {\"data\":\"adsl_sub\"", fixed = TRUE)
-  # (the label and help: the definition's, in the app's language)
-  d <- .arg_def(dc_defs(), "where")
-  if (!is.na(d$label_ja %||% NA)) {
-    expect_match(c1, d$label_en, fixed = TRUE)
-    expect_match(dc_html(lang = "ja"), d$label_ja, fixed = TRUE)
+  # (each field's label: the definition's meaning and the key, "meaning
+  # (name)", in the app's language)
+  hj <- dc_html(lang = "ja")
+  for (k in c("id", "from", "population", "where")) {
+    d <- .arg_def(dc_defs(), k)
+    expect_false(is.na(d$label_en %||% NA))
+    expect_match(c1, sprintf('<span class="rp-meaning">\\Q%s\\E</span>\\s*<code class="rp-name">\\(%s\\)</code>',
+                             d$label_en, k), perl = TRUE)
+    expect_match(hj, sprintf('<span class="rp-meaning">%s</span>', d$label_ja), fixed = TRUE)
   }
 })
 
@@ -229,6 +234,34 @@ test_that("in the app: a key typed on a template row writes {id, key}; cleared, 
     expect_false(grepl('id="tpl_dc1__remove"', h, fixed = TRUE))
     session$setInputs(tpl_dc2__remove = 1)
     expect_length(.dcard_own(rv$p$spec$outputs[[id]]), 0L)
+  })
+})
+
+test_that("a template that extends another: its rows are its parent's, as tflspec resolves them for the report", {
+  # (the definition's rows, the chain folded: the text as written)
+  raw <- .tpl_data_def_rows("tflspec_v1/t_dm_baseline")
+  expect_identical(vapply(raw, .dcard_id, ""), "adsl_sub")
+  expect_identical(raw[[1L]]$from, "{from}")
+  dc_server_report("TDC3")
+  shiny::testServer(server_for("TDC3"), {
+    rv <- session$userData$rv
+    dc_open(session, "tflspec_v1/t_dm_baseline")
+    h <- dc_draw(session, output)
+    expect_match(h, 'id="tpl_dc1"', fixed = TRUE)
+    expect_match(h, "adsl_sub", fixed = TRUE)
+    # (the hints: the values the template gives this report; a field the
+    # resolution leaves empty, the template's text)
+    o <- rv$p$spec$outputs[["T-DC-1"]]
+    tpl <- .dcard_tpl(o, rv$p$spec$study, raw)
+    expect_identical(vapply(tpl, .dcard_id, ""), "adsl_sub")
+    expect_identical(as.character(tpl[[1L]]$from), "ADSL")
+    expect_false(grepl("^[{]", as.character(tpl[[1L]]$population)))
+    expect_identical(as.character(tpl[[1L]]$where), "{where}")
+    expect_false(grepl("{from}", h, fixed = TRUE))
+    expect_false(grepl("{population}", h, fixed = TRUE))
+    # (the analysis data are the cards: no table of them above; the set's line stays)
+    expect_false(grepl(tr("Analysis data (id)", "en"), h, fixed = TRUE))
+    expect_match(h, tr("Analysis set (population)", "en"), fixed = TRUE)
   })
 })
 

@@ -50,15 +50,42 @@
 # ... and put there: written as the file says them (data:) and read back,
 # so that tflspec's reader places them as it does when the study opens
 .dcard_put <- function(o, rows) {
+  o <- .dcard_put_rows(o, rows)
+  f <- tempfile("tflplanner-dcard", fileext = ".yml")
+  on.exit(unlink(f), add = TRUE)
+  tflspec::tfl_write_output(o, f)
+  tflspec::tfl_read_output(f)
+}
+# (... the rows as its data: list, out of its ARD's analysis_data)
+.dcard_put_rows <- function(o, rows) {
   o$data <- if (length(rows)) rows
   if (is.list(o$ard)) {
     o$ard$analysis_data <- NULL
     if (!length(o$ard)) o$ard <- NULL
   }
-  f <- tempfile("tflplanner-dcard", fileext = ".yml")
-  on.exit(unlink(f), add = TRUE)
-  tflspec::tfl_write_output(o, f)
-  tflspec::tfl_read_output(f)
+  o
+}
+
+# The template's rows as it gives them to report `o` (in `study`): the
+# rows tflspec resolves for the report with no data: rows of its own (its
+# template and arguments alone; its `extends:` chain folded, the
+# "{param}"s filled).  A field the resolution leaves empty, or a row it
+# cannot resolve, keeps the text the template writes (`raw`: its rows as
+# .tpl_data_def_rows() reads them).
+.dcard_resolved_cache <- new.env(parent = emptyenv())
+.dcard_tpl <- function(o, study, raw = NULL) {
+  bare <- .dcard_put_rows(o, NULL)
+  res <- Filter(.dcard_is_row, .dcard_own(.tpl_resolve_kept(bare, study, .dcard_resolved_cache)) %||% list())
+  raw <- Filter(.dcard_is_row, raw %||% list())
+  if (!length(res)) return(raw)
+  rid <- vapply(raw, .dcard_id, "")
+  empty <- function(v) is.null(v) || !length(v) || (is.character(v) && !any(nzchar(v)))
+  lapply(res, function(r) {
+    k <- match(.dcard_id(r), rid)
+    if (is.na(k)) return(r)
+    for (key in names(raw[[k]])) if (empty(r[[key]])) r[key] <- list(raw[[k]][[key]])
+    r
+  })
 }
 
 # the place of the report's entry of row `id` in its data: (NA: none)
@@ -248,8 +275,9 @@
                    # (the hint as R source: each field shows its text as it is)
                    default = if (!is.null(hint)) tflspec::tfl_r(hint),
                    help = help, required = isTRUE(d$required), lang = lang, def = d, ctx = sources)
+    # (a template row's id: the template's, not changed here)
     if (tpl && identical(k, "id")) {
-      f <- htmltools::tagQuery(f)$find("input")$addAttrs(readonly = NA)$allTags()
+      f <- htmltools::tagQuery(f)$find("input")$addAttrs(readonly = NA, disabled = NA)$allTags()
     }
     # (the template's value under the field where the field cannot hint
     # it, or the report's is over it)

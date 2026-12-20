@@ -1216,9 +1216,12 @@
     p <- shiny::isolate(rv$p)
     tp <- .tpl_of(p, id %||% "")
     if (is.null(tp)) return(NULL)
-    own <- .dcard_own(p$spec$outputs[[id]])
+    o <- p$spec$outputs[[id]]
+    own <- .dcard_own(o)
     if (is.null(own)) return(NULL)
-    rows <- .dcard_rows(.tpl_data_raw(.tpl_series_file(tp$name)), own)
+    # (the template's rows as it gives them to this report: tflspec's
+    # resolution, its extends: folded, its params filled)
+    rows <- .dcard_rows(.dcard_tpl(o, p$spec$study, .tpl_data_def_rows(tp$name)), own)
     if (!length(rows) && !length(attr(rows, "kept"))) return(NULL)
     list(tp = tp, own = own, rows = rows)
   }
@@ -1454,7 +1457,11 @@
           if (part == "data" && own_data) tpl_data_block(id, steps),
           # (the analysis set of a template that takes it from the report:
           # shown, #751 item 6)
-          if (part == "data" && !own_data && !pop_of_report) .tpl_pop_view_ui(.tpl_pop_view(p, id), t),
+          # (its analysis data are the cards when they are drawn: the set alone)
+          if (part == "data" && !own_data && !pop_of_report) {
+            .tpl_pop_view_ui(if (is.null(dcard)) .tpl_pop_view(p, id) else
+                               list(population = .o_population(p$spec$outputs[[id]])), t)
+          },
           if (pop_of_report) shiny::selectInput("tpl_report_pop", tpl_label(prm_all$population),
                                                 pop_choices(pid),
                                                 selected = pid, width = "100%"),
