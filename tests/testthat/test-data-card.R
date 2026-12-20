@@ -53,7 +53,7 @@ test_that("3-6-6-1: a param's field edits its value and names it; a part's param
   expect_match(h, 'id="dcp_population"[^>]*value="ITTFL"|value="ITTFL"[^>]*id="dcp_population"', perl = TRUE)
   expect_match(h, "Template argument population", fixed = TRUE)
   expect_match(h, 'id="dcp_param"', fixed = TRUE)
-  expect_match(h, "PARAMCD == &quot;", fixed = TRUE)
+  expect_match(h, "PARAMCD == \"", fixed = TRUE)
   # (by is the analysis step's: shown, no input here)
   expect_false(grepl('id="dcp_by"', h, fixed = TRUE))
   expect_match(h, "Template argument by, set in step 2 analysis", fixed = TRUE)
