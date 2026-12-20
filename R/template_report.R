@@ -1278,13 +1278,26 @@
 }
 
 # An error's text on screen: tflspec's required-argument error as
-# .tpl_args_missing_text() says it, any other as .error_view() does
+# .tpl_args_missing_text() says it, its no-subject-row error as
+# .no_subject_row_text() says it, any other as .error_view() does
 .error_text <- function(e, t = identity) {
   if (inherits(e, "tflspec_template_args_missing")) {
     r <- .tpl_args_missing_of(e)
     return(.tpl_args_missing_text(r$template, r$args, r$any, t))
   }
+  if (inherits(e, "tflspec_no_subject_row")) return(.no_subject_row_text(e$output_id, e$population, t))
   .error_view(conditionMessage(e), t)
+}
+
+# A report's set written where it has no subject row to apply to
+# (tflspec::tfl_set_report_set() stops, class tflspec_no_subject_row,
+# tflspec#1156): the report and the set named, and what to do
+.no_subject_row_text <- function(id, population, t = identity) {
+  id <- as.character(id %||% NA_character_)[1L]
+  sprintf(t(paste0("%s has no subject row (the data row with population that makes its subjects), ",
+                   "so the analysis set %s cannot be set. Add a subject row with population to its data, ",
+                   "or choose a template whose data has one.")),
+          if (is.na(id)) t("This report") else id, as.character(population)[1L])
 }
 
 # The editor step a template's argument is drawn in (#514): "data" (the

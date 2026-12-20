@@ -132,3 +132,44 @@ test_that("en: a clear English text; once a variable is filled in, the ARD code 
     expect_false(any(grepl("Fill in", toast_texts(seen), fixed = TRUE)))
   })
 })
+
+test_that("a set on a report with no subject row: tflspec's stop said in the app's language, nothing written (tflspec#1156)", {
+  id <- toast_study("ja")
+  path <- open_study(id)$path
+  # (a study's own template whose data has no subject row, and a report of it)
+  writeLines(c("name: t_ae_records", "label: AE records (no subject row)",
+               "extends: [page_standard, style_table]",
+               "data:", "  - {id: rec_ae, from: ADAE}",
+               "analysis:", "  - {id: AE, method: categorical, data: rec_ae, by: [TRT01A], variables: [AEDECOD]}",
+               "content:", "  - table_plan: {cols: TRT01A}"),
+             file.path(path, "spec", "series", "tflspec_v1", "templates", "t_ae_records.yml"))
+  f <- file.path(path, "spec", "outputs", "T-NS.yml")
+  writeLines(c("spec_version: 3", "id: T-NS", "kind: table", "label: AE records",
+               "template:", "  name: tflspec_v1/t_ae_records"), f)
+  toc <- file.path(path, "spec", "toc.yml")
+  y <- yaml::read_yaml(toc)
+  y$outputs <- c(y$outputs, list(list(id = "T-NS", kind = "table", label = "AE records")))
+  yaml::write_yaml(y, toc)
+  before <- readLines(f)
+  seen <- watch_toasts()
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    o <- rv$p$spec$outputs[["T-NS"]]
+    expect_false(is.null(o))
+    session$setInputs(target = "T-NS", nav = "make", step = "data")
+    seen$notes <- list()
+    suppressMessages(session$setInputs(ard_report_pop_pick_by = list(report = "T-NS", value = "SAF")))
+    errs <- Filter(function(n) identical(n$type, "error"), seen$notes)
+    expect_length(errs, 1L)
+    expect_match(errs[[1L]]$text, "T-NS には", fixed = TRUE)
+    expect_match(errs[[1L]]$text, "SAF", fixed = TRUE)
+    # nothing written: the report as it was, no set
+    expect_identical(rv$p$spec$outputs[["T-NS"]], o)
+    expect_true(is.na(.o_population(rv$p$spec$outputs[["T-NS"]])))
+  })
+  expect_identical(readLines(f), before)
+  # (English)
+  e <- structure(class = c("tflspec_no_subject_row", "error", "condition"),
+                 list(message = "x", call = NULL, output_id = "T-NS", population = "SAF"))
+  expect_match(.error_text(e), "^T-NS has no subject row .*Add a subject row with population")
+})
