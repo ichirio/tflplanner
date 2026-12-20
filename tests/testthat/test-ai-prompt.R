@@ -1,8 +1,8 @@
 # The drafting prompts (tfl_ai_prompt()) are text a model reads.  The toc
 # prompts are pinned by golden snapshots (a change to the prompt files or to
 # the TOC fields shows as a snapshot change).  The figure prompts are not:
-# their schema is every piece of tfl_fig_parts(), which grows with each new
-# piece, so they are checked against tfl_fig_parts() instead (below).
+# they list the series' templates, which grow, so they are checked by their
+# parts instead (below).
 
 ai_toc_context <- function() {
   specs <- list.files(system.file("extdata", "ard-spec", package = "tflspec"),
@@ -16,7 +16,7 @@ ai_toc_context <- function() {
   )
 }
 
-ai_figure_context <- function(design = NULL) {
+ai_figure_context <- function() {
   adam <- tflspec::tfl_example_adam()
   tfl_ai_context(
     "figure", output_id = "F-14-2-1",
@@ -24,7 +24,7 @@ ai_figure_context <- function(design = NULL) {
     titles = c("Figure 14.2.1", "Kaplan-Meier Plot of Overall Survival"),
     population = list(id = "FAS", label = "Full Analysis Set",
                       where = "FASFL == \"Y\""),
-    datasets = adam[c("ADSL", "ADTTE")], design = design
+    datasets = adam[c("ADSL", "ADTTE")]
   )
 }
 
@@ -41,15 +41,14 @@ test_that("golden prompts: toc, chat and api", {
   ))))
 })
 
-test_that("a figure prompt carries the design, the documents and the schema", {
-  design <- tflspec::tfl_fig_template("km_simple", data = "ADTTE", param = "OS",
-                             pop = "FASFL", group = "TRT01P")
+test_that("a figure prompt carries the templates, the documents and the schema", {
   p <- tfl_ai_prompt(
-    "figure", ai_figure_context(design), mode = "api", example = FALSE,
+    "figure", ai_figure_context(), mode = "api", example = FALSE,
     documents = list(name = "SAP", section = "9.4",
                      text = "Overall survival is shown by Kaplan-Meier curves by arm."))
   txt <- format(p)
-  expect_match(txt, "km_simple", fixed = TRUE)
+  # (a figure is a template report: its prompt lists the series' figure templates)
+  expect_match(p$system, "tflspec_v1/f_km", fixed = TRUE)
   expect_match(txt, "Overall survival is shown by Kaplan-Meier curves by arm.",
                fixed = TRUE)
   expect_match(txt, "<document", fixed = TRUE)
@@ -101,11 +100,11 @@ test_that("each prompt's example answer reads and checks clean", {
       expect_identical(nrow(tfl_ai_check(a)), 0L, label = paste(task, fmt))
     }
   }
-  # the figure's example is the template's design, read back whole
+  # the figure's example is a template report, its arguments beside its name
   a <- tfl_ai_parse(.ai_example_text("figure", "yaml"), "figure")
   ex <- .ai_example("figure")
-  expect_equal(a$design$layers, ex$layers)
-  expect_equal(a$design$plot, ex$plot)
+  expect_identical(a$report$template$name, ex$template$name)
+  expect_identical(a$report$template$args$param, ex$template$param)
 })
 
 test_that("the toc schema names exactly tfl_read_toc()'s fields", {
@@ -119,38 +118,23 @@ test_that("the toc schema names exactly tfl_read_toc()'s fields", {
   expect_true(all(.ai_toc_default_fields %in% tflspec:::.toc_fields))
 })
 
-test_that("the figure schema names every piece and field of tfl_fig_parts()", {
-  s <- strsplit(tfl_ai_schema("figure"), "\n")[[1L]]
-  parts <- tflspec::tfl_fig_parts()
-  pieces <- setdiff(unique(parts$piece), c("plot", "plot_add"))
-  listed <- sub("^- `([A-Za-z0-9_.]+)`:.*$", "\\1",
-                grep("^- `[A-Za-z0-9_.]+`: .* Fields:$", s, value = TRUE))
-  expect_setequal(listed, pieces)
-  fields <- sub("^  - `([A-Za-z0-9_.]+)`.*$", "\\1", grep("^  - `", s, value = TRUE))
-  expect_setequal(unique(fields), unique(parts$field))
-  # each piece's own fields under it
-  at <- grep("^- `km_curve`:", s)
-  expect_identical(
-    sub("^  - `([a-z_]+)`.*$", "\\1", s[at + seq_len(sum(parts$piece == "km_curve"))]),
-    parts$field[parts$piece == "km_curve"]
-  )
-  # the templates offered are the templates made of pieces
-  tp <- tflspec::tfl_fig_templates()
-  tl <- sub("^- `([a-z0-9_]+)`:.*$", "\\1",
-            grep("^- `[a-z0-9_]+`: .*\\(reads ", s, value = TRUE))
-  expect_setequal(tl, tp$template[tp$parts])
-  # every kind used has its meaning
-  expect_true(all(unique(parts$kind) %in% names(.ai_fig_kinds())))
+test_that("the figure schema: the template report's parts, the data rows' fields", {
+  s <- tfl_ai_schema("figure")
+  heads <- sub("^### ", "", grep("^### ", strsplit(s, "\n")[[1L]], value = TRUE))
+  expect_identical(heads, c("template", "data", "content"))
+  expect_match(s, "beside `name:`", fixed = TRUE)
+  expect_match(s, "never under `args:`", fixed = TRUE)
+  # the data rows' fields are a table's (one form of data rows)
+  f <- .ai_table_ard_fields()$analysis_data
+  expect_true(all(sprintf("- `%s`:", f$field) %in% substr(strsplit(s, "\n")[[1L]], 1L, nchar(f$field) + 4L)))
 })
 
 test_that("tfl_ai_schema() describes only the parts asked for", {
-  s <- tfl_ai_schema("figure", c("plot", "censor_mark"))
-  expect_match(s, "### plot", fixed = TRUE)
-  expect_match(s, "`censor_mark`", fixed = TRUE)
+  s <- tfl_ai_schema("figure", "content")
+  expect_match(s, "### content", fixed = TRUE)
   expect_false(grepl("### data", s, fixed = TRUE))
-  expect_false(grepl("### stats", tfl_ai_schema("figure"), fixed = TRUE))
-  expect_false(grepl("`km_curve`", s, fixed = TRUE))
-  expect_error(tfl_ai_schema("figure", "colours"), "no part 'colours'")
+  expect_false(grepl("### template", s, fixed = TRUE))
+  expect_error(tfl_ai_schema("figure", "layers"), "no part 'layers'")
   expect_error(tfl_ai_schema("toc", "tables"), "no part")
 })
 
@@ -168,7 +152,7 @@ test_that("tfl_ai_context() checks its fields", {
   expect_error(tfl_ai_context("toc", study = list(id = "X")), "has no 'id'")
   expect_error(tfl_ai_context("toc", toc_fields = "colour"), "toc_fields")
   expect_error(tfl_ai_context("figure", output_id = "F", templates = "pie"), "templates")
-  expect_error(tfl_ai_context("figure", output_id = "F", design = list()), "tfl_fig_design")
+  expect_error(tfl_ai_context("figure", output_id = "F", design = list()), "context has no")
   expect_error(tfl_ai_context("figure", output_id = "F", datasets = data.frame(x = 1)),
                "`dataset` and `variable`")
   ctx <- tfl_ai_context("toc", toc_fields = c("title", "type"))

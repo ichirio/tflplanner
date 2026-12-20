@@ -563,8 +563,8 @@ arguments: `population`, `param`, `by`, ...), its own `data:` rows if the
 template's do not do it (a flat list, as a table's), and `content:` items
 after the template's: its layers, then its settings, `rtfplot` last.  A
 `data:` map (`{source: ..., steps: ...}`) is a check error.  Start from
-the template (`tfl_fig_templates()`, the study's series' templates listed
-in `ai/templates.md`) that matches the shell.  There is no figure design
+the template (the study's series' templates, listed in `ai/templates.md`;
+`tfl_arg_defs(template = )` gives one's arguments) that matches the shell.  There is no figure design
 file and no `plot:`: the look is the template's arguments.  The usual
 shells, and what to read off them:
 
@@ -868,12 +868,13 @@ A description, not a picture: a line per arm through the mean at each
 visit, an error bar of one standard error, the arms side by side; x:
 Visit in visit order, baseline to cycle 9; y: "Mean (SE) Systolic Blood Pressure (mmHg)";
 the legend below.
-→ `template: {name: tflspec_v1/f_trend, args: {from: ADVS, population: SAF, param: SYSBP, by: TRT01A, where: 'AVISITN <= 8'}}`:
-the safety set is the argument `population: SAF`; no `flag` on `SAFFL`.
-The shell's visits are the template's `where:`.  `SYSBP` is assumed: a
-question.  The arms, `TRT01A`, are written (a figure's group has no
-default).  The mean and its standard error are the template's own: they
-are not written.
+→ `template: {name: tflspec_v1/f_trend, from: ADVS, population: SAF, param: SYSBP, by: TRT01A, value: AVAL, where: !r 'AVISITN <= 8'}`:
+the template's arguments beside `name:` (never under `args:`); the safety
+set is the argument `population: SAF`; no `flag` on `SAFFL`.  The shell's
+visits are the template's `where:`.  `SYSBP` is assumed: a question.  The
+arms, `TRT01A`, are written (a figure's group has no default).  The point
+and its limits are the template's statistics (`estimate`, `lower`,
+`upper`), not written: the shell's standard error is an assumption.
 → The axis titles and the legend position are the template's arguments
 (`tfl_arg_defs(template = "tflspec_v1/f_trend")`), the shell's text exactly:
 no `content:` item.

@@ -562,8 +562,8 @@ content:
   with `file` (`{output_id}.png`) the figure's code saves the image there
   too, in `format` (png, svg, pdf).
 
-`tfl_fig_templates()` lists the figure templates, each with its `category`
-and the `data` it reads.
+The figure templates are the study's series' (`ai/templates.md` lists them
+with their arguments; `tfl_arg_defs(template = "tflspec_v1/f_km")` gives one's).
 
 - The KM template (`tflspec_v1/f_km`) draws with ggsurvfit and
   fit with survival: both are Suggests, not installed with the packages --

@@ -183,10 +183,12 @@
 # (the target ones marked: population, subset, where).  `kinds`: the kinds
 # listed (a table request lists tables, a figure request figures).
 # (`short`: each template's arguments on one line, their names only -- a
-# chat's request over `max_chars` with the whole list)
+# chat's request over `max_chars` with the whole list; `only`: those names
+# alone, a request that offers some, NULL for all)
 .ai_templates_list <- function(kinds = report_types(), short = FALSE,
-                               study_dir = NULL) {
+                               study_dir = NULL, only = NULL) {
   tt <- .ai_templates_shown(kinds, study_dir)
+  if (length(only)) tt <- tt[tt$name %in% only, , drop = FALSE]
   from <- attr(tt, "study_dir")
   # (not a template the series marks `ai: false`: a sample of the function
   # route, whose card version the list has -- tflspec#1354)
@@ -217,7 +219,7 @@
 
 # The instructions, the list and the example a request with templates
 # holds (its system part, after the schema)
-.ai_templates_text <- function(task, short = FALSE, study_dir = NULL) {
+.ai_templates_text <- function(task, short = FALSE, study_dir = NULL, only = NULL) {
   kinds <- if (identical(task, "figure")) "figure" else c("table", "listing")
   ex <- .ai_prompt_file(if (identical(task, "figure")) "templates-figure" else "templates-table")
   ex <- .ai_series_names(ex, study_dir)
@@ -236,7 +238,7 @@
                   "`study: <key>, else <fallback>` (`no fallback`: left unset): it is not written again.",
                   "`!unset` (a default, or a value you write): leave the argument out of the call; for a flag (TRUE / FALSE) it is FALSE, the step off.")
           }, "", .ai_tpl_list_notes, "", .ai_tpl_choice_rule, "",
-          .ai_templates_list(kinds, short = short, study_dir = study_dir)), collapse = "\n")
+          .ai_templates_list(kinds, short = short, study_dir = study_dir, only = only)), collapse = "\n")
 }
 
 # ---- an agent's files -------------------------------------------------------
@@ -617,8 +619,7 @@
 # ---- an answer's template ---------------------------------------------------
 
 # A report's template as an answer gives it: list(name, args), or NULL when
-# the report has none (a figure design's `template:` is its preset's name,
-# a string, not this)
+# the report has none
 .ai_answer_template <- function(o, study_dir = NULL) {
   tp <- o$template
   if (is.null(tp) || !is.list(tp) || is.null(tp$name)) return(NULL)
@@ -724,128 +725,6 @@
 .ai_template_items <- function(o, study = NULL) {
   if (is.null(study)) tflspec::.ard_stop("a template is expanded in its study: the study's spec could not be read")
   tflspec::tfl_template_to_spec(o, study)
-}
-
-# ---- a figure answered with a template --------------------------------------
-
-# The answer's template and its own layers (each a mapping, a design's
-# layer).  A report on a series template takes the template's arguments
-# only (spec v3): no data steps -- the template makes its data, the
-# analysis set is its argument -- and no `plot:` -- the axes and the legend
-# are its arguments (#1192); either is an error.  A design's other parts
-# beside it are not read
-.ai_read_tpl_figure <- function(x, p) {
-  layers <- x$layers %||% list()
-  if (!is.list(layers) || !is.null(names(layers)) ||
-      !all(vapply(layers, function(z) is.list(z) && !is.null(z$layer), NA))) {
-    p <- .ai_problem(p, "layers", "is a list of layers, each a mapping that starts with its `layer`")
-    layers <- list()
-  }
-  if (length(x$data)) {
-    p <- .ai_problem(p, "data", paste0(
-      "is not written with a template: the template makes its data, and the analysis set is its ",
-      "`population` argument; take the data steps out"))
-  }
-  if (length(x$plot)) {
-    p <- .ai_problem(p, "plot", paste0(
-      "is not written with a template: the axes and the legend are the template's arguments ",
-      "(tflspec_v1/f_km: x_label, y_label, x_max, y_max, legend_position ...); take `plot` out"))
-  }
-  for (k in intersect(names(x), c("stats", "plots", "compose"))) {
-    p <- .ai_problem(p, k, "is a design's part: with a template it is not read (the template makes it)",
-                     "warning")
-  }
-  # (its template as a report holds it, {name, args}: the answer writes the
-  # arguments beside `name:`, as a report file does, .tpl_spec_in())
-  list(design = structure(list(template = tflspec::.tpl_spec_in(x$template, "tfl_ai_parse()"),
-                                layers = layers),
-                         class = "tfl_ai_tpl_figure"),
-       problems = p)
-}
-
-# The figure's report file: its template, its own layers as content items
-.ai_tpl_fig_output <- function(design, id, ctx) {
-  ttl <- ctx$titles %||% character()
-  pop <- ctx$population$id
-  tp <- design$template
-  content <- lapply(design$layers %||% list(), function(l) {
-    tflspec::tfl_item(l$layer, l[setdiff(names(l), "layer")])
-  })
-  o <- tflspec::tfl_output(id, kind = "figure", label = if (length(ttl)) ttl[1L] else NA_character_,
-                  template = list(name = tp$name, args = tp$args %||% list()), content = content,
-                  page = list(), study = ctx$study_dir)
-  # (the request's set where the template reads it, A2-T: its set argument
-  # unless the answer gives one; a template with none: the report's
-  # subjects row, as every report's)
-  if (length(pop) && is.na(tflspec::.tpl_set_arg(o))) {
-    o <- tryCatch(tflspec::tfl_set_report_set(o, pop), error = function(e) .o_set_population(o, pop))
-  }
-  .ai_fig_titles(o, ttl, ctx$study_dir)
-}
-
-# Its checks: the request's figure, the template's name and arguments, and
-# the report resolved in the study and its program written
-.ai_check_tpl_figure <- function(answer, context) {
-  p <- .ai_problems()
-  want <- context$output_id
-  if (!is.null(want) && !is.null(answer$output_id) && !identical(answer$output_id, want)) {
-    p <- .ai_problem(p, "tflspec_ai", sprintf("the answer is for %s; the prompt asked for %s",
-                                              answer$output_id, want))
-  }
-  tp <- answer$design$template
-  # (a figure written as its own layers names its kind's style, as a table
-  # does: no template of the catalog's, its layers checked as they are --
-  # .ai_answer_template())
-  nm <- .ai_scalar_text(tp$name)
-  own <- !is.null(nm) && tflspec::.tpl_is_style_name(nm, context$study_dir)
-  tpp <- if (own) .ai_problems() else
-    .ai_check_template(tp, "", kinds = "figure", study_dir = context$study_dir)
-  tpp$where <- trimws(tpp$where)
-  p <- rbind(p, tpp)
-  if (any(tpp$severity == "error") || is.null(context$study_dir)) return(p)
-  st <- tryCatch(tflspec::tfl_read_study_spec(context$study_dir), error = function(e) e)
-  if (inherits(st, "error")) return(p)
-  o <- .ai_tpl_fig_output(answer$design, want %||% answer$output_id %||% "F-1", context)
-  # (said above, not again by the resolve)
-  r <- tryCatch(withCallingHandlers({
-    ro <- tflspec::tfl_resolve_output(o, st)
-    suppressMessages(tflspec::tfl_content_code(ro, template = "items"))
-    NULL
-  }, tfl_plot_key_unused = function(w) invokeRestart("muffleWarning")),
-  error = function(e) tflspec::.ai_one_line(conditionMessage(e)))
-  if (!is.null(r)) p <- .ai_problem(p, "template", paste("could not be written:", r))
-  p
-}
-
-# A figure report with a template, drawn in the study folder: the datasets
-# its steps read (and its ARD when it has analyses), the template's design
-# run, the PNG under the study's output path
-.ai_tpl_fig_draw <- function(st, o, out_dir) {
-  ds <- st$data$datasets %||% list()
-  have <- toupper(vapply(ds, function(z) z$dataset %||% NA_character_, ""))
-  # (the datasets the resolved report's data rows read: their `from`, not
-  # a row's id: another row reads those)
-  rows <- Filter(is.list, tflspec::tfl_resolve_output(o, st)$data %||% list())
-  ids <- vapply(rows, function(a) as.character(a$id %||% NA_character_)[1L], "")
-  froms <- vapply(rows, function(a) as.character(a$from %||% NA_character_)[1L], "")
-  reads <- unique(toupper(froms[!is.na(froms) & !froms %in% ids]))
-  data <- list()
-  for (r in reads) {
-    i <- match(r, have)
-    if (is.na(i)) tflspec::.ard_stop(sprintf("%s reads %s, which spec/data.yml does not list.", o$id, r))
-    tflspec::.data_file_must_exist(r, ds[[i]]$path, ".")
-    data[[tolower(r)]] <- tflspec::.ai_read_adam(ds[[i]]$path, r, st)
-  }
-  if (length(o$ard$analyses %||% list())) {
-    data$ard <- suppressMessages(tflspec::tfl_build_ard(st, dir = ".", output_id = o$id, save = FALSE))
-  }
-  # (its subjects: the report's analysis set, made from the study, A2)
-  fig <- suppressMessages(suppressWarnings(tflspec::tfl_content_run(o, data, study = st)))
-  .ai_fig_nothing_drawn(fig, o$id)
-  dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
-  png <- file.path(out_dir, paste0(o$id, ".png"))
-  ggplot2::ggsave(png, fig, width = 9, height = 5, dpi = 72)
-  list(plot = fig, png = png)
 }
 
 # status.md's line of the setting: `templates: TRUE`; the requests of each

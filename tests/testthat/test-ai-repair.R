@@ -5,14 +5,7 @@ ai_repair_answer <- function() {
   tfl_ai_parse(c(
     "```yaml",
     "tflspec_ai: {task: figure, version: 1, output_id: F-14-2-9}",
-    "template: km_simple",
-    "data:",
-    "- {step: read, dataset: ADTTE}",
-    "- {step: param, value: OS}",
-    "- {step: survfit, name: fit, time: AVAL, censor: CNSR}",
-    "layers:",
-    "- {layer: km_curve}",
-    "- {layer: censor_mark, colour: red}",
+    "template: {name: tflspec_v1/f_km, population: FAS, param: OS, by: TRT01P, colour: red}",
     "assumptions: []",
     "```"
   ), "figure")
@@ -22,15 +15,16 @@ test_that("the repair prompt names each problem and only the offending schema", 
   a <- ai_repair_answer()
   ctx <- tfl_ai_context("figure", output_id = "F-14-2-1", population = list(id = "FAS"))
   p <- tfl_ai_check(a, ctx)
+  expect_true(all(c("tflspec_ai", "template") %in% p$where))
   r <- tfl_ai_repair_prompt(a, context = ctx)
   expect_s3_class(r, "tfl_ai_text")
   for (i in seq_len(nrow(p))) {
     expect_match(r, paste0("| ", p$where[i], " | ", p$problem[i], " |"), fixed = TRUE)
   }
-  expect_match(r, "The schema of censor_mark:", fixed = TRUE)
-  expect_match(r, "- `censor_mark`:", fixed = TRUE)
-  expect_false(grepl("`km_curve`", r, fixed = TRUE))
+  expect_match(r, "The schema of template:", fixed = TRUE)
+  expect_match(r, "### template", fixed = TRUE)
   expect_false(grepl("### data", r, fixed = TRUE))
+  expect_false(grepl("### content", r, fixed = TRUE))
   expect_match(r, "Return the whole block again, corrected", fixed = TRUE)
   # the format's rules only when the block could not be read
   expect_false(grepl("Write the block in YAML", r, fixed = TRUE))

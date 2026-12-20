@@ -45,7 +45,7 @@ p <- ggplot(sm, aes(AVISIT, mean, colour = TRT01A, group = TRT01A)) +
 
 ### The data (data rows)
 
-A figure starts from the matching template (`tfl_fig_templates()`), so most
+A figure starts from the matching template (the study's series' templates in `ai/templates.md`), so most
 of this is the template's arguments (`param`, `population`, `by`, `where`),
 not rows.  A figure's own data are rows in a flat `data:` list, as a
 table's.  The summary and the `survfit` object are the template's own:

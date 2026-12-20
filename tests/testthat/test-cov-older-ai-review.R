@@ -1,6 +1,6 @@
 # tfl_ai_review() (R/ai_review.R): the branches no other test reaches -- a
 # spec workbook reviewed on its own (not through a study folder), the
-# figure design and report .yml paths' errors, the metadata checks' edge
+# report .yml paths' errors, the metadata checks' edge
 # rows, the assumptions in each form, and the print and summary methods.
 # Fictional data only.
 
@@ -365,42 +365,21 @@ test_that("a workbook with metadata: tfl_ai_review() reads the kit's CSV and che
   expect_true(any(r$rule == "K14" & grepl("ADZZ", r$message, fixed = TRUE)))
 })
 
-# ---- a figure design .yml ----------------------------------------------------------
+# ---- a .yml that is not a report ------------------------------------------------
 
-test_that("a .yml that is not YAML is S01 on the design", {
+test_that("a .yml that is not YAML is S01 on the report", {
   f <- cov_airv_yml(c("type: km", "args: [param: OS"))
   r <- tfl_ai_review(f, write = FALSE)
-  expect_identical(attr(r, "kinds"), "figure")
-  expect_true(any(r$rule == "S01" & r$sheet == "design"))
+  expect_true(any(r$rule == "S01" & r$sheet == "report"))
   expect_null(attr(r, "assumptions"))
 })
 
-test_that("a figure design the reader refuses is S01, and no assumptions: K08", {
-  f <- cov_airv_yml("ggplot2_version: '9.9'")
-  r <- tfl_ai_review(f, write = FALSE)
-  expect_true(any(r$rule == "S01" & r$sheet == "design"))
-  expect_true(any(r$rule == "K08" & grepl("no assumptions:", r$message, fixed = TRUE)))
-})
-
-test_that("a figure design's assumptions are K09 each, for the person", {
-  f <- cov_airv_yml(c("type: km", "style: simple", "args:", "  param: OS",
-                      "assumptions:", "  - OS is the time to death",
-                      "  - Censored at the last contact"))
-  r <- tfl_ai_review(f, write = FALSE)
-  a <- attr(r, "assumptions")
-  expect_identical(a$assumption, c("OS is the time to death", "Censored at the last contact"))
-  expect_identical(a$sheet, c("design", "design"))
-  k09 <- r[r$rule == "K09", ]
-  expect_identical(nrow(k09), 2L)
-  expect_true(all(k09$who == "human"))
-})
-
-test_that("a figure design's problems are S01 each, with the part and field", {
+test_that("a .yml that is no report (a figure design) is S01: a figure is a template report", {
   f <- cov_airv_yml(c("layers:", "  - {layer: nope, type: zzz}", "assumptions: [none]"))
   r <- tfl_ai_review(f, write = FALSE)
   s01 <- r[r$rule == "S01", ]
-  expect_identical(s01$row, "layers[1] nope")
-  expect_identical(s01$field, "layer")
+  expect_identical(nrow(s01), 1L)
+  expect_match(s01$message, "a figure is a template report", fixed = TRUE)
   expect_identical(s01$who, "ai")
 })
 
@@ -433,17 +412,6 @@ test_that("a report whose content is R code has no items to check: nothing found
   expect_identical(attr(r, "kinds"), "report")
   expect_true(any(grepl("nothing for the AI to correct", attr(r, "repair"), fixed = TRUE)))
   expect_true(any(grepl("nothing to decide", attr(r, "questions"), fixed = TRUE)))
-})
-
-test_that("a figure of named plots: each plot's items are checked", {
-  x <- tflspec::tfl_fig_template("km_risk_table", param = "OS", group = "TRT01P", form = "items")
-  f <- tempfile(fileext = ".yml")
-  on.exit(unlink(f), add = TRUE)
-  tflspec::tfl_write_output(spec_output("figure", "F-1", data = x$data, content = x$content), f)
-  r <- tfl_ai_review(f, write = FALSE)
-  expect_identical(attr(r, "kinds"), "report")
-  expect_true(all(r$output_id == "F-1"))
-  expect_true(any(r$rule == "K18" & r$sheet == "content"))
 })
 
 test_that("a .yml reviewed with write = TRUE: the two prompts next to it", {
@@ -500,21 +468,6 @@ test_that("a folder whose definition does not make a valid workbook is S01 on th
   expect_identical(s01$sheet, "spec")
   expect_match(s01$message, "ARD definition is not valid", fixed = TRUE)
   expect_true("ard" %in% attr(r, "kinds"))
-})
-
-test_that("a folder's figure of a design (not items) is checked by the figure designer", {
-  skip_on_cran()
-  d <- cov_airv_sample()
-  # (a design's layers are its content's items; a report's `layers:` is an
-  # old form)
-  writeLines(c("id: F-9", "kind: figure", "label: A fictional figure",
-               "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_figure]}", "content:", "  - km_ci: {}"),
-             file.path(d, "outputs", "F-9.yml"))
-  r <- tfl_ai_review(d, write = FALSE)
-  expect_true("figure" %in% attr(r, "kinds"))
-  s01 <- r[r$rule == "S01" & r$output_id %in% "F-9", ]
-  expect_identical(s01$sheet, "spec/outputs/F-9.yml")
-  expect_identical(s01$field, "layer")
 })
 
 # ---- the folder's places and assumptions ---------------------------------------------
