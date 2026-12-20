@@ -43,12 +43,12 @@ params:
     type: column
     input: pick
     choices: vars(adtte_sub)
-    sample: TRT01A
     required: true
     step: analysis
     tier: required
     description: The group variable; one curve a group (ADSL's, added to adtte_sub).
   population:
+    role: population
     type: string
     input: pick
     choices: populations

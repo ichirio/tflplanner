@@ -28,16 +28,15 @@ params:
     type: string
     input: pick
     choices: levels(PARAMCD)
-    sample: OS
     required: true
     step: data
     tier: required
     description: The parameter (PARAMCD) whose time to event is drawn; no default, give the endpoint (OS, PFS ...). A where on the report's own adtte_sub row replaces it.
   population:
+    role: population
     type: string
     input: pick
     choices: populations
-    sample: SAF
     required: true
     step: data
     tier: required
@@ -64,7 +63,6 @@ params:
     type: column
     input: pick
     choices: vars(adsl_sub)
-    sample: TRT01A
     required: true
     step: analysis
     tier: required

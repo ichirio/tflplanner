@@ -26,6 +26,7 @@ label: Subjects by condition
 extends: [page_standard, style_table]
 params:
   population:
+    role: population
     type: string
     input: pick
     choices: populations
@@ -73,7 +74,6 @@ params:
     type: list<column>
     input: pick
     choices: vars(adsl_sub)
-    sample: [TRT01A]
     required: true
     step: analysis
     tier: required
