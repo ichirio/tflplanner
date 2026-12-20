@@ -239,10 +239,8 @@ tfl_ai_check <- function(answer, context = NULL, adam = NULL) {
 # (its data's `population:`, the context's `population`: A2): its program
 # joins the records the figure reads to its subjects, so a figure that
 # reads a dataset with no set is no report -- a warning, the set to be
-# asked, not guessed -- and a step that keeps the set's rows by the
-# records' own columns (a variable of its condition: `flag: SAFFL`) is an
-# error, the step to be removed (.step_keeps_population(), tfl_check_spec()'s
-# rule and message too).
+# asked, not guessed.  (A step that keeps rows by a population flag is
+# allowed: SR0252 retired.)
 .ai_fig_required <- function(steps, rest = list(), context = NULL) {
   p <- .ai_problems()
   steps <- Filter(is.list, steps %||% list())
@@ -262,18 +260,6 @@ tfl_ai_check <- function(answer, context = NULL, adam = NULL) {
       "(its data's `population:`, its TOC row's), whose subjects the program joins the records",
       "to; if the shell names one the TOC does not, ask it in a question -- do not guess"),
       "warning")
-  }
-  # a step that keeps the set's rows by a variable of its condition: an
-  # error, the one rule of tfl_check_spec() (.step_keeps_population()) on
-  # the report's set (the context's: the only set the AI's check knows)
-  if (is.list(pop) && !is.null(pop$where)) {
-    rp <- as.character(unlist(pop$id %||% pop$label %||% "the report's"))[1L]
-    look <- list(list(id = rp, where = pop$where))
-    for (k in seq_along(steps)) {
-      keep <- tflspec::.step_keeps_population(steps[[k]], look)
-      if (is.null(keep)) next
-      p <- .ai_problem(p, sprintf("data[%d] %s", k, kind[k]), tflspec::.step_keeps_population_text(k, keep, rp))
-    }
   }
   # a dataset of parameters: kept to the shell's, or the figure by it
   bds <- if (!is.null(context$datasets)) {
