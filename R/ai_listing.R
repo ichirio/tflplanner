@@ -4,8 +4,7 @@
 #  A TOC row of a listing is drafted with the tables (its family `listing`,
 #  its answer a report of `kind: listing`): its records (its `data:` rows,
 #  the listing printing the last -- `from`, `population`, `where`,
-#  `arrange`, spec 9-3; the model's map `{source: dataset, data: <id>}`
-#  names it) and one plan_listing item, its columns listing_col()s.
+#  `arrange`, spec 9-3) and one plan_listing item, its columns listing_col()s.
 #  What defines it is checked as a table's is: the analysis set, and a
 #  dataset of parameters kept to the shell's (or PARAM shown) -- without
 #  them it is no report, an error (10/24).
@@ -32,15 +31,13 @@
   par_rx <- "\\bPARAM(CD|N)?\\b"
   says_par <- function(x) any(grepl(par_rx, unlist(lapply(x, as.character))))
   d <- o[["data"]]
-  ad <- o[["ard"]]$analysis_data %||% list()
+  # (the report's data rows, a flat list; the listing prints the last, spec 9-3)
+  ad <- if (is.list(d) && is.null(names(d))) Filter(is.list, d) else list()
   ad_ids <- vapply(ad, function(a) .ai_scalar_text(a[["id"]]) %||% NA_character_, "")
-  # (the row it prints: the one its data map names, spec 9-3)
-  data_id <- if (is.list(d)) .ai_scalar_text(d[["data"]])
-  if (!is.list(d) || !length(d) || is.null(data_id)) {
+  data_id <- if (length(ad) && !is.na(ad_ids[length(ad)])) ad_ids[length(ad)]
+  if (is.null(data_id)) {
     add("data", paste("says no records: a flat list of definitions, the listing printing the last:",
                       "`- {id: <id>, from: <ADaM>, population: <analysis set>, where: ..., arrange: [...]}`"))
-  } else if (!identical(.ai_scalar_text(d[["source"]]), "dataset")) {
-    add("data source", "is `dataset` for a listing (its records, read from a dataset or an analysis data)")
   }
   have <- character()
   has_pop <- FALSE
@@ -48,33 +45,28 @@
   rec <- list()
   ds <- ""
   if (!is.null(data_id)) {
-    if (!data_id %in% ad_ids) {
-      add("data data", sprintf("%s is not an analysis_data id of this report%s", sQuote(data_id, FALSE),
-                               if (length(ad_ids)) sprintf(" (%s)", paste(ad_ids, collapse = ", ")) else ""))
-    } else {
-      # the row it prints, then the rows it is made from, to its dataset:
-      # their population, their parameters, the columns they add or derive
-      rec <- ad[[max(which(ad_ids == data_id))]]
-      a <- rec
-      id <- data_id
-      seen <- character()
-      coded <- FALSE
-      repeat {
-        seen <- c(seen, id)
-        coded <- coded || !is.null(a[["code"]])
-        chk_pop(sprintf("data %s population", id), .ai_scalar_text(a[["population"]]))
-        has_pop <- has_pop || !is.null(a[["population"]]) || !is.null(a[["subjects_in"]])
-        kept <- kept || says_par(a[["where"]]) || says_par(a[["code"]])
-        have <- c(have, .ai_derived_names(a[["derive"]]), unlist(a[["add"]]))
-        id <- .ai_scalar_text(a[["from"]]) %||% NA_character_
-        if (is.na(id) || !id %in% ad_ids || id %in% seen) break
-        a <- ad[[match(id, ad_ids)]]
-      }
-      # (a step of R code makes columns the check cannot know, as a
-      # table's: its columns are not checked against the dataset's)
-      ds <- toupper(if (!is.na(id) && !id %in% ad_ids && !coded) id else "")
-      if (is.na(id) && !coded) add(sprintf("data %s from", data_id), "says no dataset")
+    # the row it prints, then the rows it is made from, to its dataset:
+    # their population, their parameters, the columns they add or derive
+    rec <- ad[[length(ad)]]
+    a <- rec
+    id <- data_id
+    seen <- character()
+    coded <- FALSE
+    repeat {
+      seen <- c(seen, id)
+      coded <- coded || !is.null(a[["code"]])
+      chk_pop(sprintf("data %s population", id), .ai_scalar_text(a[["population"]]))
+      has_pop <- has_pop || !is.null(a[["population"]]) || !is.null(a[["subjects_in"]])
+      kept <- kept || says_par(a[["where"]]) || says_par(a[["code"]])
+      have <- c(have, .ai_derived_names(a[["derive"]]), unlist(a[["add"]]))
+      id <- .ai_scalar_text(a[["from"]]) %||% NA_character_
+      if (is.na(id) || !id %in% ad_ids || id %in% seen) break
+      a <- ad[[match(id, ad_ids)]]
     }
+    # (a step of R code makes columns the check cannot know, as a
+    # table's: its columns are not checked against the dataset's)
+    ds <- toupper(if (!is.na(id) && !id %in% ad_ids && !coded) id else "")
+    if (is.na(id) && !coded) add(sprintf("data %s from", data_id), "says no dataset")
   }
   if (!is.null(known_ds) && nzchar(ds) && !ds %in% known_ds) {
     add("data from", sprintf("%s is not among the datasets given (%s)", ds, paste(known_ds, collapse = ", ")))

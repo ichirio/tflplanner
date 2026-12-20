@@ -155,7 +155,6 @@ test_that("a figure's design taken out of its file, or put back, is taken in", {
   # template, tflspec#1078)
   o$template <- list(name = paste0(test_series, c("/page_standard", "/style_figure")))
   o$content <- list()
-  o$data$steps <- NULL
   for (k in c("plot", "plots", "compose", "ggplot2_version")) o[[k]] <- NULL
   tflspec::tfl_write_output(o, f)
   r <- suppressMessages(open_study("SP-2"))

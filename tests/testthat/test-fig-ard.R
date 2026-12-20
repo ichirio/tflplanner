@@ -309,13 +309,8 @@ test_that("set_fig_own_analyses() writes a design's analyses to the figure's ARD
 
 # (a template figure added as Add > Figure > Template does)
 tpl_fig_planner <- function(p, name, id, ...) {
-  pops <- p$ard$populations
-  saf <- as.list(pops[match("SAF", pops$population_id),
-                      intersect(c("population_id", "dataset", "where"), names(pops)), drop = FALSE])
-  steps <- if (.tpl_own_data(.tpl_params(name))) .tpl_steps_from("ADTTE", saf, "PFS")
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, "figure", label = name,
-                           template = list(name = name, args = list(...)),
-                           data = if (length(steps)) list(steps = steps)), "SAF")
+                           template = list(name = name, args = list(...))), "SAF")
   .spec_add_output(p, o, label = name, population = "SAF")
 }
 

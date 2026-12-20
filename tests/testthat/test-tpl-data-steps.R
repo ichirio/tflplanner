@@ -1,48 +1,10 @@
-# The report's `data:` steps and the card's data fields (#483)
+# The report's data rows and the card's data fields (#483)
 
 test_that("f_km shows its data stage and its look: none of its parameters is hidden", {
   prm <- .tpl_params("tflspec_v1/f_km")
-  expect_false(.tpl_own_data(prm))
   shown <- names(.tpl_shown(prm))
   expect_true(all(c("population", "from", "param", "where") %in% shown))
   expect_true(all(c("by", "time", "censor", "time_unit") %in% shown))
-})
-
-test_that("the fields write the steps, and read them back", {
-  pop <- list(population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\"")
-  st <- .tpl_steps_from("adtte", pop, "PFS", "AVAL >= 0")
-  expect_identical(vapply(st, `[[`, "", "step"), c("read", "join", "param", "filter"))
-  expect_identical(st[[1L]]$dataset, "ADTTE")
-  expect_identical(st[[2L]], list(step = "join", dataset = "ADSL", where = "SAFFL == \"Y\"",
-                                  by = "USUBJID", how = "semi"))
-  f <- .tpl_steps_fields(st)
-  expect_true(f$fields)
-  expect_identical(f[c("dataset", "param", "filter")], list(dataset = "ADTTE", param = "PFS", filter = "AVAL >= 0"))
-  expect_true(f$join)
-  # (ADSL itself: its analysis set still kept; no dataset: no steps)
-  expect_identical(.tpl_steps_from("ADSL", pop)[[2L]]$where, "SAFFL == \"Y\"")
-  expect_null(.tpl_steps_from("", pop, "PFS"))
-  expect_identical(.tpl_steps_fields(NULL)$dataset, "")
-})
-
-test_that("steps the fields cannot say are not taken apart", {
-  st <- list(list(step = "read", dataset = "ADSL"),
-             list(step = "derive", variable = "CNSR", expr = "as.integer(EOTSTT != \"DISCONTINUED\")"))
-  expect_false(.tpl_steps_fields(st)$fields)
-  st2 <- list(list(step = "read", dataset = "ADTTE"), list(step = "join", dataset = "ADSL", how = "left"))
-  expect_false(.tpl_steps_fields(st2)$fields)
-})
-
-test_that("a join no longer the analysis set's is told", {
-  saf <- list(population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\"")
-  itt <- list(population_id = "ITT", dataset = "ADSL", where = "ITTFL == \"Y\"")
-  f <- .tpl_steps_fields(.tpl_steps_from("ADTTE", saf, "PFS"))
-  expect_false(.tpl_join_stale(f, saf))
-  expect_true(.tpl_join_stale(f, itt))
-  # (no population: the report's own join, a flag the study does not define)
-  expect_false(.tpl_join_stale(f, NULL))
-  expect_true(.tpl_join_stale(.tpl_steps_fields(.tpl_steps_from("ADTTE", NULL, "PFS")), saf))
-  expect_false(.tpl_join_stale(.tpl_steps_fields(.tpl_steps_from("ADSL", saf)), saf))
 })
 
 test_that("the study's treatment is the `by`'s suggestion, not its value, and ADSL's flags no population says are found (to be told, #868)", {
@@ -89,21 +51,18 @@ test_that("the report's set control is for every template; a shown `population` 
   expect_true("data" %in% names(.tpl_dialog_shown(c(shn, list(data = list(name = "data"))))))
 })
 
-test_that("a report's analysis set is read and set where its file has it: the data map's, else its rows', never common: (#868, A2-T)", {
-  # (a KM type's figure: its data map of steps, the set on it -- the writer's
-  # rule for a report's map, tflspec::tfl_set_report_set())
-  o <- list(kind = "figure", data = list(population = "SAF", steps = list(list(step = "read", dataset = "ADTTE"))))
+test_that("a report's analysis set is read and set where its file has it: its rows, never common: (#868, A2-T)", {
+  # (a report of data rows: the set on its subjects row, the writer's rule,
+  # tflspec::tfl_set_report_set())
+  o <- list(kind = "figure", data = list(list(id = "adsl_sub", from = "adsl", population = "SAF")))
   expect_identical(.o_population(o), "SAF")
   o2 <- .o_set_population(o, "ITT")
-  expect_identical(o2$data$population, "ITT")
+  expect_identical(o2$data[[1L]]$population, "ITT")
   expect_null(o2$common)
   expect_identical(.o_population(o2), "ITT")
-  # (a data map with no set yet: the set goes onto the data)
-  o3 <- .o_set_population(list(kind = "figure", data = list(steps = list())), "ITT")
-  expect_identical(o3$data$population, "ITT")
-  expect_null(o3$common)
-  expect_null(.o_set_population(o, NA_character_)$data$population)
-  # (no data map -- a table's rows: on its subjects row, never `common:` -- A2-T)
+  expect_null(.o_set_population(o, NA_character_)$data[[1L]]$population)
+  # (no data row yet -- the same for every kind: the set on a subjects row
+  # made for it, never `common:` -- A2-T)
   t1 <- .o_set_population(list(data = list(list(id = "adsl_sub", from = "ADSL"))), "SAF")
   expect_identical(t1$data[[1L]]$population, "SAF")
   expect_null(t1$common)
@@ -112,49 +71,33 @@ test_that("a report's analysis set is read and set where its file has it: the da
   expect_null(t0$common)
   expect_true(is.na(.o_population(t0)))
   expect_true(is.na(.o_population(list())))
-  # (a figure: its set on its data always, a map made for it -- canon 11-15)
-  f1 <- .o_set_population(list(id = "F-1", kind = "figure", common = list(), data = NULL), "SAF")
-  expect_identical(f1$data, list(population = "SAF"))
-  expect_null(f1$common)
-  expect_identical(names(f1), c("id", "kind", "data"))
-  expect_identical(.o_population(f1), "SAF")
-  f0 <- .o_set_population(f1, NA_character_)
-  expect_null(f0$data)
+  for (kind in c("figure", "table", "listing")) {
+    f1 <- .o_set_population(list(id = "X-1", kind = kind, common = list(), data = NULL), "SAF")
+    expect_identical(f1$data, list(list(id = "adsl_sub", from = "adsl", population = "SAF")))
+    expect_null(f1$common)
+    expect_identical(names(f1), c("id", "kind", "data"))
+    expect_identical(.o_population(f1), "SAF")
+  }
+  # (set again: the one row, the one set)
+  o4 <- .o_set_population(.o_set_population(list(id = "F-2", kind = "figure"), "SAF"), "SAF")
+  expect_length(o4$data, 1L)
+  expect_identical(.o_population(o4), "SAF")
+  # (taking the set away: the row stays, no set on it)
+  f0 <- .o_set_population(o4, NA_character_)
   expect_true(is.na(.o_population(f0)))
-  # (a figure whose steps carry the set's join, read as it is; set again,
-  # the set stays on the data)
-  old <- list(id = "F-2", kind = "figure",
-              data = list(population = "SAF",
-                          steps = .tpl_steps_from("ADTTE", list(dataset = "ADSL", where = "SAFFL == \"Y\""))))
-  expect_identical(.o_population(old), "SAF")
-  o4 <- .o_set_population(old, "SAF")
-  expect_identical(names(o4$data), c("population", "steps"))
-  expect_identical(o4$data$steps, old$data$steps)
-  expect_null(o4$common)
-  # (a table with no rows that make its subjects: no `common:` either -- A2-T;
-  # the writer says the set is on no data)
-  expect_warning(t2 <- .o_set_population(list(id = "T-1", kind = "table"), "SAF"),
-                 "has no data row that makes its subjects", fixed = TRUE)
-  expect_null(t2$common)
-  expect_null(t2$data)
+  expect_null(f0$common)
 })
 
 test_that("a template's `population` argument is the report's set where its file has it: no second value beside it (#868)", {
-  st <- list(list(step = "read", dataset = "ADTTE"))
-  # (a figure report on f_km with a data map: its set on the data map)
-  p <- list(spec = list(outputs = list(`F-1` = list(id = "F-1", kind = "figure", template = list(name = "tflspec_v1/f_km"),
-                                                    data = list(population = "SAF", steps = st)))))
+  # (a figure report on f_km: its set the template's argument)
+  p <- list(spec = list(outputs = list(`F-1` = list(id = "F-1", kind = "figure",
+                                                    template = list(name = "tflspec_v1/f_km")))))
   o <- .tpl_output(p, "F-1", list(population = "ITT", by = "TRT01A"))
-  expect_identical(o$data$population, "ITT")
+  expect_null(o$data)
   expect_null(o$common$population)
   expect_identical(.o_population(o), "ITT")
   # (a series template's arguments: directly under `template:`)
   expect_identical(.tpl_args_of(o$template)$population, "ITT")
-  # (a figure with no data map: its set on its data still, canon 11-15)
-  p$spec$outputs[["F-1"]]$data <- NULL
-  o2 <- .tpl_output(p, "F-1", list(population = "ITT"))
-  expect_identical(o2$data$population, "ITT")
-  expect_null(o2$common$population)
 })
 
 test_that("a report's analysis set changed on the card is its toc line's too", {

@@ -475,9 +475,8 @@ preview_html <- function(pages, max_pages = 3L, align = "center") {
   htmltools::tagList(lapply(seq_len(n), function(i) one(pages[[i]], i)))
 }
 
-# A table of records (`data: {source: dataset}`), a listing (its records
-# the `data:` row it prints, spec 9-3: the model's `data$source` is
-# "dataset" too), one with parts
+# A table of records (its content reads records, tflspec::tfl_content_source()), a listing (its records
+# the `data:` row it prints, spec 9-3), one with parts
 # (plan_append()), or one from a template: its pages are its content run on
 # the objects its program makes -- `data` its records, `ard` the report's ARD
 # as read -- not the ARD's sheets (a template's items are not in them: the
@@ -487,7 +486,7 @@ preview_html <- function(pages, max_pages = 3L, align = "center") {
   o <- sp$outputs[[output_id]]
   if (is.null(o) || inherits(o$content, "tfl_r")) return(FALSE)
   # (a report that names its kind's style is no template report, PR-3b)
-  .names_template(o, sp$study$dir) || identical(o$data$source, "dataset") ||
+  .names_template(o, sp$study$dir) || identical(tflspec::tfl_content_source(o)$kind, "records") ||
     any(vapply(o$content %||% list(), function(it) identical(it$fn, "plan_append"), NA))
 }
 
@@ -532,7 +531,7 @@ preview_html <- function(pages, max_pages = 3L, align = "center") {
   # (a table with no records of its own and no parts -- a template's -- reads
   # the ARD itself, as its program does: not a list of objects)
   objects_for <- function(r) {
-    own <- identical(r$data$source, "dataset") ||
+    own <- identical(tflspec::tfl_content_source(r)$kind, "records") ||
       any(vapply(r$content %||% list(), function(it) identical(it$fn, "plan_append"), NA))
     if (!own && !is.null(objects$ard)) objects$ard else objects
   }
