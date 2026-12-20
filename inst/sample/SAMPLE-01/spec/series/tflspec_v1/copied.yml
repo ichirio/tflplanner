@@ -148,8 +148,8 @@ templates/sample_km_hybrid.yml:
     source: package
     version: 0.0.24.9238
     template: sample_km_hybrid
-  at: 2026-12-17 10:30:53
-  md5: 56a47b74f1105f6ac273df76d756f619
+  at: 2026-12-21 02:55:58
+  md5: f76b51634ca5254466138d1dc0a9f3ba
 templates/sample_shift_fn.yml:
   from:
     source: package
