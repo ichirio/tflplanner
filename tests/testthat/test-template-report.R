@@ -641,6 +641,16 @@ test_that("the data rows' code reads a dataset the saved study setup does not lo
   r0 <- .report_data_glance(list(path = root, planner = NULL), "F1", dc$run, .code_targets(dc$lines))
   expect_match(r0$error, "adtte", fixed = TRUE)
   expect_identical(r0$objects$adsl_sub$rows, 2L)
+  # the setup files as the app writes them now are sourced in place of the
+  # saved ones (a figure's packages and functions: fig_setup.R)
+  run <- c("source(\"programs/tfl/fig_setup.R\")", "source(\"programs/study_setup.R\")",
+           "# ---- data ----", "x_sub <- first_rows(adsl)")
+  now <- list("programs/tfl/fig_setup.R" = "first_rows <- function(d) d[1, , drop = FALSE]")
+  r1 <- .report_data_glance(list(path = root, planner = NULL), "F1", run, "x_sub", at = 3L, setup = now)
+  expect_null(r1$error)
+  expect_identical(r1$objects$x_sub$rows, 1L)
+  r2 <- .report_data_glance(list(path = root, planner = NULL), "F1", run, "x_sub", at = 3L)
+  expect_false(is.null(r2$error))
   # (a name inside another, or in a comment, is not named)
   expect_false(.code_names(c("adtte2 <- 1", "# adtte"), "adtte"))
   expect_true(.code_names("x <- f(adtte)", "adtte"))

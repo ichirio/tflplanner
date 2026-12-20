@@ -2103,8 +2103,12 @@ $(document).on('shiny:connected', function() {
 # (where the data rows' code starts) for those the lines before it have
 # not made: the study's setup as saved may be older than its data catalog,
 # and the preview draws from the catalog's data -- so does this.
+# `setup`: the setup files as the app writes them now (a list by the path
+# the programs source them at, programs/study_setup.R ...: each its lines),
+# sourced in place of the files saved -- what a save would write, the
+# figures' packages of fig_setup.R too.
 .report_data_glance <- function(study, output_id, run, targets, data = list(), at = 1L,
-                                timeout = 120) {
+                                setup = list(), timeout = 120) {
   if (!length(run)) return(list(objects = list(), error = NULL))
   tmp <- tempfile("tflplanner-data-")
   dir.create(tmp)
@@ -2119,9 +2123,22 @@ $(document).on('shiny:connected', function() {
     at <- max(1L, min(as.integer(at), length(run) + 1L))
     run <- append(run, put, after = at - 1L)
   }
+  # (the setup files as the app writes them now: the program's source()
+  # of one of them reads it)
+  setup <- Filter(length, setup)
+  map <- if (length(setup)) {
+    files <- file.path(tmp, sprintf("setup_%d.R", seq_along(setup)))
+    for (i in seq_along(setup)) writeLines(enc2utf8(as.character(setup[[i]])), files[[i]], useBytes = TRUE)
+    c(paste0(".tfl_setup_now <- c(", paste(sprintf("%s = %s", encodeString(names(setup), quote = "\""),
+                                                    vapply(files, q, "")), collapse = ", "), ")"),
+      "source <- function(file, ...) {",
+      "  now <- if (is.character(file) && length(file) == 1L) .tfl_setup_now[file] else NA",
+      "  base::source(if (!is.na(now)) now else file, ...)",
+      "}")
+  }
   f_code <- file.path(tmp, "data.R")
   # (the report's id first, as its program has it)
-  writeLines(enc2utf8(c(.report_id_line(output_id), run)), f_code, useBytes = TRUE)
+  writeLines(enc2utf8(c(map, .report_id_line(output_id), run)), f_code, useBytes = TRUE)
   f_helpers <- file.path(tmp, "study_helpers.R")
   writeLines(tflspec::tfl_helpers_code(), f_helpers)
   f_out <- file.path(tmp, "out.rds")

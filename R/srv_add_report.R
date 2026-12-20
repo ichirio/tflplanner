@@ -1805,7 +1805,18 @@
         d <- tpl_data()
         names(d) <- make.names(tolower(names(d)))
         d <- d[vapply(names(d), function(n) .code_names(dc$lines, n), NA)]
-        .report_data_glance(current_study(), w$id, run, dc$targets, data = d, at = at)
+        # (the setup files as a save would write them now: the saved ones
+        # may be older than the study's data and figures)
+        setup <- tryCatch(.with_study_code({
+          i <- .study_setup_inputs(rv$p)
+          out <- list()
+          out[[.study_setup_path()]] <- study_setup_code(rv$study$meta, study = i$study, ard = i$ard,
+                                                         setup = i$setup)
+          out[[.study_helpers_path()]] <- study_helpers_code()
+          out[[file.path(study_layout()[["programs_tfl"]], .fig_setup_file)]] <- .fig_setup_code(rv$p)
+          out
+        }), error = function(e) list())
+        .report_data_glance(current_study(), w$id, run, dc$targets, data = d, at = at, setup = setup)
       }, error = function(e) list(objects = list(), error = conditionMessage(e)))
     tpl_data_res(c(w, r))
   })
