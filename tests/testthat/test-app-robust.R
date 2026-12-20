@@ -398,7 +398,7 @@ test_that("every step of making a report has the one preview column beside it, o
   expect_length(make$selectedTags(), 1L)
   # its two parts: the steps on the left, the preview column on the right
   kids <- make$children()$selectedTags()
-  expect_identical(vapply(kids, function(x) x$attribs$class %||% "", ""), c("rp-make-left", "rp-preview-col"))
+  expect_identical(unname(vapply(kids, function(x) x$attribs$class %||% "", "")), c("rp-make-left", "rp-preview-col"))
   left <- as.character(kids[[1L]])
   col <- as.character(kids[[2L]])
   # the steps are on the left, each kind's preview (and the page's) in the column only
@@ -680,7 +680,7 @@ test_that("step 3: the page's sheets on the left, Result first, SPEC read only",
   ui <- as.character(app_ui())
   # the sheets are the input (left), not a tab of the right
   i_sheet <- regexpr("page_sheet", ui, fixed = TRUE)
-  i_tabs <- regexpr("page_right", ui, fixed = TRUE)
+  i_tabs <- regexpr('id="page_right"', ui, fixed = TRUE)
   expect_true(i_sheet > 0 && i_tabs > i_sheet)
   # Result shown first; the page at its actual size with a fit toggle
   expect_match(ui, "page_fit", fixed = TRUE)
