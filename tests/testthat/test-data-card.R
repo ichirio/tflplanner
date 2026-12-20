@@ -395,3 +395,30 @@ test_that("round trip: an added row, a key over the template's and a key unset a
   expect_null(rows$adsl_sub$where)
   expect_identical(as.character(unlist(rows$data1$from)), "ADSL")
 })
+
+test_that("a blank field of a row the report added says what blank is: its definition's default (tflspec#1411)", {
+  defs <- dc_defs()
+  # (each key whose definition gives a value as its default: that value,
+  # where the field says a blank's value -- its placeholder)
+  blank <- Filter(Negate(is.null), stats::setNames(lapply(defs$name, function(k) .def_blank(.arg_def(defs, k))),
+                                                   defs$name))
+  skip_if(!length(blank), "this tflspec's data definitions give no value default")
+  own <- list(list(id = "adsl_sub", population = "SAF"), list(id = "data1", from = "ADAE"))
+  h <- dc_html(own, tpl = list())
+  card <- dc_card(h, "tpl_dc2")
+  for (k in names(blank)) {
+    at <- dc_at(card, "tpl_dc2", k)
+    if (at < 0) next
+    f <- substring(card, at)
+    nxt <- regexpr("data-field=", substring(f, 2L), fixed = TRUE)
+    if (nxt > 0L) f <- substr(f, 1L, nxt)
+    # (a select's placeholder in its options, a box's in its attribute)
+    rx <- gsub("([][{}()+*^$|\\\\?.])", "\\\\\\1", blank[[k]])
+    expect_true(grepl(paste0("placeholder\\W{1,4}", rx, "\\W"), f), info = k)
+  }
+  # (a study key or a series value is no default the field can show)
+  expect_null(.def_blank(list(default_kind = "study", default = list(key = "keys.id"))))
+  expect_identical(.def_blank(list(default_kind = "value", default = list("adsl_sub"))), "adsl_sub")
+  # (the template's value hint is only a template row's)
+  expect_false(grepl("The template's value", card, fixed = TRUE))
+})

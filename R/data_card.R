@@ -307,6 +307,18 @@
        args = Filter(Negate(is.null), args))
 }
 
+# What a blank key is by its definition (tfl_arg_defs()'s `default`, of
+# kind "value"), as text; NULL when it gives none, or reads it from the
+# study or a series (said by the field's own help)
+.def_blank <- function(d) {
+  if (!identical(as.character(d$default_kind)[1L], "value")) return(NULL)
+  v <- d[["default"]]
+  if (inherits(v, "tfl_tagged")) v <- v$value
+  if (is.list(v) && !is.object(v) && length(v) == 1L) v <- v[[1L]]
+  if (!is.atomic(v) || !length(v) || anyNA(v)) return(NULL)
+  .dcard_text(v)
+}
+
 # One row's card: its fields by the definitions (`defs`, a row each key;
 # a key that needs another, `only_with`, only when that one has a value).
 # A template row: the required fields, those the template sets and those
@@ -336,7 +348,10 @@
   param_of <- function(k) if (tpl) .dcard_param_of(r$raw[[k]], drawn)
   field <- function(k) {
     d <- .arg_def(defs, k)
-    hint <- if (tpl) .dcard_text(r$tpl[[k]])
+    # (what a blank field is: the template's value, else the definition's
+    # default -- a value it gives, not a study key it reads, .def_blank())
+    tpl_hint <- if (tpl) .dcard_text(r$tpl[[k]])
+    hint <- tpl_hint %||% .def_blank(d)
     v <- if (identical(k, "id")) r$id else r$over[[k]]
     help <- (if (identical(lang, "ja")) .dcard_one(d$help_ja)) %||%
       t(.dcard_one(d$help_en) %||% .dcard_one(d$description) %||% "")
@@ -357,9 +372,9 @@
       now <- if (identical(hint, .dcard_text(r$raw[[k]]))) t(.none_word) else hint
       f <- htmltools::tagAppendChild(f, shiny::div(class = "rp-field-hint rp-dc-param",
                                                    sprintf(t("= %s (template argument): %s"), a, now)))
-    } else if (!is.null(hint) && !identical(k, "id") && (!is.null(v) || look %in% c("table", "map", "logical"))) {
+    } else if (!is.null(tpl_hint) && !identical(k, "id") && (!is.null(v) || look %in% c("table", "map", "logical"))) {
       f <- htmltools::tagAppendChild(f, shiny::div(class = "rp-field-hint rp-dc-tpl",
-                                                   sprintf(t("The template's value: %s"), hint)))
+                                                   sprintf(t("The template's value: %s"), tpl_hint)))
     }
     f
   }
