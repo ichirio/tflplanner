@@ -322,15 +322,15 @@ sections follow this order.
 | Key | What it holds |
 |---|---|
 | `id`, `kind`, `label` | as in the TOC; the file is named after `id` |
-| the analysis set (there is no `common`) | the `population:` of the report's subjects data row, `data: [{id: adsl_sub, from: ADSL, population: SAF}]` (an analysis set's `id`), or the template's `population` argument; a figure's set is on its data, `data: {population: SAF}`, a listing's on the definition it prints (`population:`); a report may have no population.  The arm is `table_plan: {cols: TRT01A}` and the analyses' `by`; the text `{OUTPUT_POPULATION}` prints when the report has no set is `tokens: {OUTPUT_POPULATION: <text>}`.  A top-level `population:` and a `common:` stop |
+| the analysis set (there is no `common`) | the `population:` of the report's subjects data row, `data: [{id: adsl_sub, from: ADSL, population: SAF}]` (an analysis set's `id`), or the template's `population` argument; a figure's is the template's `population` argument or the `population:` of its subjects row, a listing's on the definition it prints (`population:`); a report may have no population.  The arm is `table_plan: {cols: TRT01A}` and the analyses' `by`; the text `{OUTPUT_POPULATION}` prints when the report has no set is `tokens: {OUTPUT_POPULATION: <text>}`.  A top-level `population:` and a `common:` stop |
 | `data` (a table, a listing) | the report's datasets: a flat list of definitions (`id`, `from`, `population`, `subjects_in`, `where`, `add`, `derive`, `arrange`, `keep`, `distinct`, `then`, `code`: the `analysis_data` sheet's rows, `data_id` as `id`), in build order, named `<dataset>_sub` / `_den` / `_<noun>` (`adsl_sub`, `adae_sub`, `adlb_den`) -- §A.1.  `then` is R piped onto the end of the definition's data after all its other keys (and the code lists' levels), as written: the data is its first argument, a pipe of several steps is fine (`dplyr::mutate(...) |> dplyr::filter(...)`), and it may do anything R does; it is not written with `code` (an error: `code` makes the whole data).  A report on a template writes a definition of the template's id to change that definition: its keys go over the template's key by key, but a definition with `code` replaces the template's one whole (none of the template's `from`, `subjects_in`, `add`, `where`, `derive` stay).  For example, `tflspec_v1/t_shift` (a category at baseline by the same after it, `BNRIND` by `ANRIND` by default, a page a `PARAMCD`) computes no worst record: the shell's rule goes on the template's `rec_sub` as `where` and `then`, for example "a subject with both Low and High after baseline counts as High": `data: [{id: rec_sub, where: !r 'PARAMCD %in% c("ALT", "HGB") & !ABLFL %in% "Y"', then: !r 'dplyr::arrange(match(ANRIND, c("HIGH", "LOW", "NORMAL"))) |> dplyr::distinct(USUBJID, PARAMCD, .keep_all = TRUE)'}]` (the order is the study's rule, worst first; one record a subject and parameter).  A subjects definition (`from: ADSL`, no `subjects_in`) without a `population` of its own has no analysis set: a report on `[<series>/page_standard, <series>/style_table]` writes it, a template's `population` argument gives it.  A table writes no `data: {source: ard}` (it always reads its ARD: that map stops) |
 | `analysis` | the list of the report's analyses (the `analyses` sheet's rows, `analysis_id` as `id`), each reading a data row by `data: <row id>`: no `dataset` and no `population` on an analysis, the set is on the row -- §A.1 |
-| `data` (a figure, or a listing's records) | what a figure reads, a map.  a table's Rework is not written here: it is the first item of `content:`, `- rework: {steps: [...]}` (optional R after the content's `normalize_ard()` and before `table_plan()`: it starts from `data`, which is the object normalized by the `normalize_ard` item (`data <- ard` when there is none), and leaves `data`; a Rework that never names `data` is an error; `object: ard` names the ARD object; never under `data:`); a listing: the flat list of definitions (`- {id, from, population, where, arrange}`, the last one printed); `source: code` (a figure: `steps:`, the design's data steps of §7; or `code: !r ...`, the report's own R) |
+| `data` (a figure, or a listing's records) | the same data rows as a table's (a flat list: `id`, `from`, `population`, `subjects_in`, `where`, `add`, `join`, `derive`, `keep`, `levels`, `distinct`, `arrange`, `then`, `code`).  A figure on a template writes only the template's arguments, and a row of its own only when the template's rows do not do it.  A `data:` map (`{source: ..., steps: ...}`) is a check error.  a table's Rework is not written here: it is the first item of `content:`, `- rework: {steps: [...]}` (optional R after the content's `normalize_ard()` and before `table_plan()`: it starts from `data`, which is the object normalized by the `normalize_ard` item (`data <- ard` when there is none), and leaves `data`; a Rework that never names `data` is an error; `object: ard` names the ARD object; never under `data:`); a listing: the flat list of definitions (`- {id, from, population, where, arrange}`, the last one printed) |
 | `codelists` | the report's own, by variable, a list of `{value, label}` in the order printed (the `codelists` sheet); a nested count's inner value may say `under:` (its parent's value, for `complete_hierarchy()`).  No layer gives a report a list: the study's lists (`spec/defaults.yml` `codelists:`, by name) are named where used, in R: `plan_labels: {SEX: !r study$codelists$SEX}` (the template `tflspec_v1/t_summary` does so by default, its `value_labels`; a list the study has not got is left out) |
 | `content` | the report, a list of items, each one call: `- plan_cells: {categorical: '{n} ({p:.1f%})'}`.  A table's items are rtfreporter's `normalize_ard()`, `table_plan()` and `plan_*()` verbs; a listing's `plan_listing()` (its columns `listing_col()` calls); a figure's the calls of its plot -- `ggplot`, `geom_*`, `scale_*`, `labs`, `theme` ..., and `rtfplot` last (§7.1).  Or `content: !r ...`, the report's own R |
 | `tokens` | the report's tokens, `{NAME: text}`, at the top of the report (before `page:`), the same layer as `tokens =` of `tfl_report()`, `tfl_report_code()`, `tfl_report_tokens()` and `tfl_check_spec()`; a name in both stops. It is read before study.yml's `tokens:` and the `STUDY_*` fields, then options.yml's. `page: tokens:` is an old form: move the map here. A template holds no tokens |
 | `page` | the document: `titles`, `footnotes`, `header`, `footer` (maps by line number: `'1': {center: Table 14.1.1}`), and rtfreporter's calls by name (`rtf_page: {orientation: landscape}`, `rtf_tables: {auto_section: true}`, `rtf_document: {watermark: DRAFT}`); where a table's page names print is better said in its content, `plan_paginate_group: {heading_at: section}` -- a page's `rtf_tables: {auto_section: }` given wins |
-| `template` | a template SPEC, `{name: tflspec_v1/f_km, population: FAS, param: OS, by: TRT01A, ...}`, the arguments beside `name` (only the study's series' templates, and only those not marked `ai: false`: the list is the study's `ai/templates.md`, a template's arguments `tfl_arg_defs(template = "tflspec_v1/f_km")`; FDA STF Figures 1, 4, 13: `tflspec_v1/f_km` with `population: SAF, param: OS, y_type: risk, legend_position: bottom`, its data step in `data:` steps, samples in `extdata/report-definitions/`); a figure designer's preset is a name (`km_simple` ...), the designer's `plot`, `plots`, `compose` its old form (§7).  A series template, `{name: tflspec_v1/t_summary, population: SAF, by: [TRT01A], continuous: [AGE]}` (its arguments beside `name`), is read from the study's own copy only: tflplanner makes the copy when it makes the study (`tflplanner::tfl_copy_templates(<study>)` is the one copy path; it copies the series and the templates into `spec/series/<series>/`), and a report on a template not copied stops, naming the call; a report that no template fits names its kind's style of the copy, `{name: [tflspec_v1/page_standard, tflspec_v1/style_table]}` (a listing `tflspec_v1/page_standard`, a figure `[tflspec_v1/page_standard, tflspec_v1/style_figure]`); the study changes a template in its copy, and a series value in the copy's `series.yml` `values:` (tflplanner's `tflplanner::tfl_series_values_set()` writes it).  A template's content card, data row or analysis row, and a report's own content card on a template, may carry `when:` beside its function (`- add_risktable: {...}` with `when: "{risk_table}"` under it): the item is placed only when the logical param is true (`when: "{x}"`) or the param equals the value or one of a list of values (`when: {x: value}`); no R, any other form stops, `x` must be a param of the template.  An item left out is listed in the resolved output's attribute `"not_placed"` (`kind`, `id`, `position`, `fn`, `reason`) |
+| `template` | a template SPEC, `{name: tflspec_v1/f_km, population: FAS, param: OS, by: TRT01A, ...}`, the arguments beside `name` (only the study's series' templates, and only those not marked `ai: false`: the list is the study's `ai/templates.md`, a template's arguments `tfl_arg_defs(template = "tflspec_v1/f_km")`; FDA STF Figures 1, 4, 13: `tflspec_v1/f_km` with `population: SAF, param: OS, y_type: risk, legend_position: bottom`; samples in `extdata/report-definitions/`); a figure designer's preset is a name (`km_simple` ...), the designer's `plot`, `plots`, `compose` its old form (§7).  A series template, `{name: tflspec_v1/t_summary, population: SAF, by: [TRT01A], continuous: [AGE]}` (its arguments beside `name`), is read from the study's own copy only: tflplanner makes the copy when it makes the study (`tflplanner::tfl_copy_templates(<study>)` is the one copy path; it copies the series and the templates into `spec/series/<series>/`), and a report on a template not copied stops, naming the call; a report that no template fits names its kind's style of the copy, `{name: [tflspec_v1/page_standard, tflspec_v1/style_table]}` (a listing `tflspec_v1/page_standard`, a figure `[tflspec_v1/page_standard, tflspec_v1/style_figure]`); the study changes a template in its copy, and a series value in the copy's `series.yml` `values:` (tflplanner's `tflplanner::tfl_series_values_set()` writes it).  A template's content card, data row or analysis row, and a report's own content card on a template, may carry `when:` beside its function (`- add_risktable: {...}` with `when: "{risk_table}"` under it): the item is placed only when the logical param is true (`when: "{x}"`) or the param equals the value or one of a list of values (`when: {x: value}`); no R, any other form stops, `x` must be a param of the template.  An item left out is listed in the resolved output's attribute `"not_placed"` (`kind`, `id`, `position`, `fn`, `reason`) |
 | `figure` | a figure report's content as one function of tflspec, `{name: forest_hr, args: {comparison: Drug X}}` -- `name` one of `km_curves`, `forest_hr` (`tfl_figure_fn()`), `args` the function's `params` (and, for `km_curves`, the model's `by`, `time`, `censor`); `tfl_content_code(report)` writes the call, `ard` its ARD.  A figure with `figure:` has no `content:`.  `tfl_template_to_spec()` writes it for a series figure template |
 | `note` | a note for people; no program reads it |
 | `ai` | an AI draft's `assumptions` and `confirm` (§9.1); no other key inside |
@@ -472,14 +472,12 @@ listing's file is §11's; a figure's §7's.
 **A figure on a series template takes the template's arguments only.**
 A report `template: {name: tflspec_v1/f_km, population: FAS, param: OS,
 by: TRT01A, x_label: Time (Months), x_max: 24, legend_position: bottom}`
-says its analysis set as the `population` argument (or `data: {population:
-FAS}`), and nothing else of its data: no `data: {source: code, steps:
-[...]}` (`tfl_template_resolve()` refuses it), and no `plot:` (a figure of
-cards does not read it).  Its axes and legend are the template's arguments
+says its analysis set as the `population` argument, and nothing else of
+its data: no `data:` map (`{source: ..., steps: ...}` is a check error)
+and no `plot:` (a figure of cards does not read it).  A row of the
+report's own is added to `data:` (a flat list of data rows, as a table's).  Its axes and legend are the template's arguments
 (`tfl_arg_defs(template = "tflspec_v1/f_km")`); what the template does not
 draw is a `content:` item after it (`- geom_hline: {yintercept: 0.5}`).
-The data steps and `plot:` below are for a figure written as its own
-design, never for one on a template.
 
 A figure report's `content:` is written as **function calls** (§7.1).
 The figure designer's design below -- its pieces (`km_curve`, `line` ...)
@@ -503,7 +501,7 @@ content:
 ```
 
 - The first item **makes the plot**: `ggplot` (data, mapping), `ggsurvfit`
-  (`x` = the fit of a `survfit` data step), `ggcuminc`, or one of
+  (`x` = the template's fit), `ggcuminc`, or one of
   tflspec's own -- `tfl_risk_panel` (the number at risk under KM curves),
   `tfl_text_column` (a forest plot's text), `tfl_n_panel` -- or `!r`.  The
   items after it are its **layers** (`geom_*`, `annotate`, ggsurvfit's
@@ -524,7 +522,8 @@ content:
   4}}`, a colour as `{fn: alpha, args: {colour: grey50, alpha: 0.4}}`, a
   date scale's limits as dates (`[2024-01-01, NA]`); a
   constant is the function's argument, not the mapping (`colour: grey50`).
-  `data:` and a fit name an object of the data steps.  `NULL` is `!r
+  `data:` and a fit name an object above the content (a data row, the
+  template's fit).  `NULL` is `!r
   NULL`; `!unset` removes what a layer below set.  `scale_colour_tfl`,
   `scale_fill_tfl` and `theme_tfl` are the study's figure setup's
   (`tfl_fig_setup_code()`): the company standard's colours and theme.
@@ -551,7 +550,7 @@ content:
   `position_dodge()` said twice is written once as `pd`.
   `wrap_plots`'s `plots` names only the figure's plots, and an object
   argument (`x`, `data`, `fit`) only an object above the content (a data
-  row, a data step's name, an analysis item): another name is an error
+  row, an analysis item): another name is an error
   of `tfl_check_spec()`, as is a field that names an object made below
   it, a name given twice, or a dataset's or a function's name; an object
   made and not used is a note.  `tfl_output_objects(report)` lists a
@@ -567,9 +566,6 @@ content:
   render_height =, render_dpi =))`), so it is never stretched into its box;
   with `file` (`{output_id}.png`) the figure's code saves the image there
   too, in `format` (png, svg, pdf).
-- The data steps (`data: {source: code, steps: [...]}`) are the
-  designer's, below; the x axis's breaks a figure shares with its panel
-  (`x_breaks`) are a `code` step.
 
 `tfl_fig_design()`, `tfl_read_fig_design()` / `tfl_write_fig_design()`
 (one `.yml` a figure), `tfl_fig_design_code()` writes the ggplot2 script,
@@ -578,46 +574,16 @@ starts one (`tfl_fig_templates()` lists 38, each with its `category` --
 the clinical category of `tfl_fig_catalog()` -- and the `data` it reads:
 `"ADTR + ADRS"` both, `"ADLB / ADVS + ADSL"` one of ADLB / ADVS and ADSL),
 `tfl_fig_parts()` lists every piece and field, `tfl_fig_objects()` the
-object each data step reads (`in`) and leaves (`out`).
+object each piece reads.
 
 ```yaml
 template: km_risk_table
-data:                                   # one ordered list of steps
-- {step: read, dataset: ADTTE}          # -> df
-- {step: param, value: OS}              # the analysis set: the report's data population, no step
-- {step: survfit, name: fit, time: AVAL, censor: CNSR, by: TRT01A}   # -> fit
 plot: {x_label: Time (Months), colour_by: TRT01A, legend: inside}
 layers:                                 # what is drawn, in order
 - {layer: km_curve}
 - {layer: risk_table}                   # method: panel (default) | add_risktable
 ```
 
-A read may take one of the report's own analysis data instead of a dataset
-(`{step: read, data: adtte_os}`, its `analysis: analysis_data:` row `adtte_os`; a figure keeps its definitions under `analysis:` until its own batch):
-the program makes it first (`tfl_ard_code(part = "data")`), as a table's
-analyses do, and the figure starts from it.
-
-- `data`: one list, in order. `read` starts `df`; `join`, `param`,
-  `flag`, `filter`, `derive`, `time_unit`, `levels`, `rank` change the
-  object above them; `survfit`, `summary`, `summary_by`, `rate`, `count`,
-  `subset` make an object of their own by `name` (the steps after one
-  change it, in its pipe); `function` any function's result
-  (`fn: survival::survfit`, `args`, the object it reads as its
-  `data_arg`); `code` is your own code; `ard` an analysis of the figure's
-  ARD (`analysis_id`, `fn: cardx::ard_*`, `in` an analysis data, `args`)
-  -- a row of the ARD definition, no line of the script.  Any step may
-  say the object it reads (`in`) and the one it leaves (`out`): `filter`
-  with `out: df_ev` makes `df_ev <- df |> filter(...)` and keeps `df`; a
-  `survfit` with `in: df_ev` fits it.  A `code` step runs in a scope of
-  its own and keeps one object: its `out` (`{step: code, out: est, code:
-  ...}` is written `est <- local({ ...; est })`); one expression that
-  assigns one name (`x_breaks <- ...`) is written as it is and keeps it.
-  A later line that reads another object the step made stops the program's
-  writing: give it `out:`, or a code step of its own.  Unset, a read makes `df` (then
-  `df2`, `df3`), a step on rows changes the object above it, a named step
-  reads `df`.  A design written
-  before 0.0.24.9074 (`data:` and `stats:`, `data_code` / `stats_code`)
-  reads as this one list and is written back in this form.
 - The script (`tfl_fig_design_code()`) has two sections: `# ---- data ----`
   (one pipe an object, the code lists on `df`, the axis breaks, a panel's
   data) and `# ---- plot ----` (the palette, then one `+` chain into the
@@ -633,9 +599,9 @@ analyses do, and the figure starts from it.
   the figure's fit (`summary(fit, times = x_breaks)`); `method:
   add_risktable` puts ggsurvfit's `add_risktable()` on the chain.
 - A figure can read an ARD -- its own, or a table's (the program puts it
-  in `ard`): the data step `ard_stats` (`name`, `analysis_id`,
+  in `ard`): `ard_stats(ard, ...)` (`analysis_id`,
   `variable`, `stats`, `by`) makes a data frame of statistics, a row per
-  group, a column per statistic (`ard_stats(ard, ...)`); the layer
+  group, a column per statistic; the layer
   `ard_number` prints one statistic (`analysis_id`, `variable`, `level`,
   `stat`, `group: TRT01A = Placebo`, `label: "Median: {value} days"` --
   `{conf.low}`, `{conf.high}` ... are other statistics of the same address:

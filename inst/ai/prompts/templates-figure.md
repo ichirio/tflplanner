@@ -3,7 +3,7 @@
 These figure templates are available: a figure kind written from a few arguments (listed below). When one fits the figure, answer with it instead of a design:
 
 - After the header: `template: {name: <template>, <argument>: <value>, ...}` -- a mapping with the arguments beside `name`, unlike a design's `template` (a preset's name). Always give the required arguments (marked * below: `population`, `param`) and the source datasets (`from`, and `subject_from` where the template has it, also when they are the default); give any other argument only when it differs from the default.
-- No `data` and no `plot`: the template makes its data from its arguments (`from`, `subject_from`, `param`; the analysis set is its `population`), and its axes and legend are its arguments too (`x_label`, `y_label`, `x_max`, `y_max`, `legend_position`). The check refuses an answer with a template and `data` or `plot`.
+- No `data:` map and no `plot`: the template's rows make its data from its arguments (`from`, `subject_from`, `param`; the analysis set is its `population`), and its axes and legend are its arguments too (`x_label`, `y_label`, `x_max`, `y_max`, `legend_position`). The check refuses an answer with a template and a `data:` map or `plot`. A row of the figure's own is a data row in a flat `data:` list.
 - `layers`: only the figure's own items, for what the template does not draw (a reference line, a label), each as a design's layer.
 - Then `assumptions`, as always.
 - When no template fits, answer with the design, as the schema above says (the series' most basic figure template, written as its own layers).

@@ -1,7 +1,7 @@
 # From ggplot2 code to a figure SPEC
 
-A figure draft is a SPEC (`instructions-figure.md`: `data`, `plot`,
-and its layers as `content:` items). Write the SPEC directly when you can
+A figure draft is a SPEC (`instructions-figure.md`: the template and its
+arguments, data rows if any, and its layers as `content:` items). Write the SPEC directly when you can
 see it. When you are unsure
 how the shell's figure is said in the SPEC, write it first as ggplot2 code,
 the way you would for a program, then convert that code to the SPEC with
@@ -43,26 +43,37 @@ p <- ggplot(sm, aes(AVISIT, mean, colour = TRT01A, group = TRT01A)) +
 
 ## 2. Convert, line by line
 
-### The data (`data:` steps, in the code's order)
+### The data (data rows)
 
-| ggplot2 / dplyr | SPEC |
+A figure starts from the matching template (`tfl_fig_templates()`), so most
+of this is the template's arguments (`param`, `population`, `by`, `where`),
+not rows.  A figure's own data are rows in a flat `data:` list, as a
+table's.  The summary and the `survfit` object are the template's own:
+they are not written.
+
+| ggplot2 / dplyr | data row key |
 |---|---|
-| `df <- adlb` | `{step: read, dataset: ADLB}` |
-| `filter(PARAMCD == "ALT")` | `{step: param, value: ALT}` |
-| `filter(SAFFL == "Y")` or `semi_join(adsl \|> filter(SAFFL == "Y"), by = "USUBJID")` (the analysis set) | `data: {source: code, population: SAF, steps: [...]}` -- the report's set, on its data, never a step: the program joins the records to its subjects |
-| `filter(ANL01FL == "Y")` (a record flag) | `{step: flag, variable: ANL01FL}` |
-| `semi_join(adsl \|> filter(AGE >= 65), by = "USUBJID")` (a subgroup, not the analysis set) | `{step: join, dataset: ADSL, where: 'AGE >= 65', how: semi}` |
-| `left_join(adrs \|> filter(PARAMCD == "BOR") \|> select(USUBJID, BOR = AVALC))` | `{step: join, dataset: ADRS, where: 'PARAMCD == "BOR"', vars: BOR = AVALC}` |
-| any other `filter(...)` | `{step: filter, expr: ...}` |
-| `mutate(X = ...)` | `{step: derive, variable: X, expr: ...}` |
-| `mutate(AVISIT = reorder(AVISIT, AVISITN))`, `factor(x, levels = )` | `{step: levels, ...}` |
-| `arrange(desc(v)) \|> mutate(i = row_number())` | `{step: rank, ...}` |
-| `group_by(...) \|> summarise(n, mean, sd, se ...)` | `{step: summary, name: sm, ...}` (`summary_by`: by group only) |
-| responders / n with a binomial CI | `{step: rate, ...}` |
-| `count(group, category)` with % | `{step: count, ...}` |
-| `survfit(Surv(AVAL, CNSR == 0) ~ TRT01P)` (CNSR 0 is the event, any other value a censoring) | `{step: survfit, name: fit, time: AVAL, censor: CNSR, by: TRT01P}` |
-| AVAL shown in days / weeks / months / years (from its AVALU: `tte_time("months")`) | `{step: time_unit, variable: AVAL, unit: months}` |
-| anything else that makes a data frame | `{step: code, code: 'df <- ...'}` (the datasets by their lower-case names) |
+| `df <- adlb` | `from: ADLB` |
+| `filter(SAFFL == "Y")` or `semi_join(adsl \|> filter(SAFFL == "Y"), by = "USUBJID")` (the analysis set) | `population: SAF` on the subjects row (`from: ADSL`), and `subjects_in:` on the records row |
+| `filter(PARAMCD == "ALT")`, any other filter, a record flag (`ANL01FL == "Y"`) | `where:` |
+| `semi_join(adsl \|> filter(AGE >= 65), by = "USUBJID")` (a subgroup, not the analysis set) | its own subjects row (`where: 'AGE >= 65'`), then `subjects_in:` |
+| `left_join(adsl \|> select(USUBJID, TRT01A))` | `add: TRT01A` |
+| a join of another dataset (`left_join(adrs ...)`) | `join:` |
+| `mutate(X = ...)` | `derive:` |
+| `mutate(AVISIT = reorder(AVISIT, AVISITN))`, `factor(x, levels = )` | `levels:` |
+| `distinct()` / `arrange()` / `select()` | `distinct:` / `arrange:` / `keep:` |
+| `group_by(...) \|> summarise(...)`, `survfit(...)`, the time unit | the template's own: not written |
+| anything else | `then:` (R after the row's steps); a row made by R is `code:` with `id`, `from`, `population` only |
+
+A row's keys, in this order: `id`, `from`, `population`, `subjects_in`,
+`subjects_by`, `where`, `add`, `join`, `derive`, `keep`, `levels`,
+`distinct`, `arrange`, `then`, `code`.  For example:
+
+```yaml
+data:
+  - {id: adsl_sub, from: ADSL, population: SAF}
+  - {id: adtte_sub, from: ADTTE, subjects_in: adsl_sub, where: 'PARAMCD == "OS"', add: TRT01A}
+```
 
 ### The layers (`content:` items, in the chain's order)
 
@@ -110,10 +121,6 @@ plot (the report prints them above the figure).
 
 ### Rules the build holds you to
 
-- A `code` step's text goes into the program as it is: it assigns its own
-  object (`sm <- df |> ...`), and `out:` only names it.
-- A dataset is in reach only when a `read` or `join` step names it.
-  To use ADSL in a code step, read it first.
 - `args` of a `plot.add` call or a `call` layer is a mapping. A value that
   is R (a vector, a function call) is `!r`: `breaks: !r c(0.5, 1, 2)`.
 

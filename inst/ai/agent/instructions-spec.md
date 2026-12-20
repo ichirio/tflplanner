@@ -222,9 +222,10 @@ template by `name` and its arguments beside it.  The template reads and
 selects its own data: the endpoint is its required `param` argument, the
 analysis set its required `population` argument (each written once,
 beside `name`), a record condition the shell names its `where` argument.
-**No `data:` steps and no `plot:`**: the check refuses a template report
-whose `data` is `{source, steps}`, and a figure made of cards does not
-read `plot:`.  The axis titles, limits and the legend are the template's
+**No `data:` map and no `plot:`**: a `data:` map (`{source: ..., steps: ...}`)
+is a check error, and a figure made of cards does not read `plot:`.  Its
+own data, if it needs any, are data rows (a flat list under `data:`, as a
+table's).  The axis titles, limits and the legend are the template's
 arguments (`x_label`, `y_label`, `x_max`, `y_max`, `legend_position`).
 The template makes the time unit and the fit (`survfit`) itself.
 
@@ -418,14 +419,9 @@ Group: {RENALGR}"`.
 
 - **A figure's time axis**: its label carries the unit, `Time (Months)`
   (the data's `AVALU`), never `Time` alone.  A template's own argument
-  (`censor_marks`, `risk_table`) says what the figure shows.  The look
-  the shell asks for goes in `plot:`, over the study standard's: the axis
-  titles (`x_label: ""` for none), limits and steps (`x_by`, `y_min`,
-  `y_max`, `y_by`), `legend` and `legend_title`, and the colours of some
-  values (`colours: {CR: darkgreen, PD: "#D62728"}`, the `colour_by`
-  variable's values).  Prefer `plot:` for them in a figure of layers.
-  A figure from a series template made of cards (`tflspec_v1/f_km`)
-  reads no `plot:`: give its arguments under `template:` instead
+  (`censor_marks`, `risk_table`) says what the figure shows.  A figure
+  from a series template (`tflspec_v1/f_km`) reads no `plot:`: the look
+  the shell asks for is the template's arguments under `template:`
   (`x_label`, `y_label`, `x_max`, `y_max`, `legend_position`).  Set one
   thing in one place only.  A `content:` item (a layer of the
   figure's own, `- geom_hline: {yintercept: 0.5, linetype: dashed}`) is for
@@ -472,10 +468,8 @@ otherwise, and a condition copied as it is can keep no record.
 |---|---|
 | `{left: MedDRA version 27.0, fictional dictionary.}` | `{left: "MedDRA version 27.0, fictional dictionary."}` -- a comma, a colon or `#` in a text: quote it |
 | `label: Shift Table of Laboratory Values: Baseline versus Worst` | `label: "Shift Table of Laboratory Values: Baseline versus Worst"` -- `: ` inside a value is a YAML error; quote every free text |
-| `template: {name: tflspec_v1/f_km, ...}` with `data: {source: code, steps: [...]}`, or with `plot:` | the template's arguments only -- `param`, `population`, `where`, `x_label`, `y_label`, `legend_position`: the template reads its own data and does not read `plot:` |
-| a figure's `{step: flag, variable: SAFFL}` (or a condition on the set's flag) | `data: {source: code, population: SAF, steps: [...]}` -- the analysis set is the report's, on its data; the program joins the records to its subjects |
+| `template: {name: tflspec_v1/f_km, ...}` with a `data:` map (`{source: ..., steps: [...]}`), or with `plot:` | the template's arguments only -- `param`, `population`, `where`, `x_label`, `y_label`, `legend_position`; no `data:` map and no `plot:`: the template's own data rows do the rest
 | `where: !r TRTEMFL == "Y"` (works, but needs no tag) | `where: TRTEMFL == "Y"` -- a condition is written bare (names, numbers, strings, `== != < <= > >=`, `& \| !`, `%in% c(...)`, `is.na()`, parentheses); R beyond that (`between()`) carries `!r` |
-| `data: [{step: read, dataset: ADTTE}, ...]` | `data: {source: code, steps: [{step: read, dataset: ADTTE}, ...]}` |
 | an analysis with `dataset: ADSL` or `population: SAF` | `data: <row id>` alone: the set is on the data row (`population:`) |
 | an analysis data with `code` **and** `where` / `add` / `derive` | `code` with `id`, `from`, `population` only |
 | `table_plan: {cols: [TRT01A, WORST]}` with `variables: [WORST]` | `cols: TRT01A` -- a variable's levels are rows; to have them across, put the variable in `by` |
@@ -509,7 +503,6 @@ otherwise, and a condition copied as it is can keep no record.
 8. `ai:` is the last top-level key: `assumptions` (each with `from` when
    from a decision) and `confirm`.
 9. A figure from a series template (`tflspec_v1/f_km`) has no `data:`
-   steps and no `plot:`: the endpoint is its `param` argument, the
+   map and no `plot:`: the endpoint is its `param` argument, the
    analysis set its `population` argument, the axes and legend its
-   arguments.  A figure's analysis set is never a `flag` step on the
-   set's flag.
+   arguments.

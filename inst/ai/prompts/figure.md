@@ -3,16 +3,16 @@
 
 Draft the design of one figure: the description that tflspec turns into a ggplot2 script. A design has three parts:
 
-- `data`: one ordered list of steps from the ADaM datasets to what is drawn: the figure's data `df` (read a dataset, keep a parameter, join variables, derive one ...), then what is computed from it (a Kaplan-Meier fit, summary statistics by visit ...), each with a `name` the layers refer to; a step after one of these changes that object;
-- The analysis set and, for a dataset of parameters (PARAMCD), the parameter define the figure. The analysis set is the report's (its "Analysis set" above): the program joins the records to its subjects, so no step keeps it -- never a `flag` step or a condition on the set's flag (`flag` is for a record flag, ANL01FL); when the report has none and the shell names one, ask in a question. Keep the parameter as the shell says (a `param` step, or a figure by PARAM). Never guess them: when the shell does not say them, ask in a question; a figure without them is an error;
+- The data are the template's: the figure starts from a template, and a `data:` map (`{source: ..., steps: ...}`) is a check error. A row of the figure's own is a data row in a flat `data:` list, as a table's (`id`, `from`, `population`, `subjects_in`, `where`, `add`, `join`, `derive`, `keep`, `levels`, `distinct`, `arrange`, `then`, `code`);
+- The analysis set and, for a dataset of parameters (PARAMCD), the parameter define the figure. The analysis set is the template's `population` argument (or the `population:` of a subjects row): never a condition on the set's flag. When the report has none and the shell names one, ask in a question. Give the parameter as the template's `param` argument, or a `where:` on PARAMCD. Never guess them: when the shell does not say them, ask in a question; a figure without them is an error;
 - `plot`: the figure-wide settings (title, axes, colours, legend, size);
 - `layers`: what is drawn, in the order it is drawn.
 
-Start from the template that fits the figure best (name it in `template`; its pieces are good defaults), then change what the documents ask for. When the user's message shows the current design, change that one and keep what the documents do not contradict. Write R code (a `code` step, a `layer_code` layer) only where no piece does the job.
+Start from the template that fits the figure best (name it in `template`; its pieces are good defaults), then change what the documents ask for. When the user's message shows the current design, change that one and keep what the documents do not contradict. Write R code (a row's `then:`, a `layer_code` layer) only where no piece does the job.
 <!-- values -->
 Write each value in its field's kind: a number as a number, `true` / `false` for a logical, anything else as text. A field of kind `variables` or `values` takes several items in one string with ` | ` between them. An R expression is text.
 <!-- content -->
-the design: `template`, then `data` and `layers` as lists of pieces (each piece a mapping that starts with its `step` or `layer`) and `plot` as one mapping.
+the design: `template`, then `data` as a list of data rows, `layers` as a list of pieces (each piece a mapping that starts with its `layer`) and `plot` as one mapping.
 <!-- whole -->
 design
 <!-- chat -->

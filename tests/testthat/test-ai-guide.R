@@ -31,7 +31,7 @@ for (g in c("tflspec-ai-table-guide.md", "tflspec-ai-table-guide-ja.md")) {
     out <- capture.output(res <- suppressMessages(withVisible(
       eval(parse(text = sample[[1L]]$code), env)))$value)
     expect_s3_class(res, "tfl_ai_collected")
-    expect_setequal(res$reports$output_id, c("T-14-1-1", "T-14-2-1", "F-14-2-2", "T-14-3-1", "T-14-3-5"))
+    expect_setequal(res$reports$output_id, c("T-14-1-1", "T-14-2-1", "T-14-3-1", "T-14-3-5"))
     expect_identical(unique(res$reports$status), "ok")
     expect_true(all(file.exists(file.path(td, "sample-study", "ai", "spec", "outputs",
                                           paste0(res$reports$output_id, ".yml")))))

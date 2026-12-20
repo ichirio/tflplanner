@@ -558,10 +558,11 @@ flag in `where` and ask.
 
 ## 6. A figure shell → its report file
 
-A figure's file holds its data steps and its plot as function calls (the
-manual §10.1): `template` (the one it started from), `data: {source:
-code, steps: [...]}`, and `content:` -- the function that makes the plot
-first, then its layers, then its settings, `rtfplot` last.  Start from
+A figure's file holds `template` (the one it started from, with its
+arguments: `population`, `param`, `by`, ...), its own `data:` rows if the
+template's do not do it (a flat list, as a table's), and `content:` items
+after the template's: its layers, then its settings, `rtfplot` last.  A
+`data:` map (`{source: ..., steps: ...}`) is a check error.  Start from
 the template (`tfl_fig_templates()`) that matches the shell; the usual
 shells:
 
@@ -583,11 +584,8 @@ shells:
   (`y_type: risk, y_percent: true, risktable: true, median_line: false,
   summary_stats: [pvalue], censor_mark: false, legend_position: bottom` --
   FDA STF Figures 1, 4 and 13).
-- The data steps: `read` the dataset, `param` the `PARAMCD`, `flag` the
-  population flag, `filter`, `levels`, `summary` / `survfit` (an object
-  of its own by `name`: `sm`, `fit`).  The time unit: a KM shell in
-  months over an `AVAL` in days needs a `time_unit` step; say which you
-  assumed.
+- The template's rows make the summary and the fit.  Say which time unit
+  you assumed: a KM shell in months over an `AVAL` in days.
 - The axes' titles are `labs: {x: ..., 'y': ...}`, the shell's text
   exactly; the legend `theme: {legend.position: bottom}`; the arms'
   colours `scale_colour_tfl: {palette: treatment}`, the theme `theme_tfl:
@@ -870,15 +868,14 @@ A description, not a picture: a line per arm through the mean at each
 visit, an error bar of one standard error, the arms side by side; x:
 Visit in visit order, baseline to cycle 9; y: "Mean (SE) Systolic Blood Pressure (mmHg)";
 the legend below.
-→ `template: mean_se`; `data: {source: code, population: SAF, steps:
-[...]}`: the safety set is the report's, on its data -- the program makes
-its subjects and joins the records to them; no step keeps it (no `flag`
-on `SAFFL`, no `join` to ADSL's safe subjects).  The steps: `read` ADVS,
-`param` `SYSBP` (assumed: a question), `filter` the non-missing values of
-the shell's visits (`AVISITN <= 8`), `levels` `AVISIT` by `AVISITN`,
-`summary` `sm` (`AVAL` by `TRT01A, AVISITN, AVISIT`, interval `se`).
-The arms, `TRT01A`, are written (a figure's group has no default).  The
-template's `join` step is gone: ADVS has `TRT01A` itself.
+→ `template: {name: mean_se, population: SAF, param: SYSBP, by: TRT01A}`:
+the safety set is the argument `population: SAF`; no `flag` on `SAFFL`.
+`SYSBP` is assumed: a question.  The arms, `TRT01A`, are written (a
+figure's group has no default).  The records are one row of the report's
+own in `data:`: the shell's visits are a `where:`, the visit order a
+`levels:`: `data: [{id: advs_sub, from: ADVS, where: 'AVISITN <= 8',
+levels: {AVISIT: {order_by: AVISITN}}}]`.  The mean and its standard
+error (`sm`) are the template's own: they are not written.
 → `content`: `ggplot: {}`, then `geom_line`, `geom_point` and
 `geom_errorbar` on `sm` (`data: sm`, their `mapping`, dodged by
 `position_dodge(width = 0.3)`), `scale_colour_tfl` (the treatment
