@@ -44,6 +44,7 @@ label: Shift from baseline
 extends: [page_standard, style_table]
 params:
   population:
+    role: population
     type: string
     input: pick
     choices: populations
