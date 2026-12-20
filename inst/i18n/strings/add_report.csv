@@ -73,3 +73,4 @@
 "Write every argument in the report SPEC (params: full)","引数をすべて帳票 SPEC に書く（params: full）"
 "Write only the arguments that differ from the defaults (params: minimal)","デフォルト値と違う引数だけを書く（params: minimal）"
 "The report SPEC writes %d arguments of the template. The output stays the same.","帳票 SPEC に書いたテンプレートの引数: %d 個。帳票の出力は変わりません。"
+"A data row's id is one name that no other row has.","データの行の id は、ほかの行にない 1 つの名前にしてください。"

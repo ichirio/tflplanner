@@ -1,210 +1,267 @@
-# The data step's card: one form for every report (tflplanner 3-6-6 to
-# 3-6-6-3, canon 12-20).  A row per data row, a template's and the report's
-# own drawn alike; each field of a row is one of tflspec's map
-# (tflspec::tfl_template_data_fields(), tflspec#1383):
+# The data step of a template report: one card a data row (3-6-6, canon
+# 12-20; RULES f0be4bd, bbe4d18).  Every field is drawn from tflspec's
+# definitions of a data: row's keys (tfl_arg_defs(fn = "data")) by its
+# input form and type (arg_field()), above or in the fold by its tier; no
+# key has code of its own -- `id` alone is the row's identity.
 #
-#   edit "param"  the field is one param: its value edited here, the
-#                 param named (a param of another step: shown, edited
-#                 there -- a param is drawn once, in its step's card)
-#   edit "part"   fixed text with params in it: the text shown, each param
-#                 an input in its place
-#   edit "fixed"  the template's own text: shown, read only
-#   (a row of the report's own: each field its own input)
+#   .dcard_rows(tpl, own)          the rows drawn: the template's, then the
+#                                  report's own
+#   .dcard_ui(rows, defs, ...)     the cards and the "Add a data row" button
+#   .dcard_set(own, row, key, v)   the report's data: with one key written
+#   .dcard_add(own, rows)          ... with a new row
+#   .dcard_drop(own, id)           ... with the report's entry of a row out
 #
-# The fields in the order the rows run them (3-6-6-3); the first ones shown,
-# the rest in the row's fold.
-.dcard_fields <- c("id", "from", "population", "subjects_in", "subjects_by", "where",
-                   "add", "join", "derive", "keep", "levels", "distinct", "arrange",
-                   "then", "code")
-.dcard_shown <- c("id", "from", "population", "subjects_in", "subjects_by", "where", "add")
-.dcard_labels <- c(
-  id = "Analysis data (id)", from = "Source dataset (from)",
-  population = "Analysis set (population)", subjects_in = "Subjects from (subjects_in)",
-  subjects_by = "Subject key (subjects_by)", where = "Additional filter (where)",
-  add = "Variables from the subjects' data (add)", join = "Join (join)",
-  derive = "Columns made (derive)", keep = "Columns kept (keep)", levels = "Levels (levels)",
-  distinct = "Duplicates removed (distinct)", arrange = "Order (arrange)",
-  then = "Additional R code (then)", code = "R code (code)")
+# A template report's own `data:` holds only what differs from its
+# template (tflspec's tfl_template_resolve() merges it by id, key by key,
+# `!unset` taking a key out) and the rows it adds.  So a template row's
+# field shows the template's value as its hint and the report's value
+# over it as its value; a field emptied writes nothing, and the template's
+# value is the row's again.
 
-# A row's fields, the map's rows of it in the fields' order (the fields a
-# kind of row has: a subject row its set, another its subjects' row)
-.dcard_row_fields <- function(map, row_id) {
-  # (keys the card has no field for, when:, left out)
-  m <- map[map$row_id == row_id & map$field %in% .dcard_fields, , drop = FALSE]
-  m[order(match(m$field, .dcard_fields), m$order %||% seq_len(nrow(m))), , drop = FALSE]
+# The definitions of a data row's keys (NULL: a tflspec without them)
+.dcard_defs <- function() .arg_defs(fn = "data")
+
+# ... as builder_card_read()'s schema
+.dcard_schema <- function(defs) {
+  list(args = stats::setNames(lapply(defs$name, function(n) .arg_def(defs, n)), defs$name))
 }
 
-# One field's lines (a field the map has twice -- a where list, tflspec#1383
-# C -- is one label, its lines under it).  `value(name)` the report's value
-# of a param; `step_of(name)` its step ("data" when the data step's);
-# `input_id(name)` the input of a param, `own_id(field)` of a field the
-# report writes itself.  A template row's field the template fixes is an
-# input like a row of the report's own (canon 12-20: the same form for both):
-# `over(field)` the report's value written over it (NULL: none), a changed
-# one shown so with the template's value under it.  A value the template
-# computes ({rec_then}) is shown as `computed(name)` gives it, read only,
-# with what it is made from.  `param_ui(name)` the input of a data step's
-# param, as its step's card draws it (NULL: a text input); a param drawn
-# once (`seen`), again read only.  `fixed_ro`: a template row's fixed
-# fields shown, not written (until the report can write over one key of a
-# template row: tflspec#1383 G).
-.dcard_field_ui <- function(fs, t, value, step_of, input_id, own_id = NULL,
-                            over = function(field) NULL, computed = function(name) NULL,
-                            param_ui = function(name) NULL, seen = new.env(), fixed_ro = FALSE) {
-  field <- fs$field[[1L]]
-  note <- function(...) shiny::div(class = "text-muted rp-dc-note", ...)
-  inp <- function(id, v, ph = NULL, title = NULL, cls = "", size = NULL, ro = FALSE) shiny::tags$input(
-    type = "text", id = id, value = v %||% "", placeholder = ph, title = title, size = size,
-    readonly = if (ro) NA, class = paste("form-control form-control-sm", cls, if (ro) "bg-light"))
-  # (a param's input once: drawn again, its value read only)
-  ro_val <- function(nm) shiny::div(class = "form-control form-control-sm bg-light rp-dc-ro", value(nm) %||% "")
-  first <- function(nm) {
-    if (!is.null(seen[[nm]])) return(FALSE)
-    seen[[nm]] <- TRUE
-    TRUE
-  }
-  made_from <- function(f) if (!is.null(f$via) && !all(is.na(unlist(f$via))) && length(unlist(f$via)))
-    note(sprintf(t("Made from the template's arguments: %s"), paste(unlist(f$via), collapse = "; ")))
-  # (a param in a part: in place; one of another step, or drawn already,
-  # read only)
-  part_in <- function(nm) {
-    ro <- !identical(step_of(nm), "data") || !first(nm)
-    inp(if (!ro) input_id(nm), value(nm), ph = nm, ro = ro,
-        title = if (ro) sprintf(t("Template argument %s, set in step %s"), nm, t(.step_labels[[step_of(nm)]])) else
-          sprintf(t("Template argument %s"), nm),
-        cls = "w-auto rp-dc-in", size = max(6L, nchar(value(nm) %||% "") + 2L))
-  }
-  line <- function(f) {
-    prm <- unlist(f$params)
-    edit <- f$edit %||% "own"
-    if (identical(edit, "fixed") && !length(.dcard_params_in(f$text))) edit <- "tpl"
-    if (identical(field, "id")) edit <- if (identical(f$edit, "own")) "own" else "tpl"
-    switch(edit,
-      param = {
-        nm <- prm[[1L]]
-        st <- step_of(nm)
-        if (!identical(st, "data")) shiny::tagList(
-          ro_val(nm),
-          note(sprintf(t("Template argument %s, set in step %s"), nm, t(.step_labels[[st]])))) else
-          if (!first(nm)) shiny::tagList(ro_val(nm), note(sprintf(t("Template argument %s"), nm))) else
-          shiny::tagList(param_ui(nm) %||% inp(input_id(nm), value(nm), ph = nm),
-                         note(sprintf(t("Template argument %s"), nm)))
-      },
-      part = {
-        bits <- .dcard_split(f$text)
-        # (a value the template computes, {rec_where}: its code when known,
-        # else its name; the params it is made from, those the text does
-        # not name itself, each an input on a line of their own)
-        made <- setdiff(prm, .dcard_params_in(f$text))
-        shiny::tagList(
-          shiny::div(class = "rp-dc-part font-monospace small d-flex flex-wrap align-items-center gap-1",
-            lapply(bits, function(b) if (is.null(b$param)) shiny::span(b$text) else
-              if (!b$param %in% prm) shiny::span(class = "badge text-bg-light border rp-dc-comp",
-                computed(b$param) %||% b$param) else part_in(b$param))),
-          if (length(made)) shiny::div(
-            class = "rp-dc-part font-monospace small d-flex flex-wrap align-items-center gap-1",
-            lapply(made, function(nm) shiny::span(
-              class = "d-inline-flex align-items-center gap-1 me-2",
-              shiny::span(class = "text-muted", paste0(nm, ":")), part_in(nm)))),
-          made_from(f))
-      },
-      # (the code a computed value makes, as the report's params make it)
-      fixed = shiny::tagList(
-        shiny::div(class = "font-monospace small rp-dc-ro", .dcard_fill(f$text, computed)),
-        made_from(f)),
-      tpl = {
-        o <- over(field)
-        ch <- !is.null(o) && !identical(o, f$text)
-        shiny::tagList(
-          inp(own_id(field), if (ch) o else f$text, cls = if (ch) "border-warning rp-dc-changed", ro = fixed_ro),
-          if (ch) note(sprintf(t("The template's value: %s"), f$text)))
-      },
-      own = inp(own_id(field), f$text))
-  }
-  shiny::div(class = "d-flex gap-2 mb-1 rp-dc-field", `data-field` = field,
-    shiny::tags$label(class = "small pt-1 rp-dc-lab", t(.dcard_labels[[field]])),
-    shiny::div(class = "flex-grow-1 d-grid gap-1",
-      lapply(seq_len(nrow(fs)), function(i) shiny::div(line(as.list(fs[i, ]))))))
+# a data row: a map with one id
+.dcard_is_row <- function(r) {
+  is.list(r) && !is.object(r) && !is.null(names(r)) && length(r[["id"]]) == 1L &&
+    !is.na(as.character(unlist(r[["id"]]))[1L])
+}
+.dcard_id <- function(r) as.character(unlist(r[["id"]]))[1L]
+
+# a report's data: that is rows (a list, not a map): NULL and none too
+.dcard_is_rows <- function(own) is.null(own) || (is.list(own) && !is.object(own) && is.null(names(own)))
+
+# the place of the report's entry of row `id` in its data: (NA: none)
+.dcard_at <- function(own, id) {
+  ids <- vapply(own, function(r) if (.dcard_is_row(r)) .dcard_id(r) else NA_character_, "")
+  match(id, ids)
 }
 
-# The params a text names ({name})
-.dcard_params_in <- function(text) {
-  m <- regmatches(text, gregexpr("\\{[A-Za-z_][A-Za-z0-9_.]*\\}", text))[[1L]]
-  substr(m, 2L, nchar(m) - 1L)
-}
-
-# A text with each computed value put in ({rec_then} -> its code); one
-# not known left as written
-.dcard_fill <- function(text, computed) {
-  for (nm in .dcard_params_in(text)) {
-    v <- computed(nm)
-    if (!is.null(v) && length(v) && !is.na(v[1L]))
-      text <- gsub(paste0("{", nm, "}"), paste(v, collapse = "\n"), text, fixed = TRUE)
-  }
-  text
-}
-
-# "PARAMCD == \"{param}\"" -> its fixed bits and its params, in order
-.dcard_split <- function(text) {
-  m <- gregexpr("\\{[A-Za-z_][A-Za-z0-9_.]*\\}", text)[[1L]]
-  if (m[1L] < 0) return(list(list(text = text)))
-  out <- list()
-  at <- 1L
-  for (k in seq_along(m)) {
-    s <- m[k]
-    len <- attr(m, "match.length")[k]
-    if (s > at) out[[length(out) + 1L]] <- list(text = substr(text, at, s - 1L))
-    out[[length(out) + 1L]] <- list(param = substr(text, s + 1L, s + len - 2L))
-    at <- s + len
-  }
-  if (at <= nchar(text)) out[[length(out) + 1L]] <- list(text = substr(text, at, nchar(text)))
-  out
-}
-
-# The card: a box per data row, in the map's order; `own` the rows the
-# report added (a data frame of the fields, one row each), drawn the same
-.dcard_ui <- function(map, t, value, step_of, input_id, own = NULL, own_id = NULL,
-                      over = function(row, field) NULL, computed = function(name) NULL,
-                      param_ui = function(name) NULL, fixed_ro = FALSE) {
-  seen <- new.env()
-  rows <- unique(map$row_id[order(map$order %||% seq_len(nrow(map)))])
-  one <- function(fields, kind, from_tpl, rid) {
-    shown <- fields[fields$field %in% .dcard_shown, , drop = FALSE]
-    more <- fields[!fields$field %in% .dcard_shown, , drop = FALSE]
-    draw <- function(d) lapply(unique(d$field), function(k) .dcard_field_ui(
-      d[d$field == k, , drop = FALSE], t, value, step_of, input_id,
-      own_id = function(fld) own_id(rid, fld), over = function(fld) over(rid, fld),
-      computed = computed, param_ui = param_ui, seen = seen, fixed_ro = fixed_ro && from_tpl))
-    shiny::div(
-      class = "rp-b-card mb-2 rp-dc-row", `data-row` = rid, `data-kind` = kind,
-      shiny::div(class = "d-flex justify-content-between align-items-baseline mb-1",
-        shiny::span(class = "small text-muted",
-                    if (identical(kind, "subject")) t("Subjects' data") else t("Records' data")),
-        if (from_tpl) shiny::span(class = "badge text-bg-light border", t("The template's row"))),
-      draw(shown),
-      if (nrow(more)) shiny::tags$details(
-        shiny::tags$summary(class = "small", sprintf(t("The row's settings (%d)"), nrow(more))),
-        draw(more)))
-  }
-  shiny::div(class = "rp-dc",
-    shiny::tags$style(shiny::HTML(paste(
-      ".rp-dc .rp-dc-lab { width: 10rem; flex: none; }",
-      ".rp-dc .rp-dc-note { font-size: .75rem; }",
-      ".rp-dc .rp-dc-ro { white-space: pre-wrap; padding: .15rem .4rem; background: var(--bs-light); border-radius: .25rem; }",
-      ".rp-dc .rp-dc-in { flex: 0 1 auto; }"))),
-    lapply(rows, function(r) {
-      f <- .dcard_row_fields(map, r)
-      one(f, f$kind[[1L]], TRUE, r)
+# The rows the step draws, in the order the report runs them: the
+# template's rows, then the rows the report adds (its entries of an id no
+# template row has).  Each a list: `cid` the card's id (by place), `id`,
+# `tpl` the template's row (NULL: one the report added), `over` the
+# report's entry of that id (NULL: none), `tpl_ids` the template's rows'.
+# Attribute "kept": the report's entries that are no row (`!unset {id:
+# x}` ...), kept as written.
+.dcard_rows <- function(tpl, own) {
+  tpl <- Filter(.dcard_is_row, tpl %||% list())
+  own <- if (.dcard_is_rows(own)) own %||% list() else list()
+  tid <- vapply(tpl, .dcard_id, "")
+  mine <- Filter(.dcard_is_row, own)
+  oid <- vapply(mine, .dcard_id, "")
+  rows <- c(
+    lapply(seq_along(tpl), function(i) {
+      k <- match(tid[i], oid)
+      list(id = tid[i], tpl = tpl[[i]], over = if (!is.na(k)) mine[[k]])
     }),
-    if (!is.null(own)) lapply(seq_len(nrow(own)), function(i) {
-      rid <- own$id[[i]]
-      d <- data.frame(row_id = rid, field = intersect(.dcard_fields, names(own)),
-                      stringsAsFactors = FALSE)
-      d$text <- vapply(d$field, function(k) as.character(own[[k]][[i]] %||% ""), "")
-      d$edit <- "own"
-      d$params <- I(rep(list(character()), nrow(d)))
-      d$via <- NA_character_
-      d <- d[nzchar(d$text) | d$field %in% .dcard_shown, , drop = FALSE]
-      one(d, if (.is_blank(own$subjects_in[[i]] %||% NA)) "subject" else "records", FALSE, rid)
-    }))
+    lapply(which(!oid %in% tid), function(k) list(id = oid[k], tpl = NULL, over = mine[[k]])))
+  for (i in seq_along(rows)) {
+    rows[[i]]$cid <- paste0("tpl_dc", i)
+    rows[[i]]$tpl_ids <- tid
+  }
+  attr(rows, "kept") <- Filter(Negate(.dcard_is_row), own)
+  rows
+}
+
+# a row's value of a key as the report runs it: the report's over the
+# template's (`!unset`: none)
+.dcard_value <- function(r, key) {
+  v <- if (!is.null(r$over) && key %in% names(r$over)) r$over[[key]] else r$tpl[[key]]
+  if (.is_unset(v)) NULL else v
+}
+
+# a value as one line of text (a template's value shown as a field's hint,
+# a "{param}" as it is)
+.dcard_text <- function(v) {
+  if (is.null(v)) return(NULL)
+  if (.is_unset(v)) return("!unset")
+  if (is.atomic(v)) return(paste(as.character(v), collapse = ", "))
+  if (is.list(v) && is.null(names(v)) && all(vapply(v, function(x) is.atomic(x) && length(x) == 1L, NA))) {
+    return(paste(vapply(v, as.character, ""), collapse = ", "))
+  }
+  as.character(jsonlite::toJSON(v, auto_unbox = TRUE))
+}
+
+# one text of a definition's cell (NULL: none)
+.dcard_one <- function(x) {
+  if (length(x) == 1L && !is.na(x) && nzchar(as.character(x))) as.character(x)
+}
+
+# two values the same setting (an R text and a plain text of the same
+# words alike)
+.dcard_same <- function(a, b) {
+  if (is.null(a) || is.null(b)) return(is.null(a) && is.null(b))
+  if (.is_unset(a) || .is_unset(b)) return(.is_unset(a) && .is_unset(b))
+  ua <- unlist(a)
+  ub <- unlist(b)
+  identical(as.character(ua), as.character(ub)) && identical(names(ua), names(ub))
+}
+
+# The report's data: with key `key` of row `row` (.dcard_rows()'s) set to
+# `v` -- NULL: taken out (a template row's: the template's value again);
+# `!unset`: the template's value taken out.  On a template row only what
+# differs from the template is written, and an entry left with its id
+# alone goes; its id is the template's (not written).  NULL when nothing
+# changes.
+.dcard_set <- function(own, row, key, v) {
+  own <- if (.dcard_is_rows(own)) own %||% list() else return(NULL)
+  tpl <- !is.null(row$tpl)
+  if (tpl && identical(key, "id")) return(NULL)
+  # (an empty value is none)
+  if (!is.null(v) && !length(v)) v <- NULL
+  # ("(none)" over nothing, or in a row of the report's own: no key)
+  if (.is_unset(v) && (!tpl || is.null(row$tpl[[key]]))) v <- NULL
+  if (tpl && !is.null(v) && !.is_unset(v) && .dcard_same(v, row$tpl[[key]])) v <- NULL
+  k <- .dcard_at(own, row$id)
+  e <- if (is.na(k)) list(id = row$id) else own[[k]]
+  if (.dcard_same(e[[key]], v)) return(NULL)
+  e[key] <- list(v)
+  if (is.null(v)) e[[key]] <- NULL
+  if (tpl && !length(setdiff(names(e), "id"))) {
+    return(if (is.na(k)) NULL else own[-k])
+  }
+  if (!is.na(k)) {
+    own[[k]] <- e
+    return(own)
+  }
+  # (a template row's new entry: before the rows the report adds)
+  added <- vapply(own, function(r) .dcard_is_row(r) && !.dcard_id(r) %in% row$tpl_ids, NA)
+  at <- which(added)[1L]
+  if (is.na(at)) c(own, list(e)) else append(own, list(e), after = at - 1L)
+}
+
+# the report's data: with a row added: an id no row has (data1, data2, ...)
+# and nothing else
+.dcard_add <- function(own, rows) {
+  own <- if (.dcard_is_rows(own)) own %||% list() else return(NULL)
+  ids <- vapply(rows, function(r) r$id, "")
+  k <- 1L
+  while (paste0("data", k) %in% ids) k <- k + 1L
+  c(own, list(list(id = paste0("data", k))))
+}
+
+# ... with the report's entry of row `id` taken out (a row it added: gone;
+# a template row: the template's again); NULL when it has none
+.dcard_drop <- function(own, id) {
+  if (!.dcard_is_rows(own)) return(NULL)
+  k <- .dcard_at(own %||% list(), id)
+  if (is.na(k)) NULL else own[-k]
+}
+
+# The keys other fields depend on -- those a definition's choices read
+# (from_args(<key>)) or its only_with names: an edit of one draws the cards
+# again (the choices, the fields shown)
+.dcard_drives <- function(defs) {
+  ch <- paste(unlist(defs$choices), collapse = " ")
+  m <- regmatches(ch, gregexpr("from_args\\(([^()]*)\\)", ch))[[1L]]
+  a <- trimws(unlist(strsplit(sub("^from_args\\((.*)\\)$", "\\1", m), ",", fixed = TRUE)))
+  unique(c(a, as.character(unlist(defs$only_with))))
+}
+
+# an id a row of the report's own may take: one name, no other row's
+.dcard_id_ok <- function(v, others) {
+  is.character(v) && length(v) == 1L && !is.na(v) && nzchar(trimws(v)) && !trimws(v) %in% others
+}
+
+# What the choices of row `i`'s fields are made from (.choice_values()'s
+# ctx): the study's datasets and populations, the rows above it
+# (objects(data)), the columns of a dataset or of a row (by the dataset it
+# reads, row by row; `cols(dataset)` its columns), and the row's values
+# (`fill`: a "{param}" value filled, .tpl_fill_one()).
+.dcard_sources <- function(rows, i, datasets = character(), populations = character(),
+                           cols = function(ds) NULL, fill = function(x) x) {
+  ids <- vapply(rows, function(r) r$id, "")
+  from_of <- function(what) {
+    for (n in seq_along(rows)) {
+      k <- match(what, ids)
+      if (is.na(k)) break
+      f <- fill(.dcard_value(rows[[k]], "from"))
+      if (is.null(f) || is.na(f) || identical(f, what)) return(NULL)
+      what <- f
+    }
+    what
+  }
+  args <- lapply(stats::setNames(nm = unique(c(names(rows[[i]]$tpl), names(rows[[i]]$over)))),
+                 function(k) .dcard_value(rows[[i]], k))
+  if (!is.null(args$from)) args$from <- fill(args$from)
+  list(study_data = datasets, populations = populations,
+       objects = list(data = ids[seq_len(i - 1L)]),
+       vars = function(what) {
+         ds <- if (!is.null(what)) from_of(what)
+         if (!is.null(ds) && !is.na(ds)) cols(ds)
+       },
+       args = Filter(Negate(is.null), args))
+}
+
+# One row's card: its fields by the definitions (`defs`, a row each key) --
+# required and key ones and those with a value above, the rest in the fold
+# (a key that needs another, `only_with`, only when that one has a value).
+# A template row's field: the template's value its hint, the report's
+# its value; its id read only, no remove.  `sources`: .dcard_sources().
+.dcard_card <- function(r, defs, sources, lang = "en", template = NULL) {
+  t <- function(x) tr(x, lang)
+  tpl <- !is.null(r$tpl)
+  has <- function(k) !is.null(.dcard_value(r, k))
+  given <- function(k) !is.null(r$over[[k]]) || (tpl && !is.null(r$tpl[[k]]))
+  keys <- defs$name[vapply(defs$name, function(k) {
+    need <- as.character(unlist(.arg_def(defs, k)$only_with))
+    all(vapply(need, has, NA))
+  }, NA)]
+  field <- function(k) {
+    d <- .arg_def(defs, k)
+    hint <- if (tpl) .dcard_text(r$tpl[[k]])
+    v <- if (identical(k, "id")) r$id else r$over[[k]]
+    help <- (if (identical(lang, "ja")) .dcard_one(d$help_ja)) %||%
+      t(.dcard_one(d$help_en) %||% .dcard_one(d$description) %||% "")
+    f <- arg_field(r$cid, k, d$type, label = .def_label(d), value = v,
+                   # (the hint as R source: each field shows its text as it is)
+                   default = if (!is.null(hint)) tflspec::tfl_r(hint),
+                   help = help, required = isTRUE(d$required), lang = lang, def = d, ctx = sources)
+    if (tpl && identical(k, "id")) {
+      f <- htmltools::tagQuery(f)$find("input")$addAttrs(readonly = NA)$allTags()
+    }
+    # (the template's value under the field where the field cannot hint
+    # it, or the report's is over it)
+    look <- field_look(d, k, v, field_ctx("card", lang = lang, type = d$type, sources = sources))
+    if (!is.null(hint) && !identical(k, "id") && (!is.null(v) || look %in% c("table", "map", "logical"))) {
+      f <- htmltools::tagAppendChild(f, shiny::div(class = "rp-field-hint rp-dc-tpl",
+                                                   sprintf(t("The template's value: %s"), hint)))
+    }
+    f
+  }
+  tier <- vapply(keys, function(k) as.character(.arg_def(defs, k)$tier %||% NA_character_)[1L], "")
+  up <- keys[tier %in% c("required", "key") | vapply(keys, given, NA)]
+  low <- setdiff(keys, up)
+  fn <- as.character(attr(defs, "fn")$fn %||% "data_row")[1L]
+  builder_card(r$cid, fn, label = r$id, lang = lang, switchable = FALSE,
+               from = if (tpl) paste0("template:", template %||% "") else "own",
+               tools = if (tpl) character() else "remove",
+               revert = tpl && length(setdiff(names(r$over), "id")) > 0L,
+               body = shiny::tagList(
+                 lapply(up, field),
+                 if (length(low)) arg_more(r$cid, fn, schema = .dcard_schema(defs), lang = lang,
+                                           rest = low, fields = lapply(low, field))))
+}
+
+# The step's cards, a row each (.dcard_rows()), and "+ Add a data row";
+# the report's entries that are no row shown as written.  `sources_of(i)`:
+# row i's .dcard_sources().  NULL without the definitions.
+.dcard_ui <- function(rows, defs, sources_of, lang = "en", template = NULL) {
+  if (!is.data.frame(defs) || !nrow(defs)) return(NULL)
+  t <- function(x) tr(x, lang)
+  kept <- attr(rows, "kept")
+  shiny::div(
+    class = "rp-dc mb-2",
+    lapply(seq_along(rows), function(i) .dcard_card(rows[[i]], defs, sources_of(i), lang, template)),
+    if (length(kept)) shiny::div(
+      class = "small text-muted",
+      t("The report's data: entries kept as written:"),
+      shiny::tags$pre(class = "small mb-1", yaml::as.yaml(kept))),
+    .btn("tpl_dc_add", paste0("+ ", t("Add a data row")), class = "btn-sm btn-outline-primary"))
 }

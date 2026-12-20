@@ -1,131 +1,245 @@
-# The data step's card (R/data_card.R, 3-6-6 to 3-6-6-3): drawn from
-# tflspec's map of a template's data rows (tflspec#1383), here a made-up one
+# The data step of a template report (R/data_card.R, 3-6-6, canon 12-20):
+# a card a data row, each field drawn from tflspec's definitions of a
+# data: row's keys by its input form and tier; a template row's fields
+# hint the template's values, the report writes only what differs.
 
-dcard_map <- function() {
-  row <- function(row_id, kind, field, text, params = character(), edit = "fixed", via = NA_character_)
-    data.frame(row_id = row_id, kind = kind, field = field, text = text, params = I(list(params)),
-               edit = edit, via = via, stringsAsFactors = FALSE)
-  m <- rbind(
-    row("adsl_sub", "subject", "id", "adsl_sub"),
-    row("adsl_sub", "subject", "population", "{population}", "population", "param"),
-    row("adtte_sub", "records", "id", "adtte_sub"),
-    row("adtte_sub", "records", "then", "{rec_then}", "time_unit", via = "rec_then <- time_unit"),
-    row("adtte_sub", "records", "subjects_in", "adsl_sub"),
-    row("adtte_sub", "records", "where", 'PARAMCD == "{param}"', "param", "part"),
-    row("adtte_sub", "records", "where", "{where}", "where", "param"),
-    row("adtte_sub", "records", "add", "{by}", "by", "param"),
-    row("adtte_sub", "records", "when", "{has_cmp}", "has_cmp", "param"),
-    row("adtte_cmp", "records", "id", "adtte_cmp"),
-    row("adtte_cmp", "records", "where", "{rec_where}", c("where", "param"), "part", via = "rec_where"),
-    row("adtte_cmp", "records", "then", "dplyr::mutate({by} = {cmp_groups})", c("by", "ref_group"), "part",
-        via = "cmp_groups"))
-  m$order <- seq_len(nrow(m))
-  m
+dc_defs <- function() {
+  d <- .dcard_defs()
+  testthat::skip_if(is.null(d), "this tflspec has no tfl_arg_defs(fn = \"data\")")
+  d
 }
 
-dcard_html <- function(own = NULL, over = function(row, field) NULL) {
-  vals <- list(population = "ITTFL", param = "OS", where = "", by = "TRT01P", has_cmp = "TRUE")
-  as.character(.dcard_ui(dcard_map(), identity, value = function(n) vals[[n]],
-                         step_of = function(n) if (n == "by") "ard" else "data",
-                         input_id = function(n) paste0("dcp_", n), own = own,
-                         own_id = function(r, f) paste0("dco_", r, "_", f), over = over,
-                         computed = function(n) if (n == "rec_then") "mutate(AVAL = AVAL / 30.4375)"))
+# a template's rows as its file writes them, and a report's data:
+dc_tpl <- list(
+  list(id = "adsl_sub", from = "{from}", population = "{population}", where = "{where}"),
+  list(id = "adae_sub", from = "ADAE", subjects_in = "adsl_sub", add = list("{by}"),
+       join = list(data = "adsl_sub", vars = list("AGE"))))
+
+dc_html <- function(own = NULL, lang = "en") {
+  rows <- .dcard_rows(dc_tpl, own)
+  cols <- list(ADSL = c("USUBJID", "AGE", "SEX", "TRT01A"), ADAE = c("USUBJID", "AEDECOD", "AESEV"))
+  as.character(.dcard_ui(rows, dc_defs(), function(i) {
+    .dcard_sources(rows, i, datasets = c("ADSL", "ADAE"), populations = c("SAF", "ITT"),
+                   cols = function(ds) cols[[toupper(ds)]],
+                   fill = function(x) .tpl_fill_one(x, list(from = "ADSL")))
+  }, lang = lang, template = "tflspec_v1/x"))
 }
 
-test_that("a part's text is split into its fixed bits and its params", {
-  b <- .dcard_split('PARAMCD == "{param}" & AVISITN == {visit}')
-  expect_identical(vapply(b, function(x) x$text %||% paste0("<", x$param, ">"), ""),
-                   c('PARAMCD == "', "<param>", '" & AVISITN == ', "<visit>"))
-  expect_identical(.dcard_split("USUBJID"), list(list(text = "USUBJID")))
+# a card's HTML alone: from its start to the next card's
+dc_card <- function(h, cid) {
+  r <- substring(h, regexpr(sprintf('id="%s"', cid), h, fixed = TRUE))
+  nxt <- regexpr('class="rp-card[ "]', substring(r, 2L))
+  if (nxt > 0L) substr(r, 1L, nxt) else r
+}
+dc_at <- function(r, cid, key) regexpr(sprintf('data-field="%s__%s"', cid, key), r, fixed = TRUE)
+
+test_that("the rows drawn: the template's in their order, then the report's own; its entries over a template row are no row", {
+  own <- list(list(id = "adsl_sub", where = "AGE >= 18"), list(id = "data1", from = "ADSL"),
+              tflspec::tfl_unset())
+  rows <- .dcard_rows(dc_tpl, own)
+  expect_identical(vapply(rows, function(r) r$id, ""), c("adsl_sub", "adae_sub", "data1"))
+  expect_identical(vapply(rows, function(r) r$cid, ""), c("tpl_dc1", "tpl_dc2", "tpl_dc3"))
+  expect_identical(rows[[1L]]$over, own[[1L]])
+  expect_null(rows[[2L]]$over)
+  expect_null(rows[[3L]]$tpl)
+  expect_identical(.dcard_value(rows[[1L]], "where"), "AGE >= 18")
+  expect_identical(.dcard_value(rows[[1L]], "from"), "{from}")
+  # (an entry that is no row: kept as written, not a card)
+  expect_length(attr(rows, "kept"), 1L)
+  # (a data: that is no rows -- a data map, the steps: none drawn from it)
+  expect_false(.dcard_is_rows(list(population = "SAF")))
+  expect_true(.dcard_is_rows(NULL))
 })
 
-test_that("3-6-6: every row in the map's order, its fields in the rows' order, the first ones shown", {
-  h <- dcard_html()
-  expect_true(regexpr('data-row="adsl_sub"', h) < regexpr('data-row="adtte_sub"', h))
-  # (the records row: subjects_in, where, add shown in that order; then in the fold)
-  r <- substring(h, regexpr('data-row="adtte_sub"', h))
-  r <- substr(r, 1L, regexpr('data-row="adtte_cmp"', r) - 1L)
-  at <- function(f) regexpr(sprintf('data-field="%s"', f), r)
-  expect_true(at("id") < at("subjects_in") && at("subjects_in") < at("where") && at("where") < at("add"))
-  expect_true(regexpr("<details", r) < at("then"))
-  # (a where list: one label, two lines)
-  expect_identical(lengths(regmatches(r, gregexpr('data-field="where"', r))), 1L)
+test_that("a template report's data step: one card a template row, the template's values as hints", {
+  h <- dc_html()
+  expect_match(h, 'id="tpl_dc1"', fixed = TRUE)
+  expect_match(h, 'id="tpl_dc2"', fixed = TRUE)
+  expect_false(grepl('id="tpl_dc3"', h, fixed = TRUE))
+  # (the card's label is the row's id; the template's mark)
+  c1 <- dc_card(h, "tpl_dc1")
+  expect_match(c1, "adsl_sub", fixed = TRUE)
+  expect_match(c1, 'data-from="template:tflspec_v1/x"', fixed = TRUE)
+  # (a "{param}" value shown as it is, as the hint; no value written)
+  expect_match(c1, "{population}", fixed = TRUE)
+  expect_match(c1, 'placeholder="{where}"', fixed = TRUE)
+  expect_false(grepl('id="tpl_dc1__where"[^>]*value=', c1, perl = TRUE))
+  # (a template row's id: read only)
+  expect_match(c1, '<input[^>]*id="tpl_dc1__id"[^>]*readonly|<input[^>]*readonly[^>]*id="tpl_dc1__id"', perl = TRUE)
+  # (a table the field cannot hint: the template's value under it)
+  c2 <- dc_card(h, "tpl_dc2")
+  expect_match(c2, "The template's value: {\"data\":\"adsl_sub\"", fixed = TRUE)
+  # (the label and help: the definition's, in the app's language)
+  d <- .arg_def(dc_defs(), "where")
+  if (!is.na(d$label_ja %||% NA)) {
+    expect_match(c1, d$label_en, fixed = TRUE)
+    expect_match(dc_html(lang = "ja"), d$label_ja, fixed = TRUE)
+  }
 })
 
-test_that("3-6-6-1: a param's field edits its value and names it; a part's params in place; another step's param read only", {
-  h <- dcard_html()
-  expect_match(h, 'id="dcp_population"[^>]*value="ITTFL"|value="ITTFL"[^>]*id="dcp_population"', perl = TRUE)
-  expect_match(h, "Template argument population", fixed = TRUE)
-  expect_match(h, 'id="dcp_param"', fixed = TRUE)
-  expect_match(h, "PARAMCD == \"", fixed = TRUE)
-  # (by is the analysis step's: shown, no input here)
-  expect_false(grepl('id="dcp_by"', h, fixed = TRUE))
-  expect_match(h, "Template argument by, set in step 2 analysis", fixed = TRUE)
-  # (a computed value: the code it makes, read only, and what it is made from)
-  expect_match(h, "mutate(AVAL = AVAL / 30.4375)", fixed = TRUE)
-  expect_false(grepl("{rec_then}", h, fixed = TRUE))
-  expect_match(h, "rec_then &lt;- time_unit", fixed = TRUE)
+test_that("shown or folded by tier: id and from above; code, join folded unless they have a value", {
+  defs <- dc_defs()
+  tier <- function(k) as.character(.arg_def(defs, k)$tier %||% NA)[1L]
+  h <- dc_html()
+  c1 <- dc_card(h, "tpl_dc1")
+  more <- regexpr('class="rp-more"', c1, fixed = TRUE)
+  expect_gt(more, 0L)
+  for (k in c("id", "from", "population", "where")) {
+    at <- dc_at(c1, "tpl_dc1", k)
+    expect_true(at > 0L && at < more, info = k)
+  }
+  for (k in c("code", "join", "derive")) expect_true(dc_at(c1, "tpl_dc1", k) > more, info = k)
+  # (subjects_by only with subjects_in: none here, so no field)
+  expect_identical(as.integer(dc_at(c1, "tpl_dc1", "subjects_by")), -1L)
+  c2 <- dc_card(h, "tpl_dc2")
+  more <- regexpr('class="rp-more"', c2, fixed = TRUE)
+  expect_true(dc_at(c2, "tpl_dc2", "join") > 0L && dc_at(c2, "tpl_dc2", "join") < more)
+  expect_true(dc_at(c2, "tpl_dc2", "code") > more)
+  # (subjects_by, with subjects_in: above when its tier is key, else folded)
+  sb <- dc_at(c2, "tpl_dc2", "subjects_by")
+  expect_gt(sb, 0L)
+  expect_identical(sb < more, tier("subjects_by") %in% c("required", "key"))
+  # (the fields in the definitions' order)
+  up <- vapply(c("id", "from", "subjects_in", "add", "join"), function(k) as.integer(dc_at(c2, "tpl_dc2", k)), 0L)
+  expect_identical(names(sort(up)), names(up)[order(match(names(up), defs$name))])
+  # (the report's value over the template's moves a field up)
+  c1 <- dc_card(dc_html(list(list(id = "adsl_sub", code = "x <- 1"))), "tpl_dc1")
+  expect_true(dc_at(c1, "tpl_dc1", "code") < regexpr('class="rp-more"', c1, fixed = TRUE))
 })
 
-test_that("3-6-6-2: a template row's id is an input; a row of the report's own drawn the same, every field an input", {
-  own <- data.frame(id = "adae_sev", from = "adae", subjects_in = "adsl_sub", where = "AESEV == 'SEVERE'",
-                    stringsAsFactors = FALSE)
-  h <- dcard_html(own)
-  expect_match(h, 'id="dco_adtte_sub_id"', fixed = TRUE)
-  expect_match(h, 'id="dco_adae_sev_where"', fixed = TRUE)
-  r <- substring(h, regexpr('data-row="adae_sev"', h))
-  expect_match(r, 'data-kind="records"', fixed = TRUE)
-  expect_false(grepl("The template's row", r, fixed = TRUE))
+test_that("a template row's key written alone, {id, key}; the template's value again when cleared", {
+  rows <- .dcard_rows(dc_tpl, NULL)
+  r <- rows[[1L]]
+  own <- .dcard_set(NULL, r, "where", tflspec::tfl_r("AGE >= 18"))
+  expect_identical(own, list(list(id = "adsl_sub", where = tflspec::tfl_r("AGE >= 18"))))
+  # (the same again: no change)
+  r2 <- .dcard_rows(dc_tpl, own)[[1L]]
+  expect_null(.dcard_set(own, r2, "where", tflspec::tfl_r("AGE >= 18")))
+  # (cleared: the override goes, and with it the entry)
+  expect_identical(.dcard_set(own, r2, "where", NULL), list())
+  # (the template's own value typed: nothing written)
+  expect_null(.dcard_set(NULL, r, "where", "{where}"))
+  # (the id of a template row is the template's)
+  expect_null(.dcard_set(NULL, r, "id", "other"))
+  # ("(none)": !unset over the template's value; over nothing, no key)
+  own <- .dcard_set(NULL, r, "population", tflspec::tfl_unset())
+  expect_true(inherits(own[[1L]]$population, "tfl_unset"))
+  expect_null(.dcard_set(NULL, r, "keep", tflspec::tfl_unset()))
+  # (a second key of the same row: one entry)
+  own <- .dcard_set(own, .dcard_rows(dc_tpl, own)[[1L]], "keep", c("USUBJID", "AGE"))
+  expect_length(own, 1L)
+  expect_setequal(names(own[[1L]]), c("id", "population", "keep"))
+  # (a template row's new entry goes before the rows the report adds)
+  own <- list(list(id = "data1", from = "ADSL"))
+  got <- .dcard_set(own, .dcard_rows(dc_tpl, own)[[2L]], "where", tflspec::tfl_r("AESER == 'Y'"))
+  expect_identical(vapply(got, function(e) e$id, ""), c("adae_sub", "data1"))
 })
 
-test_that("a computed value in a field: its params, each an input, and what it is made from; keys with no field left out", {
-  h <- dcard_html()
-  r <- substring(h, regexpr('data-row="adtte_cmp"', h))
-  # (where and param drawn as inputs in adtte_sub already: here read only)
-  expect_match(r, "where:", fixed = TRUE)
-  expect_match(r, "param:", fixed = TRUE)
-  expect_match(r, 'value="OS"[^>]*readonly', perl = TRUE)
-  expect_false(grepl('id="dcp_(where|param)"', r, perl = TRUE))
-  expect_length(gregexpr('id="dcp_param"', h, fixed = TRUE)[[1L]], 1L)
-  expect_false(grepl('id="dcp_rec_where"', r, fixed = TRUE))
-  expect_match(r, "Made from the template's arguments: rec_where", fixed = TRUE)
-  expect_false(grepl('data-field="when"', h, fixed = TRUE))
+test_that("Add gives a new unique id; Remove takes an added row out; a template row has no remove", {
+  own <- .dcard_add(NULL, .dcard_rows(dc_tpl, NULL))
+  expect_identical(own, list(list(id = "data1")))
+  own <- .dcard_add(own, .dcard_rows(dc_tpl, own))
+  expect_identical(vapply(own, function(e) e$id, ""), c("data1", "data2"))
+  h <- dc_html(own)
+  expect_match(h, 'id="tpl_dc3__remove"', fixed = TRUE)
+  expect_match(h, 'id="tpl_dc4__remove"', fixed = TRUE)
+  expect_false(grepl('id="tpl_dc1__remove"', h, fixed = TRUE))
+  expect_false(grepl('id="tpl_dc2__remove"', h, fixed = TRUE))
+  # (an added row's id is an input; its own fields have no hint)
+  c3 <- dc_card(h, "tpl_dc3")
+  expect_false(grepl("readonly", c3, fixed = TRUE))
+  expect_identical(.dcard_drop(own, "data1"), list(list(id = "data2")))
+  expect_null(.dcard_drop(own, "nothing"))
+  # (an added row's id: one name no other row has)
+  expect_false(.dcard_id_ok("adsl_sub", c("adsl_sub", "adae_sub")))
+  expect_false(.dcard_id_ok("", character()))
+  expect_true(.dcard_id_ok("adcm_sub", c("adsl_sub")))
+  expect_match(h, "+ Add a data row", fixed = TRUE)
 })
 
-test_that("a computed value among fixed code: a chip, and only the params the text does not name on their own line", {
-  h <- dcard_html()
-  r <- substring(h, regexpr('data-row="adtte_cmp"', h))
-  r <- substring(r, regexpr('data-field="then"', r))
-  expect_match(r, 'rp-dc-comp">cmp_groups<', fixed = TRUE)
-  expect_match(r, "ref_group:", fixed = TRUE)
-  expect_false(grepl("by:", r, fixed = TRUE))
-  expect_match(r, 'value="TRT01P"[^>]*readonly', perl = TRUE)
+test_that("the keys other fields read are the ones whose edit draws the cards again", {
+  expect_true(all(c("from", "subjects_in") %in% .dcard_drives(dc_defs())))
+  expect_false("where" %in% .dcard_drives(dc_defs()))
 })
 
-test_that("a template row's fixed field is an input like an own row's; a changed one shows the template's value", {
-  h <- dcard_html()
-  expect_match(h, 'id="dco_adtte_sub_subjects_in"[^>]*value="adsl_sub"', perl = TRUE)
-  expect_false(grepl("The template's value", h, fixed = TRUE))
-  h <- dcard_html(over = function(row, field) if (row == "adtte_sub" && field == "subjects_in") "adsl_saf")
-  expect_match(h, 'id="dco_adtte_sub_subjects_in"[^>]*value="adsl_saf"', perl = TRUE)
-  expect_match(h, "The template's value: adsl_sub", fixed = TRUE)
-  # (written back as the template's: no longer shown changed)
-  h <- dcard_html(over = function(row, field) if (field == "subjects_in") "adsl_sub")
-  expect_false(grepl("The template's value", h, fixed = TRUE))
+# a new t_summary report in a fresh sample study, on its data step
+dc_server_report <- function(study_id) {
+  skip_if_quick()
+  dc_defs()
+  home <- local_home()
+  suppressMessages(create_sample_study(run = FALSE, home = home, study_id = study_id))
+  home
+}
+dc_open <- function(session, nm = "tflspec_v1/t_summary") {
+  session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "DC-1",
+                    modal_desc = "", modal_tpl_table = nm)
+  ins <- list("TRT01A", "SAF", "AGE")
+  names(ins) <- paste0("mtpl_", .tpl_id_part(nm), "__", c("by", "population", "continuous"))
+  do.call(session$setInputs, ins)
+  session$setInputs(add_ok = 1)
+  session$setInputs(target = "T-DC-1", nav = "make", step = "data")
+  session$flushReact()
+}
+dc_draw <- function(session, output) {
+  h <- paste(as.character(output$tpl_card_data$html), collapse = "")
+  # (the cards' observers have their first run, as on the page)
+  session$flushReact()
+  h
+}
+
+test_that("in the app: a key typed on a template row writes {id, key}; cleared, the override goes; add and remove", {
+  dc_server_report("TDC1")
+  shiny::testServer(server_for("TDC1"), {
+    rv <- session$userData$rv
+    dc_open(session)
+    id <- "T-DC-1"
+    h <- dc_draw(session, output)
+    expect_match(h, 'id="tpl_dc1"', fixed = TRUE)
+    expect_match(h, "adsl_sub", fixed = TRUE)
+    expect_null(rv$p$spec$outputs[[id]]$data)
+    session$setInputs(tpl_dc1__where = "AGE >= 18")
+    d <- rv$p$spec$outputs[[id]]$data
+    expect_length(d, 1L)
+    expect_identical(d[[1L]]$id, "adsl_sub")
+    expect_identical(as.character(d[[1L]]$where), "AGE >= 18")
+    expect_setequal(names(d[[1L]]), c("id", "where"))
+    session$setInputs(tpl_dc1__where = "")
+    expect_null(rv$p$spec$outputs[[id]]$data)
+    # add: a row of its own, a new id
+    session$setInputs(tpl_dc_add = 1)
+    d <- rv$p$spec$outputs[[id]]$data
+    expect_identical(vapply(d, function(e) as.character(e$id), ""), "data1")
+    h <- dc_draw(session, output)
+    expect_match(h, 'id="tpl_dc2__remove"', fixed = TRUE)
+    expect_false(grepl('id="tpl_dc1__remove"', h, fixed = TRUE))
+    session$setInputs(tpl_dc2__remove = 1)
+    expect_null(rv$p$spec$outputs[[id]]$data)
+  })
 })
 
-test_that("3-6-6: the data step's card is drawn from the template's own map (f_km)", {
-  skip_if_not(exists("tfl_template_data_fields", envir = asNamespace("tflspec"), inherits = FALSE))
-  m <- .tpl_data_map("tflspec_v1/f_km")
-  skip_if(is.null(m))
-  expect_true(all(c("adsl_sub", "adtte_sub") %in% m$row_id))
-  h <- as.character(.dcard_ui(m, identity, value = function(n) "", step_of = function(n) "data",
-                              input_id = function(n) paste0("p_", n),
-                              own_id = function(r, f) paste0("o_", r, "_", f), fixed_ro = TRUE))
-  # (each param's input once; a fixed field shown, read only until written over)
-  ids <- regmatches(h, gregexpr('id="p_[A-Za-z0-9_.]+"', h))[[1L]]
-  expect_false(anyDuplicated(ids) > 0L)
-  expect_match(h, 'id="o_adtte_sub_subjects_in"[^>]*readonly|readonly[^>]*id="o_adtte_sub_subjects_in"', perl = TRUE)
-  expect_false(grepl('data-field="when"', h, fixed = TRUE))
-  expect_null(.tpl_data_map("not-a-series-name"))
+# Expected to fail until tflspec #1379(1): a template report's own data:
+# rows through the sheets (save_study() and the reading back).
+test_that("round trip: an added row, a key over the template's and a key unset are saved and resolved", {
+  dc_server_report("TDC2")
+  shiny::testServer(server_for("TDC2"), {
+    rv <- session$userData$rv
+    dc_open(session)
+    dc_draw(session, output)
+    session$setInputs(tpl_dc_add = 1)
+    dc_draw(session, output)
+    session$setInputs(tpl_dc2__from = "ADSL")
+    session$setInputs(tpl_dc1__keep = c("USUBJID", "AGE", "SEX", "TRT01A"))
+    session$setInputs(tpl_dc1__where__none = TRUE)
+    session$setInputs(save = 1L)
+  })
+  s <- open_study("TDC2")
+  o <- s$planner$spec$outputs[["T-DC-1"]]
+  ids <- vapply(o$data, function(e) as.character(unlist(e$id))[1L], "")
+  expect_identical(ids, c("adsl_sub", "data1"))
+  r <- tflspec::tfl_resolve_output(o, s$planner$spec$study)
+  rows <- stats::setNames(r$data, vapply(r$data, function(e) as.character(unlist(e$id))[1L], ""))
+  expect_identical(names(rows), c("adsl_sub", "data1"))
+  expect_identical(as.character(unlist(rows$adsl_sub$keep)), c("USUBJID", "AGE", "SEX", "TRT01A"))
+  expect_null(rows$adsl_sub$where)
+  expect_identical(as.character(unlist(rows$data1$from)), "ADSL")
 })

@@ -1048,20 +1048,30 @@
   if (file.exists(f)) f
 }
 
-# The data card's map of a template's data rows (tflspec's
-# tfl_template_data_fields(), tflspec#1383 B; 3-6-6): from the study's copy
-# of its series, as the report runs it.  NULL for a template of no series,
-# one with no data rows, or a tflspec without it.
-.tpl_data_map <- function(name, lister = .tpl_series_lister()) {
-  if (!is.character(name) || length(name) != 1L || !grepl("^[^/]+/[^/]+$", name)) return(NULL)
-  fn <- if (requireNamespace("tflspec", quietly = TRUE))
-    get0("tfl_template_data_fields", envir = asNamespace("tflspec"), inherits = FALSE)
-  if (!is.function(fn)) return(NULL)
-  s <- if (is.function(lister)) tryCatch(lister(), error = function(e) NULL)
-  path <- if (is.data.frame(s)) s$path[match(sub("/.*$", "", name), s$name)]
-  m <- tryCatch(fn(name, series_dir = if (length(path) && !is.na(path)) path),
+# A series template's own `data:` rows as its file writes them, a list of
+# maps (a "{param}" kept as written, an `!r` its text); NULL when it has
+# none (no file, or its data are its steps)
+.tpl_data_raw <- function(file) {
+  if (is.null(file)) return(NULL)
+  keep <- function(x) x
+  y <- tryCatch(yaml::read_yaml(file, handlers = list(r = keep, series = keep, study = keep,
+                                                      fixed = keep, unset = function(x) NULL)),
                 error = function(e) NULL)
-  if (is.data.frame(m) && nrow(m)) m
+  if (is.list(y$data) && is.null(names(y$data))) y$data
+}
+
+# A data row's value that names one thing (its `from`), filled: a
+# "{param}" is the report's argument or the param's default; NA when
+# neither says, or the value is not one text
+.tpl_fill_one <- function(x, args = list(), params = list()) {
+  x <- as.character(unlist(x))
+  if (length(x) != 1L || is.na(x)) return(NA_character_)
+  m <- regmatches(x, regexec("^[{]([A-Za-z][A-Za-z0-9_.]*)[}]$", x))[[1L]]
+  if (length(m) == 2L) {
+    v <- as.character(unlist(args[[m[[2L]]]] %||% params[[m[[2L]]]]$default))
+    return(if (length(v) && !is.na(v[[1L]]) && nzchar(v[[1L]])) v[[1L]] else NA_character_)
+  }
+  x
 }
 
 # A template report's data rows: the template's `data:` rows and the
@@ -1071,25 +1081,10 @@
 # for a template with none.
 .tpl_data_rows <- function(name, args = list(), params = list(), own = NULL,
                            file = .tpl_series_file(name)) {
-  keep <- function(x) x
-  tpl <- if (!is.null(file)) {
-    y <- tryCatch(yaml::read_yaml(file, handlers = list(r = keep, series = keep, study = keep,
-                                                        fixed = keep, unset = function(x) NULL)),
-                  error = function(e) NULL)
-    if (is.list(y$data) && is.null(names(y$data))) y$data
-  }
+  tpl <- .tpl_data_raw(file)
   mine <- if (is.list(own) && length(own) && is.null(names(own))) own
   rows <- Filter(function(r) is.list(r) && length(r$id) == 1L && !is.na(r$id), c(tpl, mine))
-  fill <- function(x) {
-    x <- as.character(unlist(x))
-    if (length(x) != 1L || is.na(x)) return(NA_character_)
-    m <- regmatches(x, regexec("^[{]([A-Za-z][A-Za-z0-9_.]*)[}]$", x))[[1L]]
-    if (length(m) == 2L) {
-      v <- as.character(unlist(args[[m[[2L]]]] %||% params[[m[[2L]]]]$default))
-      return(if (length(v) && !is.na(v[[1L]]) && nzchar(v[[1L]])) v[[1L]] else NA_character_)
-    }
-    x
-  }
+  fill <- function(x) .tpl_fill_one(x, args, params)
   out <- data.frame(id = vapply(rows, function(r) as.character(r$id), ""),
                     from = vapply(rows, function(r) fill(r$from), ""),
                     stringsAsFactors = FALSE)

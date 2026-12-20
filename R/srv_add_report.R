@@ -1207,6 +1207,111 @@
     tpl_ver(tpl_ver() + 1L)
     bump()
   }, ignoreInit = TRUE)
+  # The data step's rows of a template report (R/data_card.R): the
+  # template's data: rows and the rows the report adds, a card each, drawn
+  # from the data row's definitions; a field writes its key alone into the
+  # report's data:.  NULL for a report whose data: is no rows (a data
+  # map, the steps), or a template with no rows and a report with none.
+  tpl_dc_state <- function(id) {
+    p <- shiny::isolate(rv$p)
+    tp <- .tpl_of(p, id %||% "")
+    if (is.null(tp)) return(NULL)
+    own <- p$spec$outputs[[id]]$data
+    if (!.dcard_is_rows(own)) return(NULL)
+    rows <- .dcard_rows(.tpl_data_raw(.tpl_series_file(tp$name)), own)
+    if (!length(rows) && !length(attr(rows, "kept"))) return(NULL)
+    list(tp = tp, own = own, rows = rows)
+  }
+  tpl_dc_ui <- function(id, args, prm) {
+    st <- tpl_dc_state(id)
+    defs <- .dcard_defs()
+    if (is.null(st) || is.null(defs)) return(NULL)
+    d <- tpl_data()
+    ds <- sort(unique(c(names(d), toupper(stats::na.omit(rv$p$ard$datasets$dataset)))))
+    pops <- as.character(.study_set_rows(rv$p)$population_id)
+    tpl_dc_observe(vapply(st$rows, function(r) r$cid, ""), defs$name)
+    .dcard_ui(st$rows, defs, function(i) {
+      .dcard_sources(st$rows, i, ds, pops, cols = function(x) names(d[[toupper(x)]]),
+                     fill = function(x) .tpl_fill_one(x, args, prm))
+    }, lang, st$tp$name)
+  }
+  # (the report's data: written; `redraw` FALSE: the cards stay as they
+  # are, a field typed in keeps its focus)
+  tpl_dc_write <- function(id, data, redraw = TRUE) {
+    o <- rv$p$spec$outputs[[id]]
+    o$data <- if (length(data)) data
+    p2 <- guarded(.write_report_population(rv$p, id, output = o))
+    if (is.null(p2)) return(invisible(FALSE))
+    rv$p <- p2
+    rv$bver <- rv$bver + 1L
+    rv$status_ver <- rv$status_ver + 1L
+    if (redraw) tpl_ver(tpl_ver() + 1L) else {
+      tpl_held <<- TRUE
+      session$onFlushed(function() tpl_held <<- FALSE, once = TRUE)
+    }
+    bump()
+    invisible(TRUE)
+  }
+  tpl_dc_row <- function(st, cid) Find(function(r) identical(r$cid, cid), st$rows)
+  # one field of a card: its key written (an echo of what was drawn is no
+  # change, .dcard_set())
+  tpl_dc_edit <- function(cid, key) {
+    id <- current()
+    st <- tpl_dc_state(id)
+    defs <- .dcard_defs()
+    r <- if (!is.null(st)) tpl_dc_row(st, cid)
+    if (is.null(r) || is.null(defs)) return()
+    v <- builder_card_read(input, cid, .dcard_schema(defs), args = key)[[key]]
+    if (is.null(r$tpl) && identical(key, "id")) {
+      v <- if (is.character(v)) trimws(v)
+      if (identical(v, r$id)) return()
+      if (!.dcard_id_ok(v, setdiff(vapply(st$rows, function(x) x$id, ""), r$id))) {
+        notify(t("A data row's id is one name that no other row has."), "warning")
+        tpl_ver(tpl_ver() + 1L)
+        return()
+      }
+    }
+    new <- .dcard_set(st$own, r, key, v)
+    if (is.null(new)) return()
+    tpl_dc_write(id, new, redraw = key %in% c("id", .dcard_drives(defs)))
+  }
+  # a card's Remove (a row the report added) and Revert (a template row:
+  # the report's values over it taken out)
+  tpl_dc_drop <- function(cid, revert) {
+    id <- current()
+    st <- tpl_dc_state(id)
+    r <- if (!is.null(st)) tpl_dc_row(st, cid)
+    if (is.null(r) || revert != !is.null(r$tpl)) return()
+    new <- .dcard_drop(st$own, r$id)
+    if (!is.null(new)) tpl_dc_write(id, new)
+  }
+  shiny::observeEvent(input$tpl_dc_add, {
+    id <- current()
+    st <- tpl_dc_state(id)
+    new <- if (!is.null(st)) .dcard_add(st$own, st$rows)
+    if (!is.null(new)) tpl_dc_write(id, new)
+  })
+  # the cards' inputs observed once a card id (a card is a row's by its
+  # place: the observers stay, and read the row there when they fire)
+  tpl_dc_obs <- new.env()
+  tpl_dc_observe <- function(cids, keys) {
+    for (cid in cids) {
+      if (exists(cid, envir = tpl_dc_obs, inherits = FALSE)) next
+      assign(cid, TRUE, envir = tpl_dc_obs)
+      local({
+        cid <- cid
+        for (k in keys) local({
+          k <- k
+          f <- paste0(cid, "__", k)
+          shiny::observeEvent(list(input[[f]], input[[paste0(f, "__none")]], input[[paste0(f, "__isr")]],
+                                   input[[paste0(f, "__r")]]),
+                              tpl_dc_edit(cid, k), ignoreInit = TRUE, ignoreNULL = FALSE)
+        })
+        shiny::observeEvent(input[[paste0(cid, "__remove")]], tpl_dc_drop(cid, FALSE), ignoreInit = TRUE)
+        shiny::observeEvent(input[[paste0(cid, "__revert")]], tpl_dc_drop(cid, TRUE), ignoreInit = TRUE)
+      })
+    }
+  }
   tpl_card_draw <- function(id, part = c("content", "data", "ard", "page", "head")) {
     part <- match.arg(part)
     tpl_ver()
@@ -1309,8 +1414,8 @@
           t("Revert")))
     }
     # a section's arguments: those required, given or key, then the others folded
-    block <- function(secs, head = NULL, skip = character()) {
-      nm <- setdiff(names(prm)[sec_of %in% secs], skip)
+    block <- function(secs, head = NULL) {
+      nm <- names(prm)[sec_of %in% secs]
       if (!length(nm)) return(NULL)
       g <- .tpl_card_groups(prm[nm], args, chg)
       up <- g$up
@@ -1325,34 +1430,8 @@
           shiny::tags$summary(class = "small", sprintf("%s (%d)", t("More settings"), length(low))),
           shiny::div(class = "mt-2", lapply(low, row, upper = FALSE))))
     }
-    # The data step: the template's data rows, field by field (3-6-6, canon
-    # 12-20); a data step's param edited in its field, by the widget its
-    # card draws (its observer writes it), the others' read only.  The
-    # params it draws are not drawn again below it.
-    dcard <- if (part == "data") {
-      map <- .tpl_data_map(tp$name)
-      if (!is.null(map)) {
-        val <- function(nm) {
-          v <- args[[nm]] %||% .tpl_arg_origin(study, prm_all[[nm]] %||% list(), args, filled)$study %||%
-            prm_all[[nm]]$default
-          if (is.null(v) || .is_unset(v)) "" else paste(as.character(unlist(v)), collapse = ", ")
-        }
-        step_of <- function(nm) .tpl_arg_section(tp$name, nm)
-        drawn <- unique(unlist(map$params))
-        drawn <- drawn[vapply(drawn, function(nm) identical(step_of(nm), "data"), NA)]
-        list(drawn = drawn, pop = "population" %in% unlist(map$params), ui = .dcard_ui(
-          map, t, value = val, step_of = step_of, input_id = function(nm) tpl_iid(tp$name, nm),
-          own_id = function(r, f) paste0("dc_", .tpl_id_part(r), "__", f), fixed_ro = TRUE,
-          # (a template whose set is the report's: its population field
-          # is the report's set, as the list sets it)
-          param_ui = function(nm) if (identical(nm, "population") && pop_of_report) {
-            shiny::selectInput("tpl_report_pop", NULL, pop_choices(pid), selected = pid, width = "100%")
-          } else if (nm %in% names(prm)) tpl_widget(
-            tpl_iid(tp$name, nm), prm[[nm]], args[[nm]] %||% .tpl_arg_origin(study, prm[[nm]], args, filled)$study,
-            dataset, params = prm, args = args, rows = drows, name = tp$name,
-            label = shiny::span(class = "small", from_of(nm)))))
-      }
-    }
+    # the data step's rows, a card each (R/data_card.R)
+    dcard <- if (part == "data" && !own_data) shiny::isolate(tpl_dc_ui(id, args, prm_all))
     missing_alert <- if (length(miss)) shiny::div(
       class = "alert alert-danger py-1 small",
       sprintf(t("Required arguments are empty: %s. The preview waits for them."),
@@ -1377,13 +1456,12 @@
           if (part == "data" && own_data) tpl_data_block(id, steps),
           # (the analysis set of a template that takes it from the report:
           # shown, #751 item 6)
-          # (the card shows the rows and their set: not said again)
-          if (part == "data" && !own_data && !pop_of_report && is.null(dcard)) .tpl_pop_view_ui(.tpl_pop_view(p, id), t),
-          if (pop_of_report && !isTRUE(dcard$pop)) shiny::selectInput("tpl_report_pop", tpl_label(prm_all$population),
+          if (part == "data" && !own_data && !pop_of_report) .tpl_pop_view_ui(.tpl_pop_view(p, id), t),
+          if (pop_of_report) shiny::selectInput("tpl_report_pop", tpl_label(prm_all$population),
                                                 pop_choices(pid),
                                                 selected = pid, width = "100%"),
-          dcard$ui,
-          block(part, skip = dcard$drawn),
+          dcard,
+          block(part),
           # (the template's items placed only when a param says so, and why
           # one is left out: plan 18.2)
           .tpl_conditions_ui(.tpl_conditions(p, id, part), t, tp$name, part, lang),
