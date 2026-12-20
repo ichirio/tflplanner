@@ -41,6 +41,7 @@ test_that("3-6-6: every row in the map's order, its fields in the rows' order, t
   expect_true(regexpr('data-row="adsl_sub"', h) < regexpr('data-row="adtte_sub"', h))
   # (the records row: subjects_in, where, add shown in that order; then in the fold)
   r <- substring(h, regexpr('data-row="adtte_sub"', h))
+  r <- substr(r, 1L, regexpr('data-row="adtte_cmp"', r) - 1L)
   at <- function(f) regexpr(sprintf('data-field="%s"', f), r)
   expect_true(at("id") < at("subjects_in") && at("subjects_in") < at("where") && at("where") < at("add"))
   expect_true(regexpr("<details", r) < at("then"))
