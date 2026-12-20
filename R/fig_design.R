@@ -467,7 +467,10 @@ preview_figure <- function(study, output_id,
        # (the ARD's own problems and the rows they were read from: the app
        # reads them again from the figure's state now, .fig_problems_now())
        ard_problems = ap, ard_rows = ard,
-       objects = .fig_objects_glance(e, .fig_design_objects(saved)))
+       objects = .fig_objects_glance(e, tryCatch({
+         sp <- .code_spec(study$planner)
+         .report_object_ids(tflspec::tfl_resolve_output(sp$outputs[[output_id]], sp$study))
+       }, error = function(e) .fig_design_objects(saved))))
 }
 
 # A drawing's problems with the figure's ARD ones read from its state now.
@@ -546,6 +549,16 @@ preview_figure <- function(study, output_id,
     NULL
   }))
   unique(c(tflspec::tfl_fig_data_name(design) %||% "df", own))
+}
+
+# The objects a report's data leave, by the ids of its (resolved) data rows
+# and analysis items, in their order
+.report_object_ids <- function(o) {
+  ids_of <- function(x) {
+    if (!is.list(x) || !length(x) || !is.null(names(x))) return(character())
+    unlist(lapply(Filter(is.list, x), function(r) as.character(r[["id"]] %||% character())[1L]))
+  }
+  unique(c(ids_of(o[["data"]]), ids_of(o[["ard"]][["analysis_data"]]), ids_of(o[["analysis"]])))
 }
 
 # Each object in short, as the preview keeps it (not the object: a data
