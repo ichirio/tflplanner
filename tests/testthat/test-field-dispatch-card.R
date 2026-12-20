@@ -152,10 +152,10 @@ test_that("the dispatcher's card surface and its word", {
   h <- as.character(htmltools::doRenderTags(arg_field("c", "keep", d$type, def = d)))
   expect_match(h, "rp-field rp-field-list", fixed = TRUE)
   expect_match(h, "rp-ordered-hint", fixed = TRUE)
-  # (the "in order" mark on the field's label line, not a line below that
+  # (a field's notes are small and grey under its control, not a line that
   # reads as the next field's heading)
-  expect_match(h, '(?s)<label class="rp-field-label"[^>]*>(?:(?!</label>).)*rp-ordered-hint', perl = TRUE)
-  expect_false(grepl('<div class="rp-field-hint rp-ordered-hint"', h, fixed = TRUE))
+  css <- .builder_cards_css
+  expect_match(css, ".rp-field-hint { font-size: 11px; color: #6b7280;", fixed = TRUE)
   expect_identical(field_look(list(type = "string", input = "pick", choices = "populations")), "string")
   expect_identical(field_look(list(type = "map<column,r>", input = "table")), "table")
   expect_identical(field_look(NULL), "r")

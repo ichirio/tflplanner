@@ -319,16 +319,15 @@ field_ui <- function(id, arg, def = NULL, value = NULL, fc = field_ctx()) {
                                  builder_label(label, arg, "arg", lang),
                                  if (required) shiny::tags$span(class = "rp-req", title = t("Required"), "*"),
                                  from_badge(from, lang, own = own),
-                                 help_tip(help), help_link,
-                                 # (a list whose order counts: said on its label's line)
-                                 if (identical(kind, "pick_many") && isTRUE(def$ordered)) {
-                                   shiny::span(class = "rp-ordered-hint", t("In order, top to bottom"))
-                                 }),
+                                 help_tip(help), help_link),
                if (!is.null(none_switch) || !is.null(r_switch)) {
                  shiny::span(class = "rp-field-switches", none_switch, r_switch)
                }),
     shiny::div(class = "rp-field-row",
                shiny::div(class = "rp-form-input", control),
                if (r_ok) r_input, if (none_ok) shiny::div(class = "rp-none-show", t(.none_word))),
+    if (identical(kind, "pick_many") && isTRUE(def$ordered)) {
+      shiny::div(class = "rp-field-hint rp-ordered-hint", t("In order, top to bottom"))
+    },
     if (!is.null(nav)) nav_hint(nav, "field", lang))
 }
