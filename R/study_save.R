@@ -148,39 +148,44 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   .move_old_programs(root, progs)
   defs <- list()
   rec <- function(f, chk, def) defs[[dirname(f)]][[basename(f)]] <<- c(chk, def)
-  for (i in seq_along(progs)) {
-    f <- file.path(root, lay[["programs_tfl"]], progs[[i]])
-    id <- p$outputs$output_id[i]
-    state <- .program_state(p, id, f)
-    if (state %in% c("current", "todo")) {
-      # (recorded as current for this definition: the next state needs no
-      # program made again)
-      rec(f, .program_checksum(readLines(f, warn = FALSE, encoding = "UTF-8")), .program_def_md5(p, id))
-      files[nrow(files) + 1L, ] <- list(f, "unchanged")
-      next
+  # (the programs written in one pass, .code_hash_pass(): the series' copy
+  # and the libraries read once, not once a report -- the spec's files are
+  # all written above)
+  .code_hash_pass({
+    for (i in seq_along(progs)) {
+      f <- file.path(root, lay[["programs_tfl"]], progs[[i]])
+      id <- p$outputs$output_id[i]
+      state <- .program_state(p, id, f)
+      if (state %in% c("current", "todo")) {
+        # (recorded as current for this definition: the next state needs no
+        # program made again)
+        rec(f, .program_checksum(readLines(f, warn = FALSE, encoding = "UTF-8")), .program_def_md5(p, id))
+        files[nrow(files) + 1L, ] <- list(f, "unchanged")
+        next
+      }
+      if (state == "edited") .back_up_edited(f, root)
+      rec(f, .write_program(.program_code_last(p, id), f), .program_def_md5(p, id))
+      files[nrow(files) + 1L, ] <- list(f, if (state == "edited") "rewritten" else "written")
     }
-    if (state == "edited") .back_up_edited(f, root)
-    rec(f, .write_program(.program_code_last(p, id), f), .program_def_md5(p, id))
-    files[nrow(files) + 1L, ] <- list(f, if (state == "edited") "rewritten" else "written")
-  }
-  for (d in names(defs)) .program_defs_put(d, defs[[d]])
-  ard_files <- .save_ard(p, root)
-  ard_problem <- attr(ard_files, "problem")
-  if (!is.null(ard_problem)) {
-    message("The ARD definition does not hold, so no ARD program was written ",
-            "(the rest is saved):\n", ard_problem)
-  }
-  # (reports whose analyses make no `ard`: their programs stop, saying so)
-  ard_no_ard <- attr(ard_files, "no_ard")
-  if (!is.null(ard_no_ard)) message(ard_no_ard)
-  files <- rbind(files, ard_files)
-  si <- .study_setup_inputs(p, spec = attr(ard_files, "spec"))
-  setup_files <- .save_study_setup(study$meta, root, si$study, ard = si$ard, setup = si$setup)
-  # (an old study_setup.R kept as it was: why, for the save's message)
-  study$setup_note <- attr(setup_files, "note")
-  files <- rbind(files, setup_files,
-                 .save_study_helpers(root),
-                 .save_batch_programs(p, root))
+    for (d in names(defs)) .program_defs_put(d, defs[[d]])
+    ard_files <- .save_ard(p, root)
+    ard_problem <- attr(ard_files, "problem")
+    if (!is.null(ard_problem)) {
+      message("The ARD definition does not hold, so no ARD program was written ",
+              "(the rest is saved):\n", ard_problem)
+    }
+    # (reports whose analyses make no `ard`: their programs stop, saying so)
+    ard_no_ard <- attr(ard_files, "no_ard")
+    if (!is.null(ard_no_ard)) message(ard_no_ard)
+    files <- rbind(files, ard_files)
+    si <- .study_setup_inputs(p, spec = attr(ard_files, "spec"))
+    setup_files <- .save_study_setup(study$meta, root, si$study, ard = si$ard, setup = si$setup)
+    # (an old study_setup.R kept as it was: why, for the save's message)
+    study$setup_note <- attr(setup_files, "note")
+    files <- rbind(files, setup_files,
+                   .save_study_helpers(root),
+                   .save_batch_programs(p, root))
+  })
   study$meta <- .read_meta(root)[.study_fields()]
   # (the programs' checksums by their inputs, for the next session's first
   # save: R/program_hashes.R)

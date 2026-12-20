@@ -82,6 +82,26 @@ test_that("a report's analysis set is its token when its tokens: say none", {
   expect_null(p$spec$outputs[[id]]$tokens$OUTPUT_POPULATION)
 })
 
+test_that("a study layer that gives the analysis set's token: the planner adds none", {
+  skip_on_cran()
+  s <- yaml_sample()
+  id <- "T-14-1-1"
+  o <- s$planner$spec$outputs[[id]]
+  o$tokens$OUTPUT_POPULATION <- NULL
+  p <- .spec_set_output(s$planner, id, o)
+  st <- .code_spec(p)$study
+  # (each layer read off the study spec, as tflspec merges them)
+  for (layer in c("study", "options", "series")) {
+    st2 <- st
+    tk <- list(OUTPUT_POPULATION = "From the study")
+    if (layer == "series") st2$series_tokens <- tk else st2[[layer]]$tokens <- tk
+    expect_true("OUTPUT_POPULATION" %in% .tokens_said(o, st2), info = layer)
+  }
+  expect_false("OUTPUT_POPULATION" %in% .tokens_said(o, st))
+  # (the report's own `tokens:` too)
+  expect_true("OUTPUT_SECTION" %in% .tokens_said(list(tokens = list(OUTPUT_SECTION = "14")), list()))
+})
+
 test_that("a view with edits not yet in the spec is written from the spec the bridge writes of it", {
   skip_on_cran()
   s <- yaml_sample()

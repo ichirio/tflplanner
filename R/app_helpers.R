@@ -173,19 +173,26 @@ $(document).on('change', '[data-tfl-report] select', function() {
   // The busy mark (CSS rp-ring): on when the server is still busy 0.4 s
   // after it began, off once it has been idle for 0.6 s -- so work in
   // several turns shows one steady mark, and a background poll (busy a
-  // moment now and then) shows none
-  var ring = document.documentElement.classList, busyNow = false, onT = null, offT = null;
+  // moment now and then) shows none.  Only a turn busy for 0.15 s holds
+  // the mark on: a poll's moment (a few ms, 4 times a second while the
+  // review is made in the background) does not keep it on after the work
+  var ring = document.documentElement.classList, busyNow = false, onT = null, offT = null, keepT = null;
   $(document).on('shiny:busy', function() {
     busyNow = true;
-    clearTimeout(offT);
+    clearTimeout(keepT);
+    keepT = setTimeout(function() {
+      keepT = null;
+      if (busyNow) { clearTimeout(offT); offT = null; }
+    }, 150);
     if (!onT && !ring.contains('rp-ring')) {
       onT = setTimeout(function() { onT = null; if (busyNow) ring.add('rp-ring'); }, 400);
     }
   });
   $(document).on('shiny:idle', function() {
     busyNow = false;
-    clearTimeout(offT);
-    offT = setTimeout(function() { if (!busyNow) ring.remove('rp-ring'); }, 600);
+    clearTimeout(keepT);
+    keepT = null;
+    if (!offT) offT = setTimeout(function() { offT = null; if (!busyNow) ring.remove('rp-ring'); }, 600);
   });
   // (the session's start is the user's too: the page veiled from its load
   // till the server has been idle for a second -- the start's later steps,
