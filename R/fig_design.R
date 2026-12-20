@@ -428,11 +428,26 @@ preview_figure <- function(study, output_id,
   }
   warns <- character()
   err <- NULL
+  # the report's own data part first, as its program has it (the data rows:
+  # their objects, the fits and values of its analysis items), run from the
+  # study folder; the ARD it reads is the preview's
+  dl <- tryCatch(.with_study_code(.report_program(study$planner, output_id, part = "data", todo = FALSE)),
+                 error = function(e) NULL)
+  if (length(dl)) {
+    ard_now <- ard
+    assign("read_ard", function(...) ard_now, envir = e)
+    assign("ard_fingerprint", function(...) NA_character_, envir = e)
+    setwd(study$path)
+    err <- tryCatch({
+      suppressMessages(suppressWarnings(eval(parse(text = dl, encoding = "UTF-8"), envir = e)))
+      NULL
+    }, error = function(err0) conditionMessage(err0), finally = setwd(tmp))
+  }
   grDevices::pdf(NULL)
   dev <- grDevices::dev.cur()
   on.exit(if (dev %in% grDevices::dev.list()) grDevices::dev.off(dev),
           add = TRUE)
-  withCallingHandlers(
+  if (is.null(err)) withCallingHandlers(
     tryCatch(suppressMessages(
       eval(parse(text = code, encoding = "UTF-8"), envir = e)),
       error = function(err0) err <<- conditionMessage(err0)),
