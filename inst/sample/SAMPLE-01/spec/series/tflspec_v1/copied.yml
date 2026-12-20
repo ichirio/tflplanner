@@ -72,35 +72,35 @@ templates/f_box.yml:
     version: 0.0.24.9238
     template: f_box
   at: 2026-12-18 22:40:00
-  md5: 9031ef4f0a7c19654898b1dc68435632
+  md5: 46468420bd57335ab276c79861e33f67
 templates/f_forest_hr.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_forest_hr
   at: 2026-12-18 18:42:15
-  md5: f6ad5d2e05e69e5a83054b8ba88e745d
+  md5: 2bbe658c587f63fcf17a4d66f29ea7b0
 templates/f_km.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_km
   at: 2026-12-18 22:40:00
-  md5: ede2355b1e6249172c0678ff11a1250b
+  md5: 1aeb099b49e6600edbeb71708b124a44
 templates/f_km_fn.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_km_fn
   at: 2026-12-19 00:10:00
-  md5: 05847c9819771811be98cf4cb14c2aac
+  md5: 974be0947468b8e4bbcd20bc03c8de51
 templates/f_trend.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_trend
   at: 2026-12-18 22:40:00
-  md5: 01175790d164b61fcafa897a5efe6018
+  md5: 9e26d6bd6b333c1d783b2aa0445abb34
 templates/l_records.yml:
   from:
     source: package
@@ -142,14 +142,14 @@ templates/sample_km_fn.yml:
     version: 0.0.24.9238
     template: sample_km_fn
   at: 2026-12-17 10:30:53
-  md5: 4c09ebbfa3982e723b0893876a579481
+  md5: fa0841f8eac28a315ae3b1e8347a339a
 templates/sample_km_hybrid.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: sample_km_hybrid
   at: 2026-12-17 10:30:53
-  md5: 938790542369bdf23d3dbba41eeaf2d8
+  md5: b538e667dfcb4975a2cfdd0c03399060
 templates/sample_shift_fn.yml:
   from:
     source: package
@@ -177,7 +177,7 @@ templates/t_by_visit.yml:
     version: 0.0.24.9238
     template: t_by_visit
   at: 2026-12-17 10:30:53
-  md5: f702c90ee0933483826b6845d8ab7143
+  md5: af9fdbd05720a61c44db4a19553473d7
 templates/t_dm_baseline.yml:
   from:
     source: package

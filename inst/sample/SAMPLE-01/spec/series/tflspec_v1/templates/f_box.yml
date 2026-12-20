@@ -354,9 +354,6 @@ params:
     tier: other
     description: The height of the N table, as a share of the figure's.
 derive:
-  # rec_sub's records: the parameter, and the where param after it
-  bx_param_where: {value: '{param_var} == "{param}"'}
-  bx_rec_where: {if: "{where}", then: "{bx_param_where} & ({where})", else: "{bx_param_where}"}
   # the box of each group and x: the ARD's statistics of the parameter's
   # value (ard_stats(), the study's helpers)
   bx_tails: {if: "{whiskers}", is: p5_p95, then: [p5, p95]}
@@ -446,7 +443,7 @@ data:
     from: "{from}"
     subjects_in: adsl_sub
     add: ["{by}"]
-    where: !r "{bx_rec_where}"
+    where: [!r '{param_var} == "{param}"', !r "{where}"]
 analysis:
   - id: BIGN
     label: Subjects per group
