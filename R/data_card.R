@@ -29,7 +29,8 @@
 # A row's fields, the map's rows of it in the fields' order (the fields a
 # kind of row has: a subject row its set, another its subjects' row)
 .dcard_row_fields <- function(map, row_id) {
-  m <- map[map$row_id == row_id, , drop = FALSE]
+  # (keys the card has no field for, when:, left out)
+  m <- map[map$row_id == row_id & map$field %in% .dcard_fields, , drop = FALSE]
   m[order(match(m$field, .dcard_fields), m$order %||% seq_len(nrow(m))), , drop = FALSE]
 }
 
@@ -59,13 +60,20 @@
       },
       part = shiny::div(class = "rp-dc-part font-monospace small d-flex flex-wrap align-items-center gap-1",
         lapply(.dcard_split(f$text), function(b) if (is.null(b$param)) shiny::span(b$text) else
+          # (a value the template computes, {rec_where}: its params, each
+          # an input, named -- what it is made from said below)
+          if (!b$param %in% prm) shiny::tagList(lapply(prm, function(nm) inp(
+            input_id(nm), value(nm), ph = nm, title = sprintf(t("Template argument %s"), nm),
+            cls = "w-auto rp-dc-in", size = max(6L, nchar(value(nm) %||% "") + 2L)))) else
           inp(input_id(b$param), value(b$param), ph = b$param,
               title = sprintf(t("Template argument %s"), b$param), cls = "w-auto rp-dc-in",
-              size = max(6L, nchar(value(b$param) %||% "") + 2L)))),
+              size = max(6L, nchar(value(b$param) %||% "") + 2L))),
+        if (!is.null(f$via) && !all(is.na(unlist(f$via))) && length(unlist(f$via)))
+          note(sprintf(t("Made from the template's arguments: %s"), paste(unlist(f$via), collapse = "; ")))),
       fixed = shiny::tagList(
         shiny::div(class = "font-monospace small rp-dc-ro", f$text),
-        if (!is.null(f$via) && !is.na(f$via) && nzchar(f$via))
-          note(sprintf(t("Made from the template's arguments: %s"), f$via))),
+        if (!is.null(f$via) && !all(is.na(unlist(f$via))) && length(unlist(f$via)))
+          note(sprintf(t("Made from the template's arguments: %s"), paste(unlist(f$via), collapse = "; ")))),
       own = inp(own_id(field), f$text))
   }
   shiny::div(class = "d-flex gap-2 mb-1 rp-dc-field", `data-field` = field,

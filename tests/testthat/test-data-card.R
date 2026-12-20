@@ -13,13 +13,16 @@ dcard_map <- function() {
     row("adtte_sub", "records", "subjects_in", "adsl_sub"),
     row("adtte_sub", "records", "where", 'PARAMCD == "{param}"', "param", "part"),
     row("adtte_sub", "records", "where", "{where}", "where", "param"),
-    row("adtte_sub", "records", "add", "{by}", "by", "param"))
+    row("adtte_sub", "records", "add", "{by}", "by", "param"),
+    row("adtte_sub", "records", "when", "{has_cmp}", "has_cmp", "param"),
+    row("adtte_cmp", "records", "id", "adtte_cmp"),
+    row("adtte_cmp", "records", "where", "{rec_where}", c("where", "param"), "part", via = "rec_where"))
   m$order <- seq_len(nrow(m))
   m
 }
 
 dcard_html <- function(own = NULL) {
-  vals <- list(population = "ITTFL", param = "OS", where = "", by = "TRT01P")
+  vals <- list(population = "ITTFL", param = "OS", where = "", by = "TRT01P", has_cmp = "TRUE")
   as.character(.dcard_ui(dcard_map(), identity, value = function(n) vals[[n]],
                          step_of = function(n) if (n == "by") "ard" else "data",
                          input_id = function(n) paste0("dcp_", n), own = own,
@@ -67,4 +70,14 @@ test_that("3-6-6-2: a template row's id is an input; a row of the report's own d
   r <- substring(h, regexpr('data-row="adae_sev"', h))
   expect_match(r, 'data-kind="records"', fixed = TRUE)
   expect_false(grepl("The template's row", r, fixed = TRUE))
+})
+
+test_that("a computed value in a field: its params, each an input, and what it is made from; keys with no field left out", {
+  h <- dcard_html()
+  r <- substring(h, regexpr('data-row="adtte_cmp"', h))
+  expect_match(r, 'id="dcp_where"', fixed = TRUE)
+  expect_match(r, 'id="dcp_param"', fixed = TRUE)
+  expect_false(grepl('id="dcp_rec_where"', r, fixed = TRUE))
+  expect_match(r, "Made from the template's arguments: rec_where", fixed = TRUE)
+  expect_false(grepl('data-field="when"', h, fixed = TRUE))
 })
