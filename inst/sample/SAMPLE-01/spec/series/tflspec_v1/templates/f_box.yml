@@ -157,7 +157,7 @@ params:
     choices: fixed
     default: false
     step: content
-    tier: usual
+    tier: key
     description: The y axis on a log scale (a PK concentration).
   y_min:
     type: number
@@ -205,7 +205,7 @@ params:
     type: list<number>
     input: text
     step: content
-    tier: usual
+    tier: key
     label: {en: "Reference lines", ja: "基準の線"}
     description: "The y values of the horizontal reference lines (0 for a change, the limits of normal); none - no line. Their look is the figure style's (ref_line_colour, ref_linetype, ref_line_width)."
     help: {ja: "横の基準の線を引く y の値（変化量の 0、基準範囲の上限と下限など）。指定しない時は線なし。線の見た目は図のスタイル（`ref_line_colour`・`ref_linetype`・`ref_line_width`）。"}
@@ -215,7 +215,7 @@ params:
     choices: fixed
     default: tukey
     step: content
-    tier: usual
+    tier: key
     label: {en: "Whiskers", ja: "ひげ"}
     description: "tukey: the whiskers end at the lowest and the highest record
       within 1.5 times the box's height of it, the records beyond are
@@ -229,7 +229,7 @@ params:
     choices: fixed
     default: true
     step: content
-    tier: usual
+    tier: key
     label: {en: "Outliers", ja: "外れ値"}
     description: The outliers drawn as points (whiskers tukey or p5_p95).
     help: {ja: "外れ値を点で描く（ひげが tukey か p5_p95 の時）。"}
@@ -249,7 +249,7 @@ params:
     choices: fixed
     default: true
     step: content
-    tier: usual
+    tier: key
     label: {en: "Mean point", ja: "平均の点"}
     description: The mean drawn as a point in each box.
     help: {ja: "各箱の中に平均を点で描く。"}
@@ -312,7 +312,7 @@ params:
     choices: fixed
     default: bottom
     step: content
-    tier: usual
+    tier: key
     description: Where the legend goes; none for no legend.
   legend_title:
     type: string
@@ -337,7 +337,7 @@ params:
     choices: fixed
     default: true
     step: content
-    tier: usual
+    tier: key
     description: A table of the N (the records with a value) of each group at
       each x, under the x axis.
   n_title:

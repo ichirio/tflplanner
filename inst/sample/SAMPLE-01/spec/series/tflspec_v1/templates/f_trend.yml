@@ -189,7 +189,7 @@ params:
     choices: fixed
     default: false
     step: content
-    tier: usual
+    tier: key
     description: The y axis on a log scale (a PK concentration).
   y_min:
     type: number
@@ -237,7 +237,7 @@ params:
     type: list<number>
     input: text
     step: content
-    tier: usual
+    tier: key
     label: {en: "Reference lines", ja: "基準の線"}
     description: "The y values of the horizontal reference lines (0 for a change, the limits of normal); none - no line. Their look is the figure style's (ref_line_colour, ref_linetype, ref_line_width)."
     help: {ja: "横の基準の線を引く y の値（変化量の 0、基準範囲の上限と下限など）。指定しない時は線なし。線の見た目は図のスタイル（`ref_line_colour`・`ref_linetype`・`ref_line_width`）。"}
@@ -247,7 +247,7 @@ params:
     choices: fixed
     default: errorbar
     step: content
-    tier: usual
+    tier: key
     label: {en: "Limits drawn as", ja: "上下の値の示し方"}
     description: "How lower and upper are drawn: errorbar, ribbon (a band, for many times), or none (the estimates alone)."
     help: {ja: "`lower` と `upper` の示し方。errorbar は誤差棒、ribbon は帯（時点が多い時）、none は推定値だけ。"}
@@ -309,7 +309,7 @@ params:
     choices: fixed
     default: bottom
     step: content
-    tier: usual
+    tier: key
     description: Where the legend goes; none for no legend.
   legend_title:
     type: string
@@ -334,7 +334,7 @@ params:
     choices: fixed
     default: true
     step: content
-    tier: usual
+    tier: key
     description: A table of the N (the records with a value) of each group at
       each x, under the x axis.
   n_title:

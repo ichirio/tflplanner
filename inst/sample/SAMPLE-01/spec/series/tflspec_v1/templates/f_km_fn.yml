@@ -109,14 +109,14 @@ params:
     input: text
     default: "Time ({time_unit})"
     step: content
-    tier: usual
+    tier: key
     description: The label of the x axis.
   y_label:
     type: string
     input: text
     default: Survival Probability
     step: content
-    tier: usual
+    tier: key
     description: The label of the y axis.
   axis_title_width:
     type: number
@@ -132,7 +132,7 @@ params:
     choices: fixed
     default: bottom
     step: content
-    tier: other
+    tier: key
     description: Where the legend goes (inside at the top right, bottom); none for no legend.
 derive:
   # adtte_sub's records: the parameter (`param`, required), and the where

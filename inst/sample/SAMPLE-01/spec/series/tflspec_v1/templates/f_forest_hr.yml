@@ -161,7 +161,7 @@ params:
     input: text
     default: All subjects
     step: content
-    tier: usual
+    tier: key
     label: {en: "Overall row", ja: "全体の行の名前"}
     description: "The name of the overall row (Overall, All patients ...)."
     help: {ja: "全体の行の名前（例 Overall）。"}
@@ -179,13 +179,13 @@ params:
     ordered: true
     default: ~
     step: content
-    tier: other
+    tier: key
     description: Two labels under the axis, left and right of 1 (exactly two); empty for none.
   x_label:
     type: string
     input: text
     step: content
-    tier: other
+    tier: key
     label: {en: "Axis title", ja: "軸の題"}
     description: "The title of the hazard ratio axis; none - Hazard Ratio (95% CI), the level of conf_level."
     help: {ja: "ハザード比の軸の題。指定しない時は `Hazard Ratio (95% CI)`（水準は `conf_level`）。"}
@@ -200,7 +200,7 @@ params:
     type: number
     input: text
     step: content
-    tier: usual
+    tier: key
     label: {en: "Start of the axis", ja: "軸の始まり"}
     description: "Where the hazard ratio axis starts (0.1). None - the mirror of x_max about 1, or the data's range when neither is given. Only what is shown: an interval beyond the axis has an arrow at its end, and its text does not change."
     help: {ja: "ハザード比の軸の始まり（例 0.1）。指定しない時は、`x_max` と 1 を中心に左右同じ幅。どちらも無い時はデータの範囲。表示だけを変える。軸を超える区間の端には矢印を付け、文字の値は変えない。"}
@@ -208,7 +208,7 @@ params:
     type: number
     input: text
     step: content
-    tier: usual
+    tier: key
     label: {en: "End of the axis", ja: "軸の終わり"}
     description: "Where the hazard ratio axis ends (10). None - the mirror of x_min about 1, or the data's range when neither is given. Only what is shown: an interval beyond the axis has an arrow at its end, and its text does not change."
     help: {ja: "ハザード比の軸の終わり（例 10）。指定しない時は、`x_min` と 1 を中心に左右同じ幅。どちらも無い時はデータの範囲。表示だけを変える。軸を超える区間の端には矢印を付け、文字の値は変えない。"}
