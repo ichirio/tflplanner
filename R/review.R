@@ -141,7 +141,18 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   spec$study <- spec$study %||% NULL
   r <- tflspec::tfl_review_spec(spec = spec, ard = p$ard, listings = p$lf, facts = facts)
   r <- .review_study_cells(r, p)
+  # (a figure with analyses -- its template's or its own -- is no table:
+  # tflspec's table rules, T09 the column key ..., are not about it, as in
+  # the AI review)
+  r <- .ai_no_table_rules_on_figures(r, .review_figure_ids(p))
   .review_bind(list(r, .rules_report_list(p), .rules_ard_list(p)))
+}
+
+# The study's figures, by their report rows' type
+.review_figure_ids <- function(p) {
+  ids <- p$outputs$output_id %||% character()
+  ids[vapply(ids, function(id) identical(tryCatch(report_info(p, id)$type, error = function(e) NA),
+                                         "figure"), NA)]
 }
 
 # tflspec's T10 "analyses but no cells row" looks for a report's own cells
