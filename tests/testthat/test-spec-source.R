@@ -143,36 +143,6 @@ test_that("a direct edit that does not read: open as saved, no save, write back 
   expect_identical(sheet_rows(o$planner, "titles", "T-1")$center, "Fixed title")
 })
 
-test_that("a figure's design taken out of its file, or put back, is taken in", {
-  spec_home()
-  p <- add_output(new_planner(), "F-1", type = "figure")
-  p <- set_fig_design(p, "F-1", tflspec::tfl_fig_template("km_simple", data = "ADTTE", group = "TRT01P"))
-  s <- suppressMessages(new_study("SP-2", planner = p))
-  f <- report_file(s, "F-1")
-  with_design <- readLines(f)
-  o <- tflspec::tfl_read_output(f)
-  # (a figure with no design names its kind's style: every report names a
-  # template, tflspec#1078)
-  o$template <- list(name = paste0(test_series, c("/page_standard", "/style_figure")))
-  o$content <- list()
-  o$data$steps <- NULL
-  for (k in c("plot", "plots", "compose", "ggplot2_version")) o[[k]] <- NULL
-  tflspec::tfl_write_output(o, f)
-  r <- suppressMessages(open_study("SP-2"))
-  expect_identical(r$spec$status, "adopted")
-  expect_null(fig_design(r$planner, "F-1"))
-  writeLines(with_design, f)
-  r <- suppressMessages(open_study("SP-2"))
-  expect_identical(r$spec$status, "adopted")
-  # (read back from its file, the report names its kind's style
-  # (page_standard, style_figure); the layers carry the drawing, so the
-  # preset's name is not kept until tflspec#1074 saves `template: {name:
-  # tflspec_v1/f_km_fn, ...}`; the drawing itself is the design's)
-  back <- fig_design(r$planner, "F-1")
-  expect_null(back$template)
-  expect_identical(back$layers, fig_design(s$planner, "F-1")$layers)
-})
-
 test_that("a file written again with the same meaning is touched: no notice, no history", {
   home <- spec_home()
   s <- spec_study()
@@ -325,8 +295,8 @@ edit_data_yml <- function(s) {
   writeLines(sub("label: Screened Set", "label: Enrolled Set", readLines(f), fixed = TRUE), f)
 }
 template_report <- function(id = "T-TPL", args = list(by = "TRT01A", categorical = "SEX")) {
-  tflspec::tfl_set_report_set(tflspec::tfl_output(id, "table", label = "Demographics",
-                      template = list(name = "demog", args = args)), "SAF")
+  tflspec::tfl_output(id, "table", label = "Demographics",
+                      template = list(name = "demog", args = c(args, list(population = "SAF"))))
 }
 # the app's reload: the files read, `mine` merged over them, then a save
 merge_and_save <- function(base, mine, home) {

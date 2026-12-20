@@ -84,9 +84,10 @@ test_that("the sample's F-14-2-3 reads T-14-2-2's ARD in its data section", {
   expect_true(any(grepl("stop(\"F-14-2-3 reads an ARD: choose it in the figure's step 2 (analysis).\")",
                         code0, fixed = TRUE)))
   expect_false(any(grepl("^ard <- ", code0)))
-  # its own: its rows
+  # its own: it has a model item and no item that makes an ARD, so it reads none
+  # (tflspec, SR1204)
   po <- set_fig_ard_source(p, "F-14-2-3", "own")
-  expect_true("ard <- read_ard(\"F-14-2-3\")" %in% program_code(po, "F-14-2-3"))
+  expect_false("ard <- read_ard(\"F-14-2-3\")" %in% program_code(po, "F-14-2-3"))
   # a figure that reads no ARD and has none: no lines at all
   expect_null(.fig_ard_lines(p, "F-14-2-1"))
 })
@@ -289,13 +290,8 @@ test_that("set_fig_own_analyses() writes a design's analyses to the figure's ARD
 
 # (a template figure added as Add > Figure > Template does)
 tpl_fig_planner <- function(p, name, id, ...) {
-  pops <- p$ard$populations
-  saf <- as.list(pops[match("SAF", pops$population_id),
-                      intersect(c("population_id", "dataset", "where"), names(pops)), drop = FALSE])
-  steps <- if (.tpl_own_data(.tpl_params(name))) .tpl_steps_from("ADTTE", saf, "PFS")
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, "figure", label = name,
-                           template = list(name = name, args = list(...)),
-                           data = if (length(steps)) list(steps = steps)), "SAF")
+                           template = list(name = name, args = list(...))), "SAF")
   .spec_add_output(p, o, label = name, population = "SAF")
 }
 

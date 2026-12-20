@@ -343,8 +343,7 @@ data_lines <- function(x, output_id, todo = TRUE) {
   .report_program(x, output_id, part = "data", todo = todo)
 }
 
-# A table of records (its YAML's `data: {source: dataset, ...}`), or a
-# listing (its YAML's `data:` rows, the last its records, spec 9-3): the code
+# A table of records, or a listing (its YAML's `data:` rows, the last its records, spec 9-3): the code
 # that makes its `data` -- the dataset, or the report's analysis data, its
 # analysis set's subjects, its condition, its order -- as a listing's data
 # part is written (tflspec::tfl_listing_code(part = "data")); NULL for a
@@ -374,7 +373,7 @@ data_lines <- function(x, output_id, todo = TRUE) {
   # would drop them, the content's has them.  A code report names its kind's
   # style, PR-3b: no template report.)
   from_template <- is.list(o$template) && !is.null(o$template$name) && .names_template(o, sp$study$dir)
-  converted <- !is.null(o) && !from_template && identical(o$data[["source"]], "dataset") &&
+  converted <- !is.null(o) && !from_template && identical(tflspec::tfl_content_source(o)$kind, "records") &&
     any(vapply(o$content %||% list(), function(it) identical(it$fn, "plan_listing"), NA)) &&
     any(nzchar(trimws(stats::na.omit(lf_rows(x, "listings", output_id)$content_more))))
   !is.null(o) && !inherits(o$content, "tfl_r") && (from_template || converted) &&
@@ -389,7 +388,7 @@ data_lines <- function(x, output_id, todo = TRUE) {
   if (.names_template(o, study$dir)) {
     o <- tflspec::tfl_resolve_output(o, study)
   }
-  own <- identical(o$data[["source"]], "dataset")
+  own <- identical(tflspec::tfl_content_source(o)$kind, "records")
   parts <- any(vapply(o$content %||% list(), function(it) identical(it$fn, "plan_append"), NA))
   if (!own && !parts) return(list())
   tflspec::tfl_data_code(o, study, ard = FALSE)

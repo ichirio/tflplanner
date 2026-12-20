@@ -775,13 +775,10 @@
                   template = list(name = tp$name, args = tp$args %||% list()), content = content,
                   page = list(), study = ctx$study_dir)
   # (the request's set where the template reads it, A2-T: its set argument
-  # unless the answer gives one)
-  # (a template the kit does not know: on its data, where the checks find it)
+  # unless the answer gives one; a template with none: the report's
+  # subjects row, as every report's)
   if (length(pop) && is.na(tflspec::.tpl_set_arg(o))) {
-    o <- tryCatch(tflspec::tfl_set_report_set(o, pop), error = function(e) {
-      o$data[["population"]] <- pop
-      o
-    })
+    o <- tryCatch(tflspec::tfl_set_report_set(o, pop), error = function(e) .o_set_population(o, pop))
   }
   .ai_fig_titles(o, ttl, ctx$study_dir)
 }
@@ -817,12 +814,6 @@
   }, tfl_plot_key_unused = function(w) invokeRestart("muffleWarning")),
   error = function(e) tflspec::.ai_one_line(conditionMessage(e)))
   if (!is.null(r)) p <- .ai_problem(p, "template", paste("could not be written:", r))
-  # (its data steps, when the report says them: no step keeping the
-  # analysis set, the report's -- the parameter the template's own check says)
-  if (length(answer$design$data)) {
-    fr <- .ai_fig_required(answer$design$data, answer$design["layers"], context)
-    p <- rbind(p, fr[!grepl("keeps no parameter", fr$problem), , drop = FALSE])
-  }
   p
 }
 
@@ -832,8 +823,12 @@
 .ai_tpl_fig_draw <- function(st, o, out_dir) {
   ds <- st$data$datasets %||% list()
   have <- toupper(vapply(ds, function(z) z$dataset %||% NA_character_, ""))
-  steps <- o$data$steps %||% list()
-  reads <- unique(toupper(unlist(lapply(steps, function(s) if (is.list(s)) s$dataset))))
+  # (the datasets the resolved report's data rows read: their `from`, not
+  # a row's id: another row reads those)
+  rows <- Filter(is.list, tflspec::tfl_resolve_output(o, st)$data %||% list())
+  ids <- vapply(rows, function(a) as.character(a$id %||% NA_character_)[1L], "")
+  froms <- vapply(rows, function(a) as.character(a$from %||% NA_character_)[1L], "")
+  reads <- unique(toupper(froms[!is.na(froms) & !froms %in% ids]))
   data <- list()
   for (r in reads) {
     i <- match(r, have)

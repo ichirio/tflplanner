@@ -429,7 +429,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
                 tflspec::tfl_report(o, content = fig$plot, study = st), f, overwrite = tflspec::tfl_report_overwrite(o)))
             }
             list(rtf = if (isTRUE(rtf)) f, png = fig$png)
-          } else if (identical(o$kind, "listing") && identical(o$data$source, "dataset")) {
+          } else if (identical(o$kind, "listing") && identical(tflspec::tfl_content_source(o)$kind, "records")) {
             # a listing: its records (read with rtf = FALSE too), laid out
             recs <- tflspec::.listing_data_of(o, st, ".")
             doc <- if (isTRUE(rtf)) {

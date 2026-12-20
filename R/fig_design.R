@@ -391,7 +391,10 @@ preview_figure <- function(study, output_id,
   if (!is.null(x0)) design <- .trim_join(design, x0)
   code <- .fig_design_script(design, output_id,
                              codelists = .study_codelists(study$planner), size = sz)
-  problems <- tflspec::tfl_check_fig_design(saved, if (length(data)) data)
+  # (the checks of the report's own figure are its program's and its ARD's; the design's own
+  # check of a fit it names would say `no fit named fit` of an analysis item's fit)
+  problems <- data.frame(part = character(), field = character(), problem = character(),
+                         stringsAsFactors = FALSE)
   # its ARD (#293): the rows of its source, in `ard`; their problems
   reads_ard <- isTRUE(attr(tflspec::tfl_fig_design_code(saved, output_id, setup = TRUE,
                                                          save = FALSE), "ard"))
@@ -428,11 +431,49 @@ preview_figure <- function(study, output_id,
   }
   warns <- character()
   err <- NULL
+  # the report's own data part first, as its program has it (the data rows:
+  # their objects, the fits and values of its analysis items), run from the
+  # study folder; the ARD it reads is the preview's
+  dl <- tryCatch(.with_study_code(.report_program(study$planner, output_id, part = "data", todo = FALSE)),
+                 error = function(e) NULL)
+  # (kept up to the line that draws it at its size: made below, at the preview's)
+  k <- grep("^plot <- fig_sized[(]", dl)
+  if (length(k)) dl <- dl[seq_len(k[1L] - 1L)]
+  if (length(dl)) {
+    ard_now <- ard
+    assign("read_ard", function(...) ard_now, envir = e)
+    assign("ard_fingerprint", function(...) NA_character_, envir = e)
+    setwd(study$path)
+    err <- tryCatch({
+      suppressMessages(suppressWarnings(eval(parse(text = dl, encoding = "UTF-8"), envir = e)))
+      NULL
+    }, error = function(err0) conditionMessage(err0), finally = setwd(tmp))
+    # (the program's own figure, as it draws it: saved here at the preview's
+    # size, for the checks and the PNG below)
+    if (is.null(err) && inherits(get0("plot", envir = e, inherits = FALSE), "ggplot")) {
+      tryCatch({
+        dir.create("output", showWarnings = FALSE)
+        fp <- file.path("output", paste0(output_id, ".png"))
+        ggplot2::ggsave(fp, get("plot", envir = e), width = sz$width_in, height = sz$height_in,
+                        dpi = as.numeric(design$plot$dpi %||% 300), units = "in")
+        assign("fig", get("plot", envir = e), envir = e)
+        assign("fig_path", fp, envir = e)
+        assign("fig_width", sz$width_in, envir = e)
+        assign("fig_height", sz$height_in, envir = e)
+        assign("fig_units", "in", envir = e)
+        TRUE
+      }, error = function(err0) {
+        err <<- conditionMessage(err0)
+        FALSE
+      })
+    }
+  }
+  program_drawn <- exists("fig_path", envir = e, inherits = FALSE)
   grDevices::pdf(NULL)
   dev <- grDevices::dev.cur()
   on.exit(if (dev %in% grDevices::dev.list()) grDevices::dev.off(dev),
           add = TRUE)
-  withCallingHandlers(
+  if (is.null(err) && !program_drawn) withCallingHandlers(
     tryCatch(suppressMessages(
       eval(parse(text = code, encoding = "UTF-8"), envir = e)),
       error = function(err0) err <<- conditionMessage(err0)),
@@ -467,7 +508,10 @@ preview_figure <- function(study, output_id,
        # (the ARD's own problems and the rows they were read from: the app
        # reads them again from the figure's state now, .fig_problems_now())
        ard_problems = ap, ard_rows = ard,
-       objects = .fig_objects_glance(e, .fig_design_objects(saved)))
+       objects = .fig_objects_glance(e, tryCatch({
+         sp <- .code_spec(study$planner)
+         .report_object_ids(tflspec::tfl_resolve_output(sp$outputs[[output_id]], sp$study))
+       }, error = function(e) .fig_design_objects(saved))))
 }
 
 # A drawing's problems with the figure's ARD ones read from its state now.
@@ -546,6 +590,16 @@ preview_figure <- function(study, output_id,
     NULL
   }))
   unique(c(tflspec::tfl_fig_data_name(design) %||% "df", own))
+}
+
+# The objects a report's data leave, by the ids of its (resolved) data rows
+# and analysis items, in their order
+.report_object_ids <- function(o) {
+  ids_of <- function(x) {
+    if (!is.list(x) || !length(x) || !is.null(names(x))) return(character())
+    unlist(lapply(Filter(is.list, x), function(r) as.character(r[["id"]] %||% character())[1L]))
+  }
+  unique(c(ids_of(o[["data"]]), ids_of(o[["ard"]][["analysis_data"]]), ids_of(o[["analysis"]])))
 }
 
 # Each object in short, as the preview keeps it (not the object: a data

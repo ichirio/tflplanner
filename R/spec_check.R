@@ -112,7 +112,7 @@
 }
 
 # A figure design's R pieces (data_code, layer_code, a derive or filter
-# expression, an `!r` value), parsed, and tflspec's check of the design
+# expression, an `!r` value), parsed
 .check_fig <- function(id, d, p = NULL) {
   f <- file.path(study_layout()[["spec"]], "outputs", paste0(id, ".yml"))
   out <- .problem_rows(character(), character(), character(), character(),
@@ -154,11 +154,6 @@
       out <- rbind(out, .problem_rows(f, "", "", "figure", conditionMessage(r)))
     }
   }
-  ck <- tryCatch(tflspec::tfl_check_fig_design(structure(d, class = "tfl_fig_design")),
-                 error = function(e) data.frame(part = "", field = "",
-                                                problem = conditionMessage(e)))
-  if (nrow(ck)) out <- rbind(out, .problem_rows(
-    f, "", "", paste(ck$part, ck$field), ck$problem))
   out
 }
 

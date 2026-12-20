@@ -16,15 +16,13 @@
 # study's spec, for a template that fills its set from no argument)
 .o_set_population <- function(o, population, study = NULL) {
   has <- length(population) && !is.na(population[1L]) && nzchar(population[1L])
-  # (a figure with no data yet: its set on a data map made for it, canon 11-15)
-  if (has && identical(o$kind, "figure") && !length(o$data)) o$data <- list(population = population[1L])
-  o <- tflspec::tfl_set_report_set(o, if (has) population[1L] else NA_character_, study)
-  # (a data map's set first in it, as the YAML reads it; a map left empty and
-  # the `common:` left empty taken out)
-  d <- o$data
-  if (is.list(d) && !is.null(names(d)) && "population" %in% names(d)) {
-    o$data <- d[c("population", setdiff(names(d), "population"))]
+  # (a report with no data row yet: its set on the subjects row made for it,
+  # the same for every kind)
+  if (has && !length(o$data) && !length(o$ard$analysis_data) && is.null(o$template)) {
+    o$data <- list(list(id = "adsl_sub", from = "adsl", population = population[1L]))
   }
+  o <- tflspec::tfl_set_report_set(o, if (has) population[1L] else NA_character_, study)
+  # (the `data:` and the `common:` left empty taken out)
   if (is.list(o$data) && !length(o$data)) o$data <- NULL
   if (is.list(o$common) && !length(o$common)) o$common <- NULL
   o
@@ -356,15 +354,14 @@
       prm <- .tpl_shown(prm_all)
       req_p <- Filter(function(x) isTRUE(x$required), .tpl_dialog_shown(prm_all))
       # (the report's analysis set: one control for every template,
-      # asked first -- in the box here, in the data block of a KM type's)
-      if (!.tpl_own_data(prm_all)) req_p <- c(list(.tpl_pop_param(prm_all)), req_p)
+      # asked first)
+      req_p <- c(list(.tpl_pop_param(prm_all)), req_p)
       ks <- names(picks)[vapply(picks, function(p) nm %in% p, NA)]
       # (shown while it is one of the templates picked)
       shiny::conditionalPanel(
         paste(sprintf("(input.modal_type == '%s' && [].concat(input['%s'] || []).indexOf('%s') >= 0)",
                       ks, tpl_input(ks), nm),
               collapse = " || "),
-        if (.tpl_own_data(prm_all)) tpl_modal_data_ui(nm),
         if (!length(req_p)) {
           shiny::p(class = "small text-muted",
                    t("No argument is required: every one has its default."))
@@ -390,7 +387,7 @@
     shiny::tagList(
       # (the report's analysis set, asked first, as in the static list above;
       # a template's `population` argument is no field of its own)
-      if (!.tpl_own_data(prm_all)) tpl_pop_widget(nm),
+      tpl_pop_widget(nm),
       lapply(req_p, function(x) {
         tpl_widget(tpl_arg_id(nm, x$name), x, tpl_start(x, nm, sv),
                    dataset = ds %||% prm$data$default, params = prm, say_first = TRUE, tpl = nm,
@@ -478,53 +475,6 @@
   })
   # (bound while the dialog fades in, it counts as hidden: drawn anyway)
   shiny::outputOptions(output, "tpl_modal_more", suspendWhenHidden = FALSE)
-  # a template whose data stage is the report's (a KM type): the report's
-  # data asked in the dialog -- its analysis set (the control a table's
-  # report set has, tpl_pop_widget()), the dataset, its parameter --
-  # written as its `data:`: the set its `population:`, the rest its steps
-  tpl_modal_data_ui <- function(nm) {
-    d <- tpl_data()
-    ds_all <- sort(unique(c(names(d), toupper(stats::na.omit(rv$p$ard$datasets$dataset)))))
-    first <- if ("ADTTE" %in% ds_all) "ADTTE" else ""
-    pid <- tpl_arg_id(nm, ".data_param")
-    did <- tpl_arg_id(nm, ".data_ds")
-    if (is.null(tpl_obs[[did]])) {
-      tpl_obs[[did]] <- TRUE
-      shiny::observeEvent(input[[did]], {
-        pcd <- tpl_data()[[toupper(input[[did]] %||% "")]]$PARAMCD
-        pcd <- if (is.null(pcd)) character() else sort(unique(as.character(stats::na.omit(pcd))))
-        shiny::updateSelectizeInput(session, pid, choices = c(stats::setNames("", t("(not chosen)")), pcd),
-                                    selected = "")
-      }, ignoreInit = TRUE)
-    }
-    pcd <- d[[first]]$PARAMCD
-    pcd <- if (is.null(pcd)) character() else sort(unique(as.character(stats::na.omit(pcd))))
-    shiny::div(
-      class = "border rounded p-2 mb-2",
-      shiny::h6(t("Data (the report's data: steps)")),
-      if (.tpl_asks_report_pop(.tpl_params(nm))) tpl_pop_widget(nm),
-      shiny::div(
-        class = "d-flex flex-wrap gap-2",
-        shiny::div(style = "flex: 1 1 140px",
-                   shiny::selectizeInput(did, t("Dataset (read)"), c("", ds_all), selected = first,
-                                         width = "100%", options = list(create = TRUE))),
-        shiny::div(style = "flex: 1 1 140px",
-                   shiny::selectizeInput(pid, t("Parameter (param)"),
-                                         c(stats::setNames("", t("(not chosen)")), pcd),
-                                         width = "100%", options = list(create = TRUE)))))
-  }
-  # the dialog's data as `data:` steps (NULL: not a template of the report's
-  # data; `missing`: what is still to say).  Its analysis set is no step:
-  # the report's `population:` (tpl_modal_args()), whose subjects tflspec
-  # keeps itself
-  tpl_modal_data <- function(nm) {
-    if (!.tpl_own_data(.tpl_params(nm))) return(NULL)
-    ds <- toupper(trimws(input[[tpl_arg_id(nm, ".data_ds")]] %||% ""))
-    par <- trimws(input[[tpl_arg_id(nm, ".data_param")]] %||% "")
-    if (!nzchar(ds)) return(structure(list(), missing = t("Dataset (read)")))
-    if (ds != tflspec::.subject_data() && !nzchar(par)) return(structure(list(), missing = t("Parameter (param)")))
-    list(steps = .tpl_steps_from(ds, NULL, par))
-  }
   # what is in an argument's field (a picked "Add all suggested" is the suggestion)
   tpl_picked <- function(nm, x) {
     v <- input[[tpl_arg_id(nm, x$name)]]
@@ -550,8 +500,6 @@
                              sample = identical(.report_params(), "full"),
                              series = .tpl_series_values(rv$p$spec$study, nm))
     if (!is.null(attr(args, "missing"))) return(args)
-    dat <- tpl_modal_data(nm)
-    if (!is.null(attr(dat, "missing"))) return(structure(list(), missing = attr(dat, "missing")))
     args
   }
   # Create: its missing required fields are named and marked when it is
@@ -559,7 +507,6 @@
   tpl_missing_ids <- function() {
     nm <- tpl_chosen()
     unname(c(tpl_input(input$modal_type %||% "table"),
-      if (!is.null(nm)) c(tpl_arg_id(nm, ".data_ds"), tpl_arg_id(nm, ".data_param")),
       if (!is.null(nm)) vapply(.tpl_dialog_shown(.tpl_params(nm)),
                                function(x) tpl_arg_id(nm, x$name), "")))
   }
@@ -575,10 +522,7 @@
     miss <- attr(args, "missing")
     if (is.null(miss)) return(TRUE)
     prm <- .tpl_params(nm)
-    id <- switch(miss,
-      "Dataset (read)" = tpl_arg_id(nm, ".data_ds"),
-      "Parameter (param)" = tpl_arg_id(nm, ".data_param"),
-      tpl_arg_id(nm, miss))
+    id <- tpl_arg_id(nm, miss)
     lab <- if (!is.null(prm[[miss]])) {
       tryCatch(as.character(.tpl_arg_heading(prm[[miss]], t))[1L], error = function(e) miss)
     } else miss
@@ -703,15 +647,13 @@
     tpl_mode_send(TRUE, kind, ready = FALSE, id = id)
     tpl_pending$id <- id
     if (identical(kind, "table")) tpl_autoprev$want <- id
-    # (a KM type: its data the report's own `data:` steps, from the dialog.
-    # The analysis set -- the dialog's one set control, #868 -- is written by
+    # (the analysis set -- the dialog's one set control, #868 -- is written by
     # the one setter, .write_report_population(), where the report's set
-    # lives, never in `common:` (A2-T): a figure's on its data's
-    # `population:` (no step of it, canon 11-15), a template's set argument,
+    # lives, never in `common:` (A2-T): on the report's subjects row, or a
+    # template's set argument,
     # and the template's `population` argument where it takes one, the same
     # value (H5).  A set the template's own default already is (demog's
     # SAF, canon 11-15 (1)) is not written: the template holds it)
-    dat <- tpl_modal_data(nm)
     pop <- as.character(attr(args, "population") %||% NA_character_)
     attr(args, "population") <- NULL
     # (straight into the spec: its toc line and its file, the view of
@@ -719,8 +661,7 @@
     # report's is, .write_report_population())
     p2 <- guarded({
       o <- .new_template_output(id, kind, .tpl_write_args(list(name = full), args), rv$p$spec$study,
-                                label = if (is.na(desc)) NA_character_ else desc,
-                                data = if (length(dat$steps)) list(steps = dat$steps), sample = FALSE)
+                                label = if (is.na(desc)) NA_character_ else desc, sample = FALSE)
       .spec_add_template(rv$p, o, label = desc, section = if (nzchar(sec)) sec else NA_character_,
                          population = pop)
     })
@@ -780,18 +721,17 @@
   # (per report, template and argument: the values its writes replaced, and when)
   tpl_past <- new.env()
   tpl_iid <- function(name, a) paste0("tpl_", .tpl_id_part(name), "__", .tpl_id_part(a))
-  # (`population`: the report's analysis set written too, after the steps --
-  # on the data map they make, .o_set_population(); NULL leaves it.  The toc
+  # (`population`: the report's analysis set written too, after the arguments --
+  # on its subjects row, .o_set_population(); NULL leaves it.  The toc
   # line always follows the report's set as written, also when an argument
   # write moved it, so the list and the designer read the same set)
   # A report written in full stays so: an argument taken back is written at
   # its default, another template's are all written.
-  tpl_write <- function(id, args, name = NULL, steps = NULL, redraw = TRUE, population = NULL) {
+  tpl_write <- function(id, args, name = NULL, redraw = TRUE, population = NULL) {
     p2 <- guarded({
       p <- .spec_in_step(rv$p)
       full <- .report_is_full(p, id)
       o <- .tpl_output(p, id, args, name = name)
-      if (length(steps)) o$data$steps <- steps
       if (full) o <- tflspec::tfl_report_params(o, p$spec$study, params = "full")
       .write_report_population(p, id, population, output = o)
     })
@@ -933,17 +873,12 @@
     if (is.null(tp) || !length(to) || !nzchar(to) || identical(to, tp$name)) return()
     to_prm <- .tpl_params(to)
     keep <- tpl_switch_keep(tp, to_prm)
-    # (to a KM type: the data stage goes to the report's `data:` steps; an
-    # argument that is not the set is dropped)
-    moved <- if (.tpl_own_data(to_prm)) setdiff(intersect(names(tp$args), c("data", "param")), keep)
     set <- tpl_switch_set(tp, id)
-    drop <- setdiff(tpl_changed(tp), c(keep, moved, "population"))
+    drop <- setdiff(tpl_changed(tp), c(keep, "population"))
     shiny::showModal(shiny::modalDialog(
       title = sprintf(t("Change the template to %s"), to),
       shiny::p(t("Arguments kept:"), " ",
                if (length(keep)) shiny::code(paste(keep, collapse = ", ")) else t("(none)")),
-      if (length(moved)) shiny::p(t("To the report's data: steps:"), " ",
-                                  shiny::code(paste(moved, collapse = ", "))),
       if (!is.na(set)) shiny::p(sprintf(
         t("Analysis set %s: the report's, kept: the new template takes it where it reads the set."),
         set)),
@@ -1011,28 +946,9 @@
     }
     to_prm <- .tpl_params(to)
     args <- tp$args[tpl_switch_keep(tp, to_prm)]
-    # (to a KM type: the old template's data stage -- its dataset, its
-    # parameter -- becomes the report's `data:` steps, written with the
-    # template in one go; steps of the report's own that say a parameter
-    # are kept.  The report's set: the setter's, tpl_write(population =))
-    steps <- NULL
+    # (the report's set: the setter's, tpl_write(population =))
     set <- tpl_switch_set(tp, id)
-    if (.tpl_own_data(to_prm)) {
-      have <- rv$p$spec$outputs[[id]]$data$steps
-      f <- .tpl_steps_fields(have)
-      if (!length(have) || (f$fields && !nzchar(f$param) && !identical(toupper(f$dataset), tflspec::.subject_data()))) {
-        from <- .tpl_params(tp$name)
-        ds <- as.character(tp$args$data %||% from$data$default %||% "")[1L]
-        par <- as.character(tp$args$param %||% from$param$default %||% "")[1L]
-        if (!nzchar(ds) || (!identical(toupper(ds), tflspec::.subject_data()) && !nzchar(par))) {
-          tpl_ver(tpl_ver() + 1L)
-          return(notify(sprintf(t("%s takes the report's data: fill in param (the PARAMCD) first."), to),
-                        "warning"))
-        }
-        steps <- .tpl_steps_from(ds, NULL, par)
-      }
-    }
-    tpl_write(id, args, name = to, steps = steps, population = if (!is.na(set)) set)
+    tpl_write(id, args, name = to, population = if (!is.na(set)) set)
   })
   # the card drawn: "Loading ..." taken away when it is the report opened,
   # and a new template report's preview started after it
@@ -1054,140 +970,6 @@
     tpl_card_drawn(id)
     card
   }
-  # A template whose data stage is the report's (a KM type): the report's
-  # `data:` steps -- the dataset, the parameter, a filter -- and its
-  # analysis set (the data's `population:`, whose subjects the program keeps:
-  # no join step of it), written by Match the analysis set.  Steps the
-  # fields cannot say are kept and shown as they are.
-  tpl_data_block <- function(id, steps) {
-    f <- .tpl_steps_fields(steps)
-    pop <- tpl_data_pop(id)
-    d <- tpl_data()
-    ds_all <- sort(unique(c(names(d), toupper(stats::na.omit(rv$p$ard$datasets$dataset)))))
-    pcd <- d[[toupper(f$dataset)]]$PARAMCD
-    pcd <- if (is.null(pcd)) character() else sort(unique(as.character(stats::na.omit(pcd))))
-    head <- shiny::div(class = "fw-semibold small mb-1", t("Data (the report's data: steps)"))
-    if (!f$fields) {
-      return(shiny::div(
-        class = "border rounded p-2 mb-2", head,
-        shiny::p(class = "small text-muted mb-1",
-                 t("Steps the fields cannot say: kept as they are; change them in the report's YAML.")),
-        shiny::tags$pre(class = "small mb-0", yaml::as.yaml(list(data = list(steps = steps))))))
-    }
-    cell <- function(x) shiny::div(style = "flex: 1 1 140px; min-width: 0", x)
-    shiny::div(
-      class = "border rounded p-2 mb-2", head,
-      shiny::div(
-        class = "d-flex flex-wrap gap-2",
-        cell(shiny::selectizeInput("tpl_data_ds", t("Dataset (read)"), choices = c("", ds_all),
-                                   selected = f$dataset, width = "100%", options = list(create = TRUE))),
-        cell(shiny::selectizeInput("tpl_data_param", t("Parameter (param)"),
-                                   choices = unique(c("", f$param, pcd)), selected = f$param,
-                                   width = "100%", options = list(create = TRUE)))),
-      # (the analysis set, then the subset: CDISC ARS's AnalysisSet and
-      # DataSubset)
-      shiny::selectInput("tpl_data_pop", shiny::span(
-                           t("Analysis set (population)"),
-                           help_tip(c(t("The report's analysis set: one of the study's populations (spec/data.yml populations). The report's subjects are its subjects."),
-                                      tpl_flags_text()))),
-                         tpl_data_pop_choices(id, f),
-                         selected = tpl_data_pop_sel(id, f), width = "100%"),
-      shiny::textInput("tpl_data_filter", t("Record condition (filter)"), f$filter, width = "100%",
-                       placeholder = t("an R condition on the records, e.g. AVAL > 0")),
-      shiny::div(class = "small text-muted mb-1",
-                 if (is.null(pop) && f$join) {
-                   sprintf(t("Analysis set: the report's own join (%s: %s)."), f$join_dataset, f$join_where)
-                 } else if (is.null(pop)) t("Analysis set: none (the report has no population).") else
-                   sprintf(t("Analysis set: %s (%s: %s), the report's set: the program keeps its subjects."),
-                           pop$population_id, pop$dataset, pop$where %||% "")),
-      # (a report of the study's set with a join in its steps -- written
-      # before the set kept its subjects itself: a copy of it, or, the set
-      # changed since, another one -- said; Match takes it out, canon 11-15)
-      if (!is.null(pop) && f$join) {
-        if (.tpl_join_stale(f, pop)) shiny::div(
-          class = "alert alert-warning py-1 small",
-          sprintf(t("The steps' join (%s: %s) is not the analysis set's: Match the analysis set takes it out."),
-                  f$join_dataset, f$join_where))
-        else shiny::div(
-          class = "small text-muted mb-1",
-          t("The steps also have the analysis set's join, written before the report's set kept its subjects: Match the analysis set takes it out."))
-      },
-      # (an action, not a save: the data: steps written from these fields,
-      # the analysis set the report's -- #754, canon 11-15)
-      .btn("tpl_data_apply", t("Match the analysis set"), class = "btn-sm btn-outline-primary",
-           title = t("Writes the report's data: steps from these fields, and the analysis set as the report's data: population (no join step: the program keeps the set's subjects).")),
-      if (length(steps)) shiny::tags$details(
-        class = "mt-1",
-        shiny::tags$summary(class = "small", t("The steps written")),
-        shiny::tags$pre(class = "small mb-0", yaml::as.yaml(list(data = list(steps = steps))))))
-  }
-  # the card's analysis-set choice: the report's population, else its own
-  # join as it is (".own": a join its file has, on a flag or not), else none
-  tpl_data_pop_sel <- function(id, f) {
-    pid <- .o_population(rv$p$spec$outputs[[id]])
-    if (!is.na(pid)) return(pid)
-    if (f$join) ".own" else ""
-  }
-  tpl_data_pop_choices <- function(id, f) {
-    # (the study's populations only, as the Create dialog offers them: a
-    # flag that is an analysis set is registered in the study first --
-    # tpl_flags_text(); #868, codex review 9.  The report's set kept a
-    # choice when the populations sheet has it not, as step 1's)
-    ch <- pop_choices(.o_population(rv$p$spec$outputs[[id]]))
-    # (the report's own join, when it has no population of the study: its
-    # file's, kept as it is -- no flag offered as a set)
-    if (f$join && is.null(tpl_data_pop(id))) {
-      ch <- c(ch, stats::setNames(".own", sprintf("%s (%s: %s)", t("The report's own join"),
-                                                   f$join_dataset, f$join_where)))
-    }
-    ch
-  }
-  tpl_data_pop <- function(id) {
-    pid <- .o_population(rv$p$spec$outputs[[id]])
-    pops <- rv$p$ard$populations
-    if (is.na(pid) || is.null(pops) || !nrow(pops)) return(NULL)
-    k <- match(as.character(pid)[1L], pops$population_id)
-    if (is.na(k)) return(NULL)
-    as.list(pops[k, intersect(c("population_id", "dataset", "where"), names(pops)), drop = FALSE])
-  }
-  shiny::observeEvent(input$tpl_data_ds, {
-    # (the parameter's choices: the dataset's PARAMCD values)
-    pcd <- tpl_data()[[toupper(input$tpl_data_ds %||% "")]]$PARAMCD
-    pcd <- if (is.null(pcd)) character() else sort(unique(as.character(stats::na.omit(pcd))))
-    shiny::updateSelectizeInput(session, "tpl_data_param", choices = unique(c("", input$tpl_data_param, pcd)),
-                                selected = input$tpl_data_param)
-  }, ignoreInit = TRUE)
-  shiny::observeEvent(input$tpl_data_apply, {
-    id <- current()
-    if (is.null(id) || is.null(.tpl_of(rv$p, id))) return()
-    if (!nzchar(trimws(input$tpl_data_ds %||% ""))) return(notify(t("Choose the dataset."), "warning"))
-    o <- rv$p$spec$outputs[[id]]
-    f <- .tpl_steps_fields(o$data$steps)
-    # the analysis set chosen: the study's -- the report's set, its data's
-    # `population:`, whose subjects the program keeps (canon 11-15): no join
-    # step of it, an old one taken out -- or the report's own join as its
-    # file has it (".own"), kept as a join, or none
-    sel <- input$tpl_data_pop %||% tpl_data_pop_sel(id, f)
-    join <- NULL
-    if (identical(sel, ".own")) {
-      join <- list(dataset = f$join_dataset, where = f$join_where)
-    }
-    steps <- .tpl_steps_from(input$tpl_data_ds, join, input$tpl_data_param %||% "",
-                             input$tpl_data_filter %||% "")
-    if (is.null(steps)) o$data$steps <- NULL else o$data$steps <- steps
-    # (the set written after the steps: on the data map they make --
-    # .write_report_population())
-    o <- .o_set_population(o, if (is.null(join) && nzchar(sel)) sel else NA_character_,
-                            rv$p$spec$study)
-    if (!length(o$data)) o$data <- NULL
-    p2 <- guarded(.write_report_population(rv$p, id, output = o))
-    if (is.null(p2)) return()
-    rv$p <- p2
-    rv$bver <- rv$bver + 1L
-    rv$status_ver <- rv$status_ver + 1L
-    tpl_ver(tpl_ver() + 1L)
-    bump()
-  })
   # the data step's analysis set of a template that hides it (demog): the
   # report's population, set as the report list sets it
   shiny::observeEvent(input$tpl_report_pop, {
@@ -1216,12 +998,10 @@
     tp <- .tpl_of(p, id)
     if (is.null(tp)) return(NULL)
     prm_all <- .tpl_params(tp$name)
-    own_data <- .tpl_own_data(prm_all)
     prm <- .tpl_shown(prm_all)
     tpl_observe(tp$name, prm)
     args <- tp$args
-    steps <- p$spec$outputs[[id]]$data$steps
-    dataset <- if (own_data) .tpl_steps_fields(steps)$dataset else args$data %||% prm$data$default
+    dataset <- args$data %||% prm$data$default
     # (the template's data rows and the report's own: their ids the report's
     # data, their datasets the columns a vars(<id>) offers)
     drows <- .tpl_data_rows(tp$name, args, prm_all, own = p$spec$outputs[[id]]$data)
@@ -1330,7 +1110,7 @@
       sprintf(t("Required arguments are empty: %s. The preview waits for them."),
               paste(miss, collapse = ", ")))
     if (part != "head") {
-      none <- !any(sec_of %in% part) && !(part == "data" && own_data)
+      none <- !any(sec_of %in% part)
       # (a template with no page arguments: no card, the step is the page's)
       if (none && part == "page") return(NULL)
       # (a step the template puts nothing in: no card, the step starts
@@ -1346,10 +1126,9 @@
         bslib::card_header(shiny::strong(sprintf(t("Template arguments: %s"), .tpl_step_word[[part]]))),
         bslib::card_body(
           missing_alert,
-          if (part == "data" && own_data) tpl_data_block(id, steps),
           # (the analysis set of a template that takes it from the report:
           # shown, #751 item 6)
-          if (part == "data" && !own_data && !pop_of_report) .tpl_pop_view_ui(.tpl_pop_view(p, id), t),
+          if (part == "data" && !pop_of_report) .tpl_pop_view_ui(.tpl_pop_view(p, id), t),
           if (pop_of_report) shiny::selectInput("tpl_report_pop", tpl_label(prm_all$population),
                                                 pop_choices(pid),
                                                 selected = pid, width = "100%"),
