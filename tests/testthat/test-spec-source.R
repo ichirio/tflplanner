@@ -368,13 +368,13 @@ test_that("an existing template report's unsaved argument is kept over an outsid
   base <- suppressMessages(save_study(s, home = home))
   mine <- base
   mine$planner <- .spec_set_output(base$planner, "T-TPL", .tpl_output(
-    base$planner, "T-TPL", list(by = "TRT01A", continuous = "AGE")))
+    base$planner, "T-TPL", list(by = "TRT01A", categorical = "SEX", missing_label = "Not given")))
   edit_data_yml(base)
   r <- merge_and_save(base, mine, home)
   expect_length(r$m$conflicts, 0L)
   o <- tflspec::tfl_read_output(report_file(base, "T-TPL"))
   expect_identical(o$template$name, "tflspec_v1/t_dm_baseline")
-  expect_identical(o$template$args$continuous, "AGE")
+  expect_identical(o$template$args$missing_label, "Not given")
   expect_identical(o$template$args$by, "TRT01A")
   expect_length(data_label(base), 1L)
 })
