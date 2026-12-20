@@ -1,0 +1,70 @@
+# The data step's card (R/data_card.R, 3-6-6 to 3-6-6-3): drawn from
+# tflspec's map of a template's data rows (tflspec#1383), here a made-up one
+
+dcard_map <- function() {
+  row <- function(row_id, kind, field, text, params = character(), edit = "fixed", via = NA_character_)
+    data.frame(row_id = row_id, kind = kind, field = field, text = text, params = I(list(params)),
+               edit = edit, via = via, stringsAsFactors = FALSE)
+  m <- rbind(
+    row("adsl_sub", "subject", "id", "adsl_sub"),
+    row("adsl_sub", "subject", "population", "{population}", "population", "param"),
+    row("adtte_sub", "records", "id", "adtte_sub"),
+    row("adtte_sub", "records", "then", "{rec_then}", "time_unit", via = "rec_then <- time_unit"),
+    row("adtte_sub", "records", "subjects_in", "adsl_sub"),
+    row("adtte_sub", "records", "where", 'PARAMCD == "{param}"', "param", "part"),
+    row("adtte_sub", "records", "where", "{where}", "where", "param"),
+    row("adtte_sub", "records", "add", "{by}", "by", "param"))
+  m$order <- seq_len(nrow(m))
+  m
+}
+
+dcard_html <- function(own = NULL) {
+  vals <- list(population = "ITTFL", param = "OS", where = "", by = "TRT01P")
+  as.character(.dcard_ui(dcard_map(), identity, value = function(n) vals[[n]],
+                         step_of = function(n) if (n == "by") "ard" else "data",
+                         input_id = function(n) paste0("dcp_", n), own = own,
+                         own_id = function(r, f) paste0("dco_", r, "_", f)))
+}
+
+test_that("a part's text is split into its fixed bits and its params", {
+  b <- .dcard_split('PARAMCD == "{param}" & AVISITN == {visit}')
+  expect_identical(vapply(b, function(x) x$text %||% paste0("<", x$param, ">"), ""),
+                   c('PARAMCD == "', "<param>", '" & AVISITN == ', "<visit>"))
+  expect_identical(.dcard_split("USUBJID"), list(list(text = "USUBJID")))
+})
+
+test_that("3-6-6: every row in the map's order, its fields in the rows' order, the first ones shown", {
+  h <- dcard_html()
+  expect_true(regexpr('data-row="adsl_sub"', h) < regexpr('data-row="adtte_sub"', h))
+  # (the records row: subjects_in, where, add shown in that order; then in the fold)
+  r <- substring(h, regexpr('data-row="adtte_sub"', h))
+  at <- function(f) regexpr(sprintf('data-field="%s"', f), r)
+  expect_true(at("id") < at("subjects_in") && at("subjects_in") < at("where") && at("where") < at("add"))
+  expect_true(regexpr("<details", r) < at("then"))
+  # (a where list: one label, two lines)
+  expect_identical(lengths(regmatches(r, gregexpr('data-field="where"', r))), 1L)
+})
+
+test_that("3-6-6-1: a param's field edits its value and names it; a part's params in place; another step's param read only", {
+  h <- dcard_html()
+  expect_match(h, 'id="dcp_population"[^>]*value="ITTFL"|value="ITTFL"[^>]*id="dcp_population"', perl = TRUE)
+  expect_match(h, "Template argument population", fixed = TRUE)
+  expect_match(h, 'id="dcp_param"', fixed = TRUE)
+  expect_match(h, "PARAMCD == &quot;", fixed = TRUE)
+  # (by is the analysis step's: shown, no input here)
+  expect_false(grepl('id="dcp_by"', h, fixed = TRUE))
+  expect_match(h, "Template argument by, set in step 2 analysis", fixed = TRUE)
+  # (a computed value: its text, and what it is made from)
+  expect_match(h, "rec_then &lt;- time_unit", fixed = TRUE)
+})
+
+test_that("3-6-6-2: a template row's id is an input; a row of the report's own drawn the same, every field an input", {
+  own <- data.frame(id = "adae_sev", from = "adae", subjects_in = "adsl_sub", where = "AESEV == 'SEVERE'",
+                    stringsAsFactors = FALSE)
+  h <- dcard_html(own)
+  expect_match(h, 'id="dco_adtte_sub_id"', fixed = TRUE)
+  expect_match(h, 'id="dco_adae_sev_where"', fixed = TRUE)
+  r <- substring(h, regexpr('data-row="adae_sev"', h))
+  expect_match(r, 'data-kind="records"', fixed = TRUE)
+  expect_false(grepl("The template's row", r, fixed = TRUE))
+})
