@@ -53,6 +53,44 @@ test_that("a figure's ARD source: own, a table's, none; nothing else", {
   expect_identical(.ard_ids("KM, HR | X"), c("KM", "HR", "X"))
 })
 
+test_that("the sample's F-14-2-3 reads T-14-2-2's ARD in its data section", {
+  s <- fig_ard_study()
+  p <- s$planner
+  expect_identical(.fig_ard_source(p, "F-14-2-3"), list(kind = "table", id = "T-14-2-2"))
+  d <- fig_design(p, "F-14-2-3")
+  expect_true(.fig_reads_ard(d, "F-14-2-3"))
+  code <- program_code(p, "F-14-2-3")
+  i_data <- grep("^# ---- data ", code)
+  i_ard <- which(code == "ard <- read_ard(\"T-14-2-2\")")
+  # (the ADaM data is read once, in the study's setup: the data section
+  # derives its set from the `adtte` that is there)
+  i_adam <- grep("^adtte_sub <- adtte", code)[1L]
+  expect_length(i_ard, 1L)
+  expect_false(any(grepl("^adtte <- readRDS", code)))
+  expect_true(i_data < i_ard && i_ard < i_adam)
+  # (the table's own file: read_ard() says to run its ARD program when
+  # there is none)
+  expect_match(code[i_ard - 1L], "made by programs/ard/T-14-2-2.R", fixed = TRUE)
+  # the medians: one annotate a arm, its number the ARD's; the hazard
+  # ratios: the estimate and its CI on one line (#311)
+  expect_identical(sum(grepl("ard_value(ard, \"KM\", \"prob\", \"estimate\", TRT01A = ",
+                             code, fixed = TRUE)), 2L)
+  expect_identical(sum(grepl("ard_value(ard, \"HR\", \"TRT01A\", \"conf.high\", level = ",
+                             code, fixed = TRUE)), 1L)
+  expect_false(inherits(tryCatch(parse(text = code), error = function(e) e), "error"))
+  # no source: the program stops, saying where to choose it
+  p0 <- set_fig_ard_source(p, "F-14-2-3", NULL)
+  code0 <- program_code(p0, "F-14-2-3")
+  expect_true(any(grepl("stop(\"F-14-2-3 reads an ARD: choose it in the figure's step 2 (analysis).\")",
+                        code0, fixed = TRUE)))
+  expect_false(any(grepl("^ard <- ", code0)))
+  # its own: its rows
+  po <- set_fig_ard_source(p, "F-14-2-3", "own")
+  expect_true("ard <- read_ard(\"F-14-2-3\")" %in% program_code(po, "F-14-2-3"))
+  # a figure that reads no ARD and has none: no lines at all
+  expect_null(.fig_ard_lines(p, "F-14-2-1"))
+})
+
 test_that("the checks: no source, not made yet, then each piece against the rows", {
   s <- fig_ard_study()
   s0 <- s
@@ -103,6 +141,16 @@ test_that("a figure whose ARD has no rows yet says which and how to make it", {
   # (its table's ARD not made: an official run stopped half way, say)
   r <- suppressMessages(preview_figure(s, "F-14-2-3", max_px = 600))
   expect_match(r$error, "The ARD of T-14-2-2 has no rows yet: make it", fixed = TRUE)
+})
+
+test_that("the preview prints the table's medians", {
+  skip_if_not_installed("ggsurvfit")
+  s <- fig_ard_study()
+  suppressMessages(update_study_ard(s, "T-14-2-2"))
+  r <- preview_figure(s, "F-14-2-3", max_px = 600)
+  expect_null(r$error)
+  expect_true(file.exists(r$png))
+  expect_identical(nrow(r$problems), 0L)
 })
 
 test_that("the designer: an ARD piece's code is its whole term, its summary its address", {
@@ -381,6 +429,42 @@ test_that("a figure's preview makes its table's outdated ARD again first, and re
   expect_length(fetched, 2L)
   # a figure that reads no ARD: nothing to make
   expect_null(.fig_preview_ard(s, "F-14-2-1"))
+})
+
+test_that("a figure's own ARD for its preview: the study ARD's while built, else made, once a definition", {
+  st <- stale_ard_study()
+  on.exit(st$done(), add = TRUE)
+  s <- st$s
+  # (a designed figure with an ARD of its own: the sample's forest plot)
+  expect_identical(.fig_ard_need(s$planner, "F-14-2-4"), "F-14-2-4")
+  pr <- "p1"
+  built <- "not built"
+  made <- 0L
+  rows_df <- data.frame(output_id = "F-14-2-4", analysis_id = "HR")
+  local_mocked_bindings(
+    .ard_print = function(study, output_id) pr,
+    .ard_status = function(study, from = "working", only = NULL) {
+      data.frame(output_id = "F-14-2-4", state = built)
+    },
+    run_ard = function(study, output_id = NULL, ...) {
+      made <<- made + 1L
+      list(ard = rows_df)
+    },
+    study_ard_rows = function(study, output_id) rows_df[0, ])
+  a <- .fig_preview_ard(s, "F-14-2-4")
+  expect_identical(made, 1L)
+  expect_identical(a$rows, rows_df)
+  expect_identical(a$print, "p1")
+  # the same definition: kept
+  .fig_preview_ard(s, "F-14-2-4")
+  expect_identical(made, 1L)
+  # its definition changed, the study ARD made from it now: its rows
+  pr <- "p2"
+  built <- "built"
+  b <- .fig_preview_ard(s, "F-14-2-4")
+  expect_identical(made, 1L)
+  expect_identical(nrow(b$rows), 0L)
+  expect_identical(b$print, "p2")
 })
 
 test_that("a figure's preview says when its ARD could not be made", {
