@@ -1486,7 +1486,9 @@
       return(bslib::card(
         class = "mb-2 border-primary",
         bslib::card_header(shiny::strong(sprintf(t("Template arguments: %s"), .tpl_step_word[[part]]))),
+        # (its argument rows as far apart as a card's fields: .5rem)
         bslib::card_body(
+          gap = ".5rem",
           missing_alert,
           if (part == "data" && own_data) tpl_data_block(id, steps),
           # (the analysis set is the template's argument of role population,

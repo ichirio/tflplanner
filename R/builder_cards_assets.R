@@ -78,6 +78,18 @@ button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
 .rp-tpl-arg-row .selectize-control, .rp-tpl-arg-row .form-control, .rp-tpl-arg-row .form-select {
   width: 100% !important; max-width: none; margin-left: 0; margin-right: 0; }
 .rp-field-hint, .rp-r-note { margin-left: 0; padding-left: 0; }
+/* (a row in a card body with its own gap: the gap is the space) */
+.bslib-gap-spacing > .rp-tpl-arg-row { margin-bottom: 0; }
+.rp-tpl-arg-row .form-check-label { font-size: 12.5px; }
+/* (a select's frame is a form-control too: no padding, border nor height
+   of its own, or its box is set in from the text boxes; one line high as a
+   text box) */
+.rp-field .selectize-control.form-control, .rp-tpl-arg-row .selectize-control.form-control {
+  padding: 0; border: 0; height: auto; min-height: 0; background: none; box-shadow: none; }
+.rp-field .selectize-control.single .selectize-input, .rp-tpl-arg-row .selectize-control.single .selectize-input {
+  height: 26px; min-height: 26px; line-height: 20px; }
+.rp-field .selectize-control.multi .selectize-input, .rp-tpl-arg-row .selectize-control.multi .selectize-input {
+  min-height: 26px; padding-top: 1px; padding-bottom: 1px; }
 .rp-field-label .rp-req { color: #dc3545; font-weight: 600; }
 /* a field's own notes (its in-order mark, a template's value): small and
    grey, under its control, never read as the next field's heading */

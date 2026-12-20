@@ -173,6 +173,7 @@ $(document).on('click', '.rp-code-view [data-copy]', function() {
 .preview_col_css <- "
 .rp-make-left { min-width: 0; }
 .rp-preview-col { position: relative; min-width: 0; }
+.rp-preview-body, .rp-page-right, .rp-page-right > .rp-tabs { min-width: 0; max-width: 100%; }
 .rp-preview-bar { display: flex; justify-content: flex-end; }
 .rp-preview-fold { font-size: .8rem; padding: 0 .25rem; }
 .rp-preview-grip { display: none; }
@@ -182,7 +183,7 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
 @media (min-width: 992px) {
   .rp-make { display: flex; align-items: flex-start; gap: 0; }
   .rp-make-left { flex: 1 1 0; padding-right: .75rem; }
-  .rp-preview-col { flex: 0 0 var(--rp-preview-w, 56%); max-width: calc(100% - 22rem);
+  .rp-preview-col { flex: 0 0 var(--rp-preview-w, 50%); max-width: calc(100% - 22rem);
     position: sticky; top: calc(var(--rp-top, 0px) + .5rem); padding-left: .75rem; }
   .rp-preview-grip { display: block; position: absolute; left: 0; top: 0; bottom: 0; width: .5rem;
     cursor: col-resize; border-left: 1px solid #dee2e6; z-index: 6; }
@@ -242,6 +243,9 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
     });
   }
   $(document).on('shown.bs.tab', '#step', function() { step(); view(); });
+  // ... and a report opened (body's data-rp-id: .tpl_js), once it is drawn
+  new MutationObserver(function() { setTimeout(function() { step(); view(); }, 0); })
+    .observe(document.body, {attributes: true, attributeFilter: ['data-rp-id']});
   $(document).on('shiny:value', function(e) {
     var m = make();
     if (!m) return;
