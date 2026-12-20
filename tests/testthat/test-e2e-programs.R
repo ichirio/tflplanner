@@ -263,11 +263,14 @@ test_that("every template of the study's series makes its report in an official 
       v <- switch(x$name, param = param_of[[short]], from = from_of[[short]], typed[[x$name]])
       if (!is.null(v)) args[[x$name]] <- v
     }
-    # (the analysis variables: a template that reads continuous and
-    # categorical needs one of the two, so give both as typed)
-    pn <- vapply(prm, function(x) x$name %||% "", "")
-    if (all(c("continuous", "categorical") %in% pn) && is.null(args$continuous) && is.null(args$categorical))
-      args <- c(args, list(continuous = "AGE", categorical = "SEX"))
+    # (an argument with no default starts with the template's sample value,
+    # as a new full report is written: .tpl_dialog_start(sample = TRUE) --
+    # the analysis variables a template has no default for, e.g. t_summary's)
+    for (x in .tpl_shown(prm)) {
+      if (!is.null(args[[x$name]]) || !is.null(.tpl_dialog_start(x))) next
+      v <- .tpl_dialog_start(x, sample = TRUE)
+      if (!is.null(v)) args[[x$name]] <- v
+    }
     id <- paste0("X-", gsub("_", "-", short))
     o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, tp$kind[i], label = short,
                                                          template = list(name = n, args = args)), "SAF")
