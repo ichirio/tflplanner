@@ -361,8 +361,29 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
         shiny::span(class = "rp-id", label),
         shiny::span(class = "rp-title", title), review_n(value, cn), mark)
     }
-    output$list <- shiny::renderUI({
+    # The list is drawn again only when what it shows besides the reports'
+    # marks changes; a report whose mark changed (its ARD made, a preview
+    # failed) has its mark put in place (#1203: the whole list was drawn
+    # again after each preview).  While the list is filtered by its marks,
+    # it is drawn again.
+    last <- new.env(parent = emptyenv())
+    redraw <- shiny::reactiveVal(0L)
+    shiny::observe({
       d <- rows()
+      old <- last$d
+      last$d <- d
+      ch <- .report_marks_only(old, d)
+      if (is.null(ch) || !identical(shiny::isolate(input$state) %||% "all", "all")) {
+        redraw(shiny::isolate(redraw()) + 1L)
+      } else if (length(ch)) {
+        session$sendCustomMessage("rp-marks", .report_mark_msg(
+          stats::setNames(d$state, d$output_id)[ch], t,
+          errors = d$output_id[d$output_id %in% ch & d$preview_error %in% TRUE]))
+      }
+    })
+    output$list <- shiny::renderUI({
+      redraw()
+      d <- shiny::isolate(last$d) %||% rows()
       # a run's marks newer than the rows: theirs
       mk <- shiny::isolate(marks())
       if (!is.null(mk) && mk$seq > (attr(d, "seq") %||% 0)) {
@@ -460,13 +481,33 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
   stats::setNames(d$state, d$output_id)
 }
 
+# The reports whose mark alone changed from the rows `old` to `new`
+# (.report_rows()): character(0) when nothing did; NULL when the list must
+# be drawn again -- the first rows, another report or order, any other
+# column, or a mark taken away (none to put in its place)
+.report_marks_only <- function(old, new) {
+  if (is.null(old) || is.null(new) || !identical(names(old), names(new)) ||
+      !identical(old$output_id, new$output_id)) return(NULL)
+  marks <- c("state", "preview_error")
+  rest <- setdiff(names(new), marks)
+  plain <- function(d) { d <- as.list(d[rest]); attributes(d) <- list(names = rest); d }
+  if (!identical(plain(old), plain(new))) return(NULL)
+  ch <- !mapply(identical, as.character(old$state), as.character(new$state)) |
+    (old$preview_error %in% TRUE) != (new$preview_error %in% TRUE)
+  if (any(ch & (is.na(new$state) | !new$state %in% names(.report_state_marks)))) return(NULL)
+  new$output_id[ch]
+}
+
 # what the browser puts in a report's place in the list, for each mark
-.report_mark_msg <- function(marks, t = identity) {
+# (`errors`: the reports whose last preview failed, said in the title)
+.report_mark_msg <- function(marks, t = identity, errors = character()) {
   marks <- marks[!is.na(marks) & marks %in% names(.report_state_marks)]
   lapply(stats::setNames(nm = names(marks)), function(id) {
     k <- marks[[id]]
     list(cls = paste("rp-mark", .report_state_class[[k]]),
-         title = t(.report_state_words[[k]]), mark = .report_state_marks[[k]])
+         title = paste(c(t(.report_state_words[[k]]),
+                         if (id %in% errors) t(.preview_error_words)), collapse = "\n"),
+         mark = .report_state_marks[[k]])
   })
 }
 
