@@ -40,17 +40,14 @@
     pk <- tpl_pick_now()
     if (!is.null(pk$error)) return(notify(.tpl_pick_error_text(pk$error, t), "error"))
     style_only <- tpl_style_only()
-    # (nothing picked: a report as code from empty, its own cards only)
-    none <- !length(tpl_picks())
-    processing <- !style_only && !none
-    if (processing && !tpl_check_args()) return()
+    if (!style_only && !tpl_check_args()) return()
     # (a new report until the study is saved: the usual cards, empty -- #440)
     bnew$ids <- unique(c(bnew$ids, id))
-    if (processing) return(add_template_report(id, desc))
+    if (!style_only) return(add_template_report(id, desc))
     # styles only: the report's own cards over them, a report as code
     # (2-4-7-3); written into the spec with their names (a study with no
     # YAML spec yet: the sheets, its kind's usual styles)
-    if (style_only && !is.null(rv$p$spec)) return(add_style_report(id, desc, pk$name))
+    if (!is.null(rv$p$spec)) return(add_style_report(id, desc, pk$name))
     sec <- trimws(input$modal_section %||% "")
     p2 <- guarded(add_output(rv$p, id, description = desc,
                              type = input$modal_type,
