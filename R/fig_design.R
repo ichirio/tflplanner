@@ -442,12 +442,32 @@ preview_figure <- function(study, output_id,
       suppressMessages(suppressWarnings(eval(parse(text = dl, encoding = "UTF-8"), envir = e)))
       NULL
     }, error = function(err0) conditionMessage(err0), finally = setwd(tmp))
+    # (the program's own figure, as it draws it: saved here at the preview's
+    # size, for the checks and the PNG below)
+    if (is.null(err) && inherits(get0("plot", envir = e, inherits = FALSE), "ggplot")) {
+      tryCatch({
+        dir.create("output", showWarnings = FALSE)
+        fp <- file.path("output", paste0(output_id, ".png"))
+        ggplot2::ggsave(fp, get("plot", envir = e), width = sz$width_in, height = sz$height_in,
+                        dpi = as.numeric(design$plot$dpi %||% 300), units = "in")
+        assign("fig", get("plot", envir = e), envir = e)
+        assign("fig_path", fp, envir = e)
+        assign("fig_width", sz$width_in, envir = e)
+        assign("fig_height", sz$height_in, envir = e)
+        assign("fig_units", "in", envir = e)
+        TRUE
+      }, error = function(err0) {
+        err <<- conditionMessage(err0)
+        FALSE
+      })
+    }
   }
+  program_drawn <- exists("fig_path", envir = e, inherits = FALSE)
   grDevices::pdf(NULL)
   dev <- grDevices::dev.cur()
   on.exit(if (dev %in% grDevices::dev.list()) grDevices::dev.off(dev),
           add = TRUE)
-  if (is.null(err)) withCallingHandlers(
+  if (is.null(err) && !program_drawn) withCallingHandlers(
     tryCatch(suppressMessages(
       eval(parse(text = code, encoding = "UTF-8"), envir = e)),
       error = function(err0) err <<- conditionMessage(err0)),
