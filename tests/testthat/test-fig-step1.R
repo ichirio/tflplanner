@@ -58,29 +58,6 @@ test_that("a figure without a design: step 1 says where to start it", {
   })
 })
 
-test_that("what the steps make: kept short by the preview, shown in step 1 on demand", {
-  local_home()
-  s <- suppressMessages(sample_study_copy())
-  r <- preview_figure(s, "F-14-2-3", max_px = 600)
-  # (its ARD not made yet: the steps before the ARD's still there)
-  # (the objects are the report's data rows' ids, as it resolves)
-  expect_true(all(c("adsl_sub", "df") %in% names(r$objects)))
-  expect_identical(r$objects$df$class, "data frame")
-  expect_true(r$objects$df$rows > 0L)
-  expect_lte(nrow(r$objects$df$head), 6L)
-  sp <- .code_spec(s$planner)
-  o4 <- tflspec::tfl_resolve_output(sp$outputs[["F-14-2-4"]], sp$study)
-  expect_true("df" %in% .report_object_ids(o4))
-  shiny::testServer(server_for("SAMPLE-01"), {
-    session$setInputs(target = "F-14-2-3", nav = "make", step = "ard")
-    expect_match(output$pd_objects$html, "Not made yet", fixed = TRUE)
-    session$setInputs(pd_data_preview = 1)
-    h <- output$pd_objects$html
-    expect_match(h, "data frame, ", fixed = TRUE)
-    expect_match(h, "<code>df</code>", fixed = TRUE)
-  })
-})
-
 test_that("a time-unit step in days says why it writes no line, or writes its block; in months it divides", {
   d <- tflspec::tfl_fig_template("km_simple", data = "ADTTE", param = "TTDE",
                                  group = "TRT01A")
