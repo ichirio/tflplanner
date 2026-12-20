@@ -128,6 +128,9 @@ button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
 .rp-field .form-control, .rp-field .form-select, .rp-field .selectize-input,
 .rp-tpl-arg-row .form-control, .rp-tpl-arg-row .form-select, .rp-tpl-arg-row .selectize-input {
   padding: 2px 6px; font-size: 13px; min-height: 0; }
+/* (a selectize's typing box and its placeholder -- the value a field
+   shows unset -- in the control's type, not the page's) */
+.rp-field .selectize-input > input, .rp-tpl-arg-row .selectize-input > input { font-size: 13px; }
 /* (a template argument's Back to the default: on its label's line, right,
    as a field's switches -- the control keeps the whole width) */
 .rp-tpl-arg-row { position: relative; }

@@ -120,6 +120,8 @@ $(document).on('shiny:value', function(e) {
 .pg-grid.pg-info { display: grid; }
 .pg-card { container-type: inline-size; }
 .pg-grid.pg-grid-4 { gap: .4rem .5rem; margin-bottom: .4rem; }
+/* (the paper's two rows: two text boxes a line, as two selects are) */
+.pg-grid.pg-grid-4 > .pg-field:not(:has(select)) { flex-basis: calc(50% - .5rem); }
 .pg-field label { font-size: .75rem; margin-bottom: .1rem; display: flex; align-items: center;
   gap: .25rem; min-width: 0; white-space: nowrap; }
 .pg-field label > .pg-lab-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
