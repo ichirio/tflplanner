@@ -33,7 +33,7 @@
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
 #' x <- s$planner
 #' fig_design(x, "F-14-2-1")  # NULL: this figure is written by hand

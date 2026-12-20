@@ -280,13 +280,24 @@
     .ai_write_sheets(own(k, c("study", "about")), f)
     f
   }
-  plain <- function(sh) lapply(sh, function(d) d[setdiff(names(d), "note")])
+  # the sheets as the constructors take them: no note column, no row that
+  # held only a note, an absent sheet empty (as the old readers gave them)
+  plain <- function(sh, blank) {
+    out <- lapply(names(blank), function(nm) {
+      d <- sh[[nm]]
+      if (is.null(d)) return(blank[[nm]])
+      d <- d[setdiff(names(d), "note")]
+      d[rowSums(!is.na(d)) > 0, , drop = FALSE]
+    })
+    stats::setNames(out, names(blank))
+  }
+  blank <- .ai_blank_specs()
   # the constructors' and the reader's own errors, then the review of what reads
   read <- function(k) tryCatch(switch(k,
-    ard = tflspec::tfl_ard_spec(plain(own("ard"))),
+    ard = tflspec::tfl_ard_spec(plain(own("ard"), Filter(is.data.frame, unclass(blank$ard)))),
     table = ,
     report = tflspec::tfl_read_table_spec(book(k)),
-    listing = tflspec::tfl_listing_spec(plain(own("listing")))),
+    listing = tflspec::tfl_listing_spec(plain(own("listing"), unclass(blank$listing)))),
     error = function(e) {
       add(.ai_rv("S01", args = paste0("The ", k, " spec: ", conditionMessage(e)), cat = cat))
       NULL

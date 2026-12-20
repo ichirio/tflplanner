@@ -49,7 +49,7 @@
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
 #' # the definition alone, no data read
 #' study_review(s, data = "none")
@@ -610,25 +610,34 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
 }
 
 # P01: the deep check, the definition read back as the programs read it:
-# each saved report (spec/outputs/<id>.yml) read and resolved against the
-# study by tflspec's readers; a report that does not read is a row, with
-# what tflspec said
+# each saved report (spec/outputs/, its folders too) read and resolved
+# against the study by tflspec's readers; a report that does not read is a
+# row (under its id, else its file's name) with what tflspec said, and so is
+# an id two files give
 .rule_p01 <- function(dir) {
   if (is.null(dir)) return(NULL)
   st <- tryCatch(tflspec::tfl_read_study_spec(dir), error = function(e) e)
   if (inherits(st, "error")) {
     return(.rv_row("P01", NA_character_, "", "", "", args = conditionMessage(st)))
   }
-  files <- list.files(tflspec::.outputs_dir(dir), "[.]ya?ml$", full.names = TRUE)
-  .review_bind(lapply(files, function(f) {
+  files <- sort(list.files(tflspec::.outputs_dir(dir), "[.]ya?ml$", full.names = TRUE,
+                           recursive = TRUE))
+  ids <- character()
+  rows <- lapply(files, function(f) {
+    id <- tools::file_path_sans_ext(basename(f))
     msg <- tryCatch({
-      suppressMessages(tflspec::tfl_resolve_output(tflspec::tfl_read_output(f), st))
+      o <- suppressMessages(tflspec::tfl_read_output(f))
+      id <- o$id %||% id
+      ids <<- c(ids, id)
+      suppressMessages(tflspec::tfl_resolve_output(o, st))
       NULL
     }, error = conditionMessage)
-    if (!is.null(msg)) {
-      .rv_row("P01", tools::file_path_sans_ext(basename(f)), "", "", "", args = msg)
-    }
-  }))
+    if (!is.null(msg)) .rv_row("P01", id, "", "", "", args = msg)
+  })
+  twice <- unique(ids[duplicated(ids)])
+  rows <- c(rows, lapply(twice, function(id) .rv_row("P01", id, "", "", "", args = sprintf(
+    "%s: the id of more than one file in %s", id, tflspec::.study_path("outputs")))))
+  .review_bind(rows)
 }
 
 # ---- the facts of the data, kept in the store --------------------------------

@@ -237,8 +237,8 @@ study_layout <- function() {
 #'   outside tflplanner (edited in Excel, copied in) is read and taken in
 #'   (`$spec` says what changed; see [reload_from_spec()]).  Given the
 #'   folder of a study tflplanner does not know yet, it registers it first.
-#' * `register_study()` adds an existing study folder: its `study.yml`, and
-#'   its definition workbooks when `spec/` has them.  A folder unregistered
+#' * `register_study()` adds an existing study folder: its `study.yml` and
+#'   its YAML spec in `spec/`.  A folder unregistered
 #'   before comes back as it was (its saved state, history and unsaved
 #'   changes).  A folder with no RStudio project (`.Rproj`) gets one.
 #' * `unregister_study()` takes a study off the list.  Its folder is not
@@ -276,7 +276,7 @@ study_layout <- function() {
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_study("ABC-101", series = "tflspec_v1", title = "A phase 2 study")
 #' list_studies()
 #' s <- open_study("ABC-101")

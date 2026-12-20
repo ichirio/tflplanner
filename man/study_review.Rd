@@ -61,7 +61,7 @@ definition alone.  \code{review_problems()} reviews a definition with no study
 old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
-# (a few seconds: it writes the study's spec workbooks)
+# (a few seconds: it writes the study's spec files)
 s <- create_sample_study(run = FALSE)
 # the definition alone, no data read
 study_review(s, data = "none")

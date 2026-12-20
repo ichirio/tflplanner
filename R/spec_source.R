@@ -444,17 +444,16 @@
 
 #' The study's definition files: read them, compare them, write them back
 #'
-#' A study's definition is its folder's files: `spec/` (the table and
-#' report workbooks, the ARD definition, the listing and figure workbook,
-#' the figure designs) and `study.yml`.  tflplanner keeps a copy of them in
+#' A study's definition is its folder's files: `spec/` (the YAML spec: its
+#' data, defaults, TOC and one file a report) and `study.yml`.  tflplanner keeps a copy of them in
 #' its home, with a fingerprint of each file; [open_study()] reads the
-#' files that changed since, so an edit made directly in them (in Excel, by
+#' files that changed since, so an edit made directly in them (by hand, by
 #' a script) is what the study opens with.  A file that does not read (a
-#' sheet tflspec does not know, a broken row) stops nothing: the study
+#' key tflspec does not know, a broken value) stops nothing: the study
 #' opens as last saved, and cannot be saved until one of these is done.
 #'
 #' * `reload_from_spec()` reads every definition file and takes them in
-#'   (after fixing them, or to take in workbooks copied into `spec/` by
+#'   (after fixing them, or to take in files copied into `spec/` by
 #'   hand).  It fails with class `tflplanner_spec_invalid` (its `problems`
 #'   the file, sheet, row and message of each) when they do not read.
 #' * `write_spec()` writes the files again from the study as last saved;
@@ -473,7 +472,7 @@
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_study("ABC-101", series = "tflspec_v1", title = "A phase 2 study")
 #' spec_status("ABC-101")               # nothing changed outside tflplanner
 #' s <- reload_from_spec("ABC-101")
@@ -628,7 +627,7 @@ spec_status <- function(study, home = tflplanner_home()) {
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
 #' # copy the definition files out; edit the copy, then import_spec_files()
 #' copy <- file.path(tempdir(), "spec-copy")
