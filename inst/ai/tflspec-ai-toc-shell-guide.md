@@ -868,14 +868,12 @@ A description, not a picture: a line per arm through the mean at each
 visit, an error bar of one standard error, the arms side by side; x:
 Visit in visit order, baseline to cycle 9; y: "Mean (SE) Systolic Blood Pressure (mmHg)";
 the legend below.
-→ `template: {name: tflspec_v1/f_trend, from: ADVS, population: SAF, param: SYSBP, by: TRT01A}`:
+→ `template: {name: tflspec_v1/f_trend, args: {from: ADVS, population: SAF, param: SYSBP, by: TRT01A, where: 'AVISITN <= 8'}}`:
 the safety set is the argument `population: SAF`; no `flag` on `SAFFL`.
-`SYSBP` is assumed: a question.  The arms, `TRT01A`, are written (a
-figure's group has no default).  The records are one row of the report's
-own in `data:`: the shell's visits are a `where:`, the visit order a
-`levels:`: `data: [{id: advs_sub, from: ADVS, where: 'AVISITN <= 8',
-levels: {AVISIT: {order_by: AVISITN}}}]`.  The mean and its standard
-error (`sm`) are the template's own: they are not written.
+The shell's visits are the template's `where:`.  `SYSBP` is assumed: a
+question.  The arms, `TRT01A`, are written (a figure's group has no
+default).  The mean and its standard error are the template's own: they
+are not written.
 → The axis titles and the legend position are the template's arguments
 (`tfl_arg_defs(template = "tflspec_v1/f_trend")`), the shell's text exactly:
 no `content:` item.
