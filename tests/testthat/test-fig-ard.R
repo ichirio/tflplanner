@@ -84,9 +84,10 @@ test_that("the sample's F-14-2-3 reads T-14-2-2's ARD in its data section", {
   expect_true(any(grepl("stop(\"F-14-2-3 reads an ARD: choose it in the figure's step 2 (analysis).\")",
                         code0, fixed = TRUE)))
   expect_false(any(grepl("^ard <- ", code0)))
-  # its own: its rows
+  # its own: it has a model item and no item that makes an ARD, so it reads none
+  # (tflspec, SR1204)
   po <- set_fig_ard_source(p, "F-14-2-3", "own")
-  expect_true("ard <- read_ard(\"F-14-2-3\")" %in% program_code(po, "F-14-2-3"))
+  expect_false("ard <- read_ard(\"F-14-2-3\")" %in% program_code(po, "F-14-2-3"))
   # a figure that reads no ARD and has none: no lines at all
   expect_null(.fig_ard_lines(p, "F-14-2-1"))
 })

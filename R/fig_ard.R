@@ -161,6 +161,9 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   if (!src$kind %in% c("own", "table")) return(NA_character_)
   # its design reads it, or a step of its own code has it in reach
   own_code <- .is_code_step(x, output_id, "data") || .is_code_step(x, output_id, "content")
+  # (a value or model item of the report's own reads `ard` in its code)
+  a <- ard_rows(x, "analyses", output_id)
+  if (NROW(a) && any(a$type %in% c("value", "model"))) own_code <- TRUE
   if (!own_code && !.fig_reads_ard(fig_design(x, output_id), output_id)) return(NA_character_)
   src$id
 }
