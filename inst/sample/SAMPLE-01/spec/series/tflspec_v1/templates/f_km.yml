@@ -64,7 +64,7 @@ params:
     input: pick
     choices: vars(adtte_sub)
     required: true
-    step: data
+    step: analysis
     tier: required
     description: The group variable; one curve a group (ADSL's, added to adtte_sub).
   population:
@@ -80,7 +80,7 @@ params:
     input: pick
     choices: fixed
     default: !series time_unit
-    step: data
+    step: analysis
     tier: usual
     description: The unit the analysis and the axis use; the time is converted from its unit, AVALU, to it (tte_time()).
   where:

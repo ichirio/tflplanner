@@ -97,7 +97,7 @@ params:
     choices: vars(adsl_sub)
     ordered: true
     default: []
-    step: data
+    step: content
     tier: usual
     description: ADSL variables added to each record (the data row rec_sub's
       add), for the subject's row label (AGE, SEX); empty for none.

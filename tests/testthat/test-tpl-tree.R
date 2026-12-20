@@ -20,7 +20,8 @@ test_that("2-4-7-1: the list is the kind, then page and look; a content style of
   tb <- .tpl_tree("table", rows)
   expect_identical(tb$group, c("table", "page_look", "page_look"))
   expect_identical(tb$name, c("s/t_summary", "s/page_standard", "s/style_table"))
-  expect_identical(tb$selectable, c(TRUE, FALSE, FALSE))
+  # (a style is picked as a template is, 2-4-7)
+  expect_identical(tb$selectable, c(TRUE, TRUE, TRUE))
   fg <- .tpl_tree("figure", rows)
   expect_identical(fg$name, c("s/f_km", "s/page_standard", "s/style_figure"))
 })
@@ -82,7 +83,7 @@ test_that("2-4-7-1: the installed series' list -- its styles under page and look
   tb <- .tpl_tree("table", rows)
   look <- tb[tb$group == "page_look", ]
   expect_gt(nrow(look), 0L)
-  expect_false(any(look$selectable))
+  expect_true(all(look$selectable))
   # (a page style is no table template)
   expect_false(any(tb$name[tb$group == "table"] %in% look$name))
   expect_true(all(tb$selectable[tb$group == "table"]))
@@ -111,4 +112,67 @@ test_that("2-4-7-1-4: the lines show the names without their series; the value i
   o <- as.character(.tpl_tree_order_input(function(x) x))
   expect_match(o, "Hierarchy view", fixed = TRUE)
   expect_match(o, ">A-Z<", fixed = TRUE)
+})
+
+test_that("2-4-7, 2-4-7-2, 2-4-7-4: the templates picked as one name; those that cannot go together, tflspec's error", {
+  skip_if_not(dir.exists(tflspec::tfl_series_dir("tflspec_v1")))
+  expect_null(.tpl_pick(NULL)$name)
+  expect_null(.tpl_pick(c("", NA))$error)
+  expect_identical(.tpl_pick("tflspec_v1/t_summary"), list(name = "tflspec_v1/t_summary", error = NULL))
+  # a page style and a look style: in the order picked
+  pk <- .tpl_pick(c("tflspec_v1/page_small", "tflspec_v1/style_table"))
+  expect_identical(pk$name, "tflspec_v1/page_small+style_table")
+  expect_null(pk$error)
+  # steps that overlap -- a template's own page, the same style twice: the
+  # step and both names
+  pk <- .tpl_pick(c("tflspec_v1/t_summary", "tflspec_v1/page_small"))
+  expect_match(pk$error, "t_summary and page_small, and both set the page step", fixed = TRUE)
+  expect_match(.tpl_pick(c("tflspec_v1/style_table", "tflspec_v1/style_table"))$error, "style_table", fixed = TRUE)
+  # two series
+  expect_match(.tpl_pick(c("tflspec_v1/page_small", "other/style_table"))$error, "one series", fixed = TRUE)
+  # shown without the series, "a + b"
+  expect_identical(.tpl_name_shown("tflspec_v1/page_small+style_table"), "page_small + style_table")
+  expect_identical(.tpl_name_shown("tflspec_v1/t_summary"), "t_summary")
+})
+
+test_that("2-4-7-1: a style is picked like a template; the list takes several", {
+  skip_if_not(dir.exists(tflspec::tfl_series_dir("tflspec_v1")))
+  rows <- .tpl_tree_rows(NULL)
+  tr <- .tpl_tree("table", rows)
+  expect_true(all(tr$selectable))
+  h <- as.character(.tpl_tree_input("x", "Template", tr, "table", identity, desc = function(n) ""))
+  expect_false(grepl(" disabled", h, fixed = TRUE))
+  expect_match(h, "multiple", fixed = TRUE)
+  expect_match(h, "remove_button", fixed = TRUE)
+})
+
+test_that("2-4-7-2: the error said in the screen's words -- the two templates and the step, or the series", {
+  skip_if_not(dir.exists(tflspec::tfl_series_dir("tflspec_v1")))
+  err <- .tpl_pick(c("tflspec_v1/t_summary", "tflspec_v1/page_small"))$error
+  expect_identical(.tpl_pick_error_text(err, identity),
+                   "t_summary and page_small both set the step 4 page: they cannot be picked together.")
+  err <- .tpl_pick(c("tflspec_v1/page_small", "other/style_table"))$error
+  expect_match(.tpl_pick_error_text(err, identity), "come from two series (tflspec_v1 and other)", fixed = TRUE)
+  expect_identical(.tpl_pick_error_text("something else", identity), "These templates cannot be picked together.")
+  # (in Japanese)
+  ja <- function(x) tr(x, "ja")
+  expect_match(.tpl_pick_error_text(.tpl_pick(c("tflspec_v1/t_summary", "tflspec_v1/page_small"))$error, ja),
+               "一緒に選べません", fixed = TRUE)
+})
+
+test_that("2-4-7-1-3: the order is a small switch under the list's heading, no field of its own", {
+  h <- as.character(.tpl_tree_order_input(identity))
+  expect_match(h, 'aria-label="Order of the templates"', fixed = TRUE)
+  expect_false(grepl(">Order of the templates<", h, fixed = TRUE))
+  expect_match(h, "rp-tpl-order small", fixed = TRUE)
+  expect_match(h, "Hierarchy view", fixed = TRUE)
+})
+
+test_that("2-4-7-3: a style's line says it is one (the page waits for a template's steps only)", {
+  skip_if_not(dir.exists(tflspec::tfl_series_dir("tflspec_v1")))
+  tr <- .tpl_tree("table", .tpl_tree_rows(NULL))
+  h <- as.character(.tpl_tree_input("x", NULL, tr, "table", identity, desc = function(n) ""))
+  expect_match(h, '&quot;name&quot;:&quot;style_table&quot;[^>]*&quot;style&quot;:true', perl = TRUE)
+  expect_match(h, '&quot;name&quot;:&quot;t_summary&quot;[^>]*&quot;style&quot;:false', perl = TRUE)
+  expect_false(grepl("modal_how", .tpl_js, fixed = TRUE))
 })
