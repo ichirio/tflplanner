@@ -1263,7 +1263,8 @@
   ard_valid <- shiny::reactive({
     shiny::req(has_study())
     tryCatch({
-      .ard_spec(rv$p$ard)
+      # (the one kept, as the preview reads it, #1203)
+      .ard_spec_last(rv$p$ard)
       NULL
     }, error = function(e) conditionMessage(e))
   })

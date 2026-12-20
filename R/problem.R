@@ -21,9 +21,15 @@
 # stream.  Returns processx::run()'s list (`status`, `stdout`, `timeout`); an
 # error in the child is not an R error here: the caller reads `status` or the
 # result file it asked the script to save (and .first_error() of `stdout`).
-.run_rscript <- function(script, wd, timeout, file = tempfile(fileext = ".R")) {
+.run_rscript <- function(script, wd, timeout, file = tempfile(fileext = ".R"),
+                         warm = FALSE) {
   if (!is.null(script)) {
     writeLines(enc2utf8(script), file, useBytes = TRUE)
+  }
+  # (a preview's: in the R started ahead for it, R/preview_worker.R)
+  if (isTRUE(warm)) {
+    r <- .pv_worker_run(file, wd, timeout)
+    if (!is.null(r)) return(r)
   }
   processx::run(file.path(R.home("bin"), "Rscript"), file,
                 wd = wd, error_on_status = FALSE,
