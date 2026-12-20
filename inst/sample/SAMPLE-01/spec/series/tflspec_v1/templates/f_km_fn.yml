@@ -33,6 +33,7 @@ params:
     tier: required
     description: The parameter (PARAMCD) whose time to event is drawn; no default, give the endpoint (OS, PFS ...). A where on the report's own adtte_sub row replaces it.
   population:
+    role: population
     type: string
     input: pick
     choices: populations

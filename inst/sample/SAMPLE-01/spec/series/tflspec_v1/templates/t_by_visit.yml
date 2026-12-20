@@ -40,6 +40,7 @@ label: Value and change from baseline by visit
 extends: [page_standard, style_table]
 params:
   population:
+    role: population
     type: string
     input: pick
     choices: populations

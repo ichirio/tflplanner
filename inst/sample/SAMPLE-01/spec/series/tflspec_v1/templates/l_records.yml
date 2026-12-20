@@ -27,6 +27,7 @@ label: Listing of records
 extends: page_small
 params:
   population:
+    role: population
     type: string
     input: pick
     choices: populations

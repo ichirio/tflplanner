@@ -47,6 +47,7 @@ params:
     tier: required
     description: The group variable; one curve a group (ADSL's, added to adtte_sub).
   population:
+    role: population
     type: string
     input: pick
     choices: populations
@@ -100,6 +101,7 @@ params:
     type: number
     input: text
     default: !series conf_level
+    ard_arg: conf.level
     step: analysis
     tier: other
     description: The level of the confidence interval of the curves (0.95 is 95%).
