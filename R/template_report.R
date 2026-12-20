@@ -1872,7 +1872,9 @@ $(document).on('shiny:connected', function() {
 # row, which is put under the control) and `extra` (its Revert).  Nothing
 # under the label overlaps the control.
 .tpl_arg_marks_line <- function(w, extra = NULL) {
-  q <- htmltools::tagQuery(w)
+  # (in one box: a row put after the field is one of the pieces itself, and
+  # find() looks under the pieces)
+  q <- htmltools::tagQuery(shiny::div(class = "rp-tpl-arg-field", w))
   marks <- q$find(".rp-tpl-arg-marks")
   if (!length(marks$selectedTags())) return(w)
   q$resetSelected()
