@@ -260,7 +260,9 @@ test_that("every template of the study's series makes its report in an official 
     args <- list()
     for (x in .tpl_shown(prm)) {
       if (!isTRUE(x$required)) next
-      v <- switch(x$name, param = param_of[[short]], from = from_of[[short]], typed[[x$name]])
+      # (the def's own sample first; the typed values only where it has none)
+      v <- .tpl_dialog_start(x, sample = TRUE) %||%
+        switch(x$name, param = param_of[[short]], from = from_of[[short]], typed[[x$name]])
       if (!is.null(v)) args[[x$name]] <- v
     }
     # (an argument with no default starts with the template's sample value,
