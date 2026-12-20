@@ -212,6 +212,9 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
   .rp-preview-col :is(.rp-b-right, .rp-tpl-right, .rp-page-right) > .rp-tabs > .tabbable > .tab-content > .tab-pane.active {
     height: 100%; overflow-y: auto; overflow-x: hidden; }
 }
+/* (the tab row in the column: six tabs in one row at its usual width) */
+.rp-preview-col :is(#table_right, #fig_right, #lf_right) .nav-link { font-size: 13.5px;
+  padding-left: .45rem; padding-right: .45rem; }
 /* the ARD result, the datasets' first rows: the compact table of the
    other previews (small text, low rows), wide ones scroll sideways in it */
 .rp-preview-col .rp-tabs table.dataTable, .rp-preview-col .rp-data-head table { font-size: 12.5px; }

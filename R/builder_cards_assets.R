@@ -90,7 +90,19 @@ button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
   height: 26px; min-height: 26px; line-height: 20px; }
 .rp-field .selectize-control.multi .selectize-input, .rp-tpl-arg-row .selectize-control.multi .selectize-input {
   min-height: 26px; padding-top: 1px; padding-bottom: 1px; }
-.rp-field-label .rp-req { color: #dc3545; font-weight: 600; }
+.rp-field-label .rp-req, .rp-tpl-arg-row .rp-req { color: #dc3545; font-weight: 600; }
+/* a template argument's label line as a field's: its label on the left,
+   its marks (Main, where its value is from) on the right edge -- the
+   right of the Revert button when it has one */
+.rp-tpl-arg-row .control-label { display: block; width: 100%; }
+.rp-tpl-arg-head { display: flex; align-items: center; gap: .3rem; min-height: 1.25rem; width: 100%; }
+.rp-tpl-arg-head > :first-child { min-width: 0; }
+.rp-tpl-arg-marks { margin-left: auto; display: inline-flex; align-items: center; gap: .3rem;
+  flex: 0 1 auto; min-width: 0; text-align: right; }
+.rp-tpl-arg-row:has(> .rp-tpl-revert) .rp-tpl-arg-marks { margin-right: 4.75rem; }
+/* the template's arguments beside its data rows' cards: at the cards'
+   fields' left edge and width (inside the card's border and padding) */
+.card-body:has(.rp-card) .rp-tpl-arg-row { margin-left: calc(.8rem + 1px); margin-right: calc(.8rem + 1px); }
 /* a field's own notes (its in-order mark, a template's value): small and
    grey, under its control, never read as the next field's heading */
 .rp-field-hint { font-size: 11px; color: #6b7280; margin-top: .1rem; line-height: 1.3; }

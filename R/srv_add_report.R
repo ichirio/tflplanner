@@ -73,10 +73,11 @@
       prm$doc_ja <- NULL
     }
     short <- .tpl_arg_short(prm, t)
-    lab <- .tpl_arg_heading(prm, t)
+    # (as a card's field labels itself: its meaning, then its (name) small, builder_label())
+    lab <- builder_label(.tpl_arg_heading(prm, t), prm$name, "arg", lang)
     # (the help: tflspec's Japanese when it gives one, .tpl_doc_shown())
     help <- .tpl_doc_shown(prm, t, lang)
-    shiny::span(lab, if (isTRUE(prm$required)) shiny::span(class = "text-danger", " *"),
+    shiny::span(lab, if (isTRUE(prm$required)) shiny::span(class = "rp-req", title = t("Required"), "*"),
                 if (!is.null(key)) help_tip(.tpl_info_text(help, key, t)) else
                   if (!is.na(short) && nzchar(help)) help_tip(help))
   }
@@ -1441,7 +1442,9 @@
                    tpl_widget(tpl_iid(tp$name, a), x, args[[a]] %||% sv, dataset, params = prm,
                               args = args, rows = drows, name = tp$name,
                               none = !is.null(nk),
-                              label = shiny::span(tpl_label(x, nk), " ", key_tag(x), from_of(a)))),
+                              # (its marks on the right of the label's line, as a field's switches)
+                              label = shiny::span(class = "rp-tpl-arg-head", tpl_label(x, nk),
+                                                  shiny::span(class = "rp-tpl-arg-marks", key_tag(x), from_of(a))))),
         if (upper && !isTRUE(x$required) && a %in% chg) shiny::tags$button(
           type = "button", class = "btn btn-sm btn-outline-secondary rp-tpl-revert",
           title = t("Back to the default (the line is taken out of args)"),
