@@ -741,8 +741,13 @@
     pop <- input$modal_pop %||% ""
     p2 <- guarded(.spec_add_template(
       rv$p, tflspec::tfl_output(id, kind, template = list(name = name)),
-      label = desc, section = if (nzchar(sec)) sec else NA_character_,
-      population = if (nzchar(pop)) pop else NA_character_))
+      label = desc, section = if (nzchar(sec)) sec else NA_character_))
+    # (a report as code: its set is its data rows', as the code report's
+    # below -- styles have no set of their own)
+    if (!is.null(p2) && nzchar(pop)) {
+      p2 <- guarded(set_report_population(p2, id, pop))
+      if (!is.null(p2)) attr(p2, "made") <- attr(p2, "left") <- NULL
+    }
     after_id_change(p2, id)
     if (!is.null(p2)) go(switch(kind, table = "tables", listing = "lf", figure = "designer", "outputs"))
   }
