@@ -153,7 +153,11 @@
   if (is.null(dir) || !dir.exists(dir)) return(invisible(character()))
   tp <- tryCatch(.tpl_series_templates(.tpl_copied_lister(dir), dir), error = function(e) NULL)
   nm <- if (is.data.frame(tp)) tp$name else character()
-  for (n in nm) tryCatch(.arg_defs(template = n, study_dir = dir), error = function(e) NULL)
+  for (n in nm) {
+    tryCatch(.arg_defs(template = n, study_dir = dir), error = function(e) NULL)
+    # (its data rows too: the dialog and the data step read them)
+    tryCatch(.tpl_data_def_rows(n, dir), error = function(e) NULL)
+  }
   invisible(nm)
 }
 
@@ -1063,20 +1067,31 @@
 # A series template's `data:` rows as its definition writes them, its
 # `extends:` chain folded (tflspec's tfl_template_data_fields(): each
 # field's text, a "{param}" as written); a list of maps, NULL for none.
-# A tflspec without it: the template's own file (.tpl_data_raw()).
-.tpl_data_def_rows <- function(name) {
+# Read from the study's copy when it has one (`dir`, as .tpl_defs()), kept
+# as the definitions are (read ahead by .tpl_warm()).  A tflspec without
+# it: the template's own file (.tpl_data_raw()).
+.tpl_data_def_rows <- function(name, dir = .tpl_study_dir()) {
   f <- if (requireNamespace("tflspec", quietly = TRUE)) {
     get0("tfl_template_data_fields", envir = asNamespace("tflspec"), inherits = FALSE)
   }
   if (!is.function(f)) return(.tpl_data_raw(.tpl_series_file(name)))
+  if (!is.character(name) || length(name) != 1L || !grepl("^[^/]+/[^/]+$", name)) return(NULL)
+  cf <- if (!is.null(dir)) .tpl_copy_file(dir, name)
+  copy <- !is.null(cf) && file.exists(cf)
+  key <- paste0("datarows:", name, if (copy) paste0("@", dir, "@", unname(tools::md5sum(cf))))
+  hit <- get0(key, envir = .arg_defs_cache, inherits = FALSE)
+  if (!is.null(hit)) return(hit$rows)
   .series_dir_option()
-  m <- tryCatch(f(name), error = function(e) NULL)
-  if (!is.data.frame(m) || !nrow(m)) return(NULL)
-  ids <- unique(m$row_id)
-  lapply(ids, function(id) {
-    k <- m$row_id == id
-    stats::setNames(as.list(m$text[k]), m$field[k])
-  })
+  m <- tryCatch(if (copy) f(name, series_dir = dirname(dirname(cf))) else f(name),
+                error = function(e) NULL)
+  rows <- if (is.data.frame(m) && nrow(m)) {
+    lapply(unique(m$row_id), function(id) {
+      k <- m$row_id == id
+      stats::setNames(as.list(m$text[k]), m$field[k])
+    })
+  }
+  assign(key, list(rows = rows), envir = .arg_defs_cache)
+  rows
 }
 
 # A data row's value that names one thing (its `from`), filled: a
