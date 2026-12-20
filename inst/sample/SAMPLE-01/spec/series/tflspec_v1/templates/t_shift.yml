@@ -55,6 +55,7 @@ params:
     type: r
     input: condition
     choices: vars(rec_sub)
+    sample: !r AVISIT == "WORST POST-BASELINE"
     step: data
     tier: key
     label: {en: "Records kept", ja: "残すレコードの条件"}
@@ -92,6 +93,7 @@ params:
     type: list<column>
     input: pick
     choices: vars(adsl_sub)
+    sample: [TRT01A]
     required: true
     step: analysis
     tier: required

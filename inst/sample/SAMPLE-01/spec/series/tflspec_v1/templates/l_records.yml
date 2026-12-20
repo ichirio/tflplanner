@@ -56,6 +56,7 @@ params:
     type: string
     input: pick
     choices: study_data
+    sample: adae
     required: true
     step: data
     tier: required
@@ -98,6 +99,10 @@ params:
       label: {label: {en: "Label", ja: "ラベル"}, type: string, input: text, description: The column's heading; empty for the variables' names.}
       width: {label: {en: "Width", ja: "幅"}, type: number, input: text, description: The most characters a line of the column holds.}
       collapse_repeats: {label: {en: "Print repeats once", ja: "繰り返しは 1 回だけ"}, type: logical, input: pick, description: A value printed once while it repeats (a subject's id).}
+    sample:
+      - {vars: [USUBJID], label: Subject}
+      - {vars: [AEDECOD], label: Preferred term}
+      - {vars: [AESEV], label: Severity}
     required: true
     step: content
     tier: required

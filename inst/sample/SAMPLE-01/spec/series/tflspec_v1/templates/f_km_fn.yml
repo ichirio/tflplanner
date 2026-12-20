@@ -28,6 +28,7 @@ params:
     type: string
     input: pick
     choices: levels(PARAMCD)
+    sample: OS
     required: true
     step: data
     tier: required
@@ -36,6 +37,7 @@ params:
     type: string
     input: pick
     choices: populations
+    sample: SAF
     required: true
     step: data
     tier: required
@@ -62,6 +64,7 @@ params:
     type: column
     input: pick
     choices: vars(adsl_sub)
+    sample: TRT01A
     required: true
     step: analysis
     tier: required

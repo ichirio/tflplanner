@@ -119,6 +119,7 @@ params:
     type: list<column>
     input: pick
     choices: vars(adsl_sub)
+    sample: [TRT01A]
     required: true
     step: analysis
     tier: required

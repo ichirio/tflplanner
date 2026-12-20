@@ -42,6 +42,7 @@ params:
     type: string
     input: pick
     choices: populations
+    sample: SAF
     required: true
     step: data
     tier: required
@@ -70,6 +71,7 @@ params:
     type: string
     input: pick
     choices: study_data
+    sample: advs
     required: true
     step: data
     tier: required
@@ -89,6 +91,7 @@ params:
     type: string
     input: pick
     choices: levels(from_args(param_var))
+    sample: SYSBP
     required: true
     step: data
     tier: required
@@ -98,6 +101,7 @@ params:
     type: column
     input: pick
     choices: vars(adsl_sub)
+    sample: TRT01A
     required: true
     step: analysis
     tier: required
@@ -107,6 +111,7 @@ params:
     type: column
     input: pick
     choices: vars(rec_sub)
+    sample: AVAL
     required: true
     step: analysis
     tier: required

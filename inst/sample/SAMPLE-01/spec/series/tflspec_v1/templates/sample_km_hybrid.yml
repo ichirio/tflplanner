@@ -42,6 +42,7 @@ params:
     type: column
     input: pick
     choices: vars(adtte_sub)
+    sample: TRT01A
     required: true
     step: analysis
     tier: required
