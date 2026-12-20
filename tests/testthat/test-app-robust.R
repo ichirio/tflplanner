@@ -730,3 +730,31 @@ test_that("an input left by an earlier session is not read as this form's (the T
     expect_identical(total(), "Total")
   })
 })
+test_that("each step's preview keeps its head in view: only the tab shown scrolls, and Update preview keeps the tab (#1234)", {
+  css <- .preview_col_css
+  panes <- ":is(.rp-b-right, .rp-tpl-right, .rp-page-right)"
+  # (the boxes around the tab row clip -- not hidden: a hidden box can be
+  # scrolled, which takes the tab row out of view)
+  for (box in c(paste0(".rp-preview-col ", panes, " {"),
+                paste0(".rp-preview-col ", panes, " > .rp-tabs {"),
+                paste0(".rp-preview-col ", panes, " > .rp-tabs > .tabbable {"),
+                paste0(".rp-preview-col ", panes, " > .rp-tabs > .tabbable > .tab-content {"))) {
+    at <- regexpr(box, css, fixed = TRUE)
+    expect_true(at > 0, info = box)
+    rule <- substr(css, at, at + attr(at, "match.length") + 200L)
+    expect_match(sub("}.*", "", rule), "overflow: clip", fixed = TRUE, info = box)
+  }
+  at <- regexpr(paste0(panes, " > .rp-tabs > .tabbable > .tab-content > .tab-pane.active {"), css, fixed = TRUE)
+  expect_true(at > 0)
+  expect_match(sub("}.*", "", substr(css, at, at + 300L)), "overflow-y: auto", fixed = TRUE)
+  # every step's Update preview above its tabs, not in a tab
+  ui <- paste(as.character(app_ui()), collapse = "\n")
+  pr <- regmatches(ui, regexpr('<div class="rp-page-right">[\\s\\S]*?class="rp-tabs', ui, perl = TRUE))
+  expect_match(pr, 'id="page_fetch"', fixed = TRUE)
+  # a report's preview never moves its tabs: only the user's click or a step opened
+  src <- paste(deparse(.srv_add_report), collapse = "\n")
+  for (nav in c("table_right", "lf_right", "fig_right")) {
+    expect_false(grepl(paste0("nav_select(\"", nav), src, fixed = TRUE), info = nav)
+  }
+  expect_false(grepl("tpl_show_result", src, fixed = TRUE))
+})

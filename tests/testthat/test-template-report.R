@@ -573,3 +573,39 @@ test_that("a template listing with no columns left says so in Report result, not
     expect_false(grepl("pages", html, fixed = TRUE))
   })
 })
+test_that("the Data tab shows the code of the report's data rows wherever the programs write it (#1234)", {
+  report <- c("# header", "x <- 1", "# ---- data ----",
+              "rows <- readRDS(file.path(path_ard, \"report/T1.rds\"))",
+              "# ---- report ----", "out <- rtf(rows)")
+  ard <- c("# setup", "# ---- data ----", "adsl <- order_levels(adsl)", "",
+           "# adsl_sub: the subjects", "adsl_sub <- filter(adsl, SAFFL == \"Y\")",
+           "adae_sub <- adae |>", "  filter(TRTEMFL == \"Y\")", "",
+           "# ---- analyses ----", "ard <- ard_stack(adsl_sub)")
+  # (the report's data part only reads an ARD: the rows are made in the ARD program)
+  d <- .data_rows_code(list(report, ard), c("adsl_sub", "adae_sub"))
+  expect_identical(d$program, 2L)
+  expect_identical(d$lines[[1L]], "# ---- data ----")
+  expect_identical(d$lines[[length(d$lines)]], "  filter(TRTEMFL == \"Y\")")
+  expect_false(any(grepl("analyses|ard_stack", d$lines)))
+  expect_identical(d$run[seq_len(2L)], c("# setup", "# ---- data ----"))
+  expect_identical(.code_targets(d$lines), c("adsl", "adsl_sub", "adae_sub"))
+  # (a figure's program: its data section, not the plot after it)
+  fig <- c("# ---- data ----", "adtte_sub <- filter(adtte, PARAMCD == \"OS\")", "km_fit <- fit(adtte_sub)",
+           "# ---- data --------", "# ---- plot --------", "content <- ggplot(adtte_sub)")
+  d <- .data_rows_code(list(fig, NULL), "adtte_sub")
+  expect_identical(d$program, 1L)
+  expect_false(any(grepl("plot|ggplot", d$lines)))
+  expect_true("km_fit <- fit(adtte_sub)" %in% d$lines)
+  # (no program assigns the rows, or no rows: none)
+  expect_null(.data_rows_code(list(report), "adsl_sub"))
+  expect_null(.data_rows_code(list(ard), character()))
+  # an id with a dot is a name, not a pattern
+  expect_null(.data_rows_code(list(c("# ---- d ----", "adslXsub <- 1")), "adsl.sub"))
+})
+
+test_that("data rows that cannot be made here are a note, not a warning (#1234)", {
+  h <- as.character(.tpl_data_sets_ui(list(objects = list(), error = "object 'adtte' not found")))
+  expect_false(grepl("alert", h, fixed = TRUE))
+  expect_match(h, "rp-data-note", fixed = TRUE)
+  expect_match(h, "object 'adtte' not found", fixed = TRUE)
+})
