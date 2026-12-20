@@ -8,7 +8,7 @@ data:
   - id: adsl_sub
     from: ADSL
     population: SAF
-  - id: df
+  - id: adtte_sub
     from: ADTTE
     subjects_in: adsl_sub
     where: !r PARAMCD == "TTSKIN"
@@ -16,7 +16,7 @@ data:
 analysis:
   - id: fit
     type: model
-    data: df
+    data: adtte_sub
     code: !r survfit2(Surv(AVAL, CNSR == 0) ~ TRT01A, data = data, conf.type = "log-log")
 content:
   - km_curve:

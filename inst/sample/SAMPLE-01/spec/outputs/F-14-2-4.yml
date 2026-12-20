@@ -33,7 +33,7 @@ analysis:
     - id: adsl_sub
       from: ADSL
       population: SAF
-    - id: df
+    - id: adtte_sub
       from: ADTTE
       subjects_in: adsl_sub
       where: !r PARAMCD == "TTSKIN"
@@ -92,7 +92,7 @@ analysis:
       purpose: SECONDARY OUTCOME MEASURE
     - id: est
       type: value
-      data: df
+      data: adtte_sub
       code: !r |-
         est <- ard_stats(
           ard,
