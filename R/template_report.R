@@ -1656,10 +1656,8 @@ body.rp-tpl #step_ard > :not(.rp-tpl-only) { display: none !important; }
   max-height: none; }
 /* an argument's edit: only the right pane shows it is busy */
 html.shiny-busy.rp-user-busy body.rp-tpl:not(.rp-switching)::after { visibility: hidden; }
+/* (no busy mark of the pane's own: the page's one, in the middle -- #1234) */
 .rp-b-right { position: relative; }
-html.shiny-busy body.rp-tpl .rp-b-right::after { content: attr(data-busy); position: absolute;
-  top: .25rem; right: .5rem; z-index: 5; font-size: .75rem; padding: 0 .4rem;
-  border-radius: .25rem; background: #ffc107; color: #000; }
 body.rp-tpl .recalculating { opacity: 1 !important; }
 body.rp-tpl .rp-tabs .recalculating { opacity: .35 !important; }
 .rp-add-menu .dropdown-item.disabled { color: #9ca3af; }
@@ -2008,4 +2006,109 @@ $(document).on('shiny:connected', function() {
                                               15)) {
   if (is.null(past) || !nrow(past)) return(FALSE)
   any(past$v == val & now - past$t <= window)
+}
+
+# ---- the data view: what the data part of the report's program makes ------
+#
+# A template report's Data tab (#1234), the first of its preview: the data
+# part of its program (tflspec::tfl_report_program(part = "data"), as the
+# program has it: .report_program()) and the datasets it leaves, each with
+# its rows, subjects and first rows.  The part is run as the program runs
+# it -- in another R, from the study folder, after the study's setup -- and
+# the objects it makes or changes are the ones shown.  `sfx`: the kind's
+# ("", "_lf", "_fig"; an output id is in the page once).
+.tpl_data_view <- function(sfx, lang = "en") {
+  shiny::tagList(
+    shiny::uiOutput(paste0("tpl_data_head", sfx)),
+    code_view(paste0("tpl_data_code", sfx), lang),
+    shiny::div(
+      class = "d-flex flex-wrap gap-2 align-items-center mt-2 mb-1",
+      shiny::h6(class = "small fw-bold m-0", tr("The datasets it makes", lang)),
+      .btn(paste0("tpl_data_again", sfx), tr("Make them again", lang),
+           class = "btn-sm btn-outline-secondary py-0")),
+    shiny::uiOutput(paste0("tpl_data_sets", sfx)))
+}
+
+# The objects a report's data part (`lines`) leaves: each data frame it
+# makes or changes, as list(rows, columns, subjects, head); `error`: the
+# part's error (the objects made before it are kept).  Run in another R
+# from the study folder, after the study's setup, as the program runs it.
+.report_data_glance <- function(study, output_id, lines, timeout = 120) {
+  if (!length(lines)) return(list(objects = list(), error = NULL))
+  tmp <- tempfile("tflplanner-data-")
+  dir.create(tmp)
+  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+  q <- function(x) encodeString(normalizePath(x, "/", FALSE), quote = "\"")
+  f_code <- file.path(tmp, "data.R")
+  writeLines(enc2utf8(c(.report_id_line(output_id), lines)), f_code, useBytes = TRUE)
+  f_helpers <- file.path(tmp, "study_helpers.R")
+  writeLines(tflspec::tfl_helpers_code(), f_helpers)
+  f_out <- file.path(tmp, "out.rds")
+  key <- tryCatch(.adata_subject_key(study$planner), error = function(e) "USUBJID")
+  script <- c(
+    "suppressPackageStartupMessages(library(rtfreporter))",
+    paste0("sys.source(", q(f_helpers), ", envir = globalenv())"),
+    ".e <- new.env(parent = globalenv())",
+    .source_study_setup_line(".e"),
+    ".b <- mget(ls(.e), envir = .e)",
+    ".err <- tryCatch({",
+    paste0("  eval(parse(", q(f_code), ", encoding = \"UTF-8\"), envir = .e)"),
+    "  NULL",
+    "}, error = function(e) conditionMessage(e))",
+    paste0(".key <- ", encodeString(as.character(key)[1L], quote = "\"")),
+    ".new <- Filter(function(n) !n %in% names(.b) || !identical(.b[[n]], get(n, envir = .e)), ls(.e))",
+    ".obj <- lapply(stats::setNames(.new, .new), function(n) {",
+    "  x <- get(n, envir = .e)",
+    "  if (!is.data.frame(x)) return(NULL)",
+    "  list(rows = nrow(x), columns = ncol(x),",
+    "       subjects = if (.key %in% names(x)) length(unique(x[[.key]])) else NA_integer_,",
+    "       head = as.data.frame(utils::head(x, 10L)))",
+    "})",
+    paste0("saveRDS(list(objects = Filter(Negate(is.null), .obj), error = .err), ", q(f_out), ")"))
+  px <- .run_rscript(script, study$path, timeout, file = file.path(tmp, "run.R"), warm = TRUE)
+  if (!file.exists(f_out)) {
+    why <- .first_error(px$stdout)
+    return(list(objects = list(), error = if (is.na(why)) tr("The data part did not run.") else why))
+  }
+  readRDS(f_out)
+}
+
+# The datasets of .report_data_glance() as the Data tab shows them: each
+# its name, its rows and subjects, its first rows
+.tpl_data_sets_ui <- function(res, t = tr) {
+  if (is.null(res)) {
+    return(shiny::p(class = "small text-muted", t("The datasets are made when this tab is open, after an edit.")))
+  }
+  err <- if (!is.null(res$error)) {
+    shiny::div(class = "alert alert-warning small py-1 mb-2",
+               t("The data part stopped:"), " ", res$error)
+  }
+  obj <- res$objects
+  if (!length(obj)) {
+    return(shiny::tagList(err, shiny::p(class = "small text-muted", t("It makes no dataset."))))
+  }
+  one <- function(nm) {
+    o <- obj[[nm]]
+    n <- if (is.na(o$subjects)) sprintf(t("%s rows"), format(o$rows, big.mark = ",")) else
+      sprintf(t("%s rows, %s subjects"), format(o$rows, big.mark = ","), format(o$subjects, big.mark = ","))
+    h <- o$head
+    cells <- lapply(h, function(v) {
+      v <- if (is.factor(v)) as.character(v) else v
+      out <- format(v, trim = TRUE)
+      out[is.na(v)] <- ""
+      out
+    })
+    shiny::div(
+      class = "rp-data-set mb-3",
+      shiny::div(class = "small mb-1", shiny::code(nm), " ", shiny::span(class = "text-muted", n)),
+      shiny::div(
+        class = "rp-data-head",
+        shiny::tags$table(
+          class = "table table-sm table-striped small mb-0",
+          shiny::tags$thead(shiny::tags$tr(lapply(names(h), shiny::tags$th))),
+          shiny::tags$tbody(lapply(seq_len(nrow(h)), function(i) {
+            shiny::tags$tr(lapply(cells, function(v) shiny::tags$td(v[[i]])))
+          })))))
+  }
+  shiny::tagList(err, lapply(names(obj), one))
 }

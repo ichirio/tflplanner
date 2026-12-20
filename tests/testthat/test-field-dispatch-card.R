@@ -169,3 +169,25 @@ test_that("the dispatcher's card surface and its word", {
                "tpl_widget", fixed = TRUE)
   expect_error(field_look(list(type = "string"), fc = field_ctx("template")), "tpl_widget", fixed = TRUE)
 })
+
+test_that("every field of a card, a template's argument's too, is laid out by one rule (#1234)", {
+  css <- gsub("[[:space:]]+", " ", .builder_cards_css)
+  # the same space between fields, and the template's argument rows with them
+  expect_match(css, ".rp-field, .rp-tpl-arg-row { margin: 0 0 .5rem; padding: 0;", fixed = TRUE)
+  # the folded fields are not indented
+  expect_match(css, ".rp-more-body { padding-left: 0;", fixed = TRUE)
+  # a select as wide as a text box, in a card and in the template's card
+  expect_match(css, ".rp-field-row > .rp-form-input .selectize-control,", fixed = TRUE)
+  expect_match(css, ".rp-tpl-arg-row .selectize-control, .rp-tpl-arg-row .form-control, .rp-tpl-arg-row .form-select { width: 100% !important;", fixed = TRUE)
+  # the switches in two columns: R on the right edge, (none) just left of it
+  expect_match(css, ".rp-field-switches { display: grid; grid-template-columns: auto 1.6rem;", fixed = TRUE)
+  expect_match(css, ".rp-field-switches > .rp-r-toggle { grid-column: 2; }", fixed = TRUE)
+  # one label size, one control size for both
+  expect_match(css, ".rp-field-label, .rp-tpl-arg-row .control-label, .rp-tpl-arg-row .form-label {", fixed = TRUE)
+  expect_match(css, ".rp-tpl-arg-row .form-control, .rp-tpl-arg-row .form-select, .rp-tpl-arg-row .selectize-input { padding: 2px 6px;", fixed = TRUE)
+  # the template's argument rows carry the class, Revert on the label's line
+  src <- paste(deparse(.srv_add_report), collapse = " ")
+  expect_match(src, "rp-tpl-arg-row", fixed = TRUE)
+  expect_match(src, "rp-tpl-revert", fixed = TRUE)
+  expect_false(grepl("btn-outline-secondary mt-4", src, fixed = TRUE))
+})

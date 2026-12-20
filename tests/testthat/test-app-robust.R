@@ -374,7 +374,7 @@ test_that("a step's right is SPEC | Code | Result, the form on its left", {
   }
   for (id in c("ard_right", "table_right", "lf_right", "fig_right", "dc_right", "cc_right", "page_right")) {
     # (a template report's: SPEC, then the ARD's own two -- #440, #514)
-    want <- if (id %in% c("table_right", "lf_right", "fig_right")) c("spec", "ard_code", "ard", "code", "result") else
+    want <- if (id %in% c("table_right", "lf_right", "fig_right")) c("spec", "data", "ard_code", "ard", "code", "result") else
       c("spec", "code", "result")
     expect_identical(vals(id), want, info = id)
   }
@@ -390,6 +390,44 @@ test_that("a step's right is SPEC | Code | Result, the form on its left", {
   expect_false(grepl("textarea", pane("code"), fixed = TRUE))
   # the page: its program is its Code (no sub-tab of its own)
   expect_identical(length(ui$find("#page_nav")$selectedTags()), 0L)
+})
+
+test_that("every step of making a report has the one preview column beside it, outside the steps (#1234)", {
+  ui <- htmltools::tagQuery(app_ui())
+  make <- ui$find("#rp_make")
+  expect_length(make$selectedTags(), 1L)
+  # its two parts: the steps on the left, the preview column on the right
+  kids <- make$children()$selectedTags()
+  expect_identical(vapply(kids, function(x) x$attribs$class %||% "", ""), c("rp-make-left", "rp-preview-col"))
+  left <- as.character(kids[[1L]])
+  col <- as.character(kids[[2L]])
+  # the steps are on the left, each kind's preview (and the page's) in the column only
+  steps <- make$find(".rp-make-left")$find(".tab-pane")$selectedTags()
+  v <- vapply(steps, function(x) x$attribs[["data-value"]] %||% "", "")
+  expect_true(all(c("data", "ard", "content", "page") %in% v))
+  for (id in c("table_right", "lf_right", "fig_right", "page_right", "builder_preview", "tpl_fig_out",
+               "lf_preview_out", "page_sample", "tpl_data_code", "tpl_data_sets_fig")) {
+    expect_true(grepl(sprintf('id="%s"', id), col, fixed = TRUE), info = id)
+    expect_false(grepl(sprintf('id="%s"', id), left, fixed = TRUE), info = id)
+  }
+  # the column is shown in every step of a template report: a rule that
+  # hides it by the step is a code report's only (its data and analysis
+  # steps have panes of their own)
+  css <- strsplit(.preview_col_css, "\n", fixed = FALSE)[[1L]]
+  hide <- grep("rp-preview-col \\{ display: none", css, value = TRUE)
+  by_step <- grep("data-step", hide, value = TRUE, fixed = TRUE)
+  expect_gt(length(by_step), 0L)
+  expect_true(all(startsWith(trimws(by_step), "body:not(.rp-tpl)")))
+  # in it: each kind's tabs in the data, analysis and content steps, the page's in the page step
+  conds <- regmatches(col, gregexpr('data-display-if="[^"]*"', col))[[1L]]
+  conds <- gsub("&#39;", "'", conds, fixed = TRUE)
+  expect_identical(sum(grepl("input.step != 'page'", conds, fixed = TRUE)), 3L)
+  expect_identical(sum(grepl("input.step == 'page'", conds, fixed = TRUE)), 1L)
+  # wide: side by side, the divider dragged, folded by a button and open by default
+  expect_true(grepl("rp-preview-grip", col, fixed = TRUE))
+  expect_true(grepl('id="rp_preview_fold"', col, fixed = TRUE))
+  expect_true(grepl("fold(read(KEY_OPEN) !== '0')", .preview_col_js, fixed = TRUE))
+  expect_true(grepl("@media (max-width: 991.98px)", .preview_col_css, fixed = TRUE))
 })
 
 test_that("the top tabs are the flow, and a report is made in its steps", {

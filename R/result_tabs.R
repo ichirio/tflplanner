@@ -11,7 +11,7 @@
 # item of a box with no height, and every grid in it 0 px high
 #' @noRd
 result_tabs_ui <- function(id, spec, code, result, lang = "en", selected = "spec", ard = NULL,
-                           ard_code = NULL) {
+                           ard_code = NULL, data = NULL) {
   # a template report's tabs are named for what they are (Template SPEC,
   # Report code, Report result), shown while body.rp-tpl; a code report's
   # keep SPEC | Code | Result
@@ -22,6 +22,9 @@ result_tabs_ui <- function(id, spec, code, result, lang = "en", selected = "spec
     bslib::navset_underline(
       id = id, selected = selected,
       bslib::nav_panel(lab("SPEC", "Template SPEC"), value = "spec", shiny::div(class = "pt-2", spec)),
+      # (a template report's data: the data part of its program, the
+      # datasets it leaves -- the first thing the program makes)
+      if (!is.null(data)) bslib::nav_panel(tr("Data", lang), value = "data", shiny::div(class = "pt-2", data)),
       # (a template report's ARD is made in steps of its own, code => result,
       # after its SPEC and before the report's -- tabs shown only for such a report)
       if (!is.null(ard_code)) bslib::nav_panel(tr("ARD code", lang), value = "ard_code", shiny::div(class = "pt-2", ard_code)),
@@ -60,9 +63,12 @@ code_view <- function(output_id, lang = "en") {
    it, greyed out and not selectable (.disabled) when it makes no ARD; a
    code report has neither.  Five short tabs in one row */
 body:not(.rp-tpl) :is(#table_right, #fig_right, #lf_right) > .nav-item:has(> a[data-value^=\"ard\"]) { display: none; }
+body:not(.rp-tpl) :is(#table_right, #fig_right, #lf_right) > .nav-item:has(> a[data-value=\"data\"]) { display: none; }
 body:not(.rp-tpl) :is(#table_right, #fig_right, #lf_right) .rp-lab-tpl,
 body.rp-tpl :is(#table_right, #fig_right, #lf_right) .rp-lab-plain { display: none; }
-:is(#table_right, #fig_right, #lf_right) { flex-wrap: nowrap; white-space: nowrap; }
+/* (six tabs in a narrow column: the row scrolls sideways, not onto two lines) */
+:is(#table_right, #fig_right, #lf_right) { flex-wrap: nowrap; white-space: nowrap;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
 :is(#table_right, #fig_right, #lf_right) .nav-link.disabled { opacity: .4; }
 .rp-tpl-right { min-width: 0; max-width: 100%; }
 /* a template figure's and listing's pane: Update preview above the tabs,
@@ -76,11 +82,6 @@ body.rp-tpl :is(#table_right, #fig_right, #lf_right) .rp-lab-plain { display: no
     display: flex; flex-direction: column; overflow: hidden; }
   .rp-tpl-right > .rp-tabs > .tabbable { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
   .rp-tpl-right > .rp-tabs > .tabbable > .tab-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-}
-/* a template listing's five tabs need the table's 7 of 12 */
-@media (min-width: 992px) {
-  body.rp-tpl .rp-lf-split > :nth-child(1) { grid-column: span 5 !important; }
-  body.rp-tpl .rp-lf-split > :nth-child(2) { grid-column: span 7 !important; }
 }
 /* the ARD result's wide grid must not widen the pane past its column */
 .rp-tabs-ard, .rp-tabs-ard .tabbable,
@@ -159,4 +160,140 @@ $(document).on('click', '.rp-code-view [data-copy]', function() {
   var done = function() { b.text('\\u2713'); setTimeout(function() { b.text(was); }, 1200); };
   if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function() {});
 });
+"
+
+# The column beside the steps of making a report (app_ui()'s preview_col,
+# #1234): the steps on the left, what they make on the right.  Wide
+# (lg): side by side, the column sticky, its width the one dragged at its
+# left edge (kept in this browser), folded to a strip by its button (open
+# by default); narrow: the column under the cards.  A code report's data
+# and analysis steps have panes of their own, and a code figure's content
+# is its designer: the column is not shown there (#rp_make's data-step,
+# data-kind, data-code: .preview_col_js).
+.preview_col_css <- "
+.rp-make-left { min-width: 0; }
+.rp-preview-col { position: relative; min-width: 0; }
+.rp-preview-bar { display: flex; justify-content: flex-end; }
+.rp-preview-fold { font-size: .8rem; padding: 0 .25rem; }
+.rp-preview-grip { display: none; }
+.rp-make:is([data-kind=''], :not([data-kind])) > .rp-preview-col { display: none; }
+body:not(.rp-tpl) .rp-make:is([data-step='data'], [data-step='ard']) > .rp-preview-col { display: none; }
+body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-code='yes']) > .rp-preview-col { display: none; }
+@media (min-width: 992px) {
+  .rp-make { display: flex; align-items: flex-start; gap: 0; }
+  .rp-make-left { flex: 1 1 0; padding-right: .75rem; }
+  .rp-preview-col { flex: 0 0 var(--rp-preview-w, 56%); max-width: calc(100% - 22rem);
+    position: sticky; top: calc(var(--rp-top, 0px) + .5rem); padding-left: .75rem; }
+  .rp-preview-grip { display: block; position: absolute; left: 0; top: 0; bottom: 0; width: .5rem;
+    cursor: col-resize; border-left: 1px solid #dee2e6; z-index: 6; }
+  .rp-preview-grip:hover, .rp-make.rp-dragging .rp-preview-grip { border-left: 3px solid var(--bs-primary, #0d6efd); }
+  .rp-make.rp-dragging { user-select: none; cursor: col-resize; }
+  .rp-make.rp-preview-closed > .rp-preview-col { flex: 0 0 auto; max-width: none; }
+  .rp-make.rp-preview-closed .rp-preview-grip { display: none; }
+  .rp-preview-col .rp-b-right, .rp-preview-col .rp-tpl-right, .rp-preview-col .rp-page-right {
+    height: calc(100vh - var(--rp-top, 0px) - 2.75rem); }
+  .rp-page-right { display: flex; flex-direction: column; min-height: 0; }
+  .rp-page-right > .rp-tabs { position: static; max-height: none; flex: 1 1 auto; min-height: 0;
+    display: flex; flex-direction: column; overflow: hidden; }
+  .rp-page-right > .rp-tabs > .tabbable { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  .rp-page-right > .rp-tabs > .tabbable > .tab-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+}
+.rp-make.rp-preview-closed .rp-preview-body { display: none; }
+@media (max-width: 991.98px) {
+  .rp-preview-col { margin-top: 1rem; }
+}
+"
+
+.preview_col_js <- "
+(function() {
+  var KEY_W = 'tflplanner.preview_w', KEY_OPEN = 'tflplanner.preview_open';
+  function make() { return document.getElementById('rp_make'); }
+  function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function read(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function relayout() {
+    setTimeout(function() {
+      window.dispatchEvent(new Event('resize'));
+      if (window.jQuery && jQuery.fn.dataTable) {
+        jQuery.fn.dataTable.tables({visible: true, api: true}).columns.adjust();
+      }
+    }, 50);
+  }
+  // the step shown, the report's kind, a content of its own code: on #rp_make
+  function step() {
+    var m = make();
+    if (!m) return;
+    var a = document.querySelector('#step .nav-link.active');
+    m.setAttribute('data-step', (a && a.getAttribute('data-value')) || 'data');
+  }
+  // a step opened: its own view in front (a template report's) -- data
+  // its Data, analysis its ARD (the report's code when it makes none),
+  // content the report's result, page the page
+  var VIEW = {data: 'data', ard: 'ard', content: 'result', page: 'result'};
+  function view() {
+    var m = make();
+    if (!m || !document.body.classList.contains('rp-tpl')) return;
+    var st = m.getAttribute('data-step'), v = VIEW[st];
+    if (!v) return;
+    var ids = st === 'page' ? ['page_right'] : ['table_right', 'lf_right', 'fig_right'];
+    ids.forEach(function(id) {
+      var a = $('#' + id + ' a[data-value=' + v + ']');
+      if (!a.length || a.hasClass('disabled')) a = $('#' + id + ' a[data-value=code]');
+      a.tab('show');
+    });
+  }
+  $(document).on('shown.bs.tab', '#step', function() { step(); view(); });
+  $(document).on('shiny:value', function(e) {
+    var m = make();
+    if (!m) return;
+    if (e.name === 'report_kind') m.setAttribute('data-kind', e.value || '');
+    if (e.name === 'content_is_code') m.setAttribute('data-code', e.value || '');
+  });
+  // folded or open (open by default), kept in this browser
+  function fold(open) {
+    var m = make(), b = document.getElementById('rp_preview_fold');
+    if (!m || !b) return;
+    m.classList.toggle('rp-preview-closed', !open);
+    b.textContent = open ? b.getAttribute('data-open') : b.getAttribute('data-closed');
+    b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    store(KEY_OPEN, open ? '1' : '0');
+    relayout();
+  }
+  $(document).on('click', '#rp_preview_fold', function() {
+    fold(make().classList.contains('rp-preview-closed'));
+  });
+  // its width: the divider dragged (the cards keep 22rem at least)
+  function width(px) {
+    var m = make();
+    if (!m) return;
+    var w = m.getBoundingClientRect().width;
+    if (!(w > 0)) return;
+    var f = Math.min(0.75, Math.max(0.3, px / w));
+    m.style.setProperty('--rp-preview-w', (f * 100).toFixed(1) + '%');
+    store(KEY_W, f.toFixed(3));
+  }
+  var drag = false;
+  $(document).on('mousedown', '.rp-preview-grip', function(e) {
+    drag = true;
+    make().classList.add('rp-dragging');
+    e.preventDefault();
+  });
+  $(document).on('mousemove', function(e) {
+    if (!drag) return;
+    width(make().getBoundingClientRect().right - e.clientX);
+  });
+  $(document).on('mouseup', function() {
+    if (!drag) return;
+    drag = false;
+    make().classList.remove('rp-dragging');
+    relayout();
+  });
+  $(function() {
+    var m = make();
+    if (!m) return;
+    var f = parseFloat(read(KEY_W));
+    if (f >= 0.3 && f <= 0.75) m.style.setProperty('--rp-preview-w', (f * 100).toFixed(1) + '%');
+    fold(read(KEY_OPEN) !== '0');
+    step();
+  });
+})();
 "

@@ -336,7 +336,7 @@ test_that("a template figure and a template listing have the table's five tabs t
   for (id in c("fig_right", "lf_right")) {
     links <- ui$find(paste0("#", id))$find("a")$selectedTags()
     v <- vapply(links, function(x) x$attribs[["data-value"]] %||% "", "")
-    expect_identical(unname(v[nzchar(v)]), c("spec", "ard_code", "ard", "code", "result"), info = id)
+    expect_identical(unname(v[nzchar(v)]), c("spec", "data", "ard_code", "ard", "code", "result"), info = id)
   }
   html <- as.character(app_ui())
   # each pane's output is in the page once (an output id twice breaks the page)
@@ -356,7 +356,7 @@ test_that("a template report's step has five tabs in the order they are made, th
   links <- ui$find("#table_right")$find("a")$selectedTags()
   v <- vapply(links, function(x) x$attribs[["data-value"]] %||% "", "")
   expect_identical(unname(v[nzchar(v)]),
-                   c("spec", "ard_code", "ard", "code", "result"))
+                   c("spec", "data", "ard_code", "ard", "code", "result"))
   # the other lists of tabs are the three, named plainly
   tabs <- as.character(result_tabs_ui("x", "s", "c", "r"))
   expect_false(grepl("ard", tabs, fixed = TRUE))

@@ -57,16 +57,31 @@
 .rp-revert { padding: 0 .3rem; font-size: 12px; text-decoration: none; white-space: nowrap; flex-shrink: 0; }
 /* the template card's Revert (one line, its text is the width it needs) */
 button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
-.rp-field { margin-bottom: .35rem; min-width: 0; }
-.rp-field-head { display: flex; align-items: center; gap: .3rem; }
+/* One rule for every field of a card, a template's argument's too (#1234):
+   its label and its control on the card's left and right edges -- a select
+   as wide as a text box, none indented, the folded ones neither; the
+   switches on the label's line, the R one on the right edge and the
+   (none) one just left of it, each in its column; the notes under a
+   control at its left edge; the same space between any two fields */
+.rp-field, .rp-tpl-arg-row { margin: 0 0 .5rem; padding: 0; min-width: 0; }
+.rp-field-head { display: flex; align-items: center; gap: .3rem; min-height: 1.25rem; }
 .rp-field-head > .rp-field-label { flex: 1 1 auto; min-width: 0; }
-.rp-field-switches { display: flex; align-items: center; gap: .2rem; flex-shrink: 0; margin-bottom: .1rem; }
-.rp-field-label { font-size: 12.5px; margin-bottom: .1rem; display: flex; align-items: center;
+.rp-field-switches { display: grid; grid-template-columns: auto 1.6rem; column-gap: .2rem;
+  align-items: center; justify-items: end; flex-shrink: 0; margin: 0 0 .1rem auto; }
+.rp-field-switches > .rp-none-toggle { grid-column: 1; }
+.rp-field-switches > .rp-r-toggle { grid-column: 2; }
+.rp-field-label, .rp-tpl-arg-row .control-label, .rp-tpl-arg-row .form-label {
+  font-size: 12.5px; margin-bottom: .1rem; display: flex; align-items: center;
   gap: .25rem; flex-wrap: wrap; }
+.rp-field-row > .rp-form-input .shiny-input-container, .rp-field-row > .rp-form-input .selectize-control,
+.rp-field-row > .rp-form-input .form-control, .rp-field-row > .rp-form-input .form-select,
+.rp-tpl-arg-row .selectize-control, .rp-tpl-arg-row .form-control, .rp-tpl-arg-row .form-select {
+  width: 100% !important; max-width: none; margin-left: 0; margin-right: 0; }
+.rp-field-hint, .rp-r-note { margin-left: 0; padding-left: 0; }
 .rp-field-label .rp-req { color: #dc3545; font-weight: 600; }
 /* a field's own notes (its in-order mark, a template's value): small and
    grey, under its control, never read as the next field's heading */
-.rp-field-hint { font-size: 11px; color: #6b7280; margin-top: .1rem; }
+.rp-field-hint { font-size: 11px; color: #6b7280; margin-top: .1rem; line-height: 1.3; }
 .rp-field-label .rp-help-link { font-family: Consolas, 'Courier New', monospace; font-size: 11px;
   color: #6b7280; text-decoration: none; }
 .rp-field-row { display: flex; align-items: center; gap: .3rem; }
@@ -85,9 +100,15 @@ button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
 .rp-r-toggle.rp-r-fixed { cursor: default; }
 .rp-field.rp-field-r .rp-r-toggle { color: #fff; background: var(--bs-primary, #0d6efd);
   border-color: var(--bs-primary, #0d6efd); }
-.rp-field .shiny-input-container { width: 100% !important; margin-bottom: 0; }
-.rp-field .form-control, .rp-field .form-select, .rp-field .selectize-input {
+.rp-field .shiny-input-container, .rp-tpl-arg-row .shiny-input-container { width: 100% !important; margin-bottom: 0; }
+.rp-field .form-control, .rp-field .form-select, .rp-field .selectize-input,
+.rp-tpl-arg-row .form-control, .rp-tpl-arg-row .form-select, .rp-tpl-arg-row .selectize-input {
   padding: 2px 6px; font-size: 13px; min-height: 0; }
+/* (a template argument's Back to the default: on its label's line, right,
+   as a field's switches -- the control keeps the whole width) */
+.rp-tpl-arg-row { position: relative; }
+.rp-tpl-arg-row > .rp-tpl-revert { position: absolute; top: 0; right: 0; z-index: 1;
+  padding: 0 .35rem; font-size: 11px; line-height: 1.5; }
 .rp-mono { font-family: Consolas, 'Courier New', monospace; }
 .rp-check { margin: 0; padding: 0; min-height: 0; }
 .rp-check .form-check-input { margin: 0; }
@@ -139,7 +160,7 @@ button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
 .rp-more-toggle { border: 0; background: none; padding: 0; font-size: 12.5px; color: #6b7280; }
 .rp-more-arrow { display: inline-block; transition: transform .15s; }
 .rp-more.rp-open .rp-more-arrow { transform: rotate(90deg); }
-.rp-more-body { padding-left: .6rem; margin-top: .2rem; }
+.rp-more-body { padding-left: 0; margin-top: .3rem; }
 .rp-more:not(.rp-open) .rp-more-search { display: none; }
 .rp-more:not(.rp-open) .rp-more-body > .rp-field:not(.rp-has-value) { display: none; }
 .rp-more:not(.rp-open) .rp-more-group > .rp-field:not(.rp-has-value) { display: none; }
