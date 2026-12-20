@@ -635,14 +635,10 @@
         sprintf("input.modal_type == '%s'", k),
         shiny::p(class = "small text-muted mt-n2", t(.type_notes[[k]])))),
       id_ui,
-      # how it is made: from one of tflspec's templates (its arguments
-      # only), or the code SPEC as before (R/template_report.R)
-      if (type) shiny::radioButtons(
-        "modal_how", t("How to make it"),
-        stats::setNames(c("template", "code"),
-                        c(t("Template (converted to code when needed)"), t("Code (from empty)"))),
-        selected = "template", inline = TRUE),
-      if (type) shiny::conditionalPanel("input.modal_how == 'template'", tpl_modal_ui()),
+      # what it is made from: a template (its arguments only), or a page
+      # style and a look style, the report's own cards over them (2-4-7,
+      # 2-4-7-3: no choice of how, R/template_report.R)
+      if (type) tpl_modal_ui(),
       if (type) shiny::textInput("modal_desc", t("Description"),
                                  width = "100%"),
       # the section: the chosen report's, as a new one usually goes beside it
@@ -654,7 +650,7 @@
         },
         placeholder = t("blank: from the ID")),
       if (type && nrow(rv$p$ard$populations)) shiny::conditionalPanel(
-        "input.modal_how != 'template'", shiny::selectInput(
+        "output.modal_style_only", shiny::selectInput(
         "modal_pop", shiny::span(
           t("This report's population"),
           help_tip(t("The report's analysis set: one of the study's populations (spec/data.yml populations). The report's subjects are its subjects."))),
