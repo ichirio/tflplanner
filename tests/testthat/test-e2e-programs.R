@@ -263,7 +263,11 @@ test_that("every template of the study's series makes its report in an official 
       v <- switch(x$name, param = param_of[[short]], from = from_of[[short]], typed[[x$name]])
       if (!is.null(v)) args[[x$name]] <- v
     }
-    if (identical(short, "t_summary")) args <- c(args, list(continuous = "AGE", categorical = "SEX"))
+    # (the analysis variables: a template that reads continuous and
+    # categorical needs one of the two, so give both as typed)
+    pn <- vapply(prm, function(x) x$name %||% "", "")
+    if (all(c("continuous", "categorical") %in% pn) && is.null(args$continuous) && is.null(args$categorical))
+      args <- c(args, list(continuous = "AGE", categorical = "SEX"))
     id <- paste0("X-", gsub("_", "-", short))
     o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, tp$kind[i], label = short,
                                                          template = list(name = n, args = args)), "SAF")
