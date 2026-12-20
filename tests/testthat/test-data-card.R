@@ -110,7 +110,7 @@ test_that("shown or folded by tier: id and from above; code, join folded unless 
 test_that("a pick offers its definition's values with its source words: subjects_in's none", {
   h <- dc_html()
   sel <- function(cid, key) {
-    regmatches(h, regexpr(sprintf('<select id="%s__%s".*?</select>', cid, key), h, perl = TRUE))
+    regmatches(h, regexpr(sprintf('(?s)<select[^>]*id="%s__%s".*?</select>', cid, key), h, perl = TRUE))
   }
   # (the first row: no row above it, none alone; the second: the row above and none)
   s1 <- sel("tpl_dc1", "subjects_in")
@@ -178,10 +178,10 @@ test_that("the keys other fields read are the ones whose edit draws the cards ag
 })
 
 # a new t_summary report in a fresh sample study, on its data step
-dc_server_report <- function(study_id) {
+dc_server_report <- function(study_id, env = parent.frame()) {
   skip_if_quick()
   dc_defs()
-  home <- local_home()
+  home <- local_home(env)
   suppressMessages(create_sample_study(run = FALSE, home = home, study_id = study_id))
   home
 }
