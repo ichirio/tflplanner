@@ -433,6 +433,9 @@ preview_figure <- function(study, output_id,
   # study folder; the ARD it reads is the preview's
   dl <- tryCatch(.with_study_code(.report_program(study$planner, output_id, part = "data", todo = FALSE)),
                  error = function(e) NULL)
+  # (kept up to the line that draws it at its size: made below, at the preview's)
+  k <- grep("^plot <- fig_sized[(]", dl)
+  if (length(k)) dl <- dl[seq_len(k[1L] - 1L)]
   if (length(dl)) {
     ard_now <- ard
     assign("read_ard", function(...) ard_now, envir = e)
