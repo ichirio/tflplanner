@@ -757,6 +757,11 @@ app_ui <- function(lang = "en") {
         "input.step == 'page'",
         shiny::div(
           class = "rp-page-right",
+          # Update preview above the tabs, where every step has it (a
+          # table's numbers: its ARD made again, step 2's button)
+          shiny::div(class = "d-flex align-items-center gap-1 mb-1 rp-pv-bar",
+                     .btn("page_fetch", t("Update preview"),
+                          class = "btn-sm btn-outline-primary py-0")),
           result_tabs_ui(
             "page_right", lang = lang, selected = "result",
             spec = shiny::uiOutput("page_spec_view"),
@@ -768,9 +773,6 @@ app_ui <- function(lang = "en") {
                          shiny::span(t("First page (sample)")),
                          shiny::div(
                            class = "d-flex gap-1",
-                           # a table's numbers: its ARD made again (step 2's button)
-                           .btn("page_fetch", t("Update preview"),
-                                class = "btn-sm btn-outline-primary py-0"),
                            # fit to the pane's width by default; actual size
                            # on a click, remembered in this browser
                            shiny::tags$button(

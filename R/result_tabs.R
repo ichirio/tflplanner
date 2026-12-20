@@ -191,14 +191,41 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
   .rp-make.rp-dragging { user-select: none; cursor: col-resize; }
   .rp-make.rp-preview-closed > .rp-preview-col { flex: 0 0 auto; max-width: none; }
   .rp-make.rp-preview-closed .rp-preview-grip { display: none; }
-  .rp-preview-col .rp-b-right, .rp-preview-col .rp-tpl-right, .rp-preview-col .rp-page-right {
-    height: calc(100vh - var(--rp-top, 0px) - 2.75rem); }
-  .rp-page-right { display: flex; flex-direction: column; min-height: 0; }
-  .rp-page-right > .rp-tabs { position: static; max-height: none; flex: 1 1 auto; min-height: 0;
-    display: flex; flex-direction: column; overflow: hidden; }
-  .rp-page-right > .rp-tabs > .tabbable { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
-  .rp-page-right > .rp-tabs > .tabbable > .tab-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  /* every step's pane, one rule: fitted to the window; its head (Update
+     preview, the ARD's line, the tab row) stays in view and only the tab
+     shown scrolls.  The boxes around it clip (overflow: clip, not hidden:
+     a box that hides can still be scrolled -- by a scrollIntoView, a
+     focus -- and would take the tab row out of view) */
+  .rp-preview-col :is(.rp-b-right, .rp-tpl-right, .rp-page-right) {
+    height: calc(100vh - var(--rp-top, 0px) - 2.75rem); max-height: none; position: static;
+    display: flex; flex-direction: column; min-height: 0; overflow: clip !important; }
+  .rp-preview-col :is(.rp-b-right, .rp-tpl-right, .rp-page-right) > :not(.rp-tabs) { flex: 0 0 auto; }
+  .rp-preview-col :is(.rp-b-right, .rp-tpl-right, .rp-page-right) > .rp-tabs {
+    position: static; max-height: none; flex: 1 1 auto; min-height: 0; align-self: stretch;
+    display: flex; flex-direction: column; overflow: clip !important; }
+  .rp-preview-col :is(.rp-b-right, .rp-tpl-right, .rp-page-right) > .rp-tabs > .tabbable {
+    display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: clip; }
+  .rp-preview-col :is(.rp-b-right, .rp-tpl-right, .rp-page-right) > .rp-tabs > .tabbable > .nav {
+    flex: 0 0 auto; }
+  .rp-preview-col :is(.rp-b-right, .rp-tpl-right, .rp-page-right) > .rp-tabs > .tabbable > .tab-content {
+    flex: 1 1 auto; min-height: 0; overflow: clip; }
+  .rp-preview-col :is(.rp-b-right, .rp-tpl-right, .rp-page-right) > .rp-tabs > .tabbable > .tab-content > .tab-pane.active {
+    height: 100%; overflow-y: auto; overflow-x: hidden; }
 }
+/* the ARD result, the datasets' first rows: the compact table of the
+   other previews (small text, low rows), wide ones scroll sideways in it */
+.rp-preview-col .rp-tabs table.dataTable, .rp-preview-col .rp-data-head table { font-size: 12.5px; }
+.rp-preview-col .rp-tabs table.dataTable > :is(thead, tbody) > tr > :is(th, td) {
+  padding: 2px 6px; line-height: 1.35; white-space: nowrap; }
+.rp-preview-col .rp-tabs .dataTables_wrapper { font-size: 12.5px; }
+.rp-preview-col .rp-tabs table.dataTable thead :is(input, select) { font-size: 11.5px; padding: 1px 4px;
+  height: auto; min-height: 0; }
+.rp-preview-col .rp-data-head { overflow-x: auto; }
+.rp-preview-col .rp-data-head td, .rp-preview-col .rp-data-head th { white-space: nowrap; padding: 2px 6px; }
+.rp-preview-col .rp-data-note { border-left: 3px solid #d1d5db; padding-left: .5rem; }
+/* the code of the data rows: about 12 lines, the rest scrolls in it, so
+   the datasets below are in view */
+.rp-tabs .tab-pane .rp-data-code pre { max-height: calc(12 * 1.5em + 2.4rem); overflow-y: auto; }
 .rp-make.rp-preview-closed .rp-preview-body { display: none; }
 @media (max-width: 991.98px) {
   .rp-preview-col { margin-top: 1rem; }
@@ -243,9 +270,15 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
     });
   }
   $(document).on('shown.bs.tab', '#step', function() { step(); view(); });
-  // ... and a report opened (body's data-rp-id: .tpl_js), once it is drawn
-  new MutationObserver(function() { setTimeout(function() { step(); view(); }, 0); })
-    .observe(document.body, {attributes: true, attributeFilter: ['data-rp-id']});
+  // ... and another report opened (body's data-rp-id: .tpl_js); the same
+  // report's messages (an Update preview) leave the tab shown as it is
+  var shownId = null;
+  new MutationObserver(function() {
+    var id = document.body.getAttribute('data-rp-id');
+    if (id === shownId) return;
+    shownId = id;
+    setTimeout(function() { step(); view(); }, 0);
+  }).observe(document.body, {attributes: true, attributeFilter: ['data-rp-id']});
   $(document).on('shiny:value', function(e) {
     var m = make();
     if (!m) return;

@@ -2008,19 +2008,19 @@ $(document).on('shiny:connected', function() {
   any(past$v == val & now - past$t <= window)
 }
 
-# ---- the data view: what the data part of the report's program makes ------
+# ---- the data view: what the code of the report's data rows makes ---------
 #
-# A template report's Data tab (#1234), the first of its preview: the data
-# part of its program (tflspec::tfl_report_program(part = "data"), as the
-# program has it: .report_program()) and the datasets it leaves, each with
-# its rows, subjects and first rows.  The part is run as the program runs
-# it -- in another R, from the study folder, after the study's setup -- and
-# the objects it makes or changes are the ones shown.  `sfx`: the kind's
+# A template report's Data tab (#1234), the first of its preview: the code
+# that makes the report's data rows, wherever tflspec writes it -- the
+# section of its programs (the report's, its ARD's) that assigns the rows'
+# ids (.data_rows_code()) -- and the datasets it makes, each with its rows,
+# subjects and first rows.  The program is run as it runs, up to the end of
+# those sections: in another R, from the study folder.  `sfx`: the kind's
 # ("", "_lf", "_fig"; an output id is in the page once).
 .tpl_data_view <- function(sfx, lang = "en") {
   shiny::tagList(
     shiny::uiOutput(paste0("tpl_data_head", sfx)),
-    code_view(paste0("tpl_data_code", sfx), lang),
+    shiny::div(class = "rp-data-code", code_view(paste0("tpl_data_code", sfx), lang)),
     shiny::div(
       class = "d-flex flex-wrap gap-2 align-items-center mt-2 mb-1",
       shiny::h6(class = "small fw-bold m-0", tr("The datasets it makes", lang)),
@@ -2029,36 +2029,67 @@ $(document).on('shiny:connected', function() {
     shiny::uiOutput(paste0("tpl_data_sets", sfx)))
 }
 
-# The objects a report's data part (`lines`) leaves: each data frame it
-# makes or changes, as list(rows, columns, subjects, head); `error`: the
-# part's error (the objects made before it are kept).  Run in another R
-# from the study folder, after the study's setup, as the program runs it.
-.report_data_glance <- function(study, output_id, lines, timeout = 120) {
-  if (!length(lines)) return(list(objects = list(), error = NULL))
+# The code of a report's data rows in its programs: of `programs` (each its
+# lines, in order: the report's, its ARD's), the first one with sections --
+# its `# ---- ` headings -- that assign one of the rows' `ids`; the sections
+# from the first to the last that do.  `lines`: those sections; `run`: the
+# program up to their end (what they need runs before them); `program`: its
+# index.  NULL when none assigns one.
+.data_rows_code <- function(programs, ids) {
+  ids <- unique(as.character(ids))
+  ids <- ids[!is.na(ids) & nzchar(ids)]
+  if (!length(ids)) return(NULL)
+  pat <- paste0("^\\s*(", paste(gsub("([.])", "\\\\\\1", ids), collapse = "|"), ")\\s*(<-|=)")
+  for (k in seq_along(programs)) {
+    l <- as.character(unlist(strsplit(paste(programs[[k]], collapse = "\n"), "\n", fixed = TRUE)))
+    h <- grep("^# ---- ", l)
+    if (!length(h)) next
+    ends <- c(h[-1L] - 1L, length(l))
+    hit <- which(vapply(seq_along(h), function(i) any(grepl(pat, l[h[i]:ends[i]], perl = TRUE)), NA))
+    if (!length(hit)) next
+    a <- h[hit[1L]]
+    b <- ends[max(hit)]
+    while (b > a && !nzchar(trimws(l[b]))) b <- b - 1L
+    return(list(lines = l[a:b], run = l[seq_len(b)], program = k))
+  }
+  NULL
+}
+
+# The objects a piece of code assigns at its top level (`x <- ...`), in order
+.code_targets <- function(lines) {
+  m <- regmatches(lines, regexec("^([A-Za-z.][A-Za-z0-9._]*)\\s*(<-|=)", lines))
+  unique(vapply(Filter(length, m), `[[`, "", 2L))
+}
+
+# The datasets a report's data rows' code makes: `run` (the program up to
+# the end of that code) run as the program runs -- in another R, from the
+# study folder -- and each data frame `targets` names, as list(rows,
+# columns, subjects, head); `error`: why it stopped (the ones made before
+# are kept).
+.report_data_glance <- function(study, output_id, run, targets, timeout = 120) {
+  if (!length(run)) return(list(objects = list(), error = NULL))
   tmp <- tempfile("tflplanner-data-")
   dir.create(tmp)
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
   q <- function(x) encodeString(normalizePath(x, "/", FALSE), quote = "\"")
   f_code <- file.path(tmp, "data.R")
-  writeLines(enc2utf8(c(.report_id_line(output_id), lines)), f_code, useBytes = TRUE)
+  # (the report's id first, as its program has it)
+  writeLines(enc2utf8(c(.report_id_line(output_id), run)), f_code, useBytes = TRUE)
   f_helpers <- file.path(tmp, "study_helpers.R")
   writeLines(tflspec::tfl_helpers_code(), f_helpers)
   f_out <- file.path(tmp, "out.rds")
   key <- tryCatch(.adata_subject_key(study$planner), error = function(e) "USUBJID")
+  vec <- function(x) paste0("c(", paste(encodeString(as.character(x), quote = "\""), collapse = ", "), ")")
   script <- c(
     "suppressPackageStartupMessages(library(rtfreporter))",
     paste0("sys.source(", q(f_helpers), ", envir = globalenv())"),
-    ".e <- new.env(parent = globalenv())",
-    .source_study_setup_line(".e"),
-    ".b <- mget(ls(.e), envir = .e)",
     ".err <- tryCatch({",
-    paste0("  eval(parse(", q(f_code), ", encoding = \"UTF-8\"), envir = .e)"),
+    paste0("  eval(parse(", q(f_code), ", encoding = \"UTF-8\"), envir = globalenv())"),
     "  NULL",
     "}, error = function(e) conditionMessage(e))",
     paste0(".key <- ", encodeString(as.character(key)[1L], quote = "\"")),
-    ".new <- Filter(function(n) !n %in% names(.b) || !identical(.b[[n]], get(n, envir = .e)), ls(.e))",
-    ".obj <- lapply(stats::setNames(.new, .new), function(n) {",
-    "  x <- get(n, envir = .e)",
+    paste0(".obj <- lapply(stats::setNames(nm = ", vec(targets), "), function(n) {"),
+    "  x <- get0(n, envir = globalenv(), inherits = FALSE)",
     "  if (!is.data.frame(x)) return(NULL)",
     "  list(rows = nrow(x), columns = ncol(x),",
     "       subjects = if (.key %in% names(x)) length(unique(x[[.key]])) else NA_integer_,",
@@ -2074,14 +2105,15 @@ $(document).on('shiny:connected', function() {
 }
 
 # The datasets of .report_data_glance() as the Data tab shows them: each
-# its name, its rows and subjects, its first rows
+# its name, its rows and subjects, its first rows; why the code stopped, a
+# note above them
 .tpl_data_sets_ui <- function(res, t = tr) {
   if (is.null(res)) {
     return(shiny::p(class = "small text-muted", t("The datasets are made when this tab is open, after an edit.")))
   }
   err <- if (!is.null(res$error)) {
-    shiny::div(class = "alert alert-warning small py-1 mb-2",
-               t("The data part stopped:"), " ", res$error)
+    shiny::p(class = "small text-muted rp-data-note mb-2",
+             t("The data rows could not be made here:"), " ", res$error)
   }
   obj <- res$objects
   if (!length(obj)) {

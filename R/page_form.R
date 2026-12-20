@@ -114,11 +114,17 @@ $(document).on('shiny:value', function(e) {
 .pg-card h6 { font-size: .85rem; font-weight: 600; margin-bottom: .4rem; }
 .pg-card h6 .pg-fn, .pg-field .pg-fn { font-family: Consolas, 'Courier New', monospace;
   font-weight: normal; color: var(--bs-secondary-color, #6b7280); font-size: .9em; }
-.pg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: .4rem .75rem; }
+.pg-grid { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .4rem .75rem; }
+.pg-grid > .pg-field { flex: 1 1 10.5rem; min-width: 0; max-width: 100%; }
+.pg-grid > .pg-field:has(select) { flex-basis: auto; min-width: 9rem; }
+.pg-grid.pg-info { display: grid; }
 .pg-card { container-type: inline-size; }
-.pg-grid.pg-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem .5rem; margin-bottom: .4rem; }
-@container (max-width: 300px) { .pg-grid.pg-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.pg-field label { font-size: .75rem; margin-bottom: .1rem; display: block; }
+.pg-grid.pg-grid-4 { gap: .4rem .5rem; margin-bottom: .4rem; }
+.pg-field label { font-size: .75rem; margin-bottom: .1rem; display: flex; align-items: center;
+  gap: .25rem; min-width: 0; white-space: nowrap; }
+.pg-field label > .pg-lab-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pg-field label > .rp-tip, .pg-field label > [data-bs-toggle] { flex: 0 0 auto; }
+.pg-field .pg-in { max-width: 100%; }
 .pg-from { font-size: .7rem; color: var(--bs-secondary-color, #6b7280); }
 .pg-own { font-size: .7rem; color: var(--bs-primary, #0d6efd); }
 .pg-badge { display: inline-block; font-size: 11px; line-height: 1.3; padding: 0 .4rem;
@@ -155,7 +161,9 @@ $(document).on('shiny:value', function(e) {
                  pt = sprintf(t("The code writes half points: %s = pt x 2 (9 pt is 18)."), arg),
                  inches = sprintf(t("The code writes twips: %s = in x 1440 (1 in is 1440)."), arg),
                  NULL)
-  shiny::tags$label(text, " ", shiny::span(class = "pg-fn", paste0("(", arg, ")")),
+  # (on one line: a long one cut, whole in its title -- a row's inputs level)
+  shiny::tags$label(title = paste0(text, " (", arg, ")"),
+                    shiny::span(class = "pg-lab-text", text, " ", shiny::span(class = "pg-fn", paste0("(", arg, ")"))),
                     if (!is.null(conv)) help_tip(conv))
 }
 

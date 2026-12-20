@@ -1586,7 +1586,7 @@
     if (length(miss)) {
       tpl_fig(list(id = id, key = tpl_def_key(id), error = sprintf(
         t("Required arguments are empty: %s. The preview waits for them."), paste(miss, collapse = ", "))))
-      return(tpl_show_result("fig_right"))
+      return()
     }
     res <- shiny::withProgress(message = sprintf(t("Preview of %s"), id), tryCatch({
       r <- tflspec::tfl_resolve_output(p$spec$outputs[[id]], p$spec$study)
@@ -1621,16 +1621,12 @@
     }, error = function(e) list(id = id, error = conditionMessage(e))))
     res$key <- tpl_def_key(id)
     tpl_fig(res)
-    tpl_show_result("fig_right")
   }
   # what a preview was made from: the report's definition; the pane says
   # when it has changed since
   tpl_def_key <- function(id) tryCatch(.code_spec(rv$p)$outputs[[id]], error = function(e) NULL)
-  # Update preview: on to Report result, unless the ARD's tabs are shown
-  # (the ARD is what is being looked at then)
-  tpl_show_result <- function(nav) {
-    if (!input[[nav]] %in% c("ard_code", "ard")) bslib::nav_select(nav, "result", session = session)
-  }
+  # (Update preview refreshes what the tabs show: the tab shown stays --
+  # only the user's click, or a step opened, changes it, #1234)
   # Update preview above the tabs (a figure's, a listing's; a table's is the ARD card's)
   tpl_bar <- function(btn) shiny::div(class = "d-flex align-items-center gap-1 mb-1 rp-pv-bar", btn)
   output$tpl_fig_bar <- shiny::renderUI({
@@ -1649,7 +1645,6 @@
     id <- current()
     if (!identical(lf_type(), "listing")) return()
     lf_show_preview(id)
-    tpl_show_result("lf_right")
   })
   shiny::observeEvent(input$tpl_fig_preview, tpl_fig_draw())
   output$tpl_fig_out <- shiny::renderUI({
@@ -1744,48 +1739,78 @@
     !is.null(k) && identical(k$id, id) &&
       !identical(k$print, tryCatch(.ard_print(current_study(), id), error = function(e) NULL))
   }
-  # The Data tab (#1234): the data part of the report's program, and the
-  # datasets it makes -- made again after an edit (not during it: 0.8 s
-  # after the last), only while the tab is shown, or on Make them again
-  tpl_data_lines <- shiny::reactive({
+  # The Data tab (#1234): the code that makes the report's data rows, where
+  # its programs have it (the report's, its ARD's: .data_rows_code()), and
+  # the datasets it makes -- made again after an edit (not during it: 0.8 s
+  # after the last), only while the tab is shown, or on Make them again.  A
+  # program with no section that makes them: its data part, as written.
+  tpl_data_kept <- new.env(parent = emptyenv())
+  tpl_data_code <- shiny::reactive({
     id <- tpl_now()
     shiny::req(id)
-    tryCatch(.with_study_code(.report_program(rv$p, id, part = "data", todo = FALSE)),
-             error = function(e) structure(character(), error = conditionMessage(e)))
+    tryCatch({
+      sp <- .code_spec(rv$p)
+      o <- sp$outputs[[id]]
+      # (the rows as tflspec resolves them -- the template's and the report's own)
+      ro <- .tpl_resolve_kept(o, sp$study, tpl_data_kept)
+      rows <- Filter(.dcard_is_row, c(.dcard_own(ro), .dcard_own(o)))
+      ids <- vapply(rows, function(r) .dcard_id(r) %||% NA_character_, "")
+      prog <- .with_study_code(.report_program(rv$p, id, todo = FALSE))
+      ard <- if (.report_uses_ard(rv$p, id)) {
+        a <- .with_figures(structure(rv$p$ard, class = "tfl_ard_spec"), rv$p)
+        if (any(a$analyses$output_id %in% id)) {
+          tryCatch(ard_program_code(a, id, dir = rv$study$path, codelists = .study_codelists(rv$p)),
+                   error = function(e) NULL)
+        }
+      }
+      files <- c(report_info(rv$p, id)$program,
+                 file.path(study_layout()[["programs_ard"]], .ard_prog_name(id)))
+      dc <- .data_rows_code(list(prog, ard), ids)
+      if (is.null(dc)) {
+        l <- .with_study_code(.report_program(rv$p, id, part = "data", todo = FALSE))
+        dc <- list(lines = l, run = l, program = 1L, setup = TRUE)
+      }
+      dc$file <- files[[dc$program]]
+      dc$targets <- .code_targets(dc$lines)
+      dc
+    }, error = function(e) list(error = conditionMessage(e)))
   })
   tpl_data_res <- shiny::reactiveVal(NULL)
   tpl_data_want <- shiny::debounce(shiny::reactive({
     id <- tpl_now()
     tabs <- switch(report_kind(), table = "table_right", listing = "lf_right", figure = "fig_right", NULL)
     shiny::req(id, tabs, identical(input[[tabs]], "data"), !identical(input$step, "page"))
-    again <- sum(unlist(lapply(c("", "_lf", "_fig"), function(x) input[[paste0("tpl_data_again", x)]])))
-    list(id = id, lines = tpl_data_lines(), again = again)
+    again <- sum(unlist(lapply(c("", "_lf", "_fig"), function(x) input[[paste0("tpl_data_again", x)]])),
+                 rv$ard_ver %||% 0)
+    list(id = id, code = tpl_data_code(), again = again)
   }), 800)
   shiny::observeEvent(tpl_data_want(), {
     w <- tpl_data_want()
     old <- tpl_data_res()
-    if (!is.null(old) && identical(old[c("id", "lines", "again")], w)) return()
-    r <- if (!is.null(attr(w$lines, "error"))) list(objects = list(), error = attr(w$lines, "error")) else
-      tryCatch(.report_data_glance(current_study(), w$id, w$lines),
-               error = function(e) list(objects = list(), error = conditionMessage(e)))
+    if (!is.null(old) && identical(old[c("id", "code", "again")], w)) return()
+    dc <- w$code
+    r <- if (!is.null(dc$error)) list(objects = list(), error = dc$error) else
+      tryCatch({
+        # (a data part alone: after the study's setup, as its program runs it)
+        run <- if (isTRUE(dc$setup)) c(.source_study_setup_line("globalenv()"), dc$run) else dc$run
+        .report_data_glance(current_study(), w$id, run, dc$targets)
+      }, error = function(e) list(objects = list(), error = conditionMessage(e)))
     tpl_data_res(c(w, r))
   })
   # (a pane for each kind of template report: an output id is in the page once)
   for (sfx in c("", "_lf", "_fig")) local({
     sfx <- sfx
     output[[paste0("tpl_data_head", sfx)]] <- shiny::renderUI({
-      id <- tpl_now()
-      shiny::req(id)
+      dc <- tpl_data_code()
+      shiny::req(!is.null(dc$file))
       shiny::p(class = "small text-muted mb-1",
-               sprintf(t("The data part of %s: the lines that make the report's data."),
-                       report_info(rv$p, id)$program))
+               sprintf(t("The data part of %s: the lines that make the report's data."), dc$file))
     })
     output[[paste0("tpl_data_code", sfx)]] <- shiny::renderText({
-      l <- tpl_data_lines()
-      e <- attr(l, "error")
-      if (!is.null(e)) return(paste(t("The code cannot be written yet:"), e))
-      if (!length(l)) return(paste("#", t("This report's program has no data part.")))
-      paste(l, collapse = "\n")
+      dc <- tpl_data_code()
+      if (!is.null(dc$error)) return(paste(t("The code cannot be written yet:"), dc$error))
+      if (!length(dc$lines)) return(paste("#", t("This report's program has no data part.")))
+      paste(dc$lines, collapse = "\n")
     })
     output[[paste0("tpl_data_sets", sfx)]] <- shiny::renderUI({
       id <- tpl_now()
