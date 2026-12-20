@@ -107,6 +107,21 @@ test_that("shown or folded by tier: id and from above; code, join folded unless 
   expect_true(dc_at(c1, "tpl_dc1", "code") < regexpr('class="rp-more"', c1, fixed = TRUE))
 })
 
+test_that("a pick offers its definition's values with its source words: subjects_in's none", {
+  h <- dc_html()
+  sel <- function(cid, key) {
+    regmatches(h, regexpr(sprintf('<select id="%s__%s".*?</select>', cid, key), h, perl = TRUE))
+  }
+  # (the first row: no row above it, none alone; the second: the row above and none)
+  s1 <- sel("tpl_dc1", "subjects_in")
+  expect_length(s1, 1L)
+  expect_match(s1, 'value="none"', fixed = TRUE)
+  s2 <- sel("tpl_dc2", "subjects_in")
+  expect_length(s2, 1L)
+  expect_match(s2, 'value="none"', fixed = TRUE)
+  expect_match(s2, 'value="adsl_sub"', fixed = TRUE)
+})
+
 test_that("a template row's key written alone, {id, key}; the template's value again when cleared", {
   rows <- .dcard_rows(dc_tpl, NULL)
   r <- rows[[1L]]
