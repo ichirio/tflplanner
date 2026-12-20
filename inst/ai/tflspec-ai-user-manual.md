@@ -670,9 +670,6 @@ analyses do, and the figure starts from it.
   (`tfl_fig_compat()` lists the differences); `tfl_fig_calls()` lists
   extension functions offered by name.
 
-The older sheet-based figure spec (`tfl_fig_spec()`, `tfl_fig_code()`)
-remains; new work should use the design.
-
 ---
 ## 8. What the written code looks like — the plan
 
@@ -1170,7 +1167,7 @@ back): rename the value or choose another separator.
   data takes the data first: `tfl_table_plan(data, spec)`,
   `tfl_listing(data, spec)`. A template takes
   its material first and the path second: `tfl_table_spec_template(ard,
-  path)`, `tfl_fig_spec_template(adam, path)`.
+  path)`.
 - A function given something other than what it takes says what it
   wants and what it got; a file that is not there is
   `<function>(): no file '<path>'`.
@@ -1244,10 +1241,7 @@ On the API route, read the `!r` lines listed (`R CODE`) in each round's log, `ai
 `tfl_read_fig_style` `tfl_fig_setup_code` `tfl_fig_palettes` `tfl_time_unit_days` `tfl_code_labels`
 `tfl_check_fig`
 
-**Figure spec (sheets):** `tfl_fig_spec`
-`tfl_fig_spec_template` `tfl_read_fig_spec` `tfl_check_fig_spec`
-`tfl_example_fig_spec` `tfl_fig_code` `tfl_write_fig_code`
-`tfl_fig_types` `tfl_fig_catalog`
+**Figure types:** `tfl_fig_types` `tfl_fig_catalog`
 `tfl_km_summary` `tfl_legend_n`
 
 **Data:** `tfl_read_adam` `tfl_example_adam` `tfl_check_groups`
