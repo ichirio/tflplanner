@@ -206,8 +206,10 @@ test_that("the Add dialog gives a new report its analysis set", {
   s <- new_study("RA", planner = pop_planner())
   shiny::testServer(server_for("RA"), {
     rv <- session$userData$rv
+    # (styles only: a report as code, 2-4-7-3)
     session$setInputs(add = 1, modal_type = "table", modal_first = FALSE,
-                      modal_id = "9", modal_desc = "x", modal_pop = "ITT")
+                      modal_id = "9", modal_desc = "x", modal_pop = "ITT",
+                      modal_tpl_table = c("tflspec_v1/page_standard", "tflspec_v1/style_table"))
     # (the ID typed after the type's prefix: T-9)
     session$setInputs(add_ok = 1)
     expect_identical(report_population(rv$p, "T-9"), "ITT")
