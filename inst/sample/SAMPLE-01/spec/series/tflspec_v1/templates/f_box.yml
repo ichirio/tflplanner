@@ -157,7 +157,7 @@ params:
     choices: fixed
     default: false
     step: content
-    tier: usual
+    tier: key
     description: The y axis on a log scale (a PK concentration).
   y_min:
     type: number
@@ -312,7 +312,7 @@ params:
     choices: fixed
     default: bottom
     step: content
-    tier: usual
+    tier: key
     description: Where the legend goes; none for no legend.
   legend_title:
     type: string
