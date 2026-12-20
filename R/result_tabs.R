@@ -106,8 +106,11 @@ body.rp-tpl :is(#table_right, #fig_right, #lf_right) .rp-lab-plain { display: no
 $(document).on('shiny:value', function(e) {
   var pre = document.getElementById(e.name);
   if (!pre || !$(pre).closest('.rp-code-view').length) return;
+  // (the text the value brings: two values in a row would else read the
+  // first one's numbered lines back as one line)
+  var sent = typeof e.value === 'string' ? e.value : null;
   setTimeout(function() {
-    var text = pre.textContent;
+    var text = sent !== null ? sent : pre.textContent;
     pre.dataset.text = text;
     pre.innerHTML = '';
     text.split('\\n').forEach(function(l) {
