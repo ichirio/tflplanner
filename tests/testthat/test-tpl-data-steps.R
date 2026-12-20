@@ -90,19 +90,12 @@ test_that("the report's set control is for every template; a shown `population` 
 })
 
 test_that("a report's analysis set is read and set where its file has it: the data map's, else its rows', never common: (#868, A2-T)", {
-  # (a KM type's figure: its data map of steps, the set on it -- the writer's
-  # rule for a report's map, tflspec::tfl_set_report_set())
-  o <- list(kind = "figure", data = list(population = "SAF", steps = list(list(step = "read", dataset = "ADTTE"))))
-  expect_identical(.o_population(o), "SAF")
-  o2 <- .o_set_population(o, "ITT")
-  expect_identical(o2$data$population, "ITT")
-  expect_null(o2$common)
-  expect_identical(.o_population(o2), "ITT")
-  # (a data map with no set yet: the set goes onto the data)
-  o3 <- .o_set_population(list(kind = "figure", data = list(steps = list())), "ITT")
-  expect_identical(o3$data$population, "ITT")
-  expect_null(o3$common)
-  expect_null(.o_set_population(o, NA_character_)$data$population)
+  # (a figure's `data:` map is no longer read, tflspec#1268: a report's
+  # set is on its subjects row)
+  r1 <- .o_set_population(list(kind = "figure", data = list(list(id = "adsl_sub", from = "ADSL"))), "ITT")
+  expect_identical(r1$data[[1L]]$population, "ITT")
+  expect_null(r1$common)
+  expect_identical(.o_population(r1), "ITT")
   # (no data map -- a table's rows: on its subjects row, never `common:` -- A2-T)
   t1 <- .o_set_population(list(data = list(list(id = "adsl_sub", from = "ADSL"))), "SAF")
   expect_identical(t1$data[[1L]]$population, "SAF")
@@ -121,16 +114,6 @@ test_that("a report's analysis set is read and set where its file has it: the da
   f0 <- .o_set_population(f1, NA_character_)
   expect_null(f0$data)
   expect_true(is.na(.o_population(f0)))
-  # (a figure whose steps carry the set's join, read as it is; set again,
-  # the set stays on the data)
-  old <- list(id = "F-2", kind = "figure",
-              data = list(population = "SAF",
-                          steps = .tpl_steps_from("ADTTE", list(dataset = "ADSL", where = "SAFFL == \"Y\""))))
-  expect_identical(.o_population(old), "SAF")
-  o4 <- .o_set_population(old, "SAF")
-  expect_identical(names(o4$data), c("population", "steps"))
-  expect_identical(o4$data$steps, old$data$steps)
-  expect_null(o4$common)
   # (a table with no rows that make its subjects: no `common:` either -- A2-T;
   # the writer says the set is on no data)
   expect_warning(t2 <- .o_set_population(list(id = "T-1", kind = "table"), "SAF"),
