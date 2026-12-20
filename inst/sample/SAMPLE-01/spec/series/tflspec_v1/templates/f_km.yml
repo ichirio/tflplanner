@@ -27,7 +27,9 @@
 # analysis rows -- KM and EVENTS for the groups, COX only for a hazard
 # ratio, LOGRANK only for a p-value -- each placed only when asked for
 # (`when:` on a derived value, SR0104); a comparison asked of one group
-# stops before them (tfl_check_groups() on the records, SR0940).
+# stops before them (tfl_check_groups() on the records, SR0940).  The
+# intervals are at conf_level, the curves' and COX's alike; `ard_arg:`
+# declares it, so tfl_check_spec() warns of a row at another level (SR0988).
 name: f_km
 label: KM curves
 extends: [page_standard, style_figure]
@@ -122,6 +124,7 @@ params:
     type: number
     input: text
     default: !series conf_level
+    ard_arg: conf.level
     step: analysis
     tier: other
     description: The level of the confidence interval of the curves (0.95 is 95%).
