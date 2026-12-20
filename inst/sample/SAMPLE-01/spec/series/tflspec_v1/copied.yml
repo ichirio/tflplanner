@@ -72,35 +72,35 @@ templates/f_box.yml:
     version: 0.0.24.9238
     template: f_box
   at: 2026-12-18 22:40:00
-  md5: 4e19162a163a4a554ef8ce3de53441b8
+  md5: 06be1d5d2fc1debd4b3954dc0b18c181
 templates/f_forest_hr.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_forest_hr
   at: 2026-12-18 18:42:15
-  md5: 5427f767e063409bf81e2df4c4a415cf
+  md5: d6cb65ad3159017d9e33d452fa33cd76
 templates/f_km.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_km
   at: 2026-12-18 22:40:00
-  md5: 18fd10436e2321ee004aa678c26b44e5
+  md5: a1120c8d5a6cfaf4c7d58d675de38bc4
 templates/f_km_fn.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_km_fn
   at: 2026-12-19 00:10:00
-  md5: 98dd1eeef67830b4961f09b67389c68e
+  md5: 59be39b7712f6d0a5688ba253abaf91b
 templates/f_trend.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_trend
   at: 2026-12-18 22:40:00
-  md5: 93c7f271e1ff63c582c4c7b030cb283e
+  md5: d122f046aaf6b84bf7fce62a3a19f6ae
 templates/l_records.yml:
   from:
     source: package

@@ -159,7 +159,7 @@ params:
     choices: fixed
     default: true
     step: content
-    tier: usual
+    tier: key
     description: Whether the censored times are marked on the curves.
   median_line:
     type: logical
@@ -167,7 +167,7 @@ params:
     choices: fixed
     default: false
     step: content
-    tier: usual
+    tier: key
     description: Whether a dashed line at 50% is drawn (down to each group's median).
   conf_band:
     type: enum[none|pointwise]
@@ -175,19 +175,19 @@ params:
     choices: fixed
     default: none
     step: content
-    tier: usual
+    tier: key
     description: The confidence band of the curves, none or the pointwise one.
   x_breaks:
     type: list<number>
     input: text
     step: content
-    tier: usual
+    tier: key
     description: The breaks of the time axis (and the times of the number at risk); none for ggplot2's.
   x_max:
     type: number
     input: text
     step: content
-    tier: usual
+    tier: key
     label: {en: "End of the time axis", ja: "時間の軸の終わり"}
     description: "Where the time axis ends, in the time unit (it starts at 0); none - ggplot2's. Only what is shown: the estimates and the numbers at risk do not change."
     help: {ja: "時間の軸の終わり（`time_unit` の単位。始まりは 0）。指定しない時は ggplot2 が決める。表示の範囲だけを変え、推定値とリスク集合の数は変えない。"}
@@ -253,7 +253,7 @@ params:
     choices: fixed
     default: bottom
     step: content
-    tier: usual
+    tier: key
     description: Where the legend goes; none for no legend.
   legend_inside:
     type: enum[top_right|top_left|bottom_right|bottom_left]
@@ -285,7 +285,7 @@ params:
     choices: fixed
     default: true
     step: content
-    tier: usual
+    tier: key
     description: The number of subjects at risk under the curves.
   risktable_stats:
     type: list<enum[n.risk|cum.event|cum.censor|n.event|n.censor]>
