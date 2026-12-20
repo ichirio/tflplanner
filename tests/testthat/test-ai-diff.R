@@ -82,7 +82,9 @@ test_that("an inserted item of a function already there leaves the old one same"
 test_that("a figure from nothing is all added; a parsed answer works", {
   a <- tfl_ai_parse(readLines(test_path("fixtures", "ai", "figure-yaml.md")), "figure")
   d <- tfl_ai_diff(NULL, a)
-  expect_identical(d$status[d$part == "template"], "changed")
+  # (the name and each argument beside it, each a row)
+  expect_true(all(d$status[d$part == "template"] == "changed"))
+  expect_true(all(c("name", "param", "by") %in% d$field[d$part == "template"]))
   expect_identical(d$now[d$part == "template" & d$field == "name"], "tflspec_v1/f_km")
   expect_true(all(tfl_ai_diff(a$report, a)$status == "same"))
 })

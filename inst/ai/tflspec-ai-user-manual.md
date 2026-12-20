@@ -1102,7 +1102,7 @@ back): rename the value or choose another separator.
 `tfl_item_written` `tfl_item_own` `tfl_convert_sheets_to_yaml`
 `tfl_yaml_from_sheets` `tfl_sheets_from_yaml` `tfl_sheets_from_spec` `tfl_report_codelists` `tfl_write_spec_xlsx`
 `tfl_import_spec_xlsx` `tfl_schema` `tfl_schema_check` `tfl_check_spec` `tfl_check_build` `tfl_check_reports` `tfl_check_fix_text` `tfl_spec_r_exprs` `tfl_spec_rename_templates` `tfl_check_study_refs` `tfl_study_refs` `tfl_data_code` `tfl_schema_help` `tfl_ai_decisions_read` `tfl_ai_decisions_write` `tfl_ai_confirm` `tfl_content_code` `tfl_content_run` `tfl_bign_values` `tfl_bign_drop`
-`tfl_ai_unpack` `tfl_args_to_r` `tfl_args_from_r` `tfl_fig_content_from_r`
+`tfl_ai_unpack` `tfl_args_to_r` `tfl_args_from_r` `tfl_fig_content_from_design` `tfl_fig_content_from_r`
 
 **Manual:** `tflplanner_ai_manual` `tfl_adam_metadata` `tfl_ai_review`
 
@@ -1153,7 +1153,10 @@ On the API route, read the `!r` lines listed (`R CODE`) in each round's log, `ai
 `tfl_write_listing_spec` `tfl_listing` `tfl_listing_code`
 `tfl_as_listing_spec` `tfl_read_data_code`
 
-**Figures:** `tfl_fig_forest_analyses` `tfl_fig_templates` `tfl_fig_page_size` `tfl_fig_uses_ard`
+**Figure design:** `tfl_fig_design` `tfl_read_fig_design`
+`tfl_write_fig_design` `tfl_fig_design_code` `tfl_check_fig_design`
+`tfl_fig_advice` `tfl_fig_apply_fix` `tfl_fig_template` `tfl_fig_forest_analyses` `tfl_fig_templates`
+`tfl_fig_parts` `tfl_fig_objects` `tfl_fig_page_size` `tfl_fig_uses_ard` `tfl_fig_add_layer` `tfl_fig_calls` `tfl_fig_compat`
 `tfl_fig_data_name`
 `tfl_r`
 

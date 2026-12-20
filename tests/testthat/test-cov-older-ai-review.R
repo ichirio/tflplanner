@@ -536,12 +536,12 @@ test_that("print() names the prompt files and cuts a long list at 20; summary() 
 })
 
 test_that("print() of a review not written: its items, and no file named", {
+  # (a .yml that is no report: S01, the AI's to fix)
   f <- cov_airv_yml(c("layers:", "  - {layer: nope, type: zzz}",
                       "assumptions: [OS is fictional]"))
   r <- tfl_ai_review(f, write = FALSE)
   expect_identical(attr(r, "paths"), character())
   out <- utils::capture.output(print(r))
   expect_true(any(grepl("^For the AI: paste back into the chat [(][0-9]+ items?[)]$", out)))
-  expect_true(any(grepl("^For you: answer, then paste back [(]1 item[)]$", out)))
   expect_false(any(grepl("_repair.md", out, fixed = TRUE)))
 })

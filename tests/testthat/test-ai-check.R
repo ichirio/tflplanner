@@ -94,7 +94,7 @@ test_that("a figure's template: an argument it does not take, a required one mis
   expect_match(p$problem, "colour", fixed = TRUE)
   p <- tfl_ai_check(ai_fig(ai_km[!grepl("population", ai_km)]), ai_fig_ctx())
   expect_true("error" %in% p$severity)
-  expect_true(any(grepl("population", p$problem, fixed = TRUE)))
+  expect_true(any(grepl("population", p$where, fixed = TRUE) & grepl("is required", p$problem, fixed = TRUE)))
 })
 
 test_that("a figure for another report is an error", {

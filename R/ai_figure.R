@@ -61,15 +61,9 @@
 # its content run (tfl_content_run()), the PNG under the study's output path
 .ai_fig_draw <- function(st, o, out_dir) {
   ds <- st$data$datasets %||% list()
-  have <- toupper(vapply(ds, function(z) z$dataset %||% NA_character_, ""))
-  # (the datasets the resolved report's data rows read: their `from`, not
-  # a row's id: another row reads those)
-  rows <- Filter(is.list, tflspec::tfl_resolve_output(o, st)$data %||% list())
-  ids <- vapply(rows, function(a) as.character(a$id %||% NA_character_)[1L], "")
-  froms <- vapply(rows, function(a) as.character(a$from %||% NA_character_)[1L], "")
-  reads <- unique(toupper(froms[!is.na(froms) & !froms %in% ids]))
+  have <- .ai_study_datasets(st)
   data <- list()
-  for (r in reads) {
+  for (r in .ai_fig_reads(tflspec::tfl_resolve_output(o, st))) {
     i <- match(r, have)
     if (is.na(i)) tflspec::.ard_stop(sprintf("%s reads %s, which spec/data.yml does not list.", o$id, r))
     tflspec::.data_file_must_exist(r, ds[[i]]$path, ".")
@@ -85,6 +79,21 @@
   png <- file.path(out_dir, paste0(o$id, ".png"))
   ggplot2::ggsave(png, fig, width = 9, height = 5, dpi = 72)
   list(plot = fig, png = png)
+}
+
+# The datasets a resolved report's data rows read: their `from`, not a
+# row's id (another row reads those), upper case
+.ai_fig_reads <- function(ro) {
+  rows <- Filter(is.list, ro$data %||% list())
+  ids <- vapply(rows, function(a) as.character(a$id %||% NA_character_)[1L], "")
+  froms <- vapply(rows, function(a) as.character(a$from %||% NA_character_)[1L], "")
+  unique(toupper(froms[!is.na(froms) & !froms %in% ids]))
+}
+
+# The datasets a study lists (spec/data.yml), upper case
+.ai_study_datasets <- function(st) {
+  ds <- st$data$datasets %||% list()
+  toupper(vapply(ds, function(z) z$dataset %||% NA_character_, ""))
 }
 
 # A figure that draws nothing -- its data empty after its rows (a

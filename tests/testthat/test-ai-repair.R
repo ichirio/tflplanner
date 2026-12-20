@@ -15,7 +15,8 @@ test_that("the repair prompt names each problem and only the offending schema", 
   a <- ai_repair_answer()
   ctx <- tfl_ai_context("figure", output_id = "F-14-2-1", population = list(id = "FAS"))
   p <- tfl_ai_check(a, ctx)
-  expect_true(all(c("tflspec_ai", "template") %in% p$where))
+  expect_true("tflspec_ai" %in% p$where)
+  expect_true(any(startsWith(p$where, "template")))
   r <- tfl_ai_repair_prompt(a, context = ctx)
   expect_s3_class(r, "tfl_ai_text")
   for (i in seq_len(nrow(p))) {
@@ -61,10 +62,10 @@ test_that("a toc's problems bring the toc's schema; errors before warnings", {
 
 test_that("given problems are sent as they are; none is an error", {
   a <- ai_repair_answer()
-  p <- data.frame(where = "plot", problem = "the legend is missing")
+  p <- data.frame(where = "content", problem = "the reference line is missing")
   r <- tfl_ai_repair_prompt(a, p)
-  expect_match(r, "| error | plot | the legend is missing |", fixed = TRUE)
-  expect_match(r, "### plot", fixed = TRUE)
+  expect_match(r, "| error | content | the reference line is missing |", fixed = TRUE)
+  expect_match(r, "### content", fixed = TRUE)
   expect_error(tfl_ai_repair_prompt(a, p[0, ]), "no problems")
   expect_error(tfl_ai_repair_prompt(a, data.frame(x = 1)), "`where` and `problem`")
   expect_error(tfl_ai_repair_prompt(list()), "tfl_ai_answer")

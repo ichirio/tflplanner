@@ -446,8 +446,11 @@ print.tfl_ai_answer <- function(x, ...) {
     p <- .ai_problem(p, "template args", paste(
       "is not read: write the template's arguments beside `name:`",
       "(`template: {name: <template>, <argument>: <value>}`), not under `args:`"))
-    x$template <- c(tp["name"], tp[setdiff(names(tp), c("name", "args"))])
+    args <- if (is.list(tp$args)) tp$args else list()
+    x$template <- c(tp["name"], args[setdiff(names(args), names(tp))], tp[setdiff(names(tp), c("name", "args"))])
   }
+  # (no template, nothing to read: the report is not said twice)
+  if (!is.list(x$template)) return(list(report = NULL, problems = p))
   for (k in intersect(c("data", "content"), names(x))) {
     v <- x[[k]]
     if (!is.list(v) || !is.null(names(v)) ||

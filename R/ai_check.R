@@ -213,13 +213,22 @@ tfl_ai_check <- function(answer, context = NULL) {
   if (inherits(st, "error")) return(p)
   o <- .ai_fig_output(answer$report, want %||% answer$output_id %||% "F-1", context)
   # (said above, not again by the resolve)
+  ro <- NULL
   r <- tryCatch(withCallingHandlers({
     ro <- tflspec::tfl_resolve_output(o, st)
     suppressMessages(tflspec::tfl_content_code(ro, template = "items"))
     NULL
   }, tfl_plot_key_unused = function(w) invokeRestart("muffleWarning")),
   error = function(e) tflspec::.ai_one_line(conditionMessage(e)))
-  if (!is.null(r)) p <- .ai_problem(p, "template", paste("could not be written:", r))
+  if (!is.null(r)) return(.ai_problem(p, "template", paste("could not be written:", r)))
+  # (the datasets its data rows read: the study's, or its program stops)
+  have <- .ai_study_datasets(st)
+  miss <- setdiff(.ai_fig_reads(ro), have)
+  if (length(have) && length(miss)) {
+    p <- .ai_problem(p, if (length(o$data)) "data" else "template", sprintf(
+      "reads %s, which spec/data.yml does not list (its datasets: %s)",
+      paste(miss, collapse = ", "), paste(have, collapse = ", ")))
+  }
   p
 }
 

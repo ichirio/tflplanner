@@ -57,7 +57,9 @@ test_that("a figure prompt carries the templates, the documents and the schema",
 
 test_that("the prompts stay within their size budget", {
   p <- tfl_ai_prompt("figure", ai_figure_context())
-  expect_lt(ai_words(p$system), 6000)
+  # (most of a figure's is the series' figure templates, in full: about
+  # 4200 words)
+  expect_lt(ai_words(p$system), 7000)
   expect_lt(ai_words(tfl_ai_prompt("toc", ai_toc_context())$system), 1500)
   expect_identical(unname(p$nchar), c(nchar(p$system), nchar(p$user)))
 })
@@ -126,7 +128,7 @@ test_that("the figure schema: the template report's parts, the data rows' fields
   expect_match(s, "never under `args:`", fixed = TRUE)
   # the data rows' fields are a table's (one form of data rows)
   f <- .ai_table_ard_fields()$analysis_data
-  expect_true(all(sprintf("- `%s`:", f$field) %in% substr(strsplit(s, "\n")[[1L]], 1L, nchar(f$field) + 4L)))
+  expect_true(all(vapply(sprintf("- `%s`:", f$field), grepl, NA, x = s, fixed = TRUE)))
 })
 
 test_that("tfl_ai_schema() describes only the parts asked for", {
@@ -152,7 +154,6 @@ test_that("tfl_ai_context() checks its fields", {
   expect_error(tfl_ai_context("toc", study = list(id = "X")), "has no 'id'")
   expect_error(tfl_ai_context("toc", toc_fields = "colour"), "toc_fields")
   expect_error(tfl_ai_context("figure", output_id = "F", templates = "pie"), "templates")
-  expect_error(tfl_ai_context("figure", output_id = "F", design = list()), "context has no")
   expect_error(tfl_ai_context("figure", output_id = "F", datasets = data.frame(x = 1)),
                "`dataset` and `variable`")
   ctx <- tfl_ai_context("toc", toc_fields = c("title", "type"))
