@@ -35,11 +35,11 @@ dc_html <- function(own = NULL, lang = "en", tpl = dc_tpl, drawn = character(), 
 }
 
 # the data row's definitions with each field's kind of row (tflspec's
-# `rows` column), made here: subject, records, all
+# `rows` column, tflspec#1406), made here: subject, records, all (add too)
 dc_defs_rows <- function() {
   d <- dc_defs()
   d$rows <- ifelse(d$name == "population", "subject",
-                   ifelse(d$name %in% c("subjects_in", "subjects_by", "add"), "records", "all"))
+                   ifelse(d$name %in% c("subjects_in", "subjects_by"), "records", "all"))
   d
 }
 
@@ -154,8 +154,8 @@ test_that("a row the report added: the tier rule; with the definitions' kinds of
   # (added as a subject-level row: no field of the records rows)
   c3 <- dc_card(dc_html(own, defs = defs, fresh = list(data1 = "subject")), "tpl_dc3")
   expect_true(dc_up(c3, "tpl_dc3", "population"))
-  for (k in c("subjects_in", "subjects_by", "add")) expect_true(is.na(dc_up(c3, "tpl_dc3", k)), info = k)
-  expect_true(dc_up(c3, "tpl_dc3", "from"))
+  for (k in c("subjects_in", "subjects_by")) expect_true(is.na(dc_up(c3, "tpl_dc3", k)), info = k)
+  for (k in c("from", "add")) expect_false(is.na(dc_up(c3, "tpl_dc3", k)), info = k)
   # (added as a records row: no population)
   c3 <- dc_card(dc_html(own, defs = defs, fresh = list(data1 = "records")), "tpl_dc3")
   expect_true(is.na(dc_up(c3, "tpl_dc3", "population")))
@@ -171,9 +171,10 @@ test_that("a row the report added: the tier rule; with the definitions' kinds of
   # (... else the kind of the rows that name others)
   expect_identical(kind("d3"), "records")
   # (a field it has stays, whatever its kind: nothing dropped)
-  c3 <- dc_card(dc_html(list(list(id = "data1", population = "SAF", add = list("AGE"))), defs = defs), "tpl_dc3")
+  c3 <- dc_card(dc_html(list(list(id = "data1", population = "SAF", subjects_in = "adsl_sub")), defs = defs),
+                "tpl_dc3")
   expect_false(is.na(dc_up(c3, "tpl_dc3", "population")))
-  expect_false(is.na(dc_up(c3, "tpl_dc3", "add")))
+  expect_false(is.na(dc_up(c3, "tpl_dc3", "subjects_in")))
   # (the Add button: one a kind, its words translated; one without kinds)
   h <- dc_html(defs = defs)
   expect_match(h, 'id="tpl_dc_add__subject"', fixed = TRUE)
@@ -352,6 +353,19 @@ test_that("a template that extends another: its rows are its parent's, as tflspe
     expect_false(grepl('class="table table-sm small mb-0"', h, fixed = TRUE))
     expect_false(grepl("set on the report list", h, fixed = TRUE))
   })
+})
+
+test_that("a figure template's rows (f_km) as resolved for a report: each once", {
+  home <- dc_server_report("TDC4")
+  s <- open_study("TDC4")
+  o <- list(id = "F-DC-1", kind = "figure",
+            template = list(name = "tflspec_v1/f_km", args = list(by = "TRT01A", population = "SAF")))
+  tpl <- .dcard_tpl(o, s$planner$spec$study, .tpl_data_def_rows("tflspec_v1/f_km"))
+  ids <- vapply(tpl, .dcard_id, "")
+  expect_true(all(c("adsl_sub", "adtte_sub") %in% ids))
+  expect_identical(anyDuplicated(ids), 0L)
+  rows <- .dcard_rows(tpl, NULL)
+  expect_identical(anyDuplicated(vapply(rows, function(r) r$id, "")), 0L)
 })
 
 # Needs tflspec#1400 (#1379 part 1): a template report's own data: rows
