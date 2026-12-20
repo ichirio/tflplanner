@@ -83,13 +83,9 @@ report_info <- function(x, output_id) {
       l$dataset[!is.na(l$output_id) & l$output_id == output_id]
     },
     figure = {
-      d <- (x$fig_designs %||% list())[[output_id]]
-      steps <- d$data %||% list()
-      read <- unlist(lapply(steps, function(s)
-        if (isTRUE(s$step %in% c("read", "join"))) s$dataset))
-      # (a series template's figure reads its analysis data: its datasets)
+      # (a template's figure reads its analysis data: its datasets)
       ad <- .adata_rows(x, output_id)
-      read <- c(read, unlist(lapply(ad$data_id, .adata_datasets, ad = ad, po = x$ard$populations)))
+      read <- unlist(lapply(ad$data_id, .adata_datasets, ad = ad, po = x$ard$populations))
       if (length(read)) read else report_datasets(x, output_id)
     },
     character())
@@ -527,7 +523,6 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     }
   }
   if (identical(type, "figure")) {
-    out$design <- fig_design(x, output_id)
     src <- .fig_ard_source(x, output_id)
     src$step <- .step_no("ard")
     out$ard_source <- src
@@ -539,7 +534,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     # (written from the sheets -- no spec, or edits it has not taken in --
     # the figure's analysis set is still its data's `population:` as the
     # one reader says it, report_population(): tflspec makes its subjects
-    # from it, as the designer's code view does, .fig_rp_context(); A2-2)
+    # from it; A2-2)
     pop <- report_population(x, output_id)
     if (is.null(out$spec_output) && !is.na(pop)) {
       out$spec_output <- list(data = list(population = pop))

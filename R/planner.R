@@ -401,10 +401,7 @@ read_planner <- function(path) {
   p <- .planner_from_sheets(sp, pl)
   old <- attr(p, "old_data_code")
   attr(p, "old_data_code") <- NULL
-  # (a figure has a design when its file is beside the workbooks)
-  fig_dir <- file.path(dirname(path0[1L]), .fig_design_dir)
-  p <- .migrate_step_code(p, old, user,
-                          has_design = function(id) file.exists(file.path(fig_dir, paste0(id, ".yml"))))
+  p <- .migrate_step_code(p, old, user)
   .renamed_outputs(p)
 }
 
@@ -576,7 +573,7 @@ copy_output <- function(x, from, to) {
     x$lf[[sh]] <- rbind(d, own)
     rownames(x$lf[[sh]]) <- NULL
   }
-  x <- set_fig_design(x, to, fig_design(x, from))
+  x <- .set_fig_list(x, to, .fig_list(x, from))
   src <- x$outputs[x$outputs$output_id == from, , drop = FALSE]
   # the copy is the same kind of report (its report row was copied above)
   x <- add_output(x, to,
@@ -611,8 +608,8 @@ rename_output <- function(x, from, to) {
     i <- !is.na(x$lf[[sh]]$output_id) & x$lf[[sh]]$output_id == from
     x$lf[[sh]]$output_id[i] <- to
   }
-  d <- fig_design(x, from)
-  x <- set_fig_design(set_fig_design(x, from, NULL), to, d)
+  d <- .fig_list(x, from)
+  x <- .set_fig_list(.set_fig_list(x, from, NULL), to, d)
   # a table renamed: the figures that read its ARD read it under the new id
   .rename_fig_ard_refs(x, from, to)
 }
@@ -640,7 +637,7 @@ remove_output <- function(x, output_id) {
                     drop = FALSE]
     rownames(x$lf[[sh]]) <- NULL
   }
-  set_fig_design(x, output_id, NULL)
+  .set_fig_list(x, output_id, NULL)
 }
 
 # The rows of a sheet one filter shows: "" = every row, NA = the defaults,

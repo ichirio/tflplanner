@@ -2,45 +2,36 @@
 % Please edit documentation in R/fig_design.R
 \name{preview_figure}
 \alias{preview_figure}
-\title{Draw a figure from its design}
+\title{Draw a figure report}
 \usage{
-preview_figure(
-  study,
-  output_id,
-  design = fig_design(study$planner, output_id),
-  max_px = NULL
-)
+preview_figure(study, output_id, max_px = NULL)
 }
 \arguments{
 \item{study}{An \code{rtfstudy}.}
 
 \item{output_id}{The figure.}
 
-\item{design}{The design (default: the figure's).}
-
 \item{max_px}{For the screen: at most this many pixels wide (the PNG is
 drawn at a lower dpi, same size); \code{NULL} draws it as saved.}
 }
 \value{
 A list: \code{png} (the file, \code{NULL} when it failed), \code{size} (its
-\code{width}, \code{height}, \code{units} and \code{dpi}), \code{advice} (what is usually
-wanted and missing, see \code{\link[tflspec:tfl_fig_advice]{tflspec::tfl_fig_advice()}}), \code{problems} (the
-design against the schema and the data, see
-\code{\link[tflspec:tfl_check_fig_design]{tflspec::tfl_check_fig_design()}}), \code{warnings} (the figure checks and
-the plot's own warnings), \code{error} (\code{NULL} or the message), \code{code},
-\code{objects} (what the data steps made, each in short: see below).
+\code{width}, \code{height}, \code{units} and \code{dpi}), \code{problems} (the figure's ARD
+source), \code{warnings} (the figure checks and the plot's own warnings),
+\code{error} (\code{NULL} or the message), \code{code} (the program's lines run),
+\code{objects} (what the report's data rows made, each in short: see
+below).
 
-\code{objects} is a list by name (\code{df}, then each object a step makes: a
-KM fit, summary statistics, the ARD's statistics ...), each a list:
-\code{class}; for a data frame \code{rows}, \code{columns} and \code{head} (its first 6
-rows), for anything else \code{text} (the first lines it prints).  Those
-made before an error are there.
+\code{objects} is a list by the ids of the report's data rows and analysis
+items, each a list: \code{class}; for a data frame \code{rows}, \code{columns} and
+\code{head} (its first 6 rows), for anything else \code{text} (the first lines
+it prints).  Those made before an error are there.
 }
 \description{
-Runs a design's script on the study's data, as the figure's program will
-(in a temporary folder, so nothing of the study changes), and gives the
-PNG it saves -- at its size on the page (step 4, Page and output) -- with the design's problems
-and the figure checks.  The Plot Designer's preview.
+Runs the figure's own program -- its data part and the plot it draws --
+on the study's data, as the official run will (the PNG in a temporary
+folder, so nothing of the study changes), and gives the PNG at its size
+on the page (step 4, Page and output) with the figure checks.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing

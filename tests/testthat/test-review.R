@@ -219,18 +219,6 @@ test_that("a study of 200 reports is reviewed without its data in a few seconds"
   }
 })
 
-test_that("a figure's advice is in the app's language, by its sentence", {
-  local_home()
-  p <- add_output(new_planner(), "F1", type = "figure")
-  p <- set_fig_design(p, "F1", tflspec::tfl_fig_template("km_simple", group = "TRT01P"))
-  r <- review_problems(p, lang = "ja")
-  i <- which(r$rule == "F02")
-  expect_true(length(i) >= 1L)
-  expect_match(r$message[i[1L]], "リスク集合", fixed = TRUE)
-  expect_match(r$message_en[i[1L]], "number at risk", fixed = TRUE)
-  expect_match(r$hint[i[1L]], "提案", fixed = TRUE)
-})
-
 test_that("the review takes rows with a column more or less than its own", {
   a <- .rv_row("R01", "T1", args = "T1")
   b <- .rv_row("R02", "T2", args = "T2")

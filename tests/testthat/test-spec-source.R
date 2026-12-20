@@ -243,32 +243,6 @@ test_that("a save writes the files whose part changed, and reads none", {
   expect_identical(.read_meta(s$path)$title, "a title")
 })
 
-test_that("a figure design is a part: merged, or a conflict", {
-  spec_home()
-  p <- add_output(new_planner(), "F-1", type = "figure")
-  p <- add_output(p, "T-1", type = "table")
-  s <- suppressMessages(new_study("SP-3", planner = p))
-  base <- open_study("SP-3")
-  other <- base
-  other$planner <- set_fig_design(other$planner, "F-1",
-                                  tflspec::tfl_fig_template("km_simple", data = "ADTTE", group = "TRT01P"))
-  save_study(other, base = base)
-  mine <- base
-  mine$planner$outputs$description[mine$planner$outputs$output_id == "T-1"] <- "mine"
-  m <- save_study(mine, base = base)
-  expect_identical(fig_design(m$planner, "F-1")$template, "km_simple")
-  # the same design changed by both: a conflict
-  b2 <- open_study("SP-3")
-  x <- b2
-  x$planner <- set_fig_design(x$planner, "F-1", NULL)
-  save_study(x, base = b2)
-  y <- b2
-  y$planner <- set_fig_design(y$planner, "F-1",
-                              tflspec::tfl_fig_template("km_simple", data = "ADTTE2",
-                                                        group = "TRT01P"))
-  expect_error(save_study(y, base = b2), class = "tflplanner_conflict")
-})
-
 test_that("a report taken out in the app: the file the save wrote goes", {
   spec_home()
   s <- spec_study("SP-4")
