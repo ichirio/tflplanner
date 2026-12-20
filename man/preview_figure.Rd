@@ -28,10 +28,11 @@ items, each a list: \code{class}; for a data frame \code{rows}, \code{columns} a
 it prints).  Those made before an error are there.
 }
 \description{
-Runs the figure's own program -- its data part and the plot it draws --
-on the study's data, as the official run will (the PNG in a temporary
-folder, so nothing of the study changes), and gives the PNG at its size
-on the page (step 4, Page and output) with the figure checks.
+Runs the figure's program -- its data part, which draws the figure: a
+template report's from its cards, a report of its own code from that
+code -- on the study's data, as the official run will (the PNG in a
+temporary folder, so nothing of the study changes), and gives the PNG at
+its size on the page (step 4, Page and output) with the figure checks.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing

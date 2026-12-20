@@ -118,10 +118,11 @@
 
 #' Draw a figure report
 #'
-#' Runs the figure's own program -- its data part and the plot it draws --
-#' on the study's data, as the official run will (the PNG in a temporary
-#' folder, so nothing of the study changes), and gives the PNG at its size
-#' on the page (step 4, Page and output) with the figure checks.
+#' Runs the figure's program -- its data part, which draws the figure: a
+#' template report's from its cards, a report of its own code from that
+#' code -- on the study's data, as the official run will (the PNG in a
+#' temporary folder, so nothing of the study changes), and gives the PNG at
+#' its size on the page (step 4, Page and output) with the figure checks.
 #'
 #' @param study An `rtfstudy`.
 #' @param output_id The figure.
@@ -158,7 +159,9 @@ preview_figure <- function(study, output_id, max_px = NULL) {
 }
 
 # preview_figure(): the ARD it prints from is the study ARD's rows as they
-# are (.fig_ard_rows())
+# are (.fig_ard_rows()).  One way for every figure: the report's program,
+# its data part, leaves the figure -- `content` (a template report's cards,
+# a report of its own code), or `plot`
 .preview_figure <- function(study, output_id, max_px = NULL) {
   # its size on the page (step 3)
   sz <- .fig_size_of(study$planner, output_id)
@@ -169,10 +172,10 @@ preview_figure <- function(study, output_id, max_px = NULL) {
   problems <- data.frame(part = character(), field = character(), problem = character(),
                          stringsAsFactors = FALSE)
   # its ARD: the rows of its source, in `ard`; their problems
-  need <- tryCatch(.fig_ard_need(study$planner, output_id), error = function(e) NA_character_)
+  src <- tryCatch(.fig_ard_source(study$planner, output_id), error = function(e) list(kind = "none"))
   ap <- tryCatch(.fig_ard_problems(study, output_id), error = function(e) NULL)
   if (NROW(ap)) problems <- rbind(problems, ap[c("part", "field", "problem")])
-  ard <- if (!is.na(need)) .fig_ard_rows(study, output_id)
+  ard <- tryCatch(.fig_ard_rows(study, output_id), error = function(e) NULL)
   tmp <- tempfile("tflplanner-fig-")
   dir.create(tmp)
   owd <- setwd(tmp)
@@ -181,15 +184,9 @@ preview_figure <- function(study, output_id, max_px = NULL) {
   # the days in a month ... as the study's setup sets them
   u <- .study_time_units(study$path)
   for (k in names(u)) assign(k, u[[k]], envir = e)
-  # an ARD the figure reads that has no rows yet (not made, or a run that
-  # stopped half way): said so, not as the first statistic it misses
-  no_ard <- if (!is.na(need) && !NROW(ard)) {
-    sprintf(tr("The ARD of %s has no rows yet: make it (step %s, or an official run in Runs)."),
-            need, .step_no("ard"))
-  }
   warns <- character()
   # the report's own program, its data part (the data rows: their objects,
-  # the fits and values of its analysis items, the plot), run from the
+  # the fits and values of its analysis items, the figure), run from the
   # study folder; the ARD it reads is the preview's
   dl <- tryCatch(.with_study_code(.report_program(study$planner, output_id, part = "data", todo = FALSE)),
                  error = function(e) e)
@@ -200,8 +197,15 @@ preview_figure <- function(study, output_id, max_px = NULL) {
   }
   if (inherits(dl, "error")) dl <- character()
   # (kept up to the line that draws it at its size: made below, at the preview's)
-  k <- grep("^plot <- fig_sized[(]", dl)
+  k <- grep("^(content|plot) <- fig_sized[(]", dl)
   if (length(k)) dl <- dl[seq_len(k[1L] - 1L)]
+  # an ARD the program reads that has no rows yet (not made, or a run that
+  # stopped half way): said so, not as the first statistic it misses
+  no_ard <- if (src$kind %in% c("own", "table") && !NROW(ard) &&
+                any(grepl("read_ard(", dl, fixed = TRUE))) {
+    sprintf(tr("The ARD of %s has no rows yet: make it (step %s, or an official run in Runs)."),
+            src$id, .step_no("ard"))
+  }
   grDevices::pdf(NULL)
   dev <- grDevices::dev.cur()
   on.exit(if (dev %in% grDevices::dev.list()) grDevices::dev.off(dev),
@@ -220,9 +224,13 @@ preview_figure <- function(study, output_id, max_px = NULL) {
       NULL
     }, error = function(err0) conditionMessage(err0), finally = setwd(tmp))
   }
-  fig <- if (is.null(err)) get0("plot", envir = e, inherits = FALSE)
-  if (is.null(err) && !inherits(fig, "ggplot")) {
-    err <- tr("The figure's program draws no plot (`plot`, a ggplot).")
+  # (the figure it leaves: `content`, else `plot`)
+  fig <- if (is.null(err)) {
+    Find(function(g) inherits(g, "ggplot"),
+         lapply(c("content", "plot"), get0, envir = e, inherits = FALSE))
+  }
+  if (is.null(err) && is.null(fig)) {
+    err <- tr("The figure's program draws no figure (`content` or `plot`, a ggplot).")
   }
   png <- NULL
   if (is.null(err)) {

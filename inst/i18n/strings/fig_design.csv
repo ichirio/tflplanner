@@ -5,4 +5,4 @@
 " (its own size)","（Figure そのもの）"
 "The figure's program could not be written:","Figure のプログラムを書けませんでした:"
 "The figure has no program yet: choose its template or write its code in the content step.","Figure にまだプログラムがありません。コンテンツの手順でテンプレートを選ぶか、コードを書いてください。"
-"The figure's program draws no plot (`plot`, a ggplot).","Figure のプログラムが図（`plot`、ggplot）を描きません。"
+"The figure's program draws no figure (`content` or `plot`, a ggplot).","Figure のプログラムが図（`content` または `plot`、ggplot）を描きません。"

@@ -177,6 +177,20 @@ test_that("a template figure with analyses of its own reads its own ARD; one wit
   expect_identical(.fig_ard_source(p, "F-14-2-3")$kind, "table")
 })
 
+test_that("preview_figure() draws a template figure as a figure of its own code: its program's data part", {
+  skip_if_not_installed("ggsurvfit")
+  s <- fig_ard_study()
+  s$planner <- do.call(tpl_fig_planner, c(list(s$planner, "tflspec_v1/f_km", "F-9-3"), km_survival_args))
+  r <- suppressWarnings(preview_figure(s, "F-9-3", max_px = 600))
+  expect_null(r$error)
+  expect_true(file.exists(r$png))
+  expect_true("adtte_sub" %in% names(r$objects))
+  # a figure of its own code, the same way
+  r <- suppressWarnings(preview_figure(s, "F-14-2-1", max_px = 600))
+  expect_null(r$error)
+  expect_true(file.exists(r$png))
+})
+
 test_that("a template figure's ARD tabs are on when it makes an ARD (f_forest_hr, f_trend), off when it does not (f_km) (#514)", {
   s <- fig_ard_study()
   p <- tpl_fig_planner(s$planner, "tflspec_v1/f_forest_hr", "F-9-1", param = "PFS", population = "SAF",
