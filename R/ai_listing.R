@@ -31,8 +31,10 @@
   par_rx <- "\\bPARAM(CD|N)?\\b"
   says_par <- function(x) any(grepl(par_rx, unlist(lapply(x, as.character))))
   d <- o[["data"]]
-  # (the report's data rows, a flat list; the listing prints the last, spec 9-3)
-  ad <- if (is.list(d) && is.null(names(d))) Filter(is.list, d) else list()
+  # (the report's data rows; the listing prints the last, spec 9-3)
+  # (in the model the rows are the ARD's analysis_data; a flat `data:` list is the same)
+  ad <- Filter(is.list, c(if (is.list(d) && length(d) && is.null(names(d))) d,
+                          if (is.list(o[["ard"]]$analysis_data)) o[["ard"]]$analysis_data))
   ad_ids <- vapply(ad, function(a) .ai_scalar_text(a[["id"]]) %||% NA_character_, "")
   data_id <- if (length(ad) && !is.na(ad_ids[length(ad)])) ad_ids[length(ad)]
   if (is.null(data_id)) {

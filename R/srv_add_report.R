@@ -1110,7 +1110,7 @@
       sprintf(t("Required arguments are empty: %s. The preview waits for them."),
               paste(miss, collapse = ", ")))
     if (part != "head") {
-      none <- !any(sec_of %in% part) && !(part == "data" && own_data)
+      none <- !any(sec_of %in% part)
       # (a template with no page arguments: no card, the step is the page's)
       if (none && part == "page") return(NULL)
       # (a step the template puts nothing in: no card, the step starts
@@ -1128,7 +1128,7 @@
           missing_alert,
           # (the analysis set of a template that takes it from the report:
           # shown, #751 item 6)
-          if (part == "data" && !own_data && !pop_of_report) .tpl_pop_view_ui(.tpl_pop_view(p, id), t),
+          if (part == "data" && !pop_of_report) .tpl_pop_view_ui(.tpl_pop_view(p, id), t),
           if (pop_of_report) shiny::selectInput("tpl_report_pop", tpl_label(prm_all$population),
                                                 pop_choices(pid),
                                                 selected = pid, width = "100%"),
