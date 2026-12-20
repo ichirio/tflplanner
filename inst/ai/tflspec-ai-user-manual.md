@@ -215,14 +215,13 @@ stops and names the ARD program to run first.
 | a listing written in code (`listing_spec()` / `plan_listing()`), back to a listing spec | `tfl_as_listing_spec(x, output_id, dataset = )` |
 | the document / its code / its file | `tfl_report(spec, output_id, content = plan)` / `tfl_report_code(spec)` / `tfl_report_path(spec)` |
 | a listing's program / its pages | `tfl_listing_code(spec)` / `tfl_listing(data, spec)` |
-| a figure: start / check / write the script / its size on the page | `tfl_fig_template()` / `tfl_check_fig_design()` / `tfl_fig_design_code()` / `tfl_fig_page_size()` |
-| a figure report's content of function calls; a design as one; a ggplot2 program as one | `tfl_content_code(report)` / `tfl_content_run(report, data)` (§7.1); `tfl_fig_content_from_design(design)`; `tfl_fig_content_from_r(code)` (its objects of constants read in place, `pd <- position_dodge(0.3)`); a named plot `tfl_plot(name, items)` |
+| a figure report's content of function calls; a ggplot2 program as one | `tfl_content_code(report)` / `tfl_content_run(report, data)` (§7.1); `tfl_fig_content_from_r(code)` (its objects of constants read in place, `pd <- position_dodge(0.3)`); a named plot `tfl_plot(name, items)` |
 | an item's arguments as R text, and back (the builder's R form) | `tfl_args_to_r(fn, args)` / `tfl_args_from_r(fn, text)` |
 | review the whole definition: errors, what is probably wrong, what to set by hand | `tfl_review_spec(spec, ard, listings, figures)`; against the data: `facts = tfl_data_facts(data, populations = ard)`; the rules: `tfl_review_rules()`; each row's sentence is `template` filled with `args` (`message` is the two put together; the sentences beyond the rules': `tfl_review_templates()`) |
 | attach this manual to a chat session | `tflplanner_ai_manual()` (its path) |
 | draft a study's specs from its TOC and shells in an AI chat | `tflplanner_ai_manual(dir)` writes the kit to attach; `tfl_ai_unpack(answer, dir)` writes the answer into a study folder; `tfl_ai_review(dir, toc = )` checks it (§9.3) |
 | draft tables' report files (the report SPEC) from a TOC / SHELL workbook with an AI chat | `tfl_ai_study_init()`, `tfl_ai_adam_summary()`, `tfl_ai_read_shell()`, `tfl_ai_batches()` → `tfl_ai_context("table", ...)` → `tfl_ai_prompt("table", ctx)` → the chat → `tfl_ai_parse()` → `tfl_ai_check()` → `tfl_ai_unpack()` (§9.1) |
-| draft a TOC or a figure design with an AI chat | `tfl_ai_context()` → `tfl_ai_prompt()` → the chat → `tfl_ai_parse()` → `tfl_ai_check()` (problems: `tfl_ai_repair_prompt()`) → `tfl_ai_diff()` (§9.2) |
+| draft a TOC or a figure with an AI chat | `tfl_ai_context()` → `tfl_ai_prompt()` → the chat → `tfl_ai_parse()` → `tfl_ai_check()` (problems: `tfl_ai_repair_prompt()`) → `tfl_ai_diff()` (§9.2) |
 
 ### 4.1 How the columns are named
 
@@ -467,7 +466,7 @@ listing's file is §11's; a figure's §7's.
 
 ---
 
-## 7. Figure design (YAML)
+## 7. A figure (YAML)
 
 **A figure on a series template takes the template's arguments only.**
 A report `template: {name: tflspec_v1/f_km, population: FAS, param: OS,
@@ -480,10 +479,6 @@ report's own is added to `data:` (a flat list of data rows, as a table's).  Its 
 draw is a `content:` item after it (`- geom_hline: {yintercept: 0.5}`).
 
 A figure report's `content:` is written as **function calls** (§7.1).
-The figure designer's design below -- its pieces (`km_curve`, `line` ...)
-and `plot:` settings -- is the old form: still read and written, until the
-designer works in function calls; `tfl_fig_content_from_design(design)`
-converts one (the same figure: its layers' data, labels and axes).
 
 ### 7.1 A figure report's content: one item a call
 
@@ -567,31 +562,9 @@ content:
   with `file` (`{output_id}.png`) the figure's code saves the image there
   too, in `format` (png, svg, pdf).
 
-`tfl_fig_design()`, `tfl_read_fig_design()` / `tfl_write_fig_design()`
-(one `.yml` a figure), `tfl_fig_design_code()` writes the ggplot2 script,
-`tfl_check_fig_design()` / `tfl_fig_advice()` check it, `tfl_fig_template()`
-starts one (`tfl_fig_templates()` lists 38, each with its `category` --
-the clinical category of `tfl_fig_catalog()` -- and the `data` it reads:
-`"ADTR + ADRS"` both, `"ADLB / ADVS + ADSL"` one of ADLB / ADVS and ADSL),
-`tfl_fig_parts()` lists every piece and field, `tfl_fig_objects()` the
-object each piece reads.
+`tfl_fig_templates()` lists the figure templates, each with its `category`
+and the `data` it reads.
 
-```yaml
-template: km_risk_table
-plot: {x_label: Time (Months), colour_by: TRT01A, legend: inside}
-layers:                                 # what is drawn, in order
-- {layer: km_curve}
-- {layer: risk_table}                   # method: panel (default) | add_risktable
-```
-
-- The script (`tfl_fig_design_code()`) has two sections: `# ---- data ----`
-  (one pipe an object, the code lists on `df`, the axis breaks, a panel's
-  data) and `# ---- plot ----` (the palette, then one `+` chain into the
-  figure; a panel under it is a chain of its own, joined on the last
-  line: `plot <- plot / p_risk + plot_layout(heights = )`).  With
-  `setup = TRUE` (a report program, after the study's figure setup) it has
-  no header and no `library()`; its attributes `reads`, `libs`, `needs`
-  say what it needs.
 - The KM template (`tflspec_v1/f_km`) draws with ggsurvfit and
   fit with survival: both are Suggests, not installed with the packages --
   `install.packages(c("ggsurvfit", "survival"))` before the first KM figure.
@@ -608,37 +581,18 @@ layers:                                 # what is drawn, in order
   `"HR {estimate} (95% CI {conf.low}, {conf.high})"` --,
   `digits`; placed by `x`, `y`, `hjust`, `vjust`, `size`) as
   `annotate("text", label = ard_value(ard, ...))`.  The code's attribute
-  `ard` is `TRUE` then; `tfl_check_fig_design(design, ard = <the ARD>)`
-  looks for each address in it.  `ard_value()`, `ard_stats()` and
+  `ard` is `TRUE` then; the check looks for each address in the ARD.  `ard_value()`, `ard_stats()` and
   `ard_fingerprint()` are study helpers (`tfl_helpers_code()`).
-- A forest plot's numbers are an ARD of its own: `tfl_fig_template("forest_hr",
-  data, param, pop, group, subgroups = "SEX, AGEGR1", ref = <the reference
-  arm, put first; NULL: the first level>, comparison = <the one arm to show
-  against the reference>)` reads `ard_stats` of the analyses `HR`,
+- A forest plot's numbers are an ARD of its own: the forest template
+  reads `ard_stats` of the analyses `HR`,
   `HR_SEX`, `HR_AGEGR1` (a Cox model of all subjects, one within each
   subgroup variable through `cards::ard_strata()`, each a `custom`
   analysis), which `tfl_fig_forest_analyses()` gives as rows of the
-  `analysis_data` / `analyses` sheets (`attr(design, "analyses")`).  Its
+  `analysis_data` / `analyses` sheets.  Its
   text at the right -- N, the estimate (95% CI) -- is the layer
   `text_column` (`data`, `y`, `columns: "N = n_obs | Hazard ratio (95%
   CI) = txt"`, `width`), a panel of its own: panels go below the plot or
   at its right, not both.  `errorbar_h` is the horizontal error bar.
-- `layers`: catalog layers (`line`, `point`, `errorbar`, `boxplot` … see
-  `tfl_fig_add_layer()`), `geom` (any geom by name), `call` (any function:
-  `fn`, `package`, `data`, `aes`, `pos`, `args`), `layer_code`, `figure`.
-- `plot.add`: `call`s written after the figure's settings (`theme()`,
-  `scale_*()`, `facet_*()`, `labs()` …).
-- Raw R inside a value is the `!r` tag: `labels: !r scales::label_number()`
-  (`tfl_r()` in R).
-- Composed figures: `plots:` (name → a whole design) and `compose:`
-  (`layout: km | box`, `add:` patchwork calls).
-- `ggplot2_version: "3.5"` or `"4.0"` writes the script for that version
-  (`tfl_fig_compat()` lists the differences); `tfl_fig_calls()` lists
-  extension functions offered by name.
-
-The older sheet-based figure spec (`tfl_fig_spec()`, `tfl_fig_code()`,
-`tfl_fig_km()`, `tfl_fig_waterfall()` …) and the quick figure functions
-remain; new work should use the design.
 
 ---
 ## 8. What the written code looks like — the plan
@@ -831,12 +785,12 @@ tfl_ai_unpack(a, "study")                           # spec/outputs/<id>.yml, spe
   study folder -- nothing is run.  `tfl_ai_unpack()` writes the files;
   the batches add up in one folder.
 
-### 9.2 A TOC or a figure design: the toc and figure tasks
+### 9.2 A TOC or a figure: the toc and figure tasks
 
 tflspec makes the prompt and reads the answer; it sends nothing (no HTTP
 client, no key). `tfl_ai_tasks()` lists what can be drafted: `toc` (the
 study's list of outputs, read through `tfl_read_toc()`), `figure` (one
-report's whole design, checked by `tfl_check_fig_design()`) and `table`
+figure report: a template and its arguments, data rows and `content:` items) and `table`
 (§9.1). The prompt
 carries the schema (`tfl_ai_schema()`, generated from what tflspec reads)
 and the study's names and labels (`tfl_ai_context()`), never the data's
@@ -850,7 +804,7 @@ ctx <- tfl_ai_context("figure", output_id = "F-14-2-1",
 prompt <- tfl_ai_prompt("figure", ctx)    # format(prompt): paste into the chat
 answer <- tfl_ai_parse(reply_text, "figure")
 problems <- tfl_ai_check(answer, ctx)     # errors: send tfl_ai_repair_prompt(answer, problems)
-tfl_ai_diff(current_design, answer)       # what to accept, piece by piece
+tfl_ai_diff(current, answer)              # what to accept, piece by piece
 ```
 ### 9.3 A whole study at once: the kit
 
@@ -892,7 +846,7 @@ datasets = )` take the same frame.
 study folder and splits what it finds by who acts: **the AI** (an output
 or a title not the TOC's, `(N=80)` where `(N={n})` belongs, analyses no
 table uses, no `_assumptions.yml`, every error and check of
-`tfl_review_spec()` / `tfl_check_fig_design()`, each report file's items
+`tfl_review_spec()`, each report file's items
 against the schema: K16 an error, K17 an argument the function does not
 have, K18 an `!r` where the schema has a form of its own) and **the
 person** (each assumption; each analysis set's flag, percentage's
@@ -1106,7 +1060,6 @@ is written as workbooks and read back with `tfl_write_spec_xlsx()` /
 | `tfl_table_plan_*()`, `tfl_plan_digits()` … | rtfreporter's `plan_*()` verbs, piped after `tfl_table_plan()` |
 | `tflspec::table_plan()`, `tflspec::plan_apply()` | `rtfreporter::table_plan()`, `rtfreporter::plan_apply()` (or bare, after `library(rtfreporter)`) |
 | `tfl_read_spec()`, `tfl_spec()` | `tfl_read_table_spec()` / `tfl_read_report_spec()` / `tfl_read_ard_spec()` / `tfl_read_listing_spec()`, by kind |
-| `tfl_fig_design_write()`, `tfl_write_fig_yaml()` | `tfl_write_fig_design()` |
 | `tfl_ard_normalize()`, `tfl_plan()`, `tfl_plan_*()`, `tfl_apply_plan()` | rtfreporter's `normalize_ard()`, `table_plan()`, `plan_*()`, `plan_apply()` |
 | `spread_ard()`, `plan_fmt()`, `plan_header_style()` / `plan_col_style()` / `plan_zone_style()` | `widen_ard()`, `plan_digits(.rows = )`, `plan_cell_style()` |
 | `table_plan(stats =, value =, na =, notes =, sort_stat =, sep =)` | `plan_cells()`, `plan_sort(stat =)`, `plan_columns(sep =)` |
@@ -1149,7 +1102,7 @@ back): rename the value or choose another separator.
 `tfl_item_written` `tfl_item_own` `tfl_convert_sheets_to_yaml`
 `tfl_yaml_from_sheets` `tfl_sheets_from_yaml` `tfl_sheets_from_spec` `tfl_report_codelists` `tfl_write_spec_xlsx`
 `tfl_import_spec_xlsx` `tfl_schema` `tfl_schema_check` `tfl_check_spec` `tfl_check_build` `tfl_check_reports` `tfl_check_fix_text` `tfl_spec_r_exprs` `tfl_spec_rename_templates` `tfl_check_study_refs` `tfl_study_refs` `tfl_data_code` `tfl_schema_help` `tfl_ai_decisions_read` `tfl_ai_decisions_write` `tfl_ai_confirm` `tfl_content_code` `tfl_content_run` `tfl_bign_values` `tfl_bign_drop`
-`tfl_ai_unpack` `tfl_args_to_r` `tfl_args_from_r` `tfl_fig_content_from_design` `tfl_fig_content_from_r`
+`tfl_ai_unpack` `tfl_args_to_r` `tfl_args_from_r` `tfl_fig_content_from_r`
 
 **Manual:** `tflplanner_ai_manual` `tfl_adam_metadata` `tfl_ai_review`
 
@@ -1200,10 +1153,7 @@ On the API route, read the `!r` lines listed (`R CODE`) in each round's log, `ai
 `tfl_write_listing_spec` `tfl_listing` `tfl_listing_code`
 `tfl_as_listing_spec` `tfl_read_data_code`
 
-**Figure design:** `tfl_fig_design` `tfl_read_fig_design`
-`tfl_write_fig_design` `tfl_fig_design_code` `tfl_check_fig_design`
-`tfl_fig_advice` `tfl_fig_apply_fix` `tfl_fig_template` `tfl_fig_forest_analyses` `tfl_fig_templates`
-`tfl_fig_parts` `tfl_fig_objects` `tfl_fig_page_size` `tfl_fig_uses_ard` `tfl_fig_add_layer` `tfl_fig_calls` `tfl_fig_compat`
+**Figures:** `tfl_fig_forest_analyses` `tfl_fig_templates` `tfl_fig_page_size` `tfl_fig_uses_ard`
 `tfl_fig_data_name`
 `tfl_r`
 

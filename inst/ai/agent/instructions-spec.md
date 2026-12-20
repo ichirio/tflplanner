@@ -5,8 +5,7 @@ A draft is a report file, `ai/spec/outputs/<id>.yml`, in the form above
 these only: `id`, `kind`, `label`, `tokens`, `template`,
 `codelists` (before `data`), `data`, `analysis`, `content`
 (several objects: its named items, placed by `page: layout:`), `page`,
-`note`, and `ai` last; a figure also `plot`,
-`figure`, `plots`, `compose`, `ggplot2_version`.  Any other key stops the
+`note`, and `ai` last.  Any other key stops the
 read: one message a file, each key and how to fix it.  It holds the
 report's skeleton and nothing of its look:
 
@@ -41,9 +40,8 @@ report's skeleton and nothing of its look:
   template does not fit: write the argument.  Write the template you took
   and why as one `ai: confirm` item, `{where: template, item: <template>,
   why: <one sentence>}`;
-- a figure's layers (a design's `layers`): `content:` items, one a layer,
-  the layer's name the key -- `{layer: hline, yintercept: 40, linetype:
-  dashed}` is `- hline: {yintercept: 40, linetype: dashed}`;
+- a figure's own layers: `content:` items, one a layer, the layer's
+  name the key -- `- geom_hline: {yintercept: 40, linetype: dashed}`;
 - the digits, only when the shell shows them (`xx.x`): in the cell
   templates (`{mean:.1f} ({sd:.2f})`) or a `plan_digits` item; a shell
   without them takes the study's default -- do not ask (except a summary
@@ -253,12 +251,8 @@ page:
 A figure's draft goes into the program as you write it, so the build holds
 it to these rules (every agent of tflspec#512 tripped on them):
 
-- A `code` step's text is pasted as it is: it assigns its own object
-  (`sm <- df |> ...`); `out:` only names it.
-- A dataset is in reach only when a `read` or `join` step names it (a
-  `subset` step does not load one); to use ADSL in a code step, read it.
-- The `args` of a `plot.add` call or a `call` layer are a mapping, one key
-  an argument; an R value is `!r` (`breaks: !r c(0.5, 1, 2)`,
+- A data row's `then:` text is pasted as it is.
+- The `args` of a `content:` item are a mapping, one key an argument; an R value is `!r` (`breaks: !r c(0.5, 1, 2)`,
   `axis.text.x: !r element_text(angle = 45)`); a plain value is plain
   (`scales: free_x`, not `'"free_x"'`).
 - A list of numbers under `template:` (`x_breaks: [0.25, 0.5, 1, 2, 4]`)
@@ -483,7 +477,6 @@ otherwise, and a condition copied as it is can keep no record.
 | `analysis: {analyses: [...]}` | `analysis: [...]`: the list itself; the map of only `analyses:` is not read |
 | `data: {source: ard}` in a table | nothing: a table always reads its ARD |
 | a table's rework steps under `data:` or `ard: data:` | the first item of `content:`: `- rework: {steps: [...]}` |
-| a figure's `layers: [{layer: hline, yintercept: 40}]` | `content: [{hline: {yintercept: 40}}]`: one `content:` item a layer; `layers:` is not read |
 | `kind: Table` | `kind: table` |
 
 ## Before you save a draft: read it once more

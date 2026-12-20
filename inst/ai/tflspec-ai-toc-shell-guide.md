@@ -563,21 +563,21 @@ arguments: `population`, `param`, `by`, ...), its own `data:` rows if the
 template's do not do it (a flat list, as a table's), and `content:` items
 after the template's: its layers, then its settings, `rtfplot` last.  A
 `data:` map (`{source: ..., steps: ...}`) is a check error.  Start from
-the template (`tfl_fig_templates()`) that matches the shell; the usual
-shells:
+the template (`tfl_fig_templates()`, the study's series' templates listed
+in `ai/templates.md`) that matches the shell.  There is no figure design
+file and no `plot:`: the look is the template's arguments.  The usual
+shells, and what to read off them:
 
-| Shell | `template` | The plot's items | What to read off the shell |
-|---|---|---|---|
-| Kaplan-Meier curves, number at risk below | `km_risk_table` (no risk table: `km_simple`) | `ggsurvfit`, `add_censor_mark`, `geom_hline` (the median line), the axes, `labs`; the number at risk a plot of its own, `tfl_risk_panel`, under it (`wrap_plots`) -- or `add_risktable` on the curves | the time axis's unit and label; the groups (the legend); `PARAMCD` from the title ("Time to First Dermatologic Event" → ask for the code); censor marks; a median line |
-| mean over visits with error bars | `mean_se` / `mean_sd` / `mean_ci` | `ggplot`, `geom_line`, `geom_point`, `geom_errorbar` (dodged) | the parameter; the visits (the axis); SE vs SD vs CI from the title or the legend |
-| boxplots by arm | `box_by_visit` / `box_by_group` / `box_change` | `ggplot`, `geom_boxplot` | the parameter, the visit |
-| waterfall of best change | `waterfall_response` / `waterfall_plain` | `ggplot`, `geom_col`, `geom_hline` (20 %, -30 %) | the parameter; the reference lines |
-| swimmer | `swimmer_*` | `ggplot`, `geom_segment`, `geom_point` | the events in the legend |
-| forest plot of subgroups | `forest_hr` / `forest_or` | `ggplot`, `geom_vline`, `geom_errorbar`, `geom_point`, `scale_x_log10`; the text at its right a plot of its own, `tfl_text_column` (`wrap_plots`) | the subgroups listed; the comparison arm |
+| Shell | What to read off the shell |
+|---|---|
+| Kaplan-Meier curves, number at risk below (`tflspec_v1/f_km`) | the time axis's unit and label; the groups (the legend); `PARAMCD` from the title ("Time to First Dermatologic Event" → ask for the code); censor marks; a median line |
+| mean over visits with error bars | the parameter; the visits (the axis); SE vs SD vs CI from the title or the legend |
+| boxplots by arm | the parameter, the visit |
+| waterfall of best change | the parameter; the reference lines (20 %, -30 %) |
+| swimmer | the events in the legend |
+| forest plot of subgroups | the subgroups listed; the comparison arm |
 
-- A request that answers with templates (the study's series' templates,
-  listed in `ai/templates.md`, not the designer's presets above) has one for
-  a Kaplan-Meier shell, `tflspec_v1/f_km`, with the form written as its
+- A Kaplan-Meier shell is `tflspec_v1/f_km`, with the form written as its
   arguments: the survival (`y_type: survival, median_line: true,
   risktable: true, conf_band: none, summary_stats: [pvalue],
   censor_mark: true, legend_position: inside`) or the cumulative percentage
@@ -586,11 +586,11 @@ shells:
   FDA STF Figures 1, 4 and 13).
 - The template's rows make the summary and the fit.  Say which time unit
   you assumed: a KM shell in months over an `AVAL` in days.
-- The axes' titles are `labs: {x: ..., 'y': ...}`, the shell's text
-  exactly; the legend `theme: {legend.position: bottom}`; the arms'
-  colours `scale_colour_tfl: {palette: treatment}`, the theme `theme_tfl:
-  {}` (the company standard).  The axes' ranges and breaks are
-  `scale_x_continuous` / `scale_y_continuous` and `coord_cartesian`.
+- The axes' titles, ranges and the legend are the template's arguments
+  (`x_label`, `y_label`, `x_max`, `legend_position`; `tfl_arg_defs()`),
+  the shell's text exactly.  The arms' colours and the theme are the
+  study's figure style, not an argument.  What no argument does is a
+  `content:` item after the template's.
 - `mapping:` holds columns only (`colour: TRTA`); a fixed colour or size is
   the function's own argument (`colour: grey50`), never in `mapping:`.
 - A figure that prints a table's numbers (a median, a hazard ratio) reads
@@ -868,7 +868,7 @@ A description, not a picture: a line per arm through the mean at each
 visit, an error bar of one standard error, the arms side by side; x:
 Visit in visit order, baseline to cycle 9; y: "Mean (SE) Systolic Blood Pressure (mmHg)";
 the legend below.
-→ `template: {name: mean_se, population: SAF, param: SYSBP, by: TRT01A}`:
+→ `template: {name: tflspec_v1/f_trend, from: ADVS, population: SAF, param: SYSBP, by: TRT01A}`:
 the safety set is the argument `population: SAF`; no `flag` on `SAFFL`.
 `SYSBP` is assumed: a question.  The arms, `TRT01A`, are written (a
 figure's group has no default).  The records are one row of the report's
@@ -876,12 +876,9 @@ own in `data:`: the shell's visits are a `where:`, the visit order a
 `levels:`: `data: [{id: advs_sub, from: ADVS, where: 'AVISITN <= 8',
 levels: {AVISIT: {order_by: AVISITN}}}]`.  The mean and its standard
 error (`sm`) are the template's own: they are not written.
-→ `content`: `ggplot: {}`, then `geom_line`, `geom_point` and
-`geom_errorbar` on `sm` (`data: sm`, their `mapping`, dodged by
-`position_dodge(width = 0.3)`), `scale_colour_tfl` (the treatment
-palette), `labs: {x: Visit, 'y': Mean (SE) Systolic Blood Pressure
-(mmHg)}`, `theme_tfl`, `theme: {legend.position: bottom}`, and
-`rtfplot: {render_dpi: 300}`.
+→ The axis titles and the legend position are the template's arguments
+(`tfl_arg_defs(template = "tflspec_v1/f_trend")`), the shell's text exactly:
+no `content:` item.
 
 ### `spec/_assumptions.yml` of `06`
 
