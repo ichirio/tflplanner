@@ -16,7 +16,9 @@ dcard_map <- function() {
     row("adtte_sub", "records", "add", "{by}", "by", "param"),
     row("adtte_sub", "records", "when", "{has_cmp}", "has_cmp", "param"),
     row("adtte_cmp", "records", "id", "adtte_cmp"),
-    row("adtte_cmp", "records", "where", "{rec_where}", c("where", "param"), "part", via = "rec_where"))
+    row("adtte_cmp", "records", "where", "{rec_where}", c("where", "param"), "part", via = "rec_where"),
+    row("adtte_cmp", "records", "then", "dplyr::mutate({by} = {cmp_groups})", c("by", "ref_group"), "part",
+        via = "cmp_groups"))
   m$order <- seq_len(nrow(m))
   m
 }
@@ -84,6 +86,16 @@ test_that("a computed value in a field: its params, each an input, and what it i
   expect_false(grepl('id="dcp_rec_where"', r, fixed = TRUE))
   expect_match(r, "Made from the template's arguments: rec_where", fixed = TRUE)
   expect_false(grepl('data-field="when"', h, fixed = TRUE))
+})
+
+test_that("a computed value among fixed code: a chip, and only the params the text does not name on their own line", {
+  h <- dcard_html()
+  r <- substring(h, regexpr('data-row="adtte_cmp"', h))
+  r <- substring(r, regexpr('data-field="then"', r))
+  expect_match(r, 'rp-dc-comp">cmp_groups<', fixed = TRUE)
+  expect_match(r, "ref_group:", fixed = TRUE)
+  expect_false(grepl("by:", r, fixed = TRUE))
+  expect_match(r, 'value="TRT01P"[^>]*readonly', perl = TRUE)
 })
 
 test_that("a template row's fixed field is an input like an own row's; a changed one shows the template's value", {

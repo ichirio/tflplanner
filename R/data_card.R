@@ -55,7 +55,7 @@
   note <- function(...) shiny::div(class = "text-muted rp-dc-note", ...)
   inp <- function(id, v, ph = NULL, title = NULL, cls = "", size = NULL, ro = FALSE) shiny::tags$input(
     type = "text", id = id, value = v %||% "", placeholder = ph, title = title, size = size,
-    readonly = if (ro) NA, class = paste("form-control form-control-sm", cls))
+    readonly = if (ro) NA, class = paste("form-control form-control-sm", cls, if (ro) "bg-light"))
   # (a param's input once: drawn again, its value read only)
   ro_val <- function(nm) shiny::div(class = "form-control form-control-sm bg-light rp-dc-ro", value(nm) %||% "")
   first <- function(nm) {
@@ -90,14 +90,24 @@
           shiny::tagList(param_ui(nm) %||% inp(input_id(nm), value(nm), ph = nm),
                          note(sprintf(t("Template argument %s"), nm)))
       },
-      part = shiny::div(class = "rp-dc-part font-monospace small d-flex flex-wrap align-items-center gap-1",
-        lapply(.dcard_split(f$text), function(b) if (is.null(b$param)) shiny::span(b$text) else
-          # (a value the template computes, {rec_where}: its params, each
-          # an input, named -- what it is made from said below)
-          if (!b$param %in% prm) shiny::tagList(lapply(prm, function(nm) shiny::span(
-            class = "d-inline-flex align-items-center gap-1 me-2",
-            shiny::span(class = "text-muted", paste0(nm, ":")), part_in(nm)))) else part_in(b$param)),
-        made_from(f)),
+      part = {
+        bits <- .dcard_split(f$text)
+        # (a value the template computes, {rec_where}: its code when known,
+        # else its name; the params it is made from, those the text does
+        # not name itself, each an input on a line of their own)
+        made <- setdiff(prm, .dcard_params_in(f$text))
+        shiny::tagList(
+          shiny::div(class = "rp-dc-part font-monospace small d-flex flex-wrap align-items-center gap-1",
+            lapply(bits, function(b) if (is.null(b$param)) shiny::span(b$text) else
+              if (!b$param %in% prm) shiny::span(class = "badge text-bg-light border rp-dc-comp",
+                computed(b$param) %||% b$param) else part_in(b$param))),
+          if (length(made)) shiny::div(
+            class = "rp-dc-part font-monospace small d-flex flex-wrap align-items-center gap-1",
+            lapply(made, function(nm) shiny::span(
+              class = "d-inline-flex align-items-center gap-1 me-2",
+              shiny::span(class = "text-muted", paste0(nm, ":")), part_in(nm)))),
+          made_from(f))
+      },
       # (the code a computed value makes, as the report's params make it)
       fixed = shiny::tagList(
         shiny::div(class = "font-monospace small rp-dc-ro", .dcard_fill(f$text, computed)),
