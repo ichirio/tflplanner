@@ -1605,7 +1605,7 @@
   }
   # a template figure: drawn here from the template's items
   # (tflspec::tfl_content_run(), the figure as its program makes it), the
-  # PNG in the Report result tab
+  # PNG in the Result tab
   tpl_fig <- shiny::reactiveVal(NULL)
   # what the figure's own ARD of the preview was made from (a table's is kept
   # by its Update preview; ard_preview_state())
@@ -1637,7 +1637,7 @@
         d$ard <- a$ard
         if (identical(src$kind, "own")) {
           # (the ARD result tab shows it; what it was made from says when it is outdated)
-          ard_res(list(ard = a$ard, scope = id, seconds = a$seconds))
+          ard_res(list(ard = a$ard, objects = a$objects, scope = id, seconds = a$seconds))
           tpl_fig_ard(list(id = id, print = .ard_print(current_study(), id)))
           rv$ard_ver <- rv$ard_ver + 1L
         }
@@ -1697,8 +1697,8 @@
         shiny::tags$img(src = paste0("data:image/png;base64,", jsonlite::base64_enc(bytes)),
                         style = "max-width: min(100%, 760px); border: 1px solid #dee2e6"))
     }
-    # (not a card: it sits in the Report result tab; the expanded code is in
-    # Report code)
+    # (not a card: it sits in the Result tab; the expanded code is in
+    # R code)
     body
   })
   output$tpl_card <- shiny::renderUI({
@@ -1743,9 +1743,9 @@
   shiny::observe({
     id <- tpl_now()
     on <- !is.null(id) && .report_uses_ard(rv$p, id)
-    session$sendCustomMessage("rp-ard-tabs", list(on = on, tip = t("This report uses no ARD.")))
+    session$sendCustomMessage("rp-ard-tabs", list(on = on))
   })
-  # ARD code: the code that makes the ARD, as Report code shows its program
+  # ARD code: the code that makes the ARD, as R code shows its program
   tpl_ard_program <- shiny::reactive({
     id <- tpl_now()
     shiny::req(id)
@@ -1811,7 +1811,7 @@
   tpl_data_want <- shiny::debounce(shiny::reactive({
     id <- tpl_now()
     tabs <- switch(report_kind(), table = "table_right", listing = "lf_right", figure = "fig_right", NULL)
-    shiny::req(id, tabs, identical(input[[tabs]], "data"), !identical(input$step, "page"))
+    shiny::req(id, tabs, identical(input[[tabs]], "result"), identical(input$step, "data"))
     again <- sum(unlist(lapply(c("", "_lf", "_fig"), function(x) input[[paste0("tpl_data_again", x)]])),
                  rv$ard_ver %||% 0)
     list(id = id, code = tpl_data_code(), again = again)
@@ -1845,6 +1845,39 @@
       }, error = function(e) list(objects = list(), error = conditionMessage(e)))
     tpl_data_res(c(w, r))
   })
+  # The analysis step's objects (#1290, 4-1-2-5): those the analysis
+  # program made at the last Update preview -- the ARD or any other --
+  # one shown at a time; a pick shows another one kept, nothing is run
+  # (8-7-7)
+  tpl_objs <- shiny::reactive({
+    id <- tpl_now()
+    shiny::req(id)
+    rv$ard_ver
+    r <- ard_res()
+    if (!is.null(r) && identical(r$scope, id) && !is.null(r$objects)) r$objects else
+      .ard_objects_kept(current_study(), id)
+  })
+  # The step's part of the report's SPEC (#1290, 4-1-2-3): as written (the
+  # template's arguments of the step, the report's own items of it) and
+  # expanded with its template; read only -- the edits are the cards'
+  tpl_spec_of <- shiny::reactive({
+    id <- tpl_now()
+    shiny::req(id)
+    sp <- tryCatch(.code_spec(rv$p), error = function(e) NULL)
+    o <- sp$outputs[[id]]
+    shiny::req(!is.null(o))
+    list(id = id, o = o, where = sp$where[[id]] %||% paste0(id, ".yml"),
+         expanded = tryCatch(tflspec::tfl_template_to_spec(o, sp$study), error = function(e) NULL))
+  })
+  # (the whole SPEC, both, in a dialog: a link under the step's, 4-1-2-4)
+  shiny::observeEvent(input$tpl_spec_show, {
+    x <- tpl_spec_of()
+    shiny::showModal(shiny::modalDialog(
+      title = sprintf(t("SPEC of %s (read only)"), x$id),
+      .tpl_spec_view(x$where, .yaml_of_output(x$o),
+                     if (!is.null(x$expanded)) .yaml_of_output(x$expanded), t, key = "_all"),
+      size = "l", easyClose = TRUE, footer = shiny::modalButton(t("Close"))))
+  })
   # (a pane for each kind of template report: an output id is in the page once)
   for (sfx in c("", "_lf", "_fig")) local({
     sfx <- sfx
@@ -1864,7 +1897,7 @@
       id <- tpl_now()
       shiny::req(id)
       r <- tpl_data_res()
-      .tpl_data_sets_ui(if (!is.null(r) && identical(r$id, id)) r, t)
+      .tpl_data_sets_ui(if (!is.null(r) && identical(r$id, id)) r, t, key = paste0("data", sfx))
     })
     output[[paste0("tpl_ard_pane", sfx)]] <- shiny::renderUI({
       id <- tpl_now()
@@ -1878,12 +1911,26 @@
         return(shiny::tagList(
           shiny::p(class = "small text-muted mb-1", t("Update preview to see the ARD this report's analyses make.")), run))
       }
-      shiny::tagList(
-        if (tpl_ard_outdated(id)) {
-          shiny::p(class = "small text-warning mb-1", t("ARD outdated: Update preview"))
-        },
-        run,
-        shiny::div(class = "rp-resize", DT::DTOutput(paste0("tpl_ard_table", sfx), height = "auto", fill = FALSE)))
+      old <- if (tpl_ard_outdated(id)) {
+        shiny::p(class = "small text-warning mb-1", t("ARD outdated: Update preview"))
+      }
+      # (the ARD's line, a code report's above its tabs: here, #1290)
+      line <- tryCatch({
+        pb <- sheet_rows(rv$p, "layout", id)$pages_page_by
+        pb <- .split_list(pb[!is.na(pb)][1L] %||% NA_character_)
+        .ard_card_ui(ard_card_summary(meta_of(id), page_by = pb, tr = t), t, all = FALSE)
+      }, error = function(e) NULL)
+      objs <- tpl_objs()
+      bodies <- c(list(ard = shiny::tagList(
+        run, shiny::div(class = "rp-resize", DT::DTOutput(paste0("tpl_ard_table", sfx), height = "auto", fill = FALSE)))),
+        Map(function(nm, x) .tpl_obj_body(nm, x, t), setdiff(names(objs), "ard"), objs[setdiff(names(objs), "ard")]))
+      note <- if (length(bodies) == 1L) {
+        # (its rows taken from the study's ARD: no program ran -- fetch_ard())
+        if (identical(tryCatch(ard_info(current_study(), id)$made, error = function(e) NULL), "study")) {
+          t("Its ARD is the study's (an official run's): the analysis program did not run here, so only the ARD is listed.")
+        } else t("Update preview lists the other objects the program makes.")
+      }
+      shiny::tagList(old, line, .tpl_objs_ui(paste0("ard", sfx), bodies, t, note = note))
     })
     output[[paste0("tpl_ard_table", sfx)]] <- DT::renderDT({
       id <- tpl_now()
@@ -1898,6 +1945,7 @@
                     options = list(pageLength = 50, scrollX = TRUE, scrollY = "55vh",
                                    scrollCollapse = TRUE, dom = "tip"))
     })
+    # (R code: the analysis program, whole -- 4-1-2-3)
     output[[paste0("tpl_ard_code", sfx)]] <- shiny::renderText(tpl_ard_program())
     output[[paste0("tpl_ard_code_head", sfx)]] <- shiny::renderUI({
       id <- tpl_now()
@@ -1905,28 +1953,25 @@
       shiny::p(class = "small text-muted mb-1",
                shiny::code(file.path(study_layout()[["programs_ard"]], .ard_prog_name(id))))
     })
+    # SPEC: the step's part of the report's SPEC (the page step's is the
+    # page's own pane, page_spec_view); a report that makes no ARD, its
+    # content's in the analysis step (as its other tabs)
+    output[[paste0("tpl_step_spec", sfx)]] <- shiny::renderUI({
+      x <- tpl_spec_of()
+      st <- input$step %||% "data"
+      if (identical(st, "ard") && !.report_uses_ard(rv$p, x$id)) st <- "content"
+      shiny::req(st %in% c("data", "ard", "content"))
+      part <- .tpl_step_spec(x$o, x$expanded, st)
+      shiny::tagList(
+        .tpl_spec_view(x$where, .yaml_of_output(part$written),
+                       if (!is.null(part$expanded)) .yaml_of_output(part$expanded), t, key = sfx),
+        shiny::tags$button(
+          type = "button", class = "btn btn-sm btn-link p-0 small",
+          onclick = "Shiny.setInputValue('tpl_spec_show', Math.random(), {priority: 'event'})",
+          t("The report's SPEC as written, and expanded with its template (read only)")))
+    })
     # SPEC: the report's YAML file as written, and expanded (the template's
     # items with the report's over them), read only
-    output[[paste0("tpl_spec_yaml", sfx)]] <- shiny::renderUI({
-      id <- tpl_now()
-      shiny::req(id)
-      sp <- tryCatch(.code_spec(rv$p), error = function(e) NULL)
-      o <- sp$outputs[[id]]
-      shiny::req(!is.null(o))
-      yaml_of <- function(x) tryCatch({
-        f <- tempfile("tflplanner-tpl", fileext = ".yml")
-        on.exit(unlink(f), add = TRUE)
-        tflspec::tfl_write_output(x, f)
-        paste(readLines(f, encoding = "UTF-8", warn = FALSE), collapse = "\n")
-      }, error = function(e) conditionMessage(e))
-      expanded <- tryCatch(tflspec::tfl_template_to_spec(o, sp$study), error = function(e) NULL)
-      shiny::tagList(
-        shiny::p(class = "small text-muted mb-1", shiny::code(sp$where[[id]] %||% paste0(id, ".yml"))),
-        shiny::div(class = "rp-code", shiny::tags$pre(class = "small rp-flow", yaml_of(o))),
-        if (!is.null(expanded)) shiny::tagList(
-          shiny::h6(class = "small fw-bold mt-2 mb-1", t("Expanded (read only)")),
-          shiny::div(class = "rp-code", shiny::tags$pre(class = "small rp-flow", yaml_of(expanded)))))
-    })
     output[[paste0("tpl_code_expanded", sfx)]] <- shiny::renderUI({
       id <- tpl_now()
       shiny::req(id)

@@ -287,9 +287,9 @@ test_that("a program is written with the view ahead of the spec, like the one fr
   expect_false(anyNA(p$sheets$codelists$output_id))
   expect_false(is.null(.code_spec(p)))
   ahead <- cl_ahead(p)
-  # (the view ahead of its spec is bridged into a temporary study, PR-3b:
-  # one report, one program by either path)
-  expect_false(is.null(attr(.code_spec(ahead), "bridged")))
+  # (the view ahead of its spec is bridged -- that report alone, #1203 G1 --
+  # not the planner's own spec, PR-3b: one report, one program by either path)
+  expect_false(identical(.code_spec(ahead), ahead$spec))
   for (id in c("DM", "DM2", "DM3")) {
     a <- program_code(p, id)
     b <- expect_no_error(program_code(cl_ahead(p, id), id))
