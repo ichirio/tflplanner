@@ -666,9 +666,8 @@ analyses do, and the figure starts from it.
   (`tfl_fig_compat()` lists the differences); `tfl_fig_calls()` lists
   extension functions offered by name.
 
-The older sheet-based figure spec (`tfl_fig_spec()`, `tfl_fig_code()`,
-`tfl_fig_km()`, `tfl_fig_waterfall()` …) and the quick figure functions
-remain; new work should use the design.
+The older sheet-based figure spec (`tfl_fig_spec()`, `tfl_fig_code()`)
+remains; new work should use the design.
 
 ---
 ## 8. What the written code looks like — the plan
@@ -1142,6 +1141,8 @@ is written as workbooks and read back with `tfl_write_spec_xlsx()` /
 | `table_plan(stats =, value =, na =, notes =, sort_stat =, sep =)` | `plan_cells()`, `plan_sort(stat =)`, `plan_columns(sep =)` |
 | `plan_stub(into =)`, `show = FALSE`, `plan_col_header(n =)`, `plan_paginate_cols(carry =)` | `name =`, `keep = FALSE`, `values = list(n = )`, `keep =` |
 | layout `stub_into`, `group_show`, `colpages_carry`, `pages_by` | `stub_name`, `group_keep`, `colpages_keep`, `group_page = TRUE` + `group_col` |
+| `tfl_tpl()`, `tpl_demog()` and the other `tpl_*()`, `tfl_templates()`, `tfl_template_expand()`, `tfl_template_routes()` (the former registered templates) | a template of a series: `template: {name: tflspec_v1/t_summary, ...}` |
+| `tfl_fig_km()`, `tfl_fig_waterfall()` and the other quick figures, `tfl_fig_list_template()`, `tfl_plot_sankey()` | a series figure template (`tflspec_v1/f_km`), or a figure design from `tfl_fig_template()` |
 | an ARD back to an ARD spec (`tfl_as_ard_spec()`) | none: an ARD has no data paths, populations, `where` or `derive`, so a spec made from it could not make it again. An existing analysis comes in through CDISC ARS: `tfl_ars_to_specs()` |
 
 A workbook with a former column is refused with the column to write instead.
@@ -1161,9 +1162,8 @@ back): rename the value or choose another separator.
   `tfl_ard_code(spec, output_id)`, `tfl_table_code(spec, output_id)`,
   `tfl_report(spec, output_id, content)`. A function that makes pages from
   data takes the data first: `tfl_table_plan(data, spec)`. A template takes
-  its material first and the path second: `tfl_fig_list_template(adam, path)`.
-- `tfl_plot_*()` draw one part (`tfl_plot_sankey()`); `tfl_fig_*()` make a
-  figure from ADaM (`tfl_fig_km()`).
+  its material first and the path second: `tfl_fig_spec_template(adam,
+  path)`.
 - A function given something other than what it takes says what it
   wants and what it got; a file that is not there is
   `<function>(): no file '<path>'`.
@@ -1185,9 +1185,7 @@ back): rename the value or choose another separator.
 
 **A study's folders and its programs' files (what the study's program generator reads as values):** `tfl_study_layout` `tfl_study_program_files` `tfl_setup_values` `tfl_setup_program` `tfl_report_program` `tfl_ard_program` `tfl_builtin_standards` `tfl_read_code_templates` `tfl_write_code_templates` `tfl_read_setup_code` `tfl_write_setup_code`
 
-**Template SPEC (prototype):** `tfl_tpl` `tfl_tpl_args` `tfl_tpl_help` `tfl_templates` `tfl_template_expand` `tfl_template_to_spec` `tfl_template_routes` `tfl_template` `tfl_param` `tfl_template_params` `tfl_template_run` `tfl_test_templates` `tfl_template_resolve` `tfl_report_params` `tfl_arg_defs` `tfl_choice_sources` `tfl_fn_defs` `tfl_object_defs` `tfl_series_list`
-`tpl_demog` `tpl_summary` `tpl_disposition` `tpl_ae_pt_freq` `tpl_ae_max_grade` `tpl_hierarchical`
-`tpl_shift` `tpl_lab_shift` `tpl_listing` `tpl_km_table` `tpl_param_change` `tpl_pk_conc` `tpl_lab_abnormal` `tpl_ae_eair` `tpl_ancova` `tpl_mean_se` `tpl_mean_ci` `tpl_waterfall` `tpl_forest_hr` `tpl_forest_layout` `tpl_orr` `tpl_stat_block` `tpl_ae_overview`
+**Template SPEC:** `tfl_template_to_spec` `tfl_template_resolve` `tfl_report_params` `tfl_arg_defs` `tfl_choice_sources` `tfl_fn_defs` `tfl_object_defs` `tfl_series_list`
 
 **Template SPEC, series (versioned folders of templates; a study copies a whole series, `tflplanner::tfl_copy_templates(study, series = "tflspec_v1")`, or the templates its reports use into `spec/series/<series>/` and reads only its copy; the copy functions are tflplanner's):** `tfl_series_dir` `tfl_series_read` `tfl_series_look_from_sheets` `tfl_with_series_fns`
 
@@ -1236,17 +1234,11 @@ On the API route, read the `!r` lines listed (`R CODE`) in each round's log, `ai
 `tfl_read_fig_style` `tfl_fig_setup_code` `tfl_fig_palettes` `tfl_time_unit_days` `tfl_code_labels`
 `tfl_check_fig`
 
-**Figure spec (sheets) and quick figures:** `tfl_fig_spec`
+**Figure spec (sheets):** `tfl_fig_spec`
 `tfl_fig_spec_template` `tfl_read_fig_spec` `tfl_check_fig_spec`
-`tfl_example_fig_spec` `tfl_fig_code` `tfl_write_fig_code` `tfl_fig_schema`
-`tfl_fig_types` `tfl_fig_catalog` `tfl_fig_list_template`
-`tfl_fig_list_code` `tfl_fig_km` `tfl_fig_waterfall` `tfl_fig_swimmer`
-`tfl_fig_forest` `tfl_fig_individual` `tfl_fig_ae_dot`
-`tfl_fig_butterfly` `tfl_fig_edish` `tfl_fig_sankey` `tfl_fig_sunburst`
+`tfl_example_fig_spec` `tfl_fig_code` `tfl_write_fig_code`
+`tfl_fig_types` `tfl_fig_catalog`
 `tfl_km_summary` `tfl_legend_n`
-
-**Sankey / sunburst:** `tfl_plot_sankey`
-`tfl_sankey_data` `tfl_plot_sunburst` `tfl_sunburst_data`
 
 **Data:** `tfl_read_adam` `tfl_example_adam` `tfl_check_groups`
 

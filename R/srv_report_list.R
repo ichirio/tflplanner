@@ -360,7 +360,7 @@
   # -- where the user is ---------------------------------------------------
   # A report's screens are the Reports tab's sub-tabs (the list, its
   # content by its kind, its page, its code); the logic knows them by the
-  # pages they were: tables / lf / designer (content), report_spec (page).
+  # pages they were: tables / lf / content, report_spec (page).
   report_kind <- shiny::reactive({
     id <- current()
     if (is.null(id)) "" else report_info(rv$p, id)$type
@@ -375,7 +375,7 @@
       data = "ard",
       ard = "ard",
       content = switch(report_kind(), table = "tables", listing = "lf",
-                       figure = "designer", "outputs"),
+                       figure = "content", "outputs"),
       page = if (identical(input$page_right, "code")) "code" else "report_spec",
       "outputs")
   })
@@ -383,7 +383,7 @@
   go <- function(where) {
     # (`adata`: the analysis data, step 1; `data` is the Data tab's name)
     step <- switch(where, adata = "data", ard = "ard",
-                   tables = , lf = , designer = "content",
+                   tables = , lf = , content = "content",
                    report_spec = "page", NULL)
     if (is.null(step)) return(bslib::nav_select("nav", where))
     # (a template report has no ARD step: its step 1 is the content's)

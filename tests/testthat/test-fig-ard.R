@@ -153,26 +153,6 @@ test_that("the preview prints the table's medians", {
   expect_identical(nrow(r$problems), 0L)
 })
 
-test_that("the designer: an ARD piece's code is its whole term, its summary its address", {
-  d <- sample_fig_design("F-14-2-3")
-  make <- function(d, codelists = TRUE) .fig_design_script(d, "F-14-2-3")
-  code <- make(d)
-  k <- which(vapply(d$layers, function(l) identical(l$layer, "ard_number"), NA))
-  for (i in k) {
-    x <- strsplit(.piece_code(code, d, list(sec = "layers", i = i), make), "\n", fixed = TRUE)[[1L]]
-    # its label made before the plot, then its annotate (#347)
-    expect_match(x[[1L]], "^ard_label_[0-9]+ <- paste0[(]$")
-    expect_true("  annotate(" %in% x)
-    expect_match(x[[length(x)]], "^  [)]")
-    # (a median's label: its text, then the number)
-    if (identical(d$layers[[i]]$analysis_id, "KM")) {
-      expect_match(x[[2L]], d$layers[[i]]$label |> sub(pattern = "[{]value[}]", replacement = "") |>
-                     sub(pattern = ": $", replacement = ""), fixed = TRUE)
-    }
-  }
-  expect_identical(.pd_summary(d$layers[[k[1L]]]), "KM prob estimate TRT01A = Drug X")
-})
-
 test_that("a table deleted, or an analysis dropped from it: the figure's checks say so", {
   s <- fig_ard_study()
   p <- s$planner
@@ -256,7 +236,7 @@ test_that("the study review lists a figure's ARD problems as F04-F08, each with 
   expect_identical(r$rule, "F04")
   expect_identical(r$args[[1L]], "T-GONE")
   expect_match(r$message, "(deleted, or renamed by hand)", fixed = TRUE)
-  # made, then a piece the ARD cannot answer: F08, in the designer
+  # made, then a piece the ARD cannot answer: F08, in the figure's content
   expect_true(suppressMessages(update_study_ard(s, "T-14-2-2"))$ok)
   expect_identical(nrow(rv(s)), 0L)
   d <- fig_design(s$planner, "F-14-2-3")
@@ -268,7 +248,7 @@ test_that("the study review lists a figure's ARD problems as F04-F08, each with 
   expect_identical(r$level, "error")
   expect_identical(r$sheet, "design")
   expect_identical(r$row, sprintf("layers[%d] ard_number", k))
-  expect_identical(.review_target(r, s$planner)$go, "designer")
+  expect_identical(.review_target(r, s$planner)$go, "content")
 })
 
 test_that("set_fig_own_analyses() writes a design's analyses to the figure's ARD definition (#293 P6)", {

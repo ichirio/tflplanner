@@ -132,7 +132,7 @@ test_that("a part in a few words: none, a long text cut, a design, a vector", {
   s <- .part_summary(cur, inc, c("meta:title", "meta:compound", "fig:F1"))
   expect_identical(s[1], "none \u2192 New")
   expect_identical(s[2], paste0(strrep("x", 37), "... \u2192 short"))
-  expect_identical(s[3], "a design \u2192 a design")
+  expect_identical(s[3], "its settings \u2192 its settings")
 })
 
 test_that("a copy in a zip is read like a folder", {

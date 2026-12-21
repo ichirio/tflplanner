@@ -13,7 +13,7 @@ utils::globalVariables(c(
   "ard_state_view", "ard_target", "ard_valid", "arg_hint", "argl",
   "arms_id", "ask_id", "bform_drawn", "bid", "bstate", "builder_case",
   "builder_exc_ui", "builder_guard", "builder_rows_ui",
-  "builder_templates", "bump", "cl_fig", "cl_lf", "current",
+  "builder_templates", "bump", "cl_lf", "current",
   "current_study", "data_choices", "data_counts", "data_files",
   "data_pill", "data_words", "data_words_list", "den_choices", "dirty",
   "discard_now", "forms_rebase",
