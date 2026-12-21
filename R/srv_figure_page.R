@@ -42,7 +42,17 @@
     }
     shiny::tagList(img(png), caption)
   }
-  output$builder_preview <- shiny::renderUI({
+  # the preview at its full size, in a dialog (as the page step's first
+  # page, page_full; .pv_fit_js leaves a dialog's unfitted)
+  shiny::observeEvent(input$pv_full, {
+    shiny::showModal(shiny::modalDialog(
+      title = t("The table as it will print"), size = "xl", easyClose = TRUE,
+      shiny::uiOutput("builder_preview_full"),
+      footer = shiny::modalButton(t("Close"))))
+  })
+  output$builder_preview_full <- shiny::renderUI(builder_preview_ui())
+  output$builder_preview <- shiny::renderUI(builder_preview_ui())
+  builder_preview_ui <- function() {
     # no ARD yet: the note above says it, with its button; here only a word
     if (identical(builder_case(), "meta")) {
       return(shiny::div(class = "small text-muted",
@@ -73,7 +83,7 @@
                             preview_html(pv$pages, max_pages = max(3L, at, na.rm = TRUE), body_in = body_in)))
     }
     shiny::tagList(note, preview_html(pv$pages, body_in = body_in))
-  })
+  }
   output$part_spec_note <- shiny::renderUI({
     pn <- bpart_name()
     if (!nzchar(pn) || !identical(bpart()$id, current())) return(NULL)

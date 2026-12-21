@@ -613,40 +613,41 @@ preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL
 }
 
 # A printed table wider than its pane: shrunk to the pane's width (no
-# column hidden past its edge, #1203 G5), at least half its size; a click
-# shows it at full size, scrolled sideways, and back.  The texts of its
-# tip: #rp-pv-texts (app_ui())
+# column hidden past its edge, #1203 G5) while "Fit to width" is on -- on
+# by default, remembered in this browser, as the page step's first page
+# (.result_tabs_js) -- its full size in a dialog (pv_full).  The dialog's
+# is not fitted.
 .pv_fit_js <- "
 (function() {
   var ro = window.ResizeObserver ? new ResizeObserver(function(es) {
     // (its width only: the zoom changes its height, which would come back)
     es.forEach(function(e) { if (e.target.clientWidth !== e.target.rpW) rpPvFit(e.target); });
   }) : null;
-  function say(k) { var s = document.getElementById('rp-pv-texts'); return s ? (s.getAttribute('data-' + k) || '') : ''; }
+  window.rpPvFitOn = function() {
+    try { return window.localStorage.getItem('rp-pv-fit') !== '0'; } catch (e) { return true; }
+  };
   window.rpPvFit = function(w) {
     var tb = w.querySelector('table.rp-pv');
     if (!tb || !w.clientWidth) return;
     w.rpW = w.clientWidth;
     tb.style.zoom = '';
+    if (!rpPvFitOn() || w.closest('.modal')) return;
     var need = tb.scrollWidth, have = w.clientWidth;
-    var full = w.classList.contains('rp-pv-full');
-    var z = (!full && need > have + 1) ? Math.max(0.5, have / need) : 1;
-    if (z < 1) tb.style.zoom = z;
-    w.classList.toggle('rp-pv-fitted', z < 1);
-    w.classList.toggle('rp-pv-wide', need > have + 1);
-    w.title = z < 1 ? say('fit') : (full && need > have + 1 ? say('full') : '');
+    if (need > have + 1) tb.style.zoom = have / need;
   };
   function all() {
     document.querySelectorAll('.rp-pv-wrap').forEach(function(w) {
       if (ro && !w.rpObserved) { w.rpObserved = true; ro.observe(w); }
       rpPvFit(w);
     });
+    $('#pv_fit').toggleClass('active', rpPvFitOn());
   }
+  window.rpPvFitSet = function(on) {
+    try { window.localStorage.setItem('rp-pv-fit', on ? '1' : '0'); } catch (e) {}
+    all();
+  };
   $(document).on('shiny:value', function() { setTimeout(all, 0); });
   $(document).on('shown.bs.tab', function() { setTimeout(all, 0); });
-  $(document).on('click', '.rp-pv-wrap.rp-pv-wide', function() {
-    this.classList.toggle('rp-pv-full');
-    rpPvFit(this);
-  });
+  $(document).on('shown.bs.modal', function() { setTimeout(all, 0); });
 })();
 "
