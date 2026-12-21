@@ -266,3 +266,18 @@
                  shiny::div(class = cls[i], body[i])
                }))))
 }
+
+# A part of the study tab folded by default, its counts on its heading
+# line (#1203 G12: the series' values and the copies made the tab about
+# 4,800 px long).  Opened or closed by the person, it stays so when drawn
+# again (input$<id>_open).
+.series_fold <- function(id, head, note, body, open = FALSE) {
+  shiny::tags$details(
+    id = id, class = "rp-series-fold", open = if (isTRUE(open)) NA,
+    ontoggle = sprintf("Shiny.setInputValue('%s_open', this.open)", id),
+    shiny::tags$summary(
+      class = "mt-3 mb-1",
+      shiny::span(class = "h6", head),
+      if (length(note) && nzchar(note)) shiny::span(class = "small text-muted ms-2", note)),
+    body)
+}
