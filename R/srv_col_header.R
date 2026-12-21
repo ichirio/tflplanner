@@ -576,9 +576,12 @@
     card <- ard_card_summary(m, page_by = pb, tr = t)
     # Update preview: needed only when the ARD is missing or outdated
     # (its mark), the cards' changes are shown without it
-    btn <- shiny::div(class = "d-flex align-items-center gap-1 mb-1 rp-pv-bar",
-                      preview_button("b_preview", id, "btn-sm btn-outline-primary py-0"),
-                      help_tip(t(.preview_tip)))
+    btn <- shiny::tagList(
+      shiny::div(class = "d-flex align-items-center gap-1 mb-1 rp-pv-bar",
+                 preview_button("b_preview", id, "btn-sm btn-outline-primary py-0"),
+                 help_tip(t(.preview_tip))),
+      # (a template report's analysis step: the object shown, #1290)
+      shiny::div(class = "rp-step-ard-only", shiny::uiOutput("tpl_obj_ui")))
     if (is.null(card$rows)) {
       return(shiny::tagList(btn, shiny::div(class = "rp-ard-card text-muted", card$line)))
     }

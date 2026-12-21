@@ -404,7 +404,9 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
 #'   saved to its own file, `output/ard/report/<id>.rds`, with its record
 #'   `<id>.csv`; the study's working folder has no collected study ARD).
 #' @param timeout Seconds to allow.
-#' @return A list: `ard` (or `NULL`), `error`, `log`, `seconds`, `code`.
+#' @return A list: `ard` (or `NULL`), `objects` (the other objects the code
+#'   makes, glanced at: a data frame's first rows, anything else as it
+#'   prints), `error`, `log`, `seconds`, `code`.
 #' @examples
 #' # a home in the temporary folder: used in this R session only, nothing
 #' # is written to your settings
@@ -436,11 +438,16 @@ run_ard <- function(study, output_id = NULL, timeout = 600) {
   f <- file.path(tmp, "make_ard.R")
   res <- file.path(tmp, "ard.rds")
   t0 <- Sys.time()
+  # (the other objects it makes glanced at where they were made: the
+  # analysis step's list, #1290)
+  objs <- file.path(tmp, "objects.rds")
   px <- .run_rscript(c(code, sprintf("saveRDS(ard, %s)", encodeString(
-    normalizePath(res, "/", FALSE), quote = "\""))), study$path, timeout,
+    normalizePath(res, "/", FALSE), quote = "\"")),
+    .glance_lines("globalenv()", .analysis_object_names(code), objs)), study$path, timeout,
     file = f)
   ok <- file.exists(res)
   list(ard = if (ok) readRDS(res),
+       objects = if (ok && file.exists(objs)) readRDS(objs),
        error = if (!ok) paste(utils::tail(strsplit(px$stdout, "\n")[[1L]],
                                          15L), collapse = "\n"),
        log = px$stdout,

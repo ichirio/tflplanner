@@ -27,8 +27,10 @@ result_tabs_ui <- function(id, spec, code, result, lang = "en", selected = "spec
       if (!is.null(data)) bslib::nav_panel(tr("Data", lang), value = "data", shiny::div(class = "pt-2", data)),
       # (a template report's ARD is made in steps of its own, code => result,
       # after its SPEC and before the report's -- tabs shown only for such a report)
-      if (!is.null(ard_code)) bslib::nav_panel(tr("ARD code", lang), value = "ard_code", shiny::div(class = "pt-2", ard_code)),
-      if (!is.null(ard)) bslib::nav_panel(tr("ARD result", lang), value = "ard", shiny::div(class = "pt-2", ard)),
+      # (the analysis step's: the object chosen above the tabs, the ARD or
+      # another the analysis program makes -- #1290)
+      if (!is.null(ard_code)) bslib::nav_panel(tr("Analysis code", lang), value = "ard_code", shiny::div(class = "pt-2", ard_code)),
+      if (!is.null(ard)) bslib::nav_panel(tr("Analysis result", lang), value = "ard", shiny::div(class = "pt-2", ard)),
       bslib::nav_panel(lab(tr("Code", lang), "Report code"), value = "code", shiny::div(class = "pt-2", code)),
       bslib::nav_panel(lab(tr("Result", lang), "Report result"), value = "result", shiny::div(class = "pt-2", result))))
 }
@@ -64,6 +66,20 @@ code_view <- function(output_id, lang = "en") {
    code report has neither.  Five short tabs in one row */
 body:not(.rp-tpl) :is(#table_right, #fig_right, #lf_right) > .nav-item:has(> a[data-value^=\"ard\"]) { display: none; }
 body:not(.rp-tpl) :is(#table_right, #fig_right, #lf_right) > .nav-item:has(> a[data-value=\"data\"]) { display: none; }
+/* a template report's tabs, each step its own (#1290, 4-1-2-3): data its
+   Data, analysis the code and result of the object chosen above the tabs,
+   content the report's code and result.  Its SPEC is the template frame's,
+   in any step (4-1-2-4).  A report that makes no ARD shows the report's
+   result in its analysis step */
+body.rp-tpl :is(#table_right, #fig_right, #lf_right) > .nav-item:has(> a[data-value=\"spec\"]) { display: none; }
+body.rp-tpl .rp-make[data-step=\"data\"] :is(#table_right, #fig_right, #lf_right) > .nav-item:not(:has(> a[data-value=\"data\"])) { display: none; }
+body.rp-tpl.rp-ard .rp-make[data-step=\"ard\"] :is(#table_right, #fig_right, #lf_right) > .nav-item:not(:has(> a[data-value^=\"ard\"])) { display: none; }
+body.rp-tpl:not(.rp-ard) .rp-make[data-step=\"ard\"] :is(#table_right, #fig_right, #lf_right) > .nav-item:not(:has(> a[data-value=\"result\"])) { display: none; }
+body.rp-tpl .rp-make[data-step=\"content\"] :is(#table_right, #fig_right, #lf_right) > .nav-item:not(:has(> a:is([data-value=\"code\"], [data-value=\"result\"]))) { display: none; }
+.rp-step-ard-only { display: none; }
+.rp-tpl-obj .form-group { margin-bottom: 0; }
+.rp-tpl-obj select { font-size: .85rem; padding-top: .15rem; padding-bottom: .15rem; }
+body.rp-tpl.rp-ard .rp-make[data-step=\"ard\"] .rp-step-ard-only { display: block; }
 body:not(.rp-tpl) :is(#table_right, #fig_right, #lf_right) .rp-lab-tpl,
 body.rp-tpl :is(#table_right, #fig_right, #lf_right) .rp-lab-plain { display: none; }
 /* (six tabs in a narrow column: the row scrolls sideways, not onto two lines) */
@@ -155,6 +171,17 @@ $(document).on('shiny:value', function(e) {
 });
 $(window).on('resize', function() { rpPageFitApply(); });
 $(document).on('shown.bs.tab', '.rp-tabs', function() { setTimeout(rpPageFitApply, 0); });
+// a read-only text's copy button (the SPEC dialog, #1290): its words say
+// it was copied for a moment
+$(document).on('click', '[data-copy-pre]', function() {
+  var pre = document.getElementById($(this).attr('data-copy-pre'));
+  if (!pre || !navigator.clipboard) return;
+  var b = $(this), was = b.text();
+  navigator.clipboard.writeText(pre.textContent).then(function() {
+    b.text(b.attr('data-copied'));
+    setTimeout(function() { b.text(was); }, 1500);
+  }, function() {});
+});
 $(document).on('click', '.rp-code-view [data-copy]', function() {
   var pre = document.getElementById($(this).data('copy'));
   if (!pre) return;
@@ -266,8 +293,9 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
     m.setAttribute('data-step', (a && a.getAttribute('data-value')) || 'data');
   }
   // a step opened: its own view in front (a template report's) -- data
-  // its Data, analysis its ARD (the report's code when it makes none),
-  // content the report's result, page the page
+  // its Data, analysis its object's result (the report's result when it
+  // makes no ARD: the tab shown there, #1290), content the report's
+  // result, page the page
   var VIEW = {data: 'data', ard: 'ard', content: 'result', page: 'result'};
   function view() {
     var m = make();
@@ -277,7 +305,7 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
     var ids = st === 'page' ? ['page_right'] : ['table_right', 'lf_right', 'fig_right'];
     ids.forEach(function(id) {
       var a = $('#' + id + ' a[data-value=' + v + ']');
-      if (!a.length || a.hasClass('disabled')) a = $('#' + id + ' a[data-value=code]');
+      if (!a.length || a.hasClass('disabled')) a = $('#' + id + ' a[data-value=result]');
       a.tab('show');
     });
   }

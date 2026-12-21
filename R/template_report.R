@@ -2051,6 +2051,33 @@ $(document).on('shiny:connected', function() {
 # subjects and first rows.  The program is run as it runs, up to the end of
 # those sections: in another R, from the study folder.  `sfx`: the kind's
 # ("", "_lf", "_fig"; an output id is in the page once).
+# A report's output written as its YAML file is (the text; the error's
+# message when it cannot be)
+.yaml_of_output <- function(x) tryCatch({
+  f <- tempfile("tflplanner-tpl", fileext = ".yml")
+  on.exit(unlink(f), add = TRUE)
+  tflspec::tfl_write_output(x, f)
+  paste(readLines(f, encoding = "UTF-8", warn = FALSE), collapse = "\n")
+}, error = function(e) conditionMessage(e))
+
+# The SPEC dialog of a template report (#1290, 4-1-2-4): its file `where`,
+# its YAML as written and, when it can be, `expanded` with its template;
+# read only, each with a button that copies it (the edits are the cards')
+.tpl_spec_view <- function(where, written, expanded = NULL, t = tr) {
+  block <- function(id, head, text) shiny::tagList(
+    shiny::div(
+      class = "d-flex align-items-center gap-2 mt-2 mb-1",
+      shiny::h6(class = "small fw-bold m-0", head),
+      shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary py-0 rp-copy-pre",
+                         `data-copy-pre` = id, `data-copied` = t("Copied"), t("Copy the text"))),
+    shiny::div(class = "rp-code", shiny::tags$pre(id = id, class = "small rp-flow", text)))
+  shiny::tagList(
+    shiny::p(class = "small text-muted mb-1", shiny::code(where), " ",
+             t("Read only: a change is made on the cards.")),
+    block("tpl_spec_written", t("As written"), written),
+    if (!is.null(expanded)) block("tpl_spec_expanded", t("Expanded (read only)"), expanded))
+}
+
 .tpl_data_view <- function(sfx, lang = "en") {
   shiny::tagList(
     shiny::uiOutput(paste0("tpl_data_head", sfx)),

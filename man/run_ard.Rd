@@ -16,7 +16,9 @@ saved to its own file, \verb{output/ard/report/<id>.rds}, with its record
 \item{timeout}{Seconds to allow.}
 }
 \value{
-A list: \code{ard} (or \code{NULL}), \code{error}, \code{log}, \code{seconds}, \code{code}.
+A list: \code{ard} (or \code{NULL}), \code{objects} (the other objects the code
+makes, glanced at: a data frame's first rows, anything else as it
+prints), \code{error}, \code{log}, \code{seconds}, \code{code}.
 }
 \description{
 Runs \code{\link[tflspec:tfl_ard_code]{tflspec::tfl_ard_code()}} in its own R process from the study folder and
