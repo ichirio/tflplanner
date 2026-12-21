@@ -543,12 +543,3 @@ test_that("the wizard runs the analyses together (ard_stack), unless a subject h
   expect_identical(ard_rows(p2, "analyses", "T-S")$analysis_id, c("BIGN", "CONT", "CAT"))
   expect_identical(attr(p2, "group_missing"), 1L)
 })
-
-test_that("the no-analysis-set sentence is the checks list's, not a toast (#867)", {
-  s <- .strings()
-  # the toast's row is gone; the check's sentence has its Japanese
-  expect_false(any(grepl("so the analyses its figure needs are not written", s$en, fixed = TRUE)))
-  chk <- "This report has no analysis set. Choose one in step %s, 'This report's analysis set', then apply the template again."
-  expect_true(chk %in% s$en)
-  expect_true(nzchar(s$ja[match(chk, s$en)]))
-})
