@@ -702,6 +702,46 @@ set_sheet_rows <- function(x, sheet, output_id = "", rows) {
   tflspec::tfl_table_spec(args)
 }
 
+#' Check the definition the way the report programs will read it
+#'
+#' Writes the planner's YAML spec to a temporary study folder (as a save
+#' writes it) and reads each report back the way every report program
+#' reads it: [tflspec::tfl_read_output()], then
+#' [tflspec::tfl_resolve_output()] against the study.  (What needs the
+#' data -- a column the ARD lacks -- shows only when the program runs.)
+#'
+#' @param x An `tflplanner`.
+#' @return A data frame: `output_id`, `ok`, `message`, one row a report.
+#'   When the spec cannot be written or its study does not read, one row
+#'   `"(spec)"` with what went wrong.
+#' @examples
+#' # a home in the temporary folder: used in this R session only, nothing
+#' # is written to your settings
+#' old <- options(tflplanner.home = NULL)
+#' setup_tflplanner(home = tempfile("tflplanner-home"))
+#' \donttest{
+#' # (a few seconds: the spec is written and each report read back)
+#' x <- add_output(new_planner(), "F-1", type = "figure")
+#' check_planner(x)  # one row a report: ok, and the message when not
+#' }
+#' options(old)
+#' @export
+check_planner <- function(x) {
+  failed <- function(msg) {
+    data.frame(output_id = "(spec)", ok = FALSE, message = msg, stringsAsFactors = FALSE)
+  }
+  # (the study's code lists and company tokens as a save writes them)
+  b <- tryCatch(.spec_bridge(x, list(),
+                             codelists = if (!is.null(x$spec)) .own_codelists(x$spec$study$codelists %||% list()),
+                             company = x$spec$study$options$tokens),
+                error = function(e) e)
+  if (inherits(b, "error")) return(failed(conditionMessage(b)))
+  on.exit(unlink(b$dir, recursive = TRUE), add = TRUE)
+  r <- .spec_read_back(b$dir)
+  if (!is.null(attr(r, "error"))) return(failed(attr(r, "error")))
+  r[c("output_id", "ok", "message")]
+}
+
 # A report's type, on its report row (added when it has none)
 .set_report_type <- function(x, output_id, type) {
   type <- match.arg(type, report_types())

@@ -125,3 +125,27 @@ test_that("a sheet's columns are tflspec's, made once a session", {
   expect_identical(sheet_columns("titles"), c(names(sp$titles), "note"))
   expect_identical(n, 0L)
 })
+
+test_that("check_planner() reads each report back as the programs read it", {
+  skip_on_cran()
+  home <- withr_tempdir()
+  withr::local_options(tflplanner.home = home)
+  suppressMessages(setup_tflplanner(home = home))
+  x <- add_output(add_output(new_planner(), "F-1", type = "figure"), "F-2", type = "figure")
+  r <- check_planner(x)
+  expect_named(r, c("output_id", "ok", "message"))
+  expect_setequal(r$output_id, c("F-1", "F-2"))
+  expect_true(all(r$ok), info = paste(r$message[!r$ok], collapse = "; "))
+  # what the resolution refuses is a row a report, with what it said
+  local_mocked_bindings(tfl_resolve_output = function(output, study, ...) stop("resolve says no"),
+                        .package = "tflspec")
+  r <- check_planner(x)
+  expect_false(any(r$ok))
+  expect_true(all(grepl("resolve says no", r$message, fixed = TRUE)))
+  # a spec that cannot be written: one row that says so
+  local_mocked_bindings(.spec_bridge = function(...) stop("cannot write"))
+  r <- check_planner(x)
+  expect_identical(r$output_id, "(spec)")
+  expect_false(r$ok)
+  expect_match(r$message, "cannot write", fixed = TRUE)
+})

@@ -616,28 +616,56 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
 # an id two files give
 .rule_p01 <- function(dir) {
   if (is.null(dir)) return(NULL)
-  st <- tryCatch(tflspec::tfl_read_study_spec(dir), error = function(e) e)
-  if (inherits(st, "error")) {
-    return(.rv_row("P01", NA_character_, "", "", "", args = conditionMessage(st)))
+  r <- .spec_read_back(dir)
+  if (!is.null(attr(r, "error"))) {
+    return(.rv_row("P01", NA_character_, "", "", "", args = attr(r, "error")))
   }
-  files <- sort(list.files(tflspec::.outputs_dir(dir), "[.]ya?ml$", full.names = TRUE,
-                           recursive = TRUE))
-  ids <- character()
-  rows <- lapply(files, function(f) {
-    id <- tools::file_path_sans_ext(basename(f))
-    msg <- tryCatch({
-      o <- suppressMessages(tflspec::tfl_read_output(f))
-      id <- o$id %||% id
-      ids <<- c(ids, id)
-      suppressMessages(tflspec::tfl_resolve_output(o, st))
-      NULL
-    }, error = conditionMessage)
-    if (!is.null(msg)) .rv_row("P01", id, "", "", "", args = msg)
-  })
-  twice <- unique(ids[duplicated(ids)])
+  bad <- r[!r$ok, , drop = FALSE]
+  rows <- lapply(seq_len(nrow(bad)), function(i) .rv_row("P01", bad$output_id[i], "", "", "", args = bad$error[i]))
+  twice <- unique(r$output_id[duplicated(r$output_id)])
   rows <- c(rows, lapply(twice, function(id) .rv_row("P01", id, "", "", "", args = sprintf(
     "%s: the id of more than one file in %s", id, tflspec::.study_path("outputs")))))
   .review_bind(rows)
+}
+
+# Each report of a study folder (its spec/outputs/, folders too) read back
+# as the programs read it: tfl_read_output(), then tfl_resolve_output()
+# against tfl_read_study_spec().  One row a file: `output_id` (the report's
+# id, else the file's name), `ok`, `message` (what tflspec said: its
+# messages and warnings, then the error) and `error` (the error, NA when it
+# read).  When the study itself does not read: no rows, and its error in
+# the attribute "error".  P01 and check_planner() read through this.
+.spec_read_back <- function(dir) {
+  row <- function(id = character(), ok = logical(), message = character(), error = character()) {
+    data.frame(output_id = id, ok = ok, message = message, error = error, stringsAsFactors = FALSE)
+  }
+  st <- tryCatch(tflspec::tfl_read_study_spec(dir), error = function(e) e)
+  if (inherits(st, "error")) return(structure(row(), error = conditionMessage(st)))
+  files <- sort(list.files(tflspec::.outputs_dir(dir), "[.]ya?ml$", full.names = TRUE,
+                           recursive = TRUE))
+  rows <- lapply(files, function(f) {
+    id <- tools::file_path_sans_ext(basename(f))
+    said <- character()
+    err <- withCallingHandlers(
+      tryCatch({
+        o <- tflspec::tfl_read_output(f)
+        id <- o$id %||% id
+        tflspec::tfl_resolve_output(o, st)
+        NA_character_
+      }, error = conditionMessage),
+      message = function(m) {
+        said <<- c(said, trimws(conditionMessage(m)))
+        invokeRestart("muffleMessage")
+      },
+      warning = function(w) {
+        said <<- c(said, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      })
+    row(id, is.na(err), paste(c(said, stats::na.omit(err)), collapse = "\n"), err)
+  })
+  out <- do.call(rbind, c(list(row()), rows))
+  rownames(out) <- NULL
+  out
 }
 
 # ---- the facts of the data, kept in the store --------------------------------
