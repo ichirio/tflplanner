@@ -43,7 +43,7 @@
     shiny::tagList(img(png), caption)
   }
   # the preview at its full size, in a dialog (as the page step's first
-  # page, page_full; .pv_fit_js leaves a dialog's unfitted)
+  # page, page_full; .fit_js leaves a dialog's unfitted)
   shiny::observeEvent(input$pv_full, {
     shiny::showModal(shiny::modalDialog(
       title = t("The table as it will print"), size = "xl", easyClose = TRUE,
