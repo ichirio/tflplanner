@@ -141,8 +141,9 @@
 
 # What a report's program is written from: the planner with the other
 # reports' own rows of the sheets, listings, figures and spec left out
-# (the study's rows, the patterns', the ARD definition and the report
-# list kept whole), and whether its spec is in step with the sheets
+# (the study's rows and the patterns' kept whole; the report list and the
+# ARD sheets by report too), and whether its spec is in step with the
+# sheets for it
 .program_key <- function(p, id) {
   # (the planner cut by report once for all its reports)
   if (!identical(.program_cache$cut_of, p)) {
@@ -161,8 +162,7 @@
     q$study <- .program_key_study(p$study)
     .program_cache$cut <- list(sheets = lapply(p$sheets, cut), lf = lapply(p$lf, cut),
                                ard = lapply(p$ard, cut), outputs = cut(p$outputs), rest = q,
-                               in_step = !is.null(p$spec) && !is.null(p$spec$base) &&
-                                 .same_planner(p$spec$base, p))
+                               in_step = .program_in_step(p))
     .program_cache$cut_of <- p
   }
   ct <- .program_cache$cut
@@ -170,9 +170,23 @@
   list(ct$rest, sheets = mine(ct$sheets), lf = mine(ct$lf), ard = mine(ct$ard),
        outputs = mine(list(ct$outputs))[[1L]],
        fig = p$fig_designs[intersect(id, names(p$fig_designs))],
-       spec_output = p$spec$outputs[[id]], spec_study = .program_key_spec_study(p$spec$study),
+       spec_output = p$spec$outputs[[id]], spec_study = .program_key_spec_study(p$spec$study, id),
        series_copy = .program_key_series(p),
-       in_step = ct$in_step)
+       in_step = isTRUE(ct$in_step) || (is.character(ct$in_step) && !id %in% ct$in_step))
+}
+
+# Is the spec in step with the sheets, report by report (#1203 G3): TRUE
+# (all), FALSE (none: the study's rows differ, or no base), or the ids of
+# the reports whose own rows alone differ -- the others in step, their
+# programs the spec's (.code_spec() bridges those reports alone).  One
+# edit made every report's key new, and a save made all their programs
+# again.
+.program_in_step <- function(p) {
+  if (is.null(p$spec) || is.null(p$spec$base)) return(FALSE)
+  body <- .planner_body(p)
+  if (.same_planner(p$spec$base, p)) return(TRUE)
+  ids <- tryCatch(.body_changed_reports(body, p$spec$base), error = function(e) NULL)
+  if (length(ids)) ids else FALSE
 }
 
 # The study's copy of its series (spec/series/<series>/): each file's md5.
@@ -219,9 +233,15 @@
 .program_key_unread <- function() {
   c(setdiff(.study_fields(), "study_id"), "created", "updated", "tflplanner")
 }
-.program_key_spec_study <- function(st) {
+# (and of the TOC, the report's own entry: another report's description
+# edited made every report's key new, and a save made all their programs
+# again -- #1203 G3)
+.program_key_spec_study <- function(st, id = NULL) {
   if (is.list(st) && is.list(st$study)) {
     st$study <- st$study[setdiff(names(st$study), .program_key_unread())]
+  }
+  if (!is.null(id) && is.list(st) && is.list(st$toc) && is.list(st$toc$outputs)) {
+    st$toc$outputs <- Filter(function(e) identical(e$id, id), st$toc$outputs)
   }
   st
 }
