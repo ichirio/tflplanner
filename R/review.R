@@ -105,7 +105,7 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
   if (length(off)) {
     keep <- attributes(r)
     keep <- keep[intersect(names(keep), c("facts_made", "facts_of"))]
-    r <- .review_finish(r[!toupper(r$rule) %in% off, , drop = FALSE])
+    r <- .review_dedupe_sort(r[!toupper(r$rule) %in% off, , drop = FALSE])
     for (k in names(keep)) attr(r, k) <- keep[[k]]
   }
   attr(r, "off") <- off
@@ -213,12 +213,12 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
 .review_bind <- function(parts) {
   parts <- Filter(function(d) is.data.frame(d) && nrow(d), parts)
   if (!length(parts)) {
-    return(.review_finish(.rv_row("R01")[0, , drop = FALSE]))
+    return(.review_dedupe_sort(.rv_row("R01")[0, , drop = FALSE]))
   }
   # every part's columns (tflspec's rows may have one this package's do
   # not, or not yet): a column a part lacks is blank in it
   cols <- unique(unlist(lapply(parts, names)))
-  .review_finish(do.call(rbind, lapply(parts, function(d) {
+  .review_dedupe_sort(do.call(rbind, lapply(parts, function(d) {
     class(d) <- "data.frame"
     for (cn in setdiff(cols, names(d))) {
       d[[cn]] <- if (cn %in% c("args", "fix")) rep(list(NULL), nrow(d)) else
@@ -228,8 +228,10 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   })))
 }
 
-# errors, checks, what to set by hand; the study's rows, then each report's
-.review_finish <- function(r) {
+# the rows without repeats, sorted: errors, checks, what to set by hand;
+# the study's rows, then each report's (tflspec's .review_finish() also
+# sorts by sheet)
+.review_dedupe_sort <- function(r) {
   key <- paste(r$output_id, r$level, r$sheet, r$row, r$field, r$message, sep = "\r")
   r <- r[!duplicated(key), , drop = FALSE]
   o <- order(match(r$level, c("error", "check", "hand")), !is.na(r$output_id),
@@ -242,7 +244,7 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
 
 .review_narrow <- function(r, output_id) {
   if (is.null(output_id)) return(r)
-  .review_finish(r[!is.na(r$output_id) & r$output_id %in% output_id, , drop = FALSE])
+  .review_dedupe_sort(r[!is.na(r$output_id) & r$output_id %in% output_id, , drop = FALSE])
 }
 
 # Each row's message from its rule's template in `lang` (the English
