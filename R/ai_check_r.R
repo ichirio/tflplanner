@@ -184,7 +184,7 @@ tfl_ai_check_r <- function(drafts, study = NULL) {
 # The one text of R that does not read: `!r <text>` (shortened) and the
 # parser's message; a field of R written without `!r` is shown without
 .ai_r_bad_message <- function(text, m, tagged = TRUE) {
-  shown <- tflspec::.ai_one_line(text)
+  shown <- tflspec::.spec_one_line(text)
   if (nchar(shown) > 60L) shown <- paste0(substr(shown, 1L, 57L), "...")
   sprintf("`%s%s` does not read as R (%s)", if (tagged) "!r " else "", shown, m)
 }

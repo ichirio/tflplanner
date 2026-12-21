@@ -534,9 +534,9 @@ test_that("spec/_assumptions.yml that is empty or a scalar is no assumptions", {
   dir.create(file.path(d, "spec"))
   f <- file.path(d, "spec", "_assumptions.yml")
   writeLines("", f)
-  expect_identical(nrow(tflspec:::.ai_folder_assumptions(d)), 0L)
+  expect_identical(nrow(tflspec:::.assumptions_rows(d)), 0L)
   writeLines("just a sentence", f)
-  expect_identical(nrow(tflspec:::.ai_folder_assumptions(d)), 0L)
+  expect_identical(nrow(tflspec:::.assumptions_rows(d)), 0L)
 })
 
 test_that("spec/_assumptions.yml under an `assumptions:` key, a bare sentence an item", {
@@ -545,7 +545,7 @@ test_that("spec/_assumptions.yml under an `assumptions:` key, a bare sentence an
   writeLines(c("assumptions:", "  - No imputation of missing ages",
                "  - {output_id: T-1, where: analyses, item: A1, assumption: Age in years}"),
              file.path(d, "spec", "_assumptions.yml"))
-  a <- tflspec:::.ai_folder_assumptions(d)
+  a <- tflspec:::.assumptions_rows(d)
   expect_identical(a$assumption, c("No imputation of missing ages", "Age in years"))
   expect_identical(a$output_id, c(NA, "T-1"))
 })

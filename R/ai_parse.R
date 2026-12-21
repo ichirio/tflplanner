@@ -281,7 +281,7 @@ print.tfl_ai_answer <- function(x, ...) {
       error = function(e) e
     )
     if (inherits(v, "error")) {
-      return(list(error = paste("JSON:", tflspec::.ai_one_line(conditionMessage(v)))))
+      return(list(error = paste("JSON:", tflspec::.spec_one_line(conditionMessage(v)))))
     }
     return(list(value = .ai_from_json(v), format = "json"))
   }
@@ -291,7 +291,7 @@ print.tfl_ai_answer <- function(x, ...) {
     error = function(e) e, warning = function(w) w
   )
   if (inherits(v, "condition")) {
-    return(list(error = paste("YAML:", tflspec::.ai_one_line(conditionMessage(v)))))
+    return(list(error = paste("YAML:", tflspec::.spec_one_line(conditionMessage(v)))))
   }
   list(value = v, format = "yaml")
 }

@@ -87,7 +87,7 @@
     }
     toc <- sh$toc
     if (!is.null(out$outputs)) {
-      at <- vapply(tflspec::.ai_id_key(out$outputs), function(k) {
+      at <- vapply(tflspec::.output_id_key(out$outputs), function(k) {
         i <- .ai_id_match(k, toc$key)
         if (length(i)) i[1L] else NA_integer_
       }, 1L)
@@ -400,7 +400,7 @@
     r <- tryCatch(tflspec::.output_from_list(o[intersect(names(o), .ai_table_keys)], study_dir = study_dir),
                   error = function(e) e)
     if (inherits(r, "error")) {
-      p <- .ai_problem(p, at, paste("could not be read:", tflspec::.ai_one_line(conditionMessage(r))))
+      p <- .ai_problem(p, at, paste("could not be read:", tflspec::.spec_one_line(conditionMessage(r))))
       next
     }
     if (r$id %in% names(outs)) {
@@ -444,7 +444,7 @@
     }
     data.frame(output_id = cell(e, "output_id"), where = cell(e, "where"),
                item = cell(e, "item"), assumption = cell(e, "assumption"),
-               value = tflspec::.ai_assumption_value(e$value),
+               value = tflspec::.assumption_value_text(e$value),
                question = cell(e, "question"), from = cell(e, "from"), stringsAsFactors = FALSE)
   })
   out <- do.call(rbind, c(list(empty), rows))
@@ -492,10 +492,10 @@
   if (isTRUE(context$sheet_mode) && length(context$toc_keys)) {
     # (a number the person made a report of this sheet: no TOC item's either)
     sn <- context$sheet_numbers
-    made <- if (is.null(sn)) character() else tflspec::.ai_id_key(sn$number[sn$make %in% TRUE])
+    made <- if (is.null(sn)) character() else tflspec::.output_id_key(sn$number[sn$make %in% TRUE])
     known <- c(context$toc_keys, made[!is.na(made)])
     for (id in names(outs)) {
-      k <- tflspec::.ai_id_key(id)
+      k <- tflspec::.output_id_key(id)
       base <- if (!is.na(k)) sub("[A-Z]$", "", k) else k
       if (is.na(k) || !(length(.ai_id_match(k, known)) ||
                         length(.ai_id_match(base, known)))) {
@@ -506,8 +506,8 @@
   }
   want <- context$outputs
   if (length(want)) {
-    wk <- tflspec::.ai_id_key(want)
-    have_k <- tflspec::.ai_id_key(names(outs))
+    wk <- tflspec::.output_id_key(want)
+    have_k <- tflspec::.output_id_key(names(outs))
     # a report answered in parts (t.15.1.5.1.a, .b): asked for, its parts
     part_of <- function(k) {
       !is.na(k) & grepl("[A-Z]$", k) &
@@ -522,7 +522,7 @@
       }
     }
     for (id in names(outs)) {
-      k <- tflspec::.ai_id_key(id)
+      k <- tflspec::.output_id_key(id)
       if (!id %in% want && (is.na(k) || !length(.ai_id_match(k, wk))) && !part_of(k)) {
         p <- .ai_problem(p, paste("outputs", id),
                          "was not asked for: not written (its own request drafts it)", "warning")
@@ -563,7 +563,7 @@
       if (inherits(o, "error")) {
         bad <- c(bad, names(outs)[i])
         p <- .ai_problem(p, paste(at, "template"), paste("could not be expanded:",
-                                                         tflspec::.ai_one_line(conditionMessage(o))))
+                                                         tflspec::.spec_one_line(conditionMessage(o))))
         next
       }
     }
@@ -925,14 +925,14 @@
   }
   st <- tryCatch(tflspec::tfl_read_study_spec(d), error = function(e) e)
   if (inherits(st, "error")) {
-    return(.ai_problem(p, "study", paste("could not be read:", tflspec::.ai_one_line(conditionMessage(st)))))
+    return(.ai_problem(p, "study", paste("could not be read:", tflspec::.spec_one_line(conditionMessage(st)))))
   }
   for (i in seq_along(outs)) {
     id <- names(outs)[i]
     at <- sprintf("outputs[%d] %s", i, id)
     o <- tryCatch(tflspec::tfl_resolve_output(outs[[id]], st), error = function(e) e)
     if (inherits(o, "error")) {
-      p <- .ai_problem(p, paste(at, "template"), tflspec::.ai_one_line(conditionMessage(o)))
+      p <- .ai_problem(p, paste(at, "template"), tflspec::.spec_one_line(conditionMessage(o)))
       next
     }
     if (length(outs[[id]]$ard$analyses) && !is.null(src)) {
@@ -940,14 +940,14 @@
                     error = function(e) e)
       if (inherits(r, "error")) {
         p <- .ai_problem(p, paste(at, "ard"), paste("the ARD program could not be written:",
-                                                    tflspec::.ai_one_line(conditionMessage(r))))
+                                                    tflspec::.spec_one_line(conditionMessage(r))))
       }
     }
     if (!inherits(o$content, "tfl_r")) {
       r <- tryCatch(suppressMessages(suppressWarnings(tflspec::tfl_content_code(o))), error = function(e) e)
       if (inherits(r, "error")) {
         p <- .ai_problem(p, paste(at, "content"), paste("the table's code could not be written:",
-                                                        tflspec::.ai_one_line(conditionMessage(r))))
+                                                        tflspec::.spec_one_line(conditionMessage(r))))
       }
     }
   }
@@ -989,16 +989,16 @@
                             collapse = ", ")))
   }
   # (the reports whose widths R sets: an assumption says so)
-  unset <- tflspec::.ai_widths_unset(answer$outputs)
+  unset <- tflspec::.widths_unset(answer$outputs)
   # (a listing's columns their widths, where the answer gave none: fitted to
   # its data where that can be read, else a guess; R/ai_widths_fit.R)
-  lw <- tflspec::.ai_listing_widths_set(answer$outputs, dir, vars = answer$vars)
+  lw <- tflspec::.widths_listing_set(answer$outputs, dir, vars = answer$vars)
   answer$outputs <- lw$outs
   is_l <- vapply(answer$outputs, function(o) identical(o$kind, "listing"), NA)
   unset <- names(answer$outputs)[names(answer$outputs) %in% c(setdiff(unset, names(answer$outputs)[is_l]), lw$written)]
   # (a table's widths R gave it on an earlier run, while its draft is the
   # one they were made for)
-  known <- tflspec::.ai_widths_read(dir)
+  known <- tflspec::.widths_read(dir)
   if (length(known)) {
     old <- setwd(dir)
     tryCatch({
@@ -1009,10 +1009,10 @@
   for (i in seq_along(ids)) tflspec::tfl_write_output(answer$outputs[[i]], paths[i])
   # a table with no widths: built here when its data can be read, its
   # widths from its printed columns (else run.R gives them when it builds)
-  tflspec::.ai_widths_on_read(answer$outputs, paths, dir)
+  tflspec::.widths_on_read(answer$outputs, paths, dir)
   out <- paths
   a <- answer$assumption_rows
-  aw <- tflspec::.ai_widths_assumptions(unset, tflspec::.ai_spec_settings(dir)$language, fitted = lw$fitted)
+  aw <- tflspec::.widths_assumptions(unset, tflspec::.ai_spec_settings(dir)$language, fitted = lw$fitted)
   if (!is.null(aw)) {
     if (is.null(a) || !nrow(a)) {
       a <- aw
@@ -1022,12 +1022,12 @@
     }
   }
   if (!is.null(a) && nrow(a)) {
-    old <- tflspec::.ai_folder_assumptions(dir, all = TRUE)
+    old <- tflspec::.assumptions_rows(dir, all = TRUE)
     names(old)[names(old) == "sheet"] <- "where"
     mine <- !is.na(old$output_id) & old$output_id %in% ids
     # (an assumption the agent fixed from the person's answer: kept as fixed)
     rows <- .ai_rbind_fill(old[!mine, , drop = FALSE], .ai_asm_keep_fixed(old[mine, , drop = FALSE], a))
-    out <- c(out, tflspec::.ai_asm_write(dir, rows))
+    out <- c(out, tflspec::.assumptions_write(dir, rows))
   }
   invisible(normalizePath(out, winslash = "/"))
 }

@@ -59,7 +59,7 @@
   o <- tryCatch(.ai_fig_output(a$design, id, ctx), error = function(e) e)
   if (inherits(o, "error")) {
     return(list(error = paste("its design could not be written as the report file:",
-                              tflspec::.ai_one_line(conditionMessage(o)))))
+                              tflspec::.spec_one_line(conditionMessage(o)))))
   }
   rows <- a$assumption_rows
   if (!is.null(rows) && nrow(rows)) rows$output_id[is.na(rows$output_id)] <- id
@@ -103,7 +103,7 @@
     i <- match(r, have)
     if (is.na(i)) tflspec::.ard_stop(sprintf("%s reads %s, which spec/data.yml does not list.", id, r))
     tflspec::.data_file_must_exist(r, ds[[i]]$path, ".")
-    assign(tolower(r), tflspec::.ai_read_adam(ds[[i]]$path, r, st), envir = env)
+    assign(tolower(r), tflspec::.read_adam(ds[[i]]$path, r, st), envir = env)
   }
   code <- as.character(code)
   # the PNG under the study's output path, as the RTF's

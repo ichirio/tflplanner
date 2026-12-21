@@ -386,7 +386,7 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
   # leaves the requests it made (index.md, the contexts: at the end)
   write_req <- function(r) {
     for (nm in names(r)) {
-      tflspec::.ai_write_text(paste0(head, r[[nm]]$text), file.path(out_dir, paste0(nm, ".md")))
+      tflspec::.write_text_utf8(paste0(head, r[[nm]]$text), file.path(out_dir, paste0(nm, ".md")))
     }
   }
   if (sheet_mode) {
@@ -453,9 +453,9 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
     sys <- unique(unlist(lapply(Filter(function(r) identical(r$task, task), req), `[[`, "system")))
     stopifnot(length(sys) == 1L)
     # (its example answer's templates the study's series': .ai_series_names())
-    tflspec::.ai_write_text(.ai_series_names(sys, study_dir), file.path(study_dir, .ai_instructions_file(task)))
+    tflspec::.write_text_utf8(.ai_series_names(sys, study_dir), file.path(study_dir, .ai_instructions_file(task)))
   }
-  if (templates) tflspec::.ai_write_text(.ai_templates_file_text(study_dir), file.path(study_dir, "ai", "templates.md"))
+  if (templates) tflspec::.write_text_utf8(.ai_templates_file_text(study_dir), file.path(study_dir, "ai", "templates.md"))
   # each request's workbook: its reports' shells'
   book_of <- function(ids) {
     bk <- shell$toc$book[match(ids, shell$toc$output_id)]
@@ -472,7 +472,7 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
   }), names(req))
   saveRDS(c(old, new), cf)
   idx <- tfl_ai_requests(study_dir, requests = dir)
-  tflspec::.ai_write_text(paste(c(
+  tflspec::.write_text_utf8(paste(c(
     "# Requests",
     "",
     "For the agent (AGENTS.md; its first message is `ai/agent_prompt.md`): do the",
@@ -679,8 +679,8 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
     # a report the answer gives in parts (t.15.1.5.1.a, .b): its parts are
     # its reports here
     ids <- unlist(lapply(ids, function(id) {
-      k <- tflspec::.ai_id_key(id)
-      pk <- tflspec::.ai_id_key(names(a$outputs))
+      k <- tflspec::.output_id_key(id)
+      pk <- tflspec::.output_id_key(names(a$outputs))
       part <- !is.na(pk) & !is.na(k) & grepl("[A-Z]$", pk) &
         vapply(pk, function(z) .ai_id_same(sub("[A-Z]$", "", z), k), NA)
       if (any(part) && !id %in% names(a$outputs)) names(a$outputs)[part] else id
@@ -711,7 +711,7 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
       dir.create(file.path(study_dir, repairs), recursive = TRUE, showWarnings = FALSE)
       # each answer that needed a repair, once (tfl_ai_compare() counts them)
       .ai_repair_log(file.path(study_dir, repairs), nm, f)
-      tflspec::.ai_write_text(format(tfl_ai_repair_prompt(a, pr)),
+      tflspec::.write_text_utf8(format(tfl_ai_repair_prompt(a, pr)),
                      file.path(study_dir, repairs, paste0(nm, ".md")))
       step(nm, "repair",
            sprintf("paste %s into the agent's chat: it fixes %s; then check again",
@@ -914,9 +914,9 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
   mine <- own[[request]]
   if (!length(mine)) ids <- character()
   others <- unlist(own[setdiff(names(own), request)], use.names = FALSE)
-  ok <- tflspec::.ai_id_key(others)
+  ok <- tflspec::.output_id_key(others)
   theirs <- vapply(outs, function(o) {
-    k <- tflspec::.ai_id_key(o)
+    k <- tflspec::.output_id_key(o)
     o %in% others || (!is.na(k) && any(vapply(ok, .ai_id_same, NA, b = k)))
   }, NA)
   unique(c(ids, outs[!outs %in% ids & !theirs]))
@@ -930,7 +930,7 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
   if (is.null(rl)) rl <- .ai_report_list_rows(NULL)
   outs <- names(a$outputs)
   same <- function(x, y) {
-    identical(x, y) || .ai_id_same(tflspec::.ai_id_key(x), tflspec::.ai_id_key(y))
+    identical(x, y) || .ai_id_same(tflspec::.output_id_key(x), tflspec::.output_id_key(y))
   }
   rl$output_id <- vapply(rl$output_id, function(id) {
     hit <- outs[vapply(outs, same, NA, y = id)]
@@ -1042,11 +1042,11 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
 # number it is; its assumptions follow it
 .ai_answer_as_asked <- function(a, ids) {
   if (!length(a$outputs)) return(a)
-  ik <- tflspec::.ai_id_key(ids)
+  ik <- tflspec::.output_id_key(ids)
   nm <- names(a$outputs)
   for (i in seq_along(nm)) {
     if (nm[i] %in% ids) next
-    k <- tflspec::.ai_id_key(nm[i])
+    k <- tflspec::.output_id_key(nm[i])
     j <- if (!is.na(k)) .ai_id_match(k, ik) else integer()
     if (length(j) != 1L || ids[j] %in% nm) next
     new <- ids[j]
@@ -1086,7 +1086,7 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
     a$outputs[[i]]$ard$analyses <- an
     row <- data.frame(output_id = names(a$outputs)[i], where = "analysis",
                       item = an[[j]][["id"]] %||% "over_variables",
-                      assumption = if (tflspec::.ai_is_ja(language)) {
+                      assumption = if (tflspec::.widths_lang_is_ja(language)) {
                         paste0("tflspec \u304c over_variables = TRUE \u3092\u8ffd\u52a0\u3057\u307e\u3057\u305f: ",
                                "\u5168\u4f53\u306e\u884c\uff08normalize_ard \u306e overall\uff09\u306b\u5fc5\u8981\u306a\u305f\u3081")
                       } else {

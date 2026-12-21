@@ -17,7 +17,7 @@
   for (k in seq_along(plots)) {
     if (length(plots) > 1L) out <- c(out, sprintf("## panel %d of %d", k, length(plots)))
     out <- c(out, tryCatch(.ai_one_plot_facts(plots[[k]]), error = function(e) {
-      sprintf("(not read: %s)", tflspec::.ai_one_line(conditionMessage(e)))
+      sprintf("(not read: %s)", tflspec::.spec_one_line(conditionMessage(e)))
     }), "")
   }
   out
@@ -73,7 +73,7 @@
 .ai_fig_facts_write <- function(p, png) {
   if (is.null(p) || is.null(png) || is.na(png)) return(NULL)
   f <- sub("[.]png$", "-facts.txt", png)
-  tflspec::.ai_write_text(c(sprintf("# %s, as built", sub("[.]png$", "", basename(png))), "",
+  tflspec::.write_text_utf8(c(sprintf("# %s, as built", sub("[.]png$", "", basename(png))), "",
                    .ai_fig_facts(p)), f)
   f
 }

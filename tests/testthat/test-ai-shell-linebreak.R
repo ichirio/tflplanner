@@ -30,6 +30,6 @@ test_that("a cell with a line break does not shift the shared strings after it",
 })
 
 test_that("a report number in a cell with a line break: its key", {
-  expect_identical(tflspec::.ai_id_key("Table 14.1.1\nDemographics"), "T14.1.1")
-  expect_identical(tflspec::.ai_id_type("Listing 16.2.1\n(all subjects)"), "listing")
+  expect_identical(tflspec::.output_id_key("Table 14.1.1\nDemographics"), "T14.1.1")
+  expect_identical(tflspec::.output_id_type("Listing 16.2.1\n(all subjects)"), "listing")
 })

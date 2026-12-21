@@ -474,7 +474,7 @@
   if (is.null(o)) return(list(rows = rows, kinds = "report", assumptions = NULL))
   id <- o$id
   # what the AI marked to confirm (`ai: confirm`)
-  cf <- tflspec::.ai_confirm_rows(o)
+  cf <- tflspec::.report_confirm_rows(o)
   for (j in seq_len(nrow(cf))) {
     add(.ai_rv("K19", output_id = id, sheet = "ai", row = cf$where[j] %||% "", field = cf$item[j] %||% "",
                args = c(id, paste(c(cf$where[j], cf$item[j])[!is.na(c(cf$where[j], cf$item[j]))], collapse = "$"),
@@ -581,7 +581,7 @@
       }
     }
   }
-  a <- tflspec::.ai_folder_assumptions(dir)
+  a <- tflspec::.assumptions_rows(dir)
   if (!nrow(a)) {
     add(.ai_rv("K08", args = "no spec/_assumptions.yml, or it lists nothing", cat = cat))
   } else {
@@ -797,8 +797,8 @@ tfl_ai_review <- function(file, toc = NULL, adam = NULL, others = NULL,
       tflspec::.ard_stop(sprintf("tfl_ai_review(): %s already there; pass `overwrite = TRUE`.",
                         paste(basename(there), collapse = ", ")))
     }
-    tflspec::.ai_write_text(rep_txt, paths[["repair"]])
-    tflspec::.ai_write_text(q_txt, paths[["questions"]])
+    tflspec::.write_text_utf8(rep_txt, paths[["repair"]])
+    tflspec::.write_text_utf8(q_txt, paths[["questions"]])
   }
   out <- structure(r, class = c("tfl_ai_review", "data.frame"), file = base,
                    kinds = res$kinds, assumptions = res$assumptions,

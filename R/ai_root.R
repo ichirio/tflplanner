@@ -112,7 +112,7 @@
   }
   x <- .ai_study_facts(dir)
   if (is.null(x)) return(invisible(NULL))
-  tflspec::.ai_write_text(paste(x, collapse = "\n"), f)
+  tflspec::.write_text_utf8(paste(x, collapse = "\n"), f)
   invisible(f)
 }
 
@@ -120,7 +120,7 @@
 .ai_workspace_write <- function(dir) {
   name <- .ai_file_id(basename(normalizePath(dir, winslash = "/", mustWork = FALSE)))
   f <- file.path(dir, "ai", paste0(name, ".code-workspace"))
-  tflspec::.ai_write_text(.ai_json(list(
+  tflspec::.write_text_utf8(.ai_json(list(
     folders = list(list(path = ".")),
     settings = list(
       # VS Code reads AGENTS.md and the Copilot instruction files, and
@@ -183,7 +183,7 @@
       }
       if (!isTRUE(overwrite)) return(NULL)
     }
-    tflspec::.ai_write_text(text, f)
+    tflspec::.write_text_utf8(text, f)
   }
   c(one("CLAUDE.md", .ai_claude_md_text(),
         function(cur) startsWith(cur, "<!-- tflspec:")),

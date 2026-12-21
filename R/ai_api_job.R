@@ -241,7 +241,7 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
     status <- unlist(st$status %||% list(), use.names = FALSE)
     if (length(status) != length(inp$requests)) status <- rep(NA_character_, length(inp$requests))
     put(status, st$questions %||% 0L, .ai_api_job_cost(log, st$cost_usd), state = "stopped", ended = end,
-        reason = tflspec::.ai_one_line(conditionMessage(res)))
+        reason = tflspec::.spec_one_line(conditionMessage(res)))
   } else {
     put(res$status, sum(res$n_questions), sum(res$cost_usd), state = "done", ended = end)
   }

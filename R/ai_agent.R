@@ -24,7 +24,7 @@
   to <- file.path(dir, "ai", "ars", basename(src))
   dir.create(file.path(dir, "ai", "ars"), recursive = TRUE, showWarnings = FALSE)
   for (i in seq_along(src)) {
-    tflspec::.ai_write_text(readLines(src[i], warn = FALSE, encoding = "UTF-8"), to[i])
+    tflspec::.write_text_utf8(readLines(src[i], warn = FALSE, encoding = "UTF-8"), to[i])
   }
   to
 }
@@ -44,7 +44,7 @@
   put <- function(to, text, again = FALSE) {
     f <- file.path(dir, to)
     if (file.exists(f) && !(again && isTRUE(overwrite))) return(invisible())
-    tflspec::.ai_write_text(text, f)
+    tflspec::.write_text_utf8(text, f)
     out <<- c(out, f)
   }
   # the instructions, with the study's settings (study.yml's ai: keys)
@@ -392,7 +392,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     }
     if (inherits(st, "error") || inherits(outs, "error")) {
       e <- if (inherits(st, "error")) st else outs
-      r$rtf_problem[todo] <- paste("the study could not be read:", tflspec::.ai_one_line(conditionMessage(e)))
+      r$rtf_problem[todo] <- paste("the study could not be read:", tflspec::.spec_one_line(conditionMessage(e)))
     } else {
       # (the study's rounding, as the programs' setup sets it)
       old_r <- tflspec::.study_rounding_option(st)
@@ -455,14 +455,14 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
             # (the stub wider), written into its report file -- what a
             # person then changes is a value, not an argument to add
             widened <- FALSE
-            if (isTRUE(rtf) || !tflspec::.ai_has_widths(o)) {
+            if (isTRUE(rtf) || !tflspec::.widths_given(o)) {
               plan <- suppressMessages(tflspec::tfl_content_run(o, ard, study = st))
-              w <- tflspec::.ai_table_widths(outs[[id]], o, plan)
+              w <- tflspec::.widths_table(outs[[id]], o, plan)
               if (!is.null(w)) {
                 outs[[id]] <- w
                 tflspec::tfl_write_output(w, file.path(tflspec::.outputs_dir("."), paste0(id, ".yml")))
                 pc <- Filter(function(it) identical(it$fn, "plan_columns"), w$content)
-                tflspec::.ai_widths_remember(".", id, pc[[1L]]$args$widths, tflspec::.ai_widths_print(outs[[id]], st))
+                tflspec::.widths_remember(".", id, pc[[1L]]$args$widths, tflspec::.widths_print(outs[[id]], st))
                 o <- tflspec::tfl_resolve_output(w, st)
                 if (isTRUE(rtf)) plan <- suppressMessages(tflspec::tfl_content_run(o, ard, study = st))
                 widened <- TRUE
@@ -476,7 +476,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
             .ai_review_write(o, st, id, f, doc)
             list(rtf = if (isTRUE(rtf)) f, widened = widened)
           }
-        }, error = function(e) structure(tflspec::.ai_one_line(conditionMessage(e)), class = "failed"))
+        }, error = function(e) structure(tflspec::.spec_one_line(conditionMessage(e)), class = "failed"))
         if (inherits(made, "failed")) {
           r$rtf_problem[i] <- unclass(made)
           # the last run's RTF and PNG are not this answer's: gone
@@ -512,7 +512,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   res <- .ai_run_next(res)
   # every default the drafts took, the most important first
   .ai_defaults_write(study_dir)
-  tflspec::.ai_write_text(.ai_status_text(res), file.path(study_dir, "ai", "status.md"))
+  tflspec::.write_text_utf8(.ai_status_text(res), file.path(study_dir, "ai", "status.md"))
   message(sprintf("%s; see ai/status.md.", .ai_count_text(res)))
   invisible(res)
 }
@@ -522,7 +522,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   f <- file.path(dir, "ai", "build.log")
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   old <- if (file.exists(f)) readLines(f, warn = FALSE, encoding = "UTF-8") else character()
-  tflspec::.ai_write_text(c(old, if (length(old)) "",
+  tflspec::.write_text_utf8(c(old, if (length(old)) "",
                    sprintf("# %s: run.R", format(Sys.time(), "%Y-%m-%d %H:%M")),
                    if (length(lines)) lines else "(no messages)"), f)
   invisible(f)
@@ -634,7 +634,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
               x$message)
     }
     dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
-    tflspec::.ai_write_text(c(
+    tflspec::.write_text_utf8(c(
       sprintf("# Repair: %s -- the checks with the study's data", q), "",
       "The drafts read, and the program checked them with the study's data before building them.",
       "A report with an error is not built; one with warnings only is built. (Other warnings",
@@ -682,7 +682,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   dir.create(rd, recursive = TRUE, showWarnings = FALSE)
   for (q in unique(bad$request)) {
     b <- bad[bad$request == q, , drop = FALSE]
-    tflspec::.ai_write_text(c(
+    tflspec::.write_text_utf8(c(
       sprintf("# Repair: %s -- could not be built", q), "",
       "The drafts passed their checks, but a report could not be built. Fix its draft",
       sprintf("(ai/spec/outputs/<id>.yml) and run `Rscript ../run.R %s` from `ai/`.", q), "",
@@ -832,7 +832,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
       p <- strsplit(t$parts[i], " | ", fixed = TRUE)[[1L]]
       r <- t[rep(i, length(p)), , drop = FALSE]
       r$output_id <- p
-      r$key <- tflspec::.ai_id_key(p)
+      r$key <- tflspec::.output_id_key(p)
       r
     }))
   }
@@ -855,7 +855,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   })
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   outs <- c(had %||% list(), outs)
-  tflspec::.ai_write_text(yaml::as.yaml(list(outputs = outs), indent.mapping.sequence = TRUE), f)
+  tflspec::.write_text_utf8(yaml::as.yaml(list(outputs = outs), indent.mapping.sequence = TRUE), f)
   f
 }
 
@@ -923,7 +923,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
 .ai_progress_write <- function(dir, req) {
   f <- file.path(dir, "ai", "progress.md")
   if (file.exists(f) || is.null(req) || !nrow(req)) return(invisible(NULL))
-  tflspec::.ai_write_text(c("# Progress", "",
+  tflspec::.write_text_utf8(c("# Progress", "",
                    "| request | reports | status | batch | questions |",
                    "|---|---|---|---|---|",
                    sprintf("| %s | %s | todo | | |", req$request, req$outputs)), f)
@@ -964,7 +964,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     x[i] <- paste0(paste(cl, collapse = "|"), if (grepl("[|]\\s*$", x[i])) "|" else "")
     changed <- TRUE
   }
-  if (changed) tflspec::.ai_write_text(x, f)
+  if (changed) tflspec::.write_text_utf8(x, f)
   invisible(f)
 }
 
@@ -1064,7 +1064,7 @@ tfl_ai_refresh_agents <- function(study_dir = ".") {
   ai <- file.path(study_dir, "ai")
   if (dir.exists(ai)) {
     s <- tflspec::.ai_spec_settings(study_dir)
-    tflspec::.ai_write_text(tflspec::.ai_paths_from_ai(.ai_agent_prompt(
+    tflspec::.write_text_utf8(tflspec::.ai_paths_from_ai(.ai_agent_prompt(
       basename(normalizePath(study_dir, mustWork = FALSE)), templates = isTRUE(x$templates),
       language = s$language, run = s$run, build = .ai_build_on(study_dir))), file.path(ai, "agent_prompt.md"))
     out <- c(out, file.path(ai, "agent_prompt.md"))

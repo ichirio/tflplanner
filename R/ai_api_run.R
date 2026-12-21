@@ -337,7 +337,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
       next
     }
     dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
-    tflspec::.ai_write_text(text, f)
+    tflspec::.write_text_utf8(text, f)
     out <- c(out, sprintf("WROTE ai/%s", p[["path"]]),
              sprintf("R CODE ai/%s:%s", p[["path"]], .ai_api_r_code(text)))
   }
@@ -361,14 +361,14 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
     add <- new[nzchar(trimws(new)) & !trimws(new) %in% trimws(have)]
     if (length(add) || !file.exists(f)) {
       dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
-      tflspec::.ai_write_text(c(have, add), f)
+      tflspec::.write_text_utf8(c(have, add), f)
     }
     return(length(add))
   }
   tmp <- file.path(tempfile("ai-api-decisions"), "study")
   dir.create(file.path(tmp, "ai"), recursive = TRUE)
   on.exit(unlink(dirname(tmp), recursive = TRUE), add = TRUE)
-  tflspec::.ai_write_text(new, file.path(tmp, "ai", "decisions.md"))
+  tflspec::.write_text_utf8(new, file.path(tmp, "ai", "decisions.md"))
   theirs <- tfl_ai_decisions_read(tmp)
   ours <- tfl_ai_decisions_read(study_dir)
   key <- function(d) paste(d$scope, d$topic, d$decision, sep = "\r")
@@ -394,7 +394,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   }
   if (any(!kit)) {
     have <- if (file.exists(f)) readLines(f, warn = FALSE, encoding = "UTF-8") else character()
-    tflspec::.ai_write_text(c(have, new[theirs$line[!kit]]), f)
+    tflspec::.write_text_utf8(c(have, new[theirs$line[!kit]]), f)
   }
   nrow(theirs)
 }
@@ -668,7 +668,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   bad <- vapply(f, function(x) inherits(tryCatch(suppressWarnings(yaml::read_yaml(x)), error = function(e) e),
                                         "error"), NA)
   if (any(bad)) return(NA_character_)
-  paste("the check stopped:", tflspec::.ai_one_line(conditionMessage(chk$res)))
+  paste("the check stopped:", tflspec::.spec_one_line(conditionMessage(chk$res)))
 }
 
 .ai_api_verdict <- function(chk, request, questions, study_dir = NULL, ids = character()) {
@@ -692,7 +692,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   pc <- if (kind == "problem") .ai_api_pc_problem(rest$rtf_problem) else NA_character_
   if (!is.na(pc)) {
     return(list(kind = "pc", rows = rows, blocked = blocked,
-                why = paste("the build failed on this PC (not the drafts):", tflspec::.ai_one_line(pc))))
+                why = paste("the build failed on this PC (not the drafts):", tflspec::.spec_one_line(pc))))
   }
   list(kind = kind, rows = rows, blocked = blocked)
 }
@@ -714,7 +714,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
                   request, round)
   if (inherits(chk$res, "error")) {
     return(paste0(head, "\nThe check could not read the drafts: ",
-                  tflspec::.ai_one_line(conditionMessage(chk$res)), "\n"))
+                  tflspec::.spec_one_line(conditionMessage(chk$res)), "\n"))
   }
   rows <- v$rows
   # (the SPEC checks with the data, run.R's, 6-4-3-4: <request>-check.md)
@@ -821,7 +821,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 .ai_api_check_log <- function(f, chk, v, sent_next, note = NULL) {
   rows <- v$rows
   lines <- if (inherits(chk$res, "error")) {
-    c("The check stopped:", tflspec::.ai_one_line(conditionMessage(chk$res)))
+    c("The check stopped:", tflspec::.spec_one_line(conditionMessage(chk$res)))
   } else {
     cell <- function(x) ifelse(is.na(x), "", gsub("|", "/", x, fixed = TRUE))
     c("| report | status | built | first problem |", "|---|---|---|---|",
@@ -1008,7 +1008,7 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
                         cur <- runs$current %||% list(rounds = 0L, n_questions = 0L, input_tokens = 0L,
                                                       output_tokens = 0L, cost_usd = 0)
                         cur$status <- "stopped"
-                        cur$reason <- paste("error:", tflspec::.ai_one_line(conditionMessage(e)))
+                        cur$reason <- paste("error:", tflspec::.spec_one_line(conditionMessage(e)))
                         runs$current <- NULL
                         message("  ", q$request[i], ": stopped -- ", cur$reason)
                         cur

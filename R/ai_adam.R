@@ -195,7 +195,7 @@ tfl_ai_adam_summary <- function(path, datasets = NULL, max_levels = 15L, file = 
   text <- .ai_adam_text(ds, vars, vl, src)
   out <- structure(list(text = text, variables = vars, datasets = ds, value_level = vl),
                    class = "tfl_ai_adam")
-  if (!is.null(file)) tflspec::.ai_write_text(text, file)
+  if (!is.null(file)) tflspec::.write_text_utf8(text, file)
   out
 }
 
@@ -467,10 +467,10 @@ tfl_ai_study_init <- function(dir, adam = "adam", study_id = "STUDY-01", title =
       id = pops$id[i], dataset = tflspec::.subject_data(), where = tflspec::tfl_r(sprintf("%s == \"Y\"", pops$flag[i])),
       label = pops$label[i])),
       list(list(id = "ALL", dataset = tflspec::.subject_data(), label = "All subjects (every subject of ADSL)"))))
-  tflspec::.ai_write_text(.ai_yaml_text(study), paths[1L])
-  tflspec::.ai_write_text(.ai_yaml_text(data), paths[2L])
-  tflspec::.ai_write_text(.ai_defaults_yml(), paths[3L])
-  tflspec::.ai_write_text(c(tflspec::.rounding_lines("sas"), .ai_standard_token_lines(dir)), paths[4L])
+  tflspec::.write_text_utf8(.ai_yaml_text(study), paths[1L])
+  tflspec::.write_text_utf8(.ai_yaml_text(data), paths[2L])
+  tflspec::.write_text_utf8(.ai_defaults_yml(), paths[3L])
+  tflspec::.write_text_utf8(c(tflspec::.rounding_lines("sas"), .ai_standard_token_lines(dir)), paths[4L])
   invisible(normalizePath(paths, winslash = "/"))
 }
 

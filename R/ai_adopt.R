@@ -253,7 +253,7 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
   for (i in which(has)) {
     r <- tryCatch(tflspec::tfl_read_output(src[i]), error = function(e) e)
     if (inherits(r, "error")) {
-      out[ids[i]] <- tflspec::.ai_one_line(paste("the YAML cannot be read as a report file:",
+      out[ids[i]] <- tflspec::.spec_one_line(paste("the YAML cannot be read as a report file:",
                                         conditionMessage(r)))
     }
   }
@@ -268,7 +268,7 @@ tfl_ai_adopt <- function(study_dir, outputs = NULL, overwrite = FALSE, dry_run =
         if (length(j) && file.mtime(f) <= file.mtime(mf)) {
           why <- if ("reason" %in% names(m) && !is.na(m$reason[j[1L]])) m$reason[j[1L]] else
             "the last check found an error"
-          out[id] <- tflspec::.ai_one_line(why)
+          out[id] <- tflspec::.spec_one_line(why)
         }
       }
     }
@@ -323,7 +323,7 @@ tfl_ai_migrate <- function(study_dir) {
                   error = function(e) NULL)
     if (!is.null(m$output_id)) ids <- m$output_id[!is.na(m$output_id)]
   }
-  asm <- tflspec::.ai_folder_assumptions(study_dir)
+  asm <- tflspec::.assumptions_rows(study_dir)
   ids <- unique(c(ids, asm$output_id[!is.na(asm$output_id)]))
   src <- file.path(tflspec::.spec_dir(study_dir), "outputs", paste0(ids, ".yml"))
   ids <- ids[file.exists(src)]
@@ -444,7 +444,7 @@ tfl_ai_adopted_diff <- function(study_dir = ".", output_id = NULL) {
   y <- if (file.exists(f)) tryCatch(tflspec::.yaml_read(f), error = function(e) NULL) else NULL
   toc <- y$outputs %||% list()
   base_key <- function(id) {
-    k <- tryCatch(tflspec::.ai_id_key(id), error = function(e) NA_character_)
+    k <- tryCatch(tflspec::.output_id_key(id), error = function(e) NA_character_)
     if (is.na(k)) k else sub("([0-9])[A-Z]$", "\\1", k)
   }
   added <- character()
@@ -466,6 +466,6 @@ tfl_ai_adopted_diff <- function(study_dir = ".", output_id = NULL) {
   }
   y$outputs <- toc
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
-  tflspec::.ai_write_text(yaml::as.yaml(y, indent.mapping.sequence = TRUE), f)
+  tflspec::.write_text_utf8(yaml::as.yaml(y, indent.mapping.sequence = TRUE), f)
   added
 }

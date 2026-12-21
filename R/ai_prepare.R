@@ -468,12 +468,12 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
     kit_snap <- .ai_kit_snapshot(dir)
     sets <- .ai_toc_sets(dir, shell$toc, ad$variables)
     files <- c(files, .ai_toc_sets_add(dir, sets))
-    tflspec::.ai_write_text(format(ad), file.path(ai, "adam_summary.md"))
+    tflspec::.write_text_utf8(format(ad), file.path(ai, "adam_summary.md"))
     # a workbook added: its text beside the first's
     shell_md <- if (isTRUE(add)) {
       paste0("toc_shell-", tools::file_path_sans_ext(basename(toc)), ".md")
     } else "toc_shell.md"
-    tflspec::.ai_write_text(format(shell), file.path(ai, shell_md))
+    tflspec::.write_text_utf8(format(shell), file.path(ai, shell_md))
     req <- tfl_ai_write_requests(dir, shell, ad, size = size, language = language,
                                  max_chars = max_chars, workbook = workbook,
                                  overwrite = if (isTRUE(add)) overwrite else TRUE, add = add,
@@ -498,7 +498,7 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
         txt <- c(.ai_agent_request_head(req$request[i], ids = ids, build = .ai_build_on(dir)), dec,
                  .ai_toc_sets_block(sets, ids),
                  readLines(f, warn = FALSE, encoding = "UTF-8"))
-        tflspec::.ai_write_text(txt, f)
+        tflspec::.write_text_utf8(txt, f)
         req$chars[i] <- nchar(tflspec::.ai_paths_from_ai(paste(txt, collapse = "\n")))
       }
       # the documents the person gave (a SAP, ...), copied into the study
@@ -553,11 +553,11 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
   na <- rep(NA_character_, nrow(t))
   # (a request asking for a part of it, 15.2.4.2.b, names it too)
   part_keys <- lapply(asked, function(a) {
-    k <- tflspec::.ai_id_key(a)
+    k <- tflspec::.output_id_key(a)
     sub("[A-Z]$", "", k[!is.na(k) & grepl("[A-Z]$", k)])
   })
   req_of <- vapply(t$output_id, function(id) {
-    k <- tflspec::.ai_id_key(id)
+    k <- tflspec::.output_id_key(id)
     w <- req$request[vapply(seq_along(asked), function(j) {
       id %in% asked[[j]] || any(vapply(part_keys[[j]], .ai_id_same, NA, b = k))
     }, NA)]
@@ -596,7 +596,7 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
     build = .ai_build_on(dir)))
   # and as a file, to copy from
   if (!dry) {
-    tflspec::.ai_write_text(agent_prompt, file.path(ai, "agent_prompt.md"))
+    tflspec::.write_text_utf8(agent_prompt, file.path(ai, "agent_prompt.md"))
     # the work queue: every request todo (never written over)
     .ai_progress_write(dir, req)
     # the study's facts the agent read from spec/, and the workspace on ai/

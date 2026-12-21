@@ -27,7 +27,7 @@ parts_book <- function(f) {
 }
 
 test_that("a part's letter is the number's: .a, -a, _a and a written straight on", {
-  k <- tflspec::.ai_id_key(c("t15.1.5.1.a", "T15.1.5.1A", "Table 15.1.5.1-b", "t15.1.5.1_a", "14.1.1",
+  k <- tflspec::.output_id_key(c("t15.1.5.1.a", "T15.1.5.1A", "Table 15.1.5.1-b", "t15.1.5.1_a", "14.1.1",
                     "14.2.1abc"))
   expect_identical(k, c("T15.1.5.1A", "T15.1.5.1A", "T15.1.5.1B", "T15.1.5.1A", "14.1.1", "14.2.1"))
   expect_true(.ai_id_same(k[1L], k[2L]))

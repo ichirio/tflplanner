@@ -121,11 +121,11 @@
 # spec/_assumptions.yml with every row's id and kind (written back when one
 # was new or changed): the frame with `where`, `id`, `kind`, `status`, `note`
 .ai_asm_stamp <- function(d) {
-  a <- tflspec::.ai_folder_assumptions(d, all = TRUE)
+  a <- tflspec::.assumptions_rows(d, all = TRUE)
   names(a)[names(a) == "sheet"] <- "where"
   if (!nrow(a)) return(a)
   b <- .ai_asm_number(a, d)
-  if (!identical(b$id, a$id) || !identical(b$kind, a$kind)) tflspec::.ai_asm_write(d, b)
+  if (!identical(b$id, a$id) || !identical(b$kind, a$kind)) tflspec::.assumptions_write(d, b)
   b
 }
 
@@ -279,7 +279,7 @@ tfl_ai_assumptions <- function(study_dir) {
     c(sprintf("### %d. %s (%d)", k, title[k], nrow(x)), "", line(x), "")
   }))
   f <- file.path(study_dir, "ai", "defaults.md")
-  tflspec::.ai_write_text(c("# Defaults", "",
+  tflspec::.write_text_utf8(c("# Defaults", "",
                    paste("Every default the drafts took, the most important first.",
                          "The questions (ai/questions-end.md) are the ones the agent was unsure of;",
                          "read these too."),

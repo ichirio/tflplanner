@@ -86,8 +86,8 @@ test_that("a table that says its widths is left as it is", {
   o <- spec_output("table", "T-1", content = list(
     tflspec::tfl_item("table_plan", list(cols = "TRT01A")),
     tflspec::tfl_item("plan_columns", list(widths = list(row_label = 5, .values = 2)))))
-  expect_true(tflspec::.ai_has_widths(o))
-  expect_null(tflspec::.ai_table_widths(o, o, NULL))
+  expect_true(tflspec::.widths_given(o))
+  expect_null(tflspec::.widths_table(o, o, NULL))
 })
 
 test_that("a listing's columns get widths from their variables and headers", {
@@ -101,11 +101,11 @@ test_that("a listing's columns get widths from their variables and headers", {
     col(c("AEBODSYS", "AEDECOD"), "SOC / PT"), col("ASTDY", "Day", width = 6))))))
   o$data <- list(source = "dataset", data = "adae_sub")
   o$ard$analysis_data <- list(list(id = "adae_sub", from = "ADAE"))
-  w <- vapply(tflspec:::.ai_listing_widths(o, vars)$content[[1L]]$args$cols, function(cl) cl$args$width, 1)
+  w <- vapply(tflspec:::.widths_listing_guess(o, vars)$content[[1L]]$args$cols, function(cl) cl$args$width, 1)
   expect_identical(unname(w), c(12, 10, 18, 20, 6))
   # a table is not touched
   t1 <- spec_output("table", "T-1", content = list(tflspec::tfl_item("table_plan", list(cols = "TRT01A"))))
-  expect_identical(tflspec:::.ai_listing_widths(t1, vars), t1)
+  expect_identical(tflspec:::.widths_listing_guess(t1, vars), t1)
 })
 
 # ---- remembered widths are tied to the draft they were made for (#639) ----
@@ -193,7 +193,7 @@ test_that("a draft run again is kept, and a read-time build that cannot be made 
   d <- aw639_study(withr::local_tempdir())
   aw639_draft(d)
   # (the widths are not made when the answer is read: run.R's build gives them)
-  testthat::local_mocked_bindings(.ai_widths_on_read = function(...) invisible(character()),
+  testthat::local_mocked_bindings(.widths_on_read = function(...) invisible(character()),
                                   .package = "tflspec")
   r1 <- aw639_run(d)
   expect_identical(r1$rp$built, "built")

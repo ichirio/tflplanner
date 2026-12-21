@@ -54,7 +54,7 @@ tfl_ai_doc_text <- function(path, file = NULL) {
   }
   text <- formats[[ext]]$read(path, fn)
   if (!is.null(file)) {
-    tflspec::.ai_write_text(text, file)
+    tflspec::.write_text_utf8(text, file)
     return(invisible(text))
   }
   text

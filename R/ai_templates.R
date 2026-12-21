@@ -685,7 +685,7 @@
   }
   defs <- tryCatch(tflspec::tfl_arg_defs(template = nm, study_dir = study_dir), error = function(e) e)
   if (inherits(defs, "error")) {
-    add("template", paste("could not be read:", tflspec::.ai_one_line(conditionMessage(defs))))
+    add("template", paste("could not be read:", tflspec::.spec_one_line(conditionMessage(defs))))
     return(p)
   }
   for (a in setdiff(names(args), defs$name)) {
@@ -815,7 +815,7 @@
     suppressMessages(tflspec::tfl_content_code(ro, template = "items"))
     NULL
   }, tfl_plot_key_unused = function(w) invokeRestart("muffleWarning")),
-  error = function(e) tflspec::.ai_one_line(conditionMessage(e)))
+  error = function(e) tflspec::.spec_one_line(conditionMessage(e)))
   if (!is.null(r)) p <- .ai_problem(p, "template", paste("could not be written:", r))
   # (its data steps, when the report says them: no step keeping the
   # analysis set, the report's -- the parameter the template's own check says)
@@ -839,7 +839,7 @@
     i <- match(r, have)
     if (is.na(i)) tflspec::.ard_stop(sprintf("%s reads %s, which spec/data.yml does not list.", o$id, r))
     tflspec::.data_file_must_exist(r, ds[[i]]$path, ".")
-    data[[tolower(r)]] <- tflspec::.ai_read_adam(ds[[i]]$path, r, st)
+    data[[tolower(r)]] <- tflspec::.read_adam(ds[[i]]$path, r, st)
   }
   if (length(o$ard$analyses %||% list())) {
     data$ard <- suppressMessages(tflspec::tfl_build_ard(st, dir = ".", output_id = o$id, save = FALSE))

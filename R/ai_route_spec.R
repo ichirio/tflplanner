@@ -229,7 +229,7 @@ tfl_ai_decisions_write <- function(study_dir, x) {
   f <- file.path(study_dir, "ai", "decisions.md")
   if (!file.exists(f)) {
     dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
-    tflspec::.ai_write_text(paste(readLines(system.file("ai", "agent", "decisions.md", package = "tflplanner"),
+    tflspec::.write_text_utf8(paste(readLines(system.file("ai", "agent", "decisions.md", package = "tflplanner"),
                                    warn = FALSE, encoding = "UTF-8"), collapse = "\n"), f)
   }
   have <- tfl_ai_decisions_read(study_dir)
@@ -253,7 +253,7 @@ tfl_ai_decisions_write <- function(study_dir, x) {
     lines <- c(lines, line)
     next_id <- next_id + 1L
   }
-  tflspec::.ai_write_text(c(old, lines), f)
+  tflspec::.write_text_utf8(c(old, lines), f)
   invisible(f)
 }
 
@@ -264,13 +264,13 @@ tfl_ai_decisions_write <- function(study_dir, x) {
                               settings = tflspec::.ai_spec_settings(study_dir)) {
   d <- tfl_ai_decisions_read(study_dir)
   if (!nrow(d)) { d$how <- character(); return(d) }
-  key <- tflspec::.ai_id_key(id)
+  key <- tflspec::.output_id_key(id)
   carry <- settings$carry
   how <- vapply(seq_len(nrow(d)), function(i) {
     parts <- trimws(strsplit(d$scope[i], ",", fixed = TRUE)[[1L]])
     if ("all" %in% tolower(parts)) return(if ("all" %in% carry) "apply" else "ask")
-    ids <- parts[!is.na(tflspec::.ai_id_key(parts))]
-    if (any(vapply(ids, function(p) .ai_id_same(tflspec::.ai_id_key(p), key), NA))) return("apply")
+    ids <- parts[!is.na(tflspec::.output_id_key(parts))]
+    if (any(vapply(ids, function(p) .ai_id_same(tflspec::.output_id_key(p), key), NA))) return("apply")
     if ("dataset" %in% carry && length(datasets) && any(toupper(parts) %in% toupper(datasets))) return("apply")
     if ("section" %in% carry && !is.na(section) && any(tolower(parts) == tolower(section))) return("apply")
     "ask"
@@ -328,7 +328,7 @@ tfl_ai_decisions_write <- function(study_dir, x) {
   quoted <- grepl("did not find expected|mapping values are not allowed", msg) &&
     grepl("^[^\"]*(: |\\[ ?|, |(^|[[:space:]])- )\"[^\"]*\"([[:alnum:]_(]|\")", ln_)
   show <- if (nchar(ln) > 120L) paste0(substr(ln, 1L, 117L), "...") else ln
-  tflspec::.ai_one_line(paste0(
+  tflspec::.spec_one_line(paste0(
     "Line ", n, " reads: ", show,
     if (quoted) paste(" -- a `\"` inside a double-quoted text ends it; write a condition in a text",
                       "with single quotes (`TRTEMFL == 'Y'`).")))
@@ -348,12 +348,12 @@ tfl_ai_decisions_write <- function(study_dir, x) {
     id <- sub("[.]ya?ml$", "", basename(f))
     y <- tryCatch(tflspec::.yaml_read_file(f, handlers = tflspec::.yaml_handlers()), error = function(e) e)
     if (inherits(y, "error")) {
-      out$bad[id] <- trimws(paste("the YAML cannot be read:", tflspec::.ai_one_line(conditionMessage(y)),
+      out$bad[id] <- trimws(paste("the YAML cannot be read:", tflspec::.spec_one_line(conditionMessage(y)),
                                   .ai_yaml_error_line(conditionMessage(y), f)))
     } else if (!is.list(y) || is.null(y$id)) {
       out$bad[id] <- "not a report file: no `id`"
     } else if (!identical(.ai_file_id(y$id), id) &&
-               !isTRUE(.ai_id_same(tflspec::.ai_id_key(as.character(y$id)[1L]), tflspec::.ai_id_key(id)))) {
+               !isTRUE(.ai_id_same(tflspec::.output_id_key(as.character(y$id)[1L]), tflspec::.output_id_key(id)))) {
       # (the same report number written another way -- "Table 14.1.1" in
       # T-14-1-1.yml -- is the same report)
       out$bad[id] <- sprintf("its `id` is %s, not the file's name: name the file after the id",
@@ -364,7 +364,7 @@ tfl_ai_decisions_write <- function(study_dir, x) {
       y_id$id <- id
       rd <- tryCatch(tflspec::.output_from_list(y_id, f), error = function(e) e)
       if (inherits(rd, "error")) {
-        why <- tflspec::.ai_one_line(conditionMessage(rd))
+        why <- tflspec::.spec_one_line(conditionMessage(rd))
         if (grepl("`args` is a named list", why, fixed = TRUE)) {
           why <- paste0(why, " A call's `args` (plot.add, a `call` layer) is a mapping, one key an ",
                         "argument, `!r` for R: {fn: theme, args: {axis.text.x: !r element_text(angle = 45)}}.")
@@ -393,11 +393,11 @@ tfl_ai_decisions_write <- function(study_dir, x) {
   blocks <- d$blocks
   used <- character()
   files <- list()
-  keys <- tflspec::.ai_id_key(names(blocks))
+  keys <- tflspec::.output_id_key(names(blocks))
   for (nm in names(ctxs)) {
     ids <- .ai_file_id(ctxs[[nm]]$ids)
     task <- ctxs[[nm]]$context$task %||% "table"
-    have <- names(blocks)[vapply(keys, function(k) any(vapply(tflspec::.ai_id_key(ids), .ai_id_same, NA, b = k)), NA)]
+    have <- names(blocks)[vapply(keys, function(k) any(vapply(tflspec::.output_id_key(ids), .ai_id_same, NA, b = k)), NA)]
     if (!length(have)) next
     used <- c(used, have)
     # (the files read as the request's drafts: their R's functions are checked, 6-4-1-5)
@@ -429,7 +429,7 @@ tfl_ai_decisions_write <- function(study_dir, x) {
              "", "```yaml",
              sub("\n$", "", yaml::as.yaml(body, indent.mapping.sequence = TRUE, handlers = tflspec::.yaml_out_handlers())),
              "```", "")
-    tflspec::.ai_write_text(txt, file.path(answers, paste0(nm, ".md")))
+    tflspec::.write_text_utf8(txt, file.path(answers, paste0(nm, ".md")))
   }
   list(blocks = blocks, bad = d$bad, stray = setdiff(names(blocks) %||% character(), used),
        files = files)
@@ -501,7 +501,7 @@ tfl_ai_confirm <- function(study_dir, where = c("both", "drafts", "adopted")) {
     for (f in list.files(d, "[.]yml$", full.names = TRUE)) {
       o <- tryCatch(tflspec::tfl_read_output(f), error = function(e) NULL)
       if (is.null(o)) next
-      r <- tflspec::.ai_confirm_rows(o)
+      r <- tflspec::.report_confirm_rows(o)
       if (nrow(r)) { r$file <- .ai_rel_path(study_dir, f); rows[[length(rows) + 1L]] <- r }
     }
   }
@@ -555,7 +555,7 @@ tfl_ai_confirm <- function(study_dir, where = c("both", "drafts", "adopted")) {
         "(see *The skeleton*, below); the form that follows, one fenced block, is for a chat ",
         "without files.")), after = at[1L])
     }
-    tflspec::.ai_write_text(c(old, "", txt, if (length(lim)) c("", lim)), f)
+    tflspec::.write_text_utf8(c(old, "", txt, if (length(lim)) c("", lim)), f)
   }
   invisible(NULL)
 }
@@ -569,7 +569,7 @@ tfl_ai_confirm <- function(study_dir, where = c("both", "drafts", "adopted")) {
   if (!is.list(y$ai)) y$ai <- list()
   if (identical(y$ai[[key]], value)) return(invisible(f))
   y$ai[[key]] <- value
-  tflspec::.ai_write_text(sub("
+  tflspec::.write_text_utf8(sub("
 $", "", yaml::as.yaml(y, indent.mapping.sequence = TRUE, handlers = tflspec::.yaml_out_handlers())), f)
   invisible(f)
 }

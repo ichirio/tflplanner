@@ -383,7 +383,7 @@
               assumption = a$assumption[i], value = a$value[i], question = a$question[i])
     Filter(Negate(is.null), r)
   })
-  tflspec::.ai_write_text(yaml::as.yaml(rows, indent.mapping.sequence = TRUE),
+  tflspec::.write_text_utf8(yaml::as.yaml(rows, indent.mapping.sequence = TRUE),
                  tflspec::.study_path("assumptions", dir))
   invisible(r$files)
 }
@@ -779,14 +779,14 @@
   if (is.null(meta)) unlink(file.path(dir, .ai_kit_files[["metadata"]]))
   src <- function(name) system.file(name, package = "tflspec")
   f <- function(k) file.path(dir, .ai_kit_files[[k]])
-  tflspec::.ai_write_text(.ai_start_here(meta = !is.null(meta)), f("start"))
+  tflspec::.write_text_utf8(.ai_start_here(meta = !is.null(meta)), f("start"))
   file.copy(system.file(file.path("ai", "tflspec-ai-user-manual.md"), package = "tflplanner"), f("manual"), overwrite = TRUE)
   file.copy(system.file(file.path("ai", "tflspec-ai-toc-shell-guide.md"), package = "tflplanner"), f("guide"), overwrite = TRUE)
   file.copy(src(file.path("spec", "schema.yml")), f("schema"), overwrite = TRUE)
-  tflspec::.ai_write_text(.ai_blank_spec_md(), f("blank"))
+  tflspec::.write_text_utf8(.ai_blank_spec_md(), f("blank"))
   .ai_write_example_toc(f("toc"))
-  tflspec::.ai_write_text(.ai_example_spec_md(), f("example"))
-  tflspec::.ai_write_text(.ai_knowhow_md(), f("knowhow"))
+  tflspec::.write_text_utf8(.ai_example_spec_md(), f("example"))
+  tflspec::.write_text_utf8(.ai_knowhow_md(), f("knowhow"))
   out <- c(f("start"), f("manual"), f("guide"), f("schema"), f("blank"), f("toc"), f("example"),
            f("knowhow"))
   if (!is.null(meta)) {

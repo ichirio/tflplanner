@@ -29,7 +29,7 @@
     nm <- .ai_ids_in(s)[[1L]]
     num <- c(written, if (nrow(nm)) nm$id[1L])
     if (!length(num)) return(NULL)
-    key <- tflspec::.ai_id_key(num)
+    key <- tflspec::.output_id_key(num)
     # (one number once: the name's number when the sheet writes it too)
     dup <- duplicated(ifelse(is.na(key), num, key))
     num <- num[!dup]
@@ -116,8 +116,8 @@
   for (id in ids) {
     all_at <- which(tab$toc_id %in% id)
     tab$source[all_at] <- "guess"
-    lv <- .ai_levels(tflspec::.ai_id_key(id))
-    keys <- sub("^[TFL]", "", tflspec::.ai_id_key(tab$number[all_at]))
+    lv <- .ai_levels(tflspec::.output_id_key(id))
+    keys <- sub("^[TFL]", "", tflspec::.output_id_key(tab$number[all_at]))
     for (pk in unique(keys)) {
       at <- all_at[keys %in% pk]
       # a row's tiers (lower better) and the reason it matches
@@ -145,7 +145,7 @@
         if (!length(own)) own <- tab$number[mine & tab$where == "top"]
         if (!length(own)) return(0L)
         max(vapply(own, function(n) {
-          l <- .ai_levels(tflspec::.ai_id_key(n))
+          l <- .ai_levels(tflspec::.output_id_key(n))
           m <- min(length(l), length(lv))
           eq <- l[seq_len(m)] == lv[seq_len(m)]
           as.integer(if (all(eq)) m else which(!eq)[1L] - 1L)
@@ -183,9 +183,9 @@
 # A row's report id: the TOC item's number, or the number as the sheet
 # writes it (no TOC item, or a part of one: 15.2.4.2.b)
 .ai_sheet_number_id <- function(d) {
-  num <- trimws(tflspec::.ai_half_width(d$number))
+  num <- trimws(tflspec::.half_width(d$number))
   same <- !is.na(d$toc_id) & mapply(function(a, b) .ai_id_same(a, b),
-                                    tflspec::.ai_id_key(num), tflspec::.ai_id_key(d$toc_id))
+                                    tflspec::.output_id_key(num), tflspec::.output_id_key(d$toc_id))
   ifelse(same, d$toc_id, num)
 }
 
@@ -248,8 +248,8 @@
 # Is the number `a` one of `b`: as written, or the same report's key
 .ai_sheet_number_same <- function(a, b) {
   if (!length(b)) return(logical())
-  ka <- tflspec::.ai_id_key(a)
-  b == a | vapply(tflspec::.ai_id_key(b), function(k) .ai_id_same(ka, k), NA)
+  ka <- tflspec::.output_id_key(a)
+  b == a | vapply(tflspec::.output_id_key(b), function(k) .ai_id_same(ka, k), NA)
 }
 
 # The saved mapping (ai/sheet_numbers.csv), NULL none; its rows of sheets
@@ -328,7 +328,7 @@
       }
       # a number the rule did not read from the sheet (a TOC item that was
       # a candidate, a number the reading missed)
-      i <- .ai_sheet_number_toc(tflspec::.ai_id_key(n), pre)
+      i <- .ai_sheet_number_toc(tflspec::.output_id_key(n), pre)
       tab <- rbind(tab, data.frame(sheet = s, number = n,
                                    title = if (is.na(i)) NA_character_ else toc$title[i],
                                    toc_id = if (is.na(i)) NA_character_ else toc$output_id[i],
@@ -387,7 +387,7 @@
     d <- tab[tab$toc_id %in% id, , drop = FALSE]
     # (its parts in their order, 15.2.4.2.a first; then the workbook's)
     m <- d[d$make %in% TRUE, , drop = FALSE]
-    on <- unique(m$sheet[order(tflspec::.ai_id_key(m$number), match(m$sheet, order_of))])
+    on <- unique(m$sheet[order(tflspec::.output_id_key(m$number), match(m$sheet, order_of))])
     off <- d$sheet[d$make %in% FALSE & d$source %in% c("given", "saved")]
     had <- strsplit(tflspec::.na_or(toc$sheets[i], ""), " | ", fixed = TRUE)[[1L]]
     had <- setdiff(had[nzchar(had)], off)
@@ -417,7 +417,7 @@
   rank <- x$sheet_guess
   guess_line <- function(k) {
     id <- g$toc_id[k]
-    pk <- sub("^[TFL]", "", tflspec::.ai_id_key(g$number[k]))
+    pk <- sub("^[TFL]", "", tflspec::.output_id_key(g$number[k]))
     rk <- if (is.null(rank)) NULL else rank[rank$toc_id %in% id & rank$key %in% pk, , drop = FALSE]
     rk <- rk[order(rk$rank), , drop = FALSE]
     others <- rk[rk$sheet != sheet, , drop = FALSE]
@@ -437,7 +437,7 @@
     }
     made <- all$toc_id %in% id & all$make %in% TRUE
     # (the sheet making this part, else any part of the item)
-    same <- made & sub("^[TFL]", "", tflspec::.ai_id_key(all$number)) %in% pk
+    same <- made & sub("^[TFL]", "", tflspec::.output_id_key(all$number)) %in% pk
     maker <- unique(all$sheet[if (any(same)) same else made])
     here <- rk[rk$sheet == sheet, , drop = FALSE]
     if (length(maker) && nrow(here) && maker[1L] %in% rk$sheet[rk$rank == 1L]) {

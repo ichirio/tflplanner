@@ -249,7 +249,7 @@
            error = function(e) NULL)
   if (!is.null(doc)) {
     facts <- tryCatch(.ai_table_facts(doc, id), error = function(e) {
-      sprintf("# %s: the facts could not be read: %s", id, tflspec::.ai_one_line(conditionMessage(e)))
+      sprintf("# %s: the facts could not be read: %s", id, tflspec::.spec_one_line(conditionMessage(e)))
     })
     writeLines(facts, paste0(base, "-facts.txt"), useBytes = TRUE)
   }
