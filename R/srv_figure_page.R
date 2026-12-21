@@ -379,10 +379,14 @@
     dir <- shiny::isolate(rv$study$path)
     root <- if (is.character(dir) && length(dir) == 1L) .series_copy_root(dir)
     fs <- if (!is.null(root) && dir.exists(root)) list.files(root, recursive = TRUE, full.names = TRUE) else character()
-    key <- list(has_p, dir, cv, fs, as.numeric(file.mtime(fs)))
+    key <- list(has_p, dir, shiny::isolate(rv$p$spec$study$dir), cv, fs,
+                as.numeric(file.mtime(fs)))
     if (identical(key, names_key)) return()
-    names_key <<- key
-    v <- if (has_p) .pgs_style_names(.pgs_spec(shiny::isolate(rv$p))) else character()
+    sp <- if (has_p) .pgs_spec(shiny::isolate(rv$p))
+    # (no spec this time, a view that cannot be bridged: asked again at the
+    # next edit, the key not kept)
+    if (!is.null(sp)) names_key <<- key
+    v <- if (!is.null(sp)) .pgs_style_names(sp) else character()
     if (!identical(v, shiny::isolate(def_names()))) def_names(v)
   })
   # (the report, passed on only when it changes: page_report() is worked out

@@ -470,14 +470,17 @@
 .spec_sync_cache <- new.env(parent = emptyenv())
 .spec_sync <- function(p, meta, codelists = NULL, dir = NULL, only = NULL) {
   k <- .spec_sync_cache
+  # (`only` in the key: a cut sync is not a whole one, #1203 G1)
   if (!is.null(k$out) && identical(k$meta, meta) && identical(k$p, p) &&
-      identical(k$codelists, codelists) && identical(k$dir, dir)) return(k$out)
+      identical(k$codelists, codelists) && identical(k$dir, dir) &&
+      identical(k$only, only)) return(k$out)
   out <- .spec_sync_run(p, meta, codelists, dir, only)
   k$out <- NULL
   k$p <- p
   k$meta <- meta
   k$codelists <- codelists
   k$dir <- dir
+  k$only <- only
   k$out <- out
   out
 }
@@ -591,6 +594,7 @@
   # taken -- the study's files and the TOC are the caller's to write, as
   # .write_report_population() does.  Else, or when a file of theirs holds
   # another report too, or the study's rows differ: bridged whole)
+  cut_toc <- NULL
   cut <- !study_only && length(only) && !is.null(sp) && !is.null(sp$base) &&
     all(only %in% names(sp$where)) &&
     all(names(sp$where)[sp$where %in% sp$where[only]] %in% only)
@@ -606,6 +610,13 @@
       cut <- FALSE
     } else {
       on.exit(unlink(c(now$dir, was$dir), recursive = TRUE), add = TRUE)
+      # (the reports' TOC entries as the cut bridge writes them: taken into
+      # the spec's TOC below, its file left to the caller -- a report's
+      # description, file or program read from the TOC, #1203 G1 review)
+      toc_rel <- names(now$text)[vapply(names(now$text), function(r) identical(.spec_part(r)$kind, "toc"), NA)]
+      cut_toc <- if (length(toc_rel)) tryCatch(
+        yaml::yaml.load(paste(now$text[[toc_rel[1L]]], collapse = "\n"))$outputs,
+        error = function(e) NULL)
       for (b in c("now", "was")) {
         x <- get(b)
         x$text <- x$text[vapply(names(x$text), function(r) identical(.spec_part(r)$kind, "output"), NA)]
@@ -745,6 +756,14 @@
     sp$text <- sp$text[sort(names(sp$text), method = "radix")]
     sp$where <- sp$where[order(sp$where, seq_along(sp$where), method = "radix")]
     sp$outputs <- sp$outputs[names(sp$where)]
+  }
+  if (cut && length(cut_toc) && !is.null(sp$study$toc)) {
+    ids <- vapply(sp$study$toc$outputs %||% list(), function(e) e$id %||% NA_character_, "")
+    for (e in cut_toc) {
+      if (!isTRUE(e$id %in% only)) next
+      i <- match(e$id, ids)
+      if (!is.na(i)) sp$study$toc$outputs[[i]] <- e
+    }
   }
   p$spec <- sp
   p <- .spec_rebase(p, meta)
@@ -1421,7 +1440,10 @@
 # looked into.
 .body_changed_reports <- function(a, b) {
   if (is.null(a) || is.null(b)) return(NULL)
-  own_id <- function(o) !is.na(o) & nzchar(o) & !startsWith(o, "@")
+  own_id <- function(o) {
+    o <- as.character(o)
+    !is.na(o) & nzchar(o) & !startsWith(o, "@")
+  }
   ids <- character()
   one <- function(da, db) {
     if (identical(da, db)) return(TRUE)
