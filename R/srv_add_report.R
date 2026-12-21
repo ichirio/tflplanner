@@ -30,6 +30,9 @@
   o
 }
 .srv_add_report <- function() {
+  # (the new report opened in the editor, said: the page changes tab after
+  # OK, #1203 G8)
+  added_note <- function(id) notify(sprintf(t("Added %s: it is open in Make a report."), id))
   shiny::observeEvent(input$add_ok, {
     # (OK is never greyed out: an empty ID says so and marks the field, 3-2-10)
     if (!dlg_require(c(modal_id = t("Report ID (output_id)")), extra = tpl_missing_ids())) return()
@@ -59,8 +62,10 @@
     }
     after_id_change(p2, id)
     # the new report's own tab
-    if (!is.null(p2)) go(switch(input$modal_type,
-      table = "tables", listing = "lf", figure = "content", "outputs"))
+    if (!is.null(p2)) {
+      go(switch(input$modal_type, table = "tables", listing = "lf", figure = "content", "outputs"))
+      added_note(id)
+    }
   })
   # -- template reports (R/template_report.R, #440) ---------------------------
   tpl_data <- function() .tpl_data_cols(rv$study$path, rv$p)
@@ -743,7 +748,10 @@
       return(tpl_mode_send(!is.null(.tpl_of(rv$p, current() %||% "")), report_kind()))
     }
     after_id_change(p2, id)
-    if (!is.null(p2)) go(switch(kind, table = "tables", listing = "lf", figure = "content", "outputs"))
+    if (!is.null(p2)) {
+      go(switch(kind, table = "tables", listing = "lf", figure = "content", "outputs"))
+      added_note(id)
+    }
   }
   # A report of styles only (2-4-7-3): no template's processing, its own
   # cards over the styles picked -- a report as code, the usual cards empty
@@ -766,7 +774,10 @@
       if (!is.null(p2)) attr(p2, "made") <- attr(p2, "left") <- NULL
     }
     after_id_change(p2, id)
-    if (!is.null(p2)) go(switch(kind, table = "tables", listing = "lf", figure = "content", "outputs"))
+    if (!is.null(p2)) {
+      go(switch(kind, table = "tables", listing = "lf", figure = "content", "outputs"))
+      added_note(id)
+    }
   }
   # The template's cards: the required arguments and those the report gives
   # above, the others (their defaults, greyed) folded below; each with

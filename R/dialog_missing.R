@@ -28,8 +28,9 @@
           paste(labels, collapse = ", "))
 }
 
-# The marks (a red edge and the label's colour) and their removal when the
-# field changes; the server sends {mark: [ids], all: [ids]}
+# The marks (a red edge and the label's colour), the first one scrolled into
+# sight, and their removal when the field changes; the server sends
+# {mark: [ids], all: [ids]}
 .dlg_mark_js <- "
 $(document).on('shiny:connected', function() {
   var tie = function(id) {
@@ -45,6 +46,10 @@ $(document).on('shiny:connected', function() {
       $('#' + id).addClass('is-invalid');
       tie(id).addClass('rp-missing');
     });
+    // (the first one brought into sight: a long dialog scrolls, #1203 G8)
+    var first = (x.mark || [])[0];
+    var g = first ? tie(first) : $();
+    if (g.length && g[0].scrollIntoView) g[0].scrollIntoView({block: 'nearest'});
   });
 });
 $(document).on('input change', '.modal-body .is-invalid, .modal-body .rp-missing', function() {
