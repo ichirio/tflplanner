@@ -799,7 +799,7 @@ test_that("Create report at 992 px and wider (mode c): the cards scroll in their
   # the cards' scroll, whichever box has it: no window scroll of the cards left
   js <- .scroll_c_js
   for (f in c("window.rpScrollY", "window.rpScrollTo", "window.rpScrollBy", "window.rpScrollToEl",
-              "--rp-make-h", "--rp-bar-h", "'{\\\"strategy\\\":\\\"fixed\\\"}'")) {
+              "--rp-make-h", "--rp-bar-h", '{"strategy":"fixed"}')) {
     expect_true(grepl(f, js, fixed = TRUE), info = f)
   }
   for (code in list(.tpl_js, .page_form_js, .updating_js)) {
