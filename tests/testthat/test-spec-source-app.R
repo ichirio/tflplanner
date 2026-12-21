@@ -91,7 +91,7 @@ test_that("keeping my changes in a conflict keeps a template report's template",
   home <- local_home()
   s0 <- suppressMessages(sample_study_copy(home))
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-TPL", "table", label = "Demographics",
-                           template = list(name = "demog",
+                           template = list(name = "tflspec_v1/t_dm_baseline",
                                          args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
   s0$planner <- .spec_add_output(s0$planner, o, label = "Demographics", population = "SAF")
   s <- suppressMessages(save_study(s0, home = home))
@@ -110,7 +110,7 @@ test_that("keeping my changes in a conflict keeps a template report's template",
     session$setInputs(merge_mine = 1)
     session$setInputs(save = 1)
     r <- tflspec::tfl_read_output(f)
-    expect_identical(r$template$name, "demog")
+    expect_identical(r$template$name, "tflspec_v1/t_dm_baseline")
     expect_identical(r$template$args$continuous, "AGE")
   })
 })

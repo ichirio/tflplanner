@@ -432,7 +432,7 @@ test_that("a new figure starts from a template the study's data can draw", {
     # the Dataset starts on the data of the template chosen first, drawn
     # with it (the template's observer does not fire for the template
     # chosen last time)
-    expect_match(h, '<option value="ADAE" selected>', fixed = TRUE)
+    expect_match(h, '<option value="ADSL" selected>', fixed = TRUE)
     # the first step: a template or empty, both the designer's layers
     expect_match(h, "First step")
     expect_match(h, "pd_empty")
@@ -440,8 +440,8 @@ test_that("a new figure starts from a template the study's data can draw", {
     expect_match(output$pd_note$html, "A new figure")
     expect_match(output$pd_note$html, "R program", fixed = TRUE)
     # a drawable template's form: no R error
-    session$setInputs(pd_from = "template", pd_tpl = "ae_dot_incidence",
-                      pd_tpl_data = "ADAE")
+    session$setInputs(pd_from = "template", pd_tpl = "swimmer_bar",
+                      pd_tpl_data = "ADSL")
     expect_false(grepl("attempt to set", output$pd_tpl_more$html))
     # applied: the designer, its Spec named, and no user code
     session$setInputs(pd_start = 1)

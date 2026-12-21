@@ -492,12 +492,8 @@ cat(grep("scale_x_discrete", tfl_fig_design_code(mean_fig2), value = TRUE), sep 
 YAML や R で書いたデザインを試験に取り込む方法は 7.3 節です。
 
 拡張パッケージのよく使う関数（ggh4x の `facet_nested()`、ggtext の `element_markdown()`、
-ggforce の `facet_zoom()`、ggnewscale の `new_scale_colour()` など）は `tfl_fig_calls()` に一覧があり、
-これらは `package:` を書かなくても使えます（生成コードでは `パッケージ::関数` の形になり、必要なパッケージがコメントに出ます）。
-
-```{r}
-tfl_fig_calls()[, c("package", "fn", "where", "label")]
-```
+ggforce の `facet_zoom()`、ggnewscale の `new_scale_colour()` など）は、
+`package:` を書かなくても使えます（生成コードでは `パッケージ::関数` の形になり、必要なパッケージがコメントに出ます）。
 
 ## 7. YAML の図 Spec を書き出す・読み込む
 
