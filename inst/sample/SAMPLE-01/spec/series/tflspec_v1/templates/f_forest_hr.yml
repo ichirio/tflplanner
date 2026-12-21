@@ -2,7 +2,6 @@
 name: f_forest_hr
 label: Forest plot, hazard ratio by subgroup
 extends: [page_standard, style_figure]
-figure: forest_hr
 params:
   from:
     type: string
@@ -327,6 +326,27 @@ analysis:
     args: !r formula = {cox_formula}, method = "coxph", package = "survival", exponentiate = TRUE, conf.level = {conf_level}
     post: !r dplyr::mutate(group1 = "subgroup", group1_level = list("{subgroup}"), group2 = "subgroup_lvl", group2_level = list("{subgroup_lvl}"))
     formats: "{formats}"
+content:
+  # the figure: forest_hr() of the analysis's ARD, its arguments the params
+  - forest_hr:
+      comparison: "{comparison}"
+      subgroup_labels: "{subgroup_labels}"
+      overall_label: "{overall_label}"
+      heading: "{heading}"
+      favours: "{favours}"
+      x_label: "{x_label}"
+      x_breaks: "{x_breaks}"
+      x_min: "{x_min}"
+      x_max: "{x_max}"
+      size_by_n: "{size_by_n}"
+      bold_headings: "{bold_headings}"
+      n_text: "{n_text}"
+      n_by_arm: "{n_by_arm}"
+      hr_header: "{hr_header}"
+      hr_cell: "{hr_cell}"
+      min_events: "{min_events}"
+      conf_level: "{conf_level}"
+      axis_title_width: "{axis_title_width}"
 page:
   titles: ~
   footnotes: ~
