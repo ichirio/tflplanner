@@ -63,8 +63,8 @@ body.rp-tpl .rp-make[data-step=\"data\"] .rp-at-content,
 body.rp-tpl.rp-ard .rp-make[data-step=\"ard\"] .rp-at-content { display: none; }
 .rp-objs > .rp-obj-bar .form-select { font-size: .85rem; width: auto; max-width: 16rem;
   padding-top: .15rem; padding-bottom: .15rem; }
-body:not(.rp-tpl) :is(#table_right, #fig_right, #lf_right) .rp-lab-tpl,
-body.rp-tpl :is(#table_right, #fig_right, #lf_right) .rp-lab-plain { display: none; }
+body:not(.rp-tpl) :is(#table_right, #fig_right, #lf_right, #page_right) .rp-lab-tpl,
+body.rp-tpl :is(#table_right, #fig_right, #lf_right, #page_right) .rp-lab-plain { display: none; }
 /* (a narrow column: the row scrolls sideways, not onto two lines) */
 :is(#table_right, #fig_right, #lf_right) { flex-wrap: nowrap; white-space: nowrap;
   overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }

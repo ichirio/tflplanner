@@ -2083,7 +2083,7 @@ $(document).on('shiny:connected', function() {
   u <- unclass(o)
   written <- c(u[intersect(head, names(u))],
                list(template = c(list(name = tp$name), if (length(args)) list(args = args))),
-               u[intersect(setdiff(keys, "ard"), names(u))])
+               Filter(length, u[intersect(setdiff(keys, "ard"), names(u))]))
   ex <- NULL
   if (!is.null(expanded)) {
     part <- switch(step,

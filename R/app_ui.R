@@ -764,7 +764,7 @@ app_ui <- function(lang = "en") {
                      .btn("page_fetch", t("Update preview"),
                           class = "btn-sm btn-outline-primary py-0")),
           result_tabs_ui(
-            "page_right", lang = lang, selected = "result",
+            "page_right", lang = lang, selected = "result", tpl = TRUE,
             spec = shiny::uiOutput("page_spec_view"),
             code = shiny::tagList(
               shiny::uiOutput("program_state"),

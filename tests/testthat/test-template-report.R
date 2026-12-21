@@ -389,6 +389,8 @@ test_that("4-1-2-3 a step's part of the SPEC: the template's arguments of the st
   d <- .tpl_step_spec(o, ex, "data")
   # (the template's own data arguments too: its `from`)
   expect_true("population" %in% names(d$written$template$args))
+  # (an item of the step left empty: not written)
+  expect_false("data" %in% names(.tpl_step_spec(c(o, list(data = list())), NULL, "data")$written))
   expect_false(any(c("by", "heading") %in% names(d$written$template$args)))
   expect_identical(names(d$expanded), c("id", "kind", "label", "ard"))
   expect_identical(names(d$expanded$ard), "analysis_data")
