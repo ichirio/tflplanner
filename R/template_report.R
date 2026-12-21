@@ -2045,6 +2045,44 @@ $(document).on('shiny:connected', function() {
   paste(readLines(f, encoding = "UTF-8", warn = FALSE), collapse = "\n")
 }, error = function(e) conditionMessage(e))
 
+# A SPEC's YAML text as the SPEC tab shows it (#1290): a key whose value is
+# empty -- [], {}, ~, null, '', "" -- left out, and then a key whose items
+# were all left out, until none is (the file itself is as written).  A
+# list's item is kept (`- x: []`: the list would change)
+.yaml_drop_empty <- function(text) {
+  l <- strsplit(paste(text, collapse = "\n"), "\n", fixed = TRUE)[[1L]]
+  key <- "^( *)[^ #-][^:#]*:"
+  ind <- function(x) nchar(sub("^( *).*", "\\1", x))
+  repeat {
+    drop <- logical(length(l))
+    # (a block scalar's lines, `key: |`, are text: never read as keys)
+    text_at <- -1L
+    for (i in seq_along(l)) {
+      if (text_at >= 0L) {
+        if (!nzchar(trimws(l[i])) || ind(l[i]) > text_at) next
+        text_at <- -1L
+      }
+      if (grepl(":\\s*[|>][-+0-9]*\\s*$", l[i])) {
+        text_at <- ind(l[i])
+        next
+      }
+      if (!grepl(key, l[i])) next
+      v <- trimws(sub(paste0(key, "(.*)$"), "\\2", l[i]))
+      if (v %in% c("[]", "{}", "~", "null", "''", "\"\"")) {
+        drop[i] <- TRUE
+      } else if (!nzchar(v)) {
+        nx <- which(nzchar(trimws(l)) & seq_along(l) > i)[1L]
+        under <- !is.na(nx) && (ind(l[nx]) > ind(l[i]) ||
+                                  (ind(l[nx]) == ind(l[i]) && grepl("^ *- ", l[nx])))
+        drop[i] <- !under
+      }
+    }
+    if (!any(drop)) break
+    l <- l[!drop]
+  }
+  paste(l, collapse = "\n")
+}
+
 # A template report's SPEC, read only (#1290): its file `where`, its YAML
 # as written and, when it can be, `expanded` with its template, each with
 # a button that copies it (the edits are the cards') -- a step's part in
@@ -2061,8 +2099,10 @@ $(document).on('shiny:connected', function() {
   shiny::tagList(
     shiny::p(class = "small text-muted mb-1", shiny::code(where), " ",
              t("Read only: a change is made on the cards.")),
-    block(paste0("tpl_spec_written", key), t("As written"), written),
-    if (!is.null(expanded)) block(paste0("tpl_spec_expanded", key), t("Expanded (read only)"), expanded))
+    # (its empty keys left out: what is shown is what is copied)
+    block(paste0("tpl_spec_written", key), t("As written"), .yaml_drop_empty(written)),
+    if (!is.null(expanded)) block(paste0("tpl_spec_expanded", key), t("Expanded (read only)"),
+                                  .yaml_drop_empty(expanded)))
 }
 
 # A step's part of a template report's SPEC (4-1-2-3): of output `o` as

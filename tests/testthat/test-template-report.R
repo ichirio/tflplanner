@@ -406,6 +406,22 @@ test_that("4-1-2-3 a step's part of the SPEC: the template's arguments of the st
   expect_null(.tpl_step_spec(o, NULL, "data")$expanded)
 })
 
+test_that("4-1-2-3 the SPEC tab leaves out empty keys, as shown and as copied; the file is as written", {
+  x <- paste("id: T-1", "template:", "  name: a/b", "  where: ~", "  from: ADVS", "content: []",
+             "opts: {}", "lab: ''", "q: \"\"", "n: null", "outer:", "  inner:", "    e: []", "  keep: 1",
+             "only:", "  gone: ~", "list:", "  - id: x", "    v: []", "  - w: []",
+             "text: |", "  c: []", sep = "\n")
+  expect_identical(.yaml_drop_empty(x),
+                   paste("id: T-1", "template:", "  name: a/b", "  from: ADVS", "outer:", "  keep: 1",
+                         "list:", "  - id: x", "  - w: []", "text: |", "  c: []", sep = "\n"))
+  # (nothing empty: as it is)
+  expect_identical(.yaml_drop_empty("a: 1\nb:\n  - c"), "a: 1\nb:\n  - c")
+  # the view shows, and so copies, the text without them
+  v <- htmltools::tagQuery(.tpl_spec_view("x.yml", "id: T-1\ncontent: []", "id: T-1\npage: {}", tr))
+  expect_identical(v$find("pre#tpl_spec_written")$selectedTags()[[1L]]$children[[1L]], "id: T-1")
+  expect_identical(v$find("pre#tpl_spec_expanded")$selectedTags()[[1L]]$children[[1L]], "id: T-1")
+})
+
 test_that("4-1-2-4 the SPEC, as written and expanded, read only, each with a copy button", {
   v <- htmltools::tagQuery(.tpl_spec_view("spec/outputs/T-1.yml", "id: T-1", "id: T-1\nkind: table", tr))
   btn <- v$find("button.rp-copy-pre")$selectedTags()
