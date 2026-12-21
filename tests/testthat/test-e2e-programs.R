@@ -299,8 +299,8 @@ test_that("a figure of a series template, the same as figure: {name, args} and a
                            template = list(name = "tflspec_v1/f_km_fn", args = args)), "SAF")
   p <- .spec_add_output(s$planner, o, label = "KM", population = "SAF")
   p <- e2e_tpl_code(p, "C-KM", "tflspec_v1/f_km_fn", args, kind = "figure", population = "SAF")
-  p <- e2e_tpl_code(p, "C-DM", "demog", list(by = "TRT01A", continuous = "AGE", categorical = "SEX"),
-                    population = "SAF")
+  p <- e2e_tpl_code(p, "C-DM", "tflspec_v1/t_dm_baseline", list(population = "SAF", by = "TRT01A",
+                                                                 continuous = "AGE", categorical = "SEX"))
   s$planner <- p
   s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
   km <- tflspec::tfl_read_output(file.path(s$path, "spec", "outputs", "C-KM.yml"))
