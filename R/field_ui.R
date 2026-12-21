@@ -3,17 +3,20 @@
 # definition, the data type decides; 464: a few basic types made from the
 # arg type).  Step 1 (s1-tools one-dispatcher-plan-2026-11-25.md, PR1): the
 # card surface moved here from arg_field() with no change in what is drawn
-# -- arg_field() is a thin wrapper of field_ui() -- and the template
-# surface still drawn by tpl_widget() (step 2 moves it here).
+# -- arg_field() is a thin wrapper of field_ui().  Step 2: the template
+# surface too (R/field_ui_template.R), from tpl_widget(), now a thin
+# wrapper of field_ui() as well.
 #
 #   field_ctx(surface, ...)               what the surface knows about a
 #                                         field: plain values only
 #   field_look(def, arg, value, fc)       the renderer's word (the card's
-#                                         kind: column, list, pick_one, ...)
+#                                         kind: column, list, pick_one, ...;
+#                                         the template's .tpl_type())
 #   field_ui(id, arg, def, value, fc)     the field: its control in its frame
 #   .field_control(kind, ...)             the control of a kind
 #   .field_frame(fid, arg, kind, ...)     the card's frame around it: label,
 #                                         badge, help, "(none)" and R switches
+#                                         (the template's: .tpl_none_wrap())
 #   .r_carry(kind, type)                  how the R switch moves the value
 #                                         between the control and its R box
 #
@@ -34,44 +37,42 @@
 #               (.choice_values()'s ctx)
 #   fixed_rows  a table's rows shown read only on top
 #   aes         a mapping's aesthetics
-# The template surface (step 2; tpl_widget()'s arguments, not read yet):
-#   prm, data, columns, populations, suggest, candidates, none, say_first,
-#   params, args, rows
+# The template surface (tpl_widget()'s arguments and what it reads from the
+# server; R/field_ui_template.R says each): lang, label, prm, data,
+# columns, dataset, populations, suggest, candidates, none, say_first,
+# params, args, rows
 #' @noRd
 field_ctx <- function(surface = c("card", "template"), lang = "en", type = NULL, label = NULL,
                       help = NULL, help_link = NULL, nav = NULL, default = NULL, required = FALSE,
                       nested = FALSE, r_ok = NULL, choices = NULL, sources = NULL, from = "own",
                       own = NULL, fixed_rows = NULL, aes = NULL, prm = NULL, data = NULL,
-                      columns = NULL, populations = NULL, suggest = NULL, candidates = NULL,
-                      none = NULL, say_first = NULL, params = NULL, args = NULL, rows = NULL) {
+                      columns = NULL, dataset = NULL, populations = NULL, suggest = NULL,
+                      candidates = NULL, none = NULL, say_first = NULL, params = NULL, args = NULL,
+                      rows = NULL) {
   list(surface = match.arg(surface), lang = lang, type = type, label = label, help = help,
        help_link = help_link, nav = nav, default = default, required = required, nested = nested,
        r_ok = r_ok, choices = choices, sources = sources, from = from, own = own,
        fixed_rows = fixed_rows, aes = aes, prm = prm, data = data, columns = columns,
-       populations = populations, suggest = suggest, candidates = candidates, none = none,
-       say_first = say_first, params = params, args = args, rows = rows)
+       dataset = dataset, populations = populations, suggest = suggest, candidates = candidates,
+       none = none, say_first = say_first, params = params, args = args, rows = rows)
 }
 
 # The word a field is drawn by on its surface.  The card's: the type's kind
 # (.arg_kind()) refined by the def's input form (.def_kind()), a table where
 # the type has one (.tbl_spec()), a pick of text with nothing to pick from
-# its text field -- what tests/testthat's field_kind() reads too.
+# its text field -- what tests/testthat's field_kind() reads too.  The
+# template's: .tpl_type() (.field_tpl_prep()).
 #' @noRd
 field_look <- function(def, arg = NULL, value = NULL, fc = field_ctx("card", type = def$type)) {
   .field_prep(def, arg, value, fc)$look
 }
 
-# The template surface is tpl_widget()'s until step 2
-.field_no_template <- function(what) {
-  stop(sprintf("%s: the template surface is drawn by tpl_widget() until step 2", what), call. = FALSE)
-}
-
 # The card's look and what it decides on the way: the def's form, the
 # choices (the def's source words resolved), the value (a value a table
 # cannot hold shown as its R) and the table's spec.  A list(look, form,
-# choices, value, tbl).
+# choices, value, tbl).  The template's: .field_tpl_prep().
 .field_prep <- function(def, arg, value, fc) {
-  if (!identical(fc$surface, "card")) .field_no_template("field_look()")
+  if (identical(fc$surface, "template")) return(.field_tpl_prep(def, value, fc))
   type <- fc$type
   choices <- fc$choices
   ctx <- fc$sources
@@ -113,12 +114,18 @@ field_look <- function(def, arg = NULL, value = NULL, fc = field_ctx("card", typ
 # One argument's field on its surface: its control (.field_control()) in
 # the surface's frame (.field_frame()).  `def`: tfl_arg_defs()'s row (NULL:
 # none, the type alone decides); `fc`: field_ctx().  The card's field is
-# arg_field()'s (R/builder_cards_fields.R), drawn as it always was.
+# arg_field()'s (R/builder_cards_fields.R), drawn as it always was; the
+# template's tpl_widget()'s (R/srv_add_report.R): `id` its input's id, `def`
+# the template's parameter (.tpl_params()), its frame the "(none)" of
+# .tpl_none_wrap().
 #' @noRd
 field_ui <- function(id, arg, def = NULL, value = NULL, fc = field_ctx()) {
-  if (identical(fc$surface, "template")) .field_no_template("field_ui()")
-  fid <- paste0(id, "__", arg)
   p <- .field_prep(def, arg, value, fc)
+  if (identical(fc$surface, "template")) {
+    control <- .field_control(p$look, id, arg, p$value, def, fc, p)
+    return(.tpl_none_wrap(control, id, p$look, def, p$unset, function(x) tr(x, fc$lang)))
+  }
+  fid <- paste0(id, "__", arg)
   kind <- p$look
   value <- p$value
   type <- fc$type
@@ -206,9 +213,10 @@ field_ui <- function(id, arg, def = NULL, value = NULL, fc = field_ctx()) {
 }
 
 # The control of a look (`kind`): the card's switch of today's helpers.
-# `p`: .field_prep()'s list (the form, the choices, the table's spec).
+# `p`: .field_prep()'s list (the form, the choices, the table's spec).  The
+# template's: .field_tpl_control().
 .field_control <- function(kind, fid, arg, value, def, fc, p) {
-  if (!identical(fc$surface, "card")) .field_no_template(".field_control()")
+  if (identical(fc$surface, "template")) return(.field_tpl_control(kind, fid, def, value, fc, p))
   type <- fc$type
   lang <- fc$lang
   default <- fc$default
