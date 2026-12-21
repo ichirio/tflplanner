@@ -47,8 +47,8 @@ whose rows are not there.
 \code{study_review()} lists, for the whole study or some reports, what is
 wrong with the definition (\code{error}), what is valid but probably wrong
 (\code{check}) and what is missing and has to be set by hand (\code{hand}): the
-rules of \code{\link[tflspec:tfl_review_rules]{tflspec::tfl_review_rules()}}, those of the report list and the
-study folder among them.  \code{data = "cached"} checks against the facts of
+rules of \code{\link[tflspec:tfl_review_rules]{tflspec::tfl_review_rules()}} and this package's own (the report
+list, the study folder, the data and the ARD run).  \code{data = "cached"} checks against the facts of
 the data kept from the last read and reads no file; \code{"read"} reads the
 datasets whose file or definition changed since; \code{"none"} reviews the
 definition alone.  \code{review_problems()} reviews a definition with no study

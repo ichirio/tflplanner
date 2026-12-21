@@ -1,12 +1,13 @@
 # ============================================================================
 #  The review of a study's definition (#288)
 # ----------------------------------------------------------------------------
-#  tflspec::tfl_review_spec() reviews what the sheets, the catalogs and the
-#  facts of the data say; what needs the study's report list, its folder or
-#  the home is reviewed here: a report with no title or analysis set, two
+#  tflspec::tfl_review_spec() reviews what each report's sheets and the
+#  catalogs say; what needs the study's data, its ARD run (R/review_data.R),
+#  its report list, its folder or the home is reviewed here: a report with
+#  no title or analysis set, two
 #  reports writing one file, analyses of no report, a dataset with no file,
 #  the deep check (the definition read back as the programs read it).  The
-#  facts of the data (tflspec::tfl_data_facts()) are kept in the store, one
+#  facts of the data (tfl_data_facts()) are kept in the store, one
 #  file a dataset, made again only for a dataset whose file or definition
 #  changed.  Each row's message is built from its rule's template in the
 #  app's language; tflspec's English is kept as `message_en`.
@@ -17,8 +18,8 @@
 #' `study_review()` lists, for the whole study or some reports, what is
 #' wrong with the definition (`error`), what is valid but probably wrong
 #' (`check`) and what is missing and has to be set by hand (`hand`): the
-#' rules of [tflspec::tfl_review_rules()], those of the report list and the
-#' study folder among them.  `data = "cached"` checks against the facts of
+#' rules of [tflspec::tfl_review_rules()] and this package's own (the report
+#' list, the study folder, the data and the ARD run).  `data = "cached"` checks against the facts of
 #' the data kept from the last read and reads no file; `"read"` reads the
 #' datasets whose file or definition changed since; `"none"` reviews the
 #' definition alone.  `review_problems()` reviews a definition with no study
@@ -131,20 +132,10 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   st <- st[!names(st) %in% .study_app_only_settings]
   spec <- c(.review_page_unset(p$sheets), list(study = if (length(st)) st))
   spec$study <- spec$study %||% NULL
-  r <- tflspec::tfl_review_spec(spec = spec, ard = p$ard, listings = p$lf,
-                                figures = .review_fig_designs(p), facts = facts)
+  r <- tflspec::tfl_review_spec(spec = spec, ard = p$ard, listings = p$lf)
+  r <- .review_with_data(r, .review_data_rows(spec, p$ard, p$lf, facts), facts)
   r <- .review_study_cells(.review_no_read_ard(r, p), p)
   .review_bind(list(r, .rules_report_list(p), .rules_ard_list(p)))
-}
-
-# The figure designs the review reads.  A figure drawn by cards (its own
-# content, or its template's: f_km) keeps an empty design beside them: not
-# given, or the review would say that it has no layer and reads no dataset
-.review_fig_designs <- function(p) {
-  d <- p$fig_designs %||% list()
-  cards <- vapply(names(d), function(id) !length(d[[id]]$layers) && !length(d[[id]]$plots) &&
-    (!is.null(.tpl_of(p, id)) || length(p$spec$outputs[[id]]$content) > 0L), NA)
-  d[!cards]
 }
 
 # tflspec's T10 "analyses but no cells row" looks for a report's own cells
@@ -205,8 +196,16 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   out
 }
 
+# the catalog: tflspec's rules (each report's definition) and this
+# package's (the study review: the report list, the files, the data, the
+# ARD run; inst/review/rules.csv)
 .review_catalog <- function() {
-  if (is.null(.review_memo$cat)) .review_memo$cat <- tflspec::tfl_review_rules()
+  if (is.null(.review_memo$cat)) {
+    own <- tflspec::.csv_read(system.file("review", "rules.csv", package = "tflplanner"),
+                              stringsAsFactors = FALSE, na.strings = character())
+    own$hint[is.na(own$hint)] <- ""
+    .review_memo$cat <- rbind(tflspec::tfl_review_rules(), own)
+  }
   .review_memo$cat
 }
 .review_memo <- new.env(parent = emptyenv())
@@ -683,7 +682,7 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
     if (!is.null(v)) data[[x]] <- v
   }
   if (is.null(data[[toupper(d)]])) return(NULL)
-  f <- tflspec::tfl_data_facts(data, populations = p$ard,
+  f <- tfl_data_facts(data, populations = p$ard,
                                listings = tryCatch(tflspec::tfl_listing_spec(p$lf, check = FALSE),
                                                    error = function(e) NULL))
   po <- p$ard$populations
@@ -762,7 +761,7 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
   ids <- unique(stats::na.omit(as.character(unlist(a$output_id))))
   oid <- as.character(unlist(lapply(a$output_id, function(x) x[1L])))
   facts <- lapply(stats::setNames(ids, ids), function(id)
-    tflspec::tfl_ard_facts(a[oid %in% id, , drop = FALSE]))
+    tfl_ard_facts(a[oid %in% id, , drop = FALSE]))
   dir.create(dirname(cf), recursive = TRUE, showWarnings = FALSE)
   saveRDS(list(key = key, facts = facts), cf)
   facts

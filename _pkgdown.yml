@@ -137,6 +137,7 @@ reference:
   - title: Reviewing a study
     contents:
       - study_review
+      - tfl_data_facts
   - title: Input assistance and the table builder
     contents:
       - fetch_ard

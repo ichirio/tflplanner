@@ -24,7 +24,7 @@
 # The catalog the kit's rows are built from: the review's rules and the
 # kit's own, as .rv() reads them.
 .ai_cat <- function() {
-  main <- tflspec::tfl_review_rules()
+  main <- .review_catalog()
   kit <- .ai_rules()
   kit <- kit[!kit$rule %in% main$rule, , drop = FALSE]
   rbind(main, data.frame(rule = kit$rule, level = kit$level, area = "kit",
@@ -278,10 +278,10 @@
   listings <- got$listing %||% others$listing
   if (!is.null(ard) || !is.null(spec) || !is.null(listings)) {
     facts <- if (!is.null(adam) && !is.null(ard)) {
-      tryCatch(tflspec::tfl_data_facts(adam, populations = ard$populations), error = function(e) NULL)
+      tryCatch(tfl_data_facts(adam, populations = ard$populations), error = function(e) NULL)
     }
-    rv <- tryCatch(tflspec::tfl_review_spec(spec = spec, ard = ard, listings = listings,
-                                   facts = facts),
+    rv <- tryCatch(.review_with_data(tflspec::tfl_review_spec(spec = spec, ard = ard, listings = listings),
+                                     .review_data_rows(spec, ard, listings, facts), facts),
                    error = function(e) {
                      add(.ai_rv("S01", args = conditionMessage(e), cat = cat))
                      NULL

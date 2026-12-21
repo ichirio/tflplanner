@@ -183,7 +183,7 @@ test_that("the facts are kept: read once, a changed file or condition read again
 
 test_that("each rule has its words in Japanese, with as many values", {
   skip_on_cran()
-  cat <- tflspec::tfl_review_rules()
+  cat <- .review_catalog()
   d <- .strings()
   n_args <- function(x) lengths(regmatches(x, gregexpr("%([0-9]+[$])?s", x)))
   for (k in c(cat$message, cat$hint[nzchar(cat$hint)])) {
@@ -276,7 +276,7 @@ test_that("a row's own sentence is translated and filled with its values", {
 })
 
 test_that("P02: a program calling a function tflspec no longer has", {
-  skip_if_not("P02" %in% tflspec::tfl_review_rules()$rule)
+  skip_if_not("P02" %in% .review_catalog()$rule)
   root <- withr_tempdir()
   dir.create(file.path(root, "programs", "ard"), recursive = TRUE)
   dir.create(file.path(root, "programs", ".edited"))

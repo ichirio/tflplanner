@@ -216,7 +216,7 @@ stops and names the ARD program to run first.
 | a listing's program | `tfl_listing_code(spec)` |
 | a figure report's content of function calls; a ggplot2 program as one | `tfl_content_code(report)` / `tfl_content_run(report, data)` (§7.1); `tfl_fig_content_from_r(code)` (its objects of constants read in place, `pd <- position_dodge(0.3)`); a named plot `tfl_plot(name, items)` |
 | an item's arguments as R text, and back (the builder's R form) | `tfl_args_to_r(fn, args)` / `tfl_args_from_r(fn, text)` |
-| review the whole definition: errors, what is probably wrong, what to set by hand | `tfl_review_spec(spec, ard, listings)`; against the data: `facts = tfl_data_facts(data, populations = ard)`; the rules: `tfl_review_rules()`; each row's sentence is `template` filled with `args` (`message` is the two put together; the sentences beyond the rules': `tfl_review_templates()`) |
+| review the whole definition: errors, what is probably wrong, what to set by hand | `tfl_review_spec(spec, ard, listings)` (each report's definition); against the data and the ARD run: tflplanner's `study_review(s, data = "read")` (its facts: `tfl_data_facts()`, `tfl_ard_facts()`); the rules: `tfl_review_rules()`; each row's sentence is `template` filled with `args` (`message` is the two put together; the sentences beyond the rules': `tfl_review_templates()`) |
 | attach this manual to a chat session | `tflplanner_ai_manual()` (its path) |
 | draft a study's specs from its TOC and shells in an AI chat | `tflplanner_ai_manual(dir)` writes the kit to attach; `tfl_ai_unpack(answer, dir)` writes the answer into a study folder; `tfl_ai_review(dir, toc = )` checks it (§9.3) |
 | draft tables' report files (the report SPEC) from a TOC / SHELL workbook with an AI chat | `tfl_ai_study_init()`, `tfl_ai_adam_summary()`, `tfl_ai_read_shell()`, `tfl_ai_batches()` → `tfl_ai_context("table", ...)` → `tfl_ai_prompt("table", ctx)` → the chat → `tfl_ai_parse()` → `tfl_ai_check()` → `tfl_ai_unpack()` (§9.1) |
@@ -1158,7 +1158,7 @@ On the API route, read the `!r` lines listed (`R CODE`) in each round's log, `ai
 **Data:** `tfl_read_adam` `tfl_example_adam` `tfl_check_groups`
 
 **Review:** `tfl_review_spec` `tfl_review_rules` `tfl_review_templates`
-`tfl_data_facts` `tfl_ard_facts`
+(tflplanner: `study_review` `tfl_data_facts` `tfl_ard_facts`)
 
 ---
 ## 15. Troubleshooting
