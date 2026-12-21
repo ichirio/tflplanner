@@ -259,7 +259,7 @@ params:
     default: ~
     instead_of: [heading, group_header, value_label, change_label]
     step: content
-    tier: other
+    tier: key
     description: "The whole column header, one row a cell (line, cols, span,
       text), as the tables sheet's col_header; empty for the header heading,
       group_header, value_label and change_label make.  Given, it replaces
@@ -293,7 +293,7 @@ params:
       Median: "{median}"
       Min, Max: "{min}, {max}"
     step: content
-    tier: usual
+    tier: key
     description: The rows of a visit, label to cell template, in order (the
       statistics in braces, among `statistics`).
   page_heading:

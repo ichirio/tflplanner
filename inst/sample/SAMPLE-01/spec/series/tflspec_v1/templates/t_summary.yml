@@ -154,7 +154,7 @@ params:
     choices: vars(adsl_sub)
     default: ~
     step: content
-    tier: usual
+    tier: key
     description: The row label of each variable; empty for the variable's label.
   value_labels:
     type: map<column,r>
@@ -190,14 +190,14 @@ params:
       Median: "{median}"
       Min, Max: "{min}, {max}"
     step: content
-    tier: usual
+    tier: key
     description: The rows of a continuous variable, label to cell template, in order.
   count_cell:
     type: string
     input: text
     default: ~
     step: content
-    tier: usual
+    tier: key
     description: The cell template of a categorical count; empty for the
       series' style_table cells card (n (%), 0 for no count; an n (%)
       template has no default of its own).
@@ -231,7 +231,7 @@ params:
       - {line: "2", cols: row_label, text: Characteristic}
       - {line: "2", cols: .values, span: each, text: "(N={n})"}
     step: content
-    tier: other
+    tier: key
     description: "The whole column header, one row a cell (line, cols, span,
       text), as the tables sheet's col_header.  The default is the arm name
       line over Characteristic and the (N={n}) line under it.  Given, it
