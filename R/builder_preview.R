@@ -387,7 +387,7 @@ header_token_labels <- function(choices, tokens = NULL) {
 
 #' @rdname preview_pages
 #' @noRd
-preview_html <- function(pages, max_pages = 3L, align = "center") {
+preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL) {
   # the columns' widths the pages share, so that page 1 and page 2 line up
   # (a page by itself would size its columns to its own rows)
   fallback <- .pv_shared_widths(pages[seq_len(min(length(pages), max_pages))])
@@ -458,6 +458,13 @@ preview_html <- function(pages, max_pages = 3L, align = "center") {
       if (r %in% blank_after) body <- c(body, list(blank))
     }
     cols <- .pv_colgroup(pg$col_rel_width, ncol(d), fallback)
+    # (the page's body width known, inches: the table as wide as it prints,
+    # its lines broken where the RTF breaks them -- shrunk to the pane by
+    # .pv_fit_js, #1203 G5)
+    if (!is.null(cols) && is.numeric(body_in) && length(body_in) == 1L &&
+        is.finite(body_in) && body_in > 0) {
+      cols$style <- sprintf("width: %.2fin; min-width: %.2fin;", body_in, body_in)
+    }
     htmltools::tagList(
       if (length(pages) > 1L) htmltools::div(
         class = "rp-pv-page", sprintf("%d / %d", i, length(pages))),
@@ -595,3 +602,52 @@ preview_html <- function(pages, max_pages = 3L, align = "center") {
     tryCatch(suppressMessages(rtfreporter::plan_apply(plan, "table")), error = function(e) NULL))
   res
 }
+
+# The width of a report's page body (inches): the page's paper, its
+# orientation and margins (tflspec::tfl_fig_page_size(), a figure fitted
+# to the body); NULL when the page cannot say
+.page_body_in <- function(p, output_id) {
+  w <- tryCatch(.fig_size_of(set_page_cell(p, "report", "figure_width_in", output_id, "fit"),
+                             output_id)$width_in, error = function(e) NULL)
+  if (is.numeric(w) && length(w) == 1L && is.finite(w) && w > 0) w
+}
+
+# A printed table wider than its pane: shrunk to the pane's width (no
+# column hidden past its edge, #1203 G5) while "Fit to width" is on -- on
+# by default, remembered in this browser, as the page step's first page
+# (.result_tabs_js) -- its full size in a dialog (pv_full).  The dialog's
+# is not fitted.
+.pv_fit_js <- "
+(function() {
+  var ro = window.ResizeObserver ? new ResizeObserver(function(es) {
+    // (its width only: the zoom changes its height, which would come back)
+    es.forEach(function(e) { if (e.target.clientWidth !== e.target.rpW) rpPvFit(e.target); });
+  }) : null;
+  window.rpPvFitOn = function() {
+    try { return window.localStorage.getItem('rp-pv-fit') !== '0'; } catch (e) { return true; }
+  };
+  window.rpPvFit = function(w) {
+    var tb = w.querySelector('table.rp-pv');
+    if (!tb || !w.clientWidth) return;
+    w.rpW = w.clientWidth;
+    tb.style.zoom = '';
+    if (!rpPvFitOn() || w.closest('.modal')) return;
+    var need = tb.scrollWidth, have = w.clientWidth;
+    if (need > have + 1) tb.style.zoom = have / need;
+  };
+  function all() {
+    document.querySelectorAll('.rp-pv-wrap').forEach(function(w) {
+      if (ro && !w.rpObserved) { w.rpObserved = true; ro.observe(w); }
+      rpPvFit(w);
+    });
+    $('#pv_fit').toggleClass('active', rpPvFitOn());
+  }
+  window.rpPvFitSet = function(on) {
+    try { window.localStorage.setItem('rp-pv-fit', on ? '1' : '0'); } catch (e) {}
+    all();
+  };
+  $(document).on('shiny:value', function() { setTimeout(all, 0); });
+  $(document).on('shown.bs.tab', function() { setTimeout(all, 0); });
+  $(document).on('shown.bs.modal', function() { setTimeout(all, 0); });
+})();
+"

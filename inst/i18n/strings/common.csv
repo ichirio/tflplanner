@@ -596,7 +596,6 @@
 "What the value is in the data the program makes, and so what prints; blank: the value.","プログラムが作るデータの中でその値が置き換わる文字（そのまま表示にもなる）。空欄 = 値そのもの。"
 "Its place among the variable's values (a number); blank: after the numbered ones, in the sheet's order.","その変数の値の中での位置（数字）; 空欄 = 番号付きの後、シートの順。"
 "A nested count's (SOC / PT) inner value: the value, as the data have it, of the variable one level out it sits under, so that complete_hierarchy() in the analysis's `post` shows it with 0 counts when no subject has it; blank: none (an outer value is shown without it).","入れ子の集計（SOC / PT）の内側の値：その値が属する一つ外側の変数の値（データにあるとおり）。解析の `post` の complete_hierarchy() が、該当する被験者がいなくても 0 件で表示します。空欄 = なし（外側の値はこの値なしで表示）。"
-"Apply a template","テンプレートを適用"
 "BY pages: the column(s) whose value partitions the body first, each value a page, the row budget then applying within one (plan_paginate_rows(page_by = )); | between them; print it or hide it (columns$hide); blank: none.","BY ページ：まずこの列の値で本文を分け、値ごとにページにする。行数の上限はその中で使う（plan_paginate_rows(page_by = )）。| 区切り。列は表示するか隠す（columns$hide）。空欄 = なし。"
 "The whole column header's alignment: left / center / right (rtf_table_style()); blank: each column's.","列見出し全体の揃え：left / center / right（rtf_table_style()）。空欄 = 列ごと。"
 "TRUE / FALSE: the whole column header bold; blank: FALSE.","TRUE / FALSE：列見出し全体を太字に。空欄 = FALSE。"

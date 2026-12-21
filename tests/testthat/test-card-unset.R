@@ -95,12 +95,14 @@ test_that("a template param whose default is unset shows (none), one per widget 
   shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
     session$setInputs(target = "L-TPL", nav = "make", step = "content", content_nav = "content")
     h <- tpl_cards_html(output, "tpl_card_lf")
-    # a select: "(none)" first and selected, the blank "(default)" no longer
+    # a select: "(none)" first and selected, the blank "(default)" no longer,
+    # and the same button as every field (one way to choose it)
     sel <- .select_of(h, "tpl_tflspec_v1_l_records__by_break")
-    expect_match(sel, '<option value="(none)" selected>(none: not passed)</option>', fixed = TRUE)
+    expect_match(sel, '<option value="(none)" selected>(none)</option>', fixed = TRUE)
     expect_false(grepl('<option value="" selected', sel, fixed = TRUE))
+    expect_match(h, "tplNone(&#39;tpl_tflspec_v1_l_records__by_break&#39;, this)", fixed = TRUE)
     # a selectize with several: the same
-    expect_match(.select_of(h, "tpl_tflspec_v1_l_records__by"), '<option value="(none)" selected>(none: not passed)</option>', fixed = TRUE)
+    expect_match(.select_of(h, "tpl_tflspec_v1_l_records__by"), '<option value="(none)" selected>(none)</option>', fixed = TRUE)
     # a text: "(none)" as its value, and the button
     expect_match(.tag_of(h, "tpl_tflspec_v1_l_records__txtx", "input"), 'value="(none)"', fixed = TRUE)
     expect_match(h, "tplNone(&#39;tpl_tflspec_v1_l_records__txtx&#39;, this)", fixed = TRUE)
@@ -128,7 +130,7 @@ test_that("choosing (none) writes tfl_unset into template.args; another value or
     session$setInputs(tpl_tflspec_v1_l_records__by_break = "(none)")
     expect_s3_class(.tpl_of(rv$p, "L-TPL")$args$by_break, "tfl_unset")
     expect_match(.select_of(tpl_cards_html(output, "tpl_card_lf"), "tpl_tflspec_v1_l_records__by_break"),
-                 '<option value="(none)" selected>(none: not passed)</option>', fixed = TRUE)
+                 '<option value="(none)" selected>(none)</option>', fixed = TRUE)
     # a text (by_heading: no default)
     session$setInputs(tpl_tflspec_v1_l_records__by_heading = "(none)")
     expect_s3_class(.tpl_of(rv$p, "L-TPL")$args$by_heading, "tfl_unset")
@@ -200,7 +202,7 @@ test_that("the dialog: an optional argument offers (none), a required one does n
     # a required field has no (none), as the wrapper's own test shows)
     # the others: the item and the button
     more <- as.character(output$tpl_modal_more$html)
-    expect_match(.select_of(more, "mtpl_tflspec_v1_l_records__by_break"), '<option value="(none)" selected>(none: not passed)</option>', fixed = TRUE)
+    expect_match(.select_of(more, "mtpl_tflspec_v1_l_records__by_break"), '<option value="(none)" selected>(none)</option>', fixed = TRUE)
     expect_match(more, "tplNone(&#39;mtpl_tflspec_v1_l_records__txtx&#39;, this)", fixed = TRUE)
     expect_match(more, "tplNone(&#39;mtpl_tflspec_v1_l_records__flagx&#39;, this)", fixed = TRUE)
     expect_false(grepl("mtpl_tflspec_v1_l_records__from", more, fixed = TRUE))
@@ -263,7 +265,9 @@ test_that("fields without an unset render as before; a required one has no (none
     } else if (identical(ty, "flag")) {
       expect_identical(sub(" tpl-flag-field", "", as.character(r[[1L]]), fixed = TRUE), base)
     } else {
-      expect_identical(sub('<option value="(none)">(none: not passed)</option>\n', "", h, fixed = TRUE), base, info = ty)
+      # (a select: the button only; no item while it has a value)
+      expect_false(grepl('<option value="(none)"', h, fixed = TRUE), info = ty)
+      expect_identical(sub(" tpl-none-sel", "", as.character(r[[1L]]), fixed = TRUE), base, info = ty)
     }
   }
   # (the columns field has its own table: none)
@@ -443,7 +447,7 @@ test_that("(none) is shown in the screen's language and read back in either", {
   expect_identical(.tpl_value(c(w, "AGE"), "vars", opt), "AGE")
   expect_identical(.tpl_value(w, "text", list(name = "x", required = TRUE)), w)
   expect_s3_class(.pgs_value(w, "text"), "tfl_unset")
-  # shown: the field's value, the button, the flag's note; a select's item says it is not passed
+  # shown: the field's value, the button, the flag's note; a select's item, the same word
   h <- as.character(.tpl_none_wrap(shiny::textInput("w", "W"), "w", "text", opt, TRUE, ja))
   expect_match(h, sprintf('value="%s"', w), fixed = TRUE)
   expect_match(h, sprintf('this)">%s</button>', w), fixed = TRUE)
@@ -451,7 +455,7 @@ test_that("(none) is shown in the screen's language and read back in either", {
   f <- as.character(.tpl_none_wrap(bslib::input_switch("w", "W"), "w", "flag", opt, TRUE, ja))
   expect_match(f, sprintf('<span class="none-note none-on">%s</span>', w), fixed = TRUE)
   s <- as.character(.tpl_none_wrap(shiny::selectInput("w", "W", c("set", "none")), "w", "choice", opt, TRUE, ja))
-  expect_match(s, sprintf('<option value="(none)" selected>%s</option>', tr("(none: not passed)", "ja")), fixed = TRUE)
+  expect_match(s, sprintf('<option value="(none)" selected>%s</option>', w), fixed = TRUE)
   expect_match(s, '<option value="none">none</option>', fixed = TRUE)
   # the code SPEC card's toggle says the same word
   expect_match(as.character(arg_field("c", "x", "string", value = U(), lang = "ja")),
