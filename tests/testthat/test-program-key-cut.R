@@ -41,3 +41,26 @@ test_that("a report's program key reads its own TOC entry only (#1203 G3)", {
   expect_identical(.program_key_spec_study(st, "T-B"), .program_key_spec_study(st2, "T-B"))
   expect_false(identical(.program_key_spec_study(st, "T-A"), .program_key_spec_study(st2, "T-A")))
 })
+
+test_that("a figure printing a table's numbers keys on the table's rows too (#1203 G3 review)", {
+  p <- add_output(add_output(new_planner(), "T-A", description = "A", type = "table"),
+                  "F-1", description = "F", type = "figure")
+  local_mocked_bindings(.fig_ard_source = function(x, output_id)
+    if (identical(output_id, "F-1")) list(kind = "table", id = "T-A") else list(kind = "own"))
+  expect_identical(.program_reads(p, "F-1"), c("F-1", "T-A"))
+  f0 <- .program_def_md5(p, "F-1")
+  q <- p
+  q$outputs$description[q$outputs$output_id == "T-A"] <- "A edited"
+  expect_false(identical(.program_def_md5(q, "F-1"), f0))
+})
+
+test_that("a report named 'shared' keys on its own rows; a report with no TOC entry keeps the TOC", {
+  p <- add_output(add_output(new_planner(), "shared", description = "S", type = "table"),
+                  "T-B", description = "B", type = "table")
+  s0 <- .program_def_md5(p, "shared")
+  q <- p
+  q$outputs$description[q$outputs$output_id == "shared"] <- "S edited"
+  expect_false(identical(.program_def_md5(q, "shared"), s0))
+  st <- list(toc = list(outputs = list(list(id = "T-1", label = "x"))))
+  expect_identical(.program_key_spec_study(st, "T-1A"), st)
+})

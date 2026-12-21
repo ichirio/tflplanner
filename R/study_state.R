@@ -151,8 +151,7 @@
       if (!is.data.frame(d) || !"output_id" %in% names(d)) return(list(all = d))
       o <- d$output_id
       shared <- is.na(o) | startsWith(o, "@")
-      c(list(shared = d[shared, , drop = FALSE]),
-        split(d[!shared, , drop = FALSE], o[!shared]))
+      list(shared = d[shared, , drop = FALSE], own = split(d[!shared, , drop = FALSE], o[!shared]))
     }
     # (the report list and the ARD sheets cut by report too: one report's
     # row edited made every report's key new, and a save wrote all their
@@ -162,17 +161,31 @@
     q$study <- .program_key_study(p$study)
     .program_cache$cut <- list(sheets = lapply(p$sheets, cut), lf = lapply(p$lf, cut),
                                ard = lapply(p$ard, cut), outputs = cut(p$outputs), rest = q,
-                               in_step = .program_in_step(p))
+                               in_step = .program_in_step(p),
+                               # (whether the ARD definition holds: a table's
+                               # program is written without it when it does
+                               # not, whichever report's rows stop it)
+                               ard_ok = !is.null(tryCatch(.ard_spec_last(p$ard), error = function(e) NULL)))
     .program_cache$cut_of <- p
   }
   ct <- .program_cache$cut
-  mine <- function(parts) lapply(parts, function(x) list(x$all, x$shared, x[[id]]))
+  # (the report's own rows and those of the reports it reads: a figure
+  # printing a table's numbers takes its code lists, .fig_codelists())
+  ids <- .program_reads(p, id)
+  mine <- function(parts) lapply(parts, function(x) list(x$all, x$shared, x$own[ids]))
   list(ct$rest, sheets = mine(ct$sheets), lf = mine(ct$lf), ard = mine(ct$ard),
        outputs = mine(list(ct$outputs))[[1L]],
        fig = p$fig_designs[intersect(id, names(p$fig_designs))],
        spec_output = p$spec$outputs[[id]], spec_study = .program_key_spec_study(p$spec$study, id),
-       series_copy = .program_key_series(p),
-       in_step = isTRUE(ct$in_step) || (is.character(ct$in_step) && !id %in% ct$in_step))
+       series_copy = .program_key_series(p), ard_ok = ct$ard_ok,
+       in_step = isTRUE(ct$in_step) || (is.character(ct$in_step) && !any(ids %in% ct$in_step)))
+}
+
+# The reports a report's program is made from: itself, and the table a
+# figure prints the numbers of (ard_source table:<id>)
+.program_reads <- function(p, id) {
+  src <- tryCatch(.fig_ard_source(p, id), error = function(e) NULL)
+  unique(c(id, if (identical(src$kind, "table")) src$id))
 }
 
 # Is the spec in step with the sheets, report by report (#1203 G3): TRUE
@@ -186,7 +199,12 @@
   body <- .planner_body(p)
   if (.same_planner(p$spec$base, p)) return(TRUE)
   ids <- tryCatch(.body_changed_reports(body, p$spec$base), error = function(e) NULL)
-  if (length(ids)) ids else FALSE
+  # (only when .spec_sync() can bridge them alone: each in the spec, no
+  # file of theirs holding another report -- else the study is bridged
+  # whole and no report is in step)
+  w <- p$spec$where
+  if (!length(ids) || !all(ids %in% names(w)) || !all(names(w)[w %in% w[ids]] %in% ids)) return(FALSE)
+  ids
 }
 
 # The study's copy of its series (spec/series/<series>/): each file's md5.
@@ -240,8 +258,11 @@
   if (is.list(st) && is.list(st$study)) {
     st$study <- st$study[setdiff(names(st$study), .program_key_unread())]
   }
+  # (a report with no entry of its own -- a part taking its number's
+  # entry -- keeps the whole TOC)
   if (!is.null(id) && is.list(st) && is.list(st$toc) && is.list(st$toc$outputs)) {
-    st$toc$outputs <- Filter(function(e) identical(e$id, id), st$toc$outputs)
+    own <- Filter(function(e) identical(e$id, id), st$toc$outputs)
+    if (length(own)) st$toc$outputs <- own
   }
   st
 }
