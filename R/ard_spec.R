@@ -396,8 +396,10 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
 
 #' Run a report's analyses, or the whole study's
 #'
-#' Runs [tflspec::tfl_ard_code()] in its own R process from the study folder and
-#' reads back the ARD it makes.
+#' Runs [tflspec::tfl_ard_code()] in its own R process from the study folder,
+#' after the study's setup (`programs/study_setup.R`, as the ARD programs run
+#' it: the series' functions a template calls are loaded), and reads back the
+#' ARD it makes.
 #'
 #' @param study An `rtfstudy`.
 #' @param output_id A report, or `NULL` for the study (each report's ARD
@@ -436,7 +438,9 @@ run_ard <- function(study, output_id = NULL, timeout = 600) {
   f <- file.path(tmp, "make_ard.R")
   res <- file.path(tmp, "ard.rds")
   t0 <- Sys.time()
-  px <- .run_rscript(c(code, sprintf("saveRDS(ard, %s)", encodeString(
+  # (the study's setup first, as the ARD programs run it: the series'
+  # functions a template's analysis calls are there, #1297)
+  px <- .run_rscript(c(.source_study_setup_line("globalenv()"), code, sprintf("saveRDS(ard, %s)", encodeString(
     normalizePath(res, "/", FALSE), quote = "\""))), study$path, timeout,
     file = f)
   ok <- file.exists(res)
