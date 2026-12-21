@@ -83,15 +83,22 @@
                   })
   }
   # the suggestion for a template's argument, from the dialog's data (none: character());
-  # `args$data`: the dataset it reads, when not the template's default
-  tpl_suggestion <- function(tpl, arg, params = list(), args = list()) {
+  # `args`: the report's (its dataset pick's value, .tpl_source_dataset()),
+  # `dataset` the one its own data steps read
+  tpl_suggestion <- function(tpl, arg, params = list(), args = list(), dataset = NULL) {
     .tpl_suggest_for(tpl, arg, tpl_data(), args, if (length(params)) params else .tpl_params(tpl),
-                     study = rv$p$spec$study)
+                     study = rv$p$spec$study, dataset = dataset)
   }
-  # the dataset chosen in the dialog's `data` field (NULL: the template's default)
+  # the datasets chosen in the dialog's dataset picks (.tpl_dataset_args(): a
+  # param whose choices are the study's datasets), as arguments: list(from =
+  # "ADAE"); a pick left at its default is not in it
   tpl_cur_data <- function(nm) {
-    v <- input[[tpl_arg_id(nm, "data")]]
-    if (is.character(v) && length(v) == 1L && nzchar(v)) v
+    out <- list()
+    for (a in .tpl_dataset_args(.tpl_shown(.tpl_params(nm)))) {
+      v <- input[[tpl_arg_id(nm, a)]]
+      if (is.character(v) && length(v) == 1L && nzchar(v)) out[[a]] <- v
+    }
+    out
   }
   # the input of an argument, by its type (.tpl_type(): the type its
   # definition declares, guessed only when it declares none).  `params`,
@@ -111,27 +118,25 @@
     type <- .tpl_type(prm, tpl_all_cols())
     s <- .field_tpl_shown(value, prm)
     fc <- field_ctx("template", lang = lang, label = label, prm = prm, data = data,
-                    columns = .tpl_columns(data, dataset %||% .tpl_vars_dataset(prm, data)),
                     dataset = dataset, populations = if (type %in% c("pick", "picks")) pop_choices(),
                     params = params, args = args, rows = rows, say_first = say_first, none = none)
     # (the suggestion of a field with no value, grey: columns and levels
     # from the dialog's data; a required pick of the study's populations
-    # from the report's purpose; a required `param`'s from the data's
-    # PARAMCD values -- the only one is its value)
+    # from the report's purpose; a required pick of a variable's values
+    # (its choices word levels(...): a parameter's PARAMCD) from those
+    # values -- the only one is its value)
     blank <- !is.null(tpl) && .tpl_blank(s$shown)
     fc$suggest <- switch(type,
       vars = , var = , chips = , levels = if (blank) {
-        tpl_suggestion(tpl, prm$name, params,
-                       if (is.null(args$data) && !is.null(dataset)) c(args, list(data = dataset)) else args)
+        tpl_suggestion(tpl, prm$name, params, args, dataset)
       } else character(),
       pick = if (isTRUE(prm$required) && blank && .field_tpl_offers(prm, "populations")) {
         .tpl_suggest_population(rv$p, tpl, shiny::isolate(input$modal_desc))
-      } else if (identical(prm$name, "param") && isTRUE(prm$required) && !length(as.character(s$shown))) {
+      } else if (isTRUE(prm$required) && .field_tpl_offers(prm, "levels") && !length(as.character(s$shown))) {
         u <- unique(as.character(unlist(.field_tpl_pick_choices(prm, fc))))
         u <- u[!is.na(u) & nzchar(u)]
-        pv <- if (length(u)) u else .tpl_suggest_param(data, .tpl_source_dataset(args, params))
-        fc$choices <- c("", pv)
-        structure(pv, use = TRUE)
+        fc$choices <- c("", u)
+        structure(u, use = TRUE)
       } else character(),
       character())
     # (a !series default: the series' value shown light, as candidates --
@@ -238,27 +243,30 @@
         } else shiny::div(
           class = "border rounded p-2 mb-2",
           shiny::h6(t("Required arguments")),
-          # (a template with a `data` argument: drawn again when it changes)
-          if (is.null(prm$data)) tpl_req_widgets(nm) else
+          # (a template with a dataset pick: drawn again when one changes)
+          if (!length(.tpl_dataset_args(prm))) tpl_req_widgets(nm) else
             shiny::uiOutput(tpl_arg_id(nm, ".req_box"))))
     }),
     # the chosen template's other arguments, with their defaults (drawn for
     # it alone: a template has a dozen)
     shiny::uiOutput("tpl_modal_more"))
   }
-  # the dialog's required arguments of a template, for the dataset `ds` (NULL:
-  # the template's default); the study's value first (a table's `by` has none:
-  # the planner only suggests settings.treatment, in grey)
-  tpl_req_widgets <- function(nm, ds = NULL) {
+  # the dialog's required arguments of a template, for the datasets chosen in
+  # its dataset picks (`picks`, tpl_cur_data(): list(from = "ADAE"); a
+  # pick not in it, its default) -- the data rows that read them, and so the
+  # columns and values offered, are theirs; a pick drawn again shows its
+  # choice.  The study's value first (a table's `by` has none: the planner
+  # only suggests settings.treatment, in grey)
+  tpl_req_widgets <- function(nm, picks = list()) {
     prm_all <- .tpl_params(nm)
     prm <- .tpl_shown(prm_all)
     req_p <- Filter(function(x) isTRUE(x$required), prm)
     sv <- .tpl_series_values(rv$p$spec$study, nm)
+    drows <- .tpl_data_rows(nm, picks, params = prm_all)
     shiny::tagList(
       lapply(req_p, function(x) {
-        tpl_widget(tpl_arg_id(nm, x$name), x, tpl_start(x, nm, sv),
-                   dataset = ds %||% prm$data$default, params = prm, say_first = TRUE, tpl = nm,
-                   rows = .tpl_data_rows(nm, params = prm_all))
+        tpl_widget(tpl_arg_id(nm, x$name), x, picks[[x$name]] %||% tpl_start(x, nm, sv),
+                   params = prm, args = picks, say_first = TRUE, tpl = nm, rows = drows)
       }))
   }
   # ADSL's Y/N flags no study population says, told in the (i) of a pick of
@@ -270,18 +278,19 @@
     sprintf(t("ADSL's Y/N flags %s are not study populations: a flag that is a real analysis set is registered as a study population (spec/data.yml populations) first, then chosen here."),
             paste(fl, collapse = ", "))
   }
-  # (... drawn again, for a template with a `data` argument, when the dataset in
-  # it changes: its columns and suggestions are the new dataset's; one output a
+  # (... drawn again, for a template with a dataset pick, when the dataset in
+  # one changes: its columns and suggestions are the new dataset's; one output a
   # template, bound the first time it is chosen)
   tpl_req_bound <- new.env()
   shiny::observeEvent(tpl_chosen(), {
     nm <- tpl_chosen()
-    if (is.null(.tpl_shown(.tpl_params(nm))$data) || exists(nm, tpl_req_bound, inherits = FALSE)) return()
+    if (!length(.tpl_dataset_args(.tpl_shown(.tpl_params(nm)))) ||
+          exists(nm, tpl_req_bound, inherits = FALSE)) return()
     assign(nm, TRUE, envir = tpl_req_bound)
     box <- tpl_arg_id(nm, ".req_box")
     output[[box]] <- shiny::renderUI({
-      ds <- tpl_cur_data(nm)
-      shiny::isolate(tpl_req_widgets(nm, ds))
+      picks <- tpl_cur_data(nm)
+      shiny::isolate(tpl_req_widgets(nm, picks))
     })
     shiny::outputOptions(output, box, suspendWhenHidden = FALSE)
   })
@@ -307,7 +316,7 @@
     opt <- opt[setdiff(names(opt), names(top))]
     drows <- .tpl_data_rows(nm, params = .tpl_params(nm))
     draw <- function(x, label = tpl_label(x)) tpl_widget(
-      tpl_arg_id(nm, x$name), x, tpl_start(x, nm, sv), dataset = prm$data$default, params = prm,
+      tpl_arg_id(nm, x$name), x, tpl_start(x, nm, sv), params = prm,
       label = label, say_first = TRUE, tpl = nm, rows = drows)
     key_ui <- lapply(top, function(x) {
       if (.tpl_is_key(x)) draw(x, shiny::span(tpl_label(x), " ", .tpl_key_tag(x, t))) else draw(x)
@@ -372,9 +381,8 @@
   tpl_picked <- function(nm, x) {
     v <- input[[tpl_arg_id(nm, x$name)]]
     if (.tpl_suggest_all %in% v) {
-      ds <- tpl_cur_data(nm)
       v <- .tpl_suggest_expand(v, tpl_suggestion(nm, x$name, .tpl_shown(.tpl_params(nm)),
-                                                 if (!is.null(ds)) list(data = ds) else list()))
+                                                 tpl_cur_data(nm)))
     }
     v
   }
@@ -782,7 +790,9 @@
     keep <- tpl_switch_keep(tp, to_prm)
     # (to a KM type: the data stage goes to the report's `data:` steps; an
     # argument that is not the set is dropped)
-    moved <- if (.tpl_own_data(to_prm)) setdiff(intersect(names(tp$args), c("data", "param")), keep)
+    moved <- if (.tpl_own_data(to_prm)) {
+      setdiff(intersect(names(tp$args), .tpl_data_stage_args(.tpl_params(tp$name))), keep)
+    }
     set <- tpl_switch_set(tp, id)
     drop <- setdiff(tpl_changed(tp), c(keep, moved, tpl_set_args(tp, to_prm)))
     shiny::showModal(shiny::modalDialog(
@@ -874,8 +884,10 @@
       f <- .tpl_steps_fields(have)
       if (!length(have) || (f$fields && !nzchar(f$param) && !identical(toupper(f$dataset), tflspec::.subject_data()))) {
         from <- .tpl_params(tp$name)
-        ds <- as.character(tp$args$data %||% from$data$default %||% "")[1L]
-        par <- as.character(tp$args$param %||% from$param$default %||% "")[1L]
+        sa <- .tpl_data_stage_args(from)
+        one <- function(a) if (is.na(a)) "" else as.character(tp$args[[a]] %||% from[[a]]$default %||% "")[1L]
+        ds <- one(sa[["dataset"]])
+        par <- one(sa[["param"]])
         if (!nzchar(ds) || (!identical(toupper(ds), tflspec::.subject_data()) && !nzchar(par))) {
           tpl_ver(tpl_ver() + 1L)
           return(notify(sprintf(t("%s takes the report's data: fill in param (the PARAMCD) first."), to),
@@ -1161,7 +1173,10 @@
     tpl_observe(tp$name, prm)
     args <- tp$args
     steps <- p$spec$outputs[[id]]$data$steps
-    dataset <- if (own_data) .tpl_steps_fields(steps)$dataset else args$data %||% prm$data$default
+    # (a template whose data stage is the report's: the dataset its steps
+    # read; else none -- a field's dataset is its definition's, the data
+    # row its choices name, .field_tpl_columns())
+    dataset <- if (own_data) .tpl_steps_fields(steps)$dataset
     # (the template's data rows and the report's own: their ids the report's
     # data, their datasets the columns a vars(<id>) offers)
     drows <- .tpl_data_rows(tp$name, args, prm_all, own = .dcard_own(p$spec$outputs[[id]]))
@@ -1210,7 +1225,7 @@
         }
         return(tag)
       }
-      own_word <- t(if (identical(kind, "table")) "This table" else "This report")
+      own_word <- .report_own_word(kind, t)
       # (tflspec cannot say: the text it was)
       if (identical(og$from, "own")) {
         return(.tpl_from_badge(own_word, "own", if (!is.null(over)) paste(own_word, "\u2014", over)))

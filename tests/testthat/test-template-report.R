@@ -12,9 +12,11 @@ test_that("an argument's input follows the type tflspec declares", {
   expect_identical(.tpl_type(p(type = "text", multiple = TRUE)), "chips")
   expect_identical(.tpl_type(p(type = "choice", choices = c("a", "b"))), "choice")
   expect_identical(.tpl_type(p(type = "list", fields = c("name", "text"))), "list")
-  # data: the study's; a `population` is no look of its own (canon 12-21)
+  # (a name is no look of its own: `population`, `data` -- the def's type
+  # says it, canon 12-21)
   expect_identical(.tpl_type(p(name = "population", type = "text")), "text")
-  expect_identical(.tpl_type(p(name = "data", type = "text")), "data")
+  expect_identical(.tpl_type(p(name = "data", type = "text")), "text")
+  expect_identical(.tpl_type(p(name = "data", type = "pick")), "pick")
   # no type declared: guessed from the default
   expect_identical(.tpl_type(p(default = TRUE)), "flag")
   expect_identical(.tpl_type(p(default = 2)), "number")
@@ -203,24 +205,16 @@ test_that("a template report converted to code: its items on the usual cards, it
   expect_error(.tpl_to_code(p, "T-TPL"), "not a template report")
 })
 
-test_that("the step an argument is drawn in: its definition's step, the name's default, else ARD (#514)", {
+test_that("the step an argument is drawn in: its definition's step, else ARD (#514, 12-21)", {
   # a series template's definition says the step
   expect_identical(.tpl_arg_section("tflspec_v1/t_summary", "population"), "data")
-  # with no definition: by the name
-  for (a in c("subset", "where", "data", "param", "paramcd")) {
-    expect_identical(.tpl_arg_section("company_tpl", a), "data")
+  expect_identical(.tpl_arg_section("tflspec_v1/t_summary", "from"), "data")
+  expect_identical(.tpl_arg_section("tflspec_v1/t_summary", "by"), "ard")
+  # with no definition: the ARD, whatever the name (no step by a name)
+  for (a in c("subset", "where", "data", "param", "population", "labels", "heading",
+              "total_label", "title", "page_by", "statistics", "a_new_argument")) {
+    expect_identical(.tpl_arg_section("company_tpl", a), "ard", info = a)
   }
-  # (no name of the analysis set's: its definition's step says it, canon 12-21)
-  expect_identical(.tpl_arg_section("company_tpl", "population"), "ard")
-  for (a in c("labels", "heading", "order", "sort", "formats", "total_label", "visit_order")) {
-    expect_identical(.tpl_arg_section("company_tpl", a), "content")
-  }
-  for (a in c("title", "page_by", "page_heading")) {
-    expect_identical(.tpl_arg_section("company_tpl", a), "page")
-  }
-  # anything else: the ARD
-  expect_identical(.tpl_arg_section("company_tpl", "statistics"), "ard")
-  expect_identical(.tpl_arg_section("company_tpl", "a_new_argument"), "ard")
 })
 
 test_that("a code report's steps and a template report's: the arguments drawn once (#514)", {

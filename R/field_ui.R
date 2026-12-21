@@ -39,20 +39,20 @@
 #   aes         a mapping's aesthetics
 # The template surface (tpl_widget()'s arguments and what it reads from the
 # server; R/field_ui_template.R says each): lang, label, prm, data,
-# columns, dataset, populations, suggest, candidates, none, say_first,
+# dataset, populations, suggest, candidates, none, say_first,
 # params, args, rows
 #' @noRd
 field_ctx <- function(surface = c("card", "template"), lang = "en", type = NULL, label = NULL,
                       help = NULL, help_link = NULL, nav = NULL, default = NULL, required = FALSE,
                       nested = FALSE, r_ok = NULL, choices = NULL, sources = NULL, from = "own",
                       own = NULL, fixed_rows = NULL, aes = NULL, prm = NULL, data = NULL,
-                      columns = NULL, dataset = NULL, populations = NULL, suggest = NULL,
+                      dataset = NULL, populations = NULL, suggest = NULL,
                       candidates = NULL, none = NULL, say_first = NULL, params = NULL, args = NULL,
                       rows = NULL) {
   list(surface = match.arg(surface), lang = lang, type = type, label = label, help = help,
        help_link = help_link, nav = nav, default = default, required = required, nested = nested,
        r_ok = r_ok, choices = choices, sources = sources, from = from, own = own,
-       fixed_rows = fixed_rows, aes = aes, prm = prm, data = data, columns = columns,
+       fixed_rows = fixed_rows, aes = aes, prm = prm, data = data,
        dataset = dataset, populations = populations, suggest = suggest, candidates = candidates,
        none = none, say_first = say_first, params = params, args = args, rows = rows)
 }

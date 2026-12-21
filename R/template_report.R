@@ -364,14 +364,14 @@
   out
 }
 
-# The columns a parameter chooses from: the dataset's the report reads
-# (its `data` argument or default), else every dataset's
+# The columns a parameter chooses from: the dataset's `dataset`, else
+# every dataset's
 .tpl_columns <- function(data, dataset = NULL) {
   .tpl_dataset_columns(data, dataset) %||% unique(unlist(lapply(data, names)))
 }
 
 # A dataset's columns, by its name or a template's data id (adsl_sub: its
-# dataset, ADSL -- as .tpl_vars_dataset() reads it); NULL when the study
+# dataset, ADSL -- as a table's vars(<id>) reads it); NULL when the study
 # has no such dataset
 .tpl_dataset_columns <- function(data, dataset) {
   ds <- toupper(as.character(dataset %||% "")[1L])
@@ -382,25 +382,12 @@
   NULL
 }
 
-# The dataset a series template's parameter takes its columns from: its
-# choices say `vars(adsl_sub)`, the data row the template reads -- named by
-# its dataset (adsl_sub: ADSL).  NULL when it says none of the datasets there are.
-.tpl_vars_dataset <- function(prm, data) {
-  for (w in tryCatch(.choice_words(prm$sources), error = function(e) character())) {
-    q <- .choice_word_parse(w)
-    if (!identical(q$name, "vars") || !length(q$args)) next
-    ds <- toupper(sub("_.*$", "", as.character(q$args[[1L]])))
-    if (ds %in% names(data)) return(ds)
-  }
-  NULL
-}
-
 .tpl_is_varlike <- function(x) {
   is.character(x) && length(x) > 0L && is.null(names(x)) &&
     all(grepl("^[A-Z][A-Z0-9_]*$", x))
 }
 
-# The input a parameter gets: data, var (one column), vars
+# The input a parameter gets: var (one column), vars
 # (columns, in order), levels (a variable's values), flag, number, text,
 # chips (several texts), choice (one of the parameter's choices), choices
 # (several of them), pick / picks (from a def's source words), list (a small table of lines, "a | b"), columns (a
@@ -408,8 +395,6 @@
 # its definition declares; guessed from the default and the
 # doc only when it declares none.
 .tpl_type <- function(prm, columns = character()) {
-  n <- prm$name
-  if (identical(n, "data")) return("data")
   several <- isTRUE(prm$multiple)
   ty <- prm$type
   if (identical(ty, "table") && !is.null(.tpl_table_spec(prm))) return("table")
@@ -432,7 +417,6 @@
   doc <- prm$doc %||% ""
   if (is.logical(d) && length(d) == 1L) return("flag")
   if (is.numeric(d) && length(d) == 1L && is.null(names(d))) return("number")
-  several <- n %in% c("continuous", "categorical", "hierarchy", "variables", "params")
   if (.tpl_is_varlike(d) && (!length(columns) || all(d %in% columns))) {
     return(if (length(d) > 1L || several) "vars" else "var")
   }
@@ -1003,10 +987,9 @@
   list(
     # (the source words of a pick: the study's data, the report's objects --
     # its data: the ids of its data rows (tflspec's arg defs: a data row's
-    # id), else its `data` argument or dataset -- and the study's analysis
-    # sets)
+    # id), else the report's dataset -- and the study's analysis sets)
     study_data = ds(names(data)),
-    objects = list(data = if (has_rows) unique(rows$id) else ds(c(args$data, if (is.null(args$data)) dataset))),
+    objects = list(data = if (has_rows) unique(rows$id) else ds(dataset)),
     populations = populations,
     # (vars(adsl_sub): the data row's dataset's columns -- not every
     # dataset's: its `from`, else the dataset its id names or begins with,
@@ -1309,8 +1292,7 @@
 # The editor step a template's argument is drawn in (#514): "data" (the
 # analysis data: which records), "ard" (what is computed), "content" (how it
 # is shown) or "page" (the page's titles).  A series template's definition
-# says it (its step); else the argument's name (a definition with no
-# step), else "ard".
+# says it (its step); a definition with no step, or no definition: "ard".
 # Where an argument is drawn only; it is saved as it was, in the report's
 # `template: {name, args}`.
 .tpl_sections <- c("data", "ard", "content", "page")
@@ -1320,10 +1302,6 @@
   if (length(st) == 1L && !is.na(st) && st %in% names(.tpl_step_section)) {
     return(.tpl_step_section[[st]])
   }
-  if (argument %in% c("subset", "where", "data", "data_id", "param", "paramcd")) return("data")
-  if (argument %in% c("title", "page_by", "page_heading")) return("page")
-  if (argument %in% c("labels", "heading", "order", "sort", "formats") ||
-        grepl("_(label|order)$", argument)) return("content")
   "ard"
 }
 
@@ -1335,6 +1313,18 @@
 # (the template hides its data stage)
 .tpl_own_data <- function(prm) {
   any(vapply(prm, function(x) isTRUE(x$hidden) && identical(x$step, "data"), NA))
+}
+
+# A template's data stage as a report's `data:` steps say it (the read
+# step's dataset, the param step's value): the names of its params that
+# give them, by their definitions -- its first dataset pick
+# (.tpl_dataset_args()) and its first single pick of a variable's values
+# (choices levels(...): a parameter's PARAMCD).  c(dataset = , param = ),
+# NA where it has none.
+.tpl_data_stage_args <- function(prm) {
+  lv <- Filter(function(x) identical(.tpl_type(x), "pick") && .field_tpl_offers(x, "levels"), prm)
+  c(dataset = .tpl_dataset_args(prm)[1L],
+    param = if (length(lv)) as.character(lv[[1L]]$name) else NA_character_)
 }
 
 # The template's argument of a role (tfl_arg_defs()' `role`, tflspec#1399:
@@ -1763,12 +1753,20 @@ $(document).on('shiny:connected', function() {
         collapse = " ")
 }
 
+# The mark of a value the report itself gives, one rule for every screen
+# that says it (a template's card, the page form): the word of the report's
+# kind -- a table's cards say "This table" as the code table's builder
+# cards do -- else "This report"; `t` the translator
+.report_own_word <- function(kind, t) {
+  t(if (is.null(kind) || identical(kind, "table")) "This table" else "This report")
+}
+
 # The badge itself, a small pill after the label; `t` the translator,
-# `kind` the report's kind ("table": "This table", else "This report")
+# `kind` the report's kind (.report_own_word())
 .tpl_badge_tag <- function(b, t, kind = "table") {
   if (identical(b$kind, "none")) return(NULL)
   txt <- switch(b$kind,
-    own = t(if (identical(kind, "table")) "This table" else "This report"),
+    own = .report_own_word(kind, t),
     study = sprintf(t("Study standard (%s)"), b$key),
     same = t("Same as the default"),
     report = t("This report's analysis set"),

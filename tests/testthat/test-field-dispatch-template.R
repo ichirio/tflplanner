@@ -65,7 +65,6 @@ test_that("every template field draws as before the dispatcher (the sample's ser
       for (n in tps) {
         prm_all <- .tpl_params(n)
         prm <- .tpl_shown(prm_all)
-        ds <- prm$data$default
         drows <- .tpl_data_rows(n, params = prm_all)
         id <- function(a) paste0("mtpl_", .tpl_id_part(n), "__", .tpl_id_part(a))
         role <- .tpl_role_arg(prm_all)
@@ -76,12 +75,12 @@ test_that("every template field draws as before the dispatcher (the sample's ser
           for (v in .tdispatch_values(x, n, type)) {
             what <- sprintf("%s: %s = %s [%s]", n, x$name, .tdispatch_show(v), type)
             # (the dialog: its required and more arguments)
-            same(paste(what, "dialog"), id(x$name), x, v, dataset = ds, params = prm,
+            same(paste(what, "dialog"), id(x$name), x, v, params = prm,
                  say_first = TRUE, tpl = n, rows = drows)
             # (the template card: the report's args, a study reference's "(none)")
             for (none in c(FALSE, TRUE)) {
               same(paste(what, "card, none =", none), paste0("tpl_", .tpl_id_part(n), "__", x$name), x, v,
-                   ds, params = prm, args = list(data = ds), rows = drows, name = n, none = none,
+                   params = prm, rows = drows, name = n, none = none,
                    label = shiny::span(class = "rp-tpl-arg-head", tpl_label(x, if (none) "key"),
                                        shiny::span(class = "rp-tpl-arg-marks", "mark")))
             }

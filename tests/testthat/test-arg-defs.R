@@ -275,15 +275,15 @@ test_that("the choice words are tflspec's list, no copy (CG-4)", {
   for (w in words) expect_length(.choice_values(w, ctx, values = "f"), 1L)
 })
 
-test_that("a template of no series file: no params; its sections by the argument's name", {
+test_that("a template of no series file: no params; no section by the argument's name", {
   local_defs_reset()
   testthat::local_mocked_bindings(
     tfl_arg_defs = function(fn = NULL, template = NULL) stop("template: no file"),
     .package = "tflspec")
   # (a name of no series -- an old study's registered template, tflspec#1340)
   expect_identical(.tpl_params("demog"), list())
-  expect_identical(.tpl_arg_section("demog", "population"), "data")
-  expect_identical(.tpl_arg_section("demog", "title"), "page")
+  expect_identical(.tpl_arg_section("demog", "population"), "ard")
+  expect_identical(.tpl_arg_section("demog", "title"), "ard")
   expect_null(.tpl_defs("demog"))
   expect_null(.tpl_defs("s1/demog"))
   expect_identical(.tpl_params("s1/none"), list())
@@ -326,8 +326,8 @@ test_that("a series template's params and sections come from its defs", {
   expect_identical(.tpl_arg_section("s1/t1", "by"), "ard")
   expect_identical(.tpl_arg_section("s1/t1", "cells"), "content")
   expect_identical(.tpl_arg_section("s1/t1", "title"), "page")
-  # (an argument the defs lack: today's lookup)
-  expect_identical(.tpl_arg_section("s1/t1", "population"), "data")
+  # (an argument the defs lack: no step by its name, 12-21)
+  expect_identical(.tpl_arg_section("s1/t1", "population"), "ard")
 })
 
 test_that("a series template's table params (conditions, formats): the table field, read back as records", {
@@ -418,8 +418,9 @@ test_that("a series template's pick of source words: chosen from them (objects(d
   ch <- .choice_values(prm$from$sources, ctx)
   expect_identical(unname(unlist(ch[[1L]])), "ADAE")
   expect_identical(unname(unlist(ch[[2L]])), c("ADSL", "ADAE"))
-  # (the report's `data` argument before its dataset)
-  ctx <- .tpl_table_ctx(data, "ADAE", args = list(data = "adsl"))
+  # (no data rows: the report's dataset -- an argument named `data` is no
+  # dataset by its name, 12-21)
+  ctx <- .tpl_table_ctx(data, "adsl", args = list(data = "ADAE"))
   expect_identical(unname(.choice_values("objects(data)", ctx)), "ADSL")
   expect_identical(unname(.choice_values(prm$population$sources,
                                          .tpl_table_ctx(data, populations = c(SAF = "SAFFL")))), "SAFFL")

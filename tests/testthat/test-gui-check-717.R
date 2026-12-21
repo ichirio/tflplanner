@@ -33,15 +33,21 @@ gc717_study <- function(home, id, args) {
 test_that("a series template's columns are the data row's dataset's, not every dataset's", {
   skip_if_not(tryCatch(is.data.frame(tflspec::tfl_arg_defs(template = "tflspec_v1/t_summary")),
                        error = function(e) FALSE), "this tflspec has no series templates")
-  prm <- .tpl_params("tflspec_v1/t_summary")
+  nm <- "tflspec_v1/t_summary"
+  prm <- .tpl_params(nm)
   data <- list(ADSL = data.frame(USUBJID = 1, TRT01A = "A", AGE = 1),
                ADAE = data.frame(USUBJID = 1, AEDECOD = "x"))
-  expect_identical(.tpl_vars_dataset(prm$by, data), "ADSL")
-  expect_identical(.tpl_vars_dataset(prm$continuous, data), "ADSL")
-  expect_identical(.tpl_columns(data, .tpl_vars_dataset(prm$by, data)), c("USUBJID", "TRT01A", "AGE"))
-  # (a parameter that names no data, or a dataset the study lacks: none, every column)
-  expect_null(.tpl_vars_dataset(prm$total, data))
-  expect_null(.tpl_vars_dataset(prm$by, list(ADAE = data$ADAE)))
+  # (its data row adsl_sub reads the report's `from`, ADSL by default)
+  fc <- function(args = list(), d = data) {
+    field_ctx("template", data = d, params = prm, args = args, rows = .tpl_data_rows(nm, args, prm))
+  }
+  expect_identical(.field_tpl_columns(prm$by, fc()), c("USUBJID", "TRT01A", "AGE"))
+  expect_identical(.field_tpl_columns(prm$continuous, fc()), c("USUBJID", "TRT01A", "AGE"))
+  # (the row's `from` changed: its dataset's columns -- the def's link, not a name)
+  expect_identical(.field_tpl_columns(prm$by, fc(list(from = "ADAE"))), c("USUBJID", "AEDECOD"))
+  # (a parameter that names no data, or a dataset the study lacks: every column)
+  expect_setequal(.field_tpl_columns(prm$total, fc()), c("USUBJID", "TRT01A", "AGE", "AEDECOD"))
+  expect_identical(.field_tpl_columns(prm$by, fc(d = list(ADAE = data$ADAE))), c("USUBJID", "AEDECOD"))
   expect_setequal(.tpl_columns(data, NULL), c("USUBJID", "TRT01A", "AGE", "AEDECOD"))
 })
 
@@ -273,11 +279,13 @@ test_that("#717 item 7: a series template's column field lists its data's column
     data <- .tpl_data_cols(rv$study$path, rv$p)
     skip_if(!all(c("ADSL", "ADAE") %in% names(data)), "the sample has no ADSL and ADAE")
     only_ae <- setdiff(names(data$ADAE), names(data$ADSL))
-    prm <- .tpl_params("tflspec_v1/t_summary")
+    nm <- "tflspec_v1/t_summary"
+    prm <- .tpl_params(nm)
+    fc <- field_ctx("template", data = data, params = prm, rows = .tpl_data_rows(nm, params = prm))
     for (a in c("by", "continuous", "categorical")) {
-      ds <- .tpl_vars_dataset(prm[[a]], data)
-      expect_identical(ds, "ADSL", info = a)
-      expect_length(intersect(.tpl_columns(data, ds), only_ae), 0L)
+      cols <- .field_tpl_columns(prm[[a]], fc)
+      expect_true(all(cols %in% names(data$ADSL)), info = a)
+      expect_length(intersect(cols, only_ae), 0L)
     }
   })
 })

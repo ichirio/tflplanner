@@ -187,8 +187,13 @@ test_that("the dialog's Create waits for an ID and the required arguments, and t
     # (each kind has its template list; the chosen one's required argument is in the dialog)
     dlg <- add_modal(shown)
     for (k in c("table", "listing", "figure")) expect_match(dlg, sprintf('id="modal_tpl_%s"', k), fixed = TRUE)
-    # (a template with a data argument: its required fields drawn apart, to follow the dataset)
-    expect_match(dlg, 'id="mtpl_tflspec_v1_t_summary__by"', fixed = TRUE)
+    # (a template with a dataset pick: its required fields drawn apart, to follow
+    # the dataset -- not in the dialog's own HTML, in their box's output)
+    session$flushReact()
+    req_box <- function() add_html(output$mtpl_tflspec_v1_t_summary___req_box$html)
+    expect_false(grepl('id="mtpl_tflspec_v1_t_summary__by"', dlg, fixed = TRUE))
+    expect_match(dlg, 'id="mtpl_tflspec_v1_t_summary___req_box"', fixed = TRUE)
+    expect_match(req_box(), 'id="mtpl_tflspec_v1_t_summary__by"', fixed = TRUE)
     # (the dialog's Create is never disabled: an empty ID or a required argument is refused when pressed)
     session$setInputs(modal_id = "ZZ-5", modal_desc = "")
     session$setInputs(mtpl_tflspec_v1_t_summary__population = "SAF")
@@ -205,7 +210,7 @@ test_that("the dialog's Create waits for an ID and the required arguments, and t
     expect_match(more, sprintf("More arguments (%d)", length(opt)), fixed = TRUE)
     for (nm in names(opt0)) expect_match(more, sprintf('id="mtpl_tflspec_v1_t_summary__%s"', nm), fixed = TRUE)
     expect_false(grepl('id="mtpl_tflspec_v1_t_summary__population"', more, fixed = TRUE))
-    expect_match(add_modal(shown), 'id="mtpl_tflspec_v1_t_summary__population"', fixed = TRUE)
+    expect_match(req_box(), 'id="mtpl_tflspec_v1_t_summary__population"', fixed = TRUE)
   })
 })
 
@@ -1046,5 +1051,50 @@ test_that("the argument of role population is a pick of the study's populations;
     expect_identical(.o_population(rv$p$spec$outputs[["T-RP-1"]]), pops[[1L]])
     rows <- .report_rows(rv$p)
     expect_identical(rows$population[rows$output_id == "T-RP-1"], pops[[1L]])
+  })
+})
+
+test_that("the dialog's required fields follow the template's dataset pick: a field's columns are its def's data row's (12-21)", {
+  id <- sample_for_add("DSPICK")
+  shown <- watch_add()
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    nm <- "tflspec_v1/f_box"
+    skip_if(!nm %in% .tpl_list("figure")$name, "no f_box in the sample's series")
+    data <- .tpl_data_cols(rv$study$path, rv$p)
+    # (two record datasets: `a` has a column neither `b` nor ADSL has)
+    recs <- setdiff(names(data), "ADSL")
+    skip_if(!"ADSL" %in% names(data) || length(recs) < 2L, "the sample has no two record datasets")
+    a <- recs[[1L]]
+    b <- recs[[2L]]
+    only_ae <- setdiff(names(data[[a]]), c(names(data[[b]]), names(data$ADSL)))
+    skip_if(!length(only_ae), "no column of the first dataset's own")
+    b_col <- setdiff(names(data[[b]]), names(data$ADSL))[1L]
+    skip_if(is.na(b_col), "no column of the second dataset's own")
+    box <- function() {
+      session$flushReact()
+      add_html(tryCatch(output$mtpl_tflspec_v1_f_box___req_box$html, error = function(e) NULL))
+    }
+    fld <- function(h, a) {
+      at <- regexpr(sprintf('<select [^>]*id="mtpl_tflspec_v1_f_box__%s"', a), h)
+      expect_true(at > 0, info = a)
+      sub("</select>.*$", "", substr(h, at, nchar(h)))
+    }
+    session$setInputs(add = 1, modal_type = "figure", modal_how = "template",
+                      modal_tpl_figure = nm, modal_id = "")
+    # (`value` reads vars(rec_sub), the row its `from` fills: no dataset
+    # chosen yet, every dataset's columns)
+    h <- box()
+    expect_match(fld(h, "value"), sprintf('value="%s"', only_ae[[1L]]), fixed = TRUE)
+    # (the dataset picked: the box drawn again, `value` offers its columns
+    # only, the pick shows the choice)
+    session$setInputs(mtpl_tflspec_v1_f_box__from = b)
+    h <- box()
+    v <- fld(h, "value")
+    expect_false(grepl(sprintf('value="%s"', only_ae[[1L]]), v, fixed = TRUE))
+    expect_match(v, sprintf('value="%s"', b_col), fixed = TRUE)
+    expect_match(fld(h, "from"), sprintf('<option value="%s" selected>', b), fixed = TRUE)
+    # (`by` reads adsl_sub, whose row reads `subject_from`: ADSL's columns still)
+    expect_false(grepl(sprintf('value="%s"', only_ae[[1L]]), fld(h, "by"), fixed = TRUE))
   })
 })

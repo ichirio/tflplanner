@@ -113,9 +113,9 @@ test_that("a variable-like default is a column name in capitals", {
 })
 
 test_that("an argument with no declared type: guessed from its default and doc", {
-  # column names: one is a var, several (or a known name) are vars
+  # column names: one is a var, several are vars (the name says nothing, 12-21)
   expect_identical(.tpl_type(tpl_prm(default = c("AGE", "SEX"))), "vars")
-  expect_identical(.tpl_type(tpl_prm(name = "continuous", default = "AGE")), "vars")
+  expect_identical(.tpl_type(tpl_prm(name = "continuous", default = "AGE")), "var")
   expect_identical(.tpl_type(tpl_prm(default = "AGE")), "var")
   expect_identical(.tpl_type(tpl_prm(default = "AGE"), columns = c("AGE", "SEX")), "var")
   # not a column of the data: just a text
@@ -350,8 +350,8 @@ test_that("a template's name in a report's file, and its call in the program", {
   expect_null(.tpl_spec_name(list()))
   # (one form whatever the template, the name not repeated: #751 item 7)
   expect_identical(.tpl_call_name("tflspec_v1/t_summary"), "tfl_template_resolve()")
-  # (data_id, the analysis data's id, is drawn in the data step)
-  expect_identical(.tpl_arg_section("no_such_template", "data_id"), "data")
+  # (an argument with no def: no step by its name -- data_id too, 12-21)
+  expect_identical(.tpl_arg_section("no_such_template", "data_id"), "ard")
 })
 
 test_that("a template's analysis set is its argument, in the data step (A2-T)", {

@@ -165,13 +165,20 @@
 # rv, input, t) are the server's: test-field-dispatch-template.R gives it the
 # server's environment and draws every template field with both.  Deleted in
 # step 3 of the plan, with .legacy_arg_field().  Do not edit the copy: it is
-# the reference.
+# the reference -- but for the looks changed on purpose, each marked "T2"
+# (the screen's name and kind branches made the def's rules, 12-21): a
+# column field's columns are its def's data row's (vars(<id>), the dataset
+# the row reads), a required pick of a variable's values has no PARAMCD
+# proposal of its own beyond those values, a listing's columns take the
+# template's dataset pick as their data.
 .legacy_tpl_widget <- function(input_id, prm, value, dataset = NULL, params = list(), args = list(),
                        label = tpl_label(prm), say_first = FALSE, tpl = NULL,
                        none = FALSE, rows = NULL, name = tpl) {
   data <- tpl_data()
   type <- .tpl_type(prm, tpl_all_cols())
-  cols <- .tpl_columns(data, dataset %||% .tpl_vars_dataset(prm, data))
+  # (T2: the def's data row's columns, .field_tpl_columns())
+  cols <- .field_tpl_columns(prm, list(data = data, dataset = dataset, args = args, params = params,
+                                       rows = rows))
   shown <- if (is.null(value)) prm$default else value
   # (`!unset`: the "(none)" switch on; `none`, a study reference with no
   # value, or the unset: the placeholder says "(none)")
@@ -256,11 +263,10 @@
                      error = function(e) character())
       cur <- as.character(shown %||% character())
       # (a required `param` with no value: the data's PARAMCD values are the
-      # proposals; the only one is used)
+      # proposals; the only one is used.  T2: its levels only)
       pv <- if (!several && identical(prm$name, "param") && isTRUE(prm$required) && !length(cur)) {
         u <- unique(as.character(unlist(ch)))
-        u <- u[!is.na(u) & nzchar(u)]
-        if (length(u)) u else .tpl_suggest_param(data, .tpl_source_dataset(args, params))
+        u[!is.na(u) & nzchar(u)]
       } else character()
       if (length(pv) == 1L) cur <- pv
       miss <- setdiff(cur, unlist(ch))
@@ -276,10 +282,15 @@
     },
     # (a listing's columns: the data's, in order, each its heading and
     # width -- the template's `data` field beside it, by its id)
-    columns = .tpl_columns_widget(input_id, lab, shown, data,
-                                  data_id = sub("__columns$", "__data", input_id),
-                                  dataset = args$data %||% params$data$default %||% dataset, t = t,
-                                  say_first = say_first),
+    # (T2: the template's dataset pick)
+    columns = {
+      src <- .tpl_dataset_args(params)[1L]
+      .tpl_columns_widget(input_id, lab, shown, data,
+                          data_id = if (!is.na(src)) sub(paste0("__", .tpl_id_part(prm$name), "$"),
+                                                         paste0("__", .tpl_id_part(src)), input_id),
+                          dataset = .tpl_source_dataset(args, params) %||% dataset, t = t,
+                          say_first = say_first)
+    },
     text = {
       txt <- if (is.null(shown)) "" else .tpl_show(shown)
       # (a text of several lines -- a heading "{col}\nN={n}": a box that

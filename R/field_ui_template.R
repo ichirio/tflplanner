@@ -13,12 +13,13 @@
 #   .field_tpl_control(kind, ...)      the control of a look
 #   .field_tpl_pick_choices(def, fc)   what a pick from the def's source
 #                                      words offers
+#   .field_tpl_columns(def, fc)        the columns a column field offers
 # The frame around the control is .tpl_none_wrap()'s (R/tpl_none.R).
 #
 # field_ctx()'s template values: lang, label (the label's line, made by the
-# caller), data (the study's datasets, .tpl_data_cols()), columns (the
-# columns a column field offers), dataset (the dataset the report reads,
-# NULL: the template's default), populations (the study's sets, what the
+# caller), data (the study's datasets, .tpl_data_cols()), dataset (the
+# dataset the report's own data steps read; NULL: none -- a field's dataset
+# is its definition's, .field_tpl_columns()), populations (the study's sets, what the
 # choices word `populations` offers), params and args (the template's
 # parameters and the report's arguments), rows (the template's data rows),
 # say_first (the columns field tells the server its rows from the start),
@@ -66,6 +67,24 @@
   tryCatch(.choice_values(def$sources, ctx, fc$lang, values = def$choices), error = function(e) character())
 }
 
+# The columns a column field offers (var, vars, an R condition's): those of
+# the data its definition names -- its first choices word vars(<id>): the
+# data row <id> and the dataset it reads (its `from`, a "{param}" filled
+# from the report's arguments: .tpl_data_rows()), or vars(from_args(<a>))
+# the data argument <a> names -- as a table's choices read it
+# (.tpl_table_ctx()); with no such word, or one that names no data yet, the
+# report's dataset's, else every dataset's
+#' @noRd
+.field_tpl_columns <- function(def, fc) {
+  w <- tryCatch(.choice_words(def$sources), error = function(e) character())
+  w <- w[vapply(w, function(x) identical(.choice_word_parse(x)$name, "vars"), NA)]
+  cols <- if (length(w)) {
+    ctx <- .tpl_table_ctx(fc$data, fc$dataset, fc$args, fc$params, rows = fc$rows)
+    unname(tryCatch(.choice_values(w[[1L]], ctx, fc$lang), error = function(e) character()))
+  }
+  if (length(cols)) cols else .tpl_columns(fc$data, fc$dataset)
+}
+
 # The control of a template field's look (`kind`), its input id `fid`;
 # `shown` the value it starts from (.field_tpl_prep()), `p` the prep's list.
 #' @noRd
@@ -76,7 +95,7 @@
   lang <- fc$lang
   t <- function(x) tr(x, lang)
   data <- fc$data
-  cols <- fc$columns
+  cols <- .field_tpl_columns(def, fc)
   dataset <- fc$dataset
   params <- fc$params
   args <- fc$args
@@ -93,11 +112,6 @@
   shut <- I("function() { this.close(); this.blur(); }")
   rm_btn <- list(plugins = list("remove_button"), onItemRemove = shut)
   switch(type,
-    data = shiny::selectInput(
-      input_id, lab,
-      c(if (is.null(shown)) stats::setNames("", ph("(default)")),
-        union(as.character(shown %||% character()), names(data))),
-      selected = as.character(shown %||% "")[1L], width = "100%"),
     levels = {
       vr <- .tpl_levels_of(prm, params, args)
       lv <- .tpl_levels(data, vr, dataset)
@@ -169,11 +183,16 @@
         shiny::tagList(w, shiny::div(class = "form-text text-muted", t(attr(sugg, "note"))))
     },
     # (a listing's columns: the data's, in order, each its heading and
-    # width -- the template's `data` field beside it, by its id)
-    columns = .tpl_columns_widget(input_id, lab, shown, data,
-                                  data_id = sub("__columns$", "__data", input_id),
-                                  dataset = args$data %||% params$data$default %||% dataset, t = t,
-                                  say_first = fc$say_first),
+    # width -- the template's dataset pick beside it (.tpl_dataset_args()),
+    # by its id: this field's with the pick's name)
+    columns = {
+      src <- .tpl_dataset_args(params)[1L]
+      .tpl_columns_widget(input_id, lab, shown, data,
+                          data_id = if (!is.na(src)) sub(paste0("__", .tpl_id_part(prm$name), "$"),
+                                                         paste0("__", .tpl_id_part(src)), input_id),
+                          dataset = .tpl_source_dataset(args, params) %||% dataset, t = t,
+                          say_first = fc$say_first)
+    },
     text = {
       txt <- if (is.null(shown)) "" else .tpl_show(shown)
       # (a text of several lines -- a heading "{col}\nN={n}": a box that
