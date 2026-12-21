@@ -41,6 +41,7 @@ extends: [page_standard, style_table]
 params:
   population:
     role: population
+    free: false
     type: string
     input: pick
     choices: populations
@@ -69,6 +70,8 @@ params:
     description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
     help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   from:
+    role: records
+    free: false
     type: string
     input: pick
     choices: study_data
@@ -99,6 +102,8 @@ params:
       param_var), a page each; no default (the study's, tflplanner proposes
       them from the data).
   by:
+    role: group
+    free: false
     type: list<column>
     input: pick
     choices: vars(adsl_sub)
