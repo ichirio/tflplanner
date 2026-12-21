@@ -142,7 +142,19 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   r <- tflspec::tfl_review_spec(spec = spec, ard = p$ard, listings = p$lf,
                                 figures = .review_fig_designs(p), facts = facts)
   r <- .review_study_cells(.review_no_read_ard(r, p), p)
+  r <- .review_no_table_rules_on_figures(r, p)
   .review_bind(list(r, .rules_report_list(p), .rules_ard_list(p)))
+}
+
+# tflspec's table rules (T..) pass over a figure it is given; a figure drawn
+# by cards (f_km's) is not given (.review_fig_designs()), so a figure with
+# analyses of its own read as a table: "no column key" (T09) and the like.
+# A report the list says is a figure has no table rules (#1203 G13)
+.review_no_table_rules_on_figures <- function(r, p) {
+  rp <- p$sheets$report
+  if (!is.data.frame(r) || !nrow(r) || is.null(rp$type)) return(r)
+  figs <- rp$output_id[rp$type %in% "figure"]
+  r[!(grepl("^T[0-9]", r$rule) & r$output_id %in% figs), , drop = FALSE]
 }
 
 # The figure designs the review reads.  A figure drawn by cards (its own

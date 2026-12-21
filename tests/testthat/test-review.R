@@ -334,3 +334,23 @@ test_that("R01: a study header that prints the report's title ({OUTPUT_TITLE}) g
   testthat::local_mocked_bindings(tfl_report_tokens = function(...) stop("read"), .package = "tflspec")
   expect_false(.title_token_reader(p2)("T1"))
 })
+
+test_that("a figure drawn by its template's cards (f_km) has no table rules: no column key (T09) (#1203 G13)", {
+  home <- local_home()
+  root <- withr::local_tempdir()
+  made <- suppressMessages(create_ai_sample_study(series = test_series, root = root, home = home))
+  # (an AI draft adopted: the report's file, the study opened)
+  writeLines(c("spec_version: 3", "id: 14.2.1-F1", "kind: figure",
+               "label: Kaplan-Meier Plot of Overall Survival", "template:",
+               paste0("  name: ", test_series, "/f_km"), "  population: SAF", "  param: OS",
+               "  by: [TRT01A]"),
+             file.path(made$study$path, "spec", "outputs", "14.2.1-F1.yml"))
+  p <- suppressMessages(open_study("DMY-001", home = home))$planner
+  r <- review_problems(p, lang = "en")
+  expect_false(any(grepl("^T[0-9]", r$rule) & r$output_id %in% "14.2.1-F1"))
+  # (a table keeps them)
+  r2 <- .review_no_table_rules_on_figures(
+    data.frame(rule = c("T09", "T09", "R01"), output_id = c("T1", "F1", "F1")),
+    list(sheets = list(report = data.frame(output_id = c("T1", "F1"), type = c("table", "figure")))))
+  expect_identical(paste(r2$rule, r2$output_id), c("T09 T1", "R01 F1"))
+})
