@@ -116,7 +116,6 @@ ai_list_panel <- function(ns, t) {
       shiny::uiOutput(ns("list_ticked"), inline = TRUE),
       .btn(ns("adopt"), paste0(t("Adopt (copy) the reports ticked into the study"), " (tfl_ai_adopt)"),
            class = "btn-sm btn-primary ms-auto")),
-    shiny::uiOutput(ns("list_empty")),
     # (the table within the window: its columns' widths fixed, a long text
     # cut to two lines -- .ai_clamp_cells())
     shiny::tags$style(shiny::HTML(
@@ -126,7 +125,9 @@ ai_list_panel <- function(ns, t) {
        table.ai-list-fixed th { word-break: keep-all; }
        .ai-clamp2 { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
          -webkit-box-orient: vertical; overflow: hidden; }")),
-    DT::DTOutput(ns("list_table")),
+    # (the message slot, empty while there is a list, and the table in one
+    # box: the panel's 24 px gap once, not again for the empty slot, G17)
+    shiny::div(shiny::uiOutput(ns("list_empty")), DT::DTOutput(ns("list_table"))),
     shiny::tags$script(shiny::HTML(
       "$(document).off('click.airtf').on('click.airtf', '.ai-open-rtf', function(e) {
          e.preventDefault();
