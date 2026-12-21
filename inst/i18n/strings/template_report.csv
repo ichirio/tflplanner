@@ -10,7 +10,6 @@
 "More arguments (%d): filters, variables, columns ...","追加の引数 (%d): 絞り込み・変数・列 …"
 "Each starts at its default; only a value you change is written into the report.","どれもデフォルト値から始まります。変えた値だけが帳票に書かれます。"
 "Waterfall plot","ウォーターフォールプロット"
-"(none: not passed)","（なし：渡さない）"
 "An analysis id for each variable; empty for the variable's name.","変数ごとの analysis id。空欄なら変数名。"
 "Forest plot, hazard ratio by subgroup","フォレストプロット（部分集団別のハザード比）"
 "Listing of records","レコードの Listing"
