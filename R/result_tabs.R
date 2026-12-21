@@ -66,9 +66,11 @@ body:not(.rp-tpl) :is(#table_right, #fig_right, #lf_right) > .nav-item:has(> a[d
 body:not(.rp-tpl) :is(#table_right, #fig_right, #lf_right) > .nav-item:has(> a[data-value=\"data\"]) { display: none; }
 body:not(.rp-tpl) :is(#table_right, #fig_right, #lf_right) .rp-lab-tpl,
 body.rp-tpl :is(#table_right, #fig_right, #lf_right) .rp-lab-plain { display: none; }
-/* (six tabs in a narrow column: the row scrolls sideways, not onto two lines) */
-:is(#table_right, #fig_right, #lf_right) { flex-wrap: nowrap; white-space: nowrap;
-  overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+/* (six tabs in a narrow column: the row goes onto a second line, every
+   tab in sight -- a row scrolled sideways hid the last ones; a tab's own
+   name is never broken) */
+:is(#table_right, #fig_right, #lf_right) { flex-wrap: wrap; row-gap: .25rem; }
+:is(#table_right, #fig_right, #lf_right) .nav-link { white-space: nowrap; }
 :is(#table_right, #fig_right, #lf_right) .nav-link.disabled { opacity: .4; }
 .rp-tpl-right { min-width: 0; max-width: 100%; }
 /* a template figure's and listing's pane: Update preview above the tabs,
