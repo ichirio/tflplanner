@@ -93,7 +93,7 @@ params:
   param:
     type: list<string>
     input: pick
-    choices: levels(from_args(param_var))
+    choices: levels(from_args(param_var), from_args(from))
     ordered: true
     required: true
     step: data

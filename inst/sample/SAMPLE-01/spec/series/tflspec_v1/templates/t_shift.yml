@@ -228,6 +228,7 @@ params:
     type: string
     input: text
     default: "{col}"
+    placeholders: [col]
     step: content
     tier: usual
     description: The heading over each category after baseline ({col} the category).

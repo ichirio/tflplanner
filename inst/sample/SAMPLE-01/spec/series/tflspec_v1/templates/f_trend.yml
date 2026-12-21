@@ -90,7 +90,7 @@ params:
   param:
     type: string
     input: pick
-    choices: levels(from_args(param_var))
+    choices: levels(from_args(param_var), from_args(from))
     required: true
     step: data
     tier: required

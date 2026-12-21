@@ -35,7 +35,7 @@ params:
   param:
     type: string
     input: pick
-    choices: levels(PARAMCD)
+    choices: levels(PARAMCD, from_args(from))
     default: OS
     unset: stop
     step: data
