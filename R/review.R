@@ -781,9 +781,10 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
 # tokens give it a value -- though no title line is written out.  The
 # bands are read once, not per report: a review reads every report.  The
 # value is the report's own row of the tokens sheet, else the study's (a
-# blank or "(none)" row of its own gives none), as the report's program
-# has it; read from the sheet, not from a spec object scoped per report
-# (0.6 s a review, #1207).  ({OUTPUT_LABEL} is the report's number, made
+# blank or "(none)" row of its own gives none), else -- a study of YAML
+# SPEC -- the report's label, as the report's program has it; read from
+# the sheet, not from a spec object scoped per report (0.6 s a review,
+# #1207).  ({OUTPUT_LABEL} is the report's number, made
 # from its id when blank: not a title.)
 .title_token_reader <- function(p) {
   says <- any(vapply(c("header", "titles"), function(band) {
@@ -793,12 +794,19 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
   }, NA))
   if (!says) return(function(id) FALSE)
   d <- p$sheets$tokens
-  if (is.null(d) || !nrow(d)) return(function(id) FALSE)
+  if (is.null(d)) d <- data.frame(output_id = character(), name = character(), value = character())
   d <- d[!is.na(d$name) & trimws(d$name) == "OUTPUT_TITLE", , drop = FALSE]
   first <- function(r) if (nrow(r)) r$value[1L]
   study <- first(d[is.na(d$output_id), , drop = FALSE])
+  # (a study of YAML SPEC: a report no OUTPUT_TITLE row names prints its
+  # `label:`, the report list's description, as tflspec's program does)
+  o <- p$outputs
+  label <- if (!is.null(p$spec) && !is.null(o$description)) {
+    stats::setNames(as.character(o$description), o$output_id)
+  } else character()
   function(id) {
     v <- first(d[!is.na(d$output_id) & d$output_id == id, , drop = FALSE]) %||% study
+    if (is.null(v)) v <- if (id %in% names(label)) label[[id]]
     !is.null(v) && !is.na(v) && nzchar(trimws(v)) && !identical(trimws(v), "(none)")
   }
 }
