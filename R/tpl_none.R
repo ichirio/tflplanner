@@ -3,8 +3,9 @@
 # so and sets it.  tpl_widget() (R/srv_add_report.R) draws the field as it
 # always did, from a value that is NULL where the argument is unset; this
 # puts "(none)" on it afterwards:
-#   * a select / selectize: an item at the top, the selected one when unset
-#     -- "(none: not passed)", told apart from a value "none" of its own;
+#   * a select / selectize: the same "(none)" button on its label's line as
+#     every field; "(none)" shown as its value while unset (an item then
+#     only: the button is the one way to choose it);
 #   * a text / number / list field: the value reads "(none)" when unset, and
 #     the small "(none)" button under it writes it;
 #   * a flag: the switch off with a "(none)" note, and the same button (the
@@ -34,16 +35,23 @@
   if (!.tpl_none_ok(prm)) return(w)
   if (type %in% .tpl_none_selects) {
     q <- htmltools::tagQuery(w)
-    sel <- q$find("select")
-    # (shiny writes a select's options as one piece of HTML: the item put
-    # in front of it, the selected mark moved to it when unset)
-    old <- paste(vapply(sel$selectedTags()[[1L]]$children, as.character, ""), collapse = "
+    q$addClass("tpl-none-sel")
+    if (none) {
+      sel <- q$find("select")
+      # (shiny writes a select's options as one piece of HTML: "(none)" put
+      # in front of it, the selected mark moved to it)
+      old <- paste(vapply(sel$selectedTags()[[1L]]$children, as.character, ""), collapse = "
 ")
-    if (none) old <- gsub("(<option[^>]*?) selected(=\"[^\"]*\")?([ >])", "\\1\\3", old, perl = TRUE)
-    item <- as.character(shiny::tags$option(value = .none_word, selected = if (none) NA, t("(none: not passed)")))
-    sel$empty()$append(shiny::HTML(paste(item, old, sep = "
+      old <- gsub("(<option[^>]*?) selected(=\"[^\"]*\")?([ >])", "\\1\\3", old, perl = TRUE)
+      item <- as.character(shiny::tags$option(value = .none_word, selected = NA, t(.none_word)))
+      sel$empty()$append(shiny::HTML(paste(item, old, sep = "
 ")))
-    return(q$allTags())
+      q$resetSelected()
+    }
+    row <- shiny::div(
+      class = "none-row",
+      .none_btn(t, onclick = sprintf("event.preventDefault(); tplNone('%s', this)", input_id)))
+    return(htmltools::tagList(q$allTags(), row))
   }
   if (!type %in% .tpl_none_buttons) return(w)
   q <- htmltools::tagQuery(w)
@@ -51,7 +59,7 @@
     # (the note and the button inside the field: an edit of the table takes the note off)
     return(q$addClass("tpl-tbl-field")$append(shiny::div(
       class = "none-row",
-      .none_btn(t, onclick = sprintf("tplNone('%s', this)", input_id)),
+      .none_btn(t, onclick = sprintf("event.preventDefault(); tplNone('%s', this)", input_id)),
       shiny::span(class = paste("none-note", if (none) "none-on"), t(.none_word))))$allTags())
   }
   if (identical(type, "flag")) {
@@ -66,7 +74,7 @@
   }
   row <- shiny::div(
     class = "none-row",
-    .none_btn(t, onclick = sprintf("tplNone('%s', this)", input_id)),
+    .none_btn(t, onclick = sprintf("event.preventDefault(); tplNone('%s', this)", input_id)),
     if (identical(type, "flag")) shiny::span(class = paste("none-note", if (none) "none-on"), t(.none_word)))
   htmltools::tagList(q$allTags(), row)
 }
