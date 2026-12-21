@@ -49,7 +49,7 @@ params:
     tier: required
     description: The analysis set adsl_sub keeps (data.yml's populations); no
       default -- labs and vital signs are the safety set's, an efficacy
-      summary the efficacy set's (canon 12-11).
+      summary the efficacy set's.
   where:
     type: r
     input: condition
@@ -76,7 +76,7 @@ params:
     step: data
     tier: required
     description: The BDS dataset of the records (the data row rec_sub's
-      from), e.g. ADLB, ADVS or ADEG; no default (canon 11-18 V1).
+      from), e.g. ADLB, ADVS or ADEG; no default.
   subject_from:
     label: {en: "Dataset of the subjects", ja: "被験者のデータセット"}
     type: string
@@ -201,7 +201,7 @@ params:
     tier: other
     description: "The printed text of the values, a variable's codes to their
       text (PARAMCD, the visits).  By default PARAMCD takes the study's code
-      list of that name (canon 11-23 Q3); a list the study has not got is
+      list of that name; a list the study has not got is
       left out, the codes printed."
   value_label:
     type: string

@@ -193,3 +193,25 @@ test_that("a template report's set written from the report list or step 1 stays 
   expect_null(d$spec$outputs[["T-ZZ-1"]]$analysis)
   expect_identical(report_population(d, own[1L]), "ENR")
 })
+
+test_that("2-2-2-2, 2-2-2-3 a template report copied or renamed keeps its template, col_header and set through a save (#1203 G7)", {
+  s <- rp_sample()
+  ch <- list(list(line = "1", cols = "row_label", span = NA, text = "Visit"),
+             list(line = "1", cols = ".values", span = "each", text = "{col1} (N={n})"))
+  tpl <- list(name = "tflspec_v1/t_by_visit", from = "ADVS", param = "SYSBP", by = "TRT01A",
+              col_header = ch)
+  p <- add_output(s$planner, "T-ZZ-1", "By visit", template = tpl, population = "SAF")
+  p <- copy_output(p, "T-ZZ-1", "T-ZZ-2")
+  p <- rename_output(p, "T-ZZ-1", "T-ZZ-3")
+  s$planner <- p
+  # (the save writes every report's ARD program: a copy made from the
+  # view's rows lost a call its ARD needs and stopped it)
+  expect_no_warning(s <- suppressMessages(save_study(s)))
+  back <- suppressMessages(open_study(s$path))$planner
+  expect_false("T-ZZ-1" %in% back$outputs$output_id)
+  for (id in c("T-ZZ-2", "T-ZZ-3")) {
+    expect_identical(.tpl_of(back, id)$name, "tflspec_v1/t_by_visit")
+    expect_identical(lapply(.tpl_of(back, id)$args$col_header, unlist), lapply(ch, unlist))
+    expect_identical(report_population(back, id), "SAF")
+  }
+})
