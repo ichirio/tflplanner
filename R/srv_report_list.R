@@ -202,23 +202,9 @@
                       once = TRUE)
   })
   session$userData$review_jump <- review_jump
-  # a figure's advice applied (its one-step fix)
-  review_fix <- function(row) {
-    fx <- row$fix[[1L]]
-    id <- row$output_id
-    d <- fig_design(rv$p, id)
-    if (is.null(fx) || is.null(d)) return()
-    d2 <- guarded(tflspec::tfl_fig_apply_fix(d, fx))
-    if (is.null(d2)) return()
-    p2 <- guarded(set_fig_design(rv$p, id, d2))
-    if (is.null(p2)) return()
-    rv$p <- p2
-    bump()
-    notify(sprintf(t("%s: the advice applied (save to keep it)."), id))
-  }
   review_mod <- review_server(
     "review", review = review_now, rows = picker_rows,
-    jump = review_jump, apply_fix = review_fix,
+    jump = review_jump,
     run_light = function() review_ver(review_ver() + 1L),
     run_data = function() {
       s <- current_study()
@@ -360,7 +346,7 @@
   # -- where the user is ---------------------------------------------------
   # A report's screens are the Reports tab's sub-tabs (the list, its
   # content by its kind, its page, its code); the logic knows them by the
-  # pages they were: tables / lf / designer (content), report_spec (page).
+  # pages they were: tables / lf / content, report_spec (page).
   report_kind <- shiny::reactive({
     id <- current()
     if (is.null(id)) "" else report_info(rv$p, id)$type
@@ -375,7 +361,7 @@
       data = "ard",
       ard = "ard",
       content = switch(report_kind(), table = "tables", listing = "lf",
-                       figure = "designer", "outputs"),
+                       figure = "content", "outputs"),
       page = if (identical(input$page_right, "code")) "code" else "report_spec",
       "outputs")
   })
@@ -383,7 +369,7 @@
   go <- function(where) {
     # (`adata`: the analysis data, step 1; `data` is the Data tab's name)
     step <- switch(where, adata = "data", ard = "ard",
-                   tables = , lf = , designer = "content",
+                   tables = , lf = , content = "content",
                    report_spec = "page", NULL)
     if (is.null(step)) return(bslib::nav_select("nav", where))
     # (a template report has no ARD step: its step 1 is the content's)

@@ -20,8 +20,10 @@ tflspec's checks reads its answer, and what its items are matched by.
 \itemize{
 \item \code{toc}: the study's table of contents, one row a report, read through
 \code{\link[tflspec:tfl_read_toc]{tfl_read_toc()}} (one prompt for the study).
-\item \code{figure}: one report's whole figure design (\code{\link[tflspec:tfl_fig_design]{tfl_fig_design()}}),
-checked by \code{\link[tflspec:tfl_check_fig_design]{tfl_check_fig_design()}}.
+\item \code{figure}: one figure's template report -- its \verb{template:} (a template
+of the study's series and its arguments), its own \verb{data:} rows and
+\verb{content:} items -- read as \code{\link[tflspec:tfl_read_output]{tfl_read_output()}} reads a report file and
+checked against the template and by writing its program.
 \item \code{table}: the report files of the YAML spec (\verb{spec/outputs/<id>.yml})
 of a batch of 5 to 10 tables -- each its \verb{analysis:} analyses, \verb{data:},
 \verb{codelists:}, \verb{content:} items (one call each: \code{normalize_ard},

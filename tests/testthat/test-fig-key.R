@@ -31,30 +31,30 @@ fk_study <- function(name = "km_curves", env = parent.frame()) {
        home = home, file = f, figure = spec$figure, template = spec$template)
 }
 
-test_that("the figure: key is kept in the planner's figure design", {
+test_that("the figure: key is kept in the planner's figure list", {
   skip_on_cran()
   k <- fk_study()
   p <- k$study$planner
   expect_true("F-9" %in% p$outputs$output_id)
   expect_identical(report_info(p, "F-9")$type, "figure")
-  # the design the GUI reads (fig_design()) has it, and so has a design
-  # the designer sets back (set_fig_design())
-  d <- fig_design(p, "F-9")
+  # the list the GUI reads (.fig_list()) has it, and so has one set back
+  # (.set_fig_list())
+  d <- .fig_list(p, "F-9")
   expect_identical(d$figure$name, "km_curves")
   expect_identical(d$figure$args$by, "TRT01A")
-  p2 <- set_fig_design(p, "F-9", fig_design(p, "F-9"))
-  expect_identical(fig_design(p2, "F-9")$figure, d$figure)
+  p2 <- .set_fig_list(p, "F-9", .fig_list(p, "F-9"))
+  expect_identical(.fig_list(p2, "F-9")$figure, d$figure)
 })
 
-test_that("a save writes the figure: key back as it was (an edit of the report, a design set back)", {
+test_that("a save writes the figure: key back as it was (an edit of the report, its list set back)", {
   skip_on_cran()
   k <- fk_study()
   s <- k$study
-  # the report's description edited and its design set back, as the GUI
+  # the report's description edited and its list set back, as the GUI
   # does on a save of the figure
   i <- match("F-9", s$planner$outputs$output_id)
   s$planner$outputs$description[i] <- "KM by arm (changed)"
-  s$planner <- set_fig_design(s$planner, "F-9", fig_design(s$planner, "F-9"))
+  s$planner <- .set_fig_list(s$planner, "F-9", .fig_list(s$planner, "F-9"))
   s <- suppressMessages(save_study(s, home = k$home))
   expect_true(s$files$status[match(normalizePath(k$file, "/"), normalizePath(s$files$file, "/"))] %in%
                 c("written", "unchanged"))
@@ -67,7 +67,7 @@ test_that("a save writes the figure: key back as it was (an edit of the report, 
   expect_identical(back$template, k$template)
   # and it still reads back into the planner, the same
   s2 <- suppressMessages(open_study(s$path, home = k$home))
-  expect_identical(fig_design(s2$planner, "F-9")$figure, k$figure)
+  expect_identical(.fig_list(s2$planner, "F-9")$figure, k$figure)
 })
 
 test_that("the checks pass a figure: report, and say an unknown name and a missing argument", {
@@ -83,10 +83,10 @@ test_that("the checks pass a figure: report, and say an unknown name and a missi
   # an unknown name in the file: the study does not take it in, saying why
   expect_error(fk_study("nonesuch"), "the figure `nonesuch` is not a figure content",
                class = "tflplanner_spec_invalid")
-  # one set in the design (the GUI's): the check says it, as an error of the
+  # one set in its list (the GUI's): the check says it, as an error of the
   # figure's own
   p <- k$study$planner
-  d <- fig_design(p, "F-9")
+  d <- .fig_list(p, "F-9")
   d$figure$name <- "nonesuch"
   r <- .check_fig("F-9", d, p)
   expect_identical(nrow(r), 1L)
@@ -95,7 +95,7 @@ test_that("the checks pass a figure: report, and say an unknown name and a missi
   expect_match(r$message, "not a figure content")
   expect_match(r$message, "km_curves")
   # an argument the model needs, left out
-  d <- fig_design(p, "F-9")
+  d <- .fig_list(p, "F-9")
   d$figure$args$time <- NULL
   d$figure$args$censor <- NULL
   expect_match(.check_fig("F-9", d, p)$message, "needs time, censor")

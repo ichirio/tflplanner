@@ -94,11 +94,6 @@
     }
     ard_cols[[k]]
   }
-  .designer_server(input, output, session, rv, current, t, notify, guarded,
-                   catalog,
-                   page = function() page(), codelists_dialog = cl_fig,
-                   bump = bump, has_study = has_study, read_grid = read_grid,
-                   grids_drawn = grids_drawn)
   output$lf_note <- shiny::renderUI({
     msg <- switch(lf_type(),
       none = t("Choose a Listing report on the left."),
@@ -124,12 +119,11 @@
   output$data_is_code <- shiny::renderText(yes(step_is_code("data")))
   output$content_is_code <- shiny::renderText(yes(step_is_code("content")))
   # what a step of its own code reads (its datasets, its ARD): above the
-  # data step's code; a figure with no design reads them for its content
+  # data step's code; a figure of its own code reads them for its content
   output$data_inputs <- shiny::renderText({
     id <- current()
     yes(step_is_code("data") ||
-          (identical(report_kind(), "figure") && !is.null(id) &&
-             is.null(fig_design(rv$p, id)) && step_is_code("content")))
+          (identical(report_kind(), "figure") && !is.null(id) && step_is_code("content")))
   })
   for (o in c("data_is_code", "content_is_code", "data_inputs")) {
     shiny::outputOptions(output, o, suspendWhenHidden = FALSE)

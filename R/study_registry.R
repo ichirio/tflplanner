@@ -92,10 +92,10 @@ register_study <- function(path, home = tflplanner_home()) {
     if (isTRUE(attr(r, "old_form"))) .old_names_check(path)
     stop(.spec_invalid_condition(problems))
   }
-  # a figure design for no report of the study is not taken in
+  # a figure's list for no report of the study is not taken in
   fd <- names(r$planner$fig_designs %||% list())
   for (f in setdiff(fd, r$planner$outputs$output_id)) {
-    r$planner <- set_fig_design(r$planner, f, NULL)
+    r$planner <- .set_fig_list(r$planner, f, NULL)
   }
   .write_state(r, home)
   r$planner <- .spec_rebase(r$planner, r$meta)
