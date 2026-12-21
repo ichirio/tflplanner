@@ -102,6 +102,7 @@ params:
     type: number
     input: text
     default: !series conf_level
+    ard_arg: conf.level
     step: analysis
     tier: other
     description: The level of the confidence interval of the curves (0.95 is 95%).
