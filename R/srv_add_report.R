@@ -34,16 +34,22 @@
   # OK, #1203 G8)
   added_note <- function(id) notify(sprintf(t("Added %s: it is open in Make a report."), id))
   shiny::observeEvent(input$add_ok, {
+    # (refused: the page's "Loading ..." its click put up taken away again,
+    # the dialog left open -- it stood behind the dialog, #1203 G8)
+    refused <- function() session$sendCustomMessage("rp-report-ready", TRUE)
     # (OK is never greyed out: an empty ID says so and marks the field, 3-2-10)
-    if (!dlg_require(c(modal_id = t("Report ID (output_id)")), extra = tpl_missing_ids())) return()
+    if (!dlg_require(c(modal_id = t("Report ID (output_id)")), extra = tpl_missing_ids())) return(refused())
     id <- .id_with_prefix(input$modal_id, input$modal_type)
     d <- trimws(input$modal_desc)
     desc <- if (nzchar(d)) d else NA
     # (templates that cannot go together: tflspec's error, nothing made, 2-4-7-2)
     pk <- tpl_pick_now()
-    if (!is.null(pk$error)) return(notify(.tpl_pick_error_text(pk$error, t), "error"))
+    if (!is.null(pk$error)) {
+      refused()
+      return(notify(.tpl_pick_error_text(pk$error, t), "error"))
+    }
     style_only <- tpl_style_only()
-    if (!style_only && !tpl_check_args()) return()
+    if (!style_only && !tpl_check_args()) return(refused())
     # (a new report until the study is saved: the usual cards, empty -- #440)
     bnew$ids <- unique(c(bnew$ids, id))
     if (!style_only) return(add_template_report(id, desc))
