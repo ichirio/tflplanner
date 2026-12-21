@@ -6,9 +6,9 @@
 #' [combine_batch_reports()] lists what a run can combine: the study's
 #' reports in its TOC's order, each with its number, title and whether the
 #' run made it well.  The SPEC's part -- the TOC's order, its lines, a report
-#' set's reports -- is [tflspec::tfl_combine_rtf()]'s; these functions pick
-#' the run, leave out what it did not make well and keep the file with the
-#' run.
+#' set's reports -- is [tflspec::tfl_combine_rows()]'s; these functions pick
+#' the run, leave out what it did not make well, write the combined file with
+#' [rtfreporter::assemble_rtf()] and keep it with the run.
 #'
 #' * **Not combined, and said:** a report the run did not make, and a report
 #'   whose program failed in the run (its `run.csv`), even if it left a file.
@@ -34,11 +34,11 @@
 #' @param book_page The text put into every `{BOOK_PAGE}` slot of the
 #'   reports: the book's page number, e.g. `"Page {AUTO_PAGE} of
 #'   {AUTO_TOTAL_PAGES}"`; `NULL`: none (the slots stay empty).  Not given:
-#'   [tflspec::tfl_combine_rtf()]'s, the book's page number (spec 5-7-6).
+#'   the book's page number, `"Page {AUTO_PAGE} of {AUTO_TOTAL_PAGES}"` (spec 5-7-6).
 #'   A report with no slot is not changed.
-#' @return `combine_batch()`: invisibly, [tflspec::tfl_combine_rtf()]'s
-#'   result -- `file`, `included` (the reports in it, in order) -- with
-#'   `batch`, the run's folder name.  `combine_batch_reports()`: a data frame,
+#' @return `combine_batch()`: invisibly, a list -- `file`, `rows`, `included`
+#'   (the reports in it, in order), `missing` -- with `batch`, the run's
+#'   folder name.  `combine_batch_reports()`: a data frame,
 #'   one row a report in the TOC's order -- `output_id`, `number`, `title`,
 #'   `state` (`"ok"`, `"not made"`, `"failed"`) and `in_set` (whether `set`
 #'   has it; all `TRUE` without one).
@@ -78,13 +78,13 @@ combine_batch <- function(study, batch = NULL, output_ids = NULL, set = NULL,
   }
   if (!length(output_ids)) stop("combine_batch(): no report to combine.", call. = FALSE)
   rtf <- .combine_run_rtfs(study, dir, exclude = out)
-  # (toc_title NULL: tflspec's default, rtfreporter's)
+  # (toc_title NULL: .combine_rtf()'s default)
   args <- list(study$path, rtf$files, output_ids = output_ids, output_file = out,
                overwrite = overwrite, cover = cover, toc = toc)
   if (!is.null(toc_title)) args$toc_title <- toc_title
-  # (not given: tflspec's default, the book's page number; NULL: none)
+  # (not given: .combine_rtf()'s default, the book's page number; NULL: none)
   if (!missing(book_page)) args["book_page"] <- list(book_page)
-  res <- do.call(tflspec::tfl_combine_rtf, args)
+  res <- do.call(.combine_rtf, args)
   res$batch <- basename(dir)
   .combine_note(dir, res)
   invisible(res)
@@ -95,8 +95,8 @@ combine_batch <- function(study, batch = NULL, output_ids = NULL, set = NULL,
 combine_batch_reports <- function(study, batch = NULL, set = NULL) {
   dir <- .combine_run_dir(study, batch)
   rtf <- .combine_run_rtfs(study, dir)
-  r <- suppressMessages(tflspec::tfl_combine_rtf(study$path, rtf$files, set = set,
-                                                  output_file = NULL))$rows
+  r <- suppressMessages(.combine_rtf(study$path, rtf$files, set = set,
+                                      output_file = NULL))$rows
   state <- ifelse(r$output_id %in% rtf$failed, "failed", ifelse(is.na(r$rtf), "not made", "ok"))
   data.frame(output_id = r$output_id, number = r$number, title = r$title, state = state,
              in_set = if (is.null(r$in_set)) rep(TRUE, nrow(r)) else r$in_set,
