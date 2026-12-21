@@ -371,10 +371,8 @@ test_that("a step's right is SPEC | Code | Result, the form on its left", {
     unname(v[nzchar(v)])
   }
   for (id in c("ard_right", "table_right", "lf_right", "fig_right", "dc_right", "cc_right", "page_right")) {
-    # (a template report's: SPEC, then the ARD's own two -- #440, #514)
-    want <- if (id %in% c("table_right", "lf_right", "fig_right")) c("spec", "data", "ard_code", "ard", "code", "result") else
-      c("spec", "code", "result")
-    expect_identical(vals(id), want, info = id)
+    # (a template report's too: each step's part in each tab -- #1290)
+    expect_identical(vals(id), c("spec", "code", "result"), info = id)
   }
   # the table: the sheets in SPEC, the preview in Result, the builder beside
   panes <- ui$find("#table_right")$parent()$find(".tab-pane")$selectedTags()

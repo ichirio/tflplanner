@@ -1,6 +1,27 @@
 # The table builder's ARD card summary and the preview of the table as it
 # will print.  Split from builder.R (no code change).
 
+# The ARD's line (ard_card_summary()): folded, its small table when
+# opened and, with `all`, the whole normalized ARD on a button
+# (ard_card_all) -- above a code report's tabs, in a template report's
+# analysis result (#1290: the ARD itself below, no button)
+.ard_card_ui <- function(card, t = tr, all = TRUE) {
+  if (is.null(card$rows)) return(shiny::div(class = "rp-ard-card text-muted", card$line))
+  r <- card$rows
+  shiny::tags$details(
+    class = "rp-ard-card",
+    shiny::tags$summary(card$line),
+    shiny::tags$table(
+      shiny::tags$thead(shiny::tags$tr(lapply(
+        t(c("Role", "Variable", "Kind", "Levels / statistics", "Label")), shiny::tags$th))),
+      shiny::tags$tbody(lapply(seq_len(nrow(r)), function(i) shiny::tags$tr(
+        shiny::tags$td(r$role[i]), shiny::tags$td(shiny::tags$code(r$variable[i])),
+        shiny::tags$td(r$kind[i]), shiny::tags$td(r$detail[i]),
+        shiny::tags$td(if (is.na(r$label[i])) "" else r$label[i]))))),
+    if (all) .btn("ard_card_all", t("Show the whole normalized ARD"),
+                  class = "btn-sm btn-outline-secondary mb-1"))
+}
+
 # What a report's ARD holds, as the builder's card says it (#343): `meta`
 # is ard_info()'s (the keys, the variables and their statistics, when it
 # was read); `page_by`: the layout's page variables.  `line`: the one-line
@@ -460,7 +481,7 @@ preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL
     cols <- .pv_colgroup(pg$col_rel_width, ncol(d), fallback)
     # (the page's body width known, inches: the table as wide as it prints,
     # its lines broken where the RTF breaks them -- shrunk to the pane by
-    # .pv_fit_js, #1203 G5)
+    # .fit_js, #1203 G5)
     if (!is.null(cols) && is.numeric(body_in) && length(body_in) == 1L &&
         is.finite(body_in) && body_in > 0) {
       cols$style <- sprintf("width: %.2fin; min-width: %.2fin;", body_in, body_in)
@@ -612,38 +633,43 @@ preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL
   if (is.numeric(w) && length(w) == 1L && is.finite(w) && w > 0) w
 }
 
-# A printed table wider than its pane: shrunk to the pane's width (no
-# column hidden past its edge, #1203 G5) while "Fit to width" is on -- on
-# by default, remembered in this browser, as the page step's first page
-# (.result_tabs_js) -- its full size in a dialog (pv_full).  The dialog's
-# is not fitted.
-.pv_fit_js <- "
+# A sample wider than its pane -- the printed table (#1203 G5), the page
+# step's first page -- shrunk to the pane's width (no column hidden past
+# its edge) while its "Fit to width" is on: on by default, remembered in
+# this browser for each (.fit_buttons()), its full size in a dialog,
+# which is not fitted.  KINDS: each one's box and what in it is fitted;
+# its button is #<kind>_fit.
+.fit_js <- "
 (function() {
+  var KINDS = {pv: ['.rp-pv-wrap', 'table.rp-pv'], page: ['.rp-page-wrap', '.rp-page']};
   var ro = window.ResizeObserver ? new ResizeObserver(function(es) {
     // (its width only: the zoom changes its height, which would come back)
-    es.forEach(function(e) { if (e.target.clientWidth !== e.target.rpW) rpPvFit(e.target); });
+    es.forEach(function(e) { if (e.target.clientWidth !== e.target.rpW) fit(e.target); });
   }) : null;
-  window.rpPvFitOn = function() {
-    try { return window.localStorage.getItem('rp-pv-fit') !== '0'; } catch (e) { return true; }
-  };
-  window.rpPvFit = function(w) {
-    var tb = w.querySelector('table.rp-pv');
-    if (!tb || !w.clientWidth) return;
-    w.rpW = w.clientWidth;
-    tb.style.zoom = '';
-    if (!rpPvFitOn() || w.closest('.modal')) return;
-    var need = tb.scrollWidth, have = w.clientWidth;
-    if (need > have + 1) tb.style.zoom = have / need;
-  };
-  function all() {
-    document.querySelectorAll('.rp-pv-wrap').forEach(function(w) {
-      if (ro && !w.rpObserved) { w.rpObserved = true; ro.observe(w); }
-      rpPvFit(w);
-    });
-    $('#pv_fit').toggleClass('active', rpPvFitOn());
+  function on(k) {
+    try { return window.localStorage.getItem('rp-' + k + '-fit') !== '0'; } catch (e) { return true; }
   }
-  window.rpPvFitSet = function(on) {
-    try { window.localStorage.setItem('rp-pv-fit', on ? '1' : '0'); } catch (e) {}
+  function fit(w) {
+    var k = w.rpKind, el = w.querySelector(KINDS[k][1]);
+    if (!el || !w.clientWidth) return;
+    w.rpW = w.clientWidth;
+    el.style.zoom = '';
+    if (!on(k) || w.closest('.modal')) return;
+    var need = el.scrollWidth, have = w.clientWidth;
+    if (need > have + 1) el.style.zoom = have / need;
+  }
+  function all() {
+    Object.keys(KINDS).forEach(function(k) {
+      document.querySelectorAll(KINDS[k][0]).forEach(function(w) {
+        w.rpKind = k;
+        if (ro && !w.rpObserved) { w.rpObserved = true; ro.observe(w); }
+        fit(w);
+      });
+      $('#' + k + '_fit').toggleClass('active', on(k));
+    });
+  }
+  window.rpFitToggle = function(k) {
+    try { window.localStorage.setItem('rp-' + k + '-fit', on(k) ? '0' : '1'); } catch (e) {}
     all();
   };
   $(document).on('shiny:value', function() { setTimeout(all, 0); });

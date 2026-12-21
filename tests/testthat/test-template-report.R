@@ -331,81 +331,80 @@ test_that("a template report's preview is its content run on its ARD, not the st
   expect_false(any(grepl("N=NA", unlist(hdr), fixed = TRUE)))
 })
 
-test_that("a template figure and a template listing have the table's five tabs too (#514)", {
+test_that("4-1-2-3 a template report's every step has SPEC | R code | Result, each tab the step's part (#1290)", {
   ui <- htmltools::tagQuery(app_ui())
-  for (id in c("fig_right", "lf_right")) {
+  html <- as.character(app_ui())
+  for (id in c("table_right", "fig_right", "lf_right")) {
     links <- ui$find(paste0("#", id))$find("a")$selectedTags()
     v <- vapply(links, function(x) x$attribs[["data-value"]] %||% "", "")
-    expect_identical(unname(v[nzchar(v)]), c("spec", "data", "ard_code", "ard", "code", "result"), info = id)
+    expect_identical(unname(v[nzchar(v)]), c("spec", "code", "result"), info = id)
   }
-  html <- as.character(app_ui())
-  # each pane's output is in the page once (an output id twice breaks the page)
-  ids <- regmatches(html, gregexpr('id="(tpl_(ard|spec|code)[a-z_]*|program_[a-z]+)"', html))[[1L]]
+  # each kind's parts: in the page once (an output id twice breaks the page)
+  ids <- regmatches(html, gregexpr('id="(tpl_(ard|spec|step|data|code)[a-z_]*|program_[a-z]+)"', html))[[1L]]
   expect_identical(anyDuplicated(ids), 0L)
-  for (o in c("tpl_spec_yaml_lf", "tpl_spec_yaml_fig", "tpl_ard_pane_lf", "tpl_ard_pane_fig",
-              "tpl_code_expanded_fig", "program_fig", "tpl_ard_code_lf")) {
-    expect_true(grepl(sprintf('id="%s"', o), html, fixed = TRUE), info = o)
+  for (sfx in c("", "_lf", "_fig")) {
+    for (o in c("tpl_step_spec", "tpl_data_code", "tpl_data_sets", "tpl_ard_code", "tpl_ard_pane")) {
+      expect_true(grepl(sprintf('id="%s%s"', o, sfx), html, fixed = TRUE), info = paste0(o, sfx))
+    }
   }
-  # the tab rules and the greying are for the three
-  expect_true(grepl("#table_right, #fig_right, #lf_right", .result_tabs_css, fixed = TRUE))
-  expect_true(grepl("#table_right, #fig_right, #lf_right", .tpl_js, fixed = TRUE))
-})
-
-test_that("a template report's step has five tabs in the order they are made, the ARD's two greyed out when it has none (#514)", {
-  ui <- htmltools::tagQuery(app_ui())
-  links <- ui$find("#table_right")$find("a")$selectedTags()
-  v <- vapply(links, function(x) x$attribs[["data-value"]] %||% "", "")
-  expect_identical(unname(v[nzchar(v)]),
-                   c("spec", "data", "ard_code", "ard", "code", "result"))
-  # the other lists of tabs are the three, named plainly
-  tabs <- as.character(result_tabs_ui("x", "s", "c", "r"))
-  expect_false(grepl("ard", tabs, fixed = TRUE))
-  expect_false(grepl("rp-lab-tpl", tabs, fixed = TRUE))
-  # a template report's are named for what they are, shown with body.rp-tpl
-  tpl <- as.character(result_tabs_ui("x", "s", "c", "r", ard = "a", ard_code = "b"))
-  expect_true(grepl("Template SPEC", tpl, fixed = TRUE) && grepl("Report result", tpl, fixed = TRUE))
-  # in the HTML: Template SPEC, Analysis code, Analysis result, Report code, Report result
-  at <- vapply(c("Template SPEC", "Analysis code", "Analysis result", "Report code", "Report result"),
-               function(x) regexpr(x, tpl, fixed = TRUE)[[1L]], 1L)
-  expect_true(all(at > 0L) && !is.unsorted(at, strictly = TRUE))
-  expect_true(grepl("body.rp-tpl :is(#table_right, #fig_right, #lf_right) .rp-lab-plain", .result_tabs_css, fixed = TRUE))
-  # a code report has no ARD tabs; a template report's are disabled (not hidden) without an ARD
-  expect_true(grepl("body:not(.rp-tpl) :is(#table_right, #fig_right, #lf_right) > .nav-item", .result_tabs_css, fixed = TRUE))
-  expect_true(grepl("rp-ard-tabs", .tpl_js, fixed = TRUE))
-  expect_true(grepl("toggleClass('disabled', !on)", .tpl_js, fixed = TRUE))
-  # ARD code is read as Report code is: numbered lines and Copy
-  html <- as.character(app_ui())
-  expect_true(grepl('data-copy="tpl_ard_code"', html, fixed = TRUE))
-  expect_false(grepl("text-decoration: line-through", .result_tabs_css, fixed = TRUE))
-  # an outdated ARD: Report result says so in one line (both languages)
-  expect_false(identical(tr("ARD outdated: Update preview", "ja"), "ARD outdated: Update preview"))
-  # their names in Japanese
-  expect_identical(tr("Report code", "ja"), "\u5e33\u7968\u30b3\u30fc\u30c9")
-  expect_identical(tr("Analysis code", "ja"), "\u89e3\u6790\u306e\u30b3\u30fc\u30c9")
-  expect_identical(tr("Analysis result", "ja"), "\u89e3\u6790\u306e\u7d50\u679c")
-})
-
-test_that("4-1-2-3 a template report's tabs are each step's own; a hidden tab gives way to Result (#1290)", {
+  # the steps' parts: data's and analysis's in their tabs, the content's the report's own
+  st <- .tpl_step_tabs("", "en")
+  expect_match(as.character(st$code), 'class="rp-at-data"[\\s\\S]*tpl_data_code[\\s\\S]*class="rp-at-ard"[\\s\\S]*tpl_ard_code', perl = TRUE)
+  expect_match(as.character(st$result), 'class="rp-at-data"[\\s\\S]*tpl_data_sets[\\s\\S]*class="rp-at-ard"[\\s\\S]*tpl_ard_pane', perl = TRUE)
+  panes <- ui$find("#table_right")$parent()$find(".tab-pane")$selectedTags()
+  pane <- function(v) as.character(Filter(function(x) identical(x$attribs[["data-value"]], v), panes)[[1L]])
+  expect_match(pane("code"), 'class="rp-at-content"[\\s\\S]*program_table', perl = TRUE)
+  expect_match(pane("result"), 'class="rp-at-content"[\\s\\S]*builder_preview', perl = TRUE)
+  # the step shown decides: a code report's tabs are its content's always
   css <- .result_tabs_css
   sel <- function(x) grepl(x, css, fixed = TRUE)
-  # the SPEC tab hidden in every step (the template frame's dialog has it)
-  expect_true(sel('body.rp-tpl :is(#table_right, #fig_right, #lf_right) > .nav-item:has(> a[data-value="spec"]) { display: none; }'))
-  # data: Data only; analysis: its two tabs (Result when no ARD); content: the report's code and result
-  expect_true(sel('[data-step="data"] :is(#table_right, #fig_right, #lf_right) > .nav-item:not(:has(> a[data-value="data"]))'))
-  expect_true(sel('body.rp-tpl.rp-ard .rp-make[data-step="ard"] :is(#table_right, #fig_right, #lf_right) > .nav-item:not(:has(> a[data-value^="ard"]))'))
-  expect_true(sel('body.rp-tpl:not(.rp-ard) .rp-make[data-step="ard"] :is(#table_right, #fig_right, #lf_right) > .nav-item:not(:has(> a[data-value="result"]))'))
-  expect_true(sel('[data-step="content"] :is(#table_right, #fig_right, #lf_right) > .nav-item:not(:has(> a:is([data-value="code"], [data-value="result"])))'))
-  # the ARD's line above the tabs: the analysis step's only (Update preview stays in every step)
-  expect_true(sel('body.rp-tpl .rp-make:not([data-step="ard"]) .rp-ard-card { display: none; }'))
-  # the object picker shows in the analysis step only
-  expect_true(sel('body.rp-tpl.rp-ard .rp-make[data-step="ard"] .rp-step-ard-only { display: block; }'))
-  # a step's tab that cannot be shown: the report's Result, not its code
-  expect_true(grepl("a.hasClass('disabled')) a = $('#' + id + ' a[data-value=result]')", .preview_col_js, fixed = TRUE))
-  # (a code report's tabs: no rule of these)
+  expect_true(sel(".rp-at-data, .rp-at-ard { display: none; }"))
+  expect_true(sel('body.rp-tpl .rp-make[data-step=\"data\"] .rp-at-data { display: block; }'))
+  expect_true(sel('body.rp-tpl.rp-ard .rp-make[data-step=\"ard\"] .rp-at-ard { display: block; }'))
+  expect_true(sel('body.rp-tpl .rp-make[data-step=\"data\"] .rp-at-content,'))
   expect_false(grepl("body:not(.rp-tpl) .rp-make[data-step=", css, fixed = TRUE))
+  # the tabs' names: a code report's Code, a template report's R code
+  tabs <- as.character(result_tabs_ui("x", "s", "c", "r"))
+  expect_false(grepl("rp-lab-tpl", tabs, fixed = TRUE))
+  tpl <- as.character(result_tabs_ui("x", "s", "c", "r", tpl = TRUE))
+  expect_true(grepl("R code", tpl, fixed = TRUE))
+  expect_identical(tr("R code", "ja"), "R コード")
+  expect_identical(tr("Result", "ja"), "結果")
+  # a step opened: its Result in front, its parts drawn
+  expect_match(.preview_col_js, "a[data-value=result]').tab('show')", fixed = TRUE)
+  expect_match(.preview_col_js, "$(m).trigger('shown')", fixed = TRUE)
+  # the R code is read as the report's: numbered lines and Copy
+  expect_true(grepl('data-copy="tpl_ard_code"', html, fixed = TRUE))
+  expect_true(grepl('data-copy="tpl_data_code_fig"', html, fixed = TRUE))
 })
 
-test_that("4-1-2-4 the SPEC dialog: as written and expanded, read only, each with a copy button", {
+test_that("4-1-2-3 a step's part of the SPEC: the template's arguments of the step, the expanded items", {
+  o <- tflspec::tfl_output("T-1", "table", label = "L",
+                           template = list(name = "tflspec_v1/t_summary",
+                                           args = list(population = "SAF", by = "TRT01A", heading = "H")))
+  ex <- structure(list(id = "T-1", kind = "table", label = "L",
+                       ard = list(analysis_data = list(list(id = "a")), analyses = list(list(id = "b"))),
+                       content = list(list(id = "c")), codelists = NULL, page = list(x = 1)),
+                  class = class(o))
+  d <- .tpl_step_spec(o, ex, "data")
+  # (the template's own data arguments too: its `from`)
+  expect_true("population" %in% names(d$written$template$args))
+  expect_false(any(c("by", "heading") %in% names(d$written$template$args)))
+  expect_identical(names(d$expanded), c("id", "kind", "label", "ard"))
+  expect_identical(names(d$expanded$ard), "analysis_data")
+  a <- .tpl_step_spec(o, ex, "ard")
+  expect_identical(names(a$written$template$args), "by")
+  expect_identical(names(a$expanded$ard), "analyses")
+  c <- .tpl_step_spec(o, ex, "content")
+  expect_identical(names(c$written$template$args), "heading")
+  expect_identical(names(c$expanded), c("id", "kind", "label", "content"))
+  # (each a report's file of its own)
+  expect_s3_class(c$written, class(o)[1L])
+  expect_match(.yaml_of_output(c$written), "heading: H", fixed = TRUE)
+  expect_null(.tpl_step_spec(o, NULL, "data")$expanded)
+})
+
+test_that("4-1-2-4 the SPEC, as written and expanded, read only, each with a copy button", {
   v <- htmltools::tagQuery(.tpl_spec_view("spec/outputs/T-1.yml", "id: T-1", "id: T-1\nkind: table", tr))
   btn <- v$find("button.rp-copy-pre")$selectedTags()
   expect_length(btn, 2L)
@@ -413,19 +412,21 @@ test_that("4-1-2-4 the SPEC dialog: as written and expanded, read only, each wit
                    c("tpl_spec_written", "tpl_spec_expanded"))
   expect_identical(btn[[1L]]$attribs[["data-copied"]], "Copied")
   expect_identical(v$find("pre#tpl_spec_written")$selectedTags()[[1L]]$children[[1L]], "id: T-1")
+  # (one per place: the ids' end)
+  expect_match(as.character(.tpl_spec_view("x.yml", "a", "b", tr, key = "_fig")), 'id="tpl_spec_expanded_fig"', fixed = TRUE)
   # (no editor: nothing in it is an input)
   expect_length(v$find("textarea")$selectedTags(), 0L)
   expect_length(v$find("input")$selectedTags(), 0L)
   # one expanded block less when it cannot be expanded
   expect_length(htmltools::tagQuery(.tpl_spec_view("x.yml", "id: T-1", NULL, tr))$find("button")$selectedTags(), 1L)
   # the button's words, and the note when it copied, in Japanese
-  expect_identical(tr("Copy the text", "ja"), "\u30b3\u30d4\u30fc")
-  expect_identical(tr("Copied", "ja"), "\u30b3\u30d4\u30fc\u3057\u307e\u3057\u305f")
+  expect_identical(tr("Copy the text", "ja"), "コピー")
+  expect_identical(tr("Copied", "ja"), "コピーしました")
   # the click copies the block's text and says so for a moment
   expect_true(grepl("[data-copy-pre]", .result_tabs_js, fixed = TRUE))
 })
 
-test_that("4-1-2-5 the analysis program's objects: their names, their lines, a glance kept at Update preview", {
+test_that("4-1-2-5 a step's objects: their names, a glance kept at Update preview, one shown at a time", {
   code <- c("# ---- the functions the program calls ----",
             "helper <- function(x) x",
             "report_id <- \"T-1\"",
@@ -433,17 +434,8 @@ test_that("4-1-2-5 the analysis program's objects: their names, their lines, a g
             "adsl_sub <- subset(adsl, SAFFL == \"Y\")",
             "# ---- analyses ----",
             ".ard_bign <- data.frame(n = 1)",
-            ".ard_bign <- rbind(.ard_bign,",
-            "  data.frame(n = 2))",
             "ard <- .ard_bign")
   expect_identical(.analysis_object_names(code), c("ard", "adsl_sub", ".ard_bign"))
-  expect_identical(.object_code(code, ".ard_bign"),
-                   c(".ard_bign <- data.frame(n = 1)", "", ".ard_bign <- rbind(.ard_bign,", "  data.frame(n = 2))"))
-  # (with what it is made from in its section: not the data section's adsl_sub)
-  code2 <- c(code, ".ard_x_1 <- head(adsl_sub)", ".ard_x <- rbind(.ard_x_1)")
-  expect_identical(.object_code(code2, ".ard_x"), c(".ard_x_1 <- head(adsl_sub)", "", ".ard_x <- rbind(.ard_x_1)"))
-  expect_identical(.object_code(code, "ard"), code)
-  expect_identical(.object_code(code, "none"), character())
   # the glance, as the run's R does it: a data frame's first rows, the rest as it prints
   e <- new.env()
   assign("d", data.frame(x = seq_len(80)), envir = e)
@@ -455,11 +447,38 @@ test_that("4-1-2-5 the analysis program's objects: their names, their lines, a g
   expect_identical(names(g), c("d", "m"))
   expect_identical(c(g$d$rows, nrow(g$d$head)), c(80L, .glance_rows))
   expect_identical(g$m$kind, "text")
-  expect_true(any(grepl("a b c", g$m$text, fixed = TRUE)))
-  # the pane: rows and columns with a table, or the printed text
-  expect_match(as.character(.tpl_obj_ui("d", g$d, "tbl", tr)), "80 rows, 1 columns", fixed = TRUE)
-  expect_match(as.character(.tpl_obj_ui("m", g$m, "tbl", tr)), "a b c", fixed = TRUE)
-  expect_match(as.character(.tpl_obj_ui("gone", NULL, "tbl", tr)), "Update preview", fixed = TRUE)
+  # one object: its rows and first rows, or the printed text
+  expect_match(as.character(.tpl_obj_body("d", g$d, tr)), "80 rows (data.frame)", fixed = TRUE)
+  expect_match(as.character(.tpl_obj_body("m", g$m, tr)), "a b c", fixed = TRUE)
+  expect_match(as.character(.tpl_obj_body("gone", NULL, tr)), "Update preview", fixed = TRUE)
+  # (a data part's dataset: its subjects)
+  expect_match(as.character(.tpl_obj_body("adsl", list(rows = 5L, subjects = 3L, head = data.frame(a = 1)), tr)),
+               "5 rows, 3 subjects", fixed = TRUE)
+  # the switch: a list of them, the first shown, the others hidden -- no input, nothing runs
+  ui <- htmltools::tagQuery(.tpl_objs_ui("ard", list(ard = "A", d = "D", m = "M"), tr, note = "n"))
+  opts <- ui$find("select.rp-obj-pick")$find("option")$selectedTags()
+  expect_identical(vapply(opts, function(x) x$attribs$value, "", USE.NAMES = FALSE), c("ard", "d", "m"))
+  expect_null(ui$find("select.rp-obj-pick")$selectedTags()[[1L]]$attribs$id)
+  boxes <- ui$find(".rp-obj")$selectedTags()
+  expect_identical(vapply(boxes, function(x) x$attribs$style %||% "", "", USE.NAMES = FALSE),
+                   c("", "display: none", "display: none"))
+  expect_match(.result_tabs_js, "$(document).on('change', 'select.rp-obj-pick'", fixed = TRUE)
+  # the data step's datasets: the same switch
+  r <- list(objects = list(a = list(rows = 1L, subjects = NA, head = data.frame(x = 1)),
+                           b = list(rows = 2L, subjects = NA, head = data.frame(x = 1:2))))
+  expect_match(as.character(.tpl_data_sets_ui(r, tr, key = "data_fig")), 'data-key="data_fig"', fixed = TRUE)
+  # the tip in Japanese
+  expect_false(identical(tr("What this step's program made the last time it ran. Choosing one only changes what is shown: nothing runs again.", "ja"),
+                         "What this step's program made the last time it ran. Choosing one only changes what is shown: nothing runs again."))
+})
+
+test_that("a sample's Fit to width: one script for the table's preview and the first page", {
+  expect_match(.fit_js, "KINDS = {pv: ['.rp-pv-wrap', 'table.rp-pv'], page: ['.rp-page-wrap', '.rp-page']}", fixed = TRUE)
+  expect_false(grepl("rpPageFit", .result_tabs_js, fixed = TRUE))
+  b <- as.character(.fit_buttons("page", "page_full", tr))
+  expect_match(b, 'id="page_fit"', fixed = TRUE)
+  expect_identical(htmltools::tagQuery(.fit_buttons("page", "page_full", tr))$find("#page_fit")$selectedTags()[[1L]]$attribs$onclick,
+                   "rpFitToggle('page');")
 })
 
 

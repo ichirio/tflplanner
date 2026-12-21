@@ -10,29 +10,19 @@
 # not a card: a card around the sheets' own card makes the inner one a fill
 # item of a box with no height, and every grid in it 0 px high
 #' @noRd
-result_tabs_ui <- function(id, spec, code, result, lang = "en", selected = "spec", ard = NULL,
-                           ard_code = NULL, data = NULL) {
-  # a template report's tabs are named for what they are (Template SPEC,
-  # Report code, Report result), shown while body.rp-tpl; a code report's
-  # keep SPEC | Code | Result
-  lab <- function(plain, tpl) if (is.null(ard)) plain else shiny::tagList(
-    shiny::span(class = "rp-lab-plain", plain), shiny::span(class = "rp-lab-tpl", tr(tpl, lang)))
+result_tabs_ui <- function(id, spec, code, result, lang = "en", selected = "spec", tpl = FALSE) {
+  # (a template report's code tab is its R code, each step's own: the
+  # step's parts in the tabs, .rp-at-*; a code report's keeps "Code")
+  code_lab <- if (!tpl) tr("Code", lang) else shiny::tagList(
+    shiny::span(class = "rp-lab-plain", tr("Code", lang)),
+    shiny::span(class = "rp-lab-tpl", tr("R code", lang)))
   shiny::div(
-    class = paste("rp-tabs border rounded p-2", if (!is.null(ard)) "rp-tabs-ard"),
+    class = paste("rp-tabs border rounded p-2", if (tpl) "rp-tabs-ard"),
     bslib::navset_underline(
       id = id, selected = selected,
-      bslib::nav_panel(lab("SPEC", "Template SPEC"), value = "spec", shiny::div(class = "pt-2", spec)),
-      # (a template report's data: the data part of its program, the
-      # datasets it leaves -- the first thing the program makes)
-      if (!is.null(data)) bslib::nav_panel(tr("Data", lang), value = "data", shiny::div(class = "pt-2", data)),
-      # (a template report's ARD is made in steps of its own, code => result,
-      # after its SPEC and before the report's -- tabs shown only for such a report)
-      # (the analysis step's: the object chosen above the tabs, the ARD or
-      # another the analysis program makes -- #1290)
-      if (!is.null(ard_code)) bslib::nav_panel(tr("Analysis code", lang), value = "ard_code", shiny::div(class = "pt-2", ard_code)),
-      if (!is.null(ard)) bslib::nav_panel(tr("Analysis result", lang), value = "ard", shiny::div(class = "pt-2", ard)),
-      bslib::nav_panel(lab(tr("Code", lang), "Report code"), value = "code", shiny::div(class = "pt-2", code)),
-      bslib::nav_panel(lab(tr("Result", lang), "Report result"), value = "result", shiny::div(class = "pt-2", result))))
+      bslib::nav_panel("SPEC", value = "spec", shiny::div(class = "pt-2", spec)),
+      bslib::nav_panel(code_lab, value = "code", shiny::div(class = "pt-2", code)),
+      bslib::nav_panel(tr("Result", lang), value = "result", shiny::div(class = "pt-2", result))))
 }
 
 # Code to read: its lines numbered, a button to copy it.  No field to edit:
@@ -61,31 +51,21 @@ code_view <- function(output_id, lang = "en") {
   .rp-split.rp-lay-stack > .rp-tabs, .rp-split.rp-lay-one > .rp-tabs {
     position: static; max-height: none; overflow-y: visible; }
 }
-/* the two ARD tabs belong to a template report (body.rp-tpl): shown for
-   it, greyed out and not selectable (.disabled) when it makes no ARD; a
-   code report has neither.  Five short tabs in one row */
-body:not(.rp-tpl) :is(#table_right, #fig_right, #lf_right) > .nav-item:has(> a[data-value^=\"ard\"]) { display: none; }
-body:not(.rp-tpl) :is(#table_right, #fig_right, #lf_right) > .nav-item:has(> a[data-value=\"data\"]) { display: none; }
-/* a template report's tabs, each step its own (#1290, 4-1-2-3): data its
-   Data, analysis the code and result of the object chosen above the tabs,
-   content the report's code and result.  Its SPEC is the template frame's,
-   in any step (4-1-2-4).  A report that makes no ARD shows the report's
-   result in its analysis step */
-body.rp-tpl :is(#table_right, #fig_right, #lf_right) > .nav-item:has(> a[data-value=\"spec\"]) { display: none; }
-body.rp-tpl .rp-make[data-step=\"data\"] :is(#table_right, #fig_right, #lf_right) > .nav-item:not(:has(> a[data-value=\"data\"])) { display: none; }
-body.rp-tpl.rp-ard .rp-make[data-step=\"ard\"] :is(#table_right, #fig_right, #lf_right) > .nav-item:not(:has(> a[data-value^=\"ard\"])) { display: none; }
-body.rp-tpl:not(.rp-ard) .rp-make[data-step=\"ard\"] :is(#table_right, #fig_right, #lf_right) > .nav-item:not(:has(> a[data-value=\"result\"])) { display: none; }
-body.rp-tpl .rp-make[data-step=\"content\"] :is(#table_right, #fig_right, #lf_right) > .nav-item:not(:has(> a:is([data-value=\"code\"], [data-value=\"result\"]))) { display: none; }
-/* (the ARD's line above the tabs is the analysis step's: not in the
-   other steps of a template report -- Update preview stays) */
-body.rp-tpl .rp-make:not([data-step=\"ard\"]) .rp-ard-card { display: none; }
-.rp-step-ard-only { display: none; }
-.rp-tpl-obj .form-group { margin-bottom: 0; }
-.rp-tpl-obj select { font-size: .85rem; padding-top: .15rem; padding-bottom: .15rem; }
-body.rp-tpl.rp-ard .rp-make[data-step=\"ard\"] .rp-step-ard-only { display: block; }
+/* a template report's tabs, SPEC | R code | Result in every step (#1290,
+   4-1-2-3): each tab holds each step's part (.rp-at-data, .rp-at-ard,
+   .rp-at-content), the step shown (.rp-make's data-step) its own.  A code
+   report's tabs are its content's (.rp-at-content always).  A template
+   report that makes no ARD shows its content's in its analysis step */
+.rp-at-data, .rp-at-ard { display: none; }
+body.rp-tpl .rp-make[data-step=\"data\"] .rp-at-data { display: block; }
+body.rp-tpl.rp-ard .rp-make[data-step=\"ard\"] .rp-at-ard { display: block; }
+body.rp-tpl .rp-make[data-step=\"data\"] .rp-at-content,
+body.rp-tpl.rp-ard .rp-make[data-step=\"ard\"] .rp-at-content { display: none; }
+.rp-objs > .rp-obj-bar .form-select { font-size: .85rem; width: auto; max-width: 16rem;
+  padding-top: .15rem; padding-bottom: .15rem; }
 body:not(.rp-tpl) :is(#table_right, #fig_right, #lf_right) .rp-lab-tpl,
 body.rp-tpl :is(#table_right, #fig_right, #lf_right) .rp-lab-plain { display: none; }
-/* (six tabs in a narrow column: the row scrolls sideways, not onto two lines) */
+/* (a narrow column: the row scrolls sideways, not onto two lines) */
 :is(#table_right, #fig_right, #lf_right) { flex-wrap: nowrap; white-space: nowrap;
   overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
 :is(#table_right, #fig_right, #lf_right) .nav-link.disabled { opacity: .4; }
@@ -148,32 +128,30 @@ $(document).on('shown.bs.tab', '.rp-tabs', function() {
     });
   }, 0);
 });
-// the first page (step 3): fit to the pane's width by default; actual
-// size (100%) when asked, remembered in this browser
-function rpPageFitOn() {
-  try { return window.localStorage.getItem('rp-page-fit') !== '0'; } catch (e) { return true; }
-}
-function rpPageFitApply() {
-  var on = rpPageFitOn();
-  $('.rp-page-wrap').each(function() {
-    var page = $(this).find('.rp-page')[0];
-    if (!page) return;
-    page.style.zoom = 1;
-    if (on && page.scrollWidth > 0) {
-      page.style.zoom = Math.min(1, this.clientWidth / page.scrollWidth);
-    }
+// a step's objects (.tpl_objs_ui(), #1290): the one picked shown, the
+// others hidden -- nothing runs; the pick kept for its list (data-key)
+// as the result is drawn again
+var rpObjPick = {};
+function rpObjShow(box) {
+  var sel = box.querySelector('select.rp-obj-pick');
+  if (!sel) return;
+  var want = rpObjPick[box.getAttribute('data-key')];
+  if (want !== undefined && Array.prototype.some.call(sel.options, function(o) { return o.value === want; })) sel.value = want;
+  $(box).children('.rp-obj').each(function() {
+    var on = this.getAttribute('data-obj') === sel.value;
+    this.style.display = on ? '' : 'none';
+    if (on) $(this).trigger('shown');
   });
-  $('#page_fit').toggleClass('active', on);
+  if (window.jQuery && jQuery.fn.dataTable) jQuery.fn.dataTable.tables({visible: true, api: true}).columns.adjust();
 }
-function rpPageFit(on) {
-  try { window.localStorage.setItem('rp-page-fit', on ? '1' : '0'); } catch (e) {}
-  rpPageFitApply();
-}
-$(document).on('shiny:value', function(e) {
-  if (e.name === 'page_sample') setTimeout(rpPageFitApply, 0);
+$(document).on('change', 'select.rp-obj-pick', function() {
+  var box = $(this).closest('.rp-objs')[0];
+  rpObjPick[box.getAttribute('data-key')] = this.value;
+  rpObjShow(box);
 });
-$(window).on('resize', function() { rpPageFitApply(); });
-$(document).on('shown.bs.tab', '.rp-tabs', function() { setTimeout(rpPageFitApply, 0); });
+$(document).on('shiny:value', function() {
+  setTimeout(function() { document.querySelectorAll('.rp-objs').forEach(rpObjShow); }, 0);
+});
 // a read-only text's copy button (the SPEC dialog, #1290): its words say
 // it was copied for a moment
 $(document).on('click', '[data-copy-pre]', function() {
@@ -267,7 +245,6 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
 .rp-preview-col .rp-data-note { border-left: 3px solid #d1d5db; padding-left: .5rem; }
 /* the code of the data rows: about 12 lines, the rest scrolls in it, so
    the datasets below are in view */
-.rp-tabs .tab-pane .rp-data-code pre { max-height: calc(12 * 1.5em + 2.4rem); overflow-y: auto; }
 .rp-make.rp-preview-closed .rp-preview-body { display: none; }
 @media (max-width: 991.98px) {
   .rp-preview-col { margin-top: 1rem; }
@@ -295,22 +272,15 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
     var a = document.querySelector('#step .nav-link.active');
     m.setAttribute('data-step', (a && a.getAttribute('data-value')) || 'data');
   }
-  // a step opened: its own view in front (a template report's) -- data
-  // its Data, analysis its object's result (the report's result when it
-  // makes no ARD: the tab shown there, #1290), content the report's
-  // result, page the page
-  var VIEW = {data: 'data', ard: 'ard', content: 'result', page: 'result'};
+  // a step opened: its result in front (a template report's: each step's
+  // SPEC | R code | Result, #1290); its parts shown now are drawn (shown:
+  // shiny draws no hidden output)
   function view() {
     var m = make();
     if (!m || !document.body.classList.contains('rp-tpl')) return;
-    var st = m.getAttribute('data-step'), v = VIEW[st];
-    if (!v) return;
-    var ids = st === 'page' ? ['page_right'] : ['table_right', 'lf_right', 'fig_right'];
-    ids.forEach(function(id) {
-      var a = $('#' + id + ' a[data-value=' + v + ']');
-      if (!a.length || a.hasClass('disabled')) a = $('#' + id + ' a[data-value=result]');
-      a.tab('show');
-    });
+    var ids = m.getAttribute('data-step') === 'page' ? ['page_right'] : ['table_right', 'lf_right', 'fig_right'];
+    ids.forEach(function(id) { $('#' + id + ' a[data-value=result]').tab('show'); });
+    $(m).trigger('shown');
   }
   $(document).on('shown.bs.tab', '#step', function() { step(); view(); });
   // ... and another report opened (body's data-rp-id: .tpl_js); the same

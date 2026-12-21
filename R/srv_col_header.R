@@ -573,31 +573,14 @@
     m <- meta_of(id)
     pb <- sheet_rows(rv$p, "layout", id)$pages_page_by
     pb <- .split_list(pb[!is.na(pb)][1L] %||% NA_character_)
-    card <- ard_card_summary(m, page_by = pb, tr = t)
     # Update preview: needed only when the ARD is missing or outdated
     # (its mark), the cards' changes are shown without it
-    btn <- shiny::tagList(
-      shiny::div(class = "d-flex align-items-center gap-1 mb-1 rp-pv-bar",
-                 preview_button("b_preview", id, "btn-sm btn-outline-primary py-0"),
-                 help_tip(t(.preview_tip))),
-      # (a template report's analysis step: the object shown, #1290)
-      shiny::div(class = "rp-step-ard-only", shiny::uiOutput("tpl_obj_ui")))
-    if (is.null(card$rows)) {
-      return(shiny::tagList(btn, shiny::div(class = "rp-ard-card text-muted", card$line)))
-    }
-    r <- card$rows
-    shiny::tagList(btn, shiny::tags$details(
-      class = "rp-ard-card",
-      shiny::tags$summary(card$line),
-      shiny::tags$table(
-        shiny::tags$thead(shiny::tags$tr(lapply(
-          t(c("Role", "Variable", "Kind", "Levels / statistics", "Label")), shiny::tags$th))),
-        shiny::tags$tbody(lapply(seq_len(nrow(r)), function(i) shiny::tags$tr(
-          shiny::tags$td(r$role[i]), shiny::tags$td(shiny::tags$code(r$variable[i])),
-          shiny::tags$td(r$kind[i]), shiny::tags$td(r$detail[i]),
-          shiny::tags$td(if (is.na(r$label[i])) "" else r$label[i]))))),
-      .btn("ard_card_all", t("Show the whole normalized ARD"),
-           class = "btn-sm btn-outline-secondary mb-1")))
+    btn <- shiny::div(class = "d-flex align-items-center gap-1 mb-1 rp-pv-bar",
+                      preview_button("b_preview", id, "btn-sm btn-outline-primary py-0"),
+                      help_tip(t(.preview_tip)))
+    # (a template report's: in its analysis step's result, #1290)
+    if (!is.null(.tpl_of(rv$p, id))) return(btn)
+    shiny::tagList(btn, .ard_card_ui(ard_card_summary(m, page_by = pb, tr = t), t))
   })
   shiny::observeEvent(input$b_preview, do_preview())
   shiny::observeEvent(input$ard_card_all, {
