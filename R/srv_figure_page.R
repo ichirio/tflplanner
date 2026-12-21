@@ -42,7 +42,17 @@
     }
     shiny::tagList(img(png), caption)
   }
-  output$builder_preview <- shiny::renderUI({
+  # the preview at its full size, in a dialog (as the page step's first
+  # page, page_full; .pv_fit_js leaves a dialog's unfitted)
+  shiny::observeEvent(input$pv_full, {
+    shiny::showModal(shiny::modalDialog(
+      title = t("The table as it will print"), size = "xl", easyClose = TRUE,
+      shiny::uiOutput("builder_preview_full"),
+      footer = shiny::modalButton(t("Close"))))
+  })
+  output$builder_preview_full <- shiny::renderUI(builder_preview_ui())
+  output$builder_preview <- shiny::renderUI(builder_preview_ui())
+  builder_preview_ui <- function() {
     # no ARD yet: the note above says it, with its button; here only a word
     if (identical(builder_case(), "meta")) {
       return(shiny::div(class = "small text-muted",
@@ -52,11 +62,14 @@
     if (!is.null(pv$error)) {
       return(shiny::div(class = "small text-muted", pv$error))
     }
+    # (the page's body width: the table as wide as it prints; read, not
+    # depended on -- the preview is drawn again when it is made again)
+    body_in <- shiny::isolate(.page_body_in(rv$p, current()))
     # an outdated ARD: one line, over the last table dimmed (if there is one)
     if (isTRUE(pv$stale)) {
       line <- shiny::div(class = "small text-warning mb-1", t("ARD outdated: Update preview"))
       return(if (is.null(pv$pages)) line else
-        shiny::tagList(line, shiny::div(style = "opacity: .4", preview_html(pv$pages))))
+        shiny::tagList(line, shiny::div(style = "opacity: .4", preview_html(pv$pages, body_in = body_in))))
     }
     # in part scope: the page the part's rows start on, said and shown
     # (the pages are one under the other; the preview scrolls to it)
@@ -67,10 +80,10 @@
         !pn %in% attr(pv$pages, "dropped_parts")) {
       at <- .part_start_page(pv$pages, pn)
       return(shiny::tagList(note, .part_page_note(pv$pages, pn, lang),
-                            preview_html(pv$pages, max_pages = max(3L, at, na.rm = TRUE))))
+                            preview_html(pv$pages, max_pages = max(3L, at, na.rm = TRUE), body_in = body_in)))
     }
-    shiny::tagList(note, preview_html(pv$pages))
-  })
+    shiny::tagList(note, preview_html(pv$pages, body_in = body_in))
+  }
   output$part_spec_note <- shiny::renderUI({
     pn <- bpart_name()
     if (!nzchar(pn) || !identical(bpart()$id, current())) return(NULL)
