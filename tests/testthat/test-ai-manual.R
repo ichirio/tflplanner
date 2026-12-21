@@ -246,5 +246,12 @@ test_that("the manual's table rows run as written, to the table written in code"
                label = c(label = "AEDECOD")) |>
       rtfreporter::plan_cells(notes = FALSE) |>
       rtfreporter::plan_cells("{n} ({p:.1f%})"), "pages"))
-  expect_identical(tflspec:::.spec_rtf(by_spec), tflspec:::.spec_rtf(by_code))
+  rtf <- function(pages) {
+    withr::local_options(rtfreporter.render_time = as.POSIXct("2000-01-01 00:00:00", tz = "UTC"))
+    f <- withr::local_tempfile(fileext = ".rtf")
+    doc <- rtfreporter::rtf_tables(rtfreporter::rtf_document(), pages)
+    suppressMessages(rtfreporter::generate_rtfreport(doc, f, overwrite = TRUE, program = "program.R"))
+    readBin(f, "raw", file.info(f)$size)
+  }
+  expect_identical(rtf(by_spec), rtf(by_code))
 })
