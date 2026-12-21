@@ -116,7 +116,6 @@ ai_list_panel <- function(ns, t) {
       shiny::uiOutput(ns("list_ticked"), inline = TRUE),
       .btn(ns("adopt"), paste0(t("Adopt (copy) the reports ticked into the study"), " (tfl_ai_adopt)"),
            class = "btn-sm btn-primary ms-auto")),
-    shiny::uiOutput(ns("list_empty")),
     # (the table within the window: its columns' widths fixed, a long text
     # cut to two lines -- .ai_clamp_cells())
     shiny::tags$style(shiny::HTML(
@@ -126,7 +125,9 @@ ai_list_panel <- function(ns, t) {
        table.ai-list-fixed th { word-break: keep-all; }
        .ai-clamp2 { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
          -webkit-box-orient: vertical; overflow: hidden; }")),
-    DT::DTOutput(ns("list_table")),
+    # (the message slot, empty while there is a list, and the table in one
+    # box: the panel's 24 px gap once, not again for the empty slot, G17)
+    shiny::div(shiny::uiOutput(ns("list_empty")), DT::DTOutput(ns("list_table"))),
     shiny::tags$script(shiny::HTML(
       "$(document).off('click.airtf').on('click.airtf', '.ai-open-rtf', function(e) {
          e.preventDefault();
@@ -325,7 +326,8 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
                   style = "default", width = "100%",
                   options = list(dom = "t", paging = FALSE, ordering = FALSE, scrollX = FALSE,
                                  autoWidth = FALSE,
-                                 columnDefs = .ai_list_col_defs(problems = any(nzchar(v[[ncol(v)]])))))
+                                 columnDefs = .ai_list_col_defs(problems = any(nzchar(v[[ncol(v)]])),
+                                                                rtf = any(has_rtf))))
   })
   shiny::observeEvent(input$open_rtf, {
     f <- input$open_rtf$file %||% ""
@@ -561,13 +563,16 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
 
 # Step 4's columns' widths (percent of the table: the table fits a window
 # 1100 px wide, 6-6-6-5), in the order of the list's columns
-.ai_list_col_defs <- function(problems = TRUE) {
-  # (no report with a problem: the First problem column not shown, its room
-  # the title's; a heading not broken inside a word, #1203 G17)
-  w <- if (problems) c("6%", "10%", "18%", "11%", "7%", "12%", "11%", "5%", "20%")
-       else c("6%", "11%", "36%", "12%", "8%", "13%", "9%", "5%", "0%")
-  d <- lapply(seq_along(w), function(i) list(targets = i - 1L, width = w[[i]]))
-  if (!problems) d[[length(d)]]$visible <- FALSE
+.ai_list_col_defs <- function(problems = TRUE, rtf = TRUE) {
+  # (a column no row has anything in -- no report with a problem, no RTF
+  # yet -- is not shown, its room the title's; a heading not broken inside
+  # a word; the tick's column as narrow as its heading, #1203 G17)
+  w <- c(5, 10, 19, 11, 7, 12, 11, 5, 20)
+  hide <- c(rep(FALSE, 7L), !rtf, !problems)
+  w[3L] <- w[3L] + sum(w[hide])
+  w[hide] <- 0
+  d <- lapply(seq_along(w), function(i) list(targets = i - 1L, width = paste0(w[[i]], "%")))
+  for (i in which(hide)) d[[i]]$visible <- FALSE
   d
 }
 
