@@ -150,15 +150,22 @@
 # (as .tpl_study_dir() is told it).  The names read, invisibly; none when
 # the folder is not there or a template cannot be read.
 .tpl_warm <- function(dir) {
-  if (is.null(dir) || !dir.exists(dir)) return(invisible(character()))
-  tp <- tryCatch(.tpl_series_templates(.tpl_copied_lister(dir), dir), error = function(e) NULL)
-  nm <- if (is.data.frame(tp)) tp$name else character()
-  for (n in nm) {
-    tryCatch(.arg_defs(template = n, study_dir = dir), error = function(e) NULL)
-    # (its data rows too: the dialog and the data step read them)
-    tryCatch(.tpl_data_def_rows(n, dir), error = function(e) NULL)
-  }
+  nm <- .tpl_warm_names(dir)
+  for (n in nm) .tpl_warm_one(dir, n)
   invisible(nm)
+}
+# (the app reads them one a tick, so that a click is answered between:
+# all of them in one go held the page about 1.5 s, #1203)
+.tpl_warm_names <- function(dir) {
+  if (is.null(dir) || !dir.exists(dir)) return(character())
+  tp <- tryCatch(.tpl_series_templates(.tpl_copied_lister(dir), dir), error = function(e) NULL)
+  if (is.data.frame(tp)) tp$name else character()
+}
+.tpl_warm_one <- function(dir, name) {
+  tryCatch(.arg_defs(template = name, study_dir = dir), error = function(e) NULL)
+  # (its data rows too: the dialog and the data step read them)
+  tryCatch(.tpl_data_def_rows(name, dir), error = function(e) NULL)
+  invisible(name)
 }
 
 # The open study's folder, which the template cards read the study's

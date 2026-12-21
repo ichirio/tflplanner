@@ -314,12 +314,21 @@
                           shiny::tags$code(class = "small", err)))
   })
   # (the study's templates read ahead once its screen is drawn, #1086: the
-  # dialog's first opening then reads none of them, .tpl_warm())
+  # dialog's first opening then reads none of them, .tpl_warm(); one a
+  # tick, the page answering between)
+  tpl_warm_on <- function(dir, nm = NULL) {
+    if (session$isClosed() || !identical(shiny::isolate(rv$study$path), dir)) return(invisible(NULL))
+    if (is.null(nm)) {
+      nm <- .tpl_warm_names(dir)
+    } else {
+      .tpl_warm_one(dir, nm[[1L]])
+      nm <- nm[-1L]
+    }
+    if (length(nm)) later::later(function() tpl_warm_on(dir, nm), 0.05)
+  }
   shiny::observeEvent(rv$study$path, {
     dir <- rv$study$path
-    session$onFlushed(function() later::later(function() {
-      if (!session$isClosed() && identical(shiny::isolate(rv$study$path), dir)) .tpl_warm(dir)
-    }), once = TRUE)
+    session$onFlushed(function() later::later(function() tpl_warm_on(dir)), once = TRUE)
   })
   tpl_modal_ui <- function() {
     # (the list as a tree: the kind's templates by what each extends, then
