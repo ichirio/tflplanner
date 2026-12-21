@@ -759,10 +759,20 @@
   }
   if (cut && length(cut_toc) && !is.null(sp$study$toc)) {
     ids <- vapply(sp$study$toc$outputs %||% list(), function(e) e$id %||% NA_character_, "")
+    toc_was <- sp$study$toc
     for (e in cut_toc) {
       if (!isTRUE(e$id %in% only)) next
       i <- match(e$id, ids)
       if (!is.na(i)) sp$study$toc$outputs[[i]] <- e
+    }
+    # (its file written from it, as .spec_set_toc_population() does: the
+    # spec's TOC and its text the same)
+    if (!identical(toc_was, sp$study$toc)) {
+      f <- tempfile("tflplanner-toc", fileext = ".yml")
+      on.exit(unlink(f), add = TRUE)
+      tflspec::tfl_write_study_part(sp$study, "toc", f)
+      sp$text[[tflspec::.study_path("toc")]] <- readLines(f, encoding = "UTF-8", warn = FALSE)
+      changed <- union(changed, tflspec::.study_path("toc"))
     }
   }
   p$spec <- sp
