@@ -371,9 +371,9 @@ test_that("a template listing: its preview, then Convert to code asks first", {
     expect_identical(.tpl_of(rv$p, "L-ZZ-7")$name, "tflspec_v1/l_records")
     session$setInputs(target = "L-ZZ-7", nav = "make", step = "content", content_nav = "content",
                       lf_right = "code")
-    # the preview button of the listing: on to its result
+    # the preview button of the listing: it refreshes, the tab shown stays (#1234)
     session$setInputs(lf_preview_tpl = 1)
-    expect_identical(add_nav(shown, "lf_right"), "result")
+    expect_true(is.na(add_nav(shown, "lf_right")))
     # Go to the card, then Convert to code
     session$setInputs(nav = "make")
     session$setInputs(tpl_goto_card = 1)
@@ -413,13 +413,13 @@ test_that("a template figure's preview draws the picture, says when the definiti
     # a definition changed since: said above the picture
     session$setInputs(tpl_tflspec_v1_f_km__conf_level = 0.9)
     expect_match(add_html(output$tpl_fig_out$html), "Changed: preview again", fixed = TRUE)
-    # a required argument emptied: the preview waits for it, on to the result tab
+    # a required argument emptied: the preview waits for it; the tab shown stays (#1234)
     suppressWarnings(session$setInputs(fig_right = "code", tpl_tflspec_v1_f_km__by = ""))
     expect_null(add_args(rv$p, "F-ZZ-8")$by)
     suppressWarnings(session$setInputs(tpl_fig_preview = 2))
     expect_match(add_text(output$tpl_fig_out$html),
                  "Required arguments are empty: by. The preview waits for them.", fixed = TRUE)
-    expect_identical(add_nav(shown, "fig_right"), "result")
+    expect_true(is.na(add_nav(shown, "fig_right")))
   })
 })
 
