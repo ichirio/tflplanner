@@ -336,7 +336,7 @@ test_that("a template figure and a template listing have the table's five tabs t
   for (id in c("fig_right", "lf_right")) {
     links <- ui$find(paste0("#", id))$find("a")$selectedTags()
     v <- vapply(links, function(x) x$attribs[["data-value"]] %||% "", "")
-    expect_identical(unname(v[nzchar(v)]), c("spec", "ard_code", "ard", "code", "result"), info = id)
+    expect_identical(unname(v[nzchar(v)]), c("spec", "data", "ard_code", "ard", "code", "result"), info = id)
   }
   html <- as.character(app_ui())
   # each pane's output is in the page once (an output id twice breaks the page)
@@ -356,7 +356,7 @@ test_that("a template report's step has five tabs in the order they are made, th
   links <- ui$find("#table_right")$find("a")$selectedTags()
   v <- vapply(links, function(x) x$attribs[["data-value"]] %||% "", "")
   expect_identical(unname(v[nzchar(v)]),
-                   c("spec", "ard_code", "ard", "code", "result"))
+                   c("spec", "data", "ard_code", "ard", "code", "result"))
   # the other lists of tabs are the three, named plainly
   tabs <- as.character(result_tabs_ui("x", "s", "c", "r"))
   expect_false(grepl("ard", tabs, fixed = TRUE))
@@ -572,4 +572,86 @@ test_that("a template listing with no columns left says so in Report result, not
     expect_match(html, "Required arguments are empty: columns", fixed = TRUE)
     expect_false(grepl("pages", html, fixed = TRUE))
   })
+})
+test_that("the Data tab shows the code of the report's data rows wherever the programs write it (#1234)", {
+  report <- c("# header", "x <- 1", "# ---- data ----",
+              "rows <- readRDS(file.path(path_ard, \"report/T1.rds\"))",
+              "# ---- report ----", "out <- rtf(rows)")
+  ard <- c("# setup", "# ---- data ----", "adsl <- order_levels(adsl)", "",
+           "# adsl_sub: the subjects", "adsl_sub <- filter(adsl, SAFFL == \"Y\")",
+           "adae_sub <- adae |>", "  filter(TRTEMFL == \"Y\")", "",
+           "# ---- analyses ----", "ard <- ard_stack(adsl_sub)")
+  # (the report's data part only reads an ARD: the rows are made in the ARD program)
+  d <- .data_rows_code(list(report, ard), c("adsl_sub", "adae_sub"))
+  expect_identical(d$program, 2L)
+  expect_identical(d$lines[[1L]], "# ---- data ----")
+  expect_identical(d$lines[[length(d$lines)]], "  filter(TRTEMFL == \"Y\")")
+  expect_false(any(grepl("analyses|ard_stack", d$lines)))
+  expect_identical(d$run[seq_len(2L)], c("# setup", "# ---- data ----"))
+  expect_identical(.code_targets(d$lines), c("adsl", "adsl_sub", "adae_sub"))
+  # (a figure's program: its data section, not the plot after it)
+  fig <- c("# ---- data ----", "adtte_sub <- filter(adtte, PARAMCD == \"OS\")", "km_fit <- fit(adtte_sub)",
+           "# ---- data --------", "# ---- plot --------", "content <- ggplot(adtte_sub)")
+  d <- .data_rows_code(list(fig, NULL), "adtte_sub")
+  expect_identical(d$program, 1L)
+  expect_false(any(grepl("plot|ggplot", d$lines)))
+  expect_true("km_fit <- fit(adtte_sub)" %in% d$lines)
+  # (no program assigns the rows, or no rows: none)
+  expect_null(.data_rows_code(list(report), "adsl_sub"))
+  expect_null(.data_rows_code(list(ard), character()))
+  # an id with a dot is a name, not a pattern
+  expect_null(.data_rows_code(list(c("# ---- d ----", "adslXsub <- 1")), "adsl.sub"))
+})
+
+test_that("data rows that cannot be made here are a note, not a warning (#1234)", {
+  h <- as.character(.tpl_data_sets_ui(list(objects = list(), error = "object 'adtte' not found")))
+  expect_false(grepl("alert", h, fixed = TRUE))
+  expect_match(h, "rp-data-note", fixed = TRUE)
+  expect_match(h, "object 'adtte' not found", fixed = TRUE)
+})
+test_that("the data rows' code reads a dataset the saved study setup does not load: the previews' data (#1234)", {
+  skip_on_cran()
+  root <- tempfile("tfl-glance-")
+  dir.create(file.path(root, "programs"), recursive = TRUE)
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  # (a study setup saved before ADTTE was in the catalog: it loads ADSL only)
+  writeLines(c("adsl <- data.frame(USUBJID = c(\"1\", \"2\", \"3\"), SAFFL = c(\"Y\", \"Y\", \"N\"))"),
+             file.path(root, "programs", "study_setup.R"))
+  fig <- c("source(\"programs/study_setup.R\")", "report_id <- \"F1\"",
+           "# ---- data ----",
+           "adsl_sub <- adsl[adsl$SAFFL == \"Y\", ]",
+           "adtte_sub <- adtte[adtte$USUBJID %in% adsl_sub$USUBJID & adtte$PARAMCD == \"OS\", ]",
+           "# ---- data --------", "# ---- plot --------", "content <- plot(adtte_sub)")
+  dc <- .data_rows_code(list(fig), c("adsl_sub", "adtte_sub"))
+  expect_identical(dc$start, 3L)
+  adtte <- data.frame(USUBJID = c("1", "1", "2", "3"), PARAMCD = c("OS", "PFS", "OS", "OS"), AVAL = 1:4)
+  adsl_app <- data.frame(USUBJID = "9", SAFFL = "Y")
+  data <- list(adtte = adtte, adsl = adsl_app)
+  data <- data[vapply(names(data), function(n) .code_names(dc$lines, n), NA)]
+  expect_setequal(names(data), c("adtte", "adsl"))
+  r <- .report_data_glance(list(path = root, planner = NULL), "F1", dc$run, .code_targets(dc$lines),
+                           data = data, at = dc$start)
+  expect_null(r$error)
+  # (the setup's own ADSL kept: what the lines before the data rows make wins)
+  expect_identical(r$objects$adsl_sub$rows, 2L)
+  # (ADTTE from the previews' data)
+  expect_identical(r$objects$adtte_sub$rows, 2L)
+  expect_identical(r$objects$adtte_sub$subjects, 2L)
+  # without it, the program stops where the saved setup has no ADTTE: a note
+  r0 <- .report_data_glance(list(path = root, planner = NULL), "F1", dc$run, .code_targets(dc$lines))
+  expect_match(r0$error, "adtte", fixed = TRUE)
+  expect_identical(r0$objects$adsl_sub$rows, 2L)
+  # the setup files as the app writes them now are sourced in place of the
+  # saved ones (a figure's packages and functions: fig_setup.R)
+  run <- c("source(\"programs/tfl/fig_setup.R\")", "source(\"programs/study_setup.R\")",
+           "# ---- data ----", "x_sub <- first_rows(adsl)")
+  now <- list("programs/tfl/fig_setup.R" = "first_rows <- function(d) d[1, , drop = FALSE]")
+  r1 <- .report_data_glance(list(path = root, planner = NULL), "F1", run, "x_sub", at = 3L, setup = now)
+  expect_null(r1$error)
+  expect_identical(r1$objects$x_sub$rows, 1L)
+  r2 <- .report_data_glance(list(path = root, planner = NULL), "F1", run, "x_sub", at = 3L)
+  expect_false(is.null(r2$error))
+  # (a name inside another, or in a comment, is not named)
+  expect_false(.code_names(c("adtte2 <- 1", "# adtte"), "adtte"))
+  expect_true(.code_names("x <- f(adtte)", "adtte"))
 })
