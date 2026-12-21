@@ -83,6 +83,16 @@ test_that("an official run leaves the study's working output as it was", {
   expect_true(lb$code[1])
 })
 
+test_that("a run's lines are given one by one as it prints them, all of them (create_sample_study()'s progress)", {
+  skip_if_not_installed("cards")
+  o <- rif_study("RIF4")
+  got <- character()
+  b <- .run_batch(o, "ard", on_line = function(l) got <<- c(got, l))
+  expect_true(b$ok)
+  expect_identical(got, b$output)
+  expect_true(any(grepl("^OK +ard +DM[.]R", got)))
+})
+
 test_that("an official run refuses a data path outside the study, and makes no folder", {
   skip_if_not_installed("cards")
   bs_home()

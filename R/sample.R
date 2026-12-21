@@ -112,8 +112,18 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
               "install ", paste(miss, collapse = ", "),
               " and run it from the app (Results: official run).")
     } else {
-      message("Making the sample study's ARD and reports (one to two minutes) ...")
-      b <- run_batch(s, c("ard", "tfl"))
+      # (each program its own R: some 2 s each, 80-110 s for the sample's
+      # 34; each said as it ends)
+      n <- length(.ard_report_ids(s$planner)) + length(.batch_report_ids(s$planner))
+      message("Making the sample study's ARD and reports: ", n,
+              " programs, each about 2 seconds (1 to 2 minutes in all) ...")
+      k <- 0L
+      b <- .run_batch(s, c("ard", "tfl"), on_line = function(l) {
+        m <- regmatches(l, regexec("^(\\S+)\\s+(ard|tfl)\\s+(\\S+)\\.R\\s+([0-9.]+s)\\s*$", l))[[1L]]
+        if (!length(m)) return(invisible())
+        k <<- k + 1L
+        message(sprintf("  [%d/%d] %s %s %s (%s)", k, n, m[[2L]], m[[3L]], m[[4L]], m[[5L]]))
+      })
       message(if (b$ok) "Done: " else "Done, with errors: ",
               sum(b$result$status == "OK"), " of ", nrow(b$result),
               " programs ran without error (", b$batch, ").")
