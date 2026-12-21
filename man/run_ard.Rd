@@ -19,8 +19,10 @@ saved to its own file, \verb{output/ard/report/<id>.rds}, with its record
 A list: \code{ard} (or \code{NULL}), \code{error}, \code{log}, \code{seconds}, \code{code}.
 }
 \description{
-Runs \code{\link[tflspec:tfl_ard_code]{tflspec::tfl_ard_code()}} in its own R process from the study folder and
-reads back the ARD it makes.
+Runs \code{\link[tflspec:tfl_ard_code]{tflspec::tfl_ard_code()}} in its own R process from the study folder,
+after the study's setup (\code{programs/study_setup.R}, as the ARD programs run
+it: the series' functions a template calls are loaded), and reads back the
+ARD it makes.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing

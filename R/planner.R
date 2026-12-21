@@ -552,6 +552,8 @@ copy_output <- function(x, from, to) {
   if (to %in% output_ids(x)) {
     stop("Report '", to, "' already exists.", call. = FALSE)
   }
+  kept <- .spec_template_report(x, from)
+  x <- kept$p
   for (s in names(x$sheets)) {
     d <- x$sheets[[s]]
     own <- d[!is.na(d$output_id) & d$output_id == from, , drop = FALSE]
@@ -586,7 +588,7 @@ copy_output <- function(x, from, to) {
                   type = report_info(x, from)$type)
   # (and its datasets: those a step of its own code reads)
   if (nrow(src)) x$outputs$datasets[match(to, x$outputs$output_id)] <- src$datasets
-  x
+  .spec_put_template_report(x, kept$output, to)
 }
 
 #' @rdname add_output
@@ -597,6 +599,8 @@ rename_output <- function(x, from, to) {
   if (to %in% output_ids(x)) {
     stop("Report '", to, "' already exists.", call. = FALSE)
   }
+  kept <- .spec_template_report(x, from)
+  x <- kept$p
   for (s in names(x$sheets)) {
     i <- !is.na(x$sheets[[s]]$output_id) & x$sheets[[s]]$output_id == from
     x$sheets[[s]]$output_id[i] <- to
@@ -614,7 +618,27 @@ rename_output <- function(x, from, to) {
   d <- fig_design(x, from)
   x <- set_fig_design(set_fig_design(x, from, NULL), to, d)
   # a table renamed: the figures that read its ARD read it under the new id
-  .rename_fig_ard_refs(x, from, to)
+  x <- .rename_fig_ard_refs(x, from, to)
+  .spec_put_template_report(x, kept$output, to)
+}
+
+# A template report copied or renamed keeps its file: the template and its
+# arguments, under the new id.  The view's rows hold the template's items
+# expanded, and a report made from them would be those items, its template
+# and arguments gone (and a call its ARD needs with them; #1203 G7).
+# .spec_template_report(): the planner with its view's edits in its spec,
+# and the report's SPEC (NULL: not a template report, or no spec);
+# .spec_put_template_report(): that SPEC written as the report `to`.
+.spec_template_report <- function(x, id) {
+  if (is.null(.tpl_of(x, id))) return(list(p = x, output = NULL))
+  x <- .spec_in_step(x)
+  list(p = x, output = x$spec$outputs[[id]])
+}
+
+.spec_put_template_report <- function(x, output, to) {
+  if (is.null(output)) return(x)
+  output$id <- to
+  .spec_set_output(x, to, output)
 }
 
 #' @rdname add_output

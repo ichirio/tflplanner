@@ -381,3 +381,21 @@ test_that("l_records: a template report and its cards (a listing has no ARD)", {
                                                 list(vars = "AEDECOD"))),
              ids = character(), home = home, ard = FALSE)
 })
+
+test_that("a template whose analysis is a series function: the app's ARD runs find it (#1297)", {
+  series_skip()
+  home <- local_home()
+  s <- series_study(home, "SER-FN", "sample_dm_fn")
+  o <- .new_template_output("T-SER-FN", "table", list(name = "tflspec_v1/sample_dm_fn", args = list(by = "TRT01A")),
+                            s$planner$spec$study, sample = FALSE)
+  s$planner <- suppressMessages(.spec_add_template(s$planner, o))
+  # (the study's setup, which loads the series' functions, written by the save)
+  s <- suppressMessages(save_study(s, home = home))
+  # (the function's rows: one analysis a variable, AGE first)
+  r <- suppressMessages(run_ard(s, "T-SER-FN"))
+  expect_null(r$error)
+  expect_true("AGE" %in% r$ard$analysis_id)
+  m <- suppressMessages(fetch_ard(s, "T-SER-FN", home = home))
+  expect_identical(m$made, "here")
+  expect_true("AGE" %in% ard_raw(s, "T-SER-FN", home = home)$analysis_id)
+})

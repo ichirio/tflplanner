@@ -94,11 +94,6 @@
     }
     ard_cols[[k]]
   }
-  .designer_server(input, output, session, rv, current, t, notify, guarded,
-                   catalog,
-                   page = function() page(), codelists_dialog = cl_fig,
-                   bump = bump, has_study = has_study, read_grid = read_grid,
-                   grids_drawn = grids_drawn)
   output$lf_note <- shiny::renderUI({
     msg <- switch(lf_type(),
       none = t("Choose a Listing report on the left."),
