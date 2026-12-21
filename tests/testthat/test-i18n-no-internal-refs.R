@@ -1,11 +1,12 @@
 # The texts the app shows carry no internal reference: no requirement or
-# story ID (SR0237, ST0012), no canon / 正本 note, no dated note
-# (2026-11-16).  Read column by column: the screen texts' rows
-# (inst/i18n/strings/*.csv, en and ja) and the other CSV files of inst/
-# whose columns are shown to the user or the AI.  A column that holds a
+# story ID (SR0237, ST0012), no canon note (any case), no dated 正本 note
+# (正本 2026-11-16, 正本 11-16), no full date (2026-11-16); 正本 alone
+# is ordinary Japanese (the master copy).  Read column by column: the
+# screen texts' rows (inst/i18n/strings/*.csv, en and ja) and the other CSV
+# files of inst/ whose columns are shown to the user or the AI.  A column that holds a
 # value (an example, a default) would be left out here by its name.
 
-ui_ref_pattern <- "SR[0-9]{4}|ST[0-9]{4}|canon|正本|20[0-9]{2}-[0-9]{2}-[0-9]{2}"
+ui_ref_pattern <- "SR[0-9]{4}|ST[0-9]{4}|(?i:canon)|\u6b63\u672c\\s?(20[0-9]{2}-)?[0-9]{2}-[0-9]{2}|20[0-9]{2}-[0-9]{2}-[0-9]{2}"
 
 # inst/ CSV files other than the screen texts, and their text columns
 # (character(): the file holds no text a user reads)
