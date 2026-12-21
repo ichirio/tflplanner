@@ -409,7 +409,7 @@
   # study first (#868)
   tpl_pop_widget <- function(nm) {
     x <- .tpl_pop_param(.tpl_params(nm))
-    # ("(not chosen)" is its none: no "(none: not passed)" item beside it)
+    # ("(not chosen)" is its none: no "(none)" beside it)
     x$unset <- "stop"
     lab <- shiny::span(
       t("This report's population"),
