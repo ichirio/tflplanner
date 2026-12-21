@@ -57,7 +57,7 @@ params:
     choices: populations
     default: !series population_pk
     step: data
-    tier: usual
+    tier: key
     description: The analysis set adsl_sub keeps (data.yml's populations).
   where:
     type: r
@@ -130,7 +130,7 @@ params:
     choices: vars(pc_sub)
     default: PARAMCD
     step: analysis
-    tier: usual
+    tier: key
     description: The analyte, a page and an analysis each.
   across:
     type: column

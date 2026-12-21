@@ -33,7 +33,7 @@ params:
     choices: populations
     default: ~
     step: data
-    tier: usual
+    tier: key
     description: The analysis set adsl_sub keeps (data.yml's populations); none (the default) - not filtered, every subject of the source.
   where:
     type: r

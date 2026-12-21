@@ -32,7 +32,7 @@ params:
     choices: populations
     default: !series population_safety
     step: data
-    tier: usual
+    tier: key
     description: The analysis set adsl_sub keeps (data.yml's populations); !unset keeps every subject.
   subject_where:
     type: r

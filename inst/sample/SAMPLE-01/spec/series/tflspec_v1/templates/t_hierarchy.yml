@@ -30,7 +30,7 @@ params:
     choices: populations
     default: !series population_safety
     step: data
-    tier: usual
+    tier: key
     description: The analysis set adsl_sub keeps (data.yml's populations).
   where:
     type: r
@@ -83,7 +83,7 @@ params:
     ordered: true
     default: [AEBODSYS, AEDECOD]
     step: analysis
-    tier: usual
+    tier: key
     description: The levels of the rows, outer first. Default SOC then PT (AEBODSYS, AEDECOD).
   any_row:
     type: logical

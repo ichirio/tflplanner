@@ -129,7 +129,7 @@ params:
     choices: vars(rec_sub)
     default: PARAMCD
     step: analysis
-    tier: other
+    tier: key
     description: The parameter variable; an analysis and a page a parameter.
   visit_var:
     type: column

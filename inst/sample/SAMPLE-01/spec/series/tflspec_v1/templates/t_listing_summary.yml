@@ -117,7 +117,7 @@ params:
     choices: vars(rec_sub)
     default: ~
     step: analysis
-    tier: usual
+    tier: key
     description: A variable of the records that divides the pages and the
       analyses too (the analyte, the parameter); empty for none.
   across:
