@@ -579,15 +579,16 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 # The whole study's table and report spec, kept for the next report of
 # the same definition: writing or checking every report's program (saving
 # a study, study_status()) built it once per report -- 0.2 s each, a minute
-# for 200 reports -- though it is the same for all of them
+# for 200 reports -- though it is the same for all of them.  The last two
+# are kept: a figure's page reads its size on the study and on the study
+# with the figure fitted to the page's body, in turn (#1203)
 .spec_cache <- new.env()
 .spec_object_last <- function(x, sheets, keys) {
   key <- list(x, sheets, keys)
-  if (!is.null(.spec_cache$key) && identical(.spec_cache$key, key)) return(.spec_cache$sp)
+  for (e in .spec_cache$kept) if (identical(e$key, key)) return(e$sp)
   if ("tokens" %in% sheets) x <- .with_population_tokens(x)
   sp <- .spec_object(x, sheets, keys)
-  .spec_cache$key <- key
-  .spec_cache$sp <- sp
+  .spec_cache$kept <- c(list(list(key = key, sp = sp)), utils::head(.spec_cache$kept, 1L))
   sp
 }
 
