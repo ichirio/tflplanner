@@ -325,7 +325,8 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
                   style = "default", width = "100%",
                   options = list(dom = "t", paging = FALSE, ordering = FALSE, scrollX = FALSE,
                                  autoWidth = FALSE,
-                                 columnDefs = .ai_list_col_defs(problems = any(nzchar(v[[ncol(v)]])))))
+                                 columnDefs = .ai_list_col_defs(problems = any(nzchar(v[[ncol(v)]])),
+                                                                rtf = any(has_rtf))))
   })
   shiny::observeEvent(input$open_rtf, {
     f <- input$open_rtf$file %||% ""
@@ -561,13 +562,16 @@ ai_list_server <- function(input, output, session, path, ver, reload_now, notify
 
 # Step 4's columns' widths (percent of the table: the table fits a window
 # 1100 px wide, 6-6-6-5), in the order of the list's columns
-.ai_list_col_defs <- function(problems = TRUE) {
-  # (no report with a problem: the First problem column not shown, its room
-  # the title's; a heading not broken inside a word, #1203 G17)
-  w <- if (problems) c("6%", "10%", "18%", "11%", "7%", "12%", "11%", "5%", "20%")
-       else c("6%", "11%", "36%", "12%", "8%", "13%", "9%", "5%", "0%")
-  d <- lapply(seq_along(w), function(i) list(targets = i - 1L, width = w[[i]]))
-  if (!problems) d[[length(d)]]$visible <- FALSE
+.ai_list_col_defs <- function(problems = TRUE, rtf = TRUE) {
+  # (a column no row has anything in -- no report with a problem, no RTF
+  # yet -- is not shown, its room the title's; a heading not broken inside
+  # a word; the tick's column as narrow as its heading, #1203 G17)
+  w <- c(5, 10, 19, 11, 7, 12, 11, 5, 20)
+  hide <- c(rep(FALSE, 7L), !rtf, !problems)
+  w[3L] <- w[3L] + sum(w[hide])
+  w[hide] <- 0
+  d <- lapply(seq_along(w), function(i) list(targets = i - 1L, width = paste0(w[[i]], "%")))
+  for (i in which(hide)) d[[i]]$visible <- FALSE
   d
 }
 
