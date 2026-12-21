@@ -446,7 +446,7 @@ run_ard <- function(study, output_id = NULL, timeout = 600) {
   # list, #1290)
   objs <- file.path(tmp, "objects.rds")
   px <- .run_rscript(c(.source_study_setup_line("globalenv()"), code, sprintf("saveRDS(ard, %s)", encodeString(
-    normalizePath(res, "/", FALSE), quote = """)),
+    normalizePath(res, "/", FALSE), quote = "\"")),
     .glance_lines("globalenv()", .analysis_object_names(code), objs)), study$path, timeout,
     file = f)
   ok <- file.exists(res)
