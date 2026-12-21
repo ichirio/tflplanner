@@ -56,12 +56,7 @@ fig_design <- function(x, output_id) {
                  plot = d$plot %||% list(), layers = d$layers %||% list()),
             d[setdiff(names(d), c("data", "stats", "plot", "layers"))])
   args <- args[names(args) %in% names(formals(tflspec::tfl_fig_design))]
-  out <- do.call(tflspec::tfl_fig_design, args)
-  # a figure report's content key, `figure: {name, args}` (tflspec#835):
-  # tfl_fig_design() has no place for it, so it rides on the design list
-  # (the sheets' design list holds it; the report's YAML reads it back)
-  if (!is.null(d$figure)) out$figure <- d$figure
-  out
+  do.call(tflspec::tfl_fig_design, args)
 }
 
 #' @rdname fig_design
