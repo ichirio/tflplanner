@@ -52,9 +52,9 @@ series_study <- function(home, id, t) {
 }
 
 # The input a def's card gets (.tpl_type()), from the def alone (the
-# analysis set, `population`, its own field)
+# analysis set, the argument of role population, a pick as any other --
+# canon 12-21)
 series_card_type <- function(name, input, type, choices = NULL) {
-  if (identical(name, "population")) return("population")
   if (identical(input, "table")) return("table")
   # a condition, or any R: the R field
   if (identical(input, "condition") || identical(type, "r")) return("r")

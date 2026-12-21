@@ -4,7 +4,9 @@
 # is drawn.  tpl_widget() (R/srv_add_report.R) is a thin wrapper: it reads
 # what the server knows -- the study's data, its populations, the dialog's
 # suggestion, a table's series value -- into field_ctx("template", ...),
-# so that the field is a function of its arguments alone.
+# so that the field is a function of its arguments alone.  A template's
+# argument of role population (its analysis set) is no case of its own: a
+# pick of the study's populations, as its definition says.
 #
 #   .field_tpl_shown(value, def)       the value a field starts from
 #   .field_tpl_prep(def, value, fc)    its look (.tpl_type()) and value
@@ -16,12 +18,16 @@
 # field_ctx()'s template values: lang, label (the label's line, made by the
 # caller), data (the study's datasets, .tpl_data_cols()), columns (the
 # columns a column field offers), dataset (the dataset the report reads,
-# NULL: the template's default), populations (the study's sets, a select's
-# choices), params and args (the template's parameters and the report's
-# arguments), rows (the template's data rows), say_first (the columns field
-# tells the server its rows from the start), none (a study reference with
-# no value: the placeholder says "(none)"), suggest (the suggestion of a
-# field with no value), candidates (a table's series value, shown light).
+# NULL: the template's default), populations (the study's sets, what the
+# choices word `populations` offers), params and args (the template's
+# parameters and the report's arguments), rows (the template's data rows),
+# say_first (the columns field tells the server its rows from the start),
+# none (a study reference with no value: the placeholder says "(none)"),
+# suggest (the suggestion of a field with no value, grey; its attribute
+# "note" a line under the field; its attribute "use", a pick's only
+# suggestion is its value), choices (what a pick with a suggestion
+# offers, NULL: its own choices), candidates (a table's series value, shown
+# light).
 
 # The value a field starts from: the value, else the definition's default;
 # `!unset` (tflspec::tfl_unset()) is none, and the field says "(none)".  A
@@ -41,6 +47,14 @@
   s <- .field_tpl_shown(value, def)
   list(look = .tpl_type(def, unique(unlist(lapply(fc$data, names)))), value = s$shown,
        unset = s$unset)
+}
+
+# Whether a definition's choices say the source word `word` (populations:
+# a pick of the study's analysis sets)
+#' @noRd
+.field_tpl_offers <- function(def, word) {
+  w <- tryCatch(.choice_words(def$sources), error = function(e) character())
+  word %in% vapply(w, function(x) .choice_word_parse(x)$name, "")
 }
 
 # What a pick from the definition's source words offers (objects(data),
@@ -79,17 +93,6 @@
   shut <- I("function() { this.close(); this.blur(); }")
   rm_btn <- list(plugins = list("remove_button"), onItemRemove = shut)
   switch(type,
-    population = {
-      # (a required set with no value: the report's purpose proposes one --
-      # the caller's suggestion -- grey, never filled in; when the purpose
-      # is not clear, a note)
-      ps <- sugg
-      if (length(ps)) .tpl_suggest_select(input_id, lab, fc$populations, ps, FALSE, list(), t) else
-        shiny::tagList(
-          shiny::selectInput(input_id, lab, fc$populations,
-                             selected = as.character(shown %||% ""), width = "100%"),
-          if (!is.null(attr(ps, "note"))) shiny::div(class = "form-text text-muted", t(attr(ps, "note"))))
-    },
     data = shiny::selectInput(
       input_id, lab,
       c(if (is.null(shown)) stats::setNames("", ph("(default)")),
@@ -142,20 +145,28 @@
       several <- identical(type, "picks")
       ch <- .field_tpl_pick_choices(prm, fc)
       cur <- as.character(shown %||% character())
-      # (a pick of one with no value: the caller's suggestion -- the only
-      # one is used, several are proposed)
-      pv <- if (!several && !length(cur)) sugg else character()
-      if (length(pv) == 1L) cur <- pv
+      # (a pick of one with no value: the caller's suggestion, grey -- in
+      # the caller's choices, else the pick's own -- never filled in, but
+      # where the caller says to use the only one; a note under it when the
+      # caller has one)
+      # (c(): the suggestion's values, without its attributes)
+      pv <- if (!several && !length(cur)) c(sugg) else character()
+      if (length(pv) == 1L && isTRUE(attr(sugg, "use"))) {
+        cur <- as.character(pv)
+        pv <- character()
+      }
       miss <- setdiff(cur, unlist(ch))
       if (length(miss)) ch <- if (is.list(ch)) c(as.list(stats::setNames(miss, miss)), ch) else c(miss, ch)
-      if (length(pv) > 1L) .tpl_suggest_select(input_id, lab, c("", pv), pv, FALSE, list(), t) else
+      blank <- stats::setNames("", ph(if (is.null(prm$default)) "(not chosen)" else "(default)"))
+      w <- if (length(pv)) .tpl_suggest_select(input_id, lab, fc$choices %||% c(blank, ch), pv, FALSE, list(), t) else
       shiny::selectizeInput(
         input_id, lab,
-        if (several) ch else c(stats::setNames("", ph(if (is.null(prm$default)) "(not chosen)" else "(default)")),
-                               ch),
+        if (several) ch else c(blank, ch),
         selected = if (several) cur else if (length(cur)) cur[1L] else "",
         multiple = several, width = "100%",
         options = c(if (several) rm_btn, list(create = !isFALSE(prm$free))))
+      if (is.null(attr(sugg, "note"))) w else
+        shiny::tagList(w, shiny::div(class = "form-text text-muted", t(attr(sugg, "note"))))
     },
     # (a listing's columns: the data's, in order, each its heading and
     # width -- the template's `data` field beside it, by its id)

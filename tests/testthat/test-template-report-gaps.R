@@ -354,48 +354,41 @@ test_that("a template's name in a report's file, and its call in the program", {
   expect_identical(.tpl_arg_section("no_such_template", "data_id"), "data")
 })
 
-test_that("a template's analysis set is its argument, in the data step: none takes it from the report's population (A2-T)", {
-  # (a shown argument of the series' templates)
-  expect_false(.tpl_pop_of_report(.tpl_params("tflspec_v1/t_summary")))
-  expect_false(.tpl_pop_of_report(.tpl_params("tflspec_v1/t_dm_baseline")))
+test_that("a template's analysis set is its argument, in the data step (A2-T)", {
+  # (a shown argument of the series' templates: its def's step)
   expect_identical(.tpl_arg_section("tflspec_v1/t_summary", "population"), "data")
-  expect_false(.tpl_pop_of_report(.tpl_params("tflspec_v1/t_hierarchy")))
-  expect_false(.tpl_pop_of_report(.tpl_params("tflspec_v1/f_km")))
-  expect_false(.tpl_pop_of_report(list()))
+  # (an argument named so with no def is no data argument by its name)
+  expect_identical(.tpl_arg_section("no_such_template", "population"), "ard")
   # (t_summary's population and by required, neither with a default)
   expect_identical(.tpl_missing("tflspec_v1/t_summary", list(population = "SAF", by = "TRT01A")), character())
   expect_true("by" %in% .tpl_missing("tflspec_v1/t_summary", list(population = "SAF")))
 })
 
-test_that("the report's analysis set is the template's argument of role population: none, no set control and no set written", {
+test_that("the report's analysis set is the template's argument of role population: none, no set written (canon 12-21)", {
   prm <- .tpl_params("tflspec_v1/t_summary")
-  skip_if(!.tpl_roles_known(prm), "this tflspec's definitions say no roles")
   expect_identical(.tpl_role_arg(prm), "population")
-  expect_true(.tpl_asks_report_pop(prm))
-  expect_false("population" %in% vapply(.tpl_dialog_shown(prm), function(x) x$name, ""))
+  # (a field as any other: its look its def's, a pick of the study's populations)
+  expect_identical(.tpl_type(prm$population), "pick")
+  expect_true(.field_tpl_offers(prm$population, "populations"))
   # (by its role, whatever its name)
   ren <- prm
   names(ren)[names(ren) == "population"] <- "aset"
   ren$aset$name <- "aset"
   expect_identical(.tpl_role_arg(ren), "aset")
-  expect_identical(.tpl_pop_param(ren)$name, "aset")
-  # (none of the role: no set control; an argument named population is
-  # one argument like any other)
+  expect_identical(.tpl_role_param(ren)$name, "aset")
+  # (none of the role: no set; an argument named population is one
+  # argument like any other)
   none <- prm
   none$population$def$role <- NA_character_
   expect_null(.tpl_role_arg(none))
-  expect_false(.tpl_asks_report_pop(none))
-  expect_false(.tpl_pop_is_arg(none))
-  expect_true("population" %in% vapply(.tpl_dialog_shown(none), function(x) x$name, ""))
-  # (a tflspec whose definitions say no roles, a template not found: as before)
+  # (definitions that say no roles, a template not found: no set either --
+  # never the argument's name)
   old <- lapply(prm, function(x) {
     x$def$role <- NULL
     x
   })
-  expect_false(.tpl_roles_known(old))
-  expect_true(.tpl_asks_report_pop(old))
-  expect_identical(.tpl_role_arg(old), "population")
-  expect_true(.tpl_asks_report_pop(list()))
+  expect_null(.tpl_role_arg(old))
+  expect_null(.tpl_role_arg(list()))
   # (a report of such a template: no set to write; any other report has one)
   expect_false(.o_tpl_no_set(list(template = list(name = "tflspec_v1/t_summary"))))
   expect_false(.o_tpl_no_set(list(kind = "table")))

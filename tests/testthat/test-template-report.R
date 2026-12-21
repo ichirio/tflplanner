@@ -12,8 +12,8 @@ test_that("an argument's input follows the type tflspec declares", {
   expect_identical(.tpl_type(p(type = "text", multiple = TRUE)), "chips")
   expect_identical(.tpl_type(p(type = "choice", choices = c("a", "b"))), "choice")
   expect_identical(.tpl_type(p(type = "list", fields = c("name", "text"))), "list")
-  # population and data: the study's
-  expect_identical(.tpl_type(p(name = "population", type = "text")), "population")
+  # data: the study's; a `population` is no look of its own (canon 12-21)
+  expect_identical(.tpl_type(p(name = "population", type = "text")), "text")
   expect_identical(.tpl_type(p(name = "data", type = "text")), "data")
   # no type declared: guessed from the default
   expect_identical(.tpl_type(p(default = TRUE)), "flag")
@@ -207,9 +207,11 @@ test_that("the step an argument is drawn in: its definition's step, the name's d
   # a series template's definition says the step
   expect_identical(.tpl_arg_section("tflspec_v1/t_summary", "population"), "data")
   # with no definition: by the name
-  for (a in c("population", "subset", "where", "data", "param", "paramcd")) {
+  for (a in c("subset", "where", "data", "param", "paramcd")) {
     expect_identical(.tpl_arg_section("company_tpl", a), "data")
   }
+  # (no name of the analysis set's: its definition's step says it, canon 12-21)
+  expect_identical(.tpl_arg_section("company_tpl", "population"), "ard")
   for (a in c("labels", "heading", "order", "sort", "formats", "total_label", "visit_order")) {
     expect_identical(.tpl_arg_section("company_tpl", a), "content")
   }

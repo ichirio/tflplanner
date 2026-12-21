@@ -62,31 +62,38 @@ test_that("the study's treatment is the `by`'s suggestion, not its value, and AD
   expect_identical(.tpl_flags_undefined(NULL), character())
 })
 
-test_that("f_km's analysis set is asked as the report's set, not an argument (#868)", {
+test_that("f_km's analysis set is its argument of role population, read as any field (canon 12-21)", {
   prm <- .tpl_params("tflspec_v1/f_km")
-  expect_true(.tpl_asks_report_pop(prm))
-  expect_false(.tpl_pop_of_report(prm))
-  # (every template has the one control; km takes the set as a shown
-  # argument: the setter, .write_report_population(), writes it with the
-  # report's set -- not the dialog's arguments; review H5)
+  expect_identical(.tpl_role_arg(prm), "population")
+  # (an argument as any other: the setter, .write_report_population(),
+  # writes the report's set from it, the same value -- review H5)
   a <- .tpl_dialog_args(prm, list(population = "SAF", param = "PFS", by = "TRT01A"))
   expect_null(attr(a, "missing"))
-  expect_identical(attr(a, "population"), "SAF")
-  # (f_km requires it: no set, no Create)
+  expect_identical(a$population, "SAF")
+  expect_null(attr(a, "population"))
+  # (f_km requires it: empty, no Create)
   b <- .tpl_dialog_args(prm, list(population = "", param = "PFS", by = "TRT01A"))
   expect_identical(attr(b, "missing"), "population")
 })
 
-test_that("the report's set control is for every template; a shown `population` is no field of its own, it is written as the argument too (#868)", {
-  own <- list(data = list(name = "data", hidden = TRUE, step = "data"))
-  hid <- c(own, list(population = list(name = "population", hidden = TRUE, step = "data")))
-  shn <- c(own, list(population = list(name = "population", step = "data")))
-  for (prm in list(hid, shn, own)) expect_true(.tpl_asks_report_pop(prm))
-  expect_false(.tpl_pop_is_arg(hid))
-  expect_true(.tpl_pop_is_arg(shn))
-  expect_false(.tpl_pop_is_arg(own))
-  expect_false("population" %in% names(.tpl_dialog_shown(shn)))
-  expect_true("data" %in% names(.tpl_dialog_shown(c(shn, list(data = list(name = "data"))))))
+test_that("a template with no argument of role population asks no set, and nothing fails (canon 12-21)", {
+  local_test_series()
+  prm <- .tpl_params("tflplanner_test/params")
+  expect_null(.tpl_role_arg(prm))
+  a <- .tpl_dialog_args(prm, list(by = "TRT01A"))
+  expect_null(attr(a, "missing"))
+  expect_identical(a$by, "TRT01A")
+  # (its report has no set to write: its file as it is)
+  o <- list(kind = "table", template = list(name = "tflplanner_test/params", by = "TRT01A"))
+  expect_true(.o_tpl_no_set(o))
+  expect_null(.o_set_arg(o))
+  expect_false(.o_takes_set_arg(o))
+  expect_identical(.o_arg_population(o), NA_character_)
+  # (a parameter of its own named population, with no role, is one argument
+  # like any other: no set either)
+  named <- c(prm, list(population = list(name = "population", type = "pick", step = "data",
+                                         def = list(type = "string", input = "pick", choices = "populations"))))
+  expect_null(.tpl_role_arg(named))
 })
 
 test_that("a report's analysis set is read and set where its file has it: the data map's, else its rows', never common: (#868, A2-T)", {

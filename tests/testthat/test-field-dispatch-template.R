@@ -7,9 +7,12 @@
 # (helper-legacy-fields.R), in the server's environment.  The two HTML
 # strings must be the same.  Values: none (the default shown), "(none)"
 # (tflspec::tfl_unset()) and the values field_samples() gives the field's
-# type.  The callers' four ways: the dialog's required and more arguments
-# (the suggestion, the data rows), the template card's (its args, rows and
-# the "(none)" of a study reference), and the report's set (tpl_pop_widget()).
+# type.  The callers' ways: the dialog's required and more arguments (the
+# suggestion, the data rows) and the template card's (its args, rows and the
+# "(none)" of a study reference).  The argument of role population is left
+# out: it was a look of its own before (the report's set control), it is a
+# pick of the study's populations now (canon 12-21, a change on purpose;
+# its own tests in test-srv-add-report-gaps.R).
 
 # a field's HTML (an error: its message -- both must fail alike); an id
 # drawn at random by a widget made the same in both
@@ -65,7 +68,9 @@ test_that("every template field draws as before the dispatcher (the sample's ser
         ds <- prm$data$default
         drows <- .tpl_data_rows(n, params = prm_all)
         id <- function(a) paste0("mtpl_", .tpl_id_part(n), "__", .tpl_id_part(a))
+        role <- .tpl_role_arg(prm_all)
         for (x in prm_all) {
+          if (identical(x$name, role)) next
           type <- .tpl_type(x)
           acc$types <- c(acc$types, type)
           for (v in .tdispatch_values(x, n, type)) {
@@ -82,21 +87,13 @@ test_that("every template field draws as before the dispatcher (the sample's ser
             }
           }
         }
-        # (the report's set, asked first in the dialog)
-        px <- .tpl_pop_param(prm_all)
-        if (!is.null(px)) {
-          px$unset <- "stop"
-          for (v in list(NULL, "SAF")) {
-            same(sprintf("%s: report set = %s", n, .tdispatch_show(v)), id("population"), px, v,
-                 label = shiny::span("This report's population"), say_first = TRUE, tpl = n)
-          }
-        }
       }
     })))
   # (the walk reached the templates and the fields' types)
   expect_true("tflplanner_test/params" %in% acc$tpls)
   expect_gt(length(acc$tpls), 10L)
   expect_true(all(c("r", "levels", "pick", "picks", "text", "flag", "number") %in% acc$types))
+  expect_false("population" %in% acc$types)
   expect_gt(acc$n, 500L)
   expect_identical(utils::head(acc$bad, 20L), character())
 })

@@ -197,9 +197,9 @@ test_that("the dialog's Create waits for an ID and the required arguments, and t
     expect_false("ZZ-5" %in% rv$p$outputs$output_id)
     session$setInputs(mtpl_tflspec_v1_t_summary__by = "TRT01A")
     # the template's other arguments: each its own input, counted in the heading
-    # (population not among them: the report's set control, asked first with
-    # the required ones, its start the template's default SAF -- #868, A2-T)
-    opt0 <- Filter(function(x) !isTRUE(x$required), .tpl_dialog_shown(.tpl_params("tflspec_v1/t_summary")))
+    # (population not among them: a required argument, drawn with the
+    # required ones -- canon 12-21)
+    opt0 <- Filter(function(x) !isTRUE(x$required), .tpl_shown(.tpl_params("tflspec_v1/t_summary")))
     opt <- Filter(function(x) !.tpl_is_key(x), opt0)
     more <- add_html(output$tpl_modal_more$html)
     expect_match(more, sprintf("More arguments (%d)", length(opt)), fixed = TRUE)
@@ -231,6 +231,9 @@ test_that("Add from a template writes the report with its template, the argument
     expect_identical(tp$name, "tflspec_v1/t_summary")
     expect_identical(tp$args$continuous, "AGE")
     expect_identical(tp$args$by, "TRT01A")
+    # (the analysis set: its argument of role population, a field as any
+    # other, and the report's set written with it -- canon 12-21)
+    expect_identical(tp$args$population, "SAF")
     expect_false("missing_row" %in% names(tp$args))
     expect_identical(add_nav(shown, "step"), "content")
     # the panes of a template table
@@ -662,9 +665,8 @@ test_that("the dialog shows a key argument open under the required ones, marked,
   shiny::testServer(server_for(id), {
     session$setInputs(add = 1, modal_type = "table", modal_how = "template",
                       modal_tpl_table = "tflspec_v1/t_hierarchy", modal_id = "")
-    # (the fields the dialog draws: `population` is the report's set control,
-    # not a field, .tpl_dialog_shown())
-    prm <- .tpl_dialog_shown(.tpl_params("tflspec_v1/t_hierarchy"))
+    # (the fields the dialog draws: the shown arguments)
+    prm <- .tpl_shown(.tpl_params("tflspec_v1/t_hierarchy"))
     top <- names(Filter(function(x) !isTRUE(x$required) && .tpl_is_key(x), prm))
     skip_if(!length(top), "this tflspec has no key tier")
     rest <- setdiff(names(Filter(function(x) !isTRUE(x$required), prm)), top)
@@ -811,7 +813,7 @@ test_that("a card's `population` argument write of a figure template: the report
   })
 })
 
-test_that("the dialog has one control for the report's set on every figure template: no population field, the flags note behind its (?) (#868, decided by coordinator 11-26 night)", {
+test_that("the dialog draws a figure template's argument of role population as a pick of the study's populations, one field, the flags note behind its (i) (canon 12-21, #868)", {
   id <- sample_for_add("KMP")
   shown <- watch_add()
   shiny::testServer(server_for(id), {
@@ -827,10 +829,15 @@ test_that("the dialog has one control for the report's set on every figure templ
       session$flushReact()
       box <- tryCatch(output[[sprintf("mtpl_%s___req_box", .tpl_id_part(nm))]]$html, error = function(e) NULL)
       h <- paste0(add_html(add_modal(shown)), add_html(box), add_html(output$tpl_modal_more$html))
-      sel <- sprintf('<select id="mtpl_%s__population"', .tpl_id_part(nm))
-      expect_equal(lengths(regmatches(h, gregexpr(sel, h, fixed = TRUE))), 1L, info = nm)
-      # (the set control, not an argument: no field headed "(population)")
-      expect_false(grepl("Analysis set (population)", h, fixed = TRUE), info = nm)
+      sel <- sprintf('<select [^>]*id="mtpl_%s__population"', .tpl_id_part(nm))
+      expect_equal(lengths(regmatches(h, gregexpr(sel, h))), 1L, info = nm)
+      # (a field as any other, by its definition: a pick of the study's
+      # populations, no control of its own)
+      at <- regexpr(sel, h)
+      fld <- substr(h, at, at + 3000L)
+      for (pid in stats::na.omit(rv$p$ard$populations$population_id)) {
+        expect_match(fld, sprintf('value="%s"', pid), fixed = TRUE, info = nm)
+      }
       # (the flags note is no line under it; it is in the (?) of the control.
       # The dialog's own small lines -- the report type's note, .type_notes --
       # are not it: no small text-muted line says the flags)
@@ -849,26 +856,20 @@ test_that("the dialog has one control for the report's set on every figure templ
   })
 })
 
-test_that("the dialog's set control gives the report's set alone, never an argument: the setter writes it, and the argument where the template takes one (#868, review H5)", {
-  # (tflspec_v1/f_forest_hr: its `population` a parameter -- the setter
-  # writes the argument too.  The dialog gives the set alone, optional)
+test_that("the dialog's argument of role population is an argument as any other: the setter writes the report's set from it (canon 12-21, review H5)", {
+  # (tflspec_v1/f_forest_hr: its `population` of role population, optional)
   v1 <- "tflspec_v1/f_forest_hr"
   skip_if_not(v1 %in% .tpl_list("figure")$name)
   p1 <- .tpl_params(v1)
-  if (is.null(p1$population)) {
-    expect_identical(.tpl_pop_param(p1)$name, "population")
-    expect_false(.tpl_pop_is_arg(p1))
-  } else {
-    expect_true(.tpl_pop_is_arg(p1))
-  }
-  expect_false(isTRUE(.tpl_pop_param(p1)$required))
+  expect_identical(.tpl_role_arg(p1), "population")
+  expect_false(isTRUE(p1$population$required))
   c1 <- .tpl_dialog_args(p1, list(population = "SAF", param = "PFS", by = "TRT01A"))
   expect_null(attr(c1, "missing"))
-  expect_identical(attr(c1, "population"), "SAF")
-  expect_null(c1$population)
+  expect_null(attr(c1, "population"))
+  expect_identical(c1$population, "SAF")
   d1 <- .tpl_dialog_args(p1, list(population = "", param = "PFS", by = "TRT01A"))
   expect_null(attr(d1, "missing"))
-  expect_null(attr(d1, "population"))
+  expect_null(d1$population)
 })
 
 test_that("tflspec_v1's forest_hr, km_simple and f_km made in the dialog with a set: the set on the report's data, and its `population` argument where the template declares one; the report resolves on that set (review H4)", {
@@ -900,7 +901,7 @@ test_that("tflspec_v1's forest_hr, km_simple and f_km made in the dialog with a 
       expect_false(grepl("common:", txt, fixed = TRUE), info = nm)
       expect_false(grepl("join", txt, fixed = TRUE), info = nm)
       # (the template's `population` argument, the same set, where it declares one)
-      if (.tpl_pop_is_arg(.tpl_params(nm))) {
+      if (!is.null(.tpl_role_arg(.tpl_params(nm)))) {
         expect_identical(.tpl_of(rv$p, rid)$args$population, "SAF", info = nm)
       } else {
         expect_null(.tpl_of(rv$p, rid)$args$population, info = nm)
@@ -983,4 +984,67 @@ test_that("one set of labels for the same meaning in the figures: group, referen
   # (the (?) texts say the group, not the treatment arm alone)
   expect_false(any(grepl("投与群", c(ja("The reference arm; empty for the first in the code list."),
                                       ja("The arm compared against the reference")))))
+})
+
+# ---- a template's argument of role population (canon 12-21) ----------------------------------
+
+test_that("a template with no argument of role population: no population field, Create works, no set (canon 12-21)", {
+  id <- sample_for_add("NOROLE")
+  shown <- watch_add()
+  # (t_summary as a template with no such argument: a best practice of a
+  # template, no feature of the package -- nothing asks for a set)
+  orig <- .tpl_params
+  local_mocked_bindings(.tpl_params = function(name) {
+    p <- orig(name)
+    if (identical(name, "tflspec_v1/t_summary")) p$population <- NULL
+    p
+  })
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template",
+                      modal_tpl_table = "tflspec_v1/t_summary", modal_id = "NR-1", modal_desc = "")
+    session$flushReact()
+    h <- paste0(add_html(add_modal(shown)), add_html(output$tpl_modal_more$html),
+                add_html(tryCatch(output$mtpl_tflspec_v1_t_summary___req_box$html, error = function(e) NULL)))
+    expect_false(grepl("mtpl_tflspec_v1_t_summary__population", h, fixed = TRUE))
+    expect_match(h, 'id="mtpl_tflspec_v1_t_summary__by"', fixed = TRUE)
+    session$setInputs(mtpl_tflspec_v1_t_summary__by = "TRT01A")
+    suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
+    expect_false(any(grepl("Fill in the required", add_notes(shown), fixed = TRUE)))
+    expect_true("T-NR-1" %in% rv$p$outputs$output_id)
+    expect_null(.tpl_of(rv$p, "T-NR-1")$args$population)
+    # (the report list: a dash, no set)
+    rows <- .report_rows(rv$p)
+    expect_identical(rows$population[rows$output_id == "T-NR-1"], "\u2014")
+  })
+})
+
+test_that("the argument of role population is a pick of the study's populations; choosing it writes the report's set (canon 12-21)", {
+  id <- sample_for_add("ROLE")
+  shown <- watch_add()
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template",
+                      modal_tpl_table = "tflspec_v1/t_summary", modal_id = "RP-1", modal_desc = "")
+    session$flushReact()
+    h <- paste0(add_html(add_modal(shown)),
+                add_html(tryCatch(output$mtpl_tflspec_v1_t_summary___req_box$html, error = function(e) NULL)))
+    at <- regexpr('<select [^>]*id="mtpl_tflspec_v1_t_summary__population"', h)
+    expect_true(at > 0)
+    fld <- substr(h, at, at + 3000L)
+    pops <- as.character(stats::na.omit(rv$p$ard$populations$population_id))
+    expect_gt(length(pops), 0L)
+    for (pid in pops) expect_match(fld, sprintf('value="%s"', pid), fixed = TRUE)
+    # (a pick, as its definition says: a selectize, its options in the
+    # script after it -- not the native select the set control was)
+    expect_match(fld, 'data-for="mtpl_tflspec_v1_t_summary__population"', fixed = TRUE)
+    # (chosen: the argument written, and the report's set with it)
+    session$setInputs(mtpl_tflspec_v1_t_summary__population = pops[[1L]],
+                      mtpl_tflspec_v1_t_summary__by = "TRT01A")
+    suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
+    expect_identical(.tpl_of(rv$p, "T-RP-1")$args$population, pops[[1L]])
+    expect_identical(.o_population(rv$p$spec$outputs[["T-RP-1"]]), pops[[1L]])
+    rows <- .report_rows(rv$p)
+    expect_identical(rows$population[rows$output_id == "T-RP-1"], pops[[1L]])
+  })
 })
