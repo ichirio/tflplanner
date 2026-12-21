@@ -11,6 +11,12 @@
 #  them it is no report, an error (10/24).
 # ============================================================================
 
+# The functions a listing's content may call: the listing cards the AI
+# check knows -- the ones a listing template places, plan_empty (its
+# empty_text), plan_hide and plan_row_group (by)
+.ai_listing_functions <- c("plan_listing", "plan_paginate_rows", "plan_blanks", "plan_empty",
+                           "plan_hide", "plan_row_group")
+
 .ai_check_listing_output <- function(o, at, context, vars, from_template = FALSE, lists = NULL) {
   p <- .ai_problems()
   add <- function(where, what, severity = "error") {
@@ -102,9 +108,9 @@
   for (j in seq_along(o[["content"]])) {
     it <- o[["content"]][[j]]
     w <- sprintf("content[%d] %s", j, it$fn)
-    if (!it$fn %in% tflspec::.ai_listing_functions) {
+    if (!it$fn %in% .ai_listing_functions) {
       add(w, sprintf("%s is not a function of a listing's content; they are %s", it$fn,
-                     paste(tflspec::.ai_listing_functions, collapse = ", ")))
+                     paste(.ai_listing_functions, collapse = ", ")))
       next
     }
     chk <- tflspec::tfl_schema_check(checked[[j]])
