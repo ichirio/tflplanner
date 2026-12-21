@@ -374,7 +374,7 @@ test_that("a step's right is SPEC | Code | Result, the form on its left", {
   }
   for (id in c("ard_right", "table_right", "lf_right", "fig_right", "dc_right", "cc_right", "page_right")) {
     # (a template report's: SPEC, then the ARD's own two -- #440, #514)
-    want <- if (id %in% c("table_right", "lf_right", "fig_right")) c("spec", "ard_code", "ard", "code", "result") else
+    want <- if (id %in% c("table_right", "lf_right", "fig_right")) c("spec", "data", "ard_code", "ard", "code", "result") else
       c("spec", "code", "result")
     expect_identical(vals(id), want, info = id)
   }
@@ -390,6 +390,44 @@ test_that("a step's right is SPEC | Code | Result, the form on its left", {
   expect_false(grepl("textarea", pane("code"), fixed = TRUE))
   # the page: its program is its Code (no sub-tab of its own)
   expect_identical(length(ui$find("#page_nav")$selectedTags()), 0L)
+})
+
+test_that("every step of making a report has the one preview column beside it, outside the steps (#1234)", {
+  ui <- htmltools::tagQuery(app_ui())
+  make <- ui$find("#rp_make")
+  expect_length(make$selectedTags(), 1L)
+  # its two parts: the steps on the left, the preview column on the right
+  kids <- make$children()$selectedTags()
+  expect_identical(unname(vapply(kids, function(x) x$attribs$class %||% "", "")), c("rp-make-left", "rp-preview-col"))
+  left <- as.character(kids[[1L]])
+  col <- as.character(kids[[2L]])
+  # the steps are on the left, each kind's preview (and the page's) in the column only
+  steps <- make$find(".rp-make-left")$find(".tab-pane")$selectedTags()
+  v <- vapply(steps, function(x) x$attribs[["data-value"]] %||% "", "")
+  expect_true(all(c("data", "ard", "content", "page") %in% v))
+  for (id in c("table_right", "lf_right", "fig_right", "page_right", "builder_preview", "tpl_fig_out",
+               "lf_preview_out", "page_sample", "tpl_data_code", "tpl_data_sets_fig")) {
+    expect_true(grepl(sprintf('id="%s"', id), col, fixed = TRUE), info = id)
+    expect_false(grepl(sprintf('id="%s"', id), left, fixed = TRUE), info = id)
+  }
+  # the column is shown in every step of a template report: a rule that
+  # hides it by the step is a code report's only (its data and analysis
+  # steps have panes of their own)
+  css <- strsplit(.preview_col_css, "\n", fixed = FALSE)[[1L]]
+  hide <- grep("rp-preview-col \\{ display: none", css, value = TRUE)
+  by_step <- grep("data-step", hide, value = TRUE, fixed = TRUE)
+  expect_gt(length(by_step), 0L)
+  expect_true(all(startsWith(trimws(by_step), "body:not(.rp-tpl)")))
+  # in it: each kind's tabs in the data, analysis and content steps, the page's in the page step
+  conds <- regmatches(col, gregexpr('data-display-if="[^"]*"', col))[[1L]]
+  conds <- gsub("&#39;", "'", conds, fixed = TRUE)
+  expect_identical(sum(grepl("input.step != 'page'", conds, fixed = TRUE)), 3L)
+  expect_identical(sum(grepl("input.step == 'page'", conds, fixed = TRUE)), 1L)
+  # wide: side by side, the divider dragged, folded by a button and open by default
+  expect_true(grepl("rp-preview-grip", col, fixed = TRUE))
+  expect_true(grepl('id="rp_preview_fold"', col, fixed = TRUE))
+  expect_true(grepl("fold(read(KEY_OPEN) !== '0')", .preview_col_js, fixed = TRUE))
+  expect_true(grepl("@media (max-width: 991.98px)", .preview_col_css, fixed = TRUE))
 })
 
 test_that("the top tabs are the flow, and a report is made in its steps", {
@@ -642,7 +680,7 @@ test_that("step 3: the page's sheets on the left, Result first, SPEC read only",
   ui <- as.character(app_ui())
   # the sheets are the input (left), not a tab of the right
   i_sheet <- regexpr("page_sheet", ui, fixed = TRUE)
-  i_tabs <- regexpr("page_right", ui, fixed = TRUE)
+  i_tabs <- regexpr('id="page_right"', ui, fixed = TRUE)
   expect_true(i_sheet > 0 && i_tabs > i_sheet)
   # Result shown first; the page at its actual size with a fit toggle
   expect_match(ui, "page_fit", fixed = TRUE)
@@ -691,4 +729,52 @@ test_that("an input left by an earlier session is not read as this form's (the T
     session$elapse(1000)
     expect_identical(total(), "Total")
   })
+})
+test_that("each step's preview keeps its head in view: only the tab shown scrolls, and Update preview keeps the tab (#1234)", {
+  css <- .preview_col_css
+  panes <- ":is(.rp-b-right, .rp-tpl-right, .rp-page-right)"
+  # (the boxes around the tab row clip -- not hidden: a hidden box can be
+  # scrolled, which takes the tab row out of view)
+  for (box in c(paste0(".rp-preview-col ", panes, " {"),
+                paste0(".rp-preview-col ", panes, " > .rp-tabs {"),
+                paste0(".rp-preview-col ", panes, " > .rp-tabs > .tabbable {"),
+                paste0(".rp-preview-col ", panes, " > .rp-tabs > .tabbable > .tab-content {"))) {
+    at <- regexpr(box, css, fixed = TRUE)
+    expect_true(at > 0, info = box)
+    rule <- substr(css, at, at + attr(at, "match.length") + 200L)
+    expect_match(sub("}.*", "", rule), "overflow: clip", fixed = TRUE, info = box)
+  }
+  at <- regexpr(paste0(panes, " > .rp-tabs > .tabbable > .tab-content > .tab-pane.active {"), css, fixed = TRUE)
+  expect_true(at > 0)
+  expect_match(sub("}.*", "", substr(css, at, at + 300L)), "overflow-y: auto", fixed = TRUE)
+  # every step's Update preview above its tabs, not in a tab
+  ui <- paste(as.character(app_ui()), collapse = "\n")
+  pr <- regmatches(ui, regexpr('<div class="rp-page-right">[\\s\\S]*?class="rp-tabs', ui, perl = TRUE))
+  expect_match(pr, 'id="page_fetch"', fixed = TRUE)
+  # a report's preview never moves its tabs: only the user's click or a step opened
+  src <- paste(deparse(.srv_add_report), collapse = "\n")
+  for (nav in c("table_right", "lf_right", "fig_right")) {
+    expect_false(grepl(paste0("nav_select(\"", nav), src, fixed = TRUE), info = nav)
+  }
+  expect_false(grepl("tpl_show_result", src, fixed = TRUE))
+})
+test_that("making a report at a narrow width: the report list starts folded, the steps on one line (#1234)", {
+  js <- .preview_col_js
+  # (below 1280 px the list beside the steps starts folded; the user's open
+  # or fold is kept in the browser and wins)
+  expect_match(js, "var KEY_SIDE = 'tflplanner.side_open';", fixed = TRUE)
+  expect_match(js, "mine === '1' ? true : mine === '0' ? false : window.innerWidth >= 1280", fixed = TRUE)
+  expect_match(js, "store(KEY_SIDE, l.classList.contains('sidebar-collapsed') ? '0' : '1')", fixed = TRUE)
+  ui <- paste(as.character(app_ui()), collapse = "\n")
+  expect_match(ui, 'id="side"', fixed = TRUE)
+  # (the step pills never wrap)
+  expect_match(.preview_col_css, "#step { flex-wrap: nowrap;", fixed = TRUE)
+  # (a card's parts placed on a condition: folded to one line with their count)
+  d <- data.frame(kind = "card", fn = "plan_total", position = 1L, id = NA_character_, placed = FALSE,
+                  param = "total", stringsAsFactors = FALSE)
+  d$value <- list(NULL)
+  d$expect <- list(TRUE)
+  h <- as.character(.tpl_conditions_ui(d))
+  expect_match(h, "<details class=\"rp-tpl-when", fixed = TRUE)
+  expect_match(h, "<summary class=\"text-muted mb-1\">Parts placed on a condition (1)</summary>", fixed = TRUE)
 })
