@@ -207,6 +207,17 @@ test_that("the drafts checked: tflspec's list (reports, next_steps, assumptions)
   expect_identical(unname(n$status), c(as.integer(s1 == "ok"), as.integer(s1 == "warning"), 2L, 2L))
 })
 
+test_that("the status line counts each report once: a conventions request lists reports of other requests (#1203 G14)", {
+  r <- data.frame(request = c("General-conventions", "T-DM", "F-KM"),
+                  outputs = c("14.1.1, 14.1.2, 14.2.1", "14.1.1, 14.1.2", "14.2.1"),
+                  n = c(3L, 2L, 1L), drafts = c(2L, 2L, 0L),
+                  drafted = c("14.1.1, 14.1.2", "14.1.1, 14.1.2", ""), stringsAsFactors = FALSE)
+  n <- .ai_counts(r)
+  expect_identical(n$requests, 3L)
+  expect_identical(n$reports, 3L)
+  expect_identical(n$drafts, 2L)
+})
+
 test_that("what a draft leaves to confirm: listed by .ai_confirm(), the drafts' and the study's", {
   local_home()
   path <- ai_study(register = FALSE)

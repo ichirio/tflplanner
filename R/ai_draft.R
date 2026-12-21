@@ -58,10 +58,13 @@
   d$family <- ifelse(is.na(d$family), .ai_family_of(d$request), d$family)
   dr <- lapply(d$outputs, function(o) .ai_request_drafts(path, o))
   d$drafts <- vapply(dr, function(x) x$n, 0L)
+  # (the reports that have one, for counts over requests: a report two
+  # requests list -- a conventions request and its own -- is one report)
+  d$drafted <- vapply(dr, function(x) paste(x$ids, collapse = ", "), "")
   d$draft_time <- do.call(c, c(list(as.POSIXct(character())), lapply(dr, function(x) x$time)))
   # (the workbook a request's reports come from)
   if (is.null(d$book)) d$book <- rep(NA_character_, nrow(d))
-  d <- d[c("request", "family", "outputs", "n", "chars", "file", "drafts", "draft_time", "book")]
+  d <- d[c("request", "family", "outputs", "n", "chars", "file", "drafts", "drafted", "draft_time", "book")]
   rownames(d) <- NULL
   d
 }
@@ -73,7 +76,7 @@
   ids <- ids[nzchar(ids)]
   f <- file.path(path, .ai_drafts_dir, paste0(ids, ".yml"))
   have <- file.exists(f)
-  list(n = sum(have), of = length(ids),
+  list(n = sum(have), of = length(ids), ids = ids[have],
        time = if (any(have)) max(file.mtime(f[have])) else as.POSIXct(NA))
 }
 
@@ -383,8 +386,15 @@
 .ai_counts <- function(requests, collected = NULL) {
   r <- collected$reports
   st <- if (is.null(r)) character() else r$status
-  list(requests = nrow(requests), drafts = sum(requests$drafts),
-       reports = sum(requests$n),
+  # (each report once, though two requests list it: a conventions request
+  # and the report's own -- as step 4's list counts them)
+  ids <- function(x) {
+    v <- trimws(unlist(strsplit(as.character(x %||% character()), ",", fixed = TRUE)))
+    unique(v[!is.na(v) & nzchar(v)])
+  }
+  reports <- ids(requests$outputs)
+  list(requests = nrow(requests), drafts = length(intersect(ids(requests$drafted), reports)),
+       reports = length(reports),
        status = vapply(names(.ai_status_rank), function(s) sum(st == s), 0L))
 }
 
