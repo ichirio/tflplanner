@@ -774,3 +774,36 @@ test_that("making a report at a narrow width: the report list starts folded, the
   expect_match(h, "<details class=\"rp-tpl-when", fixed = TRUE)
   expect_match(h, "<summary class=\"text-muted mb-1\">Parts placed on a condition (1)</summary>", fixed = TRUE)
 })
+
+test_that("Create report at 992 px and wider (mode c): the cards scroll in their box, the preview has one bar, the page does not scroll", {
+  # (one switch: the body's class, from .rp_scroll_mode)
+  expect_identical(.rp_scroll_mode, "c")
+  ui <- paste(as.character(app_ui()), collapse = "\n")
+  expect_match(ui, "document.body.classList.add('rp-scroll-c')", fixed = TRUE)
+  css <- .scroll_c_css
+  # every rule is under the class and the wide media: "a" and narrow windows scroll the page
+  rules <- grep("\\{", strsplit(css, "\n", fixed = TRUE)[[1L]], value = TRUE)
+  rules <- rules[!grepl("@media", rules, fixed = TRUE) & grepl("^\\s+body", rules)]
+  expect_true(length(rules) >= 6L)
+  expect_true(all(startsWith(trimws(rules), "body.rp-scroll-c ")))
+  expect_match(css, "@media (min-width: 992px)", fixed = TRUE)
+  # the box fits the window; the cards scroll in it; the column fills it
+  expect_match(css, "body.rp-scroll-c .rp-make { height: var(--rp-make-h", fixed = TRUE)
+  expect_match(css, "body.rp-scroll-c .rp-make-left { height: 100%; overflow-y: auto;", fixed = TRUE)
+  expect_match(css, "body.rp-scroll-c .rp-preview-col { position: relative; top: auto; height: 100%; }", fixed = TRUE)
+  # no bar inside a tab: code and tables grow
+  expect_match(css, ".rp-preview-col .tab-pane pre { max-height: none; resize: none; }", fixed = TRUE)
+  expect_match(css, ".rp-preview-col .tab-pane .dataTables_scrollBody { max-height: none !important; }", fixed = TRUE)
+  # (the room under the last card stays in the cards' box)
+  expect_match(.tpl_css, ".rp-builder-cards { padding-bottom: 45vh; }", fixed = TRUE)
+  # the cards' scroll, whichever box has it: no window scroll of the cards left
+  js <- .scroll_c_js
+  for (f in c("window.rpScrollY", "window.rpScrollTo", "window.rpScrollBy", "window.rpScrollToEl",
+              "--rp-make-h", "--rp-bar-h", "'{\\\"strategy\\\":\\\"fixed\\\"}'")) {
+    expect_true(grepl(f, js, fixed = TRUE), info = f)
+  }
+  for (code in list(.tpl_js, .page_form_js, .updating_js)) {
+    expect_false(grepl("window.scrollTo(", code, fixed = TRUE))
+    expect_false(grepl("window.scrollY", code, fixed = TRUE))
+  }
+})

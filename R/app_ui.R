@@ -818,6 +818,11 @@ app_ui <- function(lang = "en") {
                             shiny::tags$script(shiny::HTML(.help_tip_js)),
                             shiny::tags$script(shiny::HTML(.result_tabs_js)),
                             shiny::tags$script(shiny::HTML(.preview_col_js)),
+                            # (how the page scrolls: .rp_scroll_mode)
+                            shiny::tags$style(shiny::HTML(.scroll_c_css)),
+                            shiny::tags$script(shiny::HTML(.scroll_c_js)),
+                            if (identical(.rp_scroll_mode, "c")) shiny::tags$script(shiny::HTML(
+                              "$(function() { document.body.classList.add('rp-scroll-c'); });")),
                             shiny::tags$script(shiny::HTML(.fit_js)),
                             shiny::tags$script(shiny::HTML(.unsaved_js)),
                             shiny::tags$script(shiny::HTML(.modal_scroll_js)),

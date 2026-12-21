@@ -251,6 +251,99 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
 }
 "
 
+# How the page scrolls in "Create report" at 992 px and wider:
+#   "c": the page does not scroll; the cards on the left scroll in their
+#        own box, and the preview column on the right has one scroll bar,
+#        for the tab shown, with its head (Update preview, the ARD's line,
+#        the tab row) left in place;
+#   "a": the page scrolls, with the preview column sticky beside it.
+# The mode is the body's class (rp-scroll-c).  To switch to "a", set this
+# to "a": .scroll_c_css then matches nothing and the page scrolls.  Narrow
+# windows, and the panes one above the other, scroll the page in both.
+.rp_scroll_mode <- "c"
+
+# Mode "c" (.rp_scroll_mode): the box #rp_make takes the window's height
+# below what is above it (--rp-make-h, .scroll_c_js); in it the cards
+# scroll (the room under the last card, .rp-builder-cards, is in their
+# box) and the preview column fills it.  No scroll bar inside a tab: code
+# and tables grow to their height.  The panes of a code report's own steps
+# in the left box (SPEC | Code | Result) stick to its top, not the page's.
+.scroll_c_css <- "
+@media (min-width: 992px) {
+  body.rp-scroll-c .rp-make { height: var(--rp-make-h, calc(100vh - 14rem)); align-items: stretch; }
+  body.rp-scroll-c .rp-make-left { height: 100%; overflow-y: auto; overflow-x: hidden;
+    overscroll-behavior: contain; }
+  body.rp-scroll-c .rp-preview-col { position: relative; top: auto; height: 100%; }
+  body.rp-scroll-c .rp-preview-col :is(.rp-b-right, .rp-tpl-right, .rp-page-right) {
+    height: calc(var(--rp-make-h, calc(100vh - 14rem)) - var(--rp-bar-h, 1.75rem)); }
+  body.rp-scroll-c .rp-preview-col .tab-pane pre { max-height: none; resize: none; }
+  body.rp-scroll-c .rp-preview-col .tab-pane .dataTables_scrollBody { max-height: none !important; }
+  body.rp-scroll-c .rp-make-left :is(.rp-tabs, .rp-b-right) { top: .5rem;
+    max-height: calc(var(--rp-make-h, 100vh) - 1rem); }
+  body.rp-scroll-c .rp-make-left .rp-b-right,
+  body.rp-scroll-c .rp-make-left .rp-split:not(.rp-lay-stack):not(.rp-lay-one) > .rp-tabs {
+    height: calc(var(--rp-make-h, 100vh) - 1rem); }
+}
+"
+
+# Mode "c": --rp-make-h, the height #rp_make has so that the page fits the
+# window (again as the window or what is above it changes), and
+# --rp-bar-h, the preview column's bar.  rpScrollY(), rpScrollTo(),
+# rpScrollBy(), rpScrollToEl(): the scroll of the cards, whichever box
+# scrolls them (the left box in mode \"c\", else the page -- an element
+# brought up under the page's sticky bar, --rp-top).  A menu in the left
+# box opens over it, not cut at its edge (Popper's fixed strategy).
+.scroll_c_js <- "
+(function() {
+  function wide() { return window.matchMedia('(min-width: 992px)').matches; }
+  function on() { return document.body.classList.contains('rp-scroll-c') && wide(); }
+  var last = null;
+  function size() {
+    var m = document.getElementById('rp_make');
+    if (!m || !m.offsetParent || !on()) return;
+    var root = document.documentElement;
+    var top = m.getBoundingClientRect().top + window.scrollY;
+    var h = Math.max(320, Math.floor(window.innerHeight - top - 12));
+    root.style.setProperty('--rp-make-h', h + 'px');
+    // (what is below it: the page would scroll by as much)
+    var extra = root.scrollHeight - window.innerHeight;
+    if (extra > 0 && h - extra >= 320) { h -= extra; root.style.setProperty('--rp-make-h', h + 'px'); }
+    var bar = m.querySelector('.rp-preview-bar');
+    if (bar) root.style.setProperty('--rp-bar-h', bar.offsetHeight + 'px');
+    last = h;
+  }
+  var t = null;
+  function later() { clearTimeout(t); t = setTimeout(size, 50); }
+  $(window).on('resize', later);
+  $(document).on('shown.bs.tab shiny:value', later);
+  if (window.ResizeObserver) $(function() {
+    new ResizeObserver(later).observe(document.body);
+  });
+  window.rpLeftScroller = function() {
+    var l = document.querySelector('.rp-make-left');
+    return l && on() && l.offsetParent && getComputedStyle(l).overflowY === 'auto' ? l : null;
+  };
+  window.rpScrollY = function() { var s = rpLeftScroller(); return s ? s.scrollTop : window.scrollY; };
+  window.rpScrollTo = function(y) { var s = rpLeftScroller(); if (s) s.scrollTop = y; else window.scrollTo(0, y); };
+  window.rpScrollBy = function(dy) {
+    var s = rpLeftScroller();
+    if (s) s.scrollTop += dy; else window.scrollBy({top: dy, behavior: 'instant'});
+  };
+  window.rpScrollToEl = function(el, pad) {
+    var s = rpLeftScroller();
+    pad = pad || 12;
+    if (s) { s.scrollTop += el.getBoundingClientRect().top - s.getBoundingClientRect().top - pad; return; }
+    var bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rp-top')) || 0;
+    window.scrollTo({top: Math.max(0, window.scrollY + el.getBoundingClientRect().top - bar - pad), behavior: 'instant'});
+  };
+  $(document).on('mousedown keydown', '.rp-make-left [data-bs-toggle=dropdown]', function() {
+    if (on() && !this.hasAttribute('data-bs-popper-config')) {
+      this.setAttribute('data-bs-popper-config', '{\"strategy\":\"fixed\"}');
+    }
+  });
+})();
+"
+
 .preview_col_js <- "
 (function() {
   var KEY_W = 'tflplanner.preview_w', KEY_OPEN = 'tflplanner.preview_open';

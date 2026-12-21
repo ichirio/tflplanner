@@ -1756,8 +1756,7 @@ $(document).on('shiny:connected', function() {
       c[0].style.scrollMarginTop = (bar + 12) + 'px';
       // (at once: the page's smooth scrolling would be cut short by the
       // drawing still going on)
-      window.scrollTo({top: Math.max(0, window.scrollY + c[0].getBoundingClientRect().top - bar - 12),
-                       behavior: 'instant'});
+      rpScrollToEl(c[0], 12);
       if (first) setTimeout(function() { c.removeClass('rp-card-flash'); }, 1900);
     }, 120);
   }
