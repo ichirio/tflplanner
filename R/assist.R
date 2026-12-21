@@ -393,7 +393,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
     stop(.problem(
       paste0("The ARD code of '", output_id, "' did not run",
              if (!is.na(why_shown)) paste0(": ", sub("\\.+$", "", why_shown)) else "", ".",
-             .problem_hint(why)),
+             .problem_hint(why, log)),
       detail = log))
   }
   res <- readRDS(f_out)

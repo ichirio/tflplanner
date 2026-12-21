@@ -97,6 +97,23 @@ test_that("R's error output becomes one line and, when known, the next step", {
   expect_identical(.first_error(c("Error in some_long_call(a, b) :", "  the message")),
                    "the message")
   expect_true(is.na(.first_error("all went well")))
+  expect_identical(.first_error("all went well", none = "It did not run."), "It did not run.")
+  # R's Japanese lines, and the marked line before them (#1299)
+  expect_identical(.first_error(c("f(x) \u3067\u30a8\u30e9\u30fc: object 'x' not found", "Execution halted")),
+                   "object 'x' not found")
+  expect_identical(.first_error("\u30a8\u30e9\u30fc: boom"), "boom")
+  expect_identical(.first_error(c("some_long_call(a, b) \u3067\u30a8\u30e9\u30fc: ", "  the message")),
+                   "the message")
+  expect_identical(.first_error(c(paste0(.error_marker, "the reason"), "f() \u3067\u30a8\u30e9\u30fc: the")),
+                   "the reason")
+  expect_identical(.first_error("Error in f(): boom"), "boom")
+  # the marked line's class and package; R's Japanese text without one
+  marked <- c(paste0(.error_marker, "[packageNotFoundError package=dummypkg] any text"), "Execution halted")
+  expect_identical(.first_error(marked), "any text")
+  expect_match(.problem_hint("any text", marked), "install.packages(\"dummypkg\")", fixed = TRUE)
+  expect_identical(.problem_hint("x", paste0(.error_marker, "[simpleError] x")), "")
+  ja <- "\u2018dummypkg\u2019 \u3068\u3044\u3046\u540d\u524d\u306e\u30d1\u30c3\u30b1\u30fc\u30b8\u306f\u3042\u308a\u307e\u305b\u3093"
+  expect_match(.problem_hint(ja), "install.packages(\"dummypkg\")", fixed = TRUE)
   expect_identical(.problem_hint(NA_character_), "")
 })
 
