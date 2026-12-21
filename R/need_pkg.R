@@ -9,6 +9,13 @@
   vapply(pkg, function(p) requireNamespace(p, quietly = TRUE), NA, USE.NAMES = FALSE)
 }
 
+# Whether each package is in the library, without loading it: what a list
+# offers (loading each package a list names took a second at the app's
+# start); a run still asks .pkg_installed()
+.pkg_found <- function(pkg) {
+  vapply(pkg, function(p) nzchar(system.file(package = p)), NA, USE.NAMES = FALSE)
+}
+
 # The packages only the app (run_app(), its UI and server) uses.  They are
 # in Suggests, so the functions without the app work without them;
 # run_app() checks them first.  DESCRIPTION's Suggests names the same
@@ -174,7 +181,7 @@
 .ard_functions_offered <- function(f = tflspec::tfl_ard_functions(installed = FALSE)) {
   needs <- lapply(f$call, .ard_fn_needs)
   pk <- unique(unlist(needs))
-  have <- stats::setNames(.pkg_installed(pk), pk)
+  have <- stats::setNames(.pkg_found(pk), pk)
   f$needs <- vapply(needs, function(n) paste(n[!have[n]], collapse = ","), "")
   # (one the installed version lacks, its package there: not listed, as before)
   f <- f[f$installed | nzchar(f$needs), , drop = FALSE]
