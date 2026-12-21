@@ -21,10 +21,12 @@
 # stream.  Returns processx::run()'s list (`status`, `stdout`, `timeout`); an
 # error in the child is not an R error here: the caller reads `status` or the
 # result file it asked the script to save (and .first_error() of `stdout`).
+# A script given here starts with .error_marker_line(): its error's message
+# is written in a form .first_error() reads in any language.
 .run_rscript <- function(script, wd, timeout, file = tempfile(fileext = ".R"),
                          warm = FALSE) {
   if (!is.null(script)) {
-    writeLines(enc2utf8(script), file, useBytes = TRUE)
+    writeLines(enc2utf8(c(.error_marker_line(), script)), file, useBytes = TRUE)
   }
   # (a preview's: in the R started ahead for it, R/preview_worker.R)
   if (isTRUE(warm)) {
@@ -36,19 +38,37 @@
                 timeout = timeout, stderr_to_stdout = TRUE)
 }
 
-# What R's output says went wrong, in one line: the first "Error" line
-# without the call it names ("Error in library(x) : there is no package
-# called 'x'" -> "there is no package called 'x'").  NA when there is none.
-.first_error <- function(output) {
-  lines <- unlist(strsplit(paste(output, collapse = "\n"), "\n", fixed = TRUE))
-  i <- grep("^Error", lines)[1L]
-  if (is.na(i)) return(NA_character_)
-  # R writes "Error in <call> : <message>" or "Error: <message>"
-  msg <- sub("^Error: ", "", sub("^Error in .*? : ", "", lines[i], perl = TRUE))
-  # a long call puts the message on the next line: "Error in <call> :"
-  if ((!nzchar(trimws(msg)) || grepl(":\\s*$", msg)) && i < length(lines)) {
-    msg <- lines[i + 1L]
-  }
+# A child R's error, said whatever language R speaks there (#1299): the
+# script's first line, a global handler that writes the message of an error
+# nothing in the script catches as one marked line, before R's own
+# "Error ..." lines (an error a tryCatch() or try() takes is not written)
+.error_marker <- "<<tflplanner-error>>"
+.error_marker_line <- function() {
+  sprintf(paste0("globalCallingHandlers(error = function(e) cat(\"\\n%s\", ",
+                 "gsub(\"[\\r\\n]+\", \" \", conditionMessage(e)), \"\\n\", sep = \"\"))"),
+          .error_marker)
+}
+
+# What R's output says went wrong, in one line: the marked message
+# (.error_marker_line()), else the first error line R wrote, without the
+# call it names ("Error in library(x) : there is no package called 'x'" ->
+# "there is no package called 'x'"), in English or Japanese (the languages
+# the app speaks; a program run as it is, with no marker line).  `none`
+# when there is none.
+.first_error <- function(output, none = NA_character_) {
+  lines <- unlist(strsplit(paste(output, collapse = "\n"), "\r?\n"))
+  m <- trimws(substring(lines[startsWith(lines, .error_marker)], nchar(.error_marker) + 1L))
+  if (length(m) && nzchar(m[1L])) return(m[1L])
+  # R writes "Error in <call> : <message>" or "Error: <message>"; in
+  # Japanese "<call> \u3067\u30a8\u30e9\u30fc: <message>" or "\u30a8\u30e9\u30fc: <message>"
+  # (a log written by hand may have "Error in <call>: <message>")
+  head <- paste0("^(Error in .*? :|Error in .*?:|Error:|.*? \u3067\u30a8\u30e9\u30fc:|",
+                 "\u30a8\u30e9\u30fc:)\\s*")
+  i <- grep(head, lines, perl = TRUE)[1L]
+  if (is.na(i)) return(none)
+  msg <- sub(head, "", lines[i], perl = TRUE)
+  # a long call puts the message on the next line
+  if (!nzchar(trimws(msg)) && i < length(lines)) msg <- lines[i + 1L]
   trimws(msg)
 }
 

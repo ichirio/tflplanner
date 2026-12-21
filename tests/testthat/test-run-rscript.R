@@ -32,3 +32,25 @@ test_that(".run_rscript() returns an error of the child instead of raising it", 
   expect_identical(px$status, 0L)
   expect_match(px$stdout, "ran")
 })
+
+test_that("a child's error is said in any language R speaks there (#1299)", {
+  skip_on_cran()
+  wd <- tempfile("rs")
+  dir.create(wd)
+  on.exit(unlink(wd, recursive = TRUE), add = TRUE)
+  withr::local_envvar(LANGUAGE = "ja")
+  # (a long call: R writes the message on the next line; an error the
+  # script catches itself is not the one said)
+  script <- c("x <- tryCatch(stop(\"caught\"), error = function(e) 1)",
+              "try(stop(\"tried\"), silent = TRUE)",
+              "check_dummy_population <- function(population, analysis_set, by) stop(\"DUMMY set not found\\nsecond line\")",
+              "check_dummy_population(\"DUMMY-SET-001\", analysis_set = \"DUMMY\", by = \"ARM_A\")")
+  px <- .run_rscript(script, wd, 60)
+  expect_false(identical(px$status, 0L))
+  expect_identical(.first_error(px$stdout), "DUMMY set not found second line")
+  # a file run as it is (no marker line): R's own Japanese line
+  f <- file.path(wd, "p.R")
+  writeLines("stop(\"made-up failure\")", f)
+  px <- .run_rscript(NULL, wd, 60, file = f)
+  expect_identical(.first_error(px$stdout), "made-up failure")
+})

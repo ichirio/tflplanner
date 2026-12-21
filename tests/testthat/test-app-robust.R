@@ -97,6 +97,16 @@ test_that("R's error output becomes one line and, when known, the next step", {
   expect_identical(.first_error(c("Error in some_long_call(a, b) :", "  the message")),
                    "the message")
   expect_true(is.na(.first_error("all went well")))
+  expect_identical(.first_error("all went well", none = "It did not run."), "It did not run.")
+  # R's Japanese lines, and the marked line before them (#1299)
+  expect_identical(.first_error(c("f(x) \u3067\u30a8\u30e9\u30fc: object 'x' not found", "Execution halted")),
+                   "object 'x' not found")
+  expect_identical(.first_error("\u30a8\u30e9\u30fc: boom"), "boom")
+  expect_identical(.first_error(c("some_long_call(a, b) \u3067\u30a8\u30e9\u30fc: ", "  the message")),
+                   "the message")
+  expect_identical(.first_error(c(paste0(.error_marker, "the reason"), "f() \u3067\u30a8\u30e9\u30fc: the")),
+                   "the reason")
+  expect_identical(.first_error("Error in f(): boom"), "boom")
   expect_identical(.problem_hint(NA_character_), "")
 })
 

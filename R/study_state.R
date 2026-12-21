@@ -310,8 +310,9 @@
            warning = function(w) NULL, error = function(e) NULL)
 }
 
-# Did the log stop with an error (a log not readable yet: no)
+# Did the log stop with an error (a log not readable yet: no); R's error
+# line in any language the app speaks (.first_error(), #1299)
 .log_failed <- function(f) {
   x <- .read_log_lines(f)
-  !is.null(x) && any(grepl("^Error|Execution halted", x))
+  !is.null(x) && (!is.na(.first_error(x)) || any(grepl("Execution halted", x, fixed = TRUE)))
 }
