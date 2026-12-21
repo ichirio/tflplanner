@@ -51,8 +51,8 @@
   warning(
     "Report(s) ", paste(unique(found$output_id), collapse = ", "), ": argument(s) ",
     paste(utils::head(loc, 10L), collapse = ", "), more,
-    " hold R code saved as text (`list(structure(...` -- written by tflplanner's ",
-    "card before 2026-11-10); their cells print that text. Re-run the AI step for ",
+    " hold R code saved as text (`list(structure(...` -- written by an older ",
+    "tflplanner's card); their cells print that text. Re-run the AI step for ",
     "these reports, or restore the values from the AI's YAML files ",
     "(spec/outputs/<id>.yml as the AI wrote it).", call. = FALSE)
 }
