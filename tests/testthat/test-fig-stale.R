@@ -85,7 +85,7 @@ test_that("record_report(): a listing says whether it has no rows, in the column
                                   st$output_id)], c("", "TRUE", "FALSE", ""))
   expect_identical(st$setup[st$output_id == "T-14-2-2"], "x")
   # the column the runner reads (tflspec's batch.R): `empty`, TRUE or FALSE
-  runner <- readLines(tflspec::tfl_runner_file(), warn = FALSE)
+  runner <- readLines(tfl_runner_file(), warn = FALSE)
   expect_true(any(grepl("c(\"output_id\", \"empty\") %in% names(st)", runner, fixed = TRUE)))
 })
 
@@ -155,11 +155,11 @@ test_that("an official run is the ARD only, or the ARD then the reports", {
   expect_error(run_batch(list(), "tfl"), "the ARD only (parts = \"ard\")", fixed = TRUE)
 })
 
-# the runner (tflspec::tfl_runner_file()) with the lists batch.R gives it, its
+# the runner (tfl_runner_file()) with the lists batch.R gives it, its
 # programs not run: which ran, in what order
 runner_env <- function() {
   e <- new.env()
-  sys.source(tflspec::tfl_runner_file(), envir = e)
+  sys.source(tfl_runner_file(), envir = e)
   e$.batch_root <- "runs"
   e$.batch_study <- "S-1"
   e$.batch_spec <- "spec"
@@ -201,7 +201,7 @@ test_that("a hand run of a report that reads the ARD of a report not selected st
   writeLines("study_id: R1", file.path(d, "study.yml"))
   script <- file.path(d, "go.R")
   writeLines(c(
-    paste0("sys.source(", encodeString(tflspec::tfl_runner_file(), quote = "'"),
+    paste0("sys.source(", encodeString(tfl_runner_file(), quote = "'"),
            ", envir = globalenv())"),
     ".batch_root <- 'runs'",
     ".batch_programs <- list(ard = c('programs/ard/T1.R', 'programs/ard/T2.R'),",
@@ -240,7 +240,7 @@ test_that("a hand run of the reports alone stops: their ARD is not made in this 
   writeLines("study_id: R1", file.path(d, "study.yml"))
   script <- file.path(d, "go.R")
   writeLines(c(
-    paste0("sys.source(", encodeString(tflspec::tfl_runner_file(), quote = "'"),
+    paste0("sys.source(", encodeString(tfl_runner_file(), quote = "'"),
            ", envir = globalenv())"),
     ".batch_root <- 'runs'",
     ".batch_programs <- list(ard = 'programs/ard/T1.R', tfl = 'programs/tfl/T1.R')",

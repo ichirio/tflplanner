@@ -85,8 +85,8 @@ templates/f_km.yml:
     source: package
     version: 0.0.24.9238
     template: f_km
-  at: 2026-12-18 22:40:00
-  md5: 18fd10436e2321ee004aa678c26b44e5
+  at: 2026-12-21 02:51:15
+  md5: 63a971e0c9f29ca54688f9ba7c9c35e8
 templates/f_km_fn.yml:
   from:
     source: package
@@ -141,15 +141,15 @@ templates/sample_km_fn.yml:
     source: package
     version: 0.0.24.9238
     template: sample_km_fn
-  at: 2026-12-17 10:30:53
-  md5: 246cb1858045417cfa54c8c0ac3d4db1
+  at: 2026-12-21 02:51:15
+  md5: 4998a833a441cef05400a091aeb980c7
 templates/sample_km_hybrid.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: sample_km_hybrid
-  at: 2026-12-17 10:30:53
-  md5: 56a47b74f1105f6ac273df76d756f619
+  at: 2026-12-21 02:55:58
+  md5: f76b51634ca5254466138d1dc0a9f3ba
 templates/sample_shift_fn.yml:
   from:
     source: package
