@@ -12,7 +12,7 @@
 .ai_answer_keys <- list(
   toc = "toc",
   figure = c("template", "ggplot2_version", "data", "stats", "plot",
-             "layers", "plots", "compose", "note"),
+             "layers", "plots", "compose", "objects", "note"),
   table = c("reports", "outputs")
 )
 
@@ -465,12 +465,16 @@ print.tfl_ai_answer <- function(x, ...) {
     ), "warning")
   }
   design <- tryCatch(tflspec::.fig_design_from_list(x[setdiff(names(x), c(
-    "tflspec_ai", "assumptions", "note"
+    "tflspec_ai", "assumptions", "note", "objects"
   ))], study_dir), error = function(e) e)
   if (inherits(design, "error")) {
     return(list(design = NULL, problems = .ai_problem(
       p, "design", paste("could not be read:", conditionMessage(design))
     )))
   }
+  # (the objects the report's data rows and analysis items make, by id,
+  # which the design's checks take as made)
+  obj <- as.character(unlist(x$objects))
+  if (length(obj)) attr(design, "objects") <- obj
   list(design = design, problems = p)
 }

@@ -96,7 +96,7 @@ test_that("the manifest: a warning or an error has its reason, a table and a fig
   writeLines(txt[!grepl("^label:", txt)], tf, useBytes = TRUE)
   ff <- file.path(area, "F-14-2-2.yml")
   ftxt <- readLines(ff, encoding = "UTF-8")
-  writeLines(sub("dataset: ADTTE", "dataset: ADXX", ftxt, fixed = TRUE), ff, useBytes = TRUE)
+  writeLines(sub("from: ADTTE", "from: ADXX", ftxt, fixed = TRUE), ff, useBytes = TRUE)
   res <- suppressMessages(tfl_ai_collect_answers(s$dir))
   man <- res$manifest
   bad <- man$status %in% c("warning", "error")

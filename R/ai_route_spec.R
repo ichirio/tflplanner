@@ -414,8 +414,11 @@ tfl_ai_decisions_write <- function(study_dir, x) {
       o <- tflspec::tfl_read_output(blocks[[have[1L]]]$file)
       fd <- tflspec::.fig_design_of_output(o, study_dir)
       if (is.list(y$template)) fd$template <- y$template
+      # (the objects its data rows and analysis items make, by id: the
+      # design's checks take them as made, .ai_read_design())
+      obj <- attr(fd, "objects", exact = TRUE)
       body <- c(list(tflspec_ai = list(task = "figure", version = 1L, output_id = have[1L])),
-                fd, list(assumptions = asm %||% list()))
+                fd, if (length(obj)) list(objects = as.list(obj)), list(assumptions = asm %||% list()))
     } else {
       outs <- lapply(have, function(id) {
         y <- blocks[[id]]$y
