@@ -343,14 +343,16 @@ fetch_ard <- function(study, output_id, timeout = 300,
   f_helpers <- file.path(tmp, "study_helpers.R")
   writeLines(tflspec::tfl_helpers_code(), f_helpers)
   script <- c(
-    # (the report's ARD made first, in an environment of its own)
-    if (!is.null(f_make)) paste0("local(eval(parse(", q(f_make),
-                                 ", encoding = \"UTF-8\"), envir = new.env(parent = globalenv())))"),
     "suppressPackageStartupMessages(library(rtfreporter))",
     paste0("sys.source(", q(f_helpers), ", envir = globalenv())"),
     ".e <- new.env(parent = globalenv())",
     # the study's setup first, as the program runs it (tflspec#1038)
     .source_study_setup_line(".e"),
+    # (the report's ARD made next, in an environment of its own under the
+    # setup's, as its ARD program runs after the setup: the series'
+    # functions are there, #1297)
+    if (!is.null(f_make)) paste0("local(eval(parse(", q(f_make),
+                                 ", encoding = \"UTF-8\"), envir = new.env(parent = .e)))"),
     paste0("eval(parse(", q(f_ard), ", encoding = \"UTF-8\"), envir = .e)"),
     ".res <- list(ard = get0(\"ard\", .e, inherits = FALSE), data = NULL,",
     "             error = NULL)",
