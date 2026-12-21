@@ -437,6 +437,9 @@ test_that("4-1-2-5 the analysis program's objects: their names, their lines, a g
   expect_identical(.analysis_object_names(code), c("ard", "adsl_sub", ".ard_bign"))
   expect_identical(.object_code(code, ".ard_bign"),
                    c(".ard_bign <- data.frame(n = 1)", "", ".ard_bign <- rbind(.ard_bign,", "  data.frame(n = 2))"))
+  # (with what it is made from in its section: not the data section's adsl_sub)
+  code2 <- c(code, ".ard_x_1 <- head(adsl_sub)", ".ard_x <- rbind(.ard_x_1)")
+  expect_identical(.object_code(code2, ".ard_x"), c(".ard_x_1 <- head(adsl_sub)", "", ".ard_x <- rbind(.ard_x_1)"))
   expect_identical(.object_code(code, "ard"), code)
   expect_identical(.object_code(code, "none"), character())
   # the glance, as the run's R does it: a data frame's first rows, the rest as it prints

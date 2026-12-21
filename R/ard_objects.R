@@ -35,21 +35,33 @@
 }
 
 # The lines of a program's code that make `name`: each top-level statement
-# that assigns it, as written (blank-line separated).  The whole code for
-# `ard`, the program's result; character() when none does.
+# that assigns it and, in its section of the program (`# ---- `), those of
+# the objects it is made from (.ard_change from .ard_change_1), in the
+# program's order, blank-line separated.  The whole code for `ard`, the
+# program's result; character() when no statement makes it.
 .object_code <- function(code, name) {
   l <- as.character(unlist(strsplit(paste(code, collapse = "\n"), "\n", fixed = TRUE)))
   if (identical(name, "ard")) return(l)
   ex <- tryCatch(parse(text = l, keep.source = TRUE), error = function(e) NULL)
   if (is.null(ex)) return(character())
   refs <- attr(ex, "srcref")
-  hit <- vapply(ex, function(e) {
-    is.call(e) && (identical(e[[1L]], as.name("<-")) || identical(e[[1L]], as.name("="))) &&
-      identical(e[[2L]], as.name(name))
-  }, NA)
-  out <- lapply(refs[hit], function(r) c(as.character(r), ""))
+  lhs <- vapply(ex, function(e) {
+    if (is.call(e) && (identical(e[[1L]], as.name("<-")) || identical(e[[1L]], as.name("="))) &&
+        is.name(e[[2L]])) as.character(e[[2L]]) else NA_character_
+  }, "")
+  h <- grep("^# ---- ", l)
+  sec <- findInterval(vapply(refs, `[[`, 1L, 1L), h)
+  take <- which(lhs %in% name)
+  if (!length(take)) return(character())
+  repeat {
+    used <- unique(unlist(lapply(ex[take], function(e) all.names(e[[3L]]))))
+    more <- setdiff(which(lhs %in% used & sec %in% sec[take]), take)
+    if (!length(more)) break
+    take <- c(take, more)
+  }
+  out <- lapply(refs[sort(take)], function(r) c(as.character(r), ""))
   l <- unlist(out)
-  if (length(l)) l[-length(l)] else character()
+  l[-length(l)]
 }
 
 # The R that glances at the objects `names` of environment `env` (an R
