@@ -127,6 +127,10 @@ details.ard-fn[open] .ard-fn-closed, details.ard-fn:not([open]) .ard-fn-open { d
 .rp-pv-blank td { height: 1em; }
 .rp-pv-page { font-size: 11px; color: #6b7280; }
 .rp-pv-wrap { max-width: 100%; overflow-x: auto; }
+/* wider than the pane: shrunk to it, a click for full size (.pv_fit_js) */
+.rp-pv-wrap.rp-pv-wide { cursor: zoom-out; }
+.rp-pv-wrap.rp-pv-fitted { cursor: zoom-in; }
+.rp-pv-wrap.rp-pv-full { box-shadow: inset -10px 0 8px -8px rgba(0,0,0,.25); }
 .rp-pv.rp-pv-fixed { table-layout: fixed; }
 .rp-pv.rp-pv-fixed td { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* a value is never broken inside (73 (93.6%) on one line): the table's
@@ -827,6 +831,10 @@ app_ui <- function(lang = "en") {
                             shiny::tags$script(shiny::HTML(.help_tip_js)),
                             shiny::tags$script(shiny::HTML(.result_tabs_js)),
                             shiny::tags$script(shiny::HTML(.preview_col_js)),
+                            shiny::tags$script(shiny::HTML(.pv_fit_js)),
+                            shiny::span(id = "rp-pv-texts", class = "d-none",
+                                        `data-fit` = t("Shrunk to fit the pane: click for full size"),
+                                        `data-full` = t("Full size, scrolled sideways: click to fit the pane")),
                             shiny::tags$script(shiny::HTML(.unsaved_js)),
                             shiny::tags$script(shiny::HTML(.modal_scroll_js)),
                             shiny::tags$style(shiny::HTML(.dlg_mark_css)),
