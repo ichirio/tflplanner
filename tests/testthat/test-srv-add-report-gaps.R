@@ -954,9 +954,9 @@ test_that("f_forest_hr made in the dialog, then its set changed in step 1: its d
                       mtpl_tflspec_v1_f_forest_hr__by = "TRT01A")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     agree("SAF")
-    # step 1's control (set_report_population()): both move
+    # the population control (set_report_population()): both move
     session$setInputs(target = rid, nav = "make", step = "content", content_nav = "content")
-    suppressWarnings(suppressMessages(session$setInputs(fig_report_pop_pick_by = list(report = rid, value = other))))
+    suppressWarnings(suppressMessages(session$setInputs(ard_report_pop_pick_by = list(report = rid, value = other))))
     agree(other)
   })
 })

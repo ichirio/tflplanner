@@ -60,7 +60,7 @@
     after_id_change(p2, id)
     # the new report's own tab
     if (!is.null(p2)) go(switch(input$modal_type,
-      table = "tables", listing = "lf", figure = "designer", "outputs"))
+      table = "tables", listing = "lf", figure = "content", "outputs"))
   })
   # -- template reports (R/template_report.R, #440) ---------------------------
   tpl_data <- function() .tpl_data_cols(rv$study$path, rv$p)
@@ -314,12 +314,21 @@
                           shiny::tags$code(class = "small", err)))
   })
   # (the study's templates read ahead once its screen is drawn, #1086: the
-  # dialog's first opening then reads none of them, .tpl_warm())
+  # dialog's first opening then reads none of them, .tpl_warm(); one a
+  # tick, the page answering between)
+  tpl_warm_on <- function(dir, nm = NULL) {
+    if (session$isClosed() || !identical(shiny::isolate(rv$study$path), dir)) return(invisible(NULL))
+    if (is.null(nm)) {
+      nm <- .tpl_warm_names(dir)
+    } else {
+      .tpl_warm_one(dir, nm[[1L]])
+      nm <- nm[-1L]
+    }
+    if (length(nm)) later::later(function() tpl_warm_on(dir, nm), 0.05)
+  }
   shiny::observeEvent(rv$study$path, {
     dir <- rv$study$path
-    session$onFlushed(function() later::later(function() {
-      if (!session$isClosed() && identical(shiny::isolate(rv$study$path), dir)) .tpl_warm(dir)
-    }), once = TRUE)
+    session$onFlushed(function() later::later(function() tpl_warm_on(dir)), once = TRUE)
   })
   tpl_modal_ui <- function() {
     # (the list as a tree: the kind's templates by what each extends, then
@@ -628,7 +637,7 @@
     notify(sprintf(t("%s is a code report now: its items are on the usual cards (save to keep it)."), id))
   })
   shiny::observeEvent(input$tpl_goto_card, {
-    go(switch(report_kind(), listing = "lf", figure = "designer", "tables"))
+    go(switch(report_kind(), listing = "lf", figure = "content", "tables"))
     session$onFlushed(function() session$sendCustomMessage("rp-tpl-card-show", TRUE), once = TRUE)
   })
   # the page told at once that a report is being opened, and whether it is
@@ -734,7 +743,7 @@
       return(tpl_mode_send(!is.null(.tpl_of(rv$p, current() %||% "")), report_kind()))
     }
     after_id_change(p2, id)
-    if (!is.null(p2)) go(switch(kind, table = "tables", listing = "lf", figure = "designer", "outputs"))
+    if (!is.null(p2)) go(switch(kind, table = "tables", listing = "lf", figure = "content", "outputs"))
   }
   # A report of styles only (2-4-7-3): no template's processing, its own
   # cards over the styles picked -- a report as code, the usual cards empty
@@ -757,7 +766,7 @@
       if (!is.null(p2)) attr(p2, "made") <- attr(p2, "left") <- NULL
     }
     after_id_change(p2, id)
-    if (!is.null(p2)) go(switch(kind, table = "tables", listing = "lf", figure = "designer", "outputs"))
+    if (!is.null(p2)) go(switch(kind, table = "tables", listing = "lf", figure = "content", "outputs"))
   }
   # The template's cards: the required arguments and those the report gives
   # above, the others (their defaults, greyed) folded below; each with

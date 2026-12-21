@@ -1017,7 +1017,7 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
     if (is.character(x) && length(x) == 1L) {
       return(if (nchar(x) > 40L) paste0(substr(x, 1L, 37L), "...") else x)
     }
-    if (is.list(x)) return(tr("a design"))
+    if (is.list(x)) return(tr("its settings"))
     paste(x, collapse = ", ")
   }
   vapply(parts, function(k) sprintf("%s \u2192 %s", one(a[[k]]), one(b[[k]])),

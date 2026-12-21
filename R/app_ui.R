@@ -25,7 +25,7 @@ table.dataTable thead th { white-space: nowrap; }
 /* a top tab the chosen report has nothing on */
 .nav-link.rp-idle { opacity: .45; }
 /* the top bar (the pages, Save) stays in view on a tall page (a figure's
-   designer, the table builder); its height (--rp-top, .sticky_top_js) is
+   content, the table builder); its height (--rp-top, .sticky_top_js) is
    where the panes that stay in view start, and what a card brought into
    view is kept clear of */
 nav.navbar.navbar-static-top { position: sticky; top: 0; z-index: 1020;
@@ -460,9 +460,6 @@ app_ui <- function(lang = "en") {
       class = "rp-code-only",
       shiny::conditionalPanel(
         "output.data_is_code != 'yes'",
-        # a figure's: its data steps (its design's; none while its content is
-        # its own code)
-        shiny::conditionalPanel("output.content_is_code != 'yes'", .designer_data_ui()),
         # a listing's: the dataset and the condition (its columns, order and
         # type are the Content step's)
         shiny::conditionalPanel(
@@ -534,9 +531,6 @@ app_ui <- function(lang = "en") {
     # the report's ARD: a figure's source (one place, either way), a table's
     # taken in
     shiny::uiOutput("ard_kind_note"),
-    # a figure's statistics (a KM fit ...): its data steps from the first
-    # that makes an object on
-    .designer_stat_ui(),
     shiny::conditionalPanel("output.data_is_code == 'yes'", code_step_ui("dc", t, lang)),
     shiny::conditionalPanel(
     "output.data_is_code != 'yes'",
@@ -627,9 +621,7 @@ app_ui <- function(lang = "en") {
                    shiny::uiOutput("lf_cols_box"))),
       shiny::conditionalPanel(
         "output.report_kind == 'figure'",
-        shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_card_fig"))),
-      shiny::conditionalPanel("output.content_is_code != 'yes'",
-                              shiny::div(class = "rp-code-only", .designer_ui(t))))
+        shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_card_fig"))))
 
   step_page <- shiny::div(
     class = "mt-2 rp-fold-scope", `data-fold-stage` = "page",
