@@ -38,7 +38,7 @@ watch_add <- function(env = parent.frame()) {
   # (a dialog's required-field message: said inside the dialog, #1203 G8)
   local_mocked_bindings(
     .dlg_say = function(session, mark = character(), all = mark, msg = NULL) {
-      if (!is.null(msg)) shown$notes[[length(shown$notes) + 1L]] <- list(text = msg, type = "dialog")
+      if (!is.null(msg)) shown$notes[[length(shown$notes) + 1L]] <- list(text = msg, type = "warning")
       invisible()
     },
     .env = env)
