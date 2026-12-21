@@ -108,10 +108,10 @@ test_that("a view with edits not yet in the spec is written from the spec the br
   id <- "T-14-1-1"
   p <- set_sheet_rows(s$planner, "footnotes", id,
                       data.frame(line = "1", left = "An edited footnote."))
-  # (bridged into a temporary study, not the planner's own spec: PR-3b)
+  # (bridged -- that report alone, #1203 G1 -- not the planner's own spec: PR-3b)
   sp <- .code_spec(p)
   expect_false(is.null(sp))
-  expect_false(is.null(attr(sp, "bridged")))
+  expect_false(identical(sp, p$spec))
   expect_true(any(grepl("An edited footnote.", unlist(sp$text), fixed = TRUE)))
   code <- program_code(p, id)
   expect_true(any(grepl("An edited footnote.", code, fixed = TRUE)))
@@ -132,9 +132,10 @@ test_that("a report's token given as '' keeps its program when another report's 
   tflspec::tfl_write_output(o, f)
   p <- open_study(basename(s$path))$planner
   expect_false(any(grepl("has no value", program_code(p, "T-14-2-1"), fixed = TRUE)))
-  # an unsaved edit on T-14-1-1: the whole study is bridged through the sheets
+  # an unsaved edit on T-14-1-1: bridged through the sheets (that report
+  # alone, #1203 G1), the other reports as their files say them
   p <- set_sheet_rows(p, "footnotes", "T-14-1-1", data.frame(line = "1", left = "An edited footnote."))
-  expect_false(is.null(attr(.code_spec(p), "bridged")))
+  expect_false(identical(.code_spec(p), p$spec))
   code <- program_code(p, "T-14-2-1")
   expect_false(any(grepl("has no value", code, fixed = TRUE)))
   expect_false(any(grepl("does not hold", code, fixed = TRUE)))
