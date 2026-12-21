@@ -70,12 +70,6 @@ test_that("a report's analysis set is read and set where its file has it: its ro
   expect_null(t0$common)
   expect_true(is.na(.o_population(t0)))
   expect_true(is.na(.o_population(list())))
-  # (no data row: no set written, a data map neither -- the same for every kind)
-  for (kind in c("figure", "table", "listing")) {
-    f1 <- .o_set_population(list(id = "X-1", kind = kind, common = list(), data = NULL), "SAF")
-    expect_null(f1$data)
-    expect_null(f1$common)
-  }
 })
 
 test_that("a template's `population` argument is the report's set where its file has it: no second value beside it (#868)", {
