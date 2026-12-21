@@ -54,3 +54,23 @@ test_that("a child's error is said in any language R speaks there (#1299)", {
   px <- .run_rscript(NULL, wd, 60, file = f)
   expect_identical(.first_error(px$stdout), "made-up failure")
 })
+
+test_that("a package not installed gets its install hint in any language (#1299)", {
+  skip_on_cran()
+  wd <- tempfile("rs")
+  dir.create(wd)
+  on.exit(unlink(wd, recursive = TRUE), add = TRUE)
+  withr::local_envvar(LANGUAGE = "ja")
+  px <- .run_rscript("library(dummypkgnotthere)", wd, 60)
+  why <- .first_error(px$stdout)
+  expect_false(is.na(why))
+  # (from the marked line's class and package, not its text)
+  expect_identical(.error_marked(px$stdout)$class, "packageNotFoundError")
+  expect_match(.problem_hint(why, px$stdout), "install.packages(\"dummypkgnotthere\")", fixed = TRUE)
+  # a program run as it is: R's Japanese text
+  f <- file.path(wd, "p.R")
+  writeLines("library(dummypkgnotthere)", f)
+  px <- .run_rscript(NULL, wd, 60, file = f)
+  expect_match(.problem_hint(.first_error(px$stdout), px$stdout),
+               "install.packages(\"dummypkgnotthere\")", fixed = TRUE)
+})

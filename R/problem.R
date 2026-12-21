@@ -39,14 +39,28 @@
 }
 
 # A child R's error, said whatever language R speaks there (#1299): the
-# script's first line, a global handler that writes the message of an error
-# nothing in the script catches as one marked line, before R's own
-# "Error ..." lines (an error a tryCatch() or try() takes is not written)
+# script's first lines, a global handler that writes an error nothing in
+# the script catches as one marked line, before R's own "Error ..." lines
+# (an error a tryCatch() or try() takes is not written):
+# "<<tflplanner-error>>[<its class>] <its message>", a package not found
+# with its name, "[packageNotFoundError package=<name>]"
 .error_marker <- "<<tflplanner-error>>"
 .error_marker_line <- function() {
-  sprintf(paste0("globalCallingHandlers(error = function(e) cat(\"\\n%s\", ",
-                 "gsub(\"[\\r\\n]+\", \" \", conditionMessage(e)), \"\\n\", sep = \"\"))"),
-          .error_marker)
+  deparse(bquote(globalCallingHandlers(error = function(e) cat(
+    "\n", .(.error_marker), "[", class(e)[1L],
+    if (inherits(e, "packageNotFoundError")) paste0(" package=", e$package), "] ",
+    gsub("[\r\n]+", " ", conditionMessage(e)), "\n", sep = ""))), width.cutoff = 500L)
+}
+
+# The marked line of `output` as list(message, class, package); NULL when
+# there is none
+.error_marked <- function(output) {
+  lines <- unlist(strsplit(paste(output, collapse = "\n"), "\r?\n"))
+  m <- lines[startsWith(lines, .error_marker)]
+  if (!length(m)) return(NULL)
+  r <- regmatches(m[1L], regexec(paste0("^\\Q", .error_marker, "\\E(?:\\[([^] ]*)(?: package=([A-Za-z0-9.]+))?\\] ?)?(.*)$"),
+                                 m[1L], perl = TRUE))[[1L]]
+  list(message = trimws(r[4L]), class = if (nzchar(r[2L])) r[2L], package = if (nzchar(r[3L])) r[3L])
 }
 
 # What R's output says went wrong, in one line: the marked message
@@ -56,9 +70,9 @@
 # the app speaks; a program run as it is, with no marker line).  `none`
 # when there is none.
 .first_error <- function(output, none = NA_character_) {
+  mk <- .error_marked(output)
+  if (!is.null(mk) && nzchar(mk$message)) return(mk$message)
   lines <- unlist(strsplit(paste(output, collapse = "\n"), "\r?\n"))
-  m <- trimws(substring(lines[startsWith(lines, .error_marker)], nchar(.error_marker) + 1L))
-  if (length(m) && nzchar(m[1L])) return(m[1L])
   # R writes "Error in <call> : <message>" or "Error: <message>"; in
   # Japanese "<call> \u3067\u30a8\u30e9\u30fc: <message>" or "\u30a8\u30e9\u30fc: <message>"
   # (a log written by hand may have "Error in <call>: <message>")
@@ -72,13 +86,30 @@
   trimws(msg)
 }
 
-# The next step for a failure we recognise
-.problem_hint <- function(why) {
+# The package an error says is not installed: the marked line's
+# packageNotFoundError, else R's English or Japanese text
+# ("there is no package called 'x'", "'x' \u3068\u3044\u3046...\u3042\u308a\u307e\u305b\u3093"); NA for none
+.error_package <- function(output) {
+  if (length(output) != 1L || is.na(output)) output <- paste(output[!is.na(output)], collapse = "\n")
+  mk <- .error_marked(output)
+  if (identical(mk$class, "packageNotFoundError") && !is.null(mk$package)) return(mk$package)
+  pat <- c("there is no package called .([A-Za-z0-9.]+).",
+           ".([A-Za-z0-9.]+). \u3068\u3044\u3046\u540d\u524d\u306e\u30d1\u30c3\u30b1\u30fc\u30b8\u306f\u3042\u308a\u307e\u305b\u3093")
+  for (p in pat) {
+    r <- regmatches(output, regexec(p, output))[[1L]]
+    if (length(r) == 2L) return(r[2L])
+  }
+  NA_character_
+}
+
+# The next step for a failure we recognise: `why` the reason
+# (.first_error()), `output` the run's output it came from (its marked
+# line says the error's class)
+.problem_hint <- function(why, output = why) {
   if (is.na(why)) return("")
-  pkg <- regmatches(why, regexec("there is no package called .([A-Za-z0-9.]+).", why))[[1L]]
-  if (length(pkg) == 2L) {
-    return(sprintf(" Install it in the R that runs this app: install.packages(\"%s\").",
-                   pkg[2L]))
+  pkg <- .error_package(output)
+  if (!is.na(pkg)) {
+    return(sprintf(" Install it in the R that runs this app: install.packages(\"%s\").", pkg))
   }
   ""
 }
