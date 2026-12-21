@@ -664,6 +664,15 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     identical(.planner_core(body), .planner_core(x$spec$base))
   spec <- if (!ahead) x$spec else {
     s <- if (own) tryCatch(.spec_now(x), error = function(e) NULL)
+    # (a view ahead by some reports' own rows alone: those reports bridged
+    # alone, .spec_sync(only =) -- an edit of one report bridged the whole
+    # study, 3.5 s each, #1203 G1; it bridges whole itself when the cut
+    # cannot hold)
+    if (!inherits(s$study, "tfl_study_spec") && !own && !is.null(x$spec$base)) {
+      ids <- .body_changed_reports(body, x$spec$base)
+      if (length(ids)) s <- tryCatch(.spec_sync(x, x$spec$meta, only = ids)$spec,
+                                     error = function(e) NULL)
+    }
     if (inherits(s$study, "tfl_study_spec")) s else .code_spec_bridged(x)
   }
   # (the study's page text as its sheets' cells mean it)

@@ -1413,3 +1413,50 @@
 .spec_revert_part_item <- function(p, part_id, fn, k = 1L) {
   .spec_set_part_items(p, part_id, list(list(fn = fn, args = list(), k = k, drop_empty = TRUE)))
 }
+
+# The reports two views differ by, when they differ by reports' own rows
+# alone (a row of a sheet with an output_id, a report's figure design):
+# their ids; NULL when anything else differs too (the study's rows, a
+# sheet's columns) or nothing does.  A sheet the same in both is not
+# looked into.
+.body_changed_reports <- function(a, b) {
+  if (is.null(a) || is.null(b)) return(NULL)
+  own_id <- function(o) !is.na(o) & nzchar(o) & !startsWith(o, "@")
+  ids <- character()
+  one <- function(da, db) {
+    if (identical(da, db)) return(TRUE)
+    if (!is.data.frame(da) || !is.data.frame(db) || !identical(names(da), names(db)) ||
+        !"output_id" %in% names(da)) return(FALSE)
+    for (i in unique(c(da$output_id, db$output_id))) {
+      if (!own_id(i)) next
+      ra <- da[da$output_id %in% i, , drop = FALSE]
+      rb <- db[db$output_id %in% i, , drop = FALSE]
+      rownames(ra) <- NULL
+      rownames(rb) <- NULL
+      if (!identical(ra, rb)) ids <<- c(ids, i)
+    }
+    rest <- function(d) {
+      d <- d[!own_id(d$output_id), , drop = FALSE]
+      rownames(d) <- NULL
+      d
+    }
+    identical(rest(da), rest(db))
+  }
+  if (!identical(names(a), names(b))) return(NULL)
+  for (g in names(a)) {
+    if (identical(a[[g]], b[[g]])) next
+    if (identical(g, "fig_designs")) {
+      ka <- a[[g]] %||% list()
+      kb <- b[[g]] %||% list()
+      for (i in union(names(ka), names(kb))) if (!identical(ka[[i]], kb[[i]])) ids <- c(ids, i)
+      next
+    }
+    if (is.data.frame(a[[g]])) {
+      if (!one(a[[g]], b[[g]])) return(NULL)
+      next
+    }
+    if (!is.list(a[[g]]) || !is.list(b[[g]]) || !identical(names(a[[g]]), names(b[[g]]))) return(NULL)
+    for (s in names(a[[g]])) if (!one(a[[g]][[s]], b[[g]][[s]])) return(NULL)
+  }
+  if (length(ids)) unique(ids)
+}

@@ -369,10 +369,20 @@
   def_names <- shiny::reactiveVal(character())
   # (a copy of the series made here: the page is read from it now)
   copy_ver <- shiny::reactiveVal(0L)
+  # (read again only when the study's copy of its series changes: every
+  # edit of a page sheet built the study's spec for them, 3 s, #1203 G1)
+  names_key <- NULL
   shiny::observe({
     page_sheets()
-    copy_ver()
-    v <- if (!is.null(rv$p)) .pgs_style_names(.pgs_spec(shiny::isolate(rv$p))) else character()
+    cv <- copy_ver()
+    has_p <- !is.null(rv$p)
+    dir <- shiny::isolate(rv$study$path)
+    root <- if (is.character(dir) && length(dir) == 1L) .series_copy_root(dir)
+    fs <- if (!is.null(root) && dir.exists(root)) list.files(root, recursive = TRUE, full.names = TRUE) else character()
+    key <- list(has_p, dir, cv, fs, as.numeric(file.mtime(fs)))
+    if (identical(key, names_key)) return()
+    names_key <<- key
+    v <- if (has_p) .pgs_style_names(.pgs_spec(shiny::isolate(rv$p))) else character()
     if (!identical(v, shiny::isolate(def_names()))) def_names(v)
   })
   # (the report, passed on only when it changes: page_report() is worked out
