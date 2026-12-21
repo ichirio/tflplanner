@@ -47,6 +47,9 @@
   files <- list.files(out_dir, "\\.ya?ml$", recursive = TRUE)
   outputs <- list()
   where <- character()
+  # (one pass of tflspec's reads: what every report asks for -- the series'
+  # ARD methods catalog for each analysis -- found once, not once a report)
+  if (tflspec::.call_once_open()) on.exit(tflspec::.call_once_close(), add = TRUE)
   for (f in files) {
     r <- tflspec::tfl_read_output(file.path(out_dir, f))
     if (inherits(r, "tfl_output")) r <- list(r)
