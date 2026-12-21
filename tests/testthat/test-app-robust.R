@@ -140,9 +140,7 @@ test_that("every sentence the app shows has its Japanese", {
   # (app.R and its parts since the split: app_ui.R, app_helpers.R, srv_*.R)
   r_dir <- test_path("..", "..", "R")
   skip_if_not(file.exists(file.path(r_dir, "app.R")), "source not available (installed package)")
-  # (the designer's server and helpers too: its template form's texts, #861)
-  src <- c(file.path(r_dir, c("app.R", "app_ui.R", "app_helpers.R", "app_designer.R",
-                              "app_designer_server.R", "app_designer_helpers.R")),
+  src <- c(file.path(r_dir, c("app.R", "app_ui.R", "app_helpers.R")),
            list.files(r_dir, "^srv_.*[.]R$", full.names = TRUE))
   expect_gt(length(src), 10L)
   code <- unlist(lapply(src, readLines, encoding = "UTF-8", warn = FALSE))
@@ -621,7 +619,7 @@ test_that("a report's kind says where it is made, and the tabs it has nothing on
   expect_identical(names(.type_moves), c("table", "figure", "listing"))
   expect_identical(names(.type_moves$table), c("ard", "tables"))
   expect_true(all(unlist(lapply(.type_moves, names)) %in%
-                    c("ard", "tables", "designer", "lf", "usercode")))
+                    c("ard", "tables", "content", "lf", "usercode")))
   # (a figure's step 1 is its data: never idle)
   expect_length(.type_idle_tabs$figure, 0L)
   expect_identical(.type_idle_tabs$listing, "ard")

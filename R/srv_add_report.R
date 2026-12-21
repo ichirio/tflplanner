@@ -60,7 +60,7 @@
     after_id_change(p2, id)
     # the new report's own tab
     if (!is.null(p2)) go(switch(input$modal_type,
-      table = "tables", listing = "lf", figure = "designer", "outputs"))
+      table = "tables", listing = "lf", figure = "content", "outputs"))
   })
   # -- template reports (R/template_report.R, #440) ---------------------------
   tpl_data <- function() .tpl_data_cols(rv$study$path, rv$p)
@@ -628,7 +628,7 @@
     notify(sprintf(t("%s is a code report now: its items are on the usual cards (save to keep it)."), id))
   })
   shiny::observeEvent(input$tpl_goto_card, {
-    go(switch(report_kind(), listing = "lf", figure = "designer", "tables"))
+    go(switch(report_kind(), listing = "lf", figure = "content", "tables"))
     session$onFlushed(function() session$sendCustomMessage("rp-tpl-card-show", TRUE), once = TRUE)
   })
   # the page told at once that a report is being opened, and whether it is
@@ -734,7 +734,7 @@
       return(tpl_mode_send(!is.null(.tpl_of(rv$p, current() %||% "")), report_kind()))
     }
     after_id_change(p2, id)
-    if (!is.null(p2)) go(switch(kind, table = "tables", listing = "lf", figure = "designer", "outputs"))
+    if (!is.null(p2)) go(switch(kind, table = "tables", listing = "lf", figure = "content", "outputs"))
   }
   # A report of styles only (2-4-7-3): no template's processing, its own
   # cards over the styles picked -- a report as code, the usual cards empty
@@ -757,7 +757,7 @@
       if (!is.null(p2)) attr(p2, "made") <- attr(p2, "left") <- NULL
     }
     after_id_change(p2, id)
-    if (!is.null(p2)) go(switch(kind, table = "tables", listing = "lf", figure = "designer", "outputs"))
+    if (!is.null(p2)) go(switch(kind, table = "tables", listing = "lf", figure = "content", "outputs"))
   }
   # The template's cards: the required arguments and those the report gives
   # above, the others (their defaults, greyed) folded below; each with
