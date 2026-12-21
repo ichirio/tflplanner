@@ -28,9 +28,17 @@
           paste(labels, collapse = ", "))
 }
 
+# The marks and the message to the open dialog: the message inside it, above
+# its buttons -- a toast lay over them (#1203 G8).  `mark`: the ids marked,
+# `all`: the ids cleared first, `msg`: the text (NULL: none, the one shown
+# taken away).
+.dlg_say <- function(session, mark = character(), all = mark, msg = NULL) {
+  session$sendCustomMessage("rp-dlg-mark", list(all = as.list(all), mark = as.list(mark), msg = msg))
+}
+
 # The marks (a red edge and the label's colour), the first one scrolled into
-# sight, and their removal when the field changes; the server sends
-# {mark: [ids], all: [ids]}
+# sight, the message above the dialog's buttons, and their removal when the
+# field changes; the server sends {mark: [ids], all: [ids], msg: text}
 .dlg_mark_js <- "
 $(document).on('shiny:connected', function() {
   var tie = function(id) {
@@ -46,6 +54,14 @@ $(document).on('shiny:connected', function() {
       $('#' + id).addClass('is-invalid');
       tie(id).addClass('rp-missing');
     });
+    // (the message: in the dialog, before its buttons, #1203 G8)
+    var m = $('.modal.show').last();
+    m.find('.rp-dlg-msg').remove();
+    if (x.msg && m.length) {
+      var say = $('<div>').addClass('rp-dlg-msg').attr('role', 'alert').text(x.msg);
+      var foot = m.find('.modal-footer');
+      if (foot.length) foot.prepend(say); else m.find('.modal-body').append(say);
+    }
     // (the first one brought into sight: a long dialog scrolls, #1203 G8)
     var first = (x.mark || [])[0];
     var g = first ? tie(first) : $();
@@ -56,10 +72,14 @@ $(document).on('input change', '.modal-body .is-invalid, .modal-body .rp-missing
   var f = $(this).closest('.rp-missing');
   $(this).removeClass('is-invalid');
   f.removeClass('rp-missing').find('.is-invalid').removeClass('is-invalid');
+  var m = $(this).closest('.modal');
+  if (!m.find('.rp-missing, .is-invalid').length) m.find('.rp-dlg-msg').remove();
 });
 "
 
 .dlg_mark_css <- "
 .modal-body .rp-missing > label, .modal-body .rp-missing > .control-label { color: #dc3545; }
 .modal-body .rp-missing .selectize-input, .modal-body .rp-missing .form-control { border-color: #dc3545; }
+.rp-dlg-msg { color: #b02a37; font-size: .875rem; margin-right: auto; flex: 1 1 12rem; }
+.modal-body > .rp-dlg-msg { margin-top: .5rem; }
 "

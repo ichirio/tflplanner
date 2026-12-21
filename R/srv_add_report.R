@@ -600,8 +600,7 @@
     lab <- if (!is.null(prm[[miss]])) {
       tryCatch(as.character(.tpl_arg_heading(prm[[miss]], t))[1L], error = function(e) miss)
     } else miss
-    session$sendCustomMessage("rp-dlg-mark", list(all = as.list(tpl_missing_ids()), mark = list(id)))
-    notify(.dlg_message(lab, t), "warning")
+    .dlg_say(session, id, tpl_missing_ids(), .dlg_message(lab, t))
     FALSE
   }
   # the report head's mark of the template: "Template: tflspec_v1/f_km"
