@@ -794,8 +794,17 @@ test_that("Create report at 992 px and wider (mode c): the cards scroll in their
   # no bar inside a tab: code and tables grow
   expect_match(css, ".rp-preview-col .tab-pane pre { max-height: none; resize: none; }", fixed = TRUE)
   expect_match(css, ".rp-preview-col .tab-pane .dataTables_scrollBody { max-height: none !important; }", fixed = TRUE)
-  # (the room under the last card stays in the cards' box)
+  # the box's head stays at its top: the steps' row, the step's fold bar under it
+  expect_match(css, "body.rp-scroll-c .rp-make-left #step { position: sticky; top: 0;", fixed = TRUE)
+  expect_match(css, "body.rp-scroll-c .rp-make-left .rp-fold-bar { position: sticky; top: var(--rp-step-h", fixed = TRUE)
+  expect_match(css, "scroll-padding-top: var(--rp-left-head", fixed = TRUE)
+  # the room under the last card: computed (mode a keeps its 45vh), none when the step fits
   expect_match(.tpl_css, ".rp-builder-cards { padding-bottom: 45vh; }", fixed = TRUE)
+  expect_match(css, "body.rp-scroll-c .rp-make-left .rp-builder-cards { padding-bottom: var(--rp-cards-room, 0px); }", fixed = TRUE)
+  expect_match(.scroll_c_js, "if (cards.length && l.scrollHeight - pad > l.clientHeight) {", fixed = TRUE)
+  expect_match(.scroll_c_js, "l.clientHeight - hd - (end - lastTop) - 12", fixed = TRUE)
+  # a jump brings a card under the head, not behind it
+  expect_match(.scroll_c_js, "s.getBoundingClientRect().top - head() - pad", fixed = TRUE)
   # the cards' scroll, whichever box has it: no window scroll of the cards left
   js <- .scroll_c_js
   for (f in c("window.rpScrollY", "window.rpScrollTo", "window.rpScrollBy", "window.rpScrollToEl",

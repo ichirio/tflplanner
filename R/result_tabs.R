@@ -264,15 +264,26 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
 
 # Mode "c" (.rp_scroll_mode): the box #rp_make takes the window's height
 # below what is above it (--rp-make-h, .scroll_c_js); in it the cards
-# scroll (the room under the last card, .rp-builder-cards, is in their
-# box) and the preview column fills it.  No scroll bar inside a tab: code
+# scroll under the box's head (the steps' row, the fold bar), the room
+# under the last card only what a jump needs (--rp-cards-room), and the
+# preview column fills it.  No scroll bar inside a tab: code
 # and tables grow to their height.  The panes of a code report's own steps
 # in the left box (SPEC | Code | Result) stick to its top, not the page's.
 .scroll_c_css <- "
 @media (min-width: 992px) {
   body.rp-scroll-c .rp-make { height: var(--rp-make-h, calc(100vh - 14rem)); align-items: stretch; }
   body.rp-scroll-c .rp-make-left { height: 100%; overflow-y: auto; overflow-x: hidden;
-    overscroll-behavior: contain; }
+    overscroll-behavior: contain; scroll-padding-top: var(--rp-left-head, 4.5rem); }
+  /* the box's head -- the steps' row, then the step's Collapse all /
+     Expand all -- stays at its top as the cards scroll (--rp-step-h: the
+     row's height, .scroll_c_js) */
+  body.rp-scroll-c .rp-make-left #step { position: sticky; top: 0; z-index: 6;
+    background: var(--bs-body-bg, #fff); }
+  body.rp-scroll-c .rp-make-left .rp-fold-bar { position: sticky; top: var(--rp-step-h, 2.6rem); z-index: 5;
+    background: var(--bs-body-bg, #fff); padding: .3rem 0; margin-bottom: .1rem; }
+  /* the room under the last card: just enough for a jump to bring it to
+     the top, none when the step fits the box (--rp-cards-room, .scroll_c_js) */
+  body.rp-scroll-c .rp-make-left .rp-builder-cards { padding-bottom: var(--rp-cards-room, 0px); }
   body.rp-scroll-c .rp-preview-col { position: relative; top: auto; height: 100%; }
   body.rp-scroll-c .rp-preview-col :is(.rp-b-right, .rp-tpl-right, .rp-page-right) {
     height: calc(var(--rp-make-h, calc(100vh - 14rem)) - var(--rp-bar-h, 1.75rem)); }
@@ -310,8 +321,50 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
     if (extra > 0 && h - extra >= 320) { h -= extra; root.style.setProperty('--rp-make-h', h + 'px'); }
     var bar = m.querySelector('.rp-preview-bar');
     if (bar) root.style.setProperty('--rp-bar-h', bar.offsetHeight + 'px');
+    var st = document.getElementById('step');
+    if (st) root.style.setProperty('--rp-step-h', st.offsetHeight + 'px');
     last = h;
+    rooms();
   }
+  // the left box's head as the cards scroll under it: the steps' row and
+  // the shown step's fold bar
+  function head() {
+    var st = document.getElementById('step'), h = st ? st.offsetHeight : 0;
+    var fb = [].filter.call(document.querySelectorAll('.rp-make-left .rp-fold-bar'), function(e) { return e.offsetParent; })[0];
+    return h + (fb ? fb.offsetHeight : 0);
+  }
+  window.rpLeftHead = head;
+  // the room under each shown list of cards: what a jump needs to bring
+  // its last card under the head; none when the step fits the box
+  function rooms() {
+    var l = rpLeftScroller();
+    if (!l) return;
+    var hd = head();
+    document.documentElement.style.setProperty('--rp-left-head', (hd + 8) + 'px');
+    l.querySelectorAll('.rp-builder-cards').forEach(function(c) {
+      if (!c.offsetParent) return;
+      var cards = [].filter.call(c.querySelectorAll('.rp-card'), function(e) { return !e.parentElement.closest('.rp-card'); });
+      var pad = parseFloat(getComputedStyle(c).paddingBottom) || 0, room = 0;
+      if (cards.length && l.scrollHeight - pad > l.clientHeight) {
+        var lastTop = cards[cards.length - 1].getBoundingClientRect().top;
+        var end = c.getBoundingClientRect().bottom - pad;
+        room = Math.max(0, Math.floor(l.clientHeight - hd - (end - lastTop) - 12));
+      }
+      if (Math.abs(room - pad) > 2) c.style.setProperty('--rp-cards-room', room + 'px');
+    });
+  }
+  // (a card folded or opened: the room again)
+  if (window.ResizeObserver) $(function() {
+    var ro = new ResizeObserver(function() { clearTimeout(ro.t); ro.t = setTimeout(rooms, 60); });
+    var seen = new WeakSet();
+    $(document).on('shiny:value shown.bs.tab', function() {
+      setTimeout(function() {
+        document.querySelectorAll('.rp-make-left .rp-builder-cards').forEach(function(c) {
+          if (!seen.has(c)) { seen.add(c); ro.observe(c); }
+        });
+      }, 0);
+    });
+  });
   var t = null;
   function later() { clearTimeout(t); t = setTimeout(size, 50); }
   $(window).on('resize', later);
@@ -332,7 +385,7 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
   window.rpScrollToEl = function(el, pad) {
     var s = rpLeftScroller();
     pad = pad || 12;
-    if (s) { s.scrollTop += el.getBoundingClientRect().top - s.getBoundingClientRect().top - pad; return; }
+    if (s) { s.scrollTop += el.getBoundingClientRect().top - s.getBoundingClientRect().top - head() - pad; return; }
     var bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rp-top')) || 0;
     window.scrollTo({top: Math.max(0, window.scrollY + el.getBoundingClientRect().top - bar - pad), behavior: 'instant'});
   };
