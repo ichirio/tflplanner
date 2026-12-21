@@ -46,13 +46,13 @@ full path).}
 
 \item{book_page}{The text put into every \code{{BOOK_PAGE}} slot of the
 reports: the book's page number, e.g. \code{"Page {AUTO_PAGE} of {AUTO_TOTAL_PAGES}"}; \code{NULL}: none (the slots stay empty).  Not given:
-\code{\link[tflspec:tfl_combine_rtf]{tflspec::tfl_combine_rtf()}}'s, the book's page number (spec 5-7-6).
+the book's page number, \code{"Page {AUTO_PAGE} of {AUTO_TOTAL_PAGES}"} (spec 5-7-6).
 A report with no slot is not changed.}
 }
 \value{
-\code{combine_batch()}: invisibly, \code{\link[tflspec:tfl_combine_rtf]{tflspec::tfl_combine_rtf()}}'s
-result -- \code{file}, \code{included} (the reports in it, in order) -- with
-\code{batch}, the run's folder name.  \code{combine_batch_reports()}: a data frame,
+\code{combine_batch()}: invisibly, a list -- \code{file}, \code{rows}, \code{included}
+(the reports in it, in order), \code{missing} -- with \code{batch}, the run's
+folder name.  \code{combine_batch_reports()}: a data frame,
 one row a report in the TOC's order -- \code{output_id}, \code{number}, \code{title},
 \code{state} (\code{"ok"}, \code{"not made"}, \code{"failed"}) and \code{in_set} (whether \code{set}
 has it; all \code{TRUE} without one).
@@ -64,9 +64,9 @@ table of contents and the book's page number if asked.
 \code{\link[=combine_batch_reports]{combine_batch_reports()}} lists what a run can combine: the study's
 reports in its TOC's order, each with its number, title and whether the
 run made it well.  The SPEC's part -- the TOC's order, its lines, a report
-set's reports -- is \code{\link[tflspec:tfl_combine_rtf]{tflspec::tfl_combine_rtf()}}'s; these functions pick
-the run, leave out what it did not make well and keep the file with the
-run.
+set's reports -- is \code{\link[tflspec:tfl_combine_rows]{tflspec::tfl_combine_rows()}}'s; these functions pick
+the run, leave out what it did not make well, write the combined file with
+\code{\link[rtfreporter:assemble_rtf]{rtfreporter::assemble_rtf()}} and keep it with the run.
 }
 \details{
 \itemize{
