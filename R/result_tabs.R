@@ -76,6 +76,9 @@ body.rp-tpl .rp-make[data-step=\"data\"] :is(#table_right, #fig_right, #lf_right
 body.rp-tpl.rp-ard .rp-make[data-step=\"ard\"] :is(#table_right, #fig_right, #lf_right) > .nav-item:not(:has(> a[data-value^=\"ard\"])) { display: none; }
 body.rp-tpl:not(.rp-ard) .rp-make[data-step=\"ard\"] :is(#table_right, #fig_right, #lf_right) > .nav-item:not(:has(> a[data-value=\"result\"])) { display: none; }
 body.rp-tpl .rp-make[data-step=\"content\"] :is(#table_right, #fig_right, #lf_right) > .nav-item:not(:has(> a:is([data-value=\"code\"], [data-value=\"result\"]))) { display: none; }
+/* (the ARD's line above the tabs is the analysis step's: not in the
+   other steps of a template report -- Update preview stays) */
+body.rp-tpl .rp-make:not([data-step=\"ard\"]) .rp-ard-card { display: none; }
 .rp-step-ard-only { display: none; }
 .rp-tpl-obj .form-group { margin-bottom: 0; }
 .rp-tpl-obj select { font-size: .85rem; padding-top: .15rem; padding-bottom: .15rem; }

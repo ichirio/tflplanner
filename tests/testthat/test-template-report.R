@@ -395,6 +395,8 @@ test_that("4-1-2-3 a template report's tabs are each step's own; a hidden tab gi
   expect_true(sel('body.rp-tpl.rp-ard .rp-make[data-step="ard"] :is(#table_right, #fig_right, #lf_right) > .nav-item:not(:has(> a[data-value^="ard"]))'))
   expect_true(sel('body.rp-tpl:not(.rp-ard) .rp-make[data-step="ard"] :is(#table_right, #fig_right, #lf_right) > .nav-item:not(:has(> a[data-value="result"]))'))
   expect_true(sel('[data-step="content"] :is(#table_right, #fig_right, #lf_right) > .nav-item:not(:has(> a:is([data-value="code"], [data-value="result"])))'))
+  # the ARD's line above the tabs: the analysis step's only (Update preview stays in every step)
+  expect_true(sel('body.rp-tpl .rp-make:not([data-step="ard"]) .rp-ard-card { display: none; }'))
   # the object picker shows in the analysis step only
   expect_true(sel('body.rp-tpl.rp-ard .rp-make[data-step="ard"] .rp-step-ard-only { display: block; }'))
   # a step's tab that cannot be shown: the report's Result, not its code
