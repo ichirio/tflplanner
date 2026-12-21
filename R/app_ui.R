@@ -704,7 +704,8 @@ app_ui <- function(lang = "en") {
                                       t("Updating ..."))),
               # (Update preview is the ARD card's, above the tabs)
               shiny::div(class = "d-flex gap-2 align-items-center",
-                         shiny::uiOutput("builder_pages", inline = TRUE))),
+                         shiny::uiOutput("builder_pages", inline = TRUE),
+                         .fit_buttons("pv_fit", "pv_full", "rpPvFitSet(!rpPvFitOn());", t))),
             shiny::uiOutput("builder_preview"))))),
       shiny::conditionalPanel(
         "input.step != 'page' && output.report_kind == 'listing' && output.content_is_code != 'yes'",
@@ -763,17 +764,7 @@ app_ui <- function(lang = "en") {
             result = shiny::tagList(
               shiny::div(class = "d-flex justify-content-between align-items-center gap-2 mb-1 small",
                          shiny::span(t("First page (sample)")),
-                         shiny::div(
-                           class = "d-flex gap-1",
-                           # fit to the pane's width by default; actual size
-                           # on a click, remembered in this browser
-                           shiny::tags$button(
-                             type = "button", id = "page_fit",
-                             class = "btn btn-sm btn-outline-secondary py-0",
-                             onclick = "rpPageFit(!rpPageFitOn());",
-                             t("Fit to width")),
-                           .btn("page_full", t("Full size"),
-                                class = "btn-sm btn-outline-secondary py-0"))),
+                         .fit_buttons("page_fit", "page_full", "rpPageFit(!rpPageFitOn());", t)),
               shiny::div(class = "rp-page-wrap", shiny::uiOutput("page_sample"))))))))
 
   bslib::page_navbar(
@@ -819,6 +810,7 @@ app_ui <- function(lang = "en") {
                             shiny::tags$script(shiny::HTML(.help_tip_js)),
                             shiny::tags$script(shiny::HTML(.result_tabs_js)),
                             shiny::tags$script(shiny::HTML(.preview_col_js)),
+                            shiny::tags$script(shiny::HTML(.pv_fit_js)),
                             shiny::tags$script(shiny::HTML(.unsaved_js)),
                             shiny::tags$script(shiny::HTML(.modal_scroll_js)),
                             shiny::tags$style(shiny::HTML(.dlg_mark_css)),
@@ -1132,4 +1124,17 @@ app_ui <- function(lang = "en") {
     bslib::nav_item(shiny::uiOutput("save_btn")),
     bslib::nav_item(shiny::uiOutput("discard_btn")),
     bslib::nav_item(shiny::uiOutput("close_btn")))
+}
+
+# A sample's two buttons (the page step's first page, the table's
+# preview): fit to the pane's width (on by default, a toggle remembered in
+# this browser: `toggle`, its JavaScript) and the full size in a dialog
+# (`full_id`, an input)
+.fit_buttons <- function(fit_id, full_id, toggle, t) {
+  shiny::div(
+    class = "d-flex gap-1",
+    shiny::tags$button(type = "button", id = fit_id,
+                       class = "btn btn-sm btn-outline-secondary py-0",
+                       onclick = toggle, t("Fit to width")),
+    .btn(full_id, t("Full size"), class = "btn-sm btn-outline-secondary py-0"))
 }
