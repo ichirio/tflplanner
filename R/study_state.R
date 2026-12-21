@@ -153,17 +153,22 @@
       c(list(shared = d[shared, , drop = FALSE]),
         split(d[!shared, , drop = FALSE], o[!shared]))
     }
+    # (the report list and the ARD sheets cut by report too: one report's
+    # row edited made every report's key new, and a save wrote all their
+    # programs again -- 22 s of a 54 s save, #1203 G3)
     q <- p
-    q$sheets <- q$lf <- q$fig_designs <- q$spec <- NULL
+    q$sheets <- q$lf <- q$fig_designs <- q$spec <- q$outputs <- q$ard <- NULL
     q$study <- .program_key_study(p$study)
-    .program_cache$cut <- list(sheets = lapply(p$sheets, cut), lf = lapply(p$lf, cut), rest = q,
+    .program_cache$cut <- list(sheets = lapply(p$sheets, cut), lf = lapply(p$lf, cut),
+                               ard = lapply(p$ard, cut), outputs = cut(p$outputs), rest = q,
                                in_step = !is.null(p$spec) && !is.null(p$spec$base) &&
                                  .same_planner(p$spec$base, p))
     .program_cache$cut_of <- p
   }
   ct <- .program_cache$cut
   mine <- function(parts) lapply(parts, function(x) list(x$all, x$shared, x[[id]]))
-  list(ct$rest, sheets = mine(ct$sheets), lf = mine(ct$lf),
+  list(ct$rest, sheets = mine(ct$sheets), lf = mine(ct$lf), ard = mine(ct$ard),
+       outputs = mine(list(ct$outputs))[[1L]],
        fig = p$fig_designs[intersect(id, names(p$fig_designs))],
        spec_output = p$spec$outputs[[id]], spec_study = .program_key_spec_study(p$spec$study),
        series_copy = .program_key_series(p),
