@@ -1469,15 +1469,21 @@
         a <- .with_figures(structure(rv$p$ard, class = "tfl_ard_spec"), rv$p)
         if (any(a$analyses$output_id %in% id)) {
           tryCatch(ard_program_code(a, id, dir = rv$study$path, codelists = .study_codelists(rv$p)),
-                   error = function(e) NULL)
+                   error = function(e) e)
         }
       }
+      # (the ARD's program, the one with the rows, cannot be written, or has
+      # none of them: the report's own data part reads an ARD that may not be
+      # there -- `ard`: a failure is said by the check's error, below)
+      why <- if (inherits(ard, "error")) conditionMessage(ard)
+      if (!is.null(why)) ard <- NULL
       files <- c(report_info(rv$p, id)$program,
                  file.path(study_layout()[["programs_ard"]], .ard_prog_name(id)))
       dc <- .data_rows_code(list(prog, ard), ids)
+      if (is.null(dc) && !is.null(why)) return(list(error = why, ard = TRUE))
       if (is.null(dc)) {
         l <- .with_study_code(.report_program(rv$p, id, part = "data", todo = FALSE))
-        dc <- list(lines = l, run = l, program = 1L, setup = TRUE)
+        dc <- list(lines = l, run = l, program = 1L, setup = TRUE, ard = .report_uses_ard(rv$p, id))
       }
       dc$file <- files[[dc$program]]
       dc$targets <- .code_targets(dc$lines)
@@ -1638,6 +1644,11 @@
       miss <- tpl_missing_items(id)
       if (length(miss)) return(tpl_missing_alert(miss))
       r <- tpl_data_res()
+      # (an analysis that stops the ARD's program: in the check's words)
+      if (identical(r$id, id) && isTRUE(r$code$ard) && !is.null(r$error)) {
+        said <- .review_ard_errors(review_now(), id, t)
+        if (length(said)) r$error <- said
+      }
       .tpl_data_sets_ui(if (!is.null(r) && identical(r$id, id)) r, t, key = paste0("data", sfx))
     })
     output[[paste0("tpl_ard_pane", sfx)]] <- shiny::renderUI({
