@@ -120,23 +120,8 @@ test_that("a figure for another report, a PARAMCD the data lacks", {
 test_that("what defines a figure: the report's analysis set, never a step, and its parameter (A2)", {
   ctx <- ai_fig_ctx(datasets = tflspec::tfl_example_adam()["ADTTE"])
   at3 <- function(step) append(ai_km, step, after = 4L)
-  # a step that keeps the set by its flag, or by a condition on it: an error
-  # on that step (the program joins the records to the report's subjects)
-  p <- tfl_ai_check(ai_fig(at3("- {step: flag, variable: FASFL}")), ctx)
-  expect_identical(p$where, "data[3] flag")
-  expect_identical(p$severity, "error")
-  # (the one rule and message of tfl_check_spec(): .step_keeps_population())
-  expect_match(p$problem, "step 3 (`flag: FASFL`) keeps the rows of population FAS by the records' own FASFL",
-               fixed = TRUE)
-  expect_match(p$problem, "its data's `population:` (FAS)", fixed = TRUE)
-  expect_identical(p$problem,
-                   tflspec::.step_keeps_population_text(3L, tflspec::.step_keeps_population(
-                     list(step = "flag", variable = "FASFL"),
-                     list(list(id = "FAS", where = "FASFL == \"Y\""))), "FAS"))
-  p <- tfl_ai_check(ai_fig(at3("- {step: filter, expr: 'FASFL == \"Y\" & AVAL > 0'}")), ctx)
-  expect_identical(p$where, "data[3] filter")
-  expect_identical(p$severity, "error")
-  expect_match(p$problem, "keeps the rows of population FAS by the records' own FASFL", fixed = TRUE)
+  # a step that keeps the set by its flag is allowed (SR0252 retired): no problem
+  expect_identical(nrow(tfl_ai_check(ai_fig(at3("- {step: flag, variable: FASFL}")), ctx)), 0L)
   # a record flag stays: no problem
   expect_identical(nrow(tfl_ai_check(ai_fig(at3("- {step: flag, variable: ANL01FL}")), ctx)), 0L)
   # the report names no analysis set: a warning to ask it, not a step to add
