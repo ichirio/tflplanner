@@ -1,8 +1,7 @@
 # The study's ARD definition, as the app keeps it.
 #
 # The engine -- the definition checked, turned into cards / cardx code, and
-# run -- is tflspec's (tfl_ard_spec(), tfl_ard_code(), tfl_build_ard(); the
-# workbook ard_spec.xlsx is tfl_read_ard_spec() / tfl_write_ard_spec()).  What is
+# run -- is tflspec's (tfl_ard_spec(), tfl_ard_code(), tfl_build_ard()).  What is
 # here belongs to a study: editing its rows, saving its definition and
 # programs in the study folder, running them there, and where each output's
 # ARD stands.  The catalogs the engine checks against are the company
@@ -113,17 +112,6 @@
 .ard_spec <- function(x) {
   tflspec::tfl_ard_spec(x, statistics = .std_ard_statistics(),
                     methods = .std_ard_methods())
-}
-
-.read_ard_spec <- function(path, check = TRUE) {
-  tflspec::tfl_read_ard_spec(path, check = check,
-                         statistics = .std_ard_statistics(),
-                         methods = .std_ard_methods())
-}
-
-.write_ard_spec <- function(spec, path) {
-  tflspec::tfl_write_ard_spec(spec, path, statistics = .std_ard_statistics(),
-                          methods = .std_ard_methods())
 }
 
 .ard_spec_code <- function(spec, ...) {
@@ -353,9 +341,7 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
 
 # The ARD definition lives in the app (the study's state); saving writes the
 # ARD programs from it (a study of the YAML spec keeps the definition in its
-# spec files).  ard_spec.xlsx is only an export --
-# to edit the definition in Excel, or keep it as a file -- and an import
-# (tfl_write_ard_spec(), tfl_read_ard_spec()).
+# spec files).
 .ard_json <- "ard_definition.json"
 
 .save_ard <- function(p, root) {
@@ -552,9 +538,7 @@ study_ard_rows <- function(study, output_id) {
 
 # The fingerprint of an output's ARD definition as it is now
 .ard_hash_now <- function(study, id) {
-  tryCatch(tflspec::tfl_ard_spec_hash(structure(study$planner$ard, class = "tfl_ard_spec"), id,
-                                      dir = study$path,
-                                      codelists = .study_codelists(study$planner)),
+  tryCatch(.ard_hashes(study$planner$ard, id, study$path, .study_codelists(study$planner))[[1L]],
            error = function(e) NA_character_)
 }
 
@@ -708,8 +692,7 @@ ard_status <- function(study, from = c("working", "run")) {
   a <- study$planner$ard
   ids <- .ard_report_ids(study$planner)
   if (!is.null(only)) ids <- ids[ids %in% only]
-  spec <- structure(a, class = "tfl_ard_spec")
-  cl <- .study_codelists(study$planner)
+  now_of <- .ard_hashes(a, ids, study$path, .study_codelists(study$planner))
   if (identical(from, "working")) {
     st <- .read_ard_status(study)
   } else {
@@ -731,7 +714,7 @@ ard_status <- function(study, from = c("working", "run")) {
       }
       failed <- .attempt_failed(att[i, ], ok[i, ])
     }
-    now <- tflspec::tfl_ard_spec_hash(spec, id, dir = study$path, codelists = cl)
+    now <- now_of[[id]]
     state <- if (failed) "error" else .ard_row_state(study, r, now)
     err <- if (failed) {
       if (!is.na(att$note[i]) && nzchar(att$note[i])) att$note[i] else "failed"

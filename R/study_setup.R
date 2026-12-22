@@ -387,7 +387,7 @@ study_setup_code <- function(meta, date = Sys.Date(), study = NULL, ard = NULL,
     if (!missing(spec)) spec else {
       a <- stats::setNames(lapply(names(.ard_sheets()), function(s)
         .normalize_ard_sheet(a[[s]], s)), names(.ard_sheets()))
-      tryCatch(.ard_spec(a), error = function(e) NULL)
+      tryCatch(.ard_spec_last(a), error = function(e) NULL)
     }
   }
   # (the study's spec as its rounding is read, its page text as the

@@ -47,7 +47,7 @@
 #' all, or the ones named (`Rscript programs/ard/autoexec_ard.R T-14-1-1`)
 #' -- each in its own R process with its log in `logs/ard/`.
 #'
-#' @param spec An [tflspec::tfl_ard_spec()] (or the path of one).
+#' @param spec An [tflspec::tfl_ard_spec()].
 #' @param output_id The output.
 #' @param date The date stamped in the banner.
 #' @param dir The study folder: the fingerprint recorded with the ARD reads
@@ -85,9 +85,8 @@ ard_program_code <- function(spec, output_id, date = Sys.Date(), dir = ".",
 
 .ard_program_code <- function(spec, output_id, date = Sys.Date(), dir = ".",
                               codelists = NULL) {
-  x <- if (is.character(spec)) .read_ard_spec(spec) else spec
   ctx <- .live_context_args()
-  tflspec::tfl_ard_program(x, output_id, standards = .ard_standards(), dir = dir,
+  tflspec::tfl_ard_program(spec, output_id, standards = .ard_standards(), dir = dir,
                            codelists = codelists, attached = ctx$attached,
                            study_code = ctx$study_code, layout = study_layout(),
                            date = date, generator = .setup_generator())
@@ -188,6 +187,44 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   }
 }
 
+# The fingerprint of each report's ARD definition (tflspec's
+# tfl_ard_spec_hash()), kept by the report's own part of the definition: an
+# edit of one report made every report's again, twice (#1203).  Kept for the
+# study folder and the files it reads besides: the series' methods file and
+# the source files the definition names
+.ard_hash_cache <- new.env()
+.ard_hashes <- function(ard, ids, dir, codelists) {
+  spec <- structure(ard, class = "tfl_ard_spec")
+  one <- function(s, id, cl) tflspec::tfl_ard_spec_hash(s, id, dir = dir, codelists = cl)
+  methods <- file.path(tflspec::tfl_series_dir(tflspec::.style_series_default), "ard_methods.yml")
+  of <- list(dir, methods, as.numeric(file.mtime(methods)), .ard_source_md5(ard, dir))
+  if (!identical(.ard_hash_cache$of, of)) {
+    .ard_hash_cache$of <- of
+    .ard_hash_cache$by <- list()
+  }
+  spec_of <- .ard_specs_by_report(spec)
+  lists_of <- .ard_rows_by_report(codelists)
+  vapply(ids, function(id) {
+    own <- list(spec_of(id), lists_of(id))
+    k <- .ard_hash_cache$by[[id]]
+    if (!is.null(k) && identical(k$own, own)) return(k$hash)
+    h <- one(own[[1L]], id, own[[2L]])
+    .ard_hash_cache$by[[id]] <- list(own = own, hash = h)
+    h
+  }, "")
+}
+
+# The study's own ARD function files (study key `source`) in the study folder
+# `dir`: the md5 of each, named by its path.  Every report's fingerprint
+# holds their content
+.ard_source_md5 <- function(ard, dir) {
+  st <- ard$study
+  src <- if (is.data.frame(st) && all(c("key", "value") %in% names(st))) st$value[st$key %in% "source"]
+  src <- trimws(unlist(strsplit(as.character(src[!is.na(src)]), "|", fixed = TRUE)))
+  src <- file.path(dir, gsub("\\", "/", src[nzchar(src)], fixed = TRUE))
+  stats::setNames(unname(tools::md5sum(src)), src)
+}
+
 # the ARD programs, written with the study: one per output, the autoexec
 # (their setup is study_setup.R's ARD section); a program of an output no
 # longer defined goes, and an ard_setup.R of before (one edited by hand
@@ -216,9 +253,12 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   }
   spec_of <- .ard_specs_by_report(spec)
   lists_of <- .ard_rows_by_report(codelists)
+  # (a program names its report's fingerprint, which holds the content of
+  # the study's own function files: one edited, the programs are made again)
+  src <- .ard_source_md5(spec, root)
   for (id in ids) {
     # (made from what it is kept by: nothing else can change it)
-    own <- list(spec_of(id), root, lists_of(id))
+    own <- list(spec_of(id), root, lists_of(id), src)
     if (!identical(.ard_prog_cache$own[[id]], own)) {
       .ard_prog_cache$own[[id]] <- own
       .ard_prog_cache$code[[id]] <- NULL
@@ -258,12 +298,6 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
     if (!identical(chk[1L], .body_hash(have))) .back_up_edited(p, root)
     file.remove(p)
     out[nrow(out) + 1L, ] <- list(p, "removed")
-  }
-  # the single make_ard.R of earlier versions
-  old <- file.path(root, "programs", "make_ard.R")
-  if (file.exists(old)) {
-    file.remove(old)
-    out[nrow(out) + 1L, ] <- list(old, "removed")
   }
   out
 }

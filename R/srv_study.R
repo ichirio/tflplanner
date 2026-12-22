@@ -125,6 +125,25 @@
   study_open <- shiny::reactiveVal(NULL)
   shiny::observe(study_open(list(rv$study$path, rv$study$meta$study_id)),
                  priority = 10000)
+  # What a session keeps by report ID is the open study's: the same ID in
+  # another study is another report, so all of it goes when the study changes
+  # (made by the parts after this one, there by the time this runs)
+  shiny::observeEvent(study_open(), {
+    bform$cache <- list()
+    bform$added_by <- bform$off_by <- bform$undo <- bform$just_added <- bform$id <- NULL
+    bform$cv_edit <- list()
+    bnew$ids <- character()
+    for (e in list(pv_cache, norm_cache, rec_cache, last_pv)) {
+      rm(list = ls(e, all.names = TRUE), envir = e)
+    }
+    ard_res(NULL)
+    ard_preview_out(NULL)
+    tpl_fig(NULL)
+    tpl_fig_ard(NULL)
+    lf_pv(NULL)
+    adata_close()
+    batch_list_reset()
+  }, ignoreInit = TRUE, priority = 9000)
   # what the report list shows: the reports, their analyses, listings,
   # figures, report rows and titles
   p_list <- p_part(function(p) list(p$outputs, p$ard, p$lf, p$fig_designs,
@@ -315,14 +334,12 @@
   }
   # the definition files that do not read: what is wrong, and the two ways
   # out (fix them and read them again, or overwrite them with the last save).
-  # A workbook's problem has its sheet, row and column; a YAML file's has
-  # its key (the first `...` of the message), so with no workbook in the
-  # list the columns are File, Key and Problem
+  # A YAML file's problem has its key (the first `...` of the message): the
+  # columns are File, Key and Problem
   spec_problems_table <- function(pr) {
     if (is.null(pr) || !nrow(pr)) return(NULL)
     v <- function(x) if (is.null(x) || is.na(x)) "" else x
-    book <- any(grepl("[.]xlsx?$", pr$file, ignore.case = TRUE))
-    heads <- if (book) c("File", "Sheet", "Row", "Column", "Problem") else c("File", "Key", "Problem")
+    heads <- c("File", "Key", "Problem")
     shiny::tags$table(
       class = "table table-sm small",
       shiny::tags$thead(shiny::tags$tr(lapply(t(heads), shiny::tags$th))),
@@ -330,8 +347,6 @@
         class = if (identical(pr$severity[i], "warning")) "table-warning",
         shiny::tags$td(shiny::code(pr$file[i])),
         shiny::tags$td(v(pr$sheet[i])),
-        if (book) shiny::tags$td(v(pr$row[i])),
-        if (book) shiny::tags$td(v(pr$column[i] %||% NA)),
         shiny::tags$td(shiny::tags$pre(class = "mb-0 small",
                                        style = "white-space: pre-wrap;",
                                        pr$message[i]))))))
@@ -720,6 +735,10 @@
                   })
     if (is.null(s)) return(FALSE)
     say_save_notes(s$path)
+    # (the saved study's draft goes now: the app may stop, or another study
+    # open, before the debounced writer below would drop it)
+    tryCatch(.drop_draft(s$meta$study_id),
+             error = function(e) message("tflplanner: the draft: ", conditionMessage(e)))
     # (no report is new after a save: its usual empty cards go -- #440)
     bnew$ids <- character()
     rv$study <- s
@@ -1112,7 +1131,7 @@
         .btn("save_language", t("Change"), class = "btn-sm mb-3")),
       shiny::selectInput(
         "report_params",
-        with_tip(t("Template arguments written in a new report SPEC (params)"),
+        with_tip(t("Template arguments written in a new SPEC (params)"),
                  t("Reports that exist are not changed; convert one from its template card. Reports the AI makes are always minimal.")),
         stats::setNames(.report_params_forms,
                         c(t("Every argument with its value (full)"),
@@ -1156,16 +1175,8 @@
                        accept = ".xlsx", width = "100%",
                        buttonLabel = t("Browse..."), placeholder = t("No file selected")))
   })
-  shiny::observeEvent(input$add_sample, {
-    s <- NULL
-    shiny::withProgress(
-      message = t("Adding the sample study and making its ARD and reports ..."),
-      s <- guarded(suppressMessages(create_sample_study())))
-    if (is.null(s)) return()
-    rv$studies_ver <- rv$studies_ver + 1L
-    notify(sprintf(t("Added %s: double-click it in the list to open it."),
-                   s$meta$study_id))
-  })
+  # (as New study makes it: the next free ID, its run in the background)
+  shiny::observeEvent(input$add_sample, open_new_study("sample"))
   output$std_current <- shiny::downloadHandler(
     filename = function() "company_standards.xlsx",
     content = function(file) standards_template(file, from = "current"))
@@ -1247,7 +1258,7 @@
       shiny::textInput("reg_path", t("Study folder (the one with study.yml)"),
                        width = "100%"),
       shiny::p(class = "small text-muted",
-               t("Definition workbooks in its spec/ become the study's definition.")),
+               t("Its YAML spec in spec/ is the study's definition.")),
       footer = shiny::tagList(shiny::modalButton(t("Cancel")),
                               .btn("reg_ok", t("Register"),
                                    class = "btn-primary")),
@@ -1408,7 +1419,7 @@
     path <- tryCatch(.study_path(root, id), error = function(e) e)
     if (inherits(path, "error")) return(.error_view(conditionMessage(path), t))
     if (nzchar(root) && dir.exists(path)) {
-      return(sprintf(t("A folder %s is already there: choose another ID, or register that folder (Studies > Register a folder)."),
+      return(sprintf(t("A folder %s is already there: choose another ID, or register that folder (Study > Register a folder)."),
                      path))
     }
     NULL
@@ -1526,7 +1537,7 @@
         .btn("steps_close", t("Close"), class = "btn-sm btn-link")),
       shiny::tags$ol(
         class = "mb-0",
-        if (!is.na(ft)) step(sprintf(t("Open %s: its Content builds the table in words, with the table as it will print beside it."), ft),
+        if (!is.na(ft)) step(sprintf(t("Open %s: 3 content builds the table in words, with the table as it will print beside it."), ft),
                              "steps_table", t("Open it")),
         step(t("ARD: where the numbers come from (cards / cardx). A click on a row shows the analysis as a form."),
              "steps_ard", t("Go to ARD")),
@@ -1552,12 +1563,12 @@
     if (is.null(p2)) return()
     added <- attr(p2, "added")
     if (!length(added)) {
-      return(notify(t("The study has every company default already.")))
+      return(notify(t("The study has everything of the company standard already.")))
     }
     attr(p2, "added") <- NULL
     rv$p <- p2
     bump()
-    notify(sprintf(t("Added the company's defaults: %s (save to keep them)"),
+    notify(sprintf(t("Added from the company standard: %s (save to keep them)"),
                    paste(added, collapse = ", ")))
   })
   output$study_detail <- shiny::renderUI({
@@ -1618,7 +1629,7 @@
       # locked)
       shiny::selectInput(
         "rounding",
-        with_tip(t("Rounding"),
+        with_tip(t("Rounding (rounding)"),
                  t("The study's rounding, forced on every report and its ARD (spec/options.yml rounding:): a report's own rounding is not used. Blank: none forced, options(rtfreporter.rounding).")),
         stats::setNames(c("", "r", "sas"),
                         t(c("None forced: options(rtfreporter.rounding)",
@@ -1632,7 +1643,7 @@
         shiny::selectizeInput(
           "study_treatment",
           with_tip(t("Treatment variable (settings.treatment)"),
-                   t("The treatment variable the planner suggests (shown in grey) for a template's by / group (study.yml settings: treatment:). A report always writes its own by; it is never filled in from here.")),
+                   t("The treatment variable suggested (shown in grey) for a template's by / group (study.yml settings: treatment:). A report always writes its own by; it is never filled in from here.")),
           choices = unique(c("", now, adsl)), selected = now,
           options = list(create = TRUE, placeholder = "TRT01A"))
       }),
@@ -1659,7 +1670,7 @@
                          placeholder = "9", width = "8em")),
       shiny::div(
         class = "d-flex flex-wrap gap-2 align-items-center mb-2",
-        .btn("std_defaults", t("Add the company's study defaults (only what is missing)"),
+        .btn("std_defaults", t("Fill in from the company standard (only what is missing)"),
              class = "btn-sm btn-outline-primary"),
         help_tip(t("For a study made without them: the study's tokens, the statistics' decimals, the report files' settings, populations and data catalog. Nothing already there is changed. The study's look (headers, footers, table look, font) is its copy of its series: change it in step 4 page.")))),
       # the study standard's plan_cells(), and the company standard's
@@ -1701,7 +1712,7 @@
           sprintf("%-15s %s", paste0(lay, "/"),
                   .study_folder_notes(names(lay), t)),
           collapse = "\n"))),
-      grp(t("Export"), t("A copy of spec/ and study.yml as a zip (the ARD definition as an Excel workbook): edit the copy, rename it as you like, and bring it back with Import."),
+      grp(t("Export"), t("A copy of spec/ and study.yml as a zip (with the definition as one Excel workbook, spec_rows.xlsx): edit the copy, rename it as you like, and bring it back with Import."),
         shiny::downloadButton("spec_files_zip", t("Export the definition files"),
                               class = "btn-sm")),
       grp(t("Import definition files"), t("Edit the exported copy in Excel, then choose it here: a screen shows what differs, and only the parts you check are taken in; the files before are kept in spec/.backup. This is the study's definition, not the company standards."),
@@ -1976,11 +1987,7 @@
   output$study_zip <- shiny::downloadHandler(
     filename = function() paste0(rv$study$meta$study_id, ".zip"),
     content = function(file) {
-      s <- rv$study
-      top <- list.files(s$path, all.files = FALSE)
-      if (!isTRUE(input$zip_data)) top <- setdiff(top, "data")
-      zip::zip(file, file.path(basename(s$path), top),
-               root = dirname(s$path))
+      .study_zip(rv$study$path, file, data = isTRUE(input$zip_data))
     })
 
   # -- the report chosen in the sidebar --------------------------------
@@ -2013,7 +2020,7 @@
       stats::setNames(list(
         stats::setNames(ids, ids),
         stats::setNames(c(.default_rows, .all_rows),
-                        c(t("Study defaults"), t("ALL (every row)")))),
+                        c(t("Study standard"), t("ALL (every row)")))),
         c(t("Reports"), t("Rows for every report (ARD, Page)")))
     vals <- c(ids, .default_rows, .all_rows)
     want <- shiny::isolate(rv$want)

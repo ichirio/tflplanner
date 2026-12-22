@@ -25,12 +25,13 @@ extends: [page_standard, style_table]
 params:
   population:
     role: population
+    free: false
     type: string
     input: pick
     choices: populations
     default: !series population_safety
     step: data
-    tier: usual
+    tier: key
     description: The analysis set adsl_sub keeps (data.yml's populations).
   where:
     type: r
@@ -51,6 +52,8 @@ params:
     description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
     help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   from:
+    role: records
+    free: false
     type: string
     input: pick
     choices: study_data
@@ -69,6 +72,8 @@ params:
     tier: usual
     description: The dataset of the subjects (the data row adsl_sub's from), one row a subject. Default ADSL.
   by:
+    role: group
+    free: false
     type: list<column>
     input: pick
     choices: vars(adsl_sub)
@@ -83,7 +88,7 @@ params:
     ordered: true
     default: [AEBODSYS, AEDECOD]
     step: analysis
-    tier: usual
+    tier: key
     description: The levels of the rows, outer first. Default SOC then PT (AEBODSYS, AEDECOD).
   any_row:
     type: logical
@@ -271,7 +276,7 @@ params:
       - {line: "2", cols: .values}
     instead_of: [heading, value_header]
     step: content
-    tier: other
+    tier: key
     description: "The whole column header, one row a cell (line, cols, span,
       text), as the tables sheet's col_header; the default is the header
       heading and value_header make.  Given, it replaces that header whole:
@@ -301,7 +306,7 @@ params:
     input: text
     default: ~
     step: content
-    tier: usual
+    tier: key
     description: The cell template of a count; empty for the series'
       style_table cells card (n (%), 0 for no count; an n (%) template has
       no default of its own).

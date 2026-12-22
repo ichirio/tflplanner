@@ -68,7 +68,7 @@
   notes <- c(
     adam = "Input data: ADaM", sdtm = "Input data: SDTM",
     other = "Input data: other",
-    spec = "Definition workbooks (written on save)",
+    spec = "The definition, the YAML spec (written on save)",
     programs_ard = "ARD programs: one per output, autoexec_ard.R",
     programs_tfl = "Report programs, autoexec_report.R",
     ard = "Working data: each report's ARD (output/ard/report/)",

@@ -27,12 +27,13 @@ extends: [page_standard, style_table]
 params:
   population:
     role: population
+    free: false
     type: string
     input: pick
     choices: populations
     default: !series population_safety
     step: data
-    tier: usual
+    tier: key
     description: The analysis set adsl_sub keeps (data.yml's populations); !unset keeps every subject.
   subject_where:
     type: r
@@ -44,6 +45,8 @@ params:
     description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
     help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   from:
+    role: records
+    free: false
     type: string
     input: pick
     choices: study_data
@@ -71,6 +74,8 @@ params:
     description: "A condition on the records rec_sub keeps, as R (TRTEMFL == \"Y\"); none - every record of the analysis set's subjects."
     help: {ja: "rec_sub に残す記録の条件（R の式。例 TRTEMFL == \"Y\"）。指定しない時は、解析対象集団の被験者の全記録。"}
   by:
+    role: group
+    free: false
     type: list<column>
     input: pick
     choices: vars(adsl_sub)
@@ -158,7 +163,7 @@ params:
     input: text
     default: "{col}\n(N={n})\nn (%)"
     step: content
-    tier: usual
+    tier: key
     description: "The heading over each value column ({col} the column, {n}
       its N, \\n a line break)."
   count_cell:
@@ -166,7 +171,7 @@ params:
     input: text
     default: ~
     step: content
-    tier: usual
+    tier: key
     description: The cell template of a count; empty for the series'
       style_table cells card (n (%), 0 for no count).
   max_rows:

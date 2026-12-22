@@ -46,8 +46,7 @@ The study, invisibly, with \code{files}: what was written (status
 \description{
 Writes the study folder, then saves the study's state in tflplanner's
 home (the copy \code{\link[=open_study]{open_study()}} reads; the one before goes to its
-history).  In the folder: the definition files in \verb{spec/} (with
-\code{output_path} and \code{program_dir} set to the study's own folders), the
+history).  In the folder: the YAML spec in \verb{spec/} and \code{study.yml}, the
 report programs, \code{autoexec_report.R}, \code{programs/study_setup.R} (made
 when missing; otherwise its tflplanner part only, see
 \code{\link[=study_setup_code]{study_setup_code()}}), and \code{study.yml}.  The programs
@@ -75,7 +74,7 @@ journal is taken away meanwhile stops, writing nothing more (class
 old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
-# (a few seconds: it writes the study's spec workbooks)
+# (a few seconds: it writes the study's spec files)
 s <- create_sample_study(run = FALSE)
 s <- save_study(s)  # writes the definition files and the programs
 head(s$files)

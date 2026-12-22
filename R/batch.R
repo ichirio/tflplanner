@@ -232,7 +232,7 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
   base <- c("ggplot2", "patchwork", "dplyr")
   ids <- Filter(function(id) identical(report_info(p, id)$type, "figure"),
                 as.character(p$outputs$output_id))
-  libs <- unlist(lapply(ids, function(id) .fig_libs(p, id)))
+  libs <- unlist(.code_hash_pass(lapply(ids, function(id) .fig_libs(p, id))))
   c(base, sort(setdiff(unique(libs), base)))
 }
 

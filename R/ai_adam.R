@@ -17,6 +17,23 @@
 
 # Reads a folder of ADaM files (or one file) into a named list of data
 # frames, the dataset names in upper case.
+# The ADaM files of a folder, one a dataset: of a dataset in several forms
+# (adsl.sas7bdat and adsl.xpt, adsl.xpt and adsl.rds), the one read is the
+# first of .sas7bdat, .xpt, .rds, .parquet -- tflspec's data formats but csv
+# (the reader has no csv branch, and a csv in the folder may be a define or
+# a spec, not a dataset)
+.ai_adam_exts <- c("sas7bdat", "xpt", "rds", "parquet")
+.ai_adam_dataset_files <- function(dir, full = FALSE) {
+  files <- list.files(dir, pattern = sprintf("[.](%s)$", paste(.ai_adam_exts, collapse = "|")),
+                      ignore.case = TRUE, full.names = full)
+  if (!length(files)) return(files)
+  nm <- toupper(tools::file_path_sans_ext(basename(files)))
+  rank <- match(tolower(tools::file_ext(files)), .ai_adam_exts)
+  o <- order(nm, rank)
+  files <- files[o][!duplicated(nm[o])]
+  files[order(toupper(tools::file_path_sans_ext(basename(files))))]
+}
+
 .ai_adam_read <- function(path, datasets, fn) {
   if (.ai_is_data_list(path)) {
     x <- path
@@ -28,7 +45,7 @@
                         fn, sQuote(paste(format(path), collapse = " "), FALSE),
                         sQuote(getwd(), FALSE)))
     }
-    files <- if (dir.exists(path)) tflspec::.ai_adam_files(path, full = TRUE) else path
+    files <- if (dir.exists(path)) .ai_adam_dataset_files(path, full = TRUE) else path
     if (!length(files)) {
       tflspec::.ard_stop(sprintf("%s: no .xpt, .sas7bdat, .rds or .parquet file in %s; copy the ADaM files there.",
                         fn, sQuote(path, FALSE)))
@@ -412,7 +429,7 @@ tfl_ai_study_init <- function(dir, adam = "adam", study_id = "STUDY-01", title =
                               overwrite = FALSE) {
   fn <- "tfl_ai_study_init()"
   adam_dir <- if (grepl("^(/|[A-Za-z]:)", adam)) adam else file.path(dir, adam)
-  files <- tflspec::.ai_adam_files(adam_dir)
+  files <- .ai_adam_dataset_files(adam_dir)
   if (!length(files)) {
     tflspec::.ard_stop(sprintf(paste0("%s: no .xpt, .sas7bdat, .rds or .parquet file in %s; copy the ADaM files ",
                              "there, or give `adam` as their folder from %s."), fn,

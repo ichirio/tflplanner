@@ -11,6 +11,8 @@ ai: false
 extends: [page_standard, style_figure]
 params:
   from:
+    role: records
+    free: false
     type: string
     input: pick
     choices: study_data
@@ -32,13 +34,15 @@ params:
   param:
     type: string
     input: pick
-    choices: levels(PARAMCD)
+    choices: levels(PARAMCD, from_args(from))
     default: OS
     unset: stop
     step: data
     tier: usual
     description: The parameter (PARAMCD) whose time to event is drawn.
   by:
+    role: group
+    free: false
     type: column
     input: pick
     choices: vars(adtte_sub)
@@ -48,12 +52,13 @@ params:
     description: The group variable; one curve a group (ADSL's, added to adtte_sub).
   population:
     role: population
+    free: false
     type: string
     input: pick
     choices: populations
     default: !series population_efficacy
     step: data
-    tier: usual
+    tier: key
     description: The analysis set whose subjects' records the figure draws (data.yml's populations).
   time_unit:
     type: enum[days|weeks|months|years]
@@ -61,7 +66,7 @@ params:
     choices: fixed
     default: !series time_unit
     step: analysis
-    tier: usual
+    tier: key
     description: The unit the analysis and the axis use; the time is converted from its unit, AVALU, to it (tte_time()).
   where:
     type: r

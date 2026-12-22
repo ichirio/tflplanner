@@ -40,6 +40,7 @@ extends: [page_standard, style_figure]
 params:
   population:
     role: population
+    free: false
     type: string
     input: pick
     choices: populations
@@ -68,6 +69,8 @@ params:
     description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
     help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   from:
+    role: records
+    free: false
     type: string
     input: pick
     choices: study_data
@@ -90,13 +93,15 @@ params:
   param:
     type: string
     input: pick
-    choices: levels(from_args(param_var))
+    choices: levels(from_args(param_var), from_args(from))
     required: true
     step: data
     tier: required
     description: The parameter drawn (its code, a value of param_var); no
       default (the study's, tflplanner proposes it from the data).
   by:
+    role: group
+    free: false
     type: column
     input: pick
     choices: vars(adsl_sub)
@@ -130,7 +135,7 @@ params:
     choices: vars(rec_sub)
     default: PARAMCD
     step: analysis
-    tier: other
+    tier: key
     description: The parameter variable; the analysis's id is the parameter.
   formats:
     type: map<string,number|string>

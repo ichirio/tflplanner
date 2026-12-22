@@ -150,7 +150,15 @@
       if (!is.data.frame(d) || !"output_id" %in% names(d)) return(list(all = d))
       o <- d$output_id
       shared <- is.na(o) | startsWith(o, "@")
-      list(shared = d[shared, , drop = FALSE], own = split(d[!shared, , drop = FALSE], o[!shared]))
+      # (the rows' numbers left out: a report added, or a row added to one
+      # report, moved the others' rows down and made their keys new -- the
+      # Runs tab then made every report's program again, #1203)
+      renum <- function(x) {
+        attr(x, "row.names") <- .set_row_names(nrow(x))
+        x
+      }
+      list(shared = renum(d[shared, , drop = FALSE]),
+           own = lapply(split(d[!shared, , drop = FALSE], o[!shared]), renum))
     }
     # (the report list and the ARD sheets cut by report too: one report's
     # row edited made every report's key new, and a save wrote all their

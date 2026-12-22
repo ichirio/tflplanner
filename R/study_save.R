@@ -22,8 +22,7 @@ print.rtfstudy <- function(x, ...) {
 #'
 #' Writes the study folder, then saves the study's state in tflplanner's
 #' home (the copy [open_study()] reads; the one before goes to its
-#' history).  In the folder: the definition files in `spec/` (with
-#' `output_path` and `program_dir` set to the study's own folders), the
+#' history).  In the folder: the YAML spec in `spec/` and `study.yml`, the
 #' report programs, `autoexec_report.R`, `programs/study_setup.R` (made
 #' when missing; otherwise its tflplanner part only, see
 #' [study_setup_code()]), and `study.yml`.  The programs
@@ -75,7 +74,7 @@ print.rtfstudy <- function(x, ...) {
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
 #' s <- save_study(s)  # writes the definition files and the programs
 #' head(s$files)
@@ -174,7 +173,6 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   still_mine()
   for (d in lay) dir.create(file.path(root, d), recursive = TRUE,
                             showWarnings = FALSE)
-  .move_old_programs(root, progs)
   defs <- list()
   rec <- function(f, chk, def) defs[[dirname(f)]][[basename(f)]] <<- c(chk, def)
   # (the programs written in one pass, .code_hash_pass(): the series' copy
@@ -274,21 +272,6 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
     if (!.put_bytes(snap[[r]], f)) failed <- c(failed, r)
   }
   invisible(failed)
-}
-
-# A study of an earlier version kept its report programs in programs/ and
-# the ARD in one programs/make_ard.R: the report programs move to
-# programs/tfl/ (edits and all), the generated autoexec goes.
-.move_old_programs <- function(root, progs) {
-  lay <- study_layout()
-  for (p in progs) {
-    old <- file.path(root, "programs", p)
-    new <- file.path(root, lay[["programs_tfl"]], p)
-    if (file.exists(old) && !file.exists(new)) file.rename(old, new)
-  }
-  old <- file.path(root, "programs", .autoexec_report_file)
-  if (file.exists(old)) file.remove(old)
-  invisible()
 }
 
 # ---- program names no report or ARD program may have ----------------------
