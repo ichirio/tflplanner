@@ -22,8 +22,9 @@ ident_adsl <- function() {
   a
 }
 ident_said <- function(a) {
-  unique(c(a$USUBJID, a$SUBJID, a$SUBJIDN, a$SITEID, a$SITEN, a$INVNAM, a$SUBJINIT, a$XCODE,
-           a$XCODEN, format(a$TRTSDT), format(a$RANDDT)))
+  s <- unique(c(a$USUBJID, a$SUBJID, a$SUBJIDN, a$SITEID, a$SITEN, a$INVNAM, a$SUBJINIT, a$XCODE,
+                a$XCODEN, format(a$TRTSDT), format(a$RANDDT)))
+  s[!is.na(s)]
 }
 ident_found <- function(a, text) {
   text <- paste(text, collapse = "\n")
