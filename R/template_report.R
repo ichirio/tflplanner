@@ -1060,8 +1060,15 @@
                 error = function(e) NULL)
   rows <- if (is.data.frame(m) && nrow(m)) {
     lapply(unique(m$row_id), function(id) {
-      k <- m$row_id == id
-      stats::setNames(as.list(m$text[k]), m$field[k])
+      k <- which(m$row_id == id)
+      f <- unique(m$field[k])
+      # (a `where` of several conditions is a map row each: one text here)
+      r <- lapply(stats::setNames(nm = f), function(x) paste(m$text[k[m$field[k] == x]], collapse = " & "))
+      # (each field's params, and the row's kind: R/data_card.R places the
+      # params' fields by them)
+      structure(r, params = lapply(stats::setNames(nm = f), function(x) {
+        unique(as.character(unlist(m$params[k[m$field[k] == x]])))
+      }), kind = m$kind[k[1L]])
     })
   }
   assign(key, list(rows = rows), envir = .arg_defs_cache)

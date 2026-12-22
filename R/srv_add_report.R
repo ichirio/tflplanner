@@ -76,10 +76,16 @@
   tpl_all_cols <- function() unique(unlist(lapply(tpl_data(), names)))
   # an argument's heading: "meaning (name)", its doc in the (i)
   # (.tpl_arg_heading(): its short meaning; the doc itself when it has none)
-  tpl_label <- function(prm, key = NULL) {
+  # `lab`: another label in place of the argument's own (a data row's field,
+  # which the argument is the value of), the argument's name marked after it
+  tpl_label <- function(prm, key = NULL, lab = NULL) {
     short <- .tpl_arg_short(prm, t)
     # (as a card's field labels itself: its meaning, then its (name) small, builder_label())
-    lab <- builder_label(.tpl_arg_heading(prm, t), prm$name, "arg", lang)
+    lab <- if (is.null(lab)) builder_label(.tpl_arg_heading(prm, t), prm$name, "arg", lang) else {
+      shiny::tagList(lab, " ", shiny::tags$code(
+        class = "rp-dc-arg", title = t("The template's argument this value is written to"),
+        paste0("{", prm$name, "}")))
+    }
     # (the help: tflspec's Japanese when it gives one, .tpl_doc_shown())
     help <- .tpl_doc_shown(prm, t, lang)
     # (a pick of the study's populations: ADSL's Y/N flags no population
@@ -741,7 +747,9 @@
     if (!length(rows) && !length(attr(rows, "kept"))) return(NULL)
     list(tp = tp, own = own, rows = rows)
   }
-  tpl_dc_ui <- function(id, args, prm) {
+  # `here`: the step's arguments, `param_ui`, `ask`: .dcard_card()'s.  The
+  # result's attribute "placed": the arguments put in the rows' fields
+  tpl_dc_ui <- function(id, args, prm, here = character(), param_ui = NULL, ask = character()) {
     st <- tpl_dc_state(id)
     defs <- .dcard_defs()
     if (is.null(st) || is.null(defs)) return(NULL)
@@ -750,7 +758,8 @@
     pops <- as.character(.study_set_rows(rv$p)$population_id)
     tpl_dc_observe(vapply(st$rows, function(r) r$cid, ""), defs$name)
     tpl_dc_observe_add(.dcard_kinds(defs))
-    .dcard_ui(st$rows, defs, function(i) {
+    places <- .dcard_places(st$rows, defs, here)
+    structure(.dcard_ui(st$rows, defs, function(i) {
       .dcard_sources(st$rows, i, ds, pops, cols = function(x) names(d[[toupper(x)]]),
                      fill = function(x) .tpl_fill_one(x, args, prm))
     }, lang, st$tp$name,
@@ -759,7 +768,7 @@
     drawn = names(.tpl_shown(prm)),
     kind_of = function(i) {
       .dcard_kind(st$rows, i, defs, fresh = tpl_dc_fresh[[paste0(id, "\r", st$rows[[i]]$id)]])
-    })
+    }, places = places, param_ui = param_ui, ask = ask), placed = unlist(places, use.names = FALSE))
   }
   # (the report's data: written; `redraw` FALSE: the cards stay as they
   # are, a field typed in keeps its focus)
@@ -959,7 +968,8 @@
     }
     # (a key argument's marker, small, beside its label)
     key_tag <- function(x) .tpl_key_tag(x, t)
-    row <- function(a, upper) {
+    # (`lab`: a data row's field it is the value of, R/data_card.R)
+    row <- function(a, upper, lab = NULL) {
       x <- prm[[a]]
       og <- .tpl_arg_origin(study, x, args, filled)
       sv <- if (identical(og$from, "study")) og$study
@@ -971,7 +981,7 @@
                       args = args, rows = drows, name = tp$name, tpl = tp$name,
                       none = !is.null(nk),
                       # (its marks on the right of the label's line, as a field's switches)
-                      label = shiny::span(class = "rp-tpl-arg-head", tpl_label(x, nk),
+                      label = shiny::span(class = "rp-tpl-arg-head", tpl_label(x, nk, lab),
                                           shiny::span(class = "rp-tpl-arg-marks", key_tag(x), from_of(a))))
       back <- if (upper && !isTRUE(x$required) && a %in% chg) shiny::tags$button(
         type = "button", class = "btn btn-sm btn-outline-secondary rp-tpl-revert",
@@ -983,8 +993,8 @@
                  shiny::div(style = "min-width: 0", .tpl_arg_marks_line(w, back)))
     }
     # a section's arguments: those required, given or key, then the others folded
-    block <- function(secs, head = NULL) {
-      nm <- names(prm)[sec_of %in% secs]
+    block <- function(secs, head = NULL, skip = NULL) {
+      nm <- setdiff(names(prm)[sec_of %in% secs], skip)
       if (!length(nm)) return(NULL)
       g <- .tpl_card_groups(prm[nm], args, chg)
       up <- g$up
@@ -1000,7 +1010,9 @@
           shiny::div(class = "mt-2", lapply(low, row, upper = FALSE))))
     }
     # the data step's rows, a card each (R/data_card.R)
-    dcard <- if (part == "data") shiny::isolate(tpl_dc_ui(id, args, prm_all))
+    dcard <- if (part == "data") shiny::isolate(tpl_dc_ui(
+      id, args, prm_all, here = names(prm)[sec_of %in% part], ask = miss_all,
+      param_ui = function(a, label) row(a, upper = TRUE, lab = label)))
     # (this step's ones, said as the head says them)
     missing_alert <- if (length(miss)) {
       tpl_missing_alert(Filter(function(x) identical(x$step, part), tpl_missing_items(id, p)))
@@ -1017,6 +1029,15 @@
                                       .tpl_conditions(p, id, part))) {
         return(NULL)
       }
+      # (the data step: a frame a data row, the step's arguments in their
+      # fields -- no frame round them, no list of arguments (spec 3-6-6-1);
+      # an argument no row reads in a frame of its own after them)
+      cond <- .tpl_conditions_ui(.tpl_conditions(p, id, part), t, tp$name, part, lang)
+      if (!is.null(dcard)) {
+        rest <- block(part, skip = attr(dcard, "placed"))
+        return(shiny::tagList(missing_alert, dcard, if (length(rest)) bslib::card(
+          class = "mb-2", bslib::card_body(gap = ".5rem", rest)), cond))
+      }
       return(bslib::card(
         class = "mb-2 border-primary",
         bslib::card_header(shiny::strong(sprintf(t("Template arguments: %s"), .tpl_step_word[[part]]))),
@@ -1027,11 +1048,10 @@
           # (the analysis set is the template's argument of role population,
           # drawn by its definition among the step's arguments; no line of
           # its own above them)
-          dcard,
           block(part),
           # (the template's items placed only when a param says so, and why
           # one is left out: plan 18.2)
-          .tpl_conditions_ui(.tpl_conditions(p, id, part), t, tp$name, part, lang),
+          cond,
           if (none) shiny::p(class = "small text-muted mb-0", t("This template has no arguments in this step.")))))
     }
     # (the head: "to check", the required arguments empty in any step, each a

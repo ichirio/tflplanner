@@ -108,35 +108,69 @@ test_that("a template report's data step: one card a template row, the template'
   }
 })
 
-test_that("a template row: the required fields, those the template or the report sets above; a field of a drawn argument folded and named", {
-  defs <- dc_defs()
+test_that("every row: the required and key fields above in the definitions' order, the rest folded, those set named; an argument put in elsewhere named (3-6-6-3)", {
   h <- dc_html(tpl = dc_res, drawn = c("from", "population", "where", "by"))
   c1 <- dc_card(h, "tpl_dc1")
-  for (k in c("id", "from")) expect_true(dc_up(c1, "tpl_dc1", k), info = k)
-  # (one "{param}" of an argument drawn on the template's cards: folded,
-  # its note naming the argument and its value -- none when it has none)
-  for (k in c("population", "where", "code", "join", "derive")) expect_false(dc_up(c1, "tpl_dc1", k), info = k)
+  for (k in c("id", "from", "population", "where", "add")) expect_true(dc_up(c1, "tpl_dc1", k), info = k)
+  for (k in c("code", "join", "derive")) expect_false(dc_up(c1, "tpl_dc1", k), info = k)
+  # (a subject-level row has no field of a record-level one)
+  for (k in c("subjects_in", "subjects_by")) expect_true(is.na(dc_up(c1, "tpl_dc1", k)), info = k)
   expect_match(c1, "= population (template argument): SAF", fixed = TRUE)
   expect_match(c1, "= where (template argument): (none)", fixed = TRUE)
   expect_match(c1, "= from (template argument): ADSL", fixed = TRUE)
-  # (subjects_by only with subjects_in: none here, so no field)
-  expect_true(is.na(dc_up(c1, "tpl_dc1", "subjects_by")))
   c2 <- dc_card(h, "tpl_dc2")
-  # (what the template sets is above; a field it does not set is folded, a tier key one too)
-  for (k in c("id", "from", "subjects_in", "join")) expect_true(dc_up(c2, "tpl_dc2", k), info = k)
-  for (k in c("population", "where", "subjects_by", "add", "code")) expect_false(dc_up(c2, "tpl_dc2", k), info = k)
+  up <- c("id", "from", "subjects_in", "subjects_by", "where", "add")
+  for (k in up) expect_true(dc_up(c2, "tpl_dc2", k), info = k)
+  for (k in c("join", "code")) expect_false(dc_up(c2, "tpl_dc2", k), info = k)
+  expect_true(is.na(dc_up(c2, "tpl_dc2", "population")))
   expect_match(c2, "= by (template argument): TRT01A", fixed = TRUE)
-  # (the fields in the definitions' order)
-  up <- vapply(c("id", "from", "subjects_in", "join"), function(k) as.integer(dc_at(c2, "tpl_dc2", k)), 0L)
-  expect_identical(names(sort(up)), names(up)[order(match(names(up), defs$name))])
-  # (an argument not drawn on the cards: the template's value is the row's own, above)
-  c1 <- dc_card(dc_html(tpl = dc_res), "tpl_dc1")
-  expect_true(dc_up(c1, "tpl_dc1", "population"))
-  expect_false(grepl("(template argument)", c1, fixed = TRUE))
-  # (the report's value over the template's moves a field up)
-  c1 <- dc_card(dc_html(list(list(id = "adsl_sub", code = "x <- 1")), tpl = dc_res,
-                        drawn = c("population", "where")), "tpl_dc1")
-  expect_true(dc_up(c1, "tpl_dc1", "code"))
+  # (the fold's fields with a value, named above it)
+  expect_match(c2, "Set in More settings: join", fixed = TRUE)
+  expect_false(grepl("Set in More settings", c1, fixed = TRUE))
+  at <- vapply(up, function(k) as.integer(dc_at(c2, "tpl_dc2", k)), 0L)
+  expect_false(is.unsorted(at))
+  # (an argument not drawn on the cards: the template's value is the row's own)
+  expect_false(grepl("(template argument)", dc_card(dc_html(tpl = dc_res), "tpl_dc1"), fixed = TRUE))
+  # (the report's value of a folded field: named)
+  c1 <- dc_card(dc_html(list(list(id = "adsl_sub", code = "x <- 1")), tpl = dc_res), "tpl_dc1")
+  expect_false(dc_up(c1, "tpl_dc1", "code"))
+  expect_match(c1, "Set in More settings: code", fixed = TRUE)
+})
+
+test_that("an argument is put in the field it is written in, once, its name shown; one in a longer text under it (3-6-6-1)", {
+  raw <- list(
+    structure(list(id = "adsl_sub", from = "{subject_from}", population = "{population}"), kind = "subject",
+              params = list(id = character(), from = "subject_from", population = "population")),
+    structure(list(id = "rec_sub", from = "{from}", where = "{rec_where}", then = "{x}"), kind = "records",
+              params = list(id = character(), from = "from", where = c("param", "where"), then = c("param", "by"))))
+  tpl <- lapply(raw, function(r) structure(unclass(r)[names(r)], raw = r))
+  rows <- .dcard_rows(tpl, NULL)
+  defs <- dc_defs()
+  here <- c("from", "subject_from", "population", "param", "where")
+  pl <- .dcard_places(rows, defs, here)
+  # (`by`, another step's, is put in there; `param` once, in the first field that reads it)
+  expect_identical(pl, list(tpl_dc1 = list(from = "subject_from", population = "population"),
+                            tpl_dc2 = list(from = "from", where = c("param", "where"))))
+  card <- function(rows) {
+    as.character(.dcard_card(rows[[2L]], defs, .dcard_sources(rows, 2L), template = "tflspec_v1/x",
+                             drawn = here, places = pl$tpl_dc2, param_ui = function(a, label) {
+                               shiny::div(class = "p-ui", `data-arg` = a, label %||% "own label")
+                             }))
+  }
+  h <- card(rows)
+  # (one "{param}": the argument's field alone, with the data field's label)
+  expect_match(h, 'data-arg="from"', fixed = TRUE)
+  expect_false(grepl('data-field="tpl_dc2__from"', h, fixed = TRUE))
+  expect_match(h, '<code class="rp-name">(from)</code>', fixed = TRUE)
+  # (a longer text: the field, then its arguments)
+  at <- vapply(c('data-field="tpl_dc2__where"', 'data-arg="param"', 'data-arg="where"'),
+               function(x) as.integer(regexpr(x, h, fixed = TRUE)), 0L)
+  expect_true(all(at > 0L))
+  expect_false(is.unsorted(at))
+  # (the report's own value over the field: the field, the argument still under it)
+  h <- card(.dcard_rows(tpl, list(list(id = "rec_sub", from = "ADAE"))))
+  expect_match(h, 'data-field="tpl_dc2__from"', fixed = TRUE)
+  expect_match(h, 'data-arg="from"', fixed = TRUE)
 })
 
 test_that("a row the report added: the tier rule; with the definitions' kinds of row, the fields of its kind", {
