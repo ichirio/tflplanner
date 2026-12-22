@@ -212,3 +212,73 @@ test_that("a summary card (demog's arguments): its columns ADSL's, its denominat
     expect_true(.is_unset(.tpl_of(rv$p, "T-TF-1")$args$denominator))
   })
 })
+
+# a table field's state after a hand's edit, as the page sends it: the field as
+# it is drawn (its data-state) with the first text changed (`first`: a map's
+# name, else its text), or, drawn empty, a first row filled in
+tff_edited <- function(html, first = TRUE) {
+  st <- jsonlite::fromJSON(html, simplifyVector = FALSE)
+  one <- function(kind) switch(kind, number_text = "1", pick = "1", r = "TRUE", "AGE")
+  if (length(st$rows)) {
+    j <- which(unlist(st$kinds) == "text")
+    j <- if (!length(j)) 1L else if (first) j[[1L]] else j[[length(j)]]
+    st$rows[[1L]][[j]] <- if (length(st$kinds) && st$kinds[[j]] == "text") "Edited by hand" else one(st$kinds[[j]])
+  } else st$rows <- list(lapply(st$kinds, one))
+  as.character(jsonlite::toJSON(st, auto_unbox = TRUE))
+}
+
+test_that("every table field of every template takes an edit as the page sends it", {
+  home <- local_home()
+  s <- suppressMessages(sample_study_copy(home))
+  tpls <- c("t_dm_baseline", "t_summary", "l_records", "t_by_visit", "t_event", "t_hierarchy")
+  tpls <- paste0("tflspec_v1/", tpls)
+  tables <- function(name) Filter(function(x) identical(.tpl_type(x), "table"), .tpl_params(name))
+  p <- s$planner
+  for (i in seq_along(tpls)) {
+    p <- suppressWarnings(.spec_add_output(p, tflspec::tfl_output(
+      paste0("X-", i), if (grepl("/l_", tpls[[i]])) "listing" else "table", template = list(name = tpls[[i]]))))
+  }
+  s$planner <- p
+  suppressWarnings(suppressMessages(save_study(s)))
+  shapes <- character()
+  shiny::testServer(server_for(s$meta$study_id), {
+    rv <- session$userData$rv
+    for (i in seq_along(tpls)) {
+      id <- paste0("X-", i)
+      session$setInputs(target = id, nav = "make", step = "content", content_nav = "content")
+      tpl_cards_html(output)
+      for (x in tables(tpls[[i]])) {
+        what <- paste(tpls[[i]], x$name)
+        shown <- .tpl_drawn_value(rv$p, id, .tpl_of(rv$p, id)$args, x)
+        st0 <- .tpl_table_state(shown, x)
+        # (the state of an untouched field, its text or its list)
+        if (!is.character(st0)) st0 <- as.character(jsonlite::toJSON(st0, auto_unbox = TRUE))
+        shapes <- c(shapes, jsonlite::fromJSON(st0)$shape)
+        st <- tff_edited(st0)
+        say <- list(st)
+        names(say) <- paste0("tpl_", .tpl_id_part(tpls[[i]]), "__", .tpl_id_part(x$name))
+        suppressWarnings(do.call(session$setInputs, say))
+        got <- .tpl_of(rv$p, id)$args[[x$name]]
+        expect_false(is.null(got), label = paste(what, "lost"))
+        expect_identical(.tpl_table_key(got, x), .tpl_table_key(.tbl_read(st), x), label = what)
+      }
+    }
+  })
+  expect_setequal(unique(shapes), c("map", "rows"))
+})
+
+test_that("a map argument with a name changed is not its default", {
+  x <- list(name = "cells", default = list(n = "{N}", "Mean (SD)" = "{mean} ({sd})"))
+  renamed <- list(n = "{N}", "Mean (Std Dev)" = "{mean} ({sd})")
+  expect_identical(.tpl_set_arg(list(), x, renamed), list(cells = renamed))
+  expect_length(.tpl_set_arg(list(cells = renamed), x, x$default), 0L)
+  # (values with no names, as a field reads them back: the default still)
+  y <- list(name = "breaks", default = c("a", "b"))
+  expect_length(.tpl_set_arg(list(), y, c("a", "b")), 0L)
+  # (the add dialog's comparison of a table)
+  cells <- .tpl_params("tflspec_v1/t_summary")$cells
+  d <- cells$default
+  expect_true(.tpl_same_value(d, d, "table", cells))
+  names(d)[[2L]] <- "Mean (Std Dev)"
+  expect_false(.tpl_same_value(d, cells$default, "table", cells))
+})
