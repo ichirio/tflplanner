@@ -83,3 +83,21 @@ test_series <- "tflspec_v1"
 new_study <- function(study_id, ...) create_study(study_id, series = test_series, ...)
 # (a planner of no study bridges with the test series: .planner_series())
 options(tflplanner.series = test_series)
+
+# A template report's arguments put in the builder, as after Add (spec
+# 2-4-1: the dialog asks none): the report chosen, its cards drawn (their
+# fields' observers then bound), then each field set.
+tpl_fill <- function(session, output, rid, args = list()) {
+  tp <- .tpl_of(session$userData$rv$p, rid)
+  if (is.null(tp)) return(invisible(rid))
+  suppressWarnings(suppressMessages({
+    session$setInputs(target = rid, nav = "make", step = "data", content_nav = "content")
+    for (o in c("tpl_card_head", "tpl_card_data", "tpl_card_ard", "tpl_card", "tpl_card_lf",
+                "tpl_card_fig", "tpl_card_page")) try(output[[o]], silent = TRUE)
+    for (a in names(args)) {
+      do.call(session$setInputs, stats::setNames(list(args[[a]]),
+                                                  paste0("tpl_", .tpl_id_part(tp$name), "__", .tpl_id_part(a))))
+    }
+  }))
+  invisible(rid)
+}

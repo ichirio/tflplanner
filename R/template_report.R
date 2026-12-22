@@ -1537,7 +1537,9 @@
 .tpl_css <- "
 body:not(.rp-tpl) .rp-tpl-only, body.rp-tpl .rp-code-only { display: none !important; }
 .rp-report-loading { display: none; }
-body.rp-adding::before { content: attr(data-loading); position: fixed; inset: 0; z-index: 1040;
+/* (the page's veil, ::after: ::before is the busy ring, which drew this text
+   in its own small turning circle, #1203 G8 -- the ring shows over it) */
+body.rp-adding::after { content: attr(data-loading); visibility: visible; z-index: 1040;
   background: var(--bs-body-bg, #fff); color: #6c757d; padding: 6rem 2rem; font-size: .95rem; }
 
 body.rp-switching .rp-report-loading { display: block; }

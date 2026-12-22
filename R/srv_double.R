@@ -520,11 +520,7 @@
     id <- current()
     tp <- if (!is.null(id)) .tpl_of(rv$p, id)
     miss <- if (!is.null(tp) && .is_template_listing(rv$p, id)) .tpl_missing(tp$name, tp$args, rv$p$spec$study)
-    if (length(miss)) {
-      return(shiny::p(class = "small text-warning",
-                      sprintf(t("Required arguments are empty: %s. The preview waits for them."),
-                              paste(miss, collapse = ", "))))
-    }
+    if (length(miss)) return(tpl_missing_alert(tpl_missing_items(id)))
     r <- lf_pv()
     if (is.null(r)) {
       return(shiny::p(class = "small text-muted",
