@@ -236,8 +236,9 @@
       st_env$hold <- TRUE
       session$onFlushed(function() st_env$hold <- FALSE, once = TRUE)
     }
+    before <- rv$p
     rv$p <- p
-    st_live$wrote(p)
+    st_live$wrote(p, before)
     st_live$id <- new_id
     a <- p$ard$analyses
     k <- which(a$output_id %in% shiny::isolate(ard_target()) & a$analysis_id %in% new_id)[1L]

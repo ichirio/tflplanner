@@ -5,26 +5,46 @@
 # What tflplanner keeps about a study (its home's studies/<id>/: the saved
 # state, its history, an unsaved draft) goes into the study folder when the
 # study is unregistered, and comes back when the folder is registered again:
-# taking a study off the list loses nothing.
+# taking a study off the list loses nothing.  A folder that cannot be reached
+# (moved, its drive not connected) or written to: it is kept in the home,
+# unregistered/<id>/, until the study is registered again.
 .kept_dir <- function(path) file.path(path, ".tflplanner")
 
+.kept_home_dir <- function(id, home) file.path(home, "unregistered", id)
+
+# TRUE once every file is kept, checked by its size; what an earlier
+# unregistering kept in the home is set aside, not written over
 .keep_store <- function(id, path, home = tflplanner_home()) {
   from <- .store_dir(id, home)
-  if (!dir.exists(from) || !dir.exists(path)) return(invisible(FALSE))
-  to <- .kept_dir(path)
+  if (!dir.exists(from)) return(invisible(FALSE))
+  if (length(path) == 1L && nzchar(path) && dir.exists(path) &&
+      .copy_store(from, .kept_dir(path))) return(invisible(TRUE))
+  to <- .kept_home_dir(id, home)
+  if (dir.exists(to)) {
+    file.rename(to, tempfile(paste0(id, format(Sys.time(), "-%Y%m%d%H%M%S-")), dirname(to)))
+  }
+  invisible(.copy_store(from, to))
+}
+
+.copy_store <- function(from, to) {
   unlink(to, recursive = TRUE)
-  dir.create(to, showWarnings = FALSE)
+  dir.create(to, recursive = TRUE, showWarnings = FALSE)
   # the ARD fetched for input assistance (ard/) is made again when needed
   for (f in setdiff(list.files(from), "ard")) {
-    file.copy(file.path(from, f), to, recursive = TRUE, copy.date = TRUE)
+    suppressWarnings(file.copy(file.path(from, f), to, recursive = TRUE, copy.date = TRUE))
   }
-  invisible(TRUE)
+  f <- list.files(from, recursive = TRUE)
+  f <- f[!startsWith(f, "ard/")]
+  identical(file.size(file.path(from, f)), file.size(file.path(to, f)))
 }
 
 # The kept store back in the home: its saved state, history and draft.
 # TRUE: the state is back.
 .restore_store <- function(id, path, home = tflplanner_home()) {
   from <- .kept_dir(path)
+  # (the home's is the later one: it is taken when the folder could not be
+  # reached, and goes when the study is registered)
+  if (file.exists(file.path(.kept_home_dir(id, home), "state.json"))) from <- .kept_home_dir(id, home)
   sf <- file.path(from, "state.json")
   if (!file.exists(sf)) return(FALSE)
   st <- tryCatch(jsonlite::fromJSON(sf, simplifyVector = FALSE),
@@ -116,8 +136,12 @@ unregister_study <- function(study_id, home = tflplanner_home()) {
     stop("Study '", study_id, "' is not registered.", call. = FALSE)
   }
   # the folder is not touched but for what tflplanner kept, put in it
-  # (.tflplanner/): register_study() takes it back
-  .keep_store(study_id, st$path %||% "", home)
+  # (.tflplanner/; a folder out of reach: in the home): register_study()
+  # takes it back
+  if (!.keep_store(study_id, st$path %||% "", home)) {
+    stop("Study '", study_id, "' stays registered: its saved state, history and draft could not be ",
+         "copied to its folder or to ", .kept_home_dir(study_id, home), ".", call. = FALSE)
+  }
   unlink(.store_dir(study_id, home), recursive = TRUE)
   if (identical(tflplanner_config(home)$last_study, study_id)) {
     .set_config("last_study", NULL, home)

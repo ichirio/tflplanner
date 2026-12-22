@@ -1127,7 +1127,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       v <- p$adam$variables
       keep <- input$datasets
       if (length(keep)) v <- v[v$dataset %in% keep, , drop = FALSE] else v <- v[0, , drop = FALSE]
-      d <- v[intersect(c("dataset", "variable", "label", "kind", "levels"), names(v))]
+      d <- v[intersect(c("dataset", "variable", "label", "kind", "levels", "codes"), names(v))]
       d[is.na(d)] <- ""
       # (the headers and a variable's kind in the app's words; a kind not
       # listed stays as it is)

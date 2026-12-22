@@ -17,6 +17,23 @@
 
 # Reads a folder of ADaM files (or one file) into a named list of data
 # frames, the dataset names in upper case.
+# The ADaM files of a folder, one a dataset: of a dataset in several forms
+# (adsl.sas7bdat and adsl.xpt, adsl.xpt and adsl.rds), the one read is the
+# first of .sas7bdat, .xpt, .rds, .parquet -- tflspec's data formats but csv
+# (the reader has no csv branch, and a csv in the folder may be a define or
+# a spec, not a dataset)
+.ai_adam_exts <- c("sas7bdat", "xpt", "rds", "parquet")
+.ai_adam_dataset_files <- function(dir, full = FALSE) {
+  files <- list.files(dir, pattern = sprintf("[.](%s)$", paste(.ai_adam_exts, collapse = "|")),
+                      ignore.case = TRUE, full.names = full)
+  if (!length(files)) return(files)
+  nm <- toupper(tools::file_path_sans_ext(basename(files)))
+  rank <- match(tolower(tools::file_ext(files)), .ai_adam_exts)
+  o <- order(nm, rank)
+  files <- files[o][!duplicated(nm[o])]
+  files[order(toupper(tools::file_path_sans_ext(basename(files))))]
+}
+
 .ai_adam_read <- function(path, datasets, fn) {
   if (.ai_is_data_list(path)) {
     x <- path
@@ -28,7 +45,7 @@
                         fn, sQuote(paste(format(path), collapse = " "), FALSE),
                         sQuote(getwd(), FALSE)))
     }
-    files <- if (dir.exists(path)) tflspec::.ai_adam_files(path, full = TRUE) else path
+    files <- if (dir.exists(path)) .ai_adam_dataset_files(path, full = TRUE) else path
     if (!length(files)) {
       tflspec::.ard_stop(sprintf("%s: no .xpt, .sas7bdat, .rds or .parquet file in %s; copy the ADaM files there.",
                         fn, sQuote(path, FALSE)))
@@ -76,7 +93,8 @@
 #' and nothing more: per dataset its label and size, and per variable its
 #' name, label and type, with the values of a character or factor variable
 #' that has few of them (SEX, AGEGR1, the arms, PARAMCD ...).  No record is
-#' written: identifiers, dates and times never have their values listed.
+#' written: what identifies a subject, a site or an investigator, dates and
+#' times never have their values or codes listed.
 #' Paste the text into the chat; never attach the datasets themselves.
 #'
 #' The summary's `variables` frame is what [tfl_ai_context()] takes as
@@ -175,6 +193,7 @@ tfl_ai_adam_summary <- function(path, datasets = NULL, max_levels = 15L, file = 
     vars <- .ai_adam_define_merge(vars, def, 4L * max_levels)
     vl <- .ai_adam_value_level(def, names(x))
   }
+  vars <- .ai_adam_hide(vars, x, def)
   text <- .ai_adam_text(ds, vars, vl, src)
   out <- structure(list(text = text, variables = vars, datasets = ds, value_level = vl),
                    class = "tfl_ai_adam")
@@ -248,6 +267,33 @@ print.tfl_ai_adam <- function(x, ...) {
     return(NA_character_)
   }
   show(m$code, m$text)
+}
+
+# The values and codes of what identifies a subject, a site or an
+# investigator, dates and times: none, whatever listed them (the data, a
+# value label, a pair of variables, the define's code list).  A code
+# variable goes with the one it pairs with
+.ai_adam_hide <- function(vars, x, def = NULL) {
+  role <- rep(NA_character_, nrow(vars))
+  if (!is.null(def) && !is.null(def$variables$role)) {
+    role <- def$variables$role[match(paste(toupper(vars$dataset), toupper(vars$variable)),
+                                     paste(toupper(def$variables$dataset), toupper(def$variables$variable)))]
+  }
+  hide <- .ai_identifies(vars$variable, vars$label, role)
+  shown <- which(!hide & (!is.na(vars$levels) | !is.na(vars$codes)))
+  for (i in shown) {
+    d <- x[[vars$dataset[i]]]
+    hide[i] <- .ai_identifies_values(d[[vars$variable[i]]], d[[tflspec::.subject_key()]])
+  }
+  key <- paste(vars$dataset, vars$variable)
+  for (end in c("N$", "CD$")) {
+    pair <- match(paste(vars$dataset, sub(end, "", vars$variable)), key)
+    ends <- grepl(end, vars$variable) & !is.na(pair)
+    hide[ends] <- hide[ends] | hide[pair[ends]]
+  }
+  vars$levels[hide] <- NA_character_
+  vars$codes[hide] <- NA_character_
+  vars
 }
 
 # What the define says, put on the data's variables: a code list's decodes
@@ -412,7 +458,7 @@ tfl_ai_study_init <- function(dir, adam = "adam", study_id = "STUDY-01", title =
                               overwrite = FALSE) {
   fn <- "tfl_ai_study_init()"
   adam_dir <- if (grepl("^(/|[A-Za-z]:)", adam)) adam else file.path(dir, adam)
-  files <- tflspec::.ai_adam_files(adam_dir)
+  files <- .ai_adam_dataset_files(adam_dir)
   if (!length(files)) {
     tflspec::.ard_stop(sprintf(paste0("%s: no .xpt, .sas7bdat, .rds or .parquet file in %s; copy the ADaM files ",
                              "there, or give `adam` as their folder from %s."), fn,

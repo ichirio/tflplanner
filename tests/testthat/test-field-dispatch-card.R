@@ -1,148 +1,100 @@
-# The one field dispatcher draws every card field as before (step 1 of
-# s1-tools one-dispatcher-plan-2026-11-25.md: no visible change).  A walk,
-# not cases: every argument of every function in tflspec's schema, drawn
-# by arg_field() -- now the card surface of field_ui() (R/field_ui.R) --
-# and by .legacy_arg_field(), the verbatim copy of arg_field() before the
-# move (helper-legacy-fields.R), with the arguments a card gives
-# (.spec_field()).  The two HTML strings must be the same.  Values: none,
-# "(none)" where the argument may be left out, R, a list of two texts and
-# the values field_samples() (helper-card-fields.R) gives its kind; English
-# for all, Japanese for a few functions; a field with every frame mark
-# (required, badge, nav, help link, the card's sources); a field inside a
-# call's small form (nested).
+# Every argument of every function in tflspec's schema draws as a card's
+# field (arg_field(), the card surface of field_ui(), R/field_ui.R), alone
+# and inside a call's small form.  One value each: that each kind of value
+# is shown, read back and saved is test-card-all-fields.R.
 
-# the functions of the schema
-.dispatch_fns <- local({
-  sch <- tryCatch(tflspec::tfl_schema(), error = function(e) NULL)
-  sort(names(sch))
-})
-# the columns a card offers, and what it knows for the choice words
-.dispatch_cols <- c("row_label", ".values", "AGE", "SEX", "RACE", "TRT01A")
-.dispatch_sources <- list(
-  vars = c("AGE", "SEX", "RACE", "TRT01A"), levels = c("Placebo", "Drug A"),
-  codelist = c("C1", "C2"), columns = c("COL1", "COL2"), populations = c("SAF", "ITT"),
-  objects = list(data = c("adsl", "adae"), ard = c("ard_1")), study_data = c("ADSL", "ADAE"),
-  tokens = c("{n}", "{p}"), stats = c("n", "mean", "sd"),
-  styles = c("default"))
-# the functions drawn in Japanese too
-.dispatch_ja <- c("plan_style", "plan_filter", "plan_columns", "plan_titles", "normalize_ard",
-                  "rtf_border")
-
-# a field's HTML (an error: its message -- both must fail alike); an id
-# drawn at random by a widget, if any, made the same in both
-.dispatch_html <- function(f, args) {
-  h <- tryCatch(as.character(htmltools::doRenderTags(do.call(f, args))),
-                error = function(e) paste("<error>", conditionMessage(e)))
-  .dispatch_r_switch_as_before(gsub("(bslib-[a-z]+-)[0-9]+", "\\1N", h))
-}
-
-# The R switch's frame changed on purpose after the GUI review of #855 (its
-# rule, R/field_ui.R .r_carry(): the field's data-carry, data-r-fns,
-# data-r-inner and data-r-num; the switch's tooltip and notes; the R box's placeholder): left
-# out of both, so that the rest is still compared with the copy
-.dispatch_r_switch_as_before <- function(h) {
-  h <- gsub(' data-(carry|r-fns|r-inner|r-num)="[^"]*"', "", h)
-  h <- gsub('<label class="rp-r-toggle"[^>]*>', '<label class="rp-r-toggle">', h)
-  gsub('(rp-r-input" value="[^"]*") placeholder="[^"]*"', "\\1", h)
-}
-
-# a value in a failure's message
-.dispatch_show <- function(v) paste(deparse(v, width.cutoff = 200L), collapse = " ")
-
-# the values an argument is drawn with
-.dispatch_values <- function(d, fn, a) {
-  sm <- tryCatch(field_samples(d, fn, a), error = function(e) list())
-  no_unset <- isTRUE(d$required) || identical(d$unset, "stop")
-  c(list(NULL), if (!no_unset) list(tflspec::tfl_unset()), list(tflspec::tfl_r("toupper(x)")),
-    list(list("Text A", "Text B")), sm)
-}
-
-# arg_field()'s arguments as a card gives them (.spec_field()); `help`:
-# .arg_help()'s
-.dispatch_args <- function(fn, a, d, v, help, lang = "en") {
-  if (isTRUE(d$dots)) v <- .spec_dots_text(fn, a, v)
-  cols <- if (.type_has_column(d$def_type %||% d$type) || identical(.def_input(d), "condition")) {
-    .dispatch_cols
-  }
-  list(id = "c", arg = a, type = d$type, label = d$label, value = v, default = d$default,
-       choices = cols, from = "own", help = help, lang = lang, def = d)
-}
-
-# the same HTML from both; `what` names the case
-.dispatch_same <- function(args, what) {
-  old <- .dispatch_html(.legacy_arg_field, args)
-  new <- .dispatch_html(arg_field, args)
-  expect_identical(new, old, info = what)
-}
-
-for (fn in .dispatch_fns) local({
-  fn <- fn
-  test_that(sprintf("%s(): every card field draws as before the dispatcher", fn), {
-    skip_on_cran()
+test_that("every argument of every function draws as a card's field, and nested", {
+  skip_on_cran()
+  fns <- sort(names(tflspec::tfl_schema()))
+  expect_gt(length(fns), 20L)
+  n <- 0L
+  failed <- character()
+  for (fn in fns) {
     defs <- tryCatch(spec_card_defs(fn), error = function(e) NULL)
-    if (is.null(defs)) skip(sprintf("%s: no card definitions", fn))
-    langs <- if (fn %in% .dispatch_ja) c("en", "ja") else "en"
     for (a in setdiff(defs$formals, .data_args)) {
       d <- defs$args[[a]]
-      vs <- .dispatch_values(d, fn, a)
-      help <- .arg_help(fn, a, defs, "en")
-      for (lang in langs) {
-        hl <- if (identical(lang, "en")) help else .arg_help(fn, a, defs, lang)
-        for (v in vs) {
-          .dispatch_same(.dispatch_args(fn, a, d, v, hl, lang),
-                         sprintf("%s(%s = %s) [%s]", fn, a, .dispatch_show(v), lang))
+      v <- utils::head(tryCatch(field_samples(d, fn, a), error = function(e) list()), 1L)
+      for (nested in c(FALSE, TRUE)) {
+        n <- n + 1L
+        h <- tryCatch(
+          as.character(htmltools::doRenderTags(arg_field(
+            "c", a, d$type, label = d$label, value = if (length(v)) v[[1L]], default = d$default,
+            help = .arg_help(fn, a, defs, "en"), def = d, nested = nested))),
+          error = function(e) paste("<error>", conditionMessage(e)))
+        if (startsWith(h, "<error>") || !grepl("rp-field", h, fixed = TRUE)) {
+          failed <- c(failed, sprintf("%s(%s)%s: %s", fn, a, if (nested) " nested" else "", substr(h, 1L, 200L)))
         }
       }
-      # (every mark of the frame, and the card's sources for the choice words)
-      v1 <- vs[[length(vs)]]
-      rich <- utils::modifyList(.dispatch_args(fn, a, d, v1, help),
-                                list(required = TRUE, from = "defaults", own = "This table",
-                                     nav = "A hint for the field.",
-                                     help_link = shiny::tags$a(href = "#", "Help"),
-                                     ctx = .dispatch_sources))
-      .dispatch_same(rich, sprintf("%s(%s = %s) [frame marks, sources]", fn, a, .dispatch_show(v1)))
-      # (inside a call's small form; the R switch said by the caller)
-      for (r_ok in list(NULL, TRUE, FALSE)) {
-        nest <- c(.dispatch_args(fn, a, d, v1, help), list(nested = TRUE, r_ok = r_ok))
-        .dispatch_same(nest, sprintf("%s(%s = %s) [nested, r_ok = %s]", fn, a, .dispatch_show(v1),
-                                     .dispatch_show(r_ok)))
-      }
     }
-    succeed()
-  })
+  }
+  expect_gt(n, 200L)
+  expect_identical(failed, character())
 })
 
-test_that("the fields of a call's small form draw as before the dispatcher (nested)", {
-  skip_on_cran()
-  # (the functions a call<fn> type names, as .field_call() draws them:
-  # each argument nested, its help the schema's)
-  types <- unlist(lapply(.dispatch_fns, function(fn) {
-    lapply(.schema_of(fn)$args, function(x) x$type)
-  }))
-  call_fns <- unique(unlist(lapply(types, .type_call_fn)))
-  expect_true("rtf_border" %in% call_fns)
-  for (cf in call_fns) {
-    ent <- .schema_of(cf)
-    if (is.null(ent)) next
-    for (a in names(ent$args)) {
-      d <- ent$args[[a]]
-      for (v in .dispatch_values(d, cf, a)) {
-        for (lang in c("en", "ja")) {
-          args <- list(id = "c__border", arg = a, type = d$type, label = d$label, value = v,
-                       default = d$default, help = .schema_help(cf, a), lang = lang, nested = TRUE,
-                       def = d)
-          .dispatch_same(args, sprintf("%s(%s = %s) [nested, %s]", cf, a, .dispatch_show(v), lang))
-        }
-      }
+# each kind of field (field_kind()): the first argument of the generated
+# cards that has it
+.kind_cases <- function() {
+  out <- list()
+  for (fn in setdiff(.plan_form_fns, names(.special_covered))) {
+    defs <- spec_card_defs(fn)
+    for (a in setdiff(defs$formals, .data_args)) {
+      k <- field_kind(defs$args[[a]])
+      if (is.null(out[[k]])) out[[k]] <- list(fn = fn, arg = a, defs = defs)
     }
   }
-  # (a call<rtf_border> field with a call as its value: its small form, or
-  # its R while rtf_border() has no main argument)
-  b <- tflspec::tfl_call("rtf_border", list(top = "single", all = TRUE))
-  for (ty in c("call<rtf_border>", "string|call<rtf_border>|r")) {
-    args <- list(id = "c", arg = "border", type = ty, value = b, def = list(type = ty, input = "text"))
-    .dispatch_same(args, sprintf("border (%s) = rtf_border(...)", ty))
+  out
+}
+
+test_that("each kind of field: the value drawn, and the same value read back", {
+  skip_on_cran()
+  cases <- .kind_cases()
+  expect_gt(length(cases), 7L)
+  for (k in names(cases)) {
+    e <- cases[[k]]
+    d <- e$defs$args[[e$arg]]
+    trip <- function(v) {
+      it <- list(fn = e$fn, args = stats::setNames(list(v), e$arg))
+      it$own_args <- it$args
+      h <- as.character(htmltools::doRenderTags(spec_card(
+        "c", e$fn, it, ctx = list(choices = c("row_label", ".values", "AGE", "SEX", "RACE", "TRT01A")),
+        defs = e$defs, only = unique(c(e$arg, e$defs$visible)))))
+      list(html = h, got = spec_card_args(spec_card_read(sent_inputs(h), "c", e$fn, defs = e$defs),
+                                          it, e$fn, defs = e$defs)[[e$arg]])
+    }
+    say <- function(what) sprintf("%s, %s(%s): %s", k, e$fn, e$arg, what)
+    sm <- field_samples(d, e$fn, e$arg)
+    expect_gt(length(sm), 0L)
+    for (v in sm) {
+      x <- trip(v)
+      expect_match(x$html, paste0("rp-field rp-field-", field_class(k)), fixed = TRUE, info = say("its class"))
+      expect_identical(value_key(x$got), value_key(v), info = say("a value"))
+    }
+    # its R, and "(none)" where the argument may be left out
+    r <- tflspec::tfl_r("toupper(x)")
+    expect_identical(value_key(trip(r)$got), value_key(r), info = say("R"))
+    if (!isTRUE(d$required) && !identical(d$unset, "stop")) {
+      expect_true(.is_unset(trip(tflspec::tfl_unset())$got), info = say("(none)"))
+    }
   }
+})
+
+test_that("a field's frame: required, where its value is from, the hint, the help link, Japanese", {
+  draw <- function(...) {
+    as.character(htmltools::doRenderTags(arg_field("c", "max_rows", "integer", label = "Rows", value = 3L, ...)))
+  }
+  plain <- draw()
+  expect_no_match(plain, "rp-req", fixed = TRUE)
+  h <- draw(required = TRUE, from = "defaults", own = "This table", nav = "A hint for the field.",
+            help_link = shiny::tags$a(href = "#", "The help"))
+  expect_match(h, "rp-field-required", fixed = TRUE)
+  expect_match(h, "class=\"rp-req\"", fixed = TRUE)
+  expect_match(h, "A hint for the field.", fixed = TRUE)
+  expect_match(h, ">The help</a>", fixed = TRUE)
+  # (a required field has no "(none)", nor has one in a call's small form)
+  expect_match(plain, "c__max_rows__none", fixed = TRUE)
+  expect_no_match(h, "c__max_rows__none", fixed = TRUE)
+  expect_no_match(draw(nested = TRUE), "c__max_rows__none", fixed = TRUE)
+  expect_match(draw(lang = "ja"), tr("(none)", "ja"), fixed = TRUE)
 })
 
 test_that("the dispatcher's card surface and its word", {
