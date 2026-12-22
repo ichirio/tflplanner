@@ -5,7 +5,8 @@
 # view once the page settles; (b) an added empty card is the table's own, with
 # no value (found by the badge's class, not its words); (c) an
 # argument changed: the page not veiled; (d) the dialog's first OK makes
-# the report; (e) a study standard's field edited: the card is "This table".
+# the report; (e) a study standard's field edited: the card is "This table";
+# (f) a button pressed twice acts once.
 # The template report shows the template's card and the cards overridden
 # (none at first: the template writes no study-standard plan_*() line); the
 # test waits for the page's state, not for fixed times.
@@ -246,6 +247,23 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
   check("(e) the edited study standard's card is this table's own",
         isTRUE(js("$('.rp-card[data-fn=plan_cells] > .rp-card-head .rp-badge-own[data-from=own]').length > 0")),
         sprintf("before: %s | after: %s", gsub("\\s+", " ", before), gsub("\\s+", " ", after)))
+
+  # (f) one press, one act: "+ Add a data row" pressed twice at once makes one
+  # row; pressed again once the page is at rest, another
+  click("#step a[data-value='data']")
+  add <- "#tpl_card_data button[id^='tpl_dc_add']"
+  wait_for(sprintf("$(\"%s\").filter((i, e) => e.offsetParent !== null).length > 0", add), 30)
+  idle()
+  rows <- function() js("$('#tpl_card_data [id^=tpl_dc]').filter((i, e) => /^tpl_dc[0-9]+$/.test(e.id)).length")
+  n0 <- rows()
+  js(sprintf("(() => { const e = $(\"%s\")[0]; e.click(); e.click(); return true; })()", add))
+  wait_for(sprintf("$('#tpl_card_data [id^=tpl_dc]').filter((i, e) => /^tpl_dc[0-9]+$/.test(e.id)).length > %d", n0), 30)
+  idle()
+  check("(f) a button pressed twice acts once", rows() == n0 + 1, sprintf("%d rows, then %d", n0, rows()))
+  js(sprintf("(() => { $(\"%s\")[0].click(); return true; })()", add))
+  wait_for(sprintf("$('#tpl_card_data [id^=tpl_dc]').filter((i, e) => /^tpl_dc[0-9]+$/.test(e.id)).length > %d", n0 + 1), 30)
+  idle()
+  check("(f) and once more after it", rows() == n0 + 2, sprintf("%d rows", rows()))
 
   # the study left as it was: the changes thrown away
   click("#discard")
