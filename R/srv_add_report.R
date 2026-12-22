@@ -1016,9 +1016,11 @@
       id, args, prm_all, here = names(prm)[sec_of %in% part], ask = miss_all,
       param_ui = function(a, label) {
         # (one under a longer text: its own meaning, its name the mark after it)
+        # (a meaning that ends with the name: without it, as builder_label() does)
+        say <- sub(sprintf("\\s*[(\uff08]%s[)\uff09]$", gsub(".", "[.]", a, fixed = TRUE)), "",
+                   .label_text(.tpl_arg_heading(prm[[a]], t), lang))
         row(a, upper = TRUE, lab = label %||%
-              shiny::span(class = "rp-label rp-label-arg",
-                          shiny::span(class = "rp-meaning", .label_text(.tpl_arg_heading(prm[[a]], t), lang))))
+              shiny::span(class = "rp-label rp-label-arg", shiny::span(class = "rp-meaning", say)))
       }))
     # (this step's ones, said as the head says them)
     missing_alert <- if (length(miss)) {
