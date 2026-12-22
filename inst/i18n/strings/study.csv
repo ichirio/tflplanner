@@ -154,7 +154,7 @@
 "CDISC (to exchange)","CDISC（交換用）"
 "siera (to run with siera)","siera（siera で実行する形）"
 "JSON only","JSON だけ"
-"JSON, Excel and the checks (zip)","JSON・Excel・検査結果（zip）"
+"JSON, Excel and the checks (zip)","JSON・Excel・チェック結果（zip）"
 "%s is going on: closing stops it, and its ARD and reports are left unfinished. Wait for it to end, or run it again later (Runs).","%sが動いています。閉じると止まり、ARD と帳票は途中までになります。終わるのを待つか、あとで実行タブからもう一度実行してください。"
 "A run","実行"
 "%s goes on after tflplanner closes; open the study again to see how it went (Runs).","%sは tflplanner を閉じても続きます。結果は試験をもう一度開くと見られます（実行）。"
