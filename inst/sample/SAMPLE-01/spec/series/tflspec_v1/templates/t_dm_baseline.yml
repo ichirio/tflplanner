@@ -47,3 +47,8 @@ params:
     help:
       en: "A row for the missing values of a categorical variable; on by default."
       ja: "分類の変数の欠測の行を置くか。既定は置く。"
+  # (shown on top: the rows' statistics and the column headers)
+  cells:
+    tier: key
+  col_header:
+    tier: key

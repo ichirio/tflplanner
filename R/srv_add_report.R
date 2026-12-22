@@ -208,7 +208,8 @@
       .tpl_warm_one(dir, nm[[1L]])
       nm <- nm[-1L]
     }
-    if (length(nm)) later::later(function() tpl_warm_on(dir, nm), 0.05)
+    if (length(nm)) later::later(function() tpl_warm_on(dir, nm), 0.05) else
+      later::later(function() tpl_setup_ahead(dir), 0.05)
   }
   shiny::observeEvent(rv$study$path, {
     dir <- rv$study$path
@@ -266,7 +267,10 @@
   # (a required argument named in the head: its step shown, the page then
   # scrolls to its field)
   shiny::observeEvent(input$tpl_goto_missing, {
-    bslib::nav_select("step", input$tpl_goto_missing)
+    to <- input$tpl_goto_missing
+    bslib::nav_select("step", to$step)
+    # (its step may still be to be drawn: looked for until it is there)
+    session$sendCustomMessage("rp-into-view", to$field)
   })
   # the report head's mark of the template: "Template: tflspec_v1/f_km"
   tpl_head_link <- function(id) {
@@ -354,6 +358,7 @@
     tpl <- !is.null(id) && !is.null(.tpl_of(p, id))
     kind <- if (is.null(id)) "" else report_info(p, id)$type
     tpl_ready$id <- if (tpl) id
+    tpl_parts_open(id, tpl)
     tpl_mode_send(tpl, kind, loading = !is.null(id), ready = !is.null(id) && !tpl, id = id)
   }, ignoreNULL = FALSE, priority = 99)
   add_template_report <- function(id, desc) {
@@ -446,6 +451,46 @@
   # left as it is while this flush is drawn -- it stands for "drawn as it was",
   # which the page keeps, .tpl_js)
   tpl_held <- FALSE
+  # The step open is drawn first and sent, with the template's own card; the
+  # other steps' cards come after it, one at a time, the page free between
+  # (8-7-7-1, #1203).  `tpl_part_for`: the report each step may be drawn
+  # for; another's step says "Loading ..." until its turn, or until it is
+  # opened (then it is drawn next).  `tpl_part_drawn`: the report each step
+  # was last drawn for.  Off (option tflplanner.steps_late; in the tests
+  # unless asked): all at once
+  tpl_part_for <- shiny::reactiveValues()
+  tpl_part_drawn <- new.env()
+  tpl_parts <- c("data", "ard", "content", "page")
+  tpl_parts_open <- function(id, tpl = TRUE) {
+    if (is.null(id)) return(invisible())
+    on <- getOption("tflplanner.steps_late", !identical(Sys.getenv("TESTTHAT"), "true"))
+    now <- if (tpl && isTRUE(on)) shiny::isolate(input$step) %||% "data" else tpl_parts
+    for (s in now) tpl_part_for[[s]] <- id
+    if (length(now) < length(tpl_parts)) tpl_parts_ask(id)
+    invisible()
+  }
+  # (the page asks for the next step once it is idle and its busy mark gone,
+  # .tpl_js: work the user does not wait for shows no mark)
+  tpl_parts_ask <- function(id) {
+    session$onFlushed(function() {
+      if (!session$isClosed()) session$sendCustomMessage("rp-steps-late", list(id = id))
+    }, once = TRUE)
+  }
+  shiny::observeEvent(input$tpl_step_next, {
+    id <- input$tpl_step_next$id
+    if (!identical(id, current())) return()
+    late <- tpl_parts[!vapply(tpl_parts, function(s) identical(tpl_part_for[[s]], id), NA)]
+    if (length(late)) tpl_part_for[[late[[1L]]]] <- id
+    if (length(late) > 1L) tpl_parts_ask(id)
+  })
+  shiny::observeEvent(input$step, {
+    if (input$step %in% tpl_parts && !is.null(current())) tpl_part_for[[input$step]] <- current()
+  }, priority = 98)
+  tpl_part_wait <- function(id, part) {
+    if (identical(tpl_part_for[[part]], id)) return(NULL)
+    tpl_part_drawn[[part]] <- NULL
+    shiny::p(class = "text-muted my-3", t("Loading ..."))
+  }
   tpl_obs <- new.env()
   # (a table field's edit that changes what the card shows around it: the
   # report whose card is drawn again once the focus leaves the table)
@@ -886,7 +931,7 @@
         x <- items[[k]]
         shiny::tagList(if (k > 1L) ", ", shiny::tags$a(
           href = "#", class = "alert-link", .noWS = "outside",
-          onclick = sprintf("Shiny.setInputValue('tpl_goto_missing', '%s', {priority: 'event'}); setTimeout(function() { var e = document.getElementById('%s'); e = e && (e.closest('.rp-tpl-arg-row') || e.closest('.form-group') || e); if (e) e.scrollIntoView({block: 'center'}); }, 400); return false;",
+          onclick = sprintf("Shiny.setInputValue('tpl_goto_missing', {step: '%s', field: '%s'}, {priority: 'event'}); return false;",
                             x$step, x$field),
           sprintf("%s (%s)", x$arg, t(.step_labels[[x$step]]))))
       }))
@@ -899,7 +944,13 @@
     part <- match.arg(part)
     tpl_ver()
     rv$ver
-    if (tpl_held) return(shiny::HTML("<!--rp-keep-->"))
+    # (a step not drawn for this report yet has nothing to keep)
+    if (tpl_held && identical(tpl_part_drawn[[part]], id)) return(shiny::HTML("<!--rp-keep-->"))
+    if (!identical(part, "head")) {
+      wait <- tpl_part_wait(id, part)
+      if (!is.null(wait)) return(wait)
+    }
+    tpl_part_drawn[[part]] <- id
     p <- shiny::isolate(rv$p)
     tp <- .tpl_of(p, id)
     if (is.null(tp)) return(NULL)
@@ -1332,6 +1383,57 @@
     }, error = function(e) list(error = conditionMessage(e)))
   })
   tpl_data_res <- shiny::reactiveVal(NULL)
+  # (the R making them, not waited for: list(want, job); NULL for none)
+  tpl_data_job <- shiny::reactiveVal(NULL)
+  tpl_data_stop <- function() {
+    j <- shiny::isolate(tpl_data_job())
+    if (is.null(j)) return(invisible(NULL))
+    tpl_data_job(NULL)
+    # (no "making" left behind with nothing that makes it)
+    tpl_data_res(NULL)
+    .report_data_glance_end(j$job)
+    invisible(NULL)
+  }
+  shiny::observeEvent(rv$study$path, tpl_data_stop(), ignoreInit = TRUE)
+  session$onSessionEnded(function() {
+    j <- shiny::isolate(tpl_data_job())
+    if (!is.null(j)) .report_data_glance_drop(j$job)
+  })
+  # (the setup files as a save would write them now -- the saved ones may be
+  # older than the study's data and figures --, by their paths: the same for
+  # every report, written again only when the study changed)
+  tpl_setup_kept <- list(key = NULL, files = list())
+  tpl_setup_make <- list(
+    study = function() {
+      i <- .study_setup_inputs(rv$p)
+      stats::setNames(list(study_setup_code(rv$study$meta, study = i$study, ard = i$ard, setup = i$setup)),
+                      .study_setup_path())
+    },
+    helpers = function() stats::setNames(list(study_helpers_code()), .study_helpers_path()),
+    fig = function() {
+      stats::setNames(list(.fig_setup_code(rv$p)), file.path(study_layout()[["programs_tfl"]], .fig_setup_file))
+    })
+  # (one that cannot be written: none of them, the saved ones run)
+  tpl_setup_part <- function(part) {
+    key <- list(rv$p, rv$study$meta, company_standards(), .code_context$opts)
+    if (!identical(tpl_setup_kept$key, key)) tpl_setup_kept <<- list(key = key, files = list())
+    if (is.null(tpl_setup_kept$files[[part]])) {
+      tpl_setup_kept$files[[part]] <<- tryCatch(.with_study_code(tpl_setup_make[[part]]()),
+                                                error = function(e) FALSE)
+    }
+    tpl_setup_kept$files[[part]]
+  }
+  tpl_setup_now <- function() {
+    f <- lapply(names(tpl_setup_make), tpl_setup_part)
+    if (any(vapply(f, isFALSE, NA))) list() else do.call(c, f)
+  }
+  # Made ahead once the study's templates are read (tpl_warm_on()), one a
+  # tick: the first report opened then waits for none of them
+  tpl_setup_ahead <- function(dir, parts = names(tpl_setup_make)) {
+    if (session$isClosed() || !identical(shiny::isolate(rv$study$path), dir)) return(invisible(NULL))
+    shiny::isolate(tpl_setup_part(parts[[1L]]))
+    if (length(parts) > 1L) later::later(function() tpl_setup_ahead(dir, parts[-1L]), 0.05)
+  }
   tpl_data_want <- shiny::debounce(shiny::reactive({
     id <- tpl_now()
     tabs <- switch(report_kind(), table = "table_right", listing = "lf_right", figure = "fig_right", NULL)
@@ -1345,6 +1447,7 @@
     old <- tpl_data_res()
     if (!is.null(old) && identical(old[c("id", "code", "again")], w)) return()
     dc <- w$code
+    tpl_data_stop()
     # (a required value still empty: said as the head says it, not tflspec's
     # words -- it is put in the builder, 2-4-1)
     miss <- .tpl_missing_report(rv$p, w$id)
@@ -1358,20 +1461,25 @@
         d <- tpl_data()
         names(d) <- make.names(tolower(names(d)))
         d <- d[vapply(names(d), function(n) .code_names(dc$lines, n), NA)]
-        # (the setup files as a save would write them now: the saved ones
-        # may be older than the study's data and figures)
-        setup <- tryCatch(.with_study_code({
-          i <- .study_setup_inputs(rv$p)
-          out <- list()
-          out[[.study_setup_path()]] <- study_setup_code(rv$study$meta, study = i$study, ard = i$ard,
-                                                         setup = i$setup)
-          out[[.study_helpers_path()]] <- study_helpers_code()
-          out[[file.path(study_layout()[["programs_tfl"]], .fig_setup_file)]] <- .fig_setup_code(rv$p)
-          out
-        }), error = function(e) list())
-        .report_data_glance(current_study(), w$id, run, dc$targets, data = d, at = at, setup = setup)
+        job <- .report_data_glance_start(current_study(), w$id, run, dc$targets, data = d, at = at,
+                                         setup = tpl_setup_now())
+        if (is.null(job)) .report_data_glance_end(NULL) else {
+          tpl_data_job(list(want = w, job = job))
+          # (this report's made before stay while it runs)
+          list(objects = if (identical(old$id, w$id)) old$objects, making = TRUE)
+        }
       }, error = function(e) list(objects = list(), error = conditionMessage(e)))
     tpl_data_res(c(w, r))
+  })
+  # (looked at until it ends; the screen is free meanwhile, 8-7-7-1)
+  shiny::observe({
+    j <- tpl_data_job()
+    shiny::req(j)
+    if (.rscript_going(j$job$w)) return(shiny::invalidateLater(200))
+    tpl_data_job(NULL)
+    r <- tryCatch(.report_data_glance_end(j$job),
+                  error = function(e) list(objects = list(), error = conditionMessage(e)))
+    tpl_data_res(c(j$want, r))
   })
   # The analysis step's objects (#1290, 4-1-2-5): those the analysis
   # program made at the last Update preview -- the ARD or any other --
