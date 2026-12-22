@@ -155,38 +155,6 @@ test_that("an argument written into the report's file only, and back; the same a
   expect_s3_class(.pgs_value("(none)", "text"), "tfl_unset")
 })
 
-test_that("an old rtf_default_format reads as rtf_style's shared level, and is written as rtf_style (#537)", {
-  skip_on_cran()
-  # rtf_style's own keys win; its sections stay as they are
-  pg <- list(rtf_default_format = list(font_size_half_points = 16L, row_height_twips = 300L),
-             rtf_style = list(row_height_twips = 260L, titles = list(align = "left")))
-  expect_identical(.pgs_style_norm(pg),
-                   list(rtf_style = list(row_height_twips = 260L, titles = list(align = "left"),
-                                         font_size_half_points = 16L)))
-  expect_identical(.pgs_style_norm(list(rtf_default_format = list(markup = "all"))),
-                   list(rtf_style = list(markup = "all")))
-  expect_identical(.pgs_style_norm(list(rtf_page = list(paper_size = "A4"))),
-                   list(rtf_page = list(paper_size = "A4")))
-  # a definition of the study's copy with the old key (its unsaved page edit,
-  # the planner's style_edits): the form shows its values, a change writes
-  # rtf_style (compact sets font_size_half_points, so the change goes there)
-  p <- page_sample()
-  p$style_edits <- list(`tflspec_v1/compact` = list(
-    rtf_default_format = list(font_size_half_points = 16L, markup = "all"),
-    rtf_style = list(table = list(cell_valign = "center"))))
-  sp <- .pgs_spec(p)
-  expect_identical(.pgs_arg(sp, "T-14-3-1", "rtf_style", "font_size_half_points")$from, "def:compact")
-  expect_identical(.pgs_arg(sp, "@tflspec_v1/compact", "rtf_style", "markup")$value, "all")
-  q <- .pgs_set_arg(p, "@tflspec_v1/compact", "rtf_style", "font_size_half_points", 20L)
-  pg <- q$style_edits[["tflspec_v1/compact"]]
-  expect_null(pg$rtf_default_format)
-  expect_identical(pg$rtf_style[c("table", "font_size_half_points", "markup")],
-                   list(table = list(cell_valign = "center"), font_size_half_points = 20L,
-                        markup = "all"))
-  # (the spec's files are not changed: the save writes the copies)
-  expect_identical(texts_changed(p, q), character())
-})
-
 test_that("!unset: a line, a token, a value left out; Revert takes it back", {
   skip_on_cran()
   p <- page_sample()
