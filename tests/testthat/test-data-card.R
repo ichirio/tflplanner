@@ -162,8 +162,9 @@ test_that("an argument is put in the field it is written in, once, its name show
   expect_match(h, 'data-put="from"', fixed = TRUE)
   expect_false(grepl('data-field="tpl_dc2__from"', h, fixed = TRUE))
   expect_match(h, '<code class="rp-name">(from)</code>', fixed = TRUE)
-  # (a longer text: the field, then its arguments)
-  at <- vapply(c('data-field="tpl_dc2__where"', 'data-put="param"', 'data-put="where"'),
+  # (a longer text: its name and its arguments, no box for the text)
+  expect_false(grepl('data-field="tpl_dc2__where"', h, fixed = TRUE))
+  at <- vapply(c('data-made="tpl_dc2__where"', 'data-put="param"', 'data-put="where"'),
                function(x) as.integer(regexpr(x, h, fixed = TRUE)), 0L)
   expect_true(all(at > 0L))
   expect_false(is.unsorted(at))
@@ -171,6 +172,33 @@ test_that("an argument is put in the field it is written in, once, its name show
   h <- card(.dcard_rows(tpl, list(list(id = "rec_sub", from = "ADAE"))))
   expect_match(h, 'data-field="tpl_dc2__from"', fixed = TRUE)
   expect_match(h, 'data-put="from"', fixed = TRUE)
+  # (... over the longer text: its box, the arguments still under it)
+  h <- card(.dcard_rows(tpl, list(list(id = "rec_sub", where = "AVAL > 0"))))
+  expect_match(h, 'data-field="tpl_dc2__where"', fixed = TRUE)
+  expect_match(h, 'data-put="param"', fixed = TRUE)
+})
+
+test_that("a value on a key of the other kind of row is shown and can be cleared, not hidden", {
+  defs <- dc_defs_rows()
+  defs$rows[defs$name == "add"] <- "records"
+  c1 <- function(own) dc_card(dc_html(own, tpl = dc_res, defs = defs), "tpl_dc1")
+  expect_true(is.na(dc_up(c1(NULL), "tpl_dc1", "add")))
+  own <- list(list(id = "adsl_sub", add = "AGE"))
+  expect_true(dc_up(c1(own), "tpl_dc1", "add"))
+  expect_length(.dcard_set(own, .dcard_rows(dc_res, own)[[1L]], "add", NULL), 0L)
+})
+
+test_that("a blank field the template writes is marked the template's; one it does not is not", {
+  mark <- function(own) {
+    h <- dc_card(dc_html(own, tpl = dc_res), "tpl_dc2")
+    f <- function(k) {
+      x <- substring(h, dc_at(h, "tpl_dc2", k))
+      grepl('data-from="template"', substr(x, 1L, regexpr("rp-field-row", x, fixed = TRUE)), fixed = TRUE)
+    }
+    vapply(c("subjects_in", "add", "where"), f, NA, USE.NAMES = FALSE)
+  }
+  expect_identical(mark(NULL), c(TRUE, TRUE, FALSE))
+  expect_identical(mark(list(list(id = "adae_sub", subjects_in = "none"))), c(FALSE, TRUE, FALSE))
 })
 
 test_that("a row the report added: the tier rule; with the definitions' kinds of row, the fields of its kind", {

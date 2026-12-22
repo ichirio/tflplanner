@@ -353,8 +353,9 @@
 # remove.  `places`: this row's of .dcard_places(), the arguments put in
 # its fields; `param_ui(a, label)`: an argument's field, `label` the data
 # field's (NULL: the argument's own).  A field that is one "{param}" is
-# that argument's field; one that reads them in a longer text is followed
-# by theirs.  An argument put in elsewhere (`drawn`) is named with its
+# that argument's field; one that reads them in a longer text is its name
+# and theirs under it, with no box for the text (the template's own words
+# round them, a computed "{name}"), until the report writes over it.  An argument put in elsewhere (`drawn`) is named with its
 # value.  `ask`: the required arguments still empty, never in the fold.
 # `sources`: .dcard_sources().
 .dcard_card <- function(r, defs, sources, lang = "en", template = NULL, drawn = character(),
@@ -384,10 +385,24 @@
     v <- if (identical(k, "id")) r$id else r$over[[k]]
     help <- (if (identical(lang, "ja")) .dcard_one(d$help_ja)) %||%
       t(.dcard_one(d$help_en) %||% .dcard_one(d$description) %||% "")
+    put_ui <- if (length(put)) shiny::div(class = "rp-dc-args ps-3", lapply(put, param_ui, label = NULL))
+    if (length(put) && is.null(r$over[[k]])) {
+      # (the text, once its "{name}"s are filled)
+      filled <- !is.null(tpl_hint) && !identical(tpl_hint, .dcard_text(r$raw[[k]]))
+      return(shiny::div(
+        class = "rp-dc-made", `data-made` = paste0(r$cid, "__", k),
+        shiny::div(class = "rp-field-head", shiny::tags$label(
+          class = "rp-field-label", builder_label(.def_label(d), k, "arg", lang),
+          from_badge("template", lang), help_tip(help))),
+        if (filled) shiny::div(class = "rp-field-hint rp-dc-tpl", shiny::code(tpl_hint)),
+        put_ui))
+    }
     f <- arg_field(r$cid, k, d$type, label = .def_label(d), value = v,
                    # (the hint as R source: each field shows its text as it is)
                    default = if (!is.null(hint)) tflspec::tfl_r(hint),
-                   help = help, required = isTRUE(d$required), lang = lang, def = d, ctx = sources)
+                   help = help, required = isTRUE(d$required), lang = lang, def = d, ctx = sources,
+                   # (a blank field the template writes: said so, as a card of its is)
+                   from = if (!is.null(tpl_hint) && is.null(v)) "template")
     # (a template row's id: the template's, not changed here)
     if (tpl && identical(k, "id")) {
       f <- htmltools::tagQuery(f)$find("input")$addAttrs(readonly = NA, disabled = NA)$allTags()
@@ -404,8 +419,7 @@
       f <- htmltools::tagAppendChild(f, shiny::div(class = "rp-field-hint rp-dc-tpl",
                                                    sprintf(t("The template's value: %s"), tpl_hint)))
     }
-    if (length(put)) f <- shiny::tagList(f, shiny::div(class = "rp-dc-args ps-3", lapply(put, param_ui, label = NULL)))
-    f
+    if (length(put)) shiny::tagList(f, put_ui) else f
   }
   tier <- vapply(keys, function(k) as.character(.arg_def(defs, k)$tier %||% NA_character_)[1L], "")
   up <- keys[tier %in% c("required", "key") | vapply(keys, function(k) any(places[[k]] %in% ask), NA)]

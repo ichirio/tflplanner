@@ -982,7 +982,9 @@
                       none = !is.null(nk),
                       # (its marks on the right of the label's line, as a field's switches)
                       label = shiny::span(class = "rp-tpl-arg-head", tpl_label(x, nk, lab),
-                                          shiny::span(class = "rp-tpl-arg-marks", key_tag(x), from_of(a))))
+                                          # (a data row's field: no "Main", its card says which are)
+                                          shiny::span(class = "rp-tpl-arg-marks",
+                                                      if (is.null(lab)) key_tag(x), from_of(a))))
       back <- if (upper && !isTRUE(x$required) && a %in% chg) shiny::tags$button(
         type = "button", class = "btn btn-sm btn-outline-secondary rp-tpl-revert",
         title = t("Back to the default (the line is taken out of args)"),
@@ -1012,7 +1014,12 @@
     # the data step's rows, a card each (R/data_card.R)
     dcard <- if (part == "data") shiny::isolate(tpl_dc_ui(
       id, args, prm_all, here = names(prm)[sec_of %in% part], ask = miss_all,
-      param_ui = function(a, label) row(a, upper = TRUE, lab = label)))
+      param_ui = function(a, label) {
+        # (one under a longer text: its own meaning, its name the mark after it)
+        row(a, upper = TRUE, lab = label %||%
+              shiny::span(class = "rp-label rp-label-arg",
+                          shiny::span(class = "rp-meaning", .label_text(.tpl_arg_heading(prm[[a]], t), lang))))
+      }))
     # (this step's ones, said as the head says them)
     missing_alert <- if (length(miss)) {
       tpl_missing_alert(Filter(function(x) identical(x$step, part), tpl_missing_items(id, p)))
