@@ -330,7 +330,7 @@
     ds_choices <- .ds_choices(shiny::isolate(catalog()), lv("dataset"))
     mr <- suppressWarnings(as.numeric(lv("max_rows", NA)))
     # the fields as drawn: an edit writes only the fields that differ
-    lf_env$last <- list(type = lv("type", .study_setting("listing_type", "multiline")),
+    lf_env$last <- list(type = lv("type", .copy_setting("listing_type", "multiline")),
                         dataset = lv("dataset"), where = lv("where"),
                         sort = lv("sort"),
                         max_rows = if (is.na(mr)) "" else as.character(mr))
