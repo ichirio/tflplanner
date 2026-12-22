@@ -788,3 +788,18 @@ remove_fig_preset <- function(name, home = tflplanner_home()) {
   d$data <- d$data[keep]
   d
 }
+
+# The data steps that make an object of their own (a KM fit, summary
+# statistics ...): the steps after one go on in its pipe (#293).  The steps
+# are the pieces of tflspec's data section that have a name field, with its
+# default (a subset has none: "sub").  Read once.
+.pd_named_steps_env <- new.env(parent = emptyenv())
+.pd_named_steps <- function() {
+  if (is.null(.pd_named_steps_env$x)) {
+    p <- tflspec::tfl_fig_parts()
+    p <- p[p$section == "data" & p$field == "name", , drop = FALSE]
+    d <- ifelse(is.na(p$default) | !nzchar(p$default), "sub", p$default)
+    .pd_named_steps_env$x <- stats::setNames(d, p$piece)
+  }
+  .pd_named_steps_env$x
+}

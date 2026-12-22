@@ -283,7 +283,6 @@
   }
   cl_21 <- cl_dialog("cl21")
   cl_lf <- cl_dialog("cllf")
-  cl_fig <- cl_dialog("clfig")
   # 1-1's column definitions, part 4: the code lists of the analysis data's
   # columns -- what its program makes of their values -- the values its
   # data has that a list does not (the program would stop on them), and

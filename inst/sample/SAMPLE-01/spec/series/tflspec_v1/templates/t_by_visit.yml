@@ -304,10 +304,8 @@ params:
     tier: usual
     description: The heading of a parameter's page ({value} the parameter).
 derive:
-  # rec_sub's records: the parameters, and the where param after them
+  # rec_sub's parameters, as its where list's first condition writes them
   bv_params: {join: "{param}", sep: '", "'}
-  bv_param_where: {value: '{param_var} %in% c("{bv_params}")'}
-  bv_rec_where: {if: "{where}", then: "{bv_param_where} & ({where})", else: "{bv_param_where}"}
   # the Total column (the item's overall: its calls again without the
   # groups), its value and change; nothing when off
   bv_total: {if: "{total}", then: {direction: cols, label: "{total_label}", over: ["{by}"], position: last}}
@@ -342,7 +340,7 @@ data:
     from: "{from}"
     subjects_in: adsl_sub
     add: ["{by}"]
-    where: !r "{bv_rec_where}"
+    where: [!r '{param_var} %in% c("{bv_params}")', !r "{where}"]
 analysis:
   - id: BIGN
     label: Subjects per group
