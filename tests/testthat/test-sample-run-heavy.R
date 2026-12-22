@@ -56,6 +56,7 @@ sample_one_arm <- function(study_path, keep = "Drug X", drop = "Control") {
 # statistics, not an error: tflspec's na_small_n(), ichirio/tflplanner#1045).
 two_arm_only <- c(
   "T-14-2-2" = "hazard ratio vs Control: a comparison of two arms, not in a 1-arm study",
+  "F-14-2-2" = "reads the ARD of T-14-2-2 (hazard ratio vs Control): a comparison of two arms, not in a 1-arm study",
   "F-14-2-4" = "forest plot of the hazard ratio vs Control (a Cox model): a comparison of two arms, not in a 1-arm study"
 )
 
