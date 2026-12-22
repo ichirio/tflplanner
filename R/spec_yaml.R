@@ -273,7 +273,7 @@
 # planner in step just before the files are written (what they were is
 # read then).
 .save_yaml_spec <- function(p, meta, root, own = function(rel) FALSE,
-                            before_write = NULL) {
+                            before_write = NULL, kept = NULL) {
   whole <- is.null(p$spec)
   # (written whole: the study's code lists, which a report's `list` cell
   # names, are the folder's defaults.yml's -- the bridge writes them back)
@@ -292,7 +292,10 @@
   # (a planner with no spec is written whole: what of study.yml the writer
   # does not write -- the AI screens' ai:, a block by hand, a settings:
   # key no sheet holds -- kept from the file as it is)
-  if (whole) p <- .spec_keep_file_blocks(p, root)
+  if (whole) {
+    p <- .spec_keep_file_blocks(p, root)
+    p <- .spec_put_kept(p, kept)
+  }
   p$spec$study$dir <- normalizePath(root, "/", mustWork = FALSE)
   if (is.function(before_write)) before_write(p)
   files <- .spec_write(p, root, own)
@@ -362,5 +365,43 @@
   drop <- startsWith(names(tx), pre)
   if (!is.null(rels)) drop <- drop & names(tx) %in% rels
   if (any(drop)) p$spec$text <- tx[!drop]
+  p
+}
+
+# The template reports' files a planner with no spec was saved with, for the
+# reports its view has not changed since (`study$spec_kept`, made when the
+# study was read from its state): list by report id of file and lines; NULL
+# when there are none.  A view that differs by more than reports' own rows
+# (the list of reports, the study's rows) keeps none.
+.spec_kept_texts <- function(study) {
+  k <- study$spec_kept
+  if (is.null(k) || !length(k$text)) return(NULL)
+  now <- .planner_body(study$planner)
+  gone <- if (identical(now, k$body)) character() else {
+    ch <- .body_changed_reports(now, k$body)
+    if (is.null(ch)) return(NULL)
+    ch
+  }
+  out <- k$text[setdiff(names(k$text), gone)]
+  if (length(out)) out
+}
+
+# A planner with no spec, written whole: for each report in `kept` (the
+# template reports it has not changed) the file as it was saved -- its
+# template, its arguments, its own data rows, page and cards -- in the place
+# of the expanded items the sheets bridge.
+.spec_put_kept <- function(p, kept) {
+  if (is.null(p$spec) || !length(kept)) return(p)
+  for (id in names(kept)) {
+    rel <- unname(p$spec$where[id])
+    if (is.na(rel) || !identical(rel, kept[[id]]$file) || is.null(p$spec$outputs[[id]])) next
+    f <- tempfile(fileext = ".yml")
+    writeLines(kept[[id]]$lines, f, useBytes = TRUE)
+    o <- tryCatch(tflspec::tfl_read_output(f), error = function(e) NULL)
+    unlink(f)
+    if (is.null(o) || !identical(o$id, id)) next
+    p$spec$text[[rel]] <- kept[[id]]$lines
+    p$spec$outputs[[id]] <- o
+  }
   p
 }
