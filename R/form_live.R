@@ -48,6 +48,9 @@
     e$mine <- p
   }
   e$said <- new.env(parent = emptyenv())
+  # (the observer of the fields runs once more when the form is ready: what
+  # was set before that is taken in then)
+  e$again <- function() if (!is.null(e$t0) && !e$ready()) shiny::invalidateLater(max(100, e$s * 1000))
   e$field <- function(id, value) {
     first <- e$said[[id]]
     if (!is.null(first)) {
@@ -106,6 +109,8 @@
 # wrote them, else by their report and ID; `x0` whole when one is found
 # neither way, or for what is no sheet.
 .form_rows_back <- function(now, x0, x1) {
+  # (a column the form was the first to write)
+  for (k in setdiff(names(x1), names(x0))) x0[[k]] <- rep(x1[[k]][NA_integer_], nrow(x0))
   if (!is.data.frame(now) || !is.data.frame(x0) || !is.data.frame(x1) ||
         !identical(names(now), names(x1)) || !identical(names(x0), names(x1))) return(x0)
   row_key <- function(d) {

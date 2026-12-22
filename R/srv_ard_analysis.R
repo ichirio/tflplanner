@@ -363,6 +363,7 @@
     own <- substring(nm, nchar(pre) + 1L)
     nm <- nm[!own %in% c("fn_q", "use_default") & !startsWith(own, "fb_go_")]
     lapply(nm, function(x) st_live$field(x, input[[x]]))
+    st_live$again()
     st_method()
     shiny::isolate(st_apply())
   })

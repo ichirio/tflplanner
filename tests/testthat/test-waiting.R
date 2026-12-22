@@ -79,3 +79,23 @@ test_that("a save drops the draft at once: 'Save and close' leaves none", {
   })
   expect_identical(open_study("S1")$planner$outputs$description, "changed again")
 })
+
+test_that("the open study unregistered: its last edits are in the draft offered when it is registered again", {
+  skip_on_cran()
+  local_home()
+  two_studies()
+  path <- open_study("S1")$path
+  shiny::testServer(server_for("S1"), {
+    rv <- session$userData$rv
+    session$setInputs(studies_rows_selected = match("S1", list_studies()$study_id))
+    session$setInputs(unregister = 1)
+    # (the draft's pause is not over)
+    rv$p$outputs$description[1L] <- "not saved"
+    session$setInputs(unregister_ok = 1)
+    expect_false(session$userData$has_study())
+  })
+  expect_false("S1" %in% list_studies()$study_id)
+  suppressMessages(register_study(path))
+  expect_identical(open_study("S1")$planner$outputs$description, "first")
+  expect_identical(.read_draft("S1")$planner$outputs$description, "not saved")
+})

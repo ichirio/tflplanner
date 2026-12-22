@@ -119,6 +119,10 @@ test_that("a sheet's rows put back: changed, added, taken away, edited again sin
   expect_equal(.form_rows_back(chg(x2, "A", 10), x0, x2), chg(x0, "A", 10))
   x3 <- x0[x0$analysis_id != "B", ]
   expect_equal(.form_rows_back(chg(x3, "C", 30), x0, x3), chg(x0, "C", 30), ignore_attr = "row.names")
+  # a column the form was the first to write
+  x4 <- chg(x0, "B", 20)
+  x4$overall <- NA_character_
+  expect_equal(.form_rows_back(chg(x4, "C", 30), x0, x4)$v, c(1, 2, 30))
   # what is no sheet: as it was
   expect_identical(.form_rows_back("now", "was", "wrote"), "was")
 })
@@ -147,5 +151,32 @@ test_that("an edit made as soon as the analysis form is drawn is taken in; what 
     session$setInputs(save = 1)
     a <- ard_rows(open_study("FL3")$planner, "analyses", "DM")
     expect_identical(a$label[a$analysis_id == "AGE"], "Age (years)")
+  })
+})
+
+test_that("a value picked in an empty field right after the drawing is taken in once the form is ready", {
+  skip_on_cran()
+  skip_if_not_installed("cards")
+  local_home()
+  s <- fl_study("FL4")
+  shiny::testServer(function(input, output, session) {
+    session$userData$form_settle <- 1
+    app_server(input, output, session, open_study("FL4"))
+  }, {
+    rv <- session$userData$rv
+    set <- function(...) {
+      v <- list(...)
+      names(v) <- paste0("st", session$userData$st_env$n, "_", names(v))
+      do.call(session$setInputs, v)
+    }
+    session$setInputs(nav = "make", step = "ard", target = "DM")
+    session$setInputs(ard_ol_pick = "AGE")
+    set(id = "AGE", label = "", where = "AGE >= 18", by = "TRT01A", vars = "AGE", overall = FALSE, strata = NULL)
+    set(strata = "SEX")
+    # (the form's own clock is the real one)
+    Sys.sleep(1.1)
+    session$elapse(1100)
+    a <- ard_rows(rv$p, "analyses", "DM")
+    expect_identical(a$strata[a$analysis_id == "AGE"], "SEX")
   })
 })

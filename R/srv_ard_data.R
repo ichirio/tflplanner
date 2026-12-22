@@ -668,6 +668,7 @@
          input$adata_subj, input$adata_add, input$adata_keep, input$adata_distinct,
          input$adata_code, adata_pop_cur())
     tryCatch(list(adata_cond()$expr, adata_drv$text()), error = function(e) NULL)
+    adata_live$again()
     shiny::isolate(adata_apply())
   })
   shiny::observeEvent(input$adata_revert, {
