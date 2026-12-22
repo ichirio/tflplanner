@@ -100,11 +100,6 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   diff <- if (!is.null(rec)) .spec_diff(rec, .spec_fingerprints(root))
   outside <- any(diff$status != "same")
   if (outside && spec == "check") stop(.spec_changed_condition(diff))
-  # (opened over files that do not read: no save until they do, also when
-  # the record is of those very files, #1126)
-  if (spec == "check" && identical(study$spec$status, "invalid")) {
-    stop(.spec_invalid_condition(study$spec$problems))
-  }
   progs <- vapply(p$outputs$output_id, function(id)
     report_info(p, id)$program, "")
   # (before anything is written: a program name that is a generated file's,
@@ -223,7 +218,6 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   .save_step("before commit")
   .journal_commit(root, job)
   done <- TRUE
-  .note_forget_restated(root)
   .save_step("committed")
   .write_state(study, home)
   .set_config("last_study", study$meta$study_id, home)

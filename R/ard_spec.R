@@ -180,23 +180,6 @@
   stats::setNames(v, k)
 }
 
-# The ARD study sheet `st` with `key` set to `value`, a new key's row put
-# before the `adam_levels` row: tflspec's files read it back last (study.yml's
-# `settings:`), and the sheet saved is the sheet read (#1126)
-.study_key_put <- function(st, key, value) {
-  k <- match(key, st$key)
-  if (is.na(k)) {
-    k <- nrow(st) + 1L
-    st[k, ] <- NA
-    st$key[k] <- key
-  }
-  st$value[k] <- value
-  last <- st$key %in% "adam_levels"
-  st <- rbind(st[!last, , drop = FALSE], st[last, , drop = FALSE])
-  rownames(st) <- NULL
-  st
-}
-
 .study_value <- function(x, key, default) {
   v <- x$study$value[match(key, x$study$key)]
   if (length(v) && !is.na(v)) v else default

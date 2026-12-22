@@ -163,7 +163,15 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
     dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
     tflspec::tfl_ard_function_template("ard_cv_geomean", type = "summary", file = f)
   }
-  s$planner$ard$study <- .study_key_put(s$planner$ard$study, "source", own)
+  st <- s$planner$ard$study
+  k <- match("source", st$key)
+  if (is.na(k)) {
+    st[nrow(st) + 1L, ] <- NA
+    k <- nrow(st)
+    st$key[k] <- "source"
+  }
+  st$value[k] <- own
+  s$planner$ard$study <- st
   if (is.na(s$planner$setup)) s$planner$setup <- .sample_setup_code
   s
 }

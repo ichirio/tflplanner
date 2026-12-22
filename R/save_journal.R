@@ -25,14 +25,6 @@
   .save_notes[[k]] <- unique(c(.save_notes[[k]], list(note)))
   invisible()
 }
-# (a save makes the state the files': nothing of #1126 to say after it)
-.note_forget_restated <- function(root) {
-  k <- .journal_key(root)
-  if (length(.save_notes[[k]])) {
-    .save_notes[[k]] <- Filter(function(n) is.null(n$spec), .save_notes[[k]])
-  }
-  invisible()
-}
 .take_save_notes <- function(root) {
   k <- .journal_key(root)
   out <- .save_notes[[k]]

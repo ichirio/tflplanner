@@ -295,8 +295,6 @@
   diff <- .spec_diff(st$files, now)
   changed <- diff$file[diff$status != "same"]
   if (!full && !length(changed)) {
-    v <- .state_vs_files(s, home, diff)  # (#1126: this line out, the state alone opens)
-    if (!is.null(v)) return(v)
     # (the files are what the state was saved as: the spec they hold, in
     # step with the state's view.  One of an old form, which this tflspec
     # no longer reads, is said as files that do not read are: the study
@@ -371,75 +369,6 @@
                  # made against (merged with .merge_parts())
                  was = list(planner = s$planner, meta = s$meta))
   .spec_said_keys(r)
-}
-
-.restated_msg <- "The saved copy of this study did not agree with its definition files (%s). The files were used; the programs concerned are written again at the next save."
-
-# The files are the ones the state was saved from (their fingerprints are
-# the recorded ones): is the state what they say (#1126)?  They are read
-# whole, once.  The same: the study as the state has it, with the spec read.
-# Different in meaning (against the state written as a save writes it and
-# read back): the files win, the parts that differ taken from them, the
-# state written (the one before to its history), status "restated".  Files
-# that do not read never win: the state kept, the problems said, no save
-# until they read.  NULL: a folder with no YAML spec, left to .adopt_spec().
-.state_vs_files <- function(s, home, diff) {
-  if (!.has_yaml_spec(s$path)) return(NULL)
-  r <- .read_spec(s, s$path)
-  problems <- attr(r, "problems")
-  attr(r, "problems") <- NULL
-  invalid <- function() {
-    s$spec <- list(status = "invalid", files = diff, problems = problems,
-                   old_form = isTRUE(attr(r, "old_form")))
-    s
-  }
-  if (.has_errors(problems)) {
-    if (isTRUE(attr(r, "old_form"))) .old_names_check(s$path)
-    return(invalid())
-  }
-  n <- s
-  chg <- .changed_parts(.rows_by_report(s), .rows_by_report(r))
-  if (length(chg)) {
-    n <- .yaml_normal(s)
-    chg <- .changed_parts(n, r)
-  }
-  if (!length(chg)) {
-    s <- .spec_put(s, r$planner$spec)
-    s$spec <- list(status = "same", files = diff)
-    return(.spec_said_keys(s))
-  }
-  out <- .changed_outputs(n, r, chg)
-  problems <- rbind(problems, .check_spec(.read_in_step(r), out))
-  if (.has_errors(problems)) return(invalid())
-  inc <- .study_parts(r)
-  a <- s
-  for (k in chg) a <- .set_study_part(a, k, inc[[k]])
-  a <- .spec_put(a, r$planner$spec)
-  .write_state(a, home)
-  a$spec <- list(status = "restated", files = diff, parts = chg, outputs = out,
-                 problems = if (nrow(problems)) problems,
-                 # what a draft was made against
-                 was = list(planner = s$planner, meta = s$meta))
-  a <- .spec_said_keys(a)
-  # (kept for the app: its open may not be the one that found it)
-  .note_put(a$path, list(key = .restated_msg, spec = a$spec, args = list(paste(
-    if (length(out)) out else .part_labels(chg), collapse = ", "))))
-  a
-}
-
-# The sheets' rows report by report, each report's in its order: where one
-# report's rows stand among another's says nothing
-.rows_by_report <- function(s) {
-  by_id <- function(d) {
-    if (!is.data.frame(d) || !"output_id" %in% names(d)) return(d)
-    d <- d[order(d$output_id, method = "radix"), , drop = FALSE]
-    rownames(d) <- NULL
-    d
-  }
-  for (k in c("sheets", "ard", "lf")) {
-    if (length(s$planner[[k]])) s$planner[[k]] <- lapply(s$planner[[k]], by_id)
-  }
-  s
 }
 
 # A study just read from its files (.read_spec()) with its view and its

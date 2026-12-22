@@ -233,12 +233,10 @@ study_layout <- function() {
 #' * `open_study()` returns a study as it was last saved, its definition
 #'   files compared with what tflplanner last wrote or read: one changed
 #'   outside tflplanner (edited in Excel, copied in) is read and taken in
-#'   (`$spec` says what changed; see [reload_from_spec()]).  With none
-#'   changed, what it kept is still compared with what the files say: where
-#'   they differ in meaning, the files are used (`$spec$status`
-#'   `"restated"`).  A save of the study that did not finish is put back
-#'   first (see [save_study()]).  Given the folder of a study tflplanner does
-#'   not know yet, it registers it first.
+#'   (`$spec` says what changed; see [reload_from_spec()]).  Given the
+#'   folder of a study tflplanner does not know yet, it registers it first.
+#'   A save that did not finish is put back first; one that may still be
+#'   going on stops the open (see [save_study()]).
 #' * `register_study()` adds an existing study folder: its `study.yml`, and
 #'   its definition workbooks when `spec/` has them.  A folder unregistered
 #'   before comes back as it was (its saved state, history and unsaved
@@ -498,10 +496,7 @@ open_study <- function(study, home = tflplanner_home()) {
 # definition files were changed outside tflplanner
 .spec_note <- function(s) {
   sp <- s$spec
-  if (identical(sp$status, "restated")) {
-    message(sprintf(.restated_msg, paste(if (length(sp$outputs)) sp$outputs else sp$parts,
-                                         collapse = ", ")))
-  } else if (identical(sp$status, "adopted")) {
+  if (identical(sp$status, "adopted")) {
     message("The definition files were changed outside tflplanner; the ",
             "changes were loaded: ", paste(sp$files$file, collapse = ", "), ".")
   } else if (identical(sp$status, "invalid") && isTRUE(sp$old_form)) {

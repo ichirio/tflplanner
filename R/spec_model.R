@@ -190,11 +190,7 @@
 # pattern file ...) is not a spec that does not read: it stops, and says
 # what to write instead (.adopt_spec() shows it as a read error).
 .spec_attach <- function(s) {
-  .spec_put(s, tryCatch(.spec_load(s$path), error = .old_form_reraise))
-}
-
-# The same with the spec `sp` already read
-.spec_put <- function(s, sp) {
+  sp <- tryCatch(.spec_load(s$path), error = .old_form_reraise)
   s$planner$spec <- sp
   # (a report's list that is one of the study's: its rows as the study's
   # lists are now -- spec/defaults.yml read again, R/codelist_refs.R)
