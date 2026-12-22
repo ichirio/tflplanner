@@ -152,7 +152,21 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   d <- p$fig_designs %||% list()
   cards <- vapply(names(d), function(id) !length(d[[id]]$layers) && !length(d[[id]]$plots) &&
     (!is.null(.tpl_of(p, id)) || length(p$spec$outputs[[id]]$content) > 0L), NA)
-  d[!cards]
+  d <- d[!cards]
+  # (with the objects each report's data rows and analysis items make, which
+  # its layers may draw)
+  for (id in names(d)) {
+    y <- p$spec$outputs[[id]] %||% tryCatch(.code_output(p, id), error = function(e) NULL)
+    made <- if (!is.null(y)) .fig_made_objects(y)
+    if (!length(made)) next
+    if (!inherits(d[[id]], "tfl_fig_design")) {
+      x <- tryCatch(tflspec::.fig_design_from_list(d[[id]]), error = function(e) NULL)
+      if (is.null(x)) next
+      d[[id]] <- x
+    }
+    attr(d[[id]], "objects") <- made
+  }
+  d
 }
 
 # tflspec's T10 "analyses but no cells row" looks for a report's own cells
@@ -190,7 +204,13 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   if (!is.data.frame(r) || !nrow(r)) return(r)
   ids <- names(p$fig_designs %||% list())
   ard <- ids[vapply(ids, function(id) .fig_reads_ard(fig_design(p, id), id), NA)]
-  r[!(r$rule %in% "F02" & r$output_id %in% ard & r$message %in% "No dataset is read."), , drop = FALSE]
+  # (nor of one whose data are data rows: its program makes them before its design)
+  rows <- ids[vapply(ids, function(id) {
+    o <- p$spec$outputs[[id]]
+    d <- c(if (is.null(names(o$data))) o$data, o$ard$analysis_data)
+    is.list(d) && length(d) > 0L
+  }, NA)]
+  r[!(r$rule %in% "F02" & r$output_id %in% c(ard, rows) & r$message %in% "No dataset is read."), , drop = FALSE]
 }
 
 # rows of the review (tflspec's .rv() shape), with the catalog's level,

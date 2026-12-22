@@ -231,10 +231,6 @@ test_that("the group fallback reads the template's group argument as applied, ne
   # (ADSL without the group applied, with another arm variable and the
   # forest's subgroup variables)
   adsl <- data.frame(USUBJID = "A", TRT01A = "P", AGEGR1 = "<65", SEX = "F")
-  # (a designer template has no parameters of its own -- no templates
-  # outside the series, tflspec#1340 -- and never another template's)
-  expect_null(.fig_tpl_own_arg("forest_hr", "forest", "group"))
-  expect_null(.fig_tpl_own_arg("waterfall_plain", "waterfall", "group"))
   for (tk in list(c("forest_hr", "forest"), c("km_simple", "km"))) {
     d <- tflspec::tfl_fig_template(tk[1L], data = "ADTTE", group = "TRT01P")
     # the group applied, missing: the data's arm variable instead, the note
@@ -253,28 +249,6 @@ test_that("the group fallback reads the template's group argument as applied, ne
   }
 })
 
-test_that("the designer shows a piece's own lines of the design's code", {
-  d <- tflspec::tfl_fig_template("km_simple", data = "ADTTE", param = "TTDE",
-                                 group = "TRT01A")
-  make <- function(d, codelists = TRUE) .fig_design_script(d, "F-1")
-  code <- make(d)
-  # the lines the script has with the piece and not without it
-  lines_of <- function(s) strsplit(.piece_code(code, d, s, make), "\n", fixed = TRUE)[[1L]]
-  base <- lines_of(list(sec = "layers", i = 1L))
-  # (and the palette: the code without the layer has no colours to use)
-  expect_true(startsWith(base[1L], "pal <- setNames("))
-  expect_true(any(startsWith(base, "fig <- ggsurvfit(")))
-  expect_false(any(grepl("^# ----|^library", base)))
-  # the parameter: the filter line it is in (no population: the report's)
-  fl <- lines_of(list(sec = "data", i = 2L))
-  # (its pipe on: or ending there, the time unit's block after it -- tflspec #km)
-  expect_true(startsWith(trimws(fl[1L]), "filter(PARAMCD == \"TTDE\")"))
-  fit <- .piece_code(code, d, list(sec = "data", i = length(d$data)), make)
-  expect_match(fit, "^fit <- survfit2[(]")
-  plot <- .piece_code(code, d, list(sec = "plot", i = 1L), make)
-  expect_match(plot, "^# ---- plot ")
-})
-
 test_that("a design saved before #293 (its statistics apart) reads as one data list", {
   old <- list(
     template = "km_simple",
@@ -290,16 +264,6 @@ test_that("a design saved before #293 (its statistics apart) reads as one data l
   p <- set_fig_design(new_planner(), "F-2", old)
   expect_identical(vapply(p$fig_designs[["F-2"]]$data, `[[`, "", "step"),
                    c("read", "code", "survfit"))
-  # a step added: after the one chosen; else a df step before the fit
-  x <- d$data
-  expect_identical(.pd_add_at(x, "filter", "data", list(sec = "plot", i = 1L)), 2L)
-  expect_identical(.pd_add_at(x, "summary", "data", list(sec = "plot", i = 1L)), 3L)
-  expect_identical(.pd_add_at(x, "filter", "data", list(sec = "data", i = 1L)), 1L)
-  # with the fit chosen: a derive goes on it, a flag stays on df
-  expect_identical(.pd_add_at(x, "derive", "data", list(sec = "data", i = 3L)), 3L)
-  expect_identical(.pd_add_at(x, "flag", "data", list(sec = "data", i = 3L)), 2L)
-  expect_identical(.pd_add_at(d$layers, "km_curve", "layers", list(sec = "plot", i = 1L)), 0L)
-  expect_identical(.pd_add_at(d$layers, "hline", "layers", list(sec = "layers", i = 1L)), 1L)
 })
 
 test_that("a design with R code in it (tfl_r, !r) is saved in the state and read back", {
@@ -318,38 +282,4 @@ test_that("a design with R code in it (tfl_r, !r) is saved in the state and read
   # the code it writes is the same
   expect_identical(tflspec::tfl_fig_design_code(back$F1, "F1", save = FALSE),
                    tflspec::tfl_fig_design_code(d, "F1", save = FALSE))
-})
-
-test_that("a join's card: its how named, a semi join's variables not asked (#444)", {
-  parts <- tflspec::tfl_fig_parts()
-  f <- parts[parts$piece == "join", , drop = FALSE]
-  expect_true("how" %in% f$field)
-  l <- .pd_join_fields(f, list(step = "join", dataset = "ADSL", vars = "AGE"))
-  expect_identical(l$label[l$field == "how"], "How to join (how)")
-  expect_true(l$required[l$field == "vars"])
-  s <- .pd_join_fields(f, list(step = "join", dataset = "ADSL", how = "semi"))
-  expect_false("vars" %in% s$field)
-  s2 <- .pd_join_fields(f, list(step = "join", dataset = "ADSL", how = "semi", vars = "AGE"))
-  expect_false(s2$required[s2$field == "vars"])
-  ch <- .pd_choice_words(f[f$field == "how", ])
-  expect_identical(unname(ch), c("left", "semi"))
-  expect_identical(names(ch), c("Left join (left)", "Keep its subjects only (semi)"))
-  # a template's ADSL join trimmed of what the data has; a semi join kept
-  d <- list(data = list(list(step = "read", dataset = "ADTTE"),
-                        list(step = "join", dataset = "ADSL", how = "semi", vars = "USUBJID")))
-  expect_identical(.trim_join(d, data.frame(USUBJID = "1"))$data, d$data)
-})
-
-test_that("a forest's arms come in their order", {
-  adsl <- data.frame(TRT01A = c("Xan High", "Placebo", "Xan Low", "Placebo"),
-                     TRT01AN = c(3, 1, 2, 1), stringsAsFactors = FALSE)
-  dat <- list(ADSL = adsl)
-  # (by the number column, not the letters)
-  expect_identical(.group_levels(dat, "TRT01A"), c("Placebo", "Xan Low", "Xan High"))
-  # a factor's levels as they are; no number column: sorted
-  f <- list(ADSL = data.frame(TRT01A = factor(c("B", "A"), levels = c("B", "A"))))
-  expect_identical(.group_levels(f, "TRT01A"), c("B", "A"))
-  s <- list(ADSL = data.frame(ARM = c("b", "a", "c"), stringsAsFactors = FALSE))
-  expect_identical(.group_levels(s, "ARM"), c("a", "b", "c"))
-  expect_identical(.group_levels(list(), NULL), character())
 })

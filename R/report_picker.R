@@ -243,6 +243,15 @@ Shiny.addCustomMessageHandler('rp-marks', function(m) {
     el.attr('class', k.cls).attr('title', k.title).text(k.mark);
   });
 });
+// the report chosen: marked in place, kept in sight in the list's own scroll
+Shiny.addCustomMessageHandler('rp-now', function(m) {
+  var box = $(document.getElementById(m.box));
+  box.find('.rp-item').each(function() {
+    $(this).toggleClass('rp-now', $(this).attr('data-id') === m.id);
+  });
+  var n = box.find('.rp-now')[0];
+  if (n) rpInBox(n);
+});
 // a table's search (the report list, the runs), set without a search box
 Shiny.addCustomMessageHandler('rp-dt-search', function(m) {
   var el = $('#' + m.id + ' table.dataTable');
@@ -381,6 +390,11 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
           errors = d$output_id[d$output_id %in% ch & d$preview_error %in% TRUE]))
       }
     })
+    # (the review's counts, passed on only when they change: a reactiveVal
+    # keeps an identical value without invalidating -- the review is read
+    # again at each report opened, #1203)
+    counts_now <- shiny::reactiveVal(NULL)
+    shiny::observe(counts_now(counts()), priority = 100)
     output$list <- shiny::renderUI({
       redraw()
       d <- shiny::isolate(last$d) %||% rows()
@@ -390,8 +404,10 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
         k <- match(names(mk$marks), d$output_id)
         d$state[k[!is.na(k)]] <- unname(mk$marks[!is.na(k)])
       }
-      cn <- counts()
-      now_v <- now() %||% ""
+      cn <- counts_now()
+      # (the report chosen: marked in place when it changes, rp-now -- the
+      # whole list was drawn again at each report opened, #1203)
+      now_v <- shiny::isolate(now()) %||% ""
       f <- .report_filter(d, input$q, input$state %||% "all")
       fixed_rows <- shiny::div(
         class = "rp-fixed",
@@ -418,6 +434,9 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
         if (searching) shiny::p(class = "small text-muted mt-1",
                                 sprintf(t("%d of %d reports"), nrow(f), nrow(d))))
     })
+    shiny::observeEvent(now(), {
+      session$sendCustomMessage("rp-now", list(box = session$ns("list"), id = now() %||% ""))
+    }, ignoreNULL = FALSE, ignoreInit = TRUE)
     shiny::observeEvent(input$pick, pick(input$pick))
     shiny::observeEvent(marks(), {
       session$sendCustomMessage("rp-marks", .report_mark_msg(marks()$marks, t))

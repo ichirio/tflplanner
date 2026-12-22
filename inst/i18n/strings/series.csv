@@ -70,3 +70,5 @@
 "The unit the analysis and the axis use; AVAL is converted from its unit, AVALU, to it.","解析と軸で使う時間の単位。AVAL はその単位 (AVALU) からこの単位に換算します。"
 "The heading of each row of the number at risk table of a KM figure, by its statistic.","KM 図の Number at risk の表の各行の見出し（統計量ごと）。"
 "The heading of each statistic of the summary table inside a KM figure's panel, by its name. The default headings of median_ci and hr_ci are made from conf_level (e.g. Median (90% CI)); a heading given wins.","KM 図のパネル内の要約表の各統計量の見出し（名前ごと）。median_ci と hr_ci のデフォルトの見出しは conf_level から作ります（例: Median (90% CI)）。見出しを指定すればそちらが優先。"
+"%d values, %d set in this study","%d 個、この試験で変えた値 %d 個"
+"%d files, %d whose source has changed","%d ファイル、ソースが変わった物 %d 個"
