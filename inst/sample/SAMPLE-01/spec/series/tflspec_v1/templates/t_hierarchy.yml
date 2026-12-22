@@ -276,7 +276,7 @@ params:
       - {line: "2", cols: .values}
     instead_of: [heading, value_header]
     step: content
-    tier: other
+    tier: key
     description: "The whole column header, one row a cell (line, cols, span,
       text), as the tables sheet's col_header; the default is the header
       heading and value_header make.  Given, it replaces that header whole:
@@ -306,7 +306,7 @@ params:
     input: text
     default: ~
     step: content
-    tier: usual
+    tier: key
     description: The cell template of a count; empty for the series'
       style_table cells card (n (%), 0 for no count; an n (%) template has
       no default of its own).

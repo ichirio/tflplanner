@@ -28,7 +28,7 @@ params:
   by:
     default: [TRT01A]
     required: false
-    tier: usual
+    tier: key
     unset: stop
     help:
       en: "The column variable(s); the groups across.  TRT01A (the actual treatment) by default."
@@ -47,8 +47,3 @@ params:
     help:
       en: "A row for the missing values of a categorical variable; on by default."
       ja: "分類の変数の欠測の行を置くか。既定は置く。"
-  # (shown on top: the rows' statistics and the column headers)
-  cells:
-    tier: key
-  col_header:
-    tier: key

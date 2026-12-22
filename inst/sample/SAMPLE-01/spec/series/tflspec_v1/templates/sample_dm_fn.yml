@@ -139,7 +139,7 @@ params:
     choices: vars(adsl_sub)
     default: ~
     step: content
-    tier: usual
+    tier: key
     description: The row label of each variable; empty for the variable's label.
   value_labels:
     type: map<column,r>
@@ -175,14 +175,14 @@ params:
       Median: "{median}"
       Min, Max: "{min}, {max}"
     step: content
-    tier: usual
+    tier: key
     description: The rows of a continuous variable, label to cell template, in order.
   count_cell:
     type: string
     input: text
     default: ~
     step: content
-    tier: usual
+    tier: key
     description: The cell template of a categorical count; empty for the
       series' style_table cells card (an n (%) template has no default
       of its own).
@@ -212,7 +212,7 @@ params:
         description: "What prints, with the tokens {col} {col1} (the column's keys) and {n} {n1} (its N); \\n a line break."
     default: ~
     step: content
-    tier: other
+    tier: key
     description: "The whole column header, one row a cell (line, cols, span,
       text), as the tables sheet's col_header; empty for the series'
       style_table header card (the arm name line and the (N={n}) line
