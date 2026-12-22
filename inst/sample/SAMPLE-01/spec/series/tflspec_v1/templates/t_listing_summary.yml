@@ -33,10 +33,10 @@
 # (the page's name the last title line), method continuous.
 # Its content, in order: rework (the listing reads rec_sub's records),
 # table_plan, plan_cells, plan_append, plan_stub, plan_blanks,
-# plan_col_header, plan_paginate_rows, plan_columns, plan_paginate_cols
-# (each after table_plan has an `id:`: cells, summary, stub, blanks,
-# header, paginate, columns, paginate_cols).  Its page is the series'
-# page_small (SR1101).
+# plan_col_header, plan_empty, plan_paginate_rows, plan_columns,
+# plan_paginate_cols (each after table_plan has an `id:`: cells, summary,
+# stub, blanks, header, empty, paginate, columns, paginate_cols).  Its page
+# is the series' page_small (SR1101).
 # Its derive: names (not arguments) are worked out from the arguments when
 # the template is resolved; a step whose derived value is nothing is left
 # out.
@@ -124,7 +124,7 @@ params:
     default: ~
     sample: PARAMCD
     step: analysis
-    tier: usual
+    tier: key
     description: A variable of the records that divides the pages and the
       analyses too (the analyte, the parameter); empty for none.
   across:
@@ -187,7 +187,7 @@ params:
     input: text
     default: "{value}"
     step: content
-    tier: usual
+    tier: key
     description: A subject's value in the listing ({value} the value).
   na:
     type: string
@@ -237,7 +237,7 @@ params:
       Median: "{median}"
       Min, Max: "{min}, {max}"
     step: content
-    tier: usual
+    tier: key
     description: The summary's rows, label to cell template, in order (tokens
       without digits; the digits are formats').
   page_heading:
@@ -271,6 +271,14 @@ params:
     step: content
     tier: other
     description: The most rows a page holds.
+  empty_text:
+    type: string
+    input: text
+    default: !series empty_text
+    step: content
+    tier: other
+    description: The sentence shown when no record is left (plan_empty); empty
+      for none.
 derive:
   # the statistics: those the cells name, then the report's more
   # (statistics), once each (canon 2026-11-28)
@@ -296,6 +304,9 @@ derive:
   ls_title: {if: "{page_heading}", then: "{page_heading}", else: "{ls_tokens_text}"}
   ls_columns: {if: "{decimal_align}", then: {decimal: .values}}
   ls_split: {if: "{split_at}", then: {at: "{split_at}", order: down}}
+  # plan_empty's arguments, or nothing (no card): the sentence alone, no
+  # column header
+  ls_empty: {if: "{empty_text}", then: {text: "{empty_text}", position: replace}}
 data:
   - id: adsl_sub
     from: "{subject_from}"
@@ -339,6 +350,8 @@ content:
     id: blanks
   - plan_col_header: "{ls_header}"
     id: header
+  - plan_empty: "{ls_empty}"
+    id: empty
   - plan_paginate_rows: {page_by: "{ls_pages}", max_rows: "{max_rows}", heading: "{ls_title}",
                          heading_at: title}
     id: paginate
