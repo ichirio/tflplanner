@@ -18,7 +18,8 @@ test_that("the sample study is copied, registered and written", {
   expect_true(nrow(s$planner$ard$analyses) > 0)
   # the HR is in T-14-2-2's ARD definition, not among its table's variables
   expect_true("HR" %in% ard_rows(s$planner, "analyses", "T-14-2-2")$analysis_id)
-  expect_identical(.fig_ard_source(s$planner, "F-14-2-3"), list(kind = "table", id = "T-14-2-2"))
+  expect_identical(.fig_ard_source(s$planner, "F-14-2-2"), list(kind = "table", id = "T-14-2-2"))
+  expect_identical(.fig_ard_source(s$planner, "F-14-2-3"), list(kind = "none"))
   expect_true(file.exists(file.path(s$path, "spec/outputs/F-14-2-3.yml")))
   for (f in c("data/adam/adsl.rds", "data/adam/adtte.rds",
               "programs/tfl/fig_setup.R", "programs/batch.R",
@@ -180,13 +181,14 @@ test_that("the sample's SPEC fixes of the 2026-11-25 reviews reach its programs"
     expect_true(has(a, "OTHER = \"Other\"") ||
                   any(grepl("^cl_asiansub <- c\\(.*\"OTHER\"", a)), label = id)
   }
-  # F-14-2-4: a subgroup's failing Cox model does not stop the ARD; a
-  # subgroup with no estimate prints NE (not dropped), by a named limit
-  expect_identical(sum(grepl("tryCatch(", ard_prog("F-14-2-4"), fixed = TRUE)), 2L)
+  # F-14-2-4 (a report of the series' forest template): its ARD program is
+  # written and reads, and its program has no stop().  (How a subgroup with
+  # no estimate prints NE is the template's: tflspec's tests.)
+  f4 <- ard_prog("F-14-2-4")
+  expect_false(inherits(tryCatch(parse(text = f4), error = function(e) e), "error"))
   f <- program_code(p, "F-14-2-4")
-  expect_true(has(f, "ne_upper <- 1000"))
-  expect_false(has(f, "conf.high < 1000"))
-  expect_false(has(f, "filter(!is.na(conf.low))"))
+  expect_false(inherits(tryCatch(parse(text = f), error = function(e) e), "error"))
+  expect_false(has(f, "stop("))
   # T-14-1-1C: the header prints its label and title; no second title
   expect_false(has(program_code(p, "T-14-1-1C"), "rtf_titles("))
   # T-14-2-3: the p-value as the study formats it (fmt_pvalue: the ARD's stat_fmt)
