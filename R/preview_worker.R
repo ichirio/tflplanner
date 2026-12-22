@@ -102,7 +102,8 @@
   if (late) w$p$kill()
   out <- if (file.exists(w$out)) readLines(w$out, warn = FALSE, encoding = "UTF-8") else character()
   unlink(c(w$out, w$boot))
-  if (!is.null(w$wd)) .pv_worker_start(w$wd)
+  # (one ready already is kept: it may be another study's, opened since)
+  if (!is.null(w$wd) && is.null(.pv_workers$w)) .pv_worker_start(w$wd)
   list(status = if (late) NA_integer_ else w$p$get_exit_status(),
        stdout = paste0(paste(out, collapse = "\n"), if (length(out)) "\n"),
        stderr = NULL, timeout = late)

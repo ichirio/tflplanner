@@ -1338,12 +1338,15 @@
     j <- shiny::isolate(tpl_data_job())
     if (is.null(j)) return(invisible(NULL))
     tpl_data_job(NULL)
+    # (no "making" left behind with nothing that makes it)
+    tpl_data_res(NULL)
     .report_data_glance_end(j$job)
     invisible(NULL)
   }
+  shiny::observeEvent(rv$study$path, tpl_data_stop(), ignoreInit = TRUE)
   session$onSessionEnded(function() {
     j <- shiny::isolate(tpl_data_job())
-    if (!is.null(j)) try(j$job$w$p$kill(), silent = TRUE)
+    if (!is.null(j)) .report_data_glance_drop(j$job)
   })
   # (the setup files as a save would write them now -- the saved ones may be
   # older than the study's data and figures --, by their paths: the same for

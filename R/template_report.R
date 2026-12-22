@@ -2140,7 +2140,18 @@ $(document).on('shiny:connected', function() {
     "       head = as.data.frame(utils::head(x, 10L)))",
     "})",
     paste0("saveRDS(list(objects = Filter(Negate(is.null), .obj), error = .err), ", q(f_out), ")"))
-  list(w = .rscript_start(script, study$path, timeout, file = file.path(tmp, "run.R")), tmp = tmp, out = f_out)
+  w <- tryCatch(.rscript_start(script, study$path, timeout, file = file.path(tmp, "run.R")), error = function(e) {
+    unlink(tmp, recursive = TRUE)
+    stop(e)
+  })
+  list(w = w, tmp = tmp, out = f_out)
+}
+
+# ... stopped at the session's end: its files gone (the study's data among
+# them), no next R started
+.report_data_glance_drop <- function(job) {
+  try(job$w$p$kill(), silent = TRUE)
+  unlink(c(job$tmp, job$w$out, job$w$boot), recursive = TRUE)
 }
 
 # ... its result; one still running is stopped
