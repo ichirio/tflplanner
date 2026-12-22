@@ -107,10 +107,11 @@ test_that("the report types stay English in the Japanese app", {
 
 test_that("a table's normalization is what its definitions say: the hierarchy, the any-event row (tflspec #236)", {
   p <- add_output(new_planner(), "AE")
-  p$ard$datasets <- .normalize_ard_sheet(data.frame(dataset = "ADAE", path = "data/adam/adae.rds"), "datasets")
+  p$ard$datasets <- .normalize_ard_sheet(data.frame(
+    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")), "datasets")
   p <- set_ard_rows(p, "analyses", "AE", data.frame(
     analysis_id = "TEAE", method = "hierarchical", dataset = "ADAE", by = "TRTA",
-    variables = "AEBODSYS | AEDECOD", args = "over_variables = TRUE"))
+    variables = "AEBODSYS | AEDECOD", denominator = "ADSL", args = "over_variables = TRUE"))
   p <- set_sheet_rows(p, "tables", "AE", data.frame(
     cols = "TRTA", rows = "group1 = AEBODSYS",
     overall_label = "Subjects with at least one TEAE"))
@@ -145,10 +146,11 @@ test_that("a table's normalization is what its definitions say: the hierarchy, t
 
 test_that("a Rework follows the table's own normalize_ard() arguments", {
   p <- add_output(new_planner(), "AE")
-  p$ard$datasets <- .normalize_ard_sheet(data.frame(dataset = "ADAE", path = "data/adam/adae.rds"), "datasets")
+  p$ard$datasets <- .normalize_ard_sheet(data.frame(
+    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")), "datasets")
   p <- set_ard_rows(p, "analyses", "AE", data.frame(
     analysis_id = "TEAE", method = "hierarchical", dataset = "ADAE", by = "TRTA",
-    variables = "AEBODSYS | AEDECOD", args = "over_variables = TRUE"))
+    variables = "AEBODSYS | AEDECOD", denominator = "ADSL", args = "over_variables = TRUE"))
   p <- set_sheet_rows(p, "tables", "AE", data.frame(
     cols = "TRTA", rows = "group1 = AEBODSYS",
     overall_label = "Subjects with at least one TEAE"))
