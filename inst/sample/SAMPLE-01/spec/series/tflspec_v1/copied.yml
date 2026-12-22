@@ -4,8 +4,8 @@ R/sample_dm_ard_rows.R:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-13 00:47:36
-  md5: 153886f7a9072555d893d857e1188b2a
+  at: 2026-12-23 00:43:06
+  md5: 01810643160ccb3f29cb0bf5b240acba
 R/sample_dm_table.R:
   from:
     source: package
@@ -28,8 +28,8 @@ R/sample_shift_ard.R:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-13 00:47:36
-  md5: 6421bf32a812ae968f0dc1fb38dd57df
+  at: 2026-12-23 00:43:06
+  md5: e530db8c37e72b2ec82a9a32ef00914b
 ard_methods.yml:
   from:
     source: package
@@ -155,8 +155,8 @@ templates/sample_shift_fn.yml:
     source: package
     version: 0.0.24.9238
     template: sample_shift_fn
-  at: 2026-12-22 12:10:41
-  md5: c56f8a890cb18f46aaa8ec9e16728f45
+  at: 2026-12-23 00:43:06
+  md5: cb88a15940360de787bec0b8d29f7d76
 templates/style_figure.yml:
   from:
     source: package
@@ -204,22 +204,22 @@ templates/t_listing_summary.yml:
     source: package
     version: 0.0.24.9238
     template: t_listing_summary
-  at: 2026-12-22 21:26:12
-  md5: cf49acfb4fdac7f38653d7546a36064d
+  at: 2026-12-23 00:43:06
+  md5: 73508fd2ad7c36e5602ee0926d5bcb9c
 templates/t_pk_conc.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: t_pk_conc
-  at: 2026-12-22 21:26:12
-  md5: 150f5c4b196eccdebc9c9b192ccf97ea
+  at: 2026-12-23 00:43:06
+  md5: 7533707908f78aaade2b29dad9d6df79
 templates/t_shift.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: t_shift
-  at: 2026-12-22 21:26:12
-  md5: bb5a99a9d555be82066260cd81c49f77
+  at: 2026-12-23 01:04:16
+  md5: 221e946cd0f015735aafd3a6c01503dd
 templates/t_summary.yml:
   from:
     source: package

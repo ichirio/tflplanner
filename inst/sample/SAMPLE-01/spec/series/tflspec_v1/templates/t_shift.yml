@@ -389,6 +389,11 @@ data:
     subjects_in: adsl_sub
     add: ["{by}"]
     where: "{where}"
+    # (the last step: with a record that lacks the category after baseline
+    # anywhere in the table, that category's missing is a column of its own, the
+    # last, missing_label, the same in every group (SR1376); with none, the
+    # records as they are)
+    then: !r 'dplyr::mutate({post} = post_missing_level({post}, "{missing_label}"))'
 analysis:
   - id: BIGN
     label: Subjects per group

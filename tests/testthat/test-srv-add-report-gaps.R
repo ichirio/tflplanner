@@ -253,6 +253,7 @@ test_that("Add from a template writes the report with its template, the argument
     expect_identical(add_nav(shown, "step"), "data")
     # the panes of a template table
     session$setInputs(target = "T-ZZ-5", nav = "make", step = "content", content_nav = "content")
+    tpl_reopen(session, "T-ZZ-5")
     expect_match(add_html(output$tpl_card_ard$html), 'id="tpl_tflspec_v1_t_summary__missing_row"', fixed = TRUE)
     # the template itself: one card above the steps
     expect_match(add_text(output$tpl_card_head$html), "Convert to code", fixed = TRUE)
@@ -1051,5 +1052,35 @@ test_that("the builder's fields follow the template's dataset pick: a field's co
     expect_match(fld(h, "from"), sprintf('<option value="%s" selected>', b), fixed = TRUE)
     # (`by` reads adsl_sub, whose row reads `subject_from`: ADSL's columns still)
     expect_false(grepl(sprintf('value="%s"', only_ae[[1L]]), fld(h, "by"), fixed = TRUE))
+  })
+})
+
+test_that("OK pressed twice adds and copies once; a refused OK leaves a code report's steps", {
+  id <- sample_for_add()
+  shown <- watch_add()
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    # (what the page is told: the mode of the report shown)
+    sent <- character()
+    unlockBinding("sendCustomMessage", session)
+    session$sendCustomMessage <- function(type, message) sent <<- c(sent, type)
+    # refused (no ID): the steps of the report shown are sent again
+    session$setInputs(add = 1, modal_type = "table", modal_id = "", modal_desc = "", modal_section = "")
+    sent <- character()
+    session$setInputs(add_ok = 1)
+    expect_true("rp-tpl-mode" %in% sent)
+    session$setInputs(modal_type = "listing", modal_tpl_listing = "tflspec_v1/page_standard", modal_id = "ZZ-9")
+    session$setInputs(add_ok = 2)
+    n <- length(shown$notes)
+    before <- rv$p$outputs$output_id
+    session$setInputs(add_ok = 3)
+    expect_identical(rv$p$outputs$output_id, before)
+    expect_identical(length(shown$notes), n)
+    session$setInputs(copy = 1, modal_id = "ZZ-COPY")
+    session$setInputs(copy_ok = 1)
+    expect_true("ZZ-COPY" %in% rv$p$outputs$output_id)
+    n <- length(shown$notes)
+    session$setInputs(copy_ok = 2)
+    expect_identical(length(shown$notes), n)
   })
 })

@@ -96,7 +96,7 @@ study_layout <- function() {
 }
 
 .study_yml_write <- function(lines, f) {
-  writeLines(enc2utf8(as.character(lines)), f, useBytes = TRUE)
+  .save_write(f, writeLines(enc2utf8(as.character(lines)), f, useBytes = TRUE))
   invisible(f)
 }
 
@@ -237,6 +237,8 @@ study_layout <- function() {
 #'   outside tflplanner (edited in Excel, copied in) is read and taken in
 #'   (`$spec` says what changed; see [reload_from_spec()]).  Given the
 #'   folder of a study tflplanner does not know yet, it registers it first.
+#'   A save that did not finish is put back first; one that may still be
+#'   going on stops the open (see [save_study()]).
 #' * `register_study()` adds an existing study folder: its `study.yml` and
 #'   its YAML spec in `spec/`.  A folder unregistered
 #'   before comes back as it was (its saved state, history and unsaved
@@ -454,6 +456,10 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
 #' @rdname create_study
 #' @export
 open_study <- function(study, home = tflplanner_home()) {
+  # (a save that did not finish, before study.yml is read, #1125)
+  if (dir.exists(study) && file.exists(file.path(study, .study_file()))) {
+    .check_unfinished_save(study)
+  }
   is_dir <- dir.exists(study) &&
     file.exists(file.path(study, .study_file()))
   id <- if (is_dir) .read_meta(study)$study_id else study
@@ -471,6 +477,8 @@ open_study <- function(study, home = tflplanner_home()) {
   # a registered study whose folder has moved, opened from where it is now
   moved <- is_dir && !identical(st$path, normalizePath(study, "/"))
   if (moved) st$path <- normalizePath(study, "/")
+  # (a study opened by its ID: its folder's save that did not finish)
+  if (!is_dir) .check_unfinished_save(st$path)
   # the definition files, compared with what was last written or read: a
   # file changed outside tflplanner is read and taken in (#274); a state of
   # an earlier version (no record, or an earlier form) reads them all once

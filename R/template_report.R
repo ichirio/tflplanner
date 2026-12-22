@@ -205,13 +205,6 @@
 # the card); a tflspec with no such tier, or a parameter with no tier: no
 .tpl_is_key <- function(x) identical(x$tier, "key")
 
-# The small "key" marker beside a key argument's label (tip: why it is on top);
-# `t` the translator
-.tpl_key_tag <- function(x, t) if (.tpl_is_key(x)) shiny::span(
-  class = "badge rounded-pill rp-tpl-badge rp-tpl-badge-key",
-  title = t("A setting often changed in this report; shown on top even at its default."),
-  t("Main"))
-
 # A required parameter (tier "required" or required = TRUE) that has no default
 .tpl_required_empty <- function(x) {
   (isTRUE(x$required) || identical(x$tier, "required")) && is.null(x$default)
@@ -1479,7 +1472,6 @@ body.rp-switching #tpl_head {
 .rp-tpl-badge-study { background-color: #198754; color: #fff; }
 .rp-tpl-badge-fallback { background-color: #ffc107; color: #000; }
 .rp-tpl-badge-default { background-color: transparent; color: #495057; border: 1px solid #adb5bd; }
-.rp-tpl-badge-key { background-color: #e9ecef; color: #495057; border: none; }
 .rp-code pre.rp-flow { max-height: none !important; overflow-y: visible; min-height: 0; }
 @keyframes rp-card-flash { 0%, 60% { outline-color: rgba(13,110,253,.85); }
   100% { outline-color: rgba(13,110,253,0); } }
@@ -1897,6 +1889,33 @@ $(document).on('shiny:connected', function() {
   }
   b <- tflspec::tfl_template_to_spec(o, sp$study)
   .spec_set_output(p, id, b)
+}
+
+# A card's field with its place marked in the HTML by two comments, so that
+# two drawings of the card can be compared but for the field's value
+# (.tpl_card_but()).  `state`: what is around the value (its badge, its
+# Revert ...), in the first comment.  Only a field that shows its new value
+# as the user left it (`type`, .tpl_type()): a card with another edited is
+# compared whole
+.tpl_arg_plain <- c("text", "number", "flag", "choice", "choices", "var", "vars",
+                    "chips", "levels", "pick", "picks")
+.tpl_arg_marked <- function(ui, a, type, state) {
+  if (!type %in% .tpl_arg_plain) return(ui)
+  shiny::tagList(shiny::HTML(sprintf("<!--rpa:%s:%s-->", a, rlang::hash(state))), ui,
+                 shiny::HTML(sprintf("<!--/rpa:%s-->", a)))
+}
+# A card's HTML without the field of argument `a` (what is around it stays;
+# NULL: with all of them) and without which of its folds are open: the
+# page's own
+.tpl_card_but <- function(html, a = NULL) {
+  html <- gsub("(<details[^>]*?) open(=\"[^\"]*\")?(?=[ >])", "\\1", paste(html, collapse = "\n"), perl = TRUE)
+  if (is.null(a)) return(html)
+  head <- sprintf("<!--rpa:%s:", a)
+  from <- regexpr(head, html, fixed = TRUE)
+  to <- regexpr(sprintf("<!--/rpa:%s-->", a), html, fixed = TRUE)
+  if (from < 0L || to < 0L) return(html)
+  # (the hash is 32 characters)
+  paste0(substr(html, 1L, from + nchar(head) + 31L), substring(html, to))
 }
 
 # A value a field says that is not its current one but is one a write of it

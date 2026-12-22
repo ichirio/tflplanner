@@ -242,6 +242,21 @@ header_token_labels <- function(choices, tokens = NULL) {
   d
 }
 
+# The lines of a band as the report will print them: the report's own over
+# its template's chain and the study's copy of its series, from the spec the
+# program is written from (.pgs_lines(), as step 4's form reads them; the
+# sheets hold reports only, so .page_lines() alone has no template's header).
+# Without a study spec, the sheets' (.page_lines())
+.page_sample_lines <- function(x, sheet, output_id) {
+  sp <- tryCatch(.code_spec(x), error = function(e) NULL)
+  if (!is.null(sp$outputs[[output_id]])) {
+    sp$style_edits <- x$style_edits
+    d <- tryCatch(.pgs_lines(sp, output_id, sheet), error = function(e) NULL)
+    if (!is.null(d)) return(d[!d$omitted, c("line", .toc_cells), drop = FALSE])
+  }
+  .page_lines(x, sheet, output_id)
+}
+
 # A page's sample in HTML: each line in three parts (left, centre, right),
 # the {PLACEHOLDERS} filled as a first page would have them.
 .page_sample_html <- function(x, output_id, study_id, body, program = "",
@@ -253,6 +268,14 @@ header_token_labels <- function(choices, tokens = NULL) {
                       unique(c(.study_keys$table, .study_keys$report))),
     output_id, study = if (inherits(x$spec$study, "tfl_study_spec")) x$spec$study),
     error = function(e) character())
+  # (with a study spec, as the report's program gives them: the study's page
+  # and the template's chain say some -- {COMPANY}, {OUTPUT_LABEL} ...)
+  run <- tryCatch({
+    sp <- .code_spec(x)
+    r <- tflspec::tfl_resolve_output(sp$outputs[[output_id]], sp$study)
+    tflspec::tfl_report_tokens(r, study = sp$study)
+  }, error = function(e) NULL)
+  if (length(run)) tok <- c(run, tok[!names(tok) %in% names(run)])
   # a study with no STUDY_ID token: its id, as before
   if (is.na(tok["STUDY_ID"]) || !nzchar(tok[["STUDY_ID"]])) {
     tok <- tok[names(tok) != "STUDY_ID"]
@@ -287,7 +310,7 @@ header_token_labels <- function(choices, tokens = NULL) {
     s
   }
   block <- function(sheet, cls) {
-    d <- .page_lines(x, sheet, output_id)
+    d <- .page_sample_lines(x, sheet, output_id)
     for (k in .toc_cells) if (!k %in% names(d)) d[[k]] <- rep(NA_character_, nrow(d))
     d <- d[!vapply(seq_len(nrow(d)), function(i)
       empty(unlist(d[i, .toc_cells])), NA), , drop = FALSE]

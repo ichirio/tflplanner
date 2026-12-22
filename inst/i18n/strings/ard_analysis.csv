@@ -14,7 +14,7 @@
 "Percentages of","% の分母"
 "Formats","書式"
 "The order of the variables is the order of the rows of a table that does not order them itself.","変数の並びは、並び順を持たない Table では行の順になります。"
-"Inside a stack this method keeps every result it gives: to keep only some, make it an analysis of its own.","まとめた中では、この関数の結果は全部残ります。一部だけ残すなら、まとまりから外して単独の解析にしてください。"
+"Inside a stack this method keeps every result it gives: to keep only some, make it an analysis of its own.","まとめた中では、この関数の結果は全部残ります。一部だけ残すなら、スタックから外して単独の解析にしてください。"
 "%s is computed by %s as well: make one of them an analysis of its own.","%s は %s でも計算しています。どちらかを単独の解析にしてください。"
 "%s runs analyses together now: add them inside it.","%s はまとめて実行する解析になりました。中に解析を足してください。"
 "Choose the response and at least one term.","目的変数と、説明変数を 1 つ以上選んでください。"
