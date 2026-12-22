@@ -372,10 +372,10 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
     if (!is.null(language)) .ai_study_yml_set(dir, "language", language)
   }
   adam_dir <- if (grepl("^(/|[A-Za-z]:)", adam)) adam else file.path(dir, adam)
-  data_paths <- if (has_data_yml) tflspec::.ai_data_paths(dir, adam_dir)
-  if (length(tflspec::.ai_data_paths_text(data_paths))) {
+  data_paths <- if (has_data_yml) .ai_data_paths(dir, adam_dir)
+  if (length(.ai_data_paths_text(data_paths))) {
     warning("spec/data.yml and the ADaM given differ (it is not changed here):\n",
-            paste0("  ", tflspec::.ai_data_paths_text(data_paths), collapse = "\n"), call. = FALSE)
+            paste0("  ", .ai_data_paths_text(data_paths), collapse = "\n"), call. = FALSE)
   }
   # (where it is: the ADaM's summary, the workbook, then a request at a time)
   step <- function(s, i = 0L, n = 1L) if (is.function(progress)) progress(s, i, n)
@@ -624,6 +624,49 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
             class = "tfl_ai_prepared")
 }
 
+# spec/data.yml's paths against the ADaM files given (the folder
+# `adam_dir`): per dataset of data.yml its `in_data_yml` path, the `given`
+# file (the one tfl_ai_adam_summary() reads: .ai_adam_dataset_files(); `NA`
+# none), whether the data.yml's file `exists` and `differs` -- the given
+# file is another file or type than data.yml's.  NULL when there is no
+# data.yml.
+.ai_data_paths <- function(dir, adam_dir) {
+  f <- file.path(dir, "spec", "data.yml")
+  if (!file.exists(f)) return(NULL)
+  y <- tryCatch(tflspec::.yaml_read(f), error = function(e) NULL)
+  ds <- if (is.list(y)) y$datasets else NULL
+  if (!length(ds)) return(NULL)
+  one <- function(z, k) {
+    v <- if (is.list(z)) z[[k]] else NULL
+    if (length(v)) as.character(v[[1L]]) else NA_character_
+  }
+  dataset <- vapply(ds, one, "", "dataset")
+  path <- vapply(ds, one, "", "path")
+  abs <- !is.na(path) & grepl("^([A-Za-z]:)?[/\\\\]", path)
+  inyml <- ifelse(abs, path, file.path(dir, path))
+  exists <- !is.na(path) & nzchar(path) & file.exists(inyml)
+  given <- if (dir.exists(adam_dir)) .ai_adam_dataset_files(adam_dir, full = TRUE) else character()
+  gname <- toupper(tools::file_path_sans_ext(basename(given)))
+  g <- given[match(toupper(dataset), gname)]
+  norm <- function(p) {
+    ifelse(is.na(p), NA_character_, normalizePath(p, winslash = "/", mustWork = FALSE))
+  }
+  differs <- !is.na(g) & (is.na(path) | norm(g) != norm(inyml))
+  data.frame(dataset = dataset, in_data_yml = path, given = g,
+             exists = exists, differs = differs, stringsAsFactors = FALSE)
+}
+
+# The warning text for the rows of .ai_data_paths() that are missing or
+# differ
+.ai_data_paths_text <- function(x) {
+  if (is.null(x)) return(character())
+  bad <- x[!x$exists | x$differs, , drop = FALSE]
+  if (!nrow(bad)) return(character())
+  sprintf("%s: spec/data.yml has %s%s; the ADaM given is %s",
+          bad$dataset, bad$in_data_yml, ifelse(bad$exists, "", " (no such file)"),
+          ifelse(is.na(bad$given), "not there", bad$given))
+}
+
 #' @export
 print.tfl_ai_prepared <- function(x, ...) {
   cat(sprintf("<tfl_ai_prepared%s: %s>\n", if (isTRUE(x$dry_run)) ", dry run" else "",
@@ -643,8 +686,8 @@ print.tfl_ai_prepared <- function(x, ...) {
   cat(sprintf("%d request(s)%s: %s\n", nrow(r), if (isTRUE(x$dry_run)) " to write" else "",
               paste(sprintf("%s (%d)", r$request, r$n), collapse = ", ")))
   if (length(x$hint)) cat(paste0("Note: ", x$hint, "\n"), sep = "")
-  if (length(tflspec::.ai_data_paths_text(x$data_paths))) {
-    cat(paste0("Note: ", tflspec::.ai_data_paths_text(x$data_paths), "\n"), sep = "")
+  if (length(.ai_data_paths_text(x$data_paths))) {
+    cat(paste0("Note: ", .ai_data_paths_text(x$data_paths), "\n"), sep = "")
   }
   if (length(x$next_steps)) cat(paste0("Next: ", x$next_steps, "\n"), sep = "")
   invisible(x)

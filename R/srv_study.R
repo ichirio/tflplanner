@@ -637,6 +637,7 @@
     s
   }
   do_save <- function() {
+    .waiting_take(session)
     # (a new table only drawn, nothing changed: saved as it was)
     if (!is.null(held$p)) {
       if (identical(rv$p, held$p)) rv$p <- held$before
@@ -675,6 +676,9 @@
                     NULL
                   })
     if (is.null(s)) return(FALSE)
+    # (nothing is unsaved now: the draft goes at once, the app may close)
+    tryCatch(.drop_draft(s$meta$study_id),
+             error = function(e) message("tflplanner: the draft: ", conditionMessage(e)))
     # (no report is new after a save: its usual empty cards go -- #440)
     bnew$ids <- character()
     rv$study <- s
@@ -1238,7 +1242,13 @@
     shiny::removeModal()
     to_unregister(NULL)
     if (length(id) != 1L || is.na(id) || !nzchar(id)) return()
-    if (has_study() && identical(rv$study$meta$study_id, id)) close_study()
+    if (has_study() && identical(rv$study$meta$study_id, id)) {
+      # (the draft, offered when the study is registered again, holds the
+      # last edits too: written now, not at the pause)
+      .waiting_take(session)
+      if (isTRUE(dirty()) && is.null(rv$draft)) guarded(.write_draft(current_study()))
+      close_study()
+    }
     if (is.null(guarded(unregister_study(id)))) return()
     rv$studies_ver <- rv$studies_ver + 1L
     notify(sprintf(t("Unregistered %s"), id))

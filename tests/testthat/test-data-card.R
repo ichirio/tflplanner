@@ -557,3 +557,28 @@ test_that("a blank field of a row the report added says what blank is: its defin
   # (the template's value hint is only a template row's)
   expect_false(grepl("The template's value", card, fixed = TRUE))
 })
+
+test_that("in the app: an analysis that stops the ARD's program: the data step's result says so in the check's words (4-1-2-3)", {
+  dc_server_report("TDC8")
+  shiny::testServer(server_for("TDC8"), {
+    rv <- session$userData$rv
+    dc_open(session, output)
+    dc_draw(session, output)
+    session$setInputs(table_right = "result")
+    # (the row renamed: the analyses name one the report does not have)
+    session$setInputs(tpl_dc1__new_id = "subj")
+    expect_identical(.dcard_own(rv$p$spec$outputs[["T-DC-1"]])[[1L]]$new_id, "subj")
+    session$flushReact()
+    session$elapse(900)
+    pane <- function() paste(as.character(output$tpl_data_sets$html), collapse = "")
+    for (i in 1:120) {
+      if (!grepl("Making the datasets", pane(), fixed = TRUE)) break
+      Sys.sleep(0.5)
+      session$elapse(250)
+    }
+    said <- pane()
+    expect_match(said, "The data rows could not be made here", fixed = TRUE)
+    expect_match(said, "adsl_sub", fixed = TRUE)
+    expect_no_match(said, "cannot open the connection", fixed = TRUE)
+  })
+})
