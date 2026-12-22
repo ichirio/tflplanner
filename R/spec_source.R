@@ -583,7 +583,7 @@ spec_status <- function(study, home = tflplanner_home()) {
 
 # A study (its folder `root`) whose reports name the bundled series' old
 # template names (tflspec 9-3-3, canon 12-14) is not opened (1-1-8-3): it
-# stops, saying so and the one line of R that renames them.  The reports
+# stops, saying so: each report file's own error says its new name.  The reports
 # are read on their own, an old name being tflspec's old form
 # `old_template_name`; a tflspec without that form finds none.
 .old_names_check <- function(root) {
@@ -595,10 +595,8 @@ spec_status <- function(study, home = tflplanner_home()) {
   }, tflspec_old_form = function(e) identical(e$form, "old_template_name"),
   error = function(e) FALSE), NA)
   if (!any(hit)) return(invisible())
-  dir <- normalizePath(root, "/", mustWork = FALSE)
   stop(structure(class = c("tflplanner_old_template_names", "error", "condition"),
-    list(message = sprintf(.old_names_msg(), paste(basename(files[hit]), collapse = ", "),
-                           sprintf("tflspec::tfl_spec_rename_templates(\"%s\")", dir)),
+    list(message = sprintf(.old_names_msg(), paste(basename(files[hit]), collapse = ", ")),
          call = NULL, files = files[hit])))
 }
 

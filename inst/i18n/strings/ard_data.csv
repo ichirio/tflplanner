@@ -64,7 +64,6 @@
 "study ARD","試験の ARD"
 "In the table","Table では"
 "needs making again (its definition has changed)","作り直しが必要（定義が変わりました）"
-"Make the ARD","ARD を作る"
 "Delete the analysis","解析を削除"
 "Delete %s%s from %s? Its statistics leave the report's ARD when the ARD is made again.","%3$s から %1$s%2$s を削除しますか？ この解析の統計量は、ARD を作り直したときに帳票の ARD から無くなります。"
 "%s is deleted.","%s を削除しました。"
