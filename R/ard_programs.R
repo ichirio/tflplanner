@@ -275,8 +275,9 @@ update_study_ard <- function(study, output_id, timeout = 600) {
   }
   ok <- identical(px$status, 0L)
   if (!ok) {
-    err <- grep("^Error", out, value = TRUE)
-    note <- if (length(err)) err[1L] else if (!is.null(study$ard_problem)) out[1L] else "failed"
+    # (the program's error in any language the app speaks, #1299)
+    err <- if (is.null(study$ard_problem)) .first_error(out) else NA_character_
+    note <- if (!is.na(err)) err else if (!is.null(study$ard_problem)) out[1L] else "failed"
     # (its ARD file is left as it is; its record says the error)
     .write_ard_record(study, data.frame(
       output_id = output_id, definition = "",

@@ -367,6 +367,41 @@ test_that("a template's analysis set is its argument, in the data step: none tak
   expect_true("by" %in% .tpl_missing("tflspec_v1/t_summary", list(population = "SAF")))
 })
 
+test_that("the report's analysis set is the template's argument of role population: none, no set control and no set written", {
+  prm <- .tpl_params("tflspec_v1/t_summary")
+  skip_if(!.tpl_roles_known(prm), "this tflspec's definitions say no roles")
+  expect_identical(.tpl_role_arg(prm), "population")
+  expect_true(.tpl_asks_report_pop(prm))
+  expect_false("population" %in% vapply(.tpl_dialog_shown(prm), function(x) x$name, ""))
+  # (by its role, whatever its name)
+  ren <- prm
+  names(ren)[names(ren) == "population"] <- "aset"
+  ren$aset$name <- "aset"
+  expect_identical(.tpl_role_arg(ren), "aset")
+  expect_identical(.tpl_pop_param(ren)$name, "aset")
+  # (none of the role: no set control; an argument named population is
+  # one argument like any other)
+  none <- prm
+  none$population$def$role <- NA_character_
+  expect_null(.tpl_role_arg(none))
+  expect_false(.tpl_asks_report_pop(none))
+  expect_false(.tpl_pop_is_arg(none))
+  expect_true("population" %in% vapply(.tpl_dialog_shown(none), function(x) x$name, ""))
+  # (a tflspec whose definitions say no roles, a template not found: as before)
+  old <- lapply(prm, function(x) {
+    x$def$role <- NULL
+    x
+  })
+  expect_false(.tpl_roles_known(old))
+  expect_true(.tpl_asks_report_pop(old))
+  expect_identical(.tpl_role_arg(old), "population")
+  expect_true(.tpl_asks_report_pop(list()))
+  # (a report of such a template: no set to write; any other report has one)
+  expect_false(.o_tpl_no_set(list(template = list(name = "tflspec_v1/t_summary"))))
+  expect_false(.o_tpl_no_set(list(kind = "table")))
+  expect_false(.o_tpl_no_set(list(template = list(name = "no_such/template"))))
+})
+
 test_that("a table field's column choices are the template's data's, not every dataset's (gui-checks-1 D3)", {
   data <- list(ADSL = data.frame(USUBJID = "1", AGE = 1, SEX = "F"),
                ADAE = data.frame(USUBJID = "1", AEDECOD = "x"))

@@ -3,3 +3,5 @@
 "%s x %s in%s","%s x %s インチ%s"
 " (the page's body)","（ページの本文）"
 " (its own size)","（Figure そのもの）"
+"%s: the template's default %s is not in %s; it uses %s instead.","%s: テンプレートのデフォルト %s が %s にありません。かわりに %s を使います。"
+"%s: the template's default %s is not in %s; it is read from ADSL.","%s: テンプレートのデフォルト %s は %s にありません。ADSL から読みます。"
