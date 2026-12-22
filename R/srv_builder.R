@@ -638,7 +638,17 @@
       is.list(v) || isTRUE(v > 0)
     }, NA)
     sh <- get("shown")
-    any(pressed) || (!is.null(sh) &&
+    # (a field of its cards that says another value than it was drawn with:
+    # one under "More settings" is not on the page until the fold is opened,
+    # so the page would not send its drawn value back, and the old one would
+    # be written)
+    items <- e$state$items
+    said <- form_says(items, e$state$dots_drawn, e$n)
+    edited <- vapply(names(said), function(path) {
+      it <- .builder_item_at(items, path)
+      !.args_same_r(it$fn, form_item_args(it, said[[path]]), it$args %||% list())
+    }, NA)
+    any(pressed) || any(edited) || (!is.null(sh) &&
                        !setequal(sh, setdiff(e$state$st$variables$variable, e$state$hidden)))
   })
   # ... and drawn again: its state put back, as a drawing sets it
@@ -867,9 +877,14 @@
   form_args <- shiny::reactive({
     bform_drawn()
     shiny::req(builder_case() %in% c("ok", "hierarchy"))
+    form_says(bform$items, bform$dots_drawn, bform$n)
+  })
+  # (what the cards `items` of the form drawn as number `n` say now)
+  form_says <- function(items, dots_drawn, n) {
+    card_id <- function(path) paste0("b", n, "_card_", gsub("[^A-Za-z0-9_]", "_", path))
     out <- list()
     # (by the card's path: a verb's second call its own)
-    for (it in bform$items) {
+    for (it in items) {
       if (!it$fn %in% .plan_form_fns ||
           !(isTRUE(it$present) || isTRUE(it$added))) next
       r <- spec_card_read(input, card_id(it$path), it$fn)
@@ -878,17 +893,17 @@
     # (a form of its own: the other arguments' fields, the item's whole
     # arguments)
     for (fn in names(.special_covered)) {
-      it <- .builder_item_at(bform$items, fn)
+      it <- .builder_item_at(items, fn)
       if (is.null(it) || !(isTRUE(it$present) || isTRUE(it$added))) next
       r <- .special_read(input, card_id(it$path), fn)
       if (!is.null(r)) out[[fn]] <- structure(r, special = TRUE)
     }
     # (the cards of the names the user gives: their whole arguments)
     for (fn in .plan_form_dots) {
-      it <- .builder_item_at(bform$items, fn)
+      it <- .builder_item_at(items, fn)
       if (is.null(it) || !(isTRUE(it$present) || isTRUE(it$added))) next
       cid <- card_id(it$path)
-      drawn <- bform$dots_drawn[[fn]]
+      drawn <- dots_drawn[[fn]]
       r <- switch(fn,
                   plan_compare = .compare_read(input, cid, drawn %||% list()),
                   plan_stat_groups = .stat_groups_read(input, cid, drawn %||% 0L),
@@ -896,10 +911,14 @@
       if (!is.null(r)) out[[fn]] <- structure(r, dots = TRUE)
     }
     out
-  })
-  form_args_d <- shiny::debounce(form_args, 250)
-  shiny::observeEvent(form_args_d(), builder_guard({
-    now <- form_args_d()
+  }
+  # (an item's whole arguments, with what its card says put in)
+  form_item_args <- function(it, v) {
+    if (isTRUE(attr(v, "special"))) return(.special_args_put(it$args, v))
+    if (isTRUE(attr(v, "dots"))) return(.dots_form_args(.args_plain_attr(v), it, it$fn))
+    spec_card_args(v, it, it$fn)
+  }
+  .waiting(session, form_args, ms = 250, drawn = bform_drawn, apply = function(now) builder_guard({
     for (path in names(now)) {
       at <- which(vapply(bform$items, function(it) identical(it$path, path), NA))
       if (!length(at)) next
@@ -916,9 +935,7 @@
         if (is.null(cur)) next
         it$args <- cur$args
       }
-      args <- if (isTRUE(attr(now[[path]], "special"))) .special_args_put(it$args, now[[path]]) else
-        if (dots) .dots_form_args(.args_plain_attr(now[[path]]), it, fn) else
-          spec_card_args(now[[path]], it, fn)
+      args <- form_item_args(it, now[[path]])
       if (.args_same_r(fn, args, it$args %||% list())) next
       p2 <- guarded(.builder_item_write(rv$p, bform$id, fn, args, k))
       if (is.null(p2)) next
