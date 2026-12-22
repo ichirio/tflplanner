@@ -329,7 +329,8 @@ test_that("an edit in a listing's columns field does not draw the template card 
     suppressWarnings(session$setInputs(tpl_tflspec_v1_l_records__columns = ""))
     expect_null(.tpl_of(rv$p, "L-AE")$args$columns)
     expect_false(grepl("rp-keep", output$tpl_card_lf$html, fixed = TRUE))
-    expect_match(output$tpl_card_lf$html, "Required arguments are empty: columns", fixed = TRUE)
+    expect_match(output$tpl_card_lf$html, "Required arguments are empty (the preview waits for them):", fixed = TRUE)
+    expect_match(output$tpl_card_lf$html, ">columns (", fixed = TRUE)
   })
 })
 

@@ -1359,10 +1359,10 @@
     }
     # the data step's rows, a card each (R/data_card.R)
     dcard <- if (part == "data" && !own_data) shiny::isolate(tpl_dc_ui(id, args, prm_all))
-    missing_alert <- if (length(miss)) shiny::div(
-      class = "alert alert-danger py-1 small",
-      sprintf(t("Required arguments are empty: %s. The preview waits for them."),
-              paste(miss, collapse = ", ")))
+    # (this step's ones, said as the head says them)
+    missing_alert <- if (length(miss)) {
+      tpl_missing_alert(Filter(function(x) identical(x$step, part), tpl_missing_items(id, p)))
+    }
     if (part != "head") {
       none <- !any(sec_of %in% part) && !(part == "data" && own_data) && is.null(dcard)
       # (a template with no page arguments: no card, the step is the page's)
@@ -1756,6 +1756,9 @@
     output[[paste0("tpl_data_sets", sfx)]] <- shiny::renderUI({
       id <- tpl_now()
       shiny::req(id)
+      # (a required value empty: said as the head says it, 2-4-1)
+      miss <- tpl_missing_items(id)
+      if (length(miss)) return(tpl_missing_alert(miss))
       r <- tpl_data_res()
       .tpl_data_sets_ui(if (!is.null(r) && identical(r$id, id)) r, t, key = paste0("data", sfx))
     })

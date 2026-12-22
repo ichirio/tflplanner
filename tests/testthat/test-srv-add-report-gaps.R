@@ -440,8 +440,7 @@ test_that("a template figure's preview draws the picture, says when the definiti
     suppressWarnings(session$setInputs(fig_right = "code", tpl_tflspec_v1_f_km__by = ""))
     expect_null(add_args(rv$p, "F-ZZ-8")$by)
     suppressWarnings(session$setInputs(tpl_fig_preview = 2))
-    expect_match(add_text(output$tpl_fig_out$html),
-                 "Required arguments are empty: by. The preview waits for them.", fixed = TRUE)
+    expect_match(add_text(output$tpl_fig_out$html), "Required arguments are empty (the preview waits for them): by (", fixed = TRUE)
     expect_true(is.na(add_nav(shown, "fig_right")))
   })
 })
@@ -524,8 +523,7 @@ test_that("a template figure with no group (it has no default, PRINCIPLES 1.14):
     suppressWarnings(session$setInputs(tpl_tflspec_v1_f_trend__by = ""))
     expect_null(add_args(rv$p, rid)$by)
     suppressWarnings(session$setInputs(tpl_fig_preview = 1))
-    expect_match(add_text(output$tpl_fig_out$html),
-                 "Required arguments are empty: by. The preview waits for them.", fixed = TRUE)
+    expect_match(add_text(output$tpl_fig_out$html), "Required arguments are empty (the preview waits for them): by (", fixed = TRUE)
     # (Report code: tflspec's message, not an R error)
     expect_match(add_text(output$tpl_code_expanded_fig$html), "by", fixed = TRUE)
   })
