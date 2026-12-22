@@ -60,6 +60,10 @@ test_that("a flag's (none) stays when the card is drawn again, its default TRUE 
                            template = list(name = "tflspec_v1/t_summary", args = list(population = "SAF", by = "TRT01A", continuous = "AGE"))), "SAF")
   s$planner <- .spec_add_output(s$planner, o, label = "AEs", population = "SAF")
   s <- suppressWarnings(suppressMessages(save_study(s, home = home)))
+  # (the edits come quicker than any window in which an old card's value
+  # said back is held back, .tpl_stale_say(): the test is as fast as a
+  # machine can run it -- a switch moved by hand is an edit all the same)
+  withr::local_options(tflplanner.tpl_stale_window = 3600)
   # (each write says the template's flags override the study standard's)
   suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
     rv <- session$userData$rv
@@ -121,6 +125,10 @@ test_that("a template param whose default is unset shows (none), one per widget 
 
 test_that("choosing (none) writes tfl_unset into template.args; another value or clearing replaces it", {
   skip_on_cran()
+  # (each value here is typed by hand, one after another: none is an old
+  # card's say-back, which testServer never sends -- .tpl_stale_say() held
+  # back the clearing when it came within its window, on a quick machine)
+  withr::local_options(tflplanner.tpl_stale_window = 0)
   s <- .unset_study()
   shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
     rv <- session$userData$rv
@@ -468,4 +476,15 @@ test_that("a token's text typed as (none), in either language, is the token left
   s <- suppressMessages(sample_study_copy(home))
   p <- .pgs_set_token(s$planner, "T-14-3-1", "CUTOFF", .pgs_token_value(tr("(none)", "ja")))
   expect_s3_class(p$spec$outputs[["T-14-3-1"]]$tokens$CUTOFF, "tfl_unset")
+})
+
+test_that("a switch moved by hand off its (none) is an edit, never an old card's say-back", {
+  # (moved by hand: its __none input FALSE; the report's value the (none))
+  expect_true(.tpl_flag_moved_off_none("flag", tflspec::tfl_unset(), FALSE))
+  # (drawn off for its (none), never moved: no)
+  expect_false(.tpl_flag_moved_off_none("flag", tflspec::tfl_unset(), NULL))
+  expect_false(.tpl_flag_moved_off_none("flag", tflspec::tfl_unset(), TRUE))
+  # (a value, not the (none); another type)
+  expect_false(.tpl_flag_moved_off_none("flag", TRUE, FALSE))
+  expect_false(.tpl_flag_moved_off_none("text", tflspec::tfl_unset(), FALSE))
 })

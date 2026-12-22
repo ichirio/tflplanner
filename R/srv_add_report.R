@@ -688,7 +688,9 @@
       paste(as.character(unlist(z)), collapse = "\n")
     # (a table field is not drawn again while it is typed in: what it says is
     # what it shows -- a value typed and taken back again is an edit)
-    if (!identical(type, "table") && .tpl_stale_say(as_key(val), tpl_past[[key]], now)) {
+    # (nor is a switch moved by hand off its "(none)": an edit at any time)
+    hand <- .tpl_flag_moved_off_none(type, shown, input[[paste0(tpl_iid(name, a), "__none")]])
+    if (!identical(type, "table") && !hand && .tpl_stale_say(as_key(val), tpl_past[[key]], now)) {
       tpl_ver(tpl_ver() + 1L)
       return()
     }
