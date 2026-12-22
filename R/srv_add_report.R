@@ -1035,7 +1035,8 @@
       cond <- .tpl_conditions_ui(.tpl_conditions(p, id, part), t, tp$name, part, lang)
       if (!is.null(dcard)) {
         rest <- block(part, skip = attr(dcard, "placed"))
-        return(shiny::tagList(missing_alert, dcard, if (length(rest)) bslib::card(
+        gap <- function(x) if (!is.null(x)) shiny::div(class = "mb-2", x)
+        return(shiny::tagList(gap(missing_alert), dcard, if (length(rest)) bslib::card(
           class = "mb-2", bslib::card_body(gap = ".5rem", rest)), cond))
       }
       return(bslib::card(
