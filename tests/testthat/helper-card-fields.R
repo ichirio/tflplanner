@@ -201,8 +201,6 @@ field_samples <- function(def, fn = "?", arg = "?", kind = field_kind(def)) {
                   list(c("Title A"), c("Title A", "Title B"))),
     table = .table_samples(type),
     # (a template's parameters)
-    "tpl:population" = list("SAF", "ENR"),
-    "tpl:data" = list("ADSL", "ADAE"),
     "tpl:var" = list("AGE", "SEX"),
     "tpl:vars" = list("AGE", c("SEX", "RACE")),
     "tpl:levels" = if (isTRUE(def$multiple)) list("Level A", c("Level A", "Level B")) else
