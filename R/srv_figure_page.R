@@ -1,6 +1,15 @@
 # app_server(): figure page -- moved from R/app.R as it was.  Run in
 # app_server()'s environment (.srv_part()); what it makes is copied back
 # there for the parts after it (.srv_keep()).
+
+# What an outdated ARD's table is shown as, in every place that shows the
+# last one (step 3's preview, step 4's page sample, its page count): one
+# line saying so, and the last one dimmed
+.stale_dim <- function(x, tag = shiny::div) tag(style = "opacity: .4", x)
+.stale_ui <- function(last, t) {
+  line <- shiny::div(class = "small text-warning mb-1", t("ARD outdated: Update preview"))
+  if (is.null(last)) line else shiny::tagList(line, .stale_dim(last))
+}
 .srv_figure_page <- function() {
   # a figure on its page: drawn at its size (one of its own code's, its
   # last run in step 2), as wide on the sample as on the page
@@ -29,7 +38,7 @@
   shiny::observeEvent(input$pv_full, {
     shiny::showModal(shiny::modalDialog(
       title = t("The table as it will print"), size = "xl", easyClose = TRUE,
-      shiny::uiOutput("builder_preview_full"),
+      shiny::div(class = "rp-full", shiny::uiOutput("builder_preview_full")),
       footer = shiny::modalButton(t("Close"))))
   })
   output$builder_preview_full <- shiny::renderUI(builder_preview_ui())
@@ -51,9 +60,7 @@
     body_in <- shiny::isolate(.page_body_in(rv$p, current()))
     # an outdated ARD: one line, over the last table dimmed (if there is one)
     if (isTRUE(pv$stale)) {
-      line <- shiny::div(class = "small text-warning mb-1", t("ARD outdated: Update preview"))
-      return(if (is.null(pv$pages)) line else
-        shiny::tagList(line, shiny::div(style = "opacity: .4", preview_html(pv$pages, body_in = body_in))))
+      return(.stale_ui(if (!is.null(pv$pages)) preview_html(pv$pages, body_in = body_in), t))
     }
     # in part scope: the page the part's rows start on, said and shown
     # (the pages are one under the other; the preview scrolls to it)
@@ -77,8 +84,9 @@
   output$builder_pages <- shiny::renderUI({
     pv <- preview_now()
     if (is.null(pv$pages)) return(NULL)
-    shiny::span(class = "small text-muted",
-                sprintf(t("%d pages"), length(pv$pages)))
+    n <- shiny::span(class = "small text-muted",
+                     sprintf(t("%d pages"), length(pv$pages)))
+    if (isTRUE(pv$stale)) .stale_dim(n, shiny::span) else n
   })
 
   # -- report list -------------------------------------------------------
@@ -623,7 +631,11 @@
                shiny::span(class = if (identical(st, "edited")) "text-warning", msg))
   })
 
+  # the ID the dialog up now has made its report of: OK pressed twice (the
+  # second press sent before the dialog was gone) does nothing the second time
+  dlg_made <- new.env(parent = emptyenv())
   ask_id <- function(title, button, value = "", type = FALSE) {
+    dlg_made$id <- NULL
     # (a new report: its type first, then its ID after the type's prefix,
     # T- / F- / L-: .id_prefix)
     id_ui <- if (!type) shiny::textInput("modal_id", t("Report ID (output_id)"), value = value) else shiny::div(
@@ -676,6 +688,7 @@
   }
   after_id_change <- function(p, id) {
     if (is.null(p)) return()
+    dlg_made$id <- id
     rv$p <- p
     rv$want <- id
     tgt_sent$v <- id

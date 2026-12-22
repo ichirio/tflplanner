@@ -115,8 +115,13 @@ tfl_adam_metadata <- function(define = NULL, adam_spec = NULL, datasets = NULL,
 # (`id`: the records' subjects)
 .ai_identifies_values <- function(v, id) {
   if (is.null(id) || length(id) != length(v)) return(FALSE)
+  # (most columns go on the counts alone, before the values are made text)
+  u <- unique(v)
+  blank <- u[!nzchar(trimws(as.character(u)))]
+  ok <- !is.na(v) & !v %in% blank & !is.na(id)
+  n <- length(unique(v[ok]))
+  if (n < 10L || n != length(unique(id[ok]))) return(FALSE)
   v <- as.character(v)
-  ok <- !is.na(v) & nzchar(trimws(v)) & !is.na(id)
   m <- unique(data.frame(v = v[ok], id = as.character(id[ok]), stringsAsFactors = FALSE))
   nrow(m) >= 10L && !anyDuplicated(m$v) && !anyDuplicated(m$id)
 }
