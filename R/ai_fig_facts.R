@@ -61,9 +61,11 @@
       label <- attr(v, "label", exact = TRUE)
       # (a column that names subjects -- not a site, a date or a value that
       # happens to differ --, or one renamed whose values are their ids)
+      # (with no subject key beside it, only a name that says subject: a
+      # figure's data have ids of their own, analysis_id)
       named <- .ai_names_subject(nm, if (is.character(label)) label[1L] else NA) &&
-        (toupper(nm) %in% c("SUBJID", toupper(tflspec::.subject_key())) || nrow(d) == 1L ||
-           if (is.null(key)) length(unique(v)) > 1L else .ai_one_a_subject(v, key))
+        (toupper(nm) %in% c("SUBJID", toupper(tflspec::.subject_key())) ||
+           if (is.null(key)) grepl("SUBJ", toupper(nm)) else .ai_one_a_subject(v, key))
       named || ((is.character(v) || is.factor(v)) && any(as.character(v) %in% text_ids))
     }, NA))
   }, NA))

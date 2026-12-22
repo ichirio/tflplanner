@@ -268,6 +268,9 @@ test_that("sites, dates, a row \"1\" or a tick \"24\" hide nothing", {
   expect_false(.ai_fig_shows(gg(by_date, aes(ADT, n)) + ggplot2::geom_line(), ids))
   by_site <- data.frame(SITEID = df$Site, n = seq_len(nrow(df)))
   expect_false(.ai_fig_shows(gg(by_site, aes(SITEID, n)) + ggplot2::geom_col(), ids))
+  # an id of the figure's own (a forest plot's analyses) names no subject
+  est <- data.frame(analysis_id = c("A1", "A2"), x = 1:2, y = 1:2)
+  expect_false(.ai_fig_shows(gg(est, aes(x, y)) + ggplot2::geom_point(), ids))
 })
 
 test_that("a figure left without its picture keeps the arms' ticks and legend", {
