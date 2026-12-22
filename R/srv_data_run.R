@@ -154,7 +154,7 @@
         paste(miss, collapse = ", ")), "warning"))
     }
     if (!is.null(rv$job)) return(notify(t("A run is going on"), "warning"))
-    px <- guarded(run_batch(s, c("ard", "tfl"), wait = FALSE))
+    px <- guarded(try_study(run_batch(s, c("ard", "tfl"), wait = FALSE)))
     if (is.null(px)) return()
     rv$job <- px
     rv$job_kind <- "official"
@@ -175,8 +175,8 @@
       return()
     }
     before <- list_batches(rv$study)$batch
-    px <- guarded(run_batch(rv$study, parts, code = code, data = isTRUE(data),
-                            exclude = exclude, batch = set, wait = FALSE))
+    px <- guarded(try_study(run_batch(rv$study, parts, code = code, data = isTRUE(data),
+                                      exclude = exclude, batch = set, wait = FALSE)))
     if (is.null(px)) return()
     # the batch folder of this run: the one that was not there before (the
     # runs table says it is running, and the end says how it went)

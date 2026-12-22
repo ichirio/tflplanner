@@ -108,7 +108,10 @@ app_languages <- function() c(English = "en", "\u65e5\u672c\u8a9e" = "ja")
          "(each file's error says its new name), then open it again."),
   # (a save that did not finish, or a file that could not be written:
   # R/save_journal.R)
-  "Could not write %s: another program (a virus scanner, a sync tool) may be holding it. The file is as it was; try again.")
+  "Could not write %s: another program (a virus scanner, a sync tool) may be holding it. The file is as it was; try again.",
+  "Could not remove %s: another program may be holding it. Nothing was saved; try again.",
+  "Could not put back %s: close what holds it and open the study again.",
+  "The files of this study were put back by another session while it was being saved; nothing was saved.")
 
 .error_view <- function(msg, t = identity) {
   for (tp in .error_templates) {

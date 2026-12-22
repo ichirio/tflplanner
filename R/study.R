@@ -451,6 +451,10 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
 #' @rdname create_study
 #' @export
 open_study <- function(study, home = tflplanner_home()) {
+  # (a save that did not finish, before study.yml is read, #1125)
+  if (dir.exists(study) && file.exists(file.path(study, .study_file()))) {
+    .check_unfinished_save(study)
+  }
   is_dir <- dir.exists(study) &&
     file.exists(file.path(study, .study_file()))
   id <- if (is_dir) .read_meta(study)$study_id else study
@@ -468,6 +472,8 @@ open_study <- function(study, home = tflplanner_home()) {
   # a registered study whose folder has moved, opened from where it is now
   moved <- is_dir && !identical(st$path, normalizePath(study, "/"))
   if (moved) st$path <- normalizePath(study, "/")
+  # (a study opened by its ID: its folder's save that did not finish)
+  if (!is_dir) .check_unfinished_save(st$path)
   # the definition files, compared with what was last written or read: a
   # file changed outside tflplanner is read and taken in (#274); a state of
   # an earlier version (no record, or an earlier form) reads them all once
