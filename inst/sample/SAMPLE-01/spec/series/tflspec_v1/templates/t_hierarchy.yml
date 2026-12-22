@@ -438,19 +438,66 @@ derive:
   # (worst_var: each group's columns, a level each, under the group's own
   # heading)
   hierarchy_by_first: {first: "{by}"}
-  hierarchy_header_worst:
+  hierarchy_header_worst_one:
     value:
       - {line: "1", cols: row_label}
       - {line: "1", cols: .values, span: "{hierarchy_by_first}", text: "{{col1}}\n(N={{n1}})"}
       - {line: "2", cols: row_label, text: "{hierarchy_heading}"}
       - {line: "2", cols: .values, span: each, text: "{{col}}\nn (%)"}
-  hierarchy_header_events:
+  hierarchy_header_events_one:
     value:
       - {line: "1", cols: row_label}
       - {line: "1", cols: .values, span: "{hierarchy_by_first}", text: "{{col1}}\n(N={{n1}})"}
       - {line: "2", cols: row_label, text: "{hierarchy_heading}"}
       - {line: "2", cols: .values, span: each, text: "{{col}}"}
-  hierarchy_header_plain: {if: "{event_count}", then: "{hierarchy_header_events}", else: "{hierarchy_header_made}"}
+  # (several by columns: a spanner line a by column, the first with its name
+  # and N, each other with its own value, the last of them with the N of its
+  # cell and nothing under the Total; then the heading and the columns of
+  # each group.  As t_shift's, SR0918, SR1319.  The report's value_header is
+  # used as it is, by the plain header)
+  hierarchy_by_rest: {rest: "{by}"}
+  hierarchy_rd_by_many: {if: "{risk_diff}", then: "{hierarchy_by_rest}"}
+  hierarchy_by_third: {rest: "{hierarchy_by_rest}"}
+  hierarchy_by_init: {but_last: "{by}"}
+  hierarchy_by_mid: {but_last: "{hierarchy_by_rest}"}
+  hierarchy_by_end: {last: "{hierarchy_by_rest}"}
+  # (the N of each group's cell: the second BIGN call)
+  bign_cells_call: {if: "{hierarchy_by_rest}", then: {by: "{hierarchy_by_init}", variables: ["{hierarchy_by_end}"]}}
+  hierarchy_inner_label: {each: "{hierarchy_by_rest}", from: 2, to: {line: "{index}", cols: row_label}}
+  hierarchy_inner: {each: "{hierarchy_by_mid}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
+  hierarchy_by_lines: {each: "{hierarchy_by_rest}", from: 2, to: "{index}"}
+  hierarchy_leaf: {last: "{hierarchy_by_lines}"}
+  hierarchy_lines: {each: "{by}", from: 2, to: "{index}"}
+  hierarchy_final: {last: "{hierarchy_lines}"}
+  hierarchy_total_each: {each: "{hierarchy_by_rest}", from: 2, to: {line: "{index}", cols: "{hierarchy_by_end} = {total_label}", text: " "}}
+  hierarchy_total_cell: {if: "{total}", then: "{hierarchy_total_each}"}
+  hierarchy_head_by:
+    value:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: "{hierarchy_by_first}", text: "{{col1}}\n(N={{n1}})"}
+      - "{hierarchy_inner_label}"
+      - "{hierarchy_inner}"
+      - {line: "{hierarchy_leaf}", cols: .values, span: "{hierarchy_by_end}", text: "{{col{hierarchy_leaf}}} (N={{n}})"}
+      - "{hierarchy_total_cell}"
+      - {line: "{hierarchy_final}", cols: row_label, text: "{hierarchy_heading}"}
+      - "{hierarchy_rd_head}"
+  hierarchy_header_made_by:
+    value:
+      - "{hierarchy_head_by}"
+      - {line: "{hierarchy_final}", cols: .values, span: each, text: "n (%)"}
+  hierarchy_header_worst_by:
+    value:
+      - "{hierarchy_head_by}"
+      - {line: "{hierarchy_final}", cols: .values, span: each, text: "{{col}}\nn (%)"}
+  hierarchy_header_events_by:
+    value:
+      - "{hierarchy_head_by}"
+      - {line: "{hierarchy_final}", cols: .values, span: each, text: "{{col}}"}
+  hierarchy_made_by_many: {if: "{hierarchy_value_header_given}", then: "", else: "{hierarchy_by_rest}"}
+  hierarchy_header_made_k: {if: "{hierarchy_made_by_many}", then: "{hierarchy_header_made_by}", else: "{hierarchy_header_made}"}
+  hierarchy_header_events: {if: "{hierarchy_by_rest}", then: "{hierarchy_header_events_by}", else: "{hierarchy_header_events_one}"}
+  hierarchy_header_worst: {if: "{hierarchy_by_rest}", then: "{hierarchy_header_worst_by}", else: "{hierarchy_header_worst_one}"}
+  hierarchy_header_plain: {if: "{event_count}", then: "{hierarchy_header_events}", else: "{hierarchy_header_made_k}"}
   hierarchy_header_auto: {if: "{worst_var}", then: "{hierarchy_header_worst}", else: "{hierarchy_header_plain}"}
   hierarchy_header: {if: "{hierarchy_header_given}", then: "{col_header}", else: "{hierarchy_header_auto}"}
   # plan_sort's keys: the overall row, the outer level by its own count (not
@@ -470,6 +517,12 @@ derive:
   hierarchy_sort: {if: "{sort_by}", is: levels, then: "{hierarchy_sort_levels}", else: "{hierarchy_sort_freq}"}
   hierarchy_levels_column: {if: "{sort_by}", is: levels, then: "{sort_column}"}
 check:
+  - fail: {value: "{hierarchy_by_third}"}
+    args: [by]
+    message: "At most two by variables: the groups and their sub-groups (arm, then sex). Three or more are not laid out by this template."
+  - fail: {value: "{hierarchy_rd_by_many}"}
+    args: [risk_diff, by]
+    message: "risk_diff takes one by variable: the difference is between two groups of it (risk_diff_arms). With several by variables there is no such pair; give one, or leave risk_diff off."
   - fail: {value: "{hierarchy_rd_no_arms}"}
     args: [risk_diff_arms]
     message: "risk_diff needs risk_diff_arms, the two groups of the difference (the first minus the second)."
@@ -509,6 +562,9 @@ analysis:
     method: categorical
     data: "{col_header_n_data}"
     variables: ["{by}"]
+    ards:
+      - {variables: ["{by}"]}
+      - "{bign_cells_call}"
     formats: "{formats}"
   - id: HIER
     analyses: {per: level, id_prefix: "", ids: "{analysis_ids}"}   # ANY, L1, L2, ...
@@ -547,7 +603,7 @@ content:
   - plan_cells: {hierarchical_count: "{{events}}"}
     id: event_cells
     when: "{event_count}"
-  - plan_total: {label: "{total_label}", position: last}
+  - plan_total: {label: "{total_label}", over: ["{by}"], position: last}
     id: total
     when: "{total}"
   - plan_compare: {risk_diff: "{risk_diff_cell}"}
