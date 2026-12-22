@@ -257,7 +257,7 @@
     if (role == "parent") {
       a <- rv$p$ard$analyses
       i <- which(mine & a$analysis_id == r$analysis_id)[1L]
-      a$label[i] <- one_val(g("label"))
+      if (has("label")) a$label[i] <- one_val(g("label"))
       fd <- form_data(r)
       a <- .an_data_write(a, i, fd)
       # a field not on screen (yet) keeps the row's value
@@ -311,7 +311,7 @@
     fm <- c(fm, old[grepl(":", names(old), fixed = TRUE)])
     i <- which(mine & a$analysis_id == r$analysis_id)[1L]
     a$analysis_id[i] <- new_id
-    a$label[i] <- one_val(g("label"))
+    if (has("label")) a$label[i] <- one_val(g("label"))
     a$method[i] <- one_val(st_method())
     call <- .ard_method_call(a$method[i], .std_ard_methods())
     f <- .ard_form_fields(call)
