@@ -119,6 +119,7 @@ test_that("a report's ARD fingerprint is tflspec's, and made again only for the 
   expect_false(identical(now[[made]], whole[[made]]))
   # a source file the definition names: edited, every report's made again
   made <- character()
+  a$study <- a$study[!a$study$key %in% "source", , drop = FALSE]
   a$study <- rbind(a$study, a$study[1L, ])
   a$study$key[nrow(a$study)] <- "source"
   a$study$value[nrow(a$study)] <- "programs/own.R"
