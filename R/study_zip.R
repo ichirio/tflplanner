@@ -84,12 +84,15 @@
                }), use.names = FALSE))
     files <- files[file.exists(file.path(path, files)) & !dir.exists(file.path(path, files))]
     files <- files[!.zip_is_data(files, path)]
+    # (an empty folder too: the study opens as it was)
     sub <- unlist(lapply(dirs, function(d) {
       c(d, file.path(d, list.dirs(file.path(path, d), full.names = FALSE)[-1L]))
     }), use.names = FALSE)
-    # (the folders too, an empty one as well: the study opens as it was)
     sub <- sub[!grepl("^runs/[^/]+/data(/|$)", sub, ignore.case = TRUE)]
-    top <- c(sub, files)
+    empty <- vapply(file.path(path, sub), function(d) {
+      !length(list.files(d, all.files = TRUE, no.. = TRUE))
+    }, NA)
+    top <- c(sub[empty], files)
   }
-  zip::zip(file, file.path(basename(path), top), root = dirname(path), recurse = isTRUE(data))
+  zip::zip(file, file.path(basename(path), top), root = dirname(path))
 }

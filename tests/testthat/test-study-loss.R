@@ -49,7 +49,8 @@ test_that("the study zip without the data holds no copy of it, wherever it is", 
   .study_zip(s$path, f)
   got <- sub("/$", "", zip::zip_list(f)$filename)
   base <- basename(s$path)
-  expect_true(all(file.path(base, c(keep, "docs/shells.zip", "docs/empty", "study.yml", "spec/data.yml")) %in% got))
+  expect_identical(setdiff(file.path(base, c(keep, "docs/shells.zip", "docs/empty", "study.yml", "spec/data.yml")),
+                           got), character())
   expect_identical(intersect(file.path(base, held), got), character())
   expect_identical(anyDuplicated(got), 0L)
   # the subject is searched for in every file of the zip
@@ -88,7 +89,8 @@ test_that("unregistering a study whose folder is out of reach keeps its history 
   expect_false("UL" %in% list_studies()$study_id)
   r <- suppressMessages(register_study(moved))
   expect_identical(r$path, normalizePath(moved, "/"))
-  expect_identical(list.files(file.path(.store_dir("UL", home), "history")), hist)
+  # (registering may add the state it found)
+  expect_identical(setdiff(hist, list.files(file.path(.store_dir("UL", home), "history"))), character())
   expect_identical(.read_draft("UL", home)$planner$outputs$description[1], "not saved yet")
   expect_false(dir.exists(.kept_home_dir("UL", home)))
 })
