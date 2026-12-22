@@ -203,18 +203,20 @@ test_that("a save going on or not known to have ended stops; an ended one is put
   expect_identical(cond(run_batch(s, "ard"))$state, "running")
   expect_identical(cond(reload_from_spec(id))$state, "running")
   expect_identical(cond(register_study(s$path))$state, "running")
-  expect_error(.restore_unfinished_save(s$path), class = "tflplanner_save_unfinished")
   expect_false(identical(journal_files(s$path), before))
   writeBin(job$files[["study.yml"]], yml)
 
-  # another computer: unknown; put back only when asked
+  # another computer's: nothing is put back, the opening stops with who saves
   job <- arm(host = "elsewhere")
   e <- cond(open_study(id))
   expect_identical(e$state, "unknown")
+  for (part in c(job$user, "elsewhere", job$started)) {
+    expect_match(conditionMessage(e), part, fixed = TRUE)
+  }
   expect_true(file.exists(journal))
-  expect_message(.restore_unfinished_save(s$path, e$job), "did not finish")
-  expect_identical(journal_files(s$path), before)
-  expect_false(file.exists(journal))
+  expect_false(identical(journal_files(s$path), before))
+  writeBin(job$files[["study.yml"]], yml)
+  unlink(journal)
 
   # the pid now another process's: ended
   job <- arm(created = .proc_created(other$get_pid()) - 100)
@@ -231,13 +233,14 @@ test_that("a save going on or not known to have ended stops; an ended one is put
   suppressMessages(open_study(id))
   expect_identical(journal_files(s$path), before)
 
-  # a journal that does not read: named, left; a save keeps it aside
+  # a record that does not read: the opening and the save stop, naming it
   writeLines("not a journal", journal)
-  expect_message(open_study(id), "cannot be read")
-  expect_true(file.exists(journal))
-  suppressMessages(save_study(open_study(id)))
-  expect_false(file.exists(journal))
-  expect_length(list.files(file.path(s$path, ".unfinished-save"), "^unreadable-"), 1L)
+  e <- cond(open_study(id))
+  expect_identical(e$state, "unreadable")
+  expect_match(conditionMessage(e), ".tflplanner-saving.rds", fixed = TRUE)
+  expect_identical(cond(save_study(s))$state, "unreadable")
+  expect_identical(journal_files(s$path), before)
+  expect_identical(readLines(journal), "not a journal")
 })
 
 test_that("a journal naming a file outside the study is not used", {
@@ -247,26 +250,23 @@ test_that("a journal naming a file outside the study is not used", {
   }
 })
 
-test_that("the app asks before it puts back a save of another computer, then opens the study", {
+test_that("the app says a save it cannot tell has ended, and keeps the study open", {
   skip_on_cran()
   home <- local_home()
   two_studies()
   s2 <- file.path(home, "ws", "S2")
   journal <- file.path(s2, ".tflplanner-saving.rds")
-  before <- journal_files(s2)
   job <- .journal_new("S2", .save_snapshot(s2))
   job$host <- "elsewhere"
   saveRDS(job, journal, compress = FALSE)
   cat("# half a save\n", file = file.path(s2, "study.yml"), append = TRUE)
+  left <- journal_files(s2)
   suppressWarnings(shiny::testServer(server_for("S1"), {
     session$setInputs(studies_rows_selected = 2L, open_study = 1L)
     expect_equal(session$userData$rv$study$meta$study_id, "S1")
-    expect_true(file.exists(journal))
-    suppressMessages(session$setInputs(unfinished_restore = 1L))
-    expect_equal(session$userData$rv$study$meta$study_id, "S2")
   }))
-  expect_false(file.exists(journal))
-  expect_identical(journal_files(s2), before)
+  expect_true(file.exists(journal))
+  expect_identical(journal_files(s2), left)
 })
 
 test_that("a save names the file it cannot write, and writes over none it cannot copy", {

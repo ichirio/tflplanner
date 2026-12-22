@@ -37,9 +37,9 @@
   dead = "The last save of this study (%s, %s) did not finish. Its files were put back as they were before it; the %d files replaced are kept in %s.",
   nothing = "The last save of this study (%s, %s) did not finish. Its files were as they were before it: nothing was replaced.",
   running = "This study is being saved now by %s on %s (started %s). Open it again in a moment.",
-  unknown = "A save of this study by %s on %s, started %s, has not finished. If it is still running, wait for it; if it has ended, put the files back.",
+  unknown = "A save of this study by %s on %s (started %s) has not finished, so it cannot be opened.",
   reopen = "The last save of this study (%s, %s) did not finish. Open the study again.",
-  unreadable = "The record of a save that did not finish (%s) cannot be read, so no file was put back.")
+  unreadable = "A save of this study did not finish and its record cannot be read, so it cannot be opened: %s")
 
 .note_text <- function(note, t = identity) do.call(sprintf, c(list(t(note$key)), note$args))
 
@@ -284,52 +284,12 @@
 }
 
 # Before a study folder is read or written: a save that did not finish is
-# put back ("dead"), one going on or not known to have ended stops
-# (`tflplanner_save_unfinished`).  A journal that does not read is named and
-# left (`tell`), and the study goes on as it did before.
-.check_unfinished_save <- function(root, tell = TRUE) {
+# put back ("dead"); one going on, or one that cannot be told to have
+# ended, stops (`tflplanner_save_unfinished`)
+.check_unfinished_save <- function(root) {
   u <- .save_unfinished(root)
   if (is.null(u)) return(invisible("none"))
-  if (identical(u$state, "dead")) {
-    .save_recover(root, u$job)
-  } else if (identical(u$state, "unreadable")) {
-    if (tell) {
-      note <- list(key = .unfinished_msg[["unreadable"]], args = list(.journal_file(root)))
-      message(.note_text(note))
-      .note_put(root, note)
-    }
-  } else {
-    stop(.unfinished_condition(root, u))
-  }
+  if (!identical(u$state, "dead")) stop(.unfinished_condition(root, u))
+  .save_recover(root, u$job)
   invisible(u$state)
-}
-
-# A journal that does not read, moved aside before a save writes its own:
-# kept, not written over
-.journal_set_aside <- function(root) {
-  dir <- file.path(root, .unfinished_dir)
-  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
-  .rename_retry_keep(.journal_file(root), file.path(dir, paste0(
-    "unreadable-", format(Sys.time(), "%Y%m%d-%H%M%S"), "-", Sys.getpid(), ".rds")))
-}
-.rename_retry_keep <- function(from, to) {
-  if (!isTRUE(suppressWarnings(file.rename(from, to)))) {
-    stop(sprintf("Could not remove %s: another program may be holding it. Nothing was saved; try again.", from),
-         call. = FALSE)
-  }
-  invisible(to)
-}
-
-# What the app's [Put the files back] does, for a save not known to have
-# ended.  `job`: the save the person was told of; another one there now
-# (or one going on here) is not put back.
-.restore_unfinished_save <- function(path, job = NULL) {
-  u <- .save_unfinished(path)
-  if (is.null(u)) return(invisible(FALSE))
-  if (identical(u$state, "running") || identical(u$state, "unreadable") ||
-      (!is.null(job) && !identical(u$job$id, job$id))) {
-    stop(.unfinished_condition(path, u))
-  }
-  .save_recover(path, u$job)
-  invisible(TRUE)
 }

@@ -230,32 +230,10 @@
       shiny::showNotification(.note_text(n, t), type = "warning", duration = .note_secs)
     }
   }
-  # A save not known to have ended (another computer's, or this one has
-  # restarted since): the person says whether to put the files back; `then`
-  # does what was asked for after that.  (Without this dialog unfinished()
-  # is its first line alone.)
-  left <- shiny::reactiveVal(NULL)
-  unfinished <- function(e, then = NULL) {
-    if (!identical(e$state, "unknown")) return(notify(.note_text(e, t), "error"))
-    left(list(path = e$path, job = e$job, then = then))
-    shiny::showModal(shiny::modalDialog(
-      .note_text(e, t), easyClose = FALSE,
-      footer = shiny::tagList(
-        shiny::modalButton(t("Close")),
-        .btn("unfinished_restore", t("Put the files back"), class = "btn-primary"))))
-  }
-  shiny::observeEvent(input$unfinished_restore, {
-    x <- left()
-    left(NULL)
-    shiny::removeModal()
-    if (is.null(x)) return()
-    if (is.null(guarded(try_study(.restore_unfinished_save(x$path, x$job), x$then)))) return()
-    if (is.function(x$then)) x$then()
-    say_save_notes(x$path)
-  })
-  try_study <- function(expr, then = NULL) {
+  unfinished <- function(e) notify(.note_text(e, t), "error")
+  try_study <- function(expr) {
     tryCatch(expr, tflplanner_save_unfinished = function(e) {
-      unfinished(e, then)
+      unfinished(e)
       NULL
     })
   }
@@ -674,13 +652,7 @@
   }
   # (not opened for a save that did not finish: said, no study open)
   if (inherits(start, "tflplanner_save_unfinished")) {
-    local({
-      e <- start
-      shiny::isolate(unfinished(e, function() {
-        s <- guarded(try_study(open_study(e$path)))
-        if (!is.null(s)) set_study(s)
-      }))
-    })
+    shiny::isolate(unfinished(start))
     start <- NULL
   }
   # (no study: none's code context left from before in this R session, #680)
@@ -1281,17 +1253,14 @@
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
     if (!dlg_require(c(reg_path = t("Study folder (the one with study.yml)")))) return()
-    register_now(trimws(input$reg_path))
-  })
-  register_now <- function(path) {
-    s <- guarded(try_study(register_study(path), function() register_now(path)))
+    s <- guarded(try_study(register_study(trimws(input$reg_path))))
     if (is.null(s)) return()
     shiny::removeModal()
     rv$studies_ver <- rv$studies_ver + 1L
     set_study(s)
     notify(sprintf(t("Registered %s"), s$meta$study_id))
     bslib::nav_select("nav", "outputs")
-  }
+  })
   to_unregister <- shiny::reactiveVal(NULL)
   shiny::observeEvent(input$unregister, {
     d <- selected_study()
@@ -1343,7 +1312,7 @@
   })
   open_now <- function(d) {
     if (is.null(d)) return()
-    s <- guarded(try_study(open_study(d$study_id), function() open_now(d)))
+    s <- guarded(try_study(open_study(d$study_id)))
     if (!is.null(s)) {
       set_study(s)
       notify(sprintf(t("Opened %s"), s$meta$study_id))

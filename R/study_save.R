@@ -84,7 +84,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   spec <- match.arg(spec)
   # (a save of this folder that did not finish is put back first; one going
   # on stops this one)
-  .check_unfinished_save(study$path, tell = FALSE)
+  .check_unfinished_save(study$path)
   if (!is.null(base)) study <- .merge_saved(study, base, home)
   # (a study made before: its copies of the study's fields as tokens go)
   p <- .study_field_tokens_out(.study_spec_keys(study$planner))
@@ -120,7 +120,6 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # committed: nothing after it rolls the folder back (the state may be the
   # new one already; files and state that differ are taken in at the next
   # open).
-  if (identical(.save_unfinished(root)$state, "unreadable")) .journal_set_aside(root)
   job <- .journal_new(study$meta$study_id, .save_snapshot(root))
   key <- .journal_key(root)
   .saving[[key]] <- TRUE

@@ -290,7 +290,7 @@
 .adopt_spec <- function(st, home, full = FALSE) {
   s <- .study_from_state(st)
   # (before any file of the folder is read, #1125)
-  .check_unfinished_save(s$path, tell = FALSE)
+  .check_unfinished_save(s$path)
   now <- .spec_fingerprints(s$path)
   diff <- .spec_diff(st$files, now)
   changed <- diff$file[diff$status != "same"]
@@ -974,7 +974,7 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
   if (is.null(st)) stop("No study '", .study_id_of(study), "' is registered.",
                         call. = FALSE)
   # (an import reads the folder's files, and changes some before its save)
-  .check_unfinished_save(st$path, tell = FALSE)
+  .check_unfinished_save(st$path)
   s <- .study_from_state(st)
   stage <- .stage_import(s$path, path, output_ids(s$planner))
   kept <- FALSE
