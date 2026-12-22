@@ -32,6 +32,12 @@
     !is.na(as.character(unlist(r[["id"]]))[1L])
 }
 .dcard_id <- function(r) as.character(unlist(r[["id"]]))[1L]
+# the name row `r` (.dcard_rows()'s) has in the report: its id, or the one
+# the report gives a template's row (`new_id:`, 3-6-6-2)
+.dcard_name <- function(r) {
+  n <- if (!is.null(r$tpl)) as.character(unlist(r$over[["new_id"]]))[1L]
+  if (length(n) && !is.na(n) && nzchar(trimws(n))) trimws(n) else r$id
+}
 
 # a report's data: that is rows (a list, not a map): NULL and none too
 .dcard_is_rows <- function(own) is.null(own) || (is.list(own) && !is.object(own) && is.null(names(own)))
@@ -167,12 +173,15 @@
 # `v` -- NULL: taken out (a template row's: the template's value again);
 # `!unset`: the template's value taken out.  On a template row only what
 # differs from the template is written, and an entry left with its id
-# alone goes; its id is the template's (not written).  NULL when nothing
-# changes.
+# alone goes; its `id` finds the template's row, so another name typed
+# there is its `new_id:` (3-6-6-2).  NULL when nothing changes.
 .dcard_set <- function(own, row, key, v) {
   own <- if (.dcard_is_rows(own)) own %||% list() else return(NULL)
   tpl <- !is.null(row$tpl)
-  if (tpl && identical(key, "id")) return(NULL)
+  if (tpl && identical(key, "id")) {
+    key <- "new_id"
+    if (is.character(v) && (!nzchar(trimws(paste(v, collapse = ""))) || identical(trimws(v), row$id))) v <- NULL
+  }
   # (an empty value is none)
   if (!is.null(v) && !length(v)) v <- NULL
   # ("(none)" over nothing, or in a row of the report's own: no key)
@@ -200,7 +209,7 @@
 # and nothing else
 .dcard_add <- function(own, rows) {
   own <- if (.dcard_is_rows(own)) own %||% list() else return(NULL)
-  ids <- vapply(rows, function(r) r$id, "")
+  ids <- vapply(rows, function(r) c(r$id, .dcard_name(r)), c("", ""))
   k <- 1L
   while (paste0("data", k) %in% ids) k <- k + 1L
   c(own, list(list(id = paste0("data", k))))
@@ -263,7 +272,7 @@
   for (f in namers) {
     by <- vapply(rows[-i], function(x) as.character(unlist(.dcard_value(x, f)))[1L] %||% NA_character_, "")
     other <- setdiff(kinds, .dcard_kind_of(defs, f))
-    if (r$id %in% by && length(other) == 1L) return(other)
+    if (.dcard_name(r) %in% by && length(other) == 1L) return(other)
   }
   if (length(namers)) .dcard_kind_of(defs, namers[[1L]]) else kinds[[1L]]
 }
@@ -284,10 +293,12 @@
 # (`fill`: a "{param}" value filled, .tpl_fill_one()).
 .dcard_sources <- function(rows, i, datasets = character(), populations = character(),
                            cols = function(ds) NULL, fill = function(x) x) {
-  ids <- vapply(rows, function(r) r$id, "")
+  ids <- vapply(rows, .dcard_name, "")
+  was <- vapply(rows, function(r) r$id, "")
   from_of <- function(what) {
     for (n in seq_along(rows)) {
-      k <- match(what, ids)
+      # (a template's row still named by the id it had)
+      k <- match(what, ids, nomatch = match(what, was))
       if (is.na(k)) break
       f <- fill(.dcard_value(rows[[k]], "from"))
       if (is.null(f) || is.na(f) || identical(f, what)) return(NULL)
@@ -349,10 +360,11 @@
 # a template's row and one the report added (canon 12-20, spec 3-6-6-3):
 # the definitions' order, the required and key fields above, the rest in
 # the fold, those of them set named above it.  A template row's field: the
-# template's value its hint, the report's its value; its id read only, no
-# remove.  `places`: this row's of .dcard_places(), the arguments put in
+# template's value its hint, the report's its value; no remove.  `places`: this row's of .dcard_places(), the arguments put in
 # its fields; `param_ui(a, label)`: an argument's field, `label` the data
-# field's (NULL: the argument's own).  A field that is one "{param}" is
+# field's (NULL: the argument's own).  A template row's `id` is its name in
+# the report: another one typed is its `new_id:`, which has no field of its
+# own (3-6-6-2).  A field that is one "{param}" is
 # that argument's field; one that reads them in a longer text is its name
 # and theirs under it, with no box for the text (the template's own words
 # round them, a computed "{name}"), until the report writes over it.  An argument put in elsewhere (`drawn`) is named with its
@@ -367,7 +379,8 @@
   keys <- defs$name[vapply(defs$name, function(k) {
     need <- as.character(unlist(.arg_def(defs, k)$only_with))
     kk <- .dcard_kind_of(defs, k)
-    all(vapply(need, has, NA)) && (is.na(kind) || is.na(kk) || identical(kk, kind) || has(k))
+    # (`new_id` on a row it does not go with: shown, to be taken out)
+    (!identical(k, "new_id") || (!tpl && has(k))) && all(vapply(need, has, NA)) && (is.na(kind) || is.na(kk) || identical(kk, kind) || has(k))
   }, NA)]
   param_of <- function(k) if (tpl) .dcard_param_of(r$raw[[k]], drawn)
   field <- function(k) {
@@ -382,7 +395,7 @@
     # default -- a value it gives, not a study key it reads, .def_blank())
     tpl_hint <- if (tpl) .dcard_text(r$tpl[[k]])
     hint <- tpl_hint %||% .def_blank(d)
-    v <- if (identical(k, "id")) r$id else r$over[[k]]
+    v <- if (identical(k, "id")) .dcard_name(r) else r$over[[k]]
     help <- (if (identical(lang, "ja")) .dcard_one(d$help_ja)) %||%
       t(.dcard_one(d$help_en) %||% .dcard_one(d$description) %||% "")
     put_ui <- if (length(put)) shiny::div(class = "rp-dc-args ps-3", lapply(put, param_ui, label = NULL))
@@ -403,19 +416,16 @@
                    help = help, required = isTRUE(d$required), lang = lang, def = d, ctx = sources,
                    # (a blank field the template writes: said so, as a card of its is)
                    from = if (!is.null(tpl_hint) && is.null(v)) "template")
-    # (a template row's id: the template's, not changed here)
-    if (tpl && identical(k, "id")) {
-      f <- htmltools::tagQuery(f)$find("input")$addAttrs(readonly = NA, disabled = NA)$allTags()
-    }
     # (the template's value under the field where the field cannot hint
     # it, or the report's is over it)
     look <- field_look(d, k, v, field_ctx("card", lang = lang, type = d$type, sources = sources))
+    over <- if (identical(k, "id")) !identical(v, r$id) else !is.null(v) || look %in% c("table", "map", "logical")
     if (!is.null(a)) {
       # (the value is a template argument's: said, with what it is now)
       now <- if (identical(hint, .dcard_text(r$raw[[k]]))) t(.none_word) else hint
       f <- htmltools::tagAppendChild(f, shiny::div(class = "rp-field-hint rp-dc-param",
                                                    sprintf(t("= %s (template argument): %s"), a, now)))
-    } else if (!is.null(tpl_hint) && !identical(k, "id") && (!is.null(v) || look %in% c("table", "map", "logical"))) {
+    } else if (!is.null(tpl_hint) && over) {
       f <- htmltools::tagAppendChild(f, shiny::div(class = "rp-field-hint rp-dc-tpl",
                                                    sprintf(t("The template's value: %s"), tpl_hint)))
     }
@@ -426,7 +436,7 @@
   low <- setdiff(keys, up)
   set <- low[vapply(low, has, NA)]
   fn <- as.character(attr(defs, "fn")$fn %||% "data_row")[1L]
-  builder_card(r$cid, fn, label = r$id, lang = lang, switchable = FALSE,
+  builder_card(r$cid, fn, label = .dcard_name(r), lang = lang, switchable = FALSE,
                from = if (tpl) paste0("template:", template %||% "") else "own",
                tools = if (tpl) character() else "remove",
                revert = tpl && length(setdiff(names(r$over), "id")) > 0L,
