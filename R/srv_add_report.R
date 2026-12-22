@@ -16,8 +16,6 @@
 # study's spec, for a template that fills its set from no argument)
 .o_set_population <- function(o, population, study = NULL) {
   has <- length(population) && !is.na(population[1L]) && nzchar(population[1L])
-  # (a figure with no data yet: its set on a data map made for it, canon 11-15)
-  if (has && identical(o$kind, "figure") && !length(o$data)) o$data <- list(population = population[1L])
   o <- tflspec::tfl_set_report_set(o, if (has) population[1L] else NA_character_, study)
   # (a data map's set first in it, as the YAML reads it; a map left empty and
   # the `common:` left empty taken out)
@@ -880,7 +878,9 @@
       paste(as.character(unlist(z)), collapse = "\n")
     # (a table field is not drawn again while it is typed in: what it says is
     # what it shows -- a value typed and taken back again is an edit)
-    if (!identical(type, "table") && .tpl_stale_say(as_key(val), tpl_past[[key]], now)) {
+    # (nor is a switch moved by hand off its "(none)": an edit at any time)
+    hand <- .tpl_flag_moved_off_none(type, shown, input[[paste0(tpl_iid(name, a), "__none")]])
+    if (!identical(type, "table") && !hand && .tpl_stale_say(as_key(val), tpl_past[[key]], now)) {
       tpl_ver(tpl_ver() + 1L)
       return()
     }
