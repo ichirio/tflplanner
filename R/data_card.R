@@ -127,12 +127,29 @@
       list(id = tid[i], tpl = tpl[[i]], over = if (!is.na(k)) mine[[k]], raw = attr(tpl[[i]], "raw"))
     }),
     lapply(which(!oid %in% tid), function(k) list(id = oid[k], tpl = NULL, over = mine[[k]])))
+  # (what the template writes that names a row the report renames reads the
+  # new name, as tflspec resolves it: spec tflspec 1-10-17-3)
+  now <- vapply(rows, .dcard_name, "")
+  ren <- which(now != vapply(rows, function(r) r$id, ""))
   for (i in seq_along(rows)) {
     rows[[i]]$cid <- paste0("tpl_dc", i)
     rows[[i]]$tpl_ids <- tid
+    k <- setdiff(names(rows[[i]]$tpl), c("id", "label"))
+    for (n in if (length(k)) ren) rows[[i]]$tpl[k] <- lapply(rows[[i]]$tpl[k], .dcard_follow, tid[n], now[n])
   }
   attr(rows, "kept") <- Filter(Negate(.dcard_is_row), own)
   rows
+}
+
+# a template's value with row `was` named `now`: a whole text that is the
+# name, alone or in a list (an R text stays)
+.dcard_follow <- function(v, was, now) {
+  if (is.list(v) && !is.object(v)) {
+    v[] <- lapply(v, .dcard_follow, was, now)
+  } else if (is.character(v) && !is.object(v)) {
+    v[!is.na(v) & v == was] <- now
+  }
+  v
 }
 
 # a row's value of a key as the report runs it: the report's over the
