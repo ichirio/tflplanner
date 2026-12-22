@@ -538,9 +538,7 @@ study_ard_rows <- function(study, output_id) {
 
 # The fingerprint of an output's ARD definition as it is now
 .ard_hash_now <- function(study, id) {
-  tryCatch(tflspec::tfl_ard_spec_hash(structure(study$planner$ard, class = "tfl_ard_spec"), id,
-                                      dir = study$path,
-                                      codelists = .study_codelists(study$planner)),
+  tryCatch(.ard_hashes(study$planner$ard, id, study$path, .study_codelists(study$planner))[[1L]],
            error = function(e) NA_character_)
 }
 
@@ -560,9 +558,31 @@ study_ard_rows <- function(study, output_id) {
 # An output's ARD rows are there for the design aids to read: the working
 # ARD's are made from the definition as it is now (`st`, ard_status()'s
 # data frame), or the latest official run's are
+# -- and no data file is newer than them: rows made from an earlier delivery
+# of the data are not the report's any more, its ARD is made again
 .ard_rows_ready <- function(study, id, st) {
-  identical(st$state[match(id, st$output_id)], "built") ||
-    !is.na(.ard_run_current(study, id))
+  f <- if (identical(st$state[match(id, st$output_id)], "built")) {
+    file.path(study$path, .report_ard_rel(id))
+  } else {
+    run <- .ard_run_current(study, id)
+    if (is.na(run)) return(FALSE)
+    .run_ard_file(run)
+  }
+  !.data_newer(study, f)
+}
+
+# A data file of the study came after the file `f` was written.  A copy may
+# keep the time its original was written (a delivery made last week, copied
+# in today): the later of that and the time it came to its place counts.
+.data_newer <- function(study, f) {
+  at <- function(x) {
+    i <- file.info(x)
+    pmax(as.numeric(i$mtime), as.numeric(i$ctime))
+  }
+  ds <- study$planner$ard$datasets$path
+  ds <- ds[!is.na(ds) & nzchar(ds)]
+  if (!length(ds)) return(FALSE)
+  any(at(.data_file(study$path, ds)) > at(f), na.rm = TRUE)
 }
 
 # An ARD file read once: every report asks for its rows as a study opens
@@ -694,8 +714,7 @@ ard_status <- function(study, from = c("working", "run")) {
   a <- study$planner$ard
   ids <- .ard_report_ids(study$planner)
   if (!is.null(only)) ids <- ids[ids %in% only]
-  spec <- structure(a, class = "tfl_ard_spec")
-  cl <- .study_codelists(study$planner)
+  now_of <- .ard_hashes(a, ids, study$path, .study_codelists(study$planner))
   if (identical(from, "working")) {
     st <- .read_ard_status(study)
   } else {
@@ -717,7 +736,7 @@ ard_status <- function(study, from = c("working", "run")) {
       }
       failed <- .attempt_failed(att[i, ], ok[i, ])
     }
-    now <- tflspec::tfl_ard_spec_hash(spec, id, dir = study$path, codelists = cl)
+    now <- now_of[[id]]
     state <- if (failed) "error" else .ard_row_state(study, r, now)
     err <- if (failed) {
       if (!is.na(att$note[i]) && nzchar(att$note[i])) att$note[i] else "failed"

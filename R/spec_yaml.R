@@ -261,6 +261,18 @@
   p
 }
 
+# ... and with the ADaM levels (`adam_meta:`) of the folder's defaults.yml,
+# which no sheet holds: a definition written whole keeps them, for the
+# programs too
+.spec_keep_levels <- function(p, root) {
+  rel <- tflspec::.study_path("defaults")
+  block <- .levels_block(root)
+  if (!length(block) || .adam_meta_has_rows(p)) return(p)
+  p$spec$text[[rel]] <- .set_study_block(p$spec$text[[rel]], "adam_meta", block)
+  p$spec$study$adam_meta <- .adam_meta_parse(block)
+  p
+}
+
 # The study's definition written as the YAML spec into its folder: the
 # view's edits taken into the spec (.spec_sync(): only the files they
 # change come from the bridge, the others keep the spec's text), study.yml
@@ -273,7 +285,7 @@
 # planner in step just before the files are written (what they were is
 # read then).
 .save_yaml_spec <- function(p, meta, root, own = function(rel) FALSE,
-                            before_write = NULL) {
+                            before_write = NULL, kept = NULL) {
   whole <- is.null(p$spec)
   # (written whole: the study's code lists, which a report's `list` cell
   # names, are the folder's defaults.yml's -- the bridge writes them back)
@@ -291,8 +303,12 @@
   attr(p, "changed") <- NULL
   # (a planner with no spec is written whole: what of study.yml the writer
   # does not write -- the AI screens' ai:, a block by hand, a settings:
-  # key no sheet holds -- kept from the file as it is)
-  if (whole) p <- .spec_keep_file_blocks(p, root)
+  # key no sheet holds -- kept from the file as it is; the ADaM levels of
+  # defaults.yml too)
+  if (whole) {
+    p <- .spec_keep_levels(.spec_keep_file_blocks(p, root), root)
+    p <- .spec_put_kept(p, kept)
+  }
   p$spec$study$dir <- normalizePath(root, "/", mustWork = FALSE)
   if (is.function(before_write)) before_write(p)
   files <- .spec_write(p, root, own)
@@ -362,5 +378,77 @@
   drop <- startsWith(names(tx), pre)
   if (!is.null(rels)) drop <- drop & names(tx) %in% rels
   if (any(drop)) p$spec$text <- tx[!drop]
+  p
+}
+
+# The template reports' files a planner with no spec was saved with, for the
+# reports its view has not changed since (`study$spec_kept`, made when the
+# study was read from its state): list by report id of file and lines; NULL
+# when there are none.  A view that differs by more than reports' own rows
+# (the list of reports, the study's rows) keeps none.
+.spec_kept_texts <- function(study) {
+  k <- study$spec_kept
+  if (is.null(k) || !length(k$text)) return(NULL)
+  now <- .planner_body(study$planner)
+  gone <- if (identical(now, k$body)) character() else .rows_changed_ids(now, k$body)
+  if (is.null(gone)) return(NULL)
+  out <- k$text[setdiff(names(k$text), gone)]
+  if (length(out)) out
+}
+
+# The reports whose own rows differ between two views: in a sheet with an
+# `output_id` column, or a report's figure design.  What is not a report's
+# (the study's rows, another sheet) is not looked into: a template report's
+# file does not change with it.  NULL: a sheet's columns differ, no report
+# can be said to be the same.
+.rows_changed_ids <- function(a, b) {
+  ids <- character()
+  ok <- TRUE
+  walk <- function(da, db, fig = FALSE) {
+    if (is.data.frame(da) || is.data.frame(db)) {
+      if (!is.data.frame(da) || !is.data.frame(db)) {
+        if (!identical(da, db)) ok <<- FALSE
+        return()
+      }
+      if (!"output_id" %in% names(da) && !"output_id" %in% names(db)) return()
+      if (!identical(names(da), names(db))) {
+        ok <<- FALSE
+        return()
+      }
+      for (i in setdiff(unique(c(da$output_id, db$output_id)), NA_character_)) {
+        ra <- da[da$output_id %in% i, , drop = FALSE]
+        rb <- db[db$output_id %in% i, , drop = FALSE]
+        rownames(ra) <- NULL
+        rownames(rb) <- NULL
+        if (!identical(ra, rb)) ids <<- c(ids, i)
+      }
+    } else if (is.list(da) && is.list(db)) {
+      for (n in union(names(da), names(db))) {
+        if (fig && !identical(da[[n]], db[[n]])) ids <<- c(ids, n)
+        else if (!fig) walk(da[[n]], db[[n]], fig = identical(n, "fig_designs"))
+      }
+    }
+  }
+  walk(a, b)
+  if (ok) unique(ids)
+}
+
+# A planner with no spec, written whole: for each report in `kept` (the
+# template reports it has not changed) the file as it was saved -- its
+# template, its arguments, its own data rows, page and cards -- in the place
+# of the expanded items the sheets bridge.
+.spec_put_kept <- function(p, kept) {
+  if (is.null(p$spec) || !length(kept)) return(p)
+  for (id in names(kept)) {
+    rel <- unname(p$spec$where[id])
+    if (is.na(rel) || !identical(rel, kept[[id]]$file) || is.null(p$spec$outputs[[id]])) next
+    f <- tempfile(fileext = ".yml")
+    writeLines(kept[[id]]$lines, f, useBytes = TRUE)
+    o <- tryCatch(tflspec::tfl_read_output(f), error = function(e) NULL)
+    unlink(f)
+    if (is.null(o) || !identical(o$id, id)) next
+    p$spec$text[[rel]] <- kept[[id]]$lines
+    p$spec$outputs[[id]] <- o
+  }
   p
 }
