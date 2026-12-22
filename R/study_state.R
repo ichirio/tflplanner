@@ -23,8 +23,7 @@
   rel <- sub("^programs/", "", rel)
   dest <- file.path(dir, paste0(sub("[.][Rr]$", "", gsub("/", "_", rel, fixed = TRUE)),
                                 "_", format(Sys.time(), "%Y%m%d-%H%M%S"), ".R"))
-  file.copy(f, dest, overwrite = TRUE)
-  invisible(dest)
+  .keep_copy(f, dest, overwrite = TRUE)
 }
 
 # (its checksum, invisibly)
@@ -32,7 +31,7 @@
   at <- grep("^#  Generated  :", code)[1L]
   chk <- .body_hash(code)
   code <- append(code, paste("#  Checksum   :", chk), at)
-  writeLines(enc2utf8(code), f, useBytes = TRUE)
+  .save_write(f, writeLines(enc2utf8(code), f, useBytes = TRUE))
   invisible(chk)
 }
 
@@ -82,7 +81,7 @@
   y <- y[order(y$program), , drop = FALSE]
   rownames(y) <- NULL
   if (identical(y, x)) return(invisible(FALSE))
-  utils::write.csv(y, .def_file(dir), row.names = FALSE)
+  .save_write(.def_file(dir), utils::write.csv(y, .def_file(dir), row.names = FALSE))
   invisible(TRUE)
 }
 .program_checksum <- function(lines) {
@@ -151,7 +150,15 @@
       if (!is.data.frame(d) || !"output_id" %in% names(d)) return(list(all = d))
       o <- d$output_id
       shared <- is.na(o) | startsWith(o, "@")
-      list(shared = d[shared, , drop = FALSE], own = split(d[!shared, , drop = FALSE], o[!shared]))
+      # (the rows' numbers left out: a report added, or a row added to one
+      # report, moved the others' rows down and made their keys new -- the
+      # Runs tab then made every report's program again, #1203)
+      renum <- function(x) {
+        attr(x, "row.names") <- .set_row_names(nrow(x))
+        x
+      }
+      list(shared = renum(d[shared, , drop = FALSE]),
+           own = lapply(split(d[!shared, , drop = FALSE], o[!shared]), renum))
     }
     # (the report list and the ARD sheets cut by report too: one report's
     # row edited made every report's key new, and a save wrote all their

@@ -266,6 +266,9 @@ report_info <- function(x, output_id) {
 #' `{ARD_PROGRAM}` (the output's ARD program), `{PROGRAM}` and `{STUDY_ID}`
 #' stand for the report's.
 #'
+#' While a study is open they are those of the study's copy of its series, as
+#' its programs have them; else the company standards'.
+#'
 #' @param name A template's name; `NULL` for all.
 #' @return A named character vector.
 #' @examples
@@ -273,12 +276,12 @@ report_info <- function(x, output_id) {
 #' # is written to your settings
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
-#' names(code_templates())  # the templates the company standards have
+#' names(code_templates())  # no study open: the company standards'
 #' code_templates("table_data")
 #' options(old)
 #' @export
 code_templates <- function(name = NULL) {
-  d <- company_standards()$code_templates
+  d <- .study_part("code_templates")
   out <- stats::setNames(d$code, d$name)
   if (is.null(name)) out else out[name]
 }
@@ -610,11 +613,11 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 .ard_spec_cache <- new.env(parent = emptyenv())
 .ard_spec_last <- function(ard) {
   key <- list(ard, .std_ard_statistics(), .std_ard_methods())
-  k <- .ard_spec_cache
-  if (!is.null(k$key) && identical(k$key, key)) return(k$spec)
+  # (the last four: the sheets as they are and normalised, study_setup.R's,
+  # of the study as it is and as last saved)
+  for (e in .ard_spec_cache$kept) if (identical(e$key, key)) return(e$spec)
   spec <- .ard_spec(ard)
-  k$key <- key
-  k$spec <- spec
+  .ard_spec_cache$kept <- c(list(list(key = key, spec = spec)), utils::head(.ard_spec_cache$kept, 3L))
   spec
 }
 

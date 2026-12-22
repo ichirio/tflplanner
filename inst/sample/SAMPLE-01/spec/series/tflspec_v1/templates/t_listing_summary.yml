@@ -304,6 +304,8 @@ derive:
   ls_title: {if: "{page_heading}", then: "{page_heading}", else: "{ls_tokens_text}"}
   ls_columns: {if: "{decimal_align}", then: {decimal: .values}}
   ls_split: {if: "{split_at}", then: {at: "{split_at}", order: down}}
+  # (a subject of the set with no group is left out of the rows, as the other tables do, with a message)
+  no_group_by: {join: "{by}", sep: '", "'}
   # plan_empty's arguments, or nothing (no card): the sentence alone, no
   # column header
   ls_empty: {if: "{empty_text}", then: {text: "{empty_text}", position: replace}}
@@ -317,6 +319,7 @@ data:
     subjects_in: adsl_sub
     add: ["{by}", "{subject_vars}"]
     where: "{where}"
+    then: !r 'drop_no_group(c("{no_group_by}"))'
 analysis:
   - id: SUMM
     analyses: {per: ["{param_var}"], ids: "{analysis_ids}"}   # DRUGX, ...

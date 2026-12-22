@@ -55,8 +55,16 @@ sample_dm_ard_rows <- function(data, by, defs, denominator = data, overall = FAL
   ord <- suppressWarnings(as.numeric(defs$order))
   if (any(!is.na(ord))) defs <- defs[order(ord, seq_len(nrow(defs)), na.last = TRUE), , drop = FALSE]
   blank <- function(d) dplyr::mutate(d, dplyr::across(dplyr::where(is.character), ~ dplyr::na_if(.x, "")))
+  # (the Total column's subjects are those of the groups: a subject with no
+  # group is in none of the columns, as t_summary's Total)
+  grouped <- function(d) {
+    if (!is.data.frame(d) || !all(by %in% names(d))) return(d)
+    d[Reduce(`&`, lapply(by, function(k) !is.na(d[[k]]) & as.character(d[[k]]) != "")), , drop = FALSE]
+  }
   # one definition row's ARD, by the groups `g`
   one <- function(i, g) {
+    data <- if (length(g)) data else grouped(data)
+    denominator <- if (length(g)) denominator else grouped(denominator)
     v <- defs$variable[i]
     stats <- given(defs$statistics[i])
     stats <- if (is.null(stats)) NULL else strsplit(stats, "|", fixed = TRUE)[[1L]]

@@ -238,3 +238,19 @@ test_that("the rows only the user can settle are kept apart; a real warning stil
   expect_identical(nrow(.ai_split_settled(old)$settled), 0L)
   expect_identical(.ai_settled_text(.ai_split_settled(old)$settled), character())
 })
+
+test_that("what is left for the person to set (ai/status.md) names no subject either", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- dc_study(withr::local_tempdir())
+  id <- .ai_subject_ids(d)$all[[1L]]
+  p <- tflspec:::.check_rows(output_id = c("T-1", "T-1"), part = c("page", "data"), item = c("{COMPANY}", "where"),
+                             level = "warning", message = sprintf(c("sample company %s", "see subject %s"), id))
+  p$settled_by <- c("user", "")
+  attr(p, "ids") <- "T-1"
+  testthat::local_mocked_bindings(tfl_check_spec = function(...) p, .package = "tflspec")
+  chk <- .ai_check_drafts(d)
+  txt <- .ai_settled_text(chk$settled, "en")
+  expect_true(any(grepl("sample company", txt, fixed = TRUE)))
+  expect_false(any(grepl(id, c(txt, chk$fix, chk$problems$message), fixed = TRUE)))
+})
