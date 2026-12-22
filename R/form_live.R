@@ -9,7 +9,8 @@
 #   page sends back first are the drawing's, not an edit: ready() is FALSE
 #   until `settle` seconds after the drawing was sent
 #   (session$userData$form_settle overrides it; 0 in the tests: ready once
-#   the drawing is flushed).
+#   the drawing is flushed), or until a field says another value than the
+#   one it said first (field()): that is an edit, whenever it comes.
 # - wait(): the same form drawn again: its values coming back are not an
 #   edit either (ready() FALSE again for `settle` seconds).
 # - wrote(p, before): a write of the form's, `p` the study after it and
@@ -34,10 +35,11 @@
   e$wait <- function() {
     e$s <- session$userData$form_settle %||% settle
     e$t0 <- Inf
+    e$edited <- FALSE
     session$onFlushed(function() e$t0 <- as.numeric(Sys.time()), once = TRUE)
     invisible()
   }
-  e$ready <- function() !is.null(e$t0) && as.numeric(Sys.time()) - e$t0 >= e$s
+  e$ready <- function() !is.null(e$t0) && (e$edited || as.numeric(Sys.time()) - e$t0 >= e$s)
   e$wrote <- function(p, before = e$mine %||% e$p0) {
     # (writes one after another are one step)
     n <- length(e$steps)
@@ -46,8 +48,13 @@
     e$mine <- p
   }
   e$said <- new.env(parent = emptyenv())
-  e$field <- function(id, value) if (!is.null(value)) e$said[[id]] <- TRUE
-  e$has <- function(id) isTRUE(e$said[[id]])
+  e$field <- function(id, value) {
+    first <- e$said[[id]]
+    if (!is.null(first)) {
+      if (!identical(first[[1L]], value)) e$edited <- TRUE
+    } else if (!is.null(value)) e$said[[id]] <- list(value)
+  }
+  e$has <- function(id) !is.null(e$said[[id]])
   e$changed <- function() !is.null(e$mine)
   e$rebase <- function(p) {
     if (!is.null(e$p0)) {

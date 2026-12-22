@@ -122,3 +122,30 @@ test_that("a sheet's rows put back: changed, added, taken away, edited again sin
   # what is no sheet: as it was
   expect_identical(.form_rows_back("now", "was", "wrote"), "was")
 })
+
+test_that("an edit made as soon as the analysis form is drawn is taken in; what the drawing says first is not one", {
+  skip_on_cran()
+  skip_if_not_installed("cards")
+  local_home()
+  s <- fl_study("FL3")
+  shiny::testServer(function(input, output, session) {
+    # (the settling time as in the app)
+    session$userData$form_settle <- 60
+    app_server(input, output, session, open_study("FL3"))
+  }, {
+    rv <- session$userData$rv
+    set <- function(...) {
+      v <- list(...)
+      names(v) <- paste0("st", session$userData$st_env$n, "_", names(v))
+      do.call(session$setInputs, v)
+    }
+    session$setInputs(nav = "make", step = "ard", target = "DM")
+    session$setInputs(ard_ol_pick = "AGE")
+    set(id = "AGE", label = "", where = "AGE >= 18", by = "TRT01A", vars = "AGE", overall = FALSE)
+    expect_false(session$userData$dirty())
+    set(label = "Age (years)")
+    session$setInputs(save = 1)
+    a <- ard_rows(open_study("FL3")$planner, "analyses", "DM")
+    expect_identical(a$label[a$analysis_id == "AGE"], "Age (years)")
+  })
+})

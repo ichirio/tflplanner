@@ -637,6 +637,7 @@
     s
   }
   do_save <- function() {
+    .waiting_take(session)
     # (a new table only drawn, nothing changed: saved as it was)
     if (!is.null(held$p)) {
       if (identical(rv$p, held$p)) rv$p <- held$before
@@ -675,6 +676,9 @@
                     NULL
                   })
     if (is.null(s)) return(FALSE)
+    # (nothing is unsaved now: the draft goes at once, the app may close)
+    tryCatch(.drop_draft(s$meta$study_id),
+             error = function(e) message("tflplanner: the draft: ", conditionMessage(e)))
     # (no report is new after a save: its usual empty cards go -- #440)
     bnew$ids <- character()
     rv$study <- s

@@ -268,6 +268,7 @@
   session$userData$current <- current
   shiny::observe({
     v <- current_now()
+    if (!identical(v, shiny::isolate(current()))) .waiting_take(session)
     if (!switch_ask(v)) current(v)
   }, priority = 100)
   # Another report chosen while the study has unsaved changes: asked first
