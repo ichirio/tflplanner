@@ -51,6 +51,28 @@ review_ui <- function(id, lang = "en") {
         DT::DTOutput(ns("table")))))
 }
 
+# Where each row of a review is, as the list shows it: "analysis . id . field"
+.review_where <- function(r, t = tr) {
+  vapply(seq_len(nrow(r)), function(i) {
+    # (the scope word in the app's language: "review-scope:<word>" in the
+    # translations; as it is when there is none, as a sheet's name)
+    sc <- r$sheet[i]
+    k <- paste0("review-scope:", sc)
+    if (!identical(t(k), k)) sc <- t(k)
+    p <- c(sc, r$row[i], r$field[i])
+    paste(p[nzchar(p)], collapse = " \u00b7 ")
+  }, "")
+}
+
+# The errors of a report's analyses in a review, as its list says them:
+# "where: message" (none: character())
+.review_ard_errors <- function(r, output_id, t = tr) {
+  if (is.null(r) || !nrow(r)) return(character())
+  r <- r[r$level == "error" & r$area == "ard" & r$output_id %in% output_id, , drop = FALSE]
+  if (!nrow(r)) return(character())
+  unique(paste0(.review_where(r, t), ": ", gsub("\n\\s*", " ", r$message)))
+}
+
 # The module's server.  `review()` the review (a tfl_review in the app's
 # language), `rows()` the report list's rows (the picker's); `jump(row)`,
 # `run_light()`, `run_data()`, `run_deep()` the app's.
@@ -103,15 +125,7 @@ review_server <- function(id, review, rows, jump, run_light, run_data,
     output$table <- DT::renderDT({
       r <- shown()
       shiny::req(!is.null(r))
-      where <- vapply(seq_len(nrow(r)), function(i) {
-        # (the scope word in the app's language: "review-scope:<word>" in the
-        # translations; as it is when there is none, as a sheet's name)
-        sc <- r$sheet[i]
-        k <- paste0("review-scope:", sc)
-        if (!identical(t(k), k)) sc <- t(k)
-        p <- c(sc, r$row[i], r$field[i])
-        paste(p[nzchar(p)], collapse = " \u00b7 ")
-      }, "")
+      where <- .review_where(r, t)
       dot <- sprintf('<span class="%s" title="%s">\u25cf</span>',
                      .review_level_class[r$level], htmltools::htmlEscape(t(.review_level_words[r$level])))
       d <- data.frame(level = dot,

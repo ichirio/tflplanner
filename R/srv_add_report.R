@@ -1482,14 +1482,14 @@
                    error = function(e) e)
         }
       }
-      # (its ARD's program, the one with the rows, cannot be written -- a
-      # row's old id still named ...: said why)
+      # (the ARD's program, the one with the rows, cannot be written: said
+      # why -- the report's own data part would read an ARD not made)
       why <- if (inherits(ard, "error")) conditionMessage(ard)
       if (!is.null(why)) ard <- NULL
       files <- c(report_info(rv$p, id)$program,
                  file.path(study_layout()[["programs_ard"]], .ard_prog_name(id)))
       dc <- .data_rows_code(list(prog, ard), ids)
-      if (is.null(dc) && !is.null(why)) stop(why, call. = FALSE)
+      if (is.null(dc) && !is.null(why)) return(list(error = why, ard = TRUE))
       if (is.null(dc)) {
         l <- .with_study_code(.report_program(rv$p, id, part = "data", todo = FALSE))
         dc <- list(lines = l, run = l, program = 1L, setup = TRUE)
@@ -1653,6 +1653,11 @@
       miss <- tpl_missing_items(id)
       if (length(miss)) return(tpl_missing_alert(miss))
       r <- tpl_data_res()
+      # (an analysis that stops the ARD's program: in the check's words)
+      if (identical(r$id, id) && isTRUE(r$code$ard)) {
+        said <- .review_ard_errors(review_now(), id, t)
+        if (length(said)) r$error <- said
+      }
       .tpl_data_sets_ui(if (!is.null(r) && identical(r$id, id)) r, t, key = paste0("data", sfx))
     })
     output[[paste0("tpl_ard_pane", sfx)]] <- shiny::renderUI({
