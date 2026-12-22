@@ -729,7 +729,10 @@ studies_root <- function(home = tflplanner_home()) {
 .opens_at_start <- function(id, home = tflplanner_home()) {
   .move_old_stores(home)
   sm <- tryCatch(.study_summary(id, home), error = function(e) NULL)
-  !is.null(sm) && !.study_is_old(sm, .study_yml_head(sm$path))
+  # (a save that did not finish: its study.yml may be half written, and the
+  # open is what puts it back, #1125)
+  !is.null(sm) && (isTRUE(file.exists(.journal_file(sm$path %||% ""))) ||
+                     !.study_is_old(sm, .study_yml_head(sm$path)))
 }
 
 # The state file as this process last wrote it, and the planner it wrote it

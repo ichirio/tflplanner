@@ -21,11 +21,15 @@ journal_files <- function(root) {
   f <- f[!startsWith(f, ".unfinished-save/") & !startsWith(f, ".tflplanner-saving.rds")]
   stats::setNames(unname(tools::md5sum(file.path(root, f))), f)
 }
-# the same, study.yml without its time (two saves of one edit)
+# the same for two saves of one edit in two folders: study.yml without its
+# time, the programs' record without its definitions' checksums (they hold
+# the folder)
 journal_saved_files <- function(root) {
   out <- journal_files(root)
   yml <- readLines(file.path(root, "study.yml"), encoding = "UTF-8", warn = FALSE)
   out[["study.yml"]] <- paste(yml[!startsWith(yml, "updated:")], collapse = "\n")
+  defs <- "programs/tfl/.definitions.csv"
+  out[[defs]] <- paste(sub(",[^,]*$", "", readLines(file.path(root, defs))), collapse = "\n")
   out[order(names(out))]
 }
 
@@ -48,7 +52,7 @@ journal_child <- function(home, id, what, step, n = 1L) {
     "if (a[3L] == \"save\") {",
     "  p <- s$planner",
     "  p <- add_output(p, \"T-NEW-1\", type = \"table\")",
-    "  p <- remove_output(p, p$outputs$output_id[1L])",
+    "  p <- remove_output(p, \"L-16-2-7\")",
     "  s$planner <- tflplanner:::.spec_ensure(p)",
     "  s <- suppressMessages(save_study(s))",
     "}",
@@ -88,10 +92,12 @@ test_that("a save cut at any point is put back at the next open, or is the finis
 
   # the putting back cut after some files, then done again; a file edited
   # after the crash keeps its text in .unfinished-save/
-  expect_match(journal_child(home, id, "save", "before commit"), "CUT")
+  out <- journal_child(home, id, "save", "before commit")
+  expect_match(out, "CUT")
   writeBin(charToRaw("edited after the crash\n"), note)
   unlink(file.path(root, ".unfinished-save"), recursive = TRUE)
-  expect_match(journal_child(home, id, "open", "recover", 2L), "CUT")
+  out <- journal_child(home, id, "open", "recover", 2L)
+  expect_match(out, "CUT")
   expect_true(file.exists(journal))
   expect_message(open_study(id), "did not finish")
   expect_identical(journal_files(root), before)
@@ -108,7 +114,8 @@ test_that("a save cut at any point is put back at the next open, or is the finis
   dir.create(uncut_home)
   on.exit(unlink(uncut_home, recursive = TRUE), add = TRUE)
   suppressMessages(register_study(file.path(other, basename(root)), home = uncut_home))
-  expect_match(journal_child(uncut_home, id, "save", "never"), "END")
+  out <- journal_child(uncut_home, id, "save", "never")
+  expect_match(out, "END")
   uncut <- journal_saved_files(file.path(other, basename(root)))
   for (step in c("committed", "state tmp")) {
     h <- tempfile("tflplanner-after")
@@ -118,7 +125,8 @@ test_that("a save cut at any point is put back at the next open, or is the finis
     suppressMessages(register_study(copy, home = h))
     state <- file.path(h, "state", id, "state.json")
     was <- unname(tools::md5sum(state))
-    expect_match(journal_child(h, id, "save", step), "CUT", info = step)
+    out <- journal_child(h, id, "save", step)
+    expect_match(out, "CUT", info = step)
     expect_false(file.exists(file.path(copy, ".tflplanner-saving.rds")), info = step)
     expect_identical(unname(tools::md5sum(state)), was, info = step)
     suppressMessages(open_study(id, home = h))

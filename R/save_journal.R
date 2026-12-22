@@ -251,14 +251,8 @@
       }
     }
   }
-  for (r in back) {
-    f <- file.path(root, r)
-    if (!.put_bytes(snap[[r]], f)) {
-      stop(sprintf("Could not put back %s: close what holds it and open the study again.", f),
-           call. = FALSE)
-    }
-    .save_step("recover")
-  }
+  # (the extra files first: one whose name differs only in case from a file
+  # put back is that file on Windows)
   for (r in extra) {
     f <- file.path(root, r)
     unlink(f)
@@ -266,6 +260,15 @@
       stop(sprintf("Could not put back %s: close what holds it and open the study again.", f),
            call. = FALSE)
     }
+  }
+  for (r in names(snap)) {
+    f <- file.path(root, r)
+    if (.same_bytes(f, snap[[r]])) next
+    if (!.put_bytes(snap[[r]], f)) {
+      stop(sprintf("Could not put back %s: close what holds it and open the study again.", f),
+           call. = FALSE)
+    }
+    .save_step("recover")
   }
   if (!.journal_remove(root)) {
     stop(sprintf("Could not put back %s: close what holds it and open the study again.",

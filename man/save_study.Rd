@@ -44,9 +44,9 @@ The study, invisibly, with \code{files}: what was written (status
 \code{written}, \code{rewritten} for a program edited by hand, \code{unchanged}, ...).
 }
 \description{
-Saves the study's state in tflplanner's home (the copy
-\code{\link[=open_study]{open_study()}} reads; the one before goes to its history), then writes
-the study folder from it: the definition workbooks in \verb{spec/} (with
+Writes the study folder, then saves the study's state in tflplanner's
+home (the copy \code{\link[=open_study]{open_study()}} reads; the one before goes to its
+history).  In the folder: the definition files in \verb{spec/} (with
 \code{output_path} and \code{program_dir} set to the study's own folders), the
 report programs, \code{autoexec_report.R}, \code{programs/study_setup.R} (made
 when missing; otherwise its tflplanner part only, see
@@ -57,6 +57,14 @@ written again too, its edited copy first put in \verb{programs/.edited/}
 (named after its place and the time) -- what it changed belongs in the
 definition (the data code, a user-code report, a custom analysis,
 where / derive).
+
+While it writes the folder, a save keeps a journal there
+(\code{.tflplanner-saving.rds}: the files as they were).  When R ends before
+the save does, the next open (or save) of the study on the same computer
+puts the files back as they were and keeps the replaced ones in
+\code{.unfinished-save/}.  While another process is saving the study, or when
+a save is not known to have ended (another computer, or this one
+restarted), opening and saving stop (class \code{tflplanner_save_unfinished}).
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing
