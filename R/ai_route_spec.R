@@ -417,8 +417,13 @@ tfl_ai_decisions_write <- function(study_dir, x) {
       # (the objects its data rows and analysis items make, by id: the
       # design's checks take them as made, .ai_read_design())
       obj <- attr(fd, "objects", exact = TRUE)
+      # (and its data rows' datasets, which the check holds against the ones given)
+      rws <- Filter(function(r) is.list(r) && !is.null(r$from),
+                    if (is.null(names(o$data))) o$data else list())
+      rws <- lapply(rws, function(r) list(id = as.character(r$id %||% ""), from = as.character(r$from)))
       body <- c(list(tflspec_ai = list(task = "figure", version = 1L, output_id = have[1L])),
-                fd, if (length(obj)) list(objects = as.list(obj)), list(assumptions = asm %||% list()))
+                fd, if (length(obj)) list(objects = as.list(obj)),
+                if (length(rws)) list(data_rows = rws), list(assumptions = asm %||% list()))
     } else {
       outs <- lapply(have, function(id) {
         y <- blocks[[id]]$y

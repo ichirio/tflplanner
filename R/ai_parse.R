@@ -12,7 +12,7 @@
 .ai_answer_keys <- list(
   toc = "toc",
   figure = c("template", "ggplot2_version", "data", "stats", "plot",
-             "layers", "plots", "compose", "objects", "note"),
+             "layers", "plots", "compose", "objects", "data_rows", "note"),
   table = c("reports", "outputs")
 )
 
@@ -465,7 +465,7 @@ print.tfl_ai_answer <- function(x, ...) {
     ), "warning")
   }
   design <- tryCatch(tflspec::.fig_design_from_list(x[setdiff(names(x), c(
-    "tflspec_ai", "assumptions", "note", "objects"
+    "tflspec_ai", "assumptions", "note", "objects", "data_rows"
   ))], study_dir), error = function(e) e)
   if (inherits(design, "error")) {
     return(list(design = NULL, problems = .ai_problem(
@@ -476,5 +476,6 @@ print.tfl_ai_answer <- function(x, ...) {
   # which the design's checks take as made)
   obj <- as.character(unlist(x$objects))
   if (length(obj)) attr(design, "objects") <- obj
+  if (length(x$data_rows)) attr(design, "data_rows") <- x$data_rows
   list(design = design, problems = p)
 }

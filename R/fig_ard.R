@@ -160,9 +160,18 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   src <- .fig_ard_source(x, output_id)
   if (!src$kind %in% c("own", "table")) return(NA_character_)
   # its design reads it, or a step of its own code has it in reach
-  own_code <- .is_code_step(x, output_id, "data") || .is_code_step(x, output_id, "content")
+  own_code <- .is_code_step(x, output_id, "data") || .is_code_step(x, output_id, "content") ||
+    .fig_objects_read_ard(x, output_id)
   if (!own_code && !.fig_reads_ard(fig_design(x, output_id), output_id)) return(NA_character_)
   src$id
+}
+
+# whether an analysis item of a figure's report (a model or a value, made by
+# its code) reads `ard`
+.fig_objects_read_ard <- function(x, output_id) {
+  an <- x$spec$outputs[[output_id]]$ard$analyses %||% list()
+  any(vapply(an, function(a) is.list(a) && isTRUE(a$type %in% c("model", "value")) &&
+               any(grepl("\\bard\\b", as.character(a$code %||% ""))), NA))
 }
 
 # The figures printing an ARD's numbers that are to be made again because
@@ -327,7 +336,7 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   }
   x <- study$planner
   src <- .fig_ard_source(x, output_id)
-  reads <- .fig_reads_ard(design, output_id)
+  reads <- .fig_reads_ard(design, output_id) || .fig_objects_read_ard(x, output_id)
   if (src$kind == "table" && !.is_table(x, src$id)) {
     add("ard", "ard_source", "F04",
         if (src$id %in% output_ids(x)) "%s is not a table of the study"

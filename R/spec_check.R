@@ -156,7 +156,7 @@
   }
   # (the objects its data rows and analysis items make, by id: the design's
   # layers may draw them)
-  y <- if (!is.null(p)) tryCatch(.code_output(p, id), error = function(e) NULL)
+  y <- if (!is.null(p)) p$spec$outputs[[id]] %||% tryCatch(.code_output(p, id), error = function(e) NULL)
   made <- if (!is.null(y)) .fig_made_objects(y)
   ck <- tryCatch(tflspec::tfl_check_fig_design(structure(d, class = "tfl_fig_design", objects = made)),
                  error = function(e) data.frame(part = "", field = "",

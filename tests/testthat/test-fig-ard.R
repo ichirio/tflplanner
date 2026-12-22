@@ -339,6 +339,9 @@ test_that("Review does not say 'No dataset is read' of a figure reading an ARD",
   d <- fig_design(p, "F-14-2-4")
   d$data <- list()
   p$fig_designs[["F-14-2-4"]] <- d
+  # (nor data rows)
+  p$spec$outputs[["F-14-2-4"]]$data <- NULL
+  p$spec$outputs[["F-14-2-4"]]$ard$analysis_data <- NULL
   r <- review_problems(p)
   expect_true(any(r$output_id == "F-14-2-4" & r$message == "No dataset is read."))
 })
