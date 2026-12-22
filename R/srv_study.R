@@ -230,7 +230,29 @@
       shiny::showNotification(.note_text(n, t), type = "warning", duration = .note_secs)
     }
   }
-  unfinished <- function(e, then = NULL) notify(.note_text(e, t), "error")
+  # A save not known to have ended (another computer's, or this one has
+  # restarted since): the person says whether to put the files back; `then`
+  # does what was asked for after that.  (Without this dialog unfinished()
+  # is its first line alone.)
+  left <- shiny::reactiveVal(NULL)
+  unfinished <- function(e, then = NULL) {
+    if (!identical(e$state, "unknown")) return(notify(.note_text(e, t), "error"))
+    left(list(path = e$path, job = e$job, then = then))
+    shiny::showModal(shiny::modalDialog(
+      .note_text(e, t), easyClose = FALSE,
+      footer = shiny::tagList(
+        shiny::modalButton(t("Close")),
+        .btn("unfinished_restore", t("Put the files back"), class = "btn-primary"))))
+  }
+  shiny::observeEvent(input$unfinished_restore, {
+    x <- left()
+    left(NULL)
+    shiny::removeModal()
+    if (is.null(x)) return()
+    if (is.null(guarded(try_study(.restore_unfinished_save(x$path, x$job), x$then)))) return()
+    if (is.function(x$then)) x$then()
+    say_save_notes(x$path)
+  })
   try_study <- function(expr, then = NULL) {
     tryCatch(expr, tflplanner_save_unfinished = function(e) {
       unfinished(e, then)

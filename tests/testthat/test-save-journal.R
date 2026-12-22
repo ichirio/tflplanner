@@ -238,3 +238,25 @@ test_that("a journal naming a file outside the study is not used", {
     expect_false(.journal_paths_ok(bad), info = bad)
   }
 })
+
+test_that("the app asks before it puts back a save of another computer, then opens the study", {
+  skip_on_cran()
+  home <- local_home()
+  two_studies()
+  s2 <- file.path(home, "ws", "S2")
+  journal <- file.path(s2, ".tflplanner-saving.rds")
+  before <- journal_files(s2)
+  job <- .journal_new("S2", .save_snapshot(s2))
+  job$host <- "elsewhere"
+  saveRDS(job, journal, compress = FALSE)
+  cat("# half a save\n", file = file.path(s2, "study.yml"), append = TRUE)
+  suppressWarnings(shiny::testServer(server_for("S1"), {
+    session$setInputs(studies_rows_selected = 2L, open_study = 1L)
+    expect_equal(session$userData$rv$study$meta$study_id, "S1")
+    expect_true(file.exists(journal))
+    suppressMessages(session$setInputs(unfinished_restore = 1L))
+    expect_equal(session$userData$rv$study$meta$study_id, "S2")
+  }))
+  expect_false(file.exists(journal))
+  expect_identical(journal_files(s2), before)
+})

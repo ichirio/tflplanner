@@ -246,3 +246,4 @@
 "Could not remove %s: another program may be holding it. Nothing was saved; try again.","%s を削除できませんでした。ほかのプログラムが使っている可能性があります。何も保存していません。もう一度実行してください。"
 "Could not put back %s: close what holds it and open the study again.","%s を元に戻せませんでした。使っているプログラムを閉じて、試験を開き直してください。"
 "The files of this study were put back by another session while it was being saved; nothing was saved.","保存の途中で、別のセッションがこの試験のファイルを元に戻しました。何も保存していません。"
+"Put the files back","ファイルを元に戻す"
