@@ -341,3 +341,98 @@ test_that("a file chosen and not applied stays in the field through a save, stil
     expect_match(output$adam_levels_status$html, "The file chosen is not applied yet", fixed = TRUE)
   }))
 })
+
+test_that("a definition written whole keeps the ADaM levels; an import's and a backup's own are taken in, and said", {
+  local_home()
+  lv <- function(x) c("adam_meta:", "  variables:", sprintf("  - {dataset: ADSL, variable: %s, codelist: CL.%s}", x, x),
+                      "  codelists:", sprintf("  - {codelist: CL.%s, value: %s}", x, c("B", "A")))
+  s <- suppressMessages(new_study("LVW", planner = add_output(new_planner(), "DM", process_code = "x <- 1")))
+  f <- file.path(s$path, "spec", "defaults.yml")
+  put <- function(file, block) {
+    x <- if (file.exists(file)) readLines(file) else character()
+    writeLines(.set_study_block(x, "adam_meta", block), file)
+  }
+  sex <- lv("SEX")
+  put(f, sex)
+  s <- suppressMessages(reload_from_spec("LVW"))
+  kept <- function() readLines(f)[.study_block_range(readLines(f), "adam_meta")]
+  expect_identical(kept(), sex)
+  # the last save written over the files
+  suppressMessages(write_spec("LVW"))
+  expect_identical(kept(), sex)
+  # an edited copy: its report comes in, the levels stay
+  d <- tempfile("copy")
+  on.exit(unlink(d, recursive = TRUE), add = TRUE)
+  dir.create(file.path(d, "spec"), recursive = TRUE)
+  file.copy(file.path(s$path, "study.yml"), d)
+  file.copy(list.files(file.path(s$path, "spec"), full.names = TRUE), file.path(d, "spec"), recursive = TRUE)
+  o <- file.path(d, "spec", "defaults.yml")
+  x <- readLines(o)
+  writeLines(.set_study_block(x, "adam_meta"), o)
+  expect_false(.levels_part %in% suppressMessages(preview_spec_import("LVW", d))$parts)
+  suppressMessages(import_spec_files("LVW", d))
+  expect_identical(kept(), sex)
+  # a copy with levels of its own: a part, said, taken in with the rest
+  put(o, lv("RACE"))
+  pv <- suppressMessages(preview_spec_import("LVW", d))
+  expect_true(.levels_part %in% pv$parts)
+  expect_match(pv$labels[pv$parts == .levels_part], "ADaM levels", fixed = TRUE)
+  out <- suppressMessages(import_spec_files("LVW", d))
+  expect_identical(kept(), lv("RACE"))
+  expect_identical(open_study("LVW")$planner$spec$study$adam_meta$variables$variable, "RACE")
+  # the backup made then, restored: the levels before
+  suppressMessages(restore_spec_backup("LVW", basename(out$backup)))
+  expect_identical(kept(), sex)
+  # that part not taken: the study's stay
+  suppressMessages(import_spec_files("LVW", d, parts = character()))
+  expect_identical(kept(), sex)
+})
+
+test_that("the levels and the settings that say they are applied go together: a copy or a backup from before them", {
+  define <- example_define()
+  local_home()
+  # (its rounding written from the start, so that the copy says one too: a
+  # file the copy does not have changes nothing)
+  s <- suppressMessages(new_study("LVK", planner = add_output(new_planner(c(rounding = "r")), "DM",
+                                                              process_code = "x <- 1")))
+  copy <- function(name) {
+    d <- file.path(tempfile("copy"), name)
+    dir.create(file.path(d, "spec"), recursive = TRUE)
+    file.copy(file.path(s$path, "study.yml"), d)
+    file.copy(list.files(file.path(s$path, "spec"), full.names = TRUE), file.path(d, "spec"), recursive = TRUE)
+    d
+  }
+  f <- file.path(s$path, "spec", "defaults.yml")
+  now <- function() {
+    x <- if (file.exists(f)) readLines(f) else character()
+    p <- open_study("LVK")$planner
+    list(block = x[.study_block_range(x, "adam_meta")], source = .study_adam_levels(p),
+         vars = NROW(p$spec$study$adam_meta$variables))
+  }
+  before <- copy("before")
+  # an edited copy comes in (a backup is made), then a define's levels are applied
+  x <- readLines(file.path(before, "study.yml"))
+  s0 <- open_study("LVK")
+  s0$planner$study[["rounding"]] <- "sas"
+  suppressMessages(save_study(s0))
+  bk <- basename(suppressMessages(import_spec_files("LVK", before))$backup)
+  s1 <- open_study("LVK")
+  s1$planner <- .adam_levels_apply(s1$planner, define, s1$path)
+  suppressMessages(save_study(s1))
+  on <- now()
+  expect_identical(on$source, "define_xml")
+  expect_gt(on$vars, 0L)
+  with_levels <- copy("with")
+  # the copy from before the levels: they stay, and stay applied
+  pv <- suppressMessages(preview_spec_import("LVK", before))
+  expect_false(any(c(.levels_part, "study keys") %in% pv$parts))
+  suppressMessages(import_spec_files("LVK", before))
+  expect_identical(now(), on)
+  # the backup from before them: as it was then, none and none applied
+  expect_true(.levels_part %in% suppressMessages(preview_spec_backup("LVK", bk))$parts)
+  suppressMessages(restore_spec_backup("LVK", bk))
+  expect_identical(now(), list(block = character(), source = "none", vars = 0L))
+  # the copy with levels, that part alone: applied with their setting
+  suppressMessages(import_spec_files("LVK", with_levels, parts = .levels_part))
+  expect_identical(now(), on)
+})
