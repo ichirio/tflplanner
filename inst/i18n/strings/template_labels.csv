@@ -285,7 +285,7 @@
 "The row label of each variable; empty for the variable's label.","変数ごとの行ラベル。空欄なら変数のラベル。"
 "The rows of a continuous variable, label to cell template, in order.","連続変数の行。ラベルからセルのテンプレートへ、順に。"
 "The sentence shown when no record is left (plan_empty); empty for none.","レコードが残らない時に出す文（plan_empty）。空欄ならなし。"
-"The sentence shown in place of the rows when every count is 0 in every column (plan_empty, when all_zero); empty for the 0 rows as they are.","すべての列で件数が 0 の時に、行の代わりに出す文（plan_empty、when は all_zero）。空欄なら 0 の行をそのまま出す。"
+"The sentence shown in place of the rows when the table has no record at all (no subject has one); empty for the 0 rows as they are.","テーブルにレコードが 1 件もない（どの被験者にもない）時に、行の代わりに出す文。空欄なら 0 の行をそのまま出す。"
 "The subgroup rows, one a subgroup level, after the ALL row.","部分集団の行。部分集団の値ごとに 1 行で、ALL の行の後。"
 "The subject-level variables the subgroup conditions read, joined from adsl_sub.","部分集団の条件が読む被験者レベルの変数。adsl_sub から結合する。"
 "The treatment variable compared.","群の変数（投与群など）。"
