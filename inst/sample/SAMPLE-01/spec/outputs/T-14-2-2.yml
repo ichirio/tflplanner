@@ -61,6 +61,7 @@ content:
         group: variable
   - plan_cells:
       prob:
+        - !r is.na(estimate) & !is.na(conf.low) ~ "NE ({conf.low:.0f}, NE)"
         - !r is.na(estimate) ~ "NE"
         - !r is.na(conf.high) ~ "{estimate:.0f} ({conf.low:.0f}, NE)"
         - '{estimate:.0f} ({conf.low:.0f}, {conf.high:.0f})'
