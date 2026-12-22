@@ -131,7 +131,9 @@ test_that("a built figure's facts beside its PNG (#512)", {
   x <- readLines(facts, encoding = "UTF-8")
   expect_true("- x: Time (Months)" %in% x)
   expect_true(any(grepl("^- 1[.] geom_[a-z]+: [1-9][0-9]* row", x)))
-  expect_true(any(grepl("^- x axis: from", x)))
+  # (the curves are fitted on the records: no picture is sent, no range said)
+  expect_true(.ai_no_picture %in% x)
+  expect_true(any(grepl("^- x axis: range not given", x)))
 })
 
 test_that("a km draft with `codelists` for its arms is drawn (set_levels is around it)", {

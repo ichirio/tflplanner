@@ -135,9 +135,10 @@
 }
 
 # `x` as a regular expression's literal, and whether `text` holds it as a
-# whole word
+# whole word (the decimals of a number below 1 are none: the 0001 of a
+# p-value <0.0001 is no subject 0001)
 .ai_literal <- function(x) gsub("([][{}()+*^$|\\\\?.-])", "\\\\\\1", x)
-.ai_word <- function(x) paste0("(?<![A-Za-z0-9_])", .ai_literal(x), "(?![A-Za-z0-9_])")
+.ai_word <- function(x) paste0("(?<![A-Za-z0-9_])(?<!(?<![0-9])0[.])", .ai_literal(x), "(?![A-Za-z0-9_])")
 .ai_has_word <- function(text, word) grepl(.ai_word(word), text, perl = TRUE)
 
 # The ids that may be taken out of a running text

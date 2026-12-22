@@ -100,8 +100,9 @@ subj_listing <- function() {
     "        - {fn: listing_col, args: {vars: [AEBODSYS, AEDECOD], label: SOC / PT}}",
     "        - {fn: listing_col, args: {vars: [ASTDY], label: Start day}}")
 }
+subj_own_code <- "template: [tflspec_v1/page_standard, tflspec_v1/style_figure]"
 subj_figure <- function() {
-  c("id: F-14-2-2", "kind: figure", "label: ALT by Subject",
+  c("id: F-14-2-2", "kind: figure", "label: ALT by Subject", subj_own_code,
     "data: [{id: df, from: ADLB, population: SAF, where: !r 'PARAMCD == \"ALT\"'}]",
     "content:",
     "  - layer_code: {code: !r 'p <- ggplot2::ggplot(df, ggplot2::aes(ADY, AVAL, colour = USUBJID)) + ggplot2::geom_line()'}")
@@ -110,7 +111,7 @@ subj_figure <- function() {
 # Two figures of the labs: a waterfall whose data keeps no id before the
 # plot, and a trend of means, drawn from the report's ARD only
 subj_waterfall <- function() {
-  c("id: F-14-2-2", "kind: figure", "label: Change in ALT",
+  c("id: F-14-2-2", "kind: figure", "label: Change in ALT", subj_own_code,
     "data: [{id: adlb_sub, from: ADLB, population: SAF, where: !r 'PARAMCD == \"ALT\" & !is.na(CHG)'}]",
     "content: !r |-",
     "  w <- data.frame(n = seq_len(nrow(adlb_sub)), chg = sort(adlb_sub$CHG, decreasing = TRUE))",
@@ -132,10 +133,11 @@ subj_ids <- function() {
   a <- getExportedValue("tflspec", "adsl")
   list(usubjid = as.character(a$USUBJID), subjid = as.character(a$SUBJID))
 }
+# (the 0005 of "p < 0.0005", in the kit's own examples, is no subject)
 subj_found <- function(ids, text) {
   text <- paste(text, collapse = "\n")
   s <- unique(unlist(ids, use.names = FALSE))
-  s[vapply(s, function(v) grepl(paste0("(?<![A-Za-z0-9_])", v, "(?![A-Za-z0-9_])"), text, perl = TRUE), NA)]
+  s[vapply(s, function(v) grepl(paste0("(?<![A-Za-z0-9_])(?<!(?<![0-9])0[.])", v, "(?![A-Za-z0-9_])"), text, perl = TRUE), NA)]
 }
 
 test_that("no file of ai/ the run writes holds a subject's id: a table, a listing, figures", {
@@ -245,6 +247,8 @@ test_that("an error's text: a subject's id and a quoted value of the data go, th
   p <- "there is no package called \u2018survminer\u2019"
   expect_identical(.ai_no_subjects(p, ids, known), p)
   expect_identical(.ai_no_subjects(NA_character_, ids, known), NA_character_)
+  # (the decimals of a p-value are no subject)
+  expect_identical(.ai_no_subjects("p <0.0001, 0.0005; subject 0001", ids), "p <0.0001, 0.0005; subject <subject>")
   # with no words known (titles, headers), the quoted text stays
   expect_identical(.ai_no_subjects("Listing \"A\" of XYZ-ONC-01-205-0001", ids), "Listing \"A\" of <subject>")
 })

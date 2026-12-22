@@ -140,7 +140,7 @@
       tl <- c(utils::head(tl, 6L), sprintf("... (%d ticks) ...", length(tl)), utils::tail(tl, 3L))
     }
     ticks <- paste0(if (length(tl)) sprintf("; ticks: %s", paste(tl, collapse = ", ")),
-                    if (!is.null(got$left)) sprintf("; %s", got$left))
+                    if (!is.null(got$left)) sprintf("; %s", got$left), collapse = "")
     sprintf("- %s axis: %s%s", a,
             if (summary && is.numeric(rng)) sprintf("from %s to %s", signif(rng[1L], 4), signif(rng[2L], 4)) else
               if (!summary) "range not given" else "",
