@@ -116,11 +116,9 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # next save does not take its own half-written files for changes made
   # outside the app (#751).  And when R ends during the save, the next open
   # puts them back from the journal (#1125): armed before the first write or
-  # unlink in the folder, removed after the last.  Removed, the save is
-  # committed: nothing after it rolls the folder back (the state may be the
-  # new one already; files and state that differ are taken in at the next
-  # open).
-  job <- .journal_new(study$meta$study_id, .save_snapshot(root))
+  # unlink in the folder, removed after the state is written.  The state is
+  # the commit: until then an error rolls the folder back.
+  job <- .journal_new(study$meta$study_id, .save_snapshot(root), home)
   key <- .journal_key(root)
   .saving[[key]] <- TRUE
   on.exit(rm(list = key, envir = .saving), add = TRUE)
@@ -215,10 +213,12 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # save: R/program_hashes.R)
   .code_hash_flush()
   .save_step("before commit")
-  .journal_commit(root, job)
+  .journal_still_mine(root, job)
+  .write_state(study, home)
   done <- TRUE
   .save_step("committed")
-  .write_state(study, home)
+  # (one that cannot be removed: the next open sees the state written)
+  .journal_remove(root)
   .set_config("last_study", study$meta$study_id, home)
   study$files <- files
   # why no ARD program was written, or NULL (the app says it)

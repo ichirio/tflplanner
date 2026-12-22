@@ -78,7 +78,9 @@ test_that("a save cut at any point is put back at the next open, or is the finis
   journal <- file.path(root, ".tflplanner-saving.rds")
   reopen <- function() suppressMessages(open_study(id))
 
-  for (step in c("journal tmp", "armed", "spec file", "program", "ard", "setup", "before commit")) {
+  # ("state tmp": the state being written, the last moment before the commit)
+  for (step in c("journal tmp", "armed", "spec file", "program", "ard", "setup", "before commit",
+                 "state tmp")) {
     out <- journal_child(home, id, "save", step)
     expect_match(out, "CUT", info = step)
     expect_identical(file.exists(journal), step != "journal tmp", info = step)
@@ -105,7 +107,8 @@ test_that("a save cut at any point is put back at the next open, or is the finis
                      full.names = TRUE)
   expect_true(any(vapply(kept, function(f) identical(readLines(f), "edited after the crash"), NA)))
 
-  # after the commit the folder holds the finished save
+  # after the commit, the journal still there: the folder is as saved, and
+  # nothing is said
   whole <- suppressMessages(open_study(id))
   other <- file.path(home, "uncut")
   dir.create(other)
@@ -117,22 +120,18 @@ test_that("a save cut at any point is put back at the next open, or is the finis
   out <- journal_child(uncut_home, id, "save", "never")
   expect_match(out, "END")
   uncut <- journal_saved_files(file.path(other, basename(root)))
-  for (step in c("committed", "state tmp")) {
-    h <- tempfile("tflplanner-after")
-    dir.create(file.path(h, "s"), recursive = TRUE)
-    expect_true(file.copy(root, file.path(h, "s"), recursive = TRUE, copy.date = TRUE))
-    copy <- file.path(h, "s", basename(root))
-    suppressMessages(register_study(copy, home = h))
-    state <- file.path(h, "state", id, "state.json")
-    was <- unname(tools::md5sum(state))
-    out <- journal_child(h, id, "save", step)
-    expect_match(out, "CUT", info = step)
-    expect_false(file.exists(file.path(copy, ".tflplanner-saving.rds")), info = step)
-    expect_identical(unname(tools::md5sum(state)), was, info = step)
-    suppressMessages(open_study(id, home = h))
-    expect_identical(journal_saved_files(copy), uncut, info = step)
-    unlink(h, recursive = TRUE)
-  }
+  h <- tempfile("tflplanner-after")
+  dir.create(file.path(h, "s"), recursive = TRUE)
+  on.exit(unlink(h, recursive = TRUE), add = TRUE)
+  expect_true(file.copy(root, file.path(h, "s"), recursive = TRUE, copy.date = TRUE))
+  copy <- file.path(h, "s", basename(root))
+  suppressMessages(register_study(copy, home = h))
+  out <- journal_child(h, id, "save", "committed")
+  expect_match(out, "CUT")
+  expect_true(file.exists(file.path(copy, ".tflplanner-saving.rds")))
+  expect_message(open_study(id, home = h), NA)
+  expect_false(file.exists(file.path(copy, ".tflplanner-saving.rds")))
+  expect_identical(journal_saved_files(copy), uncut)
 })
 
 test_that("a save that stops with an error leaves no journal and the files as they were", {
@@ -167,9 +166,8 @@ test_that("a save that stops with an error leaves no journal and the files as th
     expect_error(suppressMessages(save_study(edited)), "Could not write")
   })
   expect_identical(unname(tools::md5sum(state)), was)
-  # (committed before: the folder keeps the finished save)
+  expect_identical(journal_files(s$path), before)
   expect_false(file.exists(journal))
-  expect_false(identical(journal_files(s$path), before))
 })
 
 test_that("a save going on or not known to have ended stops; an ended one is put back", {
@@ -218,8 +216,10 @@ test_that("a save going on or not known to have ended stops; an ended one is put
   writeBin(job$files[["study.yml"]], yml)
   unlink(journal)
 
-  # the pid now another process's: ended
-  job <- arm(created = .proc_created(other$get_pid()) - 100)
+  # the pid now another process's: ended (its state file not one of here:
+  # put back all the same)
+  job <- arm(created = .proc_created(other$get_pid()) - 100,
+             state = file.path(home, "elsewhere", "state.json"))
   expect_identical(cond(run_batch(s, "ard"))$state, "dead")
   expect_message(open_study(id), "did not finish")
   expect_identical(journal_files(s$path), before)

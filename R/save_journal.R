@@ -3,9 +3,11 @@
 # power cut, out of memory) left the study folder with some files of the new
 # save and some of the old.  So before its first write or unlink in the
 # study folder the save writes its journal there, <study>/.tflplanner-saving.rds
-# (who saves, and every file's bytes as before), and removes it after its
-# last: a journal that is there with nobody saving is a save that did not
-# finish, and its files are put back from it.
+# (who saves, every file's bytes as before, and the state file's md5), and
+# removes it after the state is written: the state is the commit.  A journal
+# there with nobody saving, the state still the one before, is a save that
+# did not finish, and its files are put back from it; the state another, the
+# save finished and only its journal was left.
 
 .journal_name <- ".tflplanner-saving.rds"
 .unfinished_dir <- ".unfinished-save"
@@ -34,8 +36,8 @@
 
 # The sentences (the English is the key of inst/i18n/strings/study.csv)
 .unfinished_msg <- c(
-  dead = "The last save of this study (%s, %s) did not finish. Its files were put back as they were before it; the %d files replaced are kept in %s.",
-  nothing = "The last save of this study (%s, %s) did not finish. Its files were as they were before it: nothing was replaced.",
+  dead = "The last save of this study (%s, %s) did not finish, and its changes are lost. The files were put back as they were before it; the %d files replaced are kept in %s.",
+  nothing = "The last save of this study (%s, %s) did not finish, and its changes are lost. Its files were as they were before it: nothing was replaced.",
   running = "This study is being saved now by %s on %s (started %s). Open it again in a moment.",
   unknown = "A save of this study by %s on %s (started %s) has not finished, so it cannot be opened.",
   reopen = "The last save of this study (%s, %s) did not finish. Open the study again.",
@@ -51,14 +53,22 @@
        boot = tryCatch(as.numeric(ps::ps_boot_time()), error = function(e) NA_real_))
 }
 
-.journal_new <- function(study_id, snap) {
+.journal_new <- function(study_id, snap, home = tflplanner_home()) {
+  state <- .state_file(study_id, normalizePath(home, "/", mustWork = FALSE))
   m <- .this_machine()
   now <- Sys.time()
   list(format = 1L, id = sprintf("%d-%.6f", Sys.getpid(), as.numeric(now)),
        study_id = study_id, user = Sys.info()[["user"]], host = m$host, sysname = m$sysname,
        boot = m$boot, pid = Sys.getpid(), created = .proc_created(Sys.getpid()),
        started = format(now, "%Y-%m-%d %H:%M:%S"),
-       tflplanner = as.character(utils::packageVersion("tflplanner")), files = snap)
+       tflplanner = as.character(utils::packageVersion("tflplanner")), state = state,
+       state_md5 = unname(tools::md5sum(state)), files = snap)
+}
+
+# TRUE when the save of `job` wrote its state: it is committed, its journal
+# only left.  A state file not there (another home) says nothing: not.
+.save_committed <- function(job) {
+  file.exists(job$state) && !identical(unname(tools::md5sum(job$state)), job$state_md5)
 }
 
 # The journal written: there, it is complete.  Stops (nothing changed) when
@@ -100,7 +110,8 @@
   ok <- is.list(x) && identical(x$format, 1L) && is.list(x$files) &&
     (!length(x$files) || (!is.null(names(x$files)) && .journal_paths_ok(names(x$files)) &&
        all(vapply(x$files, is.raw, NA)))) &&
-    length(x$pid) == 1L && length(x$host) == 1L
+    length(x$pid) == 1L && length(x$host) == 1L && is.character(x$state) &&
+    length(x$state) == 1L
   if (ok) x
 }
 
@@ -115,30 +126,26 @@
   FALSE
 }
 
-# The save's last write in the study folder is done: its journal removed.
-# Stops (the save then rolls back) when it cannot be, and when it is no
-# longer this save's: another session put the files back meanwhile.
-.journal_commit <- function(root, job) {
+# Before the state is written: stops (the save then rolls back) when the
+# journal is no longer this save's, another session having put the files back
+.journal_still_mine <- function(root, job) {
   f <- .journal_file(root)
   now <- if (file.exists(f)) .journal_read(root)
   if (!file.exists(f) || (!is.null(now) && !identical(now$id, job$id))) {
     stop("The files of this study were put back by another session while it was being saved; nothing was saved.",
          call. = FALSE)
   }
-  if (!.journal_remove(root)) {
-    stop(sprintf("Could not remove %s: another program may be holding it. Nothing was saved; try again.", f),
-         call. = FALSE)
-  }
   invisible()
 }
 
 # A save that stopped with an error: its files put back, then the journal
-# removed, only when every file is back
+# removed, only when every file is back.  Its state written: it is committed,
+# and only the journal goes.
 .save_abort <- function(root, job) {
   now <- if (file.exists(.journal_file(root))) .journal_read(root)
   # (another save's journal: it governs the folder)
   if (!is.null(now) && !identical(now$id, job$id)) return(invisible())
-  failed <- .save_rollback(root, job$files)
+  failed <- if (!.save_committed(job)) .save_rollback(root, job$files)
   if (!length(failed)) {
     .journal_remove(root)
   } else {
@@ -290,6 +297,7 @@
   u <- .save_unfinished(root)
   if (is.null(u)) return(invisible("none"))
   if (!identical(u$state, "dead")) stop(.unfinished_condition(root, u))
-  .save_recover(root, u$job)
+  # (the state written: nothing to put back and nothing to say)
+  if (.save_committed(u$job)) .journal_remove(root) else .save_recover(root, u$job)
   invisible(u$state)
 }
