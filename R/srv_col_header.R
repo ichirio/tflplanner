@@ -716,7 +716,7 @@
   shiny::observeEvent(input$page_full, {
     shiny::showModal(shiny::modalDialog(
       title = t("First page (sample)"), size = "xl", easyClose = TRUE,
-      shiny::div(class = "rp-page-full", shiny::uiOutput("page_sample_full")),
+      shiny::div(class = "rp-full rp-page-full", shiny::uiOutput("page_sample_full")),
       footer = shiny::modalButton(t("Close"))))
   })
   output$page_sample_full <- shiny::renderUI(page_sample_ui())
@@ -775,8 +775,11 @@
     info <- report_info(p, id)
     body <- if (identical(info$type, "table")) {
       pv <- tryCatch(preview_now(), error = function(e) NULL)
-      if (!is.null(pv$pages)) preview_html(pv$pages[1L], max_pages = 1L) else
-        shiny::div(class = "text-muted small", pv$error %||% t("(the table)"))
+      last <- if (!is.null(pv$pages)) preview_html(pv$pages[1L], max_pages = 1L)
+      if (isTRUE(pv$stale)) {
+        shiny::tagList(.stale_ui(last, t),
+                       if (is.null(last)) shiny::div(class = "text-muted small", t("(the table)")))
+      } else last %||% shiny::div(class = "text-muted small", pv$error %||% t("(the table)"))
     } else if (identical(info$type, "figure")) {
       page_sample_figure(p, id)
     } else {
