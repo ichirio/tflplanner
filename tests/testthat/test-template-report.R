@@ -720,6 +720,13 @@ test_that("data rows that cannot be made here are a note, not a warning (#1234)"
   expect_match(h, "rp-data-note", fixed = TRUE)
   expect_match(h, "object 'adtte' not found", fixed = TRUE)
 })
+# the data rows' datasets, waited for
+data_glance <- function(...) {
+  job <- .report_data_glance_start(...)
+  if (!is.null(job)) job$w$p$wait(60000)
+  .report_data_glance_end(job)
+}
+
 test_that("the data rows' code reads a dataset the saved study setup does not load: the previews' data (#1234)", {
   skip_on_cran()
   root <- tempfile("tfl-glance-")
@@ -740,8 +747,8 @@ test_that("the data rows' code reads a dataset the saved study setup does not lo
   data <- list(adtte = adtte, adsl = adsl_app)
   data <- data[vapply(names(data), function(n) .code_names(dc$lines, n), NA)]
   expect_setequal(names(data), c("adtte", "adsl"))
-  r <- .report_data_glance(list(path = root, planner = NULL), "F1", dc$run, .code_targets(dc$lines),
-                           data = data, at = dc$start)
+  r <- data_glance(list(path = root, planner = NULL), "F1", dc$run, .code_targets(dc$lines),
+                   data = data, at = dc$start)
   expect_null(r$error)
   # (the setup's own ADSL kept: what the lines before the data rows make wins)
   expect_identical(r$objects$adsl_sub$rows, 2L)
@@ -749,7 +756,7 @@ test_that("the data rows' code reads a dataset the saved study setup does not lo
   expect_identical(r$objects$adtte_sub$rows, 2L)
   expect_identical(r$objects$adtte_sub$subjects, 2L)
   # without it, the program stops where the saved setup has no ADTTE: a note
-  r0 <- .report_data_glance(list(path = root, planner = NULL), "F1", dc$run, .code_targets(dc$lines))
+  r0 <- data_glance(list(path = root, planner = NULL), "F1", dc$run, .code_targets(dc$lines))
   expect_match(r0$error, "adtte", fixed = TRUE)
   expect_identical(r0$objects$adsl_sub$rows, 2L)
   # the setup files as the app writes them now are sourced in place of the
@@ -757,12 +764,40 @@ test_that("the data rows' code reads a dataset the saved study setup does not lo
   run <- c("source(\"programs/tfl/fig_setup.R\")", "source(\"programs/study_setup.R\")",
            "# ---- data ----", "x_sub <- first_rows(adsl)")
   now <- list("programs/tfl/fig_setup.R" = "first_rows <- function(d) d[1, , drop = FALSE]")
-  r1 <- .report_data_glance(list(path = root, planner = NULL), "F1", run, "x_sub", at = 3L, setup = now)
+  r1 <- data_glance(list(path = root, planner = NULL), "F1", run, "x_sub", at = 3L, setup = now)
   expect_null(r1$error)
   expect_identical(r1$objects$x_sub$rows, 1L)
-  r2 <- .report_data_glance(list(path = root, planner = NULL), "F1", run, "x_sub", at = 3L)
+  r2 <- data_glance(list(path = root, planner = NULL), "F1", run, "x_sub", at = 3L)
   expect_false(is.null(r2$error))
   # (a name inside another, or in a comment, is not named)
   expect_false(.code_names(c("adtte2 <- 1", "# adtte"), "adtte"))
   expect_true(.code_names("x <- f(adtte)", "adtte"))
+})
+
+test_that("the data rows' datasets are made in another R that is not waited for; one no longer wanted is stopped", {
+  skip_on_cran()
+  root <- tempfile("dg"); dir.create(root)
+  st <- list(path = root, planner = NULL)
+  job <- .report_data_glance_start(st, "T1", c("Sys.sleep(60)", "x <- data.frame(a = 1)"), "x")
+  expect_true(.rscript_going(job$w))
+  r <- .report_data_glance_end(job)
+  expect_length(r$objects, 0L)
+  expect_false(is.null(r$error))
+  expect_false(job$w$p$is_alive())
+  expect_false(dir.exists(job$tmp))
+  # (the session's end: the process and its files gone)
+  job <- .report_data_glance_start(st, "T1", "Sys.sleep(60)", "x")
+  .report_data_glance_drop(job)
+  expect_false(job$w$p$is_alive())
+  expect_false(dir.exists(job$tmp))
+  # (out of its time: no longer going)
+  job <- .report_data_glance_start(st, "T1", "Sys.sleep(60)", "x", timeout = 0)
+  expect_false(.rscript_going(job$w))
+  .report_data_glance_end(job)
+  # (nothing to run)
+  expect_null(.report_data_glance_start(st, "T1", character(), "x"))
+  # the pane: said while they are made, the ones made before kept
+  h <- as.character(.tpl_data_sets_ui(list(objects = list(), making = TRUE)))
+  expect_match(h, "Making the datasets", fixed = TRUE)
+  expect_false(grepl("It makes no dataset", h, fixed = TRUE))
 })
