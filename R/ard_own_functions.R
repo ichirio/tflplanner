@@ -108,14 +108,7 @@ use_company_ard_function <- function(study, name, home = tflplanner_home()) {
   k <- match("source", st$key)
   have <- if (is.na(k)) character() else .split_bar(st$value[k])
   if (!rel %in% have) {
-    v <- paste(c(have, rel), collapse = " | ")
-    if (is.na(k)) {
-      st[nrow(st) + 1L, ] <- NA
-      k <- nrow(st)
-      st$key[k] <- "source"
-    }
-    st$value[k] <- v
-    study$planner$ard$study <- st
+    study$planner$ard$study <- .study_key_put(st, "source", paste(c(have, rel), collapse = " | "))
   }
   study
 }

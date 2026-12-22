@@ -226,9 +226,11 @@
   # A save of a study that did not finish (#1125): what putting it back did,
   # and why a study cannot be opened, saved or run
   say_save_notes <- function(root) {
-    for (n in .take_save_notes(root)) {
+    notes <- .take_save_notes(root)
+    for (n in notes) {
       shiny::showNotification(.note_text(n, t), type = "warning", duration = .note_secs)
     }
+    invisible(notes)
   }
   # A save not known to have ended (another computer's, or this one has
   # restarted since): the person says whether to put the files back; `then`
@@ -262,7 +264,13 @@
   set_study <- function(s) {
     rv$adopting <- FALSE
     .drop_study_notes()
-    say_save_notes(s$path)
+    notes <- say_save_notes(s$path)
+    # (the files and the state disagreed at an open before this one, in this
+    # R: its draft is merged against the study before all the same, #1126)
+    was <- Filter(function(n) !is.null(n$spec), notes)
+    if (length(was) && isTRUE(s$spec$status %in% c("same", "touched"))) {
+      s$spec <- was[[length(was)]]$spec
+    }
     s$planner <- .study_spec_keys(s$planner)
     rv$study <- s
     # its programs as its setup has it (a study registered or made here
@@ -441,7 +449,7 @@
     if (is.null(d)) return(invisible())
     # the definition files were taken in on this open: the draft was made
     # against the study before, merged part by part with the files' (#274)
-    if (identical(s$spec$status, "adopted") && !is.null(s$spec$was)) {
+    if (isTRUE(s$spec$status %in% c("adopted", "restated")) && !is.null(s$spec$was)) {
       # (merged by its sheets: what only its spec held is not taken back;
       # the draft's style edits -- the Page dialog's, not a part -- are,
       # after the merge: review of #980, L4)

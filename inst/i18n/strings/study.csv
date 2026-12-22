@@ -247,3 +247,4 @@
 "Could not put back %s: close what holds it and open the study again.","%s を元に戻せませんでした。使っているプログラムを閉じて、試験を開き直してください。"
 "The files of this study were put back by another session while it was being saved; nothing was saved.","保存の途中で、別のセッションがこの試験のファイルを元に戻しました。何も保存していません。"
 "Put the files back","ファイルを元に戻す"
+"The saved copy of this study did not agree with its definition files (%s). The files were used; the programs concerned are written again at the next save.","この試験の保存済みの内容が定義ファイルと一致していませんでした（%s）。定義ファイルの内容を使いました。関係するプログラムは次の保存で書き直されます。"
