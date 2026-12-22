@@ -105,7 +105,7 @@ test_that("3-1-14-3 the dialog of full reports starts with the sample values; em
   }
 })
 
-test_that("8-6-4, 3-3-9 the Add dialog writes a full report, an edit keeps it full, and the card converts it", {
+test_that("8-6-4, 3-3-9 Add writes a full report with the samples, an edit keeps it full, and the card converts it", {
   skip_if_quick()
   rp_sample()
   suppressMessages(setup_tflplanner(report_params = "full"))
@@ -116,15 +116,13 @@ test_that("8-6-4, 3-3-9 the Add dialog writes a full report, an edit keeps it fu
     put <- function(pre, a, v) {
       do.call(session$setInputs, stats::setNames(list(v), paste0(pre, .tpl_id_part(rp_tpl), "__", a)))
     }
-    # the fields with a sample value are open, before the folded others
-    ui <- strsplit(as.character(output$tpl_modal_more$html), "<details", fixed = TRUE)[[1L]]
-    expect_match(ui[[1L]], "HEIGHTBL", fixed = TRUE)
-    expect_match(ui[[1L]], "RACE", fixed = TRUE)
-    put("mtpl_", "population", "SAF")
-    put("mtpl_", "by", "TRT01A")
-    put("mtpl_", "continuous", "AGE")
     suppressMessages(session$setInputs(add_ok = 1))
     id <- "T-ZZ-5"
+    # the samples of the arguments with no default, written at Add (2-4-1-7)
+    expect_true("HEIGHTBL" %in% unlist(rp_args(rv$p, id)$continuous))
+    expect_true("RACE" %in% unlist(rp_args(rv$p, id)$categorical))
+    # (the rest put in the builder, 2-4-1)
+    tpl_fill(session, output, id, list(population = "SAF", by = "TRT01A", continuous = "AGE"))
     expect_true(.report_is_full(rv$p, id))
     all <- names(rp_args(rv$p, id))
     session$setInputs(target = id, nav = "make", step = "content", content_nav = "content")

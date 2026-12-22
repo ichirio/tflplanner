@@ -272,9 +272,12 @@ test_that("Add > Listing: the template listing, its columns from the field (no s
     rv <- session$userData$rv
     session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "tflspec_v1/l_records",
                       modal_id = "L-AE", modal_desc = "AEs")
-    session$setInputs(mtpl_tflspec_v1_l_records__from = "ADAE",
-                      mtpl_tflspec_v1_l_records__columns = "USUBJID | Subject\nAEDECOD | Preferred term | 30")
-    session$setInputs(add_ok = 1)
+    suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
+    # (its arguments put in the builder after Add, spec 2-4-1)
+    session$setInputs(target = "L-AE", nav = "make", step = "content", content_nav = "content")
+    invisible(suppressWarnings(suppressMessages(c(output$tpl_card_data$html, output$tpl_card_lf$html))))
+    suppressWarnings(session$setInputs(tpl_tflspec_v1_l_records__from = "ADAE"))
+    suppressWarnings(session$setInputs(tpl_tflspec_v1_l_records__columns = "USUBJID | Subject\nAEDECOD | Preferred term | 30"))
     tp <- .tpl_of(rv$p, "L-AE")
     expect_identical(tp$name, "tflspec_v1/l_records")
     expect_identical(tp$args$from, "ADAE")
@@ -308,10 +311,12 @@ test_that("an edit in a listing's columns field does not draw the template card 
     rv <- session$userData$rv
     session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "tflspec_v1/l_records",
                       modal_id = "L-AE", modal_desc = "AEs")
-    session$setInputs(mtpl_tflspec_v1_l_records__from = "ADAE", mtpl_tflspec_v1_l_records__columns = "USUBJID | Subject\nAEDECOD | Term")
-    session$setInputs(add_ok = 1)
+    suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
+    # (its arguments put in the builder after Add, spec 2-4-1)
     session$setInputs(target = "L-AE", nav = "make", step = "content", content_nav = "content")
-    expect_false(grepl("rp-keep", output$tpl_card_lf$html, fixed = TRUE))
+    invisible(suppressWarnings(suppressMessages(c(output$tpl_card_data$html, output$tpl_card_lf$html))))
+    suppressWarnings(session$setInputs(tpl_tflspec_v1_l_records__from = "ADAE"))
+    suppressWarnings(session$setInputs(tpl_tflspec_v1_l_records__columns = "USUBJID | Subject\nAEDECOD | Term"))
     # a heading changed: written, the card left as it is (the page shows it)
     session$setInputs(tpl_tflspec_v1_l_records__columns = "USUBJID | Subject 1\nAEDECOD | Term")
     expect_identical(.tpl_of(rv$p, "L-AE")$args$columns[[1L]]$label, "Subject 1")
@@ -349,8 +354,12 @@ test_that("a field saying the value a write just replaced is not an edit; the ca
     rv <- session$userData$rv
     session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "tflspec_v1/l_records",
                       modal_id = "L-AE", modal_desc = "AEs")
-    session$setInputs(mtpl_tflspec_v1_l_records__from = "ADAE", mtpl_tflspec_v1_l_records__columns = "USUBJID | Subject\nAEDECOD | Term")
-    session$setInputs(add_ok = 1)
+    suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
+    # (its arguments put in the builder after Add, spec 2-4-1)
+    session$setInputs(target = "L-AE", nav = "make", step = "content", content_nav = "content")
+    invisible(suppressWarnings(suppressMessages(c(output$tpl_card_data$html, output$tpl_card_lf$html))))
+    suppressWarnings(session$setInputs(tpl_tflspec_v1_l_records__from = "ADAE"))
+    suppressWarnings(session$setInputs(tpl_tflspec_v1_l_records__columns = "USUBJID | Subject\nAEDECOD | Term"))
     session$setInputs(target = "L-AE", nav = "make", step = "content", content_nav = "content")
     session$setInputs(tpl_tflspec_v1_l_records__columns = "USUBJID | Subject 1\nAEDECOD | Term")
     expect_match(output$tpl_card_lf$html, "rp-keep", fixed = TRUE)

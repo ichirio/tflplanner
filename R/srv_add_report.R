@@ -110,6 +110,12 @@
     v <- input[[tpl_arg_id(nm, "data")]]
     if (is.character(v) && length(v) == 1L && nzchar(v)) v
   }
+  # (a report's description, NA for none: the purpose a set is proposed from)
+  add_row_desc <- function(id) {
+    o <- rv$p$outputs
+    if (is.null(id) || is.null(o$description)) return(NA_character_)
+    as.character(o$description[match(id, o$output_id)])
+  }
   tpl_widget <- function(input_id, prm, value, dataset = NULL, params = list(), args = list(),
                          label = tpl_label(prm), say_first = FALSE, tpl = NULL,
                          none = FALSE, rows = NULL, name = tpl) {
@@ -137,7 +143,9 @@
         # (a required set with no value: the report's purpose proposes one,
         # grey, never filled in; when the purpose is not clear, a note)
         ps <- if (isTRUE(prm$required) && !is.null(tpl) && .tpl_blank(shown)) {
-          .tpl_suggest_population(rv$p, tpl, shiny::isolate(input$modal_desc))
+          # (the report's description: its purpose, said when it was added)
+          d <- add_row_desc(shiny::isolate(current()))
+          .tpl_suggest_population(rv$p, tpl, if (length(d) && !is.na(d[1L])) d[1L] else "")
         } else character()
         if (length(ps)) .tpl_suggest_select(input_id, lab, pop_choices(), ps, FALSE, list(), t) else
           shiny::tagList(
@@ -610,6 +618,16 @@
     if (is.null(tp) || !identical(tp$name, name)) return()
     prm <- .tpl_params(name)[[a]]
     type <- .tpl_type(prm, tpl_all_cols())
+    # ("Add all suggested" picked: the suggested names, as the field
+    # offered them -- the suggestion moved here with the arguments from the
+    # add dialog, 2-4-1)
+    if (.tpl_suggest_all %in% v) {
+      ds <- if (.tpl_own_data(.tpl_params(name))) {
+        .tpl_steps_fields(rv$p$spec$outputs[[id]]$data$steps)$dataset
+      } else tp$args$data
+      v <- .tpl_suggest_expand(v, tpl_suggestion(name, a, .tpl_shown(.tpl_params(name)),
+                                                 c(tp$args, if (length(ds) && nzchar(ds)) list(data = ds))))
+    }
     # (what the card drew: an echo of it is no edit -- #751 item 2)
     shown <- .tpl_drawn_value(rv$p, id, tp$args, prm)
     # (a switch with no default -- a series template's, from the series -- is drawn
@@ -878,8 +896,10 @@
       class = "border rounded p-2 mb-2", head,
       shiny::div(
         class = "d-flex flex-wrap gap-2",
-        cell(shiny::selectizeInput("tpl_data_ds", t("Dataset (read)"), choices = c("", ds_all),
-                                   selected = f$dataset, width = "100%", options = list(create = TRUE))),
+        # (none read yet: marked, as the head says, 2-4-1)
+        shiny::div(class = if (!nzchar(f$dataset)) "rp-tpl-missing", style = "flex: 1 1 140px; min-width: 0",
+                   shiny::selectizeInput("tpl_data_ds", t("Dataset (read)"), choices = c("", ds_all),
+                                         selected = f$dataset, width = "100%", options = list(create = TRUE))),
         cell(shiny::selectizeInput("tpl_data_param", t("Parameter (param)"),
                                    choices = unique(c("", f$param, pcd)), selected = f$param,
                                    width = "100%", options = list(create = TRUE)))),
@@ -1176,6 +1196,11 @@
       }
       pop_of_report <- part == "data"
     }
+    # (a KM type's data not read yet: said as a required value, 2-4-1)
+    if (own_data && .tpl_data_missing(p, id)) {
+      miss_all <- c("data", miss_all)
+      if (part == "data") miss <- c("data", miss)
+    }
     kind <- report_info(p, id)$type
     study <- p$spec$study
     # where a value comes from: this report / the study standard / the
@@ -1235,8 +1260,10 @@
       sv <- if (identical(og$from, "study")) og$study
       nk <- .tpl_none_key(a, args, rows, chg)
       # (a field as a card's: the one rule of .builder_cards_css, #1234)
+      # (`tpl`: an empty one with no default offers the template's suggestion,
+      # never filled in -- the add dialog's, moved here, 2-4-1)
       w <- tpl_widget(tpl_iid(tp$name, a), x, args[[a]] %||% sv, dataset, params = prm,
-                      args = args, rows = drows, name = tp$name,
+                      args = args, rows = drows, name = tp$name, tpl = tp$name,
                       none = !is.null(nk),
                       # (its marks on the right of the label's line, as a field's switches)
                       label = shiny::span(class = "rp-tpl-arg-head", tpl_label(x, nk),
@@ -1318,7 +1345,8 @@
         sec <- if (identical(a, .tpl_role_arg(prm_all)) && .tpl_pop_of_report(prm_all)) "data" else
           .tpl_arg_section(tp$name, a)
         if (!sec %in% names(.step_labels)) sec <- "content"
-        fid <- if (identical(a, "population") && is.null(prm[[a]])) "tpl_report_pop" else tpl_iid(tp$name, a)
+        fid <- if (identical(a, "population") && is.null(prm[[a]])) "tpl_report_pop" else
+          if (identical(a, "data") && own_data) "tpl_data_ds" else tpl_iid(tp$name, a)
         shiny::tagList(if (k > 1L) ", ", shiny::tags$a(
           href = "#", class = "alert-link",
           onclick = sprintf("Shiny.setInputValue('tpl_goto_missing', '%s', {priority: 'event'}); setTimeout(function() { var e = document.getElementById('%s'); e = e && (e.closest('.rp-tpl-arg-row') || e.closest('.form-group') || e); if (e) e.scrollIntoView({block: 'center'}); }, 400); return false;",
@@ -1394,7 +1422,7 @@
     id <- current()
     p <- rv$p
     if (is.null(id) || is.null(.tpl_of(p, id))) return()
-    miss <- .tpl_missing(.tpl_of(p, id)$name, .tpl_of(p, id)$args, p$spec$study)
+    miss <- c(if (.tpl_data_missing(p, id)) "data", .tpl_missing(.tpl_of(p, id)$name, .tpl_of(p, id)$args, p$spec$study))
     if (length(miss)) {
       tpl_fig(list(id = id, key = tpl_def_key(id), error = sprintf(
         t("Required arguments are empty: %s. The preview waits for them."), paste(miss, collapse = ", "))))

@@ -26,11 +26,10 @@ test_that("a new t_summary report: a study standard's value the card drew comes 
     nm <- "tflspec_v1/t_summary"
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "SD-1",
                       modal_desc = "", modal_tpl_table = nm)
-    ins <- list("TRT01A", "SAF", "AGE")
-    names(ins) <- paste0("mtpl_", .tpl_id_part(nm), "__", c("by", "population", "continuous"))
-    do.call(session$setInputs, ins)
-    session$setInputs(add_ok = 1)
+    suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     id <- "T-SD-1"
+    # (its arguments put in the builder after Add, spec 2-4-1)
+    tpl_fill(session, output, id, list(by = "TRT01A", population = "SAF", continuous = "AGE"))
     args0 <- .tpl_of(rv$p, id)$args
     expect_setequal(setdiff(names(args0), c("from", "subject_from", "population")), c("by", "continuous"))
     # (the arguments the study standard fills, as tflspec says: a text one
