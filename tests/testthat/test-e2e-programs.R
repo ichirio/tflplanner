@@ -288,7 +288,7 @@ test_that("every template of the study's series makes its report in an official 
   e2e_expect_no_tflspec(s, ids)
 })
 
-test_that("a figure of a series template, the same as figure: {name, args} and a table's ARD taken in run (tflspec 6-2-7)", {
+test_that("a figure of a series template, the same as its content card and a table's ARD taken in run (tflspec 6-2-7)", {
   e2e_skip()
   home <- local_home()
   e2e_libs()
@@ -304,7 +304,8 @@ test_that("a figure of a series template, the same as figure: {name, args} and a
   s$planner <- p
   s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
   km <- tflspec::tfl_read_output(file.path(s$path, "spec", "outputs", "C-KM.yml"))
-  expect_identical(km$figure$name, "km_curves")
+  expect_null(km$figure)
+  expect_identical(km$content[[1L]]$fn, "km_curves")
   e2e_run(s)
   # C-DM's ARD, handed over as another program's, then used by C-DM
   f <- file.path(withr_tempdir(), "c_dm_cro.rds")

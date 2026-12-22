@@ -64,7 +64,8 @@
 # take (tflspec's kinds table, else a table), a style when the definition
 # holds a style's keys only.  Kept by the file's time: the lists ask often.
 # A tflspec without the chain reader, or a file it cannot read: the file's
-# own lines (a `figure:` a figure, else a table), no style.  `dir`: the
+# own lines (a content card `- km_curves:` or `- forest_hr:` a figure, else a
+# table), no style.  `dir`: the
 # study folder whose copy `file` is (tflspec reads the definition there;
 # review 2026-12-06, finding 5), NULL for the installed series.
 .tpl_series_head <- function(name, file, dir = NULL) {
@@ -82,7 +83,7 @@
   } else {
     top <- readLines(file, n = 80L, warn = FALSE, encoding = "UTF-8")
     lab <- sub("^label:\\s*", "", grep("^label:", top, value = TRUE)[1L])
-    h <- list(kind = if (any(grepl("^figure:", top))) "figure" else "table", style = FALSE,
+    h <- list(kind = if (any(grepl("^\\s*-\\s+(km_curves|forest_hr):", top))) "figure" else "table", style = FALSE,
               label = if (is.na(lab)) "" else trimws(lab))
   }
   assign(key, h, envir = .tpl_head_cache)
