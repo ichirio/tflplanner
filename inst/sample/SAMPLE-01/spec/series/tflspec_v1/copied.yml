@@ -5,7 +5,7 @@ R/sample_dm_ard_rows.R:
     source: package
     version: 0.0.24.9238
   at: 2026-12-13 00:47:36
-  md5: 153886f7a9072555d893d857e1188b2a
+  md5: ee2bff4df04ed2482d914d0acafac9bf
 R/sample_dm_table.R:
   from:
     source: package

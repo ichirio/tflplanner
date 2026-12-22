@@ -65,10 +65,11 @@ sample_dm_ard_rows <- function(data, by, defs, denominator = data, overall = FAL
                                 statistic = ~ cards::continuous_summary_fns(
                                   if (is.null(stats)) c("N", "mean", "sd", "median", "min", "max") else stats)))
     }
-    # (as the cards' program: the missing level first, then blanks as NA
-    # and the variable's unused levels dropped)
+    # (as the cards' program: the missing level first, only where a value is
+    # missing, SR1378; then blanks as NA and the variable's unused levels
+    # dropped)
     d <- data
-    if (isTRUE(missing)) {
+    if (isTRUE(missing) && anyNA(d[[v]])) {
       x <- d[[v]]
       lv <- if (is.factor(x)) levels(x) else sort(unique(as.character(x[!is.na(x)])))
       x <- as.character(x)
