@@ -132,7 +132,7 @@ params:
     choices: vars(rec_sub)
     default: PARAMCD
     step: analysis
-    tier: other
+    tier: key
     description: The parameter variable; the analysis's id is the parameter.
   estimate:
     type: string

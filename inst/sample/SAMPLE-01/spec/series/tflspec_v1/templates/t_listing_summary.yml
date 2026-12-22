@@ -124,7 +124,7 @@ params:
     default: ~
     sample: PARAMCD
     step: analysis
-    tier: usual
+    tier: key
     description: A variable of the records that divides the pages and the
       analyses too (the analyte, the parameter); empty for none.
   across:
@@ -187,7 +187,7 @@ params:
     input: text
     default: "{value}"
     step: content
-    tier: usual
+    tier: key
     description: A subject's value in the listing ({value} the value).
   na:
     type: string
@@ -237,7 +237,7 @@ params:
       Median: "{median}"
       Min, Max: "{min}, {max}"
     step: content
-    tier: usual
+    tier: key
     description: The summary's rows, label to cell template, in order (tokens
       without digits; the digits are formats').
   page_heading:
