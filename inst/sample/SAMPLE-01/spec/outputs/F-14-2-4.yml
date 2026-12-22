@@ -1,6 +1,7 @@
 spec_version: 3
 id: F-14-2-4
 kind: figure
+label: Hazard ratio of the time to first skin disorder by subgroup (forest plot)
 template:
   name: tflspec_v1/f_forest_hr
   param: TTSKIN
@@ -8,7 +9,6 @@ template:
   by: TRT01A
   subgroup_vars: [SEX, AGEGR1]
   x_label: Hazard Ratio (95% CI), Drug X vs Control
-label: Hazard ratio of the time to first skin disorder by subgroup (forest plot)
 tokens:
   OUTPUT_TITLE: Hazard Ratio of Time to First Treatment-Emergent Skin Disorder by
     Subgroup

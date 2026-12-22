@@ -1,6 +1,7 @@
 spec_version: 3
 id: F-14-2-3
 kind: figure
+label: KM curves of the time to first skin disorder
 template:
   name: tflspec_v1/f_km
   param: TTSKIN
@@ -9,7 +10,6 @@ template:
   time_unit: days
   x_label: Time (Days)
   y_label: Probability of No Skin Disorder
-label: KM curves of the time to first skin disorder
 tokens:
   OUTPUT_TITLE: Kaplan-Meier Curves of Time to First Treatment-Emergent Skin Disorder
   OUTPUT_POPULATION: Safety Analysis Set
