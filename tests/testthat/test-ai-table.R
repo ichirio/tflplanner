@@ -416,7 +416,7 @@ test_that("an ADaM folder: one file a dataset, .sas7bdat > .xpt > .rds > .parque
   saveRDS(tflspec::adsl, file.path(d, "adsl.rds"))
   saveRDS(tflspec::adae, file.path(d, "adae.rds"))
   file.create(file.path(d, "advs.parquet"))
-  f <- tflspec:::.ai_adam_files(d)
+  f <- .ai_adam_dataset_files(d)
   expect_identical(f, c("adae.rds", "adsl.xpt", "advs.parquet"))
   # the summary and the study: one ADSL, the .xpt
   s <- tfl_ai_adam_summary(d, datasets = c("ADSL", "ADAE"))
