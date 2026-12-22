@@ -597,10 +597,11 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 .ard_spec_cache <- new.env(parent = emptyenv())
 .ard_spec_last <- function(ard) {
   key <- list(ard, .std_ard_statistics(), .std_ard_methods())
-  # (the last two: the sheets as they are and normalised, study_setup.R's)
+  # (the last four: the sheets as they are and normalised, study_setup.R's,
+  # of the study as it is and as last saved)
   for (e in .ard_spec_cache$kept) if (identical(e$key, key)) return(e$spec)
   spec <- .ard_spec(ard)
-  .ard_spec_cache$kept <- c(list(list(key = key, spec = spec)), utils::head(.ard_spec_cache$kept, 1L))
+  .ard_spec_cache$kept <- c(list(list(key = key, spec = spec)), utils::head(.ard_spec_cache$kept, 3L))
   spec
 }
 

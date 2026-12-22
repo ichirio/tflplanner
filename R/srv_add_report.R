@@ -537,6 +537,8 @@
   # one's, no older card can say an old value back: the values kept for that
   # (tpl_past) go, and a value put back is an edit
   tpl_said <- new.env()
+  # the number of each card last sent to the page
+  tpl_sent <- new.env()
   tpl_past_drop <- function(part) {
     k <- ls(tpl_past)
     rm(list = k[vapply(k, function(x) identical(attr(tpl_past[[x]], "part"), part), NA)],
@@ -1016,7 +1018,10 @@
     # another change of the study, a save: the same, it stays on the page)
     e <- tpl_edited
     e <- if (!is.null(e) && identical(e$id, id) && identical(e$ver, ver)) e$a
-    if (!is.null(was) && identical(was$id, id) && identical(was$ver, ver - length(e))) {
+    # (never for a card drawn in this same flush: only the last value of a
+    # flush is sent, so the page does not have it)
+    if (!is.null(was) && isTRUE(tpl_sent[[part]] == was$n) &&
+        identical(was$id, id) && identical(was$ver, ver - length(e))) {
       now$html <- as.character(shiny::tagList(ui))
       old <- was$html %||% as.character(shiny::tagList(was$ui))
       if (identical(.tpl_card_but(now$html, e), .tpl_card_but(old, e))) {
@@ -1030,6 +1035,7 @@
     tpl_draws <<- tpl_draws + 1L
     now$n <- as.character(tpl_draws)
     tpl_drawn[[part]] <- now
+    session$onFlushed(function() tpl_sent[[part]] <- now$n, once = TRUE)
     if (identical(part, "head")) return(ui)
     shiny::tagList(ui, shiny::tags$input(
       id = paste0("tpl_bound_", part), type = "text", value = now$n,
