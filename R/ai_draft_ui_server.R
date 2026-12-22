@@ -964,6 +964,10 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       if (isTRUE(stale())) return(shiny::div(class = "small mt-2 text-warning", t(.ai_stale_msg)))
       r <- to_write()
       had <- if (!is_new()) requests() else NULL
+      said <- shiny::div(
+        class = "text-muted ai-sends",
+        shiny::div(.ai_agent_reads_said(input$agent_reads, t)),
+        shiny::div(.ai_api_sends_said(t)))
       shiny::div(
         class = "small mt-2",
         if (isTRUE(p$dry_run)) {
@@ -984,7 +988,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
                     paste(sprintf("%s (%s)", again$output_id, again$request), collapse = ", ")))
           else shiny::span(class = "text-muted ms-1",
                            sprintf(t("Added to the %d requests there (their answers kept)."), nrow(had)))
-        })
+        },
+        said)
     })
 
     # spec/data.yml against the ADaM given (tflspec's data_paths, #515): the
@@ -1118,7 +1123,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         class = "small text-muted mb-1",
         sprintf(t("%d datasets, %d variables; no records are sent."), nrow(ds), sum(ds$variables)),
         " ",
-        sprintf(t("A variable's values are shown up to %d (max_levels); the data itself is never sent, and the data files go by their names only."),
+        sprintf(t("A variable's values are shown up to %d (max_levels); the data files go by their names only."),
                 used_levels() %||% 15L))
     })
     output$adam_table <- DT::renderDT({
@@ -1216,6 +1221,9 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
             t("The prompt"),
             t("One prompt for the whole study: paste it into the agent's chat. The agent does the requests below in their order and asks there; to stop and go on, say so in the chat."))),
           shiny::HTML(act("agent", "agent", c(copy = t("Copy the prompt"), view = t("View as text"))))),
+        # (what the agent reads, before the prompt is handed over)
+        shiny::div(class = "small text-muted ai-sends px-3 pt-2",
+                   .ai_agent_reads_said(input$agent_reads, t)),
         shiny::tags$pre(class = "small mb-0 ai-prompt", agent_prompt()))
     })
     output$check_note_agent <- shiny::renderUI({
@@ -1471,4 +1479,17 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
          mode = mode_now, prefill = prefill, api_jobs = api_jobs,
          text = function(id, what = "request") shiny::isolate(text_of(what, id)))
   })
+}
+
+# What an agent reads on this PC, in a line (6-6-4-3-1); `reads`: the files
+# it may open besides ai/ (agent_reads): the ADaM's hold the subjects' rows
+.ai_agent_reads_said <- function(reads, t) {
+  paste(c(t("The agent reads, on this PC: the prompt files in ai/, each report's program, the numbers in its tables, and the pictures of its figures (not of a figure that shows single subjects). Those hold no rows of single subjects and no subject IDs. The built files (a listing's RTF, the picture of such a figure) do hold them: the agent is told not to open them."),
+          if ("adam" %in% reads) t("You let the agent open the ADaM folder (agent_reads): it can read the subjects' rows and IDs there.")),
+        collapse = " ")
+}
+
+# What the API is sent, in a line (6-6-4-3-1)
+.ai_api_sends_said <- function(t) {
+  t("The API is sent: the prompt files, each report's program, the numbers in its tables, and the pictures of its figures (not of a figure that shows single subjects). Never sent: rows of single subjects and their IDs.")
 }

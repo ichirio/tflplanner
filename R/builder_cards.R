@@ -144,7 +144,7 @@ builder_card <- function(id, fn, label = NULL, from = "own", required = FALSE, o
 .card_revert <- function(id, lang = "en") {
   shiny::tags$button(type = "button", id = paste0(id, "__revert"),
                      class = "btn btn-link btn-sm rp-revert action-button",
-                     title = tr("Back to the study default", lang), tr("Revert", lang))
+                     title = tr("Back to the study standard", lang), tr("Revert", lang))
 }
 
 # the card's menu: up, down, duplicate, remove, edit as R
