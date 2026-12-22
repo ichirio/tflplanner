@@ -1479,12 +1479,17 @@
         a <- .with_figures(structure(rv$p$ard, class = "tfl_ard_spec"), rv$p)
         if (any(a$analyses$output_id %in% id)) {
           tryCatch(ard_program_code(a, id, dir = rv$study$path, codelists = .study_codelists(rv$p)),
-                   error = function(e) NULL)
+                   error = function(e) e)
         }
       }
+      # (its ARD's program, the one with the rows, cannot be written -- a
+      # row's old id still named ...: said why)
+      why <- if (inherits(ard, "error")) conditionMessage(ard)
+      if (!is.null(why)) ard <- NULL
       files <- c(report_info(rv$p, id)$program,
                  file.path(study_layout()[["programs_ard"]], .ard_prog_name(id)))
       dc <- .data_rows_code(list(prog, ard), ids)
+      if (is.null(dc) && !is.null(why)) stop(why, call. = FALSE)
       if (is.null(dc)) {
         l <- .with_study_code(.report_program(rv$p, id, part = "data", todo = FALSE))
         dc <- list(lines = l, run = l, program = 1L, setup = TRUE)
