@@ -5,8 +5,9 @@ label: KM plot of the time to first skin disorder
 template:
   name: [tflspec_v1/page_standard, tflspec_v1/style_figure]
 data:
-  source: code
-  population: SAF
+  - id: adsl_sub
+    from: ADSL
+    population: SAF
 content: !r |-
   arms <- c("Drug X", "Control")
   # adsl_sub: the subjects of the report's analysis set, made before this code

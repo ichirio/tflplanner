@@ -99,8 +99,7 @@ test_that("a listing's columns get widths from their variables and headers", {
   o <- spec_output("listing", "L-1", content = list(tflspec::tfl_item("plan_listing", list(cols = list(
     col("USUBJID", "Subject"), col("ASTDT", "Start date"), col("ASTDY", "Study day of onset"),
     col(c("AEBODSYS", "AEDECOD"), "SOC / PT"), col("ASTDY", "Day", width = 6))))))
-  o$data <- list(source = "dataset", data = "adae_sub")
-  o$ard$analysis_data <- list(list(id = "adae_sub", from = "ADAE"))
+  o$data <- list(list(id = "adae_sub", from = "ADAE"))
   w <- vapply(tflspec:::.ai_listing_widths(o, vars)$content[[1L]]$args$cols, function(cl) cl$args$width, 1)
   expect_identical(unname(w), c(12, 10, 18, 20, 6))
   # a table is not touched
@@ -270,25 +269,4 @@ test_that("a draft with its own widths is left alone (#639)", {
   r2 <- aw639_run(d)
   expect_true(r2$rp$status %in% c("ok", "warning"))
   expect_identical(r2$widths, own)
-})
-
-test_that("widths auto replaces the style's fixed widths in place, its other arguments kept", {
-  o <- list(kind = "table", codelists = list(), content = list(
-    tflspec::tfl_item("table_plan", list(cols = "TRT01A")),
-    tflspec::tfl_item("plan_columns", list(decimal = ".values", widths = list(row_label = 40, .values = 18)),
-             from = "defaults"),
-    tflspec::tfl_item("plan_paginate_rows", list(n = 20))))
-  attr(o, "template") <- list(name = "stf_t02_demog", args = list(by = "TRT01A", total = FALSE))
-  ard <- data.frame(group1 = "TRT01A", group1_level = I(list("A", "B")), stringsAsFactors = FALSE)
-  out <- tflspec:::.tpl_auto_widths(o, ard)
-  fns <- vapply(out, `[[`, "", "fn")
-  expect_identical(sum(fns == "plan_columns"), 1L)
-  pc <- out[[which(fns == "plan_columns")]]
-  expect_equal(pc$args$widths, c(35, 65 / 2, 65 / 2))
-  expect_identical(pc$args$decimal, ".values")
-  expect_identical(pc$from, "template:stf_t02_demog")
-  # (no template's say: the style's widths stay)
-  attr(o, "template")$args$widths <- NULL
-  attr(o, "template")$args <- c(attr(o, "template")$args, list(widths = NULL))
-  expect_identical(tflspec:::.tpl_auto_widths(o, ard), o$content)
 })

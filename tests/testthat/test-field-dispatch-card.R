@@ -152,6 +152,10 @@ test_that("the dispatcher's card surface and its word", {
   h <- as.character(htmltools::doRenderTags(arg_field("c", "keep", d$type, def = d)))
   expect_match(h, "rp-field rp-field-list", fixed = TRUE)
   expect_match(h, "rp-ordered-hint", fixed = TRUE)
+  # (a field's notes are small and grey under its control, not a line that
+  # reads as the next field's heading)
+  css <- .builder_cards_css
+  expect_match(css, ".rp-field-hint { font-size: 11px; color: #6b7280;", fixed = TRUE)
   expect_identical(field_look(list(type = "string", input = "pick", choices = "populations")), "string")
   expect_identical(field_look(list(type = "map<column,r>", input = "table")), "table")
   expect_identical(field_look(NULL), "r")
@@ -164,4 +168,58 @@ test_that("the dispatcher's card surface and its word", {
   expect_error(field_ui("c", "x", list(type = "string"), NULL, field_ctx("template")),
                "tpl_widget", fixed = TRUE)
   expect_error(field_look(list(type = "string"), fc = field_ctx("template")), "tpl_widget", fixed = TRUE)
+})
+
+test_that("every field of a card, a template's argument's too, is laid out by one rule (#1234)", {
+  css <- gsub("[[:space:]]+", " ", .builder_cards_css)
+  # the same space between fields, and the template's argument rows with them
+  expect_match(css, ".rp-field, .rp-tpl-arg-row { margin: 0 0 .5rem; padding: 0;", fixed = TRUE)
+  # the folded fields are not indented
+  expect_match(css, ".rp-more-body { padding-left: 0;", fixed = TRUE)
+  # a select as wide as a text box, in a card and in the template's card
+  expect_match(css, ".rp-field-row > .rp-form-input .selectize-control,", fixed = TRUE)
+  expect_match(css, ".rp-tpl-arg-row .selectize-control, .rp-tpl-arg-row .form-control, .rp-tpl-arg-row .form-select { width: 100% !important;", fixed = TRUE)
+  # the switches in two columns: R on the right edge, (none) just left of it
+  expect_match(css, ".rp-field-switches { display: grid; grid-template-columns: auto 1.6rem;", fixed = TRUE)
+  expect_match(css, ".rp-field-switches > .rp-r-toggle { grid-column: 2; }", fixed = TRUE)
+  # one label size, one control size for both
+  expect_match(css, ".rp-field-label, .rp-tpl-arg-row .control-label, .rp-tpl-arg-row .form-label {", fixed = TRUE)
+  expect_match(css, ".rp-tpl-arg-row .form-control, .rp-tpl-arg-row .form-select, .rp-tpl-arg-row .selectize-input { padding: 2px 6px;", fixed = TRUE)
+  # the template's argument rows carry the class, Revert on the label's line
+  src <- paste(deparse(.srv_add_report), collapse = " ")
+  expect_match(src, "rp-tpl-arg-row", fixed = TRUE)
+  expect_match(src, "rp-tpl-revert", fixed = TRUE)
+  expect_false(grepl("btn-outline-secondary mt-4", src, fixed = TRUE))
+})
+test_that("a template argument's (none), Revert and marks are on its label's line, for every kind of field (#1234)", {
+  head <- function() shiny::span(class = "rp-tpl-arg-head", shiny::span("Lab"),
+                                 shiny::span(class = "rp-tpl-arg-marks", .tpl_from_badge("Default", "default", "The function's default")))
+  prm <- list(name = "x", required = FALSE)
+  back <- shiny::tags$button(class = "rp-tpl-revert", "Revert")
+  kinds <- list(
+    text = shiny::textInput("x", head()),
+    lines = shiny::textAreaInput("x", head()),
+    flag = shiny::checkboxInput("x", head()),
+    pick = shiny::selectInput("x", head(), c("a", "b")))
+  for (k in names(kinds)) {
+    w <- .tpl_none_wrap(kinds[[k]], "x", k, prm, none = FALSE)
+    h <- as.character(htmltools::doRenderTags(.tpl_arg_marks_line(w, back)))
+    from <- regexpr('class="rp-tpl-arg-marks"', h, fixed = TRUE)
+    to <- regexpr("</label>", h, fixed = TRUE)
+    expect_true(from > 0 && to > from, info = k)
+    # (the label's line holds the marks and Revert, and (none) when the field has one)
+    marks <- substr(h, from, to)
+    expect_match(marks, "rp-tpl-revert", fixed = TRUE, info = k)
+    if (grepl("none-btn", h, fixed = TRUE)) expect_match(marks, "none-btn", fixed = TRUE, info = k)
+    # (nothing of them after the label: under it is the control alone)
+    after <- substring(h, regexpr("</label>", h, fixed = TRUE))
+    expect_false(grepl("none-row|rp-tpl-revert", after), info = k)
+  }
+  # (where the value is from: one short badge, its words in the title)
+  b <- as.character(.tpl_from_badge("Default", "default", "The function's default"))
+  expect_match(b, ">Default</span>", fixed = TRUE)
+  expect_match(b, "title=\"The function&#39;s default\"", fixed = TRUE)
+  # (one line: the label cut, the marks never wrapped)
+  css <- gsub("[[:space:]]+", " ", .builder_cards_css)
+  expect_match(css, ".rp-tpl-arg-marks { margin-left: auto; display: inline-flex; align-items: center; gap: .3rem; flex: 0 0 auto; white-space: nowrap; }", fixed = TRUE)
 })

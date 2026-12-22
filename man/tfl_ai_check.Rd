@@ -4,20 +4,17 @@
 \alias{tfl_ai_check}
 \title{Check a drafting answer in its context}
 \usage{
-tfl_ai_check(answer, context = NULL, adam = NULL)
+tfl_ai_check(answer, context = NULL)
 }
 \arguments{
 \item{answer}{A \code{tfl_ai_answer} (\code{\link[=tfl_ai_parse]{tfl_ai_parse()}}).}
 
 \item{context}{The \code{\link[=tfl_ai_context]{tfl_ai_context()}} the prompt was made with; \code{NULL}
 for none (only what needs no context is checked).}
-
-\item{adam}{\code{figure}: the study's data (\code{\link[tflspec:tfl_read_adam]{tfl_read_adam()}}), for the
-checks that look into it; \code{NULL} for none.}
 }
 \value{
 A data frame of the problems: \code{where} (\verb{toc row 2 field type},
-\verb{layers[3] point field size} ...), \code{problem}, \code{severity} (\code{error} or
+\code{template}, \verb{outputs[1] T-14-1-1 content} ...), \code{problem}, \code{severity} (\code{error} or
 \code{warning}); no rows when there are none.
 }
 \description{
@@ -44,11 +41,13 @@ aside); a report asked for and missing.  Then the answer is put in a
 copy of the study folder and its ARD program (\code{\link[tflspec:tfl_ard_code]{tfl_ard_code()}}) and
 each table's code (\code{\link[tflspec:tfl_content_code]{tfl_content_code()}}) are written: what fails there
 is a problem too.  Nothing is run.
-\item \code{figure}: \code{\link[tflspec:tfl_check_fig_design]{tfl_check_fig_design()}} on the design (with \code{adam}, the
-data-aware checks too: the variables and PARAMCDs it names); an
-\code{output_id} other than the context's is an error; a template not
-known, or not among the context's \code{templates}, and a dataset not in
-the context's \code{datasets} are warnings.
+\item \code{figure}: the template report -- its template and arguments against
+the study's series (a template it does not have, an argument the
+template does not take, a required one missing are errors; one not
+among the context's \code{templates} a warning); then, with the study
+(\code{study_dir}), the report resolved and its program written: what fails
+there is a problem too.  An \code{output_id} other than the context's is an
+error.
 \item The drafts' R, first: an answer read from the AI's draft files
 (\code{\link[=tfl_ai_collect_answers]{tfl_ai_collect_answers()}} sets its \code{draft_files}) has the R of those
 files checked with \code{\link[=tfl_ai_check_r]{tfl_ai_check_r()}}: a function a draft may not

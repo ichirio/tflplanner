@@ -104,7 +104,8 @@ app_languages <- function() c(English = "en", "\u65e5\u672c\u8a9e" = "ja")
   # (a study with the bundled series' old template names, 1-1-8-3:
   # .old_names_check())
   paste0("The study has old names of the bundled templates (%s), which this tflspec ",
-         "no longer reads, so it is not opened. Run this once in R, then open it again: %s"))
+         "no longer reads, so it is not opened. Write their new names in those report files ",
+         "(each file's error says its new name), then open it again."))
 
 .error_view <- function(msg, t = identity) {
   for (tp in .error_templates) {

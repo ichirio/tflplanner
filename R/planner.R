@@ -401,10 +401,10 @@ read_planner <- function(path) {
   p <- .planner_from_sheets(sp, pl)
   old <- attr(p, "old_data_code")
   attr(p, "old_data_code") <- NULL
-  # (a figure has a design when its file is beside the workbooks)
+  # (a figure has its own list when its old figure file is beside the workbooks)
   fig_dir <- file.path(dirname(path0[1L]), .fig_design_dir)
   p <- .migrate_step_code(p, old, user,
-                          has_design = function(id) file.exists(file.path(fig_dir, paste0(id, ".yml"))))
+                          has_list = function(id) file.exists(file.path(fig_dir, paste0(id, ".yml"))))
   .renamed_outputs(p)
 }
 
@@ -552,6 +552,8 @@ copy_output <- function(x, from, to) {
   if (to %in% output_ids(x)) {
     stop("Report '", to, "' already exists.", call. = FALSE)
   }
+  kept <- .spec_template_report(x, from)
+  x <- kept$p
   for (s in names(x$sheets)) {
     d <- x$sheets[[s]]
     own <- d[!is.na(d$output_id) & d$output_id == from, , drop = FALSE]
@@ -576,7 +578,7 @@ copy_output <- function(x, from, to) {
     x$lf[[sh]] <- rbind(d, own)
     rownames(x$lf[[sh]]) <- NULL
   }
-  x <- set_fig_design(x, to, fig_design(x, from))
+  x <- .set_fig_list(x, to, .fig_list(x, from))
   src <- x$outputs[x$outputs$output_id == from, , drop = FALSE]
   # the copy is the same kind of report (its report row was copied above)
   x <- add_output(x, to,
@@ -586,7 +588,7 @@ copy_output <- function(x, from, to) {
                   type = report_info(x, from)$type)
   # (and its datasets: those a step of its own code reads)
   if (nrow(src)) x$outputs$datasets[match(to, x$outputs$output_id)] <- src$datasets
-  x
+  .spec_put_template_report(x, kept$output, to)
 }
 
 #' @rdname add_output
@@ -597,6 +599,8 @@ rename_output <- function(x, from, to) {
   if (to %in% output_ids(x)) {
     stop("Report '", to, "' already exists.", call. = FALSE)
   }
+  kept <- .spec_template_report(x, from)
+  x <- kept$p
   for (s in names(x$sheets)) {
     i <- !is.na(x$sheets[[s]]$output_id) & x$sheets[[s]]$output_id == from
     x$sheets[[s]]$output_id[i] <- to
@@ -611,10 +615,30 @@ rename_output <- function(x, from, to) {
     i <- !is.na(x$lf[[sh]]$output_id) & x$lf[[sh]]$output_id == from
     x$lf[[sh]]$output_id[i] <- to
   }
-  d <- fig_design(x, from)
-  x <- set_fig_design(set_fig_design(x, from, NULL), to, d)
+  d <- .fig_list(x, from)
+  x <- .set_fig_list(.set_fig_list(x, from, NULL), to, d)
   # a table renamed: the figures that read its ARD read it under the new id
-  .rename_fig_ard_refs(x, from, to)
+  x <- .rename_fig_ard_refs(x, from, to)
+  .spec_put_template_report(x, kept$output, to)
+}
+
+# A template report copied or renamed keeps its file: the template and its
+# arguments, under the new id.  The view's rows hold the template's items
+# expanded, and a report made from them would be those items, its template
+# and arguments gone (and a call its ARD needs with them; #1203 G7).
+# .spec_template_report(): the planner with its view's edits in its spec,
+# and the report's SPEC (NULL: not a template report, or no spec);
+# .spec_put_template_report(): that SPEC written as the report `to`.
+.spec_template_report <- function(x, id) {
+  if (is.null(.tpl_of(x, id))) return(list(p = x, output = NULL))
+  x <- .spec_in_step(x)
+  list(p = x, output = x$spec$outputs[[id]])
+}
+
+.spec_put_template_report <- function(x, output, to) {
+  if (is.null(output)) return(x)
+  output$id <- to
+  .spec_set_output(x, to, output)
 }
 
 #' @rdname add_output
@@ -640,7 +664,7 @@ remove_output <- function(x, output_id) {
                     drop = FALSE]
     rownames(x$lf[[sh]]) <- NULL
   }
-  set_fig_design(x, output_id, NULL)
+  .set_fig_list(x, output_id, NULL)
 }
 
 # The rows of a sheet one filter shows: "" = every row, NA = the defaults,

@@ -203,7 +203,7 @@ params:
     tier: usual
     description: The cell template of a categorical count; empty for the
       series' style_table cells card (n (%), 0 for no count; an n (%)
-      template has no default of its own, canon 2026-11-16).
+      template has no default of its own).
   col_header:
     type: rows<line, cols, span, text>
     input: table

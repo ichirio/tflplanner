@@ -85,7 +85,7 @@ test_that("record_report(): a listing says whether it has no rows, in the column
                                   st$output_id)], c("", "TRUE", "FALSE", ""))
   expect_identical(st$setup[st$output_id == "T-14-2-2"], "x")
   # the column the runner reads (tflspec's batch.R): `empty`, TRUE or FALSE
-  runner <- readLines(tflspec::tfl_runner_file(), warn = FALSE)
+  runner <- readLines(tfl_runner_file(), warn = FALSE)
   expect_true(any(grepl("c(\"output_id\", \"empty\") %in% names(st)", runner, fixed = TRUE)))
 })
 
@@ -155,11 +155,11 @@ test_that("an official run is the ARD only, or the ARD then the reports", {
   expect_error(run_batch(list(), "tfl"), "the ARD only (parts = \"ard\")", fixed = TRUE)
 })
 
-# the runner (tflspec::tfl_runner_file()) with the lists batch.R gives it, its
+# the runner (tfl_runner_file()) with the lists batch.R gives it, its
 # programs not run: which ran, in what order
 runner_env <- function() {
   e <- new.env()
-  sys.source(tflspec::tfl_runner_file(), envir = e)
+  sys.source(tfl_runner_file(), envir = e)
   e$.batch_root <- "runs"
   e$.batch_study <- "S-1"
   e$.batch_spec <- "spec"
@@ -201,7 +201,7 @@ test_that("a hand run of a report that reads the ARD of a report not selected st
   writeLines("study_id: R1", file.path(d, "study.yml"))
   script <- file.path(d, "go.R")
   writeLines(c(
-    paste0("sys.source(", encodeString(tflspec::tfl_runner_file(), quote = "'"),
+    paste0("sys.source(", encodeString(tfl_runner_file(), quote = "'"),
            ", envir = globalenv())"),
     ".batch_root <- 'runs'",
     ".batch_programs <- list(ard = c('programs/ard/T1.R', 'programs/ard/T2.R'),",
@@ -240,7 +240,7 @@ test_that("a hand run of the reports alone stops: their ARD is not made in this 
   writeLines("study_id: R1", file.path(d, "study.yml"))
   script <- file.path(d, "go.R")
   writeLines(c(
-    paste0("sys.source(", encodeString(tflspec::tfl_runner_file(), quote = "'"),
+    paste0("sys.source(", encodeString(tfl_runner_file(), quote = "'"),
            ", envir = globalenv())"),
     ".batch_root <- 'runs'",
     ".batch_programs <- list(ard = 'programs/ard/T1.R', tfl = 'programs/tfl/T1.R')",
@@ -322,11 +322,11 @@ test_that("a lookup that fails for one report is that report's reason; the other
   expect_identical(.batch_report_needs(p), .batch_reads_needs(r))
 })
 
-test_that("a figure's source is a need whether or not its design reads it; an unknown one is unresolved", {
+test_that("a figure's source is a need whether or not its code reads it; an unknown one is unresolved", {
   p <- rd_planner()
   p <- add_output(p, "F1", type = "figure")
   p <- set_fig_ard_source(p, "F1", "table:DM")
-  # the default design does not read an ARD: the figure still needs the table
+  # its code does not read an ARD: the figure still needs the table
   expect_true(is.na(.fig_ard_need(p, "F1")))
   r <- .batch_report_reads(p)
   expect_identical(r$reads[r$report == "F1"], "DM")
@@ -345,12 +345,9 @@ test_that("a figure's source is a need whether or not its design reads it; an un
   p$sheets$report$ard_source[p$sheets$report$output_id == "F2"] <- "table:GONE"
   expect_identical(.batch_reads_unresolved(.batch_report_reads(p)),
                    c(F2 = "source report not found"))
-  # no source: nothing unless its design reads an ARD
+  # no source: nothing
   p <- set_fig_ard_source(p, "F2", NULL)
   expect_length(.batch_reads_unresolved(.batch_report_reads(p)), 0L)
-  testthat::local_mocked_bindings(
-    .fig_reads_ard = function(design, output_id = "fig") TRUE)
-  expect_identical(.batch_reads_unresolved(.batch_report_reads(p)), c(F2 = "no source"))
   # an import has none
   p$sheets$report$ard_source[p$sheets$report$output_id == "F2"] <- "import:x.rds"
   expect_length(.batch_reads_unresolved(.batch_report_reads(p)), 0L)

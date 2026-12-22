@@ -309,7 +309,7 @@ params:
     tier: usual
     description: The cell template of a count; empty for the series'
       style_table cells card (n (%), 0 for no count; an n (%) template has
-      no default of its own, canon 2026-11-16).
+      no default of its own).
   risk_diff_cell:
     type: string
     input: text

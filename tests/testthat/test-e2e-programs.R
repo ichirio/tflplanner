@@ -160,9 +160,9 @@ test_that("the sample study's official run makes every report", {
 # button does it (tflspec::tfl_template_to_spec()); `population` the
 # report's (the argument's, for a template that still takes it)
 e2e_tpl_code <- function(p, id, name, args, kind = "table", population = args$population %||% NA_character_) {
-  o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, kind, label = name,
-                           template = list(name = name, args = args)), population)
   sp <- .code_spec(p)
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, kind, label = name,
+                           template = list(name = name, args = args)), population, sp$study)
   b <- tflspec::tfl_template_to_spec(o, sp$study)
   # (a code report names its kind's style, PR-3b: no template report)
   expect_false(.names_template(b, sp$study$dir))
@@ -299,8 +299,8 @@ test_that("a figure of a series template, the same as figure: {name, args} and a
                            template = list(name = "tflspec_v1/f_km_fn", args = args)), "SAF")
   p <- .spec_add_output(s$planner, o, label = "KM", population = "SAF")
   p <- e2e_tpl_code(p, "C-KM", "tflspec_v1/f_km_fn", args, kind = "figure", population = "SAF")
-  p <- e2e_tpl_code(p, "C-DM", "demog", list(by = "TRT01A", continuous = "AGE", categorical = "SEX"),
-                    population = "SAF")
+  p <- e2e_tpl_code(p, "C-DM", "tflspec_v1/t_dm_baseline", list(population = "SAF", by = "TRT01A",
+                                                                 continuous = "AGE", categorical = "SEX"))
   s$planner <- p
   s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
   km <- tflspec::tfl_read_output(file.path(s$path, "spec", "outputs", "C-KM.yml"))

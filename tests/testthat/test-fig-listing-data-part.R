@@ -52,16 +52,3 @@ test_that("a listing whose set is the report list's only: its program keeps the 
   # a listing of an analysis data: that data's set -- the report's not added
   expect_identical(data_lines(p, "L1"), data_lines(dp_planner(), "L1"))
 })
-
-test_that("a figure whose read step names an analysis data: made before the plot", {
-  p <- dp_planner()
-  d <- list(data = list(list(step = "read", data = "adae_ser")),
-            layers = list(list(layer = "point", x = "AESTDY", y = "AESTDY")))
-  p <- set_fig_design(p, "F1", d)
-  code <- unlist(strsplit(data_lines(p, "F1"), "\n", fixed = TRUE))
-  made <- grep("^adae_ser <- ", code)
-  expect_length(made, 1L)
-  expect_lt(made, grep("adae_ser", code)[length(grep("adae_ser", code))])
-  expect_true(any(grepl("readRDS(\"data/adam/adae.rds\")", code, fixed = TRUE)))
-  expect_silent(parse(text = program_code(p, "F1")))
-})
