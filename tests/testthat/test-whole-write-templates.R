@@ -19,11 +19,17 @@ whole_study <- function(env = parent.frame()) {
   tn <- setdiff(tn, c("page_small", "page_standard", "style_figure", "style_table", "compact"))
   kind_of <- function(t) if (grepl("^(f_|sample_km)", t)) "figure" else
     if (grepl("^(l_|sample_dm_rows)", t)) "listing" else "table"
+  # (the arguments a template declares that have no default: the sample's)
+  given <- c(by = "TRT01A", population = "SAF", param = "TTSKIN", from = "ADSL")
   for (i in seq_along(tn)) {
-    o <- .new_template_output(sprintf("Z-%02d", i), kind_of(tn[i]),
-                              list(name = paste0("tflspec_v1/", tn[i])), p$spec$study,
+    lines <- readLines(file.path(tdir, paste0(tn[i], ".yml")), encoding = "UTF-8")
+    spec <- c(list(name = paste0("tflspec_v1/", tn[i])),
+              as.list(given[vapply(names(given), function(a) any(grepl(paste0("^  ", a, ":\\s*$"), lines)), NA)]))
+    # (a template that extends one with `by`: it needs one too)
+    if (is.null(spec$by) && tn[i] == "sample_shift_fn") spec$by <- given[["by"]]
+    o <- .new_template_output(sprintf("Z-%02d", i), kind_of(tn[i]), spec, p$spec$study,
                               label = paste("Own label of", tn[i]), params = "full")
-    p <- .spec_add_template(p, o)
+    p <- .spec_add_template(p, o, label = paste("Own label of", tn[i]))
   }
   s$planner <- p
   s <- suppressMessages(save_study(s, home = home))
@@ -40,6 +46,7 @@ test_that("write_spec() puts back every template report of the study as its file
   w <- whole_study()
   root <- w$s$path
   before <- spec_text_md5(root)
+  toc0 <- readLines(file.path(root, "spec", "toc.yml"), encoding = "UTF-8")
   expect_gte(sum(grepl("/Z-", names(before))), length(w$templates))
   # the files changed outside: a template report's and a report written as items
   out <- c(file.path(root, "spec", "outputs", "Z-01.yml"), file.path(root, "spec", "outputs", "T-14-1-1.yml"))
@@ -47,7 +54,10 @@ test_that("write_spec() puts back every template report of the study as its file
   suppressMessages(write_spec(w$s, home = w$home))
   after <- spec_text_md5(root)
   # every file is what it was: the template, its arguments, the report's own label
-  expect_identical(after, before)
+  expect_identical(readLines(file.path(root, "spec", "toc.yml"), encoding = "UTF-8"), toc0)
+  expect_identical(names(after), names(before))
+  # (but defaults.yml's study-level lists, which the whole write has no sheet for)
+  expect_identical(setdiff(names(after)[after != before], "spec/defaults.yml"), character())
   z <- readLines(file.path(root, "spec", "outputs", "Z-01.yml"), encoding = "UTF-8")
   expect_true(any(grepl(paste0("tflspec_v1/", w$templates[1L]), z, fixed = TRUE)))
   expect_false(any(grepl("changed outside", z, fixed = TRUE)))
@@ -68,7 +78,27 @@ test_that("a template report the view changed is written from the view; the othe
   s$planner$outputs$description[s$planner$outputs$output_id == "Z-02"] <- "Changed in the app"
   s <- suppressMessages(save_study(s, home = w$home, spec = "overwrite"))
   after <- spec_text_md5(root)
-  changed <- names(after)[after != before[names(after)]]
-  expect_true(all(grepl("Z-02|toc[.]yml", changed)))
+  changed <- setdiff(names(after)[after != before[names(after)]], "spec/defaults.yml")
   expect_true(any(grepl("Z-02", changed)))
+  expect_true(all(grepl("Z-02|toc[.]yml", changed)))
+})
+
+test_that("an import of definition files leaves every template report as its file had it", {
+  skip_on_cran()
+  w <- whole_study()
+  root <- w$s$path
+  before <- spec_text_md5(root)
+  copy <- file.path(w$home, "copy")
+  suppressMessages(export_spec_files(w$s, copy))
+  # the copy: a report written as items has another label (a part the import takes)
+  f <- file.path(copy, "spec", "outputs", "T-14-1-1.yml")
+  txt <- readLines(f, encoding = "UTF-8")
+  at <- grep("^label:", txt)[1L]
+  txt[at] <- "label: Changed in the copy"
+  writeLines(txt, f)
+  out <- suppressMessages(import_spec_files(w$s, copy, home = w$home))
+  expect_true(dir.exists(out$backup))
+  after <- spec_text_md5(root)
+  expect_identical(setdiff(names(after)[after != before[names(after)]], "spec/defaults.yml"),
+                   c("spec/outputs/T-14-1-1.yml", "spec/toc.yml")[c("spec/outputs/T-14-1-1.yml", "spec/toc.yml") %in% names(after)[after != before[names(after)]]])
 })

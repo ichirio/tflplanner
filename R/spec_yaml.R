@@ -390,13 +390,47 @@
   k <- study$spec_kept
   if (is.null(k) || !length(k$text)) return(NULL)
   now <- .planner_body(study$planner)
-  gone <- if (identical(now, k$body)) character() else {
-    ch <- .body_changed_reports(now, k$body)
-    if (is.null(ch)) return(NULL)
-    ch
-  }
+  gone <- if (identical(now, k$body)) character() else .rows_changed_ids(now, k$body)
+  if (is.null(gone)) return(NULL)
   out <- k$text[setdiff(names(k$text), gone)]
   if (length(out)) out
+}
+
+# The reports whose own rows differ between two views: in a sheet with an
+# `output_id` column, or a report's figure design.  What is not a report's
+# (the study's rows, another sheet) is not looked into: a template report's
+# file does not change with it.  NULL: a sheet's columns differ, no report
+# can be said to be the same.
+.rows_changed_ids <- function(a, b) {
+  ids <- character()
+  ok <- TRUE
+  walk <- function(da, db, fig = FALSE) {
+    if (is.data.frame(da) || is.data.frame(db)) {
+      if (!is.data.frame(da) || !is.data.frame(db)) {
+        if (!identical(da, db)) ok <<- FALSE
+        return()
+      }
+      if (!"output_id" %in% names(da) && !"output_id" %in% names(db)) return()
+      if (!identical(names(da), names(db))) {
+        ok <<- FALSE
+        return()
+      }
+      for (i in setdiff(unique(c(da$output_id, db$output_id)), NA_character_)) {
+        ra <- da[da$output_id %in% i, , drop = FALSE]
+        rb <- db[db$output_id %in% i, , drop = FALSE]
+        rownames(ra) <- NULL
+        rownames(rb) <- NULL
+        if (!identical(ra, rb)) ids <<- c(ids, i)
+      }
+    } else if (is.list(da) && is.list(db)) {
+      for (n in union(names(da), names(db))) {
+        if (fig && !identical(da[[n]], db[[n]])) ids <<- c(ids, n)
+        else if (!fig) walk(da[[n]], db[[n]], fig = identical(n, "fig_designs"))
+      }
+    }
+  }
+  walk(a, b)
+  if (ok) unique(ids)
 }
 
 # A planner with no spec, written whole: for each report in `kept` (the
