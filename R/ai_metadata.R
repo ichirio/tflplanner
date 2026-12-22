@@ -86,8 +86,39 @@ tfl_adam_metadata <- function(define = NULL, adam_spec = NULL, datasets = NULL,
     adam_spec = .ai_md_define(.ai_md_read(adam_spec, "adam_spec", fn),
                               "ADaM spec"),
     datasets = .ai_md_data(datasets, max_levels, fn))
+  # (whichever source: a define's code list of the sites, a metadata frame's
+  # own values)
+  out$levels[.ai_identifies(out$variable, out$label)] <- NA_character_
   attr(out, "source") <- unique(out$source)
   out
+}
+
+# Does a variable tell who a record is about or who made it -- a subject, a
+# site, an investigator -- or when (a date, a time)?  Its values are never
+# listed for the AI, nor its codes' (`<X>N` and `<X>CD` go with `<X>`): by
+# its name, its label, the define's role, the study's subject key.  One in
+# doubt counts: the AI then has the variable without its values
+.ai_identifies <- function(variable, label = NA, role = NA) {
+  nm <- toupper(as.character(variable))
+  is_id <- function(x) {
+    grepl("ID[0-9]*$|SUBJ|^SITE|^INV|INIT(S|IALS)?$|^(PAT|PT|SUB|RAND|SCR|SCRN|SCREEN)(NO|NUM|NAM)", x) |
+      grepl("(DTC|DT|DTM|TM)$", x) | x %in% toupper(tflspec::.subject_key())
+  }
+  who <- "(subject|patient|participant|investigator|screening|randomi[sz]ation|site)s?'?s? *"
+  is_id(nm) | is_id(sub("(N|C|CD)$", "", nm)) |
+    grepl(paste0("identifier|initials|", who, "(id|no|num|number|name|code)\\b|^(principal )?investigator$"),
+          as.character(label), ignore.case = TRUE) |
+    grepl("identifier", as.character(role), ignore.case = TRUE)
+}
+
+# ... and by its values: ten subjects or more, each with a value of its own
+# (`id`: the records' subjects)
+.ai_identifies_values <- function(v, id) {
+  if (is.null(id) || length(id) != length(v)) return(FALSE)
+  v <- as.character(v)
+  ok <- !is.na(v) & nzchar(trimws(v)) & !is.na(id)
+  m <- unique(data.frame(v = v[ok], id = as.character(id[ok]), stringsAsFactors = FALSE))
+  nrow(m) >= 10L && !anyDuplicated(m$v) && !anyDuplicated(m$id)
 }
 
 .ai_md_cols <- c("dataset", "dataset_label", "variable", "label", "kind",
@@ -162,8 +193,13 @@ tfl_adam_metadata <- function(define = NULL, adam_spec = NULL, datasets = NULL,
            USE.NAMES = FALSE)
   }), use.names = FALSE)
   # identifiers, dates and times carry a subject's values: never listed
-  hide <- grepl("ID$|(DTC|DT|DTM|TM)$", base$variable)
-  base$levels[hide] <- NA_character_
+  # (by name and label for every source: tfl_adam_metadata())
+  for (i in which(!is.na(base$levels))) {
+    d <- x[[base$dataset[i]]]
+    if (.ai_identifies_values(d[[base$variable[i]]], d[[tflspec::.subject_key()]])) {
+      base$levels[i] <- NA_character_
+    }
+  }
   base$codelist <- NA_character_
   base$source <- "datasets"
   .ai_md_tidy(base)
