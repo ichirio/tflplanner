@@ -18,7 +18,9 @@
                  "plan_row_group", "plan_columns", "plan_style", "plan_cell_style", "plan_append")
 
 # a verb's meaning: the schema's label (`label: {en, ja}`); NULL for none
-.verb_meaning <- function(fn) .schema_of(fn)$label
+# (the schema's own entry: the argument defs say nothing of the function's
+# label, and merging them in for each label made a study's open slow)
+.verb_meaning <- function(fn) .schema_entry_of(fn)$label
 
 # an argument's meaning: the schema's label (tflspec::tfl_schema()); NULL
 # for none
