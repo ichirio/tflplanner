@@ -261,6 +261,18 @@
   p
 }
 
+# ... and with the ADaM levels (`adam_meta:`) of the folder's defaults.yml,
+# which no sheet holds: a definition written whole keeps them, for the
+# programs too
+.spec_keep_levels <- function(p, root) {
+  rel <- tflspec::.study_path("defaults")
+  block <- .levels_block(root)
+  if (!length(block) || .adam_meta_has_rows(p)) return(p)
+  p$spec$text[[rel]] <- .set_study_block(p$spec$text[[rel]], "adam_meta", block)
+  p$spec$study$adam_meta <- .adam_meta_parse(block)
+  p
+}
+
 # The study's definition written as the YAML spec into its folder: the
 # view's edits taken into the spec (.spec_sync(): only the files they
 # change come from the bridge, the others keep the spec's text), study.yml
@@ -291,9 +303,10 @@
   attr(p, "changed") <- NULL
   # (a planner with no spec is written whole: what of study.yml the writer
   # does not write -- the AI screens' ai:, a block by hand, a settings:
-  # key no sheet holds -- kept from the file as it is)
+  # key no sheet holds -- kept from the file as it is; the ADaM levels of
+  # defaults.yml too)
   if (whole) {
-    p <- .spec_keep_file_blocks(p, root)
+    p <- .spec_keep_levels(.spec_keep_file_blocks(p, root), root)
     p <- .spec_put_kept(p, kept)
   }
   p$spec$study$dir <- normalizePath(root, "/", mustWork = FALSE)

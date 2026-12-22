@@ -640,7 +640,9 @@ studies_root <- function(home = tflplanner_home()) {
 # (#274): written after the files, so what is recorded is what is on disk.
 # A change of the fingerprints only (a workbook saved again unchanged) is
 # written without a history entry.
-.write_state <- function(study, home = tflplanner_home()) {
+# (`save`: the save that writes it, its journal's number: always written,
+# as it tells the save finished -- R/save_journal.R)
+.write_state <- function(study, home = tflplanner_home(), save = NULL) {
   on.exit(.state_remember(study, home), add = TRUE)
   id <- study$meta$study_id
   dir <- .store_dir(id, home)
@@ -649,8 +651,10 @@ studies_root <- function(home = tflplanner_home()) {
   f <- .state_file(id, home)
   new <- .state_of(study)
   new$files <- .spec_fingerprints(study$path)
+  new$save <- save
   body <- function(x) {
     x$saved <- NULL
+    x$save <- NULL
     x$tflplanner <- NULL
     x$files <- NULL
     x$format <- NULL
@@ -663,18 +667,18 @@ studies_root <- function(home = tflplanner_home()) {
     back <- .from_json(nj)
     # (both as read from JSON: compared as they are, not written again)
     if (identical(body(old), body(back))) {
-      if (identical(old$files, back$files) &&
+      if (is.null(save) && identical(old$files, back$files) &&
           identical(old$format, new$format)) {
         return(invisible(FALSE))
       }
       new$saved <- old$saved %||% new$saved
-      writeLines(enc2utf8(.json(new)), f, useBytes = TRUE)
+      .write_lines_atomic(enc2utf8(.json(new)), f)
       return(invisible(FALSE))
     }
     stamp <- gsub("[^0-9]", "", old$saved %||% format(file.mtime(f)))
     file.copy(f, file.path(dir, "history", paste0(stamp, ".json")))
   }
-  writeLines(enc2utf8(nj), f, useBytes = TRUE)
+  .write_lines_atomic(enc2utf8(nj), f)
   invisible(TRUE)
 }
 
@@ -751,7 +755,10 @@ studies_root <- function(home = tflplanner_home()) {
 .opens_at_start <- function(id, home = tflplanner_home()) {
   .move_old_stores(home)
   sm <- tryCatch(.study_summary(id, home), error = function(e) NULL)
-  !is.null(sm) && !.study_is_old(sm, .study_yml_head(sm$path))
+  # (a save that did not finish: its study.yml may be half written, and the
+  # open is what puts it back, #1125)
+  !is.null(sm) && (isTRUE(file.exists(.journal_file(sm$path %||% ""))) ||
+                     !.study_is_old(sm, .study_yml_head(sm$path)))
 }
 
 # The state file as this process last wrote it, and the planner it wrote it
