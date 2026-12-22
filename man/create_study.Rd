@@ -84,7 +84,8 @@ before comes back as it was (its saved state, history and unsaved
 changes).  A folder with no RStudio project (\code{.Rproj}) gets one.
 \item \code{unregister_study()} takes a study off the list.  Its folder is not
 deleted: what tflplanner kept about it goes into the folder
-(\verb{.tflplanner/}), for \code{register_study()} to take back.  tflplanner
+(\verb{.tflplanner/}; into tflplanner's home when the folder cannot be
+reached), for \code{register_study()} to take back.  tflplanner
 never deletes a study folder; to delete one, delete it yourself (in the
 file manager it goes to the recycle bin).
 \item \code{list_studies()} lists the registered studies.
