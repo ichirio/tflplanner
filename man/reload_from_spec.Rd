@@ -23,19 +23,18 @@ says what was read).  \code{spec_status()}: a data frame, \code{file}, \code{sta
 (\code{same}, \code{changed}, \code{added}, \code{removed}), \code{size_was}, \code{size_now}.
 }
 \description{
-A study's definition is its folder's files: \verb{spec/} (the table and
-report workbooks, the ARD definition, the listing and figure workbook,
-the figure designs) and \code{study.yml}.  tflplanner keeps a copy of them in
+A study's definition is its folder's files: \verb{spec/} (the YAML spec: its
+data, defaults, TOC and one file a report) and \code{study.yml}.  tflplanner keeps a copy of them in
 its home, with a fingerprint of each file; \code{\link[=open_study]{open_study()}} reads the
-files that changed since, so an edit made directly in them (in Excel, by
+files that changed since, so an edit made directly in them (by hand, by
 a script) is what the study opens with.  A file that does not read (a
-sheet tflspec does not know, a broken row) stops nothing: the study
+key tflspec does not know, a broken value) stops nothing: the study
 opens as last saved, and cannot be saved until one of these is done.
 }
 \details{
 \itemize{
 \item \code{reload_from_spec()} reads every definition file and takes them in
-(after fixing them, or to take in workbooks copied into \verb{spec/} by
+(after fixing them, or to take in files copied into \verb{spec/} by
 hand).  It fails with class \code{tflplanner_spec_invalid} (its \code{problems}
 the file, sheet, row and message of each) when they do not read.
 \item \code{write_spec()} writes the files again from the study as last saved;
@@ -50,7 +49,7 @@ or read them, without reading them.
 old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
-# (a few seconds: it writes the study's spec workbooks)
+# (a few seconds: it writes the study's spec files)
 s <- create_study("ABC-101", series = "tflspec_v1", title = "A phase 2 study")
 spec_status("ABC-101")               # nothing changed outside tflplanner
 s <- reload_from_spec("ABC-101")

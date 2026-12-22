@@ -386,6 +386,78 @@ test_that("in the app: a key typed on a template row writes {id, key}; cleared, 
   })
 })
 
+test_that("in the app: the datasets are made in the background, then shown (8-7-7-1)", {
+  dc_server_report("TDC5")
+  made <- 0L
+  fig_setup <- .fig_setup_code
+  local_mocked_bindings(.fig_setup_code = function(...) {
+    made <<- made + 1L
+    fig_setup(...)
+  })
+  # (the R said to run on while `hold`: the test does not race it)
+  hold <- TRUE
+  going <- .rscript_going
+  local_mocked_bindings(.rscript_going = function(w) hold || going(w))
+  shiny::testServer(server_for("TDC5"), {
+    dc_open(session, output)
+    pane <- function() paste(as.character(output$tpl_data_sets$html), collapse = "")
+    session$setInputs(table_right = "result")
+    session$elapse(1000)
+    expect_match(pane(), "Making the datasets", fixed = TRUE)
+    hold <<- FALSE
+    for (i in 1:120) {
+      if (!grepl("Making the datasets", pane(), fixed = TRUE)) break
+      Sys.sleep(0.5)
+      session$elapse(250)
+    }
+    expect_false(grepl("Making the datasets", pane(), fixed = TRUE))
+    expect_match(pane(), "adsl_sub", fixed = TRUE)
+    # (the setup code is not written again for the same study)
+    n <- made
+    expect_gt(n, 0L)
+    hold <<- TRUE
+    session$setInputs(tpl_data_again = 1)
+    session$elapse(1000)
+    expect_match(pane(), "Making the datasets", fixed = TRUE)
+    expect_identical(made, n)
+  })
+})
+
+test_that("in the app: the step open is drawn first; another when it is opened, or in its turn (8-7-7-1)", {
+  withr::local_options(tflplanner.steps_late = TRUE)
+  dc_server_report("TDC6")
+  shiny::testServer(server_for("TDC6"), {
+    rv <- session$userData$rv
+    dc_open(session, output)
+    # (opened again, from another report, on the data step)
+    other <- setdiff(rv$p$outputs$output_id, "T-DC-1")[[1L]]
+    open_report(session, other, nav = "make", step = "data")
+    open_report(session, "T-DC-1", nav = "make", step = "data")
+    card <- function(o) paste(as.character(output[[o]]$html), collapse = "")
+    waits <- function(o) grepl("Loading ...", card(o), fixed = TRUE)
+    expect_match(card("tpl_card_data"), "adsl_sub", fixed = TRUE)
+    expect_true(all(vapply(c("tpl_card", "tpl_card_ard", "tpl_card_page"), waits, NA)))
+    # (an edit meanwhile: written, the others still to come)
+    session$setInputs(tpl_dc1__where = "AGE >= 18")
+    expect_identical(as.character(.dcard_own(rv$p$spec$outputs[["T-DC-1"]])[[1L]]$where), "AGE >= 18")
+    expect_true(waits("tpl_card"))
+    # a step opened before its turn: drawn at once
+    session$setInputs(step = "content")
+    expect_false(waits("tpl_card"))
+    expect_match(card("tpl_card"), "tpl_tflspec_v1_t_summary__continuous|rp-tpl-arg-row")
+    expect_true(waits("tpl_card_page"))
+    # the rest one at a time, as the page asks; not for a report left since
+    session$setInputs(tpl_step_next = list(id = "another", n = 0))
+    expect_true(waits("tpl_card_ard"))
+    session$setInputs(tpl_step_next = list(id = "T-DC-1", n = 1))
+    expect_false(waits("tpl_card_ard"))
+    expect_true(waits("tpl_card_page"))
+    session$setInputs(tpl_step_next = list(id = "T-DC-1", n = 2))
+    expect_false(waits("tpl_card_page"))
+    expect_identical(as.character(.dcard_own(rv$p$spec$outputs[["T-DC-1"]])[[1L]]$where), "AGE >= 18")
+  })
+})
+
 test_that("a template that extends another: its rows are its parent's, as tflspec resolves them for the report", {
   # (the definition's rows, the chain folded: the text as written)
   raw <- .tpl_data_def_rows("tflspec_v1/t_dm_baseline")

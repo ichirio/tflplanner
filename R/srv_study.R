@@ -300,14 +300,12 @@
   }
   # the definition files that do not read: what is wrong, and the two ways
   # out (fix them and read them again, or overwrite them with the last save).
-  # A workbook's problem has its sheet, row and column; a YAML file's has
-  # its key (the first `...` of the message), so with no workbook in the
-  # list the columns are File, Key and Problem
+  # A YAML file's problem has its key (the first `...` of the message): the
+  # columns are File, Key and Problem
   spec_problems_table <- function(pr) {
     if (is.null(pr) || !nrow(pr)) return(NULL)
     v <- function(x) if (is.null(x) || is.na(x)) "" else x
-    book <- any(grepl("[.]xlsx?$", pr$file, ignore.case = TRUE))
-    heads <- if (book) c("File", "Sheet", "Row", "Column", "Problem") else c("File", "Key", "Problem")
+    heads <- c("File", "Key", "Problem")
     shiny::tags$table(
       class = "table table-sm small",
       shiny::tags$thead(shiny::tags$tr(lapply(t(heads), shiny::tags$th))),
@@ -315,8 +313,6 @@
         class = if (identical(pr$severity[i], "warning")) "table-warning",
         shiny::tags$td(shiny::code(pr$file[i])),
         shiny::tags$td(v(pr$sheet[i])),
-        if (book) shiny::tags$td(v(pr$row[i])),
-        if (book) shiny::tags$td(v(pr$column[i] %||% NA)),
         shiny::tags$td(shiny::tags$pre(class = "mb-0 small",
                                        style = "white-space: pre-wrap;",
                                        pr$message[i]))))))
@@ -1206,7 +1202,7 @@
       shiny::textInput("reg_path", t("Study folder (the one with study.yml)"),
                        width = "100%"),
       shiny::p(class = "small text-muted",
-               t("Definition workbooks in its spec/ become the study's definition.")),
+               t("Its YAML spec in spec/ is the study's definition.")),
       footer = shiny::tagList(shiny::modalButton(t("Cancel")),
                               .btn("reg_ok", t("Register"),
                                    class = "btn-primary")),
@@ -1660,7 +1656,7 @@
           sprintf("%-15s %s", paste0(lay, "/"),
                   .study_folder_notes(names(lay), t)),
           collapse = "\n"))),
-      grp(t("Export"), t("A copy of spec/ and study.yml as a zip (the ARD definition as an Excel workbook): edit the copy, rename it as you like, and bring it back with Import."),
+      grp(t("Export"), t("A copy of spec/ and study.yml as a zip (with the definition as one Excel workbook, spec_rows.xlsx): edit the copy, rename it as you like, and bring it back with Import."),
         shiny::downloadButton("spec_files_zip", t("Export the definition files"),
                               class = "btn-sm")),
       grp(t("Import definition files"), t("Edit the exported copy in Excel, then choose it here: a screen shows what differs, and only the parts you check are taken in; the files before are kept in spec/.backup. This is the study's definition, not the company standards."),

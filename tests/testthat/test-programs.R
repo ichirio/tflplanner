@@ -1,7 +1,4 @@
-sample_planner <- function() {
-  d <- system.file("extdata", "ard-spec", package = "tflspec")
-  read_planner(file.path(d, c("report.xlsx", "study.xlsx")))
-}
+sample_planner <- function() books_planner()
 
 test_that("a table program writes out its plan and report (its data not saved) and parses", {
   skip_on_cran()
@@ -9,7 +6,7 @@ test_that("a table program writes out its plan and report (its data not saved) a
   code <- program_code(p, "PK")
   expect_true(any(grepl('report_id <- "PK"', code, fixed = TRUE)))
   # the definition written out, not read at run time
-  expect_false(any(grepl("tfl_read_report_spec", code, fixed = TRUE)))
+  expect_false(any(grepl("tfl_read_table_spec", code, fixed = TRUE)))
   expect_false(any(grepl("spec = spec", code, fixed = TRUE)))
   # one pipe from the ARD: its normalization, the plan (tflspec #302)
   expect_true("plan <- ard |>" %in% code)

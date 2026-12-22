@@ -29,7 +29,7 @@ table.
 old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
-# (a few seconds: it writes the study's spec workbooks)
+# (a few seconds: it writes the study's spec files)
 s <- create_sample_study(run = FALSE)
 study_ard_conditions(s)  # no rows: nothing went wrong, or no ARD yet
 }
