@@ -87,14 +87,16 @@
 }
 
 # .tpl_conditions() drawn in the template card (`template`, the report's
-# template; `part`, the step the card is in): one line an item -- one placed
-# with its condition, one left out with why (in the warning's colour:
-# shown, not hidden)
+# template; `part`, the step the card is in): folded, its count on its one
+# line; open, one line an item -- one placed with its condition, one left
+# out with why (in the warning's colour: shown, not hidden)
 .tpl_conditions_ui <- function(d, t = identity, template = NULL, part = NULL, lang = "en") {
   if (is.null(d)) return(NULL)
-  shiny::div(
+  # (folded to one line with its count, opened by a click: a long list
+  # does not push the card's fields away)
+  shiny::tags$details(
     class = "rp-tpl-when small mt-2",
-    shiny::div(class = "text-muted mb-1", t("Placed only when a condition holds:")),
+    shiny::tags$summary(class = "text-muted mb-1", sprintf(t("Parts placed on a condition (%d)"), nrow(d))),
     shiny::tags$ul(
       class = "mb-0 ps-3",
       lapply(seq_len(nrow(d)), function(i) {

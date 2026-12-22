@@ -134,10 +134,6 @@ params:
     step: content
     tier: other
     description: Where the legend goes (inside at the top right, bottom); none for no legend.
-derive:
-  # adtte_sub's records: the parameter (`param`, required), and the where
-  # param after it (canon 12-07)
-  rec_where: {if: "{where}", then: 'PARAMCD == "{param}" & ({where})', else: 'PARAMCD == "{param}"'}
 data:
   - id: adsl_sub
     from: "{subject_from}"
@@ -150,7 +146,7 @@ data:
     # (the parameter: this row's default, with the where param after it;
     # a report's row of this id gives its own,
     # data: [{id: adtte_sub, where: !r PARAMCD == "PFS"}])
-    where: !r "{rec_where}"
+    where: [!r 'PARAMCD == "{param}"', !r "{where}"]
     then: !r 'tte_time("{time_unit}")'
 analysis:
   - id: BIGN
