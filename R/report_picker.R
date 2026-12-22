@@ -78,6 +78,16 @@
                        "not built", "ok")))
 }
 
+# Whether a report is a template report whose template has no argument of
+# role population (.tpl_role_arg()): no analysis set.  FALSE for any other
+# report, and for a template not found
+.report_tpl_no_set <- function(x, output_id) {
+  tp <- if (!is.null(x$spec)) tryCatch(.tpl_of(x, output_id), error = function(e) NULL)
+  if (is.null(tp)) return(FALSE)
+  prm <- tryCatch(.tpl_params(tp$name), error = function(e) list())
+  length(prm) > 0L && is.null(.tpl_role_arg(prm))
+}
+
 # The rows of the list: `output_id`, `title`, `type`, `section`,
 # `population`, `datasets`, `state`, `preview_error`; `ard` ard_status(), `run`
 # study_status() or .report_run_light() (either may be NULL).  The screens
@@ -92,9 +102,12 @@
   }
   type <- vapply(ids, function(id) report_info(x, id)$type, "")
   # the report's analysis set (the report list's, the TOC's); else those
-  # its analyses have (their own, or their analysis data's)
+  # its analyses have (their own, or their analysis data's).  A template
+  # report whose template has no argument of role population has no set:
+  # a dash, the same in every language
   a <- x$ard$analyses
   pop <- vapply(ids, function(id) {
+    if (.report_tpl_no_set(x, id)) return("\u2014")
     ad <- .adata_rows(x, id)
     own <- report_population(x, id)
     if (!is.na(own)) return(own)
@@ -243,6 +256,15 @@ Shiny.addCustomMessageHandler('rp-marks', function(m) {
     el.attr('class', k.cls).attr('title', k.title).text(k.mark);
   });
 });
+// the report chosen: marked in place, kept in sight in the list's own scroll
+Shiny.addCustomMessageHandler('rp-now', function(m) {
+  var box = $(document.getElementById(m.box));
+  box.find('.rp-item').each(function() {
+    $(this).toggleClass('rp-now', $(this).attr('data-id') === m.id);
+  });
+  var n = box.find('.rp-now')[0];
+  if (n) rpInBox(n);
+});
 // a table's search (the report list, the runs), set without a search box
 Shiny.addCustomMessageHandler('rp-dt-search', function(m) {
   var el = $('#' + m.id + ' table.dataTable');
@@ -381,6 +403,11 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
           errors = d$output_id[d$output_id %in% ch & d$preview_error %in% TRUE]))
       }
     })
+    # (the review's counts, passed on only when they change: a reactiveVal
+    # keeps an identical value without invalidating -- the review is read
+    # again at each report opened, #1203)
+    counts_now <- shiny::reactiveVal(NULL)
+    shiny::observe(counts_now(counts()), priority = 100)
     output$list <- shiny::renderUI({
       redraw()
       d <- shiny::isolate(last$d) %||% rows()
@@ -390,8 +417,10 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
         k <- match(names(mk$marks), d$output_id)
         d$state[k[!is.na(k)]] <- unname(mk$marks[!is.na(k)])
       }
-      cn <- counts()
-      now_v <- now() %||% ""
+      cn <- counts_now()
+      # (the report chosen: marked in place when it changes, rp-now -- the
+      # whole list was drawn again at each report opened, #1203)
+      now_v <- shiny::isolate(now()) %||% ""
       f <- .report_filter(d, input$q, input$state %||% "all")
       fixed_rows <- shiny::div(
         class = "rp-fixed",
@@ -418,6 +447,9 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
         if (searching) shiny::p(class = "small text-muted mt-1",
                                 sprintf(t("%d of %d reports"), nrow(f), nrow(d))))
     })
+    shiny::observeEvent(now(), {
+      session$sendCustomMessage("rp-now", list(box = session$ns("list"), id = now() %||% ""))
+    }, ignoreNULL = FALSE, ignoreInit = TRUE)
     shiny::observeEvent(input$pick, pick(input$pick))
     shiny::observeEvent(marks(), {
       session$sendCustomMessage("rp-marks", .report_mark_msg(marks()$marks, t))

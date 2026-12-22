@@ -9,6 +9,13 @@
   vapply(pkg, function(p) requireNamespace(p, quietly = TRUE), NA, USE.NAMES = FALSE)
 }
 
+# Whether each package is in the library, without loading it: what a list
+# offers (loading each package a list names took a second at the app's
+# start); a run still asks .pkg_installed()
+.pkg_found <- function(pkg) {
+  vapply(pkg, function(p) nzchar(system.file(package = p)), NA, USE.NAMES = FALSE)
+}
+
 # The packages only the app (run_app(), its UI and server) uses.  They are
 # in Suggests, so the functions without the app work without them;
 # run_app() checks them first.  DESCRIPTION's Suggests names the same
@@ -93,16 +100,11 @@
 }
 
 # The packages a figure's code calls without `pkg::` (programs/tfl/fig_setup.R
-# attaches them): a design's as tflspec says them; a content of cards (its
-# own or its template's: f_km) or of the report's own code has no design, so
-# its program's text says whether it calls ggsurvfit's KM functions
+# attaches them): a content of cards (its own or its template's: f_km) or of
+# the report's own code -- its program's text says whether it calls
+# ggsurvfit's KM functions
 .fig_survfit_calls <- "(?<![:.\\w])(ggsurvfit|ggcuminc|survfit2)[(]"
 .fig_libs <- function(p, output_id) {
-  d <- tryCatch(fig_design(p, output_id), error = function(e) NULL)
-  if (length(d$layers) || length(d$plots)) {
-    return(as.character(tryCatch(attr(tflspec::tfl_fig_design_code(
-      d, output_id, setup = TRUE, save = FALSE), "libs"), error = function(e) NULL)))
-  }
   if (!identical(report_info(p, output_id)$type, "figure")) return(character())
   # (recorded beside the program's checksum, by the same inputs: a new
   # session's first save makes no program to ask it, R/program_hashes.R)
@@ -174,7 +176,7 @@
 .ard_functions_offered <- function(f = tflspec::tfl_ard_functions(installed = FALSE)) {
   needs <- lapply(f$call, .ard_fn_needs)
   pk <- unique(unlist(needs))
-  have <- stats::setNames(.pkg_installed(pk), pk)
+  have <- stats::setNames(.pkg_found(pk), pk)
   f$needs <- vapply(needs, function(n) paste(n[!have[n]], collapse = ","), "")
   # (one the installed version lacks, its package there: not listed, as before)
   f <- f[f$installed | nzchar(f$needs), , drop = FALSE]

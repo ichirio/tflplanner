@@ -70,7 +70,8 @@ test_that("the list chooses the report; the tables search the same way", {
     # comes back as input$target)
     expect_no_error(session$setInputs(`rp-pick` = "T-14-3-11"))
     session$setInputs(target = "T-14-3-11")
-    expect_match(output$`rp-list`$html, 'rp-now" data-id="T-14-3-11"', fixed = TRUE)
+    # (marked in place, rp-now: the list is not drawn again, #1203)
+    expect_identical(shiny::isolate(session$userData$current()), "T-14-3-11")
     # the folded chooser does nothing while the list is shown
     session$setInputs(`rp-compact` = "L-16-2-7")
     # the report list's and the runs' searches
@@ -143,4 +144,27 @@ test_that("a change of marks alone is put in place; anything else draws the list
   expect_identical(.report_marks_only(d, e5), character())
   m <- .report_mark_msg(stats::setNames(e2$state, e2$output_id)["T-1"], errors = "T-1")
   expect_match(m[["T-1"]]$title, .preview_error_words, fixed = TRUE)
+})
+
+test_that("a template report whose template has no argument of role population has a dash for its set; one with it, its set (canon 12-21)", {
+  home <- local_home()
+  local_test_series()
+  s <- suppressMessages(sample_study_copy(home))
+  p <- s$planner
+  base <- .report_rows(p)
+  # (the test series' template has no such argument: no set, no error)
+  o <- tflspec::tfl_output("T-NOSET", "table", template = list(name = "tflplanner_test/params", by = "TRT01A"))
+  p2 <- .spec_add_template(p, o)
+  rows <- .report_rows(p2)
+  expect_identical(rows$population[rows$output_id == "T-NOSET"], "\u2014")
+  expect_true(.report_tpl_no_set(p2, "T-NOSET"))
+  # (the other reports as before: a report of no template keeps its logic)
+  expect_identical(rows$population[match(base$output_id, rows$output_id)], base$population)
+  expect_false(any(vapply(base$output_id, function(id) .report_tpl_no_set(p2, id), NA)))
+  # (a template with it: the report's set)
+  o2 <- tflspec::tfl_output("T-SET", "table",
+                            template = list(name = "tflspec_v1/t_summary", population = "SAF", by = "TRT01A"))
+  p3 <- .spec_add_template(p2, o2, population = "SAF")
+  rows3 <- .report_rows(p3)
+  expect_identical(rows3$population[rows3$output_id == "T-SET"], "SAF")
 })

@@ -412,9 +412,10 @@ test_that("an answer that names a style only the study's copy has is read as rep
   o <- list(id = "T-1", kind = "table", template = list(name = "tflspec_v1/compact"))
   expect_null(.ai_answer_template(o, st))
   expect_identical(.ai_answer_template(o)$name, "tflspec_v1/compact")
-  # a figure answer: its own design, no template figure
+  # a figure answer: a report on that style, its own items (the same report
+  # with the study or without)
   txt <- c("```yaml", "tflspec_ai: {task: figure, version: 1, output_id: F-1}",
-           "template: {name: tflspec_v1/compact}", "layers: []", "```")
-  expect_null(.ai_parse(txt, "figure", st)$design$template)
-  expect_identical(.ai_parse(txt, "figure")$design$template$name, "tflspec_v1/compact")
+           "template: {name: tflspec_v1/compact}", "content: []", "```")
+  expect_identical(.ai_parse(txt, "figure", st)$report$template$name, "tflspec_v1/compact")
+  expect_identical(.ai_parse(txt, "figure")$report$template$name, "tflspec_v1/compact")
 })
