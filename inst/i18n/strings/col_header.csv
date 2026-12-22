@@ -19,7 +19,7 @@
 "default (center)","デフォルト（中央）"
 "the value columns","値の列"
 "What the header's {n} counts","見出しの {n} が数えるもの"
-"%s's own rows, as written to %s (edit them on the left). Study defaults fill what they leave out.","%s 自身の行（%s に書かれる内容。編集は左で）。足りないところは試験標準が補います。"
+"%s's own rows, saved in %s (edit them on the left). Study standard fills what they leave out.","%s 自身の行（%s に保存されます。編集は左で）。足りないところは試験標準が補います。"
 "No rows of its own: the study standard makes its page.","この帳票自身の行はありません。試験標準でページができます。"
 "Load a standard column header...","定型の列見出しを読み込む…"
 "Load a standard column header","定型の列見出しを読み込む"
