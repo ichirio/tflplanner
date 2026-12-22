@@ -522,7 +522,7 @@ study_ard_rows <- function(study, output_id) {
   runs <- list()
   for (i in which(!is.na(ok$path))) {
     id <- ids[i]
-    now <- .ard_hash_now(study, id)
+    now <- .ard_hash_accepted(study, id)
     r <- wst[wst$output_id == id, , drop = FALSE][1L, ]
     if (identical(.ard_row_state(study, r, now), "built")) next
     pth <- .ard_run_current(study, id, ok[i, ], now)
@@ -536,25 +536,58 @@ study_ard_rows <- function(study, output_id) {
   .bind_ard_parts(c(list(work_of(setdiff(ids, from_run))), unname(runs)))
 }
 
-# The fingerprint of an output's ARD definition as it is now
-.ard_hash_now <- function(study, id) {
-  tryCatch(tflspec::tfl_ard_spec_hash(structure(study$planner$ard, class = "tfl_ard_spec"), id,
-                                      dir = study$path,
-                                      codelists = .study_codelists(study$planner)),
-           error = function(e) NA_character_)
+# The ARD definition as the fingerprint reads it: the planner's own, with
+# what tflspec's .ard_spec_of_study() puts in -- the study's rounding (a
+# `rounding` row on the study sheet) and its adam_meta -- so that an ARD
+# built in the R console beside the app (tfl_build_ard(save = TRUE)) has the
+# fingerprint the app works out (tflplanner#1336).  `rounding`, `adam_meta`:
+# which of the two go in.  A study with no spec has neither.
+.ard_fp_spec <- function(study, rounding = TRUE, adam_meta = TRUE) {
+  a <- study$planner$ard
+  sp <- study$planner$spec$study
+  if (inherits(sp, "tfl_study_spec")) {
+    # (only a rounding the study sets: tflspec's own default is not a row)
+    rnd <- if (rounding && !is.null(sp$options$rounding)) tflspec::tfl_study_rounding(sp)
+    if (!is.null(rnd) && !"rounding" %in% a$study$key) {
+      a$study <- rbind(a$study, data.frame(key = "rounding", value = rnd, stringsAsFactors = FALSE))
+    }
+    if (adam_meta) a$adam_meta <- tflspec::.adam_meta_used(sp)
+  }
+  structure(a, class = "tfl_ard_spec")
 }
+
+# The fingerprints of an output's ARD definition that are "now": the first
+# is the current one (rounding and adam_meta counted, as tflspec's build has
+# them); then those an ARD made by the app's programs has, which are the
+# same definition: the one before rounding and adam_meta counted, and the
+# one of a program that is handed the adam_meta but no rounding (none of
+# them when it is the same fingerprint)
+.ard_hash_accepted <- function(study, id, spec = .ard_fp_spec(study)) {
+  cl <- .study_codelists(study$planner)
+  h <- function(sp) tryCatch(tflspec::tfl_ard_spec_hash(sp, id, dir = study$path, codelists = cl),
+                             error = function(e) NA_character_)
+  now <- h(spec)
+  if (is.na(now)) return(now)
+  same <- function(x) identical(unclass(x), unclass(spec))
+  other <- Filter(Negate(same), list(.ard_fp_spec(study, rounding = FALSE),
+                                     .ard_fp_spec(study, FALSE, FALSE)))
+  unique(c(now, vapply(other, h, "")))
+}
+
+# The fingerprint of an output's ARD definition as it is now
+.ard_hash_now <- function(study, id) .ard_hash_accepted(study, id)[1L]
 
 # The batch folder of the latest OK run of an output's ARD when that was made
 # from the definition as it is now (its ard_status.csv row has the
 # fingerprint), else NA: the design aids read its rows, read only, when the
 # working ARD does not have them
 .ard_run_current <- function(study, id, ok = .latest_ok(study, id, "ard"),
-                             now = .ard_hash_now(study, id)) {
+                             now = .ard_hash_accepted(study, id)) {
   pth <- ok$path[1L]
   if (is.na(pth)) return(NA_character_)
   rs <- .read_ard_status(study, root = pth)
   rs <- rs[rs$output_id == id, , drop = FALSE]
-  if (!nrow(rs) || is.na(now) || !identical(rs$definition[1L], now)) NA_character_ else pth
+  if (!nrow(rs) || is.na(now[1L]) || !rs$definition[1L] %in% now) NA_character_ else pth
 }
 
 # An output's ARD rows are there for the design aids to read: the working
@@ -649,11 +682,12 @@ study_ard_rows <- function(study, output_id) {
 }
 
 # One output's state from its row of ard_status.csv (an NA row: none) and the
-# definition's fingerprint now
+# definition's fingerprint now (`now`: the fingerprints that count as now,
+# .ard_hash_accepted())
 .ard_row_state <- function(study, r, now) {
   if (is.na(r$output_id)) "not built" else
     if (!is.na(r$error) && nzchar(r$error)) "error" else
-      if (!identical(r$definition, now) ||
+      if (!r$definition %in% now ||
           .setup_changed(.ard_recorded_setup(r), study$path)) "outdated" else "built"
 }
 
@@ -716,8 +750,7 @@ ard_status <- function(study, from = c("working", "run")) {
   a <- study$planner$ard
   ids <- .ard_report_ids(study$planner)
   if (!is.null(only)) ids <- ids[ids %in% only]
-  spec <- structure(a, class = "tfl_ard_spec")
-  cl <- .study_codelists(study$planner)
+  spec <- .ard_fp_spec(study)
   if (identical(from, "working")) {
     st <- .read_ard_status(study)
   } else {
@@ -739,7 +772,7 @@ ard_status <- function(study, from = c("working", "run")) {
       }
       failed <- .attempt_failed(att[i, ], ok[i, ])
     }
-    now <- tflspec::tfl_ard_spec_hash(spec, id, dir = study$path, codelists = cl)
+    now <- .ard_hash_accepted(study, id, spec)
     state <- if (failed) "error" else .ard_row_state(study, r, now)
     err <- if (failed) {
       if (!is.na(att$note[i]) && nzchar(att$note[i])) att$note[i] else "failed"
