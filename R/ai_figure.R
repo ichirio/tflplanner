@@ -3,24 +3,26 @@
 #  design, tfl_ai_parse(task = "figure")) as the figure's report file, and
 #  the figure drawn by tfl_ai_run()
 # ----------------------------------------------------------------------------
-#  The report file keeps the design's own form -- `data: {source: code,
-#  steps, stats}`, the layers as content items (`km_curve: {...}`), `plot:`
-#  and `template:` -- as tfl_convert_book(figures = "design") writes it:
-#  tfl_sheets_from_yaml() gives it back as the same design (its code
-#  identical), the one tflplanner's figure designer opens and draws with
-#  tfl_fig_design_code().
+#  The report file keeps the design's layers as content items
+#  (`km_curve: {...}`), `plot:` and `template:`; its data steps and
+#  statistics are written as the report's data rows and analysis items
+#  (tflspec::tfl_fig_content_from_design()), the form tflspec reads.
 # ============================================================================
 
 # The figure design of an answer as its report file (a tfl_output).
 .ai_fig_output <- function(design, id, ctx) {
   if (inherits(design, "tfl_ai_tpl_figure")) return(.ai_tpl_fig_output(design, id, ctx))
   y <- unclass(design)
-  # (the report's analysis set on its data, `data: {population: ITT}`: the
-  # program joins the records the steps read to its subjects, A2)
+  # (its data steps and statistics as data rows and analysis items; the
+  # report's analysis set on its subjects row, which the other rows take
+  # their subjects from)
   pop <- ctx$population$id
-  data <- c(list(source = "code"), if (length(pop)) list(population = pop))
-  if (length(y$data)) data$steps <- y$data
-  if (length(y$stats)) data$stats <- y$stats
+  dd <- if (length(y$data) || length(y$stats) || length(pop)) {
+    tflspec::tfl_fig_content_from_design(list(data = y$data, stats = y$stats, layers = list()),
+                                         population = if (length(pop)) pop)
+  }
+  data <- dd$data
+  ard <- if (length(dd$analysis)) list(analyses = dd$analysis)
   content <- lapply(y$layers %||% list(), function(l) {
     tflspec::tfl_item(l$layer %||% "layer", l[setdiff(names(l), "layer")])
   })
@@ -31,7 +33,7 @@
   tpl <- if (tflspec::.conv_is_tpl_spec(y$template)) y$template else
     list(name = paste0(ctx$series %||% tflspec::.style_series_default, c("/page_standard", "/style_figure")))
   o <- tflspec::tfl_output(id, kind = "figure", label = if (length(ttl)) ttl[1L] else NA_character_,
-                  data = data, content = content, template = tpl, page = list(),
+                  data = data, ard = ard, content = content, template = tpl, page = list(),
                   study = ctx$study_dir)
   for (k in c("ggplot2_version", "plot", "plots", "compose")) {
     if (length(y[[k]])) o[[k]] <- y[[k]]

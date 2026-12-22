@@ -130,8 +130,6 @@
 "Columns added from the subjects' data: none to add (this data is the subjects' data itself).","被験者のデータから加える列：ありません（このデータが被験者のデータそのものです）。"
 "The stack once more without its grouping variables (.overall = TRUE): the Total column of a table.","スタックをグループ変数なしでもう一度（.overall = TRUE）：Table の Total 列になる。"
 "and over all","全体でも"
-"Data steps: %d","データの手順: %d"
-"No data step yet: start the figure in step %s","データの手順はまだありません：手順 %s で Figure を始めてください"
 "ARD: made","ARD: 作成済み（読み込み済み）"
 "ARD: outdated (make it again)","ARD: 古くなっています（作り直してください）"
 "ARD: stopped with an error","ARD: エラーで止まりました"

@@ -293,6 +293,16 @@ tfl_ai_check <- function(answer, context = NULL, adam = NULL) {
       }
     }
   }
+  # (the report's data rows, each from its dataset)
+  dr <- attr(design, "data_rows", exact = TRUE)
+  for (i in seq_along(dr)) {
+    if (length(dr[[i]]$from) == 1L) {
+      rows[[length(rows) + 1L]] <- data.frame(
+        part = sprintf("data[%d] %s", i, dr[[i]]$id %||% ""),
+        dataset = as.character(dr[[i]]$from), stringsAsFactors = FALSE
+      )
+    }
+  }
   if (length(rows)) do.call(rbind, rows) else
     data.frame(part = character(), dataset = character())
 }

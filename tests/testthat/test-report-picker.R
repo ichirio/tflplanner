@@ -70,7 +70,8 @@ test_that("the list chooses the report; the tables search the same way", {
     # comes back as input$target)
     expect_no_error(session$setInputs(`rp-pick` = "T-14-3-11"))
     session$setInputs(target = "T-14-3-11")
-    expect_match(output$`rp-list`$html, 'rp-now" data-id="T-14-3-11"', fixed = TRUE)
+    # (marked in place, rp-now: the list is not drawn again, #1203)
+    expect_identical(shiny::isolate(session$userData$current()), "T-14-3-11")
     # the folded chooser does nothing while the list is shown
     session$setInputs(`rp-compact` = "L-16-2-7")
     # the report list's and the runs' searches

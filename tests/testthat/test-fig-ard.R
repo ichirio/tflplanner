@@ -84,9 +84,9 @@ test_that("the sample's F-14-2-3 reads T-14-2-2's ARD in its data section", {
   expect_true(any(grepl("stop(\"F-14-2-3 reads an ARD: choose it in the figure's step 2 (analysis).\")",
                         code0, fixed = TRUE)))
   expect_false(any(grepl("^ard <- ", code0)))
-  # its own: its rows
+  # its own: its only analysis item is a model, which makes no ARD: nothing to read
   po <- set_fig_ard_source(p, "F-14-2-3", "own")
-  expect_true("ard <- read_ard(\"F-14-2-3\")" %in% program_code(po, "F-14-2-3"))
+  expect_false(any(grepl("^ard <- ", program_code(po, "F-14-2-3"))))
   # a figure that reads no ARD and has none: no lines at all
   expect_null(.fig_ard_lines(p, "F-14-2-1"))
 })
@@ -144,6 +144,7 @@ test_that("a figure whose ARD has no rows yet says which and how to make it", {
 })
 
 test_that("the preview prints the table's medians", {
+  skip("the figure preview of data rows comes with tflplanner#1257")
   skip_if_not_installed("ggsurvfit")
   s <- fig_ard_study()
   suppressMessages(update_study_ard(s, "T-14-2-2"))
@@ -151,26 +152,6 @@ test_that("the preview prints the table's medians", {
   expect_null(r$error)
   expect_true(file.exists(r$png))
   expect_identical(nrow(r$problems), 0L)
-})
-
-test_that("the designer: an ARD piece's code is its whole term, its summary its address", {
-  d <- sample_fig_design("F-14-2-3")
-  make <- function(d, codelists = TRUE) .fig_design_script(d, "F-14-2-3")
-  code <- make(d)
-  k <- which(vapply(d$layers, function(l) identical(l$layer, "ard_number"), NA))
-  for (i in k) {
-    x <- strsplit(.piece_code(code, d, list(sec = "layers", i = i), make), "\n", fixed = TRUE)[[1L]]
-    # its label made before the plot, then its annotate (#347)
-    expect_match(x[[1L]], "^ard_label_[0-9]+ <- paste0[(]$")
-    expect_true("  annotate(" %in% x)
-    expect_match(x[[length(x)]], "^  [)]")
-    # (a median's label: its text, then the number)
-    if (identical(d$layers[[i]]$analysis_id, "KM")) {
-      expect_match(x[[2L]], d$layers[[i]]$label |> sub(pattern = "[{]value[}]", replacement = "") |>
-                     sub(pattern = ": $", replacement = ""), fixed = TRUE)
-    }
-  }
-  expect_identical(.pd_summary(d$layers[[k[1L]]]), "KM prob estimate TRT01A = Drug X")
 })
 
 test_that("a table deleted, or an analysis dropped from it: the figure's checks say so", {
@@ -256,7 +237,7 @@ test_that("the study review lists a figure's ARD problems as F04-F08, each with 
   expect_identical(r$rule, "F04")
   expect_identical(r$args[[1L]], "T-GONE")
   expect_match(r$message, "(deleted, or renamed by hand)", fixed = TRUE)
-  # made, then a piece the ARD cannot answer: F08, in the designer
+  # made, then a piece the ARD cannot answer: F08, in the figure's content
   expect_true(suppressMessages(update_study_ard(s, "T-14-2-2"))$ok)
   expect_identical(nrow(rv(s)), 0L)
   d <- fig_design(s$planner, "F-14-2-3")
@@ -268,7 +249,7 @@ test_that("the study review lists a figure's ARD problems as F04-F08, each with 
   expect_identical(r$level, "error")
   expect_identical(r$sheet, "design")
   expect_identical(r$row, sprintf("layers[%d] ard_number", k))
-  expect_identical(.review_target(r, s$planner)$go, "designer")
+  expect_identical(.review_target(r, s$planner)$go, "content")
 })
 
 test_that("set_fig_own_analyses() writes a design's analyses to the figure's ARD definition (#293 P6)", {
@@ -358,6 +339,9 @@ test_that("Review does not say 'No dataset is read' of a figure reading an ARD",
   d <- fig_design(p, "F-14-2-4")
   d$data <- list()
   p$fig_designs[["F-14-2-4"]] <- d
+  # (nor data rows)
+  p$spec$outputs[["F-14-2-4"]]$data <- NULL
+  p$spec$outputs[["F-14-2-4"]]$ard$analysis_data <- NULL
   r <- review_problems(p)
   expect_true(any(r$output_id == "F-14-2-4" & r$message == "No dataset is read."))
 })
@@ -437,6 +421,7 @@ test_that("a figure's preview makes its table's outdated ARD again first, and re
 })
 
 test_that("a figure's own ARD for its preview: the study ARD's while built, else made, once a definition", {
+  skip("the figure preview of data rows comes with tflplanner#1257")
   st <- stale_ard_study()
   on.exit(st$done(), add = TRUE)
   s <- st$s

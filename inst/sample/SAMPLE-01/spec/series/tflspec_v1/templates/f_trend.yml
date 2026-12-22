@@ -46,7 +46,7 @@ params:
     tier: required
     description: The analysis set adsl_sub keeps (data.yml's populations); no
       default -- labs and vital signs are the safety set's, an efficacy
-      value the efficacy set's (canon 12-11).
+      value the efficacy set's.
   where:
     type: r
     input: condition

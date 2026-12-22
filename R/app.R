@@ -48,13 +48,13 @@
 .type_notes <- list(
   table = "Table: made from the ARD and the table definition.",
   listing = "Listing: the records of a dataset, in columns you define.",
-  figure = "Figure: made with the designer (layers on ggplot()), from a template or empty.")
+  figure = "Figure: made from a template or empty, in the common report editor (the content step).")
 
 # Where each kind of report is made, in the order of the work: the page
 # (go()'s name) and the button's words.
 .type_moves <- list(
   table = c(ard = "Go to ARD", tables = "Make the table"),
-  figure = c(designer = "Make the figure"),
+  figure = c(content = "Make the figure"),
   listing = c(lf = "Make the listing"))
 
 # The top tabs a kind of report has nothing on: shown faded while such a
