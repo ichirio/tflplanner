@@ -130,8 +130,9 @@ combine_batch_reports <- function(study, batch = NULL, set = NULL) {
     dir.exists(file.path(dir, study_layout()[["spec"]])) &&
     !is.null(tryCatch(suppressWarnings(suppressMessages(tflspec::tfl_read_study_spec(dir))),
                       error = function(e) NULL))
-  if (!own) return(list(rows = read(study$path), spec = "study"))
-  r <- read(dir)
+  # (a form this tflspec refuses may show only when the reports are read)
+  r <- if (own) tryCatch(read(dir), tflspec_spec_form = function(e) NULL)
+  if (is.null(r)) return(list(rows = read(study$path), spec = "study"))
   since <- setdiff(study$planner$outputs$output_id, r$output_id)
   if (length(since)) {
     now <- read(study$path)
