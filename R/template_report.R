@@ -381,10 +381,16 @@
 # dataset, ADSL -- as a table's vars(<id>) reads it); NULL when the study
 # has no such dataset
 .tpl_dataset_columns <- function(data, dataset) {
+  d <- .tpl_dataset_named(data, dataset)
+  if (!is.null(d)) names(data[[d]])
+}
+
+# ... the study's dataset it is, by name; NULL for none
+.tpl_dataset_named <- function(data, dataset) {
   ds <- toupper(as.character(dataset %||% "")[1L])
   if (is.na(ds) || !nzchar(ds)) return(NULL)
   for (d in unique(c(ds, sub("_.*$", "", ds)))) {
-    if (!is.null(data[[d]])) return(names(data[[d]]))
+    if (!is.null(data[[d]])) return(d)
   }
   NULL
 }
@@ -1008,8 +1014,19 @@
       .tpl_dataset_columns(data, from) %||% .tpl_dataset_columns(data, w) %||%
         .tpl_columns(data, dataset)
     },
-    levels = function(what = NULL) .tpl_levels(data, as.character(what %||% NA_character_)[1L], dataset),
+    # (levels(PARAMCD, <data>): of the data row's or the dataset named, and
+    # of no other; with none named, of the report's dataset -- the
+    # template's dataset pick -- first)
+    levels = function(what = NULL, of = NULL) {
+      what <- as.character(what %||% NA_character_)[1L]
+      w <- as.character(of %||% "")[1L]
+      k <- if (has_rows && !is.na(w)) match(w, rows$id) else NA_integer_
+      s <- .tpl_dataset_named(data, if (!is.na(k)) rows$from[[k]]) %||% .tpl_dataset_named(data, w)
+      if (!is.null(s)) return(.tpl_levels(data[s], what, s))
+      .tpl_levels(data, what, dataset %||% .tpl_source_dataset(args, params))
+    },
     args = args,
+    defaults = lapply(params, function(p) if (is.list(p)) p$default),
     params = names(params))
 }
 
