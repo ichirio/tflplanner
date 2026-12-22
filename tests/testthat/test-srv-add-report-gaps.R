@@ -253,6 +253,7 @@ test_that("Add from a template writes the report with its template, the argument
     expect_identical(add_nav(shown, "step"), "data")
     # the panes of a template table
     session$setInputs(target = "T-ZZ-5", nav = "make", step = "content", content_nav = "content")
+    tpl_reopen(session, "T-ZZ-5")
     expect_match(add_html(output$tpl_card_ard$html), 'id="tpl_tflspec_v1_t_summary__missing_row"', fixed = TRUE)
     # the template itself: one card above the steps
     expect_match(add_text(output$tpl_card_head$html), "Convert to code", fixed = TRUE)
