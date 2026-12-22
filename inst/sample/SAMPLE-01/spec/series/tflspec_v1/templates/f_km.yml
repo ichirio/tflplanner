@@ -27,7 +27,9 @@
 # analysis rows -- KM and EVENTS for the groups, COX only for a hazard
 # ratio, LOGRANK only for a p-value -- each placed only when asked for
 # (`when:` on a derived value, SR0104); a comparison asked of one group
-# stops before them (tfl_check_groups() on the records, SR0940).
+# stops before them (tfl_check_groups() on the records, SR0940).  The
+# intervals are at conf_level, the curves' and COX's alike; `ard_arg:`
+# declares it, so tfl_check_spec() warns of a row at another level (SR0988).
 name: f_km
 label: KM curves
 extends: [page_standard, style_figure]
@@ -122,6 +124,7 @@ params:
     type: number
     input: text
     default: !series conf_level
+    ard_arg: conf.level
     step: analysis
     tier: other
     description: The level of the confidence interval of the curves (0.95 is 95%).
@@ -393,8 +396,6 @@ derive:
   risk_cells: {each: "{risktable_stats}", to: "{ifelse(n.risk == 0 & n.event == 0 & n.censor == 0, '', {item})}"}
   risk_default_labels: {value: {n.risk: At Risk, cum.event: Events, cum.censor: Censored, n.event: Interval Events, n.censor: Interval Censored}}
   risk_headings: {pick: "{risktable_stats}", from: "{risktable_labels}", else: "{risk_default_labels}"}
-  # adtte_sub's records: the parameter, and the where param after it
-  rec_where: {if: "{where}", then: 'PARAMCD == "{param}" & ({where})', else: 'PARAMCD == "{param}"'}
   use_linetypes: {if: "{linetypes}", then: true}
   use_colours: {if: "{colours}", then: true}
   use_palette: {if: "{colours}", else: true}
@@ -433,7 +434,7 @@ data:
     from: "{from}"
     subjects_in: adsl_sub
     add: ["{by}"]
-    where: !r "{rec_where}"
+    where: [!r 'PARAMCD == "{param}"', !r "{where}"]
     then: !r "{rec_then}"
   # the comparisons' data: the levels with no subject dropped, the first one the
   # Cox model's reference: ref_group, else the first group with subjects

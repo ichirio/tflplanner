@@ -142,7 +142,9 @@ test_that("a map's candidates are light rows: only the values typed over are rea
 test_that("pick, picks and table fields offer \"(none)\"; a table drawn for it is no edit", {
   pick <- shiny::selectizeInput("p", "P", c("", "adsl_sub"))
   html <- as.character(.tpl_none_wrap(pick, "p", "pick", list(name = "p"), FALSE))
-  expect_match(html, "value=\"(none)\"", fixed = TRUE)
+  # (the button, as every field has it; no item while it has a value)
+  expect_match(html, "tplNone(&#39;p&#39;, this)", fixed = TRUE)
+  expect_false(grepl("value=\"(none)\"", html, fixed = TRUE))
   picks <- shiny::selectizeInput("q", "Q", c("a", "b"), multiple = TRUE)
   expect_match(as.character(.tpl_none_wrap(picks, "q", "picks", list(name = "q"), TRUE)),
                "value=\"(none)\" selected", fixed = TRUE)

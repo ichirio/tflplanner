@@ -101,6 +101,7 @@ params:
     type: number
     input: text
     default: !series conf_level
+    ard_arg: conf.level
     step: analysis
     tier: other
     description: The level of the confidence interval of the curves (0.95 is 95%).
@@ -228,8 +229,6 @@ derive:
   y_label_survival: {if: "{y_type}", is: survival, then: Survival Probability}
   y_label_risk: {if: "{y_type}", is: risk, then: Cumulative Probability}
   y_title: {last: ["{y_label_survival}", "{y_label_risk}", "{y_label}"]}
-  # adtte_sub's records: the parameter, and the where param after it
-  rec_where: {if: "{where}", then: 'PARAMCD == "{param}" & ({where})', else: 'PARAMCD == "{param}"'}
   use_linetypes: {if: "{linetypes}", then: true}
   linetype_item: {if: "{linetypes}", then: {values: "{linetypes}"}}
   colour_item: {if: "{colours}", then: {values: "{colours}"}}
@@ -243,7 +242,7 @@ data:
     from: "{from}"
     subjects_in: adsl_sub
     add: ["{by}"]
-    where: !r "{rec_where}"
+    where: [!r 'PARAMCD == "{param}"', !r "{where}"]
     then: !r 'tte_time("{time_unit}")'
 content:
   - ggsurvfit:

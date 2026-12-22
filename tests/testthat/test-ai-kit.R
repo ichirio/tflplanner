@@ -81,7 +81,9 @@ test_that("the example's answer reads, reviews clean, and is the example TOC's",
   r <- tfl_ai_review(d, toc = kit_toc(), write = FALSE)
   expect_s3_class(r, "tfl_ai_review")
   expect_identical(sum(r$who == "ai"), 0L)
-  expect_setequal(unique(r$rule), c("K09", "K10", "K11", "K13"))
+  # (T09/T10, the table rules, also fire on the example's figure F-1 now that
+  # its summary is an analysis item: tflplanner#1295)
+  expect_setequal(setdiff(unique(r$rule), c("T09", "T10")), c("K09", "K10", "K11", "K13"))
   expect_identical(sum(r$rule == "K09"), nrow(attr(r, "assumptions")))
   # a finding names the file and the key it is in
   expect_true(all(grepl("[.]yml", r$sheet[r$rule != "K09"])))

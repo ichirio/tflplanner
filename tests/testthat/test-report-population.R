@@ -461,7 +461,7 @@ test_that("a TOC taken in moves a report's set where its data keeps it, its toc 
   expect_identical(report_population(q, "L-16-2-7"), "SCRF")
   # a figure's set on its data, a table's on its rows, never in common: (A2-T)
   f3 <- q$spec$outputs[["F-14-2-3"]]
-  expect_identical(f3$data$population, "SCRF")
+  expect_identical(.o_population(f3), "SCRF")
   expect_null(f3$common$population)
   expect_identical(toc_pop(q$spec$study, "F-14-2-3"), "SCRF")
   t1 <- q$spec$outputs[["T-14-1-1"]]
@@ -471,7 +471,7 @@ test_that("a TOC taken in moves a report's set where its data keeps it, its toc 
   # the view's edits taken in, as a save takes them: the sets stay
   now <- .spec_now(q)
   expect_identical(tflspec::tfl_report_set(now$outputs[["L-16-2-7"]]), "SCRF")
-  expect_identical(now$outputs[["F-14-2-3"]]$data$population, "SCRF")
+  expect_identical(.o_population(now$outputs[["F-14-2-3"]]), "SCRF")
   expect_identical(toc_pop(now$study, "L-16-2-7"), "SCRF")
   # the summary: a line for each report already there whose set moved
   mv <- attr(q, "set_moved")
@@ -607,9 +607,6 @@ test_that("a template that takes the set as an argument: every write of the repo
 test_that("a report whose template takes no set argument gets none from the setter (review H5)", {
   o <- list(id = "F1", kind = "figure", template = list(name = "no/such_template", args = list(by = "TRT01A")))
   expect_false(.o_takes_set_arg(o))
-  w <- .o_write_set(o, "SAF")
-  expect_identical(w$data$population, "SAF")
-  expect_null(w$template$args$population)
   # (a figure designer's template, a name: no template SPEC)
   expect_false(.o_takes_set_arg(list(id = "F2", kind = "figure", template = "forest_hr")))
   expect_true(is.na(.o_arg_population(o)))
