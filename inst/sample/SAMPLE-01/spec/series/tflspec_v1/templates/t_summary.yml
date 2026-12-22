@@ -262,7 +262,7 @@ params:
     default: !series empty_text
     step: content
     tier: usual
-    description: The sentence shown in place of the rows when every count is 0 in every column (plan_empty, when all_zero); empty for the 0 rows as they are.
+    description: The sentence shown in place of the rows when the table has no record at all (no subject has one); empty for the 0 rows as they are.
 derive:
   # the percentages' denominator: the row denominator names, else the one
   # the header's N counts (canon 11-28, CANON-6: two params, the same row
@@ -276,8 +276,8 @@ derive:
   # something to summarise: a continuous or a categorical variable
   any_vars: {if: "{continuous}", then: true, else: "{categorical}"}
   # plan_empty's arguments, or nothing (no card): the sentence alone, no
-  # column header, when every count is 0 (spec 3-1-13, 3-9-14, 3-9-14-1)
-  summary_empty: {if: "{empty_text}", then: {text: "{empty_text}", when: all_zero, position: replace}}
+  # column header, when the table has no record (spec 3-1-13, 3-1-13-2, 3-9-14, 3-9-14-1)
+  summary_empty: {if: "{empty_text}", then: {text: "{empty_text}", when: !r "records_none(ard)", position: replace}}
 check:
   - fail: {if: "{any_vars}", else: true}
     message: "Give continuous or categorical (or both): the variables of the rows."
