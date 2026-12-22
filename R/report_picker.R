@@ -42,7 +42,8 @@
 # it failed, later than its last good run), "not run" (no run made it),
 # "outdated" (its program, or a file it sources, is not the run's, or it was
 # made with another study setup, or the ARD it prints changed), "ok".  The
-# same reader as study_status() (.report_run_state()); study_status() says
+# same reader as study_status() (.report_run_state()); the ARD's own state is
+# the list's to add (.report_state()), study_status() has it in; it says
 # more (a program edited by hand, a definition not saved yet) by writing
 # every program again, which takes a while for a big study.  `preview_error`:
 # the last preview failed (a design aid's fact, shown in the tooltip only).

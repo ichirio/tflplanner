@@ -51,4 +51,5 @@ analysis:
     missing_text: "{missing_label}"
     baseline_total: "{baseline_total}"
     post_total: "{post_total}"
+    args: !r overall = {total}
     formats: "{formats}"

@@ -118,6 +118,9 @@ details.ard-fn[open] .ard-fn-closed, details.ard-fn:not([open]) .ard-fn-open { d
 .rp-assist { background: var(--bs-tertiary-bg, #f6f7f9); }
 .rp-inherited td { color: #6b7280; }
 .rhandsontable.html-fill-item { flex: none !important; }
+/* a table or a page at its full size: the dialog as wide as the window (the
+   dialog itself scrolls, nothing in it does) */
+.modal-dialog:has(.rp-full) { max-width: calc(100vw - 2rem); }
 .rp-pv { font-family: Consolas, 'Courier New', monospace; font-size: 12px;
   border-collapse: collapse; width: 100%; margin-bottom: 1rem; }
 .rp-pv thead { border-top: 1px solid #333; border-bottom: 1px solid #333; }
@@ -430,8 +433,8 @@ app_ui <- function(lang = "en") {
       class = "small text-muted",
       shiny::tags$summary(t("What do these mean?")),
       shiny::p(shiny::strong(t("A report")), ": ",
-               t("its own rows. Where it has none, it uses the study defaults.")),
-      shiny::p(shiny::strong(t("Study defaults")), ": ",
+               t("its own rows. Where it has none, it uses the study standard.")),
+      shiny::p(shiny::strong(t("Study standard")), ": ",
                t("rows whose output_id is blank: only the study's tokens, the statistics' decimals and the report files' settings. The study's look (the page header, the run-information footer, the usual cell template ...) is its copy of its series: change it in step 4 page.")),
       shiny::p(shiny::strong(t("ALL")), ": ",
                t("every row of every report and the defaults at once, with output_id shown: for bulk edits and pasting from Excel.")),
@@ -627,7 +630,7 @@ app_ui <- function(lang = "en") {
     .stage_fold_bar("page", lang),
     # (a template report's "page" arguments)
     shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_card_page")),
-    pane_head(t("The page"), t("The page of the report chosen on the left: its titles, footnotes, its own header or footer, and values of your own to insert ({STUDY} ...). Study defaults = every report's.")),
+    pane_head(t("The page"), t("The page of the report chosen on the left: its titles, footnotes, its own header or footer, and values of your own to insert ({STUDY} ...). Study standard = every report's.")),
     shiny::tags$style(shiny::HTML(.page_form_css)),
     shiny::tags$script(shiny::HTML(.page_form_js)),
     # its page pattern (Standard, Compact ...): what it inherits

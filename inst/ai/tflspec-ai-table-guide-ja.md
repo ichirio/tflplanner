@@ -278,7 +278,7 @@ res <- tfl_ai_collect_answers(".")   # 下書きを読む・確かめる・書�
 res                                  # 依頼ごとに状態・帳票・次にすること
 ```
 
-tflplanner の「検査」も同じことをします。各依頼の下書きを、その依頼への回答として
+tflplanner の「チェック」も同じことをします。各依頼の下書きを、その依頼への回答として
 読み、依頼と照らして確かめ（schema、解析、すべてのデータセットと変数を ADaM の
 要約と、試験のファイル）、書き直します。列幅が補われ、仮定に番号が付き
 （`spec/_assumptions.yml`）、`ai:` ブロックは残ります。表示は、依頼ごとの状態
@@ -315,7 +315,7 @@ tfl_ai_run(".")   # もう一度確かめ、帳票ごとに ARD と RTF: ai/outp
 | `tfl_ai_confirm()` | エージェントが要確認とした項目 |
 | `tfl_ai_run()` | 確かめた後、帳票ごとに ARD と RTF。`ai/status.md` |
 | `tfl_ai_adopt()` | 確かめた下書きを試験の `spec/outputs/` へ |
-| `tfl_ai_compare()` | 帳票ごとに 1 行: テンプレートか帳票 SPEC か、値の数、検査、直し（`ai/compare.csv`） |
+| `tfl_ai_compare()` | 帳票ごとに 1 行: テンプレートか帳票 SPEC か、値の数、チェック、直し（`ai/compare.csv`） |
 | `tfl_build_ard()` | ARD。エラーの帳票を探すときは 1 本ずつ: `output_id = "T-14-1-1"` |
 | `tfl_content_run()`, `tfl_report()` | 表とページ → RTF |
 
@@ -350,7 +350,7 @@ R で、エージェントではありません。
 
 | レベル | エージェントが読むもの |
 |---|---|
-| `0` | 検査の結果: `ai/status.md`、直しの依頼 |
+| `0` | チェックの結果: `ai/status.md`、直しの依頼 |
 | `1` | ＋プログラム（`<id>.R`） |
 | `2` | ＋ facts（`<id>-facts.txt`） |
 | `3` | ＋出力: 図の PNG、表のページ |
