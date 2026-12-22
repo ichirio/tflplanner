@@ -388,6 +388,12 @@ test_that("in the app: a key typed on a template row writes {id, key}; cleared, 
 
 test_that("in the app: the datasets are made in the background, then shown (8-7-7-1)", {
   dc_server_report("TDC5")
+  made <- 0L
+  fig_setup <- .fig_setup_code
+  local_mocked_bindings(.fig_setup_code = function(...) {
+    made <<- made + 1L
+    fig_setup(...)
+  })
   shiny::testServer(server_for("TDC5"), {
     dc_open(session, output)
     pane <- function() paste(as.character(output$tpl_data_sets$html), collapse = "")
@@ -401,6 +407,13 @@ test_that("in the app: the datasets are made in the background, then shown (8-7-
     }
     expect_false(grepl("Making the datasets", pane(), fixed = TRUE))
     expect_match(pane(), "adsl_sub", fixed = TRUE)
+    # (the setup code is not written again for the same study)
+    n <- made
+    expect_gt(n, 0L)
+    session$setInputs(tpl_data_again = 1)
+    session$elapse(1000)
+    expect_match(pane(), "Making the datasets", fixed = TRUE)
+    expect_identical(made, n)
   })
 })
 
