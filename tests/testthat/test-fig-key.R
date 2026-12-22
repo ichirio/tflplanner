@@ -54,6 +54,7 @@ test_that("a save writes the card back as it was (an edit of the report)", {
   # and it still reads back into the planner
   s2 <- suppressMessages(open_study(s$path, home = k$home))
   expect_true("F-9" %in% s2$planner$outputs$output_id)
+  expect_identical(.fig_card_name(.fig_list(s2$planner, "F-9")), "km_curves")
 })
 
 test_that("the checks pass a card report, and say an argument the function does not take", {

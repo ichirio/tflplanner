@@ -6,9 +6,14 @@ req_vars <- data.frame(dataset = c("ADSL", "ADSL", "ADLB", "ADLB", "ADLB", "ADLB
                        variable = c("USUBJID", "TRT01A", "USUBJID", "PARAMCD", "PARAM", "AVAL"),
                        stringsAsFactors = FALSE)
 req_out <- function(analysis, population = "SAF", rows = list(group = "variable"), data = NULL) {
-  tflspec::tfl_set_report_set(spec_output("table", "T-1", label = "Labs",
+  o <- spec_output("table", "T-1", label = "Labs",
              ard = list(analysis_data = data, analyses = list(analysis)),
-             content = list(tflspec::tfl_item("table_plan", list(cols = "TRT01A", rows = rows)))), population)
+             content = list(tflspec::tfl_item("table_plan", list(cols = "TRT01A", rows = rows))))
+  # (the set on a subjects row: the setter stops on a report with none)
+  if (length(population) && !is.na(population[1L]) && nzchar(population[1L])) {
+    o$data <- list(list(id = "adsl_sub", from = "ADSL", population = population[1L]))
+  }
+  o
 }
 req_problems <- function(o) {
   p <- .ai_check_table_output(o, "outputs[1] T-1", list(populations = "SAF"), req_vars)

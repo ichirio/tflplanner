@@ -221,9 +221,6 @@ params:
     step: content
     tier: other
     description: The heading of each row of the number at risk table.
-derive:
-  # adtte_sub's records: the parameter, and the where param after it
-  rec_where: {if: "{where}", then: 'PARAMCD == "{param}" & ({where})', else: 'PARAMCD == "{param}"'}
 data:
   - id: adsl_sub
     from: "{subject_from}"
@@ -233,7 +230,7 @@ data:
     from: "{from}"
     subjects_in: adsl_sub
     add: ["{by}"]
-    where: !r "{rec_where}"
+    where: [!r 'PARAMCD == "{param}"', !r "{where}"]
     then: !r 'tte_time("{time_unit}")'
 content:
   - sample_km_plot:

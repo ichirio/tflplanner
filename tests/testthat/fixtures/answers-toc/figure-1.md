@@ -1,30 +1,20 @@
-Here is the design of F-14-2-2.
+Here is F-14-2-2, a template report.
 
 ```yaml
 tflspec_ai: {task: figure, version: 1, output_id: F-14-2-2}
-template: km_simple
-data:
-- {step: read, dataset: ADTTE}
-- {step: param, value: OS}
-- {step: survfit, name: fit, time: AVAL, censor: CNSR, by: TRT01P}
-plot:
+template:
+  name: tflspec_v1/f_km
+  from: ADTTE
+  subject_from: ADSL
+  population: ITT
+  param: OS
+  by: TRT01P
+  time_unit: months
   x_label: Time (Months)
   y_label: Survival Probability
-  colour_by: TRT01P
-  palette: treatment
-  legend: inside
-  x_min: 0
-  y_min: 0
-  y_max: 1
-  y_by: 0.2
-  dpi: 300
-  base_size: 10
-  theme: boxed
-layers:
-- {layer: km_curve, linewidth: 0.3}
-- {layer: censor_mark, shape: plus, size: 3, stroke: 0.6}
+  legend_position: inside
 assumptions:
-- {output_id: F-14-2-2, where: data, item: arm, assumption: "the curves by the planned treatment, TRT01P (the Intent-To-Treat population)", question: "Planned (TRT01P) or actual (TRT01A) treatment for the curves?"}
-- {output_id: F-14-2-2, where: data, item: time, assumption: "AVAL is already in months (AVALU is MONTHS in the ADaM summary): no conversion", question: "Is OS's AVAL in months?"}
-- {output_id: F-14-2-2, where: plot, item: x axis, assumption: "the x axis' breaks are the default; the shell gives none", question: "Ticks every 6 months?"}
+- {output_id: F-14-2-2, where: template, item: arm, assumption: "the curves by the planned treatment, TRT01P (the Intent-To-Treat population)", question: "Planned (TRT01P) or actual (TRT01A) treatment for the curves?"}
+- {output_id: F-14-2-2, where: template, item: time, assumption: "the time axis in months, as the shell's; AVAL is converted from its unit (AVALU)", question: "Is OS's AVAL in months?"}
+- {output_id: F-14-2-2, where: template, item: x axis, assumption: "the x axis' breaks are the template's default; the shell gives none", question: "Ticks every 6 months?"}
 ```

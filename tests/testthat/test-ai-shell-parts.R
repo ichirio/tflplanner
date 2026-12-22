@@ -69,12 +69,12 @@ sheet_parts_book <- function(f) {
 }
 
 test_that("an answer in parts: what the request asked for, not a report too many", {
-  pr <- .ai_check_table(list(outputs = list(`t.15.1.5.1.a` = tflspec::tfl_set_report_set(spec_output("table", "t.15.1.5.1.a"), "SAF"),
-                                             `t.15.1.5.1.b` = tflspec::tfl_set_report_set(spec_output("table", "t.15.1.5.1.b"), "SAF"))),
+  pr <- .ai_check_table(list(outputs = list(`t.15.1.5.1.a` = spec_output_saf("t.15.1.5.1.a"),
+                                             `t.15.1.5.1.b` = spec_output_saf("t.15.1.5.1.b"))),
                         list(outputs = "t.15.1.5.1"))
   expect_false(any(grepl("has no report|was not asked for", pr$problem)))
   # another report's parts still are not asked for
-  pr2 <- .ai_check_table(list(outputs = list(`t.15.1.6.1.a` = tflspec::tfl_set_report_set(spec_output("table", "t.15.1.6.1.a"), "SAF"))), list(outputs = "t.15.1.5.1"))
+  pr2 <- .ai_check_table(list(outputs = list(`t.15.1.6.1.a` = spec_output_saf("t.15.1.6.1.a"))), list(outputs = "t.15.1.5.1"))
   expect_true(any(grepl("was not asked for", pr2$problem)))
 })
 

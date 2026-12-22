@@ -5,7 +5,7 @@
 "only when %s is one of %s","%s が %s のいずれかのときだけ"
 "not placed: %s has no value","置いていません（%s に値が無い）"
 "not placed: %s is %s","置いていません（%s が %s）"
-"Placed only when a condition holds:","条件を満たすときだけ置くもの:"
+"Parts placed on a condition (%d)","条件で置く部品 (%d)"
 "on","オン"
 "off","オフ"
 "This card is placed only when the condition holds.","このカードは、条件を満たすときだけ置きます。"

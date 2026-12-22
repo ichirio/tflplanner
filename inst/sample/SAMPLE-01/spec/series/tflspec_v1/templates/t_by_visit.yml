@@ -49,7 +49,7 @@ params:
     tier: required
     description: The analysis set adsl_sub keeps (data.yml's populations); no
       default -- labs and vital signs are the safety set's, an efficacy
-      summary the efficacy set's (canon 12-11).
+      summary the efficacy set's.
   where:
     type: r
     input: condition
@@ -72,11 +72,12 @@ params:
     type: string
     input: pick
     choices: study_data
+    sample: ADVS
     required: true
     step: data
     tier: required
     description: The BDS dataset of the records (the data row rec_sub's
-      from), e.g. ADLB, ADVS or ADEG; no default (canon 11-18 V1).
+      from), e.g. ADLB, ADVS or ADEG; no default.
   subject_from:
     label: {en: "Dataset of the subjects", ja: "被験者のデータセット"}
     type: string
@@ -201,7 +202,7 @@ params:
     tier: other
     description: "The printed text of the values, a variable's codes to their
       text (PARAMCD, the visits).  By default PARAMCD takes the study's code
-      list of that name (canon 11-23 Q3); a list the study has not got is
+      list of that name; a list the study has not got is
       left out, the codes printed."
   value_label:
     type: string
@@ -304,10 +305,8 @@ params:
     tier: usual
     description: The heading of a parameter's page ({value} the parameter).
 derive:
-  # rec_sub's records: the parameters, and the where param after them
+  # rec_sub's parameters, as its where list's first condition writes them
   bv_params: {join: "{param}", sep: '", "'}
-  bv_param_where: {value: '{param_var} %in% c("{bv_params}")'}
-  bv_rec_where: {if: "{where}", then: "{bv_param_where} & ({where})", else: "{bv_param_where}"}
   # the Total column (the item's overall: its calls again without the
   # groups), its value and change; nothing when off
   bv_total: {if: "{total}", then: {direction: cols, label: "{total_label}", over: ["{by}"], position: last}}
@@ -342,7 +341,7 @@ data:
     from: "{from}"
     subjects_in: adsl_sub
     add: ["{by}"]
-    where: !r "{bv_rec_where}"
+    where: [!r '{param_var} %in% c("{bv_params}")', !r "{where}"]
 analysis:
   - id: BIGN
     label: Subjects per group

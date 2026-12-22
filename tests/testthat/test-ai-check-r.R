@@ -329,7 +329,7 @@ test_that("6-4-5-3: a figure card's text the program writes as code is checked",
   d <- withr::local_tempdir()
   writeLines(c("id: F-1", "kind: figure", "label: Fictional figure",
                "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_figure]}",
-               "data: {source: code, steps: [{step: read, dataset: ADSL}]}",
+               "data: [{id: adsl_sub, from: ADSL}]",
                "content:",
                "  - scale_y_continuous: {labels: 'function(x) cat(x)'}",
                "  - stat_summary: {fun: cat, geom: point}"),

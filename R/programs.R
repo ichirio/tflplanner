@@ -83,13 +83,9 @@ report_info <- function(x, output_id) {
       l$dataset[!is.na(l$output_id) & l$output_id == output_id]
     },
     figure = {
-      d <- (x$fig_designs %||% list())[[output_id]]
-      steps <- d$data %||% list()
-      read <- unlist(lapply(steps, function(s)
-        if (isTRUE(s$step %in% c("read", "join"))) s$dataset))
-      # (a series template's figure reads its analysis data: its datasets)
+      # (a template's figure reads its analysis data: its datasets)
       ad <- .adata_rows(x, output_id)
-      read <- c(read, unlist(lapply(ad$data_id, .adata_datasets, ad = ad, po = x$ard$populations)))
+      read <- unlist(lapply(ad$data_id, .adata_datasets, ad = ad, po = x$ard$populations))
       if (length(read)) read else report_datasets(x, output_id)
     },
     character())
@@ -343,8 +339,7 @@ data_lines <- function(x, output_id, todo = TRUE) {
   .report_program(x, output_id, part = "data", todo = todo)
 }
 
-# A table of records (its YAML's `data: {source: dataset, ...}`), or a
-# listing (its YAML's `data:` rows, the last its records, spec 9-3): the code
+# A table of records, or a listing (its YAML's `data:` rows, the last its records, spec 9-3): the code
 # that makes its `data` -- the dataset, or the report's analysis data, its
 # analysis set's subjects, its condition, its order -- as a listing's data
 # part is written (tflspec::tfl_listing_code(part = "data")); NULL for a
@@ -374,7 +369,7 @@ data_lines <- function(x, output_id, todo = TRUE) {
   # would drop them, the content's has them.  A code report names its kind's
   # style, PR-3b: no template report.)
   from_template <- is.list(o$template) && !is.null(o$template$name) && .names_template(o, sp$study$dir)
-  converted <- !is.null(o) && !from_template && identical(o$data[["source"]], "dataset") &&
+  converted <- !is.null(o) && !from_template && identical(tflspec::tfl_content_source(o)$kind, "records") &&
     any(vapply(o$content %||% list(), function(it) identical(it$fn, "plan_listing"), NA)) &&
     any(nzchar(trimws(stats::na.omit(lf_rows(x, "listings", output_id)$content_more))))
   !is.null(o) && !inherits(o$content, "tfl_r") && (from_template || converted) &&
@@ -389,7 +384,7 @@ data_lines <- function(x, output_id, todo = TRUE) {
   if (.names_template(o, study$dir)) {
     o <- tflspec::tfl_resolve_output(o, study)
   }
-  own <- identical(o$data[["source"]], "dataset")
+  own <- identical(tflspec::tfl_content_source(o)$kind, "records")
   parts <- any(vapply(o$content %||% list(), function(it) identical(it$fn, "plan_append"), NA))
   if (!own && !parts) return(list())
   tflspec::tfl_data_code(o, study, ard = FALSE)
@@ -528,10 +523,12 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     }
   }
   if (identical(type, "figure")) {
-    out$design <- fig_design(x, output_id)
     src <- .fig_ard_source(x, output_id)
     src$step <- .step_no("ard")
     out$ard_source <- src
+    # (its list, the sheets' figures: what tflspec writes a figure from when
+    # the report's spec is not given, .fig_list())
+    out$design <- .fig_list(x, output_id)
     ad <- .adata_rows(x, output_id)
     out$adata <- list(ids = ad$data_id, reads = unique(unlist(lapply(ad$data_id, function(i)
       .adata_datasets(ad, i, x$ard$populations)))))
@@ -540,7 +537,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     # (written from the sheets -- no spec, or edits it has not taken in --
     # the figure's analysis set is still its data's `population:` as the
     # one reader says it, report_population(): tflspec makes its subjects
-    # from it, as the designer's code view does, .fig_rp_context(); A2-2)
+    # from it; A2-2)
     pop <- report_population(x, output_id)
     if (is.null(out$spec_output) && !is.na(pop)) {
       out$spec_output <- list(data = list(population = pop))
@@ -579,15 +576,16 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 # The whole study's table and report spec, kept for the next report of
 # the same definition: writing or checking every report's program (saving
 # a study, study_status()) built it once per report -- 0.2 s each, a minute
-# for 200 reports -- though it is the same for all of them
+# for 200 reports -- though it is the same for all of them.  The last two
+# are kept: a figure's page reads its size on the study and on the study
+# with the figure fitted to the page's body, in turn (#1203)
 .spec_cache <- new.env()
 .spec_object_last <- function(x, sheets, keys) {
   key <- list(x, sheets, keys)
-  if (!is.null(.spec_cache$key) && identical(.spec_cache$key, key)) return(.spec_cache$sp)
+  for (e in .spec_cache$kept) if (identical(e$key, key)) return(e$sp)
   if ("tokens" %in% sheets) x <- .with_population_tokens(x)
   sp <- .spec_object(x, sheets, keys)
-  .spec_cache$key <- key
-  .spec_cache$sp <- sp
+  .spec_cache$kept <- c(list(list(key = key, sp = sp)), utils::head(.spec_cache$kept, 1L))
   sp
 }
 
@@ -664,6 +662,15 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     identical(.planner_core(body), .planner_core(x$spec$base))
   spec <- if (!ahead) x$spec else {
     s <- if (own) tryCatch(.spec_now(x), error = function(e) NULL)
+    # (a view ahead by some reports' own rows alone: those reports bridged
+    # alone, .spec_sync(only =) -- an edit of one report bridged the whole
+    # study, 3.5 s each, #1203 G1; it bridges whole itself when the cut
+    # cannot hold)
+    if (!inherits(s$study, "tfl_study_spec") && !own && !is.null(x$spec$base)) {
+      ids <- tryCatch(.body_changed_reports(body, x$spec$base), error = function(e) NULL)
+      if (length(ids)) s <- tryCatch(.spec_sync(x, x$spec$meta, only = ids)$spec,
+                                     error = function(e) NULL)
+    }
     if (inherits(s$study, "tfl_study_spec")) s else .code_spec_bridged(x)
   }
   # (the study's page text as its sheets' cells mean it)
