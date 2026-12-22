@@ -41,6 +41,13 @@ test_that("a save bridges the edited reports alone and writes the same files as 
       set_page_cell(set_page_cell(p, "page", "paper_size", table, "a4"), "page", "paper_size", listing, "a4")
     },
     added = function(p) add_output(p, "T-NEW-1", type = "table"),
+    removed = function(p) remove_output(p, table),
+    moved_and_edited = function(p) {
+      p$outputs <- p$outputs[rev(seq_len(nrow(p$outputs))), , drop = FALSE]
+      rownames(p$outputs) <- NULL
+      p$outputs$description[match(table, p$outputs$output_id)] <- "An edited description"
+      p
+    },
     study_and_report = function(p) set_study_token(set_page_cell(p, "page", "paper_size", table, "a4"), "STATUS", "Final"))
   # the study copied, edited, saved, edited again and saved
   saved <- function(edit, cut) {
