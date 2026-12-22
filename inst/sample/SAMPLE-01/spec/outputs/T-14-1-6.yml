@@ -161,11 +161,13 @@ page:
   footer:
     '1':
       left: 'Screened subjects: all subjects of ADSL, screen failures included (a
-        column of their own).  Percentages of the column''s subjects.'
+        column of their own).  Percentages of the column''s subjects.  SD = Standard
+        Deviation.'
     '2':
       left: 'Asian sub-categories (ASIANSUB: Chinese, Japanese, Korean, Other) are
         derived for demonstration from the country (China, Japan, Korea; an Asian
         subject of another country: Other); they are not in the source data.  As an
-        EDC collects them, each race has its own sub-category column.'
+        electronic data capture (EDC) system collects them, each race has its own
+        sub-category column.'
 note: Demographics; race's Asian sub-categories as a block of their own
 

@@ -55,7 +55,7 @@ tokens:
 page:
   footer:
     '1':
-      left: x = censored.  The number at risk is that of Table 14.2.2.
+      left: x = censored.
   rtf_page:
     orientation: landscape
   report:
