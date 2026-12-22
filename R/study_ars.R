@@ -52,8 +52,6 @@ export_ars <- function(study, dir, profile = c("cdisc", "siera")) {
     .ard_spec(a), table_spec = .ars_table_spec(p),
     report_spec = .spec_object(p, report_sheets(), .study_keys$report),
     profile = profile, study_id = id, dir = study$path,
-    # a figure printing a table's analyses is an output that names them
-    references = .fig_ars_references(p),
     # siera: what each dataset has, for the groupings on a derived column
     columns = if (profile == "siera") .ars_columns(study, a))
   ck <- suppressMessages(tflspec::tfl_check_ars(ars))

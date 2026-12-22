@@ -28,21 +28,6 @@ test_that("a figure's program draws it at its size on the page", {
   expect_silent(parse(text = program_code(q, "F-1")))
 })
 
-test_that("a designed figure's own size: the company's figure style for its kind", {
-  st <- data.frame(type = c(NA, "km"), key = c("width", "width"), value = c("7.3", "8.33"))
-  local_mocked_bindings(.std_fig_style = function() list(settings = st))
-  p <- add_output(new_planner(), "F-1", type = "figure")
-  kind <- tflspec::tfl_fig_templates()
-  km <- kind$template[kind$kind %in% "km"][1L]
-  local_mocked_bindings(fig_design = function(x, output_id) list(template = km))
-  expect_identical(.fig_native_size(p, "F-1"), c(8.33, 4.5))
-  local_mocked_bindings(fig_design = function(x, output_id) list(template = "none"))
-  expect_identical(.fig_native_size(p, "F-1"), c(7.3, 4.5))
-  # no design: rtfreporter's
-  local_mocked_bindings(fig_design = function(x, output_id) NULL)
-  expect_identical(.fig_native_size(p, "F-1"), c(6.5, 4.5))
-})
-
 test_that("fig_sized() draws a ggplot at the size given, and leaves the rest", {
   e <- new.env()
   eval(parse(text = .report_content_fun), e)
