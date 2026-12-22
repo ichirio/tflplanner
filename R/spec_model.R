@@ -1074,9 +1074,22 @@
 # (for the screens that will read and write the spec's items themselves)
 
 # The spec with the view's edits in it (NULL: the planner has none)
+#
+# (read, never saved: a view ahead of its spec by some reports' own rows
+# alone has those reports bridged alone, as .code_spec() -- the page step's
+# form bridged the whole study at each edit of a report, 3.5 s, #1203 G1;
+# .spec_sync() bridges whole itself when the cut cannot hold)
 .spec_now <- function(p, meta = p$spec$meta) {
   if (is.null(p$spec)) return(NULL)
-  .spec_sync(p, meta)$spec
+  .spec_sync(p, meta, only = if (identical(meta, p$spec$meta)) .spec_ahead_reports(p))$spec
+}
+
+# The reports a planner's view is ahead of its spec by, when it is by their
+# own rows alone (.body_changed_reports()); NULL when by anything else, by
+# nothing, or when there is no base to say
+.spec_ahead_reports <- function(p) {
+  if (is.null(p$spec$base)) return(NULL)
+  tryCatch(.body_changed_reports(.planner_body(p), p$spec$base), error = function(e) NULL)
 }
 
 # The study's spec, and a report as its file says it
