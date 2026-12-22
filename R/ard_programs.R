@@ -47,7 +47,7 @@
 #' all, or the ones named (`Rscript programs/ard/autoexec_ard.R T-14-1-1`)
 #' -- each in its own R process with its log in `logs/ard/`.
 #'
-#' @param spec An [tflspec::tfl_ard_spec()] (or the path of one).
+#' @param spec An [tflspec::tfl_ard_spec()].
 #' @param output_id The output.
 #' @param date The date stamped in the banner.
 #' @param dir The study folder: the fingerprint recorded with the ARD reads
@@ -85,9 +85,8 @@ ard_program_code <- function(spec, output_id, date = Sys.Date(), dir = ".",
 
 .ard_program_code <- function(spec, output_id, date = Sys.Date(), dir = ".",
                               codelists = NULL) {
-  x <- if (is.character(spec)) .read_ard_spec(spec) else spec
   ctx <- .live_context_args()
-  tflspec::tfl_ard_program(x, output_id, standards = .ard_standards(), dir = dir,
+  tflspec::tfl_ard_program(spec, output_id, standards = .ard_standards(), dir = dir,
                            codelists = codelists, attached = ctx$attached,
                            study_code = ctx$study_code, layout = study_layout(),
                            date = date, generator = .setup_generator())
