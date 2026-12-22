@@ -399,6 +399,10 @@ test_that("files added in the Data tab are copied into the folder and get a cata
     expect_true(file.exists(file.path(dest, "adae.rds")))
     expect_true(file.exists(file.path(dest, "readme.txt")))
     expect_true(any(grepl("2 files added to data/adam", note_texts(shown), fixed = TRUE)))
+    # one sent again: said as replaced
+    session$setInputs(data_upload = data.frame(name = "adae.rds", datapath = file.path(up, "adae.rds"),
+                                               stringsAsFactors = FALSE))
+    expect_true(any(grepl("Replaced in data/adam: adae.rds", note_texts(shown), fixed = TRUE)))
     # the data file has its row now, the text file does not
     ds <- ard_rows(rv$p, "datasets", "")
     expect_true("ADAE" %in% ds$dataset)

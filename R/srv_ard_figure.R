@@ -121,7 +121,7 @@
           href = "#", class = paste("small", .review_level_class[[l]]),
           onclick = sprintf("Shiny.setInputValue('review_goto', {id: %s, level: '%s', n: Math.random()}, {priority: 'event'}); return false;",
                             jsonlite::toJSON(id, auto_unbox = TRUE), l),
-          sprintf("%d %s", n, t(.review_level_words[[l]])))
+          .review_count(n, l, t))
       })
       parts <- Filter(Negate(is.null), parts)
       if (length(parts)) shiny::span(

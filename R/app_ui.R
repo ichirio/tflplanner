@@ -91,6 +91,9 @@ html.rp-ring body::before { visibility: visible; }
 html.rp-starting body::after { visibility: visible; background: rgba(255,255,255,.35); }
 html.rp-starting body::before { visibility: visible; }
 @keyframes rp-spin { to { transform: rotate(360deg); } }
+/* a button pressed, till the server has done it (.one_press_js); a short
+   act shows nothing */
+.rp-pressed { opacity: .5; cursor: progress; transition: opacity 0s .2s; }
 .rp-code textarea, .rp-code pre { font-family: Consolas, 'Courier New',
   monospace; font-size: 12.5px; }
 /* the code: as tall as the window lets it (the sticky column's), its
@@ -115,6 +118,9 @@ details.ard-fn[open] .ard-fn-closed, details.ard-fn:not([open]) .ard-fn-open { d
 .rp-assist { background: var(--bs-tertiary-bg, #f6f7f9); }
 .rp-inherited td { color: #6b7280; }
 .rhandsontable.html-fill-item { flex: none !important; }
+/* a table or a page at its full size: the dialog as wide as the window (the
+   dialog itself scrolls, nothing in it does) */
+.modal-dialog:has(.rp-full) { max-width: calc(100vw - 2rem); }
 .rp-pv { font-family: Consolas, 'Courier New', monospace; font-size: 12px;
   border-collapse: collapse; width: 100%; margin-bottom: 1rem; }
 .rp-pv thead { border-top: 1px solid #333; border-bottom: 1px solid #333; }
@@ -829,6 +835,7 @@ app_ui <- function(lang = "en") {
                             shiny::tags$style(shiny::HTML(.dlg_mark_css)),
                             shiny::tags$script(shiny::HTML(.dlg_mark_js)),
                             shiny::tags$script(shiny::HTML(.updating_js)),
+                            shiny::tags$script(shiny::HTML(.one_press_js)),
                             # (one busy mark, the page's: none per output)
                             shiny::useBusyIndicators(spinners = FALSE, pulse = FALSE),
                             shiny::tags$script(shiny::HTML(.report_pick_js)),
@@ -1027,7 +1034,7 @@ app_ui <- function(lang = "en") {
             .btn("report_batches", t("Report sets..."),
                   title = t("Report sets are made and chosen on the Runs tab: this opens it")),
             .btn("remove", t("Delete"), class = "btn-sm btn-outline-danger"),
-            .btn("up", "\u2191"), .btn("down", "\u2193"),
+            .btn("up", "\u2191", `data-rp-again` = NA), .btn("down", "\u2193", `data-rp-again` = NA),
             .btn("sort_ids", t("Sort by ID"),
                   title = t("Puts the whole list in the order of the numbers in the ids (T-14-1-2 before T-14-1-10)"))),
           .btn("toc_new", t("Take in a TOC..."), class = "btn-sm btn-outline-primary ms-auto")),

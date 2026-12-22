@@ -1124,8 +1124,6 @@
       }
       .tpl_from_badge(t("Default"), "default", t("The function's default"))
     }
-    # (a key argument's marker, small, beside its label)
-    key_tag <- function(x) .tpl_key_tag(x, t)
     # (`lab`: a data row's field it is the value of, R/data_card.R)
     row <- function(a, upper, lab = NULL) {
       x <- prm[[a]]
@@ -1141,9 +1139,7 @@
                       none = !is.null(nk),
                       # (its marks on the right of the label's line, as a field's switches)
                       label = shiny::span(class = "rp-tpl-arg-head", tpl_label(x, nk, lab),
-                                          # (a data row's field: no "Main", its card says which are)
-                                          shiny::span(class = "rp-tpl-arg-marks",
-                                                      if (is.null(lab)) key_tag(x), from)))
+                                          shiny::span(class = "rp-tpl-arg-marks", from)))
       back <- if (upper && !isTRUE(x$required) && a %in% chg) shiny::tags$button(
         type = "button", class = "btn btn-sm btn-outline-secondary rp-tpl-revert",
         title = t("Back to the default (the line is taken out of args)"),

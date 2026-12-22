@@ -23,8 +23,7 @@
   rel <- sub("^programs/", "", rel)
   dest <- file.path(dir, paste0(sub("[.][Rr]$", "", gsub("/", "_", rel, fixed = TRUE)),
                                 "_", format(Sys.time(), "%Y%m%d-%H%M%S"), ".R"))
-  file.copy(f, dest, overwrite = TRUE)
-  invisible(dest)
+  .keep_copy(f, dest, overwrite = TRUE)
 }
 
 # (its checksum, invisibly)
@@ -32,7 +31,7 @@
   at <- grep("^#  Generated  :", code)[1L]
   chk <- .body_hash(code)
   code <- append(code, paste("#  Checksum   :", chk), at)
-  writeLines(enc2utf8(code), f, useBytes = TRUE)
+  .save_write(f, writeLines(enc2utf8(code), f, useBytes = TRUE))
   invisible(chk)
 }
 
@@ -82,7 +81,7 @@
   y <- y[order(y$program), , drop = FALSE]
   rownames(y) <- NULL
   if (identical(y, x)) return(invisible(FALSE))
-  utils::write.csv(y, .def_file(dir), row.names = FALSE)
+  .save_write(.def_file(dir), utils::write.csv(y, .def_file(dir), row.names = FALSE))
   invisible(TRUE)
 }
 .program_checksum <- function(lines) {

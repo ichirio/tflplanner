@@ -212,8 +212,9 @@
     s <- rv$study
     rv$adopting <- FALSE
     shiny::removeModal()
-    out <- guarded(.apply_adoption(s, take))
+    out <- guarded(try_study(.apply_adoption(s, take)))
     if (is.null(out)) return()
+    say_save_notes(s$path)
     if (!identical(out, s)) {
       rv$study <- out
       rv$p <- rv$saved <- .study_spec_keys(out$planner)
@@ -242,9 +243,24 @@
     .use_study(NULL)
     bump()
   }
+  # A save of a study that did not finish (#1125): what putting it back did,
+  # and why a study cannot be opened, saved or run
+  say_save_notes <- function(root) {
+    for (n in .take_save_notes(root)) {
+      shiny::showNotification(.note_text(n, t), type = "warning", duration = .note_secs)
+    }
+  }
+  unfinished <- function(e) notify(.note_text(e, t), "error")
+  try_study <- function(expr) {
+    tryCatch(expr, tflplanner_save_unfinished = function(e) {
+      unfinished(e)
+      NULL
+    })
+  }
   set_study <- function(s) {
     rv$adopting <- FALSE
     .drop_study_notes()
+    say_save_notes(s$path)
     s$planner <- .study_spec_keys(s$planner)
     rv$study <- s
     # its programs as its setup has it (a study registered or made here
@@ -501,7 +517,10 @@
     base <- rv$study
     base$planner <- rv$saved
     base$meta[.study_fields()] <- rv$saved_meta
-    s <- tryCatch(reload_from_spec(id), tflplanner_spec_invalid = function(e) {
+    s <- tryCatch(reload_from_spec(id), tflplanner_save_unfinished = function(e) {
+      unfinished(e)
+      NULL
+    }, tflplanner_spec_invalid = function(e) {
       rv$spec <- list(status = "invalid", problems = e$problems,
                       files = spec_status(id))
       spec_modal()
@@ -511,6 +530,7 @@
       NULL
     })
     if (is.null(s)) return()
+    say_save_notes(s$path)
     rv$study <- s
     rv$saved <- .study_spec_keys(s$planner)
     rv$saved_meta <- s$meta[.study_fields()]
@@ -549,6 +569,10 @@
   reload_now <- function(save = FALSE, after = NULL) {
     if (!has_study()) return(FALSE)
     s <- tryCatch(.ai_reload_study(rv$study$meta$study_id, unsaved = isTRUE(dirty())),
+                  tflplanner_save_unfinished = function(e) {
+                    unfinished(e)
+                    NULL
+                  },
                   tflplanner_ai_unsaved = function(e) {
                     notify(t("Save first: the study has unsaved changes."), "warning")
                     NULL
@@ -563,6 +587,7 @@
                     NULL
                   })
     if (is.null(s)) return(FALSE)
+    say_save_notes(s$path)
     held$p <- held$before <- NULL
     rv$study <- s
     rv$p <- rv$saved <- .study_spec_keys(s$planner)
@@ -606,8 +631,9 @@
   do_writeback <- function() {
     shiny::removeModal()
     shiny::req(has_study())
-    w <- guarded(write_spec(rv$study$meta$study_id))
+    w <- guarded(try_study(write_spec(rv$study$meta$study_id)))
     if (is.null(w)) return()
+    say_save_notes(w$path)
     unsaved <- isTRUE(dirty())
     rv$study <- w
     rv$saved <- .study_spec_keys(w$planner)
@@ -636,8 +662,14 @@
     # (only one of this version, judged from its heads; an old one is not
     # opened: its mark is in the list, 1-1-8-6)
     if (!is.null(last) && .opens_at_start(last)) {
-      start <- tryCatch(open_study(last), error = function(e) NULL)
+      start <- tryCatch(open_study(last), tflplanner_save_unfinished = function(e) e,
+                        error = function(e) NULL)
     }
+  }
+  # (not opened for a save that did not finish: said, no study open)
+  if (inherits(start, "tflplanner_save_unfinished")) {
+    shiny::isolate(unfinished(start))
+    start <- NULL
   }
   # (no study: none's code context left from before in this R session, #680)
   if (!is.null(start)) shiny::isolate(set_study(start)) else .use_study(NULL)
@@ -669,6 +701,15 @@
     base$meta[.study_fields()] <- rv$saved_meta
     mine <- rv$p
     s <- tryCatch(save_study(current_study(), base = base, fill_widths = TRUE),
+                  tflplanner_save_unfinished = function(e) {
+                    unfinished(e)
+                    NULL
+                  },
+                  # (another session put the files back meanwhile: unsaved)
+                  tflplanner_save_overtaken = function(e) {
+                    notify(t(conditionMessage(e)), "error")
+                    NULL
+                  },
                   tflplanner_spec_changed = function(e) {
                     shiny::showModal(shiny::modalDialog(
                       title = t("The definition files were changed"),
@@ -695,6 +736,7 @@
                     NULL
                   })
     if (is.null(s)) return(FALSE)
+    say_save_notes(s$path)
     # (the saved study's draft goes now: the app may stop, or another study
     # open, before the debounced writer below would drop it)
     tryCatch(.drop_draft(s$meta$study_id),
@@ -1229,7 +1271,7 @@
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
     if (!dlg_require(c(reg_path = t("Study folder (the one with study.yml)")))) return()
-    s <- guarded(register_study(trimws(input$reg_path)))
+    s <- guarded(try_study(register_study(trimws(input$reg_path))))
     if (is.null(s)) return()
     shiny::removeModal()
     rv$studies_ver <- rv$studies_ver + 1L
@@ -1294,7 +1336,7 @@
   })
   open_now <- function(d) {
     if (is.null(d)) return()
-    s <- guarded(open_study(d$study_id))
+    s <- guarded(try_study(open_study(d$study_id)))
     if (!is.null(s)) {
       set_study(s)
       notify(sprintf(t("Opened %s"), s$meta$study_id))
@@ -1457,7 +1499,7 @@
     } else {
       # "empty": no reports, but the company's study defaults, analysis
       # sets and data catalog (create_study() with no planner)
-      src <- if (identical(input$ns_from, "study")) guarded(open_study(input$ns_src))
+      src <- if (identical(input$ns_from, "study")) guarded(try_study(open_study(input$ns_src)))
       if (identical(input$ns_from, "study") && is.null(src)) return(.use_study(rv$study$path))
       # (the series: the copied study's own copy, else the one chosen)
       ser <- .study_series_copy_of(src$planner)$series
@@ -1821,7 +1863,7 @@
     tmp <- file.path(dir, f$name)
     file.copy(f$datapath, tmp)
     src <- if (length(tmp) == 1L) tmp else dir
-    pv <- guarded(preview_spec_import(rv$study$meta$study_id, src))
+    pv <- guarded(try_study(preview_spec_import(rv$study$meta$study_id, src)))
     if (is.null(pv)) return()
     names <- paste(f$name, collapse = ", ")
     rv$import <- list(path = src, preview = pv, names = names)
@@ -1849,7 +1891,7 @@
     shiny::req(has_study())
     if (!dlg_require(c(restore_pick = t("Backup (the files as they were before an import)")))) return()
     id <- rv$study$meta$study_id
-    pv <- guarded(preview_spec_backup(id, input$restore_pick))
+    pv <- guarded(try_study(preview_spec_backup(id, input$restore_pick)))
     if (is.null(pv)) return()
     rv$import <- list(path = NULL, preview = pv, backup = input$restore_pick,
                       names = input$restore_pick)
@@ -1865,11 +1907,12 @@
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
     shiny::removeModal()
-    s <- guarded(if (!is.null(im$backup)) {
+    s <- guarded(try_study(if (!is.null(im$backup)) {
       restore_spec_backup(rv$study$meta$study_id, im$backup, parts = parts)
-    } else import_spec_files(rv$study$meta$study_id, im$path, parts = parts))
+    } else import_spec_files(rv$study$meta$study_id, im$path, parts = parts)))
     rv$import <- NULL
     if (is.null(s)) return()
+    say_save_notes(s$path)
     rv$study <- s
     rv$p <- rv$saved <- .study_spec_keys(s$planner)
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
