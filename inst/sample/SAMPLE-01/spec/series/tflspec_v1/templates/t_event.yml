@@ -201,29 +201,31 @@ derive:
   # as it is)
   event_by_first: {first: "{by}"}
   event_by_rest: {rest: "{by}"}
-  event_by_third: {rest: "{event_by_rest}"}
   event_by_init: {but_last: "{by}"}
-  event_by_mid: {but_last: "{event_by_rest}"}
   event_by_end: {last: "{event_by_rest}"}
   # (the N of each group's cell, the last by column's value under the ones
   # before it: the second BIGN call, the leaf heading's N)
   bign_cells_call: {if: "{event_by_rest}", then: {by: "{event_by_init}", variables: ["{event_by_end}"]}}
   bign_ards: {if: "{event_by_rest}", then: [{variables: ["{by}"]}, "{bign_cells_call}"]}
   event_inner_label: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: group}}
-  event_inner: {each: "{event_by_mid}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
-  event_by_lines: {each: "{event_by_rest}", from: 2, to: "{index}"}
-  event_leaf: {last: "{event_by_lines}"}
+  event_inner_n: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}} (N={{n}})"}}
+  event_inner_plain: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
+  # (three or more by columns with a Total: a cell over the Total, to blank it, is
+  # an overlap in rtfreporter, so the lines keep the values only there)
+  event_by_third: {rest: "{event_by_rest}"}
+  event_plain: {if: "{total}", then: "{event_by_third}"}
+  event_inner: {if: "{event_plain}", then: "{event_inner_plain}", else: "{event_inner_n}"}
   event_lines: {each: "{by}", from: 2, to: "{index}"}
   event_last: {last: "{event_lines}"}
   event_total_each: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: "{event_by_end} = {total_label}", text: " "}}
-  event_total_cell: {if: "{total}", then: "{event_total_each}"}
+  event_total_blank: {if: "{event_plain}", else: "{event_total_each}"}
+  event_total_cell: {if: "{total}", then: "{event_total_blank}"}
   event_header_by:
     value:
       - {line: "1", cols: group}
       - {line: "1", cols: .values, span: "{event_by_first}", text: "{{col1}}\n(N={{n1}})"}
       - "{event_inner_label}"
       - "{event_inner}"
-      - {line: "{event_leaf}", cols: .values, span: "{event_by_end}", text: "{{col{event_leaf}}} (N={{n}})"}
       - "{event_total_cell}"
       - {line: "{event_last}", cols: group, text: "{heading}"}
       - {line: "{event_last}", cols: .values, span: each, text: "n (%)"}
@@ -260,11 +262,6 @@ analysis:
     # (the row's id as the ARD's variable: one row of the table a condition)
     post: !r dplyr::mutate(variable = .env$analysis_id)
     formats: "{formats}"
-check:
-  - fail: {value: "{event_by_third}"}
-    args: [by]
-    message: "At most two by variables: the groups and their sub-groups (arm, then sex). Three or more are not laid out by this template."
-
 content:
   - table_plan: {cols: "{by}", rows: {group: variable}, label: !r NA}
   - plan_levels: {variable: "{event_ids}"}

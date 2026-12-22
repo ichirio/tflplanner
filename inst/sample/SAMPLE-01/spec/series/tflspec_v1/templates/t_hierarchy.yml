@@ -457,28 +457,30 @@ derive:
   # used as it is, by the plain header)
   hierarchy_by_rest: {rest: "{by}"}
   hierarchy_rd_by_many: {if: "{risk_diff}", then: "{hierarchy_by_rest}"}
-  hierarchy_by_third: {rest: "{hierarchy_by_rest}"}
   hierarchy_by_init: {but_last: "{by}"}
-  hierarchy_by_mid: {but_last: "{hierarchy_by_rest}"}
   hierarchy_by_end: {last: "{hierarchy_by_rest}"}
   # (the N of each group's cell: the second BIGN call)
   bign_cells_call: {if: "{hierarchy_by_rest}", then: {by: "{hierarchy_by_init}", variables: ["{hierarchy_by_end}"]}}
   bign_ards: {if: "{hierarchy_by_rest}", then: [{variables: ["{by}"]}, "{bign_cells_call}"]}
   hierarchy_inner_label: {each: "{hierarchy_by_rest}", from: 2, to: {line: "{index}", cols: row_label}}
-  hierarchy_inner: {each: "{hierarchy_by_mid}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
-  hierarchy_by_lines: {each: "{hierarchy_by_rest}", from: 2, to: "{index}"}
-  hierarchy_leaf: {last: "{hierarchy_by_lines}"}
+  hierarchy_inner_n: {each: "{hierarchy_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}} (N={{n}})"}}
+  hierarchy_inner_plain: {each: "{hierarchy_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
+  # (three or more by columns with a Total: a cell over the Total, to blank it, is
+  # an overlap in rtfreporter, so the lines keep the values only there)
+  hierarchy_by_third: {rest: "{hierarchy_by_rest}"}
+  hierarchy_plain: {if: "{total}", then: "{hierarchy_by_third}"}
+  hierarchy_inner: {if: "{hierarchy_plain}", then: "{hierarchy_inner_plain}", else: "{hierarchy_inner_n}"}
   hierarchy_lines: {each: "{by}", from: 2, to: "{index}"}
   hierarchy_final: {last: "{hierarchy_lines}"}
   hierarchy_total_each: {each: "{hierarchy_by_rest}", from: 2, to: {line: "{index}", cols: "{hierarchy_by_end} = {total_label}", text: " "}}
-  hierarchy_total_cell: {if: "{total}", then: "{hierarchy_total_each}"}
+  hierarchy_total_blank: {if: "{hierarchy_plain}", else: "{hierarchy_total_each}"}
+  hierarchy_total_cell: {if: "{total}", then: "{hierarchy_total_blank}"}
   hierarchy_head_by:
     value:
       - {line: "1", cols: row_label}
       - {line: "1", cols: .values, span: "{hierarchy_by_first}", text: "{{col1}}\n(N={{n1}})"}
       - "{hierarchy_inner_label}"
       - "{hierarchy_inner}"
-      - {line: "{hierarchy_leaf}", cols: .values, span: "{hierarchy_by_end}", text: "{{col{hierarchy_leaf}}} (N={{n}})"}
       - "{hierarchy_total_cell}"
       - {line: "{hierarchy_final}", cols: row_label, text: "{hierarchy_heading}"}
       - "{hierarchy_rd_head}"
@@ -518,9 +520,6 @@ derive:
   hierarchy_sort: {if: "{sort_by}", is: levels, then: "{hierarchy_sort_levels}", else: "{hierarchy_sort_freq}"}
   hierarchy_levels_column: {if: "{sort_by}", is: levels, then: "{sort_column}"}
 check:
-  - fail: {value: "{hierarchy_by_third}"}
-    args: [by]
-    message: "At most two by variables: the groups and their sub-groups (arm, then sex). Three or more are not laid out by this template."
   - fail: {value: "{hierarchy_rd_by_many}"}
     args: [risk_diff, by]
     message: "risk_diff takes one by variable: the difference is between two groups of it (risk_diff_arms). With several by variables there is no such pair; give one, or leave risk_diff off."

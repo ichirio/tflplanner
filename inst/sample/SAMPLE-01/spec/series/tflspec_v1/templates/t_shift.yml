@@ -363,9 +363,7 @@ derive:
   # categories after baseline.  One by: the two lines as before, SR0918)
   shift_by_first: {first: "{by}"}
   shift_by_rest: {rest: "{by}"}
-  shift_by_third: {rest: "{shift_by_rest}"}
   shift_by_init: {but_last: "{by}"}
-  shift_by_mid: {but_last: "{shift_by_rest}"}
   shift_by_end: {last: "{shift_by_rest}"}
   # (the N of each group's cell, the last by column's value under the ones
   # before it: the second BIGN call, the heading of the last by line)
@@ -373,25 +371,20 @@ derive:
   bign_ards: {if: "{shift_by_rest}", then: [{variables: ["{by}"]}, "{bign_cells_call}"]}
   shift_header_inner_label: {each: "{shift_by_rest}", from: 2, to: {line: "{index}", cols: row_label}}
   shift_inner_all: {each: "{shift_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
-  shift_inner_mid: {each: "{shift_by_mid}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
-  # (with the Total column the last by line stays as the first heading: a Total
-  # of several columns (post_total) is one cell there, and a cell over it
-  # cannot be blanked under its heading; so the N of the last by line only
-  # when there is no Total column)
-  shift_header_inner: {if: "{total}", then: "{shift_inner_all}", else: "{shift_inner_mid}"}
-  shift_by_lines: {each: "{shift_by_rest}", from: 2, to: "{index}"}
-  shift_leaf: {last: "{shift_by_lines}"}
+  shift_inner_n: {each: "{shift_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}} (N={{n}})"}}
+  # (with the Total column the lines keep the values only: the Total group is
+  # one cell over several columns on every line, and a second cell over the
+  # same columns, to blank it, is an overlap in rtfreporter; so the N of
+  # each line only without a Total column)
+  shift_header_inner: {if: "{total}", then: "{shift_inner_all}", else: "{shift_inner_n}"}
   shift_header_lines: {each: "{by}", from: 2, to: "{index}"}
   shift_header_last: {last: "{shift_header_lines}"}
-  shift_leaf_x: {if: "{shift_by_rest}", then: {line: "{shift_leaf}", cols: .values, span: "{shift_by_end}", text: "{{col{shift_leaf}}} (N={{n}})"}}
-  shift_leaf_cell: {if: "{total}", else: "{shift_leaf_x}"}
   shift_header_made:
     value:
       - {line: "1", cols: row_label}
       - {line: "1", cols: .values, span: "{shift_by_first}", text: "{group_header}"}
       - "{shift_header_inner_label}"
       - "{shift_header_inner}"
-      - "{shift_leaf_cell}"
       - {line: "{shift_header_last}", cols: row_label, text: "{heading}"}
       - {line: "{shift_header_last}", cols: .values, span: each, text: "{post_header}"}
   shift_header: {if: "{shift_header_given}", then: "{col_header}", else: "{shift_header_made}"}
@@ -444,11 +437,6 @@ analysis:
       - "{shift_rows_call}"     # Total row
       - "{shift_cols_call}"     # Total column
       - "{shift_corner}"        # corner
-check:
-  - fail: {value: "{shift_by_third}"}
-    args: [by]
-    message: "At most two by variables: the groups and their sub-groups (arm, then sex). Three or more are not laid out by this template."
-
 content:
   - table_plan: {cols: ["{by}", "{post}"], rows: {param: "{param_var}"}}
   - plan_labels: "{value_labels}"
