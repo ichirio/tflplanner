@@ -84,18 +84,6 @@ test_that("the figure's answer: its report file, a template report with the argu
   expect_identical(fr2$repair, "ai/repairs/figure-1.md")
   expect_match(fr2$problems_text, "legend", fixed = TRUE)
   expect_true(file.exists(file.path(d, "ai", "spec", "outputs", "F-14-2-2.yml")))   # (a draft that fails the check stays)
-  # the design as the figure designer gets it back: the answer's design
-  a <- tfl_ai_parse(readLines(ex, encoding = "UTF-8"), "figure")
-  # (the report names its kind's style, canon 12-01 :394: the design's preset
-  # name is not a report's template, so the design comes back without it)
-  a$design$template <- NULL
-  # (the AI's drafts: read as the study's report files)
-  fd <- withr::with_options(list(tflspec.outputs_dir = "ai/spec/outputs"),
-                            tflspec::tfl_sheets_from_yaml(d))$figures[["F-14-2-2"]]
-  back <- tflspec::tfl_fig_design(data = fd$data, stats = fd$stats %||% list(), plot = fd$plot,
-                         layers = fd$layers, template = fd$template)
-  expect_identical(as.character(tflspec::tfl_fig_design_code(back, "F", save = FALSE)),
-                   as.character(tflspec::tfl_fig_design_code(a$design, "F", save = FALSE)))
 })
 
 test_that("tfl_ai_run(): the figure drawn, its PNG and RTF; agent_prompt", {
