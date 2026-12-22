@@ -115,6 +115,9 @@ details.ard-fn[open] .ard-fn-closed, details.ard-fn:not([open]) .ard-fn-open { d
 .rp-assist { background: var(--bs-tertiary-bg, #f6f7f9); }
 .rp-inherited td { color: #6b7280; }
 .rhandsontable.html-fill-item { flex: none !important; }
+/* a table or a page at its full size: the dialog as wide as the window (the
+   dialog itself scrolls, nothing in it does) */
+.modal-dialog:has(.rp-full) { max-width: calc(100vw - 2rem); }
 .rp-pv { font-family: Consolas, 'Courier New', monospace; font-size: 12px;
   border-collapse: collapse; width: 100%; margin-bottom: 1rem; }
 .rp-pv thead { border-top: 1px solid #333; border-bottom: 1px solid #333; }
