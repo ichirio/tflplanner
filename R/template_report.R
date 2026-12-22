@@ -1588,6 +1588,24 @@ $(document).on('shiny:connected', function() {
     clearTimeout(timer);
     timer = setTimeout(function() { $('body').removeClass('rp-switching rp-adding'); }, 30000);
   });
+  // the steps not drawn yet (tpl_parts_open()): asked for one at a time,
+  // once the page is idle and its busy mark gone
+  var lateT = null, acted = 0;
+  ['pointerdown', 'keydown'].forEach(function(k) {
+    document.addEventListener(k, function() { acted = Date.now(); }, true);
+  });
+  Shiny.addCustomMessageHandler('rp-steps-late', function(x) {
+    clearInterval(lateT);
+    lateT = setInterval(function() {
+      var h = document.documentElement.classList;
+      if (h.contains('shiny-busy') || h.contains('rp-ring') || $('body').hasClass('rp-switching')) return;
+      // (a click or a key on its way to the server goes first)
+      if (Date.now() - acted < 400) return;
+      clearInterval(lateT);
+      window.rpLate = true;
+      Shiny.setInputValue('tpl_step_next', {id: x.id, n: Math.random()}, {priority: 'event'});
+    }, 100);
+  });
   Shiny.addCustomMessageHandler('rp-report-ready', function(x) {
     clearTimeout(timer);
     setTimeout(function() { $('body').removeClass('rp-switching rp-adding'); }, 50);
@@ -2086,12 +2104,13 @@ $(document).on('shiny:connected', function() {
 # the programs source them at, programs/study_setup.R ...: each its lines),
 # sourced in place of the files saved -- what a save would write, the
 # figures' packages of fig_setup.R too.
-.report_data_glance <- function(study, output_id, run, targets, data = list(), at = 1L,
-                                setup = list(), timeout = 120) {
-  if (!length(run)) return(list(objects = list(), error = NULL))
+# Started here, not waited for (8-7-7-1): .report_data_glance_end() gives the
+# result once .rscript_going(<its> $w) is FALSE.  NULL: nothing to run.
+.report_data_glance_start <- function(study, output_id, run, targets, data = list(), at = 1L,
+                                      setup = list(), timeout = 120) {
+  if (!length(run)) return(NULL)
   tmp <- tempfile("tflplanner-data-")
   dir.create(tmp)
-  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
   q <- function(x) encodeString(normalizePath(x, "/", FALSE), quote = "\"")
   if (length(data)) {
     f_data <- file.path(tmp, "data.rds")
@@ -2139,12 +2158,31 @@ $(document).on('shiny:connected', function() {
     "       head = as.data.frame(utils::head(x, 10L)))",
     "})",
     paste0("saveRDS(list(objects = Filter(Negate(is.null), .obj), error = .err), ", q(f_out), ")"))
-  px <- .run_rscript(script, study$path, timeout, file = file.path(tmp, "run.R"), warm = TRUE)
-  if (!file.exists(f_out)) {
+  w <- tryCatch(.rscript_start(script, study$path, timeout, file = file.path(tmp, "run.R")), error = function(e) {
+    unlink(tmp, recursive = TRUE)
+    stop(e)
+  })
+  list(w = w, tmp = tmp, out = f_out)
+}
+
+# ... stopped at the session's end: its files gone (the study's data among
+# them), no next R started
+.report_data_glance_drop <- function(job) {
+  try(job$w$p$kill(), silent = TRUE)
+  unlink(c(job$tmp, job$w$out, job$w$boot), recursive = TRUE)
+}
+
+# ... its result; one still running is stopped
+.report_data_glance_end <- function(job) {
+  if (is.null(job)) return(list(objects = list(), error = NULL))
+  on.exit(unlink(job$tmp, recursive = TRUE), add = TRUE)
+  px <- .rscript_end(job$w)
+  # (a file cut short by a stop is no result)
+  if (isTRUE(px$timeout) || !file.exists(job$out)) {
     why <- .first_error(px$stdout)
     return(list(objects = list(), error = if (is.na(why)) tr("The data part did not run.") else why))
   }
-  readRDS(f_out)
+  readRDS(job$out)
 }
 
 # The datasets of .report_data_glance() as the data step's result shows
@@ -2154,13 +2192,15 @@ $(document).on('shiny:connected', function() {
   if (is.null(res)) {
     return(shiny::p(class = "small text-muted", t("The datasets are made when this tab is open, after an edit.")))
   }
+  # (being made in the background: the ones made before stay, said so)
+  now <- if (isTRUE(res$making)) shiny::p(class = "small text-muted mb-2", t("Making the datasets \u2026"))
   err <- if (!is.null(res$error)) {
     shiny::p(class = "small text-muted rp-data-note mb-2",
              t("The data rows could not be made here:"), " ", res$error)
   }
   obj <- res$objects
   if (!length(obj)) {
-    return(shiny::tagList(err, shiny::p(class = "small text-muted", t("It makes no dataset."))))
+    return(shiny::tagList(now, err, if (is.null(now)) shiny::p(class = "small text-muted", t("It makes no dataset."))))
   }
-  shiny::tagList(err, .tpl_objs_ui(key, Map(function(nm, o) .tpl_obj_body(nm, o, t), names(obj), obj), t))
+  shiny::tagList(now, err, .tpl_objs_ui(key, Map(function(nm, o) .tpl_obj_body(nm, o, t), names(obj), obj), t))
 }

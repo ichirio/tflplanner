@@ -349,3 +349,40 @@ test_that("a record another process wrote is taken in, the session's own entries
   expect_identical(e$B$k2, "b")
   expect_identical(.code_hash_rec$entries, e)
 })
+
+test_that("each ARD program from its report's own rows: the same text; one report's analysis edited makes its program alone (#1203 G3)", {
+  skip_on_cran()
+  local_home()
+  s <- hashes_new_copy()
+  p <- s$planner
+  .use_study(s$path)
+  lists <- .study_codelists(p)
+  ids <- .ard_report_ids(p)
+  expect_gt(length(ids), 3L)
+  spec <- .with_figures(.ard_spec(p$ard), p)
+  own <- .ard_specs_by_report(spec)
+  own_lists <- .ard_rows_by_report(lists)
+  for (id in ids) {
+    expect_identical(.ard_program_or_stop(own(id), id, s$path, own_lists(id)),
+                     .ard_program_or_stop(spec, id, s$path, lists))
+  }
+  hashes_fresh()
+  .code_hash_pass(.save_ard_programs(spec, s$path, lists, ids))
+  # another definition for one report, in this session and in a new one
+  count <- hashes_counting()
+  edit <- function(text) {
+    a <- p$ard
+    i <- match(ids[2L], a$analyses$output_id)
+    a$analyses$label[i] <- text
+    .with_figures(.ard_spec(a), p)
+  }
+  .code_hash_pass(.save_ard_programs(edit("An edited label"), s$path, lists, ids))
+  expect_identical(count()[["ard"]], 1L)
+  hashes_fresh()
+  .code_hash_pass(out <- .save_ard_programs(edit("Another label"), s$path, lists, ids))
+  if (!is.null(.code_hash_env())) expect_identical(count()[["ard"]], 2L)
+  written <- basename(out$file[out$status != "unchanged"])
+  expect_identical(written, .ard_prog_name(ids[2L]))
+  expect_true(any(grepl("Another label", readLines(file.path(s$path, study_layout()[["programs_ard"]], written)),
+                        fixed = TRUE)))
+})

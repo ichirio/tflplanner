@@ -2,7 +2,7 @@
 "Input data: ADaM","入力データ: ADaM"
 "Input data: SDTM","入力データ: SDTM"
 "Input data: other","入力データ: その他"
-"Definition workbooks (written on save)","定義ブック（保存時に書き出し）"
+"The definition, the YAML spec (written on save)","定義（YAML の SPEC。保存時に書き出し）"
 "Report programs, autoexec_report.R","帳票プログラム, autoexec_report.R"
 "tables: roles","Table の役割 (tables)"
 "layout: pages","ページ割 (layout)"

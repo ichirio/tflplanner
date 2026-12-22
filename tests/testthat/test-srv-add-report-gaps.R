@@ -216,7 +216,7 @@ test_that("the dialog asks no argument; the builder's head says the required one
                     add_html(output$tpl_card_ard$html))
     expect_match(cards, "rp-tpl-missing", fixed = TRUE)
     # a link goes to the step its argument is in
-    session$setInputs(tpl_goto_missing = "content")
+    session$setInputs(tpl_goto_missing = list(step = "content", field = "tpl_x"))
     expect_identical(add_nav(shown, "step"), "content")
     # put in the builder: no longer said
     expect_true("by" %in% req)

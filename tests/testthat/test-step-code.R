@@ -167,36 +167,6 @@ test_that("the old user type and data code become steps of the report's own code
   expect_identical(.migrate_step_code(q, character()), q)
 })
 
-test_that("old workbooks that say type user are read, and saved as they now are", {
-  skip_on_cran()
-  d <- withr_tempdir()
-  p <- add_output(with_catalog(), "F-1", type = "figure")
-  write_planner(p, d)
-  f <- file.path(d, "report_spec.xlsx")
-  # as 0.0.2.9203 wrote it: type user, the code in the report list's data_code
-  wb <- openxlsx::loadWorkbook(f)
-  rep <- openxlsx::readWorkbook(wb, "report")
-  rep$type[rep$output_id %in% "F-1"] <- "user"
-  openxlsx::writeData(wb, "report", rep)
-  meta <- openxlsx::readWorkbook(wb, "_tflplanner")
-  names(meta)[names(meta) == "setup_code"] <- "data_code"
-  meta$data_code[meta$output_id %in% "F-1"] <- "content <- advs"
-  openxlsx::removeWorksheet(wb, "_tflplanner")
-  openxlsx::addWorksheet(wb, "_tflplanner")
-  openxlsx::writeData(wb, "_tflplanner", meta)
-  openxlsx::saveWorkbook(wb, f, overwrite = TRUE)
-  q <- read_planner(file.path(d, c("table_spec.xlsx", "report_spec.xlsx")))
-  expect_identical(report_info(q, "F-1")$type, "figure")
-  expect_identical(step_code(q, "F-1", "content"), "content <- advs")
-  expect_true("ADVS" %in% report_datasets(q, "F-1"))
-  # the files themselves unchanged until saved
-  expect_identical(openxlsx::readWorkbook(f, "report")$type[1L], "user")
-  write_planner(q, d)
-  back <- read_planner(file.path(d, c("table_spec.xlsx", "report_spec.xlsx")))
-  expect_identical(step_code(back, "F-1", "content"), "content <- advs")
-  expect_false("data_code" %in% names(openxlsx::readWorkbook(f, "_tflplanner")))
-})
-
 test_that("the review checks a step's code against the rules", {
   p <- add_output(with_catalog(), "F-1", type = "figure")
   p <- set_report_datasets(p, "F-1", "ADSL")

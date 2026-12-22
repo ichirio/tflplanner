@@ -22,8 +22,7 @@ print.rtfstudy <- function(x, ...) {
 #'
 #' Saves the study's state in tflplanner's home (the copy
 #' [open_study()] reads; the one before goes to its history), then writes
-#' the study folder from it: the definition workbooks in `spec/` (with
-#' `output_path` and `program_dir` set to the study's own folders), the
+#' the study folder from it: the YAML spec in `spec/` and `study.yml`, the
 #' report programs, `autoexec_report.R`, `programs/study_setup.R` (made
 #' when missing; otherwise its tflplanner part only, see
 #' [study_setup_code()]), and `study.yml`.  The programs
@@ -64,7 +63,7 @@ print.rtfstudy <- function(x, ...) {
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
 #' s <- save_study(s)  # writes the definition files and the programs
 #' head(s$files)

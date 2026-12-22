@@ -667,7 +667,7 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     # study, 3.5 s each, #1203 G1; it bridges whole itself when the cut
     # cannot hold)
     if (!inherits(s$study, "tfl_study_spec") && !own && !is.null(x$spec$base)) {
-      ids <- tryCatch(.body_changed_reports(body, x$spec$base), error = function(e) NULL)
+      ids <- .spec_ahead_reports(x)
       if (length(ids)) s <- tryCatch(.spec_sync(x, x$spec$meta, only = ids)$spec,
                                      error = function(e) NULL)
     }

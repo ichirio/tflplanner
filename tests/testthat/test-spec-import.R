@@ -108,10 +108,9 @@ test_that("the workbooks of an earlier tflplanner are converted on import", {
   s <- imp_study()
   # the study's definition as the workbooks of before the YAML spec
   old <- file.path(home, "old")
-  write_planner(s$planner, old)
-  r <- write_planner(set_sheet_rows(s$planner, "titles", "T-1",
-                                    data.frame(line = "1", center = "From the old workbook")),
-                     old)
+  old_books_write(set_sheet_rows(s$planner, "titles", "T-1",
+                                 data.frame(line = "1", center = "From the old workbook")),
+                  old)
   pv <- preview_spec_import("IM-1", old)
   expect_true(pv$ok)
   expect_true("sheet:titles" %in% pv$parts)
