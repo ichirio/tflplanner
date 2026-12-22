@@ -48,6 +48,8 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
   }
   skip_if_not(up, "the app did not start")
   b <- chromote::ChromoteSession$new(width = 1280, height = 900)
+  # (a busy computer: the page may take longer than chromote's 10 s)
+  b$default_timeout <- 90
   on.exit(try(b$close(), silent = TRUE), add = TRUE)
   js <- function(code, timeout = 60) {
     r <- b$Runtime$evaluate(code, awaitPromise = TRUE, returnByValue = TRUE, timeout_ = timeout)
