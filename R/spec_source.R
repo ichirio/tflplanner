@@ -1001,14 +1001,15 @@ import_spec_files <- function(study, path, parts = NULL,
   # the files as they are, kept before anything changes (the study's copy
   # of its series too, when the copy's comes in)
   backup <- .back_up_spec(s$path, series = series)
-  # (an import that stops changes nothing: the study's copy of its series
-  # put back, and the backup -- of files that did not change -- removed)
+  # (an import that stops changes nothing: its save puts the files back,
+  # the study's copy of its series too, and the backup -- of files that did
+  # not change -- is removed)
   done <- FALSE
-  on.exit(if (!done) .import_undo(s$path, backup, series), add = TRUE)
-  if (series) .series_take(pv$stage, s$path)
+  on.exit(if (!done) .import_undo(s$path, backup), add = TRUE)
   inc <- .study_parts(pv$incoming)
   for (k in setdiff(take, .series_part)) s <- .set_study_part(s, k, inc[[k]])
-  out <- save_study(s, home = home, spec = "overwrite")
+  out <- .save_study(s, home, spec = "overwrite",
+                     first = if (series) function() .series_take(pv$stage, s$path))
   done <- TRUE
   out$backup <- backup
   out$spec <- list(status = "imported", parts = take,
@@ -1031,18 +1032,9 @@ import_spec_files <- function(study, path, parts = NULL,
   backup
 }
 
-# An import that stopped (its save rolled back): the study's copy of its
-# series as the backup has it (`series`: the import replaced it), and the
-# backup removed when the definition files are still what it holds -- it
+# An import that stopped (its save put the files back): the backup removed when the definition files are still what it holds -- it
 # keeps nothing the study does not have (spec/.backup/ too, when empty)
-.import_undo <- function(root, backup, series) {
-  if (series) {
-    to <- .series_copy_root(root)
-    unlink(to, recursive = TRUE)
-    if (dir.exists(.series_copy_root(backup))) {
-      file.copy(.series_copy_root(backup), dirname(to), recursive = TRUE, copy.date = TRUE)
-    }
-  }
+.import_undo <- function(root, backup) {
   f <- .spec_files(root)
   b <- list.files(backup, recursive = TRUE)
   b <- b[!startsWith(b, paste0(study_layout()[["spec"]], "/series/"))]

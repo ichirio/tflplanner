@@ -45,7 +45,7 @@
   waiting = "A save of this study by %s on %s (started %s) has not finished. It can be opened from %s.",
   unknown = "A save of this study by %s on %s (started %s) has not finished, so it cannot be opened.",
   reopen = "The last save of this study (%s, %s) did not finish. Open the study again.",
-  unreadable = "A save of this study did not finish and its record cannot be read, so it cannot be opened: %s")
+  unreadable = "A save of this study did not finish and its record cannot be read, so it cannot be opened: %s. If nobody is saving the study, delete that file and open the study again, then look at its last changes.")
 
 .overtaken_msg <- "This save was stopped: another session has put the study's files back meanwhile. Your changes are still unsaved here; save again."
 # how old another computer's journal is before it counts as ended, seconds
@@ -75,9 +75,11 @@
 
 # TRUE when the save of `job` wrote its state: it is committed, its journal
 # only left.  The state names the save that wrote it (.write_state()): one
-# of another home, or saved by others since, is not this save's.
+# of another home, or saved by others since, is not this save's.  The
+# journal says it too (.journal_done()): another computer cannot see the
+# state.
 .save_committed <- function(job) {
-  file.exists(job$state) && identical(tryCatch(
+  isTRUE(job$committed) || file.exists(job$state) && identical(tryCatch(
     jsonlite::fromJSON(job$state, simplifyVector = FALSE)$save, error = function(e) NULL), job$id)
 }
 
@@ -123,6 +125,22 @@
     length(x$pid) == 1L && length(x$host) == 1L && is.character(x$state) &&
     length(x$state) == 1L
   if (ok) x
+}
+
+# The state written: the journal says so, with no files left in it, then
+# goes.  One that cannot be removed (held by a scanner, a sync tool) is then
+# a finished save's for every reader.
+.journal_done <- function(root, job) {
+  f <- .journal_file(root)
+  tmp <- paste0(f, ".tmp-", Sys.getpid())
+  on.exit(unlink(tmp), add = TRUE)
+  job$files <- list()
+  job$committed <- TRUE
+  tryCatch({
+    saveRDS(job, tmp, compress = FALSE)
+    .rename_retry(tmp, f, tries = 5L)
+  }, error = function(e) NULL)
+  .journal_remove(root)
 }
 
 # TRUE when the journal is gone
@@ -199,7 +217,8 @@
   as.numeric(difftime(file.mtime(probe), file.mtime(.journal_file(root)), units = "secs"))
 }
 
-# NULL (no journal), or list(state, job, wait): "dead" (the save ended, or
+# NULL (no journal), or list(state, job, wait): "done" (the save finished,
+# whoever is alive; only its journal is left), "dead" (the save ended, or
 # counts as ended), "running", "unknown" (`wait`: the seconds until another
 # computer's counts as ended), "unreadable".  A journal of this computer is
 # never decided by age.
@@ -210,6 +229,7 @@
     if (!file.exists(.journal_file(root))) return(NULL)
     return(list(state = "unreadable", job = NULL))
   }
+  if (.save_committed(job)) return(list(state = "done", job = job))
   m <- .this_machine()
   same <- identical(job$host, m$host) && identical(job$sysname, m$sysname)
   age <- if (!same) .journal_age(root) else NA_real_
@@ -218,7 +238,9 @@
   } else {
     now <- .proc_created(job$pid)
     if (is.na(now)) {
-      if (.pid_there(job$pid)) "unknown" else "dead"
+      # (a process that cannot be looked at: not the save's when the
+      # computer was started since)
+      if (.pid_there(job$pid) && !isTRUE(abs(m$boot - job$boot) > 60)) "unknown" else "dead"
     } else if (.pid_zombie(job$pid)) {
       "dead"
     } else if (!isTRUE(is.finite(job$created))) {
@@ -332,14 +354,30 @@
   invisible(keep)
 }
 
+# An R of its own that opens a study just started from the app (a combining):
+# a save going on meanwhile is waited for, not a fault
+.open_when_saved <- function(path, secs = 60) {
+  until <- Sys.time() + secs
+  repeat {
+    out <- tryCatch(open_study(path), tflplanner_save_unfinished = function(e) e)
+    if (!inherits(out, "tflplanner_save_unfinished")) return(out)
+    if (!identical(out$state, "running") || Sys.time() >= until) stop(out)
+    Sys.sleep(0.5)
+  }
+}
+
 # Before a study folder is read or written: a save that did not finish is
 # put back ("dead"); one going on, or one that cannot be told to have
 # ended, stops (`tflplanner_save_unfinished`)
 .check_unfinished_save <- function(root) {
   u <- .save_unfinished(root)
   if (is.null(u)) return(invisible("none"))
+  # (finished: nothing to put back and nothing to say)
+  if (identical(u$state, "done")) {
+    .journal_remove(root)
+    return(invisible("done"))
+  }
   if (!identical(u$state, "dead")) stop(.unfinished_condition(root, u))
-  # (the state written: nothing to put back and nothing to say)
-  if (.save_committed(u$job)) .journal_remove(root) else .save_recover(root, u$job)
+  .save_recover(root, u$job)
   invisible(u$state)
 }

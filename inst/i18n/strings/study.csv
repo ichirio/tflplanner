@@ -240,7 +240,7 @@
 "Could not write %s: it is read-only, or open in another program. The study is as it was.","%s に書き込めません。読み取り専用か、別のプログラムで開かれています。試験は保存前の状態のままです。"
 "Could not keep a copy of %s in %s, so it was not written over. The study is as it was.","%s のコピーを %s に残せなかったため、上書きしませんでした。試験は保存前の状態のままです。"
 "A save of this study by %s on %s (started %s) has not finished, so it cannot be opened.","%s（%s）が始めたこの試験の保存（%s 開始）が終わっていないため、開けません。"
-"A save of this study did not finish and its record cannot be read, so it cannot be opened: %s","この試験の前回の保存は途中で終わっていて、レコードが読めないため開けません：%s"
+"A save of this study did not finish and its record cannot be read, so it cannot be opened: %s. If nobody is saving the study, delete that file and open the study again, then look at its last changes.","この試験の前回の保存は途中で終わっていて、レコードが読めないため開けません：%s。だれも保存していなければ、このファイルを消してからもう一度開き、最後の変更を確認してください。"
 "The last save of this study (%s, %s) did not finish, and its changes are lost. The files were put back as they were before it; the %d files replaced are kept in %s.","この試験の前回の保存（%s、%s）は途中で終わったため、その変更は失われました。ファイルを保存前の状態に戻しました。置き換えた %d 個のファイルは %s に残しています。"
 "The last save of this study (%s, %s) did not finish, and its changes are lost. Its files were as they were before it: nothing was replaced.","この試験の前回の保存（%s、%s）は途中で終わったため、その変更は失われました。ファイルは保存前のままなので、置き換えたものはありません。"
 "A save of this study by %s on %s (started %s) has not finished. It can be opened from %s.","%s（%s）が始めたこの試験の保存（%s 開始）が終わっていません。%s 以降に開けます。"

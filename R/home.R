@@ -618,7 +618,8 @@ studies_root <- function(home = tflplanner_home()) {
 # (#274): written after the files, so what is recorded is what is on disk.
 # A change of the fingerprints only (a workbook saved again unchanged) is
 # written without a history entry.
-# (`save`: the save that writes it, its journal's number -- R/save_journal.R)
+# (`save`: the save that writes it, its journal's number: always written,
+# as it tells the save finished -- R/save_journal.R)
 .write_state <- function(study, home = tflplanner_home(), save = NULL) {
   on.exit(.state_remember(study, home), add = TRUE)
   id <- study$meta$study_id
@@ -644,7 +645,7 @@ studies_root <- function(home = tflplanner_home()) {
     back <- .from_json(nj)
     # (both as read from JSON: compared as they are, not written again)
     if (identical(body(old), body(back))) {
-      if (identical(old$files, back$files) &&
+      if (is.null(save) && identical(old$files, back$files) &&
           identical(old$format, new$format)) {
         return(invisible(FALSE))
       }

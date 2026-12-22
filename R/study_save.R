@@ -83,7 +83,13 @@ print.rtfstudy <- function(x, ...) {
 #' @export
 save_study <- function(study, home = tflplanner_home(), base = NULL,
                        spec = c("check", "overwrite"), fill_widths = FALSE) {
-  spec <- match.arg(spec)
+  .save_study(study, home, base, match.arg(spec), fill_widths)
+}
+
+# `first`: what the caller itself writes in the study's spec/ (an import's
+# series), done as the save's first write, so that it is put back with it
+.save_study <- function(study, home, base = NULL, spec = "check", fill_widths = FALSE,
+                        first = NULL) {
   # (a save of this folder that did not finish is put back first; one going
   # on stops this one)
   .check_unfinished_save(study$path)
@@ -133,6 +139,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # (first: the save is still "going on" while it is put back)
   on.exit(if (!done) .save_abort(root, job), add = TRUE, after = FALSE)
   .save_step("armed")
+  if (!is.null(first)) first()
   if (outside) {
     .back_up_rejected(root, diff$file[diff$status %in% c("changed", "added")])
     # a file added outside tflplanner is not the last save's: it goes
@@ -228,8 +235,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   .write_state(study, home, save = job$id)
   done <- TRUE
   .save_step("committed")
-  # (one that cannot be removed: the next open sees the state written)
-  if (.journal_mine(root, job, stamp)) .journal_remove(root)
+  if (.journal_mine(root, job, stamp)) .journal_done(root, job)
   .set_config("last_study", study$meta$study_id, home)
   study$files <- files
   # why no ARD program was written, or NULL (the app says it)

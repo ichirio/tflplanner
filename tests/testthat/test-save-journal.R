@@ -267,6 +267,44 @@ test_that("a save going on or not known to have ended stops; an ended one is put
   suppressMessages(open_study(id))
   expect_identical(journal_files(s$path), before)
 
+  # a finished save's record that could not be removed, its process alive:
+  # finished for everyone, on another computer too, and nothing is said
+  for (host in c(Sys.info()[["nodename"]], "elsewhere")) {
+    job <- arm(host = host)
+    writeBin(job$files[["study.yml"]], yml)
+    local({
+      local_mocked_bindings(.journal_remove = function(...) FALSE)
+      .journal_done(s$path, job)
+    })
+    expect_true(file.exists(journal))
+    expect_identical(.save_unfinished(s$path)$state, "done")
+    expect_message(open_study(id), NA)
+    expect_false(file.exists(journal))
+    expect_identical(journal_files(s$path), before)
+  }
+
+  # an R started from the app waits for a save going on
+  job <- arm()
+  writeBin(job$files[["study.yml"]], yml)
+  expect_error(.open_when_saved(id, secs = 0), class = "tflplanner_save_unfinished")
+  local({
+    local_mocked_bindings(open_study = function(path) {
+      if (file.exists(journal)) {
+        unlink(journal)
+        stop(.unfinished_condition(s$path, list(state = "running", job = job)))
+      }
+      "opened"
+    })
+    expect_identical(.open_when_saved(id), "opened")
+  })
+
+  # a save that changes nothing writes its number in the state too
+  suppressMessages(save_study(suppressMessages(open_study(id))))
+  one <- .read_state(id, home)$save
+  suppressMessages(save_study(suppressMessages(open_study(id))))
+  expect_false(identical(.read_state(id, home)$save, one))
+  before <- journal_files(s$path)
+
   # a record that does not read: the opening and the save stop, naming it
   writeLines("not a journal", journal)
   e <- cond(open_study(id))

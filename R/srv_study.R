@@ -214,6 +214,7 @@
     shiny::removeModal()
     out <- guarded(try_study(.apply_adoption(s, take)))
     if (is.null(out)) return()
+    say_save_notes(s$path)
     if (!identical(out, s)) {
       rv$study <- out
       rv$p <- rv$saved <- .study_spec_keys(out$planner)
