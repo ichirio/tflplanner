@@ -32,7 +32,8 @@ test_that("step 4's page sample says an outdated ARD as step 3 does", {
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))
   o <- tflspec::tfl_output("T-DM1", "table", template = list(
-    name = "tflspec_v1/t_dm_baseline", population = "SAF", by = "TRT01A"))
+    name = "tflspec_v1/t_dm_baseline", population = "SAF", by = "TRT01A",
+    continuous = "AGE", categorical = "SEX"))
   s$planner <- suppressMessages(.spec_add_template(s$planner, o, population = "SAF"))
   s <- suppressMessages(save_study(s, home = home))
   testthat::local_mocked_bindings(ard_preview_state = function(...) "outdated")
