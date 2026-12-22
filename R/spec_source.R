@@ -304,8 +304,8 @@
   if (!length(chg)) {
     # opened and saved again, copied with other line ends: the same
     # definition, a new fingerprint (no history entry, no notice)
-    .write_state(s, home)
     s <- .spec_attach(s)
+    .write_state(s, home)
     # (a state of an earlier version had no record: nothing to say)
     s$spec <- list(status = if (length(changed) && !is.null(st$files))
       "touched" else "same", files = diff)
