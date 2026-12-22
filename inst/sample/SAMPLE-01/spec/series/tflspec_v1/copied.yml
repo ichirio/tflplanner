@@ -71,8 +71,8 @@ templates/f_box.yml:
     source: package
     version: 0.0.24.9238
     template: f_box
-  at: 2026-12-21 14:39:25
-  md5: 7bfef13826638bc98434dabe62c988c5
+  at: 2026-12-22 12:10:41
+  md5: 39a6b372c59d1debbf6d5ca82bd2b6e6
 templates/f_forest_hr.yml:
   from:
     source: package
@@ -99,15 +99,15 @@ templates/f_trend.yml:
     source: package
     version: 0.0.24.9238
     template: f_trend
-  at: 2026-12-21 14:39:25
-  md5: 807bf691032ebedead765db33cc0522b
+  at: 2026-12-22 12:10:41
+  md5: e747b4d7e7dc8d5f0a83440548839cc4
 templates/l_records.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: l_records
-  at: 2026-12-18 18:42:15
-  md5: 1230a20f4297a628e47226441115d9b1
+  at: 2026-12-22 12:10:41
+  md5: d7e1e602dcfc474a9af71369a4806c78
 templates/page_small.yml:
   from:
     source: package
@@ -155,8 +155,8 @@ templates/sample_shift_fn.yml:
     source: package
     version: 0.0.24.9238
     template: sample_shift_fn
-  at: 2026-12-17 10:30:53
-  md5: 239baaf4f8ad9c1d5ca9443fdecd44af
+  at: 2026-12-22 12:10:41
+  md5: c56f8a890cb18f46aaa8ec9e16728f45
 templates/style_figure.yml:
   from:
     source: package
@@ -176,8 +176,8 @@ templates/t_by_visit.yml:
     source: package
     version: 0.0.24.9238
     template: t_by_visit
-  at: 2026-12-21 14:39:25
-  md5: 75b8a2c051ba347f3a73b75260ba8d32
+  at: 2026-12-22 12:10:41
+  md5: 34be6413e3d95e0ab8d3f1313e88a622
 templates/t_dm_baseline.yml:
   from:
     source: package
@@ -204,8 +204,8 @@ templates/t_listing_summary.yml:
     source: package
     version: 0.0.24.9238
     template: t_listing_summary
-  at: 2026-12-18 18:42:15
-  md5: 101de76eb9392f68f097429a392e9211
+  at: 2026-12-22 12:10:41
+  md5: b3c22a3dcf8fde469f19fae617ef9c36
 templates/t_pk_conc.yml:
   from:
     source: package
@@ -218,8 +218,8 @@ templates/t_shift.yml:
     source: package
     version: 0.0.24.9238
     template: t_shift
-  at: 2026-12-17 10:30:53
-  md5: 14b1212bec5fd94e6d94a22d875d2197
+  at: 2026-12-22 12:10:41
+  md5: d5fd1761819beffd8e51a122c5d14770
 templates/t_summary.yml:
   from:
     source: package

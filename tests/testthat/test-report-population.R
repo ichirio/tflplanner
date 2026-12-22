@@ -545,7 +545,7 @@ test_that("a template that takes the set as an argument: every write of the repo
   # (a table: its set a template argument), each with a shown `population`
   tpls <- c(`F-H5-1` = "forest_hr", `T-H5-2` = "tflspec_v1/t_hierarchy")
   invisible(tryCatch(tfl_copy_templates(s$path, tpls[["T-H5-2"]]), error = function(e) NULL))
-  tpls <- tpls[vapply(tpls, function(nm) .tpl_pop_is_arg(.tpl_params(nm)), NA)]
+  tpls <- tpls[vapply(tpls, function(nm) !is.null(.tpl_role_arg(.tpl_params(nm))), NA)]
   skip_if(!length(tpls), "this tflspec has no template that takes the set as an argument")
   set_of <- function(p, id) .o_population(p$spec$outputs[[id]])
   arg_of <- function(p, id) .tpl_of(p, id)$args$population
@@ -582,7 +582,7 @@ test_that("a template that takes the set as an argument: every write of the repo
   }
   # a figure's set on its data, a table's its template's argument, never in
   # common: (A2-T), the argument beside it
-  if ("F-H5-1" %in% names(tpls)) expect_identical(p$spec$outputs[["F-H5-1"]]$data$population, "SAF")
+  if ("F-H5-1" %in% names(tpls)) expect_identical(.o_population(p$spec$outputs[["F-H5-1"]]), "SAF")
   if ("T-H5-2" %in% names(tpls)) {
     expect_identical(arg_of(p, "T-H5-2"), "SAF")
     expect_null(p$spec$outputs[["T-H5-2"]]$common$population)

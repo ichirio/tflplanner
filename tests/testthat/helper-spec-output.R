@@ -6,3 +6,11 @@
 spec_output <- function(kind, ..., template = list(name = paste0("tflspec_v1/", tflspec:::.kind_style(kind)))) {
   tflspec::tfl_output(..., kind = kind, template = template)
 }
+
+# a table report with its analysis set on a subjects row (tfl_set_report_set()
+# stops on a report with no such row)
+spec_output_saf <- function(id, ...) {
+  o <- spec_output("table", id, ...)
+  o$data <- list(list(id = "adsl_sub", from = "ADSL", population = "SAF"))
+  o
+}

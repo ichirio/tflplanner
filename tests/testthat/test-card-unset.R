@@ -196,37 +196,6 @@ test_that("a flag's (none) button is its own input; the switch turned on is a va
   })
 })
 
-test_that("the dialog: an optional argument offers (none), a required one does not", {
-  skip_on_cran()
-  orig <- .tpl_params
-  prm <- .unset_prm(orig("tflspec_v1/l_records"))
-  local_mocked_bindings(.tpl_params = function(name) prm, .package = "tflplanner")
-  local_home()
-  new_study("U1")
-  shiny::testServer(server_for("U1"), {
-    session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "tflspec_v1/l_records",
-                      modal_id = "L-AE", modal_desc = "AEs")
-    # (the required ones, data and columns, are drawn with the dialog, apart from the others below:
-    # a required field has no (none), as the wrapper's own test shows)
-    # the others: the item and the button
-    more <- as.character(output$tpl_modal_more$html)
-    expect_match(.select_of(more, "mtpl_tflspec_v1_l_records__by_break"), '<option value="(none)" selected>(none)</option>', fixed = TRUE)
-    expect_match(more, "tplNone(&#39;mtpl_tflspec_v1_l_records__txtx&#39;, this)", fixed = TRUE)
-    expect_match(more, "tplNone(&#39;mtpl_tflspec_v1_l_records__flagx&#39;, this)", fixed = TRUE)
-    expect_false(grepl("mtpl_tflspec_v1_l_records__from", more, fixed = TRUE))
-    expect_false(grepl("mtpl_tflspec_v1_l_records__columns", more, fixed = TRUE))
-    # chosen in the dialog: written as !unset where the start was a value; a start that is unset is no change
-    session$setInputs(mtpl_tflspec_v1_l_records__from = "ADAE", mtpl_tflspec_v1_l_records__columns = "USUBJID | Subject",
-                      mtpl_tflspec_v1_l_records__txty = "(none)", mtpl_tflspec_v1_l_records__txtx = "(none)",
-                      mtpl_tflspec_v1_l_records__flagx__none = TRUE)
-    session$setInputs(add_ok = 1)
-    args <- .tpl_of(session$userData$rv$p, "L-AE")$args
-    expect_s3_class(args$txty, "tfl_unset")
-    expect_false("txtx" %in% names(args))
-    expect_false("flagx" %in% names(args))
-  })
-})
-
 test_that("(none) text is read as unset on an optional argument only; among items it is not one", {
   opt <- list(name = "x", default = "a", required = FALSE)
   req <- list(name = "x", default = NULL, required = TRUE)

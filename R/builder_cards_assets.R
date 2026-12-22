@@ -80,6 +80,9 @@ button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
 .rp-field-hint, .rp-r-note { margin-left: 0; padding-left: 0; }
 /* (a row in a card body with its own gap: the gap is the space) */
 .bslib-gap-spacing > .rp-tpl-arg-row { margin-bottom: 0; }
+/* a required argument still empty: marked as the builder's head says (2-4-1) */
+.rp-tpl-missing .control-label, .rp-tpl-missing .form-label { color: #b02a37; }
+.rp-tpl-missing .selectize-input, .rp-tpl-missing .form-control, .rp-tpl-missing .form-select { border-color: #dc3545; }
 .rp-tpl-arg-row .form-check-label { font-size: 12.5px; }
 /* (a select's frame is a form-control too: no padding, border nor height
    of its own, or its box is set in from the text boxes; one line high as a

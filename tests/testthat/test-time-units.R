@@ -25,22 +25,6 @@ test_that("a study's values are its setup's (the last one set), else tflspec's",
   expect_identical(.study_time_units(d)[["days_per_month"]], 31)
 })
 
-test_that("the preview divides by the study's value", {
-  skip("the figure preview of data rows comes with tflplanner#1257")
-  skip_on_cran()
-  local_home()
-  s <- suppressMessages(sample_study_copy())
-  d <- fig_design(s$planner, "F-14-2-3")
-  i <- which(vapply(d$data, function(p) identical(p$step, "time_unit"), NA))
-  d$data[[i]]$unit <- "months"
-  f <- file.path(s$path, .study_user_path())
-  writeLines(c(readLines(f), "days_per_month <- 1"), f)
-  r <- preview_figure(s, "F-14-2-3", design = d, max_px = 400)
-  days <- preview_figure(s, "F-14-2-3", max_px = 400)
-  # divided by 1: the same times as in days
-  expect_identical(r$objects$df$head$AVAL, days$objects$df$head$AVAL)
-})
-
 test_that("a dataset column named like a program constant is an error of the review (D03)", {
   local_home()
   s <- suppressMessages(new_study("S1", planner = add_output(new_planner(), "T1")))

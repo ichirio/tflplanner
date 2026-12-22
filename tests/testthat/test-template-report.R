@@ -12,9 +12,11 @@ test_that("an argument's input follows the type tflspec declares", {
   expect_identical(.tpl_type(p(type = "text", multiple = TRUE)), "chips")
   expect_identical(.tpl_type(p(type = "choice", choices = c("a", "b"))), "choice")
   expect_identical(.tpl_type(p(type = "list", fields = c("name", "text"))), "list")
-  # population and data: the study's
-  expect_identical(.tpl_type(p(name = "population", type = "text")), "population")
-  expect_identical(.tpl_type(p(name = "data", type = "text")), "data")
+  # (a name is no look of its own: `population`, `data` -- the def's type
+  # says it, canon 12-21)
+  expect_identical(.tpl_type(p(name = "population", type = "text")), "text")
+  expect_identical(.tpl_type(p(name = "data", type = "text")), "text")
+  expect_identical(.tpl_type(p(name = "data", type = "pick")), "pick")
   # no type declared: guessed from the default
   expect_identical(.tpl_type(p(default = TRUE)), "flag")
   expect_identical(.tpl_type(p(default = 2)), "number")
@@ -203,22 +205,16 @@ test_that("a template report converted to code: its items on the usual cards, it
   expect_error(.tpl_to_code(p, "T-TPL"), "not a template report")
 })
 
-test_that("the step an argument is drawn in: its definition's step, the name's default, else ARD (#514)", {
+test_that("the step an argument is drawn in: its definition's step, else ARD (#514, 12-21)", {
   # a series template's definition says the step
   expect_identical(.tpl_arg_section("tflspec_v1/t_summary", "population"), "data")
-  # with no definition: by the name
-  for (a in c("population", "subset", "where", "data", "param", "paramcd")) {
-    expect_identical(.tpl_arg_section("company_tpl", a), "data")
+  expect_identical(.tpl_arg_section("tflspec_v1/t_summary", "from"), "data")
+  expect_identical(.tpl_arg_section("tflspec_v1/t_summary", "by"), "ard")
+  # with no definition: the ARD, whatever the name (no step by a name)
+  for (a in c("subset", "where", "data", "param", "population", "labels", "heading",
+              "total_label", "title", "page_by", "statistics", "a_new_argument")) {
+    expect_identical(.tpl_arg_section("company_tpl", a), "ard", info = a)
   }
-  for (a in c("labels", "heading", "order", "sort", "formats", "total_label", "visit_order")) {
-    expect_identical(.tpl_arg_section("company_tpl", a), "content")
-  }
-  for (a in c("title", "page_by", "page_heading")) {
-    expect_identical(.tpl_arg_section("company_tpl", a), "page")
-  }
-  # anything else: the ARD
-  expect_identical(.tpl_arg_section("company_tpl", "statistics"), "ard")
-  expect_identical(.tpl_arg_section("company_tpl", "a_new_argument"), "ard")
 })
 
 test_that("a code report's steps and a template report's: the arguments drawn once (#514)", {
@@ -381,7 +377,7 @@ test_that("4-1-2-3 a template report's every step has SPEC | R code | Result, ea
 test_that("4-1-2-3 a step's part of the SPEC: the template's arguments of the step, the expanded items", {
   o <- tflspec::tfl_output("T-1", "table", label = "L",
                            template = list(name = "tflspec_v1/t_summary",
-                                           args = list(population = "SAF", by = "TRT01A", heading = "H")))
+                                           args = list(population = "SAF", by = "TRT01A", empty_text = "H")))
   ex <- structure(list(id = "T-1", kind = "table", label = "L",
                        ard = list(analysis_data = list(list(id = "a")), analyses = list(list(id = "b"))),
                        content = list(list(id = "c")), codelists = NULL, page = list(x = 1)),
@@ -391,18 +387,18 @@ test_that("4-1-2-3 a step's part of the SPEC: the template's arguments of the st
   expect_true("population" %in% names(d$written$template$args))
   # (an item of the step left empty: not written)
   expect_false("data" %in% names(.tpl_step_spec(c(o, list(data = list())), NULL, "data")$written))
-  expect_false(any(c("by", "heading") %in% names(d$written$template$args)))
+  expect_false(any(c("by", "empty_text") %in% names(d$written$template$args)))
   expect_identical(names(d$expanded), c("id", "kind", "label", "ard"))
   expect_identical(names(d$expanded$ard), "analysis_data")
   a <- .tpl_step_spec(o, ex, "ard")
   expect_identical(names(a$written$template$args), "by")
   expect_identical(names(a$expanded$ard), "analyses")
   c <- .tpl_step_spec(o, ex, "content")
-  expect_identical(names(c$written$template$args), "heading")
+  expect_identical(names(c$written$template$args), "empty_text")
   expect_identical(names(c$expanded), c("id", "kind", "label", "content"))
   # (each a report's file of its own)
   expect_s3_class(c$written, class(o)[1L])
-  expect_match(.yaml_of_output(c$written), "heading: H", fixed = TRUE)
+  expect_match(.yaml_of_output(c$written), "empty_text: H", fixed = TRUE)
   expect_null(.tpl_step_spec(o, NULL, "data")$expanded)
 })
 
@@ -683,7 +679,8 @@ test_that("a template listing with no columns left says so in Report result, not
   shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
     session$setInputs(target = "L-TPL")
     html <- as.character(output$lf_preview_out$html)
-    expect_match(html, "Required arguments are empty: columns", fixed = TRUE)
+    expect_match(html, "Required arguments are empty (the preview waits for them):", fixed = TRUE)
+    expect_match(html, ">columns (", fixed = TRUE)
     expect_false(grepl("pages", html, fixed = TRUE))
   })
 })

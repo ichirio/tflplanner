@@ -147,15 +147,6 @@ listing_types <- function() company_standards()$listing_types
   tflspec::tfl_read_data_code(x$ard$datasets, dataset)
 }
 
-# A designed figure's lines (#293), as the Plot Designer shows them: the
-# study's figure setup sourced, then the design's code -- its
-# `# ---- data ----` and `# ---- plot ----` -- and the figure checks (the
-# report's program: tflspec::tfl_report_program())
-.fig_design_lines <- function(x, output_id, design, source = TRUE) {
-  c(if (source) c(.fig_source_lines(), ""),
-    .fig_design_plot(design, output_id, codelists = .fig_codelists(x, output_id), x = x))
-}
-
 # A figure's code lists: its own rows, and -- a figure printing a table's
 # numbers (ard_source table:<id>) -- that table's for the variables it has
 # none of: the figure shows its arms in the table's order and colours

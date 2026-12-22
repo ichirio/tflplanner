@@ -81,14 +81,6 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
     .review_memo$planner_r <- r0
     r0
   }
-  # a figure's dataset the catalog has but whose facts were not read yet is
-  # not missing (D02 says it is not reviewed yet)
-  if (inherits(facts, "tfl_data_facts") && nrow(r)) {
-    gone <- sub("^.*no dataset ([^ ]+).*$", "\\1", r$message)
-    unread <- setdiff(toupper(p$ard$datasets$dataset), names(facts$datasets))
-    drop <- r$rule == "F03" & grepl("no dataset ", r$message) & toupper(gone) %in% unread
-    if (any(drop)) r <- .review_finish(r[!drop, , drop = FALSE])
-  }
   more <- list(.rule_d01(study), .rules_fig_ard(study), .rule_p02(study),
                .rules_step_code(study$planner))
   if (inherits(facts, "tfl_data_facts")) {
@@ -139,34 +131,20 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   st <- st[!names(st) %in% .study_app_only_settings]
   spec <- c(.review_page_unset(p$sheets), list(study = if (length(st)) st))
   spec$study <- spec$study %||% NULL
-  r <- tflspec::tfl_review_spec(spec = spec, ard = p$ard, listings = p$lf,
-                                figures = .review_fig_designs(p), facts = facts)
-  r <- .review_study_cells(.review_no_read_ard(r, p), p)
+  r <- tflspec::tfl_review_spec(spec = spec, ard = p$ard, listings = p$lf, facts = facts)
+  r <- .review_study_cells(r, p)
+  # (a figure with analyses -- its template's or its own -- is no table:
+  # tflspec's table rules, T09 the column key ..., are not about it, as in
+  # the AI review)
+  r <- .ai_no_table_rules_on_figures(r, .review_figure_ids(p))
   .review_bind(list(r, .rules_report_list(p), .rules_ard_list(p)))
 }
 
-# The figure designs the review reads.  A figure drawn by cards (its own
-# content, or its template's: f_km) keeps an empty design beside them: not
-# given, or the review would say that it has no layer and reads no dataset
-.review_fig_designs <- function(p) {
-  d <- p$fig_designs %||% list()
-  cards <- vapply(names(d), function(id) !length(d[[id]]$layers) && !length(d[[id]]$plots) &&
-    (!is.null(.tpl_of(p, id)) || length(p$spec$outputs[[id]]$content) > 0L), NA)
-  d <- d[!cards]
-  # (with the objects each report's data rows and analysis items make, which
-  # its layers may draw)
-  for (id in names(d)) {
-    y <- p$spec$outputs[[id]] %||% tryCatch(.code_output(p, id), error = function(e) NULL)
-    made <- if (!is.null(y)) .fig_made_objects(y)
-    if (!length(made)) next
-    if (!inherits(d[[id]], "tfl_fig_design")) {
-      x <- tryCatch(tflspec::.fig_design_from_list(d[[id]]), error = function(e) NULL)
-      if (is.null(x)) next
-      d[[id]] <- x
-    }
-    attr(d[[id]], "objects") <- made
-  }
-  d
+# The study's figures, by their report rows' type
+.review_figure_ids <- function(p) {
+  ids <- p$outputs$output_id %||% character()
+  ids[vapply(ids, function(id) identical(tryCatch(report_info(p, id)$type, error = function(e) NA),
+                                         "figure"), NA)]
 }
 
 # tflspec's T10 "analyses but no cells row" looks for a report's own cells
@@ -195,22 +173,6 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   }
   sheets$page <- d
   sheets
-}
-
-# tflspec's F02 "No dataset is read." is for a figure that reads nothing: not
-# for one whose data is an ARD (a template's forest_hr: the ARD step, no
-# read step), which is dropped here
-.review_no_read_ard <- function(r, p) {
-  if (!is.data.frame(r) || !nrow(r)) return(r)
-  ids <- names(p$fig_designs %||% list())
-  ard <- ids[vapply(ids, function(id) .fig_reads_ard(fig_design(p, id), id), NA)]
-  # (nor of one whose data are data rows: its program makes them before its design)
-  rows <- ids[vapply(ids, function(id) {
-    o <- p$spec$outputs[[id]]
-    d <- c(if (is.null(names(o$data))) o$data, o$ard$analysis_data)
-    is.list(d) && length(d) > 0L
-  }, NA)]
-  r[!(r$rule %in% "F02" & r$output_id %in% c(ard, rows) & r$message %in% "No dataset is read."), , drop = FALSE]
 }
 
 # rows of the review (tflspec's .rv() shape), with the catalog's level,
@@ -308,11 +270,10 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   r
 }
 
-# ---- a figure that prints a table's numbers (F04-F08) ----------------------
+# ---- a figure that prints a table's numbers (F04) ----------------------
 
 # Each figure's ARD problems (.fig_ard_problems()): its source on the
-# report row (step 2 of the figure: F04, F05, F07), an analysis its
-# pieces name (F06), a piece the ARD cannot answer (F08: in the designer)
+# report row (step 2 of the figure: F04)
 .rules_fig_ard <- function(study) {
   x <- study$planner
   o <- x$outputs
@@ -398,8 +359,9 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
         add("R06", id, "listing_cols", "", "", args = c(id, "no listing columns"))
       }
     } else if (identical(type, "figure")) {
-      if (is.null(p$fig_designs[[id]]) && !.is_code_step(p, id, "content")) {
-        add("R06", id, "design", "", "", args = c(id, "no figure design and no code of its own"))
+      if (is.null(.tpl_of(p, id)) && !length(p$spec$outputs[[id]]$content) &&
+          !.is_code_step(p, id, "content")) {
+        add("R06", id, "design", "", "", args = c(id, "no template, no content and no code of its own"))
       }
     }
     # R08: a dataset the report list names that the catalog does not have

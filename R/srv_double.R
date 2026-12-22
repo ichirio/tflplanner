@@ -119,12 +119,11 @@
   output$data_is_code <- shiny::renderText(yes(step_is_code("data")))
   output$content_is_code <- shiny::renderText(yes(step_is_code("content")))
   # what a step of its own code reads (its datasets, its ARD): above the
-  # data step's code; a figure with no design reads them for its content
+  # data step's code; a figure of its own code reads them for its content
   output$data_inputs <- shiny::renderText({
     id <- current()
     yes(step_is_code("data") ||
-          (identical(report_kind(), "figure") && !is.null(id) &&
-             is.null(fig_design(rv$p, id)) && step_is_code("content")))
+          (identical(report_kind(), "figure") && !is.null(id) && step_is_code("content")))
   })
   for (o in c("data_is_code", "content_is_code", "data_inputs")) {
     shiny::outputOptions(output, o, suspendWhenHidden = FALSE)
@@ -521,11 +520,7 @@
     id <- current()
     tp <- if (!is.null(id)) .tpl_of(rv$p, id)
     miss <- if (!is.null(tp) && .is_template_listing(rv$p, id)) .tpl_missing(tp$name, tp$args, rv$p$spec$study)
-    if (length(miss)) {
-      return(shiny::p(class = "small text-warning",
-                      sprintf(t("Required arguments are empty: %s. The preview waits for them."),
-                              paste(miss, collapse = ", "))))
-    }
+    if (length(miss)) return(tpl_missing_alert(tpl_missing_items(id)))
     r <- lf_pv()
     if (is.null(r)) {
       return(shiny::p(class = "small text-muted",

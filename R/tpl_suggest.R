@@ -52,11 +52,14 @@
 .tpl_blank <- function(x) length(x) == 0L || !any(nzchar(trimws(as.character(unlist(x)))))
 
 # The suggestion for a template's argument: the columns of the dataset the
-# report reads (its `from` argument, the template's default, else the table's
-# `data:`), taken as the add-report dialog takes them (.tpl_columns).
-.tpl_suggest_for <- function(name, arg, data, args = list(), prm = .tpl_params(name), study = NULL) {
+# report reads (its dataset pick's value or default, .tpl_source_dataset();
+# else `dataset`, the dataset the caller knows -- a report's own data steps;
+# else the table's `data:`), taken as the add-report dialog takes them
+# (.tpl_columns).
+.tpl_suggest_for <- function(name, arg, data, args = list(), prm = .tpl_params(name), study = NULL,
+                             dataset = NULL) {
   if (!arg %in% .tpl_group_args && is.null(.tpl_suggest_table()[[name]][[arg]])) return(character())
-  dataset <- args$from %||% args$data %||% prm$from$default %||% prm$data$default %||%
+  dataset <- .tpl_source_dataset(args, prm) %||% dataset %||%
     .tpl_suggest_table()[[name]]$data
   .tpl_suggest(name, arg, .tpl_columns(data, dataset), study = study, dataset = dataset)
 }
@@ -210,25 +213,21 @@
   id
 }
 
-# The proposals for a template's `param`: the PARAMCD values of its dataset
-# (`dataset`: ADTTE), in the data's order of appearance; one value is the
-# proposal itself, several are the candidates
-.tpl_suggest_param <- function(data, dataset = "ADTTE") {
-  if (!length(dataset)) return(character())
-  d <- data[[toupper(dataset)]]
-  if (!is.data.frame(d) || !"PARAMCD" %in% names(d)) return(character())
-  v <- as.character(d$PARAMCD)
-  unique(v[!is.na(v) & nzchar(v)])
+# A template's dataset picks: the names of its params whose choices word is
+# `study_data` (a pick of the study's datasets -- the records' `from`, the
+# subjects' `subject_from` ...), in the template's order; none: character()
+.tpl_dataset_args <- function(params) {
+  p <- Filter(function(x) .field_tpl_offers(x, "study_data"), params)
+  unname(vapply(p, function(x) as.character(x$name), ""))
 }
 
-# The dataset a template's records are from: the value of its param that picks
-# a study dataset (its source words: `study_data`), the report's argument else
-# the param's default; NULL when neither says one
+# The dataset a template's records are from: the value of its first dataset
+# pick (.tpl_dataset_args()), the report's argument else the param's
+# default; NULL when neither says one
 .tpl_source_dataset <- function(args, params) {
-  for (p in params) {
-    if (!identical(as.character(unlist(p$sources)), "study_data")) next
-    v <- as.character(unlist(args[[p$name]] %||% p$default))
-    return(if (length(v) == 1L && !is.na(v) && nzchar(v)) v)
-  }
-  NULL
+  a <- .tpl_dataset_args(params)
+  if (!length(a)) return(NULL)
+  p <- Filter(function(x) identical(x$name, a[[1L]]), params)[[1L]]
+  v <- as.character(unlist(args[[a[[1L]]]] %||% p$default))
+  if (length(v) == 1L && !is.na(v) && nzchar(v)) v
 }

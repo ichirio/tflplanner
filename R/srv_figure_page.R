@@ -2,10 +2,8 @@
 # app_server()'s environment (.srv_part()); what it makes is copied back
 # there for the parts after it (.srv_keep()).
 .srv_figure_page <- function() {
-  # a figure on its page: drawn at its size (a design's, drawn once for a
-  # design and size; one of its own code's, its last run in step 2), as
-  # wide on the sample as on the page
-  page_fig_memo <- new.env(parent = emptyenv())
+  # a figure on its page: drawn at its size (one of its own code's, its
+  # last run in step 2), as wide on the sample as on the page
   page_sample_figure <- function(p, id) {
     sz <- .fig_size_of(p, id)
     body_w <- .fig_size_of(set_page_cell(p, "report", "figure_width_in", id, "fit"), id)$width_in
@@ -18,27 +16,11 @@
       res <- uc_res()
       figs <- if (!is.null(res) && is.null(res$error)) .code_preview_parts(res$content)$figures
       if (length(figs)) figs[[1L]]
-    } else {
-      design <- fig_design(p, id)
-      if (!is.null(design)) {
-        s <- rv$study
-        s$planner <- p
-        # (its ARD made again first when outdated, as the designer's drawing)
-        pa <- tryCatch(.fig_preview_ard(s, id, design), error = function(e) NULL)
-        key <- list(design, sz, id, pa$print)
-        if (!identical(page_fig_memo$key, key)) {
-          r <- tryCatch(.preview_figure(s, id, design, max_px = 1000, ard = pa), error = function(e) NULL)
-          page_fig_memo$key <- key
-          page_fig_memo$png <- if (!is.null(r$png) && file.exists(r$png))
-            readBin(r$png, "raw", file.size(r$png))
-        }
-        page_fig_memo$png
-      }
     }
     if (is.null(png)) {
       return(shiny::div(class = "text-muted small text-center py-4",
                         if (.is_code_step(p, id, "content")) sprintf(t("(the figure: [Run the code] in step %s draws it here)"), .step_no("content"))
-                        else sprintf(t("(the figure: its design in step %s draws it here)"), .step_no("content"))))
+                        else sprintf(t("(the figure: its preview is in step %s)"), .step_no("content"))))
     }
     shiny::tagList(img(png), caption)
   }
@@ -54,6 +36,8 @@
   output$builder_preview <- shiny::renderUI(builder_preview_ui())
   builder_preview_ui <- function() {
     # no ARD yet: the note above says it, with its button; here only a word
+    miss <- tpl_missing_items(current())
+    if (length(miss)) return(tpl_missing_alert(miss))
     if (identical(builder_case(), "meta")) {
       return(shiny::div(class = "small text-muted",
                         t("Nothing yet: the button above makes this table's ARD.")))

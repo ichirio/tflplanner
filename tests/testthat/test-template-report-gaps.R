@@ -113,9 +113,9 @@ test_that("a variable-like default is a column name in capitals", {
 })
 
 test_that("an argument with no declared type: guessed from its default and doc", {
-  # column names: one is a var, several (or a known name) are vars
+  # column names: one is a var, several are vars (the name says nothing, 12-21)
   expect_identical(.tpl_type(tpl_prm(default = c("AGE", "SEX"))), "vars")
-  expect_identical(.tpl_type(tpl_prm(name = "continuous", default = "AGE")), "vars")
+  expect_identical(.tpl_type(tpl_prm(name = "continuous", default = "AGE")), "var")
   expect_identical(.tpl_type(tpl_prm(default = "AGE")), "var")
   expect_identical(.tpl_type(tpl_prm(default = "AGE"), columns = c("AGE", "SEX")), "var")
   # not a column of the data: just a text
@@ -229,20 +229,6 @@ test_that("an input's value as the argument: flags, numbers, vectors, texts", {
   expect_identical(.tpl_value("AGE | Age", "list", list(name = "labels")), c(AGE = "Age"))
 })
 
-# ---- the report's data steps ----------------------------------------------------
-
-test_that("a join that is the report's own stays; one the population no longer says is stale", {
-  f <- list(dataset = "ADSL", join = TRUE, join_dataset = "ADSL", join_where = "")
-  # the population has no dataset: no join wanted, but the report has one
-  expect_true(.tpl_join_stale(f, list(dataset = "", where = "")))
-  # no population: the join is the report's own
-  expect_false(.tpl_join_stale(f, NULL))
-  # no join in the report, one wanted
-  g <- utils::modifyList(f, list(join = FALSE))
-  expect_true(.tpl_join_stale(g, list(dataset = "ADSL", where = "SAFFL == \"Y\"")))
-  expect_false(.tpl_join_stale(g, list(dataset = "", where = "")))
-})
-
 # ---- a report in the spec -------------------------------------------------------
 
 test_that("a report's file with the template and arguments set, in the template's order", {
@@ -350,52 +336,45 @@ test_that("a template's name in a report's file, and its call in the program", {
   expect_null(.tpl_spec_name(list()))
   # (one form whatever the template, the name not repeated: #751 item 7)
   expect_identical(.tpl_call_name("tflspec_v1/t_summary"), "tfl_template_resolve()")
-  # (data_id, the analysis data's id, is drawn in the data step)
-  expect_identical(.tpl_arg_section("no_such_template", "data_id"), "data")
+  # (an argument with no def: no step by its name -- data_id too, 12-21)
+  expect_identical(.tpl_arg_section("no_such_template", "data_id"), "ard")
 })
 
-test_that("a template's analysis set is its argument, in the data step: none takes it from the report's population (A2-T)", {
-  # (a shown argument of the series' templates)
-  expect_false(.tpl_pop_of_report(.tpl_params("tflspec_v1/t_summary")))
-  expect_false(.tpl_pop_of_report(.tpl_params("tflspec_v1/t_dm_baseline")))
+test_that("a template's analysis set is its argument, in the data step (A2-T)", {
+  # (a shown argument of the series' templates: its def's step)
   expect_identical(.tpl_arg_section("tflspec_v1/t_summary", "population"), "data")
-  expect_false(.tpl_pop_of_report(.tpl_params("tflspec_v1/t_hierarchy")))
-  expect_false(.tpl_pop_of_report(.tpl_params("tflspec_v1/f_km")))
-  expect_false(.tpl_pop_of_report(list()))
+  # (an argument named so with no def is no data argument by its name)
+  expect_identical(.tpl_arg_section("no_such_template", "population"), "ard")
   # (t_summary's population and by required, neither with a default)
   expect_identical(.tpl_missing("tflspec_v1/t_summary", list(population = "SAF", by = "TRT01A")), character())
   expect_true("by" %in% .tpl_missing("tflspec_v1/t_summary", list(population = "SAF")))
 })
 
-test_that("the report's analysis set is the template's argument of role population: none, no set control and no set written", {
+test_that("the report's analysis set is the template's argument of role population: none, no set written (canon 12-21)", {
   prm <- .tpl_params("tflspec_v1/t_summary")
-  skip_if(!.tpl_roles_known(prm), "this tflspec's definitions say no roles")
   expect_identical(.tpl_role_arg(prm), "population")
-  expect_true(.tpl_asks_report_pop(prm))
-  expect_false("population" %in% vapply(.tpl_dialog_shown(prm), function(x) x$name, ""))
+  # (a field as any other: its look its def's, a pick of the study's populations)
+  expect_identical(.tpl_type(prm$population), "pick")
+  expect_true(.field_tpl_offers(prm$population, "populations"))
   # (by its role, whatever its name)
   ren <- prm
   names(ren)[names(ren) == "population"] <- "aset"
   ren$aset$name <- "aset"
   expect_identical(.tpl_role_arg(ren), "aset")
-  expect_identical(.tpl_pop_param(ren)$name, "aset")
-  # (none of the role: no set control; an argument named population is
-  # one argument like any other)
+  expect_identical(.tpl_role_param(ren)$name, "aset")
+  # (none of the role: no set; an argument named population is one
+  # argument like any other)
   none <- prm
   none$population$def$role <- NA_character_
   expect_null(.tpl_role_arg(none))
-  expect_false(.tpl_asks_report_pop(none))
-  expect_false(.tpl_pop_is_arg(none))
-  expect_true("population" %in% vapply(.tpl_dialog_shown(none), function(x) x$name, ""))
-  # (a tflspec whose definitions say no roles, a template not found: as before)
+  # (definitions that say no roles, a template not found: no set either --
+  # never the argument's name)
   old <- lapply(prm, function(x) {
     x$def$role <- NULL
     x
   })
-  expect_false(.tpl_roles_known(old))
-  expect_true(.tpl_asks_report_pop(old))
-  expect_identical(.tpl_role_arg(old), "population")
-  expect_true(.tpl_asks_report_pop(list()))
+  expect_null(.tpl_role_arg(old))
+  expect_null(.tpl_role_arg(list()))
   # (a report of such a template: no set to write; any other report has one)
   expect_false(.o_tpl_no_set(list(template = list(name = "tflspec_v1/t_summary"))))
   expect_false(.o_tpl_no_set(list(kind = "table")))
