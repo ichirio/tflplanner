@@ -208,7 +208,8 @@
       .tpl_warm_one(dir, nm[[1L]])
       nm <- nm[-1L]
     }
-    if (length(nm)) later::later(function() tpl_warm_on(dir, nm), 0.05)
+    if (length(nm)) later::later(function() tpl_warm_on(dir, nm), 0.05) else
+      later::later(function() tpl_setup_ahead(dir), 0.05)
   }
   shiny::observeEvent(rv$study$path, {
     dir <- rv$study$path
@@ -1351,21 +1352,37 @@
   # (the setup files as a save would write them now -- the saved ones may be
   # older than the study's data and figures --, by their paths: the same for
   # every report, written again only when the study changed)
-  tpl_setup_kept <- NULL
-  tpl_setup_now <- function() {
-    key <- list(rv$p, rv$study$meta, company_standards(), .code_context$opts)
-    if (!is.null(tpl_setup_kept) && identical(tpl_setup_kept$key, key)) return(tpl_setup_kept$files)
-    files <- tryCatch(.with_study_code({
+  tpl_setup_kept <- list(key = NULL, files = list())
+  tpl_setup_make <- list(
+    study = function() {
       i <- .study_setup_inputs(rv$p)
-      out <- list()
-      out[[.study_setup_path()]] <- study_setup_code(rv$study$meta, study = i$study, ard = i$ard,
-                                                     setup = i$setup)
-      out[[.study_helpers_path()]] <- study_helpers_code()
-      out[[file.path(study_layout()[["programs_tfl"]], .fig_setup_file)]] <- .fig_setup_code(rv$p)
-      out
-    }), error = function(e) list())
-    tpl_setup_kept <<- list(key = key, files = files)
-    files
+      stats::setNames(list(study_setup_code(rv$study$meta, study = i$study, ard = i$ard, setup = i$setup)),
+                      .study_setup_path())
+    },
+    helpers = function() stats::setNames(list(study_helpers_code()), .study_helpers_path()),
+    fig = function() {
+      stats::setNames(list(.fig_setup_code(rv$p)), file.path(study_layout()[["programs_tfl"]], .fig_setup_file))
+    })
+  # (one that cannot be written: none of them, the saved ones run)
+  tpl_setup_part <- function(part) {
+    key <- list(rv$p, rv$study$meta, company_standards(), .code_context$opts)
+    if (!identical(tpl_setup_kept$key, key)) tpl_setup_kept <<- list(key = key, files = list())
+    if (is.null(tpl_setup_kept$files[[part]])) {
+      tpl_setup_kept$files[[part]] <<- tryCatch(.with_study_code(tpl_setup_make[[part]]()),
+                                                error = function(e) FALSE)
+    }
+    tpl_setup_kept$files[[part]]
+  }
+  tpl_setup_now <- function() {
+    f <- lapply(names(tpl_setup_make), tpl_setup_part)
+    if (any(vapply(f, isFALSE, NA))) list() else do.call(c, f)
+  }
+  # Made ahead once the study's templates are read (tpl_warm_on()), one a
+  # tick: the first report opened then waits for none of them
+  tpl_setup_ahead <- function(dir, parts = names(tpl_setup_make)) {
+    if (session$isClosed() || !identical(shiny::isolate(rv$study$path), dir)) return(invisible(NULL))
+    shiny::isolate(tpl_setup_part(parts[[1L]]))
+    if (length(parts) > 1L) later::later(function() tpl_setup_ahead(dir, parts[-1L]), 0.05)
   }
   tpl_data_want <- shiny::debounce(shiny::reactive({
     id <- tpl_now()
