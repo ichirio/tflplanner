@@ -251,7 +251,7 @@
 "Header of the column pages","列ページの列見出し"
 "Header separator","見出しの区切り"
 "Header lines, a row at a time","見出しの行（1 行ずつ）"
-"Cells over columns","またがる見出し"
+"Cells over columns","複数列にまたがる見出し"
 "Ticked: the variable's values no subject has (a code list's value, 0 in every column) are not printed. Unticked: printed with their zeros.","チェックあり: どの被験者にも無い値（コードリストの値で、どの列も 0）を印刷しません。チェックなし: 0 のまま印刷します。"
 "The order of the analysis variables' blocks, dragged. A variable nested under another's level goes with it.","解析変数のまとまりの並び（ドラッグで並べ替え）。ほかの変数の値の下に入れた変数は、その変数と一緒に動きます。"
 "Reorder","並べ替える"
