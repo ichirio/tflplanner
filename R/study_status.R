@@ -76,6 +76,9 @@ study_status <- function(study) {
   k <- run$state %in% "ok" & ard %in% c("outdated", "error")
   run$state[k] <- ard[k]
   run$why[k] <- paste0("ard:", ids[k])
+  # (its ARD's run failed: that run's log, not the report's own good one)
+  k <- run$state %in% "error" & k
+  if (any(k)) run$log[k] <- .latest_attempt(study, ids[k], "ard")$log
   prev <- .preview_failed(study, ids)
   rows <- .code_hash_pass(lapply(seq_along(ids), function(k) {
     id <- ids[k]

@@ -313,4 +313,9 @@ test_that("a report whose analyses changed since its run is to be made again on 
   # the finished runs: every file and their rows as they were
   expect_identical(files(), before)
   expect_identical(list_batches(s), rows)
+  # a later run of the ARD alone where VS's failed: an error, with that run's log
+  d <- fake_run(s$path, "20260102_100000_ard", "ard", "VS", status = "ERROR", finished = t0 - 100)
+  st <- study_status(s)
+  expect_identical(state(s)[["VS"]], "error")
+  expect_identical(st$log[st$output_id == "VS"], file.path(d, "logs", "VS.log"))
 })
