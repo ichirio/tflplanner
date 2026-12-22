@@ -10,6 +10,10 @@ withr_tempdir <- function(env = parent.frame()) {
 # the tests.
 options(tflplanner.check_updates = FALSE)
 
+# shiny keeps the call stack of every promise step for its error traces; a
+# whole app in shiny::testServer() has very many of them.  Not in the tests.
+options(shiny.deepstacktrace = FALSE)
+
 # a figure design of the sample study (its YAML spec, as the app reads it)
 sample_fig_design <- function(id) {
   .planner_from_yaml(
