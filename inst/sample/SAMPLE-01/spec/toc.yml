@@ -62,7 +62,7 @@ outputs:
     population: SAF
   - id: F-14-2-3
     kind: figure
-    label: KM curves of the time to first skin disorder (designed)
+    label: KM curves of the time to first skin disorder
     population: SAF
   - id: T-14-2-3
     kind: table
@@ -71,8 +71,7 @@ outputs:
     population: SAF
   - id: F-14-2-4
     kind: figure
-    label: Hazard ratio of the time to first skin disorder by subgroup (forest plot,
-      its own ARD)
+    label: Hazard ratio of the time to first skin disorder by subgroup (forest plot)
     population: SAF
   - id: T-14-3-1
     kind: table
