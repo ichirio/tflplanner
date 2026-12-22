@@ -27,6 +27,8 @@ params:
       where: {label: {en: "Condition", ja: "条件"}, type: string, input: text, description: "An R condition on the records (AVISIT == \"WEEK 24\"); empty for all of the parameter's."}
       label: {label: {en: "Label", ja: "ラベル"}, type: string, input: text, description: "Not read yet."}
       order: {label: {en: "Order", ja: "並び順"}, type: string, input: text, description: "The analysis's place; empty for as written."}
+    sample:
+      - {analysis_id: SH_ALT, param: ALT}
     required: true
     step: analysis
     tier: required
