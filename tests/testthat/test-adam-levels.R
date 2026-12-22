@@ -391,7 +391,10 @@ test_that("a definition written whole keeps the ADaM levels; an import's and a b
 test_that("the levels and the settings that say they are applied go together: a copy or a backup from before them", {
   define <- example_define()
   local_home()
-  s <- suppressMessages(new_study("LVK", planner = add_output(new_planner(), "DM", process_code = "x <- 1")))
+  # (its rounding written from the start, so that the copy says one too: a
+  # file the copy does not have changes nothing)
+  s <- suppressMessages(new_study("LVK", planner = add_output(new_planner(c(rounding = "r")), "DM",
+                                                              process_code = "x <- 1")))
   copy <- function(name) {
     d <- file.path(tempfile("copy"), name)
     dir.create(file.path(d, "spec"), recursive = TRUE)
@@ -410,7 +413,7 @@ test_that("the levels and the settings that say they are applied go together: a 
   # an edited copy comes in (a backup is made), then a define's levels are applied
   x <- readLines(file.path(before, "study.yml"))
   s0 <- open_study("LVK")
-  s0$planner$study$rounding <- "sas"
+  s0$planner$study[["rounding"]] <- "sas"
   suppressMessages(save_study(s0))
   bk <- basename(suppressMessages(import_spec_files("LVK", before))$backup)
   s1 <- open_study("LVK")
