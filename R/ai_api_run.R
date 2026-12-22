@@ -775,7 +775,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 # Where tfl_ai_run() puts the reports it built (their program and facts)
 .ai_api_out_dir <- function(study_dir) {
   st <- tryCatch(yaml::read_yaml(file.path(study_dir, "study.yml")), error = function(e) NULL)
-  out <- (if (is.list(st)) st$settings$output_path) %||% "output"
+  out <- (if (is.list(st)) st$settings$output_path) %||% tflspec::tfl_study_layout()[["tfl"]]
   if (!is.null(.ai_area(study_dir))) file.path(study_dir, "ai", out) else file.path(study_dir, out)
 }
 

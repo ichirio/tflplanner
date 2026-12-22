@@ -397,7 +397,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
       # (the study's rounding, as the programs' setup sets it)
       old_r <- tflspec::.study_rounding_option(st)
       on.exit(options(old_r), add = TRUE)
-      out_dir <- st$study$settings$output_path %||% "output"
+      out_dir <- st$study$settings$output_path %||% tflspec::tfl_study_layout()[["tfl"]]
       # (the drafts' RTF under ai/, as the study's under its output path)
       if (!is.null(area_opt)) out_dir <- file.path("ai", out_dir)
       common <- .ai_built_common(st)
