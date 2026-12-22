@@ -149,7 +149,7 @@ test_that("a study's files export, and import into another study", {
   d <- withr_tempdir()
   export_spec_files("S1", d)
   expect_true(file.exists(file.path(d, "spec", "toc.yml")))
-  expect_true(file.exists(file.path(d, .flat_xlsx)))
+  expect_identical(file.exists(file.path(d, .flat_xlsx)), .xlsx_import)
   e <- new_study("S2")
   e <- import_spec_files("S2", d)
   # (the study's own ID and fields kept, the definition's settings taken)

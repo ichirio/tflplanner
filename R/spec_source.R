@@ -579,8 +579,11 @@ spec_status <- function(study, home = tflplanner_home()) {
 #' Copy the definition files out, and bring an edited copy back
 #'
 #' The usual way to edit a study's definition outside tflplanner (#274):
-#' copy the files out with `export_spec_files()`, edit the copy (in Excel,
-#' renamed as you like), and bring it back with `import_spec_files()`.
+#' copy the files out with `export_spec_files()`, edit the YAML files of the
+#' copy (renamed as you like), and bring it back with `import_spec_files()`.
+#' The copy is YAML files only.  The import from Excel is not available: a
+#' workbook given to an import, on its own or in a zip or folder, stops it
+#' (the message names the workbook).
 #' (Editing `spec/` directly works too: [open_study()] takes it in.)
 #'
 #' `preview_spec_import()` says what an import would do, changing nothing:
@@ -607,8 +610,7 @@ spec_status <- function(study, home = tflplanner_home()) {
 #' @param path `export_spec_files()`: a folder, or a `.zip` file, to write.
 #'   `preview_spec_import()` / `import_spec_files()`: what to bring back --
 #'   a folder (a study folder, its `spec/`, or the files), a `.zip`, or one
-#'   file.  A file is known by what it holds, not its name: a workbook by
-#'   its sheets, `.json` as the ARD definition, a `.yml` with a `study_id`
+#'   file.  A file is known by what it holds, not its name: `.json` as the ARD definition, a `.yml` with a `study_id`
 #'   as `study.yml`, another `.yml` as the figure design of the report its
 #'   name starts with.
 #' @param parts The parts to take in (`preview_spec_import()$parts`
@@ -638,8 +640,8 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
   if (is.null(st)) stop("No study '", .study_id_of(study), "' is registered.",
                         call. = FALSE)
   root <- st$path
-  # the YAML spec's files as they are, and one workbook of their flat parts
-  # (tflspec's) to read and to edit in Excel -- an import takes it back
+  # the YAML spec's files as they are (and, with .xlsx_import on, one
+  # workbook of their flat parts, tflspec's, which an import takes back)
   out <- tempfile("tflplanner-export")
   # (and the study's copy of its series, spec/series/<series>/: the study's
   # look -- its header and footer, font and size, tflspec#1078 -- and the
@@ -649,7 +651,7 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
     dir.create(file.path(out, dirname(f)), recursive = TRUE, showWarnings = FALSE)
     file.copy(file.path(root, f), file.path(out, f), copy.date = TRUE)
   }
-  ok <- tryCatch({
+  ok <- .xlsx_import && tryCatch({
     tflspec::tfl_write_spec_xlsx(root, file.path(out, .flat_xlsx))
     TRUE
   }, error = function(e) FALSE)
@@ -751,6 +753,13 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
   } else path
   files <- files[!grepl("(^|/)[.](rejected|backup)/", files) &
                    !grepl("(^|/)~[$]", files)]
+  # (the import from Excel is off: a workbook stops the import, one in a zip
+  # or a folder by name, so that it can be taken out)
+  if (!.xlsx_import && any(book <- .is_workbook(files))) {
+    stop(.xlsx_off, if (dir.exists(src)) paste0(
+      " The workbook ", paste(basename(files[book]), collapse = ", "),
+      " is in the copy: take it out, or import the YAML files."), call. = FALSE)
+  }
   rel_of <- function(f) if (dir.exists(src)) substring(f, nchar(src) + 2L) else basename(f)
   # the copy's own copy of a series (an export's spec/series/, a study
   # folder's): the copy is read with it, and it is the part "series" --
@@ -843,8 +852,10 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
     placed <- c(placed, paste0(sp, "/series/"))
   }
   # tflspec's flat workbook: its rows into the YAML files, matched by key
+  # (only with the switch on: `flat` and `old` workbooks are left out above)
+  import_xlsx <- if (.xlsx_import) utils::getFromNamespace("tfl_import_spec_xlsx", "tflspec")
   for (f in flat) {
-    r <- tflspec::tfl_import_spec_xlsx(stage, f, write = TRUE)
+    r <- import_xlsx(stage, f, write = TRUE)
     w <- r$files %||% character()
     w <- substring(normalizePath(w, "/", mustWork = FALSE),
                    nchar(normalizePath(stage, "/")) + 2L)
@@ -908,6 +919,16 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
 # The flat workbook an export adds (tflspec's tfl_write_spec_xlsx())
 .flat_xlsx <- "spec_rows.xlsx"
 
+# THE SWITCH of the import from Excel (tflspec#1473): off.  tflspec does not
+# export tfl_import_spec_xlsx() while it is off, and nothing here calls it;
+# a workbook given to an import stops with `.xlsx_off`, and the export
+# writes YAML files only (no spec_rows.xlsx).  TRUE, with tflspec exporting
+# the function again, brings both back as they were; this is the only place
+# to change in the app (its tests skip while it is FALSE).
+.xlsx_import <- FALSE
+.xlsx_off <- "The import from Excel is not available: edit the YAML files or the app."
+.is_workbook <- function(f) tolower(tools::file_ext(f)) %in% c("xlsx", "xlsm")
+
 # Where a workbook of an earlier tflplanner goes for tflspec's converter: by
 # its sheets
 .old_book_name <- function(f) {
@@ -960,7 +981,8 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
   list(parts = parts, labels = .part_labels(parts), outputs = outputs,
        summary = summary,
        problems = problems, ok = !.has_errors(problems),
-       files = attr(stage, "placed"), incoming = r, current = s,
+       files = attr(stage, "placed"),
+       incoming = r, current = s,
        stage = as.character(stage))
 }
 

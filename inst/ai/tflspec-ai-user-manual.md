@@ -199,7 +199,7 @@ stops and names the ARD program to run first.
 |---|---|
 | read a study folder (YAML); a report over its layers | `tfl_read_study_spec(dir)`, `tfl_read_outputs(dir)`; `tfl_resolve_output(report, study)` (§5) |
 | a report file's content as code / run it | `tfl_content_code(report)` / `tfl_content_run(report, data)`; what its content reads, its ARD or a data row's records: `tfl_content_source(report)`; an item's arguments: `tfl_schema(fn)`, `tfl_schema_check(item)`, `tfl_schema_help(fn, arg)`; every report's ARD, content and figure against the installed packages: `tfl_check_spec(study)`; the study's code lists a report names (`{list: X}`, `codes:`, `!r study$codelists$X`): `tfl_study_refs(report)`, checked in memory by `tfl_check_study_refs(study, reports)` |
-| the study folder as workbooks and back; workbooks to a folder once | `tfl_sheets_from_yaml(dir)` (`tfl_sheets_from_spec(study, outputs)` from a spec in memory), `tfl_write_spec_xlsx(dir, path)` / `tfl_import_spec_xlsx(dir, path)`; `tfl_convert_sheets_to_yaml(from, to)` |
+| the study folder as workbooks and back; workbooks to a folder once | `tfl_sheets_from_yaml(dir)` (`tfl_sheets_from_spec(study, outputs)` from a spec in memory), `tfl_write_spec_xlsx(dir, path)` (to read; there is no import back); `tfl_convert_sheets_to_yaml(from, to)` |
 | start an ARD spec / check it | `tfl_ard_spec_template()` / `tfl_ard_spec()` |
 | write the cards code of one output; each analysis's data by the program's name | `tfl_ard_code(spec, output_id)`; `tfl_ard_data_names(spec, output_id)` |
 | run the ARD spec, one study ARD | `tfl_build_ard(spec)`; one output's rows: `tfl_ard_for(ard, output_id)` |
@@ -235,8 +235,8 @@ argument is written in one place: a column, or `args`, never both.
 
 A study's spec is a folder of YAML files, one file a report.  It holds
 what the workbooks of Appendix A hold, in the form a study keeps (tflplanner
-saves it; the workbooks are written from it and read back into it:
-`tfl_write_spec_xlsx()` / `tfl_import_spec_xlsx()`; a study still in
+saves it; the workbooks are written from it, to read:
+`tfl_write_spec_xlsx()`; a study still in
 workbooks converts once: `tfl_convert_sheets_to_yaml()`).
 
 ```text
@@ -1039,8 +1039,7 @@ spec, a report spec, a listing spec -- the form tflspec read before the
 YAML spec, and the form the review (`tfl_review_spec()`) and the CDISC ARS
 writer (`tfl_ars()`) read.  Appendix A describes them.  A study in
 workbooks converts once (`tfl_convert_sheets_to_yaml(from, to)`); a folder
-is written as workbooks and read back with `tfl_write_spec_xlsx()` /
-`tfl_import_spec_xlsx()`.
+is written as workbooks, to read, with `tfl_write_spec_xlsx()`.
 
 ---
 
@@ -1087,7 +1086,7 @@ back): rename the value or choose another separator.
 `tfl_read_outputs` `tfl_resolve_output` `tfl_page_origins` `tfl_report_set` `tfl_set_report_set` `tfl_run_output` `tfl_study_value` `tfl_styles` `tfl_output_objects` `tfl_output_object_uses` `tfl_output_rename` `tfl_default_name` `tfl_output_name_check` `tfl_code_refs` `tfl_write_study_part` `tfl_study_rounding` `tfl_item_code` `tfl_formats`
 `tfl_item_written` `tfl_item_own` `tfl_convert_sheets_to_yaml`
 `tfl_yaml_from_sheets` `tfl_sheets_from_yaml` `tfl_sheets_from_spec` `tfl_report_codelists` `tfl_write_spec_xlsx`
-`tfl_import_spec_xlsx` `tfl_schema` `tfl_schema_check` `tfl_check_spec` `tfl_check_reports` `tfl_check_fix_text` `tfl_spec_r_exprs` `tfl_check_study_refs` `tfl_study_refs` `tfl_data_code` `tfl_schema_help` `tfl_ai_decisions_read` `tfl_ai_decisions_write` `tfl_ai_confirm` `tfl_content_code` `tfl_content_run` `tfl_content_source` `tfl_bign_values` `tfl_bign_drop`
+`tfl_schema` `tfl_schema_check` `tfl_check_spec` `tfl_check_reports` `tfl_check_fix_text` `tfl_spec_r_exprs` `tfl_check_study_refs` `tfl_study_refs` `tfl_data_code` `tfl_schema_help` `tfl_ai_decisions_read` `tfl_ai_decisions_write` `tfl_ai_confirm` `tfl_content_code` `tfl_content_run` `tfl_content_source` `tfl_bign_values` `tfl_bign_drop`
 `tfl_ai_unpack` `tfl_args_to_r` `tfl_args_from_r` `tfl_fig_content_from_r`
 
 **Manual:** `tflplanner_ai_manual` `tfl_adam_metadata` `tfl_ai_review`

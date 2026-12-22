@@ -167,6 +167,36 @@ test_that("Import in the app: the parts shown, the ones checked taken in, a brok
   })
 })
 
+test_that("Import definition files: a workbook is refused in one sentence; the app's own zip comes back", {
+  skip_if(.xlsx_import, "the import from Excel is on")
+  home <- local_home()
+  s <- spec_app_study()
+  z <- file.path(home, "copy.zip")
+  export_spec_files("SA-1", z)
+  out <- file.path(home, "copy")
+  utils::unzip(z, exdir = out)
+  expect_false(file.exists(file.path(out, .flat_xlsx)))
+  set_title(out, "From the zip")
+  z2 <- file.path(home, "edited.zip")
+  zip::zip(z2, list.files(out, recursive = TRUE), root = out)
+  book <- file.path(home, "rows.xlsx")
+  writexl::write_xlsx(list(toc = data.frame(id = "T-1")), book)
+  up <- function(f) data.frame(name = basename(f), size = file.size(f),
+                               type = "", datapath = f, stringsAsFactors = FALSE)
+  shiny::testServer(server_for("SA-1"), {
+    rv <- session$userData$rv
+    # a workbook: refused before anything is read
+    session$setInputs(spec_import = up(book))
+    expect_null(rv$import)
+    # the zip of YAML files: taken in
+    session$setInputs(spec_import = up(z2))
+    expect_true(rv$import$preview$ok)
+    expect_identical(rv$import$preview$parts, "sheet:titles")
+    session$setInputs(import_parts = "sheet:titles", import_ok = 1)
+    expect_identical(sheet_rows(rv$p, "titles", "T-1")$center, "From the zip")
+  })
+})
+
 test_that("a change made outside the app is asked about on open: leave it, or take parts in", {
   local_home()
   s <- spec_app_study()

@@ -234,7 +234,7 @@ study_layout <- function() {
 #'   study, which registers it.
 #' * `open_study()` returns a study as it was last saved, its definition
 #'   files compared with what tflplanner last wrote or read: one changed
-#'   outside tflplanner (edited in Excel, copied in) is read and taken in
+#'   outside tflplanner (edited by hand, copied in) is read and taken in
 #'   (`$spec` says what changed; see [reload_from_spec()]).  Given the
 #'   folder of a study tflplanner does not know yet, it registers it first.
 #' * `register_study()` adds an existing study folder: its `study.yml` and

@@ -1649,20 +1649,20 @@
       class = "border rounded px-2 pt-1 pb-2 mb-2",
       shiny::div(class = "small fw-bold mb-1", with_tip(title, tip)),
       ...)
-    .study_section("files", with_tip(t("Files"), t("To edit the definition outside the app: export the files, edit the copy (in Excel; rename it as you like), and import it back. Do not edit spec/ in place: if you do, the app asks before it takes the change in.")),
+    .study_section("files", with_tip(t("Files"), t("To edit the definition outside the app: export the files, edit the YAML files of the copy (rename it as you like), and import it back. Do not edit spec/ in place: if you do, the app asks before it takes the change in.")),
       shiny::tags$details(
         shiny::tags$summary(t("Folders")),
         shiny::tags$pre(class = "small", paste(
           sprintf("%-15s %s", paste0(lay, "/"),
                   .study_folder_notes(names(lay), t)),
           collapse = "\n"))),
-      grp(t("Export"), t("A copy of spec/ and study.yml as a zip (with the definition as one Excel workbook, spec_rows.xlsx): edit the copy, rename it as you like, and bring it back with Import."),
+      grp(t("Export"), t("A copy of spec/ and study.yml as a zip of YAML files: edit the files of the copy, rename it as you like, and bring it back with Import."),
         shiny::downloadButton("spec_files_zip", t("Export the definition files"),
                               class = "btn-sm")),
-      grp(t("Import definition files"), t("Edit the exported copy in Excel, then choose it here: a screen shows what differs, and only the parts you check are taken in; the files before are kept in spec/.backup. This is the study's definition, not the company standards."),
+      grp(t("Import definition files"), t("Edit the YAML files of the exported copy, then choose it here: a screen shows what differs, and only the parts you check are taken in; the files before are kept in spec/.backup. This is the study's definition, not the company standards."),
         shiny::fileInput(
-          "spec_import", NULL, placeholder = t("(an edited copy: workbooks, .yml, .json or the zip)"),
-          multiple = TRUE, accept = c(".xlsx", ".yml", ".yaml", ".json", ".zip"),
+          "spec_import", NULL, placeholder = t("(an edited copy: .yml, .json or the zip)"),
+          multiple = TRUE, accept = c(if (.xlsx_import) ".xlsx", ".yml", ".yaml", ".json", ".zip"),
           width = "100%", buttonLabel = t("Browse..."))),
       grp(t("Restore from a backup"), t("Every import keeps the files as they were in spec/.backup/. Choose one to bring the study back to it (the study as it is now is kept first): the way to undo a wrong edit."),
         .btn("restore_open", t("Restore from a backup ..."),
@@ -1793,6 +1793,10 @@
     # an import saves the study: unsaved changes would go in with it
     if (isTRUE(dirty())) {
       return(notify(t("There are unsaved changes. Save first, then choose the file again."), "warning"))
+    }
+    # (the import from Excel is off: a workbook stops here, in one sentence)
+    if (!.xlsx_import && any(.is_workbook(f$name))) {
+      return(notify(t("The import from Excel is not available: edit the YAML files or the app."), "warning"))
     }
     dir <- tempfile("import")
     dir.create(dir)
