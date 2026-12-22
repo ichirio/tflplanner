@@ -188,6 +188,37 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   }
 }
 
+# The fingerprint of each report's ARD definition (tflspec's
+# tfl_ard_spec_hash(); NA one that cannot be made), kept by the report's own
+# part of the definition: an edit of one report made every report's again,
+# twice (#1203).  A definition that names a source file is hashed each time:
+# the file is read for it
+.ard_hash_cache <- new.env()
+.ard_hashes <- function(ard, ids, dir, codelists) {
+  spec <- structure(ard, class = "tfl_ard_spec")
+  one <- function(s, id, cl) {
+    tryCatch(tflspec::tfl_ard_spec_hash(s, id, dir = dir, codelists = cl),
+             error = function(e) NA_character_)
+  }
+  st <- ard$study
+  src <- if (is.data.frame(st) && all(c("key", "value") %in% names(st))) st$value[st$key %in% "source"]
+  if (!all(is.na(src) | !nzchar(src))) return(vapply(ids, function(id) one(spec, id, codelists), ""))
+  if (!identical(.ard_hash_cache$dir, dir)) {
+    .ard_hash_cache$dir <- dir
+    .ard_hash_cache$by <- list()
+  }
+  spec_of <- .ard_specs_by_report(spec)
+  lists_of <- .ard_rows_by_report(codelists)
+  vapply(ids, function(id) {
+    own <- list(spec_of(id), lists_of(id))
+    k <- .ard_hash_cache$by[[id]]
+    if (!is.null(k) && identical(k$own, own)) return(k$hash)
+    h <- one(own[[1L]], id, own[[2L]])
+    .ard_hash_cache$by[[id]] <- list(own = own, hash = h)
+    h
+  }, "")
+}
+
 # the ARD programs, written with the study: one per output, the autoexec
 # (their setup is study_setup.R's ARD section); a program of an output no
 # longer defined goes, and an ard_setup.R of before (one edited by hand

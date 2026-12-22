@@ -1899,6 +1899,30 @@ $(document).on('shiny:connected', function() {
   .spec_set_output(p, id, b)
 }
 
+# A card's field with its place marked in the HTML by two comments, so that
+# two drawings of the card can be compared but for the field's value
+# (.tpl_card_but()).  `state`: what is around the value (its badge, its
+# Revert ...), in the first comment.  Only a field that shows its new value
+# as the user left it (`type`, .tpl_type()): a card with another edited is
+# compared whole
+.tpl_arg_plain <- c("text", "number", "flag", "choice", "choices", "var", "vars",
+                    "chips", "levels", "pick", "picks")
+.tpl_arg_marked <- function(ui, a, type, state) {
+  if (!type %in% .tpl_arg_plain) return(ui)
+  shiny::tagList(shiny::HTML(sprintf("<!--rpa:%s:%s-->", a, rlang::hash(state))), ui,
+                 shiny::HTML(sprintf("<!--/rpa:%s-->", a)))
+}
+# A card's HTML without the field of argument `a` (what is around it stays)
+.tpl_card_but <- function(html, a) {
+  html <- paste(html, collapse = "\n")
+  head <- sprintf("<!--rpa:%s:", a)
+  from <- regexpr(head, html, fixed = TRUE)
+  to <- regexpr(sprintf("<!--/rpa:%s-->", a), html, fixed = TRUE)
+  if (from < 0L || to < 0L) return(html)
+  # (the hash is 32 characters)
+  paste0(substr(html, 1L, from + nchar(head) + 31L), substring(html, to))
+}
+
 # A value a field says that is not its current one but is one a write of it
 # replaced within `window` seconds: a field drawn from an older card saying
 # its old value back, not an edit.  `past`: data frame of v (the values) and

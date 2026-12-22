@@ -552,10 +552,7 @@ study_ard_rows <- function(study, output_id) {
 
 # The fingerprint of an output's ARD definition as it is now
 .ard_hash_now <- function(study, id) {
-  tryCatch(tflspec::tfl_ard_spec_hash(structure(study$planner$ard, class = "tfl_ard_spec"), id,
-                                      dir = study$path,
-                                      codelists = .study_codelists(study$planner)),
-           error = function(e) NA_character_)
+  .ard_hashes(study$planner$ard, id, study$path, .study_codelists(study$planner))[[1L]]
 }
 
 # The batch folder of the latest OK run of an output's ARD when that was made
@@ -708,8 +705,7 @@ ard_status <- function(study, from = c("working", "run")) {
   a <- study$planner$ard
   ids <- .ard_report_ids(study$planner)
   if (!is.null(only)) ids <- ids[ids %in% only]
-  spec <- structure(a, class = "tfl_ard_spec")
-  cl <- .study_codelists(study$planner)
+  now_of <- .ard_hashes(a, ids, study$path, .study_codelists(study$planner))
   if (identical(from, "working")) {
     st <- .read_ard_status(study)
   } else {
@@ -731,7 +727,7 @@ ard_status <- function(study, from = c("working", "run")) {
       }
       failed <- .attempt_failed(att[i, ], ok[i, ])
     }
-    now <- tflspec::tfl_ard_spec_hash(spec, id, dir = study$path, codelists = cl)
+    now <- now_of[[id]]
     state <- if (failed) "error" else .ard_row_state(study, r, now)
     err <- if (failed) {
       if (!is.na(att$note[i]) && nzchar(att$note[i])) att$note[i] else "failed"
