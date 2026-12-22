@@ -192,6 +192,20 @@ test_that("the Runs tab's dialog: the list kept is shown at once; Combine sends 
                         "output/tfl/VS.rtf" = cb_rtf("Vital Signs")))
   s <- open_study(s$path)
   .combine_rows_keep(s, b, combine_batch_reports(s, b), .combine_rows_stamp(s, b))
+  # (the combining has ended when the app first looks, as a slow machine has
+  # it: the app takes the result itself, whenever it comes)
+  start <- .combine_bg_start
+  result <- .combine_bg_result
+  taken <- list()
+  testthat::local_mocked_bindings(.combine_bg_start = function(...) {
+    key <- start(...)
+    .combine_jobs[[key]]$px$wait(180000)
+    key
+  }, .combine_bg_result = function(key) {
+    r <- result(key)
+    if (!is.null(r)) taken[[length(taken) + 1L]] <<- r
+    r
+  })
   shiny::testServer(server_for("CB4"), {
     session$setInputs(batch_combine = 1)
     h <- paste(as.character(output$batch_combine_list$html), collapse = "")
@@ -199,13 +213,11 @@ test_that("the Runs tab's dialog: the list kept is shown at once; Combine sends 
     expect_match(h, "AE", fixed = TRUE)
     # the order the page sends
     session$setInputs(batch_combine_ids = list(ids = list("VS", "DM")))
-    # (the server's study path: the job's key)
-    key <- grep(paste0(" ", b, "$"), ls(.combine_jobs), value = TRUE)
-    expect_length(key, 1L)
-    .combine_jobs[[key]]$px$wait(180000)
-    res <- .combine_bg_result(key)
-    expect_null(res$error)
-    expect_identical(res$included$output_id, c("VS", "DM"))
+    expect_length(taken, 1L)
+    expect_null(taken[[1L]]$error)
+    expect_identical(taken[[1L]]$included$output_id, c("VS", "DM"))
+    # (and the job forgotten)
+    expect_length(grep(paste0(" ", b, "$"), ls(.combine_jobs)), 0L)
   })
   expect_true(grepl("batch_combine", paste(as.character(app_ui()), collapse = "")))
 })
