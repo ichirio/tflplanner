@@ -377,7 +377,7 @@ test_that("4-1-2-3 a template report's every step has SPEC | R code | Result, ea
 test_that("4-1-2-3 a step's part of the SPEC: the template's arguments of the step, the expanded items", {
   o <- tflspec::tfl_output("T-1", "table", label = "L",
                            template = list(name = "tflspec_v1/t_summary",
-                                           args = list(population = "SAF", by = "TRT01A", heading = "H")))
+                                           args = list(population = "SAF", by = "TRT01A", empty_text = "H")))
   ex <- structure(list(id = "T-1", kind = "table", label = "L",
                        ard = list(analysis_data = list(list(id = "a")), analyses = list(list(id = "b"))),
                        content = list(list(id = "c")), codelists = NULL, page = list(x = 1)),
@@ -387,18 +387,18 @@ test_that("4-1-2-3 a step's part of the SPEC: the template's arguments of the st
   expect_true("population" %in% names(d$written$template$args))
   # (an item of the step left empty: not written)
   expect_false("data" %in% names(.tpl_step_spec(c(o, list(data = list())), NULL, "data")$written))
-  expect_false(any(c("by", "heading") %in% names(d$written$template$args)))
+  expect_false(any(c("by", "empty_text") %in% names(d$written$template$args)))
   expect_identical(names(d$expanded), c("id", "kind", "label", "ard"))
   expect_identical(names(d$expanded$ard), "analysis_data")
   a <- .tpl_step_spec(o, ex, "ard")
   expect_identical(names(a$written$template$args), "by")
   expect_identical(names(a$expanded$ard), "analyses")
   c <- .tpl_step_spec(o, ex, "content")
-  expect_identical(names(c$written$template$args), "heading")
+  expect_identical(names(c$written$template$args), "empty_text")
   expect_identical(names(c$expanded), c("id", "kind", "label", "content"))
   # (each a report's file of its own)
   expect_s3_class(c$written, class(o)[1L])
-  expect_match(.yaml_of_output(c$written), "heading: H", fixed = TRUE)
+  expect_match(.yaml_of_output(c$written), "empty_text: H", fixed = TRUE)
   expect_null(.tpl_step_spec(o, NULL, "data")$expanded)
 })
 
