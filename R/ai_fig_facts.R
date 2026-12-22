@@ -6,8 +6,9 @@
 #  how many rows each draws), its facets and its panels.  An agent that can
 #  open the PNG looks at it; one that cannot (an editor's agent that reads
 #  text only) reads this file -- and both compare it with the shell.
-#  A figure that shows single subjects (.ai_fig_shows()): its picture is not
-#  sent, and its ticks and legends are said without the subjects' ids
+#  The picture goes to the AI only when the figure is known to draw summary
+#  values (.ai_fig_summary_only()).  Else it is not sent, and the facts give
+#  no number of an axis or a legend (a subject's value), only its words
 #  (6-6-4-3-2).
 # ============================================================================
 
@@ -16,69 +17,87 @@
   if (inherits(p, "patchwork") && length(p$patches$plots)) c(p$patches$plots, list(p)) else list(p)
 }
 
-# Does a figure show single subjects?  A tick, a legend entry, a facet's
-# label or a drawn text is a subject's id (`ids`), or a layer that draws its
-# data as they are has a column that identifies.  One that cannot be read
-# counts.
-.ai_fig_shows <- function(p, ids) {
-  any(vapply(.ai_plots(p), function(q) {
-    if (!inherits(q, "ggplot")) return(FALSE)
-    tryCatch(.ai_plot_shows(q, ids$subject), error = function(e) TRUE)
-  }, NA))
+# Is a figure known to draw summary values only -- the report's ARD, its
+# analysis results?  Read from the resolved SPEC (`o`); `datasets`: the
+# study's.  The one rule of a figure's picture: what reads a data row, a
+# dataset or a fitted model, what takes the records without saying so, what
+# shows no use of the ARD and what cannot be told: FALSE, no picture.
+.ai_fig_summary_only <- function(o, datasets = character()) {
+  tryCatch(.ai_fig_from_ard(o, datasets), error = function(e) FALSE)
 }
 
-# `ids`: the subjects' ids
-.ai_plot_shows <- function(p, ids) {
-  b <- suppressMessages(suppressWarnings(ggplot2::ggplot_build(p)))
-  # (a number on a continuous scale or drawn is a value or a count, not an id)
-  text_ids <- ids[!.ai_plain_number(ids)]
-  shown <- function(s) {
-    v <- tryCatch(as.character(unlist(s$get_labels())), error = function(e) character())
-    v <- v[!is.na(v)]
-    if (isTRUE(tryCatch(s$is_discrete(), error = function(e) FALSE))) any(.ai_ids_among(v, ids)) else
-      .ai_holds_id(v, ids)
+# Calls that can reach any data by a name, or read a file
+.ai_fig_reach <- paste0("^(read|fread$|get$|get0$|mget$|exists$|eval|source$|load$|sys[.]frame|",
+                        "parent[.]frame$|environment$|globalenv$|sym$|syms$|parse$|str2|do[.]call$)")
+
+# Card items that draw the records when they name no `data`
+.ai_fig_record_cards <- c("line", "point", "errorbar", "errorbar_h", "pointrange", "col", "text",
+                          "label", "step", "ribbon", "segment", "tile", "boxplot", "violin",
+                          "histogram", "density", "jitter", "smooth", "sina", "text_repel", "geom",
+                          "text_column", "n_table", "risk_table", "km_curve", "km_ci", "censor_mark")
+
+.ai_fig_from_ard <- function(o, datasets) {
+  if (!identical(o$kind, "figure") || !is.null(o$plots) || !is.null(o$data$steps)) return(FALSE)
+  # (a figure function: only tflspec's forest_hr, which takes the ARD alone)
+  if (!is.null(o$figure) && (!identical(as.character(o$figure), "forest_hr") ||
+                             "forest_hr" %in% names(attr(o, "series_fns")))) return(FALSE)
+  analyses <- o$ard$analyses %||% list()
+  field <- function(x, k) vapply(x, function(a) as.character(a[[k]] %||% "")[1L], "")
+  type <- field(analyses, "type")
+  if (any(type == "model")) return(FALSE)
+  rows <- c(Filter(is.list, o$data %||% list()), o$ard$analysis_data %||% list())
+  records <- tolower(c("data", datasets, field(rows, "id"), field(rows, "from")))
+  values <- analyses[type == "value"]
+  ids <- field(values, "id")
+  ok <- character()
+  # one code: does it read no record?  And does it use the ARD?
+  read <- function(code) {
+    e <- str2expression(as.character(unclass(code)))
+    used <- all.vars(e)
+    called <- setdiff(all.names(e), used)
+    bad <- any(grepl(.ai_fig_reach, called)) ||
+      any(tolower(used) %in% setdiff(records, tolower(ok))) || any(used %in% setdiff(ids, ok))
+    list(clean = !bad, ard = any(used %in% c("ard", ok)))
   }
-  axes <- c(b$layout$panel_scales_x, b$layout$panel_scales_y)
-  legends <- lapply(c("colour", "fill", "linetype", "shape", "size", "alpha"), function(a) {
-    b$plot$scales$get_scales(a)
-  })
-  if (any(vapply(c(axes, Filter(Negate(is.null), legends)), shown, NA))) return(TRUE)
-  lay <- b$layout$layout
-  facets <- lay[setdiff(names(lay), c("PANEL", "ROW", "COL", "SCALE_X", "SCALE_Y", "COORD"))]
-  if (any(vapply(facets, function(x) any(.ai_ids_among(unique(as.character(x)), ids)), NA)) ||
-      .ai_holds_id(unlist(b$plot$labels[vapply(b$plot$labels, is.character, NA)]), ids)) return(TRUE)
-  drawn <- unlist(lapply(b$data, function(d) as.character(d[["label"]])))
-  if (any(drawn %in% text_ids) || .ai_holds_id(drawn, ids)) return(TRUE)
-  any(vapply(p$layers, function(l) {
-    if (!inherits(l$stat, "StatIdentity")) return(FALSE)
-    d <- if (is.data.frame(l$data)) l$data else if (is.function(l$data)) l$data(p$data) else p$data
-    if (!is.data.frame(d) || !nrow(d)) return(FALSE)
-    key <- d[[tflspec::.subject_key()]]
-    any(vapply(names(d), function(nm) {
-      v <- d[[nm]]
-      if (!is.atomic(v) && !is.factor(v)) return(FALSE)
-      if (all(is.na(v))) return(FALSE)
-      label <- attr(v, "label", exact = TRUE)
-      # (a column that names subjects -- not a site, a date or a value that
-      # happens to differ --, or one renamed whose values are their ids)
-      # (with no subject key beside it, only a name that says subject: a
-      # figure's data have ids of their own, analysis_id)
-      named <- .ai_names_subject(nm, if (is.character(label)) label[1L] else NA) &&
-        (toupper(nm) %in% c("SUBJID", toupper(tflspec::.subject_key())) ||
-           if (is.null(key)) grepl("SUBJ", toupper(nm)) else .ai_one_a_subject(v, key))
-      named || ((is.character(v) || is.factor(v)) && any(as.character(v) %in% text_ids))
-    }, NA))
-  }, NA))
+  # (a value made from the ARD, or from another such value, in their order)
+  for (a in values) {
+    got <- read(a$code %||% stop("a value with no code"))
+    if (got$clean && got$ard) ok <- c(ok, as.character(a$id))
+  }
+  uses <- !is.null(o$figure)
+  clean <- TRUE
+  walk <- function(x, key = "") {
+    if (!clean) return(invisible())
+    if (inherits(x, "tfl_r")) {
+      got <- read(x)
+      clean <<- got$clean
+      uses <<- uses || got$ard
+    } else if (is.list(x)) {
+      fn <- x[["fn"]]
+      if (is.character(fn)) {
+        if (fn[1L] %in% .ai_fig_record_cards && is.null(x[["args"]][["data"]]) &&
+            is.null(x[["items"]])) clean <<- FALSE
+        if (fn[1L] == "ard_number") uses <<- TRUE
+      }
+      nm <- names(x) %||% rep("", length(x))
+      for (i in seq_along(x)) walk(x[[i]], nm[i])
+    } else if (is.character(x) && identical(key, "data")) {
+      if (all(x %in% c("ard", ok))) uses <<- TRUE else clean <<- FALSE
+    }
+    invisible()
+  }
+  walk(o$content, "content")
+  walk(o$plot, "plot")
+  clean && uses
 }
 
 # The facts' lines of a ggplot (or of each plot of a patchwork)
-.ai_fig_facts <- function(p, ids = .ai_no_ids) {
+.ai_fig_facts <- function(p, ids = .ai_no_ids, summary = FALSE) {
   plots <- .ai_plots(p)
-  shows <- .ai_fig_shows(p, ids)
-  out <- if (shows) c(.ai_no_picture, "")
+  out <- if (!summary) c(.ai_no_picture, "")
   for (k in seq_along(plots)) {
     if (length(plots) > 1L) out <- c(out, sprintf("## panel %d of %d", k, length(plots)))
-    out <- c(out, tryCatch(.ai_one_plot_facts(plots[[k]], ids), error = function(e) {
+    out <- c(out, tryCatch(.ai_one_plot_facts(plots[[k]], ids, summary), error = function(e) {
       sprintf("(not read: %s)",
               .ai_no_subjects(tflspec::.ai_one_line(conditionMessage(e)), ids$all, ""))
     }), "")
@@ -87,13 +106,16 @@
 }
 
 # A scale's labels without the subjects' ids, and how many were left out
-.ai_labels_kept <- function(v, ids) {
+.ai_labels_kept <- function(v, ids, summary = TRUE) {
   v <- as.character(v)
   out <- .ai_ids_among(v, ids$subject)
-  list(kept = v[!out], left = if (any(out)) sprintf("%d subjects' ids not shown", sum(out)))
+  # (with no picture, a number may be a subject's value: the words only)
+  kept <- v[!out]
+  if (!summary) kept <- kept[!grepl("^[^[:alpha:]]*$", kept)]
+  list(kept = kept, left = if (any(out)) sprintf("%d subjects' ids not shown", sum(out)))
 }
 
-.ai_one_plot_facts <- function(p, ids = .ai_no_ids) {
+.ai_one_plot_facts <- function(p, ids = .ai_no_ids, summary = FALSE) {
   if (!inherits(p, "ggplot")) return("(not a ggplot)")
   b <- suppressMessages(suppressWarnings(ggplot2::ggplot_build(p)))
   lab <- b$plot$labels
@@ -109,7 +131,8 @@
     s <- pp[[a]]
     if (is.null(s)) return(NULL)
     rng <- tryCatch(s$continuous_range %||% s$dimension(), error = function(e) NULL)
-    got <- .ai_labels_kept(tryCatch(stats::na.omit(s$get_labels()), error = function(e) character()), ids)
+    got <- .ai_labels_kept(tryCatch(stats::na.omit(s$get_labels()), error = function(e) character()),
+                           ids, summary)
     tl <- got$kept
     # (many ticks: the first and the last few, and how many)
     if (length(tl) > 15L) {
@@ -118,7 +141,8 @@
     ticks <- paste0(if (length(tl)) sprintf("; ticks: %s", paste(tl, collapse = ", ")),
                     if (!is.null(got$left)) sprintf("; %s", got$left))
     sprintf("- %s axis: %s%s", a,
-            if (is.numeric(rng)) sprintf("from %s to %s", signif(rng[1L], 4), signif(rng[2L], 4)) else "",
+            if (summary && is.numeric(rng)) sprintf("from %s to %s", signif(rng[1L], 4), signif(rng[2L], 4)) else
+              if (!summary) "range not given" else "",
             ticks)
   }
   legends <- unlist(lapply(c("colour", "fill", "linetype", "shape", "size"), function(a) {
@@ -126,7 +150,7 @@
     if (is.null(s)) return(NULL)
     v <- tryCatch(stats::na.omit(s$get_labels()), error = function(e) character())
     if (!length(v)) return(NULL)
-    got <- .ai_labels_kept(v, ids)
+    got <- .ai_labels_kept(v, ids, summary)
     sprintf("- %s: %s", a, paste(c(if (length(got$kept)) paste(got$kept, collapse = ", "), got$left),
                                  collapse = "; "))
   }))
@@ -146,10 +170,12 @@
 
 # Writes the facts beside the PNG (<id>-facts.txt); the file's path, or
 # NULL when there is no plot
-.ai_fig_facts_write <- function(p, png, ids = .ai_no_ids) {
+.ai_fig_facts_write <- function(p, png, ids = .ai_no_ids, summary = FALSE) {
   if (is.null(p) || is.null(png) || is.na(png)) return(NULL)
   f <- sub("[.]png$", "-facts.txt", png)
+  # (none of an earlier build stays to speak for this one)
+  unlink(f)
   tflspec::.ai_write_text(c(sprintf("# %s, as built", sub("[.]png$", "", basename(png))), "",
-                   .ai_fig_facts(p, ids)), f)
+                   .ai_fig_facts(p, ids, summary)), f)
   f
 }

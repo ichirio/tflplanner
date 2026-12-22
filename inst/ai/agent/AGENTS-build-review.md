@@ -17,8 +17,8 @@ drafts, for the reports of a kind built here:
    figures (R reads the ADaM; you do not).  It takes a minute or so.
    Beside each report's RTF it writes `<id>.R` (the report's program) and
    `<id>-facts.txt` (what it made, in words).  Do not open the RTF, nor
-   the PNG of a figure whose facts say "The picture is not sent: it shows
-   single subjects.": they hold subjects' rows.
+   the PNG of a figure whose facts say "The picture is not sent: it is not
+   known to show summary values only.": they may hold single subjects.
    run.R rewrites each draft in a normal form after a build: read a draft again
    before you edit it.
 2. **Read** `ai/status.md` (level 0): each report's status and its files.
@@ -43,7 +43,7 @@ drafts, for the reports of a kind built here:
      look.  A listing's facts (and a table's that reads records, or has a
      subject's ID in a cell) give no cell text: the counts of rows, and of
      empty cells and printed missing values by column.  `ai/status.md`
-     gives no path for a file of single subjects.
+     gives no path for a file that is not for you.
    - level 3, **the output**: a figure's PNG beside the shell (when you
      cannot see images, or its picture is not sent, its facts) -- the axes' labels, ranges, ticks and
      time unit; the groups, their order, their colours or line types and

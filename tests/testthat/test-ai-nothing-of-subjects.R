@@ -107,6 +107,21 @@ subj_figure <- function() {
     "  - layer_code: {code: !r 'p <- ggplot2::ggplot(df, ggplot2::aes(ADY, AVAL, colour = USUBJID)) + ggplot2::geom_line()'}")
 }
 
+# Two figures of the labs: a waterfall whose data keeps no id before the
+# plot, and a trend of means, drawn from the report's ARD only
+subj_waterfall <- function() {
+  c("id: F-14-2-2", "kind: figure", "label: Change in ALT",
+    "data: [{id: adlb_sub, from: ADLB, population: SAF, where: !r 'PARAMCD == \"ALT\" & !is.na(CHG)'}]",
+    "content: !r |-",
+    "  w <- data.frame(n = seq_len(nrow(adlb_sub)), chg = sort(adlb_sub$CHG, decreasing = TRUE))",
+    "  content <- ggplot2::ggplot(w, ggplot2::aes(n, chg)) + ggplot2::geom_col()")
+}
+subj_trend <- function() {
+  c("id: F-14-2-2", "kind: figure", "label: Mean ALT over Time",
+    "template: {name: tflspec_v1/f_trend, population: SAF, from: ADLB, param: ALT, by: TRT01A,",
+    "  value: AVAL, x: AVISITN}")
+}
+
 # Every file under ai/ that is sent or read: all but the built RTF and PNG
 # (they are the reports themselves; the agent is told not to open them)
 subj_read_files <- function(d) {
@@ -149,15 +164,15 @@ test_that("no file of ai/ the run writes holds a subject's id: a table, a listin
   expect_true("Rows:" %in% t1)
   expect_false(any(grepl("rows are not shown", t1)))
   expect_true(any(grepl("[0-9]+ [(][0-9. ]+%?[)]", t1)))
-  # the figure from the analyses (Kaplan-Meier): no single subjects
-  expect_false(.ai_no_picture %in% facts("F-14-2-2"))
+  # the Kaplan-Meier curves are fitted on the records: no picture
+  expect_true(.ai_no_picture %in% facts("F-14-2-2"))
   # ai/status.md: no path of a file of single subjects, the others' as before
   status <- function(id) grep(paste0("| ", id, " |"), readLines(file.path(d, "ai", "status.md"), encoding = "UTF-8"),
                               value = TRUE, fixed = TRUE)
   expect_match(status("T-14-3-5"), "holds single subjects and is not for the agent", fixed = TRUE)
   expect_false(grepl(".rtf", status("T-14-3-5"), fixed = TRUE))
   expect_match(status("T-14-1-1"), "T-14-1-1.rtf", fixed = TRUE)
-  expect_match(status("F-14-2-2"), "F-14-2-2.rtf", fixed = TRUE)
+  expect_match(status("F-14-2-2"), "its picture is not for the agent", fixed = TRUE)
   expect_identical(subj_found(ids, unlist(lapply(subj_read_files(d), readLines, warn = FALSE))), character())
 
   # a line a subject
@@ -168,10 +183,43 @@ test_that("no file of ai/ the run writes holds a subject's id: a table, a listin
   f <- facts("F-14-2-2")
   expect_true(.ai_no_picture %in% f)
   expect_true(any(grepl("^- colour: [0-9]+ subjects' ids not shown$", f)))
-  expect_match(status("F-14-2-2"), "holds single subjects and is not for the agent", fixed = TRUE)
+  expect_match(status("F-14-2-2"), "its picture is not for the agent", fixed = TRUE)
   expect_false(grepl("F-14-2-2.(rtf|png)", status("F-14-2-2")))
   expect_false(.ai_picture_goes(file.path(d, got("F-14-2-2")$png)))
   expect_identical(subj_found(ids, unlist(lapply(subj_read_files(d), readLines, warn = FALSE))), character())
+
+  images <- function(blocks) sum(vapply(blocks, function(b) identical(b$type, "image"), NA))
+  review <- function(res) {
+    testthat::with_mocked_bindings(.ai_api_review(d, "r", res$reports[res$reports$output_id == "F-14-2-2", ]),
+                                   .ai_spec_settings = function(...) list(review = c(figure = 3L)),
+                                   .package = "tflspec")
+  }
+  # a waterfall, its ids dropped before the plot: no picture, and no
+  # subject's value in the facts
+  writeLines(subj_waterfall(), file.path(d, "ai", "spec", "outputs", "F-14-2-2.yml"))
+  res <- suppressMessages(tfl_ai_run(d))
+  r <- res$reports
+  expect_false(is.na(got("F-14-2-2")$png))
+  f <- facts("F-14-2-2")
+  expect_true(.ai_no_picture %in% f)
+  expect_true(any(grepl("^- y axis: range not given$", f)))
+  expect_false(any(grepl("from -?[0-9]", f)))
+  expect_false(.ai_picture_goes(file.path(d, got("F-14-2-2")$png)))
+  expect_identical(images(review(res)), 0L)
+  # a figure drawn from the report's ARD only: its picture goes
+  writeLines(subj_trend(), file.path(d, "ai", "spec", "outputs", "F-14-2-2.yml"))
+  res <- suppressMessages(tfl_ai_run(d))
+  r <- res$reports
+  expect_identical(got("F-14-2-2")$rtf_problem, NA_character_)
+  f <- facts("F-14-2-2")
+  expect_false(.ai_no_picture %in% f)
+  expect_true(any(grepl("from -?[0-9]", f)))
+  expect_match(status("F-14-2-2"), "F-14-2-2.rtf", fixed = TRUE)
+  expect_true(.ai_picture_goes(file.path(d, got("F-14-2-2")$png)))
+  expect_identical(images(review(res)), 1L)
+  writeLines(subj_figure(), file.path(d, "ai", "spec", "outputs", "F-14-2-2.yml"))
+  res <- suppressMessages(tfl_ai_run(d))
+  r <- res$reports
 
   # what the API would be sent to review them: no picture of the subjects', no id
   levels <- c(figure = 3L, table = 3L, listing = 3L)
@@ -201,24 +249,36 @@ test_that("an error's text: a subject's id and a quoted value of the data go, th
   expect_identical(.ai_no_subjects("Listing \"A\" of XYZ-ONC-01-205-0001", ids), "Listing \"A\" of <subject>")
 })
 
-test_that("which figures show single subjects", {
-  skip_if_not_installed("ggplot2")
-  a <- utils::head(getExportedValue("tflspec", "adsl"), 30L)
-  ids <- .ai_ids_of(a)
-  expect_true(all(c(a$USUBJID, a$SUBJID) %in% ids$subject))
-  expect_false(any(c(a$SITEID, format(a$TRTSDT), a$AGE, a$BSLD) %in% ids$subject))
-  gg <- function(...) ggplot2::ggplot(...)
-  aes <- ggplot2::aes
-  # a point a subject; bars of subjects; ids on an axis
-  expect_true(.ai_fig_shows(gg(a, aes(AGE, BSLD)) + ggplot2::geom_point(), ids))
-  expect_true(.ai_fig_shows(gg(a, aes(USUBJID, AGE)) + ggplot2::geom_col(), ids))
-  b <- data.frame(who = a$SUBJID, y = a$AGE)
-  expect_true(.ai_fig_shows(gg(b, aes(who, y)) + ggplot2::geom_boxplot(), ids))
-  # a box plot by arm, a bar of counts, a line of means
-  expect_false(.ai_fig_shows(gg(a, aes(TRT01P, AGE)) + ggplot2::geom_boxplot(), ids))
-  expect_false(.ai_fig_shows(gg(a, aes(TRT01P)) + ggplot2::geom_bar(), ids))
-  m <- data.frame(STUDYID = "XYZ-ONC-01", visit = 1:3, mean = c(2, 3, 4))
-  expect_false(.ai_fig_shows(gg(m, aes(visit, mean)) + ggplot2::geom_line(), ids))
+test_that("only a figure known to draw summary values sends its picture", {
+  r <- function(x) structure(class = "tfl_r", x)
+  fig <- function(..., datasets = c("ADSL", "ADLB")) {
+    .ai_fig_summary_only(list(kind = "figure", ...), datasets)
+  }
+  plot <- function(data) list(list(fn = "ggplot", args = list(data = data)), list(fn = "geom_line"))
+  saf <- list(list(id = "adsl_sub", from = "ADSL", population = "SAF"))
+  an <- function(...) list(analyses = list(...))
+  # the ARD, itself or through a value made from it
+  expect_true(fig(data = saf, content = plot(r("ard_stats(ard, 'ALT')"))))
+  expect_true(fig(content = r("content <- ggplot(ard_stats(ard, 'ALT'))")))
+  expect_true(fig(ard = an(list(id = "est", type = "value", code = r("x <- ard_stats(ard, 'HR'); x"))),
+                  content = list(list(fn = "point", args = list(data = "est")))))
+  expect_true(fig(figure = "forest_hr"))
+  # a dataset, a data row, a fitted model, a value made from the records
+  expect_false(fig(content = r("ggplot(adlb)")))
+  expect_false(fig(data = saf, content = plot(r("adsl_sub"))))
+  expect_false(fig(content = list(plot(r("ard")), list(fn = "layer_code", args = list(code = r("geom_point(data = ADLB)"))))))
+  expect_false(fig(ard = an(list(id = "fit", type = "model")), content = plot(r("ard"))))
+  expect_false(fig(ard = an(list(id = "est", type = "value", data = "x", code = r("head(data)"))),
+                   content = list(list(fn = "point", args = list(data = "est")))))
+  expect_false(fig(content = list(plot(r("ard")), list(fn = "point", args = list()))))
+  # what cannot be told: nothing of the ARD, data reached by a name, a
+  # file read, code that does not parse, a figure function of its own
+  expect_false(fig(content = r("ggplot(data.frame(x = 1:3))")))
+  expect_false(fig(content = plot(r("rbind(ard_stats(ard), get('x'))"))))
+  expect_false(fig(content = plot(r("rbind(ard, haven::read_xpt('a.xpt'))"))))
+  expect_false(fig(content = plot(r("ard ("))))
+  expect_false(fig(figure = "km_curves"))
+  expect_false(.ai_fig_summary_only(NULL))
 })
 
 test_that("a table that reads records is checked like a listing, ids or not", {
@@ -258,19 +318,6 @@ test_that("sites, dates, a row \"1\" or a tick \"24\" hide nothing", {
   expect_false(any(.ai_ids_among(c("1", "2", "3", "4"), numbers$subject)))
   expect_false(any(.ai_ids_among(c("0", "12", "24", "36"), numbers$subject)))
   expect_true(all(.ai_ids_among(c("1", "24", "31"), numbers$subject)))
-  skip_if_not_installed("ggplot2")
-  gg <- function(...) ggplot2::ggplot(...)
-  aes <- ggplot2::aes
-  v <- data.frame(week = factor(c(0, 12, 24, 36)), mean = 1:4)
-  expect_false(.ai_fig_shows(gg(v, aes(week, mean)) + ggplot2::geom_col(), numbers))
-  # by date and by site, from summaries
-  by_date <- data.frame(ADT = as.Date("2025-01-01") + 0:4, n = 5:9)
-  expect_false(.ai_fig_shows(gg(by_date, aes(ADT, n)) + ggplot2::geom_line(), ids))
-  by_site <- data.frame(SITEID = df$Site, n = seq_len(nrow(df)))
-  expect_false(.ai_fig_shows(gg(by_site, aes(SITEID, n)) + ggplot2::geom_col(), ids))
-  # an id of the figure's own (a forest plot's analyses) names no subject
-  est <- data.frame(analysis_id = c("A1", "A2"), x = 1:2, y = 1:2)
-  expect_false(.ai_fig_shows(gg(est, aes(x, y)) + ggplot2::geom_point(), ids))
 })
 
 test_that("a figure left without its picture keeps the arms' ticks and legend", {

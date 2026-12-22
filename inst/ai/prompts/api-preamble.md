@@ -59,7 +59,7 @@ End with what you did, in at most five lines:
   file is all you do.
 - **A review**: the drafts passed the check and were built. The message
   holds what R made: the program, the facts and, for a figure, its
-  picture (none for a figure that shows single subjects: check its
+  picture (only of a figure drawn from the report's ARD: else check its
   facts). Check them against the shell as AGENTS.md's *Build and check*
   says. Return a fixed draft only where something differs; when nothing
   does, return no `<file>`.

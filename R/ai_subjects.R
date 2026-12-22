@@ -218,7 +218,7 @@
 
 # The line of a figure's facts that says its picture is not sent, and of a
 # table's or a listing's that says its rows are left out
-.ai_no_picture <- "The picture is not sent: it shows single subjects."
+.ai_no_picture <- "The picture is not sent: it is not known to show summary values only."
 .ai_rows_hidden <- "The rows are not shown: they are single subjects'."
 
 # Does a built report's file (`out`: its RTF or PNG, from the study folder)

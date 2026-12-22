@@ -763,8 +763,8 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
         "=== FILE: ", .ai_from_study(ai, f), " ===\n", sub("\n+$", "", .aitab_read_text(f)), "\n"))
     }
     png <- if (!is.na(rows$png[i])) file.path(study_dir, rows$png[i]) else NA_character_
-    # (a figure that shows single subjects, 6-6-4-3-2, or with no facts to
-    # say it does not: no picture)
+    # (only a picture of summary values, 6-6-4-3-2; with no facts to say so:
+    # none)
     if (lv >= 3L && identical(rows$type[i], "figure") && !is.na(png) && file.exists(png) &&
         .ai_picture_goes(png)) {
       blocks[[length(blocks) + 1L]] <- .ai_api_text(sprintf("The picture of %s:", id))
@@ -783,7 +783,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 }
 
 # A figure's picture goes only when its facts are there and do not say it
-# shows single subjects (.ai_fig_facts_write())
+# is not sent (.ai_fig_summary_only(), .ai_fig_facts_write())
 .ai_picture_goes <- function(png) {
   f <- sub("[.]png$", "-facts.txt", png)
   file.exists(f) && !.ai_no_picture %in% readLines(f, warn = FALSE, encoding = "UTF-8")

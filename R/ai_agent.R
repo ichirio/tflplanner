@@ -447,7 +447,9 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
             # drawn by its program, as tflplanner draws it: the PNG, then the RTF
             fig <- .ai_fig_draw(st, o, out_dir)
             # what it drew, in words, beside the PNG (the agent's check)
-            tryCatch(.ai_fig_facts_write(fig$plot, fig$png, subject_ids()), error = function(e) NULL)
+            tryCatch(.ai_fig_facts_write(fig$plot, fig$png, subject_ids(),
+                                         .ai_fig_summary_only(o, .ai_study_datasets(st))),
+                     error = function(e) NULL)
             .ai_review_write(o, st, id, f)
             if (isTRUE(rtf)) {
               suppressMessages(rtfreporter::generate_rtfreport(
@@ -606,7 +608,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   # builds every report again)
   # ("facts 2": what the facts beside an RTF or a PNG hold changed,
   # 6-6-4-3-2 -- those of a run before are made again)
-  paste("facts 2", md5(tflspec::.study_path(c("study", "data", "defaults"))), md5(tpl), adam,
+  paste("facts 3", md5(tflspec::.study_path(c("study", "data", "defaults"))), md5(tpl), adam,
         "tflspec", pk("tflspec"), "rtfreporter", pk("rtfreporter"), "cards", pk("cards"),
         "cardx", pk("cardx"), "ggplot2", pk("ggplot2"), sep = "|")
 }
@@ -804,7 +806,8 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   if (!is.null(study_dir)) {
     hide <- !is.na(r$rtf) & vapply(r$rtf, function(f) !is.na(f) && .ai_single_subjects(study_dir, f), NA,
                                    USE.NAMES = FALSE)
-    rtf[hide] <- "built; the file holds single subjects and is not for the agent"
+    rtf[hide] <- ifelse(r$type[hide] %in% "figure", "built; its picture is not for the agent",
+                        "built; the file holds single subjects and is not for the agent")
   }
   cell <- function(x) ifelse(is.na(x), "", gsub("|", "/", x, fixed = TRUE))
   nxt <- res$next_steps
