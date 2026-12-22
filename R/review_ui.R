@@ -16,6 +16,9 @@
                         table = "Table", listing = "Listing", figure = "Figure",
                         data = "Data", program = "Programs", spec = "Definition files")
 .review_level_words <- c(error = "errors", check = "to check", hand = "to set by hand")
+# the same, counted ("2 to check")
+.review_count_words <- c(error = "%d errors", check = "%d to check", hand = "%d to set by hand")
+.review_count <- function(n, level, t) sprintf(t(.review_count_words[[level]]), n)
 .review_level_class <- c(error = "text-danger", check = "text-warning",
                          hand = "text-secondary")
 
@@ -78,7 +81,7 @@ review_server <- function(id, review, rows, jump, run_light, run_data,
         session, "levels",
         choiceNames = lapply(names(.review_level_words), function(l) shiny::span(
           shiny::span(class = .review_level_class[[l]], "\u25cf"), " ",
-          sprintf("%d %s", n[[l]], t(.review_level_words[[l]])))),
+          .review_count(n[[l]], l, t))),
         choiceValues = names(.review_level_words),
         selected = shiny::isolate(input$levels) %||% names(.review_level_words),
         inline = TRUE)
