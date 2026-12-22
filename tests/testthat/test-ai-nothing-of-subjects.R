@@ -89,6 +89,7 @@ test_that("what the API route sends holds no subject's ID or date: the request, 
 # drafts of reports the sample study asks for
 subj_listing <- function() {
   c("id: T-14-3-5", "kind: listing", "label: Listing of Serious Adverse Events",
+    "template: {name: tflspec_v1/page_standard}",
     "data: [{id: adae_sub, from: ADAE, population: SAF, where: !r 'AESER == \"Y\"', arrange: [TRT01A, USUBJID, ASTDY]}]",
     "content:",
     "  - plan_listing:",
@@ -231,7 +232,7 @@ test_that("a table that reads records is checked like a listing, ids or not", {
                "template: {name: tflspec_v1/t_listing_summary, population: SAF, from: ADLB, by: [TRT01A],",
                "  across: AVISIT, where: !r 'PARAMCD == \"ALT\"'}"),
              file.path(d, "ai", "spec", "outputs", "T-14-3-5.yml"))
-  res <- suppressMessages(tfl_ai_run(d, requests = "ae-1"))
+  res <- suppressMessages(tfl_ai_run(d, requests = "labs-1"))
   r <- res$reports[res$reports$output_id == "T-14-3-5", ]
   expect_identical(r$rtf_problem, NA_character_)
   f <- readLines(file.path(d, sub("[.]rtf$", "-facts.txt", r$rtf)), encoding = "UTF-8")
