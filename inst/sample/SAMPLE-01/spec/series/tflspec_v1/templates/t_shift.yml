@@ -34,8 +34,8 @@
 # groups: the calls of one item, and its overall), a page a
 # parameter (plan_paginate_group), BIGN's N in the group headings.  Its
 # content, in order: table_plan, plan_labels, plan_cells, plan_total,
-# plan_col_header, plan_paginate_group (each after table_plan has an `id:`:
-# labels, count_cells, total, header, paginate).  Its derive:
+# plan_col_header, plan_empty, plan_paginate_group (each after table_plan
+# has an `id:`: labels, count_cells, total, header, empty, paginate).  Its derive:
 # names (not arguments) are worked out from the arguments when the
 # template is resolved; a call or a step whose derived value is nothing is
 # left out.
@@ -317,6 +317,14 @@ params:
     step: content
     tier: usual
     description: The heading of a parameter's page ({value} the parameter).
+  empty_text:
+    type: string
+    input: text
+    default: !series empty_text
+    step: content
+    tier: other
+    description: The sentence shown when no record is left (plan_empty); empty
+      for none.
 derive:
   # the percentages' denominator: the row denominator names, else the one
   # the header's N counts (canon 11-28, CANON-6: two params, the same row
@@ -368,6 +376,9 @@ derive:
       - {line: "{shift_header_last}", cols: row_label, text: "{heading}"}
       - {line: "{shift_header_last}", cols: .values, span: each, text: "{post_header}"}
   shift_header: {if: "{shift_header_given}", then: "{col_header}", else: "{shift_header_made}"}
+  # plan_empty's arguments, or nothing (no card): the sentence alone, no
+  # column header
+  shift_empty: {if: "{empty_text}", then: {text: "{empty_text}", position: replace}}
 data:
   - id: adsl_sub
     from: "{subject_from}"
@@ -418,6 +429,8 @@ content:
     id: total
   - plan_col_header: {header: "{shift_header}", values: "{col_header_values}"}
     id: header
+  - plan_empty: "{shift_empty}"
+    id: empty
   - plan_paginate_group: {col: param, keep: false, heading: "{page_heading}", heading_at: title}
     id: paginate
 page:
