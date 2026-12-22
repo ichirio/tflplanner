@@ -364,6 +364,16 @@ dc_open <- function(session, output, nm = "tflspec_v1/t_summary") {
   session$setInputs(target = "T-DC-1", nav = "make", step = "data")
   tpl_reopen(session, "T-DC-1")
 }
+# the Result tab's datasets, once they are made (or could not be)
+dc_pane <- function(session, output) {
+  pane <- function() paste(as.character(output$tpl_data_sets$html), collapse = "")
+  for (i in 1:120) {
+    if (!grepl("Making the datasets", pane(), fixed = TRUE)) break
+    Sys.sleep(0.5)
+    session$elapse(250)
+  }
+  pane()
+}
 # "+ Add a data row" pressed (a records row where the definitions say kinds)
 dc_add <- function(session) {
   k <- .dcard_kinds(.dcard_defs())
@@ -426,7 +436,7 @@ test_that("in the app: a template row given another id: written as new_id, the r
     # (the template's analyses follow it: nothing stops the data rows)
     session$setInputs(table_right = "result")
     session$elapse(900)
-    said <- paste(as.character(output$tpl_data_sets$html), collapse = "")
+    said <- dc_pane(session, output)
     message("SAID1: ", said)
     expect_no_match(said, "The data rows could not be made here", fixed = TRUE)
     session$setInputs(save = 1L)
@@ -626,13 +636,7 @@ test_that("in the app: an analysis that stops the ARD's program: the data step's
     print(.dcard_own(rv$p$spec$outputs[["T-DC-1"]]))
     session$flushReact()
     session$elapse(900)
-    pane <- function() paste(as.character(output$tpl_data_sets$html), collapse = "")
-    for (i in 1:120) {
-      if (!grepl("Making the datasets", pane(), fixed = TRUE)) break
-      Sys.sleep(0.5)
-      session$elapse(250)
-    }
-    said <- pane()
+    said <- dc_pane(session, output)
     message("SAID: ", said)
     expect_match(said, "The data rows could not be made here", fixed = TRUE)
     expect_match(said, "adsl_sub", fixed = TRUE)
