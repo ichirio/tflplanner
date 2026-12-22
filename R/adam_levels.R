@@ -219,6 +219,15 @@
   lines
 }
 
+# The `adam_meta:` block of a study folder's defaults.yml, its lines; none,
+# character(0)
+.levels_block <- function(root) {
+  f <- file.path(root, tflspec::.study_path("defaults"))
+  if (!file.exists(f)) return(character())
+  x <- readLines(f, encoding = "UTF-8", warn = FALSE)
+  x[.study_block_range(x, "adam_meta")]
+}
+
 # `lines` of a YAML file without the line `{}` (an empty map, as tflspec's
 # bridge writes an empty defaults.yml), so that a block can follow
 .drop_empty_map <- function(lines) {

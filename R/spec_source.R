@@ -437,6 +437,7 @@
         ifelse(kind == "fig", sprintf(tr("figure %s"), name),
           ifelse(kind == "meta", name, parts)))))
   out[parts == .series_part] <- tr("the study's look (its copy of its series, spec/series/)")
+  out[parts == .levels_part] <- tr("ADaM levels (adam_meta in spec/defaults.yml)")
   out
 }
 
@@ -682,6 +683,22 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
 # The import's part of a copy's own copy of a series (an export's
 # spec/series/): the study's look, taken whole or not at all
 .series_part <- "series"
+# ... and of a copy's ADaM levels (defaults.yml `adam_meta:`), which no sheet
+# holds: a part when the copy has levels that are not the study's (a copy
+# with none leaves the study's)
+.levels_part <- "adam_levels"
+.levels_differ <- function(root, stage) {
+  inc <- .levels_block(stage)
+  if (!length(inc)) return(FALSE)
+  own <- .levels_block(root)
+  !length(own) || !identical(.adam_meta_parse(inc), .adam_meta_parse(own))
+}
+# (its summary: the variables with levels, before and after)
+.levels_summary <- function(root, stage) {
+  n <- function(b) if (length(b)) NROW(.adam_meta_parse(b)$variables) else 0L
+  say <- function(k) sprintf(tr(if (k == 1L) "%d row" else "%d rows"), k)
+  sprintf("%s \u2192 %s", say(n(.levels_block(root))), say(n(.levels_block(stage))))
+}
 
 # The files of a study folder's copy of its series, relative to the folder
 # (spec/series/<series>/...)
@@ -953,9 +970,11 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
         !identical(.series_copy_md5(s$path), .series_copy_md5(stage))) {
       parts <- c(parts, .series_part)
     }
+    if (.levels_differ(s$path, stage)) parts <- c(parts, .levels_part)
   }
   summary <- .part_summary(n, r, parts)
   if (.series_part %in% parts) summary[parts == .series_part] <- .series_summary(s$path, stage)
+  if (.levels_part %in% parts) summary[parts == .levels_part] <- .levels_summary(s$path, stage)
   kept <- TRUE
   list(parts = parts, labels = .part_labels(parts), outputs = outputs,
        summary = summary,
@@ -1002,8 +1021,14 @@ import_spec_files <- function(study, path, parts = NULL,
   done <- FALSE
   on.exit(if (!done) .import_undo(s$path, backup, series), add = TRUE)
   if (series) .series_take(pv$stage, s$path)
+  # (the copy's levels in the study's file, which the save then keeps)
+  if (.levels_part %in% take) {
+    f <- file.path(s$path, tflspec::.study_path("defaults"))
+    old <- if (file.exists(f)) readLines(f, encoding = "UTF-8", warn = FALSE)
+    writeLines(.set_study_block(old, "adam_meta", .levels_block(pv$stage)), f, useBytes = TRUE)
+  }
   inc <- .study_parts(pv$incoming)
-  for (k in setdiff(take, .series_part)) s <- .set_study_part(s, k, inc[[k]])
+  for (k in setdiff(take, c(.series_part, .levels_part))) s <- .set_study_part(s, k, inc[[k]])
   out <- save_study(s, home = home, spec = "overwrite")
   done <- TRUE
   out$backup <- backup
@@ -1038,6 +1063,11 @@ import_spec_files <- function(study, path, parts = NULL,
     if (dir.exists(.series_copy_root(backup))) {
       file.copy(.series_copy_root(backup), dirname(to), recursive = TRUE, copy.date = TRUE)
     }
+  }
+  # (the ADaM levels: put into the file before the save)
+  d <- tflspec::.study_path("defaults")
+  if (file.exists(file.path(backup, d))) {
+    file.copy(file.path(backup, d), file.path(root, d), overwrite = TRUE, copy.date = TRUE)
   }
   f <- .spec_files(root)
   b <- list.files(backup, recursive = TRUE)
