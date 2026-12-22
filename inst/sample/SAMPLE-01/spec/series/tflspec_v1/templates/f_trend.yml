@@ -69,6 +69,7 @@ params:
     type: string
     input: pick
     choices: study_data
+    sample: ADVS
     required: true
     step: data
     tier: required
@@ -105,6 +106,7 @@ params:
     type: column
     input: pick
     choices: vars(rec_sub)
+    sample: AVAL
     required: true
     step: analysis
     tier: required
