@@ -894,7 +894,7 @@ tflplanner's AI tab has five steps (the Japanese screen names in brackets):
 2. **The agent writes the SPEC** [エージェントで SPEC を作成] -- the drafts
    `ai/spec/outputs/<id>.yml`, by a coding agent in its chat, or through the
    API.  The app has no send screen yet: send from R.
-3. **Check the SPEC** [SPEC をチェック] -- *Check* [チェック] reads and builds every
+3. **Check the SPEC** [SPEC を検査] -- *Check* [検査] reads and builds every
    draft (`tfl_ai_collect_answers()`, `tfl_check_spec()`): ERROR, the draft
    does not read; WARNING, it reads but no program can be made yet; OK, a
    program can be made (whether the report is right is the person's to see).

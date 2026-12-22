@@ -236,7 +236,7 @@ test_that("the form: a card a function, the arguments with a value first, labels
   q <- .pgs_set_arg(p, "T-14-3-1", "rtf_page", "margin_top_in", 0.7)
   h <- as.character(.page_form_ui(q, "T-14-3-1", identity))
   expect_match(h, "pg-badge-own", fixed = TRUE)
-  expect_match(h, "data-act=\"reset\" title=\"Back to the study standard\" data-fn=\"rtf_page\" data-arg=\"margin_top_in\"",
+  expect_match(h, "data-act=\"reset\" title=\"Back to the study default\" data-fn=\"rtf_page\" data-arg=\"margin_top_in\"",
                fixed = TRUE)
   # Standard and a pattern: both content cards
   h <- as.character(.page_form_ui(p, NA, identity))

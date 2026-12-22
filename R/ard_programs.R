@@ -187,44 +187,6 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   }
 }
 
-# The fingerprint of each report's ARD definition (tflspec's
-# tfl_ard_spec_hash()), kept by the report's own part of the definition: an
-# edit of one report made every report's again, twice (#1203).  Kept for the
-# study folder and the files it reads besides: the series' methods file and
-# the source files the definition names
-.ard_hash_cache <- new.env()
-.ard_hashes <- function(ard, ids, dir, codelists) {
-  spec <- structure(ard, class = "tfl_ard_spec")
-  one <- function(s, id, cl) tflspec::tfl_ard_spec_hash(s, id, dir = dir, codelists = cl)
-  methods <- file.path(tflspec::tfl_series_dir(tflspec::.style_series_default), "ard_methods.yml")
-  of <- list(dir, methods, as.numeric(file.mtime(methods)), .ard_source_md5(ard, dir))
-  if (!identical(.ard_hash_cache$of, of)) {
-    .ard_hash_cache$of <- of
-    .ard_hash_cache$by <- list()
-  }
-  spec_of <- .ard_specs_by_report(spec)
-  lists_of <- .ard_rows_by_report(codelists)
-  vapply(ids, function(id) {
-    own <- list(spec_of(id), lists_of(id))
-    k <- .ard_hash_cache$by[[id]]
-    if (!is.null(k) && identical(k$own, own)) return(k$hash)
-    h <- one(own[[1L]], id, own[[2L]])
-    .ard_hash_cache$by[[id]] <- list(own = own, hash = h)
-    h
-  }, "")
-}
-
-# The study's own ARD function files (study key `source`) in the study folder
-# `dir`: the md5 of each, named by its path.  Every report's fingerprint
-# holds their content
-.ard_source_md5 <- function(ard, dir) {
-  st <- ard$study
-  src <- if (is.data.frame(st) && all(c("key", "value") %in% names(st))) st$value[st$key %in% "source"]
-  src <- trimws(unlist(strsplit(as.character(src[!is.na(src)]), "|", fixed = TRUE)))
-  src <- file.path(dir, gsub("\\", "/", src[nzchar(src)], fixed = TRUE))
-  stats::setNames(unname(tools::md5sum(src)), src)
-}
-
 # the ARD programs, written with the study: one per output, the autoexec
 # (their setup is study_setup.R's ARD section); a program of an output no
 # longer defined goes, and an ard_setup.R of before (one edited by hand
@@ -253,12 +215,9 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   }
   spec_of <- .ard_specs_by_report(spec)
   lists_of <- .ard_rows_by_report(codelists)
-  # (a program names its report's fingerprint, which holds the content of
-  # the study's own function files: one edited, the programs are made again)
-  src <- .ard_source_md5(spec, root)
   for (id in ids) {
     # (made from what it is kept by: nothing else can change it)
-    own <- list(spec_of(id), root, lists_of(id), src)
+    own <- list(spec_of(id), root, lists_of(id))
     if (!identical(.ard_prog_cache$own[[id]], own)) {
       .ard_prog_cache$own[[id]] <- own
       .ard_prog_cache$code[[id]] <- NULL

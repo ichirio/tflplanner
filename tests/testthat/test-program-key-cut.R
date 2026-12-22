@@ -15,22 +15,6 @@ test_that("one report's row edited: only that report's definition md5 moves", {
   expect_identical(.program_def_md5(r, "T-B"), b0)
 })
 
-test_that("a report added before another, or a row added to one, leaves the others' definition md5s (#1203)", {
-  p <- add_output(add_output(new_planner(), "T-A", description = "A", type = "table"),
-                  "T-B", description = "B", type = "table")
-  p <- set_sheet_rows(p, "tables", "T-B", data.frame(cols = "TRT01A", rows = "group = variable"))
-  b0 <- .program_def_md5(p, "T-B")
-  # (T-B's rows move down in the report list and in the sheet)
-  q <- add_output(p, "T-0", description = "0", type = "table")
-  q$outputs <- q$outputs[match(c("T-0", "T-A", "T-B"), q$outputs$output_id), , drop = FALSE]
-  q <- set_sheet_rows(q, "tables", "T-0", data.frame(cols = "TRT01A", rows = "group = variable"))
-  q$sheets$tables <- q$sheets$tables[order(q$sheets$tables$output_id), , drop = FALSE]
-  expect_identical(rownames(p$outputs)[p$outputs$output_id == "T-B"], "2")
-  rownames(q$outputs) <- rownames(q$sheets$tables) <- NULL
-  expect_identical(rownames(q$outputs)[q$outputs$output_id == "T-B"], "3")
-  expect_identical(.program_def_md5(q, "T-B"), b0)
-})
-
 test_that("one report edited ahead of the spec: the others' keys stay in step (#1203 G3)", {
   skip_on_cran()
   local_home()

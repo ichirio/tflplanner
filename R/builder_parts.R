@@ -101,7 +101,7 @@
     if (!is.null(mode) && !identical(mode$mode, "cards")) shiny::div(
       class = "small text-muted mt-1",
       t(switch(mode$mode,
-               "From the study standard: no cards. Change the YAML here to make it this table's own, or edit spec/defaults.yml."))))
+               "From the study defaults: no cards. Change the YAML here to make it this table's own, or edit spec/defaults.yml."))))
 }
 
 # The item's arguments from the card's fields (an error when its items do

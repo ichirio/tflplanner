@@ -220,16 +220,9 @@ test_that("an import whose save stops leaves the study and no backup", {
     o$page$titles[["1"]]$center <- "New title"
     o
   })
-  # (stopped after the save wrote: the copy's series too are put back)
-  taken <- NULL
   with_mocked_bindings(
     expect_error(import_spec_files("IM-1", out), "the save stopped"),
-    .save_step = function(name) {
-      if (name != "before commit") return()
-      taken <<- readLines(file.path(s$path, std))
-      stop("the save stopped")
-    })
-  expect_false(identical(taken, was))
+    save_study = function(...) stop("the save stopped"))
   expect_false(dir.exists(file.path(s$path, "spec", ".backup")))
   expect_identical(readLines(file.path(s$path, std)), was)
   expect_identical(sheet_rows(open_study("IM-1")$planner, "titles", "T-1")$center, "Old title")

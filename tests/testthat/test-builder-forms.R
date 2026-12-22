@@ -192,7 +192,7 @@ test_that("plan_digits()' rounding: not on the card (tfl_arg_defs() does not off
   expect_null(item(builder_items(q, "T-14-1-1"), "plan_digits")$args$rounding)
   expect_identical(q$spec$text[["spec/defaults.yml"]], p$spec$text[["spec/defaults.yml"]])
   expect_identical(q$spec$text[["spec/options.yml"]], p$spec$text[["spec/options.yml"]])
-  expect_identical(tr("Rounding (rounding)", "ja"), "丸め方 (rounding)")
+  expect_identical(tr("Rounding", "ja"), "丸め方 (rounding)")
 })
 
 test_that("plan_filter(): its condition for the condition builder, any and parents as fields", {

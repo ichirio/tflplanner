@@ -235,7 +235,7 @@
         shiny::tags$details(
           class = "mt-2 small", open = NA,
           shiny::tags$summary(sprintf(
-            t("Inherited from the study standard (%d rows; edit them under Study standard)"),
+            t("Inherited from the study defaults (%d rows; edit them under Study defaults)"),
             nrow(d))),
           shiny::div(class = "rp-inherited",
                      shiny::tableOutput(paste0("inh_tbl_", sh)))))

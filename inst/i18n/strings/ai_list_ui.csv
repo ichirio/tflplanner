@@ -40,7 +40,7 @@
 "%d reports adopted (copied) into the study, but the study was not saved: save it to write their programs.","%d 件を試験に採用（コピー）しましたが、試験は保存されていません: 保存すると、そのプログラムができます。"
 "Copy into the study","試験エリアにコピー"
 "Tick only those not in the study yet","まだ試験に無い物だけ選ぶ"
-"No report listed yet: write the requests (step 1), then check the agent's SPEC drafts (step 3).","まだ帳票はありません。依頼を書き（手順 1）、エージェントの SPEC の下書きをチェックしてください（手順 3）。"
+"No report listed yet: write the requests (step 1), then check the agent's SPEC drafts (step 3).","まだ帳票はありません。依頼を書き（手順 1）、エージェントの SPEC の下書きを検査してください（手順 3）。"
 "Overwrite %d and copy","%d 件を上書きしてコピー"
 "Tick only the changed ones","変わったものだけチェック"
 "Not copied","未コピー"

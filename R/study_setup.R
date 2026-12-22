@@ -276,11 +276,9 @@ setup_code <- function(study_id = NA, standards = company_standards()) {
 }
 
 .write_bytes <- function(txt, f) {
-  .save_write(f, {
-    con <- file(f, "wb")
-    on.exit(close(con))
-    writeBin(charToRaw(txt), con)
-  })
+  con <- file(f, "wb")
+  on.exit(close(con))
+  writeBin(charToRaw(txt), con)
 }
 
 .lines_text <- function(lines) paste0(paste(enc2utf8(lines), collapse = "\n"), "\n")
@@ -387,7 +385,7 @@ study_setup_code <- function(meta, date = Sys.Date(), study = NULL, ard = NULL,
     if (!missing(spec)) spec else {
       a <- stats::setNames(lapply(names(.ard_sheets()), function(s)
         .normalize_ard_sheet(a[[s]], s)), names(.ard_sheets()))
-      tryCatch(.ard_spec_last(a), error = function(e) NULL)
+      tryCatch(.ard_spec(a), error = function(e) NULL)
     }
   }
   # (the study's spec as its rounding is read, its page text as the
@@ -422,8 +420,10 @@ company_setup_code <- function(meta, date = Sys.Date(), standards = company_stan
 .write_bytes_staged <- function(txt, f) {
   tmp <- paste0(f, ".tmp-split")
   .write_bytes(txt, tmp)
-  on.exit(unlink(tmp), add = TRUE)
-  .save_write(f, if (!file.rename(tmp, f)) stop("could not write ", f))
+  if (!file.rename(tmp, f)) {
+    unlink(tmp)
+    stop("could not write ", f, call. = FALSE)
+  }
   invisible(f)
 }
 

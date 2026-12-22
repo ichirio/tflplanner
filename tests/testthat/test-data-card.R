@@ -341,7 +341,7 @@ dc_open <- function(session, output, nm = "tflspec_v1/t_summary") {
   # (its arguments put in the builder after Add, spec 2-4-1)
   tpl_fill(session, output, "T-DC-1", list(by = "TRT01A", population = "SAF", continuous = "AGE"))
   session$setInputs(target = "T-DC-1", nav = "make", step = "data")
-  tpl_reopen(session, "T-DC-1")
+  session$flushReact()
 }
 # "+ Add a data row" pressed (a records row where the definitions say kinds)
 dc_add <- function(session) {

@@ -545,7 +545,7 @@
   # (a folder with no study.yml yet -- the ADaM put in its data/adam first --
   # becomes the study; one that is a study is registered instead)
   if (file.exists(tflspec::.study_path("study", path))) {
-    return(sprintf(t("A folder %s is already there: choose another ID, or register that folder (Study > Register a folder)."),
+    return(sprintf(t("A folder %s is already there: choose another ID, or register that folder (Studies > Register a folder)."),
                    path))
   }
   NULL

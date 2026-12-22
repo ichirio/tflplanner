@@ -20,9 +20,9 @@ print.rtfstudy <- function(x, ...) {
 
 #' Save a study
 #'
-#' Writes the study folder, then saves the study's state in tflplanner's
-#' home (the copy [open_study()] reads; the one before goes to its
-#' history).  In the folder: the YAML spec in `spec/` and `study.yml`, the
+#' Saves the study's state in tflplanner's home (the copy
+#' [open_study()] reads; the one before goes to its history), then writes
+#' the study folder from it: the YAML spec in `spec/` and `study.yml`, the
 #' report programs, `autoexec_report.R`, `programs/study_setup.R` (made
 #' when missing; otherwise its tflplanner part only, see
 #' [study_setup_code()]), and `study.yml`.  The programs
@@ -32,17 +32,6 @@ print.rtfstudy <- function(x, ...) {
 #' (named after its place and the time) -- what it changed belongs in the
 #' definition (the data code, a user-code report, a custom analysis,
 #' where / derive).
-#'
-#' While it saves, the folder holds a journal (`.tflplanner-saving.rds`:
-#' the files as they were), removed once the state is saved too.  When R
-#' ends before that, the next open (or save) of the study on the same
-#' computer puts the files back as they were, keeps the replaced ones in
-#' `.unfinished-save/` and says that the save's changes are lost.  While
-#' another process is saving the study, opening and saving stop (class
-#' `tflplanner_save_unfinished`).  A journal of another computer stops them
-#' for an hour, then counts as ended; a save whose
-#' journal is taken away meanwhile stops, writing nothing more (class
-#' `tflplanner_save_overtaken`).
 #'
 #' @param study An `rtfstudy`.
 #' @param home tflplanner's home.
@@ -83,20 +72,8 @@ print.rtfstudy <- function(x, ...) {
 #' @export
 save_study <- function(study, home = tflplanner_home(), base = NULL,
                        spec = c("check", "overwrite"), fill_widths = FALSE) {
-  .save_study(study, home, base, match.arg(spec), fill_widths)
-}
-
-# `first`: what the caller itself writes in the study's spec/ (an import's
-# series), done as the save's first write, so that it is put back with it
-.save_study <- function(study, home, base = NULL, spec = "check", fill_widths = FALSE,
-                        first = NULL) {
-  # (a save of this folder that did not finish is put back first; one going
-  # on stops this one)
-  .check_unfinished_save(study$path)
+  spec <- match.arg(spec)
   if (!is.null(base)) study <- .merge_saved(study, base, home)
-  # (the template reports the view has not changed since the state it came
-  # from: their files as they were saved)
-  kept <- .spec_kept_texts(study)
   # (a study made before: its copies of the study's fields as tokens go)
   p <- .study_field_tokens_out(.study_spec_keys(study$planner))
   study$planner <- p
@@ -108,9 +85,24 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # record of the definition files
   st <- .read_state(study$meta$study_id, home)
   rec <- st$files
-  diff <- if (!is.null(rec)) .spec_diff(rec, .spec_fingerprints(root))
-  outside <- any(diff$status != "same")
-  if (outside && spec == "check") stop(.spec_changed_condition(diff))
+  if (!is.null(rec)) {
+    diff <- .spec_diff(rec, .spec_fingerprints(root))
+    if (any(diff$status != "same")) {
+      if (spec == "check") stop(.spec_changed_condition(diff))
+      .back_up_rejected(root, diff$file[diff$status %in% c("changed", "added")])
+      # a file added outside tflplanner is not the last save's: it goes
+      # (its copy is in spec/.rejected/)
+      unlink(file.path(root, diff$file[diff$status == "added"]))
+      rec <- rec[names(rec) %in% diff$file[diff$status == "same"]]
+    }
+  }
+  # a file is what the last save wrote when its fingerprint is the one
+  # recorded
+  as_recorded <- function(rel) {
+    f <- file.path(root, rel)
+    !is.null(rec[[rel]]) && file.exists(f) &&
+      identical(unname(tools::md5sum(f)), as.character(rec[[rel]]$md5))
+  }
   progs <- vapply(p$outputs$output_id, function(id)
     report_info(p, id)$program, "")
   # (before anything is written: a program name that is a generated file's,
@@ -125,47 +117,18 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # ...) writes nothing: the files it wrote before it stopped are put back
   # as they were, and the record of what is on disk is not touched -- the
   # next save does not take its own half-written files for changes made
-  # outside the app (#751).  And when R ends during the save, the next open
-  # puts them back from the journal (#1125): armed before the first write or
-  # unlink in the folder, removed after the state is written.  The state is
-  # the commit: until then an error rolls the folder back.  Another computer
-  # may count a save an hour old as ended and put the files back: before
-  # each group of writes the journal is still this save's, or it stops.
-  job <- .journal_new(study$meta$study_id, .save_snapshot(root), home)
-  key <- .journal_key(root)
-  .saving[[key]] <- TRUE
-  on.exit(rm(list = key, envir = .saving), add = TRUE)
-  .journal_arm(root, job)
-  stamp <- .journal_stamp(root)
-  still_mine <- function() .journal_check(root, job, stamp)
+  # outside the app (#751)
+  snap <- .save_snapshot(root)
   done <- FALSE
-  # (first: the save is still "going on" while it is put back)
-  on.exit(if (!done) .save_abort(root, job), add = TRUE, after = FALSE)
-  .save_step("armed")
-  if (!is.null(first)) first()
-  if (outside) {
-    .back_up_rejected(root, diff$file[diff$status %in% c("changed", "added")])
-    # a file added outside tflplanner is not the last save's: it goes
-    # (its copy is in spec/.rejected/)
-    unlink(file.path(root, diff$file[diff$status == "added"]))
-    rec <- rec[names(rec) %in% diff$file[diff$status == "same"]]
-  }
-  # a file is what the last save wrote when its fingerprint is the one
-  # recorded
-  as_recorded <- function(rel) {
-    f <- file.path(root, rel)
-    !is.null(rec[[rel]]) && file.exists(f) &&
-      identical(unname(tools::md5sum(f)), as.character(rec[[rel]]$md5))
-  }
+  on.exit(if (!done) .save_rollback(root, snap), add = TRUE)
   meta <- study$meta[.study_fields()]
   old_meta <- tryCatch(.read_meta(root), error = function(e) list())
   meta$created <- old_meta$created %||% format(Sys.Date())
-  still_mine()
   # the YAML spec: each file written only when its text changed
   # (the reports' files as they were: those the save writes, read just
   # before it writes them)
   before <- NULL
-  files <- .save_yaml_spec(p, meta, root, own = as_recorded, kept = kept,
+  files <- .save_yaml_spec(p, meta, root, own = as_recorded,
                            before_write = if (isTRUE(fill_widths)) function(q) {
                              before <<- .widths_before(root, .spec_to_write(q, root))
                            })
@@ -175,13 +138,10 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # the reports saved here say their column widths (R/save_widths.R)
   # (the planner as saved before them: what the app compares its own with)
   if (isTRUE(fill_widths)) {
-    still_mine()
     study$planner_saved <- p
     p <- .save_fill_widths(p, root, files, before)
   }
   study$planner <- p
-  study$spec_kept <- NULL
-  still_mine()
   for (d in lay) dir.create(file.path(root, d), recursive = TRUE,
                             showWarnings = FALSE)
   defs <- list()
@@ -201,16 +161,12 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
         files[nrow(files) + 1L, ] <- list(f, "unchanged")
         next
       }
-      still_mine()
       if (state == "edited") .back_up_edited(f, root)
       rec(f, .write_program(.program_code_last(p, id), f), .program_def_md5(p, id))
-      .save_step("program")
       files[nrow(files) + 1L, ] <- list(f, if (state == "edited") "rewritten" else "written")
     }
-    still_mine()
     for (d in names(defs)) .program_defs_put(d, defs[[d]])
     ard_files <- .save_ard(p, root)
-    .save_step("ard")
     ard_problem <- attr(ard_files, "problem")
     if (!is.null(ard_problem)) {
       message("The ARD definition does not hold, so no ARD program was written ",
@@ -220,12 +176,10 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
     ard_no_ard <- attr(ard_files, "no_ard")
     if (!is.null(ard_no_ard)) message(ard_no_ard)
     files <- rbind(files, ard_files)
-    still_mine()
     si <- .study_setup_inputs(p, spec = attr(ard_files, "spec"))
     setup_files <- .save_study_setup(study$meta, root, si$study, ard = si$ard, setup = si$setup)
     # (an old study_setup.R kept as it was: why, for the save's message)
     study$setup_note <- attr(setup_files, "note")
-    .save_step("setup")
     files <- rbind(files, setup_files,
                    .save_study_helpers(root),
                    .save_batch_programs(p, root))
@@ -234,12 +188,8 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # (the programs' checksums by their inputs, for the next session's first
   # save: R/program_hashes.R)
   .code_hash_flush()
-  .save_step("before commit")
-  still_mine()
-  .write_state(study, home, save = job$id)
+  .write_state(study, home)
   done <- TRUE
-  .save_step("committed")
-  if (.journal_mine(root, job, stamp)) .journal_done(root, job)
   .set_config("last_study", study$meta$study_id, home)
   study$files <- files
   # why no ARD program was written, or NULL (the app says it)
@@ -249,17 +199,15 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   invisible(study)
 }
 
-# The files a save may write: study.yml, and what is under spec/ and
-# programs/ (paths relative to the study).  Another file at the study's top
-# is the user's own: not kept, not put back.  Nor the folders a save only
-# adds copies to: nothing in them is ever taken away by putting a save back.
+# The files a save writes: those at the study's top (study.yml ...), and
+# under spec/ and programs/ (paths relative to the study)
 .save_files_now <- function(root) {
-  top <- .study_file()[file.exists(file.path(root, .study_file()))]
+  top <- list.files(root, all.files = TRUE, no.. = TRUE)
+  top <- top[!dir.exists(file.path(root, top))]
   sub <- unlist(lapply(c("spec", "programs"), function(d) {
     if (!dir.exists(file.path(root, d))) return(character())
     file.path(d, list.files(file.path(root, d), recursive = TRUE, all.files = TRUE))
   }))
-  sub <- sub[!grepl("^(spec/[.]rejected|spec/[.]backup|programs/[.]edited)/", sub)]
   c(top, sub)
 }
 # them as they are now (their bytes)
@@ -270,18 +218,16 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
     readBin(f, "raw", file.size(f))
   }), rel)
 }
-# them put back as the snapshot had them: a file the save made goes.  The
-# files that could not be (all the others are)
+# them put back as the snapshot had them: a file the save made goes
 .save_rollback <- function(root, snap) {
-  extra <- setdiff(.save_files_now(root), names(snap))
-  unlink(file.path(root, extra))
-  failed <- extra[file.exists(file.path(root, extra))]
+  unlink(file.path(root, setdiff(.save_files_now(root), names(snap))))
   for (r in names(snap)) {
     f <- file.path(root, r)
-    if (.same_bytes(f, snap[[r]])) next
-    if (!.put_bytes(snap[[r]], f)) failed <- c(failed, r)
+    if (file.exists(f) && identical(readBin(f, "raw", file.size(f)), snap[[r]])) next
+    dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+    writeBin(snap[[r]], f)
   }
-  invisible(failed)
+  invisible()
 }
 
 # ---- program names no report or ARD program may have ----------------------

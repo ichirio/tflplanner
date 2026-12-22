@@ -43,14 +43,7 @@ test_that("a study of many reports, in sections, its states mixed", {
   # the light run state reads what study_status() reads from the files
   full <- study_status(s)
   light <- .report_run_light(s)
-  # (one that ran well, its ARD failed or outdated: study_status() says the
-  # ARD's state, as the list does)
-  ard <- ard_status(s, "run")
-  ard <- ard$state[match(full$output_id, ard$output_id)]
-  k <- light$status == "ok" & ard %in% c("error", "outdated")
-  expect_identical(full$status[k], ard[k])
-  expect_identical(r$state[match(full$output_id[k], r$output_id)], ard[k])
-  same <- !k & full$status %in% c("ok", "error", "not run", "outdated")
+  same <- full$status %in% c("ok", "error", "not run", "outdated")
   expect_identical(light$status[same], full$status[same])
   # the same each time
   s2 <- .make_big_study(60L, root = file.path(home, "ws2"), home = home, study_id = "BIG-B")
@@ -65,7 +58,7 @@ test_that("the list chooses the report; the tables search the same way", {
     session$setInputs(nav = "make", side = TRUE)
     h <- output$`rp-list`$html
     expect_match(h, "T-14-1-1", fixed = TRUE)
-    expect_match(h, "Study standard", fixed = TRUE)
+    expect_match(h, "Study defaults", fixed = TRUE)
     expect_match(h, "14.1 (", fixed = TRUE)
     # a search
     session$setInputs(`rp-q` = "adverse")

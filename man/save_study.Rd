@@ -44,9 +44,9 @@ The study, invisibly, with \code{files}: what was written (status
 \code{written}, \code{rewritten} for a program edited by hand, \code{unchanged}, ...).
 }
 \description{
-Writes the study folder, then saves the study's state in tflplanner's
-home (the copy \code{\link[=open_study]{open_study()}} reads; the one before goes to its
-history).  In the folder: the YAML spec in \verb{spec/} and \code{study.yml}, the
+Saves the study's state in tflplanner's home (the copy
+\code{\link[=open_study]{open_study()}} reads; the one before goes to its history), then writes
+the study folder from it: the YAML spec in \verb{spec/} and \code{study.yml}, the
 report programs, \code{autoexec_report.R}, \code{programs/study_setup.R} (made
 when missing; otherwise its tflplanner part only, see
 \code{\link[=study_setup_code]{study_setup_code()}}), and \code{study.yml}.  The programs
@@ -56,17 +56,6 @@ written again too, its edited copy first put in \verb{programs/.edited/}
 (named after its place and the time) -- what it changed belongs in the
 definition (the data code, a user-code report, a custom analysis,
 where / derive).
-
-While it saves, the folder holds a journal (\code{.tflplanner-saving.rds}:
-the files as they were), removed once the state is saved too.  When R
-ends before that, the next open (or save) of the study on the same
-computer puts the files back as they were, keeps the replaced ones in
-\code{.unfinished-save/} and says that the save's changes are lost.  While
-another process is saving the study, opening and saving stop (class
-\code{tflplanner_save_unfinished}).  A journal of another computer stops them
-for an hour, then counts as ended; a save whose
-journal is taken away meanwhile stops, writing nothing more (class
-\code{tflplanner_save_overtaken}).
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing

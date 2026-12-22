@@ -75,8 +75,6 @@ register_study <- function(path, home = tflplanner_home()) {
     stop(sprintf("The home %s is inside the study folder %s.", home,
                  normalizePath(path, "/", mustWork = FALSE)), call. = FALSE)
   }
-  # (a save that did not finish, before study.yml is read, #1125)
-  if (dir.exists(path)) .check_unfinished_save(path)
   meta <- .read_meta(path)
   id <- .check_study_id(meta$study_id)
   st <- .read_state(id, home)

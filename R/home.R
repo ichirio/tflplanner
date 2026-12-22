@@ -540,29 +540,7 @@ studies_root <- function(home = tflplanner_home()) {
        path = study$path,
        meta = lapply(study$meta[.study_fields()], function(v)
          if (is.na(v)) NULL else v),
-       planner = .planner_state(study$planner),
-       spec_text = .state_template_text(study$planner))
-}
-
-# The files of the reports that name a template, as the study's spec has
-# them (by report: its file and lines): the state keeps them, because the
-# sheets hold such a report as its expanded items, and a write of the
-# spec from the state (write_spec(), a part kept when changes are taken
-# in) would otherwise write the items for the template, its arguments and
-# the report's own cards.  NULL: none.
-.state_template_text <- function(p) {
-  sp <- p$spec
-  if (is.null(sp) || !length(sp$outputs)) return(NULL)
-  dir <- sp$study$dir
-  out <- list()
-  for (id in names(sp$outputs)) {
-    rel <- unname(sp$where[id])
-    txt <- if (!is.na(rel)) sp$text[[rel]]
-    if (!is.null(txt) && .names_template(sp$outputs[[id]], dir)) {
-      out[[id]] <- list(file = rel, lines = as.character(txt))
-    }
-  }
-  if (length(out)) out
+       planner = .planner_state(study$planner))
 }
 
 # A planner's sheets as the state keeps them (.planner_from_state() reads
@@ -640,9 +618,7 @@ studies_root <- function(home = tflplanner_home()) {
 # (#274): written after the files, so what is recorded is what is on disk.
 # A change of the fingerprints only (a workbook saved again unchanged) is
 # written without a history entry.
-# (`save`: the save that writes it, its journal's number: always written,
-# as it tells the save finished -- R/save_journal.R)
-.write_state <- function(study, home = tflplanner_home(), save = NULL) {
+.write_state <- function(study, home = tflplanner_home()) {
   on.exit(.state_remember(study, home), add = TRUE)
   id <- study$meta$study_id
   dir <- .store_dir(id, home)
@@ -651,10 +627,8 @@ studies_root <- function(home = tflplanner_home()) {
   f <- .state_file(id, home)
   new <- .state_of(study)
   new$files <- .spec_fingerprints(study$path)
-  new$save <- save
   body <- function(x) {
     x$saved <- NULL
-    x$save <- NULL
     x$tflplanner <- NULL
     x$files <- NULL
     x$format <- NULL
@@ -667,18 +641,18 @@ studies_root <- function(home = tflplanner_home()) {
     back <- .from_json(nj)
     # (both as read from JSON: compared as they are, not written again)
     if (identical(body(old), body(back))) {
-      if (is.null(save) && identical(old$files, back$files) &&
+      if (identical(old$files, back$files) &&
           identical(old$format, new$format)) {
         return(invisible(FALSE))
       }
       new$saved <- old$saved %||% new$saved
-      .write_lines_atomic(enc2utf8(.json(new)), f)
+      writeLines(enc2utf8(.json(new)), f, useBytes = TRUE)
       return(invisible(FALSE))
     }
     stamp <- gsub("[^0-9]", "", old$saved %||% format(file.mtime(f)))
     file.copy(f, file.path(dir, "history", paste0(stamp, ".json")))
   }
-  .write_lines_atomic(enc2utf8(nj), f)
+  writeLines(enc2utf8(nj), f, useBytes = TRUE)
   invisible(TRUE)
 }
 
@@ -755,10 +729,7 @@ studies_root <- function(home = tflplanner_home()) {
 .opens_at_start <- function(id, home = tflplanner_home()) {
   .move_old_stores(home)
   sm <- tryCatch(.study_summary(id, home), error = function(e) NULL)
-  # (a save that did not finish: its study.yml may be half written, and the
-  # open is what puts it back, #1125)
-  !is.null(sm) && (isTRUE(file.exists(.journal_file(sm$path %||% ""))) ||
-                     !.study_is_old(sm, .study_yml_head(sm$path)))
+  !is.null(sm) && !.study_is_old(sm, .study_yml_head(sm$path))
 }
 
 # The state file as this process last wrote it, and the planner it wrote it

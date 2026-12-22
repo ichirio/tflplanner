@@ -242,7 +242,7 @@
   report_picker_server(
     "rp", picker_rows, now = shiny::reactive(current() %||% input$target),
     pick = function(v) shiny::updateSelectInput(session, "target", selected = v),
-    fixed = stats::setNames(list(t("Study standard"), t("ALL (every row)")),
+    fixed = stats::setNames(list(t("Study defaults"), t("ALL (every row)")),
                             c(.default_rows, .all_rows)),
     lang = lang, folded = shiny::reactive(identical(input$side, FALSE)),
     counts = review_counts, marks = run_marks)

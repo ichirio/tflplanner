@@ -101,13 +101,3 @@ tpl_fill <- function(session, output, rid, args = list()) {
   }))
   invisible(rid)
 }
-
-# The report left and opened again: its cards are drawn whole (a card the page
-# has already is not sent again, so its output holds only the mark for that)
-tpl_reopen <- function(session, rid) {
-  session$userData$current(NULL)
-  session$flushReact()
-  session$userData$current(rid)
-  session$flushReact()
-  invisible(rid)
-}

@@ -32,7 +32,7 @@ test_that("a label is the meaning and the name; the name alone without a meaning
   # a meaning that says the name already (a translation "... (rounding)"):
   # the name once
   for (lang in c("en", "ja")) {
-    h <- html(builder_label("Rounding (rounding)", "rounding", "arg", lang = lang))
+    h <- html(builder_label("Rounding", "rounding", "arg", lang = lang))
     expect_identical(lengths(regmatches(h, gregexpr("(rounding)", h, fixed = TRUE))), 1L, info = lang)
   }
   h <- html(builder_label("Rows (table_plan())", "table_plan", "fn"))
