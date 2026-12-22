@@ -100,16 +100,11 @@
 }
 
 # The packages a figure's code calls without `pkg::` (programs/tfl/fig_setup.R
-# attaches them): a design's as tflspec says them; a content of cards (its
-# own or its template's: f_km) or of the report's own code has no design, so
-# its program's text says whether it calls ggsurvfit's KM functions
+# attaches them): a content of cards (its own or its template's: f_km) or of
+# the report's own code -- its program's text says whether it calls
+# ggsurvfit's KM functions
 .fig_survfit_calls <- "(?<![:.\\w])(ggsurvfit|ggcuminc|survfit2)[(]"
 .fig_libs <- function(p, output_id) {
-  d <- tryCatch(fig_design(p, output_id), error = function(e) NULL)
-  if (length(d$layers) || length(d$plots)) {
-    return(as.character(tryCatch(attr(tflspec::tfl_fig_design_code(
-      d, output_id, setup = TRUE, save = FALSE), "libs"), error = function(e) NULL)))
-  }
   if (!identical(report_info(p, output_id)$type, "figure")) return(character())
   # (recorded beside the program's checksum, by the same inputs: a new
   # session's first save makes no program to ask it, R/program_hashes.R)

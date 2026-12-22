@@ -142,18 +142,15 @@
       collapse_repeats = c("TRUE", "", "", "", "", "")))
 }
 
+# F-1, a template report (a figure is one, as a table is): the template's
+# arguments beside its name; the shell's visits (baseline to cycle 9,
+# AVISITN 0 to 8) the template's records condition; no data row and no
+# content item of its own
 .ai_example_figure <- function() {
-  d <- tflspec::tfl_fig_template("mean_se", data = "ADVS", param = "SYSBP", pop = "SAFFL",
-                        group = "TRT01A")
-  # ADVS has the arm and the flag itself: no join; the shell's visits are
-  # baseline to cycle 9 (AVISITN 0 to 8)
-  d$data <- Filter(function(s) !identical(s$step, "join"), d$data)
-  for (i in seq_along(d$data)) {
-    if (identical(d$data[[i]]$step, "filter")) d$data[[i]]$expr <- "!is.na(AVAL) & AVISITN <= 8"
-  }
-  d$plot$x_label <- "Visit"
-  d$plot$y_label <- "Mean (SE) Systolic Blood Pressure (mmHg)"
-  d
+  list(name = paste0(tflspec::.style_series_default, "/f_trend"),
+       args = list(from = "ADVS", population = "SAF", param = "SYSBP", by = "TRT01A",
+                   value = "AVAL", where = tflspec::tfl_r("AVISITN <= 8"), x_label = "Visit",
+                   y_label = "Mean (SE) Systolic Blood Pressure (mmHg)"))
 }
 
 # The guesses written in the example, one row each: the model of the
@@ -162,7 +159,7 @@
   .ai_df(
     output_id = c("", "", "", "T-1", "T-1", "T-2", "T-2", "T-2", "L-1", "L-1", "F-1", "F-1"),
     sheet = c("populations", "datasets", "variables", "codelists", "tables", "analyses",
-              "analyses", "tables", "listing_cols", "listings", "data", "data"),
+              "analyses", "tables", "listing_cols", "listings", "template", "template"),
     item = c("SAF", "paths", "TRT01A levels", "SEX", "cols", "AE denominator", "AE where",
              "cols", "columns", "where", "param", "summary"),
     assumption = c("Safety set: the flag SAFFL == \"Y\" on ADSL, because the TOC names the set SAF and no flag",
@@ -176,7 +173,7 @@
                    "Listing columns: USUBJID, TRT01A, AEBODSYS / AEDECOD, ASTDY, AESEV, AEOUT, matched to the shell's headers by name",
                    "Serious: AESER == \"Y\"; the subjects are the report's safety set (SAF), from ADSL",
                    "Parameter: systolic blood pressure is PARAMCD SYSBP, because the shell names the test and no code",
-                   "Statistics: the mean and its standard error of AVAL at each AVISIT, because the shell shows mean +/- SE"),
+                   "Statistics: the template's estimate and limits of AVAL at each AVISIT (its defaults), because the shell shows mean +/- SE and the template draws an estimate with limits"),
     value = c("SAFFL == \"Y\"",
               "data/adam/<dataset>.rds",
               "as the data name them",
@@ -343,11 +340,18 @@
     planner = planner,
     ard = tflspec::tfl_ard_spec(na(.ai_example_ard())),
     listing = unclass(tflspec::tfl_listing_spec(na(.ai_example_listing()))),
-    figures = list(`F-1` = unclass(.ai_example_figure())),
     study = list(study_id = "XYZ-001",
                  title = "A made-up study (tflspec's oncology sample data)"))
   r <- suppressMessages(tflspec::tfl_yaml_from_sheets(sheets, dir, overwrite = TRUE, figures = "items"))
   unlink(file.path(dir, "spec", "_not_converted.yml"))
+  # (the figure: its template report, written as such)
+  f1 <- file.path(dir, "spec", "outputs", "F-1.yml")
+  o <- if (file.exists(f1)) tflspec::tfl_read_output(f1) else
+    tflspec::tfl_output("F-1", kind = "figure", label = title_of("F-1", "2"))
+  o$template <- .ai_example_figure()
+  o$data <- NULL
+  o$content <- list()
+  tflspec::tfl_write_output(o, f1)
   # (a table's analyses read the report's data rows, the subjects' row
   # holding the analysis set, as an agent writes them)
   for (f in file.path(dir, "spec", "outputs", paste0(ids[rep_$report$type == "table"], ".yml"))) {
@@ -376,7 +380,7 @@
   where <- c(populations = "spec/data.yml populations", datasets = "spec/data.yml datasets",
              variables = "content", codelists = "codelists", tables = "content",
              analyses = "analysis", listing_cols = "content", listings = "data",
-             data = "data")
+             template = "template")
   rows <- lapply(seq_len(nrow(a)), function(i) {
     r <- list(output_id = if (nzchar(a$output_id[i])) a$output_id[i],
               where = unname(where[a$sheet[i]]), item = a$item[i],
@@ -584,34 +588,16 @@
         "id: F-1",
         "kind: figure",
         "label: Mean (SE) Systolic Blood Pressure by Visit",
-        "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_figure]}",
-        "data:                          # the figure's data rows, each made before its content",
-        "  - id: adsl_sub",
-        "    from: ADSL",
-        "    population: SAF            # the analysis set: its subjects' records are read",
-        "  - id: advs_sub",
-        "    from: ADVS",
-        "    subjects_in: adsl_sub",
-        "    where: !r PARAMCD == \"SYSBP\"",
-        "analysis:                      # an object the content draws, by its id",
-        "  - id: sm",
-        "    type: value",
-        "    data: advs_sub",
-        "    code: !r |-",
-        "      data |>",
-        "        dplyr::filter(!is.na(AVAL)) |>",
-        "        dplyr::group_by(TRTA, AVISIT) |>",
-        "        dplyr::summarise(n = dplyr::n(), mean = mean(AVAL), sd = sd(AVAL), .groups = \"drop\") |>",
-        "        dplyr::mutate(se = sd / sqrt(n), lo = mean - se, hi = mean + se)",
-        "content:                       # the function that makes the plot, its layers, its settings",
-        "  - ggplot: {data: sm, mapping: {x: AVISIT, 'y': mean, colour: TRTA}}",
-        "  - geom_line: {position: {fn: position_dodge, args: {width: 0.3}}}",
-        "  - geom_errorbar: {mapping: {ymin: lo, ymax: hi}, width: 0.2,",
-        "                   position: {fn: position_dodge, args: {width: 0.3}}}",
-        "  - scale_colour_tfl: {palette: treatment}   # the company standard's colours",
-        "  - labs: {x: Visit, 'y': Mean (SE)}",
-        "  - theme_tfl: {}                            # the company standard's theme",
-        "  - rtfplot: {render_dpi: 300}              # the image: always the last item",
+        "template:                      # a figure is a template report: the arguments beside name",
+        "  name: tflspec_v1/f_trend",
+        "  from: ADVS",
+        "  population: SAF              # the analysis set whose subjects' records are read",
+        "  param: SYSBP",
+        "  by: TRT01A",
+        "  value: AVAL",
+        "  where: !r AVISITN <= 8       # the shell's visits: baseline to cycle 9",
+        "  x_label: Visit",
+        "  y_label: Mean (SE) Systolic Blood Pressure (mmHg)",
         "tokens: {OUTPUT_LABEL: Figure 14.2.1}"),
     blk("spec/_assumptions.yml",
         "# one item for everything decided without being told",

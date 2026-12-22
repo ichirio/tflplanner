@@ -2,8 +2,8 @@
 #  AI-assisted drafting: the checks and the repair prompt
 # ----------------------------------------------------------------------------
 #  No new validation language: an answer is checked by the readers and the
-#  checks a user's own spec goes through (tfl_read_toc(),
-#  tfl_check_fig_design()), in the study's context, so its problems are
+#  checks a user's own spec goes through (tfl_read_toc(), the report
+#  reader and the template's checks), in the study's context, so its problems are
 #  the ones the user would get on save.
 # ============================================================================
 
@@ -30,11 +30,13 @@
 #'   copy of the study folder and its ARD program ([tfl_ard_code()]) and
 #'   each table's code ([tfl_content_code()]) are written: what fails there
 #'   is a problem too.  Nothing is run.
-#' * `figure`: [tfl_check_fig_design()] on the design (with `adam`, the
-#'   data-aware checks too: the variables and PARAMCDs it names); an
-#'   `output_id` other than the context's is an error; a template not
-#'   known, or not among the context's `templates`, and a dataset not in
-#'   the context's `datasets` are warnings.
+#' * `figure`: the template report -- its template and arguments against
+#'   the study's series (a template it does not have, an argument the
+#'   template does not take, a required one missing are errors; one not
+#'   among the context's `templates` a warning); then, with the study
+#'   (`study_dir`), the report resolved and its program written: what fails
+#'   there is a problem too.  An `output_id` other than the context's is an
+#'   error.
 #'
 #' * The drafts' R, first: an answer read from the AI's draft files
 #'   ([tfl_ai_collect_answers()] sets its `draft_files`) has the R of those
@@ -48,10 +50,8 @@
 #' @param answer A `tfl_ai_answer` ([tfl_ai_parse()]).
 #' @param context The [tfl_ai_context()] the prompt was made with; `NULL`
 #'   for none (only what needs no context is checked).
-#' @param adam `figure`: the study's data ([tfl_read_adam()]), for the
-#'   checks that look into it; `NULL` for none.
 #' @return A data frame of the problems: `where` (`toc row 2 field type`,
-#'   `layers[3] point field size` ...), `problem`, `severity` (`error` or
+#'   `template`, `outputs[1] T-14-1-1 content` ...), `problem`, `severity` (`error` or
 #'   `warning`); no rows when there are none.
 #' @seealso [tfl_ai_repair_prompt()] to send them back.
 #' @examples
@@ -66,7 +66,7 @@
 #'   "```")
 #' tfl_ai_check(tfl_ai_parse(answer, "toc"), tfl_ai_context("toc"))
 #' @export
-tfl_ai_check <- function(answer, context = NULL, adam = NULL) {
+tfl_ai_check <- function(answer, context = NULL) {
   if (!inherits(answer, "tfl_ai_answer")) {
     tflspec::.ard_stop("tfl_ai_check(): `answer` is a tfl_ai_answer (tfl_ai_parse()).")
   }
@@ -99,8 +99,8 @@ tfl_ai_check <- function(answer, context = NULL, adam = NULL) {
   }
   more <- switch(answer$task,
     toc = if (!is.null(answer$sheets)) .ai_check_toc(answer, context),
-    figure = if (!is.null(answer$design)) {
-      .ai_check_figure(answer, context, adam)
+    figure = if (!is.null(answer$report)) {
+      .ai_check_figure(answer, context)
     },
     table = if (!is.null(answer$header)) .ai_check_table(answer, context)
   )
@@ -183,128 +183,53 @@ tfl_ai_check <- function(answer, context = NULL, adam = NULL) {
 
 # ---- figure -----------------------------------------------------------------
 
-.ai_check_figure <- function(answer, context, adam) {
+# A figure answer (a template report, .ai_read_figure()): the request's
+# figure, the template's name and arguments (a figure of its own items names
+# its kind's style, as a table does: no template of the catalog's, its items
+# checked as they are -- .ai_answer_template()), and the report resolved in
+# the study and its program written
+.ai_check_figure <- function(answer, context) {
   p <- .ai_problems()
-  design <- answer$design
-  if (inherits(design, "tfl_ai_tpl_figure")) return(.ai_check_tpl_figure(answer, context))
   want <- context$output_id
-  other <- !is.null(answer$output_id) && !identical(answer$output_id, want)
-  if (!is.null(want) && other) {
-    p <- .ai_problem(p, "tflspec_ai", sprintf(
-      "the answer is for %s; the prompt asked for %s", answer$output_id, want
-    ))
+  if (!is.null(want) && !is.null(answer$output_id) && !identical(answer$output_id, want)) {
+    p <- .ai_problem(p, "tflspec_ai", sprintf("the answer is for %s; the prompt asked for %s",
+                                              answer$output_id, want))
   }
-  tp <- design$template
-  if (!is.null(tp)) {
-    ok <- context$templates %||% tflspec::tfl_fig_templates()$template
-    if (!tp %in% ok) {
-      p <- .ai_problem(p, "template", sprintf(
-        "%s is not one of the templates offered", sQuote(tp, FALSE)
-      ), "warning")
-    }
+  tp <- answer$report$template
+  if (is.null(tp)) return(p)
+  nm <- .ai_scalar_text(tp$name)
+  own <- !is.null(nm) && tflspec::.tpl_is_style_name(nm, context$study_dir)
+  tpp <- if (own) .ai_problems() else
+    .ai_check_template(tp, "", kinds = "figure", study_dir = context$study_dir)
+  tpp$where <- trimws(tpp$where)
+  # (the templates the request offers, when it names them)
+  if (!own && !is.null(nm) && length(context$templates) && !nm %in% context$templates) {
+    tpp <- .ai_problem(tpp, "template", sprintf("%s is not one of the templates offered (%s)",
+                                                nm, paste(context$templates, collapse = ", ")), "warning")
   }
-  if (!is.null(context$datasets)) {
-    known <- unique(context$datasets$dataset)
-    named <- .ai_fig_datasets(design)
-    for (i in seq_len(nrow(named))) {
-      if (!toupper(named$dataset[i]) %in% c(known, "DF")) {
-        p <- .ai_problem(p, paste(named$part[i], "field dataset"), sprintf(
-          "%s is not among the datasets given (%s)", named$dataset[i],
-          paste(known, collapse = ", ")
-        ), "warning")
-      }
-    }
-  }
-  chk <- tryCatch(tflspec::tfl_check_fig_design(design, adam = adam),
-                  error = function(e) e)
-  if (inherits(chk, "error")) {
-    return(.ai_problem(p, "design", paste(
-      "could not be checked:", conditionMessage(chk)
-    )))
-  }
-  if (nrow(chk)) {
-    p <- rbind(p, .ai_problems(
-      ifelse(is.na(chk$field) | !nzchar(chk$field), chk$part,
-             paste(chk$part, "field", chk$field)),
-      chk$problem, "error"
-    ))
-  }
-  rbind(p, .ai_fig_required(design$data, design[c("layers", "plot", "plots")], context))
-}
-
-# What defines a figure, as a table's (10/24): its analysis set and, for a
-# dataset of parameters (PARAMCD), the shell's parameter (a param step, a
-# condition on PARAMCD) -- or the figure is by the parameter (PARAM in a
-# layer or the plot: a facet, a colour).  The analysis set is the report's
-# (its data's `population:`, the context's `population`: A2): its program
-# joins the records the figure reads to its subjects, so a figure that
-# reads a dataset with no set is no report -- a warning, the set to be
-# asked, not guessed.  (A step that keeps rows by a population flag is
-# allowed: SR0252 retired.)
-.ai_fig_required <- function(steps, rest = list(), context = NULL) {
-  p <- .ai_problems()
-  steps <- Filter(is.list, steps %||% list())
-  if (!length(steps)) return(p)
-  txt <- function(x) paste(unlist(lapply(x, function(v) as.character(unlist(v)))), collapse = " ")
-  kind <- vapply(steps, function(s) as.character(s$step %||% ""), "")
-  reads <- toupper(unlist(lapply(steps[kind %in% c("read", "join")], function(s) s$dataset)))
-  conds <- txt(lapply(steps[!kind %in% c("read", "survfit", "summary", "summary_by")], function(s)
-    s[intersect(names(s), c("expr", "where", "variable", "code"))]))
-  # the analysis set: the report's (the context's), read by nothing else
-  # (an id, a label or a condition: a set the report names)
-  pop <- context$population
-  recs <- any(vapply(steps[kind == "read"], function(s) !is.null(s[["dataset"]]) && is.null(s[["data"]]), NA))
-  if (!is.null(context) && recs && !length(pop)) {
-    p <- .ai_problem(p, "data", paste(
-      "reads subjects' records and the report has no analysis set: it is the report's",
-      "(its data's `population:`, its TOC row's), whose subjects the program joins the records",
-      "to; if the shell names one the TOC does not, ask it in a question -- do not guess"),
-      "warning")
-  }
-  # a dataset of parameters: kept to the shell's, or the figure by it
-  bds <- if (!is.null(context$datasets)) {
-    unique(context$datasets$dataset[context$datasets$variable %in% "PARAMCD"])
-  } else c("ADTTE", "ADLB", "ADVS", "ADEG", "ADRS", "ADPC", "ADPP", "ADTR", "ADQS", "ADEX")
-  par_rx <- "\\bPARAM(CD|N)?\\b"
-  on_par <- "param" %in% kind || grepl(par_rx, conds, perl = TRUE) ||
-    grepl(par_rx, txt(rest), perl = TRUE)
-  hit <- intersect(reads, bds)
-  if (length(hit) && !on_par) {
-    p <- .ai_problem(p, "data", sprintf(paste(
-      "reads %s, a dataset of parameters (PARAMCD), but keeps no parameter: add the shell's",
-      "(`{step: param, value: <PARAMCD>}`), or draw by PARAM for a figure of them all;",
-      "if the shell does not say which, ask it in a question -- do not guess"),
-      paste(hit, collapse = ", ")))
+  p <- rbind(p, tpp)
+  if (any(tpp$severity == "error") || is.null(context$study_dir)) return(p)
+  st <- tryCatch(tflspec::tfl_read_study_spec(context$study_dir), error = function(e) e)
+  if (inherits(st, "error")) return(p)
+  o <- .ai_fig_output(answer$report, want %||% answer$output_id %||% "F-1", context)
+  # (said above, not again by the resolve)
+  ro <- NULL
+  r <- tryCatch(withCallingHandlers({
+    ro <- tflspec::tfl_resolve_output(o, st)
+    suppressMessages(tflspec::tfl_content_code(ro, template = "items"))
+    NULL
+  }, tfl_plot_key_unused = function(w) invokeRestart("muffleWarning")),
+  error = function(e) tflspec::.ai_one_line(conditionMessage(e)))
+  if (!is.null(r)) return(.ai_problem(p, "template", paste("could not be written:", r)))
+  # (the datasets its data rows read: the study's, or its program stops)
+  have <- .ai_study_datasets(st)
+  miss <- setdiff(.ai_fig_reads(ro), have)
+  if (length(have) && length(miss)) {
+    p <- .ai_problem(p, if (length(o$data)) "data" else "template", sprintf(
+      "reads %s, which spec/data.yml does not list (its datasets: %s)",
+      paste(miss, collapse = ", "), paste(have, collapse = ", ")))
   }
   p
-}
-
-# The datasets a design reads: part, dataset.
-.ai_fig_datasets <- function(design) {
-  rows <- list()
-  for (s in "data") {
-    for (i in seq_along(design[[s]])) {
-      pc <- design[[s]][[i]]
-      if (!is.null(pc$dataset) && length(pc$dataset) == 1L) {
-        rows[[length(rows) + 1L]] <- data.frame(
-          part = sprintf("%s[%d] %s", s, i, pc$step %||% ""),
-          dataset = as.character(pc$dataset), stringsAsFactors = FALSE
-        )
-      }
-    }
-  }
-  # (the report's data rows, each from its dataset)
-  dr <- attr(design, "data_rows", exact = TRUE)
-  for (i in seq_along(dr)) {
-    if (length(dr[[i]]$from) == 1L) {
-      rows[[length(rows) + 1L]] <- data.frame(
-        part = sprintf("data[%d] %s", i, dr[[i]]$id %||% ""),
-        dataset = as.character(dr[[i]]$from), stringsAsFactors = FALSE
-      )
-    }
-  }
-  if (length(rows)) do.call(rbind, rows) else
-    data.frame(part = character(), dataset = character())
 }
 
 # ---- the repair prompt ------------------------------------------------------
@@ -380,20 +305,13 @@ tfl_ai_repair_prompt <- function(answer, problems = NULL, context = NULL) {
 }
 
 # The schema parts the problems are in: `toc` for a toc; for a figure the
-# pieces named (`layers[2] point field size` -> point), or the whole section
-# when the piece is not known (`unknown layer`); `plot.add[1]` -> plot.
+# parts named first in `where` (`template`, `data`, `content`).
 .ai_problem_parts <- function(where, task) {
   if (task == "table") return(.ai_problem_parts_table(where))
   if (task == "toc") {
     return(if (any(grepl("^toc\\b", where))) "toc" else character())
   }
-  re <- "^(template|data|plot|layers)(\\[[0-9]+\\] ([A-Za-z0-9_.]+))?.*$"
-  hit <- grepl(re, where)
-  sec <- sub(re, "\\1", where[hit])
-  pc <- sub(re, "\\3", where[hit])
-  known <- unique(tflspec::tfl_fig_parts()$piece)
-  whole <- unique(sec[!nzchar(pc) | !pc %in% known])
-  out <- c(whole, unique(pc[nzchar(pc) & pc %in% known & !sec %in% whole]))
   parts <- .ai_schema_parts(task)
-  c(parts[parts %in% out], setdiff(out, parts))
+  hit <- sub("^([A-Za-z]+).*$", "\\1", where)
+  parts[parts %in% hit]
 }

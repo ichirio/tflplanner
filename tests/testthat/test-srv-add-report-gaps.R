@@ -712,6 +712,7 @@ test_that("Create for a figure template with a shown `population`: the set on th
     tpl_fill(session, output, .id_with_prefix("FP-1", "figure"), list(from = "ADVS", param = "SYSBP", value = "AVAL", population = "SAF", by = "TRT01A"))
     o <- rv$p$spec$outputs[["F-FP-1"]]
     expect_false(is.null(o))
+    expect_identical(.o_population(o), "SAF")
     expect_null(o$common$population)
     expect_identical(.o_population(o), "SAF")
     txt <- paste(rv$p$spec$text[["spec/outputs/F-FP-1.yml"]], collapse = "\n")
@@ -786,6 +787,7 @@ test_that("a card's `population` argument write of a figure template: the report
     suppressWarnings(suppressMessages(do.call(session$setInputs,
       stats::setNames(list(other), paste0("tpl_tflspec_v1_f_trend__", "population")))))
     o <- rv$p$spec$outputs[["F-FW-1"]]
+    expect_identical(.o_population(o), other)
     expect_null(o$common$population)
     expect_identical(.o_population(o), other)
     expect_identical(toc_pop(), other)

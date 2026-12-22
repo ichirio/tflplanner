@@ -21,13 +21,11 @@ ai_fig_ctx <- function(...) {
 }
 
 ai_km <- c(
-  "template: km_simple",
-  "data:",
-  "- {step: read, dataset: ADTTE}",
-  "- {step: param, value: OS}",
-  "- {step: survfit, name: fit, time: AVAL, censor: CNSR, by: TRT01P}",
-  "layers:",
-  "- {layer: km_curve}"
+  "template:",
+  "  name: tflspec_v1/f_km",
+  "  population: FAS",
+  "  param: OS",
+  "  by: TRT01P"
 )
 
 test_that("a good toc answer has no problems", {
@@ -84,70 +82,33 @@ test_that("the parse problems come first and an unread answer is not checked", {
   expect_identical(tfl_ai_check(a)$where, "toc row 1 field colour")
 })
 
-test_that("a good figure answer has no problems, with the data too", {
+test_that("a good figure answer has no problems", {
   a <- ai_fig(ai_km)
   ctx <- ai_fig_ctx(datasets = tflspec::tfl_example_adam()["ADTTE"])
   expect_identical(nrow(tfl_ai_check(a, ctx)), 0L)
-  expect_identical(nrow(tfl_ai_check(a, ctx, adam = tflspec::tfl_example_adam())), 0L)
 })
 
-test_that("a figure's problems keep tfl_check_fig_design()'s part and field", {
-  bad <- sub("- {layer: km_curve}", "- {layer: km_curve, colour: red}", ai_km,
-             fixed = TRUE)
-  p <- tfl_ai_check(ai_fig(bad), ai_fig_ctx())
-  expect_identical(p$where, "layers[1] km_curve field colour")
-  expect_identical(p$problem, "is not a field of km_curve")
+test_that("a figure's template: an argument it does not take, a required one missing", {
+  p <- tfl_ai_check(ai_fig(c(ai_km, "  colour: red")), ai_fig_ctx())
   expect_identical(p$severity, "error")
-
-  bad <- c(ai_km, "- {layer: pie}")
-  p <- tfl_ai_check(ai_fig(bad))
-  expect_identical(p$where, "layers[2] pie field layer")
-  expect_identical(p$problem, "unknown layer")
+  expect_match(p$problem, "colour", fixed = TRUE)
+  p <- tfl_ai_check(ai_fig(ai_km[!grepl("population", ai_km)]), ai_fig_ctx())
+  expect_true("error" %in% p$severity)
+  expect_true(any(grepl("population", p$where, fixed = TRUE) & grepl("is required", p$problem, fixed = TRUE)))
 })
 
-test_that("a figure for another report, a PARAMCD the data lacks", {
-  ctx <- ai_fig_ctx()
-  p <- tfl_ai_check(ai_fig(ai_km, id = "F-14-2-9"), ctx)
+test_that("a figure for another report is an error", {
+  p <- tfl_ai_check(ai_fig(ai_km, id = "F-14-2-9"), ai_fig_ctx())
   expect_identical(p$where, "tflspec_ai")
   expect_match(p$problem, "for F-14-2-9; the prompt asked for F-14-2-1")
-
-  bad <- sub("value: OS", "value: TTDE", ai_km, fixed = TRUE)
-  p <- tfl_ai_check(ai_fig(bad), ctx, adam = tflspec::tfl_example_adam())
-  expect_identical(p$where, "data[2] param field value")
-  expect_identical(p$problem, "no PARAMCD TTDE")
 })
 
-test_that("what defines a figure: the report's analysis set, never a step, and its parameter (A2)", {
-  ctx <- ai_fig_ctx(datasets = tflspec::tfl_example_adam()["ADTTE"])
-  at3 <- function(step) append(ai_km, step, after = 4L)
-  # a step that keeps the set by its flag is allowed (SR0252 retired): no problem
-  expect_identical(nrow(tfl_ai_check(ai_fig(at3("- {step: flag, variable: FASFL}")), ctx)), 0L)
-  # a record flag stays: no problem
-  expect_identical(nrow(tfl_ai_check(ai_fig(at3("- {step: flag, variable: ANL01FL}")), ctx)), 0L)
-  # the report names no analysis set: a warning to ask it, not a step to add
-  ctx0 <- tfl_ai_context("figure", output_id = "F-14-2-1",
-                         datasets = tflspec::tfl_example_adam()["ADTTE"])
-  p <- tfl_ai_check(ai_fig(ai_km), ctx0)
-  expect_identical(p$where, "data")
-  expect_identical(p$severity, "warning")
-  expect_match(p$problem, "the report has no analysis set")
-  # (a set by its label only is a set the report names)
-  ctx1 <- tfl_ai_context("figure", output_id = "F-14-2-1", population = "Full Analysis Set",
-                         datasets = tflspec::tfl_example_adam()["ADTTE"])
-  expect_identical(nrow(tfl_ai_check(ai_fig(ai_km), ctx1)), 0L)
-  # a dataset of parameters with no parameter kept
-  p <- tfl_ai_check(ai_fig(ai_km[!grepl("param", ai_km)]), ctx)
-  expect_match(p$problem, "reads ADTTE, a dataset of parameters")
-})
-
-test_that("a template or a dataset outside the context is a warning", {
-  ctx <- ai_fig_ctx(templates = c("km_risk_table", "km_ci"),
-                        datasets = data.frame(dataset = "ADSL", variable = "USUBJID"))
+test_that("a template outside the context's is a warning", {
+  ctx <- ai_fig_ctx(templates = "tflspec_v1/f_trend")
   p <- tfl_ai_check(ai_fig(ai_km), ctx)
-  expect_identical(p$where, c("template", "data[1] read field dataset"))
-  expect_identical(p$severity, c("warning", "warning"))
-  expect_match(p$problem[2], "ADTTE is not among the datasets given (ADSL)",
-               fixed = TRUE)
+  expect_identical(p$where, "template")
+  expect_identical(p$severity, "warning")
+  expect_match(p$problem, "tflspec_v1/f_km is not one of the templates offered", fixed = TRUE)
 })
 
 test_that("tfl_ai_check() checks its arguments", {

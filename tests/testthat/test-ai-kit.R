@@ -123,14 +123,16 @@ test_that("the example runs on the sample data: the ARD, the tables, the listing
     if (id == "T-2") expect_match(txt, "Subjects with at least one TEAE", fixed = TRUE)
   }
   skip_if_not_installed("ggplot2")
-  # the figure over its defaults (their page, not the tables' content)
+  # the figure is its template's: the template's content, rtfplot last,
+  # drawn from its ARD (the template's analysis, in the study's ARD)
   f1 <- tflspec::tfl_resolve_output(outs[["F-1"]], st)
-  expect_identical(vapply(f1$content, `[[`, "", "fn"),
-                   c("ggplot", "geom_line", "geom_point", "geom_errorbar", "scale_colour_tfl",
-                     "labs", "theme_tfl", "theme", "rtfplot"))
+  expect_identical(outs[["F-1"]]$template$name, "tflspec_v1/f_trend")
+  expect_identical(utils::tail(vapply(f1$content, `[[`, "", "fn"), 1L), "rtfplot")
+  expect_true("F-1" %in% ard$output_id)
   # (its analysis set SAF: the study makes its subjects, as the program does)
   p <- suppressMessages(tflspec::tfl_content_run(f1,
-                                        list(advs = readRDS(file.path(d, "data", "adam", "advs.rds"))),
+                                        list(advs = readRDS(file.path(d, "data", "adam", "advs.rds")),
+                                             ard = ard[ard$output_id == "F-1", ]),
                                         study = st))
   expect_s3_class(p, "ggplot")
 })

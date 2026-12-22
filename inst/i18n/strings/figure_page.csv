@@ -7,7 +7,7 @@
 "Nothing yet: the button above makes this table's ARD.","まだありません。上のボタンでこの Table の ARD を作ります。"
 "(your code)","（自分のコード）"
 "(the figure: [Run the code] in step %s draws it here)","（Figure: 手順 %s の［試しに実行］でここに描かれます）"
-"(the figure: its design in step %s draws it here)","（Figure: 手順 %s のデザインからここに描かれます）"
+"(the figure: its preview is in step %s)","（Figure: プレビューは手順 %s にあります）"
 "Rework the data (R)","データの作り直し（R）"
 "The study has no copy of the series %s: its page is the installed series' (read only).","この試験にはシリーズ %s のコピーがありません。ページはインストールされたシリーズのもの（読むだけ）です。"
 "Copy the series into the study","シリーズを試験にコピー"

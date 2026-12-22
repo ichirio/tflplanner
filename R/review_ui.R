@@ -53,14 +53,13 @@ review_ui <- function(id, lang = "en") {
 
 # The module's server.  `review()` the review (a tfl_review in the app's
 # language), `rows()` the report list's rows (the picker's); `jump(row)`,
-# `apply_fix(row)`, `run_light()`, `run_data()`, `run_deep()` the app's.
+# `run_light()`, `run_data()`, `run_deep()` the app's.
 # Gives list(set_filter = function(output_id, level)).
 #' @noRd
-review_server <- function(id, review, rows, jump, apply_fix, run_light, run_data,
+review_server <- function(id, review, rows, jump, run_light, run_data,
                           run_deep, lang = "en") {
   shiny::moduleServer(id, function(input, output, session) {
     t <- function(x) tr(x, lang)
-    ns <- session$ns
     sel <- shiny::reactiveVal(".all")
     counts <- shiny::reactive({
       r <- review()
@@ -115,19 +114,14 @@ review_server <- function(id, review, rows, jump, apply_fix, run_light, run_data
       }, "")
       dot <- sprintf('<span class="%s" title="%s">\u25cf</span>',
                      .review_level_class[r$level], htmltools::htmlEscape(t(.review_level_words[r$level])))
-      fix <- vapply(seq_len(nrow(r)), function(i) {
-        if (is.null(r$fix[[i]])) return("")
-        sprintf('<button type="button" class="btn btn-sm btn-outline-primary py-0" onclick="event.stopPropagation(); Shiny.setInputValue(\'%s\', %d, {priority: \'event\'})">%s</button>',
-                ns("apply"), i, htmltools::htmlEscape(t("Apply")))
-      }, "")
       d <- data.frame(level = dot,
                       report = ifelse(is.na(r$output_id), t("(the study)"), r$output_id),
                       where = htmltools::htmlEscape(where),
                       message = htmltools::htmlEscape(gsub("\n\\s*", " ", r$message)),
                       hint = sprintf('<span class="text-muted small">%s</span>',
                                      htmltools::htmlEscape(r$hint)),
-                      fix = fix, stringsAsFactors = FALSE)
-      names(d) <- c("", t("Report"), t("Location"), t("Item"), t("Hint"), "")
+                      stringsAsFactors = FALSE)
+      names(d) <- c("", t("Report"), t("Location"), t("Item"), t("Hint"))
       DT::datatable(d, rownames = FALSE, escape = FALSE, selection = "single",
                     options = list(dom = "tip", pageLength = 50, ordering = FALSE,
                                    autoWidth = FALSE,
@@ -136,8 +130,7 @@ review_server <- function(id, review, rows, jump, apply_fix, run_light, run_data
                                      list(width = "9em", targets = 1),
                                      list(width = "16%", targets = 2),
                                      list(width = "38%", targets = 3),
-                                     list(width = "28%", targets = 4),
-                                     list(width = "4em", targets = 5)),
+                                     list(width = "32%", targets = 4)),
                                    language = list(
                                      emptyTable = t("Nothing to review."),
                                      info = t("_START_ to _END_ of _TOTAL_ items"),
@@ -175,12 +168,6 @@ review_server <- function(id, review, rows, jump, apply_fix, run_light, run_data
       r <- shown()
       shiny::req(length(i) == 1L, !is.null(r), i >= 1L, i <= nrow(r))
       jump(r[i, , drop = FALSE])
-    })
-    shiny::observeEvent(input$apply, {
-      r <- shown()
-      i <- input$apply
-      shiny::req(i <= nrow(r))
-      apply_fix(r[i, , drop = FALSE])
     })
     shiny::observeEvent(input$light, run_light())
     shiny::observeEvent(input$data, run_data())

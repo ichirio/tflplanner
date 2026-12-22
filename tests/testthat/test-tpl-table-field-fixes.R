@@ -64,7 +64,7 @@ test_that("a template's data rows: their ids and datasets, a {param} filled, the
   own <- list(list(id = "adsl_itt", from = "ADSL"), list(id = "adsl_sub", from = "ADSL"))
   expect_identical(.tpl_data_rows("tflspec_v1/t_summary", own = own)$id, c("adsl_sub", "adsl_itt"))
   # (old data steps, a map: not rows)
-  expect_identical(.tpl_data_rows("tflspec_v1/t_summary", own = list(steps = list()))$id, "adsl_sub")
+  expect_identical(.tpl_data_rows("tflspec_v1/t_summary", own = list())$id, "adsl_sub")
   # (a template of no series: none)
   expect_identical(nrow(.tpl_data_rows("demog")), 0L)
   expect_null(.tpl_series_file("no_such/x"))

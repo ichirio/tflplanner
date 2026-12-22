@@ -61,7 +61,8 @@ test_that("a report's analysis set is read and set where its file has it: its ro
   expect_null(o2$common)
   expect_identical(.o_population(o2), "ITT")
   expect_null(.o_set_population(o, NA_character_)$data[[1L]]$population)
-  # (a data row of its subjects: the set on it, never `common:` -- A2-T)
+  # (no data row yet -- the same for every kind: the set on a subjects row
+  # made for it, never `common:` -- A2-T)
   t1 <- .o_set_population(list(data = list(list(id = "adsl_sub", from = "ADSL"))), "SAF")
   expect_identical(t1$data[[1L]]$population, "SAF")
   expect_null(t1$common)
@@ -70,6 +71,21 @@ test_that("a report's analysis set is read and set where its file has it: its ro
   expect_null(t0$common)
   expect_true(is.na(.o_population(t0)))
   expect_true(is.na(.o_population(list())))
+  for (kind in c("figure", "table", "listing")) {
+    f1 <- .o_set_population(list(id = "X-1", kind = kind, common = list(), data = NULL), "SAF")
+    expect_identical(f1$data, list(list(id = "adsl_sub", from = "adsl", population = "SAF")))
+    expect_null(f1$common)
+    expect_identical(names(f1), c("id", "kind", "data"))
+    expect_identical(.o_population(f1), "SAF")
+  }
+  # (set again: the one row, the one set)
+  o4 <- .o_set_population(.o_set_population(list(id = "F-2", kind = "figure"), "SAF"), "SAF")
+  expect_length(o4$data, 1L)
+  expect_identical(.o_population(o4), "SAF")
+  # (taking the set away: the row stays, no set on it)
+  f0 <- .o_set_population(o4, NA_character_)
+  expect_true(is.na(.o_population(f0)))
+  expect_null(f0$common)
 })
 
 test_that("a template's `population` argument is the report's set where its file has it: no second value beside it (#868)", {
