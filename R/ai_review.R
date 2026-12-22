@@ -189,6 +189,21 @@
   d
 }
 
+# The sheets of a study's definitions (tfl_sheets_from_yaml()'s) as one
+# workbook's: each kind's sheets, checked by its constructor, and the study
+# keys they say, once
+.ai_folder_sheets <- function(b) {
+  ks <- tflspec::.spec_kind_sheets()
+  ard <- unclass(tflspec::tfl_ard_spec(b$ard))
+  tab <- unclass(tflspec::tfl_table_spec(b$table))
+  lst <- unclass(tflspec::tfl_listing_spec(b$listing, check = FALSE))
+  st <- do.call(rbind, lapply(list(ard$study, tab$study), function(d)
+    if (NROW(d)) d[c("key", "value")]))
+  st <- st[!duplicated(st$key), , drop = FALSE]
+  c(if (NROW(st)) list(study = st), ard[ks$ard], tab[c(ks$table, ks$report)],
+    lst[ks$listing])
+}
+
 # ---- the TOC -----------------------------------------------------------------------
 
 .ai_toc <- function(toc) {
@@ -249,19 +264,34 @@
     if (tolower(nm) %in% .ard_open_sheets) return(d)
     d[intersect(names(d), known[[tolower(nm)]])]
   })
-  # each reader its own sheets: a table's error does not stop the report's
+  # each kind its own sheets: a table's error does not stop the report's.
+  # The table and report halves through tflspec's reader of a definition
+  # workbook; the ARD and the listings through their constructors
   ks <- tflspec::.spec_kind_sheets()
-  own <- function(k) {
+  own <- function(k, with = "study") keep[intersect(names(keep), c(with, ks[[k]]))]
+  book <- function(k) {
     f <- sub("[.]xlsx$", paste0("_", k, ".xlsx"), clean)
-    .ai_write_sheets(keep[intersect(names(keep), c("study", "about", ks[[k]]))], f)
+    .ai_write_sheets(own(k, c("study", "about")), f)
     f
   }
-  # the readers' own errors, then the review of what reads
+  # the sheets as the constructors take them: no note column, no row that
+  # held only a note, an absent sheet empty (as the old readers gave them)
+  plain <- function(sh, blank) {
+    out <- lapply(names(blank), function(nm) {
+      d <- sh[[nm]]
+      if (is.null(d)) return(blank[[nm]])
+      d <- d[setdiff(names(d), "note")]
+      d[rowSums(!is.na(d)) > 0, , drop = FALSE]
+    })
+    stats::setNames(out, names(blank))
+  }
+  blank <- .ai_blank_specs()
+  # the constructors' and the reader's own errors, then the review of what reads
   read <- function(k) tryCatch(switch(k,
-    ard = tflspec::tfl_read_ard_spec(own("ard")),
-    table = tflspec::tfl_read_table_spec(own("table")),
-    report = tflspec::tfl_read_report_spec(own("report")),
-    listing = tflspec::tfl_read_listing_spec(own("listing"))),
+    ard = tflspec::tfl_ard_spec(plain(own("ard"), Filter(is.data.frame, unclass(blank$ard)))),
+    table = ,
+    report = tflspec::tfl_read_table_spec(book(k)),
+    listing = tflspec::tfl_listing_spec(plain(own("listing"), unclass(blank$listing)))),
     error = function(e) {
       add(.ai_rv("S01", args = paste0("The ", k, " spec: ", conditionMessage(e)), cat = cat))
       NULL
@@ -523,8 +553,7 @@
     f <- tempfile(fileext = ".xlsx")
     on.exit(unlink(f), add = TRUE)
     ok <- tryCatch({
-      tflspec::tfl_write_specs(f, ard = tflspec::tfl_ard_spec(b$ard), table = tflspec::tfl_table_spec(b$table),
-                      report = tflspec::tfl_table_spec(b$table), listing = tflspec::tfl_listing_spec(b$listing))
+      .ai_write_sheets(.ai_folder_sheets(b), f)
       TRUE
     }, error = function(e) {
       add(.ai_rv("S01", sheet = "spec", args = conditionMessage(e), cat = cat))
@@ -720,8 +749,8 @@
 #'   that is not among a variable's levels (K15).  `NULL` for none.
 #' @param others Specs of the same study already read, for the checks
 #'   across specs when the file holds only some: a list with any of `ard`
-#'   ([tfl_read_ard_spec()]), `table` ([tfl_read_report_spec()]) and
-#'   `listing` ([tfl_read_listing_spec()]).
+#'   ([tflspec::tfl_ard_spec()]), `table` ([tflspec::tfl_read_table_spec()])
+#'   and `listing` ([tflspec::tfl_listing_spec()]).
 #' @param write Write `<file>_repair.md` and `<file>_questions.md` next to
 #'   the file.
 #' @param overwrite Write over them if they are there.

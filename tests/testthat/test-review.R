@@ -42,6 +42,34 @@ test_that("the sample study has no error and nothing to set by hand", {
   expect_identical(nrow(r0), 0L)
 })
 
+test_that("P01, the deep check: each saved report read back as the programs read it", {
+  s <- .rv_sample()
+  expect_false(any(study_review(s, data = "none", ard = FALSE, deep = TRUE, lang = "en")$rule == "P01"))
+  f <- file.path(tflspec::.outputs_dir(s$path), "T-14-1-1.yml")
+  write(c("content:", "  - [unclosed"), f, append = TRUE)
+  r <- study_review(s, data = "none", ard = FALSE, deep = TRUE, lang = "en")
+  expect_true(.has(r, "P01", "T-14-1-1"))
+  expect_false(any(r$rule == "P01" & r$output_id %in% setdiff(output_ids(s$planner), "T-14-1-1")))
+})
+
+test_that("P01 resolves each report against the study, reads the folders too and says an id given twice", {
+  s <- .rv_sample()
+  out <- tflspec::.outputs_dir(s$path)
+  # a report in a folder of its own, under another file name: the same id twice
+  dir.create(file.path(out, "more"))
+  file.copy(file.path(out, "T-14-1-1.yml"), file.path(out, "more", "copy.yml"))
+  r <- .rule_p01(s$path)
+  expect_identical(r$output_id, "T-14-1-1")
+  expect_match(r$message, "more than one file")
+  unlink(file.path(out, "more"), recursive = TRUE)
+  # what the resolution refuses is a row a report, with what it said
+  local_mocked_bindings(tfl_resolve_output = function(output, study, ...) stop("resolve says no"),
+                        .package = "tflspec")
+  r <- .rule_p01(s$path)
+  expect_setequal(r$output_id, output_ids(s$planner))
+  expect_true(all(grepl("resolve says no", r$message, fixed = TRUE)))
+})
+
 test_that("the report list's rules (R01-R08) and the analyses' (A11-A13)", {
   local_home()
   p <- add_output(new_planner(), "T1", type = "table", description = "one",

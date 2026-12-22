@@ -10,7 +10,7 @@
 # tflspec::tfl_listing_code(); the rows are kept and edited here.  The
 # listing sheets (`listings`, `listing_cols`) are tflspec's listing
 # definition -- their columns, reading and checking are tflspec's
-# (tfl_listing_spec(), tfl_read_listing_spec()); only `figures` is ours.
+# (tfl_listing_spec()); only `figures` is ours.
 #
 # A figure names the datasets it reads; its program reads them and writes
 # the RTF, and the plot in between -- ggplot2 -- is the report's data code,

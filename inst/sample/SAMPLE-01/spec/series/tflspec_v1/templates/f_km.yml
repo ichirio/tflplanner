@@ -35,6 +35,8 @@ label: KM curves
 extends: [page_standard, style_figure]
 params:
   from:
+    role: records
+    free: false
     type: string
     input: pick
     choices: study_data
@@ -56,12 +58,14 @@ params:
   param:
     type: string
     input: pick
-    choices: levels(PARAMCD)
+    choices: levels(PARAMCD, from_args(from))
     required: true
     step: data
     tier: required
     description: The parameter (PARAMCD) whose time to event is drawn; no default, give the endpoint (OS, PFS ...). A where on the report's own adtte_sub row replaces it.
   by:
+    role: group
+    free: false
     type: column
     input: pick
     choices: vars(adtte_sub)
@@ -71,6 +75,7 @@ params:
     description: The group variable; one curve a group (ADSL's, added to adtte_sub).
   population:
     role: population
+    free: false
     type: string
     input: pick
     choices: populations
