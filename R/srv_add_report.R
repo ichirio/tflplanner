@@ -34,10 +34,12 @@
   shiny::observeEvent(input$add_ok, {
     # (refused: the page's "Loading ..." its click put up taken away again,
     # the dialog left open -- it stood behind the dialog, #1203 G8)
-    refused <- function() session$sendCustomMessage("rp-report-ready", TRUE)
+    refused <- add_refused
     # (OK is never greyed out: an empty ID says so and marks the field, 3-2-10)
     if (!dlg_require(c(modal_id = t("Report ID (output_id)")), extra = tpl_missing_ids())) return(refused())
     id <- .id_with_prefix(input$modal_id, input$modal_type)
+    # (pressed twice: only the "Loading ..." the second click put up to go)
+    if (identical(dlg_made$id, id)) return(session$sendCustomMessage("rp-report-ready", TRUE))
     d <- trimws(input$modal_desc)
     desc <- if (nzchar(d)) d else NA
     # (templates that cannot go together: tflspec's error, nothing made, 2-4-7-2)
@@ -71,6 +73,12 @@
       added_note(id)
     }
   })
+  # OK refused: the "Loading ..." its click put up taken away, and the steps
+  # of the report shown as they were (the click had set a template's)
+  add_refused <- function() {
+    session$sendCustomMessage("rp-report-ready", TRUE)
+    tpl_mode_send(!is.null(.tpl_of(rv$p, current() %||% "")), loading = FALSE)
+  }
   # -- template reports (R/template_report.R, #440) ---------------------------
   tpl_data <- function() .tpl_data_cols(rv$study$path, rv$p)
   tpl_all_cols <- function() unique(unlist(lapply(tpl_data(), names)))
@@ -365,7 +373,7 @@
     .tpl_trace("OK", start = TRUE)
     # (not made: the page's "Loading ..." taken away again)
     fail <- function(msg, type) {
-      session$sendCustomMessage("rp-report-ready", TRUE)
+      add_refused()
       if (!is.null(msg)) notify(msg, type)
     }
     nm <- tpl_chosen()

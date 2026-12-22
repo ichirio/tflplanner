@@ -623,7 +623,11 @@
                shiny::span(class = if (identical(st, "edited")) "text-warning", msg))
   })
 
+  # the ID the dialog up now has made its report of: OK pressed twice (the
+  # second press sent before the dialog was gone) does nothing the second time
+  dlg_made <- new.env(parent = emptyenv())
   ask_id <- function(title, button, value = "", type = FALSE) {
+    dlg_made$id <- NULL
     # (a new report: its type first, then its ID after the type's prefix,
     # T- / F- / L-: .id_prefix)
     id_ui <- if (!type) shiny::textInput("modal_id", t("Report ID (output_id)"), value = value) else shiny::div(
@@ -676,6 +680,7 @@
   }
   after_id_change <- function(p, id) {
     if (is.null(p)) return()
+    dlg_made$id <- id
     rv$p <- p
     rv$want <- id
     tgt_sent$v <- id

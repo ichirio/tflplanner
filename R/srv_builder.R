@@ -191,7 +191,9 @@
                        added = bform$added_by[[id]], off = bform$off_by[[id]],
                        fresh = id %in% bnew$ids)
     }
-    hit <- if (!is.null(ckey)) Find(function(e) identical(e$key, ckey), bform$cache[[id]])
+    hit <- if (!is.null(ckey)) {
+      Find(function(e) identical(e$key, ckey) && !bform_acted(e), bform$cache[[id]])
+    }
     if (!is.null(hit)) return(bform_restore(hit, id))
     st <- builder_read(shiny::isolate(rv$p), id, m)
     # (the folds of the form drawn before: gone with it)
@@ -625,6 +627,20 @@
     if (length(cache) > 30L) cache <- utils::tail(cache, 30L)
     bform$cache <- cache
   }
+  # A form the page acted on (a button pressed, a variable unticked) is not
+  # drawn again: its inputs still hold that, and with the same ids it would be
+  # done again (a row added again after a Discard or an Undo by hand)
+  bform_acted <- function(e) shiny::isolate({
+    get <- function(x) input[[paste0("b", e$n, "_", x)]]
+    pressed <- vapply(c("own_add", "exc_add", "exc_rm", "hdr_act", "hdr_add", "hdr_load",
+                        "hdr_preset_ok", "hdr_preset_no"), function(x) {
+      v <- get(x)
+      is.list(v) || isTRUE(v > 0)
+    }, NA)
+    sh <- get("shown")
+    any(pressed) || (!is.null(sh) &&
+                       !setequal(sh, setdiff(e$state$st$variables$variable, e$state$hidden)))
+  })
   # ... and drawn again: its state put back, as a drawing sets it
   bform_restore <- function(hit, id) {
     if (!identical(bform$id, id)) bform$cv_edit <- list()
@@ -969,6 +985,9 @@
   # since the save go with them -- the cards are the report's as saved
   # (#827; before the form is drawn again)
   shiny::observeEvent(rv$discard_ver, {
+    # (nor a form kept: its inputs hold what went; nor the ARD made from it)
+    bform$cache <- list()
+    ard_res(NULL)
     bform$added_by <- NULL
     bform$off_by <- NULL
     bform$undo <- NULL

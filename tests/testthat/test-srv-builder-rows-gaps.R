@@ -272,3 +272,26 @@ test_that("plan_cells() of a variable edited on its card: own template, conditio
     expect_null(cur())
   })
 })
+
+test_that("a row added and then discarded stays discarded: the form that added it is not drawn again", {
+  skip_on_cran()
+  rr_home()
+  rr_study("T-RR", rr_ard())
+  rr_notes()
+  shiny::testServer(server_for("RR"), {
+    rv <- session$userData$rv
+    rr_open(session, "T-RR")
+    session$setInputs(save = 1)
+    rr_inputs(session)
+    before <- rv$p
+    rr_set(session, "own_label", "Mean +/- SD")
+    rr_set(session, "own_tpl", "{mean} +/- {sd}")
+    rr_set(session, "own_add", 1)
+    rr_inputs(session)
+    expect_false(identical(rv$p, before))
+    session$setInputs(discard_ok = 1)
+    rr_inputs(session)
+    rr_inputs(session)
+    expect_identical(rv$p, before)
+  })
+})
