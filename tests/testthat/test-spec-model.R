@@ -544,7 +544,7 @@ test_that(".spec_set_rounding() writes options.yml `rounding:`, never defaults.y
   n <- .spec_set_rounding(q, NA)
   expect_false(opt %in% names(n$spec$text))
   expect_identical(n$spec$text[[dflt]], p$spec$text[[dflt]])
-  expect_identical(.forced_rounding(n), NA_character_)
+  expect_identical(.forced_rounding(n), tflspec::.rounding_default())
   expect_null(n$spec$study$options$rounding)
   expect_false(any(grepl("rtfreporter.rounding", study_setup_code(list(), study = .study_rounding_source(n)),
                          fixed = TRUE)))
