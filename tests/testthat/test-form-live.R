@@ -1,0 +1,124 @@
+# The forms applied as they are edited (.form_live()): a field emptied is
+# written so, one not drawn keeps its value; Undo takes back the form's own
+# edits and no others.
+
+fl_study <- function(id) {
+  p <- add_output(new_planner(), "DM")
+  p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
+  p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\"")
+  p$ard$analyses <- data.frame(
+    output_id = c("DM", "DM"), analysis_id = c("BIGN", "AGE"),
+    method = c("cards::ard_tabulate", "cards::ard_summary"),
+    population_id = "SAF", where = c(NA, "AGE >= 18"),
+    by = c(NA, "TRT01A"), variables = c("TRT01A", "AGE"))
+  for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
+  s <- suppressMessages(new_study(id, planner = p))
+  dir.create(file.path(s$path, "data", "adam"), recursive = TRUE, showWarnings = FALSE)
+  saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
+  s
+}
+
+test_that("a field of the analysis form emptied is written so, saved and read back; one not drawn keeps its value", {
+  skip_on_cran()
+  skip_if_not_installed("cards")
+  local_home()
+  s <- fl_study("FL1")
+  shiny::testServer(server_for("FL1"), {
+    rv <- session$userData$rv
+    row <- function(p = rv$p) {
+      a <- ard_rows(p, "analyses", "DM")
+      a[a$analysis_id == "AGE", ]
+    }
+    set <- function(...) {
+      v <- list(...)
+      names(v) <- paste0("st", session$userData$st_env$n, "_", names(v))
+      do.call(session$setInputs, v)
+    }
+    session$setInputs(nav = "make", step = "ard", target = "DM")
+    session$setInputs(ard_ol_pick = "AGE")
+    # (the fields the page has drawn say their values; the others -- the
+    # variables here -- nothing yet, as a multiple select that is empty)
+    set(id = "AGE", label = "Age", where = "AGE >= 18", by = "TRT01A", overall = FALSE, vars = NULL)
+    expect_identical(row()$variables, "AGE")
+    set(vars = "AGE")
+    # each kind of field given, then emptied
+    set(pick = c("mean", "sd"), strata = "SEX", den = "ADSL", overall = TRUE)
+    r <- row()
+    expect_identical(c(r$statistics, r$strata, r$by, r$denominator), c("mean | sd", "SEX", "TRT01A", "ADSL"))
+    set(pick = NULL)
+    expect_true(is.na(row()$statistics))
+    set(strata = NULL)
+    expect_true(is.na(row()$strata))
+    set(by = NULL)
+    expect_true(is.na(row()$by))
+    set(where = "")
+    expect_true(is.na(row()$where))
+    set(label = "")
+    expect_true(is.na(row()$label))
+    set(den = "")
+    expect_true(is.na(row()$denominator))
+    set(overall = FALSE)
+    expect_true(is.na(row()$overall))
+    # (nothing else went with them)
+    expect_identical(row()$variables, "AGE")
+    expect_identical(row()$method, "cards::ard_summary")
+    session$setInputs(save = 1)
+    r <- row(open_study("FL1")$planner)
+    expect_true(all(is.na(unlist(r[c("statistics", "strata", "by", "where", "label", "denominator")]))))
+    expect_identical(r$variables, "AGE")
+  })
+})
+
+test_that("Undo in the analysis form leaves what was edited elsewhere meanwhile", {
+  skip_on_cran()
+  skip_if_not_installed("cards")
+  local_home()
+  s <- fl_study("FL2")
+  shiny::testServer(server_for("FL2"), {
+    rv <- session$userData$rv
+    row <- function(id) {
+      a <- ard_rows(rv$p, "analyses", "DM")
+      a[a$analysis_id == id, ]
+    }
+    set <- function(...) {
+      v <- list(...)
+      names(v) <- paste0("st", session$userData$st_env$n, "_", names(v))
+      do.call(session$setInputs, v)
+    }
+    session$setInputs(nav = "make", step = "ard", target = "DM")
+    session$setInputs(ard_ol_pick = "AGE")
+    set(id = "AGE", label = "", where = "AGE >= 18", by = "TRT01A", vars = "AGE", overall = FALSE)
+    set(label = "Age (years)")
+    # another analysis in the grid, and the form once more
+    d <- ard_rows(rv$p, "analyses", "DM")
+    d$output_id <- NULL
+    d$where[d$analysis_id == "BIGN"] <- "AGE < 65"
+    rv$p <- set_ard_rows(rv$p, "analyses", "DM", d)
+    session$flushReact()
+    set(where = "AGE >= 20")
+    expect_identical(c(row("AGE")$label, row("AGE")$where), c("Age (years)", "AGE >= 20"))
+    session$setInputs(ard_an_revert = 1)
+    expect_true(is.na(row("AGE")$label))
+    expect_identical(row("AGE")$where, "AGE >= 18")
+    expect_identical(row("BIGN")$where, "AGE < 65")
+  })
+})
+
+test_that("a sheet's rows put back: changed, added, taken away, edited again since", {
+  x0 <- data.frame(output_id = "T", analysis_id = c("A", "B", "C"), v = c(1, 2, 3))
+  chg <- function(d, id, v) {
+    d$v[d$analysis_id == id] <- v
+    d
+  }
+  x1 <- chg(x0, "B", 20)
+  expect_equal(.form_rows_back(chg(x1, "C", 30), x0, x1), chg(x0, "C", 30))
+  # the form's row edited elsewhere since: found by its ID
+  expect_equal(.form_rows_back(chg(x1, "B", 21), x0, x1), x0)
+  # a row the form added, and one it took away
+  x2 <- rbind(x0, data.frame(output_id = "T", analysis_id = "D", v = 4))
+  expect_equal(.form_rows_back(chg(x2, "A", 10), x0, x2), chg(x0, "A", 10))
+  x3 <- x0[x0$analysis_id != "B", ]
+  expect_equal(.form_rows_back(chg(x3, "C", 30), x0, x3), chg(x0, "C", 30), ignore_attr = "row.names")
+  # what is no sheet: as it was
+  expect_identical(.form_rows_back("now", "was", "wrote"), "was")
+})
