@@ -245,6 +245,9 @@ test_that("Add from a template writes the report with its template, the argument
     expect_identical(tp$name, "tflspec_v1/t_summary")
     expect_identical(tp$args$continuous, "AGE")
     expect_identical(tp$args$by, "TRT01A")
+    # (the analysis set: its argument of role population, a field as any
+    # other, and the report's set written with it -- canon 12-21)
+    expect_identical(tp$args$population, "SAF")
     expect_false("missing_row" %in% names(tp$args))
     # (opened on the step of its first required value still empty, 2-4-1)
     expect_identical(add_nav(shown, "step"), "data")
@@ -254,7 +257,7 @@ test_that("Add from a template writes the report with its template, the argument
     # the template itself: one card above the steps
     expect_match(add_text(output$tpl_card_head$html), "Convert to code", fixed = TRUE)
     expect_false(grepl("Convert to code", add_text(output$tpl_card$html), fixed = TRUE))
-    expect_match(add_text(output$tpl_card_data$html), "Template arguments: data", fixed = TRUE)
+    expect_match(add_text(output$tpl_card_data$html), "Subject-level row", fixed = TRUE)
     expect_match(add_text(output$tpl_card_data$html), "Analysis set (population)", fixed = TRUE)
     expect_false(grepl("Template arguments: page", add_text(output$tpl_card_page$html), fixed = TRUE))
     # its SPEC tab: the step's part, as written and expanded; the whole on a link (#1290)
@@ -809,26 +812,20 @@ test_that("the code dialog's set control has its (?), the flags note behind it (
   })
 })
 
-test_that("the dialog's set control gives the report's set alone, never an argument: the setter writes it, and the argument where the template takes one (#868, review H5)", {
-  # (tflspec_v1/f_forest_hr: its `population` a parameter -- the setter
-  # writes the argument too.  The dialog gives the set alone, optional)
+test_that("the dialog's argument of role population is an argument as any other: the setter writes the report's set from it (canon 12-21, review H5)", {
+  # (tflspec_v1/f_forest_hr: its `population` of role population, optional)
   v1 <- "tflspec_v1/f_forest_hr"
   skip_if_not(v1 %in% .tpl_list("figure")$name)
   p1 <- .tpl_params(v1)
-  if (is.null(p1$population)) {
-    expect_identical(.tpl_pop_param(p1)$name, "population")
-    expect_false(.tpl_pop_is_arg(p1))
-  } else {
-    expect_true(.tpl_pop_is_arg(p1))
-  }
-  expect_false(isTRUE(.tpl_pop_param(p1)$required))
+  expect_identical(.tpl_role_arg(p1), "population")
+  expect_false(isTRUE(p1$population$required))
   c1 <- .tpl_dialog_args(p1, list(population = "SAF", param = "PFS", by = "TRT01A"))
   expect_null(attr(c1, "missing"))
-  expect_identical(attr(c1, "population"), "SAF")
-  expect_null(c1$population)
+  expect_null(attr(c1, "population"))
+  expect_identical(c1$population, "SAF")
   d1 <- .tpl_dialog_args(p1, list(population = "", param = "PFS", by = "TRT01A"))
   expect_null(attr(d1, "missing"))
-  expect_null(attr(d1, "population"))
+  expect_null(d1$population)
 })
 
 test_that("tflspec_v1's forest_hr, km_simple and f_km added, its set put in the builder: the set on the report's data, and its `population` argument where the template declares one; the report resolves on that set (review H4)", {
@@ -860,7 +857,7 @@ test_that("tflspec_v1's forest_hr, km_simple and f_km added, its set put in the 
       expect_false(grepl("common:", txt, fixed = TRUE), info = nm)
       expect_false(grepl("join", txt, fixed = TRUE), info = nm)
       # (the template's `population` argument, the same set, where it declares one)
-      if (.tpl_pop_is_arg(.tpl_params(nm))) {
+      if (!is.null(.tpl_role_arg(.tpl_params(nm)))) {
         expect_identical(.tpl_of(rv$p, rid)$args$population, "SAF", info = nm)
       } else {
         expect_null(.tpl_of(rv$p, rid)$args$population, info = nm)
@@ -943,4 +940,116 @@ test_that("one set of labels for the same meaning in the figures: group, referen
   # (the (?) texts say the group, not the treatment arm alone)
   expect_false(any(grepl("投与群", c(ja("The reference arm; empty for the first in the code list."),
                                       ja("The arm compared against the reference")))))
+})
+
+# ---- a template's argument of role population (canon 12-21) ----------------------------------
+
+test_that("a template with no argument of role population: no population field, Create works, no set (canon 12-21)", {
+  id <- sample_for_add("NOROLE")
+  shown <- watch_add()
+  # (t_summary as a template with no such argument: a best practice of a
+  # template, no feature of the package -- nothing asks for a set)
+  orig <- .tpl_params
+  local_mocked_bindings(.tpl_params = function(name) {
+    p <- orig(name)
+    if (identical(name, "tflspec_v1/t_summary")) p$population <- NULL
+    p
+  })
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template",
+                      modal_tpl_table = "tflspec_v1/t_summary", modal_id = "NR-1", modal_desc = "")
+    suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
+    # (its arguments in the builder, spec 2-4-1: no field of a set)
+    tpl_fill(session, output, "T-NR-1", list(by = "TRT01A"))
+    h <- paste0(add_html(output$tpl_card_data$html), add_html(output$tpl_card_ard$html),
+                add_html(output$tpl_card$html))
+    expect_false(grepl("tpl_tflspec_v1_t_summary__population", h, fixed = TRUE))
+    expect_match(h, 'id="tpl_tflspec_v1_t_summary__by"', fixed = TRUE)
+    expect_identical(.tpl_of(rv$p, "T-NR-1")$args$by, "TRT01A")
+    expect_false(any(grepl("Fill in the required", add_notes(shown), fixed = TRUE)))
+    expect_true("T-NR-1" %in% rv$p$outputs$output_id)
+    expect_null(.tpl_of(rv$p, "T-NR-1")$args$population)
+    # (the report list: a dash, no set)
+    rows <- .report_rows(rv$p)
+    expect_identical(rows$population[rows$output_id == "T-NR-1"], "\u2014")
+  })
+})
+
+test_that("the argument of role population is a pick of the study's populations; choosing it writes the report's set (canon 12-21)", {
+  id <- sample_for_add("ROLE")
+  shown <- watch_add()
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template",
+                      modal_tpl_table = "tflspec_v1/t_summary", modal_id = "RP-1", modal_desc = "")
+    suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
+    # (its field in the builder's data step, spec 2-4-1)
+    tpl_fill(session, output, "T-RP-1")
+    h <- add_html(output$tpl_card_data$html)
+    at <- regexpr('<select [^>]*id="tpl_tflspec_v1_t_summary__population"', h)
+    expect_true(at > 0)
+    fld <- substr(h, at, at + 3000L)
+    pops <- as.character(stats::na.omit(rv$p$ard$populations$population_id))
+    expect_gt(length(pops), 0L)
+    for (pid in pops) expect_match(fld, sprintf('value="%s"', pid), fixed = TRUE)
+    # (a pick, as its definition says: a selectize, its options in the
+    # script after it -- not the native select the set control was)
+    expect_match(fld, 'data-for="tpl_tflspec_v1_t_summary__population"', fixed = TRUE)
+    # (chosen: the argument written, and the report's set with it)
+    tpl_fill(session, output, "T-RP-1", list(population = pops[[1L]], by = "TRT01A"))
+    expect_identical(.tpl_of(rv$p, "T-RP-1")$args$population, pops[[1L]])
+    expect_identical(.o_population(rv$p$spec$outputs[["T-RP-1"]]), pops[[1L]])
+    rows <- .report_rows(rv$p)
+    expect_identical(rows$population[rows$output_id == "T-RP-1"], pops[[1L]])
+  })
+})
+
+test_that("the builder's fields follow the template's dataset pick: a field's columns are its def's data row's (12-21)", {
+  id <- sample_for_add("DSPICK")
+  shown <- watch_add()
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    nm <- "tflspec_v1/f_box"
+    skip_if(!nm %in% .tpl_list("figure")$name, "no f_box in the sample's series")
+    data <- .tpl_data_cols(rv$study$path, rv$p)
+    # (two record datasets: `a` has a column neither `b` nor ADSL has)
+    recs <- setdiff(names(data), "ADSL")
+    skip_if(!"ADSL" %in% names(data) || length(recs) < 2L, "the sample has no two record datasets")
+    a <- recs[[1L]]
+    b <- recs[[2L]]
+    only_ae <- setdiff(names(data[[a]]), c(names(data[[b]]), names(data$ADSL)))
+    skip_if(!length(only_ae), "no column of the first dataset's own")
+    b_col <- setdiff(names(data[[b]]), names(data$ADSL))[1L]
+    skip_if(is.na(b_col), "no column of the second dataset's own")
+    box <- function() {
+      session$flushReact()
+      paste(vapply(c("tpl_card_data", "tpl_card_ard", "tpl_card", "tpl_card_fig"), function(o) {
+        add_html(tryCatch(output[[o]]$html, error = function(e) NULL))
+      }, ""), collapse = "")
+    }
+    fld <- function(h, a) {
+      at <- regexpr(sprintf('<select [^>]*id="tpl_tflspec_v1_f_box__%s"', a), h)
+      expect_true(at > 0, info = a)
+      sub("</select>.*$", "", substr(h, at, nchar(h)))
+    }
+    session$setInputs(add = 1, modal_type = "figure", modal_how = "template",
+                      modal_tpl_figure = nm, modal_id = "BX-1", modal_desc = "", modal_section = "")
+    suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
+    tpl_fill(session, output, "F-BX-1")
+    # (`value` reads vars(rec_sub), the row its `from` fills: no dataset
+    # chosen yet, every dataset's columns)
+    h <- box()
+    expect_match(fld(h, "value"), sprintf('value="%s"', only_ae[[1L]]), fixed = TRUE)
+    # (the dataset picked: the card drawn again, `value` offers its columns
+    # only, the pick shows the choice)
+    tpl_fill(session, output, "F-BX-1", list(from = b))
+    h <- box()
+    v <- fld(h, "value")
+    expect_false(grepl(sprintf('value="%s"', only_ae[[1L]]), v, fixed = TRUE))
+    expect_match(v, sprintf('value="%s"', b_col), fixed = TRUE)
+    expect_match(fld(h, "from"), sprintf('<option value="%s" selected>', b), fixed = TRUE)
+    # (`by` reads adsl_sub, whose row reads `subject_from`: ADSL's columns still)
+    expect_false(grepl(sprintf('value="%s"', only_ae[[1L]]), fld(h, "by"), fixed = TRUE))
+  })
 })
