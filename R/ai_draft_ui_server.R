@@ -1491,5 +1491,5 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
 
 # What the API is sent, in a line (6-6-4-3-1)
 .ai_api_sends_said <- function(t) {
-  t("The API is sent: the prompt files, each report's program, the numbers in its tables, and the pictures of its figures. Never sent: rows of single subjects and their IDs.")
+  t("The API is sent: the prompt files, each report's program, the numbers in its tables, and the pictures of its figures (not of a figure that shows single subjects). Never sent: rows of single subjects and their IDs.")
 }

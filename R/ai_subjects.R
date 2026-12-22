@@ -234,4 +234,5 @@
 # What goes to the AI, said before the first send or hand-over
 .ai_sends_api <- paste(
   "The API is sent: the prompt files, each report's program, the numbers in its tables, and the",
-  "pictures of its figures. Never sent: rows of single subjects and their IDs.")
+  "pictures of its figures (not of a figure that shows single subjects). Never sent: rows of",
+  "single subjects and their IDs.")
