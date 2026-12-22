@@ -92,10 +92,28 @@ test_that("a run is combined as it ran: titles, numbers and order of its own cop
   r <- combine_batch_reports(s, b, set = "Topline")
   expect_identical(r$output_id[r$in_set], "DM")
   expect_error(combine_batch_reports(s, b, set = "Nope"), "no report set Nope")
-  # (a run with no copy: the study's)
-  expect_identical(.combine_spec_dir(s, d), d)
+  # a report made after the run: last, not made in it, in its set
+  s$planner <- add_output(s$planner, "NEW", process_code = "x <- 1")
+  s$planner <- set_batch(s$planner, "Topline", c("DM", "NEW"))
+  suppressMessages(save_study(s))
+  s <- open_study(s$path)
+  r <- combine_batch_reports(s, b, set = "Topline")
+  expect_identical(r$output_id, c(was$output_id, "NEW"))
+  expect_identical(r$state[r$in_set], c("ok", "not made"))
+  expect_identical(combine_batch(s, b, set = "Topline")$included$output_id, "DM")
+  expect_no_match(tail(readLines(file.path(d, "batch.txt")), 1L), "study's SPEC", fixed = TRUE)
+  # a copy tflspec does not read (an older form), then none: the study's
+  # SPEC, said by the list and in the run's record
+  expect_identical(attr(r, "spec"), "run")
+  cat("no_such_key: 1\n", file = file.path(d, "spec", "outputs", "DM.yml"), append = TRUE)
+  r <- combine_batch_reports(s, b)
+  expect_identical(attr(r, "spec"), "study")
+  expect_identical(r$title[r$output_id == "DM"], "A title after the run")
+  expect_identical(combine_batch(s, b, output_ids = "DM")$included$title, "A title after the run")
+  expect_match(tail(readLines(file.path(d, "batch.txt")), 1L), "study's SPEC", fixed = TRUE)
+  expect_false(any(grepl("combined", .combine_run_rtfs(s, d)$files, fixed = TRUE)))
   unlink(file.path(d, "study.yml"))
-  expect_identical(.combine_spec_dir(s, d), s$path)
+  expect_identical(attr(combine_batch_reports(s, b), "spec"), "study")
 })
 
 test_that("combine_batch(): no run that made reports, a run that is not one: an error", {
@@ -211,6 +229,8 @@ test_that("the Runs tab's dialog: the list kept is shown at once; Combine sends 
     h <- paste(as.character(output$batch_combine_list$html), collapse = "")
     expect_match(h, "id=\"cmb_right\"", fixed = TRUE)
     expect_match(h, "AE", fixed = TRUE)
+    # (the made-up run keeps no copy of its SPEC: said above the lists)
+    expect_match(h, "no copy of its SPEC", fixed = TRUE)
     # the order the page sends
     session$setInputs(batch_combine_ids = list(ids = list("VS", "DM")))
     expect_length(taken, 1L)

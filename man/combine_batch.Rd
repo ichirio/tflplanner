@@ -55,7 +55,8 @@ result -- \code{file}, \code{included} (the reports in it, in order) -- with
 \code{batch}, the run's folder name.  \code{combine_batch_reports()}: a data frame,
 one row a report in the TOC's order -- \code{output_id}, \code{number}, \code{title},
 \code{state} (\code{"ok"}, \code{"not made"}, \code{"failed"}) and \code{in_set} (whether \code{set}
-has it; all \code{TRUE} without one).
+has it; all \code{TRUE} without one); its attribute \code{spec} says whose SPEC
+was read, \code{"run"} or \code{"study"}.
 }
 \description{
 \code{combine_batch()} puts RTF files an official run made into one RTF file
@@ -67,7 +68,8 @@ run made it well.  The SPEC's part -- the TOC's order, its lines, a report
 set's reports -- is \code{\link[tflspec:tfl_combine_rtf]{tflspec::tfl_combine_rtf()}}'s; these functions pick
 the run, leave out what it did not make well and keep the file with the
 run.  The titles, numbers and order are those of the run: the SPEC is
-the copy in the run's folder, not the study's as it is now.
+the copy in the run's folder, not the study's as it is now (which is read
+only when the run has no copy, or one tflspec no longer reads).
 }
 \details{
 \itemize{
