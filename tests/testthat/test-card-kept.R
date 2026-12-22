@@ -80,6 +80,13 @@ test_that("an edit keeps the cards it does not change, and a value put back is w
     # Revert is no edit of a field: drawn
     session$setInputs(tpl_revert = "missing_label")
     expect_false(any(unlist(cards()) == keep))
+    # the field emptied that shows its default: nothing is written, and the
+    # next draw puts the default back
+    session$setInputs(tpl_tflspec_v1_t_shift__missing_label = "")
+    expect_null(args()$missing_label)
+    rv$ver <- rv$ver + 1L
+    session$flushReact()
+    expect_false(identical(cards()[[part]], keep))
     # another change of the study, the cards the same: they stay (a save)
     rv$ver <- rv$ver + 1L
     session$flushReact()
