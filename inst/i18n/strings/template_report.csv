@@ -17,6 +17,7 @@
 "The datasets it makes","作られるデータセット"
 "Make them again","作り直す"
 "The data part did not run.","データの部分を実行できませんでした。"
+"Making the datasets …","データセットを作っています…"
 "The datasets are made when this tab is open, after an edit.","データセットは、このタブを開いている時、編集の後に作られます。"
 "The data rows could not be made here:","ここではデータの行を作れませんでした:"
 "It makes no dataset.","データセットを作りません。"
