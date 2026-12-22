@@ -635,7 +635,7 @@ spec_status <- function(study, home = tflplanner_home()) {
     ext <- tools::file_ext(f)
     to <- file.path(dir, paste0(tools::file_path_sans_ext(basename(f)), "_",
                                 stamp, if (nzchar(ext)) paste0(".", ext)))
-    file.copy(file.path(root, f), to, copy.date = TRUE)
+    .keep_copy(file.path(root, f), to, copy.date = TRUE)
     out <- c(out, to)
   }
   out

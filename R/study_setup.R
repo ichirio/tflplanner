@@ -276,9 +276,11 @@ setup_code <- function(study_id = NA, standards = company_standards()) {
 }
 
 .write_bytes <- function(txt, f) {
-  con <- file(f, "wb")
-  on.exit(close(con))
-  writeBin(charToRaw(txt), con)
+  .save_write(f, {
+    con <- file(f, "wb")
+    on.exit(close(con))
+    writeBin(charToRaw(txt), con)
+  })
 }
 
 .lines_text <- function(lines) paste0(paste(enc2utf8(lines), collapse = "\n"), "\n")
@@ -420,10 +422,8 @@ company_setup_code <- function(meta, date = Sys.Date(), standards = company_stan
 .write_bytes_staged <- function(txt, f) {
   tmp <- paste0(f, ".tmp-split")
   .write_bytes(txt, tmp)
-  if (!file.rename(tmp, f)) {
-    unlink(tmp)
-    stop("could not write ", f, call. = FALSE)
-  }
+  on.exit(unlink(tmp), add = TRUE)
+  .save_write(f, if (!file.rename(tmp, f)) stop("could not write ", f))
   invisible(f)
 }
 

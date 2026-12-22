@@ -111,6 +111,8 @@ app_languages <- function() c(English = "en", "\u65e5\u672c\u8a9e" = "ja")
   "Could not write %s: another program (a virus scanner, a sync tool) may be holding it. The file is as it was; try again.",
   "Could not remove %s: another program may be holding it. Nothing was saved; try again.",
   "Could not put back %s: close what holds it and open the study again.",
+  "Could not write %s: it is read-only, or open in another program. The study is as it was.",
+  "Could not keep a copy of %s in %s, so it was not written over. The study is as it was.",
   "The files of this study were put back by another session while it was being saved; nothing was saved.")
 
 .error_view <- function(msg, t = identity) {

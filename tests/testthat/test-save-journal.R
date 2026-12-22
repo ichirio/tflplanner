@@ -268,3 +268,34 @@ test_that("the app asks before it puts back a save of another computer, then ope
   expect_false(file.exists(journal))
   expect_identical(journal_files(s2), before)
 })
+
+test_that("a save names the file it cannot write, and writes over none it cannot copy", {
+  skip_on_cran()
+  local_home()
+  home <- getOption("tflplanner.home")
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
+  s <- suppressMessages(sample_study_copy(home))
+  journal <- file.path(s$path, ".tflplanner-saving.rds")
+  edited <- s
+  edited$planner <- .spec_ensure(add_output(s$planner, "T-NEW-1", type = "table"))
+  toc <- file.path(s$path, "spec/toc.yml")
+  Sys.chmod(toc, "444")
+  on.exit(Sys.chmod(toc, "644"), add = TRUE)
+  skip_if(file.access(toc, 2L) == 0L, "written all the same (root)")
+  before <- journal_files(s$path)
+  expect_error(suppressMessages(save_study(edited)), "Could not write spec/toc[.]yml: ")
+  expect_identical(journal_files(s$path), before)
+  expect_false(file.exists(journal))
+  Sys.chmod(toc, "644")
+
+  # a program edited by hand, no copy of it possible
+  prog <- file.path(s$path, "programs/tfl/F-14-2-1.R")
+  cat("# by hand\n", file = prog, append = TRUE)
+  unlink(file.path(s$path, "programs/.edited"), recursive = TRUE)
+  writeLines("x", file.path(s$path, "programs/.edited"))
+  before <- journal_files(s$path)
+  expect_error(suppressMessages(save_study(edited)),
+               "Could not keep a copy of programs/tfl/F-14-2-1[.]R ")
+  expect_identical(journal_files(s$path), before)
+  expect_false(file.exists(journal))
+})

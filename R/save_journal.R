@@ -75,7 +75,7 @@
   f <- .journal_file(root)
   tmp <- paste0(f, ".tmp-", Sys.getpid())
   on.exit(unlink(tmp), add = TRUE)
-  .write_whole(saveRDS(job, tmp, compress = FALSE))
+  .save_write(f, saveRDS(job, tmp, compress = FALSE))
   .save_step("journal tmp")
   if (file.exists(f)) {
     u <- .save_unfinished(root) %||% list(state = "unknown", job = job)
