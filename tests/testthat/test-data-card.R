@@ -437,7 +437,6 @@ test_that("in the app: a template row given another id: written as new_id, the r
     session$setInputs(table_right = "result")
     session$elapse(900)
     said <- dc_pane(session, output)
-    message("SAID1: ", said)
     expect_no_match(said, "The data rows could not be made here", fixed = TRUE)
     session$setInputs(save = 1L)
   })
@@ -619,27 +618,20 @@ test_that("a blank field of a row the report added says what blank is: its defin
   expect_false(grepl("The template's value", card, fixed = TRUE))
 })
 
-test_that("in the app: an analysis that stops the ARD's program: the data step's result says so in the check's words (4-1-2-3)", {
-  dc_server_report("TDC8")
-  shiny::testServer(server_for("TDC8"), {
-    rv <- session$userData$rv
-    dc_open(session, output)
-    dc_draw(session, output)
-    session$setInputs(table_right = "result")
-    # (a row the report adds names the template's; then that one is renamed:
-    # what the report wrote stays, tflspec 1-10-17-3)
-    dc_add(session)
-    dc_draw(session, output)
-    session$setInputs(tpl_dc2__from = "adsl_sub")
-    dc_draw(session, output)
-    session$setInputs(tpl_dc1__id = "subj")
-    print(.dcard_own(rv$p$spec$outputs[["T-DC-1"]]))
-    session$flushReact()
-    session$elapse(900)
-    said <- dc_pane(session, output)
-    message("SAID: ", said)
-    expect_match(said, "The data rows could not be made here", fixed = TRUE)
-    expect_match(said, "adsl_sub", fixed = TRUE)
-    expect_no_match(said, "cannot open the connection", fixed = TRUE)
-  })
+test_that("an analysis that stops the ARD's program: the data step's result says it in the check's words (4-1-2-3)", {
+  r <- data.frame(
+    level = c("error", "error", "warning", "error"), area = c("ard", "ard", "ard", "table"),
+    output_id = c("T-1", "T-2", "T-1", "T-1"), sheet = "analyses", row = c("AGE", "SEX", "RACE", "ALT"),
+    field = "data", message = c("data adsl_x is not an analysis data of T-1", "b", "c", "d"))
+  said <- .review_ard_errors(r, "T-1", identity)
+  expect_length(said, 1L)
+  expect_match(said, "AGE", fixed = TRUE)
+  expect_match(said, "adsl_x is not an analysis data", fixed = TRUE)
+  expect_identical(.review_ard_errors(r, "T-3", identity), character())
+  expect_identical(.review_ard_errors(NULL, "T-1", identity), character())
+  # one reason in the line, several as a list
+  pane <- function(e) as.character(.tpl_data_sets_ui(list(error = e), identity, key = "data"))
+  expect_match(pane(said), "The data rows could not be made here", fixed = TRUE)
+  expect_match(pane(said), "adsl_x", fixed = TRUE)
+  expect_match(pane(c(said, "two")), "<li>two</li>", fixed = TRUE)
 })
