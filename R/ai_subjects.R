@@ -153,8 +153,8 @@
   x <- x[!is.na(x) & nzchar(x)]
   if (!length(x)) return(FALSE)
   all <- paste(x, collapse = "\n")
-  for (id in .ai_text_ids(ids)) {
-    if (grepl(id, all, fixed = TRUE) && .ai_has_word(all, id)) return(TRUE)
+  for (id in .ai_text_ids(ids[vapply(ids, grepl, NA, x = all, fixed = TRUE, USE.NAMES = FALSE)])) {
+    if (.ai_has_word(all, id)) return(TRUE)
   }
   FALSE
 }
@@ -168,10 +168,10 @@
   text <- enc2utf8(as.character(text))
   todo <- which(!is.na(text) & nzchar(text))
   quoted <- "\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d|\u2018[^\u2019\n]*\u2019"
-  ids <- .ai_text_ids(ids)
-  # (the texts pasted once: most ids are in none of them)
+  # (the texts pasted once: most ids are in none of them -- and only those
+  # in them are then sorted)
   pasted <- paste(text[todo], collapse = "\n")
-  ids <- ids[vapply(ids, grepl, NA, x = pasted, fixed = TRUE)]
+  ids <- .ai_text_ids(ids[vapply(ids, grepl, NA, x = pasted, fixed = TRUE, USE.NAMES = FALSE)])
   for (i in todo) {
     s <- text[i]
     for (id in ids[vapply(ids, grepl, NA, x = s, fixed = TRUE)]) {
