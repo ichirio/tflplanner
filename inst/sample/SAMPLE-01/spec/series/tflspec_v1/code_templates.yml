@@ -3,12 +3,12 @@ code_templates:
   - name: table_data
     code: |-
       # this report's rows of the study ARD (made by {ARD_PROGRAM})
+      if (!file.exists("{ARD}")) {
+        stop("The study ARD has no rows for ", report_id, ": run {ARD_PROGRAM} first.")
+      }
       ard <- readRDS("{ARD}") |>
         dplyr::filter(output_id == report_id) |>
         dplyr::select(-c(output_id, population_id))
-      if (!nrow(ard)) {
-        stop("The study ARD has no rows for ", report_id, ": run {ARD_PROGRAM} first.")
-      }
     note: 'a table''s data code when it has none: its rows of the study ARD'
   - name: table_process
     code: data <- normalize_ard(ard)
