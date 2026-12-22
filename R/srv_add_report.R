@@ -1482,8 +1482,9 @@
                    error = function(e) e)
         }
       }
-      # (the ARD's program, the one with the rows, cannot be written: said
-      # why -- the report's own data part would read an ARD not made)
+      # (the ARD's program, the one with the rows, cannot be written, or has
+      # none of them: the report's own data part reads an ARD that may not be
+      # there -- `ard`: a failure is said by the check's error, below)
       why <- if (inherits(ard, "error")) conditionMessage(ard)
       if (!is.null(why)) ard <- NULL
       files <- c(report_info(rv$p, id)$program,
@@ -1492,7 +1493,7 @@
       if (is.null(dc) && !is.null(why)) return(list(error = why, ard = TRUE))
       if (is.null(dc)) {
         l <- .with_study_code(.report_program(rv$p, id, part = "data", todo = FALSE))
-        dc <- list(lines = l, run = l, program = 1L, setup = TRUE)
+        dc <- list(lines = l, run = l, program = 1L, setup = TRUE, ard = .report_uses_ard(rv$p, id))
       }
       dc$file <- files[[dc$program]]
       dc$targets <- .code_targets(dc$lines)
@@ -1654,7 +1655,7 @@
       if (length(miss)) return(tpl_missing_alert(miss))
       r <- tpl_data_res()
       # (an analysis that stops the ARD's program: in the check's words)
-      if (identical(r$id, id) && isTRUE(r$code$ard)) {
+      if (identical(r$id, id) && isTRUE(r$code$ard) && !is.null(r$error)) {
         said <- .review_ard_errors(review_now(), id, t)
         if (length(said)) r$error <- said
       }
