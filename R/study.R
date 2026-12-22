@@ -313,7 +313,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   # The company standards of this home, read once: the study defaults,
   # analysis sets, data catalog, code lists and review depth all theirs.
   std <- company_standards(home)
-  p <- .study_spec_keys(planner %||% .standard_planner(study_id, std))
+  p <- .new_study_rounding(.study_spec_keys(planner %||% .standard_planner(study_id, std)), std)
   # (the series the study is made with: the bridges before the folder is
   # written copy it, .planner_series())
   p$series <- series

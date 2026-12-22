@@ -1226,16 +1226,16 @@
 
 # The study's rounding, forced on every report (canon 1.33): spec/options.yml
 # `rounding:` (canon 12-01), as tflspec reads it (tflspec::tfl_study_rounding()),
-# "sas" or "r"; NA when the study forces none (options(rtfreporter.rounding)).
+# "sas" or "r"; a study that says none has tflspec's default
+# (tflspec::.rounding_default(): what its programs use), shown but never
+# written into the file by looking at it.
 # A planner with no spec yet: the view's study key (the study sheet's
 # `rounding`, which the bridge writes to options.yml).
 .forced_rounding <- function(p) {
-  if (!is.null(p$spec$study)) {
-    r <- if (inherits(p$spec$study, "tfl_study_spec")) tflspec::tfl_study_rounding(p$spec$study)
-    return(if (length(r) == 1L && !is.na(r)) as.character(r) else NA_character_)
-  }
-  r <- unname(p$study[["rounding"]] %||% NA_character_)
-  if (length(r) == 1L && !is.na(r) && nzchar(r)) as.character(r) else NA_character_
+  r <- if (!is.null(p$spec$study)) {
+    if (inherits(p$spec$study, "tfl_study_spec")) tflspec::tfl_study_rounding(p$spec$study)
+  } else unname(p$study[["rounding"]] %||% NA_character_)
+  if (length(r) == 1L && !is.na(r) && nzchar(r)) as.character(r) else tflspec::.rounding_default()
 }
 
 # The study's rounding set: spec/options.yml `rounding:` (NA: none,

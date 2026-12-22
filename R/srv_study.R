@@ -1574,10 +1574,9 @@
       shiny::selectInput(
         "rounding",
         with_tip(t("Rounding"),
-                 t("The study's rounding, forced on every report and its ARD (spec/options.yml rounding:): a report's own rounding is not used. Blank: none forced, options(rtfreporter.rounding).")),
-        stats::setNames(c("", "r", "sas"),
-                        t(c("None forced: options(rtfreporter.rounding)",
-                            "r (half to even)", "sas (half away from zero)"))),
+                 t("The study's rounding, forced on every report and its ARD (spec/options.yml rounding:): a report's own rounding is not used.")),
+        stats::setNames(c("r", "sas"),
+                        t(c("r (half to even)", "sas (half away from zero)"))),
         selected = v(r)),
       # (chosen from ADSL's variables, or typed: written when chosen, not
       # at each letter)
@@ -1725,8 +1724,8 @@
   # the study's rounding: options.yml's `rounding:` (a study with no spec
   # yet: its study sheet's key, which the bridge writes there)
   shiny::observeEvent(input$rounding, {
-    v <- if (nzchar(input$rounding)) input$rounding else NA_character_
-    if (identical(.forced_rounding(rv$p), v)) return()
+    v <- input$rounding
+    if (!nzchar(v) || identical(.forced_rounding(rv$p), v)) return()
     if (is.null(rv$p$spec)) {
       rv$p$study[["rounding"]] <- v
       return()
