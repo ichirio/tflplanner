@@ -154,23 +154,23 @@ test_that("an argument is put in the field it is written in, once, its name show
   card <- function(rows) {
     as.character(.dcard_card(rows[[2L]], defs, .dcard_sources(rows, 2L), template = "tflspec_v1/x",
                              drawn = here, places = pl$tpl_dc2, param_ui = function(a, label) {
-                               shiny::div(class = "p-ui", `data-arg` = a, label %||% "own label")
+                               shiny::div(class = "p-ui", `data-put` = a, label %||% "own label")
                              }))
   }
   h <- card(rows)
   # (one "{param}": the argument's field alone, with the data field's label)
-  expect_match(h, 'data-arg="from"', fixed = TRUE)
+  expect_match(h, 'data-put="from"', fixed = TRUE)
   expect_false(grepl('data-field="tpl_dc2__from"', h, fixed = TRUE))
   expect_match(h, '<code class="rp-name">(from)</code>', fixed = TRUE)
   # (a longer text: the field, then its arguments)
-  at <- vapply(c('data-field="tpl_dc2__where"', 'data-arg="param"', 'data-arg="where"'),
+  at <- vapply(c('data-field="tpl_dc2__where"', 'data-put="param"', 'data-put="where"'),
                function(x) as.integer(regexpr(x, h, fixed = TRUE)), 0L)
   expect_true(all(at > 0L))
   expect_false(is.unsorted(at))
   # (the report's own value over the field: the field, the argument still under it)
   h <- card(.dcard_rows(tpl, list(list(id = "rec_sub", from = "ADAE"))))
   expect_match(h, 'data-field="tpl_dc2__from"', fixed = TRUE)
-  expect_match(h, 'data-arg="from"', fixed = TRUE)
+  expect_match(h, 'data-put="from"', fixed = TRUE)
 })
 
 test_that("a row the report added: the tier rule; with the definitions' kinds of row, the fields of its kind", {
@@ -235,10 +235,8 @@ test_that("a pick offers its definition's values with its source words: subjects
   sel <- function(cid, key) {
     regmatches(h, regexpr(sprintf('(?s)<select[^>]*id="%s__%s".*?</select>', cid, key), h, perl = TRUE))
   }
-  # (the first row: no row above it, none alone; the second: the row above and none)
-  s1 <- sel("tpl_dc1", "subjects_in")
-  expect_length(s1, 1L)
-  expect_match(s1, 'value="none"', fixed = TRUE)
+  # (a subject-level row has none of it; a record-level one: the row above and none)
+  expect_length(sel("tpl_dc1", "subjects_in"), 0L)
   s2 <- sel("tpl_dc2", "subjects_in")
   expect_length(s2, 1L)
   expect_match(s2, 'value="none"', fixed = TRUE)
@@ -380,8 +378,12 @@ test_that("a template that extends another: its rows are its parent's, as tflspe
     expect_identical(as.character(tpl[[1L]]$from), "ADSL")
     expect_false(grepl("^[{]", as.character(tpl[[1L]]$population)))
     expect_identical(as.character(tpl[[1L]]$where), "{where}")
-    expect_false(grepl("{from}", h, fixed = TRUE))
-    expect_false(grepl("{population}", h, fixed = TRUE))
+    # (the text "{param}" only as the mark of the argument a field is, 3-6-6-1)
+    chip <- '<code class="rp-dc-arg"[^>]*>[{][^}]*[}]</code>'
+    expect_match(h, chip)
+    expect_false(grepl("[{](from|population)[}]", gsub(chip, "", h)))
+    expect_match(h, 'id="tpl_tflspec_v1_t_dm_baseline__population"', fixed = TRUE)
+    expect_false(grepl("Template arguments: data", h, fixed = TRUE))
     # (the analysis data are the cards: no table of them, no line of the set above)
     expect_false(grepl('class="table table-sm small mb-0"', h, fixed = TRUE))
     expect_false(grepl("set on the report list", h, fixed = TRUE))
