@@ -31,14 +31,15 @@ test_that("the sample study has no error and nothing to set by hand", {
                info = paste(r$rule, r$output_id, r$message, collapse = "\n"))
   # its checks, seen: the code list values no record has (T-14-1-5/6
   # count too since they read the enrolled set itself, not a data made by
-  # code; their ETHNIC's UNKNOWN as T-14-1-1's), the KM figure's advice, the medians figure's ARD (T-14-2-2's)
-  # and the forest plot's own (#293 P6) not made yet
-  expect_identical(as.integer(table(r$rule)[c("C02", "F02", "F07")]), c(14L, 2L, 2L))
+  # code; their ETHNIC's UNKNOWN as T-14-1-1's).  No figure design is
+  # reviewed (no F02 advice, no F05-F08 ARD pieces), and the figures with
+  # analyses (F-14-2-3/4) are no tables (no T09)
+  expect_identical(as.integer(table(r$rule)["C02"]), 14L)
   # (its figures of their own code follow the rules: no U row)
-  expect_identical(sort(unique(r$rule)), c("C02", "F02", "F07"))
+  expect_identical(sort(unique(r$rule)), "C02")
   # without the data: no data rule, and no row it would not have with them
   r0 <- study_review(s, data = "none", lang = "en")
-  expect_identical(sort(unique(r0$rule)), c("F02", "F07"))
+  expect_identical(nrow(r0), 0L)
 })
 
 test_that("P01, the deep check: each saved report read back as the programs read it", {
@@ -247,18 +248,6 @@ test_that("a study of 200 reports is reviewed without its data in a few seconds"
   }
 })
 
-test_that("a figure's advice is in the app's language, by its sentence", {
-  local_home()
-  p <- add_output(new_planner(), "F1", type = "figure")
-  p <- set_fig_design(p, "F1", tflspec::tfl_fig_template("km_simple", group = "TRT01P"))
-  r <- review_problems(p, lang = "ja")
-  i <- which(r$rule == "F02")
-  expect_true(length(i) >= 1L)
-  expect_match(r$message[i[1L]], "リスク集合", fixed = TRUE)
-  expect_match(r$message_en[i[1L]], "number at risk", fixed = TRUE)
-  expect_match(r$hint[i[1L]], "提案", fixed = TRUE)
-})
-
 test_that("the review takes rows with a column more or less than its own", {
   a <- .rv_row("R01", "T1", args = "T1")
   b <- .rv_row("R02", "T2", args = "T2")
@@ -282,21 +271,18 @@ test_that("every sentence a review row can carry beyond its rule's has its Japan
     m <- do.call(sprintf, c(list(ja[[i]]), as.list(a)))
     expect_true(all(vapply(a, grepl, NA, x = m, fixed = TRUE)), info = tp$template[i])
   }
-  # and the app's own (the figure's ARD, F04-F07)
+  # and the app's own (the figure's ARD source, F04)
   own <- c("%s is not a table of the study",
-           "%s is not a table of the study (deleted, or renamed by hand)",
-           "the design reads an ARD, but the figure has none: choose it in step %s",
-           "%s has no analysis %s (any more): the figure prints from it",
-           "the ARD of %s is not made yet: make it first (its step %s)")
+           "%s is not a table of the study (deleted, or renamed by hand)")
   expect_false(any(vapply(own, tr, "", lang = "ja") == own))
 })
 
 test_that("a row's own sentence is translated and filled with its values", {
-  r <- .rv_row("F06", "F-1", "report", "", "analysis_id", args = c("T-1", "KM"),
-               template = "%s has no analysis %s (any more): the figure prints from it")
-  expect_identical(r$message, "T-1 has no analysis KM (any more): the figure prints from it")
+  r <- .rv_row("F04", "F-1", "report", "", "ard_source", args = "T-1",
+               template = "%s is not a table of the study (deleted, or renamed by hand)")
+  expect_identical(r$message, "T-1 is not a table of the study (deleted, or renamed by hand)")
   j <- .review_language(.review_bind(list(r)), "ja")
-  expect_match(j$message, "^T-1 \u306b\u89e3\u6790 KM")
+  expect_match(j$message, "^T-1 \u306f\u8a66\u9a13\u306e Table")
   expect_identical(j$message_en, r$message)
   # a row without the column (tflspec before 0.0.24.9078): the rule's
   r$template <- NULL

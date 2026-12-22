@@ -582,7 +582,7 @@ test_that("a template that takes the set as an argument: every write of the repo
   }
   # a figure's set on its data, a table's its template's argument, never in
   # common: (A2-T), the argument beside it
-  if ("F-H5-1" %in% names(tpls)) expect_identical(p$spec$outputs[["F-H5-1"]]$data$population, "SAF")
+  if ("F-H5-1" %in% names(tpls)) expect_identical(.o_population(p$spec$outputs[["F-H5-1"]]), "SAF")
   if ("T-H5-2" %in% names(tpls)) {
     expect_identical(arg_of(p, "T-H5-2"), "SAF")
     expect_null(p$spec$outputs[["T-H5-2"]]$common$population)

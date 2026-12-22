@@ -934,7 +934,7 @@
     if (inherits(pop, "tfl_unset")) pop <- NULL
     # (required: a hidden one that is the report's alone (demog), or a shown
     # one the template needs (forest_hr); not a KM type's, which may be left out)
-    if (is.null(pop) && isTRUE(.tpl_role_param(prm_all)$required) && !.tpl_own_data(prm_all)) {
+    if (is.null(pop) && isTRUE(.tpl_role_param(prm_all)$required)) {
       return(structure(list(), missing = "population"))
     }
   }
@@ -1363,19 +1363,13 @@
 # study standard (`hidden`; a KM type's data stage, its look)
 .tpl_shown <- function(prm) Filter(function(x) !isTRUE(x$hidden), prm)
 
-# Whether the report says the template's data in its own `data:` steps
-# (the template hides its data stage)
-.tpl_own_data <- function(prm) {
-  any(vapply(prm, function(x) isTRUE(x$hidden) && identical(x$step, "data"), NA))
-}
-
 # Whether the template's analysis set is the report's `population:` field
-# alone: its argument of role population hidden, required, and not part of the report's own
-# data steps (demog, stf_t02_demog).  The add-report dialog asks for it, and
+# alone: its argument of role population hidden and required (demog,
+# stf_t02_demog).  The add-report dialog asks for it, and
 # writes it as the report's population, not as an argument.
 .tpl_pop_of_report <- function(prm) {
   p <- .tpl_role_param(prm)
-  !is.null(p) && isTRUE(p$hidden) && isTRUE(p$required) && !.tpl_own_data(prm)
+  !is.null(p) && isTRUE(p$hidden) && isTRUE(p$required)
 }
 
 # Whether the add-report dialog asks the report's analysis set for a
@@ -1440,51 +1434,6 @@
   !is.null(p) && !isTRUE(p$hidden)
 }
 
-# A report's `data:` steps as the card's fields say them: the dataset
-# read, the analysis set's join (a semi join, as the report's population
-# says it), the parameter, a filter.  Steps of another shape (a derive, a
-# second read ...): `fields = FALSE`, kept as they are.
-.tpl_steps_fields <- function(steps) {
-  out <- list(fields = TRUE, dataset = "", join = FALSE, join_dataset = "", join_where = "",
-              param = "", filter = "")
-  steps <- steps %||% list()
-  if (!length(steps)) return(out)
-  kind <- vapply(steps, function(s) if (is.list(s)) as.character(s$step %||% "")[1L] else "", "")
-  ok <- kind[1L] == "read" && all(kind[-1L] %in% c("join", "param", "filter")) &&
-    !anyDuplicated(kind) && identical(kind, kind[order(match(kind, c("read", "join", "param", "filter")))])
-  j <- steps[kind == "join"]
-  if (length(j) && !identical(j[[1L]]$how, "semi")) ok <- FALSE
-  if (!ok) return(utils::modifyList(out, list(fields = FALSE)))
-  one <- function(k, f) if (any(kind == k)) as.character(steps[[which(kind == k)]][[f]] %||% "")[1L] else ""
-  out$dataset <- one("read", "dataset")
-  out$join <- any(kind == "join")
-  out$join_dataset <- one("join", "dataset")
-  out$join_where <- one("join", "where")
-  out$param <- one("param", "value")
-  out$filter <- one("filter", "expr")
-  out
-}
-
-# The `data:` steps the card's fields write: the dataset read; the
-# analysis set's subjects kept (a semi join on its dataset; `pop`: the
-# population's row, its dataset and where); the parameter; the filter
-# (NULL: no dataset, no steps)
-.tpl_steps_from <- function(dataset, pop = NULL, param = "", filter = "") {
-  has <- function(x) length(x) && !is.na(x[1L]) && nzchar(trimws(x[1L]))
-  if (!has(dataset)) return(NULL)
-  steps <- list(list(step = "read", dataset = toupper(trimws(dataset))))
-  # (the analysis set's dataset itself read: the same semi join keeps its
-  # subjects -- its condition never dropped)
-  if (!is.null(pop) && has(pop$dataset)) {
-    steps[[length(steps) + 1L]] <- c(list(step = "join", dataset = toupper(pop$dataset)),
-                                     if (has(pop$where)) list(where = trimws(pop$where)),
-                                     list(by = .adata_subject_key(), how = "semi"))
-  }
-  if (has(param)) steps[[length(steps) + 1L]] <- list(step = "param", value = trimws(param))
-  if (has(filter)) steps[[length(steps) + 1L]] <- list(step = "filter", expr = trimws(filter))
-  steps
-}
-
 # The analysis-set flags of a subject-level dataset no population of the
 # study says (*FL, its values Y / N): offered beside the study's
 # populations, as a join on that flag
@@ -1499,20 +1448,6 @@
   fl[!vapply(fl, function(v) grepl(paste0("\\b", v, "\\b"), said), NA)]
 }
 
-# Whether the report's join is no longer its analysis set's (the
-# population changed, or its definition): Apply writes it again
-.tpl_join_stale <- function(f, pop, dataset = f$dataset) {
-  # (no population: a join is the report's own -- a flag the study does not
-  # define -- and stays)
-  if (is.null(pop)) return(FALSE)
-  want <- .tpl_steps_from(dataset, pop)
-  wj <- Filter(function(s) identical(s$step, "join"), want %||% list())
-  if (!f$join) return(length(wj) > 0L)
-  if (!length(wj)) return(TRUE)
-  !identical(toupper(f$join_dataset), toupper(wj[[1L]]$dataset)) ||
-    !identical(f$join_where, wj[[1L]]$where %||% "")
-}
-
 # A report's file with its template's arguments set
 .tpl_output <- function(p, output_id, args, name = NULL) {
   o <- p$spec$outputs[[output_id]]
@@ -1520,8 +1455,8 @@
   prm <- .tpl_params(o$template$name)
   args <- args[c(intersect(names(prm), names(args)), setdiff(names(args), names(prm)))]
   # (the report's set written where the report's set lives, never `common:`
-  # (A2-T, tflspec::tfl_set_report_set()): a figure's data `population:`
-  # (canon 11-15), a data map's, a template's set argument -- .o_set_population();
+  # (A2-T, tflspec::tfl_set_report_set()): the report's subjects row, a
+  # template's set argument -- .o_set_population();
   # #868.  Every write of this file then goes through the setter,
   # .write_report_population(), which keeps the template's `population`
   # argument the same value: H5).  The set argument is the one of role
@@ -1602,7 +1537,9 @@
 .tpl_css <- "
 body:not(.rp-tpl) .rp-tpl-only, body.rp-tpl .rp-code-only { display: none !important; }
 .rp-report-loading { display: none; }
-body.rp-adding::before { content: attr(data-loading); position: fixed; inset: 0; z-index: 1040;
+/* (the page's veil, ::after: ::before is the busy ring, which drew this text
+   in its own small turning circle, #1203 G8 -- the ring shows over it) */
+body.rp-adding::after { content: attr(data-loading); visibility: visible; z-index: 1040;
   background: var(--bs-body-bg, #fff); color: #6c757d; padding: 6rem 2rem; font-size: .95rem; }
 
 body.rp-switching .rp-report-loading { display: block; }

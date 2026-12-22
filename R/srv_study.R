@@ -57,12 +57,10 @@
   # `fields`: input id = label.  `extra`: ids of other fields to clear.
   dlg_require <- function(fields, extra = character()) {
     miss <- .dlg_missing(fields, input)
-    session$sendCustomMessage("rp-dlg-mark",
-                              list(all = as.list(c(names(fields), extra)),
-                                   mark = as.list(names(miss))))
-    if (!length(miss)) return(TRUE)
-    notify(.dlg_message(unname(miss), t), "warning")
-    FALSE
+    # (the message in the dialog, above its buttons, #1203 G8)
+    .dlg_say(session, names(miss), c(names(fields), extra),
+             if (length(miss)) .dlg_message(unname(miss), t))
+    length(miss) == 0L
   }
   guarded <- function(expr, note_id = NULL, duration = NULL) {
     # the detail (the calls) goes to the console / log; the screen gets
@@ -1392,8 +1390,7 @@
       if (!nzchar(trimws(input$ns_id %||% ""))) {
         dlg_require(c(ns_id = t("Study ID (the folder name: letters, digits . _ -)")))
       } else {
-        session$sendCustomMessage("rp-dlg-mark", list(all = list("ns_id"), mark = list("ns_id")))
-        notify(msg, "warning")
+        .dlg_say(session, "ns_id", msg = msg)
       }
       return()
     }

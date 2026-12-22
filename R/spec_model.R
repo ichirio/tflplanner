@@ -122,10 +122,10 @@
     p$lf[[sh]] <- .normalize_lf_sheet(back$listing[[sh]], sh)
   }
   for (id in names(back$figures)) {
-    # (a figure with nothing of the designer's -- no template, no layers,
-    # no steps -- has no design)
+    # (a figure with nothing in its list -- no template, no content, no
+    # data -- has none)
     d <- .fig_norm(back$figures[[id]])
-    if (length(Filter(length, d))) p <- set_fig_design(p, id, d)
+    if (length(Filter(length, d))) p <- .set_fig_list(p, id, d)
   }
   p <- .migrate_step_code(p, old)
   p <- .renamed_outputs(p)
@@ -1365,8 +1365,8 @@
     new <- lf_rows(v, s, output_id)
     if (!same_rows(lf_rows(p, s, output_id), new)) p <- set_lf_rows(p, s, output_id, no_id(new))
   }
-  fd <- fig_design(v, output_id)
-  if (!identical(fig_design(p, output_id), fd)) p <- set_fig_design(p, output_id, fd)
+  fd <- .fig_list(v, output_id)
+  if (!identical(.fig_list(p, output_id), fd)) p <- .set_fig_list(p, output_id, fd)
   row <- v$outputs[v$outputs$output_id == output_id, , drop = FALSE]
   i <- match(output_id, p$outputs$output_id)
   if (!nrow(row)) {

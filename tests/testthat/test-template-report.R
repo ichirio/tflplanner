@@ -683,7 +683,8 @@ test_that("a template listing with no columns left says so in Report result, not
   shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
     session$setInputs(target = "L-TPL")
     html <- as.character(output$lf_preview_out$html)
-    expect_match(html, "Required arguments are empty: columns", fixed = TRUE)
+    expect_match(html, "Required arguments are empty (the preview waits for them):", fixed = TRUE)
+    expect_match(html, ">columns (", fixed = TRUE)
     expect_false(grepl("pages", html, fixed = TRUE))
   })
 })

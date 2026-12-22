@@ -229,20 +229,6 @@ test_that("an input's value as the argument: flags, numbers, vectors, texts", {
   expect_identical(.tpl_value("AGE | Age", "list", list(name = "labels")), c(AGE = "Age"))
 })
 
-# ---- the report's data steps ----------------------------------------------------
-
-test_that("a join that is the report's own stays; one the population no longer says is stale", {
-  f <- list(dataset = "ADSL", join = TRUE, join_dataset = "ADSL", join_where = "")
-  # the population has no dataset: no join wanted, but the report has one
-  expect_true(.tpl_join_stale(f, list(dataset = "", where = "")))
-  # no population: the join is the report's own
-  expect_false(.tpl_join_stale(f, NULL))
-  # no join in the report, one wanted
-  g <- utils::modifyList(f, list(join = FALSE))
-  expect_true(.tpl_join_stale(g, list(dataset = "ADSL", where = "SAFFL == \"Y\"")))
-  expect_false(.tpl_join_stale(g, list(dataset = "", where = "")))
-})
-
 # ---- a report in the spec -------------------------------------------------------
 
 test_that("a report's file with the template and arguments set, in the template's order", {

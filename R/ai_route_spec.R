@@ -382,7 +382,8 @@ tfl_ai_decisions_write <- function(study_dir, x) {
 # request, its reports' draft files become one answer (`answers`/<request>.md,
 # a folder of the check's own) in the answer's form -- a table's: the
 # header, the outputs, the assumptions; a figure's: its header and its
-# design (.fig_design_of_output()) -- so tfl_ai_collect_answers() checks,
+# template report's parts (`template`, `data`, `content`, as the file
+# writes them) -- so tfl_ai_collect_answers() checks,
 # repairs, numbers the assumptions and writes the status as it does for an
 # answer.  A list: `blocks` (the drafts' `ai:` blocks, to be put back
 # after), `bad` (the files refused, with why) and `stray` (the drafts no
@@ -407,23 +408,11 @@ tfl_ai_decisions_write <- function(study_dir, x) {
       lapply(a, function(e) { e$output_id <- id; e })
     }))
     if (identical(task, "figure")) {
-      # (the figure's design back from its file; a template's {name, args}
-      # as the answer gives it)
+      # (the figure's template report as its file writes it: an answer's
+      # parts are the file's, read again by the answer's reader)
       y <- blocks[[have[1L]]]$y
-      y$ai <- NULL
-      o <- tflspec::tfl_read_output(blocks[[have[1L]]]$file)
-      fd <- tflspec::.fig_design_of_output(o, study_dir)
-      if (is.list(y$template)) fd$template <- y$template
-      # (the objects its data rows and analysis items make, by id: the
-      # design's checks take them as made, .ai_read_design())
-      obj <- attr(fd, "objects", exact = TRUE)
-      # (and its data rows' datasets, which the check holds against the ones given)
-      rws <- Filter(function(r) is.list(r) && !is.null(r$from),
-                    if (is.null(names(o$data))) o$data else list())
-      rws <- lapply(rws, function(r) list(id = as.character(r$id %||% ""), from = as.character(r$from)))
       body <- c(list(tflspec_ai = list(task = "figure", version = 1L, output_id = have[1L])),
-                fd, if (length(obj)) list(objects = as.list(obj)),
-                if (length(rws)) list(data_rows = rws), list(assumptions = asm %||% list()))
+                y[intersect(names(y), .ai_answer_keys$figure)], list(assumptions = asm %||% list()))
     } else {
       outs <- lapply(have, function(id) {
         y <- blocks[[id]]$y

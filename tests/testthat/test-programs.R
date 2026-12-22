@@ -80,13 +80,8 @@ test_that("the report list names the datasets a report reads, and its title", {
   expect_identical(.report_datasets(p, "T-14-3-1"), c("ADSL", "ADAE"))
   # a listing: its dataset
   expect_identical(.report_datasets(p, "L-16-2-7"), "ADAE")
-  # a figure: the datasets its rows name (its subjects row first), or its design reads
+  # a figure: the datasets its rows name (its subjects row first)
   expect_identical(.report_datasets(p, "F-14-2-2"), c("ADSL", "ADTTE"))
-  d <- tflspec::tfl_fig_template("mean_ci", data = "ADVS", param = "SYSBP", group = "TRT01A",
-                                  value = "CHG")
-  # (the sample's F-14-2-1 is user code: a figure again, to be designed)
-  p2 <- set_fig_design(.set_report_type(p, "F-14-2-1", "figure"), "F-14-2-1", d)
-  expect_identical(.report_datasets(p2, "F-14-2-1"), c("ADVS", "ADSL"))
   # the title: the titles sheet's own lines, not the running study lines
   expect_identical(.report_title(p, "T-14-1-1"), "")
   p$sheets$titles <- data.frame(
