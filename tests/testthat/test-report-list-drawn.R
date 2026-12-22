@@ -11,7 +11,10 @@ test_that("the list's table: drawn with a new, a renamed and a removed report wh
   testthat::local_mocked_bindings(.report_search_keys = function(rows, ids, ...) {
     drawn[[length(drawn) + 1L]] <<- ids
     keys(rows, ids, ...)
-  })
+  },
+  # (the Runs page's table asks for them too: it waits here, as while the
+  # programs' states are worked out)
+  .runs_state_bg_running = function(...) TRUE)
   shiny::testServer(server_for(s$meta$study_id), {
     rv <- session$userData$rv
     show <- function() {
