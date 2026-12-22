@@ -77,13 +77,19 @@ test_that("the Runs tab combines in an R process of its own and reads its result
   writeLines("x <- 1", file.path(s$path, "programs", "tfl", "DM.R"))
   b <- "20260101_100000_report"
   fake_run(s$path, b, ids = "DM", files = list("output/tfl/DM.rtf" = cb_rtf("Demographics")))
+  # (the R process waits in its site profile until the test writes `go`, so
+  # that it is still busy while the test asks)
+  go <- withr::local_tempfile()
+  hold <- withr::local_tempfile(lines = sprintf("while (!file.exists(%s)) Sys.sleep(0.05)",
+                                                deparse(normalizePath(go, "/", mustWork = FALSE))))
+  withr::local_envvar(R_PROFILE = hold)
   key <- .combine_bg_start(open_study(s$path), b, list(output_ids = "DM"))
   expect_true(.combine_bg_busy(key))
   expect_error(.combine_bg_start(open_study(s$path), b), "being combined")
-  # (no result while it runs; on a fast machine it may be through already)
-  early <- .combine_bg_result(key)
-  if (is.null(early)) .combine_jobs[[key]]$px$wait(180000)
-  res <- if (is.null(early)) .combine_bg_result(key) else early
+  expect_null(.combine_bg_result(key))
+  file.create(go)
+  .combine_jobs[[key]]$px$wait(180000)
+  res <- .combine_bg_result(key)
   expect_null(res$error)
   expect_identical(res$batch, b)
   expect_identical(res$included$output_id, "DM")
