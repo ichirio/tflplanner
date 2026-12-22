@@ -243,7 +243,8 @@ study_layout <- function() {
 #'   changes).  A folder with no RStudio project (`.Rproj`) gets one.
 #' * `unregister_study()` takes a study off the list.  Its folder is not
 #'   deleted: what tflplanner kept about it goes into the folder
-#'   (`.tflplanner/`), for `register_study()` to take back.  tflplanner
+#'   (`.tflplanner/`; into tflplanner's home when the folder cannot be
+#'   reached), for `register_study()` to take back.  tflplanner
 #'   never deletes a study folder; to delete one, delete it yourself (in the
 #'   file manager it goes to the recycle bin).
 #' * `list_studies()` lists the registered studies.
