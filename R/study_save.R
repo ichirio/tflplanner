@@ -34,13 +34,16 @@ print.rtfstudy <- function(x, ...) {
 #' definition (the data code, a user-code report, a custom analysis,
 #' where / derive).
 #'
-#' While it writes the folder, a save keeps a journal there
-#' (`.tflplanner-saving.rds`: the files as they were).  When R ends before
-#' the save does, the next open (or save) of the study on the same computer
-#' puts the files back as they were and keeps the replaced ones in
-#' `.unfinished-save/`.  While another process is saving the study, or when
-#' a save is not known to have ended (another computer, or this one
-#' restarted), opening and saving stop (class `tflplanner_save_unfinished`).
+#' While it saves, the folder holds a journal (`.tflplanner-saving.rds`:
+#' the files as they were), removed once the state is saved too.  When R
+#' ends before that, the next open (or save) of the study on the same
+#' computer puts the files back as they were, keeps the replaced ones in
+#' `.unfinished-save/` and says that the save's changes are lost.  While
+#' another process is saving the study, opening and saving stop (class
+#' `tflplanner_save_unfinished`).  A journal of another computer (also this
+#' one restarted) stops them for an hour, then counts as ended; a save whose
+#' journal is taken away meanwhile stops, writing nothing more (class
+#' `tflplanner_save_overtaken`).
 #'
 #' @param study An `rtfstudy`.
 #' @param home tflplanner's home.
@@ -117,12 +120,16 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # outside the app (#751).  And when R ends during the save, the next open
   # puts them back from the journal (#1125): armed before the first write or
   # unlink in the folder, removed after the state is written.  The state is
-  # the commit: until then an error rolls the folder back.
+  # the commit: until then an error rolls the folder back.  Another computer
+  # may count a save an hour old as ended and put the files back: before
+  # each group of writes the journal is still this save's, or it stops.
   job <- .journal_new(study$meta$study_id, .save_snapshot(root), home)
   key <- .journal_key(root)
   .saving[[key]] <- TRUE
   on.exit(rm(list = key, envir = .saving), add = TRUE)
   .journal_arm(root, job)
+  stamp <- .journal_stamp(root)
+  still_mine <- function() .journal_check(root, job, stamp)
   done <- FALSE
   # (first: the save is still "going on" while it is put back)
   on.exit(if (!done) .save_abort(root, job), add = TRUE, after = FALSE)
@@ -144,6 +151,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   meta <- study$meta[.study_fields()]
   old_meta <- tryCatch(.read_meta(root), error = function(e) list())
   meta$created <- old_meta$created %||% format(Sys.Date())
+  still_mine()
   # the YAML spec: each file written only when its text changed
   # (the reports' files as they were: those the save writes, read just
   # before it writes them)
@@ -158,10 +166,12 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # the reports saved here say their column widths (R/save_widths.R)
   # (the planner as saved before them: what the app compares its own with)
   if (isTRUE(fill_widths)) {
+    still_mine()
     study$planner_saved <- p
     p <- .save_fill_widths(p, root, files, before)
   }
   study$planner <- p
+  still_mine()
   for (d in lay) dir.create(file.path(root, d), recursive = TRUE,
                             showWarnings = FALSE)
   .move_old_programs(root, progs)
@@ -182,11 +192,13 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
         files[nrow(files) + 1L, ] <- list(f, "unchanged")
         next
       }
+      still_mine()
       if (state == "edited") .back_up_edited(f, root)
       rec(f, .write_program(.program_code_last(p, id), f), .program_def_md5(p, id))
       .save_step("program")
       files[nrow(files) + 1L, ] <- list(f, if (state == "edited") "rewritten" else "written")
     }
+    still_mine()
     for (d in names(defs)) .program_defs_put(d, defs[[d]])
     ard_files <- .save_ard(p, root)
     .save_step("ard")
@@ -199,6 +211,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
     ard_no_ard <- attr(ard_files, "no_ard")
     if (!is.null(ard_no_ard)) message(ard_no_ard)
     files <- rbind(files, ard_files)
+    still_mine()
     si <- .study_setup_inputs(p, spec = attr(ard_files, "spec"))
     setup_files <- .save_study_setup(study$meta, root, si$study, ard = si$ard, setup = si$setup)
     # (an old study_setup.R kept as it was: why, for the save's message)
@@ -213,12 +226,12 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # save: R/program_hashes.R)
   .code_hash_flush()
   .save_step("before commit")
-  .journal_still_mine(root, job)
+  still_mine()
   .write_state(study, home)
   done <- TRUE
   .save_step("committed")
   # (one that cannot be removed: the next open sees the state written)
-  .journal_remove(root)
+  if (.journal_mine(root, job, stamp)) .journal_remove(root)
   .set_config("last_study", study$meta$study_id, home)
   study$files <- files
   # why no ARD program was written, or NULL (the app says it)

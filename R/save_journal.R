@@ -7,7 +7,10 @@
 # removes it after the state is written: the state is the commit.  A journal
 # there with nobody saving, the state still the one before, is a save that
 # did not finish, and its files are put back from it; the state another, the
-# save finished and only its journal was left.
+# save finished and only its journal was left.  Another computer's process
+# cannot be looked at: its journal an hour old by the folder's own clock
+# counts as ended, so a save makes sure its journal is still there before
+# each group of writes.
 
 .journal_name <- ".tflplanner-saving.rds"
 .unfinished_dir <- ".unfinished-save"
@@ -39,9 +42,14 @@
   dead = "The last save of this study (%s, %s) did not finish, and its changes are lost. The files were put back as they were before it; the %d files replaced are kept in %s.",
   nothing = "The last save of this study (%s, %s) did not finish, and its changes are lost. Its files were as they were before it: nothing was replaced.",
   running = "This study is being saved now by %s on %s (started %s). Open it again in a moment.",
+  waiting = "A save of this study by %s on %s (started %s) has not finished. It can be opened from %s.",
   unknown = "A save of this study by %s on %s (started %s) has not finished, so it cannot be opened.",
   reopen = "The last save of this study (%s, %s) did not finish. Open the study again.",
   unreadable = "A save of this study did not finish and its record cannot be read, so it cannot be opened: %s")
+
+.overtaken_msg <- "This save was stopped: another session has put the study's files back meanwhile. Your changes are still unsaved here; save again."
+# how old another computer's journal is before it counts as ended, seconds
+.journal_stale <- 3600
 
 .note_text <- function(note, t = identity) do.call(sprintf, c(list(t(note$key)), note$args))
 
@@ -126,25 +134,35 @@
   FALSE
 }
 
-# Before the state is written: stops (the save then rolls back) when the
-# journal is no longer this save's, another session having put the files back
-.journal_still_mine <- function(root, job) {
-  f <- .journal_file(root)
-  now <- if (file.exists(f)) .journal_read(root)
-  if (!file.exists(f) || (!is.null(now) && !identical(now$id, job$id))) {
-    stop("The files of this study were put back by another session while it was being saved; nothing was saved.",
-         call. = FALSE)
+# The journal as it was armed, by size and time
+.journal_stamp <- function(root) file.info(.journal_file(root))[c("size", "mtime")]
+
+# TRUE when the journal there is still this save's (read only when its size
+# or time is not the one armed)
+.journal_mine <- function(root, job, stamp = NULL) {
+  if (!file.exists(.journal_file(root))) return(FALSE)
+  if (!is.null(stamp) && identical(.journal_stamp(root), stamp)) return(TRUE)
+  now <- .journal_read(root)
+  keys <- c("id", "pid", "created", "started")
+  !is.null(now) && identical(now[keys], job[keys])
+}
+
+# Before each group of writes: a save whose journal is gone or another's
+# stops there, writing nothing more
+.journal_check <- function(root, job, stamp) {
+  if (!.journal_mine(root, job, stamp)) {
+    stop(structure(class = c("tflplanner_save_overtaken", "error", "condition"),
+                   list(message = .overtaken_msg, call = NULL)))
   }
   invisible()
 }
 
 # A save that stopped with an error: its files put back, then the journal
 # removed, only when every file is back.  Its state written: it is committed,
-# and only the journal goes.
+# and only the journal goes.  Its journal gone or another's: another session
+# has put the files back, and they stay as that one left them.
 .save_abort <- function(root, job) {
-  now <- if (file.exists(.journal_file(root))) .journal_read(root)
-  # (another save's journal: it governs the folder)
-  if (!is.null(now) && !identical(now$id, job$id)) return(invisible())
+  if (!.journal_mine(root, job)) return(invisible())
   failed <- if (!.save_committed(job)) .save_rollback(root, job$files)
   if (!length(failed)) {
     .journal_remove(root)
@@ -166,9 +184,23 @@
                   error = function(e) FALSE))
 }
 
-# NULL (no journal), or list(state, job): "dead" (the save ended without
-# finishing), "running", "unknown" (another machine, or a process that
-# cannot be looked at), "unreadable".  Never decided by age.
+# The journal's age by the folder's own clock, seconds: its time against that
+# of a file written there now.  NA: cannot be told (nothing can be written).
+.journal_age <- function(root) {
+  probe <- paste0(.journal_file(root), ".tmp-age-", Sys.getpid())
+  on.exit(unlink(probe))
+  ok <- tryCatch({
+    .write_whole(writeLines("", probe))
+    TRUE
+  }, error = function(e) FALSE)
+  if (!ok) return(NA_real_)
+  as.numeric(difftime(file.mtime(probe), file.mtime(.journal_file(root)), units = "secs"))
+}
+
+# NULL (no journal), or list(state, job, wait): "dead" (the save ended, or
+# counts as ended), "running", "unknown" (`wait`: the seconds until another
+# computer's counts as ended), "unreadable".  A journal of this computer is
+# never decided by age.
 .save_unfinished <- function(root) {
   if (!length(root) || is.na(root) || !file.exists(.journal_file(root))) return(NULL)
   job <- .journal_read(root)
@@ -179,7 +211,10 @@
   m <- .this_machine()
   same <- identical(job$host, m$host) && identical(job$sysname, m$sysname) &&
     isTRUE(abs(job$boot - m$boot) <= 2)
-  state <- if (!same) "unknown" else {
+  age <- if (!same) .journal_age(root) else NA_real_
+  state <- if (!same) {
+    if (isTRUE(age >= .journal_stale)) "dead" else "unknown"
+  } else {
     now <- .proc_created(job$pid)
     if (is.na(now)) {
       if (.pid_there(job$pid)) "unknown" else "dead"
@@ -193,7 +228,7 @@
       "dead"
     } else "running"
   }
-  list(state = state, job = job)
+  list(state = state, job = job, wait = .journal_stale - age)
 }
 
 # The condition of a study that cannot be opened, saved or run (class
@@ -202,9 +237,12 @@
   job <- u$job
   # ("dead" stops a run only: an open or a save puts the files back)
   kind <- if (identical(u$state, "dead")) "reopen" else u$state
+  if (kind == "unknown" && isTRUE(u$wait > 0)) kind <- "waiting"
   args <- switch(kind,
     reopen = list(job$user, job$started),
     unreadable = list(.journal_file(root)),
+    # (by this computer's time, to the minute not before it)
+    waiting = list(job$user, job$host, job$started, format(Sys.time() + u$wait + 59, "%H:%M")),
     list(job$user, job$host, job$started))
   note <- list(key = .unfinished_msg[[kind]], args = args)
   structure(class = c("tflplanner_save_unfinished", "error", "condition"),

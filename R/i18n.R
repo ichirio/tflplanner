@@ -110,6 +110,7 @@ app_languages <- function() c(English = "en", "\u65e5\u672c\u8a9e" = "ja")
   # R/save_journal.R)
   "Could not write %s: another program (a virus scanner, a sync tool) may be holding it. The file is as it was; try again.",
   "Could not put back %s: close what holds it and open the study again.",
+  "This save was stopped: another session has put the study's files back meanwhile. Your changes are still unsaved here; save again.",
   "Could not write %s: it is read-only, or open in another program. The study is as it was.",
   "Could not keep a copy of %s in %s, so it was not written over. The study is as it was.",
   "The files of this study were put back by another session while it was being saved; nothing was saved.")

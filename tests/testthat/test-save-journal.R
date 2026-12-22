@@ -151,12 +151,6 @@ test_that("a save that stops with an error leaves no journal and the files as th
   })
   expect_false(file.exists(journal))
   expect_identical(journal_files(s$path), before)
-  # the files put back by another session while it was being saved
-  local({
-    local_mocked_bindings(.save_step = function(name) if (name == "before commit") unlink(journal))
-    expect_error(suppressMessages(save_study(edited)), "put back by another session")
-  })
-  expect_identical(journal_files(s$path), before)
   # the new state refused: the old one stays whole
   was <- unname(tools::md5sum(state))
   local({
@@ -204,15 +198,29 @@ test_that("a save going on or not known to have ended stops; an ended one is put
   expect_false(identical(journal_files(s$path), before))
   writeBin(job$files[["study.yml"]], yml)
 
-  # another computer's: nothing is put back, the opening stops with who saves
+  # another computer's, ten minutes old: nothing is put back, the opening
+  # stops with who saves and from when it opens
   job <- arm(host = "elsewhere")
+  Sys.setFileTime(journal, Sys.time() - 600)
   e <- cond(open_study(id))
   expect_identical(e$state, "unknown")
   for (part in c(job$user, "elsewhere", job$started)) {
     expect_match(conditionMessage(e), part, fixed = TRUE)
   }
+  expect_match(conditionMessage(e), "opened from [0-9]{2}:[0-9]{2}[.]")
+  expect_identical(cond(save_study(s))$state, "unknown")
   expect_true(file.exists(journal))
   expect_false(identical(journal_files(s$path), before))
+  # two hours old: ended
+  Sys.setFileTime(journal, Sys.time() - 7200)
+  expect_message(open_study(id), "changes are lost")
+  expect_identical(journal_files(s$path), before)
+  expect_false(file.exists(journal))
+
+  # this computer's, two hours old, its process there: never by age
+  job <- arm()
+  Sys.setFileTime(journal, Sys.time() - 7200)
+  expect_identical(cond(open_study(id))$state, "running")
   writeBin(job$files[["study.yml"]], yml)
   unlink(journal)
 
@@ -298,4 +306,66 @@ test_that("a save names the file it cannot write, and writes over none it cannot
                "Could not keep a copy of programs/tfl/F-14-2-1[.]R ")
   expect_identical(journal_files(s$path), before)
   expect_false(file.exists(journal))
+})
+
+test_that("a save whose journal is taken away stops and leaves the files as they are", {
+  skip_on_cran()
+  local_home()
+  home <- getOption("tflplanner.home")
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
+  s <- suppressMessages(sample_study_copy(home))
+  journal <- file.path(s$path, ".tflplanner-saving.rds")
+  state <- file.path(home, "state", s$meta$study_id, "state.json")
+  edited <- s
+  edited$planner <- .spec_ensure(add_output(s$planner, "T-NEW-1", type = "table"))
+  before <- journal_files(s$path)
+  was <- unname(tools::md5sum(state))
+  # another session puts the files back after the first program is written
+  local({
+    hit <- FALSE
+    local_mocked_bindings(.save_step = function(name) {
+      if (name != "program" || hit) return(invisible())
+      hit <<- TRUE
+      .save_recover(s$path, .journal_read(s$path))
+    })
+    expect_error(suppressMessages(save_study(edited)), "still unsaved",
+                 class = "tflplanner_save_overtaken")
+  })
+  expect_identical(journal_files(s$path), before)
+  expect_identical(unname(tools::md5sum(state)), was)
+  expect_false(file.exists(journal))
+  # another save's journal there instead: not touched, nothing rolled back
+  local({
+    local_mocked_bindings(.save_step = function(name) {
+      if (name != "setup") return(invisible())
+      job <- .journal_read(s$path)
+      job$id <- "other"
+      job$pid <- 1L
+      saveRDS(job, journal, compress = FALSE)
+    })
+    expect_error(suppressMessages(save_study(edited)), class = "tflplanner_save_overtaken")
+  })
+  expect_identical(.journal_read(s$path)$id, "other")
+  expect_identical(unname(tools::md5sum(state)), was)
+  expect_false(identical(journal_files(s$path), before))
+})
+
+test_that("in the app a save stopped that way leaves the study unsaved", {
+  skip_on_cran()
+  home <- local_home()
+  two_studies()
+  s1 <- file.path(home, "ws", "S1")
+  state <- .state_file("S1", getOption("tflplanner.home"))
+  was <- NULL
+  suppressWarnings(shiny::testServer(server_for("S1"), {
+    session$setInputs(target = "A", process_code = "a <- 1")
+    session$setInputs(process_code = "a <- 10")
+    was <<- unname(tools::md5sum(state))
+    local_mocked_bindings(.save_step = function(name) {
+      if (name == "setup") unlink(file.path(s1, ".tflplanner-saving.rds"))
+    })
+    session$setInputs(save = 1L)
+    expect_true(session$userData$dirty())
+    expect_identical(unname(tools::md5sum(state)), was)
+  }))
 })

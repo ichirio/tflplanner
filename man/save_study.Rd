@@ -58,13 +58,16 @@ written again too, its edited copy first put in \verb{programs/.edited/}
 definition (the data code, a user-code report, a custom analysis,
 where / derive).
 
-While it writes the folder, a save keeps a journal there
-(\code{.tflplanner-saving.rds}: the files as they were).  When R ends before
-the save does, the next open (or save) of the study on the same computer
-puts the files back as they were and keeps the replaced ones in
-\code{.unfinished-save/}.  While another process is saving the study, or when
-a save is not known to have ended (another computer, or this one
-restarted), opening and saving stop (class \code{tflplanner_save_unfinished}).
+While it saves, the folder holds a journal (\code{.tflplanner-saving.rds}:
+the files as they were), removed once the state is saved too.  When R
+ends before that, the next open (or save) of the study on the same
+computer puts the files back as they were, keeps the replaced ones in
+\code{.unfinished-save/} and says that the save's changes are lost.  While
+another process is saving the study, opening and saving stop (class
+\code{tflplanner_save_unfinished}).  A journal of another computer (also this
+one restarted) stops them for an hour, then counts as ended; a save whose
+journal is taken away meanwhile stops, writing nothing more (class
+\code{tflplanner_save_overtaken}).
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing

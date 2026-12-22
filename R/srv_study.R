@@ -688,6 +688,11 @@
                     unfinished(e)
                     NULL
                   },
+                  # (another session put the files back meanwhile: unsaved)
+                  tflplanner_save_overtaken = function(e) {
+                    notify(t(conditionMessage(e)), "error")
+                    NULL
+                  },
                   tflplanner_spec_changed = function(e) {
                     shiny::showModal(shiny::modalDialog(
                       title = t("The definition files were changed"),
