@@ -524,7 +524,7 @@ test_that("every series template's condition / R params get the R field", {
 
 test_that("levels() reads a variable's values from the data it names, else from the template's dataset pick (tflspec 1-22-12)", {
   defs <- mk_defs(
-    list(name = "from", input = "pick", choices = "study_data", default = "ADTTE"),
+    list(name = "from", input = "pick", choices = "study_data", default = "ADTTE", default_kind = "value"),
     list(name = "param", input = "pick", choices = "levels(PARAMCD, from_args(from))", required = TRUE),
     list(name = "old", input = "pick", choices = "levels(PARAMCD)", required = TRUE))
   prm <- .tpl_params_from_defs(defs)
