@@ -1005,7 +1005,7 @@ test_that("the argument of role population is a pick of the study's populations;
   })
 })
 
-test_that("the dialog's required fields follow the template's dataset pick: a field's columns are its def's data row's (12-21)", {
+test_that("the builder's fields follow the template's dataset pick: a field's columns are its def's data row's (12-21)", {
   id <- sample_for_add("DSPICK")
   shown <- watch_add()
   shiny::testServer(server_for(id), {
@@ -1024,22 +1024,26 @@ test_that("the dialog's required fields follow the template's dataset pick: a fi
     skip_if(is.na(b_col), "no column of the second dataset's own")
     box <- function() {
       session$flushReact()
-      add_html(tryCatch(output$mtpl_tflspec_v1_f_box___req_box$html, error = function(e) NULL))
+      paste(vapply(c("tpl_card_data", "tpl_card_ard", "tpl_card", "tpl_card_fig"), function(o) {
+        add_html(tryCatch(output[[o]]$html, error = function(e) NULL))
+      }, ""), collapse = "")
     }
     fld <- function(h, a) {
-      at <- regexpr(sprintf('<select [^>]*id="mtpl_tflspec_v1_f_box__%s"', a), h)
+      at <- regexpr(sprintf('<select [^>]*id="tpl_tflspec_v1_f_box__%s"', a), h)
       expect_true(at > 0, info = a)
       sub("</select>.*$", "", substr(h, at, nchar(h)))
     }
     session$setInputs(add = 1, modal_type = "figure", modal_how = "template",
-                      modal_tpl_figure = nm, modal_id = "")
+                      modal_tpl_figure = nm, modal_id = "BX-1", modal_desc = "", modal_section = "")
+    suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
+    tpl_fill(session, output, "F-BX-1")
     # (`value` reads vars(rec_sub), the row its `from` fills: no dataset
     # chosen yet, every dataset's columns)
     h <- box()
     expect_match(fld(h, "value"), sprintf('value="%s"', only_ae[[1L]]), fixed = TRUE)
-    # (the dataset picked: the box drawn again, `value` offers its columns
+    # (the dataset picked: the card drawn again, `value` offers its columns
     # only, the pick shows the choice)
-    session$setInputs(mtpl_tflspec_v1_f_box__from = b)
+    tpl_fill(session, output, "F-BX-1", list(from = b))
     h <- box()
     v <- fld(h, "value")
     expect_false(grepl(sprintf('value="%s"', only_ae[[1L]]), v, fixed = TRUE))
