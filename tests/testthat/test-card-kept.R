@@ -71,6 +71,16 @@ test_that("an edit keeps the cards it does not change, and a value put back is w
     # Revert is no edit of a field: drawn
     session$setInputs(tpl_revert = "missing_label")
     expect_false(any(unlist(cards()) == keep))
+    # another change of the study, the cards the same: they stay (a save)
+    rv$ver <- rv$ver + 1L
+    session$flushReact()
+    expect_true(all(unlist(cards()) == keep))
+    # no report open, then this one again: the page has no card left to keep
+    session$userData$current(NULL)
+    session$flushReact()
+    session$userData$current("T-KEPT")
+    session$flushReact()
+    expect_false(any(unlist(cards()) == keep))
   }))
 })
 

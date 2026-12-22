@@ -503,20 +503,25 @@
   # (per report, template and argument: the values its writes replaced, and when)
   tpl_past <- new.env()
   # The cards as last drawn, by step: the report, tpl_ver(), the number of
-  # the draw and what was drawn.  An edit draws a card again only when
-  # something beside the edited field's own value changed in it (#1203): the
-  # page shows that value already, and a card left alone keeps the focus and
-  # what is being typed in it
+  # the draw and what was drawn.  A card is drawn again only when something
+  # changed in it beside the value of the field just edited (#1203): the page
+  # shows that value already, and a card left alone keeps the focus and what
+  # is being typed in it.  Asked for by tpl_ver() with no edit (a value
+  # refused, Revert ...), it is drawn whatever it holds: the page shows
+  # something else then
   tpl_drawn <- new.env()
   tpl_draws <- 0L
   # (the edit being drawn: its report, argument and tpl_ver(); NULL: another
   # write, every card is drawn)
   tpl_edited <- NULL
-  # (a write that draws nothing: the page is ahead of what was drawn, so the
-  # next draw has nothing to be compared with)
+  # (the page may show something else than what was drawn -- a write that
+  # draws nothing, one that failed: the next draw is compared with nothing)
+  tpl_undrawn <- function() rm(list = ls(tpl_drawn), envir = tpl_drawn)
+  # (another report open, or none: the page's cards went with it)
+  shiny::observeEvent(current(), tpl_undrawn(), ignoreNULL = FALSE, priority = 100)
   tpl_hold <- function() {
     tpl_held <<- TRUE
-    rm(list = ls(tpl_drawn), envir = tpl_drawn)
+    tpl_undrawn()
     session$onFlushed(function() tpl_held <<- FALSE, once = TRUE)
   }
   # A card drawn says its fields once it is on the page, and the number of
@@ -663,7 +668,7 @@
       tpl_past[[key]] <- structure(
         utils::tail(rbind(keep, data.frame(v = as_key(shown), t = now)), 5L),
         part = .tpl_arg_section(name, a))
-    }
+    } else tpl_undrawn()
     # (a soft warning: the value is kept)
     msg <- if (!is.null(val) && a %in% .tpl_header_checked) .tpl_header_problem(val, a)
     if (!is.null(msg)) notify(t(msg), "warning")
@@ -994,14 +999,15 @@
     ui <- tpl_card_make(id, part)
     if (is.null(ui)) return(NULL)
     now <- list(id = id, ver = ver, ui = ui)
-    # (drawn after one edit and nothing else since the card was: the same but
-    # for the edited field's value, it stays on the page)
+    # (drawn after one edit and nothing else since the card was, or for
+    # another change of the study, a save: the same, it stays on the page)
     e <- tpl_edited
-    if (!is.null(e) && !is.null(was) && identical(e$id, id) && identical(was$id, id) &&
-        identical(e$ver, ver) && identical(was$ver, ver - 1L)) {
+    e <- if (!is.null(e) && identical(e$id, id) && identical(e$ver, ver)) e$a
+    if (!is.null(was) && identical(was$id, id) && identical(was$ver, ver - length(e))) {
       now$html <- as.character(shiny::tagList(ui))
       old <- was$html %||% as.character(shiny::tagList(was$ui))
-      if (identical(.tpl_card_but(now$html, e$a), .tpl_card_but(old, e$a))) {
+      if (!is.null(e)) old <- .tpl_card_but(old, e)
+      if (identical(if (is.null(e)) now$html else .tpl_card_but(now$html, e), old)) {
         now$n <- was$n
         tpl_drawn[[part]] <- now
         # (it is on the page and has said its fields: nothing older to come)
