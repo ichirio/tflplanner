@@ -76,14 +76,15 @@ test_that("a run is combined as it ran: titles, numbers and order of its own cop
   s <- open_study(s$path)
   was <- combine_batch_reports(s, b)
   # a title changed, a report taken out, a set made, after the run
-  i <- match("DM", s$planner$outputs$output_id)
-  s$planner$outputs$label[i] <- "A title after the run"
   s$planner <- suppressMessages(remove_output(s$planner, "VS"))
   s$planner <- set_batch(s$planner, "Topline", "DM")
   suppressMessages(save_study(s))
+  f <- file.path(s$path, "spec", "outputs", "DM.yml")
+  writeLines(c(grep("^label:", readLines(f), value = TRUE, invert = TRUE), "label: A title after the run"), f)
   s <- open_study(s$path)
   now <- suppressMessages(tflspec::tfl_combine_rtf(s$path, .combine_run_rtfs(s, d)$files))$rows
   expect_false("VS" %in% now$output_id)
+  expect_identical(now$title[now$output_id == "DM"], "A title after the run")
   expect_identical(combine_batch_reports(s, b), was)
   res <- combine_batch(s, b, output_ids = c("DM", "VS"))
   expect_identical(res$included$title, was$title[match(c("DM", "VS"), was$output_id)])
