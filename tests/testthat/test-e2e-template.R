@@ -121,6 +121,10 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
     click("#add")
     if (isTRUE(wait_for("document.querySelector('#modal_tpl_table') && document.querySelector('#modal_tpl_table').selectize", 20))) break
   }
+  # (#add pressed again on a slow computer draws the dialog anew)
+  wait_for("$('#modal_id').length > 0 && !document.documentElement.classList.contains('shiny-busy')", 60)
+  Sys.sleep(1)
+  wait_for("$('#modal_id').length > 0", 30)
   click("#modal_id")
   type_text(id)
   js(sprintf("(() => { $('#modal_tpl_table')[0].selectize.setValue(%s); return true; })()", jsonlite::toJSON(tpl, auto_unbox = TRUE)))
@@ -168,7 +172,9 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
       click(".rp-builder-cards .rp-add-menu .dropdown-toggle")
       if (isTRUE(wait_for("$('.rp-builder-cards .rp-add-menu .dropdown-menu.show').length > 0", 3))) break
     }
-    click(sprintf(".rp-add-menu .dropdown-menu.show a[onclick*=\"'%s'\"]", fn))
+    # (the entry's own click: the menu may reach below the window, where the
+    # mouse does not get to it)
+    js(sprintf("(() => { document.querySelector(\".rp-add-menu .dropdown-menu.show a[onclick*=\\\"'%s'\\\"]\").click(); return true; })()", fn))
     ok <- wait_for(sprintf("$('.rp-card[data-fn=%s] > .rp-card-head').length > 0", fn), 60)
     idle()
     ok
