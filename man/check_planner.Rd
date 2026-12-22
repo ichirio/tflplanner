@@ -10,13 +10,16 @@ check_planner(x)
 \item{x}{An \code{tflplanner}.}
 }
 \value{
-A data frame: \code{output_id}, \code{ok}, \code{message}.
+A data frame: \code{output_id}, \code{ok}, \code{message}, one row a report.
+When the spec cannot be written or its study does not read, one row
+\code{"(spec)"} with what went wrong.
 }
 \description{
-Writes the workbooks to a temporary folder and reads each report back
-with \code{\link[tflspec:tfl_read_report_spec]{tflspec::tfl_read_report_spec()}} narrowed to it, the call every
-report program makes.  (What needs the data -- a column the ARD lacks --
-shows only when the program runs.)
+Writes the planner's YAML spec to a temporary study folder (as a save
+writes it) and reads each report back the way every report program
+reads it: \code{\link[tflspec:tfl_read_output]{tflspec::tfl_read_output()}}, then
+\code{\link[tflspec:tfl_resolve_output]{tflspec::tfl_resolve_output()}} against the study.  (What needs the
+data -- a column the ARD lacks -- shows only when the program runs.)
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing
@@ -24,7 +27,7 @@ shows only when the program runs.)
 old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
-# (a few seconds: the report is written and read back)
+# (a few seconds: the spec is written and each report read back)
 x <- add_output(new_planner(), "F-1", type = "figure")
 check_planner(x)  # one row a report: ok, and the message when not
 }

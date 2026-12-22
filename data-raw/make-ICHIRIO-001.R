@@ -277,7 +277,7 @@ print(st[c("output_id", "type", "program_state", "status")])
 # what each table's ARD holds, for the app's input assistance
 for (o in names(types)[types == "table"]) fetch_ard(s, o)
 
-print(check_planner(s$planner))
+print(study_review(s, data = "none", ard = FALSE, deep = TRUE)[c("output_id", "rule", "message")])
 
 if (!all(st$status == "ok")) {
   for (f in stats::na.omit(st$log[st$status != "ok"])) {

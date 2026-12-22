@@ -37,3 +37,50 @@ test_that("a report's description edited: its TOC entry is the edit's, bridged a
   q <- .spec_sync(p, p$spec$meta)
   expect_true(any(grepl("An edited description", unlist(q$spec$text), fixed = TRUE)))
 })
+
+test_that("the page form's spec: the edited report bridged alone, the same as the whole study's (#1203 G1)", {
+  skip_on_cran()
+  local_home()
+  home <- getOption("tflplanner.home")
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
+  p0 <- .spec_ensure(suppressMessages(sample_study_copy(home))$planner)
+  id <- p0$outputs$output_id[1L]
+  renamed <- p0
+  renamed$outputs$description[1L] <- "An edited description"
+  for (p in list(renamed, set_page_cell(p0, "page", "paper_size", id, "a4"))) {
+    asked <- list()
+    real <- .spec_bridge
+    now <- with_mocked_bindings(
+      .spec_now(p),
+      .spec_bridge = function(..., only = NULL) {
+        asked[[length(asked) + 1L]] <<- only %||% "the whole study"
+        real(..., only = only)
+      })
+    # (the view's and the base's, the report alone)
+    expect_identical(unique(unlist(asked)), id)
+    whole <- .spec_sync(p, p$spec$meta)$spec
+    expect_identical(now$outputs, whole$outputs)
+    expect_identical(now$study, whole$study)
+    expect_identical(now$text, whole$text)
+  }
+  # (other fields asked for, or a report added: the whole study, as before)
+  expect_null(.spec_ahead_reports(p0))
+  more <- add_output(p0, "T-NEW-1", type = "table")
+  expect_true("T-NEW-1" %in% names(.spec_now(more)$outputs))
+})
+
+test_that("a report gone, or the reports in another order: the study's list differs, bridged whole (#1203 G3 review)", {
+  skip_on_cran()
+  local_home()
+  p <- add_output(add_output(new_planner(), "T-A", type = "table"), "T-B", type = "table")
+  s <- suppressMessages(new_study("CUT2", planner = p))
+  p <- .spec_ensure(s$planner)
+  expect_null(.spec_ahead_reports(remove_output(p, "T-A")))
+  q <- set_page_cell(p, "page", "paper_size", "T-A", "a4")
+  q$outputs <- q$outputs[2:1, , drop = FALSE]
+  rownames(q$outputs) <- NULL
+  expect_null(.spec_ahead_reports(q))
+  toc <- function(p) vapply(.spec_now(p)$study$toc$outputs, function(e) e$id, "")
+  expect_identical(toc(q), c("T-B", "T-A"))
+  expect_identical(toc(remove_output(p, "T-A")), "T-B")
+})
