@@ -332,7 +332,7 @@ stack_remove <- function(x, output_id, parent, how = c("ungroup", "all"), keep_n
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
 #' a <- ard_rows(s$planner, "analyses", "T-14-1-1")$analysis_id
 #' # take the last analysis out
@@ -367,7 +367,7 @@ remove_analysis <- function(x, output_id, id) {
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
 #' a <- ard_rows(s$planner, "analyses", "T-14-1-1")$analysis_id
 #' # a copy of the first analysis, right after it

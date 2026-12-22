@@ -31,8 +31,8 @@
 #' @param data `"cached"`, `"read"` or `"none"`: see above.
 #' @param ard `TRUE` also checks each report's table against what the
 #'   study ARD holds, and lists what went wrong while it was made.
-#' @param deep `TRUE` also reads the definition back as the report programs
-#'   will ([check_planner()]): slow, one read a report.
+#' @param deep `TRUE` also reads each saved report back as the report
+#'   programs will (tflspec's readers): slow, one read a report.
 #' @param home The tflplanner home.
 #' @param lang The language of the messages (the app's by default).
 #' @param progress A function called with each dataset's name before its
@@ -49,7 +49,7 @@
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
 #' # the definition alone, no data read
 #' study_review(s, data = "none")
@@ -87,7 +87,7 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
     more <- c(more, list(.rule_d02(study, attr(facts, "not_read")),
                          .rule_d03(facts)))
   }
-  if (isTRUE(deep)) more <- c(more, list(.rule_p01(p)))
+  if (isTRUE(deep)) more <- c(more, list(.rule_p01(study$path)))
   r <- .review_bind(c(list(r), more))
   r <- .review_narrow(r, output_id)
   r <- .review_off(r)
@@ -591,14 +591,63 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   out
 }
 
-# P01: the deep check, the definition read back as the programs read it
-.rule_p01 <- function(p) {
-  ck <- tryCatch(check_planner(p), error = function(e) NULL)
-  if (is.null(ck)) return(NULL)
-  bad <- ck[!ck$ok, , drop = FALSE]
-  .review_bind(lapply(seq_len(nrow(bad)), function(i)
-    .rv_row("P01", if (identical(bad$output_id[i], "(workbook)")) NA_character_ else
-      bad$output_id[i], "", "", "", args = bad$message[i])))
+# P01: the deep check, the definition read back as the programs read it:
+# each saved report (spec/outputs/, its folders too) read and resolved
+# against the study by tflspec's readers; a report that does not read is a
+# row (under its id, else its file's name) with what tflspec said, and so is
+# an id two files give
+.rule_p01 <- function(dir) {
+  if (is.null(dir)) return(NULL)
+  r <- .spec_read_back(dir)
+  if (!is.null(attr(r, "error"))) {
+    return(.rv_row("P01", NA_character_, "", "", "", args = attr(r, "error")))
+  }
+  bad <- r[!r$ok, , drop = FALSE]
+  rows <- lapply(seq_len(nrow(bad)), function(i) .rv_row("P01", bad$output_id[i], "", "", "", args = bad$error[i]))
+  twice <- unique(r$output_id[duplicated(r$output_id)])
+  rows <- c(rows, lapply(twice, function(id) .rv_row("P01", id, "", "", "", args = sprintf(
+    "%s: the id of more than one file in %s", id, tflspec::.study_path("outputs")))))
+  .review_bind(rows)
+}
+
+# Each report of a study folder (its spec/outputs/, folders too) read back
+# as the programs read it: tfl_read_output(), then tfl_resolve_output()
+# against tfl_read_study_spec().  One row a file: `output_id` (the report's
+# id, else the file's name), `ok`, `message` (what tflspec said: its
+# messages and warnings, then the error) and `error` (the error, NA when it
+# read).  When the study itself does not read: no rows, and its error in
+# the attribute "error".  P01 and check_planner() read through this.
+.spec_read_back <- function(dir) {
+  row <- function(id = character(), ok = logical(), message = character(), error = character()) {
+    data.frame(output_id = id, ok = ok, message = message, error = error, stringsAsFactors = FALSE)
+  }
+  st <- tryCatch(tflspec::tfl_read_study_spec(dir), error = function(e) e)
+  if (inherits(st, "error")) return(structure(row(), error = conditionMessage(st)))
+  files <- sort(list.files(tflspec::.outputs_dir(dir), "[.]ya?ml$", full.names = TRUE,
+                           recursive = TRUE))
+  rows <- lapply(files, function(f) {
+    id <- tools::file_path_sans_ext(basename(f))
+    said <- character()
+    err <- withCallingHandlers(
+      tryCatch({
+        o <- tflspec::tfl_read_output(f)
+        id <- o$id %||% id
+        tflspec::tfl_resolve_output(o, st)
+        NA_character_
+      }, error = conditionMessage),
+      message = function(m) {
+        said <<- c(said, trimws(conditionMessage(m)))
+        invokeRestart("muffleMessage")
+      },
+      warning = function(w) {
+        said <<- c(said, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      })
+    row(id, is.na(err), paste(c(said, stats::na.omit(err)), collapse = "\n"), err)
+  })
+  out <- do.call(rbind, c(list(row()), rows))
+  rownames(out) <- NULL
+  out
 }
 
 # ---- the facts of the data, kept in the store --------------------------------

@@ -3,8 +3,8 @@
 # outputs/<id>.yml), one file a report.  The planner holds the spec itself
 # and the sheets every screen edits are a view of it (spec_model.R, #407);
 # the view's edits go back through tflspec's tfl_yaml_from_sheets().  A study whose
-# spec/ still holds the workbooks is of the sheets' format: it opens as
-# before until it is converted.
+# spec/ still holds the workbooks of an earlier tflplanner is not read: it
+# says the old files are no longer read, and how to convert them.
 
 # Whether a study folder has a YAML spec: spec/outputs/, or spec/toc.yml
 # (a study saved with no report yet has no outputs folder)
@@ -14,7 +14,8 @@
 }
 
 # The format of a study folder's definition: "yaml" (.has_yaml_spec()),
-# "sheets" (the workbooks, the ARD's JSON) or "none" (nothing yet)
+# "sheets" (the old files of an earlier tflplanner -- the workbooks, the
+# ARD's JSON -- no longer read: only said) or "none" (nothing yet)
 .study_format <- function(root) {
   sp <- file.path(root, study_layout()[["spec"]])
   if (.has_yaml_spec(root)) return("yaml")
@@ -281,7 +282,12 @@
   }
   # (and its copy of its series, the folder's: a planner read from its
   # state -- an import, write_spec() -- has no spec to say it)
-  p <- .spec_sync(p, meta, codelists = scl, dir = if (whole) root)
+  # (edits that are some reports' own rows alone: those reports bridged
+  # alone, their files and TOC entries the only ones taken -- a save bridged
+  # every report again, 4-6 s, #1203 G3; .spec_sync() bridges whole itself
+  # when anything else differs)
+  p <- .spec_sync(p, meta, codelists = scl, dir = if (whole) root,
+                  only = if (!whole) .spec_ahead_reports(p))
   attr(p, "changed") <- NULL
   # (a planner with no spec is written whole: what of study.yml the writer
   # does not write -- the AI screens' ai:, a block by hand, a settings:
