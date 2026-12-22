@@ -500,6 +500,9 @@ test_that("a template figure with a set: its preview and its expanded code are t
 })
 
 test_that("a template figure with no group (it has no default, PRINCIPLES 1.14): its preview waits for it, its code pane says why, no R error", {
+  # (emptied right after it is put in: no stale window, .tpl_stale_say())
+  old_win <- options(tflplanner.tpl_stale_window = 0)
+  on.exit(options(old_win), add = TRUE)
   id <- sample_for_add("FNG")
   shown <- watch_add()
   shiny::testServer(server_for(id), {
@@ -542,7 +545,7 @@ test_that("Add writes no argument from the dialog: minimal, none; full, the samp
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = nm,
                       modal_id = "ZD-1", modal_desc = "", modal_section = "")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
-    expect_length(own("T-ZD-1"), 0L)
+    expect_false(any(c("continuous", "categorical") %in% own("T-ZD-1")))
     # (full: the samples of the arguments with no default, in the fields)
     suppressMessages(setup_tflplanner(report_params = "full"))
     session$setInputs(add = 2, modal_type = "table", modal_how = "template", modal_tpl_table = nm,

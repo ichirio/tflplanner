@@ -146,7 +146,8 @@ test_that("8-6-4, 3-3-9 Add writes a full report with the samples, an edit keeps
     expect_s3_class(rp_args(rv$p, id)$where, "tfl_unset")
     session$setInputs(tpl_revert = "where")
     session$setInputs(tpl_params = "minimal")
-    expect_setequal(names(rp_args(rv$p, id)), c("from", "population", "by", "continuous"))
+    # (categorical: its sample, written at Add, 2-4-1-7)
+    expect_setequal(names(rp_args(rv$p, id)), c("from", "population", "by", "continuous", "categorical"))
     session$setInputs(tpl_params = "full")
     expect_setequal(names(rp_args(rv$p, id)), all)
     # another template that asks for its dataset: the report's is carried

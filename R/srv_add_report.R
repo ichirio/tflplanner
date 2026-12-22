@@ -208,16 +208,16 @@
                        error = function(e) character())
         cur <- as.character(shown %||% character())
         # (a required `param` with no value: the data's PARAMCD values are the
-        # proposals; the only one is used)
+        # proposals, never filled in -- the head says it is to check until one
+        # is chosen, 2-4-1)
         pv <- if (!several && identical(prm$name, "param") && isTRUE(prm$required) && !length(cur)) {
           u <- unique(as.character(unlist(ch)))
           u <- u[!is.na(u) & nzchar(u)]
           if (length(u)) u else .tpl_suggest_param(data, .tpl_source_dataset(args, params))
         } else character()
-        if (length(pv) == 1L) cur <- pv
         miss <- setdiff(cur, unlist(ch))
         if (length(miss)) ch <- if (is.list(ch)) c(as.list(stats::setNames(miss, miss)), ch) else c(miss, ch)
-        if (length(pv) > 1L) .tpl_suggest_select(input_id, lab, c("", pv), pv, FALSE, list(), t) else
+        if (length(pv)) .tpl_suggest_select(input_id, lab, c("", pv), pv, FALSE, list(), t) else
         shiny::selectizeInput(
           input_id, lab,
           if (several) ch else c(stats::setNames("", ph(if (is.null(prm$default)) "(not chosen)" else "(default)")),
@@ -610,6 +610,7 @@
       session$onFlushed(function() tpl_held <<- FALSE, once = TRUE)
     }
     bump()
+    tpl_autoprev_try(id)
     invisible(TRUE)
   }
   tpl_edit <- function(name, a, v) {
@@ -671,6 +672,10 @@
       # (an argument written `~` is drawn empty, and an empty field says so back)
       is.null(val) && is.null(shown)
     } else identical(as.character(unlist(val)), as.character(unlist(shown)))
+    # (a required argument the report does not give yet: the value the field
+    # proposes -- the study's, the data's only PARAMCD -- is written when it
+    # is chosen; the add dialog asks none, 2-4-1)
+    if (same && !is.null(val) && a %in% .tpl_missing(name, tp$args, rv$p$spec$study)) same <- FALSE
     if (same) return()
     # (a field drawn from a card older than its last write says the value it
     # had then: not an edit -- drawn again, it shows the report's.  A person
@@ -857,11 +862,15 @@
     if (!identical(tpl_ready$id, id)) return(invisible())
     tpl_ready$id <- NULL
     tpl_ready_send()
-    if (identical(tpl_autoprev$want, id)) {
-      tpl_autoprev$want <- NULL
-      session$onFlushed(function() if (!session$isClosed()) tpl_autoprev_go(id), once = TRUE)
-    }
+    tpl_autoprev_try(id)
     invisible()
+  }
+  # (a new table's first preview: once its required arguments are all there
+  # -- at once, or when the last one is put in the builder, 2-4-1)
+  tpl_autoprev_try <- function(id) {
+    if (!identical(tpl_autoprev$want, id) || length(.tpl_missing_report(rv$p, id))) return(invisible())
+    tpl_autoprev$want <- NULL
+    session$onFlushed(function() if (!session$isClosed()) tpl_autoprev_go(id), once = TRUE)
   }
   tpl_card_ui <- function() {
     id <- current()

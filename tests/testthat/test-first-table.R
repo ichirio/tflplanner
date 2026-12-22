@@ -302,6 +302,10 @@ test_that("the columns field says its rows from the start only where the server 
 
 test_that("an edit in a listing's columns field does not draw the template card again; one that changes it does", {
   skip_on_cran()
+  # (the field is emptied right after it is put in the builder: no window in
+  # which an empty field is read as a card's old say-back, .tpl_stale_say())
+  old_win <- options(tflplanner.tpl_stale_window = 0)
+  on.exit(options(old_win), add = TRUE)
   local_home()
   s <- new_study("L2")
   local_cols_listing()
