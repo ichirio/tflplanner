@@ -78,6 +78,16 @@
                        "not built", "ok")))
 }
 
+# Whether a report is a template report whose template has no argument of
+# role population (.tpl_role_arg()): no analysis set.  FALSE for any other
+# report, and for a template not found
+.report_tpl_no_set <- function(x, output_id) {
+  tp <- if (!is.null(x$spec)) tryCatch(.tpl_of(x, output_id), error = function(e) NULL)
+  if (is.null(tp)) return(FALSE)
+  prm <- tryCatch(.tpl_params(tp$name), error = function(e) list())
+  length(prm) > 0L && is.null(.tpl_role_arg(prm))
+}
+
 # The rows of the list: `output_id`, `title`, `type`, `section`,
 # `population`, `datasets`, `state`, `preview_error`; `ard` ard_status(), `run`
 # study_status() or .report_run_light() (either may be NULL).  The screens
@@ -92,9 +102,12 @@
   }
   type <- vapply(ids, function(id) report_info(x, id)$type, "")
   # the report's analysis set (the report list's, the TOC's); else those
-  # its analyses have (their own, or their analysis data's)
+  # its analyses have (their own, or their analysis data's).  A template
+  # report whose template has no argument of role population has no set:
+  # a dash, the same in every language
   a <- x$ard$analyses
   pop <- vapply(ids, function(id) {
+    if (.report_tpl_no_set(x, id)) return("\u2014")
     ad <- .adata_rows(x, id)
     own <- report_population(x, id)
     if (!is.na(own)) return(own)

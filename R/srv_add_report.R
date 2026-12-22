@@ -76,19 +76,39 @@
   tpl_all_cols <- function() unique(unlist(lapply(tpl_data(), names)))
   # an argument's heading: "meaning (name)", its doc in the (i)
   # (.tpl_arg_heading(): its short meaning; the doc itself when it has none)
-  tpl_label <- function(prm, key = NULL) {
-    if (identical(prm$name, "population") && isTRUE(prm$hidden)) {
-      prm$doc <- "the analysis set's id (SAF)"
-      prm$doc_ja <- NULL
-    }
+  # `lab`: another label in place of the argument's own (a data row's field,
+  # which the argument is the value of), the argument's name marked after it
+  tpl_label <- function(prm, key = NULL, lab = NULL) {
     short <- .tpl_arg_short(prm, t)
     # (as a card's field labels itself: its meaning, then its (name) small, builder_label())
-    lab <- builder_label(.tpl_arg_heading(prm, t), prm$name, "arg", lang)
+    lab <- if (is.null(lab)) builder_label(.tpl_arg_heading(prm, t), prm$name, "arg", lang) else {
+      shiny::tagList(lab, " ", shiny::tags$code(
+        class = "rp-dc-arg", title = t("The template's argument this value is written to"),
+        paste0("{", prm$name, "}")))
+    }
     # (the help: tflspec's Japanese when it gives one, .tpl_doc_shown())
     help <- .tpl_doc_shown(prm, t, lang)
+    # (a pick of the study's populations: ADSL's Y/N flags no population
+    # says, told in its (i) -- not offered, #868)
+    flags <- if (.field_tpl_offers(prm, "populations")) tpl_flags_text()
     shiny::span(lab, if (isTRUE(prm$required)) shiny::span(class = "rp-req", title = t("Required"), "*"),
-                if (!is.null(key)) help_tip(.tpl_info_text(help, key, t)) else
-                  if (!is.na(short) && nzchar(help)) help_tip(help))
+                if (!is.null(key)) help_tip(c(.tpl_info_text(help, key, t), flags)) else
+                  if ((!is.na(short) && nzchar(help)) || length(flags)) {
+                    help_tip(c(if (!is.na(short) && nzchar(help)) help, flags))
+                  })
+  }
+  # the suggestion for a template's argument, from the dialog's data (none: character());
+  # `args`: the report's (its dataset pick's value, .tpl_source_dataset()),
+  # `dataset` the one its own data steps read
+  tpl_suggestion <- function(tpl, arg, params = list(), args = list(), dataset = NULL) {
+    .tpl_suggest_for(tpl, arg, tpl_data(), args, if (length(params)) params else .tpl_params(tpl),
+                     study = rv$p$spec$study, dataset = dataset)
+  }
+  # (a report's description, NA for none: the purpose a set is proposed from)
+  add_row_desc <- function(id) {
+    o <- rv$p$outputs
+    if (is.null(id) || is.null(o$description)) return(NA_character_)
+    as.character(o$description[match(id, o$output_id)])
   }
   # the input of an argument, by its type (.tpl_type(): the type its
   # definition declares, guessed only when it declares none).  `params`,
@@ -97,197 +117,44 @@
   # columns field tells the server its rows from the start.  `tpl`: the
   # template's name, for the suggestion of a field that has no value and no
   # default (its placeholder and the top of its choices; never filled in)
-  # the suggestion for a template's argument, from the dialog's data (none: character());
-  # `args$data`: the dataset it reads, when not the template's default
-  tpl_suggestion <- function(tpl, arg, params = list(), args = list()) {
-    .tpl_suggest_for(tpl, arg, tpl_data(), args, if (length(params)) params else .tpl_params(tpl),
-                     study = rv$p$spec$study)
-  }
-  # the dataset chosen in the dialog's `data` field (NULL: the template's default)
-  tpl_cur_data <- function(nm) {
-    v <- input[[tpl_arg_id(nm, "data")]]
-    if (is.character(v) && length(v) == 1L && nzchar(v)) v
-  }
-  # (a report's description, NA for none: the purpose a set is proposed from)
-  add_row_desc <- function(id) {
-    o <- rv$p$outputs
-    if (is.null(id) || is.null(o$description)) return(NA_character_)
-    as.character(o$description[match(id, o$output_id)])
-  }
+  # (the field itself is field_ui()'s template surface, R/field_ui_template.R:
+  # this reads what the server knows -- the study's data and populations, the
+  # suggestion of a field with no value, a table's series value -- into its
+  # field_ctx(), plain values)
   tpl_widget <- function(input_id, prm, value, dataset = NULL, params = list(), args = list(),
                          label = tpl_label(prm), say_first = FALSE, tpl = NULL,
                          none = FALSE, rows = NULL, name = tpl) {
     data <- tpl_data()
     type <- .tpl_type(prm, tpl_all_cols())
-    cols <- .tpl_columns(data, dataset %||% .tpl_vars_dataset(prm, data))
-    shown <- if (is.null(value)) prm$default else value
-    # (`!unset`: the "(none)" switch on; `none`, a study reference with no
-    # value, or the unset: the placeholder says "(none)")
-    unset <- .is_unset(shown)
-    if (unset) shown <- NULL
-    none <- isTRUE(none) || unset
-    lab <- label
-    # (a study reference with no value: its light placeholder says "(none)")
-    ph <- function(x) if (none) t("(none)") else t(x)
-    # (a value taken away with x: the list closed again)
-    shut <- I("function() { this.close(); this.blur(); }")
-    rm_btn <- list(plugins = list("remove_button"), onItemRemove = shut)
-    sugg <- if (!is.null(tpl) && type %in% c("vars", "var", "chips", "levels") && .tpl_blank(shown)) {
-      tpl_suggestion(tpl, prm$name, params,
-                     if (is.null(args$data) && !is.null(dataset)) c(args, list(data = dataset)) else args)
-    } else character()
-    w <- switch(type,
-      population = {
-        # (a required set with no value: the report's purpose proposes one,
-        # grey, never filled in; when the purpose is not clear, a note)
-        ps <- if (isTRUE(prm$required) && !is.null(tpl) && .tpl_blank(shown)) {
-          # (the report's description: its purpose, said when it was added)
-          d <- add_row_desc(shiny::isolate(current()))
-          .tpl_suggest_population(rv$p, tpl, if (length(d) && !is.na(d[1L])) d[1L] else "")
-        } else character()
-        if (length(ps)) .tpl_suggest_select(input_id, lab, pop_choices(), ps, FALSE, list(), t) else
-          shiny::tagList(
-            shiny::selectInput(input_id, lab, pop_choices(),
-                               selected = as.character(shown %||% ""), width = "100%"),
-            if (!is.null(attr(ps, "note"))) shiny::div(class = "form-text text-muted", t(attr(ps, "note"))))
-      },
-      data = shiny::selectInput(
-        input_id, lab,
-        c(if (is.null(shown)) stats::setNames("", ph("(default)")),
-          union(as.character(shown %||% character()), names(data))),
-        selected = as.character(shown %||% "")[1L], width = "100%"),
-      levels = {
-        vr <- .tpl_levels_of(prm, params, args)
-        lv <- .tpl_levels(data, vr, dataset)
-        several <- isTRUE(prm$multiple)
-        if (length(sugg)) .tpl_suggest_select(
-          input_id, lab, c(if (!several) stats::setNames("", ph("(not chosen)")), lv), sugg, several,
-          c(if (several) rm_btn, list(create = TRUE)), t) else
-        shiny::selectizeInput(
-          input_id, lab,
-          c(if (!several) stats::setNames("", ph("(not chosen)")),
-            union(as.character(shown %||% character()), lv)),
-          selected = as.character(shown %||% if (several) character() else ""),
-          multiple = several, width = "100%",
-          options = c(if (several) rm_btn, list(create = TRUE)))
-      },
-      flag = bslib::input_switch(input_id, lab, value = isTRUE(shown), width = "100%"),
-      number = shiny::numericInput(input_id, lab, value = .num_or_null(shown), width = "100%", updateOn = "blur"),
-      vars = if (length(sugg)) .tpl_suggest_select(
-        input_id, lab, cols, sugg, TRUE,
-        list(plugins = list("remove_button", "drag_drop"), onItemRemove = shut), t) else
-        shiny::selectizeInput(input_id, lab, union(as.character(shown), cols),
-                                   selected = as.character(shown), multiple = TRUE,
-                                   width = "100%",
-                                   options = list(plugins = list("remove_button", "drag_drop"),
-                                                  onItemRemove = shut)),
-      var = if (length(sugg)) .tpl_suggest_select(input_id, lab, c("", cols), sugg, FALSE, list(), t) else
-        shiny::selectizeInput(input_id, lab, c("", union(as.character(shown %||% character()), cols)),
-                                  selected = as.character(shown %||% ""), width = "100%"),
-      chips = if (length(sugg)) .tpl_suggest_select(
-        input_id, lab, character(), sugg, TRUE, c(rm_btn, list(create = TRUE)), t) else
-        shiny::selectizeInput(
-        input_id, lab, as.character(shown), selected = as.character(shown), multiple = TRUE,
-        width = "100%", options = c(rm_btn, list(create = TRUE))),
-      choice = shiny::selectInput(
-        input_id, lab, c(if (is.null(shown)) stats::setNames("", ph("(default)")),
-                         union(as.character(shown %||% character()), as.character(prm$choices))),
-        selected = as.character(shown %||% "")[1L], width = "100%"),
-      choices = shiny::selectizeInput(
-        input_id, lab, union(as.character(shown), as.character(prm$choices)),
-        selected = as.character(shown), multiple = TRUE, width = "100%", options = rm_btn),
-      # (a pick from the def's source words: objects(data), study_data, ...;
-      # a value it does not offer kept, and one typed where the def allows)
-      pick = ,
-      picks = {
-        several <- identical(type, "picks")
-        ctx <- .tpl_table_ctx(data, dataset, args, params, populations = pop_choices(), rows = rows)
-        ch <- tryCatch(.choice_values(prm$sources, ctx, tflplanner_language(), values = prm$choices),
-                       error = function(e) character())
-        cur <- as.character(shown %||% character())
-        # (a required `param` with no value: the data's PARAMCD values are the
-        # proposals, never filled in -- the head says it is to check until one
-        # is chosen, 2-4-1)
-        pv <- if (!several && identical(prm$name, "param") && isTRUE(prm$required) && !length(cur)) {
-          u <- unique(as.character(unlist(ch)))
-          u <- u[!is.na(u) & nzchar(u)]
-          if (length(u)) u else .tpl_suggest_param(data, .tpl_source_dataset(args, params))
-        } else character()
-        miss <- setdiff(cur, unlist(ch))
-        if (length(miss)) ch <- if (is.list(ch)) c(as.list(stats::setNames(miss, miss)), ch) else c(miss, ch)
-        if (length(pv)) .tpl_suggest_select(input_id, lab, c("", pv), pv, FALSE, list(), t) else
-        shiny::selectizeInput(
-          input_id, lab,
-          if (several) ch else c(stats::setNames("", ph(if (is.null(prm$default)) "(not chosen)" else "(default)")),
-                                 ch),
-          selected = if (several) cur else if (length(cur)) cur[1L] else "",
-          multiple = several, width = "100%",
-          options = c(if (several) rm_btn, list(create = !isFALSE(prm$free))))
-      },
-      # (a listing's columns: the data's, in order, each its heading and
-      # width -- the template's `data` field beside it, by its id)
-      columns = .tpl_columns_widget(input_id, lab, shown, data,
-                                    data_id = sub("__columns$", "__data", input_id),
-                                    dataset = args$data %||% params$data$default %||% dataset, t = t,
-                                    say_first = say_first),
-      text = {
-        txt <- if (is.null(shown)) "" else .tpl_show(shown)
-        # (a text of several lines -- a heading "{col}\nN={n}": a box that
-        # keeps its line breaks; a one-line field would drop them)
-        if (grepl("\n", txt, fixed = TRUE)) {
-          shiny::textAreaInput(input_id, lab, value = txt, width = "100%", updateOn = "blur",
-                               rows = min(6L, length(strsplit(txt, "\n", fixed = TRUE)[[1L]]) + 1L))
-        } else {
-          shiny::textInput(input_id, lab, value = txt, width = "100%", updateOn = "blur",
-                           placeholder = if (none) t("(none)") else if (is.null(prm$default)) t("(default)"))
-        }
-      },
-      # (an R condition: the builder's R field, the dataset's columns as it is typed)
-      r = .tpl_r_field(input_id, lab, shown, cols,
-                       placeholder = if (is.null(prm$default)) t("(default)")),
-      # (a def's table, a map or rows: the table field -- a row a line, the
-      # template's own rows read only on top; its value the report's rows)
-      table = {
-        ctx <- .tpl_table_ctx(data, dataset, args, params, rows = rows)
-        spec <- .tpl_table_spec(prm, ctx, shown, tflplanner_language())
-        # (a !series default: the series' value shown light, as candidates --
-        # only an entry typed over is the report's, canon 1.39)
-        cand <- if (!unset && !is.null(name)) .tpl_series_value(rv$p$spec$study, name, prm)
-        shiny::div(class = "form-group shiny-input-container w-100",
-                   shiny::tags$label(class = "control-label", `for` = input_id, lab),
-                   .field_table(input_id, spec, shown, fixed_rows = prm$fixed_rows, lang = tflplanner_language(),
-                                candidates = cand))
-      },
-      list = {
-        txt <- .tpl_list_text(shown, prm)
-        if (is.null(txt)) {
-          # (a value the rows cannot show -- a map of per-row formats, `!r` guards:
-          # its YAML, edited in the box)
-          ytxt <- .tpl_yaml_block(shown)
-          ta <- shiny::textAreaInput(
-            input_id, with_tip(lab, t("YAML: a `name: value` line each; `!r code` is raw R")),
-            value = ytxt, width = "100%", updateOn = "blur",
-            rows = max(3L, min(15L, length(strsplit(ytxt, "\n")[[1L]]) + 1L)))
-          htmltools::tagQuery(ta)$find("textarea")$addClass("font-monospace")$allTags()
-        } else {
-          shiny::div(
-            shiny::textAreaInput(
-              input_id, with_tip(lab, sprintf(t("A line a row: %s"), paste(.tpl_list_fields(prm), collapse = " | "))),
-              value = txt, width = "100%", updateOn = "blur",
-              rows = max(2L, min(8L, length(strsplit(txt, "\n")[[1L]]) + 1L)),
-              placeholder = if (none) t("(none)") else paste(.tpl_list_fields(prm), collapse = " | ")))
-        }
-      },
-      # (a sequence of plain values -- a heading's lines, sort keys, breaks:
-      # a value a line, read by .tpl_lines_parse())
-      lines = {
-        txt <- .tpl_lines_text(shown)
-        shiny::textAreaInput(
-          input_id, lab, value = txt, width = "100%", updateOn = "blur",
-          rows = max(2L, min(8L, length(strsplit(txt, "\n", fixed = TRUE)[[1L]]) + 1L)),
-          placeholder = if (none) t("(none)") else t("(default)"))
-      })
-    .tpl_none_wrap(w, input_id, type, prm, unset, t)
+    s <- .field_tpl_shown(value, prm)
+    fc <- field_ctx("template", lang = lang, label = label, prm = prm, data = data,
+                    dataset = dataset, populations = if (type %in% c("pick", "picks")) pop_choices(),
+                    params = params, args = args, rows = rows, say_first = say_first, none = none)
+    # (the suggestion of a field with no value, grey: columns and levels
+    # from the dialog's data; a required pick of the study's populations
+    # from the report's purpose; a required pick of a variable's values
+    # (its choices word levels(...): a parameter's PARAMCD) from those
+    # values -- the only one is its value)
+    blank <- !is.null(tpl) && .tpl_blank(s$shown)
+    fc$suggest <- switch(type,
+      vars = , var = , chips = , levels = if (blank) {
+        tpl_suggestion(tpl, prm$name, params, args, dataset)
+      } else character(),
+      pick = if (isTRUE(prm$required) && blank && .field_tpl_offers(prm, "populations")) {
+        .tpl_suggest_population(rv$p, tpl, add_row_desc(shiny::isolate(current())))
+      } else if (isTRUE(prm$required) && .field_tpl_offers(prm, "levels") && !length(as.character(s$shown))) {
+        u <- unique(as.character(unlist(.field_tpl_pick_choices(prm, fc))))
+        u <- u[!is.na(u) & nzchar(u)]
+        fc$choices <- c("", u)
+        structure(u, use = TRUE)
+      } else character(),
+      character())
+    # (a !series default: the series' value shown light, as candidates --
+    # only an entry typed over is the report's, canon 1.39)
+    if (identical(type, "table") && !s$unset && !is.null(name)) {
+      fc$candidates <- .tpl_series_value(rv$p$spec$study, name, prm)
+    }
+    field_ui(input_id, prm$name, prm, value, fc)
   }
   # The new report's dialog: the templates of each kind, a searchable list
   # with a line on each; the required arguments of each template, below it
@@ -757,7 +624,7 @@
     to_prm <- .tpl_params(to)
     keep <- tpl_switch_keep(tp, to_prm)
     set <- tpl_switch_set(tp, id)
-    drop <- setdiff(tpl_changed(tp), c(keep, "population"))
+    drop <- setdiff(tpl_changed(tp), c(keep, tpl_set_args(tp, to_prm)))
     shiny::showModal(shiny::modalDialog(
       title = sprintf(t("Change the template to %s"), to),
       shiny::p(t("Arguments kept:"), " ",
@@ -783,20 +650,25 @@
     asks <- names(to_prm)[vapply(to_prm, function(x) isTRUE(x$required) && is.null(x$default), NA)]
     given <- names(tp$args)[!vapply(tp$args, is.null, NA)]
     carry <- names(tp$args)[names(tp$args) %in% c(tpl_changed(tp), intersect(given, asks))]
-    setdiff(intersect(carry, names(.tpl_shown(to_prm))), "population")
+    setdiff(intersect(carry, names(.tpl_shown(to_prm))), tpl_set_args(tp, to_prm))
+  }
+  # (the two templates' arguments of role population: the set, the report's)
+  tpl_set_args <- function(tp, to_prm) {
+    c(tryCatch(.tpl_role_arg(.tpl_params(tp$name)), error = function(e) NULL), .tpl_role_arg(to_prm))
   }
   tpl_changed <- function(tp) {
     tflspec::.tpl_changed_args(.tpl_write_args(list(name = tp$name), tp$args), rv$p$spec$study)
   }
   # (the report's set, kept over the switch, whatever the two templates say
   # of it: as its file says it, .o_population() -- else, an older file's,
-  # the old template's `population` argument; NA none.  The setter writes
-  # it for the new template: on a figure's data (no join step, canon 11-15),
-  # in a table's `common:`, and as its `population` argument where it takes
-  # one)
+  # the old template's argument of role population (.o_arg_population());
+  # NA none.  The setter writes it for the new template: on a figure's data
+  # (no join step, canon 11-15), and as its argument of role population
+  # where it has one)
   tpl_switch_set <- function(tp, id) {
-    pid <- .o_population(rv$p$spec$outputs[[id]])
-    if (is.na(pid)) pid <- as.character(tp$args$population %||% NA_character_)[1L]
+    o <- rv$p$spec$outputs[[id]]
+    pid <- .o_population(o)
+    if (is.na(pid)) pid <- .o_arg_population(o)
     if (is.na(pid) || !nzchar(pid)) NA_character_ else pid
   }
   shiny::observeEvent(input$tpl_switch_cancel, tpl_ver(tpl_ver() + 1L))
@@ -857,25 +729,6 @@
     tpl_card_drawn(id)
     card
   }
-  # the data step's analysis set of a template that hides it (demog): the
-  # report's population, set as the report list sets it
-  shiny::observeEvent(input$tpl_report_pop, {
-    id <- current()
-    tp <- .tpl_of(rv$p, id %||% "")
-    if (is.null(tp) || !.tpl_pop_of_report(.tpl_params(tp$name))) return()
-    o <- rv$p$spec$outputs[[id]]
-    sel <- input$tpl_report_pop %||% ""
-    now <- .o_population(o)
-    if (identical(sel, if (is.na(now)) "" else now)) return()
-    p2 <- guarded(.write_report_population(rv$p, id, if (nzchar(sel)) sel else NA_character_,
-                                           output = o))
-    if (is.null(p2)) return()
-    rv$p <- p2
-    rv$bver <- rv$bver + 1L
-    rv$status_ver <- rv$status_ver + 1L
-    tpl_ver(tpl_ver() + 1L)
-    bump()
-  }, ignoreInit = TRUE)
   # The data step's rows of a template report (R/data_card.R): the
   # template's data: rows and the rows the report adds, a card each, drawn
   # from the data row's definitions; a field writes its key alone into the
@@ -894,7 +747,9 @@
     if (!length(rows) && !length(attr(rows, "kept"))) return(NULL)
     list(tp = tp, own = own, rows = rows)
   }
-  tpl_dc_ui <- function(id, args, prm) {
+  # `here`: the step's arguments, `param_ui`, `ask`: .dcard_card()'s.  The
+  # result's attribute "placed": the arguments put in the rows' fields
+  tpl_dc_ui <- function(id, args, prm, here = character(), param_ui = NULL, ask = character()) {
     st <- tpl_dc_state(id)
     defs <- .dcard_defs()
     if (is.null(st) || is.null(defs)) return(NULL)
@@ -903,7 +758,8 @@
     pops <- as.character(.study_set_rows(rv$p)$population_id)
     tpl_dc_observe(vapply(st$rows, function(r) r$cid, ""), defs$name)
     tpl_dc_observe_add(.dcard_kinds(defs))
-    .dcard_ui(st$rows, defs, function(i) {
+    places <- .dcard_places(st$rows, defs, here)
+    structure(.dcard_ui(st$rows, defs, function(i) {
       .dcard_sources(st$rows, i, ds, pops, cols = function(x) names(d[[toupper(x)]]),
                      fill = function(x) .tpl_fill_one(x, args, prm))
     }, lang, st$tp$name,
@@ -912,7 +768,7 @@
     drawn = names(.tpl_shown(prm)),
     kind_of = function(i) {
       .dcard_kind(st$rows, i, defs, fresh = tpl_dc_fresh[[paste0(id, "\r", st$rows[[i]]$id)]])
-    })
+    }, places = places, param_ui = param_ui, ask = ask), placed = unlist(places, use.names = FALSE))
   }
   # (the report's data: written; `redraw` FALSE: the cards stay as they
   # are, a field typed in keeps its focus)
@@ -1008,25 +864,14 @@
     }
   }
   # The required values of a template report still empty (2-4-1): each
-  # with the step it is put in and its field's id -- the order the builder
-  # shows them in: the report's set, then the arguments
+  # with the step it is put in and its field's id
   tpl_missing_items <- function(id, p = rv$p) {
     tp <- if (!is.null(id)) .tpl_of(p, id)
     if (is.null(tp)) return(list())
-    prm_all <- .tpl_params(tp$name)
-    prm <- .tpl_shown(prm_all)
-    miss <- .tpl_missing(tp$name, tp$args, p$spec$study)
-    if (.tpl_pop_of_report(prm_all)) {
-      pid <- .o_population(p$spec$outputs[[id]])
-      if (is.na(pid) || !nzchar(pid)) miss <- c("population", miss)
-    }
-    lapply(unique(miss), function(a) {
-      sec <- if (identical(a, .tpl_role_arg(prm_all)) && .tpl_pop_of_report(prm_all)) "data" else
-        .tpl_arg_section(tp$name, a)
+    lapply(unique(.tpl_missing(tp$name, tp$args, p$spec$study)), function(a) {
+      sec <- .tpl_arg_section(tp$name, a)
       if (!sec %in% names(.step_labels)) sec <- "content"
-      fid <- if (identical(a, "population") && is.null(prm[[a]])) "tpl_report_pop" else
-        tpl_iid(tp$name, a)
-      list(arg = a, step = sec, field = fid)
+      list(arg = a, step = sec, field = tpl_iid(tp$name, a))
     })
   }
   # what they are, said once the same way in the builder's head and in the
@@ -1062,7 +907,6 @@
     prm <- .tpl_shown(prm_all)
     tpl_observe(tp$name, prm)
     args <- tp$args
-    dataset <- args$data %||% prm$data$default
     # (the template's data rows and the report's own: their ids the report's
     # data, their datasets the columns a vars(<id>) offers)
     drows <- .tpl_data_rows(tp$name, args, prm_all, own = .dcard_own(p$spec$outputs[[id]]))
@@ -1071,18 +915,6 @@
     # (the required arguments empty, said in the step they are drawn in)
     miss_all <- miss
     miss <- miss[vapply(miss, function(a) .tpl_arg_section(tp$name, a), "") %in% part]
-    # (a template whose analysis set is the report's population: chosen in
-    # the data step, written as the report's `population:`)
-    pop_of_report <- part %in% c("data", "head") && .tpl_pop_of_report(prm_all)
-    if (pop_of_report) {
-      pid <- .o_population(p$spec$outputs[[id]])
-      if (is.na(pid)) pid <- ""
-      if (!nzchar(pid)) {
-        miss <- c("population", miss)
-        miss_all <- c("population", miss_all)
-      }
-      pop_of_report <- part == "data"
-    }
     kind <- report_info(p, id)$type
     study <- p$spec$study
     # where a value comes from: this report / the study standard / the
@@ -1123,7 +955,7 @@
         }
         return(tag)
       }
-      own_word <- t(if (identical(kind, "table")) "This table" else "This report")
+      own_word <- .report_own_word(kind, t)
       # (tflspec cannot say: the text it was)
       if (identical(og$from, "own")) {
         return(.tpl_from_badge(own_word, "own", if (!is.null(over)) paste(own_word, "\u2014", over)))
@@ -1136,7 +968,8 @@
     }
     # (a key argument's marker, small, beside its label)
     key_tag <- function(x) .tpl_key_tag(x, t)
-    row <- function(a, upper) {
+    # (`lab`: a data row's field it is the value of, R/data_card.R)
+    row <- function(a, upper, lab = NULL) {
       x <- prm[[a]]
       og <- .tpl_arg_origin(study, x, args, filled)
       sv <- if (identical(og$from, "study")) og$study
@@ -1144,12 +977,14 @@
       # (a field as a card's: the one rule of .builder_cards_css, #1234)
       # (`tpl`: an empty one with no default offers the template's suggestion,
       # never filled in -- the add dialog's, moved here, 2-4-1)
-      w <- tpl_widget(tpl_iid(tp$name, a), x, args[[a]] %||% sv, dataset, params = prm,
+      w <- tpl_widget(tpl_iid(tp$name, a), x, args[[a]] %||% sv, params = prm,
                       args = args, rows = drows, name = tp$name, tpl = tp$name,
                       none = !is.null(nk),
                       # (its marks on the right of the label's line, as a field's switches)
-                      label = shiny::span(class = "rp-tpl-arg-head", tpl_label(x, nk),
-                                          shiny::span(class = "rp-tpl-arg-marks", key_tag(x), from_of(a))))
+                      label = shiny::span(class = "rp-tpl-arg-head", tpl_label(x, nk, lab),
+                                          # (a data row's field: no "Main", its card says which are)
+                                          shiny::span(class = "rp-tpl-arg-marks",
+                                                      if (is.null(lab)) key_tag(x), from_of(a))))
       back <- if (upper && !isTRUE(x$required) && a %in% chg) shiny::tags$button(
         type = "button", class = "btn btn-sm btn-outline-secondary rp-tpl-revert",
         title = t("Back to the default (the line is taken out of args)"),
@@ -1160,8 +995,8 @@
                  shiny::div(style = "min-width: 0", .tpl_arg_marks_line(w, back)))
     }
     # a section's arguments: those required, given or key, then the others folded
-    block <- function(secs, head = NULL) {
-      nm <- names(prm)[sec_of %in% secs]
+    block <- function(secs, head = NULL, skip = NULL) {
+      nm <- setdiff(names(prm)[sec_of %in% secs], skip)
       if (!length(nm)) return(NULL)
       g <- .tpl_card_groups(prm[nm], args, chg)
       up <- g$up
@@ -1177,7 +1012,16 @@
           shiny::div(class = "mt-2", lapply(low, row, upper = FALSE))))
     }
     # the data step's rows, a card each (R/data_card.R)
-    dcard <- if (part == "data") shiny::isolate(tpl_dc_ui(id, args, prm_all))
+    dcard <- if (part == "data") shiny::isolate(tpl_dc_ui(
+      id, args, prm_all, here = names(prm)[sec_of %in% part], ask = miss_all,
+      param_ui = function(a, label) {
+        # (one under a longer text: its own meaning, its name the mark after it)
+        # (a meaning that ends with the name: without it, as builder_label() does)
+        say <- sub(sprintf("\\s*[(\uff08]%s[)\uff09]$", gsub(".", "[.]", a, fixed = TRUE)), "",
+                   .label_text(.tpl_arg_heading(prm[[a]], t), lang))
+        row(a, upper = TRUE, lab = label %||%
+              shiny::span(class = "rp-label rp-label-arg", shiny::span(class = "rp-meaning", say)))
+      }))
     # (this step's ones, said as the head says them)
     missing_alert <- if (length(miss)) {
       tpl_missing_alert(Filter(function(x) identical(x$step, part), tpl_missing_items(id, p)))
@@ -1194,6 +1038,16 @@
                                       .tpl_conditions(p, id, part))) {
         return(NULL)
       }
+      # (the data step: a frame a data row, the step's arguments in their
+      # fields -- no frame round them, no list of arguments (spec 3-6-6-1);
+      # an argument no row reads in a frame of its own after them)
+      cond <- .tpl_conditions_ui(.tpl_conditions(p, id, part), t, tp$name, part, lang)
+      if (!is.null(dcard)) {
+        rest <- block(part, skip = attr(dcard, "placed"))
+        gap <- function(x) if (!is.null(x)) shiny::div(class = "mb-2", x)
+        return(shiny::tagList(gap(missing_alert), dcard, if (length(rest)) bslib::card(
+          class = "mb-2", bslib::card_body(gap = ".5rem", rest)), cond))
+      }
       return(bslib::card(
         class = "mb-2 border-primary",
         bslib::card_header(shiny::strong(sprintf(t("Template arguments: %s"), .tpl_step_word[[part]]))),
@@ -1204,14 +1058,10 @@
           # (the analysis set is the template's argument of role population,
           # drawn by its definition among the step's arguments; no line of
           # its own above them)
-          if (pop_of_report) shiny::selectInput("tpl_report_pop", tpl_label(.tpl_role_param(prm_all)),
-                                                pop_choices(pid),
-                                                selected = pid, width = "100%"),
-          dcard,
           block(part),
           # (the template's items placed only when a param says so, and why
           # one is left out: plan 18.2)
-          .tpl_conditions_ui(.tpl_conditions(p, id, part), t, tp$name, part, lang),
+          cond,
           if (none) shiny::p(class = "small text-muted mb-0", t("This template has no arguments in this step.")))))
     }
     # (the head: "to check", the required arguments empty in any step, each a
