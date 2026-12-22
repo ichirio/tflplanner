@@ -295,7 +295,8 @@ ard_rows <- function(x, sheet, output_id = "") {
   ids[vapply(ids, function(id) id %in% sure || .makes_ard(x, id), NA)]
 }
 
-# The ARD definition `spec` with the study's figures named: a figure's ARD
+# The ARD definition `spec` with the study's ADaM metadata and its figures
+# named: a figure's ARD
 # program makes only the values and the models its ARD reads, the others are
 # made by the figure's own program (tflspec SR1203)
 .with_figures <- function(spec, x) {
@@ -304,6 +305,10 @@ ard_rows <- function(x, sheet, output_id = "") {
   type <- a$type %||% rep(NA_character_, NROW(a))
   ids <- as.character(unique(stats::na.omit(a$output_id[type %in% c("value", "model")])))
   spec$figures <- ids[vapply(ids, function(id) identical(report_info(x, id)$type, "figure"), NA)]
+  # (the study's ADaM metadata, as the preview's definition has it: a variable
+  # a code list maps is listed, so the program keeps its zero rows as the
+  # preview does, and the fingerprint is the same)
+  if (inherits(x$spec$study, "tfl_study_spec")) spec$adam_meta <- tflspec::.adam_meta_used(x$spec$study)
   spec
 }
 
