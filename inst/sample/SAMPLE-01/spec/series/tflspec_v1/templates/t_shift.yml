@@ -51,7 +51,7 @@ params:
     choices: populations
     default: !series population_safety
     step: data
-    tier: usual
+    tier: key
     description: The analysis set adsl_sub keeps (data.yml's populations).
   where:
     type: r
@@ -125,7 +125,7 @@ params:
     choices: vars(rec_sub)
     default: PARAMCD
     step: analysis
-    tier: usual
+    tier: key
     description: The parameter, a page and an analysis each.
   missing_row:
     type: logical
@@ -272,7 +272,7 @@ params:
       - {line: "2", cols: .values, span: each, text: "{col}"}
     instead_of: [heading, post_header, group_header]
     step: content
-    tier: other
+    tier: key
     description: "The whole column header, one row a cell (line, cols, span,
       text), as the tables sheet's col_header; the default is the header
       heading, group_header and post_header make (span {by}: the group
@@ -307,7 +307,7 @@ params:
     input: text
     default: !series count_cell
     step: content
-    tier: usual
+    tier: key
     description: The cell template of a count; the series' count_cell by
       default.
   page_heading:
