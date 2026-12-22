@@ -39,8 +39,6 @@
 "Default when the study standard (%s) is undefined","試験標準（%s）未定義の時のデフォルト値"
 "Uses the study standard's %s when it is defined.","試験標準の %s が定義されていればそれを使います。"
 "YAML: a `name: value` line each; `!r code` is raw R","YAML：「名前: 値」の行を並べます。`!r コード` は R のコードそのままです"
-"Main","主要"
-"A setting often changed in this report; shown on top even at its default.","この帳票でよく変える引数。デフォルト値のままでも上に出します"
 "Not arguments of this template, kept as written (the run stops on them): %s","このテンプレートの引数ではありません。書かれたまま残します（実行はここで止まります）: %s"
 "The report's purpose does not say its analysis set: choose it.","帳票の目的からは解析対象集団が決まりません。選んでください。"
 "The study has no analysis set registered for the report's purpose: choose one.","この帳票の目的に合う解析対象集団が試験に登録されていません。選んでください。"
