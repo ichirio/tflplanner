@@ -13,7 +13,9 @@
 # The columns' order comes from the study's code lists (study$adam's
 # levels), not from an argument; a study with no code list for `across`
 # gets them in the order they first come in the data.  A value of the code
-# list with no record has no column yet (rtfreporter#1204).
+# list with no record has its column too, empty (plan_levels() of the data's
+# code-list levels: listed_levels()); a list the report's `where` narrows
+# does not bring back the values it left out.
 # The listing is a table of values, one variable's value a column: it is
 # not a plan_listing (rtfreporter's plan_append does not take one).  A
 # listing of free columns with a summary is two reports, l_records
@@ -309,6 +311,9 @@ derive:
   # plan_empty's arguments, or nothing (no card): the sentence alone, no
   # column header
   ls_empty: {if: "{empty_text}", then: {text: "{empty_text}", position: replace}}
+  # the column key's levels: its code list's (a map: the key, its values)
+  across_rows: {value: [{name: "{across}", levels: !r 'listed_levels(data[["{across}"]])'}]}
+  across_levels: {pairs: "{across_rows}", key: name, value: levels}
 data:
   - id: adsl_sub
     from: "{subject_from}"
@@ -337,6 +342,10 @@ content:
   # (the listing reads the records of rec_sub; the summary part the ARD)
   - rework: {source: dataset, data: rec_sub}
   - table_plan: {cols: "{across}", rows: {subject: !r '~ "{subject}"'}, value: "{value}"}
+  # (the code list's values no record has are columns too, empty; none
+  # without a code list: listed_levels() gives NULL)
+  - plan_levels: "{across_levels}"
+    id: levels
   - plan_cells: {default: "{value_cell}", na: "{na}"}
     id: cells
   - plan_append:
