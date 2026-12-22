@@ -3,10 +3,10 @@
 # power cut, out of memory) left the study folder with some files of the new
 # save and some of the old.  So before its first write or unlink in the
 # study folder the save writes its journal there, <study>/.tflplanner-saving.rds
-# (who saves, every file's bytes as before, and the state file's md5), and
+# (who saves, every file's bytes as before, and a number of its own), and
 # removes it after the state is written: the state is the commit.  A journal
-# there with nobody saving, the state still the one before, is a save that
-# did not finish, and its files are put back from it; the state another, the
+# there with nobody saving, the state not of its number, is a save that did
+# not finish, and its files are put back from it; the state of its number, the
 # save finished and only its journal was left.  Another computer's process
 # cannot be looked at: its journal an hour old by the folder's own clock
 # counts as ended, so a save makes sure its journal is still there before
@@ -70,13 +70,15 @@
        boot = m$boot, pid = Sys.getpid(), created = .proc_created(Sys.getpid()),
        started = format(now, "%Y-%m-%d %H:%M:%S"),
        tflplanner = as.character(utils::packageVersion("tflplanner")), state = state,
-       state_md5 = unname(tools::md5sum(state)), files = snap)
+       files = snap)
 }
 
 # TRUE when the save of `job` wrote its state: it is committed, its journal
-# only left.  A state file not there (another home) says nothing: not.
+# only left.  The state names the save that wrote it (.write_state()): one
+# of another home, or saved by others since, is not this save's.
 .save_committed <- function(job) {
-  file.exists(job$state) && !identical(unname(tools::md5sum(job$state)), job$state_md5)
+  file.exists(job$state) && identical(tryCatch(
+    jsonlite::fromJSON(job$state, simplifyVector = FALSE)$save, error = function(e) NULL), job$id)
 }
 
 # The journal written: there, it is complete.  Stops (nothing changed) when
@@ -209,8 +211,7 @@
     return(list(state = "unreadable", job = NULL))
   }
   m <- .this_machine()
-  same <- identical(job$host, m$host) && identical(job$sysname, m$sysname) &&
-    isTRUE(abs(job$boot - m$boot) <= 2)
+  same <- identical(job$host, m$host) && identical(job$sysname, m$sysname)
   age <- if (!same) .journal_age(root) else NA_real_
   state <- if (!same) {
     if (isTRUE(age >= .journal_stale)) "dead" else "unknown"
@@ -222,7 +223,10 @@
       "dead"
     } else if (!isTRUE(is.finite(job$created))) {
       "unknown"
-    } else if (abs(now - job$created) >= 1) {
+    } else if (abs(now - job$created) >= 1 &&
+                 !isTRUE(abs((now - m$boot) - (job$created - job$boot)) < 1)) {
+      # (another process has its number, or the computer was started again.
+      # The same time since the start is the same process: the clock was set)
       "dead"
     } else if (job$pid == Sys.getpid() && !isTRUE(.saving[[.journal_key(root)]])) {
       "dead"

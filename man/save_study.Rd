@@ -64,8 +64,8 @@ ends before that, the next open (or save) of the study on the same
 computer puts the files back as they were, keeps the replaced ones in
 \code{.unfinished-save/} and says that the save's changes are lost.  While
 another process is saving the study, opening and saving stop (class
-\code{tflplanner_save_unfinished}).  A journal of another computer (also this
-one restarted) stops them for an hour, then counts as ended; a save whose
+\code{tflplanner_save_unfinished}).  A journal of another computer stops them
+for an hour, then counts as ended; a save whose
 journal is taken away meanwhile stops, writing nothing more (class
 \code{tflplanner_save_overtaken}).
 }

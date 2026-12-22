@@ -40,8 +40,8 @@ print.rtfstudy <- function(x, ...) {
 #' computer puts the files back as they were, keeps the replaced ones in
 #' `.unfinished-save/` and says that the save's changes are lost.  While
 #' another process is saving the study, opening and saving stop (class
-#' `tflplanner_save_unfinished`).  A journal of another computer (also this
-#' one restarted) stops them for an hour, then counts as ended; a save whose
+#' `tflplanner_save_unfinished`).  A journal of another computer stops them
+#' for an hour, then counts as ended; a save whose
 #' journal is taken away meanwhile stops, writing nothing more (class
 #' `tflplanner_save_overtaken`).
 #'
@@ -227,7 +227,7 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   .code_hash_flush()
   .save_step("before commit")
   still_mine()
-  .write_state(study, home)
+  .write_state(study, home, save = job$id)
   done <- TRUE
   .save_step("committed")
   # (one that cannot be removed: the next open sees the state written)
@@ -241,15 +241,12 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   invisible(study)
 }
 
-# The files a save writes: those at the study's top (study.yml ...), and
-# under spec/ and programs/ (paths relative to the study).  Not the save's
-# own journal (.unfinished-save/ is a folder, so not a top file either),
-# nor the folders a save only adds copies to: nothing in them is ever taken
-# away by putting a save back.
+# The files a save may write: study.yml, and what is under spec/ and
+# programs/ (paths relative to the study).  Another file at the study's top
+# is the user's own: not kept, not put back.  Nor the folders a save only
+# adds copies to: nothing in them is ever taken away by putting a save back.
 .save_files_now <- function(root) {
-  top <- list.files(root, all.files = TRUE, no.. = TRUE)
-  top <- top[!dir.exists(file.path(root, top))]
-  top <- top[top != .journal_name & !startsWith(top, paste0(.journal_name, ".tmp-"))]
+  top <- .study_file()[file.exists(file.path(root, .study_file()))]
   sub <- unlist(lapply(c("spec", "programs"), function(d) {
     if (!dir.exists(file.path(root, d))) return(character())
     file.path(d, list.files(file.path(root, d), recursive = TRUE, all.files = TRUE))

@@ -72,7 +72,7 @@ test_that("a save cut at any point is put back at the next open, or is the finis
   id <- s$meta$study_id
   root <- s$path
   # (a file with CRLF ends and non-ASCII text: it comes back byte for byte)
-  note <- file.path(root, "note.txt")
+  note <- file.path(root, "programs", "note.txt")
   writeBin(c(charToRaw("a\r\n"), as.raw(c(0xc3, 0xa9, 0x0d, 0x0a))), note)
   before <- journal_files(root)
   journal <- file.path(root, ".tflplanner-saving.rds")
@@ -97,11 +97,16 @@ test_that("a save cut at any point is put back at the next open, or is the finis
   out <- journal_child(home, id, "save", "before commit")
   expect_match(out, "CUT")
   writeBin(charToRaw("edited after the crash\n"), note)
+  # (the user's own file at the study's top, put there since: left alone)
+  own <- file.path(root, "letter.txt")
+  writeLines("mine", own)
   unlink(file.path(root, ".unfinished-save"), recursive = TRUE)
   out <- journal_child(home, id, "open", "recover", 2L)
   expect_match(out, "CUT")
   expect_true(file.exists(journal))
   expect_message(open_study(id), "did not finish")
+  expect_identical(readLines(own), "mine")
+  unlink(own)
   expect_identical(journal_files(root), before)
   kept <- list.files(file.path(root, ".unfinished-save"), "^note[.]txt$", recursive = TRUE,
                      full.names = TRUE)
@@ -230,6 +235,27 @@ test_that("a save going on or not known to have ended stops; an ended one is put
              state = file.path(home, "elsewhere", "state.json"))
   expect_identical(cond(run_batch(s, "ard"))$state, "dead")
   expect_message(open_study(id), "did not finish")
+  expect_identical(journal_files(s$path), before)
+
+  # this computer started again since (another start, another process with
+  # the number): ended at once; its clock set meanwhile: still going on
+  m <- .this_machine()
+  now <- .proc_created(other$get_pid())
+  job <- arm(boot = m$boot - 5000, created = now - 4000)
+  expect_message(open_study(id), "did not finish")
+  expect_identical(journal_files(s$path), before)
+  job <- arm(boot = m$boot - 500, created = now - 500)
+  expect_identical(cond(open_study(id))$state, "running")
+  writeBin(job$files[["study.yml"]], yml)
+  unlink(journal)
+
+  # another computer's, with a home of its own at the same path as here: the
+  # state here is not that save's, so it is not taken for finished
+  arm(host = "elsewhere")
+  Sys.setFileTime(journal, Sys.time() - 7200)
+  st <- .state_file(id, home)
+  cat("\n", file = st, append = TRUE)
+  expect_message(open_study(id), "changes are lost")
   expect_identical(journal_files(s$path), before)
 
   # this process's own pid: going on only while it saves

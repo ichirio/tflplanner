@@ -618,7 +618,8 @@ studies_root <- function(home = tflplanner_home()) {
 # (#274): written after the files, so what is recorded is what is on disk.
 # A change of the fingerprints only (a workbook saved again unchanged) is
 # written without a history entry.
-.write_state <- function(study, home = tflplanner_home()) {
+# (`save`: the save that writes it, its journal's number -- R/save_journal.R)
+.write_state <- function(study, home = tflplanner_home(), save = NULL) {
   on.exit(.state_remember(study, home), add = TRUE)
   id <- study$meta$study_id
   dir <- .store_dir(id, home)
@@ -627,8 +628,10 @@ studies_root <- function(home = tflplanner_home()) {
   f <- .state_file(id, home)
   new <- .state_of(study)
   new$files <- .spec_fingerprints(study$path)
+  new$save <- save
   body <- function(x) {
     x$saved <- NULL
+    x$save <- NULL
     x$tflplanner <- NULL
     x$files <- NULL
     x$format <- NULL
