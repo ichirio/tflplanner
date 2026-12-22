@@ -759,13 +759,6 @@ company_standards <- function(home = tflplanner_home()) {
   if (length(v) && !is.na(v) && nzchar(v)) v else default
 }
 
-# What a new report of the open study starts with: the settings of the study's
-# copy of its series (spec 1-2-9-2), as its programs read them; the company
-# standards' with no study open
-.study_setting <- function(key, default = NA_character_) {
-  .std_setting(key, default, std = list(settings = .study_part("settings")))
-}
-
 # a grid column's dropdown values from the standards
 .std_choices <- function(sheet) {
   ch <- company_standards()$choices
