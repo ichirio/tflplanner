@@ -9,7 +9,7 @@ skip_on_cran()
 .rv_ui_study <- function() {
   p <- add_output(new_planner(), "T1", type = "table", description = "one",
                   population = "SAF")
-  p <- add_output(p, "T2", type = "table", description = "two")
+  p <- add_output(p, "T2", type = "table")
   p <- add_output(p, "L1", type = "listing", description = "a listing", at = "end")
   p$ard$populations <- .normalize_ard_sheet(
     data.frame(population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""),
@@ -33,7 +33,7 @@ test_that("one review for the app: the tab, the counts in the picker and the rep
     session$elapse(2100)
     r <- review_now()
     expect_s3_class(r, "tfl_review")
-    # T2: no title, no analyses; L1: no columns; ADSL: no file (D01);
+    # T2: no title (no label), no analyses; L1: no columns; ADSL: no file (D01);
     # T1: SEX grouped by TRT01A and analysing it (A06)
     expect_true(all(c("R01", "R06", "D01", "A06") %in% r$rule))
     # the report head: T1's counts, each a way to the tab

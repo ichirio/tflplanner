@@ -305,18 +305,35 @@ test_that("R01: a study header that prints the report's title ({OUTPUT_TITLE}) g
   p <- add_output(p, "T2", type = "table", description = "two", population = "SAF")
   p <- set_sheet_rows(p, "header", NA, data.frame(line = "1", center = "{OUTPUT_TITLE}"))
   p <- set_sheet_rows(p, "tokens", "T1", data.frame(name = "OUTPUT_TITLE", value = "Age"))
-  testthat::local_mocked_bindings(tfl_report_tokens = function(spec, output_id, ...) {
-    c(OUTPUT_LABEL = paste("Table", output_id), OUTPUT_TITLE = if (output_id == "T1") "Age" else "")
-  }, .package = "tflspec")
   r <- review_problems(p, lang = "en")
-  # T1 has a title the header prints; T2's is empty: still none
+  # T1 has a title the header prints; T2 has none
   expect_false(.has(r, "R01", "T1"))
   expect_true(.has(r, "R01", "T2", "titles"))
   rd <- .title_token_reader(p)
   expect_true(rd("T1"))
   expect_false(rd("T2"))
-  # (a study header without {OUTPUT_TITLE}: no report's tokens read at all)
+  # the study's row gives one to a report with no row of its own; a blank or
+  # "(none)" row of its own gives none (as its program has it, #1207)
+  p3 <- set_sheet_rows(p, "tokens", NA, data.frame(name = "OUTPUT_TITLE", value = "Study"))
+  p3 <- set_sheet_rows(p3, "tokens", "T1", data.frame(name = "OUTPUT_TITLE", value = "(none)"))
+  rd <- .title_token_reader(p3)
+  expect_false(rd("T1"))
+  expect_true(rd("T2"))
+  # (a study header without {OUTPUT_TITLE}: no title from the tokens)
   p2 <- set_sheet_rows(p, "header", NA, data.frame(line = "1", center = "{STUDY_ID}"))
-  testthat::local_mocked_bindings(tfl_report_tokens = function(...) stop("read"), .package = "tflspec")
   expect_false(.title_token_reader(p2)("T1"))
+})
+
+test_that("R01: in a study of YAML SPEC whose header prints {OUTPUT_TITLE}, a report's label is its title (DMY-001, #1203 G13)", {
+  home <- local_home()
+  root <- withr::local_tempdir()
+  made <- suppressMessages(create_ai_sample_study(series = test_series, root = root, home = home))
+  p <- made$study$planner
+  tpl <- list(name = paste0(test_series, "/t_summary"), by = "TRT01A", continuous = "AGE")
+  p <- add_output(p, "14.1.1", "Demographic Characteristics", template = tpl)
+  p <- add_output(p, "14.1.2", template = tpl)
+  r <- review_problems(p, lang = "en")
+  # the header prints the label of 14.1.1; 14.1.2 has none
+  expect_false(.has(r, "R01", "14.1.1"))
+  expect_true(.has(r, "R01", "14.1.2", "titles"))
 })
