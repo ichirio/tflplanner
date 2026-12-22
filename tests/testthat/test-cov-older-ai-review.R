@@ -124,6 +124,8 @@ test_that("a sheet that is not the spec's is K01, a column that is not is K02", 
   expect_identical(k01$sheet, "Notes")
   expect_identical(k01$who, "ai")
   k02 <- r[r$rule == "K02", ]
+  # (the ards sheet's `by`, a call's key, is none: its columns are open)
+  expect_true("by" %in% names(sh$ards))
   expect_identical(k02$sheet, "tables")
   expect_identical(k02$field, "comment")
 })
