@@ -267,9 +267,9 @@ test_that("step 3's form in the app: an argument, a line, the style, the study s
     session$setInputs(pg_edit = list(kind = "line", band = "header", line = "first:2", part = "left",
                                      value = "Protocol X", n = 5))
     session$elapse(3000)
-    # (the report's YAML says it, and the form shows it.  The first page's
-    # sample reads the sheets' view, where tflspec's spec-to-sheets step does
-    # not yet carry a report's first / last line overrides: not asserted)
+    # (the report's YAML says it, the form shows it, and the first page's
+    # sample prints it)
+    expect_match(output$page_sample$html, "Protocol X", fixed = TRUE)
     expect_identical(rv$p$spec$outputs[["T-14-1-1"]]$page$header$first[["2"]]$left, "Protocol X")
     expect_match(output$page_form$html, 'value="Protocol X"', fixed = TRUE)
     session$setInputs(pg_act = list(act = "drop", band = "header", line = "first:2", n = 6))

@@ -242,6 +242,21 @@ header_token_labels <- function(choices, tokens = NULL) {
   d
 }
 
+# The lines of a band as the report will print them: the report's own over
+# its template's chain and the study's copy of its series, from the spec the
+# program is written from (.pgs_lines(), as step 4's form reads them; the
+# sheets hold reports only, so .page_lines() alone has no template's header).
+# Without a study spec, the sheets' (.page_lines())
+.page_sample_lines <- function(x, sheet, output_id) {
+  sp <- tryCatch(.code_spec(x), error = function(e) NULL)
+  if (!is.null(sp$outputs[[output_id]])) {
+    sp$style_edits <- x$style_edits
+    d <- tryCatch(.pgs_lines(sp, output_id, sheet), error = function(e) NULL)
+    if (!is.null(d)) return(d[!d$omitted, c("line", .toc_cells), drop = FALSE])
+  }
+  .page_lines(x, sheet, output_id)
+}
+
 # A page's sample in HTML: each line in three parts (left, centre, right),
 # the {PLACEHOLDERS} filled as a first page would have them.
 .page_sample_html <- function(x, output_id, study_id, body, program = "",
@@ -287,7 +302,7 @@ header_token_labels <- function(choices, tokens = NULL) {
     s
   }
   block <- function(sheet, cls) {
-    d <- .page_lines(x, sheet, output_id)
+    d <- .page_sample_lines(x, sheet, output_id)
     for (k in .toc_cells) if (!k %in% names(d)) d[[k]] <- rep(NA_character_, nrow(d))
     d <- d[!vapply(seq_len(nrow(d)), function(i)
       empty(unlist(d[i, .toc_cells])), NA), , drop = FALSE]
