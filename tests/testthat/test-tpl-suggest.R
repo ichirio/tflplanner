@@ -118,10 +118,3 @@ test_that("the dataset a template reads: its first dataset pick (choices study_d
   expect_identical(.tpl_source_dataset(list(), mine), "ADAE")
   expect_identical(.tpl_dataset_args(list()), character())
 })
-
-test_that("a template's data stage, by its defs: its dataset pick and its pick of a variable's values", {
-  expect_identical(.tpl_data_stage_args(.tpl_params("tflspec_v1/f_km")),
-                   c(dataset = "from", param = "param"))
-  expect_identical(.tpl_data_stage_args(.tpl_params("tflspec_v1/t_summary")),
-                   c(dataset = "from", param = NA_character_))
-})

@@ -274,13 +274,12 @@ dc_server_report <- function(study_id, env = parent.frame()) {
   suppressMessages(create_sample_study(run = FALSE, home = home, study_id = study_id))
   home
 }
-dc_open <- function(session, nm = "tflspec_v1/t_summary") {
+dc_open <- function(session, output, nm = "tflspec_v1/t_summary") {
   session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "DC-1",
                     modal_desc = "", modal_tpl_table = nm)
-  ins <- list("TRT01A", "SAF", "AGE")
-  names(ins) <- paste0("mtpl_", .tpl_id_part(nm), "__", c("by", "population", "continuous"))
-  do.call(session$setInputs, ins)
-  session$setInputs(add_ok = 1)
+  suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
+  # (its arguments put in the builder after Add, spec 2-4-1)
+  tpl_fill(session, output, "T-DC-1", list(by = "TRT01A", population = "SAF", continuous = "AGE"))
   session$setInputs(target = "T-DC-1", nav = "make", step = "data")
   session$flushReact()
 }
@@ -301,7 +300,7 @@ test_that("in the app: a key typed on a template row writes {id, key}; cleared, 
   dc_server_report("TDC1")
   shiny::testServer(server_for("TDC1"), {
     rv <- session$userData$rv
-    dc_open(session)
+    dc_open(session, output)
     id <- "T-DC-1"
     h <- dc_draw(session, output)
     expect_match(h, 'id="tpl_dc1"', fixed = TRUE)
@@ -335,7 +334,7 @@ test_that("a template that extends another: its rows are its parent's, as tflspe
   dc_server_report("TDC3")
   shiny::testServer(server_for("TDC3"), {
     rv <- session$userData$rv
-    dc_open(session, "tflspec_v1/t_dm_baseline")
+    dc_open(session, output, "tflspec_v1/t_dm_baseline")
     h <- dc_draw(session, output)
     expect_match(h, 'id="tpl_dc1"', fixed = TRUE)
     expect_match(h, "adsl_sub", fixed = TRUE)
@@ -374,7 +373,7 @@ test_that("round trip: an added row, a key over the template's and a key unset a
   dc_server_report("TDC2")
   shiny::testServer(server_for("TDC2"), {
     rv <- session$userData$rv
-    dc_open(session)
+    dc_open(session, output)
     dc_draw(session, output)
     dc_add(session)
     dc_draw(session, output)

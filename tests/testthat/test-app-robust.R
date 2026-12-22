@@ -97,6 +97,23 @@ test_that("R's error output becomes one line and, when known, the next step", {
   expect_identical(.first_error(c("Error in some_long_call(a, b) :", "  the message")),
                    "the message")
   expect_true(is.na(.first_error("all went well")))
+  expect_identical(.first_error("all went well", none = "It did not run."), "It did not run.")
+  # R's Japanese lines, and the marked line before them (#1299)
+  expect_identical(.first_error(c("f(x) \u3067\u30a8\u30e9\u30fc: object 'x' not found", "Execution halted")),
+                   "object 'x' not found")
+  expect_identical(.first_error("\u30a8\u30e9\u30fc: boom"), "boom")
+  expect_identical(.first_error(c("some_long_call(a, b) \u3067\u30a8\u30e9\u30fc: ", "  the message")),
+                   "the message")
+  expect_identical(.first_error(c(paste0(.error_marker, "the reason"), "f() \u3067\u30a8\u30e9\u30fc: the")),
+                   "the reason")
+  expect_identical(.first_error("Error in f(): boom"), "boom")
+  # the marked line's class and package; R's Japanese text without one
+  marked <- c(paste0(.error_marker, "[packageNotFoundError package=dummypkg] any text"), "Execution halted")
+  expect_identical(.first_error(marked), "any text")
+  expect_match(.problem_hint("any text", marked), "install.packages(\"dummypkg\")", fixed = TRUE)
+  expect_identical(.problem_hint("x", paste0(.error_marker, "[simpleError] x")), "")
+  ja <- "\u2018dummypkg\u2019 \u3068\u3044\u3046\u540d\u524d\u306e\u30d1\u30c3\u30b1\u30fc\u30b8\u306f\u3042\u308a\u307e\u305b\u3093"
+  expect_match(.problem_hint(ja), "install.packages(\"dummypkg\")", fixed = TRUE)
   expect_identical(.problem_hint(NA_character_), "")
 })
 
@@ -140,9 +157,7 @@ test_that("every sentence the app shows has its Japanese", {
   # (app.R and its parts since the split: app_ui.R, app_helpers.R, srv_*.R)
   r_dir <- test_path("..", "..", "R")
   skip_if_not(file.exists(file.path(r_dir, "app.R")), "source not available (installed package)")
-  # (the designer's server and helpers too: its template form's texts, #861)
-  src <- c(file.path(r_dir, c("app.R", "app_ui.R", "app_helpers.R", "app_designer.R",
-                              "app_designer_server.R", "app_designer_helpers.R")),
+  src <- c(file.path(r_dir, c("app.R", "app_ui.R", "app_helpers.R")),
            list.files(r_dir, "^srv_.*[.]R$", full.names = TRUE))
   expect_gt(length(src), 10L)
   code <- unlist(lapply(src, readLines, encoding = "UTF-8", warn = FALSE))
@@ -373,10 +388,8 @@ test_that("a step's right is SPEC | Code | Result, the form on its left", {
     unname(v[nzchar(v)])
   }
   for (id in c("ard_right", "table_right", "lf_right", "fig_right", "dc_right", "cc_right", "page_right")) {
-    # (a template report's: SPEC, then the ARD's own two -- #440, #514)
-    want <- if (id %in% c("table_right", "lf_right", "fig_right")) c("spec", "data", "ard_code", "ard", "code", "result") else
-      c("spec", "code", "result")
-    expect_identical(vals(id), want, info = id)
+    # (a template report's too: each step's part in each tab -- #1290)
+    expect_identical(vals(id), c("spec", "code", "result"), info = id)
   }
   # the table: the sheets in SPEC, the preview in Result, the builder beside
   panes <- ui$find("#table_right")$parent()$find(".tab-pane")$selectedTags()
@@ -621,7 +634,7 @@ test_that("a report's kind says where it is made, and the tabs it has nothing on
   expect_identical(names(.type_moves), c("table", "figure", "listing"))
   expect_identical(names(.type_moves$table), c("ard", "tables"))
   expect_true(all(unlist(lapply(.type_moves, names)) %in%
-                    c("ard", "tables", "designer", "lf", "usercode")))
+                    c("ard", "tables", "content", "lf", "usercode")))
   # (a figure's step 1 is its data: never idle)
   expect_length(.type_idle_tabs$figure, 0L)
   expect_identical(.type_idle_tabs$listing, "ard")
@@ -777,4 +790,46 @@ test_that("making a report at a narrow width: the report list starts folded, the
   h <- as.character(.tpl_conditions_ui(d))
   expect_match(h, "<details class=\"rp-tpl-when", fixed = TRUE)
   expect_match(h, "<summary class=\"text-muted mb-1\">Parts placed on a condition (1)</summary>", fixed = TRUE)
+})
+
+test_that("Create report at 992 px and wider (mode c): the cards scroll in their box, the preview has one bar, the page does not scroll", {
+  # (one switch: the body's class, from .rp_scroll_mode)
+  expect_identical(.rp_scroll_mode, "c")
+  ui <- paste(as.character(app_ui()), collapse = "\n")
+  expect_match(ui, "document.body.classList.add('rp-scroll-c')", fixed = TRUE)
+  css <- .scroll_c_css
+  # every rule is under the class and the wide media: "a" and narrow windows scroll the page
+  rules <- grep("\\{", strsplit(css, "\n", fixed = TRUE)[[1L]], value = TRUE)
+  rules <- rules[!grepl("@media", rules, fixed = TRUE) & grepl("^\\s+body", rules)]
+  expect_true(length(rules) >= 6L)
+  expect_true(all(startsWith(trimws(rules), "body.rp-scroll-c ")))
+  expect_match(css, "@media (min-width: 992px)", fixed = TRUE)
+  # the box fits the window; the cards scroll in it; the column fills it
+  expect_match(css, "body.rp-scroll-c .rp-make { height: var(--rp-make-h", fixed = TRUE)
+  expect_match(css, "body.rp-scroll-c .rp-make-left { height: 100%; overflow-y: auto;", fixed = TRUE)
+  expect_match(css, "body.rp-scroll-c .rp-preview-col { position: relative; top: auto; height: 100%; }", fixed = TRUE)
+  # no bar inside a tab: code and tables grow
+  expect_match(css, ".rp-preview-col .tab-pane pre { max-height: none; resize: none; }", fixed = TRUE)
+  expect_match(css, ".rp-preview-col .tab-pane .dataTables_scrollBody { max-height: none !important; }", fixed = TRUE)
+  # the box's head stays at its top: the steps' row, the step's fold bar under it
+  expect_match(css, "body.rp-scroll-c .rp-make-left #step { position: sticky; top: 0;", fixed = TRUE)
+  expect_match(css, "body.rp-scroll-c .rp-make-left .rp-fold-bar { position: sticky; top: var(--rp-step-h", fixed = TRUE)
+  expect_match(css, "scroll-padding-top: var(--rp-left-head", fixed = TRUE)
+  # the room under the last card: computed (mode a keeps its 45vh), none when the step fits
+  expect_match(.tpl_css, ".rp-builder-cards { padding-bottom: 45vh; }", fixed = TRUE)
+  expect_match(css, "body.rp-scroll-c .rp-make-left .rp-builder-cards { padding-bottom: var(--rp-cards-room, 0px); }", fixed = TRUE)
+  expect_match(.scroll_c_js, "if (cards.length && l.scrollHeight - pad > l.clientHeight) {", fixed = TRUE)
+  expect_match(.scroll_c_js, "l.clientHeight - hd - (end - lastTop) - 12", fixed = TRUE)
+  # a jump brings a card under the head, not behind it
+  expect_match(.scroll_c_js, "s.getBoundingClientRect().top - head() - pad", fixed = TRUE)
+  # the cards' scroll, whichever box has it: no window scroll of the cards left
+  js <- .scroll_c_js
+  for (f in c("window.rpScrollY", "window.rpScrollTo", "window.rpScrollBy", "window.rpScrollToEl",
+              "--rp-make-h", "--rp-bar-h", '{"strategy":"fixed"}')) {
+    expect_true(grepl(f, js, fixed = TRUE), info = f)
+  }
+  for (code in list(.tpl_js, .page_form_js, .updating_js)) {
+    expect_false(grepl("window.scrollTo(", code, fixed = TRUE))
+    expect_false(grepl("window.scrollY", code, fixed = TRUE))
+  }
 })

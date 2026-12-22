@@ -95,9 +95,9 @@ $(document).on('change', '.pg-ins-sel', function() {
 // drawn again: the field in focus, and where the page was (no jump)
 $(document).on('shiny:value', function(e) {
   if (e.name !== 'page_form' && e.name !== 'pat_form') return;
-  var y = window.scrollY;
+  var y = rpScrollY();
   setTimeout(function() {
-    window.scrollTo(0, y);
+    rpScrollTo(y);
     if (!window.pgFocus) return;
     var el = $('.pg-in').filter(function() { return $(this).data('key') === window.pgFocus; });
     if (el.length) el[0].focus({preventScroll: true});

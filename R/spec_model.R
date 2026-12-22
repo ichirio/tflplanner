@@ -47,6 +47,9 @@
   files <- list.files(out_dir, "\\.ya?ml$", recursive = TRUE)
   outputs <- list()
   where <- character()
+  # (one pass of tflspec's reads: what every report asks for -- the series'
+  # ARD methods catalog for each analysis -- found once, not once a report)
+  if (tflspec::.call_once_open()) on.exit(tflspec::.call_once_close(), add = TRUE)
   for (f in files) {
     r <- tflspec::tfl_read_output(file.path(out_dir, f))
     if (inherits(r, "tfl_output")) r <- list(r)
@@ -120,10 +123,10 @@
     p$lf[[sh]] <- .normalize_lf_sheet(back$listing[[sh]], sh)
   }
   for (id in names(back$figures)) {
-    # (a figure with nothing of the designer's -- no template, no layers,
-    # no steps -- has no design)
+    # (a figure with nothing in its list -- no template, no content, no
+    # data -- has none)
     d <- .fig_norm(back$figures[[id]])
-    if (length(Filter(length, d))) p <- set_fig_design(p, id, d)
+    if (length(Filter(length, d))) p <- .set_fig_list(p, id, d)
   }
   p <- .migrate_step_code(p, old)
   p <- .renamed_outputs(p)
@@ -470,14 +473,17 @@
 .spec_sync_cache <- new.env(parent = emptyenv())
 .spec_sync <- function(p, meta, codelists = NULL, dir = NULL, only = NULL) {
   k <- .spec_sync_cache
+  # (`only` in the key: a cut sync is not a whole one, #1203 G1)
   if (!is.null(k$out) && identical(k$meta, meta) && identical(k$p, p) &&
-      identical(k$codelists, codelists) && identical(k$dir, dir)) return(k$out)
+      identical(k$codelists, codelists) && identical(k$dir, dir) &&
+      identical(k$only, only)) return(k$out)
   out <- .spec_sync_run(p, meta, codelists, dir, only)
   k$out <- NULL
   k$p <- p
   k$meta <- meta
   k$codelists <- codelists
   k$dir <- dir
+  k$only <- only
   k$out <- out
   out
 }
@@ -591,6 +597,7 @@
   # taken -- the study's files and the TOC are the caller's to write, as
   # .write_report_population() does.  Else, or when a file of theirs holds
   # another report too, or the study's rows differ: bridged whole)
+  cut_toc <- NULL
   cut <- !study_only && length(only) && !is.null(sp) && !is.null(sp$base) &&
     all(only %in% names(sp$where)) &&
     all(names(sp$where)[sp$where %in% sp$where[only]] %in% only)
@@ -606,6 +613,13 @@
       cut <- FALSE
     } else {
       on.exit(unlink(c(now$dir, was$dir), recursive = TRUE), add = TRUE)
+      # (the reports' TOC entries as the cut bridge writes them: taken into
+      # the spec's TOC below, its file left to the caller -- a report's
+      # description, file or program read from the TOC, #1203 G1 review)
+      toc_rel <- names(now$text)[vapply(names(now$text), function(r) identical(.spec_part(r)$kind, "toc"), NA)]
+      cut_toc <- if (length(toc_rel)) tryCatch(
+        yaml::yaml.load(paste(now$text[[toc_rel[1L]]], collapse = "\n"))$outputs,
+        error = function(e) NULL)
       for (b in c("now", "was")) {
         x <- get(b)
         x$text <- x$text[vapply(names(x$text), function(r) identical(.spec_part(r)$kind, "output"), NA)]
@@ -745,6 +759,24 @@
     sp$text <- sp$text[sort(names(sp$text), method = "radix")]
     sp$where <- sp$where[order(sp$where, seq_along(sp$where), method = "radix")]
     sp$outputs <- sp$outputs[names(sp$where)]
+  }
+  if (cut && length(cut_toc) && !is.null(sp$study$toc)) {
+    ids <- vapply(sp$study$toc$outputs %||% list(), function(e) e$id %||% NA_character_, "")
+    toc_was <- sp$study$toc
+    for (e in cut_toc) {
+      if (!isTRUE(e$id %in% only)) next
+      i <- match(e$id, ids)
+      if (!is.na(i)) sp$study$toc$outputs[[i]] <- e
+    }
+    # (its file written from it, as .spec_set_toc_population() does: the
+    # spec's TOC and its text the same)
+    if (!identical(toc_was, sp$study$toc)) {
+      f <- tempfile("tflplanner-toc", fileext = ".yml")
+      on.exit(unlink(f), add = TRUE)
+      tflspec::tfl_write_study_part(sp$study, "toc", f)
+      sp$text[[tflspec::.study_path("toc")]] <- readLines(f, encoding = "UTF-8", warn = FALSE)
+      changed <- union(changed, tflspec::.study_path("toc"))
+    }
   }
   p$spec <- sp
   p <- .spec_rebase(p, meta)
@@ -1334,8 +1366,8 @@
     new <- lf_rows(v, s, output_id)
     if (!same_rows(lf_rows(p, s, output_id), new)) p <- set_lf_rows(p, s, output_id, no_id(new))
   }
-  fd <- fig_design(v, output_id)
-  if (!identical(fig_design(p, output_id), fd)) p <- set_fig_design(p, output_id, fd)
+  fd <- .fig_list(v, output_id)
+  if (!identical(.fig_list(p, output_id), fd)) p <- .set_fig_list(p, output_id, fd)
   row <- v$outputs[v$outputs$output_id == output_id, , drop = FALSE]
   i <- match(output_id, p$outputs$output_id)
   if (!nrow(row)) {
@@ -1412,4 +1444,54 @@
 # ... and a part's `k`-th item of `fn` taken away
 .spec_revert_part_item <- function(p, part_id, fn, k = 1L) {
   .spec_set_part_items(p, part_id, list(list(fn = fn, args = list(), k = k, drop_empty = TRUE)))
+}
+
+# The reports two views differ by, when they differ by reports' own rows
+# alone (a row of a sheet with an output_id, a report's figure design):
+# their ids; NULL when anything else differs too (the study's rows, a
+# sheet's columns) or nothing does.  A sheet the same in both is not
+# looked into.
+.body_changed_reports <- function(a, b) {
+  if (is.null(a) || is.null(b)) return(NULL)
+  own_id <- function(o) {
+    o <- as.character(o)
+    !is.na(o) & nzchar(o) & !startsWith(o, "@")
+  }
+  ids <- character()
+  one <- function(da, db) {
+    if (identical(da, db)) return(TRUE)
+    if (!is.data.frame(da) || !is.data.frame(db) || !identical(names(da), names(db)) ||
+        !"output_id" %in% names(da)) return(FALSE)
+    for (i in unique(c(da$output_id, db$output_id))) {
+      if (!own_id(i)) next
+      ra <- da[da$output_id %in% i, , drop = FALSE]
+      rb <- db[db$output_id %in% i, , drop = FALSE]
+      rownames(ra) <- NULL
+      rownames(rb) <- NULL
+      if (!identical(ra, rb)) ids <<- c(ids, i)
+    }
+    rest <- function(d) {
+      d <- d[!own_id(d$output_id), , drop = FALSE]
+      rownames(d) <- NULL
+      d
+    }
+    identical(rest(da), rest(db))
+  }
+  if (!identical(names(a), names(b))) return(NULL)
+  for (g in names(a)) {
+    if (identical(a[[g]], b[[g]])) next
+    if (identical(g, "fig_designs")) {
+      ka <- a[[g]] %||% list()
+      kb <- b[[g]] %||% list()
+      for (i in union(names(ka), names(kb))) if (!identical(ka[[i]], kb[[i]])) ids <- c(ids, i)
+      next
+    }
+    if (is.data.frame(a[[g]])) {
+      if (!one(a[[g]], b[[g]])) return(NULL)
+      next
+    }
+    if (!is.list(a[[g]]) || !is.list(b[[g]]) || !identical(names(a[[g]]), names(b[[g]]))) return(NULL)
+    for (s in names(a[[g]])) if (!one(a[[g]][[s]], b[[g]][[s]])) return(NULL)
+  }
+  if (length(ids)) unique(ids)
 }

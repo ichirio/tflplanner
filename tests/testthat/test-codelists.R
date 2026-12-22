@@ -253,7 +253,7 @@ test_that("step 2: a variable's label is the variables sheet's, the code lists g
   expect_identical(sheet_rows(q, "variables", "T1")$label, sheet_rows(p, "variables", "T1")$label)
 })
 
-test_that("a listing's and a figure's data: their code lists, where the data is made", {
+test_that("a listing's data: its code lists, where the data is made", {
   skip_on_cran()
   local_home()
   s <- new_study("CF")
@@ -263,14 +263,8 @@ test_that("a listing's and a figure's data: their code lists, where the data is 
   s$planner <- add_output(s$planner, "L-AE", type = "listing")
   s$planner <- set_lf_rows(s$planner, "listings", "L-AE", data.frame(
     type = "multiline", dataset = "ADAE"))
-  s$planner <- add_output(s$planner, "F-AE", type = "figure")
-  s$planner <- set_fig_design(s$planner, "F-AE", list(
-    data = list(list(step = "read", dataset = "ADAE")), stats = list(),
-    plot = list(), layers = list(list(layer = "histogram", x = "AESTDY"))))
-  for (id in c("L-AE", "F-AE")) {
-    s$planner <- set_codelist(s$planner, id, data.frame(
-      variable = "AESEV", value = c("MILD", "MODERATE"), label = c("Mild", "Moderate")))
-  }
+  s$planner <- set_codelist(s$planner, "L-AE", data.frame(
+    variable = "AESEV", value = c("MILD", "MODERATE"), label = c("Mild", "Moderate")))
   save_study(s)
   shiny::testServer(server_for("CF"), {
     rv <- session$userData$rv
@@ -284,19 +278,6 @@ test_that("a listing's and a figure's data: their code lists, where the data is 
     session$setInputs(lf_cl_add = "AESEV")
     expect_identical(sheet_rows(rv$p, "codelists", "L-AE")$value,
                      c("MILD", "MODERATE", "SEVERE"))
-    # the figure: the data steps' last (step 1, Data), the code lists
-    open_report(session, "F-AE")
-    expect_match(output$pd_stack_data$html, "Code lists", fixed = TRUE)
-    session$setInputs(pd_act = list(op = "sel", sec = "codelists", i = 1L, n = 1))
-    expect_match(output$pd_form_data$html, "pd_cl", fixed = TRUE)
-    h <- output$pd_cl$html
-    expect_match(h, "MILD \u2192 Mild", fixed = TRUE)
-    expect_match(h, "would stop): SEVERE", fixed = TRUE)
-    session$setInputs(pd_cl_add = "AESEV")
-    expect_identical(sheet_rows(rv$p, "codelists", "F-AE")$value,
-                     c("MILD", "MODERATE", "SEVERE"))
-    # the listing's list as it was: each report's own
-    expect_identical(nrow(sheet_rows(rv$p, "codelists", "L-AE")), 3L)
   })
 })
 

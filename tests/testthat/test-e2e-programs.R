@@ -160,9 +160,9 @@ test_that("the sample study's official run makes every report", {
 # button does it (tflspec::tfl_template_to_spec()); `population` the
 # report's (the argument's, for a template that still takes it)
 e2e_tpl_code <- function(p, id, name, args, kind = "table", population = args$population %||% NA_character_) {
-  o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, kind, label = name,
-                           template = list(name = name, args = args)), population)
   sp <- .code_spec(p)
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, kind, label = name,
+                           template = list(name = name, args = args)), population, sp$study)
   b <- tflspec::tfl_template_to_spec(o, sp$study)
   # (a code report names its kind's style, PR-3b: no template report)
   expect_false(.names_template(b, sp$study$dir))

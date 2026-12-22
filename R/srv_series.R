@@ -316,10 +316,14 @@
     rv$copy_ver
     rv$redraw
     copied <- .series_copied(dir, x$name)
-    shiny::tagList(
-      shiny::h6(class = "mt-3 mb-1",
-                with_tip(sprintf(t("Defaults shared by the %s series' templates (values:)"), x$name),
-                         t("The series' values as written (a tag as written: !series, !study, !fixed, !unset). The study reads its own copy of the series (spec/series/<series>/series.yml). A value changed here goes into the study at once; the top-right Save writes it into the copy (tfl_series_values_set)."))),
+    n_study <- if (!is.null(dir) && copied) length(shiny::isolate(rv$draft)) else 0L
+    .series_fold(
+      "series_values_fold",
+      with_tip(sprintf(t("Defaults shared by the %s series' templates (values:)"), x$name),
+               t("The series' values as written (a tag as written: !series, !study, !fixed, !unset). The study reads its own copy of the series (spec/series/<series>/series.yml). A value changed here goes into the study at once; the top-right Save writes it into the copy (tfl_series_values_set).")),
+      sprintf(t("%d values, %d set in this study"), length(x$values), n_study),
+      open = shiny::isolate(input$series_values_fold_open),
+      shiny::tagList(
       if (length(x$path)) shiny::p(class = "small text-muted mb-1", shiny::tags$code(x$path)),
       if (is.null(dir) || !copied) {
         shiny::tagList(
@@ -338,7 +342,7 @@
           shiny::uiOutput("series_problem"),
           shiny::uiOutput("series_undo_ui"))
       }
-    )
+    ))
   })
   output$series_problem <- shiny::renderUI({
     if (is.null(rv$problem)) return(NULL)
@@ -357,11 +361,15 @@
   output$series_copies <- shiny::renderUI({
     dir <- study_dir()
     if (is.null(dir)) return(NULL)
-    shiny::tagList(
-      shiny::h6(class = "mt-3 mb-1",
-                with_tip(t("This study's copies (spec/series/)"),
-                         t("The series and templates this study reads, copied from their source when the study was made or with tfl_copy_templates() (tfl_template_status). A source changed since is not taken in by itself: look at the differences and copy the template again."))),
-      .series_copies_ui(copies(), t))
+    d <- copies()
+    n_src <- sum(d$status %in% c("source_changed", "both_changed", "source_missing"))
+    .series_fold(
+      "series_copies_fold",
+      with_tip(t("This study's copies (spec/series/)"),
+               t("The series and templates this study reads, copied from their source when the study was made or with tfl_copy_templates() (tfl_template_status). A source changed since is not taken in by itself: look at the differences and copy the template again.")),
+      sprintf(t("%d files, %d whose source has changed"), nrow(d), n_src),
+      open = shiny::isolate(input$series_copies_fold_open),
+      .series_copies_ui(d, t))
   })
   status_of <- function(id) {
     d <- copies()

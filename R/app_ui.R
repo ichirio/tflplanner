@@ -25,7 +25,7 @@ table.dataTable thead th { white-space: nowrap; }
 /* a top tab the chosen report has nothing on */
 .nav-link.rp-idle { opacity: .45; }
 /* the top bar (the pages, Save) stays in view on a tall page (a figure's
-   designer, the table builder); its height (--rp-top, .sticky_top_js) is
+   content, the table builder); its height (--rp-top, .sticky_top_js) is
    where the panes that stay in view start, and what a card brought into
    view is kept clear of */
 nav.navbar.navbar-static-top { position: sticky; top: 0; z-index: 1020;
@@ -456,9 +456,6 @@ app_ui <- function(lang = "en") {
       class = "rp-code-only",
       shiny::conditionalPanel(
         "output.data_is_code != 'yes'",
-        # a figure's: its data steps (its design's; none while its content is
-        # its own code)
-        shiny::conditionalPanel("output.content_is_code != 'yes'", .designer_data_ui()),
         # a listing's: the dataset and the condition (its columns, order and
         # type are the Content step's)
         shiny::conditionalPanel(
@@ -530,9 +527,6 @@ app_ui <- function(lang = "en") {
     # the report's ARD: a figure's source (one place, either way), a table's
     # taken in
     shiny::uiOutput("ard_kind_note"),
-    # a figure's statistics (a KM fit ...): its data steps from the first
-    # that makes an object on
-    .designer_stat_ui(),
     shiny::conditionalPanel("output.data_is_code == 'yes'", code_step_ui("dc", t, lang)),
     shiny::conditionalPanel(
     "output.data_is_code != 'yes'",
@@ -623,9 +617,7 @@ app_ui <- function(lang = "en") {
                    shiny::uiOutput("lf_cols_box"))),
       shiny::conditionalPanel(
         "output.report_kind == 'figure'",
-        shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_card_fig"))),
-      shiny::conditionalPanel("output.content_is_code != 'yes'",
-                              shiny::div(class = "rp-code-only", .designer_ui(t))))
+        shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_card_fig"))))
 
   step_page <- shiny::div(
     class = "mt-2 rp-fold-scope", `data-fold-stage` = "page",
@@ -681,29 +673,33 @@ app_ui <- function(lang = "en") {
         shiny::div(
           class = "rp-b-right", style = "min-width: 0",
           shiny::uiOutput("builder_ard_card"),
+          # (a template report's tabs hold each step's part: .tpl_step_tabs)
           result_tabs_ui(
-          "table_right", lang = lang, selected = "result",
-          # (a template report's ARD, made in steps of its own before the
-          # report's: its code, the result)
-          ard_code = shiny::tagList(shiny::uiOutput("tpl_ard_code_head"), code_view("tpl_ard_code", lang)),
-          ard = shiny::uiOutput("tpl_ard_pane"),
-          data = .tpl_data_view("", lang),
+          "table_right", lang = lang, selected = "result", tpl = TRUE,
           spec = shiny::tagList(
-            # (in part scope: one line -- the sheets are the table's)
-            shiny::uiOutput("part_spec_note"),
-            shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_spec_yaml")),
-            shiny::div(class = "rp-code-only",
-            shiny::uiOutput("type_note"),
-            shiny::div(class = "rp-assist border rounded p-2 mb-2",
-                       shiny::uiOutput("assist")),
-            grid_note,
-            do.call(bslib::navset_card_underline,
-                    c(list(id = "table_sheet"),
-                      lapply(setdiff(table_sheets(), "codelists"), sheet_panel))))),
-          code = shiny::tagList(code_view("program_table", lang),
-                                shiny::uiOutput("builder_code_jump"),
-                                shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_code_expanded"))),
+            .tpl_step_tabs("", lang)$spec,
+            shiny::div(
+              class = "rp-at-content",
+              # (in part scope: one line -- the sheets are the table's)
+              shiny::uiOutput("part_spec_note"),
+              shiny::div(class = "rp-code-only",
+              shiny::uiOutput("type_note"),
+              shiny::div(class = "rp-assist border rounded p-2 mb-2",
+                         shiny::uiOutput("assist")),
+              grid_note,
+              do.call(bslib::navset_card_underline,
+                      c(list(id = "table_sheet"),
+                        lapply(setdiff(table_sheets(), "codelists"), sheet_panel)))))),
+          code = shiny::tagList(
+            .tpl_step_tabs("", lang)$code,
+            shiny::div(class = "rp-at-content",
+                       code_view("program_table", lang),
+                       shiny::uiOutput("builder_code_jump"),
+                       shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_code_expanded")))),
           result = shiny::tagList(
+            .tpl_step_tabs("", lang)$result,
+            shiny::div(
+            class = "rp-at-content",
             shiny::div(
               class = "d-flex flex-wrap justify-content-between align-items-center gap-1 small mb-1",
               shiny::span(t("The table as it will print"),
@@ -712,32 +708,35 @@ app_ui <- function(lang = "en") {
                                       t("Updating ..."))),
               # (Update preview is the ARD card's, above the tabs)
               shiny::div(class = "d-flex gap-2 align-items-center",
-                         shiny::uiOutput("builder_pages", inline = TRUE))),
-            shiny::uiOutput("builder_preview"))))),
+                         shiny::uiOutput("builder_pages", inline = TRUE),
+                         .fit_buttons("pv", "pv_full", t))),
+            shiny::uiOutput("builder_preview")))))),
       shiny::conditionalPanel(
         "input.step != 'page' && output.report_kind == 'listing' && output.content_is_code != 'yes'",
         shiny::div(
           class = "rp-tpl-right",
           shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_lf_bar")),
         result_tabs_ui(
-          "lf_right", lang = lang, selected = "result",
-          # (a template listing's: as a table's -- its ARD, then the YAML)
-          ard_code = shiny::tagList(shiny::uiOutput("tpl_ard_code_head_lf"), code_view("tpl_ard_code_lf", lang)),
-          ard = shiny::uiOutput("tpl_ard_pane_lf"),
-          data = .tpl_data_view("_lf", lang),
+          "lf_right", lang = lang, selected = "result", tpl = TRUE,
           spec = shiny::tagList(
-            shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_spec_yaml_lf")),
+            .tpl_step_tabs("_lf", lang)$spec,
             shiny::div(
               class = "rp-code-only",
               pane_head(t("The listing's row"), t("The listing's row of the definition (listings); its columns are the grid on the left.")),
               rhandsontable::rHandsontableOutput("hot_lf_listings"))),
-          code = shiny::tagList(code_view("program_lf", lang),
-                                shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_code_expanded_lf"))),
+          code = shiny::tagList(
+            .tpl_step_tabs("_lf", lang)$code,
+            shiny::div(class = "rp-at-content",
+                       code_view("program_lf", lang),
+                       shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_code_expanded_lf")))),
           result = shiny::tagList(
-            shiny::div(class = "mb-2 rp-code-only",
-                       .btn("lf_preview", t("Preview the listing"),
-                            class = "btn-sm btn-outline-primary")),
-            shiny::uiOutput("lf_preview_out"))))),
+            .tpl_step_tabs("_lf", lang)$result,
+            shiny::div(
+              class = "rp-at-content",
+              shiny::div(class = "mb-2 rp-code-only",
+                         .btn("lf_preview", t("Preview the listing"),
+                              class = "btn-sm btn-outline-primary")),
+              shiny::uiOutput("lf_preview_out")))))),
       shiny::conditionalPanel(
         "input.step != 'page' && output.report_kind == 'figure'",
         shiny::div(
@@ -746,13 +745,15 @@ app_ui <- function(lang = "en") {
             class = "rp-tpl-right",
             shiny::uiOutput("tpl_fig_bar"),
             result_tabs_ui(
-              "fig_right", lang = lang, selected = "result",
-              ard_code = shiny::tagList(shiny::uiOutput("tpl_ard_code_head_fig"), code_view("tpl_ard_code_fig", lang)),
-              ard = shiny::uiOutput("tpl_ard_pane_fig"),
-              data = .tpl_data_view("_fig", lang),
-              spec = shiny::uiOutput("tpl_spec_yaml_fig"),
-              code = shiny::tagList(code_view("program_fig", lang), shiny::uiOutput("tpl_code_expanded_fig")),
-              result = shiny::uiOutput("tpl_fig_out"))))),
+              "fig_right", lang = lang, selected = "result", tpl = TRUE,
+              spec = .tpl_step_tabs("_fig", lang)$spec,
+              code = shiny::tagList(
+                .tpl_step_tabs("_fig", lang)$code,
+                shiny::div(class = "rp-at-content",
+                           code_view("program_fig", lang), shiny::uiOutput("tpl_code_expanded_fig"))),
+              result = shiny::tagList(
+                .tpl_step_tabs("_fig", lang)$result,
+                shiny::div(class = "rp-at-content", shiny::uiOutput("tpl_fig_out"))))))),
       shiny::conditionalPanel(
         "input.step == 'page'",
         shiny::div(
@@ -763,7 +764,7 @@ app_ui <- function(lang = "en") {
                      .btn("page_fetch", t("Update preview"),
                           class = "btn-sm btn-outline-primary py-0")),
           result_tabs_ui(
-            "page_right", lang = lang, selected = "result",
+            "page_right", lang = lang, selected = "result", tpl = TRUE,
             spec = shiny::uiOutput("page_spec_view"),
             code = shiny::tagList(
               shiny::uiOutput("program_state"),
@@ -771,17 +772,7 @@ app_ui <- function(lang = "en") {
             result = shiny::tagList(
               shiny::div(class = "d-flex justify-content-between align-items-center gap-2 mb-1 small",
                          shiny::span(t("First page (sample)")),
-                         shiny::div(
-                           class = "d-flex gap-1",
-                           # fit to the pane's width by default; actual size
-                           # on a click, remembered in this browser
-                           shiny::tags$button(
-                             type = "button", id = "page_fit",
-                             class = "btn btn-sm btn-outline-secondary py-0",
-                             onclick = "rpPageFit(!rpPageFitOn());",
-                             t("Fit to width")),
-                           .btn("page_full", t("Full size"),
-                                class = "btn-sm btn-outline-secondary py-0"))),
+                         .fit_buttons("page", "page_full", t)),
               shiny::div(class = "rp-page-wrap", shiny::uiOutput("page_sample"))))))))
 
   bslib::page_navbar(
@@ -827,6 +818,12 @@ app_ui <- function(lang = "en") {
                             shiny::tags$script(shiny::HTML(.help_tip_js)),
                             shiny::tags$script(shiny::HTML(.result_tabs_js)),
                             shiny::tags$script(shiny::HTML(.preview_col_js)),
+                            # (how the page scrolls: .rp_scroll_mode)
+                            shiny::tags$style(shiny::HTML(.scroll_c_css)),
+                            shiny::tags$script(shiny::HTML(.scroll_c_js)),
+                            if (identical(.rp_scroll_mode, "c")) shiny::tags$script(shiny::HTML(
+                              "$(function() { document.body.classList.add('rp-scroll-c'); });")),
+                            shiny::tags$script(shiny::HTML(.fit_js)),
                             shiny::tags$script(shiny::HTML(.unsaved_js)),
                             shiny::tags$script(shiny::HTML(.modal_scroll_js)),
                             shiny::tags$style(shiny::HTML(.dlg_mark_css)),
@@ -1140,4 +1137,17 @@ app_ui <- function(lang = "en") {
     bslib::nav_item(shiny::uiOutput("save_btn")),
     bslib::nav_item(shiny::uiOutput("discard_btn")),
     bslib::nav_item(shiny::uiOutput("close_btn")))
+}
+
+# A sample's two buttons (the page step's first page, the table's
+# preview): fit to the pane's width (on by default, a toggle remembered in
+# this browser for each `kind`: .fit_js) and the full size in a dialog
+# (`full_id`, an input)
+.fit_buttons <- function(kind, full_id, t) {
+  shiny::div(
+    class = "d-flex gap-1",
+    shiny::tags$button(type = "button", id = paste0(kind, "_fit"),
+                       class = "btn btn-sm btn-outline-secondary py-0",
+                       onclick = sprintf("rpFitToggle('%s');", kind), t("Fit to width")),
+    .btn(full_id, t("Full size"), class = "btn-sm btn-outline-secondary py-0"))
 }
