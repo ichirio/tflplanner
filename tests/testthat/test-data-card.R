@@ -90,9 +90,13 @@ test_that("a template report's data step: one card a template row, the template'
   expect_match(c1, "{population}", fixed = TRUE)
   expect_match(c1, 'placeholder="{where}"', fixed = TRUE)
   expect_false(grepl('id="tpl_dc1__where"[^>]*value=', c1, perl = TRUE))
-  # (a template row's id: read only, and looks it)
-  expect_match(c1, '<input[^>]*id="tpl_dc1__id"[^>]*readonly|<input[^>]*readonly[^>]*id="tpl_dc1__id"', perl = TRUE)
-  expect_match(c1, '<input[^>]*id="tpl_dc1__id"[^>]*disabled|<input[^>]*disabled[^>]*id="tpl_dc1__id"', perl = TRUE)
+  # (a template row's id: a field, the row's name in the report)
+  expect_match(c1, '<input[^>]*id="tpl_dc1__id"[^>]*value="adsl_sub"', perl = TRUE)
+  expect_false(grepl('<input[^>]*id="tpl_dc1__id"[^>]*(readonly|disabled)', c1, perl = TRUE))
+  # (... another one given: the row's name, the template's said under it)
+  cn <- dc_card(dc_html(list(list(id = "adsl_sub", new_id = "subj"))), "tpl_dc1")
+  expect_match(cn, '<input[^>]*id="tpl_dc1__id"[^>]*value="subj"', perl = TRUE)
+  expect_match(cn, "The template's value: adsl_sub", fixed = TRUE)
   # (a table the field cannot hint: the template's value under it)
   c2 <- dc_card(h, "tpl_dc2")
   expect_match(c2, "The template's value: {\"data\":\"adsl_sub\"", fixed = TRUE)
@@ -121,8 +125,8 @@ test_that("every row: the required and key fields above in the definitions' orde
   c2 <- dc_card(h, "tpl_dc2")
   up <- c("id", "from", "subjects_in", "where", "add")
   for (k in up) expect_true(dc_up(c2, "tpl_dc2", k), info = k)
-  for (k in c("subjects_by", "join", "code", "new_id")) expect_false(dc_up(c2, "tpl_dc2", k), info = k)
-  expect_true(is.na(dc_up(c2, "tpl_dc2", "population")))
+  for (k in c("subjects_by", "join", "code")) expect_false(dc_up(c2, "tpl_dc2", k), info = k)
+  for (k in c("population", "new_id")) expect_true(is.na(dc_up(c2, "tpl_dc2", k)), info = k)
   expect_match(c2, "= by (template argument): TRT01A", fixed = TRUE)
   # (the fold's fields with a value, named above it)
   expect_match(c2, "Set in More settings: join", fixed = TRUE)
@@ -283,8 +287,25 @@ test_that("a template row's key written alone, {id, key}; the template's value a
   expect_identical(.dcard_set(own, r2, "where", NULL), list())
   # (the template's own value typed: nothing written)
   expect_null(.dcard_set(NULL, r, "where", "{where}"))
-  # (the id of a template row is the template's)
-  expect_null(.dcard_set(NULL, r, "id", "other"))
+  # (another id typed on a template row: its new name, 3-6-6-2; the
+  # template's again, or none: the entry goes)
+  own <- .dcard_set(NULL, r, "id", "subj")
+  # (the template's other rows, and the choices, say the new name)
+  now <- .dcard_rows(dc_tpl, own)
+  expect_identical(c(now[[2L]]$tpl$subjects_in, now[[2L]]$tpl$join$data), c("subj", "subj"))
+  expect_identical(now[[1L]]$tpl$id, "adsl_sub")
+  dr <- .tpl_data_rows("tflspec_v1/t_summary", own = own)
+  expect_true("subj" %in% dr$name && "adsl_sub" %in% dr$id)
+  cx <- .tpl_table_ctx(list(ADSL = data.frame(AGE = 1, SEX = "F")), rows = dr)
+  expect_true("subj" %in% cx$objects$data && !"adsl_sub" %in% cx$objects$data)
+  expect_identical(cx$vars("adsl_sub"), cx$vars("subj"))
+  expect_identical(own, list(list(id = "adsl_sub", new_id = "subj")))
+  r3 <- .dcard_rows(dc_tpl, own)
+  expect_identical(vapply(r3, .dcard_name, ""), c("subj", "adae_sub"))
+  expect_identical(.dcard_sources(r3, 2L)$objects$data, "subj")
+  expect_identical(.dcard_set(own, r3[[1L]], "id", "adsl_sub"), list())
+  expect_identical(.dcard_set(own, r3[[1L]], "id", ""), list())
+  expect_null(.dcard_set(NULL, r, "id", "adsl_sub"))
   # ("(none)": !unset over the template's value; over nothing, no key)
   own <- .dcard_set(NULL, r, "population", tflspec::tfl_unset())
   expect_true(inherits(own[[1L]]$population, "tfl_unset"))
@@ -343,6 +364,16 @@ dc_open <- function(session, output, nm = "tflspec_v1/t_summary") {
   session$setInputs(target = "T-DC-1", nav = "make", step = "data")
   tpl_reopen(session, "T-DC-1")
 }
+# the Result tab's datasets, once they are made (or could not be)
+dc_pane <- function(session, output) {
+  pane <- function() paste(as.character(output$tpl_data_sets$html), collapse = "")
+  for (i in 1:120) {
+    if (!grepl("Making the datasets", pane(), fixed = TRUE)) break
+    Sys.sleep(0.5)
+    session$elapse(250)
+  }
+  pane()
+}
 # "+ Add a data row" pressed (a records row where the definitions say kinds)
 dc_add <- function(session) {
   k <- .dcard_kinds(.dcard_defs())
@@ -384,6 +415,35 @@ test_that("in the app: a key typed on a template row writes {id, key}; cleared, 
     session$setInputs(tpl_dc2__remove = 1)
     expect_length(.dcard_own(rv$p$spec$outputs[[id]]), 0L)
   })
+})
+
+test_that("in the app: a template row given another id: written as new_id, the row resolved under it; a name taken or no name refused (3-6-6-2)", {
+  dc_server_report("TDC7")
+  shiny::testServer(server_for("TDC7"), {
+    rv <- session$userData$rv
+    dc_open(session, output)
+    own <- function() .dcard_own(rv$p$spec$outputs[["T-DC-1"]])
+    dc_draw(session, output)
+    session$setInputs(tpl_dc1__id = "My Data")
+    expect_length(own(), 0L)
+    dc_add(session)
+    dc_draw(session, output)
+    session$setInputs(tpl_dc1__id = "data1")
+    expect_identical(vapply(own(), .dcard_id, ""), "data1")
+    session$setInputs(tpl_dc1__id = "subj")
+    expect_identical(own()[[1L]], list(id = "adsl_sub", new_id = "subj"))
+    expect_match(dc_draw(session, output), 'id="tpl_dc1__id"[^>]*value="subj"', perl = TRUE)
+    # (the template's analyses follow it: nothing stops the data rows)
+    session$setInputs(table_right = "result")
+    session$elapse(900)
+    said <- dc_pane(session, output)
+    expect_no_match(said, "The data rows could not be made here", fixed = TRUE)
+    session$setInputs(save = 1L)
+  })
+  s <- open_study("TDC7")
+  o <- s$planner$spec$outputs[["T-DC-1"]]
+  r <- .dcard_own(tflspec::tfl_resolve_output(o, s$planner$spec$study))
+  expect_identical(vapply(r, .dcard_id, ""), c("subj", "data1"))
 })
 
 test_that("in the app: the datasets are made in the background, then shown (8-7-7-1)", {
@@ -558,27 +618,20 @@ test_that("a blank field of a row the report added says what blank is: its defin
   expect_false(grepl("The template's value", card, fixed = TRUE))
 })
 
-test_that("in the app: an analysis that stops the ARD's program: the data step's result says so in the check's words (4-1-2-3)", {
-  dc_server_report("TDC8")
-  shiny::testServer(server_for("TDC8"), {
-    rv <- session$userData$rv
-    dc_open(session, output)
-    dc_draw(session, output)
-    session$setInputs(table_right = "result")
-    # (the row renamed: the analyses name one the report does not have)
-    session$setInputs(tpl_dc1__new_id = "subj")
-    expect_identical(.dcard_own(rv$p$spec$outputs[["T-DC-1"]])[[1L]]$new_id, "subj")
-    session$flushReact()
-    session$elapse(900)
-    pane <- function() paste(as.character(output$tpl_data_sets$html), collapse = "")
-    for (i in 1:120) {
-      if (!grepl("Making the datasets", pane(), fixed = TRUE)) break
-      Sys.sleep(0.5)
-      session$elapse(250)
-    }
-    said <- pane()
-    expect_match(said, "The data rows could not be made here", fixed = TRUE)
-    expect_match(said, "adsl_sub", fixed = TRUE)
-    expect_no_match(said, "cannot open the connection", fixed = TRUE)
-  })
+test_that("an analysis that stops the ARD's program: the data step's result says it in the check's words (4-1-2-3)", {
+  r <- data.frame(
+    level = c("error", "error", "warning", "error"), area = c("ard", "ard", "ard", "table"),
+    output_id = c("T-1", "T-2", "T-1", "T-1"), sheet = "analyses", row = c("AGE", "SEX", "RACE", "ALT"),
+    field = "data", message = c("data adsl_x is not an analysis data of T-1", "b", "c", "d"))
+  said <- .review_ard_errors(r, "T-1", identity)
+  expect_length(said, 1L)
+  expect_match(said, "AGE", fixed = TRUE)
+  expect_match(said, "adsl_x is not an analysis data", fixed = TRUE)
+  expect_identical(.review_ard_errors(r, "T-3", identity), character())
+  expect_identical(.review_ard_errors(NULL, "T-1", identity), character())
+  # one reason in the line, several as a list
+  pane <- function(e) as.character(.tpl_data_sets_ui(list(error = e), identity, key = "data"))
+  expect_match(pane(said), "The data rows could not be made here", fixed = TRUE)
+  expect_match(pane(said), "adsl_x", fixed = TRUE)
+  expect_match(pane(c(said, "two")), "<li>two</li>", fixed = TRUE)
 })
