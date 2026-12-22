@@ -532,6 +532,13 @@
     after_id_change(p2, id)
     if (!is.null(p2)) {
       go(switch(kind, table = "tables", listing = "lf", figure = "content", "outputs"))
+      # (opened on the step of its first required value still empty, its
+      # field brought into view: where it is put in, 2-4-1)
+      first <- tpl_missing_items(id, p2)
+      if (length(first)) {
+        bslib::nav_select("step", first[[1L]]$step)
+        session$sendCustomMessage("rp-into-view", first[[1L]]$field)
+      }
       added_note(id)
     }
   }
@@ -1172,6 +1179,51 @@
       })
     }
   }
+  # The required values of a template report still empty (2-4-1): each
+  # with the step it is put in and its field's id -- the order the builder
+  # shows them in: the data, the report's set, then the arguments
+  tpl_missing_items <- function(id, p = rv$p) {
+    tp <- if (!is.null(id)) .tpl_of(p, id)
+    if (is.null(tp)) return(list())
+    prm_all <- .tpl_params(tp$name)
+    prm <- .tpl_shown(prm_all)
+    own_data <- .tpl_own_data(prm_all)
+    miss <- .tpl_missing(tp$name, tp$args, p$spec$study)
+    if (.tpl_pop_of_report(prm_all)) {
+      pid <- .o_population(p$spec$outputs[[id]])
+      if (is.na(pid) || !nzchar(pid)) miss <- c("population", miss)
+    }
+    if (own_data && .tpl_data_missing(p, id)) miss <- c("data", miss)
+    lapply(unique(miss), function(a) {
+      sec <- if (identical(a, .tpl_role_arg(prm_all)) && .tpl_pop_of_report(prm_all)) "data" else
+        if (identical(a, "data") && own_data) "data" else .tpl_arg_section(tp$name, a)
+      if (!sec %in% names(.step_labels)) sec <- "content"
+      fid <- if (identical(a, "population") && is.null(prm[[a]])) "tpl_report_pop" else
+        if (identical(a, "data") && own_data) "tpl_data_ds" else tpl_iid(tp$name, a)
+      list(arg = a, step = sec, field = fid)
+    })
+  }
+  # what they are, said once the same way in the builder's head and in the
+  # result panes: each a link to its step and field
+  tpl_missing_alert <- function(items) {
+    if (!length(items)) return(NULL)
+    shiny::div(
+      class = "alert alert-warning py-1 small mb-0 w-100 rp-tpl-missing-say", role = "alert",
+      shiny::span(class = "badge text-bg-warning me-1", t("to check")),
+      t("Required arguments are empty (the preview waits for them):"), " ",
+      lapply(seq_along(items), function(k) {
+        x <- items[[k]]
+        shiny::tagList(if (k > 1L) ", ", shiny::tags$a(
+          href = "#", class = "alert-link", .noWS = "outside",
+          onclick = sprintf("Shiny.setInputValue('tpl_goto_missing', '%s', {priority: 'event'}); setTimeout(function() { var e = document.getElementById('%s'); e = e && (e.closest('.rp-tpl-arg-row') || e.closest('.form-group') || e); if (e) e.scrollIntoView({block: 'center'}); }, 400); return false;",
+                            x$step, x$field),
+          sprintf("%s (%s)", x$arg, t(.step_labels[[x$step]]))))
+      }))
+  }
+  # a preview button that would only fail while they are empty: not offered
+  tpl_hold_btn <- function(btn, id) {
+    if (length(tpl_missing_items(id))) htmltools::tagAppendAttributes(btn, disabled = NA) else btn
+  }
   tpl_card_draw <- function(id, part = c("content", "data", "ard", "page", "head")) {
     part <- match.arg(part)
     tpl_ver()
@@ -1347,23 +1399,7 @@
     # (the head: "to check", the required arguments empty in any step, each a
     # link to its field in its step -- they are put in here, not in the add
     # dialog, 2-4-1)
-    head_missing <- if (length(miss_all)) shiny::div(
-      class = "alert alert-warning py-1 small mb-0 w-100", role = "alert",
-      shiny::span(class = "badge text-bg-warning me-1", t("to check")),
-      t("Required arguments are empty (the preview waits for them):"), " ",
-      lapply(seq_along(miss_all), function(k) {
-        a <- miss_all[[k]]
-        sec <- if (identical(a, .tpl_role_arg(prm_all)) && .tpl_pop_of_report(prm_all)) "data" else
-          .tpl_arg_section(tp$name, a)
-        if (!sec %in% names(.step_labels)) sec <- "content"
-        fid <- if (identical(a, "population") && is.null(prm[[a]])) "tpl_report_pop" else
-          if (identical(a, "data") && own_data) "tpl_data_ds" else tpl_iid(tp$name, a)
-        shiny::tagList(if (k > 1L) ", ", shiny::tags$a(
-          href = "#", class = "alert-link", .noWS = "outside",
-          onclick = sprintf("Shiny.setInputValue('tpl_goto_missing', '%s', {priority: 'event'}); setTimeout(function() { var e = document.getElementById('%s'); e = e && (e.closest('.rp-tpl-arg-row') || e.closest('.form-group') || e); if (e) e.scrollIntoView({block: 'center'}); }, 400); return false;",
-                            sec, fid),
-          sprintf("%s (%s)", a, t(.step_labels[[sec]]))))
-      }))
+    head_missing <- tpl_missing_alert(tpl_missing_items(id, p))
     others <- .tpl_list(kind, rv$study$path)$name
     # (a template outside the study's series -- an old study's, which this
     # tflspec still reads -- shown as the one chosen, greyed: not offered)
@@ -1484,13 +1520,13 @@
     id <- current()
     shiny::req(id, identical(report_kind(), "figure"), !is.null(.tpl_of(shiny::isolate(rv$p), id)))
     tpl_bar(shiny::tagList(
-      .btn("tpl_fig_preview", t("Update preview"), class = "btn-sm btn-outline-primary py-0"),
+      tpl_hold_btn(.btn("tpl_fig_preview", t("Update preview"), class = "btn-sm btn-outline-primary py-0"), id),
       help_tip(t(.preview_tip))))
   })
   output$tpl_lf_bar <- shiny::renderUI({
     id <- current()
     shiny::req(id, identical(report_kind(), "listing"))
-    tpl_bar(.btn("lf_preview_tpl", t("Update preview"), class = "btn-sm btn-outline-primary py-0"))
+    tpl_bar(tpl_hold_btn(.btn("lf_preview_tpl", t("Update preview"), class = "btn-sm btn-outline-primary py-0"), id))
   })
   shiny::observeEvent(input$lf_preview_tpl, {
     id <- current()
@@ -1504,7 +1540,8 @@
     if (is.null(id) || is.null(.tpl_of(shiny::isolate(rv$p), id))) return(NULL)
     r <- tpl_fig()
     old <- !is.null(r$key) && !identical(r$key, tpl_def_key(id))
-    body <- if (is.null(r) || !identical(r$id, id)) {
+    miss <- tpl_missing_items(id)
+    body <- if (length(miss)) tpl_missing_alert(miss) else if (is.null(r) || !identical(r$id, id)) {
       shiny::p(class = "small text-muted", t("Update preview draws the figure."))
     } else if (!is.null(r$error)) {
       shiny::div(class = "alert alert-danger py-2 small",

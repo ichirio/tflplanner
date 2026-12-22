@@ -356,6 +356,11 @@
   # Update preview, and when it would make the ARD, why: none yet, or
   # outdated (its mark beside it); current: the button only redraws
   preview_button <- function(input_id, id, class = "btn-sm btn-primary") {
+    # (a template report with a required value empty: no ARD to make yet --
+    # the button held, no mark; the panes say what is empty, 2-4-1)
+    if (length(tpl_missing_items(id))) {
+      return(htmltools::tagAppendAttributes(.btn(input_id, t("Update preview"), class = class), disabled = NA))
+    }
     st <- preview_state(id)
     mark <- switch(st %||% "",
       missing = shiny::span(class = "badge text-bg-secondary rp-pv-mark", t("No ARD yet")),
