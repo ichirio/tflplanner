@@ -80,9 +80,10 @@ test_that("the Runs tab combines in an R process of its own and reads its result
   key <- .combine_bg_start(open_study(s$path), b, list(output_ids = "DM"))
   expect_true(.combine_bg_busy(key))
   expect_error(.combine_bg_start(open_study(s$path), b), "being combined")
-  expect_null(.combine_bg_result(key))
-  .combine_jobs[[key]]$px$wait(180000)
-  res <- .combine_bg_result(key)
+  # (no result while it runs; on a fast machine it may be through already)
+  early <- .combine_bg_result(key)
+  if (is.null(early)) .combine_jobs[[key]]$px$wait(180000)
+  res <- if (is.null(early)) .combine_bg_result(key) else early
   expect_null(res$error)
   expect_identical(res$batch, b)
   expect_identical(res$included$output_id, "DM")
