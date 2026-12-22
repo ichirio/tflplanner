@@ -32,92 +32,65 @@ test_that("normalized text: blanks and spaces are not changes", {
   expect_identical(tfl_ai_diff(cur, new, "toc")$status, "same")
 })
 
-test_that("a figure: one piece changed, one inserted, one removed, one moved", {
-  cur <- tflspec::tfl_fig_design(
-    data = list(list(step = "read", dataset = "ADTTE"),
-                list(step = "param", value = "OS"),
-                list(step = "flag", variable = "FASFL")),
-    plot = list(x_label = "Days", legend = "inside"),
-    layers = list(list(layer = "km_curve"),
-                  list(layer = "censor_mark", shape = "x"),
-                  list(layer = "risk_table")),
-    template = "km_risk_table"
-  )
+# a figure's template report
+ai_diff_fig <- function(args = list(population = "ITT", by = "TRT01P"), data = list(), content = list()) {
+  tflspec::tfl_output("F-1", kind = "figure",
+                      template = list(name = "tflspec_v1/f_km", args = args),
+                      data = data, content = content)
+}
+
+test_that("a figure: its template's arguments, its data rows by id, its items by function", {
+  item <- function(fn, ...) tflspec::tfl_item(fn, list(...))
+  cur <- ai_diff_fig(data = list(list(id = "adsl_sub", from = "ADSL", population = "ITT"),
+                                 list(id = "adtte_sub", from = "ADTTE")),
+                     content = list(item("geom_hline", yintercept = 0.5),
+                                    item("annotate", geom = "text", label = "a"),
+                                    item("labs", caption = "x")))
   new <- cur
-  new$data <- cur$data[c(1, 3, 2)]                   # param moved after flag
-  new$plot$x_label <- "Months"                       # changed
-  new$plot$legend <- NULL                            # back to its default
-  new$layers <- list(cur$layers[[1]],
-                     list(layer = "km_ci", alpha = 0.3),  # inserted
-                     list(layer = "censor_mark", shape = "plus"))  # changed
-  # risk_table removed
+  new$template$args$by <- "TRT01A"                     # changed
+  new$template$args$time_unit <- "months"              # added argument
+  new$data <- cur$data[c(2, 1)]                        # adsl_sub moved
+  new$content <- list(cur$content[[1]],
+                      item("geom_vline", xintercept = 12),       # inserted
+                      item("annotate", geom = "text", label = "b"))  # changed
+  # labs removed
   d <- tfl_ai_diff(cur, new, "figure")
   st <- function(part, key) d$status[d$part == part & d$key == key]
-  expect_identical(st("data", "read"), "same")
-  expect_identical(st("data", "flag"), "same")
-  expect_identical(st("data", "param"), "moved")
-  expect_identical(unlist(d[d$status == "moved", c("was", "now")]),
-                   c(was = "2", now = "3"))
-  p <- d[d$part == "plot", ]
-  expect_identical(p$field, c("x_label", "legend"))
-  expect_identical(p$was, c("Days", "inside"))
-  expect_identical(p$now, c("Months", "bottom"))
-  expect_identical(st("layers", "km_curve"), "same")
-  expect_identical(st("layers", "km_ci"), "added")
-  expect_identical(st("layers", "censor_mark"), "changed")
-  expect_identical(d$was[d$key == "censor_mark"], "x")
-  expect_identical(st("layers", "risk_table"), "removed")
-  expect_identical(st("design", "design"), "same")
+  t <- d[d$part == "template", ]
+  expect_identical(t$field, c("by", "time_unit"))
+  expect_identical(t$was, c("TRT01P", NA_character_))
+  expect_identical(t$now, c("TRT01A", "months"))
+  expect_identical(st("data", "adtte_sub"), "same")
+  expect_identical(st("data", "adsl_sub"), "moved")
+  expect_identical(st("content", "geom_hline"), "same")
+  expect_identical(st("content", "geom_vline"), "added")
+  expect_identical(st("content", "annotate"), "changed")
+  expect_identical(d$was[d$part == "content" & d$key == "annotate"], "a")
+  expect_identical(st("content", "labs"), "removed")
 })
 
-test_that("a field left out is its default, not a change", {
-  cur <- tflspec::tfl_fig_design(plot = list(legend = "bottom", dpi = 300),
-                        layers = list(list(layer = "censor_mark", shape = "x",
-                                           size = 3)))
-  new <- tflspec::tfl_fig_design(plot = list(dpi = 300L),
-                        layers = list(list(layer = "censor_mark")))
-  d <- tfl_ai_diff(cur, new, "figure")
-  expect_true(all(d$status == "same"))
-  new$plot$legend <- "none"
-  d <- tfl_ai_diff(cur, new, "figure")
-  expect_identical(unlist(d[d$part == "plot", c("field", "was", "now")]),
-                   c(field = "legend", was = "bottom", now = "none"))
-})
-
-test_that("an inserted piece of a name already there leaves the old one same", {
-  cur <- tflspec::tfl_fig_design(layers = list(list(layer = "km_curve"),
-                                      list(layer = "hline", yintercept = 0.5)))
+test_that("an inserted item of a function already there leaves the old one same", {
+  item <- function(fn, ...) tflspec::tfl_item(fn, list(...))
+  cur <- ai_diff_fig(content = list(item("labs", caption = "x"), item("geom_hline", yintercept = 0.5)))
   new <- cur
-  new$layers <- list(cur$layers[[1]], list(layer = "hline", yintercept = 0.25),
-                     cur$layers[[2]])
+  new$content <- list(cur$content[[1]], item("geom_hline", yintercept = 0.25), cur$content[[2]])
   d <- tfl_ai_diff(cur, new, "figure")
-  expect_identical(d$status[d$part == "layers"], c("same", "added", "same"))
-  expect_identical(d$key[d$part == "layers"], c("km_curve", "hline", "hline#2"))
+  expect_identical(d$status[d$part == "content"], c("same", "added", "same"))
+  expect_identical(d$key[d$part == "content"], c("labs", "geom_hline", "geom_hline#2"))
 })
 
-test_that("a design from nothing is all added; a parsed answer works", {
-  a <- tfl_ai_parse(readLines(test_path("fixtures", "ai", "figure-yaml.md")),
-                    "figure")
+test_that("a figure from nothing is all added; a parsed answer works", {
+  a <- tfl_ai_parse(readLines(test_path("fixtures", "ai", "figure-yaml.md")), "figure")
   d <- tfl_ai_diff(NULL, a)
-  expect_true(all(d$status[d$part %in% c("data", "layers")] == "added"))
-  expect_identical(d$now[d$part == "design"], "km_risk_table")
-  expect_true(all(tfl_ai_diff(a$design, a)$status == "same"))
-})
-
-test_that("a composed figure is compared plot by plot", {
-  km <- tflspec::tfl_fig_template("km_simple", group = "TRT01P")
-  box <- tflspec::tfl_fig_template("box_by_group", group = "TRT01A")
-  cur <- tflspec::tfl_fig_design(plots = list(km = km, box = box))
-  km2 <- km
-  km2$plot$title <- "OS"
-  new <- tflspec::tfl_fig_design(plots = list(km = km2))
-  d <- tfl_ai_diff(cur, new, "figure")
-  expect_identical(d$field[d$part == "plots$km/plot"], "title")
-  expect_identical(d$status[d$part == "plots" & d$key == "box"], "removed")
+  # (the name and each argument beside it, each a row)
+  expect_true(all(d$status[d$part == "template"] == "changed"))
+  expect_true(all(c("name", "param", "by") %in% d$field[d$part == "template"]))
+  expect_identical(d$now[d$part == "template" & d$field == "name"], "tflspec_v1/f_km")
+  expect_true(all(tfl_ai_diff(a$report, a)$status == "same"))
 })
 
 test_that("tfl_ai_diff() checks its arguments", {
   expect_error(tfl_ai_diff(NULL, list()), "give the `task`")
-  expect_error(tfl_ai_diff(list(), tflspec::tfl_fig_design(), "figure"), "tfl_fig_design")
+  expect_error(tfl_ai_diff(list(), ai_diff_fig(), "figure"), "tfl_output")
   expect_error(tfl_ai_diff(data.frame(x = 1), NULL, "toc"), "output_id")
 })

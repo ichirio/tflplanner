@@ -17,12 +17,12 @@ test_that("the add-report dialog's OK is never greyed out and an empty ID makes 
   s <- new_study("DG")
   expect_false(grepl("modal_ok_js", as.character(app_ui("en")), fixed = TRUE))
   notes <- list()
+  # (the message said inside the dialog, above its buttons, #1203 G8)
   local_mocked_bindings(
-    showNotification = function(ui, ..., type = "default") {
-      notes[[length(notes) + 1L]] <<- list(text = paste(as.character(ui), collapse = " "), type = type)
-      invisible("id")
-    },
-    .package = "shiny")
+    .dlg_say = function(session, mark = character(), all = mark, msg = NULL) {
+      if (!is.null(msg)) notes[[length(notes) + 1L]] <<- list(text = msg, type = "warning")
+      invisible()
+    })
   shiny::testServer(server_for("DG"), {
     rv <- session$userData$rv
     n0 <- nrow(rv$p$outputs)
@@ -43,12 +43,12 @@ test_that("a dialog with its name empty says so and does nothing (new study, new
   local_home()
   s <- new_study("DG2")
   notes <- list()
+  # (the message said inside the dialog, above its buttons, #1203 G8)
   local_mocked_bindings(
-    showNotification = function(ui, ..., type = "default") {
-      notes[[length(notes) + 1L]] <<- list(text = paste(as.character(ui), collapse = " "), type = type)
-      invisible("id")
-    },
-    .package = "shiny")
+    .dlg_say = function(session, mark = character(), all = mark, msg = NULL) {
+      if (!is.null(msg)) notes[[length(notes) + 1L]] <<- list(text = msg, type = "warning")
+      invisible()
+    })
   shiny::testServer(server_for("DG2"), {
     session$setInputs(own_new_name = "", own_new_ok = 1)
     expect_match(notes[[length(notes)]]$text, "Fill in the required field: Its name", fixed = TRUE)

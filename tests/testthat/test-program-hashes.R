@@ -110,9 +110,8 @@ test_that("a figure's packages are recorded with its checksum; a record without 
   .use_study(s$path)
   skip_if(is.null(.code_hash_env()), "tflplanner, tflspec or rtfreporter has no build time (load_all())")
   p <- s$planner
-  # (a figure of cards: no design says its packages)
-  cards <- Filter(function(id) identical(report_info(p, id)$type, "figure") &&
-                    !length(fig_design(p, id)$layers) && !length(fig_design(p, id)$plots),
+  # (every figure: its program says its packages)
+  cards <- Filter(function(id) identical(report_info(p, id)$type, "figure"),
                   as.character(p$outputs$output_id))
   expect_gt(length(cards), 0L)
   id <- cards[1L]

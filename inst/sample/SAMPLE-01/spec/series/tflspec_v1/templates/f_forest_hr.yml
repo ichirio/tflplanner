@@ -281,8 +281,6 @@ params:
     description: The number of characters after which an axis title wraps onto a new line
       (the study's figure style, else 50); `!unset` for no wrap.
 derive:
-  # adtte_sub's records: the parameter (`param`), and the where param after it
-  rec_where: {if: "{where}", then: 'PARAMCD == "{param}" & ({where})', else: 'PARAMCD == "{param}"'}
   # the Cox model: `strata` in the overall row only (the subgroups' rows are
   # small, and a stratified model of them often cannot be estimated)
   strata_text: {join: "{strata}", sep: ", "}
@@ -306,7 +304,7 @@ data:
     # (the parameter: this row's default, with the where param after it;
     # a report's row of this id gives its own,
     # data: [{id: adtte_sub, where: !r PARAMCD == "PFS"}])
-    where: !r "{rec_where}"
+    where: [!r 'PARAMCD == "{param}"', !r "{where}"]
     then: !r 'dplyr::mutate({by} = {ref_groups})'
 analysis:
   - id: BIGN
