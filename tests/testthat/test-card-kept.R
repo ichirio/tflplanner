@@ -117,12 +117,18 @@ test_that("a report's ARD fingerprint is tflspec's, and made again only for the 
   now <- .ard_hashes(a, ids, s$path, cl)
   expect_identical(made, a$analyses$output_id[i])
   expect_false(identical(now[[made]], whole[[made]]))
-  # a definition that names a source file: read each time
+  # a source file the definition names: edited, every report's made again
   made <- character()
   a$study <- rbind(a$study, a$study[1L, ])
   a$study$key[nrow(a$study)] <- "source"
-  a$study$value[nrow(a$study)] <- "define.xml"
-  .ard_hashes(a, ids[1:2], s$path, cl)
-  .ard_hashes(a, ids[1:2], s$path, cl)
+  a$study$value[nrow(a$study)] <- "programs/own.R"
+  f <- file.path(s$path, "programs", "own.R")
+  writeLines("f <- 1", f)
+  x1 <- .ard_hashes(a, ids[1:2], s$path, cl)
+  expect_identical(.ard_hashes(a, ids[1:2], s$path, cl), x1)
+  expect_identical(made, ids[1:2])
+  writeLines("f <- 2 # edited", f)
+  x2 <- .ard_hashes(a, ids[1:2], s$path, cl)
   expect_identical(made, rep(ids[1:2], 2L))
+  expect_false(any(x1 == x2))
 })

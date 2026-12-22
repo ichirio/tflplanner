@@ -190,18 +190,18 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
 # The fingerprint of each report's ARD definition (tflspec's
 # tfl_ard_spec_hash()), kept by the report's own part of the definition: an
 # edit of one report made every report's again, twice (#1203).  Kept for the
-# study folder and the series' methods file, which it reads too.  A
-# definition that names a source file is hashed each time: the file is read
-# for it
+# study folder and the files it reads besides: the series' methods file and
+# the source files the definition names
 .ard_hash_cache <- new.env()
 .ard_hashes <- function(ard, ids, dir, codelists) {
   spec <- structure(ard, class = "tfl_ard_spec")
   one <- function(s, id, cl) tflspec::tfl_ard_spec_hash(s, id, dir = dir, codelists = cl)
   st <- ard$study
   src <- if (is.data.frame(st) && all(c("key", "value") %in% names(st))) st$value[st$key %in% "source"]
-  if (!all(is.na(src) | !nzchar(src))) return(vapply(ids, function(id) one(spec, id, codelists), ""))
+  src <- trimws(unlist(strsplit(as.character(src[!is.na(src)]), "|", fixed = TRUE)))
+  src <- file.path(dir, gsub("\\", "/", src[nzchar(src)], fixed = TRUE))
   methods <- file.path(tflspec::tfl_series_dir(tflspec::.style_series_default), "ard_methods.yml")
-  of <- list(dir, methods, as.numeric(file.mtime(methods)))
+  of <- list(dir, methods, as.numeric(file.mtime(methods)), src, unname(tools::md5sum(src)))
   if (!identical(.ard_hash_cache$of, of)) {
     .ard_hash_cache$of <- of
     .ard_hash_cache$by <- list()
