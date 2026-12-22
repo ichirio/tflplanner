@@ -371,33 +371,26 @@
   out
 }
 
-# The columns a parameter chooses from: the dataset's the report reads
-# (its `data` argument or default), else every dataset's
+# The columns a parameter chooses from: the dataset's `dataset`, else
+# every dataset's
 .tpl_columns <- function(data, dataset = NULL) {
   .tpl_dataset_columns(data, dataset) %||% unique(unlist(lapply(data, names)))
 }
 
 # A dataset's columns, by its name or a template's data id (adsl_sub: its
-# dataset, ADSL -- as .tpl_vars_dataset() reads it); NULL when the study
+# dataset, ADSL -- as a table's vars(<id>) reads it); NULL when the study
 # has no such dataset
 .tpl_dataset_columns <- function(data, dataset) {
+  d <- .tpl_dataset_named(data, dataset)
+  if (!is.null(d)) names(data[[d]])
+}
+
+# ... the study's dataset it is, by name; NULL for none
+.tpl_dataset_named <- function(data, dataset) {
   ds <- toupper(as.character(dataset %||% "")[1L])
   if (is.na(ds) || !nzchar(ds)) return(NULL)
   for (d in unique(c(ds, sub("_.*$", "", ds)))) {
-    if (!is.null(data[[d]])) return(names(data[[d]]))
-  }
-  NULL
-}
-
-# The dataset a series template's parameter takes its columns from: its
-# choices say `vars(adsl_sub)`, the data row the template reads -- named by
-# its dataset (adsl_sub: ADSL).  NULL when it says none of the datasets there are.
-.tpl_vars_dataset <- function(prm, data) {
-  for (w in tryCatch(.choice_words(prm$sources), error = function(e) character())) {
-    q <- .choice_word_parse(w)
-    if (!identical(q$name, "vars") || !length(q$args)) next
-    ds <- toupper(sub("_.*$", "", as.character(q$args[[1L]])))
-    if (ds %in% names(data)) return(ds)
+    if (!is.null(data[[d]])) return(d)
   }
   NULL
 }
@@ -407,7 +400,7 @@
     all(grepl("^[A-Z][A-Z0-9_]*$", x))
 }
 
-# The input a parameter gets: population, data, var (one column), vars
+# The input a parameter gets: var (one column), vars
 # (columns, in order), levels (a variable's values), flag, number, text,
 # chips (several texts), choice (one of the parameter's choices), choices
 # (several of them), pick / picks (from a def's source words), list (a small table of lines, "a | b"), columns (a
@@ -415,9 +408,6 @@
 # its definition declares; guessed from the default and the
 # doc only when it declares none.
 .tpl_type <- function(prm, columns = character()) {
-  n <- prm$name
-  if (identical(n, "population")) return("population")
-  if (identical(n, "data")) return("data")
   several <- isTRUE(prm$multiple)
   ty <- prm$type
   if (identical(ty, "table") && !is.null(.tpl_table_spec(prm))) return("table")
@@ -440,7 +430,6 @@
   doc <- prm$doc %||% ""
   if (is.logical(d) && length(d) == 1L) return("flag")
   if (is.numeric(d) && length(d) == 1L && is.null(names(d))) return("number")
-  several <- n %in% c("continuous", "categorical", "hierarchy", "variables", "params")
   if (.tpl_is_varlike(d) && (!length(columns) || all(d %in% columns))) {
     return(if (length(d) > 1L || several) "vars" else "var")
   }
@@ -910,10 +899,9 @@
 
 # The arguments the add-report dialog writes for template `prm_all`
 # (.tpl_params()), from what its fields send: `raws` by argument name (a
-# pick's "Add all suggested" already expanded; `population` the report's
-# set control, .tpl_asks_report_pop(); returned as attribute "population",
-# never as an argument: the one setter writes it, .write_report_population()),
-# `nones` by name a
+# pick's "Add all suggested" already expanded; the argument of role
+# population is one of them, a field as any other, its value the report's
+# set too -- the one setter, .write_report_population()), `nones` by name a
 # switch's <id>__none input, `study` the study SPEC (its values prefill the
 # fields).  An optional argument is written only when its field says other
 # than what it sent untouched (.tpl_field_arg()); a required one empty
@@ -925,20 +913,7 @@
 .tpl_dialog_args <- function(prm_all, raws, study = NULL, nones = list(), sample = FALSE,
                              series = NULL) {
   args <- list()
-  # (the report's set: not an argument -- the setter writes it, and the
-  # template's `population` argument with it where it takes one (H5);
-  # required for one that needs it, demog, forest_hr)
-  pop <- NULL
-  if (.tpl_asks_report_pop(prm_all)) {
-    pop <- .tpl_value(raws[["population"]], "population", .tpl_role_param(prm_all))
-    if (inherits(pop, "tfl_unset")) pop <- NULL
-    # (required: a hidden one that is the report's alone (demog), or a shown
-    # one the template needs (forest_hr); not a KM type's, which may be left out)
-    if (is.null(pop) && isTRUE(.tpl_role_param(prm_all)$required)) {
-      return(structure(list(), missing = "population"))
-    }
-  }
-  for (x in .tpl_dialog_shown(prm_all)) {
+  for (x in .tpl_shown(prm_all)) {
     raw <- raws[[x$name]]
     type <- .tpl_type(x)
     start <- .tpl_dialog_start(x, study, series = series)
@@ -975,7 +950,6 @@
     if (!is.null(sv) && identical(as.character(unlist(v)), as.character(unlist(sv)))) next
     args[[x$name]] <- v
   }
-  if (!is.null(pop)) attr(args, "population") <- pop
   args
 }
 
@@ -1026,10 +1000,9 @@
   list(
     # (the source words of a pick: the study's data, the report's objects --
     # its data: the ids of its data rows (tflspec's arg defs: a data row's
-    # id), else its `data` argument or dataset -- and the study's analysis
-    # sets)
+    # id), else the report's dataset -- and the study's analysis sets)
     study_data = ds(names(data)),
-    objects = list(data = if (has_rows) unique(rows$id) else ds(c(args$data, if (is.null(args$data)) dataset))),
+    objects = list(data = if (has_rows) unique(rows$id) else ds(dataset)),
     populations = populations,
     # (vars(adsl_sub): the data row's dataset's columns -- not every
     # dataset's: its `from`, else the dataset its id names or begins with,
@@ -1041,8 +1014,19 @@
       .tpl_dataset_columns(data, from) %||% .tpl_dataset_columns(data, w) %||%
         .tpl_columns(data, dataset)
     },
-    levels = function(what = NULL) .tpl_levels(data, as.character(what %||% NA_character_)[1L], dataset),
+    # (levels(PARAMCD, <data>): of the data row's or the dataset named, and
+    # of no other; with none named, of the report's dataset -- the
+    # template's dataset pick -- first)
+    levels = function(what = NULL, of = NULL) {
+      what <- as.character(what %||% NA_character_)[1L]
+      w <- as.character(of %||% "")[1L]
+      k <- if (has_rows && !is.na(w)) match(w, rows$id) else NA_integer_
+      s <- .tpl_dataset_named(data, if (!is.na(k)) rows$from[[k]]) %||% .tpl_dataset_named(data, w)
+      if (!is.null(s)) return(.tpl_levels(data[s], what, s))
+      .tpl_levels(data, what, dataset %||% .tpl_source_dataset(args, params))
+    },
     args = args,
+    defaults = lapply(params, function(p) if (is.list(p)) p$default),
     params = names(params))
 }
 
@@ -1093,8 +1077,15 @@
                 error = function(e) NULL)
   rows <- if (is.data.frame(m) && nrow(m)) {
     lapply(unique(m$row_id), function(id) {
-      k <- m$row_id == id
-      stats::setNames(as.list(m$text[k]), m$field[k])
+      k <- which(m$row_id == id)
+      f <- unique(m$field[k])
+      # (a `where` of several conditions is a map row each: one text here)
+      r <- lapply(stats::setNames(nm = f), function(x) paste(m$text[k[m$field[k] == x]], collapse = " & "))
+      # (each field's params, and the row's kind: R/data_card.R places the
+      # params' fields by them)
+      structure(r, params = lapply(stats::setNames(nm = f), function(x) {
+        unique(as.character(unlist(m$params[k[m$field[k] == x]])))
+      }), kind = m$kind[k[1L]])
     })
   }
   assign(key, list(rows = rows), envir = .arg_defs_cache)
@@ -1195,7 +1186,7 @@
 }
 
 # The required arguments still empty: those the card shows (a hidden one is
-# not the report's argument: demog's `population` is its `population:` field)
+# not the report's argument)
 .tpl_missing <- function(name, args, study = NULL) {
   prm <- .tpl_shown(.tpl_params(name))
   req <- names(prm)[vapply(prm, function(x) isTRUE(x$required), NA)]
@@ -1209,18 +1200,14 @@
 }
 
 # A template report's required values still empty, as its card says them:
-# .tpl_missing()'s, and "population" first when the template takes the
-# report's population (demog) and the report has none (character(): none,
-# or not a template report).  With none of those, the required arguments
+# .tpl_missing()'s (character(): none, or not a template report).  With
+# none of those, the required arguments
 # tflspec finds empty (.tpl_rule_missing(): demog's `continuous` or
 # `categorical`), with that error as the attribute `rule`.
 .tpl_missing_report <- function(p, output_id) {
   tp <- .tpl_of(p, output_id)
   if (is.null(tp)) return(character())
   miss <- .tpl_missing(tp$name, tp$args, p$spec$study)
-  if (.tpl_pop_of_report(.tpl_params(tp$name))) {
-    if (is.na(.o_population(p$spec$outputs[[output_id]]))) miss <- c("population", miss)
-  }
   if (!length(miss)) {
     rule <- .tpl_rule_missing(p, output_id)
     if (!is.null(rule)) miss <- structure(rule$args, rule = rule)
@@ -1277,9 +1264,6 @@
 # alone when it has no doc)
 .tpl_arg_heading <- function(prm, t = identity) {
   doc <- prm$doc %||% ""
-  # (the report's population a template hides (demog): the tip the other
-  # templates' population has, not tflspec's note that it is no parameter)
-  if (identical(prm$name, "population") && isTRUE(prm$hidden)) doc <- "the analysis set's id (SAF)"
   prm$doc <- doc
   short <- .tpl_arg_short(prm, t)
   head <- if (!is.na(short)) short else if (nzchar(doc)) t(doc) else ""
@@ -1302,9 +1286,7 @@
 .tpl_args_missing_text <- function(template, args, any = FALSE, t = identity) {
   prm <- .tpl_params(template)
   heads <- vapply(args, function(a) .tpl_arg_heading(prm[[a]] %||% list(name = a), t), "")
-  secs <- vapply(args, function(a) {
-    if (identical(a, .tpl_role_arg(prm)) && .tpl_pop_of_report(prm)) "data" else .tpl_arg_section(template, a)
-  }, "")
+  secs <- vapply(args, function(a) .tpl_arg_section(template, a), "")
   join <- if (isTRUE(any)) t("%s or %s") else t("%s and %s")
   what <- Reduce(function(x, y) sprintf(join, x, y), unname(heads))
   steps <- paste(unique(vapply(secs, function(s) t(.step_labels[[s]]), "")), collapse = ", ")
@@ -1341,8 +1323,7 @@
 # The editor step a template's argument is drawn in (#514): "data" (the
 # analysis data: which records), "ard" (what is computed), "content" (how it
 # is shown) or "page" (the page's titles).  A series template's definition
-# says it (its step); else the argument's name (a definition with no
-# step), else "ard".
+# says it (its step); a definition with no step, or no definition: "ard".
 # Where an argument is drawn only; it is saved as it was, in the report's
 # `template: {name, args}`.
 .tpl_sections <- c("data", "ard", "content", "page")
@@ -1352,10 +1333,6 @@
   if (length(st) == 1L && !is.na(st) && st %in% names(.tpl_step_section)) {
     return(.tpl_step_section[[st]])
   }
-  if (argument %in% c("population", "subset", "where", "data", "data_id", "param", "paramcd")) return("data")
-  if (argument %in% c("title", "page_by", "page_heading")) return("page")
-  if (argument %in% c("labels", "heading", "order", "sort", "formats") ||
-        grepl("_(label|order)$", argument)) return("content")
   "ard"
 }
 
@@ -1363,35 +1340,13 @@
 # study standard (`hidden`; a KM type's data stage, its look)
 .tpl_shown <- function(prm) Filter(function(x) !isTRUE(x$hidden), prm)
 
-# Whether the template's analysis set is the report's `population:` field
-# alone: its argument of role population hidden and required (demog,
-# stf_t02_demog).  The add-report dialog asks for it, and
-# writes it as the report's population, not as an argument.
-.tpl_pop_of_report <- function(prm) {
-  p <- .tpl_role_param(prm)
-  !is.null(p) && isTRUE(p$hidden) && isTRUE(p$required)
-}
-
-# Whether the add-report dialog asks the report's analysis set for a
-# template: every one does (#868, decided by coordinator 11-26 night): the
-# one control "This report's population", the study's populations only,
-# whatever the template says of its `population` -- hidden (demog, a KM
-# type), shown (forest_hr, t_hierarchy) or not at all (tflspec_v1's
-# figures).  A `population` argument is never drawn as a field of its own
-# (.tpl_dialog_shown()); where the set is written: .tpl_pop_is_arg()
-# -- since the user's word of 12-21: a template whose argument of role
-# population (tfl_arg_defs()' `role`, tflspec#1399) says it; a template
-# with none has no set control, and no set is written for it.  A
-# tflspec that has no roles, or a template not found: every one, as before.
-.tpl_asks_report_pop <- function(prm) !.tpl_roles_known(prm) || !is.null(.tpl_role_arg(prm))
-
-# The template's argument of a role (tfl_arg_defs()' `role`: "population",
-# the report's analysis set): its name, NULL for none.  A tflspec that has
-# no roles: the argument named `population`
+# The template's argument of a role (tfl_arg_defs()' `role`, tflspec#1399:
+# "population", the report's analysis set -- a best practice of a template,
+# no feature of the package; canon 12-21): its name, NULL for none.  The
+# argument is a field as any other, drawn from its definition (a pick of
+# the study's populations); a template with none has no analysis set, and
+# nothing asks for one.
 .tpl_role_arg <- function(prm, role = "population") {
-  if (!.tpl_roles_known(prm)) {
-    return(if (identical(role, "population") && !is.null(prm[["population"]])) "population")
-  }
   for (x in prm) {
     r <- as.character(unlist(x$def$role))
     if (length(r) == 1L && !is.na(r) && identical(r, role)) return(x$name)
@@ -1403,36 +1358,7 @@
   a <- .tpl_role_arg(prm, role)
   if (!is.null(a)) prm[[a]]
 }
-# whether the template's definitions say roles (a tflspec with the column)
-.tpl_roles_known <- function(prm) {
-  length(prm) > 0L && any(vapply(prm, function(x) is.list(x$def) && "role" %in% names(x$def), NA))
-}
 
-# The template's parameters the add-report dialog draws as fields: the
-# shown ones but the one of role population, which is the report's set
-# control
-.tpl_dialog_shown <- function(prm) {
-  s <- .tpl_shown(prm)
-  a <- if (.tpl_asks_report_pop(prm)) .tpl_role_arg(prm) %||% "population"
-  s[!vapply(s, function(x) identical(x$name, a), NA)]
-}
-
-# The parameter the set control stands for, the one of role population;
-# a template with none (a tflspec that says no roles) gets a bare one:
-# optional, no default
-.tpl_pop_param <- function(prm) {
-  x <- .tpl_role_param(prm)
-  if (is.null(x)) list(name = "population", required = FALSE) else x
-}
-
-# Whether the template takes its set as a shown argument, its argument of
-# role population (forest_hr, t_hierarchy): the one setter of a report's set
-# (.write_report_population(), .o_write_set()) then also writes that
-# argument, the same value; a hidden one, or none, is the report's set alone
-.tpl_pop_is_arg <- function(prm) {
-  p <- .tpl_role_param(prm)
-  !is.null(p) && !isTRUE(p$hidden)
-}
 
 # The analysis-set flags of a subject-level dataset no population of the
 # study says (*FL, its values Y / N): offered beside the study's
@@ -1465,9 +1391,6 @@
   if (!is.null(a) && !is.null(args[[a]])) {
     o <- .o_set_population(o, as.character(unlist(args[[a]])), p$spec$study)
   }
-  # (a template whose analysis set is the report's population (a hidden data
-  # stage) holds it on the report's data, not in its arguments)
-  if (.tpl_pop_of_report(prm)) args[[a]] <- NULL
   # (the source dataset always in the file, at its default too: tflspec SR1286)
   o$template <- tflspec::.tpl_source_in(.tpl_write_args(o$template, args), p$spec$study)
   o
@@ -1770,12 +1693,20 @@ $(document).on('shiny:connected', function() {
         collapse = " ")
 }
 
+# The mark of a value the report itself gives, one rule for every screen
+# that says it (a template's card, the page form): the word of the report's
+# kind -- a table's cards say "This table" as the code table's builder
+# cards do -- else "This report"; `t` the translator
+.report_own_word <- function(kind, t) {
+  t(if (is.null(kind) || identical(kind, "table")) "This table" else "This report")
+}
+
 # The badge itself, a small pill after the label; `t` the translator,
-# `kind` the report's kind ("table": "This table", else "This report")
+# `kind` the report's kind (.report_own_word())
 .tpl_badge_tag <- function(b, t, kind = "table") {
   if (identical(b$kind, "none")) return(NULL)
   txt <- switch(b$kind,
-    own = t(if (identical(kind, "table")) "This table" else "This report"),
+    own = .report_own_word(kind, t),
     study = sprintf(t("Study standard (%s)"), b$key),
     same = t("Same as the default"),
     report = t("This report's analysis set"),
@@ -2155,12 +2086,13 @@ $(document).on('shiny:connected', function() {
 # the programs source them at, programs/study_setup.R ...: each its lines),
 # sourced in place of the files saved -- what a save would write, the
 # figures' packages of fig_setup.R too.
-.report_data_glance <- function(study, output_id, run, targets, data = list(), at = 1L,
-                                setup = list(), timeout = 120) {
-  if (!length(run)) return(list(objects = list(), error = NULL))
+# Started here, not waited for (8-7-7-1): .report_data_glance_end() gives the
+# result once .rscript_going(<its> $w) is FALSE.  NULL: nothing to run.
+.report_data_glance_start <- function(study, output_id, run, targets, data = list(), at = 1L,
+                                      setup = list(), timeout = 120) {
+  if (!length(run)) return(NULL)
   tmp <- tempfile("tflplanner-data-")
   dir.create(tmp)
-  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
   q <- function(x) encodeString(normalizePath(x, "/", FALSE), quote = "\"")
   if (length(data)) {
     f_data <- file.path(tmp, "data.rds")
@@ -2208,12 +2140,31 @@ $(document).on('shiny:connected', function() {
     "       head = as.data.frame(utils::head(x, 10L)))",
     "})",
     paste0("saveRDS(list(objects = Filter(Negate(is.null), .obj), error = .err), ", q(f_out), ")"))
-  px <- .run_rscript(script, study$path, timeout, file = file.path(tmp, "run.R"), warm = TRUE)
-  if (!file.exists(f_out)) {
+  w <- tryCatch(.rscript_start(script, study$path, timeout, file = file.path(tmp, "run.R")), error = function(e) {
+    unlink(tmp, recursive = TRUE)
+    stop(e)
+  })
+  list(w = w, tmp = tmp, out = f_out)
+}
+
+# ... stopped at the session's end: its files gone (the study's data among
+# them), no next R started
+.report_data_glance_drop <- function(job) {
+  try(job$w$p$kill(), silent = TRUE)
+  unlink(c(job$tmp, job$w$out, job$w$boot), recursive = TRUE)
+}
+
+# ... its result; one still running is stopped
+.report_data_glance_end <- function(job) {
+  if (is.null(job)) return(list(objects = list(), error = NULL))
+  on.exit(unlink(job$tmp, recursive = TRUE), add = TRUE)
+  px <- .rscript_end(job$w)
+  # (a file cut short by a stop is no result)
+  if (isTRUE(px$timeout) || !file.exists(job$out)) {
     why <- .first_error(px$stdout)
     return(list(objects = list(), error = if (is.na(why)) tr("The data part did not run.") else why))
   }
-  readRDS(f_out)
+  readRDS(job$out)
 }
 
 # The datasets of .report_data_glance() as the data step's result shows
@@ -2223,13 +2174,15 @@ $(document).on('shiny:connected', function() {
   if (is.null(res)) {
     return(shiny::p(class = "small text-muted", t("The datasets are made when this tab is open, after an edit.")))
   }
+  # (being made in the background: the ones made before stay, said so)
+  now <- if (isTRUE(res$making)) shiny::p(class = "small text-muted mb-2", t("Making the datasets \u2026"))
   err <- if (!is.null(res$error)) {
     shiny::p(class = "small text-muted rp-data-note mb-2",
              t("The data rows could not be made here:"), " ", res$error)
   }
   obj <- res$objects
   if (!length(obj)) {
-    return(shiny::tagList(err, shiny::p(class = "small text-muted", t("It makes no dataset."))))
+    return(shiny::tagList(now, err, if (is.null(now)) shiny::p(class = "small text-muted", t("It makes no dataset."))))
   }
-  shiny::tagList(err, .tpl_objs_ui(key, Map(function(nm, o) .tpl_obj_body(nm, o, t), names(obj), obj), t))
+  shiny::tagList(now, err, .tpl_objs_ui(key, Map(function(nm, o) .tpl_obj_body(nm, o, t), names(obj), obj), t))
 }

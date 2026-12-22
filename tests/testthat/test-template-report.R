@@ -12,9 +12,11 @@ test_that("an argument's input follows the type tflspec declares", {
   expect_identical(.tpl_type(p(type = "text", multiple = TRUE)), "chips")
   expect_identical(.tpl_type(p(type = "choice", choices = c("a", "b"))), "choice")
   expect_identical(.tpl_type(p(type = "list", fields = c("name", "text"))), "list")
-  # population and data: the study's
-  expect_identical(.tpl_type(p(name = "population", type = "text")), "population")
-  expect_identical(.tpl_type(p(name = "data", type = "text")), "data")
+  # (a name is no look of its own: `population`, `data` -- the def's type
+  # says it, canon 12-21)
+  expect_identical(.tpl_type(p(name = "population", type = "text")), "text")
+  expect_identical(.tpl_type(p(name = "data", type = "text")), "text")
+  expect_identical(.tpl_type(p(name = "data", type = "pick")), "pick")
   # no type declared: guessed from the default
   expect_identical(.tpl_type(p(default = TRUE)), "flag")
   expect_identical(.tpl_type(p(default = 2)), "number")
@@ -203,22 +205,16 @@ test_that("a template report converted to code: its items on the usual cards, it
   expect_error(.tpl_to_code(p, "T-TPL"), "not a template report")
 })
 
-test_that("the step an argument is drawn in: its definition's step, the name's default, else ARD (#514)", {
+test_that("the step an argument is drawn in: its definition's step, else ARD (#514, 12-21)", {
   # a series template's definition says the step
   expect_identical(.tpl_arg_section("tflspec_v1/t_summary", "population"), "data")
-  # with no definition: by the name
-  for (a in c("population", "subset", "where", "data", "param", "paramcd")) {
-    expect_identical(.tpl_arg_section("company_tpl", a), "data")
+  expect_identical(.tpl_arg_section("tflspec_v1/t_summary", "from"), "data")
+  expect_identical(.tpl_arg_section("tflspec_v1/t_summary", "by"), "ard")
+  # with no definition: the ARD, whatever the name (no step by a name)
+  for (a in c("subset", "where", "data", "param", "population", "labels", "heading",
+              "total_label", "title", "page_by", "statistics", "a_new_argument")) {
+    expect_identical(.tpl_arg_section("company_tpl", a), "ard", info = a)
   }
-  for (a in c("labels", "heading", "order", "sort", "formats", "total_label", "visit_order")) {
-    expect_identical(.tpl_arg_section("company_tpl", a), "content")
-  }
-  for (a in c("title", "page_by", "page_heading")) {
-    expect_identical(.tpl_arg_section("company_tpl", a), "page")
-  }
-  # anything else: the ARD
-  expect_identical(.tpl_arg_section("company_tpl", "statistics"), "ard")
-  expect_identical(.tpl_arg_section("company_tpl", "a_new_argument"), "ard")
 })
 
 test_that("a code report's steps and a template report's: the arguments drawn once (#514)", {
@@ -381,7 +377,7 @@ test_that("4-1-2-3 a template report's every step has SPEC | R code | Result, ea
 test_that("4-1-2-3 a step's part of the SPEC: the template's arguments of the step, the expanded items", {
   o <- tflspec::tfl_output("T-1", "table", label = "L",
                            template = list(name = "tflspec_v1/t_summary",
-                                           args = list(population = "SAF", by = "TRT01A", heading = "H")))
+                                           args = list(population = "SAF", by = "TRT01A", empty_text = "H")))
   ex <- structure(list(id = "T-1", kind = "table", label = "L",
                        ard = list(analysis_data = list(list(id = "a")), analyses = list(list(id = "b"))),
                        content = list(list(id = "c")), codelists = NULL, page = list(x = 1)),
@@ -391,18 +387,18 @@ test_that("4-1-2-3 a step's part of the SPEC: the template's arguments of the st
   expect_true("population" %in% names(d$written$template$args))
   # (an item of the step left empty: not written)
   expect_false("data" %in% names(.tpl_step_spec(c(o, list(data = list())), NULL, "data")$written))
-  expect_false(any(c("by", "heading") %in% names(d$written$template$args)))
+  expect_false(any(c("by", "empty_text") %in% names(d$written$template$args)))
   expect_identical(names(d$expanded), c("id", "kind", "label", "ard"))
   expect_identical(names(d$expanded$ard), "analysis_data")
   a <- .tpl_step_spec(o, ex, "ard")
   expect_identical(names(a$written$template$args), "by")
   expect_identical(names(a$expanded$ard), "analyses")
   c <- .tpl_step_spec(o, ex, "content")
-  expect_identical(names(c$written$template$args), "heading")
+  expect_identical(names(c$written$template$args), "empty_text")
   expect_identical(names(c$expanded), c("id", "kind", "label", "content"))
   # (each a report's file of its own)
   expect_s3_class(c$written, class(o)[1L])
-  expect_match(.yaml_of_output(c$written), "heading: H", fixed = TRUE)
+  expect_match(.yaml_of_output(c$written), "empty_text: H", fixed = TRUE)
   expect_null(.tpl_step_spec(o, NULL, "data")$expanded)
 })
 
@@ -724,6 +720,13 @@ test_that("data rows that cannot be made here are a note, not a warning (#1234)"
   expect_match(h, "rp-data-note", fixed = TRUE)
   expect_match(h, "object 'adtte' not found", fixed = TRUE)
 })
+# the data rows' datasets, waited for
+data_glance <- function(...) {
+  job <- .report_data_glance_start(...)
+  if (!is.null(job)) job$w$p$wait(60000)
+  .report_data_glance_end(job)
+}
+
 test_that("the data rows' code reads a dataset the saved study setup does not load: the previews' data (#1234)", {
   skip_on_cran()
   root <- tempfile("tfl-glance-")
@@ -744,8 +747,8 @@ test_that("the data rows' code reads a dataset the saved study setup does not lo
   data <- list(adtte = adtte, adsl = adsl_app)
   data <- data[vapply(names(data), function(n) .code_names(dc$lines, n), NA)]
   expect_setequal(names(data), c("adtte", "adsl"))
-  r <- .report_data_glance(list(path = root, planner = NULL), "F1", dc$run, .code_targets(dc$lines),
-                           data = data, at = dc$start)
+  r <- data_glance(list(path = root, planner = NULL), "F1", dc$run, .code_targets(dc$lines),
+                   data = data, at = dc$start)
   expect_null(r$error)
   # (the setup's own ADSL kept: what the lines before the data rows make wins)
   expect_identical(r$objects$adsl_sub$rows, 2L)
@@ -753,7 +756,7 @@ test_that("the data rows' code reads a dataset the saved study setup does not lo
   expect_identical(r$objects$adtte_sub$rows, 2L)
   expect_identical(r$objects$adtte_sub$subjects, 2L)
   # without it, the program stops where the saved setup has no ADTTE: a note
-  r0 <- .report_data_glance(list(path = root, planner = NULL), "F1", dc$run, .code_targets(dc$lines))
+  r0 <- data_glance(list(path = root, planner = NULL), "F1", dc$run, .code_targets(dc$lines))
   expect_match(r0$error, "adtte", fixed = TRUE)
   expect_identical(r0$objects$adsl_sub$rows, 2L)
   # the setup files as the app writes them now are sourced in place of the
@@ -761,12 +764,40 @@ test_that("the data rows' code reads a dataset the saved study setup does not lo
   run <- c("source(\"programs/tfl/fig_setup.R\")", "source(\"programs/study_setup.R\")",
            "# ---- data ----", "x_sub <- first_rows(adsl)")
   now <- list("programs/tfl/fig_setup.R" = "first_rows <- function(d) d[1, , drop = FALSE]")
-  r1 <- .report_data_glance(list(path = root, planner = NULL), "F1", run, "x_sub", at = 3L, setup = now)
+  r1 <- data_glance(list(path = root, planner = NULL), "F1", run, "x_sub", at = 3L, setup = now)
   expect_null(r1$error)
   expect_identical(r1$objects$x_sub$rows, 1L)
-  r2 <- .report_data_glance(list(path = root, planner = NULL), "F1", run, "x_sub", at = 3L)
+  r2 <- data_glance(list(path = root, planner = NULL), "F1", run, "x_sub", at = 3L)
   expect_false(is.null(r2$error))
   # (a name inside another, or in a comment, is not named)
   expect_false(.code_names(c("adtte2 <- 1", "# adtte"), "adtte"))
   expect_true(.code_names("x <- f(adtte)", "adtte"))
+})
+
+test_that("the data rows' datasets are made in another R that is not waited for; one no longer wanted is stopped", {
+  skip_on_cran()
+  root <- tempfile("dg"); dir.create(root)
+  st <- list(path = root, planner = NULL)
+  job <- .report_data_glance_start(st, "T1", c("Sys.sleep(60)", "x <- data.frame(a = 1)"), "x")
+  expect_true(.rscript_going(job$w))
+  r <- .report_data_glance_end(job)
+  expect_length(r$objects, 0L)
+  expect_false(is.null(r$error))
+  expect_false(job$w$p$is_alive())
+  expect_false(dir.exists(job$tmp))
+  # (the session's end: the process and its files gone)
+  job <- .report_data_glance_start(st, "T1", "Sys.sleep(60)", "x")
+  .report_data_glance_drop(job)
+  expect_false(job$w$p$is_alive())
+  expect_false(dir.exists(job$tmp))
+  # (out of its time: no longer going)
+  job <- .report_data_glance_start(st, "T1", "Sys.sleep(60)", "x", timeout = 0)
+  expect_false(.rscript_going(job$w))
+  .report_data_glance_end(job)
+  # (nothing to run)
+  expect_null(.report_data_glance_start(st, "T1", character(), "x"))
+  # the pane: said while they are made, the ones made before kept
+  h <- as.character(.tpl_data_sets_ui(list(objects = list(), making = TRUE)))
+  expect_match(h, "Making the datasets", fixed = TRUE)
+  expect_false(grepl("It makes no dataset", h, fixed = TRUE))
 })

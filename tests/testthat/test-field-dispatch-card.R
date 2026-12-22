@@ -164,10 +164,16 @@ test_that("the dispatcher's card surface and its word", {
   expect_identical(as.character(htmltools::doRenderTags(field_ui("c", "max_rows", NULL, 3L, fc))),
                    as.character(htmltools::doRenderTags(arg_field("c", "max_rows", "integer", label = "Rows",
                                                                   value = 3L, default = 26L))))
-  # (the template surface is tpl_widget()'s until step 2)
-  expect_error(field_ui("c", "x", list(type = "string"), NULL, field_ctx("template")),
-               "tpl_widget", fixed = TRUE)
-  expect_error(field_look(list(type = "string"), fc = field_ctx("template")), "tpl_widget", fixed = TRUE)
+  # (the template surface, step 2: its look .tpl_type()'s, its field drawn
+  # with no server -- plain values in its field_ctx(); the walk of every
+  # template field is test-field-dispatch-template.R)
+  prm <- list(name = "title", type = "text", default = "Table 1")
+  fc <- field_ctx("template", label = "Title")
+  expect_identical(field_look(prm, fc = fc), "text")
+  h <- as.character(htmltools::doRenderTags(field_ui("tpl_x__title", "title", prm, NULL, fc)))
+  expect_match(h, 'id="tpl_x__title"', fixed = TRUE)
+  expect_match(h, 'value="Table 1"', fixed = TRUE)
+  expect_match(h, "none-btn", fixed = TRUE)
 })
 
 test_that("every field of a card, a template's argument's too, is laid out by one rule (#1234)", {
