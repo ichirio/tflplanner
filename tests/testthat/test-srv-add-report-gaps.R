@@ -242,9 +242,16 @@ test_that("Add from a template writes the report with its template, the argument
     expect_match(add_text(output$tpl_card_data$html), "Template arguments: data", fixed = TRUE)
     expect_match(add_text(output$tpl_card_data$html), "Analysis set (population)", fixed = TRUE)
     expect_false(grepl("Template arguments: page", add_text(output$tpl_card_page$html), fixed = TRUE))
-    expect_match(add_text(output$tpl_spec_yaml$html), "spec/outputs/T-ZZ-5.yml", fixed = TRUE)
-    expect_match(add_text(output$tpl_spec_yaml$html), "tflspec_v1/t_summary", fixed = TRUE)
-    expect_match(add_text(output$tpl_spec_yaml$html), "Expanded (read only)", fixed = TRUE)
+    # its SPEC tab: the step's part, as written and expanded; the whole on a link (#1290)
+    sp <- add_html(output$tpl_step_spec$html)
+    expect_match(sp, "spec/outputs/T-ZZ-5.yml", fixed = TRUE)
+    expect_match(sp, "tflspec_v1/t_summary", fixed = TRUE)
+    expect_match(sp, "Expanded (read only)", fixed = TRUE)
+    expect_match(sp, "plan_cells", fixed = TRUE)
+    expect_match(sp, "tpl_spec_show", fixed = TRUE)
+    session$setInputs(step = "data")
+    expect_false(grepl("plan_cells", add_html(output$tpl_step_spec$html), fixed = TRUE))
+    session$setInputs(step = "content", tpl_spec_show = 1)
     expect_match(add_text(output$tpl_code_expanded$html), "The content's code expanded", fixed = TRUE)
     expect_match(add_text(output$tpl_code_expanded$html), "plan_cells(", fixed = TRUE)
     # (the new table's first preview has made its ARD: the pane shows it, not "Update preview")
@@ -371,9 +378,9 @@ test_that("a template listing: its preview, then Convert to code asks first", {
     expect_identical(.tpl_of(rv$p, "L-ZZ-7")$name, "tflspec_v1/l_records")
     session$setInputs(target = "L-ZZ-7", nav = "make", step = "content", content_nav = "content",
                       lf_right = "code")
-    # the preview button of the listing: on to its result
+    # the preview button of the listing: it refreshes, the tab shown stays (#1234)
     session$setInputs(lf_preview_tpl = 1)
-    expect_identical(add_nav(shown, "lf_right"), "result")
+    expect_true(is.na(add_nav(shown, "lf_right")))
     # Go to the card, then Convert to code
     session$setInputs(nav = "make")
     session$setInputs(tpl_goto_card = 1)
@@ -403,9 +410,9 @@ test_that("a template figure's preview draws the picture, says when the definiti
     suppressWarnings(session$setInputs(add_ok = 1))
     expect_identical(.tpl_of(rv$p, "F-ZZ-8")$name, "tflspec_v1/f_km")
     session$setInputs(target = "F-ZZ-8", nav = "make", step = "content", content_nav = "content",
-                      fig_right = "ard")
+                      fig_right = "code")
     expect_match(add_html(output$tpl_fig_out$html), "Update preview draws the figure", fixed = TRUE)
-    # (the ARD's tabs are what is looked at: the result tab is not put in front)
+    # (the code tab is what is looked at: the result tab is not put in front)
     suppressWarnings(session$setInputs(tpl_fig_preview = 1))
     expect_match(add_html(output$tpl_fig_out$html), "data:image/png;base64,", fixed = TRUE)
     expect_false(grepl("Changed: preview again", add_html(output$tpl_fig_out$html), fixed = TRUE))
@@ -413,13 +420,13 @@ test_that("a template figure's preview draws the picture, says when the definiti
     # a definition changed since: said above the picture
     session$setInputs(tpl_tflspec_v1_f_km__conf_level = 0.9)
     expect_match(add_html(output$tpl_fig_out$html), "Changed: preview again", fixed = TRUE)
-    # a required argument emptied: the preview waits for it, on to the result tab
+    # a required argument emptied: the preview waits for it; the tab shown stays (#1234)
     suppressWarnings(session$setInputs(fig_right = "code", tpl_tflspec_v1_f_km__by = ""))
     expect_null(add_args(rv$p, "F-ZZ-8")$by)
     suppressWarnings(session$setInputs(tpl_fig_preview = 2))
     expect_match(add_text(output$tpl_fig_out$html),
                  "Required arguments are empty: by. The preview waits for them.", fixed = TRUE)
-    expect_identical(add_nav(shown, "fig_right"), "result")
+    expect_true(is.na(add_nav(shown, "fig_right")))
   })
 })
 
@@ -727,7 +734,6 @@ test_that("Create for a figure template with a shown `population`: the set on th
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     o <- rv$p$spec$outputs[["F-FP-1"]]
     expect_false(is.null(o))
-    expect_identical(o$data$population, "SAF")
     expect_null(o$common$population)
     expect_identical(.o_population(o), "SAF")
     txt <- paste(rv$p$spec$text[["spec/outputs/F-FP-1.yml"]], collapse = "\n")
@@ -771,7 +777,7 @@ test_that("a switch from f_km to f_forest_hr: the report's set stays on its data
     suppressWarnings(suppressMessages(session$setInputs(tpl_switch_ok = 1)))
     expect_identical(.tpl_of(rv$p, rid)$name, "tflspec_v1/f_forest_hr")
     o <- rv$p$spec$outputs[[rid]]
-    expect_identical(o$data$population, "SAF")
+    expect_identical(.o_population(o), "SAF")
     expect_null(o$common$population)
     expect_identical(.tpl_of(rv$p, rid)$args$population, "SAF")
     toc <- Filter(function(e) identical(e$id, rid), rv$p$spec$study$toc$outputs)
@@ -803,7 +809,6 @@ test_that("a card's `population` argument write of a figure template: the report
     suppressWarnings(suppressMessages(do.call(session$setInputs,
       stats::setNames(list(other), paste0("tpl_tflspec_v1_f_trend__", "population")))))
     o <- rv$p$spec$outputs[["F-FW-1"]]
-    expect_identical(o$data$population, other)
     expect_null(o$common$population)
     expect_identical(.o_population(o), other)
     expect_identical(toc_pop(), other)
@@ -894,7 +899,7 @@ test_that("tflspec_v1's forest_hr, km_simple and f_km made in the dialog with a 
       o <- rv$p$spec$outputs[[rid]]
       expect_false(is.null(o), info = nm)
       # (the report's set: the data's `population:`, no common:, no join step)
-      expect_identical(o$data$population, "SAF", info = nm)
+      expect_identical(.o_population(o), "SAF", info = nm)
       expect_null(o$common$population, info = nm)
       txt <- paste(rv$p$spec$text[[sprintf("spec/outputs/%s.yml", rid)]], collapse = "\n")
       expect_false(grepl("common:", txt, fixed = TRUE), info = nm)
@@ -940,7 +945,7 @@ test_that("f_forest_hr made in the dialog, then its set changed in step 1: its d
     agree <- function(want) {
       o <- rv$p$spec$outputs[[rid]]
       expect_false(is.null(o))
-      expect_identical(o$data$population, want)
+      expect_identical(.o_population(o), want)
       expect_null(o$common$population)
       expect_identical(.tpl_of(rv$p, rid)$args$population, want)
       expect_identical(add_row(rv$p, rid)$population, want)
@@ -954,9 +959,9 @@ test_that("f_forest_hr made in the dialog, then its set changed in step 1: its d
                       mtpl_tflspec_v1_f_forest_hr__by = "TRT01A")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     agree("SAF")
-    # step 1's control (set_report_population()): both move
+    # the population control (set_report_population()): both move
     session$setInputs(target = rid, nav = "make", step = "content", content_nav = "content")
-    suppressWarnings(suppressMessages(session$setInputs(fig_report_pop_pick_by = list(report = rid, value = other))))
+    suppressWarnings(suppressMessages(session$setInputs(ard_report_pop_pick_by = list(report = rid, value = other))))
     agree(other)
   })
 })

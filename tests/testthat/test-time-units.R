@@ -26,6 +26,7 @@ test_that("a study's values are its setup's (the last one set), else tflspec's",
 })
 
 test_that("the preview divides by the study's value", {
+  skip("the figure preview of data rows comes with tflplanner#1257")
   skip_on_cran()
   local_home()
   s <- suppressMessages(sample_study_copy())

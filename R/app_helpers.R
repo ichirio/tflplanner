@@ -255,9 +255,7 @@ $(document).on('shiny:value', function(e) {
     setTimeout(function() {
       var el = document.querySelector('.rp-part-scope');
       if (!el) return;
-      var bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rp-top')) || 0;
-      window.scrollTo({top: Math.max(0, window.scrollY + el.getBoundingClientRect().top - bar - 12),
-                       behavior: 'instant'});
+      rpScrollToEl(el, 12);
     }, 300);
   });
 })();
@@ -276,7 +274,7 @@ $(document).on('shiny:value', function(e) {
     keep = c ? {path: c.getAttribute('data-path'), top: c.getBoundingClientRect().top, t: Date.now()} : null;
   });
   $(document).on('shiny:outputinvalidated', function(e) {
-    if (e.name === 'builder_form') y = window.scrollY;
+    if (e.name === 'builder_form') y = rpScrollY();
   });
   $(document).on('shiny:value', function(e) {
     if (e.name !== 'builder_form' || y === null) return;
@@ -288,13 +286,13 @@ $(document).on('shiny:value', function(e) {
       [0, 150, 600, 1500, 3000].forEach(function(ms) {
         setTimeout(function() {
           var c = $('.rp-card').filter(function() { return this.getAttribute('data-path') === k.path; })[0];
-          if (c) window.scrollBy({top: c.getBoundingClientRect().top - k.top, behavior: 'instant'});
+          if (c) rpScrollBy(c.getBoundingClientRect().top - k.top);
         }, ms);
       });
       return;
     }
-    setTimeout(function() { window.scrollTo(0, at); }, 0);
-    setTimeout(function() { window.scrollTo(0, at); }, 150);
+    setTimeout(function() { rpScrollTo(at); }, 0);
+    setTimeout(function() { rpScrollTo(at); }, 150);
   });
 })();
 // No update with nothing in it.  shiny's batch of inputs (InputBatchSender,

@@ -1491,16 +1491,9 @@
   step_mark <- function(sym, title, cls) {
     shiny::span(class = paste("ms-1", cls), title = title, sym)
   }
-  # (steps 2 and 3 have no mark yet: drawn empty, not left waiting)
+  # (steps 1 to 3 have no mark yet: drawn empty, not left waiting)
   output$step_mark_content <- shiny::renderUI(NULL)
-  # a figure's data steps (the first step's)
-  output$step_mark_data <- shiny::renderUI({
-    id <- current()
-    if (is.null(id) || !has_study() || !identical(report_kind(), "figure")) return(NULL)
-    n <- length(fig_design(rv$p, id)$data)
-    if (n) step_mark("\u25cf", sprintf(t("Data steps: %d"), n), "text-success") else
-      step_mark("\u25cb", sprintf(t("No data step yet: start the figure in step %s"), .step_no("content")), "text-muted")
-  })
+  output$step_mark_data <- shiny::renderUI(NULL)
   output$step_mark_page <- shiny::renderUI(NULL)
   output$step_mark_ard <- shiny::renderUI({
     id <- current()

@@ -12,6 +12,10 @@
                              fresh = FALSE) {
   def <- tryCatch(.program_def_md5(p, id), error = function(e) NULL)
   if (is.null(def)) return(NULL)
+  # (the report list too: the program's key reads this report's rows alone
+  # since #1203 G3, but the form reads every report's -- the outputs drawn
+  # anew after another report's edit)
+  def <- c(def, rlang::hash(p$outputs))
   # (the ARD as bmeta compares it: when it was made and its log are the
   # preview's, not the form's)
   if (is.list(m)) m <- m[setdiff(names(m), c("fetched", "log"))]
