@@ -189,22 +189,22 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
 }
 
 # The fingerprint of each report's ARD definition (tflspec's
-# tfl_ard_spec_hash(); NA one that cannot be made), kept by the report's own
-# part of the definition: an edit of one report made every report's again,
-# twice (#1203).  A definition that names a source file is hashed each time:
-# the file is read for it
+# tfl_ard_spec_hash()), kept by the report's own part of the definition: an
+# edit of one report made every report's again, twice (#1203).  Kept for the
+# study folder and the series' methods file, which it reads too.  A
+# definition that names a source file is hashed each time: the file is read
+# for it
 .ard_hash_cache <- new.env()
 .ard_hashes <- function(ard, ids, dir, codelists) {
   spec <- structure(ard, class = "tfl_ard_spec")
-  one <- function(s, id, cl) {
-    tryCatch(tflspec::tfl_ard_spec_hash(s, id, dir = dir, codelists = cl),
-             error = function(e) NA_character_)
-  }
+  one <- function(s, id, cl) tflspec::tfl_ard_spec_hash(s, id, dir = dir, codelists = cl)
   st <- ard$study
   src <- if (is.data.frame(st) && all(c("key", "value") %in% names(st))) st$value[st$key %in% "source"]
   if (!all(is.na(src) | !nzchar(src))) return(vapply(ids, function(id) one(spec, id, codelists), ""))
-  if (!identical(.ard_hash_cache$dir, dir)) {
-    .ard_hash_cache$dir <- dir
+  methods <- file.path(tflspec::tfl_series_dir(tflspec::.style_series_default), "ard_methods.yml")
+  of <- list(dir, methods, as.numeric(file.mtime(methods)))
+  if (!identical(.ard_hash_cache$of, of)) {
+    .ard_hash_cache$of <- of
     .ard_hash_cache$by <- list()
   }
   spec_of <- .ard_specs_by_report(spec)

@@ -1912,9 +1912,12 @@ $(document).on('shiny:connected', function() {
   shiny::tagList(shiny::HTML(sprintf("<!--rpa:%s:%s-->", a, rlang::hash(state))), ui,
                  shiny::HTML(sprintf("<!--/rpa:%s-->", a)))
 }
-# A card's HTML without the field of argument `a` (what is around it stays)
-.tpl_card_but <- function(html, a) {
-  html <- paste(html, collapse = "\n")
+# A card's HTML without the field of argument `a` (what is around it stays;
+# NULL: with all of them) and without which of its folds are open: the
+# page's own
+.tpl_card_but <- function(html, a = NULL) {
+  html <- gsub("(<details[^>]*?) open(=\"[^\"]*\")?(?=[ >])", "\\1", paste(html, collapse = "\n"), perl = TRUE)
+  if (is.null(a)) return(html)
   head <- sprintf("<!--rpa:%s:", a)
   from <- regexpr(head, html, fixed = TRUE)
   to <- regexpr(sprintf("<!--/rpa:%s-->", a), html, fixed = TRUE)

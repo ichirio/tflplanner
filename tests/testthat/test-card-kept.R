@@ -23,6 +23,9 @@ test_that(".tpl_card_but() leaves out one field and keeps what is around it", {
   expect_false(identical(.tpl_card_but(card("1", "2"), "x"), .tpl_card_but(card("1", "3"), "x")))
   expect_false(identical(.tpl_card_but(card("1", "2"), "x"), .tpl_card_but(card("3", "2", state = 2), "x")))
   expect_identical(.tpl_card_but(card("1", "2"), "z"), card("1", "2"))
+  # a fold the user opened is the page's own, not a change of the card
+  fold <- function(open) as.character(shiny::tags$details(class = "mt-1", open = if (open) NA, shiny::tags$summary("open it")))
+  expect_identical(.tpl_card_but(fold(TRUE)), .tpl_card_but(fold(FALSE)))
   # a kind of field not on the list is not marked: its card is compared whole
   expect_false(grepl("rpa:", as.character(.tpl_arg_marked(shiny::span("a"), "x", "table", 1))))
 })
@@ -68,6 +71,12 @@ test_that("an edit keeps the cards it does not change, and a value put back is w
     # ... and at once back again, the card kept on the page
     session$setInputs(tpl_tflspec_v1_t_shift__missing_label = "A2")
     expect_identical(args()$missing_label, "A2")
+    # the analysis set chosen away: the report keeps the one it has, so the
+    # card is drawn to say it
+    pop <- .tpl_arg_section("tflspec_v1/t_shift", "population")
+    session$setInputs(tpl_tflspec_v1_t_shift__population = "")
+    expect_identical(args()$population, "SAF")
+    expect_false(identical(cards()[[pop]], keep))
     # Revert is no edit of a field: drawn
     session$setInputs(tpl_revert = "missing_label")
     expect_false(any(unlist(cards()) == keep))
@@ -92,7 +101,7 @@ test_that("a report's ARD fingerprint is tflspec's, and made again only for the 
   cl <- .study_codelists(p)
   spec <- structure(p$ard, class = "tfl_ard_spec")
   whole <- vapply(ids, function(id) tflspec::tfl_ard_spec_hash(spec, id, dir = s$path, codelists = cl), "")
-  .ard_hash_cache$dir <- NULL
+  .ard_hash_cache$of <- NULL
   expect_identical(.ard_hashes(p$ard, ids, s$path, cl), whole)
   made <- character()
   orig <- tflspec::tfl_ard_spec_hash

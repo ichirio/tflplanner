@@ -552,7 +552,8 @@ study_ard_rows <- function(study, output_id) {
 
 # The fingerprint of an output's ARD definition as it is now
 .ard_hash_now <- function(study, id) {
-  .ard_hashes(study$planner$ard, id, study$path, .study_codelists(study$planner))[[1L]]
+  tryCatch(.ard_hashes(study$planner$ard, id, study$path, .study_codelists(study$planner))[[1L]],
+           error = function(e) NA_character_)
 }
 
 # The batch folder of the latest OK run of an output's ARD when that was made

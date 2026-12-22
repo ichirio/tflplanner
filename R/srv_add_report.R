@@ -579,6 +579,8 @@
     if (is.null(tp) || !identical(tp$name, name)) return()
     prm <- .tpl_params(name)[[a]]
     type <- .tpl_type(prm, tpl_all_cols())
+    # (the field as it is on the page)
+    said <- v
     # ("Add all suggested" picked: the suggested names, as the field
     # offered them -- the suggestion moved here with the arguments from the
     # add dialog, 2-4-1)
@@ -663,6 +665,9 @@
     if (identical(type, "table") && .is_unset(val)) redraw <- TRUE
     if (around && !redraw) tpl_tbl_due <<- id
     if (isTRUE(tpl_write(id, args, redraw = redraw, edited = a))) {
+      # (written otherwise than the field says it -- the analysis set taken
+      # out is put back, a text of YAML is its value: the card is drawn)
+      if (!identical(as_key(.tpl_of(rv$p, id)$args[[a]]), as_key(said))) tpl_edited <<- NULL
       keep <- tpl_past[[key]] %||% data.frame(v = character(), t = numeric())
       keep <- keep[now - keep$t <= 60, , drop = FALSE]
       tpl_past[[key]] <- structure(
@@ -1006,8 +1011,7 @@
     if (!is.null(was) && identical(was$id, id) && identical(was$ver, ver - length(e))) {
       now$html <- as.character(shiny::tagList(ui))
       old <- was$html %||% as.character(shiny::tagList(was$ui))
-      if (!is.null(e)) old <- .tpl_card_but(old, e)
-      if (identical(if (is.null(e)) now$html else .tpl_card_but(now$html, e), old)) {
+      if (identical(.tpl_card_but(now$html, e), .tpl_card_but(old, e))) {
         now$n <- was$n
         tpl_drawn[[part]] <- now
         # (it is on the page and has said its fields: nothing older to come)
