@@ -289,12 +289,6 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
     file.remove(p)
     out[nrow(out) + 1L, ] <- list(p, "removed")
   }
-  # the single make_ard.R of earlier versions
-  old <- file.path(root, "programs", "make_ard.R")
-  if (file.exists(old)) {
-    file.remove(old)
-    out[nrow(out) + 1L, ] <- list(old, "removed")
-  }
   out
 }
 

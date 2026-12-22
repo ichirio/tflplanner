@@ -144,7 +144,6 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   study$planner <- p
   for (d in lay) dir.create(file.path(root, d), recursive = TRUE,
                             showWarnings = FALSE)
-  .move_old_programs(root, progs)
   defs <- list()
   rec <- function(f, chk, def) defs[[dirname(f)]][[basename(f)]] <<- c(chk, def)
   # (the programs written in one pass, .code_hash_pass(): the series' copy
@@ -228,21 +227,6 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
     dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
     writeBin(snap[[r]], f)
   }
-  invisible()
-}
-
-# A study of an earlier version kept its report programs in programs/ and
-# the ARD in one programs/make_ard.R: the report programs move to
-# programs/tfl/ (edits and all), the generated autoexec goes.
-.move_old_programs <- function(root, progs) {
-  lay <- study_layout()
-  for (p in progs) {
-    old <- file.path(root, "programs", p)
-    new <- file.path(root, lay[["programs_tfl"]], p)
-    if (file.exists(old) && !file.exists(new)) file.rename(old, new)
-  }
-  old <- file.path(root, "programs", .autoexec_report_file)
-  if (file.exists(old)) file.remove(old)
   invisible()
 }
 
