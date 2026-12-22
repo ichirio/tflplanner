@@ -232,7 +232,7 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
   base <- c("ggplot2", "patchwork", "dplyr")
   ids <- Filter(function(id) identical(report_info(p, id)$type, "figure"),
                 as.character(p$outputs$output_id))
-  libs <- unlist(lapply(ids, function(id) .fig_libs(p, id)))
+  libs <- unlist(.code_hash_pass(lapply(ids, function(id) .fig_libs(p, id))))
   c(base, sort(setdiff(unique(libs), base)))
 }
 
@@ -474,6 +474,10 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
          "then the reports (parts = c(\"ard\", \"tfl\")): the reports are ",
          "made from the ARD the same run makes.", call. = FALSE)
   }
+  # a save that did not finish, or going on: the programs may be half of
+  # each (an open or a save puts them back, #1125)
+  u <- .save_unfinished(study$path)
+  if (!is.null(u) && u$state != "done") stop(.unfinished_condition(study$path, u))
   # one official run at a time in a study, whoever started it
   live <- .live_run(study$meta$study_id)
   if (!is.null(live)) {

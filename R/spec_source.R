@@ -253,6 +253,8 @@
 # state with no record, a reload) whatever the fingerprints say.
 .adopt_spec <- function(st, home, full = FALSE) {
   s <- .study_from_state(st)
+  # (before any file of the folder is read, #1125)
+  .check_unfinished_save(s$path)
   now <- .spec_fingerprints(s$path)
   diff <- .spec_diff(st$files, now)
   changed <- diff$file[diff$status != "same"]
@@ -524,7 +526,7 @@ spec_status <- function(study, home = tflplanner_home()) {
     ext <- tools::file_ext(f)
     to <- file.path(dir, paste0(tools::file_path_sans_ext(basename(f)), "_",
                                 stamp, if (nzchar(ext)) paste0(".", ext)))
-    file.copy(file.path(root, f), to, copy.date = TRUE)
+    .keep_copy(file.path(root, f), to, copy.date = TRUE)
     out <- c(out, to)
   }
   out
@@ -956,6 +958,8 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
   st <- .read_state(.study_id_of(study), home)
   if (is.null(st)) stop("No study '", .study_id_of(study), "' is registered.",
                         call. = FALSE)
+  # (an import reads the folder's files, and changes some before its save)
+  .check_unfinished_save(st$path)
   s <- .study_from_state(st)
   stage <- .stage_import(s$path, path, output_ids(s$planner))
   kept <- FALSE
@@ -1034,17 +1038,11 @@ import_spec_files <- function(study, path, parts = NULL,
   # the files as they are, kept before anything changes (the study's copy
   # of its series too, when the copy's comes in)
   backup <- .back_up_spec(s$path, series = series)
-  # (an import that stops changes nothing: the study's copy of its series
-  # put back, and the backup -- of files that did not change -- removed)
+  # (an import that stops changes nothing: its save puts the files back,
+  # the study's copy of its series too, and the backup -- of files that did
+  # not change -- is removed)
   done <- FALSE
-  on.exit(if (!done) .import_undo(s$path, backup, series), add = TRUE)
-  if (series) .series_take(pv$stage, s$path)
-  # (the copy's levels in the study's file, which the save then keeps)
-  if (.levels_part %in% take) {
-    f <- file.path(s$path, tflspec::.study_path("defaults"))
-    old <- if (file.exists(f)) readLines(f, encoding = "UTF-8", warn = FALSE)
-    writeLines(.set_study_block(old, "adam_meta", pv$levels$block), f, useBytes = TRUE)
-  }
+  on.exit(if (!done) .import_undo(s$path, backup), add = TRUE)
   inc <- .study_parts(pv$incoming)
   for (k in setdiff(take, c(.series_part, .levels_part))) s <- .set_study_part(s, k, inc[[k]])
   if (.levels_part %in% take) {
@@ -1053,7 +1051,15 @@ import_spec_files <- function(study, path, parts = NULL,
     keys[setdiff(.adam_levels_keys, names(keys))] <- NA_character_
     s$planner <- .levels_keys_set(s$planner, keys)
   }
-  out <- save_study(s, home = home, spec = "overwrite")
+  out <- .save_study(s, home, spec = "overwrite", first = function() {
+    if (series) .series_take(pv$stage, s$path)
+    # (the copy's levels in the study's file, which the save then keeps)
+    if (.levels_part %in% take) {
+      f <- file.path(s$path, tflspec::.study_path("defaults"))
+      old <- if (file.exists(f)) readLines(f, encoding = "UTF-8", warn = FALSE)
+      writeLines(.set_study_block(old, "adam_meta", pv$levels$block), f, useBytes = TRUE)
+    }
+  })
   done <- TRUE
   out$backup <- backup
   out$spec <- list(status = "imported", parts = take,
@@ -1076,23 +1082,10 @@ import_spec_files <- function(study, path, parts = NULL,
   backup
 }
 
-# An import that stopped (its save rolled back): the study's copy of its
-# series as the backup has it (`series`: the import replaced it), and the
-# backup removed when the definition files are still what it holds -- it
-# keeps nothing the study does not have (spec/.backup/ too, when empty)
-.import_undo <- function(root, backup, series) {
-  if (series) {
-    to <- .series_copy_root(root)
-    unlink(to, recursive = TRUE)
-    if (dir.exists(.series_copy_root(backup))) {
-      file.copy(.series_copy_root(backup), dirname(to), recursive = TRUE, copy.date = TRUE)
-    }
-  }
-  # (the ADaM levels: put into the file before the save)
-  d <- tflspec::.study_path("defaults")
-  if (file.exists(file.path(backup, d))) {
-    file.copy(file.path(backup, d), file.path(root, d), overwrite = TRUE, copy.date = TRUE)
-  }
+# An import that stopped (its save put the files back): the backup removed
+# when the definition files are still what it holds -- it keeps nothing the
+# study does not have (spec/.backup/ too, when empty)
+.import_undo <- function(root, backup) {
   f <- .spec_files(root)
   b <- list.files(backup, recursive = TRUE)
   b <- b[!startsWith(b, paste0(study_layout()[["spec"]], "/series/"))]

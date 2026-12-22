@@ -630,10 +630,17 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
                        stderr_to_stdout = TRUE)
   if (file.exists(inp$out)) {
     got <- tryCatch(readRDS(inp$out), error = function(e) NULL)
-    if (is.list(got) && "res" %in% names(got)) return(got)
+    if (is.list(got) && "res" %in% names(got)) {
+      # (what the check's R said goes into the repair sent and the logs
+      # under ai/: no subject, 6-6-4-3-2)
+      gate <- .ai_gate(study_dir)
+      if (inherits(got$res, "error")) got$res$message <- gate(conditionMessage(got$res))
+      got$warnings <- gate(got$warnings)
+      return(got)
+    }
   }
   why <- .first_error(run$stdout)
-  if (is.na(why)) why <- paste0("exit status ", run$status)
+  why <- if (is.na(why)) paste0("exit status ", run$status) else .ai_gate(study_dir)(why)
   list(res = structure(class = c("tflplanner_ai_api_check_crash", "error", "condition"),
                        list(message = paste("the check's R process stopped:", why), call = NULL)),
        warnings = character())
@@ -756,7 +763,10 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
         "=== FILE: ", .ai_from_study(ai, f), " ===\n", sub("\n+$", "", .aitab_read_text(f)), "\n"))
     }
     png <- if (!is.na(rows$png[i])) file.path(study_dir, rows$png[i]) else NA_character_
-    if (lv >= 3L && identical(rows$type[i], "figure") && !is.na(png) && file.exists(png)) {
+    # (only a picture of summary values, 6-6-4-3-2; with no facts to say so:
+    # none)
+    if (lv >= 3L && identical(rows$type[i], "figure") && !is.na(png) && file.exists(png) &&
+        .ai_picture_goes(png)) {
       blocks[[length(blocks) + 1L]] <- .ai_api_text(sprintf("The picture of %s:", id))
       blocks[[length(blocks) + 1L]] <- list(type = "image", source = list(
         type = "base64", media_type = "image/png",
@@ -770,6 +780,13 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
     "against the shell as AGENTS.md's *Build and check* says, at the study's levels:\n",
     .ai_review_text(levels), "\n\nWhat R made follows. Return a fixed draft only where ",
     "something differs; when nothing does, return no <file>.\n"))), blocks)
+}
+
+# A figure's picture goes only when its facts are there and do not say it
+# is not sent (.ai_fig_summary_only(), .ai_fig_facts_write())
+.ai_picture_goes <- function(png) {
+  f <- sub("[.]png$", "-facts.txt", png)
+  file.exists(f) && !.ai_no_picture %in% readLines(f, warn = FALSE, encoding = "UTF-8")
 }
 
 # Where tfl_ai_run() puts the reports it built (their program and facts)
@@ -943,6 +960,8 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
   if (length(max_tokens) != 1L || length(mt) != 1L || is.na(mt) || mt < 1L || mt != max_tokens) {
     .ai_api_stop("`max_tokens` is a whole number, 1 or more.")
   }
+  # 6-6-4-3-1: what is sent, said once before anything else
+  message(.ai_sends_api)
   # 6-2-7-4: instruction files of another version made again before the
   # send; in the job of tfl_ai_api_start() only said (the start made them
   # in the calling session: never in the job)
@@ -1009,7 +1028,8 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
                         cur <- runs$current %||% list(rounds = 0L, n_questions = 0L, input_tokens = 0L,
                                                       output_tokens = 0L, cost_usd = 0)
                         cur$status <- "stopped"
-                        cur$reason <- paste("error:", tflspec::.ai_one_line(conditionMessage(e)))
+                        cur$reason <- .ai_gate(study_dir)(
+                          paste("error:", tflspec::.ai_one_line(conditionMessage(e))))
                         runs$current <- NULL
                         message("  ", q$request[i], ": stopped -- ", cur$reason)
                         cur

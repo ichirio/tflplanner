@@ -43,7 +43,18 @@ test_that("the report list's quick look agrees with study_status()", {
   # what the files say: made, failed, not run, made before a change
   files <- full$status %in% c("ok", "error", "not run", "outdated")
   expect_true(all(files))
-  expect_identical(light$status, full$status)
+  # a report that ran well, its ARD's run failed or its analyses changed
+  # since: study_status() says so, and so does the list, which adds the
+  # ARD's state to the quick look (.report_rows())
+  ard <- ard_status(s, "run")
+  state <- ard$state[match(full$output_id, ard$output_id)]
+  k <- light$status == "ok" & state %in% c("error", "outdated")
+  expect_true(any(k))
+  expect_identical(full$status[k], state[k])
+  shown <- .report_rows(s$planner, ard, light)
+  expect_identical(shown$state[match(full$output_id[k], shown$output_id)], full$status[k])
+  # every other: the quick look alone is the same
+  expect_identical(light$status[!k], full$status[!k])
   expect_true(all(c("ok", "error", "not run") %in% light$status))
 })
 

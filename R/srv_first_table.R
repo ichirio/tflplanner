@@ -9,6 +9,8 @@
   shiny::observeEvent(input$copy_ok, {
     if (!dlg_require(c(modal_id = t("Report ID (output_id)")))) return()
     id <- trimws(input$modal_id)
+    # (pressed twice: the second is the same copy again)
+    if (identical(dlg_made$id, id)) return()
     after_id_change(guarded(copy_output(rv$p, current(), id)), id)
   })
   shiny::observeEvent(input$rename, {

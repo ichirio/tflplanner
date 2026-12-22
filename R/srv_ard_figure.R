@@ -121,7 +121,7 @@
           href = "#", class = paste("small", .review_level_class[[l]]),
           onclick = sprintf("Shiny.setInputValue('review_goto', {id: %s, level: '%s', n: Math.random()}, {priority: 'event'}); return false;",
                             jsonlite::toJSON(id, auto_unbox = TRUE), l),
-          sprintf("%d %s", n, t(.review_level_words[[l]])))
+          .review_count(n, l, t))
       })
       parts <- Filter(Negate(is.null), parts)
       if (length(parts)) shiny::span(
@@ -235,7 +235,7 @@
         shiny::tags$details(
           class = "mt-2 small", open = NA,
           shiny::tags$summary(sprintf(
-            t("Inherited from the study defaults (%d rows; edit them under Study defaults)"),
+            t("Inherited from the study standard (%d rows; edit them under Study standard)"),
             nrow(d))),
           shiny::div(class = "rp-inherited",
                      shiny::tableOutput(paste0("inh_tbl_", sh)))))

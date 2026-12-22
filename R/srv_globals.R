@@ -4,6 +4,8 @@
 # (rv, input, session, guarded(), go(), ...), not the package's: said here,
 # for R CMD check.
 utils::globalVariables(c(
+  "adata_close", "batch_list_reset", "bform", "bnew", "dlg_made", "last_pv",
+  "lf_pv", "norm_cache", "pv_cache", "rec_cache", "tpl_fig", "tpl_fig_ard",
   "bcur", "bpart", "bpart_name",
   ".stack_flag_words", "active_page", "adata_cols", "adata_count_words",
   "adata_counts", "adata_derive_now", "adata_edit", "adata_pick",

@@ -213,7 +213,7 @@ test_that("only a part of the report's own, from its ARD, gets the cards", {
   expect_match(body(list(name = "summary", mode = "cards")), "data-rp-scope-jump", fixed = TRUE)
   df <- body(list(name = "summary", mode = "defaults"))
   expect_no_match(df, "Open in cards", fixed = TRUE)
-  expect_match(df, "From the study defaults: no cards.", fixed = TRUE)
+  expect_match(df, "From the study standard: no cards.", fixed = TRUE)
   expect_match(df, "spec/defaults.yml", fixed = TRUE)
   expect_no_match(body(NULL), "Open in cards", fixed = TRUE)
   # all these words are in Japanese too
