@@ -10,27 +10,19 @@
 # not a card: a card around the sheets' own card makes the inner one a fill
 # item of a box with no height, and every grid in it 0 px high
 #' @noRd
-result_tabs_ui <- function(id, spec, code, result, lang = "en", selected = "spec", ard = NULL,
-                           ard_code = NULL, data = NULL) {
-  # a template report's tabs are named for what they are (Template SPEC,
-  # Report code, Report result), shown while body.rp-tpl; a code report's
-  # keep SPEC | Code | Result
-  lab <- function(plain, tpl) if (is.null(ard)) plain else shiny::tagList(
-    shiny::span(class = "rp-lab-plain", plain), shiny::span(class = "rp-lab-tpl", tr(tpl, lang)))
+result_tabs_ui <- function(id, spec, code, result, lang = "en", selected = "spec", tpl = FALSE) {
+  # (a template report's code tab is its R code, each step's own: the
+  # step's parts in the tabs, .rp-at-*; a code report's keeps "Code")
+  code_lab <- if (!tpl) tr("Code", lang) else shiny::tagList(
+    shiny::span(class = "rp-lab-plain", tr("Code", lang)),
+    shiny::span(class = "rp-lab-tpl", tr("R code", lang)))
   shiny::div(
-    class = paste("rp-tabs border rounded p-2", if (!is.null(ard)) "rp-tabs-ard"),
+    class = paste("rp-tabs border rounded p-2", if (tpl) "rp-tabs-ard"),
     bslib::navset_underline(
       id = id, selected = selected,
-      bslib::nav_panel(lab("SPEC", "Template SPEC"), value = "spec", shiny::div(class = "pt-2", spec)),
-      # (a template report's data: the data part of its program, the
-      # datasets it leaves -- the first thing the program makes)
-      if (!is.null(data)) bslib::nav_panel(tr("Data", lang), value = "data", shiny::div(class = "pt-2", data)),
-      # (a template report's ARD is made in steps of its own, code => result,
-      # after its SPEC and before the report's -- tabs shown only for such a report)
-      if (!is.null(ard_code)) bslib::nav_panel(tr("ARD code", lang), value = "ard_code", shiny::div(class = "pt-2", ard_code)),
-      if (!is.null(ard)) bslib::nav_panel(tr("ARD result", lang), value = "ard", shiny::div(class = "pt-2", ard)),
-      bslib::nav_panel(lab(tr("Code", lang), "Report code"), value = "code", shiny::div(class = "pt-2", code)),
-      bslib::nav_panel(lab(tr("Result", lang), "Report result"), value = "result", shiny::div(class = "pt-2", result))))
+      bslib::nav_panel("SPEC", value = "spec", shiny::div(class = "pt-2", spec)),
+      bslib::nav_panel(code_lab, value = "code", shiny::div(class = "pt-2", code)),
+      bslib::nav_panel(tr("Result", lang), value = "result", shiny::div(class = "pt-2", result))))
 }
 
 # Code to read: its lines numbered, a button to copy it.  No field to edit:
@@ -59,14 +51,21 @@ code_view <- function(output_id, lang = "en") {
   .rp-split.rp-lay-stack > .rp-tabs, .rp-split.rp-lay-one > .rp-tabs {
     position: static; max-height: none; overflow-y: visible; }
 }
-/* the two ARD tabs belong to a template report (body.rp-tpl): shown for
-   it, greyed out and not selectable (.disabled) when it makes no ARD; a
-   code report has neither.  Five short tabs in one row */
-body:not(.rp-tpl) :is(#table_right, #fig_right, #lf_right) > .nav-item:has(> a[data-value^=\"ard\"]) { display: none; }
-body:not(.rp-tpl) :is(#table_right, #fig_right, #lf_right) > .nav-item:has(> a[data-value=\"data\"]) { display: none; }
-body:not(.rp-tpl) :is(#table_right, #fig_right, #lf_right) .rp-lab-tpl,
-body.rp-tpl :is(#table_right, #fig_right, #lf_right) .rp-lab-plain { display: none; }
-/* (six tabs in a narrow column: the row scrolls sideways, not onto two lines) */
+/* a template report's tabs, SPEC | R code | Result in every step (#1290,
+   4-1-2-3): each tab holds each step's part (.rp-at-data, .rp-at-ard,
+   .rp-at-content), the step shown (.rp-make's data-step) its own.  A code
+   report's tabs are its content's (.rp-at-content always).  A template
+   report that makes no ARD shows its content's in its analysis step */
+.rp-at-data, .rp-at-ard { display: none; }
+body.rp-tpl .rp-make[data-step=\"data\"] .rp-at-data { display: block; }
+body.rp-tpl.rp-ard .rp-make[data-step=\"ard\"] .rp-at-ard { display: block; }
+body.rp-tpl .rp-make[data-step=\"data\"] .rp-at-content,
+body.rp-tpl.rp-ard .rp-make[data-step=\"ard\"] .rp-at-content { display: none; }
+.rp-objs > .rp-obj-bar .form-select { font-size: .85rem; width: auto; max-width: 16rem;
+  padding-top: .15rem; padding-bottom: .15rem; }
+body:not(.rp-tpl) :is(#table_right, #fig_right, #lf_right, #page_right) .rp-lab-tpl,
+body.rp-tpl :is(#table_right, #fig_right, #lf_right, #page_right) .rp-lab-plain { display: none; }
+/* (a narrow column: the row scrolls sideways, not onto two lines) */
 :is(#table_right, #fig_right, #lf_right) { flex-wrap: nowrap; white-space: nowrap;
   overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
 :is(#table_right, #fig_right, #lf_right) .nav-link.disabled { opacity: .4; }
@@ -129,32 +128,41 @@ $(document).on('shown.bs.tab', '.rp-tabs', function() {
     });
   }, 0);
 });
-// the first page (step 3): fit to the pane's width by default; actual
-// size (100%) when asked, remembered in this browser
-function rpPageFitOn() {
-  try { return window.localStorage.getItem('rp-page-fit') !== '0'; } catch (e) { return true; }
-}
-function rpPageFitApply() {
-  var on = rpPageFitOn();
-  $('.rp-page-wrap').each(function() {
-    var page = $(this).find('.rp-page')[0];
-    if (!page) return;
-    page.style.zoom = 1;
-    if (on && page.scrollWidth > 0) {
-      page.style.zoom = Math.min(1, this.clientWidth / page.scrollWidth);
-    }
+// a step's objects (.tpl_objs_ui(), #1290): the one picked shown, the
+// others hidden -- nothing runs; the pick kept for its list (data-key)
+// as the result is drawn again
+var rpObjPick = {};
+function rpObjShow(box) {
+  var sel = box.querySelector('select.rp-obj-pick');
+  if (!sel) return;
+  var want = rpObjPick[box.getAttribute('data-key')];
+  if (want !== undefined && Array.prototype.some.call(sel.options, function(o) { return o.value === want; })) sel.value = want;
+  $(box).children('.rp-obj').each(function() {
+    var on = this.getAttribute('data-obj') === sel.value;
+    this.style.display = on ? '' : 'none';
+    if (on) $(this).trigger('shown');
   });
-  $('#page_fit').toggleClass('active', on);
+  if (window.jQuery && jQuery.fn.dataTable) jQuery.fn.dataTable.tables({visible: true, api: true}).columns.adjust();
 }
-function rpPageFit(on) {
-  try { window.localStorage.setItem('rp-page-fit', on ? '1' : '0'); } catch (e) {}
-  rpPageFitApply();
-}
-$(document).on('shiny:value', function(e) {
-  if (e.name === 'page_sample') setTimeout(rpPageFitApply, 0);
+$(document).on('change', 'select.rp-obj-pick', function() {
+  var box = $(this).closest('.rp-objs')[0];
+  rpObjPick[box.getAttribute('data-key')] = this.value;
+  rpObjShow(box);
 });
-$(window).on('resize', function() { rpPageFitApply(); });
-$(document).on('shown.bs.tab', '.rp-tabs', function() { setTimeout(rpPageFitApply, 0); });
+$(document).on('shiny:value', function() {
+  setTimeout(function() { document.querySelectorAll('.rp-objs').forEach(rpObjShow); }, 0);
+});
+// a read-only text's copy button (the SPEC dialog, #1290): its words say
+// it was copied for a moment
+$(document).on('click', '[data-copy-pre]', function() {
+  var pre = document.getElementById($(this).attr('data-copy-pre'));
+  if (!pre || !navigator.clipboard) return;
+  var b = $(this), was = b.text();
+  navigator.clipboard.writeText(pre.textContent).then(function() {
+    b.text(b.attr('data-copied'));
+    setTimeout(function() { b.text(was); }, 1500);
+  }, function() {});
+});
 $(document).on('click', '.rp-code-view [data-copy]', function() {
   var pre = document.getElementById($(this).data('copy'));
   if (!pre) return;
@@ -237,11 +245,156 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
 .rp-preview-col .rp-data-note { border-left: 3px solid #d1d5db; padding-left: .5rem; }
 /* the code of the data rows: about 12 lines, the rest scrolls in it, so
    the datasets below are in view */
-.rp-tabs .tab-pane .rp-data-code pre { max-height: calc(12 * 1.5em + 2.4rem); overflow-y: auto; }
 .rp-make.rp-preview-closed .rp-preview-body { display: none; }
 @media (max-width: 991.98px) {
   .rp-preview-col { margin-top: 1rem; }
 }
+"
+
+# How the page scrolls in "Create report" at 992 px and wider:
+#   "c": the page does not scroll; the cards on the left scroll in their
+#        own box, and the preview column on the right has one scroll bar,
+#        for the tab shown, with its head (Update preview, the ARD's line,
+#        the tab row) left in place;
+#   "a": the page scrolls, with the preview column sticky beside it.
+# The mode is the body's class (rp-scroll-c).  To switch to "a", set this
+# to "a": .scroll_c_css then matches nothing and the page scrolls.  Narrow
+# windows, and the panes one above the other, scroll the page in both.
+.rp_scroll_mode <- "c"
+
+# Mode "c" (.rp_scroll_mode): the box #rp_make takes the window's height
+# below what is above it (--rp-make-h, .scroll_c_js); in it the cards
+# scroll under the box's head (the steps' row, the fold bar), the room
+# under the last card only what a jump needs (--rp-cards-room), and the
+# preview column fills it.  No scroll bar inside a tab: code
+# and tables grow to their height.  The panes of a code report's own steps
+# in the left box (SPEC | Code | Result) stick to its top, not the page's.
+.scroll_c_css <- "
+@media (min-width: 992px) {
+  body.rp-scroll-c .rp-make { height: var(--rp-make-h, calc(100vh - 14rem)); align-items: stretch; }
+  body.rp-scroll-c .rp-make-left { height: 100%; overflow-y: auto; overflow-x: hidden;
+    overscroll-behavior: contain; scroll-padding-top: var(--rp-left-head, 4.5rem); }
+  /* the box's head -- the steps' row, then the step's Collapse all /
+     Expand all -- stays at its top as the cards scroll (--rp-step-h: the
+     row's height, .scroll_c_js) */
+  body.rp-scroll-c .rp-make-left #step { position: sticky; top: 0; z-index: 6;
+    background: var(--bs-body-bg, #fff); }
+  body.rp-scroll-c .rp-make-left .rp-fold-bar { position: sticky; top: var(--rp-step-h, 2.6rem); z-index: 5;
+    background: var(--bs-body-bg, #fff); padding: .3rem 0; margin-bottom: .1rem; }
+  /* the room under the last card: just enough for a jump to bring it to
+     the top, none when the step fits the box (--rp-cards-room, .scroll_c_js) */
+  body.rp-scroll-c .rp-make-left .rp-builder-cards { padding-bottom: var(--rp-cards-room, 0px); }
+  body.rp-scroll-c .rp-preview-col { position: relative; top: auto; height: 100%; }
+  body.rp-scroll-c .rp-preview-col :is(.rp-b-right, .rp-tpl-right, .rp-page-right) {
+    height: calc(var(--rp-make-h, calc(100vh - 14rem)) - var(--rp-bar-h, 1.75rem)); }
+  body.rp-scroll-c .rp-preview-col .tab-pane pre { max-height: none; resize: none; }
+  body.rp-scroll-c .rp-preview-col .tab-pane .dataTables_scrollBody { max-height: none !important; }
+  body.rp-scroll-c .rp-make-left :is(.rp-tabs, .rp-b-right) { top: .5rem;
+    max-height: calc(var(--rp-make-h, 100vh) - 1rem); }
+  body.rp-scroll-c .rp-make-left .rp-b-right,
+  body.rp-scroll-c .rp-make-left .rp-split:not(.rp-lay-stack):not(.rp-lay-one) > .rp-tabs {
+    height: calc(var(--rp-make-h, 100vh) - 1rem); }
+}
+"
+
+# Mode "c": --rp-make-h, the height #rp_make has so that the page fits the
+# window (again as the window or what is above it changes), and
+# --rp-bar-h, the preview column's bar.  rpScrollY(), rpScrollTo(),
+# rpScrollBy(), rpScrollToEl(): the scroll of the cards, whichever box
+# scrolls them (the left box in mode \"c\", else the page -- an element
+# brought up under the page's sticky bar, --rp-top).  A menu in the left
+# box opens over it, not cut at its edge (Popper's fixed strategy).
+.scroll_c_js <- "
+(function() {
+  function wide() { return window.matchMedia('(min-width: 992px)').matches; }
+  function on() { return document.body.classList.contains('rp-scroll-c') && wide(); }
+  var last = null;
+  function size() {
+    var m = document.getElementById('rp_make');
+    if (!m || !m.offsetParent || !on()) return;
+    var root = document.documentElement;
+    var top = m.getBoundingClientRect().top + window.scrollY;
+    var h = Math.max(320, Math.floor(window.innerHeight - top - 12));
+    root.style.setProperty('--rp-make-h', h + 'px');
+    // (what is below it: the page would scroll by as much)
+    var extra = root.scrollHeight - window.innerHeight;
+    if (extra > 0 && h - extra >= 320) { h -= extra; root.style.setProperty('--rp-make-h', h + 'px'); }
+    var bar = m.querySelector('.rp-preview-bar');
+    if (bar) root.style.setProperty('--rp-bar-h', bar.offsetHeight + 'px');
+    var st = document.getElementById('step');
+    if (st) root.style.setProperty('--rp-step-h', st.offsetHeight + 'px');
+    last = h;
+    rooms();
+  }
+  // the left box's head as the cards scroll under it: the steps' row and
+  // the shown step's fold bar
+  function head() {
+    var st = document.getElementById('step'), h = st ? st.offsetHeight : 0;
+    var fb = [].filter.call(document.querySelectorAll('.rp-make-left .rp-fold-bar'), function(e) { return e.offsetParent; })[0];
+    return h + (fb ? fb.offsetHeight : 0);
+  }
+  window.rpLeftHead = head;
+  // the room under each shown list of cards: what a jump needs to bring
+  // its last card under the head; none when the step fits the box
+  function rooms() {
+    var l = rpLeftScroller();
+    if (!l) return;
+    var hd = head();
+    document.documentElement.style.setProperty('--rp-left-head', (hd + 8) + 'px');
+    l.querySelectorAll('.rp-builder-cards').forEach(function(c) {
+      if (!c.offsetParent) return;
+      var cards = [].filter.call(c.querySelectorAll('.rp-card'), function(e) { return !e.parentElement.closest('.rp-card'); });
+      var pad = parseFloat(getComputedStyle(c).paddingBottom) || 0, room = 0;
+      if (cards.length && l.scrollHeight - pad > l.clientHeight) {
+        var lastTop = cards[cards.length - 1].getBoundingClientRect().top;
+        var end = c.getBoundingClientRect().bottom - pad;
+        room = Math.max(0, Math.floor(l.clientHeight - hd - (end - lastTop) - 12));
+      }
+      if (Math.abs(room - pad) > 2) c.style.setProperty('--rp-cards-room', room + 'px');
+    });
+  }
+  // (a card folded or opened: the room again)
+  if (window.ResizeObserver) $(function() {
+    var ro = new ResizeObserver(function() { clearTimeout(ro.t); ro.t = setTimeout(rooms, 60); });
+    var seen = new WeakSet();
+    $(document).on('shiny:value shown.bs.tab', function() {
+      setTimeout(function() {
+        document.querySelectorAll('.rp-make-left .rp-builder-cards').forEach(function(c) {
+          if (!seen.has(c)) { seen.add(c); ro.observe(c); }
+        });
+      }, 0);
+    });
+  });
+  var t = null;
+  function later() { clearTimeout(t); t = setTimeout(size, 50); }
+  $(window).on('resize', later);
+  $(document).on('shown.bs.tab shiny:value', later);
+  if (window.ResizeObserver) $(function() {
+    new ResizeObserver(later).observe(document.body);
+  });
+  window.rpLeftScroller = function() {
+    var l = document.querySelector('.rp-make-left');
+    return l && on() && l.offsetParent && getComputedStyle(l).overflowY === 'auto' ? l : null;
+  };
+  window.rpScrollY = function() { var s = rpLeftScroller(); return s ? s.scrollTop : window.scrollY; };
+  window.rpScrollTo = function(y) { var s = rpLeftScroller(); if (s) s.scrollTop = y; else window.scrollTo(0, y); };
+  window.rpScrollBy = function(dy) {
+    var s = rpLeftScroller();
+    if (s) s.scrollTop += dy; else window.scrollBy({top: dy, behavior: 'instant'});
+  };
+  window.rpScrollToEl = function(el, pad) {
+    var s = rpLeftScroller();
+    pad = pad || 12;
+    if (s) { s.scrollTop += el.getBoundingClientRect().top - s.getBoundingClientRect().top - head() - pad; return; }
+    var bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rp-top')) || 0;
+    window.scrollTo({top: Math.max(0, window.scrollY + el.getBoundingClientRect().top - bar - pad), behavior: 'instant'});
+  };
+  $(document).on('mousedown keydown', '.rp-make-left [data-bs-toggle=dropdown]', function() {
+    if (on() && !this.hasAttribute('data-bs-popper-config')) {
+      this.setAttribute('data-bs-popper-config', '{\"strategy\":\"fixed\"}');
+    }
+  });
+})();
 "
 
 .preview_col_js <- "
@@ -265,21 +418,15 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
     var a = document.querySelector('#step .nav-link.active');
     m.setAttribute('data-step', (a && a.getAttribute('data-value')) || 'data');
   }
-  // a step opened: its own view in front (a template report's) -- data
-  // its Data, analysis its ARD (the report's code when it makes none),
-  // content the report's result, page the page
-  var VIEW = {data: 'data', ard: 'ard', content: 'result', page: 'result'};
+  // a step opened: its result in front (a template report's: each step's
+  // SPEC | R code | Result, #1290); its parts shown now are drawn (shown:
+  // shiny draws no hidden output)
   function view() {
     var m = make();
     if (!m || !document.body.classList.contains('rp-tpl')) return;
-    var st = m.getAttribute('data-step'), v = VIEW[st];
-    if (!v) return;
-    var ids = st === 'page' ? ['page_right'] : ['table_right', 'lf_right', 'fig_right'];
-    ids.forEach(function(id) {
-      var a = $('#' + id + ' a[data-value=' + v + ']');
-      if (!a.length || a.hasClass('disabled')) a = $('#' + id + ' a[data-value=code]');
-      a.tab('show');
-    });
+    var ids = m.getAttribute('data-step') === 'page' ? ['page_right'] : ['table_right', 'lf_right', 'fig_right'];
+    ids.forEach(function(id) { $('#' + id + ' a[data-value=result]').tab('show'); });
+    $(m).trigger('shown');
   }
   $(document).on('shown.bs.tab', '#step', function() { step(); view(); });
   // ... and another report opened (body's data-rp-id: .tpl_js); the same

@@ -398,4 +398,10 @@ test_that("a template whose analysis is a series function: the app's ARD runs fi
   m <- suppressMessages(fetch_ard(s, "T-SER-FN", home = home))
   expect_identical(m$made, "here")
   expect_true("AGE" %in% ard_raw(s, "T-SER-FN", home = home)$analysis_id)
+  # (the analysis step's picker: the objects glanced at after the setup, #1290 --
+  # the run's and the preview's)
+  expect_identical(names(r$objects)[1L], "ard")
+  kept <- .ard_objects_kept(s, "T-SER-FN", home = home)
+  expect_true("ard" %in% names(kept))
+  expect_identical(kept$ard$kind, "data")
 })
