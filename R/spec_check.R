@@ -157,6 +157,15 @@
   out
 }
 
+# A figure report's objects its program's data part makes before its
+# design's lines: its data rows' and its analysis items' ids
+.fig_made_objects <- function(o) {
+  ids <- c(vapply(o$data %||% list(), function(r) if (is.list(r)) as.character(r$id %||% NA) else NA_character_, ""),
+           vapply(o$ard$analyses %||% list(), function(a) as.character(a$id %||% NA), ""))
+  ids <- unique(ids[!is.na(ids)])
+  if (length(ids)) ids
+}
+
 # The figures' ARDs (#293): the source each names, and the design's ARD
 # pieces against the rows that source has (a study read from its files)
 .check_fig_ards <- function(s, ids) {

@@ -1621,31 +1621,16 @@ $(document).on('shiny:connected', function() {
     if (/^(tpl_card|ard_stat_ui$)/.test(e.name) && e.value && /rp-keep/.test(e.value.html || '')) e.preventDefault();
   });
   document.body.setAttribute('data-loading', $('.rp-report-loading').first().text() || 'Loading ...');
-  // the two ARD tabs of a template report: greyed out and not selectable
-  // when it makes no ARD (a click, the keys, do nothing); one selected gives
-  // way to the report's Result, so no pane is left empty
-  function rpArdTabs(on, tip) {
-    $('body').toggleClass('rp-ard', !!on);
-    // (a table's, a figure's and a listing's tabs: the one of the report shown is the one that counts)
-    var tabs = $('#table_right, #fig_right, #lf_right');
-    tabs.find('a[data-value^=\"ard\"]').each(function() {
-      $(this).toggleClass('disabled', !on).attr('aria-disabled', on ? null : 'true')
-        .attr('tabindex', on ? null : '-1');
-      $(this).parent().attr('title', on ? null : (tip || ''));
-    });
-    if (!on) tabs.each(function() {
-      if ($(this).find('a.active[data-value^=\"ard\"]').length) {
-        $(this).find('a[data-value=\"result\"]').tab('show');
-      }
-    });
-  }
-  Shiny.addCustomMessageHandler('rp-ard-tabs', function(x) { rpArdTabs(x.on, x.tip); });
+  // a template report that makes an ARD (body.rp-ard): its analysis
+  // step shows the analysis program's parts in its tabs, else the
+  // content's (.result_tabs_css)
+  function rpArdTabs(on) { $('body').toggleClass('rp-ard', !!on); }
+  Shiny.addCustomMessageHandler('rp-ard-tabs', function(x) { rpArdTabs(x.on); });
   Shiny.addCustomMessageHandler('rp-tpl-mode', function(x) {
     if (x.id) document.body.setAttribute('data-rp-id', x.id);
     headCheck();
     $('body').toggleClass('rp-tpl', !!x.tpl);
-    // (the right pane's ARD tabs: a template report's; rp-ard-tabs says
-    // whether it makes an ARD once the report is known)
+    // (rp-ard-tabs says whether it makes an ARD once the report is known)
     if (!x.tpl) rpArdTabs(false);
     if (x.loading) {
       $('body').addClass('rp-switching');
@@ -1706,8 +1691,7 @@ $(document).on('shiny:connected', function() {
       c[0].style.scrollMarginTop = (bar + 12) + 'px';
       // (at once: the page's smooth scrolling would be cut short by the
       // drawing still going on)
-      window.scrollTo({top: Math.max(0, window.scrollY + c[0].getBoundingClientRect().top - bar - 12),
-                       behavior: 'instant'});
+      rpScrollToEl(c[0], 12);
       if (first) setTimeout(function() { c.removeClass('rp-card-flash'); }, 1900);
     }, 120);
   }
@@ -1986,16 +1970,134 @@ $(document).on('shiny:connected', function() {
 # subjects and first rows.  The program is run as it runs, up to the end of
 # those sections: in another R, from the study folder.  `sfx`: the kind's
 # ("", "_lf", "_fig"; an output id is in the page once).
-.tpl_data_view <- function(sfx, lang = "en") {
-  shiny::tagList(
-    shiny::uiOutput(paste0("tpl_data_head", sfx)),
-    shiny::div(class = "rp-data-code", code_view(paste0("tpl_data_code", sfx), lang)),
+# A report's output written as its YAML file is (the text; the error's
+# message when it cannot be)
+.yaml_of_output <- function(x) tryCatch({
+  f <- tempfile("tflplanner-tpl", fileext = ".yml")
+  on.exit(unlink(f), add = TRUE)
+  tflspec::tfl_write_output(x, f)
+  paste(readLines(f, encoding = "UTF-8", warn = FALSE), collapse = "\n")
+}, error = function(e) conditionMessage(e))
+
+# A SPEC's YAML text as the SPEC tab shows it (#1290): a key whose value is
+# empty -- [], {}, ~, null, '', "" -- left out, and then a key whose items
+# were all left out, until none is (the file itself is as written).  A
+# list's item is kept (`- x: []`: the list would change)
+.yaml_drop_empty <- function(text) {
+  l <- strsplit(paste(text, collapse = "\n"), "\n", fixed = TRUE)[[1L]]
+  key <- "^( *)[^ #-][^:#]*:"
+  ind <- function(x) nchar(sub("^( *).*", "\\1", x))
+  repeat {
+    drop <- logical(length(l))
+    # (a block scalar's lines, `key: |`, are text: never read as keys)
+    text_at <- -1L
+    for (i in seq_along(l)) {
+      if (text_at >= 0L) {
+        if (!nzchar(trimws(l[i])) || ind(l[i]) > text_at) next
+        text_at <- -1L
+      }
+      if (grepl(":\\s*[|>][-+0-9]*\\s*$", l[i])) {
+        text_at <- ind(l[i])
+        next
+      }
+      if (!grepl(key, l[i])) next
+      v <- trimws(sub(paste0(key, "(.*)$"), "\\2", l[i]))
+      if (v %in% c("[]", "{}", "~", "null", "''", "\"\"")) {
+        drop[i] <- TRUE
+      } else if (!nzchar(v)) {
+        nx <- which(nzchar(trimws(l)) & seq_along(l) > i)[1L]
+        under <- !is.na(nx) && (ind(l[nx]) > ind(l[i]) ||
+                                  (ind(l[nx]) == ind(l[i]) && grepl("^ *- ", l[nx])))
+        drop[i] <- !under
+      }
+    }
+    if (!any(drop)) break
+    l <- l[!drop]
+  }
+  paste(l, collapse = "\n")
+}
+
+# A template report's SPEC, read only (#1290): its file `where`, its YAML
+# as written and, when it can be, `expanded` with its template, each with
+# a button that copies it (the edits are the cards') -- a step's part in
+# its SPEC tab (4-1-2-3), the whole in a dialog (4-1-2-4).  `key`: the
+# blocks' ids' end (one per place they are in the page)
+.tpl_spec_view <- function(where, written, expanded = NULL, t = tr, key = "") {
+  block <- function(id, head, text) shiny::tagList(
     shiny::div(
-      class = "d-flex flex-wrap gap-2 align-items-center mt-2 mb-1",
-      shiny::h6(class = "small fw-bold m-0", tr("The datasets it makes", lang)),
-      .btn(paste0("tpl_data_again", sfx), tr("Make them again", lang),
-           class = "btn-sm btn-outline-secondary py-0")),
-    shiny::uiOutput(paste0("tpl_data_sets", sfx)))
+      class = "d-flex align-items-center gap-2 mt-2 mb-1",
+      shiny::h6(class = "small fw-bold m-0", head),
+      shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary py-0 rp-copy-pre",
+                         `data-copy-pre` = id, `data-copied` = t("Copied"), t("Copy the text"))),
+    shiny::div(class = "rp-code", shiny::tags$pre(id = id, class = "small rp-flow", text)))
+  shiny::tagList(
+    shiny::p(class = "small text-muted mb-1", shiny::code(where), " ",
+             t("Read only: a change is made on the cards.")),
+    # (its empty keys left out: what is shown is what is copied)
+    block(paste0("tpl_spec_written", key), t("As written"), .yaml_drop_empty(written)),
+    if (!is.null(expanded)) block(paste0("tpl_spec_expanded", key), t("Expanded (read only)"),
+                                  .yaml_drop_empty(expanded)))
+}
+
+# A step's part of a template report's SPEC (4-1-2-3): of output `o` as
+# written, the template's arguments of the step (.tpl_arg_section()) and
+# the report's own items of it; of `expanded` (tfl_template_to_spec()),
+# the step's items -- data: its data rows and analysis data; ard: its
+# analyses; content: its content and codelists.  Each keeps the report's
+# id, kind and label (a YAML file of its own).
+.tpl_step_spec <- function(o, expanded, step) {
+  keys <- list(data = "data", ard = "ard", content = c("content", "codelists"))[[step]]
+  head <- c("id", "kind", "label")
+  tp <- o$template
+  args <- tp$args
+  if (length(args)) {
+    sec <- vapply(names(args), function(a) .tpl_arg_section(tp$name, a) %||% NA_character_, "")
+    args <- args[sec %in% step]
+  }
+  u <- unclass(o)
+  written <- c(u[intersect(head, names(u))],
+               list(template = c(list(name = tp$name), if (length(args)) list(args = args))),
+               Filter(length, u[intersect(setdiff(keys, "ard"), names(u))]))
+  ex <- NULL
+  if (!is.null(expanded)) {
+    part <- switch(step,
+                   data = c(unclass(expanded)["data"], list(ard = expanded$ard["analysis_data"])),
+                   ard = list(ard = expanded$ard["analyses"]),
+                   unclass(expanded)[keys])
+    part <- Filter(function(v) length(v) && !(is.list(v) && all(vapply(v, is.null, NA))), part)
+    ex <- structure(c(unclass(expanded)[intersect(head, names(expanded))], part), class = class(expanded))
+  }
+  list(written = structure(written, class = class(o)), expanded = ex)
+}
+
+# A template report's parts of SPEC | R code | Result (result_tabs_ui(),
+# #1290, 4-1-2-3/4-1-2-5) for the data and analysis steps -- the content
+# step's are the report's own (.rp-at-content).  SPEC: the step's part of
+# the report's SPEC (any step, the server's); R code: the data part, the
+# analysis program; Result: the datasets the data part makes, the objects
+# the analysis program made -- each one at a time (.tpl_objs_ui()).
+# `sfx`: the pane's (a table's "", a listing's "_lf", a figure's "_fig").
+.tpl_step_tabs <- function(sfx, lang = "en") {
+  o <- function(id) paste0(id, sfx)
+  list(
+    spec = shiny::div(class = "rp-tpl-only", shiny::uiOutput(o("tpl_step_spec"))),
+    code = shiny::tagList(
+      shiny::div(class = "rp-at-data",
+                 shiny::uiOutput(o("tpl_data_head")),
+                 shiny::div(class = "rp-data-code", code_view(o("tpl_data_code"), lang))),
+      shiny::div(class = "rp-at-ard",
+                 shiny::uiOutput(o("tpl_ard_code_head")),
+                 code_view(o("tpl_ard_code"), lang))),
+    result = shiny::tagList(
+      shiny::div(
+        class = "rp-at-data",
+        shiny::div(
+          class = "d-flex flex-wrap gap-2 align-items-center mb-1",
+          shiny::h6(class = "small fw-bold m-0", tr("The datasets it makes", lang)),
+          .btn(o("tpl_data_again"), tr("Make them again", lang),
+               class = "btn-sm btn-outline-secondary py-0")),
+        shiny::uiOutput(o("tpl_data_sets"))),
+      shiny::div(class = "rp-at-ard", shiny::uiOutput(o("tpl_ard_pane")))))
 }
 
 # The code of a report's data rows in its programs: of `programs` (each its
@@ -2112,10 +2214,10 @@ $(document).on('shiny:connected', function() {
   readRDS(f_out)
 }
 
-# The datasets of .report_data_glance() as the Data tab shows them: each
-# its name, its rows and subjects, its first rows; why the code stopped, a
-# note above them
-.tpl_data_sets_ui <- function(res, t = tr) {
+# The datasets of .report_data_glance() as the data step's result shows
+# them: one at a time (.tpl_objs_ui(), `key`), its name, its rows and
+# subjects, its first rows; why the code stopped, a note above them
+.tpl_data_sets_ui <- function(res, t = tr, key = "data") {
   if (is.null(res)) {
     return(shiny::p(class = "small text-muted", t("The datasets are made when this tab is open, after an edit.")))
   }
@@ -2127,28 +2229,5 @@ $(document).on('shiny:connected', function() {
   if (!length(obj)) {
     return(shiny::tagList(err, shiny::p(class = "small text-muted", t("It makes no dataset."))))
   }
-  one <- function(nm) {
-    o <- obj[[nm]]
-    n <- if (is.na(o$subjects)) sprintf(t("%s rows"), format(o$rows, big.mark = ",")) else
-      sprintf(t("%s rows, %s subjects"), format(o$rows, big.mark = ","), format(o$subjects, big.mark = ","))
-    h <- o$head
-    cells <- lapply(h, function(v) {
-      v <- if (is.factor(v)) as.character(v) else v
-      out <- format(v, trim = TRUE)
-      out[is.na(v)] <- ""
-      out
-    })
-    shiny::div(
-      class = "rp-data-set mb-3",
-      shiny::div(class = "small mb-1", shiny::code(nm), " ", shiny::span(class = "text-muted", n)),
-      shiny::div(
-        class = "rp-data-head",
-        shiny::tags$table(
-          class = "table table-sm table-striped small mb-0",
-          shiny::tags$thead(shiny::tags$tr(lapply(names(h), shiny::tags$th))),
-          shiny::tags$tbody(lapply(seq_len(nrow(h)), function(i) {
-            shiny::tags$tr(lapply(cells, function(v) shiny::tags$td(v[[i]])))
-          })))))
-  }
-  shiny::tagList(err, lapply(names(obj), one))
+  shiny::tagList(err, .tpl_objs_ui(key, Map(function(nm, o) .tpl_obj_body(nm, o, t), names(obj), obj), t))
 }

@@ -87,6 +87,14 @@
   identical(type, "flag") && .is_unset(shown) && isFALSE(val) && !isFALSE(none_in)
 }
 
+# A switch moved by hand off its "(none)" -- its <id>__none input FALSE
+# (.none_js), the report's value still the "(none)" -- is an edit, never a
+# card's old value said back: .tpl_stale_say() does not hold it back, even
+# when the value is the one the "(none)" replaced a moment ago.
+.tpl_flag_moved_off_none <- function(type, shown, none_in) {
+  identical(type, "flag") && .is_unset(shown) && isFALSE(none_in)
+}
+
 # A table drawn for a "(none)" is empty, and says so as it is drawn: no edit
 # (rows typed into it are one)
 .tpl_table_none_drawn <- function(type, val, shown) {

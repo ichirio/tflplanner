@@ -83,8 +83,8 @@ test_that("the report list names the datasets a report reads, and its title", {
   expect_identical(.report_datasets(p, "T-14-3-1"), c("ADSL", "ADAE"))
   # a listing: its dataset
   expect_identical(.report_datasets(p, "L-16-2-7"), "ADAE")
-  # a figure: the datasets its row names, or its analysis data read
-  expect_identical(.report_datasets(p, "F-14-2-2"), "ADTTE")
+  # a figure: the datasets its rows name (its subjects row first)
+  expect_identical(.report_datasets(p, "F-14-2-2"), c("ADSL", "ADTTE"))
   # the title: the titles sheet's own lines, not the running study lines
   expect_identical(.report_title(p, "T-14-1-1"), "")
   p$sheets$titles <- data.frame(
