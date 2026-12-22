@@ -18,7 +18,7 @@
 }
 # what Revert goes back to, its tooltip
 .pg_back_word <- function(id, t) {
-  if (is.na(id) || .is_pattern_id(id)) t("Clear") else t("Back to the study default")
+  if (is.na(id) || .is_pattern_id(id)) t("Clear") else t("Back to the study standard")
 }
 # the form's target in the browser: a report's id, @<series>/<name>, or ""
 # (the study's standard)
@@ -645,7 +645,7 @@ $(document).on('shiny:value', function(e) {
           paste(format(.fig_native_size(x, id)), collapse = " x "))),
         if (!all(fig_said == "fit")) .pg_btn("fig_fit", t("Fit to the page")),
         if (any(fig_own)) .pg_btn("fig_native", t("Its own size")),
-        help_tip(t("Blank: the figure's own size (the company's figure style for its kind; a figure of your own code, 6.5 x 4.5 in), as rtfreporter places an image. A number: that size in inches. fit: the page's body (its width; its height less the titles and footnotes). The figure is drawn at this size, its text as its theme says; the dpi (step 2) changes only its pixels.")))),
+        help_tip(t("Blank: the figure's own size (the company's figure style for its kind; a figure of your own code, 6.5 x 4.5 in), as rtfreporter places an image. A number: that size in inches. fit: the page's body (its width; its height less the titles and footnotes). The figure is drawn at this size, its text as its theme says; the resolution (dpi) changes only its pixels.")))),
     card(t("Header"), "(rtf_section(header =))", .page_lines_ui(sp, id, "header", t, kind)),
     card(shiny::tagList(t("Titles"), " ", .page_heading_ui(sp, id, t)), "(rtf_titles())",
          size("rtf_titles"), .page_lines_ui(sp, id, "titles", t, kind), .page_insert_ui(sp, id, t)),

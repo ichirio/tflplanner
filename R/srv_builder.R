@@ -154,7 +154,7 @@
     }
     if (is.null(msg)) return(pane_head(
       t("Table builder"),
-      t("Drag to order, type to rename; every change is written to this report's SPEC (YAML) and shown in the code and the preview on the right.")))
+      t("Drag to order, type to rename; every change is written to the SPEC (YAML) and shown in the code and the preview on the right.")))
     shiny::div(class = "alert alert-info py-2 small", msg)
   })
   bid <- function(x) paste0("b", bform$n, "_", x)
@@ -366,7 +366,7 @@
           shiny::actionLink("b_rows_step1", sprintf(t("Step %s's analysis"), .step_no("ard"))), " ",
           help_tip(paste(sprintf(t("The levels %s are the ARD analysis's (step %s)."),
                                  paste(st$hierarchy, collapse = " \u203a "), .step_no("ard")),
-                         t("A table never drops a level of its hierarchy: a table of other levels is made from another ARD analysis. Rows the table should not show can be hidden in a later stage."))))),
+                         t("A table never drops a level of its hierarchy: a table of other levels is made from another ARD analysis. Hide rows with the row filter (plan_filter())."))))),
       # a variable the ARD lacks is not offered: the ARD analysis adds it
       if (!hier) shiny::div(
         class = "small text-muted rp-b-fixed-note",

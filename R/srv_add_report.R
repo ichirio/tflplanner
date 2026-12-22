@@ -790,7 +790,7 @@
       tpl_ver(tpl_ver() + 1L)
       bump()
     }
-    notify(sprintf(t("The report SPEC writes %d arguments of the template. The output stays the same."), n))
+    notify(sprintf(t("The SPEC writes %d arguments of the template. The output stays the same."), n))
   })
   shiny::observeEvent(input$tpl_switch_ok, {
     shiny::removeModal()
@@ -1259,7 +1259,7 @@
             if (.tpl_has_forms(tp$name)) lapply(.report_params_forms, function(f) shiny::tags$li(shiny::tags$button(
               type = "button", class = "dropdown-item",
               onclick = sprintf("Shiny.setInputValue('tpl_params', '%s', {priority: 'event'})", f),
-              if (identical(f, "full")) t("Write every argument in the report SPEC (params: full)") else
+              if (identical(f, "full")) t("Write every argument in the SPEC (params: full)") else
                 t("Write only the arguments that differ from the defaults (params: minimal)")))),
             # (for later: greyed)
             shiny::tags$li(shiny::tags$a(class = "dropdown-item disabled", href = "#",
@@ -1698,7 +1698,7 @@
         shiny::tags$button(
           type = "button", class = "btn btn-sm btn-link p-0 small",
           onclick = "Shiny.setInputValue('tpl_spec_show', Math.random(), {priority: 'event'})",
-          t("The report's SPEC as written, and expanded with its template (read only)")))
+          t("The SPEC as written, and expanded with its template (read only)")))
     })
     # SPEC: the report's YAML file as written, and expanded (the template's
     # items with the report's over them), read only

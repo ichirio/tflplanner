@@ -528,7 +528,7 @@ test_that("with no study, both ways to start open the New study dialog", {
 test_that("the next steps in Japanese name the tabs as the Japanese app does", {
   st <- .strings()
   ja <- function(en) st$ja[match(en, st$en)]
-  steps <- ja(c("Open %s: its Content builds the table in words, with the table as it will print beside it.",
+  steps <- ja(c("Open %s: 3 content builds the table in words, with the table as it will print beside it.",
                 "Runs: make the ARD and the reports in an official run.", "Go to Runs"))
   expect_false(any(grepl("Runs|Content", steps)))
   expect_true(all(grepl(ja("Runs"), steps[2:3], fixed = TRUE)))
