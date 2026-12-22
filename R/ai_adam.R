@@ -76,7 +76,8 @@
 #' and nothing more: per dataset its label and size, and per variable its
 #' name, label and type, with the values of a character or factor variable
 #' that has few of them (SEX, AGEGR1, the arms, PARAMCD ...).  No record is
-#' written: identifiers, dates and times never have their values listed.
+#' written: what identifies a subject, a site or an investigator, dates and
+#' times never have their values or codes listed.
 #' Paste the text into the chat; never attach the datasets themselves.
 #'
 #' The summary's `variables` frame is what [tfl_ai_context()] takes as
@@ -175,6 +176,7 @@ tfl_ai_adam_summary <- function(path, datasets = NULL, max_levels = 15L, file = 
     vars <- .ai_adam_define_merge(vars, def, 4L * max_levels)
     vl <- .ai_adam_value_level(def, names(x))
   }
+  vars <- .ai_adam_hide(vars, x, def)
   text <- .ai_adam_text(ds, vars, vl, src)
   out <- structure(list(text = text, variables = vars, datasets = ds, value_level = vl),
                    class = "tfl_ai_adam")
@@ -248,6 +250,33 @@ print.tfl_ai_adam <- function(x, ...) {
     return(NA_character_)
   }
   show(m$code, m$text)
+}
+
+# The values and codes of what identifies a subject, a site or an
+# investigator, dates and times: none, whatever listed them (the data, a
+# value label, a pair of variables, the define's code list).  A code
+# variable goes with the one it pairs with
+.ai_adam_hide <- function(vars, x, def = NULL) {
+  role <- rep(NA_character_, nrow(vars))
+  if (!is.null(def) && !is.null(def$variables$role)) {
+    role <- def$variables$role[match(paste(toupper(vars$dataset), toupper(vars$variable)),
+                                     paste(toupper(def$variables$dataset), toupper(def$variables$variable)))]
+  }
+  hide <- .ai_identifies(vars$variable, vars$label, role)
+  shown <- which(!hide & (!is.na(vars$levels) | !is.na(vars$codes)))
+  for (i in shown) {
+    d <- x[[vars$dataset[i]]]
+    hide[i] <- .ai_identifies_values(d[[vars$variable[i]]], d[[tflspec::.subject_key()]])
+  }
+  key <- paste(vars$dataset, vars$variable)
+  for (end in c("N$", "CD$")) {
+    pair <- match(paste(vars$dataset, sub(end, "", vars$variable)), key)
+    ends <- grepl(end, vars$variable) & !is.na(pair)
+    hide[ends] <- hide[ends] | hide[pair[ends]]
+  }
+  vars$levels[hide] <- NA_character_
+  vars$codes[hide] <- NA_character_
+  vars
 }
 
 # What the define says, put on the data's variables: a code list's decodes
