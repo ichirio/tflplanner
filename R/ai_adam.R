@@ -374,7 +374,7 @@ print.tfl_ai_adam <- function(x, ...) {
 #' keeps them, so the folder opens there as a study),
 #' `spec/data.yml` (each ADaM file as a dataset, and an analysis set for
 #' each population flag of ADSL -- `SAFFL`, `FASFL`, `ITTFL`, `PPROTFL` ...
-#' -- as `<flag> == "Y"`), `spec/options.yml` (the study's rounding, tflspec's default,
+#' -- as `<flag> == "Y"`), `spec/options.yml` (the study's rounding, the company standard's else tflspec's default,
 #' which every report uses) and `spec/defaults.yml` (the whole study's
 #' code lists and metadata, none at first).  Check the analysis sets' ids
 #' and labels: the table prompt gives them to the AI.
@@ -453,7 +453,7 @@ tfl_ai_study_init <- function(dir, adam = "adam", study_id = "STUDY-01", title =
   tflspec::.ai_write_text(.ai_yaml_text(study), paths[1L])
   tflspec::.ai_write_text(.ai_yaml_text(data), paths[2L])
   tflspec::.ai_write_text(.ai_defaults_yml(), paths[3L])
-  tflspec::.ai_write_text(c(tflspec::.rounding_lines(tflspec::.rounding_default()), .ai_standard_token_lines(dir)), paths[4L])
+  tflspec::.ai_write_text(c(tflspec::.rounding_lines(.new_study_rounding(new_planner())$study[["rounding"]]), .ai_standard_token_lines(dir)), paths[4L])
   invisible(normalizePath(paths, winslash = "/"))
 }
 
