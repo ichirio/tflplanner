@@ -68,3 +68,19 @@ test_that("the page form's spec: the edited report bridged alone, the same as th
   more <- add_output(p0, "T-NEW-1", type = "table")
   expect_true("T-NEW-1" %in% names(.spec_now(more)$outputs))
 })
+
+test_that("a report gone, or the reports in another order: the study's list differs, bridged whole (#1203 G3 review)", {
+  skip_on_cran()
+  local_home()
+  p <- add_output(add_output(new_planner(), "T-A", type = "table"), "T-B", type = "table")
+  s <- suppressMessages(new_study("CUT2", planner = p))
+  p <- .spec_ensure(s$planner)
+  expect_null(.spec_ahead_reports(remove_output(p, "T-A")))
+  q <- set_page_cell(p, "page", "paper_size", "T-A", "a4")
+  q$outputs <- q$outputs[2:1, , drop = FALSE]
+  rownames(q$outputs) <- NULL
+  expect_null(.spec_ahead_reports(q))
+  toc <- function(p) vapply(.spec_now(p)$study$toc$outputs, function(e) e$id, "")
+  expect_identical(toc(q), c("T-B", "T-A"))
+  expect_identical(toc(remove_output(p, "T-A")), "T-B")
+})
