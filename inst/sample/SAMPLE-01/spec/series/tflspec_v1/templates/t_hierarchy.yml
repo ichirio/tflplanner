@@ -463,6 +463,7 @@ derive:
   hierarchy_by_end: {last: "{hierarchy_by_rest}"}
   # (the N of each group's cell: the second BIGN call)
   bign_cells_call: {if: "{hierarchy_by_rest}", then: {by: "{hierarchy_by_init}", variables: ["{hierarchy_by_end}"]}}
+  bign_ards: {if: "{hierarchy_by_rest}", then: [{variables: ["{by}"]}, "{bign_cells_call}"]}
   hierarchy_inner_label: {each: "{hierarchy_by_rest}", from: 2, to: {line: "{index}", cols: row_label}}
   hierarchy_inner: {each: "{hierarchy_by_mid}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
   hierarchy_by_lines: {each: "{hierarchy_by_rest}", from: 2, to: "{index}"}
@@ -562,9 +563,7 @@ analysis:
     method: categorical
     data: "{col_header_n_data}"
     variables: ["{by}"]
-    ards:
-      - {variables: ["{by}"]}
-      - "{bign_cells_call}"
+    ards: "{bign_ards}"
     formats: "{formats}"
   - id: HIER
     analyses: {per: level, id_prefix: "", ids: "{analysis_ids}"}   # ANY, L1, L2, ...

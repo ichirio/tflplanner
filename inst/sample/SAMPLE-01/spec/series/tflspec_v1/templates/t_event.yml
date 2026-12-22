@@ -208,6 +208,7 @@ derive:
   # (the N of each group's cell, the last by column's value under the ones
   # before it: the second BIGN call, the leaf heading's N)
   bign_cells_call: {if: "{event_by_rest}", then: {by: "{event_by_init}", variables: ["{event_by_end}"]}}
+  bign_ards: {if: "{event_by_rest}", then: [{variables: ["{by}"]}, "{bign_cells_call}"]}
   event_inner_label: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: group}}
   event_inner: {each: "{event_by_mid}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
   event_by_lines: {each: "{event_by_rest}", from: 2, to: "{index}"}
@@ -245,9 +246,7 @@ analysis:
     method: categorical
     data: "{col_header_n_data}"
     variables: ["{by}"]
-    ards:
-      - {variables: ["{by}"]}
-      - "{bign_cells_call}"
+    ards: "{bign_ards}"
     formats: "{formats}"
   - id: EVT
     label: Subjects meeting each condition

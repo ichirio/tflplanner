@@ -287,6 +287,7 @@ derive:
   summary_by_mid: {but_last: "{summary_by_rest}"}
   summary_by_end: {last: "{summary_by_rest}"}
   bign_cells_call: {if: "{summary_by_rest}", then: {by: "{summary_by_init}", variables: ["{summary_by_end}"]}}
+  bign_ards: {if: "{summary_by_rest}", then: [{variables: ["{by}"]}, "{bign_cells_call}"]}
   summary_inner: {each: "{summary_by_mid}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
   summary_lines: {each: "{summary_by_rest}", from: 2, to: "{index}"}
   summary_last: {last: "{summary_lines}"}
@@ -329,9 +330,7 @@ analysis:
     variables: ["{by}"]
     # (several by columns: also the subjects of each group's cell, a by
     # column's value in the groups of the ones before it, the N of its heading)
-    ards:
-      - {variables: ["{by}"]}
-      - "{bign_cells_call}"
+    ards: "{bign_ards}"
     formats: "{formats}"
   - id: CONT
     analyses: {per: variable, ids: "{analysis_ids}"}

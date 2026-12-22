@@ -370,6 +370,7 @@ derive:
   # (the N of each group's cell, the last by column's value under the ones
   # before it: the second BIGN call, the heading of the last by line)
   bign_cells_call: {if: "{shift_by_rest}", then: {by: "{shift_by_init}", variables: ["{shift_by_end}"]}}
+  bign_ards: {if: "{shift_by_rest}", then: [{variables: ["{by}"]}, "{bign_cells_call}"]}
   shift_header_inner_label: {each: "{shift_by_rest}", from: 2, to: {line: "{index}", cols: row_label}}
   shift_inner_all: {each: "{shift_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
   shift_inner_mid: {each: "{shift_by_mid}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
@@ -418,9 +419,7 @@ analysis:
     method: categorical
     data: "{col_header_n_data}"
     variables: ["{by}"]
-    ards:
-      - {variables: ["{by}"]}
-      - "{bign_cells_call}"
+    ards: "{bign_ards}"
     formats: "{formats}"
   - id: SHIFT
     analyses: {per: ["{param_var}"], ids: "{analysis_ids}"}   # ALT, HGB, ...
