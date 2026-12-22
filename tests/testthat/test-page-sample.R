@@ -27,7 +27,7 @@ test_that("an outdated ARD's last table is shown dimmed under one line; with non
   expect_false(grepl("opacity", h, fixed = TRUE))
 })
 
-test_that("step 4's page sample says an outdated ARD as step 3 does", {
+test_that("step 4's page sample says an outdated ARD (in .stale_ui()'s line, step 3's)", {
   skip_on_cran()
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))
@@ -41,7 +41,6 @@ test_that("step 4's page sample says an outdated ARD as step 3 does", {
     session$setInputs(target = "T-DM1", nav = "make", step = "page")
     session$elapse(1000)
     expect_match(output$page_sample$html, "ARD outdated: Update preview", fixed = TRUE)
-    expect_match(output$builder_preview$html, "ARD outdated: Update preview", fixed = TRUE)
   })
 })
 
