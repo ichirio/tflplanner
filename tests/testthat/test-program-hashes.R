@@ -386,3 +386,27 @@ test_that("each ARD program from its report's own rows: the same text; one repor
   expect_true(any(grepl("Another label", readLines(file.path(s$path, study_layout()[["programs_ard"]], written)),
                         fixed = TRUE)))
 })
+
+test_that("an own ARD function file edited: a save writes the ARD programs with the new fingerprint", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  id <- "T-14-1-1"
+  f <- file.path(s$path, "programs", "ard", "functions", "ard_cv_geomean.R")
+  expect_true(file.exists(f))
+  prog <- file.path(s$path, "programs", "ard", paste0(id, ".R"))
+  now <- function(s) .ard_hashes(s$planner$ard, id, s$path, .study_codelists(s$planner))[[1L]]
+  written <- function() sub('.*definition = "([^"]+)".*', "\\1", grep("definition = ", readLines(prog), value = TRUE)[1L])
+  s <- suppressMessages(save_study(s))
+  h0 <- now(s)
+  expect_identical(written(), h0)
+  cat("# a fix made outside the app\n", file = f, append = TRUE)
+  h1 <- now(s)
+  expect_false(identical(h1, h0))
+  suppressMessages(save_study(open_study(s$path)))
+  expect_identical(written(), h1)
+  # nothing edited since: nothing written
+  t0 <- file.mtime(prog)
+  suppressMessages(save_study(open_study(s$path)))
+  expect_identical(file.mtime(prog), t0)
+})

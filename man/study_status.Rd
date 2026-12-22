@@ -36,9 +36,11 @@ the one there now (its program records it in
 \code{output/tfl/report_status.csv} of the run); or -- a figure
 printing the numbers of an ARD (its own, or a table's) -- that ARD's
 definition is not the one it was made from, or that ARD is not made
-from its definition now.  The program holds the
-report's whole definition, so a change to the definition reaches the
-reports it is about and no others.
+from its definition now; or the report's analyses changed since the
+run that made its ARD.  A change to the definition reaches the reports
+it is about and no others.  A change of the data marks no report: a run
+is the result of the data and the definition of its time, and its
+folder is never touched.
 \item \code{ok}
 }
 
