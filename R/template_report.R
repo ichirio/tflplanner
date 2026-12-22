@@ -1588,6 +1588,19 @@ $(document).on('shiny:connected', function() {
     clearTimeout(timer);
     timer = setTimeout(function() { $('body').removeClass('rp-switching rp-adding'); }, 30000);
   });
+  // the steps not drawn yet (tpl_parts_open()): asked for one at a time,
+  // once the page is idle and its busy mark gone
+  var lateT = null;
+  Shiny.addCustomMessageHandler('rp-steps-late', function(x) {
+    clearInterval(lateT);
+    lateT = setInterval(function() {
+      var h = document.documentElement.classList;
+      if (h.contains('shiny-busy') || h.contains('rp-ring') || $('body').hasClass('rp-switching')) return;
+      clearInterval(lateT);
+      window.rpLate = true;
+      Shiny.setInputValue('tpl_step_next', {id: x.id, n: Math.random()}, {priority: 'event'});
+    }, 100);
+  });
   Shiny.addCustomMessageHandler('rp-report-ready', function(x) {
     clearTimeout(timer);
     setTimeout(function() { $('body').removeClass('rp-switching rp-adding'); }, 50);

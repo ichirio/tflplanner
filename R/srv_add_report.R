@@ -449,7 +449,7 @@
   # which the page keeps, .tpl_js)
   tpl_held <- FALSE
   # The step open is drawn first and sent, with the template's own card; the
-  # other steps' cards come after it, one a tick, the page free between
+  # other steps' cards come after it, one at a time, the page free between
   # (8-7-7-1, #1203).  `tpl_part_for`: the report each step may be drawn
   # for; another's step says "Loading ..." until its turn, or until it is
   # opened (then it is drawn next).  `tpl_part_drawn`: the report each step
@@ -463,22 +463,23 @@
     on <- getOption("tflplanner.steps_late", !identical(Sys.getenv("TESTTHAT"), "true"))
     now <- if (tpl && isTRUE(on)) shiny::isolate(input$step) %||% "data" else tpl_parts
     for (s in now) tpl_part_for[[s]] <- id
-    late <- setdiff(tpl_parts, now)
-    # (once the page's busy mark is gone, .updating_js: 0.6 s after the last
-    # answer; each then short enough to show none)
-    if (length(late)) session$onFlushed(function() {
-      later::later(function() tpl_parts_late(id, late), 0.9)
+    if (length(now) < length(tpl_parts)) tpl_parts_ask(id)
+    invisible()
+  }
+  # (the page asks for the next step once it is idle and its busy mark gone,
+  # .tpl_js: work the user does not wait for shows no mark)
+  tpl_parts_ask <- function(id) {
+    session$onFlushed(function() {
+      if (!session$isClosed()) session$sendCustomMessage("rp-steps-late", list(id = id))
     }, once = TRUE)
-    invisible()
   }
-  tpl_parts_late <- function(id, late) {
-    if (session$isClosed() || !identical(shiny::isolate(current()), id)) return(invisible())
-    late <- late[!vapply(late, function(s) identical(shiny::isolate(tpl_part_for[[s]]), id), NA)]
-    if (!length(late)) return(invisible())
-    tpl_part_for[[late[[1L]]]] <- id
-    if (length(late) > 1L) later::later(function() tpl_parts_late(id, late[-1L]), 0.5)
-    invisible()
-  }
+  shiny::observeEvent(input$tpl_step_next, {
+    id <- input$tpl_step_next$id
+    if (!identical(id, current())) return()
+    late <- tpl_parts[!vapply(tpl_parts, function(s) identical(tpl_part_for[[s]], id), NA)]
+    if (length(late)) tpl_part_for[[late[[1L]]]] <- id
+    if (length(late) > 1L) tpl_parts_ask(id)
+  })
   shiny::observeEvent(input$step, {
     if (input$step %in% tpl_parts && !is.null(current())) tpl_part_for[[input$step]] <- current()
   }, priority = 98)

@@ -423,30 +423,32 @@ test_that("in the app: the step open is drawn first; another when it is opened, 
   shiny::testServer(server_for("TDC6"), {
     rv <- session$userData$rv
     dc_open(session, output)
-    # (opened again: from another report, on the data step)
-    session$setInputs(target = "")
-    session$setInputs(target = "T-DC-1")
+    # (opened again, from another report, on the data step)
+    other <- setdiff(rv$p$outputs$output_id, "T-DC-1")[[1L]]
+    open_report(session, other, nav = "make", step = "data")
+    open_report(session, "T-DC-1", nav = "make", step = "data")
     card <- function(o) paste(as.character(output[[o]]$html), collapse = "")
     waits <- function(o) grepl("Loading ...", card(o), fixed = TRUE)
     expect_match(card("tpl_card_data"), "adsl_sub", fixed = TRUE)
-    if (waits("tpl_card")) {
-      # an edit while the others are still to come: written, and they are
-      # drawn in their turn all the same
-      session$setInputs(tpl_dc1__where = "AGE >= 18")
-      expect_true(waits("tpl_card"))
-    }
+    expect_true(all(vapply(c("tpl_card", "tpl_card_ard", "tpl_card_page"), waits, NA)))
+    # (an edit meanwhile: written, the others still to come)
+    session$setInputs(tpl_dc1__where = "AGE >= 18")
+    expect_identical(as.character(.dcard_own(rv$p$spec$outputs[["T-DC-1"]])[[1L]]$where), "AGE >= 18")
+    expect_true(waits("tpl_card"))
     # a step opened before its turn: drawn at once
     session$setInputs(step = "content")
     expect_false(waits("tpl_card"))
     expect_match(card("tpl_card"), "tpl_tflspec_v1_t_summary__continuous|rp-tpl-arg-row")
-    # the rest in their turn
-    for (i in 1:60) {
-      if (!waits("tpl_card_ard") && !waits("tpl_card_page")) break
-      later::run_now(0.1)
-      session$flushReact()
-    }
+    expect_true(waits("tpl_card_page"))
+    # the rest one at a time, as the page asks; not for a report left since
+    session$setInputs(tpl_step_next = list(id = "another", n = 0))
+    expect_true(waits("tpl_card_ard"))
+    session$setInputs(tpl_step_next = list(id = "T-DC-1", n = 1))
     expect_false(waits("tpl_card_ard"))
+    expect_true(waits("tpl_card_page"))
+    session$setInputs(tpl_step_next = list(id = "T-DC-1", n = 2))
     expect_false(waits("tpl_card_page"))
+    expect_identical(as.character(.dcard_own(rv$p$spec$outputs[["T-DC-1"]])[[1L]]$where), "AGE >= 18")
   })
 })
 
