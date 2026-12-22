@@ -43,34 +43,34 @@ test_that("an edit keeps the cards it does not change, and a value put back is w
                              ard = output$tpl_card_ard$html)
     keep <- "<!--rp-keep-->"
     h <- cards()
-    part <- .tpl_arg_section("tflspec_v1/t_shift", "missing_label")
+    part <- .tpl_arg_section("tflspec_v1/t_shift", "empty_text")
     n <- kept_n(h[[part]], part)
     expect_length(n, 1L)
     # the first value given: its own card has a Revert now, the others stay
-    session$setInputs(tpl_tflspec_v1_t_shift__missing_label = "A1")
+    session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "A1")
     h <- cards()
     expect_match(h[[part]], "tpl_revert", fixed = TRUE)
     expect_match(h[[part]], 'value="A1"', fixed = TRUE)
     expect_true(all(unlist(h[setdiff(names(h), part)]) == keep))
     # another value: the page shows it already, nothing is drawn
-    session$setInputs(tpl_tflspec_v1_t_shift__missing_label = "A2")
+    session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "A2")
     expect_true(all(unlist(cards()) == keep))
-    expect_identical(args()$missing_label, "A2")
+    expect_identical(args()$empty_text, "A2")
     # an old card's say-back, before the last one drawn is on the page: no edit
-    session$setInputs(tpl_tflspec_v1_t_shift__missing_label = "A1")
-    expect_identical(args()$missing_label, "A2")
+    session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "A1")
+    expect_identical(args()$empty_text, "A2")
     h <- cards()
     expect_match(h[[part]], 'value="A2"', fixed = TRUE)
     # the card drawn last is on the page: the same value typed is an edit
     do.call(session$setInputs, stats::setNames(
       list("A2", kept_n(h[[part]], part)),
-      c("tpl_tflspec_v1_t_shift__missing_label", paste0("tpl_bound_", part))))
-    session$setInputs(tpl_tflspec_v1_t_shift__missing_label = "A1")
-    expect_identical(args()$missing_label, "A1")
+      c("tpl_tflspec_v1_t_shift__empty_text", paste0("tpl_bound_", part))))
+    session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "A1")
+    expect_identical(args()$empty_text, "A1")
     expect_true(all(unlist(cards()) == keep))
     # ... and at once back again, the card kept on the page
-    session$setInputs(tpl_tflspec_v1_t_shift__missing_label = "A2")
-    expect_identical(args()$missing_label, "A2")
+    session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "A2")
+    expect_identical(args()$empty_text, "A2")
     # the analysis set chosen away: the report keeps the one it has, so the
     # card is drawn to say it
     pop <- .tpl_arg_section("tflspec_v1/t_shift", "population")
@@ -78,12 +78,12 @@ test_that("an edit keeps the cards it does not change, and a value put back is w
     expect_identical(args()$population, "SAF")
     expect_false(identical(cards()[[pop]], keep))
     # Revert is no edit of a field: drawn
-    session$setInputs(tpl_revert = "missing_label")
+    session$setInputs(tpl_revert = "empty_text")
     expect_false(any(unlist(cards()) == keep))
     # the field emptied that shows its default: nothing is written, and the
     # next draw puts the default back
-    session$setInputs(tpl_tflspec_v1_t_shift__missing_label = "")
-    expect_null(args()$missing_label)
+    session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "")
+    expect_null(args()$empty_text)
     rv$ver <- rv$ver + 1L
     session$flushReact()
     expect_false(identical(cards()[[part]], keep))
