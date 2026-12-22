@@ -266,6 +266,9 @@ report_info <- function(x, output_id) {
 #' `{ARD_PROGRAM}` (the output's ARD program), `{PROGRAM}` and `{STUDY_ID}`
 #' stand for the report's.
 #'
+#' While a study is open they are those of the study's copy of its series, as
+#' its programs have them; else the company standards'.
+#'
 #' @param name A template's name; `NULL` for all.
 #' @return A named character vector.
 #' @examples
@@ -273,12 +276,12 @@ report_info <- function(x, output_id) {
 #' # is written to your settings
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
-#' names(code_templates())  # the templates the company standards have
+#' names(code_templates())  # no study open: the company standards'
 #' code_templates("table_data")
 #' options(old)
 #' @export
 code_templates <- function(name = NULL) {
-  d <- company_standards()$code_templates
+  d <- .study_part("code_templates")
   out <- stats::setNames(d$code, d$name)
   if (is.null(name)) out else out[name]
 }

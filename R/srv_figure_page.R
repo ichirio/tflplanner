@@ -446,6 +446,14 @@
     notify(t("The series is copied into the study."), "message")
     copy_ver(copy_ver() + 1L)
   })
+  # (from the add dialog: it opens again, with the series' templates)
+  shiny::observeEvent(input$add_copy_series, {
+    r <- guarded(.pgs_copy_series(.pgs_spec(rv$p)))
+    if (is.null(r)) return()
+    notify(t("The series is copied into the study."), "message")
+    copy_ver(copy_ver() + 1L)
+    ask_id(t("Add a report"), "add_ok", type = TRUE)
+  })
   # -- the dialog: a style definition of the study's copy, on the same form
   pat_now <- shiny::reactiveVal(NA_character_)
   shiny::observeEvent(input$pat_edit, {
@@ -501,7 +509,11 @@
     copy_ver()
     now <- pat_now()
     shiny::req(!is.na(now))
-    .page_form_ui(shiny::isolate(rv$p), paste0("@", now), t)
+    x <- shiny::isolate(rv$p)
+    form <- .page_form_ui(x, paste0("@", now), t)
+    # (no copy: the installed series' values, read only -- spec 3-14-7)
+    ch <- .pgs_chain(.pgs_spec(x)$study, now)
+    if (is.null(ch) || isTRUE(ch$copied)) form else shiny::tags$fieldset(disabled = NA, form)
   })
   # only the user's change, of the report it was drawn for (#418): a code
   # report's style (its template)

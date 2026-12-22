@@ -226,7 +226,15 @@
   tpl_modal_ui <- function() {
     # (the list as a tree: the kind's templates by what each extends, then
     # page and look, spec 2-4-7-1)
-    rows <- .tpl_tree_rows(shiny::isolate(rv$study$path))
+    dir <- shiny::isolate(rv$study$path)
+    # (a study that has no copy of a series: that first, spec 2-3-1-2)
+    if (!is.null(dir) && !nrow(.tpl_copied_lister(dir)())) {
+      return(shiny::div(
+        class = "alert alert-secondary py-1 small",
+        t("The study has no copy of a template series. Copy the series first, then choose a template."), " ",
+        .btn("add_copy_series", t("Copy the series into the study"), class = "btn-sm btn-outline-secondary")))
+    }
+    rows <- .tpl_tree_rows(dir)
     ser <- .tpl_series_templates()
     trees <- stats::setNames(lapply(report_types(), .tpl_tree, rows = rows), report_types())
     desc <- function(n) {
@@ -246,7 +254,7 @@
         sprintf("input.modal_type == '%s'", kind),
         if (!length(lines[[kind]])) {
           shiny::div(class = "alert alert-secondary py-1 small",
-                     t("No template of this kind: choose Code."))
+                     t("The study's series has no template of this kind."))
         } else .tpl_tree_input(tpl_input(kind), NULL, trees[[kind]], kind, t, desc = desc))
     }),
     shiny::uiOutput("modal_tpl_error"))

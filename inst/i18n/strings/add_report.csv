@@ -1,5 +1,6 @@
 "en","ja"
-"No template of this kind: choose Code.","この種類のテンプレートはありません。「コード」を選んでください。"
+"The study's series has no template of this kind.","試験のシリーズには、この種類のテンプレートがありません。"
+"The study has no copy of a template series. Copy the series first, then choose a template.","この試験には、テンプレートシリーズのコピーがありません。先にシリーズをコピーしてから、テンプレートを選んでください。"
 "Required arguments","必須の引数"
 "Choose a template","テンプレートを選んでください"
 "A template report needs the study's YAML spec (save the study first).","テンプレートの帳票には試験の YAML の SPEC が要ります（先に試験を保存してください）。"
