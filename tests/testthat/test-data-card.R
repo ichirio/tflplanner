@@ -394,12 +394,17 @@ test_that("in the app: the datasets are made in the background, then shown (8-7-
     made <<- made + 1L
     fig_setup(...)
   })
+  # (the R said to run on while `hold`: the test does not race it)
+  hold <- TRUE
+  going <- .rscript_going
+  local_mocked_bindings(.rscript_going = function(w) hold || going(w))
   shiny::testServer(server_for("TDC5"), {
     dc_open(session, output)
     pane <- function() paste(as.character(output$tpl_data_sets$html), collapse = "")
     session$setInputs(table_right = "result")
     session$elapse(1000)
     expect_match(pane(), "Making the datasets", fixed = TRUE)
+    hold <<- FALSE
     for (i in 1:120) {
       if (!grepl("Making the datasets", pane(), fixed = TRUE)) break
       Sys.sleep(0.5)
@@ -410,6 +415,7 @@ test_that("in the app: the datasets are made in the background, then shown (8-7-
     # (the setup code is not written again for the same study)
     n <- made
     expect_gt(n, 0L)
+    hold <<- TRUE
     session$setInputs(tpl_data_again = 1)
     session$elapse(1000)
     expect_match(pane(), "Making the datasets", fixed = TRUE)
