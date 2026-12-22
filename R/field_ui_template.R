@@ -114,7 +114,8 @@
   switch(type,
     levels = {
       vr <- .tpl_levels_of(prm, params, args)
-      lv <- .tpl_levels(data, vr, dataset)
+      ctx <- .tpl_table_ctx(data, dataset, args, params, rows = rows)
+      lv <- ctx$levels(vr, .choice_levels_data(prm$sources, ctx))
       several <- isTRUE(prm$multiple)
       if (length(sugg)) .tpl_suggest_select(
         input_id, lab, c(if (!several) stats::setNames("", ph("(not chosen)")), lv), sugg, several,

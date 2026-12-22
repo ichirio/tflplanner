@@ -257,7 +257,7 @@ test_that("Add from a template writes the report with its template, the argument
     # the template itself: one card above the steps
     expect_match(add_text(output$tpl_card_head$html), "Convert to code", fixed = TRUE)
     expect_false(grepl("Convert to code", add_text(output$tpl_card$html), fixed = TRUE))
-    expect_match(add_text(output$tpl_card_data$html), "Template arguments: data", fixed = TRUE)
+    expect_match(add_text(output$tpl_card_data$html), "Subject-level row", fixed = TRUE)
     expect_match(add_text(output$tpl_card_data$html), "Analysis set (population)", fixed = TRUE)
     expect_false(grepl("Template arguments: page", add_text(output$tpl_card_page$html), fixed = TRUE))
     # its SPEC tab: the step's part, as written and expanded; the whole on a link (#1290)
