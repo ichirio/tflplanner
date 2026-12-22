@@ -983,7 +983,8 @@
 # its id begins with -- adsl_sub: ADSL; else the report's dataset), a
 # variable's values, the card's arguments and the template's params.
 # `rows`: the template's data rows and the report's own (.tpl_data_rows());
-# their ids are the report's data (objects(data)), NULL: the report's dataset
+# their names are the report's data (objects(data)), a renamed one still found
+# by the id its template gives it; NULL: the report's dataset
 .tpl_table_ctx <- function(data, dataset = NULL, args = list(), params = list(),
                            populations = NULL, rows = NULL) {
   ds <- function(x) {
@@ -991,19 +992,23 @@
     unique(x[!is.na(x) & nzchar(x)])
   }
   has_rows <- is.data.frame(rows) && nrow(rows) > 0L
+  row_of <- function(w) {
+    if (!has_rows || is.na(w)) return(NA_integer_)
+    match(w, rows$name %||% rows$id, nomatch = match(w, rows$id))
+  }
   list(
     # (the source words of a pick: the study's data, the report's objects --
     # its data: the ids of its data rows (tflspec's arg defs: a data row's
     # id), else the report's dataset -- and the study's analysis sets)
     study_data = ds(names(data)),
-    objects = list(data = if (has_rows) unique(rows$id) else ds(dataset)),
+    objects = list(data = if (has_rows) unique(rows$name %||% rows$id) else ds(dataset)),
     populations = populations,
     # (vars(adsl_sub): the data row's dataset's columns -- not every
     # dataset's: its `from`, else the dataset its id names or begins with,
     # else the report's dataset)
     vars = function(what = NULL) {
       w <- as.character(what %||% "")[1L]
-      k <- if (has_rows && !is.na(w)) match(w, rows$id) else NA_integer_
+      k <- row_of(w)
       from <- if (!is.na(k)) rows$from[[k]]
       .tpl_dataset_columns(data, from) %||% .tpl_dataset_columns(data, w) %||%
         .tpl_columns(data, dataset)
@@ -1014,7 +1019,7 @@
     levels = function(what = NULL, of = NULL) {
       what <- as.character(what %||% NA_character_)[1L]
       w <- as.character(of %||% "")[1L]
-      k <- if (has_rows && !is.na(w)) match(w, rows$id) else NA_integer_
+      k <- row_of(w)
       s <- .tpl_dataset_named(data, if (!is.na(k)) rows$from[[k]]) %||% .tpl_dataset_named(data, w)
       if (!is.null(s)) return(.tpl_levels(data[s], what, s))
       .tpl_levels(data, what, dataset %||% .tpl_source_dataset(args, params))
@@ -1103,8 +1108,9 @@
 # A template report's data rows: the template's `data:` rows and the
 # report's own (its `data:` rows, a list of maps with an id), each its id and
 # the dataset it reads (`from`; a "{param}" is the report's argument or the
-# param's default, NA when neither says).  A data frame (id, from), no rows
-# for a template with none.
+# param's default, NA when neither says) and its name in the report (`name`:
+# its id, or the one the report gives it, `new_id`).  A data frame (id, from,
+# name), no rows for a template with none.
 .tpl_data_rows <- function(name, args = list(), params = list(), own = NULL) {
   tpl <- .tpl_data_def_rows(name)
   mine <- if (is.list(own) && length(own) && is.null(names(own))) own
@@ -1113,6 +1119,11 @@
   out <- data.frame(id = vapply(rows, function(r) as.character(r$id), ""),
                     from = vapply(rows, function(r) fill(r$from), ""),
                     stringsAsFactors = FALSE)
+  out$name <- out$id
+  for (r in Filter(.dcard_is_row, mine)) {
+    n <- .dcard_name(list(id = .dcard_id(r), tpl = TRUE, over = r))
+    out$name[out$id %in% .dcard_id(r) & out$id %in% out$id[seq_along(tpl)]] <- n
+  }
   out[!duplicated(out$id), , drop = FALSE]
 }
 
