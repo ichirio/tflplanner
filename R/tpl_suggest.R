@@ -104,7 +104,9 @@
   fmt <- sprintf(t("Add all suggested (%s)"), "{names}")
   blank <- choices[choices == ""]
   rest <- choices[choices != "" & !choices %in% sugg]
-  top <- stats::setNames(sugg, sugg)
+  # (each with the label its plain choice has)
+  at <- match(sugg, choices)
+  top <- stats::setNames(sugg, ifelse(is.na(at) | !nzchar(nm[at]), sugg, nm[at]))
   if (several && length(sugg) > 1L) {
     top <- c(stats::setNames(.tpl_suggest_all, sub("{names}", .tpl_suggest_line(sugg, 3L), fmt, fixed = TRUE)),
              top)

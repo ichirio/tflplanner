@@ -521,3 +521,26 @@ test_that("every series template's condition / R params get the R field", {
   expect_gte(n, 1L)
   expect_identical(.tpl_type(.tpl_params("tflplanner_test/params")$record_where), "r")
 })
+
+test_that("levels() reads a variable's values from the data it names, else from the template's dataset pick (tflspec 1-22-12)", {
+  defs <- mk_defs(
+    list(name = "from", input = "pick", choices = "study_data", default = "ADTTE", default_kind = "value"),
+    list(name = "param", input = "pick", choices = "levels(PARAMCD, from_args(from))", required = TRUE),
+    list(name = "old", input = "pick", choices = "levels(PARAMCD)", required = TRUE))
+  prm <- .tpl_params_from_defs(defs)
+  data <- list(ADLB = data.frame(PARAMCD = c("ALT", "AST")), ADSL = data.frame(USUBJID = "1"),
+               ADTTE = data.frame(PARAMCD = c("OS", "PFS")))
+  rows <- data.frame(id = c("adlb_sub", "tte"), from = c("ADLB", "ADTTE"), stringsAsFactors = FALSE)
+  lv <- function(w, args = list()) {
+    unname(.choice_values(w, .tpl_table_ctx(data, NULL, args = args, params = prm, rows = rows)))
+  }
+  # (the argument's default, then its value)
+  expect_identical(lv(prm$param$sources), c("OS", "PFS"))
+  expect_identical(lv(prm$param$sources, list(from = "ADLB")), c("ALT", "AST"))
+  # (no data named: the dataset pick's, not the first dataset with a PARAMCD)
+  expect_identical(lv(prm$old$sources), c("OS", "PFS"))
+  # (a data row's id, a dataset's name; a dataset without the variable: none)
+  expect_identical(lv("levels(PARAMCD, tte)"), c("OS", "PFS"))
+  expect_identical(lv("levels(PARAMCD, ADLB)"), c("ALT", "AST"))
+  expect_length(lv("levels(PARAMCD, ADSL)"), 0L)
+})

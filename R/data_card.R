@@ -319,35 +319,65 @@
   .dcard_text(v)
 }
 
+# The kind of a template's row: as tflspec's map of it says, else by its
+# `population` (a subject-level row's alone); NA for definitions without kinds
+.dcard_tpl_kind <- function(r, defs) {
+  kinds <- .dcard_kinds(defs)
+  k <- attr(r$raw, "kind") %||% if (.dcard_empty(r$tpl$population)) "records" else "subject"
+  if (length(k) == 1L && k %in% kinds) k else NA_character_
+}
+
+# Where each of the step's arguments (`here`, their names) is put in: the
+# first field, in the rows' and the definitions' order, whose text reads
+# it (attribute "params" of the row's `raw`).  A list by card id of lists
+# by key; an argument no field reads is in none (spec 3-6-6-1).
+.dcard_places <- function(rows, defs, here = character()) {
+  out <- list()
+  for (r in rows) {
+    pa <- attr(r$raw, "params")
+    for (k in intersect(defs$name, names(pa))) {
+      a <- setdiff(intersect(pa[[k]], here), unlist(out, use.names = FALSE))
+      if (length(a)) out[[r$cid]][[k]] <- a
+    }
+  }
+  out
+}
+
 # One row's card: its fields by the definitions (`defs`, a row each key;
-# a key that needs another, `only_with`, only when that one has a value).
-# A template row: the required fields, those the template sets and those
-# the report sets above, the rest in the fold -- a field that is one
-# "{param}" of an argument drawn on the template's cards (`drawn`) folded,
-# its note naming that argument and its value.  A row the report added:
-# the fields of its kind (`kind`, .dcard_kind(); NA: every field), the
-# required and key ones and those with a value above.  A template row's
-# field: the template's value its hint, the report's its value; its id
-# read only, no remove.  `sources`: .dcard_sources().
+# a key that needs another, `only_with`, only when that one has a value),
+# those of its kind (`kind`, NA: every field) and any it has.  The same for
+# a template's row and one the report added (canon 12-20, spec 3-6-6-3):
+# the definitions' order, the required and key fields above, the rest in
+# the fold, those of them set named above it.  A template row's field: the
+# template's value its hint, the report's its value; its id read only, no
+# remove.  `places`: this row's of .dcard_places(), the arguments put in
+# its fields; `param_ui(a, label)`: an argument's field, `label` the data
+# field's (NULL: the argument's own).  A field that is one "{param}" is
+# that argument's field; one that reads them in a longer text is its name
+# and theirs under it, with no box for the text (the template's own words
+# round them, a computed "{name}"), until the report writes over it.  An argument put in elsewhere (`drawn`) is named with its
+# value.  `ask`: the required arguments still empty, never in the fold.
+# `sources`: .dcard_sources().
 .dcard_card <- function(r, defs, sources, lang = "en", template = NULL, drawn = character(),
-                        kind = NA_character_) {
+                        kind = NA_character_, places = list(), param_ui = NULL, ask = character()) {
   t <- function(x) tr(x, lang)
   tpl <- !is.null(r$tpl)
+  if (tpl) kind <- .dcard_tpl_kind(r, defs)
   has <- function(k) !is.null(.dcard_value(r, k))
   keys <- defs$name[vapply(defs$name, function(k) {
     need <- as.character(unlist(.arg_def(defs, k)$only_with))
-    all(vapply(need, has, NA))
+    kk <- .dcard_kind_of(defs, k)
+    all(vapply(need, has, NA)) && (is.na(kind) || is.na(kk) || identical(kk, kind) || has(k))
   }, NA)]
-  # (a row of the report's own: the fields of its kind, and any it has)
-  if (!tpl && !is.na(kind)) {
-    keys <- keys[vapply(keys, function(k) {
-      kk <- .dcard_kind_of(defs, k)
-      is.na(kk) || identical(kk, kind) || has(k)
-    }, NA)]
-  }
   param_of <- function(k) if (tpl) .dcard_param_of(r$raw[[k]], drawn)
   field <- function(k) {
     d <- .arg_def(defs, k)
+    a <- param_of(k)
+    put <- if (is.function(param_ui)) places[[k]]
+    # (the field is one argument, put in here: its field, the data field's label)
+    if (!is.null(a) && a %in% put && is.null(r$over[[k]])) {
+      return(param_ui(a, builder_label(.def_label(d), k, "arg", lang)))
+    }
     # (what a blank field is: the template's value, else the definition's
     # default -- a value it gives, not a study key it reads, .def_blank())
     tpl_hint <- if (tpl) .dcard_text(r$tpl[[k]])
@@ -355,10 +385,24 @@
     v <- if (identical(k, "id")) r$id else r$over[[k]]
     help <- (if (identical(lang, "ja")) .dcard_one(d$help_ja)) %||%
       t(.dcard_one(d$help_en) %||% .dcard_one(d$description) %||% "")
+    put_ui <- if (length(put)) shiny::div(class = "rp-dc-args ps-3", lapply(put, param_ui, label = NULL))
+    if (length(put) && is.null(r$over[[k]])) {
+      # (the text, once its "{name}"s are filled)
+      filled <- !is.null(tpl_hint) && !identical(tpl_hint, .dcard_text(r$raw[[k]]))
+      return(shiny::div(
+        class = "rp-dc-made", `data-made` = paste0(r$cid, "__", k),
+        shiny::div(class = "rp-field-head", shiny::tags$label(
+          class = "rp-field-label", builder_label(.def_label(d), k, "arg", lang),
+          from_badge("template", lang), help_tip(help))),
+        if (filled) shiny::div(class = "rp-field-hint rp-dc-tpl", shiny::code(tpl_hint)),
+        put_ui))
+    }
     f <- arg_field(r$cid, k, d$type, label = .def_label(d), value = v,
                    # (the hint as R source: each field shows its text as it is)
                    default = if (!is.null(hint)) tflspec::tfl_r(hint),
-                   help = help, required = isTRUE(d$required), lang = lang, def = d, ctx = sources)
+                   help = help, required = isTRUE(d$required), lang = lang, def = d, ctx = sources,
+                   # (a blank field the template writes: said so, as a card of its is)
+                   from = if (!is.null(tpl_hint) && is.null(v)) "template")
     # (a template row's id: the template's, not changed here)
     if (tpl && identical(k, "id")) {
       f <- htmltools::tagQuery(f)$find("input")$addAttrs(readonly = NA, disabled = NA)$allTags()
@@ -366,7 +410,6 @@
     # (the template's value under the field where the field cannot hint
     # it, or the report's is over it)
     look <- field_look(d, k, v, field_ctx("card", lang = lang, type = d$type, sources = sources))
-    a <- param_of(k)
     if (!is.null(a)) {
       # (the value is a template argument's: said, with what it is now)
       now <- if (identical(hint, .dcard_text(r$raw[[k]]))) t(.none_word) else hint
@@ -376,25 +419,22 @@
       f <- htmltools::tagAppendChild(f, shiny::div(class = "rp-field-hint rp-dc-tpl",
                                                    sprintf(t("The template's value: %s"), tpl_hint)))
     }
-    f
+    if (length(put)) shiny::tagList(f, put_ui) else f
   }
-  up <- if (tpl) {
-    keys[vapply(keys, function(k) {
-      isTRUE(.arg_def(defs, k)$required) || !is.null(r$over[[k]]) ||
-        (!.dcard_empty(r$tpl[[k]]) && is.null(param_of(k)))
-    }, NA)]
-  } else {
-    tier <- vapply(keys, function(k) as.character(.arg_def(defs, k)$tier %||% NA_character_)[1L], "")
-    keys[tier %in% c("required", "key") | vapply(keys, function(k) !is.null(r$over[[k]]), NA)]
-  }
+  tier <- vapply(keys, function(k) as.character(.arg_def(defs, k)$tier %||% NA_character_)[1L], "")
+  up <- keys[tier %in% c("required", "key") | vapply(keys, function(k) any(places[[k]] %in% ask), NA)]
   low <- setdiff(keys, up)
+  set <- low[vapply(low, has, NA)]
   fn <- as.character(attr(defs, "fn")$fn %||% "data_row")[1L]
   builder_card(r$cid, fn, label = r$id, lang = lang, switchable = FALSE,
                from = if (tpl) paste0("template:", template %||% "") else "own",
                tools = if (tpl) character() else "remove",
                revert = tpl && length(setdiff(names(r$over), "id")) > 0L,
+               tag = if (!is.na(kind)) .dcard_kind_words[[kind]] %||% kind,
                body = shiny::tagList(
                  lapply(up, field),
+                 if (length(set)) shiny::div(class = "small text-muted rp-dc-set",
+                                             sprintf(t("Set in More settings: %s"), paste(set, collapse = ", "))),
                  if (length(low)) arg_more(r$cid, fn, schema = .dcard_schema(defs), lang = lang,
                                            rest = low, fields = lapply(low, field))))
 }
@@ -403,10 +443,12 @@
 # one a kind of row where the definitions say kinds (tpl_dc_add__<kind>);
 # the report's entries that are no row shown as written.  `sources_of(i)`:
 # row i's .dcard_sources(); `kind_of(i)`: a row the report added, its kind
-# (.dcard_kind()); `drawn`: the arguments the template's cards draw.  NULL
+# (.dcard_kind()); `drawn`: the arguments the template's cards draw;
+# `places`, `param_ui`, `ask`: .dcard_card()'s, `places` every row's.  NULL
 # without the definitions.
 .dcard_ui <- function(rows, defs, sources_of, lang = "en", template = NULL, drawn = character(),
-                      kind_of = function(i) NA_character_) {
+                      kind_of = function(i) NA_character_, places = list(), param_ui = NULL,
+                      ask = character()) {
   if (!is.data.frame(defs) || !nrow(defs)) return(NULL)
   t <- function(x) tr(x, lang)
   kept <- attr(rows, "kept")
@@ -416,7 +458,8 @@
     class = "rp-dc mb-2",
     lapply(seq_along(rows), function(i) {
       .dcard_card(rows[[i]], defs, sources_of(i), lang, template, drawn = drawn,
-                  kind = if (is.null(rows[[i]]$tpl)) kind_of(i) else NA_character_)
+                  kind = if (is.null(rows[[i]]$tpl)) kind_of(i) else NA_character_,
+                  places = places[[rows[[i]]$cid]], param_ui = param_ui, ask = ask)
     }),
     if (length(kept)) shiny::div(
       class = "small text-muted",
