@@ -194,3 +194,36 @@ test_that(".ai_data_yml_names(): a dataset's path as its file's name", {
   expect_identical(out[3:5], c("    path: adsl.xpt", "  - dataset: ADAE", "    path: adae.xpt"))
   expect_null(.ai_data_yml_names(NULL))
 })
+
+# ---- spec/data.yml's paths against the ADaM given (from tflspec) ----------
+
+test_that(".ai_data_paths(): a study folder without spec/data.yml gives NULL", {
+  d <- withr_tempdir()
+  expect_null(.ai_data_paths(d, file.path(d, "adam")))
+})
+
+test_that(".ai_data_paths(): a data.yml that does not read, or lists no datasets, gives NULL", {
+  d <- withr_tempdir()
+  dir.create(file.path(d, "spec"))
+  f <- file.path(d, "spec", "data.yml")
+  writeLines("datasets: [a, b", f)
+  expect_null(.ai_data_paths(d, d))
+  writeLines("datasets: ~", f)
+  expect_null(.ai_data_paths(d, d))
+  writeLines("- just a list", f)
+  expect_null(.ai_data_paths(d, d))
+})
+
+test_that(".ai_data_paths(): an ADaM folder that is not there gives every dataset as not given", {
+  d <- withr_tempdir()
+  dir.create(file.path(d, "spec"))
+  writeLines(c("datasets:", "  - {dataset: ADSL, path: adam/adsl.xpt}"),
+             file.path(d, "spec", "data.yml"))
+  x <- .ai_data_paths(d, file.path(d, "no-such-folder"))
+  expect_identical(x$dataset, "ADSL")
+  expect_true(is.na(x$given))
+  expect_false(x$exists)
+  expect_false(x$differs)
+  expect_match(.ai_data_paths_text(x), "ADSL: spec/data.yml has adam/adsl.xpt (no such file); the ADaM given is not there",
+               fixed = TRUE)
+})

@@ -59,7 +59,7 @@ params:
     choices: populations
     default: !series population_efficacy
     step: data
-    tier: usual
+    tier: key
     description: The analysis set whose subjects' records the figure draws (data.yml's populations).
   time_unit:
     type: enum[days|weeks|months|years]
@@ -67,7 +67,7 @@ params:
     choices: fixed
     default: !series time_unit
     step: analysis
-    tier: usual
+    tier: key
     description: The unit the analysis and the axis use; the time is converted from its unit, AVALU, to it (tte_time()).
   where:
     type: r

@@ -450,6 +450,19 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 # .with_study_code() runs; else none)
 .report_program <- function(x, output_id, date = Sys.Date(), part = "program",
                             todo = TRUE) {
+  # (a report of a kind its template does not make: tflspec's message as the
+  # program's one line, which stops -- the study still opens, saves and shows
+  # the message; the class, not the text, is matched)
+  tryCatch(.report_program_made(x, output_id, date, part, todo),
+           tflspec_kind_mismatch = function(e) {
+             if (!todo && !identical(part, "program")) return(NULL)
+             # (a banner line the save's checksum goes after, then the stop)
+             c(paste0("#  Generated  : ", format(date)), "",
+               paste0("stop(", deparse(conditionMessage(e)), ", call. = FALSE)"))
+           })
+}
+
+.report_program_made <- function(x, output_id, date, part, todo) {
   ctx <- .live_context_args()
   # (the report as its file says it, resolved once: its values' and its tokens')
   co <- .code_output(x, output_id)
