@@ -105,13 +105,12 @@ test_that("a listing's fitted widths are in the program the same save writes, an
   suppressMessages(sample_study_copy(home))
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   col <- function(v, ...) list(fn = "listing_col", args = c(list(vars = v), list(...)))
-  code <- tflspec::tfl_output("L-W1", "listing", data = list(source = "dataset", data = "adae_sub"),
-    ard = list(analysis_data = list(list(id = "adae_sub", from = "ADAE"))),
+  code <- tflspec::tfl_output("L-W1", "listing", data = list(list(id = "adae_sub", from = "ADAE")),
     template = list(name = "tflspec_v1/page_standard"),
     content = list(tflspec::tfl_item("plan_listing", list(cols = list(
       col("USUBJID"), col("TRT01A"), col("AEDECOD", width = 31), col("AESEV"))))))
-  tpl <- tflspec::tfl_output("L-W2", "listing", template = list(name = "listing", args = list(
-    data = "ADAE", columns = list(list(vars = "USUBJID"), list(vars = "TRT01A"),
+  tpl <- tflspec::tfl_output("L-W2", "listing", template = list(name = "tflspec_v1/l_records", args = list(
+    from = "ADAE", columns = list(list(vars = "USUBJID"), list(vars = "TRT01A"),
                                   list(vars = "AEDECOD", width = 31), list(vars = "AESEV")))))
   s$planner <- .spec_add_output(s$planner, code, label = "Code")
   s$planner <- .spec_add_output(s$planner, tpl, label = "Template")

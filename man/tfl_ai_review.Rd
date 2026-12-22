@@ -18,7 +18,7 @@ tfl_ai_review(
 \item{file}{A study folder of the YAML spec (each report file against
 the schema; the definition through the workbook's checks, each finding
 named by its file and key; \verb{spec/_assumptions.yml}), a spec workbook
-(\code{.xlsx}), a figure design (\code{.yml}), or one report of the YAML spec
+(\code{.xlsx}), or one report of the YAML spec
 (\verb{spec/outputs/<id>.yml}: its items against the schema, and its \code{!r}
 where the schema has a form of its own).}
 
@@ -54,8 +54,8 @@ assistant's own list), \code{repair} and \code{questions} (the two texts) and
 \description{
 Checks what the assistant returned -- a study folder its answer was
 unpacked into (\code{\link[=tfl_ai_unpack]{tfl_ai_unpack()}}), or one file: a workbook holding any of
-the ARD, table, report and listing specs, a figure design \code{.yml}, a
-report file of the YAML spec -- and sorts what it finds by \strong{who acts on
+the ARD, table, report and listing specs, or a report file of the YAML
+spec -- and sorts what it finds by \strong{who acts on
 it}:
 }
 \details{
@@ -65,7 +65,7 @@ and the TOC: a sheet or column that is not the spec's, an output that
 is not the TOC's, a title or footnote that differs from it, \code{(N=86)}
 where \code{(N={n})} belongs, analyses no table uses, a missing
 \verb{_assumptions} sheet, and every error and check of the review
-(\code{\link[tflspec:tfl_review_spec]{tfl_review_spec()}}, \code{\link[tflspec:tfl_check_fig_design]{tfl_check_fig_design()}});
+(\code{\link[tflspec:tfl_review_spec]{tfl_review_spec()}}, the schema's checks of a report's items);
 \item \strong{the person}: what only they can decide -- each assumption the
 assistant listed, each analysis set's flag, each percentage's
 denominator, each test or model, each fixed order of levels -- and

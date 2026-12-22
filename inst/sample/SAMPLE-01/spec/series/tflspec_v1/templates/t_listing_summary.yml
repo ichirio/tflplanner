@@ -77,6 +77,7 @@ params:
     type: string
     input: pick
     choices: study_data
+    sample: ADVS
     required: true
     step: data
     tier: required
@@ -116,6 +117,7 @@ params:
     input: pick
     choices: vars(rec_sub)
     default: ~
+    sample: PARAMCD
     step: analysis
     tier: usual
     description: A variable of the records that divides the pages and the
@@ -124,6 +126,7 @@ params:
     type: column
     input: pick
     choices: vars(rec_sub)
+    sample: AVISIT
     required: true
     step: analysis
     tier: required

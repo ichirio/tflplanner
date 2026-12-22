@@ -358,27 +358,6 @@ test_that("every study folder has its note on the study tab", {
   expect_true(all(notes %in% tr$en))
 })
 
-test_that("a study folder registered again keeps its designed figures", {
-  local_home()
-  p <- add_output(new_planner(), "F-1", type = "figure")
-  p <- set_fig_design(p, "F-1", tflspec::tfl_fig_template("km_simple", data = "ADTTE", group = "TRT01P"))
-  s <- new_study("FD", planner = p)
-  expect_true(file.exists(file.path(s$path, "spec/outputs/F-1.yml")))
-  unregister_study("FD")
-  s2 <- register_study(s$path)
-  expect_identical(fig_design(s2$planner, "F-1")$template, "km_simple")
-  # saved again: the design stays in its report's file.  Read back from it,
-  # the report names its kind's styles (page_standard, style_figure); the
-  # layers carry the drawing, so the preset's name is not kept until
-  # tflspec#1074 saves `template: {name: tflspec_v1/f_km_fn, ...}`; the
-  # drawing itself does not change
-  before <- fig_design(s2$planner, "F-1")$layers
-  save_study(s2)
-  back <- fig_design(.planner_from_yaml(s$path), "F-1")
-  expect_null(back$template)
-  expect_identical(back$layers, before)
-})
-
 test_that("unregistering and registering again gives the study back as it was", {
   home <- local_home()
   body <- function(id) {
