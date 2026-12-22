@@ -136,6 +136,8 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
   }
   conn <- if (is.null(connection)) tfl_ai_api_study_connection(study_dir) else .ai_api_connection_get(connection)
   if (identical(.ai_api_secret(conn)$where, "none")) .ai_api_fail_no_key(conn)
+  # 6-6-4-3-2: what is sent, said before the send
+  message(.ai_sends_api)
   all_req <- tfl_ai_requests(study_dir)
   if (!nrow(all_req)) .ai_api_stop("The study has no AI requests: prepare it first (tfl_ai_prepare()).")
   last <- tfl_ai_api_jobs(study_dir)
@@ -236,12 +238,14 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
                   error = function(e) e)
   end <- format(Sys.time(), "%Y-%m-%d %H:%M:%S")
   if (inherits(res, "error")) {
-    message("The send stopped: ", conditionMessage(res))
+    # (job.json is under ai/: no subject, 6-6-4-3-1)
+    gate <- .ai_gate(inp$study_dir)
+    message("The send stopped: ", gate(conditionMessage(res)))
     st <- .ai_api_job_read(log) %||% st0
     status <- unlist(st$status %||% list(), use.names = FALSE)
     if (length(status) != length(inp$requests)) status <- rep(NA_character_, length(inp$requests))
     put(status, st$questions %||% 0L, .ai_api_job_cost(log, st$cost_usd), state = "stopped", ended = end,
-        reason = tflspec::.ai_one_line(conditionMessage(res)))
+        reason = gate(tflspec::.ai_one_line(conditionMessage(res))))
   } else {
     put(res$status, sum(res$n_questions), sum(res$cost_usd), state = "done", ended = end)
   }

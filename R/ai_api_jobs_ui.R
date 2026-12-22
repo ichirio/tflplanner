@@ -165,6 +165,8 @@ ai_api_jobs_server <- function(input, output, session, path, t, guarded = identi
     p <- path()
     if (is.null(p)) return(NULL)
     d <- jobs()
+    # (what is sent, before the first send, 6-6-4-3-2)
+    said <- shiny::div(class = "small text-muted ai-sends", .ai_api_sends_said(t))
     head <- shiny::span(class = "me-auto", with_tip(
       paste0(t("API sends"), " (tfl_ai_api_jobs)"),
       c(t("The study's sends to the AI's API, the newest first: read here, never sent or stopped. Send and stop from R with the lines below; a send goes on when the app is closed."),
@@ -173,13 +175,14 @@ ai_api_jobs_server <- function(input, output, session, path, t, guarded = identi
       return(shiny::div(
         class = "small text-muted mb-2 ai-jobs-empty",
         head, " ", t("No API send for this study yet."), " ",
-        shiny::tags$code(class = "user-select-all", .ai_jobs_r_lines(p)[1L])))
+        shiny::tags$code(class = "user-select-all", .ai_jobs_r_lines(p)[1L]), said))
     }
     bslib::card(
       class = "mb-3",
       bslib::card_header(class = "d-flex flex-wrap gap-2 align-items-center", head),
       bslib::card_body(
         class = "py-2",
+        said,
         .ai_jobs_table(d, p, ns, t),
         shiny::div(class = "small text-muted ai-jobs-r d-flex flex-wrap gap-2 align-items-center",
                    shiny::span(t("In R:")),

@@ -16,7 +16,9 @@ drafts, for the reports of a kind built here:
    R checks the drafts, builds each report's ARD and RTF and draws its
    figures (R reads the ADaM; you do not).  It takes a minute or so.
    Beside each report's RTF it writes `<id>.R` (the report's program) and
-   `<id>-facts.txt` (what it made, in words).  Do not open the RTF.
+   `<id>-facts.txt` (what it made, in words).  Do not open the RTF, nor
+   the PNG of a figure whose facts say "The picture is not sent: it shows
+   single subjects.": they hold subjects' rows.
    run.R rewrites each draft in a normal form after a build: read a draft again
    before you edit it.
 2. **Read** `ai/status.md` (level 0): each report's status and its files.
@@ -29,17 +31,20 @@ drafts, for the reports of a kind built here:
      analysis set and the filters, the variables, the denominator, the
      statistics.  For a listing, `<id>.R` is its records' steps (the
      dataset, the filter, the sort) and its layout: read its facts' first
-     lines (the rows and the columns) too, to check the filter and the
-     sort.
+     lines (how many columns and rows, the header) too, to check the
+     columns and the filter.  The facts hold no rows (they are single
+     subjects'), so the sort is checked in the program.
    - level 2, **the facts** `<id>-facts.txt`: a table's header rows (each
      arm, its N), its rows in their order, its empty cells and the
      missing values printed; a figure's labels, axes, legends and layers
      (how many rows each draws).  A missing arm, N or row, a wrong order,
      an empty column, a layer of 0 rows or one group where the shell has
      two is a data error: fix the data rows or the analysis, not the
-     look.
+     look.  A listing's facts (and a table's with a subject's ID in a
+     cell) give no cell text: the counts of rows, and of empty cells and
+     printed missing values by column.
    - level 3, **the output**: a figure's PNG beside the shell (when you
-     cannot see images, its facts) -- the axes' labels, ranges, ticks and
+     cannot see images, or its picture is not sent, its facts) -- the axes' labels, ranges, ticks and
      time unit; the groups, their order, their colours or line types and
      the legend; what is drawn (lines, points, bars, error bars,
      reference lines, censoring marks); a panel under or beside it (the

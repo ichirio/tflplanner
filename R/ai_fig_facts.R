@@ -6,24 +6,85 @@
 #  how many rows each draws), its facets and its panels.  An agent that can
 #  open the PNG looks at it; one that cannot (an editor's agent that reads
 #  text only) reads this file -- and both compare it with the shell.
+#  A figure that shows single subjects (.ai_fig_shows()) has no text of its
+#  ticks or legends here, and its picture is not sent (6-6-4-3-1).
 # ============================================================================
 
+# The plots of a patchwork, or the one plot
+.ai_plots <- function(p) {
+  if (inherits(p, "patchwork") && length(p$patches$plots)) c(p$patches$plots, list(p)) else list(p)
+}
+
+# Does a figure show single subjects?  A tick, a legend entry, a facet's
+# label or a drawn text is a subject's id (`ids`), or a layer that draws its
+# data as they are has a column that identifies.  One that cannot be read
+# counts.
+.ai_fig_shows <- function(p, ids) {
+  any(vapply(.ai_plots(p), function(q) {
+    if (!inherits(q, "ggplot")) return(FALSE)
+    tryCatch(.ai_plot_shows(q, ids), error = function(e) TRUE)
+  }, NA))
+}
+
+.ai_plot_shows <- function(p, ids) {
+  b <- suppressMessages(suppressWarnings(ggplot2::ggplot_build(p)))
+  named <- function(x) {
+    x <- as.character(unlist(x))
+    any(x[!is.na(x)] %in% ids) || .ai_holds_id(x, ids)
+  }
+  # (a number on a continuous scale or drawn is a value or a count, not an id)
+  text_ids <- ids[!.ai_plain_number(ids)]
+  shown <- function(s) {
+    v <- tryCatch(as.character(unlist(s$get_labels())), error = function(e) character())
+    v <- v[!is.na(v)]
+    discrete <- isTRUE(tryCatch(s$is_discrete(), error = function(e) FALSE))
+    (discrete && any(v %in% ids)) || .ai_holds_id(v, ids)
+  }
+  axes <- c(b$layout$panel_scales_x, b$layout$panel_scales_y)
+  legends <- lapply(c("colour", "fill", "linetype", "shape", "size", "alpha"), function(a) {
+    b$plot$scales$get_scales(a)
+  })
+  if (any(vapply(c(axes, Filter(Negate(is.null), legends)), shown, NA))) return(TRUE)
+  lay <- b$layout$layout
+  facets <- lay[setdiff(names(lay), c("PANEL", "ROW", "COL", "SCALE_X", "SCALE_Y", "COORD"))]
+  if (named(lapply(facets, as.character)) || .ai_holds_id(unlist(b$plot$labels[vapply(
+    b$plot$labels, is.character, NA)]), ids)) return(TRUE)
+  drawn <- unlist(lapply(b$data, function(d) as.character(d[["label"]])))
+  if (any(drawn %in% text_ids) || .ai_holds_id(drawn, ids)) return(TRUE)
+  any(vapply(p$layers, function(l) {
+    if (!inherits(l$stat, "StatIdentity")) return(FALSE)
+    d <- if (is.data.frame(l$data)) l$data else if (is.function(l$data)) l$data(p$data) else p$data
+    if (!is.data.frame(d) || !nrow(d)) return(FALSE)
+    any(vapply(names(d), function(nm) {
+      v <- d[[nm]]
+      if (!is.atomic(v) && !is.factor(v)) return(FALSE)
+      if (all(is.na(v))) return(FALSE)
+      label <- attr(v, "label", exact = TRUE)
+      # (one value in many rows -- the study's id -- names no one)
+      (isTRUE(.ai_identifies(nm, if (is.character(label)) label[1L] else NA)) &&
+         (nrow(d) == 1L || length(unique(v)) > 1L)) ||
+        .ai_identifies_values(v, d[[tflspec::.subject_key()]]) ||
+        ((is.character(v) || is.factor(v)) && any(as.character(v) %in% text_ids))
+    }, NA))
+  }, NA))
+}
+
 # The facts' lines of a ggplot (or of each plot of a patchwork)
-.ai_fig_facts <- function(p) {
-  plots <- if (inherits(p, "patchwork") && length(p$patches$plots)) {
-    c(p$patches$plots, list(p))
-  } else list(p)
-  out <- character()
+.ai_fig_facts <- function(p, ids = character()) {
+  plots <- .ai_plots(p)
+  shows <- .ai_fig_shows(p, ids)
+  out <- if (shows) c(.ai_no_picture, "")
   for (k in seq_along(plots)) {
     if (length(plots) > 1L) out <- c(out, sprintf("## panel %d of %d", k, length(plots)))
-    out <- c(out, tryCatch(.ai_one_plot_facts(plots[[k]]), error = function(e) {
-      sprintf("(not read: %s)", tflspec::.ai_one_line(conditionMessage(e)))
+    out <- c(out, tryCatch(.ai_one_plot_facts(plots[[k]], ids, shows), error = function(e) {
+      sprintf("(not read: %s)",
+              .ai_no_subjects(tflspec::.ai_one_line(conditionMessage(e)), ids, ""))
     }), "")
   }
   out
 }
 
-.ai_one_plot_facts <- function(p) {
+.ai_one_plot_facts <- function(p, ids = character(), shows = FALSE) {
   if (!inherits(p, "ggplot")) return("(not a ggplot)")
   b <- suppressMessages(suppressWarnings(ggplot2::ggplot_build(p)))
   lab <- b$plot$labels
@@ -32,7 +93,7 @@
   labels <- unlist(lapply(c("title", "subtitle", "x", "y", "colour", "fill", "linetype", "shape",
                             "caption"), function(k) {
     v <- one(lab[[k]])
-    if (!is.na(v) && nzchar(v)) sprintf("- %s: %s", k, v)
+    if (!is.na(v) && nzchar(v)) sprintf("- %s: %s", k, .ai_no_subjects(v, ids))
   }))
   pp <- b$layout$panel_params[[1L]]
   axis <- function(a) {
@@ -44,15 +105,20 @@
     if (length(tl) > 15L) {
       tl <- c(utils::head(tl, 6L), sprintf("... (%d ticks) ...", length(tl)), utils::tail(tl, 3L))
     }
+    ticks <- if (shows) {
+      sprintf("; %d tick(s)", length(tryCatch(stats::na.omit(s$get_labels()), error = function(e) character())))
+    } else if (length(tl)) sprintf("; ticks: %s", paste(as.character(tl), collapse = ", ")) else ""
     sprintf("- %s axis: %s%s", a,
             if (is.numeric(rng)) sprintf("from %s to %s", signif(rng[1L], 4), signif(rng[2L], 4)) else "",
-            if (length(tl)) sprintf("; ticks: %s", paste(as.character(tl), collapse = ", ")) else "")
+            ticks)
   }
   legends <- unlist(lapply(c("colour", "fill", "linetype", "shape", "size"), function(a) {
     s <- b$plot$scales$get_scales(a)
     if (is.null(s)) return(NULL)
     v <- tryCatch(stats::na.omit(s$get_labels()), error = function(e) character())
-    if (length(v)) sprintf("- %s: %s", a, paste(as.character(v), collapse = ", "))
+    if (!length(v)) return(NULL)
+    if (shows) return(sprintf("- %s: %d entries", a, length(v)))
+    sprintf("- %s: %s", a, paste(as.character(v), collapse = ", "))
   }))
   layers <- vapply(seq_along(b$plot$layers), function(i) {
     l <- b$plot$layers[[i]]
@@ -70,10 +136,10 @@
 
 # Writes the facts beside the PNG (<id>-facts.txt); the file's path, or
 # NULL when there is no plot
-.ai_fig_facts_write <- function(p, png) {
+.ai_fig_facts_write <- function(p, png, ids = character()) {
   if (is.null(p) || is.null(png) || is.na(png)) return(NULL)
   f <- sub("[.]png$", "-facts.txt", png)
   tflspec::.ai_write_text(c(sprintf("# %s, as built", sub("[.]png$", "", basename(png))), "",
-                   .ai_fig_facts(p)), f)
+                   .ai_fig_facts(p, ids)), f)
   f
 }

@@ -82,3 +82,130 @@ test_that("what the API route sends holds no subject's ID or date: the request, 
   expect_match(sent[[1L]], "SUBJIDN (num)", fixed = TRUE)
   expect_identical(ident_found(a, sent), character())
 })
+
+# ---- what the run writes under ai/ (6-6-4-3-1) ------------------------------------
+
+# A listing of the adverse events and a figure with a line a subject, as
+# drafts of reports the sample study asks for
+subj_listing <- function() {
+  c("id: T-14-3-5", "kind: listing", "label: Listing of Serious Adverse Events",
+    "data: [{id: adae_sub, from: ADAE, population: SAF, where: !r 'AESER == \"Y\"', arrange: [TRT01A, USUBJID, ASTDY]}]",
+    "content:",
+    "  - plan_listing:",
+    "      type: multiline",
+    "      cols:",
+    "        - {fn: listing_col, args: {vars: [TRT01A], label: Treatment, collapse_repeats: true}}",
+    "        - {fn: listing_col, args: {vars: [USUBJID], label: Subject, collapse_repeats: true}}",
+    "        - {fn: listing_col, args: {vars: [AEBODSYS, AEDECOD], label: SOC / PT}}",
+    "        - {fn: listing_col, args: {vars: [ASTDY], label: Start day}}")
+}
+subj_figure <- function() {
+  c("id: F-14-2-2", "kind: figure", "label: ALT by Subject",
+    "data: [{id: df, from: ADLB, population: SAF, where: !r 'PARAMCD == \"ALT\"'}]",
+    "content:",
+    "  - layer_code: {code: !r 'p <- ggplot2::ggplot(df, ggplot2::aes(ADY, AVAL, colour = USUBJID)) + ggplot2::geom_line()'}")
+}
+
+# Every file under ai/ that is sent or read: all but the built RTF and PNG
+# (they are the reports themselves; the agent is told not to open them)
+subj_read_files <- function(d) {
+  f <- list.files(file.path(d, "ai"), recursive = TRUE, full.names = TRUE)
+  f[!grepl("[.](rtf|png|rds)$", f)]
+}
+subj_ids <- function() {
+  a <- getExportedValue("tflspec", "adsl")
+  list(usubjid = as.character(a$USUBJID), subjid = as.character(a$SUBJID))
+}
+subj_found <- function(ids, text) {
+  text <- paste(text, collapse = "\n")
+  s <- unique(unlist(ids, use.names = FALSE))
+  s[vapply(s, function(v) grepl(paste0("(?<![A-Za-z0-9_])", v, "(?![A-Za-z0-9_])"), text, perl = TRUE), NA)]
+}
+
+test_that("no file of ai/ the run writes holds a subject's id: a table, a listing, figures", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  skip_if_not_installed("rtfreporter")
+  skip_if_not_installed("ggplot2")
+  root <- withr::local_tempdir()
+  d <- outs_study(root)
+  writeLines(subj_listing(), file.path(d, "ai", "spec", "outputs", "T-14-3-5.yml"))
+  res <- suppressMessages(tfl_ai_run(d))
+  r <- res$reports
+  ids <- subj_ids()
+  got <- function(id) r[r$output_id == id, ]
+  for (id in c("T-14-1-1", "T-14-3-5", "F-14-2-2")) expect_false(is.na(got(id)$rtf), label = id)
+  facts <- function(id) readLines(file.path(d, sub("[.]rtf$", "-facts.txt", got(id)$rtf)), encoding = "UTF-8")
+  # the listing: counts, the header, no cell
+  l <- facts("T-14-3-5")
+  expect_true("The rows are not shown: they are single subjects'." %in% l)
+  expect_false(any(grepl("^Rows|The first row|the first \"", l)))
+  expect_true(any(grepl("Subject", l[seq_len(12L)], fixed = TRUE)))
+  expect_true(any(grepl("rows (and", l, fixed = TRUE)))
+  expect_true(any(grepl("^Empty cells, by column: ", l)))
+  # the summary table keeps its rows and numbers
+  t1 <- facts("T-14-1-1")
+  expect_true("Rows:" %in% t1)
+  expect_false(any(grepl("rows are not shown", t1)))
+  expect_true(any(grepl("[0-9]+ [(][0-9. ]+%?[)]", t1)))
+  # the figure from the analyses (Kaplan-Meier): no single subjects
+  expect_false(.ai_no_picture %in% facts("F-14-2-2"))
+  expect_identical(subj_found(ids, unlist(lapply(subj_read_files(d), readLines, warn = FALSE))), character())
+
+  # a line a subject
+  writeLines(subj_figure(), file.path(d, "ai", "spec", "outputs", "F-14-2-2.yml"))
+  res <- suppressMessages(tfl_ai_run(d))
+  r <- res$reports
+  expect_false(is.na(got("F-14-2-2")$png))
+  f <- facts("F-14-2-2")
+  expect_true(.ai_no_picture %in% f)
+  expect_true(any(grepl("^- colour: [0-9]+ entries$", f)))
+  expect_false(.ai_picture_goes(file.path(d, got("F-14-2-2")$png)))
+  expect_identical(subj_found(ids, unlist(lapply(subj_read_files(d), readLines, warn = FALSE))), character())
+
+  # what the API would be sent to review them: no picture of the subjects', no id
+  levels <- c(figure = 3L, table = 3L, listing = 3L)
+  testthat::local_mocked_bindings(.ai_spec_settings = function(...) list(review = levels), .package = "tflspec")
+  rows <- r[r$output_id %in% c("T-14-1-1", "T-14-3-5", "F-14-2-2"), ]
+  blocks <- .ai_api_review(d, rows$request[1L], rows)
+  expect_false(any(vapply(blocks, function(b) identical(b$type, "image"), NA)))
+  expect_identical(subj_found(ids, vapply(blocks, function(b) b$text %||% "", "")), character())
+  # ... and the repair
+  chk <- list(res = structure(class = c("error", "condition"), list(message = "stopped", call = NULL)))
+  expect_identical(subj_found(ids, .ai_api_repair(d, rows$request[1L], chk, NULL, 1L)), character())
+})
+
+test_that("an error's text: a subject's id and a quoted value of the data go, the names stay", {
+  ids <- c("XYZ-ONC-01-205-0001", "0001", "205")
+  known <- "AESER == \"Y\"  Drug X  method: continuous"
+  said <- paste0("Column `AESEV` of XYZ-ONC-01-205-0001 (0001) is \"MODERATE ZZ\", not \u2018Placebo Q\u2019; ",
+                 "TRT01A \"Drug X\" has 205 rows")
+  got <- .ai_no_subjects(said, ids, known)
+  expect_identical(got, paste0("Column `AESEV` of <subject> (<subject>) is \"<value>\", not \u2018<value>\u2019; ",
+                               "TRT01A \"Drug X\" has 205 rows"))
+  # (a package R says is missing is no value of the data)
+  p <- "there is no package called \u2018survminer\u2019"
+  expect_identical(.ai_no_subjects(p, ids, known), p)
+  expect_identical(.ai_no_subjects(NA_character_, ids, known), NA_character_)
+  # with no words known (titles, headers), the quoted text stays
+  expect_identical(.ai_no_subjects("Listing \"A\" of XYZ-ONC-01-205-0001", ids), "Listing \"A\" of <subject>")
+})
+
+test_that("which figures show single subjects", {
+  skip_if_not_installed("ggplot2")
+  a <- utils::head(getExportedValue("tflspec", "adsl"), 30L)
+  ids <- .ai_ids_of(a)
+  gg <- function(...) ggplot2::ggplot(...)
+  aes <- ggplot2::aes
+  # a point a subject; bars of subjects; ids on an axis
+  expect_true(.ai_fig_shows(gg(a, aes(AGE, BSLD)) + ggplot2::geom_point(), ids))
+  expect_true(.ai_fig_shows(gg(a, aes(USUBJID, AGE)) + ggplot2::geom_col(), character()) ||
+                .ai_fig_shows(gg(a, aes(USUBJID, AGE)) + ggplot2::geom_col(), ids))
+  b <- data.frame(who = a$SUBJID, y = a$AGE)
+  expect_true(.ai_fig_shows(gg(b, aes(who, y)) + ggplot2::geom_boxplot(), ids))
+  # a box plot by arm, a bar of counts, a line of means
+  expect_false(.ai_fig_shows(gg(a, aes(TRT01P, AGE)) + ggplot2::geom_boxplot(), ids))
+  expect_false(.ai_fig_shows(gg(a, aes(TRT01P)) + ggplot2::geom_bar(), ids))
+  m <- data.frame(STUDYID = "XYZ-ONC-01", visit = 1:3, mean = c(2, 3, 4))
+  expect_false(.ai_fig_shows(gg(m, aes(visit, mean)) + ggplot2::geom_line(), ids))
+})

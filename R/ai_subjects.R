@@ -1,0 +1,163 @@
+# ============================================================================
+#  Nothing about single subjects goes to the AI (06-ai.md 6-6-4-3-1)
+# ----------------------------------------------------------------------------
+#  "The AI" is what tfl_ai_api_run() sends and what an agent reads under
+#  ai/.  The gate is here and is used where those files are written
+#  (tfl_ai_run(), tfl_ai_collect_answers(), the SPEC checks, the facts),
+#  so the API route has it too.  It takes out of a text the values that
+#  name a subject (and, as .ai_identifies() counts them, a site, an
+#  investigator, a date), and any quoted value the AI does not have already.
+# ============================================================================
+
+# one read of a dataset's values a file version (path, time, size)
+.ai_ids_memo <- new.env(parent = emptyenv())
+
+# A number as a count or a level is written ("12", "0.5"): alone in a text
+# it names no one and stays ("0001" is not one)
+.ai_plain_number <- function(x) grepl("^-?(0|[1-9][0-9]*)([.][0-9]+)?$", x)
+
+# The identifying values of one dataset
+.ai_ids_of <- function(d) {
+  key <- d[[tflspec::.subject_key()]]
+  out <- lapply(names(d), function(nm) {
+    v <- d[[nm]]
+    label <- attr(v, "label", exact = TRUE)
+    if (!isTRUE(.ai_identifies(nm, if (is.character(label)) label[1L] else NA)) &&
+        !.ai_identifies_values(v, key)) return(NULL)
+    u <- unique(trimws(as.character(v)))
+    u <- u[!is.na(u) & nzchar(u)]
+    # (one value for every record -- the study's id, the data cutoff --
+    # names no one)
+    if (length(u) == 1L && length(unique(key)) > 1L) return(NULL)
+    u
+  })
+  unique(unlist(out, use.names = FALSE))
+}
+
+# The values that name a subject in the study's datasets (spec/data.yml);
+# none when none can be read
+.ai_subject_ids <- function(study_dir) {
+  st <- tryCatch(suppressMessages(suppressWarnings(tflspec::tfl_read_study_spec(study_dir))),
+                 error = function(e) NULL)
+  ids <- lapply(st$data$datasets %||% list(), function(z) {
+    p <- z$path
+    if (!is.character(p) || length(p) != 1L || is.na(p)) return(NULL)
+    if (!grepl("^(/|~|[A-Za-z]:|\\\\\\\\)", p)) p <- file.path(study_dir, p)
+    if (!file.exists(p)) return(NULL)
+    fi <- file.info(p)
+    k <- paste(normalizePath(p, winslash = "/"), fi$size, as.numeric(fi$mtime))
+    if (is.null(.ai_ids_memo[[k]])) {
+      got <- tryCatch(suppressMessages(suppressWarnings(
+        .ai_ids_of(tflspec::.ai_read_adam(p, z$dataset, st)))), error = function(e) NULL)
+      if (is.null(got)) return(NULL)
+      .ai_ids_memo[[k]] <- got
+    }
+    .ai_ids_memo[[k]]
+  })
+  as.character(unique(unlist(ids, use.names = FALSE)))
+}
+
+# What the AI has already, as one text: the files of ai/ it is given (the
+# instructions, the ADaM summary, the requests), the drafts, the study's
+# specs and the programs made from the drafts
+.ai_known_words <- function(study_dir) {
+  ai <- file.path(study_dir, "ai")
+  ls <- function(d, pattern, recursive = FALSE) {
+    list.files(d, pattern, full.names = TRUE, recursive = recursive)
+  }
+  own <- setdiff(ls(ai, "[.]md$"), file.path(ai, "status.md"))
+  f <- c(own, ls(file.path(ai, "requests"), "[.]md$"), ls(file.path(ai, "knowledge"), "[.]md$"),
+         ls(file.path(ai, "spec"), "[.]ya?ml$", TRUE), ls(file.path(study_dir, "spec"), "[.]ya?ml$", TRUE),
+         ls(file.path(ai, "output"), "[.]R$"), file.path(study_dir, "study.yml"))
+  f <- f[file.exists(f)]
+  paste(unlist(lapply(f, function(x) {
+    tryCatch(readLines(x, warn = FALSE, encoding = "UTF-8"), error = function(e) character())
+  }), use.names = FALSE), collapse = "\n")
+}
+
+# `x` as a regular expression's literal, and whether `text` holds it as a
+# whole word
+.ai_literal <- function(x) gsub("([][{}()+*^$|\\\\?.-])", "\\\\\\1", x)
+.ai_word <- function(x) paste0("(?<![A-Za-z0-9_])", .ai_literal(x), "(?![A-Za-z0-9_])")
+.ai_has_word <- function(text, word) grepl(.ai_word(word), text, perl = TRUE)
+
+# The ids that may be taken out of a running text
+.ai_text_ids <- function(ids) {
+  ids <- ids[!is.na(ids) & nchar(ids) >= 3L & !.ai_plain_number(ids)]
+  # (the longest first: a USUBJID before the SUBJID inside it)
+  ids[order(-nchar(ids))]
+}
+
+# Is any of `x` (one text each) holding a subject's id?
+.ai_holds_id <- function(x, ids) {
+  x <- enc2utf8(as.character(x))
+  x <- x[!is.na(x) & nzchar(x)]
+  if (!length(x)) return(FALSE)
+  all <- paste(x, collapse = "\n")
+  for (id in .ai_text_ids(ids)) {
+    if (grepl(id, all, fixed = TRUE) && .ai_has_word(all, id)) return(TRUE)
+  }
+  FALSE
+}
+
+# Texts without the subjects: an id as a whole word is <subject>; a value
+# in quotes that is not in `known` is "<value>".  Backticked and unquoted
+# names stay (what the draft needs fixing), and a number alone.  `known`
+# NULL: the ids only (titles, headers, labels).
+.ai_no_subjects <- function(text, ids, known = NULL) {
+  if (!length(text)) return(text)
+  text <- enc2utf8(as.character(text))
+  todo <- which(!is.na(text) & nzchar(text))
+  quoted <- "\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d|\u2018[^\u2019\n]*\u2019"
+  ids <- .ai_text_ids(ids)
+  for (i in todo) {
+    s <- text[i]
+    for (id in ids[vapply(ids, grepl, NA, x = s, fixed = TRUE)]) {
+      s <- gsub(.ai_word(id), "<subject>", s, perl = TRUE)
+    }
+    if (!is.null(known)) {
+      m <- gregexpr(quoted, s, perl = TRUE)[[1L]]
+      if (m[1L] > 0L) {
+        len <- attr(m, "match.length")
+        # (from the last: the places before it stay where they are)
+        for (k in rev(seq_along(m))) {
+          before <- substr(s, 1L, m[k] - 1L)
+          q <- substr(s, m[k], m[k] + len[k] - 1L)
+          val <- substr(q, 2L, nchar(q) - 1L)
+          # (the name of a package or a function is no value of the data:
+          # .ai_missing_package() reads it)
+          if (!nzchar(val) || val %in% c("<subject>", "<value>") ||
+              grepl("(package( called)?|function) $", before) ||
+              (nzchar(known) && .ai_has_word(known, val))) next
+          s <- paste0(before, substr(q, 1L, 1L), "<value>", substr(q, nchar(q), nchar(q)),
+                      substr(s, m[k] + len[k], nchar(s)))
+        }
+      }
+    }
+    text[i] <- s
+  }
+  text
+}
+
+# The gate for a study's messages: a function of texts.  The data and the
+# files are read at the first text there is, once.
+.ai_gate <- function(study_dir) {
+  ids <- NULL
+  known <- NULL
+  function(x) {
+    if (!length(x) || !any(!is.na(x) & nzchar(x))) return(x)
+    if (is.null(ids)) {
+      ids <<- .ai_subject_ids(study_dir)
+      known <<- .ai_known_words(study_dir)
+    }
+    .ai_no_subjects(x, ids, known)
+  }
+}
+
+# The line of a figure's facts that says its picture is not sent
+.ai_no_picture <- "The picture is not sent: it shows single subjects."
+
+# What goes to the AI, said before the first send or hand-over
+.ai_sends_api <- paste(
+  "The API is sent: the prompt files, each report's program, the numbers in its tables, and the",
+  "pictures of its figures. Never sent: rows of single subjects and their IDs.")

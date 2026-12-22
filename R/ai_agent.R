@@ -322,7 +322,23 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     log_lines <<- c(log_lines, sub("\n$", "", conditionMessage(m)))
     invokeRestart("muffleMessage")
   }
-  res <- withCallingHandlers(tfl_ai_collect_answers(study_dir), message = log_message)
+  # (6-6-4-3-1: what goes to the AI names no subject, R/ai_subjects.R: the
+  # problems, the build log and the warnings the agent sees in its terminal)
+  gate <- .ai_gate(here)
+  log_warning <- function(w) {
+    said <- conditionMessage(w)
+    kept <- gate(said)
+    if (identical(kept, enc2utf8(said))) return(invisible())
+    warning(kept, call. = FALSE)
+    invokeRestart("muffleWarning")
+  }
+  subjects <- NULL
+  subject_ids <- function() {
+    if (is.null(subjects)) subjects <<- .ai_subject_ids(here)
+    subjects
+  }
+  res <- withCallingHandlers(tfl_ai_collect_answers(study_dir), message = log_message,
+                             warning = log_warning)
   r <- res$reports
   r$rtf <- NA_character_
   r$png <- NA_character_
@@ -349,7 +365,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   if (length(ask)) {
     checks <- withCallingHandlers(
       .ai_check_drafts(study_dir, output_id = unique(r$output_id[ask]), area = .ai_area(study_dir)),
-      message = log_message)
+      message = log_message, warning = log_warning)
     if (!is.null(checks)) r[ask, ] <- .ai_merge_levels(r[ask, , drop = FALSE], checks)
     p <- checks$problems
     if (is.data.frame(p)) p <- p[p$level == "error" | .ai_repair_check(p$message), , drop = FALSE]
@@ -365,7 +381,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     if (!nrow(b) || is.na(b$output_id)) return(FALSE)
     # its last build failed: still so
     if (!is.na(b$problem) && nzchar(b$problem)) {
-      r$rtf_problem[i] <<- b$problem
+      r$rtf_problem[i] <<- gate(b$problem)
       return(TRUE)
     }
     if (.ai_built_there(study_dir, b)) {
@@ -392,7 +408,8 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     }
     if (inherits(st, "error") || inherits(outs, "error")) {
       e <- if (inherits(st, "error")) st else outs
-      r$rtf_problem[todo] <- paste("the study could not be read:", tflspec::.ai_one_line(conditionMessage(e)))
+      r$rtf_problem[todo] <- gate(paste("the study could not be read:",
+                                        tflspec::.ai_one_line(conditionMessage(e))))
     } else {
       # (the study's rounding, as the programs' setup sets it)
       old_r <- tflspec::.study_rounding_option(st)
@@ -421,7 +438,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
             # drawn by its program, as tflplanner draws it: the PNG, then the RTF
             fig <- .ai_fig_draw(st, o, out_dir)
             # what it drew, in words, beside the PNG (the agent's check)
-            tryCatch(.ai_fig_facts_write(fig$plot, fig$png), error = function(e) NULL)
+            tryCatch(.ai_fig_facts_write(fig$plot, fig$png, subject_ids()), error = function(e) NULL)
             .ai_review_write(o, st, id, f)
             if (isTRUE(rtf)) {
               suppressMessages(rtfreporter::generate_rtfreport(
@@ -438,7 +455,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
               doc
             }
             # its program and what it came out as, for the agent's review
-            .ai_review_write(o, st, id, f, doc)
+            .ai_review_write(o, st, id, f, doc, subject_ids())
             list(rtf = if (isTRUE(rtf)) f)
           } else {
             # (a table with parts -- a listing with its summary, pk_conc --
@@ -472,12 +489,12 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
               suppressMessages(rtfreporter::generate_rtfreport(doc, f, overwrite = tflspec::tfl_report_overwrite(o)))
               doc
             }
-            .ai_review_write(o, st, id, f, doc)
+            .ai_review_write(o, st, id, f, doc, subject_ids())
             list(rtf = if (isTRUE(rtf)) f, widened = widened)
           }
         }, error = function(e) structure(tflspec::.ai_one_line(conditionMessage(e)), class = "failed"))
         if (inherits(made, "failed")) {
-          r$rtf_problem[i] <- unclass(made)
+          r$rtf_problem[i] <- gate(unclass(made))
           # the last run's RTF and PNG are not this answer's: gone
           old_files <- c(file.path(out_dir, paste0(id, c(".rtf", ".png", "-facts.txt", ".R"))), b$rtf, b$png)
           old_files <- unique(old_files[!is.na(old_files) & nzchar(old_files)])
@@ -498,10 +515,11 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
                                    problem = NA_character_, stringsAsFactors = FALSE))
         }
       }
+      done$problem <- gate(done$problem)
       .ai_built_write(".", done)
     }
-  }, message = log_message)
-  if (built_any || length(log_lines)) .ai_build_log_write(study_dir, log_lines)
+  }, message = log_message, warning = log_warning)
+  if (built_any || length(log_lines)) .ai_build_log_write(study_dir, gate(log_lines))
   # a report that passed its checks but could not be built: a repair, as
   # for an answer with errors
   .ai_build_repairs(study_dir, r)
@@ -574,7 +592,9 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   pk <- function(p) if (requireNamespace(p, quietly = TRUE)) format(utils::packageVersion(p)) else "-"
   # (the packages whose version changes what a program makes: a new one
   # builds every report again)
-  paste(md5(tflspec::.study_path(c("study", "data", "defaults"))), md5(tpl), adam,
+  # ("facts 2": what the facts beside an RTF or a PNG hold changed,
+  # 6-6-4-3-1 -- those of a run before are made again)
+  paste("facts 2", md5(tflspec::.study_path(c("study", "data", "defaults"))), md5(tpl), adam,
         "tflspec", pk("tflspec"), "rtfreporter", pk("rtfreporter"), "cards", pk("cards"),
         "cardx", pk("cardx"), "ggplot2", pk("ggplot2"), sep = "|")
 }

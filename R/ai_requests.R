@@ -608,6 +608,8 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
     if (!is.null(x$context$study_dir)) x$context$study_dir <- here
     x
   })
+  # (what is written for the agent names no subject, R/ai_subjects.R)
+  gate <- .ai_gate(here)
   rows <- list()
   row <- function(req, ids, status, n = 0L, first = NA_character_, all = first) {
     data.frame(request = req, output_id = ids, status = status, problems = n,
@@ -705,6 +707,8 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
            drafts = drafts_of(ids))
       next
     }
+    # (before the repair is written: no subject in it, 6-6-4-3-1)
+    pr$problem <- gate(pr$problem)
     err <- pr[pr$severity == "error", , drop = FALSE]
     wrote <- NULL
     if (nrow(err)) {
@@ -827,6 +831,9 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
   out$type <- vapply(out$request, function(r) ctxs[[r]]$context$task %||% "table", "",
                      USE.NAMES = FALSE)
   out <- out[c("request", "type", setdiff(names(out), c("request", "type")))]
+  # (the problems go into ai/status.md, which the agent reads: no subject)
+  out$first <- gate(out$first)
+  out$problems_text <- gate(out$problems_text)
   # drafts no request asks for (an id typed differently)
   # (paste0() of none and ".yml" is ".yml": none is none)
   stray <- if (length(drafts$stray)) paste0(drafts$stray, ".yml") else character()
