@@ -91,19 +91,18 @@ test_that("every file of an old form is listed at once, not the first one only (
   expect_setequal(s3$spec$problems$file, c("spec/outputs/T-1.yml", "spec/outputs/T-2.yml"))
 })
 
-test_that("1-1-8-3: a study with the bundled series' old template names is not opened; the one line that fixes it is said", {
+test_that("1-1-8-3: a study with the bundled series' old template names is not opened; what to do is said", {
   of_home()
   s <- of_study("OF4")
   f <- file.path(s$path, "spec", "outputs", "T-1.yml")
   y <- yaml::read_yaml(f)
-  # (an old name from tflspec's map, R/spec_rename.R: a rename leaves it old)
+  # (an old name from tflspec's map, R/spec_old_forms.R: a rename leaves it old)
   y$template <- list(name = paste0("tflspec_v1/", names(get(".tpl_renamed", asNamespace("tflspec")))[[1L]]))
   yaml::write_yaml(y, f)
   e <- tryCatch(suppressMessages(open_study("OF4")), error = function(e) e)
   expect_s3_class(e, "tflplanner_old_template_names")
   expect_match(conditionMessage(e), "old names of the bundled templates (T-1.yml)", fixed = TRUE)
-  expect_match(conditionMessage(e), sprintf("tflspec::tfl_spec_rename_templates(\"%s\")",
-                                            normalizePath(s$path, "/")), fixed = TRUE)
+  expect_match(conditionMessage(e), "each file's error says its new name", fixed = TRUE)
 })
 
 test_that("tflspec#1340: an old study's report on a registered template is the study's read error", {
