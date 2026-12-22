@@ -229,6 +229,9 @@
                  hint_args = paste(setdiff(names(known), "about"), collapse = ", "), cat = cat))
       next
     }
+    # (a sheet of open columns -- a param or a call's key each, such as
+    # `by` of the ards sheet -- has none that is not the spec's)
+    if (tolower(nm) %in% .ard_open_sheets) next
     bad <- setdiff(names(sheets[[nm]]), known[[tolower(nm)]])
     for (b in bad) {
       add(.ai_rv("K02", sheet = nm, field = b, args = c(nm, b),
@@ -243,6 +246,7 @@
   keep <- sheets[tolower(names(sheets)) %in% names(known)]
   keep <- lapply(stats::setNames(names(keep), tolower(names(keep))), function(nm) {
     d <- keep[[nm]]
+    if (tolower(nm) %in% .ard_open_sheets) return(d)
     d[intersect(names(d), known[[tolower(nm)]])]
   })
   # each reader its own sheets: a table's error does not stop the report's
