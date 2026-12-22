@@ -386,6 +386,24 @@ test_that("in the app: a key typed on a template row writes {id, key}; cleared, 
   })
 })
 
+test_that("in the app: the datasets are made in the background, then shown (8-7-7-1)", {
+  dc_server_report("TDC5")
+  shiny::testServer(server_for("TDC5"), {
+    dc_open(session, output)
+    pane <- function() paste(as.character(output$tpl_data_sets$html), collapse = "")
+    session$setInputs(table_right = "result")
+    session$elapse(1000)
+    expect_match(pane(), "Making the datasets", fixed = TRUE)
+    for (i in 1:120) {
+      if (!grepl("Making the datasets", pane(), fixed = TRUE)) break
+      Sys.sleep(0.5)
+      session$elapse(250)
+    }
+    expect_false(grepl("Making the datasets", pane(), fixed = TRUE))
+    expect_match(pane(), "adsl_sub", fixed = TRUE)
+  })
+})
+
 test_that("a template that extends another: its rows are its parent's, as tflspec resolves them for the report", {
   # (the definition's rows, the chain folded: the text as written)
   raw <- .tpl_data_def_rows("tflspec_v1/t_dm_baseline")

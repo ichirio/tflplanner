@@ -1332,6 +1332,38 @@
     }, error = function(e) list(error = conditionMessage(e)))
   })
   tpl_data_res <- shiny::reactiveVal(NULL)
+  # (the R making them, not waited for: list(want, job); NULL for none)
+  tpl_data_job <- shiny::reactiveVal(NULL)
+  tpl_data_stop <- function() {
+    j <- shiny::isolate(tpl_data_job())
+    if (is.null(j)) return(invisible(NULL))
+    tpl_data_job(NULL)
+    .report_data_glance_end(j$job)
+    invisible(NULL)
+  }
+  session$onSessionEnded(function() {
+    j <- shiny::isolate(tpl_data_job())
+    if (!is.null(j)) try(j$job$w$p$kill(), silent = TRUE)
+  })
+  # (the setup files as a save would write them now -- the saved ones may be
+  # older than the study's data and figures --, by their paths: the same for
+  # every report, written again only when the study changed)
+  tpl_setup_kept <- NULL
+  tpl_setup_now <- function() {
+    key <- list(rv$p, rv$study$meta, company_standards(), .code_context$opts)
+    if (!is.null(tpl_setup_kept) && identical(tpl_setup_kept$key, key)) return(tpl_setup_kept$files)
+    files <- tryCatch(.with_study_code({
+      i <- .study_setup_inputs(rv$p)
+      out <- list()
+      out[[.study_setup_path()]] <- study_setup_code(rv$study$meta, study = i$study, ard = i$ard,
+                                                     setup = i$setup)
+      out[[.study_helpers_path()]] <- study_helpers_code()
+      out[[file.path(study_layout()[["programs_tfl"]], .fig_setup_file)]] <- .fig_setup_code(rv$p)
+      out
+    }), error = function(e) list())
+    tpl_setup_kept <<- list(key = key, files = files)
+    files
+  }
   tpl_data_want <- shiny::debounce(shiny::reactive({
     id <- tpl_now()
     tabs <- switch(report_kind(), table = "table_right", listing = "lf_right", figure = "fig_right", NULL)
@@ -1345,6 +1377,7 @@
     old <- tpl_data_res()
     if (!is.null(old) && identical(old[c("id", "code", "again")], w)) return()
     dc <- w$code
+    tpl_data_stop()
     # (a required value still empty: said as the head says it, not tflspec's
     # words -- it is put in the builder, 2-4-1)
     miss <- .tpl_missing_report(rv$p, w$id)
@@ -1358,20 +1391,25 @@
         d <- tpl_data()
         names(d) <- make.names(tolower(names(d)))
         d <- d[vapply(names(d), function(n) .code_names(dc$lines, n), NA)]
-        # (the setup files as a save would write them now: the saved ones
-        # may be older than the study's data and figures)
-        setup <- tryCatch(.with_study_code({
-          i <- .study_setup_inputs(rv$p)
-          out <- list()
-          out[[.study_setup_path()]] <- study_setup_code(rv$study$meta, study = i$study, ard = i$ard,
-                                                         setup = i$setup)
-          out[[.study_helpers_path()]] <- study_helpers_code()
-          out[[file.path(study_layout()[["programs_tfl"]], .fig_setup_file)]] <- .fig_setup_code(rv$p)
-          out
-        }), error = function(e) list())
-        .report_data_glance(current_study(), w$id, run, dc$targets, data = d, at = at, setup = setup)
+        job <- .report_data_glance_start(current_study(), w$id, run, dc$targets, data = d, at = at,
+                                         setup = tpl_setup_now())
+        if (is.null(job)) .report_data_glance_end(NULL) else {
+          tpl_data_job(list(want = w, job = job))
+          # (this report's made before stay while it runs)
+          list(objects = if (identical(old$id, w$id)) old$objects, making = TRUE)
+        }
       }, error = function(e) list(objects = list(), error = conditionMessage(e)))
     tpl_data_res(c(w, r))
+  })
+  # (looked at until it ends; the screen is free meanwhile, 8-7-7-1)
+  shiny::observe({
+    j <- tpl_data_job()
+    shiny::req(j)
+    if (.rscript_going(j$job$w)) return(shiny::invalidateLater(200))
+    tpl_data_job(NULL)
+    r <- tryCatch(.report_data_glance_end(j$job),
+                  error = function(e) list(objects = list(), error = conditionMessage(e)))
+    tpl_data_res(c(j$want, r))
   })
   # The analysis step's objects (#1290, 4-1-2-5): those the analysis
   # program made at the last Update preview -- the ARD or any other --
