@@ -2196,7 +2196,9 @@ $(document).on('shiny:connected', function() {
   now <- if (isTRUE(res$making)) shiny::p(class = "small text-muted mb-2", t("Making the datasets \u2026"))
   err <- if (!is.null(res$error)) {
     shiny::p(class = "small text-muted rp-data-note mb-2",
-             t("The data rows could not be made here:"), " ", res$error)
+             t("The data rows could not be made here:"), " ",
+             if (length(res$error) == 1L) res$error else
+               shiny::tags$ul(class = "mb-0", lapply(res$error, shiny::tags$li)))
   }
   obj <- res$objects
   if (!length(obj)) {
