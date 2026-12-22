@@ -173,6 +173,8 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
   # the preview (ARD and table) made by itself: the template's card and the
   # builder's "+ Add a card"; no other card till one is overridden (the
   # template writes no study-standard line of its own)
+  # (a new report opens at its data step: the cards are the content step's)
+  click("#step a[data-value='content']")
   cards <- wait_for("$('#tpl_card_head').text().length > 0 && $('.rp-builder-cards .rp-add-menu').length > 0", 60)
   idle()
   shown <- js("$('.rp-builder-cards .rp-card').map((i, e) => e.dataset.fn).get().join(' ')")
