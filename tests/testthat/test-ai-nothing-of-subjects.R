@@ -198,7 +198,7 @@ test_that("no file of ai/ the run writes holds a subject's id: a table, a listin
   images <- function(blocks) sum(vapply(blocks, function(b) identical(b$type, "image"), NA))
   review <- function(res) {
     testthat::with_mocked_bindings(.ai_api_review(d, "r", res$reports[res$reports$output_id == "F-14-2-2", ]),
-                                   .ai_spec_settings = function(...) list(review = c(figure = 3L)),
+                                   .ai_spec_settings = function(...) list(review = c(figure = 3L, table = 3L, listing = 3L)),
                                    .package = "tflspec")
   }
   # a waterfall, its ids dropped before the plot: no picture, and no
