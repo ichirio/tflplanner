@@ -610,13 +610,11 @@
   st <- tryCatch(suppressMessages(tflspec::tfl_read_study_spec(dir)), error = function(e) NULL)
   if (is.null(st)) return(list())
   ids <- sub("[.]ya?ml$", "", list.files(tflspec::.study_path("outputs", dir), pattern = "[.]ya?ml$"))
-  out <- list()
-  for (id in ids) {
-    v <- tryCatch(suppressMessages(suppressWarnings(
-      tflspec::tfl_report_printed_titles(st, id, fill = FALSE))), error = function(e) character())
-    if (length(v)) out[[id]] <- v
-  }
-  out
+  # (all reports read once, tflspec#1389: a report that fails is an error
+  # condition in its place, and prints no titles here)
+  res <- tryCatch(suppressMessages(suppressWarnings(
+    tflspec::tfl_reports_printed_titles(st, ids, fill = FALSE))), error = function(e) list())
+  Filter(function(v) !inherits(v, "error") && length(v), res)
 }
 
 # The file (and key) of a study folder a sheet's row is in: a report's row
