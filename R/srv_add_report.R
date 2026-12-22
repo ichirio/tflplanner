@@ -34,10 +34,12 @@
   shiny::observeEvent(input$add_ok, {
     # (refused: the page's "Loading ..." its click put up taken away again,
     # the dialog left open -- it stood behind the dialog, #1203 G8)
-    refused <- function() session$sendCustomMessage("rp-report-ready", TRUE)
+    refused <- add_refused
     # (OK is never greyed out: an empty ID says so and marks the field, 3-2-10)
     if (!dlg_require(c(modal_id = t("Report ID (output_id)")), extra = tpl_missing_ids())) return(refused())
     id <- .id_with_prefix(input$modal_id, input$modal_type)
+    # (pressed twice: only the "Loading ..." the second click put up to go)
+    if (identical(dlg_made$id, id)) return(session$sendCustomMessage("rp-report-ready", TRUE))
     d <- trimws(input$modal_desc)
     desc <- if (nzchar(d)) d else NA
     # (templates that cannot go together: tflspec's error, nothing made, 2-4-7-2)
@@ -71,6 +73,12 @@
       added_note(id)
     }
   })
+  # OK refused: the "Loading ..." its click put up taken away, and the steps
+  # of the report shown as they were (the click had set a template's)
+  add_refused <- function() {
+    session$sendCustomMessage("rp-report-ready", TRUE)
+    tpl_mode_send(!is.null(.tpl_of(rv$p, current() %||% "")), loading = FALSE)
+  }
   # -- template reports (R/template_report.R, #440) ---------------------------
   tpl_data <- function() .tpl_data_cols(rv$study$path, rv$p)
   tpl_all_cols <- function() unique(unlist(lapply(tpl_data(), names)))
@@ -365,7 +373,7 @@
     .tpl_trace("OK", start = TRUE)
     # (not made: the page's "Loading ..." taken away again)
     fail <- function(msg, type) {
-      session$sendCustomMessage("rp-report-ready", TRUE)
+      add_refused()
       if (!is.null(msg)) notify(msg, type)
     }
     nm <- tpl_chosen()
@@ -502,6 +510,48 @@
   })
   # (per report, template and argument: the values its writes replaced, and when)
   tpl_past <- new.env()
+  # The cards as last drawn, by step: the report, tpl_ver(), the number of
+  # the draw and what was drawn.  A card is drawn again only when something
+  # changed in it beside the value of the field just edited (#1203): the page
+  # shows that value already, and a card left alone keeps the focus and what
+  # is being typed in it.  Asked for by tpl_ver() with no edit (a value
+  # refused, Revert ...), it is drawn whatever it holds: the page shows
+  # something else then
+  tpl_drawn <- new.env()
+  tpl_draws <- 0L
+  # (the edit being drawn: its report, argument and tpl_ver(); NULL: another
+  # write, every card is drawn)
+  tpl_edited <- NULL
+  # (the page may show something else than what was drawn -- a write that
+  # draws nothing, one that failed: the next draw is compared with nothing)
+  tpl_undrawn <- function() rm(list = ls(tpl_drawn), envir = tpl_drawn)
+  # (another report open, or none: the page's cards went with it)
+  shiny::observeEvent(current(), tpl_undrawn(), ignoreNULL = FALSE, priority = 100)
+  tpl_hold <- function() {
+    tpl_held <<- TRUE
+    tpl_undrawn()
+    session$onFlushed(function() tpl_held <<- FALSE, once = TRUE)
+  }
+  # A card drawn says its fields once it is on the page, and the number of
+  # its draw with them (tpl_bound_<step>, a hidden field).  After the last
+  # one's, no older card can say an old value back: the values kept for that
+  # (tpl_past) go, and a value put back is an edit
+  tpl_said <- new.env()
+  # the number of each card last sent to the page
+  tpl_sent <- new.env()
+  tpl_past_drop <- function(part) {
+    k <- ls(tpl_past)
+    rm(list = k[vapply(k, function(x) identical(attr(tpl_past[[x]], "part"), part), NA)],
+       envir = tpl_past)
+  }
+  for (part in tpl_parts) local({
+    part <- part
+    shiny::observeEvent(input[[paste0("tpl_bound_", part)]], {
+      n <- input[[paste0("tpl_bound_", part)]]
+      tpl_said[[part]] <- n
+      if (identical(n, tpl_drawn[[part]]$n)) tpl_past_drop(part)
+    }, priority = -10)
+  })
   tpl_iid <- function(name, a) paste0("tpl_", .tpl_id_part(name), "__", .tpl_id_part(a))
   # (`population`: the report's analysis set written too, after the arguments --
   # on its subjects row, .o_set_population(); NULL leaves it.  The toc
@@ -509,7 +559,8 @@
   # write moved it, so the list and the designer read the same set)
   # A report written in full stays so: an argument taken back is written at
   # its default, another template's are all written.
-  tpl_write <- function(id, args, name = NULL, redraw = TRUE, population = NULL) {
+  # (`edited`: the argument it is an edit of)
+  tpl_write <- function(id, args, name = NULL, redraw = TRUE, population = NULL, edited = NULL) {
     p2 <- guarded({
       p <- .spec_in_step(rv$p)
       full <- .report_is_full(p, id)
@@ -521,10 +572,13 @@
     rv$p <- p2
     rv$bver <- rv$bver + 1L
     rv$status_ver <- rv$status_ver + 1L
-    if (redraw) tpl_ver(tpl_ver() + 1L) else {
-      tpl_held <<- TRUE
-      session$onFlushed(function() tpl_held <<- FALSE, once = TRUE)
-    }
+    if (redraw) {
+      tpl_ver(tpl_ver() + 1L)
+      if (!is.null(edited)) {
+        tpl_edited <<- list(id = id, a = edited, ver = shiny::isolate(tpl_ver()))
+        session$onFlushed(function() tpl_edited <<- NULL, once = TRUE)
+      }
+    } else tpl_hold()
     bump()
     tpl_autoprev_try(id)
     invisible(TRUE)
@@ -535,6 +589,8 @@
     if (is.null(tp) || !identical(tp$name, name)) return()
     prm <- .tpl_params(name)[[a]]
     type <- .tpl_type(prm, tpl_all_cols())
+    # (the field as it is on the page)
+    said <- v
     # ("Add all suggested" picked: the suggested names, as the field
     # offered them -- the suggestion moved here with the arguments from the
     # add dialog, 2-4-1)
@@ -590,9 +646,8 @@
     if (same && !is.null(val) && a %in% .tpl_missing(name, tp$args, rv$p$spec$study)) same <- FALSE
     if (same) return()
     # (a field drawn from a card older than its last write says the value it
-    # had then: not an edit -- drawn again, it shows the report's.  A person
-    # who really types the old value again within the window sees the field
-    # go back and types it once more)
+    # had then: not an edit -- drawn again, it shows the report's.  Once the
+    # card drawn last is on the page there is none, tpl_past_drop())
     key <- paste(id, name, a)
     now <- as.numeric(Sys.time())
     as_key <- function(z) if (.is_unset(z)) .none_word else if (identical(type, "table")) .tpl_table_key(z, prm) else
@@ -607,7 +662,12 @@
       return()
     }
     args <- .tpl_set_arg(tp$args, prm, val)
-    if (identical(args, tp$args)) return()
+    # (a field emptied that shows its default: nothing to write, and the
+    # next draw puts the default back in it)
+    if (identical(args, tp$args)) {
+      tpl_undrawn()
+      return()
+    }
     # (the columns field shows its edit already, and a redraw takes the focus
     # from its table: the card is drawn again only when what it shows around
     # the field changes -- the field given or not, the required ones missing.
@@ -619,11 +679,16 @@
     # (the "(none)" button is outside the table: drawn again at once)
     if (identical(type, "table") && .is_unset(val)) redraw <- TRUE
     if (around && !redraw) tpl_tbl_due <<- id
-    if (isTRUE(tpl_write(id, args, redraw = redraw))) {
+    if (isTRUE(tpl_write(id, args, redraw = redraw, edited = a))) {
+      # (written otherwise than the field says it -- the analysis set taken
+      # out is put back, a text of YAML is its value: the card is drawn)
+      if (!identical(as_key(.tpl_of(rv$p, id)$args[[a]]), as_key(said))) tpl_edited <<- NULL
       keep <- tpl_past[[key]] %||% data.frame(v = character(), t = numeric())
       keep <- keep[now - keep$t <= 60, , drop = FALSE]
-      tpl_past[[key]] <- utils::tail(rbind(keep, data.frame(v = as_key(shown), t = now)), 5L)
-    }
+      tpl_past[[key]] <- structure(
+        utils::tail(rbind(keep, data.frame(v = as_key(shown), t = now)), 5L),
+        part = .tpl_arg_section(name, a))
+    } else tpl_undrawn()
     # (a soft warning: the value is kept)
     msg <- if (!is.null(val) && a %in% .tpl_header_checked) .tpl_header_problem(val, a)
     if (!is.null(msg)) notify(t(msg), "warning")
@@ -732,7 +797,7 @@
       tpl_ver(tpl_ver() + 1L)
       bump()
     }
-    notify(sprintf(t("The report SPEC writes %d arguments of the template. The output stays the same."), n))
+    notify(sprintf(t("The SPEC writes %d arguments of the template. The output stays the same."), n))
   })
   shiny::observeEvent(input$tpl_switch_ok, {
     shiny::removeModal()
@@ -823,10 +888,7 @@
     rv$p <- p2
     rv$bver <- rv$bver + 1L
     rv$status_ver <- rv$status_ver + 1L
-    if (redraw) tpl_ver(tpl_ver() + 1L) else {
-      tpl_held <<- TRUE
-      session$onFlushed(function() tpl_held <<- FALSE, once = TRUE)
-    }
+    if (redraw) tpl_ver(tpl_ver() + 1L) else tpl_hold()
     bump()
     invisible(TRUE)
   }
@@ -942,15 +1004,50 @@
   }
   tpl_card_draw <- function(id, part = c("content", "data", "ard", "page", "head")) {
     part <- match.arg(part)
-    tpl_ver()
+    ver <- tpl_ver()
     rv$ver
+    as_was <- shiny::HTML("<!--rp-keep-->")
     # (a step not drawn for this report yet has nothing to keep)
-    if (tpl_held && identical(tpl_part_drawn[[part]], id)) return(shiny::HTML("<!--rp-keep-->"))
+    if (tpl_held && identical(tpl_part_drawn[[part]], id)) return(as_was)
+    was <- tpl_drawn[[part]]
+    tpl_drawn[[part]] <- NULL
     if (!identical(part, "head")) {
       wait <- tpl_part_wait(id, part)
       if (!is.null(wait)) return(wait)
     }
     tpl_part_drawn[[part]] <- id
+    ui <- tpl_card_make(id, part)
+    if (is.null(ui)) return(NULL)
+    now <- list(id = id, ver = ver, ui = ui)
+    # (drawn after one edit and nothing else since the card was, or for
+    # another change of the study, a save: the same, it stays on the page)
+    e <- tpl_edited
+    e <- if (!is.null(e) && identical(e$id, id) && identical(e$ver, ver)) e$a
+    # (never for a card drawn in this same flush: only the last value of a
+    # flush is sent, so the page does not have it)
+    if (!is.null(was) && isTRUE(tpl_sent[[part]] == was$n) &&
+        identical(was$id, id) && identical(was$ver, ver - length(e))) {
+      now$html <- as.character(shiny::tagList(ui))
+      old <- was$html %||% as.character(shiny::tagList(was$ui))
+      if (identical(.tpl_card_but(now$html, e), .tpl_card_but(old, e))) {
+        now$n <- was$n
+        tpl_drawn[[part]] <- now
+        # (it is on the page and has said its fields: nothing older to come)
+        if (identical(tpl_said[[part]], was$n)) tpl_past_drop(part)
+        return(as_was)
+      }
+    }
+    tpl_draws <<- tpl_draws + 1L
+    now$n <- as.character(tpl_draws)
+    tpl_drawn[[part]] <- now
+    session$onFlushed(function() tpl_sent[[part]] <- now$n, once = TRUE)
+    if (identical(part, "head")) return(ui)
+    shiny::tagList(ui, shiny::tags$input(
+      id = paste0("tpl_bound_", part), type = "text", value = now$n,
+      class = "d-none", tabindex = "-1", `aria-hidden` = "true"))
+  }
+  # a step's card itself (NULL: none)
+  tpl_card_make <- function(id, part) {
     p <- shiny::isolate(rv$p)
     tp <- .tpl_of(p, id)
     if (is.null(tp)) return(NULL)
@@ -1026,12 +1123,13 @@
       # (a field as a card's: the one rule of .builder_cards_css, #1234)
       # (`tpl`: an empty one with no default offers the template's suggestion,
       # never filled in -- the add dialog's, moved here, 2-4-1)
+      from <- from_of(a)
       w <- tpl_widget(tpl_iid(tp$name, a), x, args[[a]] %||% sv, params = prm,
                       args = args, rows = drows, name = tp$name, tpl = tp$name,
                       none = !is.null(nk),
                       # (its marks on the right of the label's line, as a field's switches)
                       label = shiny::span(class = "rp-tpl-arg-head", tpl_label(x, nk, lab),
-                                          shiny::span(class = "rp-tpl-arg-marks", from_of(a))))
+                                          shiny::span(class = "rp-tpl-arg-marks", from)))
       back <- if (upper && !isTRUE(x$required) && a %in% chg) shiny::tags$button(
         type = "button", class = "btn btn-sm btn-outline-secondary rp-tpl-revert",
         title = t("Back to the default (the line is taken out of args)"),
@@ -1039,7 +1137,11 @@
         t("Revert"))
       # (a required one still empty: its field marked, as the head says, 2-4-1)
       shiny::div(class = paste("rp-tpl-arg-row", if (a %in% miss_all) "rp-tpl-missing"),
-                 shiny::div(style = "min-width: 0", .tpl_arg_marks_line(w, back)))
+                 .tpl_arg_marked(
+                   shiny::div(style = "min-width: 0", .tpl_arg_marks_line(w, back)), a,
+                   .tpl_type(x, tpl_all_cols()),
+                   list(as.character(from), is.null(back), is.null(nk), is.null(args[[a]]),
+                        .is_unset(args[[a]]))))
     }
     # a section's arguments: those required, given or key, then the others folded
     block <- function(secs, head = NULL, skip = NULL) {
@@ -1164,7 +1266,7 @@
             if (.tpl_has_forms(tp$name)) lapply(.report_params_forms, function(f) shiny::tags$li(shiny::tags$button(
               type = "button", class = "dropdown-item",
               onclick = sprintf("Shiny.setInputValue('tpl_params', '%s', {priority: 'event'})", f),
-              if (identical(f, "full")) t("Write every argument in the report SPEC (params: full)") else
+              if (identical(f, "full")) t("Write every argument in the SPEC (params: full)") else
                 t("Write only the arguments that differ from the defaults (params: minimal)")))),
             # (for later: greyed)
             shiny::tags$li(shiny::tags$a(class = "dropdown-item disabled", href = "#",
@@ -1603,7 +1705,7 @@
         shiny::tags$button(
           type = "button", class = "btn btn-sm btn-link p-0 small",
           onclick = "Shiny.setInputValue('tpl_spec_show', Math.random(), {priority: 'event'})",
-          t("The report's SPEC as written, and expanded with its template (read only)")))
+          t("The SPEC as written, and expanded with its template (read only)")))
     })
     # SPEC: the report's YAML file as written, and expanded (the template's
     # items with the report's over them), read only

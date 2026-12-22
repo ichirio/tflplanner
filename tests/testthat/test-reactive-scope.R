@@ -16,12 +16,17 @@ test_that("a table's cell edited: the ARD state and the report list are not work
   n <- new.env()
   n$ard <- 0L
   n$rows <- 0L
-  # (.ard_status(): ard_status()'s, and a preview's for its one report)
+  # (.ard_status(): ard_status()'s, and a preview's for its one report; not
+  # study_status()'s own, which the Runs tab's list alone asks for -- hidden
+  # here, so not drawn in a browser, but testServer() draws every output)
+  in_runs <- function() {
+    any(vapply(sys.calls(), function(x) identical(x[[1L]], as.name(".study_status")), NA))
+  }
   real_status <- .ard_status
   real_rows <- .report_rows
   local_mocked_bindings(
     .ard_status = function(...) {
-      n$ard <- n$ard + 1L
+      if (!in_runs()) n$ard <- n$ard + 1L
       real_status(...)
     },
     .report_rows = function(...) {

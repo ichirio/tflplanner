@@ -275,3 +275,47 @@ test_that("a run's counts are its reports and ARDs, and its warnings issues.csv'
   # (a folder without them: none)
   expect_identical(.run_counts(tempfile())$reports, 0L)
 })
+
+test_that("a report whose analyses changed since its run is to be made again on the Runs list too; the run stays as it is", {
+  local_home()
+  s <- lr_study("LR20")
+  dir.create(file.path(s$path, "data", "adam"), recursive = TRUE, showWarnings = FALSE)
+  adsl <- file.path(s$path, "data", "adam", "adsl.rds")
+  saveRDS(data.frame(USUBJID = 1:3), adsl)
+  t0 <- Sys.time() + 600  # after the study's files were written, as a real run is
+  recs <- rbind(lr_ard_row(s, "DM"), lr_ard_row(s, "VS"))
+  a <- fake_run(s$path, "20260101_100000_all", "ard", c("DM", "VS"), finished = t0 - 300, ard_status = recs)
+  b <- fake_run(s$path, "20260101_100100_all", "tfl", c("DM", "VS"), finished = t0 - 200)
+  runs <- file.path(s$path, "runs")
+  files <- function() {
+    f <- list.files(runs, recursive = TRUE, all.files = TRUE)
+    data.frame(file = f, md5 = unname(tools::md5sum(file.path(runs, f))), time = file.mtime(file.path(runs, f)))
+  }
+  before <- files()
+  rows <- list_batches(s)
+  state <- function(s) {
+    st <- study_status(s)
+    stats::setNames(st$status, st$output_id)
+  }
+  expect_identical(state(s), c(DM = "ok", VS = "ok"))
+  expect_identical(unname(.report_marks(s$planner, s)), c("ok", "ok"))
+  # new data alone: a run is the result of its time, no report is marked
+  saveRDS(data.frame(USUBJID = 1:2), adsl)
+  Sys.setFileTime(adsl, t0)
+  expect_identical(state(s), c(DM = "ok", VS = "ok"))
+  # DM's analysis changed: both lists say so, VS is left alone
+  s$planner$ard$analyses$variables[s$planner$ard$analyses$output_id == "DM"] <- "AGE | HEIGHTBL"
+  s <- suppressMessages(save_study(s))
+  st <- study_status(s)
+  expect_identical(state(s), c(DM = "outdated", VS = "ok"))
+  expect_identical(st$why, c("ard:DM", ""))
+  expect_identical(unname(.report_marks(s$planner, s)), c("outdated", "ok"))
+  # the finished runs: every file and their rows as they were
+  expect_identical(files(), before)
+  expect_identical(list_batches(s), rows)
+  # a later run of the ARD alone where VS's failed: an error, with that run's log
+  d <- fake_run(s$path, "20260102_100000_ard", "ard", "VS", status = "ERROR", finished = t0 - 100)
+  st <- study_status(s)
+  expect_identical(state(s)[["VS"]], "error")
+  expect_identical(st$log[st$output_id == "VS"], file.path(d, "logs", "VS.log"))
+})
