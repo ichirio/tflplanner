@@ -71,8 +71,8 @@ test_that("an official run is detached: it goes on when the R process that start
   for (i in 1:40) if (!file.exists(out)) Sys.sleep(0.25)
   expect_true(file.exists(out))
   expect_false(is.na(pid))
-  # run_batch() starts its process so
-  expect_true(any(grepl("cleanup = FALSE", deparse(body(run_batch)), fixed = TRUE)))
+  # run_batch() (.run_batch()) starts its process so
+  expect_true(any(grepl("cleanup = FALSE", deparse(body(.run_batch)), fixed = TRUE)))
 })
 
 test_that("a study runs one official run at a time", {

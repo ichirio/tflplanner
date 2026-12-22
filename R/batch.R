@@ -466,6 +466,15 @@ batch_data_plan <- function(study, parts = c("ard", "tfl"), output_ids = NULL) {
 #' @export
 run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
                       only = NULL, exclude = NULL, batch = NULL, wait = TRUE) {
+  .run_batch(study, parts, code = code, data = data, only = only, exclude = exclude,
+             batch = batch, wait = wait)
+}
+
+# run_batch(), and `on_line`: called with each line the run prints, as it
+# prints it (create_sample_study() says each program as it ends)
+.run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
+                       only = NULL, exclude = NULL, batch = NULL, wait = TRUE,
+                       on_line = NULL) {
   # the ARD only, or the ARD then the reports: the reports are made from
   # the ARD the same run makes, never from one an earlier run left (#790)
   parts <- match.arg(parts, c("ard", "tfl"), several.ok = TRUE)
@@ -529,7 +538,24 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
   rec <- tryCatch(.record_run(px, study, paste(parts, collapse = "+"), before),
                   error = function(e) NULL)
   if (!wait) return(px)
-  px$wait()
+  if (is.null(on_line)) {
+    px$wait()
+  } else {
+    seen <- 0L
+    lines_new <- function() {
+      raw <- if (isTRUE(file.size(out) > 0)) readChar(out, file.size(out), useBytes = TRUE) else ""
+      txt <- strsplit(raw, "\n", fixed = TRUE)[[1L]]
+      # (a line still being written waits for the next look)
+      done <- if (px$is_alive() && !endsWith(raw, "\n")) length(txt) - 1L else length(txt)
+      if (done > seen) for (l in txt[(seen + 1L):done]) on_line(sub("\r$", "", l))
+      seen <<- max(done, seen)
+    }
+    while (px$is_alive()) {
+      px$wait(1000)
+      lines_new()
+    }
+    lines_new()
+  }
   if (!is.null(rec)) unlink(rec)
   txt <- if (file.exists(out)) readLines(out, warn = FALSE) else character()
   b <- setdiff(list_batches(study)$batch, before)
