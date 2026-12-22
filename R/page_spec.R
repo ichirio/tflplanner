@@ -121,29 +121,6 @@
   sp
 }
 
-# The page maps a target's page is put together from, nearest first, named
-# by where they are: own, def:<name> (a definition of the chain), study (the
-# study's tokens)
-.pgs_layers <- function(sp, target) {
-  lapply(.pgs_layers_as_said(sp, target), .pgs_style_norm)
-}
-
-# A page's old rtf_default_format (rtfreporter's, deprecated: rtf_style())
-# read as rtf_style's shared level, rtf_style's own keys winning, as
-# tflspec reads it (#537).  The own layer is written back so: rtf_style.
-.pgs_style_norm <- function(page) {
-  old <- if (is.list(page)) page$rtf_default_format
-  if (!is.list(old) || .pgs_unset(old) || !length(old)) return(page)
-  new <- page$rtf_style
-  if (!.pgs_unset(new)) {
-    if (!is.list(new)) new <- list()
-    for (k in setdiff(names(old), names(new))) new[k] <- list(old[[k]])
-    page["rtf_style"] <- list(if (length(new)) new)
-  }
-  page$rtf_default_format <- NULL
-  page
-}
-
 # ---- the definitions a page comes from -------------------------------------
 
 .pgs_blocks <- c("first", "last")
@@ -347,7 +324,10 @@
   stats::setNames(out, paste0("def:", ch$chain))
 }
 
-.pgs_layers_as_said <- function(sp, target) {
+# The page maps a target's page is put together from, nearest first, named
+# by where they are: own, def:<name> (a definition of the chain), study (the
+# study's tokens)
+.pgs_layers <- function(sp, target) {
   st <- sp$study
   tk <- .pgs_study_tokens(st)
   ch <- .pgs_chain(st, .pgs_def_id(sp, target))
