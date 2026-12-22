@@ -50,10 +50,10 @@
               "listing_type", "listing_max_rows", "max_levels",
               "review_off", "ai_review_figure", "ai_review_table",
               "ai_review_listing"),
-      value = c("en", "", "", "", "USUBJID",
+      value = c("en", "r", "", "", "USUBJID",
                 "multiline", "", "30", "", "3", "2", "1"),
       note = c("the app's language: en or ja",
-               "a new study's rounding, forced on its reports (spec/options.yml rounding:): r, sas, or blank (none)",
+               "a new study's rounding, forced on its reports (spec/options.yml rounding:): r or sas; blank: tflspec's default, r",
                "the reports' font (Courier New, Arial ...); blank: rtfreporter's (Courier)",
                "the reports' font size in points (9, 10 ...); blank: rtfreporter's (9)",
                "the subject key of the ARD definition",
@@ -863,14 +863,23 @@ add_standard_defaults <- function(x, study_id) {
   d
 }
 
+# A new study's planner with its rounding said: its own, else the company
+# standard's, else tflspec's default (the new study's options.yml always
+# says one, spec 1-1-5)
+.new_study_rounding <- function(p, std = company_standards()) {
+  r <- unname(p$study[["rounding"]] %||% NA_character_)
+  if (length(r) == 1L && !is.na(r) && nzchar(r)) return(p)
+  p$study[["rounding"]] <- .std_setting("rounding", default = tflspec::.rounding_default(), std = std)
+  p
+}
+
 # the rows a new study starts with: its study defaults, its ARD definition's
 # analysis sets and data catalog, from the company standards `std`
 # (company_standards() of one home: create_study() gives its home's)
 .standard_planner <- function(study_id, std = company_standards()) {
   s <- std
   p <- new_planner()
-  r <- .std_setting("rounding", std = s)
-  if (!is.na(r)) p$study[["rounding"]] <- r
+  p <- .new_study_rounding(p, s)
   su <- s$code_templates$code[match("setup", s$code_templates$name)]
   if (length(su) && !is.na(su)) {
     p$setup <- gsub("{STUDY_ID}", study_id, su, fixed = TRUE)

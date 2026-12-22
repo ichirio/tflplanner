@@ -540,14 +540,14 @@ test_that(".spec_set_rounding() writes options.yml `rounding:`, never defaults.y
   top <- function(x) sub(":.*$", "", grep("^[A-Za-z_]+:", x, value = TRUE))
   expect_identical(sort(top(q$spec$text[[dflt]])), sort(top(p$spec$text[[dflt]])))
   expect_false("force" %in% top(q$spec$text[[dflt]]))
-  # none: no options.yml; the reports' setups write no options() then
+  # none: no options.yml; the reports' setups write the default's options() then (SR0357)
   n <- .spec_set_rounding(q, NA)
   expect_false(opt %in% names(n$spec$text))
   expect_identical(n$spec$text[[dflt]], p$spec$text[[dflt]])
-  expect_identical(.forced_rounding(n), NA_character_)
+  expect_identical(.forced_rounding(n), tflspec::.rounding_default())
   expect_null(n$spec$study$options$rounding)
-  expect_false(any(grepl("rtfreporter.rounding", study_setup_code(list(), study = .study_rounding_source(n)),
-                         fixed = TRUE)))
+  expect_true(any(grepl(sprintf("rtfreporter.rounding = \"%s\"", tflspec::.rounding_default()),
+                        study_setup_code(list(), study = .study_rounding_source(n)), fixed = TRUE)))
   # only sas or r
   expect_error(.spec_set_rounding(p, "iec60559"), "\"sas\" or \"r\"")
   # saved and opened again: the rounding read back, study.yml without it
