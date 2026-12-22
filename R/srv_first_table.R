@@ -209,10 +209,15 @@
     f <- input$data_upload
     dest <- file.path(rv$study$path, study_layout()[[data_pill()]])
     dir.create(dest, recursive = TRUE, showWarnings = FALSE)
+    there <- file.exists(file.path(dest, f$name))
     ok <- file.copy(f$datapath, file.path(dest, f$name), overwrite = TRUE)
     data_ver(data_ver() + 1L)
-    notify(sprintf(t("%d files added to %s"), sum(ok),
-                   study_layout()[[data_pill()]]))
+    if (any(ok & !there)) {
+      notify(sprintf(t("%d files added to %s"), sum(ok & !there), study_layout()[[data_pill()]]))
+    }
+    if (any(ok & there)) {
+      notify(sprintf(t("Replaced in %s: %s"), study_layout()[[data_pill()]], paste(f$name[ok & there], collapse = ", ")))
+    }
     to_catalog()
   })
   shiny::observeEvent(input$data_refresh, to_catalog(), ignoreInit = TRUE)

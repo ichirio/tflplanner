@@ -219,6 +219,7 @@
 "%s (ARD)","%s（ARD）"
 "%s (listings and figures)","%s（Listing と Figure）"
 "figure %s","Figure %s"
+"ADaM levels (adam_meta in spec/defaults.yml)","ADaM のレベル（spec/defaults.yml の adam_meta）"
 "the study's look (its copy of its series, spec/series/)","試験の見た目（シリーズのコピー。spec/series/）"
 "%d row","%d 行"
 "%d rows","%d 行"
