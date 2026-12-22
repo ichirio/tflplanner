@@ -33,7 +33,7 @@ params:
     choices: populations
     default: !series population_safety
     step: data
-    tier: usual
+    tier: key
     description: The analysis set adsl_sub keeps (data.yml's populations); !unset keeps every subject.
   subject_where:
     type: r
@@ -163,7 +163,7 @@ params:
     input: text
     default: "{col}\n(N={n})\nn (%)"
     step: content
-    tier: usual
+    tier: key
     description: "The heading over each value column ({col} the column, {n}
       its N, \\n a line break)."
   count_cell:
@@ -171,7 +171,7 @@ params:
     input: text
     default: ~
     step: content
-    tier: usual
+    tier: key
     description: The cell template of a count; empty for the series'
       style_table cells card (n (%), 0 for no count).
   max_rows:
