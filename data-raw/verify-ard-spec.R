@@ -280,11 +280,9 @@ spec <- list(
       where = "PARAMCD %in% c(\"CMAX\", \"AUCLST\")",
       by = "TRT01A | PARAMCD", variables = "AVAL"))))
 
-f <- file.path(s$path, "spec", "ard_spec.xlsx")
-writexl::write_xlsx(c(spec, list(`_methods` = tfl_ard_methods())), f)
-x <- tfl_read_ard_spec(f)
+x <- tfl_ard_spec(spec)
 # the study keeps its definition (the app shows it); saving writes
-# spec/ard_spec.xlsx and programs/ard/ from it
+# programs/ard/ from it
 s$planner$ard <- lapply(stats::setNames(names(.ard_spec_sheets),
                                         names(.ard_spec_sheets)),
                         function(sh) .normalize_ard_sheet(x[[sh]], sh))

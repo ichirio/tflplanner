@@ -12,8 +12,8 @@
 #     data/other/                      anything else (formats, lookups)
 #     docs/                the study's documents for reference (SAP, the
 #                          TOC / SHELL workbook); nothing writes here
-#     spec/                table_spec.xlsx, report_spec.xlsx (the report
-#                          programs read them; ard_spec.xlsx only if exported)
+#     spec/                the YAML spec: data.yml, defaults.yml, toc.yml,
+#                          outputs/<id>.yml (tflspec's study files)
 #     programs/            study_setup.R (what every program runs first),
 #                          batch.R, autoexec_all.R (official runs)
 #     programs/ard/        one ARD program per output, autoexec_ard.R
@@ -54,6 +54,8 @@ study_layout <- function() {
 # The study SPEC's file name (study.yml): tflspec's table of the study's
 # files (tflspec::.study_files())
 .study_file <- function() tflspec::.study_file("study")
+# the workbooks of an earlier tflplanner: not read (.study_format() says
+# so), only named for the import's conversion (.old_book_name())
 .table_file <- "table_spec.xlsx"
 .report_file <- "report_spec.xlsx"
 
@@ -235,8 +237,8 @@ study_layout <- function() {
 #'   outside tflplanner (edited in Excel, copied in) is read and taken in
 #'   (`$spec` says what changed; see [reload_from_spec()]).  Given the
 #'   folder of a study tflplanner does not know yet, it registers it first.
-#' * `register_study()` adds an existing study folder: its `study.yml`, and
-#'   its definition workbooks when `spec/` has them.  A folder unregistered
+#' * `register_study()` adds an existing study folder: its `study.yml` and
+#'   its YAML spec in `spec/`.  A folder unregistered
 #'   before comes back as it was (its saved state, history and unsaved
 #'   changes).  A folder with no RStudio project (`.Rproj`) gets one.
 #' * `unregister_study()` takes a study off the list.  Its folder is not
@@ -274,7 +276,7 @@ study_layout <- function() {
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_study("ABC-101", series = "tflspec_v1", title = "A phase 2 study")
 #' list_studies()
 #' s <- open_study("ABC-101")

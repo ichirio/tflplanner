@@ -267,7 +267,10 @@
   # (a required argument named in the head: its step shown, the page then
   # scrolls to its field)
   shiny::observeEvent(input$tpl_goto_missing, {
-    bslib::nav_select("step", input$tpl_goto_missing)
+    to <- input$tpl_goto_missing
+    bslib::nav_select("step", to$step)
+    # (its step may still be to be drawn: looked for until it is there)
+    session$sendCustomMessage("rp-into-view", to$field)
   })
   # the report head's mark of the template: "Template: tflspec_v1/f_km"
   tpl_head_link <- function(id) {
@@ -355,6 +358,7 @@
     tpl <- !is.null(id) && !is.null(.tpl_of(p, id))
     kind <- if (is.null(id)) "" else report_info(p, id)$type
     tpl_ready$id <- if (tpl) id
+    tpl_parts_open(id, tpl)
     tpl_mode_send(tpl, kind, loading = !is.null(id), ready = !is.null(id) && !tpl, id = id)
   }, ignoreNULL = FALSE, priority = 99)
   add_template_report <- function(id, desc) {
@@ -447,6 +451,46 @@
   # left as it is while this flush is drawn -- it stands for "drawn as it was",
   # which the page keeps, .tpl_js)
   tpl_held <- FALSE
+  # The step open is drawn first and sent, with the template's own card; the
+  # other steps' cards come after it, one at a time, the page free between
+  # (8-7-7-1, #1203).  `tpl_part_for`: the report each step may be drawn
+  # for; another's step says "Loading ..." until its turn, or until it is
+  # opened (then it is drawn next).  `tpl_part_drawn`: the report each step
+  # was last drawn for.  Off (option tflplanner.steps_late; in the tests
+  # unless asked): all at once
+  tpl_part_for <- shiny::reactiveValues()
+  tpl_part_drawn <- new.env()
+  tpl_parts <- c("data", "ard", "content", "page")
+  tpl_parts_open <- function(id, tpl = TRUE) {
+    if (is.null(id)) return(invisible())
+    on <- getOption("tflplanner.steps_late", !identical(Sys.getenv("TESTTHAT"), "true"))
+    now <- if (tpl && isTRUE(on)) shiny::isolate(input$step) %||% "data" else tpl_parts
+    for (s in now) tpl_part_for[[s]] <- id
+    if (length(now) < length(tpl_parts)) tpl_parts_ask(id)
+    invisible()
+  }
+  # (the page asks for the next step once it is idle and its busy mark gone,
+  # .tpl_js: work the user does not wait for shows no mark)
+  tpl_parts_ask <- function(id) {
+    session$onFlushed(function() {
+      if (!session$isClosed()) session$sendCustomMessage("rp-steps-late", list(id = id))
+    }, once = TRUE)
+  }
+  shiny::observeEvent(input$tpl_step_next, {
+    id <- input$tpl_step_next$id
+    if (!identical(id, current())) return()
+    late <- tpl_parts[!vapply(tpl_parts, function(s) identical(tpl_part_for[[s]], id), NA)]
+    if (length(late)) tpl_part_for[[late[[1L]]]] <- id
+    if (length(late) > 1L) tpl_parts_ask(id)
+  })
+  shiny::observeEvent(input$step, {
+    if (input$step %in% tpl_parts && !is.null(current())) tpl_part_for[[input$step]] <- current()
+  }, priority = 98)
+  tpl_part_wait <- function(id, part) {
+    if (identical(tpl_part_for[[part]], id)) return(NULL)
+    tpl_part_drawn[[part]] <- NULL
+    shiny::p(class = "text-muted my-3", t("Loading ..."))
+  }
   tpl_obs <- new.env()
   # (a table field's edit that changes what the card shows around it: the
   # report whose card is drawn again once the focus leaves the table)
@@ -887,7 +931,7 @@
         x <- items[[k]]
         shiny::tagList(if (k > 1L) ", ", shiny::tags$a(
           href = "#", class = "alert-link", .noWS = "outside",
-          onclick = sprintf("Shiny.setInputValue('tpl_goto_missing', '%s', {priority: 'event'}); setTimeout(function() { var e = document.getElementById('%s'); e = e && (e.closest('.rp-tpl-arg-row') || e.closest('.form-group') || e); if (e) e.scrollIntoView({block: 'center'}); }, 400); return false;",
+          onclick = sprintf("Shiny.setInputValue('tpl_goto_missing', {step: '%s', field: '%s'}, {priority: 'event'}); return false;",
                             x$step, x$field),
           sprintf("%s (%s)", x$arg, t(.step_labels[[x$step]]))))
       }))
@@ -900,7 +944,13 @@
     part <- match.arg(part)
     tpl_ver()
     rv$ver
-    if (tpl_held) return(shiny::HTML("<!--rp-keep-->"))
+    # (a step not drawn for this report yet has nothing to keep)
+    if (tpl_held && identical(tpl_part_drawn[[part]], id)) return(shiny::HTML("<!--rp-keep-->"))
+    if (!identical(part, "head")) {
+      wait <- tpl_part_wait(id, part)
+      if (!is.null(wait)) return(wait)
+    }
+    tpl_part_drawn[[part]] <- id
     p <- shiny::isolate(rv$p)
     tp <- .tpl_of(p, id)
     if (is.null(tp)) return(NULL)

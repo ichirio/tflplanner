@@ -99,8 +99,7 @@
 
 # The planner (the sheets' view) made from a spec in memory: the sheets,
 # the report list and setup, the ARD definition, the listing and figure
-# sheets and the figure designs, as read_planner() and the ARD and listing
-# readers give them.  What the spec holds that the sheets cannot is the
+# sheets and the figure designs.  What the spec holds that the sheets cannot is the
 # attribute `not_converted`.
 .planner_from_spec <- function(study, outputs) {
   back <- .sheets_from_spec(study, outputs)
@@ -1074,9 +1073,22 @@
 # (for the screens that will read and write the spec's items themselves)
 
 # The spec with the view's edits in it (NULL: the planner has none)
+#
+# (read, never saved: a view ahead of its spec by some reports' own rows
+# alone has those reports bridged alone, as .code_spec() -- the page step's
+# form bridged the whole study at each edit of a report, 3.5 s, #1203 G1;
+# .spec_sync() bridges whole itself when the cut cannot hold)
 .spec_now <- function(p, meta = p$spec$meta) {
   if (is.null(p$spec)) return(NULL)
-  .spec_sync(p, meta)$spec
+  .spec_sync(p, meta, only = if (identical(meta, p$spec$meta)) .spec_ahead_reports(p))$spec
+}
+
+# The reports a planner's view is ahead of its spec by, when it is by their
+# own rows alone (.body_changed_reports()); NULL when by anything else, by
+# nothing, or when there is no base to say
+.spec_ahead_reports <- function(p) {
+  if (is.null(p$spec$base)) return(NULL)
+  tryCatch(.body_changed_reports(.planner_body(p), p$spec$base), error = function(e) NULL)
 }
 
 # The study's spec, and a report as its file says it
@@ -1449,8 +1461,8 @@
 # The reports two views differ by, when they differ by reports' own rows
 # alone (a row of a sheet with an output_id, a report's figure design):
 # their ids; NULL when anything else differs too (the study's rows, a
-# sheet's columns) or nothing does.  A sheet the same in both is not
-# looked into.
+# sheet's columns, the list of reports or its order) or nothing does.  A
+# sheet the same in both is not looked into.
 .body_changed_reports <- function(a, b) {
   if (is.null(a) || is.null(b)) return(NULL)
   own_id <- function(o) {
@@ -1478,6 +1490,9 @@
     identical(rest(da), rest(db))
   }
   if (!identical(names(a), names(b))) return(NULL)
+  # (a report added or gone, or the reports in another order: the study's
+  # list of reports, spec/toc.yml, differs -- no report's own rows)
+  if (!identical(a$outputs$output_id, b$outputs$output_id)) return(NULL)
   for (g in names(a)) {
     if (identical(a[[g]], b[[g]])) next
     if (identical(g, "fig_designs")) {
