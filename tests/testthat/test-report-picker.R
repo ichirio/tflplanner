@@ -58,7 +58,7 @@ test_that("the list chooses the report; the tables search the same way", {
     session$setInputs(nav = "make", side = TRUE)
     h <- output$`rp-list`$html
     expect_match(h, "T-14-1-1", fixed = TRUE)
-    expect_match(h, "Study defaults", fixed = TRUE)
+    expect_match(h, "Study standard", fixed = TRUE)
     expect_match(h, "14.1 (", fixed = TRUE)
     # a search
     session$setInputs(`rp-q` = "adverse")

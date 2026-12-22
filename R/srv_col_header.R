@@ -753,7 +753,7 @@
         shiny::div(class = "small text-muted mb-1", shiny::code(rel), " ",
                    help_tip(t("The report's own page: in its YAML file (edit it on the left). The page configuration it picks (style:, else the study's) fills what it leaves out."))),
         if (length(pg)) shiny::tags$pre(class = "small", paste(pg, collapse = "\n")) else
-          shiny::p(class = "small text-muted", t("No rows of its own: the study defaults make its page."))))
+          shiny::p(class = "small text-muted", t("No rows of its own: the study standard makes its page."))))
     }
     out <- Filter(Negate(is.null), lapply(report_sheets(), sheet_table))
     shiny::tagList(
@@ -761,7 +761,7 @@
                sprintf(t("%s's own rows, as written to %s (edit them on the left). Study defaults fill what they leave out."),
                        id, file.path(study_layout()[["spec"]], .report_file))),
       if (length(out)) out else
-        shiny::p(class = "small text-muted", t("No rows of its own: the study defaults make its page.")))
+        shiny::p(class = "small text-muted", t("No rows of its own: the study standard makes its page.")))
   })
   output$page_sample <- shiny::renderUI(page_sample_ui())
   page_sample_ui <- function() {
