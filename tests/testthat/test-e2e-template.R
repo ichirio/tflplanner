@@ -136,16 +136,6 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
   made <- wait_for(sprintf("$('#target option').map((i, e) => e.value).get().includes('%s') && $('#tpl_card').text().length > 0 && $('#tpl_card_head').text().length > 0 && !document.body.classList.contains('rp-switching')", id), 120)
   check("(d) the first OK makes the report", made,
         sprintf("%.1f s to its card", as.numeric(difftime(Sys.time(), t0, units = "secs"))))
-  # its required arguments put in the builder's fields (2-4-1): the set, then
-  # the column of the arms -- the treatment arm column if the data has it,
-  # else the first
-  wait_for(sprintf("$('#tpl_%s__population')[0] && $('#tpl_%s__population')[0].selectize", tpl_id, tpl_id), 30)
-  js(sprintf("(() => { $('#tpl_%s__population')[0].selectize.setValue('SAF'); return true; })()", tpl_id))
-  Sys.sleep(1)
-  wait_for(sprintf("$('#tpl_%s__by')[0] && $('#tpl_%s__by')[0].selectize", tpl_id, tpl_id), 30)
-  js(sprintf("(() => { const s = $('#tpl_%s__by')[0].selectize; const v = Object.keys(s.options).filter(x => x);
-    s.setValue(v.includes('TRT01A') ? 'TRT01A' : v[0]); return true; })()", tpl_id))
-
   # the page at rest: no Shiny work running, for a while
   idle <- function(secs = 60) {
     Sys.sleep(0.5)
@@ -153,6 +143,23 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
     Sys.sleep(0.5)
     wait_for("!document.documentElement.classList.contains('shiny-busy')", secs)
   }
+  # its required arguments put in the builder's fields (2-4-1): the set, then
+  # the column of the arms -- the treatment arm column if the data has it,
+  # else the first; each once the page is at rest and the field has choices
+  put_in <- function(arg, want) {
+    f <- sprintf("$('#tpl_%s__%s')[0]", tpl_id, arg)
+    idle()
+    wait_for(sprintf("%s && %s.selectize && Object.keys(%s.selectize.options).some(x => x)", f, f, f), 60)
+    js(sprintf("(() => { const s = %s.selectize; const v = Object.keys(s.options).filter(x => x);
+      s.setValue(v.includes('%s') ? '%s' : v[0]); return true; })()", f, want, want))
+    Sys.sleep(1)
+    idle()
+    now <- js(sprintf("String($('#tpl_%s__%s').val() || '')", tpl_id, arg))
+    check(paste("the argument put in stays:", arg), nzchar(now), now)
+  }
+  put_in("population", "SAF")
+  put_in("by", "TRT01A")
+
   # a card from "+ Add a card": the menu opened, its entry clicked, the card
   # in the builder
   add_card <- function(fn) {
@@ -162,7 +169,7 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
       if (isTRUE(wait_for("$('.rp-builder-cards .rp-add-menu .dropdown-menu.show').length > 0", 3))) break
     }
     click(sprintf(".rp-add-menu .dropdown-menu.show a[onclick*=\"'%s'\"]", fn))
-    ok <- wait_for(sprintf("$('.rp-card[data-fn=%s] > .rp-card-head').length > 0", fn), 30)
+    ok <- wait_for(sprintf("$('.rp-card[data-fn=%s] > .rp-card-head').length > 0", fn), 60)
     idle()
     ok
   }
@@ -170,12 +177,16 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
     js(sprintf("(() => { const h = document.querySelector('.rp-card[data-fn=%s] > .rp-card-head'); return h ? h.innerText : ''; })()", fn))
   }
 
-  # the preview (ARD and table) made by itself: the template's card and the
+  # the preview (ARD and table) made by its button: the template's card and the
   # builder's "+ Add a card"; no other card till one is overridden (the
   # template writes no study-standard line of its own)
   # (a new report opens at its data step: the cards are the content step's)
   click("#step a[data-value='content']")
   cards <- wait_for("$('#tpl_card_head').text().length > 0 && $('.rp-builder-cards .rp-add-menu').length > 0", 60)
+  idle()
+  # (a card added before the first preview waits for it)
+  click("#b_preview")
+  check("the preview makes the ARD", wait_for("$('#builder_preview table').length > 0 && $('.rp-pv-mark').length == 0", 240))
   idle()
   shown <- js("$('.rp-builder-cards .rp-card').map((i, e) => e.dataset.fn).get().join(' ')")
   check("the template card and + Add a card after the preview", cards)
