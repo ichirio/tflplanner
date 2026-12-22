@@ -267,7 +267,10 @@
   # (a required argument named in the head: its step shown, the page then
   # scrolls to its field)
   shiny::observeEvent(input$tpl_goto_missing, {
-    bslib::nav_select("step", input$tpl_goto_missing)
+    to <- input$tpl_goto_missing
+    bslib::nav_select("step", to$step)
+    # (its step may still be to be drawn: looked for until it is there)
+    session$sendCustomMessage("rp-into-view", to$field)
   })
   # the report head's mark of the template: "Template: tflspec_v1/f_km"
   tpl_head_link <- function(id) {
@@ -928,7 +931,7 @@
         x <- items[[k]]
         shiny::tagList(if (k > 1L) ", ", shiny::tags$a(
           href = "#", class = "alert-link", .noWS = "outside",
-          onclick = sprintf("Shiny.setInputValue('tpl_goto_missing', '%s', {priority: 'event'}); setTimeout(function() { var e = document.getElementById('%s'); e = e && (e.closest('.rp-tpl-arg-row') || e.closest('.form-group') || e); if (e) e.scrollIntoView({block: 'center'}); }, 400); return false;",
+          onclick = sprintf("Shiny.setInputValue('tpl_goto_missing', {step: '%s', field: '%s'}, {priority: 'event'}); return false;",
                             x$step, x$field),
           sprintf("%s (%s)", x$arg, t(.step_labels[[x$step]]))))
       }))

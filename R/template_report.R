@@ -1590,12 +1590,17 @@ $(document).on('shiny:connected', function() {
   });
   // the steps not drawn yet (tpl_parts_open()): asked for one at a time,
   // once the page is idle and its busy mark gone
-  var lateT = null;
+  var lateT = null, acted = 0;
+  ['pointerdown', 'keydown'].forEach(function(k) {
+    document.addEventListener(k, function() { acted = Date.now(); }, true);
+  });
   Shiny.addCustomMessageHandler('rp-steps-late', function(x) {
     clearInterval(lateT);
     lateT = setInterval(function() {
       var h = document.documentElement.classList;
       if (h.contains('shiny-busy') || h.contains('rp-ring') || $('body').hasClass('rp-switching')) return;
+      // (a click or a key on its way to the server goes first)
+      if (Date.now() - acted < 400) return;
       clearInterval(lateT);
       window.rpLate = true;
       Shiny.setInputValue('tpl_step_next', {id: x.id, n: Math.random()}, {priority: 'event'});

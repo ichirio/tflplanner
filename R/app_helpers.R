@@ -199,6 +199,7 @@ $(document).on('change', '[data-tfl-report] select', function() {
   }
   document.addEventListener('pointerdown', rpNotLate, true);
   document.addEventListener('keydown', rpNotLate, true);
+  $(document).on('shiny:inputchanged', function(e) { if (e.name !== 'tpl_step_next') rpNotLate(); });
   $(document).on('shiny:idle', function() {
     busyNow = false;
     window.rpLate = false;
@@ -372,7 +373,9 @@ $(document).on('shiny:connected', function() {
   // G15), when it is drawn: tried for a few seconds
   Shiny.addCustomMessageHandler('rp-into-view', function(id) {
     var n = 0, go = function() {
+      // (a field: its row -- a pick list's own element is never shown)
       var e = document.getElementById(id);
+      e = e && (e.closest('.rp-tpl-arg-row') || e.closest('.form-group') || e);
       if (e && e.offsetParent) e.scrollIntoView({block: 'center', behavior: 'smooth'});
       else if (n++ < 20) setTimeout(go, 250);
     };
