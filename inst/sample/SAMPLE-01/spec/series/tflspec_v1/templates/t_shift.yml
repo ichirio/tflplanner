@@ -34,8 +34,8 @@
 # groups: the calls of one item, and its overall), a page a
 # parameter (plan_paginate_group), BIGN's N in the group headings.  Its
 # content, in order: table_plan, plan_labels, plan_cells, plan_total,
-# plan_col_header, plan_paginate_group (each after table_plan has an `id:`:
-# labels, count_cells, total, header, paginate).  Its derive:
+# plan_col_header, plan_empty, plan_paginate_group (each after table_plan
+# has an `id:`: labels, count_cells, total, header, empty, paginate).  Its derive:
 # names (not arguments) are worked out from the arguments when the
 # template is resolved; a call or a step whose derived value is nothing is
 # left out.
@@ -45,6 +45,7 @@ extends: [page_standard, style_table]
 params:
   population:
     role: population
+    free: false
     type: string
     input: pick
     choices: populations
@@ -72,6 +73,8 @@ params:
     description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
     help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   from:
+    role: records
+    free: false
     type: string
     input: pick
     choices: study_data
@@ -91,6 +94,8 @@ params:
     tier: usual
     description: The dataset of the subjects (the data row adsl_sub's from), one row a subject. Default ADSL.
   by:
+    role: group
+    free: false
     type: list<column>
     input: pick
     choices: vars(adsl_sub)
@@ -224,6 +229,7 @@ params:
     type: string
     input: text
     default: "{col}"
+    placeholders: [col]
     step: content
     tier: usual
     description: The heading over each category after baseline ({col} the category).
@@ -311,6 +317,14 @@ params:
     step: content
     tier: usual
     description: The heading of a parameter's page ({value} the parameter).
+  empty_text:
+    type: string
+    input: text
+    default: !series empty_text
+    step: content
+    tier: other
+    description: The sentence shown when no record is left (plan_empty); empty
+      for none.
 derive:
   # the percentages' denominator: the row denominator names, else the one
   # the header's N counts (canon 11-28, CANON-6: two params, the same row
@@ -362,6 +376,9 @@ derive:
       - {line: "{shift_header_last}", cols: row_label, text: "{heading}"}
       - {line: "{shift_header_last}", cols: .values, span: each, text: "{post_header}"}
   shift_header: {if: "{shift_header_given}", then: "{col_header}", else: "{shift_header_made}"}
+  # plan_empty's arguments, or nothing (no card): the sentence alone, no
+  # column header
+  shift_empty: {if: "{empty_text}", then: {text: "{empty_text}", position: replace}}
 data:
   - id: adsl_sub
     from: "{subject_from}"
@@ -412,6 +429,8 @@ content:
     id: total
   - plan_col_header: {header: "{shift_header}", values: "{col_header_values}"}
     id: header
+  - plan_empty: "{shift_empty}"
+    id: empty
   - plan_paginate_group: {col: param, keep: false, heading: "{page_heading}", heading_at: title}
     id: paginate
 page:

@@ -31,8 +31,8 @@ the data; \code{NULL} for none.}
 
 \item{others}{Specs of the same study already read, for the checks
 across specs when the file holds only some: a list with any of \code{ard}
-(\code{\link[tflspec:tfl_read_ard_spec]{tfl_read_ard_spec()}}), \code{table} (\code{\link[tflspec:tfl_read_report_spec]{tfl_read_report_spec()}}) and
-\code{listing} (\code{\link[tflspec:tfl_read_listing_spec]{tfl_read_listing_spec()}}).}
+(\code{\link[tflspec:tfl_ard_spec]{tflspec::tfl_ard_spec()}}), \code{table} (\code{\link[tflspec:tfl_read_table_spec]{tflspec::tfl_read_table_spec()}})
+and \code{listing} (\code{\link[tflspec:tfl_listing_spec]{tflspec::tfl_listing_spec()}}).}
 
 \item{metadata}{The study's ADaM metadata (\code{\link[=tfl_adam_metadata]{tfl_adam_metadata()}}, or
 the kit's \verb{08_adam_metadata.csv} read back), for the checks of the

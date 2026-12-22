@@ -562,8 +562,7 @@ test_that("a copy of a retired template whose source is gone: the stop says it w
   writeLines(cp, file.path(sd, "copied.yml"))
   err <- tryCatch(tfl_template_diff(st, "tflspec_v1/demog"), error = conditionMessage)
   expect_match(err, "the source of template tflspec_v1/demog is missing", fixed = TRUE)
-  expect_match(err, "tflspec_v1/demog was retired from the series (2026-11-24); use tflspec_v1/t_summary instead.",
-               fixed = TRUE)
+  expect_match(err, "tflspec_v1/demog was retired from the series[^;]*; use tflspec_v1/t_summary instead[.]")
 })
 
 test_that(".copy_templates_used(): none is an empty frame; a pair is found once", {

@@ -26,8 +26,8 @@ study-wide rows.}
 \item{ard}{\code{TRUE} also checks each report's table against what the
 study ARD holds, and lists what went wrong while it was made.}
 
-\item{deep}{\code{TRUE} also reads the definition back as the report programs
-will (\code{\link[=check_planner]{check_planner()}}): slow, one read a report.}
+\item{deep}{\code{TRUE} also reads each saved report back as the report
+programs will (tflspec's readers): slow, one read a report.}
 
 \item{home}{The tflplanner home.}
 
@@ -61,7 +61,7 @@ definition alone.  \code{review_problems()} reviews a definition with no study
 old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
-# (a few seconds: it writes the study's spec workbooks)
+# (a few seconds: it writes the study's spec files)
 s <- create_sample_study(run = FALSE)
 # the definition alone, no data read
 study_review(s, data = "none")

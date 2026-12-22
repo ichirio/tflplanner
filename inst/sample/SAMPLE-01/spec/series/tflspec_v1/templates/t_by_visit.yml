@@ -31,8 +31,8 @@
 # the columns (each group's value and change), a page a parameter
 # (plan_paginate_group), BIGN's N in the group headings.  Its content, in
 # order: table_plan, plan_labels, plan_cells, plan_total, plan_col_header,
-# plan_paginate_group (each after table_plan has an `id:`: labels, cells,
-# total, header, paginate).  Its derive: names (not arguments) are worked
+# plan_empty, plan_paginate_group (each after table_plan has an `id:`:
+# labels, cells, total, header, empty, paginate).  Its derive: names (not arguments) are worked
 # out from the arguments when the template is resolved; a call or a step
 # whose derived value is nothing is left out.
 name: t_by_visit
@@ -41,6 +41,7 @@ extends: [page_standard, style_table]
 params:
   population:
     role: population
+    free: false
     type: string
     input: pick
     choices: populations
@@ -69,6 +70,8 @@ params:
     description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
     help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   from:
+    role: records
+    free: false
     type: string
     input: pick
     choices: study_data
@@ -91,7 +94,7 @@ params:
   param:
     type: list<string>
     input: pick
-    choices: levels(from_args(param_var))
+    choices: levels(from_args(param_var), from_args(from))
     ordered: true
     required: true
     step: data
@@ -100,6 +103,8 @@ params:
       param_var), a page each; no default (the study's, tflplanner proposes
       them from the data).
   by:
+    role: group
+    free: false
     type: list<column>
     input: pick
     choices: vars(adsl_sub)
@@ -304,6 +309,14 @@ params:
     step: content
     tier: usual
     description: The heading of a parameter's page ({value} the parameter).
+  empty_text:
+    type: string
+    input: text
+    default: !series empty_text
+    step: content
+    tier: other
+    description: The sentence shown when no record is left (plan_empty); empty
+      for none.
 derive:
   # rec_sub's parameters, as its where list's first condition writes them
   bv_params: {join: "{param}", sep: '", "'}
@@ -332,6 +345,9 @@ derive:
       - {line: "{bv_header_last}", cols: "variable = {value}", span: each, text: "{value_label}"}
       - {line: "{bv_header_last}", cols: "variable = {change}", span: each, text: "{change_label}"}
   bv_header: {if: "{bv_header_given}", then: "{col_header}", else: "{bv_header_made}"}
+  # plan_empty's arguments, or nothing (no card): the sentence alone, no
+  # column header
+  bv_empty: {if: "{empty_text}", then: {text: "{empty_text}", position: replace}}
 data:
   - id: adsl_sub
     from: "{subject_from}"
@@ -389,6 +405,8 @@ content:
     id: total
   - plan_col_header: {header: "{bv_header}", values: "{col_header_values}"}
     id: header
+  - plan_empty: "{bv_empty}"
+    id: empty
   - plan_paginate_group: {col: param, keep: false, heading: "{page_heading}", heading_at: title}
     id: paginate
 page:
