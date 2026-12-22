@@ -911,9 +911,9 @@
       others <- unlist(lapply(others, function(x) c(x$id, .dcard_name(x))))
       # (a new name for a template's row is an R name, as tflspec asks)
       bad <- if (!.dcard_id_ok(v, others)) {
-        "A data row's id is one name that no other row has."
+        "An object name is one that no other data row has."
       } else if (!is.null(r$tpl) && (!grepl("^[a-z][a-z0-9_.]*$", v) || make.names(v) != v)) {
-        "A data row's id starts with a lower-case letter, then lower-case letters, digits, _ or . (no space)."
+        "An object name starts with a lower-case letter, then lower-case letters, digits, _ or . (no space)."
       }
       if (!is.null(bad)) {
         notify(t(bad), "warning")
