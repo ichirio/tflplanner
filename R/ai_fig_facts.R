@@ -51,17 +51,18 @@
   ids <- field(values, "id")
   ok <- character()
   # one code: does it read no record?  And does it use the ARD?
-  read <- function(code) {
+  # (`self`: a value's own name, which its code may assign)
+  read <- function(code, self = NULL) {
     e <- str2expression(as.character(unclass(code)))
     used <- all.vars(e)
     called <- setdiff(all.names(e), used)
     bad <- any(grepl(.ai_fig_reach, called)) ||
-      any(tolower(used) %in% setdiff(records, tolower(ok))) || any(used %in% setdiff(ids, ok))
+      any(tolower(used) %in% setdiff(records, tolower(ok))) || any(used %in% setdiff(ids, c(ok, self)))
     list(clean = !bad, ard = any(used %in% c("ard", ok)))
   }
   # (a value made from the ARD, or from another such value, in their order)
   for (a in values) {
-    got <- read(a$code %||% stop("a value with no code"))
+    got <- read(a$code %||% stop("a value with no code"), as.character(a$id))
     if (got$clean && got$ard) ok <- c(ok, as.character(a$id))
   }
   uses <- !is.null(o$figure)
