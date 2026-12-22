@@ -157,19 +157,17 @@ test_that("#717 item 1: a series template's missing required arguments give one 
   })
 })
 
-test_that("#717 item 2: Add from a series template writes only what was filled in; the untouched switch is no edit", {
+test_that("#717 item 2: Add then the builder write only what was filled in; the untouched switch is no edit", {
   id <- gc717_sample("G717B")
   shown <- gc717_watch()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     nm <- "tflspec_v1/t_summary"
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = nm,
-                      modal_id = "ZZ-717", modal_desc = "", modal_section = "",
-                      mtpl_tflspec_v1_t_summary__population = "SAF", mtpl_tflspec_v1_t_summary__by = "TRT01A",
-                      mtpl_tflspec_v1_t_summary__continuous = "AGE",
-                      # (the dialog's switch, left as drawn: off)
-                      mtpl_tflspec_v1_t_summary__total = FALSE)
+                      modal_id = "ZZ-717", modal_desc = "", modal_section = "")
     suppressMessages(session$setInputs(add_ok = 1))
+    # (its arguments put in the builder after Add, spec 2-4-1)
+    tpl_fill(session, output, "T-ZZ-717", list(population = "SAF", by = "TRT01A", continuous = "AGE"))
     expect_false(is.null(.tpl_of(rv$p, "T-ZZ-717")))
     expect_false("total" %in% names(.tpl_of(rv$p, "T-ZZ-717")$args))
     # the card, drawn and echoed back by the page: still no edit, no "This table", no Revert

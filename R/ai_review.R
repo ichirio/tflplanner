@@ -229,6 +229,9 @@
                  hint_args = paste(setdiff(names(known), "about"), collapse = ", "), cat = cat))
       next
     }
+    # (a sheet of open columns -- a param or a call's key each, such as
+    # `by` of the ards sheet -- has none that is not the spec's)
+    if (tolower(nm) %in% .ard_open_sheets) next
     bad <- setdiff(names(sheets[[nm]]), known[[tolower(nm)]])
     for (b in bad) {
       add(.ai_rv("K02", sheet = nm, field = b, args = c(nm, b),
@@ -243,6 +246,7 @@
   keep <- sheets[tolower(names(sheets)) %in% names(known)]
   keep <- lapply(stats::setNames(names(keep), tolower(names(keep))), function(nm) {
     d <- keep[[nm]]
+    if (tolower(nm) %in% .ard_open_sheets) return(d)
     d[intersect(names(d), known[[tolower(nm)]])]
   })
   # each reader its own sheets: a table's error does not stop the report's
@@ -583,13 +587,11 @@
   st <- tryCatch(suppressMessages(tflspec::tfl_read_study_spec(dir)), error = function(e) NULL)
   if (is.null(st)) return(list())
   ids <- sub("[.]ya?ml$", "", list.files(tflspec::.study_path("outputs", dir), pattern = "[.]ya?ml$"))
-  out <- list()
-  for (id in ids) {
-    v <- tryCatch(suppressMessages(suppressWarnings(
-      tflspec::tfl_report_printed_titles(st, id, fill = FALSE))), error = function(e) character())
-    if (length(v)) out[[id]] <- v
-  }
-  out
+  # (all reports read once, tflspec#1389: a report that fails is an error
+  # condition in its place, and prints no titles here)
+  res <- tryCatch(suppressMessages(suppressWarnings(
+    tflspec::tfl_reports_printed_titles(st, ids, fill = FALSE))), error = function(e) list())
+  Filter(function(v) !inherits(v, "error") && length(v), res)
 }
 
 # The file (and key) of a study folder a sheet's row is in: a report's row

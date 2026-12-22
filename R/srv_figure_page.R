@@ -24,8 +24,20 @@
     }
     shiny::tagList(img(png), caption)
   }
-  output$builder_preview <- shiny::renderUI({
+  # the preview at its full size, in a dialog (as the page step's first
+  # page, page_full; .fit_js leaves a dialog's unfitted)
+  shiny::observeEvent(input$pv_full, {
+    shiny::showModal(shiny::modalDialog(
+      title = t("The table as it will print"), size = "xl", easyClose = TRUE,
+      shiny::uiOutput("builder_preview_full"),
+      footer = shiny::modalButton(t("Close"))))
+  })
+  output$builder_preview_full <- shiny::renderUI(builder_preview_ui())
+  output$builder_preview <- shiny::renderUI(builder_preview_ui())
+  builder_preview_ui <- function() {
     # no ARD yet: the note above says it, with its button; here only a word
+    miss <- tpl_missing_items(current())
+    if (length(miss)) return(tpl_missing_alert(miss))
     if (identical(builder_case(), "meta")) {
       return(shiny::div(class = "small text-muted",
                         t("Nothing yet: the button above makes this table's ARD.")))
@@ -34,11 +46,14 @@
     if (!is.null(pv$error)) {
       return(shiny::div(class = "small text-muted", pv$error))
     }
+    # (the page's body width: the table as wide as it prints; read, not
+    # depended on -- the preview is drawn again when it is made again)
+    body_in <- shiny::isolate(.page_body_in(rv$p, current()))
     # an outdated ARD: one line, over the last table dimmed (if there is one)
     if (isTRUE(pv$stale)) {
       line <- shiny::div(class = "small text-warning mb-1", t("ARD outdated: Update preview"))
       return(if (is.null(pv$pages)) line else
-        shiny::tagList(line, shiny::div(style = "opacity: .4", preview_html(pv$pages))))
+        shiny::tagList(line, shiny::div(style = "opacity: .4", preview_html(pv$pages, body_in = body_in))))
     }
     # in part scope: the page the part's rows start on, said and shown
     # (the pages are one under the other; the preview scrolls to it)
@@ -49,10 +64,10 @@
         !pn %in% attr(pv$pages, "dropped_parts")) {
       at <- .part_start_page(pv$pages, pn)
       return(shiny::tagList(note, .part_page_note(pv$pages, pn, lang),
-                            preview_html(pv$pages, max_pages = max(3L, at, na.rm = TRUE))))
+                            preview_html(pv$pages, max_pages = max(3L, at, na.rm = TRUE), body_in = body_in)))
     }
-    shiny::tagList(note, preview_html(pv$pages))
-  })
+    shiny::tagList(note, preview_html(pv$pages, body_in = body_in))
+  }
   output$part_spec_note <- shiny::renderUI({
     pn <- bpart_name()
     if (!nzchar(pn) || !identical(bpart()$id, current())) return(NULL)
@@ -351,10 +366,24 @@
   def_names <- shiny::reactiveVal(character())
   # (a copy of the series made here: the page is read from it now)
   copy_ver <- shiny::reactiveVal(0L)
+  # (read again only when the study's copy of its series changes: every
+  # edit of a page sheet built the study's spec for them, 3 s, #1203 G1)
+  names_key <- NULL
   shiny::observe({
     page_sheets()
-    copy_ver()
-    v <- if (!is.null(rv$p)) .pgs_style_names(.pgs_spec(shiny::isolate(rv$p))) else character()
+    cv <- copy_ver()
+    has_p <- !is.null(rv$p)
+    dir <- shiny::isolate(rv$study$path)
+    root <- if (is.character(dir) && length(dir) == 1L) .series_copy_root(dir)
+    fs <- if (!is.null(root) && dir.exists(root)) list.files(root, recursive = TRUE, full.names = TRUE) else character()
+    key <- list(has_p, dir, shiny::isolate(rv$p$spec$study$dir), cv, fs,
+                as.numeric(file.mtime(fs)))
+    if (identical(key, names_key)) return()
+    sp <- if (has_p) .pgs_spec(shiny::isolate(rv$p))
+    # (no spec this time, a view that cannot be bridged: asked again at the
+    # next edit, the key not kept)
+    if (!is.null(sp)) names_key <<- key
+    v <- if (!is.null(sp)) .pgs_style_names(sp) else character()
     if (!identical(v, shiny::isolate(def_names()))) def_names(v)
   })
   # (the report, passed on only when it changes: page_report() is worked out

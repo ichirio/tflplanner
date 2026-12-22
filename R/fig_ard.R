@@ -133,6 +133,14 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   src$id
 }
 
+# whether an analysis item of a figure's report (a model or a value, made by
+# its code) reads `ard`
+.fig_objects_read_ard <- function(x, output_id) {
+  an <- x$spec$outputs[[output_id]]$ard$analyses %||% list()
+  any(vapply(an, function(a) is.list(a) && isTRUE(a$type %in% c("model", "value")) &&
+               any(grepl("\\bard\\b", as.character(a$code %||% ""))), NA))
+}
+
 # The figures printing an ARD's numbers that are to be made again because
 # of that ARD (#293): "ard:<id>" when the ARD is not made from its
 # definition now (not made, an error, another definition or study setup),

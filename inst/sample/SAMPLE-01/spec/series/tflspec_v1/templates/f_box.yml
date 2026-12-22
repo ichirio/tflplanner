@@ -48,7 +48,7 @@ params:
     tier: required
     description: The analysis set adsl_sub keeps (data.yml's populations); no
       default -- labs and vital signs are the safety set's, an efficacy
-      value the efficacy set's (canon 12-11).
+      value the efficacy set's.
   where:
     type: r
     input: condition
@@ -71,6 +71,7 @@ params:
     type: string
     input: pick
     choices: study_data
+    sample: ADVS
     required: true
     step: data
     tier: required
@@ -108,6 +109,7 @@ params:
     type: column
     input: pick
     choices: vars(rec_sub)
+    sample: AVAL
     required: true
     step: analysis
     tier: required
@@ -355,9 +357,6 @@ params:
     tier: other
     description: The height of the N table, as a share of the figure's.
 derive:
-  # rec_sub's records: the parameter, and the where param after it
-  bx_param_where: {value: '{param_var} == "{param}"'}
-  bx_rec_where: {if: "{where}", then: "{bx_param_where} & ({where})", else: "{bx_param_where}"}
   # the box of each group and x: the ARD's statistics of the parameter's
   # value (ard_stats(), the study's helpers)
   bx_tails: {if: "{whiskers}", is: p5_p95, then: [p5, p95]}
@@ -447,7 +446,7 @@ data:
     from: "{from}"
     subjects_in: adsl_sub
     add: ["{by}"]
-    where: !r "{bx_rec_where}"
+    where: [!r '{param_var} == "{param}"', !r "{where}"]
 analysis:
   - id: BIGN
     label: Subjects per group

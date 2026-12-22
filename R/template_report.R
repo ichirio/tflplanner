@@ -150,11 +150,22 @@
 # (as .tpl_study_dir() is told it).  The names read, invisibly; none when
 # the folder is not there or a template cannot be read.
 .tpl_warm <- function(dir) {
-  if (is.null(dir) || !dir.exists(dir)) return(invisible(character()))
-  tp <- tryCatch(.tpl_series_templates(.tpl_copied_lister(dir), dir), error = function(e) NULL)
-  nm <- if (is.data.frame(tp)) tp$name else character()
-  for (n in nm) tryCatch(.arg_defs(template = n, study_dir = dir), error = function(e) NULL)
+  nm <- .tpl_warm_names(dir)
+  for (n in nm) .tpl_warm_one(dir, n)
   invisible(nm)
+}
+# (the app reads them one a tick, so that a click is answered between:
+# all of them in one go held the page about 1.5 s, #1203)
+.tpl_warm_names <- function(dir) {
+  if (is.null(dir) || !dir.exists(dir)) return(character())
+  tp <- tryCatch(.tpl_series_templates(.tpl_copied_lister(dir), dir), error = function(e) NULL)
+  if (is.data.frame(tp)) tp$name else character()
+}
+.tpl_warm_one <- function(dir, name) {
+  tryCatch(.arg_defs(template = name, study_dir = dir), error = function(e) NULL)
+  # (its data rows too: the dialog and the data step read them)
+  tryCatch(.tpl_data_def_rows(name, dir), error = function(e) NULL)
+  invisible(name)
 }
 
 # The open study's folder, which the template cards read the study's
@@ -919,11 +930,11 @@
   # required for one that needs it, demog, forest_hr)
   pop <- NULL
   if (.tpl_asks_report_pop(prm_all)) {
-    pop <- .tpl_value(raws[["population"]], "population", prm_all$population)
+    pop <- .tpl_value(raws[["population"]], "population", .tpl_role_param(prm_all))
     if (inherits(pop, "tfl_unset")) pop <- NULL
     # (required: a hidden one that is the report's alone (demog), or a shown
     # one the template needs (forest_hr); not a KM type's, which may be left out)
-    if (is.null(pop) && isTRUE(prm_all[["population"]]$required)) {
+    if (is.null(pop) && isTRUE(.tpl_role_param(prm_all)$required)) {
       return(structure(list(), missing = "population"))
     }
   }
@@ -1048,32 +1059,72 @@
   if (file.exists(f)) f
 }
 
+# A series template's own `data:` rows as its file writes them, a list of
+# maps (a "{param}" kept as written, an `!r` its text); NULL when it has
+# none (no file, or its data are its steps)
+.tpl_data_raw <- function(file) {
+  if (is.null(file)) return(NULL)
+  keep <- function(x) x
+  y <- tryCatch(yaml::read_yaml(file, handlers = list(r = keep, series = keep, study = keep,
+                                                      fixed = keep, unset = function(x) NULL)),
+                error = function(e) NULL)
+  if (is.list(y$data) && is.null(names(y$data))) y$data
+}
+
+# A series template's `data:` rows as its definition writes them, its
+# `extends:` chain folded (tflspec's tfl_template_data_fields(): each
+# field's text, a "{param}" as written); a list of maps, NULL for none.
+# Read from the study's copy when it has one (`dir`, as .tpl_defs()), kept
+# as the definitions are (read ahead by .tpl_warm()).  A tflspec without
+# it: the template's own file (.tpl_data_raw()).
+.tpl_data_def_rows <- function(name, dir = .tpl_study_dir()) {
+  f <- if (requireNamespace("tflspec", quietly = TRUE)) {
+    get0("tfl_template_data_fields", envir = asNamespace("tflspec"), inherits = FALSE)
+  }
+  if (!is.function(f)) return(.tpl_data_raw(.tpl_series_file(name)))
+  if (!is.character(name) || length(name) != 1L || !grepl("^[^/]+/[^/]+$", name)) return(NULL)
+  cf <- if (!is.null(dir)) .tpl_copy_file(dir, name)
+  copy <- !is.null(cf) && file.exists(cf)
+  key <- paste0("datarows:", name, if (copy) paste0("@", dir, "@", unname(tools::md5sum(cf))))
+  hit <- get0(key, envir = .arg_defs_cache, inherits = FALSE)
+  if (!is.null(hit)) return(hit$rows)
+  .series_dir_option()
+  m <- tryCatch(if (copy) f(name, series_dir = dirname(dirname(cf))) else f(name),
+                error = function(e) NULL)
+  rows <- if (is.data.frame(m) && nrow(m)) {
+    lapply(unique(m$row_id), function(id) {
+      k <- m$row_id == id
+      stats::setNames(as.list(m$text[k]), m$field[k])
+    })
+  }
+  assign(key, list(rows = rows), envir = .arg_defs_cache)
+  rows
+}
+
+# A data row's value that names one thing (its `from`), filled: a
+# "{param}" is the report's argument or the param's default; NA when
+# neither says, or the value is not one text
+.tpl_fill_one <- function(x, args = list(), params = list()) {
+  x <- as.character(unlist(x))
+  if (length(x) != 1L || is.na(x)) return(NA_character_)
+  m <- regmatches(x, regexec("^[{]([A-Za-z][A-Za-z0-9_.]*)[}]$", x))[[1L]]
+  if (length(m) == 2L) {
+    v <- as.character(unlist(args[[m[[2L]]]] %||% params[[m[[2L]]]]$default))
+    return(if (length(v) && !is.na(v[[1L]]) && nzchar(v[[1L]])) v[[1L]] else NA_character_)
+  }
+  x
+}
+
 # A template report's data rows: the template's `data:` rows and the
 # report's own (its `data:` rows, a list of maps with an id), each its id and
 # the dataset it reads (`from`; a "{param}" is the report's argument or the
 # param's default, NA when neither says).  A data frame (id, from), no rows
 # for a template with none.
-.tpl_data_rows <- function(name, args = list(), params = list(), own = NULL,
-                           file = .tpl_series_file(name)) {
-  keep <- function(x) x
-  tpl <- if (!is.null(file)) {
-    y <- tryCatch(yaml::read_yaml(file, handlers = list(r = keep, series = keep, study = keep,
-                                                        fixed = keep, unset = function(x) NULL)),
-                  error = function(e) NULL)
-    if (is.list(y$data) && is.null(names(y$data))) y$data
-  }
+.tpl_data_rows <- function(name, args = list(), params = list(), own = NULL) {
+  tpl <- .tpl_data_def_rows(name)
   mine <- if (is.list(own) && length(own) && is.null(names(own))) own
   rows <- Filter(function(r) is.list(r) && length(r$id) == 1L && !is.na(r$id), c(tpl, mine))
-  fill <- function(x) {
-    x <- as.character(unlist(x))
-    if (length(x) != 1L || is.na(x)) return(NA_character_)
-    m <- regmatches(x, regexec("^[{]([A-Za-z][A-Za-z0-9_.]*)[}]$", x))[[1L]]
-    if (length(m) == 2L) {
-      v <- as.character(unlist(args[[m[[2L]]]] %||% params[[m[[2L]]]]$default))
-      return(if (length(v) && !is.na(v[[1L]]) && nzchar(v[[1L]])) v[[1L]] else NA_character_)
-    }
-    x
-  }
+  fill <- function(x) .tpl_fill_one(x, args, params)
   out <- data.frame(id = vapply(rows, function(r) as.character(r$id), ""),
                     from = vapply(rows, function(r) fill(r$from), ""),
                     stringsAsFactors = FALSE)
@@ -1252,7 +1303,7 @@
   prm <- .tpl_params(template)
   heads <- vapply(args, function(a) .tpl_arg_heading(prm[[a]] %||% list(name = a), t), "")
   secs <- vapply(args, function(a) {
-    if (identical(a, "population") && .tpl_pop_of_report(prm)) "data" else .tpl_arg_section(template, a)
+    if (identical(a, .tpl_role_arg(prm)) && .tpl_pop_of_report(prm)) "data" else .tpl_arg_section(template, a)
   }, "")
   join <- if (isTRUE(any)) t("%s or %s") else t("%s and %s")
   what <- Reduce(function(x, y) sprintf(join, x, y), unname(heads))
@@ -1313,11 +1364,11 @@
 .tpl_shown <- function(prm) Filter(function(x) !isTRUE(x$hidden), prm)
 
 # Whether the template's analysis set is the report's `population:` field
-# alone: its `population` hidden and required (demog, stf_t02_demog).
-# The add-report dialog asks for it, and
+# alone: its argument of role population hidden and required (demog,
+# stf_t02_demog).  The add-report dialog asks for it, and
 # writes it as the report's population, not as an argument.
 .tpl_pop_of_report <- function(prm) {
-  p <- prm[["population"]]
+  p <- .tpl_role_param(prm)
   !is.null(p) && isTRUE(p$hidden) && isTRUE(p$required)
 }
 
@@ -1328,28 +1379,58 @@
 # type), shown (forest_hr, t_hierarchy) or not at all (tflspec_v1's
 # figures).  A `population` argument is never drawn as a field of its own
 # (.tpl_dialog_shown()); where the set is written: .tpl_pop_is_arg()
-.tpl_asks_report_pop <- function(prm) TRUE
+# -- since the user's word of 12-21: a template whose argument of role
+# population (tfl_arg_defs()' `role`, tflspec#1399) says it; a template
+# with none has no set control, and no set is written for it.  A
+# tflspec that has no roles, or a template not found: every one, as before.
+.tpl_asks_report_pop <- function(prm) !.tpl_roles_known(prm) || !is.null(.tpl_role_arg(prm))
 
-# The template's parameters the add-report dialog draws as fields: the
-# shown ones but `population`, which is the report's set control
-.tpl_dialog_shown <- function(prm) {
-  s <- .tpl_shown(prm)
-  s[!vapply(s, function(x) identical(x$name, "population"), NA)]
+# The template's argument of a role (tfl_arg_defs()' `role`: "population",
+# the report's analysis set): its name, NULL for none.  A tflspec that has
+# no roles: the argument named `population`
+.tpl_role_arg <- function(prm, role = "population") {
+  if (!.tpl_roles_known(prm)) {
+    return(if (identical(role, "population") && !is.null(prm[["population"]])) "population")
+  }
+  for (x in prm) {
+    r <- as.character(unlist(x$def$role))
+    if (length(r) == 1L && !is.na(r) && identical(r, role)) return(x$name)
+  }
+  NULL
+}
+# ... its parameter (NULL: none)
+.tpl_role_param <- function(prm, role = "population") {
+  a <- .tpl_role_arg(prm, role)
+  if (!is.null(a)) prm[[a]]
+}
+# whether the template's definitions say roles (a tflspec with the column)
+.tpl_roles_known <- function(prm) {
+  length(prm) > 0L && any(vapply(prm, function(x) is.list(x$def) && "role" %in% names(x$def), NA))
 }
 
-# The `population` parameter the set control stands for; a template with
-# none (tflspec_v1's figures) gets a bare one: optional, no default
+# The template's parameters the add-report dialog draws as fields: the
+# shown ones but the one of role population, which is the report's set
+# control
+.tpl_dialog_shown <- function(prm) {
+  s <- .tpl_shown(prm)
+  a <- if (.tpl_asks_report_pop(prm)) .tpl_role_arg(prm) %||% "population"
+  s[!vapply(s, function(x) identical(x$name, a), NA)]
+}
+
+# The parameter the set control stands for, the one of role population;
+# a template with none (a tflspec that says no roles) gets a bare one:
+# optional, no default
 .tpl_pop_param <- function(prm) {
-  x <- prm[["population"]]
+  x <- .tpl_role_param(prm)
   if (is.null(x)) list(name = "population", required = FALSE) else x
 }
 
-# Whether the template takes its set as a shown argument (forest_hr,
-# t_hierarchy): the one setter of a report's set
+# Whether the template takes its set as a shown argument, its argument of
+# role population (forest_hr, t_hierarchy): the one setter of a report's set
 # (.write_report_population(), .o_write_set()) then also writes that
 # argument, the same value; a hidden one, or none, is the report's set alone
 .tpl_pop_is_arg <- function(prm) {
-  p <- prm[["population"]]
+  p <- .tpl_role_param(prm)
   !is.null(p) && !isTRUE(p$hidden)
 }
 
@@ -1378,11 +1459,15 @@
   # template's set argument -- .o_set_population();
   # #868.  Every write of this file then goes through the setter,
   # .write_report_population(), which keeps the template's `population`
-  # argument the same value: H5)
-  if (!is.null(args$population)) o <- .o_set_population(o, as.character(args$population), p$spec$study)
+  # argument the same value: H5).  The set argument is the one of role
+  # population; a template with none has no set to write
+  a <- .tpl_role_arg(prm)
+  if (!is.null(a) && !is.null(args[[a]])) {
+    o <- .o_set_population(o, as.character(unlist(args[[a]])), p$spec$study)
+  }
   # (a template whose analysis set is the report's population (a hidden data
   # stage) holds it on the report's data, not in its arguments)
-  if (.tpl_pop_of_report(prm)) args$population <- NULL
+  if (.tpl_pop_of_report(prm)) args[[a]] <- NULL
   # (the source dataset always in the file, at its default too: tflspec SR1286)
   o$template <- tflspec::.tpl_source_in(.tpl_write_args(o$template, args), p$spec$study)
   o
@@ -1452,7 +1537,9 @@
 .tpl_css <- "
 body:not(.rp-tpl) .rp-tpl-only, body.rp-tpl .rp-code-only { display: none !important; }
 .rp-report-loading { display: none; }
-body.rp-adding::before { content: attr(data-loading); position: fixed; inset: 0; z-index: 1040;
+/* (the page's veil, ::after: ::before is the busy ring, which drew this text
+   in its own small turning circle, #1203 G8 -- the ring shows over it) */
+body.rp-adding::after { content: attr(data-loading); visibility: visible; z-index: 1040;
   background: var(--bs-body-bg, #fff); color: #6c757d; padding: 6rem 2rem; font-size: .95rem; }
 
 body.rp-switching .rp-report-loading { display: block; }
@@ -1513,10 +1600,8 @@ body.rp-tpl #step_ard > :not(.rp-tpl-only) { display: none !important; }
   max-height: none; }
 /* an argument's edit: only the right pane shows it is busy */
 html.shiny-busy.rp-user-busy body.rp-tpl:not(.rp-switching)::after { visibility: hidden; }
+/* (no busy mark of the pane's own: the page's one, in the middle -- #1234) */
 .rp-b-right { position: relative; }
-html.shiny-busy body.rp-tpl .rp-b-right::after { content: attr(data-busy); position: absolute;
-  top: .25rem; right: .5rem; z-index: 5; font-size: .75rem; padding: 0 .4rem;
-  border-radius: .25rem; background: #ffc107; color: #000; }
 body.rp-tpl .recalculating { opacity: 1 !important; }
 body.rp-tpl .rp-tabs .recalculating { opacity: .35 !important; }
 .rp-add-menu .dropdown-item.disabled { color: #9ca3af; }
@@ -1538,31 +1623,16 @@ $(document).on('shiny:connected', function() {
     if (/^(tpl_card|ard_stat_ui$)/.test(e.name) && e.value && /rp-keep/.test(e.value.html || '')) e.preventDefault();
   });
   document.body.setAttribute('data-loading', $('.rp-report-loading').first().text() || 'Loading ...');
-  // the two ARD tabs of a template report: greyed out and not selectable
-  // when it makes no ARD (a click, the keys, do nothing); one selected gives
-  // way to the report's Result, so no pane is left empty
-  function rpArdTabs(on, tip) {
-    $('body').toggleClass('rp-ard', !!on);
-    // (a table's, a figure's and a listing's tabs: the one of the report shown is the one that counts)
-    var tabs = $('#table_right, #fig_right, #lf_right');
-    tabs.find('a[data-value^=\"ard\"]').each(function() {
-      $(this).toggleClass('disabled', !on).attr('aria-disabled', on ? null : 'true')
-        .attr('tabindex', on ? null : '-1');
-      $(this).parent().attr('title', on ? null : (tip || ''));
-    });
-    if (!on) tabs.each(function() {
-      if ($(this).find('a.active[data-value^=\"ard\"]').length) {
-        $(this).find('a[data-value=\"result\"]').tab('show');
-      }
-    });
-  }
-  Shiny.addCustomMessageHandler('rp-ard-tabs', function(x) { rpArdTabs(x.on, x.tip); });
+  // a template report that makes an ARD (body.rp-ard): its analysis
+  // step shows the analysis program's parts in its tabs, else the
+  // content's (.result_tabs_css)
+  function rpArdTabs(on) { $('body').toggleClass('rp-ard', !!on); }
+  Shiny.addCustomMessageHandler('rp-ard-tabs', function(x) { rpArdTabs(x.on); });
   Shiny.addCustomMessageHandler('rp-tpl-mode', function(x) {
     if (x.id) document.body.setAttribute('data-rp-id', x.id);
     headCheck();
     $('body').toggleClass('rp-tpl', !!x.tpl);
-    // (the right pane's ARD tabs: a template report's; rp-ard-tabs says
-    // whether it makes an ARD once the report is known)
+    // (rp-ard-tabs says whether it makes an ARD once the report is known)
     if (!x.tpl) rpArdTabs(false);
     if (x.loading) {
       $('body').addClass('rp-switching');
@@ -1623,8 +1693,7 @@ $(document).on('shiny:connected', function() {
       c[0].style.scrollMarginTop = (bar + 12) + 'px';
       // (at once: the page's smooth scrolling would be cut short by the
       // drawing still going on)
-      window.scrollTo({top: Math.max(0, window.scrollY + c[0].getBoundingClientRect().top - bar - 12),
-                       behavior: 'instant'});
+      rpScrollToEl(c[0], 12);
       if (first) setTimeout(function() { c.removeClass('rp-card-flash'); }, 1900);
     }, 120);
   }
@@ -1718,6 +1787,33 @@ $(document).on('shiny:connected', function() {
                              if (is.na(cls)) "default" else cls), txt)
 }
 
+# Where an argument's value is from as one short badge (`word`, of class
+# rp-tpl-badge-<cls>), its whole words (`full`) its title
+.tpl_from_badge <- function(word, cls, full = NULL) {
+  shiny::span(class = paste0("badge rounded-pill rp-tpl-badge rp-tpl-badge-", cls),
+              title = full, word)
+}
+
+# A template argument's field `w` (tpl_widget(), its label's line made with
+# a span.rp-tpl-arg-marks) with its controls on that line, at its right
+# edge as a card field's (none) and R are: its "(none)" (.tpl_none_wrap()'s
+# row, which is put under the control) and `extra` (its Revert).  Nothing
+# under the label overlaps the control.
+.tpl_arg_marks_line <- function(w, extra = NULL) {
+  # (in one box: a row put after the field is one of the pieces itself, and
+  # find() looks under the pieces)
+  q <- htmltools::tagQuery(shiny::div(class = "rp-tpl-arg-field", w))
+  marks <- q$find(".rp-tpl-arg-marks")
+  if (!length(marks$selectedTags())) return(w)
+  q$resetSelected()
+  none <- q$find(".none-row")
+  moved <- none$selectedTags()
+  if (length(moved)) none$remove()
+  q$resetSelected()
+  q$find(".rp-tpl-arg-marks")$append(moved, extra)
+  q$allTags()
+}
+
 # The value a report's card draws for an argument (`prm`, its parameter;
 # `args`, the report's): its own, else the study's as the card says it
 # (.tpl_arg_origin(): what tflspec filled from the study first), else the
@@ -1740,17 +1836,20 @@ $(document).on('shiny:connected', function() {
 # as they come back: .tpl_drawn_value()).
 .tpl_resolved_cache <- new.env(parent = emptyenv())
 .tpl_resolved <- function(p, output_id) {
-  o <- p$spec$outputs[[output_id]]
+  .tpl_resolve_kept(p$spec$outputs[[output_id]], p$spec$study, .tpl_resolved_cache)
+}
+
+# ... of a report `o` in `study`, the last one kept in the environment `k`
+.tpl_resolve_kept <- function(o, study, k) {
   if (is.null(o)) return(NULL)
-  k <- .tpl_resolved_cache
   # (the study's copies of the templates read too: a copy again is a change)
-  dir <- p$spec$study$dir
+  dir <- study$dir
   cp <- if (is.character(dir) && length(dir) == 1L) {
     list.files(.series_copy_root(dir), recursive = TRUE, full.names = TRUE)
   }
-  key <- list(o, p$spec$study, cp, file.mtime(cp))
+  key <- list(o, study, cp, file.mtime(cp))
   if (isTRUE(k$has) && identical(k$key, key)) return(k$out)
-  out <- tryCatch(tflspec::tfl_resolve_output(o, p$spec$study), error = function(e) NULL)
+  out <- tryCatch(tflspec::tfl_resolve_output(o, study), error = function(e) NULL)
   k$key <- key
   k$out <- out
   k$has <- TRUE
@@ -1779,25 +1878,6 @@ $(document).on('shiny:connected', function() {
     population = vapply(ad, function(x) as.character(x$population %||% pid)[1L], ""),
     stringsAsFactors = FALSE)
   list(population = pid, rows = rows)
-}
-
-# .tpl_pop_view() drawn in the data step: the report's analysis set and the
-# analysis data the template makes, each with its analysis set
-.tpl_pop_view_ui <- function(pv, t = identity) {
-  pop <- if (is.na(pv$population) || !nzchar(pv$population)) t("(none)") else pv$population
-  shiny::div(
-    class = "small mb-2",
-    shiny::div(class = "mb-1",
-               with_tip(shiny::span(shiny::strong(t("Analysis set (population)")), ": ", shiny::code(pop)),
-                        t("The report's analysis set (its population:), set on the report list. The template's analysis data read it unless their own row names one."))),
-    if (NROW(pv$rows)) shiny::tags$table(
-      class = "table table-sm small mb-0",
-      shiny::tags$thead(shiny::tags$tr(
-        shiny::tags$th(t("Analysis data (id)")), shiny::tags$th(t("Dataset (from)")),
-        shiny::tags$th(t("Analysis set (population)")))),
-      shiny::tags$tbody(lapply(seq_len(nrow(pv$rows)), function(i) shiny::tags$tr(
-        shiny::tags$td(shiny::code(pv$rows$id[i])), shiny::tags$td(pv$rows$from[i]),
-        shiny::tags$td(if (is.na(pv$rows$population[i])) t("(none)") else pv$rows$population[i]))))))
 }
 
 # Timings of a template report's opening, for a check (#440):
@@ -1881,4 +1961,275 @@ $(document).on('shiny:connected', function() {
                                               15)) {
   if (is.null(past) || !nrow(past)) return(FALSE)
   any(past$v == val & now - past$t <= window)
+}
+
+# ---- the data view: what the code of the report's data rows makes ---------
+#
+# A template report's Data tab (#1234), the first of its preview: the code
+# that makes the report's data rows, wherever tflspec writes it -- the
+# section of its programs (the report's, its ARD's) that assigns the rows'
+# ids (.data_rows_code()) -- and the datasets it makes, each with its rows,
+# subjects and first rows.  The program is run as it runs, up to the end of
+# those sections: in another R, from the study folder.  `sfx`: the kind's
+# ("", "_lf", "_fig"; an output id is in the page once).
+# A report's output written as its YAML file is (the text; the error's
+# message when it cannot be)
+.yaml_of_output <- function(x) tryCatch({
+  f <- tempfile("tflplanner-tpl", fileext = ".yml")
+  on.exit(unlink(f), add = TRUE)
+  tflspec::tfl_write_output(x, f)
+  paste(readLines(f, encoding = "UTF-8", warn = FALSE), collapse = "\n")
+}, error = function(e) conditionMessage(e))
+
+# A SPEC's YAML text as the SPEC tab shows it (#1290): a key whose value is
+# empty -- [], {}, ~, null, '', "" -- left out, and then a key whose items
+# were all left out, until none is (the file itself is as written).  A
+# list's item is kept (`- x: []`: the list would change)
+.yaml_drop_empty <- function(text) {
+  l <- strsplit(paste(text, collapse = "\n"), "\n", fixed = TRUE)[[1L]]
+  key <- "^( *)[^ #-][^:#]*:"
+  ind <- function(x) nchar(sub("^( *).*", "\\1", x))
+  repeat {
+    drop <- logical(length(l))
+    # (a block scalar's lines, `key: |`, are text: never read as keys)
+    text_at <- -1L
+    for (i in seq_along(l)) {
+      if (text_at >= 0L) {
+        if (!nzchar(trimws(l[i])) || ind(l[i]) > text_at) next
+        text_at <- -1L
+      }
+      if (grepl(":\\s*[|>][-+0-9]*\\s*$", l[i])) {
+        text_at <- ind(l[i])
+        next
+      }
+      if (!grepl(key, l[i])) next
+      v <- trimws(sub(paste0(key, "(.*)$"), "\\2", l[i]))
+      if (v %in% c("[]", "{}", "~", "null", "''", "\"\"")) {
+        drop[i] <- TRUE
+      } else if (!nzchar(v)) {
+        nx <- which(nzchar(trimws(l)) & seq_along(l) > i)[1L]
+        under <- !is.na(nx) && (ind(l[nx]) > ind(l[i]) ||
+                                  (ind(l[nx]) == ind(l[i]) && grepl("^ *- ", l[nx])))
+        drop[i] <- !under
+      }
+    }
+    if (!any(drop)) break
+    l <- l[!drop]
+  }
+  paste(l, collapse = "\n")
+}
+
+# A template report's SPEC, read only (#1290): its file `where`, its YAML
+# as written and, when it can be, `expanded` with its template, each with
+# a button that copies it (the edits are the cards') -- a step's part in
+# its SPEC tab (4-1-2-3), the whole in a dialog (4-1-2-4).  `key`: the
+# blocks' ids' end (one per place they are in the page)
+.tpl_spec_view <- function(where, written, expanded = NULL, t = tr, key = "") {
+  block <- function(id, head, text) shiny::tagList(
+    shiny::div(
+      class = "d-flex align-items-center gap-2 mt-2 mb-1",
+      shiny::h6(class = "small fw-bold m-0", head),
+      shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary py-0 rp-copy-pre",
+                         `data-copy-pre` = id, `data-copied` = t("Copied"), t("Copy the text"))),
+    shiny::div(class = "rp-code", shiny::tags$pre(id = id, class = "small rp-flow", text)))
+  shiny::tagList(
+    shiny::p(class = "small text-muted mb-1", shiny::code(where), " ",
+             t("Read only: a change is made on the cards.")),
+    # (its empty keys left out: what is shown is what is copied)
+    block(paste0("tpl_spec_written", key), t("As written"), .yaml_drop_empty(written)),
+    if (!is.null(expanded)) block(paste0("tpl_spec_expanded", key), t("Expanded (read only)"),
+                                  .yaml_drop_empty(expanded)))
+}
+
+# A step's part of a template report's SPEC (4-1-2-3): of output `o` as
+# written, the template's arguments of the step (.tpl_arg_section()) and
+# the report's own items of it; of `expanded` (tfl_template_to_spec()),
+# the step's items -- data: its data rows and analysis data; ard: its
+# analyses; content: its content and codelists.  Each keeps the report's
+# id, kind and label (a YAML file of its own).
+.tpl_step_spec <- function(o, expanded, step) {
+  keys <- list(data = "data", ard = "ard", content = c("content", "codelists"))[[step]]
+  head <- c("id", "kind", "label")
+  tp <- o$template
+  args <- tp$args
+  if (length(args)) {
+    sec <- vapply(names(args), function(a) .tpl_arg_section(tp$name, a) %||% NA_character_, "")
+    args <- args[sec %in% step]
+  }
+  u <- unclass(o)
+  written <- c(u[intersect(head, names(u))],
+               list(template = c(list(name = tp$name), if (length(args)) list(args = args))),
+               Filter(length, u[intersect(setdiff(keys, "ard"), names(u))]))
+  ex <- NULL
+  if (!is.null(expanded)) {
+    part <- switch(step,
+                   data = c(unclass(expanded)["data"], list(ard = expanded$ard["analysis_data"])),
+                   ard = list(ard = expanded$ard["analyses"]),
+                   unclass(expanded)[keys])
+    part <- Filter(function(v) length(v) && !(is.list(v) && all(vapply(v, is.null, NA))), part)
+    ex <- structure(c(unclass(expanded)[intersect(head, names(expanded))], part), class = class(expanded))
+  }
+  list(written = structure(written, class = class(o)), expanded = ex)
+}
+
+# A template report's parts of SPEC | R code | Result (result_tabs_ui(),
+# #1290, 4-1-2-3/4-1-2-5) for the data and analysis steps -- the content
+# step's are the report's own (.rp-at-content).  SPEC: the step's part of
+# the report's SPEC (any step, the server's); R code: the data part, the
+# analysis program; Result: the datasets the data part makes, the objects
+# the analysis program made -- each one at a time (.tpl_objs_ui()).
+# `sfx`: the pane's (a table's "", a listing's "_lf", a figure's "_fig").
+.tpl_step_tabs <- function(sfx, lang = "en") {
+  o <- function(id) paste0(id, sfx)
+  list(
+    spec = shiny::div(class = "rp-tpl-only", shiny::uiOutput(o("tpl_step_spec"))),
+    code = shiny::tagList(
+      shiny::div(class = "rp-at-data",
+                 shiny::uiOutput(o("tpl_data_head")),
+                 shiny::div(class = "rp-data-code", code_view(o("tpl_data_code"), lang))),
+      shiny::div(class = "rp-at-ard",
+                 shiny::uiOutput(o("tpl_ard_code_head")),
+                 code_view(o("tpl_ard_code"), lang))),
+    result = shiny::tagList(
+      shiny::div(
+        class = "rp-at-data",
+        shiny::div(
+          class = "d-flex flex-wrap gap-2 align-items-center mb-1",
+          shiny::h6(class = "small fw-bold m-0", tr("The datasets it makes", lang)),
+          .btn(o("tpl_data_again"), tr("Make them again", lang),
+               class = "btn-sm btn-outline-secondary py-0")),
+        shiny::uiOutput(o("tpl_data_sets"))),
+      shiny::div(class = "rp-at-ard", shiny::uiOutput(o("tpl_ard_pane")))))
+}
+
+# The code of a report's data rows in its programs: of `programs` (each its
+# lines, in order: the report's, its ARD's), the first one with sections --
+# its `# ---- ` headings -- that assign one of the rows' `ids`; the sections
+# from the first to the last that do.  `lines`: those sections; `run`: the
+# program up to their end (what they need runs before them); `start`: the
+# line of `run` they start at; `program`: its index.  NULL when none
+# assigns one.
+.data_rows_code <- function(programs, ids) {
+  ids <- unique(as.character(ids))
+  ids <- ids[!is.na(ids) & nzchar(ids)]
+  if (!length(ids)) return(NULL)
+  pat <- paste0("^\\s*(", paste(gsub("([.])", "\\\\\\1", ids), collapse = "|"), ")\\s*(<-|=)")
+  for (k in seq_along(programs)) {
+    l <- as.character(unlist(strsplit(paste(programs[[k]], collapse = "\n"), "\n", fixed = TRUE)))
+    h <- grep("^# ---- ", l)
+    if (!length(h)) next
+    ends <- c(h[-1L] - 1L, length(l))
+    hit <- which(vapply(seq_along(h), function(i) any(grepl(pat, l[h[i]:ends[i]], perl = TRUE)), NA))
+    if (!length(hit)) next
+    a <- h[hit[1L]]
+    b <- ends[max(hit)]
+    while (b > a && !nzchar(trimws(l[b]))) b <- b - 1L
+    return(list(lines = l[a:b], run = l[seq_len(b)], start = a, program = k))
+  }
+  NULL
+}
+
+# Whether code `lines` name object `name` (as a whole word, not in a comment)
+.code_names <- function(lines, name) {
+  code <- sub("#.*$", "", as.character(lines))
+  rx <- paste0("(^|[^A-Za-z0-9._])", gsub("([.])", "\\\\\\1", name), "($|[^A-Za-z0-9._])")
+  any(grepl(rx, code, perl = TRUE))
+}
+
+# The objects a piece of code assigns at its top level (`x <- ...`), in order
+.code_targets <- function(lines) {
+  m <- regmatches(lines, regexec("^([A-Za-z.][A-Za-z0-9._]*)\\s*(<-|=)", lines))
+  unique(vapply(Filter(length, m), `[[`, "", 2L))
+}
+
+# The datasets a report's data rows' code makes: `run` (the program up to
+# the end of that code) run as the program runs -- in another R, from the
+# study folder -- and each data frame `targets` names, as list(rows,
+# columns, subjects, head); `error`: why it stopped (the ones made before
+# are kept).  `data`: the study's datasets as the app's previews read them
+# (by their names in the code, `adtte`), put in before line `at` of `run`
+# (where the data rows' code starts) for those the lines before it have
+# not made: the study's setup as saved may be older than its data catalog,
+# and the preview draws from the catalog's data -- so does this.
+# `setup`: the setup files as the app writes them now (a list by the path
+# the programs source them at, programs/study_setup.R ...: each its lines),
+# sourced in place of the files saved -- what a save would write, the
+# figures' packages of fig_setup.R too.
+.report_data_glance <- function(study, output_id, run, targets, data = list(), at = 1L,
+                                setup = list(), timeout = 120) {
+  if (!length(run)) return(list(objects = list(), error = NULL))
+  tmp <- tempfile("tflplanner-data-")
+  dir.create(tmp)
+  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+  q <- function(x) encodeString(normalizePath(x, "/", FALSE), quote = "\"")
+  if (length(data)) {
+    f_data <- file.path(tmp, "data.rds")
+    saveRDS(data, f_data)
+    put <- paste0(".tfl_pv <- readRDS(", q(f_data), "); for (.n in names(.tfl_pv)) ",
+                  "if (!exists(.n, envir = globalenv(), inherits = FALSE)) ",
+                  "assign(.n, .tfl_pv[[.n]], envir = globalenv()); rm(.tfl_pv, .n)")
+    at <- max(1L, min(as.integer(at), length(run) + 1L))
+    run <- append(run, put, after = at - 1L)
+  }
+  # (the setup files as the app writes them now: the program's source()
+  # of one of them reads it)
+  setup <- Filter(length, setup)
+  map <- if (length(setup)) {
+    files <- file.path(tmp, sprintf("setup_%d.R", seq_along(setup)))
+    for (i in seq_along(setup)) writeLines(enc2utf8(as.character(setup[[i]])), files[[i]], useBytes = TRUE)
+    c(paste0(".tfl_setup_now <- c(", paste(sprintf("%s = %s", encodeString(names(setup), quote = "\""),
+                                                    vapply(files, q, "")), collapse = ", "), ")"),
+      "source <- function(file, ...) {",
+      "  now <- if (is.character(file) && length(file) == 1L) .tfl_setup_now[file] else NA",
+      "  base::source(if (!is.na(now)) now else file, ...)",
+      "}")
+  }
+  f_code <- file.path(tmp, "data.R")
+  # (the report's id first, as its program has it)
+  writeLines(enc2utf8(c(map, .report_id_line(output_id), run)), f_code, useBytes = TRUE)
+  f_helpers <- file.path(tmp, "study_helpers.R")
+  writeLines(tflspec::tfl_helpers_code(), f_helpers)
+  f_out <- file.path(tmp, "out.rds")
+  key <- tryCatch(.adata_subject_key(study$planner), error = function(e) "USUBJID")
+  vec <- function(x) paste0("c(", paste(encodeString(as.character(x), quote = "\""), collapse = ", "), ")")
+  script <- c(
+    "suppressPackageStartupMessages(library(rtfreporter))",
+    paste0("sys.source(", q(f_helpers), ", envir = globalenv())"),
+    ".err <- tryCatch({",
+    paste0("  eval(parse(", q(f_code), ", encoding = \"UTF-8\"), envir = globalenv())"),
+    "  NULL",
+    "}, error = function(e) conditionMessage(e))",
+    paste0(".key <- ", encodeString(as.character(key)[1L], quote = "\"")),
+    paste0(".obj <- lapply(stats::setNames(nm = ", vec(targets), "), function(n) {"),
+    "  x <- get0(n, envir = globalenv(), inherits = FALSE)",
+    "  if (!is.data.frame(x)) return(NULL)",
+    "  list(rows = nrow(x), columns = ncol(x),",
+    "       subjects = if (.key %in% names(x)) length(unique(x[[.key]])) else NA_integer_,",
+    "       head = as.data.frame(utils::head(x, 10L)))",
+    "})",
+    paste0("saveRDS(list(objects = Filter(Negate(is.null), .obj), error = .err), ", q(f_out), ")"))
+  px <- .run_rscript(script, study$path, timeout, file = file.path(tmp, "run.R"), warm = TRUE)
+  if (!file.exists(f_out)) {
+    why <- .first_error(px$stdout)
+    return(list(objects = list(), error = if (is.na(why)) tr("The data part did not run.") else why))
+  }
+  readRDS(f_out)
+}
+
+# The datasets of .report_data_glance() as the data step's result shows
+# them: one at a time (.tpl_objs_ui(), `key`), its name, its rows and
+# subjects, its first rows; why the code stopped, a note above them
+.tpl_data_sets_ui <- function(res, t = tr, key = "data") {
+  if (is.null(res)) {
+    return(shiny::p(class = "small text-muted", t("The datasets are made when this tab is open, after an edit.")))
+  }
+  err <- if (!is.null(res$error)) {
+    shiny::p(class = "small text-muted rp-data-note mb-2",
+             t("The data rows could not be made here:"), " ", res$error)
+  }
+  obj <- res$objects
+  if (!length(obj)) {
+    return(shiny::tagList(err, shiny::p(class = "small text-muted", t("It makes no dataset."))))
+  }
+  shiny::tagList(err, .tpl_objs_ui(key, Map(function(nm, o) .tpl_obj_body(nm, o, t), names(obj), obj), t))
 }
