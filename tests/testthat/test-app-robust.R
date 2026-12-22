@@ -275,7 +275,7 @@ test_that("a draft gives back what only the spec holds (#415)", {
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   id <- "T-14-3-1"
   o <- s$planner$spec$outputs[[id]]
-  o$page$kept_key <- "kept"
+  o$page$rtf_figures$render_dpi <- 300L
   s$planner <- .spec_set_output(s$planner, id, o)
   .write_draft(s, home)
   suppressWarnings(shiny::testServer(server_for("SAMPLE-01"), {
@@ -283,7 +283,7 @@ test_that("a draft gives back what only the spec holds (#415)", {
     # offered though the sheets are the saved ones
     expect_false(is.null(rv$draft))
     session$setInputs(draft_restore = 1L)
-    expect_identical(.spec_output(rv$p, id)$page$kept_key, "kept")
+    expect_identical(.spec_output(rv$p, id)$page$rtf_figures$render_dpi, 300L)
   }))
 })
 
