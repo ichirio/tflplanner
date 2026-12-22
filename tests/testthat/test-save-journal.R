@@ -415,6 +415,7 @@ test_that("a save whose journal is taken away stops and leaves the files as they
 })
 
 test_that("in the app a save stopped that way leaves the study unsaved", {
+  test_frame <- environment()
   skip_on_cran()
   home <- local_home()
   two_studies()
@@ -427,7 +428,7 @@ test_that("in the app a save stopped that way leaves the study unsaved", {
     was <<- unname(tools::md5sum(state))
     local_mocked_bindings(.save_step = function(name) {
       if (name == "setup") unlink(file.path(s1, ".tflplanner-saving.rds"))
-    })
+    }, .env = test_frame)
     session$setInputs(save = 1L)
     expect_true(session$userData$dirty())
     expect_identical(unname(tools::md5sum(state)), was)
