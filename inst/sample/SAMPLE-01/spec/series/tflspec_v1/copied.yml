@@ -218,8 +218,8 @@ templates/t_shift.yml:
     source: package
     version: 0.0.24.9238
     template: t_shift
-  at: 2026-12-22 21:26:12
-  md5: bb5a99a9d555be82066260cd81c49f77
+  at: 2026-12-23 01:04:16
+  md5: 221e946cd0f015735aafd3a6c01503dd
 templates/t_summary.yml:
   from:
     source: package
