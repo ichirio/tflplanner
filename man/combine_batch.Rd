@@ -66,7 +66,8 @@ reports in its TOC's order, each with its number, title and whether the
 run made it well.  The SPEC's part -- the TOC's order, its lines, a report
 set's reports -- is \code{\link[tflspec:tfl_combine_rtf]{tflspec::tfl_combine_rtf()}}'s; these functions pick
 the run, leave out what it did not make well and keep the file with the
-run.
+run.  The titles, numbers and order are those of the run: the SPEC is
+the copy in the run's folder, not the study's as it is now.
 }
 \details{
 \itemize{

@@ -63,6 +63,40 @@ test_that("combine_batch_reports(): the TOC's order, what the run made well; com
   expect_identical(rtf$failed, "VS")
 })
 
+test_that("a run is combined as it ran: titles, numbers and order of its own copy of the SPEC", {
+  local_home()
+  s <- cb_study("CB2")
+  b <- "20260101_100000_report"
+  for (id in c("DM", "VS", "AE")) writeLines("x <- 1", file.path(s$path, "programs", "tfl", paste0(id, ".R")))
+  fake_run(s$path, b, ids = c("DM", "VS"), files = list("output/tfl/DM.rtf" = cb_rtf("Demographics"),
+                                                         "output/tfl/VS.rtf" = cb_rtf("Vital Signs")))
+  # (the copies a run keeps of what it ran)
+  d <- file.path(s$path, "runs", b)
+  file.copy(file.path(s$path, c("study.yml", "spec")), d, recursive = TRUE)
+  s <- open_study(s$path)
+  was <- combine_batch_reports(s, b)
+  # a title changed, a report taken out, a set made, after the run
+  i <- match("DM", s$planner$outputs$output_id)
+  s$planner$outputs$label[i] <- "A title after the run"
+  s$planner <- suppressMessages(remove_output(s$planner, "VS"))
+  s$planner <- set_batch(s$planner, "Topline", "DM")
+  suppressMessages(save_study(s))
+  s <- open_study(s$path)
+  now <- suppressMessages(tflspec::tfl_combine_rtf(s$path, .combine_run_rtfs(s, d)$files))$rows
+  expect_false("VS" %in% now$output_id)
+  expect_identical(combine_batch_reports(s, b), was)
+  res <- combine_batch(s, b, output_ids = c("DM", "VS"))
+  expect_identical(res$included$title, was$title[match(c("DM", "VS"), was$output_id)])
+  # (the set as it is now)
+  r <- combine_batch_reports(s, b, set = "Topline")
+  expect_identical(r$output_id[r$in_set], "DM")
+  expect_error(combine_batch_reports(s, b, set = "Nope"), "no report set Nope")
+  # (a run with no copy: the study's)
+  expect_identical(.combine_spec_dir(s, d), d)
+  unlink(file.path(d, "study.yml"))
+  expect_identical(.combine_spec_dir(s, d), s$path)
+})
+
 test_that("combine_batch(): no run that made reports, a run that is not one: an error", {
   local_home()
   s <- cb_study("CB2")

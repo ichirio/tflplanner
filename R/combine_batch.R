@@ -8,7 +8,8 @@
 #' run made it well.  The SPEC's part -- the TOC's order, its lines, a report
 #' set's reports -- is [tflspec::tfl_combine_rtf()]'s; these functions pick
 #' the run, leave out what it did not make well and keep the file with the
-#' run.
+#' run.  The titles, numbers and order are those of the run: the SPEC is
+#' the copy in the run's folder, not the study's as it is now.
 #'
 #' * **Not combined, and said:** a report the run did not make, and a report
 #'   whose program failed in the run (its `run.csv`), even if it left a file.
@@ -79,7 +80,7 @@ combine_batch <- function(study, batch = NULL, output_ids = NULL, set = NULL,
   if (!length(output_ids)) stop("combine_batch(): no report to combine.", call. = FALSE)
   rtf <- .combine_run_rtfs(study, dir, exclude = out)
   # (toc_title NULL: tflspec's default, rtfreporter's)
-  args <- list(study$path, rtf$files, output_ids = output_ids, output_file = out,
+  args <- list(.combine_spec_dir(study, dir), rtf$files, output_ids = output_ids, output_file = out,
                overwrite = overwrite, cover = cover, toc = toc)
   if (!is.null(toc_title)) args$toc_title <- toc_title
   # (not given: tflspec's default, the book's page number; NULL: none)
@@ -95,12 +96,29 @@ combine_batch <- function(study, batch = NULL, output_ids = NULL, set = NULL,
 combine_batch_reports <- function(study, batch = NULL, set = NULL) {
   dir <- .combine_run_dir(study, batch)
   rtf <- .combine_run_rtfs(study, dir)
-  r <- suppressMessages(tflspec::tfl_combine_rtf(study$path, rtf$files, set = set,
+  r <- suppressMessages(tflspec::tfl_combine_rtf(.combine_spec_dir(study, dir), rtf$files,
                                                   output_file = NULL))$rows
+  # (a report set is the study's as it is now: it chooses, it is not printed)
+  if (!is.null(set)) {
+    sets <- batch_sets(study$planner)
+    if (!set %in% names(sets)) {
+      stop(sprintf("combine_batch_reports(): no report set %s in the study (batch_sets()).", set),
+           call. = FALSE)
+    }
+    r$in_set <- r$output_id %in% sets[[set]]
+  }
   state <- ifelse(r$output_id %in% rtf$failed, "failed", ifelse(is.na(r$rtf), "not made", "ok"))
   data.frame(output_id = r$output_id, number = r$number, title = r$title, state = state,
              in_set = if (is.null(r$in_set)) rep(TRUE, nrow(r)) else r$in_set,
              stringsAsFactors = FALSE)
+}
+
+# The folder whose SPEC says what a run's reports are: the run's own, with
+# the copy of the SPEC it ran (a run is of its time: a title changed since is
+# not on its pages); the study's when the run has none
+.combine_spec_dir <- function(study, dir) {
+  if (file.exists(file.path(dir, "study.yml")) &&
+      dir.exists(file.path(dir, study_layout()[["spec"]]))) dir else study$path
 }
 
 # The folder of an official run that made reports (`batch`; NULL: the newest
