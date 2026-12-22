@@ -16,6 +16,9 @@
                         table = "Table", listing = "Listing", figure = "Figure",
                         data = "Data", program = "Programs", spec = "Definition files")
 .review_level_words <- c(error = "errors", check = "to check", hand = "to set by hand")
+# the same, counted ("2 to check")
+.review_count_words <- c(error = "%d errors", check = "%d to check", hand = "%d to set by hand")
+.review_count <- function(n, level, t) sprintf(t(.review_count_words[[level]]), n)
 .review_level_class <- c(error = "text-danger", check = "text-warning",
                          hand = "text-secondary")
 
@@ -51,6 +54,28 @@ review_ui <- function(id, lang = "en") {
         DT::DTOutput(ns("table")))))
 }
 
+# Where each row of a review is, as the list shows it: "analysis . id . field"
+.review_where <- function(r, t = tr) {
+  vapply(seq_len(nrow(r)), function(i) {
+    # (the scope word in the app's language: "review-scope:<word>" in the
+    # translations; as it is when there is none, as a sheet's name)
+    sc <- r$sheet[i]
+    k <- paste0("review-scope:", sc)
+    if (!identical(t(k), k)) sc <- t(k)
+    p <- c(sc, r$row[i], r$field[i])
+    paste(p[nzchar(p)], collapse = " \u00b7 ")
+  }, "")
+}
+
+# The errors of a report's analyses in a review, as its list says them:
+# "where: message" (none: character())
+.review_ard_errors <- function(r, output_id, t = tr) {
+  if (is.null(r) || !nrow(r)) return(character())
+  r <- r[r$level == "error" & r$area == "ard" & r$output_id %in% output_id, , drop = FALSE]
+  if (!nrow(r)) return(character())
+  unique(paste0(.review_where(r, t), ": ", gsub("\n\\s*", " ", r$message)))
+}
+
 # The module's server.  `review()` the review (a tfl_review in the app's
 # language), `rows()` the report list's rows (the picker's); `jump(row)`,
 # `run_light()`, `run_data()`, `run_deep()` the app's.
@@ -78,7 +103,7 @@ review_server <- function(id, review, rows, jump, run_light, run_data,
         session, "levels",
         choiceNames = lapply(names(.review_level_words), function(l) shiny::span(
           shiny::span(class = .review_level_class[[l]], "\u25cf"), " ",
-          sprintf("%d %s", n[[l]], t(.review_level_words[[l]])))),
+          .review_count(n[[l]], l, t))),
         choiceValues = names(.review_level_words),
         selected = shiny::isolate(input$levels) %||% names(.review_level_words),
         inline = TRUE)
@@ -103,15 +128,7 @@ review_server <- function(id, review, rows, jump, run_light, run_data,
     output$table <- DT::renderDT({
       r <- shown()
       shiny::req(!is.null(r))
-      where <- vapply(seq_len(nrow(r)), function(i) {
-        # (the scope word in the app's language: "review-scope:<word>" in the
-        # translations; as it is when there is none, as a sheet's name)
-        sc <- r$sheet[i]
-        k <- paste0("review-scope:", sc)
-        if (!identical(t(k), k)) sc <- t(k)
-        p <- c(sc, r$row[i], r$field[i])
-        paste(p[nzchar(p)], collapse = " \u00b7 ")
-      }, "")
+      where <- .review_where(r, t)
       dot <- sprintf('<span class="%s" title="%s">\u25cf</span>',
                      .review_level_class[r$level], htmltools::htmlEscape(t(.review_level_words[r$level])))
       d <- data.frame(level = dot,

@@ -317,9 +317,27 @@
   }
   if (is.null(probs)) return(NULL)
   if (nrow(refused)) {
+    # (the columns a newer tflspec adds, `settled_by`: blank for these rows)
+    for (m in setdiff(names(probs), names(refused))) refused[[m]] <- ""
     probs <- rbind(refused[names(probs)], probs)
     rownames(probs) <- NULL
   }
+  # (the fix text, the repairs and each report's first problem are made of
+  # these: all go to the agent, so they name no subject, 6-6-4-3-2)
+  if ("message" %in% names(probs)) {
+    gate <- .ai_gate(path)
+    # (a build's message is R's on the data: its quoted values go too; a
+    # check of the SPEC quotes the correction, which stays)
+    built <- probs$part %in% "build"
+    probs$message[built] <- gate(probs$message[built])
+    probs$message[!built] <- gate(probs$message[!built], quoted = FALSE)
+  }
+  # the rows only the user can settle (tflspec's `settled_by` = "user": the
+  # company's own words in the pages' headers, say) are no reason to send a
+  # draft back: the levels, the fix texts and the problems are those of the
+  # other rows; the marked ones are kept apart, for the person (`settled`)
+  sp <- .ai_split_settled(probs)
+  probs <- sp$rest
   reports <- tryCatch(tflspec::tfl_check_reports(probs), error = function(e) NULL)
   fix <- tryCatch(tflspec::tfl_check_fix_text(probs, language = .ai_fix_language(path)),
                   error = function(e) character())
@@ -327,7 +345,25 @@
   keep <- c("output_id", "level", "part", "item", "message")
   pb <- if (is.data.frame(probs) && all(keep %in% names(probs)))
     probs[probs$level %in% c("error", "warning"), keep, drop = FALSE]
-  list(reports = reports, fix = fix, problems = pb)
+  list(reports = reports, fix = fix, problems = pb, settled = sp$settled)
+}
+
+# The check's rows (`probs`, tflspec::tfl_check_spec()'s) in two: `rest`, the
+# rows a draft can settle (all of them for a tflspec without the column
+# `settled_by`), and `settled`, the error and warning rows marked
+# `settled_by` "user" (output_id, part, item, message): what is for the
+# person to set
+.ai_split_settled <- function(probs) {
+  none <- data.frame(output_id = character(), part = character(), item = character(),
+                     message = character(), stringsAsFactors = FALSE)
+  if (!is.data.frame(probs) || !"settled_by" %in% names(probs)) return(list(rest = probs, settled = none))
+  user <- probs$settled_by %in% "user" & probs$level %in% c("error", "warning")
+  rest <- probs[!user, , drop = FALSE]
+  attr(rest, "ids") <- attr(probs, "ids")
+  attr(rest, "kinds") <- attr(probs, "kinds")
+  attr(rest, "outputs_dir") <- attr(probs, "outputs_dir")
+  list(rest = rest,
+       settled = if (any(user)) unique(probs[user, names(none), drop = FALSE]) else none)
 }
 
 # The fix text's language: the study's (study.yml's ai: language), "ja" for

@@ -56,3 +56,5 @@
 "Requests, decisions and draft specs do not change. The old files stay in ai/.backup/.","依頼・決定・帳票 SPEC 案は変わりません。前のファイルは ai/.backup/ に残ります。"
 "AI instruction files remade for tflplanner %s / tflspec %s.","AI への指示のファイルを tflplanner %s／tflspec %s で作り直しました。"
 "AI instruction files remade for tflplanner %s / tflspec %s; the old ones are in %s/","AI への指示のファイルを tflplanner %s／tflspec %s で作り直しました。前のファイルは %s/ にあります。"
+"The agent reads, on this PC: the prompt files in ai/, each report's program, the numbers in its tables, and the pictures of its figures (not of a figure that shows single subjects). Those hold no rows of single subjects and no subject IDs. The built files (a listing's RTF, the picture of such a figure) do hold them: the agent is told not to open them.","エージェントがこの PC で読む物: ai/ のプロンプトのファイル、帳票のプログラム、表の数値、図の画像（被験者ごとが分かる図は除く）。これらに被験者ごとの行と被験者の ID は入りません。作成した帳票のファイル（Listing の RTF、除いた図の画像）には入るので、エージェントには開かないよう指示しています。"
+"You let the agent open the ADaM folder (agent_reads): it can read the subjects' rows and IDs there.","エージェントに ADaM フォルダーを開くことを許可しています（agent_reads）。そこでは被験者ごとの行と ID を読めます。"

@@ -175,7 +175,8 @@ test_that("every shipped example draft checks clean: no ERROR or WARNING, built"
   withr::local_options(tflspec.outputs_dir = file.path("ai", "spec", "outputs"))
   st <- tflspec::tfl_read_study_spec(d)
   p <- suppressWarnings(tflspec::tfl_check_spec(st, build = TRUE))
-  bad <- p[p$level %in% c("error", "warning"), , drop = FALSE]
+  # (the rows only the user can settle, tflspec's `settled_by`, are no fault of a draft)
+  bad <- p[p$level %in% c("error", "warning") & !p$settled_by %in% "user", , drop = FALSE]
   expect_identical(nrow(bad), 0L, info = paste(bad$output_id, bad$message, collapse = "\n"))
   # the drafts' own check agrees: every report OK
   r <- suppressMessages(tfl_ai_collect_answers(d))
@@ -196,4 +197,60 @@ test_that("#1185: the last check is kept on disk until a draft changes", {
   expect_identical(k$time, co$time)
   writeLines("output_id: T-1\ntitle: changed", file.path(d, "ai", "spec", "outputs", "T-1.yml"))
   expect_null(.ai_check_kept(d))
+})
+
+test_that("a new study's sample COMPANY / STATUS: the draft is accepted and the person is told of them", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- dc_study(withr::local_tempdir())
+  chk <- .ai_check_drafts(d)
+  skip_if_not(exists(".check_settled_by", asNamespace("tflspec")), "this tflspec has no settled_by column")
+  # every report OK, no fix text, the two words kept apart for the person
+  expect_true(all(chk$reports$level == "OK"))
+  expect_length(chk$fix, 0L)
+  expect_setequal(chk$settled$item, c("{COMPANY}", "{STATUS}"))
+  expect_false(any(grepl("COMPANY", chk$problems$message, fixed = TRUE)))
+  txt <- .ai_settled_text(chk$settled, "en")
+  expect_true("## To set by hand" %in% txt)
+  expect_true(any(grepl("{COMPANY}", txt, fixed = TRUE)))
+  expect_true(any(grepl("\u624b\u3067\u8a2d\u5b9a", .ai_settled_text(chk$settled, "ja"), fixed = TRUE)))
+})
+
+test_that("the rows only the user can settle are kept apart; a real warning still sends the draft back", {
+  rows <- function(...) {
+    p <- tflspec:::.check_rows(...)
+    p
+  }
+  p <- rows(output_id = c("A", "A", "B", "B"), part = c("page", "page", "page", "data"),
+            item = c("{COMPANY}", "{STATUS}", "{COMPANY}", "data$population"),
+            level = "warning", message = c("sample company", "sample status", "sample company", "a real one"))
+  p$settled_by <- c("user", "user", "user", "")
+  attr(p, "ids") <- c("A", "B")
+  sp <- .ai_split_settled(p)
+  expect_identical(sp$rest$item, "data$population")
+  expect_identical(sp$settled$item, c("{COMPANY}", "{STATUS}", "{COMPANY}"))
+  lv <- tflspec::tfl_check_reports(sp$rest)
+  expect_identical(stats::setNames(lv$level, lv$output_id), c(A = "OK", B = "WARNING"))
+  # a tflspec without the column: nothing is the user's
+  old <- p[, 1:5]
+  attr(old, "ids") <- c("A", "B")
+  expect_identical(nrow(.ai_split_settled(old)$rest), 4L)
+  expect_identical(nrow(.ai_split_settled(old)$settled), 0L)
+  expect_identical(.ai_settled_text(.ai_split_settled(old)$settled), character())
+})
+
+test_that("what is left for the person to set (ai/status.md) names no subject either", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- dc_study(withr::local_tempdir())
+  id <- .ai_subject_ids(d)$all[[1L]]
+  p <- tflspec:::.check_rows(output_id = c("T-1", "T-1"), part = c("page", "data"), item = c("{COMPANY}", "where"),
+                             level = "warning", message = sprintf(c("sample company %s", "see subject %s"), id))
+  p$settled_by <- c("user", "")
+  attr(p, "ids") <- "T-1"
+  testthat::local_mocked_bindings(tfl_check_spec = function(...) p, .package = "tflspec")
+  chk <- .ai_check_drafts(d)
+  txt <- .ai_settled_text(chk$settled, "en")
+  expect_true(any(grepl("sample company", txt, fixed = TRUE)))
+  expect_false(any(grepl(id, c(txt, chk$fix, chk$problems$message), fixed = TRUE)))
 })
