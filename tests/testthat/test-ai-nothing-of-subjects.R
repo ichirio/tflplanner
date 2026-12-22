@@ -100,12 +100,14 @@ subj_listing <- function() {
     "        - {fn: listing_col, args: {vars: [AEBODSYS, AEDECOD], label: SOC / PT}}",
     "        - {fn: listing_col, args: {vars: [ASTDY], label: Start day}}")
 }
-subj_own_code <- "template: [tflspec_v1/page_standard, tflspec_v1/style_figure]"
+subj_own_code <- "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_figure]}"
 subj_figure <- function() {
   c("id: F-14-2-2", "kind: figure", "label: ALT by Subject", subj_own_code,
-    "data: [{id: df, from: ADLB, population: SAF, where: !r 'PARAMCD == \"ALT\"'}]",
+    "data: [{id: adlb_sub, from: ADLB, population: SAF, where: !r 'PARAMCD == \"ALT\"'}]",
     "content:",
-    "  - layer_code: {code: !r 'p <- ggplot2::ggplot(df, ggplot2::aes(ADY, AVAL, colour = USUBJID)) + ggplot2::geom_line()'}")
+    "  - ggplot: {data: !r adlb_sub, mapping: {x: ADY, \"y\": AVAL, colour: USUBJID}}",
+    "  - geom_line: {}",
+    "  - rtfplot: {render_dpi: 100}")
 }
 
 # Two figures of the labs: a waterfall whose data keeps no id before the
@@ -113,9 +115,12 @@ subj_figure <- function() {
 subj_waterfall <- function() {
   c("id: F-14-2-2", "kind: figure", "label: Change in ALT", subj_own_code,
     "data: [{id: adlb_sub, from: ADLB, population: SAF, where: !r 'PARAMCD == \"ALT\" & !is.na(CHG)'}]",
-    "content: !r |-",
-    "  w <- data.frame(n = seq_len(nrow(adlb_sub)), chg = sort(adlb_sub$CHG, decreasing = TRUE))",
-    "  content <- ggplot2::ggplot(w, ggplot2::aes(n, chg)) + ggplot2::geom_col()")
+    "content:",
+    "  - ggplot:",
+    "      data: !r 'dplyr::select(dplyr::mutate(adlb_sub, n = dplyr::row_number(dplyr::desc(CHG))), n, chg = CHG)'",
+    "      mapping: {x: n, \"y\": chg}",
+    "  - geom_col: {}",
+    "  - rtfplot: {render_dpi: 100}")
 }
 subj_trend <- function() {
   c("id: F-14-2-2", "kind: figure", "label: Mean ALT over Time",
