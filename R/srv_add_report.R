@@ -1357,7 +1357,7 @@
         fid <- if (identical(a, "population") && is.null(prm[[a]])) "tpl_report_pop" else
           if (identical(a, "data") && own_data) "tpl_data_ds" else tpl_iid(tp$name, a)
         shiny::tagList(if (k > 1L) ", ", shiny::tags$a(
-          href = "#", class = "alert-link",
+          href = "#", class = "alert-link", .noWS = "outside",
           onclick = sprintf("Shiny.setInputValue('tpl_goto_missing', '%s', {priority: 'event'}); setTimeout(function() { var e = document.getElementById('%s'); e = e && (e.closest('.rp-tpl-arg-row') || e.closest('.form-group') || e); if (e) e.scrollIntoView({block: 'center'}); }, 400); return false;",
                             sec, fid),
           sprintf("%s (%s)", a, t(.step_labels[[sec]]))))
@@ -1638,7 +1638,11 @@
     old <- tpl_data_res()
     if (!is.null(old) && identical(old[c("id", "code", "again")], w)) return()
     dc <- w$code
-    r <- if (!is.null(dc$error)) list(objects = list(), error = dc$error) else
+    # (a required value still empty: said as the head says it, not tflspec's
+    # words -- it is put in the builder, 2-4-1)
+    miss <- .tpl_missing_report(rv$p, w$id)
+    r <- if (length(miss)) list(objects = list(), error = .tpl_missing_say(miss, t)) else
+      if (!is.null(dc$error)) list(objects = list(), error = dc$error) else
       tryCatch({
         # (a data part alone: after the study's setup, as its program runs it)
         run <- if (isTRUE(dc$setup)) c(.source_study_setup_line("globalenv()"), dc$run) else dc$run
