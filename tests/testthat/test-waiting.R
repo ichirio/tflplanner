@@ -8,6 +8,8 @@ test_that("what waits is applied once, at the pause or when taken in; a drawing'
     .waiting(session, shiny::reactive(list(id = shiny::req(input$id), x = input$x)), ms = 250, drawn = drawn,
              apply = function(v) got[[length(got) + 1L]] <<- v)
   }, {
+    # (the app has run once before a form is drawn)
+    session$flushReact()
     session$setInputs(id = "A", x = 1)
     # (drawn just now: nothing to take)
     .waiting_take(session)
