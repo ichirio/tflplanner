@@ -322,7 +322,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     log_lines <<- c(log_lines, sub("\n$", "", conditionMessage(m)))
     invokeRestart("muffleMessage")
   }
-  # (6-6-4-3-1: what goes to the AI names no subject, R/ai_subjects.R: the
+  # (6-6-4-3-2: what goes to the AI names no subject, R/ai_subjects.R: the
   # problems, the build log and the warnings the agent sees in its terminal)
   gate <- .ai_gate(here)
   log_warning <- function(w) {
@@ -593,7 +593,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   # (the packages whose version changes what a program makes: a new one
   # builds every report again)
   # ("facts 2": what the facts beside an RTF or a PNG hold changed,
-  # 6-6-4-3-1 -- those of a run before are made again)
+  # 6-6-4-3-2 -- those of a run before are made again)
   paste("facts 2", md5(tflspec::.study_path(c("study", "data", "defaults"))), md5(tpl), adam,
         "tflspec", pk("tflspec"), "rtfreporter", pk("rtfreporter"), "cards", pk("cards"),
         "cardx", pk("cardx"), "ggplot2", pk("ggplot2"), sep = "|")

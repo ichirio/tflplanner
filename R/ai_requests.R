@@ -707,7 +707,7 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
            drafts = drafts_of(ids))
       next
     }
-    # (before the repair is written: no subject in it, 6-6-4-3-1)
+    # (before the repair is written: no subject in it, 6-6-4-3-2)
     pr$problem <- gate(pr$problem)
     err <- pr[pr$severity == "error", , drop = FALSE]
     wrote <- NULL

@@ -1,5 +1,5 @@
 # ============================================================================
-#  Nothing about single subjects goes to the AI (06-ai.md 6-6-4-3-1)
+#  Nothing about single subjects goes to the AI (06-ai.md 6-6-4-3-2)
 # ----------------------------------------------------------------------------
 #  "The AI" is what tfl_ai_api_run() sends and what an agent reads under
 #  ai/.  The gate is here and is used where those files are written

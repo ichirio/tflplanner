@@ -632,7 +632,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
     got <- tryCatch(readRDS(inp$out), error = function(e) NULL)
     if (is.list(got) && "res" %in% names(got)) {
       # (what the check's R said goes into the repair sent and the logs
-      # under ai/: no subject, 6-6-4-3-1)
+      # under ai/: no subject, 6-6-4-3-2)
       gate <- .ai_gate(study_dir)
       if (inherits(got$res, "error")) got$res$message <- gate(conditionMessage(got$res))
       got$warnings <- gate(got$warnings)
@@ -763,7 +763,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
         "=== FILE: ", .ai_from_study(ai, f), " ===\n", sub("\n+$", "", .aitab_read_text(f)), "\n"))
     }
     png <- if (!is.na(rows$png[i])) file.path(study_dir, rows$png[i]) else NA_character_
-    # (a figure that shows single subjects, 6-6-4-3-1, or with no facts to
+    # (a figure that shows single subjects, 6-6-4-3-2, or with no facts to
     # say it does not: no picture)
     if (lv >= 3L && identical(rows$type[i], "figure") && !is.na(png) && file.exists(png) &&
         .ai_picture_goes(png)) {
@@ -960,7 +960,7 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
   if (length(max_tokens) != 1L || length(mt) != 1L || is.na(mt) || mt < 1L || mt != max_tokens) {
     .ai_api_stop("`max_tokens` is a whole number, 1 or more.")
   }
-  # 6-6-4-3-2: what is sent, said once before anything else
+  # 6-6-4-3-1: what is sent, said once before anything else
   message(.ai_sends_api)
   # 6-2-7-4: instruction files of another version made again before the
   # send; in the job of tfl_ai_api_start() only said (the start made them

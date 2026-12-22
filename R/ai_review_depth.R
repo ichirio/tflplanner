@@ -47,7 +47,7 @@
 # cells (level 2), then its pages as R lays them out (level 3).  `doc`:
 # the report as built (tfl_report()).  A listing, or a table with a
 # subject's id (`ids`) in a cell, gives no cell text: counts only
-# (6-6-4-3-1, .ai_table_facts()'s `hidden`).
+# (6-6-4-3-2, .ai_table_facts()'s `hidden`).
 .ai_table_facts <- function(doc, id, ids = character(), listing = FALSE) {
   lay <- suppressWarnings(rtfreporter::rtf_layout(doc))
   geo <- .ai_page_geometry(doc)
@@ -244,7 +244,7 @@
   over <- FALSE
   texts <- lapply(segs, .ai_page_texts, sections = sections)
   # (rows of subjects: a title or a footnote that changes with the page may
-  # name them, 6-6-4-3-1)
+  # name them, 6-6-4-3-2)
   differs <- if (hidden) vapply(names(texts[[1L]]), function(k) length(unique(lapply(texts, `[[`, k))) > 1L, NA)
   said <- function(k, x) {
     if (isTRUE(differs[k])) return(sprintf("  %s: differs from page to page (not shown)", k))

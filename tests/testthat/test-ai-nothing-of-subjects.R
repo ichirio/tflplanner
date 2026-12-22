@@ -83,7 +83,7 @@ test_that("what the API route sends holds no subject's ID or date: the request, 
   expect_identical(ident_found(a, sent), character())
 })
 
-# ---- what the run writes under ai/ (6-6-4-3-1) ------------------------------------
+# ---- what the run writes under ai/ (6-6-4-3-2) ------------------------------------
 
 # A listing of the adverse events and a figure with a line a subject, as
 # drafts of reports the sample study asks for

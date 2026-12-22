@@ -321,7 +321,7 @@
     rownames(probs) <- NULL
   }
   # (the fix text, the repairs and each report's first problem are made of
-  # these: all go to the agent, so they name no subject, 6-6-4-3-1)
+  # these: all go to the agent, so they name no subject, 6-6-4-3-2)
   if ("message" %in% names(probs)) probs$message <- .ai_gate(path)(probs$message)
   reports <- tryCatch(tflspec::tfl_check_reports(probs), error = function(e) NULL)
   fix <- tryCatch(tflspec::tfl_check_fix_text(probs, language = .ai_fix_language(path)),

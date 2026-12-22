@@ -165,7 +165,7 @@ ai_api_jobs_server <- function(input, output, session, path, t, guarded = identi
     p <- path()
     if (is.null(p)) return(NULL)
     d <- jobs()
-    # (what is sent, before the first send, 6-6-4-3-2)
+    # (what is sent, before the first send, 6-6-4-3-1)
     said <- shiny::div(class = "small text-muted ai-sends", .ai_api_sends_said(t))
     head <- shiny::span(class = "me-auto", with_tip(
       paste0(t("API sends"), " (tfl_ai_api_jobs)"),

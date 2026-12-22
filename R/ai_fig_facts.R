@@ -7,7 +7,7 @@
 #  open the PNG looks at it; one that cannot (an editor's agent that reads
 #  text only) reads this file -- and both compare it with the shell.
 #  A figure that shows single subjects (.ai_fig_shows()) has no text of its
-#  ticks or legends here, and its picture is not sent (6-6-4-3-1).
+#  ticks or legends here, and its picture is not sent (6-6-4-3-2).
 # ============================================================================
 
 # The plots of a patchwork, or the one plot

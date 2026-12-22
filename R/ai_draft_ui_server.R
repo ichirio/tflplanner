@@ -1481,7 +1481,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
   })
 }
 
-# What an agent reads on this PC, in a line (6-6-4-3-2); `reads`: the files
+# What an agent reads on this PC, in a line (6-6-4-3-1); `reads`: the files
 # it may open besides ai/ (agent_reads): the ADaM's hold the subjects' rows
 .ai_agent_reads_said <- function(reads, t) {
   paste(c(t("The agent reads, on this PC: the prompt files in ai/, each report's program, the numbers in its tables, and the pictures of its figures (not of a figure that shows single subjects). Those hold no rows of single subjects and no subject IDs. The built files (a listing's RTF, the picture of such a figure) do hold them: the agent is told not to open them."),
@@ -1489,7 +1489,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
         collapse = " ")
 }
 
-# What the API is sent, in a line (6-6-4-3-2)
+# What the API is sent, in a line (6-6-4-3-1)
 .ai_api_sends_said <- function(t) {
   t("The API is sent: the prompt files, each report's program, the numbers in its tables, and the pictures of its figures. Never sent: rows of single subjects and their IDs.")
 }
