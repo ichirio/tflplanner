@@ -57,12 +57,10 @@
   # `fields`: input id = label.  `extra`: ids of other fields to clear.
   dlg_require <- function(fields, extra = character()) {
     miss <- .dlg_missing(fields, input)
-    session$sendCustomMessage("rp-dlg-mark",
-                              list(all = as.list(c(names(fields), extra)),
-                                   mark = as.list(names(miss))))
-    if (!length(miss)) return(TRUE)
-    notify(.dlg_message(unname(miss), t), "warning")
-    FALSE
+    # (the message in the dialog, above its buttons, #1203 G8)
+    .dlg_say(session, names(miss), c(names(fields), extra),
+             if (length(miss)) .dlg_message(unname(miss), t))
+    length(miss) == 0L
   }
   guarded <- function(expr, note_id = NULL, duration = NULL) {
     # the detail (the calls) goes to the console / log; the screen gets
@@ -246,12 +244,12 @@
                                    basename(dl$changed$to)), collapse = ", ")),
                               type = "warning", duration = .note_secs, id = "study_note_data_yml")
     }
-    # a report's argument saved as R code text by the card before 2026-11-10
+    # a report's argument saved as R code text by an older card
     # (rtfreporter#958): said on open
     dp <- tryCatch(.deparsed_args(s$planner$spec$outputs %||% list()),
                    error = function(e) NULL)
     if (!is.null(dp) && nrow(dp)) {
-      shiny::showNotification(sprintf(t("These arguments hold R code saved as text (list(structure(...), so their cells print that text: %s. They were written by the template card of a tflplanner before 2026-11-10. Run the AI step for these reports again, or put the values back from the YAML files the AI wrote (spec/outputs/<id>.yml)."),
+      shiny::showNotification(sprintf(t("These arguments hold R code saved as text (list(structure(...), so their cells print that text: %s. They were written by the template card of an older tflplanner. Run the AI step for these reports again, or put the values back from the YAML files the AI wrote (spec/outputs/<id>.yml)."),
                                       paste(paste0(dp$output_id, ": ", dp$where), collapse = ", ")),
                               type = "warning", duration = .note_secs, id = "study_note_deparsed")
     }
@@ -1396,8 +1394,7 @@
       if (!nzchar(trimws(input$ns_id %||% ""))) {
         dlg_require(c(ns_id = t("Study ID (the folder name: letters, digits . _ -)")))
       } else {
-        session$sendCustomMessage("rp-dlg-mark", list(all = list("ns_id"), mark = list("ns_id")))
-        notify(msg, "warning")
+        .dlg_say(session, "ns_id", msg = msg)
       }
       return()
     }

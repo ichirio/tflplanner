@@ -79,7 +79,7 @@ test_that("every parameter of every template is drawn on the card, but the hidde
   # (the series' templates: there are no others, tflspec#1340)
   nms <- unlist(lapply(report_types(), function(k) .tpl_list(k)$name))
   expect_gt(length(nms), 0L)
-  known <- c("population", "data", "columns", "chips", "choice", "choices", "flag", "levels",
+  known <- c("columns", "chips", "choice", "choices", "flag", "levels",
              "list", "number", "text", "var", "vars", "pick", "picks", "table", "r", "lines")
   for (n in nms) {
     for (a in .tpl_shown(.tpl_params(n))) {
