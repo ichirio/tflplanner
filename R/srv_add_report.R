@@ -223,14 +223,18 @@
     dir <- rv$study$path
     session$onFlushed(function() later::later(function() tpl_warm_on(dir)), once = TRUE)
   })
+  tpl_no_series <- function() {
+    dir <- shiny::isolate(rv$study$path)
+    !is.null(dir) && !nrow(.tpl_copied_lister(dir)())
+  }
   tpl_modal_ui <- function() {
     # (the list as a tree: the kind's templates by what each extends, then
     # page and look, spec 2-4-7-1)
     dir <- shiny::isolate(rv$study$path)
     # (a study that has no copy of a series: that first, spec 2-3-1-2)
-    if (!is.null(dir) && !nrow(.tpl_copied_lister(dir)())) {
+    if (tpl_no_series()) {
       return(shiny::div(
-        class = "alert alert-secondary py-1 small",
+        id = "add_no_series", class = "alert alert-secondary py-1 small",
         t("The study has no copy of a template series. Copy the series first, then choose a template."), " ",
         .btn("add_copy_series", t("Copy the series into the study"), class = "btn-sm btn-outline-secondary")))
     }

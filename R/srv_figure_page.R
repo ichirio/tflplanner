@@ -446,13 +446,16 @@
     notify(t("The series is copied into the study."), "message")
     copy_ver(copy_ver() + 1L)
   })
-  # (from the add dialog: it opens again, with the series' templates)
+  # (from the add dialog: the templates take the place of the advice, what
+  # was typed stays, and OK can be pressed)
   shiny::observeEvent(input$add_copy_series, {
     r <- guarded(.pgs_copy_series(.pgs_spec(rv$p)))
     if (is.null(r)) return()
     notify(t("The series is copied into the study."), "message")
     copy_ver(copy_ver() + 1L)
-    ask_id(t("Add a report"), "add_ok", type = TRUE)
+    shiny::insertUI("#add_no_series", "afterEnd", tpl_modal_ui(), immediate = TRUE)
+    shiny::removeUI("#add_no_series", immediate = TRUE)
+    shiny::updateActionButton(session, "add_ok", disabled = FALSE)
   })
   # -- the dialog: a style definition of the study's copy, on the same form
   pat_now <- shiny::reactiveVal(NA_character_)
@@ -695,7 +698,9 @@
           if (is.na(v)) "" else v
         })),
       footer = shiny::tagList(shiny::modalButton(t("Cancel")),
-                              .btn(button, "OK", class = "btn-primary")),
+                              # (no template to choose yet: nothing to make)
+                              .btn(button, "OK", class = "btn-primary",
+                                   disabled = type && tpl_no_series())),
       easyClose = TRUE))
   }
   after_id_change <- function(p, id) {

@@ -119,6 +119,8 @@ $(document).on('shiny:value', function(e) {
 .pg-grid > .pg-field:has(select) { flex-basis: auto; min-width: 9rem; }
 .pg-grid.pg-info { display: grid; }
 .pg-card { container-type: inline-size; }
+/* read only (no copy of the series): nothing that changes a value */
+fieldset[disabled] .pg-act, fieldset[disabled] .pg-token-add { display: none; }
 .pg-grid.pg-grid-4 { gap: .4rem .5rem; margin-bottom: .4rem; }
 /* (the paper's two rows: two text boxes a line, as two selects are) */
 .pg-grid.pg-grid-4 > .pg-field:not(:has(select)) { flex-basis: calc(50% - .5rem); }
