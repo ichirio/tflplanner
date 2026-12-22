@@ -9,10 +9,16 @@
 #   page sends back first are the drawing's, not an edit: ready() is FALSE
 #   until `settle` seconds after the drawing was sent
 #   (session$userData$form_settle overrides it; 0 in the tests: ready once
-#   the drawing is flushed).
+#   the drawing is flushed), or until a field says another value than the
+#   one it said first (field()): that is an edit, whenever it comes.
 # - wait(): the same form drawn again: its values coming back are not an
 #   edit either (ready() FALSE again for `settle` seconds).
-# - wrote(p): a write of the form's, `p` the study after it.
+# - wrote(p, before): a write of the form's, `p` the study after it and
+#   `before` as it was: what others wrote in between is not the form's.
+# - field(id, value): what a field says now (NULL: nothing), told as it
+#   comes.  has(id): the field is on the page, so that nothing is its value:
+#   it was emptied.  A field that has said nothing yet is not drawn, or
+#   cannot show the value it stands for: its value is kept.
 # - changed(): the form has written since it was opened.
 # - rebase(p): the study saved, or its changes discarded: Undo goes back to
 #   `p` from now on (what the form wrote before is no longer its to undo).
@@ -23,33 +29,60 @@
   e$open <- function(p) {
     e$p0 <- p
     e$mine <- NULL
+    e$steps <- list()
     e$wait()
   }
   e$wait <- function() {
     e$s <- session$userData$form_settle %||% settle
     e$t0 <- Inf
+    e$edited <- FALSE
     session$onFlushed(function() e$t0 <- as.numeric(Sys.time()), once = TRUE)
     invisible()
   }
-  e$ready <- function() !is.null(e$t0) && as.numeric(Sys.time()) - e$t0 >= e$s
-  e$wrote <- function(p) e$mine <- p
+  e$ready <- function() !is.null(e$t0) && (e$edited || as.numeric(Sys.time()) - e$t0 >= e$s)
+  e$wrote <- function(p, before = e$mine %||% e$p0) {
+    # (writes one after another are one step)
+    n <- length(e$steps)
+    if (n && identical(e$steps[[n]]$after, before)) e$steps[[n]]$after <- p else
+      e$steps <- c(e$steps, list(list(before = before, after = p)))
+    e$mine <- p
+  }
+  e$said <- new.env(parent = emptyenv())
+  # (the observer of the fields runs once more when the form is ready: what
+  # was set before that is taken in then)
+  e$again <- function() if (!is.null(e$t0) && !e$ready()) shiny::invalidateLater(max(100, e$s * 1000))
+  e$field <- function(id, value) {
+    first <- e$said[[id]]
+    if (!is.null(first)) {
+      if (!identical(first[[1L]], value)) e$edited <- TRUE
+    } else if (!is.null(value)) e$said[[id]] <- list(value)
+  }
+  e$has <- function(id) !is.null(e$said[[id]])
   e$changed <- function() !is.null(e$mine)
   e$rebase <- function(p) {
     if (!is.null(e$p0)) {
       e$p0 <- p
       e$mine <- NULL
+      e$steps <- list()
     }
     invisible()
   }
-  e$revert <- function(now) .form_restore(now, e$p0, e$mine)
-  e$close <- function() e$p0 <- e$mine <- e$t0 <- NULL
+  e$revert <- function(now) {
+    for (x in rev(e$steps)) now <- .form_restore(now, x$before, x$after)
+    now
+  }
+  e$close <- function() {
+    e$p0 <- e$mine <- e$t0 <- NULL
+    e$steps <- list()
+  }
   e
 }
 
 # The study `now` with the parts the form changed (from `p0`, as it was
 # opened, to `mine`, its last write) put back as they were in `p0`: a part
 # is an element of the study (`ard`, `spec` ...) or one of its elements
-# (`ard$analyses`), so what else changed meanwhile stays.
+# (`ard$analyses`), so what else changed meanwhile stays; of a sheet, only
+# the rows the form changed (.form_rows_back()).
 .form_restore <- function(now, p0, mine) {
   if (is.null(mine) || is.null(p0)) return(now)
   is_list <- function(x) is.list(x) && !is.data.frame(x)
@@ -60,7 +93,7 @@
     if (is_list(x0) && is_list(x1)) {
       for (b in union(names(x0), names(x1))) {
         if (identical(x0[[b]], x1[[b]])) next
-        if (is.null(x0[[b]])) now[[a]][[b]] <- NULL else now[[a]][[b]] <- x0[[b]]
+        now[[a]][[b]] <- if (!is.null(x0[[b]])) .form_rows_back(now[[a]][[b]], x0[[b]], x1[[b]])
       }
     } else if (is.null(x0)) {
       now[[a]] <- NULL
@@ -69,4 +102,42 @@
     }
   }
   now
+}
+
+# A sheet `now` with the rows the form changed (from `x0` to `x1`) put back
+# as in `x0`, the other rows as they are now.  The rows are found as the form
+# wrote them, else by their report and ID; `x0` whole when one is found
+# neither way, or for what is no sheet.
+.form_rows_back <- function(now, x0, x1) {
+  # (a column the form was the first to write)
+  for (k in setdiff(names(x1), names(x0))) x0[[k]] <- rep(x1[[k]][NA_integer_], nrow(x0))
+  if (!is.data.frame(now) || !is.data.frame(x0) || !is.data.frame(x1) ||
+        !identical(names(now), names(x1)) || !identical(names(x0), names(x1))) return(x0)
+  row_key <- function(d) {
+    vapply(seq_len(nrow(d)), function(i) paste(deparse(unname(as.list(d[i, , drop = FALSE]))), collapse = ""), "")
+  }
+  k0 <- row_key(x0)
+  k1 <- row_key(x1)
+  if (anyDuplicated(k0) || anyDuplicated(k1)) return(x0)
+  old <- which(!k0 %in% k1)
+  new <- which(!k1 %in% k0)
+  id <- intersect(c("output_id", "analysis_id", "data_id"), names(now))
+  by_id <- function(d) do.call(paste, c(unname(as.list(d[id])), sep = "\r"))
+  at <- match(k1[new], row_key(now))
+  miss <- is.na(at)
+  if (any(miss) && length(id)) at[miss] <- match(by_id(x1[new[miss], , drop = FALSE]), by_id(now))
+  if (anyNA(at) || anyDuplicated(at)) return(x0)
+  if (length(old) == length(new)) {
+    now[at, ] <- x0[old, , drop = FALSE]
+    return(now)
+  }
+  # (a row the form added goes; one it took away comes back where it was)
+  keep <- now[setdiff(seq_len(nrow(now)), at), , drop = FALSE]
+  if (length(old)) {
+    after <- min(nrow(keep), min(old) - 1L)
+    keep <- rbind(keep[seq_len(after), , drop = FALSE], x0[old, , drop = FALSE],
+                  keep[seq_len(nrow(keep) - after) + after, , drop = FALSE])
+  }
+  rownames(keep) <- NULL
+  keep
 }

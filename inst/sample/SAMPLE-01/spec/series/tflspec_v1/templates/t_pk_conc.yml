@@ -58,7 +58,7 @@ params:
     choices: populations
     default: !series population_pk
     step: data
-    tier: usual
+    tier: key
     description: The analysis set adsl_sub keeps (data.yml's populations).
   where:
     type: r
@@ -135,7 +135,7 @@ params:
     choices: vars(pc_sub)
     default: PARAMCD
     step: analysis
-    tier: usual
+    tier: key
     description: The analyte, a page and an analysis each.
   across:
     type: column
@@ -190,7 +190,7 @@ params:
     input: text
     default: "{value:.3s}"
     step: content
-    tier: usual
+    tier: key
     description: A subject's concentration in the listing ({value} the value;
       3 significant digits).
   blq_label:
@@ -252,7 +252,7 @@ params:
       Min: "{min}"
       Max: "{max}"
     step: content
-    tier: usual
+    tier: key
     description: The summary's rows, label to cell template, in order (tokens
       without digits; the digits are formats').
   page_heading:
