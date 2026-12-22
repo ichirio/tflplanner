@@ -646,13 +646,13 @@ studies_root <- function(home = tflplanner_home()) {
         return(invisible(FALSE))
       }
       new$saved <- old$saved %||% new$saved
-      writeLines(enc2utf8(.json(new)), f, useBytes = TRUE)
+      .write_lines_atomic(enc2utf8(.json(new)), f)
       return(invisible(FALSE))
     }
     stamp <- gsub("[^0-9]", "", old$saved %||% format(file.mtime(f)))
     file.copy(f, file.path(dir, "history", paste0(stamp, ".json")))
   }
-  writeLines(enc2utf8(nj), f, useBytes = TRUE)
+  .write_lines_atomic(enc2utf8(nj), f)
   invisible(TRUE)
 }
 

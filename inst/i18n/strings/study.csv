@@ -236,3 +236,4 @@
 "Reports that exist are not changed; convert one from its template card. Reports the AI makes are always minimal.","今ある帳票は変わりません。帳票ごとにテンプレートのカードから変換できます。AI が作る帳票は常に minimal です。"
 "Every argument with its value (full)","すべての引数と値 (full)"
 "Required arguments and those that differ from the defaults (minimal)","必須の引数と、デフォルト値と違う引数だけ (minimal)"
+"Could not write %s: another program (a virus scanner, a sync tool) may be holding it. The file is as it was; try again.","%s に書き込めませんでした。ほかのプログラム（ウイルス対策、同期ツールなど）が使っている可能性があります。ファイルは元のままです。もう一度実行してください。"
