@@ -1,0 +1,70 @@
+# The report list's table is drawn for its own page only: a report added
+# there opens the builder, and the table is drawn when the list is opened next
+
+test_that("the list's table: drawn with a new, a renamed and a removed report when the list is opened, not before", {
+  skip_on_cran()
+  home <- local_home()
+  s <- suppressMessages(sample_study_copy(home))
+  # (each draw of the table asks for its rows' search text: their IDs)
+  drawn <- list()
+  keys <- .report_search_keys
+  testthat::local_mocked_bindings(.report_search_keys = function(rows, ids, ...) {
+    drawn[[length(drawn) + 1L]] <<- ids
+    keys(rows, ids, ...)
+  })
+  shiny::testServer(server_for(s$meta$study_id), {
+    rv <- session$userData$rv
+    show <- function() {
+      session$flushReact()
+      invisible(try(output$outputs, silent = TRUE))
+    }
+    session$setInputs(nav = "outputs", target = "T-14-1-1")
+    session$elapse(1000)
+    show()
+    n <- length(drawn)
+    expect_gt(n, 0L)
+    expect_true("T-14-1-1" %in% drawn[[n]])
+    # added by the dialog: the builder opens, the table left as it is
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "NEW-1",
+                      modal_desc = "", modal_tpl_table = "tflspec_v1/t_summary")
+    suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
+    show()
+    expect_true("T-NEW-1" %in% rv$p$outputs$output_id)
+    expect_length(drawn, n)
+    session$setInputs(nav = "make", target = "T-NEW-1")
+    show()
+    expect_length(drawn, n)
+    # the list opened: the new report there
+    session$setInputs(nav = "outputs")
+    show()
+    expect_length(drawn, n + 1L)
+    expect_true("T-NEW-1" %in% drawn[[n + 1L]])
+    # to another page and back, nothing changed: not drawn again
+    session$setInputs(nav = "make")
+    session$setInputs(nav = "outputs")
+    show()
+    expect_length(drawn, n + 1L)
+    # renamed, then removed, on another page
+    session$setInputs(nav = "make")
+    rv$p <- suppressMessages(rename_output(rv$p, "T-NEW-1", "T-NEW-2"))
+    show()
+    rv$p <- suppressMessages(remove_output(rv$p, "T-14-1-2"))
+    show()
+    expect_length(drawn, n + 1L)
+    session$setInputs(nav = "outputs")
+    show()
+    expect_length(drawn, n + 2L)
+    expect_true("T-NEW-2" %in% drawn[[n + 2L]])
+    expect_false(any(c("T-NEW-1", "T-14-1-2") %in% drawn[[n + 2L]]))
+  })
+})
+
+test_that("while the app runs R compiles nothing at its first use; the setting goes back when it stops", {
+  was <- compiler::enableJIT(-1)
+  on.exit(compiler::enableJIT(was), add = TRUE)
+  stop_fn <- NULL
+  .app_jit(on_stop = function(f) stop_fn <<- f)
+  expect_identical(compiler::enableJIT(-1), 0L)
+  stop_fn()
+  expect_identical(compiler::enableJIT(-1), was)
+})

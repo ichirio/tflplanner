@@ -147,6 +147,13 @@
       stringsAsFactors = FALSE)
   })
   output$outputs <- DT::renderDT({
+    # (drawn for its own page only: a report added there opens the builder,
+    # and the table is drawn when the list is opened next; the page left with
+    # nothing changed draws nothing)
+    if (!shiny::isolate(on_list())) {
+      on_list()
+      shiny::req(FALSE, cancelOutput = TRUE)
+    }
     v <- outputs_view()
     # (a report just chosen by the server, not come back yet: that one)
     sel <- match(tgt_pick() %||% shiny::isolate(input$target), v$output_id)
@@ -176,12 +183,14 @@
                                  columnDefs = list(list(visible = FALSE, targets = ncol(v) - 1L)),
                                  search = list(search = .report_dt_search(shiny::isolate(input$outputs_q)))))
   })
-  shiny::observeEvent(input$target, {
-    v <- outputs_view()
-    sel <- match(input$target, v$output_id)
+  shiny::observeEvent(list(input$target, on_list()), {
+    # (told when its page is opened: until then its rows are not read)
+    if (!on_list()) return()
     # (the table not drawn yet, its tab not opened: it is drawn with the
     # report selected, so nothing to tell it -- #445)
     if (is.null(input$outputs_rows_all)) return()
+    v <- outputs_view()
+    sel <- match(input$target, v$output_id)
     if (!identical(input$outputs_rows_selected, if (!is.na(sel)) sel)) {
       DT::selectRows(DT::dataTableProxy("outputs"), if (!is.na(sel)) sel)
     }

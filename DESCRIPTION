@@ -30,6 +30,7 @@ Depends:
 Imports:
     cards (>= 0.8.0),
     cardx (>= 0.3.4),
+    compiler,
     ggplot2 (>= 3.5.2),
     jsonlite (>= 2.0.0),
     openxlsx (>= 4.2.5),

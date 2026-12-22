@@ -210,7 +210,10 @@ planner_app <- function(study = NULL, stop_on_close = FALSE) {
                     start <- .session_study(start_path)
                     app_server(input, output, session, start)
                   },
-                  onStart = function() .app_options())
+                  onStart = function() {
+                    .app_options()
+                    .app_jit()
+                  })
 }
 
 # The option the app sets while it runs, given back when it stops: the
@@ -292,6 +295,16 @@ app_server <- function(input, output, session, start) {
   .srv_part(.srv_first_table, environment())
   .srv_part(.srv_data_run, environment())
   .srv_part(.srv_adam_levels, environment())
+}
+
+# While the app runs, R does not compile what it runs: the package is compiled
+# already, and Shiny makes each handler of a session a new function, which R
+# would compile at its second run, as the user waits.  R's setting is put back
+# when the app stops
+.app_jit <- function(on_stop = shiny::onStop) {
+  old <- compiler::enableJIT(0)
+  on_stop(function() compiler::enableJIT(old))
+  invisible(old)
 }
 
 # app_server()'s parts (R/srv_*.R) run in its environment, one after
