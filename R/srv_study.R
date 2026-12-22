@@ -125,6 +125,25 @@
   study_open <- shiny::reactiveVal(NULL)
   shiny::observe(study_open(list(rv$study$path, rv$study$meta$study_id)),
                  priority = 10000)
+  # What a session keeps by report ID is the open study's: the same ID in
+  # another study is another report, so all of it goes when the study changes
+  # (made by the parts after this one, there by the time this runs)
+  shiny::observeEvent(study_open(), {
+    bform$cache <- list()
+    bform$added_by <- bform$off_by <- bform$undo <- bform$just_added <- bform$id <- NULL
+    bform$cv_edit <- list()
+    bnew$ids <- character()
+    for (e in list(pv_cache, norm_cache, rec_cache, last_pv)) {
+      rm(list = ls(e, all.names = TRUE), envir = e)
+    }
+    ard_res(NULL)
+    ard_preview_out(NULL)
+    tpl_fig(NULL)
+    tpl_fig_ard(NULL)
+    lf_pv(NULL)
+    adata_close()
+    batch_list_reset()
+  }, ignoreInit = TRUE, priority = 9000)
   # what the report list shows: the reports, their analyses, listings,
   # figures, report rows and titles
   p_list <- p_part(function(p) list(p$outputs, p$ard, p$lf, p$fig_designs,
@@ -679,6 +698,10 @@
                     NULL
                   })
     if (is.null(s)) return(FALSE)
+    # (the saved study's draft goes now: the app may stop, or another study
+    # open, before the debounced writer below would drop it)
+    tryCatch(.drop_draft(s$meta$study_id),
+             error = function(e) message("tflplanner: the draft: ", conditionMessage(e)))
     # (no report is new after a save: its usual empty cards go -- #440)
     bnew$ids <- character()
     rv$study <- s
@@ -1115,16 +1138,8 @@
                        accept = ".xlsx", width = "100%",
                        buttonLabel = t("Browse..."), placeholder = t("No file selected")))
   })
-  shiny::observeEvent(input$add_sample, {
-    s <- NULL
-    shiny::withProgress(
-      message = t("Adding the sample study and making its ARD and reports ..."),
-      s <- guarded(suppressMessages(create_sample_study())))
-    if (is.null(s)) return()
-    rv$studies_ver <- rv$studies_ver + 1L
-    notify(sprintf(t("Added %s: double-click it in the list to open it."),
-                   s$meta$study_id))
-  })
+  # (as New study makes it: the next free ID, its run in the background)
+  shiny::observeEvent(input$add_sample, open_new_study("sample"))
   output$std_current <- shiny::downloadHandler(
     filename = function() "company_standards.xlsx",
     content = function(file) standards_template(file, from = "current"))

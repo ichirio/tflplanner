@@ -56,8 +56,6 @@
 "Open this study","この試験を開く"
 "Choose a study in the list, or create one.","一覧から試験を選ぶか、新しく作成してください。"
 "Add the sample study","サンプル試験を追加"
-"Adding the sample study and making its ARD and reports ...","サンプル試験を追加し、ARD と帳票を作成しています ..."
-"Added %s: double-click it in the list to open it.","%s を追加しました。一覧でダブルクリックすると開きます。"
 "The sample study: data, ARD definition, tables, listing and figures (made at once)","サンプル試験：データ・ARD 定義・Table・Listing・Figure（作成まで一括）"
 "Output","出力"
 "This change could not be taken in; the grid shows the definition as it was.","この変更は取り込めませんでした。Table は変更前の定義に戻しています。"
