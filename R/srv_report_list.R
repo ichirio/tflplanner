@@ -377,7 +377,10 @@
     step <- switch(where, adata = "data", ard = "ard",
                    tables = , lf = , content = "content",
                    report_spec = "page", NULL)
-    if (is.null(step)) return(bslib::nav_select("nav", where))
+    if (is.null(step)) {
+      to_make(FALSE)
+      return(bslib::nav_select("nav", where))
+    }
     # (a template report has no ARD step: its step 1 is the content's)
     if (identical(step, "ard") && !is.null(current()) && !is.null(.tpl_of(rv$p, current()))) {
       step <- "content"
