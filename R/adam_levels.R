@@ -228,6 +228,37 @@
   x[.study_block_range(x, "adam_meta")]
 }
 
+# The study's settings of its levels (.adam_levels_keys), those there; and
+# the planner with `keys` in their place, in study.yml's settings and the
+# ARD definition's study sheet
+.levels_keys <- function(p) {
+  p$study[intersect(names(p$study), .adam_levels_keys)]
+}
+# (the source they name; none: "none")
+.levels_source <- function(keys) {
+  v <- keys[["adam_levels"]]
+  if (length(v) == 1L && !is.na(v)) v else "none"
+}
+.levels_keys_set <- function(p, keys) {
+  st <- p$study[setdiff(names(p$study), .adam_levels_keys)]
+  st[names(keys)] <- keys
+  p$study <- st
+  .adam_levels_ard_row(p, keys[["adam_levels"]])
+}
+# (`p` with the settings `own` has: a copy compared with the study without
+# them, the order of the other's so that only a difference shows)
+.levels_keys_as <- function(p, own) {
+  if (identical(.levels_keys(p), .levels_keys(own))) return(p)
+  p <- .levels_keys_set(p, .levels_keys(own))
+  as_own <- function(have, want) order(match(have, want))
+  p$study <- p$study[as_own(names(p$study), names(own$study))]
+  if (is.data.frame(p$ard$study) && is.data.frame(own$ard$study)) {
+    p$ard$study <- p$ard$study[as_own(p$ard$study$key, own$ard$study$key), , drop = FALSE]
+    rownames(p$ard$study) <- NULL
+  }
+  p
+}
+
 # `lines` of a YAML file without the line `{}` (an empty map, as tflspec's
 # bridge writes an empty defaults.yml), so that a block can follow
 .drop_empty_map <- function(lines) {
