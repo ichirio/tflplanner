@@ -17,7 +17,7 @@ speed_fresh_caches <- function() {
   for (e in .spec_base_cache$entries) unlink(e$was$dir, recursive = TRUE)
   .spec_base_cache$entries <- NULL
   for (k in c("out", "p", "meta")) .spec_sync_cache[[k]] <- NULL
-  .ard_spec_cache$key <- .ard_spec_cache$spec <- NULL
+  .ard_spec_cache$kept <- NULL
   rm(list = ls(.program_cache, all.names = TRUE), envir = .program_cache)
   invisible()
 }

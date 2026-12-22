@@ -8,7 +8,7 @@ hashes_fresh <- function() {
   for (e in .spec_base_cache$entries) unlink(e$was$dir, recursive = TRUE)
   .spec_base_cache$entries <- NULL
   for (k in c("out", "p", "meta", "codelists")) .spec_sync_cache[[k]] <- NULL
-  .ard_spec_cache$key <- .ard_spec_cache$spec <- NULL
+  .ard_spec_cache$kept <- NULL
   for (e in list(.program_cache, .ard_prog_cache, .put_cache, .state_cache, .batch_cache)) {
     rm(list = ls(e, all.names = TRUE), envir = e)
   }
