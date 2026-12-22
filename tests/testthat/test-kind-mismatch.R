@@ -25,3 +25,22 @@ test_that("another error is not taken for a kind mismatch", {
   local_mocked_bindings(.report_program_made = function(...) stop("other"))
   expect_error(.report_program(NULL, "T-1"), "other")
 })
+
+test_that("the right kind set in the file and the study read again: the message is gone", {
+  local_home()
+  s <- new_study("KM1", planner = add_output(new_planner(), "T1", type = "table", description = "one"))
+  f <- file.path(s$path, "spec", "outputs", "T1.yml")
+  writeLines(c("datasets:", "  - {dataset: ADSL, level: ADaM, path: adam/adsl.rds}",
+               "populations:", "  - id: SAF", "    dataset: ADSL", "    where: !r SAFFL == \"Y\"",
+               "    label: Safety Population"), file.path(s$path, "spec", "data.yml"))
+  put <- function(kind) writeLines(c("spec_version: 3", "id: T1", paste("kind:", kind), "label: One", "template:",
+                                     "  name: tflspec_v1/t_summary", "  population: SAF", "  by: TRT01A", "  continuous: AGE"), f)
+  said <- function(p) any(grepl("the report is a figure, and its template", program_code(p, "T1"), fixed = TRUE))
+  put("figure")
+  s1 <- suppressMessages(reload_from_spec("KM1"))
+  expect_true(said(s1$planner))
+  expect_identical(readLines(f)[3], "kind: figure")
+  put("table")
+  s2 <- suppressMessages(reload_from_spec("KM1"))
+  expect_false(said(s2$planner))
+})
