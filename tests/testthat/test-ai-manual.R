@@ -19,7 +19,9 @@
 .manual_kit <- function() {
   ex <- getNamespaceExports("tflplanner")
   c(grep("^tfl_ai_", ex, value = TRUE), "tflplanner_ai_manual",
-    intersect(c("tfl_adam_metadata", "tfl_rtf_style_scan", "tfl_rtf_style_tables"), ex))
+    intersect(c("tfl_adam_metadata", "tfl_rtf_style_scan", "tfl_rtf_style_tables",
+                # the runner of the official runs (spec 5-6-5)
+                "tfl_runner_file", "tfl_runner_code", "tfl_run_index", "tfl_latest_run"), ex))
 }
 
 .manual_api <- function() {

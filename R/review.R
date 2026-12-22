@@ -81,14 +81,6 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
     .review_memo$planner_r <- r0
     r0
   }
-  # a figure's dataset the catalog has but whose facts were not read yet is
-  # not missing (D02 says it is not reviewed yet)
-  if (inherits(facts, "tfl_data_facts") && nrow(r)) {
-    gone <- sub("^.*no dataset ([^ ]+).*$", "\\1", r$message)
-    unread <- setdiff(toupper(p$ard$datasets$dataset), names(facts$datasets))
-    drop <- r$rule == "F03" & grepl("no dataset ", r$message) & toupper(gone) %in% unread
-    if (any(drop)) r <- .review_finish(r[!drop, , drop = FALSE])
-  }
   more <- list(.rule_d01(study), .rules_fig_ard(study), .rule_p02(study),
                .rules_step_code(study$planner))
   if (inherits(facts, "tfl_data_facts")) {
