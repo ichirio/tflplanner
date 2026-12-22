@@ -268,6 +268,14 @@ header_token_labels <- function(choices, tokens = NULL) {
                       unique(c(.study_keys$table, .study_keys$report))),
     output_id, study = if (inherits(x$spec$study, "tfl_study_spec")) x$spec$study),
     error = function(e) character())
+  # (with a study spec, as the report's program gives them: the study's page
+  # and the template's chain say some -- {COMPANY}, {OUTPUT_LABEL} ...)
+  run <- tryCatch({
+    sp <- .code_spec(x)
+    r <- tflspec::tfl_resolve_output(sp$outputs[[output_id]], sp$study)
+    tflspec::tfl_report_tokens(r, study = sp$study)
+  }, error = function(e) NULL)
+  if (length(run)) tok <- c(run, tok[!names(tok) %in% names(run)])
   # a study with no STUDY_ID token: its id, as before
   if (is.na(tok["STUDY_ID"]) || !nzchar(tok[["STUDY_ID"]])) {
     tok <- tok[names(tok) != "STUDY_ID"]

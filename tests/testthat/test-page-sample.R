@@ -13,6 +13,8 @@ test_that("the sample's header lines are those the program's spec gives, as step
   h <- as.character(.page_sample_html(p, "T-14-1-1", "SAMPLE-01", htmltools::div("(the table)")))
   expect_match(h, "rp-page-line head", fixed = TRUE)
   expect_match(h, "(the table)", fixed = TRUE)
+  # (the study's tokens filled, as the program fills them)
+  expect_false(grepl("{COMPANY}", h, fixed = TRUE))
 })
 
 test_that("an outdated ARD's last table is shown dimmed under one line; with none, the line alone", {
