@@ -6,8 +6,9 @@
 
 # TRUE for a single character value that is such text
 .is_deparsed_text <- function(x) {
+  # (one pattern, no trimws(): it is asked of every value of every report)
   is.character(x) && length(x) == 1L && !is.na(x) &&
-    grepl("^(list\\()?structure\\(", trimws(x))
+    grepl("^\\s*(list\\()?structure\\(", x)
 }
 
 # The places in `x` (a template's arguments, a content item's arguments: a

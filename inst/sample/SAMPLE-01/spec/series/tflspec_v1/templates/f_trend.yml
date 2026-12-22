@@ -352,9 +352,6 @@ params:
     tier: other
     description: The height of the N table, as a share of the figure's.
 derive:
-  # rec_sub's records: the parameter, and the where param after it
-  tr_param_where: {value: '{param_var} == "{param}"'}
-  tr_rec_where: {if: "{where}", then: "{tr_param_where} & ({where})", else: "{tr_param_where}"}
   # the figure's data: the ARD's statistics of the parameter's value, a row
   # a group and x (ard_stats(), the study's helpers)
   tr_data: {value: 'ard_stats(ard, "{param}", variable = "{value}", stats = c("N", "{estimate}", "{lower}", "{upper}"), by = c("{by}", "{x}"))'}
@@ -434,7 +431,7 @@ data:
     from: "{from}"
     subjects_in: adsl_sub
     add: ["{by}"]
-    where: !r "{tr_rec_where}"
+    where: [!r '{param_var} == "{param}"', !r "{where}"]
 analysis:
   - id: BIGN
     label: Subjects per group
