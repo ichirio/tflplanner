@@ -153,13 +153,15 @@
   list(name = name, args = args[nzchar(args)])
 }
 
-# what the ctx holds for `key` (a vector, a function of no argument or of
-# `what`, a list by name); NULL when it cannot say
-.choice_ctx <- function(ctx, key, what = NULL) {
+# what the ctx holds for `key` (a vector, a function of no argument, of
+# `what`, or of `what` and `of` -- the data a variable's values are read
+# from --, a list by name); NULL when it cannot say
+.choice_ctx <- function(ctx, key, what = NULL, of = NULL) {
   x <- ctx[[key]]
   if (is.null(x)) return(NULL)
   if (is.function(x)) {
-    return(tryCatch(if (length(formals(x))) x(what) else x(), error = function(e) NULL))
+    return(tryCatch(switch(min(length(formals(x)), 2L) + 1L, x(), x(what), x(what, of)),
+                    error = function(e) NULL))
   }
   if (is.list(x) && !is.data.frame(x)) {
     if (is.null(what)) return(NULL)
@@ -170,13 +172,23 @@
 
 # What a word's brackets name (tflspec#821's rule): a name is itself (the
 # data in vars(adsl), the variable in levels(SEX)); from_args(<arg>) is the
-# value of the card's argument <arg> (vars(from_args(from)): the columns of
-# the data `from` names).  NULL when that argument has no single value.
+# value of the card's argument <arg>, else its default (ctx$defaults)
+# (vars(from_args(from)): the columns of the data `from` names).  NULL when
+# that argument has no single value.
 .choice_ref <- function(ctx, name) {
   if (!grepl("^from_args\\s*[(].*[)]\\s*$", name)) return(name)
   a <- .choice_word_parse(name)$args
-  v <- if (length(a)) ctx$args[[a[[1L]]]]
+  v <- if (length(a)) ctx$args[[a[[1L]]]] %||% ctx$defaults[[a[[1L]]]]
   if (is.atomic(v) && length(v) == 1L && !is.na(v) && nzchar(v)) as.character(v)
+}
+
+# The data the word levels(<variable>, <data>) reads the variable's values
+# from (tflspec's 1-22-12); NULL for a word that names none
+.choice_levels_data <- function(sources, ctx) {
+  for (w in .choice_words(sources)) {
+    p <- .choice_word_parse(w)
+    if (identical(p$name, "levels") && length(p$args) > 1L) return(.choice_ref(ctx, p$args[[2L]]))
+  }
 }
 
 # a vector of choices (names its labels), the blanks out
@@ -202,7 +214,7 @@
       what <- ref()
       if (!is.null(what)) .choice_ctx(ctx, "vars", what)
     } else .choice_ctx(ctx, "vars"),
-    levels = .choice_ctx(ctx, "levels", ref()),
+    levels = .choice_ctx(ctx, "levels", ref(), .choice_levels_data(w, ctx)),
     codelist = .choice_ctx(ctx, "codelist", kind),
     # (columns(ard): the ARD's key columns; alone: the current content's)
     columns = .choice_ctx(ctx, "columns", ref()),
@@ -226,7 +238,7 @@
 #
 # `ctx`, what the card knows (each a vector, or a function; by name a list):
 #   vars       the columns, by data (vars(from): the data `from` names)
-#   levels     the values, by variable
+#   levels     the values, by variable (a function: and by the data named)
 #   codelist   the code lists, by name
 #   columns    an object's columns, by object (columns(ard): the ARD's key
 #              columns); alone, the current content's
@@ -237,6 +249,7 @@
 #              the lists themselves
 #   args       the card's current arguments (from_args(a), and the data or
 #              variable a word names)
+#   defaults   the arguments' defaults, for one the card does not give
 # `values`: the def's fixed values (`fixed`).
 .choice_values <- function(sources, ctx = list(), lang = "en", values = NULL) {
   words <- .choice_words(sources)

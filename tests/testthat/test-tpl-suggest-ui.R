@@ -148,6 +148,10 @@ test_that(".tpl_suggest_select: a single pick lists the suggested values as the 
   # (Esc closes the list only; the list is no wider than the field)
   expect_match(h, "stopPropagation", fixed = TRUE)
   expect_match(h, "max-width", fixed = TRUE)
+  # (a suggested value keeps the label its choice has)
+  h <- as.character(.tpl_suggest_select("p", "P", c(" " = "", "FAS - Full" = "FAS", "SAF - Safety" = "SAF"),
+                                        "FAS", FALSE, list(), tt))
+  expect_match(h, "<option value=\"FAS\">FAS - Full</option>", fixed = TRUE)
 })
 
 test_that(".tpl_suggest_select: a multi-pick lists each suggested value, once, with Add all above them", {

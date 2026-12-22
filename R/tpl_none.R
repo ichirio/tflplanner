@@ -18,7 +18,7 @@
 # marks `unset: "stop"`), nor on the columns
 # field (its own table).  What an input then gives is read by .tpl_value().
 
-.tpl_none_selects <- c("population", "data", "levels", "vars", "var", "chips", "choice", "choices",
+.tpl_none_selects <- c("levels", "vars", "var", "chips", "choice", "choices",
                        "pick", "picks")
 .tpl_none_buttons <- c("text", "number", "flag", "list", "lines", "table")
 
