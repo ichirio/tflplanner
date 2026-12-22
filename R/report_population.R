@@ -403,7 +403,10 @@ set_report_population <- function(x, output_id, population) {
         # data keeps it, else, an older file's, the argument's)
         now <- .o_population(o)
         if (is.na(now)) now <- .o_arg_population(o)
-        if (!is.na(now)) o <- .o_write_set(o, now, x$spec$study)
+        # (a set kept that the study does not have -- a template's default
+        # such as FAS, before the report's set is chosen in the builder
+        # (2-4-1) -- is left as it is: the other arguments are still written)
+        if (!is.na(now)) o <- tryCatch(.o_write_set(o, now, x$spec$study), error = function(e) o)
       }
       if (is.null(output)) {
         w <- x$spec$where
