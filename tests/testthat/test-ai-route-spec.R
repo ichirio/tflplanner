@@ -188,8 +188,9 @@ test_that("prepare(): AGENTS.md asks and writes the drafts; the requests carry t
   expect_match(st2$first, "T-14-3-5.yml: the YAML cannot be read", fixed = TRUE)
   expect_identical(r2$next_kind[[req2]], "fix_answer")
   expect_match(r2$next_args[[req2]]$drafts, "ai/spec/outputs/T-14-3-5.yml", fixed = TRUE)
-  # a draft YAML reads but that is no report file (a call's args as a text):
-  # refused alone with why; the other drafts are read as before
+  # a draft YAML reads but that is no report file (a figure's `plot:`, an old
+  # form tflspec no longer reads): refused alone with why; the other drafts
+  # are read as before
   writeLines(c("id: T-14-3-5", "kind: figure", "label: Lab",
                "template: {name: [tflspec_v1/page_standard, tflspec_v1/style_figure]}",
                "plot: {add: [{fn: theme, args: 'axis.text.x = element_blank()'}]}"),
@@ -198,7 +199,7 @@ test_that("prepare(): AGENTS.md asks and writes the drafts; the requests carry t
   st4 <- r4$reports[r4$reports$output_id == "T-14-3-5", ]
   expect_identical(st4$status, "error")
   expect_match(st4$first, "T-14-3-5.yml: the report file cannot be read", fixed = TRUE)
-  expect_match(st4$first, "`!r` for R", fixed = TRUE)
+  expect_match(st4$first, "no longer read", fixed = TRUE)
   expect_identical(r4$reports$status[r4$reports$output_id == "T-14-3-1"],
                    r2$reports$status[r2$reports$output_id == "T-14-3-1"])
   unlink(file.path(area, "T-14-3-5.yml"))

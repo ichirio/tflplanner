@@ -11,7 +11,7 @@ stale_study <- function(env = parent.frame()) {
   suppressMessages(sample_study_copy())
 }
 
-fig_state <- function(s, id = "F-14-2-3") {
+fig_state <- function(s, id = "F-14-2-2") {
   st <- study_status(s)
   as.list(st[st$output_id == id, c("status", "why")])
 }
@@ -20,10 +20,12 @@ test_that("a figure from an ARD records the definition it read; batch.R knows it
   skip_on_cran()
   s <- stale_study()
   p <- s$planner
-  expect_identical(.fig_ard_need(p, "F-14-2-3"), "T-14-2-2")
+  expect_identical(.fig_ard_need(p, "F-14-2-2"), "T-14-2-2")
+  # (F-14-2-3, a report of the series' KM template, reads no ARD)
+  expect_identical(.fig_ard_need(p, "F-14-2-3"), NA_character_)
   expect_identical(.fig_ard_need(p, "T-14-2-2"), NA_character_)
   expect_identical(.fig_ard_need(p, "F-14-2-1"), NA_character_)
-  code <- program_code(p, "F-14-2-3")
+  code <- program_code(p, "F-14-2-2")
   expect_true("ard_built <- ard_fingerprint(\"T-14-2-2\")" %in% code)
   expect_true("record_report(report_id, ard = ard_built)" %in% code)
   # the others record no ARD
@@ -41,21 +43,19 @@ test_that("a figure from an ARD records the definition it read; batch.R knows it
     eval(parse(text = paste(lines[i:(j - 1L)], collapse = "\n")))
   }
   n <- needs_of(b)
-  # (F-14-2-2's own code reads T-14-2-2's ARD too, as its ARD source)
   expect_true("T-14-2-2" %in% n[["programs/tfl/F-14-2-2.R"]])
-  expect_true("T-14-2-2" %in% n[["programs/tfl/F-14-2-3.R"]])
+  expect_false("T-14-2-2" %in% n[["programs/tfl/F-14-2-3.R"]])
   # the forest plot reads its own ARD (#293 P6): made first too
   expect_true("F-14-2-4" %in% n[["programs/tfl/F-14-2-4.R"]])
   # a table reads its own ARD
   expect_true("T-14-2-2" %in% n[["programs/tfl/T-14-2-2.R"]])
   # no figure from an ARD: that figure reads none
-  p0 <- set_fig_ard_source(set_fig_ard_source(set_fig_ard_source(p, "F-14-2-3", NULL),
-                                                "F-14-2-4", NULL), "F-14-2-2", NULL)
+  p0 <- set_fig_ard_source(set_fig_ard_source(p, "F-14-2-4", NULL), "F-14-2-2", NULL)
   n0 <- needs_of(lines_of(batch_code(p0, root = s$path)))
   # .batch_unresolved: nothing in the sample is unresolved
   un <- eval(parse(text = grep("^[.]batch_unresolved <- ", b, value = TRUE)))
   expect_identical(un, character())
-  expect_false("T-14-2-2" %in% n0[["programs/tfl/F-14-2-3.R"]])
+  expect_false("T-14-2-2" %in% n0[["programs/tfl/F-14-2-2.R"]])
   expect_false(any(grepl("batch_needs_hash", b, fixed = TRUE)))
 })
 
@@ -96,7 +96,7 @@ test_that("the figure turns outdated with the table's ARD, and the preview and t
   # an official run of the table and the figure: the table's ARD first.  The
   # screens read the latest run (a preview or a hand run leaves the working
   # output/, which the report's state does not read)
-  both <- c("T-14-2-2", "F-14-2-3")
+  both <- c("T-14-2-2", "F-14-2-2")
   b1 <- run_batch(s, c("ard", "tfl"), only = both, code = FALSE)
   expect_true(b1$ok)
   ard_run <- ard_status(s, "run")
@@ -123,21 +123,24 @@ test_that("the figure turns outdated with the table's ARD, and the preview and t
   an$code[k] <- sub("150)", "150, 180)", an$code[k], fixed = TRUE)
   s$planner$ard$analyses <- an
   s <- suppressMessages(save_study(s))
-  b0 <- run_batch(s, c("ard", "tfl"), only = "F-14-2-3", code = FALSE)
+  b0 <- run_batch(s, c("ard", "tfl"), only = "F-14-2-2", code = FALSE)
   expect_false(b0$ok)
   expect_null(b0$batch)
-  expect_true(any(grepl("F-14-2-3 reads the ARD of T-14-2-2", b0$output, fixed = TRUE)))
+  expect_true(any(grepl("F-14-2-2 reads the ARD of T-14-2-2", b0$output, fixed = TRUE)))
   # with the table selected too: its ARD, then the table and the figure
   Sys.sleep(1.1)
-  b <- run_batch(s, c("ard", "tfl"), only = c("T-14-2-2", "F-14-2-3"), code = FALSE)
+  b <- run_batch(s, c("ard", "tfl"), only = c("T-14-2-2", "F-14-2-2"), code = FALSE)
   expect_identical(b$result$part, c("ard", "tfl", "tfl"))
-  expect_identical(b$result$program, c("programs/ard/T-14-2-2.R", "programs/tfl/T-14-2-2.R",
-                                       "programs/tfl/F-14-2-3.R"))
+  # (the ARD first, then the programs in the TOC's order.  F-14-2-2 comes
+  # before T-14-2-2 in the TOC and only needs T-14-2-2's ARD file, not its
+  # report: do not "correct" the order to put the table's report first)
+  expect_identical(b$result$program, c("programs/ard/T-14-2-2.R", "programs/tfl/F-14-2-2.R",
+                                       "programs/tfl/T-14-2-2.R"))
   expect_identical(fig_state(s), list(status = "ok", why = ""))
   # nothing changed: made again all the same (a run never reads an ARD an
   # earlier run left, #790), in a run folder of its own
   Sys.sleep(1.1)
-  b2 <- run_batch(s, c("ard", "tfl"), only = c("T-14-2-2", "F-14-2-3"), code = FALSE)
+  b2 <- run_batch(s, c("ard", "tfl"), only = c("T-14-2-2", "F-14-2-2"), code = FALSE)
   expect_identical(b2$result$program, b$result$program)
   expect_false(identical(b2$batch, b$batch))
   expect_true(dir.exists(b$batch))

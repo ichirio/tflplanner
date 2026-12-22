@@ -316,7 +316,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   # The company standards of this home, read once: the study defaults,
   # analysis sets, data catalog, code lists and review depth all theirs.
   std <- company_standards(home)
-  p <- .study_spec_keys(planner %||% .standard_planner(study_id, std))
+  p <- .new_study_rounding(.study_spec_keys(planner %||% .standard_planner(study_id, std)), std)
   # (the series the study is made with: the bridges before the folder is
   # written copy it, .planner_series())
   p$series <- series
@@ -450,7 +450,17 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
 .study_from_state <- function(st) {
   meta <- lapply(stats::setNames(.study_fields(), .study_fields()), function(k)
     as.character(st$meta[[k]] %||% NA_character_))
-  .new_study(st$path, meta, .planner_from_state(st))
+  s <- .new_study(st$path, meta, .planner_from_state(st))
+  # (the template reports' files as the last save wrote them, and the view
+  # they were saved with: what a write of the spec from this state puts
+  # back for a report the view has not changed, .spec_kept_texts())
+  if (length(st$spec_text)) {
+    s$spec_kept <- list(
+      text = lapply(st$spec_text, function(e) list(file = as.character(e$file),
+                                                   lines = as.character(unlist(e$lines)))),
+      body = .planner_body(s$planner))
+  }
+  s
 }
 
 #' @rdname create_study
