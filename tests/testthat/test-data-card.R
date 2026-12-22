@@ -577,7 +577,6 @@ test_that("in the app: an analysis that stops the ARD's program: the data step's
       session$elapse(250)
     }
     said <- pane()
-    message("SAID: ", said)
     expect_match(said, "The data rows could not be made here", fixed = TRUE)
     expect_match(said, "adsl_sub", fixed = TRUE)
     expect_no_match(said, "cannot open the connection", fixed = TRUE)
