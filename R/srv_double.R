@@ -406,12 +406,10 @@
       where = get("where") %||% "", sort = get("sort") %||% "",
       max_rows = if (is.null(mr) || is.na(mr)) "" else as.character(mr)))
   })
-  lf_values_d <- shiny::debounce(lf_values, 400)
   # the form's fields into the report's row: only those changed since drawn
   # (or last written); the row's other columns (blank_row, wrap, the
   # figure's ard ...) as they are
-  shiny::observeEvent(lf_values_d(), {
-    v <- lf_values_d()
+  .waiting(session, lf_values, ms = 400, drawn = lf_drawn, apply = function(v) {
     id <- lf_env$id
     row <- lf_rows(rv$p, v$sheet, id)
     row$output_id <- NULL

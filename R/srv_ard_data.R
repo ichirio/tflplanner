@@ -650,8 +650,9 @@
       t("%s are kept to the subjects of %s now (untick it in their form if one should not be)."),
       paste(kept, collapse = ", "), id)))
     if (.same_planner(p, rv$p)) return(invisible())
+    before <- rv$p
     rv$p <- p
-    adata_live$wrote(p)
+    adata_live$wrote(p, before)
     # (made or named now: the form changes it from here on)
     if (is.null(e$old) && is.null(e$name)) e$made <- TRUE
     e$old <- id
@@ -667,6 +668,7 @@
          input$adata_subj, input$adata_add, input$adata_keep, input$adata_distinct,
          input$adata_code, adata_pop_cur())
     tryCatch(list(adata_cond()$expr, adata_drv$text()), error = function(e) NULL)
+    adata_live$again()
     shiny::isolate(adata_apply())
   })
   shiny::observeEvent(input$adata_revert, {

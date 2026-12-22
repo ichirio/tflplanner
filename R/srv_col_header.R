@@ -482,7 +482,6 @@
            }
          })
   }))
-  bstate_d <- shiny::debounce(bstate, 250)
   # the keys plan_sort() gets from the order chosen (under its fields)
   output$b_sort_code <- shiny::renderText({
     st <- bstate()
@@ -491,8 +490,7 @@
                hier = st$row_keys %in% st$hierarchy,
                nocol = attr(st$sort, "nocol") %||% character())
   })
-  shiny::observeEvent(bstate_d(), {
-    st <- bstate_d()
+  .waiting(session, bstate, ms = 250, drawn = bform_drawn, apply = function(st) {
     id <- bform$id
     # (a hierarchy's rows changed, or its pages: drawn again -- the
     # plan_paginate_group() card's fields say what was written)
