@@ -146,6 +146,42 @@ $(document).on('change', '[data-tfl-report] select', function() {
   as.character(unlist(ev$value))
 }
 
+# One press, one act: a button pressed is grey, and a second press on it does
+# nothing, from its click until the server has done what it asked (idle),
+# for every action button of the app.  A button that starts nothing on the
+# server is free again after 0.4 s; one drawn again meanwhile is a new one.
+# `data-rp-again` on a button: it may be pressed again while the server works.
+.one_press_js <- "
+(function() {
+  var held = [], begun = false, t = null;
+  function free() {
+    clearTimeout(t); t = null; begun = false;
+    held.forEach(function(b) { b.classList.remove('rp-pressed'); b.removeAttribute('aria-disabled'); });
+    held = [];
+  }
+  document.addEventListener('click', function(e) {
+    var b = e.target && e.target.closest ? e.target.closest('button.action-button') : null;
+    if (!b || b.hasAttribute('data-rp-again')) return;
+    if (held.indexOf(b) >= 0) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    held.push(b);
+    b.classList.add('rp-pressed');
+    b.setAttribute('aria-disabled', 'true');
+    if (!begun) { clearTimeout(t); t = setTimeout(free, 400); }
+  }, true);
+  // (work in several turns, or a poll's moment before the press is taken:
+  // free once the server stays idle for 0.1 s)
+  $(document).on('shiny:busy', function() { if (held.length) { begun = true; clearTimeout(t); t = null; } });
+  $(document).on('shiny:idle', function() {
+    if (held.length && begun) { clearTimeout(t); t = setTimeout(free, 100); }
+  });
+  $(document).on('shiny:disconnected', free);
+})();
+"
+
 .updating_js <- "
 // The veil (the page's busy state, CSS rp-user-busy) only for work the
 // user started: a busy state that begins within 1.5 s of a click, a key or
