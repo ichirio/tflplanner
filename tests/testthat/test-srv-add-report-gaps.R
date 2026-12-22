@@ -853,6 +853,8 @@ test_that("tflspec_v1's forest_hr, km_simple and f_km added, its set put in the 
                                        list(population = "SAF")))
       o <- rv$p$spec$outputs[[rid]]
       expect_false(is.null(o), info = nm)
+      # (what the builder's writes said, when one was refused)
+      if (length(shown$notes)) message(nm, ": ", paste(utils::tail(add_notes(shown), 3L), collapse = " | "))
       # (the report's set: the data's `population:`, no common:, no join step)
       expect_identical(o$data$population, "SAF", info = nm)
       expect_null(o$common$population, info = nm)
@@ -912,7 +914,7 @@ test_that("f_forest_hr made in the dialog, then its set changed in step 1: its d
                       modal_id = "H5-1", modal_desc = "", modal_section = "")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     # (its arguments then put in the builder, spec 2-4-1)
-    tpl_fill(session, output, .id_with_prefix("", "figure"), list(param = "TTSKIN", population = "SAF", by = "TRT01A"))
+    tpl_fill(session, output, rid, list(param = "TTSKIN", population = "SAF", by = "TRT01A"))
     agree("SAF")
     # the population control (set_report_population()): both move
     session$setInputs(target = rid, nav = "make", step = "content", content_nav = "content")
