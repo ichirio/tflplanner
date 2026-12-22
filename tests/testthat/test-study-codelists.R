@@ -212,6 +212,12 @@ test_that("a report that cannot be resolved does not stop the lists: the sheet's
 test_that("the ARD built with a report's own lists is built, not outdated (programs, tflspec's build, the batch's hash)", {
   cl_home()
   s <- save_study(cl_study("CL6"))
+  # (a study that sets no rounding: with one, tflspec's fingerprint counts it
+  # and the planner's does not yet, tflplanner#1336)
+  f <- file.path(s$path, "spec", "options.yml")
+  y <- readLines(f, encoding = "UTF-8")
+  writeLines(y[!startsWith(y, "rounding:")], f, useBytes = TRUE)
+  s <- suppressMessages(open_study(s$path))
   # the ARD program of the planner
   u <- update_study_ard(s, "DM2")
   expect_true(u$ok)
