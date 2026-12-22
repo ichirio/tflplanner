@@ -902,11 +902,21 @@
     r <- if (!is.null(st)) tpl_dc_row(st, cid)
     if (is.null(r) || is.null(defs)) return()
     v <- builder_card_read(input, cid, .dcard_schema(defs), args = key)[[key]]
-    if (is.null(r$tpl) && identical(key, "id")) {
+    if (identical(key, "id")) {
       v <- if (is.character(v)) trimws(v)
-      if (identical(v, r$id)) return()
-      if (!.dcard_id_ok(v, setdiff(vapply(st$rows, function(x) x$id, ""), r$id))) {
-        notify(t("A data row's id is one name that no other row has."), "warning")
+      if (identical(v, .dcard_name(r))) return()
+      # (a template's row: emptied, the template's name again)
+      if (!is.null(r$tpl) && !any(nzchar(v %||% ""))) v <- r$id
+      others <- Filter(function(x) !identical(x$cid, r$cid), st$rows)
+      others <- unlist(lapply(others, function(x) c(x$id, .dcard_name(x))))
+      # (a new name for a template's row is an R name, as tflspec asks)
+      bad <- if (!.dcard_id_ok(v, others)) {
+        "An object name is one that no other data row has."
+      } else if (!is.null(r$tpl) && (!grepl("^[a-z][a-z0-9_.]*$", v) || make.names(v) != v)) {
+        "An object name starts with a lower-case letter, then lower-case letters, digits, _ or . (no space)."
+      }
+      if (!is.null(bad)) {
+        notify(t(bad), "warning")
         tpl_ver(tpl_ver() + 1L)
         return()
       }
