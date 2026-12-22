@@ -40,6 +40,9 @@
 #' @param missing_text That row's label.
 #' @param baseline_total,post_total Whether a Total row (all the categories
 #'   at baseline) and a Total column (all those after it) are counted.
+#' @param overall Whether the whole (no groups) is analysed too: the Total
+#'   group column, of the subjects of the groups (a subject with no group is
+#'   in none).
 #' @return A cards ARD with an `analysis_id` column.
 #' @section tflspec:
 #' ```yaml
@@ -61,12 +64,13 @@
 #'   missing_text: {type: string}
 #'   baseline_total: {type: logical}
 #'   post_total: {type: logical}
+#'   overall: {type: logical}
 #' ```
 sample_shift_ard <- function(data, by, defs, param_var = "PARAMCD",
                              baseline_var = "BNRIND", post_var = "ANRIND",
                              statistics = c("n", "N", "p"), denominator = data,
                              missing = TRUE, missing_text = "Missing",
-                             baseline_total = TRUE, post_total = FALSE) {
+                             baseline_total = TRUE, post_total = FALSE, overall = FALSE) {
   by <- all.vars(substitute(by))
   # (the conditions as a report gives them: a list of rows, each a map)
   if (!is.data.frame(defs)) {
@@ -97,20 +101,35 @@ sample_shift_ard <- function(data, by, defs, param_var = "PARAMCD",
     if (!is.null(w)) d <- d[with(d, eval(str2lang(w))) %in% TRUE, , drop = FALSE]
     d
   }
+  # (the categories as factors over all the records, as t_shift's one call
+  # has them: a combination no record of a condition has is a count of 0,
+  # not a missing cell; the parameter's own values are not, a condition
+  # counts its parameter only)
+  lv <- function(x) factor(x, levels = if (is.factor(x)) levels(x) else sort(unique(as.character(x[!is.na(x)]))))
+  data <- dplyr::mutate(data, dplyr::across(dplyr::any_of(c(by, baseline_var, post_var)), lv))
+  grouped <- function(d) {
+    if (!is.data.frame(d) || !all(by %in% names(d))) return(d)
+    d[Reduce(`&`, lapply(by, function(k) !is.na(d[[k]]))), , drop = FALSE]
+  }
   out <- list()
   for (cl in calls) {
     # (blanks as NA and the call's variable's unused levels dropped, over all
     # the records, as the program of t_shift's calls does)
     dl <- dplyr::mutate(data, dplyr::across(dplyr::where(is.character), ~ dplyr::na_if(.x, "")),
                         dplyr::across(dplyr::any_of(cl$variables) & dplyr::where(is.factor), droplevels))
-    for (i in seq_len(nrow(defs))) {
-      d <- records(i, dl)
-      a <- cards::ard_tabulate(d, by = dplyr::all_of(cl$by), variables = dplyr::all_of(cl$variables),
-                               denominator = denominator, statistic = ~ statistics)
-      # each condition's ARD tagged with its analysis_id (tag_ard() keeps it)
-      id <- given(defs$analysis_id[i])
-      a$analysis_id <- if (is.null(id)) defs$param[i] else id
-      out[[length(out) + 1L]] <- a
+    # the call, and with `overall` again without the groups, on the subjects of the groups
+    for (whole in c(FALSE, if (isTRUE(overall)) TRUE)) {
+      by_cl <- if (whole) setdiff(cl$by, by) else cl$by
+      for (i in seq_len(nrow(defs))) {
+        d <- records(i, if (whole) grouped(dl) else dl)
+        a <- cards::ard_tabulate(d, by = dplyr::all_of(by_cl), variables = dplyr::all_of(cl$variables),
+                                 denominator = if (whole) grouped(denominator) else denominator,
+                                 statistic = ~ statistics)
+        # each condition's ARD tagged with its analysis_id (tag_ard() keeps it)
+        id <- given(defs$analysis_id[i])
+        a$analysis_id <- if (is.null(id)) defs$param[i] else id
+        out[[length(out) + 1L]] <- a
+      }
     }
   }
   dplyr::bind_rows(out)
