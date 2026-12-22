@@ -299,6 +299,15 @@
 #' @seealso [tfl_ai_prepare()], [tfl_ai_outputs()].
 #' @export
 tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = FALSE) {
+  # (an error out of the run is read by the agent too: no subject)
+  here <- normalizePath(study_dir, winslash = "/", mustWork = FALSE)
+  tryCatch(.ai_run(study_dir, rtf, requests, rebuild), error = function(e) {
+    e$message <- .ai_gate(here)(conditionMessage(e))
+    stop(e)
+  })
+}
+
+.ai_run <- function(study_dir, rtf, requests, rebuild) {
   fn <- "tfl_ai_run()"
   # (the study's reports read once for the run -- the drafts' checks, the
   # builds -- not again for each report: tflspec's keep, when it has one; a
@@ -489,7 +498,10 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
               suppressMessages(rtfreporter::generate_rtfreport(doc, f, overwrite = tflspec::tfl_report_overwrite(o)))
               doc
             }
-            .ai_review_write(o, st, id, f, doc, subject_ids())
+            # (more than the ARD read -- records: a table's own content
+            # code, its parts)
+            .ai_review_write(o, st, id, f, doc, subject_ids(),
+                             records = !is.data.frame(ard) && length(setdiff(names(ard), "ard")) > 0L)
             list(rtf = if (isTRUE(rtf)) f, widened = widened)
           }
         }, error = function(e) structure(tflspec::.ai_one_line(conditionMessage(e)), class = "failed"))
@@ -529,7 +541,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   res <- .ai_run_next(res)
   # every default the drafts took, the most important first
   .ai_defaults_write(study_dir)
-  tflspec::.ai_write_text(.ai_status_text(res), file.path(study_dir, "ai", "status.md"))
+  tflspec::.ai_write_text(.ai_status_text(res, study_dir), file.path(study_dir, "ai", "status.md"))
   message(sprintf("%s; see ai/status.md.", .ai_count_text(res)))
   invisible(res)
 }
@@ -785,8 +797,15 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   res
 }
 
-.ai_status_text <- function(res) {
+.ai_status_text <- function(res, study_dir = NULL) {
   r <- res$reports
+  # (a file of single subjects: its path is not given, 6-6-4-3-2)
+  rtf <- ifelse(is.na(r$rtf), "none", r$rtf)
+  if (!is.null(study_dir)) {
+    hide <- !is.na(r$rtf) & vapply(r$rtf, function(f) !is.na(f) && .ai_single_subjects(study_dir, f), NA,
+                                   USE.NAMES = FALSE)
+    rtf[hide] <- "built; the file holds single subjects and is not for the agent"
+  }
   cell <- function(x) ifelse(is.na(x), "", gsub("|", "/", x, fixed = TRUE))
   nxt <- res$next_steps
   c(sprintf("# Status (written by run.R, %s; the defaults the drafts took: ai/defaults.md)",
@@ -801,7 +820,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     "| request | report | answer | RTF | the first problem |",
     "|---|---|---|---|---|",
     sprintf("| %s | %s | %s | %s | %s |", r$request, r$output_id, r$status,
-            ifelse(is.na(r$rtf), "none", r$rtf), cell(ifelse(is.na(r$rtf_problem), r$first,
+            rtf, cell(ifelse(is.na(r$rtf_problem), r$first,
                                                               r$rtf_problem))),
     "",
     "## Next, each request",

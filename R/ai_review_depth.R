@@ -12,6 +12,17 @@
 
 # ---- the program (level 1) -------------------------------------------------------
 
+# Does a report, or a part of it, print records and not an ARD: a listing,
+# or a data source that is a dataset (tflspec's tfl_content_source(), and a
+# part's own)?  What its own content code reads is seen at the build
+.ai_reads_records <- function(o) {
+  dataset <- function(d) identical(as.character(d$source %||% "")[1L], "dataset")
+  identical(o$kind, "listing") || dataset(o$data) ||
+    (!inherits(o$content, "tfl_r") &&
+       any(vapply(o$content, function(it) tflspec::.is_part(it), NA)) &&
+       any(vapply(tflspec::.content_parts(o$content), function(p) dataset(p$data), NA)))
+}
+
 # A report's program, for the agent to read: the steps that make its data
 # and its ARD (the study ARD program's part for the report, without the
 # functions every program calls), the records it reads, then its content
@@ -45,10 +56,10 @@
 
 # A table's or a listing's facts: its header, its rows and its empty
 # cells (level 2), then its pages as R lays them out (level 3).  `doc`:
-# the report as built (tfl_report()).  A listing, or a table with a
-# subject's id (`ids`) in a cell, gives no cell text: counts only
-# (6-6-4-3-2, .ai_table_facts()'s `hidden`).
-.ai_table_facts <- function(doc, id, ids = character(), listing = FALSE) {
+# the report as built (tfl_report()).  A listing, a table that reads
+# records (`records`), or one with a subject's id in a cell gives no cell
+# text: counts only (6-6-4-3-2, .ai_table_facts()'s `hidden`).
+.ai_table_facts <- function(doc, id, ids = .ai_no_ids, records = FALSE) {
   lay <- suppressWarnings(rtfreporter::rtf_layout(doc))
   geo <- .ai_page_geometry(doc)
   segs <- list()
@@ -61,10 +72,11 @@
   }
   if (!length(segs)) return(sprintf("# %s: no table was laid out.", id))
   first <- segs[[1L]]$content
-  hidden <- listing || any(vapply(segs, function(s) {
+  hidden <- records || any(vapply(segs, function(s) {
     d <- .ai_cells(s$content)
     # (a row's label that is a number can be a subject's id too)
-    .ai_holds_id(unlist(d, use.names = FALSE), ids) || (length(d) && any(.ai_label(d[[1L]]) %in% ids))
+    .ai_holds_id(unlist(d, use.names = FALSE), ids$subject) ||
+      (length(d) && any(.ai_ids_among(.ai_label(d[[1L]]), ids$subject)))
   }, NA))
   pages <- .ai_pages_facts(segs, geo, length(lay$pages), doc$sections, ids, hidden)
   over <- attr(pages, "over")
@@ -133,7 +145,7 @@
   }, "")
 }
 
-.ai_rtftable_facts <- function(tb, ids = character(), hidden = FALSE) {
+.ai_rtftable_facts <- function(tb, ids = .ai_no_ids, hidden = FALSE) {
   d <- .ai_cells(tb)
   n_blank <- length(tb$blank_rows)
   row_text <- function(i) {
@@ -174,10 +186,10 @@
       paste0(paste(sprintf("\"%s\" %d", names[n > 0L], n[n > 0L]), collapse = ", "), ".")
     }
     return(.ai_no_subjects(c(
-      head, "The rows are not shown: they are single subjects'.",
+      head, .ai_rows_hidden,
       sprintf("Empty cells, by column: %s", count(function(v) !nzchar(v))),
       sprintf("Missing values printed (NA, NaN, Inf), by column: %s",
-              count(function(v) grepl("\\bNA\\b|NaN|Inf", v)))), ids))
+              count(function(v) grepl("\\bNA\\b|NaN|Inf", v)))), ids$all))
   }
   c(head,
     if (nrow(d) <= 40L) "Rows:" else "Rows (the first 20 and the last 20):",
@@ -240,7 +252,7 @@
        `Page footer` = as.character(.ai_band_lines(sec$footer)))
 }
 
-.ai_pages_facts <- function(segs, geo, n_pages, sections = NULL, ids = character(), hidden = FALSE) {
+.ai_pages_facts <- function(segs, geo, n_pages, sections = NULL, ids = .ai_no_ids, hidden = FALSE) {
   over <- FALSE
   texts <- lapply(segs, .ai_page_texts, sections = sections)
   # (rows of subjects: a title or a footnote that changes with the page may
@@ -248,7 +260,7 @@
   differs <- if (hidden) vapply(names(texts[[1L]]), function(k) length(unique(lapply(texts, `[[`, k))) > 1L, NA)
   said <- function(k, x) {
     if (isTRUE(differs[k])) return(sprintf("  %s: differs from page to page (not shown)", k))
-    if (length(x)) paste0("  ", k, ": ", paste(.ai_no_subjects(x, ids), collapse = " / "))
+    if (length(x)) paste0("  ", k, ": ", paste(.ai_no_subjects(x, ids$all), collapse = " / "))
   }
   one <- function(s) {
     tb <- s$content
@@ -296,15 +308,15 @@
 # The program and the facts beside a report's RTF (`f`): `<id>.R`, and
 # for a table or a listing `<id>-facts.txt` (a figure's are its own,
 # beside its PNG).  A failure here is the facts', not the build's.
-.ai_review_write <- function(o, st, id, f, doc = NULL, ids = character()) {
+.ai_review_write <- function(o, st, id, f, doc = NULL, ids = .ai_no_ids, records = FALSE) {
   base <- sub("\\.rtf$", "", f)
   tryCatch(writeLines(.ai_report_program(o, st, id), paste0(base, ".R"), useBytes = TRUE),
            error = function(e) NULL)
   if (!is.null(doc)) {
-    facts <- tryCatch(.ai_table_facts(doc, id, ids, listing = identical(o$kind, "listing")),
+    facts <- tryCatch(.ai_table_facts(doc, id, ids, records = records || .ai_reads_records(o)),
                       error = function(e) {
       sprintf("# %s: the facts could not be read: %s", id,
-              .ai_no_subjects(tflspec::.ai_one_line(conditionMessage(e)), ids, ""))
+              .ai_no_subjects(tflspec::.ai_one_line(conditionMessage(e)), ids$all, ""))
     })
     writeLines(facts, paste0(base, "-facts.txt"), useBytes = TRUE)
   }

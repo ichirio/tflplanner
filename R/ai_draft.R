@@ -322,7 +322,14 @@
   }
   # (the fix text, the repairs and each report's first problem are made of
   # these: all go to the agent, so they name no subject, 6-6-4-3-2)
-  if ("message" %in% names(probs)) probs$message <- .ai_gate(path)(probs$message)
+  if ("message" %in% names(probs)) {
+    gate <- .ai_gate(path)
+    # (a build's message is R's on the data: its quoted values go too; a
+    # check of the SPEC quotes the correction, which stays)
+    built <- probs$part %in% "build"
+    probs$message[built] <- gate(probs$message[built])
+    probs$message[!built] <- gate(probs$message[!built], quoted = FALSE)
+  }
   reports <- tryCatch(tflspec::tfl_check_reports(probs), error = function(e) NULL)
   fix <- tryCatch(tflspec::tfl_check_fix_text(probs, language = .ai_fix_language(path)),
                   error = function(e) character())

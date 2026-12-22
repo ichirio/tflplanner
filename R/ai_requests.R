@@ -708,7 +708,7 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
       next
     }
     # (before the repair is written: no subject in it, 6-6-4-3-2)
-    pr$problem <- gate(pr$problem)
+    pr$problem <- gate(pr$problem, quoted = FALSE)
     err <- pr[pr$severity == "error", , drop = FALSE]
     wrote <- NULL
     if (nrow(err)) {
@@ -832,8 +832,8 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
                      USE.NAMES = FALSE)
   out <- out[c("request", "type", setdiff(names(out), c("request", "type")))]
   # (the problems go into ai/status.md, which the agent reads: no subject)
-  out$first <- gate(out$first)
-  out$problems_text <- gate(out$problems_text)
+  out$first <- gate(out$first, quoted = FALSE)
+  out$problems_text <- gate(out$problems_text, quoted = FALSE)
   # drafts no request asks for (an id typed differently)
   # (paste0() of none and ".yml" is ".yml": none is none)
   stray <- if (length(drafts$stray)) paste0(drafts$stray, ".yml") else character()

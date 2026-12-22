@@ -40,9 +40,10 @@ drafts, for the reports of a kind built here:
      (how many rows each draws).  A missing arm, N or row, a wrong order,
      an empty column, a layer of 0 rows or one group where the shell has
      two is a data error: fix the data rows or the analysis, not the
-     look.  A listing's facts (and a table's with a subject's ID in a
-     cell) give no cell text: the counts of rows, and of empty cells and
-     printed missing values by column.
+     look.  A listing's facts (and a table's that reads records, or has a
+     subject's ID in a cell) give no cell text: the counts of rows, and of
+     empty cells and printed missing values by column.  `ai/status.md`
+     gives no path for a file of single subjects.
    - level 3, **the output**: a figure's PNG beside the shell (when you
      cannot see images, or its picture is not sent, its facts) -- the axes' labels, ranges, ticks and
      time unit; the groups, their order, their colours or line types and

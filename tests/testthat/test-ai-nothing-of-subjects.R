@@ -150,6 +150,13 @@ test_that("no file of ai/ the run writes holds a subject's id: a table, a listin
   expect_true(any(grepl("[0-9]+ [(][0-9. ]+%?[)]", t1)))
   # the figure from the analyses (Kaplan-Meier): no single subjects
   expect_false(.ai_no_picture %in% facts("F-14-2-2"))
+  # ai/status.md: no path of a file of single subjects, the others' as before
+  status <- function(id) grep(paste0("| ", id, " |"), readLines(file.path(d, "ai", "status.md"), encoding = "UTF-8"),
+                              value = TRUE, fixed = TRUE)
+  expect_match(status("T-14-3-5"), "holds single subjects and is not for the agent", fixed = TRUE)
+  expect_false(grepl(".rtf", status("T-14-3-5"), fixed = TRUE))
+  expect_match(status("T-14-1-1"), "T-14-1-1.rtf", fixed = TRUE)
+  expect_match(status("F-14-2-2"), "F-14-2-2.rtf", fixed = TRUE)
   expect_identical(subj_found(ids, unlist(lapply(subj_read_files(d), readLines, warn = FALSE))), character())
 
   # a line a subject
@@ -159,7 +166,9 @@ test_that("no file of ai/ the run writes holds a subject's id: a table, a listin
   expect_false(is.na(got("F-14-2-2")$png))
   f <- facts("F-14-2-2")
   expect_true(.ai_no_picture %in% f)
-  expect_true(any(grepl("^- colour: [0-9]+ entries$", f)))
+  expect_true(any(grepl("^- colour: [0-9]+ subjects' ids not shown$", f)))
+  expect_match(status("F-14-2-2"), "holds single subjects and is not for the agent", fixed = TRUE)
+  expect_false(grepl("F-14-2-2.(rtf|png)", status("F-14-2-2")))
   expect_false(.ai_picture_goes(file.path(d, got("F-14-2-2")$png)))
   expect_identical(subj_found(ids, unlist(lapply(subj_read_files(d), readLines, warn = FALSE))), character())
 
@@ -195,12 +204,13 @@ test_that("which figures show single subjects", {
   skip_if_not_installed("ggplot2")
   a <- utils::head(getExportedValue("tflspec", "adsl"), 30L)
   ids <- .ai_ids_of(a)
+  expect_true(all(c(a$USUBJID, a$SUBJID) %in% ids$subject))
+  expect_false(any(c(a$SITEID, format(a$TRTSDT), a$AGE, a$BSLD) %in% ids$subject))
   gg <- function(...) ggplot2::ggplot(...)
   aes <- ggplot2::aes
   # a point a subject; bars of subjects; ids on an axis
   expect_true(.ai_fig_shows(gg(a, aes(AGE, BSLD)) + ggplot2::geom_point(), ids))
-  expect_true(.ai_fig_shows(gg(a, aes(USUBJID, AGE)) + ggplot2::geom_col(), character()) ||
-                .ai_fig_shows(gg(a, aes(USUBJID, AGE)) + ggplot2::geom_col(), ids))
+  expect_true(.ai_fig_shows(gg(a, aes(USUBJID, AGE)) + ggplot2::geom_col(), ids))
   b <- data.frame(who = a$SUBJID, y = a$AGE)
   expect_true(.ai_fig_shows(gg(b, aes(who, y)) + ggplot2::geom_boxplot(), ids))
   # a box plot by arm, a bar of counts, a line of means
@@ -208,4 +218,75 @@ test_that("which figures show single subjects", {
   expect_false(.ai_fig_shows(gg(a, aes(TRT01P)) + ggplot2::geom_bar(), ids))
   m <- data.frame(STUDYID = "XYZ-ONC-01", visit = 1:3, mean = c(2, 3, 4))
   expect_false(.ai_fig_shows(gg(m, aes(visit, mean)) + ggplot2::geom_line(), ids))
+})
+
+test_that("a table that reads records is checked like a listing, ids or not", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  skip_if_not_installed("rtfreporter")
+  root <- withr::local_tempdir()
+  d <- outs_study(root)
+  writeLines(c("id: T-14-3-5", "kind: table",
+               "label: ALT by Visit",
+               "template: {name: tflspec_v1/t_listing_summary, population: SAF, from: ADLB, by: [TRT01A],",
+               "  across: AVISIT, where: !r 'PARAMCD == \"ALT\"'}"),
+             file.path(d, "ai", "spec", "outputs", "T-14-3-5.yml"))
+  res <- suppressMessages(tfl_ai_run(d, requests = "ae-1"))
+  r <- res$reports[res$reports$output_id == "T-14-3-5", ]
+  expect_identical(r$rtf_problem, NA_character_)
+  f <- readLines(file.path(d, sub("[.]rtf$", "-facts.txt", r$rtf)), encoding = "UTF-8")
+  expect_true(.ai_rows_hidden %in% f)
+  expect_false(any(grepl("^Rows|The first row|the first \"", f)))
+  o <- tflspec::tfl_read_output(file.path(d, "ai", "spec", "outputs", "T-14-3-1.yml"))
+  expect_false(.ai_reads_records(o))
+  expect_true(.ai_reads_records(list(kind = "table", data = list(source = "dataset", dataset = "ADLB"))))
+})
+
+test_that("sites, dates, a row \"1\" or a tick \"24\" hide nothing", {
+  skip_if_not_installed("rtfreporter")
+  a <- utils::head(getExportedValue("tflspec", "adsl"), 30L)
+  ids <- .ai_ids_of(a)
+  # subjects by site, and rows that are numbers
+  df <- data.frame(Site = unique(as.character(a$SITEID)), stringsAsFactors = FALSE)
+  df$n <- as.character(seq_len(nrow(df)))
+  doc <- rtfreporter::rtf_document() |> rtfreporter::rtf_tables(list(T1 = df), titles = "Subjects by Site")
+  x <- .ai_table_facts(doc, "T-1", ids)
+  expect_false(.ai_rows_hidden %in% x)
+  expect_true("Rows:" %in% x)
+  numbers <- list(subject = c("1", "24", "31"), all = c("1", "24", "31"))
+  expect_false(any(.ai_ids_among(c("1", "2", "3", "4"), numbers$subject)))
+  expect_false(any(.ai_ids_among(c("0", "12", "24", "36"), numbers$subject)))
+  expect_true(all(.ai_ids_among(c("1", "24", "31"), numbers$subject)))
+  skip_if_not_installed("ggplot2")
+  gg <- function(...) ggplot2::ggplot(...)
+  aes <- ggplot2::aes
+  v <- data.frame(week = factor(c(0, 12, 24, 36)), mean = 1:4)
+  expect_false(.ai_fig_shows(gg(v, aes(week, mean)) + ggplot2::geom_col(), numbers))
+  # by date and by site, from summaries
+  by_date <- data.frame(ADT = as.Date("2025-01-01") + 0:4, n = 5:9)
+  expect_false(.ai_fig_shows(gg(by_date, aes(ADT, n)) + ggplot2::geom_line(), ids))
+  by_site <- data.frame(SITEID = df$Site, n = seq_len(nrow(df)))
+  expect_false(.ai_fig_shows(gg(by_site, aes(SITEID, n)) + ggplot2::geom_col(), ids))
+})
+
+test_that("a figure left without its picture keeps the arms' ticks and legend", {
+  skip_if_not_installed("ggplot2")
+  a <- utils::head(getExportedValue("tflspec", "adsl"), 12L)
+  ids <- .ai_ids_of(a)
+  p <- ggplot2::ggplot(a, ggplot2::aes(TRT01P, AGE, colour = USUBJID)) + ggplot2::geom_point()
+  f <- .ai_fig_facts(p, ids)
+  expect_true(.ai_no_picture %in% f)
+  expect_true(any(grepl("^- x axis: .*ticks: .*Drug X", f)))
+  expect_true(any(grepl("^- colour: 12 subjects' ids not shown$", f)))
+  expect_identical(subj_found(list(ids$subject), f), character())
+})
+
+test_that("a check of the SPEC keeps what it quotes; a build's message loses it", {
+  root <- withr::local_tempdir()
+  d <- file.path(root, "study")
+  dir.create(file.path(d, "ai"), recursive = TRUE)
+  gate <- .ai_gate(d)
+  said <- "method is \"continuous\" or \"categorical\", not \"nonsense\""
+  expect_identical(gate(said, quoted = FALSE), said)
+  expect_identical(gate(said), "method is \"<value>\" or \"<value>\", not \"<value>\"")
 })
