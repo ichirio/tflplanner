@@ -662,7 +662,12 @@
       return()
     }
     args <- .tpl_set_arg(tp$args, prm, val)
-    if (identical(args, tp$args)) return()
+    # (a field emptied that shows its default: nothing to write, and the
+    # next draw puts the default back in it)
+    if (identical(args, tp$args)) {
+      tpl_undrawn()
+      return()
+    }
     # (the columns field shows its edit already, and a redraw takes the focus
     # from its table: the card is drawn again only when what it shows around
     # the field changes -- the field given or not, the required ones missing.
