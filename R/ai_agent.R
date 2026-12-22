@@ -376,6 +376,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
       .ai_check_drafts(study_dir, output_id = unique(r$output_id[ask]), area = .ai_area(study_dir)),
       message = log_message, warning = log_warning)
     if (!is.null(checks)) r[ask, ] <- .ai_merge_levels(r[ask, , drop = FALSE], checks)
+    res$settled <- checks$settled
     p <- checks$problems
     if (is.data.frame(p)) p <- p[p$level == "error" | .ai_repair_check(p$message), , drop = FALSE]
     r$repair_warn[ask] <- r$repair_warn[ask] |
@@ -540,6 +541,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   # the requests built in this run: their rows in ai/progress.md
   .ai_progress_built(study_dir, r, todo)
   res$reports <- r
+  res$settled_language <- .ai_fix_language(study_dir)
   res <- .ai_run_next(res)
   # every default the drafts took, the most important first
   .ai_defaults_write(study_dir)
@@ -831,7 +833,23 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     if (length(nxt)) sprintf("- %s: %s", names(nxt), nxt) else "- (no request)",
     if (length(res$stray)) c("", sprintf(paste0("Not read (no request asks for them): %s -- ",
                                                 "a draft's name is its report's id."),
-                                         paste(res$stray, collapse = ", "))))
+                                         paste(res$stray, collapse = ", "))),
+    .ai_settled_text(res$settled, res$settled_language))
+}
+
+# What the checks leave to the person (tflspec's rows marked `settled_by`
+# "user", .ai_split_settled()): the section of ai/status.md, headed with the
+# phrase the app uses for what is set by hand (en, ja); none for no row
+.ai_settled_text <- function(settled, language = "en") {
+  if (!is.data.frame(settled) || !nrow(settled)) return(character())
+  ja <- identical(language, "ja")
+  c("", paste("##", if (ja) "\u624b\u3067\u8a2d\u5b9a" else "To set by hand"), "",
+    if (ja) "\u4e0b\u306e\u9805\u76ee\u306f\u4e0b\u66f8\u304d\u3067\u306f\u76f4\u305b\u307e\u305b\u3093\u3002\u3042\u306a\u305f\u304c\u8a2d\u5b9a\u3057\u3066\u304f\u3060\u3055\u3044\u3002" else
+      "A draft cannot settle these; they are for you to set.",
+    "",
+    sprintf("- %s: %s%s: %s", ifelse(is.na(settled$output_id), "(study)", settled$output_id), settled$part,
+            ifelse(!is.na(settled$item) & nzchar(settled$item), paste0(", ", settled$item), ""),
+            settled$message))
 }
 
 # ---- spec/toc.yml -------------------------------------------------------------------
