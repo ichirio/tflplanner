@@ -918,9 +918,7 @@
     if (isTRUE(attr(v, "dots"))) return(.dots_form_args(.args_plain_attr(v), it, it$fn))
     spec_card_args(v, it, it$fn)
   }
-  form_args_d <- shiny::debounce(form_args, 250)
-  shiny::observeEvent(form_args_d(), builder_guard({
-    now <- form_args_d()
+  .waiting(session, form_args, ms = 250, drawn = bform_drawn, apply = function(now) builder_guard({
     for (path in names(now)) {
       at <- which(vapply(bform$items, function(it) identical(it$path, path), NA))
       if (!length(at)) next
