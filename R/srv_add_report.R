@@ -1017,7 +1017,6 @@
       }
       .tpl_from_badge(t("Default"), "default", t("The function's default"))
     }
-    # (a key argument's marker, small, beside its label)
     # (`lab`: a data row's field it is the value of, R/data_card.R)
     row <- function(a, upper, lab = NULL) {
       x <- prm[[a]]
