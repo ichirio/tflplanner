@@ -853,8 +853,6 @@ test_that("tflspec_v1's forest_hr, km_simple and f_km added, its set put in the 
                                        list(population = "SAF")))
       o <- rv$p$spec$outputs[[rid]]
       expect_false(is.null(o), info = nm)
-      # (what the builder's writes said, when one was refused)
-      if (length(shown$notes)) message(nm, ": ", paste(utils::tail(add_notes(shown), 3L), collapse = " | "))
       # (the report's set: the data's `population:`, no common:, no join step)
       expect_identical(o$data$population, "SAF", info = nm)
       expect_null(o$common$population, info = nm)
