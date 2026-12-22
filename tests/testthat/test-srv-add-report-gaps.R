@@ -298,7 +298,6 @@ test_that("a template card: an edit is written, a value just replaced is not an 
 # ---- a template report writes no `extends` (tflspec: the template's own) -----------------------
 
 test_that("a template report made in the dialog writes no extends", {
-  skip_if_not("tfl_output_extends" %in% getNamespaceExports("tflspec"), "tflspec's extends per step (#778)")
   id <- sample_for_add()
   local_cols_listing()
   watch_add()
