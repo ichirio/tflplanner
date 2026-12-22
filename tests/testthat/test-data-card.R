@@ -570,10 +570,14 @@ test_that("in the app: an analysis that stops the ARD's program: the data step's
     expect_identical(.dcard_own(rv$p$spec$outputs[["T-DC-1"]])[[1L]]$new_id, "subj")
     session$flushReact()
     session$elapse(900)
-    said <- paste(as.character(output$tpl_data_sets$html), collapse = "")
+    pane <- function() paste(as.character(output$tpl_data_sets$html), collapse = "")
+    for (i in 1:120) {
+      if (!grepl("Making the datasets", pane(), fixed = TRUE)) break
+      Sys.sleep(0.5)
+      session$elapse(250)
+    }
+    said <- pane()
     message("SAID: ", said)
-    r <- session$userData$review_now()
-    print(r[r$output_id %in% "T-DC-1", ])
     expect_match(said, "The data rows could not be made here", fixed = TRUE)
     expect_match(said, "adsl_sub", fixed = TRUE)
     expect_no_match(said, "cannot open the connection", fixed = TRUE)
