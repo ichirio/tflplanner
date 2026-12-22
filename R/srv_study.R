@@ -1940,11 +1940,7 @@
   output$study_zip <- shiny::downloadHandler(
     filename = function() paste0(rv$study$meta$study_id, ".zip"),
     content = function(file) {
-      s <- rv$study
-      top <- list.files(s$path, all.files = FALSE)
-      if (!isTRUE(input$zip_data)) top <- setdiff(top, "data")
-      zip::zip(file, file.path(basename(s$path), top),
-               root = dirname(s$path))
+      .study_zip(rv$study$path, file, data = isTRUE(input$zip_data))
     })
 
   # -- the report chosen in the sidebar --------------------------------
