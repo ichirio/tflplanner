@@ -417,6 +417,39 @@ test_that("in the app: the datasets are made in the background, then shown (8-7-
   })
 })
 
+test_that("in the app: the step open is drawn first; another when it is opened, or in its turn (8-7-7-1)", {
+  withr::local_options(tflplanner.steps_late = TRUE)
+  dc_server_report("TDC6")
+  shiny::testServer(server_for("TDC6"), {
+    rv <- session$userData$rv
+    dc_open(session, output)
+    # (opened again: from another report, on the data step)
+    session$setInputs(target = "")
+    session$setInputs(target = "T-DC-1")
+    card <- function(o) paste(as.character(output[[o]]$html), collapse = "")
+    waits <- function(o) grepl("Loading ...", card(o), fixed = TRUE)
+    expect_match(card("tpl_card_data"), "adsl_sub", fixed = TRUE)
+    if (waits("tpl_card")) {
+      # an edit while the others are still to come: written, and they are
+      # drawn in their turn all the same
+      session$setInputs(tpl_dc1__where = "AGE >= 18")
+      expect_true(waits("tpl_card"))
+    }
+    # a step opened before its turn: drawn at once
+    session$setInputs(step = "content")
+    expect_false(waits("tpl_card"))
+    expect_match(card("tpl_card"), "tpl_tflspec_v1_t_summary__continuous|rp-tpl-arg-row")
+    # the rest in their turn
+    for (i in 1:60) {
+      if (!waits("tpl_card_ard") && !waits("tpl_card_page")) break
+      later::run_now(0.1)
+      session$flushReact()
+    }
+    expect_false(waits("tpl_card_ard"))
+    expect_false(waits("tpl_card_page"))
+  })
+})
+
 test_that("a template that extends another: its rows are its parent's, as tflspec resolves them for the report", {
   # (the definition's rows, the chain folded: the text as written)
   raw <- .tpl_data_def_rows("tflspec_v1/t_dm_baseline")

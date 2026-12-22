@@ -355,6 +355,7 @@
     tpl <- !is.null(id) && !is.null(.tpl_of(p, id))
     kind <- if (is.null(id)) "" else report_info(p, id)$type
     tpl_ready$id <- if (tpl) id
+    tpl_parts_open(id, tpl)
     tpl_mode_send(tpl, kind, loading = !is.null(id), ready = !is.null(id) && !tpl, id = id)
   }, ignoreNULL = FALSE, priority = 99)
   add_template_report <- function(id, desc) {
@@ -447,6 +448,45 @@
   # left as it is while this flush is drawn -- it stands for "drawn as it was",
   # which the page keeps, .tpl_js)
   tpl_held <- FALSE
+  # The step open is drawn first and sent, with the template's own card; the
+  # other steps' cards come after it, one a tick, the page free between
+  # (8-7-7-1, #1203).  `tpl_part_for`: the report each step may be drawn
+  # for; another's step says "Loading ..." until its turn, or until it is
+  # opened (then it is drawn next).  `tpl_part_drawn`: the report each step
+  # was last drawn for.  Off (option tflplanner.steps_late; in the tests
+  # unless asked): all at once
+  tpl_part_for <- shiny::reactiveValues()
+  tpl_part_drawn <- new.env()
+  tpl_parts <- c("data", "ard", "content", "page")
+  tpl_parts_open <- function(id, tpl = TRUE) {
+    if (is.null(id)) return(invisible())
+    on <- getOption("tflplanner.steps_late", !identical(Sys.getenv("TESTTHAT"), "true"))
+    now <- if (tpl && isTRUE(on)) shiny::isolate(input$step) %||% "data" else tpl_parts
+    for (s in now) tpl_part_for[[s]] <- id
+    late <- setdiff(tpl_parts, now)
+    # (once the page's busy mark is gone, .updating_js: 0.6 s after the last
+    # answer; each then short enough to show none)
+    if (length(late)) session$onFlushed(function() {
+      later::later(function() tpl_parts_late(id, late), 0.9)
+    }, once = TRUE)
+    invisible()
+  }
+  tpl_parts_late <- function(id, late) {
+    if (session$isClosed() || !identical(shiny::isolate(current()), id)) return(invisible())
+    late <- late[!vapply(late, function(s) identical(shiny::isolate(tpl_part_for[[s]]), id), NA)]
+    if (!length(late)) return(invisible())
+    tpl_part_for[[late[[1L]]]] <- id
+    if (length(late) > 1L) later::later(function() tpl_parts_late(id, late[-1L]), 0.5)
+    invisible()
+  }
+  shiny::observeEvent(input$step, {
+    if (input$step %in% tpl_parts && !is.null(current())) tpl_part_for[[input$step]] <- current()
+  }, priority = 98)
+  tpl_part_wait <- function(id, part) {
+    if (identical(tpl_part_for[[part]], id)) return(NULL)
+    tpl_part_drawn[[part]] <- NULL
+    shiny::p(class = "text-muted my-3", t("Loading ..."))
+  }
   tpl_obs <- new.env()
   # (a table field's edit that changes what the card shows around it: the
   # report whose card is drawn again once the focus leaves the table)
@@ -900,7 +940,13 @@
     part <- match.arg(part)
     tpl_ver()
     rv$ver
-    if (tpl_held) return(shiny::HTML("<!--rp-keep-->"))
+    # (a step not drawn for this report yet has nothing to keep)
+    if (tpl_held && identical(tpl_part_drawn[[part]], id)) return(shiny::HTML("<!--rp-keep-->"))
+    if (!identical(part, "head")) {
+      wait <- tpl_part_wait(id, part)
+      if (!is.null(wait)) return(wait)
+    }
+    tpl_part_drawn[[part]] <- id
     p <- shiny::isolate(rv$p)
     tp <- .tpl_of(p, id)
     if (is.null(tp)) return(NULL)
