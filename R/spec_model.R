@@ -1462,8 +1462,8 @@
 # The reports two views differ by, when they differ by reports' own rows
 # alone (a row of a sheet with an output_id, a report's figure design):
 # their ids; NULL when anything else differs too (the study's rows, a
-# sheet's columns) or nothing does.  A sheet the same in both is not
-# looked into.
+# sheet's columns, the list of reports or its order) or nothing does.  A
+# sheet the same in both is not looked into.
 .body_changed_reports <- function(a, b) {
   if (is.null(a) || is.null(b)) return(NULL)
   own_id <- function(o) {
@@ -1491,6 +1491,9 @@
     identical(rest(da), rest(db))
   }
   if (!identical(names(a), names(b))) return(NULL)
+  # (a report added or gone, or the reports in another order: the study's
+  # list of reports, spec/toc.yml, differs -- no report's own rows)
+  if (!identical(a$outputs$output_id, b$outputs$output_id)) return(NULL)
   for (g in names(a)) {
     if (identical(a[[g]], b[[g]])) next
     if (identical(g, "fig_designs")) {
