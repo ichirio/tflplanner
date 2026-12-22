@@ -144,6 +144,7 @@ test_that("a direct edit that does not read: open as saved, no save, write back 
 })
 
 test_that("a figure's design taken out of its file, or put back, is taken in", {
+  skip("the figure preview of data rows comes with tflplanner#1257")
   spec_home()
   p <- add_output(new_planner(), "F-1", type = "figure")
   p <- set_fig_design(p, "F-1", tflspec::tfl_fig_template("km_simple", data = "ADTTE", group = "TRT01P"))

@@ -16,8 +16,6 @@
 # study's spec, for a template that fills its set from no argument)
 .o_set_population <- function(o, population, study = NULL) {
   has <- length(population) && !is.na(population[1L]) && nzchar(population[1L])
-  # (a figure with no data yet: its set on a data map made for it, canon 11-15)
-  if (has && identical(o$kind, "figure") && !length(o$data)) o$data <- list(population = population[1L])
   o <- tflspec::tfl_set_report_set(o, if (has) population[1L] else NA_character_, study)
   # (a data map's set first in it, as the YAML reads it; a map left empty and
   # the `common:` left empty taken out)

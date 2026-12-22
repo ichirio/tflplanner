@@ -154,12 +154,25 @@
       out <- rbind(out, .problem_rows(f, "", "", "figure", conditionMessage(r)))
     }
   }
-  ck <- tryCatch(tflspec::tfl_check_fig_design(structure(d, class = "tfl_fig_design")),
+  # (the objects its data rows and analysis items make, by id: the design's
+  # layers may draw them)
+  y <- if (!is.null(p)) p$spec$outputs[[id]] %||% tryCatch(.code_output(p, id), error = function(e) NULL)
+  made <- if (!is.null(y)) .fig_made_objects(y)
+  ck <- tryCatch(tflspec::tfl_check_fig_design(structure(d, class = "tfl_fig_design", objects = made)),
                  error = function(e) data.frame(part = "", field = "",
                                                 problem = conditionMessage(e)))
   if (nrow(ck)) out <- rbind(out, .problem_rows(
     f, "", "", paste(ck$part, ck$field), ck$problem))
   out
+}
+
+# A figure report's objects its program's data part makes before its
+# design's lines: its data rows' and its analysis items' ids
+.fig_made_objects <- function(o) {
+  ids <- c(vapply(o$data %||% list(), function(r) if (is.list(r)) as.character(r$id %||% NA) else NA_character_, ""),
+           vapply(o$ard$analyses %||% list(), function(a) as.character(a$id %||% NA), ""))
+  ids <- unique(ids[!is.na(ids)])
+  if (length(ids)) ids
 }
 
 # The figures' ARDs (#293): the source each names, and the design's ARD

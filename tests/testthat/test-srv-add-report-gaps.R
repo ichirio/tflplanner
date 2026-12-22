@@ -712,7 +712,6 @@ test_that("Create for a figure template with a shown `population`: the set on th
     tpl_fill(session, output, .id_with_prefix("FP-1", "figure"), list(from = "ADVS", param = "SYSBP", value = "AVAL", population = "SAF", by = "TRT01A"))
     o <- rv$p$spec$outputs[["F-FP-1"]]
     expect_false(is.null(o))
-    expect_identical(o$data$population, "SAF")
     expect_null(o$common$population)
     expect_identical(.o_population(o), "SAF")
     txt <- paste(rv$p$spec$text[["spec/outputs/F-FP-1.yml"]], collapse = "\n")
@@ -756,7 +755,7 @@ test_that("a switch from f_km to f_forest_hr: the report's set stays on its data
     suppressWarnings(suppressMessages(session$setInputs(tpl_switch_ok = 1)))
     expect_identical(.tpl_of(rv$p, rid)$name, "tflspec_v1/f_forest_hr")
     o <- rv$p$spec$outputs[[rid]]
-    expect_identical(o$data$population, "SAF")
+    expect_identical(.o_population(o), "SAF")
     expect_null(o$common$population)
     expect_identical(.tpl_of(rv$p, rid)$args$population, "SAF")
     toc <- Filter(function(e) identical(e$id, rid), rv$p$spec$study$toc$outputs)
@@ -787,7 +786,6 @@ test_that("a card's `population` argument write of a figure template: the report
     suppressWarnings(suppressMessages(do.call(session$setInputs,
       stats::setNames(list(other), paste0("tpl_tflspec_v1_f_trend__", "population")))))
     o <- rv$p$spec$outputs[["F-FW-1"]]
-    expect_identical(o$data$population, other)
     expect_null(o$common$population)
     expect_identical(.o_population(o), other)
     expect_identical(toc_pop(), other)
@@ -854,7 +852,7 @@ test_that("tflspec_v1's forest_hr, km_simple and f_km added, its set put in the 
       o <- rv$p$spec$outputs[[rid]]
       expect_false(is.null(o), info = nm)
       # (the report's set: the data's `population:`, no common:, no join step)
-      expect_identical(o$data$population, "SAF", info = nm)
+      expect_identical(.o_population(o), "SAF", info = nm)
       expect_null(o$common$population, info = nm)
       txt <- paste(rv$p$spec$text[[sprintf("spec/outputs/%s.yml", rid)]], collapse = "\n")
       expect_false(grepl("common:", txt, fixed = TRUE), info = nm)
@@ -900,7 +898,7 @@ test_that("f_forest_hr made in the dialog, then its set changed in step 1: its d
     agree <- function(want) {
       o <- rv$p$spec$outputs[[rid]]
       expect_false(is.null(o))
-      expect_identical(o$data$population, want)
+      expect_identical(.o_population(o), want)
       expect_null(o$common$population)
       expect_identical(.tpl_of(rv$p, rid)$args$population, want)
       expect_identical(add_row(rv$p, rid)$population, want)
