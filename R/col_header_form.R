@@ -414,7 +414,8 @@ header_grid_ui <- function(lines, tab, id, sel = NULL, t = function(x) x) {
     shiny::div(
       style = span(x$to - x$from + 1L), class = paste0("rp-hdr-cell", on), `data-cell` = fd,
       shiny::textAreaInput(.hid(fd, "text"), NULL, if (.no_text(cell$text)) "" else cell$text,
-                           width = "100%", rows = 1,
+                           width = "100%",
+                           rows = if (.no_text(cell$text)) 1 else length(strsplit(cell$text, "\n", fixed = TRUE)[[1L]]),
                            placeholder = if (all(x$at %in% .header_other(tab))) t("e.g. Characteristic")),
       shiny::div(
         class = "rp-hdr-cell-tools",
@@ -430,7 +431,7 @@ header_grid_ui <- function(lines, tab, id, sel = NULL, t = function(x) x) {
     x <- lays[[i]][[p]]
     cell <- if (is.na(x$k)) .header_cell(x$at) else l$cells[[x$k]]
     fd <- .header_field(l, x)
-    over <- vapply(x$at, function(a) if (a == ".values") t("the value columns") else sub("^.* = ", "", a), "")
+    over <- vapply(x$at, function(a) if (a == ".values") t("the value columns") else gsub(.header_glue, " / ", sub("^.* = ", "", a), fixed = TRUE), "")
     shiny::div(
       class = paste0("rp-hdr-style", if (isTRUE(cell$uid == sel)) " rp-on"), `data-cell` = fd,
       shiny::strong(t("This cell")), shiny::span(class = "text-muted", paste(over, collapse = " + ")),
@@ -487,7 +488,7 @@ header_grid_ui <- function(lines, tab, id, sel = NULL, t = function(x) x) {
   grid <- shiny::div(
     class = "rp-b-hdr rp-hgrid",
     style = paste0("grid-template-columns: ", paste(ifelse(
-      tab$value, "minmax(4.5rem, 1fr)", "minmax(7rem, 1.3fr)"), collapse = " "), ";"),
+      tab$value, "minmax(3.5rem, 1fr)", "minmax(6.5rem, 1.3fr)"), collapse = " "), ";"),
     heads,
     unlist(lapply(seq_along(lines), header_line), recursive = FALSE))
   grid
