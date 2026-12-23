@@ -82,13 +82,25 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   if (startsWith(src, "import:")) return(list(kind = "import", file = sub("^import:", "", src)))
   # a template figure with analyses of its own (forest_hr): the ARD it
   # makes, though its report row says nothing (derived here, not saved)
-  # (a report with the content key `figure: {name, args}` too, tflspec#835)
-  if ((!is.null(.tpl_of(x, output_id)) || !is.null(.fig_list(x, output_id)$figure)) &&
+  # (a report drawn by a content function's card too, `- forest_hr: {...}`)
+  if ((!is.null(.tpl_of(x, output_id)) || !is.null(.fig_card_name(.fig_list(x, output_id)))) &&
       .makes_ard(x, output_id)) {
     return(list(kind = "own", id = output_id))
   }
   list(kind = "none")
 }
+
+# The content function card of a figure's design (`- km_curves: {...}`,
+# `- forest_hr: {...}`, tflspec's figure content functions): its function's
+# name, else NULL
+.fig_card_name <- function(design) {
+  for (it in design$content %||% list()) {
+    fn <- if (!is.list(it)) NULL else if (!is.null(it$fn)) it$fn else if (length(it) == 1L) names(it)
+    if (length(fn) == 1L && fn %in% .fig_content_fn_names) return(fn)
+  }
+  NULL
+}
+.fig_content_fn_names <- c("km_curves", "forest_hr")
 
 # The lines of a figure's program that put its ARD in `ard` (none without a
 # source)
@@ -160,18 +172,15 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   if (all(is.na(need))) return(out)
   where <- if (is.null(roots)) rep(study$path, length(ids)) else
     unname(roots[ids])
-  cl <- .study_codelists(p)
   for (rt in unique(stats::na.omit(where))) {
     in_rt <- which(where %in% rt)
     st <- .read_ard_status(study, root = rt)
     from <- .report_ard_recorded(rt, ids)
     for (tb in unique(stats::na.omit(need[in_rt]))) {
-      now <- tryCatch(tflspec::tfl_ard_spec_hash(structure(p$ard, class = "tfl_ard_spec"), tb,
-                                                 dir = study$path, codelists = cl),
-                      error = function(e) NA_character_)
+      now <- .ard_hash_accepted(study, tb)
       r <- st[st$output_id == tb, , drop = FALSE]
       made <- nrow(r) > 0L && (is.na(r$error[1L]) || !nzchar(r$error[1L])) &&
-        identical(r$definition[1L], now) && !isTRUE(.setup_changed(.ard_recorded_setup(r[1L, , drop = FALSE]), study$path))
+        r$definition[1L] %in% now && !isTRUE(.setup_changed(.ard_recorded_setup(r[1L, , drop = FALSE]), study$path))
       k <- in_rt[need[in_rt] %in% tb]
       stale <- !made | (!is.na(from[k]) & nzchar(from[k]) & !(from[k] %in% now))
       out[k[stale]] <- paste0("ard:", tb)

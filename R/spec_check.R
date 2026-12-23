@@ -23,6 +23,32 @@
            "program"),
   stringsAsFactors = FALSE)
 
+# A data row's `where` of more than one condition: tflspec's sheet has them as
+# a YAML list in the cell.  The conditions; NULL for a cell that is no list
+.cell_list <- function(txt) {
+  if (!grepl("^\\s*\\[.*\\]\\s*$", txt)) return(NULL)
+  v <- tryCatch(yaml::yaml.load(txt), error = function(e) NULL)
+  if (is.list(v) || is.character(v)) as.character(unlist(v))
+}
+# ... and the cell as one condition: a list's joined by `&`, as R reads each
+# (its comments left out, an "or" or an `if` in brackets); NA when it has
+# none.  A cell that is no list, or has an item that is not R: as it is
+.where_text <- function(txt) {
+  x <- if (length(txt) == 1L && !is.na(txt)) .cell_list(txt)
+  if (is.null(x)) return(txt)
+  e <- tryCatch(lapply(x[!is.na(x)], function(v) as.list(parse(text = v, keep.source = FALSE))),
+                error = function(err) NULL)
+  if (is.null(e)) return(txt)
+  e <- unlist(e, recursive = FALSE)
+  if (!length(e)) return(NA_character_)
+  paste(vapply(e, function(v) {
+    d <- deparse1(v)
+    open <- length(e) > 1L && is.call(v) &&
+      as.character(v[[1L]])[1L] %in% c("|", "||", "if", "function", "~", "?")
+    if (open) paste0("(", d, ")") else d
+  }, ""), collapse = " & ")
+}
+
 # Does R read it?  NULL, or the parser's message
 .parse_problem <- function(txt, kind = "expr") {
   if (is.na(txt) || !nzchar(trimws(txt))) return(NULL)
@@ -31,6 +57,11 @@
     NULL
   }, error = function(e) sub("^<text>:", "", conditionMessage(e)))
   if (identical(kind, "args")) return(try_parse(paste0("f(", txt, "\n)")))
+  # (a data row's conditions, a YAML list in the cell: each is R of its own)
+  if (identical(kind, "expr")) {
+    for (x in .cell_list(txt) %||% txt) if (!is.null(msg <- try_parse(x))) return(msg)
+    return(NULL)
+  }
   if (!identical(kind, "pieces")) return(try_parse(txt))
   # pieces between `|`: a `|` inside an expression (a logical or) is part
   # of it, so pieces are joined until what is joined reads
@@ -137,16 +168,15 @@
     }
   }
   walk(unclass(d), "")
-  # a figure report's content key (`figure: {name, args}`, tflspec#835): the
-  # design has no layers to check; its name must be a figure content of
-  # tflspec's and its arguments the model's and the function's.  tflspec
-  # says (the report's `figure` part): its message, as the program's stop.
-  if (!is.null(d$figure)) {
+  # a figure drawn by a content function's card (`- km_curves: {...}`): the
+  # design has no layers to check; the card's arguments must be the model's
+  # and the function's, and the card the content alone.  tflspec says (the
+  # report's `figure` part): its message, as the program's stop.
+  if (!is.null(.fig_card_name(d)) && !is.null(p)) {
     r <- tryCatch({
-      # the report as the study has it (its data steps too), else the key alone
-      y <- if (!is.null(p)) .code_output(p, id)
-      o <- if (!is.null(y)) .code_content(y) else tflspec::tfl_output(id, "figure", template = NULL)
-      o$figure <- d$figure
+      # the report as the study has it (its data steps too)
+      y <- .code_output(p, id)
+      o <- .code_content(y)
       suppressMessages(suppressWarnings(
         tflspec::tfl_content_code(o, study = .content_study(o, y$study))))
     }, error = function(e) e)
@@ -243,7 +273,7 @@
                do.call(rbind, c(list(.problem_rows(character(), character(),
                                                    character(), character(),
                                                    character())),
-                                lapply(figs, function(f) .check_fig(f, p$fig_designs[[f]], p)))),
+                                lapply(figs, function(f) .check_fig(f, .fig_list(p, f), p)))),
                .check_programs(p, ids, af),
                .check_fig_ards(s, ids))
   rownames(out) <- NULL

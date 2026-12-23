@@ -121,6 +121,38 @@ statistics:
     fun: function(x, conf.level = 0.95) (mean(x) + stats::qt((1 + conf.level) / 2, length(x) - 1) * stats::sd(x) / sqrt(length(x)))
     note: an analysis's conf.level (its args) gives another level
     min_n: '2'
+  - statistic: mean_lse
+    kind: continuous
+    group: mean and spread
+    label: 'Mean minus 1 SE'
+    fmt: xx.x
+    fun: function(x) (mean(x) - stats::sd(x) / sqrt(length(x)))
+    note: mean - 1 times the standard error; not a confidence interval (mean_lcl and mean_ucl are). NA for fewer than 2 values
+    min_n: '2'
+  - statistic: mean_use
+    kind: continuous
+    group: mean and spread
+    label: 'Mean plus 1 SE'
+    fmt: xx.x
+    fun: function(x) (mean(x) + stats::sd(x) / sqrt(length(x)))
+    note: mean + 1 times the standard error; not a confidence interval (mean_lcl and mean_ucl are). NA for fewer than 2 values
+    min_n: '2'
+  - statistic: mean_lsd
+    kind: continuous
+    group: mean and spread
+    label: 'Mean minus 1 SD'
+    fmt: xx.x
+    fun: function(x) (mean(x) - stats::sd(x))
+    note: mean - 1 times the standard deviation; not a confidence interval (mean_lcl and mean_ucl are). NA for fewer than 2 values
+    min_n: '2'
+  - statistic: mean_usd
+    kind: continuous
+    group: mean and spread
+    label: 'Mean plus 1 SD'
+    fmt: xx.x
+    fun: function(x) (mean(x) + stats::sd(x))
+    note: mean + 1 times the standard deviation; not a confidence interval (mean_lcl and mean_ucl are). NA for fewer than 2 values
+    min_n: '2'
   - statistic: geo_mean
     kind: continuous
     group: log scale

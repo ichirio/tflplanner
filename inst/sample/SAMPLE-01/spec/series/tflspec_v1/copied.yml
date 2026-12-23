@@ -4,8 +4,8 @@ R/sample_dm_ard_rows.R:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-23 00:43:06
-  md5: 01810643160ccb3f29cb0bf5b240acba
+  at: 2026-12-23 12:03:04
+  md5: c95cde2cd59cb14ff74e955a63f7752b
 R/sample_dm_table.R:
   from:
     source: package
@@ -23,13 +23,13 @@ R/sample_km_plot.R:
     source: package
     version: 0.0.24.9238
   at: 2026-12-17 22:24:14
-  md5: 365473ad6790d3a630756980af7a2073
+  md5: 3814824f874869fdc6dc892a43c6d199
 R/sample_shift_ard.R:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-23 00:43:06
-  md5: e530db8c37e72b2ec82a9a32ef00914b
+  at: 2026-12-23 12:58:50
+  md5: 6cd32e004b7934473cea927344d59a12
 ard_methods.yml:
   from:
     source: package
@@ -40,8 +40,8 @@ ard_statistics.yml:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-16 15:10:57
-  md5: 94bece905d96c970b1fd7da57dd5e52a
+  at: 2026-12-23 12:25:27
+  md5: 3bafbc15684772050ca5dc51a9b65f93
 code_templates.yml:
   from:
     source: package
@@ -71,36 +71,36 @@ templates/f_box.yml:
     source: package
     version: 0.0.24.9238
     template: f_box
-  at: 2026-12-22 20:04:48
-  md5: 6c116b4ae6c35ab682ab5b3515f11cf1
+  at: 2026-12-23 12:25:27
+  md5: 25f53bd4c20adfed07023370d9093a92
 templates/f_forest_hr.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_forest_hr
-  at: 2026-12-22 20:04:48
-  md5: 2b33bc9c5ed68e36d2e583a49fe13609
+  at: 2026-12-23 14:25:08
+  md5: c13ade8d7ea7d9a72ffba5b9c5c6e338
 templates/f_km.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_km
-  at: 2026-12-22 20:04:48
-  md5: 42a006389f70f0c29cb174a9236f5a60
+  at: 2026-12-23 14:25:08
+  md5: e78bd733cc4d7a40c5205b7bb45f732c
 templates/f_km_fn.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_km_fn
-  at: 2026-12-22 20:04:48
-  md5: c4e3dc70192a68b1d19b961f6d4d6b85
+  at: 2026-12-23 14:25:08
+  md5: 33988e1a1dea667f7846697d630a0b1b
 templates/f_trend.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_trend
-  at: 2026-12-22 20:04:48
-  md5: 9ed0f992a246e2bd2aa17a9ef9ed4b37
+  at: 2026-12-23 12:25:27
+  md5: 1763b792371aa9c052e8161f0bd87adf
 templates/l_records.yml:
   from:
     source: package
@@ -149,7 +149,7 @@ templates/sample_km_hybrid.yml:
     version: 0.0.24.9238
     template: sample_km_hybrid
   at: 2026-12-22 20:04:48
-  md5: 63d552ab476315d00d363dd381355bd6
+  md5: b426a8a8e643fa7e52f77bfab0dd4d0a
 templates/sample_shift_fn.yml:
   from:
     source: package
@@ -198,7 +198,7 @@ templates/t_hierarchy.yml:
     version: 0.0.24.9238
     template: t_hierarchy
   at: 2026-12-22 20:05:43
-  md5: 008a11fd7a7f30543bda252ba57201a4
+  md5: 1b14ee497334f4f3f6c9041b24b9db09
 templates/t_listing_summary.yml:
   from:
     source: package
@@ -218,8 +218,8 @@ templates/t_shift.yml:
     source: package
     version: 0.0.24.9238
     template: t_shift
-  at: 2026-12-23 01:04:16
-  md5: 221e946cd0f015735aafd3a6c01503dd
+  at: 2026-12-23 12:58:50
+  md5: 64ba28649f0110d0977b7b825e7666c7
 templates/t_summary.yml:
   from:
     source: package

@@ -657,7 +657,9 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
   // a template card's table left: the focus out of it (and not back within
   // a moment, longer than the input's debounce) -- the card may be drawn
   // again now, never while someone types in it (R/srv_add_report.R)
-  $(document).on('focusout', '.rp-tbl', function() {
+  // The same for a change made with the focus outside it (a row deleted or
+  // moved, a value picked from a list): there is no leaving to come
+  $(document).on('focusout change rp-tbl-change', '.rp-tbl', function() {
     var box = this;
     if (!box.id || box.id.indexOf('tpl_') !== 0) return;
     setTimeout(function() {
