@@ -13,7 +13,16 @@ set_page_arg(x, output_id, fn, arg, value)
 
 page_lines(x, output_id, band = c("header", "footer", "titles", "footnotes"))
 
-set_page_line(x, sheet, output_id, line, left = NA, center = NA, right = NA)
+set_page_line(
+  x,
+  output_id,
+  band = c("header", "footer", "titles", "footnotes"),
+  line = NULL,
+  left = NA,
+  center = NA,
+  right = NA,
+  how = c("replace", "add", "omit", "drop")
+)
 }
 \arguments{
 \item{x}{A \code{tflplanner}.}
