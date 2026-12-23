@@ -243,7 +243,7 @@ test_that("every template of the study's series makes its report in an official 
   param_of <- list(f_trend = first(dat$advs$PARAMCD), f_box = first(dat$advs$PARAMCD),
                    t_by_visit = first(dat$advs$PARAMCD), f_km = first(dat$adtte$PARAMCD),
                    f_km_fn = first(dat$adtte$PARAMCD), f_forest_hr = first(dat$adtte$PARAMCD))
-  typed <- list(population = "SAF", by = "TRT01A", value = "AVAL", across = "AVISIT", param_var = "PARAMCD",
+  typed <- list(population = "SAF", by = "TRT01A", ref = "Control", value = "AVAL", across = "AVISIT", param_var = "PARAMCD",
                 columns = list(list(vars = "USUBJID"), list(vars = "AEDECOD"), list(vars = "AESEV")),
                 events = list(list(label = "Any adverse event", where = "TRUE")))
   # (the samples of the series -- `ai: false`, sample_*: not a report's
