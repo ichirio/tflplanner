@@ -1016,7 +1016,7 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
        summary = summary,
        problems = problems, ok = !.has_errors(problems),
        files = attr(stage, "placed"),
-       incoming = r, current = s,
+       incoming = r, current = s, normal = n,
        levels = levels, stage = as.character(stage))
 }
 
@@ -1069,6 +1069,7 @@ import_spec_files <- function(study, path, parts = NULL,
     keys[setdiff(.adam_levels_keys, names(keys))] <- NA_character_
     s$planner <- .levels_keys_set(s$planner, keys)
   }
+  s <- .spec_kept_taken(s, pv$normal, pv$incoming, pv$parts, take)
   out <- .save_study(s, home, spec = "overwrite", first = function() {
     if (series) .series_take(pv$stage, s$path)
     # (the copy's levels in the study's file, which the save then keeps)
@@ -1130,8 +1131,10 @@ import_spec_files <- function(study, path, parts = NULL,
   base$spec <- NULL
   base$planner <- was$planner
   base$meta <- was$meta
+  cur <- .yaml_normal(base)
   inc <- .study_parts(s)
   for (k in intersect(take, parts)) base <- .set_study_part(base, k, inc[[k]])
+  base <- .spec_kept_taken(base, cur, s, parts, intersect(take, parts), in_folder = TRUE)
   out <- save_study(base, home = home, spec = "overwrite")
   out$backup <- backup
   out$spec <- list(status = "imported", parts = intersect(take, parts),
