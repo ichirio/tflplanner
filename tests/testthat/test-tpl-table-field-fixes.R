@@ -259,3 +259,26 @@ test_that("a map argument with a name changed is not its default", {
   names(d)[[2L]] <- "Mean (Std Dev)"
   expect_false(.tpl_same_value(d, cells$default, "table", cells))
 })
+
+test_that("a table whose default entries are R shows their code, and an edit of one row leaves the others as they were", {
+  skip_if_not(tff_has_series(), "this tflspec has no series templates")
+  json <- function(st) as.character(jsonlite::toJSON(st, auto_unbox = TRUE))
+  # (value labels of the demographics: SEX: !r study$codelists$SEX, ...)
+  x <- .tpl_params("tflspec_v1/t_dm_baseline")$value_labels
+  st <- .tpl_table_state(x$default, x)
+  expect_identical(st$rows[[1L]], c("SEX", "study$codelists$SEX"))
+  st$rows[[2L]][[1L]] <- "AGEGR2"
+  v <- .tpl_set_arg(list(), x, .tpl_field_arg(json(st), "table", x, x$default, echo = FALSE))$value_labels
+  expect_identical(names(v)[1:3], c("SEX", "AGEGR2", "RACE"))
+  expect_identical(v$SEX, tflspec::tfl_r("study$codelists$SEX"))
+  expect_match(.tpl_yaml_block(list(value_labels = v)), "SEX: !r study$codelists$SEX", fixed = TRUE)
+  # no template's table shows R's own text of a tagged value (found by the
+  # series: a new template too)
+  for (t in unlist(lapply(c("table", "listing", "figure"), function(k) .tpl_list(k)$name))) {
+    for (p in .tpl_params(t)) {
+      if (!identical(.tpl_type(p), "table") || is.null(p$default)) next
+      expect_no_match(json(.tpl_table_state(p$default, p)), "list(value =", fixed = TRUE,
+                      info = paste(t, p$name))
+    }
+  }
+})
