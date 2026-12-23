@@ -80,7 +80,7 @@
 # state.
 .save_committed <- function(job) {
   isTRUE(job$committed) || file.exists(job$state) && identical(tryCatch(
-    jsonlite::fromJSON(job$state, simplifyVector = FALSE)$save, error = function(e) NULL), job$id)
+    jsonlite::fromJSON(job$state, simplifyVector = FALSE)[["save"]], error = function(e) NULL), job$id)
 }
 
 # The journal written: there, it is complete.  Stops (nothing changed) when
