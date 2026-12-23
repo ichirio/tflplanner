@@ -41,8 +41,7 @@ Required for \code{"vertex"}, \code{"foundry"} and \code{"other"}.}
 Platform on AWS; otherwise \code{ANTHROPIC_AWS_WORKSPACE_ID} is read);
 \code{aws_service} (\code{"bedrock"} with \code{auth = "sigv4"}): the service name
 the request is signed with (AWS Signature Version 4), e.g.
-\code{"bedrock"} or \code{"bedrock-mantle"}.  None: taken from the endpoint's
-host (\code{"bedrock"}).}
+\code{"bedrock"} or \code{"bedrock-mantle"}.  None: \code{"bedrock-mantle"}.}
 }
 \value{
 \code{tfl_ai_api_connection_save()}, \code{tfl_ai_api_connection_delete()}:

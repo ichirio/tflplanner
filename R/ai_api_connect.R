@@ -160,8 +160,7 @@
 #'   Platform on AWS; otherwise `ANTHROPIC_AWS_WORKSPACE_ID` is read);
 #'   `aws_service` (`"bedrock"` with `auth = "sigv4"`): the service name
 #'   the request is signed with (AWS Signature Version 4), e.g.
-#'   `"bedrock"` or `"bedrock-mantle"`.  None: taken from the endpoint's
-#'   host (`"bedrock"`).
+#'   `"bedrock"` or `"bedrock-mantle"`.  None: `"bedrock-mantle"`.
 #' @return `tfl_ai_api_connection_save()`, `tfl_ai_api_connection_delete()`:
 #'   the file, invisibly.  `tfl_ai_api_connections()`: a data frame, a row
 #'   per connection: `name`, `kind`, `model`, `endpoint`, `auth`, `region`,
