@@ -197,8 +197,8 @@ templates/t_hierarchy.yml:
     source: package
     version: 0.0.24.9238
     template: t_hierarchy
-  at: 2026-12-23 09:48:05
-  md5: 697f4e0bdd2e6930b0f8c1b71e8672ee
+  at: 2026-12-23 10:16:08
+  md5: cec7e5d330d2770eab6d59d9ab4287e0
 templates/t_listing_summary.yml:
   from:
     source: package
