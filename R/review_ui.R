@@ -288,9 +288,19 @@ $(document).on('shiny:connected', function() {
     function focus(tries) {
       if (!x.grid) return;
       var el = document.getElementById(x.grid);
-      // (a grid in a folded box is drawn once the box is open)
+      // (a grid in a folded box is drawn once the box is open: gone on with
+      // when it has been, not with the rows of the time before)
       var box = el && el.closest('details');
-      if (box && !box.open) box.open = true;
+      if (box && !box.open) {
+        var on = function(e) {
+          if (e.name !== x.grid) return;
+          $(document).off('shiny:value', on);
+          setTimeout(function() { focus(0); }, 50);
+        };
+        $(document).on('shiny:value', on);
+        box.open = true;
+        return;
+      }
       var w = el && window.HTMLWidgets ? HTMLWidgets.find('#' + x.grid) : null;
       var hot = w && w.hot;
       if (!hot || !el.offsetParent) {
