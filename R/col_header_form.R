@@ -745,12 +745,14 @@ header_guard <- function(old, new, keys) {
 }
 
 # The cells fitted to the report with these arguments (tfl_col_header_fit()):
-# header, added, removed
-.header_arg_fit <- function(p, output_id, args, a, cells) {
+# header, added, removed.  `was`: the report before its arguments changed (a
+# line of a column variable that has gone is known by it)
+.header_arg_fit <- function(p, output_id, args, a, cells, was = NULL) {
   args[[a]] <- cells
   o <- p$spec$outputs[[output_id]]
   o$template <- .tpl_write_args(o$template, args)
-  tflspec::tfl_col_header_fit(o, study = p$spec$study)
+  if (is.null(was)) return(tflspec::tfl_col_header_fit(o, study = p$spec$study))
+  tflspec::tfl_col_header_fit(o, study = p$spec$study, was = was)
 }
 
 # The arguments of a report being written: an edited header made to fit the
@@ -764,7 +766,7 @@ header_guard <- function(old, new, keys) {
   if (is.na(a) || is.null(args[[a]]) || .is_unset(args[[a]]) || identical(args[names(args) != a], was[names(was) != a])) {
     return(keep)
   }
-  fit <- tryCatch(.header_arg_fit(p, output_id, args, a, args[[a]]), error = function(e) NULL)
+  fit <- tryCatch(.header_arg_fit(p, output_id, args, a, args[[a]], p$spec$outputs[[output_id]]), error = function(e) NULL)
   if (!length(c(fit$added, fit$removed))) return(keep)
   args[[a]] <- .header_list(as.data.frame(fit$header)[.header_cols])
   list(args = args, added = fit$added, removed = fit$removed)

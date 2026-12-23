@@ -50,6 +50,7 @@ test_that("an edited header follows the columns: a line for a new variable, none
     rv$p <- .write_report_population(rv$p, "T-HDR", NULL, output = .tpl_output(rv$p, "T-HDR", a))
     session$flushReact()
     # a second column variable
+    first <- args()$col_header
     session$setInputs(tpl_tflspec_v1_t_summary__by = c("TRT01A", "SEX"))
     expect_identical(unlist(args()$by), c("TRT01A", "SEX"))
     expect_true("Variable" %in% texts())
@@ -61,6 +62,8 @@ test_that("an edited header follows the columns: a line for a new variable, none
     expect_true("Variable" %in% texts())
     now <- .header_arg_read(rv$p, "T-HDR", args()$col_header)
     expect_identical(unique(stats::na.omit(now$names$variable)), "TRT01A")
+    # (the header it was, the arm on one line)
+    expect_identical(now$cells, .header_arg_read(rv$p, "T-HDR", first)$cells)
     # back to the automatic one, which follows by itself
     session$setInputs(tpl_revert = "col_header")
     expect_null(args()$col_header)
