@@ -42,6 +42,14 @@
   bedrock = list(endpoint = "https://bedrock-mantle.{region}.api.aws/anthropic/v1/messages",
                  auth = c("bearer", "sigv4"), model = "anthropic.claude-opus-5-5",
                  region = TRUE, untested = TRUE),
+  # claude-on-amazon-bedrock-legacy (platform.claude.com) and AWS's
+  # InvokeModel reference: POST https://bedrock-runtime.<region>.amazonaws.com/model/<modelId>/invoke;
+  # the model is in the path (URL-encoded here), not in the body; the
+  # model is an inference profile ID with a region prefix (global., us.,
+  # eu., jp., au.), as the person types it: no default, no prefix guessed
+  bedrock_runtime = list(endpoint = "https://bedrock-runtime.{region}.amazonaws.com/model/{model}/invoke",
+                         auth = c("bearer", "sigv4"), model = NA_character_,
+                         region = TRUE, untested = TRUE),
   # Vertex AI: the reference gives no URL (only "a host containing
   # aiplatform") -- the person gives the whole URL
   vertex = list(endpoint = NA_character_, auth = "bearer", model = "claude-opus-5-5",
@@ -68,7 +76,8 @@
   switch(paste(kind, auth),
          "anthropic x-api-key" = "ANTHROPIC_API_KEY",
          "anthropic bearer" = "ANTHROPIC_AUTH_TOKEN",
-         "bedrock bearer" = "AWS_BEARER_TOKEN_BEDROCK",
+         "bedrock bearer" = ,
+         "bedrock_runtime bearer" = "AWS_BEARER_TOKEN_BEDROCK",
          "foundry x-api-key" = "ANTHROPIC_FOUNDRY_API_KEY",
          "other x-api-key" = "ANTHROPIC_API_KEY",
          "other bearer" = "ANTHROPIC_AUTH_TOKEN",
@@ -116,6 +125,10 @@
   x$model <- x$model %||% k$model
   ep <- x$endpoint %||% k$endpoint
   if (!is.null(x$region)) ep <- gsub("{region}", x$region, ep, fixed = TRUE)
+  # the model in the path: what a URL needs encoded (an ARN's ":" and "/"), dots kept
+  if (!is.null(x$model) && !is.na(x$model)) {
+    ep <- gsub("{model}", utils::URLencode(x$model, reserved = TRUE), ep, fixed = TRUE)
+  }
   x$endpoint <- ep
   x$untested <- isTRUE(k$untested)
   x
@@ -136,10 +149,22 @@
 #' |---|---|---|---|---|
 #' | `"anthropic"` | `https://api.anthropic.com/v1/messages` | `"x-api-key"`, `"bearer"` | `claude-opus-5-5` | `ANTHROPIC_API_KEY`; bearer `ANTHROPIC_AUTH_TOKEN` |
 #' | `"bedrock"` | `https://bedrock-mantle.<region>.api.aws/anthropic/v1/messages` | `"bearer"`, `"sigv4"` | `anthropic.claude-opus-5-5` | `AWS_BEARER_TOKEN_BEDROCK`; sigv4 `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (`AWS_SESSION_TOKEN`) |
+#' | `"bedrock_runtime"` | `https://bedrock-runtime.<region>.amazonaws.com/model/<model>/invoke` | `"bearer"`, `"sigv4"` | given: an inference profile ID with a region prefix | `AWS_BEARER_TOKEN_BEDROCK`; sigv4 `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (`AWS_SESSION_TOKEN`) |
 #' | `"vertex"` | given | `"bearer"` | `claude-opus-5-5` | keyring only |
 #' | `"foundry"` | given (`https://<resource>.services.ai.azure.com/anthropic/v1/messages`) | `"x-api-key"`, `"bearer"` | `claude-opus-5-5` | `ANTHROPIC_FOUNDRY_API_KEY`; bearer keyring only |
 #' | `"claude_platform_aws"` | `https://aws-external-anthropic.<region>.api.aws/v1/messages` | `"sigv4"` | `claude-opus-5-5` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (`AWS_SESSION_TOKEN`) |
 #' | `"other"` | given | `"x-api-key"`, `"bearer"` | given | `ANTHROPIC_API_KEY`; bearer `ANTHROPIC_AUTH_TOKEN` |
+#'
+#' `"bedrock_runtime"` is Amazon Bedrock's older entrance, `bedrock-runtime`
+#' (InvokeModel).  Its model is an inference profile ID **with a region
+#' prefix** (`jp.`, `global.`, `us.`, `eu.`, `au.`), e.g.
+#' `jp.anthropic.claude-sonnet-5-5`, typed as it is: a bare `claude-*` or
+#' `anthropic.claude-*` ID is refused there by AWS (HTTP 400), and no
+#' prefix is added.  The model goes in the address, not in the body.  The
+#' request carries no `fallbacks`, no `anthropic-version` or
+#' `anthropic-beta` header; the connection test sends the version, `max_tokens`
+#' and one message only.  There is no token count for this kind: the dry
+#' run's estimate (characters / 3.5) is used.
 #'
 #' Only `"anthropic"` is meant to be tested against the live API; the other
 #' kinds are **untested** (the list's `untested` column): their requests
@@ -148,20 +173,21 @@
 #'
 #' @param name The connection's name: letters, digits, `.`, `_` and `-`.
 #'   Saving a name again replaces that connection.
-#' @param kind One of `"anthropic"`, `"bedrock"`, `"vertex"`, `"foundry"`,
+#' @param kind One of `"anthropic"`, `"bedrock"`, `"bedrock_runtime"`, `"vertex"`, `"foundry"`,
 #'   `"claude_platform_aws"`, `"other"` (spec 6-6-2-1).
 #' @param model The model.  `NULL`: the kind's default.  On Bedrock a
-#'   `claude-*` ID gets the `anthropic.` prefix.
+#'   `claude-*` ID gets the `anthropic.` prefix.  `"bedrock_runtime"` has
+#'   no default: give an inference profile ID with a region prefix, as it is.
 #' @param endpoint The URL a request is sent to.  `NULL`: the kind's.
 #'   Required for `"vertex"`, `"foundry"` and `"other"`.
 #' @param auth The auth method (see the table).  `NULL`: the kind's first.
-#' @param region The region (`"bedrock"`, `"claude_platform_aws"`: required).
+#' @param region The region (`"bedrock"`, `"bedrock_runtime"`, `"claude_platform_aws"`: required).
 #' @param ... Other settings, none of them secret: `workspace_id` (Claude
 #'   Platform on AWS; otherwise `ANTHROPIC_AWS_WORKSPACE_ID` is read);
-#'   `aws_service` (`"bedrock"` with `auth = "sigv4"`): the service name
+#'   `aws_service` (`"bedrock"` or `"bedrock_runtime"` with `auth = "sigv4"`): the service name
 #'   the request is signed with (AWS Signature Version 4), e.g.
-#'   `"bedrock"` or `"bedrock-mantle"`.  None: taken from the endpoint's
-#'   host (`"bedrock"`).
+#'   `"bedrock"` or `"bedrock-mantle"`.  None: `"bedrock-mantle"` for
+#'   `"bedrock"`, `"bedrock"` for `"bedrock_runtime"`.
 #' @return `tfl_ai_api_connection_save()`, `tfl_ai_api_connection_delete()`:
 #'   the file, invisibly.  `tfl_ai_api_connections()`: a data frame, a row
 #'   per connection: `name`, `kind`, `model`, `endpoint`, `auth`, `region`,
@@ -200,12 +226,16 @@ tfl_ai_api_connection_save <- function(name, kind, model = NULL, endpoint = NULL
   model <- one(model, "model"); endpoint <- one(endpoint, "endpoint")
   auth <- one(auth, "auth"); region <- one(region, "region")
   extra$aws_service <- one(extra$aws_service, "aws_service")
-  if (!is.null(extra$aws_service) && !(identical(kind, "bedrock") && identical(auth, "sigv4"))) {
-    .ai_api_stop("`aws_service` is for a connection of kind \"bedrock\" with auth \"sigv4\".")
+  if (!is.null(extra$aws_service) && !(kind %in% c("bedrock", "bedrock_runtime") && identical(auth, "sigv4"))) {
+    .ai_api_stop("`aws_service` is for a connection of kind \"bedrock\" or \"bedrock_runtime\" with auth \"sigv4\".")
   }
   # "other" (6-6-2-2), and the kinds whose URL the reference does not give
   if (is.na(k$endpoint) && is.null(endpoint)) {
     .ai_api_stop("A connection of kind \"", kind, "\" needs its `endpoint`.")
+  }
+  if (identical(kind, "bedrock_runtime") && is.null(model)) {
+    .ai_api_stop("A connection of kind \"bedrock_runtime\" needs its `model`: an inference profile ID with a region prefix, ",
+                 "e.g. \"jp.anthropic.claude-sonnet-5-5\".")
   }
   if (identical(kind, "other") && (is.null(auth) || is.null(model))) {
     .ai_api_stop("A connection of kind \"other\" needs its `endpoint`, `auth` and `model`.")
@@ -341,6 +371,8 @@ tfl_ai_api_key_set <- function(name) {
   }
   if (!.ai_api_keyring_ok()) .need_pkg("keyring")
   .ai_api_keyring_set(name, value)
+  # a new key: the last test said something about the old one
+  .ai_api_last_test_clear(name)
   invisible("keyring")
 }
 
@@ -396,7 +428,7 @@ tfl_ai_api_connection_test <- function(name) {
 # The last test of a connection (6-6-2-4), kept beside it in the settings
 # file between sessions: `last_test`, list(ok, at, model, seconds,
 # input_tokens, output_tokens; stage, status when it failed) -- no key, no
-# reply text.  Saving the connection again starts it afresh.
+# reply text.  Saving the connection again, or a new key, starts it afresh.
 .ai_api_last_test_set <- function(name, result = NULL, error = NULL) {
   cs <- .ai_api_settings_read()
   if (!name %in% names(cs)) return(invisible(NULL))
@@ -414,6 +446,16 @@ tfl_ai_api_connection_test <- function(name) {
   cs[[name]]$last_test <- lt[!vapply(lt, is.null, NA)]
   .ai_api_settings_write(cs)
   invisible(cs[[name]]$last_test)
+}
+
+# Empty a connection's last test (a new key; saving the connection again
+# does it by replacing the entry)
+.ai_api_last_test_clear <- function(name) {
+  cs <- .ai_api_settings_read()
+  if (!name %in% names(cs) || is.null(cs[[name]]$last_test)) return(invisible(NULL))
+  cs[[name]]$last_test <- NULL
+  .ai_api_settings_write(cs)
+  invisible(NULL)
 }
 
 .ai_api_last_test <- function(name) .ai_api_settings_read()[[name]]$last_test

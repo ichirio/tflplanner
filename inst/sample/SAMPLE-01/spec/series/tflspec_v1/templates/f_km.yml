@@ -198,7 +198,7 @@ params:
     input: text
     step: content
     tier: usual
-    description: The breaks of the time axis (and the times of the number at risk); none for ggplot2's.
+    description: The breaks of the time axis (and the times of the number at risk); none - every 3 months, 4 weeks, 1 year or 7 days by the time unit, a longer step when there would be more than 12 steps.
   x_min:
     type: number
     input: text
@@ -357,9 +357,9 @@ params:
     choices: levels(from_args(by))
     step: analysis
     tier: usual
-    label: {en: "Reference group", ja: "対照の群"}
-    description: "The group the summary's hazard ratios are against; none - the first level of by that has subjects. The order of the groups in the legend does not change."
-    help: {ja: "要約のハザード比の対照にする群。指定しない時は、`by` の水準のうち被験者のいる最初の水準。凡例の群の順は変えない。"}
+    label: {en: "Reference group", ja: "対照群"}
+    description: "The group the summary's hazard ratios (hr, hr_ci) are against, each from the records of that group and this one; required with them, no default - an arm no record has stops the report, naming the groups the data have. The log-rank p-value needs none. The order of the groups in the legend does not change."
+    help: {ja: "要約のハザード比（hr・hr_ci）の対照群。各群のハザード比は、その群と対照群のレコードだけで求める。hr か hr_ci がある時は必須で、デフォルトはない。データにない群を指定すると、データにある群を示して止まる。log-rank 検定の p 値には要らない。凡例の群の順は変えない。"}
   strata:
     type: list<column>
     input: pick
@@ -404,7 +404,11 @@ derive:
   use_compare: {first: ["{use_cox}", "{use_logrank}"]}
   # adtte_sub's steps: the time in the unit, and, for a comparison, the
   # check that there are two groups or more (SR0940)
-  rec_then: {if: "{use_compare}", then: 'tte_time("{time_unit}") |> tfl_check_groups("{by}", why = "The summary''s hr, hr_ci and pvalue compare the groups: take them out of summary_stats.")', else: 'tte_time("{time_unit}")'}
+  # and, for a hazard ratio, that ref_group is one of the groups (SR1391)
+  rec_ref: {if: "{use_cox}", then: ' |> tfl_check_ref("{by}", "{ref_group}", arg = "ref_group")', else: ""}
+  rec_then: {if: "{use_compare}", then: 'tte_time("{time_unit}") |> tfl_check_groups("{by}", why = "The summary''s hr, hr_ci and pvalue compare the groups: take them out of summary_stats."){rec_ref}', else: 'tte_time("{time_unit}")'}
+  # (check: a hazard ratio without its reference group)
+  cox_no_ref: {if: "{ref_group}", then: "", else: "{use_cox}"}
   # the comparisons: their reference group, and the strata of their models
   cmp_groups: {if: "{ref_group}", then: 'relevel(droplevels(as.factor({by})), ref = "{ref_group}")', else: 'droplevels(as.factor({by}))'}
   strata_text: {join: "{strata}", sep: ", "}
@@ -433,8 +437,12 @@ derive:
   # the time axis takes in the last break that is shown today (within 5% of the data's end),
   # so that the number at risk's last column is not cut in half
   x_break_text: {join: "{x_breaks}", sep: ", "}
-  x_all_breaks: {if: "{x_breaks}", then: "c({x_break_text})", else: "scales::extended_breaks()(x)"}
-  x_reach: {value: '\(x, b = {x_all_breaks}) range(x, b[b <= x[2] + 0.05 * diff(x)], na.rm = TRUE)'}
+  # (no x_breaks: the ticks follow the time unit, time_breaks() (SR1392), as numbers like x_breaks
+  # are: the axis, its limits and the number at risk are given the same ones)
+  x_min_arg: {first: ["{x_min}", "NULL"]}
+  x_max_arg: {first: ["{x_max}", "NULL"]}
+  x_ticks: {if: "{x_breaks}", then: "c({x_break_text})", else: 'time_breaks("{time_unit}", max(km_fit$time), {x_min_arg}, {x_max_arg})'}
+  x_reach: {value: '\(x, b = {x_ticks}) range(x, b[b <= x[2] + 0.05 * diff(x)], na.rm = TRUE)'}
   use_ref_x: {if: "{ref_x}", then: true}
   use_ref_y: {if: "{ref_y}", then: true}
   use_shapes: {if: "{shapes}", then: true}
@@ -476,6 +484,10 @@ derive:
   jy_bl: {if: "{inside}", is: bottom_left, then: 0}
   legend_jy: {last: ["{jy_tr}", "{jy_tl}", "{jy_br}", "{jy_bl}"]}
   legend_just: {if: "{inside}", then: ["{legend_jx}", "{legend_jy}"]}
+check:
+  - fail: {value: "{cox_no_ref}"}
+    args: [ref_group]
+    message: "needs ref_group for hr and hr_ci: give the reference group, one of the values of {by}."
 data:
   - id: adsl_sub
     from: "{subject_from}"
@@ -488,7 +500,8 @@ data:
     where: [!r 'PARAMCD == "{param}"', !r "{where}"]
     then: !r "{rec_then}"
   # the comparisons' data: the levels with no subject dropped, the first one the
-  # Cox model's reference: ref_group, else the first group with subjects
+  # Cox model's reference: ref_group (else, for the log-rank test alone,
+  # the first group with subjects)
   - id: adtte_cmp
     from: adtte_sub
     then: !r 'dplyr::mutate({by} = {cmp_groups})'
@@ -525,7 +538,7 @@ analysis:
     label: Hazard ratio of each group against the reference
     method: regression
     data: adtte_cmp
-    args: !r 'formula = survival::Surv({time}, {censor} == 0) ~ {cmp_terms}, method = "coxph", package = "survival", exponentiate = TRUE, conf.level = {conf_level}'
+    args: !r 'formula = survival::Surv({time}, {censor} == 0) ~ {cmp_terms}, method = "coxph", package = "survival", exponentiate = TRUE, conf.level = {conf_level}, .pairs = "{ref_group}"'
     when: "{use_cox}"
   - id: LOGRANK
     label: Log-rank test of the groups
@@ -543,7 +556,9 @@ content:
   - add_confidence_interval: {type: ribbon, alpha: 0.2}
     id: band
     when: {conf_band: pointwise}
-  - add_censor_mark: {shape: !r 'tfl_setting("censor_shape", "km")', size: !r 'tfl_num("censor_size", "km")', stroke: !r 'tfl_num("censor_stroke", "km")'}
+  # (the mark is no part of the groups' legend keys: it hid their line patterns;
+  # with each group's own shape, censor_shapes below, the shapes are the keys')
+  - add_censor_mark: {shape: !r 'tfl_setting("censor_shape", "km")', size: !r 'tfl_num("censor_size", "km")', stroke: !r 'tfl_num("censor_stroke", "km")', show.legend: false}
     id: censor
     when: "{censor_plain}"
   # (each group's own shape: the censor points of the tidy fit, in the y's type)
@@ -576,7 +591,7 @@ content:
   - scale_linetype_manual: {values: "{linetypes}", labels: !r "{legend_labels}"}
     id: linetype
     when: "{use_linetypes}"
-  - scale_x_continuous: {breaks: "{x_breaks}", limits: !r "{x_reach}"}
+  - scale_x_continuous: {breaks: !r "{x_ticks}", limits: !r "{x_reach}"}
     id: x_scale
   - scale_y_continuous: {breaks: !r "{y_ticks}", labels: !r "{y_tick_labels}"}
     id: y_scale
@@ -597,6 +612,13 @@ content:
       legend.position.inside: "{legend_xy}"
       legend.justification: "{legend_just}"
     id: legend
+  # (a key long enough for two and a half repeats of the longest line pattern,
+  # twodash = 12 line widths; a little room below the legend, before the table)
+  - theme:
+      legend.key.width: !r 'grid::unit(30 * tfl_num("line_width", "km") * ggplot2::.pt / 96, "in")'
+      legend.margin: !r 'ggplot2::margin(t = 2, b = 2)'
+      legend.box.margin: !r 'ggplot2::margin(b = 12)'
+    id: legend_key
   - theme: {legend.background: !r 'element_rect(colour = "black", fill = "white", linewidth = 0.3)'}
     id: legend_box
     when: {legend_position: inside}

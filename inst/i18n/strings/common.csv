@@ -1444,7 +1444,7 @@
 "arg-hint:The alternative hypothesis of the interval: two.sided (default), or less / greater for a one-sided bound.","区間の対立仮説：two.sided（デフォルト）、片側の限界なら less / greater。"
 "arg-hint:method = ""wilcox.test"": TRUE an exact interval of the (pseudo)median; FALSE the normal approximation (default: exact for fewer than 50 values and no ties).","method = ""wilcox.test""：TRUE は（疑似）中央値の正確な区間、FALSE は正規近似（デフォルト：値が 50 未満で同順位がなければ正確）。"
 "arg-hint:method = ""wilcox.test"": TRUE (default) the continuity correction in the normal approximation.","method = ""wilcox.test""：TRUE（デフォルト）は正規近似での連続性の補正。"
-"arg-hint:The position of the reference group among the by levels (default 1: the first, e.g. Placebo when it sorts first).","基準群の、by の値の中での位置（デフォルト 1：先頭。プラセボが先頭に並ぶ場合はプラセボ）。"
+"arg-hint:The position of the reference group among the by levels (default 1: the first, e.g. Placebo when it sorts first).","対照群の、by の値の中での位置（デフォルト 1：先頭。プラセボが先頭に並ぶ場合はプラセボ）。"
 "arg-hint:TRUE (default): the groups' pooled SD; FALSE: Welch's, each group's own variance.","TRUE（デフォルト）：群を併合した SD。FALSE：Welch、群ごとの分散。"
 "arg-hint:The difference under the null hypothesis (default 0).","帰無仮説での差（デフォルト 0）。"
 "arg-hint:The alternative of the interval: two.sided (default), or less / greater for a one-sided bound.","区間の対立仮説：two.sided（デフォルト）、片側の限界なら less / greater。"

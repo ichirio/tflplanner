@@ -153,7 +153,7 @@ for (p in pkgs) {
 # that cannot be installed is said and does not stop the update -- the app
 # names what it misses
 app_pkgs <- c("bslib", "DT", "htmltools", "later", "rhandsontable", "shiny", "sortable",
-              "keyring")
+              "keyring", "httr2")
 miss <- app_pkgs[is.na(vapply(app_pkgs, installed, ""))]
 for (p in miss) {
   say(p, ": not installed -> CRAN")

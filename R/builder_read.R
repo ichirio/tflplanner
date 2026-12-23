@@ -203,6 +203,9 @@
       character(),
     order = as.character(match(vars, seq_v)),
     levels = if (n) vapply(vars, function(v) {
+      # (an R expression, listed_levels(data[["ATPT"]]), is no list of values:
+      # none of its own shown, and .builder_items_from_rows() keeps it)
+      if (inherits(lv[[v]], "tfl_r")) return(NA_character_)
       l <- as.character(unlist(lv[[v]]))
       if (length(l) && identical(l, .codelist_order(cl, v))) l <- character()
       if (length(l)) paste(l, collapse = " | ") else NA_character_
@@ -254,7 +257,7 @@
     # (#355; the ARD is made with it) -- kept where the report has it
     if (!length(l)) {
       was <- as.character(unlist(lv[[v]]))
-      l <- if (length(was) && identical(was, .codelist_order(cl, v))) lv[[v]]
+      l <- if (inherits(lv[[v]], "tfl_r") || length(was) && identical(was, .codelist_order(cl, v))) lv[[v]]
     }
     if (length(l)) new[[v]] <- l else new[[v]] <- NULL
   }
