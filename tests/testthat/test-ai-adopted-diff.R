@@ -7,10 +7,9 @@ adiff_study <- function() {
   dir.create(file.path(d, "spec", "outputs"), recursive = TRUE)
   mk <- function(id, label, where) {
     o <- spec_output("table", id, label = label)
-    o$ard <- list(analysis_data = list(list(id = "adsl_sub", from = "ADSL")), analyses = list(list(id = "AE", method = "hierarchical", dataset = "ADAE",
+    o$ard <- list(analysis_data = list(list(id = "adsl_sub", from = "ADSL", population = "SAF")), analyses = list(list(id = "AE", method = "hierarchical", dataset = "ADAE",
                                        where = tflspec::tfl_r(where), variables = list("AEDECOD"))))
     o$page <- list(titles = list(`1` = list(center = id), `2` = list(center = label)))
-    o <- tflspec::tfl_set_report_set(o, "SAF")
     o
   }
   tflspec::tfl_write_output(mk("T-1", "Adverse events", "TRTEMFL == \"Y\""),
@@ -101,7 +100,8 @@ aw_study <- function(env = parent.frame()) {
   d
 }
 aw_table <- function(d, id, widths = FALSE) {
-  o <- tflspec::tfl_set_report_set(spec_output("table", id), "SAF")
+  o <- spec_output("table", id)
+  o$data <- list(list(id = "adsl_sub", from = "ADSL", population = "SAF"))
   o$ard <- list(analyses = list(list(id = "AGE", method = "continuous", dataset = "ADSL",
                                      population = "SAF", by = list("TRT01A"),
                                      variables = list("AGE"))))
@@ -117,8 +117,7 @@ aw_table <- function(d, id, widths = FALSE) {
 aw_listing <- function(d, id) {
   cl <- function(v, label, width) tflspec::tfl_call("listing_col", list(vars = list(v), label = label, width = width))
   o <- spec_output("listing", id, label = id,
-                  data = list(source = "dataset", data = "adae_sub"),
-                  ard = list(analysis_data = list(list(id = "adae_sub", from = "ADAE", population = "SAF"))),
+                  data = list(list(id = "adae_sub", from = "ADAE", population = "SAF")),
                   content = list(tflspec::tfl_item("plan_listing", list(type = "multiline", cols = list(
                     cl("USUBJID", "Subject", 20L), cl("AEDECOD", "Preferred term", 40L))))))
   tflspec::tfl_write_output(o, file.path(d, "ai", "spec", "outputs", paste0(id, ".yml")))

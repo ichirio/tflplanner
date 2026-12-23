@@ -8,9 +8,9 @@ tfl_ai_diff(current, answer, task = NULL)
 }
 \arguments{
 \item{current}{What there is now: \code{toc}, a data frame of TOC rows
-(\code{\link[tflspec:tfl_read_toc]{tfl_read_toc()}}'s fields as columns; \code{NULL} for none); \code{figure}, a
-\code{\link[tflspec:tfl_fig_design]{tfl_fig_design()}} (\code{NULL} for none).  A \code{tfl_ai_answer} is accepted
-too.}
+(\code{\link[tflspec:tfl_read_toc]{tfl_read_toc()}}'s fields as columns; \code{NULL} for none); \code{figure}, the
+figure's report (a \code{tfl_output}, \code{\link[tflspec:tfl_read_output]{tfl_read_output()}}; \code{NULL} for none).
+A \code{tfl_ai_answer} is accepted too.}
 
 \item{answer}{A \code{tfl_ai_answer}, or what \code{current} is.}
 
@@ -31,21 +31,20 @@ by item, for a review where each item is accepted or rejected.
 \itemize{
 \item \code{toc}: the rows matched by \code{output_id}; a changed row has one row a
 changed column.
-\item \code{figure}: the pieces of each section (\code{data}, \code{layers})
-matched by their \code{step} / \code{layer} name in order of appearance (the
-second \code{point} layer with the second); the figure-wide \code{plot} settings
-as one piece, field by field; the design's \code{template},
-\code{ggplot2_version} and \code{compose} as the piece \code{design}.  A piece that
+\item \code{figure}: the template report's parts: its \code{template} as one piece
+(the template's name and each argument a field), its \code{data} rows
+matched by their \code{id}, its \code{content} items by their function in order
+of appearance (the second \code{geom_hline} with the second).  A piece that
 keeps its fields but changes its order relative to the others is
-\code{moved} (one inserted in the middle moves nothing).  A composed
-figure's plots are compared plot by plot (\code{plots$km/layers} ...).
+\code{moved} (one inserted in the middle moves nothing).
 }
 }
 \examples{
-cur <- tflspec::tfl_fig_template("km_simple", group = "TRT01P")
+cur <- tflspec::tfl_output("F-14-2-1", kind = "figure",
+  template = list(name = "tflspec_v1/f_km", args = list(population = "FAS", by = "TRT01P")))
 new <- cur
-new$layers <- c(new$layers, list(list(layer = "censor_mark", shape = "x")))
-new$plot$x_label <- "Time (Months)"
+new$template$args$x_label <- "Time (Months)"
+new$content <- list(tflspec::tfl_item("geom_hline", list(yintercept = 0.5)))
 d <- tfl_ai_diff(cur, new, "figure")
 d[d$status != "same", ]
 }

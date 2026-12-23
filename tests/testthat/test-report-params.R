@@ -105,7 +105,7 @@ test_that("3-1-14-3 the dialog of full reports starts with the sample values; em
   }
 })
 
-test_that("8-6-4, 3-3-9 the Add dialog writes a full report, an edit keeps it full, and the card converts it", {
+test_that("8-6-4, 3-3-9 Add writes a full report with the samples, an edit keeps it full, and the card converts it", {
   skip_if_quick()
   rp_sample()
   suppressMessages(setup_tflplanner(report_params = "full"))
@@ -116,15 +116,13 @@ test_that("8-6-4, 3-3-9 the Add dialog writes a full report, an edit keeps it fu
     put <- function(pre, a, v) {
       do.call(session$setInputs, stats::setNames(list(v), paste0(pre, .tpl_id_part(rp_tpl), "__", a)))
     }
-    # the fields with a sample value are open, before the folded others
-    ui <- strsplit(as.character(output$tpl_modal_more$html), "<details", fixed = TRUE)[[1L]]
-    expect_match(ui[[1L]], "HEIGHTBL", fixed = TRUE)
-    expect_match(ui[[1L]], "RACE", fixed = TRUE)
-    put("mtpl_", "population", "SAF")
-    put("mtpl_", "by", "TRT01A")
-    put("mtpl_", "continuous", "AGE")
     suppressMessages(session$setInputs(add_ok = 1))
     id <- "T-ZZ-5"
+    # the samples of the arguments with no default, written at Add (2-4-1-7)
+    expect_true("HEIGHTBL" %in% unlist(rp_args(rv$p, id)$continuous))
+    expect_true("RACE" %in% unlist(rp_args(rv$p, id)$categorical))
+    # (the rest put in the builder, 2-4-1)
+    tpl_fill(session, output, id, list(population = "SAF", by = "TRT01A", continuous = "AGE"))
     expect_true(.report_is_full(rv$p, id))
     all <- names(rp_args(rv$p, id))
     session$setInputs(target = id, nav = "make", step = "content", content_nav = "content")
@@ -148,7 +146,8 @@ test_that("8-6-4, 3-3-9 the Add dialog writes a full report, an edit keeps it fu
     expect_s3_class(rp_args(rv$p, id)$where, "tfl_unset")
     session$setInputs(tpl_revert = "where")
     session$setInputs(tpl_params = "minimal")
-    expect_setequal(names(rp_args(rv$p, id)), c("from", "population", "by", "continuous"))
+    # (categorical: its sample, written at Add, 2-4-1-7)
+    expect_setequal(names(rp_args(rv$p, id)), c("from", "population", "by", "continuous", "categorical"))
     session$setInputs(tpl_params = "full")
     expect_setequal(names(rp_args(rv$p, id)), all)
     # another template that asks for its dataset: the report's is carried
@@ -192,4 +191,26 @@ test_that("a template report's set written from the report list or step 1 stays 
   expect_true(is.na(report_population(d, "T-ZZ-1")))
   expect_null(d$spec$outputs[["T-ZZ-1"]]$analysis)
   expect_identical(report_population(d, own[1L]), "ENR")
+})
+
+test_that("2-2-2-2, 2-2-2-3 a template report copied or renamed keeps its template, col_header and set through a save (#1203 G7)", {
+  s <- rp_sample()
+  ch <- list(list(line = "1", cols = "row_label", span = NA, text = "Visit"),
+             list(line = "1", cols = ".values", span = "each", text = "{col1} (N={n})"))
+  tpl <- list(name = "tflspec_v1/t_by_visit", from = "ADVS", param = "SYSBP", by = "TRT01A",
+              col_header = ch)
+  p <- add_output(s$planner, "T-ZZ-1", "By visit", template = tpl, population = "SAF")
+  p <- copy_output(p, "T-ZZ-1", "T-ZZ-2")
+  p <- rename_output(p, "T-ZZ-1", "T-ZZ-3")
+  s$planner <- p
+  # (the save writes every report's ARD program: a copy made from the
+  # view's rows lost a call its ARD needs and stopped it)
+  expect_no_warning(s <- suppressMessages(save_study(s)))
+  back <- suppressMessages(open_study(s$path))$planner
+  expect_false("T-ZZ-1" %in% back$outputs$output_id)
+  for (id in c("T-ZZ-2", "T-ZZ-3")) {
+    expect_identical(.tpl_of(back, id)$name, "tflspec_v1/t_by_visit")
+    expect_identical(lapply(.tpl_of(back, id)$args$col_header, unlist), lapply(ch, unlist))
+    expect_identical(report_population(back, id), "SAF")
+  }
 })

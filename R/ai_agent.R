@@ -419,8 +419,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
           f <- file.path(out_dir, paste0(id, ".rtf"))
           if (identical(o$kind, "figure")) {
             # drawn by its program, as tflplanner draws it: the PNG, then the RTF
-            fig <- if (!is.null(tflspec::.tpl_spec_of(outs[[id]]))) .ai_tpl_fig_draw(st, o, out_dir) else
-              .ai_fig_draw(st, id, out_dir)
+            fig <- .ai_fig_draw(st, o, out_dir)
             # what it drew, in words, beside the PNG (the agent's check)
             tryCatch(.ai_fig_facts_write(fig$plot, fig$png), error = function(e) NULL)
             .ai_review_write(o, st, id, f)
@@ -429,7 +428,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
                 tflspec::tfl_report(o, content = fig$plot, study = st), f, overwrite = tflspec::tfl_report_overwrite(o)))
             }
             list(rtf = if (isTRUE(rtf)) f, png = fig$png)
-          } else if (identical(o$kind, "listing") && identical(o$data$source, "dataset")) {
+          } else if (identical(o$kind, "listing") && identical(tflspec::tfl_content_source(o)$kind, "records")) {
             # a listing: its records (read with rtf = FALSE too), laid out
             recs <- tflspec::.listing_data_of(o, st, ".")
             doc <- if (isTRUE(rtf)) {

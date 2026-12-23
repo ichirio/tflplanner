@@ -31,8 +31,8 @@
 #' @param data `"cached"`, `"read"` or `"none"`: see above.
 #' @param ard `TRUE` also checks each report's table against what the
 #'   study ARD holds, and lists what went wrong while it was made.
-#' @param deep `TRUE` also reads the definition back as the report programs
-#'   will ([check_planner()]): slow, one read a report.
+#' @param deep `TRUE` also reads each saved report back as the report
+#'   programs will (tflspec's readers): slow, one read a report.
 #' @param home The tflplanner home.
 #' @param lang The language of the messages (the app's by default).
 #' @param progress A function called with each dataset's name before its
@@ -49,7 +49,7 @@
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
 #' # the definition alone, no data read
 #' study_review(s, data = "none")
@@ -87,7 +87,7 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
     more <- c(more, list(.rule_d02(study, attr(facts, "not_read")),
                          .rule_d03(facts)))
   }
-  if (isTRUE(deep)) more <- c(more, list(.rule_p01(p)))
+  if (isTRUE(deep)) more <- c(more, list(.rule_p01(study$path)))
   r <- .review_bind(c(list(r), more))
   r <- .review_narrow(r, output_id)
   r <- .review_off(r)
@@ -131,20 +131,20 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   st <- st[!names(st) %in% .study_app_only_settings]
   spec <- c(.review_page_unset(p$sheets), list(study = if (length(st)) st))
   spec$study <- spec$study %||% NULL
-  r <- tflspec::tfl_review_spec(spec = spec, ard = p$ard, listings = p$lf,
-                                figures = .review_fig_designs(p), facts = facts)
-  r <- .review_study_cells(.review_no_read_ard(r, p), p)
+  r <- tflspec::tfl_review_spec(spec = spec, ard = p$ard, listings = p$lf, facts = facts)
+  r <- .review_study_cells(r, p)
+  # (a figure with analyses -- its template's or its own -- is no table:
+  # tflspec's table rules, T09 the column key ..., are not about it, as in
+  # the AI review)
+  r <- .ai_no_table_rules_on_figures(r, .review_figure_ids(p))
   .review_bind(list(r, .rules_report_list(p), .rules_ard_list(p)))
 }
 
-# The figure designs the review reads.  A figure drawn by cards (its own
-# content, or its template's: f_km) keeps an empty design beside them: not
-# given, or the review would say that it has no layer and reads no dataset
-.review_fig_designs <- function(p) {
-  d <- p$fig_designs %||% list()
-  cards <- vapply(names(d), function(id) !length(d[[id]]$layers) && !length(d[[id]]$plots) &&
-    (!is.null(.tpl_of(p, id)) || length(p$spec$outputs[[id]]$content) > 0L), NA)
-  d[!cards]
+# The study's figures, by their report rows' type
+.review_figure_ids <- function(p) {
+  ids <- p$outputs$output_id %||% character()
+  ids[vapply(ids, function(id) identical(tryCatch(report_info(p, id)$type, error = function(e) NA),
+                                         "figure"), NA)]
 }
 
 # tflspec's T10 "analyses but no cells row" looks for a report's own cells
@@ -173,16 +173,6 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   }
   sheets$page <- d
   sheets
-}
-
-# tflspec's F02 "No dataset is read." is for a figure that reads nothing: not
-# for one whose data is an ARD (a template's forest_hr: the ARD step, no
-# read step), which is dropped here
-.review_no_read_ard <- function(r, p) {
-  if (!is.data.frame(r) || !nrow(r)) return(r)
-  ids <- names(p$fig_designs %||% list())
-  ard <- ids[vapply(ids, function(id) .fig_reads_ard(fig_design(p, id), id), NA)]
-  r[!(r$rule %in% "F02" & r$output_id %in% ard & r$message %in% "No dataset is read."), , drop = FALSE]
 }
 
 # rows of the review (tflspec's .rv() shape), with the catalog's level,
@@ -280,11 +270,10 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   r
 }
 
-# ---- a figure that prints a table's numbers (F04-F08) ----------------------
+# ---- a figure that prints a table's numbers (F04) ----------------------
 
 # Each figure's ARD problems (.fig_ard_problems()): its source on the
-# report row (step 2 of the figure: F04, F05, F07), an analysis its
-# pieces name (F06), a piece the ARD cannot answer (F08: in the designer)
+# report row (step 2 of the figure: F04)
 .rules_fig_ard <- function(study) {
   x <- study$planner
   o <- x$outputs
@@ -370,8 +359,9 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
         add("R06", id, "listing_cols", "", "", args = c(id, "no listing columns"))
       }
     } else if (identical(type, "figure")) {
-      if (is.null(p$fig_designs[[id]]) && !.is_code_step(p, id, "content")) {
-        add("R06", id, "design", "", "", args = c(id, "no figure design and no code of its own"))
+      if (is.null(.tpl_of(p, id)) && !length(p$spec$outputs[[id]]$content) &&
+          !.is_code_step(p, id, "content")) {
+        add("R06", id, "design", "", "", args = c(id, "no template, no content and no code of its own"))
       }
     }
     # R08: a dataset the report list names that the catalog does not have
@@ -601,14 +591,63 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   out
 }
 
-# P01: the deep check, the definition read back as the programs read it
-.rule_p01 <- function(p) {
-  ck <- tryCatch(check_planner(p), error = function(e) NULL)
-  if (is.null(ck)) return(NULL)
-  bad <- ck[!ck$ok, , drop = FALSE]
-  .review_bind(lapply(seq_len(nrow(bad)), function(i)
-    .rv_row("P01", if (identical(bad$output_id[i], "(workbook)")) NA_character_ else
-      bad$output_id[i], "", "", "", args = bad$message[i])))
+# P01: the deep check, the definition read back as the programs read it:
+# each saved report (spec/outputs/, its folders too) read and resolved
+# against the study by tflspec's readers; a report that does not read is a
+# row (under its id, else its file's name) with what tflspec said, and so is
+# an id two files give
+.rule_p01 <- function(dir) {
+  if (is.null(dir)) return(NULL)
+  r <- .spec_read_back(dir)
+  if (!is.null(attr(r, "error"))) {
+    return(.rv_row("P01", NA_character_, "", "", "", args = attr(r, "error")))
+  }
+  bad <- r[!r$ok, , drop = FALSE]
+  rows <- lapply(seq_len(nrow(bad)), function(i) .rv_row("P01", bad$output_id[i], "", "", "", args = bad$error[i]))
+  twice <- unique(r$output_id[duplicated(r$output_id)])
+  rows <- c(rows, lapply(twice, function(id) .rv_row("P01", id, "", "", "", args = sprintf(
+    "%s: the id of more than one file in %s", id, tflspec::.study_path("outputs")))))
+  .review_bind(rows)
+}
+
+# Each report of a study folder (its spec/outputs/, folders too) read back
+# as the programs read it: tfl_read_output(), then tfl_resolve_output()
+# against tfl_read_study_spec().  One row a file: `output_id` (the report's
+# id, else the file's name), `ok`, `message` (what tflspec said: its
+# messages and warnings, then the error) and `error` (the error, NA when it
+# read).  When the study itself does not read: no rows, and its error in
+# the attribute "error".  P01 and check_planner() read through this.
+.spec_read_back <- function(dir) {
+  row <- function(id = character(), ok = logical(), message = character(), error = character()) {
+    data.frame(output_id = id, ok = ok, message = message, error = error, stringsAsFactors = FALSE)
+  }
+  st <- tryCatch(tflspec::tfl_read_study_spec(dir), error = function(e) e)
+  if (inherits(st, "error")) return(structure(row(), error = conditionMessage(st)))
+  files <- sort(list.files(tflspec::.outputs_dir(dir), "[.]ya?ml$", full.names = TRUE,
+                           recursive = TRUE))
+  rows <- lapply(files, function(f) {
+    id <- tools::file_path_sans_ext(basename(f))
+    said <- character()
+    err <- withCallingHandlers(
+      tryCatch({
+        o <- tflspec::tfl_read_output(f)
+        id <- o$id %||% id
+        tflspec::tfl_resolve_output(o, st)
+        NA_character_
+      }, error = conditionMessage),
+      message = function(m) {
+        said <<- c(said, trimws(conditionMessage(m)))
+        invokeRestart("muffleMessage")
+      },
+      warning = function(w) {
+        said <<- c(said, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      })
+    row(id, is.na(err), paste(c(said, stats::na.omit(err)), collapse = "\n"), err)
+  })
+  out <- do.call(rbind, c(list(row()), rows))
+  rownames(out) <- NULL
+  out
 }
 
 # ---- the facts of the data, kept in the store --------------------------------

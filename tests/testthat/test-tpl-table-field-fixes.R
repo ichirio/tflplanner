@@ -64,7 +64,7 @@ test_that("a template's data rows: their ids and datasets, a {param} filled, the
   own <- list(list(id = "adsl_itt", from = "ADSL"), list(id = "adsl_sub", from = "ADSL"))
   expect_identical(.tpl_data_rows("tflspec_v1/t_summary", own = own)$id, c("adsl_sub", "adsl_itt"))
   # (old data steps, a map: not rows)
-  expect_identical(.tpl_data_rows("tflspec_v1/t_summary", own = list(steps = list()))$id, "adsl_sub")
+  expect_identical(.tpl_data_rows("tflspec_v1/t_summary", own = list())$id, "adsl_sub")
   # (a template of no series: none)
   expect_identical(nrow(.tpl_data_rows("demog")), 0L)
   expect_null(.tpl_series_file("no_such/x"))
@@ -142,7 +142,9 @@ test_that("a map's candidates are light rows: only the values typed over are rea
 test_that("pick, picks and table fields offer \"(none)\"; a table drawn for it is no edit", {
   pick <- shiny::selectizeInput("p", "P", c("", "adsl_sub"))
   html <- as.character(.tpl_none_wrap(pick, "p", "pick", list(name = "p"), FALSE))
-  expect_match(html, "value=\"(none)\"", fixed = TRUE)
+  # (the button, as every field has it; no item while it has a value)
+  expect_match(html, "tplNone(&#39;p&#39;, this)", fixed = TRUE)
+  expect_false(grepl("value=\"(none)\"", html, fixed = TRUE))
   picks <- shiny::selectizeInput("q", "Q", c("a", "b"), multiple = TRUE)
   expect_match(as.character(.tpl_none_wrap(picks, "q", "picks", list(name = "q"), TRUE)),
                "value=\"(none)\" selected", fixed = TRUE)

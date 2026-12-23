@@ -36,7 +36,7 @@ drafts, for the reports of a kind built here:
      missing values printed; a figure's labels, axes, legends and layers
      (how many rows each draws).  A missing arm, N or row, a wrong order,
      an empty column, a layer of 0 rows or one group where the shell has
-     two is a data error: fix the data steps or the analysis, not the
+     two is a data error: fix the data rows or the analysis, not the
      look.
    - level 3, **the output**: a figure's PNG beside the shell (when you
      cannot see images, its facts) -- the axes' labels, ranges, ticks and
@@ -55,8 +55,8 @@ drafts, for the reports of a kind built here:
    report.  A build that fails is not a fix: fix what its repair names
    and build again.  When a fix breaks something else, stop: keep the
    draft and mark what differs to confirm.  Where it still fails or still differs after the second:
-   - a figure: draw it with your own ggplot2 code -- keep the data steps
-     (a `code` step where a piece will not do) and make `content:` one
+   - a figure: draw it with your own ggplot2 code -- keep the data rows
+     (a row's `then:` where a piece will not do) and make `content:` one
      item that draws the whole plot, `- layer_code: {code: 'p <-
      ggplot(df, aes(...)) + ...'}`.  Add the assumption `{where: figure,
      item: route, value: own code, assumption: "two fixes did not draw

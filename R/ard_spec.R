@@ -1,8 +1,7 @@
 # The study's ARD definition, as the app keeps it.
 #
 # The engine -- the definition checked, turned into cards / cardx code, and
-# run -- is tflspec's (tfl_ard_spec(), tfl_ard_code(), tfl_build_ard(); the
-# workbook ard_spec.xlsx is tfl_read_ard_spec() / tfl_write_ard_spec()).  What is
+# run -- is tflspec's (tfl_ard_spec(), tfl_ard_code(), tfl_build_ard()).  What is
 # here belongs to a study: editing its rows, saving its definition and
 # programs in the study folder, running them there, and where each output's
 # ARD stands.  The catalogs the engine checks against are the company
@@ -113,17 +112,6 @@
 .ard_spec <- function(x) {
   tflspec::tfl_ard_spec(x, statistics = .std_ard_statistics(),
                     methods = .std_ard_methods())
-}
-
-.read_ard_spec <- function(path, check = TRUE) {
-  tflspec::tfl_read_ard_spec(path, check = check,
-                         statistics = .std_ard_statistics(),
-                         methods = .std_ard_methods())
-}
-
-.write_ard_spec <- function(spec, path) {
-  tflspec::tfl_write_ard_spec(spec, path, statistics = .std_ard_statistics(),
-                          methods = .std_ard_methods())
 }
 
 .ard_spec_code <- function(spec, ...) {
@@ -353,9 +341,7 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
 
 # The ARD definition lives in the app (the study's state); saving writes the
 # ARD programs from it (a study of the YAML spec keeps the definition in its
-# spec files).  ard_spec.xlsx is only an export --
-# to edit the definition in Excel, or keep it as a file -- and an import
-# (tfl_write_ard_spec(), tfl_read_ard_spec()).
+# spec files).
 .ard_json <- "ard_definition.json"
 
 .save_ard <- function(p, root) {
@@ -396,15 +382,19 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
 
 #' Run a report's analyses, or the whole study's
 #'
-#' Runs [tflspec::tfl_ard_code()] in its own R process from the study folder and
-#' reads back the ARD it makes.
+#' Runs [tflspec::tfl_ard_code()] in its own R process from the study folder,
+#' after the study's setup (`programs/study_setup.R`, as the ARD programs run
+#' it: the series' functions a template calls are loaded), and reads back the
+#' ARD it makes.
 #'
 #' @param study An `rtfstudy`.
 #' @param output_id A report, or `NULL` for the study (each report's ARD
 #'   saved to its own file, `output/ard/report/<id>.rds`, with its record
 #'   `<id>.csv`; the study's working folder has no collected study ARD).
 #' @param timeout Seconds to allow.
-#' @return A list: `ard` (or `NULL`), `error`, `log`, `seconds`, `code`.
+#' @return A list: `ard` (or `NULL`), `objects` (the other objects the code
+#'   makes, glanced at: a data frame's first rows, anything else as it
+#'   prints), `error`, `log`, `seconds`, `code`.
 #' @examples
 #' # a home in the temporary folder: used in this R session only, nothing
 #' # is written to your settings
@@ -436,11 +426,18 @@ run_ard <- function(study, output_id = NULL, timeout = 600) {
   f <- file.path(tmp, "make_ard.R")
   res <- file.path(tmp, "ard.rds")
   t0 <- Sys.time()
-  px <- .run_rscript(c(code, sprintf("saveRDS(ard, %s)", encodeString(
-    normalizePath(res, "/", FALSE), quote = "\""))), study$path, timeout,
+  # (the study's setup first, as the ARD programs run it: the series'
+  # functions a template's analysis calls are there, #1297; the other
+  # objects it makes glanced at where they were made: the analysis step's
+  # list, #1290)
+  objs <- file.path(tmp, "objects.rds")
+  px <- .run_rscript(c(.source_study_setup_line("globalenv()"), code, sprintf("saveRDS(ard, %s)", encodeString(
+    normalizePath(res, "/", FALSE), quote = "\"")),
+    .glance_lines("globalenv()", .analysis_object_names(code), objs)), study$path, timeout,
     file = f)
   ok <- file.exists(res)
   list(ard = if (ok) readRDS(res),
+       objects = if (ok && file.exists(objs)) readRDS(objs),
        error = if (!ok) paste(utils::tail(strsplit(px$stdout, "\n")[[1L]],
                                          15L), collapse = "\n"),
        log = px$stdout,

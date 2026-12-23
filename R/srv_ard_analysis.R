@@ -567,7 +567,6 @@
                                                 width = "100%"), tg)))
   }
   output$ard_report_pop <- shiny::renderUI(report_pop_ui("ard_report_pop_pick"))
-  output$fig_report_pop <- shiny::renderUI(report_pop_ui("fig_report_pop_pick"))
   # only the user's change, of the report the select was drawn for (#418)
   report_pop_pick <- function(ev) {
     tg <- ard_target()
@@ -589,8 +588,6 @@
                                      paste(left, collapse = ", ")), "warning")
   }
   shiny::observeEvent(input$ard_report_pop_pick_by, report_pop_pick(input$ard_report_pop_pick_by),
-                      ignoreInit = TRUE)
-  shiny::observeEvent(input$fig_report_pop_pick_by, report_pop_pick(input$fig_report_pop_pick_by),
                       ignoreInit = TRUE)
   output$ard_adata <- shiny::renderUI({
     tg <- ard_target()

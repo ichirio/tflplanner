@@ -108,10 +108,9 @@ test_that("the workbooks of an earlier tflplanner are converted on import", {
   s <- imp_study()
   # the study's definition as the workbooks of before the YAML spec
   old <- file.path(home, "old")
-  write_planner(s$planner, old)
-  r <- write_planner(set_sheet_rows(s$planner, "titles", "T-1",
-                                    data.frame(line = "1", center = "From the old workbook")),
-                     old)
+  old_books_write(set_sheet_rows(s$planner, "titles", "T-1",
+                                 data.frame(line = "1", center = "From the old workbook")),
+                  old)
   pv <- preview_spec_import("IM-1", old)
   expect_true(pv$ok)
   expect_true("sheet:titles" %in% pv$parts)
@@ -143,25 +142,6 @@ test_that("a filter that is not R stops the import at its report", {
   o <- suppressMessages(open_study("SAMPLE-01"))
   expect_identical(o$spec$status, "invalid")
   expect_true("where" %in% o$spec$problems$column)
-})
-
-test_that("a figure design's R that does not read stops the import at its field", {
-  skip_on_cran()
-  home <- local_home()
-  p <- add_output(new_planner(), "F-1", type = "figure")
-  p <- set_fig_design(p, "F-1", tflspec::tfl_fig_template("km_simple", data = "ADTTE", group = "TRT01P"))
-  s <- suppressMessages(new_study("IM-2", planner = p))
-  g <- file.path(home, "F-1 edited.yml")
-  file.copy(file.path(s$path, "spec", "outputs", "F-1.yml"), g)
-  edit_output(g, function(o) {
-    o$content <- c(o$content, list(tflspec::tfl_item("layer_code", list(code = "geom_point("))))
-    o
-  })
-  pv <- preview_spec_import("IM-2", g)
-  expect_false(pv$ok)
-  p <- pv$problems[pv$problems$file == "spec/outputs/F-1.yml", ]
-  expect_true(any(grepl("code", p$column)))
-  expect_true(any(grepl("R cannot read it", p$message)))
 })
 
 test_that("the sample study takes in a title edited in its exported zip, as the app imports it", {

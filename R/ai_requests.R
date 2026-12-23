@@ -693,9 +693,9 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
     # (the draft files: tfl_ai_check() checks their R's functions first, 6-4-1-4)
     a$draft_files <- drafts$files[[nm]]
     pr <- tryCatch(tfl_ai_check(a, ctxs[[nm]]$context), error = function(e) e)
-    # a figure's design under its report, as a table answer's reports
+    # a figure's report under its id, as a table answer's reports
     if (identical(task, "figure") && !inherits(pr, "error")) {
-      a$outputs <- stats::setNames(list(a$design), a$output_id %||% ids[1L])
+      a$outputs <- stats::setNames(list(a$report), a$output_id %||% ids[1L])
     }
     if (inherits(pr, "error")) {
       rows[[nm]] <- row(nm, ids, "error", 1L, conditionMessage(pr))
@@ -731,7 +731,7 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
         keep <- .ai_fig_as_files(a, ids, ctxs[[nm]]$context)
         if (!is.null(keep$error)) wrote <- keep$error
         # (a draft: the file as the agent wrote it is written again -- its
-        # page, its label -- not one made anew from its design)
+        # page, its label -- not one made anew from the answer)
         if (is.null(keep$error) && !is.null(blocks[[ids[1L]]])) {
           own <- tryCatch(tflspec::tfl_read_output(blocks[[ids[1L]]]$file), error = function(e) NULL)
           if (!is.null(own)) {
@@ -899,7 +899,7 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
 # The reports of a figure request, for the request's head
 .ai_fig_ids_text <- function(shell, ids) {
   ttl <- shell$toc$title[match(ids, shell$toc$output_id)]
-  paste0(paste(c(sprintf("This request has %d reports, one figure each (write a design for each, as", length(ids)),
+  paste0(paste(c(sprintf("This request has %d reports, one figure each (write a template report for each, as", length(ids)),
                  "ai/spec/outputs/<id>.yml; the context below is the first's):",
                  sprintf("- %s%s", ids, ifelse(is.na(ttl), "", paste0(": ", ttl)))), collapse = "\n"), "\n\n")
 }

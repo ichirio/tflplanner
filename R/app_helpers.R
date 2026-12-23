@@ -185,11 +185,24 @@ $(document).on('change', '[data-tfl-report] select', function() {
       if (busyNow) { clearTimeout(offT); offT = null; }
     }, 150);
     if (!onT && !ring.contains('rp-ring')) {
-      onT = setTimeout(function() { onT = null; if (busyNow) ring.add('rp-ring'); }, 400);
+      onT = setTimeout(function() { onT = null; if (busyNow && !window.rpLate) ring.add('rp-ring'); }, 400);
     }
   });
+  // (window.rpLate: the server draws a step the user does not wait for,
+  // .tpl_js -- no mark, till the user does something: then as ever)
+  function rpNotLate() {
+    if (!window.rpLate) return;
+    window.rpLate = false;
+    if (busyNow && !onT && !ring.contains('rp-ring')) {
+      onT = setTimeout(function() { onT = null; if (busyNow) ring.add('rp-ring'); }, 400);
+    }
+  }
+  document.addEventListener('pointerdown', rpNotLate, true);
+  document.addEventListener('keydown', rpNotLate, true);
+  $(document).on('shiny:inputchanged', function(e) { if (e.name !== 'tpl_step_next') rpNotLate(); });
   $(document).on('shiny:idle', function() {
     busyNow = false;
+    window.rpLate = false;
     clearTimeout(keepT);
     keepT = null;
     if (!offT) offT = setTimeout(function() { offT = null; if (!busyNow) ring.remove('rp-ring'); }, 600);
@@ -255,9 +268,7 @@ $(document).on('shiny:value', function(e) {
     setTimeout(function() {
       var el = document.querySelector('.rp-part-scope');
       if (!el) return;
-      var bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rp-top')) || 0;
-      window.scrollTo({top: Math.max(0, window.scrollY + el.getBoundingClientRect().top - bar - 12),
-                       behavior: 'instant'});
+      rpScrollToEl(el, 12);
     }, 300);
   });
 })();
@@ -276,7 +287,7 @@ $(document).on('shiny:value', function(e) {
     keep = c ? {path: c.getAttribute('data-path'), top: c.getBoundingClientRect().top, t: Date.now()} : null;
   });
   $(document).on('shiny:outputinvalidated', function(e) {
-    if (e.name === 'builder_form') y = window.scrollY;
+    if (e.name === 'builder_form') y = rpScrollY();
   });
   $(document).on('shiny:value', function(e) {
     if (e.name !== 'builder_form' || y === null) return;
@@ -288,13 +299,13 @@ $(document).on('shiny:value', function(e) {
       [0, 150, 600, 1500, 3000].forEach(function(ms) {
         setTimeout(function() {
           var c = $('.rp-card').filter(function() { return this.getAttribute('data-path') === k.path; })[0];
-          if (c) window.scrollBy({top: c.getBoundingClientRect().top - k.top, behavior: 'instant'});
+          if (c) rpScrollBy(c.getBoundingClientRect().top - k.top);
         }, ms);
       });
       return;
     }
-    setTimeout(function() { window.scrollTo(0, at); }, 0);
-    setTimeout(function() { window.scrollTo(0, at); }, 150);
+    setTimeout(function() { rpScrollTo(at); }, 0);
+    setTimeout(function() { rpScrollTo(at); }, 150);
   });
 })();
 // No update with nothing in it.  shiny's batch of inputs (InputBatchSender,
@@ -362,7 +373,9 @@ $(document).on('shiny:connected', function() {
   // G15), when it is drawn: tried for a few seconds
   Shiny.addCustomMessageHandler('rp-into-view', function(id) {
     var n = 0, go = function() {
+      // (a field: its row -- a pick list's own element is never shown)
       var e = document.getElementById(id);
+      e = e && (e.closest('.rp-tpl-arg-row') || e.closest('.form-group') || e);
       if (e && e.offsetParent) e.scrollIntoView({block: 'center', behavior: 'smooth'});
       else if (n++ < 20) setTimeout(go, 250);
     };

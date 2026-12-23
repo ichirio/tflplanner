@@ -609,6 +609,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
               dev = .ai_api_dev_path(), out = file.path(tmp, "out.rds"))
   saveRDS(inp, file.path(tmp, "in.rds"))
   script <- c(
+    .error_marker_line(),
     "inp <- readRDS(commandArgs(TRUE)[1L])",
     "options(inp$options)",
     "if (!is.null(inp$dev)) {",

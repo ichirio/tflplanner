@@ -35,6 +35,8 @@ label: KM curves
 extends: [page_standard, style_figure]
 params:
   from:
+    role: records
+    free: false
     type: string
     input: pick
     choices: study_data
@@ -56,12 +58,14 @@ params:
   param:
     type: string
     input: pick
-    choices: levels(PARAMCD)
+    choices: levels(PARAMCD, from_args(from))
     required: true
     step: data
     tier: required
     description: The parameter (PARAMCD) whose time to event is drawn; no default, give the endpoint (OS, PFS ...). A where on the report's own adtte_sub row replaces it.
   by:
+    role: group
+    free: false
     type: column
     input: pick
     choices: vars(adtte_sub)
@@ -71,6 +75,7 @@ params:
     description: The group variable; one curve a group (ADSL's, added to adtte_sub).
   population:
     role: population
+    free: false
     type: string
     input: pick
     choices: populations
@@ -396,8 +401,6 @@ derive:
   risk_cells: {each: "{risktable_stats}", to: "{ifelse(n.risk == 0 & n.event == 0 & n.censor == 0, '', {item})}"}
   risk_default_labels: {value: {n.risk: At Risk, cum.event: Events, cum.censor: Censored, n.event: Interval Events, n.censor: Interval Censored}}
   risk_headings: {pick: "{risktable_stats}", from: "{risktable_labels}", else: "{risk_default_labels}"}
-  # adtte_sub's records: the parameter, and the where param after it
-  rec_where: {if: "{where}", then: 'PARAMCD == "{param}" & ({where})', else: 'PARAMCD == "{param}"'}
   use_linetypes: {if: "{linetypes}", then: true}
   use_colours: {if: "{colours}", then: true}
   use_palette: {if: "{colours}", else: true}
@@ -436,7 +439,7 @@ data:
     from: "{from}"
     subjects_in: adsl_sub
     add: ["{by}"]
-    where: !r "{rec_where}"
+    where: [!r 'PARAMCD == "{param}"', !r "{where}"]
     then: !r "{rec_then}"
   # the comparisons' data: the levels with no subject dropped, the first one the
   # Cox model's reference: ref_group, else the first group with subjects

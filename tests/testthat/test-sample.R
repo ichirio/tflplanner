@@ -16,18 +16,6 @@ test_that("the sample study is copied, registered and written", {
                     "T-14-3-1", "T-14-3-1C", "L-16-2-7", "F-14-2-1", "F-14-2-2", "F-14-2-3",
                     "F-14-2-4"))
   expect_true(nrow(s$planner$ard$analyses) > 0)
-  # the figure made with the designer: the KM template's layers, one added;
-  # its design read back from its report's file (and kept by the save).
-  # (Its report names its kind's styles, [tflspec_v1/page_standard,
-  # tflspec_v1/style_figure], until #1074 moves it to km_simple: the
-  # design is its own, no template)
-  expect_identical(report_info(s$planner, "F-14-2-3")$type, "figure")
-  d <- fig_design(s$planner, "F-14-2-3")
-  expect_null(d$template)
-  # (and the medians and hazard ratios of T-14-2-2's ARD, its ARD source)
-  expect_identical(vapply(d$layers, `[[`, "", "layer"),
-                   c("km_curve", "censor_mark", "hline", rep("ard_number", 3L)))
-  expect_identical(vapply(d$layers[4:6], `[[`, "", "analysis_id"), c("KM", "KM", "HR"))
   # the HR is in T-14-2-2's ARD definition, not among its table's variables
   expect_true("HR" %in% ard_rows(s$planner, "analyses", "T-14-2-2")$analysis_id)
   expect_identical(.fig_ard_source(s$planner, "F-14-2-3"), list(kind = "table", id = "T-14-2-2"))

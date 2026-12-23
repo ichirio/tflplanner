@@ -468,9 +468,4 @@ test_that("the TOC's headings become the reports' sections; one given here is ke
   w <- toc_apply(y, sp, ch, use_toc = c("T-14-1-1|info|OUTPUT_SECTION",
                                         "T-14-1-2|info|OUTPUT_SECTION"))
   expect_identical(w$outputs$section[1:2], c("14.1 Demographics", "14.1 Demographics"))
-  # saved and read back
-  d <- withr_tempdir()
-  write_planner(z, d)
-  back <- read_planner(file.path(d, c("table_spec.xlsx", "report_spec.xlsx")))
-  expect_identical(back$outputs$section, z$outputs$section)
 })

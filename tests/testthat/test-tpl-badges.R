@@ -71,3 +71,12 @@ test_that("the key badge has its own class and tip; a required empty argument ha
   expect_false(.tpl_required_empty(list(name = "by", required = TRUE, tier = "required", default = "TRT01A")))
   expect_false(.tpl_required_empty(list(name = "x", required = FALSE, tier = "usual")))
 })
+
+test_that("the report's own mark is one rule for every screen: the kind's word (12-21)", {
+  expect_identical(.report_own_word("table", identity), "This table")
+  expect_identical(.report_own_word(NULL, identity), "This table")
+  expect_identical(.report_own_word("figure", identity), "This report")
+  expect_identical(.report_own_word("listing", identity), "This report")
+  expect_match(as.character(.tpl_badge_tag(list(kind = "own"), identity, "figure")), "This report", fixed = TRUE)
+  expect_identical(.pg_own_word("T-1", identity, "listing"), "This report")
+})

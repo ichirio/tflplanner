@@ -33,7 +33,7 @@ tflspec is too new to be in any chat model's training data: asked for a
 table specification or the program made from one, an assistant invents
 sheet columns and function names and flags neither as a guess.  The fix
 is to give it the facts first, and this file is those facts -- the
-specification formats (ARD, table, report, listing, figure design), the
+specification formats (ARD, table, report, listing, figure), the
 functions that turn them into R code, what that code looks like, the
 former names that are refused, and the complete export list -- sized to
 sit in one chat session.

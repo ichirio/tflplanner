@@ -122,11 +122,7 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
   type_text(id)
   js(sprintf("(() => { $('#modal_tpl_table')[0].selectize.setValue(%s); return true; })()", jsonlite::toJSON(tpl, auto_unbox = TRUE)))
   Sys.sleep(0.5)
-  js(sprintf("(() => { $('#mtpl_%s__population')[0].selectize.setValue('SAF'); return true; })()", tpl_id))
-  # (the series template asks the column of the arms too: the treatment arm
-  # column if the data has it, else the first)
-  js(sprintf("(() => { const s = $('#mtpl_%s__by')[0].selectize; const v = Object.keys(s.options).filter(x => x);
-    s.setValue(v.includes('TRT01A') ? 'TRT01A' : v[0]); return true; })()", tpl_id))
+  # (the dialog asks no argument: they are put in the builder, spec 2-4-1)
   wait_for("!$('#add_ok').prop('disabled')", 10)
   inview <- js("(() => { const r = document.querySelector('#add_ok').getBoundingClientRect(); return r.bottom <= window.innerHeight && r.top >= 0; })()")
   dims <- js("(() => { const d = document.querySelector('.modal.show .modal-dialog'), c = document.querySelector('.modal.show .modal-content'), y = document.querySelector('.modal.show .modal-body'); return [d.getBoundingClientRect().height, c.getBoundingClientRect().height, y.scrollHeight, y.clientHeight, getComputedStyle(y).overflowY, window.innerHeight]; })()")
@@ -137,6 +133,15 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
   made <- wait_for(sprintf("$('#target option').map((i, e) => e.value).get().includes('%s') && $('#tpl_card').text().length > 0 && $('#tpl_card_head').text().length > 0 && !document.body.classList.contains('rp-switching')", id), 120)
   check("(d) the first OK makes the report", made,
         sprintf("%.1f s to its card", as.numeric(difftime(Sys.time(), t0, units = "secs"))))
+  # its required arguments put in the builder's fields (2-4-1): the set, then
+  # the column of the arms -- the treatment arm column if the data has it,
+  # else the first
+  wait_for(sprintf("$('#tpl_%s__population')[0] && $('#tpl_%s__population')[0].selectize", tpl_id, tpl_id), 30)
+  js(sprintf("(() => { $('#tpl_%s__population')[0].selectize.setValue('SAF'); return true; })()", tpl_id))
+  Sys.sleep(1)
+  wait_for(sprintf("$('#tpl_%s__by')[0] && $('#tpl_%s__by')[0].selectize", tpl_id, tpl_id), 30)
+  js(sprintf("(() => { const s = $('#tpl_%s__by')[0].selectize; const v = Object.keys(s.options).filter(x => x);
+    s.setValue(v.includes('TRT01A') ? 'TRT01A' : v[0]); return true; })()", tpl_id))
 
   # the page at rest: no Shiny work running, for a while
   idle <- function(secs = 60) {

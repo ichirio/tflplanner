@@ -37,7 +37,6 @@
 "A table's ARD","Table の ARD"
 "The table","Table"
 "(not made yet)","（まだ作られていません）"
-"used by this figure","この Figure が使用"
 "In its ARD (variable: statistic)","ARD にあるもの（変数：統計量）"
 "The statistics are %s's: add one to its analysis (its step %s) to print it here.","統計量は %s のものです。ここに表示したい統計量は、その Table の解析（手順 %s）に加えてください。"
 "The study has no table yet.","試験にまだ Table がありません。"

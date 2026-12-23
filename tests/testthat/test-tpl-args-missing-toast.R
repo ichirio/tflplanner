@@ -34,11 +34,12 @@ toast_ids <- function(seen) vapply(seen$notes, function(n) n$id, "")
 
 # a new t_summary report with no variables, in the sample study (not run), on
 # its content step
-add_demog_no_vars <- function(session) {
+add_demog_no_vars <- function(session, output) {
   session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_summary",
-                    modal_id = "99-1", modal_desc = "Demography", modal_section = "Sec A",
-                    mtpl_tflspec_v1_t_summary__population = "SAF", mtpl_tflspec_v1_t_summary__by = "TRT01A")
+                    modal_id = "99-1", modal_desc = "Demography", modal_section = "Sec A")
   session$setInputs(add_ok = 1)
+  # (its arguments put in the builder after Add, spec 2-4-1)
+  tpl_fill(session, output, "T-99-1", list(population = "SAF", by = "TRT01A"))
   session$setInputs(target = "T-99-1", nav = "make", step = "content", content_nav = "content")
 }
 
@@ -88,7 +89,7 @@ test_that("ja: the save's error names the arguments in Japanese; the ARD code is
   seen <- watch_toasts()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
-    add_demog_no_vars(session)
+    add_demog_no_vars(session, output)
     expect_true("T-99-1" %in% names(rv$p$spec$outputs))
     # the new report's first preview waits: its ARD code is not run
     expect_identical(seen$fetched, character())
@@ -115,7 +116,7 @@ test_that("en: a clear English text; once a variable is filled in, the ARD code 
   seen <- watch_toasts()
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
-    add_demog_no_vars(session)
+    add_demog_no_vars(session, output)
     expect_identical(seen$fetched, character())
     seen$notes <- list()
     session$setInputs(ard_preview = 1)

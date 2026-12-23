@@ -322,11 +322,11 @@ test_that("a lookup that fails for one report is that report's reason; the other
   expect_identical(.batch_report_needs(p), .batch_reads_needs(r))
 })
 
-test_that("a figure's source is a need whether or not its design reads it; an unknown one is unresolved", {
+test_that("a figure's source is a need whether or not its code reads it; an unknown one is unresolved", {
   p <- rd_planner()
   p <- add_output(p, "F1", type = "figure")
   p <- set_fig_ard_source(p, "F1", "table:DM")
-  # the default design does not read an ARD: the figure still needs the table
+  # its code does not read an ARD: the figure still needs the table
   expect_true(is.na(.fig_ard_need(p, "F1")))
   r <- .batch_report_reads(p)
   expect_identical(r$reads[r$report == "F1"], "DM")
@@ -345,12 +345,9 @@ test_that("a figure's source is a need whether or not its design reads it; an un
   p$sheets$report$ard_source[p$sheets$report$output_id == "F2"] <- "table:GONE"
   expect_identical(.batch_reads_unresolved(.batch_report_reads(p)),
                    c(F2 = "source report not found"))
-  # no source: nothing unless its design reads an ARD
+  # no source: nothing
   p <- set_fig_ard_source(p, "F2", NULL)
   expect_length(.batch_reads_unresolved(.batch_report_reads(p)), 0L)
-  testthat::local_mocked_bindings(
-    .fig_reads_ard = function(design, output_id = "fig") TRUE)
-  expect_identical(.batch_reads_unresolved(.batch_report_reads(p)), c(F2 = "no source"))
   # an import has none
   p$sheets$report$ard_source[p$sheets$report$output_id == "F2"] <- "import:x.rds"
   expect_length(.batch_reads_unresolved(.batch_report_reads(p)), 0L)

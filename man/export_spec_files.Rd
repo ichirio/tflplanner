@@ -68,7 +68,7 @@ the study's.
 old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
-# (a few seconds: it writes the study's spec workbooks)
+# (a few seconds: it writes the study's spec files)
 s <- create_sample_study(run = FALSE)
 # copy the definition files out; edit the copy, then import_spec_files()
 copy <- file.path(tempdir(), "spec-copy")

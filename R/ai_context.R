@@ -32,17 +32,17 @@
         "TOC rows: output_id, type, title lines, population, footnote lines,",
         "section, datasets, label"
       ),
-      "one figure's whole design (data, stats, plot, layers)",
+      "one figure's template report (template and arguments, data rows, content items)",
       paste(
         "the report files (spec/outputs/<id>.yml) of a batch of tables:",
         "ard, data, codelists, content items, page"
       )
     ),
     checked_by = c(
-      "tfl_read_toc()", "tfl_check_fig_design()",
+      "tfl_read_toc()", "tfl_read_output(), the template's arguments, tfl_content_code()",
       "tfl_read_output(), tfl_schema_check(), tfl_ard_code(), tfl_content_code()"
     ),
-    keyed_by = c("output_id", "section, then step / layer and position",
+    keyed_by = c("output_id", "part (template, data, content), then row id / item and position",
                  "output_id"),
     per = c("study", "report", "batch"),
     stringsAsFactors = FALSE
@@ -60,8 +60,10 @@
 #'
 #' * `toc`: the study's table of contents, one row a report, read through
 #'   [tfl_read_toc()] (one prompt for the study).
-#' * `figure`: one report's whole figure design ([tfl_fig_design()]),
-#'   checked by [tfl_check_fig_design()].
+#' * `figure`: one figure's template report -- its `template:` (a template
+#'   of the study's series and its arguments), its own `data:` rows and
+#'   `content:` items -- read as [tfl_read_output()] reads a report file and
+#'   checked against the template and by writing its program.
 #' * `table`: the report files of the YAML spec (`spec/outputs/<id>.yml`)
 #'   of a batch of 5 to 10 tables -- each its `analysis:` analyses, `data:`,
 #'   `codelists:`, `content:` items (one call each: `normalize_ard`,
@@ -107,7 +109,7 @@ tfl_ai_tasks <- function() .ai_task_table()
 .ai_context_fields <- list(
   toc = c("study", "toc_fields", "reports", "datasets", "language"),
   figure = c(
-    "study", "output_id", "titles", "population", "datasets", "design",
+    "study", "output_id", "titles", "population", "datasets",
     "templates", "language", "shell"
   ),
   table = c(
@@ -152,10 +154,8 @@ tfl_ai_tasks <- function() .ai_task_table()
 #'   result is one (its `codelist` and `source` are not sent); or the ADaM
 #'   datasets themselves, a named list of data frames, of which only the
 #'   names, the labels (the `label` attribute) and the kinds are taken.
-#' @param design `figure`: the current design (a [tfl_fig_design()]), when
-#'   there is one: the prompt shows it and asks for it whole, changed.
-#' @param templates `figure`: the templates the answer may start from
-#'   (names of [tfl_fig_templates()]); `NULL` for all.
+#' @param templates `figure`: the templates the answer may take (names of
+#'   the series' figure templates, `<series>/<template>`); `NULL` for all.
 #' @param toc_fields `toc`: the columns the answer fills, among
 #'   `output_id` (always), `type`, `title`, `population`, `footnote`,
 #'   `program`, `file`, `note`, `section`, `datasets`, `label`
@@ -194,14 +194,14 @@ tfl_ai_tasks <- function() .ai_task_table()
 #' @export
 tfl_ai_context <- function(task, study = NULL, output_id = NULL,
                            titles = NULL, population = NULL, datasets = NULL,
-                           design = NULL, templates = NULL, toc_fields = NULL,
+                           templates = NULL, toc_fields = NULL,
                            reports = NULL, language = NULL, outputs = NULL,
                            shell = NULL, study_dir = NULL, examples = NULL) {
   fn <- "tfl_ai_context()"
   task <- .ai_task(task, fn)
   given <- list(
     study = study, output_id = output_id, titles = titles,
-    population = population, datasets = datasets, design = design,
+    population = population, datasets = datasets,
     templates = templates, toc_fields = toc_fields, reports = reports,
     language = language, outputs = outputs, shell = shell,
     study_dir = study_dir, examples = examples
@@ -226,12 +226,6 @@ tfl_ai_context <- function(task, study = NULL, output_id = NULL,
   }
   out$population <- .ai_ctx_population(given$population, fn)
   out$datasets <- .ai_ctx_datasets(given$datasets, fn)
-  if (!is.null(given$design)) {
-    if (!inherits(given$design, "tfl_fig_design")) {
-      tflspec::.ard_stop(sprintf("%s: `design` is a tfl_fig_design().", fn))
-    }
-    out$design <- given$design
-  }
   out$templates <- .ai_ctx_templates(given$templates, fn)
   if (task == "toc") {
     out$toc_fields <- .ai_ctx_toc_fields(given$toc_fields, fn)
@@ -397,12 +391,12 @@ print.tfl_ai_context <- function(x, ...) {
 
 .ai_ctx_templates <- function(x, fn) {
   if (is.null(x)) return(NULL)
-  known <- tflspec::tfl_fig_templates()$template
+  known <- .ai_templates_shown("figure")$name
   bad <- setdiff(x, known)
   if (!is.character(x) || length(bad)) {
     tflspec::.ard_stop(sprintf(
-      "%s: `templates` names templates of tfl_fig_templates(); not %s.", fn,
-      paste(sQuote(bad), collapse = ", ")
+      "%s: `templates` names figure templates of the series (%s); not %s.", fn,
+      paste(known, collapse = ", "), paste(sQuote(bad), collapse = ", ")
     ))
   }
   unique(x)

@@ -1,4 +1,4 @@
-test_that("a study folder's format: the YAML spec, the workbooks, or nothing", {
+test_that("a study folder's format: the YAML spec, the old workbooks (not read), or nothing", {
   root <- withr_tempdir()
   expect_identical(.study_format(root), "none")
   dir.create(file.path(root, "spec"))
@@ -6,10 +6,6 @@ test_that("a study folder's format: the YAML spec, the workbooks, or nothing", {
   expect_identical(.study_format(root), "sheets")
   dir.create(file.path(root, "spec", "outputs"))
   expect_identical(.study_format(root), "yaml")
-  # a YAML file is the study whole; the workbooks and designs as before
-  expect_identical(.spec_part_of(c("spec/outputs/T-1.yml", "spec/toc.yml", "study.yml",
-                                   "spec/table_spec.xlsx", "spec/figures/F-1.yml")),
-                   c("yaml", "yaml", "meta", "books", "fig:F-1"))
 })
 
 # The sample study, made in a home of its own: its definition the YAML spec

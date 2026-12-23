@@ -79,47 +79,37 @@ test_that("the answer is the block with the header, not the first block", {
 
 test_that("nothing is repaired: an unquoted brace is a YAML problem with its line", {
   a <- ai_parse_fixture("figure-unquoted-brace")
-  expect_null(a$design)
+  expect_null(a$report)
   expect_match(a$problems$problem, "line 4", fixed = TRUE)
   expect_output(print(a), "1 problem(s)", fixed = TRUE)
 })
 
-test_that("a figure answer becomes a design", {
+test_that("a figure answer becomes a template report: the arguments beside name, its own items", {
   a <- ai_parse_fixture("figure-yaml")
-  expect_s3_class(a$design, "tfl_fig_design")
+  expect_s3_class(a$report, "tfl_output")
   expect_identical(a$output_id, "F-14-2-1")
-  expect_identical(a$design$template, "km_risk_table")
-  expect_identical(vapply(a$design$layers, `[[`, "", "layer"),
-                   c("km_curve", "censor_mark", "risk_table"))
-  expect_identical(a$design$plot$x_label, "Time (Months)")
+  expect_identical(a$report$id, "F-14-2-1")
+  expect_identical(a$report$kind, "figure")
+  expect_identical(a$report$template$name, "tflspec_v1/f_km")
+  expect_identical(a$report$template$args$population, "ITT")
+  expect_identical(a$report$template$args$x_label, "Time (Months)")
+  expect_identical(vapply(a$report$content, `[[`, "", "fn"), "geom_hline")
+  expect_output(print(a), "report: tflspec_v1/f_km", fixed = TRUE)
+  # JSON reads the same; its "!r ..." is raw R, as YAML's !r tag
   j <- ai_parse_fixture("figure-json")
-  expect_identical(j$design$plot$y_max, 1L)
-  expect_identical(j$design$data[[3L]]$by, "TRT01P")
-  # a `stats` list (the shape before 0.0.24.9074) is read after `data`
-  s <- ai_parse_fixture("figure-stats-list")
-  expect_identical(vapply(s$design$data, `[[`, "", "step"),
-                   c("read", "param", "survfit"))
-  expect_null(s$design$stats)
-  # JSON's "!r ..." is raw R, as YAML's !r tag
-  json <- c(
-    "```json",
-    "{\"tflspec_ai\": {\"task\": \"figure\", \"version\": 1,",
-    "                \"output_id\": \"F\"},",
-    " \"plot\": {\"add\": [{\"fn\": \"scale_y_continuous\",",
-    "                     \"args\": {\"labels\": \"!r scales::percent\"}}]}}",
-    "```"
-  )
-  r <- tfl_ai_parse(json, "figure")
-  expect_true(tflspec:::.is_r(r$design$plot$add[[1L]]$args$labels))
+  expect_identical(j$report$template$args$y_max, 1L)
+  expect_identical(j$report$data[[1L]]$id, "adtte_sub")
+  expect_true(tflspec:::.is_r(j$report$data[[1L]]$where))
 })
 
-test_that("the 0.0.12 shape reads as one figure layer; a note is kept", {
-  a <- ai_parse_fixture("figure-old-shape")
-  expect_identical(a$design$layers[[1L]]$layer, "figure")
-  expect_identical(a$design$layers[[1L]]$type, "forest")
+test_that("the arguments under args: and a data map are errors; a note is kept", {
+  a <- ai_parse_fixture("figure-template-args")
+  expect_identical(a$problems$where, "template args")
+  # (read as if beside name: the check goes on with them)
+  expect_identical(a$report$template$args$by, "TRT01P")
   b <- ai_parse_fixture("figure-not-pieces")
   expect_identical(b$note, "drafted from SAP v2")
-  expect_length(b$design$data, 0L)
+  expect_length(b$report$data, 0L)
 })
 
 test_that("tfl_ai_parse() checks its arguments", {

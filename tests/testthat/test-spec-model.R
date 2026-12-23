@@ -932,9 +932,9 @@ test_that("an edit's spec is bridged once, and the base once until it changes (#
   rm(list = ls(.spec_base_cache), envir = .spec_base_cache)
   orig <- .spec_bridge
   n <- 0L
-  local_mocked_bindings(.spec_bridge = function(...) {
-    n <<- n + 1L
-    orig(...)
+  local_mocked_bindings(.spec_bridge = function(..., only = NULL) {
+    if (is.null(only)) n <<- n + 1L
+    orig(..., only = only)
   })
   p <- s$planner
   p$study[["adam_levels"]] <- "none"
@@ -977,7 +977,8 @@ test_that("an edit's spec is bridged once, and the base once until it changes (#
   r$outputs$description[1L] <- "Edited after the title"
   m <- n
   f <- .spec_now(r, s$meta)
-  expect_identical(n, m + 1L)
+  # (its own report alone, #1203 G1: no bridge of the whole study)
+  expect_identical(n, m)
 })
 
 test_that("a change to the study's fields alone bridges study.yml alone, as the whole bridge would (#749)", {

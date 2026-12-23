@@ -94,10 +94,10 @@ test_that("a click on an item goes to it: the report, the page, the tabs, the gr
     expect_identical(tg$nav, list(nav = "data", data_nav = "datasets"))
     expect_identical(tg$grid, "hot_ard_datasets")
     expect_identical(tg$keycols, "dataset")
-    # a figure's piece: the designer's section and place
+    # a figure's piece: the content step
     tg <- .review_target(data.frame(output_id = "F1", sheet = "design", row = "data[2] derive",
                                     field = "expr", area = "figure", stringsAsFactors = FALSE), p)
-    expect_identical(tg$inputs$pd_act[c("op", "sec", "i")], list(op = "sel", sec = "data", i = 2L))
+    expect_identical(tg$go, "content")
     # the jump itself: the report chosen, and the focus sent once drawn
     jump(row)
     session$flushReact()

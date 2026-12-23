@@ -573,28 +573,14 @@
     m <- meta_of(id)
     pb <- sheet_rows(rv$p, "layout", id)$pages_page_by
     pb <- .split_list(pb[!is.na(pb)][1L] %||% NA_character_)
-    card <- ard_card_summary(m, page_by = pb, tr = t)
     # Update preview: needed only when the ARD is missing or outdated
     # (its mark), the cards' changes are shown without it
     btn <- shiny::div(class = "d-flex align-items-center gap-1 mb-1 rp-pv-bar",
                       preview_button("b_preview", id, "btn-sm btn-outline-primary py-0"),
                       help_tip(t(.preview_tip)))
-    if (is.null(card$rows)) {
-      return(shiny::tagList(btn, shiny::div(class = "rp-ard-card text-muted", card$line)))
-    }
-    r <- card$rows
-    shiny::tagList(btn, shiny::tags$details(
-      class = "rp-ard-card",
-      shiny::tags$summary(card$line),
-      shiny::tags$table(
-        shiny::tags$thead(shiny::tags$tr(lapply(
-          t(c("Role", "Variable", "Kind", "Levels / statistics", "Label")), shiny::tags$th))),
-        shiny::tags$tbody(lapply(seq_len(nrow(r)), function(i) shiny::tags$tr(
-          shiny::tags$td(r$role[i]), shiny::tags$td(shiny::tags$code(r$variable[i])),
-          shiny::tags$td(r$kind[i]), shiny::tags$td(r$detail[i]),
-          shiny::tags$td(if (is.na(r$label[i])) "" else r$label[i]))))),
-      .btn("ard_card_all", t("Show the whole normalized ARD"),
-           class = "btn-sm btn-outline-secondary mb-1")))
+    # (a template report's: in its analysis step's result, #1290)
+    if (!is.null(.tpl_of(rv$p, id))) return(btn)
+    shiny::tagList(btn, .ard_card_ui(ard_card_summary(m, page_by = pb, tr = t), t))
   })
   shiny::observeEvent(input$b_preview, do_preview())
   shiny::observeEvent(input$ard_card_all, {
@@ -772,8 +758,8 @@
     out <- Filter(Negate(is.null), lapply(report_sheets(), sheet_table))
     shiny::tagList(
       shiny::p(class = "small text-muted mb-1",
-               sprintf(t("%s's own rows, as written to %s (edit them on the left). Study defaults fill what they leave out."),
-                       id, file.path(study_layout()[["spec"]], .report_file))),
+               sprintf(t("%s's own rows, saved in %s (edit them on the left). Study defaults fill what they leave out."),
+                       id, file.path(tflspec::.study_path("outputs"), paste0(id, ".yml")))),
       if (length(out)) out else
         shiny::p(class = "small text-muted", t("No rows of its own: the study defaults make its page.")))
   })
