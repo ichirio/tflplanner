@@ -1149,6 +1149,19 @@
   paste(f, fi$size, as.numeric(fi$mtime))
 }
 
+# A report resolved, kept for the next reader of the same one: the page
+# step's sample asked for it three times at each edit (its table, its
+# tokens, its orientation; #1203).  Key as .spec_items()'s.
+.resolved_cache <- new.env(parent = emptyenv())
+.resolved_last <- function(output, study) {
+  key <- list(output, study, .series_copy_state(study$dir))
+  if (!is.null(.resolved_cache$key) && identical(.resolved_cache$key, key)) return(.resolved_cache$value)
+  r <- tflspec::tfl_resolve_output(output, study)
+  .resolved_cache$key <- key
+  .resolved_cache$value <- r
+  r
+}
+
 # A planner with a spec in step with its view: one with none (a study not
 # saved as YAML yet) is given the one a save would write (the bridge's);
 # one never in step (no base) is taken as the view's
