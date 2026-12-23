@@ -369,7 +369,6 @@ derive:
   # before it: the second BIGN call, the heading of the last by line)
   bign_cells_call: {if: "{shift_by_rest}", then: {by: "{shift_by_init}", variables: ["{shift_by_end}"]}}
   bign_ards: {if: "{shift_by_rest}", then: [{variables: ["{by}"]}, "{bign_cells_call}"]}
-  shift_header_inner_label: {each: "{shift_by_rest}", from: 2, to: {line: "{index}", cols: row_label}}
   shift_inner_all: {each: "{shift_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
   shift_inner_n: {each: "{shift_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}} (N={{n}})"}}
   # (with the Total column the lines keep the values only: the Total group is
@@ -383,7 +382,6 @@ derive:
     value:
       - {line: "1", cols: row_label}
       - {line: "1", cols: .values, span: "{shift_by_first}", text: "{group_header}"}
-      - "{shift_header_inner_label}"
       - "{shift_header_inner}"
       - {line: "{shift_header_last}", cols: row_label, text: "{heading}"}
       - {line: "{shift_header_last}", cols: .values, span: each, text: "{post_header}"}
