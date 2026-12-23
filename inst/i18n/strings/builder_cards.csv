@@ -26,3 +26,4 @@
 "TRUE or FALSE","TRUE か FALSE"
 "one of %s","次のいずれか: %s"
 "Takes %s, not ""%s"".","%s を指定します（""%s"" は指定できません）。"
+"Takes %s.","%s を指定します。"

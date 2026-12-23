@@ -408,6 +408,16 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
       });
     }, 0);
   });
+  // a number field with text the browser cannot read as a number (it hides
+  // the text from scripts: the value is blank): said to the server, which
+  // marks the field (`<id>__bad`, spec 3-2-1-1)
+  $(document).on('input change blur', 'input.rp-number', function() {
+    var bad = !!(this.validity && this.validity.badInput);
+    if (this.rpBad !== bad) {
+      this.rpBad = bad;
+      if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue(this.id + '__bad', bad);
+    }
+  });
   // a card's mark and Revert after a write, without drawing the form again
   $(document).on('shiny:connected', function() {
     // a field whose value the definition does not accept: red, the message

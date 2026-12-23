@@ -46,3 +46,21 @@ test_that("3-2-4-2, 3-2-1-2: add_card() and set_card_arg() write the card as the
   expect_error(add_card(q, id, "not_a_card"), "not a card function")
   expect_error(add_card(q, id, "plan_paginate_rows", list(max_rows = "abc")), "takes a whole number")
 })
+
+test_that("3-2-1-1: the card read back keeps a refused field out and names it; a number field the browser cannot read is said without the text", {
+  inp <- list(c1__max_rows = 2.5, c1__split = "rows")
+  r <- spec_card_read(inp, "c1", "plan_paginate_rows")
+  expect_identical(names(attr(r, "problems")), "max_rows")
+  expect_false("max_rows" %in% names(r))
+  expect_identical(r$split, "rows")
+  expect_match(.card_problem_text(attr(r, "problems")$max_rows), "Takes a whole number, not \"2.5\"", fixed = TRUE)
+  # the browser's blank for text it cannot read, and its flag
+  inp <- list(c1__max_rows = "", c1__split = "rows", c1__max_rows__bad = TRUE)
+  r <- spec_card_read(inp, "c1", "plan_paginate_rows")
+  expect_identical(.card_problem_text(attr(r, "problems")$max_rows), "Takes a whole number.")
+  # a field right: no problem; R switched on: not judged
+  inp <- list(c1__max_rows = 40, c1__split = "rows", c1__max_rows__bad = FALSE)
+  expect_null(attr(spec_card_read(inp, "c1", "plan_paginate_rows"), "problems"))
+  inp <- list(c1__max_rows = "", c1__max_rows__r = "n_max", c1__max_rows__isr = TRUE, c1__split = "rows")
+  expect_null(attr(spec_card_read(inp, "c1", "plan_paginate_rows"), "problems"))
+})

@@ -23,7 +23,10 @@
     if ("integer" %in% attr(p, "kinds")) t("a whole number"),
     if ("logical" %in% attr(p, "kinds")) t("TRUE or FALSE"),
     if (length(attr(p, "enum"))) sprintf(t("one of %s"), paste(attr(p, "enum"), collapse = ", ")))
-  sprintf(t("Takes %s, not \"%s\"."), paste(words, collapse = " / "), attr(p, "value"))
+  w <- paste(words, collapse = " / ")
+  # (a number field the browser cannot read: the text is not known)
+  if (is.null(attr(p, "value"))) sprintf(t("Takes %s."), w) else
+    sprintf(t("Takes %s, not \"%s\"."), w, attr(p, "value"))
 }
 
 #' Set an argument of a card, or add a card

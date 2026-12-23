@@ -403,6 +403,17 @@ spec_card_read <- function(input, id, fn, ctx = list(), defs = spec_card_defs(fn
   for (k in intersect(setdiff(defs$formals, defs$fixed), names(defs$args))) {
     if (isTRUE(.input_value(input, paste0(id, "__", k, "__isr"))) ||
           isTRUE(.input_value(input, paste0(id, "__", k, "__none")))) next
+    # (a number field with text the browser cannot read: its value is blank,
+    # the page says so; what it takes is said, the text cannot be quoted)
+    if (isTRUE(.input_value(input, paste0(id, "__", k, "__bad")))) {
+      pr <- .card_value_problem(fn, k, "?", defs)
+      if (!is.null(pr)) {
+        attr(pr, "value") <- NULL
+        probs[[k]] <- pr
+        out[[k]] <- NULL
+      }
+      next
+    }
     raw <- .input_value(input, paste0(id, "__", k))
     if (is.null(raw) || length(raw) != 1L) next
     pr <- .card_value_problem(fn, k, raw, defs)
