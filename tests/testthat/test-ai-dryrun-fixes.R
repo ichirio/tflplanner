@@ -48,9 +48,13 @@ test_that("#1182: the launcher installs keyring with the app's packages; without
   # (a package the app starts without, in Suggests)
   expect_false("keyring" %in% .gui_pkgs)
   expect_true("keyring" %in% .gui_soft_pkgs)
+  expect_true("httr2" %in% .gui_soft_pkgs)
+  expect_false("httr2" %in% .gui_pkgs)
   d <- read.dcf(system.file("DESCRIPTION", package = "tflplanner"), fields = c("Imports", "Suggests"))
   expect_match(d[1, "Suggests"], "keyring")
+  expect_match(d[1, "Suggests"], "httr2")
   expect_no_match(d[1, "Imports"], "keyring")
+  expect_no_match(d[1, "Imports"], "httr2")
   # the launcher's update installs every one of the app's packages missing
   up <- readLines(system.file("launcher", "update.R", package = "tflplanner"))
   at <- grep("^app_pkgs <- ", up)
@@ -62,6 +66,17 @@ test_that("#1182: the launcher installs keyring with the app's packages; without
   two_studies()
   testthat::local_mocked_bindings(.pkg_installed = function(pkg) !pkg %in% "keyring")
   expect_s3_class(planner_app("S1"), "shiny.appobj")
+})
+
+test_that("httr2 missing: the app starts, and the API send names the package and how to install it", {
+  local_home()
+  two_studies()
+  testthat::local_mocked_bindings(.pkg_installed = function(pkg) !pkg %in% "httr2")
+  expect_s3_class(planner_app("S1"), "shiny.appobj")
+  err <- tryCatch(.ai_api_http(list(kind = "anthropic"), list()), error = identity)
+  expect_s3_class(err, "tflplanner_need_pkg")
+  expect_identical(err$packages, "httr2")
+  expect_match(conditionMessage(err), "Install the httr2 package: install.packages(\"httr2\")", fixed = TRUE)
 })
 
 test_that("#1183: the settings name the real step 2 and say the send is from R", {
