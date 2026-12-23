@@ -370,7 +370,7 @@ derive:
   col_header_keys: {value: "{by}"}
   col_header_must: {value: ""}
   col_header_off: {if: "{total}", then: "", else: "{total_label}"}
-  summary_header: {if: "{col_header}", then: "{col_header}", else: "{col_header_auto}"}
+  summary_header: {header: "{col_header}", auto: "{col_header_auto}", fit_keys: "{col_header_keys}", fit_must: "{col_header_must}"}
   # plan_empty's arguments, or nothing (no card): the sentence alone, no
   # column header, when the table has no record (spec 3-1-13, 3-1-13-2, 3-9-14, 3-9-14-1)
   summary_empty: {if: "{empty_text}", then: {text: "{empty_text}", when: !r "records_none(ard)", position: replace}}
