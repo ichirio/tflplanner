@@ -442,19 +442,24 @@
     # the definition files were taken in on this open: the draft was made
     # against the study before, merged part by part with the files' (#274)
     if (identical(s$spec$status, "adopted") && !is.null(s$spec$was)) {
-      # (merged by its sheets: what only its spec held is not taken back;
-      # the draft's style edits -- the Page dialog's, not a part -- are,
-      # after the merge: review of #980, L4)
+      # (its reports' spec -- a template, its arguments -- merged as
+      # Reload's is; the draft's style edits -- the Page dialog's, not a
+      # part -- after the merge: review of #980, L4)
       edits <- d$planner$style_edits
-      d$planner$spec <- NULL
       base <- s
       base$planner <- s$spec$was$planner
       base$meta <- s$spec$was$meta
+      # (the study before is its view alone: a report whose file nobody
+      # changed outside is as it was, the others' spec before is not known)
+      base$planner$spec <- s$planner$spec
+      other <- names(s$planner$spec$where)[!s$planner$spec$where %in% s$spec$files$file]
+      base$planner$spec$outputs <- s$planner$spec$outputs[other]
       m <- .merge_parts(base, d, s)
       if (length(m$conflicts)) {
         files <- m$study
         mine <- files
         for (k in m$conflicts) mine <- .set_study_part(mine, k, .study_parts(d)[[k]])
+        mine <- .keep_mine_outputs(mine, d, files, m$conflicts)
         ask_conflict(m$conflicts, files, mine, draft = TRUE)
         return(invisible())
       }

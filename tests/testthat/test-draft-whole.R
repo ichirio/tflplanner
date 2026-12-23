@@ -55,3 +55,59 @@ test_that("a draft whose spec cannot be read is not taken back in part: said, an
   expect_match(basename(kept), "^draft-unread-")
   expect_identical(readLines(kept, warn = FALSE), bytes)
 })
+
+test_that("a draft over files changed by hand since: its reports' templates and arguments are taken back, or asked about", {
+  skip_on_cran()
+  # `by_hand`: the reports whose files a hand changes after the draft;
+  # `after`: what the user does, and what the study then is
+  drafted <- function(by_hand, after) {
+    home <- local_home()
+    suppressMessages(sample_study_copy(home))
+    s <- suppressMessages(open_study("SAMPLE-01", home = home))
+    suppressMessages(save_study(s, home = home))
+    s <- suppressMessages(open_study("SAMPLE-01", home = home))
+    id <- Filter(function(i) !is.null(.tpl_of(s$planner, i)), s$planner$outputs$output_id)[[1L]]
+    tp <- .tpl_of(s$planner, id)
+    args <- tp$args
+    args$total <- !isTRUE(args$total %||% TRUE)
+    s$planner <- .write_report_population(s$planner, id, NULL, output = .tpl_output(s$planner, id, args))
+    s$planner <- .spec_add_output(s$planner, tflspec::tfl_output("T-NEW", s$planner$spec$outputs[[id]]$kind,
+                                                                 template = list(name = tp$name, args = args)))
+    .write_draft(s, home)
+    for (i in if (identical(by_hand, "same")) id else by_hand) {
+      f <- file.path(s$path, "spec", "outputs", paste0(i, ".yml"))
+      y <- readLines(f, encoding = "UTF-8", warn = FALSE)
+      writeLines(c(y[!startsWith(y, "note:")], "note: by hand"), f, useBytes = TRUE)
+    }
+    shiny::testServer(server_for("SAMPLE-01"), {
+      session$flushReact()
+      rv <- session$userData$rv
+      # (first the files' changes taken in, as the app asks)
+      expect_true(rv$adopting)
+      expect_no_warning(session$setInputs(adopt_parts = rv$study$spec$parts, adopt_ok = 1))
+      expect_no_warning(after(session, rv))
+      session$setInputs(save = 1)
+    })
+    s <- suppressMessages(open_study("SAMPLE-01", home = home))
+    note <- function(i) s$planner$spec$outputs[[i]]$note
+    list(total = .tpl_of(s$planner, id)$args$total, said = args$total,
+         new = .tpl_of(s$planner, "T-NEW"), name = tp$name, args = args, note = note, id = id)
+  }
+  # another report's file: both the draft's and the hand's
+  r <- drafted("T-14-1-2", function(session, rv) {
+    expect_false(is.null(rv$draft))
+    session$setInputs(draft_restore = 1)
+  })
+  expect_identical(r$total, r$said)
+  expect_identical(r$new$name, r$name)
+  expect_identical(r$new$args$total, r$said)
+  expect_match(paste(unlist(r$note("T-14-1-2")), collapse = " "), "by hand")
+  # the same report's file: asked, and the draft's kept when so answered
+  r <- drafted("same", function(session, rv) session$setInputs(merge_mine = 1))
+  expect_identical(r$total, r$said)
+  expect_identical(r$new$name, r$name)
+  # ... or the file's
+  r <- drafted("same", function(session, rv) session$setInputs(merge_files = 1))
+  expect_false(identical(r$total, r$said))
+  expect_match(paste(unlist(r$note(r$id)), collapse = " "), "by hand")
+})
