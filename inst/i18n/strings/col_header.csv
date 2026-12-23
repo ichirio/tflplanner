@@ -38,7 +38,6 @@
 "The part %s stopped: %s","部分 %s でエラーになりました: %s"
 "The columns come from the table: make the preview first.","列は表から取ります。先にプレビューを作ってください。"
 "This header is more than the form shows (columns by position, one cell over columns apart): edit it in the report's SPEC.","この列見出しは、この画面で表せる範囲を超えています（列を位置で指すもの、離れた列にまたがるセル）。帳票の SPEC で直してください。"
-"Back to the automatic header","自動の列見出しに戻す"
 "%s needs a line of its own in the header: not changed.","%s の行は列見出しに必要です。変更していません。"
 "The table is split by it: its line stays.","この変数で列を分けているので、この行は消せません。"
 "The column header has a line for %s now.","列見出しに %s の行を足しました。"

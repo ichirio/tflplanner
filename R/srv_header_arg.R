@@ -81,8 +81,6 @@
     shiny::tagList(
       shiny::div(
         class = "d-flex flex-wrap gap-1 justify-content-end mb-2",
-        if (hda_was$edited) .btn(id("hdr_auto"), t("Back to the automatic header"),
-                                 class = "btn-sm btn-outline-secondary"),
         .btn(id("hdr_add"), t("Add a line above"), class = "btn-sm btn-outline-primary")),
       shiny::div(class = "rp-hgrid-wrap",
                  header_grid_ui(lines, tab, id, hda$sel, t, blur = TRUE,
@@ -140,11 +138,15 @@
       }
       args <- h$args
       args[[h$a]] <- if (!identical(cells, hda_was$auto)) cells
-      if (!isTRUE(tpl_write(h$id, args, redraw = FALSE))) return()
+      # (edited now, or the automatic one again: the card drawn with its
+      # "Revert" or without, with these lines)
+      flip <- !identical(hda_was$edited, !is.null(args[[h$a]]))
+      if (flip) hda$lines <- lines
+      if (!isTRUE(tpl_write(h$id, args, redraw = flip))) return()
       hda_was$cells <- cells
       hda_was$names <- attr(fit$header, "lines")
       hda_was$args <- list(h$id, h$name, hda_of(h$id)$args, hda_seen())
-      if (!identical(hda_was$edited, !is.null(args[[h$a]]))) draw <- TRUE
+      if (flip) draw <- TRUE
       hda_was$edited <- !is.null(args[[h$a]])
     }
     if (draw) {
@@ -175,13 +177,6 @@
     if (is.null(tab) || !isTRUE(hda_in("hdr_add") > 0L)) return()
     hda_write(header_number(c(list(header_new_line(lines, tab, hda_was$keys[1L])), lines), tab, hda_num),
               draw = TRUE)
-  }, ignoreInit = TRUE)
-  shiny::observeEvent(hda_in("hdr_auto"), {
-    h <- hda_of(current())
-    if (is.null(h) || !isTRUE(hda_in("hdr_auto") > 0L)) return()
-    args <- h$args
-    args[[h$a]] <- NULL
-    tpl_write(h$id, args)
   }, ignoreInit = TRUE)
   .srv_keep(environment())
 }

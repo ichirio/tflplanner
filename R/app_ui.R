@@ -187,6 +187,9 @@ details.ard-fn[open] .ard-fn-closed, details.ard-fn:not([open]) .ard-fn-open { d
   align-items: center; font-size: 12px; padding: .2rem .4rem;
   background: var(--bs-primary-bg-subtle, #cfe2ff); border-radius: .2rem; }
 .rp-hgrid .rp-hdr-style.rp-on { display: flex; }
+.rp-hgrid textarea::placeholder { white-space: nowrap; }
+.rp-hgrid .rp-hdr-tools select, .rp-hgrid .rp-hdr-style select { width: auto !important; }
+.rp-hgrid .rp-hdr-style .shiny-input-container { width: auto !important; flex: 0 1 auto; }
 .rp-b-hdr .rp-hdr-style .shiny-input-container, .rp-b-hdr .rp-hdr-style .checkbox { margin: 0; }
 .rp-b-hdr .rp-hdr-style label { font-size: 12px; margin: 0; }
 .rp-hgrid .rp-hdr-cell-tools { display: flex; justify-content: flex-end; line-height: 1; }

@@ -455,7 +455,7 @@ header_grid_ui <- function(lines, tab, id, sel = NULL, t = function(x) x, blur =
       shiny::span(t("Align")),
       shiny::selectInput(.hid(fd, "align"), NULL, width = "9rem", selectize = FALSE,
                          stats::setNames(c("", "left", "center", "right"),
-                                         c(t("default (center)"), t("left"), t("center"), t("right"))),
+                                         c(if (any(tab$value[x$from:x$to])) t("default (center)") else t("(default)"), t("left"), t("center"), t("right"))),
                          selected = if (.no_text(cell$align)) "" else cell$align),
       shiny::checkboxInput(.hid(fd, "bold"), t("bold"), isTRUE(as.logical(cell$bold))),
       shiny::checkboxInput(.hid(fd, "ul"), t("underline"), .header_ul(cell)))
