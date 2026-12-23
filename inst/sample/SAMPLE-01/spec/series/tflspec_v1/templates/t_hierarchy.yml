@@ -420,7 +420,7 @@ derive:
   hierarchy_ards: {if: "{page_by}", then: [{by: ["{by}", "{page_by}"]}]}
   hierarchy_page_then: {if: "{page_by}", then: !r 'page_subjects("{page_by}", "{missing_label}")'}
   hierarchy_page_label: {label: "{page_by}"}
-  hierarchy_page_title: {if: "{page_heading}", then: "{page_heading}", else: "{hierarchy_page_label}: {value}"}
+  hierarchy_page_title: {if: "{page_heading}", then: "{page_heading}", else: "{hierarchy_page_label}: {{value}}"}
   hierarchy_hide: {if: "{page_by}", then: {cols: [group1]}}
   hierarchy_page_levels: {if: "{page_by}", then: {group1: !r 'page_levels(ard, "{page_by}")'}}
   hierarchy_paginate:

@@ -302,7 +302,7 @@ derive:
   # no subject drops out of the pages)
   sum_page_then: {if: "{page_by}", then: !r 'page_subjects("{page_by}", "{missing_label}")'}
   sum_page_label: {label: "{page_by}"}
-  sum_page_title: {if: "{page_heading}", then: "{page_heading}", else: "{sum_page_label}: {value}"}
+  sum_page_title: {if: "{page_heading}", then: "{page_heading}", else: "{sum_page_label}: {{value}}"}
   sum_hide: {if: "{page_by}", then: {cols: [page]}}
   sum_paginate:
     if: "{page_by}"

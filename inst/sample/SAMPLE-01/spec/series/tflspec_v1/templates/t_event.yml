@@ -253,7 +253,7 @@ derive:
   evt_rows: {if: "{page_by}", then: {page: "{page_by}", group: variable}, else: {group: variable}}
   evt_page_then: {if: "{page_by}", then: !r 'page_subjects("{page_by}", "{missing_label}")'}
   evt_page_label: {label: "{page_by}"}
-  evt_page_title: {if: "{page_heading}", then: "{page_heading}", else: "{evt_page_label}: {value}"}
+  evt_page_title: {if: "{page_heading}", then: "{page_heading}", else: "{evt_page_label}: {{value}}"}
   evt_hide: {if: "{page_by}", then: {cols: [page]}}
   evt_paginate:
     if: "{page_by}"
