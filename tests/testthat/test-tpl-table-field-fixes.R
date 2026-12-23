@@ -282,3 +282,33 @@ test_that("a table whose default entries are R shows their code, and an edit of 
     }
   }
 })
+
+# A cell's text as the page has it: a one-line field drops line breaks, and
+# so sends another text than the one it was given
+cell_sent <- function(kind, text) {
+  h <- as.character(.tbl_cell(kind, text))
+  if (startsWith(h, "<textarea")) {
+    x <- sub("</textarea>$", "", sub("^<textarea[^>]*>", "", h))
+    return(htmltools_unescape(sub("^\n", "", x)))
+  }
+  gsub("\n", "", htmltools_unescape(sub("^.* value=\"([^\"]*)\".*$", "\\1", h)))
+}
+htmltools_unescape <- function(x) {
+  for (e in list(c("&#10;", "\n"), c("&quot;", "\""), c("&lt;", "<"), c("&gt;", ">"), c("&amp;", "&"))) {
+    x <- gsub(e[1L], e[2L], x, fixed = TRUE)
+  }
+  x
+}
+
+test_that("a table's cell of several lines comes back as it was: a report only opened is not edited", {
+  for (kind in c("string", "r")) {
+    for (text in c("{col}", "{col}\n(N={n})\nn (%)", "\nn (%)", "a < b & \"c\"\nd", "last\n")) {
+      expect_identical(cell_sent(kind, text), text, label = paste(kind, encodeString(text)))
+    }
+  }
+  # (one line: a one-line field, its suggestions with it)
+  expect_match(as.character(.tbl_cell("string", "{col}")), "<input", fixed = TRUE)
+  h <- as.character(.tbl_cell("string", "a\nb\nc"))
+  expect_match(h, "rp-tbl-cell", fixed = TRUE)
+  expect_match(h, "rows=\"3\"", fixed = TRUE)
+})
