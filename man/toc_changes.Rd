@@ -24,8 +24,10 @@ before, not in this one) --, \code{type_now}, \code{type_toc}, \code{guessed}),
 \code{lines} (one row a title or footnote line that changes: \code{output_id},
 \code{sheet}, \code{line} (its place among the TOC's lines), \code{now}, \code{toc},
 \code{action} -- \code{"add"}, \code{"update"}, \code{"remove"} (the TOC dropped a line not
-edited here), \code{"ask"} (edited here and changed in the TOC) or \code{"move"}
-(a line added here, now after the TOC's lines: \code{to}) -- and \code{to}, the
+edited here), \code{"ask"} (edited here and changed in the TOC), \code{"move"}
+(a line added here, now after the TOC's lines: \code{to}) or \code{"unset"} (a
+footnote line of the report's template the TOC's footnotes do not have:
+the report leaves it out) -- and \code{to}, the
 line it will be), \code{kept} (the lines edited here the TOC did not
 change: kept unless chosen), \code{info} (one row an item of a report's
 information that differs: \code{output_id}, \code{name} (\code{"OUTPUT_LABEL"},
