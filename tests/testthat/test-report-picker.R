@@ -175,3 +175,29 @@ test_that("a template report whose template has no argument of role population h
   rows3 <- .report_rows(p3)
   expect_identical(rows3$population[rows3$output_id == "T-SET"], "SAF")
 })
+
+test_that("the list follows an edit a moment later, a report added at once; the save's own state does not wait", {
+  skip_on_cran()
+  home <- local_home()
+  .make_big_study(12L, root = file.path(home, "ws"), home = home, study_id = "BIG-12")
+  withr::local_options(tflplanner.list_late = 500)
+  shiny::testServer(server_for("BIG-12"), {
+    rv <- session$userData$rv
+    session$setInputs(nav = "make", side = TRUE, target = "T-14-1-1")
+    html <- function() output$`rp-list`$html
+    expect_match(html(), "T-14-1-1", fixed = TRUE)
+    # an edit: the study is marked as changed, the list is as it was
+    p <- rv$p
+    p <- set_sheet_rows(p, "titles", "T-14-1-1", data.frame(line = "1", center = "Later words"))
+    rv$p <- p
+    session$flushReact()
+    expect_false(grepl("Later words", html(), fixed = TRUE))
+    expect_true(shiny::isolate(session$userData$dirty()))
+    session$elapse(600)
+    expect_match(html(), "Later words", fixed = TRUE)
+    # a report taken out: at once
+    rv$p <- remove_output(rv$p, "T-14-1-2")
+    session$flushReact()
+    expect_false(grepl("T-14-1-2", html(), fixed = TRUE))
+  })
+})
