@@ -17,7 +17,7 @@
 #' @param censor_mark Whether the censored times are marked.
 #' @param median_line Whether the median is drawn.
 #' @param conf_band `"none"` or `"pointwise"`.
-#' @param x_breaks The x axis's breaks (and the risk table's times); none: every 3 months, 4 weeks, 1 year or 7 days by `time_unit`, a longer step when there would be more than 12.
+#' @param x_breaks The x axis's breaks (and the risk table's times); none: every 3 months, 4 weeks, 1 year or 7 days by `time_unit`, a longer step when there would be more than 12 steps.
 #' @param x_label,y_label The axes' titles; empty for the unit's and the
 #'   type's.
 #' @param legend_position bottom, right, top, inside or none.

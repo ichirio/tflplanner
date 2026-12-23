@@ -167,7 +167,7 @@ params:
     input: text
     step: content
     tier: usual
-    description: The breaks of the time axis (and the times of the number at risk); none - every 3 months, 4 weeks, 1 year or 7 days by the time unit, a longer step when there would be more than 12.
+    description: The breaks of the time axis (and the times of the number at risk); none - every 3 months, 4 weeks, 1 year or 7 days by the time unit, a longer step when there would be more than 12 steps.
   x_label:
     type: string
     input: text
