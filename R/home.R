@@ -426,8 +426,11 @@ studies_root <- function(home = tflplanner_home()) {
                  error = function(e) NULL)
   if (is.null(st)) return(NULL)
   d <- .study_from_state(st)
-  if (!is.null(st$spec)) {
-    d$planner$spec <- tryCatch(.draft_spec_back(st$spec, d$path), error = function(e) {
+  # (`[[`: the state's `spec_text` is no spec of the draft's, which `$`
+  # takes for it when the draft has none)
+  sp <- st[["spec"]]
+  if (!is.null(sp)) {
+    d$planner$spec <- tryCatch(.draft_spec_back(sp, d$path), error = function(e) {
       attr(d, "unread") <<- conditionMessage(e)
       NULL
     })
