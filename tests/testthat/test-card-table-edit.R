@@ -19,9 +19,10 @@
 #   * through the server, as the page sends it, in the PR check: the first
 #     table of the shape "rows" -- found from the definition -- edited once
 #     (the sessions of #1326 and #1342 ended on such an edit);
-#   * through the server in the slow set (no TFLPLANNER_QUICK): the first table
-#     of each shape of every template, and the value labels of t_dm_baseline
-#     and t_by_visit as #1346 writes them (a typed map, a code list's row with
+#   * through the server in the slow set (no TFLPLANNER_QUICK): the value labels
+#     of t_dm_baseline and t_by_visit, and in the night's run alone
+#     (TFLPLANNER_HEAVY) the first table of each shape of every template; the
+#     labels as #1346 writes them (a typed map, a code list's row with
 #     an empty second key, replace(...) beside it).
 # The testServer turns an error in an observer into a warning ("Error in
 # ..."), and the edit is written before it: the check is on that warning.
@@ -296,8 +297,12 @@ test_that("a table field edited as the page sends it: the session lives and the 
   expect_identical(.ctt_server_walk(tabs, "edit_cell"), character())
 })
 
+# (about 20 minutes, so not on every pull request, whose shards run the slow
+# files too: the night's run, or TFLPLANNER_HEAVY=true by hand, after a change
+# of the cards' tables or a new template)
 test_that("every template's table fields, one of each shape, edited as the page sends them", {
-  skip_if_quick()
+  skip_if_not(identical(tolower(Sys.getenv("TFLPLANNER_HEAVY")), "true"),
+              "heavy test: set TFLPLANNER_HEAVY=true")
   skip_on_cran()
   tabs <- .ctt_server_tabs(.ctt_tables())
   expect_identical(.ctt_server_walk(tabs, c("rename_only", "edit_cell", "add_row")), character())

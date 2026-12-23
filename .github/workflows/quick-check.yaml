@@ -311,6 +311,8 @@ jobs:
           }
           if (sum(d$failed) > 0L || any(d$error)) quit(status = 1L)
 
+  # (with it: preview and finished program compared over the sample,
+  # test-preview-as-program-heavy.R, two minutes)
   # The sample study's whole run (tests/testthat/test-sample-run-heavy.R, about
   # a minute): every program of SAMPLE-01 runs without error (#879), with two
   # arms and with one (#1045).  A job of its own and blocking: a failure holds
@@ -381,8 +383,9 @@ jobs:
         shell: Rscript {0}
         run: |
           library(tflplanner)
-          res <- testthat::test_file("tests/testthat/test-sample-run-heavy.R",
-                                     package = "tflplanner", load_package = "installed",
-                                     reporter = "progress", stop_on_failure = TRUE)
-          d <- as.data.frame(res)
-          stopifnot(sum(d$skipped) == 0L)
+          for (f in c("test-sample-run-heavy.R", "test-preview-as-program-heavy.R")) {
+            res <- testthat::test_file(file.path("tests/testthat", f),
+                                       package = "tflplanner", load_package = "installed",
+                                       reporter = "progress", stop_on_failure = TRUE)
+            stopifnot(sum(as.data.frame(res)$skipped) == 0L)
+          }
