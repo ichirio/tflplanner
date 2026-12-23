@@ -160,18 +160,15 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   if (all(is.na(need))) return(out)
   where <- if (is.null(roots)) rep(study$path, length(ids)) else
     unname(roots[ids])
-  cl <- .study_codelists(p)
   for (rt in unique(stats::na.omit(where))) {
     in_rt <- which(where %in% rt)
     st <- .read_ard_status(study, root = rt)
     from <- .report_ard_recorded(rt, ids)
     for (tb in unique(stats::na.omit(need[in_rt]))) {
-      now <- tryCatch(tflspec::tfl_ard_spec_hash(structure(p$ard, class = "tfl_ard_spec"), tb,
-                                                 dir = study$path, codelists = cl),
-                      error = function(e) NA_character_)
+      now <- .ard_hash_accepted(study, tb)
       r <- st[st$output_id == tb, , drop = FALSE]
       made <- nrow(r) > 0L && (is.na(r$error[1L]) || !nzchar(r$error[1L])) &&
-        identical(r$definition[1L], now) && !isTRUE(.setup_changed(.ard_recorded_setup(r[1L, , drop = FALSE]), study$path))
+        r$definition[1L] %in% now && !isTRUE(.setup_changed(.ard_recorded_setup(r[1L, , drop = FALSE]), study$path))
       k <- in_rt[need[in_rt] %in% tb]
       stale <- !made | (!is.na(from[k]) & nzchar(from[k]) & !(from[k] %in% now))
       out[k[stale]] <- paste0("ard:", tb)
