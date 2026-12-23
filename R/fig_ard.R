@@ -137,6 +137,7 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
 .fig_ard_reads <- function(x, output_id) {
   if (!identical(report_info(x, output_id)$type, "figure")) return(character())
   r <- .batch_reads_one(x, output_id)
+  if (is.null(r)) return(character())
   unique(r$reads[!is.na(r$reads)])
 }
 
