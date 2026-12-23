@@ -63,6 +63,59 @@ test_that("combine_batch_reports(): the TOC's order, what the run made well; com
   expect_identical(rtf$failed, "VS")
 })
 
+test_that("a run is combined as it ran: titles, numbers and order of its own copy of the SPEC", {
+  local_home()
+  s <- cb_study("CB2")
+  b <- "20260101_100000_report"
+  for (id in c("DM", "VS", "AE")) writeLines("x <- 1", file.path(s$path, "programs", "tfl", paste0(id, ".R")))
+  fake_run(s$path, b, ids = c("DM", "VS"), files = list("output/tfl/DM.rtf" = cb_rtf("Demographics"),
+                                                         "output/tfl/VS.rtf" = cb_rtf("Vital Signs")))
+  # (the copies a run keeps of what it ran)
+  d <- file.path(s$path, "runs", b)
+  file.copy(file.path(s$path, c("study.yml", "spec")), d, recursive = TRUE)
+  s <- open_study(s$path)
+  was <- combine_batch_reports(s, b)
+  # a title changed, a report taken out, a set made, after the run
+  s$planner <- suppressMessages(remove_output(s$planner, "VS"))
+  s$planner <- set_batch(s$planner, "Topline", "DM")
+  suppressMessages(save_study(s))
+  f <- file.path(s$path, "spec", "outputs", "DM.yml")
+  writeLines(c(grep("^label:", readLines(f), value = TRUE, invert = TRUE), "label: A title after the run"), f)
+  s <- open_study(s$path)
+  now <- suppressMessages(tflspec::tfl_combine_rtf(s$path, .combine_run_rtfs(s, d)$files))$rows
+  expect_false("VS" %in% now$output_id)
+  expect_identical(now$title[now$output_id == "DM"], "A title after the run")
+  expect_identical(combine_batch_reports(s, b), was)
+  res <- combine_batch(s, b, output_ids = c("DM", "VS"))
+  expect_identical(res$included$title, was$title[match(c("DM", "VS"), was$output_id)])
+  # (the set as it is now)
+  r <- combine_batch_reports(s, b, set = "Topline")
+  expect_identical(r$output_id[r$in_set], "DM")
+  expect_error(combine_batch_reports(s, b, set = "Nope"), "no report set Nope")
+  # a report made after the run: last, not made in it, in its set
+  s$planner <- add_output(s$planner, "NEW", process_code = "x <- 1")
+  s$planner <- set_batch(s$planner, "Topline", c("DM", "NEW"))
+  suppressMessages(save_study(s))
+  s <- open_study(s$path)
+  r <- combine_batch_reports(s, b, set = "Topline")
+  expect_identical(r$output_id, c(was$output_id, "NEW"))
+  expect_identical(r$state[r$in_set], c("ok", "not made"))
+  expect_identical(combine_batch(s, b, set = "Topline")$included$output_id, "DM")
+  expect_no_match(tail(readLines(file.path(d, "batch.txt")), 1L), "study's SPEC", fixed = TRUE)
+  # a copy tflspec does not read (an older form), then none: the study's
+  # SPEC, said by the list and in the run's record
+  expect_identical(attr(r, "spec"), "run")
+  cat("no_such_key: 1\n", file = file.path(d, "spec", "outputs", "DM.yml"), append = TRUE)
+  r <- combine_batch_reports(s, b)
+  expect_identical(attr(r, "spec"), "study")
+  expect_identical(r$title[r$output_id == "DM"], "A title after the run")
+  expect_identical(combine_batch(s, b, output_ids = "DM")$included$title, "A title after the run")
+  expect_match(tail(readLines(file.path(d, "batch.txt")), 1L), "study's SPEC", fixed = TRUE)
+  expect_false(any(grepl("combined", .combine_run_rtfs(s, d)$files, fixed = TRUE)))
+  unlink(file.path(d, "study.yml"))
+  expect_identical(attr(combine_batch_reports(s, b), "spec"), "study")
+})
+
 test_that("combine_batch(): no run that made reports, a run that is not one: an error", {
   local_home()
   s <- cb_study("CB2")
@@ -157,20 +210,34 @@ test_that("the Runs tab's dialog: the list kept is shown at once; Combine sends 
                         "output/tfl/VS.rtf" = cb_rtf("Vital Signs")))
   s <- open_study(s$path)
   .combine_rows_keep(s, b, combine_batch_reports(s, b), .combine_rows_stamp(s, b))
+  # (the combining has ended when the app first looks, as a slow machine has
+  # it: the app takes the result itself, whenever it comes)
+  start <- .combine_bg_start
+  result <- .combine_bg_result
+  taken <- list()
+  testthat::local_mocked_bindings(.combine_bg_start = function(...) {
+    key <- start(...)
+    .combine_jobs[[key]]$px$wait(180000)
+    key
+  }, .combine_bg_result = function(key) {
+    r <- result(key)
+    if (!is.null(r)) taken[[length(taken) + 1L]] <<- r
+    r
+  })
   shiny::testServer(server_for("CB4"), {
     session$setInputs(batch_combine = 1)
     h <- paste(as.character(output$batch_combine_list$html), collapse = "")
     expect_match(h, "id=\"cmb_right\"", fixed = TRUE)
     expect_match(h, "AE", fixed = TRUE)
+    # (the made-up run keeps no copy of its SPEC: said above the lists)
+    expect_match(h, "no copy of its SPEC", fixed = TRUE)
     # the order the page sends
     session$setInputs(batch_combine_ids = list(ids = list("VS", "DM")))
-    # (the server's study path: the job's key)
-    key <- grep(paste0(" ", b, "$"), ls(.combine_jobs), value = TRUE)
-    expect_length(key, 1L)
-    .combine_jobs[[key]]$px$wait(180000)
-    res <- .combine_bg_result(key)
-    expect_null(res$error)
-    expect_identical(res$included$output_id, c("VS", "DM"))
+    expect_length(taken, 1L)
+    expect_null(taken[[1L]]$error)
+    expect_identical(taken[[1L]]$included$output_id, c("VS", "DM"))
+    # (and the job forgotten)
+    expect_length(grep(paste0(" ", b, "$"), ls(.combine_jobs)), 0L)
   })
   expect_true(grepl("batch_combine", paste(as.character(app_ui()), collapse = "")))
 })

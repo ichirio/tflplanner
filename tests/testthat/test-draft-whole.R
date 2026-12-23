@@ -111,3 +111,38 @@ test_that("a draft over files changed by hand since: its reports' templates and 
   expect_false(identical(r$total, r$said))
   expect_match(paste(unlist(r$note(r$id)), collapse = " "), "by hand")
 })
+
+test_that("a study with template reports left without saving, its report list edited: offered back when opened again", {
+  skip_on_cran()
+  home <- local_home()
+  suppressMessages(sample_study_copy(home))
+  s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  suppressMessages(save_study(s, home = home))
+  new_study("S2", planner = add_output(new_planner(), "B", process_code = "b <- 2", description = "second"))
+  # (the draft holds no spec of its own: the edit is the view's alone)
+  s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  s$planner$outputs$description[1] <- "left unsaved"
+  expect_null(.draft_spec_of(s))
+  expect_gt(length(.state_template_text(s$planner)), 0L)
+  .write_draft(s, home)
+  d <- .read_draft("SAMPLE-01", home)
+  expect_null(attr(d, "unread"))
+  expect_null(d$planner$spec)
+  shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    rv <- session$userData$rv
+    expect_false(is.null(rv$draft))
+    expect_no_warning(session$setInputs(draft_restore = 1))
+    expect_identical(rv$p$outputs$description[1], "left unsaved")
+    session$setInputs(save = 1)
+  })
+  s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  expect_identical(s$planner$outputs$description[1], "left unsaved")
+  expect_length(list.files(dirname(.draft_file("SAMPLE-01", home)), "^draft"), 0L)
+  # a report only taken out
+  s$planner <- .spec_set_output(s$planner, "T-14-1-2", NULL)
+  .write_draft(s, home)
+  d <- .read_draft("SAMPLE-01", home)
+  expect_null(attr(d, "unread"))
+  expect_false("T-14-1-2" %in% names(d$planner$spec$outputs))
+})

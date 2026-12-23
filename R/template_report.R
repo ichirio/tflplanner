@@ -932,7 +932,7 @@
       same <- .same_unset(v, start)
       if (is.null(v) || isTRUE(same)) next
       if (is.na(same) && (identical(v, .tpl_untouched(start, type, x)) ||
-                            identical(as.character(unlist(v)), as.character(unlist(start))))) next
+                            .tpl_same_value(v, start, type, x))) next
       args[[x$name]] <- v
       next
     }
@@ -940,7 +940,7 @@
     if (is.null(v)) return(structure(list(), missing = x$name))
     # (the study's own value, as prefilled: left to the study)
     sv <- .tpl_study_value(study, x)
-    if (!is.null(sv) && identical(as.character(unlist(v)), as.character(unlist(sv)))) next
+    if (!is.null(sv) && .tpl_same_value(v, sv, type, x)) next
     args[[x$name]] <- v
   }
   args
@@ -1152,11 +1152,20 @@
   }, error = function(e) NULL)
 }
 
+# Whether a field says the same as another value of its argument: a table by
+# its rows (a map's names too), the others by their texts
+.tpl_same_value <- function(a, b, type, prm) {
+  if (identical(type, "table")) return(identical(.tpl_table_key(a, prm), .tpl_table_key(b, prm)))
+  identical(as.character(unlist(a)), as.character(unlist(b)))
+}
+
 # The args with one argument set (NULL, or the default itself: taken away)
 .tpl_set_arg <- function(args, prm, value) {
   args <- args %||% list()
   if (is.null(value) || (!isTRUE(prm$required) && identical(value, prm$default)) ||
       (!isTRUE(prm$required) && !is.null(prm$default) && !.is_unset(value) && !.is_unset(prm$default) &&
+       # (a map's names are what it says too: a statistic renamed is an edit)
+       identical(names(value), names(prm$default)) &&
        identical(unname(as.vector(value)), unname(as.vector(prm$default))))) {
     args[[prm$name]] <- NULL
   } else {
