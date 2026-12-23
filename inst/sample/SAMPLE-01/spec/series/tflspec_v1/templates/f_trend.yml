@@ -151,7 +151,8 @@ params:
     step: analysis
     tier: usual
     description: The statistic of the ARD drawn as the lower limit (mean_lcl,
-      geo_lcl, conf.low ...).
+      geo_lcl, conf.low ...; mean_lse is the mean minus 1 SE, mean_lsd minus 1
+      SD, which are not confidence limits).
   upper:
     type: string
     input: pick
@@ -160,7 +161,8 @@ params:
     step: analysis
     tier: usual
     description: The statistic of the ARD drawn as the upper limit (mean_ucl,
-      geo_ucl, conf.high ...).
+      geo_ucl, conf.high ...; mean_use is the mean plus 1 SE, mean_usd plus 1
+      SD, which are not confidence limits).
   conf_level:
     type: number
     input: text
@@ -230,6 +232,22 @@ params:
     label: {en: "Breaks of the x axis", ja: "横軸の目盛り"}
     description: "The breaks of the x axis (the sampling times), for x_type continuous; none - ggplot2's. A discrete x has a break at each value."
     help: {ja: "横軸の目盛り（採血の時点など）。`x_type` が continuous の時に使う。指定しない時は ggplot2 が決める。discrete の時は、値ごとに目盛りがある。"}
+  x_min:
+    type: number
+    input: text
+    step: content
+    tier: other
+    label: {en: "Left end of the x axis", ja: "横軸の左の端"}
+    description: "Where the x axis starts; for x_type discrete, the position among x's values (1 the first); none - ggplot2's. Only what is shown: the ARD's values do not change."
+    help: {ja: "横軸の左の端。`x_type` が discrete の時は、x の値の並びの位置（1 は最初）。指定しない時は ggplot2 が決める。表示の範囲だけを変え、ARD の値は変えない。"}
+  x_max:
+    type: number
+    input: text
+    step: content
+    tier: other
+    label: {en: "Right end of the x axis", ja: "横軸の右の端"}
+    description: "Where the x axis ends; for x_type discrete, the position among x's values; none - ggplot2's. Only what is shown: the ARD's values do not change."
+    help: {ja: "横軸の右の端。`x_type` が discrete の時は、x の値の並びの位置。指定しない時は ggplot2 が決める。表示の範囲だけを変え、ARD の値は変えない。"}
   x_angle:
     type: enum[0|45|90]
     input: pick
@@ -248,6 +266,14 @@ params:
     label: {en: "Reference lines", ja: "基準の線"}
     description: "The y values of the horizontal reference lines (0 for a change, the limits of normal); none - no line. Their look is the figure style's (ref_line_colour, ref_linetype, ref_line_width)."
     help: {ja: "横の基準の線を引く y の値（変化量の 0、基準範囲の上限と下限など）。指定しない時は線なし。線の見た目は図のスタイル（`ref_line_colour`・`ref_linetype`・`ref_line_width`）。"}
+  ref_x:
+    type: list<number>
+    input: text
+    step: content
+    tier: other
+    label: {en: "Vertical reference lines", ja: "縦の基準の線"}
+    description: "The x values of the vertical reference lines (the start of a treatment period); for x_type discrete, the position among x's values (1 the first visit, 1.5 between the first and the second); none - no line. Their look is the figure style's, as ref_y's."
+    help: {ja: "縦の基準の線を引く x の値（投与期間の始まりなど）。`x_type` が discrete の時は、x の値の並びの位置（1 は最初の来院、1.5 は最初と 2 番目の間）。指定しない時は線なし。線の見た目は `ref_y` と同じ。"}
   interval:
     type: enum[errorbar|ribbon|none]
     input: pick
@@ -422,8 +448,14 @@ derive:
   tr_shape_by: {if: "{shapes}", then: "{by}"}
   tr_shape_title: {if: "{shapes}", then: "{legend_title}"}
   tr_use_ref: {if: "{ref_y}", then: true}
+  tr_use_ref_x: {if: "{ref_x}", then: true}
   tr_use_x_ticks: {if: "{tr_x_ticks}", then: true}
-  tr_use_range: {if: "{tr_y_range}", then: true}
+  tr_x_from: {if: "{x_min}", then: "{x_min}", else: "NA"}
+  tr_x_to: {if: "{x_max}", then: "{x_max}", else: "NA"}
+  tr_use_x_range: {first: ["{x_min}", "{x_max}"]}
+  tr_x_range: {if: "{tr_use_x_range}", then: "c({tr_x_from}, {tr_x_to})"}
+  tr_any_range: {first: ["{tr_y_range}", "{tr_x_range}"]}
+  tr_use_range: {if: "{tr_any_range}", then: true}
   palette_n: {if: "{colours}", else: {palette: treatment, guide: none}}
   colour_n: {if: "{colours}", then: {values: "{colours}", guide: none}}
   # the plots arranged: the trend, and the N table under it when n_table
@@ -469,6 +501,8 @@ content:
           mapping: {x: !r "{tr_x}", "y": "{estimate}", colour: "{by}", shape: "{tr_shape_by}", linetype: "{tr_linetype_by}", group: "{by}"}
       - geom_hline: {yintercept: "{ref_y}", colour: !r 'tfl_setting("ref_line_colour")', linetype: !r 'tfl_setting("ref_linetype")', linewidth: !r 'tfl_num("ref_line_width")'}
         when: "{tr_use_ref}"
+      - geom_vline: {xintercept: "{ref_x}", colour: !r 'tfl_setting("ref_line_colour")', linetype: !r 'tfl_setting("ref_linetype")', linewidth: !r 'tfl_num("ref_line_width")'}
+        when: "{tr_use_ref_x}"
       - geom_ribbon: {mapping: {ymin: "{lower}", ymax: "{upper}", fill: "{by}"}, alpha: !r 'tfl_num("band_alpha", "trend")', colour: !r NA, position: !r "{tr_dodge}"}
         when: {interval: ribbon}
       - geom_line: {position: !r "{tr_dodge}", linewidth: !r 'tfl_num("line_width")'}
@@ -494,7 +528,7 @@ content:
         when: "{tr_use_x_ticks}"
       - scale_x_discrete: {labels: !r 'tfl_code_labels("{x}")'}
         when: "{tr_use_x_labels}"
-      - coord_cartesian: {ylim: !r "{tr_y_range}"}
+      - coord_cartesian: {xlim: !r "{tr_x_range}", ylim: !r "{tr_y_range}"}
         when: "{tr_use_range}"
       - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", fill: "{tr_band_title}", shape: "{tr_shape_title}", linetype: "{tr_linetype_title}"}
       - theme_tfl: {}

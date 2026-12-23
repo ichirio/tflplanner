@@ -216,6 +216,14 @@ params:
     label: {en: "End of the axis", ja: "軸の終わり"}
     description: "Where the hazard ratio axis ends (10). None - the mirror of x_min about 1, or the data's range when neither is given. Only what is shown: an interval beyond the axis has an arrow at its end, and its text does not change."
     help: {ja: "ハザード比の軸の終わり（例 10）。指定しない時は、`x_min` と 1 を中心に左右同じ幅。どちらも無い時はデータの範囲。表示だけを変える。軸を超える区間の端には矢印を付け、文字の値は変えない。"}
+  ref_x:
+    type: list<number>
+    input: text
+    step: content
+    tier: other
+    label: {en: "More vertical reference lines", ja: "縦の基準の線を足す"}
+    description: "The hazard ratios of more vertical reference lines (0.8, 1.25), besides the line at 1; none - the line at 1 only. Their look is the figure style's, as the line at 1's."
+    help: {ja: "縦の基準の線を、1 の線のほかに足すハザード比（例 0.8、1.25）。指定しない時は 1 の線だけ。線の見た目は 1 の線と同じ（図のスタイル）。"}
   size_by_n:
     type: logical
     input: pick
@@ -341,6 +349,7 @@ content:
       x_breaks: "{x_breaks}"
       x_min: "{x_min}"
       x_max: "{x_max}"
+      ref_x: "{ref_x}"
       size_by_n: "{size_by_n}"
       bold_headings: "{bold_headings}"
       n_text: "{n_text}"

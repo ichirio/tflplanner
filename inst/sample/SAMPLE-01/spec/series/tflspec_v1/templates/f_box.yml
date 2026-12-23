@@ -198,6 +198,22 @@ params:
     label: {en: "Breaks of the x axis", ja: "横軸の目盛り"}
     description: "The breaks of the x axis (the sampling times), for x_type continuous; none - ggplot2's. A discrete x has a break at each value."
     help: {ja: "横軸の目盛り（採血の時点など）。`x_type` が continuous の時に使う。指定しない時は ggplot2 が決める。discrete の時は、値ごとに目盛りがある。"}
+  x_min:
+    type: number
+    input: text
+    step: content
+    tier: other
+    label: {en: "Left end of the x axis", ja: "横軸の左の端"}
+    description: "Where the x axis starts; for x_type discrete, the position among x's values (1 the first); none - ggplot2's. Only what is shown: the ARD's values do not change."
+    help: {ja: "横軸の左の端。`x_type` が discrete の時は、x の値の並びの位置（1 は最初）。指定しない時は ggplot2 が決める。表示の範囲だけを変え、ARD の値は変えない。"}
+  x_max:
+    type: number
+    input: text
+    step: content
+    tier: other
+    label: {en: "Right end of the x axis", ja: "横軸の右の端"}
+    description: "Where the x axis ends; for x_type discrete, the position among x's values; none - ggplot2's. Only what is shown: the ARD's values do not change."
+    help: {ja: "横軸の右の端。`x_type` が discrete の時は、x の値の並びの位置。指定しない時は ggplot2 が決める。表示の範囲だけを変え、ARD の値は変えない。"}
   x_angle:
     type: enum[0|45|90]
     input: pick
@@ -216,6 +232,14 @@ params:
     label: {en: "Reference lines", ja: "基準の線"}
     description: "The y values of the horizontal reference lines (0 for a change, the limits of normal); none - no line. Their look is the figure style's (ref_line_colour, ref_linetype, ref_line_width)."
     help: {ja: "横の基準の線を引く y の値（変化量の 0、基準範囲の上限と下限など）。指定しない時は線なし。線の見た目は図のスタイル（`ref_line_colour`・`ref_linetype`・`ref_line_width`）。"}
+  ref_x:
+    type: list<number>
+    input: text
+    step: content
+    tier: other
+    label: {en: "Vertical reference lines", ja: "縦の基準の線"}
+    description: "The x values of the vertical reference lines (the start of a treatment period); for x_type discrete, the position among x's values (1 the first visit, 1.5 between the first and the second); none - no line. Their look is the figure style's, as ref_y's."
+    help: {ja: "縦の基準の線を引く x の値（投与期間の始まりなど）。`x_type` が discrete の時は、x の値の並びの位置（1 は最初の来院、1.5 は最初と 2 番目の間）。指定しない時は線なし。線の見た目は `ref_y` と同じ。"}
   whiskers:
     type: enum[tukey|range|p5_p95]
     input: pick
@@ -435,8 +459,14 @@ derive:
   bx_use_shapes: {if: "{shapes}", then: true}
   bx_shape_title: {if: "{shapes}", then: "{legend_title}"}
   bx_use_ref: {if: "{ref_y}", then: true}
+  bx_use_ref_x: {if: "{ref_x}", then: true}
   bx_use_x_ticks: {if: "{bx_x_ticks}", then: true}
-  bx_use_range: {if: "{bx_y_range}", then: true}
+  bx_x_from: {if: "{x_min}", then: "{x_min}", else: "NA"}
+  bx_x_to: {if: "{x_max}", then: "{x_max}", else: "NA"}
+  bx_use_x_range: {first: ["{x_min}", "{x_max}"]}
+  bx_x_range: {if: "{bx_use_x_range}", then: "c({bx_x_from}, {bx_x_to})"}
+  bx_any_range: {first: ["{bx_y_range}", "{bx_x_range}"]}
+  bx_use_range: {if: "{bx_any_range}", then: true}
   palette_n: {if: "{colours}", else: {palette: treatment, guide: none}}
   colour_n: {if: "{colours}", then: {values: "{colours}", guide: none}}
   # the plots arranged: the boxes, and the N table under them when n_table
@@ -481,6 +511,8 @@ content:
           mapping: {x: !r "{bx_x}", colour: "{by}", group: !r "{bx_group}"}
       - geom_hline: {yintercept: "{ref_y}", colour: !r 'tfl_setting("ref_line_colour")', linetype: !r 'tfl_setting("ref_linetype")', linewidth: !r 'tfl_num("ref_line_width")'}
         when: "{bx_use_ref}"
+      - geom_vline: {xintercept: "{ref_x}", colour: !r 'tfl_setting("ref_line_colour")', linetype: !r 'tfl_setting("ref_linetype")', linewidth: !r 'tfl_num("ref_line_width")'}
+        when: "{bx_use_ref_x}"
       - geom_boxplot:
           data: !r "{bx_boxes}"
           mapping: {lower: p25, middle: median, upper: p75, ymin: whisker_low, ymax: whisker_high}
@@ -505,7 +537,7 @@ content:
         when: "{bx_use_x_ticks}"
       - scale_x_discrete: {labels: !r 'tfl_code_labels("{x}")'}
         when: "{bx_use_x_labels}"
-      - coord_cartesian: {ylim: !r "{bx_y_range}"}
+      - coord_cartesian: {xlim: !r "{bx_x_range}", ylim: !r "{bx_y_range}"}
         when: "{bx_use_range}"
       - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", shape: "{bx_shape_title}"}
       - theme_tfl: {}
