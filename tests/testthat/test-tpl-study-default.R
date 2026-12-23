@@ -57,3 +57,39 @@ test_that("a new t_summary report: a study standard's value the card drew comes 
     expect_identical(.tpl_of(rv$p, id)$args[[txt[1L]]], "{n}")
   })
 })
+
+test_that("a number field shows the value that applies, the series' too, and showing it writes nothing (3-4-2-2)", {
+  skip_if_quick()
+  home <- local_home()
+  suppressMessages(create_sample_study(run = FALSE, home = home, study_id = "TNUM"))
+  shiny::testServer(server_for("TNUM"), {
+    rv <- session$userData$rv
+    nm <- "tflspec_v1/t_summary"
+    id <- Filter(function(i) identical(.tpl_of(rv$p, i)$name, nm), names(rv$p$spec$outputs))[1L]
+    args0 <- .tpl_of(rv$p, id)$args
+    expect_null(args0$max_rows)
+    session$setInputs(target = id, nav = "make", step = "content")
+    session$flushReact()
+    iid <- paste0("tpl_", .tpl_id_part(nm), "__max_rows")
+    h <- paste(as.character(output$tpl_card$html), collapse = "")
+    tag <- regmatches(h, regexpr(sprintf('<input id="%s"[^>]*>', iid), h))
+    rows <- .tpl_series_values(rv$p$spec$study, nm)$max_rows_t_summary
+    expect_match(tag, sprintf('value="%s"', rows), fixed = TRUE)
+    say <- function(v) do.call(session$setInputs, stats::setNames(list(v), iid))
+    say(rows)
+    expect_identical(.tpl_of(rv$p, id)$args, args0)
+    say(12)
+    expect_equal(.tpl_of(rv$p, id)$args$max_rows, 12)
+    # (the series' own value typed again: no value of the report's)
+    say(rows)
+    expect_identical(.tpl_of(rv$p, id)$args, args0)
+  })
+})
+
+test_that("a number with no default says (default), grey", {
+  x <- list(name = "x_min", type = "number")
+  w <- as.character(field_ui("f", "x_min", x, NULL, field_ctx("template", lang = "en", label = "Start", prm = x)))
+  expect_match(w, 'placeholder="(default)"', fixed = TRUE)
+  w <- as.character(field_ui("f", "x_min", x, 3, field_ctx("template", lang = "en", label = "Start", prm = x)))
+  expect_no_match(w, "placeholder", fixed = TRUE)
+})
