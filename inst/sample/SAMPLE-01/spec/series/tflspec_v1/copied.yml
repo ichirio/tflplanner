@@ -47,7 +47,7 @@ code_templates.yml:
     source: package
     version: 0.0.24.9238
   at: 2026-12-13 00:47:36
-  md5: fbbb117a4e6100176fdce6d2b0f042eb
+  md5: e0dd60d021fa31a1c7de9aebf5c08f72
 options.yml:
   from:
     source: package
