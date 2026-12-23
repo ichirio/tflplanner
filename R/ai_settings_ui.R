@@ -24,6 +24,15 @@
   stats::setNames(k, .ai_settings_kind_label(k, t))
 }
 
+# The greyed default address: the region filled in once typed, the model
+# typed in place of {model} (URL-encoded, as it is sent), else <model>
+.ai_settings_endpoint_hint <- function(ep, region, model) {
+  if (is.na(ep)) return(ep)
+  if (nzchar(region %||% "")) ep <- gsub("{region}", region, ep, fixed = TRUE)
+  model <- trimws(model %||% "")
+  gsub("{model}", if (nzchar(model)) utils::URLencode(model, reserved = TRUE) else "<model>", ep, fixed = TRUE)
+}
+
 # Where a test stopped (the transport's stage), in words
 .ai_settings_stage <- function(stage, t) {
   w <- c(no_key = "no key", auth = "auth refused", model = "model not found",
@@ -336,10 +345,10 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
           class = "row g-2 mb-2",
           shiny::div(class = "col-2", shiny::textInput(ns("conn_name"), paste0(t("Name"), " (name)"),
                                                        value = x$name %||% "")),
-          shiny::div(class = "col-3", shiny::selectInput(ns("conn_kind"), paste0(t("Kind"), " (kind)"),
+          shiny::div(class = "col-4", shiny::selectInput(ns("conn_kind"), paste0(t("Kind"), " (kind)"),
                                                          choices = .ai_settings_kind_choices(t),
                                                          selected = kind, selectize = FALSE)),
-          shiny::div(class = "col-3", shiny::textInput(ns("conn_model"), paste0(t("Model"), " (model)"),
+          shiny::div(class = "col-2", shiny::textInput(ns("conn_model"), paste0(t("Model"), " (model)"),
                                                        value = x$model %||% "")),
           shiny::div(class = "col-2", shiny::uiOutput(ns("conn_auth_ui"))),
           shiny::div(class = "col-2", shiny::uiOutput(ns("conn_region_ui"))),
@@ -386,8 +395,7 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
     k <- .ai_api_kinds[[kind]]
     region <- input$conn_region
     dflt <- function(v) if (is.na(v)) "" else paste(v, t("(default)"))
-    ep <- k$endpoint
-    if (!is.na(ep) && nzchar(region %||% "")) ep <- gsub("{region}", region, ep, fixed = TRUE)
+    ep <- .ai_settings_endpoint_hint(k$endpoint, region, input$conn_model)
     # (bedrock-runtime has no default model: an example of the form it takes)
     shiny::updateTextInput(session, "conn_model",
                            placeholder = if (identical(kind, "bedrock_runtime")) "jp.anthropic.claude-sonnet-5-5" else dflt(k$model))
