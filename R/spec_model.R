@@ -152,9 +152,13 @@
 # (tfl_yaml_from_sheets() reads it into study.yml's settings only).  Two
 # views the same by it bridge to the same files but study.yml, so a change
 # of these is bridged as a change of the study's fields is: study.yml alone
-# (.spec_bridge_study()).  test-spec-sync-speed.R checks it on the sample.
+# (.spec_bridge_study()).  So are the study's tokens (the tokens sheet's rows
+# of no report: COMPANY ..., study.yml `tokens:`), which no report's file
+# says (#749).  test-study-token-speed.R compares the files with those of
+# the whole bridge.
 .planner_core <- function(body) {
   if (is.null(body)) return(NULL)
+  body$sheets$tokens <- .own_token_rows(body$sheets$tokens)
   if (length(body$study)) body$study <- body$study[setdiff(names(body$study), .study_own_settings)]
   st <- body$ard$study
   if (is.data.frame(st) && "key" %in% names(st) && any(st$key %in% "adam_levels")) {
@@ -163,6 +167,14 @@
     body$ard$study <- st
   }
   body
+}
+
+# The tokens sheet's rows of reports (and patterns): without the study's
+.own_token_rows <- function(d) {
+  if (!is.data.frame(d) || !"output_id" %in% names(d)) return(d)
+  d <- d[!is.na(d$output_id) & nzchar(d$output_id), , drop = FALSE]
+  rownames(d) <- NULL
+  d
 }
 
 .spec_meta <- function(meta) {

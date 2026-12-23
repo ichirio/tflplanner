@@ -1044,7 +1044,9 @@
   })
   # a study opened with its official run going on (started before this
   # app, or by another): the app follows it as one it started
-  shiny::observeEvent(rv$study, {
+  # (looked for at each save too: one that draws nothing does not give
+  # rv$study anew, R/app_values.R)
+  shiny::observeEvent(list(rv$study, rv$save_ver), {
     if (!is.null(rv$job) || is.null(rv$study)) return()
     rec <- tryCatch(.live_run(rv$study$meta$study_id), error = function(e) NULL)
     if (is.null(rec)) return()
