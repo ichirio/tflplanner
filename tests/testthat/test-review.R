@@ -360,6 +360,7 @@ test_that("R01: a report whose page prints its title has one; without a label it
   tok <- p$sheets$tokens
   p$sheets$tokens <- tok[!(tok$output_id %in% id & tok$name == "OUTPUT_TITLE"), ]
   p$spec$outputs[[id]]$tokens$OUTPUT_TITLE <- NULL
+  p$outputs$description[p$outputs$output_id == id] <- NA
   r <- review_problems(p, lang = "en")
   expect_identical(r$output_id[r$rule == "R01"], id)
   # reports with no template, one with no label
