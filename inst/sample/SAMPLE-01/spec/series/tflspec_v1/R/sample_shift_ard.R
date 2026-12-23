@@ -85,10 +85,11 @@ sample_shift_ard <- function(data, by, defs, param_var = "PARAMCD",
     defs <- defs[order(ord, seq_len(nrow(defs)), na.last = TRUE), , drop = FALSE]
   }
   # (as t_shift's program: the missing level at baseline first)
-  if (isTRUE(missing)) data[[baseline_var]] <- missing_level(data[[baseline_var]], missing_text)
+  grp <- if (length(by)) do.call(in_group, unname(as.list(data[by])))
+  if (isTRUE(missing)) data[[baseline_var]] <- missing_level(data[[baseline_var]], missing_text, grp)
   # (and the missing category after baseline, a column of its own, only when
   # a record lacks it: SR1376, as t_shift's SHIFT row makes it)
-  if (anyNA(data[[post_var]])) data[[post_var]] <- missing_level(data[[post_var]], missing_text)
+  if (anyNA(data[[post_var]])) data[[post_var]] <- missing_level(data[[post_var]], missing_text, grp)
   # the calls: the cells, and with the totals the Total row, the Total
   # column and their corner (the variables and the groups of each)
   calls <- list(list(by = c(by, param_var, post_var), variables = baseline_var))
@@ -119,7 +120,8 @@ sample_shift_ard <- function(data, by, defs, param_var = "PARAMCD",
     # (blanks as NA and the call's variable's unused levels dropped, over all
     # the records, as the program of t_shift's calls does)
     dl <- dplyr::mutate(data, dplyr::across(dplyr::where(is.character), ~ dplyr::na_if(.x, "")),
-                        dplyr::across(dplyr::any_of(cl$variables) & dplyr::where(is.factor), droplevels))
+                        dplyr::across(dplyr::any_of(cl$variables) & dplyr::where(is.factor),
+                                      ~ drop_unused_levels(.x, if (isTRUE(missing)) missing_text)))
     # the call, and with `overall` again without the groups, on the subjects of the groups
     for (whole in c(FALSE, if (isTRUE(overall)) TRUE)) {
       by_cl <- if (whole) setdiff(cl$by, by) else cl$by
