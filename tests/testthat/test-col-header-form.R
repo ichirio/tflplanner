@@ -298,6 +298,23 @@ test_that("joined cells split into what they were; one that came joined, with th
   expect_identical(do(again, "split", 2L)$lines[[1]]$cells[[3]]$text, NA_character_)
 })
 
+test_that("a joined cell over an inner variable's values, opened again, splits into one on each", {
+  keys <- list(TRT01A = hdr_arms, variable = c("AVAL", "CHG"))
+  tab <- header_columns(keys, c("visit", paste(rep(hdr_arms, each = 2L), c("AVAL", "CHG"), sep = "____")))
+  d <- data.frame(line = c("1", "1", "2", "2", "2"),
+                  cols = c("visit", ".values", "visit", "variable = AVAL", "variable = CHG"),
+                  span = c(NA, "TRT01A", NA, "each", "each"), text = c(NA, "{col1}", "Visit", "Value", "Change"))
+  l <- header_read(d, names(keys))
+  n <- 0L
+  num <- function() n <<- n + 1L
+  do <- function(l, act, ...) header_act(l, list(i = 2L, act = act, j = 2L), tab, num, ...)$lines
+  again <- header_read(header_write(do(l, "join")), names(keys))
+  expect_length(again[[2L]]$cells, 2L)
+  expect_true(.same_header(d, header_write(do(again, "split", l))))
+  # (no automatic header known: the cells stand, the second with no text)
+  expect_identical(header_write(do(again, "split"))$text, c(NA, "{col1}", "Visit", "Value", NA))
+})
+
 test_that("two column variables: a line's cells at its variable's depth; no cell over columns apart", {
   keys <- list(TRT = c("X", "C", "Total"), SEX = c("F", "M", "Total"))
   tab <- header_columns(keys, c("row_label", "X____F", "X____M", "C____F", "C____M", "Total____Total"))
