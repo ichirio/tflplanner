@@ -38,8 +38,11 @@ older commit of the same version number:
 
 ```r
 install.packages("remotes")
-remotes::install_github(c("ichirio/rtfreporter", "ichirio/tflspec", "ichirio/tflplanner"),
-                        upgrade = "never")
+remotes::install_github("ichirio/rtfreporter", upgrade = "never")
+remotes::install_github("ichirio/tflspec", upgrade = "never")
+remotes::install_github("ichirio/tflplanner", dependencies = TRUE, upgrade = "never")
+# the three versions and refs: all three have the one ref you installed (none says "next")
+sapply(c("rtfreporter", "tflspec", "tflplanner"), function(p) with(packageDescription(p), paste(Version, RemoteRef, substr(RemoteSha, 1, 8))))
 ```
 
 Without access to GitHub, install the three package files you were given,
