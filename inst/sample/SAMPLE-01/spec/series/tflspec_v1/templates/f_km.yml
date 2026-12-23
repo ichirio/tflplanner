@@ -62,7 +62,7 @@ params:
     required: true
     step: data
     tier: required
-    description: The parameter (PARAMCD) whose time to event is drawn; no default, give the endpoint (OS, PFS ...). A where on the report's own adtte_sub row replaces it.
+    description: The parameter (PARAMCD) whose time to event is drawn; no default, give the endpoint (OS, PFS ...). A `where` on the report's own adtte_sub data row is added to it (both hold); `where` set to `!unset` there takes it away; to work on other records, give a data row of its own (another id) and have the analysis read it.
   by:
     role: group
     free: false

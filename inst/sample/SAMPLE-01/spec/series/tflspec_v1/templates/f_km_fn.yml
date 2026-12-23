@@ -33,7 +33,7 @@ params:
     required: true
     step: data
     tier: required
-    description: The parameter (PARAMCD) whose time to event is drawn; no default, give the endpoint (OS, PFS ...). A where on the report's own adtte_sub row replaces it.
+    description: The parameter (PARAMCD) whose time to event is drawn; no default, give the endpoint (OS, PFS ...). A `where` on the report's own adtte_sub data row is added to it (both hold); `where` set to `!unset` there takes it away; to work on other records, give a data row of its own (another id) and have the analysis read it.
   population:
     role: population
     free: false
@@ -149,8 +149,9 @@ data:
     subjects_in: adsl_sub
     add: ["{by}"]
     # (the parameter: this row's default, with the where param after it;
-    # a report's row of this id gives its own,
-    # data: [{id: adtte_sub, where: !r PARAMCD == "PFS"}])
+    # a report's row of this id adds its own: both hold,
+    # data: [{id: adtte_sub, where: !r CNSR %in% c(0, 1)}]; `where: !unset` takes
+    # this one away.  The step `then` below runs after a report's own `then:`)
     where: [!r 'PARAMCD == "{param}"', !r "{where}"]
     then: !r 'tte_time("{time_unit}")'
 analysis:

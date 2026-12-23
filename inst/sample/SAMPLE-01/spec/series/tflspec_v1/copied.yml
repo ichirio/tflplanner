@@ -78,22 +78,22 @@ templates/f_forest_hr.yml:
     source: package
     version: 0.0.24.9238
     template: f_forest_hr
-  at: 2026-12-22 20:04:48
-  md5: 2b33bc9c5ed68e36d2e583a49fe13609
+  at: 2026-12-23 08:50:29
+  md5: 9d51c61851446a5d62343ad2b680c052
 templates/f_km.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_km
-  at: 2026-12-22 20:04:48
-  md5: 42a006389f70f0c29cb174a9236f5a60
+  at: 2026-12-23 08:50:29
+  md5: d2e1031a92a33c95534867134ea96bb0
 templates/f_km_fn.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_km_fn
-  at: 2026-12-22 20:04:48
-  md5: c4e3dc70192a68b1d19b961f6d4d6b85
+  at: 2026-12-23 08:50:29
+  md5: 282298c946728e1988c72740d416b1a3
 templates/f_trend.yml:
   from:
     source: package
