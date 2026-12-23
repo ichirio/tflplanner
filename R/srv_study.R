@@ -1023,7 +1023,7 @@
       shiny::p(t("tflplanner makes a study's tables, listings and figures: the data, the analyses (ARD), each report's definition, and the programs that make the RTFs.")),
       shiny::div(
         class = "d-flex flex-wrap gap-2 mb-2",
-        .btn("try_sample", t("Try the sample study (about 1 minute)..."),
+        .btn("try_sample", t("Try the sample study..."),
              class = "btn btn-primary"),
         if (.ai_sample_ok()) .btn("try_ai_sample", t("The sample for the AI tab..."),
                                   class = "btn btn-outline-primary"),
@@ -1032,7 +1032,7 @@
         .btn("register2", t("Register a study folder"),
              class = "btn btn-outline-secondary")),
       shiny::p(class = "small text-muted mb-0",
-               t("The sample uses tflspec's oncology sample data (simulated): it makes its ARD, 5 tables, a listing and 2 figures, to look at and change.")))
+               t("The sample is a finished fictional study: its data, its SPEC and the results of its reports (tables, a figure and a listing), to look at and change.")))
   })
   # both open the New study dialog: the sample chosen, or nothing chosen
   # yet; the study's ID is given there
@@ -1040,11 +1040,12 @@
   shiny::observeEvent(input$try_ai_sample, open_new_study("ai_sample"))
   shiny::observeEvent(input$add_ai_sample, open_new_study("ai_sample"))
   shiny::observeEvent(input$start_empty, open_new_study("empty"))
-  # SAMPLE-01, or the first SAMPLE-nn not taken (the AI sample: DMY-001,
-  # DMY-002, ...)
-  next_sample_id <- function(first = "SAMPLE-01", root = studies_root()) {
-    stem <- sub("[0-9]+$", "", first)
-    width <- nchar(sub("^.*[^0-9]", "", first))
+  # the sample's ID (DMY-001-SAMPLE), or the first of it numbered that is not
+  # taken (DMY-001-SAMPLE-2, ...; the AI sample: DMY-001, DMY-002, ...)
+  next_sample_id <- function(first = .sample_id, root = studies_root()) {
+    numbered <- grepl("[0-9]$", first)
+    stem <- if (numbered) sub("[0-9]+$", "", first) else paste0(first, "-")
+    width <- if (numbered) nchar(sub("^.*[^0-9]", "", first)) else 1L
     id <- first
     k <- 1L
     while (id %in% studies()$study_id || dir.exists(file.path(root, id))) {
@@ -1193,7 +1194,7 @@
       shiny::div(
         class = "mb-2",
         .btn("add_sample", t("Add the sample study"), class = "btn-sm btn-outline-primary"),
-        help_tip(t("The sample study: tflspec's oncology sample data (simulated), its ARD, 5 tables, a listing and 2 figures.")),
+        help_tip(t("The sample study: a finished fictional study (its data, its SPEC and the results of its reports).")),
         if (.ai_sample_ok()) .btn("add_ai_sample", t("The sample for the AI tab..."),
                                   class = "btn-sm btn-outline-primary")),
       shiny::hr(),
@@ -1407,7 +1408,7 @@
         {
           ch <- stats::setNames(
             c("sample", "ai_sample", "empty", "study"),
-            c(t("The sample study: data, ARD definition, tables, listing and figures (made at once)"),
+            c(t("The sample study: the finished study, with its data, SPEC and results (made at once)"),
               t("The sample for the AI tab: a study made from its TOC, shells, ADaM, ADaM spec and SAP, filled into the AI tab's step 1 (no answers)"),
               t("Start empty"),
               t("Copy another study (definition and data code)")))
@@ -1528,9 +1529,8 @@
     }
     blank <- function(v) if (is.null(v) || !nzchar(trimws(v))) NA else v
     s <- if (identical(input$ns_from, "sample")) {
-      # the sample study under this ID: its data, ARD definition, tables,
-      # listing and figures copied (seconds); its official run, which makes
-      # the ARD and the reports (minutes), runs in the background below
+      # the sample study under this ID: its SPEC and data, and the results of
+      # its reports in place (seconds): nothing runs
       nz <- function(v) { v <- blank(v); if (is.na(v)) NULL else v }
       out <- NULL
       shiny::withProgress(
@@ -1539,7 +1539,7 @@
           root = trimws(input$ns_root), study_id = trimws(input$ns_id),
           title = nz(input$ns_title), compound = nz(input$ns_compound),
           phase = nz(input$ns_phase),
-          description = nz(input$ns_description), run = FALSE))))
+          description = nz(input$ns_description)))))
       out
     } else {
       # "empty": no reports, but the company's study defaults, analysis
@@ -1565,10 +1565,7 @@
     shiny::removeModal()
     rv$studies_ver <- rv$studies_ver + 1L
     set_study(s)
-    if (identical(input$ns_from, "sample")) {
-      rv$next_steps <- TRUE
-      start_sample_run(s)
-    }
+    if (identical(input$ns_from, "sample")) rv$next_steps <- TRUE
     notify(sprintf(t("Created %s"), s$meta$study_id))
     bslib::nav_select("nav", "outputs")
   })
@@ -1578,7 +1575,7 @@
   output$next_steps <- shiny::renderUI({
     if (!isTRUE(rv$next_steps) || file.exists(steps_flag())) return(NULL)
     ids <- output_ids(rv$p)
-    ft <- c(intersect("T-14-1-1", ids), ids)[1L]
+    ft <- ids[1L]
     step <- function(text, id, label) shiny::tags$li(
       class = "mb-1", text, " ",
       .btn(id, label, class = "btn-sm btn-outline-primary py-0"))
@@ -1603,7 +1600,7 @@
   })
   shiny::observeEvent(input$steps_table, {
     ids <- output_ids(rv$p)
-    ft <- c(intersect("T-14-1-1", ids), ids)[1L]
+    ft <- ids[1L]
     shiny::updateSelectInput(session, "target", selected = ft)
     go("tables")
   })
