@@ -132,3 +132,18 @@ test_that("1-7-1: a value a report picks by name is not taken away; the reports 
   cl <- sheet_rows(p, "codelists", "T-14-1-4")
   expect_identical(cl$label[cl$variable == "SEX"], c("Men", "Women"))
 })
+
+test_that("1-7-1-2: a report whose template takes the study's list follows the change", {
+  s <- sca_sample()
+  s$planner <- .spec_set_output(s$planner, "T-14-1-3", tflspec::tfl_output("T-14-1-3", "table",
+    label = "Demographics", template = list(name = "tflspec_v1/t_dm_baseline",
+      args = list(population = "SAF", by = "TRT01A", continuous = "AGE", categorical = c("SEX", "RACE")))))
+  s <- suppressMessages(save_study(s))
+  expect_match(sca_row(s$planner, "SEX")$used_by, "T-14-1-3", fixed = TRUE)
+  expect_match(sca_row(s$planner, "RACE")$used_by, "T-14-1-3", fixed = TRUE)
+  s$planner <- set_study_codelist(s$planner, "SEX", data.frame(value = c("M", "F"), label = c("Men", "Women")))
+  s <- suppressMessages(save_study(s))
+  o <- suppressMessages(open_study(s$meta$study_id))
+  expect_identical(o$spec$status, "same")
+  expect_identical(.planner_body(s$planner)$sheets, .planner_body(o$planner)$sheets)
+})

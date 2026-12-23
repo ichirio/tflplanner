@@ -26,8 +26,8 @@
 #' A value or a list that a report picks by name
 #' (`codelists: SEX: {list: SEX, codes: [F]}`) cannot be taken away: it
 #' stops and names the reports.  The data is not read here: a value the
-#' data has and its code list has not stops the report's program, which
-#' names the variable and the value.
+#' data has and the list has not stops the program of a report whose code
+#' list it is (`{list: SEX}`), naming the variable and the value.
 #'
 #' @param x A `tflplanner`.
 #' @param name The list's name: the variable's (`"SEX"`).
@@ -262,7 +262,7 @@ reset_study_codelist <- function(x, name) {
   if (is.null(rows) && !length(setdiff(names(own), name))) {
     lines <- .set_study_block(lines, "codelists")
     # (nothing left: an empty map, as a new study's)
-    return(if (any(grepl("^[^#[:space:]]", lines))) lines else c(lines, "{}"))
+    return(if (any(grepl("^[^#[:space:]]", lines))) lines else c(lines[nzchar(trimws(lines))], "{}", ""))
   }
   if (!length(at)) return(.set_study_block(lines, "codelists", c("codelists:", .scl_lines(name, rows))))
   block <- .scl_block_set(lines[at], name, rows)
