@@ -231,7 +231,8 @@ test_that("step 4: the adopt button is off while it adopts and on again after, o
     expect_identical(states(), c("off", "run", "on"))
     sent <<- list()
     fail <<- TRUE
-    session$setInputs(adopt_fresh = 2)
+    # (an observer's error is a warning under testServer())
+    expect_warning(session$setInputs(adopt_fresh = 2), "adopt failed", fixed = TRUE)
     expect_identical(states(), c("off", "run", "on"))
   })
 })
