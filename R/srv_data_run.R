@@ -633,10 +633,7 @@
     content = function(file) {
       z <- zip_pick()
       if (is.null(z) || !dir.exists(z$path)) stop("No run folder")
-      if (identical(z$what, "all") && .dir_size_mb(z$path) > .zip_limit_mb()) {
-        stop("Over the ZIP download limit")
-      }
-      .batch_zip(file, z$path, z$what)
+      zip_batch(rv$study, basename(z$path), file, z$what)
     },
     contentType = "application/zip")
   shiny::outputOptions(output, "batch_zip_dl", suspendWhenHidden = FALSE)
