@@ -1,7 +1,7 @@
 Package: tflplanner
 Type: Package
 Title: Study Manager for Clinical Tables, Listings and Figures
-Version: 0.0.2.9286.1
+Version: 0.0.2.9286.2
 Authors@R: c(
     person(given  = "Yoichi",
            family = "Masui",
