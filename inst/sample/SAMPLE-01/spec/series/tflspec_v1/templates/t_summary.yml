@@ -49,7 +49,7 @@ params:
     required: true
     step: analysis
     tier: required
-    description: The column variable(s); the groups across.
+    description: The column variable(s); the groups across.  With two or more, the first is the top row of headings and each other one a row of values below it, with that column's own N; with three or more and a Total column the rows below keep the values only, without an N.
   page_by:
     type: column
     input: pick
