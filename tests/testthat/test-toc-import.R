@@ -483,7 +483,7 @@ test_that("2-1-3-1: the template's footnote lines the TOC does not have are !uns
   writeLines(c(readLines(f1), "  footnotes:", "    '1': {left: Template note A}",
                "    '2': {left: Template note B}"), f1)
   f2 <- file.path(tdir, "page_standard.yml")
-  writeLines(c(readLines(f2), "  footnotes:", "    first:", "      '1': {left: Page style note}"), f2)
+  writeLines(c(readLines(f2), "  footnotes:", "    last:", "      '1': {left: Page style note}"), f2)
   p <- suppressMessages(open_study(s$path))$planner
   shown <- function(x, id) {
     d <- .pgs_lines(.pgs_spec(x), id, "footnotes")
