@@ -45,3 +45,44 @@ test_that("the sample's tflspec_v1 copy is the installed tflspec's series", {
   # an allow-listed file that is gone is a stale entry
   expect_true(all(allowed %in% f_mine))
 })
+
+# The finished sample (DMY-001-SAMPLE) ships no series copy: its copy is made from
+# the installed tflspec's series when the study is made, plus its own edits
+# (inst/sample/DMY-001-SAMPLE/series-edits.yml).  So it cannot go stale; what can
+# go wrong is an own edit that no longer fits (the copy stops, naming the file),
+# and that is what this checks, file by file.
+test_that("the finished sample's series copy is the installed tflspec's, plus its own edits", {
+  skip_if_not_installed("tflspec")
+  src <- system.file("series/tflspec_v1", package = "tflspec")
+  skip_if(!nzchar(src), "tflspec has no series/tflspec_v1")
+  edits <- tflspec::.yaml_read(system.file("sample/DMY-001-SAMPLE/series-edits.yml", package = "tflplanner"))
+  s <- {
+    home <- withr_tempdir()
+    old <- options(tflplanner.home = home)
+    withr::defer(options(old))
+    suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
+    suppressMessages(tflplanner::create_sample_study(run = FALSE))
+  }
+  mine <- file.path(s$path, "spec", "series", "tflspec_v1")
+  files <- sort(list.files(src, recursive = TRUE, all.files = TRUE))
+  allowed <- c("copied.yml" = "tflplanner's record of the copy")
+  bad <- vapply(setdiff(files, names(allowed)), function(f) {
+    if (!file.exists(file.path(mine, f))) return("missing in the sample")
+    same <- identical(unname(tools::md5sum(file.path(src, f))), unname(tools::md5sum(file.path(mine, f))))
+    if (f %in% names(edits)) {
+      txt <- paste(readLines(file.path(mine, f), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+      ok <- !same && all(vapply(edits[[f]], function(e) {
+        grepl(sub("\n$", "", e$to), txt, fixed = TRUE)
+      }, NA))
+      return(if (ok) "" else "an own edit is not in the copy")
+    }
+    if (same) "" else "differs from tflspec's (an edit missing from series-edits.yml?)"
+  }, "")
+  bad <- bad[nzchar(bad)]
+  expect(length(bad) == 0L,
+         paste0("the finished sample's series copy is not the installed tflspec's plus its own edits:\n",
+                paste0("  ", names(bad), ": ", bad, collapse = "\n")))
+  # no file of the copy that tflspec does not have
+  extra <- setdiff(list.files(mine, recursive = TRUE, all.files = TRUE), c(files, names(allowed)))
+  expect_length(extra, 0L)
+})
