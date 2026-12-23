@@ -60,9 +60,6 @@ removed; one edited here and changed in the TOC only when \code{use_toc}
 says so; the lines added here after the TOC's.  A report's type is not
 changed, nor anything the TOC does not hold; a report no longer in the
 TOC stays.
-A report the TOC gives footnotes prints those: the template's footnote lines
-the TOC has no line for are left out (\code{!unset}).  A report the TOC gives
-no footnote keeps the template's.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing
