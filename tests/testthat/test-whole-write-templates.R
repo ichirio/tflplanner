@@ -102,3 +102,18 @@ test_that("an import of definition files leaves every template report as its fil
   expect_identical(setdiff(names(after)[after != before[names(after)]], "spec/defaults.yml"),
                    c("spec/outputs/T-14-1-1.yml", "spec/toc.yml")[c("spec/outputs/T-14-1-1.yml", "spec/toc.yml") %in% names(after)[after != before[names(after)]]])
 })
+
+test_that("a sheet's column order, or a column another report brings, changes no report", {
+  d <- function(...) list(ard = list(conditions = data.frame(..., stringsAsFactors = FALSE)))
+  a <- d(output_id = c("A", "B"), subgroup = c("SEX", "AGE"), where = c("x", "y"))
+  # the same rows, the columns in another order
+  expect_identical(.rows_changed_ids(a, d(output_id = c("A", "B"), where = c("x", "y"), subgroup = c("SEX", "AGE"))),
+                   character())
+  # B alone has the new column: A is as it was
+  expect_identical(.rows_changed_ids(a, d(output_id = c("A", "B"), subgroup = c("SEX", "AGE"),
+                                          where = c("x", "y"), order = c(NA, "1"))), "B")
+  # another value, a row more
+  expect_identical(.rows_changed_ids(a, d(output_id = c("A", "B"), subgroup = c("SEX", "RACE"), where = c("x", "y"))), "B")
+  expect_identical(.rows_changed_ids(a, d(output_id = c("A", "B", "A"), subgroup = c("SEX", "AGE", "SEX"),
+                                          where = c("x", "y", "z"))), "A")
+})

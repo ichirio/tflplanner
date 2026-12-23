@@ -87,7 +87,8 @@
       # first column variable, as the table on the right has them
       lv <- hdr_levels()
       stub_cols <- unique(unlist(lapply(lines, function(l)
-        trimws(unlist(strsplit(names(l$stub), "|", fixed = TRUE))))))
+        # (a line of value cells only has no row-header cell)
+        trimws(unlist(strsplit(names(l$stub) %||% character(), "|", fixed = TRUE))))))
       if (!length(stub_cols)) stub_cols <- "row_label"
       ns <- length(stub_cols)
       nv <- max(1L, length(lv))
@@ -783,8 +784,8 @@
     } else {
       shiny::div(class = "text-muted small text-center py-4", sprintf(t("(the listing: see step %s)"), .step_no("content")))
     }
-    .page_sample_html(p, id, rv$meta$study_id %||% "", body,
-                      program = info$program, root = rv$study$path)
+    .pgs_keep_layers(.page_sample_html(p, id, rv$meta$study_id %||% "", body,
+                                       program = info$program, root = rv$study$path))
   }
   .srv_keep(environment())
 }

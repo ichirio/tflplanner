@@ -2043,7 +2043,7 @@
   output$study_zip <- shiny::downloadHandler(
     filename = function() paste0(rv$study$meta$study_id, ".zip"),
     content = function(file) {
-      .study_zip(rv$study$path, file, data = isTRUE(input$zip_data))
+      export_study_zip(rv$study, file, data = isTRUE(input$zip_data))
     })
 
   # -- the report chosen in the sidebar --------------------------------

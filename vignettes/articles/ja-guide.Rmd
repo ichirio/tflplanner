@@ -62,8 +62,11 @@ R 4.1 以上が必要です。最初の 1 回だけ、R のコンソールで 3 
 
 ```{r}
 install.packages("remotes")
-remotes::install_github(c("ichirio/rtfreporter", "ichirio/tflspec", "ichirio/tflplanner"),
-                        upgrade = "never")
+remotes::install_github("ichirio/rtfreporter", upgrade = "never")
+remotes::install_github("ichirio/tflspec", upgrade = "never")
+remotes::install_github("ichirio/tflplanner", dependencies = TRUE, upgrade = "never")
+# 3つのバージョンと ref。3つとも、入れた ref と同じであること（"next" と出たら入れ直す）
+sapply(c("rtfreporter", "tflspec", "tflplanner"), function(p) with(packageDescription(p), paste(Version, RemoteRef, substr(RemoteSha, 1, 8))))
 ```
 
 GitHub に出られない環境では、受け取ったパッケージのファイルをこの順で入れます。

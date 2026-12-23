@@ -237,11 +237,7 @@
     all_ids <- unique(c(da$output_id, db$output_id))
     all_ids <- all_ids[!is.na(all_ids)]
     for (id in all_ids) {
-      ra <- rows(da, id)
-      rb <- rows(db, id)
-      rownames(ra) <- NULL
-      rownames(rb) <- NULL
-      if (!identical(ra, rb)) ids <- c(ids, id)
+      if (!.same_rows(rows(da, id), rows(db, id))) ids <- c(ids, id)
     }
   }
   unique(ids)
