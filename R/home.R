@@ -416,7 +416,9 @@ studies_root <- function(home = tflplanner_home()) {
 }
 
 # A draft read back: the study with its sheets, and with its spec when
-# the draft holds one (`planner$spec`; NULL: the study folder's)
+# the draft holds one (`planner$spec`; NULL: the study folder's).  A draft
+# whose spec does not come back is no draft to take back -- a part of it
+# only, with nothing said --: the attribute `unread` says why.
 .read_draft <- function(id, home = tflplanner_home()) {
   f <- .draft_file(id, home)
   if (!file.exists(f)) return(NULL)
@@ -424,8 +426,15 @@ studies_root <- function(home = tflplanner_home()) {
                  error = function(e) NULL)
   if (is.null(st)) return(NULL)
   d <- .study_from_state(st)
-  if (!is.null(st$spec)) {
-    d$planner$spec <- tryCatch(.draft_spec_back(st$spec, d$path), error = function(e) NULL)
+  # (`[[`: the state's `spec_text` is no spec of the draft's, which `$`
+  # takes for it when the draft has none)
+  sp <- st[["spec"]]
+  if (!is.null(sp)) {
+    d$planner$spec <- tryCatch(.draft_spec_back(sp, d$path), error = function(e) {
+      attr(d, "unread") <<- conditionMessage(e)
+      NULL
+    })
+    if (is.null(d$planner$spec) && is.null(attr(d, "unread"))) attr(d, "unread") <- "no study.yml"
   }
   d$planner$style_edits <- .draft_style_edits_back(st$style_edits)
   d$planner$series_edits <- .draft_series_edits(st$series_edits)
@@ -490,6 +499,16 @@ studies_root <- function(home = tflplanner_home()) {
   text[intersect(as.character(unlist(x$gone)), names(text))] <- NULL
   tmp <- tempfile("tflplanner-draft")
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+  # (the folder's other files first -- the study's copy of its series, the
+  # ADaM metadata: what the reader takes from them, the tokens and code
+  # lists, is the study's too, and a study read without them is saved
+  # without them)
+  dir <- file.path(root, study_layout()[["spec"]])
+  if (dir.exists(dir)) {
+    dir.create(tmp)
+    if (!all(file.copy(dir, tmp, recursive = TRUE))) stop("The study's spec/ folder could not be read.")
+    unlink(file.path(tmp, setdiff(.spec_files_yaml(tmp), names(text))))
+  }
   for (r in names(text)) {
     dir.create(dirname(file.path(tmp, r)), recursive = TRUE, showWarnings = FALSE)
     writeLines(text[[r]], file.path(tmp, r), useBytes = TRUE)
@@ -508,6 +527,14 @@ studies_root <- function(home = tflplanner_home()) {
   new$base <- .planner_body(.study_spec_keys(.planner_from_state(list(planner = x$base))))
   new$meta <- .spec_meta(x$meta)
   new
+}
+
+# A draft that cannot be taken back, put aside under a name no later draft
+# takes (the next unsaved change writes draft.json anew): its file
+.keep_draft_aside <- function(id, home = tflplanner_home()) {
+  f <- .draft_file(id, home)
+  to <- file.path(dirname(f), format(Sys.time(), "draft-unread-%Y%m%d_%H%M%S.json"))
+  if (file.rename(f, to)) to else f
 }
 
 .drop_draft <- function(id, home = tflplanner_home()) {
