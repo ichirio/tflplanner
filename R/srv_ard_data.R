@@ -1509,7 +1509,15 @@
       # (a template listing's analysis step has the template's arguments)
       return(if (is.null(.tpl_of(rv$p, id))) step_mark("\u2013", t("Not used"), "text-muted"))
     }
-    st <- tryCatch(ard_state(), error = function(e) NULL)
+    # (after an edit with the list's marks, not in the edit's own turn: it
+    # hashes every report's ARD inputs.  An ARD made is said at once)
+    late <- !is.null(list_edit_late)
+    if (late) {
+      list_edit_late()
+      ard_state_ver()
+      rv$status_ver
+    }
+    st <- tryCatch(if (late) shiny::isolate(ard_state()) else ard_state(), error = function(e) NULL)
     s0 <- if (!is.null(st)) st$state[match(id, st$output_id)] else NA
     switch(if (is.na(s0)) "none" else s0,
       built = step_mark("\u25cf", t("ARD: made"), "text-success"),

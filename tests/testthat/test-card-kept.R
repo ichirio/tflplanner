@@ -100,6 +100,59 @@ test_that("an edit keeps the cards it does not change, and a value put back is w
   }))
 })
 
+test_that(".tpl_card_same() says the same only of cards with the same HTML", {
+  pick <- function(ch, sel) shiny::tags$select(lapply(ch, function(x) {
+    shiny::tags$option(value = x, selected = if (x %in% sel) NA, x)
+  }))
+  card <- function(a = "1", ch = c("F", "M"), sel = "F", state = 1, open = FALSE) shiny::tagList(
+    shiny::h6("Card"), .tpl_arg_marked(shiny::tags$input(value = a), "x", "text", state),
+    shiny::tags$details(open = if (open) NA, .tpl_arg_marked(pick(ch, sel), "y", "pick", 1)))
+  expect_true(.tpl_card_same(card(), card()))
+  expect_true(.tpl_card_same(card(), card(open = TRUE)))
+  # the field edited: its own value only
+  expect_true(.tpl_card_same(card("1"), card("2"), "x"))
+  expect_false(.tpl_card_same(card("1"), card("2")))
+  expect_false(.tpl_card_same(card("1"), card("2", state = 2), "x"))
+  # another field: its value, and the choices it offers
+  expect_false(.tpl_card_same(card(), card(sel = "M"), "x"))
+  expect_false(.tpl_card_same(card(), card(ch = c("F", "M", "U")), "x"))
+})
+
+test_that("a field that follows another argument, and a value changed elsewhere, are drawn at once", {
+  skip_on_cran()
+  home <- local_home()
+  s <- suppressMessages(sample_study_copy(home))
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output(
+    "T-KEPT", "table", label = "AEs",
+    template = list(name = "tflspec_v1/t_hierarchy", args = list(population = "SAF", by = "TRT01A"))), "SAF")
+  s$planner <- .spec_add_output(s$planner, o, label = "AEs", population = "SAF")
+  s <- suppressWarnings(suppressMessages(save_study(s, home = home)))
+  suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    rv <- session$userData$rv
+    session$setInputs(target = "T-KEPT", nav = "make", step = "ard")
+    keep <- "<!--rp-keep-->"
+    h <- output$tpl_card_ard$html
+    # (the groups of the risk difference: the values of `by`)
+    offers <- function(h) {
+      at <- regexpr("tpl_tflspec_v1_t_hierarchy__risk_diff_arms", h, fixed = TRUE)
+      substr(h, at, at + 2500L)
+    }
+    expect_match(offers(h), "Drug X", fixed = TRUE)
+    session$setInputs(tpl_tflspec_v1_t_hierarchy__by = "SEX")
+    expect_identical(unlist(.tpl_of(rv$p, "T-KEPT")$args$by), "SEX")
+    h <- output$tpl_card_ard$html
+    expect_false(identical(h, keep))
+    expect_no_match(offers(h), "Drug X", fixed = TRUE)
+    # a value not typed in its field (a file read in, another screen)
+    p <- rv$p
+    p$spec$outputs[["T-KEPT"]]$template$args$conf_level <- 0.9
+    rv$p <- p
+    rv$ver <- rv$ver + 1L
+    session$flushReact()
+    expect_match(output$tpl_card_ard$html, 'value="0.9"', fixed = TRUE)
+  }))
+})
+
 test_that("a report's ARD fingerprint is tflspec's, and made again only for the report edited", {
   skip_on_cran()
   s <- suppressMessages(sample_study_copy(local_home()))
