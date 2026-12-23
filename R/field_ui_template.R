@@ -67,6 +67,29 @@
   tryCatch(.choice_values(def$sources, ctx, fc$lang, values = def$choices), error = function(e) character())
 }
 
+# The choices of a select of several, the values chosen first and in their
+# own order: the select shows (and sends) its items in its options' order, so
+# a report only opened would have its parameters sorted as the data has them
+#' @noRd
+.chosen_first <- function(choices, chosen) {
+  if (!length(chosen)) return(choices)
+  flat <- function(x, nm) if (length(x)) stats::setNames(as.character(x), nm %||% as.character(x))
+  all <- if (is.list(choices)) {
+    nm <- names(choices) %||% rep("", length(choices))
+    unlist(lapply(seq_along(choices), function(i) {
+      x <- unlist(choices[[i]])
+      flat(x, if (length(x) == 1L && is.null(names(x)) && nzchar(nm[[i]])) nm[[i]] else names(x))
+    }))
+  } else flat(choices, names(choices))
+  at <- match(chosen, all)
+  lab <- ifelse(is.na(at) | !nzchar(names(all)[at]), chosen, names(all)[at])
+  rest <- if (is.list(choices)) {
+    x <- lapply(choices, function(g) g[!as.character(unlist(g)) %in% chosen])
+    x[lengths(x) > 0L]
+  } else choices[!choices %in% chosen]
+  c(as.list(stats::setNames(chosen, lab)), as.list(rest))
+}
+
 # The columns a column field offers (var, vars, an R condition's): those of
 # the data its definition names -- its first choices word vars(<id>): the
 # data row <id> and the dataset it reads (its `from`, a "{param}" filled
@@ -176,7 +199,7 @@
       w <- if (length(pv)) .tpl_suggest_select(input_id, lab, fc$choices %||% c(blank, ch), pv, FALSE, list(), t) else
       shiny::selectizeInput(
         input_id, lab,
-        if (several) ch else c(blank, ch),
+        if (several) .chosen_first(ch, cur) else c(blank, ch),
         selected = if (several) cur else if (length(cur)) cur[1L] else "",
         multiple = several, width = "100%",
         options = c(if (several) rm_btn, list(create = !isFALSE(prm$free))))
