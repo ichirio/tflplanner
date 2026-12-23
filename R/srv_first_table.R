@@ -81,6 +81,8 @@
   data_files <- shiny::reactive({
     data_ver()
     input$data_refresh
+    # (the folder is looked at again at a save)
+    rv$save_ver
     shiny::req(has_study())
     study_files(rv$study, "data")
   })

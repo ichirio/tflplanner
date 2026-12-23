@@ -134,6 +134,8 @@
     .program_cache$opts <- .code_context$opts
     .program_cache$code <- list()
     .program_cache$key <- list()
+    # (cut again too: which tokens' values it holds follows the options)
+    .program_cache$cut <- .program_cache$cut_of <- NULL
   }
   invisible()
 }
@@ -166,7 +168,9 @@
     q <- p
     q$sheets <- q$lf <- q$fig_designs <- q$spec <- q$outputs <- q$ard <- NULL
     q$study <- .program_key_study(p$study)
-    .program_cache$cut <- list(sheets = lapply(p$sheets, cut), lf = lapply(p$lf, cut),
+    sheets <- p$sheets
+    sheets$tokens <- .program_key_token_rows(sheets$tokens)
+    .program_cache$cut <- list(sheets = lapply(sheets, cut), lf = lapply(p$lf, cut),
                                ard = lapply(p$ard, cut), outputs = cut(p$outputs), rest = q,
                                in_step = .program_in_step(p),
                                # (whether the ARD definition holds: a table's
@@ -205,6 +209,13 @@
   if (is.null(p$spec) || is.null(p$spec$base)) return(FALSE)
   body <- .planner_body(p)
   if (.same_planner(p$spec$base, p)) return(TRUE)
+  # (ahead by the study's tokens alone: no report bridged, .planner_core();
+  # the key has their names from the sheet)
+  bare <- function(b) {
+    b$sheets$tokens <- .own_token_rows(b$sheets$tokens)
+    b
+  }
+  if (identical(bare(body), bare(p$spec$base))) return(TRUE)
   ids <- tryCatch(.body_changed_reports(body, p$spec$base), error = function(e) NULL)
   # (only when .spec_sync() can bridge them alone: each in the spec, no
   # file of theirs holding another report -- else the study is bridged
@@ -258,12 +269,44 @@
 .program_key_unread <- function() {
   c(setdiff(.study_fields(), "study_id"), "created", "updated", "tflplanner")
 }
+# (nor the values of the study's tokens, #749: programs/study_setup.R says
+# them, options(rtfreporter.tokens = ), and a program leaves them to it --
+# its names only, whether a line of its page has a value.  The value stays
+# in the key where it reaches a program or its lines: a token of the
+# report's own words (OUTPUT_KIND_TABLE makes OUTPUT_LABEL "Table 14.1.1"), one
+# that prints nothing (its line is left out), and any value while the
+# programs are written without the study's setup)
+.program_key_tokens <- function(tk) {
+  if (!isTRUE((.code_context$opts %||% options())[["tflspec.study_setup"]])) return(tk)
+  nm <- names(tk)
+  if (is.null(nm)) return(tk)
+  for (i in seq_along(tk)) {
+    v <- tk[[i]]
+    if (is.na(nm[i]) || startsWith(nm[i], "OUTPUT_") || !is.character(v) || is.object(v) || length(v) != 1L || is.na(v) ||
+        !grepl("[^[:space:][:punct:]]", gsub("\\n", "\n", v, fixed = TRUE)) || trimws(v) %in% c("(none)", "(empty)", "NA")) next
+    tk[[i]] <- "a value"
+  }
+  tk
+}
+# ... of the tokens sheet: its study rows
+.program_key_token_rows <- function(d) {
+  if (!is.data.frame(d) || !all(c("output_id", "name", "value") %in% names(d))) return(d)
+  i <- which(is.na(d$output_id) | !nzchar(d$output_id))
+  if (length(i)) {
+    d$value[i] <- unlist(.program_key_tokens(stats::setNames(as.list(d$value[i]), trimws(d$name[i]))), use.names = FALSE)
+  }
+  d
+}
 # (and of the TOC, the report's own entry: another report's description
 # edited made every report's key new, and a save made all their programs
 # again -- #1203 G3)
 .program_key_spec_study <- function(st, id = NULL) {
   if (is.list(st) && is.list(st$study)) {
     st$study <- st$study[setdiff(names(st$study), .program_key_unread())]
+    if (length(st$study$tokens)) st$study$tokens <- .program_key_tokens(st$study$tokens)
+  }
+  if (is.list(st) && is.list(st$options) && length(st$options$tokens)) {
+    st$options$tokens <- .program_key_tokens(st$options$tokens)
   }
   # (a report with no entry of its own -- a part taking its number's
   # entry -- keeps the whole TOC)
@@ -297,12 +340,12 @@
   .program_cache$hash[[id]]$hash
 }
 
-.program_state <- function(p, id, f) {
+# (`def`: its definition's md5, when the caller has it)
+.program_state <- function(p, id, f, def = .program_def_md5(p, id)) {
   if (!file.exists(f)) return("missing")
   # (the file as last read, the definition the same: its state again,
   # without reading it)
   md5 <- unname(tools::md5sum(f))
-  def <- .program_def_md5(p, id)
   hit <- .state_cache[[f]]
   if (!is.null(hit) && identical(hit$md5, md5) && identical(hit$def, def)) return(hit$state)
   have <- readLines(f, warn = FALSE, encoding = "UTF-8")
