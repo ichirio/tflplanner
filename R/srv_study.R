@@ -18,7 +18,8 @@
   lang <- tflplanner_language()
   t <- function(x) tr(x, lang)
   # `want`: the report to select once the sidebar knows it
-  rv <- shiny::reactiveValues(
+  # (`p` and `study`: also set without drawing, R/app_values.R)
+  rv <- .app_values(
     study = NULL, p = NULL, saved = NULL, meta = NULL, saved_meta = NULL,
     ver = 0L, want = NULL, job = NULL, job_what = NULL, status_ver = 0L,
     studies_ver = 0L, ard_ver = 0L, save_ver = 0L, spec = NULL,
@@ -721,6 +722,7 @@
     base$planner <- rv$saved
     base$meta[.study_fields()] <- rv$saved_meta
     mine <- rv$p
+    shown <- tryCatch(.spec_now(.study_spec_keys(mine)), error = function(e) NULL)
     s <- tryCatch(.save_study(current_study(), tflplanner_home(), base, fill_widths = TRUE, stops = stops),
                   # (programs that would newly stop: nothing saved, asked)
                   tflplanner_save_stops = function(e) {
@@ -767,17 +769,28 @@
     # open, before the debounced writer below would drop it)
     tryCatch(.drop_draft(s$meta$study_id),
              error = function(e) message("tflplanner: the draft: ", conditionMessage(e)))
+    # (what the screens show is what was saved: they are not drawn again,
+    # 5.6 s on a study of 108 reports, #749 -- the state of the reports, the
+    # marks and what says "saved" are, below)
+    same <- !length(bnew$ids) && .save_shows_nothing_new(.study_spec_keys(mine), s$planner, shown) &&
+      .same_study(shiny::isolate(rv$study), s)
     # (no report is new after a save: its usual empty cards go -- #440)
     bnew$ids <- character()
-    rv$study <- s
-    rv$p <- rv$saved <- s$planner
+    merged <- !.same_planner(.study_spec_keys(mine), s$planner_saved %||% s$planner)
+    s$planner_saved <- NULL
+    if (same) {
+      .set_quiet(rv, "study", s)
+      .set_quiet(rv, "p", s$planner)
+    } else {
+      rv$study <- s
+      rv$p <- s$planner
+    }
+    rv$saved <- s$planner
     # (the forms' Undo: back to the study as saved from now on)
     forms_rebase()
     # (the widths the save gave reports: drawn, but not others' changes)
-    merged <- !.same_planner(.study_spec_keys(mine), s$planner_saved %||% s$planner)
     if (merged || !.same_planner(.study_spec_keys(mine), s$planner)) bump()
     if (merged) notify(t("Changes others saved meanwhile were merged in."))
-    rv$study$planner_saved <- NULL
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
     rv$status_ver <- rv$status_ver + 1L
     rv$studies_ver <- rv$studies_ver + 1L
