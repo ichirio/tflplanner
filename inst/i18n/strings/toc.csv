@@ -104,3 +104,4 @@
 "(the TOC's: all chosen above)","（TOC の文：上で全部を選択）"
 "%d lines or items were edited here. Unticked, they stay as edited; tick a line's ""Use the TOC's text"", or all of them here, to take the TOC's.","%d 個の行・項目がここで編集されています。チェックしなければ編集したまま残ります。TOC の文にするときは、行ごとの「TOC の文を使う」か、ここで全部をチェックします。"
 "Use the TOC's text for everything edited here","ここで編集したものを全部 TOC の文にする"
+"left out of the report (a template line the TOC does not have)","帳票から外します（TOC に無いテンプレートの行）"
