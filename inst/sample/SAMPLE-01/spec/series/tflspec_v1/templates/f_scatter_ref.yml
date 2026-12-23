@@ -256,8 +256,8 @@ params:
     step: content
     tier: other
     label: {en: "Point shapes", ja: "点の形"}
-    description: "The shape of each group's points (the outliers, and all the records when points), by its name (triangle, square; ggplot2's shape names). None - one shape."
-    help: {ja: "群の点（外れ値と、`points` の時の全部のレコード）の形。群の名前ごとに、ggplot2 の形の名前（triangle、square など）を書く。指定しない時は 1 種類。"}
+    description: "The shape of each group's points, by its name (triangle, square; ggplot2's shape names). None - one shape."
+    help: {ja: "群ごとの点の形。群の名前ごとに、ggplot2 の形の名前（triangle、square など）を書く。指定しない時は 1 種類。"}
   point_size:
     type: number
     input: text
