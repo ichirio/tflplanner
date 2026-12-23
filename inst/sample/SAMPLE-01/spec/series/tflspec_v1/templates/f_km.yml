@@ -161,6 +161,14 @@ params:
     step: content
     tier: other
     description: The line type of each group, by its name. None - the curves are all solid.
+  shapes:
+    type: map<string,string>
+    input: table
+    step: content
+    tier: other
+    label: {en: "Censor mark shapes", ja: "打ち切りの印の形"}
+    description: "The shape of each group's censor marks, by its name (triangle, square; ggplot2's shape names), so that the groups are told apart in black and white. None - the figure style's censor mark for every group."
+    help: {ja: "群ごとの打ち切りの印の形。群の名前ごとに、ggplot2 の形の名前（triangle、square など）を書く。白黒の印刷でも群が分かる。指定しない時は、図のスタイルの印をすべての群に使う。"}
   censor_mark:
     type: logical
     input: pick
@@ -191,6 +199,14 @@ params:
     step: content
     tier: usual
     description: The breaks of the time axis (and the times of the number at risk); none for ggplot2's.
+  x_min:
+    type: number
+    input: text
+    step: content
+    tier: other
+    label: {en: "Start of the time axis", ja: "時間の軸の始まり"}
+    description: "Where the time axis starts, in the time unit; none - 0. Only what is shown: the estimates and the numbers at risk do not change. An axis that starts after 0 hides the start of the curves."
+    help: {ja: "時間の軸の始まり（`time_unit` の単位）。指定しない時は 0。表示の範囲だけを変え、推定値とリスク集合の数は変えない。0 より後から始めると、曲線の初めが見えなくなる。"}
   x_max:
     type: number
     input: text
@@ -225,6 +241,22 @@ params:
     label: {en: "Breaks of the y axis", ja: "縦軸の目盛り"}
     description: "The breaks of the y axis (0 to 1); none - the figure style's step (its km row y_by, 0.2)."
     help: {ja: "縦軸の目盛り（0〜1）。指定しない時は、図のスタイルの幅（`figure_style` の km の `y_by`、0.2）ごと。"}
+  ref_x:
+    type: list<number>
+    input: text
+    step: content
+    tier: other
+    label: {en: "Vertical reference lines", ja: "縦の基準の線"}
+    description: "The times of the vertical reference lines, in the time unit (a landmark time); none - no line. Their look is the figure style's (ref_line_colour, ref_linetype, ref_line_width)."
+    help: {ja: "縦の基準の線を引く時間（`time_unit` の単位。ランドマークの時点など）。指定しない時は線なし。線の見た目は図のスタイル（`ref_line_colour`・`ref_linetype`・`ref_line_width`）。"}
+  ref_y:
+    type: list<number>
+    input: text
+    step: content
+    tier: other
+    label: {en: "Horizontal reference lines", ja: "横の基準の線"}
+    description: "The y values (0 to 1) of the horizontal reference lines (0.5 for the median); none - no line. Their look is the figure style's (ref_line_colour, ref_linetype, ref_line_width)."
+    help: {ja: "横の基準の線を引く y の値（0〜1。中央値なら 0.5）。指定しない時は線なし。線の見た目は図のスタイル（`ref_line_colour`・`ref_linetype`・`ref_line_width`）。"}
   y_percent:
     type: logical
     input: pick
@@ -394,7 +426,16 @@ derive:
   y_break_text: {join: "{y_breaks}", sep: ", "}
   y_ticks: {if: "{y_breaks}", then: "c({y_break_text})", else: 'seq(0, 1, by = tfl_num("y_by", "km"))'}
   y_tick_labels: {if: "{y_percent}", then: "scales::label_percent()"}
-  x_limits: {if: "{x_max}", then: [0, "{x_max}"]}
+  x_range: {first: ["{x_min}", "{x_max}"]}
+  x_from: {first: ["{x_min}", 0]}
+  x_to: {first: ["{x_max}", "NA"]}
+  x_limits: {if: "{x_range}", then: "c({x_from}, {x_to})"}
+  use_ref_x: {if: "{ref_x}", then: true}
+  use_ref_y: {if: "{ref_y}", then: true}
+  use_shapes: {if: "{shapes}", then: true}
+  # (the censor mark: the series' when no shapes are given, and the mark is asked for)
+  censor_plain: {if: "{shapes}", else: "{censor_mark}"}
+  shapes_censor: {if: "{censor_mark}", then: "{use_shapes}"}
   # the number at risk's cells: blank at the times after a group's last
   # subject (nobody at risk, and nobody left since the time before); its
   # headings, ggsurvfit's own for a statistic with none given
@@ -499,7 +540,19 @@ content:
     when: {conf_band: pointwise}
   - add_censor_mark: {shape: !r 'tfl_setting("censor_shape", "km")', size: !r 'tfl_num("censor_size", "km")', stroke: !r 'tfl_num("censor_stroke", "km")'}
     id: censor
-    when: "{censor_mark}"
+    when: "{censor_plain}"
+  # (each group's own shape: the censor points of the tidy fit, in the y's type)
+  - geom_point:
+      data: !r 'subset(ggsurvfit::tidy_survfit(km_fit, type = "{y_type}"), n.censor > 0)'
+      mapping: {x: !r time, "y": !r estimate, colour: !r strata, shape: !r strata}
+      size: !r 'tfl_num("censor_size", "km")'
+      stroke: !r 'tfl_num("censor_stroke", "km")'
+      inherit.aes: false
+    id: censor_shapes
+    when: "{shapes_censor}"
+  - scale_shape_manual: {values: "{shapes}", labels: !r "{legend_labels}"}
+    id: shape
+    when: "{use_shapes}"
   - add_quantile: {y_value: 0.5, linetype: !r 'tfl_setting("median_linetype", "km")', colour: !r 'tfl_setting("median_colour", "km")', linewidth: !r 'tfl_num("median_line_width", "km")'}
     id: median
     when: "{median_line}"
@@ -522,7 +575,13 @@ content:
     id: x_scale
   - scale_y_continuous: {breaks: !r "{y_ticks}", labels: !r "{y_tick_labels}"}
     id: y_scale
-  - coord_cartesian: {xlim: "{x_limits}", ylim: ["{y_min}", "{y_max}"]}
+  - geom_vline: {xintercept: "{ref_x}", colour: !r 'tfl_setting("ref_line_colour")', linetype: !r 'tfl_setting("ref_linetype")', linewidth: !r 'tfl_num("ref_line_width")'}
+    id: ref_x_line
+    when: "{use_ref_x}"
+  - geom_hline: {yintercept: "{ref_y}", colour: !r 'tfl_setting("ref_line_colour")', linetype: !r 'tfl_setting("ref_linetype")', linewidth: !r 'tfl_num("ref_line_width")'}
+    id: ref_y_line
+    when: "{use_ref_y}"
+  - coord_cartesian: {xlim: !r "{x_limits}", ylim: ["{y_min}", "{y_max}"]}
     id: coord
   - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", fill: "{legend_title}"}
     id: labels

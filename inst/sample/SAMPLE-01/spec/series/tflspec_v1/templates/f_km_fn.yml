@@ -130,14 +130,112 @@ params:
     tier: other
     description: The number of characters after which an axis title wraps onto a new line
       (the study's figure style, else 50); `!unset` for no wrap.
-  legend:
-    type: enum[inside|bottom|none]
+  x_breaks:
+    type: list<number>
+    input: text
+    step: content
+    tier: usual
+    description: The breaks of the time axis; none for ggplot2's.
+  x_min:
+    type: number
+    input: text
+    step: content
+    tier: other
+    label: {en: "Start of the time axis", ja: "時間の軸の始まり"}
+    description: "Where the time axis starts, in the time unit; none - 0. Only what is shown: the estimates and the numbers at risk do not change. An axis that starts after 0 hides the start of the curves."
+    help: {ja: "時間の軸の始まり（`time_unit` の単位）。指定しない時は 0。表示の範囲だけを変え、推定値とリスク集合の数は変えない。0 より後から始めると、曲線の初めが見えなくなる。"}
+  x_max:
+    type: number
+    input: text
+    step: content
+    tier: usual
+    label: {en: "End of the time axis", ja: "時間の軸の終わり"}
+    description: "Where the time axis ends, in the time unit (it starts at 0); none - ggplot2's. Only what is shown: the estimates and the numbers at risk do not change."
+    help: {ja: "時間の軸の終わり（`time_unit` の単位。始まりは 0）。指定しない時は ggplot2 が決める。表示の範囲だけを変え、推定値とリスク集合の数は変えない。"}
+  y_breaks:
+    type: list<number>
+    input: text
+    step: content
+    tier: other
+    label: {en: "Breaks of the y axis", ja: "縦軸の目盛り"}
+    description: "The breaks of the y axis (0 to 1); none - the figure style's step (its km row y_by, 0.2)."
+    help: {ja: "縦軸の目盛り（0〜1）。指定しない時は、図のスタイルの幅（`figure_style` の km の `y_by`、0.2）ごと。"}
+  y_min:
+    type: number
+    input: text
+    step: content
+    tier: other
+    label: {en: "Lower end of the y axis", ja: "縦軸の下の端"}
+    description: "Where the y axis starts (0 to 1). Only what is shown: the estimates do not change."
+    help: {ja: "縦軸の下の端（0〜1）。表示の範囲だけを変え、推定値は変えない。"}
+  y_max:
+    type: number
+    input: text
+    step: content
+    tier: other
+    label: {en: "Upper end of the y axis", ja: "縦軸の上の端"}
+    description: "Where the y axis ends (0 to 1), for a small cumulative risk (0.3). Only what is shown: the estimates do not change."
+    help: {ja: "縦軸の上の端（0〜1）。累積リスクが小さい時など（例 0.3）。表示の範囲だけを変え、推定値は変えない。"}
+  legend_position:
+    type: enum[bottom|right|top|inside|none]
     input: pick
     choices: fixed
     default: bottom
     step: content
+    tier: usual
+    description: Where the legend goes; none for no legend.
+  legend_title:
+    type: string
+    input: text
+    step: content
     tier: other
-    description: Where the legend goes (inside at the top right, bottom); none for no legend.
+    description: The legend title. None - no title.
+  legend_n:
+    type: logical
+    input: pick
+    choices: fixed
+    default: true
+    step: content
+    tier: usual
+    label: {en: "N in the legend", ja: "凡例に N を付ける"}
+    description: "Whether each group's name in the legend has its number of subjects, Drug X (N=20): the analysis set's, from the report's ARD."
+    help: {ja: "凡例の群の名前に、被験者数を付けるか（例 `Drug X (N=20)`）。解析対象集団の被験者数で、帳票の ARD から取る。"}
+  colours:
+    type: map<string,colour>
+    input: table
+    step: content
+    tier: other
+    description: The colour of each group, by its name. None - the study's palette (scale_colour_tfl) in the group order.
+  shapes:
+    type: map<string,string>
+    input: table
+    step: content
+    tier: other
+    label: {en: "Censor mark shapes", ja: "打ち切りの印の形"}
+    description: "The shape of each group's censor marks, by its name (triangle, square; ggplot2's shape names), so that the groups are told apart in black and white. None - the figure style's censor mark for every group."
+    help: {ja: "群ごとの打ち切りの印の形。群の名前ごとに、ggplot2 の形の名前（triangle、square など）を書く。白黒の印刷でも群が分かる。指定しない時は、図のスタイルの印をすべての群に使う。"}
+  linetypes:
+    type: map<string,string>
+    input: table
+    step: content
+    tier: other
+    description: The line type of each group, by its name. None - the curves are all solid.
+  ref_x:
+    type: list<number>
+    input: text
+    step: content
+    tier: other
+    label: {en: "Vertical reference lines", ja: "縦の基準の線"}
+    description: "The times of the vertical reference lines, in the time unit (a landmark time); none - no line. Their look is the figure style's (ref_line_colour, ref_linetype, ref_line_width)."
+    help: {ja: "縦の基準の線を引く時間（`time_unit` の単位。ランドマークの時点など）。指定しない時は線なし。線の見た目は図のスタイル（`ref_line_colour`・`ref_linetype`・`ref_line_width`）。"}
+  ref_y:
+    type: list<number>
+    input: text
+    step: content
+    tier: other
+    label: {en: "Horizontal reference lines", ja: "横の基準の線"}
+    description: "The y values (0 to 1) of the horizontal reference lines (0.5 for the median); none - no line. Their look is the figure style's (ref_line_colour, ref_linetype, ref_line_width)."
+    help: {ja: "横の基準の線を引く y の値（0〜1。中央値なら 0.5）。指定しない時は線なし。線の見た目は図のスタイル（`ref_line_colour`・`ref_linetype`・`ref_line_width`）。"}
 data:
   - id: adsl_sub
     from: "{subject_from}"
@@ -169,7 +267,20 @@ content:
       x_label: "{x_label}"
       y_label: "{y_label}"
       axis_title_width: "{axis_title_width}"
-      legend: "{legend}"
+      x_breaks: "{x_breaks}"
+      y_breaks: "{y_breaks}"
+      x_min: "{x_min}"
+      x_max: "{x_max}"
+      y_min: "{y_min}"
+      y_max: "{y_max}"
+      legend_position: "{legend_position}"
+      legend_title: "{legend_title}"
+      legend_n: "{legend_n}"
+      colours: "{colours}"
+      shapes: "{shapes}"
+      linetypes: "{linetypes}"
+      ref_x: "{ref_x}"
+      ref_y: "{ref_y}"
 page:
   titles: ~
   footnotes: ~
