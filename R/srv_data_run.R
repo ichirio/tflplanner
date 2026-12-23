@@ -6,20 +6,22 @@
   # and a row whose file came in another form (a new study's adsl.rds, an
   # adsl.xpt put in the folder) takes the file that is there, as when the
   # study is opened
-  # (nobody edited anything: a study that was saved is saved again)
+  # (said, and left to save, as then).  (Files only added, nobody edited
+  # anything: a study that was saved is saved again)
   to_catalog <- function() {
     if (!has_study()) return()
     was_clean <- !isTRUE(dirty())
     dl <- .datasets_as_delivered(rv$p, rv$study$path)
     p2 <- guarded(catalog_add_files(dl$planner, data_files()))
     if (is.null(p2)) return()
-    added <- c(dl$changed$dataset, attr(p2, "added"))
-    if (!length(added)) return()
+    added <- attr(p2, "added")
+    switched <- nrow(dl$changed) > 0L
+    if (!length(added) && !switched) return()
     attr(p2, "added") <- NULL
     rv$p <- p2
     bump()
-    if (was_clean) do_save()
-    notify(sprintf(t("In the data catalog now: %s"), paste(added, collapse = ", ")))
+    if (switched) say_delivered(dl$changed) else if (was_clean) do_save()
+    if (length(added)) notify(sprintf(t("In the data catalog now: %s"), paste(added, collapse = ", ")))
   }
   shiny::observeEvent(input$data_open, .open_folder(
     file.path(rv$study$path, study_layout()[[data_pill()]])))

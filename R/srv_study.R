@@ -181,6 +181,16 @@
     })
   })
 
+  # The catalog's paths that now point at the files that are there
+  # (.datasets_as_delivered()'s `changed`), said: when a study is opened and
+  # when data files come in
+  say_delivered <- function(changed) {
+    shiny::showNotification(sprintf(t("The data files differ from spec/data.yml: %s. The paths now point at the files that are there; save to write them to data.yml."),
+                                    paste(sprintf("%s %s -> %s", changed$dataset, basename(changed$from),
+                                                  basename(changed$to)), collapse = ", ")),
+                            type = "warning", duration = .note_secs, id = "study_note_data_yml")
+  }
+
   # -- the study ---------------------------------------------------------
   # The definition files were changed outside the app (spec/, study.yml):
   # the same screen as an import asks which parts to take in.  The files
@@ -274,10 +284,7 @@
     dl <- .datasets_as_delivered(s$planner, s$path)
     if (nrow(dl$changed)) {
       rv$p <- dl$planner
-      shiny::showNotification(sprintf(t("The data files differ from spec/data.yml: %s. The paths now point at the files that are there; save to write them to data.yml."),
-                     paste(sprintf("%s %s -> %s", dl$changed$dataset, basename(dl$changed$from),
-                                   basename(dl$changed$to)), collapse = ", ")),
-                              type = "warning", duration = .note_secs, id = "study_note_data_yml")
+      say_delivered(dl$changed)
     }
     # a report's argument saved as R code text by an older card
     # (rtfreporter#958): said on open

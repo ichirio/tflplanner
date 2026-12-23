@@ -412,31 +412,56 @@ test_that("files added in the Data tab are copied into the folder and get a cata
   })
 })
 
-test_that("a new study's data files added as .xpt: its rows take them at once, in data.yml too", {
+test_that("a new study's data files in another form (.xpt) are used: added together, one by one, or copied in", {
   skip_if_not_installed("haven")
   home <- local_home()
   s <- suppressMessages(new_study("UP", home = home))
-  d <- ard_rows(s$planner, "datasets", "")
-  expect_identical(d$path[d$dataset == "ADSL"], "data/adam/adsl.rds")
+  path_of <- function(p, d) {
+    ds <- ard_rows(p, "datasets", "")
+    ds$path[ds$dataset == d]
+  }
+  expect_identical(path_of(s$planner, "ADSL"), "data/adam/adsl.rds")
+  up <- file.path(withr_tempdir(), "upload")
+  dir.create(up)
+  for (d in c("adsl", "adqs", "adae", "adlb")) {
+    haven::write_xpt(data.frame(USUBJID = "S-1", SEX = "F"), file.path(up, paste0(d, ".xpt")), name = toupper(d))
+  }
+  file.copy(file.path(up, "adae.xpt"), file.path(up, "advs.sas7bdat"))
   shown <- watch_screen()
+  sent <- function(...) data.frame(name = c(...), datapath = file.path(up, c(...)), stringsAsFactors = FALSE)
   shiny::testServer(server_for("UP"), {
     rv <- session$userData$rv
+    adam <- file.path(rv$study$path, "data", "adam")
     session$setInputs(nav = "data", data_pill = "adam")
-    up <- file.path(withr_tempdir(), "upload")
-    dir.create(up)
-    haven::write_xpt(data.frame(USUBJID = "S-1"), file.path(up, "adsl.xpt"), name = "ADSL")
-    haven::write_xpt(data.frame(USUBJID = "S-1"), file.path(up, "adqs.xpt"), name = "ADQS")
-    session$setInputs(data_upload = data.frame(name = c("adsl.xpt", "adqs.xpt"),
-                                               datapath = file.path(up, c("adsl.xpt", "adqs.xpt")),
-                                               stringsAsFactors = FALSE))
-    ds <- ard_rows(rv$p, "datasets", "")
-    expect_identical(ds$path[ds$dataset == "ADSL"], "data/adam/adsl.xpt")
-    expect_identical(ds$path[ds$dataset == "ADQS"], "data/adam/adqs.xpt")
+    # two together: one the catalog has, one it does not
+    session$setInputs(data_upload = sent("adsl.xpt", "adqs.xpt"))
+    expect_identical(path_of(rv$p, "ADSL"), "data/adam/adsl.xpt")
+    expect_identical(path_of(rv$p, "ADQS"), "data/adam/adqs.xpt")
     # (a dataset with no file stays as the study has it)
-    expect_identical(ds$path[ds$dataset == "ADAE"], "data/adam/adae.rds")
-    expect_true(any(grepl("In the data catalog now: ADSL", note_texts(shown), fixed = TRUE)))
-    # nothing else was unsaved: saved, so the programs and the preview read it
+    expect_identical(path_of(rv$p, "ADAE"), "data/adam/adae.rds")
+    # said as when a study is opened, and left to save
+    expect_true(any(grepl("ADSL adsl.rds -> adsl.xpt", note_texts(shown), fixed = TRUE)))
+    expect_true(any(grepl("In the data catalog now: ADQS", note_texts(shown), fixed = TRUE)))
+    expect_true(session$userData$dirty())
+    # one after the other
+    session$setInputs(data_upload = sent("adae.xpt"))
+    session$setInputs(data_upload = sent("advs.sas7bdat"))
+    expect_identical(path_of(rv$p, "ADAE"), "data/adam/adae.xpt")
+    expect_identical(path_of(rv$p, "ADVS"), "data/adam/advs.sas7bdat")
+    # copied into the folder, then the refresh
+    file.copy(file.path(up, "adlb.xpt"), adam)
+    session$setInputs(data_refresh = 0)
+    session$setInputs(data_refresh = 1)
+    expect_identical(path_of(rv$p, "ADLB"), "data/adam/adlb.xpt")
+    # a file that is there keeps its row, whatever other form comes too
+    saveRDS(data.frame(USUBJID = "S-1"), file.path(adam, "adsl.rds"))
+    session$setInputs(data_refresh = 2)
+    expect_identical(path_of(rv$p, "ADSL"), "data/adam/adsl.xpt")
+    session$setInputs(save = 1)
     expect_false(session$userData$dirty())
-    expect_true(any(grepl("adsl.xpt", readLines(file.path(rv$study$path, "spec", "data.yml")), fixed = TRUE)))
   })
+  s <- suppressMessages(open_study("UP", home = home))
+  expect_identical(path_of(s$planner, "ADSL"), "data/adam/adsl.xpt")
+  expect_identical(path_of(s$planner, "ADLB"), "data/adam/adlb.xpt")
+  expect_identical(nrow(.datasets_as_delivered(s$planner, s$path)$changed), 0L)
 })
