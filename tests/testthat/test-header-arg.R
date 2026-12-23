@@ -31,6 +31,9 @@ test_that("the header argument: known by its type, read as the automatic one unt
 
 test_that("an edited header follows the columns: a line for a new variable, none for one gone, the texts kept", {
   skip_on_cran()
+  # (no page here to say that the card is drawn: `by` as it was is an edit)
+  old_win <- options(tflplanner.tpl_stale_window = 0)
+  on.exit(options(old_win), add = TRUE)
   home <- local_home()
   s <- header_study(home)
   suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
