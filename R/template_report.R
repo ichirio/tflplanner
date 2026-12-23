@@ -1346,8 +1346,33 @@
   } else {
     sprintf(t("Nothing was saved. Report %s, %s:"), at$report, .tpl_arg_heading(at$field, t))
   }
-  paste(lead, .error_text(e, t))
+  # (the field named: what is wrong with its value, not the template and the
+  # argument once more)
+  said <- if (!is.null(at$field)) .arg_error_view(conditionMessage(e), at$field$name, t)
+  paste(lead, said %||% .error_text(e, t))
 }
+
+# What tflspec says of an argument's value, without the template and the
+# argument in front ("template s/t: arg: ...", "who: s/t's arg ..."): NULL
+# when the message is none of these
+.arg_error_view <- function(msg, arg, t = identity) {
+  arg <- gsub("([.])", "\\\\\\1", arg)
+  rest <- sub(sprintf("^template [^ :]+: %s: |^([^ ]+: )?[^ ]+'s %s ", arg, arg), "", msg)
+  if (identical(rest, msg)) return(NULL)
+  .error_by_template(rest, .arg_error_templates, t)
+}
+# (tflspec's checks of an argument by its type)
+.arg_error_templates <- c(
+  "is yes or no (true or false); %s gives %s. Write `%s: yes` or `%s: no`.",
+  "is a number; %s gives %s. Write a number, `%s: 5`.",
+  "is one value (%s); %s gives %s.",
+  "is one of %s; %s gives %s.",
+  "is a list (%s); %s gives %s. Leave %s out for the template's default, or write !unset for none.",
+  "(row %s): %s is needed, the row's id.",
+  "(row %s): %s %s is an analysis id of the template (%s); give the row another id.",
+  "(row %s): %s %s is in two rows; give each row an id of its own.",
+  "(row %s): %s is one of %s; %s gives %s.",
+  "%s is a map ({code: text}).")
 
 # The template report whose own reading gives the error `msg` (the ones
 # changed since the last save first), and the argument (its param) the
@@ -1363,7 +1388,9 @@
     }, error = conditionMessage)
     if (!identical(m, msg)) next
     prm <- .tpl_params(.tpl_of(p, id)$name)
-    named <- vapply(prm, function(a) grepl(paste0(": ", a$name, ":"), msg, fixed = TRUE), NA)
+    named <- vapply(prm, function(a) {
+      grepl(paste0(": ", a$name, ":"), msg, fixed = TRUE) || grepl(paste0("'s ", a$name, " "), msg, fixed = TRUE)
+    }, NA)
     return(list(report = id, field = if (any(named)) prm[[which(named)[1L]]]))
   }
   NULL
