@@ -469,3 +469,52 @@ test_that("the TOC's headings become the reports' sections; one given here is ke
                                         "T-14-1-2|info|OUTPUT_SECTION"))
   expect_identical(w$outputs$section[1:2], c("14.1 Demographics", "14.1 Demographics"))
 })
+
+test_that("2-1-3-1: the template's footnote lines the TOC does not have are !unset; one equal to an imported footnote stays once; the page style's stay; no imported footnote changes nothing", {
+  home <- withr_tempdir()
+  old <- options(tflplanner.home = home)
+  on.exit(options(old), add = TRUE)
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
+  s <- suppressMessages(sample_study_copy(home))
+  tdir <- file.path(s$path, "spec", "series", "tflspec_v1", "templates")
+  # the template of T-14-3-1 (compact): two footnote lines; the page style
+  # (page_standard): one
+  f1 <- file.path(tdir, "compact.yml")
+  writeLines(c(readLines(f1), "  footnotes:", "    '1': {left: Template note A}",
+               "    '2': {left: Template note B}"), f1)
+  f2 <- file.path(tdir, "page_standard.yml")
+  writeLines(c(readLines(f2), "  footnotes:", "    first:", "      '1': {left: Page style note}"), f2)
+  p <- suppressMessages(open_study(s$path))$planner
+  shown <- function(x, id) {
+    d <- .pgs_lines(.pgs_spec(x), id, "footnotes")
+    d[!d$omitted, c("line", "left", "from"), drop = FALSE]
+  }
+  before <- shown(p, "T-14-3-1")
+  expect_true(all(c("Template note A", "Template note B", "Page style note") %in% before$left))
+  f <- tempfile(fileext = ".csv")
+  # the TOC: the template's first note (other case, blanks) and a new one
+  writeLines(c("No.,Kind,Title,Population,Footnote 1,Footnote 2",
+               "T-14-3-1,Table,Time to event,Safety Population, template NOTE a ,A new note"), f)
+  m <- toc_map
+  m$footnote <- c("Footnote 1", "Footnote 2")
+  sp <- tflspec::tfl_read_toc(f, map = m)
+  ch <- toc_changes(p, sp)
+  u <- ch$lines[ch$lines$action == "unset", ]
+  expect_identical(u$output_id, "T-14-3-1")
+  expect_identical(u$now, "Template note B")
+  y <- toc_apply(p, sp, ch)
+  after <- shown(y, "T-14-3-1")
+  # printed once; B is gone; the page style's stays; the new note is the report's own
+  expect_identical(sum(tolower(trimws(after$left)) == "template note a"), 1L)
+  expect_false("Template note B" %in% after$left)
+  expect_true("Page style note" %in% after$left)
+  expect_identical(after$from[after$left == "A new note"], "own")
+  # taken in again: nothing more to leave out
+  expect_false("unset" %in% toc_changes(y, sp)$lines$action)
+  # a TOC with no footnote for the report: its template's lines stay
+  writeLines(c("No.,Kind,Title,Population,Footnote 1", "T-14-3-1,Table,Time to event,Safety Population,"), f)
+  m$footnote <- "Footnote 1"
+  sp0 <- tflspec::tfl_read_toc(f, map = m)
+  expect_false("unset" %in% toc_changes(p, sp0)$lines$action)
+  expect_true("Template note B" %in% shown(toc_apply(p, sp0, toc_changes(p, sp0)), "T-14-3-1")$left)
+})
