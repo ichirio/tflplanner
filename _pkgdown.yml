@@ -82,6 +82,7 @@ reference:
       - tfl_copy_templates
       - tfl_series_values_set
       - apply_adam_levels
+      - study_settings
   - title: The ARD definition and the study ARD
     contents:
       - study_ard_conditions
