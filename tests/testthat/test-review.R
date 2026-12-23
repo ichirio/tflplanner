@@ -352,11 +352,16 @@ test_that("R01: a study header that prints the report's title ({OUTPUT_TITLE}) g
 test_that("R01: a report whose page prints its title has one; without a label it has none", {
   local_home()
   # the sample study: every report is its template's, the page the series'
-  expect_false("R01" %in% review_problems(suppressMessages(sample_study_copy())$planner, lang = "en")$rule)
+  p <- suppressMessages(sample_study_copy())$planner
+  expect_false("R01" %in% review_problems(p, lang = "en")$rule)
+  # one that loses its label prints its template's: no title of its own
+  p$spec$outputs[[1L]]$label <- NULL
+  r <- review_problems(p, lang = "en")
+  expect_identical(r$output_id[r$rule == "R01"], names(p$spec$outputs)[1L])
   # reports with no template, one with no label
   p <- add_output(new_planner(), "T1", type = "table", description = "one")
   p <- add_output(p, "T2", type = "table")
-  s <- suppressMessages(new_study("RT", planner = p))
+  suppressMessages(new_study("RT", planner = p))
   r <- review_problems(open_study("RT")$planner, lang = "en")
   expect_identical(r$output_id[r$rule == "R01"], "T2")
 })

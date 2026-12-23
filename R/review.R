@@ -819,22 +819,38 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
   facts
 }
 
-# A reader of whether a report's page prints a title.  The report is read
-# resolved, with its template and the study's page, as its program is: its
-# tokens then have OUTPUT_TITLE (the report's label) when a line of the page
-# prints it, and its titles are the ones the program writes.  The sheets hold
-# neither for a study whose header is its series' page.
+# A reader of whether a report's page prints a title of its own.  The report
+# is read resolved, with its template and the study's page, as its program
+# is: its tokens then have OUTPUT_TITLE when a line of the page prints it,
+# and its titles are the ones the program writes.  The sheets hold neither
+# for a study whose header is its series' page.  A report with no label
+# prints its template's ("Standard table look"): no title of its own.
 .title_token_reader <- function(p) {
   from_sheets <- .title_token_sheets(p)
   sp <- tryCatch(.code_spec(p), error = function(e) NULL)
+  title <- function(o, labelled) {
+    r <- .resolved_last(o, sp$study)
+    lines <- as.character(unlist(lapply(unclass(r$page$titles), unlist)))
+    if (any(!is.na(lines) & nzchar(trimws(lines)) & !grepl("{OUTPUT_TITLE}", lines, fixed = TRUE))) {
+      return(TRUE)
+    }
+    if (!labelled) return(FALSE)
+    v <- tflspec::tfl_report_tokens(r, study = sp$study)["OUTPUT_TITLE"]
+    !is.na(v) && nzchar(trimws(v))
+  }
+  # (resolving takes most of the time: the reports of one template, page and
+  # tokens print a title or not together -- one of them is resolved)
+  seen <- list()
   function(id) {
-    if (is.null(sp$outputs[[id]])) return(from_sheets(id))
-    tryCatch({
-      r <- .resolved_last(sp$outputs[[id]], sp$study)
-      v <- tflspec::tfl_report_tokens(r, study = sp$study)["OUTPUT_TITLE"]
-      (!is.na(v) && nzchar(trimws(v))) ||
-        any(nzchar(trimws(unlist(lapply(unclass(r$page$titles), unlist)))))
-    }, error = function(e) from_sheets(id))
+    o <- sp$outputs[[id]]
+    if (is.null(o)) return(from_sheets(id))
+    labelled <- is.character(o$label) && any(!is.na(o$label) & nzchar(trimws(o$label)))
+    like <- list(labelled, o$kind, o$template$name, o$page, o$tokens)
+    for (k in seen) if (identical(k$like, like)) return(k$title)
+    v <- tryCatch(title(o, labelled), error = function(e) NULL)
+    if (is.null(v)) return(from_sheets(id))
+    seen[[length(seen) + 1L]] <<- list(like = like, title = v)
+    v
   }
 }
 
