@@ -64,7 +64,8 @@
 # take (tflspec's kinds table, else a table), a style when the definition
 # holds a style's keys only.  Kept by the file's time: the lists ask often.
 # A tflspec without the chain reader, or a file it cannot read: the file's
-# own lines (a `figure:` a figure, else a table), no style.  `dir`: the
+# own lines (a content card `- km_curves:` or `- forest_hr:` a figure, else a
+# table), no style.  `dir`: the
 # study folder whose copy `file` is (tflspec reads the definition there;
 # review 2026-12-06, finding 5), NULL for the installed series.
 .tpl_series_head <- function(name, file, dir = NULL) {
@@ -82,7 +83,7 @@
   } else {
     top <- readLines(file, n = 80L, warn = FALSE, encoding = "UTF-8")
     lab <- sub("^label:\\s*", "", grep("^label:", top, value = TRUE)[1L])
-    h <- list(kind = if (any(grepl("^figure:", top))) "figure" else "table", style = FALSE,
+    h <- list(kind = if (any(grepl("^\\s*-\\s+(km_curves|forest_hr):", top))) "figure" else "table", style = FALSE,
               label = if (is.na(lab)) "" else trimws(lab))
   }
   assign(key, h, envir = .tpl_head_cache)
@@ -932,7 +933,7 @@
       same <- .same_unset(v, start)
       if (is.null(v) || isTRUE(same)) next
       if (is.na(same) && (identical(v, .tpl_untouched(start, type, x)) ||
-                            identical(as.character(unlist(v)), as.character(unlist(start))))) next
+                            .tpl_same_value(v, start, type, x))) next
       args[[x$name]] <- v
       next
     }
@@ -940,7 +941,7 @@
     if (is.null(v)) return(structure(list(), missing = x$name))
     # (the study's own value, as prefilled: left to the study)
     sv <- .tpl_study_value(study, x)
-    if (!is.null(sv) && identical(as.character(unlist(v)), as.character(unlist(sv)))) next
+    if (!is.null(sv) && .tpl_same_value(v, sv, type, x)) next
     args[[x$name]] <- v
   }
   args
@@ -1152,11 +1153,20 @@
   }, error = function(e) NULL)
 }
 
+# Whether a field says the same as another value of its argument: a table by
+# its rows (a map's names too), the others by their texts
+.tpl_same_value <- function(a, b, type, prm) {
+  if (identical(type, "table")) return(identical(.tpl_table_key(a, prm), .tpl_table_key(b, prm)))
+  identical(as.character(unlist(a)), as.character(unlist(b)))
+}
+
 # The args with one argument set (NULL, or the default itself: taken away)
 .tpl_set_arg <- function(args, prm, value) {
   args <- args %||% list()
   if (is.null(value) || (!isTRUE(prm$required) && identical(value, prm$default)) ||
       (!isTRUE(prm$required) && !is.null(prm$default) && !.is_unset(value) && !.is_unset(prm$default) &&
+       # (a map's names are what it says too: a statistic renamed is an edit)
+       identical(names(value), names(prm$default)) &&
        identical(unname(as.vector(value)), unname(as.vector(prm$default))))) {
     args[[prm$name]] <- NULL
   } else {

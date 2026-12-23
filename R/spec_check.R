@@ -137,16 +137,15 @@
     }
   }
   walk(unclass(d), "")
-  # a figure report's content key (`figure: {name, args}`, tflspec#835): the
-  # design has no layers to check; its name must be a figure content of
-  # tflspec's and its arguments the model's and the function's.  tflspec
-  # says (the report's `figure` part): its message, as the program's stop.
-  if (!is.null(d$figure)) {
+  # a figure drawn by a content function's card (`- km_curves: {...}`): the
+  # design has no layers to check; the card's arguments must be the model's
+  # and the function's, and the card the content alone.  tflspec says (the
+  # report's `figure` part): its message, as the program's stop.
+  if (!is.null(.fig_card_name(d)) && !is.null(p)) {
     r <- tryCatch({
-      # the report as the study has it (its data steps too), else the key alone
-      y <- if (!is.null(p)) .code_output(p, id)
-      o <- if (!is.null(y)) .code_content(y) else tflspec::tfl_output(id, "figure", template = NULL)
-      o$figure <- d$figure
+      # the report as the study has it (its data steps too)
+      y <- .code_output(p, id)
+      o <- .code_content(y)
       suppressMessages(suppressWarnings(
         tflspec::tfl_content_code(o, study = .content_study(o, y$study))))
     }, error = function(e) e)
@@ -243,7 +242,7 @@
                do.call(rbind, c(list(.problem_rows(character(), character(),
                                                    character(), character(),
                                                    character())),
-                                lapply(figs, function(f) .check_fig(f, p$fig_designs[[f]], p)))),
+                                lapply(figs, function(f) .check_fig(f, .fig_list(p, f), p)))),
                .check_programs(p, ids, af),
                .check_fig_ards(s, ids))
   rownames(out) <- NULL

@@ -82,13 +82,25 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   if (startsWith(src, "import:")) return(list(kind = "import", file = sub("^import:", "", src)))
   # a template figure with analyses of its own (forest_hr): the ARD it
   # makes, though its report row says nothing (derived here, not saved)
-  # (a report with the content key `figure: {name, args}` too, tflspec#835)
-  if ((!is.null(.tpl_of(x, output_id)) || !is.null(.fig_list(x, output_id)$figure)) &&
+  # (a report drawn by a content function's card too, `- forest_hr: {...}`)
+  if ((!is.null(.tpl_of(x, output_id)) || !is.null(.fig_card_name(.fig_list(x, output_id)))) &&
       .makes_ard(x, output_id)) {
     return(list(kind = "own", id = output_id))
   }
   list(kind = "none")
 }
+
+# The content function card of a figure's design (`- km_curves: {...}`,
+# `- forest_hr: {...}`, tflspec's figure content functions): its function's
+# name, else NULL
+.fig_card_name <- function(design) {
+  for (it in design$content %||% list()) {
+    fn <- if (!is.list(it)) NULL else if (!is.null(it$fn)) it$fn else if (length(it) == 1L) names(it)
+    if (length(fn) == 1L && fn %in% .fig_content_fn_names) return(fn)
+  }
+  NULL
+}
+.fig_content_fn_names <- c("km_curves", "forest_hr")
 
 # The lines of a figure's program that put its ARD in `ard` (none without a
 # source)

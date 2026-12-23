@@ -342,7 +342,7 @@
     listing = unclass(tflspec::tfl_listing_spec(na(.ai_example_listing()))),
     study = list(study_id = "XYZ-001",
                  title = "A made-up study (tflspec's oncology sample data)"))
-  r <- suppressMessages(tflspec::tfl_yaml_from_sheets(sheets, dir, overwrite = TRUE, figures = "items"))
+  r <- suppressMessages(tflspec::tfl_yaml_from_sheets(sheets, dir, overwrite = TRUE))
   unlink(file.path(dir, "spec", "_not_converted.yml"))
   # (the figure: its template report, written as such)
   f1 <- file.path(dir, "spec", "outputs", "F-1.yml")

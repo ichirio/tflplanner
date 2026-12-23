@@ -296,6 +296,19 @@
   "text"
 }
 
+# A default whose entries are R (value_labels: {SEX: !r study$codelists$SEX}):
+# tfl_arg_defs() gives each as its text with the tag "r"; here as the R value
+# a report's own argument has, so that a table's cell shows its code and an
+# edit of another row writes it back as it was
+.def_r_values <- function(v) {
+  if (inherits(v, "tfl_tagged")) {
+    if (!identical(attr(v, "tag"), "r")) return(v)
+    return(tflspec::tfl_r(paste(as.character(unlist(v$value)), collapse = "\n")))
+  }
+  if (is.list(v) && !is.object(v)) v[] <- lapply(v, .def_r_values)
+  v
+}
+
 # A template's defs as the parameters its card reads (name, type, doc,
 # choices, default ..., and the def's own): a default tagged !study is the
 # study key it reads, one tagged !fixed a parameter the card does not show
@@ -310,7 +323,7 @@
     tagged <- inherits(dv, "tfl_tagged")
     vals <- d$values
     list(name = n,
-         default = if (identical(kind, "value")) (if (tagged) dv$value else dv),
+         default = if (identical(kind, "value")) (if (tagged) dv$value else .def_r_values(dv)),
          # (a typical value to edit, written in a new full report only)
          sample = d[["sample"]],
          required = isTRUE(d$required),

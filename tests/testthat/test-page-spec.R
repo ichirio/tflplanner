@@ -208,7 +208,7 @@ test_that("the study's token goes to study.yml tokens:, edited on the default co
   s <- .pgs_set_token(.pgs_set_token(q, NA, "COMPANY", NULL), NA, "STATUS", NULL)
   expect_false(any(grepl("^tokens:", s$spec$text[["study.yml"]])))
   # (back: the file as it was)
-  expect_identical(texts_changed(p, .pgs_set_token(q, NA, "COMPANY", "Sample Pharma")), character())
+  expect_identical(texts_changed(p, .pgs_set_token(q, NA, "COMPANY", "ACME Pharma")), character())
 })
 
 test_that("the form: a card a function, the arguments with a value first, labels with the argument", {

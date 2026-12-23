@@ -417,6 +417,19 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
       this.setAttribute('data-bs-popper-config', '{\"strategy\":\"fixed\"}');
     }
   });
+  // the menu stays inside the window and scrolls in itself: opened over the
+  // button when there is more room there (Popper turns it over once it does
+  // not fit below)
+  $(document).on('show.bs.dropdown', '.rp-make-left', function(e) {
+    var tg = e.target, menu = $(tg).siblings('.dropdown-menu')[0];
+    if (!menu || !on()) return;
+    var r = tg.getBoundingClientRect();
+    var bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rp-top')) || 0;
+    var below = window.innerHeight - r.bottom, above = r.top - bar;
+    var room = below >= 320 ? below : Math.max(below, above);
+    menu.style.maxHeight = Math.min(Math.round(window.innerHeight * .6), Math.max(120, Math.floor(room) - 12)) + 'px';
+    menu.style.overflowY = 'auto';
+  });
 })();
 "
 

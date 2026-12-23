@@ -3,7 +3,6 @@ name: f_km_fn
 label: "KM curves: function version (a sample; use f_km)"
 ai: false
 extends: [page_standard, style_figure]
-figure: km_curves
 params:
   from:
     role: records
@@ -160,6 +159,17 @@ analysis:
     data: adsl_sub
     variables: ["{by}"]
     formats: "{formats}"
+content:
+  # the figure: km_curves() of the analysis's ARD and the model it fits, its arguments the params
+  - km_curves:
+      by: "{by}"
+      time: "{time}"
+      censor: "{censor}"
+      time_unit: "{time_unit}"
+      x_label: "{x_label}"
+      y_label: "{y_label}"
+      axis_title_width: "{axis_title_width}"
+      legend: "{legend}"
 page:
   titles: ~
   footnotes: ~

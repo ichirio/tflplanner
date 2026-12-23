@@ -1,7 +1,7 @@
 # A figure's ARD (#293): where it comes from (the report row's
 # ard_source: own, table:<id>, import:<file>), the program's lines that put
-# it in `ard`, the check of its source, and the sample's F-14-2-3, which
-# prints T-14-2-2's medians.
+# it in `ard`, the check of its source, and the sample's F-14-2-2, which
+# reads T-14-2-2's ARD for its number at risk.
 
 # (slow: its tests write study folders or start the app -- run on CI
 # and locally with NOT_CRAN=true, not in CRAN's check)
@@ -52,53 +52,49 @@ test_that("a figure's ARD source: own, a table's, none; nothing else", {
   expect_identical(.fig_ard_source(p, "F-1"), list(kind = "table", id = "T-2"))
 })
 
-test_that("the sample's F-14-2-3 reads T-14-2-2's ARD in its data section", {
+test_that("the sample's F-14-2-2 reads T-14-2-2's ARD before its content; F-14-2-3 (a template) reads none", {
   s <- fig_ard_study()
   p <- s$planner
-  expect_identical(.fig_ard_source(p, "F-14-2-3"), list(kind = "table", id = "T-14-2-2"))
-  code <- program_code(p, "F-14-2-3")
-  i_data <- grep("^# ---- data ", code)
+  expect_identical(.fig_ard_source(p, "F-14-2-2"), list(kind = "table", id = "T-14-2-2"))
+  code <- program_code(p, "F-14-2-2")
+  i_data <- grep("^# ---- data", code)
   i_ard <- which(code == "ard <- read_ard(\"T-14-2-2\")")
-  # (the ADaM data is read once, in the study's setup: the data section
-  # derives its set from the `adtte` that is there)
-  i_adam <- grep("^adtte_sub <- adtte", code)[1L]
+  i_content <- grep("^# ---- content", code)
   expect_length(i_ard, 1L)
-  expect_false(any(grepl("^adtte <- readRDS", code)))
-  expect_true(i_data < i_ard && i_ard < i_adam)
+  expect_true(i_data < i_ard && i_ard < i_content)
   # (the table's own file: read_ard() says to run its ARD program when
   # there is none)
   expect_match(code[i_ard - 1L], "made by programs/ard/T-14-2-2.R", fixed = TRUE)
-  # the medians: one annotate a arm, its number the ARD's; the hazard
-  # ratios: the estimate and its CI on one line (#311)
-  expect_identical(sum(grepl("ard_value(ard, \"KM\", \"prob\", \"estimate\", TRT01A = ",
-                             code, fixed = TRUE)), 2L)
-  expect_identical(sum(grepl("ard_value(ard, \"HR\", \"TRT01A\", \"conf.high\", level = ",
-                             code, fixed = TRUE)), 1L)
+  # the number at risk is the table's: the figure's code reads `ard`
+  expect_true(any(grepl("tfl_km_risk(ard, ", code, fixed = TRUE)))
   expect_false(inherits(tryCatch(parse(text = code), error = function(e) e), "error"))
   # no source: no ARD read
-  p0 <- set_fig_ard_source(p, "F-14-2-3", NULL)
-  expect_false(any(grepl("^ard <- ", program_code(p0, "F-14-2-3"))))
-  # its own: it has a model item and no item that makes an ARD, so it reads none
-  # (tflspec, SR1204)
+  p0 <- set_fig_ard_source(p, "F-14-2-2", NULL)
+  expect_false(any(grepl("^ard <- ", program_code(p0, "F-14-2-2"))))
+  # its own: F-14-2-3 has a model item and no item that makes an ARD, so it
+  # reads none (tflspec, SR1204)
   po <- set_fig_ard_source(p, "F-14-2-3", "own")
   expect_false("ard <- read_ard(\"F-14-2-3\")" %in% program_code(po, "F-14-2-3"))
-  # a figure that reads no ARD and has none: no lines at all
+  # a figure that reads no ARD and has none: no lines at all (F-14-2-1, its
+  # own R; F-14-2-3, a report of the series' KM template, draws from its data)
   expect_null(.fig_ard_lines(p, "F-14-2-1"))
+  expect_identical(.fig_ard_source(p, "F-14-2-3")$kind, "none")
+  expect_null(.fig_ard_lines(p, "F-14-2-3"))
 })
 
 test_that("a figure whose ARD has no rows yet says which and how to make it", {
   skip_if_not_installed("ggsurvfit")
   s <- fig_ard_study()
   # (its table's ARD not made: an official run stopped half way, say)
-  r <- suppressMessages(preview_figure(s, "F-14-2-3", max_px = 600))
+  r <- suppressMessages(preview_figure(s, "F-14-2-2", max_px = 600))
   expect_match(r$error, "The ARD of T-14-2-2 has no rows yet: make it", fixed = TRUE)
 })
 
-test_that("the preview prints the table's medians", {
+test_that("the preview of a figure that reads the table's ARD, and of a template figure that reads none", {
   skip_if_not_installed("ggsurvfit")
   s <- fig_ard_study()
   suppressMessages(update_study_ard(s, "T-14-2-2"))
-  r <- preview_figure(s, "F-14-2-3", max_px = 600)
+  r <- preview_figure(s, "F-14-2-2", max_px = 600)
   expect_null(r$error)
   expect_true(file.exists(r$png))
   expect_identical(nrow(r$problems), 0L)
@@ -106,9 +102,13 @@ test_that("the preview prints the table's medians", {
   # of its header, big-endian); the size said is the saved one
   w <- function(f) sum(as.integer(readBin(f, "raw", 24L)[17:20]) * 256^(3:0))
   expect_lte(w(r$png), 600)
-  full <- preview_figure(s, "F-14-2-3")
+  full <- preview_figure(s, "F-14-2-2")
   expect_gt(w(full$png), 600)
   expect_equal(r$size$dpi, full$size$dpi)
+  # (F-14-2-3 is a report of the series' KM template: no ARD to make first)
+  t3 <- preview_figure(s, "F-14-2-3", max_px = 600)
+  expect_null(t3$error)
+  expect_true(file.exists(t3$png))
 })
 
 test_that("a table deleted: the figure's check says so", {
@@ -117,29 +117,28 @@ test_that("a table deleted: the figure's check says so", {
   # deleted: report_info() of a missing id is the default row (a table), so
   # the id itself is looked for
   expect_false(.is_table(p, "T-99"))
-  expect_error(set_fig_ard_source(p, "F-14-2-3", "table:T-99"), "not a table")
+  expect_error(set_fig_ard_source(p, "F-14-2-2", "table:T-99"), "not a table")
   s$planner <- remove_output(p, "T-14-2-2")
-  pr <- .fig_ard_problems(s, "F-14-2-3")
+  pr <- .fig_ard_problems(s, "F-14-2-2")
   expect_identical(pr$severity, "error")
   expect_match(pr$problem, "T-14-2-2 is not a table of the study [(]deleted")
   # the figures reading a table, for the delete dialog
-  # (F-14-2-2's own code reads it too)
-  expect_identical(.figs_reading_table(p, "T-14-2-2"), c("F-14-2-2", "F-14-2-3"))
+  expect_identical(.figs_reading_table(p, "T-14-2-2"), "F-14-2-2")
   # a table that is: nothing to say
   s$planner <- p
-  expect_identical(nrow(.fig_ard_problems(s, "F-14-2-3")), 0L)
+  expect_identical(nrow(.fig_ard_problems(s, "F-14-2-2")), 0L)
 })
 
 test_that("the study review lists a figure's ARD source problem as F04, with its place", {
   s <- fig_ard_study()
   rv <- function(s, lang = "en") {
-    r <- study_review(s, "F-14-2-3", data = "none", lang = lang)
+    r <- study_review(s, "F-14-2-2", data = "none", lang = lang)
     r[r$rule %in% "F04", , drop = FALSE]
   }
   expect_identical(nrow(rv(s)), 0L)
   # a table that is gone: F04, on the report row
   rep <- s$planner$sheets$report
-  rep$ard_source[rep$output_id %in% "F-14-2-3"] <- "table:T-GONE"
+  rep$ard_source[rep$output_id %in% "F-14-2-2"] <- "table:T-GONE"
   s$planner$sheets$report <- rep
   r <- rv(s)
   expect_identical(r$rule, "F04")
@@ -174,7 +173,9 @@ test_that("a template figure with analyses of its own reads its own ARD; one wit
   expect_identical(.fig_ard_source(q, "F-9-1")$kind, "table")
   # a figure's source is its row's, as before
   expect_identical(.fig_ard_source(p, "F-14-2-4")$kind, "own")
-  expect_identical(.fig_ard_source(p, "F-14-2-3")$kind, "table")
+  expect_identical(.fig_ard_source(p, "F-14-2-2")$kind, "table")
+  # a template figure that makes no ARD (the KM template's model is no ARD item)
+  expect_identical(.fig_ard_source(p, "F-14-2-3")$kind, "none")
 })
 
 test_that("preview_figure() draws a template figure as a figure of its own code: its program's data part", {

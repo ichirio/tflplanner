@@ -767,8 +767,12 @@
                         shiny::div(class = "small text-muted mt-2", t("Reading the run's reports..."))))
     }
     o <- rv$p$outputs
-    .combine_panes(x$rows, sets = batch_sets(rv$p),
-                   sections = stats::setNames(as.character(o$section), o$output_id), t = t)
+    shiny::tagList(
+      if (identical(attr(x$rows, "spec"), "study")) shiny::div(
+        class = "alert alert-warning py-1 px-2 small mb-2",
+        t("This run has no copy of its SPEC that can be read: the titles and numbers are those of the study's SPEC as it is now.")),
+      .combine_panes(x$rows, sets = batch_sets(rv$p),
+                     sections = stats::setNames(as.character(o$section), o$output_id), t = t))
   })
   shiny::observeEvent(input$batch_combine_ids, {
     x <- cmb()
