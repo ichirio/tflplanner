@@ -366,17 +366,26 @@
       page = if (identical(input$page_right, "code")) "code" else "report_spec",
       "outputs")
   })
+  # Whether the report list's page is the one shown: the builder, once the
+  # server opens it, reaches input$nav a round trip later (`to_make`)
+  to_make <- shiny::reactiveVal(FALSE)
+  shiny::observeEvent(input$nav, to_make(FALSE), priority = 100)
+  on_list <- shiny::reactive(!to_make() && identical(input$nav %||% "outputs", "outputs"))
   # a page: its top tab, and for a report's, its step (and the step's tab)
   go <- function(where) {
     # (`adata`: the analysis data, step 1; `data` is the Data tab's name)
     step <- switch(where, adata = "data", ard = "ard",
                    tables = , lf = , content = "content",
                    report_spec = "page", NULL)
-    if (is.null(step)) return(bslib::nav_select("nav", where))
+    if (is.null(step)) {
+      to_make(FALSE)
+      return(bslib::nav_select("nav", where))
+    }
     # (a template report has no ARD step: its step 1 is the content's)
     if (identical(step, "ard") && !is.null(current()) && !is.null(.tpl_of(rv$p, current()))) {
       step <- "content"
     }
+    if (!identical(shiny::isolate(input$nav), "make")) to_make(TRUE)
     bslib::nav_select("nav", "make")
     bslib::nav_select("step", step)
     if (identical(step, "page")) bslib::nav_select("page_right", "spec")
