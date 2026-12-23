@@ -196,3 +196,20 @@ test_that("6-6-2-1: the kind list tells the two Bedrock entrances apart by the w
   ch <- names(.ai_settings_kind_choices(identity))
   expect_true(all(c("Amazon Bedrock, bedrock-mantle (bedrock)", "Amazon Bedrock, bedrock-runtime (bedrock_runtime)") %in% ch))
 })
+
+test_that("6-6-2-4: a new key, or a saved change of the connection, empties its last test", {
+  ring <- local_settings()
+  res <- list(model = "claude-opus-5-5", seconds = 1.2, input_tokens = 12L, output_tokens = 4L)
+  .ai_api_last_test_set("my-api", result = res)
+  expect_true(.ai_api_last_test("my-api")$ok)
+  .ai_api_key_store("my-api", "fake-new-key")
+  expect_null(.ai_api_last_test("my-api"))
+  # (the other connections keep theirs)
+  .ai_api_last_test_set("company-bedrock", result = res)
+  .ai_api_key_store("my-api", "fake-newer-key")
+  expect_true(.ai_api_last_test("company-bedrock")$ok)
+  # a changed address, model, auth or region: saved again
+  .ai_api_last_test_set("my-api", result = res)
+  tfl_ai_api_connection_save("my-api", "anthropic", model = "claude-sonnet-5-5")
+  expect_null(.ai_api_last_test("my-api"))
+})
