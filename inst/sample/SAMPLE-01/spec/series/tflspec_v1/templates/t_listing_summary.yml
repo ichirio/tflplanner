@@ -332,7 +332,7 @@ derive:
   col_header_keys: {value: "{across}"}
   col_header_must: {value: ""}
   col_header_off: {value: ""}
-  ls_header: {if: "{col_header}", then: "{col_header}", else: "{col_header_auto}"}
+  ls_header: {header: "{col_header}", auto: "{col_header_auto}", fit_keys: "{col_header_keys}", fit_must: "{col_header_must}"}
   # a page's name: page_heading, else a token a page column, a line each
   # ("{PARAMCD}\n{TRT01A}"; ls_rb is a closing brace)
   ls_rb: {value: "}}"}

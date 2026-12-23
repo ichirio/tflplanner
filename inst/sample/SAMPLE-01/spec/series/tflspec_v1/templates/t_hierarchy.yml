@@ -536,7 +536,7 @@ derive:
   hierarchy_off_total: {if: "{total}", then: "", else: "{total_label}"}
   hierarchy_off_rd: {if: "{risk_diff}", then: "", else: risk_diff}
   col_header_off: {value: ["{hierarchy_off_total}", "{hierarchy_off_rd}"]}
-  hierarchy_header: {if: "{col_header}", then: "{col_header}", else: "{col_header_auto}"}
+  hierarchy_header: {header: "{col_header}", auto: "{col_header_auto}", fit_keys: "{col_header_keys}", fit_must: "{col_header_must}"}
   # plan_sort's keys: the overall row, the outer level by its own count (not
   # for one level), the levels' own rows before those under them, then the
   # most frequent first, the label last; the count is the column
