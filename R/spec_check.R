@@ -30,19 +30,23 @@
   v <- tryCatch(yaml::yaml.load(txt), error = function(e) NULL)
   if (is.list(v) || is.character(v)) as.character(unlist(v))
 }
-# ... and the cell as one condition: a list's joined by `&`, an "or" in
-# brackets (a `# ...` item, whose the next ones are, left out); any other
-# cell as it is
+# ... and the cell as one condition: a list's joined by `&`, as R reads each
+# (its comments left out, an "or" or an `if` in brackets); NA when it has
+# none.  A cell that is no list, or has an item that is not R: as it is
 .where_text <- function(txt) {
   x <- if (length(txt) == 1L && !is.na(txt)) .cell_list(txt)
   if (is.null(x)) return(txt)
-  x <- x[!is.na(x) & nzchar(trimws(x)) & !grepl("^\\s*#[^\n]*$", x)]
-  if (length(x) < 2L) return(if (length(x)) x else NA_character_)
-  x <- vapply(x, function(v) {
-    e <- tryCatch(str2lang(v), error = function(err) NULL)
-    if (is.call(e) && as.character(e[[1L]])[1L] %in% c("|", "||")) paste0("(", v, ")") else v
-  }, "")
-  paste(x, collapse = " & ")
+  e <- tryCatch(lapply(x[!is.na(x)], function(v) as.list(parse(text = v, keep.source = FALSE))),
+                error = function(err) NULL)
+  if (is.null(e)) return(txt)
+  e <- unlist(e, recursive = FALSE)
+  if (!length(e)) return(NA_character_)
+  paste(vapply(e, function(v) {
+    d <- deparse1(v)
+    open <- length(e) > 1L && is.call(v) &&
+      as.character(v[[1L]])[1L] %in% c("|", "||", "if", "function", "~", "?")
+    if (open) paste0("(", d, ")") else d
+  }, ""), collapse = " & ")
 }
 
 # Does R read it?  NULL, or the parser's message

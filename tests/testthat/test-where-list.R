@@ -15,6 +15,16 @@ test_that("the cell is one condition where the app needs one", {
   expect_identical(.where_text(w), "A == 1 & (B > 0 | C)")
   expect_identical(.where_text("A == 1"), "A == 1")
   expect_true(is.na(.where_text(NA_character_)))
+  # a comment behind a condition does not take the next one with it
+  expect_identical(.cond_put_pop("['A == 1 # first', 'B > 0']", 'SAFFL == "Y"'), 'SAFFL == "Y" & A == 1 & B > 0')
+  # no condition in the list: the analysis set's alone, never `& NA`
+  for (none in c("[]", "['# condition of the report']")) {
+    expect_true(is.na(.where_text(none)))
+    expect_identical(.cond_put_pop(none, 'SAFFL == "Y"'), 'SAFFL == "Y"')
+  }
+  # an item that is not R: the cell as it is, its terms not known
+  expect_identical(.where_text("['A ==', 'B > 0']"), "['A ==', 'B > 0']")
+  expect_null(.cond_terms("['A ==', 'B > 0']"))
   d <- data.frame(USUBJID = 1:4, A = c(1, 1, 2, 1), B = c(1, 0, 1, 0), C = c(FALSE, TRUE, TRUE, FALSE))
   expect_identical(.rows_where(d, w)$USUBJID, 1:2)
   expect_length(.cond_terms(w), 2L)

@@ -180,8 +180,9 @@
 # A condition's terms: what `&` joins, outermost first (NULL when it does
 # not read as R)
 .cond_terms <- function(where) {
+  where <- .where_text(where)
   if (.is_blank(where)) return(list())
-  e <- tryCatch(str2lang(.where_text(where)), error = function(err) NULL)
+  e <- tryCatch(str2lang(where), error = function(err) NULL)
   if (is.null(e)) return(NULL)
   out <- list()
   while (is.call(e) && identical(e[[1L]], as.name("&"))) {
