@@ -247,40 +247,16 @@ test_that("a table's rework is at the top of the Content step, once", {
   expect_true(at("rework_data") < at("ard_outline"))
 })
 
-test_that("post_header: an emptied field goes back to the default, a text argument in general keeps ''", {
-  ph <- list(name = "post_header", default = "{col}", required = FALSE)
+test_that("a text argument: an emptied field goes back to the default, a text argument in general keeps ''", {
+  ph <- list(name = "total_label", default = "Total", required = FALSE)
   # (the field's own value for an empty field is NULL; "" is taken the same)
   expect_null(.tpl_value("", "text", ph))
-  expect_length(.tpl_set_arg(list(post_header = "x {col}"), ph, .tpl_value("  ", "text", ph)), 0L)
+  expect_length(.tpl_set_arg(list(total_label = "x Total"), ph, .tpl_value("  ", "text", ph)), 0L)
   # a value stays
-  expect_identical(.tpl_set_arg(list(), ph, "Post {col}"), list(post_header = "Post {col}"))
+  expect_identical(.tpl_set_arg(list(), ph, "Post Total"), list(total_label = "Post Total"))
   # not text arguments in general: "" is a value (sd_missing)
   sm <- list(name = "sd_missing", default = "NA", required = FALSE)
   expect_identical(.tpl_set_arg(list(), sm, ""), list(sd_missing = ""))
-})
-
-test_that("post_header: the soft warning says which, or nothing", {
-  expect_identical(.tpl_header_checked, "post_header")
-  nocol <- "The header has no {col}: each category's column gets the same text."
-  braces <- "The header's braces don't match: it prints as typed."
-  expect_null(.tpl_header_problem("{col}"))
-  expect_null(.tpl_header_problem("Post {col}"))
-  expect_null(.tpl_header_problem("{col1} / {col2}"))
-  expect_null(.tpl_header_problem("Post\\n{col}"))
-  expect_null(.tpl_header_problem("{{col}}"))
-  expect_identical(.tpl_header_problem("Post-baseline"), nocol)
-  expect_identical(.tpl_header_problem("{n}"), nocol)
-  expect_identical(.tpl_header_problem("{col"), braces)
-  expect_identical(.tpl_header_problem("col}"), braces)
-  expect_identical(.tpl_header_problem("{col}}"), braces)
-  expect_identical(.tpl_header_problem("}{col}{"), braces)
-  expect_identical(.tpl_header_problem("{{col}"), braces)
-  # blank, or another argument: nothing
-  expect_null(.tpl_header_problem(""))
-  expect_null(.tpl_header_problem(NULL))
-  expect_null(.tpl_header_problem("no braces", name = "heading"))
-  # both texts have their Japanese
-  for (m in c(nocol, braces)) expect_false(identical(tr(m, "ja"), m))
 })
 
 test_that("the Japanese says one word for post-baseline", {
@@ -307,7 +283,7 @@ test_that("a template report's preview is its content run on its ARD, not the st
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-TPL", "table", label = "Shift",
                            template = list(name = "tflspec_v1/t_shift",
                                            args = list(population = "SAF", by = "TRT01A",
-                                                       post_header = "Worst: {col}"))), "SAF")
+                                                       missing_label = "Worst"))), "SAF")
   s$planner <- .spec_add_output(s$planner, o, label = "Shift", population = "SAF")
   s <- suppressMessages(save_study(s, home = home))
   # a template report is drawn by its content; a plain table of the ARD, not
