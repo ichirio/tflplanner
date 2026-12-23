@@ -3,6 +3,9 @@
 
 header_study <- function(home) {
   s <- suppressMessages(sample_study_copy(home))
+  # (its copy of the series: tflspec's as installed)
+  file.copy(list.files(tflspec::tfl_series_dir("tflspec_v1"), full.names = TRUE),
+            file.path(tflspec::.study_series_root(s$path), "tflspec_v1"), recursive = TRUE, overwrite = TRUE)
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output(
     "T-HDR", "table", label = "Demographics",
     template = list(name = "tflspec_v1/t_summary",
