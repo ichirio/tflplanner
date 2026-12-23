@@ -411,3 +411,32 @@ test_that("files added in the Data tab are copied into the folder and get a cata
     expect_true(any(grepl("In the data catalog now: ADAE", note_texts(shown), fixed = TRUE)))
   })
 })
+
+test_that("a new study's data files added as .xpt: its rows take them at once, in data.yml too", {
+  skip_if_not_installed("haven")
+  home <- local_home()
+  s <- suppressMessages(new_study("UP", home = home))
+  d <- ard_rows(s$planner, "datasets", "")
+  expect_identical(d$path[d$dataset == "ADSL"], "data/adam/adsl.rds")
+  shown <- watch_screen()
+  shiny::testServer(server_for("UP"), {
+    rv <- session$userData$rv
+    session$setInputs(nav = "data", data_pill = "adam")
+    up <- file.path(withr_tempdir(), "upload")
+    dir.create(up)
+    haven::write_xpt(data.frame(USUBJID = "S-1"), file.path(up, "adsl.xpt"), name = "ADSL")
+    haven::write_xpt(data.frame(USUBJID = "S-1"), file.path(up, "adqs.xpt"), name = "ADQS")
+    session$setInputs(data_upload = data.frame(name = c("adsl.xpt", "adqs.xpt"),
+                                               datapath = file.path(up, c("adsl.xpt", "adqs.xpt")),
+                                               stringsAsFactors = FALSE))
+    ds <- ard_rows(rv$p, "datasets", "")
+    expect_identical(ds$path[ds$dataset == "ADSL"], "data/adam/adsl.xpt")
+    expect_identical(ds$path[ds$dataset == "ADQS"], "data/adam/adqs.xpt")
+    # (a dataset with no file stays as the study has it)
+    expect_identical(ds$path[ds$dataset == "ADAE"], "data/adam/adae.rds")
+    expect_true(any(grepl("In the data catalog now: ADSL", note_texts(shown), fixed = TRUE)))
+    # nothing else was unsaved: saved, so the programs and the preview read it
+    expect_false(session$userData$dirty())
+    expect_true(any(grepl("adsl.xpt", readLines(file.path(rv$study$path, "spec", "data.yml")), fixed = TRUE)))
+  })
+})

@@ -2,13 +2,18 @@
 # app_server()'s environment (.srv_part()); what it makes is copied back
 # there for the parts after it (.srv_keep()).
 .srv_data_run <- function() {
-  # the data files the catalog (ARD tab > datasets) does not have yet go in
+  # the data files the catalog (ARD tab > datasets) does not have yet go in,
+  # and a row whose file came in another form (a new study's adsl.rds, an
+  # adsl.xpt put in the folder) takes the file that is there, as when the
+  # study is opened
   # (nobody edited anything: a study that was saved is saved again)
   to_catalog <- function() {
     if (!has_study()) return()
     was_clean <- !isTRUE(dirty())
-    p2 <- guarded(catalog_add_files(rv$p, data_files()))
-    added <- attr(p2, "added")
+    dl <- .datasets_as_delivered(rv$p, rv$study$path)
+    p2 <- guarded(catalog_add_files(dl$planner, data_files()))
+    if (is.null(p2)) return()
+    added <- c(dl$changed$dataset, attr(p2, "added"))
     if (!length(added)) return()
     attr(p2, "added") <- NULL
     rv$p <- p2
