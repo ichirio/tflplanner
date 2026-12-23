@@ -912,6 +912,35 @@
     }
     out
   }
+  # The fields that say a value is not accepted, by card path: sent to the
+  # page (message and typed text), and again when the card is drawn again
+  bform_problems <- list()
+  # (the card's id in the form drawn, as its fields have it)
+  field_card <- function(path) paste0("b", bform$n, "_card_", gsub("[^A-Za-z0-9_]", "_", path))
+  field_problems <- function(path, probs) {
+    fid <- function(a) paste0(field_card(path), "__", a)
+    for (a in setdiff(names(bform_problems[[path]]), names(probs))) {
+      session$sendCustomMessage("rp-field-problem", list(id = fid(a), msg = NULL))
+    }
+    for (a in names(probs)) {
+      session$sendCustomMessage("rp-field-problem", list(
+        id = fid(a), msg = .card_problem_text(probs[[a]], t), value = attr(probs[[a]], "value")))
+    }
+    bform_problems[[path]] <<- if (length(probs)) probs
+    invisible()
+  }
+  shiny::observeEvent(rv$bver, {
+    for (path in names(bform_problems)) {
+      probs <- bform_problems[[path]]
+      session$onFlushed(function() {
+        for (a in names(probs)) {
+          session$sendCustomMessage("rp-field-problem", list(
+            id = paste0(field_card(path), "__", a), msg = .card_problem_text(probs[[a]], t),
+            value = attr(probs[[a]], "value")))
+        }
+      }, once = TRUE)
+    }
+  }, ignoreInit = TRUE)
   # (an item's whole arguments, with what its card says put in)
   form_item_args <- function(it, v) {
     if (isTRUE(attr(v, "special"))) return(.special_args_put(it$args, v))
@@ -935,6 +964,10 @@
         if (is.null(cur)) next
         it$args <- cur$args
       }
+      # (a value the definition does not accept: the field says so, red, with
+      # the typed text kept; the spec keeps the last accepted value.  A field
+      # now right is cleared)
+      field_problems(path, attr(now[[path]], "problems"))
       args <- form_item_args(it, now[[path]])
       if (.args_same_r(fn, args, it$args %||% list())) next
       p2 <- guarded(.builder_item_write(rv$p, bform$id, fn, args, k))

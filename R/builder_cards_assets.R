@@ -410,6 +410,21 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
   });
   // a card's mark and Revert after a write, without drawing the form again
   $(document).on('shiny:connected', function() {
+    // a field whose value the definition does not accept: red, the message
+    // under it, the typed text kept (msg null: back to normal)
+    Shiny.addCustomMessageHandler('rp-field-problem', function(x) {
+      var el = document.getElementById(x.id);
+      if (!el) return;
+      var f = $(el);
+      f.siblings('.rp-field-msg').remove();
+      if (x.msg) {
+        if (typeof x.value === 'string' && el.type !== 'number') el.value = x.value;
+        f.addClass('is-invalid');
+        f.after($(document.createElement('div')).addClass('invalid-feedback d-block rp-field-msg').text(x.msg));
+      } else {
+        f.removeClass('is-invalid');
+      }
+    });
     Shiny.addCustomMessageHandler('rp-card-mark', function(x) {
       var head = $('#' + x.card + ' > .rp-card-head');
       if (!head.length) return;

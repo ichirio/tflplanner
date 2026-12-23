@@ -133,6 +133,7 @@ reference:
       - preview_figure
       - set_fig_ard_source
       - step_code
+      - set_card_arg
       - page_arg
       - preview_code
   - title: Reviewing a study
