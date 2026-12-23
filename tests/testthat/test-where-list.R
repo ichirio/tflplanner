@@ -1,0 +1,27 @@
+# A data row with two conditions (a figure's parameter and the report's own
+# `where`) is a YAML list in the sheet's cell: a study with one is read back
+# after its files changed outside the app, and a condition R cannot read is
+# still named.
+
+test_that("each condition of a list is read as R of its own", {
+  expect_null(.parse_problem("['PARAMCD == \"OS\"', 'AVAL > 0']"))
+  expect_match(.parse_problem("['PARAMCD == \"OS\"', 'AVAL > ']"), "2:0")
+  expect_null(.parse_problem("AVAL[1] > 0"))
+  expect_match(.parse_problem("[AVAL"), "1:1")
+})
+
+test_that("a figure with its own condition is taken in when the files changed outside", {
+  home <- local_home()
+  suppressMessages(sample_study_copy(home))
+  s <- open_study("SAMPLE-01", home = home)
+  f <- file.path(s$path, "spec/outputs/F-14-2-2.yml")
+  # (the Kaplan-Meier template's row reads one parameter; the report adds)
+  writeLines(c("spec_version: 3", "id: F-14-2-2", "kind: figure", "label: KM plot",
+               "template:", "  name: tflspec_v1/f_km", "  population: SAF", "  param: TTSKIN",
+               "  by: TRT01A", "  where: !r AVAL > 0"), f)
+  s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  expect_identical(s$spec$status, "adopted")
+  expect_null(s$spec$problems)
+  d <- s$planner$ard$analysis_data
+  expect_match(d$where[d$output_id == "F-14-2-2" & grepl("AVAL", d$where)], "PARAMCD.*AVAL > 0")
+})
