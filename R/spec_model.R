@@ -1154,7 +1154,10 @@
 # tokens, its orientation; #1203).  Key as .spec_items()'s.
 .resolved_cache <- new.env(parent = emptyenv())
 .resolved_last <- function(output, study) {
-  key <- list(output, study, .series_copy_state(study$dir))
+  copy <- .series_copy_state(study$dir)
+  # (no copy of the series: read from elsewhere, whose files no key follows)
+  if (is.null(copy)) return(tflspec::tfl_resolve_output(output, study))
+  key <- list(output, study, copy)
   if (!is.null(.resolved_cache$key) && identical(.resolved_cache$key, key)) return(.resolved_cache$value)
   r <- tflspec::tfl_resolve_output(output, study)
   .resolved_cache$key <- key
