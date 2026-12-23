@@ -348,3 +348,15 @@ test_that("R01: a study header that prints the report's title ({OUTPUT_TITLE}) g
   testthat::local_mocked_bindings(tfl_report_tokens = function(...) stop("read"), .package = "tflspec")
   expect_false(.title_token_reader(p2)("T1"))
 })
+
+test_that("R01: a report whose page prints its title has one; without a label it has none", {
+  local_home()
+  # the sample study: every report is its template's, the page the series'
+  expect_false("R01" %in% review_problems(suppressMessages(sample_study_copy())$planner, lang = "en")$rule)
+  # reports with no template, one with no label
+  p <- add_output(new_planner(), "T1", type = "table", description = "one")
+  p <- add_output(p, "T2", type = "table")
+  s <- suppressMessages(new_study("RT", planner = p))
+  r <- review_problems(open_study("RT")$planner, lang = "en")
+  expect_identical(r$output_id[r$rule == "R01"], "T2")
+})

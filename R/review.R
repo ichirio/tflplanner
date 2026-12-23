@@ -819,13 +819,31 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
   facts
 }
 
-# A reader of whether a report's page shows its title by a token: the
-# study's header or titles band prints {OUTPUT_TITLE} (the report's label)
-# and the report has one -- though no title line is written out.  The
+# A reader of whether a report's page prints a title.  The report is read
+# resolved, with its template and the study's page, as its program is: its
+# tokens then have OUTPUT_TITLE (the report's label) when a line of the page
+# prints it, and its titles are the ones the program writes.  The sheets hold
+# neither for a study whose header is its series' page.
+.title_token_reader <- function(p) {
+  from_sheets <- .title_token_sheets(p)
+  sp <- tryCatch(.code_spec(p), error = function(e) NULL)
+  function(id) {
+    if (is.null(sp$outputs[[id]])) return(from_sheets(id))
+    tryCatch({
+      r <- .resolved_last(sp$outputs[[id]], sp$study)
+      v <- tflspec::tfl_report_tokens(r, study = sp$study)["OUTPUT_TITLE"]
+      (!is.na(v) && nzchar(trimws(v))) ||
+        any(nzchar(trimws(unlist(lapply(unclass(r$page$titles), unlist)))))
+    }, error = function(e) from_sheets(id))
+  }
+}
+
+# The same from the sheets alone, for a planner with no spec: the study's
+# header or titles band prints {OUTPUT_TITLE} and the report has one.  The
 # bands are read once and the spec object made once (at most), not per
 # report: a review reads every report.  ({OUTPUT_LABEL} is the report's
 # number, made from its id when blank: not a title.)
-.title_token_reader <- function(p) {
+.title_token_sheets <- function(p) {
   says <- any(vapply(c("header", "titles"), function(band) {
     d <- .study_band(p, band)
     !is.null(d) && nrow(d) > 0L &&
