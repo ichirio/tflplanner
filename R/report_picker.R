@@ -471,6 +471,8 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
       lab <- ifelse(nzchar(d$title), paste(d$output_id, d$title), d$output_id)
       ch <- c(stats::setNames(names(fixed), unname(unlist(fixed))),
               stats::setNames(d$output_id, lab))
+      if (identical(ch, last$ch)) return()
+      last$ch <- ch
       set_compact(choices = ch, selected = shiny::isolate(now()), server = FALSE)
     })
     shiny::observeEvent(now(), {

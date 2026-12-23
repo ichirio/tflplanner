@@ -1834,18 +1834,37 @@ $(document).on('shiny:connected', function() {
 # row, which is put under the control) and `extra` (its Revert).  Nothing
 # under the label overlaps the control.
 .tpl_arg_marks_line <- function(w, extra = NULL) {
-  # (in one box: a row put after the field is one of the pieces itself, and
-  # find() looks under the pieces)
-  q <- htmltools::tagQuery(shiny::div(class = "rp-tpl-arg-field", w))
-  marks <- q$find(".rp-tpl-arg-marks")
-  if (!length(marks$selectedTags())) return(w)
-  q$resetSelected()
-  none <- q$find(".none-row")
-  moved <- none$selectedTags()
-  if (length(moved)) none$remove()
-  q$resetSelected()
-  q$find(".rp-tpl-arg-marks")$append(moved, extra)
-  q$allTags()
+  # (walked by hand: htmltools::tagQuery() took a fifth of the time of
+  # drawing a card with many arguments, #1203)
+  has <- function(x, cls) {
+    k <- if (inherits(x, "shiny.tag")) x$attribs[names(x$attribs) %in% "class"]
+    length(k) && cls %in% strsplit(paste(unlist(k), collapse = " "), "[ ]+")[[1L]]
+  }
+  found <- FALSE
+  moved <- list()
+  # the controls taken out, and whether the label's line is there
+  take <- function(x) {
+    if (has(x, "none-row")) {
+      moved[[length(moved) + 1L]] <<- x
+      return(NULL)
+    }
+    if (has(x, "rp-tpl-arg-marks")) found <<- TRUE
+    over(x, take)
+  }
+  put <- function(x) {
+    if (has(x, "rp-tpl-arg-marks")) return(shiny::tagAppendChildren(x, moved, extra))
+    over(x, put)
+  }
+  over <- function(x, f) {
+    if (inherits(x, "shiny.tag")) {
+      x$children <- over(x$children, f)
+    } else if (is.list(x) && (is.null(attr(x, "class")) || inherits(x, "shiny.tag.list"))) {
+      x[] <- lapply(x, f)
+    }
+    x
+  }
+  out <- take(shiny::div(class = "rp-tpl-arg-field", w))
+  if (found) put(out) else w
 }
 
 # The value a report's card draws for an argument (`prm`, its parameter;
@@ -2009,6 +2028,41 @@ $(document).on('shiny:connected', function() {
   if (from < 0L || to < 0L) return(html)
   # (the hash is 32 characters)
   paste0(substr(html, 1L, from + nchar(head) + 31L), substring(html, to))
+}
+
+# Are two cards, as tags (nothing made HTML yet), the same but for the field
+# of argument `a` and for which folds are open?  TRUE only when their HTML
+# would be: everything a field shows -- its value, the choices it offers, its
+# badge -- is in its tags.  FALSE is no answer: the HTML says (.tpl_card_but())
+.tpl_card_same <- function(x, y, a = NULL) {
+  if (identical(x, y)) return(TRUE)
+  if (is.function(x) && is.function(y)) return(.tpl_hook_same(x, y))
+  if (!is.list(x) || !is.list(y) || length(x) != length(y) || !identical(names(x), names(y)) ||
+      !identical(class(x), class(y))) return(FALSE)
+  # (the field between its two marks: the marks say what is around it)
+  if (!is.null(a) && length(x) == 3L && is.character(x[[1L]]) && identical(x[[1L]], y[[1L]]) &&
+      identical(x[[3L]], y[[3L]]) && startsWith(x[[1L]][1L], sprintf("<!--rpa:%s:", a))) return(TRUE)
+  if (inherits(x, "shiny.tag") && identical(x$name, "details") && identical(y$name, "details")) {
+    x$attribs$open <- NULL
+    y$attribs$open <- NULL
+    if (length(x$attribs) != length(y$attribs)) return(FALSE)
+  }
+  for (i in seq_along(x)) if (!.tpl_card_same(x[[i]], y[[i]], a)) return(FALSE)
+  TRUE
+}
+
+# bslib puts functions of its own in a card (its style sheet, the Bootstrap
+# version it asks for), made anew at each call: the same when their code and
+# the plain values they were made with are.  Another package's: not said
+.tpl_hook_same <- function(x, y) {
+  ns <- asNamespace("bslib")
+  if (is.primitive(x) || is.primitive(y) || !identical(topenv(environment(x)), ns) ||
+      !identical(topenv(environment(y)), ns) || !identical(x, y, ignore.environment = TRUE)) return(FALSE)
+  made <- function(f) {
+    e <- environment(f)
+    Filter(is.atomic, mget(sort(ls(e)), envir = e))
+  }
+  identical(environment(x), environment(y)) || identical(made(x), made(y))
 }
 
 # A value a field says that is not its current one but is one a write of it

@@ -215,6 +215,16 @@
     stringsAsFactors = FALSE)
 }
 
+# Whether a table's content has a function of a series that makes the whole
+# plan (tflspec_v1's sample_dm_table()): its table has no table_plan() of its
+# own, and tflspec refuses a content with both
+.content_makes_plan <- function(its) {
+  any(vapply(setdiff(.content_fns(its), .plan_verbs), function(fn) {
+    e <- .schema_entry_of(fn)
+    identical(e$stage, "mapping") && is.null(e$figure)
+  }, NA))
+}
+
 # The items the builder's rows stand for, as written back: table_plan()'s
 # roles from `tb` (the report's own tables row as edited), plan_levels(),
 # plan_labels() and plan_nest() from `vr` (the variables rows as edited;
@@ -240,7 +250,7 @@
   new$rows <- .item_arg_from_r("table_plan", "rows", .role_value(tb$rows[1L]))
   lab <- .role_value(tb$label[1L])
   if (is.null(lab)) new$label <- NULL else new["label"] <- list(.item_arg_from_r("table_plan", "label", lab))
-  if (!same("table_plan", new, tp)) {
+  if (!same("table_plan", new, tp) && !.content_makes_plan(its)) {
     out[[length(out) + 1L]] <- list(fn = "table_plan", args = new)
   }
   vars <- unique(c(vr_was$variable, vr$variable))
