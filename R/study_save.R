@@ -87,9 +87,11 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
 }
 
 # `first`: what the caller itself writes in the study's spec/ (an import's
-# series), done as the save's first write, so that it is put back with it
+# series), done as the save's first write, so that it is put back with it;
+# `stops`: "ask" stops a save that would make programs newly stop
+# (R/save_stops.R)
 .save_study <- function(study, home, base = NULL, spec = "check", fill_widths = FALSE,
-                        first = NULL) {
+                        first = NULL, stops = "save") {
   # (a save of this folder that did not finish is put back first; one going
   # on stops this one)
   .check_unfinished_save(study$path)
@@ -131,7 +133,8 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   # the commit: until then an error rolls the folder back.  Another computer
   # may count a save an hour old as ended and put the files back: before
   # each group of writes the journal is still this save's, or it stops.
-  job <- .journal_new(study$meta$study_id, .save_snapshot(root), home)
+  snap <- .save_snapshot(root)
+  job <- .journal_new(study$meta$study_id, snap, home)
   key <- .journal_key(root)
   .saving[[key]] <- TRUE
   on.exit(rm(list = key, envir = .saving), add = TRUE)
@@ -193,17 +196,19 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
     for (i in seq_along(progs)) {
       f <- file.path(root, lay[["programs_tfl"]], progs[[i]])
       id <- p$outputs$output_id[i]
-      state <- .program_state(p, id, f)
+      # (its key once: the state, and the record below)
+      def <- .program_def_md5(p, id)
+      state <- .program_state(p, id, f, def)
       if (state %in% c("current", "todo")) {
         # (recorded as current for this definition: the next state needs no
         # program made again)
-        rec(f, .program_checksum(readLines(f, warn = FALSE, encoding = "UTF-8")), .program_def_md5(p, id))
+        rec(f, .program_checksum(readLines(f, warn = FALSE, encoding = "UTF-8")), def)
         files[nrow(files) + 1L, ] <- list(f, "unchanged")
         next
       }
       still_mine()
       if (state == "edited") .back_up_edited(f, root)
-      rec(f, .write_program(.program_code_last(p, id), f), .program_def_md5(p, id))
+      rec(f, .write_program(.program_code_last(p, id), f), def)
       .save_step("program")
       files[nrow(files) + 1L, ] <- list(f, if (state == "edited") "rewritten" else "written")
     }
@@ -230,6 +235,11 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
                    .save_study_helpers(root),
                    .save_batch_programs(p, root))
   })
+  # (before the commit: stopped here, the folder is put back as it was)
+  if (identical(stops, "ask")) {
+    s <- .newly_stopping(root, files, snap, progs)
+    if (nrow(s)) stop(.save_stops_condition(s))
+  }
   study$meta <- .read_meta(root)[.study_fields()]
   # (the programs' checksums by their inputs, for the next session's first
   # save: R/program_hashes.R)

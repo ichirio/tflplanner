@@ -250,7 +250,7 @@ test_that("every template of the study's series makes its report in an official 
                                            events = list(list(id = "ANY", label = "Any adverse event", where = "TRUE",
                                                               data = "rec_sub"))),
                    f_scatter_ref = list(where = 'PARAMCD == "ALT" & AVISIT == "BASELINE"'))
-  typed <- list(population = "SAF", by = "TRT01A", value = "AVAL", across = "AVISIT", param_var = "PARAMCD",
+  typed <- list(population = "SAF", by = "TRT01A", ref = "Control", value = "AVAL", across = "AVISIT", param_var = "PARAMCD",
                 columns = list(list(vars = "USUBJID"), list(vars = "AEDECOD"), list(vars = "AESEV")),
                 events = list(list(label = "Any adverse event", where = "TRUE")))
   # (the samples of the series -- `ai: false`, sample_*: not a report's

@@ -290,7 +290,7 @@
   "The group variable; one curve a group." = "Variable that splits the curves",
   "The group variable; a line a group (ADSL's, added to rec_sub)." = "Variable that splits the lines",
   "The treatment variable compared." = "Group",
-  "The breaks of the time axis (and the times of the number at risk); none for ggplot2's." = "Time axis ticks",
+  "The breaks of the time axis (and the times of the number at risk); none - every 3 months, 4 weeks, 1 year or 7 days by the time unit, a longer step when there would be more than 12 steps." = "Time axis ticks",
   # (f_rate_plot, f_scatter_ref: a name another figure uses for another meaning)
   "The group variable; a point a group in each row." = "Variable that splits the points",
   "The group variable; a colour a group (ADSL's, added to rec_sub)." = "Variable that colours the points",
