@@ -1333,6 +1333,42 @@
   .error_view(conditionMessage(e), t)
 }
 
+# A save that stopped, on screen: that nothing was saved (a save that stops
+# puts the files back, R/save_journal.R), the report it stopped at and the
+# argument as its card's heading names it, then the error.  `p`: the
+# planner that was not saved, `was`: as last saved.
+.save_refused_text <- function(e, p, was = NULL, t = identity) {
+  at <- .save_refused_at(conditionMessage(e), p, was)
+  lead <- if (is.null(at)) {
+    t("Nothing was saved.")
+  } else if (is.null(at$field)) {
+    sprintf(t("Nothing was saved. Report %s:"), at$report)
+  } else {
+    sprintf(t("Nothing was saved. Report %s, %s:"), at$report, .tpl_arg_heading(at$field, t))
+  }
+  paste(lead, .error_text(e, t))
+}
+
+# The template report whose own reading gives the error `msg` (the ones
+# changed since the last save first), and the argument (its param) the
+# message names; NULL: none does.
+.save_refused_at <- function(msg, p, was = NULL) {
+  out <- p$spec$outputs
+  ids <- Filter(function(id) !is.null(.tpl_of(p, id)), names(out))
+  same <- vapply(ids, function(id) identical(out[[id]], was$spec$outputs[[id]]), NA)
+  for (id in c(ids[!same], ids[same])) {
+    m <- tryCatch({
+      tflspec::tfl_template_to_spec(out[[id]], p$spec$study)
+      NULL
+    }, error = conditionMessage)
+    if (!identical(m, msg)) next
+    prm <- .tpl_params(.tpl_of(p, id)$name)
+    named <- vapply(prm, function(a) grepl(paste0(": ", a$name, ":"), msg, fixed = TRUE), NA)
+    return(list(report = id, field = if (any(named)) prm[[which(named)[1L]]]))
+  }
+  NULL
+}
+
 # The editor step a template's argument is drawn in (#514): "data" (the
 # analysis data: which records), "ard" (what is computed), "content" (how it
 # is shown) or "page" (the page's titles).  A series template's definition
