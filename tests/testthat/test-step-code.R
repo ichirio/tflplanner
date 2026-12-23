@@ -39,10 +39,11 @@ test_that("a figure whose content is its code: its datasets read, its code, repo
   code <- program_code(p, "F-1")
   expect_true(any(grepl("^adsl <- ", code)) && any(grepl("^advs <- ", code)))
   expect_true("content <- ggplot2::ggplot(advs)" %in% code)
-  # the study's setup has read them: the program does not
+  # the study's setup has read them: the program lists what it uses by the
+  # setup's names (SR0117) and reads nothing
   with_setup()
   setup_code <- program_code(p, "F-1")
-  expect_false(any(grepl("^(adsl|advs) <- ", setup_code)))
+  expect_identical(grep("^(adsl|advs) <- ", setup_code, value = TRUE), "advs <- study$adam$advs")
   expect_true("content <- ggplot2::ggplot(advs)" %in% setup_code)
   .code_context$opts <- NULL
   expect_true("content <- report_content(content)" %in% code)
@@ -101,9 +102,9 @@ test_that("a listing: its data step's code, then its columns as defined", {
   # read once (its blank-as-NA line is not another read)
   expect_identical(sum(startsWith(code, "adsl <- readRDS(")), 1L)
   expect_silent(parse(text = code))
-  # the study's setup has read it: the program does not
+  # the study's setup has read it: the program names it (SR0117), no more
   with_setup()
-  expect_identical(sum(grepl("^adsl <- ", program_code(p, "L-1"))), 0L)
+  expect_identical(grep("^adsl <- ", program_code(p, "L-1"), value = TRUE), "adsl <- study$adam$adsl")
 })
 
 test_that("report_content() and report_data() check what the code left", {
