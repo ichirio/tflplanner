@@ -63,6 +63,9 @@
 .save_shows_nothing_new <- function(mine, saved, now = .spec_now(mine)) {
   if (!.same_planner(mine, saved)) return(FALSE)
   if (is.null(mine$spec) || is.null(saved$spec)) return(identical(mine$spec, saved$spec))
+  # (a report whose file is new: some screens read the spec as it is, and
+  # had none of it)
+  if (!setequal(names(mine$spec$where), names(saved$spec$where))) return(FALSE)
   stamps <- c("created", "updated", "tflplanner")
   view <- function(sp) {
     sp$base <- sp$meta <- NULL

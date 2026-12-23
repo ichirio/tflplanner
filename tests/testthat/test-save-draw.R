@@ -122,15 +122,17 @@ test_that("what another session saved meanwhile is drawn", {
     })
     session$setInputs(save = 1L)
     other <- suppressMessages(open_study(s$path))
-    other$planner <- title(other$planner, ids[2L], "Theirs")
+    other$planner <- set_sheet_rows(other$planner, "titles", ids[2L], data.frame(line = "1", center = "Theirs"))
     suppressMessages(save_study(other))
     rv$p <- title(rv$p, ids[1L], "Mine")
     session$flushReact()
     k$p <- 0L
+    k$p <- 0L
     session$setInputs(save = 2L)
     expect_gt(k$p, 0L)
-    d <- rv$p$outputs
-    expect_identical(d$description[match(ids, d$output_id)], c("Mine", "Theirs"))
+    expect_false(session$userData$dirty())
+    expect_identical(rv$p$outputs$description[match(ids[1L], rv$p$outputs$output_id)], "Mine")
+    expect_identical(sheet_rows(rv$p, "titles", ids[2L])$center[1L], "Theirs")
   }))
 })
 
@@ -152,6 +154,10 @@ test_that("a change only the spec holds is something new", {
   f <- grep("outputs/", names(q$spec$text), value = TRUE)[1L]
   q$spec$text[[f]] <- c("# a note", q$spec$text[[f]])
   expect_false(.save_shows_nothing_new(p, q))
+  # a report whose file the spec had not
+  q <- p
+  q$spec$where <- q$spec$where[-1L]
+  expect_false(.save_shows_nothing_new(q, p, .spec_now(p)))
   q <- p
   q$outputs$description[1L] <- "Another"
   expect_false(.save_shows_nothing_new(p, q))
