@@ -1,13 +1,12 @@
-# The column header as the builder's form: a small table with the table's
-# columns -- the row-header columns, then the value columns -- one row a
-# header line (rtfreporter's plan_col_header(lines = ): one element a line).
-# A line's value columns: the same text on each, one cell per value of a
-# key (a spanner), one cell over them all, nothing -- or cell by cell, each
-# cell over one or more neighbouring values of the first column variable
-# (`TRT01A = Placebo | TRT01A = ...`).  The form is a view of the
-# `col_header` sheet's rows; a header it cannot show (positions, a
-# KEY = value of another variable, styled row-header cells) is left to the
-# sheet's own grid.
+# The column header as a form: a small table with the table's columns -- the
+# row-label columns, then the value columns, all alike -- one row a header
+# line (rtfreporter's plan_col_header(lines = ): one element a line).  A line
+# holds its cells as the `col_header` sheet writes them: `at`, the columns a
+# cell is over (the parts of `cols`: a column's name, `.values`, `KEY =
+# value`), `span` (a cell over `.values` made for each column, for each value
+# of a key, or one), its text and its style.  Nothing is put another way, so a
+# header only opened is written back as it was; where a cell stands in the
+# table is worked out for the screen alone (header_layout()).
 
 # A text cell's spaces (tflspec's rule for its text columns): leading or
 # trailing spaces count only inside quotes ("  Total"), so that the stray
@@ -56,145 +55,228 @@
   })
 }
 
-# The rows of a report's col_header as the form's lines, or NULL when the
-# form cannot show them.  A line: `line`, `stub` (text per row-header
-# column, named; or one text over them all when `merge`), `merge`, `mode`
-# ("each", "key", "all", "none", "cells"), `key`, `text`, `align`, `bold`,
-# `border_bottom` (the value cells'); for "cells", `segments`: each a list
-# of `levels` (values of `key`, the first column variable) and `text`.
+.header_style <- c("align", "bold", "border_top", "border_bottom")
+.no_text <- function(x) is.null(x) || !length(x) || is.na(x[1L]) || !nzchar(x[1L])
+.header_cell <- function(at, text = NA_character_, span = NA_character_, like = NULL) {
+  cell <- list(at = at, span = span, text = text)
+  for (k in .header_style) cell[[k]] <- like[[k]] %||% NA_character_
+  cell
+}
+
+# The value columns of the table, one row each: `name` (its own, "A____F" for
+# two keys: rtfreporter's), and its value of each key.  `levels`: the values of
+# each key, in their order (outermost first); `names`: the columns the table
+# has, when it is known (a combination may be missing)
+.header_glue <- "____"
+header_leaves <- function(levels, names = NULL) {
+  levels <- Filter(length, levels)
+  if (!length(levels)) return(data.frame(name = character(), stringsAsFactors = FALSE))
+  d <- rev(expand.grid(rev(levels), stringsAsFactors = FALSE, KEEP.OUT.ATTRS = FALSE))
+  d <- cbind(name = do.call(paste, c(unname(as.list(d)), sep = .header_glue)), d,
+             stringsAsFactors = FALSE)
+  if (length(names) && any(d$name %in% names)) d <- d[d$name %in% names, , drop = FALSE]
+  rownames(d) <- NULL
+  d
+}
+
+# "KEY = value" as c(KEY, value), or NULL
+.header_kv <- function(sel, keys) {
+  for (k in keys) {
+    pat <- paste0("^", gsub("([.])", "\\\\\\1", k), "\\s*=\\s*")
+    if (grepl(pat, sel)) return(c(k, trimws(sub(pat, "", sel))))
+  }
+  NULL
+}
+
+# The rows of a report's col_header as the form's lines (`line`, `cells`), or
+# NULL when the form cannot show them (columns by their position, a value of
+# a variable that is no column variable, two cells over `.values`)
 header_read <- function(rows, keys = character()) {
   if (is.null(rows) || !nrow(rows)) return(list())
   r <- as.data.frame(rows, stringsAsFactors = FALSE)
-  for (k in c("line", "cols", "span", "text", "align", "bold", "border_top",
-              "border_bottom")) if (!k %in% names(r)) r[[k]] <- NA_character_
+  for (k in .header_cols) if (!k %in% names(r)) r[[k]] <- NA_character_
   ln <- suppressWarnings(as.integer(r$line))
   if (anyNA(ln) || anyNA(r$cols)) return(NULL)
-  simple <- function(x) grepl("^[A-Za-z.][A-Za-z0-9._]*$", x)
-  # a cell over values of the first column variable: "K = a | K = b"
-  key1 <- if (length(keys)) keys[[1L]] else NA_character_
-  kv_levels <- function(cols) {
-    if (is.na(key1)) return(NULL)
-    parts <- trimws(strsplit(cols, "|", fixed = TRUE)[[1L]])
-    pat <- paste0("^", gsub("([.])", "\\\\\\1", key1), "\\s*=\\s*")
-    if (!length(parts) || !all(grepl(pat, parts))) return(NULL)
-    trimws(sub(pat, "", parts))
-  }
+  known <- function(x) x == ".values" || grepl("^[A-Za-z.][A-Za-z0-9._]*$", x) ||
+    !is.null(.header_kv(x, keys)) || (!grepl("=", x, fixed = TRUE) && grepl(.header_glue, x, fixed = TRUE))
   out <- list()
   for (l in sort(unique(ln))) {
     d <- r[ln == l, , drop = FALSE]
-    kv <- lapply(d$cols, kv_levels)
-    is_kv <- !vapply(kv, is.null, NA)
-    if (any(is_kv)) {
-      # cell by cell: no other value cell, no span, one style for them all
-      cells <- d[is_kv, , drop = FALSE]
-      if (any(d$cols == ".values") || any(!is.na(cells$span)) ||
-          any(!is.na(cells$border_top))) return(NULL)
-      sty <- unique(cells[c("align", "bold", "border_bottom")])
-      if (nrow(sty) > 1L) return(NULL)
-      stub <- d[!is_kv, , drop = FALSE]
-      parts <- strsplit(stub$cols, "\\s*\\|\\s*")
-      if (!all(vapply(parts, function(p) all(simple(p)), NA))) return(NULL)
-      if (any(!is.na(stub$span)) ||
-          any(!is.na(unlist(stub[c("align", "bold", "border_top", "border_bottom")]))))
-        return(NULL)
-      merge <- nrow(stub) == 1L && length(parts[[1L]]) > 1L
-      if (!merge && any(lengths(parts) > 1L)) return(NULL)
-      stub_text <- if (merge) stats::setNames(.text_from_cell(stub$text), paste(parts[[1L]], collapse = " | ")) else
-        stats::setNames(.text_from_cell(stub$text), unlist(parts))
-      out[[length(out) + 1L]] <- list(
-        line = l, stub = stub_text, merge = merge, mode = "cells", key = key1,
-        text = NA_character_,
-        segments = lapply(which(is_kv), function(i)
-          list(levels = kv[[i]], text = .text_from_cell(d$text[i]))),
-        align = sty$align[1L], bold = sty$bold[1L],
-        border_bottom = sty$border_bottom[1L])
-      next
-    }
-    val <- d[d$cols == ".values", , drop = FALSE]
-    stub <- d[d$cols != ".values", , drop = FALSE]
-    if (nrow(val) > 1L) return(NULL)
-    # row-header cells: plain column names, one cell each or one over all,
-    # no span and no styling of their own
-    parts <- strsplit(stub$cols, "\\s*\\|\\s*")
-    if (!all(vapply(parts, function(p) all(simple(p)), NA))) return(NULL)
-    if (any(!is.na(stub$span)) ||
-        any(!is.na(unlist(stub[c("align", "bold", "border_top", "border_bottom")]))))
-      return(NULL)
-    merge <- nrow(stub) == 1L && length(parts[[1L]]) > 1L
-    if (!merge && any(lengths(parts) > 1L)) return(NULL)
-    stub_text <- if (merge) stats::setNames(.text_from_cell(stub$text), paste(parts[[1L]], collapse = " | ")) else
-      stats::setNames(.text_from_cell(stub$text), unlist(parts))
-    if (nrow(val)) {
-      if (!is.na(val$border_top)) return(NULL)
-      sp <- val$span
-      mode <- if (is.na(sp)) "all" else if (sp == "each") "each" else
-        if (sp %in% keys || simple(sp)) "key" else return(NULL)
-      key <- if (mode == "key") sp else NA_character_
-    } else {
-      mode <- "none"
-      key <- NA_character_
-    }
-    out[[length(out) + 1L]] <- list(
-      line = l, stub = stub_text, merge = merge, mode = mode, key = key,
-      text = if (nrow(val)) .text_from_cell(val$text) else NA_character_,
-      align = if (nrow(val)) val$align else NA_character_,
-      bold = if (nrow(val)) val$bold else NA_character_,
-      border_bottom = if (nrow(val)) val$border_bottom else NA_character_)
+    cells <- lapply(seq_len(nrow(d)), function(i) {
+      cell <- list(at = trimws(strsplit(as.character(d$cols[i]), "|", fixed = TRUE)[[1L]]),
+                   span = as.character(d$span[i]), text = .text_from_cell(as.character(d$text[i])))
+      for (k in .header_style) cell[[k]] <- as.character(d[[k]][i])
+      cell
+    })
+    ok <- vapply(cells, function(x) {
+      all(vapply(x$at, known, NA)) &&
+        (is.na(x$span) || (identical(x$at, ".values") && x$span %in% c("each", "one", keys)))
+    }, NA)
+    if (!all(ok) || sum(vapply(cells, function(x) ".values" %in% x$at, NA)) > 1L) return(NULL)
+    out[[length(out) + 1L]] <- list(line = l, cells = cells)
   }
   out
 }
 
 # The form's lines back into col_header rows (lines renumbered 1, 2, ...)
 header_write <- function(lines) {
+  or_na <- function(x) if (.no_text(x)) NA_character_ else x
   rows <- list()
-  blank <- function(x) is.null(x) || !length(x) || is.na(x[1L]) || !nzchar(x[1L])
-  for (i in seq_along(lines)) {
-    l <- lines[[i]]
-    st <- l$stub %||% character()
-    for (k in seq_along(st)) {
-      rows[[length(rows) + 1L]] <- data.frame(
-        line = as.character(i), cols = names(st)[k], span = NA_character_,
-        text = if (blank(st[[k]])) NA_character_ else .text_to_cell(st[[k]]),
-        align = NA_character_, bold = NA_character_,
-        border_top = NA_character_, border_bottom = NA_character_,
-        stringsAsFactors = FALSE)
-    }
-    if (identical(l$mode, "cells")) {
-      # one row a cell with something to print, over its values
-      for (sg in l$segments %||% list()) {
-        if (blank(sg$text) || !length(sg$levels)) next
-        rows[[length(rows) + 1L]] <- data.frame(
-          line = as.character(i),
-          cols = paste(paste(l$key, "=", sg$levels), collapse = " | "),
-          span = NA_character_, text = .text_to_cell(sg$text),
-          align = if (blank(l$align)) NA_character_ else l$align,
-          bold = if (blank(l$bold)) NA_character_ else l$bold,
-          border_top = NA_character_,
-          border_bottom = if (blank(l$border_bottom)) NA_character_ else l$border_bottom,
-          stringsAsFactors = FALSE)
-      }
-    } else if (!identical(l$mode, "none")) {
-      rows[[length(rows) + 1L]] <- data.frame(
-        line = as.character(i), cols = ".values",
-        span = switch(l$mode, each = "each",
-                      key = if (blank(l$key)) NA_character_ else l$key,
-                      NA_character_),
-        text = if (blank(l$text)) NA_character_ else .text_to_cell(l$text),
-        align = if (blank(l$align)) NA_character_ else l$align,
-        bold = if (blank(l$bold)) NA_character_ else l$bold,
-        border_top = NA_character_,
-        border_bottom = if (blank(l$border_bottom)) NA_character_ else l$border_bottom,
-        stringsAsFactors = FALSE)
-    }
+  for (i in seq_along(lines)) for (cell in lines[[i]]$cells) {
+    d <- data.frame(line = as.character(i), cols = paste(cell$at, collapse = " | "),
+                    span = or_na(cell$span),
+                    text = if (.no_text(cell$text)) NA_character_ else .text_to_cell(cell$text),
+                    stringsAsFactors = FALSE)
+    for (k in .header_style) d[[k]] <- or_na(cell[[k]])
+    rows[[length(rows) + 1L]] <- d
   }
-  if (!length(rows)) {
-    return(data.frame(line = character(), cols = character(), span = character(),
-                      text = character(), align = character(), bold = character(),
-                      border_top = character(), border_bottom = character()))
-  }
+  if (!length(rows)) return(.header_df(NULL)[.header_cols])
   out <- do.call(rbind, rows)
   rownames(out) <- NULL
   out
+}
+
+# The columns (numbers: the row-label columns `stub`, then the value columns
+# `leaves`) a part of `at` names
+.header_at <- function(sel, stub, leaves) {
+  ns <- length(stub)
+  if (sel == ".values") return(ns + seq_len(max(1L, nrow(leaves))))
+  if (sel %in% stub) return(match(sel, stub))
+  if (sel %in% leaves$name) return(ns + match(sel, leaves$name))
+  kv <- .header_kv(sel, setdiff(names(leaves), "name"))
+  if (is.null(kv)) integer() else ns + which(leaves[[kv[1L]]] == kv[2L])
+}
+
+# What a value cell of its own is over on this line: a value of the first key
+# (`KEY = value`), or one column when the line is that fine (`depth` 2: a line
+# of a key further in; one of its cells names a column)
+.header_units <- function(line, leaves) {
+  keys <- setdiff(names(leaves), "name")
+  if (!length(keys)) return(character())
+  fine <- identical(line$depth, 2L) || any(unlist(lapply(line$cells, `[[`, "at")) %in% leaves$name)
+  if (length(keys) > 1L && fine) leaves$name else
+    paste(keys[1L], "=", unique(leaves[[keys[1L]]]))
+}
+
+# Where a line's cells stand: a list in the columns' order, each `k` (the
+# cell's number in the line; NA: no cell there yet), `at`, `from` and `to`.
+# NULL when they do not stand side by side (a cell over columns apart, two
+# over one column).  A cell over columns the table has not (any more) has no
+# place: attribute `gone`
+header_layout <- function(line, stub, leaves) {
+  n <- length(stub) + max(1L, nrow(leaves))
+  taken <- rep(NA_integer_, n)
+  gone <- integer()
+  for (k in seq_along(line$cells)) {
+    at <- sort(unique(unlist(lapply(line$cells[[k]]$at, .header_at, stub, leaves))))
+    if (!length(at)) {
+      gone <- c(gone, k)
+      next
+    }
+    if (any(diff(at) != 1L) || any(!is.na(taken[at]))) return(NULL)
+    taken[at] <- k
+  }
+  # the columns no cell is over: a place of its own each, in the line's units
+  units <- c(stub, .header_units(line, leaves))
+  if (!nrow(leaves)) units <- c(stub, ".values")
+  out <- list()
+  i <- 1L
+  while (i <= n) {
+    k <- taken[i]
+    if (is.na(k)) {
+      hit <- Filter(function(u) i %in% .header_at(u, stub, leaves), units)
+      at <- .header_at(hit[[1L]], stub, leaves)
+      if (min(at) < i || any(!is.na(taken[at])) || any(diff(at) != 1L)) {
+        # (a part of a unit is taken: the column alone)
+        hit <- leaves$name[i - length(stub)]
+        at <- i
+      }
+      out[[length(out) + 1L]] <- list(k = NA_integer_, at = hit[[1L]], from = i, to = max(at))
+    } else {
+      out[[length(out) + 1L]] <- list(k = k, at = line$cells[[k]]$at, from = i,
+                                      to = max(which(taken == k)))
+    }
+    i <- out[[length(out)]]$to + 1L
+  }
+  structure(out, gone = gone)
+}
+
+# How a line's value columns are written: "each", "key" (a cell per value of
+# a key), "all" (one over them all, row-label columns with them or not),
+# "none" (no cell), "cells" (cell by cell)
+header_mode <- function(line, stub) {
+  val <- Filter(function(x) !all(x$at %in% stub), line$cells)
+  if (!length(val)) return("none")
+  whole <- Filter(function(x) ".values" %in% x$at, val)
+  if (!length(whole)) return("cells")
+  sp <- whole[[1L]]$span
+  if (is.na(sp) || sp == "one") "all" else if (sp == "each") "each" else "key"
+}
+
+# A line's value columns written another way, from what it said
+header_set_mode <- function(line, to, key, stub, leaves) {
+  now <- header_mode(line, stub)
+  if (identical(now, to) && !identical(to, "key")) return(line)
+  is_val <- vapply(line$cells, function(x) !all(x$at %in% stub), NA)
+  val <- line$cells[is_val]
+  keep <- line$cells[!is_val]
+  said <- Filter(function(x) !.no_text(x$text), val)
+  like <- if (length(said)) said[[1L]] else if (length(val)) val[[1L]]
+  text <- like$text %||% NA_character_
+  # (a cell over a row-label column too: that column gets a cell of its own)
+  own <- setdiff(unlist(lapply(val, `[[`, "at")), c(".values", leaves$name))
+  keep <- c(keep, lapply(intersect(own, stub), .header_cell, like = like))
+  keep <- keep[order(vapply(keep, function(x) match(x$at[1L], stub), 1L))]
+  keys <- setdiff(names(leaves), "name")
+  line$depth <- NULL
+  if (identical(to, "cells")) {
+    sp <- if (length(val)) val[[1L]]$span else NA_character_
+    if (length(keys) > 1L && (identical(now, "each") || sp %in% keys[-1L])) line$depth <- 2L
+    units <- .header_units(line, leaves)
+    new <- if (identical(now, "all")) list(.header_cell(units, text, like = like)) else
+      lapply(units, .header_cell, text = text, like = like)
+  } else {
+    new <- switch(to, none = list(),
+                  list(.header_cell(".values", text, switch(to, each = "each", key = key, NA_character_),
+                                    like = like)))
+  }
+  line$cells <- c(keep, new)
+  line
+}
+
+# The cell at place `p` of the line's layout made one with the next: any two
+# that stand side by side, row-label columns and value columns alike.  The
+# first text said is kept, and the first cell's style
+header_join <- function(line, p, stub, leaves) {
+  lay <- header_layout(line, stub, leaves)
+  if (is.null(lay) || p < 1L || p >= length(lay)) return(line)
+  two <- lay[c(p, p + 1L)]
+  ks <- vapply(two, `[[`, 1L, "k")
+  old <- line$cells[ks[!is.na(ks)]]
+  text <- Filter(Negate(.no_text), lapply(old, `[[`, "text"))
+  cell <- .header_cell(unlist(lapply(two, `[[`, "at")),
+                       if (length(text)) text[[1L]] else NA_character_,
+                       like = if (length(old)) old[[1L]])
+  .header_put(line, ks, list(cell))
+}
+
+# The cell at place `p` as one cell a part again: the text stays in the first
+header_split <- function(line, p, stub, leaves) {
+  lay <- header_layout(line, stub, leaves)
+  if (is.null(lay) || p < 1L || p > length(lay) || is.na(lay[[p]]$k)) return(line)
+  cell <- line$cells[[lay[[p]]$k]]
+  if (length(cell$at) < 2L) return(line)
+  .header_put(line, lay[[p]]$k, lapply(seq_along(cell$at), function(i)
+    .header_cell(cell$at[i], if (i == 1L) cell$text else NA_character_, like = cell)))
+}
+
+# cells in the place of those numbered `ks` (NA: none there yet, at the end)
+.header_put <- function(line, ks, new) {
+  ks <- ks[!is.na(ks)]
+  at <- if (length(ks)) min(ks) - 1L else length(line$cells)
+  rest <- setdiff(seq_along(line$cells), ks)
+  line$cells <- c(line$cells[rest[rest <= at]], new, line$cells[rest[rest > at]])
+  line
 }
 
 # The tokens a header cell of this table may carry: the column's keys
@@ -281,38 +363,8 @@ header_preset_sample <- function(d) {
   paste(one[nzchar(one)], collapse = "  /  ")
 }
 
-# A cell-by-cell line's cells over the values `lv` in their order: each
-# value in one cell (those not in any: a cell of their own, blank); a cell's
-# values kept together where they are neighbours, else split
-header_segments <- function(segments, lv) {
-  out <- list()
-  done <- character()
-  for (v in lv) {
-    if (v %in% done) next
-    hit <- Filter(function(sg) v %in% sg$levels, segments %||% list())
-    if (length(hit)) {
-      sg <- hit[[1L]]
-      # its values from here on that come one after another in `lv`
-      at <- match(v, lv)
-      run <- lv[at]
-      while (at + length(run) <= length(lv) && lv[at + length(run)] %in% sg$levels &&
-             !lv[at + length(run)] %in% done) {
-        run <- c(run, lv[at + length(run)])
-      }
-      out[[length(out) + 1L]] <- list(levels = run, text = sg$text)
-      done <- c(done, run)
-    } else {
-      out[[length(out) + 1L]] <- list(levels = v, text = NA_character_)
-      done <- c(done, v)
-    }
-  }
-  out
-}
-
 # Does any line's text use {n} (then the form asks whose n it is)?
 header_uses_n <- function(lines) {
-  txt <- unlist(lapply(lines, function(l)
-    c(l$text, unname(l$stub), vapply(l$segments %||% list(), function(sg)
-      if (is.null(sg$text)) NA_character_ else sg$text, ""))))
+  txt <- unlist(lapply(lines, function(l) lapply(l$cells, `[[`, "text")))
   any(grepl("\\{[nN][0-9]*(:[a-z]+)?\\}", txt[!is.na(txt)]))
 }

@@ -7,9 +7,10 @@ test_that("the presets read into the form's lines and back unchanged", {
     expect_true(.same_header(d, header_write(l)), label = nm)
   }
   l <- header_read(hp[["Arm / (N=n)"]], "TRT01A")
-  expect_identical(l[[2]]$stub, c(row_label = "Characteristic"))
-  expect_identical(l[[2]]$mode, "each")
-  expect_identical(l[[2]]$text, "(N={n})")
+  expect_identical(l[[2]]$cells[[1]]$at, "row_label")
+  expect_identical(l[[2]]$cells[[1]]$text, "Characteristic")
+  expect_identical(header_mode(l[[2]], "row_label"), "each")
+  expect_identical(l[[2]]$cells[[2]]$text, "(N={n})")
 })
 
 test_that("a spanner over a key, merged row-header columns, a line with no value cell", {
@@ -20,11 +21,10 @@ test_that("a spanner over a key, merged row-header columns, a line with no value
                   bold = c(NA, "TRUE", NA, NA),
                   border_bottom = c(NA, "single", NA, NA))
   l <- header_read(d, c("TRT01A", "SEX"))
-  expect_true(l[[1]]$merge)
-  expect_identical(l[[1]]$mode, "key")
-  expect_identical(l[[1]]$key, "TRT01A")
-  expect_identical(l[[2]]$mode, "none")
-  expect_identical(names(l[[2]]$stub), c("a", "b"))
+  expect_identical(l[[1]]$cells[[1]]$at, c("a", "b"))
+  expect_identical(header_mode(l[[1]], c("a", "b")), "key")
+  expect_identical(l[[1]]$cells[[2]]$span, "TRT01A")
+  expect_identical(header_mode(l[[2]], c("a", "b")), "none")
   expect_true(.same_header(d, header_write(l)))
 })
 
@@ -32,9 +32,6 @@ test_that("a header the form cannot show is left to the sheet", {
   expect_null(header_read(data.frame(line = "1", cols = "3:5", span = NA, text = "x")))
   expect_null(header_read(data.frame(line = "1", cols = "TRT01A = Placebo", span = NA,
                                      text = "x")))
-  # a styled row-header cell
-  expect_null(header_read(data.frame(line = "1", cols = "row_label", span = NA,
-                                     text = "x", bold = "TRUE")))
   # two value cells on one line
   expect_null(header_read(data.frame(line = c("1", "1"), cols = ".values",
                                      span = c("each", NA), text = c("a", "b"))))
@@ -56,8 +53,8 @@ test_that("the tokens are the table's", {
                     header_token_choices(c("TRT01A", "SEX"))))
   expect_true("{N}" %in% header_token_choices("TRT01A", "n = page | N = table"))
   expect_identical(header_token_choices("TRT01A", NULL), c("{col}", "{n}", "{n:sum}"))
-  expect_true(header_uses_n(list(list(text = "(N={n})", stub = c(row_label = NA)))))
-  expect_false(header_uses_n(list(list(text = "{col}", stub = c(row_label = NA)))))
+  expect_true(header_uses_n(list(list(cells = list(.header_cell(".values", "(N={n})"))))))
+  expect_false(header_uses_n(list(list(cells = list(.header_cell(".values", "{col}"))))))
 })
 
 test_that("the builder's header form writes the report's col_header", {
@@ -228,35 +225,56 @@ test_that("the builder's header form writes the report's col_header", {
   })
 })
 
-test_that("a line cell by cell: read, written back, merged and split", {
+hdr_arms <- c("Placebo", "Low", "High")
+
+test_that("every column alike: read and written back with its style, joined and split over the boundary", {
   d <- data.frame(line = c("1", "1", "1", "2", "2"),
-                  cols = c("row_label", "TRT01A = Placebo",
-                           "TRT01A = Xanomeline Low Dose | TRT01A = Xanomeline High Dose",
-                           "row_label", ".values"),
-                  span = c(NA, NA, NA, NA, "each"),
-                  text = c(NA, "Control", "Xanomeline", "Characteristic", "{col}"))
+                  cols = c("soc | pt", "TRT01A = Placebo", "TRT01A = Low | TRT01A = High",
+                           "soc", "pt | .values"),
+                  span = NA, text = c("SOC / PT", "Control", "Drug", NA, "Number (%)"),
+                  align = c("center", NA, "right", NA, NA), bold = c("TRUE", NA, NA, NA, NA),
+                  border_top = NA, border_bottom = c("single", NA, NA, NA, NA))
   l <- header_read(d, "TRT01A")
-  expect_identical(l[[1]]$mode, "cells")
-  expect_identical(l[[1]]$key, "TRT01A")
-  expect_length(l[[1]]$segments, 2L)
-  expect_identical(l[[1]]$segments[[2]]$levels,
-                   c("Xanomeline Low Dose", "Xanomeline High Dose"))
   expect_true(.same_header(d, header_write(l)))
-  expect_true(header_uses_n(l) == FALSE)
-  lv <- c("Placebo", "Xanomeline Low Dose", "Xanomeline High Dose")
-  # every value has its cell, in order
-  s <- header_segments(l[[1]]$segments, lv)
-  expect_identical(lapply(s, `[[`, "levels"),
-                   list("Placebo", c("Xanomeline Low Dose", "Xanomeline High Dose")))
-  # values not side by side are not one cell
-  s <- header_segments(list(list(levels = c("Placebo", "Xanomeline High Dose"),
-                                 text = "x")), lv)
-  expect_length(s, 3L)
-  expect_true(is.na(s[[2]]$text))
-  # a blank cell writes nothing
-  l[[1]]$segments[[1]]$text <- ""
-  w <- header_write(l)
-  expect_false(any(grepl("Placebo", w$cols)))
+  stub <- c("soc", "pt")
+  leaves <- header_leaves(list(TRT01A = hdr_arms))
+  span <- function(line) t(vapply(header_layout(line, stub, leaves), function(x) c(x$from, x$to), c(1L, 1L)))
+  expect_identical(span(l[[1]]), rbind(c(1L, 2L), c(3L, 3L), c(4L, 5L)))
+  expect_identical(span(l[[2]]), rbind(c(1L, 1L), c(2L, 5L)))
+  # split: a cell a column again, the text in the first, each with the style
+  one <- header_split(l[[1]], 1L, stub, leaves)
+  expect_identical(vapply(one$cells, function(x) x$at[1L], "")[1:2], stub)
+  expect_identical(vapply(one$cells[1:2], `[[`, "", "bold"), c("TRUE", "TRUE"))
+  # joined again; then the last row-label cell with the first value
+  expect_identical(header_join(one, 1L, stub, leaves)$cells[[1]]$at, stub)
+  over <- header_join(one, 2L, stub, leaves)
+  expect_identical(over$cells[[2]]$at, c("pt", "TRT01A = Placebo"))
+  expect_identical(over$cells[[2]]$text, "Control")
+  # with a field over all the value columns: one cell over them all
+  each <- header_read(data.frame(line = "1", cols = c("soc", "pt", ".values"),
+                                 span = c(NA, NA, "each"), text = c(NA, NA, "{col}")), "TRT01A")[[1]]
+  all <- header_join(each, 2L, stub, leaves)
+  expect_identical(all$cells[[2]]$at, c("pt", ".values"))
+  expect_identical(header_mode(all, stub), "all")
+})
+
+test_that("two column variables: a line's cells at its variable's depth; no cell over columns apart", {
+  keys <- list(TRT = c("X", "C", "Total"), SEX = c("F", "M", "Total"))
+  leaves <- header_leaves(keys, c("row_label", "X____F", "X____M", "C____F", "C____M", "Total____Total"))
+  expect_identical(leaves$name, c("X____F", "X____M", "C____F", "C____M", "Total____Total"))
+  d <- data.frame(line = c("1", "1", "2", "2"), cols = c("row_label", ".values"),
+                  span = c(NA, "TRT", NA, "SEX"), text = c(NA, "{col1}", "Characteristic", "{col2}"))
+  l <- header_read(d, names(keys))
+  expect_true(.same_header(d, header_write(l)))
+  up <- header_set_mode(l[[1]], "cells", NA, "row_label", leaves)
+  expect_identical(vapply(up$cells, `[[`, "", "at"), c("row_label", "TRT = X", "TRT = C", "TRT = Total"))
+  low <- header_set_mode(l[[2]], "cells", NA, "row_label", leaves)
+  expect_identical(vapply(low$cells, `[[`, "", "at"), c("row_label", leaves$name))
+  expect_identical(header_set_mode(low, "key", "SEX", "row_label", leaves)$cells, l[[2]]$cells)
+  inner <- function(v) header_read(data.frame(line = "1", cols = paste("SEX =", v), span = NA, text = "x"),
+                                   names(keys))[[1]]
+  expect_null(header_layout(inner("F"), "row_label", leaves))
+  expect_length(header_layout(inner("Total"), "row_label", leaves), 4L)
 })
 
 test_that("what {n} counts: the ARD's populations, each with its values", {

@@ -274,15 +274,12 @@ test_that("a form keeps the spaces typed: quoted in the sheet, shown without", {
   expect_identical(.text_to_cell("\"  Total\""), "\"  Total\"")
   expect_identical(.text_from_cell(c("\"  Total\"", "Total", NA)),
                    c("  Total", "Total", NA))
-  l <- list(list(line = 1L, stub = c(row_label = "  Characteristic"), merge = FALSE,
-                 mode = "each", key = NA_character_, text = "  {col}",
-                 align = NA_character_, bold = NA_character_,
-                 border_bottom = NA_character_))
+  l <- list(list(line = 1L, cells = list(
+    .header_cell("row_label", "  Characteristic"), .header_cell(".values", "  {col}", "each"))))
   rows <- header_write(l)
   expect_identical(rows$text, c("\"  Characteristic\"", "\"  {col}\""))
   back <- header_read(rows)
-  expect_identical(back[[1L]]$text, "  {col}")
-  expect_identical(unname(back[[1L]]$stub), "  Characteristic")
+  expect_identical(vapply(back[[1L]]$cells, `[[`, "", "text"), c("  Characteristic", "  {col}"))
 })
 
 test_that("the builder's header form: spaces typed are saved, quoted, and reach the program", {
@@ -320,7 +317,7 @@ test_that("the builder's header form: spaces typed are saved, quoted, and reach 
     expect_identical(texts(hdr(q))[2L], "  {col}")
     expect_true(any(grepl("  {col}", program_code(q, "T-DM"), fixed = TRUE)))
     # the form shows it without the quotes
-    expect_identical(header_read(.header_df(hdr(q)))[[1L]]$text, "  {col}")
+    expect_identical(header_read(.header_df(hdr(q)))[[1L]]$cells[[2L]]$text, "  {col}")
   })
 })
 
