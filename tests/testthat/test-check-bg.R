@@ -186,3 +186,19 @@ test_that("a column the data lacks is one row, the check's, once its report is c
   # not checked yet: as it was
   expect_identical(.check_drop_same(r, character()), r)
 })
+
+test_that("an analysis's error of a template report goes to the analysis step", {
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  shiny::testServer(server_for(s$meta$study_id), {
+    step <- NULL
+    session$sendInputMessage <- function(inputId, message) {
+      if (identical(inputId, "step")) step <<- message$value
+    }
+    session$setInputs(target = "F-14-2-4")
+    session$userData$review_jump(data.frame(output_id = "F-14-2-4", area = "ard", sheet = "analyses",
+                                            row = "HR", field = "variables"))
+    session$flushReact()
+    expect_identical(step, "ard")
+  })
+})

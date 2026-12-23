@@ -434,10 +434,6 @@
       to_make(FALSE)
       return(bslib::nav_select("nav", where))
     }
-    # (a template report has no ARD step: its step 1 is the content's)
-    if (identical(step, "ard") && !is.null(current()) && !is.null(.tpl_of(rv$p, current()))) {
-      step <- "content"
-    }
     if (!identical(shiny::isolate(input$nav), "make")) to_make(TRUE)
     bslib::nav_select("nav", "make")
     bslib::nav_select("step", step)
