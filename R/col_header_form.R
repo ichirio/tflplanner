@@ -433,7 +433,7 @@ header_grid_ui <- function(lines, tab, id, sel = NULL, t = function(x) x, blur =
       shiny::textAreaInput(.hid(fd, "text"), NULL, if (.no_text(cell$text)) "" else cell$text,
                            width = "100%", updateOn = if (blur) "blur" else "change",
                            rows = if (.no_text(cell$text)) 1 else length(strsplit(cell$text, "\n", fixed = TRUE)[[1L]]),
-                           placeholder = if (all(x$at %in% .header_other(tab))) t("e.g. Characteristic")),
+                           placeholder = if (i == length(lines) && all(x$at %in% .header_other(tab))) t("e.g. Characteristic")),
       shiny::div(
         class = "rp-hdr-cell-tools",
         shiny::span(class = "rp-hdr-cap me-auto", if (identical(cell$at, ".values"))
