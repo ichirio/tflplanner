@@ -112,6 +112,7 @@ test-arg-defs-table.R,3,0.0
 test-batch-sets.R,3,2.0
 test-builder-parts.R,3,0.9
 test-builder.R,3,0.3
+test-card-table-edit.R,1,3.2
 test-card-unset.R,3,6.2
 test-close-app.R,3,0.2
 test-cov-launcher.R,3,0.2

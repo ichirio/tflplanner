@@ -226,6 +226,11 @@ params:
     tier: other
     description: The heading of each row of the number at risk table.
 derive:
+  # the time axis takes in the last break that is shown today (within 5% of the data's end),
+  # so that the number at risk's last column is not cut in half
+  x_break_text: {join: "{x_breaks}", sep: ", "}
+  x_all_breaks: {if: "{x_breaks}", then: "c({x_break_text})", else: "scales::extended_breaks()(x)"}
+  x_reach: {value: '\(x, b = {x_all_breaks}) range(x, b[b <= x[2] + 0.05 * diff(x)], na.rm = TRUE)'}
   x_label_days: {if: "{time_unit}", is: days, then: Time (Days)}
   x_label_weeks: {if: "{time_unit}", is: weeks, then: Time (Weeks)}
   x_label_months: {if: "{time_unit}", is: months, then: Time (Months)}
@@ -267,7 +272,7 @@ content:
   - scale_colour_manual: "{colour_item}"
   - scale_fill_manual: "{colour_item}"
   - scale_linetype_manual: "{linetype_item}"
-  - scale_x_continuous: {breaks: "{x_breaks}"}
+  - scale_x_continuous: {breaks: "{x_breaks}", limits: !r "{x_reach}"}
   - scale_y_continuous: {breaks: !r 'seq(0, 1, by = 0.2)'}
   - coord_cartesian: {ylim: [0, 1]}
   - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", fill: "{legend_title}"}
