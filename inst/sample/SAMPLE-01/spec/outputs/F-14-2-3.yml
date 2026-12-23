@@ -14,5 +14,8 @@ tokens:
   OUTPUT_TITLE: Kaplan-Meier Curves of Time to First Treatment-Emergent Skin Disorder
   OUTPUT_POPULATION: Safety Analysis Set
 page:
+  footer:
+    '1':
+      left: x = censored.  The number at risk is shown under the curves.
   rtf_page:
     orientation: landscape

@@ -28,7 +28,7 @@ analysis:
     method: custom
     data: adtte_saf_ttskin
     code: !r |-
-      fit <- survival::survfit(survival::Surv(AVAL, CNSR == 0) ~ TRT01A, data = data)
+      fit <- survival::survfit(survival::Surv(AVAL, CNSR == 0) ~ TRT01A, data = data, conf.type = "log-log")
       cards::bind_ard(
         cardx::ard_survival_survfit(fit, probs = 0.5),
         cardx::ard_survival_survfit(fit, times = c(0, 30, 60, 90, 120, 150, 180)),
@@ -61,6 +61,7 @@ content:
         group: variable
   - plan_cells:
       prob:
+        - !r is.na(estimate) & !is.na(conf.low) ~ "NE ({conf.low:.0f}, NE)"
         - !r is.na(estimate) ~ "NE"
         - !r is.na(conf.high) ~ "{estimate:.0f} ({conf.low:.0f}, NE)"
         - '{estimate:.0f} ({conf.low:.0f}, {conf.high:.0f})'
@@ -98,6 +99,6 @@ page:
         period (30 days after the last dose, death or the data cut-off).'
     '2':
       left: Kaplan-Meier estimates; 95% CI of the median by the Brookmeyer-Crowley
-        method (log transformation). NE = not estimable.
+        method (log-log transformation). NE = not estimable.
 note: KM estimates
 

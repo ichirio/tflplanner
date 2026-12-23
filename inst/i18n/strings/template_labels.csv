@@ -470,3 +470,8 @@
 "Standard page, Letter","標準ページ（Letter）"
 "Standard table look","Table の標準スタイル"
 "Standard figure look","Figure の標準スタイル"
+"Beside each group's number of subjects (n (%)), a column with the number of events, the records, counted at each row of the hierarchy.  Not with worst_var, risk_diff or value_header.","各群の例数（n (%)）の横に、階層の各行で数えたイベント数（レコード数）の列を付けます。worst_var、risk_diff、value_header とは同時に使えません。"
+"The heading of the column of the number of events (event_count).","イベント数の列の見出し（event_count）。"
+"How the rows are ordered - frequency, the most frequent first (sort_column picks the count); levels, the code list's order, else the letters'.","行の並び順。frequency は頻度の高い順（件数は sort_column で選びます）、levels はコードリストの順（コードリストが無い時は文字の順）です。"
+"Number of events","イベントの件数"
+"Heading of the number of events","件数の列の見出し"

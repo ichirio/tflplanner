@@ -16,6 +16,8 @@
   sort = "Row order",
   min_pct = "Minimum percentage to keep",
   min_pct_in = "Where minimum applies",
+  event_count = "Number of events",
+  event_count_header = "Heading of the number of events",
   risk_diff = "Risk difference column",
   risk_diff_arms = "Risk difference groups",
   risk_diff_method = "Risk difference interval method",
