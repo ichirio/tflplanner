@@ -1328,6 +1328,7 @@
       # (the study: the figure draws its report's set's subjects only, as
       # its program does -- canon 11-15; a set tflspec cannot make them
       # for stops with its message, said below as any error of the preview)
+      .local_study_rounding(p$spec$study)
       g <- tflspec::tfl_content_run(r, d, study = .content_study(r, p$spec$study))
       f <- tempfile("tplfig", fileext = ".png")
       save <- getExportedValue("ggplot2", "ggsave")

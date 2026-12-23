@@ -178,19 +178,25 @@ preview_pages <- function(x, output_id, data) {
   r$data$steps <- NULL
   r$data$code <- NULL
   # (the study's rounding: its programs' setup option, no item of the report)
-  attr(r, "preview_rounding") <- tryCatch(tflspec::tfl_study_rounding(sp$study),
-                                          error = function(e) NULL)
+  attr(r, "preview_study") <- sp$study
   r
+}
+
+# The study's rounding for what the calling function runs, as its programs'
+# setup sets it (`rtfreporter.rounding` and `cards.round_type`), put back
+# when the caller ends: the screen's numbers are the RTF's (`rounding: sas`
+# gives 15 of 48 as 31.3, R's rule 31.2).  No study spec: nothing is set.
+.local_study_rounding <- function(study, env = parent.frame()) {
+  if (!is.list(study)) return(invisible(NULL))
+  old <- tryCatch(tflspec::.study_rounding_option(study), error = function(e) NULL)
+  if (length(old)) withr::defer(options(old), envir = env)
+  invisible(old)
 }
 
 # Its pages: the content run on the normalized data
 # (tflspec::tfl_content_run()), under the study's rounding
 .preview_spec_pages <- function(r, data) {
-  rnd <- attr(r, "preview_rounding")
-  if (!is.null(rnd)) {
-    old <- options(rtfreporter.rounding = rnd)
-    on.exit(options(old), add = TRUE)
-  }
+  .local_study_rounding(attr(r, "preview_study"))
   plan <- suppressMessages(tflspec::tfl_content_run(r, data))
   res <- .preview_plan_pages(plan)
   # (no column header of its own: the columns' names, as the RTF prints them)
@@ -578,6 +584,7 @@ preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL
 # on `objects` (data, ard), then laid out as preview_pages() does
 .preview_content_pages <- function(x, output_id, objects) {
   sp <- .code_spec(x)
+  .local_study_rounding(sp$study)
   r <- tflspec::tfl_resolve_output(sp$outputs[[output_id]], sp$study)
   # (a table with no records of its own and no parts -- a template's -- reads
   # the ARD itself, as its program does: not a list of objects)
