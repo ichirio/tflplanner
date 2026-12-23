@@ -28,17 +28,24 @@ test_that("3-2-4-2, 3-2-1-2: add_card() and set_card_arg() write the card as the
   skip_on_cran()
   p <- ca_sample()
   id <- "T-14-1-1"
+  at <- function(x, path) .builder_item_at(builder_items(x, id), path)
+  # the report has one plan_paginate_rows (max_rows 26): a card added is its second call
+  expect_identical(at(p, "plan_paginate_rows")$args$max_rows, 26L)
   q <- add_card(p, id, "plan_paginate_rows", list(max_rows = 40L))
-  it <- .builder_item_at(builder_items(q, id), "plan_paginate_rows")
-  expect_identical(it$args$max_rows, 40L)
-  q2 <- set_card_arg(q, id, "plan_paginate_rows", "max_rows", "30")
-  expect_identical(.builder_item_at(builder_items(q2, id), "plan_paginate_rows")$args$max_rows, 30L)
+  expect_identical(at(q, "plan_paginate_rows#2")$args$max_rows, 40L)
+  expect_identical(at(q, "plan_paginate_rows")$args$max_rows, 26L)
+  q2 <- set_card_arg(q, id, "plan_paginate_rows", "max_rows", "30", k = 2L)
+  expect_identical(at(q2, "plan_paginate_rows#2")$args$max_rows, 30L)
   # the screen's write: the same
-  w <- .builder_item_write(q, id, "plan_paginate_rows", list(max_rows = 30L), 1L)
+  w <- .builder_item_write(q, id, "plan_paginate_rows", list(max_rows = 30L), 2L)
   expect_identical(w$spec$text, q2$spec$text)
+  # the first call: one argument set, the others stay
+  q4 <- set_card_arg(p, id, "plan_paginate_rows", "max_rows", 30)
+  expect_identical(at(q4, "plan_paginate_rows")$args$max_rows, 30L)
+  expect_identical(at(q4, "plan_paginate_rows")$args$split, "group_safe")
   # blank takes the argument away
-  q3 <- set_card_arg(q2, id, "plan_paginate_rows", "max_rows", NULL)
-  expect_null(.builder_item_at(builder_items(q3, id), "plan_paginate_rows")$args$max_rows)
+  q3 <- set_card_arg(q2, id, "plan_paginate_rows", "max_rows", NULL, k = 2L)
+  expect_null(at(q3, "plan_paginate_rows#2")$args$max_rows)
   # refused: the message says what the argument takes
   expect_error(set_card_arg(q, id, "plan_paginate_rows", "max_rows", "abc"), "takes a whole number")
   expect_error(set_card_arg(q, id, "plan_paginate_rows", "split", "zzz"), "one of none, rows")
