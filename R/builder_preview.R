@@ -227,7 +227,8 @@ header_token_labels <- function(choices, tokens = NULL) {
   if (is.null(tokens) || !nrow(tokens)) return(stats::setNames(choices, choices))
   lab <- vapply(choices, function(tk) {
     k <- match(tk, tokens$token)
-    if (is.na(k) || !isTRUE(tokens$resolved[k])) return(tk)
+    # ({n:sum}: the sum over the cell's own columns, which no one number says)
+    if (is.na(k) || !isTRUE(tokens$resolved[k]) || tk == "{n:sum}") return(tk)
     v <- unlist(tokens$values[[k]], use.names = FALSE)
     v <- v[!is.na(v)]
     if (!length(v)) return(tk)
