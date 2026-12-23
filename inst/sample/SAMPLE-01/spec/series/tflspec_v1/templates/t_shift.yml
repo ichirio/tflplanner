@@ -379,6 +379,8 @@ derive:
   # plan_empty's arguments, or nothing (no card): the sentence alone, no
   # column header
   shift_empty: {if: "{empty_text}", then: {text: "{empty_text}", position: replace}}
+  # the group columns, for the rows that have a group (the missing category counts only there)
+  no_group_cols: {join: "{by}", sep: ", "}
 data:
   - id: adsl_sub
     from: "{subject_from}"
@@ -393,7 +395,7 @@ data:
     # anywhere in the table, that category's missing is a column of its own, the
     # last, missing_label, the same in every group (SR1376); with none, the
     # records as they are)
-    then: !r 'dplyr::mutate({post} = post_missing_level({post}, "{missing_label}"))'
+    then: !r 'dplyr::mutate({post} = post_missing_level({post}, "{missing_label}", in_group({no_group_cols})))'
 analysis:
   - id: BIGN
     label: Subjects per group

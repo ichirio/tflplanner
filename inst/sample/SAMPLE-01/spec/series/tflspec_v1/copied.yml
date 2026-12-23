@@ -4,8 +4,8 @@ R/sample_dm_ard_rows.R:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-23 09:01:33
-  md5: 42524a74ef3d8ed1a82dd86072bdb3ac
+  at: 2026-12-23 12:03:04
+  md5: c95cde2cd59cb14ff74e955a63f7752b
 R/sample_dm_table.R:
   from:
     source: package
@@ -28,8 +28,8 @@ R/sample_shift_ard.R:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-23 09:01:33
-  md5: d68f02bcccbcbf797be771c41b5bf902
+  at: 2026-12-23 12:03:04
+  md5: 02f9dbe7b8a2871404d0299adadde3e6
 ard_methods.yml:
   from:
     source: package
@@ -218,8 +218,8 @@ templates/t_shift.yml:
     source: package
     version: 0.0.24.9238
     template: t_shift
-  at: 2026-12-23 01:04:16
-  md5: 221e946cd0f015735aafd3a6c01503dd
+  at: 2026-12-23 12:03:04
+  md5: 9505926a4e7e44f8042b8569feec0233
 templates/t_summary.yml:
   from:
     source: package

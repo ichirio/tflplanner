@@ -77,12 +77,10 @@ sample_dm_ard_rows <- function(data, by, defs, denominator = data, overall = FAL
     # missing, SR1378; then blanks as NA and the variable's unused levels
     # dropped)
     d <- data
-    if (isTRUE(missing) && anyNA(d[[v]])) {
-      x <- d[[v]]
-      lv <- if (is.factor(x)) levels(x) else sort(unique(as.character(x[!is.na(x)])))
-      x <- as.character(x)
-      x[is.na(x)] <- missing_text
-      d[[v]] <- factor(x, levels = unique(c(lv, missing_text)))
+    if (isTRUE(missing)) {
+      # (only a missing value of a row in a group counts: a subject no group
+      # has is not the table's)
+      d[[v]] <- missing_level(d[[v]], missing_text, if (length(by)) do.call(in_group, unname(as.list(d[by]))))
     }
     d <- blank(d)
     # (the missing row's own level of a factor stays, with 0: SR1378)

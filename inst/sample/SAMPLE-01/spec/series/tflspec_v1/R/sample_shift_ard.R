@@ -85,7 +85,8 @@ sample_shift_ard <- function(data, by, defs, param_var = "PARAMCD",
     defs <- defs[order(ord, seq_len(nrow(defs)), na.last = TRUE), , drop = FALSE]
   }
   # (as t_shift's program: the missing level at baseline first)
-  if (isTRUE(missing)) data[[baseline_var]] <- missing_level(data[[baseline_var]], missing_text)
+  grp <- if (length(by)) do.call(in_group, unname(as.list(data[by])))
+  if (isTRUE(missing)) data[[baseline_var]] <- missing_level(data[[baseline_var]], missing_text, grp)
   # the calls: the cells, and with the totals the Total row, the Total
   # column and their corner (the variables and the groups of each)
   calls <- list(list(by = c(by, param_var, post_var), variables = baseline_var))
