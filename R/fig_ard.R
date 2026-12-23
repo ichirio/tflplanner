@@ -133,9 +133,11 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
 # (.batch_reads_one(), R/batch.R -- its own analyses, or its ARD source's
 # report), whether or not its code uses it; character() for none (no ARD, or
 # one taken in: no definition to follow), and for a report that is not a
-# figure.  run_study() makes these ARDs, and a figure is outdated when one is
-.fig_ard_reads <- function(x, output_id) {
-  if (!identical(report_info(x, output_id)$type, "figure")) return(character())
+# figure (`tables = TRUE`: a table's own ARD too).  run_study() makes these
+# ARDs, and a report is outdated when one is, as the run that made it had it
+.fig_ard_reads <- function(x, output_id, tables = FALSE) {
+  type <- report_info(x, output_id)$type
+  if (!identical(type, "figure") && !(tables && identical(type, "table"))) return(character())
   r <- .batch_reads_one(x, output_id)
   if (is.null(r)) return(character())
   unique(r$reads[!is.na(r$reads)])
@@ -164,7 +166,11 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
 .fig_ard_why <- function(study, ids, roots = NULL) {
   p <- study$planner
   out <- stats::setNames(rep("", length(ids)), ids)
-  need <- lapply(ids, function(id) tryCatch(.fig_ard_reads(p, id), error = function(e) character()))
+  # (with the run folders: a table too -- its RTF is of the ARD that run made;
+  # the working files judge a figure only)
+  need <- lapply(ids, function(id) tryCatch(.fig_ard_reads(p, id, tables = !is.null(roots)),
+                                            error = function(e) character()))
+  is_table <- vapply(ids, function(id) identical(report_info(p, id)$type, "table"), NA)
   if (!length(unlist(need))) return(out)
   where <- if (is.null(roots)) rep(study$path, length(ids)) else
     unname(roots[ids])
@@ -178,7 +184,10 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
       made <- nrow(r) > 0L && (is.na(r$error[1L]) || !nzchar(r$error[1L])) &&
         r$definition[1L] %in% now && !isTRUE(.setup_changed(.ard_recorded_setup(r[1L, , drop = FALSE]), study$path))
       k <- in_rt[vapply(need[in_rt], function(n) tb %in% n, NA)]
-      stale <- !made | (!is.na(from[k]) & nzchar(from[k]) & !(from[k] %in% now))
+      # (a table whose run folder has no row of its ARD -- a run of the
+      # reports alone: that run did not make it -- is not judged here)
+      if (nrow(r) == 0L) k <- k[!is_table[k]]
+      stale <- rep(!made, length(k)) | (!is.na(from[k]) & nzchar(from[k]) & !(from[k] %in% now))
       k <- k[stale]
       # (the first of its ARDs that is outdated names it)
       k <- k[!nzchar(out[k])]
