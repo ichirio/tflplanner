@@ -48,11 +48,11 @@ test_that("a band's lines: changed, over Standard's", {
   d <- page_lines_from(p, "header", "T1")
   expect_identical(d$left, c("ACME", "{STUDY}"))
   expect_identical(d$from, c("standard", "standard"))
-  q <- set_page_line(p, "header", "T1", "3", left = "Own only")
+  q <- .set_page_line_sheet(p, "header", "T1", "3", left = "Own only")
   expect_identical(page_lines_from(q, "header", "T1")$from, c("standard", "standard", "own"))
   expect_identical(.page_new_line(q, "footer", "T1"), "1")
   expect_identical(.page_new_line(q, "header", "T1"), "4")
-  q <- set_page_line(p, "header", NA, "3", left = "{OUTPUT_LABEL}")
+  q <- .set_page_line_sheet(p, "header", NA, "3", left = "{OUTPUT_LABEL}")
   expect_identical(sheet_rows(q, "header", NA)$line, c("1", "2", "3"))
 })
 
@@ -96,7 +96,7 @@ test_that("titles and footnotes: the heading is the header's {OUTPUT_TITLE}, lin
   p <- pg_planner()
   p$sheets$footnotes <- .normalize_sheet(data.frame(output_id = NA, line = "99",
                                                     left = "Program: {PROGRAM}"), "footnotes")
-  q <- set_page_line(p, "footnotes", "T1", "1", left = "n (%) of the subjects")
+  q <- .set_page_line_sheet(p, "footnotes", "T1", "1", left = "n (%) of the subjects")
   d <- page_lines_from(q, "footnotes", "T1")
   expect_identical(d$line, c("1", "99"))
   expect_identical(d$from, c("own", "standard"))
