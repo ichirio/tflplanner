@@ -2,7 +2,7 @@
 # study's ADaM metadata (define.xml: a variable's code list) is on it, so a
 # program keeps the zero rows of a listed variable as the preview does.
 
-test_that("the definition the ARD programs are written from has the study's adam_meta", {
+test_that("SR1389: the definition the ARD programs are written from has the study's adam_meta", {
   skip_on_cran()
   home <- withr::local_tempdir()
   withr::local_options(tflplanner.home = home)

@@ -102,7 +102,7 @@ skip_pp <- function() {
           "packages the sample's programs need are missing")
 }
 
-test_that("preview and program agree on every report of the sample (define.xml state: adam_meta lists the variables)", {
+test_that("SR1389: preview and program agree on every report of the sample (define.xml state: adam_meta lists the variables)", {
   skip_pp()
   x <- pp_compare()
   expect_gt(length(x$ids), 15L)
@@ -111,7 +111,7 @@ test_that("preview and program agree on every report of the sample (define.xml s
   expect_gt(n[["text"]], 10L)
 })
 
-test_that("preview and program agree on a report whose variables no code list maps (adam_levels: none)", {
+test_that("SR1389: preview and program agree on a report whose variables no code list maps (adam_levels: none)", {
   skip_pp()
   # the demographics with a RACE list of its own report, and the AE tables:
   # without adam_meta no variable is listed by the study
