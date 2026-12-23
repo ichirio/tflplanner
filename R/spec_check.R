@@ -23,6 +23,14 @@
            "program"),
   stringsAsFactors = FALSE)
 
+# A data row's `where` of more than one condition: tflspec's sheet has them as
+# a YAML list in the cell.  The conditions; NULL for a cell that is no list
+.cell_list <- function(txt) {
+  if (!grepl("^\\s*\\[.*\\]\\s*$", txt)) return(NULL)
+  v <- tryCatch(yaml::yaml.load(txt), error = function(e) NULL)
+  if (is.list(v) || is.character(v)) as.character(unlist(v))
+}
+
 # Does R read it?  NULL, or the parser's message
 .parse_problem <- function(txt, kind = "expr") {
   if (is.na(txt) || !nzchar(trimws(txt))) return(NULL)
@@ -31,6 +39,11 @@
     NULL
   }, error = function(e) sub("^<text>:", "", conditionMessage(e)))
   if (identical(kind, "args")) return(try_parse(paste0("f(", txt, "\n)")))
+  # (a data row's conditions, a YAML list in the cell: each is R of its own)
+  if (identical(kind, "expr")) {
+    for (x in .cell_list(txt) %||% txt) if (!is.null(msg <- try_parse(x))) return(msg)
+    return(NULL)
+  }
   if (!identical(kind, "pieces")) return(try_parse(txt))
   # pieces between `|`: a `|` inside an expression (a logical or) is part
   # of it, so pieces are joined until what is joined reads
