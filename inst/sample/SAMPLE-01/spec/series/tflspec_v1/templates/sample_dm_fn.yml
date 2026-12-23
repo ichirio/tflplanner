@@ -235,8 +235,7 @@ params:
     tier: key
     description: "The whole column header, one row a cell (line, cols, span,
       text, and align, bold, border_top, border_bottom when wanted).  Absent or
-      ~: the header the table's own arguments make (the group names over
-      Characteristic and the (N={n}) line)."
+      ~: the header the table's own arguments make (the group names on one line)."
   col_header_values:
     type: map<string,logical|string|r>
     input: table
@@ -259,14 +258,13 @@ derive:
   # the header's N counts (canon 11-28, CANON-6: two params, the same row
   # by default)
   denominator_row: {if: "{denominator}", then: "{denominator}", else: "{col_header_n_data}"}
-  # the header the table's own arguments make, as t_summary's one by form, the column
-  # variables it must name and the columns that are not on the page (a Total off)
+  # the header the table's own arguments make: the series' style_table header, one line
+  # (the group names), the column variables it must name and the columns that are not on
+  # the page (a Total off)
   dm_header_one:
     value:
       - {line: "1", cols: row_label}
       - {line: "1", cols: .values, span: each, text: "{{col}}"}
-      - {line: "2", cols: row_label, text: Characteristic}
-      - {line: "2", cols: .values, span: each, text: "(N={{n}})"}
   col_header_auto: {value: "{dm_header_one}"}
   col_header_keys: {value: "{by}"}
   col_header_must: {value: ""}
