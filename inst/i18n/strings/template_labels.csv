@@ -457,7 +457,7 @@
 "The whole column header, one row a cell (line, cols, span, text, and align, bold, border_top, border_bottom when wanted). Absent or ~: the header the table's own arguments make (the group names with their N over n (%); with event_count a column of events for each group). Given, it replaces that header whole.","列見出し全体。1 行が 1 つのセル（line・cols・span・text と、必要なら align・bold・border_top・border_bottom）。書かない時（または ~）は、表自身の引数から作る見出し（群の見出しと N、n (%) の行。event_count の時は、群ごとのイベント件数の列も）。書いた時は、その見出しで丸ごと置き換える。"
 "The whole column header, one row a cell (line, cols, span, text, and align, bold, border_top, border_bottom when wanted). Absent or ~: the header the table's own arguments make (Subject ID over the headings of the columns). Given, it replaces that header whole.","列見出し全体。1 行が 1 つのセル（line・cols・span・text と、必要なら align・bold・border_top・border_bottom）。書かない時（または ~）は、表自身の引数から作る見出し（「Subject ID」と、列の見出し）。書いた時は、その見出しで丸ごと置き換える。"
 "The whole column header, one row a cell (line, cols, span, text, and align, bold, border_top, border_bottom when wanted). Absent or ~: the header the table's own arguments make (Time Relative to Dose over the time headings, Subject ID over the values' own headings). Given, it replaces that header whole.","列見出し全体。1 行が 1 つのセル（line・cols・span・text と、必要なら align・bold・border_top・border_bottom）。書かない時（または ~）は、表自身の引数から作る見出し（「Time Relative to Dose」の下に時点の見出し、その左に「Subject ID」）。書いた時は、その見出しで丸ごと置き換える。"
-"left, center or right; blank for the table's own.","left・center・right。空欄は表の既定。"
+"left, center or right; blank for the table's own.","left・center・right。空欄は表のデフォルト。"
 "The text in bold.","文字を太字にする。"
 "A rule above the cell.","セルの上に罫線を引く。"
 "A rule below the cell.","セルの下に罫線を引く。"
