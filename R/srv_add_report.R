@@ -1081,9 +1081,14 @@
     # flush is sent, so the page does not have it)
     if (!is.null(was) && isTRUE(tpl_sent[[part]] == was$n) &&
         identical(was$id, id) && identical(was$ver, ver - length(e))) {
-      now$html <- as.character(shiny::tagList(ui))
-      old <- was$html %||% as.character(shiny::tagList(was$ui))
-      if (identical(.tpl_card_but(now$html, e), .tpl_card_but(old, e))) {
+      # (as tags first: no HTML is made of a card that stays on the page)
+      same <- .tpl_card_same(ui, was$ui, e)
+      if (!same) {
+        now$html <- as.character(shiny::tagList(ui))
+        old <- was$html %||% as.character(shiny::tagList(was$ui))
+        same <- identical(.tpl_card_but(now$html, e), .tpl_card_but(old, e))
+      }
+      if (same) {
         now$n <- was$n
         tpl_drawn[[part]] <- now
         # (it is on the page and has said its fields: nothing older to come)
