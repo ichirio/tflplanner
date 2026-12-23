@@ -430,6 +430,11 @@ derive:
   x_from: {first: ["{x_min}", 0]}
   x_to: {first: ["{x_max}", "NA"]}
   x_limits: {if: "{x_range}", then: "c({x_from}, {x_to})"}
+  # the time axis takes in the last break that is shown today (within 5% of the data's end),
+  # so that the number at risk's last column is not cut in half
+  x_break_text: {join: "{x_breaks}", sep: ", "}
+  x_all_breaks: {if: "{x_breaks}", then: "c({x_break_text})", else: "scales::extended_breaks()(x)"}
+  x_reach: {value: '\(x, b = {x_all_breaks}) range(x, b[b <= x[2] + 0.05 * diff(x)], na.rm = TRUE)'}
   use_ref_x: {if: "{ref_x}", then: true}
   use_ref_y: {if: "{ref_y}", then: true}
   use_shapes: {if: "{shapes}", then: true}
@@ -571,7 +576,7 @@ content:
   - scale_linetype_manual: {values: "{linetypes}", labels: !r "{legend_labels}"}
     id: linetype
     when: "{use_linetypes}"
-  - scale_x_continuous: {breaks: "{x_breaks}"}
+  - scale_x_continuous: {breaks: "{x_breaks}", limits: !r "{x_reach}"}
     id: x_scale
   - scale_y_continuous: {breaks: !r "{y_ticks}", labels: !r "{y_tick_labels}"}
     id: y_scale
