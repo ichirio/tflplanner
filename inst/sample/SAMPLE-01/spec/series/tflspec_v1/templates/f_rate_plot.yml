@@ -1,0 +1,459 @@
+# tflspec_v1/templates/f_rate_plot.yml
+# Purpose: To show, a row a term, each group's percentage of subjects as a point
+# and, beside it, the risk difference of two groups with its confidence
+# interval.  The rows are the values of a variable of the records (row_var:
+# AEDECOD ...) or conditions (events, as t_event's), both counted the way
+# t_hierarchy and t_event count; the figure reads its numbers from the ARD.
+# The ARD holds the groups' subjects (BIGN), the percentage rows (RATE, or each
+# event's id) and the difference rows (RD_RATE, or RD_<id>).  The rows' places,
+# the text columns, the reference line, the interval lines and the pages are the
+# parts f_forest_hr shares (R/fig_rows.R, R/fig_paginate.R).
+name: f_rate_plot
+label: Rate plot, percentage of subjects and risk difference by row
+extends: [page_standard, style_figure]
+params:
+  population:
+    role: population
+    free: false
+    type: string
+    input: pick
+    choices: populations
+    required: true
+    step: data
+    tier: required
+    description: The analysis set adsl_sub keeps (data.yml's populations); no default.
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: key
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
+  from:
+    role: records
+    free: false
+    type: string
+    input: pick
+    choices: study_data
+    default: ADAE
+    step: data
+    tier: usual
+    description: The dataset of the records (the data row rec_sub's from). Default ADAE.
+  where:
+    type: r
+    input: condition
+    choices: vars(rec_sub)
+    step: data
+    tier: key
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records rec_sub keeps, as R (TRTEMFL == \"Y\"); none - every record of the analysis set's subjects."
+    help: {ja: "rec_sub に残す記録の条件（R の式。例 TRTEMFL == \"Y\"）。指定しない時は、解析対象集団の被験者の全記録。"}
+  by:
+    role: group
+    free: false
+    type: column
+    input: pick
+    choices: vars(adsl_sub)
+    required: true
+    step: analysis
+    tier: required
+    description: The group variable; a point a group in each row.
+  risk_diff_arms:
+    type: list<level>
+    input: pick
+    choices: levels(from_args(by))
+    ordered: true
+    required: true
+    step: analysis
+    tier: required
+    description: The two groups of the risk difference, the first minus the second (Drug X, Placebo).
+  risk_diff_method:
+    type: enum[newcombe]
+    input: pick
+    choices: fixed
+    default: newcombe
+    step: analysis
+    tier: other
+    description: The method of the risk difference's interval; newcombe,
+      Newcombe's hybrid score interval (MOVER-Wilson).
+  conf_level:
+    type: number
+    input: text
+    default: !series conf_level
+    step: analysis
+    tier: other
+    description: The level of the risk difference's confidence interval (0.95 is 95%).
+  row_var:
+    type: column
+    input: pick
+    choices: vars(rec_sub)
+    step: analysis
+    tier: key
+    description: The variable whose values are the rows (AEBODSYS, AEDECOD); the subjects with at least one record of a value are counted. Give this or events, not both.
+  events:
+    type: rows<id, label, where, data>
+    input: table
+    columns:
+      id:
+        label: {en: "ID", ja: "ID"}
+        type: string
+        input: text
+        item_id: true
+        description: The row's id, its analysis_id (ANY, SER ...).
+      label:
+        label: {en: "Label", ja: "ラベル"}
+        type: string
+        input: text
+        description: The text the row prints.
+      where:
+        label: {en: "Condition", ja: "条件"}
+        type: r
+        input: condition
+        description: "The condition, as R (AESER == \"Y\"); none - every record (or subject)."
+      data:
+        label: {en: "Data", ja: "データ"}
+        type: "enum[rec_sub|adsl_sub]"
+        input: pick
+        description: "The data row the condition is on: rec_sub (the records, default) or adsl_sub (the subjects)."
+    sample:
+      - {id: ANY, label: Any TEAE, where: !r TRTEMFL == "Y"}
+      - {id: SER, label: Any serious TEAE, where: !r TRTEMFL == "Y" & AESER == "Y"}
+    step: analysis
+    tier: key
+    description: "The rows as conditions, one row a condition; the subjects who meet it are counted. Give this or row_var, not both."
+  min_pct:
+    type: number
+    input: text
+    default: 0
+    step: analysis
+    tier: other
+    description: Keep only the rows with at least this percentage; 0 keeps every row.
+  min_pct_in:
+    type: enum[any|all|total]
+    input: pick
+    choices: fixed
+    default: any
+    step: analysis
+    tier: other
+    description: Where min_pct must be reached; any group, all groups or all the groups together (Total, which the figure does not draw).
+  formats:
+    type: map<string,number|string>
+    input: table
+    columns: {key: {label: {en: "Statistic", ja: "統計量"}}, value: {label: {en: "Format", ja: "書式"}}}
+    choices: stats
+    free: true
+    default: !series formats
+    step: analysis
+    tier: other
+    description: The decimals (or the format) of each statistic of the ARD.
+      A report's names go over the series' formats; `!unset` removes one.
+  sort:
+    type: enum[risk_diff|none]
+    input: pick
+    choices: fixed
+    step: content
+    tier: usual
+    description: "The order of the rows. risk_diff: the largest risk difference first; none: the order given (the conditions as written). None - risk_diff for row_var, none for events."
+  max_rows:
+    type: number
+    input: text
+    default: !series figure_max_rows
+    step: content
+    tier: other
+    description: The most rows a page of the figure holds; more rows go on to the next pages, on the same axes.
+  heading:
+    type: string
+    input: text
+    step: content
+    tier: other
+    label: {en: "Heading of the rows", ja: "行の名前の列の見出し"}
+    description: "The heading of the row-label column; empty for none."
+    help: {ja: "行の名前の列の見出し。指定しない時は見出しなし。"}
+  row_labels:
+    type: map<string,string>
+    input: table
+    columns: {key: {label: {en: "Value", ja: "値"}}, value: {label: {en: "Text", ja: "表示"}}}
+    step: content
+    tier: other
+    description: The text shown for a value of row_var, by the value; none - the values as they are. Only with row_var.
+  n_by_arm:
+    type: list<level>
+    input: pick
+    choices: levels(from_args(by))
+    ordered: true
+    default: ~
+    step: content
+    tier: other
+    description: The groups whose subjects (n/N) are shown as text, a column each; empty for none.
+  risk_diff_text:
+    type: logical
+    input: pick
+    choices: fixed
+    default: true
+    step: content
+    tier: other
+    description: The risk difference and its interval shown as text, a column beside the figure.
+  risk_diff_cell:
+    type: string
+    input: text
+    default: "{estimate:.1f%} ({conf.low:.1f%}, {conf.high:.1f%})"
+    step: content
+    tier: other
+    description: "The cell template of the risk difference ({estimate}, {conf.low}, {conf.high}; .1f% a percentage with one decimal)."
+  risk_diff_header:
+    type: string
+    input: text
+    step: content
+    tier: other
+    description: "The heading over the risk difference's text column. None - Risk difference (%) and the interval's level (95% CI)."
+  rate_label:
+    type: string
+    input: text
+    default: "Percentage of subjects"
+    step: content
+    tier: other
+    description: The title of the left axis, the percentage of subjects.
+  risk_diff_label:
+    type: string
+    input: text
+    step: content
+    tier: other
+    description: "The title of the right axis. None - Risk difference (%) and the interval's level (95% CI)."
+  favours:
+    type: list<string>
+    input: text
+    ordered: true
+    default: ~
+    step: content
+    tier: other
+    description: Two labels under the right axis, left and right of 0 (exactly two); empty for none.
+  rate_max:
+    type: number
+    input: text
+    step: content
+    tier: other
+    description: The end of the left axis (%); none - from the data. Only what is shown.
+  rate_breaks:
+    type: list<number>
+    input: text
+    default: ~
+    step: content
+    tier: other
+    description: The breaks of the left axis (%); none for ggplot2's.
+  risk_diff_min:
+    type: number
+    input: text
+    step: content
+    tier: other
+    description: The start of the right axis (percentage points); none - from the data. Only what is shown, an interval beyond it has an arrow at its end.
+  risk_diff_max:
+    type: number
+    input: text
+    step: content
+    tier: other
+    description: The end of the right axis (percentage points); none - from the data. Only what is shown, an interval beyond it has an arrow at its end.
+  risk_diff_breaks:
+    type: list<number>
+    input: text
+    default: ~
+    step: content
+    tier: other
+    description: The breaks of the right axis (percentage points); none for ggplot2's.
+  widths:
+    type: list<number>
+    input: text
+    default: ~
+    step: content
+    tier: other
+    description: The widths of the row labels, the left figure and the right figure, as a ratio. None - the row labels as wide as the longest name, the two figures share the rest equally.
+  axis_title_width:
+    type: number
+    input: text
+    default: !study {key: figure_style.axis_title_width, fallback: 50}
+    step: content
+    tier: other
+    description: The number of characters after which an axis title wraps onto a new line
+      (the study's figure style, else 50); `!unset` for no wrap.
+  colours:
+    type: map<string,colour>
+    input: table
+    step: content
+    tier: other
+    description: The colour of each group, by its name. None - the study's palette (scale_colour_tfl) in the group order.
+  shapes:
+    type: map<string,string>
+    input: table
+    step: content
+    tier: other
+    description: The point shape of each group, by its name. None - one shape.
+  legend_position:
+    type: enum[bottom|right|top|none]
+    input: pick
+    choices: fixed
+    default: bottom
+    step: content
+    tier: usual
+    description: Where the legend goes; none for no legend.
+  legend_title:
+    type: string
+    input: text
+    default: ""
+    step: content
+    tier: other
+    description: The legend title; empty for none.
+  legend_n:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: content
+    tier: usual
+    label: {en: "N in the legend", ja: "凡例に N を付ける"}
+    description: "Whether each group's name in the legend has its number of subjects, Drug X (N=20): the analysis set's, from the report's ARD."
+    help: {ja: "凡例の群の名前に、被験者数を付けるか（例 `Drug X (N=20)`）。解析対象集団の被験者数で、帳票の ARD から取る。"}
+  empty_text:
+    type: string
+    input: text
+    default: !series empty_text
+    step: content
+    tier: other
+    description: The sentence shown when no row is left; empty for none.
+derive:
+  # the rows' source: the variable's values (row_var) or the conditions (events)
+  rp_by_var: {if: "{row_var}", then: true}
+  rp_by_events: {if: "{events}", then: true}
+  # both given: events' value stands for "given"; neither: true
+  rp_both: {if: "{row_var}", then: "{rp_by_events}"}
+  rp_events_none: {if: "{events}", else: true}
+  rp_neither: {if: "{row_var}", else: "{rp_events_none}"}
+  # Total is in the ARD only when min_pct_in judges on it
+  rp_total: {if: "{min_pct_in}", is: total, then: true, else: false}
+  # the percentage rows' ids: RATE (row_var) or each condition's id; the
+  # difference rows' ids RD_<id>
+  event_conditions: {each: "{events}", to: {analysis_id: "{id}", where: "{where}", data: "{data}"}}
+  event_rd_conditions: {each: "{events}", to: {analysis_id: "RD_{id}", where: "{where}", data: "{data}"}}
+  event_ids: {each: "{events}", to: "{id}"}
+  event_labels: {pairs: "{events}", key: id, value: label}
+  rp_arms: {join: "{risk_diff_arms}", sep: "\", \""}
+  rp_arms_butlast: {but_last: "{risk_diff_arms}"}
+  rp_arms_extra: {but_last: "{rp_arms_butlast}"}
+  rp_arms_short: {if: "{rp_arms_butlast}", else: "{risk_diff_arms}"}
+  rp_sort_default: {if: "{row_var}", then: risk_diff, else: none}
+  rp_sort: {if: "{sort}", then: "{sort}", else: "{rp_sort_default}"}
+  rp_row_ids: {if: "{row_var}", then: RATE, else: "{event_ids}"}
+  rp_row_labels: {if: "{row_var}", then: "{row_labels}", else: "{event_labels}"}
+check:
+  - fail: {value: "{rp_both}"}
+    args: [row_var, events]
+    message: "row_var and events are two sources of the rows; give one of them, not both."
+  - fail: {value: "{rp_neither}"}
+    args: [row_var, events]
+    message: "Give the rows' source: row_var (a variable whose values are the rows) or events (the rows as conditions); one of them."
+  - fail: {value: "{rp_arms_short}"}
+    args: [risk_diff_arms]
+    message: "risk_diff_arms is two values of the by variable, the first minus the second; one is given."
+  - fail: {value: "{rp_arms_extra}"}
+    args: [risk_diff_arms]
+    message: "risk_diff_arms is two values of the by variable, the first minus the second; more than two are given."
+data:
+  - id: adsl_sub
+    from: ADSL
+    population: "{population}"
+    where: "{subject_where}"
+  - id: rec_sub
+    from: "{from}"
+    subjects_in: adsl_sub
+    add: ["{by}"]
+    where: "{where}"
+analysis:
+  - id: BIGN
+    label: Subjects per group
+    method: categorical
+    data: adsl_sub
+    variables: ["{by}"]
+    formats: "{formats}"
+  - id: RATE
+    when: "{rp_by_var}"
+    analyses: {per: level, id_prefix: "", ids: {L1: RATE}}
+    label: Subjects by value of the row variable
+    method: hierarchical
+    data: rec_sub
+    by: ["{by}"]
+    overall: "{rp_total}"
+    variables: ["{row_var}"]
+    denominator: adsl_sub
+    args: !r over_variables = FALSE
+    post: !r keep_min_pct({min_pct}, "{min_pct_in}")
+    formats: "{formats}"
+  - id: RD_RATE
+    when: "{rp_by_var}"
+    analyses: {per: level, id_prefix: RD, ids: {L1: RD_RATE}}
+    label: Risk difference between two groups
+    method: hierarchical
+    data: rec_sub
+    by: ["{by}"]
+    overall: "{rp_total}"
+    variables: ["{row_var}"]
+    denominator: adsl_sub
+    args: !r over_variables = FALSE
+    post: !r 'keep_min_pct({min_pct}, "{min_pct_in}") | ard_risk_diff(c("{rp_arms}"), method = "{risk_diff_method}", conf_level = {conf_level})'
+  - id: EVT
+    when: "{rp_by_events}"
+    label: Subjects meeting each condition
+    method: subjects
+    data: rec_sub
+    by: ["{by}"]
+    overall: "{rp_total}"
+    denominator: adsl_sub
+    params: [where]
+    conditions: "{event_conditions}"
+    post: !r 'dplyr::mutate(variable = .env$analysis_id) | keep_min_pct({min_pct}, "{min_pct_in}")'
+    formats: "{formats}"
+  - id: RD_EVT
+    when: "{rp_by_events}"
+    label: Risk difference between two groups
+    method: subjects
+    data: rec_sub
+    by: ["{by}"]
+    overall: "{rp_total}"
+    denominator: adsl_sub
+    params: [where]
+    conditions: "{event_rd_conditions}"
+    post: !r 'dplyr::mutate(variable = .env$analysis_id) | keep_min_pct({min_pct}, "{min_pct_in}") | ard_risk_diff(c("{rp_arms}"), method = "{risk_diff_method}", conf_level = {conf_level})'
+content:
+  - rate_plot:
+      row_var: "{row_var}"
+      row_ids: "{rp_row_ids}"
+      row_labels: "{rp_row_labels}"
+      risk_diff_arms: "{risk_diff_arms}"
+      sort: "{rp_sort}"
+      max_rows: "{max_rows}"
+      heading: "{heading}"
+      n_by_arm: "{n_by_arm}"
+      risk_diff_text: "{risk_diff_text}"
+      risk_diff_cell: "{risk_diff_cell}"
+      risk_diff_header: "{risk_diff_header}"
+      rate_label: "{rate_label}"
+      risk_diff_label: "{risk_diff_label}"
+      favours: "{favours}"
+      rate_max: "{rate_max}"
+      rate_breaks: "{rate_breaks}"
+      risk_diff_min: "{risk_diff_min}"
+      risk_diff_max: "{risk_diff_max}"
+      risk_diff_breaks: "{risk_diff_breaks}"
+      widths: "{widths}"
+      axis_title_width: "{axis_title_width}"
+      colours: "{colours}"
+      shapes: "{shapes}"
+      legend_position: "{legend_position}"
+      legend_title: "{legend_title}"
+      legend_n: "{legend_n}"
+      conf_level: "{conf_level}"
+      empty_text: "{empty_text}"
+page:
+  titles: ~
+  footnotes: ~
+  # the figure at the width of the page's body (Letter landscape, 9.5 in), drawn at the size it is placed
+  rtf_figures: {width_twips: 13680, height_twips: 6480, render_width: 9.5, render_height: 4.5}

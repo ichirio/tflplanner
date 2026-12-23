@@ -58,8 +58,8 @@ series.yml:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-18 18:42:15
-  md5: d4e888ab45139ecadc9ce1b2bb547f39
+  at: 2026-12-23 11:08:47
+  md5: 812dd2805236024309a04db5499b197d
 setup_code.yml:
   from:
     source: package
@@ -94,6 +94,20 @@ templates/f_km_fn.yml:
     template: f_km_fn
   at: 2026-12-23 01:48:35
   md5: d2ab929961f053f6ab2695d3c2950bc9
+templates/f_rate_plot.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: f_rate_plot
+  at: 2026-12-23 11:08:47
+  md5: 5fa0094ccd4d9743c2e4d4f49341106a
+templates/f_scatter_ref.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: f_scatter_ref
+  at: 2026-12-23 11:08:47
+  md5: b5e1bea9bcf13aee16a4a8a3ee64ec18
 templates/f_trend.yml:
   from:
     source: package
