@@ -312,3 +312,28 @@ test_that("a table's cell of several lines comes back as it was: a report only o
   expect_match(h, "rp-tbl-cell", fixed = TRUE)
   expect_match(h, "rows=\"3\"", fixed = TRUE)
 })
+
+test_that("a printed text's indent is kept, a name's spaces are not", {
+  st <- list(shape = "rows", cols = c("line", "cols", "text"), kinds = c("text", "text", "text"),
+             rows = list(c("2", " row_label ", "  Preferred Term "), c("3", "x", "  ")))
+  expect_identical(.tbl_read(st), list(list(line = "2", cols = "row_label", text = "  Preferred Term"),
+                                       list(line = "3", cols = "x")))
+})
+
+test_that("a pick of several shows the values chosen first, in the report's order", {
+  options_of <- function(choices, chosen) {
+    h <- as.character(shiny::selectizeInput("p", "P", .chosen_first(choices, chosen), selected = chosen, multiple = TRUE))
+    m <- regmatches(h, gregexpr("<option value=\"[^\"]*\" selected", h))[[1L]]
+    list(sent = gsub("^<option value=\"|\" selected$", "", m),
+         all = lengths(regmatches(h, gregexpr("<option ", h))))
+  }
+  # (the data's order is a, b, c; the report's is c, a)
+  expect_identical(options_of(c("a", "b", "c"), c("c", "a")), list(sent = c("c", "a"), all = 3L))
+  expect_identical(options_of(c(A = "a", B = "b", C = "c"), c("c", "a")), list(sent = c("c", "a"), all = 3L))
+  expect_identical(names(.chosen_first(c(A = "a", B = "b", C = "c"), c("c", "a"))), c("C", "A", "B"))
+  # (groups; a value the choices do not have; nothing chosen; all chosen)
+  expect_identical(options_of(list(G = c("a", "b"), H = c("c", "d")), c("d", "a")), list(sent = c("d", "a"), all = 4L))
+  expect_identical(options_of(c("a", "b"), c("z", "b")), list(sent = c("z", "b"), all = 3L))
+  expect_identical(.chosen_first(c("a", "b"), character()), c("a", "b"))
+  expect_identical(options_of(c("a", "b"), c("b", "a")), list(sent = c("b", "a"), all = 2L))
+})
