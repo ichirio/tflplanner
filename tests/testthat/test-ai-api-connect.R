@@ -196,7 +196,21 @@ test_that("6-6-2-6: a Bedrock connection's SigV4 service name goes to the signer
   .ai_api_send("bm", body)
   .ai_api_send("b0", body)
   expect_identical(seen[[1L]]$policies$auth_sign$params$aws_service, "bedrock-mantle")
-  expect_null(seen[[2L]]$policies$auth_sign$params$aws_service)
+  expect_identical(seen[[2L]]$policies$auth_sign$params$aws_service, "bedrock-mantle")
+})
+
+test_that("6-6-2-6: a Bedrock connection with no service name signs for bedrock-mantle", {
+  skip_if_not_installed("httr2")
+  local_api_home()
+  withr::local_envvar(AWS_ACCESS_KEY_ID = "AKIDEXAMPLE", AWS_SECRET_ACCESS_KEY = "fictional-secret")
+  tfl_ai_api_connection_save("b0", "bedrock", region = "us-east-1", auth = "sigv4")
+  sent <- NULL
+  httr2::local_mocked_responses(function(req) {
+    sent <<- httr2::req_get_headers(req, redact = FALSE)$authorization
+    httr2::response_json(200L, body = list(model = "m", content = list()))
+  })
+  .ai_api_send("b0", list(model = "x", max_tokens = 16L, messages = list()))
+  expect_match(sent, "Credential=AKIDEXAMPLE/[0-9]{8}/us-east-1/bedrock-mantle/aws4_request")
 })
 
 test_that("6-6-2-5-1: study.yml's connection that is not among yours says to choose again", {
