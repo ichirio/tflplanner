@@ -211,6 +211,20 @@ test_that("the builder's header form writes the report's col_header", {
     rtf <- paste(readLines(f, warn = FALSE), collapse = "\n")
     expect_match(rtf, paste0("\\b ", sub("\n.*$", "", lab)), fixed = TRUE)
     expect_match(rtf, "\\clbrdrb", fixed = TRUE)
+    # lines of value cells only (no row-header cell), as a report's own
+    # header may write them: each line in the grid, no error
+    own <- list(list(line = "1", cols = ".values", span = "each", text = "{col}"),
+                list(line = "2", cols = "row_label", text = "Characteristic"),
+                list(line = "2", cols = ".values", span = "each", text = "(N={n})"),
+                list(line = "3", cols = ".values", text = "Subjects"))
+    lines <- header_read(.header_df(own), "TRT01A")
+    bform$hdr <- lapply(seq_along(lines), function(i) c(lines[[i]], uid = 900 + i))
+    # (a line moved: the form is drawn again)
+    v9 <- list(); v9[[b("hdr_act")]] <- list(i = 1L, act = "down", t = 9)
+    do.call(session$setInputs, v9)
+    h <- output[[b("hdr_ui")]]$html
+    expect_match(h, "Line 3", fixed = TRUE)
+    expect_match(h, "Subjects", fixed = TRUE)
   })
 })
 
