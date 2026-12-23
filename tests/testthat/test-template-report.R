@@ -282,8 +282,7 @@ test_that("a template report's preview is its content run on its ARD, not the st
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-TPL", "table", label = "Shift",
                            template = list(name = "tflspec_v1/t_shift",
-                                           args = list(population = "SAF", by = "TRT01A",
-                                                       missing_label = "Worst"))), "SAF")
+                                           args = list(population = "SAF", by = "TRT01A"))), "SAF")
   s$planner <- .spec_add_output(s$planner, o, label = "Shift", population = "SAF")
   s <- suppressMessages(save_study(s, home = home))
   # a template report is drawn by its content; a plain table of the ARD, not
@@ -296,9 +295,9 @@ test_that("a template report's preview is its content run on its ARD, not the st
   hdr <- lapply(pages[[1L]]$col_header, function(l) {
     if (is.list(l)) vapply(l, function(z) z$label, "") else l
   })
-  # the template's own header: the argument's text over each category, the
-  # arms' N over their columns (not the defaults' "LOW NORMAL HIGH" over NA)
-  expect_true(all(c("Worst: LOW", "Worst: NORMAL", "Worst: HIGH") %in% unlist(hdr)))
+  # the template's own header: each category over its column, the arms' N
+  # over their columns (not the defaults' "LOW NORMAL HIGH" over NA)
+  expect_true(all(c("LOW", "NORMAL", "HIGH") %in% unlist(hdr)))
   expect_true(any(grepl("^Drug X \\(N=[0-9]+\\)$", unlist(hdr))))
   expect_false(any(grepl("N=NA", unlist(hdr), fixed = TRUE)))
 })

@@ -444,7 +444,7 @@
 "Standard page, Letter","標準ページ（Letter）"
 "Standard table look","Table の標準スタイル"
 "Standard figure look","Figure の標準スタイル"
-"Beside each group's number of subjects (n (%)), a column with the number of events, the records, counted at each row of the hierarchy.  Not with worst_var, risk_diff or value_header.","各群の例数（n (%)）の横に、階層の各行で数えたイベント数（レコード数）の列を付けます。worst_var、risk_diff、value_header とは同時に使えません。"
+"Beside each group's number of subjects (n (%)), a column with the number of events, the records, counted at each row of the hierarchy.  Not with worst_var or risk_diff.","各群の例数（n (%)）の横に、階層の各行で数えたイベント数（レコード数）の列を付けます。worst_var、risk_diff とは同時に使えません。"
 "How the rows are ordered - frequency, the most frequent first (sort_column picks the count); levels, the code list's order, else the letters'.","行の並び順。frequency は頻度の高い順（件数は sort_column で選びます）、levels はコードリストの順（コードリストが無い時は文字の順）です。"
 "Number of events","イベントの件数"
 "A subject variable (SEX, AGEGR1); the table makes a page for each of its values, in its code list's order, and the headings' N, the percentages, the counts and the Total column of a page are of that value's subjects alone.  Empty for one table.  Subjects with no value are a last page, Missing.","被験者の変数（SEX、AGEGR1 など）。この変数の値ごとにページを作ります（コードリストの順）。ページの見出しの N、百分率、件数、Total 列は、そのページの値の被験者だけで数えます。空欄なら 1 つの Table です。値の無い被験者は、最後の Missing ページになります。"
@@ -462,3 +462,4 @@
 "The text in bold.","文字を太字にする。"
 "A rule above the cell.","セルの上に罫線を引く。"
 "A rule below the cell.","セルの下に罫線を引く。"
+"The whole column header, one row a cell (line, cols, span, text), as the tables sheet's col_header; empty for the series' style_table header card (the arm name line and the (N={n}) line there).","列見出しの全体。1 行 1 セル（line・cols・span・text）で、tables シートの col_header と同じ。空の時はシリーズの style_table の見出しのカード（群の名前の行と (N={n}) の行）。"
