@@ -469,10 +469,23 @@
   tpl_part_for <- shiny::reactiveValues()
   tpl_part_drawn <- new.env()
   tpl_parts <- c("data", "ard", "content", "page")
+  tpl_late <- function() getOption("tflplanner.steps_late", !identical(Sys.getenv("TESTTHAT"), "true"))
+  tpl_step_open <- function() shiny::isolate(input$step) %||% "data"
+  # An edit, a save, a discard draw the open step's card only: a step not
+  # shown keeps the card the page has and is due (`tpl_part_due`), drawn when
+  # it is opened (`tpl_part_go`) -- the cards nobody sees were a fifth of the
+  # wait after an edit (#1203).  `tpl_on_page`: the report, and its template,
+  # whose card of the step the page has been sent
+  tpl_part_due <- new.env()
+  tpl_part_go <- shiny::reactiveValues()
+  tpl_on_page <- new.env()
+  tpl_page_key <- function(id) {
+    tp <- .tpl_of(shiny::isolate(rv$p), id)
+    if (!is.null(tp)) paste(c(id, unlist(tp$name)), collapse = "\r")
+  }
   tpl_parts_open <- function(id, tpl = TRUE) {
     if (is.null(id)) return(invisible())
-    on <- getOption("tflplanner.steps_late", !identical(Sys.getenv("TESTTHAT"), "true"))
-    now <- if (tpl && isTRUE(on)) shiny::isolate(input$step) %||% "data" else tpl_parts
+    now <- if (tpl && isTRUE(tpl_late())) tpl_step_open() else tpl_parts
     for (s in now) tpl_part_for[[s]] <- id
     if (length(now) < length(tpl_parts)) tpl_parts_ask(id)
     invisible()
@@ -492,11 +505,16 @@
     if (length(late) > 1L) tpl_parts_ask(id)
   })
   shiny::observeEvent(input$step, {
-    if (input$step %in% tpl_parts && !is.null(current())) tpl_part_for[[input$step]] <- current()
+    s <- input$step
+    if (!s %in% tpl_parts || is.null(current())) return()
+    tpl_part_for[[s]] <- current()
+    if (isTRUE(tpl_part_due[[s]])) tpl_part_go[[s]] <- (shiny::isolate(tpl_part_go[[s]]) %||% 0L) + 1L
   }, priority = 98)
   tpl_part_wait <- function(id, part) {
     if (identical(tpl_part_for[[part]], id)) return(NULL)
     tpl_part_drawn[[part]] <- NULL
+    tpl_on_page[[part]] <- NULL
+    tpl_part_due[[part]] <- FALSE
     shiny::p(class = "text-muted my-3", t("Loading ..."))
   }
   tpl_obs <- new.env()
@@ -526,7 +544,11 @@
   # draws nothing, one that failed: the next draw is compared with nothing)
   tpl_undrawn <- function() rm(list = ls(tpl_drawn), envir = tpl_drawn)
   # (another report open, or none: the page's cards went with it)
-  shiny::observeEvent(current(), tpl_undrawn(), ignoreNULL = FALSE, priority = 100)
+  shiny::observeEvent(current(), {
+    tpl_undrawn()
+    rm(list = ls(tpl_on_page), envir = tpl_on_page)
+    rm(list = ls(tpl_part_due), envir = tpl_part_due)
+  }, ignoreNULL = FALSE, priority = 100)
   tpl_hold <- function() {
     tpl_held <<- TRUE
     tpl_undrawn()
@@ -1015,6 +1037,24 @@
     ver <- tpl_ver()
     rv$ver
     as_was <- shiny::HTML("<!--rp-keep-->")
+    if (!identical(part, "head")) {
+      tpl_part_go[[part]]
+      open <- identical(part, tpl_step_open())
+      # (a step not shown: its card stays on the page until it is opened)
+      if (!open && isTRUE(tpl_late()) && !is.null(tpl_on_page[[part]]) &&
+          identical(tpl_on_page[[part]], tpl_page_key(id)) &&
+          identical(shiny::isolate(tpl_part_for[[part]]), id)) {
+        tpl_part_due[[part]] <- TRUE
+        # (not shown, nor typed in, before it is drawn: rp-due)
+        return(shiny::HTML("<!--rp-keep--><!--rp-due-->"))
+      }
+      # (opened with a change to show: drawn, whatever it is compared with)
+      if (open && isTRUE(tpl_part_due[[part]])) {
+        tpl_part_drawn[[part]] <- NULL
+        tpl_drawn[[part]] <- NULL
+      }
+      tpl_part_due[[part]] <- FALSE
+    }
     # (a step not drawn for this report yet has nothing to keep)
     if (tpl_held && identical(tpl_part_drawn[[part]], id)) return(as_was)
     was <- tpl_drawn[[part]]
@@ -1025,7 +1065,10 @@
     }
     tpl_part_drawn[[part]] <- id
     ui <- tpl_card_make(id, part)
-    if (is.null(ui)) return(NULL)
+    if (is.null(ui)) {
+      tpl_on_page[[part]] <- NULL
+      return(NULL)
+    }
     now <- list(id = id, ver = ver, ui = ui)
     # (drawn after one edit and nothing else since the card was, or for
     # another change of the study, a save: the same, it stays on the page)
@@ -1048,7 +1091,10 @@
     tpl_draws <<- tpl_draws + 1L
     now$n <- as.character(tpl_draws)
     tpl_drawn[[part]] <- now
-    session$onFlushed(function() tpl_sent[[part]] <- now$n, once = TRUE)
+    session$onFlushed(function() {
+      tpl_sent[[part]] <- now$n
+      if (identical(tpl_part_drawn[[part]], id)) tpl_on_page[[part]] <- tpl_page_key(id)
+    }, once = TRUE)
     if (identical(part, "head")) return(ui)
     shiny::tagList(ui, shiny::tags$input(
       id = paste0("tpl_bound_", part), type = "text", value = now$n,
@@ -1325,6 +1371,7 @@
       # (the study: the figure draws its report's set's subjects only, as
       # its program does -- canon 11-15; a set tflspec cannot make them
       # for stops with its message, said below as any error of the preview)
+      .local_study_rounding(p$spec$study)
       g <- tflspec::tfl_content_run(r, d, study = .content_study(r, p$spec$study))
       f <- tempfile("tplfig", fileext = ".png")
       save <- getExportedValue("ggplot2", "ggsave")

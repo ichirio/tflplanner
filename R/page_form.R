@@ -591,7 +591,8 @@ $(document).on('shiny:value', function(e) {
 }
 
 # the whole form of a target's page (a report, @<series>/<name>, NA: standard)
-.page_form_ui <- function(x, id, t) {
+.page_form_ui <- function(x, id, t) .pgs_keep_layers(.page_form_make(x, id, t))
+.page_form_make <- function(x, id, t) {
   sp <- .pgs_spec(x)
   if (is.null(sp)) return(shiny::p(class = "small text-muted", t("(no YAML spec)")))
   report <- !is.na(id) && !.is_pattern_id(id)

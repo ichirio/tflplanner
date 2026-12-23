@@ -392,9 +392,12 @@
 }
 
 # a cell's text as its value: NULL when blank
-.tbl_cell_value <- function(txt, kind) {
-  txt <- trimws(paste(as.character(unlist(txt)), collapse = "\n"))
+.tbl_cell_value <- function(txt, kind, printed = FALSE) {
+  raw <- paste(as.character(unlist(txt)), collapse = "\n")
+  txt <- trimws(raw)
   if (!nzchar(txt)) return(NULL)
+  # (a text that prints: the spaces before it are its indent)
+  if (printed && identical(kind, "text")) return(trimws(raw, "right"))
   switch(
     kind,
     r = tflspec::tfl_r(txt),
@@ -472,7 +475,8 @@
   for (r in rows) {
     rec <- list()
     for (j in seq_along(cols)) {
-      v <- .tbl_cell_value(if (j <= length(r)) r[[j]] else "", kinds[[j]])
+      v <- .tbl_cell_value(if (j <= length(r)) r[[j]] else "", kinds[[j]],
+                           printed = cols[[j]] %in% c("text", "label"))
       if (!is.null(v)) rec[[cols[[j]]]] <- v
     }
     if (length(rec)) out[[length(out) + 1L]] <- rec
@@ -557,10 +561,20 @@
 }
 
 # one cell's control (no id: the table is the one input); `ph` a light
-# candidate shown while it is blank (a series value, .field_table())
+# candidate shown while it is blank (a series value, .field_table()).  A text
+# of several lines (a heading "{col}\n(N={n})") is in a box that keeps its line
+# breaks, as a template's text field is: a one-line field drops them, and the
+# table read back would differ from the template's though nobody edited it
 .tbl_cell <- function(kind, text, dl = NULL, choices = NULL, lang = "en", ph = NULL) {
   base <- "form-control form-control-sm rp-tbl-cell"
   if (!is.null(ph) && (is.na(ph) || !nzchar(ph))) ph <- NULL
+  if (!kind %in% c("pick", "list", "number_text") && grepl("\n", text, fixed = TRUE)) {
+    return(shiny::tags$textarea(
+      class = paste(base, if (identical(kind, "r")) "rp-mono rp-tbl-r"), rows = lengths(gregexpr("\n", text, fixed = TRUE)) + 1L,
+      placeholder = ph, spellcheck = if (identical(kind, "r")) "false",
+      # (HTML drops a line break that comes first)
+      paste0(if (startsWith(text, "\n")) "\n", text)))
+  }
   switch(
     kind,
     pick = shiny::tags$select(class = "form-select form-select-sm rp-tbl-cell",
