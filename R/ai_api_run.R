@@ -478,7 +478,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 # An attempt's cost in USD, NA for a model with no price (Bedrock's
 # `anthropic.`, `us.anthropic.`, `global.anthropic.` taken off first)
 .ai_api_cost <- function(model, u) {
-  m <- sub("^([a-z]+[.])+", "", as.character(model %||% ""))
+  m <- sub("^([a-z]+[.])+", "", sub("^.*/", "", as.character(model %||% "")))
   hit <- names(.ai_api_prices)[startsWith(m, names(.ai_api_prices))]
   if (!length(hit)) return(NA_real_)
   p <- .ai_api_prices[[hit[which.max(nchar(hit))]]]
