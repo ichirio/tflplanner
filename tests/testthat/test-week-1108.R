@@ -191,7 +191,7 @@ test_that("a second save keeps the widths of the listings: the yml's are the pro
   ids <- c("L-W1", "L-W2")
   s <- suppressMessages(save_study(s, home = h$home, fill_widths = TRUE))
   first <- lapply(ids, function(id) widths(s, id))
-  skip_if(anyNA(unlist(first)), "this tflspec does not fit a listing's widths")
+  expect_false(anyNA(unlist(first)))  # (the fit gave every column of both listings a width)
   s <- suppressMessages(save_study(s, home = h$home, fill_widths = TRUE))
   for (k in 1:2) {
     id <- ids[k]

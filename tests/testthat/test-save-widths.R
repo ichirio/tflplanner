@@ -120,8 +120,8 @@ test_that("a listing's fitted widths are in the program the same save writes, an
     w <- if (id == "L-W1") {
       vapply(o$content[[1L]]$args$cols, function(cl) cl$args$width %||% NA_real_, 0)
     } else vapply(o$template$args$columns, function(cl) cl$width %||% NA_real_, 0)
-    # (an older tflspec fits nothing: nothing to carry)
-    skip_if(anyNA(w), "this tflspec does not fit a listing's widths")
+    # (every column has a width: the fit gave the others theirs, the template's too)
+    expect_false(anyNA(w), info = id)
     # the file is the truth: a typed width stays, the editor and the program say the file's
     expect_equal(w[3L], 31)
     expect_equal(as.numeric(lf_rows(s$planner, "listing_cols", id)$width), w)
