@@ -154,8 +154,11 @@
         paste(miss, collapse = ", ")), "warning"))
     }
     if (!is.null(rv$job)) return(notify(t("A run is going on"), "warning"))
-    px <- guarded(run_batch(s, c("ard", "tfl"), wait = FALSE))
+    before <- list_batches(s)$batch
+    px <- guarded(try_study(run_batch(s, c("ard", "tfl"), wait = FALSE)))
     if (is.null(px)) return()
+    rv$job_batches_before <- before
+    rv$job_path <- s$path
     rv$job <- px
     rv$job_kind <- "official"
     rv$job_what <- sprintf(t("the official run of %s (its ARD and reports)"),
@@ -175,12 +178,13 @@
       return()
     }
     before <- list_batches(rv$study)$batch
-    px <- guarded(run_batch(rv$study, parts, code = code, data = isTRUE(data),
-                            exclude = exclude, batch = set, wait = FALSE))
+    px <- guarded(try_study(run_batch(rv$study, parts, code = code, data = isTRUE(data),
+                                      exclude = exclude, batch = set, wait = FALSE)))
     if (is.null(px)) return()
     # the batch folder of this run: the one that was not there before (the
     # runs table says it is running, and the end says how it went)
     rv$job_batches_before <- before
+    rv$job_path <- rv$study$path
     rv$job <- px
     rv$job_kind <- "official"
     rv$job_study <- rv$study$meta$study_id
@@ -200,17 +204,43 @@
     shiny::req(has_study())
     rv$p$outputs$output_id
   })
+  # the report list's ticks, for the study open: `drawn` the reports listed,
+  # `unticked` those left out (what is kept when the list is drawn again: a
+  # report new to it is ticked), `heard` the page has sent its ticks (NULL
+  # from then on: none ticked)
+  batch_list <- new.env(parent = emptyenv())
+  batch_list_reset <- function() {
+    batch_list$drawn <- NULL
+    batch_list$unticked <- character()
+    batch_list$heard <- FALSE
+  }
+  batch_list_reset()
+  shiny::observeEvent(input$batch_reports, {
+    batch_list$heard <- TRUE
+    batch_list$unticked <- setdiff(batch_list$drawn, input$batch_reports)
+  }, ignoreNULL = FALSE, ignoreInit = TRUE, priority = 10)
+  batch_ticks_now <- function() {
+    ids <- batch_ids()
+    v <- input$batch_reports
+    if (is.null(v) && !batch_list$heard) ids else intersect(as.character(v), ids)
+  }
   output$batch_reports_ui <- shiny::renderUI({
     ids <- batch_ids()
     if (!length(ids)) return(NULL)
     o <- rv$p$outputs
     lab <- ifelse(is.na(o$description) | !nzchar(o$description), ids,
                   paste0(ids, "  ", o$description))
-    keep <- shiny::isolate(input$batch_reports)
-    sel <- if (is.null(keep)) ids else intersect(keep, ids)
     sets <- names(batch_sets(rv$p))
     now <- shiny::isolate(chosen_set())
-    if (!now %in% sets) now <- ""
+    # (a list not drawn yet: the set chosen was another study's)
+    if (!now %in% sets || is.null(batch_list$drawn)) now <- ""
+    sel <- setdiff(ids, batch_list$unticked)
+    # (a set chosen: a new report not of it stays out)
+    if (nzchar(now)) {
+      sel <- setdiff(sel, setdiff(setdiff(ids, batch_list$drawn), batch_sets(rv$p)[[now]]))
+    }
+    batch_list$drawn <- ids
+    batch_list$unticked <- setdiff(ids, sel)
     shiny::div(
       class = "mb-2",
       # the report set: always at hand (choosing one ticks its reports and
@@ -251,7 +281,7 @@
   })
   output$batch_reports_n <- shiny::renderText({
     ids <- batch_ids()
-    ticks <- intersect(input$batch_reports %||% ids, ids)
+    ticks <- batch_ticks_now()
     n <- length(ticks)
     s <- chosen_set()
     paste0(
@@ -343,7 +373,7 @@
   shiny::observeEvent(input$batch_shown, {
     s <- input$batch_shown
     ids <- intersect(as.character(unlist(s$ids)), batch_ids())
-    now <- intersect(input$batch_reports %||% batch_ids(), batch_ids())
+    now <- batch_ticks_now()
     shiny::updateCheckboxGroupInput(session, "batch_reports",
                                     selected = .batch_ticks(now, ids, s$mode))
   })
@@ -352,7 +382,7 @@
   batch_go <- function() {
     parts <- input$batch_parts %||% "all"
     ids <- batch_ids()
-    ticks <- intersect(input$batch_reports %||% ids, ids)
+    ticks <- batch_ticks_now()
     s <- chosen_set()
     data <- isTRUE(input$batch_data)
     if (nzchar(s) && setequal(ticks, batch_sets(rv$p)[[s]])) {
@@ -369,7 +399,7 @@
     parts <- input$batch_parts %||% "all"
     parts <- if (identical(parts, "all")) c("ard", "tfl") else parts
     ids <- batch_ids()
-    ticks <- intersect(input$batch_reports %||% ids, ids)
+    ticks <- batch_ticks_now()
     d <- tryCatch(batch_data_plan(list(path = rv$study$path, planner = rv$p), parts, ticks),
                   error = function(e) NULL)
     if (is.null(d)) return(NULL)
@@ -395,7 +425,7 @@
       return(notify(t("Correct the ARD definition first."), "warning"))
     }
     ids <- batch_ids()
-    exclude <- setdiff(ids, input$batch_reports %||% ids)
+    exclude <- setdiff(ids, batch_ticks_now())
     if (length(exclude) == length(ids)) {
       return(notify(t("Choose at least one report for the run."), "warning"))
     }
@@ -443,7 +473,7 @@
   shiny::observeEvent(input$batch_needs_tick, {
     shiny::removeModal()
     ids <- batch_ids()
-    ticks <- intersect(input$batch_reports %||% ids, ids)
+    ticks <- batch_ticks_now()
     miss <- .batch_missing_needs(.batch_reads_needs(.batch_report_reads(rv$p)), ticks)
     shiny::updateCheckboxGroupInput(session, "batch_reports",
                                     selected = intersect(ids, c(ticks, miss$need)))
@@ -453,8 +483,7 @@
   # adopted, or with places the AI left to confirm: said before the run (it
   # makes them as the study has them)
   batch_go_ai <- function() {
-    ids <- batch_ids()
-    ids <- intersect(input$batch_reports %||% ids, ids)
+    ids <- batch_ticks_now()
     w <- .ai_run_warnings(if (has_study()) rv$study$path, ids)
     if (!length(w$newer) && !length(w$confirm)) return(batch_go())
     shiny::showModal(shiny::modalDialog(
@@ -482,7 +511,9 @@
     d <- list_batches(current_study())
     # the official run going on: its folder (one not there when it started)
     px <- rv$job
-    if (!is.null(px) && !is.null(rv$job_batches_before) && px$is_alive()) {
+    # (its own study's: another open while it goes on has no run of its own)
+    if (!is.null(px) && !is.null(rv$job_batches_before) &&
+        identical(rv$job_study, rv$study$meta$study_id) && px$is_alive()) {
       new <- !d$batch %in% rv$job_batches_before & d$state == "incomplete"
       d$state[new] <- "running"
       # its folder as soon as it is made, and its time taken, kept up to
@@ -736,8 +767,12 @@
                         shiny::div(class = "small text-muted mt-2", t("Reading the run's reports..."))))
     }
     o <- rv$p$outputs
-    .combine_panes(x$rows, sets = batch_sets(rv$p),
-                   sections = stats::setNames(as.character(o$section), o$output_id), t = t)
+    shiny::tagList(
+      if (identical(attr(x$rows, "spec"), "study")) shiny::div(
+        class = "alert alert-warning py-1 px-2 small mb-2",
+        t("This run has no copy of its SPEC that can be read: the titles and numbers are those of the study's SPEC as it is now.")),
+      .combine_panes(x$rows, sets = batch_sets(rv$p),
+                     sections = stats::setNames(as.character(o$section), o$output_id), t = t))
   })
   shiny::observeEvent(input$batch_combine_ids, {
     x <- cmb()
@@ -940,7 +975,8 @@
   # (for the tests: what a run in the background changes, and what it must not)
   session$userData$run_end <- list(marks = run_marks, rows = picker_rows,
                                    view = outputs_view, runs_ver = runs_ver,
-                                   ard_state_ver = ard_state_ver)
+                                   ard_state_ver = ard_state_ver,
+                                   start_sample_run = start_sample_run)
   shiny::observe({
     px <- rv$job
     if (is.null(px)) return()
@@ -950,9 +986,13 @@
     }
     rc <- px$get_exit_status()
     shiny::isolate({
-      # an official run: how it went, from its batch folder
-      b <- if (!is.null(rv$job_batches_before) && !is.null(rv$study)) {
-        d <- tryCatch(list_batches(rv$study), error = function(e) NULL)
+      # an official run: how it went, from its batch folder -- the run's own
+      # study's, whichever is open now (and named then)
+      other <- !identical(rv$job_study, rv$study$meta$study_id)
+      of <- if (other) list(path = rv$job_path) else rv$study
+      said <- function(x) if (other && !is.null(rv$job_study)) paste0(rv$job_study, ": ", x) else x
+      b <- if (!is.null(rv$job_batches_before) && !is.null(of$path)) {
+        d <- tryCatch(list_batches(of), error = function(e) NULL)
         if (!is.null(d)) d[!d$batch %in% rv$job_batches_before, , drop = FALSE][1L, ]
       }
       if (!is.null(b) && !is.na(b$batch) && b$state %in% c("done", "failed")) {
@@ -961,18 +1001,18 @@
                                        units = "secs"))
         # (in the list's words: its reports and their ARDs, not programs)
         n <- .run_counts(b$path)
-        notify(if (b$state == "done") {
+        notify(said(if (b$state == "done") {
           sprintf(t("The official run is done: %d reports and %d ARDs without error (%s, %s)."),
                   n$reports, n$ards, took, b$batch)
         } else {
           sprintf(t("The official run ended with errors: %d of %d programs failed (%s, %s)."),
                   b$errors, b$programs, took, b$batch)
-        }, if (b$state == "done") "message" else "warning")
+        }), if (b$state == "done") "message" else "warning")
         # (what the programs warned of: issues.csv, not only a count in batch.txt)
         w <- n$warnings
         if (nrow(w)) {
-          notify(sprintf(t("%d warning(s) in the run (Runs: the run's issues): %s"), nrow(w),
-                         paste(utils::head(paste0(w$output_id, ": ", w$text), 3L), collapse = " / ")),
+          notify(said(sprintf(t("%d warning(s) in the run (Runs: the run's issues): %s"), nrow(w),
+                              paste(utils::head(paste0(w$output_id, ": ", w$text), 3L), collapse = " / "))),
                  "warning")
         }
       } else {
@@ -984,6 +1024,7 @@
       rv$job <- NULL
       rv$job_kind <- NULL
       rv$job_study <- NULL
+      rv$job_path <- NULL
       rv$status_ver <- rv$status_ver + 1L
       rv$ard_ver <- rv$ard_ver + 1L
     })
@@ -1004,6 +1045,7 @@
     rv$job <- .attach_run(rec)
     rv$job_kind <- "official"
     rv$job_study <- rec$study_id
+    rv$job_path <- rec$path
     rv$job_what <- sprintf(t("the official run (started %s)"), substr(rec$started, 12L, 16L))
   }, ignoreNULL = TRUE)
   # a preview stops with the session; an official run goes on by itself

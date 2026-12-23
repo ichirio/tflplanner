@@ -714,7 +714,7 @@
   shiny::observeEvent(input$page_full, {
     shiny::showModal(shiny::modalDialog(
       title = t("First page (sample)"), size = "xl", easyClose = TRUE,
-      shiny::div(class = "rp-page-full", shiny::uiOutput("page_sample_full")),
+      shiny::div(class = "rp-full rp-page-full", shiny::uiOutput("page_sample_full")),
       footer = shiny::modalButton(t("Close"))))
   })
   output$page_sample_full <- shiny::renderUI(page_sample_ui())
@@ -751,15 +751,15 @@
         shiny::div(class = "small text-muted mb-1", shiny::code(rel), " ",
                    help_tip(t("The report's own page: in its YAML file (edit it on the left). The page configuration it picks (style:, else the study's) fills what it leaves out."))),
         if (length(pg)) shiny::tags$pre(class = "small", paste(pg, collapse = "\n")) else
-          shiny::p(class = "small text-muted", t("No rows of its own: the study defaults make its page."))))
+          shiny::p(class = "small text-muted", t("No rows of its own: the study standard makes its page."))))
     }
     out <- Filter(Negate(is.null), lapply(report_sheets(), sheet_table))
     shiny::tagList(
       shiny::p(class = "small text-muted mb-1",
-               sprintf(t("%s's own rows, saved in %s (edit them on the left). Study defaults fill what they leave out."),
+               sprintf(t("%s's own rows, saved in %s (edit them on the left). Study standard fills what they leave out."),
                        id, file.path(tflspec::.study_path("outputs"), paste0(id, ".yml")))),
       if (length(out)) out else
-        shiny::p(class = "small text-muted", t("No rows of its own: the study defaults make its page.")))
+        shiny::p(class = "small text-muted", t("No rows of its own: the study standard makes its page.")))
   })
   output$page_sample <- shiny::renderUI(page_sample_ui())
   page_sample_ui <- function() {
@@ -773,8 +773,11 @@
     info <- report_info(p, id)
     body <- if (identical(info$type, "table")) {
       pv <- tryCatch(preview_now(), error = function(e) NULL)
-      if (!is.null(pv$pages)) preview_html(pv$pages[1L], max_pages = 1L) else
-        shiny::div(class = "text-muted small", pv$error %||% t("(the table)"))
+      last <- if (!is.null(pv$pages)) preview_html(pv$pages[1L], max_pages = 1L)
+      if (isTRUE(pv$stale)) {
+        shiny::tagList(.stale_ui(last, t),
+                       if (is.null(last)) shiny::div(class = "text-muted small", t("(the table)")))
+      } else last %||% shiny::div(class = "text-muted small", pv$error %||% t("(the table)"))
     } else if (identical(info$type, "figure")) {
       page_sample_figure(p, id)
     } else {

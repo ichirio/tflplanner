@@ -208,7 +208,7 @@ test_that("the study's token goes to study.yml tokens:, edited on the default co
   s <- .pgs_set_token(.pgs_set_token(q, NA, "COMPANY", NULL), NA, "STATUS", NULL)
   expect_false(any(grepl("^tokens:", s$spec$text[["study.yml"]])))
   # (back: the file as it was)
-  expect_identical(texts_changed(p, .pgs_set_token(q, NA, "COMPANY", "Sample Pharma")), character())
+  expect_identical(texts_changed(p, .pgs_set_token(q, NA, "COMPANY", "ACME Pharma")), character())
 })
 
 test_that("the form: a card a function, the arguments with a value first, labels with the argument", {
@@ -236,7 +236,7 @@ test_that("the form: a card a function, the arguments with a value first, labels
   q <- .pgs_set_arg(p, "T-14-3-1", "rtf_page", "margin_top_in", 0.7)
   h <- as.character(.page_form_ui(q, "T-14-3-1", identity))
   expect_match(h, "pg-badge-own", fixed = TRUE)
-  expect_match(h, "data-act=\"reset\" title=\"Back to the study default\" data-fn=\"rtf_page\" data-arg=\"margin_top_in\"",
+  expect_match(h, "data-act=\"reset\" title=\"Back to the study standard\" data-fn=\"rtf_page\" data-arg=\"margin_top_in\"",
                fixed = TRUE)
   # Standard and a pattern: both content cards
   h <- as.character(.page_form_ui(p, NA, identity))
@@ -267,9 +267,9 @@ test_that("step 3's form in the app: an argument, a line, the style, the study s
     session$setInputs(pg_edit = list(kind = "line", band = "header", line = "first:2", part = "left",
                                      value = "Protocol X", n = 5))
     session$elapse(3000)
-    # (the report's YAML says it, and the form shows it.  The first page's
-    # sample reads the sheets' view, where tflspec's spec-to-sheets step does
-    # not yet carry a report's first / last line overrides: not asserted)
+    # (the report's YAML says it, the form shows it, and the first page's
+    # sample prints it)
+    expect_match(output$page_sample$html, "Protocol X", fixed = TRUE)
     expect_identical(rv$p$spec$outputs[["T-14-1-1"]]$page$header$first[["2"]]$left, "Protocol X")
     expect_match(output$page_form$html, 'value="Protocol X"', fixed = TRUE)
     session$setInputs(pg_act = list(act = "drop", band = "header", line = "first:2", n = 6))

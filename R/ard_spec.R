@@ -556,23 +556,30 @@ study_ard_rows <- function(study, output_id) {
   structure(a, class = "tfl_ard_spec")
 }
 
-# The fingerprints of an output's ARD definition that are "now": the first
-# is the current one (rounding and adam_meta counted, as tflspec's build has
-# them); then those an ARD made by the app's programs has, which are the
-# same definition: the one before rounding and adam_meta counted, and the
-# one of a program that is handed the adam_meta but no rounding (none of
-# them when it is the same fingerprint)
-.ard_hash_accepted <- function(study, id, spec = .ard_fp_spec(study)) {
+# The fingerprints of the outputs' ARD definitions that are "now", by output
+# (a named list): for each the first is the current one (rounding and
+# adam_meta counted, as tflspec's build has them); then those an ARD made by
+# the app's programs has, which are the same definition: the one before
+# rounding and adam_meta counted, and the one of a program that is handed
+# the adam_meta but no rounding (none of them when it is the same
+# fingerprint).  NA for one that cannot be worked out.  Kept by each report's
+# own part of the definition (.ard_hashes()).
+.ard_hash_variants <- function(study, ids) {
   cl <- .study_codelists(study$planner)
-  h <- function(sp) tryCatch(tflspec::tfl_ard_spec_hash(sp, id, dir = study$path, codelists = cl),
-                             error = function(e) NA_character_)
-  now <- h(spec)
-  if (is.na(now)) return(now)
-  same <- function(x) identical(unclass(x), unclass(spec))
-  other <- Filter(Negate(same), list(.ard_fp_spec(study, rounding = FALSE),
-                                     .ard_fp_spec(study, FALSE, FALSE)))
-  unique(c(now, vapply(other, h, "")))
+  first <- .ard_fp_spec(study)
+  same <- function(x) identical(unclass(x), unclass(first))
+  vs <- c(list(first), Filter(Negate(same), list(.ard_fp_spec(study, rounding = FALSE),
+                                                 .ard_fp_spec(study, FALSE, FALSE))))
+  h <- lapply(seq_along(vs), function(k) tryCatch(
+    .ard_hashes(unclass(vs[[k]]), ids, study$path, cl, tag = paste0("v", k)),
+    error = function(e) stats::setNames(rep(NA_character_, length(ids)), ids)))
+  stats::setNames(lapply(ids, function(id) {
+    x <- vapply(h, function(y) unname(y[[id]]), "")
+    if (is.na(x[[1L]])) NA_character_ else unique(x)
+  }), ids)
 }
+
+.ard_hash_accepted <- function(study, id) .ard_hash_variants(study, id)[[1L]]
 
 # The fingerprint of an output's ARD definition as it is now
 .ard_hash_now <- function(study, id) .ard_hash_accepted(study, id)[1L]
@@ -750,7 +757,7 @@ ard_status <- function(study, from = c("working", "run")) {
   a <- study$planner$ard
   ids <- .ard_report_ids(study$planner)
   if (!is.null(only)) ids <- ids[ids %in% only]
-  spec <- .ard_fp_spec(study)
+  now_of <- .ard_hash_variants(study, ids)
   if (identical(from, "working")) {
     st <- .read_ard_status(study)
   } else {
@@ -772,7 +779,7 @@ ard_status <- function(study, from = c("working", "run")) {
       }
       failed <- .attempt_failed(att[i, ], ok[i, ])
     }
-    now <- .ard_hash_accepted(study, id, spec)
+    now <- now_of[[id]]
     state <- if (failed) "error" else .ard_row_state(study, r, now)
     err <- if (failed) {
       if (!is.na(att$note[i]) && nzchar(att$note[i])) att$note[i] else "failed"

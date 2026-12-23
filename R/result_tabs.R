@@ -284,6 +284,14 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
   /* the room under the last card: just enough for a jump to bring it to
      the top, none when the step fits the box (--rp-cards-room, .scroll_c_js) */
   body.rp-scroll-c .rp-make-left .rp-builder-cards { padding-bottom: var(--rp-cards-room, 0px); }
+  body.rp-scroll-c .bslib-sidebar-layout:has(#rp_make) > .sidebar > .sidebar-content {
+    max-height: var(--rp-side-h, none); overflow-y: auto; }
+  body.rp-scroll-c .bslib-sidebar-layout:has(#rp_make) .rp-picker { display: flex; flex-direction: column;
+    flex: 1 1 auto; min-height: 12rem; }
+  body.rp-scroll-c .bslib-sidebar-layout:has(#rp_make) .rp-picker > .shiny-html-output {
+    display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  body.rp-scroll-c .bslib-sidebar-layout:has(#rp_make) .rp-picker .rp-list { flex: 1 1 auto; min-height: 0;
+    max-height: none; }
   body.rp-scroll-c .rp-preview-col { position: relative; top: auto; height: 100%; }
   body.rp-scroll-c .rp-preview-col :is(.rp-b-right, .rp-tpl-right, .rp-page-right) {
     height: calc(var(--rp-make-h, calc(100vh - 14rem)) - var(--rp-bar-h, 1.75rem)); }
@@ -316,15 +324,30 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
     var top = m.getBoundingClientRect().top + window.scrollY;
     var h = Math.max(320, Math.floor(window.innerHeight - top - 12));
     root.style.setProperty('--rp-make-h', h + 'px');
+    side(m, h);
     // (what is below it: the page would scroll by as much)
     var extra = root.scrollHeight - window.innerHeight;
-    if (extra > 0 && h - extra >= 320) { h -= extra; root.style.setProperty('--rp-make-h', h + 'px'); }
+    if (extra > 0 && h - extra >= 320) {
+      h -= extra;
+      root.style.setProperty('--rp-make-h', h + 'px');
+      side(m, h);
+    }
     var bar = m.querySelector('.rp-preview-bar');
     if (bar) root.style.setProperty('--rp-bar-h', bar.offsetHeight + 'px');
     var st = document.getElementById('step');
     if (st) root.style.setProperty('--rp-step-h', st.offsetHeight + 'px');
     last = h;
     rooms();
+  }
+  // the report list beside the box ends where the box does: its own list
+  // scrolls in it, so a long one never makes the page scroll (which would
+  // then be taken off the box's height)
+  function side(m, h) {
+    var l = m.closest('.bslib-sidebar-layout');
+    var s = l && l.querySelector(':scope > .sidebar > .sidebar-content');
+    if (!s) return;
+    var sh = m.getBoundingClientRect().top + h - s.getBoundingClientRect().top;
+    document.documentElement.style.setProperty('--rp-side-h', Math.floor(sh) + 'px');
   }
   // the left box's head as the cards scroll under it: the steps' row and
   // the shown step's fold bar
@@ -394,6 +417,19 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
       this.setAttribute('data-bs-popper-config', '{\"strategy\":\"fixed\"}');
     }
   });
+  // the menu stays inside the window and scrolls in itself: opened over the
+  // button when there is more room there (Popper turns it over once it does
+  // not fit below)
+  $(document).on('show.bs.dropdown', '.rp-make-left', function(e) {
+    var tg = e.target, menu = $(tg).siblings('.dropdown-menu')[0];
+    if (!menu || !on()) return;
+    var r = tg.getBoundingClientRect();
+    var bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rp-top')) || 0;
+    var below = window.innerHeight - r.bottom, above = r.top - bar;
+    var room = below >= 320 ? below : Math.max(below, above);
+    menu.style.maxHeight = Math.min(Math.round(window.innerHeight * .6), Math.max(120, Math.floor(room) - 12)) + 'px';
+    menu.style.overflowY = 'auto';
+  });
 })();
 "
 
@@ -428,7 +464,15 @@ body:not(.rp-tpl) .rp-make[data-step='content']:is([data-kind='figure'], [data-c
     ids.forEach(function(id) { $('#' + id + ' a[data-value=result]').tab('show'); });
     $(m).trigger('shown');
   }
-  $(document).on('shown.bs.tab', '#step', function() { step(); view(); });
+  // another step opened: its cards from their top (the box that scrolls
+  // them; where the page does, up to the steps' row if it is above the
+  // window).  The same step drawn again keeps its place
+  function top() {
+    if (window.rpLeftScroller && rpLeftScroller()) { rpScrollTo(0); return; }
+    var m = make();
+    if (m && window.rpScrollToEl && m.getBoundingClientRect().top < 0) rpScrollToEl(m);
+  }
+  $(document).on('shown.bs.tab', '#step', function() { step(); view(); top(); });
   // ... and another report opened (body's data-rp-id: .tpl_js); the same
   // report's messages (an Update preview) leave the tab shown as it is
   var shownId = null;
