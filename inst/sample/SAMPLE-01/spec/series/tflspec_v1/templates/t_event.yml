@@ -207,26 +207,20 @@ derive:
   # before it: the second BIGN call, the leaf heading's N)
   bign_cells_call: {if: "{event_by_rest}", then: {by: "{event_by_init}", variables: ["{event_by_end}"]}}
   bign_ards: {if: "{event_by_rest}", then: [{variables: ["{by}"]}, "{bign_cells_call}"]}
-  event_inner_label: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: group}}
   event_inner_n: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}} (N={{n}})"}}
   event_inner_plain: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
-  # (three or more by columns with a Total: a cell over the Total, to blank it, is
-  # an overlap in rtfreporter, so the lines keep the values only there)
-  event_by_third: {rest: "{event_by_rest}"}
-  event_plain: {if: "{total}", then: "{event_by_third}"}
+  # (with a Total column the lines keep the values only: a cell over the
+  # Total to blank it under its heading overlaps the cell that carries the N,
+  # `pos` n-n in rtfreporter; so the N of each line only without a Total)
+  event_plain: {if: "{total}", then: "{event_by_rest}"}
   event_inner: {if: "{event_plain}", then: "{event_inner_plain}", else: "{event_inner_n}"}
   event_lines: {each: "{by}", from: 2, to: "{index}"}
   event_last: {last: "{event_lines}"}
-  event_total_each: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: "{event_by_end} = {total_label}", text: " "}}
-  event_total_blank: {if: "{event_plain}", else: "{event_total_each}"}
-  event_total_cell: {if: "{total}", then: "{event_total_blank}"}
   event_header_by:
     value:
       - {line: "1", cols: group}
       - {line: "1", cols: .values, span: "{event_by_first}", text: "{{col1}}\n(N={{n1}})"}
-      - "{event_inner_label}"
       - "{event_inner}"
-      - "{event_total_cell}"
       - {line: "{event_last}", cols: group, text: "{heading}"}
       - {line: "{event_last}", cols: .values, span: each, text: "n (%)"}
   event_value_given: {given: [value_header]}

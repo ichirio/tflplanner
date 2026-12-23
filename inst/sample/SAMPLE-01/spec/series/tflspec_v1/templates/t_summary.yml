@@ -281,31 +281,25 @@ derive:
   # is each by column's own, so a column of two has none
   summary_by_first: {first: "{by}"}
   summary_by_rest: {rest: "{by}"}
-  summary_inner_label: {each: "{summary_by_rest}", from: 2, to: {line: "{index}", cols: row_label}}
   summary_by_init: {but_last: "{by}"}
   summary_by_end: {last: "{summary_by_rest}"}
   bign_cells_call: {if: "{summary_by_rest}", then: {by: "{summary_by_init}", variables: ["{summary_by_end}"]}}
   bign_ards: {if: "{summary_by_rest}", then: [{variables: ["{by}"]}, "{bign_cells_call}"]}
   summary_inner_n: {each: "{summary_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}} (N={{n}})"}}
   summary_inner_plain: {each: "{summary_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
-  # (three or more by columns with a Total: a cell over the Total, to blank it, is
-  # an overlap in rtfreporter, so the lines keep the values only there)
-  summary_by_third: {rest: "{summary_by_rest}"}
-  summary_plain: {if: "{total}", then: "{summary_by_third}"}
+  # (with a Total column the lines keep the values only: a cell over the
+  # Total to blank it under its heading overlaps the cell that carries the N,
+  # `pos` n-n in rtfreporter; so the N of each line only without a Total)
+  summary_plain: {if: "{total}", then: "{summary_by_rest}"}
   summary_inner: {if: "{summary_plain}", then: "{summary_inner_plain}", else: "{summary_inner_n}"}
   summary_lines: {each: "{summary_by_rest}", from: 2, to: "{index}"}
   summary_last: {last: "{summary_lines}"}
-  summary_total_each: {each: "{summary_by_rest}", from: 2, to: {line: "{index}", cols: "{summary_by_end} = {total_label}", text: " "}}
-  summary_total_blank: {if: "{summary_plain}", else: "{summary_total_each}"}
-  summary_total_cell: {if: "{total}", then: "{summary_total_blank}"}
   summary_header_by:
     value:
       - {line: "1", cols: row_label}
       - {line: "1", cols: .values, span: "{summary_by_first}", text: "{{col1}}\n(N={{n1}})"}
-      - "{summary_inner_label}"
       - {line: "{summary_last}", cols: row_label, text: Characteristic}
       - "{summary_inner}"
-      - "{summary_total_cell}"
   summary_header_given: {given: [col_header]}
   summary_header_tokens: {tokens: "{col_header}"}
   summary_header_n: {if: "{summary_header_tokens}", has: 'n', then: "{summary_by_rest}"}
