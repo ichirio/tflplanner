@@ -56,6 +56,7 @@
     hda_was$error <- if (inherits(f, "error")) conditionMessage(f)
     hda_was$keys <- f$keys
     hda_was$auto <- f$auto
+    hda_was$names <- f$names
     hda_was$edited <- isTRUE(f$edited)
     lines <- if (is.null(hda_was$error)) header_read(f$cells, f$keys)
     tab <- if (length(lines)) hda_tab(lines)
@@ -85,7 +86,7 @@
         .btn(id("hdr_add"), t("Add a line above"), class = "btn-sm btn-outline-primary")),
       shiny::div(class = "rp-hgrid-wrap",
                  header_grid_ui(lines, tab, id, hda$sel, t, blur = TRUE,
-                                needs = header_line_needs(lines, hda_was$keys))),
+                                needs = header_line_needs(length(lines), hda_was$names))),
       header_chips_ui(toks, t),
       shiny::tags$script(shiny::HTML(.header_js)))
   }
@@ -141,6 +142,7 @@
       args[[h$a]] <- if (!identical(cells, hda_was$auto)) cells
       if (!isTRUE(tpl_write(h$id, args, redraw = FALSE))) return()
       hda_was$cells <- cells
+      hda_was$names <- attr(fit$header, "lines")
       hda_was$args <- list(h$id, h$name, hda_of(h$id)$args, hda_seen())
       if (!identical(hda_was$edited, !is.null(args[[h$a]]))) draw <- TRUE
       hda_was$edited <- !is.null(args[[h$a]])

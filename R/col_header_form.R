@@ -81,7 +81,7 @@ header_columns <- function(levels, page = NULL, used = character()) {
   own <- setdiff(used, c(".values", d$name))
   at <- which(page %in% d$name)
   if (length(at) && all(own %in% page)) {
-    d <- d[d$name %in% page, , drop = FALSE]
+    d <- d[match(page[page %in% d$name], d$name), , drop = FALSE]
     before <- page[seq_len(at[1L] - 1L)]
     after <- setdiff(page, c(before, d$name))
   } else {
@@ -180,16 +180,24 @@ header_write <- function(lines) {
 # Where a line's cells stand: a list in the columns' order, each `k` (the
 # cell's number in the line; NA: no cell there yet), `at`, `from` and `to`.
 # NULL when they do not stand side by side (a cell over columns apart, two
-# over one column).  A cell over columns the table has not (any more) has no
+# over one column).  A cell over `.values` leaves the columns that have a cell
+# of their own on the line (SEX = Total: another text there); what it is over
+# further on, past such a cell, has `more` TRUE: the same cell once more.  A cell over columns the table has not (any more) has no
 # place: attribute `gone`
 header_layout <- function(line, tab) {
   n <- nrow(tab)
   taken <- rep(NA_integer_, n)
   gone <- integer()
-  for (k in seq_along(line$cells)) {
+  all_values <- vapply(line$cells, function(x) identical(x$at, ".values"), NA)
+  for (k in c(which(!all_values), which(all_values))) {
     at <- sort(unique(unlist(lapply(line$cells[[k]]$at, .header_at, tab))))
     if (!length(at)) {
       gone <- c(gone, k)
+      next
+    }
+    if (all_values[k]) {
+      at <- at[is.na(taken[at])]
+      taken[at] <- k
       next
     }
     if (any(diff(at) != 1L) || any(!is.na(taken[at]))) return(NULL)
@@ -211,8 +219,10 @@ header_layout <- function(line, tab) {
       }
       out[[length(out) + 1L]] <- list(k = NA_integer_, at = hit[[1L]], from = i, to = max(at))
     } else {
-      out[[length(out) + 1L]] <- list(k = k, at = line$cells[[k]]$at, from = i,
-                                      to = max(which(taken == k)))
+      run <- which(is.na(taken[i:n]) | taken[i:n] != k)
+      x <- list(k = k, at = line$cells[[k]]$at, from = i, to = if (length(run)) i + run[1L] - 2L else n)
+      if (any(taken[seq_len(i - 1L)] %in% k)) x$more <- TRUE
+      out[[length(out) + 1L]] <- x
     }
     i <- out[[length(out)]]$to + 1L
   }
@@ -326,7 +336,7 @@ header_number <- function(lines, tab, num) {
 header_inputs <- function(lines, tab, get) {
   for (i in seq_along(lines)) {
     l <- lines[[i]]
-    for (x in header_layout(l, tab)) {
+    for (x in Filter(function(x) !isTRUE(x$more), header_layout(l, tab))) {
       fd <- .header_field(l, x)
       cell <- if (is.na(x$k)) .header_cell(x$at) else l$cells[[x$k]]
       of <- function(part) get(sprintf("h%s_%s", fd, part))
@@ -425,7 +435,7 @@ header_grid_ui <- function(lines, tab, id, sel = NULL, t = function(x) x, blur =
           names(modes)[match(if (is.na(cell$span)) "all" else if (cell$span == "each") "each" else
             paste0("key:", cell$span), modes)]),
         if (length(cell$at) > 1L) act(i, "split", "\u00d7", p, t("One cell a column again")),
-        if (p < length(lays[[i]])) act(i, "join", "\u21e5", p, t("One cell with the next column"))))
+        if (p < length(lays[[i]]) && !isTRUE(lays[[i]][[p + 1L]]$more)) act(i, "join", "\u21e5", p, t("One cell with the next column"))))
   }
   # the style of a cell, under its line while it is the one clicked
   style_ui <- function(i, p) {
@@ -470,12 +480,16 @@ header_grid_ui <- function(lines, tab, id, sel = NULL, t = function(x) x, blur =
     bare <- if (mode == "none") vapply(ps, function(p)
       is.na(lays[[i]][[p]]$k) && all(tab$value[lays[[i]][[p]]$from:lays[[i]][[p]]$to]), NA) else
       rep(FALSE, length(ps))
+    more <- vapply(ps, function(p) isTRUE(lays[[i]][[p]]$more), NA)
     cells <- lapply(ps, function(p) {
+      if (more[p]) {
+        return(shiny::div(style = span(lays[[i]][[p]]$to - lays[[i]][[p]]$from + 1L), class = "rp-hdr-none", "\u3003"))
+      }
       if (!bare[p]) return(cell_ui(i, p))
       if (p == which(bare)[1L]) shiny::div(style = span(sum(tab$value)), class = "rp-hdr-none", "\u2014")
     })
     c(list(tools), cells, list(shiny::uiOutput(id(sprintf("h%d_say", l$uid)), class = "rp-hdr-say")),
-      lapply(ps[!bare], function(p) style_ui(i, p)))
+      lapply(ps[!bare & !more], function(p) style_ui(i, p)))
   }
   # the columns' names, as the table on the right has them: a row for each
   # column variable, the values of an outer one over the inner one's
@@ -656,12 +670,15 @@ header_levels <- function(tokens, keys) {
   stats::setNames(lapply(tokens$values[at], as.character), keys)
 }
 
-# The column variable only this line of the header names, NA for a line that
-# may go
-header_line_needs <- function(lines, keys) {
-  has <- lapply(lines, function(l) intersect(keys, unlist(lapply(l$cells, function(x)
-    c(x$span, vapply(x$at, function(a) .header_kv(a, keys)[1L] %||% NA_character_, "")))))) 
-  vapply(seq_along(lines), function(i) setdiff(has[[i]], unlist(has[-i]))[1L], "")
+# The variable or column a line is there for, NA for a line that may go: what
+# it names (`names`: a data frame line, variable, tflspec's "lines") and no
+# other line does
+header_line_needs <- function(n, names) {
+  has <- lapply(seq_len(n), function(i) {
+    v <- names$variable[names$line %in% i]
+    v[!is.na(v)]
+  })
+  vapply(seq_len(n), function(i) setdiff(has[[i]], unlist(has[-i]))[1L], "")
 }
 
 # A template report's header as it is now: its cells, the automatic ones, its
@@ -671,11 +688,12 @@ header_line_needs <- function(lines, keys) {
   auto <- tflspec::tfl_col_header_auto(o, study = p$spec$study)
   var <- attr(auto, "lines")$variable
   own <- unlist(strsplit(auto$cols, "|", fixed = TRUE))
-  keys <- setdiff(var[!is.na(var)], trimws(own))
+  keys <- attr(auto, "keys") %||% setdiff(var[!is.na(var)], trimws(own))
   read <- function(d) .header_list(header_write(header_read(d, keys)))
   edited <- !is.null(given) && !.is_unset(given)
+  now <- if (edited) tflspec::tfl_col_header_fit(o, study = p$spec$study)$header else auto
   list(cells = if (edited) .header_df(given) else as.data.frame(auto), auto = read(auto), keys = keys,
-       edited = edited)
+       edited = edited, names = attr(now, "lines"))
 }
 
 # The cells fitted to the report with these arguments (tfl_col_header_fit()):
