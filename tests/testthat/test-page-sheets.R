@@ -185,3 +185,20 @@ test_that("{OUTPUT_SECTION} by default the report's section; a row wins", {
   d <- page_tokens_from(r, "T1")
   expect_identical(d$value[d$name == "OUTPUT_SECTION"], "14.1")
 })
+
+test_that("the page's grids are drawn while their box is open, as the rows are then", {
+  local_home()
+  p <- with_sample_tokens(add_output(new_planner(), "T1", type = "table"))
+  p <- set_sheet_rows(p, "titles", "T1", data.frame(line = "1", left = "Table 1"))
+  new_study("S1", planner = p)
+  shiny::testServer(server_for("S1"), {
+    rv <- session$userData$rv
+    session$setInputs(target = "T1", nav = "make", step = "page")
+    expect_error(output$hot_titles, class = "shiny.silent.error")
+    rv$p <- set_sheet_rows(rv$p, "titles", "T1", data.frame(line = "1", left = "Changed"))
+    session$setInputs(page_sheets_open = TRUE)
+    expect_match(as.character(output$hot_titles), "Changed", fixed = TRUE)
+    session$setInputs(page_sheets_open = FALSE)
+    expect_error(output$hot_titles, class = "shiny.silent.error")
+  })
+})

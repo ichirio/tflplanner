@@ -646,6 +646,8 @@ app_ui <- function(lang = "en") {
       # the sheets themselves, the same rows
       shiny::tags$details(
         class = "rp-help mt-2", id = "page_sheets_box",
+        # (its grids are drawn while it is open)
+        ontoggle = "Shiny.setInputValue('page_sheets_open', this.open)",
         shiny::tags$summary(t("Details: edit the sheets")),
         grid_note,
         do.call(bslib::navset_card_underline,
