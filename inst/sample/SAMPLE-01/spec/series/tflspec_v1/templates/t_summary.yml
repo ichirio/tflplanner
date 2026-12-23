@@ -319,14 +319,18 @@ derive:
   summary_by_init: {but_last: "{by}"}
   summary_by_end: {last: "{summary_by_rest}"}
   bign_cells_call: {if: "{summary_by_rest}", then: {by: ["{summary_by_init}", "{page_by}"], variables: ["{summary_by_end}"]}}
-  bign_ards: {if: "{summary_by_rest}", then: [{variables: ["{by}"]}, "{bign_cells_call}"]}
+  # (three or more by variables: the middle variable's groups counted by the subjects that have
+  # its value, whatever the later variables, a call of its own)
+  summary_by_second: {first: "{summary_by_rest}"}
+  summary_by_third: {rest: "{summary_by_rest}"}
+  bign_mid_call: {if: "{summary_by_third}", then: {by: ["{summary_by_first}", "{page_by}"], variables: ["{summary_by_second}"]}}
+  bign_ards: {if: "{summary_by_rest}", then: [{variables: ["{by}"]}, "{bign_mid_call}", "{bign_cells_call}"]}
   summary_inner_n: {each: "{summary_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}} (N={{n}})"}}
   summary_inner_plain: {each: "{summary_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
   # (a Total over one column and two by columns: the cell under it empty and the N on the
   # other cells, a later cell on one column standing over the earlier, rtfreporter #1237;
   # a Total over several columns (event_count, worst_var) or three by columns: the lines keep
   # the values only, as two cells over the same columns overlap)
-  summary_by_third: {rest: "{summary_by_rest}"}
   summary_plain: {if: "{total}", then: "{summary_by_third}"}
   summary_total_each: {each: "{summary_by_rest}", from: 2, to: {line: "{index}", cols: "{summary_by_end} = {total_label}", text: " "}}
   summary_total_blank: {if: "{summary_plain}", else: "{summary_total_each}"}

@@ -510,14 +510,18 @@ derive:
   hierarchy_by_end: {last: "{hierarchy_by_rest}"}
   # (the N of each group's cell: the second BIGN call)
   bign_cells_call: {if: "{hierarchy_by_rest}", then: {by: ["{hierarchy_by_init}", "{page_by}"], variables: ["{hierarchy_by_end}"]}}
-  bign_ards: {if: "{hierarchy_by_rest}", then: [{variables: ["{by}"]}, "{bign_cells_call}"]}
+  # (three or more by variables: the middle variable's groups counted by the subjects that have
+  # its value, whatever the later variables, a call of its own)
+  hierarchy_by_second: {first: "{hierarchy_by_rest}"}
+  hierarchy_by_third: {rest: "{hierarchy_by_rest}"}
+  bign_mid_call: {if: "{hierarchy_by_third}", then: {by: ["{hierarchy_by_first}", "{page_by}"], variables: ["{hierarchy_by_second}"]}}
+  bign_ards: {if: "{hierarchy_by_rest}", then: [{variables: ["{by}"]}, "{bign_mid_call}", "{bign_cells_call}"]}
   hierarchy_inner_n: {each: "{hierarchy_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}} (N={{n}})"}}
   hierarchy_inner_plain: {each: "{hierarchy_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
   # (a Total over one column and two by columns: the cell under it empty and the N on the
   # other cells, a later cell on one column standing over the earlier, rtfreporter #1237;
   # a Total over several columns (event_count, worst_var) or three by columns: the lines keep
   # the values only, as two cells over the same columns overlap)
-  hierarchy_by_third: {rest: "{hierarchy_by_rest}"}
   hierarchy_wide0: {if: "{event_count}", then: "{hierarchy_by_rest}", else: "{hierarchy_by_third}"}
   hierarchy_wide1: {if: "{worst_var}", then: "{hierarchy_by_rest}", else: "{hierarchy_wide0}"}
   hierarchy_plain: {if: "{total}", then: "{hierarchy_wide1}"}

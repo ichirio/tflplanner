@@ -282,14 +282,18 @@ derive:
   # (the N of each group's cell, the last by column's value under the ones
   # before it: the second BIGN call, the leaf heading's N)
   bign_cells_call: {if: "{event_by_rest}", then: {by: ["{event_by_init}", "{page_by}"], variables: ["{event_by_end}"]}}
-  bign_ards: {if: "{event_by_rest}", then: [{variables: ["{by}"]}, "{bign_cells_call}"]}
+  # (three or more by variables: the middle variable's groups counted by the subjects that have
+  # its value, whatever the later variables, a call of its own)
+  event_by_second: {first: "{event_by_rest}"}
+  event_by_third: {rest: "{event_by_rest}"}
+  bign_mid_call: {if: "{event_by_third}", then: {by: ["{event_by_first}", "{page_by}"], variables: ["{event_by_second}"]}}
+  bign_ards: {if: "{event_by_rest}", then: [{variables: ["{by}"]}, "{bign_mid_call}", "{bign_cells_call}"]}
   event_inner_n: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}} (N={{n}})"}}
   event_inner_plain: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
   # (a Total over one column and two by columns: the cell under it empty and the N on the
   # other cells, a later cell on one column standing over the earlier, rtfreporter #1237;
   # a Total over several columns (event_count, worst_var) or three by columns: the lines keep
   # the values only, as two cells over the same columns overlap)
-  event_by_third: {rest: "{event_by_rest}"}
   event_wide0: {if: "{event_count}", then: "{event_by_rest}", else: "{event_by_third}"}
   event_plain: {if: "{total}", then: "{event_wide0}"}
   event_total_each: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: "{event_by_end} = {total_label}", text: " "}}
