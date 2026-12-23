@@ -186,7 +186,11 @@ test_that("the list follows an edit a moment later, a report added at once; the 
   testthat::local_mocked_bindings(.report_rows = function(...) {
     n <<- n + 1L
     rows_of(...)
-  })
+  },
+  # (testServer() draws the tables of the tabs not open too, which the page
+  # does not: once the programs' states are known, sooner or later, they
+  # would ask for the rows, for their search)
+  .report_search_keys = function(rows, ids) rep("", length(ids)))
   shiny::testServer(server_for("BIG-12"), {
     rv <- session$userData$rv
     session$setInputs(nav = "make", side = TRUE, target = "T-14-1-1")
