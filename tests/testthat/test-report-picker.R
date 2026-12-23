@@ -181,6 +181,12 @@ test_that("the list follows an edit a moment later, a report added at once; the 
   home <- local_home()
   .make_big_study(12L, root = file.path(home, "ws"), home = home, study_id = "BIG-12")
   withr::local_options(tflplanner.list_late = 500)
+  n <- 0L
+  rows_of <- .report_rows
+  testthat::local_mocked_bindings(.report_rows = function(...) {
+    n <<- n + 1L
+    rows_of(...)
+  })
   shiny::testServer(server_for("BIG-12"), {
     rv <- session$userData$rv
     session$setInputs(nav = "make", side = TRUE, target = "T-14-1-1")
@@ -188,9 +194,15 @@ test_that("the list follows an edit a moment later, a report added at once; the 
     expect_match(html(), "T-14-1-1", fixed = TRUE)
     # an edit: the study is marked as changed, the list is as it was
     p <- rv$p
-    p <- set_sheet_rows(p, "titles", "T-14-1-1", data.frame(line = "1", center = "Later words"))
+    k <- p$sheets$tokens$output_id %in% "T-14-1-1" & p$sheets$tokens$name %in% "OUTPUT_TITLE"
+    expect_true(any(k))
+    p$sheets$tokens$value[k] <- "Later words"
+    session$elapse(600)
+    n <<- 0L
     rv$p <- p
     session$flushReact()
+    # (no report's row worked out in the edit's own turn)
+    expect_identical(n, 0L)
     expect_false(grepl("Later words", html(), fixed = TRUE))
     expect_true(shiny::isolate(session$userData$dirty()))
     session$elapse(600)

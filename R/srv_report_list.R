@@ -52,7 +52,7 @@
     attr(d, "seq") <- mark_clock$n
     d
   })
-  # The rows as the list at the left shows them: a moment after an edit or a
+  # The rows as the list at the left (and the Review tab's) shows them: a moment after an edit or a
   # save, when what was edited is on the screen (every report's row is worked
   # out again for them).  At once when a study is opened or its reports are
   # others (one added, renamed, taken out).  Option tflplanner.list_late: the
@@ -223,7 +223,7 @@
   })
   session$userData$review_jump <- review_jump
   review_mod <- review_server(
-    "review", review = review_now, rows = picker_rows,
+    "review", review = review_now, rows = list_rows,
     jump = review_jump,
     run_light = function() review_ver(review_ver() + 1L),
     run_data = function() {
