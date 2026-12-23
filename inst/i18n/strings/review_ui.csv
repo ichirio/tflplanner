@@ -28,3 +28,4 @@
 "The output IDs %s and %s make the same ARD program %s (names that differ only in case are one file). Use output IDs whose ARD programs differ.","出力 ID %s と %s は同じ ARD プログラム %s になります（大文字小文字だけが違う名前は同じファイルです）。ARD プログラム名が変わる出力 ID にしてください。"
 "%d to check","要確認 %d"
 "%d to set by hand","手で設定 %d"
+"Checking report by report: %d of %d","帳票ごとにチェック中: %d / %d"

@@ -112,20 +112,48 @@
     if (!is.null(res$error)) message("tflplanner: the review: ", res$error)
     review_rows(list(path = res$path, r = res$rows))
   }
+  # what tflspec's check would stop on (4-2-1-2, R/check_bg.R): made by the
+  # worker after its review once the Review tab has been opened, the rows
+  # added as they come; the last ones stay till a report is checked again
+  check_on <- shiny::reactiveVal(FALSE)
+  shiny::observe(if (identical(input$nav, "review")) check_on(TRUE))
+  check_rows <- shiny::reactiveVal(NULL)
+  check_left <- shiny::reactiveVal(NULL)
+  check_wait <- shiny::reactiveVal(FALSE)
+  shiny::observe({
+    if (!check_wait()) return()
+    shiny::invalidateLater(500)
+    x <- .check_bg_take(review_bg)
+    if (is.null(x)) {
+      # (the worker has ended: no more rows come)
+      if (!.review_bg_alive(review_bg)) {
+        check_wait(FALSE)
+        check_left(NULL)
+      }
+      return()
+    }
+    check_rows(list(path = x$path, r = x$rows))
+    check_left(if (x$left > 0L) c(done = x$total - x$left, total = x$total))
+    if (x$left == 0L && x$n >= review_bg$n) check_wait(FALSE)
+  })
   # the study sent to the worker when what the review reads has changed
   shiny::observe({
     if (is.null(review_bg) || !has_study() || !review_go() || !review_seen() ||
         review_hold()) return()
-    ask <- list(review_p(), review_ver(), rv$status_ver, rv$ard_ver, study_open())
+    ask <- list(review_p(), review_ver(), rv$status_ver, rv$ard_ver, study_open(), check_on())
     if (identical(ask, review_bg$ask)) return()
     review_bg$ask <- ask
     s <- shiny::isolate(current_study())
-    sent <- tryCatch(.review_bg_send(review_bg, s, lang), error = function(e) NULL)
+    check <- if (check_on()) list(first = shiny::isolate(input$target))
+    sent <- tryCatch(.review_bg_send(review_bg, s, lang, check = check), error = function(e) NULL)
     # (no process could be started: made here, as before)
     if (is.null(sent)) {
       review_made(.review_bg_job(list(n = 0L, study = s, lang = lang, home = tflplanner_home(),
                                       options = list())))
-    } else review_bg_wait(TRUE)
+    } else {
+      review_bg_wait(TRUE)
+      if (!is.null(check)) check_wait(TRUE)
+    }
   })
   # ... and its rows taken as they come: looked for 4 times a second while
   # it makes them, not otherwise
@@ -165,10 +193,13 @@
     if (is.null(r)) return(NULL)
     s <- shiny::isolate(current_study())
     dp <- review_deep()
-    if (!is.null(dp) && identical(dp$p, s$planner) && nrow(dp$rows)) {
+    ck <- check_rows()
+    more <- list(if (!is.null(dp) && identical(dp$p, s$planner)) dp$rows,
+                 if (!is.null(ck) && identical(ck$path, s$path)) ck$r)
+    if (sum(vapply(more, NROW, 1L))) {
       keep <- attributes(r)
       keep <- keep[intersect(names(keep), c("facts_made", "facts_of", "off"))]
-      r <- .review_bind(list(r, dp$rows))
+      r <- .review_bind(c(list(r), more))
       for (k in names(keep)) attr(r, k) <- keep[[k]]
     }
     review_last$r <- r
@@ -203,7 +234,7 @@
   })
   session$userData$review_jump <- review_jump
   review_mod <- review_server(
-    "review", review = review_now, rows = picker_rows,
+    "review", review = review_now, checking = check_left, rows = picker_rows,
     jump = review_jump,
     run_light = function() review_ver(review_ver() + 1L),
     run_data = function() {
