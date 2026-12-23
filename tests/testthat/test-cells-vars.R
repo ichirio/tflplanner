@@ -45,7 +45,7 @@ test_that("a variable's entry reads and builds back unchanged (T-14-2-2's prob, 
   pc <- .builder_args(builder_items(s$planner, "T-14-2-2"), "plan_cells")
   e <- .cells_entry_parse(pc$prob)
   expect_identical(e$type, "single")
-  expect_length(e$conds, 2L)
+  expect_length(e$conds, 3L)
   expect_false(e$conds[[1L]]$ok)
   expect_identical(e$fallback, "{estimate:.0f} ({conf.low:.0f}, {conf.high:.0f})")
   expect_identical(.cells_entry_build(e), pc$prob)
@@ -75,7 +75,7 @@ test_that("a variable's entry reads and builds back unchanged (T-14-2-2's prob, 
   expect_identical(.cells_entry_build(r2), b)
   expect_identical(r2$rows[["Mean (SD)"]]$conds[[1L]]$value, "3")
   expect_identical(.cells_var_names(pc), c("prob", "time"))
-  expect_identical(.cells_vars_summary(pc), "Per variable: prob (3), time")
+  expect_identical(.cells_vars_summary(pc), "Per variable: prob (4), time")
   expect_identical(.cells_vars_summary(list(default = "{n}")), "Per variable: none")
   # the table's rows: the ARD's variables, then those only the plan names
   meta <- list(variables = data.frame(variable = c("prob", "AVAL"),
@@ -104,11 +104,11 @@ test_that("a variable's own entry is written into plan_cells() only; the same wr
   q <- .cells_var_put(p, id, "prob", .cells_entry_build(e))
   expect_identical(files_changed(p$spec$text, q$spec$text), "spec/outputs/T-14-2-2.yml")
   got <- .builder_args(builder_items(q, id), "plan_cells")$prob
-  expect_length(got, 4L)
-  expect_identical(as.character(unclass(got[[3L]])), "estimate < 1 ~ \"<1\"")
+  expect_length(got, 5L)
+  expect_identical(as.character(unclass(got[[4L]])), "estimate < 1 ~ \"<1\"")
   # read back: the new condition in its fields
   e2 <- .cells_entry_parse(got)
-  expect_true(e2$conds[[3L]]$ok)
+  expect_true(e2$conds[[4L]]$ok)
   # taken away: the common template again
   q2 <- .cells_var_put(q, id, "time", NULL)
   expect_null(.builder_args(builder_items(q2, id), "plan_cells")$time)
