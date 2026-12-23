@@ -69,7 +69,7 @@ test_that("a draft over files changed by hand since: its reports' templates and 
     id <- Filter(function(i) !is.null(.tpl_of(s$planner, i)), s$planner$outputs$output_id)[[1L]]
     tp <- .tpl_of(s$planner, id)
     args <- tp$args
-    args$total <- !isTRUE(args$total %||% TRUE)
+    args$x_label <- "Left unsaved"
     s$planner <- .write_report_population(s$planner, id, NULL, output = .tpl_output(s$planner, id, args))
     s$planner <- .spec_add_output(s$planner, tflspec::tfl_output("T-NEW", s$planner$spec$outputs[[id]]$kind,
                                                                  template = list(name = tp$name, args = args)))
@@ -90,7 +90,7 @@ test_that("a draft over files changed by hand since: its reports' templates and 
     })
     s <- suppressMessages(open_study("SAMPLE-01", home = home))
     note <- function(i) s$planner$spec$outputs[[i]]$note
-    list(total = .tpl_of(s$planner, id)$args$total, said = args$total,
+    list(label = .tpl_of(s$planner, id)$args$x_label, said = args$x_label,
          new = .tpl_of(s$planner, "T-NEW"), name = tp$name, args = args, note = note, id = id)
   }
   # another report's file: both the draft's and the hand's
@@ -98,17 +98,17 @@ test_that("a draft over files changed by hand since: its reports' templates and 
     expect_false(is.null(rv$draft))
     session$setInputs(draft_restore = 1)
   })
-  expect_identical(r$total, r$said)
+  expect_identical(r$label, r$said)
   expect_identical(r$new$name, r$name)
-  expect_identical(r$new$args$total, r$said)
+  expect_identical(r$new$args$x_label, r$said)
   expect_match(paste(unlist(r$note("T-14-1-2")), collapse = " "), "by hand")
   # the same report's file: asked, and the draft's kept when so answered
   r <- drafted("same", function(session, rv) session$setInputs(merge_mine = 1))
-  expect_identical(r$total, r$said)
+  expect_identical(r$label, r$said)
   expect_identical(r$new$name, r$name)
   # ... or the file's
   r <- drafted("same", function(session, rv) session$setInputs(merge_files = 1))
-  expect_false(identical(r$total, r$said))
+  expect_false(identical(r$label, r$said))
   expect_match(paste(unlist(r$note(r$id)), collapse = " "), "by hand")
 })
 
