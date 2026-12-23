@@ -113,3 +113,32 @@ copy_company_cells <- function(x, keys = NULL) {
   }
   .spec_set_study_cells(x, .cells_company_apply(.cells_study(x), keys))
 }
+
+#' The setup code every report runs first
+#'
+#' The Study tab's "Setup code every report runs first (library(), common
+#' data)": `study_setup_text()` gives the code (`NA`: none) and
+#' `set_study_setup_text()` sets it; `NA` or blank clears it.  The subject
+#' key and the study's own ARD functions' R files are the study ARD rows:
+#' `ard_rows(x, "study")` and [set_ard_rows()].
+#'
+#' @param x A `tflplanner`.
+#' @param code The R code, as one text.
+#' @return `study_setup_text()`: the text or `NA`; `set_study_setup_text()`:
+#'   the `tflplanner`.
+#' @examples
+#' x <- set_study_setup_text(new_planner(), "library(dplyr)")
+#' study_setup_text(x)
+#' @export
+study_setup_text <- function(x) {
+  v <- x$setup
+  if (is.null(v) || length(v) != 1L) NA_character_ else as.character(v)
+}
+
+#' @rdname study_setup_text
+#' @export
+set_study_setup_text <- function(x, code) {
+  x$setup <- if (length(code) != 1L || is.na(code) || !nzchar(trimws(code))) NA_character_ else
+    as.character(code)
+  x
+}
