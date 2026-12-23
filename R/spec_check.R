@@ -30,6 +30,20 @@
   v <- tryCatch(yaml::yaml.load(txt), error = function(e) NULL)
   if (is.list(v) || is.character(v)) as.character(unlist(v))
 }
+# ... and the cell as one condition: a list's joined by `&`, an "or" in
+# brackets (a `# ...` item, whose the next ones are, left out); any other
+# cell as it is
+.where_text <- function(txt) {
+  x <- if (length(txt) == 1L && !is.na(txt)) .cell_list(txt)
+  if (is.null(x)) return(txt)
+  x <- x[!is.na(x) & nzchar(trimws(x)) & !grepl("^\\s*#[^\n]*$", x)]
+  if (length(x) < 2L) return(if (length(x)) x else NA_character_)
+  x <- vapply(x, function(v) {
+    e <- tryCatch(str2lang(v), error = function(err) NULL)
+    if (is.call(e) && as.character(e[[1L]])[1L] %in% c("|", "||")) paste0("(", v, ")") else v
+  }, "")
+  paste(x, collapse = " & ")
+}
 
 # Does R read it?  NULL, or the parser's message
 .parse_problem <- function(txt, kind = "expr") {

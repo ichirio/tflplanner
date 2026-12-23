@@ -10,6 +10,18 @@ test_that("each condition of a list is read as R of its own", {
   expect_match(.parse_problem("[AVAL"), "1:1")
 })
 
+test_that("the cell is one condition where the app needs one", {
+  w <- "['# condition of the report', 'A == 1', 'B > 0 | C']"
+  expect_identical(.where_text(w), "A == 1 & (B > 0 | C)")
+  expect_identical(.where_text("A == 1"), "A == 1")
+  expect_true(is.na(.where_text(NA_character_)))
+  d <- data.frame(USUBJID = 1:4, A = c(1, 1, 2, 1), B = c(1, 0, 1, 0), C = c(FALSE, TRUE, TRUE, FALSE))
+  expect_identical(.rows_where(d, w)$USUBJID, 1:2)
+  expect_length(.cond_terms(w), 2L)
+  r <- list(add = NA, distinct = NA, derive = NA, where = "['C == 1', 'B > 0']")
+  expect_identical(.adata_preview_cols(d, r), c("USUBJID", "C", "B", "A"))
+})
+
 test_that("a figure with its own condition is taken in when the files changed outside", {
   home <- local_home()
   suppressMessages(sample_study_copy(home))
