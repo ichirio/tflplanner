@@ -237,7 +237,8 @@ test_that("step 4: the adopt button is off while it adopts and on again after, o
 })
 
 test_that("no information or warning toast stays until closed: duration = NULL only where the user acts", {
-  # (the toasts that stay: the language change, with its Reload link)
+  # (the toasts that stay: the language change, with its Reload link; the last
+  # save that did not finish, whose changes the user makes or takes back again)
   root <- test_path("..", "..", "R")
   skip_if_not(dir.exists(root))
   found <- character()
@@ -260,7 +261,7 @@ test_that("no information or warning toast stays until closed: duration = NULL o
   for (f in list.files(root, pattern = "[.]R$", full.names = TRUE)) {
     for (e in parse(f, keep.source = FALSE)) walk(e, basename(f))
   }
-  expect_identical(sort(found), "srv_study.R")
+  expect_identical(sort(found), c("srv_study.R", "srv_study.R"))
 })
 
 test_that("#1185: step 4's RTF is the latest official run's, else the build's, else none", {
