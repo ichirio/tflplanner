@@ -447,3 +447,25 @@ test_that("a text typed over does not take a column variable's line away, and an
   # a table no variable splits has its one block of value columns
   expect_identical(header_levels(data.frame(token = "{n}"), character()), list())
 })
+
+test_that("a text on each column of an inner variable's value (t_by_visit's header) is shown and written back", {
+  keys <- c("TRT01A", "variable")
+  tab <- header_columns(list(TRT01A = c("Drug X", "Placebo"), variable = c("AVAL", "CHG")))
+  rows <- .header_df(list(
+    list(line = "1", cols = ".values", span = "TRT01A", text = "{col1}"),
+    list(line = "2", cols = "row_label", text = "Visit"),
+    list(line = "2", cols = "variable = AVAL", span = "each", text = "Value"),
+    list(line = "2", cols = "variable = CHG", span = "each", text = "Change from Baseline")))
+  n <- 0L
+  l <- header_number(header_read(rows, keys), tab, function() n <<- n + 1L)
+  lay <- header_layout(l[[2L]], tab)
+  expect_identical(vapply(lay, `[[`, 1L, "k"), c(1L, 2L, 3L, 2L, 3L))
+  expect_identical(vapply(lay, function(x) isTRUE(x$more), NA), c(FALSE, FALSE, FALSE, TRUE, TRUE))
+  # typed once, it is every group's
+  f <- sprintf("h%d_text", l[[2L]]$cells[[3L]]$uid)
+  now <- header_inputs(l, tab, function(x) if (identical(x, f)) "Change")
+  w <- header_write(now)
+  expect_identical(w$text[w$cols == "variable = CHG"], "Change")
+  expect_identical(w$span[w$cols == "variable = CHG"], "each")
+  expect_identical(header_line_needs(2L, header_names(now, keys)), keys)
+})

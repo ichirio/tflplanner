@@ -138,7 +138,9 @@ header_read <- function(rows, keys = character()) {
     })
     ok <- vapply(cells, function(x) {
       all(vapply(x$at, known, NA)) &&
-        (is.na(x$span) || (identical(x$at, ".values") && x$span %in% c("each", keys)))
+        # (over a value of one variable, `KEY = value`: the same text on each)
+        (is.na(x$span) || (identical(x$at, ".values") && x$span %in% c("each", keys)) ||
+           (identical(x$span, "each") && length(x$at) == 1L && !is.null(.header_kv(x$at, keys))))
     }, NA)
     if (!all(ok) || sum(vapply(cells, function(x) ".values" %in% x$at, NA)) > 1L) return(NULL)
     out[[length(out) + 1L]] <- list(line = l, cells = cells)
@@ -189,8 +191,9 @@ header_write <- function(lines) {
 # NULL when they do not stand side by side (a cell over columns apart, two
 # over one column).  A cell over `.values` leaves the columns that have a cell
 # of their own on the line (SEX = Total: another text there); what it is over
-# further on, past such a cell, has `more` TRUE: the same cell once more.  A cell over columns the table has not (any more) has no
-# place: attribute `gone`
+# further on, past such a cell, has `more` TRUE: the same cell once more; so
+# has one over a value of an inner variable (`variable = CHG`, `each`).  A cell
+# over columns the table has not (any more) has no place: attribute `gone`
 header_layout <- function(line, tab) {
   n <- nrow(tab)
   taken <- rep(NA_integer_, n)
@@ -207,7 +210,9 @@ header_layout <- function(line, tab) {
       taken[at] <- k
       next
     }
-    if (any(diff(at) != 1L) || any(!is.na(taken[at]))) return(NULL)
+    # (the same text on each of its columns: they may stand apart)
+    apart <- any(diff(at) != 1L) && is.na(line$cells[[k]]$span)
+    if (apart || any(!is.na(taken[at]))) return(NULL)
     taken[at] <- k
   }
   # the columns no cell is over: a place of its own each, in the line's units
@@ -388,6 +393,8 @@ header_act <- function(lines, a, tab, num) {
   # (a line whose cells were made anew gets a new number: its places' fields
   # are named by it, and an old field would say its old text back)
   if (a$act %in% c("mode", "join", "split")) lines[[i]]$uid <- NULL
+  # (two cells made one over columns apart: no such cell)
+  if (any(vapply(lapply(lines, header_layout, tab), is.null, NA))) return(NULL)
   lines <- header_number(lines, tab, num)
   sel <- NULL
   if (a$act %in% c("join", "split")) {
