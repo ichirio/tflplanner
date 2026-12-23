@@ -69,24 +69,7 @@
           shiny::div(class = "rp-hdr-box-title",
                      builder_label("What the header's {n} counts", "values", "arg", lang)),
           shiny::uiOutput(bid("hdr_n_ui"))),
-        shiny::tags$script(shiny::HTML(paste0(
-          "if (!window.tflHdrInsert) {",
-          " document.addEventListener('focusin', function(e) {",
-          "  if (e.target.closest && e.target.closest('.rp-b-hdr') &&",
-          "      /^(TEXTAREA|INPUT)$/.test(e.target.tagName) && e.target.type !== 'radio' &&",
-          "      e.target.type !== 'checkbox') {",
-          "   if (window.tflHdrField) window.tflHdrField.classList.remove('border-primary');",
-          "   window.tflHdrField = e.target; e.target.classList.add('border-primary');",
-          "   var c = e.target.closest('[data-cell]'); if (!c) return;",
-          "   $(e.target).closest('.rp-b-hdr').find('[data-cell]').each(function() {",
-          "    $(this).toggleClass('rp-on', this.getAttribute('data-cell') === c.getAttribute('data-cell')); }); } });",
-          " window.tflHdrInsert = function(tk) {",
-          "  var f = window.tflHdrField; if (!f) return;",
-          "  var a = f.selectionStart || 0, b = f.selectionEnd || 0;",
-          "  f.value = f.value.slice(0, a) + tk + f.value.slice(b);",
-          "  f.focus(); f.selectionStart = f.selectionEnd = a + tk.length;",
-          "  $(f).trigger('change'); f.dispatchEvent(new Event('input', {bubbles: true})); };",
-          "}"))))
+        shiny::tags$script(shiny::HTML(.header_js)))
     })
   }))
   # under a line with {tokens}: what each value column prints, as the preview
@@ -119,12 +102,7 @@
       toks <- header_token_choices(keys, input[[bid("hdr_n")]] %||% bform$hdr_n)
       pv <- tryCatch(preview_now(), error = function(e) NULL)
       toks <- header_token_labels(toks, attr(pv$pages, "header_tokens"))
-      chip <- function(k) shiny::tags$button(
-        type = "button", class = "btn btn-sm btn-outline-secondary py-0 me-1 mb-1",
-        names(toks)[k], onclick = sprintf("tflHdrInsert('%s')", toks[[k]]))
-      shiny::div(class = "rp-hdr-box",
-                 shiny::div(class = "rp-hdr-box-title", t("Insert (into the field last clicked)")),
-                 shiny::div(class = "small", lapply(seq_along(toks), chip)))
+      header_chips_ui(toks, t)
     })
     # what {n} counts: the populations the ARD states (the preview's), each
     # with its values; the choice kept while the preview is made again

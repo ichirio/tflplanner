@@ -387,8 +387,10 @@ header_new_line <- function(lines, tab, key) {
 # The header as a table of fields: the columns on top, a row of fields a line.
 # `id(name)`: a field's input id; a click says `hdr_act` (header_act()), and
 # `h<line>_say` holds what the page prints of the line (header_printed());
-# `sel`: the number of the cell whose style is shown
-header_grid_ui <- function(lines, tab, id, sel = NULL, t = function(x) x) {
+# `sel`: the number of the cell whose style is shown; `blur`: a text is said
+# when its field is left; `needs`: the variable a line is there for, NA for
+# one that may be taken out
+header_grid_ui <- function(lines, tab, id, sel = NULL, t = function(x) x, blur = FALSE, needs = NULL) {
   keys <- .header_keys(tab)
   lays <- lapply(lines, header_layout, tab)
   .hid <- function(field, part) id(sprintf("h%s_%s", field, part))
@@ -414,7 +416,7 @@ header_grid_ui <- function(lines, tab, id, sel = NULL, t = function(x) x) {
     shiny::div(
       style = span(x$to - x$from + 1L), class = paste0("rp-hdr-cell", on), `data-cell` = fd,
       shiny::textAreaInput(.hid(fd, "text"), NULL, if (.no_text(cell$text)) "" else cell$text,
-                           width = "100%",
+                           width = "100%", updateOn = if (blur) "blur" else "change",
                            rows = if (.no_text(cell$text)) 1 else length(strsplit(cell$text, "\n", fixed = TRUE)[[1L]]),
                            placeholder = if (all(x$at %in% .header_other(tab))) t("e.g. Characteristic")),
       shiny::div(
@@ -460,7 +462,9 @@ header_grid_ui <- function(lines, tab, id, sel = NULL, t = function(x) x) {
           value = modes[[k]], selected = if (identical(modes[[k]], mode)) NA,
           names(modes)[k]))),
       shiny::span(class = "ms-auto",
-                  act(i, "up", "\u2191"), act(i, "down", "\u2193"), act(i, "del", "\u00d7")))
+                  act(i, "up", "\u2191"), act(i, "down", "\u2193"),
+                  if (is.na(needs[i] %||% NA)) act(i, "del", "\u00d7") else
+                    shiny::span(class = "badge text-bg-light", title = t("The table is split by it: its line stays."), needs[i])))
     ps <- seq_along(lays[[i]])
     # (no cell over the value columns: one mark, not a field each)
     bare <- if (mode == "none") vapply(ps, function(p)
@@ -595,4 +599,107 @@ header_preset_sample <- function(d) {
 header_uses_n <- function(lines) {
   txt <- unlist(lapply(lines, function(l) lapply(l$cells, `[[`, "text")))
   any(grepl("\\{[nN][0-9]*(:[a-z]+)?\\}", txt[!is.na(txt)]))
+}
+
+# The field last clicked: the chips insert into it, and its cell's style shows
+.header_js <- paste0(
+  "if (!window.tflHdrInsert) {",
+  " document.addEventListener('focusin', function(e) {",
+  "  if (e.target.closest && e.target.closest('.rp-b-hdr') &&",
+  "      /^(TEXTAREA|INPUT)$/.test(e.target.tagName) && e.target.type !== 'radio' &&",
+  "      e.target.type !== 'checkbox') {",
+  "   if (window.tflHdrField) window.tflHdrField.classList.remove('border-primary');",
+  "   window.tflHdrField = e.target; e.target.classList.add('border-primary');",
+  "   var c = e.target.closest('[data-cell]'); if (!c) return;",
+  "   $(e.target).closest('.rp-b-hdr').find('[data-cell]').each(function() {",
+  "    $(this).toggleClass('rp-on', this.getAttribute('data-cell') === c.getAttribute('data-cell')); }); } });",
+  " window.tflHdrInsert = function(tk) {",
+  "  var f = window.tflHdrField; if (!f) return;",
+  "  var a = f.selectionStart || 0, b = f.selectionEnd || 0;",
+  "  f.value = f.value.slice(0, a) + tk + f.value.slice(b);",
+  "  f.focus(); f.selectionStart = f.selectionEnd = a + tk.length;",
+  "  $(f).trigger('change'); f.dispatchEvent(new Event('input', {bubbles: true})); };",
+  "}")
+
+# The insert chips: a token each, with what it holds (header_token_labels())
+header_chips_ui <- function(toks, t = function(x) x) {
+  chip <- function(k) shiny::tags$button(
+    type = "button", class = "btn btn-sm btn-outline-secondary py-0 me-1 mb-1",
+    names(toks)[k], onclick = sprintf("tflHdrInsert('%s')", toks[[k]]))
+  shiny::div(class = "rp-hdr-box",
+             shiny::div(class = "rp-hdr-box-title", t("Insert (into the field last clicked)")),
+             shiny::div(class = "small", lapply(seq_along(toks), chip)))
+}
+
+# Whether a line has a cell with a {token}
+header_uses_tokens <- function(line) {
+  any(grepl("{", unlist(lapply(line$cells, `[[`, "text")), fixed = TRUE))
+}
+
+# ---- a template report's header argument (R/srv_header_arg.R) -------------------
+
+# An argument that holds a column header: by its type, rows of cells with
+# their line, columns and text
+.tpl_is_header <- function(prm) {
+  ty <- if (is.list(prm$def)) .tbl_type(prm$def$type)
+  all(c("line", "cols", "text") %in% ty$fields)
+}
+
+# The values of each column variable, as the preview's header tokens have
+# them ({col}; {col1}, {col2} ... of several); NULL: the table is not split by
+# these variables (yet)
+header_levels <- function(tokens, keys) {
+  if (is.null(tokens) || !length(keys)) return(NULL)
+  tk <- if (length(keys) > 1L) sprintf("{col%d}", seq_along(keys)) else "{col}"
+  at <- match(tk, tokens$token)
+  if (anyNA(at) || (length(keys) == 1L && "{col1}" %in% tokens$token)) return(NULL)
+  stats::setNames(lapply(tokens$values[at], as.character), keys)
+}
+
+# The column variable only this line of the header names, NA for a line that
+# may go
+header_line_needs <- function(lines, keys) {
+  has <- lapply(lines, function(l) intersect(keys, unlist(lapply(l$cells, function(x)
+    c(x$span, vapply(x$at, function(a) .header_kv(a, keys)[1L] %||% NA_character_, "")))))) 
+  vapply(seq_along(lines), function(i) setdiff(has[[i]], unlist(has[-i]))[1L], "")
+}
+
+# A template report's header as it is now: its cells, the automatic ones, its
+# column variables, whether it was edited
+.header_arg_read <- function(p, output_id, given) {
+  o <- p$spec$outputs[[output_id]]
+  auto <- tflspec::tfl_col_header_auto(o, study = p$spec$study)
+  var <- attr(auto, "lines")$variable
+  own <- unlist(strsplit(auto$cols, "|", fixed = TRUE))
+  keys <- setdiff(var[!is.na(var)], trimws(own))
+  read <- function(d) .header_list(header_write(header_read(d, keys)))
+  edited <- !is.null(given) && !.is_unset(given)
+  list(cells = if (edited) .header_df(given) else as.data.frame(auto), auto = read(auto), keys = keys,
+       edited = edited)
+}
+
+# The cells fitted to the report with these arguments (tfl_col_header_fit()):
+# header, added, removed
+.header_arg_fit <- function(p, output_id, args, a, cells) {
+  args[[a]] <- cells
+  o <- p$spec$outputs[[output_id]]
+  o$template <- .tpl_write_args(o$template, args)
+  tflspec::tfl_col_header_fit(o, study = p$spec$study)
+}
+
+# The arguments of a report being written: an edited header made to fit the
+# others (a line for a variable it has none for, no line of one that is gone).
+# list(args, added, removed)
+.header_args_fitted <- function(p, output_id, args, name) {
+  keep <- list(args = args)
+  prm <- .tpl_params(name)
+  a <- names(prm)[vapply(prm, .tpl_is_header, NA)][1L]
+  was <- .tpl_of(p, output_id)$args
+  if (is.na(a) || is.null(args[[a]]) || .is_unset(args[[a]]) || identical(args[names(args) != a], was[names(was) != a])) {
+    return(keep)
+  }
+  fit <- tryCatch(.header_arg_fit(p, output_id, args, a, args[[a]]), error = function(e) NULL)
+  if (!length(c(fit$added, fit$removed))) return(keep)
+  args[[a]] <- .header_list(as.data.frame(fit$header)[.header_cols])
+  list(args = args, added = fit$added, removed = fit$removed)
 }
