@@ -70,10 +70,10 @@ test_that("a token set, changed, emptied and removed writes the files the whole 
 test_that("a token whose value reaches a program stays in its key", {
   local_mocked_bindings(.code_context = list2env(list(opts = list(tflspec.study_setup = TRUE), root = NULL)))
   tk <- list(COMPANY = "Fictional Pharma", STATUS = "DRAFT", OUTPUT_KIND_TABLE = "Tabelle", EMPTY = "", BLANK = "' '",
-             NONE = "(none)")
+             NONE = "(none)", BREAK = "\\n")
   k <- .program_key_tokens(tk)
   expect_identical(names(k), names(tk))
-  expect_identical(k[3:6], tk[3:6])
+  expect_identical(k[3:7], tk[3:7])
   expect_identical(k$COMPANY, k$STATUS)
   expect_false(identical(k$COMPANY, tk$COMPANY))
   # the sheet's rows: the study's only
@@ -81,6 +81,9 @@ test_that("a token whose value reaches a program stays in its key", {
                   value = c("Fictional Pharma", "Own Pharma", "Tabelle"))
   r <- .program_key_token_rows(d)
   expect_identical(r$value, c("a value", "Own Pharma", "Tabelle"))
+  # (a row whose name is not given yet stops nothing)
+  d$name[1L] <- NA
+  expect_identical(.program_key_token_rows(d)$value, d$value)
   # programs written without the study's setup say the values themselves
   .code_context$opts <- list(tflspec.study_setup = NULL)
   expect_identical(.program_key_tokens(tk), tk)

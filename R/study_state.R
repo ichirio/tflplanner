@@ -134,6 +134,8 @@
     .program_cache$opts <- .code_context$opts
     .program_cache$code <- list()
     .program_cache$key <- list()
+    # (cut again too: which tokens' values it holds follows the options)
+    .program_cache$cut <- .program_cache$cut_of <- NULL
   }
   invisible()
 }
@@ -280,8 +282,8 @@
   if (is.null(nm)) return(tk)
   for (i in seq_along(tk)) {
     v <- tk[[i]]
-    if (startsWith(nm[i], "OUTPUT_") || !is.character(v) || is.object(v) || length(v) != 1L || is.na(v) ||
-        !grepl("[^[:space:][:punct:]]", v) || trimws(v) %in% c("(none)", "(empty)", "NA")) next
+    if (is.na(nm[i]) || startsWith(nm[i], "OUTPUT_") || !is.character(v) || is.object(v) || length(v) != 1L || is.na(v) ||
+        !grepl("[^[:space:][:punct:]]", gsub("\\n", "\n", v, fixed = TRUE)) || trimws(v) %in% c("(none)", "(empty)", "NA")) next
     tk[[i]] <- "a value"
   }
   tk
@@ -338,12 +340,12 @@
   .program_cache$hash[[id]]$hash
 }
 
-.program_state <- function(p, id, f) {
+# (`def`: its definition's md5, when the caller has it)
+.program_state <- function(p, id, f, def = .program_def_md5(p, id)) {
   if (!file.exists(f)) return("missing")
   # (the file as last read, the definition the same: its state again,
   # without reading it)
   md5 <- unname(tools::md5sum(f))
-  def <- .program_def_md5(p, id)
   hit <- .state_cache[[f]]
   if (!is.null(hit) && identical(hit$md5, md5) && identical(hit$def, def)) return(hit$state)
   have <- readLines(f, warn = FALSE, encoding = "UTF-8")
