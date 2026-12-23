@@ -453,7 +453,7 @@ header_grid_ui <- function(lines, tab, id, sel = NULL, t = function(x) x, blur =
       class = paste0("rp-hdr-style", if (isTRUE(cell$uid == sel)) " rp-on"), `data-cell` = fd,
       shiny::strong(t("This cell")), shiny::span(class = "text-muted", paste(over, collapse = " + ")),
       shiny::span(t("Align")),
-      shiny::selectInput(.hid(fd, "align"), NULL, width = "9rem", selectize = FALSE,
+      shiny::selectInput(.hid(fd, "align"), NULL, width = "auto", selectize = FALSE,
                          stats::setNames(c("", "left", "center", "right"),
                                          c(if (any(tab$value[x$from:x$to])) t("default (center)") else t("(default)"), t("left"), t("center"), t("right"))),
                          selected = if (.no_text(cell$align)) "" else cell$align),
