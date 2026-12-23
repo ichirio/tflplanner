@@ -433,6 +433,12 @@
   offer_draft <- function(s) {
     d <- .read_draft(s$meta$study_id)
     if (is.null(d)) return(invisible())
+    if (!is.null(attr(d, "unread"))) {
+      kept <- .keep_draft_aside(s$meta$study_id)
+      notify(sprintf(t("The changes that were not saved could not be read back, and none was taken back: %s They are kept in %s."),
+                     .error_view(attr(d, "unread"), t), kept), "error")
+      return(invisible())
+    }
     # the definition files were taken in on this open: the draft was made
     # against the study before, merged part by part with the files' (#274)
     if (identical(s$spec$status, "adopted") && !is.null(s$spec$was)) {

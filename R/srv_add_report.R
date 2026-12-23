@@ -681,8 +681,9 @@
     if (around && !redraw) tpl_tbl_due <<- id
     if (isTRUE(tpl_write(id, args, redraw = redraw, edited = a))) {
       # (written otherwise than the field says it -- the analysis set taken
-      # out is put back, a text of YAML is its value: the card is drawn)
-      if (!identical(as_key(.tpl_of(rv$p, id)$args[[a]]), as_key(said))) tpl_edited <<- NULL
+      # out is put back, a text of YAML is its value: the card is drawn.  A
+      # table says its state, not its value: drawn when it is to be)
+      if (identical(type, "table") || !identical(as_key(.tpl_of(rv$p, id)$args[[a]]), as_key(said))) tpl_edited <<- NULL
       keep <- tpl_past[[key]] %||% data.frame(v = character(), t = numeric())
       keep <- keep[now - keep$t <= 60, , drop = FALSE]
       tpl_past[[key]] <- structure(
