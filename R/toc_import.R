@@ -400,6 +400,9 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 #' says so; the lines added here after the TOC's.  A report's type is not
 #' changed, nor anything the TOC does not hold; a report no longer in the
 #' TOC stays.
+#' A report the TOC gives footnotes prints those: the template's footnote lines
+#' the TOC has no line for are left out (`!unset`).  A report the TOC gives
+#' no footnote keeps the template's.
 #'
 #' @param x A `tflplanner`.
 #' @param spec What [tflspec::tfl_read_toc()] returned.
@@ -562,7 +565,29 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
       }
     }
   }
+  # a report that has footnotes in the TOC prints those: the template's
+  # footnote lines the TOC does not give are left out (!unset); a report
+  # whose TOC has no footnote keeps the template's
+  for (id in rep$output_id[rep$status %in% c("new", "changed", "same")]) {
+    x <- .toc_unset_template_footnotes(x, spec, id)
+  }
   attr(x, "set_moved") <- if (nrow(moved)) moved
+  x
+}
+
+# The template's footnote lines (the report's template and its chain's,
+# numbered lines) the TOC gives the report no line of, left out of the
+# report (!unset); nothing when the TOC gives the report no footnote at
+# all, or the planner has no definition to read the template from
+.toc_unset_template_footnotes <- function(x, spec, id) {
+  toc <- .toc_lines(spec, "footnotes", id)
+  if (is.null(toc) || !nrow(toc) || is.null(x$spec)) return(x)
+  sp <- .pgs_spec(x)
+  if (is.null(sp)) return(x)
+  d <- .pgs_lines(sp, id, "footnotes")
+  tpl <- d$line[startsWith(d$from, "def:") & grepl("^[0-9]+$", d$line)]
+  own <- as.character(sheet_rows(x, "footnotes", id)$line)
+  for (ln in setdiff(tpl, own)) x <- .pgs_set_line(x, id, "footnotes", ln, omit = TRUE)
   x
 }
 
