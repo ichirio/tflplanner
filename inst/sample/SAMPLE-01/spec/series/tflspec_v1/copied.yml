@@ -127,8 +127,8 @@ templates/sample_dm_fn.yml:
     source: package
     version: 0.0.24.9238
     template: sample_dm_fn
-  at: 2026-12-24 02:23:50
-  md5: 7ec491753ce013dbd4c79dd7bf17be35
+  at: 2026-12-24 04:36:50
+  md5: d99ee8899873b6bdf87cceb58a6c21e2
 templates/sample_dm_rows.yml:
   from:
     source: package
