@@ -17,7 +17,7 @@
 #' @param censor_mark Whether the censored times are marked.
 #' @param median_line Whether the median is drawn.
 #' @param conf_band `"none"` or `"pointwise"`.
-#' @param x_breaks The x axis's breaks (and the risk table's times).
+#' @param x_breaks The x axis's breaks (and the risk table's times); none: every 3 months, 4 weeks, 1 year or 7 days by `time_unit`, a longer step when there would be more than 12 steps.
 #' @param x_label,y_label The axes' titles; empty for the unit's and the
 #'   type's.
 #' @param legend_position bottom, right, top, inside or none.
@@ -98,12 +98,13 @@ sample_km_plot <- function(fit, type = "survival", time_unit = NULL, colours = N
   if (length(linetypes)) p <- p + ggplot2::scale_linetype_manual(values = unlist(linetypes))
   # (the time axis takes in the last break shown today, within 5% of the data's end: the
   # number at risk's last column is not cut in half)
-  xb <- if (length(x_breaks)) unlist(x_breaks) else ggplot2::waiver()
-  p <- p + ggplot2::scale_x_continuous(
-    breaks = xb,
-    limits = function(x, b = if (length(x_breaks)) unlist(x_breaks) else scales::extended_breaks()(x)) {
-      range(x, b[b <= x[2] + 0.05 * diff(x)], na.rm = TRUE)
-    })
+  # (no x_breaks: the ticks follow the time unit, time_breaks() (SR1392), as numbers like x_breaks
+  # are: the axis, its limits and the number at risk are given the same ones)
+  xb <- if (length(x_breaks)) unlist(x_breaks) else time_breaks(time_unit, max(fit$time, na.rm = TRUE))
+  xr <- function(x, b = xb) {
+    if (inherits(b, "waiver")) range(x, na.rm = TRUE) else range(x, b[b <= x[2] + 0.05 * diff(x)], na.rm = TRUE)
+  }
+  p <- p + ggplot2::scale_x_continuous(breaks = xb, limits = xr)
   p <- p + ggplot2::scale_y_continuous(breaks = seq(0, 1, by = 0.2)) +
     ggplot2::coord_cartesian(ylim = c(0, 1))
   units <- c(days = "Time (Days)", weeks = "Time (Weeks)", months = "Time (Months)",
