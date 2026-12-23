@@ -25,8 +25,9 @@
 # The app's packages it starts without: installed with it all the same
 # (inst/launcher/update.R's `app_pkgs`; a test keeps the lists together),
 # their screen saying what is missing and how to install it.  keyring: the
-# AI settings screen keeps the API keys in the OS keyring (#1182).
-.gui_soft_pkgs <- "keyring"
+# AI settings screen keeps the API keys in the OS keyring (#1182); httr2:
+# the AI API sends (R/ai_api_transport.R).
+.gui_soft_pkgs <- c("keyring", "httr2")
 
 # The message: what needs them, then which to install and how
 .need_pkg_message <- function(pkg, what = NULL, lang = tflplanner_language()) {

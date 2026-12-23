@@ -351,6 +351,11 @@ test_that("6-6-5-2: fallback models and Bedrock ids are priced; usage.iterations
   for (p in c("anthropic.", "us.anthropic.", "global.anthropic.")) {
     expect_identical(.ai_api_cost(paste0(p, "claude-opus-5-5"), u), 4)
   }
+  # (bedrock-runtime: a region-prefixed profile ID, or an ARN of one)
+  for (m in c("jp.anthropic.claude-sonnet-5-5", "au.anthropic.claude-sonnet-5-5", "eu.anthropic.claude-sonnet-5-5",
+              "arn:aws:bedrock:us-east-1:123456789012:inference-profile/jp.anthropic.claude-sonnet-5-5")) {
+    expect_identical(.ai_api_cost(m, u), 2)
+  }
   res <- list(model = "claude-opus-4-8", usage = list(
     input_tokens = 1000000L, output_tokens = 0L,
     iterations = list(list(type = "message", input_tokens = 1000000L, output_tokens = 0L),
@@ -579,4 +584,42 @@ test_that("6-4-3-3, 6-4-3-4: a data check's warning reaches the verdict and the 
   expect_match(sent, "=== FILE: repairs/demographics-1-check.md ===", fixed = TRUE)
   expect_match(sent, "n counts records, not subjects", fixed = TRUE)
   expect_match(sent, "write a question for the statistician", fixed = TRUE)
+})
+
+test_that("6-6-2-7: a whole run on a bedrock_runtime connection: the address, the body without model, a repair round, the cost, the dry run's estimate", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  skip_if_not_installed("httr2")
+  d <- api_study()
+  local_api_run_home()
+  withr::local_envvar(AWS_BEARER_TOKEN_BEDROCK = "bedrock-fictional-key")
+  tfl_ai_api_connection_save("rt", "bedrock_runtime", model = "jp.anthropic.claude-sonnet-5-5", region = "ap-northeast-1")
+  replies <- list(api_reply(draft_reply("T-14-1-1", bad_yml("T-14-1-1"))),
+                  api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]])))
+  reqs <- list()
+  httr2::local_mocked_responses(function(req) {
+    reqs[[length(reqs) + 1L]] <<- req
+    httr2::response_json(200L, body = replies[[min(length(reqs), 2L)]]$body)
+  })
+  dry <- capture_messages(tfl_ai_api_run(d, requests = "demographics-1", connection = "rt", dry_run = TRUE))
+  expect_length(reqs, 0L)
+  expect_match(dry[grepl("Input to send", dry, fixed = TRUE)], "an estimate: characters / 3.5, nothing sent", fixed = TRUE)
+  res <- suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "rt"))
+  expect_identical(res$status, "ok")
+  expect_identical(res$rounds, 2L)
+  expect_length(reqs, 2L)
+  for (r in reqs) {
+    expect_identical(r$url, "https://bedrock-runtime.ap-northeast-1.amazonaws.com/model/jp.anthropic.claude-sonnet-5-5/invoke")
+    b <- r$body$data
+    expect_identical(b$anthropic_version, "bedrock-2023-05-31")
+    expect_null(b$model)
+    expect_null(b$fallbacks)
+    expect_identical(b$thinking$type, "adaptive")
+    expect_false(is.null(b$system[[1L]]$cache_control))
+    expect_null(httr2::req_get_headers(r, redacted = "reveal")$`anthropic-version`)
+  }
+  expect_length(reqs[[2L]]$body$data$messages, 3L)
+  # the cost is the Sonnet 5.5 price of the replies' usage, not "unknown"
+  expect_false(is.na(res$cost_usd))
+  expect_gt(res$cost_usd, 0)
 })
