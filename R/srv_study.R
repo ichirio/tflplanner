@@ -707,7 +707,8 @@
     s$meta[.study_fields()] <- rv$meta
     s
   }
-  do_save <- function() {
+  # (`stops`: "save" once the user has said to save programs that stop)
+  do_save <- function(stops = "ask") {
     .waiting_take(session)
     # (a new table only drawn, nothing changed: saved as it was)
     if (!is.null(held$p)) {
@@ -720,7 +721,12 @@
     base$planner <- rv$saved
     base$meta[.study_fields()] <- rv$saved_meta
     mine <- rv$p
-    s <- tryCatch(save_study(current_study(), base = base, fill_widths = TRUE),
+    s <- tryCatch(.save_study(current_study(), tflplanner_home(), base, fill_widths = TRUE, stops = stops),
+                  # (programs that would newly stop: nothing saved, asked)
+                  tflplanner_save_stops = function(e) {
+                    shiny::showModal(.save_stops_modal(e$stops, t))
+                    NULL
+                  },
                   tflplanner_save_unfinished = function(e) {
                     unfinished(e)
                     NULL
@@ -802,6 +808,12 @@
     on.exit(rv$save_ver <- shiny::isolate(rv$save_ver) + 1L, add = TRUE)
     if (!has_study()) return(notify(t("Open a study first"), "warning"))
     do_save()
+  })
+  # (asked by .save_stops_modal(): saved with the programs that stop)
+  shiny::observeEvent(input$save_stops_ok, {
+    on.exit(rv$save_ver <- shiny::isolate(rv$save_ver) + 1L, add = TRUE)
+    shiny::removeModal()
+    if (has_study()) do_save(stops = "save")
   })
   output$save_state <- shiny::renderUI({
     rv$save_ver

@@ -96,6 +96,9 @@ app_languages <- function() c(English = "en", "\u65e5\u672c\u8a9e" = "ja")
          "== != < <= > >=, & | !, %%in%% c(...), is.na(), parentheses; refused: %s); ",
          "write it as `!r <R>`."),
   "`%s` is `!r` holding a string literal (\"%s\"); write the condition itself, without the quotes.",
+  # (tflspec's: a page's token nothing gives a value to)
+  paste0("{%s} has no value (%s line %s): give it in the report's `tokens:` (or `tokens =`), ",
+         "or under `tokens:` in study.yml or options.yml (`''` prints empty)"),
   # (tflspec's: a report with analyses and no object named `ard`, the one
   # object that joins the study ARD -- tflspec#1037)
   paste0("%s: the report has no object named `ard`, the one object that joins the study ARD ",

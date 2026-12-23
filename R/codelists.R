@@ -462,6 +462,7 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
 # what the code lists meet, for their warning.  A condition that cannot be
 # read on these rows (a column made later, R of its own): all the rows.
 .rows_where <- function(data, where) {
+  where <- .where_text(where)
   if (is.null(data) || is.null(where) || !length(where) || is.na(where) ||
       !nzchar(trimws(where))) return(data)
   k <- tryCatch(eval(parse(text = where, keep.source = FALSE)[[1L]], data, baseenv()),
