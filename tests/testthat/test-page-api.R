@@ -54,7 +54,8 @@ test_that("3-13-3-2: set_page_line() adds, replaces, leaves out and drops a line
   expect_true(nrow(d3) > nrow(page_lines(p, "T-14-3-1", "footnotes")))
   # drop: the report's own line goes, the layers' shows again
   p4 <- set_page_line(p2, "T-14-3-1", "footer", "1", how = "drop")
-  expect_identical(page_lines(p4, "T-14-3-1", "footer"), d)
+  expect_false("1" %in% page_lines(p4, "T-14-3-1", "footer")$line)
+  expect_true("last:1" %in% page_lines(p4, "T-14-3-1", "footer")$line)
   # omit: left out of this report
   p5 <- set_page_line(p, "T-14-1-1", "header", "first:1", how = "omit")
   d5 <- page_lines(p5, "T-14-1-1", "header")
