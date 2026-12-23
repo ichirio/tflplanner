@@ -24,7 +24,7 @@ utils::globalVariables(c(
   "fn_label", "form_data", "go", "grids_drawn", "guarded", "has_study",
   "hdr_uid", "hdr_ver", "imp_row", "imp_study", "imp_ver", "input",
   "key_levels", "lang", "lf_show_preview", "meta_of", "method_label",
-  "method_note", "need_current", "notify", "output_digits_ui",
+  "method_note", "need_current", "notify", "on_list", "output_digits_ui",
   "outputs_view", "own_data", "own_where_words", "p_ard", "p_list", "page",
   "page_sample_figure", "page_ver", "picker_rows", "pop_choices",
   "preview_button", "preview_now", "program_text", "read_grid",
