@@ -257,7 +257,9 @@
   # and why a study cannot be opened, saved or run
   say_save_notes <- function(root) {
     for (n in .take_save_notes(root)) {
-      shiny::showNotification(.note_text(n, t), type = "warning", duration = .note_secs)
+      # (there until it is closed: the dialog of the unsaved changes opens
+      # over the same moment, and a note of seconds is gone unread)
+      shiny::showNotification(.note_text(n, t), type = "warning", duration = NULL)
     }
   }
   unfinished <- function(e) notify(.note_text(e, t), "error")

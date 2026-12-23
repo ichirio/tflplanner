@@ -106,6 +106,40 @@ params:
     step: analysis
     tier: usual
     description: A Total column from the overall rows.
+  total_label:
+    type: string
+    input: text
+    default: !series total_label
+    step: content
+    tier: usual
+    description: The heading of the Total column.
+  event_count:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: analysis
+    tier: other
+    description: Beside each group's number of subjects (n (%)), a column with the
+      number of events, the records, counted at each row of the hierarchy.  Not with
+      worst_var, risk_diff or value_header.
+  event_count_header:
+    type: string
+    input: text
+    default: Events
+    step: content
+    tier: other
+    description: The heading of the column of the number of events (event_count).
+  sort_by:
+    type: enum[frequency|levels]
+    input: pick
+    choices: fixed
+    default: frequency
+    step: content
+    tier: other
+    description: How the rows are ordered - frequency, the most frequent first
+      (sort_column picks the count); levels, the code list's order, else the
+      letters'.
   col_header_n_data:
     type: string
     input: pick
@@ -369,7 +403,15 @@ derive:
   hierarchy_worst_levels: {join: "{worst_levels}", sep: "\", \""}
   hierarchy_worst_levels_arg: {if: "{worst_levels}", then: ", worst_levels = c(\"{hierarchy_worst_levels}\")", else: ""}
   hierarchy_worst_arg: {if: "{worst_var}", then: ", worst = {worst_var}{hierarchy_worst_levels_arg}", else: ""}
-  hierarchy_cols: {if: "{worst_var}", then: ["{by}", "{worst_var}"], else: "{by}"}
+  # (event_count: a second column a group, the number of events: the group
+  # MEASURE the study helper adds, a level each)
+  hierarchy_cols_events: {if: "{event_count}", then: ["{by}", "MEASURE"], else: "{by}"}
+  hierarchy_cols: {if: "{worst_var}", then: ["{by}", "{worst_var}"], else: "{hierarchy_cols_events}"}
+  hierarchy_events_arg: {if: "{event_count}", then: ", events = \"{event_count_header}\"", else: ""}
+  hierarchy_events_worst: {if: "{event_count}", then: "{worst_var}"}
+  hierarchy_events_rd: {if: "{event_count}", then: "{risk_diff}"}
+  hierarchy_value_header_given: {given: [value_header]}
+  hierarchy_events_vh: {if: "{event_count}", then: "{hierarchy_value_header_given}"}
   # (no any row: a table of no row has no group to read the columns from,
   # so normalize_ard() is told them)
   hierarchy_keys: {if: "{any_row}", else: "{hierarchy_cols}"}
@@ -402,7 +444,14 @@ derive:
       - {line: "1", cols: .values, span: "{hierarchy_by_first}", text: "{{col1}}\n(N={{n1}})"}
       - {line: "2", cols: row_label, text: "{hierarchy_heading}"}
       - {line: "2", cols: .values, span: each, text: "{{col}}\nn (%)"}
-  hierarchy_header_auto: {if: "{worst_var}", then: "{hierarchy_header_worst}", else: "{hierarchy_header_made}"}
+  hierarchy_header_events:
+    value:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: "{hierarchy_by_first}", text: "{{col1}}\n(N={{n1}})"}
+      - {line: "2", cols: row_label, text: "{hierarchy_heading}"}
+      - {line: "2", cols: .values, span: each, text: "{{col}}"}
+  hierarchy_header_plain: {if: "{event_count}", then: "{hierarchy_header_events}", else: "{hierarchy_header_made}"}
+  hierarchy_header_auto: {if: "{worst_var}", then: "{hierarchy_header_worst}", else: "{hierarchy_header_plain}"}
   hierarchy_header: {if: "{hierarchy_header_given}", then: "{col_header}", else: "{hierarchy_header_auto}"}
   # plan_sort's keys: the overall row, the outer level by its own count (not
   # for one level), the levels' own rows before those under them, then the
@@ -410,8 +459,16 @@ derive:
   # sort_column's, or all columns' total
   hierarchy_count: {if: "{sort_column}", then: "[{sort_column}]", else: ""}
   hierarchy_outer_sort: {if: "{hierarchy_outer}", then: ["-n@group1{hierarchy_count}", group1]}
-  hierarchy_sort:
+  hierarchy_sort_freq:
     value: [.overall, "{hierarchy_outer_sort}", .depth, "-n{hierarchy_count}", label]
+  # sort_by levels: the code list's order (the ARD's, a factor's levels),
+  # else the letters': the rows as the ARD has them, the levels' own rows
+  # before those under them
+  hierarchy_outer_levels: {if: "{hierarchy_outer}", then: [group1]}
+  hierarchy_sort_levels:
+    value: [.overall, "{hierarchy_outer_levels}", .depth]
+  hierarchy_sort: {if: "{sort_by}", is: levels, then: "{hierarchy_sort_levels}", else: "{hierarchy_sort_freq}"}
+  hierarchy_levels_column: {if: "{sort_by}", is: levels, then: "{sort_column}"}
 check:
   - fail: {value: "{hierarchy_rd_no_arms}"}
     args: [risk_diff_arms]
@@ -424,6 +481,18 @@ check:
     message: "risk_diff_arms is two groups, the first minus the second; more than two are given."
   - fail: {value: "{hierarchy_rd_and_worst}"}
     message: "risk_diff and worst_var are two layouts of the columns; give one of them."
+  - fail: {value: "{hierarchy_levels_column}"}
+    args: [sort_by, sort_column]
+    message: "sort_column picks the count of the frequency order; it is not used with sort_by levels."
+  - fail: {value: "{hierarchy_events_worst}"}
+    args: [event_count, worst_var]
+    message: "event_count and worst_var are two layouts of the columns; give one of them."
+  - fail: {value: "{hierarchy_events_vh}"}
+    args: [event_count, value_header]
+    message: "event_count and value_header cannot be used together: with event_count a group has two columns, headed by the group and the column; give col_header for a header of your own."
+  - fail: {value: "{hierarchy_events_rd}"}
+    args: [event_count, risk_diff]
+    message: "event_count and risk_diff are two layouts of the columns; give one of them."
 data:
   - id: adsl_sub
     from: "{subject_from}"
@@ -450,7 +519,7 @@ analysis:
     overall: "{total}"
     variables: "{hierarchy}"
     denominator: "{denominator_row}"
-    args: !r over_variables = {any_row}{hierarchy_worst_arg}
+    args: !r over_variables = {any_row}{hierarchy_worst_arg}{hierarchy_events_arg}
     post: !r keep_min_pct({min_pct}, "{min_pct_in}")
     formats: "{formats}"
   # the risk difference of each row (risk_diff): the same nested count, its
@@ -475,7 +544,10 @@ content:
     id: sort
   - plan_cells: {categorical: "{count_cell}"}
     id: count_cells
-  - plan_total: {position: last}
+  - plan_cells: {hierarchical_count: "{{events}}"}
+    id: event_cells
+    when: "{event_count}"
+  - plan_total: {label: "{total_label}", position: last}
     id: total
     when: "{total}"
   - plan_compare: {risk_diff: "{risk_diff_cell}"}
