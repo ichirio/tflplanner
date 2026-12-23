@@ -1546,6 +1546,9 @@ body.rp-switching .rp-report-loading { display: block; }
 body.rp-switching #step ~ .tab-content, body.rp-switching #report_head, #report_head.rp-stale,
 body.rp-switching #tpl_head {
   visibility: hidden; }
+/* a step's card older than the report, until it is drawn (opening the step) */
+.rp-due > * { display: none !important; }
+.rp-due::before { content: attr(data-loading); color: #6c757d; }
 /* an argument at its default reads like any other: its tag says so, no fading;
    only a choice left empty ('(default)', '(not chosen)': no value) stays light */
 .selectize-input .item[data-value=''] {
@@ -1619,8 +1622,14 @@ $(document).on('shiny:connected', function() {
   // (a card the server says is as drawn: left as it is, with the focus in it --
   // a template's, or the analysis form after its own edit was applied)
   $(document).on('shiny:value', function(e) {
-    if (/^(tpl_card|ard_stat_ui$)/.test(e.name) && e.value && /rp-keep/.test(e.value.html || '')) e.preventDefault();
+    if (!/^(tpl_card|ard_stat_ui$)/.test(e.name)) return;
+    var html = (e.value && e.value.html) || '';
+    if (/rp-keep/.test(html)) e.preventDefault();
+    // (a step not shown with a change to show: what the page has of it is
+    // covered until it is drawn, on opening it -- never typed in)
+    $(e.target).toggleClass('rp-due', /rp-due/.test(html)).attr('data-loading', document.body.getAttribute('data-loading'));
   });
+  $(document).on('shiny:error', function(e) { $(e.target).removeClass('rp-due'); });
   document.body.setAttribute('data-loading', $('.rp-report-loading').first().text() || 'Loading ...');
   // a template report that makes an ARD (body.rp-ard): its analysis
   // step shows the analysis program's parts in its tabs, else the
