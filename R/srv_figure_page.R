@@ -550,11 +550,8 @@
     shiny::req(!is.null(id))
     p <- rv$p
     if (identical(e$kind, "arg")) {
-      f <- .pgs_field(e$fn, e$arg)
-      shiny::req(!is.null(f))
-      v <- guarded(list(.pgs_value(e$value, f$kind)))
-      if (is.null(v)) return()
-      page_write(guarded(.pgs_set_arg(p, id, e$fn, e$arg, v[[1L]])))
+      shiny::req(!is.null(.pgs_field(e$fn, e$arg)))
+      page_write(guarded(set_page_arg(p, id, e$fn, e$arg, e$value)))
     } else if (identical(e$kind, "line")) {
       d <- .pgs_lines(.pgs_spec(p), id, e$band)
       r <- d[d$line %in% e$line & d$from == "own", , drop = FALSE]
@@ -562,7 +559,7 @@
       if (nrow(r)) for (k in names(parts)) parts[[k]] <- r[[k]][1L]
       v <- e$value %||% ""
       parts[[e$part]] <- if (nzchar(trimws(v))) v else NA_character_
-      page_write(guarded(.pgs_set_line(p, id, e$band, e$line, parts$left, parts$center,
+      page_write(guarded(set_page_line(p, id, e$band, e$line, parts$left, parts$center,
                                        parts$right)))
     } else if (identical(e$kind, "token")) {
       if (.pg_token_taken(e$name)) {
@@ -603,9 +600,9 @@
         r <- r[r$line %in% a$line, , drop = FALSE]
         .pgs_set_line(p, id, a$band, a$line, r$left, r$center, r$right)
       },
-      omit = .pgs_set_line(p, id, a$band, a$line, omit = TRUE),
-      drop = .pgs_set_line(p, id, a$band, a$line, drop = TRUE),
-      addline = .pgs_set_line(p, id, a$band, .page_new_line(p, a$band, id, sp = .pgs_spec(p))),
+      omit = set_page_line(p, id, a$band, a$line, how = "omit"),
+      drop = set_page_line(p, id, a$band, a$line, how = "drop"),
+      addline = set_page_line(p, id, a$band, how = "add"),
       token_own = {
         r <- .pgs_tokens(.pgs_spec(p), id)
         .pgs_set_token(p, id, a$name, r$value[r$name %in% a$name][1L] %||% "")
