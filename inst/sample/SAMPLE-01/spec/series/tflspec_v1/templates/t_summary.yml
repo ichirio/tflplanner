@@ -49,7 +49,27 @@ params:
     required: true
     step: analysis
     tier: required
-    description: The column variable(s); the groups across.
+    description: The column variable(s); the groups across.  With two or more, the first is the top row of headings and each other one a row of values below it, with that column's own N; with three or more and a Total column the rows below keep the values only, without an N.
+  page_by:
+    type: column
+    input: pick
+    choices: vars(adsl_sub)
+    default: ~
+    step: analysis
+    tier: other
+    description: A subject variable (SEX, AGEGR1); the table makes a page for each
+      of its values, in its code list's order, and the headings' N, the
+      percentages, the counts and the Total column of a page are of that value's
+      subjects alone.  Empty for one table.  Subjects with no value are a last
+      page, Missing.
+  page_heading:
+    type: string
+    input: text
+    default: ~
+    step: content
+    tier: other
+    description: The heading of a page of page_by ({value} its value), as
+      written; empty for the variable's label, a colon and the value.
   continuous:
     type: list<column>
     input: pick
@@ -205,7 +225,7 @@ params:
       series' style_table cells card (n (%), 0 for no count; an n (%)
       template has no default of its own).
   col_header:
-    type: rows<line, cols, span, text>
+    type: rows<line, cols, span, text, align, bold, border_top, border_bottom>
     input: table
     columns:
       line:
@@ -228,17 +248,30 @@ params:
         type: string
         input: text
         description: "What prints, with the tokens {col} {col1} (the column's keys) and {n} {n1} (its N); \\n a line break."
-    default:
-      - {line: "1", cols: row_label}
-      - {line: "1", cols: .values, span: each, text: "{col}"}
-      - {line: "2", cols: row_label, text: Characteristic}
-      - {line: "2", cols: .values, span: each, text: "(N={n})"}
+      align:
+        label: {en: "Align", ja: "位置"}
+        type: string
+        input: text
+        description: "left, center or right; blank for the table's own."
+      bold:
+        label: {en: "Bold", ja: "太字"}
+        type: logical
+        input: pick
+        description: The text in bold.
+      border_top:
+        label: {en: "Line above", ja: "上の線"}
+        type: logical
+        input: pick
+        description: A rule above the cell.
+      border_bottom:
+        label: {en: "Line below", ja: "下の線"}
+        type: logical
+        input: pick
+        description: A rule below the cell.
+    default: ~
     step: content
     tier: key
-    description: "The whole column header, one row a cell (line, cols, span,
-      text), as the tables sheet's col_header.  The default is the arm name
-      line over Characteristic and the (N={n}) line under it.  Given, it
-      replaces that header whole, and so does a child template's default."
+    description: "The whole column header, one row a cell (line, cols, span, text, and align, bold, border_top, border_bottom when wanted). Absent or ~: the header the table's own arguments make (the arm names over Characteristic and the (N={n}) line; a line for each of several by columns). Given, it replaces that header whole."
   col_header_values:
     type: map<string,logical|string|r>
     input: table
@@ -273,8 +306,72 @@ derive:
   # count that tells an empty table (spec 3-9-4-1, 3-9-14)
   cell_statistics: {tokens: "{cells}"}
   continuous_statistics: {unique: [N, "{cell_statistics}", "{statistics}"]}
+  # page_by: the page variable one more group of every analysis (the item's
+  # by stays the groups, its Total column kept per page), a page key of the rows,
+  # each page its own N
+  sum_ards: {if: "{page_by}", then: [{by: ["{by}", "{page_by}"]}]}
+  sum_rows: {if: "{page_by}", then: {page: "{page_by}", group: variable}, else: {group: variable}}
+  # (a subject with no value of page_by: a last page, missing_label, so that
+  # no subject drops out of the pages)
+  sum_page_then: {if: "{page_by}", then: !r 'page_subjects("{page_by}", "{missing_label}")'}
+  sum_page_label: {label: "{page_by}"}
+  sum_page_title: {if: "{page_heading}", then: "{page_heading}", else: "{sum_page_label}: {{value}}"}
+  sum_hide: {if: "{page_by}", then: {cols: [page]}}
+  sum_paginate:
+    if: "{page_by}"
+    then: {max_rows: "{max_rows}", split: group_safe, page_by: page, heading: "{sum_page_title}", heading_at: title, na_label: Missing}
+    else: {max_rows: "{max_rows}", split: group_safe}
   # something to summarise: a continuous or a categorical variable
   any_vars: {if: "{continuous}", then: true, else: "{categorical}"}
+  # several by columns: the default header is a line a by column, as
+  # t_by_visit's, the N the first's (SR0918).  The report's own header is
+  # used as it is, and a child template's, but one that writes {n}: a count
+  # is each by column's own, so a column of two has none
+  summary_by_first: {first: "{by}"}
+  summary_by_rest: {rest: "{by}"}
+  summary_by_init: {but_last: "{by}"}
+  summary_by_end: {last: "{summary_by_rest}"}
+  bign_cells_call: {if: "{summary_by_rest}", then: {by: ["{summary_by_init}", "{page_by}"], variables: ["{summary_by_end}"]}}
+  # (three or more by variables: the middle variable's groups counted by the subjects that have
+  # its value, whatever the later variables, a call of its own)
+  summary_by_second: {first: "{summary_by_rest}"}
+  summary_by_third: {rest: "{summary_by_rest}"}
+  bign_mid_call: {if: "{summary_by_third}", then: {by: ["{summary_by_first}", "{page_by}"], variables: ["{summary_by_second}"]}}
+  bign_ards: {if: "{summary_by_rest}", then: [{variables: ["{by}"]}, "{bign_mid_call}", "{bign_cells_call}"]}
+  summary_inner_n: {each: "{summary_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}} (N={{n}})"}}
+  summary_inner_plain: {each: "{summary_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
+  # (a Total over one column and two by columns: the cell under it empty and the N on the
+  # other cells, a later cell on one column standing over the earlier, rtfreporter #1237;
+  # a Total over several columns (event_count, worst_var) or three by columns: the lines keep
+  # the values only, as two cells over the same columns overlap)
+  summary_plain: {if: "{total}", then: "{summary_by_third}"}
+  summary_total_each: {each: "{summary_by_rest}", from: 2, to: {line: "{index}", cols: "{summary_by_end} = {total_label}", text: " "}}
+  summary_total_blank: {if: "{summary_plain}", else: "{summary_total_each}"}
+  summary_total_cell: {if: "{total}", then: "{summary_total_blank}"}
+  summary_inner: {if: "{summary_plain}", then: "{summary_inner_plain}", else: "{summary_inner_n}"}
+  summary_lines: {each: "{summary_by_rest}", from: 2, to: "{index}"}
+  summary_last: {last: "{summary_lines}"}
+  summary_header_by:
+    value:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: "{summary_by_first}", text: "{{col1}}\n(N={{n1}})"}
+      - {line: "{summary_last}", cols: row_label, text: Characteristic}
+      - "{summary_inner}"
+      - "{summary_total_cell}"
+  summary_header_one:
+    value:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: each, text: "{{col}}"}
+      - {line: "2", cols: row_label, text: Characteristic}
+      - {line: "2", cols: .values, span: each, text: "(N={{n}})"}
+  # the header the table's own arguments make (SR1400), the column variables it
+  # must name (SR1402) and the columns that are not on the page (a Total off)
+  col_header_auto: {if: "{summary_by_rest}", then: "{summary_header_by}", else: "{summary_header_one}"}
+  col_header_keys: {value: "{by}"}
+  col_header_must: {value: ""}
+  col_header_off: {if: "{total}", then: "", else: "{total_label}"}
+  summary_header_given: {given: [col_header]}
+  summary_header: {if: "{summary_header_given}", then: "{col_header}", else: "{col_header_auto}"}
   # plan_empty's arguments, or nothing (no card): the sentence alone, no
   # column header, when the table has no record (spec 3-1-13, 3-1-13-2, 3-9-14, 3-9-14-1)
   summary_empty: {if: "{empty_text}", then: {text: "{empty_text}", when: !r "records_none(ard)", position: replace}}
@@ -287,12 +384,17 @@ data:
     from: "{from}"
     population: "{population}"
     where: "{where}"
+    then: "{sum_page_then}"
 analysis:
   - id: BIGN
     label: Subjects per group
     method: categorical
     data: "{col_header_n_data}"
+    by: ["{page_by}"]
     variables: ["{by}"]
+    # (several by columns: also the subjects of each group's cell, a by
+    # column's value in the groups of the ones before it, the N of its heading)
+    ards: "{bign_ards}"
     formats: "{formats}"
   - id: CONT
     analyses: {per: variable, ids: "{analysis_ids}"}
@@ -301,6 +403,7 @@ analysis:
     data: adsl_sub
     by: ["{by}"]
     overall: "{total}"
+    ards: "{sum_ards}"
     variables: "{continuous}"
     statistics: "{continuous_statistics}"
     formats: "{formats}"
@@ -311,6 +414,7 @@ analysis:
     data: adsl_sub
     by: ["{by}"]
     overall: "{total}"
+    ards: "{sum_ards}"
     variables: "{categorical}"
     # (N, the analysis's own denominator, stays in the ARD: canon 2026-11-16)
     statistics: [n, N, p]
@@ -319,7 +423,7 @@ analysis:
     missing_label: "{missing_label}"
     formats: "{formats}"
 content:
-  - table_plan: {cols: "{by}", rows: {group: variable}}
+  - table_plan: {cols: "{by}", rows: "{sum_rows}"}
   - plan_labels: "{labels}"
     id: labels
   - plan_nest: "{nest}"
@@ -329,14 +433,16 @@ content:
       categorical: "{count_cell}"
     id: count_cells
   # (the Total column: the overall rows, as the built-in demographics wrote it)
-  - plan_total: {label: "{total_label}", position: last}
+  - plan_total: {label: "{total_label}", over: ["{by}"], position: last}
     id: total
     when: "{total}"
-  - plan_col_header: {header: "{col_header}", values: "{col_header_values}"}
+  - plan_col_header: {header: "{summary_header}", values: "{col_header_values}"}
     id: header
   - plan_empty: "{summary_empty}"
     id: empty
-  - plan_paginate_rows: {max_rows: "{max_rows}", split: group_safe}
+  - plan_hide: "{sum_hide}"
+    id: page_hide
+  - plan_paginate_rows: "{sum_paginate}"
     id: paginate
 page:
   titles: ~

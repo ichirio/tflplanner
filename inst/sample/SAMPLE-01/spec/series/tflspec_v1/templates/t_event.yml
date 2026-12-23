@@ -14,11 +14,14 @@
 # Fixed by its purpose: subjects counted (the ARD method `subjects`), one
 # row a condition in the order written, each row's analysis_id its id
 # (BIGN for the header's N), the rows flat, a row kept with 0.  Not in
-# this version (canon 11-18 E4): counts of events, the worst severity,
-# risk differences.  Its content, in order: table_plan, plan_levels,
-# plan_labels, plan_cells, plan_total, plan_col_header,
+# this version (canon 11-18 E4): the worst severity, risk differences.
+# The number of events is the argument event_count (a column beside each
+# group's n (%): the records the row's condition keeps; a row on the
+# subjects has none: its cell stays empty).  Its content, in
+# order: table_plan, plan_levels, plan_labels, plan_cells,
+# (event_count: plan_cells), plan_total, plan_col_header,
 # plan_paginate_rows (each after table_plan has an `id:`: order, labels,
-# count_cells, total, header, paginate).  Its derive: names (not
+# count_cells, event_cells, total, header, paginate).  Its derive: names (not
 # arguments) are worked out from the arguments when the template is
 # resolved; plan_total is left out when total is off.
 name: t_event
@@ -82,9 +85,37 @@ params:
     required: true
     step: analysis
     tier: required
-    description: The column variable(s); the groups across.
+    description: The column variable(s); the groups across.  With two or more, the first is the top row of headings and each other one a row of values below it, with that column's own N; with three or more and a Total column the rows below keep the values only, without an N.
+  page_by:
+    type: column
+    input: pick
+    choices: vars(adsl_sub)
+    default: ~
+    step: analysis
+    tier: other
+    description: A subject variable (SEX, AGEGR1); the table makes a page for each
+      of its values, in its code list's order, and the headings' N, the
+      percentages, the counts and the Total column of a page are of that value's
+      subjects alone.  Empty for one table.  Subjects with no value are a last
+      page, Missing.
+  page_heading:
+    type: string
+    input: text
+    default: ~
+    step: content
+    tier: other
+    description: The heading of a page of page_by ({value} its value), as
+      written; empty for the variable's label, a colon and the value.
+  missing_label:
+    type: string
+    input: text
+    default: !series missing_label
+    step: analysis
+    tier: other
+    description: The heading of the last page of the subjects with no value of
+      page_by.
   events:
-    type: rows<id, label, where, data>
+    type: rows<id, label, where, data, indent>
     input: table
     columns:
       id:
@@ -108,14 +139,30 @@ params:
         type: "enum[rec_sub|adsl_sub]"
         input: pick
         description: "The data row the condition is on: rec_sub (the records, default) or adsl_sub (the subjects)."
+      indent:
+        label: {en: "Indent", ja: "字下げ"}
+        type: number
+        input: text
+        description: "How many levels the label is indented, a whole number: 0 (default), 1 for a row under the one above it (a breakdown)."
     sample:
       - {id: ANY, label: Any TEAE, where: !r TRTEMFL == "Y"}
       - {id: SER, label: Any serious TEAE, where: !r TRTEMFL == "Y" & AESER == "Y"}
     required: true
     step: analysis
     tier: required
-    description: "The rows, one a condition, in order: id, label, where (R) and data (rec_sub, the
-      records, by default; adsl_sub, the subjects)."
+    description: "The rows, one a condition, in order: id, label, where (R), data (rec_sub, the
+      records, by default; adsl_sub, the subjects) and indent (0 by default; 1 for a
+      breakdown of the row above)."
+  event_count:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: analysis
+    tier: other
+    label: {en: "Number of events", ja: "イベントの件数"}
+    description: "Beside each group's number and percentage of subjects, a column with the number of events (records) at each row: for a row on the records, the records its condition keeps; a row on the subjects (data adsl_sub) has no events of its own: its cell stays empty.  Not with value_header."
+    help: {ja: "群ごとに、人数と割合の列の次に、イベントの件数（レコードの数）の列を表示する。レコードの行は条件に合うレコードの数。被験者の行（data が adsl_sub）は自身のイベント件数を持たず、セルは空のまま。"}
   total:
     type: logical
     input: pick
@@ -151,21 +198,6 @@ params:
     tier: usual
     description: The decimals (or the format) of each statistic.
       A report's names go over the series' formats; `!unset` removes one.
-  heading:
-    type: string
-    input: text
-    default: ~
-    step: content
-    tier: usual
-    description: The heading of the row-label column; empty for none.
-  value_header:
-    type: string
-    input: text
-    default: "{col}\n(N={n})\nn (%)"
-    step: content
-    tier: key
-    description: "The heading over each value column ({col} the column, {n}
-      its N, \\n a line break)."
   count_cell:
     type: string
     input: text
@@ -174,6 +206,54 @@ params:
     tier: key
     description: The cell template of a count; empty for the series'
       style_table cells card (n (%), 0 for no count).
+  col_header:
+    type: rows<line, cols, span, text, align, bold, border_top, border_bottom>
+    input: table
+    columns:
+      line:
+        label: {en: "Line", ja: "行"}
+        type: string
+        input: text
+        description: The header row, a whole number (1 = the top).
+      cols:
+        label: {en: "Columns", ja: "列"}
+        type: string
+        input: text
+        description: "The columns the cell sits on: a name (row_label), .values (every value column), a position or range, or KEY = value."
+      span:
+        label: {en: "Span", ja: "またがり"}
+        type: string
+        input: text
+        description: "Blank: one cell over cols; each: one cell a column; a key's name: one cell per value of that key (a spanner)."
+      text:
+        label: {en: "Text", ja: "テキスト"}
+        type: string
+        input: text
+        description: "What prints, with the tokens {col} {col1} (the column's keys) and {n} {n1} (its N); \\n a line break."
+      align:
+        label: {en: "Align", ja: "位置"}
+        type: string
+        input: text
+        description: "left, center or right; blank for the table's own."
+      bold:
+        label: {en: "Bold", ja: "太字"}
+        type: logical
+        input: pick
+        description: The text in bold.
+      border_top:
+        label: {en: "Line above", ja: "上の線"}
+        type: logical
+        input: pick
+        description: A rule above the cell.
+      border_bottom:
+        label: {en: "Line below", ja: "下の線"}
+        type: logical
+        input: pick
+        description: A rule below the cell.
+    default: ~
+    step: content
+    tier: key
+    description: "The whole column header, one row a cell (line, cols, span, text, and align, bold, border_top, border_bottom when wanted). Absent or ~: the header the table's own arguments make (the group names with their N over n (%); with event_count a column of events for each group). Given, it replaces that header whole."
   max_rows:
     type: number
     input: text
@@ -184,33 +264,118 @@ params:
 derive:
   # the condition rows: each row's id its analysis_id, its condition and
   # its data (a blank data: the item's, rec_sub; SR0944)
-  event_conditions: {each: "{events}", to: {analysis_id: "{id}", where: "{where}", data: "{data}"}}
+  # (events_from: the row's data, read by the number of events)
+  event_conditions: {each: "{events}", to: {analysis_id: "{id}", where: "{where}", data: "{data}", events_from: "{data}"}}
   # the rows' order and their labels (the labels are the table's, not the
   # ARD's: canon 1.42)
   event_ids: {each: "{events}", to: "{id}"}
-  event_labels: {pairs: "{events}", key: id, value: label}
-  event_header:
+  event_labels: {pairs: "{events}", key: id, value: label, indent: indent}
+  # page_by: the page variable one more group of every analysis (the item's
+  # by stays the groups, its Total column kept per page), a page key of the
+  # rows, each page its own N (the study helper bign_values(page = ))
+  evt_ards: {if: "{page_by}", then: [{by: ["{by}", "{page_by}"]}]}
+  evt_rows: {if: "{page_by}", then: {page: "{page_by}", group: variable}, else: {row_label: variable}}
+  evt_page_then: {if: "{page_by}", then: !r 'page_subjects("{page_by}", "{missing_label}")'}
+  evt_page_label: {label: "{page_by}"}
+  evt_page_title: {if: "{page_heading}", then: "{page_heading}", else: "{evt_page_label}: {{value}}"}
+  evt_hide: {if: "{page_by}", then: {cols: [page]}}
+  evt_paginate:
+    if: "{page_by}"
+    then: {max_rows: "{max_rows}", split: group_safe, page_by: page, heading: "{evt_page_title}", heading_at: title}
+    else: {max_rows: "{max_rows}", split: group_safe}
+  # (event_count: a second column a group, the number of events: the group
+  # MEASURE the study helper ard_event_count() adds, a level each)
+  event_cols: {if: "{event_count}", then: ["{by}", "MEASURE"], else: "{by}"}
+  event_post: {if: "{event_count}", then: "ard_event_count(data, events_from, \"Events\") | ", else: ""}
+  event_header_one:
     value:
-      - {line: "1", cols: group}
-      - {line: "1", cols: .values, span: each, text: "{value_header}"}
-      - {line: "2", cols: group, text: "{heading}"}
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: each, text: "{{col}}\n(N={{n}})\nn (%)"}
+      - {line: "2", cols: row_label, text: ""}
       - {line: "2", cols: .values}
+  # (several by columns: a spanner line a by column, the first with its
+  # name and N, each other with its own value, then the heading and n (%);
+  # as t_shift's, SR0918, SR1319)
+  event_by_first: {first: "{by}"}
+  event_by_rest: {rest: "{by}"}
+  event_by_init: {but_last: "{by}"}
+  event_by_end: {last: "{event_by_rest}"}
+  # (the N of each group's cell, the last by column's value under the ones
+  # before it: the second BIGN call, the leaf heading's N)
+  bign_cells_call: {if: "{event_by_rest}", then: {by: ["{event_by_init}", "{page_by}"], variables: ["{event_by_end}"]}}
+  # (three or more by variables: the middle variable's groups counted by the subjects that have
+  # its value, whatever the later variables, a call of its own)
+  event_by_second: {first: "{event_by_rest}"}
+  event_by_third: {rest: "{event_by_rest}"}
+  bign_mid_call: {if: "{event_by_third}", then: {by: ["{event_by_first}", "{page_by}"], variables: ["{event_by_second}"]}}
+  bign_ards: {if: "{event_by_rest}", then: [{variables: ["{by}"]}, "{bign_mid_call}", "{bign_cells_call}"]}
+  event_inner_n: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}} (N={{n}})"}}
+  event_inner_plain: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
+  # (a Total over one column and two by columns: the cell under it empty and the N on the
+  # other cells, a later cell on one column standing over the earlier, rtfreporter #1237;
+  # a Total over several columns (event_count, worst_var) or three by columns: the lines keep
+  # the values only, as two cells over the same columns overlap)
+  event_wide0: {if: "{event_count}", then: "{event_by_rest}", else: "{event_by_third}"}
+  event_plain: {if: "{total}", then: "{event_wide0}"}
+  event_total_each: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: "{event_by_end} = {total_label}", text: " "}}
+  event_total_blank: {if: "{event_plain}", else: "{event_total_each}"}
+  event_total_cell: {if: "{total}", then: "{event_total_blank}"}
+  event_inner: {if: "{event_plain}", then: "{event_inner_plain}", else: "{event_inner_n}"}
+  event_lines: {each: "{by}", from: 2, to: "{index}"}
+  event_last: {last: "{event_lines}"}
+  event_head_by:
+    value:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: "{event_by_first}", text: "{{col1}}\n(N={{n1}})"}
+      - "{event_inner}"
+      - "{event_total_cell}"
+      - {line: "{event_last}", cols: row_label, text: ""}
+  event_header_by:
+    value:
+      - "{event_head_by}"
+      - {line: "{event_last}", cols: .values, span: each, text: "n (%)"}
+  # (event_count: the leaf line is the group MEASURE's level, "n (%)" and
+  # the events' heading)
+  event_header_by_events:
+    value:
+      - "{event_head_by}"
+      - {line: "{event_last}", cols: .values, span: each, text: "{{col}}"}
+  event_header_events_one:
+    value:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: "{event_by_first}", text: "{{col1}}\n(N={{n1}})"}
+      - {line: "2", cols: row_label, text: ""}
+      - {line: "2", cols: .values, span: each, text: "{{col}}"}
+  event_header_plain: {if: "{event_by_rest}", then: "{event_header_by}", else: "{event_header_one}"}
+  event_header_events: {if: "{event_by_rest}", then: "{event_header_by_events}", else: "{event_header_events_one}"}
+  event_header_auto: {if: "{event_count}", then: "{event_header_events}", else: "{event_header_plain}"}
+  # the header the table's own arguments make (SR1400), the column variables it must name
+  # (SR1402) and the columns not on the page
+  col_header_auto: {value: "{event_header_auto}"}
+  col_header_keys: {value: "{event_cols}"}
+  col_header_must: {value: ""}
+  col_header_off: {if: "{total}", then: "", else: "{total_label}"}
+  event_header_given: {given: [col_header]}
+  event_header: {if: "{event_header_given}", then: "{col_header}", else: "{col_header_auto}"}
 data:
   - id: adsl_sub
     from: "{subject_from}"
     population: "{population}"
     where: "{subject_where}"
+    then: "{evt_page_then}"
   - id: rec_sub
     from: "{from}"
     subjects_in: adsl_sub
-    add: ["{by}"]
+    add: ["{by}", "{page_by}"]
     where: "{where}"
 analysis:
   - id: BIGN
     label: Subjects per group
     method: categorical
     data: "{col_header_n_data}"
+    by: ["{page_by}"]
     variables: ["{by}"]
+    ards: "{bign_ards}"
     formats: "{formats}"
   - id: EVT
     label: Subjects meeting each condition
@@ -219,25 +384,31 @@ analysis:
     by: ["{by}"]
     overall: "{total}"
     denominator: "{col_header_n_data}"
-    params: [where]
+    params: [where, events_from]
     conditions: "{event_conditions}"
+    ards: "{evt_ards}"
     # (the row's id as the ARD's variable: one row of the table a condition)
-    post: !r dplyr::mutate(variable = .env$analysis_id)
+    post: !r "{event_post}dplyr::mutate(variable = .env$analysis_id)"
     formats: "{formats}"
 content:
-  - table_plan: {cols: "{by}", rows: {group: variable}, label: !r NA}
+  - table_plan: {cols: "{event_cols}", rows: "{evt_rows}", label: !r NA}
   - plan_levels: {variable: "{event_ids}"}
     id: order
   - plan_labels: {variable: "{event_labels}"}
     id: labels
   - plan_cells: {categorical: "{count_cell}"}
     id: count_cells
-  - plan_total: {label: "{total_label}", position: last}
+  - plan_cells: {hierarchical_count: "{{events}}", na: ""}
+    id: event_cells
+    when: "{event_count}"
+  - plan_total: {label: "{total_label}", over: ["{by}"], position: last}
     id: total
     when: "{total}"
   - plan_col_header: {header: "{event_header}"}
     id: header
-  - plan_paginate_rows: {max_rows: "{max_rows}", split: group_safe}
+  - plan_hide: "{evt_hide}"
+    id: page_hide
+  - plan_paginate_rows: "{evt_paginate}"
     id: paginate
 page:
   titles: ~

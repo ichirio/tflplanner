@@ -163,7 +163,7 @@ km_survival_args <- list(param = "PFS", by = "TRT01A", population = "SAF", y_typ
 test_that("a template figure with analyses of its own reads its own ARD; one without, none", {
   s <- fig_ard_study()
   p <- tpl_fig_planner(s$planner, "tflspec_v1/f_forest_hr", "F-9-1", param = "PFS", population = "SAF",
-                       by = "TRT01A")
+                       by = "TRT01A", ref = "Control")
   expect_true(NROW(ard_rows(p, "analyses", "F-9-1")) > 0L)
   expect_true(is.na(p$sheets$report$ard_source[match("F-9-1", p$sheets$report$output_id)]) ||
                 !"ard_source" %in% names(p$sheets$report))
@@ -195,7 +195,7 @@ test_that("preview_figure() draws a template figure as a figure of its own code:
 test_that("a template figure's ARD tabs are on when it makes an ARD (f_forest_hr, f_trend), off when it does not (f_km) (#514)", {
   s <- fig_ard_study()
   p <- tpl_fig_planner(s$planner, "tflspec_v1/f_forest_hr", "F-9-1", param = "PFS", population = "SAF",
-                       by = "TRT01A")
+                       by = "TRT01A", ref = "Control")
   expect_true(.report_uses_ard(p, "F-9-1"))
   p <- tpl_fig_planner(p, "tflspec_v1/f_trend", "F-9-2", from = "ADVS", param = "SYSBP", by = "TRT01A",
                        value = "AVAL", population = "SAF")
