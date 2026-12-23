@@ -120,3 +120,69 @@ test_that("a row of the check goes to its place", {
   expect_identical(go("T1", "program", "")$go, "report_spec")
   expect_identical(go(NA_character_, "spec", "study")$nav$nav, "study")
 })
+
+# the sample with one line of a report's file changed by hand
+.chk_file <- function(s, id, from, to) {
+  f <- file.path(s$path, "spec", "outputs", paste0(id, ".yml"))
+  was <- readLines(f, encoding = "UTF-8")
+  now <- sub(from, to, was)
+  stopifnot(!identical(was, now))
+  writeLines(enc2utf8(now), f, useBytes = TRUE)
+  function() writeLines(enc2utf8(was), f, useBytes = TRUE)
+}
+
+test_that("a file that does not read stands in the review till it is mended", {
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  mend <- .chk_file(s, "T-14-1-1", "^template:", "templat:")
+  s2 <- suppressMessages(open_study(s$path))
+  ids <- s2$planner$outputs$output_id
+  r <- .check_files(s2$spec, ids)
+  expect_identical(nrow(r), 1L)
+  expect_identical(r$output_id, "T-14-1-1")
+  expect_identical(r$level, "error")
+  expect_match(r$message, "templat", fixed = TRUE)
+  expect_match(r$row, "T-14-1-1.yml", fixed = TRUE)
+  expect_identical(.review_target(r, s2$planner)$nav$nav, "study")
+  shiny::testServer(server_for(s$meta$study_id), {
+    session$elapse(2100)
+    r <- session$userData$review_now()
+    expect_true(any(r$output_id %in% "T-14-1-1" & r$level %in% "error" &
+                      grepl("templat", r$message, fixed = TRUE)))
+  })
+  # mended and read again: gone
+  mend()
+  expect_null(.check_files(suppressMessages(open_study(s$path))$spec, ids))
+  # (a file of no report is the study's row)
+  z <- .check_files(list(status = "invalid", problems = .spec_problems("study.yml", "`id`: no value")), ids)
+  expect_true(is.na(z$output_id))
+  expect_identical(z$row, "study.yml")
+})
+
+test_that("a wrong argument in a file that reads is found by the check of its report", {
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  mend <- .chk_file(s, "F-14-2-4", "^  by: ", "  byy: ")
+  s2 <- suppressMessages(open_study(s$path))
+  kept <- new.env()
+  r <- .chk_last(.chk_run(s2, kept))$rows
+  expect_identical(unique(r$output_id), "F-14-2-4")
+  expect_match(r$message, "byy", fixed = TRUE, all = FALSE)
+  mend()
+  b <- .chk_run(suppressMessages(open_study(s$path)), kept)
+  expect_true("F-14-2-4" %in% b$asked)
+  expect_identical(nrow(.chk_last(b)$rows), 0L)
+})
+
+test_that("a column the data lacks is one row, the check's, once its report is checked", {
+  row <- function(rule, id, field = "variables") .rv_row(rule, output_id = id, sheet = "analyses",
+                                                         row = "AGEX", field = field, args = rule,
+                                                         level = "error", template = "%s")
+  r <- .review_bind(list(row("A01", "T1"), row("A01", "T2"), row("A01", "T1", "by"), row("A02", "T1")))
+  at <- .review_place(row("CHECK", "T1"))
+  z <- .check_drop_same(r, at)
+  expect_identical(nrow(z), 3L)
+  expect_false(any(z$rule == "A01" & z$output_id == "T1" & z$field == "variables"))
+  # not checked yet: as it was
+  expect_identical(.check_drop_same(r, character()), r)
+})

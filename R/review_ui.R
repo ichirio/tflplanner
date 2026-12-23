@@ -246,6 +246,10 @@ review_server <- function(id, review, rows, jump, run_light, run_data,
   } else if (identical(area, "figure") && identical(sheet, "report")) {
     # a figure's ARD source and its analyses: the figure's step 2
     out$go <- "ard"
+  } else if (identical(sheet, "file")) {
+    # a file the opening could not read: the Study page lists them, with the
+    # button that reads them again
+    out$nav <- list(nav = "study")
   } else if (identical(area, "spec") && identical(sheet, "report") && !is.na(id)) {
     # tflspec's check of the template's arguments: the content step
     out$go <- "content"

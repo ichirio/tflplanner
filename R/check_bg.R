@@ -9,10 +9,34 @@
 #  report's rows are kept with their key (tflspec::tfl_check_key()) and made
 #  again only when the report, or what it reads of the study, has changed.
 #
+#  A fault written into the files stops their reading: the study is open as
+#  last saved, and what the opening said stands in the review till the files
+#  are mended and read again.
+#
+#    .check_files()      what the opening found in the files, as rows
 #    .check_bg_run()     the reports checked (in the worker)
 #    .check_bg_put()     the rows so far, given to the app
 #    .check_bg_take()    ... and taken by it: NULL while none are new
 # ============================================================================
+
+# The files' errors as the review's rows: `sp` is what the opening keeps
+# (`rv$spec`: status, problems), `ids` the reports.  A report's file is that
+# report's row; no file is read here.
+.check_files <- function(sp, ids, lang = "en") {
+  pr <- sp$problems
+  if (!identical(sp$status, "invalid") || !NROW(pr)) return(NULL)
+  pr <- pr[!pr$severity %in% "warning", , drop = FALSE]
+  id <- sub("[.]ya?ml$", "", basename(pr$file))
+  id[!(basename(dirname(pr$file)) %in% "outputs" & id %in% ids)] <- NA_character_
+  rows <- lapply(seq_len(nrow(pr)), function(i) {
+    msg <- pr$message[i]
+    say <- paste0(id[i], ": ")
+    if (!is.na(id[i]) && startsWith(msg, say)) msg <- substring(msg, nchar(say) + 1L)
+    .rv_row("S01", output_id = id[i], sheet = "file", row = pr$file[i], args = msg,
+            level = "error", template = "%s")
+  })
+  if (length(rows)) .review_language(.review_bind(rows), lang)
+}
 
 # The reports of the study sent, checked.  `kept`: the rows made so far
 # (an environment, from one study sent to the next); `made`: when the data
@@ -49,7 +73,7 @@
     say <- function(left) {
       r <- .review_bind(unname(kept$rows))
       give(list(n = job$n, path = job$study$path, total = length(key), left = left,
-                rows = .review_language(.review_off(r), job$lang)))
+                places = .review_place(r), rows = .review_language(.review_off(r), job$lang)))
     }
     last <- Sys.time()
     # (the data read once: held from one report to the next, let go of at
@@ -90,7 +114,8 @@
 }
 
 # list(n, path, total, left, rows): the study's number, the reports to
-# check, those still to come, the errors of those checked
+# check, those still to come, the errors of those checked, and the places
+# they are at (those of a rule the standards leave out too)
 .check_bg_take <- function(w) {
   f <- file.path(w$dir, "check.rds")
   if (!file.exists(f)) return(NULL)
@@ -98,4 +123,20 @@
   if (!isTRUE(suppressWarnings(file.rename(f, mine)))) return(NULL)
   on.exit(unlink(mine))
   tryCatch(readRDS(mine), error = function(e) NULL)
+}
+
+# Where a row is: the report, the sheet, its row and field, as one text
+.review_place <- function(r) {
+  if (!NROW(r)) return(character())
+  paste(r$output_id, r$sheet, r$row, r$field, sep = "\r")
+}
+
+# The review's rows without the A01 the check says too ("... reads the
+# column X, which the data does not have"): one finding is one row, the
+# check's, which names the column meant.  A report not checked yet keeps
+# its A01; one whose check row the standards leave out has neither.
+.check_drop_same <- function(r, places) {
+  if (!NROW(r) || !length(places)) return(r)
+  same <- r$rule %in% "A01" & .review_place(r) %in% places
+  if (!any(same)) r else r[!same, , drop = FALSE]
 }

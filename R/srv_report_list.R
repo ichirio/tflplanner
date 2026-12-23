@@ -132,7 +132,7 @@
       }
       return()
     }
-    check_rows(list(path = x$path, r = x$rows))
+    check_rows(list(path = x$path, r = x$rows, places = x$places))
     check_left(if (x$left > 0L) c(done = x$total - x$left, total = x$total))
     if (x$left == 0L && x$n >= review_bg$n) check_wait(FALSE)
   })
@@ -194,12 +194,14 @@
     s <- shiny::isolate(current_study())
     dp <- review_deep()
     ck <- check_rows()
-    more <- list(if (!is.null(dp) && identical(dp$p, s$planner)) dp$rows,
-                 if (!is.null(ck) && identical(ck$path, s$path)) ck$r)
-    if (sum(vapply(more, NROW, 1L))) {
+    if (!is.null(ck) && !identical(ck$path, s$path)) ck <- NULL
+    more <- list(.check_files(rv$spec, s$planner$outputs$output_id, lang),
+                 if (!is.null(dp) && identical(dp$p, s$planner)) dp$rows,
+                 ck$r)
+    if (length(ck$places) || sum(vapply(more, NROW, 1L))) {
       keep <- attributes(r)
       keep <- keep[intersect(names(keep), c("facts_made", "facts_of", "off"))]
-      r <- .review_bind(c(list(r), more))
+      r <- .review_bind(c(list(.check_drop_same(r, ck$places)), more))
       for (k in names(keep)) attr(r, k) <- keep[[k]]
     }
     review_last$r <- r
