@@ -518,3 +518,4 @@
 "The group variable; a colour a group (ADSL's, added to rec_sub).","群の変数。群ごとに 1 色（ADSL の変数を rec_sub に足す）。"
 "Rate plot, percentage of subjects and risk difference by row","割合プロット（行ごとの被験者の割合とリスク差）"
 "Scatter plot of a subject's two values, with reference lines","散布図（被験者ごとの 2 つの値と基準線）"
+"The most rows a page of a figure holds; more rows go on to the next pages, on the same axes.","Figure の 1 ページに入れる行数の上限。超えた行は次のページに、同じ軸で送る。"
