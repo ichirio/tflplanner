@@ -11,6 +11,7 @@ name: lint
 
 permissions:
   contents: read
+  pull-requests: read
 
 # On next, a newer push cancels the run still going (nobody waits for it);
 # main and pull requests keep every run (each run is its own group).
@@ -41,12 +42,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""')
+          # (an API that answers nothing: DESCRIPTION stays as it is, the job goes on)
+          body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""' 2>/dev/null || true)
           n=$(printf '%s' "$body" | tr -d '\r' | grep -oE '^[[:space:]]*merge-after: *(ichirio/)?tflspec#[0-9]+' | head -n 1 | grep -oE '[0-9]+$' || true)
           [ -n "$n" ] || { echo "no pair"; exit 0; }
-          read -r st repo sha < <(gh api "repos/ichirio/tflspec/pulls/$n" \
-            --jq '[.state, (.head.repo.full_name // "-"), .head.sha] | join(" ")')
-          if [ "$st" != open ] || [ "$repo" = "-" ]; then echo "tflspec#$n is $st: not its head"; exit 0; fi
+          info=$(gh api "repos/ichirio/tflspec/pulls/$n" \
+            --jq '[.state, (.head.repo.full_name // "-"), .head.sha] | join(" ")' 2>/dev/null || true)
+          read -r st repo sha <<< "$info"
+          if [ "${st:-}" != open ] || [ "${repo:--}" = "-" ] || [ -z "${sha:-}" ]; then echo "tflspec#$n: no open head found, DESCRIPTION as it is"; exit 0; fi
           sed -i "s#^\([[:space:]]*\)ichirio/tflspec@next\([,[:space:]]*\)\$#\1${repo}@${sha}\2#" DESCRIPTION
           grep -n 'tflspec@' DESCRIPTION
 
