@@ -187,7 +187,7 @@ params:
       series' style_table cells card (an n (%) template has no default
       of its own).
   col_header:
-    type: rows<line, cols, span, text>
+    type: rows<line, cols, span, text, align, bold, border_top, border_bottom>
     input: table
     columns:
       line:
@@ -210,13 +210,33 @@ params:
         type: string
         input: text
         description: "What prints, with the tokens {col} {col1} (the column's keys) and {n} {n1} (its N); \\n a line break."
+      align:
+        label: {en: "Align", ja: "位置"}
+        type: string
+        input: text
+        description: "left, center or right; blank for the table's own."
+      bold:
+        label: {en: "Bold", ja: "太字"}
+        type: logical
+        input: pick
+        description: The text in bold.
+      border_top:
+        label: {en: "Line above", ja: "上の線"}
+        type: logical
+        input: pick
+        description: A rule above the cell.
+      border_bottom:
+        label: {en: "Line below", ja: "下の線"}
+        type: logical
+        input: pick
+        description: A rule below the cell.
     default: ~
     step: content
     tier: key
     description: "The whole column header, one row a cell (line, cols, span,
-      text), as the tables sheet's col_header; empty for the series'
-      style_table header card (the arm name line and the (N={n}) line
-      there)."
+      text, and align, bold, border_top, border_bottom when wanted).  Absent or
+      ~: the header the table's own arguments make (the group names over
+      Characteristic and the (N={n}) line)."
   col_header_values:
     type: map<string,logical|string|r>
     input: table
@@ -239,6 +259,19 @@ derive:
   # the header's N counts (canon 11-28, CANON-6: two params, the same row
   # by default)
   denominator_row: {if: "{denominator}", then: "{denominator}", else: "{col_header_n_data}"}
+  # the header the table's own arguments make, as t_summary's one by form, the column
+  # variables it must name and the columns that are not on the page (a Total off)
+  dm_header_one:
+    value:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: each, text: "{{col}}"}
+      - {line: "2", cols: row_label, text: Characteristic}
+      - {line: "2", cols: .values, span: each, text: "(N={{n}})"}
+  col_header_auto: {value: "{dm_header_one}"}
+  col_header_keys: {value: "{by}"}
+  col_header_must: {value: ""}
+  col_header_off: {if: "{total}", then: "", else: "{total_label}"}
+  dm_header: {header: "{col_header}", auto: "{col_header_auto}", fit_keys: "{col_header_keys}", fit_must: "{col_header_must}"}
 data:
   - id: adsl_sub
     from: "{from}"
@@ -277,7 +310,7 @@ content:
       nest: "{nest}"
       cells: "{cells}"
       count_cell: "{count_cell}"
-      col_header: "{col_header}"
+      col_header: "{dm_header}"
       col_header_values: "{col_header_values}"
       max_rows: "{max_rows}"
   # (the Total column: the overall rows, as t_summary)
