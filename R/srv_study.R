@@ -732,7 +732,7 @@
                     NULL
                   },
                   error = function(e) {
-                    notify(.error_text(e, t), "error", .error_note_id(e))
+                    notify(.save_refused_text(e, mine, rv$saved, t), "error", .error_note_id(e))
                     NULL
                   })
     if (is.null(s)) return(FALSE)
