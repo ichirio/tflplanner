@@ -57,9 +57,9 @@ options.yml:
 series.yml:
   from:
     source: package
-    version: 0.0.24.9238
-  at: 2026-12-18 18:42:15
-  md5: d4e888ab45139ecadc9ce1b2bb547f39
+    version: 0.0.24.9239
+  at: 2026-12-24 02:05:45
+  md5: bc14bc924f5a8976c7798a2381303686
 setup_code.yml:
   from:
     source: package
@@ -174,10 +174,10 @@ templates/style_table.yml:
 templates/t_by_visit.yml:
   from:
     source: package
-    version: 0.0.24.9238
+    version: 0.0.24.9239
     template: t_by_visit
-  at: 2026-12-22 21:26:12
-  md5: 0548d6c212d0adf43d5f7d78a94c3d46
+  at: 2026-12-24 02:05:45
+  md5: ccfd1575620ddebce971c5e3010ffbd2
 templates/t_dm_baseline.yml:
   from:
     source: package
