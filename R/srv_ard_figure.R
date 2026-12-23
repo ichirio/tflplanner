@@ -172,6 +172,9 @@
                                  sep = "|"))
     output[[out_id]] <- rhandsontable::renderRHandsontable({
       shiny::req(has_study())
+      # (the page's sheets: drawn while their box is open, as the rows are
+      # then; closed, the grid is taken away and no old one is left)
+      if (sh %in% report_sheets()) shiny::req(isTRUE(input$page_sheets_open))
       tg <- target()
       d <- sheet_rows(shiny::isolate(rv$p), sh, tg)
       if (!identical(tg, "")) d$output_id <- NULL

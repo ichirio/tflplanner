@@ -710,6 +710,15 @@
     if (!identical(pv$id, id)) pv <- preview()
     pv
   })
+  # the page step's picture reads it here: a table made again with nothing
+  # changed (a title typed: the table comes 0.1 s after it) does not draw the
+  # picture a second time.  Kept while the page step is open only: elsewhere
+  # nothing asks for it
+  page_table <- shiny::reactiveVal(NULL)
+  on_page <- function() identical(input$step, "page")
+  shiny::observe({
+    page_table(if (on_page()) tryCatch(preview_now(), error = function(e) NULL))
+  }, priority = 1)
   # the first page as the report's rows and the study defaults make it:
   # header, titles, the body's start, footnotes, footer
   shiny::observeEvent(input$page_full, {
@@ -773,7 +782,8 @@
     p <- rv$p
     info <- report_info(p, id)
     body <- if (identical(info$type, "table")) {
-      pv <- tryCatch(preview_now(), error = function(e) NULL)
+      pv <- page_table()
+      if (!on_page() || !identical(pv$id, id)) pv <- tryCatch(preview_now(), error = function(e) NULL)
       last <- if (!is.null(pv$pages)) preview_html(pv$pages[1L], max_pages = 1L)
       if (isTRUE(pv$stale)) {
         shiny::tagList(.stale_ui(last, t),
