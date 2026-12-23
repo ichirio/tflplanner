@@ -57,8 +57,9 @@ test_that("3-13-3-2: set_page_line() adds, replaces, leaves out and drops a line
   expect_identical(page_lines(p4, "T-14-3-1", "footer"), d)
   # omit: left out of this report
   p5 <- set_page_line(p, "T-14-1-1", "header", "first:1", how = "omit")
-  expect_false("first:1" %in% page_lines(p5, "T-14-1-1", "header")$line &&
-                 !isTRUE(page_lines(p5, "T-14-1-1", "header")$left[1L] == "{COMPANY}") && FALSE)
+  d5 <- page_lines(p5, "T-14-1-1", "header")
+  expect_true("{COMPANY}" %in% page_lines(p, "T-14-1-1", "header")$left)
+  expect_false("{COMPANY}" %in% d5$left[d5$line == "first:1"])
   # the screen's call: the same
   expect_identical(.pgs_set_line(p, "T-14-3-1", "footer", "1", "A footer", NA, "Page")$spec$text,
                    set_page_line(p, "T-14-3-1", "footer", "1", left = "A footer", right = "Page")$spec$text)
