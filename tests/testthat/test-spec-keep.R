@@ -297,15 +297,14 @@ test_that("the builder's header form: spaces typed are saved, quoted, and reach 
                       content_nav = "content", table_right = "result")
     builder_show(session, bform)
     l <- bform$hdr[[1L]]
-    id <- function(part) paste0("b", bform$n, "_h", l$uid, "_", part)
     v <- list()
-    v[[id("stub1")]] <- "Characteristic"
-    v[[id("mode")]] <- "each"
-    v[[id("key")]] <- "TRT01A"
-    v[[id("text")]] <- "  {col}"
-    v[[id("align")]] <- ""
-    v[[id("bold")]] <- FALSE
-    v[[id("ul")]] <- FALSE
+    for (k in 1:2) {
+      id <- function(part) paste0("b", bform$n, "_h", l$cells[[k]]$uid, "_", part)
+      v[[id("text")]] <- c("Characteristic", "  {col}")[k]
+      v[[id("align")]] <- ""
+      v[[id("bold")]] <- FALSE
+      v[[id("ul")]] <- FALSE
+    }
     do.call(session$setInputs, v)
     session$elapse(1000)
     # (the report's plan_col_header(), #417: the text as typed)

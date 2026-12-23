@@ -9,7 +9,7 @@ test_that("the presets read into the form's lines and back unchanged", {
   l <- header_read(hp[["Arm / (N=n)"]], "TRT01A")
   expect_identical(l[[2]]$cells[[1]]$at, "row_label")
   expect_identical(l[[2]]$cells[[1]]$text, "Characteristic")
-  expect_identical(header_mode(l[[2]], "row_label"), "each")
+  expect_identical(header_mode(l[[2]], header_columns(list(TRT01A = "A"))), "each")
   expect_identical(l[[2]]$cells[[2]]$text, "(N={n})")
 })
 
@@ -22,9 +22,10 @@ test_that("a spanner over a key, merged row-header columns, a line with no value
                   border_bottom = c(NA, "single", NA, NA))
   l <- header_read(d, c("TRT01A", "SEX"))
   expect_identical(l[[1]]$cells[[1]]$at, c("a", "b"))
-  expect_identical(header_mode(l[[1]], c("a", "b")), "key")
+  tab <- header_columns(list(TRT01A = "A", SEX = "F"), used = c("a", "b"))
+  expect_identical(header_mode(l[[1]], tab), "key")
   expect_identical(l[[1]]$cells[[2]]$span, "TRT01A")
-  expect_identical(header_mode(l[[2]], c("a", "b")), "none")
+  expect_identical(header_mode(l[[2]], tab), "none")
   expect_true(.same_header(d, header_write(l)))
 })
 
@@ -117,10 +118,11 @@ test_that("the builder's header form writes the report's col_header", {
     # {n} is used: what it counts is asked, in a box of its own
     expect_match(h, "What the header's {n} counts", fixed = TRUE)
     expect_match(h, "rp-hdr-box", fixed = TRUE)
+    # (a cell's number: the line's cell over the value columns is its last)
+    cell_no <- function(i, k = length(bform$hdr[[i]]$cells)) bform$hdr[[i]]$cells[[k]]$uid
     # a line's tools come before its fields (its number on top of it)
-    u1 <- bform$hdr[[1]]$uid
     at_tools <- regexpr("Line 1", h, fixed = TRUE)
-    at_field <- regexpr(paste0(b(paste0("h", u1)), "_"), h, fixed = TRUE)
+    at_field <- regexpr(paste0(b(paste0("h", cell_no(1, 1))), "_"), h, fixed = TRUE)
     expect_true(at_tools > 0 && at_field > 0 && at_tools < at_field)
     # the head: one button to load a standard header, no select
     expect_match(h, b("hdr_load"), fixed = TRUE)
@@ -134,21 +136,17 @@ test_that("the builder's header form writes the report's col_header", {
     # every field as the browser has it, by each line's own number
     fields <- function() {
       v <- list()
-      for (l in bform$hdr) {
-        id <- function(part) paste0(b(paste0("h", l$uid)), "_", part)
-        for (k in seq_along(l$stub)) v[[id(paste0("stub", k))]] <-
-          if (is.na(l$stub[[k]])) "" else l$stub[[k]]
-        v[[id("mode")]] <- l$mode
-        v[[id("key")]] <- if (is.na(l$key)) "TRT01A" else l$key
-        v[[id("text")]] <- if (is.na(l$text)) "" else l$text
-        v[[id("align")]] <- if (is.na(l$align)) "" else l$align
-        v[[id("bold")]] <- isTRUE(as.logical(l$bold))
-        v[[id("ul")]] <- !is.na(l$border_bottom)
+      for (l in bform$hdr) for (cell in l$cells) {
+        id <- function(part) paste0(b(paste0("h", cell$uid)), "_", part)
+        v[[id("text")]] <- if (is.na(cell$text)) "" else cell$text
+        v[[id("align")]] <- if (is.na(cell$align)) "" else cell$align
+        v[[id("bold")]] <- isTRUE(as.logical(cell$bold))
+        v[[id("ul")]] <- !is.na(cell$border_bottom)
       }
       do.call(session$setInputs, v)
     }
     fields()
-    u2 <- bform$hdr[[2]]$uid
+    u2 <- cell_no(2)
     # a line's text changed
     v3 <- list(); v3[[paste0(b(paste0("h", u2)), "_text")]] <- "N={n}"
     do.call(session$setInputs, v3)
@@ -163,7 +161,7 @@ test_that("the builder's header form writes the report's col_header", {
     ch <- eff()
     expect_identical(ch$text[ch$cols == ".values"], c(NA, "{col}", "N={n}"))
     # the new line moved down: still its own text, the others theirs
-    nu <- bform$hdr[[1]]$uid
+    nu <- cell_no(1)
     v5 <- list(); v5[[paste0(b(paste0("h", nu)), "_text")]] <- "Treatment"
     do.call(session$setInputs, v5)
     v6 <- list(); v6[[b("hdr_act")]] <- list(i = 1L, act = "down", t = 1)
@@ -181,7 +179,7 @@ test_that("the builder's header form writes the report's col_header", {
     expect_identical(ch$text[ch$cols == ".values"], c("{col}", "N={n}"))
     # bold and underline ticked on line 1 (its value cells): in the sheet,
     # the preview, the RTF
-    u1 <- bform$hdr[[1]]$uid
+    u1 <- cell_no(1)
     v8 <- list()
     v8[[paste0(b(paste0("h", u1)), "_bold")]] <- TRUE
     v8[[paste0(b(paste0("h", u1)), "_ul")]] <- TRUE
@@ -215,13 +213,26 @@ test_that("the builder's header form writes the report's col_header", {
                 list(line = "2", cols = ".values", span = "each", text = "(N={n})"),
                 list(line = "3", cols = ".values", text = "Subjects"))
     lines <- header_read(.header_df(own), "TRT01A")
-    bform$hdr <- lapply(seq_along(lines), function(i) c(lines[[i]], uid = 900 + i))
+    bform$hdr <- lapply(seq_along(lines), function(i) c(lines[[i]], uid = 900L + i))
     # (a line moved: the form is drawn again)
     v9 <- list(); v9[[b("hdr_act")]] <- list(i = 1L, act = "down", t = 9)
     do.call(session$setInputs, v9)
     h <- output[[b("hdr_ui")]]$html
     expect_match(h, "Line 3", fixed = TRUE)
     expect_match(h, "Subjects", fixed = TRUE)
+    # the row-label cell joined with the values, in bold: written as one cell
+    hdr_do <- function(a) {
+      v <- list(); v[[b("hdr_act")]] <- c(a, t = stats::runif(1))
+      do.call(session$setInputs, v)
+    }
+    k <- which(vapply(bform$hdr, function(l) length(l$cells), 1L) == 2L)
+    hdr_do(list(i = k, act = "join", j = 1L))
+    v <- list(); v[[paste0(b(paste0("h", cell_no(k))), "_bold")]] <- TRUE
+    do.call(session$setInputs, v)
+    session$elapse(1000)
+    ch <- eff()
+    expect_identical(ch$cols[ch$line == k], "row_label | .values")
+    expect_identical(ch$bold[ch$line == k], "TRUE")
   })
 })
 
@@ -237,44 +248,44 @@ test_that("every column alike: read and written back with its style, joined and 
   l <- header_read(d, "TRT01A")
   expect_true(.same_header(d, header_write(l)))
   stub <- c("soc", "pt")
-  leaves <- header_leaves(list(TRT01A = hdr_arms))
-  span <- function(line) t(vapply(header_layout(line, stub, leaves), function(x) c(x$from, x$to), c(1L, 1L)))
-  expect_identical(span(l[[1]]), rbind(c(1L, 2L), c(3L, 3L), c(4L, 5L)))
-  expect_identical(span(l[[2]]), rbind(c(1L, 1L), c(2L, 5L)))
+  tab <- header_columns(list(TRT01A = hdr_arms), c(stub, hdr_arms, "Difference (95% CI)"))
+  span <- function(line) t(vapply(header_layout(line, tab), function(x) c(x$from, x$to), c(1L, 1L)))
+  expect_identical(span(l[[1]]), rbind(c(1L, 2L), c(3L, 3L), c(4L, 5L), c(6L, 6L)))
+  expect_identical(span(l[[2]]), rbind(c(1L, 1L), c(2L, 5L), c(6L, 6L)))
   # split: a cell a column again, the text in the first, each with the style
-  one <- header_split(l[[1]], 1L, stub, leaves)
+  one <- header_split(l[[1]], 1L, tab)
   expect_identical(vapply(one$cells, function(x) x$at[1L], "")[1:2], stub)
   expect_identical(vapply(one$cells[1:2], `[[`, "", "bold"), c("TRUE", "TRUE"))
   # joined again; then the last row-label cell with the first value
-  expect_identical(header_join(one, 1L, stub, leaves)$cells[[1]]$at, stub)
-  over <- header_join(one, 2L, stub, leaves)
+  expect_identical(header_join(one, 1L, tab)$cells[[1]]$at, stub)
+  over <- header_join(one, 2L, tab)
   expect_identical(over$cells[[2]]$at, c("pt", "TRT01A = Placebo"))
   expect_identical(over$cells[[2]]$text, "Control")
   # with a field over all the value columns: one cell over them all
   each <- header_read(data.frame(line = "1", cols = c("soc", "pt", ".values"),
                                  span = c(NA, NA, "each"), text = c(NA, NA, "{col}")), "TRT01A")[[1]]
-  all <- header_join(each, 2L, stub, leaves)
+  all <- header_join(each, 2L, tab)
   expect_identical(all$cells[[2]]$at, c("pt", ".values"))
-  expect_identical(header_mode(all, stub), "all")
+  expect_identical(header_mode(all, tab), "all")
 })
 
 test_that("two column variables: a line's cells at its variable's depth; no cell over columns apart", {
   keys <- list(TRT = c("X", "C", "Total"), SEX = c("F", "M", "Total"))
-  leaves <- header_leaves(keys, c("row_label", "X____F", "X____M", "C____F", "C____M", "Total____Total"))
-  expect_identical(leaves$name, c("X____F", "X____M", "C____F", "C____M", "Total____Total"))
+  tab <- header_columns(keys, c("row_label", "X____F", "X____M", "C____F", "C____M", "Total____Total"))
+  expect_identical(tab$name, c("row_label", "X____F", "X____M", "C____F", "C____M", "Total____Total"))
   d <- data.frame(line = c("1", "1", "2", "2"), cols = c("row_label", ".values"),
                   span = c(NA, "TRT", NA, "SEX"), text = c(NA, "{col1}", "Characteristic", "{col2}"))
   l <- header_read(d, names(keys))
   expect_true(.same_header(d, header_write(l)))
-  up <- header_set_mode(l[[1]], "cells", NA, "row_label", leaves)
+  up <- header_set_mode(l[[1]], "cells", NA, tab)
   expect_identical(vapply(up$cells, `[[`, "", "at"), c("row_label", "TRT = X", "TRT = C", "TRT = Total"))
-  low <- header_set_mode(l[[2]], "cells", NA, "row_label", leaves)
-  expect_identical(vapply(low$cells, `[[`, "", "at"), c("row_label", leaves$name))
-  expect_identical(header_set_mode(low, "key", "SEX", "row_label", leaves)$cells, l[[2]]$cells)
+  low <- header_set_mode(l[[2]], "cells", NA, tab)
+  expect_identical(vapply(low$cells, `[[`, "", "at"), tab$name)
+  expect_identical(header_set_mode(low, "key", "SEX", tab)$cells, l[[2]]$cells)
   inner <- function(v) header_read(data.frame(line = "1", cols = paste("SEX =", v), span = NA, text = "x"),
                                    names(keys))[[1]]
-  expect_null(header_layout(inner("F"), "row_label", leaves))
-  expect_length(header_layout(inner("Total"), "row_label", leaves), 4L)
+  expect_null(header_layout(inner("F"), tab))
+  expect_length(header_layout(inner("Total"), tab), 4L)
 })
 
 test_that("what {n} counts: the ARD's populations, each with its values", {
