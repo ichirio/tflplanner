@@ -178,6 +178,7 @@ test_that("tflspec_v1's forest_hr, km_simple and f_km added, its set put in the 
       # (its arguments put in the builder, 2-4-1)
       tpl_fill(session, output, rid, c(list(by = "TRT01A"),
                                        if (!is.null(.tpl_params(nm)$param)) list(param = "TTSKIN"),
+                                       if (nm == "tflspec_v1/f_forest_hr") list(ref = "Control"),
                                        list(population = "SAF")))
       o <- rv$p$spec$outputs[[rid]]
       expect_false(is.null(o), info = nm)

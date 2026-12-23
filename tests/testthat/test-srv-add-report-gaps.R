@@ -267,9 +267,9 @@ test_that("a template card: an edit is written, a value just replaced is not an 
     expect_identical(add_notes(shown)[length(shown$notes)],
                      "The header's braces don't match: it prints as typed.")
     # another template: asked first, with what is kept and what is dropped
-    session$setInputs(tpl_tflspec_v1_t_shift__post_header = "{col}", tpl_tflspec_v1_t_shift__missing_label = "A1")
+    session$setInputs(tpl_tflspec_v1_t_shift__post_header = "{col}", tpl_tflspec_v1_t_shift__baseline_total_label = "A1")
     to <- "tflspec_v1/t_hierarchy"
-    stopifnot(!"missing_label" %in% names(.tpl_shown(.tpl_params(to))))
+    stopifnot(!"baseline_total_label" %in% names(.tpl_shown(.tpl_params(to))))
     nm <- length(shown$modals)
     # (the same template again: nothing to ask)
     session$setInputs(tpl_switch = "tflspec_v1/t_shift")
@@ -281,7 +281,7 @@ test_that("a template card: an edit is written, a value just replaced is not an 
     expect_match(dlg, "Analysis set SAF: the report's, kept", fixed = TRUE)
     expect_false(grepl("Arguments kept:[^.]*population", dlg))
     expect_match(dlg, "Arguments kept: [^.]*by")
-    expect_match(dlg, "Arguments dropped: [^.]*missing_label")
+    expect_match(dlg, "Arguments dropped: [^.]*baseline_total_label")
     # (nothing is written before OK)
     expect_identical(.tpl_of(rv$p, "T-ZZ-6")$name, "tflspec_v1/t_shift")
     session$setInputs(tpl_switch_cancel = 1)
@@ -291,7 +291,7 @@ test_that("a template card: an edit is written, a value just replaced is not an 
     expect_identical(.tpl_of(rv$p, "T-ZZ-6")$args$population, "SAF")
     expect_identical(.tpl_of(rv$p, "T-ZZ-6")$args$by, "TRT01A")
     expect_identical(.o_population(rv$p$spec$outputs[["T-ZZ-6"]]), "SAF")
-    expect_null(add_args(rv$p, "T-ZZ-6")$missing_label)
+    expect_null(add_args(rv$p, "T-ZZ-6")$baseline_total_label)
   })
 })
 
