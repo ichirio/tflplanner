@@ -181,6 +181,16 @@
     })
   })
 
+  # The catalog's paths that now point at the files that are there
+  # (.datasets_as_delivered()'s `changed`), said: when a study is opened and
+  # when data files come in
+  say_delivered <- function(changed) {
+    shiny::showNotification(sprintf(t("The data files differ from spec/data.yml: %s. The paths now point at the files that are there; save to write them to data.yml."),
+                                    paste(sprintf("%s %s -> %s", changed$dataset, basename(changed$from),
+                                                  basename(changed$to)), collapse = ", ")),
+                            type = "warning", duration = .note_secs, id = "study_note_data_yml")
+  }
+
   # -- the study ---------------------------------------------------------
   # The definition files were changed outside the app (spec/, study.yml):
   # the same screen as an import asks which parts to take in.  The files
@@ -274,10 +284,7 @@
     dl <- .datasets_as_delivered(s$planner, s$path)
     if (nrow(dl$changed)) {
       rv$p <- dl$planner
-      shiny::showNotification(sprintf(t("The data files differ from spec/data.yml: %s. The paths now point at the files that are there; save to write them to data.yml."),
-                     paste(sprintf("%s %s -> %s", dl$changed$dataset, basename(dl$changed$from),
-                                   basename(dl$changed$to)), collapse = ", ")),
-                              type = "warning", duration = .note_secs, id = "study_note_data_yml")
+      say_delivered(dl$changed)
     }
     # a report's argument saved as R code text by an older card
     # (rtfreporter#958): said on open
@@ -433,6 +440,12 @@
   offer_draft <- function(s) {
     d <- .read_draft(s$meta$study_id)
     if (is.null(d)) return(invisible())
+    if (!is.null(attr(d, "unread"))) {
+      kept <- .keep_draft_aside(s$meta$study_id)
+      notify(sprintf(t("The changes that were not saved could not be read back, and none was taken back: %s They are kept in %s."),
+                     .error_view(attr(d, "unread"), t), kept), "error")
+      return(invisible())
+    }
     # the definition files were taken in on this open: the draft was made
     # against the study before, merged part by part with the files' (#274)
     if (identical(s$spec$status, "adopted") && !is.null(s$spec$was)) {
@@ -732,7 +745,7 @@
                     NULL
                   },
                   error = function(e) {
-                    notify(.error_text(e, t), "error", .error_note_id(e))
+                    notify(.save_refused_text(e, mine, rv$saved, t), "error", .error_note_id(e))
                     NULL
                   })
     if (is.null(s)) return(FALSE)
