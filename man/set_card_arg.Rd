@@ -21,7 +21,9 @@ add_card(x, output_id, fn, args = list())
 \item{value}{The value; \code{NULL}, \code{NA} or \code{""} takes the argument away (the
 function's default).}
 
-\item{k}{Which call of \code{fn}, where the plan has more than one.}
+\item{k}{Which call of \code{fn}, where the plan has more than one.  \code{add_card()}
+writes the first call: a function the plan has already takes the
+arguments given.}
 
 \item{args}{For \code{add_card()}: a named list of arguments.}
 }

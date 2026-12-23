@@ -45,7 +45,9 @@
 #' @param arg The argument.
 #' @param value The value; `NULL`, `NA` or `""` takes the argument away (the
 #'   function's default).
-#' @param k Which call of `fn`, where the plan has more than one.
+#' @param k Which call of `fn`, where the plan has more than one.  `add_card()`
+#'   writes the first call: a function the plan has already takes the
+#'   arguments given.
 #' @param args For `add_card()`: a named list of arguments.
 #' @return The `tflplanner`.
 #' @examples
@@ -78,8 +80,12 @@ set_card_arg <- function(x, output_id, fn, arg, value, k = 1L) {
     args[[arg]] <- NULL
   } else {
     ty <- defs$args[[arg]]$type
+    # (text typed in a field is read as the argument's type; a whole number
+    # for an integer argument is an integer)
     args[arg] <- list(if (inherits(value, c("tfl_r", "tfl_unset"))) value
-                      else if (is.character(value)) .coerce_value(value, ty) else value)
+                      else if (is.character(value)) .coerce_value(value, ty)
+                      else if (is.numeric(value) && identical(ty, "integer") && value == round(value)) as.integer(value)
+                      else value)
   }
   .builder_item_write(x, output_id, fn, args, k)
 }
@@ -100,9 +106,9 @@ add_card <- function(x, output_id, fn, args = list()) {
     p <- .card_value_problem(fn, a, args[[a]], defs)
     if (!is.null(p)) stop(as.character(p), call. = FALSE)
   }
-  its <- builder_items(x, output_id)
-  k <- sum(vapply(its, function(it) identical(it$fn, fn), NA)) + 1L
-  .builder_item_write(x, output_id, fn, args, k)
+  # (the card's first call, as the screen's switch writes it: a function the
+  # plan has already takes these arguments)
+  .builder_item_write(x, output_id, fn, args, 1L)
 }
 
 # The card function's definitions, or the error of a name that is not one
