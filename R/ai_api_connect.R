@@ -371,6 +371,8 @@ tfl_ai_api_key_set <- function(name) {
   }
   if (!.ai_api_keyring_ok()) .need_pkg("keyring")
   .ai_api_keyring_set(name, value)
+  # a new key: the last test said something about the old one
+  .ai_api_last_test_clear(name)
   invisible("keyring")
 }
 
@@ -426,7 +428,7 @@ tfl_ai_api_connection_test <- function(name) {
 # The last test of a connection (6-6-2-4), kept beside it in the settings
 # file between sessions: `last_test`, list(ok, at, model, seconds,
 # input_tokens, output_tokens; stage, status when it failed) -- no key, no
-# reply text.  Saving the connection again starts it afresh.
+# reply text.  Saving the connection again, or a new key, starts it afresh.
 .ai_api_last_test_set <- function(name, result = NULL, error = NULL) {
   cs <- .ai_api_settings_read()
   if (!name %in% names(cs)) return(invisible(NULL))
@@ -444,6 +446,16 @@ tfl_ai_api_connection_test <- function(name) {
   cs[[name]]$last_test <- lt[!vapply(lt, is.null, NA)]
   .ai_api_settings_write(cs)
   invisible(cs[[name]]$last_test)
+}
+
+# Empty a connection's last test (a new key; saving the connection again
+# does it by replacing the entry)
+.ai_api_last_test_clear <- function(name) {
+  cs <- .ai_api_settings_read()
+  if (!name %in% names(cs) || is.null(cs[[name]]$last_test)) return(invisible(NULL))
+  cs[[name]]$last_test <- NULL
+  .ai_api_settings_write(cs)
+  invisible(NULL)
 }
 
 .ai_api_last_test <- function(name) .ai_api_settings_read()[[name]]$last_test
