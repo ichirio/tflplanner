@@ -199,16 +199,16 @@ test_that("#1185: the last check is kept on disk until a draft changes", {
   expect_null(.ai_check_kept(d))
 })
 
-test_that("a new study's sample COMPANY / STATUS: the draft is accepted and the person is told of them", {
+test_that("a new study's sample COMPANY: the draft is accepted and the person is told of it", {
   skip_on_cran()
   skip_if_not_installed("haven")
   d <- dc_study(withr::local_tempdir())
   chk <- .ai_check_drafts(d)
   skip_if_not(exists(".check_settled_by", asNamespace("tflspec")), "this tflspec has no settled_by column")
-  # every report OK, no fix text, the two words kept apart for the person
+  # every report OK, no fix text, the word kept apart for the person
   expect_true(all(chk$reports$level == "OK"))
   expect_length(chk$fix, 0L)
-  expect_setequal(chk$settled$item, c("{COMPANY}", "{STATUS}"))
+  expect_setequal(chk$settled$item, "{COMPANY}")
   expect_false(any(grepl("COMPANY", chk$problems$message, fixed = TRUE)))
   txt <- .ai_settled_text(chk$settled, "en")
   expect_true("## To set by hand" %in% txt)
