@@ -300,8 +300,11 @@ jobs:
   # The sample study's whole run (tests/testthat/test-sample-run-heavy.R, about
   # a minute): every program of SAMPLE-01 runs without error (#879), with two
   # arms and with one (#1045).  A job of its own and blocking: a failure holds
-  # the pull request; the test shards leave this test out (they do not set TFLPLANNER_HEAVY).  Its name does not start with
-  # "tests" (the automerge script waits for every tests* check).
+  # the pull request; the test shards leave this test out (they do not set
+  # TFLPLANNER_HEAVY).  Its name starts with "tests" (the automerge script
+  # waits for every tests* check), so a run that never started holds the merge
+  # too; it has the shards' own `if`, so it is skipped exactly when they are
+  # (no automerge label).
   sample-run:
     needs: tflspec-ref
     if: >-
@@ -312,7 +315,7 @@ jobs:
       group: quick-check-${{ github.event.pull_request.number || github.run_id }}-sample-run
       cancel-in-progress: true
     runs-on: ubuntu-latest
-    name: sample run (ubuntu-latest, R release)
+    name: tests (sample run, ubuntu-latest, R release)
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
