@@ -328,6 +328,31 @@
 # by where they are: own, def:<name> (a definition of the chain), study (the
 # study's tokens)
 .pgs_layers <- function(sp, target) {
+  k <- .pgs_layers_kept
+  if (!isTRUE(k$on)) return(.pgs_layers_read(sp, target))
+  for (e in k$kept) if (identical(e$target, target) && identical(e$sp, sp)) return(e$layers)
+  layers <- .pgs_layers_read(sp, target)
+  k$kept <- c(k$kept, list(list(sp = sp, target = target, layers = layers)))
+  layers
+}
+
+# The layers read once while `expr` draws one page's form or sample: each
+# field of the form asks for them, and each reading looks at the files of
+# the study's copy of its series (0.2 s a form, #1203).  Kept for that one
+# drawing only: the next one looks at the files again.
+.pgs_layers_kept <- new.env(parent = emptyenv())
+.pgs_keep_layers <- function(expr) {
+  k <- .pgs_layers_kept
+  if (isTRUE(k$on)) return(expr)
+  k$on <- TRUE
+  on.exit({
+    k$on <- FALSE
+    k$kept <- NULL
+  })
+  force(expr)
+}
+
+.pgs_layers_read <- function(sp, target) {
   st <- sp$study
   tk <- .pgs_study_tokens(st)
   ch <- .pgs_chain(st, .pgs_def_id(sp, target))

@@ -171,7 +171,7 @@ preview_pages <- function(x, output_id, data) {
   sp <- tryCatch(.code_spec(x), error = function(e) NULL)
   o <- sp$outputs[[output_id]]
   if (is.null(o) || !identical(o$kind, "table") || inherits(o$content, "tfl_r")) return(NULL)
-  r <- tflspec::tfl_resolve_output(o, sp$study)
+  r <- .resolved_last(o, sp$study)
   if (!is.list(r$content) || inherits(r$content, "tfl_r")) return(NULL)
   r$content <- Filter(function(it) !is.list(it) ||
                         !identical(sub("^.*::", "", it$fn %||% ""), "normalize_ard"), r$content)
@@ -278,7 +278,7 @@ header_token_labels <- function(choices, tokens = NULL) {
   # and the template's chain say some -- {COMPANY}, {OUTPUT_LABEL} ...)
   run <- tryCatch({
     sp <- .code_spec(x)
-    r <- tflspec::tfl_resolve_output(sp$outputs[[output_id]], sp$study)
+    r <- .resolved_last(sp$outputs[[output_id]], sp$study)
     tflspec::tfl_report_tokens(r, study = sp$study)
   }, error = function(e) NULL)
   if (length(run)) tok <- c(run, tok[!names(tok) %in% names(run)])
@@ -376,7 +376,7 @@ header_token_labels <- function(choices, tokens = NULL) {
   sp <- tryCatch(.code_spec(x), error = function(e) NULL)
   o <- sp$outputs[[output_id]]
   if (!is.null(o)) {
-    r <- tryCatch(tflspec::tfl_resolve_output(o, sp$study), error = function(e) NULL)
+    r <- tryCatch(.resolved_last(o, sp$study), error = function(e) NULL)
     ori <- if (is.list(r$page) && is.list(r$page$rtf_page)) r$page$rtf_page$orientation
     if (is.character(ori) && length(ori) == 1L && !is.na(ori)) {
       return(identical(tolower(ori), "landscape"))
@@ -585,7 +585,7 @@ preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL
 .preview_content_pages <- function(x, output_id, objects) {
   sp <- .code_spec(x)
   .local_study_rounding(sp$study)
-  r <- tflspec::tfl_resolve_output(sp$outputs[[output_id]], sp$study)
+  r <- .resolved_last(sp$outputs[[output_id]], sp$study)
   # (a table with no records of its own and no parts -- a template's -- reads
   # the ARD itself, as its program does: not a list of objects)
   objects_for <- function(r) {
