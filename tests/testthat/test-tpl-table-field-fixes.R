@@ -13,7 +13,6 @@ tff_has_series <- function() {
 # a study with tflspec's fictional ADaM data and a series template report
 tff_study <- function(home, id, args, template = "tflspec_v1/t_summary") {
   skip_if_not_installed("cards")
-  skip_if_not("tfl_ai_study_init" %in% getNamespaceExports("tflspec"))
   skip_if_not(tff_has_series(), "this tflspec has no series templates")
   d <- file.path(studies_root(home), id)
   dir.create(file.path(d, "adam"), recursive = TRUE)
@@ -165,7 +164,7 @@ test_that("pick, picks and table fields offer \"(none)\"; a table drawn for it i
 
 test_that("a summary card (demog's arguments): its columns ADSL's, its denominator a data row, formats light, (none), typing not cut", {
   home <- local_home()
-  id <- tff_study(home, "GTF1", list(by = "TRT01A", continuous = "AGE"))
+  id <- tff_study(home, "GTF1", list(by = "TRT01A", continuous = "AGE", population = "SAF"))
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(target = "T-TF-1", nav = "make", step = "content", content_nav = "content")
@@ -211,4 +210,52 @@ test_that("a summary card (demog's arguments): its columns ADSL's, its denominat
     session$setInputs(`tpl_tflspec_v1_t_summary__denominator` = "(none)")
     expect_true(.is_unset(.tpl_of(rv$p, "T-TF-1")$args$denominator))
   })
+})
+
+test_that("a table of rows and a map take an edit as the page sends it: the session lives, a renamed row is kept", {
+  home <- local_home()
+  id <- tff_study(home, "GTF2", list(by = "TRT01A", continuous = "AGE"), template = "tflspec_v1/t_dm_baseline")
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    session$setInputs(target = "T-TF-1", nav = "make", step = "content", content_nav = "content")
+    tpl_cards_html(output)
+    args <- function() .tpl_of(rv$p, "T-TF-1")$args
+    # (the field as it is drawn, one text of it changed by hand)
+    state <- function(a, from, to) {
+      x <- .tpl_params("tflspec_v1/t_dm_baseline")[[a]]
+      st <- as.character(jsonlite::toJSON(.tpl_table_state(.tpl_drawn_value(rv$p, "T-TF-1", args(), x), x),
+                                          auto_unbox = TRUE))
+      expect_match(st, paste0("\"", from, "\""), fixed = TRUE)
+      sub(paste0("\"", from, "\""), paste0("\"", to, "\""), st, fixed = TRUE)
+    }
+    # rows<...>: the column heading.  (an error in an observer ends the app's
+    # session; here it is no more than a warning, so none may come)
+    st <- state("col_header", "Characteristic", "Parameter")
+    expect_no_warning(session$setInputs(`tpl_tflspec_v1_t_dm_baseline__col_header` = st))
+    expect_true("Parameter" %in% unlist(args()$col_header))
+    # map<...>, its default shown: only a name changed
+    st <- state("cells", "Mean (SD)", "Mean (Std Dev)")
+    expect_no_warning(session$setInputs(`tpl_tflspec_v1_t_dm_baseline__cells` = st))
+    expect_identical(names(args()$cells), c("n", "Mean (Std Dev)", "Median", "Min, Max"))
+    # (taken back: the default again, nothing written)
+    session$setInputs(`tpl_tflspec_v1_t_dm_baseline__cells` = state("cells", "Mean (Std Dev)", "Mean (SD)"))
+    expect_null(args()$cells)
+    expect_true("Parameter" %in% unlist(args()$col_header))
+  })
+})
+
+test_that("a map argument with a name changed is not its default", {
+  x <- list(name = "cells", default = list(n = "{N}", "Mean (SD)" = "{mean} ({sd})"))
+  renamed <- list(n = "{N}", "Mean (Std Dev)" = "{mean} ({sd})")
+  expect_identical(.tpl_set_arg(list(), x, renamed), list(cells = renamed))
+  expect_length(.tpl_set_arg(list(cells = renamed), x, x$default), 0L)
+  # (values with no names, as a field reads them back: the default still)
+  y <- list(name = "breaks", default = c("a", "b"))
+  expect_length(.tpl_set_arg(list(), y, c("a", "b")), 0L)
+  # (the add dialog's comparison of a table)
+  cells <- .tpl_params("tflspec_v1/t_summary")$cells
+  d <- cells$default
+  expect_true(.tpl_same_value(d, d, "table", cells))
+  names(d)[[2L]] <- "Mean (Std Dev)"
+  expect_false(.tpl_same_value(d, cells$default, "table", cells))
 })
