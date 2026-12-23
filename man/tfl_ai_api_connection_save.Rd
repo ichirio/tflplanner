@@ -24,25 +24,26 @@ tfl_ai_api_connection_delete(name)
 \item{name}{The connection's name: letters, digits, \code{.}, \verb{_} and \code{-}.
 Saving a name again replaces that connection.}
 
-\item{kind}{One of \code{"anthropic"}, \code{"bedrock"}, \code{"vertex"}, \code{"foundry"},
+\item{kind}{One of \code{"anthropic"}, \code{"bedrock"}, \code{"bedrock_runtime"}, \code{"vertex"}, \code{"foundry"},
 \code{"claude_platform_aws"}, \code{"other"} (spec 6-6-2-1).}
 
 \item{model}{The model.  \code{NULL}: the kind's default.  On Bedrock a
-\verb{claude-*} ID gets the \code{anthropic.} prefix.}
+\verb{claude-*} ID gets the \code{anthropic.} prefix.  \code{"bedrock_runtime"} has
+no default: give an inference profile ID with a region prefix, as it is.}
 
 \item{endpoint}{The URL a request is sent to.  \code{NULL}: the kind's.
 Required for \code{"vertex"}, \code{"foundry"} and \code{"other"}.}
 
 \item{auth}{The auth method (see the table).  \code{NULL}: the kind's first.}
 
-\item{region}{The region (\code{"bedrock"}, \code{"claude_platform_aws"}: required).}
+\item{region}{The region (\code{"bedrock"}, \code{"bedrock_runtime"}, \code{"claude_platform_aws"}: required).}
 
 \item{...}{Other settings, none of them secret: \code{workspace_id} (Claude
 Platform on AWS; otherwise \code{ANTHROPIC_AWS_WORKSPACE_ID} is read);
-\code{aws_service} (\code{"bedrock"} with \code{auth = "sigv4"}): the service name
+\code{aws_service} (\code{"bedrock"} or \code{"bedrock_runtime"} with \code{auth = "sigv4"}): the service name
 the request is signed with (AWS Signature Version 4), e.g.
-\code{"bedrock"} or \code{"bedrock-mantle"}.  None: taken from the endpoint's
-host (\code{"bedrock"}).}
+\code{"bedrock"} or \code{"bedrock-mantle"}.  None: \code{"bedrock-mantle"} for
+\code{"bedrock"}, \code{"bedrock"} for \code{"bedrock_runtime"}.}
 }
 \value{
 \code{tfl_ai_api_connection_save()}, \code{tfl_ai_api_connection_delete()}:
@@ -63,12 +64,24 @@ The kinds:\tabular{lllll}{
    \code{kind} \tab Endpoint \tab \code{auth} \tab Default model \tab Key (environment variable) \cr
    \code{"anthropic"} \tab \verb{https://api.anthropic.com/v1/messages} \tab \code{"x-api-key"}, \code{"bearer"} \tab \code{claude-opus-5-5} \tab \code{ANTHROPIC_API_KEY}; bearer \code{ANTHROPIC_AUTH_TOKEN} \cr
    \code{"bedrock"} \tab \verb{https://bedrock-mantle.<region>.api.aws/anthropic/v1/messages} \tab \code{"bearer"}, \code{"sigv4"} \tab \code{anthropic.claude-opus-5-5} \tab \code{AWS_BEARER_TOKEN_BEDROCK}; sigv4 \code{AWS_ACCESS_KEY_ID}, \code{AWS_SECRET_ACCESS_KEY} (\code{AWS_SESSION_TOKEN}) \cr
+   \code{"bedrock_runtime"} \tab \verb{https://bedrock-runtime.<region>.amazonaws.com/model/<model>/invoke} \tab \code{"bearer"}, \code{"sigv4"} \tab given: an inference profile ID with a region prefix \tab \code{AWS_BEARER_TOKEN_BEDROCK}; sigv4 \code{AWS_ACCESS_KEY_ID}, \code{AWS_SECRET_ACCESS_KEY} (\code{AWS_SESSION_TOKEN}) \cr
    \code{"vertex"} \tab given \tab \code{"bearer"} \tab \code{claude-opus-5-5} \tab keyring only \cr
    \code{"foundry"} \tab given (\verb{https://<resource>.services.ai.azure.com/anthropic/v1/messages}) \tab \code{"x-api-key"}, \code{"bearer"} \tab \code{claude-opus-5-5} \tab \code{ANTHROPIC_FOUNDRY_API_KEY}; bearer keyring only \cr
    \code{"claude_platform_aws"} \tab \verb{https://aws-external-anthropic.<region>.api.aws/v1/messages} \tab \code{"sigv4"} \tab \code{claude-opus-5-5} \tab \code{AWS_ACCESS_KEY_ID}, \code{AWS_SECRET_ACCESS_KEY} (\code{AWS_SESSION_TOKEN}) \cr
    \code{"other"} \tab given \tab \code{"x-api-key"}, \code{"bearer"} \tab given \tab \code{ANTHROPIC_API_KEY}; bearer \code{ANTHROPIC_AUTH_TOKEN} \cr
 }
 
+
+\code{"bedrock_runtime"} is Amazon Bedrock's older entrance, \code{bedrock-runtime}
+(InvokeModel).  Its model is an inference profile ID \strong{with a region
+prefix} (\code{jp.}, \code{global.}, \code{us.}, \code{eu.}, \code{au.}), e.g.
+\code{jp.anthropic.claude-sonnet-5-5}, typed as it is: a bare \verb{claude-*} or
+\verb{anthropic.claude-*} ID is refused there by AWS (HTTP 400), and no
+prefix is added.  The model goes in the address, not in the body.  The
+request carries no \code{fallbacks}, no \code{anthropic-version} or
+\code{anthropic-beta} header; the connection test sends the version, \code{max_tokens}
+and one message only.  There is no token count for this kind: the dry
+run's estimate (characters / 3.5) is used.
 
 Only \code{"anthropic"} is meant to be tested against the live API; the other
 kinds are \strong{untested} (the list's \code{untested} column): their requests
