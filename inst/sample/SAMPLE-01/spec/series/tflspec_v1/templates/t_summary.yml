@@ -225,7 +225,7 @@ params:
       series' style_table cells card (n (%), 0 for no count; an n (%)
       template has no default of its own).
   col_header:
-    type: rows<line, cols, span, text>
+    type: rows<line, cols, span, text, align, bold, border_top, border_bottom>
     input: table
     columns:
       line:
@@ -248,17 +248,30 @@ params:
         type: string
         input: text
         description: "What prints, with the tokens {col} {col1} (the column's keys) and {n} {n1} (its N); \\n a line break."
-    default:
-      - {line: "1", cols: row_label}
-      - {line: "1", cols: .values, span: each, text: "{col}"}
-      - {line: "2", cols: row_label, text: Characteristic}
-      - {line: "2", cols: .values, span: each, text: "(N={n})"}
+      align:
+        label: {en: "Align", ja: "位置"}
+        type: string
+        input: text
+        description: "left, center or right; blank for the table's own."
+      bold:
+        label: {en: "Bold", ja: "太字"}
+        type: logical
+        input: pick
+        description: The text in bold.
+      border_top:
+        label: {en: "Line above", ja: "上の線"}
+        type: logical
+        input: pick
+        description: A rule above the cell.
+      border_bottom:
+        label: {en: "Line below", ja: "下の線"}
+        type: logical
+        input: pick
+        description: A rule below the cell.
+    default: ~
     step: content
     tier: key
-    description: "The whole column header, one row a cell (line, cols, span,
-      text), as the tables sheet's col_header.  The default is the arm name
-      line over Characteristic and the (N={n}) line under it.  Given, it
-      replaces that header whole, and so does a child template's default."
+    description: "The whole column header, one row a cell (line, cols, span, text, and align, bold, border_top, border_bottom when wanted). Absent or ~: the header the table's own arguments make (the arm names over Characteristic and the (N={n}) line; a line for each of several by columns). Given, it replaces that header whole."
   col_header_values:
     type: map<string,logical|string|r>
     input: table
@@ -345,11 +358,20 @@ derive:
       - {line: "{summary_last}", cols: row_label, text: Characteristic}
       - "{summary_inner}"
       - "{summary_total_cell}"
+  summary_header_one:
+    value:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: each, text: "{{col}}"}
+      - {line: "2", cols: row_label, text: Characteristic}
+      - {line: "2", cols: .values, span: each, text: "(N={{n}})"}
+  # the header the table's own arguments make (SR1400), the column variables it
+  # must name (SR1402) and the columns that are not on the page (a Total off)
+  col_header_auto: {if: "{summary_by_rest}", then: "{summary_header_by}", else: "{summary_header_one}"}
+  col_header_keys: {value: "{by}"}
+  col_header_must: {value: ""}
+  col_header_off: {if: "{total}", then: "", else: "{total_label}"}
   summary_header_given: {given: [col_header]}
-  summary_header_tokens: {tokens: "{col_header}"}
-  summary_header_n: {if: "{summary_header_tokens}", has: 'n', then: "{summary_by_rest}"}
-  summary_header_many: {if: "{summary_header_given}", then: "", else: "{summary_header_n}"}
-  summary_header: {if: "{summary_header_many}", then: "{summary_header_by}", else: "{col_header}"}
+  summary_header: {if: "{summary_header_given}", then: "{col_header}", else: "{col_header_auto}"}
   # plan_empty's arguments, or nothing (no card): the sentence alone, no
   # column header, when the table has no record (spec 3-1-13, 3-1-13-2, 3-9-14, 3-9-14-1)
   summary_empty: {if: "{empty_text}", then: {text: "{empty_text}", when: !r "records_none(ard)", position: replace}}
