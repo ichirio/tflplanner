@@ -83,7 +83,9 @@ sample_km_plot <- function(fit, type = "survival", time_unit = NULL, colours = N
     p <- p + ggsurvfit::add_confidence_interval(type = "ribbon", alpha = 0.2)
   }
   if (isTRUE(censor_mark)) {
-    p <- p + ggsurvfit::add_censor_mark(shape = censor_shape, size = censor_size, stroke = 0.6)
+    # (no mark in the groups' legend keys: it hid their line patterns)
+    p <- p + ggsurvfit::add_censor_mark(shape = censor_shape, size = censor_size, stroke = 0.6,
+                                        show.legend = FALSE)
   }
   if (isTRUE(median_line)) {
     p <- p + ggsurvfit::add_quantile(y_value = 0.5, linetype = "dashed", colour = "grey50",
@@ -123,6 +125,11 @@ sample_km_plot <- function(fit, type = "survival", time_unit = NULL, colours = N
                      legend.background = ggplot2::element_rect(colour = "black", fill = "white",
                                                                linewidth = 0.3)))
   }
+  # (a key long enough for two and a half repeats of the longest line pattern, a little room
+  # below the legend)
+  th$legend.key.width <- grid::unit(30 * linewidth * ggplot2::.pt / 96, "in")
+  th$legend.margin <- ggplot2::margin(t = 2, b = 2)
+  th$legend.box.margin <- ggplot2::margin(b = 12)
   th$legend.title <- if (length(legend_title)) ggplot2::element_text() else ggplot2::element_blank()
   p <- p + do.call(ggplot2::theme, th)
   if (isTRUE(risktable)) {

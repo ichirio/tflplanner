@@ -358,8 +358,8 @@ params:
     step: analysis
     tier: usual
     label: {en: "Reference group", ja: "対照群"}
-    description: "The group the summary's hazard ratios (hr, hr_ci) are against; required with them, no default - an arm no record has stops the report, naming the groups the data have. The log-rank p-value needs none. The order of the groups in the legend does not change."
-    help: {ja: "要約のハザード比（hr・hr_ci）の対照群。hr か hr_ci がある時は必須で、デフォルトはない。データにない群を指定すると、データにある群を示して止まる。log-rank 検定の p 値には要らない。凡例の群の順は変えない。"}
+    description: "The group the summary's hazard ratios (hr, hr_ci) are against, each from the records of that group and this one; required with them, no default - an arm no record has stops the report, naming the groups the data have. The log-rank p-value needs none. The order of the groups in the legend does not change."
+    help: {ja: "要約のハザード比（hr・hr_ci）の対照群。各群のハザード比は、その群と対照群のレコードだけで求める。hr か hr_ci がある時は必須で、デフォルトはない。データにない群を指定すると、データにある群を示して止まる。log-rank 検定の p 値には要らない。凡例の群の順は変えない。"}
   strata:
     type: list<column>
     input: pick
@@ -449,10 +449,7 @@ derive:
   # (the censor mark: the series' when no shapes are given, and the mark is asked for)
   censor_plain: {if: "{shapes}", else: "{censor_mark}"}
   shapes_censor: {if: "{censor_mark}", then: "{use_shapes}"}
-  # the number at risk's cells: blank at the times after a group's last
-  # subject (nobody at risk, and nobody left since the time before); its
-  # headings, ggsurvfit's own for a statistic with none given
-  risk_cells: {each: "{risktable_stats}", to: "{ifelse(n.risk == 0 & n.event == 0 & n.censor == 0, '', {item})}"}
+  # the number at risk's headings, ggsurvfit's own for a statistic with none given
   risk_default_labels: {value: {n.risk: At Risk, cum.event: Events, cum.censor: Censored, n.event: Interval Events, n.censor: Interval Censored}}
   risk_headings: {pick: "{risktable_stats}", from: "{risktable_labels}", else: "{risk_default_labels}"}
   use_linetypes: {if: "{linetypes}", then: true}
@@ -538,7 +535,7 @@ analysis:
     label: Hazard ratio of each group against the reference
     method: regression
     data: adtte_cmp
-    args: !r 'formula = survival::Surv({time}, {censor} == 0) ~ {cmp_terms}, method = "coxph", package = "survival", exponentiate = TRUE, conf.level = {conf_level}'
+    args: !r 'formula = survival::Surv({time}, {censor} == 0) ~ {cmp_terms}, method = "coxph", package = "survival", exponentiate = TRUE, conf.level = {conf_level}, .pairs = "{ref_group}"'
     when: "{use_cox}"
   - id: LOGRANK
     label: Log-rank test of the groups
@@ -556,7 +553,9 @@ content:
   - add_confidence_interval: {type: ribbon, alpha: 0.2}
     id: band
     when: {conf_band: pointwise}
-  - add_censor_mark: {shape: !r 'tfl_setting("censor_shape", "km")', size: !r 'tfl_num("censor_size", "km")', stroke: !r 'tfl_num("censor_stroke", "km")'}
+  # (the mark is no part of the groups' legend keys: it hid their line patterns;
+  # with each group's own shape, censor_shapes below, the shapes are the keys')
+  - add_censor_mark: {shape: !r 'tfl_setting("censor_shape", "km")', size: !r 'tfl_num("censor_size", "km")', stroke: !r 'tfl_num("censor_stroke", "km")', show.legend: false}
     id: censor
     when: "{censor_plain}"
   # (each group's own shape: the censor points of the tidy fit, in the y's type)
@@ -610,6 +609,13 @@ content:
       legend.position.inside: "{legend_xy}"
       legend.justification: "{legend_just}"
     id: legend
+  # (a key long enough for two and a half repeats of the longest line pattern,
+  # twodash = 12 line widths; a little room below the legend, before the table)
+  - theme:
+      legend.key.width: !r 'grid::unit(30 * tfl_num("line_width", "km") * ggplot2::.pt / 96, "in")'
+      legend.margin: !r 'ggplot2::margin(t = 2, b = 2)'
+      legend.box.margin: !r 'ggplot2::margin(b = 12)'
+    id: legend_key
   - theme: {legend.background: !r 'element_rect(colour = "black", fill = "white", linewidth = 0.3)'}
     id: legend_box
     when: {legend_position: inside}
@@ -617,7 +623,7 @@ content:
     id: summary
     when: "{use_summary}"
   # (the groups' rows by their labels in the report's code list: the scale of the table's theme)
-  - add_risktable: {risktable_stats: "{risk_cells}", stats_label: "{risk_headings}", times: "{x_breaks}", size: !r 'tfl_num("risk_text_size", "km")', theme: !r 'list(theme_risktable_default(), scale_y_discrete(labels = tfl_code_labels("{by}")))'}
+  - add_risktable: {risktable_stats: "{risktable_stats}", stats_label: "{risk_headings}", times: "{x_breaks}", size: !r 'tfl_num("risk_text_size", "km")', theme: !r 'list(theme_risktable_default(), scale_y_discrete(labels = tfl_code_labels("{by}")))'}
     id: risktable
     when: "{risktable}"
   - rtfplot: {render_dpi: 300}

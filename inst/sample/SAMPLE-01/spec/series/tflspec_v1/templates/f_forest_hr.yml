@@ -88,7 +88,8 @@ params:
     default: ~
     step: analysis
     tier: usual
-    description: The arm compared against the reference
+    description: The group compared with the reference; the hazard ratios and numbers come from the records of these two groups only. Empty - the first group that is not the reference.
+    help: {ja: "対照群と比べる群。ハザード比・信頼区間・例数は、この群と対照群の 2 群のレコードだけで求める。指定しない時は、対照群以外の最初の群。"}
   conditions:
     type: rows<subgroup,subgroup_lvl,where>
     input: table
@@ -304,6 +305,12 @@ derive:
   # (tflspec#1342); the step `then` stops first when `ref` is not one of the
   # data's arms (SR1390); with no record there is nothing to set (the data
   # row's own stop says it is empty)
+  # the two groups the model compares: the check of `comparison` (the message
+  # names every group of the data), then the records of the reference and of
+  # the comparison (no `comparison`: the first group that is not the reference).
+  # Not a filter(): a filter on the group variable would narrow its code list
+  # before the other groups are gone
+  cmp_cut: {if: "{comparison}", then: ' |> tfl_check_ref("{by}", "{comparison}", arg = "comparison", what = "comparison group") |> (\(d) d[d[["{by}"]] %in% c("{ref}", "{comparison}"), , drop = FALSE])()', else: ' |> (\(d) d[d[["{by}"]] %in% c("{ref}", utils::head(setdiff(levels(droplevels(as.factor(d[["{by}"]]))), "{ref}"), 1)), , drop = FALSE])()'}
   ref_groups: {value: 'if (length({by})) stats::relevel(droplevels(as.factor({by})), ref = "{ref}") else droplevels(as.factor({by}))'}
   cox_formula:
     if: "{strata}"
@@ -323,7 +330,7 @@ data:
     # data: [{id: adtte_sub, where: !r CNSR %in% c(0, 1)}]; `where: !unset` takes
     # this one away.  The step `then` below runs after a report's own `then:`)
     where: [!r 'PARAMCD == "{param}"', !r "{where}"]
-    then: !r 'tfl_check_ref("{by}", "{ref}") |> dplyr::mutate({by} = {ref_groups})'
+    then: !r 'tfl_check_ref("{by}", "{ref}"){cmp_cut} |> dplyr::mutate({by} = {ref_groups})'
 analysis:
   - id: BIGN
     label: Subjects per group

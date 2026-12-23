@@ -270,6 +270,5 @@ test_that("one set of labels for the same meaning in the figures: group, referen
     expect_identical(head_of(v1, "subgroup_vars"), "Subgroup variables (subgroup_vars)")
   }
   # (the (?) texts say the group, not the treatment arm alone)
-  expect_false(any(grepl("投与群", c(ja("The reference arm; empty for the first in the code list."),
-                                      ja("The arm compared against the reference")))))
+  expect_false(any(grepl("投与群", ja("The reference arm; empty for the first in the code list."))))
 })
