@@ -355,9 +355,12 @@ test_that("R01: a report whose page prints its title has one; without a label it
   p <- suppressMessages(sample_study_copy())$planner
   expect_false("R01" %in% review_problems(p, lang = "en")$rule)
   # one that loses its label prints its template's: no title of its own
-  p$spec$outputs[[1L]]$label <- NULL
+  id <- names(p$spec$outputs)[1L]
+  p$spec$outputs[[id]]$label <- NULL
+  tok <- p$sheets$tokens
+  p$sheets$tokens <- tok[!(tok$output_id %in% id & tok$name == "OUTPUT_TITLE"), ]
   r <- review_problems(p, lang = "en")
-  expect_identical(r$output_id[r$rule == "R01"], names(p$spec$outputs)[1L])
+  expect_identical(r$output_id[r$rule == "R01"], id)
   # reports with no template, one with no label
   p <- add_output(new_planner(), "T1", type = "table", description = "one")
   p <- add_output(p, "T2", type = "table")
