@@ -85,7 +85,7 @@ params:
     required: true
     step: analysis
     tier: required
-    description: The column variable(s); the groups across.
+    description: The column variable(s); the groups across.  With two or more, the first is the top row of headings and each other one a row of values below it, with that column's own N; with three or more and a Total column the rows below keep the values only, without an N.
   page_by:
     type: column
     input: pick
@@ -285,10 +285,16 @@ derive:
   bign_ards: {if: "{event_by_rest}", then: [{variables: ["{by}"]}, "{bign_cells_call}"]}
   event_inner_n: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}} (N={{n}})"}}
   event_inner_plain: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
-  # (with a Total column the lines keep the values only: a cell over the
-  # Total to blank it under its heading overlaps the cell that carries the N,
-  # `pos` n-n in rtfreporter; so the N of each line only without a Total)
-  event_plain: {if: "{total}", then: "{event_by_rest}"}
+  # (a Total over one column and two by columns: the cell under it empty and the N on the
+  # other cells, a later cell on one column standing over the earlier, rtfreporter #1237;
+  # a Total over several columns (event_count, worst_var) or three by columns: the lines keep
+  # the values only, as two cells over the same columns overlap)
+  event_by_third: {rest: "{event_by_rest}"}
+  event_wide0: {if: "{event_count}", then: "{event_by_rest}", else: "{event_by_third}"}
+  event_plain: {if: "{total}", then: "{event_wide0}"}
+  event_total_each: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: "{event_by_end} = {total_label}", text: " "}}
+  event_total_blank: {if: "{event_plain}", else: "{event_total_each}"}
+  event_total_cell: {if: "{total}", then: "{event_total_blank}"}
   event_inner: {if: "{event_plain}", then: "{event_inner_plain}", else: "{event_inner_n}"}
   event_lines: {each: "{by}", from: 2, to: "{index}"}
   event_last: {last: "{event_lines}"}
@@ -297,6 +303,7 @@ derive:
       - {line: "1", cols: group}
       - {line: "1", cols: .values, span: "{event_by_first}", text: "{{col1}}\n(N={{n1}})"}
       - "{event_inner}"
+      - "{event_total_cell}"
       - {line: "{event_last}", cols: group, text: "{heading}"}
   event_header_by:
     value:

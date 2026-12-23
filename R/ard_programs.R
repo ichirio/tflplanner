@@ -191,9 +191,11 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
 # tfl_ard_spec_hash()), kept by the report's own part of the definition: an
 # edit of one report made every report's again, twice (#1203).  Kept for the
 # study folder and the files it reads besides: the series' methods file and
-# the source files the definition names
+# the source files the definition names.  `tag`: which reading of the
+# definition (the fingerprint's variants, .ard_hash_variants()), each kept
+# on its own
 .ard_hash_cache <- new.env()
-.ard_hashes <- function(ard, ids, dir, codelists) {
+.ard_hashes <- function(ard, ids, dir, codelists, tag = "") {
   spec <- structure(ard, class = "tfl_ard_spec")
   one <- function(s, id, cl) tflspec::tfl_ard_spec_hash(s, id, dir = dir, codelists = cl)
   methods <- file.path(tflspec::tfl_series_dir(tflspec::.style_series_default), "ard_methods.yml")
@@ -206,10 +208,11 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   lists_of <- .ard_rows_by_report(codelists)
   vapply(ids, function(id) {
     own <- list(spec_of(id), lists_of(id))
-    k <- .ard_hash_cache$by[[id]]
+    key <- paste(tag, id)
+    k <- .ard_hash_cache$by[[key]]
     if (!is.null(k) && identical(k$own, own)) return(k$hash)
     h <- one(own[[1L]], id, own[[2L]])
-    .ard_hash_cache$by[[id]] <- list(own = own, hash = h)
+    .ard_hash_cache$by[[key]] <- list(own = own, hash = h)
     h
   }, "")
 }

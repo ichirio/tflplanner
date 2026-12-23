@@ -210,6 +210,7 @@
 "The analysis set whose subjects' records the figure draws (data.yml's populations).","Figure に描くレコードの被験者を決める解析対象集団（data.yml の populations）。"
 "The dataset of the records (the data row rec_sub's from).","レコードのデータセット（データの行 rec_sub の from）。"
 "The column variable(s); the groups across.","列の変数。群を横に並べる。"
+"The column variable(s); the groups across.  With two or more, the first is the top row of headings and each other one a row of values below it, with that column's own N; with three or more and a Total column the rows below keep the values only, without an N.","列の変数。群を横に並べる。2 つ以上の時は、最初の変数が上の段の見出しで、ほかの変数は下の段に値の見出しとして、その列の N とともに並ぶ。3 つ以上で Total の列がある時は、下の段は値だけで N は付かない。"
 "The category at baseline, the rows.","ベースラインのカテゴリー。行になる。"
 "The category after baseline, the columns under each group.","ベースライン後のカテゴリー。各群の下の列になる。"
 "The parameter, a page and an analysis each.","パラメータ。パラメータごとに 1 ページ、1 つの解析。"
