@@ -30,6 +30,24 @@
   v <- tryCatch(yaml::yaml.load(txt), error = function(e) NULL)
   if (is.list(v) || is.character(v)) as.character(unlist(v))
 }
+# ... and the cell as one condition: a list's joined by `&`, as R reads each
+# (its comments left out, an "or" or an `if` in brackets); NA when it has
+# none.  A cell that is no list, or has an item that is not R: as it is
+.where_text <- function(txt) {
+  x <- if (length(txt) == 1L && !is.na(txt)) .cell_list(txt)
+  if (is.null(x)) return(txt)
+  e <- tryCatch(lapply(x[!is.na(x)], function(v) as.list(parse(text = v, keep.source = FALSE))),
+                error = function(err) NULL)
+  if (is.null(e)) return(txt)
+  e <- unlist(e, recursive = FALSE)
+  if (!length(e)) return(NA_character_)
+  paste(vapply(e, function(v) {
+    d <- deparse1(v)
+    open <- length(e) > 1L && is.call(v) &&
+      as.character(v[[1L]])[1L] %in% c("|", "||", "if", "function", "~", "?")
+    if (open) paste0("(", d, ")") else d
+  }, ""), collapse = " & ")
+}
 
 # Does R read it?  NULL, or the parser's message
 .parse_problem <- function(txt, kind = "expr") {
