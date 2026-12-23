@@ -1,0 +1,99 @@
+# The results of the finished sample study (inst/sample/DMY-001-SAMPLE/results):
+# one command rebuilds them from the study's SPEC, so that a change of a
+# template (or of the SPEC) is one run of this script.
+#
+#   Rscript data-raw/make-sample-study.R [--migrate]      (from the repository's root)
+#
+# What it does:
+#   1. makes the study the way a user gets it, in a temporary folder: the SPEC
+#      of inst/sample/DMY-001-SAMPLE, the data from the AI sample's generator,
+#      the series copied from the installed tflspec (create_sample_study(run = FALSE));
+#   2. with --migrate: converts the SPEC's reports to the form the installed tflspec
+#      reads (data-raw/migrate-col-header.R: heading / value_header / post_header
+#      become col_header) and writes the converted SPEC files back into inst/;
+#   3. runs every report of the study's SPEC as an official run (run_batch()) with
+#      the clock of the page footers fixed, so that a rebuild with nothing changed
+#      writes the same files;
+#   4. writes the reports' ARDs and RTFs into inst/sample/DMY-001-SAMPLE/results/,
+#      and stops when a file carries a path of this PC.
+# The reports are the ones the SPEC's outputs folder has: no list of ids is kept.
+# Needs the installed tflspec, rtfreporter, cards, cardx and haven; run it with
+# tflplanner installed from this checkout (or pkgload).
+
+args <- commandArgs(TRUE)
+repo <- normalizePath(".", "/")
+stopifnot("run it from the repository's root" = file.exists(file.path(repo, "DESCRIPTION")),
+          "run it from tflplanner's repository" = grepl("^Package: tflplanner", readLines(file.path(repo, "DESCRIPTION"), 1L)))
+if (requireNamespace("pkgload", quietly = TRUE)) {
+  pkgload::load_all(repo, quiet = TRUE)
+} else {
+  library(tflplanner)
+}
+ship <- file.path(repo, "inst", "sample", "DMY-001-SAMPLE")
+stamp <- as.POSIXct("2026-12-24 09:00:00", tz = "UTC")  # the clock of the footers and records
+work <- tempfile("sample-build")
+dir.create(work)
+profile <- file.path(work, "profile.R")
+writeLines(sprintf("options(rtfreporter.render_time = as.POSIXct('%s', tz = 'UTC'))",
+                   format(stamp, "%Y-%m-%d %H:%M:%S")), profile)
+Sys.setenv(R_PROFILE_USER = profile)  # the programs' own R processes read it too
+
+home <- file.path(work, "home")
+setup_tflplanner(home = home)
+s <- suppressMessages(create_sample_study(root = file.path(work, "studies"), run = FALSE, home = home))
+if ("--migrate" %in% args) {
+  source(file.path(repo, "data-raw", "migrate-col-header.R"), local = new.env())
+  changed <- migrate_col_header(s$path)
+  for (id in changed) {
+    file.copy(file.path(s$path, "spec", "outputs", paste0(id, ".yml")),
+              file.path(ship, "spec", "outputs", paste0(id, ".yml")), overwrite = TRUE)
+  }
+  cat("converted to col_header:", length(changed), "report(s) in inst/sample/DMY-001-SAMPLE/spec/outputs\n")
+  s <- open_study(s$path, home = home)
+}
+s <- suppressMessages(save_study(s, home = home))
+b <- run_batch(s, c("ard", "tfl"))
+if (!isTRUE(b$ok)) {
+  print(b$result[b$result$status != "OK", c("part", "output_id", "status", "note")])
+  stop("the official run had errors: see ", b$batch, call. = FALSE)
+}
+
+# the results, from the run's folder
+res <- file.path(ship, "results")
+unlink(res, recursive = TRUE)
+ard_to <- file.path(res, "ard", "report")
+tfl_to <- file.path(res, "tfl")
+for (d in c(ard_to, tfl_to)) dir.create(d, recursive = TRUE)
+ids <- s$planner$outputs$output_id
+for (id in ids) {
+  rtf <- report_info(s$planner, id)$file
+  stopifnot(file.copy(file.path(b$batch, "output", "tfl", rtf), file.path(tfl_to, rtf)))
+}
+for (f in list.files(file.path(b$batch, "output", "ard", "report"), full.names = TRUE)) {
+  stopifnot(file.copy(f, ard_to))
+}
+# the records: the times of the build are the fixed ones; the fingerprints are
+# written again when a study is made (they are that study's)
+fixed <- format(stamp, "%Y-%m-%d %H:%M:%S")
+for (f in list.files(ard_to, "[.]csv$", full.names = TRUE)) {
+  r <- utils::read.csv(f, colClasses = "character")
+  r$built <- fixed
+  utils::write.csv(r, f, row.names = FALSE)
+}
+st <- utils::read.csv(file.path(b$batch, "output", "tfl", "report_status.csv"), colClasses = "character")
+st$built <- fixed
+utils::write.csv(st[st$output_id %in% ids, ], file.path(tfl_to, "report_status.csv"), row.names = FALSE)
+
+# no path of this PC, no temporary folder, in any shipped result
+bad <- character()
+for (f in list.files(res, recursive = TRUE, full.names = TRUE)) {
+  x <- readBin(f, "raw", file.size(f))
+  for (pat in c(normalizePath(work, "/"), work, Sys.getenv("HOME"), "/home/", "/tmp/", "C:/Users")) {
+    if (nzchar(pat) && length(grepRaw(pat, x, fixed = TRUE))) bad <- c(bad, paste(basename(f), pat))
+  }
+}
+if (length(bad)) stop("a shipped result holds a path of this PC:\n  ", paste(bad, collapse = "\n  "), call. = FALSE)
+sz <- file.size(list.files(res, recursive = TRUE, full.names = TRUE))
+cat(sprintf("results: %d reports, %d files, %.2f MB (the package gets this much more)\n",
+            length(ids), length(sz), sum(sz) / 1e6))
+unlink(work, recursive = TRUE)

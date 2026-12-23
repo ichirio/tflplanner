@@ -1,0 +1,79 @@
+spec_version: 3
+id: 14.1.2
+kind: table
+label: Demographic and Baseline Characteristics
+template:
+  name: tflspec_v1/t_dm_baseline
+  from: ADSL
+  by: TRT01P
+  total: true
+  missing_row: false
+  continuous:
+    - AGE
+    - BMIBL
+  categorical:
+    - AGEGR1
+    - SEX
+    - RACE
+    - ETHNIC
+    - ECOGBL
+  labels:
+    AGE: Age (years)
+    AGEGR1: Age group, n (%)
+    BMIBL: Body mass index (kg/m2)
+    SEX: Sex, n (%)
+    RACE: Race, n (%)
+    ETHNIC: Ethnicity, n (%)
+    ECOGBL: Baseline ECOG performance status, n (%)
+  formats:
+    AGE:mean: 1.0
+    AGE:sd: 2.0
+    AGE:median: 1.0
+    AGE:min: 0.0
+    AGE:max: 0.0
+    BMIBL:mean: 1.0
+    BMIBL:sd: 2.0
+    BMIBL:median: 1.0
+    BMIBL:min: 1.0
+    BMIBL:max: 1.0
+  population: FAS
+codelists:
+  SEX:
+    - value: M
+    - value: F
+  RACE:
+    - value: ASIAN
+    - value: BLACK OR AFRICAN AMERICAN
+    - value: WHITE
+    - value: OTHER
+  ETHNIC:
+    - value: HISPANIC OR LATINO
+    - value: NOT HISPANIC OR LATINO
+    - value: NOT REPORTED
+  ECOGBL:
+    - value: '0'
+    - value: '1'
+    - value: '2'
+  AGEGR1:
+    - value: <65
+    - value: '>=65'
+content:
+  # shell: n (xx.x%); a zero count is "0"; a percent above 0 and below 0.05 is "<0.1%"
+  - plan_cells:
+      categorical:
+        - !r n == 0 ~ "0"
+        - !r p %in% c(1, 100) ~ "{n} (100.0%)"
+        - !r p > 0 & p < 0.0005 ~ "{n} (<0.1%)"
+        - '{n} ({p:.1f%}%)'
+page:
+  footnotes:
+    '1':
+      left: 'Source: ADSL; Data cut-off: {DATACUT}'
+    '2':
+      left: Percentages are based on the number of subjects in the population in each
+        column (N).
+    '3':
+      left: SD = Standard deviation. ECOG = Eastern Cooperative Oncology Group.
+    '4':
+      left: Subjects are analysed according to the randomised treatment.
+

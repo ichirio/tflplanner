@@ -1,0 +1,36 @@
+outputs:
+  - id: 14.1.1
+    kind: table
+    label: Demographic and Baseline Characteristics
+    population: SAF
+  - id: 14.1.2
+    kind: table
+    label: Demographic and Baseline Characteristics
+    population: FAS
+  - id: 14.2.1
+    kind: figure
+    label: Kaplan-Meier Plot of Progression-Free Survival
+    population: FAS
+  - id: 14.3.1.1
+    kind: table
+    label: Treatment-Emergent Adverse Events by System Organ Class and Preferred Term
+    population: SAF
+  - id: 14.3.1.2
+    kind: table
+    label: Serious Treatment-Emergent Adverse Events by System Organ Class and Preferred
+      Term
+    population: SAF
+  - id: 14.3.4.1
+    kind: table
+    label: Summary of Laboratory Parameters and Change from Baseline by Visit
+    population: SAF
+  - id: 14.3.4.2
+    kind: table
+    label: 'Shift Table of Laboratory Values: Baseline versus Worst Post-baseline
+      Normal Range Category'
+    population: SAF
+  - id: 16.2.7.1
+    kind: listing
+    label: Listing of Serious Adverse Events
+    population: SAF
+

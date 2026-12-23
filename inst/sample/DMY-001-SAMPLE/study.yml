@@ -1,0 +1,12 @@
+study_id: DMY-001-SAMPLE
+title: A Randomised, Double-Blind, Placebo-Controlled, Three-Arm Phase 2 Study of Drug A (10
+  mg and 20 mg Once Daily) versus Placebo in Adults with Advanced Solid Tumours
+compound: Drug A
+phase: '2'
+spec_version: 3
+settings:
+  output_path: output/tfl
+  program_dir: programs/tfl
+  file: '{output_id}.rtf'
+keys:
+  id: USUBJID

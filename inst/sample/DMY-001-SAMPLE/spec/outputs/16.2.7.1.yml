@@ -1,0 +1,89 @@
+spec_version: 3
+id: 16.2.7.1
+kind: listing
+label: Listing of Serious Adverse Events
+template:
+  name: tflspec_v1/l_records
+  from: ADAE
+  subject_from: ADSL
+  max_rows: 28
+  where: !r AESER == "Y"
+  subject_vars:
+    - AGE
+    - SEX
+  columns:
+    - vars: TRT01A
+      label: Treatment
+      width: 14.0
+    - vars: USUBJID
+      label: Subject ID
+      width: 17.0
+    - vars: AGESEX
+      label: Age/Sex
+      width: 7.0
+    - vars:
+        - AEBODSYS
+        - PTTXT
+        - AETERM
+      label: |-
+        System Organ Class/
+        Preferred Term/
+        Verbatim Term
+      width: 32.0
+    - vars: STARTTXT
+      label: |-
+        Start Date
+        (Study Day)
+      width: 17.0
+    - vars: ENDTXT
+      label: |-
+        End Date
+        (Study Day)
+      width: 17.0
+    - vars: AESEV
+      label: Severity
+      width: 10.0
+    - vars: RELTXT
+      label: Related
+      width: 8.0
+    - vars: AEACN
+      label: Action Taken
+      width: 18.0
+    - vars: AEOUT
+      label: Outcome
+      width: 12.0
+  sort:
+    - TRT01AN
+    - USUBJID
+    - ASTDT
+    - AEDECOD
+  population: SAF
+data:
+  - id: adsl_sub
+    from: ADSL
+    population: SAF
+  - id: lst_sub
+    from: ADAE
+    subjects_in: adsl_sub
+    derive: !r 'AGESEX = paste0(AGE, "/", SEX) | PTTXT = paste0(AEDECOD, ifelse(TRTEMFL
+      == "Y", "", " #")) | STARTTXT = ifelse(is.na(ASTDT), "", paste0(format(ASTDT,
+      "%Y-%m-%d"), " (", ASTDY, ")")) | ENDTXT = ifelse(is.na(AENDT), "", paste0(format(AENDT,
+      "%Y-%m-%d"), " (", AENDY, ")")) | RELTXT = ifelse(AEREL == "RELATED", "Yes",
+      "No")'
+    arrange:
+      - TRT01AN
+      - USUBJID
+      - ASTDT
+      - AEDECOD
+content:
+  - plan_style:
+      cell_valign: top
+page:
+  footnotes:
+    '1':
+      left: 'Source: ADAE; Data cut-off: {DATACUT}'
+    '2':
+      left: '# Not treatment-emergent.'
+    '3':
+      left: Study day is relative to the first dose of study drug (Day 1).
+

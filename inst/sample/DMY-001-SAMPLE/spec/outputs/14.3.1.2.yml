@@ -1,0 +1,46 @@
+spec_version: 3
+id: 14.3.1.2
+kind: table
+label: Serious Treatment-Emergent Adverse Events by System Organ Class and Preferred
+  Term
+template:
+  name: tflspec_v1/t_hierarchy
+  from: ADAE
+  subject_from: ADSL
+  by: TRT01A
+  where: !r TRTEMFL == "Y" & AESER == "Y"
+  any_row_label: Subjects with at least one serious TEAE
+  heading:
+    - System Organ Class
+    - '  Preferred Term'
+  sort_column: Drug A 20 mg
+  value_header: |-
+    {col}
+    (N={n})
+  empty_text: No serious TEAEs reported.
+content:
+  # shell: n (xx.x%); a zero count is "0"; a percent above 0 and below 0.05 is "<0.1%"
+  - plan_cells:
+      categorical:
+        - !r n == 0 ~ "0"
+        - !r p %in% c(1, 100) ~ "{n} (100.0%)"
+        - !r p > 0 & p < 0.0005 ~ "{n} (<0.1%)"
+        - '{n} ({p:.1f%}%)'
+page:
+  footnotes:
+    '1':
+      left: 'Source: ADAE; Data cut-off: {DATACUT}'
+    '2':
+      left: TEAE = treatment-emergent adverse event (ADAE.TRTEMFL = 'Y').
+    '3':
+      left: Subjects with more than one event within a SOC or PT are counted only
+        once in that SOC or PT.
+    '4':
+      left: Percentages are based on the number of subjects in the Safety Analysis
+        Set in each column (N).
+    '5':
+      left: Adverse events are coded with the Example Pharma AE Dictionary, version
+        1.0.
+    '6':
+      left: Subjects are analysed according to the treatment actually received.
+

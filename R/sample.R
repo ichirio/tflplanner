@@ -1,34 +1,50 @@
 # The sample study that ships with tflplanner.
 #
-# inst/sample/SAMPLE-01 holds what a study folder needs to be registered
-# (study.yml, spec/, data/), edited by hand (its YAML is the one source;
-# data-raw/make-sample-data.R makes only the ADaM data) on
-# tflspec's oncology sample study XYZ-ONC-01 (simulated ADaM data: tflspec::adsl,
-# adae, advs, adtte).  It is copied into
-# the studies folder a user sets up -- never into a developer's test
-# studies -- and made there: its programs, its study ARD, its reports.
+# inst/sample/DMY-001-SAMPLE is the finished answer of the AI sample's study
+# (DMY-001, tfl_ai_sample_study()): its SPEC (study.yml, spec/) and the
+# results of its reports (results/: the ARD and the RTFs of one official run).
+# No data, no series copy, no programs ship with it: create_sample_study()
+# writes the data from the AI sample's generator, copies the series from the
+# installed tflspec and writes the programs by saving the study.  The
+# reports are the ones the SPEC's outputs folder has: no list of ids is
+# kept anywhere else (data-raw/make-sample-study.R rebuilds the results).
+#
+# inst/sample/SAMPLE-01 is the study the tests are written on (about 110 test
+# files): a fixture, made by .create_sample01() and not offered to a user.
+# Its YAML is the one source (data-raw/make-sample-data.R makes only the ADaM
+# data) on tflspec's oncology sample study XYZ-ONC-01 (simulated ADaM data:
+# tflspec::adsl, adae, advs, adtte).
+#
+# Both are copied into the studies folder a user sets up -- never into a
+# developer's test studies -- and made there: their programs, and for the
+# finished study its results.
 
-.sample_id <- "SAMPLE-01"
+.sample_id <- "DMY-001-SAMPLE"
+.sample01_id <- "SAMPLE-01"
 
 #' Add the sample study
 #'
 #' Copies tflplanner's sample study into a studies folder and registers it:
-#' the simulated oncology study XYZ-ONC-01 of 'tflspec' (Drug X vs Control:
-#' its ADSL with the screen failures, ADAE, ADVS's systolic blood pressure
-#' and ADTTE), the ARD definition, five tables made
-#' from one study ARD, a listing and two figures -- every step, from the ARD
-#' to the reports, defined in the app and written as the YAML spec
-#' (`spec/`).  With
-#' `run = TRUE` it then makes them -- the ARD programs and the report
-#' programs, as an official run with its batch folder (see [run_batch()])
-#' -- so the study opens with its ARD and RTFs in place.
-#' [setup_tflplanner()]`(sample = TRUE)` does this at setup, and the app's
-#' *New study* dialog under a study ID of your own.
+#' the fictional study DMY-001 of Example Pharma (Placebo, Drug A 10 mg and
+#' Drug A 20 mg), finished -- the answer to the AI sample's materials
+#' ([create_ai_sample_study()]).  It holds the SPEC of the reports the AI
+#' sample's table of contents lists (demographics, adverse events, laboratory
+#' tables, a Kaplan-Meier figure and a listing), the ADaM data, the study's
+#' copy of the template series, and the results of one official run of every
+#' report, so the study opens with its reports made and current.  Changing a
+#' report's SPEC marks that report, and no other, to be made again.
+#'
+#' With `run = FALSE` the study is made without its results: the SPEC and the
+#' data only, every report still to be run ([run_batch()]).
+#' [setup_tflplanner()]`(sample = TRUE)` adds the sample at setup, and the
+#' app's *New study* dialog under a study ID of your own.  The data are SAS
+#' transport files, so this needs the haven package.
 #'
 #' @param root The studies folder (default: where new studies go, see
 #'   [setup_tflplanner()]).
-#' @param run Make the ARD and the reports (needs 'cards' and 'cardx').
-#' @param study_id The new study's ID (default `SAMPLE-01`).
+#' @param run Put the results of the reports in place (default), or leave
+#'   the study with none.
+#' @param study_id The new study's ID (default `DMY-001-SAMPLE`).
 #' @param title,short_title,compound,phase,description The study's fields; `NULL`
 #'   keeps the sample's.
 #' @param home tflplanner's home.
@@ -39,8 +55,8 @@
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec files)
-#' s <- create_sample_study(run = FALSE)  # run = TRUE makes its ARD and reports too
+#' # (a few seconds: it writes the study's spec files and data)
+#' s <- create_sample_study(run = FALSE)  # run = TRUE puts its results in too
 #' list_studies()
 #' }
 #' options(old)
@@ -50,8 +66,33 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
                                 compound = NULL, phase = NULL,
                                 description = NULL, short_title = NULL,
                                 home = tflplanner_home()) {
-  src <- system.file("sample", .sample_id, package = "tflplanner")
+  .sample_make(.sample_id, root, run, study_id, title, compound, phase,
+               description, short_title, home)
+}
+
+# The study the tests are written on, as create_sample_study() was before
+# the one sample (inst/sample/SAMPLE-01).  `run = TRUE` makes its ARD and
+# reports by an official run, as before.
+.create_sample01 <- function(root = studies_root(home), run = TRUE,
+                             study_id = .sample01_id, title = NULL,
+                             compound = NULL, phase = NULL,
+                             description = NULL, short_title = NULL,
+                             home = tflplanner_home()) {
+  .sample_make(.sample01_id, root, run, study_id, title, compound, phase,
+               description, short_title, home)
+}
+
+# One sample study (`kind`: its folder in inst/sample) made in a studies
+# folder
+.sample_make <- function(kind, root, run, study_id, title, compound, phase,
+                         description, short_title, home) {
+  src <- system.file("sample", kind, package = "tflplanner")
   if (!nzchar(src)) stop("The sample study is not installed.", call. = FALSE)
+  answer <- identical(kind, .sample_id)
+  if (answer && !requireNamespace("haven", quietly = TRUE)) {
+    stop("The sample study's data are SAS transport files: install the haven package ",
+         "(install.packages(\"haven\")).", call. = FALSE)
+  }
   .check_pair()
   study_id <- .check_study_id(study_id)
   if (!is.null(.read_state(study_id, home))) {
@@ -67,10 +108,12 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
   # same call can be run again
   made <- FALSE
   on.exit(if (!made) .sample_undo(study_id, path, home), add = TRUE)
-  for (f in list.files(src, recursive = TRUE, all.files = TRUE)) {
-    to <- if (identical(f, paste0(.sample_id, ".Rproj"))) {
-      paste0(study_id, ".Rproj")
-    } else f
+  # (the finished sample's results are put in after its programs: they are
+  # no part of its SPEC)
+  files <- list.files(src, recursive = TRUE, all.files = TRUE)
+  files <- files[!grepl("^results/", files)]
+  for (f in files) {
+    to <- if (identical(f, paste0(kind, ".Rproj"))) paste0(study_id, ".Rproj") else f
     dir.create(file.path(path, dirname(to)), recursive = TRUE,
                showWarnings = FALSE)
     file.copy(file.path(src, f), file.path(path, to))
@@ -80,6 +123,8 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
   }
   rproj <- file.path(path, paste0(study_id, ".Rproj"))
   if (!file.exists(rproj)) writeLines(.rproj, rproj)
+  # the finished sample's data: the AI sample's, written by the same code
+  if (answer) .ai_sample_write_adam(file.path(path, study_layout()[["adam"]]))
   # the study's own ID and fields
   meta <- .read_meta(path)
   meta$study_id <- study_id
@@ -94,17 +139,25 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
   # installed tflspec does not read it, the two packages do not belong
   # together (1-1-2-1), whatever the error says
   s <- tryCatch({
-    invisible(tfl_copy_templates(path))
+    if (answer) {
+      .sample_series_copy(path)
+    } else {
+      invisible(tfl_copy_templates(path))
+    }
     s <- register_study(path, home)
-    s <- .sample_study_words(s)
+    if (!answer) s <- .sample_study_words(s)
     save_study(s, home = home)
   }, error = function(e) {
     lang <- .console_language()
     stop(.pair_condition(tr("The installed tflspec does not read tflplanner's own sample study.", lang),
                          detail = conditionMessage(e), lang = lang))
   })
+  # (results that cannot be put in leave no study either)
+  if (answer && run) .sample_place_results(s, src)
   made <- TRUE
-  if (run) {
+  if (answer) {
+    if (run) message("The sample study's results are in place: its reports are made and current.")
+  } else if (run) {
     miss <- .sample_missing()
     if (length(miss)) {
       message("The sample study is in place; to make its ARD and reports, ",
@@ -120,6 +173,39 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
   }
   message("The sample study: ", path)
   invisible(s)
+}
+
+# The finished sample's copy of the series (spec/series/tflspec_v1): the
+# installed tflspec's series, copied as every study's is
+# (tfl_copy_templates()), then the sample's own edits (inst/sample/
+# DMY-001-SAMPLE/series-edits.yml: its A4 page styles and the km figure's
+# size).  There is no hand-kept copy to drift: when a tflspec change
+# touches an edited place, the copy stops here and names the file.
+.sample_series <- "tflspec_v1"
+
+.sample_series_copy <- function(path) {
+  invisible(tfl_copy_templates(path, series = .sample_series))
+  edits <- system.file("sample", .sample_id, "series-edits.yml", package = "tflplanner")
+  edits <- tflspec::.yaml_read(edits)
+  dir <- file.path(.series_copy_root(path), .sample_series)
+  for (f in names(edits)) {
+    file <- file.path(dir, f)
+    txt <- paste(readLines(file, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+    for (e in edits[[f]]) {
+      from <- sub("\n$", "", e$from)
+      at <- gregexpr(from, txt, fixed = TRUE)[[1L]]
+      if (length(at) != 1L || at[1L] < 0L) {
+        stop("The sample study's own edit of ", file.path(.sample_series, f),
+             " does not fit tflspec's copy any more (found ", sum(at > 0L),
+             " times, wanted once): ", substr(from, 1L, 60L),
+             " (inst/sample/", .sample_id, "/series-edits.yml)", call. = FALSE)
+      }
+      txt <- paste0(substr(txt, 1L, at[1L] - 1L), sub("\n$", "", e$to),
+                    substr(txt, at[1L] + nchar(from), nchar(txt)))
+    }
+    writeLines(txt, file)
+  }
+  invisible(dir)
 }
 
 # Remove a sample study that stopped half-way: its registration (if it got
@@ -185,3 +271,97 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
   "# Warnings are printed as they happen, so the run's log shows where",
   "options(warn = 1)"),
   collapse = "\n")
+
+# ---- the finished sample's results -------------------------------------------
+#
+# inst/sample/DMY-001-SAMPLE/results/ holds what one official run of the
+# reports made: ard/report/<id>.rds and <id>.csv (a report's ARD and its
+# record) and tfl/<file>.rtf.  create_sample_study() puts them where an
+# official run leaves them, in a batch folder (runs/<date>_<time>_all/), and
+# writes the fingerprints of THIS study's files into the records, with the
+# functions the app reads them with: the definition's (.ard_hash_now()), the
+# setup's (.study_setup_hash(), .report_setup_hash()) and the programs'
+# md5s.  A report is then "current" because it is, not because a file says
+# so: change a report's SPEC and only that report is to be made again.
+# Which reports there are is read from the study's SPEC, never listed here.
+
+.sample_place_results <- function(study, src) {
+  p <- study$planner
+  root <- study$path
+  lay <- study_layout()
+  res <- file.path(src, "results")
+  ids <- p$outputs$output_id
+  info <- lapply(stats::setNames(ids, ids), function(id) report_info(p, id))
+  stamp <- format(Sys.time(), "%Y%m%d_%H%M%S_all")
+  d <- file.path(root, lay[["runs"]], stamp)
+  ard_dir <- file.path(d, "output", "ard", "report")
+  tfl_dir <- file.path(d, lay[["tfl"]])
+  for (x in c(ard_dir, tfl_dir)) dir.create(x, recursive = TRUE, showWarnings = FALSE)
+  copy <- function(from, to) {
+    if (!isTRUE(file.copy(from, to, overwrite = TRUE))) {
+      stop("Could not copy the sample study's result ", from, " to ", to, ".", call. = FALSE)
+    }
+  }
+  # the reports' ARDs, with their records as THIS study's functions read them
+  rds <- list.files(file.path(res, "ard", "report"), "[.]rds$", full.names = TRUE)
+  ard_ids <- ids[ids %in% sub("[.]rds$", "", basename(rds))]
+  setup <- .study_setup_present(root)
+  recs <- lapply(ard_ids, function(id) {
+    copy(file.path(res, "ard", "report", paste0(id, ".rds")), ard_dir)
+    r <- utils::read.csv(file.path(res, "ard", "report", paste0(id, ".csv")),
+                         colClasses = "character")
+    r$definition <- .ard_hash_now(study, id)
+    for (k in c("company", "setup", "user")) {
+      r[[k]] <- if (k %in% names(setup)) .setup_md5(setup[[k]]) else ""
+    }
+    utils::write.csv(r, file.path(ard_dir, paste0(id, ".csv")), row.names = FALSE)
+    r
+  })
+  if (length(recs)) {
+    saveRDS(do.call(dplyr::bind_rows, lapply(file.path(ard_dir, paste0(ard_ids, ".rds")), readRDS)),
+            file.path(d, "output", "ard", "ard.rds"))
+    utils::write.csv(do.call(rbind, recs), file.path(d, "output", "ard", "ard_status.csv"),
+                     row.names = FALSE)
+  }
+  # the reports' RTFs, and the study setup each was made with
+  now <- .report_setup_hash(root)
+  built <- utils::read.csv(file.path(res, "tfl", .report_status_name), colClasses = "character")
+  built <- built[match(ids, built$output_id), , drop = FALSE]
+  built$output_id <- ids
+  built$setup <- now
+  built$ard <- vapply(ids, function(id) {
+    need <- tryCatch(.fig_ard_need(p, id), error = function(e) NA_character_)
+    if (is.na(need)) "" else .ard_hash_now(study, need)
+  }, "")
+  for (id in ids) copy(file.path(res, "tfl", info[[id]]$file), file.path(tfl_dir, info[[id]]$file))
+  utils::write.csv(built, file.path(tfl_dir, .report_status_name), row.names = FALSE)
+  # the run's record: what ran (the programs' md5s), and the batch's end
+  prog <- function(part, id) file.path(lay[[paste0("programs_", part)]],
+                                       if (part == "tfl") info[[id]]$program else paste0(id, ".R"))
+  Sys.sleep(1)  # the run ends after the programs' files, by their times
+  t0 <- format(Sys.time(), "%Y-%m-%d %H:%M:%S")
+  row <- function(part, id) {
+    f <- prog(part, id)
+    data.frame(part = part, program = f, output_id = id, status = "OK", errors = 0L, warnings = 0L,
+               note = "", started = t0, seconds = 0, md5 = unname(tools::md5sum(file.path(root, f))),
+               log = NA_character_,
+               empty = if (part == "tfl") built$empty[match(id, built$output_id)] else "",
+               stringsAsFactors = FALSE)
+  }
+  rows <- do.call(rbind, c(lapply(ard_ids, function(id) row("ard", id)),
+                           lapply(ids, function(id) row("tfl", id))))
+  utils::write.csv(rows, file.path(d, "run.csv"), row.names = FALSE)
+  writeLines(c(paste("Batch    :", stamp),
+               "Kind     : run",
+               paste("Study    :", study$meta$study_id),
+               "Runs     : ard, tfl",
+               paste("Started  :", t0),
+               paste("Finished :", t0),
+               "Source   : the sample study's shipped results",
+               paste0("Result   : ", nrow(rows), " of ", nrow(rows), " program(s) without error"),
+               "Errors   : 0",
+               "Warnings : 0",
+               "Verified : yes"),
+             file.path(d, "batch.txt"))
+  invisible(d)
+}
