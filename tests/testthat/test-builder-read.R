@@ -39,3 +39,19 @@ test_that("a template's R value labels are no heading: not copied into content, 
   expect_true(any(grepl("SEX: !r study$codelists$SEX", txt, fixed = TRUE)))
   expect_false(any(grepl("SEX: study$codelists$SEX", txt, fixed = TRUE)))
 })
+
+test_that("a function that makes the whole plan (sample_dm_fn's content): no table_plan() is written beside it", {
+  skip_if_not_installed("tflspec")
+  .cards_scope_set(list(template = list(name = "tflspec_v1/sample_dm_fn")))
+  on.exit(.cards_scope_set(NULL), add = TRUE)
+  its <- list(list(fn = "normalize_ard", args = list()), list(fn = "sample_dm_table", args = list(by = "TRT01A")))
+  expect_true(.content_makes_plan(its))
+  expect_false(.content_makes_plan(list(list(fn = "table_plan", args = list()), list(fn = "plan_cells", args = list()))))
+  vr <- .builder_vars_rows(its, NULL)
+  # (the table's key, as read from the ARD)
+  tb <- data.frame(cols = "TRT01A", rows = "group = variable", label = NA_character_)
+  fns <- function(its) .content_fns(.builder_items_from_rows(its, tb, vr, vr))
+  expect_false("table_plan" %in% fns(its))
+  # ... a table with none of its own, and no such function: written, as before
+  expect_true("table_plan" %in% fns(its[1L]))
+})
