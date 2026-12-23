@@ -271,6 +271,7 @@ test_that("a form keeps the spaces typed: quoted in the sheet, shown without", {
   expect_identical(.text_to_cell("  Total"), "\"  Total\"")
   expect_identical(.text_to_cell("Total "), "\"Total \"")
   expect_identical(.text_to_cell("Total"), "Total")
+  expect_identical(.text_to_cell(" "), "\" \"")
   expect_identical(.text_to_cell("\"  Total\""), "\"  Total\"")
   expect_identical(.text_from_cell(c("\"  Total\"", "Total", NA)),
                    c("  Total", "Total", NA))

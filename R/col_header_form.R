@@ -12,9 +12,10 @@
 # trailing spaces count only inside quotes ("  Total"), so that the stray
 # spaces of a pasted cell do not print.  A form shows the text without the
 # quotes and writes it back quoted when it starts or ends with a space:
-# spaces typed in a form are not dropped.
+# spaces typed in a form are not dropped (a cell of a space alone: nothing
+# printed there, over a line that prints elsewhere).
 .text_to_cell <- function(x) {
-  if (is.null(x) || !length(x) || is.na(x[1L]) || !nzchar(trimws(x[1L]))) return(x)
+  if (is.null(x) || !length(x) || is.na(x[1L]) || !nzchar(x[1L])) return(x)
   if (grepl("^[\"'].*[\"']$", x) || !grepl("^\\s|\\s$", x)) return(x)
   paste0("\"", x, "\"")
 }

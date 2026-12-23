@@ -110,7 +110,7 @@
         pv <- tryCatch(preview_now(), error = function(e) NULL)
         hd <- if (length(pv$pages) && identical(pv$id, current())) pv$pages[[1L]]$col_header
         lines <- shiny::isolate(hda$lines)
-        if (length(hd) != length(lines)) return(NULL)
+        if (length(hd) != length(lines) || i > length(lines)) return(NULL)
         tab <- hda_tab(lines)
         if (!is.null(tab) && header_uses_tokens(lines[[i]])) header_printed(hd[[i]], tab)
       })

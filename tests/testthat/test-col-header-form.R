@@ -383,3 +383,21 @@ test_that("a preset with the report's own header lines writes no change", {
   expect_identical(w$fn, "plan_col_header")
   expect_false(.same_header(.header_df(w$args$header), rows))
 })
+
+test_that("a header with a blank over one column is read and written as it was", {
+  cells <- list(list(line = "1", cols = "row_label", text = "Characteristic"),
+                list(line = "1", cols = ".values", span = "SEX", text = "{col2} (N={n})"),
+                list(line = "1", cols = "SEX = Total", text = " "))
+  keys <- c("TRT01A", "SEX")
+  expect_identical(.header_list(header_write(header_read(.header_df(cells), keys))), cells)
+  # the blank cell has the column of its own, the others stay the line's
+  tab <- header_columns(list(TRT01A = c("X", "Y", "Total"), SEX = c("F", "M", "Total")),
+                        c("row_label", "X____F", "X____M", "Y____F", "Y____M", "Total____Total"))
+  lay <- header_layout(header_read(.header_df(cells), keys)[[1L]], tab)
+  expect_identical(vapply(lay, function(x) c(x$k, x$from, x$to), integer(3)),
+                   cbind(1:3 * c(1L, 0L, 0L) + c(0L, 1L, 1L), c(2L, 2L, 5L), c(3L, 6L, 6L)))
+  # the line each variable has alone may not go
+  expect_identical(header_line_needs(2L, data.frame(line = c(1, 2), variable = keys)), keys)
+  expect_identical(header_line_needs(3L, data.frame(line = c(1, 2, 3), variable = c("SEX", "SEX", NA))),
+                   c(NA_character_, NA_character_, NA_character_))
+})
