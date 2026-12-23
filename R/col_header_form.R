@@ -128,6 +128,12 @@ header_read <- function(rows, keys = character()) {
       cell <- list(at = trimws(strsplit(as.character(d$cols[i]), "|", fixed = TRUE)[[1L]]),
                    span = as.character(d$span[i]), text = .text_from_cell(as.character(d$text[i])))
       for (k in .header_style) cell[[k]] <- as.character(d[[k]][i])
+      # ("false" is no style: as the fields say it, so that a header only
+      # opened is written back as it was read)
+      if (!.no_text(cell$bold)) cell$bold <- if (tolower(cell$bold) %in% "true") "TRUE" else NA_character_
+      for (k in intersect(c("border_top", "border_bottom"), names(cell))) {
+        if (tolower(cell[[k]]) %in% "false") cell[[k]] <- NA_character_
+      }
       cell
     })
     ok <- vapply(cells, function(x) {
@@ -379,6 +385,9 @@ header_act <- function(lines, a, tab, num) {
   } else if (!is.na(j) && j >= 1L && j <= length(lines)) {
     lines[c(i, j)] <- lines[c(j, i)]
   }
+  # (a line whose cells were made anew gets a new number: its places' fields
+  # are named by it, and an old field would say its old text back)
+  if (a$act %in% c("mode", "join", "split")) lines[[i]]$uid <- NULL
   lines <- header_number(lines, tab, num)
   sel <- NULL
   if (a$act %in% c("join", "split")) {
@@ -668,7 +677,9 @@ header_uses_tokens <- function(line) {
 # them ({col}; {col1}, {col2} ... of several); NULL: the table is not split by
 # these variables (yet)
 header_levels <- function(tokens, keys) {
-  if (is.null(tokens) || !length(keys)) return(NULL)
+  if (is.null(tokens)) return(NULL)
+  # (a table no variable splits: its one block of value columns)
+  if (!length(keys)) return(list())
   tk <- if (length(keys) > 1L) sprintf("{col%d}", seq_along(keys)) else "{col}"
   at <- match(tk, tokens$token)
   if (anyNA(at) || (length(keys) == 1L && "{col1}" %in% tokens$token)) return(NULL)
@@ -696,6 +707,19 @@ header_names <- function(lines, keys) {
 header_lost <- function(old, new, keys) {
   named <- function(l) stats::na.omit(header_names(l, keys)$variable)
   setdiff(named(old), named(new))
+}
+
+# The lines as typed, a line put back as it was (`old`, the same lines) when
+# without it a column variable would have no line
+header_guard <- function(old, new, keys) {
+  if (!length(new) || length(old) != length(new) || !length(header_lost(old, new, keys))) return(new)
+  was <- header_names(old, keys)
+  now <- header_names(new, keys)
+  for (i in seq_along(new)) {
+    v <- function(d) d$variable[d$line %in% i]
+    if (length(setdiff(v(was), v(now)))) new[[i]] <- old[[i]]
+  }
+  new
 }
 
 # A template report's header as it is now: its cells, the automatic ones, its

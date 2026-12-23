@@ -424,3 +424,26 @@ test_that("a line is named by its variable, and an edit that loses it is known",
   expect_identical(header_lost(l, l[-3L], keys), character())
   expect_identical(header_lost(l, l[-1L], keys), "TRT01A")
 })
+
+test_that("a text typed over does not take a column variable's line away, and an old field says nothing back", {
+  keys <- "TRT01A"
+  tab <- header_columns(list(TRT01A = c("Drug X", "Placebo")))
+  n <- 0L
+  num <- function() n <<- n + 1L
+  l <- header_number(header_read(.header_df(list(
+    list(line = "1", cols = ".values", span = "each", text = "{col}", bold = "false"),
+    list(line = "2", cols = "row_label", text = "Item"))), keys), tab, num)
+  typed <- l
+  typed[[1L]]$cells[[1L]]$text <- "Drug"
+  typed[[2L]]$cells[[1L]]$text <- "Variable"
+  kept <- header_guard(l, typed, keys)
+  expect_identical(kept[[1L]]$cells[[1L]]$text, "{col}")
+  expect_identical(kept[[2L]]$cells[[1L]]$text, "Variable")
+  # bold "false" is no style: read and written, the header is the same
+  expect_true(is.na(header_write(l)$bold[1L]))
+  # the value columns of a line made anew: its fields have new names
+  x <- header_act(l, list(act = "mode", i = 2L, j = 0L, v = "none"), tab, num)
+  expect_false(identical(x$lines[[2L]]$uid, l[[2L]]$uid))
+  # a table no variable splits has its one block of value columns
+  expect_identical(header_levels(data.frame(token = "{n}"), character()), list())
+})

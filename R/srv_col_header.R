@@ -14,7 +14,7 @@
     if (!length(pv$pages)) return()
     now <- list(id = pv$id, cols = names(pv$pages[[1L]]$data))
     if (identical(now, shiny::isolate(hdr_page()))) return()
-    bform$hdr <- shiny::isolate(hdr_now())
+    bform$hdr <- shiny::isolate(header_guard(bform$hdr, hdr_now(), hdr_keys()))
     hdr_page(now)
   })
   hdr_keys <- function() shiny::isolate(input[[bid("key")]]) %||% bform$st$key
@@ -59,7 +59,7 @@
           class = "small text-muted",
           t("This report's column header is more than the form shows (columns by position, one cell over columns apart): edit it as R on this card (plan_col_header())."))))
       }
-      grid <- header_grid_ui(lines, tab, bid, bform$hdr_sel, t,
+      grid <- header_grid_ui(lines, tab, bid, bform$hdr_sel, t, blur = TRUE,
                              needs = header_line_needs(length(lines), header_names(lines, keys)))
       shiny::tagList(
         head,
@@ -126,7 +126,7 @@
     bform_drawn()
     input[[bid("hdr_act")]]
   }, {
-    lines <- hdr_now()
+    lines <- header_guard(bform$hdr, hdr_now(), hdr_keys())
     r <- header_act(lines, input[[bid("hdr_act")]], hdr_tab(lines), hdr_num)
     shiny::req(!is.null(r))
     # (the line of a column variable stays: said, and drawn as it was)
@@ -188,7 +188,13 @@
     shiny::req(length(pr) == 1L, nzchar(pr), pr %in% names(header_presets()))
     shiny::removeModal()
     keys <- input[[bid("key")]] %||% bform$st$key
-    bform$hdr <- hdr_uid(header_read(header_presets()[[pr]], keys))
+    new <- header_read(header_presets()[[pr]], keys)
+    lost <- header_lost(bform$hdr, new, keys)
+    if (length(lost)) {
+      notify(sprintf(t("%s needs a line of its own in the header: not changed."), paste(lost, collapse = ", ")), "warning")
+      return()
+    }
+    bform$hdr <- hdr_uid(new)
     hdr_ver(hdr_ver() + 1L)
     # named as the list showed it (the key's name for "Arm")
     hp <- .header_preset_choices(length(bform$meta$hierarchy) > 0L,
@@ -196,6 +202,24 @@
     shown <- names(hp)[match(pr, hp)]
     notify(sprintf(t("The header is the preset %s now."), if (is.na(shown)) pr else shown))
   })
+  # (a text typed over that took a column variable's line away: not written
+  # (header_guard()), said once, and drawn as it was)
+  hdr_refused <- NULL
+  shiny::observe(builder_guard({
+    bform_drawn()
+    l <- hdr_now()
+    lost <- if (length(l)) header_lost(bform$hdr, l, hdr_keys())
+    if (!length(lost)) {
+      hdr_refused <<- NULL
+      return()
+    }
+    now <- header_write(l)
+    if (identical(now, hdr_refused)) return()
+    hdr_refused <<- now
+    notify(sprintf(t("%s needs a line of its own in the header: not changed."), paste(lost, collapse = ", ")), "warning")
+    bform$hdr <- shiny::isolate(hdr_uid(header_guard(bform$hdr, l, hdr_keys())))
+    shiny::isolate(hdr_ver(hdr_ver() + 1L))
+  }))
   bstate <- shiny::reactive(builder_guard({
     bform_drawn()
     shiny::req(builder_case() %in% c("ok", "hierarchy"),
@@ -268,7 +292,7 @@
          header = {
            hdr_ver()
            l <- hdr_now()
-           if (is.null(l)) "keep" else header_write(l)
+           if (is.null(l)) "keep" else header_write(header_guard(bform$hdr, l, ks))
          },
          col_header_values = if (!is.null(get("hdr_n"))) {
            v <- get("hdr_n")
