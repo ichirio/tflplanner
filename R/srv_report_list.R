@@ -52,7 +52,7 @@
     attr(d, "seq") <- mark_clock$n
     d
   })
-  # The rows as the list at the left (and the Review tab's) shows them: a moment after an edit or a
+  # The rows as the list at the left (and the Check tab's) shows them: a moment after an edit or a
   # save, when what was edited is on the screen (every report's row is worked
   # out again for them).  At once when a study is opened or its reports are
   # others (one added, renamed, taken out).  Option tflplanner.list_late: the
@@ -74,11 +74,11 @@
   })
   run_marks <- shiny::reactiveVal(NULL)
   # -- the review (#288) -----------------------------------------------------
-  # One review the whole app reads: the Review tab, the report head's
+  # One review the whole app reads: the Check tab, the report head's
   # counts, the picker's numbers, the analyses' badge.  The light one --
   # the definition, the catalogs, the facts of the data kept from the last
   # read, no file read -- made when a study is opened, 2 s after edits
-  # pause, after a save or an ARD made; "Review with the data" reads the
+  # pause, after a save or an ARD made; "Check with the data too" reads the
   # files whose facts are stale, "Check as the programs read it" adds the
   # deep check's rows (kept while the definition is the one checked).
   review_ver <- shiny::reactiveVal(0L)
@@ -131,15 +131,65 @@
   review_made <- function(res) {
     if (!is.null(res$error)) message("tflplanner: the review: ", res$error)
     review_rows(list(path = res$path, r = res$rows))
+    check_base(res)
   }
-  # what tflspec's check would stop on (4-2-1-2, R/check_bg.R): made by the
-  # worker after its review once the Review tab has been opened, the rows
-  # added as they come; the last ones stay till a report is checked again
-  check_on <- shiny::reactiveVal(FALSE)
-  shiny::observe(if (identical(input$nav, "review")) check_on(TRUE))
+  # the Check tab's list (4-2-1-2-1, -3): made when the user asks for it by
+  # its buttons, and kept with its time until asked
+  # again; opening the tab starts nothing.  The review's rows as they were
+  # then (`check_was`), and what tflspec's check would stop on (R/check_bg.R),
+  # a report at a time after them; a report's last rows stay till it is
+  # checked again.  An edit while it runs: it goes on with the study as it is
+  # now.  The marks at the reports are the review's own, made as before
+  check_ask <- shiny::reactiveVal(0L)
+  check_was <- shiny::reactiveVal(NULL)
   check_rows <- shiny::reactiveVal(NULL)
   check_left <- shiny::reactiveVal(NULL)
   check_wait <- shiny::reactiveVal(FALSE)
+  check_job <- new.env()
+  check_job$asked <- 0L
+  check_job$kept <- new.env(parent = emptyenv())
+  check_take <- function(x) {
+    check_rows(list(path = x$path, r = x$rows, places = x$places))
+    check_left(if (x$left > 0L) c(done = x$total - x$left, total = x$total))
+  }
+  # the review's rows of the study a check was asked for
+  check_base <- function(res) {
+    if (is.null(check_job$n) || res$n < check_job$n) return()
+    check_job$n <- NULL
+    check_was(list(path = res$path, p = check_job$p, r = res$rows, at = Sys.time()))
+  }
+  # the study sent to the worker: `s` as it is, checked too when `check`
+  check_send <- function(s, check) {
+    first <- if (check) list(first = shiny::isolate(input$target))
+    sent <- if (!is.null(review_bg)) {
+      tryCatch(.review_bg_send(review_bg, s, lang, check = first), error = function(e) NULL)
+    }
+    if (check) {
+      check_job$n <- sent %||% 0L
+      check_job$p <- s$planner
+      check_job$path <- s$path
+    }
+    if (!is.null(sent)) {
+      review_bg_wait(TRUE)
+      check_wait(check)
+      return()
+    }
+    # (no worker, or no process could be started: made here)
+    job <- list(n = 0L, study = s, lang = lang, home = tflplanner_home(), options = list(),
+                check = first)
+    res <- .review_bg_job(job)
+    if (!is.null(review_bg)) review_made(res)
+    if (check) {
+      check_base(res)
+      .check_bg_run(job, check_job$kept, made = attr(res$rows, "facts_made") %||% NA,
+                    give = check_take)
+    }
+  }
+  check_press <- function() {
+    check_peek(NULL)
+    shiny::isolate(check_ask(check_ask() + 1L))
+    if (is.null(review_bg)) check_send(shiny::isolate(current_study()), TRUE)
+  }
   shiny::observe({
     if (!check_wait()) return()
     shiny::invalidateLater(500)
@@ -152,28 +202,24 @@
       }
       return()
     }
-    check_rows(list(path = x$path, r = x$rows, places = x$places))
-    check_left(if (x$left > 0L) c(done = x$total - x$left, total = x$total))
+    check_take(x)
     if (x$left == 0L && x$n >= review_bg$n) check_wait(FALSE)
   })
-  # the study sent to the worker when what the review reads has changed
+  # the study sent to the worker when what the review reads has changed, or
+  # a check is asked for
   shiny::observe({
     if (is.null(review_bg) || !has_study() || !review_go() || !review_seen() ||
         review_hold()) return()
-    ask <- list(review_p(), review_ver(), rv$status_ver, rv$ard_ver, study_open(), check_on())
+    ask <- list(review_p(), review_ver(), rv$status_ver, rv$ard_ver, study_open(), check_ask())
     if (identical(ask, review_bg$ask)) return()
     review_bg$ask <- ask
     s <- shiny::isolate(current_study())
-    check <- if (check_on()) list(first = shiny::isolate(input$target))
-    sent <- tryCatch(.review_bg_send(review_bg, s, lang, check = check), error = function(e) NULL)
-    # (no process could be started: made here, as before)
-    if (is.null(sent)) {
-      review_made(.review_bg_job(list(n = 0L, study = s, lang = lang, home = tflplanner_home(),
-                                      options = list())))
-    } else {
-      review_bg_wait(TRUE)
-      if (!is.null(check)) check_wait(TRUE)
-    }
+    # (one still running goes on, in the same study)
+    going <- shiny::isolate(check_wait()) && identical(check_job$path, s$path)
+    if (!going) check_left(NULL)
+    check <- going || check_ask() > check_job$asked
+    check_job$asked <- check_ask()
+    check_send(s, check)
   })
   # ... and its rows taken as they come: looked for 4 times a second while
   # it makes them, not otherwise
@@ -213,21 +259,53 @@
     if (is.null(r)) return(NULL)
     s <- shiny::isolate(current_study())
     dp <- review_deep()
-    ck <- check_rows()
-    if (!is.null(ck) && !identical(ck$path, s$path)) ck <- NULL
-    more <- list(.check_files(rv$spec, s$planner$outputs$output_id, lang),
-                 if (!is.null(dp) && identical(dp$p, s$planner)) dp$rows,
-                 ck$r)
-    if (length(ck$places) || sum(vapply(more, NROW, 1L))) {
-      keep <- attributes(r)
-      keep <- keep[intersect(names(keep), c("facts_made", "facts_of", "off"))]
-      r <- .review_bind(c(list(.check_drop_same(r, ck$places)), more))
-      for (k in names(keep)) attr(r, k) <- keep[[k]]
-    }
+    r <- .review_with(r, list(.check_files(rv$spec, s$planner$outputs$output_id, lang),
+                              if (!is.null(dp) && identical(dp$p, s$planner)) dp$rows))
     review_last$r <- r
     r
   })
   session$userData$review_now <- review_now
+  # the last check of this study, as the Check tab lists it (NULL: none yet)
+  check_last <- shiny::reactive({
+    was <- check_was()
+    study_open()
+    if (is.null(was) || !has_study()) return(NULL)
+    s <- shiny::isolate(current_study())
+    if (!identical(was$path, s$path)) return(NULL)
+    dp <- review_deep()
+    ck <- check_rows()
+    if (!identical(ck$path, was$path)) ck <- NULL
+    .review_with(was$r, list(.check_files(rv$spec, was$p$outputs$output_id, lang),
+                             if (!is.null(dp) && identical(dp$p, was$p)) dp$rows, ck$r),
+                 ck$places)
+  })
+  # ... and what the tab lists: a report whose count was clicked has the items
+  # that count is of -- the review's, known already; nothing is checked -- and
+  # the last check's own, till a check is asked for
+  check_peek <- shiny::reactiveVal(NULL)
+  check_now <- shiny::reactive({
+    r <- check_last()
+    id <- check_peek()
+    if (is.null(id)) return(r)
+    now <- review_now()
+    if (is.null(now)) return(r)
+    now <- now[now$output_id %in% id, , drop = FALSE]
+    if (is.null(r)) return(now)
+    ck <- .review_place(check_rows()$r)
+    old <- r[!r$output_id %in% id | .review_place(r) %in% ck, , drop = FALSE]
+    .review_with(r[0L, , drop = FALSE], list(.check_drop_same(now, ck), old))
+  })
+  session$userData$check_now <- check_now
+  # ... when it was, whether the study has changed since, whether one runs
+  check_state <- shiny::reactive({
+    if (!has_study()) return(NULL)
+    none <- is.null(check_last())
+    review_p()
+    list(at = if (!none) check_was()$at,
+         changed = !none && !identical(check_was()$p, shiny::isolate(rv$p)),
+         running = check_wait(), left = check_left())
+  })
+  session$userData$check_state <- check_state
   review_counts <- shiny::reactive({
     if (review_wait() && !review_seen()) return(.review_counts_waiting())
     r <- review_now()
@@ -238,7 +316,7 @@
   # a row of the review, gone to: the report chosen, its page, the tabs,
   # the inputs (an analysis, an analysis data, a code list, a figure's
   # piece) and the grid's row flashed (R/review_ui.R)
-  # (called from the Review tab's module: run in the app's own session, so
+  # (called from the Check tab's module: run in the app's own session, so
   # the tabs it chooses are the app's, not ids inside the module)
   review_jump <- function(row) shiny::withReactiveDomain(session, {
     id <- row$output_id
@@ -256,17 +334,18 @@
   })
   session$userData$review_jump <- review_jump
   review_mod <- review_server(
-    "review", review = review_now, checking = check_left, rows = list_rows,
+    "review", review = check_now, state = check_state, rows = list_rows,
     jump = review_jump,
-    run_light = function() review_ver(review_ver() + 1L),
+    run_light = check_press,
     run_data = function() {
       s <- current_study()
       n <- max(1L, nrow(rv$p$ard$datasets))
-      shiny::withProgress(message = t("Reading the data for the review"), value = 0, {
+      shiny::withProgress(message = t("Reading the data for the check"), value = 0, {
         guarded(review_facts(s, progress = function(d)
           shiny::incProgress(1 / n, detail = d)))
       })
       review_ver(review_ver() + 1L)
+      check_press()
     },
     run_deep = function() {
       p <- rv$p
@@ -277,15 +356,18 @@
       rows <- .review_language(rows %||% .review_bind(list()), lang)
       review_deep(list(p = p, rows = rows))
       if (!nrow(rows)) notify(t("The definition reads without errors")) else
-        notify(t("The definition has errors (see the Review tab)"), "error")
+        notify(t("The definition has errors (see the Check tab)"), "error")
       review_ver(review_ver() + 1L)
+      check_press()
     },
     lang = lang)
-  # the report head's counts: to the Review tab, that report and level
+  # the report head's counts: to the Check tab, that report and level, its
+  # items there at once (check_now())
   shiny::observeEvent(input$review_goto, {
     g <- input$review_goto
     bslib::nav_select("nav", "review")
     review_mod$set_filter(g$id, g$level)
+    check_peek(g$id)
   })
 
   # (the list marks the report shown: while the study's unsaved changes

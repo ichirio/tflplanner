@@ -131,6 +131,17 @@
   paste(r$output_id, r$sheet, r$row, r$field, sep = "\r")
 }
 
+# The review's rows `r` and `more` (a list of rows), as one review; `places`:
+# those of the check (.check_drop_same())
+.review_with <- function(r, more, places = NULL) {
+  if (is.null(r) || !(length(places) || sum(vapply(more, NROW, 1L)))) return(r)
+  keep <- attributes(r)
+  keep <- keep[intersect(names(keep), c("facts_made", "facts_of", "off"))]
+  r <- .review_bind(c(list(.check_drop_same(r, places)), more))
+  for (k in names(keep)) attr(r, k) <- keep[[k]]
+  r
+}
+
 # The review's rows without the A01 the check says too ("... reads the
 # column X, which the data does not have"): one finding is one row, the
 # check's, which names the column meant.  A report not checked yet keeps

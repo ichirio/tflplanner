@@ -20,8 +20,8 @@
 #    .review_bg_main()   the worker's loop (in the process)
 #
 #  After a review the same process goes on with what tflspec's check would
-#  stop on (tfl_check_findings()), a report at a time, once the Review tab
-#  has been opened (4-2-1-2-1): R/check_bg.R.
+#  stop on (tfl_check_findings()), a report at a time, when the user asks
+#  for a check (4-2-1-2-1): R/check_bg.R.
 # ============================================================================
 
 # In the app (the tests' sessions review in the session, as before);
