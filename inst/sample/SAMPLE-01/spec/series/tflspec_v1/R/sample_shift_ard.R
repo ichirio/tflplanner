@@ -86,6 +86,9 @@ sample_shift_ard <- function(data, by, defs, param_var = "PARAMCD",
   }
   # (as t_shift's program: the missing level at baseline first)
   if (isTRUE(missing)) data[[baseline_var]] <- missing_level(data[[baseline_var]], missing_text)
+  # (and the missing category after baseline, a column of its own, only when
+  # a record lacks it: SR1376, as t_shift's SHIFT row makes it)
+  if (anyNA(data[[post_var]])) data[[post_var]] <- missing_level(data[[post_var]], missing_text)
   # the calls: the cells, and with the totals the Total row, the Total
   # column and their corner (the variables and the groups of each)
   calls <- list(list(by = c(by, param_var, post_var), variables = baseline_var))

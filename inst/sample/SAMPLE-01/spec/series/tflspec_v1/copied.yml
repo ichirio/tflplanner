@@ -28,8 +28,8 @@ R/sample_shift_ard.R:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-23 00:43:06
-  md5: e530db8c37e72b2ec82a9a32ef00914b
+  at: 2026-12-23 09:06:49
+  md5: 083067fc78b1b92cdcb9da0b5d408633
 ard_methods.yml:
   from:
     source: package
@@ -218,8 +218,8 @@ templates/t_shift.yml:
     source: package
     version: 0.0.24.9238
     template: t_shift
-  at: 2026-12-23 01:04:16
-  md5: 221e946cd0f015735aafd3a6c01503dd
+  at: 2026-12-23 09:06:49
+  md5: f3f43d9ea727438f31dab7cd225c7069
 templates/t_summary.yml:
   from:
     source: package
