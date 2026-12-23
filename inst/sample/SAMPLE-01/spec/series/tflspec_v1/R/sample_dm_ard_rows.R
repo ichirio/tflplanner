@@ -85,7 +85,8 @@ sample_dm_ard_rows <- function(data, by, defs, denominator = data, overall = FAL
       d[[v]] <- factor(x, levels = unique(c(lv, missing_text)))
     }
     d <- blank(d)
-    if (is.factor(d[[v]])) d[[v]] <- droplevels(d[[v]])
+    # (the missing row's own level of a factor stays, with 0: SR1378)
+    if (is.factor(d[[v]])) d[[v]] <- drop_unused_levels(d[[v]], if (isTRUE(missing)) missing_text)
     cards::ard_tabulate(d, by = dplyr::all_of(g), variables = dplyr::all_of(v),
                         denominator = denominator, statistic = ~ if (is.null(stats)) c("n", "N", "p") else stats)
   }

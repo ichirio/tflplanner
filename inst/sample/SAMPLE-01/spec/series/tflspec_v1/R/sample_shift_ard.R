@@ -116,7 +116,8 @@ sample_shift_ard <- function(data, by, defs, param_var = "PARAMCD",
     # (blanks as NA and the call's variable's unused levels dropped, over all
     # the records, as the program of t_shift's calls does)
     dl <- dplyr::mutate(data, dplyr::across(dplyr::where(is.character), ~ dplyr::na_if(.x, "")),
-                        dplyr::across(dplyr::any_of(cl$variables) & dplyr::where(is.factor), droplevels))
+                        dplyr::across(dplyr::any_of(cl$variables) & dplyr::where(is.factor),
+                                      ~ drop_unused_levels(.x, if (isTRUE(missing)) missing_text)))
     # the call, and with `overall` again without the groups, on the subjects of the groups
     for (whole in c(FALSE, if (isTRUE(overall)) TRUE)) {
       by_cl <- if (whole) setdiff(cl$by, by) else cl$by
