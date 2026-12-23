@@ -318,12 +318,16 @@ header_split <- function(line, p, tab) {
 .header_ul <- function(cell) !.no_text(cell$border_bottom) && cell$border_bottom != "none"
 
 # Every line and every cell gets a number of its own once (`num()`), kept when
-# they move; a cell over columns the table has no longer goes
+# they move.  A cell over a value no column has (KEY = value) stays: it prints
+# nothing, and the columns known may not be all (a Total before the preview is
+# made).  One over a column by its whole name (X____F) goes: the table stops on
+# it
 header_number <- function(lines, tab, num) {
   if (is.null(lines)) return(NULL)
   for (i in seq_along(lines)) {
     if (is.null(lines[[i]]$uid)) lines[[i]]$uid <- num()
     gone <- attr(header_layout(lines[[i]], tab), "gone")
+    gone <- Filter(function(k) any(grepl(.header_glue, lines[[i]]$cells[[k]]$at, fixed = TRUE)), gone)
     if (length(gone)) lines[[i]]$cells <- lines[[i]]$cells[-gone]
     for (k in seq_along(lines[[i]]$cells)) {
       if (is.null(lines[[i]]$cells[[k]]$uid)) lines[[i]]$cells[[k]]$uid <- num()

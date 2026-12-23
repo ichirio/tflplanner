@@ -401,3 +401,14 @@ test_that("a header with a blank over one column is read and written as it was",
   expect_identical(header_line_needs(3L, data.frame(line = c(1, 2, 3), variable = c("SEX", "SEX", NA))),
                    c(NA_character_, NA_character_, NA_character_))
 })
+
+test_that("a cell of a value the known columns have not is kept, one by a column's whole name is not", {
+  keys <- c("TRT01A", "SEX")
+  cells <- list(list(line = "1", cols = ".values", span = "SEX", text = "{col2}"),
+                list(line = "1", cols = "SEX = Total", text = " "),
+                list(line = "1", cols = "Z____F", text = "gone"))
+  tab <- header_columns(list(TRT01A = c("X", "Y"), SEX = c("F", "M")))
+  n <- 0L
+  l <- header_number(header_read(.header_df(cells), keys), tab, function() n <<- n + 1L)
+  expect_identical(.header_list(header_write(l)), cells[1:2])
+})
