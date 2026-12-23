@@ -461,4 +461,4 @@
 "The text in bold.","文字を太字にする。"
 "A rule above the cell.","セルの上に罫線を引く。"
 "A rule below the cell.","セルの下に罫線を引く。"
-"The whole column header, one row a cell (line, cols, span, text), as the tables sheet's col_header; empty for the series' style_table header card (the arm name line and the (N={n}) line there).","列見出しの全体。1 行 1 セル（line・cols・span・text）で、tables シートの col_header と同じ。空の時はシリーズの style_table の見出しのカード（群の名前の行と (N={n}) の行）。"
+"The whole column header, one row a cell (line, cols, span, text, and align, bold, border_top, border_bottom when wanted).  Absent or ~: the header the table's own arguments make (the group names over Characteristic and the (N={n}) line).","列見出し全体。1 行が 1 つのセル（line、cols、span、text、必要なら align、bold、border_top、border_bottom）です。省略するか ~ にすると、表の引数から作られる見出し（群名の行、その下に Characteristic と (N={n}) の行）になります。"

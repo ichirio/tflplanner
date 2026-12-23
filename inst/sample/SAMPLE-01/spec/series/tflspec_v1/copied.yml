@@ -10,8 +10,8 @@ R/sample_dm_table.R:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-13 00:47:36
-  md5: 8db9f94978f6dc272b2d028cdc16f39f
+  at: 2026-12-24 02:23:50
+  md5: 335960c6aeae64733bfe9b9fd4205def
 R/sample_km_legend_theme.R:
   from:
     source: package
@@ -127,8 +127,8 @@ templates/sample_dm_fn.yml:
     source: package
     version: 0.0.24.9238
     template: sample_dm_fn
-  at: 2026-12-22 20:05:43
-  md5: 923f49ff35aab59e3064685abe662ad4
+  at: 2026-12-24 02:23:50
+  md5: 7ec491753ce013dbd4c79dd7bf17be35
 templates/sample_dm_rows.yml:
   from:
     source: package
