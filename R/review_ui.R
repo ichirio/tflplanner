@@ -288,6 +288,9 @@ $(document).on('shiny:connected', function() {
     function focus(tries) {
       if (!x.grid) return;
       var el = document.getElementById(x.grid);
+      // (a grid in a folded box is drawn once the box is open)
+      var box = el && el.closest('details');
+      if (box && !box.open) box.open = true;
       var w = el && window.HTMLWidgets ? HTMLWidgets.find('#' + x.grid) : null;
       var hot = w && w.hot;
       if (!hot || !el.offsetParent) {

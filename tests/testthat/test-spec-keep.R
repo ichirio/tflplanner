@@ -331,7 +331,7 @@ test_that("a grid's quoted title keeps its spaces through the save and the progr
   new_study("S1", planner = p)
   shiny::testServer(server_for("S1"), {
     rv <- session$userData$rv
-    session$setInputs(target = "T1", nav = "make", step = "page")
+    session$setInputs(target = "T1", nav = "make", step = "page", page_sheets_open = TRUE)
     grid_edit(session, output, "hot_titles", 1L, "left", "\"  Indented title\"")
     session$setInputs(save = 1)
     q <- open_study("S1")$planner
