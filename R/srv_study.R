@@ -1740,7 +1740,8 @@
     if (!has_study()) return()
     keys <- input$std_cells_pick
     if (!length(keys)) return(notify(t("Tick the items to copy.")))
-    p2 <- guarded(copy_company_cells(rv$p, keys))
+    sc <- .cells_company_apply(.cells_study(rv$p), keys)
+    p2 <- guarded(.spec_set_study_cells(rv$p, sc))
     if (is.null(p2)) return()
     rv$p <- p2
     bump()
@@ -1797,8 +1798,7 @@
       v <- trimws(input[[paste0("tok_", key)]])
       now <- study_token(rv$p, key)
       if (!identical(if (is.na(now)) "" else now, v)) {
-        rv$p <- if (key == "COMPANY") set_study_settings(rv$p, company = v) else
-          set_study_settings(rv$p, analysis_type = v)
+        rv$p <- set_study_token(rv$p, key, v)
       }
     }, ignoreInit = TRUE)
   })
@@ -1807,7 +1807,7 @@
     now <- study_page_value(rv$p, "font")
     if (!identical(if (is.na(now)) "" else now, v)) {
       # (the study's copy of its series takes it: the Page tab's study edit)
-      p2 <- guarded(set_study_settings(rv$p, font = v))
+      p2 <- guarded(set_study_page_value(rv$p, "font", v))
       if (!is.null(p2)) rv$p <- p2
     }
   }, ignoreInit = TRUE)
@@ -1815,7 +1815,7 @@
     v <- trimws(input$pg_font_lang)
     now <- study_page_value(rv$p, "font_lang")
     if (!identical(if (is.na(now)) "" else now, v)) {
-      p2 <- guarded(set_study_settings(rv$p, font_lang = v))
+      p2 <- guarded(set_study_page_value(rv$p, "font_lang", v))
       if (!is.null(p2)) rv$p <- p2
     }
   }, ignoreInit = TRUE)
@@ -1826,7 +1826,7 @@
       return(notify(t("The size is a number of points (9, 10 ...)."), "warning"))
     }
     if (!identical(study_page_value(rv$p, "font_size_half_points"), hp)) {
-      p2 <- guarded(set_study_settings(rv$p, font_size = v))
+      p2 <- guarded(set_study_page_value(rv$p, "font_size_half_points", hp))
       if (!is.null(p2)) rv$p <- p2
     }
   }, ignoreInit = TRUE)
@@ -1835,7 +1835,11 @@
   shiny::observeEvent(input$rounding, {
     v <- input$rounding
     if (!nzchar(v) || identical(.forced_rounding(rv$p), v)) return()
-    p2 <- guarded(set_study_settings(rv$p, rounding = v))
+    if (is.null(rv$p$spec)) {
+      rv$p$study[["rounding"]] <- v
+      return()
+    }
+    p2 <- guarded(.spec_set_rounding(rv$p, v))
     if (!is.null(p2)) rv$p <- p2
   }, ignoreInit = TRUE)
   # the treatment variable: study.yml's settings: treatment: (blank: none)
@@ -1843,7 +1847,7 @@
     v <- trimws(input$study_treatment)
     v <- if (nzchar(v)) v else NA_character_
     if (!identical(.study_setting(rv$p, "treatment"), v)) {
-      rv$p <- set_study_settings(rv$p, treatment = v)
+      rv$p$study[["treatment"]] <- v
     }
   }, ignoreInit = TRUE)
   shiny::observeEvent(input$study_folder, .open_folder(rv$study$path))
