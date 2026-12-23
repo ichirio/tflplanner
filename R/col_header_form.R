@@ -686,6 +686,18 @@ header_line_needs <- function(n, names) {
   vapply(seq_len(n), function(i) setdiff(has[[i]], unlist(has[-i]))[1L], "")
 }
 
+# What each line of the form names (tflspec's one rule, the one its check of a
+# template report's header has): a data frame line, variable
+header_names <- function(lines, keys) {
+  tflspec::.ch_lines(tflspec::.ch_frame(.header_list(header_write(lines))), keys)
+}
+
+# The column variables that `old` has a line for and `new` has not
+header_lost <- function(old, new, keys) {
+  named <- function(l) stats::na.omit(header_names(l, keys)$variable)
+  setdiff(named(old), named(new))
+}
+
 # A template report's header as it is now: its cells, the automatic ones, its
 # column variables, whether it was edited
 .header_arg_read <- function(p, output_id, given) {

@@ -412,3 +412,15 @@ test_that("a cell of a value the known columns have not is kept, one by a column
   l <- header_number(header_read(.header_df(cells), keys), tab, function() n <<- n + 1L)
   expect_identical(.header_list(header_write(l)), cells[1:2])
 })
+
+test_that("a line is named by its variable, and an edit that loses it is known", {
+  keys <- c("TRT01A", "SEX")
+  l <- header_read(.header_df(list(
+    list(line = "1", cols = ".values", span = "TRT01A", text = "{col1}"),
+    list(line = "2", cols = "row_label", text = "Characteristic"),
+    list(line = "2", cols = ".values", span = "each", text = "{col}"),
+    list(line = "3", cols = ".values", span = "each", text = "(N={n})"))), keys)
+  expect_identical(header_line_needs(3L, header_names(l, keys)), c("TRT01A", "SEX", NA))
+  expect_identical(header_lost(l, l[-3L], keys), character())
+  expect_identical(header_lost(l, l[-1L], keys), "TRT01A")
+})

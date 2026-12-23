@@ -59,7 +59,8 @@
           class = "small text-muted",
           t("This report's column header is more than the form shows (columns by position, one cell over columns apart): edit it as R on this card (plan_col_header())."))))
       }
-      grid <- header_grid_ui(lines, tab, bid, bform$hdr_sel, t)
+      grid <- header_grid_ui(lines, tab, bid, bform$hdr_sel, t,
+                             needs = header_line_needs(length(lines), header_names(lines, keys)))
       shiny::tagList(
         head,
         shiny::div(class = "rp-hgrid-wrap", grid),
@@ -128,6 +129,12 @@
     lines <- hdr_now()
     r <- header_act(lines, input[[bid("hdr_act")]], hdr_tab(lines), hdr_num)
     shiny::req(!is.null(r))
+    # (the line of a column variable stays: said, and drawn as it was)
+    lost <- header_lost(lines, r$lines, hdr_keys())
+    if (length(lost)) {
+      notify(sprintf(t("%s needs a line of its own in the header: not changed."), paste(lost, collapse = ", ")), "warning")
+      r <- list(lines = lines, sel = bform$hdr_sel)
+    }
     bform$hdr <- r$lines
     bform$hdr_sel <- r$sel
     hdr_ver(hdr_ver() + 1L)
