@@ -97,10 +97,10 @@ templates/f_km_fn.yml:
 templates/f_rate_plot.yml:
   from:
     source: package
-    version: 0.0.24.9238
+    version: 0.0.24.9239
     template: f_rate_plot
-  at: 2026-12-23 11:08:47
-  md5: 5fa0094ccd4d9743c2e4d4f49341106a
+  at: 2026-12-24 02:28:17
+  md5: 59b0b6f7ef9f4074f692967e0d34a905
 templates/f_scatter_ref.yml:
   from:
     source: package

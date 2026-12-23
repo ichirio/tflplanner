@@ -362,6 +362,9 @@ data:
     from: ADSL
     population: "{population}"
     where: "{subject_where}"
+    # the two groups of the risk difference are two different groups of the data (SR1057); the stop says
+    # the order and names the groups the data have
+    then: !r '(\(d, a = c("{rp_arms}")) if (anyDuplicated(a) || !all(a %in% as.character(d[["{by}"]]))) stop("risk_diff_arms is two different values of {by}, the first minus the second; the groups in the data are ", paste(unique(stats::na.omit(as.character(d[["{by}"]]))), collapse = ", "), ".", call. = FALSE) else d)()'
   - id: rec_sub
     from: "{from}"
     subjects_in: adsl_sub
