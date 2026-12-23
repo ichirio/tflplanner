@@ -196,17 +196,19 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
     for (i in seq_along(progs)) {
       f <- file.path(root, lay[["programs_tfl"]], progs[[i]])
       id <- p$outputs$output_id[i]
-      state <- .program_state(p, id, f)
+      # (its key once: the state, and the record below)
+      def <- .program_def_md5(p, id)
+      state <- .program_state(p, id, f, def)
       if (state %in% c("current", "todo")) {
         # (recorded as current for this definition: the next state needs no
         # program made again)
-        rec(f, .program_checksum(readLines(f, warn = FALSE, encoding = "UTF-8")), .program_def_md5(p, id))
+        rec(f, .program_checksum(readLines(f, warn = FALSE, encoding = "UTF-8")), def)
         files[nrow(files) + 1L, ] <- list(f, "unchanged")
         next
       }
       still_mine()
       if (state == "edited") .back_up_edited(f, root)
-      rec(f, .write_program(.program_code_last(p, id), f), .program_def_md5(p, id))
+      rec(f, .write_program(.program_code_last(p, id), f), def)
       .save_step("program")
       files[nrow(files) + 1L, ] <- list(f, if (state == "edited") "rewritten" else "written")
     }
