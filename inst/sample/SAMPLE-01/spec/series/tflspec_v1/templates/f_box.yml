@@ -204,16 +204,16 @@ params:
     step: content
     tier: other
     label: {en: "Left end of the x axis", ja: "横軸の左の端"}
-    description: "Where the x axis starts; for x_type discrete, the position among x's values (1 the first); none - ggplot2's. Only what is shown: the ARD's values do not change."
-    help: {ja: "横軸の左の端。`x_type` が discrete の時は、x の値の並びの位置（1 は最初）。指定しない時は ggplot2 が決める。表示の範囲だけを変え、ARD の値は変えない。"}
+    description: "Where the x axis starts; none - ggplot2's. On an axis of visits the values are positions (1 = the first visit); whole numbers show those visits whole. Only what is shown: the ARD's values do not change."
+    help: {ja: "横軸の左の端。指定しない時は ggplot2 が決める。来院の軸では、値は並びの位置（1 = 最初の来院）で、整数にするとその来院が欠けずに見える。表示の範囲だけを変え、ARD の値は変えない。"}
   x_max:
     type: number
     input: text
     step: content
     tier: other
     label: {en: "Right end of the x axis", ja: "横軸の右の端"}
-    description: "Where the x axis ends; for x_type discrete, the position among x's values; none - ggplot2's. Only what is shown: the ARD's values do not change."
-    help: {ja: "横軸の右の端。`x_type` が discrete の時は、x の値の並びの位置。指定しない時は ggplot2 が決める。表示の範囲だけを変え、ARD の値は変えない。"}
+    description: "Where the x axis ends; none - ggplot2's. On an axis of visits the values are positions (1 = the first visit); whole numbers show those visits whole. Only what is shown: the ARD's values do not change."
+    help: {ja: "横軸の右の端。指定しない時は ggplot2 が決める。来院の軸では、値は並びの位置（1 = 最初の来院）で、整数にするとその来院が欠けずに見える。表示の範囲だけを変え、ARD の値は変えない。"}
   x_angle:
     type: enum[0|45|90]
     input: pick
