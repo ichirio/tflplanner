@@ -65,13 +65,16 @@ test_that("a number field shows the value that applies, the series' too, and sho
   shiny::testServer(server_for("TNUM"), {
     rv <- session$userData$rv
     nm <- "tflspec_v1/t_summary"
-    id <- Filter(function(i) identical(.tpl_of(rv$p, i)$name, nm), names(rv$p$spec$outputs))[1L]
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "SD-1",
+                      modal_desc = "", modal_tpl_table = nm)
+    suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
+    id <- "T-SD-1"
+    tpl_fill(session, output, id, list(by = "TRT01A", population = "SAF", continuous = "AGE"))
     args0 <- .tpl_of(rv$p, id)$args
     expect_null(args0$max_rows)
-    session$setInputs(target = id, nav = "make", step = "content")
-    session$flushReact()
+    tpl_reopen(session, id)
     iid <- paste0("tpl_", .tpl_id_part(nm), "__max_rows")
-    h <- paste(as.character(output$tpl_card$html), collapse = "")
+    h <- tpl_cards_html(output)
     tag <- regmatches(h, regexpr(sprintf('<input id="%s"[^>]*>', iid), h))
     rows <- .tpl_series_values(rv$p$spec$study, nm)$max_rows_t_summary
     expect_match(tag, sprintf('value="%s"', rows), fixed = TRUE)
@@ -80,7 +83,15 @@ test_that("a number field shows the value that applies, the series' too, and sho
     expect_identical(.tpl_of(rv$p, id)$args, args0)
     say(12)
     expect_equal(.tpl_of(rv$p, id)$args$max_rows, 12)
-    # (the series' own value typed again: no value of the report's)
+    # (the series' own value typed again, the card drawn and on the page: no
+    # value of the report's)
+    tpl_reopen(session, id)
+    h <- tpl_cards_html(output)
+    for (part in c("data", "ard", "content", "page")) {
+      n <- regmatches(h, regexpr(sprintf('id="tpl_bound_%s"[^>]*value="[0-9]+"', part), h))
+      n <- sub('.*value="([0-9]+)"$', "\\1", n)
+      if (length(n)) do.call(session$setInputs, stats::setNames(list(n), paste0("tpl_bound_", part)))
+    }
     say(rows)
     expect_identical(.tpl_of(rv$p, id)$args, args0)
   })
