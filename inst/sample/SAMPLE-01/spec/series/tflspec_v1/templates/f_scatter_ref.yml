@@ -406,9 +406,9 @@ content:
         when: "{sp_use_bottom_right}"
       - scale_colour_tfl: {palette: treatment, labels: !r "{legend_labels}"}
         when: "{use_palette}"
-      - scale_colour_manual: {values: "{colours}", labels: !r "{legend_labels}"}
+      - scale_colour_manual: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: colours}}, labels: !r "{legend_labels}"}
         when: "{use_colours}"
-      - scale_shape_manual: {values: "{shapes}", labels: !r "{legend_labels}"}
+      - scale_shape_manual: {values: {fn: tfl_group_keys, args: {x: "{shapes}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: shapes}}, labels: !r "{legend_labels}"}
         when: "{sp_use_shapes}"
       - scale_x_log10: "{log_x_item}"
       - scale_y_log10: "{log_y_item}"
