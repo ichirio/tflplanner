@@ -1,0 +1,8 @@
+"en","ja"
+"Reports that would stop after this save","保存すると止まる帳票があります"
+"With the definition as it is now, the programs of %d reports would newly stop when they are run. Nothing is saved yet.","今の定義で保存すると、%d 件の帳票のプログラムが、実行した時に新しく止まるようになります。まだ何も保存していません。"
+"and %d more","ほか %d 件"
+"Save as it is","このまま保存"
+"Do not save","保存しない"
+"{%s} has no value (%s line %s): give it in the report's `tokens:` (or `tokens =`), or under `tokens:` in study.yml or options.yml (`''` prints empty)","{%s} に値がありません（%s の %s 行目）。帳票の `tokens:`（または `tokens =`）か、study.yml・options.yml の `tokens:` に値を書いてください（`''` なら空で印字します）"
+"a key it does not take:","使えないキーがあります："
