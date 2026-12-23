@@ -370,6 +370,53 @@
   .adam_levels_ard_row(p, NA_character_)
 }
 
+#' The study's ADaM levels: apply a define.xml or a Define Spec, or clear them
+#'
+#' The same as the Data tab's ADaM levels: `apply_adam_levels()` reads a
+#' define.xml or a Define Spec (.xls, .xlsx) and puts its code lists' levels
+#' into the study (kept as `spec/adam_meta/<source>.yml`, copied into
+#' `defaults.yml`'s `adam_meta:`; the study's `adam_levels` settings say which
+#' file and when); `clear_adam_levels()` takes the choice away, so that no
+#' levels are applied.  The edit is in the study as it is open; [save_study()]
+#' writes it to the files.
+#'
+#' @param study A study ([open_study()], [create_study()]).
+#' @param file The define.xml or Define Spec: a path, or one relative to the
+#'   study's folder.
+#' @return The study, with the levels applied or cleared (not saved).
+#' @seealso [save_study()]
+#' @examples
+#' # a home in the temporary folder: used in this R session only, nothing
+#' # is written to your settings
+#' old <- options(tflplanner.home = NULL)
+#' setup_tflplanner(home = tempfile("tflplanner-home"))
+#' \donttest{
+#' s <- create_sample_study(run = FALSE)
+#' def <- system.file("extdata", "define", "define.xml", package = "tflspec")
+#' if (nzchar(def)) {
+#'   s <- apply_adam_levels(s, def)  # the levels of the define.xml
+#'   s <- clear_adam_levels(s)       # and none again
+#' }
+#' }
+#' options(old)
+#' @export
+apply_adam_levels <- function(study, file) {
+  if (!inherits(study, "rtfstudy")) stop("`study` is a study (open_study()).", call. = FALSE)
+  if (!is.character(file) || length(file) != 1L || is.na(file)) {
+    stop("`file` is the path of a define.xml or a Define Spec.", call. = FALSE)
+  }
+  study$planner <- .adam_levels_apply(study$planner, file, study$path)
+  study
+}
+
+#' @rdname apply_adam_levels
+#' @export
+clear_adam_levels <- function(study) {
+  if (!inherits(study, "rtfstudy")) stop("`study` is a study (open_study()).", call. = FALSE)
+  study$planner <- .adam_levels_clear(study$planner, study$path)
+  study
+}
+
 # Whether [Clear the choice] has anything to clear: levels applied, a file
 # in the field, or `adam_meta:` rows left
 .adam_levels_clearable <- function(p, field) {
