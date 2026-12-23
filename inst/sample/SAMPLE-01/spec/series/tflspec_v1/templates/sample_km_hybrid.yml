@@ -265,7 +265,7 @@ content:
       linetype_aes: "{use_linetypes}"
   - add_confidence_interval: {type: ribbon, alpha: 0.2}
     when: {conf_band: pointwise}
-  - add_censor_mark: {shape: !r 'tfl_setting("censor_shape", "km")', size: !r 'tfl_num("censor_size", "km")', stroke: !r 'tfl_num("censor_stroke", "km")'}
+  - add_censor_mark: {shape: !r 'tfl_setting("censor_shape", "km")', size: !r 'tfl_num("censor_size", "km")', stroke: !r 'tfl_num("censor_stroke", "km")', show.legend: false}
     when: "{censor_mark}"
   - add_quantile: {y_value: 0.5, linetype: dashed, colour: grey50, linewidth: 0.3}
     when: "{median_line}"
@@ -279,6 +279,10 @@ content:
   - coord_cartesian: {ylim: [0, 1]}
   - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", fill: "{legend_title}"}
   - theme_tfl: {}
+  - theme:
+      legend.key.width: !r 'grid::unit(30 * tfl_num("line_width", "km") * ggplot2::.pt / 96, "in")'
+      legend.margin: !r 'ggplot2::margin(t = 2, b = 2)'
+      legend.box.margin: !r 'ggplot2::margin(b = 12)'
   - sample_km_legend_theme: {position: "{legend_position}", inside: "{legend_inside}", title: "{legend_title}"}
   - add_risktable: {risktable_stats: "{risktable_stats}", stats_label: "{risktable_labels}", times: "{x_breaks}", size: !r 'tfl_num("risk_text_size", "km")'}
     when: "{risktable}"

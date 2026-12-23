@@ -307,8 +307,10 @@ derive:
   # row's own stop says it is empty)
   # the two groups the model compares: the check of `comparison` (the message
   # names every group of the data), then the records of the reference and of
-  # the comparison (no `comparison`: the first group that is not the reference)
-  cmp_cut: {if: "{comparison}", then: ' |> tfl_check_ref("{by}", "{comparison}", arg = "comparison", what = "comparison group") |> dplyr::filter({by} %in% c("{ref}", "{comparison}"))', else: ' |> dplyr::filter({by} %in% c("{ref}", utils::head(setdiff(levels(droplevels(as.factor({by}))), "{ref}"), 1)))'}
+  # the comparison (no `comparison`: the first group that is not the reference).
+  # Not a filter(): a filter on the group variable would narrow its code list
+  # before the other groups are gone
+  cmp_cut: {if: "{comparison}", then: ' |> tfl_check_ref("{by}", "{comparison}", arg = "comparison", what = "comparison group") |> (\(d) d[d[["{by}"]] %in% c("{ref}", "{comparison}"), , drop = FALSE])()', else: ' |> (\(d) d[d[["{by}"]] %in% c("{ref}", utils::head(setdiff(levels(droplevels(as.factor(d[["{by}"]]))), "{ref}"), 1)), , drop = FALSE])()'}
   ref_groups: {value: 'if (length({by})) stats::relevel(droplevels(as.factor({by})), ref = "{ref}") else droplevels(as.factor({by}))'}
   cox_formula:
     if: "{strata}"

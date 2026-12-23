@@ -553,7 +553,9 @@ content:
   - add_confidence_interval: {type: ribbon, alpha: 0.2}
     id: band
     when: {conf_band: pointwise}
-  - add_censor_mark: {shape: !r 'tfl_setting("censor_shape", "km")', size: !r 'tfl_num("censor_size", "km")', stroke: !r 'tfl_num("censor_stroke", "km")'}
+  # (the mark is no part of the groups' legend keys: it hid their line patterns;
+  # with each group's own shape, censor_shapes below, the shapes are the keys')
+  - add_censor_mark: {shape: !r 'tfl_setting("censor_shape", "km")', size: !r 'tfl_num("censor_size", "km")', stroke: !r 'tfl_num("censor_stroke", "km")', show.legend: false}
     id: censor
     when: "{censor_plain}"
   # (each group's own shape: the censor points of the tidy fit, in the y's type)
@@ -607,6 +609,13 @@ content:
       legend.position.inside: "{legend_xy}"
       legend.justification: "{legend_just}"
     id: legend
+  # (a key long enough for two and a half repeats of the longest line pattern,
+  # twodash = 12 line widths; a little room below the legend, before the table)
+  - theme:
+      legend.key.width: !r 'grid::unit(30 * tfl_num("line_width", "km") * ggplot2::.pt / 96, "in")'
+      legend.margin: !r 'ggplot2::margin(t = 2, b = 2)'
+      legend.box.margin: !r 'ggplot2::margin(b = 12)'
+    id: legend_key
   - theme: {legend.background: !r 'element_rect(colour = "black", fill = "white", linewidth = 0.3)'}
     id: legend_box
     when: {legend_position: inside}
