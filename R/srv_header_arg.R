@@ -200,8 +200,10 @@
     if (is.null(tab) || hda_was$old_page) return()
     r <- if (identical(a$act, "add")) {
       list(lines = header_number(c(list(header_new_line(lines, tab, hda_was$keys[1L])), lines), tab, hda_num))
-    } else header_act(lines, a, tab, hda_num)
-    if (!is.null(r)) hda_write(r$lines, draw = TRUE, sel = r$sel)
+    } else header_act(lines, a, tab, hda_num, header_read(.header_df(hda_was$auto), hda_was$keys))
+    if (is.null(r)) return()
+    if (length(r$left)) notify(header_left_say(r$left, t))
+    hda_write(r$lines, draw = TRUE, sel = r$sel)
   })
   .srv_keep(environment())
 }

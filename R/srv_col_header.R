@@ -135,6 +135,7 @@
       notify(sprintf(t("%s needs a line of its own in the header: not changed."), paste(lost, collapse = ", ")), "warning")
       r <- list(lines = lines, sel = bform$hdr_sel)
     }
+    if (length(r$left)) notify(header_left_say(r$left, t))
     bform$hdr <- r$lines
     bform$hdr_sel <- r$sel
     hdr_ver(hdr_ver() + 1L)

@@ -288,7 +288,8 @@ header_set_mode <- function(line, to, key, tab) {
 
 # The cell at place `p` of the line's layout made one with the next: any two
 # that stand side by side, row-label columns and value columns alike.  The
-# first text said is kept, and the first cell's style
+# first text said is kept, and the first cell's style; the cells it was made of
+# go with it (`was`, not written), for header_split()
 header_join <- function(line, p, tab) {
   lay <- header_layout(line, tab)
   if (is.null(lay) || p < 1L || p >= length(lay)) return(line)
@@ -299,17 +300,50 @@ header_join <- function(line, p, tab) {
   cell <- .header_cell(unlist(lapply(two, `[[`, "at")),
                        if (length(text)) text[[1L]] else NA_character_,
                        like = if (length(old)) old[[1L]])
+  cell$was <- unlist(lapply(two, function(x) {
+    .header_parts(if (is.na(x$k)) .header_cell(x$at) else line$cells[[x$k]])
+  }), recursive = FALSE)
+  attr(cell$was, "kept") <- cell$text
   .header_put(line, ks, list(cell))
 }
 
-# The cell at place `p` as one cell a part again: the text stays in the first
-header_split <- function(line, p, tab) {
+# The cells a joined cell was made of, as they were; a text typed into it since
+# is the first one's.  A cell not joined here: itself
+.header_parts <- function(cell) {
+  was <- cell$was
+  cell[c("uid", "was")] <- NULL
+  if (is.null(was)) return(list(cell))
+  said <- function(x) if (.no_text(x)) "" else x
+  if (!identical(said(cell$text), said(attr(was, "kept")))) was[[1L]]$text <- cell$text
+  attr(was, "kept") <- NULL
+  was
+}
+
+# The texts a join leaves out
+.header_left <- function(line, p, tab) {
+  two <- header_layout(line, tab)[c(p, p + 1L)]
+  text <- unlist(lapply(two, function(x) if (!is.na(x$k)) line$cells[[x$k]]$text))
+  setdiff(unique(text[!is.na(text) & nzchar(text)]), Filter(Negate(.no_text), text)[1L])
+}
+
+# The cell at place `p` as the cells it was joined from.  One that the header
+# came with (saved, or the template's): one cell a part, the text in the first,
+# the others with the automatic header's text for that column, when it has a
+# cell for it alone (`auto`, the automatic header's lines)
+header_split <- function(line, p, tab, auto = NULL) {
   lay <- header_layout(line, tab)
   if (is.null(lay) || p < 1L || p > length(lay) || is.na(lay[[p]]$k)) return(line)
   cell <- line$cells[[lay[[p]]$k]]
   if (length(cell$at) < 2L) return(line)
-  .header_put(line, lay[[p]]$k, lapply(seq_along(cell$at), function(i)
-    .header_cell(cell$at[i], if (i == 1L) cell$text else NA_character_, like = cell)))
+  if (!is.null(cell$was)) return(.header_put(line, lay[[p]]$k, .header_parts(cell)))
+  own <- unlist(lapply(auto, `[[`, "cells"), recursive = FALSE)
+  one <- function(i) {
+    if (i == 1L) return(.header_cell(cell$at[i], cell$text, like = cell))
+    a <- Filter(function(x) identical(x$at, cell$at[i]) && !.no_text(x$text), own)
+    if (!length(a)) return(.header_cell(cell$at[i], like = cell))
+    .header_cell(cell$at[i], a[[1L]]$text, a[[1L]]$span, like = cell)
+  }
+  .header_put(line, lay[[p]]$k, lapply(seq_along(cell$at), one))
 }
 
 # cells in the place of those numbered `ks` (NA: none there yet, at the end)
@@ -371,8 +405,9 @@ header_inputs <- function(lines, tab, get) {
 }
 
 # A click on the grid (`a`: act, the line i, the place j, the value v): the
-# lines after it, and the number of the cell whose style is shown (`sel`)
-header_act <- function(lines, a, tab, num) {
+# lines after it, the number of the cell whose style is shown (`sel`), the texts
+# a join left out (`left`).  `auto`: the automatic header's lines
+header_act <- function(lines, a, tab, num, auto = NULL) {
   i <- as.integer(a$i)
   if (!length(lines) || i < 1L || i > length(lines)) return(NULL)
   p <- as.integer(a$j)
@@ -386,7 +421,7 @@ header_act <- function(lines, a, tab, num) {
   } else if (identical(a$act, "join")) {
     lines[[i]] <- header_join(l, p, tab)
   } else if (identical(a$act, "split")) {
-    lines[[i]] <- header_split(l, p, tab)
+    lines[[i]] <- header_split(l, p, tab, auto)
   } else if (!is.na(j) && j >= 1L && j <= length(lines)) {
     lines[c(i, j)] <- lines[c(j, i)]
   }
@@ -401,7 +436,14 @@ header_act <- function(lines, a, tab, num) {
     x <- header_layout(lines[[i]], tab)[[p]]
     if (!is.na(x$k)) sel <- lines[[i]]$cells[[x$k]]$uid
   }
-  list(lines = lines, sel = sel)
+  list(lines = lines, sel = sel, left = if (identical(a$act, "join")) .header_left(l, p, tab))
+}
+
+# What a join left out, said
+header_left_say <- function(left, t) {
+  if (length(left)) {
+    sprintf(t("Left out of the joined cell: %s"), paste(gsub("\n", " ", left, fixed = TRUE), collapse = " / "))
+  }
 }
 
 # A new line on top: the first line's row-label cells, and a cell per value of

@@ -269,6 +269,35 @@ test_that("every column alike: read and written back with its style, joined and 
   expect_identical(header_mode(all, tab), "all")
 })
 
+test_that("joined cells split into what they were; one that came joined, with the automatic texts", {
+  d <- data.frame(line = "1", cols = c("visit", "TRT01A = Placebo", "TRT01A = Low", "TRT01A = High"), span = NA,
+                  text = c("Visit", "Control", "Drug\n5 mg", "Drug\n10 mg"), align = c(NA, NA, "right", NA))
+  tab <- header_columns(list(TRT01A = hdr_arms), c("visit", hdr_arms))
+  l <- header_read(d, "TRT01A")
+  n <- 0L
+  num <- function() n <<- n + 1L
+  do <- function(l, act, j, ...) header_act(l, list(i = 1L, act = act, j = j), tab, num, ...)
+  # two, then three: the texts left out are said, and all come back
+  r <- do(l, "join", 2L)
+  expect_identical(r$left, "Drug\n5 mg")
+  expect_match(header_left_say(r$left, identity), "Drug 5 mg", fixed = TRUE)
+  expect_true(.same_header(d, header_write(do(r$lines, "split", 2L)$lines)))
+  r <- do(r$lines, "join", 2L)
+  expect_identical(r$lines[[1]]$cells[[2]]$at, paste("TRT01A =", hdr_arms))
+  expect_true(.same_header(d, header_write(do(r$lines, "split", 2L)$lines)))
+  # a text typed into the joined cell stays, in the first
+  r$lines[[1]]$cells[[2]]$text <- "Treatment"
+  back <- header_write(do(r$lines, "split", 2L)$lines)
+  expect_identical(back$text, c("Visit", "Treatment", "Drug\n5 mg", "Drug\n10 mg"))
+  # nothing of it is written
+  saved <- header_write(do(l, "join", 2L)$lines)
+  expect_setequal(setdiff(names(saved), names(header_write(l))), character())
+  # opened again, no more is known: the automatic header's text, or none
+  again <- header_read(saved, "TRT01A")
+  expect_identical(header_write(do(again, "split", 2L, l)$lines)$text, d$text)
+  expect_identical(do(again, "split", 2L)$lines[[1]]$cells[[3]]$text, NA_character_)
+})
+
 test_that("two column variables: a line's cells at its variable's depth; no cell over columns apart", {
   keys <- list(TRT = c("X", "C", "Total"), SEX = c("F", "M", "Total"))
   tab <- header_columns(keys, c("row_label", "X____F", "X____M", "C____F", "C____M", "Total____Total"))

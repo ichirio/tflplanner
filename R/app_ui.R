@@ -175,6 +175,10 @@ details.ard-fn[open] .ard-fn-closed, details.ard-fn:not([open]) .ard-fn-open { d
 .rp-hdr-preset-sample { font-family: Consolas, 'Courier New', monospace; font-size: 11px;
   color: #6b7280; margin-left: .4rem; }
 .rp-hgrid .rp-hdr-cell { display: flex; flex-direction: column; min-width: 0; }
+/* a cell shows its whole text: it wraps in the column's width and the field
+   grows with it (a browser without field-sizing keeps the text's own lines) */
+.rp-hgrid .rp-hdr-cell textarea { field-sizing: content; resize: none; padding: 2px 4px;
+  overflow-wrap: anywhere; }
 /* a joined name over the columns of an inner variable */
 .rp-hgrid .rp-hcol-over { text-align: center; background: var(--bs-tertiary-bg, #f3f4f6); }
 /* what the page prints of a line, under its fields */
