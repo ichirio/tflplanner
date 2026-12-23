@@ -212,12 +212,9 @@ test_that("a report that cannot be resolved does not stop the lists: the sheet's
 test_that("the ARD built with a report's own lists is built, not outdated (programs, tflspec's build, the batch's hash)", {
   cl_home()
   s <- save_study(cl_study("CL6"))
-  # (a study that sets no rounding: with one, tflspec's fingerprint counts it
-  # and the planner's does not yet, tflplanner#1336)
-  f <- file.path(s$path, "spec", "options.yml")
-  y <- readLines(f, encoding = "UTF-8")
-  writeLines(y[!startsWith(y, "rounding:")], f, useBytes = TRUE)
-  s <- suppressMessages(open_study(s$path))
+  # (a new study sets a rounding: tflspec's fingerprint counts it, the app's
+  # too, tflplanner#1336)
+  expect_false(is.null(tflspec::tfl_study_rounding(s$planner$spec$study)))
   # the ARD program of the planner
   u <- update_study_ard(s, "DM2")
   expect_true(u$ok)
@@ -232,7 +229,31 @@ test_that("the ARD built with a report's own lists is built, not outdated (progr
   st <- .read_ard_status(s)
   h <- tflspec::tfl_ard_spec_hash(spec, "DM", dir = s$path,
                                   codelists = .study_codelists(s$planner))
-  expect_identical(h, st$definition[st$output_id == "DM"])
+  # (the console's build counts the rounding too: the app's now; the batch's
+  # fingerprint of the definition alone is the same definition)
+  expect_identical(.ard_hash_now(s, "DM"), st$definition[st$output_id == "DM"])
+  expect_true(h %in% .ard_hash_accepted(s, "DM"))
+})
+
+test_that("a study with no rounding line and no define.xml: the console's ARD is built, and so is an ARD recorded with the fingerprint of the definition alone", {
+  cl_home()
+  s <- save_study(cl_study("CL7"))
+  f <- file.path(s$path, "spec", "options.yml")
+  y <- readLines(f, encoding = "UTF-8")
+  writeLines(y[!startsWith(y, "rounding:")], f, useBytes = TRUE)
+  s <- suppressMessages(open_study(s$path))
+  expect_null(tflspec::.adam_meta_used(s$planner$spec$study))
+  suppressMessages(tflspec::tfl_build_ard(s$planner$spec$study, dir = s$path, output_id = "DM", save = TRUE))
+  expect_identical(ard_status(s)$state[ard_status(s)$output_id == "DM"], "built")
+  expect_identical(.read_ard_status(s)$definition[1L], .ard_hash_now(s, "DM"))
+  # (the fingerprint of the definition alone: an ARD the app made before)
+  h <- tflspec::tfl_ard_spec_hash(structure(s$planner$ard, class = "tfl_ard_spec"), "DM",
+                                  dir = s$path, codelists = .study_codelists(s$planner))
+  expect_true(h %in% .ard_hash_accepted(s, "DM"))
+  r <- .read_ard_status(s)
+  r$definition <- h
+  .write_ard_record(s, r)
+  expect_identical(ard_status(s)$state[ard_status(s)$output_id == "DM"], "built")
 })
 
 test_that("no spec: the sheet's lists as they are", {
