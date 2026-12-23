@@ -12,7 +12,7 @@
 install.packages("remotes")
 remotes::install_github("ichirio/rtfreporter@<タグ>", upgrade = "never")
 remotes::install_github("ichirio/tflspec@<タグ>", upgrade = "never")
-remotes::install_github("ichirio/tflplanner@<タグ>", upgrade = "never")
+remotes::install_github("ichirio/tflplanner@<タグ>", dependencies = TRUE, upgrade = "never")
 install.packages(c("haven", "readxl", "officer", "cards", "cardx", "dplyr", "tidyr", "ggsurvfit",
                    "patchwork", "broom", "broom.helpers", "parameters"))
 tflplanner::setup_tflplanner(home = "C:/work/tflplanner-home", language = "ja")
