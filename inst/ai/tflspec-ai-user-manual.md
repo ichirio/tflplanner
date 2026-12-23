@@ -1144,7 +1144,7 @@ On the API route, read the `!r` lines listed (`R CODE`) in each round's log, `ai
 **Figure types:** `tfl_fig_types` `tfl_fig_catalog`
 `tfl_km_summary` `tfl_legend_n`
 
-**Data:** `tfl_read_adam` `tfl_example_adam` `tfl_check_groups`
+**Data:** `tfl_read_adam` `tfl_example_adam` `tfl_check_groups` `tfl_check_ref`
 
 **Review:** `tfl_review_spec` `tfl_review_rules` `tfl_review_templates`
 `tfl_data_facts` `tfl_ard_facts`
