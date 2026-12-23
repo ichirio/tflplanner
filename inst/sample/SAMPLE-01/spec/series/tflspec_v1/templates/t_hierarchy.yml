@@ -106,6 +106,34 @@ params:
     step: analysis
     tier: usual
     description: A Total column from the overall rows.
+  page_by:
+    type: column
+    input: pick
+    choices: vars(adsl_sub)
+    default: ~
+    step: analysis
+    tier: other
+    description: A subject variable (SEX, AGEGR1); the table makes a page for each
+      of its values, in its code list's order, and the headings' N, the
+      percentages, the counts, the Total column and min_pct of a page are of that
+      value's subjects alone.  Empty for one table.  Subjects with no value are a
+      last page, Missing.
+  page_heading:
+    type: string
+    input: text
+    default: ~
+    step: content
+    tier: other
+    description: The heading of a page of page_by ({value} its value), as
+      written; empty for the variable's label, a colon and the value.
+  missing_label:
+    type: string
+    input: text
+    default: !series missing_label
+    step: analysis
+    tier: other
+    description: The heading of the last page of the subjects with no value of
+      page_by.
   total_label:
     type: string
     input: text
@@ -382,7 +410,26 @@ derive:
   denominator_row: {if: "{denominator}", then: "{denominator}", else: "{col_header_n_data}"}
   # the outer levels, the row keys group1, group2, ... (nothing for one level)
   hierarchy_outer: {but_last: "{hierarchy}"}
-  hierarchy_rows: {keys: "{hierarchy_outer}", prefix: group}
+  # page_by: the page variable one more group of every analysis (the item's
+  # by stays the groups, its Total column kept per page), the first row key,
+  # a page of its own, in the code list's order, each page its own N (the
+  # study helper bign_values(page = ))
+  hierarchy_page_rows: {keys: ["{page_by}", "{hierarchy_outer}"], prefix: group}
+  hierarchy_rows_plain: {keys: "{hierarchy_outer}", prefix: group}
+  hierarchy_rows: {if: "{page_by}", then: "{hierarchy_page_rows}", else: "{hierarchy_rows_plain}"}
+  hierarchy_ards: {if: "{page_by}", then: [{by: ["{by}", "{page_by}"]}]}
+  hierarchy_page_then: {if: "{page_by}", then: !r 'page_subjects("{page_by}", "{missing_label}")'}
+  hierarchy_page_label: {label: "{page_by}"}
+  hierarchy_page_title: {if: "{page_heading}", then: "{page_heading}", else: "{hierarchy_page_label}: {value}"}
+  hierarchy_hide: {if: "{page_by}", then: {cols: [group1]}}
+  hierarchy_page_levels: {if: "{page_by}", then: {group1: !r 'page_levels(ard, "{page_by}")'}}
+  hierarchy_paginate:
+    if: "{page_by}"
+    then: {max_rows: "{max_rows}", split: group_force, page_by: group1, heading: "{hierarchy_page_title}", heading_at: title}
+    else: {max_rows: "{max_rows}", split: group_force}
+  hierarchy_g1: {if: "{page_by}", then: group2, else: group1}
+  hierarchy_page_sort: {if: "{page_by}", then: ["levels(group1)"]}
+  hierarchy_args_page: {if: "{page_by}", then: ", page = \"{page_by}\"", else: ""}
   # the innermost level, the label column
   hierarchy_label: {last: "{hierarchy}"}
   # plan_empty's arguments, or nothing (no card): the sentence alone, no
@@ -414,7 +461,9 @@ derive:
   hierarchy_events_vh: {if: "{event_count}", then: "{hierarchy_value_header_given}"}
   # (no any row: a table of no row has no group to read the columns from,
   # so normalize_ard() is told them)
-  hierarchy_keys: {if: "{any_row}", else: "{hierarchy_cols}"}
+  hierarchy_keys_plain: {if: "{any_row}", else: "{hierarchy_cols}"}
+  hierarchy_keys_page: {if: "{page_by}", then: ["{hierarchy_cols}", "{page_by}"]}
+  hierarchy_keys: {if: "{page_by}", then: "{hierarchy_keys_page}", else: "{hierarchy_keys_plain}"}
   # (checks: risk_diff without its two groups; risk_diff with worst_var)
   hierarchy_rd_no_arms: {if: "{risk_diff_arms}", then: "", else: "{risk_diff}"}
   # (risk_diff_arms of two: one fewer, then two fewer, are nothing and a list)
@@ -460,7 +509,7 @@ derive:
   hierarchy_by_init: {but_last: "{by}"}
   hierarchy_by_end: {last: "{hierarchy_by_rest}"}
   # (the N of each group's cell: the second BIGN call)
-  bign_cells_call: {if: "{hierarchy_by_rest}", then: {by: "{hierarchy_by_init}", variables: ["{hierarchy_by_end}"]}}
+  bign_cells_call: {if: "{hierarchy_by_rest}", then: {by: ["{hierarchy_by_init}", "{page_by}"], variables: ["{hierarchy_by_end}"]}}
   bign_ards: {if: "{hierarchy_by_rest}", then: [{variables: ["{by}"]}, "{bign_cells_call}"]}
   hierarchy_inner_label: {each: "{hierarchy_by_rest}", from: 2, to: {line: "{index}", cols: row_label}}
   hierarchy_inner_n: {each: "{hierarchy_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}} (N={{n}})"}}
@@ -468,13 +517,7 @@ derive:
   # (three or more by columns with a Total: a cell over the Total, to blank it, is
   # an overlap in rtfreporter, so the lines keep the values only there)
   hierarchy_by_third: {rest: "{hierarchy_by_rest}"}
-  # (the Total over two or more columns a group -- the events column, the
-  # worst grades -- is one cell over them, as with three by columns)
-  hierarchy_wide_ev: {if: "{event_count}", then: "{hierarchy_by_rest}"}
-  hierarchy_wide_wv: {if: "{worst_var}", then: "{hierarchy_by_rest}"}
-  hierarchy_wide_a: {if: "{hierarchy_wide_ev}", then: "{hierarchy_wide_ev}", else: "{hierarchy_wide_wv}"}
-  hierarchy_wide: {if: "{hierarchy_wide_a}", then: "{hierarchy_wide_a}", else: "{hierarchy_by_third}"}
-  hierarchy_plain: {if: "{total}", then: "{hierarchy_wide}"}
+  hierarchy_plain: {if: "{total}", then: "{hierarchy_by_third}"}
   hierarchy_inner: {if: "{hierarchy_plain}", then: "{hierarchy_inner_plain}", else: "{hierarchy_inner_n}"}
   hierarchy_lines: {each: "{by}", from: 2, to: "{index}"}
   hierarchy_final: {last: "{hierarchy_lines}"}
@@ -514,15 +557,15 @@ derive:
   # most frequent first, the label last; the count is the column
   # sort_column's, or all columns' total
   hierarchy_count: {if: "{sort_column}", then: "[{sort_column}]", else: ""}
-  hierarchy_outer_sort: {if: "{hierarchy_outer}", then: ["-n@group1{hierarchy_count}", group1]}
+  hierarchy_outer_sort: {if: "{hierarchy_outer}", then: ["-n@{hierarchy_g1}{hierarchy_count}", "{hierarchy_g1}"]}
   hierarchy_sort_freq:
-    value: [.overall, "{hierarchy_outer_sort}", .depth, "-n{hierarchy_count}", label]
+    value: ["{hierarchy_page_sort}", .overall, "{hierarchy_outer_sort}", .depth, "-n{hierarchy_count}", label]
   # sort_by levels: the code list's order (the ARD's, a factor's levels),
   # else the letters': the rows as the ARD has them, the levels' own rows
   # before those under them
-  hierarchy_outer_levels: {if: "{hierarchy_outer}", then: [group1]}
+  hierarchy_outer_levels: {if: "{hierarchy_outer}", then: ["{hierarchy_g1}"]}
   hierarchy_sort_levels:
-    value: [.overall, "{hierarchy_outer_levels}", .depth]
+    value: ["{hierarchy_page_sort}", .overall, "{hierarchy_outer_levels}", .depth]
   hierarchy_sort: {if: "{sort_by}", is: levels, then: "{hierarchy_sort_levels}", else: "{hierarchy_sort_freq}"}
   hierarchy_levels_column: {if: "{sort_by}", is: levels, then: "{sort_column}"}
 check:
@@ -557,16 +600,18 @@ data:
     from: "{subject_from}"
     population: "{population}"
     where: "{subject_where}"
+    then: "{hierarchy_page_then}"
   - id: rec_sub
     from: "{from}"
     subjects_in: adsl_sub
-    add: ["{by}"]
+    add: ["{by}", "{page_by}"]
     where: "{where}"
 analysis:
   - id: BIGN
     label: Subjects per group
     method: categorical
     data: "{col_header_n_data}"
+    by: ["{page_by}"]
     variables: ["{by}"]
     ards: "{bign_ards}"
     formats: "{formats}"
@@ -577,10 +622,11 @@ analysis:
     data: rec_sub
     by: ["{by}"]
     overall: "{total}"
+    ards: "{hierarchy_ards}"
     variables: "{hierarchy}"
     denominator: "{denominator_row}"
     args: !r over_variables = {any_row}{hierarchy_worst_arg}{hierarchy_events_arg}
-    post: !r keep_min_pct({min_pct}, "{min_pct_in}")
+    post: !r keep_min_pct({min_pct}, "{min_pct_in}"{hierarchy_args_page})
     formats: "{formats}"
   # the risk difference of each row (risk_diff): the same nested count, its
   # rows the terms HIER keeps, then the difference's (study helper
@@ -593,13 +639,16 @@ analysis:
     data: rec_sub
     by: ["{by}"]
     overall: "{total}"
+    ards: "{hierarchy_ards}"
     variables: "{hierarchy}"
     denominator: "{denominator_row}"
     args: !r over_variables = {any_row}
-    post: !r 'keep_min_pct({min_pct}, "{min_pct_in}") | ard_risk_diff(c("{hierarchy_rd_arms}"), method = "{risk_diff_method}", conf_level = {conf_level})'
+    post: !r 'keep_min_pct({min_pct}, "{min_pct_in}"{hierarchy_args_page}) | ard_risk_diff(c("{hierarchy_rd_arms}"), method = "{risk_diff_method}", conf_level = {conf_level}{hierarchy_args_page})'
 content:
   - normalize_ard: {hierarchy: "{hierarchy}", overall: "{any_row_label}", keys: "{hierarchy_keys}"}
   - table_plan: {cols: "{hierarchy_cols}", rows: "{hierarchy_rows}", label: {label: "{hierarchy_label}"}}
+  - plan_levels: "{hierarchy_page_levels}"
+    id: page_levels
   - plan_sort: {keys: "{hierarchy_sort}"}
     id: sort
   - plan_cells: {categorical: "{count_cell}"}
@@ -622,7 +671,9 @@ content:
     id: header
   - plan_empty: "{hierarchy_empty}"
     id: empty
-  - plan_paginate_rows: {max_rows: "{max_rows}", split: group_force}
+  - plan_hide: "{hierarchy_hide}"
+    id: page_hide
+  - plan_paginate_rows: "{hierarchy_paginate}"
     id: paginate
 page:
   titles: ~

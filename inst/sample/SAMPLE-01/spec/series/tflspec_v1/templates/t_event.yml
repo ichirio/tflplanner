@@ -83,6 +83,34 @@ params:
     step: analysis
     tier: required
     description: The column variable(s); the groups across.
+  page_by:
+    type: column
+    input: pick
+    choices: vars(adsl_sub)
+    default: ~
+    step: analysis
+    tier: other
+    description: A subject variable (SEX, AGEGR1); the table makes a page for each
+      of its values, in its code list's order, and the headings' N, the
+      percentages, the counts and the Total column of a page are of that value's
+      subjects alone.  Empty for one table.  Subjects with no value are a last
+      page, Missing.
+  page_heading:
+    type: string
+    input: text
+    default: ~
+    step: content
+    tier: other
+    description: The heading of a page of page_by ({value} its value), as
+      written; empty for the variable's label, a colon and the value.
+  missing_label:
+    type: string
+    input: text
+    default: !series missing_label
+    step: analysis
+    tier: other
+    description: The heading of the last page of the subjects with no value of
+      page_by.
   events:
     type: rows<id, label, where, data>
     input: table
@@ -189,6 +217,19 @@ derive:
   # ARD's: canon 1.42)
   event_ids: {each: "{events}", to: "{id}"}
   event_labels: {pairs: "{events}", key: id, value: label}
+  # page_by: the page variable one more group of every analysis (the item's
+  # by stays the groups, its Total column kept per page), a page key of the
+  # rows, each page its own N (the study helper bign_values(page = ))
+  evt_ards: {if: "{page_by}", then: [{by: ["{by}", "{page_by}"]}]}
+  evt_rows: {if: "{page_by}", then: {page: "{page_by}", group: variable}, else: {group: variable}}
+  evt_page_then: {if: "{page_by}", then: !r 'page_subjects("{page_by}", "{missing_label}")'}
+  evt_page_label: {label: "{page_by}"}
+  evt_page_title: {if: "{page_heading}", then: "{page_heading}", else: "{evt_page_label}: {value}"}
+  evt_hide: {if: "{page_by}", then: {cols: [page]}}
+  evt_paginate:
+    if: "{page_by}"
+    then: {max_rows: "{max_rows}", split: group_safe, page_by: page, heading: "{evt_page_title}", heading_at: title}
+    else: {max_rows: "{max_rows}", split: group_safe}
   event_header_one:
     value:
       - {line: "1", cols: group}
@@ -205,7 +246,7 @@ derive:
   event_by_end: {last: "{event_by_rest}"}
   # (the N of each group's cell, the last by column's value under the ones
   # before it: the second BIGN call, the leaf heading's N)
-  bign_cells_call: {if: "{event_by_rest}", then: {by: "{event_by_init}", variables: ["{event_by_end}"]}}
+  bign_cells_call: {if: "{event_by_rest}", then: {by: ["{event_by_init}", "{page_by}"], variables: ["{event_by_end}"]}}
   bign_ards: {if: "{event_by_rest}", then: [{variables: ["{by}"]}, "{bign_cells_call}"]}
   event_inner_label: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: group}}
   event_inner_n: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}} (N={{n}})"}}
@@ -237,16 +278,18 @@ data:
     from: "{subject_from}"
     population: "{population}"
     where: "{subject_where}"
+    then: "{evt_page_then}"
   - id: rec_sub
     from: "{from}"
     subjects_in: adsl_sub
-    add: ["{by}"]
+    add: ["{by}", "{page_by}"]
     where: "{where}"
 analysis:
   - id: BIGN
     label: Subjects per group
     method: categorical
     data: "{col_header_n_data}"
+    by: ["{page_by}"]
     variables: ["{by}"]
     ards: "{bign_ards}"
     formats: "{formats}"
@@ -259,11 +302,12 @@ analysis:
     denominator: "{col_header_n_data}"
     params: [where]
     conditions: "{event_conditions}"
+    ards: "{evt_ards}"
     # (the row's id as the ARD's variable: one row of the table a condition)
     post: !r dplyr::mutate(variable = .env$analysis_id)
     formats: "{formats}"
 content:
-  - table_plan: {cols: "{by}", rows: {group: variable}, label: !r NA}
+  - table_plan: {cols: "{by}", rows: "{evt_rows}", label: !r NA}
   - plan_levels: {variable: "{event_ids}"}
     id: order
   - plan_labels: {variable: "{event_labels}"}
@@ -275,7 +319,9 @@ content:
     when: "{total}"
   - plan_col_header: {header: "{event_header}"}
     id: header
-  - plan_paginate_rows: {max_rows: "{max_rows}", split: group_safe}
+  - plan_hide: "{evt_hide}"
+    id: page_hide
+  - plan_paginate_rows: "{evt_paginate}"
     id: paginate
 page:
   titles: ~
