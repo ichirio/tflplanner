@@ -449,7 +449,10 @@ derive:
   # (the censor mark: the series' when no shapes are given, and the mark is asked for)
   censor_plain: {if: "{shapes}", else: "{censor_mark}"}
   shapes_censor: {if: "{censor_mark}", then: "{use_shapes}"}
-  # the number at risk's headings, ggsurvfit's own for a statistic with none given
+  # the number at risk's cells: blank at the times after a group's last
+  # subject (nobody at risk, and nobody left since the time before); its
+  # headings, ggsurvfit's own for a statistic with none given
+  risk_cells: {each: "{risktable_stats}", to: "{ifelse(n.risk == 0 & n.event == 0 & n.censor == 0, '', {item})}"}
   risk_default_labels: {value: {n.risk: At Risk, cum.event: Events, cum.censor: Censored, n.event: Interval Events, n.censor: Interval Censored}}
   risk_headings: {pick: "{risktable_stats}", from: "{risktable_labels}", else: "{risk_default_labels}"}
   use_linetypes: {if: "{linetypes}", then: true}
@@ -623,7 +626,7 @@ content:
     id: summary
     when: "{use_summary}"
   # (the groups' rows by their labels in the report's code list: the scale of the table's theme)
-  - add_risktable: {risktable_stats: "{risktable_stats}", stats_label: "{risk_headings}", times: "{x_breaks}", size: !r 'tfl_num("risk_text_size", "km")', theme: !r 'list(theme_risktable_default(), scale_y_discrete(labels = tfl_code_labels("{by}")))'}
+  - add_risktable: {risktable_stats: "{risk_cells}", stats_label: "{risk_headings}", times: "{x_breaks}", size: !r 'tfl_num("risk_text_size", "km")', theme: !r 'list(theme_risktable_default(), scale_y_discrete(labels = tfl_code_labels("{by}")))'}
     id: risktable
     when: "{risktable}"
   - rtfplot: {render_dpi: 300}
