@@ -343,7 +343,6 @@ derive:
   shift_total: {if: "{shift_dir}", then: {direction: "{shift_dir}", label: "{shift_label}", row_label: "{shift_row_label}", over: "{shift_over}", position: last}}
   # the column header: col_header whole when the report gives it (SR1399), else the one
   # the table's own arguments make (SR1400)
-  shift_header_given: {given: [col_header]}
   # (one spanner line a by column, from the column names split on the
   # plan's sep (rtfreporter): the first's with its N, each
   # other's below it with its own value; then Baseline and the
@@ -367,7 +366,7 @@ derive:
   col_header_keys: {value: "{by}"}
   col_header_must: {value: ""}
   col_header_off: {if: "{total}", then: "", else: "{total_label}"}
-  shift_header: {if: "{shift_header_given}", then: "{col_header}", else: "{col_header_auto}"}
+  shift_header: {if: "{col_header}", then: "{col_header}", else: "{col_header_auto}"}
   # plan_empty's arguments, or nothing (no card): the sentence alone, no
   # column header
   shift_empty: {if: "{empty_text}", then: {text: "{empty_text}", position: replace}}
