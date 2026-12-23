@@ -135,7 +135,7 @@ params:
     input: text
     step: content
     tier: usual
-    description: The breaks of the time axis; none for ggplot2's.
+    description: The breaks of the time axis; none - every 3 months, 4 weeks, 1 year or 7 days by the time unit, a longer step when there would be more than 12 steps.
   x_min:
     type: number
     input: text
