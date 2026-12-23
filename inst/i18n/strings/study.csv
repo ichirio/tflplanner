@@ -246,3 +246,4 @@
 "The last save of this study (%s, %s) did not finish, and its changes are lost. Its files were as they were before it: nothing was replaced.","この試験の前回の保存（%s、%s）は途中で終わったため、その変更は失われました。ファイルは保存前のままなので、置き換えたものはありません。"
 "A save of this study by %s on %s (started %s) has not finished. It can be opened from %s.","%s（%s）が始めたこの試験の保存（%s 開始）が終わっていません。%s 以降に開けます。"
 "This save was stopped: another session has put the study's files back meanwhile. Your changes are still unsaved here; save again.","ほかのセッションがこの試験のファイルを元に戻したため、保存を中止しました。変更はこの画面に残っています（未保存）。もう一度保存してください。"
+"The changes that were not saved could not be read back, and none was taken back: %s They are kept in %s.","保存していない変更を読み戻せなかったため、何も戻していません: %s 変更は %s に残してあります。"
