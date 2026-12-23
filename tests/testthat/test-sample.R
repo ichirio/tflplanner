@@ -16,21 +16,10 @@ test_that("the sample study is copied, registered and written", {
                     "T-14-3-1", "T-14-3-1C", "L-16-2-7", "F-14-2-1", "F-14-2-2", "F-14-2-3",
                     "F-14-2-4"))
   expect_true(nrow(s$planner$ard$analyses) > 0)
-  # the figure made with the designer: the KM template's layers, one added;
-  # its design read back from its report's file (and kept by the save).
-  # (Its report names its kind's styles, [tflspec_v1/page_standard,
-  # tflspec_v1/style_figure], until #1074 moves it to km_simple: the
-  # design is its own, no template)
-  expect_identical(report_info(s$planner, "F-14-2-3")$type, "figure")
-  d <- fig_design(s$planner, "F-14-2-3")
-  expect_null(d$template)
-  # (and the medians and hazard ratios of T-14-2-2's ARD, its ARD source)
-  expect_identical(vapply(d$layers, `[[`, "", "layer"),
-                   c("km_curve", "censor_mark", "hline", rep("ard_number", 3L)))
-  expect_identical(vapply(d$layers[4:6], `[[`, "", "analysis_id"), c("KM", "KM", "HR"))
   # the HR is in T-14-2-2's ARD definition, not among its table's variables
   expect_true("HR" %in% ard_rows(s$planner, "analyses", "T-14-2-2")$analysis_id)
-  expect_identical(.fig_ard_source(s$planner, "F-14-2-3"), list(kind = "table", id = "T-14-2-2"))
+  expect_identical(.fig_ard_source(s$planner, "F-14-2-2"), list(kind = "table", id = "T-14-2-2"))
+  expect_identical(.fig_ard_source(s$planner, "F-14-2-3"), list(kind = "none"))
   expect_true(file.exists(file.path(s$path, "spec/outputs/F-14-2-3.yml")))
   for (f in c("data/adam/adsl.rds", "data/adam/adtte.rds",
               "programs/tfl/fig_setup.R", "programs/batch.R",
@@ -192,13 +181,14 @@ test_that("the sample's SPEC fixes of the 2026-11-25 reviews reach its programs"
     expect_true(has(a, "OTHER = \"Other\"") ||
                   any(grepl("^cl_asiansub <- c\\(.*\"OTHER\"", a)), label = id)
   }
-  # F-14-2-4: a subgroup's failing Cox model does not stop the ARD; a
-  # subgroup with no estimate prints NE (not dropped), by a named limit
-  expect_identical(sum(grepl("tryCatch(", ard_prog("F-14-2-4"), fixed = TRUE)), 2L)
+  # F-14-2-4 (a report of the series' forest template): its ARD program is
+  # written and reads, and its program has no stop().  (How a subgroup with
+  # no estimate prints NE is the template's: tflspec's tests.)
+  f4 <- ard_prog("F-14-2-4")
+  expect_false(inherits(tryCatch(parse(text = f4), error = function(e) e), "error"))
   f <- program_code(p, "F-14-2-4")
-  expect_true(has(f, "ne_upper <- 1000"))
-  expect_false(has(f, "conf.high < 1000"))
-  expect_false(has(f, "filter(!is.na(conf.low))"))
+  expect_false(inherits(tryCatch(parse(text = f), error = function(e) e), "error"))
+  expect_false(has(f, "stop("))
   # T-14-1-1C: the header prints its label and title; no second title
   expect_false(has(program_code(p, "T-14-1-1C"), "rtf_titles("))
   # T-14-2-3: the p-value as the study formats it (fmt_pvalue: the ARD's stat_fmt)
@@ -260,4 +250,32 @@ test_that("the sample study's SPEC gives no error or warning row from tfl_check_
   err <- p[p$level %in% c("error", "warning"), , drop = FALSE]
   expect_identical(nrow(err), 0L,
                    info = paste0("[", err$output_id, " | ", err$item, "] ", err$message, collapse = "\n"))
+})
+
+test_that("F-14-2-4, the hazard ratio by subgroup: every subject and each level of SEX and AGEGR1, Drug X against Control", {
+  skip_on_cran()
+  for (p in c("cards", "cardx", "survival", "broom.helpers")) skip_if_not_installed(p)
+  home <- local_home()
+  s <- suppressMessages(create_sample_study(run = FALSE, home = home))
+  r <- processx::run(file.path(R.home("bin"), "Rscript"), "programs/ard/F-14-2-4.R", wd = s$path,
+                     env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
+                     error_on_status = FALSE, stderr_to_stdout = TRUE, timeout = 300)
+  expect_identical(r$status, 0L, info = r$stdout)
+  a <- readRDS(file.path(s$path, "output", "ard", "report", "F-14-2-4.rds"))
+  txt <- function(x) vapply(x, function(v) if (length(v)) as.character(v[[1L]]) else NA_character_, "")
+  a <- a[a$stat_name %in% "estimate" & txt(a$variable_level) %in% "Drug X", ]
+  # (by hand from the data: the safety set, the Cox model of each row)
+  adsl <- readRDS(file.path(s$path, "data", "adam", "adsl.rds"))
+  d <- readRDS(file.path(s$path, "data", "adam", "adtte.rds"))
+  d <- d[d$PARAMCD == "TTSKIN" & d$USUBJID %in% adsl$USUBJID[adsl$SAFFL == "Y"], ]
+  d <- cbind(d[c("AVAL", "CNSR")], adsl[match(d$USUBJID, adsl$USUBJID), c("TRT01A", "SEX", "AGEGR1")])
+  rows <- list(ALL = TRUE, Female = d$SEX == "F", Male = d$SEX == "M",
+               `<65 years` = d$AGEGR1 == "<65", `>=65 years` = d$AGEGR1 == ">=65")
+  hr <- vapply(rows, function(i) {
+    x <- d[i, ]
+    exp(stats::coef(survival::coxph(survival::Surv(AVAL, CNSR == 0) ~ I(TRT01A == "Drug X"), data = x))[[1L]])
+  }, 0)
+  expect_identical(txt(a$group2_level), names(rows))
+  expect_equal(as.numeric(unlist(a$stat)), unname(hr), tolerance = 1e-6)
+  expect_gt(hr[["ALL"]], 1)
 })

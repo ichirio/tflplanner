@@ -22,9 +22,11 @@
 #'   `output/tfl/report_status.csv` of the run); or -- a figure
 #'   printing the numbers of an ARD (its own, or a table's) -- that ARD's
 #'   definition is not the one it was made from, or that ARD is not made
-#'   from its definition now.  The program holds the
-#'   report's whole definition, so a change to the definition reaches the
-#'   reports it is about and no others.
+#'   from its definition now; or the report's analyses changed since the
+#'   run that made its ARD.  A change to the definition reaches the reports
+#'   it is about and no others.  A change of the data marks no report: a run
+#'   is the result of the data and the definition of its time, and its
+#'   folder is never touched.
 #' * `ok`
 #'
 #' The report's result is the one of the latest official run that made it
@@ -67,6 +69,16 @@ study_status <- function(study) {
   # the latest official run of each report (one reader with the report
   # list's lighter state); the program's own state from its file
   run <- .report_run_state(study, ids)
+  # (a table's program holds nothing of its analyses: its ARD's state says
+  # whether they changed since the run, as the report list reads it)
+  ard <- tryCatch(.ard_status(study, "run"), error = function(e) NULL)
+  ard <- ard$state[match(ids, ard$output_id)]
+  k <- run$state %in% "ok" & ard %in% c("outdated", "error")
+  run$state[k] <- ard[k]
+  run$why[k] <- paste0("ard:", ids[k])
+  # (its ARD's run failed: that run's log, not the report's own good one)
+  k <- run$state %in% "error" & k
+  if (any(k)) run$log[k] <- .latest_attempt(study, ids[k], "ard")$log
   prev <- .preview_failed(study, ids)
   rows <- .code_hash_pass(lapply(seq_along(ids), function(k) {
     id <- ids[k]

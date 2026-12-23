@@ -48,13 +48,13 @@
 .type_notes <- list(
   table = "Table: made from the ARD and the table definition.",
   listing = "Listing: the records of a dataset, in columns you define.",
-  figure = "Figure: made with the designer (layers on ggplot()), from a template or empty.")
+  figure = "Figure: made from a template or empty, in the common report editor (the content step).")
 
 # Where each kind of report is made, in the order of the work: the page
 # (go()'s name) and the button's words.
 .type_moves <- list(
   table = c(ard = "Go to ARD", tables = "Make the table"),
-  figure = c(designer = "Make the figure"),
+  figure = c(content = "Make the figure"),
   listing = c(lf = "Make the listing"))
 
 # The top tabs a kind of report has nothing on: shown faded while such a
@@ -68,7 +68,7 @@
   notes <- c(
     adam = "Input data: ADaM", sdtm = "Input data: SDTM",
     other = "Input data: other",
-    spec = "Definition workbooks (written on save)",
+    spec = "The definition, the YAML spec (written on save)",
     programs_ard = "ARD programs: one per output, autoexec_ard.R",
     programs_tfl = "Report programs, autoexec_report.R",
     ard = "Working data: each report's ARD (output/ard/report/)",
@@ -200,14 +200,20 @@ planner_app <- function(study = NULL, stop_on_close = FALSE) {
   # the study is checked here, once; each session (a new tab, a reload)
   # opens it again from its folder -- as last saved, not as it was when the
   # app started (a copy taken at start would be written back by a save)
-  start_path <- if (!is.null(study)) open_study(study)$path
+  # (one that cannot be opened for a save not finished: the app says so)
+  start_path <- if (!is.null(study)) {
+    tryCatch(open_study(study)$path, tflplanner_save_unfinished = function(e) e$path)
+  }
   shiny::shinyApp(function(req) app_ui(tflplanner_language()),
                   function(input, output, session) {
                     if (isTRUE(stop_on_close)) .stop_when_closed(session)
                     start <- .session_study(start_path)
                     app_server(input, output, session, start)
                   },
-                  onStart = function() .app_options())
+                  onStart = function() {
+                    .app_options()
+                    .app_jit()
+                  })
 }
 
 # The option the app sets while it runs, given back when it stops: the
@@ -236,10 +242,12 @@ planner_app <- function(study = NULL, stop_on_close = FALSE) {
 }
 
 # the study a session starts on, read from its folder now; NULL (the last
-# study, as with no study given) when it cannot be opened any more
+# study, as with no study given) when it cannot be opened any more.  A save
+# of it that did not finish: that condition, for the app to say
 .session_study <- function(path) {
   if (is.null(path)) return(NULL)
-  tryCatch(open_study(path), error = function(e) NULL)
+  tryCatch(open_study(path), tflplanner_save_unfinished = function(e) e,
+           error = function(e) NULL)
 }
 
 # Stop the app once no browser tab is left: a tab that closes starts a
@@ -287,6 +295,16 @@ app_server <- function(input, output, session, start) {
   .srv_part(.srv_first_table, environment())
   .srv_part(.srv_data_run, environment())
   .srv_part(.srv_adam_levels, environment())
+}
+
+# While the app runs, R does not compile what it runs: the package is compiled
+# already, and Shiny makes each handler of a session a new function, which R
+# would compile at its second run, as the user waits.  R's setting is put back
+# when the app stops
+.app_jit <- function(on_stop = shiny::onStop) {
+  old <- compiler::enableJIT(0)
+  on_stop(function() compiler::enableJIT(old))
+  invisible(old)
 }
 
 # app_server()'s parts (R/srv_*.R) run in its environment, one after

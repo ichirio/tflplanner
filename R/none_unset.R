@@ -63,6 +63,18 @@ $(document).on('shiny:connected', function() {
     var el = document.getElementById(id);
     if (!el) return;
     var box = $(el).closest('.shiny-input-container');
+    // (a select: \"(none)\" its value, an item for it only while it is chosen)
+    if (el.tagName === 'SELECT') {
+      var lab = btn ? btn.textContent.trim() : '(none)';
+      if (el.selectize) {
+        el.selectize.addOption({value: '(none)', label: lab});
+        el.selectize.setValue('(none)');
+      } else {
+        if (!$(el).find('option[value=\"(none)\"]').length) $(el).prepend($('<option>').val('(none)').text(lab));
+        $(el).val('(none)').trigger('change');
+      }
+      return;
+    }
     if ($(el).hasClass('rp-tbl')) {
       $(el).find('tbody.rp-tbl-body').empty();
       box.find('.none-note').addClass('none-on');
@@ -79,6 +91,13 @@ $(document).on('shiny:connected', function() {
     el.value = btn ? btn.textContent.trim() : '(none)';
     $(el).trigger('input').trigger('change').trigger('blur');
   };
+  // a select given another value: its \"(none)\" item goes (the button is the way back)
+  $(document).on('change', '.tpl-none-sel select', function() {
+    var v = $(this).val();
+    if (v === '(none)' || (Array.isArray(v) && v.indexOf('(none)') >= 0)) return;
+    if (this.selectize) this.selectize.removeOption('(none)');
+    else $(this).find('option[value=\"(none)\"]').remove();
+  });
   // a table typed into is a value again
   $(document).on('input change rp-tbl-change', '.tpl-tbl-field .rp-tbl', function() {
     $(this).closest('.tpl-tbl-field').find('.none-note').removeClass('none-on');

@@ -164,15 +164,6 @@ test_that("a report with no program of its own does not break batch.R", {
   expect_false(any(grepl("`NA`", code, fixed = TRUE)))
 })
 
-test_that("the batches column survives the SPEC round trip", {
-  skip_on_cran()
-  p <- set_batch(bs_planner(), "Topline", c("DM", "L1"))
-  dir <- withr_tempdir()
-  paths <- write_planner(p, dir)
-  q <- read_planner(paths)
-  expect_identical(batch_sets(q), batch_sets(p))
-})
-
 test_that("the report list shows a report's report sets; they are made on the Runs tab", {
   skip_on_cran()
   bs_home()

@@ -78,11 +78,11 @@ test_that("what the sheets cannot hold stays in a report the edits do not touch"
   skip_on_cran()
   s <- model_sample()
   home <- getOption("tflplanner.home")
-  # a page key with no sheet, written straight into one report's spec
+  # a page key with no sheet (a figure call's argument), written straight into one report's spec
   o <- s$planner$spec$outputs[["T-14-3-1"]]
-  o$page$kept_key <- "kept"
+  o$page$rtf_figures$render_dpi <- 300L
   s$planner <- .spec_set_output(s$planner, "T-14-3-1", o)
-  expect_identical(s$planner$spec$outputs[["T-14-3-1"]]$page$kept_key, "kept")
+  expect_identical(s$planner$spec$outputs[["T-14-3-1"]]$page$rtf_figures$render_dpi, 300L)
   # an edit of another report through its sheets
   d <- sheet_rows(s$planner, "tables", "T-14-1-1")
   d$output_id <- NULL
@@ -93,7 +93,7 @@ test_that("what the sheets cannot hold stays in a report the edits do not touch"
   expect_setequal(changed_files(m0, spec_md5(s$path)),
                   c("spec/outputs/T-14-1-1.yml", "spec/outputs/T-14-3-1.yml"))
   back <- tflspec::tfl_read_output(file.path(s$path, "spec/outputs/T-14-3-1.yml"))
-  expect_identical(back$page$kept_key, "kept")
+  expect_identical(back$page$rtf_figures$render_dpi, 300L)
   # the programs as the files say them, the study opened again (a planner
   # with no spec writes from the sheets, which hold no study look since
   # tflspec#1078: not the same program)
@@ -111,7 +111,7 @@ test_that("an edit of a report's sheets keeps what only its spec holds (#415)", 
   o <- s$planner$spec$outputs[[id]]
   k <- which(vapply(o$content, function(i) i$fn, "") == "table_plan")
   o$content[[k]]$args$kept_arg <- "kept"
-  o$page$kept_key <- "kept"
+  o$page$rtf_figures$render_dpi <- 300L
   s$planner <- .spec_set_output(s$planner, id, o)
   # (a) the same report's ARD sheet and page sheet edited, then saved
   a <- ard_rows(s$planner, "analyses", id)
@@ -131,7 +131,7 @@ test_that("an edit of a report's sheets keeps what only its spec holds (#415)", 
   expect_identical(back$page$footer[["1"]]$left, "An edited footnote.")
   # and what only the spec held is kept
   expect_identical(back$content[[k]]$args$kept_arg, "kept")
-  expect_identical(back$page$kept_key, "kept")
+  expect_identical(back$page$rtf_figures$render_dpi, 300L)
   # the other parts as they were
   expect_identical(back$content[-k], o$content[-k])
   expect_identical(back$codelists, o$codelists)
@@ -540,14 +540,14 @@ test_that(".spec_set_rounding() writes options.yml `rounding:`, never defaults.y
   top <- function(x) sub(":.*$", "", grep("^[A-Za-z_]+:", x, value = TRUE))
   expect_identical(sort(top(q$spec$text[[dflt]])), sort(top(p$spec$text[[dflt]])))
   expect_false("force" %in% top(q$spec$text[[dflt]]))
-  # none: no options.yml; the reports' setups write no options() then
+  # none: no options.yml; the reports' setups write the default's options() then (SR0357)
   n <- .spec_set_rounding(q, NA)
   expect_false(opt %in% names(n$spec$text))
   expect_identical(n$spec$text[[dflt]], p$spec$text[[dflt]])
-  expect_identical(.forced_rounding(n), NA_character_)
+  expect_identical(.forced_rounding(n), tflspec::.rounding_default())
   expect_null(n$spec$study$options$rounding)
-  expect_false(any(grepl("rtfreporter.rounding", study_setup_code(list(), study = .study_rounding_source(n)),
-                         fixed = TRUE)))
+  expect_true(any(grepl(sprintf("rtfreporter.rounding = \"%s\"", tflspec::.rounding_default()),
+                        study_setup_code(list(), study = .study_rounding_source(n)), fixed = TRUE)))
   # only sas or r
   expect_error(.spec_set_rounding(p, "iec60559"), "\"sas\" or \"r\"")
   # saved and opened again: the rounding read back, study.yml without it
@@ -932,9 +932,9 @@ test_that("an edit's spec is bridged once, and the base once until it changes (#
   rm(list = ls(.spec_base_cache), envir = .spec_base_cache)
   orig <- .spec_bridge
   n <- 0L
-  local_mocked_bindings(.spec_bridge = function(...) {
-    n <<- n + 1L
-    orig(...)
+  local_mocked_bindings(.spec_bridge = function(..., only = NULL) {
+    if (is.null(only)) n <<- n + 1L
+    orig(..., only = only)
   })
   p <- s$planner
   p$study[["adam_levels"]] <- "none"
@@ -977,7 +977,8 @@ test_that("an edit's spec is bridged once, and the base once until it changes (#
   r$outputs$description[1L] <- "Edited after the title"
   m <- n
   f <- .spec_now(r, s$meta)
-  expect_identical(n, m + 1L)
+  # (its own report alone, #1203 G1: no bridge of the whole study)
+  expect_identical(n, m)
 })
 
 test_that("a change to the study's fields alone bridges study.yml alone, as the whole bridge would (#749)", {

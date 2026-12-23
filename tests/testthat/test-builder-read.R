@@ -39,3 +39,25 @@ test_that("a template's R value labels are no heading: not copied into content, 
   expect_true(any(grepl("SEX: !r study$codelists$SEX", txt, fixed = TRUE)))
   expect_false(any(grepl("SEX: study$codelists$SEX", txt, fixed = TRUE)))
 })
+
+test_that("a column variable's levels given as R (t_pk_conc's code list) are no value: kept as R, not written", {
+  skip_on_cran()
+  home <- local_home()
+  s <- suppressMessages(sample_study_copy(home))
+  invisible(tfl_copy_templates(s$path, "tflspec_v1/t_pk_conc"))
+  s <- suppressMessages(reload_from_spec(s, home = home))
+  id <- "T-14-2-9"
+  o <- tflspec::tfl_output(id, "table", label = "Concentrations",
+                           template = list(name = "tflspec_v1/t_pk_conc", population = "SAF", by = "TRT01A"))
+  p <- .spec_add_output(s$planner, o, label = "Concentrations")
+  its <- builder_items(p, id)
+  expect_s3_class(.builder_args(its, "plan_levels")$ATPT, "tfl_r")
+  vr <- .builder_vars_rows(its)
+  expect_identical(vr$levels[vr$variable == "ATPT"], NA_character_)
+  tb <- .builder_tables_own(p, id, its)
+  expect_false("plan_levels" %in% vapply(.builder_items_from_rows(its, tb, vr, vr), function(x) x$fn, ""))
+  # the values put in an order by hand: those, as values
+  vr$levels[vr$variable == "ATPT"] <- "Pre-Dose | 1 hr"
+  w <- Filter(function(x) identical(x$fn, "plan_levels"), .builder_items_from_rows(its, tb, vr, vr))
+  expect_identical(as.character(unlist(w[[1L]]$args$ATPT)), c("Pre-Dose", "1 hr"))
+})

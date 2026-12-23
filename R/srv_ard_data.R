@@ -650,8 +650,9 @@
       t("%s are kept to the subjects of %s now (untick it in their form if one should not be)."),
       paste(kept, collapse = ", "), id)))
     if (.same_planner(p, rv$p)) return(invisible())
+    before <- rv$p
     rv$p <- p
-    adata_live$wrote(p)
+    adata_live$wrote(p, before)
     # (made or named now: the form changes it from here on)
     if (is.null(e$old) && is.null(e$name)) e$made <- TRUE
     e$old <- id
@@ -667,6 +668,7 @@
          input$adata_subj, input$adata_add, input$adata_keep, input$adata_distinct,
          input$adata_code, adata_pop_cur())
     tryCatch(list(adata_cond()$expr, adata_drv$text()), error = function(e) NULL)
+    adata_live$again()
     shiny::isolate(adata_apply())
   })
   shiny::observeEvent(input$adata_revert, {
@@ -869,16 +871,16 @@
         error = function(e) NA_character_) else NA_character_
       # what the state means, and the next step (the Preview button makes
       # this report's ARD)
-      words <- if (identical(ran, "built")) t("made by an official run (Preview makes the working one)") else
+      words <- if (identical(ran, "built")) t("made by an official run (Update preview makes the working one)") else
         if (identical(ran, "outdated")) t("made by an official run, before its definition changed") else
         switch(s0,
         outdated = t("needs making again (its definition has changed)"),
         `not built` = t("not made yet (nothing to show)"),
         t(.ard_state_labels[[s0]]))
-      why <- if (!is.na(ran) && ran %in% c("built", "outdated")) t("The official run's ARD is in Results (Runs). Preview in the report builder makes the working ARD this step shows.") else switch(s0,
-        outdated = t("Since this report's ARD was made, something it is made from has changed: its analyses, their populations or datasets, the study's settings, the study's own ARD functions or the code lists. Press Preview in the report builder (it makes the working ARD to look at), or start an official run (Runs)."),
-        `not built` = t("This report's ARD has not been made yet. Press Preview in the report builder (it makes the working ARD to look at), or start an official run (Runs)."),
-        error = t("Its ARD program failed: see what it printed (Data > Study ARD), fix it, then press Preview in the report builder or start an official run (Runs)."),
+      why <- if (!is.na(ran) && ran %in% c("built", "outdated")) t("The official run's ARD is on the Runs tab. Update preview makes the working ARD this step shows.") else switch(s0,
+        outdated = t("Since this report's ARD was made, something it is made from has changed: its analyses, their populations or datasets, the study's settings, the study's own ARD functions or the code lists. Press Update preview (it makes the working ARD to look at), or start an official run (Runs)."),
+        `not built` = t("This report's ARD has not been made yet. Press Update preview (it makes the working ARD to look at), or start an official run (Runs)."),
+        error = t("Its ARD program failed: see what it printed (Data > Study ARD), fix it, then press Update preview or start an official run (Runs)."),
         NULL)
       shiny::div(
         class = "small mb-1", title = why,
@@ -1491,16 +1493,9 @@
   step_mark <- function(sym, title, cls) {
     shiny::span(class = paste("ms-1", cls), title = title, sym)
   }
-  # (steps 2 and 3 have no mark yet: drawn empty, not left waiting)
+  # (steps 1 to 3 have no mark yet: drawn empty, not left waiting)
   output$step_mark_content <- shiny::renderUI(NULL)
-  # a figure's data steps (the first step's)
-  output$step_mark_data <- shiny::renderUI({
-    id <- current()
-    if (is.null(id) || !has_study() || !identical(report_kind(), "figure")) return(NULL)
-    n <- length(fig_design(rv$p, id)$data)
-    if (n) step_mark("\u25cf", sprintf(t("Data steps: %d"), n), "text-success") else
-      step_mark("\u25cb", sprintf(t("No data step yet: start the figure in step %s"), .step_no("content")), "text-muted")
-  })
+  output$step_mark_data <- shiny::renderUI(NULL)
   output$step_mark_page <- shiny::renderUI(NULL)
   output$step_mark_ard <- shiny::renderUI({
     id <- current()

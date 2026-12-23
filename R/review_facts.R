@@ -73,7 +73,7 @@ tfl_data_facts <- function(data, populations = NULL, conditions = NULL,
     as.data.frame(populations, stringsAsFactors = FALSE)
   # the columns whose values are kept among each set's subjects and in each
   # condition's rows: those the definition reads
-  read <- if (!is.null(ard)) tflspec::.ard_read_vars(ard$analyses) else character()
+  read <- if (!is.null(ard)) tflspec::.ard_read_vars(tflspec::.items_by_row(ard)) else character()
   ds_facts <- lapply(data, .dataset_facts, max_levels = max_levels, id = id)
   pop_facts <- list()
   pop_subj <- list()
@@ -259,7 +259,7 @@ print.tfl_data_facts <- function(x, ...) {
 .facts_conditions_of <- function(ard, listings) {
   out <- .facts_conditions_df(NULL)
   if (!is.null(ard)) {
-    a <- tflspec::.review_flat(ard$analyses)
+    a <- tflspec::.review_flat(tflspec::.items_by_row(ard))
     for (i in seq_len(nrow(a))) {
       s <- tflspec::.review_source(ard, a, i)
       if (is.null(s) || is.na(s$dataset)) next

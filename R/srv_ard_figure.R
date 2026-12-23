@@ -36,15 +36,12 @@
         sprintf(t("%s is not a table of the study (deleted, or renamed by hand): choose another, or the figure's program stops."), src$id))
       else if (src$kind == "table") fig_ard_table_view(id, src$id))
   }
-  # a table's ARD as the figure reads it: its analyses, the statistics its
-  # ARD has (made), and which the figure's design uses
+  # a table's ARD as the figure reads it: its analyses and the statistics
+  # its ARD has (made)
   fig_ard_table_view <- function(id, tb) {
     rv$ard_ver
     an <- ard_rows(rv$p, "analyses", tb)
     rows <- tryCatch(study_ard_rows(rv$study, tb), error = function(e) NULL)
-    d <- fig_design(rv$p, id)
-    used <- unique(c(unlist(lapply(d$data, function(s) if (identical(s$step, "ard_stats")) .ard_ids(s$analysis_id))),
-                     unlist(lapply(d$layers, function(l) if (identical(l$layer, "ard_number")) l$analysis_id))))
     tbl <- if (nrow(an)) data.frame(
       analysis = an$analysis_id,
       label = ifelse(is.na(an$label), "", an$label),
@@ -57,19 +54,17 @@
                                                             collapse = ", ")), ""),
               collapse = "; ")
       }, ""),
-      used = ifelse(an$analysis_id %in% used, t("used by this figure"), ""),
       stringsAsFactors = FALSE) else NULL
     shiny::div(
       class = "small mt-1",
       if (is.null(tbl)) shiny::p(class = "text-muted mb-1", sprintf(t("%s has no analyses yet."), tb))
       else shiny::tags$table(
         class = "table table-sm mb-1",
-        shiny::tags$thead(shiny::tags$tr(lapply(c(t("Analysis"), t("Label"), t("In its ARD (variable: statistic)"), ""),
+        shiny::tags$thead(shiny::tags$tr(lapply(c(t("Analysis"), t("Label"), t("In its ARD (variable: statistic)")),
                                                shiny::tags$th))),
         shiny::tags$tbody(lapply(seq_len(nrow(tbl)), function(i) shiny::tags$tr(
           shiny::tags$td(tbl$analysis[i]), shiny::tags$td(tbl$label[i]),
-          shiny::tags$td(class = "text-break", tbl$statistics[i]),
-          shiny::tags$td(class = "text-success text-nowrap", tbl$used[i]))))),
+          shiny::tags$td(class = "text-break", tbl$statistics[i]))))),
       shiny::div(class = "d-flex gap-2 align-items-center",
         shiny::span(class = "text-muted", sprintf(t("The statistics are %s's: add one to its analysis (its step %s) to print it here."), tb, .step_no("ard"))),
         .btn("fig_ard_open", sprintf(t("Open %s"), tb), class = "btn-sm btn-outline-secondary py-0")))
@@ -126,7 +121,7 @@
           href = "#", class = paste("small", .review_level_class[[l]]),
           onclick = sprintf("Shiny.setInputValue('review_goto', {id: %s, level: '%s', n: Math.random()}, {priority: 'event'}); return false;",
                             jsonlite::toJSON(id, auto_unbox = TRUE), l),
-          sprintf("%d %s", n, t(.review_level_words[[l]])))
+          .review_count(n, l, t))
       })
       parts <- Filter(Negate(is.null), parts)
       if (length(parts)) shiny::span(
@@ -177,6 +172,9 @@
                                  sep = "|"))
     output[[out_id]] <- rhandsontable::renderRHandsontable({
       shiny::req(has_study())
+      # (the page's sheets: drawn while their box is open, as the rows are
+      # then; closed, the grid is taken away and no old one is left)
+      if (sh %in% report_sheets()) shiny::req(isTRUE(input$page_sheets_open))
       tg <- target()
       d <- sheet_rows(shiny::isolate(rv$p), sh, tg)
       if (!identical(tg, "")) d$output_id <- NULL
@@ -240,7 +238,7 @@
         shiny::tags$details(
           class = "mt-2 small", open = NA,
           shiny::tags$summary(sprintf(
-            t("Inherited from the study defaults (%d rows; edit them under Study defaults)"),
+            t("Inherited from the study standard (%d rows; edit them under Study standard)"),
             nrow(d))),
           shiny::div(class = "rp-inherited",
                      shiny::tableOutput(paste0("inh_tbl_", sh)))))
@@ -283,7 +281,6 @@
   }
   cl_21 <- cl_dialog("cl21")
   cl_lf <- cl_dialog("cllf")
-  cl_fig <- cl_dialog("clfig")
   # 1-1's column definitions, part 4: the code lists of the analysis data's
   # columns -- what its program makes of their values -- the values its
   # data has that a list does not (the program would stop on them), and
@@ -357,6 +354,11 @@
   # Update preview, and when it would make the ARD, why: none yet, or
   # outdated (its mark beside it); current: the button only redraws
   preview_button <- function(input_id, id, class = "btn-sm btn-primary") {
+    # (a template report with a required value empty: no ARD to make yet --
+    # the button held, no mark; the panes say what is empty, 2-4-1)
+    if (length(tpl_missing_items(id))) {
+      return(htmltools::tagAppendAttributes(.btn(input_id, t("Update preview"), class = class), disabled = NA))
+    }
     st <- preview_state(id)
     mark <- switch(st %||% "",
       missing = shiny::span(class = "badge text-bg-secondary rp-pv-mark", t("No ARD yet")),

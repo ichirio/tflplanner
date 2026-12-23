@@ -47,6 +47,9 @@
   files <- list.files(out_dir, "\\.ya?ml$", recursive = TRUE)
   outputs <- list()
   where <- character()
+  # (one pass of tflspec's reads: what every report asks for -- the series'
+  # ARD methods catalog for each analysis -- found once, not once a report)
+  if (tflspec::.call_once_open()) on.exit(tflspec::.call_once_close(), add = TRUE)
   for (f in files) {
     r <- tflspec::tfl_read_output(file.path(out_dir, f))
     if (inherits(r, "tfl_output")) r <- list(r)
@@ -96,8 +99,7 @@
 
 # The planner (the sheets' view) made from a spec in memory: the sheets,
 # the report list and setup, the ARD definition, the listing and figure
-# sheets and the figure designs, as read_planner() and the ARD and listing
-# readers give them.  What the spec holds that the sheets cannot is the
+# sheets and the figure designs.  What the spec holds that the sheets cannot is the
 # attribute `not_converted`.
 .planner_from_spec <- function(study, outputs) {
   back <- .sheets_from_spec(study, outputs)
@@ -120,10 +122,10 @@
     p$lf[[sh]] <- .normalize_lf_sheet(back$listing[[sh]], sh)
   }
   for (id in names(back$figures)) {
-    # (a figure with nothing of the designer's -- no template, no layers,
-    # no steps -- has no design)
+    # (a figure with nothing in its list -- no template, no content, no
+    # data -- has none)
     d <- .fig_norm(back$figures[[id]])
-    if (length(Filter(length, d))) p <- set_fig_design(p, id, d)
+    if (length(Filter(length, d))) p <- .set_fig_list(p, id, d)
   }
   p <- .migrate_step_code(p, old)
   p <- .renamed_outputs(p)
@@ -150,9 +152,13 @@
 # (tfl_yaml_from_sheets() reads it into study.yml's settings only).  Two
 # views the same by it bridge to the same files but study.yml, so a change
 # of these is bridged as a change of the study's fields is: study.yml alone
-# (.spec_bridge_study()).  test-spec-sync-speed.R checks it on the sample.
+# (.spec_bridge_study()).  So are the study's tokens (the tokens sheet's rows
+# of no report: COMPANY ..., study.yml `tokens:`), which no report's file
+# says (#749).  test-study-token-speed.R compares the files with those of
+# the whole bridge.
 .planner_core <- function(body) {
   if (is.null(body)) return(NULL)
+  body$sheets$tokens <- .own_token_rows(body$sheets$tokens)
   if (length(body$study)) body$study <- body$study[setdiff(names(body$study), .study_own_settings)]
   st <- body$ard$study
   if (is.data.frame(st) && "key" %in% names(st) && any(st$key %in% "adam_levels")) {
@@ -161,6 +167,14 @@
     body$ard$study <- st
   }
   body
+}
+
+# The tokens sheet's rows of reports (and patterns): without the study's
+.own_token_rows <- function(d) {
+  if (!is.data.frame(d) || !"output_id" %in% names(d)) return(d)
+  d <- d[!is.na(d$output_id) & nzchar(d$output_id), , drop = FALSE]
+  rownames(d) <- NULL
+  d
 }
 
 .spec_meta <- function(meta) {
@@ -470,14 +484,17 @@
 .spec_sync_cache <- new.env(parent = emptyenv())
 .spec_sync <- function(p, meta, codelists = NULL, dir = NULL, only = NULL) {
   k <- .spec_sync_cache
+  # (`only` in the key: a cut sync is not a whole one, #1203 G1)
   if (!is.null(k$out) && identical(k$meta, meta) && identical(k$p, p) &&
-      identical(k$codelists, codelists) && identical(k$dir, dir)) return(k$out)
+      identical(k$codelists, codelists) && identical(k$dir, dir) &&
+      identical(k$only, only)) return(k$out)
   out <- .spec_sync_run(p, meta, codelists, dir, only)
   k$out <- NULL
   k$p <- p
   k$meta <- meta
   k$codelists <- codelists
   k$dir <- dir
+  k$only <- only
   k$out <- out
   out
 }
@@ -591,6 +608,7 @@
   # taken -- the study's files and the TOC are the caller's to write, as
   # .write_report_population() does.  Else, or when a file of theirs holds
   # another report too, or the study's rows differ: bridged whole)
+  cut_toc <- NULL
   cut <- !study_only && length(only) && !is.null(sp) && !is.null(sp$base) &&
     all(only %in% names(sp$where)) &&
     all(names(sp$where)[sp$where %in% sp$where[only]] %in% only)
@@ -606,6 +624,13 @@
       cut <- FALSE
     } else {
       on.exit(unlink(c(now$dir, was$dir), recursive = TRUE), add = TRUE)
+      # (the reports' TOC entries as the cut bridge writes them: taken into
+      # the spec's TOC below, its file left to the caller -- a report's
+      # description, file or program read from the TOC, #1203 G1 review)
+      toc_rel <- names(now$text)[vapply(names(now$text), function(r) identical(.spec_part(r)$kind, "toc"), NA)]
+      cut_toc <- if (length(toc_rel)) tryCatch(
+        yaml::yaml.load(paste(now$text[[toc_rel[1L]]], collapse = "\n"))$outputs,
+        error = function(e) NULL)
       for (b in c("now", "was")) {
         x <- get(b)
         x$text <- x$text[vapply(names(x$text), function(r) identical(.spec_part(r)$kind, "output"), NA)]
@@ -745,6 +770,24 @@
     sp$text <- sp$text[sort(names(sp$text), method = "radix")]
     sp$where <- sp$where[order(sp$where, seq_along(sp$where), method = "radix")]
     sp$outputs <- sp$outputs[names(sp$where)]
+  }
+  if (cut && length(cut_toc) && !is.null(sp$study$toc)) {
+    ids <- vapply(sp$study$toc$outputs %||% list(), function(e) e$id %||% NA_character_, "")
+    toc_was <- sp$study$toc
+    for (e in cut_toc) {
+      if (!isTRUE(e$id %in% only)) next
+      i <- match(e$id, ids)
+      if (!is.na(i)) sp$study$toc$outputs[[i]] <- e
+    }
+    # (its file written from it, as .spec_set_toc_population() does: the
+    # spec's TOC and its text the same)
+    if (!identical(toc_was, sp$study$toc)) {
+      f <- tempfile("tflplanner-toc", fileext = ".yml")
+      on.exit(unlink(f), add = TRUE)
+      tflspec::tfl_write_study_part(sp$study, "toc", f)
+      sp$text[[tflspec::.study_path("toc")]] <- readLines(f, encoding = "UTF-8", warn = FALSE)
+      changed <- union(changed, tflspec::.study_path("toc"))
+    }
   }
   p$spec <- sp
   p <- .spec_rebase(p, meta)
@@ -1010,7 +1053,8 @@
     same <- .spec_file_same(root, r, text[[r]])
     if (!same) {
       dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
-      writeLines(text[[r]], to, useBytes = TRUE)
+      .save_write(to, writeLines(text[[r]], to, useBytes = TRUE))
+      .save_step("spec file")
     }
     files[nrow(files) + 1L, ] <- list(to, if (same) "unchanged" else "written")
   }
@@ -1042,9 +1086,22 @@
 # (for the screens that will read and write the spec's items themselves)
 
 # The spec with the view's edits in it (NULL: the planner has none)
+#
+# (read, never saved: a view ahead of its spec by some reports' own rows
+# alone has those reports bridged alone, as .code_spec() -- the page step's
+# form bridged the whole study at each edit of a report, 3.5 s, #1203 G1;
+# .spec_sync() bridges whole itself when the cut cannot hold)
 .spec_now <- function(p, meta = p$spec$meta) {
   if (is.null(p$spec)) return(NULL)
-  .spec_sync(p, meta)$spec
+  .spec_sync(p, meta, only = if (identical(meta, p$spec$meta)) .spec_ahead_reports(p))$spec
+}
+
+# The reports a planner's view is ahead of its spec by, when it is by their
+# own rows alone (.body_changed_reports()); NULL when by anything else, by
+# nothing, or when there is no base to say
+.spec_ahead_reports <- function(p) {
+  if (is.null(p$spec$base)) return(NULL)
+  tryCatch(.body_changed_reports(.planner_body(p), p$spec$base), error = function(e) NULL)
 }
 
 # The study's spec, and a report as its file says it
@@ -1090,6 +1147,22 @@
   f <- sort(list.files(d, recursive = TRUE, full.names = TRUE))
   fi <- file.info(f, extra_cols = FALSE)
   paste(f, fi$size, as.numeric(fi$mtime))
+}
+
+# A report resolved, kept for the next reader of the same one: the page
+# step's sample asked for it three times at each edit (its table, its
+# tokens, its orientation; #1203).  Key as .spec_items()'s.
+.resolved_cache <- new.env(parent = emptyenv())
+.resolved_last <- function(output, study) {
+  copy <- .series_copy_state(study$dir)
+  # (no copy of the series: read from elsewhere, whose files no key follows)
+  if (is.null(copy)) return(tflspec::tfl_resolve_output(output, study))
+  key <- list(output, study, copy)
+  if (!is.null(.resolved_cache$key) && identical(.resolved_cache$key, key)) return(.resolved_cache$value)
+  r <- tflspec::tfl_resolve_output(output, study)
+  .resolved_cache$key <- key
+  .resolved_cache$value <- r
+  r
 }
 
 # A planner with a spec in step with its view: one with none (a study not
@@ -1182,16 +1255,16 @@
 
 # The study's rounding, forced on every report (canon 1.33): spec/options.yml
 # `rounding:` (canon 12-01), as tflspec reads it (tflspec::tfl_study_rounding()),
-# "sas" or "r"; NA when the study forces none (options(rtfreporter.rounding)).
+# "sas" or "r"; a study that says none has tflspec's default
+# (tflspec::.rounding_default(): what its programs use), shown but never
+# written into the file by looking at it.
 # A planner with no spec yet: the view's study key (the study sheet's
 # `rounding`, which the bridge writes to options.yml).
 .forced_rounding <- function(p) {
-  if (!is.null(p$spec$study)) {
-    r <- if (inherits(p$spec$study, "tfl_study_spec")) tflspec::tfl_study_rounding(p$spec$study)
-    return(if (length(r) == 1L && !is.na(r)) as.character(r) else NA_character_)
-  }
-  r <- unname(p$study[["rounding"]] %||% NA_character_)
-  if (length(r) == 1L && !is.na(r) && nzchar(r)) as.character(r) else NA_character_
+  r <- if (!is.null(p$spec$study)) {
+    if (inherits(p$spec$study, "tfl_study_spec")) tflspec::tfl_study_rounding(p$spec$study)
+  } else unname(p$study[["rounding"]] %||% NA_character_)
+  if (length(r) == 1L && !is.na(r) && nzchar(r)) as.character(r) else tflspec::.rounding_default()
 }
 
 # The study's rounding set: spec/options.yml `rounding:` (NA: none,
@@ -1334,8 +1407,8 @@
     new <- lf_rows(v, s, output_id)
     if (!same_rows(lf_rows(p, s, output_id), new)) p <- set_lf_rows(p, s, output_id, no_id(new))
   }
-  fd <- fig_design(v, output_id)
-  if (!identical(fig_design(p, output_id), fd)) p <- set_fig_design(p, output_id, fd)
+  fd <- .fig_list(v, output_id)
+  if (!identical(.fig_list(p, output_id), fd)) p <- .set_fig_list(p, output_id, fd)
   row <- v$outputs[v$outputs$output_id == output_id, , drop = FALSE]
   i <- match(output_id, p$outputs$output_id)
   if (!nrow(row)) {
@@ -1412,4 +1485,57 @@
 # ... and a part's `k`-th item of `fn` taken away
 .spec_revert_part_item <- function(p, part_id, fn, k = 1L) {
   .spec_set_part_items(p, part_id, list(list(fn = fn, args = list(), k = k, drop_empty = TRUE)))
+}
+
+# The reports two views differ by, when they differ by reports' own rows
+# alone (a row of a sheet with an output_id, a report's figure design):
+# their ids; NULL when anything else differs too (the study's rows, a
+# sheet's columns, the list of reports or its order) or nothing does.  A
+# sheet the same in both is not looked into.
+.body_changed_reports <- function(a, b) {
+  if (is.null(a) || is.null(b)) return(NULL)
+  own_id <- function(o) {
+    o <- as.character(o)
+    !is.na(o) & nzchar(o) & !startsWith(o, "@")
+  }
+  ids <- character()
+  one <- function(da, db) {
+    if (identical(da, db)) return(TRUE)
+    if (!is.data.frame(da) || !is.data.frame(db) || !identical(names(da), names(db)) ||
+        !"output_id" %in% names(da)) return(FALSE)
+    for (i in unique(c(da$output_id, db$output_id))) {
+      if (!own_id(i)) next
+      ra <- da[da$output_id %in% i, , drop = FALSE]
+      rb <- db[db$output_id %in% i, , drop = FALSE]
+      rownames(ra) <- NULL
+      rownames(rb) <- NULL
+      if (!identical(ra, rb)) ids <<- c(ids, i)
+    }
+    rest <- function(d) {
+      d <- d[!own_id(d$output_id), , drop = FALSE]
+      rownames(d) <- NULL
+      d
+    }
+    identical(rest(da), rest(db))
+  }
+  if (!identical(names(a), names(b))) return(NULL)
+  # (a report added or gone, or the reports in another order: the study's
+  # list of reports, spec/toc.yml, differs -- no report's own rows)
+  if (!identical(a$outputs$output_id, b$outputs$output_id)) return(NULL)
+  for (g in names(a)) {
+    if (identical(a[[g]], b[[g]])) next
+    if (identical(g, "fig_designs")) {
+      ka <- a[[g]] %||% list()
+      kb <- b[[g]] %||% list()
+      for (i in union(names(ka), names(kb))) if (!identical(ka[[i]], kb[[i]])) ids <- c(ids, i)
+      next
+    }
+    if (is.data.frame(a[[g]])) {
+      if (!one(a[[g]], b[[g]])) return(NULL)
+      next
+    }
+    if (!is.list(a[[g]]) || !is.list(b[[g]]) || !identical(names(a[[g]]), names(b[[g]]))) return(NULL)
+    for (s in names(a[[g]])) if (!one(a[[g]][[s]], b[[g]][[s]])) return(NULL)
+  }
+  if (length(ids)) unique(ids)
 }

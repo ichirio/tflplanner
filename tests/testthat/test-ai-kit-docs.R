@@ -25,6 +25,16 @@ test_that("the kit teaches a listing's records as the flat list of definitions",
   }
 })
 
+test_that("the kit's text teaches no data steps: a figure's data are data rows", {
+  fs <- list.files(system.file("ai", package = "tflplanner"), "[.]md$", recursive = TRUE, full.names = TRUE)
+  expect_gt(length(fs), 0L)
+  for (f in fs) {
+    g <- paste(readLines(f, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+    expect_no_match(g, "{step:", fixed = TRUE)
+    expect_no_match(g, "source: code", fixed = TRUE)
+  }
+})
+
 kitdoc_study <- function(root) {
   ad <- file.path(root, "adam")
   dir.create(ad, recursive = TRUE, showWarnings = FALSE)

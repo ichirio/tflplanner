@@ -33,7 +33,7 @@ files to \code{output/tfl}, the programs to \code{programs/tfl}, as tflplanner
 keeps them, so the folder opens there as a study),
 \code{spec/data.yml} (each ADaM file as a dataset, and an analysis set for
 each population flag of ADSL -- \code{SAFFL}, \code{FASFL}, \code{ITTFL}, \code{PPROTFL} ...
--- as \verb{<flag> == "Y"}), \code{spec/options.yml} (the study's rounding, \code{sas},
+-- as \verb{<flag> == "Y"}), \code{spec/options.yml} (the study's rounding, the company standard's else tflspec's default,
 which every report uses) and \code{spec/defaults.yml} (the whole study's
 code lists and metadata, none at first).  Check the analysis sets' ids
 and labels: the table prompt gives them to the AI.

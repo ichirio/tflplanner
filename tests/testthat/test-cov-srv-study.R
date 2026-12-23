@@ -94,3 +94,43 @@ test_that("Close with unsaved changes offers to save; with a preview going on it
     expect_match(m, "alert-warning", fixed = TRUE)
   })
 })
+
+test_that("a save drops the study's draft itself; the settings' sample button opens New study's sample", {
+  skip_if_quick()
+  local_home()
+  cov_st_study()
+  shown <- cov_st_shown()
+  shiny::testServer(server_for("ST-1"), {
+    rv <- session$userData$rv
+    rv$p$outputs$description[1] <- "changed"
+    session$flushReact()
+    session$elapse(2100)
+    expect_false(is.null(.read_draft("ST-1")))
+    session$setInputs(save = 1)
+    expect_null(.read_draft("ST-1"))
+    session$setInputs(add_sample = 1)
+    expect_match(shown$modals()[length(shown$modals())], 'value="sample" checked="checked"', fixed = TRUE)
+    expect_identical(list_studies()$study_id, "ST-1")
+  })
+})
+
+test_that("what a session keeps by report ID goes when another study is open", {
+  skip_if_quick()
+  local_home()
+  cov_st_study()
+  cov_st_study("ST-2")
+  shiny::testServer(server_for("ST-1"), {
+    rv <- session$userData$rv
+    bf <- session$userData$bform
+    session$flushReact()
+    bf$added_by <- bf$off_by <- list("T-1" = "plan_compare")
+    bf$cache <- list("T-1" = list())
+    s <- open_study("ST-2")
+    rv$p <- rv$saved <- s$planner
+    rv$study <- s
+    session$flushReact()
+    expect_null(bf$added_by)
+    expect_null(bf$off_by)
+    expect_length(bf$cache, 0L)
+  })
+})

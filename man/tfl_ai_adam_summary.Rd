@@ -55,7 +55,8 @@ What an AI chat needs to know of the study's data to draft its specs,
 and nothing more: per dataset its label and size, and per variable its
 name, label and type, with the values of a character or factor variable
 that has few of them (SEX, AGEGR1, the arms, PARAMCD ...).  No record is
-written: identifiers, dates and times never have their values listed.
+written: what identifies a subject, a site or an investigator, dates and
+times never have their values or codes listed.
 Paste the text into the chat; never attach the datasets themselves.
 }
 \details{

@@ -21,13 +21,16 @@ plot a figure starts with, \code{setup} the code every report of a new study
 runs first.  In a template, \code{{OUTPUT_ID}}, \code{{ARD}} (the report's own ARD file),
 \code{{ARD_PROGRAM}} (the output's ARD program), \code{{PROGRAM}} and \code{{STUDY_ID}}
 stand for the report's.
+
+While a study is open they are those of the study's copy of its series, as
+its programs have them; else the company standards'.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing
 # is written to your settings
 old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
-names(code_templates())  # the templates the company standards have
+names(code_templates())  # no study open: the company standards'
 code_templates("table_data")
 options(old)
 }

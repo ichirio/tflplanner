@@ -106,12 +106,17 @@ arg_more <- function(id, fn, used = character(), schema = NULL, lang = "en",
 # definition from tfl_arg_defs() (input, choices, values, free, ordered,
 # columns, step, tier, required, default, default_kind; .schema_with_defs())
 .schema_of <- function(fn) {
-  if (is.null(fn) || !requireNamespace("tflspec", quietly = TRUE)) return(NULL)
-  # (in the open report's scope: a function of its template's series has
-  # its entry there, tflspec#1096)
-  ent <- tryCatch(.in_cards_scope(tflspec::tfl_schema(fn)), error = function(e) NULL)
+  ent <- .schema_entry_of(fn)
   if (is.null(ent) || !is.character(fn) || length(fn) != 1L) return(ent)
   .schema_with_defs(ent, .arg_defs(fn = fn))
+}
+
+# a function's schema entry as tflspec has it, without the argument defs;
+# NULL for none.  (in the open report's scope: a function of its template's
+# series has its entry there, tflspec#1096)
+.schema_entry_of <- function(fn) {
+  if (is.null(fn) || !requireNamespace("tflspec", quietly = TRUE)) return(NULL)
+  tryCatch(.in_cards_scope(tflspec::tfl_schema(fn)), error = function(e) NULL)
 }
 
 # an argument's help text, NULL for none

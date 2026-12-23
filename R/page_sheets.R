@@ -172,8 +172,10 @@ page_lines_from <- function(x, sheet, output_id) {
 
 # A report's own line of a band: set (its text), left out ("(none)"), or
 # gone (back to Standard's line of that number)
-set_page_line <- function(x, sheet, output_id, line, left = NA, center = NA,
-                          right = NA) {
+# (the sheets' form of it; set_page_line() of R/page_api.R is the one the
+# Page tab calls, on the spec)
+.set_page_line_sheet <- function(x, sheet, output_id, line, left = NA, center = NA,
+                                right = NA) {
   d <- .normalize_sheet(x$sheets[[sheet]], sheet)
   mine <- .is_id(d$output_id, output_id) & d$line %in% line
   row <- d[0L, , drop = FALSE]

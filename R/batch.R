@@ -230,10 +230,9 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
 # ggplot2, patchwork, dplyr, and what the study's figures use
 .fig_setup_libs <- function(p = NULL) {
   base <- c("ggplot2", "patchwork", "dplyr")
-  ids <- union(names(p$fig_designs %||% list()),
-               Filter(function(id) identical(report_info(p, id)$type, "figure"),
-                      as.character(p$outputs$output_id)))
-  libs <- unlist(lapply(ids, function(id) .fig_libs(p, id)))
+  ids <- Filter(function(id) identical(report_info(p, id)$type, "figure"),
+                as.character(p$outputs$output_id))
+  libs <- unlist(.code_hash_pass(lapply(ids, function(id) .fig_libs(p, id))))
   c(base, sort(setdiff(unique(libs), base)))
 }
 
@@ -475,6 +474,10 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
          "then the reports (parts = c(\"ard\", \"tfl\")): the reports are ",
          "made from the ARD the same run makes.", call. = FALSE)
   }
+  # a save that did not finish, or going on: the programs may be half of
+  # each (an open or a save puts them back, #1125)
+  u <- .save_unfinished(study$path)
+  if (!is.null(u) && u$state != "done") stop(.unfinished_condition(study$path, u))
   # one official run at a time in a study, whoever started it
   live <- .live_run(study$meta$study_id)
   if (!is.null(live)) {
@@ -544,16 +547,15 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
 
 # The ARD each report reads, by the rules of the code a figure's program runs
 # (.fig_ard_lines()): a report's own ARD (its id has analyses); a figure whose
-# ARD source is its own or a table's reads that id, whether or not its design
+# ARD source is its own or a table's reads that id, whether or not its code
 # uses it.  What a report's code reads of another report's ARD is not found
 # out here: that read stops the run when it happens.  A data.frame, one row
 # per read:
 #   report  the output id
 #   reads   the id whose ARD it reads; NA when that cannot be worked out
 #   kind    "own" (its own analyses) or "source" (a figure's own/table source)
-#   reason  NA when resolved, else "no source" (the design reads an ARD, no
-#           source chosen), "source not in analyses", "source report not
-#           found", or "lookup failed: <message>"
+#   reason  NA when resolved, else "source not in analyses", "source report
+#           not found", or "lookup failed: <message>"
 # A report that reads none has no row; a lookup that fails is that report's
 # row, not an error.  A run must not start on a read not known.
 .batch_report_reads <- function(x) {
@@ -575,9 +577,6 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
             "source report not found"
           got <- rbind(got, row(id, NA_character_, "source", why))
         }
-      } else if (identical(src$kind, "none") &&
-                 .fig_reads_ard(fig_design(x, id), id)) {
-        got <- rbind(got, row(id, NA_character_, "source", "no source"))
       }
     }
     got

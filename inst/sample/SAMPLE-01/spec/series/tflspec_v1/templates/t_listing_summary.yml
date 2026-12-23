@@ -13,7 +13,9 @@
 # The columns' order comes from the study's code lists (study$adam's
 # levels), not from an argument; a study with no code list for `across`
 # gets them in the order they first come in the data.  A value of the code
-# list with no record has no column yet (rtfreporter#1204).
+# list with no record has its column too, empty (plan_levels() of the data's
+# code-list levels: listed_levels()); a list the report's `where` narrows
+# does not bring back the values it left out.
 # The listing is a table of values, one variable's value a column: it is
 # not a plan_listing (rtfreporter's plan_append does not take one).  A
 # listing of free columns with a summary is two reports, l_records
@@ -33,10 +35,10 @@
 # (the page's name the last title line), method continuous.
 # Its content, in order: rework (the listing reads rec_sub's records),
 # table_plan, plan_cells, plan_append, plan_stub, plan_blanks,
-# plan_col_header, plan_paginate_rows, plan_columns, plan_paginate_cols
-# (each after table_plan has an `id:`: cells, summary, stub, blanks,
-# header, paginate, columns, paginate_cols).  Its page is the series'
-# page_small (SR1101).
+# plan_col_header, plan_empty, plan_paginate_rows, plan_columns,
+# plan_paginate_cols (each after table_plan has an `id:`: cells, summary,
+# stub, blanks, header, empty, paginate, columns, paginate_cols).  Its page
+# is the series' page_small (SR1101).
 # Its derive: names (not arguments) are worked out from the arguments when
 # the template is resolved; a step whose derived value is nothing is left
 # out.
@@ -46,6 +48,7 @@ extends: page_small
 params:
   population:
     role: population
+    free: false
     type: string
     input: pick
     choices: populations
@@ -74,9 +77,12 @@ params:
     description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
     help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   from:
+    role: records
+    free: false
     type: string
     input: pick
     choices: study_data
+    sample: ADVS
     required: true
     step: data
     tier: required
@@ -103,6 +109,8 @@ params:
     description: ADSL variables added to each record (the data row rec_sub's
       add), for the subject's row label (AGE, SEX); empty for none.
   by:
+    role: group
+    free: false
     type: list<column>
     input: pick
     choices: vars(adsl_sub)
@@ -116,14 +124,16 @@ params:
     input: pick
     choices: vars(rec_sub)
     default: ~
+    sample: PARAMCD
     step: analysis
-    tier: usual
+    tier: key
     description: A variable of the records that divides the pages and the
       analyses too (the analyte, the parameter); empty for none.
   across:
     type: column
     input: pick
     choices: vars(rec_sub)
+    sample: AVISIT
     required: true
     step: analysis
     tier: required
@@ -179,7 +189,7 @@ params:
     input: text
     default: "{value}"
     step: content
-    tier: usual
+    tier: key
     description: A subject's value in the listing ({value} the value).
   na:
     type: string
@@ -229,7 +239,7 @@ params:
       Median: "{median}"
       Min, Max: "{min}, {max}"
     step: content
-    tier: usual
+    tier: key
     description: The summary's rows, label to cell template, in order (tokens
       without digits; the digits are formats').
   page_heading:
@@ -263,6 +273,14 @@ params:
     step: content
     tier: other
     description: The most rows a page holds.
+  empty_text:
+    type: string
+    input: text
+    default: !series empty_text
+    step: content
+    tier: other
+    description: The sentence shown when no record is left (plan_empty); empty
+      for none.
 derive:
   # the statistics: those the cells name, then the report's more
   # (statistics), once each (canon 2026-11-28)
@@ -288,6 +306,14 @@ derive:
   ls_title: {if: "{page_heading}", then: "{page_heading}", else: "{ls_tokens_text}"}
   ls_columns: {if: "{decimal_align}", then: {decimal: .values}}
   ls_split: {if: "{split_at}", then: {at: "{split_at}", order: down}}
+  # (a subject of the set with no group is left out of the rows, as the other tables do, with a message)
+  no_group_by: {join: "{by}", sep: '", "'}
+  # plan_empty's arguments, or nothing (no card): the sentence alone, no
+  # column header
+  ls_empty: {if: "{empty_text}", then: {text: "{empty_text}", position: replace}}
+  # the column key's levels: its code list's (a map: the key, its values)
+  across_rows: {value: [{name: "{across}", levels: !r 'listed_levels(data[["{across}"]])'}]}
+  across_levels: {pairs: "{across_rows}", key: name, value: levels}
 data:
   - id: adsl_sub
     from: "{subject_from}"
@@ -298,6 +324,7 @@ data:
     subjects_in: adsl_sub
     add: ["{by}", "{subject_vars}"]
     where: "{where}"
+    then: !r 'drop_no_group(c("{no_group_by}"))'
 analysis:
   - id: SUMM
     analyses: {per: ["{param_var}"], ids: "{analysis_ids}"}   # DRUGX, ...
@@ -315,6 +342,10 @@ content:
   # (the listing reads the records of rec_sub; the summary part the ARD)
   - rework: {source: dataset, data: rec_sub}
   - table_plan: {cols: "{across}", rows: {subject: !r '~ "{subject}"'}, value: "{value}"}
+  # (the code list's values no record has are columns too, empty; none
+  # without a code list: listed_levels() gives NULL)
+  - plan_levels: "{across_levels}"
+    id: levels
   - plan_cells: {default: "{value_cell}", na: "{na}"}
     id: cells
   - plan_append:
@@ -331,6 +362,8 @@ content:
     id: blanks
   - plan_col_header: "{ls_header}"
     id: header
+  - plan_empty: "{ls_empty}"
+    id: empty
   - plan_paginate_rows: {page_by: "{ls_pages}", max_rows: "{max_rows}", heading: "{ls_title}",
                          heading_at: title}
     id: paginate

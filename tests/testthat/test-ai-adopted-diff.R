@@ -7,10 +7,9 @@ adiff_study <- function() {
   dir.create(file.path(d, "spec", "outputs"), recursive = TRUE)
   mk <- function(id, label, where) {
     o <- spec_output("table", id, label = label)
-    o$ard <- list(analysis_data = list(list(id = "adsl_sub", from = "ADSL")), analyses = list(list(id = "AE", method = "hierarchical", dataset = "ADAE",
+    o$ard <- list(analysis_data = list(list(id = "adsl_sub", from = "ADSL", population = "SAF")), analyses = list(list(id = "AE", method = "hierarchical", dataset = "ADAE",
                                        where = tflspec::tfl_r(where), variables = list("AEDECOD"))))
     o$page <- list(titles = list(`1` = list(center = id), `2` = list(center = label)))
-    o <- tflspec::tfl_set_report_set(o, "SAF")
     o
   }
   tflspec::tfl_write_output(mk("T-1", "Adverse events", "TRTEMFL == \"Y\""),
@@ -101,7 +100,8 @@ aw_study <- function(env = parent.frame()) {
   d
 }
 aw_table <- function(d, id, widths = FALSE) {
-  o <- tflspec::tfl_set_report_set(spec_output("table", id), "SAF")
+  o <- spec_output("table", id)
+  o$data <- list(list(id = "adsl_sub", from = "ADSL", population = "SAF"))
   o$ard <- list(analyses = list(list(id = "AGE", method = "continuous", dataset = "ADSL",
                                      population = "SAF", by = list("TRT01A"),
                                      variables = list("AGE"))))
@@ -117,8 +117,7 @@ aw_table <- function(d, id, widths = FALSE) {
 aw_listing <- function(d, id) {
   cl <- function(v, label, width) tflspec::tfl_call("listing_col", list(vars = list(v), label = label, width = width))
   o <- spec_output("listing", id, label = id,
-                  data = list(source = "dataset", data = "adae_sub"),
-                  ard = list(analysis_data = list(list(id = "adae_sub", from = "ADAE", population = "SAF"))),
+                  data = list(list(id = "adae_sub", from = "ADAE", population = "SAF")),
                   content = list(tflspec::tfl_item("plan_listing", list(type = "multiline", cols = list(
                     cl("USUBJID", "Subject", 20L), cl("AEDECOD", "Preferred term", 40L))))))
   tflspec::tfl_write_output(o, file.path(d, "ai", "spec", "outputs", paste0(id, ".yml")))
@@ -188,11 +187,21 @@ test_that("tfl_ai_adopt(): widths that cannot be filled never stop the adoption"
   skip_if_not_installed("rtfreporter")
   d <- aw_study()
   aw_table(d, "T-1")
-  # a draft that cannot be read stops tfl_fill_widths()
-  writeLines(c("id: [", "  broken"), file.path(d, "ai", "spec", "outputs", "T-9.yml"))
+  local_mocked_bindings(tfl_fill_widths = function(...) stop("no widths today"), .package = "tflspec")
   m <- aw_md5(d, "ai", "spec", "outputs", "T-1.yml")
   expect_message(r <- tfl_ai_adopt(d, "T-1"), "column widths were not filled")
   expect_identical(r$status, "adopted")
   expect_identical(aw_md5(d, "spec", "outputs", "T-1.yml"), m)
   expect_identical(aw_md5(d, "ai", "spec", "outputs", "T-1.yml"), m)
+})
+
+test_that("tfl_ai_adopt(): another draft that cannot be read does not keep a report's widths from being filled", {
+  skip_if_not_installed("rtfreporter")
+  d <- aw_study()
+  aw_table(d, "T-1")
+  # (only the reports asked for are read, tflspec#1503)
+  writeLines(c("id: [", "  broken"), file.path(d, "ai", "spec", "outputs", "T-9.yml"))
+  expect_message(r <- tfl_ai_adopt(d, "T-1"), "T-1 had no column widths")
+  expect_identical(r$status, "adopted")
+  expect_length(unlist(aw_widths(file.path(d, "spec", "outputs", "T-1.yml"))), 3L)
 })

@@ -38,3 +38,25 @@ test_that("a report with no analysis set, and one with a set by a condition, dra
   sets <- vapply(ars$analysisSets, `[[`, "", "id")
   expect_true("SCRF" %in% sets)
 })
+
+test_that("the study information prints its five values, not a dash (T-14-0-1)", {
+  skip_on_cran()
+  skip_if_not_installed("cards")
+  skip_if_not_installed("cardx")
+  skip_if(length(tflplanner:::.sample_missing()) > 0L, "packages the sample's programs need are missing")
+  home <- withr_tempdir()
+  old <- options(tflplanner.home = home)
+  on.exit(options(old), add = TRUE)
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
+  s <- suppressMessages(create_sample_study(run = FALSE))
+  # (its rows have a level, so they are cells of the categorical kind: the card is
+  # written by the context, `study_info:`, which comes before `default:`)
+  b <- suppressMessages(run_batch(s, c("ard", "tfl"), only = "T-14-0-1"))
+  expect_true(b$ok)
+  rtf <- list.files(s$path, "T-14-0-1[.]rtf$", recursive = TRUE, full.names = TRUE)
+  expect_length(rtf, 1L)
+  txt <- paste(readLines(rtf[[1L]], warn = FALSE), collapse = "\n")
+  for (v in c("Version 26.1", "Global B3 March 2023")) expect_match(txt, v, fixed = TRUE)
+  # no cell is a dash
+  expect_false(grepl("\\\\intbl[^\\n]*[ ]-\\\\cell", txt))
+})

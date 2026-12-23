@@ -64,7 +64,7 @@
 # The report's table rows against its ARD (T06 / T07 / T08): the table
 # reports .rules_table() of tflspec reviews, each whose ARD facts are there
 .rules_table_ard <- function(sp, x, facts) {
-  a_all <- if (!is.null(x)) tflspec::.review_flat(x$analyses) else NULL
+  a_all <- if (!is.null(x)) tflspec::.review_flat(tflspec::.items_by_row(x)) else NULL
   out <- list()
   for (o in names(facts$ard)) {
     has_a <- !is.null(a_all) && any(a_all$output_id %in% o)
@@ -197,7 +197,8 @@
                 args = c(ad$data_id[i], v, ds)))
       }
     }
-    # `arrange` runs after derive and before keep: its columns are those so far;
+    # `arrange` runs last of the keys, and keep keeps its columns: its
+    # columns are those after derive;
     # an element that is not X, -X or desc(X) is reported as it stands
     have_arr <- c(avail, later, tflspec::.split_bar(ad$add[i]))
     for (v in setdiff(tflspec::.levels_reads(ad[["levels"]][i] %||% NA), c(have_arr, pcols$name))) {
@@ -223,7 +224,7 @@
     }
   }
   # the analyses
-  a <- tflspec::.review_flat(x$analyses)
+  a <- tflspec::.review_flat(tflspec::.items_by_row(x))
   seen <- character()
   for (i in seq_len(nrow(a))) {
     if (a$method[i] %in% "custom") next
@@ -235,14 +236,15 @@
     for (cn in c("by", "strata", "variables")) {
       for (v in setdiff(tflspec::.bar_names(a[[cn]][i] %||% NA), avail)) {
         add(.rv("A01", a$output_id[i], "analyses", a$analysis_id[i], cn,
-                args = c(a$analysis_id[i], v, s$dataset)))
+                args = c(paste0(a$analysis_id[i], tflspec::.row_note(a, i, cn)), v, s$dataset)))
       }
     }
     miss <- .where_missing(a$where[i], avail)
     if (length(miss)) {
       add(.rv("A02", a$output_id[i], "analyses", a$analysis_id[i], "where",
               args = c(a$where[i], s$dataset,
-                       paste("no column", paste(miss, collapse = ", ")))))
+                       paste0("no column ", paste(miss, collapse = ", "),
+                              tflspec::.row_note(a, i, "where")))))
       next
     }
     f <- .facts_condition(facts, s$dataset, s$population_id, s$where)
@@ -255,11 +257,11 @@
     if (!is.na(f$error) && !length(.where_missing(s$where, cols$name))) {
       add(.rv("A02", a$output_id[i], "analyses", a$analysis_id[i],
               if (!is.na(a$where[i])) "where" else "data",
-              args = c(s$where, s$dataset, f$error)))
+              args = c(s$where, s$dataset, paste0(f$error, tflspec::.row_note(a, i, "where")))))
     } else if (identical(as.integer(f$n_rows), 0L)) {
       add(.rv("A03", a$output_id[i], "analyses", a$analysis_id[i],
               if (!is.na(a$where[i])) "where" else "data",
-              args = c(s$where, s$dataset, "rows")))
+              args = c(s$where, s$dataset, paste0("rows", tflspec::.row_note(a, i, "where")))))
     }
   }
   out
@@ -280,7 +282,7 @@
 # A05: a continuous method on a character column; a categorical one on a
 # numeric column of many values
 .rule_a05 <- function(x, facts) {
-  a <- tflspec::.review_flat(x$analyses)
+  a <- tflspec::.review_flat(tflspec::.items_by_row(x))
   keys <- tflspec::tfl_ard_methods()
   out <- list()
   for (i in seq_len(nrow(a))) {
@@ -299,7 +301,8 @@
       if (odd) {
         out[[length(out) + 1L]] <- .rv("A05", a$output_id[i], "analyses",
                                        a$analysis_id[i], "method",
-                                       args = c(v, kind, a$analysis_id[i], cls))
+                                       args = c(v, kind, paste0(a$analysis_id[i],
+                                                                tflspec::.row_note(a, i, "variables")), cls))
       }
     }
   }
@@ -311,7 +314,7 @@
 .rules_codelists <- function(sp, x, facts) {
   cl <- sp$codelists
   if (!nrow(cl)) return(list())
-  a_all <- tflspec::.review_flat(x$analyses)
+  a_all <- tflspec::.review_flat(tflspec::.items_by_row(x))
   maxl <- facts$max_levels %||% 200L
   out <- list()
   add <- function(r) out[[length(out) + 1L]] <<- r

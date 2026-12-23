@@ -16,6 +16,8 @@
   sort = "Row order",
   min_pct = "Minimum percentage to keep",
   min_pct_in = "Where minimum applies",
+  event_count = "Number of events",
+  event_count_header = "Heading of the number of events",
   risk_diff = "Risk difference column",
   risk_diff_arms = "Risk difference groups",
   risk_diff_method = "Risk difference interval method",
@@ -127,8 +129,7 @@
   visit_var = "Visit variable",
   visit_order = "Visit order",
   responders = "Responder categories",
-  # (the figure designer's template form, tfl_fig_template()'s arguments
-  # no template parameter defines, #861)
+  # (figure arguments no template parameter defines, #861)
   x = "Variable on the x axis",
   y = "Variable on the y axis",
   duration = "Duration in days",
@@ -277,5 +278,5 @@
   "The group variable; one curve a group." = "Variable that splits the curves",
   "The group variable; a line a group (ADSL's, added to rec_sub)." = "Variable that splits the lines",
   "The treatment variable compared." = "Group",
-  "The breaks of the time axis (and the times of the number at risk); none for ggplot2's." = "Time axis ticks"
+  "The breaks of the time axis (and the times of the number at risk); none - every 3 months, 4 weeks, 1 year or 7 days by the time unit, a longer step when there would be more than 12 steps." = "Time axis ticks"
 )

@@ -412,7 +412,7 @@ test_that("the dialog: what was edited here is offered the TOC's text, line by l
     session$setInputs(toc1_do = 1)
     # edited here
     r <- sheet_rows(rv$p, "titles", "T-1")
-    rv$p <- set_page_line(rv$p, "titles", "T-1", r$line[1L], center = "Demographics (edited)")
+    rv$p <- .set_page_line_sheet(rv$p, "titles", "T-1", r$line[1L], center = "Demographics (edited)")
     # the same TOC again: the edit offered, unticked by default
     session$setInputs(toc_new = 2)
     session$setInputs(toc2_file = up(f1), toc2_skip = 0)
@@ -468,9 +468,4 @@ test_that("the TOC's headings become the reports' sections; one given here is ke
   w <- toc_apply(y, sp, ch, use_toc = c("T-14-1-1|info|OUTPUT_SECTION",
                                         "T-14-1-2|info|OUTPUT_SECTION"))
   expect_identical(w$outputs$section[1:2], c("14.1 Demographics", "14.1 Demographics"))
-  # saved and read back
-  d <- withr_tempdir()
-  write_planner(z, d)
-  back <- read_planner(file.path(d, c("table_spec.xlsx", "report_spec.xlsx")))
-  expect_identical(back$outputs$section, z$outputs$section)
 })

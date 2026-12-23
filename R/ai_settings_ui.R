@@ -12,7 +12,8 @@
 
 # A kind's name on the screen: the service's own name and the kind's value
 .ai_settings_kind_label <- function(kind, t) {
-  own <- c(anthropic = "Anthropic API", bedrock = "Amazon Bedrock",
+  own <- c(anthropic = "Anthropic API", bedrock = "Amazon Bedrock, bedrock-mantle",
+           bedrock_runtime = "Amazon Bedrock, bedrock-runtime",
            vertex = "Google Cloud Vertex AI", foundry = "Microsoft Foundry",
            claude_platform_aws = "Claude Platform on AWS", other = t("Other kind"))
   paste0(unname(own[kind]), " (", kind, ")")
@@ -21,6 +22,15 @@
 .ai_settings_kind_choices <- function(t) {
   k <- names(.ai_api_kinds)
   stats::setNames(k, .ai_settings_kind_label(k, t))
+}
+
+# The greyed default address: the region filled in once typed, the model
+# typed in place of {model} (URL-encoded, as it is sent), else <model>
+.ai_settings_endpoint_hint <- function(ep, region, model) {
+  if (is.na(ep)) return(ep)
+  if (nzchar(region %||% "")) ep <- gsub("{region}", region, ep, fixed = TRUE)
+  model <- trimws(model %||% "")
+  gsub("{model}", if (nzchar(model)) utils::URLencode(model, reserved = TRUE) else "<model>", ep, fixed = TRUE)
 }
 
 # Where a test stopped (the transport's stage), in words
@@ -335,10 +345,10 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
           class = "row g-2 mb-2",
           shiny::div(class = "col-2", shiny::textInput(ns("conn_name"), paste0(t("Name"), " (name)"),
                                                        value = x$name %||% "")),
-          shiny::div(class = "col-3", shiny::selectInput(ns("conn_kind"), paste0(t("Kind"), " (kind)"),
+          shiny::div(class = "col-4", shiny::selectInput(ns("conn_kind"), paste0(t("Kind"), " (kind)"),
                                                          choices = .ai_settings_kind_choices(t),
                                                          selected = kind, selectize = FALSE)),
-          shiny::div(class = "col-3", shiny::textInput(ns("conn_model"), paste0(t("Model"), " (model)"),
+          shiny::div(class = "col-2", shiny::textInput(ns("conn_model"), paste0(t("Model"), " (model)"),
                                                        value = x$model %||% "")),
           shiny::div(class = "col-2", shiny::uiOutput(ns("conn_auth_ui"))),
           shiny::div(class = "col-2", shiny::uiOutput(ns("conn_region_ui"))),
@@ -385,9 +395,10 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
     k <- .ai_api_kinds[[kind]]
     region <- input$conn_region
     dflt <- function(v) if (is.na(v)) "" else paste(v, t("(default)"))
-    ep <- k$endpoint
-    if (!is.na(ep) && nzchar(region %||% "")) ep <- gsub("{region}", region, ep, fixed = TRUE)
-    shiny::updateTextInput(session, "conn_model", placeholder = dflt(k$model))
+    ep <- .ai_settings_endpoint_hint(k$endpoint, region, input$conn_model)
+    # (bedrock-runtime has no default model: an example of the form it takes)
+    shiny::updateTextInput(session, "conn_model",
+                           placeholder = if (identical(kind, "bedrock_runtime")) "jp.anthropic.claude-sonnet-5-5" else dflt(k$model))
     shiny::updateTextInput(session, "conn_endpoint",
                            placeholder = if (is.na(ep)) "https://..." else dflt(ep))
   })
@@ -404,7 +415,7 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
     # (the settings the form has no field for: kept when they still apply)
     old <- shiny::isolate(form_conn())
     if (identical(old$name, name)) {
-      if (!is.null(old$aws_service) && identical(kind, "bedrock") && identical(args$auth, "sigv4")) {
+      if (!is.null(old$aws_service) && kind %in% c("bedrock", "bedrock_runtime") && identical(args$auth, "sigv4")) {
         args$aws_service <- old$aws_service
       }
       if (!is.null(old$workspace_id) && identical(kind, "claude_platform_aws")) args$workspace_id <- old$workspace_id

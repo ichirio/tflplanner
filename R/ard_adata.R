@@ -180,6 +180,7 @@
 # A condition's terms: what `&` joins, outermost first (NULL when it does
 # not read as R)
 .cond_terms <- function(where) {
+  where <- .where_text(where)
   if (.is_blank(where)) return(list())
   e <- tryCatch(str2lang(where), error = function(err) NULL)
   if (is.null(e)) return(NULL)
@@ -455,7 +456,7 @@
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
 #' # the subjects aged 50 or more: a new analysis data made from ADSL
 #' x <- set_analysis_data(s$planner, "T-14-1-1", "adsl_old", from = "adsl", where = "AGE >= 50")
@@ -680,7 +681,9 @@ name_analysis_data <- function(x, output_id, dataset, population_id,
 .adata_preview_cols <- function(d, r, subj = .adata_subject_key()) {
   named <- unique(c(subj, .split_bar(r$add), .split_bar(r$distinct),
                     sub("\\s*=.*$", "", .split_bar(r$derive)),
-                    if (!.is_blank(r$where)) all.vars(str2lang(r$where))))
+                    if (!.is_blank(r$where)) {
+                      tryCatch(all.vars(str2lang(.where_text(r$where))), error = function(e) NULL)
+                    }))
   front <- intersect(named, names(d))
   c(front, setdiff(names(d), front))
 }
