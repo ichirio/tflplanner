@@ -91,3 +91,33 @@ local_api_mock <- function(replies, env = parent.frame()) {
   }, .local_envir = env)
   seen
 }
+
+# ---- bedrock-runtime: the request as it would be signed (fake keys, no network) ----
+
+# The request httr2 would send, signed: the mock of httr2 gets it before the
+# signature policy runs, so it is applied here (httr2's own function)
+signed_request <- function(req) httr2:::auth_sign(httr2:::req_prepare(req))
+
+# An independent computation of a SigV4 signature (AWS's documented steps):
+# the canonical path is the sent path with its "%" encoded again, which is
+# what AWS asks of every service but S3.  Returns the signature to compare
+# with the request's Authorization header.
+sigv4_signature <- function(req, secret) {
+  h <- httr2::req_get_headers(req, redacted = "reveal")
+  auth <- h$Authorization
+  scope <- sub("^.*Credential=[^/]+/([^,]+),.*$", "\\1", auth)
+  signed <- sub("^.*SignedHeaders=([^,]+),.*$", "\\1", auth)
+  u <- curl::curl_parse_url(req$url, decode = FALSE)
+  vals <- c(as.list(h), list(host = u$host))
+  names(vals) <- tolower(names(vals))
+  canon_headers <- paste0(vapply(strsplit(signed, ";", fixed = TRUE)[[1L]],
+                                 function(n) paste0(n, ":", trimws(vals[[n]]), "\n"), ""), collapse = "")
+  payload <- as.character(openssl::sha256(httr2:::req_body_render(req)))
+  canon <- paste(c("POST", gsub("%", "%25", u$path, fixed = TRUE), "", canon_headers, signed, payload), collapse = "\n")
+  parts <- strsplit(scope, "/", fixed = TRUE)[[1L]]
+  to_sign <- paste(c("AWS4-HMAC-SHA256", vals[["x-amz-date"]], scope, as.character(openssl::sha256(canon))), collapse = "\n")
+  hm <- function(key, msg) openssl::sha256(charToRaw(msg), key = key)
+  k <- hm(charToRaw(paste0("AWS4", secret)), parts[1L])
+  for (p in parts[-1L]) k <- hm(k, p)
+  as.vector(unclass(as.character(hm(k, to_sign))))
+}
