@@ -80,10 +80,12 @@
                    if (more > 0L) sprintf(t("and %d more"), more),
                    shiny::div(class = "small text-muted", style = "white-space: pre-line;", .stop_reason_view(why, t)))
   }
+  n <- length(unique(stops$id))
   shiny::modalDialog(
-    title = t("Reports that would stop after this save"),
-    shiny::p(sprintf(t("With the definition as it is now, the programs of %d reports would newly stop when they are run. Nothing is saved yet."),
-                     length(unique(stops$id)))),
+    title = t("This save would make reports fail"),
+    shiny::p(sprintf(if (n == 1L) {
+      t("If you save now, %d report that ran until now will fail at its next run. Nothing is saved yet.")
+    } else t("If you save now, %d reports that ran until now will fail at their next run. Nothing is saved yet."), n)),
     shiny::tags$ul(style = "max-height: 45vh; overflow-y: auto;", unname(Map(one, by, names(by)))),
     footer = shiny::tagList(
       .btn("save_stops_ok", t("Save as it is"), class = "btn-outline-danger"),
