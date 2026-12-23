@@ -27,57 +27,14 @@
     header_columns(lev, if (identical(pg$id, bform$id)) pg$cols,
                    Filter(function(x) is.null(.header_kv(x, keys)), unique(used)))
   }
-  # every line and every cell gets a number of its own once, kept when they
-  # move; a cell over columns the table has no longer goes
-  hdr_uid <- function(lines) {
-    if (is.null(lines)) return(NULL)
-    tab <- hdr_tab(lines)
-    num <- function() bform$uid <- (bform$uid %||% 0L) + 1L
-    for (i in seq_along(lines)) {
-      if (is.null(lines[[i]]$uid)) lines[[i]]$uid <- num()
-      gone <- attr(header_layout(lines[[i]], tab), "gone")
-      if (length(gone)) lines[[i]]$cells <- lines[[i]]$cells[-gone]
-      for (k in seq_along(lines[[i]]$cells)) {
-        if (is.null(lines[[i]]$cells[[k]]$uid)) lines[[i]]$cells[[k]]$uid <- num()
-      }
-    }
-    lines
-  }
-  # a cell's fields: by its own number; a place with no cell yet, by its line's
-  # and the column it starts at
-  hdr_field <- function(l, x) {
-    if (is.na(x$k)) sprintf("%d_%d", l$uid, x$from) else as.character(l$cells[[x$k]]$uid)
-  }
-  hcid <- function(field, part) bid(sprintf("h%s_%s", field, part))
+  hdr_num <- function() bform$uid <- (bform$uid %||% 0L) + 1L
+  hdr_uid <- function(lines) header_number(lines, hdr_tab(lines), hdr_num)
   # the lines as the inputs have them now
   hdr_now <- function() {
     lines <- bform$hdr
     if (is.null(lines)) return(NULL)
-    tab <- hdr_tab(lines)
-    for (i in seq_along(lines)) {
-      l <- lines[[i]]
-      for (x in header_layout(l, tab)) {
-        fd <- hdr_field(l, x)
-        cell <- if (is.na(x$k)) .header_cell(x$at) else l$cells[[x$k]]
-        for (part in c("text", "align")) {
-          v <- input[[hcid(fd, part)]]
-          if (!is.null(v)) cell[[part]] <- v
-        }
-        b <- input[[hcid(fd, "bold")]]
-        if (!is.null(b)) cell$bold <- if (isTRUE(b)) "TRUE" else NA_character_
-        u <- input[[hcid(fd, "ul")]]
-        # (a line of another kind the header has stays that kind)
-        if (!is.null(u) && isTRUE(u) != .hdr_ul(cell)) {
-          cell$border_bottom <- if (isTRUE(u)) "single" else NA_character_
-        }
-        if (!is.na(x$k)) l$cells[[x$k]] <- cell else
-          if (!all(vapply(cell[c("text", .header_style)], .no_text, NA))) l$cells <- c(l$cells, list(cell))
-      }
-      lines[[i]] <- l
-    }
-    lines
+    header_inputs(lines, hdr_tab(lines), function(x) input[[bid(x)]])
   }
-  .hdr_ul <- function(cell) !.no_text(cell$border_bottom) && cell$border_bottom != "none"
   shiny::observe(builder_guard({
     hdr_ver()
     n <- bform$n
@@ -102,104 +59,7 @@
           class = "small text-muted",
           t("This report's column header is more than the form shows (columns by position, one cell over columns apart): edit it as R on this card (plan_col_header())."))))
       }
-      act <- function(i, what, label, j = 0L, title = NULL) shiny::tags$button(
-        type = "button", class = "btn btn-sm btn-link py-0 px-1", label, title = title,
-        onclick = sprintf("Shiny.setInputValue('%s', {i: %d, act: '%s', j: %d, t: Date.now()}, {priority: 'event'})",
-                          bid("hdr_act"), i, what, j))
-      span <- function(k) sprintf("grid-column: span %d;", k)
-      modes <- c(stats::setNames("each", t("the same on each column")),
-                 stats::setNames(paste0("key:", keys), sprintf(t("one cell per value of %s"), keys)),
-                 stats::setNames(c("all", "cells", "none"),
-                                 c(t("one cell over them all"), t("cell by cell (merge with \u21e5)"),
-                                   t("nothing"))))
-      # a cell: its field, what it is over, joined with the next and split
-      cell_ui <- function(i, p) {
-        l <- lines[[i]]
-        x <- lays[[i]][[p]]
-        cell <- if (is.na(x$k)) .header_cell(x$at) else l$cells[[x$k]]
-        fd <- hdr_field(l, x)
-        on <- if (identical(cell$uid, bform$hdr_sel)) " rp-on" else ""
-        # (a text area: a cell's text may have line breaks, which a one-line
-        # field drops, and the header read back would differ from the sheet's)
-        shiny::div(
-          style = span(x$to - x$from + 1L), class = paste0("rp-hdr-cell", on), `data-cell` = fd,
-          shiny::textAreaInput(hcid(fd, "text"), NULL, if (.no_text(cell$text)) "" else cell$text,
-                               width = "100%", rows = 1,
-                               placeholder = if (all(x$at %in% .header_other(tab))) t("e.g. Characteristic")),
-          shiny::div(
-            class = "rp-hdr-cell-tools",
-            shiny::span(class = "rp-hdr-cap me-auto", if (identical(cell$at, ".values"))
-              names(modes)[match(if (is.na(cell$span)) "all" else if (cell$span == "each") "each" else
-                paste0("key:", cell$span), modes)]),
-            if (length(cell$at) > 1L) act(i, "split", "\u00d7", p, t("One cell a column again")),
-            if (p < length(lays[[i]])) act(i, "join", "\u21e5", p, t("One cell with the next column"))))
-      }
-      # the style of a cell, under its line while it is the one clicked
-      style_ui <- function(i, p) {
-        l <- lines[[i]]
-        x <- lays[[i]][[p]]
-        cell <- if (is.na(x$k)) .header_cell(x$at) else l$cells[[x$k]]
-        fd <- hdr_field(l, x)
-        over <- vapply(x$at, function(a) if (a == ".values") t("the value columns") else sub("^.* = ", "", a), "")
-        shiny::div(
-          class = paste0("rp-hdr-style", if (identical(cell$uid, bform$hdr_sel)) " rp-on"), `data-cell` = fd,
-          shiny::strong(t("This cell")), shiny::span(class = "text-muted", paste(over, collapse = " + ")),
-          shiny::span(t("Align")),
-          shiny::selectInput(hcid(fd, "align"), NULL, width = "9rem", selectize = FALSE,
-                             stats::setNames(c("", "left", "center", "right"),
-                                             c(t("default (center)"), t("left"), t("center"), t("right"))),
-                             selected = if (.no_text(cell$align)) "" else cell$align),
-          shiny::checkboxInput(hcid(fd, "bold"), t("bold"), isTRUE(as.logical(cell$bold))),
-          shiny::checkboxInput(hcid(fd, "ul"), t("underline"), .hdr_ul(cell)))
-      }
-      header_line <- function(i) {
-        l <- lines[[i]]
-        mode <- header_mode(l, tab)
-        val <- Filter(function(x) ".values" %in% x$at, l$cells)
-        if (mode == "key") mode <- paste0("key:", val[[1L]]$span)
-        tools <- shiny::div(
-          class = "rp-hdr-tools",
-          shiny::strong(sprintf(t("Line %d"), i)),
-          shiny::span(t("the value columns")),
-          shiny::tags$select(
-            class = "form-select form-select-sm", style = "width: auto;",
-            onchange = sprintf("Shiny.setInputValue('%s', {i: %d, act: 'mode', v: this.value, t: Date.now()}, {priority: 'event'})",
-                               bid("hdr_act"), i),
-            lapply(seq_along(modes), function(k) shiny::tags$option(
-              value = modes[[k]], selected = if (identical(modes[[k]], mode)) NA,
-              names(modes)[k]))),
-          shiny::span(class = "ms-auto",
-                      act(i, "up", "\u2191"), act(i, "down", "\u2193"), act(i, "del", "\u00d7")))
-        ps <- seq_along(lays[[i]])
-        # (no cell over the value columns: one mark, not a field each)
-        bare <- if (mode == "none") vapply(ps, function(p)
-          is.na(lays[[i]][[p]]$k) && all(tab$value[lays[[i]][[p]]$from:lays[[i]][[p]]$to]), NA) else
-          rep(FALSE, length(ps))
-        cells <- lapply(ps, function(p) {
-          if (!bare[p]) return(cell_ui(i, p))
-          if (p == which(bare)[1L]) shiny::div(style = span(sum(tab$value)), class = "rp-hdr-none", "\u2014")
-        })
-        c(list(tools), cells, list(shiny::uiOutput(hid(l$uid, "say"), class = "rp-hdr-say")),
-          lapply(ps[!bare], function(p) style_ui(i, p)))
-      }
-      # the columns' names, as the table on the right has them: a row for each
-      # column variable, the values of an outer one over the inner one's
-      heads <- lapply(if (length(.header_keys(tab))) .header_keys(tab) else "name", function(k) {
-        deep <- .header_keys(tab)[seq_len(match(k, .header_keys(tab), 1L))]
-        v <- ifelse(tab$value, if (k == "name") t("the value columns") else tab[[k]],
-                    if (k %in% c(utils::tail(.header_keys(tab), 1L), "name")) tab$name else "")
-        path <- if (length(.header_keys(tab))) do.call(paste, c(unname(as.list(tab[deep])), sep = "\r")) else v
-        run <- rle(ifelse(tab$value & k != utils::tail(c("", .header_keys(tab)), 1L), path, seq_along(v)))$lengths
-        at <- cumsum(c(1L, run))[seq_along(run)]
-        lapply(seq_along(run), function(j) shiny::div(
-          class = paste0("rp-hcol", if (run[j] > 1L) " rp-hcol-over"), style = span(run[j]), v[at[j]]))
-      })
-      grid <- shiny::div(
-        class = "rp-b-hdr rp-hgrid",
-        style = paste0("grid-template-columns: ", paste(ifelse(
-          tab$value, "minmax(4.5rem, 1fr)", "minmax(7rem, 1.3fr)"), collapse = " "), ";"),
-        heads,
-        unlist(lapply(seq_along(lines), header_line), recursive = FALSE))
+      grid <- header_grid_ui(lines, tab, bid, bform$hdr_sel, t)
       shiny::tagList(
         head,
         shiny::div(class = "rp-hgrid-wrap", grid),
@@ -245,6 +105,8 @@
         tab <- hdr_tab(lines)
         header_printed(hd[[i]], tab)
       })
+      # (empty until drawn: hidden, it would never be asked for)
+      shiny::outputOptions(output, hid(l$uid, "say"), suspendWhenHidden = FALSE)
     })
   }))
   # the insert chips, with what each token holds in the preview (drawn on
@@ -285,32 +147,11 @@
     bform_drawn()
     input[[bid("hdr_act")]]
   }, {
-    a <- input[[bid("hdr_act")]]
     lines <- hdr_now()
-    i <- as.integer(a$i)
-    shiny::req(!is.null(lines), i >= 1L, i <= length(lines))
-    j <- switch(a$act, up = i - 1L, down = i + 1L, NA_integer_)
-    l <- lines[[i]]
-    tab <- hdr_tab(lines)
-    p <- as.integer(a$j)
-    if (identical(a$act, "del")) {
-      lines <- lines[-i]
-    } else if (identical(a$act, "mode")) {
-      to <- strsplit(a$v, ":", fixed = TRUE)[[1L]]
-      lines[[i]] <- header_set_mode(l, to[1L], paste(to[-1L], collapse = ":"), tab)
-    } else if (identical(a$act, "join")) {
-      lines[[i]] <- header_join(l, p, tab)
-    } else if (identical(a$act, "split")) {
-      lines[[i]] <- header_split(l, p, tab)
-    } else if (!is.na(j) && j >= 1L && j <= length(lines)) {
-      lines[c(i, j)] <- lines[c(j, i)]
-    }
-    bform$hdr <- hdr_uid(lines)
-    # (the cell just joined or split stays the one whose style is shown)
-    if (a$act %in% c("join", "split")) {
-      x <- header_layout(bform$hdr[[i]], hdr_tab(bform$hdr))[[p]]
-      bform$hdr_sel <- if (!is.na(x$k)) bform$hdr[[i]]$cells[[x$k]]$uid
-    }
+    r <- header_act(lines, input[[bid("hdr_act")]], hdr_tab(lines), hdr_num)
+    shiny::req(!is.null(r))
+    bform$hdr <- r$lines
+    bform$hdr_sel <- r$sel
     hdr_ver(hdr_ver() + 1L)
   })
   shiny::observeEvent({
@@ -318,13 +159,7 @@
     input[[bid("hdr_add")]]
   }, {
     lines <- hdr_now() %||% list()
-    other <- .header_other(hdr_tab(lines))
-    first <- if (length(lines)) lapply(lines[[1L]]$cells, `[[`, "at")
-    first <- Filter(function(at) all(at %in% other), first)
-    new <- list(line = 0L, cells = c(
-      lapply(if (length(first)) first else other, .header_cell),
-      list(.header_cell(".values", span = hdr_keys()[1L], like = list(border_bottom = "single")))))
-    bform$hdr <- hdr_uid(c(list(new), lines))
+    bform$hdr <- hdr_uid(c(list(header_new_line(lines, hdr_tab(lines), hdr_keys()[1L])), lines))
     hdr_ver(hdr_ver() + 1L)
   })
   shiny::observeEvent({
