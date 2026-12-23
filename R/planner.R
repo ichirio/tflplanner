@@ -449,6 +449,10 @@ add_output <- function(x, output_id, description = NA_character_,
     if (!is.na(process_code)) {
       stop("`process_code` is not for a template's report: its processing is the template's.", call. = FALSE)
     }
+    if (length(description) != 1L || is.na(description) || !nzchar(trimws(description))) {
+      message("Report '", id, "' has no title (`description`): a report's `label:` is its title, ",
+              "and the template's label is not used; the check shows the error until it is set.")
+    }
     o <- .new_template_output(id, type, template, x$spec$study, label = description, params = params)
     return(.spec_add_template(x, o, label = description, section = section, population = population))
   }
