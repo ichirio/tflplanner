@@ -468,7 +468,13 @@ derive:
   # (three or more by columns with a Total: a cell over the Total, to blank it, is
   # an overlap in rtfreporter, so the lines keep the values only there)
   hierarchy_by_third: {rest: "{hierarchy_by_rest}"}
-  hierarchy_plain: {if: "{total}", then: "{hierarchy_by_third}"}
+  # (the Total over two or more columns a group -- the events column, the
+  # worst grades -- is one cell over them, as with three by columns)
+  hierarchy_wide_ev: {if: "{event_count}", then: "{hierarchy_by_rest}"}
+  hierarchy_wide_wv: {if: "{worst_var}", then: "{hierarchy_by_rest}"}
+  hierarchy_wide_a: {if: "{hierarchy_wide_ev}", then: "{hierarchy_wide_ev}", else: "{hierarchy_wide_wv}"}
+  hierarchy_wide: {if: "{hierarchy_wide_a}", then: "{hierarchy_wide_a}", else: "{hierarchy_by_third}"}
+  hierarchy_plain: {if: "{total}", then: "{hierarchy_wide}"}
   hierarchy_inner: {if: "{hierarchy_plain}", then: "{hierarchy_inner_plain}", else: "{hierarchy_inner_n}"}
   hierarchy_lines: {each: "{by}", from: 2, to: "{index}"}
   hierarchy_final: {last: "{hierarchy_lines}"}
