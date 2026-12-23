@@ -389,11 +389,6 @@ data:
     subjects_in: adsl_sub
     add: ["{by}"]
     where: "{where}"
-    # (the last step: with a record that lacks the category after baseline
-    # anywhere in the table, that category's missing is a column of its own, the
-    # last, missing_label, the same in every group (SR1376); with none, the
-    # records as they are)
-    then: !r 'dplyr::mutate({post} = post_missing_level({post}, "{missing_label}"))'
 analysis:
   - id: BIGN
     label: Subjects per group
@@ -418,6 +413,13 @@ analysis:
     denominator: "{denominator_row}"
     missing_row: "{missing_row}"
     missing_label: "{missing_label}"
+    # (made here, in the analysis, beside the baseline's missing_row, not in a
+    # data row's `then:`: a report's own rec_sub row, the usual way to take the
+    # worst record, replaces the template's row and its `then:` with it.  With
+    # a record that lacks the category after baseline anywhere in the table,
+    # that category's missing is a column of its own, the last, missing_label,
+    # the same in every group (SR1376); with none, the records as they are)
+    derive: '{post} = post_missing_level({post}, "{missing_label}")'
     formats: "{formats}"
     ards:
       - {by: ["{by}", "{param_var}", "{post}"], variables: ["{baseline}"]}   # cells

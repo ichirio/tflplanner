@@ -28,8 +28,8 @@ R/sample_shift_ard.R:
   from:
     source: package
     version: 0.0.24.9238
-  at: 2026-12-23 00:43:06
-  md5: e530db8c37e72b2ec82a9a32ef00914b
+  at: 2026-12-23 10:45:58
+  md5: 083067fc78b1b92cdcb9da0b5d408633
 ard_methods.yml:
   from:
     source: package
@@ -78,22 +78,22 @@ templates/f_forest_hr.yml:
     source: package
     version: 0.0.24.9238
     template: f_forest_hr
-  at: 2026-12-23 12:25:27
-  md5: 3ddac3ad32372fee0c2dc072fe01b36d
+  at: 2026-12-23 14:25:08
+  md5: c13ade8d7ea7d9a72ffba5b9c5c6e338
 templates/f_km.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_km
-  at: 2026-12-23 12:25:27
-  md5: 301eec2302312ef5087a06aa493c0dc2
+  at: 2026-12-23 14:25:08
+  md5: e78bd733cc4d7a40c5205b7bb45f732c
 templates/f_km_fn.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_km_fn
-  at: 2026-12-23 12:25:27
-  md5: d091108e803eeeecb02e2748f3da596c
+  at: 2026-12-23 14:25:08
+  md5: 33988e1a1dea667f7846697d630a0b1b
 templates/f_trend.yml:
   from:
     source: package
@@ -218,8 +218,8 @@ templates/t_shift.yml:
     source: package
     version: 0.0.24.9238
     template: t_shift
-  at: 2026-12-23 01:04:16
-  md5: 221e946cd0f015735aafd3a6c01503dd
+  at: 2026-12-23 10:45:58
+  md5: f3f43d9ea727438f31dab7cd225c7069
 templates/t_summary.yml:
   from:
     source: package
