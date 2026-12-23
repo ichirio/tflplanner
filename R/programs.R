@@ -629,11 +629,16 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 .with_population_tokens <- function(x) {
   o <- x$outputs
   if (is.null(o) || !nrow(o)) return(x)
+  # (the names page_tokens_from() finds for a report, the sheet read once
+  # for all the reports: 0.1 s and more at each edit of a study of 27, #1203)
+  tk <- .normalize_sheet(x$sheets$tokens, "tokens")
+  said <- function(id, name) {
+    any(trimws(tk$name) %in% name & (is.na(tk$output_id) | tk$output_id %in% id))
+  }
   add <- list()
   put <- function(id, name, value) {
-    if (.is_blank(value) || name %in% page_tokens_from(x, id)$name) return()
-    add[[length(add) + 1L]] <<- data.frame(output_id = id, name = name, value = value,
-                                           stringsAsFactors = FALSE)
+    if (.is_blank(value) || said(id, name)) return()
+    add[[length(add) + 1L]] <<- list(id, name, as.character(value))
   }
   for (i in seq_len(nrow(o))) {
     id <- o$output_id[i]
@@ -642,8 +647,9 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     if (!is.null(o$section)) put(id, "OUTPUT_SECTION", o$section[i])
   }
   if (!length(add)) return(x)
-  x$sheets$tokens <- rbind(.normalize_sheet(x$sheets$tokens, "tokens"),
-                           .normalize_sheet(do.call(rbind, add), "tokens"))
+  col <- function(i) vapply(add, `[[`, "", i)
+  x$sheets$tokens <- rbind(tk, .normalize_sheet(data.frame(
+    output_id = col(1L), name = col(2L), value = col(3L), stringsAsFactors = FALSE), "tokens"))
   x
 }
 
