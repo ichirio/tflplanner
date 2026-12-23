@@ -217,14 +217,14 @@ test_that("the builder's header form writes the report's col_header", {
                 list(line = "2", cols = "row_label", text = "Characteristic"),
                 list(line = "2", cols = ".values", span = "each", text = "(N={n})"),
                 list(line = "3", cols = ".values", text = "Subjects"))
-    for (n in list(own, own[1L])) {
-      lines <- header_read(.header_df(n), "TRT01A")
-      bform$hdr <- lapply(seq_along(lines), function(i) c(lines[[i]], uid = 900 + i))
-      session$flushReact()
-      h <- output[[b("hdr_ui")]]$html
-      expect_match(h, sprintf("Line %d", length(lines)), fixed = TRUE)
-      expect_match(h, "{col}", fixed = TRUE)
-    }
+    lines <- header_read(.header_df(own), "TRT01A")
+    bform$hdr <- lapply(seq_along(lines), function(i) c(lines[[i]], uid = 900 + i))
+    # (a line moved: the form is drawn again)
+    v9 <- list(); v9[[b("hdr_act")]] <- list(i = 1L, act = "down", t = 9)
+    do.call(session$setInputs, v9)
+    h <- output[[b("hdr_ui")]]$html
+    expect_match(h, "Line 3", fixed = TRUE)
+    expect_match(h, "Subjects", fixed = TRUE)
   })
 })
 
