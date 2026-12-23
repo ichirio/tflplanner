@@ -1497,7 +1497,7 @@
   output$step_mark_content <- shiny::renderUI(NULL)
   output$step_mark_data <- shiny::renderUI(NULL)
   output$step_mark_page <- shiny::renderUI(NULL)
-  step_mark_ard <- function() {
+  output$step_mark_ard <- shiny::renderUI({
     id <- current()
     if (is.null(id) || !has_study()) return(NULL)
     if (identical(report_kind(), "figure")) {
@@ -1516,17 +1516,6 @@
       outdated = step_mark("\u27f3", t("ARD: outdated (make it again)"), "text-warning"),
       error = step_mark("!", t("ARD: stopped with an error"), "text-danger"),
       step_mark("\u25cb", t("ARD: not made yet"), "text-muted"))
-  }
-  # (after an edit it follows with the list's marks (list_edit_late()), not in
-  # the edit's own turn: it hashes every report's ARD inputs.  Another report
-  # or study opened, an ARD made: at once)
-  output$step_mark_ard <- shiny::renderUI({
-    if (is.null(list_edit_late)) return(step_mark_ard())
-    list_edit_late()
-    study_open()
-    current()
-    ard_state_ver()
-    shiny::isolate(step_mark_ard())
   })
   ard_state_view <- function() {
     d <- ard_state()
