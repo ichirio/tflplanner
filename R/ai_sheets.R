@@ -160,7 +160,7 @@
   # (a number with no word of kind is one of three levels or more: not a
   # version 1.0, a date)
   typed <- vapply(seq_len(nrow(h)), function(i) {
-    !is.na(tflspec::.ai_id_type(h$id[i])) || length(.ai_levels(h$key[i])) >= 3L
+    !is.na(tflspec::.output_id_type(h$id[i])) || length(.ai_levels(h$key[i])) >= 3L
   }, NA)
   h <- h[typed, , drop = FALSE]
   txt <- trimws(gsub("\\s+", " ", top$text))

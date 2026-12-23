@@ -79,9 +79,9 @@
 .ai_toc_sets_block <- function(sets, ids) {
   ask <- sets[sets$action == "ask", , drop = FALSE]
   if (!nrow(ask)) return(character())
-  key <- tflspec::.ai_id_key(ids)
+  key <- tflspec::.output_id_key(ids)
   mine <- vapply(strsplit(ask$outputs, " | ", fixed = TRUE),
-                 function(o) any(tflspec::.ai_id_key(o) %in% key), NA)
+                 function(o) any(tflspec::.output_id_key(o) %in% key), NA)
   ask <- ask[mine, , drop = FALSE]
   if (!nrow(ask)) return(character())
   c("## Analysis sets to ask about", "",

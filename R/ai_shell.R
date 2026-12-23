@@ -185,7 +185,7 @@ tfl_ai_read_shell <- function(path, outputs = NULL, sheets = NULL,
     args = list(toc_sheet = toc_sheet, sheets = sheets, shells = shells, toc_cols = toc_cols,
                 sheet_roles = sheet_roles)
   ), class = "tfl_ai_shell")
-  if (!is.null(file)) tflspec::.ai_write_text(text, file)
+  if (!is.null(file)) tflspec::.write_text_utf8(text, file)
   out
 }
 
@@ -549,12 +549,12 @@ print.tfl_ai_shell <- function(x, ...) {
   todo <- u[!u %in% names(.ai_ids_memo)]
   if (length(todo)) {
     if (length(.ai_ids_memo) > 50000L) rm(list = ls(.ai_ids_memo), envir = .ai_ids_memo)
-    tw <- tflspec::.ai_half_width(todo)
-    hits <- regmatches(tw, gregexpr(tflspec::.ai_id_regex, tw, perl = TRUE))
+    tw <- tflspec::.half_width(todo)
+    hits <- regmatches(tw, gregexpr(tflspec::.output_id_regex, tw, perl = TRUE))
     for (j in seq_along(todo)) {
       h <- hits[[j]]
       assign(todo[j], if (!length(h)) .ai_ids_none else
-        data.frame(id = trimws(h), key = tflspec::.ai_id_key(h), type = tflspec::.ai_id_type(h),
+        data.frame(id = trimws(h), key = tflspec::.output_id_key(h), type = tflspec::.output_id_type(h),
                    stringsAsFactors = FALSE), envir = .ai_ids_memo)
     }
   }
@@ -662,7 +662,7 @@ print.tfl_ai_shell <- function(x, ...) {
     sid <- id_of(s_txt)
     if (is.null(oid) && is.null(sid)) next
     main <- if (!is.null(oid)) oid else sid
-    shown <- trimws(tflspec::.ai_half_width(if (!is.null(oid)) o_txt else s_txt))
+    shown <- trimws(tflspec::.half_width(if (!is.null(oid)) o_txt else s_txt))
     tp <- main$type
     if (is.na(tp)) tp <- .ai_type_word(paste(x$text, collapse = " "))
     tt <- vapply(cols$title, function(cl) one(x, cl), "")
@@ -679,7 +679,7 @@ print.tfl_ai_shell <- function(x, ...) {
     out[[length(out) + 1L]] <- data.frame(
       output_id = shown, key = main$key, type = tp, title = ttl,
       text = paste(trimws(x$text), collapse = " | "), sheet = toc_name, row = r,
-      shell_id = if (!is.null(sid)) trimws(tflspec::.ai_half_width(s_txt)) else shown,
+      shell_id = if (!is.null(sid)) trimws(tflspec::.half_width(s_txt)) else shown,
       shell_key = if (!is.null(sid)) sid$key else main$key,
       population = one(x, cols$population), program = one(x, cols$program),
       file = one(x, cols$file), info = info,
@@ -928,7 +928,7 @@ print.tfl_ai_shell <- function(x, ...) {
 # (T-14-1-1, Table 14.1.1, 14.1.1): a number that is none, or that the TOC
 # does not have, stops
 .ai_toc_rows <- function(toc, outputs, fn) {
-  keys <- tflspec::.ai_id_key(outputs)
+  keys <- tflspec::.output_id_key(outputs)
   if (anyNA(keys)) {
     tflspec::.ard_stop(sprintf("%s: %s is not a report number (T-14-1-1, Table 14.1.1, 14.1.1).",
                       fn, paste(sQuote(outputs[is.na(keys)], FALSE), collapse = ", ")))
@@ -1197,7 +1197,7 @@ tfl_ai_batches <- function(x, size = 8L, types = "table", families = NULL) {
 .ai_shell_where <- function(x, ids) {
   toc <- x$toc
   vapply(ids, function(id) {
-    i <- .ai_id_match(tflspec::.ai_id_key(id), toc$key)
+    i <- .ai_id_match(tflspec::.output_id_key(id), toc$key)
     if (!length(i)) return(sprintf("- %s: not in the TOC; look for it in the workbook.", id))
     r <- toc[i[1L], , drop = FALSE]
     several <- !is.null(x$sheets$book) && length(unique(x$sheets$book)) > 1L
@@ -1231,7 +1231,7 @@ tfl_ai_batches <- function(x, size = 8L, types = "table", families = NULL) {
 # digits, '.', '_' and '-' only ("Table 15.3.1.a" -> "Table-15.3.1.a");
 # an id that is one already stays as it is
 .ai_file_id <- function(x) {
-  x <- trimws(tflspec::.ai_half_width(as.character(x)))
+  x <- trimws(tflspec::.half_width(as.character(x)))
   ok <- grepl("^[A-Za-z0-9._-]+$", x)
   y <- gsub("^-+|-+$", "", gsub("[^A-Za-z0-9._-]+", "-", x))
   ifelse(ok | is.na(x), x, y)
@@ -1272,7 +1272,7 @@ tfl_ai_batches <- function(x, size = 8L, types = "table", families = NULL) {
   toc <- x$toc
   if (is.null(toc$shell_id)) return(character())
   i <- vapply(ids, function(id) {
-    k <- .ai_id_match(tflspec::.ai_id_key(id), toc$key)
+    k <- .ai_id_match(tflspec::.output_id_key(id), toc$key)
     if (length(k)) k[1L] else NA_integer_
   }, 1L)
   r <- toc[i[!is.na(i)], , drop = FALSE]

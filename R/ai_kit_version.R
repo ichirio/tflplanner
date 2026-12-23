@@ -138,7 +138,7 @@
         l <- append(l, line, after = if (is.na(after)) length(l) else after)
       }
     }
-    tflspec::.ai_write_text(l, p)
+    tflspec::.write_text_utf8(l, p)
   }
   invisible(f)
 }
@@ -218,7 +218,7 @@
     ctx$ai_templates <- templates
     ctx$ai_files <- TRUE
     f <- file.path(dir, .ai_instructions_file(task))
-    tflspec::.ai_write_text(tfl_ai_prompt(task, ctx)$system, f)
+    tflspec::.write_text_utf8(tfl_ai_prompt(task, ctx)$system, f)
     out <- c(out, f)
   }
   .ai_instructions_spec(dir)

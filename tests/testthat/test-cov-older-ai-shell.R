@@ -222,8 +222,8 @@ test_that("cells that do not say their place follow the one before, row by row",
 
 # ---- report numbers -------------------------------------------------------
 
-test_that(".ai_half_width() keeps an NA among full-width numbers", {
-  expect_identical(tflspec::.ai_half_width(c("\uff14.1.1", NA)), c("4.1.1", NA))
+test_that(".half_width() keeps an NA among full-width numbers", {
+  expect_identical(tflspec::.half_width(c("\uff14.1.1", NA)), c("4.1.1", NA))
 })
 
 test_that(".ai_ids_in() empties its memo once it holds more than 50,000 texts", {

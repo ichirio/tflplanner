@@ -100,7 +100,7 @@
     if (length(plots) > 1L) out <- c(out, sprintf("## panel %d of %d", k, length(plots)))
     out <- c(out, tryCatch(.ai_one_plot_facts(plots[[k]], ids, summary), error = function(e) {
       sprintf("(not read: %s)",
-              .ai_no_subjects(tflspec::.ai_one_line(conditionMessage(e)), ids$all, ""))
+              .ai_no_subjects(tflspec::.spec_one_line(conditionMessage(e)), ids$all, ""))
     }), "")
   }
   out
@@ -176,7 +176,7 @@
   f <- sub("[.]png$", "-facts.txt", png)
   # (none of an earlier build stays to speak for this one)
   unlink(f)
-  tflspec::.ai_write_text(c(sprintf("# %s, as built", sub("[.]png$", "", basename(png))), "",
+  tflspec::.write_text_utf8(c(sprintf("# %s, as built", sub("[.]png$", "", basename(png))), "",
                    .ai_fig_facts(p, ids, summary)), f)
   f
 }

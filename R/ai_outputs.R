@@ -81,7 +81,7 @@ tfl_ai_outputs <- function(study_dir = ".") {
   # every report a request asked for has a row (as the requests list, which
   # step 3 counts): one with no manifest row and no draft is `not answered`
   asked <- .ai_asked_ids(study_dir)
-  asked_key <- function(id) tryCatch(tflspec::.ai_id_key(id), error = function(e) NA_character_)
+  asked_key <- function(id) tryCatch(tflspec::.output_id_key(id), error = function(e) NA_character_)
   have_k <- vapply(ids, asked_key, "", USE.NAMES = FALSE)
   lost <- asked[!vapply(asked, function(id) {
     id %in% ids || (!is.na(asked_key(id)) &&
@@ -100,12 +100,12 @@ tfl_ai_outputs <- function(study_dir = ".") {
   toc <- if (file.exists(tf)) tryCatch(tflspec::.yaml_read(tf)$outputs, error = function(e) NULL)
   toc <- toc %||% list()
   tk <- vapply(toc, function(e) {
-    tryCatch(tflspec::.ai_id_key(e$id %||% ""), error = function(err) NA_character_)
+    tryCatch(tflspec::.output_id_key(e$id %||% ""), error = function(err) NA_character_)
   }, "")
   sc <- vapply(toc, function(e) as.character(e$shell_code %||% NA_character_), "")
   te <- vapply(toc, function(e) as.character(e$id %||% NA_character_), "")
   entry_of <- function(id) {
-    k <- tryCatch(tflspec::.ai_id_key(id), error = function(e) NA_character_)
+    k <- tryCatch(tflspec::.output_id_key(id), error = function(e) NA_character_)
     if (is.na(k)) return(NA_integer_)
     j <- match(k, tk)
     if (is.na(j) && grepl("[0-9][A-Z]$", k)) j <- match(sub("[A-Z]$", "", k), tk)

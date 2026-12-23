@@ -192,7 +192,7 @@ tfl_ai_unpack <- function(answer, dir, overwrite = FALSE) {
   }
   for (i in seq_along(paths)) {
     dir.create(dirname(out[i]), showWarnings = FALSE, recursive = TRUE)
-    tflspec::.ai_write_text(blocks[[i]], out[i])
+    tflspec::.write_text_utf8(blocks[[i]], out[i])
   }
   invisible(normalizePath(out, winslash = "/"))
 }

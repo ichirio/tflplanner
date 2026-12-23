@@ -316,7 +316,7 @@
     facts <- tryCatch(.ai_table_facts(doc, id, ids, records = records || .ai_reads_records(o)),
                       error = function(e) {
       sprintf("# %s: the facts could not be read: %s", id,
-              .ai_no_subjects(tflspec::.ai_one_line(conditionMessage(e)), ids$all, ""))
+              .ai_no_subjects(tflspec::.spec_one_line(conditionMessage(e)), ids$all, ""))
     })
     writeLines(facts, paste0(base, "-facts.txt"), useBytes = TRUE)
   }

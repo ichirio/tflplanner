@@ -219,7 +219,7 @@ tfl_ai_check <- function(answer, context = NULL) {
     suppressMessages(tflspec::tfl_content_code(ro, template = "items"))
     NULL
   }, tfl_plot_key_unused = function(w) invokeRestart("muffleWarning")),
-  error = function(e) tflspec::.ai_one_line(conditionMessage(e)))
+  error = function(e) tflspec::.spec_one_line(conditionMessage(e)))
   if (!is.null(r)) return(.ai_problem(p, "template", paste("could not be written:", r)))
   # (the datasets its data rows read: the study's, or its program stops)
   have <- .ai_study_datasets(st)

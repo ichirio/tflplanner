@@ -48,7 +48,7 @@
   o <- tryCatch(.ai_fig_output(a$report, id, ctx), error = function(e) e)
   if (inherits(o, "error")) {
     return(list(error = paste("its report file could not be written:",
-                              tflspec::.ai_one_line(conditionMessage(o)))))
+                              tflspec::.spec_one_line(conditionMessage(o)))))
   }
   rows <- a$assumption_rows
   if (!is.null(rows) && nrow(rows)) rows$output_id[is.na(rows$output_id)] <- id
@@ -67,7 +67,7 @@
     i <- match(r, have)
     if (is.na(i)) tflspec::.ard_stop(sprintf("%s reads %s, which spec/data.yml does not list.", o$id, r))
     tflspec::.data_file_must_exist(r, ds[[i]]$path, ".")
-    data[[tolower(r)]] <- tflspec::.ai_read_adam(ds[[i]]$path, r, st)
+    data[[tolower(r)]] <- tflspec::.read_adam(ds[[i]]$path, r, st)
   }
   if (length(o$ard$analyses %||% list())) {
     data$ard <- suppressMessages(tflspec::tfl_build_ard(st, dir = ".", output_id = o$id, save = FALSE))

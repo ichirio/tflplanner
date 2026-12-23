@@ -127,7 +127,7 @@
                             "shells, toc_cols, sheet_roles, unit) are the first call's."),
     strsplit(body, "\n", fixed = TRUE)[[1L]])
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
-  tflspec::.ai_write_text(lines, f)
+  tflspec::.write_text_utf8(lines, f)
   invisible(f)
 }
 

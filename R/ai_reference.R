@@ -122,9 +122,9 @@ tfl_ai_reference_build <- function(conventions, dir = NULL, notes = NULL) {
     "",
     body)
   f_conv <- file.path(dir, "conventions.md")
-  tflspec::.ai_write_text(text, f_conv)
+  tflspec::.write_text_utf8(text, f_conv)
   f_readme <- file.path(dir, "README.md")
-  tflspec::.ai_write_text(c(
+  tflspec::.write_text_utf8(c(
     "# The company's reference pack for AI agents",
     "",
     "Written by `tflplanner::tfl_ai_reference_build()` from the company standard; do not edit it here. Every study prepared for an agent gets a copy in `ai/reference/`.",

@@ -85,7 +85,7 @@
     k <- paste(normalizePath(p, winslash = "/"), fi$size, as.numeric(fi$mtime))
     if (is.null(.ai_ids_memo[[k]])) {
       ids <- tryCatch(suppressMessages(suppressWarnings(
-        .ai_ids_of(tflspec::.ai_read_adam(p, z$dataset, st)))), error = function(e) NULL)
+        .ai_ids_of(tflspec::.read_adam(p, z$dataset, st)))), error = function(e) NULL)
       if (is.null(ids)) return(NULL)
       .ai_ids_memo[[k]] <- ids
     }

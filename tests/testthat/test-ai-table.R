@@ -71,7 +71,7 @@ test_that("outputs keep the TOC's header and their own rows and shells; numbers 
 })
 
 test_that("report numbers: one key whatever the writing; the phonetic runs left out", {
-  k <- tflspec:::.ai_id_key(c("T-14-1-1", "Table 14.1.1", "14.1.1", "\u886814.1.1", "F14.2.1",
+  k <- tflspec:::.output_id_key(c("T-14-1-1", "Table 14.1.1", "14.1.1", "\u886814.1.1", "F14.2.1",
                               "Listing 16.2.7"))
   expect_identical(k, c("T14.1.1", "T14.1.1", "14.1.1", "T14.1.1", "F14.2.1", "L16.2.7"))
   expect_true(.ai_id_same("T14.1.1", "14.1.1"))

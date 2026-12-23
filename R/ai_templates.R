@@ -686,7 +686,7 @@
   }
   defs <- tryCatch(tflspec::tfl_arg_defs(template = nm, study_dir = study_dir), error = function(e) e)
   if (inherits(defs, "error")) {
-    add("template", paste("could not be read:", tflspec::.ai_one_line(conditionMessage(defs))))
+    add("template", paste("could not be read:", tflspec::.spec_one_line(conditionMessage(defs))))
     return(p)
   }
   for (a in setdiff(names(args), defs$name)) {

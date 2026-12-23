@@ -281,7 +281,7 @@ print.tfl_ai_answer <- function(x, ...) {
       error = function(e) e
     )
     if (inherits(v, "error")) {
-      return(list(error = paste("JSON:", tflspec::.ai_one_line(conditionMessage(v)))))
+      return(list(error = paste("JSON:", tflspec::.spec_one_line(conditionMessage(v)))))
     }
     return(list(value = .ai_from_json(v), format = "json"))
   }
@@ -291,7 +291,7 @@ print.tfl_ai_answer <- function(x, ...) {
     error = function(e) e, warning = function(w) w
   )
   if (inherits(v, "condition")) {
-    return(list(error = paste("YAML:", tflspec::.ai_one_line(conditionMessage(v)))))
+    return(list(error = paste("YAML:", tflspec::.spec_one_line(conditionMessage(v)))))
   }
   list(value = v, format = "yaml")
 }
@@ -468,7 +468,7 @@ print.tfl_ai_answer <- function(x, ...) {
     study_dir = study_dir), error = function(e) e)
   if (inherits(r, "error")) {
     return(list(report = NULL, problems = .ai_problem(
-      p, "figure", paste("could not be read:", tflspec::.ai_one_line(conditionMessage(r))))))
+      p, "figure", paste("could not be read:", tflspec::.spec_one_line(conditionMessage(r))))))
   }
   list(report = r, problems = p)
 }

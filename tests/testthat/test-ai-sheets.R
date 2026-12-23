@@ -95,7 +95,7 @@ test_that("a sheet's answer: its ids the AI's; one no TOC item has, said; none, 
     x$data <- list(list(id = "adsl_sub", from = "ADSL", population = "SAF"))
     x
   }
-  ctx <- list(sheet_mode = TRUE, toc_keys = tflspec:::.ai_id_key(c("Table 15.1.4.2", "Table 15.3.1")))
+  ctx <- list(sheet_mode = TRUE, toc_keys = tflspec:::.output_id_key(c("Table 15.1.4.2", "Table 15.3.1")))
   pr <- .ai_check_table(list(outputs = list(`Table-15.1.4.2.a` = o("Table-15.1.4.2.a"))), ctx)
   # (the report files are empty here: only what the ids say is looked at)
   expect_false(any(grepl("asked for|was not asked", pr$problem)))
@@ -234,8 +234,8 @@ test_that("the status's count: the reports in the answers and the TOC items, not
 test_that("a close number of another kind is no candidate: a figure sheet is not near a table's number", {
   toc <- data.frame(output_id = c("Table 14.2.1", "Figure 14.2.1"), title = c("Summary", "KM plot"),
                     type = c("table", "figure"), stringsAsFactors = FALSE)
-  toc$key <- tflspec:::.ai_id_key(toc$output_id)
-  self <- list(keys = tflspec:::.ai_id_key("Figure 14.2.1"), title = "KM plot", text = "")
+  toc$key <- tflspec:::.output_id_key(toc$output_id)
+  self <- list(keys = tflspec:::.output_id_key("Figure 14.2.1"), title = "KM plot", text = "")
   cand <- .ai_sheet_candidates("f.14.2.1", self, toc)
   expect_identical(toc$output_id[cand$i], "Figure 14.2.1")
 })

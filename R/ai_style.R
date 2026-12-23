@@ -351,7 +351,7 @@ tfl_ai_style_prompt <- function(rtf_dir = NULL, dir = NULL, standard = NULL) {
     "",
     "Then tell the person `company_hints.yml` is written. Every study prepared for an agent afterwards gets a copy and reads it; no one needs to adopt it. `tflplanner::tfl_ai_style_read()` shows it as a table.")
   f_prompt <- file.path(dir, "AGENTS-learn.md")
-  tflspec::.ai_write_text(text, f_prompt)
+  tflspec::.write_text_utf8(text, f_prompt)
   structure(paste(text, collapse = "\n"), class = "tfl_ai_text",
             files = c(prompt = f_prompt, scan = f_scan, tables = f_tabs, standard = f_std,
                       result = out))

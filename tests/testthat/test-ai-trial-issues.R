@@ -111,16 +111,16 @@ test_that("the manifest: a warning or an error has its reason, a table and a fig
 })
 
 test_that("the tool's own width assumption is in the study's language", {
-  en <- tflspec:::.ai_widths_assumptions("T-1", "en")
-  ja <- tflspec:::.ai_widths_assumptions("T-1", "ja")
+  en <- tflspec:::.widths_assumptions("T-1", "en")
+  ja <- tflspec:::.widths_assumptions("T-1", "ja")
   expect_match(en$assumption, "^Column widths: the default proportions")
   expect_true(grepl("\u5217\u5e45", ja$assumption))
   expect_false(grepl("Column widths", ja$assumption, fixed = TRUE))
   expect_true(grepl("\u5217\u5e45", ja$question))
   expect_identical(ja$value, en$value)
   expect_identical(ja$item, "widths")
-  expect_true(tflspec:::.ai_is_ja("Japanese"))
-  expect_false(tflspec:::.ai_is_ja(NULL))
+  expect_true(tflspec:::.widths_lang_is_ja("Japanese"))
+  expect_false(tflspec:::.widths_lang_is_ja(NULL))
 })
 
 test_that("a Japanese study's width assumption, as the unpack writes it, is Japanese", {
@@ -131,9 +131,9 @@ test_that("a Japanese study's width assumption, as the unpack writes it, is Japa
   # a table answer with no widths, unpacked: its assumptions
   txt <- readLines(test_path("fixtures", "answers-toc", "demographics-1.md"), encoding = "UTF-8")
   a <- tfl_ai_parse(txt, "table")
-  unset <- tflspec:::.ai_widths_unset(a$outputs)
+  unset <- tflspec:::.widths_unset(a$outputs)
   skip_if(!length(unset), "the fixture's reports carry widths")
-  aw <- tflspec:::.ai_widths_assumptions(unset, tflspec:::.ai_spec_settings(s$dir)$language)
+  aw <- tflspec:::.widths_assumptions(unset, tflspec:::.ai_spec_settings(s$dir)$language)
   expect_true(all(grepl("\u5217\u5e45", aw$assumption)))
 })
 
