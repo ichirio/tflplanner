@@ -352,11 +352,36 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
   if (length(rows)) do.call(rbind, rows) else none
 }
 
+# How many fixed `first:` footnote lines a report's template and page style
+# have: the sheets number them 1 to n (tflspec's .cfg_numbers()), and a sheet
+# line with one of those numbers changes that fixed line.  The imported
+# footnotes are numbered after them, so they are the report's own lines and
+# never meet a template's or a page style's line.
+.toc_first_count <- function(x, id) length(.toc_fixed_numbers(x, id)$first)
+
+# ... and the sheet numbers of those lines: `first` 1 to n, `last` ending at 99
+.toc_fixed_numbers <- function(x, id) {
+  none <- list(first = integer(), last = integer())
+  if (is.null(x$spec)) return(none)
+  sp <- .pgs_spec(x)
+  layers <- if (!is.null(sp)) tryCatch(.pgs_layers(sp, id), error = function(e) NULL)
+  if (is.null(layers)) return(none)
+  defs <- layers[startsWith(names(layers), "def:")]
+  keys <- as.character(unique(unlist(lapply(defs, function(l) {
+    m <- l$footnotes
+    if (is.list(m) && !.pgs_unset(m)) names(m)
+  }))))
+  nf <- sum(startsWith(keys, "first:") | !grepl("^(first|last):", keys))
+  nl <- sum(startsWith(keys, "last:"))
+  list(first = seq_len(nf), last = if (nl) seq.int(99L - nl + 1L, 99L) else integer())
+}
+
 # What a TOC's footnotes are against the footnote lines of each report's
 # own template (spec 2-1-3-1): an imported footnote equal to a template line
 # (blanks at the ends and upper / lower case aside) is that line: it is
 # taken out of the imported footnotes (the line stays, printed once) and
-# the rest numbered from 1; the template's other lines get `!unset`: the
+# the rest numbered after the report's fixed `first:` lines (template and
+# page style); the template's other lines get `!unset`: the
 # data frame in attribute `footnote_unset` (output_id, line, text).  A
 # report the TOC gives no footnote keeps its template's lines.  Done once:
 # a spec that went through it says so (attribute `footnote_split`).
@@ -369,7 +394,8 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
     for (id in intersect(unique(stats::na.omit(fn$output_id)), x$outputs$output_id)) {
       tpl <- .toc_template_footnotes(x, id)
       tpl <- tpl[!tpl$gone, , drop = FALSE]
-      if (!nrow(tpl)) next
+      off <- .toc_first_count(x, id)
+      if (!nrow(tpl) && !off) next
       i <- which(!is.na(fn$output_id) & fn$output_id == id)
       cells <- fn[i, intersect(.toc_cells, names(fn)), drop = FALSE]
       norm <- vapply(seq_along(i), function(k)
@@ -380,11 +406,10 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
         unset <- rbind(unset, data.frame(output_id = id, line = left$line, text = left$text,
                                          stringsAsFactors = FALSE))
       }
-      if (any(same)) {
-        fn <- fn[-i[same], , drop = FALSE]
-        j <- which(!is.na(fn$output_id) & fn$output_id == id)
-        if (length(j)) fn$line[j] <- if (is.character(fn$line)) as.character(seq_along(j)) else seq_along(j)
-      }
+      if (any(same)) fn <- fn[-i[same], , drop = FALSE]
+      # (numbered after the fixed lines)
+      j <- which(!is.na(fn$output_id) & fn$output_id == id)
+      if (length(j)) fn$line[j] <- if (is.character(fn$line)) as.character(off + seq_along(j)) else off + seq_along(j)
     }
     rownames(fn) <- NULL
     spec$footnotes <- fn
@@ -404,12 +429,19 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 # when nothing asked about is taken from the TOC), `alt` (the TOC's row for
 # each line asked about, by its place), `lines` (what changes) and `kept`.
 .toc_merge <- function(x, spec, last, id, sh, title_offset) {
-  base <- if (identical(sh, "titles")) as.integer(title_offset) + 1L else 1L
+  fx <- if (identical(sh, "footnotes")) .toc_fixed_numbers(x, id) else NULL
+  base <- if (identical(sh, "titles")) as.integer(title_offset) + 1L else
+    if (identical(sh, "footnotes")) length(fx$first) + 1L else 1L
   toc <- .toc_lines(spec, sh, id, title_offset)
   if (is.null(toc)) toc <- data.frame(line = character())
   now <- sheet_rows(x, sh, id)
   now$output_id <- NULL
   now <- now[order(suppressWarnings(as.integer(now$line))), , drop = FALSE]
+  # (a footnote row on a fixed line's number is the report's change of that
+  # line: never one of the TOC's lines, kept as it is)
+  fixed <- if (!is.null(fx)) suppressWarnings(as.integer(now$line)) %in% c(fx$first, fx$last)
+  keep_fixed <- if (!is.null(fx)) now[fixed, , drop = FALSE]
+  if (!is.null(fx)) now <- now[!fixed, , drop = FALSE]
   was <- last[[id]][[sh]]
   t_txt <- .toc_text(toc)
   n_txt <- .toc_text(now)
@@ -485,6 +517,13 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
     ch[[length(ch) + 1L]] <- data.frame(
       output_id = id, sheet = sh, line = old_line[i], now = show(.toc_text(rows[i, ])),
       toc = NA_character_, action = "move", to = rows$line[i], stringsAsFactors = FALSE)
+  }
+  if (!is.null(keep_fixed) && nrow(keep_fixed)) {
+    kf <- keep_fixed
+    for (cn in setdiff(names(rows), names(kf))) kf[[cn]] <- NA_character_
+    kf$.place <- paste0("fixed", seq_len(nrow(kf)))
+    rows <- rbind(kf[names(rows)], rows)
+    rownames(rows) <- NULL
   }
   list(rows = rows, alt = alt,
        lines = if (length(ch)) do.call(rbind, ch) else .toc_no_lines(),

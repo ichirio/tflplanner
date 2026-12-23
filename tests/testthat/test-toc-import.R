@@ -477,20 +477,21 @@ test_that("2-1-3-1: the template's footnote lines the TOC does not have are !uns
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
   s <- suppressMessages(sample_study_copy(home))
   tdir <- file.path(s$path, "spec", "series", "tflspec_v1", "templates")
-  # the template of T-14-3-1 (compact): two footnote lines; the page style
-  # (page_standard): one
+  # the template of T-14-3-1 (compact): two footnote lines on first:3/4; the page
+  # style (page_standard): two on first:1/2 (a standard note is the ordinary case)
   f1 <- file.path(tdir, "compact.yml")
-  writeLines(c(readLines(f1), "  footnotes:", "    '1': {left: Template note A}",
-               "    '2': {left: Template note B}"), f1)
+  writeLines(c(readLines(f1), "  footnotes:", "    '3': {left: Template note A}",
+               "    '4': {left: Template note B}"), f1)
   f2 <- file.path(tdir, "page_standard.yml")
-  writeLines(c(readLines(f2), "  footnotes:", "    last:", "      '1': {left: Page style note}"), f2)
+  writeLines(c(readLines(f2), "  footnotes:", "    first:", "      '1': {left: Page style note 1}",
+               "      '2': {left: Page style note 2}"), f2)
   p <- suppressMessages(open_study(s$path))$planner
   shown <- function(x, id) {
     d <- .pgs_lines(.pgs_spec(x), id, "footnotes")
     d[!d$omitted, c("line", "left", "from"), drop = FALSE]
   }
   before <- shown(p, "T-14-3-1")
-  expect_true(all(c("Template note A", "Template note B", "Page style note") %in% before$left))
+  expect_true(all(c("Template note A", "Template note B", "Page style note 1", "Page style note 2") %in% before$left))
   f <- tempfile(fileext = ".csv")
   # the TOC: the template's first note (other case, blanks) and a new one
   writeLines(c("No.,Kind,Title,Population,Footnote 1,Footnote 2",
@@ -507,8 +508,10 @@ test_that("2-1-3-1: the template's footnote lines the TOC does not have are !uns
   # printed once; B is gone; the page style's stays; the new note is the report's own
   expect_identical(sum(tolower(trimws(after$left)) == "template note a"), 1L)
   expect_false("Template note B" %in% after$left)
-  expect_true("Page style note" %in% after$left)
+  expect_true(all(c("Page style note 1", "Page style note 2") %in% after$left))
   expect_identical(after$from[after$left == "A new note"], "own")
+  # in order: the fixed lines, then the imported note
+  expect_identical(utils::tail(after$left, 1L), "A new note")
   # taken in again: nothing more to leave out
   expect_false("unset" %in% toc_changes(y, sp)$lines$action)
   # a TOC with no footnote for the report: its template's lines stay
