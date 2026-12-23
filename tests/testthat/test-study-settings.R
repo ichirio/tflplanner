@@ -66,3 +66,14 @@ test_that("1-8-1-1: copy_company_cells() copies the company's cell statistics, t
   expect_identical(copy_company_cells(q), q)
   expect_error(copy_company_cells(p, "bogus"), "The items to copy")
 })
+
+test_that("1-9-1-1: the study's setup code is read and set; blank clears; the keys are the study ARD rows", {
+  x <- set_study_setup_text(new_planner(), "library(dplyr)\noptions(digits = 4)")
+  expect_identical(study_setup_text(x), "library(dplyr)\noptions(digits = 4)")
+  expect_identical(x$setup, study_setup_text(x))
+  expect_true(is.na(study_setup_text(set_study_setup_text(x, "  "))))
+  expect_true(is.na(study_setup_text(set_study_setup_text(x, NA))))
+  # the keys: the study sheet of the study ARD
+  y <- set_ard_rows(new_planner(), "study", rows = data.frame(key = "id", value = "USUBJID"))
+  expect_identical(ard_rows(y, "study")$value[ard_rows(y, "study")$key == "id"], "USUBJID")
+})
