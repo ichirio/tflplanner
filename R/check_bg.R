@@ -52,13 +52,16 @@
                 rows = .review_language(.review_off(r), job$lang)))
     }
     last <- Sys.time()
+    # (the data read once: held from one report to the next, let go of at
+    # the last)
     for (i in seq_along(todo)) {
       if (stop_now()) return(invisible(FALSE))
       id <- todo[i]
       own <- identical(id, ".study")
       r <- tryCatch(suppressMessages(suppressWarnings(
         tflspec::tfl_check_findings(sp$study, output_id = if (own) character() else id,
-                                    data = data, study_wide = own, reports = outs))),
+                                    data = data, study_wide = own, reports = outs,
+                                    keep_data = data && i < length(todo)))),
         error = function(e) .rv_row("S01", output_id = if (own) NA_character_ else id,
                                     args = conditionMessage(e), level = "error", template = "%s"))
       # (what stops the code; the check's notes are the review's own rules')
