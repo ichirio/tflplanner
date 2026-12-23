@@ -7,7 +7,13 @@ template:
   param: TTSKIN
   population: SAF
   by: TRT01A
+  ref: Control
   subgroup_vars: [SEX, AGEGR1]
+  conditions:
+    - {subgroup: SEX, subgroup_lvl: Female, where: !r SEX == "F"}
+    - {subgroup: SEX, subgroup_lvl: Male, where: !r SEX == "M"}
+    - {subgroup: AGEGR1, subgroup_lvl: "<65 years", where: !r AGEGR1 == "<65"}
+    - {subgroup: AGEGR1, subgroup_lvl: ">=65 years", where: !r AGEGR1 == ">=65"}
   x_label: Hazard Ratio (95% CI), Drug X vs Control
 tokens:
   OUTPUT_TITLE: Hazard Ratio of Time to First Treatment-Emergent Skin Disorder by

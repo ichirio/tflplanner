@@ -932,7 +932,7 @@
       same <- .same_unset(v, start)
       if (is.null(v) || isTRUE(same)) next
       if (is.na(same) && (identical(v, .tpl_untouched(start, type, x)) ||
-                            identical(as.character(unlist(v)), as.character(unlist(start))))) next
+                            .tpl_same_value(v, start, type, x))) next
       args[[x$name]] <- v
       next
     }
@@ -940,7 +940,7 @@
     if (is.null(v)) return(structure(list(), missing = x$name))
     # (the study's own value, as prefilled: left to the study)
     sv <- .tpl_study_value(study, x)
-    if (!is.null(sv) && identical(as.character(unlist(v)), as.character(unlist(sv)))) next
+    if (!is.null(sv) && .tpl_same_value(v, sv, type, x)) next
     args[[x$name]] <- v
   }
   args
@@ -1152,11 +1152,20 @@
   }, error = function(e) NULL)
 }
 
+# Whether a field says the same as another value of its argument: a table by
+# its rows (a map's names too), the others by their texts
+.tpl_same_value <- function(a, b, type, prm) {
+  if (identical(type, "table")) return(identical(.tpl_table_key(a, prm), .tpl_table_key(b, prm)))
+  identical(as.character(unlist(a)), as.character(unlist(b)))
+}
+
 # The args with one argument set (NULL, or the default itself: taken away)
 .tpl_set_arg <- function(args, prm, value) {
   args <- args %||% list()
   if (is.null(value) || (!isTRUE(prm$required) && identical(value, prm$default)) ||
       (!isTRUE(prm$required) && !is.null(prm$default) && !.is_unset(value) && !.is_unset(prm$default) &&
+       # (a map's names are what it says too: a statistic renamed is an edit)
+       identical(names(value), names(prm$default)) &&
        identical(unname(as.vector(value)), unname(as.vector(prm$default))))) {
     args[[prm$name]] <- NULL
   } else {
@@ -1322,6 +1331,42 @@
     return(.tpl_args_missing_text(r$template, r$args, r$any, t))
   }
   .error_view(conditionMessage(e), t)
+}
+
+# A save that stopped, on screen: that nothing was saved (a save that stops
+# puts the files back, R/save_journal.R), the report it stopped at and the
+# argument as its card's heading names it, then the error.  `p`: the
+# planner that was not saved, `was`: as last saved.
+.save_refused_text <- function(e, p, was = NULL, t = identity) {
+  at <- .save_refused_at(conditionMessage(e), p, was)
+  lead <- if (is.null(at)) {
+    t("Nothing was saved.")
+  } else if (is.null(at$field)) {
+    sprintf(t("Nothing was saved. Report %s:"), at$report)
+  } else {
+    sprintf(t("Nothing was saved. Report %s, %s:"), at$report, .tpl_arg_heading(at$field, t))
+  }
+  paste(lead, .error_text(e, t))
+}
+
+# The template report whose own reading gives the error `msg` (the ones
+# changed since the last save first), and the argument (its param) the
+# message names; NULL: none does.
+.save_refused_at <- function(msg, p, was = NULL) {
+  out <- p$spec$outputs
+  ids <- Filter(function(id) !is.null(.tpl_of(p, id)), names(out))
+  same <- vapply(ids, function(id) identical(out[[id]], was$spec$outputs[[id]]), NA)
+  for (id in c(ids[!same], ids[same])) {
+    m <- tryCatch({
+      tflspec::tfl_template_to_spec(out[[id]], p$spec$study)
+      NULL
+    }, error = conditionMessage)
+    if (!identical(m, msg)) next
+    prm <- .tpl_params(.tpl_of(p, id)$name)
+    named <- vapply(prm, function(a) grepl(paste0(": ", a$name, ":"), msg, fixed = TRUE), NA)
+    return(list(report = id, field = if (any(named)) prm[[which(named)[1L]]]))
+  }
+  NULL
 }
 
 # The editor step a template's argument is drawn in (#514): "data" (the

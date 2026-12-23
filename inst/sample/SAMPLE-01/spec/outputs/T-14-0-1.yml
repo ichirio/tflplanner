@@ -31,7 +31,7 @@ content:
       rows:
         group: variable
   - plan_cells:
-      default: '{value}'
+      study_info: '{value}'
   - plan_levels:
       variable: INFO
   - plan_labels:

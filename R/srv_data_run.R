@@ -2,19 +2,26 @@
 # app_server()'s environment (.srv_part()); what it makes is copied back
 # there for the parts after it (.srv_keep()).
 .srv_data_run <- function() {
-  # the data files the catalog (ARD tab > datasets) does not have yet go in
-  # (nobody edited anything: a study that was saved is saved again)
+  # the data files the catalog (ARD tab > datasets) does not have yet go in,
+  # and a row whose file came in another form (a new study's adsl.rds, an
+  # adsl.xpt put in the folder) takes the file that is there, as when the
+  # study is opened
+  # (said, and left to save, as then).  (Files only added, nobody edited
+  # anything: a study that was saved is saved again)
   to_catalog <- function() {
     if (!has_study()) return()
     was_clean <- !isTRUE(dirty())
-    p2 <- guarded(catalog_add_files(rv$p, data_files()))
+    dl <- .datasets_as_delivered(rv$p, rv$study$path)
+    p2 <- guarded(catalog_add_files(dl$planner, data_files()))
+    if (is.null(p2)) return()
     added <- attr(p2, "added")
-    if (!length(added)) return()
+    switched <- nrow(dl$changed) > 0L
+    if (!length(added) && !switched) return()
     attr(p2, "added") <- NULL
     rv$p <- p2
     bump()
-    if (was_clean) do_save()
-    notify(sprintf(t("In the data catalog now: %s"), paste(added, collapse = ", ")))
+    if (switched) say_delivered(dl$changed) else if (was_clean) do_save()
+    if (length(added)) notify(sprintf(t("In the data catalog now: %s"), paste(added, collapse = ", ")))
   }
   shiny::observeEvent(input$data_open, .open_folder(
     file.path(rv$study$path, study_layout()[[data_pill()]])))
@@ -767,8 +774,12 @@
                         shiny::div(class = "small text-muted mt-2", t("Reading the run's reports..."))))
     }
     o <- rv$p$outputs
-    .combine_panes(x$rows, sets = batch_sets(rv$p),
-                   sections = stats::setNames(as.character(o$section), o$output_id), t = t)
+    shiny::tagList(
+      if (identical(attr(x$rows, "spec"), "study")) shiny::div(
+        class = "alert alert-warning py-1 px-2 small mb-2",
+        t("This run has no copy of its SPEC that can be read: the titles and numbers are those of the study's SPEC as it is now.")),
+      .combine_panes(x$rows, sets = batch_sets(rv$p),
+                     sections = stats::setNames(as.character(o$section), o$output_id), t = t))
   })
   shiny::observeEvent(input$batch_combine_ids, {
     x <- cmb()

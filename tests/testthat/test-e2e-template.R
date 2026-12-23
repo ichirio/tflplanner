@@ -61,6 +61,11 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
     js(sprintf("(async () => { const t0 = Date.now(); while (Date.now() - t0 < %d) { try { if (%s) return true; } catch (e) {} await new Promise(r => setTimeout(r, 200)); } return false; })()",
                secs * 1000, cond), timeout = secs + 10)
   }
+  press <- function(p) {
+    for (ty in c("mouseMoved", "mousePressed", "mouseReleased")) {
+      b$Input$dispatchMouseEvent(type = ty, x = p[[1]], y = p[[2]], button = "left", clickCount = 1)
+    }
+  }
   # a real click: the element brought into view, then the mouse pressed and
   # released at its centre
   click <- function(selector) {
@@ -72,9 +77,7 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
     Sys.sleep(0.4)
     p <- js(sprintf("(() => { const r = document.querySelector(%s).getBoundingClientRect();
       return [r.left + r.width / 2, r.top + r.height / 2]; })()", jsonlite::toJSON(selector, auto_unbox = TRUE)))
-    for (ty in c("mouseMoved", "mousePressed", "mouseReleased")) {
-      b$Input$dispatchMouseEvent(type = ty, x = p[[1]], y = p[[2]], button = "left", clickCount = 1)
-    }
+    press(p)
     invisible(TRUE)
   }
   type_text <- function(text) b$Input$insertText(text = text)
@@ -172,9 +175,14 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
       click(".rp-builder-cards .rp-add-menu .dropdown-toggle")
       if (isTRUE(wait_for("$('.rp-builder-cards .rp-add-menu .dropdown-menu.show').length > 0", 3))) break
     }
-    # (the entry's own click: the menu may reach below the window, where the
-    # mouse does not get to it)
-    js(sprintf("(() => { document.querySelector(\".rp-add-menu .dropdown-menu.show a[onclick*=\\\"'%s'\\\"]\").click(); return true; })()", fn))
+    # (the whole menu is in the window; the entry reached by scrolling the menu)
+    Sys.sleep(0.4)
+    box <- js("(() => { const r = document.querySelector('.rp-builder-cards .rp-add-menu .dropdown-menu.show').getBoundingClientRect(); return [r.top, r.bottom, window.innerHeight]; })()")
+    check(paste("the menu is inside the window:", fn), box[[1]] >= 0 && box[[2]] <= box[[3]], paste(unlist(box), collapse = " "))
+    at <- js(sprintf("(() => { const e = document.querySelector(\".rp-add-menu .dropdown-menu.show a[onclick*=\\\"'%s'\\\"]\");
+      const m = e.closest('.dropdown-menu'); m.scrollTop += e.getBoundingClientRect().top - m.getBoundingClientRect().top - m.clientHeight / 2;
+      const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()", fn))
+    press(at)
     ok <- wait_for(sprintf("$('.rp-card[data-fn=%s] > .rp-card-head').length > 0", fn), 60)
     idle()
     ok
