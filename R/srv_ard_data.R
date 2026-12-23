@@ -1497,7 +1497,7 @@
   output$step_mark_content <- shiny::renderUI(NULL)
   output$step_mark_data <- shiny::renderUI(NULL)
   output$step_mark_page <- shiny::renderUI(NULL)
-  output$step_mark_ard <- shiny::renderUI({
+  step_mark_ard <- function() {
     id <- current()
     if (is.null(id) || !has_study()) return(NULL)
     if (identical(report_kind(), "figure")) {
@@ -1509,21 +1509,24 @@
       # (a template listing's analysis step has the template's arguments)
       return(if (is.null(.tpl_of(rv$p, id))) step_mark("\u2013", t("Not used"), "text-muted"))
     }
-    # (after an edit with the list's marks, not in the edit's own turn: it
-    # hashes every report's ARD inputs; rv$status_ver, which an edit counts
-    # up too, is in list_edit.  An ARD made is said at once)
-    late <- !is.null(list_edit_late)
-    if (late) {
-      list_edit_late()
-      ard_state_ver()
-    }
-    st <- tryCatch(if (late) shiny::isolate(ard_state()) else ard_state(), error = function(e) NULL)
+    st <- tryCatch(ard_state(), error = function(e) NULL)
     s0 <- if (!is.null(st)) st$state[match(id, st$output_id)] else NA
     switch(if (is.na(s0)) "none" else s0,
       built = step_mark("\u25cf", t("ARD: made"), "text-success"),
       outdated = step_mark("\u27f3", t("ARD: outdated (make it again)"), "text-warning"),
       error = step_mark("!", t("ARD: stopped with an error"), "text-danger"),
       step_mark("\u25cb", t("ARD: not made yet"), "text-muted"))
+  }
+  # (after an edit it follows with the list's marks (list_edit_late()), not in
+  # the edit's own turn: it hashes every report's ARD inputs.  Another report
+  # or study opened, an ARD made: at once)
+  output$step_mark_ard <- shiny::renderUI({
+    if (is.null(list_edit_late)) return(step_mark_ard())
+    list_edit_late()
+    study_open()
+    current()
+    ard_state_ver()
+    shiny::isolate(step_mark_ard())
   })
   ard_state_view <- function() {
     d <- ard_state()
