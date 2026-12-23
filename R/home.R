@@ -540,7 +540,29 @@ studies_root <- function(home = tflplanner_home()) {
        path = study$path,
        meta = lapply(study$meta[.study_fields()], function(v)
          if (is.na(v)) NULL else v),
-       planner = .planner_state(study$planner))
+       planner = .planner_state(study$planner),
+       spec_text = .state_template_text(study$planner))
+}
+
+# The files of the reports that name a template, as the study's spec has
+# them (by report: its file and lines): the state keeps them, because the
+# sheets hold such a report as its expanded items, and a write of the
+# spec from the state (write_spec(), a part kept when changes are taken
+# in) would otherwise write the items for the template, its arguments and
+# the report's own cards.  NULL: none.
+.state_template_text <- function(p) {
+  sp <- p$spec
+  if (is.null(sp) || !length(sp$outputs)) return(NULL)
+  dir <- sp$study$dir
+  out <- list()
+  for (id in names(sp$outputs)) {
+    rel <- unname(sp$where[id])
+    txt <- if (!is.na(rel)) sp$text[[rel]]
+    if (!is.null(txt) && .names_template(sp$outputs[[id]], dir)) {
+      out[[id]] <- list(file = rel, lines = as.character(txt))
+    }
+  }
+  if (length(out)) out
 }
 
 # A planner's sheets as the state keeps them (.planner_from_state() reads
