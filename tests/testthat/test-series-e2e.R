@@ -274,10 +274,12 @@ test_that("f_km: with its required arguments only, its programs are written and 
 # until it is given one here.)
 series_least <- list(
   population = "SAF", from = "ADLB", param = "ALT", by = "TRT01A", value = "AVAL", across = "AVISIT",
+  risk_diff_arms = c("Drug X", "Control"), x = "BASE", y = "AVAL",
   columns = list(list(vars = "USUBJID", label = "Subject", width = 1)),
   events = list(list(id = "SAE", label = "Serious", where = tflspec::tfl_r('AESER == "Y"'))))
 series_more <- list(
   t_event = list(from = "ADAE", population = "SAF"),
+  f_rate_plot = list(from = "ADAE"),
   t_dm_baseline = list(continuous = "AGE"),
   t_summary = list(continuous = "AGE"),
   f_km = list(param = "OS"), f_km_fn = list(param = "OS"),
