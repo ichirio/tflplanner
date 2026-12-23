@@ -30,6 +30,26 @@ jobs:
         with:
           use-public-rspm: true
 
+      # A pull request whose body says `merge-after: ichirio/tflspec#N` (as in
+      # quick-check.yaml) is solved with that open pull request's head, not
+      # tflspec's next: a floor only the pair has (a version pair).  Without
+      # a pair nothing changes.
+      - name: The pair's tflspec in DESCRIPTION, for the dependencies
+        if: ${{ github.event_name == 'pull_request' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""')
+          n=$(printf '%s' "$body" | tr -d '\r' | grep -oE '^[[:space:]]*merge-after: *(ichirio/)?tflspec#[0-9]+' | head -n 1 | grep -oE '[0-9]+$' || true)
+          [ -n "$n" ] || { echo "no pair"; exit 0; }
+          read -r st repo sha < <(gh api "repos/ichirio/tflspec/pulls/$n" \
+            --jq '[.state, (.head.repo.full_name // "-"), .head.sha] | join(" ")')
+          if [ "$st" != open ] || [ "$repo" = "-" ]; then echo "tflspec#$n is $st: not its head"; exit 0; fi
+          sed -i "s#^\([[:space:]]*\)ichirio/tflspec@next\([,[:space:]]*\)\$#\1${repo}@${sha}\2#" DESCRIPTION
+          grep -n 'tflspec@' DESCRIPTION
+
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           extra-packages: any::lintr, local::.
