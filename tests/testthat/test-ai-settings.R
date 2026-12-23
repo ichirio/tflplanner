@@ -191,3 +191,8 @@ test_that("#1185: on load the study's connection, else the only one, is selected
   expect_null(.ai_settings_first(c("a", "b"), NA))
   expect_null(.ai_settings_first(character(), NA))
 })
+
+test_that("6-6-2-1: the kind list tells the two Bedrock entrances apart by the words in their address", {
+  ch <- names(.ai_settings_kind_choices(identity))
+  expect_true(all(c("Amazon Bedrock, bedrock-mantle (bedrock)", "Amazon Bedrock, bedrock-runtime (bedrock_runtime)") %in% ch))
+})

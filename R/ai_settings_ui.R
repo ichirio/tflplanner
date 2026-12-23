@@ -12,7 +12,8 @@
 
 # A kind's name on the screen: the service's own name and the kind's value
 .ai_settings_kind_label <- function(kind, t) {
-  own <- c(anthropic = "Anthropic API", bedrock = "Amazon Bedrock",
+  own <- c(anthropic = "Anthropic API", bedrock = "Amazon Bedrock, bedrock-mantle",
+           bedrock_runtime = "Amazon Bedrock, bedrock-runtime",
            vertex = "Google Cloud Vertex AI", foundry = "Microsoft Foundry",
            claude_platform_aws = "Claude Platform on AWS", other = t("Other kind"))
   paste0(unname(own[kind]), " (", kind, ")")
@@ -387,7 +388,9 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
     dflt <- function(v) if (is.na(v)) "" else paste(v, t("(default)"))
     ep <- k$endpoint
     if (!is.na(ep) && nzchar(region %||% "")) ep <- gsub("{region}", region, ep, fixed = TRUE)
-    shiny::updateTextInput(session, "conn_model", placeholder = dflt(k$model))
+    # (bedrock-runtime has no default model: an example of the form it takes)
+    shiny::updateTextInput(session, "conn_model",
+                           placeholder = if (identical(kind, "bedrock_runtime")) "jp.anthropic.claude-sonnet-5-5" else dflt(k$model))
     shiny::updateTextInput(session, "conn_endpoint",
                            placeholder = if (is.na(ep)) "https://..." else dflt(ep))
   })
@@ -404,7 +407,7 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
     # (the settings the form has no field for: kept when they still apply)
     old <- shiny::isolate(form_conn())
     if (identical(old$name, name)) {
-      if (!is.null(old$aws_service) && identical(kind, "bedrock") && identical(args$auth, "sigv4")) {
+      if (!is.null(old$aws_service) && kind %in% c("bedrock", "bedrock_runtime") && identical(args$auth, "sigv4")) {
         args$aws_service <- old$aws_service
       }
       if (!is.null(old$workspace_id) && identical(kind, "claude_platform_aws")) args$workspace_id <- old$workspace_id

@@ -206,7 +206,7 @@ test_that("6-6-2-6: a Bedrock connection with no service name signs for bedrock-
   tfl_ai_api_connection_save("b0", "bedrock", region = "us-east-1", auth = "sigv4")
   sent <- NULL
   httr2::local_mocked_responses(function(req) {
-    sent <<- httr2::req_get_headers(req, redact = FALSE)$authorization
+    sent <<- httr2::req_get_headers(signed_request(req), redacted = "reveal")$Authorization
     httr2::response_json(200L, body = list(model = "m", content = list()))
   })
   .ai_api_send("b0", list(model = "x", max_tokens = 16L, messages = list()))
@@ -235,4 +235,174 @@ test_that("live (opt-in): the connection test on the Anthropic API with Claude H
   r <- tfl_ai_api_connection_test("live")
   expect_true(r$auth_ok)
   expect_gt(r$output_tokens, 0L)
+})
+
+# ---- kind "bedrock_runtime": Amazon Bedrock's bedrock-runtime (InvokeModel; 6-6-2-6, 6-6-2-7) ----
+
+# the requests httr2 would perform, signed, kept; `replies`: httr2 responses in turn
+local_runtime_mock <- function(replies = list(httr2::response_json(200L, body = list(
+                                 model = "m", content = list(list(type = "text", text = "OK")),
+                                 usage = list(input_tokens = 1L, output_tokens = 1L)))),
+                               env = parent.frame()) {
+  seen <- new.env()
+  seen$reqs <- list()
+  httr2::local_mocked_responses(function(req) {
+    seen$reqs[[length(seen$reqs) + 1L]] <- signed_request(req)
+    replies[[min(length(seen$reqs), length(replies))]]
+  }, env = env)
+  seen
+}
+runtime_body <- list(model = "x", max_tokens = 16L, fallbacks = "default",
+                     messages = list(list(role = "user", content = "hi")))
+
+test_that("6-6-2-7: the address has the region and the model, the model URL-encoded; endpoint may be given", {
+  local_api_home()
+  tfl_ai_api_connection_save("rt", "bedrock_runtime", model = "jp.anthropic.claude-sonnet-5-5", region = "ap-northeast-1")
+  tfl_ai_api_connection_save("arn", "bedrock_runtime", region = "us-east-1", auth = "sigv4",
+                             model = "arn:aws:bedrock:us-east-1:123456789012:inference-profile/jp.anthropic.claude-sonnet-5-5")
+  tfl_ai_api_connection_save("own", "bedrock_runtime", model = "global.anthropic.claude-opus-5-5", region = "us-west-2",
+                             endpoint = "https://bedrock.example.test/model/{model}/invoke")
+  d <- tfl_ai_api_connections()
+  expect_identical(d$endpoint, c(
+    "https://bedrock-runtime.ap-northeast-1.amazonaws.com/model/jp.anthropic.claude-sonnet-5-5/invoke",
+    "https://bedrock-runtime.us-east-1.amazonaws.com/model/arn%3Aaws%3Abedrock%3Aus-east-1%3A123456789012%3Ainference-profile%2Fjp.anthropic.claude-sonnet-5-5/invoke",
+    "https://bedrock.example.test/model/global.anthropic.claude-opus-5-5/invoke"))
+  expect_identical(d$auth, c("bearer", "sigv4", "bearer"))
+  expect_true(all(d$untested))
+  expect_error(tfl_ai_api_connection_save("x", "bedrock_runtime", region = "us-east-1"), "needs its `model`", fixed = TRUE)
+  expect_error(tfl_ai_api_connection_save("x", "bedrock_runtime", model = "jp.anthropic.claude-sonnet-5-5"),
+               "needs its `region`", fixed = TRUE)
+  # (no prefix is guessed: a bare ID stays as typed)
+  tfl_ai_api_connection_save("bare", "bedrock_runtime", model = "claude-sonnet-5-5", region = "us-east-1")
+  expect_identical(tfl_ai_api_connections()$model[4L], "claude-sonnet-5-5")
+})
+
+test_that("6-6-2-7: the body has the version and no model; no anthropic-version or anthropic-beta header; bearer key", {
+  skip_if_not_installed("httr2")
+  local_api_home()
+  withr::local_envvar(AWS_BEARER_TOKEN_BEDROCK = "bedrock-fictional-key")
+  tfl_ai_api_connection_save("rt", "bedrock_runtime", model = "jp.anthropic.claude-sonnet-5-5", region = "us-east-1")
+  seen <- local_runtime_mock()
+  .ai_api_send("rt", runtime_body)
+  req <- seen$reqs[[1L]]
+  expect_identical(req$url, "https://bedrock-runtime.us-east-1.amazonaws.com/model/jp.anthropic.claude-sonnet-5-5/invoke")
+  expect_identical(names(req$body$data), c("anthropic_version", "max_tokens", "messages"))
+  expect_identical(req$body$data$anthropic_version, "bedrock-2023-05-31")
+  h <- httr2::req_get_headers(req, redacted = "reveal")
+  expect_identical(h$Authorization, "Bearer bedrock-fictional-key")
+  expect_identical(h$`content-type`, "application/json")
+  expect_null(h$`anthropic-version`)
+  expect_null(h$`anthropic-beta`)
+  # (the other kinds still send the header)
+  tfl_ai_api_connection_save("bm", "bedrock", region = "us-east-1")
+  seen2 <- local_runtime_mock()
+  .ai_api_send("bm", runtime_body)
+  expect_identical(httr2::req_get_headers(seen2$reqs[[1L]], redacted = "reveal")$`anthropic-version`, .ai_api_version)
+  expect_identical(seen2$reqs[[1L]]$body$data$model, "x")
+})
+
+test_that("6-6-2-6, 6-6-2-7: sigv4 signs for \"bedrock\" with the session token; the signature is over the encoded path", {
+  skip_if_not_installed("httr2")
+  skip_if_not_installed("openssl")
+  local_api_home()
+  withr::local_envvar(AWS_ACCESS_KEY_ID = "AKIDEXAMPLE", AWS_SECRET_ACCESS_KEY = "fictional-secret",
+                      AWS_SESSION_TOKEN = "fictional-session-token")
+  for (m in c("jp.anthropic.claude-sonnet-5-5",
+              "arn:aws:bedrock:us-east-1:123456789012:inference-profile/jp.anthropic.claude-sonnet-5-5")) {
+    tfl_ai_api_connection_save("rt", "bedrock_runtime", model = m, region = "us-east-1", auth = "sigv4")
+    seen <- local_runtime_mock()
+    .ai_api_send("rt", runtime_body)
+    req <- seen$reqs[[1L]]
+    h <- httr2::req_get_headers(req, redacted = "reveal")
+    expect_match(h$Authorization, "Credential=AKIDEXAMPLE/[0-9]{8}/us-east-1/bedrock/aws4_request,", perl = TRUE)
+    expect_identical(h$`x-amz-security-token`, "fictional-session-token")
+    expect_match(h$Authorization, "SignedHeaders=content-type;host;x-amz-date;x-amz-security-token,", fixed = TRUE)
+    expect_identical(sub("^.*Signature=", "", h$Authorization), sigv4_signature(req, "fictional-secret"))
+  }
+  # aws_service overrides the default
+  tfl_ai_api_connection_save("rt2", "bedrock_runtime", model = "jp.anthropic.claude-sonnet-5-5", region = "us-east-1",
+                             auth = "sigv4", aws_service = "bedrock-mantle")
+  seen <- local_runtime_mock()
+  .ai_api_send("rt2", runtime_body)
+  expect_match(httr2::req_get_headers(seen$reqs[[1L]], redacted = "reveal")$Authorization, "/us-east-1/bedrock-mantle/aws4_request", fixed = TRUE)
+})
+
+test_that("6-6-2-7: errors keep AWS's words: 403, 404, a bare model ID's 400 with the hint, throttling, no network", {
+  skip_if_not_installed("httr2")
+  local_api_home()
+  withr::local_envvar(AWS_BEARER_TOKEN_BEDROCK = "bedrock-fictional-key")
+  tfl_ai_api_connection_save("rt", "bedrock_runtime", model = "anthropic.claude-sonnet-5-5", region = "us-east-1")
+  stage <- function(status, body, headers = list()) {
+    local_runtime_mock(list(do.call(httr2::response, list(status_code = status, headers = c(list(`content-type` = "application/json"), headers),
+                                                         body = charToRaw(jsonlite::toJSON(body, auto_unbox = TRUE))))))
+    tryCatch(.ai_api_send("rt", runtime_body), tflplanner_ai_api_error = function(e) e)
+  }
+  e <- stage(403L, list(message = "User is not authorized to perform: bedrock:InvokeModel"))
+  expect_identical(e$stage, "auth")
+  expect_match(conditionMessage(e), "not authorized to perform: bedrock:InvokeModel", fixed = TRUE)
+  expect_no_match(conditionMessage(e), "bedrock-fictional-key", fixed = TRUE)
+  e <- stage(404L, list(message = "Could not resolve the foundation model from the provided model identifier."))
+  expect_identical(e$stage, "model")
+  expect_match(conditionMessage(e), "inference profile ID with a region prefix", fixed = TRUE)
+  e <- stage(400L, list(message = paste("Invocation of model ID anthropic.claude-sonnet-5-5 with on-demand throughput isn't supported.",
+                                        "Retry your request with the ID or ARN of an inference profile that contains this model.")))
+  expect_identical(e$stage, "model")
+  expect_match(conditionMessage(e), "Retry your request with the ID or ARN of an inference profile", fixed = TRUE)
+  expect_match(conditionMessage(e), "region prefix", fixed = TRUE)
+  # a field AWS names is not cut off
+  e <- stage(400L, list(message = "messages.0.output_config: Extra inputs are not permitted"))
+  expect_identical(e$stage, "http")
+  expect_match(conditionMessage(e), "messages.0.output_config: Extra inputs are not permitted", fixed = TRUE)
+  for (w in c("thinking.type: adaptive is not supported for this model",
+              "output_config: Extra inputs are not permitted for model jp.anthropic.claude-sonnet-5-5")) {
+    e <- stage(400L, list(message = w))
+    expect_identical(e$stage, "http")
+    expect_match(conditionMessage(e), w, fixed = TRUE)
+  }
+  e <- stage(400L, list(message = "The provided model identifier is invalid."))
+  expect_identical(e$stage, "model")
+  withr::local_options(tflplanner.ai_api_transport = function(connection, body) {
+    list(status = 429L, headers = list(`retry-after` = "0"), body = list(message = "Too many requests"))
+  })
+  e <- tryCatch(.ai_api_send("rt", runtime_body), tflplanner_ai_api_error = function(e) e)
+  expect_identical(e$stage, "busy")
+  withr::local_options(tflplanner.ai_api_transport = function(connection, body) {
+    list(status = 503L, headers = list(`retry-after` = "0"), body = list(message = "Service unavailable"))
+  })
+  e <- tryCatch(.ai_api_send("rt", runtime_body), tflplanner_ai_api_error = function(e) e)
+  expect_identical(e$stage, "busy")
+  withr::local_options(tflplanner.ai_api_transport = function(connection, body) list(status = NA_integer_, error = "x", timeout = TRUE))
+  e <- tryCatch(.ai_api_send("rt", runtime_body), tflplanner_ai_api_error = function(e) e)
+  expect_identical(e$stage, "timeout")
+})
+
+test_that("6-6-2-4, 6-6-2-7: the connection test sends the version, max_tokens and one message; the model is in the address", {
+  skip_if_not_installed("httr2")
+  local_api_home()
+  withr::local_envvar(AWS_BEARER_TOKEN_BEDROCK = "bedrock-fictional-key")
+  tfl_ai_api_connection_save("rt", "bedrock_runtime", model = "jp.anthropic.claude-sonnet-5-5", region = "us-east-1")
+  seen <- local_runtime_mock()
+  r <- tfl_ai_api_connection_test("rt")
+  expect_identical(names(seen$reqs[[1L]]$body$data), c("anthropic_version", "max_tokens", "messages"))
+  expect_identical(r$reply, "OK")
+  expect_identical(r$model, "m")
+})
+
+test_that("6-6-1-13: AWS's error text: account numbers and ARNs are hidden, the action stays; a web page says a proxy may have answered", {
+  txt <- paste("User: arn:aws:iam::123456789012:user/fictional is not authorized to perform: bedrock-mantle:CreateInference",
+               "on resource: arn:aws:bedrock-mantle:us-east-1:123456789012:project/default because no identity-based policy allows it (account 123456789012)")
+  s <- .ai_api_said(list(message = txt))
+  expect_no_match(s, "123456789012", fixed = TRUE)
+  expect_no_match(s, "arn:aws", fixed = TRUE)
+  expect_match(s, "perform: bedrock-mantle:CreateInference", fixed = TRUE)
+  local_api_home()
+  withr::local_envvar(AWS_BEARER_TOKEN_BEDROCK = "bedrock-fictional-key")
+  tfl_ai_api_connection_save("rt", "bedrock_runtime", model = "jp.anthropic.claude-sonnet-5-5", region = "us-east-1")
+  withr::local_options(tflplanner.ai_api_transport = function(connection, body) {
+    list(status = 403L, body = "<html><body>Access denied by the proxy for 123456789012</body></html>")
+  })
+  e <- tryCatch(.ai_api_send("rt", runtime_body), tflplanner_ai_api_error = function(e) e)
+  expect_identical(e$stage, "auth")
+  expect_match(conditionMessage(e), "A company proxy may have answered", fixed = TRUE)
+  expect_no_match(conditionMessage(e), "123456789012", fixed = TRUE)
 })
