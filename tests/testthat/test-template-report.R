@@ -801,3 +801,31 @@ test_that("the data rows' datasets are made in another R that is not waited for;
   expect_match(h, "Making the datasets", fixed = TRUE)
   expect_false(grepl("It makes no dataset", h, fixed = TRUE))
 })
+
+test_that("a template report's preview rounds as the study says: `rounding: sas` and `r` give different percentages of an exact half", {
+  skip_on_cran()
+  home <- local_home()
+  s <- suppressMessages(sample_study_copy(home))
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-RND", "table", label = "Demography",
+         template = list(name = "tflspec_v1/t_summary",
+                         args = list(population = "SAF", by = "TRT01A", total = TRUE,
+                                     categorical = c("SEX", "RACE")))), "SAF")
+  s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  s$planner <- .spec_add_output(s$planner, o, label = "Demography", population = "SAF")
+  s <- suppressMessages(save_study(s, home = home))
+  expect_identical(tflspec::tfl_study_rounding(s$planner$spec$study), "sas")
+  suppressMessages(fetch_ard(s, "T-RND", home = home))
+  ard <- ard_raw(s, "T-RND", home = home)
+  skip_if(is.null(ard), "the report's ARD was not made")
+  cells <- function(p) unlist(lapply(.preview_content_pages(p, "T-RND", list(ard = ard)),
+                                     function(pg) unlist(lapply(pg$data, as.character))))
+  before <- options("rtfreporter.rounding", "cards.round_type")
+  sas <- cells(s$planner)
+  r <- cells(.spec_set_rounding(s$planner, "r"))
+  # (the study's options are put back)
+  expect_identical(options("rtfreporter.rounding", "cards.round_type"), before)
+  # the study says what the screen shows: an exact half rounds away from zero
+  # under sas (31.25 -> 31.3), to even under r (31.2); the RTF does the same
+  expect_length(sas, length(r))
+  expect_true(any(sas != r))
+})
