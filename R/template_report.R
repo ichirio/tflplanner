@@ -2036,6 +2036,7 @@ $(document).on('shiny:connected', function() {
 # badge -- is in its tags.  FALSE is no answer: the HTML says (.tpl_card_but())
 .tpl_card_same <- function(x, y, a = NULL) {
   if (identical(x, y)) return(TRUE)
+  if (is.function(x) && is.function(y)) return(.tpl_hook_same(x, y))
   if (!is.list(x) || !is.list(y) || length(x) != length(y) || !identical(names(x), names(y)) ||
       !identical(class(x), class(y))) return(FALSE)
   # (the field between its two marks: the marks say what is around it)
@@ -2048,6 +2049,20 @@ $(document).on('shiny:connected', function() {
   }
   for (i in seq_along(x)) if (!.tpl_card_same(x[[i]], y[[i]], a)) return(FALSE)
   TRUE
+}
+
+# bslib puts functions of its own in a card (its style sheet, the Bootstrap
+# version it asks for), made anew at each call: the same when their code and
+# the plain values they were made with are.  Another package's: not said
+.tpl_hook_same <- function(x, y) {
+  ns <- asNamespace("bslib")
+  if (is.primitive(x) || is.primitive(y) || !identical(topenv(environment(x)), ns) ||
+      !identical(topenv(environment(y)), ns) || !identical(x, y, ignore.environment = TRUE)) return(FALSE)
+  made <- function(f) {
+    e <- environment(f)
+    Filter(is.atomic, mget(sort(ls(e)), envir = e))
+  }
+  identical(environment(x), environment(y)) || identical(made(x), made(y))
 }
 
 # A value a field says that is not its current one but is one a write of it

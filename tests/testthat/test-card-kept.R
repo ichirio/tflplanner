@@ -104,9 +104,11 @@ test_that(".tpl_card_same() says the same only of cards with the same HTML", {
   pick <- function(ch, sel) shiny::tags$select(lapply(ch, function(x) {
     shiny::tags$option(value = x, selected = if (x %in% sel) NA, x)
   }))
-  card <- function(a = "1", ch = c("F", "M"), sel = "F", state = 1, open = FALSE) shiny::tagList(
-    shiny::h6("Card"), .tpl_arg_marked(shiny::tags$input(value = a), "x", "text", state),
-    shiny::tags$details(open = if (open) NA, .tpl_arg_marked(pick(ch, sel), "y", "pick", 1)))
+  # (bslib's card, as the real one: it holds functions made at each call)
+  card <- function(a = "1", ch = c("F", "M"), sel = "F", state = 1, open = FALSE) bslib::card(
+    bslib::card_header(shiny::h6("Card")),
+    bslib::card_body(.tpl_arg_marked(shiny::tags$input(value = a), "x", "text", state),
+                     shiny::tags$details(open = if (open) NA, .tpl_arg_marked(pick(ch, sel), "y", "pick", 1))))
   expect_true(.tpl_card_same(card(), card()))
   expect_true(.tpl_card_same(card(), card(open = TRUE)))
   # the field edited: its own value only
@@ -137,12 +139,12 @@ test_that("a field that follows another argument, and a value changed elsewhere,
       at <- regexpr("tpl_tflspec_v1_t_hierarchy__risk_diff_arms", h, fixed = TRUE)
       substr(h, at, at + 2500L)
     }
-    expect_match(offers(h), "Drug X", fixed = TRUE)
+    expect_match(offers(h), "<option value=\"Drug X\"", fixed = TRUE)
     session$setInputs(tpl_tflspec_v1_t_hierarchy__by = "SEX")
     expect_identical(unlist(.tpl_of(rv$p, "T-KEPT")$args$by), "SEX")
     h <- output$tpl_card_ard$html
     expect_false(identical(h, keep))
-    expect_no_match(offers(h), "Drug X", fixed = TRUE)
+    expect_no_match(offers(h), "<option value=\"Drug X\"", fixed = TRUE)
     # a value not typed in its field (a file read in, another screen)
     p <- rv$p
     p$spec$outputs[["T-KEPT"]]$template$args$conf_level <- 0.9
