@@ -618,8 +618,8 @@
     } else {
       shiny::div(class = "text-muted small text-center py-4", sprintf(t("(the listing: see step %s)"), .step_no("content")))
     }
-    .page_sample_html(p, id, rv$meta$study_id %||% "", body,
-                      program = info$program, root = rv$study$path)
+    .pgs_keep_layers(.page_sample_html(p, id, rv$meta$study_id %||% "", body,
+                                       program = info$program, root = rv$study$path))
   }
   .srv_keep(environment())
 }

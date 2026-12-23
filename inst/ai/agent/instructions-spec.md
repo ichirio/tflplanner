@@ -114,12 +114,14 @@ A zero count the SAP or the standard prints as `0`: a guarded list (a
 guard sees the cell's statistics), a `plan_cells: {categorical:
 [!r 'n == 0 ~ "0"', "{n} ({p:.1f%}%)"]}` item in `content:` -- never a
 template's `count_cell`, which takes one text.
-When the SAP prints a small percent as `<0.1%`, the cell has three lines:
+When the SAP prints a small percent as `<0.1%` (its own limit in place of 0.1), the cell has three lines:
 `[!r 'n == 0 ~ "0"', !r 'p > 0 & p < 0.0005 ~ "{n} (<0.1%)"', "{n} ({p:.1f%}%)"]`.
-A Mean (SD) cell whose SD is not shown for a small n (the SAP: n < 3) has
-the guard before the template: `Mean (SD): [!r 'N < 3 ~ "{mean:.1f} (-)"',
-"{mean:.1f} ({sd:.2f})"]`.  A template's default drops the SD only at
-n = 1.
+A Mean (SD) cell whose SD the study's own SAP or conventions do not show
+under a limit (say "an SD with fewer than two values") has the guard
+before the template, with THAT limit (the `2` below is an example's):
+`Mean (SD): [!r 'N < 2 ~ "{mean:.1f} (-)"', "{mean:.1f} ({sd:.2f})"]`.
+With no such rule nothing is hidden; a template's default drops the SD
+only at n = 1.
 What the study's copy of its series already gives -- the cell rules, the
 digits, in `spec/series/<series>/templates/style_table.yml` and the
 templates it extends; `study_facts.md` states them -- is not written again; a
@@ -302,8 +304,8 @@ needs that variable in `by`.
   alone in place of the `@` key keeps the SOCs alphabetical, whatever the
   PTs are sorted by.
   With the template `tflspec_v1/t_hierarchy`, its `sort_column` argument names the column whose count orders the rows.
-- **Digits that differ by parameter** (a lab table: ALT one decimal, BILI
-  three): by the parameter as the ARD holds it -- the variable the
+- **Digits that differ by parameter** (an example, a lab table: ALT one
+  decimal, BILI three; the digits are the define's or the shell's): by the parameter as the ARD holds it -- the variable the
   analyses' `by` names, each value its code as the data has it, not the
   label a code list or `param_labels` prints.  On the `param_change`
   template, its `formats` argument by the parameter's code (`PARAMCD`):
@@ -363,9 +365,10 @@ Group: {RENALGR}"`.
   [TRT01A], variables: [SEX]}, {id: P_AGE, method: kruskal, data: adsl_sub,
   by: [TRT01A], variables: [AGE]}]` and
   `plan_compare: {p: [!r 'p.value < 0.001 ~ "<0.001"', "{p.value:.3f}"]}`
-  (the column's name is yours: `p`, `pvalue`; the p-value `<0.001` below
-  0.001, else 3 decimals -- write it so, never `"{p.value:.3f}"` alone,
-  which prints `0.000`).  The methods: `fisher`, `chisq`
+  (the column's name is yours: `p`, `pvalue`; the usual form is `<0.001`
+  below 0.001, else 3 decimals, the SAP's own limit and decimals when it
+  gives them -- write the limit, never `"{p.value:.3f}"` alone, which
+  prints `0.000`).  The methods: `fisher`, `chisq`
   (categorical), `ttest` (two arms), `wilcox`, `kruskal`, `oneway`
   (continuous, any number of arms).  A method whose note says "by and
   variables blank" (`oneway`, `aov`, `anova`, `lsmeans_diff`,
