@@ -396,11 +396,20 @@
   if (length(out)) out
 }
 
+# A report's rows of a sheet the same in two views, column by column by name:
+# the order of a sheet's columns, and a column another report alone brings
+# (empty here: conditions and ards have a column a key), change no report
+.same_rows <- function(a, b) {
+  if (is.null(a) || is.null(b)) return(identical(a, b))
+  nrow(a) == nrow(b) && all(vapply(union(names(a), names(b)), function(n) {
+    if (is.null(a[[n]])) all(is.na(b[[n]])) else if (is.null(b[[n]])) all(is.na(a[[n]])) else identical(a[[n]], b[[n]])
+  }, NA))
+}
+
 # The reports whose own rows differ between two views: in a sheet with an
 # `output_id` column, or a report's figure design.  What is not a report's
 # (the study's rows, another sheet) is not looked into: a template report's
-# file does not change with it.  NULL: a sheet's columns differ, no report
-# can be said to be the same.
+# file does not change with it.  NULL: no report can be said to be the same.
 .rows_changed_ids <- function(a, b) {
   ids <- character()
   ok <- TRUE
@@ -411,16 +420,14 @@
         return()
       }
       if (!"output_id" %in% names(da) && !"output_id" %in% names(db)) return()
-      if (!identical(names(da), names(db))) {
+      if (!"output_id" %in% names(da) || !"output_id" %in% names(db)) {
         ok <<- FALSE
         return()
       }
       for (i in setdiff(unique(c(da$output_id, db$output_id)), NA_character_)) {
         ra <- da[da$output_id %in% i, , drop = FALSE]
         rb <- db[db$output_id %in% i, , drop = FALSE]
-        rownames(ra) <- NULL
-        rownames(rb) <- NULL
-        if (!identical(ra, rb)) ids <<- c(ids, i)
+        if (!.same_rows(ra, rb)) ids <<- c(ids, i)
       }
     } else if (is.list(da) && is.list(db)) {
       for (n in union(names(da), names(db))) {

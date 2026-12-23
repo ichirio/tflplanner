@@ -1,0 +1,84 @@
+# After an edit of a template report only the open step's card is drawn: a
+# step not shown keeps its card and is drawn when it is opened (#1203)
+
+late_study <- function(home) {
+  s <- suppressMessages(sample_study_copy(home))
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output(
+    "T-LATE", "table", label = "AEs",
+    template = list(name = "tflspec_v1/t_shift", args = list(population = "SAF", by = "TRT01A"))), "SAF")
+  s$planner <- .spec_add_output(s$planner, o, label = "AEs", population = "SAF")
+  suppressWarnings(suppressMessages(save_study(s, home = home)))
+}
+late_keep <- "<!--rp-keep--><!--rp-due-->"
+late_parts <- c(content = "tpl_card", data = "tpl_card_data", ard = "tpl_card_ard", page = "tpl_card_page")
+# every step drawn once, as the page asks for them, the content step open
+late_open <- function(session, step = "content") {
+  session$setInputs(target = "T-LATE", nav = "make", step = step, content_nav = "content")
+  for (i in 1:3) session$setInputs(tpl_step_next = list(id = "T-LATE", n = i))
+}
+
+test_that("an edit draws the open step's card; another step, opened at once, shows the edit", {
+  skip_on_cran()
+  home <- local_home()
+  s <- late_study(home)
+  withr::local_options(tflplanner.steps_late = TRUE)
+  suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    rv <- session$userData$rv
+    late_open(session)
+    card <- function(part) paste(as.character(output[[late_parts[[part]]]]$html), collapse = "")
+    # (all drawn, none waits)
+    for (p in names(late_parts)) expect_false(grepl("Loading ...", card(p), fixed = TRUE))
+    where <- .tpl_arg_section("tflspec_v1/t_shift", "by")
+    skip_if(where == "content")
+    session$setInputs(step = "content")
+    # an edit: the steps not shown keep their cards
+    session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "None here")
+    expect_identical(.tpl_of(rv$p, "T-LATE")$args$empty_text, "None here")
+    # (the page step has no card of this template: nothing to keep)
+    others <- c("data", "ard")
+    expect_true(all(vapply(others, card, "") == late_keep))
+    # another step in the same message as the edit (typed, then the tab
+    # clicked): the step opened is drawn, the content's waits
+    session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "Then this", step = where)
+    expect_identical(.tpl_of(rv$p, "T-LATE")$args$empty_text, "Then this")
+    expect_match(card(where), "tpl_bound_", fixed = TRUE)
+    expect_identical(card("content"), late_keep)
+    # back: drawn with the edit
+    session$setInputs(step = "content")
+    expect_match(card("content"), 'value="Then this"', fixed = TRUE)
+    # (opened again with nothing new: nothing drawn)
+    session$setInputs(step = where)
+    session$setInputs(step = "content")
+    expect_match(card("content"), 'value="Then this"', fixed = TRUE)
+  }))
+})
+
+test_that("a save with the other steps never opened writes the edit; a discard shows in a step opened after it", {
+  skip_on_cran()
+  home <- local_home()
+  s <- late_study(home)
+  withr::local_options(tflplanner.steps_late = TRUE)
+  suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    rv <- session$userData$rv
+    # (no step but the open one is ever asked for)
+    session$setInputs(target = "T-LATE", nav = "make", step = "content", content_nav = "content")
+    card <- function(part) paste(as.character(output[[late_parts[[part]]]]$html), collapse = "")
+    expect_match(card("data"), "Loading ...", fixed = TRUE)
+    session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "Kept")
+    session$setInputs(save = 1L)
+    f <- file.path(rv$study$path, "spec", "outputs", "T-LATE.yml")
+    expect_true(any(grepl("Kept", readLines(f, warn = FALSE), fixed = TRUE)))
+    # the other steps drawn, one more edit, then the change thrown away from
+    # another step
+    for (i in 1:3) session$setInputs(tpl_step_next = list(id = "T-LATE", n = i))
+    session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "Not kept")
+    session$setInputs(step = "data")
+    session$setInputs(discard = 1)
+    session$setInputs(discard_ok = 1)
+    expect_identical(.tpl_of(rv$p, "T-LATE")$args$empty_text, "Kept")
+    expect_identical(card("content"), late_keep)
+    session$setInputs(step = "content")
+    expect_match(card("content"), 'value="Kept"', fixed = TRUE)
+    expect_false(grepl("Not kept", card("content"), fixed = TRUE))
+  }))
+})

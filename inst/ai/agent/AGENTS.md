@@ -307,17 +307,20 @@ stop is *Running the requests*, below: one, or a batch.  For each request:
    - a **zero count** as the SAP or the standard says (`0`, no percent):
      a guarded cell -- a `plan_cells: {categorical: [!r 'n == 0 ~ "0"',
      "{n} ({p:.1f%}%)"]}` item in `content:` (a template's `count_cell`
-     takes one text, never a guarded list).  When the SAP prints a small percent as `<0.1%`,
+     takes one text, never a guarded list).  When the SAP prints a small percent as `<0.1%` (its own limit in place of 0.1),
      the cell has three lines, the guards first:
      `[!r 'n == 0 ~ "0"', !r 'p > 0 & p < 0.0005 ~ "{n} (<0.1%)"',
      "{n} ({p:.1f%}%)"]`;
-   - a **Mean (SD)** cell when the SAP says the SD is not shown for a small
-     n (for example n < 3): a guard before the template, in a template's
-     `cells` or a report SPEC's `plan_cells: {continuous: [...]}`:
-     `Mean (SD): [!r 'N < 3 ~ "{mean:.1f} (-)"', "{mean:.1f} ({sd:.2f})"]`.
-     A template's own default drops the SD only for n = 1; at n = 2 it
-     prints one.  Write the guard even when no group in this study can be
-     that small, unless an assumption says why it cannot be;
+   - a **Mean (SD)** cell only when the study's own SAP or conventions
+     give a limit under which the SD is not shown (for example "an SD with
+     fewer than two values"): a guard before the template with THAT limit,
+     in a template's `cells` or a report SPEC's `plan_cells: {continuous:
+     [...]}`: `Mean (SD): [!r 'N < 2 ~ "{mean:.1f} (-)"', "{mean:.1f}
+     ({sd:.2f})"]` (this `2` is the example's: use the study's).  With no
+     such rule nothing is hidden: a template's own default drops the SD
+     only for n = 1; at n = 2 it prints one.  When the rule is given, write
+     the guard even when no group in this study can be that small, unless
+     an assumption says why it cannot be;
    - the **column widths**, as a programmer sets them, each from a basis:
      a table's `plan_columns` item in `content:`,
      `- plan_columns: {widths: {row_label: 3, .values: 1}}`

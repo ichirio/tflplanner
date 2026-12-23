@@ -412,7 +412,7 @@ test_that("the dialog: what was edited here is offered the TOC's text, line by l
     session$setInputs(toc1_do = 1)
     # edited here
     r <- sheet_rows(rv$p, "titles", "T-1")
-    rv$p <- set_page_line(rv$p, "titles", "T-1", r$line[1L], center = "Demographics (edited)")
+    rv$p <- .set_page_line_sheet(rv$p, "titles", "T-1", r$line[1L], center = "Demographics (edited)")
     # the same TOC again: the edit offered, unticked by default
     session$setInputs(toc_new = 2)
     session$setInputs(toc2_file = up(f1), toc2_skip = 0)

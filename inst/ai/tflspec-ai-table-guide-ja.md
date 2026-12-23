@@ -82,7 +82,7 @@ install.packages(c("remotes", "cards", "cardx", "haven", "broom", "broom.helpers
 ref <- "ai-test-2026-11-09"  # 試験のタグ。伝えられたものを使います
 remotes::install_github(paste0("ichirio/rtfreporter@", ref), upgrade = "never")
 remotes::install_github(paste0("ichirio/tflspec@", ref), upgrade = "never")
-remotes::install_github(paste0("ichirio/tflplanner@", ref), upgrade = "never")
+remotes::install_github(paste0("ichirio/tflplanner@", ref), dependencies = TRUE, upgrade = "never")
 ```
 
 伝えられたタグを使います（開発版なら `next`）。出来合いのサンプルで先に流れを試すには、
