@@ -9,7 +9,7 @@ late_study <- function(home) {
   s$planner <- .spec_add_output(s$planner, o, label = "AEs", population = "SAF")
   suppressWarnings(suppressMessages(save_study(s, home = home)))
 }
-late_keep <- "<!--rp-keep-->"
+late_keep <- "<!--rp-keep--><!--rp-due-->"
 late_parts <- c(content = "tpl_card", data = "tpl_card_data", ard = "tpl_card_ard", page = "tpl_card_page")
 # every step drawn once, as the page asks for them, the content step open
 late_open <- function(session, step = "content") {
@@ -34,7 +34,8 @@ test_that("an edit draws the open step's card; another step, opened at once, sho
     # an edit: the steps not shown keep their cards
     session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "None here")
     expect_identical(.tpl_of(rv$p, "T-LATE")$args$empty_text, "None here")
-    others <- setdiff(names(late_parts), "content")
+    # (the page step has no card of this template: nothing to keep)
+    others <- c("data", "ard")
     expect_true(all(vapply(others, card, "") == late_keep))
     # another step in the same message as the edit (typed, then the tab
     # clicked): the step opened is drawn, the content's waits

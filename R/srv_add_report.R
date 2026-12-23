@@ -544,7 +544,11 @@
   # draws nothing, one that failed: the next draw is compared with nothing)
   tpl_undrawn <- function() rm(list = ls(tpl_drawn), envir = tpl_drawn)
   # (another report open, or none: the page's cards went with it)
-  shiny::observeEvent(current(), tpl_undrawn(), ignoreNULL = FALSE, priority = 100)
+  shiny::observeEvent(current(), {
+    tpl_undrawn()
+    rm(list = ls(tpl_on_page), envir = tpl_on_page)
+    rm(list = ls(tpl_part_due), envir = tpl_part_due)
+  }, ignoreNULL = FALSE, priority = 100)
   tpl_hold <- function() {
     tpl_held <<- TRUE
     tpl_undrawn()
@@ -1044,7 +1048,8 @@
           identical(tpl_on_page[[part]], tpl_page_key(id)) &&
           identical(shiny::isolate(tpl_part_for[[part]]), id)) {
         tpl_part_due[[part]] <- TRUE
-        return(as_was)
+        # (not shown, nor typed in, before it is drawn: rp-due)
+        return(shiny::HTML("<!--rp-keep--><!--rp-due-->"))
       }
       # (opened with a change to show: drawn, whatever it is compared with)
       if (open && isTRUE(tpl_part_due[[part]])) {
