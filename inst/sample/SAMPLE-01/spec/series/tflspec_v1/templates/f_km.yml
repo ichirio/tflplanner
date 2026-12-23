@@ -394,6 +394,11 @@ derive:
   y_break_text: {join: "{y_breaks}", sep: ", "}
   y_ticks: {if: "{y_breaks}", then: "c({y_break_text})", else: 'seq(0, 1, by = tfl_num("y_by", "km"))'}
   y_tick_labels: {if: "{y_percent}", then: "scales::label_percent()"}
+  # the time axis takes in the last break that is shown today (within 5% of the data's end),
+  # so that the number at risk's last column is not cut in half
+  x_break_text: {join: "{x_breaks}", sep: ", "}
+  x_all_breaks: {if: "{x_breaks}", then: "c({x_break_text})", else: "scales::extended_breaks()(x)"}
+  x_reach: {value: '\(x, b = {x_all_breaks}) range(x, b[b <= x[2] + 0.05 * diff(x)], na.rm = TRUE)'}
   x_limits: {if: "{x_max}", then: [0, "{x_max}"]}
   # the number at risk's cells: blank at the times after a group's last
   # subject (nobody at risk, and nobody left since the time before); its
@@ -518,7 +523,7 @@ content:
   - scale_linetype_manual: {values: "{linetypes}", labels: !r "{legend_labels}"}
     id: linetype
     when: "{use_linetypes}"
-  - scale_x_continuous: {breaks: "{x_breaks}"}
+  - scale_x_continuous: {breaks: "{x_breaks}", limits: !r "{x_reach}"}
     id: x_scale
   - scale_y_continuous: {breaks: !r "{y_ticks}", labels: !r "{y_tick_labels}"}
     id: y_scale
