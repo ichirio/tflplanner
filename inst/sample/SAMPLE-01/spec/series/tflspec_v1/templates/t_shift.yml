@@ -363,8 +363,20 @@ derive:
   # categories after baseline.  One by: the two lines as before, SR0918)
   shift_by_first: {first: "{by}"}
   shift_by_rest: {rest: "{by}"}
+  shift_by_init: {but_last: "{by}"}
+  shift_by_end: {last: "{shift_by_rest}"}
+  # (the N of each group's cell, the last by column's value under the ones
+  # before it: the second BIGN call, the heading of the last by line)
+  bign_cells_call: {if: "{shift_by_rest}", then: {by: "{shift_by_init}", variables: ["{shift_by_end}"]}}
+  bign_ards: {if: "{shift_by_rest}", then: [{variables: ["{by}"]}, "{bign_cells_call}"]}
   shift_header_inner_label: {each: "{shift_by_rest}", from: 2, to: {line: "{index}", cols: row_label}}
-  shift_header_inner: {each: "{shift_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
+  shift_inner_all: {each: "{shift_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
+  shift_inner_n: {each: "{shift_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}} (N={{n}})"}}
+  # (with the Total column the lines keep the values only: the Total group is
+  # one cell over several columns on every line, and a second cell over the
+  # same columns, to blank it, is an overlap in rtfreporter; so the N of
+  # each line only without a Total column)
+  shift_header_inner: {if: "{total}", then: "{shift_inner_all}", else: "{shift_inner_n}"}
   shift_header_lines: {each: "{by}", from: 2, to: "{index}"}
   shift_header_last: {last: "{shift_header_lines}"}
   shift_header_made:
@@ -400,6 +412,7 @@ analysis:
     method: categorical
     data: "{col_header_n_data}"
     variables: ["{by}"]
+    ards: "{bign_ards}"
     formats: "{formats}"
   - id: SHIFT
     analyses: {per: ["{param_var}"], ids: "{analysis_ids}"}   # ALT, HGB, ...

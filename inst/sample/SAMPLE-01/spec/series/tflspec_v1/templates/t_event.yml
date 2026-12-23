@@ -189,12 +189,49 @@ derive:
   # ARD's: canon 1.42)
   event_ids: {each: "{events}", to: "{id}"}
   event_labels: {pairs: "{events}", key: id, value: label}
-  event_header:
+  event_header_one:
     value:
       - {line: "1", cols: group}
       - {line: "1", cols: .values, span: each, text: "{value_header}"}
       - {line: "2", cols: group, text: "{heading}"}
       - {line: "2", cols: .values}
+  # (several by columns: a spanner line a by column, the first with its
+  # name and N, each other with its own value, then the heading and n (%);
+  # as t_shift's, SR0918, SR1319.  A value_header the report gives is used
+  # as it is)
+  event_by_first: {first: "{by}"}
+  event_by_rest: {rest: "{by}"}
+  event_by_init: {but_last: "{by}"}
+  event_by_end: {last: "{event_by_rest}"}
+  # (the N of each group's cell, the last by column's value under the ones
+  # before it: the second BIGN call, the leaf heading's N)
+  bign_cells_call: {if: "{event_by_rest}", then: {by: "{event_by_init}", variables: ["{event_by_end}"]}}
+  bign_ards: {if: "{event_by_rest}", then: [{variables: ["{by}"]}, "{bign_cells_call}"]}
+  event_inner_label: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: group}}
+  event_inner_n: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}} (N={{n}})"}}
+  event_inner_plain: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: .values, span: "{item}", text: "{{col{index}}}"}}
+  # (three or more by columns with a Total: a cell over the Total, to blank it, is
+  # an overlap in rtfreporter, so the lines keep the values only there)
+  event_by_third: {rest: "{event_by_rest}"}
+  event_plain: {if: "{total}", then: "{event_by_third}"}
+  event_inner: {if: "{event_plain}", then: "{event_inner_plain}", else: "{event_inner_n}"}
+  event_lines: {each: "{by}", from: 2, to: "{index}"}
+  event_last: {last: "{event_lines}"}
+  event_total_each: {each: "{event_by_rest}", from: 2, to: {line: "{index}", cols: "{event_by_end} = {total_label}", text: " "}}
+  event_total_blank: {if: "{event_plain}", else: "{event_total_each}"}
+  event_total_cell: {if: "{total}", then: "{event_total_blank}"}
+  event_header_by:
+    value:
+      - {line: "1", cols: group}
+      - {line: "1", cols: .values, span: "{event_by_first}", text: "{{col1}}\n(N={{n1}})"}
+      - "{event_inner_label}"
+      - "{event_inner}"
+      - "{event_total_cell}"
+      - {line: "{event_last}", cols: group, text: "{heading}"}
+      - {line: "{event_last}", cols: .values, span: each, text: "n (%)"}
+  event_value_given: {given: [value_header]}
+  event_by_many: {if: "{event_value_given}", then: "", else: "{event_by_rest}"}
+  event_header: {if: "{event_by_many}", then: "{event_header_by}", else: "{event_header_one}"}
 data:
   - id: adsl_sub
     from: "{subject_from}"
@@ -211,6 +248,7 @@ analysis:
     method: categorical
     data: "{col_header_n_data}"
     variables: ["{by}"]
+    ards: "{bign_ards}"
     formats: "{formats}"
   - id: EVT
     label: Subjects meeting each condition
@@ -232,7 +270,7 @@ content:
     id: labels
   - plan_cells: {categorical: "{count_cell}"}
     id: count_cells
-  - plan_total: {label: "{total_label}", position: last}
+  - plan_total: {label: "{total_label}", over: ["{by}"], position: last}
     id: total
     when: "{total}"
   - plan_col_header: {header: "{event_header}"}
