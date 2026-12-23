@@ -96,7 +96,14 @@ sample_km_plot <- function(fit, type = "survival", time_unit = NULL, colours = N
     p <- p + scale_colour_tfl(palette = "treatment") + scale_fill_tfl(palette = "treatment")
   }
   if (length(linetypes)) p <- p + ggplot2::scale_linetype_manual(values = unlist(linetypes))
-  if (length(x_breaks)) p <- p + ggplot2::scale_x_continuous(breaks = unlist(x_breaks))
+  # (the time axis takes in the last break shown today, within 5% of the data's end: the
+  # number at risk's last column is not cut in half)
+  xb <- if (length(x_breaks)) unlist(x_breaks) else ggplot2::waiver()
+  p <- p + ggplot2::scale_x_continuous(
+    breaks = xb,
+    limits = function(x, b = if (length(x_breaks)) unlist(x_breaks) else scales::extended_breaks()(x)) {
+      range(x, b[b <= x[2] + 0.05 * diff(x)], na.rm = TRUE)
+    })
   p <- p + ggplot2::scale_y_continuous(breaks = seq(0, 1, by = 0.2)) +
     ggplot2::coord_cartesian(ylim = c(0, 1))
   units <- c(days = "Time (Days)", weeks = "Time (Weeks)", months = "Time (Months)",
