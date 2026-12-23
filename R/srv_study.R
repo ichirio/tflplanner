@@ -18,7 +18,8 @@
   lang <- tflplanner_language()
   t <- function(x) tr(x, lang)
   # `want`: the report to select once the sidebar knows it
-  rv <- shiny::reactiveValues(
+  # (`p` and `study`: also set without drawing, R/app_values.R)
+  rv <- .app_values(
     study = NULL, p = NULL, saved = NULL, meta = NULL, saved_meta = NULL,
     ver = 0L, want = NULL, job = NULL, job_what = NULL, status_ver = 0L,
     studies_ver = 0L, ard_ver = 0L, save_ver = 0L, spec = NULL,
@@ -125,6 +126,25 @@
   study_open <- shiny::reactiveVal(NULL)
   shiny::observe(study_open(list(rv$study$path, rv$study$meta$study_id)),
                  priority = 10000)
+  # What a session keeps by report ID is the open study's: the same ID in
+  # another study is another report, so all of it goes when the study changes
+  # (made by the parts after this one, there by the time this runs)
+  shiny::observeEvent(study_open(), {
+    bform$cache <- list()
+    bform$added_by <- bform$off_by <- bform$undo <- bform$just_added <- bform$id <- NULL
+    bform$cv_edit <- list()
+    bnew$ids <- character()
+    for (e in list(pv_cache, norm_cache, rec_cache, last_pv)) {
+      rm(list = ls(e, all.names = TRUE), envir = e)
+    }
+    ard_res(NULL)
+    ard_preview_out(NULL)
+    tpl_fig(NULL)
+    tpl_fig_ard(NULL)
+    lf_pv(NULL)
+    adata_close()
+    batch_list_reset()
+  }, ignoreInit = TRUE, priority = 9000)
   # what the report list shows: the reports, their analyses, listings,
   # figures, report rows and titles
   p_list <- p_part(function(p) list(p$outputs, p$ard, p$lf, p$fig_designs,
@@ -162,6 +182,16 @@
     })
   })
 
+  # The catalog's paths that now point at the files that are there
+  # (.datasets_as_delivered()'s `changed`), said: when a study is opened and
+  # when data files come in
+  say_delivered <- function(changed) {
+    shiny::showNotification(sprintf(t("The data files differ from spec/data.yml: %s. The paths now point at the files that are there; save to write them to data.yml."),
+                                    paste(sprintf("%s %s -> %s", changed$dataset, basename(changed$from),
+                                                  basename(changed$to)), collapse = ", ")),
+                            type = "warning", duration = .note_secs, id = "study_note_data_yml")
+  }
+
   # -- the study ---------------------------------------------------------
   # The definition files were changed outside the app (spec/, study.yml):
   # the same screen as an import asks which parts to take in.  The files
@@ -193,8 +223,9 @@
     s <- rv$study
     rv$adopting <- FALSE
     shiny::removeModal()
-    out <- guarded(.apply_adoption(s, take))
+    out <- guarded(try_study(.apply_adoption(s, take)))
     if (is.null(out)) return()
+    say_save_notes(s$path)
     if (!identical(out, s)) {
       rv$study <- out
       rv$p <- rv$saved <- .study_spec_keys(out$planner)
@@ -223,9 +254,26 @@
     .use_study(NULL)
     bump()
   }
+  # A save of a study that did not finish (#1125): what putting it back did,
+  # and why a study cannot be opened, saved or run
+  say_save_notes <- function(root) {
+    for (n in .take_save_notes(root)) {
+      # (there until it is closed: the dialog of the unsaved changes opens
+      # over the same moment, and a note of seconds is gone unread)
+      shiny::showNotification(.note_text(n, t), type = "warning", duration = NULL)
+    }
+  }
+  unfinished <- function(e) notify(.note_text(e, t), "error")
+  try_study <- function(expr) {
+    tryCatch(expr, tflplanner_save_unfinished = function(e) {
+      unfinished(e)
+      NULL
+    })
+  }
   set_study <- function(s) {
     rv$adopting <- FALSE
     .drop_study_notes()
+    say_save_notes(s$path)
     s$planner <- .study_spec_keys(s$planner)
     rv$study <- s
     # its programs as its setup has it (a study registered or made here
@@ -239,10 +287,7 @@
     dl <- .datasets_as_delivered(s$planner, s$path)
     if (nrow(dl$changed)) {
       rv$p <- dl$planner
-      shiny::showNotification(sprintf(t("The data files differ from spec/data.yml: %s. The paths now point at the files that are there; save to write them to data.yml."),
-                     paste(sprintf("%s %s -> %s", dl$changed$dataset, basename(dl$changed$from),
-                                   basename(dl$changed$to)), collapse = ", ")),
-                              type = "warning", duration = .note_secs, id = "study_note_data_yml")
+      say_delivered(dl$changed)
     }
     # a report's argument saved as R code text by an older card
     # (rtfreporter#958): said on open
@@ -398,22 +443,33 @@
   offer_draft <- function(s) {
     d <- .read_draft(s$meta$study_id)
     if (is.null(d)) return(invisible())
+    if (!is.null(attr(d, "unread"))) {
+      kept <- .keep_draft_aside(s$meta$study_id)
+      notify(sprintf(t("The changes that were not saved could not be read back, and none was taken back: %s They are kept in %s."),
+                     .error_view(attr(d, "unread"), t), kept), "error")
+      return(invisible())
+    }
     # the definition files were taken in on this open: the draft was made
     # against the study before, merged part by part with the files' (#274)
     if (identical(s$spec$status, "adopted") && !is.null(s$spec$was)) {
-      # (merged by its sheets: what only its spec held is not taken back;
-      # the draft's style edits -- the Page dialog's, not a part -- are,
-      # after the merge: review of #980, L4)
+      # (its reports' spec -- a template, its arguments -- merged as
+      # Reload's is; the draft's style edits -- the Page dialog's, not a
+      # part -- after the merge: review of #980, L4)
       edits <- d$planner$style_edits
-      d$planner$spec <- NULL
       base <- s
       base$planner <- s$spec$was$planner
       base$meta <- s$spec$was$meta
+      # (the study before is its view alone: a report whose file nobody
+      # changed outside is as it was, the others' spec before is not known)
+      base$planner$spec <- s$planner$spec
+      other <- names(s$planner$spec$where)[!s$planner$spec$where %in% s$spec$files$file]
+      base$planner$spec$outputs <- s$planner$spec$outputs[other]
       m <- .merge_parts(base, d, s)
       if (length(m$conflicts)) {
         files <- m$study
         mine <- files
         for (k in m$conflicts) mine <- .set_study_part(mine, k, .study_parts(d)[[k]])
+        mine <- .keep_mine_outputs(mine, d, files, m$conflicts)
         ask_conflict(m$conflicts, files, mine, draft = TRUE)
         return(invisible())
       }
@@ -482,7 +538,10 @@
     base <- rv$study
     base$planner <- rv$saved
     base$meta[.study_fields()] <- rv$saved_meta
-    s <- tryCatch(reload_from_spec(id), tflplanner_spec_invalid = function(e) {
+    s <- tryCatch(reload_from_spec(id), tflplanner_save_unfinished = function(e) {
+      unfinished(e)
+      NULL
+    }, tflplanner_spec_invalid = function(e) {
       rv$spec <- list(status = "invalid", problems = e$problems,
                       files = spec_status(id))
       spec_modal()
@@ -492,6 +551,7 @@
       NULL
     })
     if (is.null(s)) return()
+    say_save_notes(s$path)
     rv$study <- s
     rv$saved <- .study_spec_keys(s$planner)
     rv$saved_meta <- s$meta[.study_fields()]
@@ -530,6 +590,10 @@
   reload_now <- function(save = FALSE, after = NULL) {
     if (!has_study()) return(FALSE)
     s <- tryCatch(.ai_reload_study(rv$study$meta$study_id, unsaved = isTRUE(dirty())),
+                  tflplanner_save_unfinished = function(e) {
+                    unfinished(e)
+                    NULL
+                  },
                   tflplanner_ai_unsaved = function(e) {
                     notify(t("Save first: the study has unsaved changes."), "warning")
                     NULL
@@ -544,6 +608,7 @@
                     NULL
                   })
     if (is.null(s)) return(FALSE)
+    say_save_notes(s$path)
     held$p <- held$before <- NULL
     rv$study <- s
     rv$p <- rv$saved <- .study_spec_keys(s$planner)
@@ -587,8 +652,9 @@
   do_writeback <- function() {
     shiny::removeModal()
     shiny::req(has_study())
-    w <- guarded(write_spec(rv$study$meta$study_id))
+    w <- guarded(try_study(write_spec(rv$study$meta$study_id)))
     if (is.null(w)) return()
+    say_save_notes(w$path)
     unsaved <- isTRUE(dirty())
     rv$study <- w
     rv$saved <- .study_spec_keys(w$planner)
@@ -617,8 +683,14 @@
     # (only one of this version, judged from its heads; an old one is not
     # opened: its mark is in the list, 1-1-8-6)
     if (!is.null(last) && .opens_at_start(last)) {
-      start <- tryCatch(open_study(last), error = function(e) NULL)
+      start <- tryCatch(open_study(last), tflplanner_save_unfinished = function(e) e,
+                        error = function(e) NULL)
     }
+  }
+  # (not opened for a save that did not finish: said, no study open)
+  if (inherits(start, "tflplanner_save_unfinished")) {
+    shiny::isolate(unfinished(start))
+    start <- NULL
   }
   # (no study: none's code context left from before in this R session, #680)
   if (!is.null(start)) shiny::isolate(set_study(start)) else .use_study(NULL)
@@ -636,7 +708,9 @@
     s$meta[.study_fields()] <- rv$meta
     s
   }
-  do_save <- function() {
+  # (`stops`: "save" once the user has said to save programs that stop)
+  do_save <- function(stops = "ask") {
+    .waiting_take(session)
     # (a new table only drawn, nothing changed: saved as it was)
     if (!is.null(held$p)) {
       if (identical(rv$p, held$p)) rv$p <- held$before
@@ -648,7 +722,22 @@
     base$planner <- rv$saved
     base$meta[.study_fields()] <- rv$saved_meta
     mine <- rv$p
-    s <- tryCatch(save_study(current_study(), base = base, fill_widths = TRUE),
+    shown <- tryCatch(.spec_now(.study_spec_keys(mine)), error = function(e) NULL)
+    s <- tryCatch(.save_study(current_study(), tflplanner_home(), base, fill_widths = TRUE, stops = stops),
+                  # (programs that would newly stop: nothing saved, asked)
+                  tflplanner_save_stops = function(e) {
+                    shiny::showModal(.save_stops_modal(e$stops, t))
+                    NULL
+                  },
+                  tflplanner_save_unfinished = function(e) {
+                    unfinished(e)
+                    NULL
+                  },
+                  # (another session put the files back meanwhile: unsaved)
+                  tflplanner_save_overtaken = function(e) {
+                    notify(t(conditionMessage(e)), "error")
+                    NULL
+                  },
                   tflplanner_spec_changed = function(e) {
                     shiny::showModal(shiny::modalDialog(
                       title = t("The definition files were changed"),
@@ -671,21 +760,37 @@
                     NULL
                   },
                   error = function(e) {
-                    notify(.error_text(e, t), "error", .error_note_id(e))
+                    notify(.save_refused_text(e, mine, rv$saved, t), "error", .error_note_id(e))
                     NULL
                   })
     if (is.null(s)) return(FALSE)
+    say_save_notes(s$path)
+    # (the saved study's draft goes now: the app may stop, or another study
+    # open, before the debounced writer below would drop it)
+    tryCatch(.drop_draft(s$meta$study_id),
+             error = function(e) message("tflplanner: the draft: ", conditionMessage(e)))
+    # (what the screens show is what was saved: they are not drawn again,
+    # 5.6 s on a study of 108 reports, #749 -- the state of the reports, the
+    # marks and what says "saved" are, below)
+    same <- !length(bnew$ids) && .save_shows_nothing_new(.study_spec_keys(mine), s$planner, shown) &&
+      .same_study(shiny::isolate(rv$study), s)
     # (no report is new after a save: its usual empty cards go -- #440)
     bnew$ids <- character()
-    rv$study <- s
-    rv$p <- rv$saved <- s$planner
+    merged <- !.same_planner(.study_spec_keys(mine), s$planner_saved %||% s$planner)
+    s$planner_saved <- NULL
+    if (same) {
+      .set_quiet(rv, "study", s)
+      .set_quiet(rv, "p", s$planner)
+    } else {
+      rv$study <- s
+      rv$p <- s$planner
+    }
+    rv$saved <- s$planner
     # (the forms' Undo: back to the study as saved from now on)
     forms_rebase()
     # (the widths the save gave reports: drawn, but not others' changes)
-    merged <- !.same_planner(.study_spec_keys(mine), s$planner_saved %||% s$planner)
     if (merged || !.same_planner(.study_spec_keys(mine), s$planner)) bump()
     if (merged) notify(t("Changes others saved meanwhile were merged in."))
-    rv$study$planner_saved <- NULL
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
     rv$status_ver <- rv$status_ver + 1L
     rv$studies_ver <- rv$studies_ver + 1L
@@ -716,6 +821,12 @@
     on.exit(rv$save_ver <- shiny::isolate(rv$save_ver) + 1L, add = TRUE)
     if (!has_study()) return(notify(t("Open a study first"), "warning"))
     do_save()
+  })
+  # (asked by .save_stops_modal(): saved with the programs that stop)
+  shiny::observeEvent(input$save_stops_ok, {
+    on.exit(rv$save_ver <- shiny::isolate(rv$save_ver) + 1L, add = TRUE)
+    shiny::removeModal()
+    if (has_study()) do_save(stops = "save")
   })
   output$save_state <- shiny::renderUI({
     rv$save_ver
@@ -1067,7 +1178,7 @@
         .btn("save_language", t("Change"), class = "btn-sm mb-3")),
       shiny::selectInput(
         "report_params",
-        with_tip(t("Template arguments written in a new report SPEC (params)"),
+        with_tip(t("Template arguments written in a new SPEC (params)"),
                  t("Reports that exist are not changed; convert one from its template card. Reports the AI makes are always minimal.")),
         stats::setNames(.report_params_forms,
                         c(t("Every argument with its value (full)"),
@@ -1111,16 +1222,8 @@
                        accept = ".xlsx", width = "100%",
                        buttonLabel = t("Browse..."), placeholder = t("No file selected")))
   })
-  shiny::observeEvent(input$add_sample, {
-    s <- NULL
-    shiny::withProgress(
-      message = t("Adding the sample study and making its ARD and reports ..."),
-      s <- guarded(suppressMessages(create_sample_study())))
-    if (is.null(s)) return()
-    rv$studies_ver <- rv$studies_ver + 1L
-    notify(sprintf(t("Added %s: double-click it in the list to open it."),
-                   s$meta$study_id))
-  })
+  # (as New study makes it: the next free ID, its run in the background)
+  shiny::observeEvent(input$add_sample, open_new_study("sample"))
   output$std_current <- shiny::downloadHandler(
     filename = function() "company_standards.xlsx",
     content = function(file) standards_template(file, from = "current"))
@@ -1213,7 +1316,7 @@
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
     if (!dlg_require(c(reg_path = t("Study folder (the one with study.yml)")))) return()
-    s <- guarded(register_study(trimws(input$reg_path)))
+    s <- guarded(try_study(register_study(trimws(input$reg_path))))
     if (is.null(s)) return()
     shiny::removeModal()
     rv$studies_ver <- rv$studies_ver + 1L
@@ -1238,7 +1341,13 @@
     shiny::removeModal()
     to_unregister(NULL)
     if (length(id) != 1L || is.na(id) || !nzchar(id)) return()
-    if (has_study() && identical(rv$study$meta$study_id, id)) close_study()
+    if (has_study() && identical(rv$study$meta$study_id, id)) {
+      # (the draft, offered when the study is registered again, holds the
+      # last edits too: written now, not at the pause)
+      .waiting_take(session)
+      if (isTRUE(dirty()) && is.null(rv$draft)) guarded(.write_draft(current_study()))
+      close_study()
+    }
     if (is.null(guarded(unregister_study(id)))) return()
     rv$studies_ver <- rv$studies_ver + 1L
     notify(sprintf(t("Unregistered %s"), id))
@@ -1272,7 +1381,7 @@
   })
   open_now <- function(d) {
     if (is.null(d)) return()
-    s <- guarded(open_study(d$study_id))
+    s <- guarded(try_study(open_study(d$study_id)))
     if (!is.null(s)) {
       set_study(s)
       notify(sprintf(t("Opened %s"), s$meta$study_id))
@@ -1363,7 +1472,7 @@
     path <- tryCatch(.study_path(root, id), error = function(e) e)
     if (inherits(path, "error")) return(.error_view(conditionMessage(path), t))
     if (nzchar(root) && dir.exists(path)) {
-      return(sprintf(t("A folder %s is already there: choose another ID, or register that folder (Studies > Register a folder)."),
+      return(sprintf(t("A folder %s is already there: choose another ID, or register that folder (Study > Register a folder)."),
                      path))
     }
     NULL
@@ -1435,7 +1544,7 @@
     } else {
       # "empty": no reports, but the company's study defaults, analysis
       # sets and data catalog (create_study() with no planner)
-      src <- if (identical(input$ns_from, "study")) guarded(open_study(input$ns_src))
+      src <- if (identical(input$ns_from, "study")) guarded(try_study(open_study(input$ns_src)))
       if (identical(input$ns_from, "study") && is.null(src)) return(.use_study(rv$study$path))
       # (the series: the copied study's own copy, else the one chosen)
       ser <- .study_series_copy_of(src$planner)$series
@@ -1481,7 +1590,7 @@
         .btn("steps_close", t("Close"), class = "btn-sm btn-link")),
       shiny::tags$ol(
         class = "mb-0",
-        if (!is.na(ft)) step(sprintf(t("Open %s: its Content builds the table in words, with the table as it will print beside it."), ft),
+        if (!is.na(ft)) step(sprintf(t("Open %s: 3 content builds the table in words, with the table as it will print beside it."), ft),
                              "steps_table", t("Open it")),
         step(t("ARD: where the numbers come from (cards / cardx). A click on a row shows the analysis as a form."),
              "steps_ard", t("Go to ARD")),
@@ -1507,12 +1616,12 @@
     if (is.null(p2)) return()
     added <- attr(p2, "added")
     if (!length(added)) {
-      return(notify(t("The study has every company default already.")))
+      return(notify(t("The study has everything of the company standard already.")))
     }
     attr(p2, "added") <- NULL
     rv$p <- p2
     bump()
-    notify(sprintf(t("Added the company's defaults: %s (save to keep them)"),
+    notify(sprintf(t("Added from the company standard: %s (save to keep them)"),
                    paste(added, collapse = ", ")))
   })
   output$study_detail <- shiny::renderUI({
@@ -1573,11 +1682,10 @@
       # locked)
       shiny::selectInput(
         "rounding",
-        with_tip(t("Rounding"),
-                 t("The study's rounding, forced on every report and its ARD (spec/options.yml rounding:): a report's own rounding is not used. Blank: none forced, options(rtfreporter.rounding).")),
-        stats::setNames(c("", "r", "sas"),
-                        t(c("None forced: options(rtfreporter.rounding)",
-                            "r (half to even)", "sas (half away from zero)"))),
+        with_tip(t("Rounding (rounding)"),
+                 t("The study's rounding, forced on every report and its ARD (spec/options.yml rounding:): a report's own rounding is not used.")),
+        stats::setNames(c("r", "sas"),
+                        t(c("r (half to even)", "sas (half away from zero)"))),
         selected = v(r)),
       # (chosen from ADSL's variables, or typed: written when chosen, not
       # at each letter)
@@ -1587,7 +1695,7 @@
         shiny::selectizeInput(
           "study_treatment",
           with_tip(t("Treatment variable (settings.treatment)"),
-                   t("The treatment variable the planner suggests (shown in grey) for a template's by / group (study.yml settings: treatment:). A report always writes its own by; it is never filled in from here.")),
+                   t("The treatment variable suggested (shown in grey) for a template's by / group (study.yml settings: treatment:). A report always writes its own by; it is never filled in from here.")),
           choices = unique(c("", now, adsl)), selected = now,
           options = list(create = TRUE, placeholder = "TRT01A"))
       }),
@@ -1614,7 +1722,7 @@
                          placeholder = "9", width = "8em")),
       shiny::div(
         class = "d-flex flex-wrap gap-2 align-items-center mb-2",
-        .btn("std_defaults", t("Add the company's study defaults (only what is missing)"),
+        .btn("std_defaults", t("Fill in from the company standard (only what is missing)"),
              class = "btn-sm btn-outline-primary"),
         help_tip(t("For a study made without them: the study's tokens, the statistics' decimals, the report files' settings, populations and data catalog. Nothing already there is changed. The study's look (headers, footers, table look, font) is its copy of its series: change it in step 4 page.")))),
       # the study standard's plan_cells(), and the company standard's
@@ -1649,20 +1757,20 @@
       class = "border rounded px-2 pt-1 pb-2 mb-2",
       shiny::div(class = "small fw-bold mb-1", with_tip(title, tip)),
       ...)
-    .study_section("files", with_tip(t("Files"), t("To edit the definition outside the app: export the files, edit the copy (in Excel; rename it as you like), and import it back. Do not edit spec/ in place: if you do, the app asks before it takes the change in.")),
+    .study_section("files", with_tip(t("Files"), t("To edit the definition outside the app: export the files, edit the YAML files of the copy (rename it as you like), and import it back. Do not edit spec/ in place: if you do, the app asks before it takes the change in.")),
       shiny::tags$details(
         shiny::tags$summary(t("Folders")),
         shiny::tags$pre(class = "small", paste(
           sprintf("%-15s %s", paste0(lay, "/"),
                   .study_folder_notes(names(lay), t)),
           collapse = "\n"))),
-      grp(t("Export"), t("A copy of spec/ and study.yml as a zip (with the definition as one Excel workbook, spec_rows.xlsx): edit the copy, rename it as you like, and bring it back with Import."),
+      grp(t("Export"), t("A copy of spec/ and study.yml as a zip of YAML files: edit the files of the copy, rename it as you like, and bring it back with Import."),
         shiny::downloadButton("spec_files_zip", t("Export the definition files"),
                               class = "btn-sm")),
-      grp(t("Import definition files"), t("Edit the exported copy in Excel, then choose it here: a screen shows what differs, and only the parts you check are taken in; the files before are kept in spec/.backup. This is the study's definition, not the company standards."),
+      grp(t("Import definition files"), t("Edit the YAML files of the exported copy, then choose it here: a screen shows what differs, and only the parts you check are taken in; the files before are kept in spec/.backup. This is the study's definition, not the company standards."),
         shiny::fileInput(
-          "spec_import", NULL, placeholder = t("(an edited copy: workbooks, .yml, .json or the zip)"),
-          multiple = TRUE, accept = c(".xlsx", ".yml", ".yaml", ".json", ".zip"),
+          "spec_import", NULL, placeholder = t("(an edited copy: .yml, .json or the zip)"),
+          multiple = TRUE, accept = c(if (.xlsx_import) ".xlsx", ".yml", ".yaml", ".json", ".zip"),
           width = "100%", buttonLabel = t("Browse..."))),
       grp(t("Restore from a backup"), t("Every import keeps the files as they were in spec/.backup/. Choose one to bring the study back to it (the study as it is now is kept first): the way to undo a wrong edit."),
         .btn("restore_open", t("Restore from a backup ..."),
@@ -1725,8 +1833,8 @@
   # the study's rounding: options.yml's `rounding:` (a study with no spec
   # yet: its study sheet's key, which the bridge writes there)
   shiny::observeEvent(input$rounding, {
-    v <- if (nzchar(input$rounding)) input$rounding else NA_character_
-    if (identical(.forced_rounding(rv$p), v)) return()
+    v <- input$rounding
+    if (!nzchar(v) || identical(.forced_rounding(rv$p), v)) return()
     if (is.null(rv$p$spec)) {
       rv$p$study[["rounding"]] <- v
       return()
@@ -1794,12 +1902,16 @@
     if (isTRUE(dirty())) {
       return(notify(t("There are unsaved changes. Save first, then choose the file again."), "warning"))
     }
+    # (the import from Excel is off: a workbook stops here, in one sentence)
+    if (!.xlsx_import && any(.is_workbook(f$name))) {
+      return(notify(t("The import from Excel is not available: edit the YAML files or the app."), "warning"))
+    }
     dir <- tempfile("import")
     dir.create(dir)
     tmp <- file.path(dir, f$name)
     file.copy(f$datapath, tmp)
     src <- if (length(tmp) == 1L) tmp else dir
-    pv <- guarded(preview_spec_import(rv$study$meta$study_id, src))
+    pv <- guarded(try_study(preview_spec_import(rv$study$meta$study_id, src)))
     if (is.null(pv)) return()
     names <- paste(f$name, collapse = ", ")
     rv$import <- list(path = src, preview = pv, names = names)
@@ -1827,7 +1939,7 @@
     shiny::req(has_study())
     if (!dlg_require(c(restore_pick = t("Backup (the files as they were before an import)")))) return()
     id <- rv$study$meta$study_id
-    pv <- guarded(preview_spec_backup(id, input$restore_pick))
+    pv <- guarded(try_study(preview_spec_backup(id, input$restore_pick)))
     if (is.null(pv)) return()
     rv$import <- list(path = NULL, preview = pv, backup = input$restore_pick,
                       names = input$restore_pick)
@@ -1843,11 +1955,12 @@
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
     shiny::removeModal()
-    s <- guarded(if (!is.null(im$backup)) {
+    s <- guarded(try_study(if (!is.null(im$backup)) {
       restore_spec_backup(rv$study$meta$study_id, im$backup, parts = parts)
-    } else import_spec_files(rv$study$meta$study_id, im$path, parts = parts))
+    } else import_spec_files(rv$study$meta$study_id, im$path, parts = parts)))
     rv$import <- NULL
     if (is.null(s)) return()
+    say_save_notes(s$path)
     rv$study <- s
     rv$p <- rv$saved <- .study_spec_keys(s$planner)
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
@@ -1930,7 +2043,7 @@
   output$study_zip <- shiny::downloadHandler(
     filename = function() paste0(rv$study$meta$study_id, ".zip"),
     content = function(file) {
-      .study_zip(rv$study$path, file, data = isTRUE(input$zip_data))
+      export_study_zip(rv$study, file, data = isTRUE(input$zip_data))
     })
 
   # -- the report chosen in the sidebar --------------------------------
@@ -1963,7 +2076,7 @@
       stats::setNames(list(
         stats::setNames(ids, ids),
         stats::setNames(c(.default_rows, .all_rows),
-                        c(t("Study defaults"), t("ALL (every row)")))),
+                        c(t("Study standard"), t("ALL (every row)")))),
         c(t("Reports"), t("Rows for every report (ARD, Page)")))
     vals <- c(ids, .default_rows, .all_rows)
     want <- shiny::isolate(rv$want)

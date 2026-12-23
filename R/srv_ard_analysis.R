@@ -232,6 +232,8 @@
     # its values are not written over it)
     if (!identical(as.list(r), st_live$row)) return(invisible())
     g <- function(x) input[[st_id(x)]]
+    # (a field on the page; one emptied says nothing, and is written so)
+    has <- function(x) st_live$has(st_id(x))
     one_val <- function(v) {
       v <- trimws(paste(v %||% character(), collapse = " | "))
       if (nzchar(v)) v else NA_character_
@@ -255,13 +257,13 @@
     if (role == "parent") {
       a <- rv$p$ard$analyses
       i <- which(mine & a$analysis_id == r$analysis_id)[1L]
-      a$label[i] <- one_val(g("label"))
+      if (has("label")) a$label[i] <- one_val(g("label"))
       fd <- form_data(r)
       a <- .an_data_write(a, i, fd)
       # a field not on screen (yet) keeps the row's value
-      if (!is.null(g("where"))) a$where[i] <- one_val(where)
-      if (!is.null(g("by"))) a$by[i] <- one_val(g("by"))
-      if (!is.null(g("overall"))) {
+      if (has("where")) a$where[i] <- one_val(where)
+      if (has("by")) a$by[i] <- one_val(g("by"))
+      if (has("overall")) {
         if (is.null(a$overall)) a$overall <- NA_character_
         a$overall[i] <- if (isTRUE(g("overall"))) "TRUE" else NA_character_
       }
@@ -309,29 +311,30 @@
     fm <- c(fm, old[grepl(":", names(old), fixed = TRUE)])
     i <- which(mine & a$analysis_id == r$analysis_id)[1L]
     a$analysis_id[i] <- new_id
-    a$label[i] <- one_val(g("label"))
+    if (has("label")) a$label[i] <- one_val(g("label"))
     a$method[i] <- one_val(st_method())
     call <- .ard_method_call(a$method[i], .std_ard_methods())
     f <- .ard_form_fields(call)
     # a field not on screen (yet) keeps the row's value
     pa <- .ard_args_parse(if (identical(a$method[i], r$method)) r$args else NA, f)
-    vals <- if (!is.null(f)) stats::setNames(lapply(f$arg, function(x)
-      g(paste0("a_", x)) %||% pa$values[[x]]), f$arg) else list()
+    vals <- if (!is.null(f)) stats::setNames(lapply(f$arg, function(x) {
+      if (has(paste0("a_", x))) g(paste0("a_", x)) else pa$values[[x]]
+    }), f$arg) else list()
     new_args <- .ard_args_build(vals, f, g("args_other") %||% pa$other)
     if (!.ard_args_same(new_args, r$args)) a$args[i] <- new_args
     fd <- form_data(r)
     a <- .an_data_write(a, i, fd)
     # (a field not on screen (yet) keeps the row's value)
-    if (!is.null(g("where"))) a$where[i] <- one_val(where)
-    if (!is.null(g("by"))) a$by[i] <- one_val(g("by"))
-    if (!is.null(g("overall"))) {
+    if (has("where")) a$where[i] <- one_val(where)
+    if (has("by")) a$by[i] <- one_val(g("by"))
+    if (has("overall")) {
       if (is.null(a$overall)) a$overall <- NA_character_
       a$overall[i] <- if (isTRUE(g("overall"))) "TRUE" else NA_character_
     }
-    if (!is.null(g("strata"))) a$strata[i] <- one_val(g("strata"))
-    if (!is.null(g("den"))) a$denominator[i] <- one_val(g("den"))
-    if (!is.null(g("vars"))) a$variables[i] <- one_val(g("vars"))
-    if (!is.null(g("pick"))) {
+    if (has("strata")) a$strata[i] <- one_val(g("strata"))
+    if (has("den")) a$denominator[i] <- one_val(g("den"))
+    if (has("vars")) a$variables[i] <- one_val(g("vars"))
+    if (has("pick")) {
       a$statistics[i] <- one_val(pick)
       a$formats[i] <- if (length(fm))
         paste(paste0(names(fm), "=", fm), collapse = " | ") else NA
@@ -359,7 +362,8 @@
     nm <- grep(paste0("^", pre), names(input), value = TRUE)
     own <- substring(nm, nchar(pre) + 1L)
     nm <- nm[!own %in% c("fn_q", "use_default") & !startsWith(own, "fb_go_")]
-    lapply(nm, function(x) input[[x]])
+    lapply(nm, function(x) st_live$field(x, input[[x]]))
+    st_live$again()
     st_method()
     shiny::isolate(st_apply())
   })

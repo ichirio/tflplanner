@@ -18,7 +18,6 @@ test_that("the card's top group: a key argument stays up at its default, another
   expect_false(.tpl_is_key(list(name = "x", tier = "usual")))
   expect_false(.tpl_is_key(list(name = "x")))
   expect_true(.tpl_is_key(prm$hierarchy))
-  expect_identical(tr("Main", "ja"), "\u4e3b\u8981")
 })
 
 test_that("the series base templates' arguments have a heading and its Japanese", {

@@ -138,7 +138,7 @@ test_that("a copyable example holds no placeholder: a block is written from a re
   withr::local_options(tflspec.series_dir = dirname(co_series(file.path(root, "series"), drop = c(
     "t_summary", "t_dm_baseline", "sample_dm_rows", "t_shift", "sample_shift_fn", "f_km", "f_km_fn"))))
   d <- file.path(root, "S")
-  co_adam(d, c("adsl", "adae", "adrs", "adlb", "adtte"))
+  co_adam(d, c("adsl", "adae", "adrs", "adlb", "adtte", "advs"))
   suppressMessages(tfl_copy_templates(d, series = "co_test"))
   suppressMessages(tfl_ai_study_init(d, adam = "adam", study_id = "CO-S"))
   ex <- system.file("ai", "example", package = "tflplanner")

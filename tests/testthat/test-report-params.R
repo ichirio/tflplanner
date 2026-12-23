@@ -126,6 +126,7 @@ test_that("8-6-4, 3-3-9 Add writes a full report with the samples, an edit keeps
     expect_true(.report_is_full(rv$p, id))
     all <- names(rp_args(rv$p, id))
     session$setInputs(target = id, nav = "make", step = "content", content_nav = "content")
+    tpl_reopen(session, id)
     expect_match(paste(as.character(output$tpl_card_ard$html), collapse = ""), "Same as the default", fixed = TRUE)
     # an edit, and taken back: still every argument
     put("tpl_", "total", TRUE)

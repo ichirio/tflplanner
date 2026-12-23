@@ -51,7 +51,7 @@ params:
     choices: populations
     default: !series population_safety
     step: data
-    tier: usual
+    tier: key
     description: The analysis set adsl_sub keeps (data.yml's populations).
   where:
     type: r
@@ -125,7 +125,7 @@ params:
     choices: vars(rec_sub)
     default: PARAMCD
     step: analysis
-    tier: usual
+    tier: key
     description: The parameter, a page and an analysis each.
   missing_row:
     type: logical
@@ -272,7 +272,7 @@ params:
       - {line: "2", cols: .values, span: each, text: "{col}"}
     instead_of: [heading, post_header, group_header]
     step: content
-    tier: other
+    tier: key
     description: "The whole column header, one row a cell (line, cols, span,
       text), as the tables sheet's col_header; the default is the header
       heading, group_header and post_header make (span {by}: the group
@@ -307,7 +307,7 @@ params:
     input: text
     default: !series count_cell
     step: content
-    tier: usual
+    tier: key
     description: The cell template of a count; the series' count_cell by
       default.
   page_heading:
@@ -379,6 +379,8 @@ derive:
   # plan_empty's arguments, or nothing (no card): the sentence alone, no
   # column header
   shift_empty: {if: "{empty_text}", then: {text: "{empty_text}", position: replace}}
+  # the group columns, for the rows that have a group (the missing category counts only there)
+  no_group_cols: {join: "{by}", sep: ", "}
 data:
   - id: adsl_sub
     from: "{subject_from}"
@@ -413,6 +415,13 @@ analysis:
     denominator: "{denominator_row}"
     missing_row: "{missing_row}"
     missing_label: "{missing_label}"
+    # (made here, in the analysis, beside the baseline's missing_row, not in a
+    # data row's `then:`: a report's own rec_sub row, the usual way to take the
+    # worst record, replaces the template's row and its `then:` with it.  With
+    # a record that lacks the category after baseline anywhere in the table,
+    # that category's missing is a column of its own, the last, missing_label,
+    # the same in every group (SR1376); with none, the records as they are)
+    derive: '{post} = post_missing_level({post}, "{missing_label}", in_group({no_group_cols}))'
     formats: "{formats}"
     ards:
       - {by: ["{by}", "{param_var}", "{post}"], variables: ["{baseline}"]}   # cells

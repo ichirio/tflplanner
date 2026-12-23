@@ -295,7 +295,8 @@ ard_rows <- function(x, sheet, output_id = "") {
   ids[vapply(ids, function(id) id %in% sure || .makes_ard(x, id), NA)]
 }
 
-# The ARD definition `spec` with the study's figures named: a figure's ARD
+# The ARD definition `spec` with the study's ADaM metadata and its figures
+# named: a figure's ARD
 # program makes only the values and the models its ARD reads, the others are
 # made by the figure's own program (tflspec SR1203)
 .with_figures <- function(spec, x) {
@@ -304,6 +305,10 @@ ard_rows <- function(x, sheet, output_id = "") {
   type <- a$type %||% rep(NA_character_, NROW(a))
   ids <- as.character(unique(stats::na.omit(a$output_id[type %in% c("value", "model")])))
   spec$figures <- ids[vapply(ids, function(id) identical(report_info(x, id)$type, "figure"), NA)]
+  # (the study's ADaM metadata, as the preview's definition has it: a variable
+  # a code list maps is listed, so the program keeps its zero rows as the
+  # preview does, and the fingerprint is the same)
+  if (inherits(x$spec$study, "tfl_study_spec")) spec$adam_meta <- tflspec::.adam_meta_used(x$spec$study)
   spec
 }
 
@@ -522,7 +527,7 @@ study_ard_rows <- function(study, output_id) {
   runs <- list()
   for (i in which(!is.na(ok$path))) {
     id <- ids[i]
-    now <- .ard_hash_now(study, id)
+    now <- .ard_hash_accepted(study, id)
     r <- wst[wst$output_id == id, , drop = FALSE][1L, ]
     if (identical(.ard_row_state(study, r, now), "built")) next
     pth <- .ard_run_current(study, id, ok[i, ], now)
@@ -536,33 +541,95 @@ study_ard_rows <- function(study, output_id) {
   .bind_ard_parts(c(list(work_of(setdiff(ids, from_run))), unname(runs)))
 }
 
-# The fingerprint of an output's ARD definition as it is now
-.ard_hash_now <- function(study, id) {
-  tryCatch(tflspec::tfl_ard_spec_hash(structure(study$planner$ard, class = "tfl_ard_spec"), id,
-                                      dir = study$path,
-                                      codelists = .study_codelists(study$planner)),
-           error = function(e) NA_character_)
+# The ARD definition as the fingerprint reads it: the planner's own, with
+# what tflspec's .ard_spec_of_study() puts in -- the study's rounding (a
+# `rounding` row on the study sheet) and its adam_meta -- so that an ARD
+# built in the R console beside the app (tfl_build_ard(save = TRUE)) has the
+# fingerprint the app works out (tflplanner#1336).  `rounding`, `adam_meta`:
+# which of the two go in.  A study with no spec has neither.
+.ard_fp_spec <- function(study, rounding = TRUE, adam_meta = TRUE) {
+  a <- study$planner$ard
+  sp <- study$planner$spec$study
+  if (inherits(sp, "tfl_study_spec")) {
+    # (only a rounding the study sets: tflspec's own default is not a row)
+    rnd <- if (rounding && !is.null(sp$options$rounding)) tflspec::tfl_study_rounding(sp)
+    if (!is.null(rnd) && !"rounding" %in% a$study$key) {
+      a$study <- rbind(a$study, data.frame(key = "rounding", value = rnd, stringsAsFactors = FALSE))
+    }
+    if (adam_meta) a$adam_meta <- tflspec::.adam_meta_used(sp)
+  }
+  structure(a, class = "tfl_ard_spec")
 }
+
+# The fingerprints of the outputs' ARD definitions that are "now", by output
+# (a named list): for each the first is the current one (rounding and
+# adam_meta counted, as tflspec's build has them); then those an ARD made by
+# the app's programs has, which are the same definition: the one before
+# rounding and adam_meta counted, and the one of a program that is handed
+# the adam_meta but no rounding (none of them when it is the same
+# fingerprint).  NA for one that cannot be worked out.  Kept by each report's
+# own part of the definition (.ard_hashes()).
+.ard_hash_variants <- function(study, ids) {
+  cl <- .study_codelists(study$planner)
+  first <- .ard_fp_spec(study)
+  same <- function(x) identical(unclass(x), unclass(first))
+  vs <- c(list(first), Filter(Negate(same), list(.ard_fp_spec(study, rounding = FALSE),
+                                                 .ard_fp_spec(study, FALSE, FALSE))))
+  h <- lapply(seq_along(vs), function(k) tryCatch(
+    .ard_hashes(unclass(vs[[k]]), ids, study$path, cl, tag = paste0("v", k)),
+    error = function(e) stats::setNames(rep(NA_character_, length(ids)), ids)))
+  stats::setNames(lapply(ids, function(id) {
+    x <- vapply(h, function(y) unname(y[[id]]), "")
+    if (is.na(x[[1L]])) NA_character_ else unique(x)
+  }), ids)
+}
+
+.ard_hash_accepted <- function(study, id) .ard_hash_variants(study, id)[[1L]]
+
+# The fingerprint of an output's ARD definition as it is now
+.ard_hash_now <- function(study, id) .ard_hash_accepted(study, id)[1L]
 
 # The batch folder of the latest OK run of an output's ARD when that was made
 # from the definition as it is now (its ard_status.csv row has the
 # fingerprint), else NA: the design aids read its rows, read only, when the
 # working ARD does not have them
 .ard_run_current <- function(study, id, ok = .latest_ok(study, id, "ard"),
-                             now = .ard_hash_now(study, id)) {
+                             now = .ard_hash_accepted(study, id)) {
   pth <- ok$path[1L]
   if (is.na(pth)) return(NA_character_)
   rs <- .read_ard_status(study, root = pth)
   rs <- rs[rs$output_id == id, , drop = FALSE]
-  if (!nrow(rs) || is.na(now) || !identical(rs$definition[1L], now)) NA_character_ else pth
+  if (!nrow(rs) || is.na(now[1L]) || !rs$definition[1L] %in% now) NA_character_ else pth
 }
 
 # An output's ARD rows are there for the design aids to read: the working
 # ARD's are made from the definition as it is now (`st`, ard_status()'s
 # data frame), or the latest official run's are
+# -- and no data file is newer than them: rows made from an earlier delivery
+# of the data are not the report's any more, its ARD is made again
 .ard_rows_ready <- function(study, id, st) {
-  identical(st$state[match(id, st$output_id)], "built") ||
-    !is.na(.ard_run_current(study, id))
+  f <- if (identical(st$state[match(id, st$output_id)], "built")) {
+    file.path(study$path, .report_ard_rel(id))
+  } else {
+    run <- .ard_run_current(study, id)
+    if (is.na(run)) return(FALSE)
+    .run_ard_file(run)
+  }
+  !.data_newer(study, f)
+}
+
+# A data file of the study came after the file `f` was written.  A copy may
+# keep the time its original was written (a delivery made last week, copied
+# in today): the later of that and the time it came to its place counts.
+.data_newer <- function(study, f) {
+  at <- function(x) {
+    i <- file.info(x)
+    pmax(as.numeric(i$mtime), as.numeric(i$ctime))
+  }
+  ds <- study$planner$ard$datasets$path
+  ds <- ds[!is.na(ds) & nzchar(ds)]
+  if (!length(ds)) return(FALSE)
+  any(at(.data_file(study$path, ds)) > at(f), na.rm = TRUE)
 }
 
 # An ARD file read once: every report asks for its rows as a study opens
@@ -627,11 +694,12 @@ study_ard_rows <- function(study, output_id) {
 }
 
 # One output's state from its row of ard_status.csv (an NA row: none) and the
-# definition's fingerprint now
+# definition's fingerprint now (`now`: the fingerprints that count as now,
+# .ard_hash_accepted())
 .ard_row_state <- function(study, r, now) {
   if (is.na(r$output_id)) "not built" else
     if (!is.na(r$error) && nzchar(r$error)) "error" else
-      if (!identical(r$definition, now) ||
+      if (!r$definition %in% now ||
           .setup_changed(.ard_recorded_setup(r), study$path)) "outdated" else "built"
 }
 
@@ -694,8 +762,7 @@ ard_status <- function(study, from = c("working", "run")) {
   a <- study$planner$ard
   ids <- .ard_report_ids(study$planner)
   if (!is.null(only)) ids <- ids[ids %in% only]
-  spec <- structure(a, class = "tfl_ard_spec")
-  cl <- .study_codelists(study$planner)
+  now_of <- .ard_hash_variants(study, ids)
   if (identical(from, "working")) {
     st <- .read_ard_status(study)
   } else {
@@ -717,7 +784,7 @@ ard_status <- function(study, from = c("working", "run")) {
       }
       failed <- .attempt_failed(att[i, ], ok[i, ])
     }
-    now <- tflspec::tfl_ard_spec_hash(spec, id, dir = study$path, codelists = cl)
+    now <- now_of[[id]]
     state <- if (failed) "error" else .ard_row_state(study, r, now)
     err <- if (failed) {
       if (!is.na(att$note[i]) && nzchar(att$note[i])) att$note[i] else "failed"

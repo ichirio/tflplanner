@@ -1,6 +1,6 @@
 # tflspec — AI user manual
 
-**This manual documents tflspec 0.0.24.9238** (the development version,
+**This manual documents tflspec 0.0.24.9239** (the development version,
 after release 0.0.24; with rtfreporter 0.8.2).
 Check it matches what you have — `packageVersion("tflspec")`. If they
 differ, trust the package, not this file, and fetch the matching copy with
@@ -199,7 +199,7 @@ stops and names the ARD program to run first.
 |---|---|
 | read a study folder (YAML); a report over its layers | `tfl_read_study_spec(dir)`, `tfl_read_outputs(dir)`; `tfl_resolve_output(report, study)` (§5) |
 | a report file's content as code / run it | `tfl_content_code(report)` / `tfl_content_run(report, data)`; what its content reads, its ARD or a data row's records: `tfl_content_source(report)`; an item's arguments: `tfl_schema(fn)`, `tfl_schema_check(item)`, `tfl_schema_help(fn, arg)`; every report's ARD, content and figure against the installed packages: `tfl_check_spec(study)`; the study's code lists a report names (`{list: X}`, `codes:`, `!r study$codelists$X`): `tfl_study_refs(report)`, checked in memory by `tfl_check_study_refs(study, reports)` |
-| the study folder as workbooks and back; workbooks to a folder once | `tfl_sheets_from_yaml(dir)` (`tfl_sheets_from_spec(study, outputs)` from a spec in memory), `tfl_write_spec_xlsx(dir, path)` / `tfl_import_spec_xlsx(dir, path)`; `tfl_convert_sheets_to_yaml(from, to)` |
+| the study folder as workbooks and back; workbooks to a folder once | `tfl_sheets_from_yaml(dir)` (`tfl_sheets_from_spec(study, outputs)` from a spec in memory), `tfl_write_spec_xlsx(dir, path)` (to read; there is no import back); `tfl_convert_sheets_to_yaml(from, to)` |
 | start an ARD spec / check it | `tfl_ard_spec_template()` / `tfl_ard_spec()` |
 | write the cards code of one output; each analysis's data by the program's name | `tfl_ard_code(spec, output_id)`; `tfl_ard_data_names(spec, output_id)` |
 | run the ARD spec, one study ARD | `tfl_build_ard(spec)`; one output's rows: `tfl_ard_for(ard, output_id)` |
@@ -213,7 +213,7 @@ stops and names the ARD program to run first.
 | a listing's program | `tfl_listing_code(spec)` |
 | a figure report's content of function calls; a ggplot2 program as one | `tfl_content_code(report)` / `tfl_content_run(report, data)` (§7.1); `tfl_fig_content_from_r(code)` (its objects of constants read in place, `pd <- position_dodge(0.3)`); a named plot `tfl_plot(name, items)` |
 | an item's arguments as R text, and back (the builder's R form) | `tfl_args_to_r(fn, args)` / `tfl_args_from_r(fn, text)` |
-| review the whole definition: errors, what is probably wrong, what to set by hand | `tfl_review_spec(spec, ard, listings)`; against the data: `facts = tfl_data_facts(data, populations = ard)`; the rules: `tfl_review_rules()`; each row's sentence is `template` filled with `args` (`message` is the two put together; the sentences beyond the rules': `tfl_review_templates()`) |
+| review the whole definition: errors, what is probably wrong, what to set by hand | `tfl_review_spec(spec, ard, listings)` (each report's definition); against the data and the ARD run: `tflplanner::study_review(s, data = "read")` (its facts: `tflplanner::tfl_data_facts()`, `tflplanner::tfl_ard_facts()`); the rules: `tfl_review_rules()`; each row's sentence is `template` filled with `args` (`message` is the two put together; the sentences beyond the rules': `tfl_review_templates()`) |
 | attach this manual to a chat session | `tflplanner_ai_manual()` (its path) |
 | draft a study's specs from its TOC and shells in an AI chat | `tflplanner_ai_manual(dir)` writes the kit to attach; `tfl_ai_unpack(answer, dir)` writes the answer into a study folder; `tfl_ai_review(dir, toc = )` checks it (§9.3) |
 | draft tables' report files (the report SPEC) from a TOC / SHELL workbook with an AI chat | `tfl_ai_study_init()`, `tfl_ai_adam_summary()`, `tfl_ai_read_shell()`, `tfl_ai_batches()` → `tfl_ai_context("table", ...)` → `tfl_ai_prompt("table", ctx)` → the chat → `tfl_ai_parse()` → `tfl_ai_check()` → `tfl_ai_unpack()` (§9.1) |
@@ -235,8 +235,8 @@ argument is written in one place: a column, or `args`, never both.
 
 A study's spec is a folder of YAML files, one file a report.  It holds
 what the workbooks of Appendix A hold, in the form a study keeps (tflplanner
-saves it; the workbooks are written from it and read back into it:
-`tfl_write_spec_xlsx()` / `tfl_import_spec_xlsx()`; a study still in
+saves it; the workbooks are written from it, to read:
+`tfl_write_spec_xlsx()`; a study still in
 workbooks converts once: `tfl_convert_sheets_to_yaml()`).
 
 ```text
@@ -326,7 +326,7 @@ sections follow this order.
 | `tokens` | the report's tokens, `{NAME: text}`, at the top of the report (before `page:`), the same layer as `tokens =` of `tfl_report()`, `tfl_report_code()`, `tfl_report_tokens()` and `tfl_check_spec()`; a name in both stops. It is read before study.yml's `tokens:` and the `STUDY_*` fields, then options.yml's. `page: tokens:` is an old form: move the map here. A template holds no tokens |
 | `page` | the document: `titles`, `footnotes`, `header`, `footer` (maps by line number: `'1': {center: Table 14.1.1}`), and rtfreporter's calls by name (`rtf_page: {orientation: landscape}`, `rtf_tables: {auto_section: true}`, `rtf_document: {watermark: DRAFT}`); where a table's page names print is better said in its content, `plan_paginate_group: {heading_at: section}` -- a page's `rtf_tables: {auto_section: }` given wins |
 | `template` | a template SPEC, `{name: tflspec_v1/f_km, population: FAS, param: OS, by: TRT01A, ...}`, the arguments beside `name` (only the study's series' templates, and only those not marked `ai: false`: the list is the study's `ai/templates.md`, a template's arguments `tfl_arg_defs(template = "tflspec_v1/f_km")`; FDA STF Figures 1, 4, 13: `tflspec_v1/f_km` with `population: SAF, param: OS, y_type: risk, legend_position: bottom`; samples in `extdata/report-definitions/`); a figure designer's preset is a name (`km_simple` ...), the designer's `plot`, `plots`, `compose` its old form (§7).  A series template, `{name: tflspec_v1/t_summary, population: SAF, by: [TRT01A], continuous: [AGE]}` (its arguments beside `name`), is read from the study's own copy only: tflplanner makes the copy when it makes the study (`tflplanner::tfl_copy_templates(<study>)` is the one copy path; it copies the series and the templates into `spec/series/<series>/`), and a report on a template not copied stops, naming the call; a report that no template fits names its kind's style of the copy, `{name: [tflspec_v1/page_standard, tflspec_v1/style_table]}` (a listing `tflspec_v1/page_standard`, a figure `[tflspec_v1/page_standard, tflspec_v1/style_figure]`); the study changes a template in its copy, and a series value in the copy's `series.yml` `values:` (tflplanner's `tflplanner::tfl_series_values_set()` writes it).  A template's content card, data row or analysis row, and a report's own content card on a template, may carry `when:` beside its function (`- add_risktable: {...}` with `when: "{risk_table}"` under it): the item is placed only when the logical param is true (`when: "{x}"`) or the param equals the value or one of a list of values (`when: {x: value}`); no R, any other form stops, `x` must be a param of the template.  An item left out is listed in the resolved output's attribute `"not_placed"` (`kind`, `id`, `position`, `fn`, `reason`) |
-| `figure` | a figure report's content as one function of tflspec, `{name: forest_hr, args: {comparison: Drug X}}` -- `name` one of `km_curves`, `forest_hr`, `args` the function's `params` (and, for `km_curves`, the model's `by`, `time`, `censor`); `tfl_content_code(report)` writes the call, `ard` its ARD.  A figure with `figure:` has no `content:`.  `tfl_template_to_spec()` writes it for a series figure template |
+| `content` (a figure, a content function's card) | a figure report's content as one function of tflspec, a card in `content:` -- `- km_curves: {by: TRT01A, ...}` or `- forest_hr: {comparison: Drug X}`; the function's `params` (and, for `km_curves`, the model's `by`, `time`, `censor`) are its arguments; `tfl_content_code(report)` writes the call, `ard` its ARD.  `tfl_template_to_spec()` writes it for a series figure template.  The old `figure: {name, args}` key is an old form |
 | `note` | a note for people; no program reads it |
 | `ai` | an AI draft's `assumptions` and `confirm` (§9.1); no other key inside |
 | `plot`, `plots`, `compose`, `ggplot2_version` (a figure) | the figure's settings, its plots and how they are composed, the ggplot2 version its code is for (§7) |
@@ -894,7 +894,7 @@ tflplanner's AI tab has five steps (the Japanese screen names in brackets):
 2. **The agent writes the SPEC** [エージェントで SPEC を作成] -- the drafts
    `ai/spec/outputs/<id>.yml`, by a coding agent in its chat, or through the
    API.  The app has no send screen yet: send from R.
-3. **Check the SPEC** [SPEC を検査] -- *Check* [検査] reads and builds every
+3. **Check the SPEC** [SPEC をチェック] -- *Check* [チェック] reads and builds every
    draft (`tfl_ai_collect_answers()`, `tfl_check_spec()`): ERROR, the draft
    does not read; WARNING, it reads but no program can be made yet; OK, a
    program can be made (whether the report is right is the person's to see).
@@ -1039,8 +1039,7 @@ spec, a report spec, a listing spec -- the form tflspec read before the
 YAML spec, and the form the review (`tfl_review_spec()`) and the CDISC ARS
 writer (`tfl_ars()`) read.  Appendix A describes them.  A study in
 workbooks converts once (`tfl_convert_sheets_to_yaml(from, to)`); a folder
-is written as workbooks and read back with `tfl_write_spec_xlsx()` /
-`tfl_import_spec_xlsx()`.
+is written as workbooks, to read, with `tfl_write_spec_xlsx()`.
 
 ---
 
@@ -1087,7 +1086,7 @@ back): rename the value or choose another separator.
 `tfl_read_outputs` `tfl_resolve_output` `tfl_page_origins` `tfl_report_set` `tfl_set_report_set` `tfl_run_output` `tfl_study_value` `tfl_styles` `tfl_output_objects` `tfl_output_object_uses` `tfl_output_rename` `tfl_default_name` `tfl_output_name_check` `tfl_code_refs` `tfl_write_study_part` `tfl_study_rounding` `tfl_item_code` `tfl_formats`
 `tfl_item_written` `tfl_item_own` `tfl_convert_sheets_to_yaml`
 `tfl_yaml_from_sheets` `tfl_sheets_from_yaml` `tfl_sheets_from_spec` `tfl_report_codelists` `tfl_write_spec_xlsx`
-`tfl_import_spec_xlsx` `tfl_schema` `tfl_schema_check` `tfl_check_spec` `tfl_check_reports` `tfl_check_fix_text` `tfl_spec_r_exprs` `tfl_check_study_refs` `tfl_study_refs` `tfl_data_code` `tfl_schema_help` `tfl_ai_decisions_read` `tfl_ai_decisions_write` `tfl_ai_confirm` `tfl_content_code` `tfl_content_run` `tfl_content_source` `tfl_bign_values` `tfl_bign_drop`
+`tfl_schema` `tfl_schema_check` `tfl_check_spec` `tfl_check_reports` `tfl_check_fix_text` `tfl_spec_r_exprs` `tfl_check_study_refs` `tfl_study_refs` `tfl_data_code` `tfl_schema_help` `tfl_ai_decisions_read` `tfl_ai_decisions_write` `tfl_ai_confirm` `tfl_content_code` `tfl_content_run` `tfl_content_source` `tfl_bign_values` `tfl_bign_drop`
 `tfl_ai_unpack` `tfl_args_to_r` `tfl_args_from_r` `tfl_fig_content_from_r`
 
 **Manual:** `tflplanner_ai_manual` `tfl_adam_metadata` `tfl_ai_review`
@@ -1136,7 +1135,7 @@ On the API route, read the `!r` lines listed (`R CODE`) in each round's log, `ai
 
 **Figures:** `tfl_fig_page_size` `tfl_r`
 
-**Figure content functions (a template's `figure:`):** `km_curves` `forest_hr`
+**Figure content functions (a content card):** `km_curves` `forest_hr`
 
 **Figure style:** `tfl_fig_style` `tfl_fig_style_template`
 `tfl_read_fig_style` `tfl_fig_setup_code` `tfl_fig_palettes` `tfl_time_unit_days` `tfl_code_labels`
@@ -1145,10 +1144,9 @@ On the API route, read the `!r` lines listed (`R CODE`) in each round's log, `ai
 **Figure types:** `tfl_fig_types` `tfl_fig_catalog`
 `tfl_km_summary` `tfl_legend_n`
 
-**Data:** `tfl_read_adam` `tfl_example_adam` `tfl_check_groups`
+**Data:** `tfl_read_adam` `tfl_example_adam` `tfl_check_groups` `tfl_check_ref`
 
 **Review:** `tfl_review_spec` `tfl_review_rules` `tfl_review_templates`
-`tfl_data_facts` `tfl_ard_facts`
 
 ---
 ## 15. Troubleshooting

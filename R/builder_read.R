@@ -203,6 +203,9 @@
       character(),
     order = as.character(match(vars, seq_v)),
     levels = if (n) vapply(vars, function(v) {
+      # (an R expression, listed_levels(data[["ATPT"]]), is no list of values:
+      # none of its own shown, and .builder_items_from_rows() keeps it)
+      if (inherits(lv[[v]], "tfl_r")) return(NA_character_)
       l <- as.character(unlist(lv[[v]]))
       if (length(l) && identical(l, .codelist_order(cl, v))) l <- character()
       if (length(l)) paste(l, collapse = " | ") else NA_character_
@@ -210,6 +213,16 @@
     empty_levels = ifelse(vars %in% drop, "hide", NA_character_),
     under = if (n) unname(under[vars]) else character(),
     stringsAsFactors = FALSE)
+}
+
+# Whether a table's content has a function of a series that makes the whole
+# plan (tflspec_v1's sample_dm_table()): its table has no table_plan() of its
+# own, and tflspec refuses a content with both
+.content_makes_plan <- function(its) {
+  any(vapply(setdiff(.content_fns(its), .plan_verbs), function(fn) {
+    e <- .schema_entry_of(fn)
+    identical(e$stage, "mapping") && is.null(e$figure)
+  }, NA))
 }
 
 # The items the builder's rows stand for, as written back: table_plan()'s
@@ -237,7 +250,7 @@
   new$rows <- .item_arg_from_r("table_plan", "rows", .role_value(tb$rows[1L]))
   lab <- .role_value(tb$label[1L])
   if (is.null(lab)) new$label <- NULL else new["label"] <- list(.item_arg_from_r("table_plan", "label", lab))
-  if (!same("table_plan", new, tp)) {
+  if (!same("table_plan", new, tp) && !.content_makes_plan(its)) {
     out[[length(out) + 1L]] <- list(fn = "table_plan", args = new)
   }
   vars <- unique(c(vr_was$variable, vr$variable))
@@ -254,7 +267,7 @@
     # (#355; the ARD is made with it) -- kept where the report has it
     if (!length(l)) {
       was <- as.character(unlist(lv[[v]]))
-      l <- if (length(was) && identical(was, .codelist_order(cl, v))) lv[[v]]
+      l <- if (inherits(lv[[v]], "tfl_r") || length(was) && identical(was, .codelist_order(cl, v))) lv[[v]]
     }
     if (length(l)) new[[v]] <- l else new[[v]] <- NULL
   }

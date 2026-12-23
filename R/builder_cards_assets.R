@@ -169,6 +169,13 @@ button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
 .rp-tbl-table td.rp-tbl-td.rp-tbl-c-id:first-child { min-width: 3.8rem; width: 14%; }
 .rp-tbl-table td.rp-tbl-c-label { width: 30%; }
 .rp-tbl-table td.rp-tbl-k-r { width: 44%; }
+/* a table with a label and no R cell (a listing's columns): the label
+   takes the room, the short values' columns are as narrow as their values
+   (their headings wrap) */
+.rp-tbl-table:has(td.rp-tbl-c-label):not(:has(td.rp-tbl-k-r)) td.rp-tbl-c-label { width: 100%; min-width: 7rem; }
+.rp-tbl-table:has(td.rp-tbl-c-label):not(:has(td.rp-tbl-k-r)) th { white-space: normal; }
+.rp-tbl-table:has(td.rp-tbl-c-label):not(:has(td.rp-tbl-k-r)) .selectize-control.rp-tbl-multi { min-width: 8.4rem; }
+.rp-tbl-table:has(td.rp-tbl-c-label):not(:has(td.rp-tbl-k-r)) :is(td, th) { padding-left: .15rem; padding-right: .15rem; }
 .rp-tbl-table th { font-size: 11.5px; font-weight: 600; color: #4b5563; padding: .1rem .25rem; white-space: nowrap; }
 .rp-tbl-table td { padding: .1rem .25rem; vertical-align: top; }
 .rp-tbl-table td.rp-tbl-tools, .rp-tbl-table th.rp-tbl-tools { width: 1%; white-space: nowrap; }
@@ -650,7 +657,9 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
   // a template card's table left: the focus out of it (and not back within
   // a moment, longer than the input's debounce) -- the card may be drawn
   // again now, never while someone types in it (R/srv_add_report.R)
-  $(document).on('focusout', '.rp-tbl', function() {
+  // The same for a change made with the focus outside it (a row deleted or
+  // moved, a value picked from a list): there is no leaving to come
+  $(document).on('focusout change rp-tbl-change', '.rp-tbl', function() {
     var box = this;
     if (!box.id || box.id.indexOf('tpl_') !== 0) return;
     setTimeout(function() {

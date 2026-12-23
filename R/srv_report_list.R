@@ -52,6 +52,26 @@
     attr(d, "seq") <- mark_clock$n
     d
   })
+  # The rows as the list at the left (and the Review tab's) shows them: a moment after an edit or a
+  # save, when what was edited is on the screen (every report's row is worked
+  # out again for them).  At once when a study is opened or its reports are
+  # others (one added, renamed, taken out).  Option tflplanner.list_late: the
+  # pause in ms; 0, in the tests, for none
+  list_late_ms <- getOption("tflplanner.list_late",
+                            if (identical(Sys.getenv("TESTTHAT"), "true")) 0 else 500)
+  list_ids <- p_part(function(p) p$outputs$output_id)
+  list_edit <- shiny::reactive({
+    p_list()
+    list(rv$ver, rv$status_ver, reports_seen())
+  })
+  list_edit_late <- if (list_late_ms > 0) shiny::debounce(list_edit, list_late_ms)
+  list_rows <- if (is.null(list_edit_late)) picker_rows else shiny::reactive({
+    list_edit_late()
+    study_open()
+    list_ids()
+    has_study()
+    shiny::isolate(picker_rows())
+  })
   run_marks <- shiny::reactiveVal(NULL)
   # -- the review (#288) -----------------------------------------------------
   # One review the whole app reads: the Review tab, the report head's
@@ -203,7 +223,7 @@
   })
   session$userData$review_jump <- review_jump
   review_mod <- review_server(
-    "review", review = review_now, rows = picker_rows,
+    "review", review = review_now, rows = list_rows,
     jump = review_jump,
     run_light = function() review_ver(review_ver() + 1L),
     run_data = function() {
@@ -240,9 +260,9 @@
   # is that report; a row that is no report, the study defaults or every
   # row, as chosen)
   report_picker_server(
-    "rp", picker_rows, now = shiny::reactive(current() %||% input$target),
+    "rp", list_rows, now = shiny::reactive(current() %||% input$target),
     pick = function(v) shiny::updateSelectInput(session, "target", selected = v),
-    fixed = stats::setNames(list(t("Study defaults"), t("ALL (every row)")),
+    fixed = stats::setNames(list(t("Study standard"), t("ALL (every row)")),
                             c(.default_rows, .all_rows)),
     lang = lang, folded = shiny::reactive(identical(input$side, FALSE)),
     counts = review_counts, marks = run_marks)
@@ -268,6 +288,7 @@
   session$userData$current <- current
   shiny::observe({
     v <- current_now()
+    if (!identical(v, shiny::isolate(current()))) .waiting_take(session)
     if (!switch_ask(v)) current(v)
   }, priority = 100)
   # Another report chosen while the study has unsaved changes: asked first
@@ -365,17 +386,26 @@
       page = if (identical(input$page_right, "code")) "code" else "report_spec",
       "outputs")
   })
+  # Whether the report list's page is the one shown: the builder, once the
+  # server opens it, reaches input$nav a round trip later (`to_make`)
+  to_make <- shiny::reactiveVal(FALSE)
+  shiny::observeEvent(input$nav, to_make(FALSE), priority = 100)
+  on_list <- shiny::reactive(!to_make() && identical(input$nav %||% "outputs", "outputs"))
   # a page: its top tab, and for a report's, its step (and the step's tab)
   go <- function(where) {
     # (`adata`: the analysis data, step 1; `data` is the Data tab's name)
     step <- switch(where, adata = "data", ard = "ard",
                    tables = , lf = , content = "content",
                    report_spec = "page", NULL)
-    if (is.null(step)) return(bslib::nav_select("nav", where))
+    if (is.null(step)) {
+      to_make(FALSE)
+      return(bslib::nav_select("nav", where))
+    }
     # (a template report has no ARD step: its step 1 is the content's)
     if (identical(step, "ard") && !is.null(current()) && !is.null(.tpl_of(rv$p, current()))) {
       step <- "content"
     }
+    if (!identical(shiny::isolate(input$nav), "make")) to_make(TRUE)
     bslib::nav_select("nav", "make")
     bslib::nav_select("step", step)
     if (identical(step, "page")) bslib::nav_select("page_right", "spec")

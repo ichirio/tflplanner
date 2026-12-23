@@ -48,13 +48,13 @@ test_that("a series' templates are listed by kind, \"<series>/<template>\", with
                                  "tflspec_v1/f_km_fn")]), c("table", "listing", "figure"))
   expect_false(any(c("tflspec_v1/page_standard", "tflspec_v1/page_standard+style_table", "tflspec_v1/page_small") %in% x$name))
   expect_true(all(nzchar(x$label)))
-  # a file tflspec does not read as a definition: its own lines (a
-  # `figure:` a figure), listed with its label
+  # a file tflspec does not read as a definition: its own lines (a content
+  # card `- km_curves:` a figure), listed with its label
   d <- tempfile("series")
   dir.create(file.path(d, "demo_v1", "templates"), recursive = TRUE)
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
   w <- function(f, x) writeLines(x, file.path(d, "demo_v1", "templates", f))
-  w("km.yml", c("template: km", "label: KM curves", "figure: km_curves"))
+  w("km.yml", c("template: km", "label: KM curves", "content:", "  - km_curves: {}"))
   w("dm.yml", c("# demo", "template: dm", "label: Demographics", "params: {}"))
   lister2 <- function() data.frame(name = c("demo_v1", "demo_v1"), label = "Demo", released = NA,
                                    path = file.path(d, "demo_v1"), source = c("option", "package"))

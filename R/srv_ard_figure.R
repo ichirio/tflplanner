@@ -121,7 +121,7 @@
           href = "#", class = paste("small", .review_level_class[[l]]),
           onclick = sprintf("Shiny.setInputValue('review_goto', {id: %s, level: '%s', n: Math.random()}, {priority: 'event'}); return false;",
                             jsonlite::toJSON(id, auto_unbox = TRUE), l),
-          sprintf("%d %s", n, t(.review_level_words[[l]])))
+          .review_count(n, l, t))
       })
       parts <- Filter(Negate(is.null), parts)
       if (length(parts)) shiny::span(
@@ -172,6 +172,9 @@
                                  sep = "|"))
     output[[out_id]] <- rhandsontable::renderRHandsontable({
       shiny::req(has_study())
+      # (the page's sheets: drawn while their box is open, as the rows are
+      # then; closed, the grid is taken away and no old one is left)
+      if (sh %in% report_sheets()) shiny::req(isTRUE(input$page_sheets_open))
       tg <- target()
       d <- sheet_rows(shiny::isolate(rv$p), sh, tg)
       if (!identical(tg, "")) d$output_id <- NULL
@@ -235,7 +238,7 @@
         shiny::tags$details(
           class = "mt-2 small", open = NA,
           shiny::tags$summary(sprintf(
-            t("Inherited from the study defaults (%d rows; edit them under Study defaults)"),
+            t("Inherited from the study standard (%d rows; edit them under Study standard)"),
             nrow(d))),
           shiny::div(class = "rp-inherited",
                      shiny::tableOutput(paste0("inh_tbl_", sh)))))

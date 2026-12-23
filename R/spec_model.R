@@ -152,9 +152,13 @@
 # (tfl_yaml_from_sheets() reads it into study.yml's settings only).  Two
 # views the same by it bridge to the same files but study.yml, so a change
 # of these is bridged as a change of the study's fields is: study.yml alone
-# (.spec_bridge_study()).  test-spec-sync-speed.R checks it on the sample.
+# (.spec_bridge_study()).  So are the study's tokens (the tokens sheet's rows
+# of no report: COMPANY ..., study.yml `tokens:`), which no report's file
+# says (#749).  test-study-token-speed.R compares the files with those of
+# the whole bridge.
 .planner_core <- function(body) {
   if (is.null(body)) return(NULL)
+  body$sheets$tokens <- .own_token_rows(body$sheets$tokens)
   if (length(body$study)) body$study <- body$study[setdiff(names(body$study), .study_own_settings)]
   st <- body$ard$study
   if (is.data.frame(st) && "key" %in% names(st) && any(st$key %in% "adam_levels")) {
@@ -163,6 +167,14 @@
     body$ard$study <- st
   }
   body
+}
+
+# The tokens sheet's rows of reports (and patterns): without the study's
+.own_token_rows <- function(d) {
+  if (!is.data.frame(d) || !"output_id" %in% names(d)) return(d)
+  d <- d[!is.na(d$output_id) & nzchar(d$output_id), , drop = FALSE]
+  rownames(d) <- NULL
+  d
 }
 
 .spec_meta <- function(meta) {
@@ -1041,7 +1053,8 @@
     same <- .spec_file_same(root, r, text[[r]])
     if (!same) {
       dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
-      writeLines(text[[r]], to, useBytes = TRUE)
+      .save_write(to, writeLines(text[[r]], to, useBytes = TRUE))
+      .save_step("spec file")
     }
     files[nrow(files) + 1L, ] <- list(to, if (same) "unchanged" else "written")
   }
@@ -1136,6 +1149,22 @@
   paste(f, fi$size, as.numeric(fi$mtime))
 }
 
+# A report resolved, kept for the next reader of the same one: the page
+# step's sample asked for it three times at each edit (its table, its
+# tokens, its orientation; #1203).  Key as .spec_items()'s.
+.resolved_cache <- new.env(parent = emptyenv())
+.resolved_last <- function(output, study) {
+  copy <- .series_copy_state(study$dir)
+  # (no copy of the series: read from elsewhere, whose files no key follows)
+  if (is.null(copy)) return(tflspec::tfl_resolve_output(output, study))
+  key <- list(output, study, copy)
+  if (!is.null(.resolved_cache$key) && identical(.resolved_cache$key, key)) return(.resolved_cache$value)
+  r <- tflspec::tfl_resolve_output(output, study)
+  .resolved_cache$key <- key
+  .resolved_cache$value <- r
+  r
+}
+
 # A planner with a spec in step with its view: one with none (a study not
 # saved as YAML yet) is given the one a save would write (the bridge's);
 # one never in step (no base) is taken as the view's
@@ -1226,16 +1255,16 @@
 
 # The study's rounding, forced on every report (canon 1.33): spec/options.yml
 # `rounding:` (canon 12-01), as tflspec reads it (tflspec::tfl_study_rounding()),
-# "sas" or "r"; NA when the study forces none (options(rtfreporter.rounding)).
+# "sas" or "r"; a study that says none has tflspec's default
+# (tflspec::.rounding_default(): what its programs use), shown but never
+# written into the file by looking at it.
 # A planner with no spec yet: the view's study key (the study sheet's
 # `rounding`, which the bridge writes to options.yml).
 .forced_rounding <- function(p) {
-  if (!is.null(p$spec$study)) {
-    r <- if (inherits(p$spec$study, "tfl_study_spec")) tflspec::tfl_study_rounding(p$spec$study)
-    return(if (length(r) == 1L && !is.na(r)) as.character(r) else NA_character_)
-  }
-  r <- unname(p$study[["rounding"]] %||% NA_character_)
-  if (length(r) == 1L && !is.na(r) && nzchar(r)) as.character(r) else NA_character_
+  r <- if (!is.null(p$spec$study)) {
+    if (inherits(p$spec$study, "tfl_study_spec")) tflspec::tfl_study_rounding(p$spec$study)
+  } else unname(p$study[["rounding"]] %||% NA_character_)
+  if (length(r) == 1L && !is.na(r) && nzchar(r)) as.character(r) else tflspec::.rounding_default()
 }
 
 # The study's rounding set: spec/options.yml `rounding:` (NA: none,

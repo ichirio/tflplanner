@@ -266,6 +266,9 @@ report_info <- function(x, output_id) {
 #' `{ARD_PROGRAM}` (the output's ARD program), `{PROGRAM}` and `{STUDY_ID}`
 #' stand for the report's.
 #'
+#' While a study is open they are those of the study's copy of its series, as
+#' its programs have them; else the company standards'.
+#'
 #' @param name A template's name; `NULL` for all.
 #' @return A named character vector.
 #' @examples
@@ -273,12 +276,12 @@ report_info <- function(x, output_id) {
 #' # is written to your settings
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
-#' names(code_templates())  # the templates the company standards have
+#' names(code_templates())  # no study open: the company standards'
 #' code_templates("table_data")
 #' options(old)
 #' @export
 code_templates <- function(name = NULL) {
-  d <- company_standards()$code_templates
+  d <- .study_part("code_templates")
   out <- stats::setNames(d$code, d$name)
   if (is.null(name)) out else out[name]
 }
@@ -610,11 +613,11 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 .ard_spec_cache <- new.env(parent = emptyenv())
 .ard_spec_last <- function(ard) {
   key <- list(ard, .std_ard_statistics(), .std_ard_methods())
-  k <- .ard_spec_cache
-  if (!is.null(k$key) && identical(k$key, key)) return(k$spec)
+  # (the last four: the sheets as they are and normalised, study_setup.R's,
+  # of the study as it is and as last saved)
+  for (e in .ard_spec_cache$kept) if (identical(e$key, key)) return(e$spec)
   spec <- .ard_spec(ard)
-  k$key <- key
-  k$spec <- spec
+  .ard_spec_cache$kept <- c(list(list(key = key, spec = spec)), utils::head(.ard_spec_cache$kept, 3L))
   spec
 }
 
@@ -626,11 +629,16 @@ program_code <- function(x, output_id, date = Sys.Date()) {
 .with_population_tokens <- function(x) {
   o <- x$outputs
   if (is.null(o) || !nrow(o)) return(x)
+  # (the names page_tokens_from() finds for a report, the sheet read once
+  # for all the reports: 0.1 s and more at each edit of a study of 27, #1203)
+  tk <- .normalize_sheet(x$sheets$tokens, "tokens")
+  said <- function(id, name) {
+    any(trimws(tk$name) %in% name & (is.na(tk$output_id) | tk$output_id %in% id))
+  }
   add <- list()
   put <- function(id, name, value) {
-    if (.is_blank(value) || name %in% page_tokens_from(x, id)$name) return()
-    add[[length(add) + 1L]] <<- data.frame(output_id = id, name = name, value = value,
-                                           stringsAsFactors = FALSE)
+    if (.is_blank(value) || said(id, name)) return()
+    add[[length(add) + 1L]] <<- list(id, name, as.character(value))
   }
   for (i in seq_len(nrow(o))) {
     id <- o$output_id[i]
@@ -639,8 +647,9 @@ program_code <- function(x, output_id, date = Sys.Date()) {
     if (!is.null(o$section)) put(id, "OUTPUT_SECTION", o$section[i])
   }
   if (!length(add)) return(x)
-  x$sheets$tokens <- rbind(.normalize_sheet(x$sheets$tokens, "tokens"),
-                           .normalize_sheet(do.call(rbind, add), "tokens"))
+  col <- function(i) vapply(add, `[[`, "", i)
+  x$sheets$tokens <- rbind(tk, .normalize_sheet(data.frame(
+    output_id = col(1L), name = col(2L), value = col(3L), stringsAsFactors = FALSE), "tokens"))
   x
 }
 

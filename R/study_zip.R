@@ -96,3 +96,54 @@
   }
   zip::zip(file, file.path(basename(path), top), root = dirname(path))
 }
+
+#' Download a study, or a run, as a ZIP
+#'
+#' The same as the Study tab's "Download the study (zip)" and the Run tab's
+#' ZIP of a run.  `export_study_zip()` writes the study's folder as a ZIP
+#' (the files that unpack as the study; its data only with `data = TRUE`, as
+#' the tab's "with data" box).  `zip_batch()` writes one run's folder
+#' ([list_batches()]) as a ZIP: `what = "output"` its output, logs and
+#' run.csv; `"all"` the whole folder (not over the size limit of
+#' config.yml's `zip_download_limit_mb`, 500 MB).
+#'
+#' @param study A study ([open_study()], [create_study()]).
+#' @param file The ZIP file to write.
+#' @param data Include the study's data folders (`FALSE`, as the tab does).
+#' @param batch The run: its folder's name, as [list_batches()] shows it.
+#' @param what `"output"` or `"all"`.
+#' @return `file`, invisibly.
+#' @examples
+#' # a home in the temporary folder: used in this R session only, nothing
+#' # is written to your settings
+#' old <- options(tflplanner.home = NULL)
+#' setup_tflplanner(home = tempfile("tflplanner-home"))
+#' \donttest{
+#' s <- create_sample_study(run = FALSE)
+#' z <- export_study_zip(s, tempfile(fileext = ".zip"))
+#' head(utils::unzip(z, list = TRUE)$Name)
+#' }
+#' options(old)
+#' @export
+export_study_zip <- function(study, file, data = FALSE) {
+  if (!inherits(study, "rtfstudy")) stop("`study` is a study (open_study()).", call. = FALSE)
+  .study_zip(study$path, file, data = isTRUE(data))
+  invisible(file)
+}
+
+#' @rdname export_study_zip
+#' @export
+zip_batch <- function(study, batch, file, what = c("output", "all")) {
+  what <- match.arg(what)
+  if (!inherits(study, "rtfstudy")) stop("`study` is a study (open_study()).", call. = FALSE)
+  d <- list_batches(study)
+  i <- match(batch, d$batch)
+  if (is.na(i)) stop("The study has no run `", batch, "` (list_batches() lists them).", call. = FALSE)
+  if (identical(d$state[i], "running")) {
+    stop(batch, " is still running: download its ZIP when it has ended.", call. = FALSE)
+  }
+  if (identical(what, "all") && .dir_size_mb(d$path[i]) > .zip_limit_mb()) {
+    stop("Over the ZIP download limit (", .zip_limit_mb(), " MB): use what = \"output\".", call. = FALSE)
+  }
+  .batch_zip(file, d$path[i], what)
+}

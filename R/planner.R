@@ -540,6 +540,7 @@ copy_output <- function(x, from, to) {
   x <- add_output(x, to,
                   description = if (nrow(src)) src$description else NA,
                   process_code = if (nrow(src)) src$process_code else NA,
+                  section = if (nrow(src)) src$section %||% NA_character_ else NA_character_,
                   population = if (nrow(src)) src$population %||% NA else NA,
                   type = report_info(x, from)$type)
   # (and its datasets: those a step of its own code reads)

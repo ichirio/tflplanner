@@ -1,6 +1,15 @@
 # app_server(): figure page -- moved from R/app.R as it was.  Run in
 # app_server()'s environment (.srv_part()); what it makes is copied back
 # there for the parts after it (.srv_keep()).
+
+# What an outdated ARD's table is shown as, in every place that shows the
+# last one (step 3's preview, step 4's page sample, its page count): one
+# line saying so, and the last one dimmed
+.stale_dim <- function(x, tag = shiny::div) tag(style = "opacity: .4", x)
+.stale_ui <- function(last, t) {
+  line <- shiny::div(class = "small text-warning mb-1", t("ARD outdated: Update preview"))
+  if (is.null(last)) line else shiny::tagList(line, .stale_dim(last))
+}
 .srv_figure_page <- function() {
   # a figure on its page: drawn at its size (one of its own code's, its
   # last run in step 2), as wide on the sample as on the page
@@ -29,7 +38,7 @@
   shiny::observeEvent(input$pv_full, {
     shiny::showModal(shiny::modalDialog(
       title = t("The table as it will print"), size = "xl", easyClose = TRUE,
-      shiny::uiOutput("builder_preview_full"),
+      shiny::div(class = "rp-full", shiny::uiOutput("builder_preview_full")),
       footer = shiny::modalButton(t("Close"))))
   })
   output$builder_preview_full <- shiny::renderUI(builder_preview_ui())
@@ -51,9 +60,7 @@
     body_in <- shiny::isolate(.page_body_in(rv$p, current()))
     # an outdated ARD: one line, over the last table dimmed (if there is one)
     if (isTRUE(pv$stale)) {
-      line <- shiny::div(class = "small text-warning mb-1", t("ARD outdated: Update preview"))
-      return(if (is.null(pv$pages)) line else
-        shiny::tagList(line, shiny::div(style = "opacity: .4", preview_html(pv$pages, body_in = body_in))))
+      return(.stale_ui(if (!is.null(pv$pages)) preview_html(pv$pages, body_in = body_in), t))
     }
     # in part scope: the page the part's rows start on, said and shown
     # (the pages are one under the other; the preview scrolls to it)
@@ -77,8 +84,9 @@
   output$builder_pages <- shiny::renderUI({
     pv <- preview_now()
     if (is.null(pv$pages)) return(NULL)
-    shiny::span(class = "small text-muted",
-                sprintf(t("%d pages"), length(pv$pages)))
+    n <- shiny::span(class = "small text-muted",
+                     sprintf(t("%d pages"), length(pv$pages)))
+    if (isTRUE(pv$stale)) .stale_dim(n, shiny::span) else n
   })
 
   # -- report list -------------------------------------------------------
@@ -147,6 +155,13 @@
       stringsAsFactors = FALSE)
   })
   output$outputs <- DT::renderDT({
+    # (drawn for its own page only: a report added there opens the builder,
+    # and the table is drawn when the list is opened next; the page left with
+    # nothing changed draws nothing)
+    if (!shiny::isolate(on_list())) {
+      on_list()
+      shiny::req(FALSE, cancelOutput = TRUE)
+    }
     v <- outputs_view()
     # (a report just chosen by the server, not come back yet: that one)
     sel <- match(tgt_pick() %||% shiny::isolate(input$target), v$output_id)
@@ -176,12 +191,14 @@
                                  columnDefs = list(list(visible = FALSE, targets = ncol(v) - 1L)),
                                  search = list(search = .report_dt_search(shiny::isolate(input$outputs_q)))))
   })
-  shiny::observeEvent(input$target, {
-    v <- outputs_view()
-    sel <- match(input$target, v$output_id)
+  shiny::observeEvent(list(input$target, on_list()), {
+    # (told when its page is opened: until then its rows are not read)
+    if (!on_list()) return()
     # (the table not drawn yet, its tab not opened: it is drawn with the
     # report selected, so nothing to tell it -- #445)
     if (is.null(input$outputs_rows_all)) return()
+    v <- outputs_view()
+    sel <- match(input$target, v$output_id)
     if (!identical(input$outputs_rows_selected, if (!is.na(sel)) sel)) {
       DT::selectRows(DT::dataTableProxy("outputs"), if (!is.na(sel)) sel)
     }
@@ -331,8 +348,9 @@
   shiny::observeEvent(input$setup, {
     owner <- edit_of("setup", input$setup)
     if (is.null(owner) || !identical(owner$study, study_key())) return()
-    v <- if (nzchar(trimws(input$setup))) input$setup else NA_character_
-    if (!identical(rv$p$setup, v)) rv$p$setup <- v
+    if (!identical(rv$p$setup, set_study_setup_text(rv$p, input$setup)$setup)) {
+      rv$p <- set_study_setup_text(rv$p, input$setup)
+    }
   }, ignoreInit = TRUE)
 
   program_text <- shiny::reactive({
@@ -533,11 +551,8 @@
     shiny::req(!is.null(id))
     p <- rv$p
     if (identical(e$kind, "arg")) {
-      f <- .pgs_field(e$fn, e$arg)
-      shiny::req(!is.null(f))
-      v <- guarded(list(.pgs_value(e$value, f$kind)))
-      if (is.null(v)) return()
-      page_write(guarded(.pgs_set_arg(p, id, e$fn, e$arg, v[[1L]])))
+      shiny::req(!is.null(.pgs_field(e$fn, e$arg)))
+      page_write(guarded(set_page_arg(p, id, e$fn, e$arg, e$value)))
     } else if (identical(e$kind, "line")) {
       d <- .pgs_lines(.pgs_spec(p), id, e$band)
       r <- d[d$line %in% e$line & d$from == "own", , drop = FALSE]
@@ -545,7 +560,7 @@
       if (nrow(r)) for (k in names(parts)) parts[[k]] <- r[[k]][1L]
       v <- e$value %||% ""
       parts[[e$part]] <- if (nzchar(trimws(v))) v else NA_character_
-      page_write(guarded(.pgs_set_line(p, id, e$band, e$line, parts$left, parts$center,
+      page_write(guarded(set_page_line(p, id, e$band, e$line, parts$left, parts$center,
                                        parts$right)))
     } else if (identical(e$kind, "token")) {
       if (.pg_token_taken(e$name)) {
@@ -586,9 +601,9 @@
         r <- r[r$line %in% a$line, , drop = FALSE]
         .pgs_set_line(p, id, a$band, a$line, r$left, r$center, r$right)
       },
-      omit = .pgs_set_line(p, id, a$band, a$line, omit = TRUE),
-      drop = .pgs_set_line(p, id, a$band, a$line, drop = TRUE),
-      addline = .pgs_set_line(p, id, a$band, .page_new_line(p, a$band, id, sp = .pgs_spec(p))),
+      omit = set_page_line(p, id, a$band, a$line, how = "omit"),
+      drop = set_page_line(p, id, a$band, a$line, how = "drop"),
+      addline = set_page_line(p, id, a$band, how = "add"),
       token_own = {
         r <- .pgs_tokens(.pgs_spec(p), id)
         .pgs_set_token(p, id, a$name, r$value[r$name %in% a$name][1L] %||% "")
@@ -623,7 +638,11 @@
                shiny::span(class = if (identical(st, "edited")) "text-warning", msg))
   })
 
+  # the ID the dialog up now has made its report of: OK pressed twice (the
+  # second press sent before the dialog was gone) does nothing the second time
+  dlg_made <- new.env(parent = emptyenv())
   ask_id <- function(title, button, value = "", type = FALSE) {
+    dlg_made$id <- NULL
     # (a new report: its type first, then its ID after the type's prefix,
     # T- / F- / L-: .id_prefix)
     id_ui <- if (!type) shiny::textInput("modal_id", t("Report ID (output_id)"), value = value) else shiny::div(
@@ -676,6 +695,7 @@
   }
   after_id_change <- function(p, id) {
     if (is.null(p)) return()
+    dlg_made$id <- id
     rv$p <- p
     rv$want <- id
     tgt_sent$v <- id

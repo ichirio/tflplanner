@@ -275,7 +275,7 @@ test_that("a draft gives back what only the spec holds (#415)", {
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   id <- "T-14-3-1"
   o <- s$planner$spec$outputs[[id]]
-  o$page$kept_key <- "kept"
+  o$page$rtf_figures$render_dpi <- 300L
   s$planner <- .spec_set_output(s$planner, id, o)
   .write_draft(s, home)
   suppressWarnings(shiny::testServer(server_for("SAMPLE-01"), {
@@ -283,7 +283,7 @@ test_that("a draft gives back what only the spec holds (#415)", {
     # offered though the sheets are the saved ones
     expect_false(is.null(rv$draft))
     session$setInputs(draft_restore = 1L)
-    expect_identical(.spec_output(rv$p, id)$page$kept_key, "kept")
+    expect_identical(.spec_output(rv$p, id)$page$rtf_figures$render_dpi, 300L)
   }))
 })
 
@@ -528,12 +528,12 @@ test_that("with no study, both ways to start open the New study dialog", {
 test_that("the next steps in Japanese name the tabs as the Japanese app does", {
   st <- .strings()
   ja <- function(en) st$ja[match(en, st$en)]
-  steps <- ja(c("Open %s: its Content builds the table in words, with the table as it will print beside it.",
+  steps <- ja(c("Open %s: 3 content builds the table in words, with the table as it will print beside it.",
                 "Runs: make the ARD and the reports in an official run.", "Go to Runs"))
   expect_false(any(grepl("Runs|Content", steps)))
   expect_true(all(grepl(ja("Runs"), steps[2:3], fixed = TRUE)))
-  # the tab reads "内容（content）"; the step names its words
-  expect_match(steps[1], sub("\\s*[(\uff08]content[)\uff09]$", "", ja("Content")), fixed = TRUE)
+  # (a stage tab keeps its English name)
+  expect_match(steps[1], ja("3 content"), fixed = TRUE)
 })
 
 test_that("New study and Register a folder show with no study; the rest waits for one", {

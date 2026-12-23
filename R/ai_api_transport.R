@@ -65,9 +65,13 @@
   said <- trimws(gsub("[[:space:]]+", " ", said))
   if (!nzchar(said)) return("")
   for (h in hide[nzchar(hide)]) said <- gsub(h, "[hidden]", said, fixed = TRUE)
+  # an AWS account number: an ARN whole, any other 12-digit number (the
+  # action named in the text, e.g. bedrock-mantle:CreateInference, stays)
+  said <- gsub("arn:aws[a-z-]*:[A-Za-z0-9-]*:[A-Za-z0-9-]*:[0-9]*:[^ \"',;)]*", "[ARN hidden]", said)
+  said <- gsub("(?<![0-9])[0-9]{12}(?![0-9])", "[account hidden]", said, perl = TRUE)
   # a SigV4 signature or credential, whatever its key
   said <- gsub("(Signature|Credential)=[^,; \"]+", "\\1=[hidden]", said)
-  if (nchar(said) > 300L) said <- paste0(substr(said, 1L, 300L), "...")
+  if (nchar(said) > 500L) said <- paste0(substr(said, 1L, 500L), "...")
   paste0(": ", said)
 }
 
@@ -80,7 +84,9 @@
 
 .ai_api_fail <- function(conn, res, tries) {
   st <- res$status
-  said <- .ai_api_said(res$body, .ai_api_hide(conn))
+  # a web page, not the service's own error: a company proxy may have answered
+  html <- is.character(res$body) && any(grepl("^\\s*(<!DOCTYPE|<html)", res$body, ignore.case = TRUE))
+  said <- if (html) "" else .ai_api_said(res$body, .ai_api_hide(conn))
   at <- function(stage, words, ...) {
     .ai_api_error(stage, paste0(sprintf("The connection \"%s\" stopped at: %s", conn$name, words), ...),
                   status = st)
@@ -96,13 +102,23 @@
        if (length(res$error)) paste0(": ", res$error[1L]), ").")
   }
   if (st %in% c(401L, 403L)) {
-    at("auth", "auth refused", " (HTTP ", st, said, "). Check the key in ",
-       .ai_api_secret_places(conn), ", and its access.")
+    at("auth", "auth refused", " (HTTP ", st, said, if (html) "; the reply is a web page" else "",
+       "). Check the key in ", .ai_api_secret_places(conn), ", and its access.",
+       if (html) " A company proxy may have answered, not the service." else "")
   }
-  model_err <- st == 404L || (st == 400L && grepl("model", said, ignore.case = TRUE))
+  # 404, or a 400 whose text is about the model ID itself (AWS: "...Retry your
+  # request with the ID or ARN of an inference profile", "The provided model
+  # identifier is invalid", "model ... not found"); a 400 that merely has the
+  # word model in it ("thinking is not supported for this model") is an error
+  model_err <- st == 404L || (st == 400L && grepl(
+    "inference profile|model identifier|model id\\b|model[^.]{0,60}(not found|does not exist|is invalid)|(^|[ :])model: ",
+    said, ignore.case = TRUE))
   if (model_err) {
     at("model", "model not found", " (", conn$model, "; HTTP ", st, said,
-       "). Check the connection's model: tfl_ai_api_connections().")
+       "). Check the connection's model: tfl_ai_api_connections().",
+       if (identical(conn$kind, "bedrock_runtime")) {
+         " On bedrock-runtime the model is an inference profile ID with a region prefix, e.g. jp.anthropic.claude-sonnet-5-5."
+       })
   }
   if (.ai_api_transient(st)) {
     at("busy", "the service busy or failing", " (HTTP ", st, said, ", ", tries,
@@ -161,12 +177,15 @@
   if (identical(sec$where, "none")) .ai_api_fail_no_key(conn)
   # Vertex AI takes the version in the body (shared/api-version-migration.md)
   if (identical(conn$kind, "vertex")) body$anthropic_version <- .ai_api_version
+  runtime <- identical(conn$kind, "bedrock_runtime")
+  if (runtime) body <- .ai_api_runtime_body(body)
   req <- httr2::request(conn$endpoint)
   req <- httr2::req_method(req, "POST")
-  req <- httr2::req_headers(req, `content-type` = "application/json",
-                            `anthropic-version` = .ai_api_version)
+  req <- httr2::req_headers(req, `content-type` = "application/json")
+  # (bedrock-runtime: the version is in the body, no header)
+  if (!runtime) req <- httr2::req_headers(req, `anthropic-version` = .ai_api_version)
   # a beta feature the request uses (the anthropic kind's server-side fallbacks)
-  if (length(conn$beta)) req <- httr2::req_headers(req, `anthropic-beta` = paste(conn$beta, collapse = ","))
+  if (length(conn$beta) && !runtime) req <- httr2::req_headers(req, `anthropic-beta` = paste(conn$beta, collapse = ","))
   if (identical(conn$kind, "claude_platform_aws")) {
     ws <- conn$workspace_id %||% Sys.getenv("ANTHROPIC_AWS_WORKSPACE_ID")
     if (nzchar(ws)) req <- httr2::req_headers(req, `anthropic-workspace-id` = ws)
@@ -190,6 +209,19 @@
   }
   list(status = httr2::resp_status(resp), headers = as.list(httr2::resp_headers(resp)),
        body = parsed)
+}
+
+# The body of an InvokeModel request (claude-on-amazon-bedrock-legacy, AWS
+# InvokeModel / Messages request pages): `anthropic_version` "bedrock-2023-05-31"
+# is required in the body; the model is in the address, not the body;
+# `fallbacks` is listed as unsupported.  The other fields are the Messages
+# API's: max_tokens, messages, system blocks, thinking, output_config
+# (effort) and cache_control on blocks are listed for bedrock-runtime
+# (thinking, effort, prompt-caching pages; a top-level cache_control is not).
+.ai_api_runtime_body <- function(body) {
+  body$model <- NULL
+  body$fallbacks <- NULL
+  c(list(anthropic_version = "bedrock-2023-05-31"), body)
 }
 
 # The request signed in with the connection's key (`value`, never shown)

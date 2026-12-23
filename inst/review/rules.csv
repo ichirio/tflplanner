@@ -1,0 +1,33 @@
+rule,level,area,needs,checked_by,message,hint
+R01,hand,report,spec,tflplanner,%s has no title.,Give the report a title line.
+R02,error,report,spec,tflplanner,The report id %s is given twice.,Each report has one row; merge or rename one of them.
+R03,error,report,spec,tflplanner,The report id %s cannot name a file.,"Use letters, digits and - _ . only."
+R04,hand,report,spec,tflplanner,%s has no analysis set.,Set the report's analysis set (population).
+R05,error,report,spec,tflplanner,The analysis set %s of %s is not in the populations.,Add the population or choose one that is defined.
+R06,hand,report,spec,tflplanner,%s has nothing that makes it: %s.,Add what the report is made from.
+R07,error,report,spec,tflplanner,%s and %s write the same %s %s.,Give each report its own file and program.
+R08,check,report,catalog,tflplanner,%s names the dataset %s that the catalog does not have.,Add the dataset to the catalog or correct the name.
+C02,check,codelists,data,tflplanner,"The code list value %s of %s never occurs in the data of %s.","The row prints n = 0; fine when the level is expected, else drop it."
+C03,error,codelists,data,tflplanner,"The data value %s of %s is not in the code list of %s.",The program will stop: add the value to the code list.
+C04,check,codelists,spec,tflplanner,The code list of %s in %s has a code not in the study's list.,"Add the code to the study's list (spec/defaults.yml codelists:), or take it out of the report's list."
+A01,error,ard,data,tflplanner,"%s reads the column %s, which %s does not have.",Correct the name or add the column (derive / add).
+A02,error,ard,data,tflplanner,"The condition %s on %s cannot be evaluated: %s.",Correct the condition so it names columns the data have and gives TRUE / FALSE.
+A03,check,ard,data,tflplanner,"The condition %s on %s keeps no %s.","Fine when nothing is expected yet; else check the values the condition compares with."
+A04,check,ard,data,tflplanner,"The population flag %s of %s has the values %s, not Y / N.",Compare with the values the flag has.
+A05,check,ard,data,tflplanner,"%s is a %s analysis of %s, a %s column.","A mean of a character column, or percentages of a numeric one, is usually the wrong method."
+A11,check,ard,spec,tflplanner,The analyses of %s are not on the report list.,Add the report or delete its analyses.
+A12,check,ard,spec,tflplanner,%s reads the analysis set %s; the report's is %s.,Fine when the report mixes sets on purpose.
+A13,check,ard,spec,tflplanner,%s counts the subjects per group twice.,Keep one count of the subjects per group.
+A16,check,ard,data,tflplanner,"The derived column %s replaces the column of %s of the same name.",Fine when the column is meant to be replaced; else give it a new name.
+A17,check,ard_run,ard,tflplanner,%s,What the last ARD run said went wrong for this analysis.
+T06,check,table,ard,tflplanner,%s,Correct the template or ask the analysis for the statistic.
+T07,check,table,ard,tflplanner,%s,Correct the table definition to what the ARD has.
+T08,check,table,ard,tflplanner,"The levels of %s name %s, which the ARD has no row for.",Correct the level or remove it.
+L02,error,listing,data,tflplanner,%s,Correct the dataset or the column names.
+D01,error,data,catalog,tflplanner,The dataset %s has no file.,Put the file in place or correct its path.
+P01,check,program,spec,tflplanner,%s,As the programs read the definition.
+P02,error,program,spec,tflplanner,"%s calls %s, which tflspec no longer has.","Write it again (open the study and save), or source programs/study_helpers.R."
+C05,check,codelists,data,tflplanner,"%s has more than %s values; its code list is not reviewed against the data.",
+D02,check,data,data,tflplanner,%s: the checks against the data have not run yet.,Press [Review with the data]: it reads the datasets once (not again until a file changes).
+D03,error,data,data,tflplanner,"The dataset %s has a column %s, the name of a constant of the programs (the days in a week, a month, a year).","Rename the column in the data: a program would read it instead of the constant."
+F04,error,figure,spec,tflplanner,%s,"Choose a table of the study as the figure's ARD source (its step 2), or take the ARD in."

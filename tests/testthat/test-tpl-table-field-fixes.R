@@ -13,7 +13,6 @@ tff_has_series <- function() {
 # a study with tflspec's fictional ADaM data and a series template report
 tff_study <- function(home, id, args, template = "tflspec_v1/t_summary") {
   skip_if_not_installed("cards")
-  skip_if_not("tfl_ai_study_init" %in% getNamespaceExports("tflspec"))
   skip_if_not(tff_has_series(), "this tflspec has no series templates")
   d <- file.path(studies_root(home), id)
   dir.create(file.path(d, "adam"), recursive = TRUE)
@@ -165,7 +164,7 @@ test_that("pick, picks and table fields offer \"(none)\"; a table drawn for it i
 
 test_that("a summary card (demog's arguments): its columns ADSL's, its denominator a data row, formats light, (none), typing not cut", {
   home <- local_home()
-  id <- tff_study(home, "GTF1", list(by = "TRT01A", continuous = "AGE"))
+  id <- tff_study(home, "GTF1", list(by = "TRT01A", continuous = "AGE", population = "SAF"))
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(target = "T-TF-1", nav = "make", step = "content", content_nav = "content")
@@ -211,4 +210,130 @@ test_that("a summary card (demog's arguments): its columns ADSL's, its denominat
     session$setInputs(`tpl_tflspec_v1_t_summary__denominator` = "(none)")
     expect_true(.is_unset(.tpl_of(rv$p, "T-TF-1")$args$denominator))
   })
+})
+
+test_that("a table of rows and a map take an edit as the page sends it: the session lives, a renamed row is kept", {
+  home <- local_home()
+  id <- tff_study(home, "GTF2", list(by = "TRT01A", continuous = "AGE"), template = "tflspec_v1/t_dm_baseline")
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    session$setInputs(target = "T-TF-1", nav = "make", step = "content", content_nav = "content")
+    tpl_cards_html(output)
+    args <- function() .tpl_of(rv$p, "T-TF-1")$args
+    # (the field as it is drawn, one text of it changed by hand)
+    state <- function(a, from, to) {
+      x <- .tpl_params("tflspec_v1/t_dm_baseline")[[a]]
+      st <- as.character(jsonlite::toJSON(.tpl_table_state(.tpl_drawn_value(rv$p, "T-TF-1", args(), x), x),
+                                          auto_unbox = TRUE))
+      expect_match(st, paste0("\"", from, "\""), fixed = TRUE)
+      sub(paste0("\"", from, "\""), paste0("\"", to, "\""), st, fixed = TRUE)
+    }
+    # rows<...>: the column heading.  (an error in an observer ends the app's
+    # session; here it is no more than a warning, so none may come)
+    st <- state("col_header", "Characteristic", "Parameter")
+    expect_no_warning(session$setInputs(`tpl_tflspec_v1_t_dm_baseline__col_header` = st))
+    expect_true("Parameter" %in% unlist(args()$col_header))
+    # map<...>, its default shown: only a name changed
+    st <- state("cells", "Mean (SD)", "Mean (Std Dev)")
+    expect_no_warning(session$setInputs(`tpl_tflspec_v1_t_dm_baseline__cells` = st))
+    expect_identical(names(args()$cells), c("n", "Mean (Std Dev)", "Median", "Min, Max"))
+    # (taken back: the default again, nothing written)
+    session$setInputs(`tpl_tflspec_v1_t_dm_baseline__cells` = state("cells", "Mean (Std Dev)", "Mean (SD)"))
+    expect_null(args()$cells)
+    expect_true("Parameter" %in% unlist(args()$col_header))
+  })
+})
+
+test_that("a map argument with a name changed is not its default", {
+  x <- list(name = "cells", default = list(n = "{N}", "Mean (SD)" = "{mean} ({sd})"))
+  renamed <- list(n = "{N}", "Mean (Std Dev)" = "{mean} ({sd})")
+  expect_identical(.tpl_set_arg(list(), x, renamed), list(cells = renamed))
+  expect_length(.tpl_set_arg(list(cells = renamed), x, x$default), 0L)
+  # (values with no names, as a field reads them back: the default still)
+  y <- list(name = "breaks", default = c("a", "b"))
+  expect_length(.tpl_set_arg(list(), y, c("a", "b")), 0L)
+  # (the add dialog's comparison of a table)
+  cells <- .tpl_params("tflspec_v1/t_summary")$cells
+  d <- cells$default
+  expect_true(.tpl_same_value(d, d, "table", cells))
+  names(d)[[2L]] <- "Mean (Std Dev)"
+  expect_false(.tpl_same_value(d, cells$default, "table", cells))
+})
+
+test_that("a table whose default entries are R shows their code, and an edit of one row leaves the others as they were", {
+  skip_if_not(tff_has_series(), "this tflspec has no series templates")
+  json <- function(st) as.character(jsonlite::toJSON(st, auto_unbox = TRUE))
+  # (value labels of the demographics: SEX: !r study$codelists$SEX, ...)
+  x <- .tpl_params("tflspec_v1/t_dm_baseline")$value_labels
+  st <- .tpl_table_state(x$default, x)
+  expect_identical(st$rows[[1L]], c("SEX", "study$codelists$SEX"))
+  st$rows[[2L]][[1L]] <- "AGEGR2"
+  v <- .tpl_set_arg(list(), x, .tpl_field_arg(json(st), "table", x, x$default, echo = FALSE))$value_labels
+  expect_identical(names(v)[1:3], c("SEX", "AGEGR2", "RACE"))
+  expect_identical(v$SEX, tflspec::tfl_r("study$codelists$SEX"))
+  expect_match(.tpl_yaml_block(list(value_labels = v)), "SEX: !r study$codelists$SEX", fixed = TRUE)
+  # no template's table shows R's own text of a tagged value (found by the
+  # series: a new template too)
+  for (t in unlist(lapply(c("table", "listing", "figure"), function(k) .tpl_list(k)$name))) {
+    for (p in .tpl_params(t)) {
+      if (!identical(.tpl_type(p), "table") || is.null(p$default)) next
+      expect_no_match(json(.tpl_table_state(p$default, p)), "list(value =", fixed = TRUE,
+                      info = paste(t, p$name))
+    }
+  }
+})
+
+# A cell's text as the page has it: a one-line field drops line breaks, and
+# so sends another text than the one it was given
+cell_sent <- function(kind, text) {
+  h <- as.character(.tbl_cell(kind, text))
+  if (startsWith(h, "<textarea")) {
+    x <- sub("</textarea>$", "", sub("^<textarea[^>]*>", "", h))
+    return(htmltools_unescape(sub("^\n", "", x)))
+  }
+  gsub("\n", "", htmltools_unescape(sub("^.* value=\"([^\"]*)\".*$", "\\1", h)))
+}
+htmltools_unescape <- function(x) {
+  for (e in list(c("&#10;", "\n"), c("&quot;", "\""), c("&lt;", "<"), c("&gt;", ">"), c("&amp;", "&"))) {
+    x <- gsub(e[1L], e[2L], x, fixed = TRUE)
+  }
+  x
+}
+
+test_that("a table's cell of several lines comes back as it was: a report only opened is not edited", {
+  for (kind in c("string", "r")) {
+    for (text in c("{col}", "{col}\n(N={n})\nn (%)", "\nn (%)", "a < b & \"c\"\nd", "last\n")) {
+      expect_identical(cell_sent(kind, text), text, label = paste(kind, encodeString(text)))
+    }
+  }
+  # (one line: a one-line field, its suggestions with it)
+  expect_match(as.character(.tbl_cell("string", "{col}")), "<input", fixed = TRUE)
+  h <- as.character(.tbl_cell("string", "a\nb\nc"))
+  expect_match(h, "rp-tbl-cell", fixed = TRUE)
+  expect_match(h, "rows=\"3\"", fixed = TRUE)
+})
+
+test_that("a printed text's indent is kept, a name's spaces are not", {
+  st <- list(shape = "rows", cols = c("line", "cols", "text"), kinds = c("text", "text", "text"),
+             rows = list(c("2", " row_label ", "  Preferred Term "), c("3", "x", "  ")))
+  expect_identical(.tbl_read(st), list(list(line = "2", cols = "row_label", text = "  Preferred Term"),
+                                       list(line = "3", cols = "x")))
+})
+
+test_that("a pick of several shows the values chosen first, in the report's order", {
+  options_of <- function(choices, chosen) {
+    h <- as.character(shiny::selectizeInput("p", "P", .chosen_first(choices, chosen), selected = chosen, multiple = TRUE))
+    m <- regmatches(h, gregexpr("<option value=\"[^\"]*\" selected", h))[[1L]]
+    list(sent = gsub("^<option value=\"|\" selected$", "", m),
+         all = lengths(regmatches(h, gregexpr("<option ", h))))
+  }
+  # (the data's order is a, b, c; the report's is c, a)
+  expect_identical(options_of(c("a", "b", "c"), c("c", "a")), list(sent = c("c", "a"), all = 3L))
+  expect_identical(options_of(c(A = "a", B = "b", C = "c"), c("c", "a")), list(sent = c("c", "a"), all = 3L))
+  expect_identical(names(.chosen_first(c(A = "a", B = "b", C = "c"), c("c", "a"))), c("C", "A", "B"))
+  # (groups; a value the choices do not have; nothing chosen; all chosen)
+  expect_identical(options_of(list(G = c("a", "b"), H = c("c", "d")), c("d", "a")), list(sent = c("d", "a"), all = 4L))
+  expect_identical(options_of(c("a", "b"), c("z", "b")), list(sent = c("z", "b"), all = 3L))
+  expect_identical(.chosen_first(c("a", "b"), character()), c("a", "b"))
+  expect_identical(options_of(c("a", "b"), c("b", "a")), list(sent = c("b", "a"), all = 2L))
 })

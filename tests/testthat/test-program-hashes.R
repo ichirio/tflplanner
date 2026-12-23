@@ -8,7 +8,7 @@ hashes_fresh <- function() {
   for (e in .spec_base_cache$entries) unlink(e$was$dir, recursive = TRUE)
   .spec_base_cache$entries <- NULL
   for (k in c("out", "p", "meta", "codelists")) .spec_sync_cache[[k]] <- NULL
-  .ard_spec_cache$key <- .ard_spec_cache$spec <- NULL
+  .ard_spec_cache$kept <- NULL
   for (e in list(.program_cache, .ard_prog_cache, .put_cache, .state_cache, .batch_cache)) {
     rm(list = ls(e, all.names = TRUE), envir = e)
   }
@@ -385,4 +385,30 @@ test_that("each ARD program from its report's own rows: the same text; one repor
   expect_identical(written, .ard_prog_name(ids[2L]))
   expect_true(any(grepl("Another label", readLines(file.path(s$path, study_layout()[["programs_ard"]], written)),
                         fixed = TRUE)))
+})
+
+test_that("an own ARD function file edited: a save writes the ARD programs with the new fingerprint", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  id <- "T-14-1-1"
+  f <- file.path(s$path, "programs", "ard", "functions", "ard_cv_geomean.R")
+  expect_true(file.exists(f))
+  prog <- file.path(s$path, "programs", "ard", paste0(id, ".R"))
+  # (the fingerprints the app takes as current: the definition with the study's lists, SR1389, and the ones before it)
+  accepted <- function(s) .ard_hash_accepted(s, id)
+  written <- function() sub('.*definition = "([^"]+)".*', "\\1", grep("definition = ", readLines(prog), value = TRUE)[1L])
+  s <- suppressMessages(save_study(s))
+  h0 <- written()
+  expect_true(h0 %in% accepted(s))
+  cat("# a fix made outside the app\n", file = f, append = TRUE)
+  # the edit makes the written fingerprint outdated: it is not among the current ones
+  expect_false(h0 %in% accepted(s))
+  suppressMessages(save_study(open_study(s$path)))
+  expect_false(identical(written(), h0))
+  expect_true(written() %in% accepted(s))
+  # nothing edited since: nothing written
+  t0 <- file.mtime(prog)
+  suppressMessages(save_study(open_study(s$path)))
+  expect_identical(file.mtime(prog), t0)
 })

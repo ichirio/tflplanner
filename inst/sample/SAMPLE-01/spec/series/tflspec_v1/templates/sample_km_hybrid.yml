@@ -58,7 +58,7 @@ params:
     choices: populations
     default: !series population_efficacy
     step: data
-    tier: usual
+    tier: key
     description: The analysis set whose subjects' records the figure draws (data.yml's populations).
   time_unit:
     type: enum[days|weeks|months|years]
@@ -66,7 +66,7 @@ params:
     choices: fixed
     default: !series time_unit
     step: analysis
-    tier: usual
+    tier: key
     description: The unit the analysis and the axis use; the time is converted from its unit, AVALU, to it (tte_time()).
   where:
     type: r
@@ -167,7 +167,7 @@ params:
     input: text
     step: content
     tier: usual
-    description: The breaks of the time axis (and the times of the number at risk); none for ggplot2's.
+    description: The breaks of the time axis (and the times of the number at risk); none - every 3 months, 4 weeks, 1 year or 7 days by the time unit, a longer step when there would be more than 12 steps.
   x_label:
     type: string
     input: text
@@ -226,6 +226,13 @@ params:
     tier: other
     description: The heading of each row of the number at risk table.
 derive:
+  # the time axis takes in the last break that is shown today (within 5% of the data's end),
+  # so that the number at risk's last column is not cut in half
+  x_break_text: {join: "{x_breaks}", sep: ", "}
+  # (no x_breaks: the ticks follow the time unit, time_breaks() (SR1392), as numbers like x_breaks
+  # are: the axis, its limits and the number at risk are given the same ones)
+  x_ticks: {if: "{x_breaks}", then: "c({x_break_text})", else: 'time_breaks("{time_unit}", max(adtte_sub[["{time}"]], na.rm = TRUE))'}
+  x_reach: {value: '\(x, b = {x_ticks}) range(x, b[b <= x[2] + 0.05 * diff(x)], na.rm = TRUE)'}
   x_label_days: {if: "{time_unit}", is: days, then: Time (Days)}
   x_label_weeks: {if: "{time_unit}", is: weeks, then: Time (Weeks)}
   x_label_months: {if: "{time_unit}", is: months, then: Time (Months)}
@@ -258,7 +265,7 @@ content:
       linetype_aes: "{use_linetypes}"
   - add_confidence_interval: {type: ribbon, alpha: 0.2}
     when: {conf_band: pointwise}
-  - add_censor_mark: {shape: !r 'tfl_setting("censor_shape", "km")', size: !r 'tfl_num("censor_size", "km")', stroke: !r 'tfl_num("censor_stroke", "km")'}
+  - add_censor_mark: {shape: !r 'tfl_setting("censor_shape", "km")', size: !r 'tfl_num("censor_size", "km")', stroke: !r 'tfl_num("censor_stroke", "km")', show.legend: false}
     when: "{censor_mark}"
   - add_quantile: {y_value: 0.5, linetype: dashed, colour: grey50, linewidth: 0.3}
     when: "{median_line}"
@@ -267,11 +274,15 @@ content:
   - scale_colour_manual: "{colour_item}"
   - scale_fill_manual: "{colour_item}"
   - scale_linetype_manual: "{linetype_item}"
-  - scale_x_continuous: {breaks: "{x_breaks}"}
+  - scale_x_continuous: {breaks: !r "{x_ticks}", limits: !r "{x_reach}"}
   - scale_y_continuous: {breaks: !r 'seq(0, 1, by = 0.2)'}
   - coord_cartesian: {ylim: [0, 1]}
   - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", fill: "{legend_title}"}
   - theme_tfl: {}
+  - theme:
+      legend.key.width: !r 'grid::unit(30 * tfl_num("line_width", "km") * ggplot2::.pt / 96, "in")'
+      legend.margin: !r 'ggplot2::margin(t = 2, b = 2)'
+      legend.box.margin: !r 'ggplot2::margin(b = 12)'
   - sample_km_legend_theme: {position: "{legend_position}", inside: "{legend_inside}", title: "{legend_title}"}
   - add_risktable: {risktable_stats: "{risktable_stats}", stats_label: "{risktable_labels}", times: "{x_breaks}", size: !r 'tfl_num("risk_text_size", "km")'}
     when: "{risktable}"

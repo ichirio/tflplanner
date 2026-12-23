@@ -28,13 +28,16 @@
 # Fixed by its purpose: the ARD (BIGN; VALUE, the value of every record;
 # CHANGE, the change of the records that have one; each by the groups,
 # the parameter and the visit, and with `total` again without the groups),
-# the columns (each group's value and change), a page a parameter
-# (plan_paginate_group), BIGN's N in the group headings.  Its content, in
-# order: table_plan, plan_labels, plan_cells, plan_total, plan_col_header,
-# plan_empty, plan_paginate_group (each after table_plan has an `id:`:
-# labels, cells, total, header, empty, paginate).  Its derive: names (not arguments) are worked
-# out from the arguments when the template is resolved; a call or a step
-# whose derived value is nothing is left out.
+# the columns (each group's value and change), a page a parameter, its rows
+# kept to max_rows by whole visits (plan_paginate_rows with page_by; a visit
+# longer than a page is cut, its name again), no blank row between visits,
+# BIGN's N in the group headings.  Its content, in order: table_plan,
+# plan_labels, plan_cells, plan_total, plan_col_header, plan_empty,
+# plan_hide, plan_blanks, plan_paginate_rows (each after table_plan has an
+# `id:`: labels, cells, total, header, empty, page_hide, blanks, paginate).
+# Its derive: names (not arguments) are worked out from the arguments when
+# the template is resolved; a call or a step whose derived value is nothing
+# is left out.
 name: t_by_visit
 label: Value and change from baseline by visit
 extends: [page_standard, style_table]
@@ -135,7 +138,7 @@ params:
     choices: vars(rec_sub)
     default: PARAMCD
     step: analysis
-    tier: other
+    tier: key
     description: The parameter variable; an analysis and a page a parameter.
   visit_var:
     type: column
@@ -265,7 +268,7 @@ params:
     default: ~
     instead_of: [heading, group_header, value_label, change_label]
     step: content
-    tier: other
+    tier: key
     description: "The whole column header, one row a cell (line, cols, span,
       text), as the tables sheet's col_header; empty for the header heading,
       group_header, value_label and change_label make.  Given, it replaces
@@ -299,7 +302,7 @@ params:
       Median: "{median}"
       Min, Max: "{min}, {max}"
     step: content
-    tier: usual
+    tier: key
     description: The rows of a visit, label to cell template, in order (the
       statistics in braces, among `statistics`).
   page_heading:
@@ -309,6 +312,13 @@ params:
     step: content
     tier: usual
     description: The heading of a parameter's page ({value} the parameter).
+  max_rows:
+    type: number
+    input: text
+    default: !series max_rows_t_by_visit
+    step: content
+    tier: other
+    description: The most rows a page holds.
   empty_text:
     type: string
     input: text
@@ -407,7 +417,11 @@ content:
     id: header
   - plan_empty: "{bv_empty}"
     id: empty
-  - plan_paginate_group: {col: param, keep: false, heading: "{page_heading}", heading_at: title}
+  - plan_hide: {cols: [param]}
+    id: page_hide
+  - plan_blanks: {where: none}
+    id: blanks
+  - plan_paginate_rows: {page_by: param, max_rows: "{max_rows}", heading: "{page_heading}", heading_at: title}
     id: paginate
 page:
   titles: ~

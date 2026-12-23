@@ -64,7 +64,8 @@
 # take (tflspec's kinds table, else a table), a style when the definition
 # holds a style's keys only.  Kept by the file's time: the lists ask often.
 # A tflspec without the chain reader, or a file it cannot read: the file's
-# own lines (a `figure:` a figure, else a table), no style.  `dir`: the
+# own lines (a content card `- km_curves:` or `- forest_hr:` a figure, else a
+# table), no style.  `dir`: the
 # study folder whose copy `file` is (tflspec reads the definition there;
 # review 2026-12-06, finding 5), NULL for the installed series.
 .tpl_series_head <- function(name, file, dir = NULL) {
@@ -82,7 +83,7 @@
   } else {
     top <- readLines(file, n = 80L, warn = FALSE, encoding = "UTF-8")
     lab <- sub("^label:\\s*", "", grep("^label:", top, value = TRUE)[1L])
-    h <- list(kind = if (any(grepl("^figure:", top))) "figure" else "table", style = FALSE,
+    h <- list(kind = if (any(grepl("^\\s*-\\s+(km_curves|forest_hr):", top))) "figure" else "table", style = FALSE,
               label = if (is.na(lab)) "" else trimws(lab))
   }
   assign(key, h, envir = .tpl_head_cache)
@@ -204,13 +205,6 @@
 # A parameter marked "key" (tflspec's tier: a default that stays on top of
 # the card); a tflspec with no such tier, or a parameter with no tier: no
 .tpl_is_key <- function(x) identical(x$tier, "key")
-
-# The small "key" marker beside a key argument's label (tip: why it is on top);
-# `t` the translator
-.tpl_key_tag <- function(x, t) if (.tpl_is_key(x)) shiny::span(
-  class = "badge rounded-pill rp-tpl-badge rp-tpl-badge-key",
-  title = t("A setting often changed in this report; shown on top even at its default."),
-  t("Main"))
 
 # A required parameter (tier "required" or required = TRUE) that has no default
 .tpl_required_empty <- function(x) {
@@ -939,7 +933,7 @@
       same <- .same_unset(v, start)
       if (is.null(v) || isTRUE(same)) next
       if (is.na(same) && (identical(v, .tpl_untouched(start, type, x)) ||
-                            identical(as.character(unlist(v)), as.character(unlist(start))))) next
+                            .tpl_same_value(v, start, type, x))) next
       args[[x$name]] <- v
       next
     }
@@ -947,7 +941,7 @@
     if (is.null(v)) return(structure(list(), missing = x$name))
     # (the study's own value, as prefilled: left to the study)
     sv <- .tpl_study_value(study, x)
-    if (!is.null(sv) && identical(as.character(unlist(v)), as.character(unlist(sv)))) next
+    if (!is.null(sv) && .tpl_same_value(v, sv, type, x)) next
     args[[x$name]] <- v
   }
   args
@@ -989,7 +983,8 @@
 # its id begins with -- adsl_sub: ADSL; else the report's dataset), a
 # variable's values, the card's arguments and the template's params.
 # `rows`: the template's data rows and the report's own (.tpl_data_rows());
-# their ids are the report's data (objects(data)), NULL: the report's dataset
+# their names are the report's data (objects(data)), a renamed one still found
+# by the id its template gives it; NULL: the report's dataset
 .tpl_table_ctx <- function(data, dataset = NULL, args = list(), params = list(),
                            populations = NULL, rows = NULL) {
   ds <- function(x) {
@@ -997,19 +992,23 @@
     unique(x[!is.na(x) & nzchar(x)])
   }
   has_rows <- is.data.frame(rows) && nrow(rows) > 0L
+  row_of <- function(w) {
+    if (!has_rows || is.na(w)) return(NA_integer_)
+    match(w, rows$name %||% rows$id, nomatch = match(w, rows$id))
+  }
   list(
     # (the source words of a pick: the study's data, the report's objects --
     # its data: the ids of its data rows (tflspec's arg defs: a data row's
     # id), else the report's dataset -- and the study's analysis sets)
     study_data = ds(names(data)),
-    objects = list(data = if (has_rows) unique(rows$id) else ds(dataset)),
+    objects = list(data = if (has_rows) unique(rows$name %||% rows$id) else ds(dataset)),
     populations = populations,
     # (vars(adsl_sub): the data row's dataset's columns -- not every
     # dataset's: its `from`, else the dataset its id names or begins with,
     # else the report's dataset)
     vars = function(what = NULL) {
       w <- as.character(what %||% "")[1L]
-      k <- if (has_rows && !is.na(w)) match(w, rows$id) else NA_integer_
+      k <- row_of(w)
       from <- if (!is.na(k)) rows$from[[k]]
       .tpl_dataset_columns(data, from) %||% .tpl_dataset_columns(data, w) %||%
         .tpl_columns(data, dataset)
@@ -1020,7 +1019,7 @@
     levels = function(what = NULL, of = NULL) {
       what <- as.character(what %||% NA_character_)[1L]
       w <- as.character(of %||% "")[1L]
-      k <- if (has_rows && !is.na(w)) match(w, rows$id) else NA_integer_
+      k <- row_of(w)
       s <- .tpl_dataset_named(data, if (!is.na(k)) rows$from[[k]]) %||% .tpl_dataset_named(data, w)
       if (!is.null(s)) return(.tpl_levels(data[s], what, s))
       .tpl_levels(data, what, dataset %||% .tpl_source_dataset(args, params))
@@ -1109,8 +1108,9 @@
 # A template report's data rows: the template's `data:` rows and the
 # report's own (its `data:` rows, a list of maps with an id), each its id and
 # the dataset it reads (`from`; a "{param}" is the report's argument or the
-# param's default, NA when neither says).  A data frame (id, from), no rows
-# for a template with none.
+# param's default, NA when neither says) and its name in the report (`name`:
+# its id, or the one the report gives it, `new_id`).  A data frame (id, from,
+# name), no rows for a template with none.
 .tpl_data_rows <- function(name, args = list(), params = list(), own = NULL) {
   tpl <- .tpl_data_def_rows(name)
   mine <- if (is.list(own) && length(own) && is.null(names(own))) own
@@ -1119,6 +1119,11 @@
   out <- data.frame(id = vapply(rows, function(r) as.character(r$id), ""),
                     from = vapply(rows, function(r) fill(r$from), ""),
                     stringsAsFactors = FALSE)
+  out$name <- out$id
+  for (r in Filter(.dcard_is_row, mine)) {
+    n <- .dcard_name(list(id = .dcard_id(r), tpl = TRUE, over = r))
+    out$name[out$id %in% .dcard_id(r) & out$id %in% out$id[seq_along(tpl)]] <- n
+  }
   out[!duplicated(out$id), , drop = FALSE]
 }
 
@@ -1148,11 +1153,20 @@
   }, error = function(e) NULL)
 }
 
+# Whether a field says the same as another value of its argument: a table by
+# its rows (a map's names too), the others by their texts
+.tpl_same_value <- function(a, b, type, prm) {
+  if (identical(type, "table")) return(identical(.tpl_table_key(a, prm), .tpl_table_key(b, prm)))
+  identical(as.character(unlist(a)), as.character(unlist(b)))
+}
+
 # The args with one argument set (NULL, or the default itself: taken away)
 .tpl_set_arg <- function(args, prm, value) {
   args <- args %||% list()
   if (is.null(value) || (!isTRUE(prm$required) && identical(value, prm$default)) ||
       (!isTRUE(prm$required) && !is.null(prm$default) && !.is_unset(value) && !.is_unset(prm$default) &&
+       # (a map's names are what it says too: a statistic renamed is an edit)
+       identical(names(value), names(prm$default)) &&
        identical(unname(as.vector(value)), unname(as.vector(prm$default))))) {
     args[[prm$name]] <- NULL
   } else {
@@ -1320,6 +1334,69 @@
   .error_view(conditionMessage(e), t)
 }
 
+# A save that stopped, on screen: that nothing was saved (a save that stops
+# puts the files back, R/save_journal.R), the report it stopped at and the
+# argument as its card's heading names it, then the error.  `p`: the
+# planner that was not saved, `was`: as last saved.
+.save_refused_text <- function(e, p, was = NULL, t = identity) {
+  at <- .save_refused_at(conditionMessage(e), p, was)
+  lead <- if (is.null(at)) {
+    t("Nothing was saved.")
+  } else if (is.null(at$field)) {
+    sprintf(t("Nothing was saved. Report %s:"), at$report)
+  } else {
+    sprintf(t("Nothing was saved. Report %s, %s:"), at$report, .tpl_arg_heading(at$field, t))
+  }
+  # (the field named: what is wrong with its value, not the template and the
+  # argument once more)
+  said <- if (!is.null(at$field)) .arg_error_view(conditionMessage(e), at$field$name, t)
+  paste(lead, said %||% .error_text(e, t))
+}
+
+# What tflspec says of an argument's value, without the template and the
+# argument in front ("template s/t: arg: ...", "who: s/t's arg ..."): NULL
+# when the message is none of these
+.arg_error_view <- function(msg, arg, t = identity) {
+  arg <- gsub("([.])", "\\\\\\1", arg)
+  rest <- sub(sprintf("^template [^ :]+: %s: |^([^ ]+: )?[^ ]+'s %s ", arg, arg), "", msg)
+  if (identical(rest, msg)) return(NULL)
+  .error_by_template(rest, .arg_error_templates, t)
+}
+# (tflspec's checks of an argument by its type)
+.arg_error_templates <- c(
+  "is yes or no (true or false); %s gives %s. Write `%s: yes` or `%s: no`.",
+  "is a number; %s gives %s. Write a number, `%s: 5`.",
+  "is one value (%s); %s gives %s.",
+  "is one of %s; %s gives %s.",
+  "is a list (%s); %s gives %s. Leave %s out for the template's default, or write !unset for none.",
+  "(row %s): %s is needed, the row's id.",
+  "(row %s): %s %s is an analysis id of the template (%s); give the row another id.",
+  "(row %s): %s %s is in two rows; give each row an id of its own.",
+  "(row %s): %s is one of %s; %s gives %s.",
+  "%s is a map ({code: text}).")
+
+# The template report whose own reading gives the error `msg` (the ones
+# changed since the last save first), and the argument (its param) the
+# message names; NULL: none does.
+.save_refused_at <- function(msg, p, was = NULL) {
+  out <- p$spec$outputs
+  ids <- Filter(function(id) !is.null(.tpl_of(p, id)), names(out))
+  same <- vapply(ids, function(id) identical(out[[id]], was$spec$outputs[[id]]), NA)
+  for (id in c(ids[!same], ids[same])) {
+    m <- tryCatch({
+      tflspec::tfl_template_to_spec(out[[id]], p$spec$study)
+      NULL
+    }, error = conditionMessage)
+    if (!identical(m, msg)) next
+    prm <- .tpl_params(.tpl_of(p, id)$name)
+    named <- vapply(prm, function(a) {
+      grepl(paste0(": ", a$name, ":"), msg, fixed = TRUE) || grepl(paste0("'s ", a$name, " "), msg, fixed = TRUE)
+    }, NA)
+    return(list(report = id, field = if (any(named)) prm[[which(named)[1L]]]))
+  }
+  NULL
+}
+
 # The editor step a template's argument is drawn in (#514): "data" (the
 # analysis data: which records), "ard" (what is computed), "content" (how it
 # is shown) or "page" (the page's titles).  A series template's definition
@@ -1469,6 +1546,9 @@ body.rp-switching .rp-report-loading { display: block; }
 body.rp-switching #step ~ .tab-content, body.rp-switching #report_head, #report_head.rp-stale,
 body.rp-switching #tpl_head {
   visibility: hidden; }
+/* a step's card older than the report, until it is drawn (opening the step) */
+.rp-due > * { display: none !important; }
+.rp-due::before { content: attr(data-loading); color: #6c757d; }
 /* an argument at its default reads like any other: its tag says so, no fading;
    only a choice left empty ('(default)', '(not chosen)': no value) stays light */
 .selectize-input .item[data-value=''] {
@@ -1479,7 +1559,6 @@ body.rp-switching #tpl_head {
 .rp-tpl-badge-study { background-color: #198754; color: #fff; }
 .rp-tpl-badge-fallback { background-color: #ffc107; color: #000; }
 .rp-tpl-badge-default { background-color: transparent; color: #495057; border: 1px solid #adb5bd; }
-.rp-tpl-badge-key { background-color: #e9ecef; color: #495057; border: none; }
 .rp-code pre.rp-flow { max-height: none !important; overflow-y: visible; min-height: 0; }
 @keyframes rp-card-flash { 0%, 60% { outline-color: rgba(13,110,253,.85); }
   100% { outline-color: rgba(13,110,253,0); } }
@@ -1543,8 +1622,14 @@ $(document).on('shiny:connected', function() {
   // (a card the server says is as drawn: left as it is, with the focus in it --
   // a template's, or the analysis form after its own edit was applied)
   $(document).on('shiny:value', function(e) {
-    if (/^(tpl_card|ard_stat_ui$)/.test(e.name) && e.value && /rp-keep/.test(e.value.html || '')) e.preventDefault();
+    if (!/^(tpl_card|ard_stat_ui$)/.test(e.name)) return;
+    var html = (e.value && e.value.html) || '';
+    if (/rp-keep/.test(html)) e.preventDefault();
+    // (a step not shown with a change to show: what the page has of it is
+    // covered until it is drawn, on opening it -- never typed in)
+    $(e.target).toggleClass('rp-due', /rp-due/.test(html)).attr('data-loading', document.body.getAttribute('data-loading'));
   });
+  $(document).on('shiny:error', function(e) { $(e.target).removeClass('rp-due'); });
   document.body.setAttribute('data-loading', $('.rp-report-loading').first().text() || 'Loading ...');
   // a template report that makes an ARD (body.rp-ard): its analysis
   // step shows the analysis program's parts in its tabs, else the
@@ -1749,18 +1834,37 @@ $(document).on('shiny:connected', function() {
 # row, which is put under the control) and `extra` (its Revert).  Nothing
 # under the label overlaps the control.
 .tpl_arg_marks_line <- function(w, extra = NULL) {
-  # (in one box: a row put after the field is one of the pieces itself, and
-  # find() looks under the pieces)
-  q <- htmltools::tagQuery(shiny::div(class = "rp-tpl-arg-field", w))
-  marks <- q$find(".rp-tpl-arg-marks")
-  if (!length(marks$selectedTags())) return(w)
-  q$resetSelected()
-  none <- q$find(".none-row")
-  moved <- none$selectedTags()
-  if (length(moved)) none$remove()
-  q$resetSelected()
-  q$find(".rp-tpl-arg-marks")$append(moved, extra)
-  q$allTags()
+  # (walked by hand: htmltools::tagQuery() took a fifth of the time of
+  # drawing a card with many arguments, #1203)
+  has <- function(x, cls) {
+    k <- if (inherits(x, "shiny.tag")) x$attribs[names(x$attribs) %in% "class"]
+    length(k) && cls %in% strsplit(paste(unlist(k), collapse = " "), "[ ]+")[[1L]]
+  }
+  found <- FALSE
+  moved <- list()
+  # the controls taken out, and whether the label's line is there
+  take <- function(x) {
+    if (has(x, "none-row")) {
+      moved[[length(moved) + 1L]] <<- x
+      return(NULL)
+    }
+    if (has(x, "rp-tpl-arg-marks")) found <<- TRUE
+    over(x, take)
+  }
+  put <- function(x) {
+    if (has(x, "rp-tpl-arg-marks")) return(shiny::tagAppendChildren(x, moved, extra))
+    over(x, put)
+  }
+  over <- function(x, f) {
+    if (inherits(x, "shiny.tag")) {
+      x$children <- over(x$children, f)
+    } else if (is.list(x) && (is.null(attr(x, "class")) || inherits(x, "shiny.tag.list"))) {
+      x[] <- lapply(x, f)
+    }
+    x
+  }
+  out <- take(shiny::div(class = "rp-tpl-arg-field", w))
+  if (found) put(out) else w
 }
 
 # The value a report's card draws for an argument (`prm`, its parameter;
@@ -1897,6 +2001,68 @@ $(document).on('shiny:connected', function() {
   }
   b <- tflspec::tfl_template_to_spec(o, sp$study)
   .spec_set_output(p, id, b)
+}
+
+# A card's field with its place marked in the HTML by two comments, so that
+# two drawings of the card can be compared but for the field's value
+# (.tpl_card_but()).  `state`: what is around the value (its badge, its
+# Revert ...), in the first comment.  Only a field that shows its new value
+# as the user left it (`type`, .tpl_type()): a card with another edited is
+# compared whole
+.tpl_arg_plain <- c("text", "number", "flag", "choice", "choices", "var", "vars",
+                    "chips", "levels", "pick", "picks")
+.tpl_arg_marked <- function(ui, a, type, state) {
+  if (!type %in% .tpl_arg_plain) return(ui)
+  shiny::tagList(shiny::HTML(sprintf("<!--rpa:%s:%s-->", a, rlang::hash(state))), ui,
+                 shiny::HTML(sprintf("<!--/rpa:%s-->", a)))
+}
+# A card's HTML without the field of argument `a` (what is around it stays;
+# NULL: with all of them) and without which of its folds are open: the
+# page's own
+.tpl_card_but <- function(html, a = NULL) {
+  html <- gsub("(<details[^>]*?) open(=\"[^\"]*\")?(?=[ >])", "\\1", paste(html, collapse = "\n"), perl = TRUE)
+  if (is.null(a)) return(html)
+  head <- sprintf("<!--rpa:%s:", a)
+  from <- regexpr(head, html, fixed = TRUE)
+  to <- regexpr(sprintf("<!--/rpa:%s-->", a), html, fixed = TRUE)
+  if (from < 0L || to < 0L) return(html)
+  # (the hash is 32 characters)
+  paste0(substr(html, 1L, from + nchar(head) + 31L), substring(html, to))
+}
+
+# Are two cards, as tags (nothing made HTML yet), the same but for the field
+# of argument `a` and for which folds are open?  TRUE only when their HTML
+# would be: everything a field shows -- its value, the choices it offers, its
+# badge -- is in its tags.  FALSE is no answer: the HTML says (.tpl_card_but())
+.tpl_card_same <- function(x, y, a = NULL) {
+  if (identical(x, y)) return(TRUE)
+  if (is.function(x) && is.function(y)) return(.tpl_hook_same(x, y))
+  if (!is.list(x) || !is.list(y) || length(x) != length(y) || !identical(names(x), names(y)) ||
+      !identical(class(x), class(y))) return(FALSE)
+  # (the field between its two marks: the marks say what is around it)
+  if (!is.null(a) && length(x) == 3L && is.character(x[[1L]]) && identical(x[[1L]], y[[1L]]) &&
+      identical(x[[3L]], y[[3L]]) && startsWith(x[[1L]][1L], sprintf("<!--rpa:%s:", a))) return(TRUE)
+  if (inherits(x, "shiny.tag") && identical(x$name, "details") && identical(y$name, "details")) {
+    x$attribs$open <- NULL
+    y$attribs$open <- NULL
+    if (length(x$attribs) != length(y$attribs)) return(FALSE)
+  }
+  for (i in seq_along(x)) if (!.tpl_card_same(x[[i]], y[[i]], a)) return(FALSE)
+  TRUE
+}
+
+# bslib puts functions of its own in a card (its style sheet, the Bootstrap
+# version it asks for), made anew at each call: the same when their code and
+# the plain values they were made with are.  Another package's: not said
+.tpl_hook_same <- function(x, y) {
+  ns <- asNamespace("bslib")
+  if (is.primitive(x) || is.primitive(y) || !identical(topenv(environment(x)), ns) ||
+      !identical(topenv(environment(y)), ns) || !identical(x, y, ignore.environment = TRUE)) return(FALSE)
+  made <- function(f) {
+    e <- environment(f)
+    Filter(is.atomic, mget(sort(ls(e)), envir = e))
+  }
+  identical(environment(x), environment(y)) || identical(made(x), made(y))
 }
 
 # A value a field says that is not its current one but is one a write of it
@@ -2196,7 +2362,9 @@ $(document).on('shiny:connected', function() {
   now <- if (isTRUE(res$making)) shiny::p(class = "small text-muted mb-2", t("Making the datasets \u2026"))
   err <- if (!is.null(res$error)) {
     shiny::p(class = "small text-muted rp-data-note mb-2",
-             t("The data rows could not be made here:"), " ", res$error)
+             t("The data rows could not be made here:"), " ",
+             if (length(res$error) == 1L) res$error else
+               shiny::tags$ul(class = "mb-0", lapply(res$error, shiny::tags$li)))
   }
   obj <- res$objects
   if (!length(obj)) {

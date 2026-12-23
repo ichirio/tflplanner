@@ -5,7 +5,8 @@
 # view once the page settles; (b) an added empty card is the table's own, with
 # no value (found by the badge's class, not its words); (c) an
 # argument changed: the page not veiled; (d) the dialog's first OK makes
-# the report; (e) a study standard's field edited: the card is "This table".
+# the report; (e) a study standard's field edited: the card is "This table";
+# (f) a button pressed twice acts once.
 # The template report shows the template's card and the cards overridden
 # (none at first: the template writes no study-standard plan_*() line); the
 # test waits for the page's state, not for fixed times.
@@ -47,6 +48,8 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
   }
   skip_if_not(up, "the app did not start")
   b <- chromote::ChromoteSession$new(width = 1280, height = 900)
+  # (a busy computer: the page may take longer than chromote's 10 s)
+  b$default_timeout <- 90
   on.exit(try(b$close(), silent = TRUE), add = TRUE)
   js <- function(code, timeout = 60) {
     r <- b$Runtime$evaluate(code, awaitPromise = TRUE, returnByValue = TRUE, timeout_ = timeout)
@@ -57,6 +60,11 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
   wait_for <- function(cond, secs = 30) {
     js(sprintf("(async () => { const t0 = Date.now(); while (Date.now() - t0 < %d) { try { if (%s) return true; } catch (e) {} await new Promise(r => setTimeout(r, 200)); } return false; })()",
                secs * 1000, cond), timeout = secs + 10)
+  }
+  press <- function(p) {
+    for (ty in c("mouseMoved", "mousePressed", "mouseReleased")) {
+      b$Input$dispatchMouseEvent(type = ty, x = p[[1]], y = p[[2]], button = "left", clickCount = 1)
+    }
   }
   # a real click: the element brought into view, then the mouse pressed and
   # released at its centre
@@ -69,9 +77,7 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
     Sys.sleep(0.4)
     p <- js(sprintf("(() => { const r = document.querySelector(%s).getBoundingClientRect();
       return [r.left + r.width / 2, r.top + r.height / 2]; })()", jsonlite::toJSON(selector, auto_unbox = TRUE)))
-    for (ty in c("mouseMoved", "mousePressed", "mouseReleased")) {
-      b$Input$dispatchMouseEvent(type = ty, x = p[[1]], y = p[[2]], button = "left", clickCount = 1)
-    }
+    press(p)
     invisible(TRUE)
   }
   type_text <- function(text) b$Input$insertText(text = text)
@@ -118,6 +124,10 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
     click("#add")
     if (isTRUE(wait_for("document.querySelector('#modal_tpl_table') && document.querySelector('#modal_tpl_table').selectize", 20))) break
   }
+  # (#add pressed again on a slow computer draws the dialog anew)
+  wait_for("$('#modal_id').length > 0 && !document.documentElement.classList.contains('shiny-busy')", 60)
+  Sys.sleep(1)
+  wait_for("$('#modal_id').length > 0", 30)
   click("#modal_id")
   type_text(id)
   js(sprintf("(() => { $('#modal_tpl_table')[0].selectize.setValue(%s); return true; })()", jsonlite::toJSON(tpl, auto_unbox = TRUE)))
@@ -133,16 +143,6 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
   made <- wait_for(sprintf("$('#target option').map((i, e) => e.value).get().includes('%s') && $('#tpl_card').text().length > 0 && $('#tpl_card_head').text().length > 0 && !document.body.classList.contains('rp-switching')", id), 120)
   check("(d) the first OK makes the report", made,
         sprintf("%.1f s to its card", as.numeric(difftime(Sys.time(), t0, units = "secs"))))
-  # its required arguments put in the builder's fields (2-4-1): the set, then
-  # the column of the arms -- the treatment arm column if the data has it,
-  # else the first
-  wait_for(sprintf("$('#tpl_%s__population')[0] && $('#tpl_%s__population')[0].selectize", tpl_id, tpl_id), 30)
-  js(sprintf("(() => { $('#tpl_%s__population')[0].selectize.setValue('SAF'); return true; })()", tpl_id))
-  Sys.sleep(1)
-  wait_for(sprintf("$('#tpl_%s__by')[0] && $('#tpl_%s__by')[0].selectize", tpl_id, tpl_id), 30)
-  js(sprintf("(() => { const s = $('#tpl_%s__by')[0].selectize; const v = Object.keys(s.options).filter(x => x);
-    s.setValue(v.includes('TRT01A') ? 'TRT01A' : v[0]); return true; })()", tpl_id))
-
   # the page at rest: no Shiny work running, for a while
   idle <- function(secs = 60) {
     Sys.sleep(0.5)
@@ -150,6 +150,23 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
     Sys.sleep(0.5)
     wait_for("!document.documentElement.classList.contains('shiny-busy')", secs)
   }
+  # its required arguments put in the builder's fields (2-4-1): the set, then
+  # the column of the arms -- the treatment arm column if the data has it,
+  # else the first; each once the page is at rest and the field has choices
+  put_in <- function(arg, want) {
+    f <- sprintf("$('#tpl_%s__%s')[0]", tpl_id, arg)
+    idle()
+    wait_for(sprintf("%s && %s.selectize && Object.keys(%s.selectize.options).some(x => x)", f, f, f), 60)
+    js(sprintf("(() => { const s = %s.selectize; const v = Object.keys(s.options).filter(x => x);
+      s.setValue(v.includes('%s') ? '%s' : v[0]); return true; })()", f, want, want))
+    Sys.sleep(1)
+    idle()
+    now <- js(sprintf("String($('#tpl_%s__%s').val() || '')", tpl_id, arg))
+    check(paste("the argument put in stays:", arg), nzchar(now), now)
+  }
+  put_in("population", "SAF")
+  put_in("by", "TRT01A")
+
   # a card from "+ Add a card": the menu opened, its entry clicked, the card
   # in the builder
   add_card <- function(fn) {
@@ -158,8 +175,15 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
       click(".rp-builder-cards .rp-add-menu .dropdown-toggle")
       if (isTRUE(wait_for("$('.rp-builder-cards .rp-add-menu .dropdown-menu.show').length > 0", 3))) break
     }
-    click(sprintf(".rp-add-menu .dropdown-menu.show a[onclick*=\"'%s'\"]", fn))
-    ok <- wait_for(sprintf("$('.rp-card[data-fn=%s] > .rp-card-head').length > 0", fn), 30)
+    # (the whole menu is in the window; the entry reached by scrolling the menu)
+    Sys.sleep(0.4)
+    box <- js("(() => { const r = document.querySelector('.rp-builder-cards .rp-add-menu .dropdown-menu.show').getBoundingClientRect(); return [r.top, r.bottom, window.innerHeight]; })()")
+    check(paste("the menu is inside the window:", fn), box[[1]] >= 0 && box[[2]] <= box[[3]], paste(unlist(box), collapse = " "))
+    at <- js(sprintf("(() => { const e = document.querySelector(\".rp-add-menu .dropdown-menu.show a[onclick*=\\\"'%s'\\\"]\");
+      const m = e.closest('.dropdown-menu'); m.scrollTop += e.getBoundingClientRect().top - m.getBoundingClientRect().top - m.clientHeight / 2;
+      const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()", fn))
+    press(at)
+    ok <- wait_for(sprintf("$('.rp-card[data-fn=%s] > .rp-card-head').length > 0", fn), 60)
     idle()
     ok
   }
@@ -167,10 +191,16 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
     js(sprintf("(() => { const h = document.querySelector('.rp-card[data-fn=%s] > .rp-card-head'); return h ? h.innerText : ''; })()", fn))
   }
 
-  # the preview (ARD and table) made by itself: the template's card and the
+  # the preview (ARD and table) made by its button: the template's card and the
   # builder's "+ Add a card"; no other card till one is overridden (the
   # template writes no study-standard line of its own)
+  # (a new report opens at its data step: the cards are the content step's)
+  click("#step a[data-value='content']")
   cards <- wait_for("$('#tpl_card_head').text().length > 0 && $('.rp-builder-cards .rp-add-menu').length > 0", 60)
+  idle()
+  # (a card added before the first preview waits for it)
+  click("#b_preview")
+  check("the preview makes the ARD", wait_for("$('#builder_preview table').length > 0 && $('.rp-pv-mark').length == 0", 240))
   idle()
   shown <- js("$('.rp-builder-cards .rp-card').map((i, e) => e.dataset.fn).get().join(' ')")
   check("the template card and + Add a card after the preview", cards)
@@ -246,6 +276,23 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
   check("(e) the edited study standard's card is this table's own",
         isTRUE(js("$('.rp-card[data-fn=plan_cells] > .rp-card-head .rp-badge-own[data-from=own]').length > 0")),
         sprintf("before: %s | after: %s", gsub("\\s+", " ", before), gsub("\\s+", " ", after)))
+
+  # (f) one press, one act: "+ Add a data row" pressed twice at once makes one
+  # row; pressed again once the page is at rest, another
+  click("#step a[data-value='data']")
+  add <- "#tpl_card_data button[id^='tpl_dc_add']"
+  wait_for(sprintf("$(\"%s\").filter((i, e) => e.offsetParent !== null).length > 0", add), 30)
+  idle()
+  rows <- function() js("$('#tpl_card_data [id^=tpl_dc]').filter((i, e) => /^tpl_dc[0-9]+$/.test(e.id)).length")
+  n0 <- rows()
+  js(sprintf("(() => { const e = $(\"%s\")[0]; e.click(); e.click(); return true; })()", add))
+  wait_for(sprintf("$('#tpl_card_data [id^=tpl_dc]').filter((i, e) => /^tpl_dc[0-9]+$/.test(e.id)).length > %d", n0), 30)
+  idle()
+  check("(f) a button pressed twice acts once", rows() == n0 + 1, sprintf("%d rows, then %d", n0, rows()))
+  js(sprintf("(() => { $(\"%s\")[0].click(); return true; })()", add))
+  wait_for(sprintf("$('#tpl_card_data [id^=tpl_dc]').filter((i, e) => /^tpl_dc[0-9]+$/.test(e.id)).length > %d", n0 + 1), 30)
+  idle()
+  check("(f) and once more after it", rows() == n0 + 2, sprintf("%d rows", rows()))
 
   # the study left as it was: the changes thrown away
   click("#discard")

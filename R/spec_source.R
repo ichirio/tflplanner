@@ -237,11 +237,7 @@
     all_ids <- unique(c(da$output_id, db$output_id))
     all_ids <- all_ids[!is.na(all_ids)]
     for (id in all_ids) {
-      ra <- rows(da, id)
-      rb <- rows(db, id)
-      rownames(ra) <- NULL
-      rownames(rb) <- NULL
-      if (!identical(ra, rb)) ids <- c(ids, id)
+      if (!.same_rows(rows(da, id), rows(db, id))) ids <- c(ids, id)
     }
   }
   unique(ids)
@@ -253,6 +249,8 @@
 # state with no record, a reload) whatever the fingerprints say.
 .adopt_spec <- function(st, home, full = FALSE) {
   s <- .study_from_state(st)
+  # (before any file of the folder is read, #1125)
+  .check_unfinished_save(s$path)
   now <- .spec_fingerprints(s$path)
   diff <- .spec_diff(st$files, now)
   changed <- diff$file[diff$status != "same"]
@@ -302,8 +300,8 @@
   if (!length(chg)) {
     # opened and saved again, copied with other line ends: the same
     # definition, a new fingerprint (no history entry, no notice)
-    .write_state(s, home)
     s <- .spec_attach(s)
+    .write_state(s, home)
     # (a state of an earlier version had no record: nothing to say)
     s$spec <- list(status = if (length(changed) && !is.null(st$files))
       "touched" else "same", files = diff)
@@ -437,6 +435,7 @@
         ifelse(kind == "fig", sprintf(tr("figure %s"), name),
           ifelse(kind == "meta", name, parts)))))
   out[parts == .series_part] <- tr("the study's look (its copy of its series, spec/series/)")
+  out[parts == .levels_part] <- tr("ADaM levels (adam_meta in spec/defaults.yml)")
   out
 }
 
@@ -523,7 +522,7 @@ spec_status <- function(study, home = tflplanner_home()) {
     ext <- tools::file_ext(f)
     to <- file.path(dir, paste0(tools::file_path_sans_ext(basename(f)), "_",
                                 stamp, if (nzchar(ext)) paste0(".", ext)))
-    file.copy(file.path(root, f), to, copy.date = TRUE)
+    .keep_copy(file.path(root, f), to, copy.date = TRUE)
     out <- c(out, to)
   }
   out
@@ -579,8 +578,11 @@ spec_status <- function(study, home = tflplanner_home()) {
 #' Copy the definition files out, and bring an edited copy back
 #'
 #' The usual way to edit a study's definition outside tflplanner (#274):
-#' copy the files out with `export_spec_files()`, edit the copy (in Excel,
-#' renamed as you like), and bring it back with `import_spec_files()`.
+#' copy the files out with `export_spec_files()`, edit the YAML files of the
+#' copy (renamed as you like), and bring it back with `import_spec_files()`.
+#' The copy is YAML files only.  The import from Excel is not available: a
+#' workbook given to an import, on its own or in a zip or folder, stops it
+#' (the message names the workbook).
 #' (Editing `spec/` directly works too: [open_study()] takes it in.)
 #'
 #' `preview_spec_import()` says what an import would do, changing nothing:
@@ -607,8 +609,7 @@ spec_status <- function(study, home = tflplanner_home()) {
 #' @param path `export_spec_files()`: a folder, or a `.zip` file, to write.
 #'   `preview_spec_import()` / `import_spec_files()`: what to bring back --
 #'   a folder (a study folder, its `spec/`, or the files), a `.zip`, or one
-#'   file.  A file is known by what it holds, not its name: a workbook by
-#'   its sheets, `.json` as the ARD definition, a `.yml` with a `study_id`
+#'   file.  A file is known by what it holds, not its name: `.json` as the ARD definition, a `.yml` with a `study_id`
 #'   as `study.yml`, another `.yml` as the figure design of the report its
 #'   name starts with.
 #' @param parts The parts to take in (`preview_spec_import()$parts`
@@ -638,8 +639,8 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
   if (is.null(st)) stop("No study '", .study_id_of(study), "' is registered.",
                         call. = FALSE)
   root <- st$path
-  # the YAML spec's files as they are, and one workbook of their flat parts
-  # (tflspec's) to read and to edit in Excel -- an import takes it back
+  # the YAML spec's files as they are (and, with .xlsx_import on, one
+  # workbook of their flat parts, tflspec's, which an import takes back)
   out <- tempfile("tflplanner-export")
   # (and the study's copy of its series, spec/series/<series>/: the study's
   # look -- its header and footer, font and size, tflspec#1078 -- and the
@@ -649,7 +650,7 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
     dir.create(file.path(out, dirname(f)), recursive = TRUE, showWarnings = FALSE)
     file.copy(file.path(root, f), file.path(out, f), copy.date = TRUE)
   }
-  ok <- tryCatch({
+  ok <- .xlsx_import && tryCatch({
     tflspec::tfl_write_spec_xlsx(root, file.path(out, .flat_xlsx))
     TRUE
   }, error = function(e) FALSE)
@@ -682,6 +683,25 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
 # The import's part of a copy's own copy of a series (an export's
 # spec/series/): the study's look, taken whole or not at all
 .series_part <- "series"
+# ... and of a copy's ADaM levels (defaults.yml `adam_meta:`), which no sheet
+# holds, with the settings that say they are applied (one without the other
+# does nothing): a part when the copy has levels that are not the study's.
+# A copy with none leaves the study's levels and their settings; a backup
+# with none takes them out, as they were then
+.levels_part <- "adam_levels"
+# (`own`, `inc`: the block's lines and the settings, `block` and `keys`)
+.levels_differ <- function(own, inc, backup = FALSE) {
+  if (!length(inc$block)) return(backup && length(own$block) > 0L)
+  !length(own$block) ||
+    !identical(.adam_meta_parse(inc$block), .adam_meta_parse(own$block)) ||
+    !identical(.levels_source(inc$keys), .levels_source(own$keys))
+}
+# (its summary: the variables with levels, before and after)
+.levels_part_summary <- function(own, inc) {
+  n <- function(b) if (length(b)) NROW(.adam_meta_parse(b)$variables) else 0L
+  say <- function(k) sprintf(tr(if (k == 1L) "%d row" else "%d rows"), k)
+  sprintf("%s \u2192 %s", say(n(own$block)), say(n(inc$block)))
+}
 
 # The files of a study folder's copy of its series, relative to the folder
 # (spec/series/<series>/...)
@@ -751,6 +771,13 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
   } else path
   files <- files[!grepl("(^|/)[.](rejected|backup)/", files) &
                    !grepl("(^|/)~[$]", files)]
+  # (the import from Excel is off: a workbook stops the import, one in a zip
+  # or a folder by name, so that it can be taken out)
+  if (!.xlsx_import && any(book <- .is_workbook(files))) {
+    stop(.xlsx_off, if (dir.exists(src)) paste0(
+      " The workbook ", paste(basename(files[book]), collapse = ", "),
+      " is in the copy: take it out, or import the YAML files."), call. = FALSE)
+  }
   rel_of <- function(f) if (dir.exists(src)) substring(f, nchar(src) + 2L) else basename(f)
   # the copy's own copy of a series (an export's spec/series/, a study
   # folder's): the copy is read with it, and it is the part "series" --
@@ -843,8 +870,10 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
     placed <- c(placed, paste0(sp, "/series/"))
   }
   # tflspec's flat workbook: its rows into the YAML files, matched by key
+  # (only with the switch on: `flat` and `old` workbooks are left out above)
+  import_xlsx <- if (.xlsx_import) utils::getFromNamespace("tfl_import_spec_xlsx", "tflspec")
   for (f in flat) {
-    r <- tflspec::tfl_import_spec_xlsx(stage, f, write = TRUE)
+    r <- import_xlsx(stage, f, write = TRUE)
     w <- r$files %||% character()
     w <- substring(normalizePath(w, "/", mustWork = FALSE),
                    nchar(normalizePath(stage, "/")) + 2L)
@@ -908,6 +937,16 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
 # The flat workbook an export adds (tflspec's tfl_write_spec_xlsx())
 .flat_xlsx <- "spec_rows.xlsx"
 
+# THE SWITCH of the import from Excel (tflspec#1473): off.  tflspec does not
+# export tfl_import_spec_xlsx() while it is off, and nothing here calls it;
+# a workbook given to an import stops with `.xlsx_off`, and the export
+# writes YAML files only (no spec_rows.xlsx).  TRUE, with tflspec exporting
+# the function again, brings both back as they were; this is the only place
+# to change in the app (its tests skip while it is FALSE).
+.xlsx_import <- FALSE
+.xlsx_off <- "The import from Excel is not available: edit the YAML files or the app."
+.is_workbook <- function(f) tolower(tools::file_ext(f)) %in% c("xlsx", "xlsm")
+
 # Where a workbook of an earlier tflplanner goes for tflspec's converter: by
 # its sheets
 .old_book_name <- function(f) {
@@ -921,17 +960,23 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
 #' @rdname export_spec_files
 #' @export
 preview_spec_import <- function(study, path, home = tflplanner_home()) {
-  pv <- .preview_import(study, path, home)
+  .preview_files(study, path, home)
+}
+.preview_files <- function(study, path, home, backup = FALSE) {
+  pv <- .preview_import(study, path, home, backup)
   unlink(pv$stage, recursive = TRUE)
   pv$stage <- NULL
   pv
 }
 # (the preview with its stage, the temporary folder the copy was read in:
 # import_spec_files() takes the copy's series from there, then removes it)
-.preview_import <- function(study, path, home) {
+# (`backup`: the copy is one of the study's backups, a restore)
+.preview_import <- function(study, path, home, backup = FALSE) {
   st <- .read_state(.study_id_of(study), home)
   if (is.null(st)) stop("No study '", .study_id_of(study), "' is registered.",
                         call. = FALSE)
+  # (an import reads the folder's files, and changes some before its save)
+  .check_unfinished_save(st$path)
   s <- .study_from_state(st)
   stage <- .stage_import(s$path, path, output_ids(s$planner))
   kept <- FALSE
@@ -942,8 +987,16 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
   parts <- character()
   outputs <- character()
   n <- s
+  levels <- NULL
   if (!.has_errors(problems)) {
     n <- .yaml_normal(s)
+    # (the settings of the levels go with them, not with the study keys; a
+    # backup's block from its own files: the stage holds the study's where
+    # the backup has no such file)
+    own <- list(block = .levels_block(s$path), keys = .levels_keys(n$planner))
+    levels <- list(block = .levels_block(if (backup) path else stage),
+                   keys = .levels_keys(r$planner))
+    r$planner <- .levels_keys_as(r$planner, n$planner)
     parts <- .changed_parts(n, r)
     outputs <- .changed_outputs(n, r, parts)
     if (length(parts)) problems <- rbind(problems, .check_spec(r, outputs))
@@ -953,15 +1006,18 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
         !identical(.series_copy_md5(s$path), .series_copy_md5(stage))) {
       parts <- c(parts, .series_part)
     }
+    if (.levels_differ(own, levels, backup)) parts <- c(parts, .levels_part)
   }
   summary <- .part_summary(n, r, parts)
   if (.series_part %in% parts) summary[parts == .series_part] <- .series_summary(s$path, stage)
+  if (.levels_part %in% parts) summary[parts == .levels_part] <- .levels_part_summary(own, levels)
   kept <- TRUE
   list(parts = parts, labels = .part_labels(parts), outputs = outputs,
        summary = summary,
        problems = problems, ok = !.has_errors(problems),
-       files = attr(stage, "placed"), incoming = r, current = s,
-       stage = as.character(stage))
+       files = attr(stage, "placed"),
+       incoming = r, current = s,
+       levels = levels, stage = as.character(stage))
 }
 
 # What a part is on each side, in a few words -- the rows of a sheet, a
@@ -987,7 +1043,10 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
 #' @export
 import_spec_files <- function(study, path, parts = NULL,
                               home = tflplanner_home()) {
-  pv <- .preview_import(study, path, home)
+  .import_files(study, path, parts, home)
+}
+.import_files <- function(study, path, parts, home, backup = FALSE) {
+  pv <- .preview_import(study, path, home, backup)
   on.exit(unlink(pv$stage, recursive = TRUE), add = TRUE)
   if (!pv$ok) stop(.spec_invalid_condition(pv$problems))
   take <- if (is.null(parts)) pv$parts else intersect(parts, pv$parts)
@@ -997,14 +1056,28 @@ import_spec_files <- function(study, path, parts = NULL,
   # the files as they are, kept before anything changes (the study's copy
   # of its series too, when the copy's comes in)
   backup <- .back_up_spec(s$path, series = series)
-  # (an import that stops changes nothing: the study's copy of its series
-  # put back, and the backup -- of files that did not change -- removed)
+  # (an import that stops changes nothing: its save puts the files back,
+  # the study's copy of its series too, and the backup -- of files that did
+  # not change -- is removed)
   done <- FALSE
-  on.exit(if (!done) .import_undo(s$path, backup, series), add = TRUE)
-  if (series) .series_take(pv$stage, s$path)
+  on.exit(if (!done) .import_undo(s$path, backup), add = TRUE)
   inc <- .study_parts(pv$incoming)
-  for (k in setdiff(take, .series_part)) s <- .set_study_part(s, k, inc[[k]])
-  out <- save_study(s, home = home, spec = "overwrite")
+  for (k in setdiff(take, c(.series_part, .levels_part))) s <- .set_study_part(s, k, inc[[k]])
+  if (.levels_part %in% take) {
+    # (one the copy does not have is taken out, as a cleared choice's is)
+    keys <- pv$levels$keys
+    keys[setdiff(.adam_levels_keys, names(keys))] <- NA_character_
+    s$planner <- .levels_keys_set(s$planner, keys)
+  }
+  out <- .save_study(s, home, spec = "overwrite", first = function() {
+    if (series) .series_take(pv$stage, s$path)
+    # (the copy's levels in the study's file, which the save then keeps)
+    if (.levels_part %in% take) {
+      f <- file.path(s$path, tflspec::.study_path("defaults"))
+      old <- if (file.exists(f)) readLines(f, encoding = "UTF-8", warn = FALSE)
+      writeLines(.set_study_block(old, "adam_meta", pv$levels$block), f, useBytes = TRUE)
+    }
+  })
   done <- TRUE
   out$backup <- backup
   out$spec <- list(status = "imported", parts = take,
@@ -1027,18 +1100,10 @@ import_spec_files <- function(study, path, parts = NULL,
   backup
 }
 
-# An import that stopped (its save rolled back): the study's copy of its
-# series as the backup has it (`series`: the import replaced it), and the
-# backup removed when the definition files are still what it holds -- it
-# keeps nothing the study does not have (spec/.backup/ too, when empty)
-.import_undo <- function(root, backup, series) {
-  if (series) {
-    to <- .series_copy_root(root)
-    unlink(to, recursive = TRUE)
-    if (dir.exists(.series_copy_root(backup))) {
-      file.copy(.series_copy_root(backup), dirname(to), recursive = TRUE, copy.date = TRUE)
-    }
-  }
+# An import that stopped (its save put the files back): the backup removed
+# when the definition files are still what it holds -- it keeps nothing the
+# study does not have (spec/.backup/ too, when empty)
+.import_undo <- function(root, backup) {
   f <- .spec_files(root)
   b <- list.files(backup, recursive = TRUE)
   b <- b[!startsWith(b, paste0(study_layout()[["spec"]], "/series/"))]
@@ -1139,7 +1204,7 @@ list_spec_backups <- function(study, home = tflplanner_home()) {
 preview_spec_backup <- function(study, backup, home = tflplanner_home()) {
   tmp <- .backup_copy(study, backup, home)
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
-  preview_spec_import(study, tmp, home)
+  .preview_files(study, tmp, home, backup = TRUE)
 }
 
 #' @rdname list_spec_backups
@@ -1148,7 +1213,7 @@ restore_spec_backup <- function(study, backup, parts = NULL,
                                 home = tflplanner_home()) {
   tmp <- .backup_copy(study, backup, home)
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
-  import_spec_files(study, tmp, parts = parts, home = home)
+  .import_files(study, tmp, parts, home, backup = TRUE)
 }
 
 # An imported study.yml over the study's own: the incoming one, but the

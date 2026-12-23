@@ -72,6 +72,7 @@
   if (length(o$ard$analyses %||% list())) {
     data$ard <- suppressMessages(tflspec::tfl_build_ard(st, dir = ".", output_id = o$id, save = FALSE))
   }
+  .local_study_rounding(st)
   # (its subjects: the report's analysis set, made from the study, A2)
   fig <- suppressMessages(suppressWarnings(tflspec::tfl_content_run(o, data, study = st)))
   .ai_fig_nothing_drawn(fig, o$id)
