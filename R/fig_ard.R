@@ -129,20 +129,15 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
     })
 }
 
-# The report whose ARD a figure reads from the study ARD (its own id, or
-# the table's), when its code reads one; NA otherwise (none, or an ARD
-# taken in: no definition to follow)
-.fig_ard_need <- function(x, output_id) {
-  if (!identical(report_info(x, output_id)$type, "figure")) return(NA_character_)
-  src <- .fig_ard_source(x, output_id)
-  if (!src$kind %in% c("own", "table")) return(NA_character_)
-  # a step of its own code has it in reach
-  own_code <- .is_code_step(x, output_id, "data") || .is_code_step(x, output_id, "content")
-  # (a value or model item of the report's own reads `ard` in its code)
-  a <- ard_rows(x, "analyses", output_id)
-  if (NROW(a) && any(a$type %in% c("value", "model"))) own_code <- TRUE
-  if (!own_code) return(NA_character_)
-  src$id
+# The reports whose ARD a figure reads: the official run's decision
+# (.batch_reads_one(), R/batch.R -- its own analyses, or its ARD source's
+# report), whether or not its code uses it; character() for none (no ARD, or
+# one taken in: no definition to follow), and for a report that is not a
+# figure.  run_study() makes these ARDs, and a figure is outdated when one is
+.fig_ard_reads <- function(x, output_id) {
+  if (!identical(report_info(x, output_id)$type, "figure")) return(character())
+  r <- .batch_reads_one(x, output_id)
+  unique(r$reads[!is.na(r$reads)])
 }
 
 # whether an analysis item of a figure's report (a model or a value, made by
@@ -168,22 +163,25 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
 .fig_ard_why <- function(study, ids, roots = NULL) {
   p <- study$planner
   out <- stats::setNames(rep("", length(ids)), ids)
-  need <- vapply(ids, function(id) tryCatch(.fig_ard_need(p, id), error = function(e) NA_character_), "")
-  if (all(is.na(need))) return(out)
+  need <- lapply(ids, function(id) tryCatch(.fig_ard_reads(p, id), error = function(e) character()))
+  if (!length(unlist(need))) return(out)
   where <- if (is.null(roots)) rep(study$path, length(ids)) else
     unname(roots[ids])
   for (rt in unique(stats::na.omit(where))) {
     in_rt <- which(where %in% rt)
     st <- .read_ard_status(study, root = rt)
     from <- .report_ard_recorded(rt, ids)
-    for (tb in unique(stats::na.omit(need[in_rt]))) {
+    for (tb in unique(unlist(need[in_rt]))) {
       now <- .ard_hash_accepted(study, tb)
       r <- st[st$output_id == tb, , drop = FALSE]
       made <- nrow(r) > 0L && (is.na(r$error[1L]) || !nzchar(r$error[1L])) &&
         r$definition[1L] %in% now && !isTRUE(.setup_changed(.ard_recorded_setup(r[1L, , drop = FALSE]), study$path))
-      k <- in_rt[need[in_rt] %in% tb]
+      k <- in_rt[vapply(need[in_rt], function(n) tb %in% n, NA)]
       stale <- !made | (!is.na(from[k]) & nzchar(from[k]) & !(from[k] %in% now))
-      out[k[stale]] <- paste0("ard:", tb)
+      k <- k[stale]
+      # (the first of its ARDs that is outdated names it)
+      k <- k[!nzchar(out[k])]
+      out[k] <- paste0("ard:", tb)
     }
   }
   out

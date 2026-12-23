@@ -159,13 +159,10 @@ run_study <- function(study, output_id = NULL, wait = TRUE) {
   # from its definition now (as the official run does, #293); a table's own
   # likewise -- the builder's preview makes its ARD apart and leaves the
   # study ARD as it is (#428), so a table run reads its rows made here
-  # (the figure's: what the official run reads, run_batch()'s one decision --
+  # (the figure's: what the official run reads, run_batch()'s one decision,
   # a figure whose analyses come from its template too, #1368)
-  need <- unique(stats::na.omit(unlist(lapply(ids, function(id) {
-    if (!identical(report_info(p, id)$type, "figure")) return(NA_character_)
-    r <- tryCatch(.batch_reads_one(p, id), error = function(e) NULL)
-    r$reads[!is.na(r$reads)]
-  }))))
+  need <- unique(unlist(lapply(ids, function(id)
+    tryCatch(.fig_ard_reads(p, id), error = function(e) character()))))
   need <- unique(c(need, ids[vapply(ids, function(id)
     identical(report_info(p, id)$type, "table") && .ard_from_definition(p, id), NA)]))
   if (length(need)) {
