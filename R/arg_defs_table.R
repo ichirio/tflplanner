@@ -392,9 +392,12 @@
 }
 
 # a cell's text as its value: NULL when blank
-.tbl_cell_value <- function(txt, kind) {
-  txt <- trimws(paste(as.character(unlist(txt)), collapse = "\n"))
+.tbl_cell_value <- function(txt, kind, printed = FALSE) {
+  raw <- paste(as.character(unlist(txt)), collapse = "\n")
+  txt <- trimws(raw)
   if (!nzchar(txt)) return(NULL)
+  # (a text that prints: the spaces before it are its indent)
+  if (printed && identical(kind, "text")) return(trimws(raw, "right"))
   switch(
     kind,
     r = tflspec::tfl_r(txt),
@@ -472,7 +475,8 @@
   for (r in rows) {
     rec <- list()
     for (j in seq_along(cols)) {
-      v <- .tbl_cell_value(if (j <= length(r)) r[[j]] else "", kinds[[j]])
+      v <- .tbl_cell_value(if (j <= length(r)) r[[j]] else "", kinds[[j]],
+                           printed = cols[[j]] %in% c("text", "label"))
       if (!is.null(v)) rec[[cols[[j]]]] <- v
     }
     if (length(rec)) out[[length(out) + 1L]] <- rec
