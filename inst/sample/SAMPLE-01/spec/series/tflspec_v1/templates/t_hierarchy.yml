@@ -450,7 +450,6 @@ derive:
   hierarchy_rd_and_worst: {if: "{worst_var}", then: "{risk_diff}"}
   # the column header: col_header whole when the report gives it (SR1399), else the one
   # the table's own arguments make (SR1400)
-  hierarchy_header_given: {given: [col_header]}
   hierarchy_header_made:
     value:
       - {line: "1", cols: row_label}
@@ -537,7 +536,7 @@ derive:
   hierarchy_off_total: {if: "{total}", then: "", else: "{total_label}"}
   hierarchy_off_rd: {if: "{risk_diff}", then: "", else: risk_diff}
   col_header_off: {value: ["{hierarchy_off_total}", "{hierarchy_off_rd}"]}
-  hierarchy_header: {if: "{hierarchy_header_given}", then: "{col_header}", else: "{col_header_auto}"}
+  hierarchy_header: {if: "{col_header}", then: "{col_header}", else: "{col_header_auto}"}
   # plan_sort's keys: the overall row, the outer level by its own count (not
   # for one level), the levels' own rows before those under them, then the
   # most frequent first, the label last; the count is the column

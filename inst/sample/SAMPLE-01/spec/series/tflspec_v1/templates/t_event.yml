@@ -355,8 +355,7 @@ derive:
   col_header_keys: {value: "{event_cols}"}
   col_header_must: {value: ""}
   col_header_off: {if: "{total}", then: "", else: "{total_label}"}
-  event_header_given: {given: [col_header]}
-  event_header: {if: "{event_header_given}", then: "{col_header}", else: "{col_header_auto}"}
+  event_header: {if: "{col_header}", then: "{col_header}", else: "{col_header_auto}"}
 data:
   - id: adsl_sub
     from: "{subject_from}"

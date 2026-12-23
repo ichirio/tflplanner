@@ -313,7 +313,6 @@ derive:
   # table's own arguments make (SR1400).  One spanner line a by column (the
   # first's with its N, each other's its own value, as
   # t_shift, SR0918), then the value and change headings.
-  bv_header_given: {given: [col_header]}
   bv_by_first: {first: "{by}"}
   bv_by_rest: {rest: "{by}"}
   bv_header_inner_label: {each: "{bv_by_rest}", from: 2, to: {line: "{index}", cols: row_label}}
@@ -334,7 +333,7 @@ derive:
   col_header_keys: {value: ["{by}", variable]}
   col_header_must: {value: ""}
   col_header_off: {if: "{total}", then: "", else: "{total_label}"}
-  bv_header: {if: "{bv_header_given}", then: "{col_header}", else: "{col_header_auto}"}
+  bv_header: {if: "{col_header}", then: "{col_header}", else: "{col_header_auto}"}
   # plan_empty's arguments, or nothing (no card): the sentence alone, no
   # column header
   bv_empty: {if: "{empty_text}", then: {text: "{empty_text}", position: replace}}
