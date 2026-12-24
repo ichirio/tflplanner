@@ -307,6 +307,9 @@
   got <- stats::setNames(lapply(kinds, read), kinds)
   ard <- got$ard %||% others$ard
   spec <- got$table %||% others$table
+  # (the table rules ask the report sheet whether a report's content is its
+  # own code: no column key and no cells are missed then)
+  if (!is.null(got$table) && !is.null(got$report)) spec$report <- got$report$report
   listings <- got$listing %||% others$listing
   if (!is.null(ard) || !is.null(spec) || !is.null(listings)) {
     facts <- if (!is.null(adam) && !is.null(ard)) {

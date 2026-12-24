@@ -70,6 +70,15 @@ test_that("the AI review of a study gives the Check screen's rows, false ones le
   r <- both()
   expect_identical(r$ai, r$check)
   expect_identical(sub("^(\\S+ \\S+) .*$", "\\1", r$check), c("T02 T-14-1-2", "T09 T-14-3-1"))
+  # a table whose content is its own code has its columns there: no T09
+  f <- file.path(tflspec::.outputs_dir(s$path), "T-14-3-1.yml")
+  x <- readLines(f, encoding = "UTF-8")
+  at <- c(which(x == "content:"), which(x == "tokens:"))
+  code <- c("content: !r |-", "  content <- table_plan(normalize_ard(bign_drop(ard)), cols = \"TRT01A\")")
+  writeLines(c(x[seq_len(at[1L] - 1L)], code, x[at[2L]:length(x)]), f, useBytes = TRUE)
+  r <- both()
+  expect_identical(r$ai, r$check)
+  expect_identical(sub("^(\\S+ \\S+) .*$", "\\1", r$check), "T02 T-14-1-2")
   # the series' style without its cells: T10, of the tables alone
   f <- Sys.glob(file.path(s$path, "spec", "series", "*", "templates", "style_table.yml"))
   x <- readLines(f, encoding = "UTF-8")
