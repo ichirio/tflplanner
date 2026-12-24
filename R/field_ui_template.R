@@ -242,7 +242,12 @@
     # (a def's table, a map or rows: the table field -- a row a line, the
     # template's own rows read only on top; its value the report's rows;
     # a !series default the caller's candidates, shown light, canon 1.39)
-    table = {
+    # (a column header: the column header card's designer, R/srv_header_arg.R)
+    table = if (.tpl_is_header(prm)) {
+      shiny::div(class = "form-group shiny-input-container w-100",
+                 shiny::tags$label(class = "control-label", lab),
+                 shiny::uiOutput(paste0(input_id, "__hdr")))
+    } else {
       ctx <- .tpl_table_ctx(data, dataset, args, params, rows = rows)
       spec <- .tpl_table_spec(prm, ctx, shown, lang)
       shiny::div(class = "form-group shiny-input-container w-100",
