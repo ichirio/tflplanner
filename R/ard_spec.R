@@ -612,7 +612,7 @@ study_ard_rows <- function(study, output_id) {
 # R/ard_fresh.R), or its ARD is made again
 .ard_rows_ready <- function(study, id, st) {
   if (identical(st$state[match(id, st$output_id)], "built")) {
-    return(.work_ard_same(study, id, file.path(study$path, .report_ard_rel(id))))
+    return(.work_ard_same(study, id))
   }
   run <- .ard_run_current(study, id)
   !is.na(run) && .run_ard_same(study, id, run)

@@ -9,8 +9,8 @@
 #                        snapshot.csv (the series' R files),
 #                        session_info.txt (the packages) -- a study copied to
 #                        another PC keeps it
-#   the working folder's by its record of the definition and the setup, and
-#                        by time: none of the rest came after it was made
+#   the working folder's by the app's record of what it was made from
+#                        (.keep_work_ard()); without one, not read
 #   a preview's          by its .ard_print()
 
 # What an ARD is computed with besides the packages its code names: they are
@@ -181,24 +181,26 @@
   .run_packages_same(study, root)
 }
 
-# The working folder's ARD file `f` of a report was made after everything it
-# reads came: the data files, the setup, the series' R files and the packages
-.work_ard_same <- function(study, id, f) {
-  made <- as.numeric(file.info(f)$mtime)
-  if (is.na(made) || .data_newer(study, f)) return(FALSE)
-  # (the setup by the ARD's record, .ard_row_state(); by time without one)
-  st <- .read_ard_status(study)
-  rec <- .ard_recorded_setup(st[st$output_id %in% id, , drop = FALSE][1L, ])
-  r <- c(.setup_series_r_files(study$path), if (!nzchar(rec)) unname(.study_setup_present(study$path)))
-  code <- tryCatch(.ard_code_of(study$planner, id), error = function(e) character())
-  at <- c(if (length(r)) .came_at(r), .ard_packages(study, code)$at)
-  !any(at > made, na.rm = TRUE)
+# The working folder's ARD of a report, made by its program in the app
+# (update_study_ard()): what it was made from (its .ard_print() before the
+# program ran) and its file's md5, kept in tflplanner's home beside the
+# preview's.  Made otherwise -- by the program run in the R console, on
+# another PC -- it has none, and a preview makes its own
+.work_ard_kept <- function(study, id) sub("[.]rds$", "_work.rds", .meta_file(study, id))
+.keep_work_ard <- function(study, id, print) {
+  f <- .work_ard_kept(study, id)
+  ard <- file.path(study$path, .report_ard_rel(id))
+  if (is.null(print) || !file.exists(ard)) return(invisible(unlink(f)))
+  dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+  saveRDS(list(print = print, md5 = .md5_kept(ard)), f)
 }
 
-# A data file of the study came after the file `f` was written
-.data_newer <- function(study, f) {
-  ds <- study$planner$ard$datasets$path
-  ds <- ds[!is.na(ds) & nzchar(ds)]
-  if (!length(ds)) return(FALSE)
-  any(.came_at(.data_file(study$path, ds)) > as.numeric(file.info(f)$mtime), na.rm = TRUE)
+# ... is that one still, and made from what is there now: anything different
+# from its record, not only newer (a delivery may bring an older time)
+.work_ard_same <- function(study, id) {
+  f <- .work_ard_kept(study, id)
+  was <- if (file.exists(f)) tryCatch(readRDS(f), error = function(e) NULL)
+  if (is.null(was$print) || is.null(was$md5)) return(FALSE)
+  identical(was$md5, .md5_kept(file.path(study$path, .report_ard_rel(id)))) &&
+    identical(was$print, .ard_print(study, id))
 }

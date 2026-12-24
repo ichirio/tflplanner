@@ -283,6 +283,9 @@ fetch_ard <- function(study, output_id, timeout = 300,
   if (!nrow(o) || is.na(ard_code)) {
     stop("Report '", output_id, "' has no ARD code yet.", call. = FALSE)
   }
+  # (what it is made from, before it is made: a file replaced meanwhile
+  # leaves it outdated)
+  print <- .ard_print(study, output_id)
   tmp <- tempfile("fetch")
   dir.create(tmp)
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
@@ -409,7 +412,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
   m$source <- if (!is.null(data)) "data" else "ard"
   m$error <- res$error
   m$made <- made
-  m$print <- .ard_print(study, output_id)
+  m$print <- print
   m$log <- log
   f <- .meta_file(study, output_id, home)
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)

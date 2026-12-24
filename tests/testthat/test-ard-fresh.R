@@ -138,25 +138,6 @@ test_that("a preview's ARD, a table's and a figure's, is outdated after each thi
   }
 })
 
-test_that("the working folder's ARD is not read once a data file or a package came after it", {
-  skip_on_cran()
-  local_home()
-  s <- fresh_study()
-  f <- tempfile(fileext = ".rds")
-  saveRDS(1, f)
-  Sys.setFileTime(f, Sys.time() + 60)
-  expect_true(.work_ard_same(s, a_table, f))
-  now <- .installed_now
-  with_mocked_bindings(expect_false(.work_ard_same(s, a_table, f)), .installed_now = function(pkgs) {
-    d <- now(pkgs)
-    d$at[d$package == "cards"] <- as.numeric(Sys.time()) + 120
-    d
-  })
-  Sys.setFileTime(f, Sys.time() - 86400 * 3650)
-  expect_false(.work_ard_same(s, a_table, f))
-  expect_false(.work_ard_same(s, a_table, tempfile()))
-})
-
 test_that("the packages of an ARD: those its code and setup name, the core's, and what these use", {
   expect_identical(.code_packages(c("x <- survival::coxph(y)", "library(emmeans)", "requireNamespace(\"lme4\")", NA)),
                    c("emmeans", "lme4", "survival"))
@@ -179,15 +160,15 @@ test_that("a function of the study's series changed: no ARD made with it before 
   writeLines("own_stat <- function(x) mean(x)", f)
   local_mocked_bindings(.setup_series_r_files = function(root, ...) f)
   root <- fresh_run(s, a_table)
-  work <- tempfile(fileext = ".rds")
-  saveRDS(1, work)
-  Sys.setFileTime(work, Sys.time() + 60)
   print <- .ard_print(s, a_table)
+  work <- file.path(s$path, .report_ard_rel(a_table))
+  dir.create(dirname(work), recursive = TRUE, showWarnings = FALSE)
+  saveRDS(1, work)
+  .keep_work_ard(s, a_table, print)
   expect_true(.run_ard_same(s, a_table, root))
-  expect_true(.work_ard_same(s, a_table, work))
+  expect_true(.work_ard_same(s, a_table))
   writeLines("own_stat <- function(x) median(x)", f)
   expect_false(.run_ard_same(s, a_table, root))
   expect_false(identical(.ard_print(s, a_table), print))
-  Sys.setFileTime(work, Sys.time() - 60)
-  expect_false(.work_ard_same(s, a_table, work))
+  expect_false(.work_ard_same(s, a_table))
 })
