@@ -152,15 +152,15 @@ params:
       number of events, the records, counted at each row of the hierarchy.  Not with
       worst_var or ref_group.
   sort_by:
-    type: enum[frequency|levels]
-    input: pick
-    choices: fixed
+    type: enum[frequency|levels]|map<column,enum[frequency|levels]>
+    input: table
+    columns: {key: {label: {en: "Variable", ja: "変数"}}, value: {label: {en: "Order", ja: "並べ方"}}}
+    choices: from_args(hierarchy)
     default: frequency
     step: content
     tier: other
-    description: How the rows are ordered - frequency, the most frequent first
-      (sort_column picks the count); levels, the code list's order, else the
-      letters'.
+    description: "How the rows are ordered - frequency, the most frequent first (sort_column picks the count); levels, the code list's order, else the letters'. One word for every variable of hierarchy, or a word by variable ({AETOXGR: levels}); a variable not named takes frequency."
+    help: {ja: "行の並べ方。frequency は件数の多い順（件数の列は `sort_column` で選ぶ）、levels はコードリストの順、コードリストが無い変数は文字の順。1 つの値は `hierarchy` のすべての変数に使う。変数ごとにも書ける（例 `{AETOXGR: levels}`）。書かない変数は frequency になる。"}
   col_header_n_data:
     type: string
     input: pick
@@ -576,20 +576,26 @@ derive:
   # most frequent first, the label last; the count is the column
   # sort_column's, or all columns' total
   hierarchy_count: {if: "{sort_column}", then: "[{sort_column}]", else: ""}
-  # (a pair of keys for every outer level, outer first: its own count, then its
-  # name, so that a level's rows stay under it however many levels there are)
-  hierarchy_outer_pairs: {each: "{hierarchy_outer}", from: "{hierarchy_g1_no}", to: ["-n@group{index}{hierarchy_count}", "group{index}"]}
+  # (level by level: a pair of keys for every outer level, outer first -- its
+  # order, frequency its count, levels its name (the code list's order, else
+  # the letters'), then its name, so that a level's rows stay under it; the
+  # innermost level's order last.  sort_by is read in this one line: a word a
+  # variable of hierarchy, frequency for one not named)
+  hierarchy_sort_values: {pick: "{hierarchy}", from: "{sort_by}", else: frequency}
+  hierarchy_sort_outer: {but_last: "{hierarchy_sort_values}"}
+  hierarchy_sort_inner: {last: "{hierarchy_sort_values}"}
+  hierarchy_outer_firsts: {each: "{hierarchy_sort_outer}", from: "{hierarchy_g1_no}", to: "{item}{index}"}
+  hierarchy_outer_counts: {each: "{hierarchy_outer}", from: "{hierarchy_g1_no}", to: {name: "frequency{index}", value: "-n@group{index}{hierarchy_count}"}}
+  hierarchy_outer_names: {each: "{hierarchy_outer}", from: "{hierarchy_g1_no}", to: {name: "levels{index}", value: "group{index}"}}
+  hierarchy_outer_keys: {pairs: ["{hierarchy_outer_counts}", "{hierarchy_outer_names}"], key: name, value: value}
+  hierarchy_outer_first: {pick: "{hierarchy_outer_firsts}", from: "{hierarchy_outer_keys}"}
+  hierarchy_outer_pairs: {each: "{hierarchy_outer_first}", from: "{hierarchy_g1_no}", to: ["{item}", "group{index}"]}
   hierarchy_outer_sort: {unique: "{hierarchy_outer_pairs}"}
-  hierarchy_sort_freq:
-    value: ["{hierarchy_page_sort}", .overall, "{hierarchy_outer_sort}", .depth, "-n{hierarchy_count}", label]
-  # sort_by levels: the code list's order (the ARD's, a factor's levels),
-  # else the letters': the rows as the ARD has them, the levels' own rows
-  # before those under them
-  hierarchy_outer_levels: {each: "{hierarchy_outer}", from: "{hierarchy_g1_no}", to: "group{index}"}
-  hierarchy_sort_levels:
-    value: ["{hierarchy_page_sort}", .overall, "{hierarchy_outer_levels}", .depth]
-  hierarchy_sort: {if: "{sort_by}", is: levels, then: "{hierarchy_sort_levels}", else: "{hierarchy_sort_freq}"}
-  hierarchy_levels_column: {if: "{sort_by}", is: levels, then: "{sort_column}"}
+  hierarchy_inner_sort: {if: "{hierarchy_sort_inner}", is: frequency, then: ["-n{hierarchy_count}", label]}
+  hierarchy_sort:
+    value: ["{hierarchy_page_sort}", .overall, "{hierarchy_outer_sort}", .depth, "{hierarchy_inner_sort}"]
+  # (check: sort_column with no level by frequency)
+  hierarchy_levels_column: {if: "{hierarchy_sort_values}", has: frequency, then: "", else: "{sort_column}"}
 check:
   - fail: {value: "{hierarchy_rd_by_many}"}
     args: [ref_group, by]
