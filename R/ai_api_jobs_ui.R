@@ -75,7 +75,10 @@ ai_api_jobs_panel <- function(ns) {
   runs <- has && any(d$state == "running")
   rest <- if (has && !runs) tryCatch(.ai_api_rest(d$log_dir[1L]), error = function(e) character()) else character()
   waits <- has && any(d$state == "running" & !is.na(d$waiting))
-  why <- if (waits) t("A send is waiting for the network or for new keys. It goes on by itself; stop it with \"Stop the send\".") else
+  wk <- if (waits) d$waiting[d$state == "running" & !is.na(d$waiting)][1L]
+  why <- if (waits) t(if (identical(wk, "keys"))
+    "Waiting for new keys. Put them in at \"0 AI settings\"; the send goes on by itself. To stop it, press \"Stop the send\"."
+    else "Waiting for the network. The send goes on by itself when it is connected. To stop it, press \"Stop the send\".") else
     if (runs) t("A send is going on.") else
     if (!n) t("No requests yet: write them first (Write the requests).") else
       if (is.null(conn)) t("No connection is chosen for this study yet.") else ""
@@ -161,8 +164,10 @@ ai_api_jobs_panel <- function(ns) {
       since <- as.POSIXct(d$waiting_since[i], format = "%Y-%m-%d %H:%M:%S")
       at <- if (is.na(since)) "" else format(since, if (as.Date(since) == Sys.Date()) "%H:%M" else "%m/%d %H:%M")
       shiny::div(class = "text-warning-emphasis", sprintf(
-        t(if (identical(d$waiting[i], "keys")) "Waiting for new keys (since %s)" else "Waiting for the network (since %s)"), at),
-        if (d$resent[i] > 0L) shiny::span(class = "text-muted", sprintf(t(" - sent again: %d (the first send may have been billed too)"), d$resent[i])))
+        t(if (identical(d$waiting[i], "keys"))
+          "Waiting for new keys (since %s). Put new keys in at \"0 AI settings\"; the send goes on by itself."
+          else "Waiting for the network (since %s)"), at),
+        if (d$resent[i] > 0L) shiny::div(class = "text-muted", sprintf(t("Sent again: %d times (what was sent first may have cost money too)"), d$resent[i])))
     } else if (!is.na(d$current[i])) {
       shiny::div(class = "text-muted", sprintf(t("Sending: %s"), d$current[i]))
     }
@@ -172,6 +177,10 @@ ai_api_jobs_panel <- function(ns) {
     # the app's language; any other reason as the error file has it)
     why <- if (identical(d$why[i], "expired")) {
       t("The AWS keys have expired. Put new keys in at \"0 AI settings\", then press \"Send the rest\".")
+    } else if (identical(d$why[i], "waited_network")) {
+      t("The network was not back after 24 hours, so the send was stopped. When it is connected again, press \"Send the rest\".")
+    } else if (identical(d$why[i], "waited_keys")) {
+      t("No new keys after 24 hours, so the send was stopped. Put new keys in at \"0 AI settings\", then press \"Send the rest\".")
     } else if (!is.na(d$reason[i]) && (d$stopped[i] > 0L || d$state[i] %in% "stopped")) d$reason[i]
     # (a later job goes on from this one, `after`: what to do is said under
     # that job, if it stopped too -- here the line would send the user to a

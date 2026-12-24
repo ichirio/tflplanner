@@ -327,8 +327,8 @@ test_that("6-6-1-17-2: a waiting job shows what it waits for and since when (the
   }, {
     h <- as.character(output$api_jobs$html)
     expect_match(h, sprintf("Waiting for the network (since %s)", substr(today, 12L, 16L)), fixed = TRUE)
-    expect_match(h, "sent again: 2 (the first send may have been billed too)", fixed = TRUE)
-    expect_match(h, "A send is waiting for the network or for new keys", fixed = TRUE)
+    expect_match(h, "Sent again: 2 times (what was sent first may have cost money too)", fixed = TRUE)
+    expect_match(h, "Waiting for the network. The send goes on by itself when it is connected. To stop it, press", fixed = TRUE)
     expect_match(h, "Stop the send", fixed = TRUE)
     expect_no_match(h, ">stopped<", fixed = TRUE)
   })
@@ -338,7 +338,7 @@ test_that("6-6-1-17-2: a waiting job shows what it waits for and since when (the
     p <- shiny::reactiveVal(d2)
     session$userData$jobs <- ai_api_jobs_server(input, output, session, path = p, t = identity)
   }, {
-    expect_match(as.character(output$api_jobs$html), "Waiting for new keys (since 12/26 18:05)", fixed = TRUE)
+    expect_match(as.character(output$api_jobs$html), "Waiting for new keys (since 12/26 18:05). Put new keys in at", fixed = TRUE)
   })
   # (its process gone: stopped, never waiting)
   d3 <- wait_view_study(list(kind = "network", since = today), alive = FALSE)
@@ -347,7 +347,46 @@ test_that("6-6-1-17-2: a waiting job shows what it waits for and since when (the
   expect_true(is.na(j3$waiting))
 })
 
-test_that("6-6-1-17-2: the Japanese words of the waiting row", {
+test_that("6-6-1-17-2: the Japanese words of the waiting row and of the send button's reason", {
   expect_identical(sprintf(tr("Waiting for the network (since %s)", "ja"), "18:05"), "ネットワークを待っています（18:05 から）")
-  expect_identical(sprintf(tr("Waiting for new keys (since %s)", "ja"), "12/27 18:05"), "新しいキーを待っています（12/27 18:05 から）")
+  expect_identical(sprintf(tr("Waiting for new keys (since %s). Put new keys in at \"0 AI settings\"; the send goes on by itself.", "ja"), "18:05"),
+                   "新しいキーを待っています（18:05 から）。「0 AI の設定」で新しいキーを入れると、自動で再開します。")
+  expect_identical(sprintf(tr("Sent again: %d times (what was sent first may have cost money too)", "ja"), 2L),
+                   "再送 2 回（先に送った分にも、費用がかかっている場合があります）")
+  expect_identical(tr("Waiting for the network. The send goes on by itself when it is connected. To stop it, press \"Stop the send\".", "ja"),
+                   "ネットワークを待っています。つながると自動で再開します。止めるには「中止」を押してください。")
+  expect_identical(tr("Waiting for new keys. Put them in at \"0 AI settings\"; the send goes on by itself. To stop it, press \"Stop the send\".", "ja"),
+                   "新しいキーを待っています。「0 AI の設定」で入れると、自動で再開します。止めるには「中止」を押してください。")
+})
+
+test_that("6-6-1-17-5: a job stopped after 24 hours of waiting says why in its row, for the network and for keys, in both languages; 'Send the rest' is the filled button", {
+  local_home()
+  for (kind in c("network", "keys")) {
+    d <- withr::local_tempdir()
+    writeLines("study_id: DMY-001", file.path(d, "study.yml"))
+    log <- file.path(d, "ai", "api", "logs", "20261226-100000")
+    dir.create(log, recursive = TRUE)
+    reason <- if (kind == "keys") "the AWS keys have expired (HTTP 403). Stopped: no new AWS keys after 24 hours of waiting." else
+      "Could not connect. Stopped: the network was not back after 24 hours of waiting."
+    status <- c("ok", "stopped")
+    st <- .ai_api_job_fill(list(job = "20261226-100000", study_id = "DMY-001", state = "done", started = "2026-12-26 10:00:00",
+                                ended = "2026-12-27 10:01:00", N = 2L, requests = c("r-1", "r-2"), after = NA_character_), status)
+    st$why <- .ai_api_job_why(data.frame(status = status, reason = c("", reason)))
+    .ai_api_job_write(log, st)
+    j <- tfl_ai_api_jobs(d)
+    expect_identical(j$why, paste0("waited_", kind))
+    for (lang in c("en", "ja")) {
+      h <- as.character(.ai_jobs_table(j, d, shiny::NS("ai"), function(x) tr(x, lang)))
+      expect_match(h, "ai-jobs-why-row", fixed = TRUE)
+      expect_match(h, if (lang == "en") "24 hours" else "24 時間", fixed = TRUE)
+      expect_match(h, if (kind == "keys") (if (lang == "en") "Put new keys in" else "新しいキー") else
+        (if (lang == "en") "network was not back" else "ネットワーク"), fixed = TRUE)
+      expect_match(h, if (lang == "en") "Send the rest" else "残りを送る", fixed = TRUE)
+    }
+    can <- .ai_jobs_can(d, j, identity)
+    expect_identical(length(can$rest), 1L)
+    b <- as.character(.ai_jobs_buttons(can, shiny::NS("ai"), identity))
+    expect_match(b, "btn-outline-primary", fixed = TRUE)   # Send to the AI: outline
+    expect_match(b, "api_rest[^>]*btn-primary|btn btn-sm btn-primary[^>]*api_rest|btn-primary", perl = TRUE)
+  }
 })

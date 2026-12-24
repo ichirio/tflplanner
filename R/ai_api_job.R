@@ -62,7 +62,10 @@
   r <- as.character(out$reason %||% character())
   r <- r[out$status %in% "stopped" & !is.na(r) & nzchar(r)]
   if (!length(r)) return(NULL)
-  list(kind = if (grepl("the AWS keys have expired", r[1L], fixed = TRUE)) "expired" else "other",
+  # (6-6-1-17-5: stopped after 24 hours of waiting, for the network or for keys)
+  list(kind = if (grepl("after 24 hours of waiting", r[1L], fixed = TRUE)) {
+         if (grepl("new AWS keys", r[1L], fixed = TRUE)) "waited_keys" else "waited_network"
+       } else if (grepl("the AWS keys have expired", r[1L], fixed = TRUE)) "expired" else "other",
        text = r[1L])
 }
 
@@ -128,7 +131,7 @@
 #'   `ended`, `n` (requests finished or stopped), `N`, `ok`, `warning`,
 #'   `could_not_fix`, `stopped`, `questions`, `cost_usd`, `after` (the job
 #'   it follows: the rest of it, or the requests its answers change),
-#'   `current` (the request in hand), `log_dir`, `why` (`"expired"`: requests
+#'   `current` (the request in hand), `log_dir`, `why` (`"waited_network"`, `"waited_keys"`: stopped after 24 hours of waiting, 6-6-1-17-5; `"expired"`: requests
 #'   stopped because the AWS keys expired; `"other"`; else `NA`) and `reason`
 #'   (the first stopped request's reason), `waiting` (`"network"` or `"keys"`
 #'   while the job waits, 6-6-1-17; else `NA`), `waiting_since` and `resent`
