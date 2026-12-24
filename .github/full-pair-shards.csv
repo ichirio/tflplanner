@@ -1,0 +1,11 @@
+file,shard
+test-ai-api-run.R,1
+test-ai-api-answers.R,1
+test-i18n-coverage.R,1
+test-ai-api-job.R,1
+test-ai-api-wait.R,1
+test-ai-api-aws-keys.R,1
+test-i18n-files.R,1
+test-ai-api-jobs-view.R,1
+test-i18n-terms.R,1
+test-i18n-no-internal-refs.R,1
