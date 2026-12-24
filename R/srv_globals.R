@@ -15,9 +15,9 @@ utils::globalVariables(c(
   "ard_state_view", "ard_target", "ard_valid", "arg_hint", "argl",
   "arms_id", "ask_id", "bform_drawn", "bid", "bstate", "builder_case",
   "builder_exc_ui", "builder_guard", "builder_rows_ui",
-  "builder_templates", "bump", "cl_lf", "current",
+  "builder_templates", "bump", "current",
   "current_study", "data_choices", "data_counts", "data_files",
-  "data_pill", "data_words", "data_words_list", "den_choices", "dirty",
+  "data_pill", "data_words", "data_words_list", "dataset_columns", "den_choices", "dirty",
   "discard_now", "forms_rebase",
   "do_preview", "do_save", "ds_sub", "exc_ver", "fig_ard_ui", "first_data",
   "first_subjects", "first_subjects_file", "fn_code", "fn_entries",
@@ -33,7 +33,7 @@ utils::globalVariables(c(
   "st_conditions", "st_default", "st_drawn", "st_id", "st_kind",
   "st_method", "st_parent_of", "st_problems", "st_role", "st_row",
   "st_live", "st_revert_btn", "st_row_now", "st_rows", "st_say", "st_write", "stack_form_ui", "stack_inside_note",
-  "start_first_table", "start_sample_run", "study_open", "target",
+  "start_first_table", "start_sample_run", "step_is_code", "study_open", "target",
   "tgt_pick", "to_catalog", "total_on_id", "tpl_head_link", "tpl_modal_ui",
   "tpl_names", "uc_res"
 ))

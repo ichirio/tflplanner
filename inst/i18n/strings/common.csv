@@ -993,8 +993,6 @@
 "The definition files were changed","定義ファイルが変更されています"
 "Column","列"
 "running","実行中"
-"Code lists: the columns of %s's data","コードリスト：%s のデータの列"
-"Code lists","コードリスト"
 "ARD: the populations, one row a population.","ARD：解析対象集団。1 行 = 1 解析対象集団。"
 "The analysis data analysed (a data_id of analysis_data), instead of dataset and population_id: the population is its population; blank: dataset and population_id say it.","解析する解析データ（analysis_data の data_id）。dataset と population_id の代わりに使い、解析対象集団はそのデータのものになる。空欄 = dataset と population_id で指定。"
 "The population: the data is restricted to its subjects; blank: no restriction (population is NULL), or the population of `data`.","解析対象集団：データをその被験者に絞る。空欄 = 絞らない（population は NULL）、または `data` の解析対象集団。"
