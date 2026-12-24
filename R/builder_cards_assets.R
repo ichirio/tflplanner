@@ -858,8 +858,8 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
   }
   $(document).on('focusin', '.rp-card', function() { lightLines(this); });
   // a card's heading (not a button or switch on it): the card marked, its
-  // lines lit, and the first of them brought into view in the code's column
-  // only -- the cards stay where they are
+  // lines lit, and the first of them brought into view in the code's own box
+  // only -- the cards and the page stay where they are
   $(document).on('click', '.rp-card-head', function(e) {
     if ($(e.target).closest('button, input, a, label, .dropdown-menu').length) return;
     var card = $(this).closest('.rp-card')[0];
@@ -868,10 +868,12 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
     $(card).addClass('rp-card-selected');
     lightLines(card);
     var line = $('.rp-ln-hl:visible')[0];
-    var right = line && $(line).closest('.rp-b-right')[0];
-    if (!right || window.innerWidth < 992) return;
-    var l = line.getBoundingClientRect(), r = right.getBoundingClientRect();
-    if (l.top < r.top || l.bottom > r.bottom) right.scrollTop += l.top - r.top - r.height / 3;
+    var box = line && $(line).parents('.rp-preview-col *').filter(function() {
+      return this.scrollHeight > this.clientHeight + 1 && /auto|scroll/.test($(this).css('overflow-y'));
+    })[0];
+    if (!box) return;
+    var l = line.getBoundingClientRect(), r = box.getBoundingClientRect();
+    if (l.top < r.top || l.bottom > r.bottom) box.scrollTop += l.top - r.top - r.height / 3;
   });
   // the Layers menu: a card chosen is opened, selected and brought into view
   $(document).on('click', '.rp-layer-go', function(e) {
