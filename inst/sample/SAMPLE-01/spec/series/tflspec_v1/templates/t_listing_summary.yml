@@ -206,21 +206,54 @@ params:
     tier: usual
     description: A subject's row label ({<variable>}, e.g. {USUBJID}/{AGE}/{SEX}
       with subject_vars AGE and SEX).
-  heading:
-    type: string
-    input: text
-    default: Subject ID
-    step: content
-    tier: usual
-    description: The heading of the row-label column (the subjects').
-  across_heading:
-    type: string
-    input: text
+  col_header:
+    type: rows<line, cols, span, text, align, bold, border_top, border_bottom>
+    input: table
+    columns:
+      line:
+        label: {en: "Line", ja: "行"}
+        type: string
+        input: text
+        description: The header row, a whole number (1 = the top).
+      cols:
+        label: {en: "Columns", ja: "列"}
+        type: string
+        input: text
+        description: "The columns the cell sits on: a name (row_label), .values (every value column), a position or range, or KEY = value."
+      span:
+        label: {en: "Span", ja: "またがり"}
+        type: string
+        input: text
+        description: "Blank: one cell over cols; each: one cell a column; a key's name: one cell per value of that key (a spanner)."
+      text:
+        label: {en: "Text", ja: "テキスト"}
+        type: string
+        input: text
+        description: "What prints, with the tokens {col} {col1} (the column's keys) and {n} {n1} (its N); \\n a line break."
+      align:
+        label: {en: "Align", ja: "位置"}
+        type: string
+        input: text
+        description: "left, center or right; blank for the table's own."
+      bold:
+        label: {en: "Bold", ja: "太字"}
+        type: logical
+        input: pick
+        description: The text in bold.
+      border_top:
+        label: {en: "Line above", ja: "上の線"}
+        type: logical
+        input: pick
+        description: A rule above the cell.
+      border_bottom:
+        label: {en: "Line below", ja: "下の線"}
+        type: logical
+        input: pick
+        description: A rule below the cell.
     default: ~
     step: content
-    tier: usual
-    description: The heading over the columns (e.g. Time Relative to Dose);
-      empty for one heading line.
+    tier: key
+    description: "The whole column header, one row a cell (line, cols, span, text, and align, bold, border_top, border_bottom when wanted). Absent or ~: the header the table's own arguments make (Subject ID over the headings of the columns). Given, it replaces that header whole."
   summary_label:
     type: string
     input: text
@@ -288,16 +321,18 @@ derive:
   ls_statistics: {unique: ["{ls_cell_statistics}", "{statistics}"]}
   # the analyte (if any) and the groups: a page each
   ls_pages: {value: ["{param_var}", "{by}"]}
-  # the column headings: the heading over the values (one line without it)
-  ls_header:
-    if: "{across_heading}"
-    then:
-      lines:
-        - {row_label: "", .values: "{across_heading}"}
-        - {row_label: "{heading}", .values: "{{col}}"}
-      span: [{.values: one}, {.values: each}]
-    else:
-      lines: [{row_label: "{heading}", .values: "{{col}}"}]
+  # the column headings: the values of across
+  ls_header_auto:
+    value:
+      - {line: "1", cols: row_label, text: Subject ID}
+      - {line: "1", cols: .values, span: each, text: "{{col}}"}
+  # the header the table's own arguments make (SR1400), the column variable it must name
+  # (SR1402) and the columns not on the page
+  col_header_auto: {value: "{ls_header_auto}"}
+  col_header_keys: {value: "{across}"}
+  col_header_must: {value: ""}
+  col_header_off: {value: ""}
+  ls_header: {header: "{col_header}", auto: "{col_header_auto}", fit_keys: "{col_header_keys}", fit_must: "{col_header_must}"}
   # a page's name: page_heading, else a token a page column, a line each
   # ("{PARAMCD}\n{TRT01A}"; ls_rb is a closing brace)
   ls_rb: {value: "}}"}
@@ -360,7 +395,7 @@ content:
     id: stub
   - plan_blanks: {first: true, last: true, where: between_parts}
     id: blanks
-  - plan_col_header: "{ls_header}"
+  - plan_col_header: {header: "{ls_header}"}
     id: header
   - plan_empty: "{ls_empty}"
     id: empty
