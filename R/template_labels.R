@@ -34,6 +34,7 @@
   per = "Person-years unit for rates",
   overall = "Overall row label",
   grade = "Grade variable",
+  base_grade = "Baseline grade variable",
   grade_levels = "Grade levels in order",
   grade_in = "Grades as rows or columns",
   data_id = "Analysis data ID",
@@ -269,6 +270,7 @@
   "The subgroup rows, one a subgroup level, after the ALL row." = "Subgroup rows",
   "The group variable; one curve a group." = "Variable that splits the curves",
   "The group variable; a line a group (ADSL's, added to rec_sub)." = "Variable that splits the lines",
+  "The group variable; a colour a group (ADSL's, added to rec_sub)." = "Variable that colours the points",
   "The treatment variable compared." = "Group",
   "The breaks of the time axis (and the times of the number at risk); none - every 3 months, 4 weeks, 1 year or 7 days by the time unit, a longer step when there would be more than 12 steps." = "Time axis ticks"
 )
