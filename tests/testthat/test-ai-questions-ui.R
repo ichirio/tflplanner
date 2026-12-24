@@ -84,7 +84,7 @@ test_that("6-6-6-2: 'Save the answers' calls tfl_ai_api_answer() once with every
     b <- as.character(output$q_buttons$html)
     expect_match(b, "Send again the 1 requests an answer changes", fixed = TRUE)
     st <- lapply(qs$rows(), .ai_questions_state, dirty = FALSE, send = "ae-1", t = identity)
-    expect_match(st[[1L]]$note, "demographics-1 is not sent again", fixed = TRUE)
+    expect_identical(st[[1L]]$note, "Saved. The default as it is.")
     expect_match(st[[3L]]$note, "ae-1 can be sent again", fixed = TRUE)
     # a second press with nothing changed: no call
     session$setInputs(q_save = 2L)
