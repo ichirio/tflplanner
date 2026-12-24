@@ -138,7 +138,7 @@ test_that("6-6-1-13-1, 6-6-1-18: a send that ended with requests stopped is not 
   expect_match(h, "text-bg-warning", fixed = TRUE)
   expect_no_match(h, "text-bg-success", fixed = TRUE)
   expect_match(h, "AWS のキーの有効期限が切れています", fixed = TRUE)
-  expect_match(h, "「残りを送る」", fixed = TRUE)
+  expect_match(h, "rest = TRUE", fixed = TRUE)
   expect_no_match(h, "The connection", fixed = TRUE)
   # nothing got through: "stopped"; another reason: the error file's sentence
   d2 <- jobs_stopped_study(rep("stopped", 3L), c("error: timed out after 600 s", "", ""))
