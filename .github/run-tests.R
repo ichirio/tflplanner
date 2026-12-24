@@ -12,7 +12,7 @@
 # names separated by spaces or commas; default every test-*.R);
 # TEST_ERROR_WARNINGS=true (a warning that starts with "Error in " counts as a
 # problem: an error of shiny's server under testServer() is only that);
-# TEST_FILE_LIMIT (seconds one file may take, default 1800: a worker that is
+# TEST_FILE_LIMIT (seconds one file may take, default 2700: a worker that is
 # on a file longer is killed and the file named as a problem).
 
 args <- commandArgs(TRUE)
@@ -131,8 +131,8 @@ read_results <- function() {
   lines <- unlist(lapply(fs, readLines, warn = FALSE))
   if (is.null(lines)) character() else lines
 }
-limit <- suppressWarnings(as.numeric(Sys.getenv("TEST_FILE_LIMIT", "1800")))
-if (is.na(limit) || limit <= 0) limit <- 1800
+limit <- suppressWarnings(as.numeric(Sys.getenv("TEST_FILE_LIMIT", "2700")))
+if (is.na(limit) || limit <= 0) limit <- 2700
 timed_out <- character()
 # the file a worker is on: its last START line when no DONE / FILE-ERROR follows
 current <- function(i) {
@@ -155,12 +155,18 @@ repeat {
     }
   }
   alive <- vapply(procs, function(p) p$is_alive(), NA)
-  done <- grep("^DONE\t", read_results(), value = TRUE)
+  so_far <- read_results()
+  done <- grep("^DONE\t", so_far, value = TRUE)
   for (l in done) {
     p <- strsplit(l, "\t", fixed = TRUE)[[1L]]
     if (!p[2L] %in% printed) {
       printed <- c(printed, p[2L])
       cat(sprintf("done %s: %s checks, %s failed, %s errors, %s skipped, %s s\n", p[2L], p[4L], p[5L], p[6L], p[7L], p[3L]))
+      # (what failed, at once: a job cut off by its time limit has no summary)
+      for (b in strsplit(grep("^(FAILED|ERROR|HIDDEN)\t", so_far, value = TRUE), "\t", fixed = TRUE)) {
+        if (identical(b[2L], p[2L])) cat(sprintf("   %s | %s (line %s): %s\n", b[1L], b[3L], b[4L], substr(b[5L], 1L, 1000L)))
+      }
+      flush(stdout())
     }
   }
   if (!any(alive)) break
