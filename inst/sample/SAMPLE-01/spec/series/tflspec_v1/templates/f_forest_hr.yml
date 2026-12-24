@@ -265,6 +265,16 @@ params:
     step: content
     tier: other
     description: The arms whose events / subjects are shown, a column each after N; empty for none.
+  ties:
+    type: enum[efron|breslow|exact]
+    input: pick
+    choices: fixed
+    default: efron
+    step: analysis
+    tier: other
+    label: {en: "Tied event times", ja: "同時刻のイベントの扱い"}
+    description: "How the Cox models treat event times that are tied: efron (the default), breslow or exact; the same for every comparison."
+    help: {ja: "Cox モデルで同じ時刻のイベント（タイ）をどう扱うか。efron（既定）、breslow、exact。どの比較にも同じ方法を使う。"}
   hr_header:
     type: string
     input: text
@@ -299,6 +309,7 @@ params:
     description: The number of characters after which an axis title wraps onto a new line
       (the study's figure style, else 50); `!unset` for no wrap.
 derive:
+  ties_args: {if: "{ties}", is: efron, then: "", else: ', method.args = list(ties = "{ties}")'}
   # the Cox model: `strata` in the overall row only (the subgroups' rows are
   # small, and a stratified model of them often cannot be estimated)
   strata_text: {join: "{strata}", sep: ", "}
@@ -350,7 +361,7 @@ analysis:
       - {subgroup: ALL, subgroup_lvl: ALL, where: !r TRUE}
       - "{conditions}"
     where: !r "{where}"
-    args: !r formula = {cox_formula}, method = "coxph", package = "survival", exponentiate = TRUE, conf.level = {conf_level}
+    args: !r formula = {cox_formula}, method = "coxph", package = "survival", exponentiate = TRUE, conf.level = {conf_level}{ties_args}
     post: !r dplyr::mutate(group1 = "subgroup", group1_level = list("{subgroup}"), group2 = "subgroup_lvl", group2_level = list("{subgroup_lvl}"))
     formats: "{formats}"
 content:
