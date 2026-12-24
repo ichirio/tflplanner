@@ -211,8 +211,6 @@ ai_ui <- function(id, lang = "en") {
                          t("0 check only, 1 + the program, 2 + the facts, 3 + the output; None: you run run.R."))),
             shiny::checkboxInput(ns("add"), paste0(t("Add to the earlier requests"), " (add)"),
                                  value = FALSE),
-            shiny::checkboxInput(ns("templates"), paste0(t("Use the templates"), " (templates)"),
-                                 value = TRUE),
             # what the agent may open besides its requests (tflspec's
             # agent_reads, docs, agent_max_reads): none unless chosen here
             shiny::div(
