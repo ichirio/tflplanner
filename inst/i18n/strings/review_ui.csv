@@ -54,6 +54,6 @@
 "review-scope:footnotes","脚注"
 "review-scope:tokens","トークン"
 "review-scope:populations","解析対象集団"
-"review-scope:listings","一覧表"
-"review-scope:listing_cols","一覧表の列"
+"review-scope:listings","Listing"
+"review-scope:listing_cols","Listing の列"
 "review-scope:study","試験"
