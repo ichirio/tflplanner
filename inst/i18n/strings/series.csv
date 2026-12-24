@@ -73,3 +73,6 @@
 "The heading of each statistic of the summary table inside a KM figure's panel, by its name. The default headings of median_ci and hr_ci are made from conf_level (e.g. Median (90% CI)); a heading given wins.","KM 図のパネル内の要約表の各統計量の見出し（名前ごと）。median_ci と hr_ci のデフォルトの見出しは conf_level から作ります（例: Median (90% CI)）。見出しを指定すればそちらが優先。"
 "%d values, %d set in this study","%d 個、この試験で変えた値 %d 個"
 "%d files, %d whose source has changed","%d ファイル、ソースが変わった物 %d 個"
+"The level of every confidence interval (0.95 is 95%).","すべての信頼区間の水準（0.95 は 95%）。"
+"The whole column header, one row a cell (line, cols, span, text, and align, bold, border_top, border_bottom when wanted). Absent or ~: the header the table's own arguments make (the group names over Characteristic and the (N={n}) line). Given, it replaces that header whole.","列見出し全体。1 行が 1 つのセル（line、cols、span、text、必要なら align、bold、border_top、border_bottom）。書かない（または ~）時は、表自身の引数が作る見出し（Characteristic の上に群の名前、その下に (N={n}) の行）。書くとその見出し全体を置き換える。"
+"Response rate","奏効率"

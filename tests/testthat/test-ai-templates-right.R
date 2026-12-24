@@ -7,7 +7,7 @@ right_study <- function(env = parent.frame()) {
   testthat::skip_if_not_installed("haven")
   d <- withr::local_tempdir(.local_envir = env)
   dir.create(file.path(d, "adam"))
-  for (x in c("adsl", "adae", "adlb", "adtte")) {
+  for (x in c("adsl", "adae", "adlb", "adtte", "adrs")) {
     haven::write_xpt(tflspec:::.ai_chr(getExportedValue("tflspec", x)), file.path(d, "adam", paste0(x, ".xpt")))
   }
   tfl_ai_study_init(d, adam = "adam", study_id = "XYZ-ONC-01")
@@ -37,6 +37,7 @@ right_args <- list(
   t_shift = list(population = "SAF", by = "TRT01A"),
   t_listing_summary = list(population = "SAF", by = "TRT01A", from = "ADLB", across = "PARAMCD"),
   t_pk_conc = list(population = "SAF", by = "TRT01A", from = "ADLB", across = "AVISIT"),
+  t_response = list(population = "ITT", by = "TRT01P", param = "BOR"),
   l_records = list(population = "SAF", from = "ADAE",
                    columns = list(list(vars = "USUBJID", label = "Subject"), list(vars = "AEDECOD", label = "Term"))))
 

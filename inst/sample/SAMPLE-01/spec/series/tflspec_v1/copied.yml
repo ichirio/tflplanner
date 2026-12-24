@@ -227,3 +227,10 @@ templates/t_summary.yml:
     template: t_summary
   at: 2026-12-24 14:51:53
   md5: 4186181097afdc2921edb3cbfa8f2c05
+templates/t_response.yml:
+  from:
+    source: package
+    version: 0.0.24.9239
+    template: t_response
+  at: 2026-12-24 17:30:00
+  md5: 2049a686d7f606fbc06306e1142ccf60
