@@ -1,0 +1,35 @@
+# tflspec_v1/templates/t_ae_ser_soc_pt.yml -- a report template: serious treatment-emergent adverse events by SOC and PT
+# as t_hierarchy with only its defaults changed (spec 3-34-3-3).  It adds no
+# processing: the hierarchy (SOC, PT), the order and the cells are t_hierarchy's.
+name: t_ae_ser_soc_pt
+label: Serious adverse events by SOC and PT
+extends: t_hierarchy
+params:
+  by:
+    default: [TRT01A]
+    required: false
+    tier: key
+    unset: stop
+    help:
+      en: "The column variable(s); the groups across.  TRT01A (the actual treatment) by default."
+      ja: "列に並べる群の変数。既定は TRT01A（実際に投与された群）。"
+  col_header:
+    default:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: each, text: "{col}\n(N={n})\nn (%)"}
+      - {line: "2", cols: row_label, text: "System Organ Class\n  Preferred Term"}
+      - {line: "2", cols: .values}
+    help:
+      en: "The whole column header, one row a cell.  By default the groups with their N and n (%) over the value columns, and System Organ Class over Preferred Term above the row labels.  With more than one by column, or a risk difference, the table's own header is used (without the row heading); write the whole header to change it.  ~ is this default; !unset is the plain header (group names only); the layout's own header cannot be got back by one word."
+      ja: "列見出し全体（1 行が 1 つのセル）。デフォルトは、値の列の上に群と N と n (%)、行ラベルの上に System Organ Class と Preferred Term です。by の列が複数の時や、リスク差を付ける時は、表の見出しになります（行の見出しは無し）。変えるには、見出し全体を書きます。~ はこのデフォルトのことで、!unset は簡単な見出し（群の名前だけ）になります。土台のテンプレート自身の見出しは、1 語では戻せません。"
+  where:
+    default: !r 'TRTEMFL == "Y" & AESER == "Y"'
+    description: "A condition on the records rec_sub keeps, as R.  The serious treatment-emergent events (TRTEMFL == \"Y\" and AESER == \"Y\") by default."
+    help:
+      en: "A condition on the records rec_sub keeps, as R.  The serious treatment-emergent events (TRTEMFL == \"Y\" and AESER == \"Y\") by default."
+      ja: "rec_sub に残す記録の条件（R の式）。デフォルトは、治療下で発現した重篤な事象（TRTEMFL == \"Y\" かつ AESER == \"Y\"）です。"
+  any_row_label:
+    default: Subjects with at least one serious TEAE
+    help:
+      en: "The label of the first row, the subjects with at least one event.  Subjects with at least one serious TEAE by default."
+      ja: "最初の行（1 件以上の被験者）のラベル。デフォルトは「Subjects with at least one serious TEAE」です。"

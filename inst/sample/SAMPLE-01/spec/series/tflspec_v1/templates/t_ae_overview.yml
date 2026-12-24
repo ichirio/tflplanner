@@ -1,0 +1,38 @@
+# tflspec_v1/templates/t_ae_overview.yml -- a report template: the overview of
+# treatment-emergent adverse events (TEAEs) as t_event with only its defaults
+# changed (spec 3-34-3-1).  It adds no processing.  The rows are the report's
+# to change: a row written in the report replaces the list.
+# Deaths are the TEAEs with AESDTH == "Y", counted by subjects (not DTHFL, the
+# subjects who died of any cause).
+name: t_ae_overview
+label: Overview of adverse events
+extends: t_event
+params:
+  from:
+    default: ADAE
+    tier: key
+    description: The dataset of the records (the data row rec_sub's from); ADAE by default.
+    help:
+      en: "The dataset of the records (the data row rec_sub's from).  ADAE by default."
+      ja: "記録のデータセット（data の行 rec_sub の from）。デフォルトは ADAE です。"
+  by:
+    default: [TRT01A]
+    required: false
+    tier: key
+    unset: stop
+    help:
+      en: "The column variable(s); the groups across.  TRT01A (the actual treatment) by default."
+      ja: "列に並べる群の変数。既定は TRT01A（実際に投与された群）。"
+  events:
+    required: false
+    tier: key
+    default:
+      - {id: ANY, label: "Any TEAE", where: !r 'TRTEMFL == "Y"'}
+      - {id: REL, label: "Any treatment-related TEAE", where: !r 'TRTEMFL == "Y" & AEREL == "RELATED"'}
+      - {id: SER, label: "Any serious TEAE", where: !r 'TRTEMFL == "Y" & AESER == "Y"'}
+      - {id: DISC, label: "Any TEAE leading to discontinuation", where: !r 'TRTEMFL == "Y" & AEACN == "DRUG WITHDRAWN"'}
+      - {id: DTH, label: "Any TEAE with a fatal outcome", where: !r 'TRTEMFL == "Y" & AESDTH == "Y"'}
+    description: "The rows, one a condition: any TEAE, related, serious, leading to discontinuation, with a fatal outcome (AESDTH), each among the treatment-emergent events (TRTEMFL)."
+    help:
+      en: "The rows, one a condition.  By default: any TEAE, treatment-related (AEREL), serious (AESER), leading to discontinuation (AEACN), with a fatal outcome (AESDTH), each among the treatment-emergent events (TRTEMFL).  Rows written in the report replace the list."
+      ja: "行（1 行が 1 つの条件）。デフォルトは、TEAE あり、関連あり（AEREL）、重篤（AESER）、中止に至った（AEACN）、死亡に至った（AESDTH）で、どれも治療下で発現した事象（TRTEMFL）の中から数えます。帳票に行を書くと、全体が置き換わります。"

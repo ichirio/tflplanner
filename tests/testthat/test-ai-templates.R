@@ -48,7 +48,7 @@ test_that("templates = TRUE / FALSE: the setting at each request's head; FALSE a
   # a table's request names the likely table templates, a figure's the figures'
   t1 <- paste(readLines(file.path(d1, "ai", "requests", "ae-1.md"), encoding = "UTF-8"), collapse = "
 ")
-  expect_match(t1, "- T-14-3-1: none from its title", fixed = TRUE)
+  expect_match(t1, "- T-14-3-1: `tflspec_v1/t_ae_", fixed = TRUE)
   expect_false(grepl("`km`", t1, fixed = TRUE))
   f1 <- paste(readLines(file.path(d1, "ai", "requests", "figure-1.md"), encoding = "UTF-8"), collapse = "
 ")
@@ -235,7 +235,7 @@ test_that("what every request repeats is a file, written once", {
   ae <- paste(readLines(file.path(d1, "ai", "requests", "ae-1.md"), encoding = "UTF-8"), collapse = "\n")
   expect_lt(nchar(ae), 8000)
   expect_match(ae, "Follow `instructions-table.md`", fixed = TRUE)
-  expect_match(ae, "- T-14-3-1: none from its title", fixed = TRUE)
+  expect_match(ae, "- T-14-3-1: `tflspec_v1/t_ae_", fixed = TRUE)
   expect_match(ae, "`adam_summary.md`: name only", fixed = TRUE)
   expect_false(grepl("```yaml", ae, fixed = TRUE))
   expect_false(grepl("### ADSL", ae, fixed = TRUE))

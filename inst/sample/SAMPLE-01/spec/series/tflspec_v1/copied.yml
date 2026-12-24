@@ -171,6 +171,27 @@ templates/style_table.yml:
     template: style_table
   at: 2026-12-17 21:01:46
   md5: 3b906b22ee3ea41bef912193a34fa46b
+templates/t_ae_overview.yml:
+  from:
+    source: package
+    version: 0.0.24.9239
+    template: t_ae_overview
+  at: 2026-12-24 13:29:04
+  md5: 80b8b874c24b8d0a757dad2ad66b32a7
+templates/t_ae_ser_soc_pt.yml:
+  from:
+    source: package
+    version: 0.0.24.9239
+    template: t_ae_ser_soc_pt
+  at: 2026-12-24 13:29:04
+  md5: adb3f95029a33ecec17f8b7dd7a0e26f
+templates/t_ae_soc_pt.yml:
+  from:
+    source: package
+    version: 0.0.24.9239
+    template: t_ae_soc_pt
+  at: 2026-12-24 13:29:04
+  md5: 0b882fd2b2f418d3941004316188bf53
 templates/t_by_visit.yml:
   from:
     source: package
@@ -199,6 +220,13 @@ templates/t_hierarchy.yml:
     template: t_hierarchy
   at: 2026-12-24 11:26:30
   md5: edf37a65c9b87d9cd7e9fc538bb03ad9
+templates/t_lab_by_visit.yml:
+  from:
+    source: package
+    version: 0.0.24.9239
+    template: t_lab_by_visit
+  at: 2026-12-24 13:29:04
+  md5: 381361279c60e5906a9fe458c7d0b223
 templates/t_listing_summary.yml:
   from:
     source: package
