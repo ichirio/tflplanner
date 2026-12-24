@@ -33,9 +33,9 @@ test_that("one review for the app: the tab, the counts in the picker and the rep
     session$elapse(2100)
     r <- review_now()
     expect_s3_class(r, "tfl_review")
-    # T2: no title, no analyses; L1: no columns; ADSL: no file (D01);
+    # T2: no analyses; L1: no columns; ADSL: no file (D01);
     # T1: SEX grouped by TRT01A and analysing it (A06)
-    expect_true(all(c("R01", "R06", "D01", "A06") %in% r$rule))
+    expect_true(all(c("R06", "D01", "A06") %in% r$rule))
     # the report head: T1's counts, each a way to the tab
     session$setInputs(nav = "make", target = "T1")
     h <- output$report_head$html

@@ -397,12 +397,38 @@ spec_card_read <- function(input, id, fn, ctx = list(), defs = spec_card_defs(fn
   if (!any(seen)) return(NULL)
   out <- builder_card_read(input, id, defs, args = setdiff(defs$formals, defs$fixed),
                            logical_false = TRUE)
+  # (a value the argument's definition does not accept: not written, the
+  # spec keeps the last one; the field says what it takes, .card_value_problem())
+  probs <- list()
+  for (k in intersect(setdiff(defs$formals, defs$fixed), names(defs$args))) {
+    if (isTRUE(.input_value(input, paste0(id, "__", k, "__isr"))) ||
+          isTRUE(.input_value(input, paste0(id, "__", k, "__none")))) next
+    # (a number field with text the browser cannot read: its value is blank,
+    # the page says so; what it takes is said, the text cannot be quoted)
+    if (isTRUE(.input_value(input, paste0(id, "__", k, "__bad")))) {
+      pr <- .card_value_problem(fn, k, "?", defs)
+      if (!is.null(pr)) {
+        attr(pr, "value") <- NULL
+        probs[[k]] <- pr
+        out[[k]] <- NULL
+      }
+      next
+    }
+    raw <- .input_value(input, paste0(id, "__", k))
+    if (is.null(raw) || length(raw) != 1L) next
+    pr <- .card_value_problem(fn, k, raw, defs)
+    if (!is.null(pr)) {
+      probs[[k]] <- pr
+      out[[k]] <- NULL
+    }
+  }
   for (k in intersect(names(out), names(defs$args))) {
     out[[k]] <- .form_list_value(out[[k]], defs$args[[k]]$type)
     if (identical(defs$args[[k]]$type, "formula")) out[[k]] <- .formula_text(out[[k]])
     if (isTRUE(defs$args[[k]]$dots)) out[[k]] <- .spec_dots_read(fn, k, out[[k]])
     out[[k]] <- .spec_drawn_r_read(defs$args[[k]], out[[k]])
   }
+  if (length(probs)) attr(out, "problems") <- probs
   out
 }
 
@@ -426,7 +452,9 @@ spec_card_read <- function(input, id, fn, ctx = list(), defs = spec_card_defs(fn
 #' @noRd
 spec_card_args <- function(read, item, fn, defs = spec_card_defs(fn)) {
   eff <- item$args %||% list()
-  for (a in setdiff(union(names(read), intersect(names(eff), defs$formals)), defs$fixed)) {
+  # (a field the definition does not accept: left as the spec has it)
+  refused <- names(attr(read, "problems"))
+  for (a in setdiff(union(names(read), intersect(names(eff), defs$formals)), c(defs$fixed, refused))) {
     lg <- identical(.arg_kind(defs$args[[a]]$type), "logical") && !inherits(read[[a]], "tfl_r") &&
       !.logical_pick(defs$args[[a]])
     new <- read[[a]]

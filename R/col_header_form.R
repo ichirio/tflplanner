@@ -338,10 +338,13 @@ header_split <- function(line, p, tab, auto = NULL) {
   if (!is.null(cell$was)) return(.header_put(line, lay[[p]]$k, .header_parts(cell)))
   own <- unlist(lapply(auto, `[[`, "cells"), recursive = FALSE)
   one <- function(i) {
-    if (i == 1L) return(.header_cell(cell$at[i], cell$text, like = cell))
     a <- Filter(function(x) identical(x$at, cell$at[i]) && !.no_text(x$text), own)
-    if (!length(a)) return(.header_cell(cell$at[i], like = cell))
-    .header_cell(cell$at[i], a[[1L]]$text, a[[1L]]$span, like = cell)
+    # (alone, a value of an inner variable is over columns apart: its cell is
+    # one on each of them)
+    apart <- any(diff(.header_at(cell$at[i], tab)) > 1L)
+    span <- if (length(a)) a[[1L]]$span else if (apart) "each" else NA_character_
+    .header_cell(cell$at[i], if (i == 1L) cell$text else if (length(a)) a[[1L]]$text else NA_character_,
+                 span, like = cell)
   }
   .header_put(line, lay[[p]]$k, lapply(seq_along(cell$at), one))
 }
