@@ -89,6 +89,10 @@
       c(d, file.path(d, list.dirs(file.path(path, d), full.names = FALSE)[-1L]))
     }), use.names = FALSE)
     sub <- sub[!grepl("^runs/[^/]+/data(/|$)", sub, ignore.case = TRUE)]
+    # (a write of ai/decisions.md going on at this moment: its lock folder
+    # and the file beside it are not the study's -- .ai_decisions_lock())
+    files <- files[!grepl("^ai/[.]decisions", files)]
+    sub <- sub[!grepl("^ai/[.]decisions", sub)]
     empty <- vapply(file.path(path, sub), function(d) {
       !length(list.files(d, all.files = TRUE, no.. = TRUE))
     }, NA)
