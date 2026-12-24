@@ -300,6 +300,8 @@ ai_ui <- function(id, lang = "en") {
         .ai_step_title("3", t("Check the SPEC"), "tfl_check_spec"), value = "answers",
         # (the last check: what was taken in, and step 4 to copy it)
         shiny::uiOutput(ns("taken_note")),
+        # the AI's questions and their answers (R/ai_questions_ui.R)
+        ai_questions_panel(ns, t),
         bslib::card(
           bslib::card_header(
             class = "d-flex flex-wrap gap-2 align-items-center",

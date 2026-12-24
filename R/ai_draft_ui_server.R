@@ -35,6 +35,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     ai_settings_server(input, output, session, path, ver, reload_now, dirty, notify, t)
     # step 2's API sends, read only (R/ai_api_jobs_ui.R)
     api_jobs <- ai_api_jobs_server(input, output, session, path, t, guarded)
+    # step 3's questions of the API requests, and their answers (R/ai_questions_ui.R)
+    api_questions <- ai_questions_server(input, output, session, path, t, guarded, jobs = api_jobs$jobs)
     # another study opened (the app opened too): its own check, the one kept
     # from before when the drafts are the same (#1185, .ai_check_kept())
     was <- NULL
@@ -136,10 +138,13 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       n <- .ai_counts(r, collected())
       st <- if (is.null(collected())) NULL else
         paste(sprintf("%s %d", t(.ai_check_level(names(n$status))), n$status), collapse = ", ")
+      # (6-1-5-1: the questions waiting, when the AI asked any)
+      nq <- api_questions$counts()
       shiny::tagList(
         shiny::tags$b(sid),
         paste(c(sprintf(t("%d reports, %d requests"), n$reports, n$requests),
-                sprintf(t("drafts %d / %d"), n$drafts, n$reports), st),
+                sprintf(t("drafts %d / %d"), n$drafts, n$reports), st,
+                if (nq$n) sprintf(t("questions %d (%d not answered)"), nq$n, nq$open)),
               collapse = "  |  "))
     })
 
