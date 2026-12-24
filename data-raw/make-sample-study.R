@@ -10,7 +10,8 @@
 #      the series copied from the installed tflspec (create_sample_study(run = FALSE));
 #   2. with --migrate: converts the SPEC's reports to the form the installed tflspec
 #      reads (data-raw/migrate-col-header.R: heading / value_header / post_header
-#      become col_header) and writes the converted SPEC files back into inst/;
+#      become col_header; then data-raw/full-params.R writes every template report in
+#      full) and writes the converted SPEC files back into inst/;
 #   3. runs every report of the study's SPEC as an official run (run_batch()) with
 #      the clock of the page footers fixed, so that a rebuild with nothing changed
 #      writes the same files;
@@ -47,6 +48,14 @@ if ("--migrate" %in% args) {
               file.path(ship, "spec", "outputs", paste0(id, ".yml")), overwrite = TRUE)
   }
   cat("converted to col_header:", length(changed), "report(s) in inst/sample/DMY-001-SAMPLE/spec/outputs\n")
+  # last: every report on a template in full (its text must not change: the run below
+  # and the drift test show it)
+  full <- local({ source(file.path(repo, "data-raw", "full-params.R"), local = TRUE); full_params(s$path) })
+  for (id in full) {
+    file.copy(file.path(s$path, "spec", "outputs", paste0(id, ".yml")),
+              file.path(ship, "spec", "outputs", paste0(id, ".yml")), overwrite = TRUE)
+  }
+  cat("written in full:", length(full), "report(s)\n")
   s <- open_study(s$path, home = home)
 }
 s <- suppressMessages(save_study(s, home = home))
