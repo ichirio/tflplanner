@@ -1423,7 +1423,12 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       step1_pending$toc_sheet <- NULL
       step1_pending$sheets <- NULL
       step1_from(if (!is.null(x)) from)
-      if (is.null(x)) return(invisible(FALSE))
+      # (no step 1 kept yet: the documents the study already has in ai/docs/ stand in the list
+      # at once, so that nobody adds them a second time)
+      if (is.null(x)) {
+        refs(if (!is.null(p)) .ai_docs_in_study(p) else character())
+        return(invisible(FALSE))
+      }
       shiny::updateTextInput(session, "toc_path", value = x$toc %||% "")
       shiny::updateTextAreaInput(session, "shell_paths", value = paste(x$shells, collapse = "\n"))
       if (length(x$adam)) shiny::updateTextInput(session, "adam_dir", value = x$adam)
