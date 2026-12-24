@@ -16,6 +16,6 @@ tokens:
 page:
   footer:
     '1':
-      left: x = censored.  The number at risk is shown under the curves.
+      left: + = censored.  The number at risk is shown under the curves.
   rtf_page:
     orientation: landscape
