@@ -45,4 +45,4 @@
 "The column header's line of %s is taken out.","列見出しから %s の行を外しました。"
 "Left out of the joined cell: %s","1 つにしたセルに入らない文字: %s"
 "This template has no automatic column header. Add rows and write it.","このテンプレートには、自動の列見出しがありません。行を足して書いてください。"
-"This table has no column header.","この Table には列見出しがありません。"
+"No header is written: the table prints its column names.","見出しは書きません。表の列名がそのまま印刷されます。"

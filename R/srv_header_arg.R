@@ -80,7 +80,7 @@
     say <- function(x) shiny::div(class = "small text-muted", x)
     # (what tflspec says, without its function's name)
     if (!is.null(hda_was$error)) return(say(sub("^[A-Za-z_.]+\\(\\): ", "", hda_was$error)))
-    if (isTRUE(hda_was$none)) return(say(t("This table has no column header.")))
+    if (isTRUE(hda_was$none)) return(say(t("No header is written: the table prints its column names.")))
     tab <- hda_tab(lines)
     if (is.null(tab) || hda_was$old_page) return(say(t("The columns come from the table: make the preview first.")))
     if (!length(lines) || any(vapply(lapply(lines, header_layout, tab), is.null, NA))) {
