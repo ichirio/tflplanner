@@ -853,6 +853,7 @@ app_ui <- function(lang = "en") {
                             if (identical(.rp_scroll_mode, "c")) shiny::tags$script(shiny::HTML(
                               "$(function() { document.body.classList.add('rp-scroll-c'); });")),
                             shiny::tags$script(shiny::HTML(.fit_js)),
+                            shiny::tags$script(shiny::HTML(.keep_typing_js)),
                             shiny::tags$script(shiny::HTML(.unsaved_js)),
                             shiny::tags$script(shiny::HTML(.modal_scroll_js)),
                             shiny::tags$style(shiny::HTML(.dlg_mark_css)),

@@ -106,8 +106,8 @@ templates/f_scatter_ref.yml:
     source: package
     version: 0.0.24.9239
     template: f_scatter_ref
-  at: 2026-12-24 11:32:45
-  md5: bcfe24af005f46b4143b967256d86778
+  at: 2026-12-24 12:33:42
+  md5: 591341a1c85276c08240ca56067fda8a
 templates/f_trend.yml:
   from:
     source: package
