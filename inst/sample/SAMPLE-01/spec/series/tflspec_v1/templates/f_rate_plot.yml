@@ -216,6 +216,7 @@ params:
     tier: other
     description: "The cell template of the risk difference ({estimate}, {conf.low}, {conf.high}; .1f% a percentage with one decimal)."
   risk_diff_header:
+    label: {en: "Heading of the difference", ja: "差の列の見出し"}
     type: string
     input: text
     step: content
