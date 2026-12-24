@@ -240,6 +240,45 @@
   if (is.na(k)) NULL else own[-k]
 }
 
+# Where the values of a report of `template` are written, by tflspec's record
+# of the definition (.tpl_def(): `from`, `chain`, `files`).  A file under
+# the study's folder by its path there; a definition the study has no copy
+# of by its series and name.  Each NULL where the record says nothing:
+# `row(part, id)` a data or analysis row's, `arg(a, key)` an argument's
+# (`key`: "defaults" its value, "params" its declaration), `report(id)` the
+# report's own file, `study(f)` a file of the study's spec folder
+.written_in <- function(study, template) {
+  ns <- function(f) get0(f, envir = asNamespace("tflspec"), inherits = FALSE)
+  f <- ns(".tpl_def")
+  def <- if (is.function(f)) tryCatch(f(template, study$dir), error = function(e) NULL)
+  full <- function(x) normalizePath(x, winslash = "/", mustWork = FALSE)
+  root <- if (length(study$dir)) paste0(full(study$dir), "/")
+  under <- function(x) {
+    x <- full(x)
+    if (length(root) && startsWith(x, root)) substring(x, nchar(root) + 1L)
+  }
+  series <- sub("/.*$", "", template)
+  of <- function(name) {
+    if (length(name) != 1L || is.na(name)) return(NULL)
+    file <- attr(def, "files")[match(name, attr(def, "chain"))]
+    if (!length(file) || is.na(file)) return(NULL)
+    under(file) %||% paste0(series, "/", name)
+  }
+  from <- function(key, id) {
+    x <- attr(def, "from")[[key]]
+    if (id %in% names(x)) of(unname(x[id]))
+  }
+  spec <- function(...) {
+    d <- ns(".spec_dir")
+    file <- if (is.function(d) && length(study$dir)) file.path(d(study$dir), ...)
+    if (length(file) && file.exists(file)) under(file)
+  }
+  list(row = from, arg = function(a, key = "defaults") from(key, a),
+       report = function(id) spec("outputs", paste0(id, ".yml")), study = spec)
+}
+# ... said, for a badge's title
+.written_say <- function(file, lang = "en") if (length(file)) sprintf(tr("Written in %s", lang), file)
+
 # The keys other fields depend on -- those a definition's choices read
 # (from_args(<key>)) or its only_with names: an edit of one draws the cards
 # again (the choices, the fields shown)
@@ -475,18 +514,25 @@
 # without the definitions.
 .dcard_ui <- function(rows, defs, sources_of, lang = "en", template = NULL, drawn = character(),
                       kind_of = function(i) NA_character_, places = list(), param_ui = NULL,
-                      ask = character()) {
+                      ask = character(), written = NULL) {
   if (!is.data.frame(defs) || !nrow(defs)) return(NULL)
   t <- function(x) tr(x, lang)
   kept <- attr(rows, "kept")
   kinds <- .dcard_kinds(defs)
   add <- paste0("+ ", t("Add a data row"))
+  # (the badges of row `r` say the file: its template's, the report's own)
+  tips <- function(r) {
+    if (is.null(written)) return(NULL)
+    c(template = .written_say(written$row("data", r$id), lang),
+      own = .written_say(written$report(written$id), lang))
+  }
   shiny::div(
     class = "rp-dc mb-2",
     lapply(seq_along(rows), function(i) {
-      .dcard_card(rows[[i]], defs, sources_of(i), lang, template, drawn = drawn,
-                  kind = if (is.null(rows[[i]]$tpl)) kind_of(i) else NA_character_,
-                  places = places[[rows[[i]]$cid]], param_ui = param_ui, ask = ask)
+      .with_badge_files(tips(rows[[i]]), .dcard_card(
+        rows[[i]], defs, sources_of(i), lang, template, drawn = drawn,
+        kind = if (is.null(rows[[i]]$tpl)) kind_of(i) else NA_character_,
+        places = places[[rows[[i]]$cid]], param_ui = param_ui, ask = ask))
     }),
     if (length(kept)) shiny::div(
       class = "small text-muted",

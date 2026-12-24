@@ -904,7 +904,8 @@
     drawn = names(.tpl_shown(prm)),
     kind_of = function(i) {
       .dcard_kind(st$rows, i, defs, fresh = tpl_dc_fresh[[paste0(id, "\r", st$rows[[i]]$id)]])
-    }, places = places, param_ui = param_ui, ask = ask), placed = unlist(places, use.names = FALSE))
+    }, places = places, param_ui = param_ui, ask = ask,
+    written = c(.written_in(study, st$tp$name), id = id)), placed = unlist(places, use.names = FALSE))
   }
   # (the report's data: written; `redraw` FALSE: the cards stay as they
   # are, a field typed in keeps its focus)
@@ -1139,6 +1140,22 @@
     # (what the report changes: the rest of what it writes is the template's
     # defaults written out, drawn as defaults are)
     chg <- tflspec::.tpl_changed_args(p$spec$outputs[[id]]$template, study)
+    written <- .written_in(study, tp$name)
+    # (the file the value of argument `a`, marked as `b`, is written in)
+    file_of <- function(a, b) {
+      switch(b,
+             own = , same = written$report(id),
+             study = written$study("defaults.yml"),
+             report = written$study("toc.yml"),
+             fallback = written$arg(a, "params"),
+             written$arg(a) %||% if (!is.null(prm[[a]]$default)) written$arg(a, "params"))
+    }
+    in_file <- function(tag, a, b) {
+      say <- .written_say(file_of(a, b), lang)
+      if (is.null(say)) return(tag)
+      tag$attribs$title <- paste(c(tag$attribs$title, say), collapse = " \u2014 ")
+      tag
+    }
     # where an argument's value is from: one short badge on its label's
     # line, its whole words in the badge's title (.tpl_from_badge())
     from_of <- function(a) {
@@ -1166,18 +1183,20 @@
         if (identical(b$kind, "own") && !is.null(over)) {
           tag <- htmltools::tagAppendAttributes(tag, title = paste(tag$children[[1L]], "\u2014", over))
         }
-        return(tag)
+        return(in_file(tag, a, b$kind))
       }
       own_word <- .report_own_word(kind, t)
       # (tflspec cannot say: the text it was)
       if (identical(og$from, "own")) {
-        return(.tpl_from_badge(own_word, "own", if (!is.null(over)) paste(own_word, "\u2014", over)))
+        return(in_file(.tpl_from_badge(own_word, "own", if (!is.null(over)) paste(own_word, "\u2014", over)),
+                       a, "own"))
       }
       if (identical(og$from, "study")) {
         std <- if (!is.na(og$source)) sprintf(t("Study standard (%s)"), og$source) else t("Study standard")
-        return(.tpl_from_badge(t("Study standard"), "study", paste0(std, ": ", .tpl_show(sv))))
+        return(in_file(.tpl_from_badge(t("Study standard"), "study", paste0(std, ": ", .tpl_show(sv))),
+                       a, "study"))
       }
-      .tpl_from_badge(t("Default"), "default", t("The function's default"))
+      in_file(.tpl_from_badge(t("Default"), "default", t("The function's default")), a, "default")
     }
     # (the series' values, read once and only for a `!series` default)
     series_read <- NULL
