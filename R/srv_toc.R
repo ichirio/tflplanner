@@ -502,7 +502,8 @@
                  unset = t("left out of the report (a template line the TOC does not have)"))
     # (the report's title: t("Title") is the study's)
     info_lab <- c(OUTPUT_LABEL = t("Label"), OUTPUT_TITLE = t("Report title"),
-                  OUTPUT_POPULATION = t("Analysis set text"), OUTPUT_SECTION = t("Section"))
+                  OUTPUT_POPULATION = t("Analysis set text"), OUTPUT_SECTION = t("Section"),
+                  REPORT_LABEL = t("Report label"))
     # an item edited here: the TOC's taken only when ticked (or all)
     choose <- function(input_id) {
       if (use_all) shiny::span(class = "text-primary", t("(the TOC's: all chosen above)"))

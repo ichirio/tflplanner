@@ -569,6 +569,7 @@
 "What separates the stacked variables (listing_col(sep = )); quote it to keep its spaces; blank: the type's (/).","縦に積む変数の区切り（listing_col(sep = )）。空白を残すときは引用符で囲む。空欄 = タイプのデフォルト（/）。"
 "left / center / right (listing_col(align = )); blank: the type's (left).","left / center / right（listing_col(align = )）。空欄 = タイプのデフォルト（left）。"
 "Report title","タイトル"
+"Report label","レポートのラベル"
 "Datasets","データセット"
 "Populations","解析対象集団"
 "The variable (an analysis variable or a column key).","変数（解析変数か列のキー）。"
