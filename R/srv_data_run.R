@@ -123,9 +123,20 @@
     if (!length(i) && !is.null(current())) i <- match(current(), d$output_id)
     d[stats::na.omit(i), , drop = FALSE]
   })
+  # the log shows what was clicked last: a row chosen in one of the two
+  # tables clears the other's choice (a choice cleared says nothing: no loop)
+  log_from <- shiny::reactiveVal("batches")
+  shiny::observeEvent(input$status_rows_selected, {
+    log_from("status")
+    DT::selectRows(DT::dataTableProxy("batches"), NULL)
+  })
+  shiny::observeEvent(input$batches_rows_selected, {
+    log_from("batches")
+    DT::selectRows(DT::dataTableProxy("status"), NULL)
+  })
   output$log <- shiny::renderText({
     bi <- input$batches_rows_selected
-    if (length(bi)) {
+    if (length(bi) && log_from() == "batches") {
       b <- batches()[bi, , drop = FALSE]
       info <- file.path(b$path, "batch.txt")
       run <- file.path(b$path, "run.csv")
@@ -138,7 +149,8 @@
               "note")], right = FALSE, row.names = FALSE))),
         collapse = "\n"))
     }
-    d <- selected_status()
+    # (of several rows chosen, the one chosen last)
+    d <- utils::tail(selected_status(), 1L)
     rv$status_ver
     if (!nrow(d)) {
       return(t("Choose a report to see what its last preview printed, or a run folder to see its run."))

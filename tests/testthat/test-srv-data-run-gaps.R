@@ -173,6 +173,9 @@ test_that("the log: what to do with nothing chosen, a report not run, a run fold
     expect_match(output$log, "Finished : 2026-01-01 10:00:30", fixed = TRUE)
     expect_match(output$log, "programs/tfl/DM.R", fixed = TRUE)
     expect_match(output$log, "seconds", fixed = TRUE)
+    # a report clicked after it: the report's log again, the last of several
+    session$setInputs(status_rows_selected = c(1L, 2L))
+    expect_identical(output$log, "VS has not been run yet.")
   })
 })
 
