@@ -253,7 +253,10 @@
       shiny::div(class = "form-group shiny-input-container w-100",
                  shiny::tags$label(class = "control-label", `for` = input_id, lab),
                  .field_table(input_id, spec, shown, fixed_rows = prm$fixed_rows, lang = lang,
-                              candidates = fc$candidates))
+                              candidates = fc$candidates),
+                 if (isTRUE(prm$no_auto) && !length(prm$default)) shiny::div(
+                   class = "form-text small",
+                   t("This template has no automatic column header. Add rows and write it.")))
     },
     list = {
       txt <- .tpl_list_text(shown, prm)

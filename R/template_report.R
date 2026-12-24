@@ -122,6 +122,10 @@
     hit <- get0(key, envir = .arg_defs_cache, inherits = FALSE)
     if (!is.null(hit) && identical(hit$defs, defs)) return(hit$params)
     p <- .tpl_params_from_defs(defs)
+    # (a header no automatic one stands behind: written in the plain table)
+    for (a in names(p)[vapply(p, .tpl_is_header, NA)]) {
+      p[[a]]$no_auto <- !.tpl_gives_header(name, .tpl_study_dir())
+    }
     assign(key, list(defs = defs, params = p), envir = .arg_defs_cache)
     return(p)
   }

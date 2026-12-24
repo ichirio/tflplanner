@@ -76,7 +76,8 @@
     id <- hda_fid(iid)
     lines <- hda$lines
     say <- function(x) shiny::div(class = "small text-muted", x)
-    if (!is.null(hda_was$error)) return(say(hda_was$error))
+    # (what tflspec says, without its function's name)
+    if (!is.null(hda_was$error)) return(say(sub("^[A-Za-z_.]+\\(\\): ", "", hda_was$error)))
     tab <- hda_tab(lines)
     if (is.null(tab) || hda_was$old_page) return(say(t("The columns come from the table: make the preview first.")))
     if (!length(lines) || any(vapply(lapply(lines, header_layout, tab), is.null, NA))) {
