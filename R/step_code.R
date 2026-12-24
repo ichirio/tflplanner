@@ -98,6 +98,21 @@ set_report_datasets <- function(x, output_id, datasets) {
   identical(type, "figure") && !identical(.fig_ard_source(x, output_id)$kind, "none")
 }
 
+# ... and the code of `step`?  A table's content code also has the `ard` its
+# data part leaves: the program reads the report's ARD there (made by its
+# definition, or taken in), or the data step's own code makes it
+.step_has_ard <- function(x, output_id, step, type = report_info(x, output_id)$type) {
+  if (!identical(type, "table") || !identical(step, "content")) {
+    return(.code_reads_ard(x, output_id, type))
+  }
+  if (.is_code_step(x, output_id, "data")) {
+    # (the rule itself says whether that code makes one: `ard` read after it)
+    r <- tflspec::tfl_check_code(c(step_code(x, output_id, "data"), "ard"), "data", type)
+    return(!any(r$rule %in% "U05"))
+  }
+  .ard_from_definition(x, output_id) || !is.null(.ard_import_of(x, output_id))
+}
+
 # A step's code checked against the rules (tflspec::tfl_check_code()): the
 # review's rows (U01-U05)
 .check_step_code <- function(x, output_id, step) {
@@ -106,7 +121,7 @@ set_report_datasets <- function(x, output_id, datasets) {
   tflspec::tfl_check_code(code, step, report_info(x, output_id)$type,
                           datasets = report_datasets(x, output_id),
                           catalog = x$ard$datasets$dataset,
-                          ard = .code_reads_ard(x, output_id),
+                          ard = .step_has_ard(x, output_id, step),
                           output_id = output_id)
 }
 

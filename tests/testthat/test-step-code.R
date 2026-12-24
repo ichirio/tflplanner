@@ -180,6 +180,22 @@ test_that("the review checks a step's code against the rules", {
   expect_false(any(rr$rule == "R06" & rr$output_id %in% "F-1"))
 })
 
+test_that("U05: a table's own content code has the `ard` its data part leaves, and only then", {
+  u05 <- function(p) "U05" %in% .check_step_code(p, "T-1", "content")$rule
+  p <- set_report_datasets(add_output(with_catalog(), "T-1"), "T-1", "ADSL")
+  p <- set_step_code(p, "T-1", "content", "content <- table_plan(normalize_ard(ard), cols = \"TRT01A\")")
+  # no ARD anywhere: a real fault, still said
+  expect_true(u05(p))
+  # the ARD taken in; the one its definition makes
+  expect_false(u05(use_imported_ard(p, "T-1", "t1.rds")))
+  q <- set_ard_rows(p, "analyses", "T-1", data.frame(
+    analysis_id = "AGE", method = "continuous", dataset = "ADSL", by = "TRT01A", variables = "AGE"))
+  expect_false(u05(q))
+  # its data step's own code: with an `ard`, and without one
+  expect_false(u05(set_step_code(p, "T-1", "data", "ard <- cards::ard_continuous(adsl, variables = AGE)")))
+  expect_true(u05(set_step_code(q, "T-1", "data", "data <- adsl")))
+})
+
 test_that("a report's own code runs out of the app; the line of an error is said", {
   skip_on_cran()
   local_home()

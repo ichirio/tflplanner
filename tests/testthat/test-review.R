@@ -42,6 +42,46 @@ test_that("the sample study has no error and nothing to set by hand", {
   expect_identical(nrow(r0), 0L)
 })
 
+test_that("the AI review of a study gives the Check screen's rows, false ones left out of both (#1404)", {
+  skip_on_cran()
+  s <- .rv_sample()
+  rules <- tflspec::tfl_review_rules()
+  # (the U rules are the app's own look at a step's code)
+  rules <- rules$rule[!rules$area %in% "program"]
+  said <- function(r) sort(paste(r$rule, r$output_id, r$message)[r$rule %in% rules])
+  both <- function() {
+    # (kept rows are by the planner, not by the style's file edited below)
+    .review_memo$planner_key <- NULL
+    list(check = said(study_review(open_study(s$path), data = "none", lang = "en")),
+         ai = said(tfl_ai_review(s$path, write = FALSE)))
+  }
+  # nothing on the sample: no T09 / T10 of its figures and of the tables
+  # whose cells are the series' style, no S01 of the app's own study keys
+  expect_identical(both(), list(check = character(), ai = character()))
+  # real faults, said by both: a label left over, a table without columns
+  edit <- function(id, from, to) {
+    f <- file.path(tflspec::.outputs_dir(s$path), paste0(id, ".yml"))
+    x <- paste(readLines(f, encoding = "UTF-8"), collapse = "\n")
+    expect_true(grepl(from, x, fixed = TRUE))
+    writeLines(sub(from, to, x, fixed = TRUE), f, useBytes = TRUE)
+  }
+  edit("T-14-1-2", "        EOSSTT: Status", "        DCSREAS: Reason\n        EOSSTT: Status")
+  edit("T-14-3-1", "      cols: TRT01A\n", "")
+  r <- both()
+  expect_identical(r$ai, r$check)
+  expect_identical(sub("^(\\S+ \\S+) .*$", "\\1", r$check), c("T02 T-14-1-2", "T09 T-14-3-1"))
+  # the series' style without its cells: T10, of the tables alone
+  f <- Sys.glob(file.path(s$path, "spec", "series", "*", "templates", "style_table.yml"))
+  x <- readLines(f, encoding = "UTF-8")
+  at <- grep("- id: cells", x, fixed = TRUE)
+  expect_match(x[at + 1L], "plan_cells")
+  writeLines(x[-c(at, at + 1L)], f, useBytes = TRUE)
+  r <- both()
+  expect_identical(r$ai, r$check)
+  expect_true(any(grepl("^T10 T-14-1-2 ", r$check)))
+  expect_false(any(grepl("^T[0-9]+ F-", r$check)))
+})
+
 test_that("P01, the deep check: each saved report read back as the programs read it", {
   s <- .rv_sample()
   expect_false(any(study_review(s, data = "none", ard = FALSE, deep = TRUE, lang = "en")$rule == "P01"))

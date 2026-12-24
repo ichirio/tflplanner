@@ -194,6 +194,12 @@
 # keys they say, once
 .ai_folder_sheets <- function(b) {
   ks <- tflspec::.spec_kind_sheets()
+  # (the app's own settings are no keys of tflspec's study sheet, which its
+  # constructors would stop on: left out as in .review_planner())
+  for (k in c("ard", "table")) {
+    d <- b[[k]]$study
+    if (NROW(d)) b[[k]]$study <- d[!d$key %in% .study_app_only_settings, , drop = FALSE]
+  }
   ard <- unclass(tflspec::tfl_ard_spec(b$ard))
   tab <- unclass(tflspec::tfl_table_spec(b$table))
   lst <- unclass(tflspec::tfl_listing_spec(b$listing, check = FALSE))
@@ -563,10 +569,12 @@
       br <- .ai_review_book(f, toc, adam, others, cat, metadata = metadata,
                             printed = .ai_printed_titles(dir))$rows
       figs <- .ai_folder_figures(dir)
+      # (read at most once, when a finding asks: .review_no_false_rows())
+      delayedAssign("cells", .ai_folder_cells(dir))
       for (r in br) {
         # the assumptions are the folder's own file
         r <- r[!r$rule %in% c("K01", "K02", "K08", "K09"), , drop = FALSE]
-        r <- .ai_no_table_rules_on_figures(r, figs)
+        r <- .review_no_false_rows(r, figs, cells)
         if (!nrow(r)) next
         r$sheet <- vapply(seq_len(nrow(r)), function(i)
           .ai_yaml_place(r$sheet[i], r$output_id[i]), "")
@@ -594,15 +602,11 @@
   unname(ids[!is.na(ids)])
 }
 
-# tflspec's rules of a table (the catalog's area "table": the column key
-# T09, the cells T10 ...) read every report with analyses as a table; a
-# figure on a template that reads its ARD has analyses and is no table, so
-# those rules' findings on a figure are not about it
-.ai_no_table_rules_on_figures <- function(r, figures) {
-  if (!length(figures) || !is.data.frame(r) || !nrow(r)) return(r)
-  rules <- tflspec::tfl_review_rules()
-  tbl <- rules$rule[rules$area %in% "table"]
-  r[!(r$rule %in% tbl & r$output_id %in% figures), , drop = FALSE]
+# The cells of a study folder's copy of its series' style_table, as
+# .cells_study() gives an open study's; none when the folder does not read
+.ai_folder_cells <- function(dir) {
+  st <- tryCatch(suppressMessages(tflspec::tfl_read_study_spec(dir)), error = function(e) NULL)
+  if (is.null(st)) list() else .cells_study(list(spec = list(study = st)))
 }
 
 # The titles a study folder's reports print where the series' header
