@@ -159,7 +159,11 @@ ai_questions_panel <- function(ns, t) {
       shiny::tags$label(class = "small aq-filter mb-0",
                         shiny::tags$input(type = "checkbox", class = "form-check-input"), " ",
                         t("Not answered only")),
-      shiny::uiOutput(ns("q_buttons"), inline = TRUE)),
+      # (8-7-7: until the count and the buttons are there, a turning mark in
+      # their place)
+      shiny::span(id = ns("q_buttons"), class = "shiny-html-output",
+                      shiny::span(class = "spinner-border spinner-border-sm text-secondary", role = "status"),
+                      shiny::span(class = "small text-muted ms-1", t("Reading the questions")))),
     bslib::card_body(
       class = "py-2",
       shiny::div(
@@ -259,12 +263,13 @@ ai_questions_panel <- function(ns, t) {
   }
   if (dirty) return(list(cls = list("aq-dirty"), note = t("Not saved yet")))
   if (!isTRUE(r$answered)) return(list(cls = list(), note = ""))
+  # (whether a request goes again is said at its rows with another answer,
+  # and beside the button: a row saved with its default says only that)
+  differs <- isTRUE(r$blocker) || !isTRUE(.ai_api_same(r$saved, r$def))
   list(cls = list("aq-answered"),
-       note = if (r$request %in% send) {
-         sprintf(t("Saved. An answer differs from the default: %s can be sent again."), r$request)
-       } else {
-         sprintf(t("Saved. The default as it is: %s is not sent again."), r$request)
-       })
+       note = if (differs && r$request %in% send) {
+         sprintf(t("Saved. It differs from the default: %s can be sent again."), r$request)
+       } else if (differs) t("Saved.") else t("Saved. The default as it is."))
 }
 
 # The list "answered before" (6-6-6-4-2): the answers whose question is no
@@ -404,7 +409,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
         if (is.null(rows[[k]])) {
           count <<- count + 1L
           rows[[k]] <<- list(n = count, request = q$request[i], id = q$id[i], answered = q$answered[i],
-                             saved = saved, gone = FALSE)
+                             saved = saved, gone = FALSE, blocker = q$blocker[i], def = q$default_taken[i])
           fresh[[length(fresh) + 1L]] <- .ai_questions_row(ns, count, q[i, , drop = FALSE], t)
         } else {
           flush()
