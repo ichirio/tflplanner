@@ -43,4 +43,7 @@ page:
         1.0.
     '6':
       left: Subjects are analysed according to the treatment actually received.
+    '7':
+      left: System organ classes and preferred terms are sorted by descending frequency
+        in the Drug A 20 mg group.
 

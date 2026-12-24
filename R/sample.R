@@ -31,7 +31,10 @@
 #' sample's table of contents lists (demographics, adverse events, laboratory
 #' tables, a Kaplan-Meier figure and a listing), the ADaM data, the study's
 #' copy of the template series, and the results of one official run of every
-#' report, so the study opens with its reports made and current.  Changing a
+#' report, so the study opens with its reports made and current.  The page
+#' footers of those results show a fixed time (24Dec2026 09:00, on purpose: a
+#' rebuild of the results without a change gives the same files); the Runs
+#' tab shows the time the study was made.  Changing a
 #' report's SPEC marks that report, and no other, to be made again.
 #'
 #' With `run = FALSE` the study is made without its results: the SPEC and the
@@ -111,7 +114,7 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
   # (the finished sample's results are put in after its programs: they are
   # no part of its SPEC)
   files <- list.files(src, recursive = TRUE, all.files = TRUE)
-  files <- files[!grepl("^results/|^series-edits[.]yml$", files)]
+  files <- files[!grepl("^results[.]zip$|^series-edits[.]yml$", files)]
   for (f in files) {
     to <- if (identical(f, paste0(kind, ".Rproj"))) paste0(study_id, ".Rproj") else f
     dir.create(file.path(path, dirname(to)), recursive = TRUE,
@@ -274,9 +277,11 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
 
 # ---- the finished sample's results -------------------------------------------
 #
-# inst/sample/DMY-001-SAMPLE/results/ holds what one official run of the
+# inst/sample/DMY-001-SAMPLE/results.zip holds what one official run of the
 # reports made: ard/report/<id>.rds and <id>.csv (a report's ARD and its
-# record) and tfl/<file>.rtf.  create_sample_study() puts them where an
+# record) and tfl/<file>.rtf.  (One zip: about a fifth of the size; unpacked
+# here with utils::unzip().  The time in the footers is the fixed one of the
+# build, so that a rebuild without a change gives the same file.)  create_sample_study() puts them where an
 # official run leaves them, in a batch folder (runs/<date>_<time>_all/), and
 # writes the fingerprints of THIS study's files into the records, with the
 # functions the app reads them with: the definition's (.ard_hash_now()), the
@@ -289,7 +294,10 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
   p <- study$planner
   root <- study$path
   lay <- study_layout()
-  res <- file.path(src, "results")
+  res <- tempfile("sample-results")
+  dir.create(res)
+  on.exit(unlink(res, recursive = TRUE), add = TRUE)
+  utils::unzip(file.path(src, "results.zip"), exdir = res)
   ids <- p$outputs$output_id
   info <- lapply(stats::setNames(ids, ids), function(id) report_info(p, id))
   stamp <- format(Sys.time(), "%Y%m%d_%H%M%S_all")

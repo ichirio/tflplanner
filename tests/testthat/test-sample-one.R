@@ -5,6 +5,19 @@
 
 one_sample <- function() system.file("sample", "DMY-001-SAMPLE", package = "tflplanner")
 
+# the shipped results, unpacked (once a session)
+one_sample_results <- local({
+  d <- NULL
+  function() {
+    if (is.null(d) || !dir.exists(d)) {
+      d <<- tempfile("sample-results")
+      dir.create(d)
+      utils::unzip(file.path(one_sample(), "results.zip"), exdir = d)
+    }
+    d
+  }
+})
+
 # the ids of the shipped SPEC's table of contents
 one_sample_ids <- function() {
   toc <- yaml::read_yaml(file.path(one_sample(), "spec", "toc.yml"))$outputs
@@ -77,6 +90,7 @@ test_that("the sample's data are written once: the AI sample's, not shipped twic
   skip_on_cran()
   # nothing of the data in the shipped study ...
   shipped <- list.files(one_sample(), recursive = TRUE)
+  expect_true("results.zip" %in% shipped)
   expect_false(any(grepl("(^|/)data/|[.](xpt|rds|sas7bdat)$", shipped) &
                      !grepl("^results/ard/report/", shipped)))
   # ... and the finished study's files are the AI sample's (the same data: a transport
@@ -104,7 +118,7 @@ test_that("nothing shipped holds a path of this PC, a log or a build's own time"
     }
   }
   # the footer of a result names the program as a study has it
-  rtf <- list.files(file.path(one_sample(), "results", "tfl"), "[.]rtf$", full.names = TRUE)
+  rtf <- list.files(file.path(one_sample_results(), "tfl"), "[.]rtf$", full.names = TRUE)
   expect_gt(length(rtf), 0L)
   txt <- paste(readLines(rtf[1L], warn = FALSE), collapse = "\n")
   expect_match(txt, "programs/tfl/", fixed = TRUE)
@@ -114,8 +128,9 @@ test_that("the sample's size stays small enough to grow with its reports", {
   skip_on_cran()
   sz <- sum(file.size(list.files(one_sample(), recursive = TRUE, full.names = TRUE)))
   n <- length(one_sample_ids())
-  # about 5 MB for 25 reports (8 reports: under 2 MB, and not more a report)
-  expect_lt(sz, 0.25e6 * max(n, 8L))
+  # the results are one zip: about 1 MB for 25 reports (8 reports: under 0.8 MB, and not more a report)
+  expect_lt(sz, 0.1e6 * max(n, 8L))
+  expect_lt(file.size(file.path(one_sample(), "results.zip")), 0.04e6 * max(n, 8L))
 })
 
 test_that("no finished answer reaches the AI sample's kit or the folders the AI reads", {
@@ -136,7 +151,7 @@ test_that("no finished answer reaches the AI sample's kit or the folders the AI 
   md5_ans <- unname(tools::md5sum(answers))
   expect_length(intersect(md5_seen, md5_ans), 0L)
   # (a report's SPEC or result by its place and name)
-  expect_false(any(grepl("(^|/)results/(ard|tfl)/", seen)))
+  expect_false(any(grepl("(^|/)results/(ard|tfl)/|results[.]zip$", seen)))
   expect_false(any(grepl("(^|/)spec/outputs/[0-9][^/]*[.]yml$", seen)))
   expect_false(any(grepl("[.]rtf$", seen)))
   # the answers' own text is not in any text file there
@@ -160,7 +175,7 @@ test_that("setup_tflplanner(sample = TRUE) adds the sample once", {
 test_that("the numbers of two tables are the data's, as values labelled by arm", {
   skip_on_cran()
   ard <- function(id) {
-    as.data.frame(readRDS(file.path(one_sample(), "results", "ard", "report", paste0(id, ".rds"))))
+    as.data.frame(readRDS(file.path(one_sample_results(), "ard", "report", paste0(id, ".rds"))))
   }
   by_arm <- function(a) {
     x <- stats::setNames(as.numeric(unlist(a$stat)), as.character(unlist(a$group1_level)))

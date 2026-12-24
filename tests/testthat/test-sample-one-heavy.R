@@ -49,7 +49,9 @@ test_that("the shipped results are what the SPEC and the templates make now", {
     x <- gsub("[0-9]{2}[A-Z][a-z]{2}[0-9]{4} +[0-9]{2}:[0-9]{2}", "<time>", x)
     gsub("[0-9a-f]{200,}", "<picture>", x)
   }
-  shipped <- system.file("sample", "DMY-001-SAMPLE", "results", "tfl", package = "tflplanner")
+  shipped <- tempfile("shipped")
+  utils::unzip(system.file("sample", "DMY-001-SAMPLE", "results.zip", package = "tflplanner"), exdir = shipped)
+  shipped <- file.path(shipped, "tfl")
   for (id in ids) {
     rtf <- report_info(p, id)$file  # (relative to a batch folder)
     bdir <- if (dir.exists(b$batch)) b$batch else file.path(s$path, "runs", basename(b$batch))

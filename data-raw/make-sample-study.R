@@ -1,4 +1,4 @@
-# The results of the finished sample study (inst/sample/DMY-001-SAMPLE/results):
+# The results of the finished sample study (inst/sample/DMY-001-SAMPLE/results.zip):
 # one command rebuilds them from the study's SPEC, so that a change of a
 # template (or of the SPEC) is one run of this script.
 #
@@ -14,8 +14,11 @@
 #   3. runs every report of the study's SPEC as an official run (run_batch()) with
 #      the clock of the page footers fixed, so that a rebuild with nothing changed
 #      writes the same files;
-#   4. writes the reports' ARDs and RTFs into inst/sample/DMY-001-SAMPLE/results/,
-#      and stops when a file carries a path of this PC.
+#   4. writes the reports' ARDs and RTFs into one zip, inst/sample/DMY-001-SAMPLE/results.zip
+#      (fixed file times and order: the same results give the same file), and stops
+#      when a file carries a path of this PC.
+# The time in the footers is fixed on purpose (24Dec2026 09:00): so that a rebuild
+# without a change gives the same files.  The Runs tab shows the time the study was made.
 # The reports are the ones the SPEC's outputs folder has: no list of ids is kept.
 # Needs the installed tflspec, rtfreporter, cards, cardx and haven; run it with
 # tflplanner installed from this checkout (or pkgload).
@@ -60,8 +63,8 @@ if (!isTRUE(b$ok)) {
 # the results, from the run's folder (run_batch() gives its path, or its name)
 bdir <- if (dir.exists(b$batch)) b$batch else file.path(s$path, "runs", basename(b$batch))
 stopifnot(dir.exists(bdir))
-res <- file.path(ship, "results")
-unlink(res, recursive = TRUE)
+res <- file.path(tempfile("results"))  # packed into one zip below
+dir.create(res)
 ard_to <- file.path(res, "ard", "report")
 tfl_to <- file.path(res, "tfl")
 for (d in c(ard_to, tfl_to)) dir.create(d, recursive = TRUE)
@@ -94,7 +97,21 @@ for (f in list.files(res, recursive = TRUE, full.names = TRUE)) {
   }
 }
 if (length(bad)) stop("a shipped result holds a path of this PC:\n  ", paste(bad, collapse = "\n  "), call. = FALSE)
-sz <- file.size(list.files(res, recursive = TRUE, full.names = TRUE))
-cat(sprintf("results: %d reports, %d files, %.2f MB (the package gets this much more)\n",
-            length(ids), length(sz), sum(sz) / 1e6))
+# one zip: the same bytes for the same results (fixed file times and order, no
+# directory entries, no extra fields), so that a rebuild without a change gives
+# the same file; create_sample_study() unpacks it with utils::unzip()
+fs <- sort(list.files(res, recursive = TRUE))
+Sys.setFileTime(file.path(res, fs), as.POSIXct("2026-12-24 09:00:00", tz = "UTC"))
+zipfile <- file.path(ship, "results.zip")
+unlink(zipfile)
+unpacked <- sum(file.size(file.path(res, fs)))
+unlink(file.path(ship, "results"), recursive = TRUE)  # (an older build's folder)
+old <- setwd(res)
+Sys.setenv(TZ = "UTC")
+utils::zip(zipfile, fs, flags = "-X -D -9 -q")
+setwd(old)
+unlink(res, recursive = TRUE)
+sz <- file.size(zipfile)
+cat(sprintf("results: %d reports, %d files, %.2f MB unpacked, %.2f MB in the zip (the package gets the zip)\n",
+            length(ids), length(fs), unpacked / 1e6, sz / 1e6))
 unlink(work, recursive = TRUE)
