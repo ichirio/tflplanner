@@ -521,3 +521,56 @@ test_that("2-1-3-1: the template's footnote lines the TOC does not have are !uns
   expect_false("unset" %in% toc_changes(p, sp0)$lines$action)
   expect_true("Template note B" %in% shown(toc_apply(p, sp0, toc_changes(p, sp0)), "T-14-3-1")$left)
 })
+
+# ---- the report's label is the TOC's first title text ------------------------
+
+# A TOC with a title and a subtitle column (the Title cell may be the number alone)
+toc2_read <- function(rows) {
+  f <- tempfile(fileext = ".csv")
+  writeLines(c("No.,Title,Sub,Population", rows), f)
+  tflspec::tfl_read_toc(f, map = c(output_id = "No.", title = c("Title", "Sub"), population = "Population"))
+}
+toc2_label <- function(x, id) x$outputs$description[match(id, x$outputs$output_id)]
+
+test_that("a report taken in from a TOC gets its first title text as its label; none, none", {
+  sp <- toc2_read(c("T-1,Demographics,,Safety Population",
+                    "T-2,Table 14.1.1,Adverse events,Safety Population",
+                    "T-3,Table 14.1.2 Vital signs,,Safety Population",
+                    "T-4,,,Safety Population"))
+  x <- new_planner()
+  y <- toc_apply(x, sp, toc_changes(x, sp))
+  # the number alone is skipped; a title that starts with it gives the rest; the analysis set line is no title
+  expect_identical(toc2_label(y, c("T-1", "T-2", "T-3", "T-4")),
+                   c("Demographics", "Adverse events", "Vital signs", NA))
+})
+
+test_that("a TOC taken in again: a label equal to the last TOC's title follows it, an edited one stays and is asked", {
+  x <- new_planner()
+  sp1 <- toc2_read(c("T-1,Demographics,,Safety Population", "T-2,Adverse events,,Safety Population"))
+  x <- toc_apply(x, sp1, toc_changes(x, sp1))
+  last <- toc_snapshot(sp1, 0L)
+  x$outputs$description[x$outputs$output_id == "T-2"] <- "Our own title"
+  sp2 <- toc2_read(c("T-1,Demographic characteristics,,Safety Population",
+                     "T-2,Adverse events by SOC,,Safety Population"))
+  ch <- toc_changes(x, sp2, last = last)
+  lab <- ch$info[ch$info$name == "REPORT_LABEL", ]
+  expect_identical(lab$action[match(c("T-1", "T-2"), lab$output_id)], c("update", "ask"))
+  y <- toc_apply(x, sp2, ch, last = last)
+  expect_identical(toc2_label(y, c("T-1", "T-2")), c("Demographic characteristics", "Our own title"))
+  # chosen: the TOC's
+  z <- toc_apply(x, sp2, ch, last = last, use_toc = "T-2|info|REPORT_LABEL")
+  expect_identical(toc2_label(z, "T-2"), "Adverse events by SOC")
+})
+
+test_that("a study whose last TOC was taken in before the label was kept keeps its labels", {
+  x <- new_planner()
+  sp1 <- toc2_read("T-1,Demographics,,Safety Population")
+  x <- toc_apply(x, sp1, toc_changes(x, sp1))
+  x$outputs$description[1L] <- "Old label"
+  last <- toc_snapshot(sp1, 0L)
+  last[["T-1"]]$tokens$REPORT_LABEL <- NULL   # (the record of those days has none)
+  sp2 <- toc2_read("T-1,Demographic characteristics,,Safety Population")
+  ch <- toc_changes(x, sp2, last = last)
+  expect_false("REPORT_LABEL" %in% ch$info$name)
+  expect_identical(toc2_label(toc_apply(x, sp2, ch, last = last), "T-1"), "Old label")
+})
