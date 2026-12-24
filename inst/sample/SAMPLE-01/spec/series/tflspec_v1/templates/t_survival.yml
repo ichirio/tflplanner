@@ -179,7 +179,7 @@ params:
     input: text
     default: ~
     step: analysis
-    tier: key
+    tier: usual
     label: {en: "Times of the rates", ja: "割合を出す時点"}
     description: "The times (in time_unit) at which the event-free % is shown, with its CI, when rate is in stats (6, 12). Not written - no rate rows."
     help: {ja: "割合の行を出す時点（`time_unit` の単位）。stats に rate がある時に、各時点のイベントなしの %（信頼区間つき）を出す。書かない時は割合の行は出ない。"}
@@ -188,7 +188,7 @@ params:
     input: text
     default: Time to event
     step: content
-    tier: key
+    tier: usual
     label: {en: "Name of the endpoint", ja: "評価項目の名前"}
     description: "The endpoint's name in the headings of the rows ({param_label} (months), {param_label} rate, % (95% CI))."
     help: {ja: "行の見出しに出す評価項目の名前（「{評価項目} (months)」「{評価項目} rate, % (95% CI)」）。"}
