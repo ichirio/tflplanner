@@ -134,9 +134,9 @@ test_that("a field that follows another argument, and a value changed elsewhere,
     session$setInputs(target = "T-KEPT", nav = "make", step = "ard")
     keep <- "<!--rp-keep-->"
     h <- output$tpl_card_ard$html
-    # (the groups of the risk difference: the values of `by`)
+    # (the control group of the risk difference: the values of `by`)
     offers <- function(h) {
-      at <- regexpr("tpl_tflspec_v1_t_hierarchy__risk_diff_arms", h, fixed = TRUE)
+      at <- regexpr("tpl_tflspec_v1_t_hierarchy__ref_group", h, fixed = TRUE)
       substr(h, at, at + 2500L)
     }
     expect_match(offers(h), "<option value=\"Drug X\"", fixed = TRUE)
