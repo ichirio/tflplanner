@@ -464,3 +464,4 @@
 "The label of the row of the subjects with no grade at baseline (shown only when there is one).","ベースラインのグレードがない被験者の行の見出し（該当する被験者がいる時だけ表示されます）。"
 "The label of the Total row and the Total column.","合計の行と列の見出し。"
 "The most rows a page holds (a group's block is not cut); 36 by default, a group of 8 rows.","1 ページに入る最大の行数（群のまとまりは途中で切りません）。デフォルトは 36 で、1 群が 8 行です。"
+"The heading of a test's page ({value} the test).","検査項目のページの見出し（{value} が検査項目）。"
