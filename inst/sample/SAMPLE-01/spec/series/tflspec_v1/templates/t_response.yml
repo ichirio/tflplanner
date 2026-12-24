@@ -113,8 +113,8 @@ params:
     step: content
     tier: key
     label: {en: "Statistics", ja: "出す統計量"}
-    description: "The blocks of rows and their order: rate (responders, with the interval of the rate), diff (the difference of the rates against ref_group, with its interval), odds_ratio (with its interval), pvalue (the test), categories (n and % of each category). diff, odds_ratio and pvalue are one block, where the first of them stands. diff without ref_group gives no row; odds_ratio and pvalue need ref_group. With comparison rows alone the control group has no column, since it would be empty; rate or categories brings it back."
-    help: {ja: "出す行のまとまりとその順。rate（奏効例と、奏効率の信頼区間）、diff（`ref_group` との奏効率の差と信頼区間）、odds_ratio（オッズ比と信頼区間）、pvalue（検定の p 値）、categories（区分ごとの例数と %）。diff・odds_ratio・pvalue は 1 つのまとまりで、最初に書いた所に置く。`ref_group` がない時、diff は行を出さない。odds_ratio と pvalue には `ref_group` が要る。比較の行だけの時は、対照群の列は空になるので出さない。rate か categories を書くと出る。"}
+    description: "The blocks of rows and their order: rate (responders, with the interval of the rate), diff (the difference of the rates against ref_group, with its interval), odds_ratio (with its interval), pvalue (the test), categories (n and % of each category). diff, odds_ratio and pvalue are one block, where the first of them stands. diff without ref_group gives no row; odds_ratio and pvalue need ref_group."
+    help: {ja: "出す行のまとまりとその順。rate（奏効例と、奏効率の信頼区間）、diff（`ref_group` との奏効率の差と信頼区間）、odds_ratio（オッズ比と信頼区間）、pvalue（検定の p 値）、categories（区分ごとの例数と %）。diff・odds_ratio・pvalue は 1 つのまとまりで、最初に書いた所に置く。`ref_group` がない時、diff は行を出さない。odds_ratio と pvalue には `ref_group` が要る。"}
   rate_ci_method:
     type: enum[clopper-pearson|wilson|wald|agresti-coull|jeffreys]
     input: pick
