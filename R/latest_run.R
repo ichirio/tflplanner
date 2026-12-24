@@ -215,7 +215,7 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
   if (!is.na(md5) && nzchar(md5)) {
     if (!identical(unname(tools::md5sum(prog)), md5)) return(TRUE)
   } else if (isTRUE(.mtime(prog) > finished)) return(TRUE)
-  isTRUE(.program_sources_time(prog, root, if (setup) .study_setup_present(root)) > finished)
+  isTRUE(.program_sources_time(prog, root, if (setup) .study_setup_present(root) else character()) > finished)
 }
 
 # A report's last preview failed: its log says so, and is newer than the
