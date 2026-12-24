@@ -24,7 +24,8 @@
 .ai_api_ask_hash <- function(text) {
   f <- tempfile("ask")
   on.exit(unlink(f), add = TRUE)
-  writeLines(enc2utf8(trimws(text)), f, useBytes = TRUE)
+  # (the text as an answer is bound to it: the number and the default aside)
+  writeLines(enc2utf8(.ai_api_question_key(text)), f, useBytes = TRUE)
   substr(unname(tools::md5sum(f)), 1L, 8L)
 }
 

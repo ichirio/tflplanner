@@ -89,10 +89,21 @@
       c(d, file.path(d, list.dirs(file.path(path, d), full.names = FALSE)[-1L]))
     }), use.names = FALSE)
     sub <- sub[!grepl("^runs/[^/]+/data(/|$)", sub, ignore.case = TRUE)]
+    # (a write of ai/decisions.md going on at this moment: its lock folder
+    # and the file beside it are not the study's -- .ai_decisions_lock())
+    files <- files[!grepl("^ai/[.]decisions", files)]
+    sub <- sub[!grepl("^ai/[.]decisions", sub)]
     empty <- vapply(file.path(path, sub), function(d) {
       !length(list.files(d, all.files = TRUE, no.. = TRUE))
     }, NA)
     top <- c(sub[empty], files)
+  }
+  # (with the data the folders go in whole: ai/ then by what it holds, when
+  # a write of ai/decisions.md is going on -- the same rule in both ZIPs)
+  if (isTRUE(data) && "ai" %in% top) {
+    kids <- list.files(file.path(path, "ai"), all.files = TRUE, no.. = TRUE)
+    mid <- grepl("^[.]decisions", kids)
+    if (any(mid)) top <- c(setdiff(top, "ai"), file.path("ai", kids[!mid]))
   }
   zip::zip(file, file.path(basename(path), top), root = dirname(path))
 }

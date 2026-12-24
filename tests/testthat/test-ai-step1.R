@@ -403,9 +403,9 @@ test_that("6-2-3-4-3: with the computer's dialog the references have a button an
   expect_false(grepl("SAP.pdf", html, fixed = TRUE))
   # the other paths stay, and show the chosen path
   expect_true(grepl('id="ai-toc_path"', html, fixed = TRUE))
-  expect_true(grepl("Can be read: .docx", html, fixed = TRUE))
-  expect_true(grepl("copied into ai/docs/ when you press \"Write the requests\"", html, fixed = TRUE))
-  expect_true(grepl("officer", html, fixed = TRUE))
+  expect_true(grepl("Can be read: Word, PowerPoint, PDF", html, fixed = TRUE))
+  expect_true(grepl("Copied into ai/docs/ when you press \"Write the requests\"", html, fixed = TRUE))
+  expect_true(grepl("officer", html, fixed = TRUE))  # (in the tooltip)
   ja <- as.character(ai_ui("ai", "ja"))
   expect_true(grepl("「依頼を書く」を押すと ai/docs/ にコピーされます", ja, fixed = TRUE))
   # no dialog (a server): the box stays, its placeholder names no single format
@@ -413,7 +413,7 @@ test_that("6-2-3-4-3: with the computer's dialog the references have a button an
   html <- as.character(ai_ui("ai", "en"))
   expect_true(grepl('id="ai-ref_path"', html, fixed = TRUE))
   expect_false(grepl("SAP.pdf", html, fixed = TRUE))
-  expect_true(grepl("Can be read: .docx", html, fixed = TRUE))
+  expect_true(grepl("Can be read: Word, PowerPoint, PDF", html, fixed = TRUE))
 })
 
 test_that("6-2-3-4-3: what the study already has in ai/docs/ is in the list at once, not the text made from it", {

@@ -113,7 +113,17 @@ app_languages <- function() c(English = "en", "\u65e5\u672c\u8a9e" = "ja")
   "This save was stopped: another session has put the study's files back meanwhile. Your changes are still unsaved here; save again.",
   "Could not write %s: it is read-only, or open in another program. The study is as it was.",
   "Could not keep a copy of %s in %s, so it was not written over. The study is as it was.",
-  "The files of this study were put back by another session while it was being saved; nothing was saved.")
+  "The files of this study were put back by another session while it was being saved; nothing was saved.",
+  # (the AI settings' form and key dialogs: R/ai_api_connect.R)
+  "A connection's name is letters, digits, '.', '_' and '-'.",
+  "A connection of kind \"%s\" needs its `endpoint`.",
+  "A connection of kind \"bedrock_runtime\" needs its `model`: an inference profile ID with a region prefix, e.g. \"jp.anthropic.claude-sonnet-5-5\".",
+  "A connection of kind \"other\" needs its `endpoint`, `auth` and `model`.",
+  "A connection of kind \"%s\" needs its `region`.",
+  "Type the key or token for the connection \"%s\".",
+  "Give the access key ID and the secret access key of the connection \"%s\" (and the session token, when the keys are temporary).",
+  paste0("The AWS keys of the connection \"%s\" were not saved: the OS keyring refused them ",
+         "(is it locked, or not available in this session?). Nothing of them is kept; the keys saved before are gone too."))
 
 .error_view <- function(msg, t = identity) {
   for (tp in .error_templates) {
