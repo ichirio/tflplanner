@@ -21,15 +21,15 @@
 .ai_api_version <- "2026-10-21"   # curl/examples.md, "Required Headers"
 .ai_api_tries <- 4L
 
-.ai_api_error <- function(stage, message, status = NA_integer_) {
+.ai_api_error <- function(stage, message, status = NA_integer_, connection = NULL) {
   stop(structure(class = c("tflplanner_ai_api_error", "error", "condition"),
-                 list(message = message, call = NULL, stage = stage, status = status)))
+                 list(message = message, call = NULL, stage = stage, status = status, connection = connection)))
 }
 
 .ai_api_fail_no_key <- function(conn) {
   .ai_api_error("no_key", sprintf(
     "The connection \"%s\" stopped at: no key. Put its key in %s.",
-    conn$name, .ai_api_secret_places(conn)))
+    conn$name, .ai_api_secret_places(conn)), connection = conn$name)
 }
 
 # 429 (rate limit), 529 (overloaded), 5xx (server error)
