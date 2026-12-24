@@ -193,13 +193,17 @@ jobs:
       group: quick-check-${{ github.event.pull_request.number || github.run_id }}-${{ matrix.shard }}-${{ matrix.r }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
-    # (the release jobs keep their names: tests (shard k/4, ubuntu-latest, R release))
-    name: tests (shard ${{ matrix.shard }}/4, ubuntu-latest, R ${{ matrix.r == 'oldest' && needs.r-oldest.outputs.r || 'release' }})
+    # (the names say /2 now: tests (shard k/2, ubuntu-latest, R release); the automerge
+    # script waits for every tests* check)
+    timeout-minutes: 55
+    name: tests (shard ${{ matrix.shard }}/2, ubuntu-latest, R ${{ matrix.r == 'oldest' && needs.r-oldest.outputs.r || 'release' }})
 
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        # two jobs, each with the csv's shards k and k+2 (4 R processes inside):
+        # the csv stays in 4 parts for nightly.yaml
+        shard: [1, 2]
         # oldest: DESCRIPTION's Depends R, from the r-oldest job
         r: [release, oldest]
 
@@ -286,8 +290,10 @@ jobs:
           all_files <- basename(Sys.glob("tests/testthat/test-*.R"))
           new <- setdiff(all_files, map$file)
           by_name <- vapply(new, function(f) sum(as.integer(charToRaw(f))) %% 4L + 1L, 1L)
-          files <- c(map$file[map$shard == Sys.getenv("SHARD")],
-                     new[as.character(by_name) == Sys.getenv("SHARD")])
+          # the csv has 4 parts; this job runs parts k and k + 2
+          mine <- function(part) as.integer(part) %% 2L == as.integer(Sys.getenv("SHARD")) %% 2L
+          files <- c(map$file[mine(map$shard)], new[mine(by_name)])
+          stopifnot(!anyDuplicated(files))
           stopifnot(length(files) > 0L, all(grepl("^test-[A-Za-z0-9_-]+[.]R$", files)))
           cat(length(files), "files:", files, fill = TRUE)
           Sys.setenv(TEST_FILES = paste(files, collapse = " "))
