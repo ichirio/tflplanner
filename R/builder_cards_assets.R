@@ -23,6 +23,9 @@
 .rp-card-title { font-weight: 600; }
 .rp-card[data-path] > .rp-card-head { cursor: pointer; }
 .rp-group-id { font-family: Consolas, 'Courier New', monospace; font-size: 12px; color: #6b7280; }
+.rp-arg-group { margin-bottom: .5rem; }
+.rp-arg-group-line { padding: .3rem .6rem; }
+.rp-arg-group-line > .rp-group-id { margin-left: .4rem; }
 .rp-card-req { font-size: 11px; color: #9ca3af; font-weight: normal; }
 .rp-card-sep { display: flex; align-items: center; gap: .5rem; margin: .7rem 0 .4rem;
   font-size: 11.5px; color: #6b7280; letter-spacing: .02em; }

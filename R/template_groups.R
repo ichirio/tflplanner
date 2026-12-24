@@ -106,11 +106,23 @@
     top <- intersect(g$args, up)
     low <- setdiff(g$args, up)
     fold <- paste0("tpl_open_", gsub("[^A-Za-z0-9]", "_", g$key))
+    head <- shiny::tagList(
+      shiny::tags$span(class = "rp-card-title", g$title),
+      if (length(g$id)) shiny::tags$span(class = "rp-group-id", paste0("(", g$id, ")")))
+    fields <- function() shiny::div(class = "mt-2", lapply(low, row, upper = FALSE))
+    # (nothing of it on top: the group is its heading, opened by a press)
+    if (!length(top)) {
+      return(shiny::tags$details(
+        class = "rp-card rp-card-open rp-arg-group", `data-group` = g$key,
+        open = if (isTRUE(open(fold))) NA,
+        ontoggle = sprintf("Shiny.setInputValue('%s', this.open)", fold),
+        shiny::tags$summary(class = "rp-arg-group-line", head,
+                            shiny::tags$span(class = "rp-group-id", sprintf("%d", length(low)))),
+        shiny::div(class = "rp-card-body", fields())))
+    }
     shiny::div(
       class = "rp-card rp-card-open rp-arg-group", `data-group` = g$key,
-      shiny::div(class = "rp-card-head",
-                 shiny::tags$span(class = "rp-card-title", g$title),
-                 if (length(g$id)) shiny::tags$span(class = "rp-group-id", paste0("(", g$id, ")"))),
+      shiny::div(class = "rp-card-head", head),
       shiny::div(
         class = "rp-card-body",
         lapply(top, row, upper = TRUE),
@@ -118,6 +130,6 @@
           class = "mt-1", open = if (isTRUE(open(fold))) NA,
           ontoggle = sprintf("Shiny.setInputValue('%s', this.open)", fold),
           shiny::tags$summary(class = "small", sprintf("%s (%d)", t("More settings"), length(low))),
-          shiny::div(class = "mt-2", lapply(low, row, upper = FALSE)))))
+          fields())))
   })
 }

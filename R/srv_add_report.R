@@ -1251,7 +1251,7 @@
       up <- g$up
       low <- g$low
       def <- if (all(secs %in% c("ard", "content"))) {
-        tryCatch(tflspec::.tpl_def(tp$name, study$dir), error = function(e) NULL)
+        tryCatch(get0(".tpl_def", envir = asNamespace("tflspec"), inherits = FALSE)(tp$name, study$dir), error = function(e) NULL)
       }
       if (!is.null(def)) {
         return(shiny::tagList(.tpl_groups_ui(
