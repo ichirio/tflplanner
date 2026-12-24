@@ -156,7 +156,7 @@ test_that("6-6-1-13-1, 6-6-1-18: a send that ended with requests stopped is not 
   expect_no_match(h3, "ai-jobs-why-row", fixed = TRUE)
 })
 
-test_that("no reason line under a job that a later job goes on from; the last of a chain carries its own", {
+test_that("the reason line stands under the newest job alone; the last of a chain carries its own", {
   local_home()
   expired <- "error: The connection \"sso\" stopped at: the AWS keys have expired (HTTP 403)."
   d <- withr::local_tempdir()
@@ -203,11 +203,17 @@ test_that("no reason line under a job that a later job goes on from; the last of
   rows <- strsplit(x$h, "<tr", fixed = TRUE)[[1L]]
   expect_identical(grep("ai-jobs-why-row", rows, fixed = TRUE), grep(paste0("data-job=\"", C, "\""), rows, fixed = TRUE) + 1L)
   expect_match(x$h, "error: timed out", fixed = TRUE)
-  # a job of its own beside them (another connection's send, nothing goes on from it): its line stays;
-  # one with stopped requests and no "why" (written by an older version): no line, no error
-  job("20261224-130000", c("ok", "stopped"), c("", expired))
+  # a later send that goes on from none (everything sent again): the line is under it alone,
+  # the older rows keep their state without one
+  D <- "20261224-130000"
+  job(D, c("ok", "stopped"), c("", expired))
+  x <- lines()
+  expect_identical(x$n, 1L)
+  rows <- strsplit(x$h, "<tr", fixed = TRUE)[[1L]]
+  expect_identical(grep("ai-jobs-why-row", rows, fixed = TRUE), grep(paste0("data-job=\"", D, "\""), rows, fixed = TRUE) + 1L)
+  # the newest with stopped requests and no "why" (written by an older version): no line, no error
   job("20261224-140000", c("ok", "stopped"))
   x <- lines()
-  expect_identical(x$n, 2L)
+  expect_identical(x$n, 0L)
   expect_true(is.na(x$j$why[x$j$job == "20261224-140000"]))
 })
