@@ -64,7 +64,7 @@ test_that("6-6-6-4-2: an answer line of before the question's text was kept is l
   expect_identical(b$answer, "old answer")
 })
 
-test_that("an answer goes into its one line and comes back as typed: quotes, |, colon, #, a leading -, full-width signs, 1,000 characters; line breaks become ' / '", {
+test_that("6-6-6-4-3: an answer goes into its one line and comes back as typed: quotes, |, colon, #, a leading -, full-width signs, 1,000 characters; line breaks become ' / '", {
   d <- kept_study()
   ans <- c("\"quoted\" and 'single' and `code`", "a | b || c", "x: y: z", "# not a comment", "- a leading dash",
            "（全角）：と「引用」、＃｜", strrep("あ", 1000L),

@@ -354,12 +354,8 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 # is left out.  A line of another form is added as it is.  The
 # other files: the reply's lines not there, at the end.
 .ai_api_merge <- function(study_dir, rel, text) {
-  # (what is there is read and what is written is decided under the lock:
-  # an answer saved meanwhile is seen, and kept -- .ai_decisions_locked())
-  .ai_decisions_locked(study_dir, function() .ai_api_merge1(study_dir, rel, text))
-}
-
-.ai_api_merge1 <- function(study_dir, rel, text) {
+  unlock <- .ai_decisions_lock(study_dir)
+  on.exit(unlock(), add = TRUE)
   f <- file.path(study_dir, "ai", rel)
   have <- if (file.exists(f)) readLines(f, warn = FALSE, encoding = "UTF-8") else character()
   new <- strsplit(text, "\r?\n")[[1L]]
@@ -842,10 +838,10 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   # (6-6-6-4-2: the answers given to this request follow their questions,
   # at the moment the new ones are written -- a send that stops before a
   # reply leaves questions and answers as they were)
-  .ai_decisions_locked(study_dir, function() {
-    .ai_api_answers_rebind(study_dir, request, questions)
-    yaml::write_yaml(x, file.path(d, paste0("questions-", request, ".yml")))
-  })
+  unlock <- .ai_decisions_lock(study_dir)
+  on.exit(unlock(), add = TRUE)
+  .ai_api_answers_rebind(study_dir, request, questions)
+  yaml::write_yaml(x, file.path(d, paste0("questions-", request, ".yml")))
 }
 
 .ai_api_check_log <- function(f, chk, v, sent_next, note = NULL) {

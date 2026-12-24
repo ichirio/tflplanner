@@ -221,82 +221,13 @@ tfl_ai_decisions_read <- function(study_dir) {
 #' @rdname tfl_ai_decisions_read
 #' @export
 tfl_ai_decisions_write <- function(study_dir, x) {
-  .ai_decisions_locked(study_dir, function() .ai_decisions_write1(study_dir, x))
-}
-
-# One writer of ai/decisions.md at a time.  A send's own process merges a
-# reply's decisions into the file while the person saves answers on the
-# screen (6-6-6-3); each reads the file, changes it and writes it whole,
-# so without this the later write drops what the other just wrote -- an
-# answer, or the AI's decisions.  `fun` runs while this process holds the
-# lock: the folder ai/.decisions.lock, made by the one who holds it
-# (making a folder either works or fails, on every system) and removed at
-# the end.  Whoever finds it waits; a lock older than 20 s is one a
-# stopped process left, and is taken over.  Within a process the lock is
-# held once (an answer's save holds it and calls the write).
-.ai_decisions_lock_held <- new.env()
-.ai_decisions_lock_wait <- function() Sys.sleep(0.05)
-.ai_decisions_locked <- function(study_dir, fun, wait = 30, stale = 20) {
-  lock <- file.path(study_dir, "ai", ".decisions.lock")
-  key <- normalizePath(lock, winslash = "/", mustWork = FALSE)
-  if (isTRUE(.ai_decisions_lock_held[[key]])) return(fun())
-  dir.create(dirname(lock), recursive = TRUE, showWarnings = FALSE)
-  t0 <- Sys.time()
-  while (!dir.create(lock, showWarnings = FALSE)) {
-    age <- as.numeric(difftime(.ai_decisions_now(dirname(lock)), file.mtime(lock), units = "secs"))
-    if (!is.na(age) && age > stale) {
-      unlink(lock, recursive = TRUE)
-      next
-    }
-    if (as.numeric(difftime(Sys.time(), t0, units = "secs")) > wait) {
-      tflspec::.ard_stop(paste0("ai/decisions.md is being written by another process (", lock,
-                                "); nothing was written. Try again."))
-    }
-    .ai_decisions_lock_wait()
-  }
-  assign(key, TRUE, envir = .ai_decisions_lock_held)
-  on.exit({
-    rm(list = key, envir = .ai_decisions_lock_held)
-    unlink(lock, recursive = TRUE)
-  }, add = TRUE)
-  fun()
-}
-
-# The time "now" as the drive of `dir` stamps it (a network drive's clock
-# is the server's, not this PC's): that of a file just made there
-.ai_decisions_now <- function(dir) {
-  p <- tempfile(".decisions-now-", tmpdir = dir)
-  on.exit(unlink(p), add = TRUE)
-  if (!file.create(p, showWarnings = FALSE)) return(Sys.time())
-  m <- file.mtime(p)
-  if (is.na(m)) Sys.time() else m
-}
-
-# ai/decisions.md written whole or not at all (6-6-6-4-1): into a file
-# beside it, then renamed over it, so that a reader never sees half of it
-# (file.rename() replaces an existing file, on Windows too:
-# MoveFileEx(..., MOVEFILE_REPLACE_EXISTING)).  A program holding the file
-# open can refuse the rename on Windows: tried again for 2 s, then the
-# write stops and the file is as it was.
-.ai_decisions_rename <- function(from, to) suppressWarnings(file.rename(from, to))
-.ai_decisions_put <- function(text, f) {
-  tmp <- file.path(dirname(f), sprintf(".decisions-%d.tmp", Sys.getpid()))
-  tflspec::.ai_write_text(text, tmp)
-  for (i in seq_len(40L)) {
-    if (isTRUE(.ai_decisions_rename(tmp, f))) return(invisible(f))
-    .ai_decisions_lock_wait()
-  }
-  unlink(tmp)
-  tflspec::.ard_stop(paste0("Could not write ", f, ": another program holds it open. ",
-                            "Nothing was written; close it and try again."))
-}
-
-.ai_decisions_write1 <- function(study_dir, x) {
   x <- as.data.frame(x, stringsAsFactors = FALSE)
   for (k in c("scope", "topic", "decision")) {
     if (!k %in% names(x)) tflspec::.ard_stop(sprintf("tfl_ai_decisions_write(): the decisions have `%s`.", k))
   }
   if (!"source" %in% names(x)) x$source <- "person"
+  unlock <- .ai_decisions_lock(study_dir)
+  on.exit(unlock(), add = TRUE)
   f <- file.path(study_dir, "ai", "decisions.md")
   if (!file.exists(f)) {
     dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
@@ -326,6 +257,64 @@ tfl_ai_decisions_write <- function(study_dir, x) {
   }
   .ai_decisions_put(c(old, lines), f)
   invisible(f)
+}
+
+# decisions.md is read, changed and written by the person's R (an answer) and
+# by a send's own R (its defaults) at the same time: who changes it holds the
+# lock from the read to the write, so no line is lost.  A folder beside the
+# file, made in one step; a lock taken again by its holder is counted.  One
+# left by an R that ended (older than `old` seconds) is taken over.  Gives the
+# function that lets it go.
+.ai_lock_held <- new.env(parent = emptyenv())
+.ai_decisions_lock <- function(study_dir, wait = 30, old = 20) {
+  dir.create(file.path(study_dir, "ai"), recursive = TRUE, showWarnings = FALSE)
+  lock <- file.path(normalizePath(file.path(study_dir, "ai"), "/", mustWork = FALSE), ".decisions.lock")
+  n <- .ai_lock_held[[lock]] %||% 0L
+  end <- Sys.time() + wait
+  while (n == 0L && !dir.create(lock, showWarnings = FALSE)) {
+    # (its age by the time the drive itself stamps: a network drive's clock
+    # is the server's, not this PC's)
+    age <- difftime(.ai_decisions_now(dirname(lock)), file.mtime(lock), units = "secs")
+    if (!is.na(age) && age > old) unlink(lock, recursive = TRUE) else if (Sys.time() > end) {
+      stop("ai/decisions.md is being written by another R: nothing was changed. Try again.", call. = FALSE)
+    } else .ai_decisions_wait()
+  }
+  .ai_lock_held[[lock]] <- n + 1L
+  function() {
+    k <- .ai_lock_held[[lock]] - 1L
+    .ai_lock_held[[lock]] <- k
+    if (k == 0L) unlink(lock, recursive = TRUE)
+    invisible()
+  }
+}
+
+.ai_decisions_wait <- function() Sys.sleep(0.02)
+
+# "Now" as the drive of `dir` stamps it: the time of a file just made there
+.ai_decisions_now <- function(dir) {
+  p <- tempfile(".decisions-now-", tmpdir = dir)
+  on.exit(unlink(p), add = TRUE)
+  if (!file.create(p, showWarnings = FALSE)) return(Sys.time())
+  m <- file.mtime(p)
+  if (is.na(m)) Sys.time() else m
+}
+
+# (written beside, then put in place: who reads it meanwhile has it whole --
+# 6-6-6-4-1.  file.rename() replaces an existing file, on Windows too
+# (MoveFileEx with MOVEFILE_REPLACE_EXISTING); a program holding the file
+# open can refuse it there: tried again for 2 s, then the write stops and
+# the file is as it was -- it is never written in place, half-way)
+.ai_decisions_rename <- function(from, to) suppressWarnings(file.rename(from, to))
+.ai_decisions_put <- function(lines, f) {
+  tmp <- tempfile(".decisions-", tmpdir = dirname(f), fileext = ".tmp")
+  tflspec::.ai_write_text(lines, tmp)
+  for (i in seq_len(100L)) {
+    if (isTRUE(.ai_decisions_rename(tmp, f))) return(invisible(f))
+    .ai_decisions_wait()
+  }
+  unlink(tmp)
+  stop("Could not write ", f, ": another program holds it open. Nothing was written; close it and try again.",
+       call. = FALSE)
 }
 
 # The decisions that apply to a report (`id`), its dataset(s) and its

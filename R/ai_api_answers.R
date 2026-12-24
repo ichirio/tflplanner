@@ -240,7 +240,7 @@ tfl_ai_api_questions <- function(study_dir) {
   }
   a$request <- as.character(a$request)
   a$id <- as.character(a$id)
-  # (a decision is one line of the file: an answer's lines are joined, " / "
+  # (6-6-6-4-3: a decision is one line of the file: an answer's lines are joined, " / "
   # between them, so that a list of points keeps its sense)
   a$answer <- gsub("\\s*[\r\n]+\\s*", " / ", trimws(as.character(a$answer)))
   a[, c("request", "id", "answer")]
@@ -249,13 +249,10 @@ tfl_ai_api_questions <- function(study_dir) {
 #' @rdname tfl_ai_api_questions
 #' @export
 tfl_ai_api_answer <- function(study_dir, answers) {
-  # (the questions and the file are read and the answers written under the
-  # lock: a send going on merges its replies' decisions into the same file)
-  .ai_decisions_locked(study_dir, function() .ai_api_answer1(study_dir, answers))
-}
-
-.ai_api_answer1 <- function(study_dir, answers) {
   a <- .ai_api_answers_frame(answers)
+  # (no default of a send comes between the read and the write)
+  unlock <- .ai_decisions_lock(study_dir)
+  on.exit(unlock(), add = TRUE)
   q <- tfl_ai_api_questions(study_dir)
   at <- vapply(seq_len(nrow(a)), function(i) {
     hit <- which(!is.na(q$id) & q$id == a$id[i] & (is.na(a$request[i]) | q$request == a$request[i]))
