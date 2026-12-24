@@ -673,10 +673,28 @@ test_that("a removed row's line: closed, grey, its sentence and Restore", {
   expect_match(g, 'id="tpl_dc2__restore"', fixed = TRUE)
   expect_false(grepl("tpl_dc2__", sub("tpl_dc2__restore", "", g, fixed = TRUE), fixed = TRUE))
   expect_match(h, 'id="tpl_dc1__drop"', fixed = TRUE)
-  expect_identical(.dcard_users_text(list(data = "rec_sub", analysis = "EVT")),
-                   "Used by rec_sub and this report's analysis EVT.")
   expect_null(.dcard_users_text(list(data = character(), analysis = character(), content = FALSE)))
 })
+
+test_that("what the report loses without a removed row: a whole sentence a case, labels first", {
+  named <- list(analysis = c(EVT = "Subjects meeting each condition", BIGN = NA))
+  u <- function(...) .dcard_users_text(list(...), named = named)
+  expect_identical(u(analysis = "EVT"),
+                   "The analysis that uses it, Subjects meeting each condition (EVT), cannot be made either.")
+  expect_identical(u(data = "rec_sub", analysis = c("BIGN", "EVT"), content = TRUE),
+                   c("The data row that uses it, rec_sub, cannot be made either.",
+                     paste("The analyses that use it, BIGN, Subjects meeting each condition (EVT),",
+                           "cannot be made either."),
+                     "The report's content that uses it cannot be made either."))
+  expect_identical(u(header = TRUE), "The column header's N cannot be printed.")
+  ja <- .dcard_users_text(list(analysis = "EVT"), "ja", named)
+  expect_match(ja, "\u300cSubjects meeting each condition\u300d(EVT)", fixed = TRUE)
+  # (rows named by their label, else their method's word)
+  rows <- .dcard_rows(list(list(id = "A", label = "Named"), list(id = "B", method = "m")), NULL, "an")
+  expect_identical(.dcard_names(rows, function(m) paste("Method", m))[c("A", "B")],
+                   c(A = "Named", B = "Method m"))
+})
+
 
 # the users of the rows a report on t_event removes
 test_that("who reads a removed row: the data rows and analyses, as tflspec's Check finds them", {
@@ -721,7 +739,7 @@ test_that("in the app: a template's row removed and restored; the report's YAML 
     expect_false("adsl_sub" %in% vapply(Filter(.dcard_is_row, .dcard_own(r) %||% list()), .dcard_id, ""))
     h <- dc_draw(session, output)
     expect_match(h, "rp-card-gone", fixed = TRUE)
-    expect_match(h, "Used by this report's analysis BIGN", fixed = TRUE)
+    expect_match(h, "The analys(is|es) that uses? it, [^<]*\\(BIGN\\)[^<]*cannot be made either")
     session$setInputs(tpl_dc1__restore = 1)
     expect_identical(yaml(), before)
     expect_false(grepl("rp-card-gone", dc_draw(session, output), fixed = TRUE))

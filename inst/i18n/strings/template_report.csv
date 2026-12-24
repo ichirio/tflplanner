@@ -42,3 +42,4 @@
 "(row %s): %s %s is in two rows; give each row an id of its own.","%s 行目：%s の %s が 2 つの行にあります。行ごとに別の ID にしてください。"
 "(row %s): %s is one of %s; %s gives %s.","行 %s：%s は次のどれかです：%s。%s の値は %s です。"
 "%s is a map ({code: text}).","%s は、コードと表示の組（{コード: 表示}）で書いてください。"
+"%s and %s","%sと %s"

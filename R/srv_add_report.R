@@ -895,6 +895,14 @@
     tpl_dc_observe(vapply(st$rows, function(r) r$cid, ""), defs$name)
     tpl_dc_observe_add(.dcard_kinds(defs))
     places <- .dcard_places(st$rows, defs, here)
+    study <- rv$p$spec$study
+    o <- rv$p$spec$outputs[[id]]
+    gone <- vapply(Filter(function(r) isTRUE(r$removed), st$rows), function(r) r$id, "")
+    # (the rows named to a reader: only where a row is removed)
+    named <- if (length(gone)) {
+      an <- .dcard_rows(.dcard_written(st$tp$name, study), .dcard_own(o, "analysis"))
+      list(data = .dcard_names(st$rows), analysis = .dcard_names(an, fn_label))
+    }
     structure(.dcard_ui(st$rows, defs, function(i) {
       .dcard_sources(st$rows, i, ds, pops, cols = function(x) names(d[[toupper(x)]]),
                      fill = function(x) .tpl_fill_one(x, args, prm))
@@ -905,8 +913,7 @@
     kind_of = function(i) {
       .dcard_kind(st$rows, i, defs, fresh = tpl_dc_fresh[[paste0(id, "\r", st$rows[[i]]$id)]])
     }, places = places, param_ui = param_ui, ask = ask,
-    users = .dcard_users(rv$p$spec$outputs[[id]], rv$p$spec$study, st$tp$name,
-                         vapply(Filter(function(r) isTRUE(r$removed), st$rows), function(r) r$id, ""))),
+    users = .dcard_users(o, study, st$tp$name, gone), named = named),
     placed = unlist(places, use.names = FALSE))
   }
   # The analysis step's rows (R/data_card.R), read only: the template's
@@ -932,13 +939,13 @@
     d <- shiny::isolate(tpl_data())
     ds <- sort(unique(c(names(d), toupper(stats::na.omit(p$ard$datasets$dataset)))))
     pops <- as.character(.study_set_rows(p)$population_id)
+    gone <- vapply(Filter(function(r) isTRUE(r$removed), rows), function(r) r$id, "")
     .dcard_ui(rows, defs, function(i) {
       .dcard_sources(rows, i, ds, pops, cols = function(x) names(d[[toupper(x)]]),
                      fill = function(x) .tpl_fill_one(x, args, prm), data = data)
     }, lang, tp$name, drawn = drawn, ro = TRUE,
-    users = .dcard_users(o, study, tp$name,
-                         vapply(Filter(function(r) isTRUE(r$removed), rows), function(r) r$id, ""),
-                         part = "analysis"),
+    users = .dcard_users(o, study, tp$name, gone, part = "analysis"),
+    named = if (length(gone)) list(data = .dcard_names(data), analysis = .dcard_names(rows, fn_label)),
     own_word = .report_own_word(report_info(p, id)$type, identity), name_of = fn_label)
   }
   # (the report's data: written; `redraw` FALSE: the cards stay as they

@@ -370,20 +370,49 @@
   }), gone)
 }
 
-# ... as one sentence (NULL: nothing reads it)
-.dcard_users_text <- function(u, lang = "en") {
+# How the rows are named to a reader, by id (the name in the report, or the
+# template's id): a row's label, else what `name_of(method)` says; NA: none
+.dcard_names <- function(rows, name_of = NULL) {
+  one <- function(v) {
+    v <- as.character(unlist(v))[1L]
+    if (length(v) == 1L && !is.na(v) && nzchar(v)) v else NA_character_
+  }
+  say <- vapply(rows, function(r) {
+    l <- one(.dcard_value(r, "label"))
+    m <- if (is.function(name_of)) one(.dcard_value(r, "method")) else NA_character_
+    if (is.na(l) && !is.na(m)) one(name_of(m)) else l
+  }, "")
+  c(stats::setNames(say, vapply(rows, .dcard_name, "")),
+    stats::setNames(say, vapply(rows, function(r) r$id, "")))
+}
+
+# ... what the report loses without the row (.dcard_users()): a sentence a
+# case (NULL: nothing reads it).  `named`: list(data =, analysis =), each
+# .dcard_names()
+.dcard_users_text <- function(u, lang = "en", named = list()) {
   t <- function(x) tr(x, lang)
+  items <- function(ids, part) {
+    paste(vapply(ids, function(i) {
+      say <- unname(named[[part]][i])
+      if (length(say) == 1L && !is.na(say)) sprintf(t("%1$s (%2$s)"), say, i) else sprintf(t("%1$s"), i)
+    }, ""), collapse = t(", "))
+  }
+  n <- length(u$data)
+  m <- length(u$analysis)
   say <- c(
-    if (length(u$data)) paste(u$data, collapse = ", "),
-    if (length(u$analysis)) sprintf(t("this report's analysis %s"), paste(u$analysis, collapse = ", ")),
-    if (isTRUE(u$content)) t("this report's content"),
-    if (isTRUE(u$header)) t("the column header's N"))
-  if (!length(say)) return(NULL)
-  sprintf(t("Used by %s."), Reduce(function(a, b) sprintf(t("%s and %s"), a, b), say))
+    if (n == 1L) sprintf(t("The data row that uses it, %s, cannot be made either."), items(u$data, "data")),
+    if (n > 1L) sprintf(t("The data rows that use it, %s, cannot be made either."), items(u$data, "data")),
+    if (m == 1L) sprintf(t("The analysis that uses it, %s, cannot be made either."),
+                         items(u$analysis, "analysis")),
+    if (m > 1L) sprintf(t("The analyses that use it, %s, cannot be made either."),
+                        items(u$analysis, "analysis")),
+    if (isTRUE(u$content)) t("The report's content that uses it cannot be made either."),
+    if (isTRUE(u$header)) t("The column header's N cannot be printed."))
+  if (length(say)) say
 }
 
 # A removed row: one grey line in its place -- its name (`title`), where it
-# is from, who still reads it (`users`, .dcard_users_text()), and
+# is from, what the report loses (`users`, .dcard_users_text()), and
 # "Restore" (`restore`)
 .dcard_gone <- function(cid, title, users = NULL, template = NULL, restore = TRUE, lang = "en") {
   t <- function(x) tr(x, lang)
@@ -397,7 +426,7 @@
       if (restore) shiny::tags$button(
         type = "button", id = paste0(cid, "__restore"),
         class = "btn btn-sm btn-outline-secondary py-0 ms-auto action-button", t("Restore")),
-      if (!is.null(users)) shiny::div(class = "rp-gone-users w-100", users)))
+      lapply(users, function(x) shiny::div(class = "rp-gone-users w-100", x))))
 }
 
 # The keys other fields depend on -- those a definition's choices read
@@ -690,7 +719,7 @@
 .dcard_ui <- function(rows, defs, sources_of, lang = "en", template = NULL, drawn = character(),
                       kind_of = function(i) NA_character_, places = list(), param_ui = NULL,
                       ask = character(), users = list(), ro = FALSE, own_word = "This table",
-                      name_of = identity) {
+                      name_of = identity, named = list()) {
   if (!is.data.frame(defs) || !nrow(defs)) return(NULL)
   t <- function(x) tr(x, lang)
   kept <- attr(rows, "kept")
@@ -703,7 +732,7 @@
       if (isTRUE(r$removed)) {
         title <- if (ro) .dcard_title(r, name_of, lang) else
           builder_label(.dcard_name(r), "data_row", "fn", lang)
-        return(.dcard_gone(r$cid, title, .dcard_users_text(users[[r$id]], lang), template,
+        return(.dcard_gone(r$cid, title, .dcard_users_text(users[[r$id]], lang, named), template,
                            restore = !ro, lang = lang))
       }
       .dcard_card(rows[[i]], defs, sources_of(i), lang, template, drawn = drawn,
