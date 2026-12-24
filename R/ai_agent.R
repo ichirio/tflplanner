@@ -1059,7 +1059,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   if (!file.exists(f)) return(NULL)
   x <- tflspec::.yaml_read(f)
   # (a file with the versions alone, .ai_kit_record(): no inputs kept)
-  if (is.list(x) && length(x) && all(names(x) %in% c("tflplanner", "tflspec"))) return(NULL)
+  if (is.list(x) && length(x) && all(names(x) %in% c("tflplanner", "tflspec", "kit_md5"))) return(NULL)
   chr <- function(v) as.character(unlist(v, use.names = FALSE))
   docs <- chr(x$docs)
   from <- chr(x$docs_from)
@@ -1131,8 +1131,9 @@ tfl_ai_refresh_agents <- function(study_dir = ".") {
     out <- c(out, .ai_instructions_remake(study_dir))
   }
   rep <- .ai_kit_backup(study_dir, snap, fn)
+  edited <- intersect(rep, .ai_kit_edited(study_dir, snap))
   .ai_kit_record(study_dir)
-  invisible(structure(unique(out), replaced = as.character(rep), backup = attr(rep, "backup")))
+  invisible(structure(unique(out), replaced = as.character(rep), edited = edited, backup = attr(rep, "backup")))
 }
 
 # tflspec's keep of the study's reports for a pass (R/outputs_once.R there):
