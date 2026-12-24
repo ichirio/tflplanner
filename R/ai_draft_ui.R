@@ -433,17 +433,18 @@ ai_ui <- function(id, lang = "en") {
 # The line under the references' list: what can be read, where a file goes,
 # and when (the button by its own name); what stops it when a package is missing
 .ai_refs_note <- function(t) {
-  sprintf(t("Can be read: %s. A file chosen here is copied into ai/docs/ when you press \"%s\". Word and PowerPoint need the officer package, PDF the pdftools package, Excel the readxl package: without one, writing the requests stops and names it."),
-          .ai_doc_format_list(), t("Write the requests"))
+  shiny::tagList(
+    shiny::div(sprintf(t("Copied into ai/docs/ when you press \"%s\"."), t("Write the requests"))),
+    shiny::div(t("Can be read: Word, PowerPoint, PDF, Excel, RTF, HTML, text (.txt, .md, .csv, .xml and so on)")))
 }
 
 # The docs field's help: the formats from .ai_doc_formats(), so the list
 # follows what tfl_ai_doc_text() reads
 .ai_docs_help <- function(t) {
   if (.ai_dialog_ok()) {
-    return(sprintf(t("Only the files chosen here (a SAP, say), named in AGENTS.md. Choose files with Browse...: they are added to the list below at once, and the \u00d7 beside one takes it off the list (the file itself is not deleted). Formats read: %s. One in the study folder is read where it is (%s get a text copy in ai/docs/); one from elsewhere is copied into ai/docs/. None: the agent reads none."),
+    return(sprintf(t("Only the files chosen here (a SAP, say), named in AGENTS.md. Choose files with Browse...: they are added to the list below at once, and the \u00d7 beside one takes it off the list (the file itself is not deleted). Formats read: %s. One in the study folder is read where it is (%s get a text copy in ai/docs/); one from elsewhere is copied into ai/docs/. None: the agent reads none. Word and PowerPoint need the officer package, PDF the pdftools package, Excel the readxl package; without one, writing the requests stops and names it."),
                    .ai_doc_format_list(), .ai_doc_format_list(copy = TRUE)))
   }
-  sprintf(t("Only the files chosen here (a SAP, say), named in AGENTS.md. Choose a file with Browse..., or type or paste its path and press Enter (or leave the field): it is added to the list below at once, and the \u00d7 beside it removes it. Formats read: %s. One in the study folder is read where it is (%s get a text copy in ai/docs/); one from elsewhere is copied into ai/docs/. None: the agent reads none."),
+  sprintf(t("Only the files chosen here (a SAP, say), named in AGENTS.md. Choose a file with Browse..., or type or paste its path and press Enter (or leave the field): it is added to the list below at once, and the \u00d7 beside it removes it. Formats read: %s. One in the study folder is read where it is (%s get a text copy in ai/docs/); one from elsewhere is copied into ai/docs/. None: the agent reads none. Word and PowerPoint need the officer package, PDF the pdftools package, Excel the readxl package; without one, writing the requests stops and names it."),
           .ai_doc_format_list(), .ai_doc_format_list(copy = TRUE))
 }
