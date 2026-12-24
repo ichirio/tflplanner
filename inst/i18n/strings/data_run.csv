@@ -127,3 +127,5 @@
 "This run has no copy of its SPEC that can be read: the titles and numbers are those of the study's SPEC as it is now.","この実行には、読める SPEC の写しがありません。タイトルと番号は、今の試験の SPEC の物です。"
 "Errors in this log:","このログのエラー："
 "Log: %s","ログ：%s"
+"Open the RTF of this run","この実行の RTF を開く"
+"The run's file of %s is no longer there: %s","%s の実行のファイルがありません：%s"
