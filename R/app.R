@@ -292,6 +292,7 @@ app_server <- function(input, output, session, start) {
   .srv_part(.srv_col_header, environment())
   .srv_part(.srv_figure_page, environment())
   .srv_part(.srv_add_report, environment())
+  .srv_part(.srv_header_arg, environment())
   .srv_part(.srv_first_table, environment())
   .srv_part(.srv_data_run, environment())
   .srv_part(.srv_adam_levels, environment())
