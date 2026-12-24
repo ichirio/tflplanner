@@ -528,7 +528,7 @@ test_that("2-1-3-1: the template's footnote lines the TOC does not have are !uns
 toc2_read <- function(rows) {
   f <- tempfile(fileext = ".csv")
   writeLines(c("No.,Title,Sub,Population", rows), f)
-  tflspec::tfl_read_toc(f, map = c(output_id = "No.", title = c("Title", "Sub"), population = "Population"))
+  tflspec::tfl_read_toc(f, map = list(output_id = "No.", title = c("Title", "Sub"), population = "Population"))
 }
 toc2_label <- function(x, id) x$outputs$description[match(id, x$outputs$output_id)]
 
