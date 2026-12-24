@@ -28,5 +28,5 @@
 "%s not changed: it is the study's list, read only here. Change it in spec/defaults.yml (codelists:) or in the report's file (spec/outputs/%s.yml).","%s は変更していません。試験標準のコードリストを参照しているため読み取り専用です。変更は spec/defaults.yml（codelists:）か、帳票のファイル（spec/outputs/%s.yml）で。"
 "This report's code lists","この帳票のコードリスト"
 "No code list yet: the values print as the data has them.","コードリストはまだありません。値はデータのまま出ます。"
-"This report's code lists: the program puts them on the data where it is made (set_levels()), each column a factor in the list's order, its values the labels. A value a list does not have stops the program.","この帳票のコードリストです。プログラムはデータを作る所でこれを当てます（set_levels()）。各列はリストの順の factor になり、値はラベルになります。リストに無い値があるとプログラムは止まります。"
+"Used in this report only (the study's code lists are on the Data tab). The program puts them on the data where it is made (set_levels()): each column a factor in the list's order, its values the labels. A value a list does not have stops the program.","この帳票だけで使います（試験のコードリストは「データ」タブにあります）。プログラムは、データを作る所でこのコードリストを付けます（set_levels()）。列はコードリストの順の factor になり、値はラベルになります。コードリストに無い値があると、プログラムは止まります。"
 "Code lists: the columns of %s's data","コードリスト：%s のデータの列"
