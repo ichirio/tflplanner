@@ -152,7 +152,14 @@
         options = c(if (several) rm_btn, list(create = TRUE)))
     },
     flag = bslib::input_switch(input_id, lab, value = isTRUE(shown), width = "100%"),
-    number = shiny::numericInput(input_id, lab, value = .num_or_null(shown), width = "100%", updateOn = "blur"),
+    # (no value to show -- worked out at run time: "(default)", grey)
+    number = {
+      w <- shiny::numericInput(input_id, lab, value = .num_or_null(shown), width = "100%", updateOn = "blur")
+      if (is.null(shown)) {
+        w <- htmltools::tagQuery(w)$find("input")$addAttrs(placeholder = ph("(default)"))$allTags()
+      }
+      w
+    },
     vars = if (length(sugg)) .tpl_suggest_select(
       input_id, lab, cols, sugg, TRUE,
       list(plugins = list("remove_button", "drag_drop"), onItemRemove = shut), t) else

@@ -1137,6 +1137,16 @@
   if (!is.na(key) && nzchar(key) && is.list(values)) values[[key]]
 }
 
+# A parameter whose default is a `!series` value, with that value as its
+# default: a field shows what applies (canon 11-19), and a value sent back as
+# shown is no edit.  A table's stays its own: it shows the series' rows light
+.tpl_series_default <- function(prm, study, name) {
+  if (is.null(prm$default) && length(prm$series) && !identical(.tpl_type(prm), "table")) {
+    prm$default <- .tpl_series_value(study, name, prm)
+  }
+  prm
+}
+
 # ... all the values of the template's series (NULL: of no series)
 .tpl_series_values <- function(study, name) {
   if (!is.character(name) || !grepl("/", name, fixed = TRUE)) return(NULL)

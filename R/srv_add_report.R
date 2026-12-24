@@ -615,7 +615,7 @@
     id <- current()
     tp <- .tpl_of(rv$p, id %||% "")
     if (is.null(tp) || !identical(tp$name, name)) return()
-    prm <- .tpl_params(name)[[a]]
+    prm <- .tpl_series_default(.tpl_params(name)[[a]], rv$p$spec$study, name)
     type <- .tpl_type(prm, tpl_all_cols())
     # (the field as it is on the page)
     said <- v
@@ -1181,7 +1181,7 @@
     }
     # (`lab`: a data row's field it is the value of, R/data_card.R)
     row <- function(a, upper, lab = NULL) {
-      x <- prm[[a]]
+      x <- .tpl_series_default(prm[[a]], study, tp$name)
       og <- .tpl_arg_origin(study, x, args, filled)
       sv <- if (identical(og$from, "study")) og$study
       nk <- .tpl_none_key(a, args, rows, chg)
