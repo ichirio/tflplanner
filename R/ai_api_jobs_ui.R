@@ -74,7 +74,9 @@ ai_api_jobs_panel <- function(ns) {
   has <- !is.null(d) && nrow(d) > 0L
   runs <- has && any(d$state == "running")
   rest <- if (has && !runs) tryCatch(.ai_api_rest(d$log_dir[1L]), error = function(e) character()) else character()
-  why <- if (runs) t("A send is going on.") else
+  waits <- has && any(d$state == "running" & !is.na(d$waiting))
+  why <- if (waits) t("A send is waiting for the network or for new keys. It goes on by itself; stop it with \"Stop the send\".") else
+    if (runs) t("A send is going on.") else
     if (!n) t("No requests yet: write them first (Write the requests).") else
       if (is.null(conn)) t("No connection is chosen for this study yet.") else ""
   list(n = n, conn = conn, before = has, runs = runs, rest = rest, why = why)
@@ -154,7 +156,14 @@ ai_api_jobs_panel <- function(ns) {
       shiny::div(class = "progress flex-grow-1", role = "progressbar", `aria-valuenow` = pct,
                  `aria-valuemin` = 0, `aria-valuemax` = 100,
                  shiny::div(class = "progress-bar", style = sprintf("width: %s%%", pct))))
-    cur <- if (!is.na(d$current[i])) {
+    cur <- if (!is.na(d$waiting[i])) {
+      # (6-6-1-17-2: what it waits for and since when; the date too after midnight)
+      since <- as.POSIXct(d$waiting_since[i], format = "%Y-%m-%d %H:%M:%S")
+      at <- if (is.na(since)) "" else format(since, if (as.Date(since) == Sys.Date()) "%H:%M" else "%m/%d %H:%M")
+      shiny::div(class = "text-warning-emphasis", sprintf(
+        t(if (identical(d$waiting[i], "keys")) "Waiting for new keys (since %s)" else "Waiting for the network (since %s)"), at),
+        if (d$resent[i] > 0L) shiny::span(class = "text-muted", sprintf(t(" - sent again: %d"), d$resent[i])))
+    } else if (!is.na(d$current[i])) {
       shiny::div(class = "text-muted", sprintf(t("Sending: %s"), d$current[i]))
     }
     part <- if (d$stopped[i] <= 0L) "none" else
