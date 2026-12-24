@@ -25,12 +25,14 @@ name starts with.}
 \item{home}{tflplanner's home.}
 
 \item{parts}{The parts to take in (\code{preview_spec_import()$parts}
-names them); \code{NULL}: every part that differs.}
+names them): the files (\code{"spec/outputs/T-14-1-1.yml"}), and \code{"series"};
+\code{NULL}: every part that differs.}
 }
 \value{
 \code{export_spec_files()}: the paths written.
 \code{preview_spec_import()}: a list -- \code{parts} (what differs), \code{labels},
-\code{outputs} (the reports touched), \code{problems}, \code{ok} (no error).
+\code{summary} (what changed in each, before and after), \code{outputs} (the
+reports touched), \code{problems}, \code{ok} (no error).
 \code{import_spec_files()}: the study, with \code{backup} (the folder of the
 copy made before).
 }
@@ -48,12 +50,15 @@ workbook given to an import, on its own or in a zip or folder, stops it
 the copy is read in a temporary folder -- every reader's check, every
 cell that holds R parsed, tflspec's checks of the ARD definition and the
 figure designs, and the programs of the reports it touches written and
-parsed -- and compared with the study part by part.
+parsed -- and compared with the study file by file, each file that
+differs with what changed in it.
 
-\code{import_spec_files()} then takes in the parts chosen (all that differ,
-unless \code{parts} says which).  Before it changes anything it copies the
-study's definition files as they are to \verb{spec/.backup/<time>/}; after,
-the study is saved (its files written from it).  A copy with errors
+\code{import_spec_files()} then takes in the files chosen (all that differ,
+unless \code{parts} says which): each replaces the study's file as it is
+written in the copy, its comments too, and no other file is touched.  Of
+\code{study.yml} the study keeps its own ID and fields (its title, compound
+...).  Before it changes anything it copies the study's definition files
+as they are to \verb{spec/.backup/<time>/}.  A copy with errors
 changes nothing (class \code{tflplanner_spec_invalid}, its \code{problems} the
 file, sheet, row, column and message of each); warnings do not stop it.
 An import that stops changes nothing either, and leaves no backup.

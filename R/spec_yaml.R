@@ -281,7 +281,8 @@
   }
   op <- .options_kept(p$spec$study$options, y$options)
   p$spec$study["options"] <- list(op)
-  if (identical(op, y$options)) {
+  was <- .options_kept(y$options, y$options)
+  if (identical(op[order(names(op))], was[order(names(was))])) {
     p <- put(p, "options", now("options"))
   } else if (length(op)) {
     p <- put(p, "options", .study_part_lines(p$spec$study, "options"))
