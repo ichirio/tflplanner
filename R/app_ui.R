@@ -175,6 +175,27 @@ details.ard-fn[open] .ard-fn-closed, details.ard-fn:not([open]) .ard-fn-open { d
 .rp-hdr-preset-sample { font-family: Consolas, 'Courier New', monospace; font-size: 11px;
   color: #6b7280; margin-left: .4rem; }
 .rp-hgrid .rp-hdr-cell { display: flex; flex-direction: column; min-width: 0; }
+/* a cell shows its whole text: it wraps in the column's width and the field
+   grows with it (a browser without field-sizing keeps the text's own lines) */
+.rp-hgrid .rp-hdr-cell textarea { field-sizing: content; resize: none; padding: 2px 4px;
+  overflow-wrap: anywhere; }
+/* a joined name over the columns of an inner variable */
+.rp-hgrid .rp-hcol-over { text-align: center; background: var(--bs-tertiary-bg, #f3f4f6); }
+/* what the page prints of a line, under its fields */
+.rp-hgrid .rp-hdr-say { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+.rp-hgrid .rp-hdr-say:empty { display: none; }
+.rp-hgrid .rp-hdr-printed { font-size: 11px; color: #6b7280; text-align: center;
+  border-bottom: 1px dotted #d1d5db; min-width: 0; overflow-wrap: anywhere; }
+/* the style of the cell last clicked, under its line */
+.rp-hgrid .rp-hdr-style { grid-column: 1 / -1; display: none; flex-wrap: wrap; gap: .25rem .6rem;
+  align-items: center; font-size: 12px; padding: .2rem .4rem;
+  background: var(--bs-primary-bg-subtle, #cfe2ff); border-radius: .2rem; }
+.rp-hgrid .rp-hdr-style.rp-on { display: flex; }
+.rp-hgrid .rp-hdr-tools select, .rp-hgrid .rp-hdr-style select { width: auto !important; }
+.rp-hgrid .rp-hdr-style select { min-width: 9.5rem; padding-right: 2.25rem; }
+.rp-hgrid .rp-hdr-style .shiny-input-container { width: auto !important; flex: 0 1 auto; }
+.rp-b-hdr .rp-hdr-style .shiny-input-container, .rp-b-hdr .rp-hdr-style .checkbox { margin: 0; }
+.rp-b-hdr .rp-hdr-style label { font-size: 12px; margin: 0; }
 .rp-hgrid .rp-hdr-cell-tools { display: flex; justify-content: flex-end; line-height: 1; }
 .rp-hgrid .rp-hdr-cap { font-size: 11px; color: #6b7280; text-align: center; }
 .rp-hgrid .rp-hdr-none { color: #9ca3af; text-align: center; padding-top: .3rem; }
@@ -1079,7 +1100,7 @@ app_ui <- function(lang = "en") {
     # the review of the whole definition (#288): what cannot be used, what
     # is probably wrong, what to set by hand -- a click goes to it
     bslib::nav_panel(
-      t("Review"), value = "review",
+      t("Check"), value = "review",
       review_ui("review", lang)),
 
     bslib::nav_panel(
