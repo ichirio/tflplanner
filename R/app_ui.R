@@ -1158,7 +1158,7 @@ app_ui <- function(lang = "en") {
       # (the definition's check, as the programs read it, is the Review
       # tab's now)
       bslib::card(
-        bslib::card_header(t("Log")),
+        bslib::card_header(shiny::textOutput("log_title", inline = TRUE)),
         shiny::div(class = "rp-code", shiny::verbatimTextOutput("log")))),
 
     bslib::nav_item(shiny::uiOutput("open_study_id")),

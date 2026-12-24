@@ -649,7 +649,7 @@
       add(paste(w, "from"), sprintf("%s is not among the datasets given (%s)", from,
                                     paste(known_ds, collapse = ", ")))
     }
-    new <- .ai_derived_names(a[["derive"]])
+    new <- c(.ai_derived_names(a[["derive"]]), .ai_then_names(a[["then"]]))
     have <- c(new, unlist(a[["add"]]), .ai_joined_names(a[["join"]]), if (from %in% toupper(ad_ids)) derived[[tolower(from)]])
     # (a data `code` makes: its columns are the code's, not the dataset's --
     # an analysis of it is not checked against the ADaM's variables)
@@ -874,6 +874,26 @@
     v <- unlist(j[["vars"]])
     if (is.null(names(v))) as.character(v) else ifelse(nzchar(names(v)), names(v), as.character(v))
   }))
+}
+
+# The names a data row's `then:` makes: the arguments' names of its
+# mutate() / transmute() calls (` |> dplyr::mutate(tfl_status = ...)`).
+.ai_then_names <- function(x) {
+  if (is.null(x)) return(character())
+  code <- paste(as.character(unlist(x)), collapse = "\n")
+  if (grepl("^\\s*(\\|>|%>%)", code)) code <- paste(".d", code)
+  e <- tryCatch(parse(text = code, keep.source = FALSE), error = function(e) NULL)
+  out <- character()
+  walk <- function(z) {
+    if (is.call(z)) {
+      f <- z[[1L]]
+      fn <- if (is.name(f)) as.character(f) else if (is.call(f) && length(f) == 3L) as.character(f[[3L]])[1L] else ""
+      if (fn %in% c("mutate", "transmute")) out <<- c(out, setdiff(names(z), ""))
+      for (k in as.list(z)) if (!missing(k)) walk(k)
+    }
+  }
+  for (z in as.list(e)) walk(z)
+  unique(out)
 }
 
 # The variable-like names of an R condition (functions and constants left

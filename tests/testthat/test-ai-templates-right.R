@@ -38,6 +38,7 @@ right_args <- list(
   t_listing_summary = list(population = "SAF", by = "TRT01A", from = "ADLB", across = "PARAMCD"),
   t_pk_conc = list(population = "SAF", by = "TRT01A", from = "ADLB", across = "AVISIT"),
   t_response = list(population = "ITT", by = "TRT01P", param = "BOR"),
+  t_survival = list(population = "SAF", by = "TRT01A", param = "PFS"),
   l_records = list(population = "SAF", from = "ADAE",
                    columns = list(list(vars = "USUBJID", label = "Subject"), list(vars = "AEDECOD", label = "Term"))))
 

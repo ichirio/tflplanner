@@ -76,3 +76,7 @@
 "The level of every confidence interval (0.95 is 95%).","すべての信頼区間の水準（0.95 は 95%）。"
 "The whole column header, one row a cell (line, cols, span, text, and align, bold, border_top, border_bottom when wanted). Absent or ~: the header the table's own arguments make (the group names over Characteristic and the (N={n}) line). Given, it replaces that header whole.","列見出し全体。1 行が 1 つのセル（line、cols、span、text、必要なら align、bold、border_top、border_bottom）。書かない（または ~）時は、表自身の引数が作る見出し（Characteristic の上に群の名前、その下に (N={n}) の行）。書くとその見出し全体を置き換える。"
 "Response rate","奏効率"
+"The parameter (PARAMCD) whose time to event is summarised; no default, give the endpoint (OS, PFS ...). A `where` on the report's own adtte_sub data row is added to it (both hold); `where` set to `!unset` there takes it away; to work on other records, give a data row of its own (another id) and have the analysis read it.","時間-イベントを要約するパラメータ（PARAMCD）。デフォルトはないので、評価項目（OS、PFS など）を指定する。レポート自身の adtte_sub データ行にある `where` はこれに加わる（両方が成り立つ）。そこで `where` を `!unset` にすると外せる。別のレコードで解析するには、別の id のデータ行を作り、解析にそれを読ませる。"
+"The group variable; one column a group (ADSL's, added to adtte_sub).","群の変数。群ごとに 1 列にする（ADSL の変数で、adtte_sub に加える）。"
+"The analysis set whose subjects' records the table summarises (data.yml's populations); no default, give the one the table is of.","表がレコードを要約する解析対象集団（data.yml の解析対象集団）。デフォルトはないので、表の対象となる解析対象集団を指定する。"
+"Time to event summary","時間-イベントの要約表"
