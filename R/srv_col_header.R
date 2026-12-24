@@ -75,9 +75,15 @@
   }))
   # under a line with {tokens}: what each value column prints, as the preview
   # has it (drawn on its own, as the chips)
+  # (the outputs of the lines shown now; another report's go, as
+  # R/srv_header_arg.R's)
+  hdr_say <- character()
   shiny::observe(builder_guard({
     hdr_ver()
     hdr_page()
+    now <- vapply(bform$hdr, function(l) hid(l$uid, "say"), "")
+    for (nm in setdiff(hdr_say, now)) output[[nm]] <- NULL
+    hdr_say <<- as.character(now)
     lapply(bform$hdr, function(l) {
       output[[hid(l$uid, "say")]] <- shiny::renderUI({
         pv <- tryCatch(preview_now(), error = function(e) NULL)

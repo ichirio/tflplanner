@@ -1555,7 +1555,6 @@
   # the datasets it makes -- made again after an edit (not during it: 0.8 s
   # after the last), only while the tab is shown, or on Make them again.  A
   # program with no section that makes them: its data part, as written.
-  tpl_data_kept <- new.env(parent = emptyenv())
   tpl_data_code <- shiny::reactive({
     id <- tpl_now()
     shiny::req(id)
@@ -1563,7 +1562,7 @@
       sp <- .code_spec(rv$p)
       o <- sp$outputs[[id]]
       # (the rows as tflspec resolves them -- the template's and the report's own)
-      ro <- .tpl_resolve_kept(o, sp$study, tpl_data_kept)
+      ro <- .tpl_resolve_kept(o, sp$study)
       rows <- Filter(.dcard_is_row, c(.dcard_own(ro), .dcard_own(o)))
       ids <- vapply(rows, function(r) .dcard_id(r) %||% NA_character_, "")
       prog <- .with_study_code(.report_program(rv$p, id, todo = FALSE))

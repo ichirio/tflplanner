@@ -467,3 +467,24 @@ test_that("a part that stops the table is left out of the preview, whatever its 
   expect_gt(length(pages2), 0L)
   expect_match(attr(pages2, "part_errors")[["demog"]], "no statistics to read")
 })
+
+test_that("a report resolved is kept for every reader, the last few of them; one that stops, stops again", {
+  s <- .part_study()
+  sp <- .code_spec(s$planner)
+  o <- sp$outputs[["T-14-1-2"]]
+  other <- sp$outputs[[setdiff(names(sp$outputs), "T-14-1-2")[1L]]]
+  .resolved_cache$kept <- NULL
+  r <- .resolved_last(o, sp$study)
+  expect_identical(r, tflspec::tfl_resolve_output(o, sp$study))
+  invisible(.resolved_last(other, sp$study))
+  # (this report again: the one kept, no other made)
+  invisible(.tpl_resolve_kept(o, sp$study))
+  expect_length(.resolved_cache$kept, 2L)
+  # an edit is another report
+  o2 <- o
+  o2$template$name <- "no_series/none"
+  expect_null(.tpl_resolve_kept(o2, sp$study))
+  expect_error(.resolved_last(o2, sp$study))
+  expect_length(.resolved_cache$kept, 3L)
+  .resolved_cache$kept <- NULL
+})

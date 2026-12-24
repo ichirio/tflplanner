@@ -115,8 +115,16 @@
       })
     })
   })
+  # (the outputs of the lines shown now: another report's, or a line taken
+  # out, go -- each was worked out again at every report opened after it)
+  hda_say <- character()
   shiny::observe({
     iid <- hda$key
+    now <- if (!is.null(iid)) {
+      vapply(hda$lines, function(l) hda_fid(iid)(sprintf("h%d_say", l$uid)), "")
+    }
+    for (nm in setdiff(hda_say, now)) output[[nm]] <- NULL
+    hda_say <<- as.character(now)
     if (is.null(iid)) return()
     hda$ver
     lapply(seq_along(hda$lines), function(i) {
