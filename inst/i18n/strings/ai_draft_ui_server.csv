@@ -47,7 +47,7 @@
 "datetime","日時"
 "logical","論理"
 "Update","更新"
-"The AI instructions were made again: %d files replaced (the old ones are in %s).","AI への指示のファイルを作り直しました。%d 件を置き換えました（前のファイルは %s にあります）。"
+"The AI instructions were made again. Replaced: %s (the old ones are in %s). Lines of your own belong in ai/decisions.md: it is never replaced.","AI への指示のファイルを作り直しました。置き換えたファイル: %s（前のファイルは %s にあります）。自分で書き足した指示は ai/decisions.md に書いてください。このファイルは置き換わりません。"
 "The AI instructions were made again: no file changed.","AI への指示のファイルを作り直しました。変わったファイルはありません。"
 "The AI instruction files were made by a different package version (made by: tflplanner %s, tflspec %s / installed: tflplanner %s, tflspec %s).","AI への指示のファイルが、今と違う版のパッケージで作られています（作った版: tflplanner %s、tflspec %s／今の版: tflplanner %s、tflspec %s）。"
 "The AI instruction files were made by a different package version (made by: unknown / installed: tflplanner %s, tflspec %s).","AI への指示のファイルが、今と違う版のパッケージで作られています（作った版が分かりません／今の版: tflplanner %s、tflspec %s）。"

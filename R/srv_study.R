@@ -48,7 +48,8 @@
       shiny::showNotification(.error_note_ui(msg, t), type = type, id = note_id,
                               duration = duration, closeButton = TRUE)
     } else {
-      shiny::showNotification(msg, type = type, duration = 6)
+      # (`duration = Inf`: until it is closed)
+      shiny::showNotification(msg, type = type, duration = if (identical(duration, Inf)) NULL else 6)
     }
   }
   # A dialog's deciding button stays pressable: with a required field empty

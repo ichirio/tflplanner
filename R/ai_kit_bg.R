@@ -105,12 +105,13 @@
 }
 
 # The notice of a result (NULL: nothing was made again), in `t`'s language:
-# the same as "Update"'s
+# the same as "Update"'s.  Files that were replaced are named, and where a
+# line of one's own belongs (it may have stood in one of them)
 .ai_kit_bg_line <- function(res, t = tr) {
   if (!isTRUE(res$remade)) return(NULL)
   rep <- res$replaced
   if (length(rep)) {
-    sprintf(t("The AI instructions were made again: %d files replaced (the old ones are in %s)."),
-            length(rep), res$backup)
+    sprintf(t("The AI instructions were made again. Replaced: %s (the old ones are in %s). Lines of your own belong in ai/decisions.md: it is never replaced."),
+            paste(rep, collapse = ", "), res$backup)
   } else t("The AI instructions were made again: no file changed.")
 }
