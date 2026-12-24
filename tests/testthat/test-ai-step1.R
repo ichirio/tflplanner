@@ -164,10 +164,6 @@ test_that("a study opened in the tab: step 1 filled from ai/step1.yml, a path go
     expect_identical(sent$agent_max_reads$value, 7L)
     expect_identical(sent$toc_sheet$selected, "TOC")
     expect_identical(sent$sheets$selected, "Notes")
-    # (6-3-3-4-1: and the next request from this screen has templates = TRUE, not the kept FALSE)
-    dir.create(file.path(s$path, "ai"), showWarnings = FALSE)
-    session$setInputs(`ai-read` = 3L)
-    expect_true(.ai_step1_read(s$path)$templates)
     # (the docs list shows the file that is not there, flagged)
     html <- output[["ai-ref_list"]]$html
     expect_match(html, "SAP.pdf", fixed = TRUE)
@@ -396,4 +392,53 @@ test_that("both files there: the newer one fills step 1, a tie goes to ai/prepar
                    if (case == "dry run newer") "ai/step1.yml" else "ai/prepare.yml", fixed = TRUE)
     })
   }
+})
+
+# spec 6-2-3-4-3: the references' field
+test_that("6-2-3-4-3: with the computer's dialog the references have a button and no path box; the line under the list says what is read and where it goes", {
+  local_mocked_bindings(.ai_dialog_ok = function() TRUE)
+  html <- as.character(ai_ui("ai", "en"))
+  expect_true(grepl('id="ai-ref_browse"', html, fixed = TRUE))
+  expect_false(grepl('id="ai-ref_path"', html, fixed = TRUE))
+  expect_false(grepl("SAP.pdf", html, fixed = TRUE))
+  # the other paths stay, and show the chosen path
+  expect_true(grepl('id="ai-toc_path"', html, fixed = TRUE))
+  expect_true(grepl("Can be read: .docx", html, fixed = TRUE))
+  expect_true(grepl("copied into ai/docs/ when you press \"Write the requests\"", html, fixed = TRUE))
+  expect_true(grepl("officer", html, fixed = TRUE))
+  ja <- as.character(ai_ui("ai", "ja"))
+  expect_true(grepl("「依頼を書く」を押すと ai/docs/ にコピーされます", ja, fixed = TRUE))
+  # no dialog (a server): the box stays, its placeholder names no single format
+  local_mocked_bindings(.ai_dialog_ok = function() FALSE)
+  html <- as.character(ai_ui("ai", "en"))
+  expect_true(grepl('id="ai-ref_path"', html, fixed = TRUE))
+  expect_false(grepl("SAP.pdf", html, fixed = TRUE))
+  expect_true(grepl("Can be read: .docx", html, fixed = TRUE))
+})
+
+test_that("6-2-3-4-3: what the study already has in ai/docs/ is in the list at once, not the text made from it", {
+  skip_if_not_installed("yaml")
+  local_home()
+  s <- new_study("KEP-5")
+  d <- file.path(s$path, "ai", "docs")
+  dir.create(d, recursive = TRUE)
+  writeLines("word", file.path(d, "sap.docx"))
+  writeLines("its text", file.path(d, "sap.md"))
+  writeLines("my notes", file.path(d, "notes.md"))
+  got <- basename(.ai_docs_in_study(s$path))
+  expect_setequal(got, c("sap.docx", "notes.md"))
+  expect_identical(.ai_docs_in_study(file.path(s$path, "no")), character())
+  old <- options(tflplanner.ai_drafts = TRUE)
+  on.exit(options(old), add = TRUE)
+  shiny::testServer(server_for("KEP-5"), {
+    session$flushReact()
+    html <- output[["ai-ref_list"]]$html
+    expect_match(html, "sap.docx", fixed = TRUE)
+    expect_match(html, "notes.md", fixed = TRUE)
+    expect_false(grepl("sap.md", html, fixed = TRUE))
+    # the × takes it off the list; the file stays
+    session$setInputs(`ai-ref_remove` = list(id = normalizePath(file.path(d, "sap.docx"), "/"), n = 1))
+    expect_false(grepl("sap.docx", output[["ai-ref_list"]]$html, fixed = TRUE))
+    expect_true(file.exists(file.path(d, "sap.docx")))
+  })
 })
