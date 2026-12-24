@@ -141,3 +141,35 @@ test_that("files the packages installed now cannot read: open as last saved, not
   expect_true(s$spec$not_changed)
   expect_identical(lapply(c(.state_file("SAMPLE-01", x$home), .draft_file("SAMPLE-01", x$home)), readLines), before)
 })
+
+test_that("8-4-3: a draft stays while the app asks 'the files' version or mine?'; answered, it goes", {
+  # (it was deleted two seconds after a part of the files' changes was left
+  # out, the question still there: an app closed then had lost the changes)
+  x <- .sb_study()
+  s <- .sb_open(x)
+  s$planner$outputs$description[s$planner$outputs$output_id == "T-14-1-2"] <- "Left unsaved"
+  .write_draft(s, x$home)
+  # the same report's label changed by hand in the report list's file
+  f <- file.path(x$path, "spec", "toc.yml")
+  y <- readLines(f, encoding = "UTF-8")
+  expect_true(any(grepl("label: Subject disposition", y, fixed = TRUE)))
+  writeLines(sub("label: Subject disposition", "label: By hand", y, fixed = TRUE), f, useBytes = TRUE)
+  # ... and a note of another report, the part the user leaves out
+  f <- file.path(x$path, "spec", "outputs", "T-14-1-3.yml")
+  y <- readLines(f, encoding = "UTF-8")
+  writeLines(c(y[!startsWith(y, "note:")], "note: by hand"), f, useBytes = TRUE)
+  there <- function() file.exists(.draft_file("SAMPLE-01", x$home))
+  shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    rv <- session$userData$rv
+    expect_setequal(rv$study$spec$parts, c("report list", "sheet:tables"))
+    session$setInputs(adopt_parts = "report list", adopt_ok = 1)
+    expect_false(is.null(rv$spec_merge))
+    # the question open, time passes (the draft's own pause is 2 s)
+    session$elapse(10000)
+    expect_true(there())
+    session$setInputs(merge_files = 1)
+    session$elapse(10000)
+    expect_false(there())
+  })
+})
