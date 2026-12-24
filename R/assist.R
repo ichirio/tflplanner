@@ -746,9 +746,12 @@ header_presets <- function() {
 
 # the cells' templates a table prints by its variables' kinds: a continuous
 # one's rows, a categorical one's -- each only when it has a variable of that
-# kind without cells of its own (`own`: those that have, plan_cells(OS_HR = ))
+# kind without cells of its own (`own`: those that have, plan_cells(OS_HR = )).
+# (cards' own variables -- "..ard_survival_survfit..": a model's facts -- are
+# no rows of a kind)
 .kind_templates <- function(st, own = character()) {
-  kinds <- st$variables$kind[!st$variables$variable %in% own]
+  v <- st$variables$variable
+  kinds <- st$variables$kind[!v %in% own & !grepl("[.]{2}ard_[a-z_]+[.]{2}$", v)]
   c(if (any(kinds %in% "continuous")) unlist(st$templates),
     if (any(kinds %in% "categorical")) .cat_template(st$cat_format, st$pct_decimals))
 }

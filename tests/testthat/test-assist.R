@@ -200,4 +200,7 @@ test_that("a statistic is missed only for a variable whose cells are its kind's"
   # (every variable has cells of its own -- plan_cells(OS_HR = ): the kind's print nothing)
   expect_null(.kind_templates(st, c("AGE", "OS_HR")))
   expect_identical(.missing_stats(.kind_templates(st), "estimate"), "mean")
+  # (a model's facts, as cards names them, are no rows of a kind)
+  st$variables$variable[1L] <- "OS_..ard_survival_survfit.."
+  expect_null(.kind_templates(st, "OS_HR"))
 })
