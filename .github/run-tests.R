@@ -11,7 +11,9 @@
 # Environment: TEST_PROCS (processes, default 4); TEST_FILES (only these files,
 # names separated by spaces or commas; default every test-*.R);
 # TEST_ERROR_WARNINGS=true (a warning that starts with "Error in " counts as a
-# problem: an error of shiny's server under testServer() is only that).
+# problem: an error of shiny's server under testServer() is only that);
+# TEST_FILE_LIMIT (seconds one file may take, default 900: a worker that is
+# on a file longer is killed and the file named as a problem).
 
 args <- commandArgs(TRUE)
 pkg <- read.dcf("DESCRIPTION", fields = "Package")[1L, 1L]
@@ -45,7 +47,7 @@ if (length(args) && identical(args[1L], "worker")) {
     }
     if (is.na(got)) next
     f <- sub("^[0-9]+__", "", got)
-    say("START", f)
+    say("START", f, as.numeric(Sys.time()))
     t0 <- Sys.time()
     res <- tryCatch(
       testthat::test_file(file.path(tdir, f), reporter = "silent", package = pkg,
@@ -121,8 +123,29 @@ read_results <- function() {
   lines <- unlist(lapply(fs, readLines, warn = FALSE))
   if (is.null(lines)) character() else lines
 }
+limit <- suppressWarnings(as.numeric(Sys.getenv("TEST_FILE_LIMIT", "900")))
+if (is.na(limit) || limit <= 0) limit <- 900
+timed_out <- character()
+# the file a worker is on: its last START line when no DONE / FILE-ERROR follows
+current <- function(i) {
+  f <- file.path(work, paste0("result-", i, ".tsv"))
+  if (!file.exists(f)) return(NULL)
+  l <- readLines(f, warn = FALSE)
+  if (!length(l)) return(NULL)
+  p <- strsplit(l[length(l)], "\t", fixed = TRUE)[[1L]]
+  if (identical(p[1L], "START")) list(file = p[2L], since = as.numeric(p[3L])) else NULL
+}
 shown <- 0L
 repeat {
+  alive <- vapply(procs, function(p) p$is_alive(), NA)
+  for (i in which(alive)) {
+    cur <- current(i)
+    if (!is.null(cur) && as.numeric(Sys.time()) - cur$since > limit) {
+      procs[[i]]$kill()
+      timed_out <- c(timed_out, sprintf("TIMEOUT: %s ran over %d s; its worker %d was killed", cur$file, as.integer(limit), i))
+      cat(timed_out[length(timed_out)], "\n", sep = "")
+    }
+  }
   alive <- vapply(procs, function(p) p$is_alive(), NA)
   done <- grep("^DONE\t", read_results(), value = TRUE)
   if (length(done) > shown) {
@@ -142,7 +165,7 @@ kind <- vapply(res, `[`, "", 1L)
 done <- res[kind == "DONE"]
 done_files <- vapply(done, `[`, "", 2L)
 num <- function(i) sum(vapply(done, function(p) as.numeric(p[i]), 0))
-problems <- character()
+problems <- timed_out
 for (p in res[kind %in% c("FAILED", "ERROR", "HIDDEN")]) {
   problems <- c(problems, sprintf("%s: %s | %s (line %s): %s", p[1L], p[2L], p[3L], p[4L], p[5L]))
 }
