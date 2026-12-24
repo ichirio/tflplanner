@@ -175,7 +175,8 @@
     shiny::isolate({
       # (while the dialog of a change made outside the app is up, the
       # draft waits: it is offered once that is decided)
-      if (!has_study() || !is.null(rv$draft) || isTRUE(rv$adopting)) return()
+      # (so while a draft's conflict with the files is asked about)
+      if (!has_study() || !is.null(rv$draft) || !is.null(rv$spec_merge) || isTRUE(rv$adopting)) return()
       # (a draft not written is said, never the session's end)
       tryCatch(if (unsaved) .write_draft(current_study()) else .drop_draft(rv$study$meta$study_id),
                error = function(e) message("tflplanner: the draft: ", conditionMessage(e)))
@@ -369,6 +370,8 @@
   spec_problems_ui <- function(sp, sfx = "") {
     pr <- sp$problems
     old <- isTRUE(sp$old_form)
+    # (no file changed: the last save is no better than the files)
+    new_packages <- isTRUE(sp$not_changed) && !old
     # (study.yml's keys it does not take: the study open without them,
     # .spec_said_keys(); saved, the file keeps them as they are)
     if (!identical(sp$status, "invalid") && isTRUE(sp$keys)) {
@@ -380,13 +383,13 @@
                class = "btn-sm btn-primary"))))
     }
     shiny::tagList(
-      shiny::p(if (old) t("The definition files are of an older form of the SPEC, which this tflspec no longer reads. The study is open as it was last saved. Change the files as each line below says, then read them again. Until then the study cannot be saved.") else
+      shiny::p(if (new_packages) t("The definition files, which nobody changed, do not read with the packages installed now. The study is open as it was last saved. Install the packages it was saved with, or change the files as each line below says, then read them again. Until then the study cannot be saved.") else if (old) t("The definition files are of an older form of the SPEC, which this tflspec no longer reads. The study is open as it was last saved. Change the files as each line below says, then read them again. Until then the study cannot be saved.") else
         t("The definition files were changed outside tflplanner but could not be read. The study is open as it was last saved. Fix the files and read them again, or overwrite the files with the last save. Until then the study cannot be saved.")),
       spec_problems_table(pr),
       shiny::div(class = "d-flex flex-wrap gap-2",
         .btn(paste0("spec_reload", sfx), t("Read the fixed files again"),
              class = "btn-sm btn-primary"),
-        if (!old) .btn(paste0("spec_writeback", sfx), t("Overwrite the files with the last save"),
+        if (!old && !new_packages) .btn(paste0("spec_writeback", sfx), t("Overwrite the files with the last save"),
                        class = "btn-sm btn-outline-danger")))
   }
   spec_modal <- function() {
@@ -449,34 +452,26 @@
                      .error_view(attr(d, "unread"), t), kept), "error")
       return(invisible())
     }
-    # the definition files were taken in on this open: the draft was made
-    # against the study before, merged part by part with the files' (#274)
-    if (identical(s$spec$status, "adopted") && !is.null(s$spec$was)) {
-      # (its reports' spec -- a template, its arguments -- merged as
-      # Reload's is; the draft's style edits -- the Page dialog's, not a
-      # part -- after the merge: review of #980, L4)
-      edits <- d$planner$style_edits
-      base <- s
-      base$planner <- s$spec$was$planner
-      base$meta <- s$spec$was$meta
-      # (the study before is its view alone: a report whose file nobody
-      # changed outside is as it was, the others' spec before is not known)
-      base$planner$spec <- s$planner$spec
-      other <- names(s$planner$spec$where)[!s$planner$spec$where %in% s$spec$files$file]
-      base$planner$spec$outputs <- s$planner$spec$outputs[other]
-      m <- .merge_parts(base, d, s)
-      if (length(m$conflicts)) {
-        files <- m$study
-        mine <- files
-        for (k in m$conflicts) mine <- .set_study_part(mine, k, .study_parts(d)[[k]])
-        mine <- .keep_mine_outputs(mine, d, files, m$conflicts)
-        ask_conflict(m$conflicts, files, mine, draft = TRUE)
-        return(invisible())
-      }
-      d <- m$study
-      if (length(edits)) d$planner$style_edits <- edits
+    # the study it was made from was read anew on an open since: the files
+    # changed (merged part by part, #274), or the packages (.draft_on())
+    m <- tryCatch(.draft_on(d, s), error = function(e) {
+      kept <- .keep_draft_aside(s$meta$study_id)
+      notify(sprintf(t("The changes that were not saved could not be read back, and none was taken back: %s They are kept in %s."),
+                     .error_view(conditionMessage(e), t), kept), "error")
+      NULL
+    })
+    if (is.null(m)) return(invisible())
+    if (length(m$conflicts)) {
+      files <- m$study
+      mine <- files
+      for (k in m$conflicts) mine <- .set_study_part(mine, k, .study_parts(d)[[k]])
+      mine <- .keep_mine_outputs(mine, d, files, m$conflicts)
+      ask_conflict(m$conflicts, files, mine, draft = TRUE)
+      return(invisible())
     }
-    if (is.null(d$planner$spec) && .same_planner(d$planner, s$planner) &&
+    d <- m$study
+    if ((is.null(d$planner$spec) || is.null(.draft_spec_of(d))) &&
+        .same_planner(d$planner, s$planner) &&
         identical(d$meta[.study_fields()], s$meta[.study_fields()])) {
       .drop_draft(s$meta$study_id)
       return(invisible())
@@ -523,6 +518,8 @@
     rv$p <- .study_spec_keys(s$planner)
     rv$meta <- s$meta[.study_fields()]
     rv$draft <- NULL
+    # (nothing of the draft left: it is answered)
+    if (isTRUE(m$draft) && !isTRUE(shiny::isolate(dirty()))) .drop_draft(rv$study$meta$study_id)
     bump()
   }
   shiny::observeEvent(input$merge_files, merge_take("files"))

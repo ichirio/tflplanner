@@ -280,17 +280,28 @@
   attr(r, "problems") <- NULL
   if (.has_errors(problems)) {
     if (isTRUE(attr(r, "old_form"))) .old_names_check(s$path)
+    # (`not_changed`: the files are as they were, the packages are not)
     s$spec <- list(status = "invalid", files = diff, problems = problems,
-                   old_form = isTRUE(attr(r, "old_form")))
+                   old_form = isTRUE(attr(r, "old_form")),
+                   not_changed = length(st$files) > 0L && !length(changed))
     return(s)
   }
+  # (compared as they are first: a study its packages saved is mostly the
+  # same.  Files nobody changed, read by other packages: what differs is
+  # their reading, taken as it is, and no program is checked for it -- the
+  # whole of a study once an update, a few seconds)
+  n <- s
+  chg <- .changed_parts(n, r)
+  anew <- !length(changed) && .other_build(st)
   # (compared with the saved study as its files say it: the YAML's own way
   # of saying the same definition is not a change)
-  n <- .yaml_normal(s)
-  chg <- .changed_parts(n, r)
+  if (length(chg) && !anew) {
+    n <- .yaml_normal(s)
+    chg <- .changed_parts(n, r)
+  }
   # what changed, checked as an import is: its R cells, its figure
   # designs, the programs of the reports it touches written and parsed
-  if (length(chg)) {
+  if (length(chg) && !anew) {
     problems <- rbind(problems, .check_spec(.read_in_step(r), .changed_outputs(n, r, chg)))
     if (.has_errors(problems)) {
       s$spec <- list(status = "invalid", files = diff, problems = problems)
@@ -301,6 +312,7 @@
     # opened and saved again, copied with other line ends: the same
     # definition, a new fingerprint (no history entry, no notice)
     s <- .spec_attach(s)
+    .keep_draft_base(s$meta$study_id, home)
     .write_state(s, home)
     # (a state of an earlier version had no record: nothing to say)
     s$spec <- list(status = if (length(changed) && !is.null(st$files))
@@ -313,9 +325,11 @@
   a <- s
   for (k in chg) a <- .set_study_part(a, k, inc[[k]])
   r <- .spec_attach(a)
+  .keep_draft_base(s$meta$study_id, home)
   .write_state(r, home)
-  # (a state of an earlier form put right from files nobody changed: no notice)
-  if (!length(changed) && .state_is_old(st)) {
+  # (a state of an earlier form or of another build put right from files
+  # nobody changed: no notice)
+  if (anew || (!length(changed) && .state_is_old(st))) {
     r$spec <- list(status = "same", files = diff)
     return(.spec_said_keys(r))
   }

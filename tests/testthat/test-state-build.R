@@ -1,0 +1,143 @@
+# A study's kept state (state.json) names the packages that made it: made by
+# other builds, the study's files are read again when it is opened, and
+# unsaved changes stay
+
+skip_on_cran()
+skip_if_quick()  # slow: it writes and opens the sample study (helper.R)
+
+# the sample study, its state then as an older tflspec left it: a template
+# report's analyses never read (`gone`), made by the builds `made_by`
+.sb_study <- function(env = parent.frame()) {
+  home <- local_home(env)
+  suppressMessages(sample_study_copy(home))
+  s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  suppressMessages(save_study(s, home = home))
+  list(home = home, path = s$path, id = "F-14-2-3")
+}
+.sb_older <- function(f, gone, made_by = NULL) {
+  st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  cut <- function(p) {
+    a <- p$ard$analyses
+    keep <- !vapply(a$output_id, identical, NA, gone)
+    p$ard$analyses <- lapply(a, `[`, keep)
+    p
+  }
+  st$planner <- cut(st$planner)
+  if (!is.null(st[["spec"]]$base)) st[["spec"]]$base <- cut(st[["spec"]]$base)
+  st$made_by <- made_by
+  writeLines(enc2utf8(.json(st)), f, useBytes = TRUE)
+}
+.sb_n <- function(s, id) sum(s$planner$ard$analyses$output_id %in% id)
+.sb_open <- function(x) suppressMessages(open_study("SAMPLE-01", home = x$home))
+
+test_that("a state made by another build is read anew from the files, once; the same build's is not", {
+  x <- .sb_study()
+  f <- .state_file("SAMPLE-01", x$home)
+  n <- .sb_n(.sb_open(x), x$id)
+  expect_gt(n, 0L)
+  now <- .made_by()
+  expect_named(now, c("tflplanner", "tflspec", "rtfreporter"))
+  expect_identical(.read_state("SAMPLE-01", x$home)$made_by, now)
+  # the same builds: opened from the state, no file read
+  .sb_older(f, x$id, now)
+  expect_identical(.sb_n(.sb_open(x), x$id), 0L)
+  # each of the packages another one, newer or older (the same version, built
+  # another time, too); a state of before says none
+  other <- c(lapply(names(now), function(p) utils::modifyList(now, stats::setNames(list(paste(now[[p]], "x")), p))),
+             list(utils::modifyList(now, list(tflspec = "0.0.1")), NULL))
+  for (m in other) {
+    .sb_older(f, x$id, m)
+    expect_no_message(s <- open_study("SAMPLE-01", home = x$home))
+    expect_identical(s$spec$status, "same")
+    expect_identical(.sb_n(s, x$id), n)
+    expect_identical(.read_state("SAMPLE-01", x$home)$made_by, now)
+  }
+  local_mocked_bindings(.planner_from_yaml = function(...) stop("read"))
+  expect_identical(.sb_n(.sb_open(x), x$id), n)
+})
+
+test_that("a state whose sheets are the same takes the builds' names too", {
+  x <- .sb_study()
+  f <- .state_file("SAMPLE-01", x$home)
+  st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  st$made_by <- list(tflspec = "0.0.1")
+  writeLines(enc2utf8(.json(st)), f, useBytes = TRUE)
+  expect_identical(.sb_open(x)$spec$status, "same")
+  expect_identical(.read_state("SAMPLE-01", x$home)$made_by, .made_by())
+})
+
+# unsaved changes `edit` made with the older build, its state and draft
+.sb_draft <- function(x, edit) {
+  s <- .sb_open(x)
+  s$planner <- edit(s$planner)
+  .write_draft(s, x$home)
+  for (f in c(.state_file("SAMPLE-01", x$home), .draft_file("SAMPLE-01", x$home))) {
+    .sb_older(f, x$id, list(tflspec = "0.0.1"))
+  }
+}
+.sb_label <- function(p, id) .tpl_of(p, id)$args$x_label
+.sb_arg <- function(p, id) {
+  args <- .tpl_of(p, id)$args
+  args$x_label <- "Left unsaved"
+  .write_report_population(p, id, NULL, output = .tpl_output(p, id, args))
+}
+
+test_that("unsaved changes made with another build are kept, on the files as read now", {
+  x <- .sb_study()
+  n <- .sb_n(.sb_open(x), x$id)
+  # the view's alone (the draft has no spec), a template's argument, and both
+  text <- function(p) {
+    p$outputs$description[p$outputs$output_id == "T-14-1-2"] <- "Left unsaved"
+    p
+  }
+  for (e in list(list(text = TRUE, arg = FALSE), list(text = FALSE, arg = TRUE), list(text = TRUE, arg = TRUE))) {
+    .drop_draft("SAMPLE-01", x$home)
+    .sb_draft(x, function(p) {
+      if (e$arg) p <- .sb_arg(p, x$id)
+      if (e$text) p <- text(p)
+      p
+    })
+    # (opened twice: the app closed before the question is answered)
+    for (i in 1:2) {
+      s <- .sb_open(x)
+      expect_identical(.sb_n(s, x$id), n)
+      m <- .draft_on(.read_draft("SAMPLE-01", x$home), s, x$home)
+      expect_identical(m$conflicts, character())
+      p <- m$study$planner
+      expect_identical(.sb_n(m$study, x$id), n)
+      expect_identical(p$ard$analyses$output_id, s$planner$ard$analyses$output_id)
+      expect_identical("Left unsaved" %in% p$outputs$description, e$text)
+      expect_identical(identical(.sb_label(p, x$id), "Left unsaved"), e$arg)
+    }
+  }
+})
+
+test_that("in the app: the draft of another build is offered, taken back and saved whole", {
+  x <- .sb_study()
+  n <- .sb_n(.sb_open(x), x$id)
+  .sb_draft(x, function(p) .sb_arg(p, x$id))
+  shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    rv <- session$userData$rv
+    expect_false(isTRUE(rv$adopting))
+    expect_false(is.null(rv$draft))
+    session$setInputs(draft_restore = 1)
+    session$setInputs(save = 1)
+  })
+  s <- .sb_open(x)
+  expect_identical(.sb_label(s$planner, x$id), "Left unsaved")
+  expect_identical(.sb_n(s, x$id), n)
+  expect_false(file.exists(.draft_file("SAMPLE-01", x$home)))
+  expect_false(file.exists(.draft_base_file("SAMPLE-01", x$home)))
+})
+
+test_that("files the packages installed now cannot read: open as last saved, nothing written over, the draft kept", {
+  x <- .sb_study()
+  .sb_draft(x, function(p) .sb_arg(p, x$id))
+  before <- lapply(c(.state_file("SAMPLE-01", x$home), .draft_file("SAMPLE-01", x$home)), readLines)
+  local_mocked_bindings(.planner_from_yaml = function(...) stop("a key of a newer tflspec"))
+  expect_message(s <- open_study("SAMPLE-01", home = x$home), "which nobody changed, do not read with the packages")
+  expect_identical(s$spec$status, "invalid")
+  expect_true(s$spec$not_changed)
+  expect_identical(lapply(c(.state_file("SAMPLE-01", x$home), .draft_file("SAMPLE-01", x$home)), readLines), before)
+})
