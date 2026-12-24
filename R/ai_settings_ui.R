@@ -26,7 +26,7 @@
 
 # Where a test stopped (the transport's stage), in words
 .ai_settings_stage <- function(stage, t) {
-  w <- c(no_key = "no key", auth = "auth refused", model = "model not found",
+  w <- c(no_key = "no key", auth = "auth refused", expired = "the AWS keys have expired", model = "model not found",
          network = "no network", timeout = "a time-out", busy = "the service busy or failing",
          http = "an error")
   t(if (isTRUE(stage %in% names(w))) w[[stage]] else w[["http"]])
@@ -66,14 +66,14 @@
 }
 
 # Where a key is, in words (never its value): the place, and for "env" the
-# variables' names.  sigv4: the AWS variables, and that the keyring is not used.
+# variables' names.  sigv4: the AWS variables too while the keys are not in the keyring.
 .ai_settings_where <- function(where, kind, auth, t) {
   vars <- .ai_api_env_vars(kind, auth)
   place <- switch(where,
                   keyring = paste0(t("The keyring"), " (keyring)"),
                   env = paste0(t("Environment variable"), " (env)"),
                   paste0(t("None"), " (none)"))
-  list(place = place, vars = if (identical(where, "env") || identical(auth, "sigv4")) vars)
+  list(place = place, vars = if (identical(where, "env") || (identical(auth, "sigv4") && !identical(where, "keyring"))) vars)
 }
 
 # A long URL shortened in the list (the whole of it in the form and its tip)
@@ -114,7 +114,7 @@
   check <- switch(
     stage,
     no_key = if (identical(conn$auth, "sigv4")) {
-      with_vars(t("Put the AWS keys in %s."))
+      with_vars(t("Put the AWS keys in the keyring, or in %s."))
     } else {
       t("Put its key in the keyring, or in its environment variable.")
     },
@@ -123,6 +123,7 @@
     } else {
       with_vars(t("Check the key in %s, and its access."))
     },
+    expired = t("Take new keys from the AWS access portal and put them in the keyring again."),
     model = t("Check the connection's model (model)."),
     network = t("Check the endpoint (endpoint) and the network."),
     timeout = t("No reply in time: it may still have been made and billed. Check the usage in the provider's console before sending again."),
@@ -139,6 +140,7 @@ ai_settings_panel <- function(ns, t) {
   bslib::nav_panel(
     paste0("0 ", t("AI settings")), value = "settings",
     shiny::tags$style(shiny::HTML(.ai_settings_css)),
+    shiny::tags$script(shiny::HTML(.ai_settings_aws_js)),
     # (one block: the card's gaps are not put between its parts)
     shiny::div(
       shiny::div(
@@ -178,8 +180,8 @@ ai_settings_panel <- function(ns, t) {
 #' @noRd
 ai_settings_server <- function(input, output, session, path, ver, reload_now, dirty, notify, t) {
   ns <- session$ns
-  # (the keyring dialog's field: never in a bookmark)
-  shiny::setBookmarkExclude("key_value")
+  # (the keyring dialog's fields: never in a bookmark)
+  shiny::setBookmarkExclude(c("key_value", .ai_settings_aws_fields))
   conns_ver <- shiny::reactiveVal(0L)
   study_ver <- shiny::reactiveVal(0L)
   sel <- shiny::reactiveVal(NULL)      # the connection in the form ("" a new one)
@@ -275,8 +277,7 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
         shiny::tags$td(r$auth),
         shiny::tags$td(
           paste0(w$place, if (length(w$vars) && identical(r$where, "env")) ":"), " ",
-          .ai_settings_code(w$vars),
-          if (identical(r$auth, "sigv4")) shiny::div(class = "text-muted", t("The keyring is not used (sigv4)"))),
+          .ai_settings_code(w$vars)),
         shiny::tags$td(class = "text-nowrap",
                        if (is.null(lt)) "\u2014" else shiny::tagList(
                          .ai_settings_badge(lt$ok), shiny::br(),
@@ -452,21 +453,23 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
       class = "d-flex flex-wrap align-items-center gap-2 mb-2",
       shiny::span(paste0(t("Where the key is"), " (tfl_ai_api_key_where):")),
       shiny::tags$b(w$place), .ai_settings_code(w$vars),
-      if (identical(r$auth, "sigv4")) {
-        shiny::span(class = "small text-muted", t("The keyring is not used (sigv4)"))
-      } else {
-        shiny::tagList(
-          .btn(ns("key_open"), paste0(t("Put the key in the keyring"), " (tfl_ai_api_key_set)"),
-               class = "btn-sm btn-outline-secondary ms-3", disabled = !ring_ok),
-          if (!ring_ok) shiny::span(class = "small text-muted",
-                                    t("The keyring package is not installed: run install.packages(\"keyring\") in R and start the app again, or put the key in its environment variable.")))
-      })
+      shiny::tagList(
+        .btn(ns("key_open"), paste0(t("Put the key in the keyring"), " (tfl_ai_api_key_set)"),
+             class = "btn-sm btn-outline-secondary ms-3", disabled = !ring_ok),
+        if (!ring_ok) shiny::span(class = "small text-muted",
+                                  t("The keyring package is not installed: run install.packages(\"keyring\") in R and start the app again, or put the key in its environment variable."))))
   })
   key_for <- shiny::reactiveVal(NULL)
   shiny::observeEvent(input$key_open, {
     nm <- sel()
     if (is.null(nm) || !.ai_api_keyring_ok()) return()
     key_for(nm)
+    d <- rows()
+    if (is.data.frame(d) && identical(d$auth[match(nm, d$name)], "sigv4")) {
+      aws_note(NULL)
+      shiny::showModal(.ai_settings_aws_dialog(ns, t, nm))
+      return()
+    }
     shiny::showModal(shiny::modalDialog(
       title = shiny::span(class = "fs-6 fw-bold", paste0(t("Put the key in the keyring"), " (tfl_ai_api_key_set)")),
       shiny::passwordInput(ns("key_value"), sprintf(t("The key or token of the connection %s"), nm),
@@ -485,6 +488,32 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
     session$onFlushed(function() shiny::removeModal(session), once = TRUE)
   }
   shiny::observeEvent(input$key_cancel, key_close())
+  # the AWS keys of a sigv4 connection: three values, one set.  A temporary
+  # key without its session token is not saved, said beside the field (the
+  # dialog stays); any other failure as the key's
+  aws_note <- shiny::reactiveVal(NULL)
+  output$aws_note <- shiny::renderUI({
+    if (!is.null(aws_note())) shiny::div(class = "small text-danger", role = "alert", aws_note())
+  })
+  shiny::observeEvent(input$aws_cancel, key_close())
+  shiny::observeEvent(input$aws_save, {
+    nm <- key_for()
+    done <- tryCatch({
+      .ai_api_key_store(nm, list(id = input$aws_id %||% "", secret = input$aws_secret %||% "",
+                                 token = input$aws_token %||% ""))
+      TRUE
+    }, tflplanner_aws_token_needed = function(e) {
+      aws_note(t("This is a temporary key (the access key ID starts with ASIA): the session token is needed too. Nothing was saved."))
+      NULL
+    }, error = fail)
+    if (is.null(done)) return()
+    key_close()
+    if (isTRUE(done)) {
+      notify(sprintf(t("AWS keys saved in the keyring: %s"), nm))
+      said(said()[setdiff(names(said()), nm)])
+      conns_ver(conns_ver() + 1L)
+    }
+  })
   shiny::observeEvent(input$key_save, {
     nm <- key_for()
     # (the value goes from the field to the keyring: no copy is kept, and
@@ -496,6 +525,7 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
     key_close()
     if (isTRUE(done)) {
       notify(sprintf(t("Key saved in the keyring: %s"), nm))
+      said(said()[setdiff(names(said()), nm)])
       conns_ver(conns_ver() + 1L)
     }
   })
@@ -530,5 +560,102 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
 
 # The keyring dialog's field emptied (its own function: the tests see it called)
 .ai_settings_key_clear <- function(session) {
-  shiny::updateTextInput(session, "key_value", value = "")
+  for (id in c("key_value", .ai_settings_aws_fields)) shiny::updateTextInput(session, id, value = "")
 }
+
+# ---- the AWS keys' dialog (sigv4; 6-6-3-4) -----------------------------------
+# Three password fields, and above them a box for the block the AWS access
+# portal offers for copying.  The box has no id: it is no Shiny input, and
+# its text never reaches the server.  The page's script (.ai_settings_aws_js)
+# takes a paste before the browser draws it, finds the three values, fills
+# the fields and leaves the box empty.  No spelling or completion help on
+# any of them (a browser may send a plain field's text to a spelling service).
+.ai_settings_aws_fields <- c("aws_id", "aws_secret", "aws_token")
+
+.ai_settings_aws_dialog <- function(ns, t, nm) {
+  off <- list(spellcheck = "false", autocomplete = "off", autocorrect = "off", autocapitalize = "off")
+  field <- function(id, key, label) {
+    shiny::div(
+      class = "form-group shiny-input-container mb-2", style = "width: 100%;",
+      shiny::tags$label(class = "control-label small mb-0", `for` = ns(id), label),
+      do.call(shiny::tags$input, c(list(id = ns(id), type = "password", value = "",
+                                        class = "shiny-input-password form-control form-control-sm",
+                                        `data-aws` = key, `data-label` = label),
+                                   utils::modifyList(off, list(autocomplete = "new-password")))))
+  }
+  shiny::modalDialog(
+    title = shiny::span(class = "fs-6 fw-bold", paste0(t("Put the key in the keyring"), " (tfl_ai_api_key_set)")),
+    shiny::div(
+      class = "ai-aws-keys",
+      shiny::div(class = "small mb-1", sprintf(t("The AWS keys of the connection %s"), nm)),
+      shiny::div(class = "small text-muted mb-1",
+                 t("Where to get them: the AWS access portal, your account, \"Access keys\", then copy option 1 or 2 and paste it here. The region is not taken from it.")),
+      do.call(shiny::tags$textarea, c(list(
+        class = "form-control form-control-sm ai-aws-paste", rows = 2,
+        placeholder = t("Paste the copied block here: the three fields below are filled, and this box stays empty."),
+        `aria-label` = t("Paste the copied block here: the three fields below are filled, and this box stays empty."),
+        `data-miss` = t("Not in the pasted text: %s"), `data-none` = t("No AWS key was found in the pasted text.")), off)),
+      shiny::div(class = "small text-danger ai-aws-miss mb-2", role = "status"),
+      field("aws_id", "id", t("Access key ID (AWS_ACCESS_KEY_ID)")),
+      field("aws_secret", "secret", t("Secret access key (AWS_SECRET_ACCESS_KEY)")),
+      field("aws_token", "token", t("Session token (AWS_SESSION_TOKEN; temporary keys)")),
+      shiny::uiOutput(ns("aws_note")),
+      shiny::div(class = "small text-muted",
+                 sprintf(t("The keys are not shown on the screen and are written to no file. They are saved only in the OS keyring (keyring: %s / %s), as one set that replaces the old one. Temporary keys expire: then put new ones in here."),
+                         .ai_api_keyring_service, .ai_api_aws_entry(nm)))),
+    footer = shiny::tagList(.btn(ns("aws_cancel"), t("Cancel"), class = "btn-sm btn-outline-secondary"),
+                            .btn(ns("aws_save"), t("Save"), class = "btn-sm btn-primary")),
+    easyClose = FALSE)
+}
+
+# The paste box's script, once in the page.  export / set / $Env: lines and
+# the credentials-file form (any case, quotes, spaces, CRLF, a [profile] line).
+.ai_settings_aws_js <- "
+(function () {
+  if (window.tflAwsPaste) return;
+  window.tflAwsPaste = true;
+  var find = {
+    id: /aws_access_key_id\\s*=\\s*[\"']?([^\"'\\s;]+)/i,
+    secret: /aws_secret_access_key\\s*=\\s*[\"']?([^\"'\\s;]+)/i,
+    token: /aws_session_token\\s*=\\s*[\"']?([^\"'\\s;]+)/i
+  };
+  function fill(box, text) {
+    var wrap = box.closest('.ai-aws-keys');
+    if (!wrap) return;
+    var miss = [], n = 0;
+    Object.keys(find).forEach(function (k) {
+      var f = wrap.querySelector('input[data-aws=\"' + k + '\"]');
+      var m = find[k].exec(text);
+      if (!f) return;
+      if (m) {
+        n += 1;
+        f.value = m[1];
+        f.dispatchEvent(new Event('input', { bubbles: true }));
+        f.dispatchEvent(new Event('change', { bubbles: true }));
+      } else {
+        miss.push(f.getAttribute('data-label'));
+      }
+    });
+    var note = wrap.querySelector('.ai-aws-miss');
+    if (note) {
+      note.textContent = n === 0 ? box.getAttribute('data-none') :
+        (miss.length ? box.getAttribute('data-miss').replace('%s', miss.join(', ')) : '');
+    }
+  }
+  function mine(el) { return el && el.classList && el.classList.contains('ai-aws-paste'); }
+  document.addEventListener('paste', function (e) {
+    if (!mine(e.target)) return;
+    var cb = e.clipboardData || window.clipboardData;
+    if (!cb) return;
+    e.preventDefault();
+    e.target.value = '';
+    fill(e.target, cb.getData('text') || '');
+  }, true);
+  document.addEventListener('input', function (e) {
+    if (!mine(e.target)) return;
+    var text = e.target.value;
+    e.target.value = '';
+    if (text) fill(e.target, text);
+  }, true);
+})();
+"

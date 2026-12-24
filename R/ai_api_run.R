@@ -1036,6 +1036,15 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
                       })
       out[i, names(one)] <- one
       if (is.function(job$on_request)) job$on_request(i + 1L, out, runs)
+      # the AWS keys expired: the rest is not tried, one failure after
+      # another -- it is sent again ("send the rest") once new keys are in
+      if (!is.null(runs$expired)) {
+        left <- seq_len(nrow(q)) > i
+        out$status[left] <- "stopped"
+        out$reason[left] <- runs$expired
+        if (any(left)) message("Stopped: the AWS keys have expired; ", sum(left), " request(s) not sent.")
+        break
+      }
     }
     TRUE
   }, interrupt = function(e) {
@@ -1107,6 +1116,8 @@ print.tfl_ai_api_run <- function(x, ...) {
       cur$reason <- paste(if (identical(sent$stage, "timeout")) "API time-out:" else "API error:",
                           conditionMessage(sent))
       message("  ", cur$reason)
+      # (expired AWS keys: every request after this one would fail the same way)
+      if (identical(sent$stage, "expired")) runs$expired <- cur$reason
       .ai_api_run_row(log, runs, req, round, if (identical(sent$stage, "timeout")) "timeout" else "error",
                       conn$model, c(input = 0L, output = 0L, cache_write = 0L, cache_read = 0L), 0,
                       NA_character_, cur$reason)

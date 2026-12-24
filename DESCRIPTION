@@ -1,7 +1,7 @@
 Package: tflplanner
 Type: Package
 Title: Study Manager for Clinical Tables, Listings and Figures
-Version: 0.0.2.9286.3
+Version: 0.0.2.9286.4
 Authors@R: c(
     person(given  = "Yoichi",
            family = "Masui",
@@ -46,6 +46,7 @@ Imports:
     yaml (>= 2.3.8),
     zip (>= 2.1.0)
 Suggests:
+    askpass,
     arrow,
     broom (>= 1.0.8),
     broom.helpers (>= 1.17.0),
@@ -82,4 +83,4 @@ Config/testthat/start-first: srv-add-report-gaps, ard-adata-ui, spec-model,
     card-unset, ai-draft, app-robust, spec-source, template-report,
     srv-first-table-gaps, page-sheets, first-table, spec-source-app, sample
 Roxygen: list(markdown = TRUE)
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2

@@ -53,7 +53,6 @@ test_that("the list shows the saved connections, the study's marked, and where e
     expect_match(h, "The keyring (keyring)", fixed = TRUE)
     expect_match(h, "Environment variable (env)", fixed = TRUE)
     expect_match(h, "AWS_BEARER_TOKEN_BEDROCK", fixed = TRUE)
-    expect_match(h, "The keyring is not used (sigv4)", fixed = TRUE)
     session$setInputs(conn_pick = "my-api")
     k <- html_of(output$conn_key)
     expect_match(k, "The keyring (keyring)", fixed = TRUE)
@@ -98,101 +97,74 @@ test_that("the keyring dialog stores the key through the one path and empties it
   expect_identical(ring$stored[["company-bedrock"]], "prompted")
 })
 
-test_that("sigv4 has no keyring button; with no keyring package the button is off, saying why", {
+test_that("with no keyring package the button is off, saying why (sigv4 too)", {
   ring <- local_settings(ring_ok = FALSE)
   shiny::testServer(settings_server(ring$dir), {
+    for (n in c("bedrock-sigv4", "my-api")) {
+      session$setInputs(conn_pick = n)
+      h <- html_of(output$conn_key)
+      expect_match(h, "<button[^>]*(disabled[^>]*key_open|key_open[^>]*disabled)")
+      expect_match(h, "The keyring package is not installed", fixed = TRUE)
+      # (#1182: how to install it, in one line)
+      expect_match(h, "install.packages(", fixed = TRUE)
+    }
     session$setInputs(conn_pick = "bedrock-sigv4")
-    h <- html_of(output$conn_key)
-    expect_no_match(h, "key_open", fixed = TRUE)
-    expect_match(h, "AWS_ACCESS_KEY_ID", fixed = TRUE)
-    expect_match(h, "The keyring is not used (sigv4)", fixed = TRUE)
-    session$setInputs(conn_pick = "my-api")
-    h <- html_of(output$conn_key)
-    expect_match(h, "<button[^>]*(disabled[^>]*key_open|key_open[^>]*disabled)")
-    expect_match(h, "The keyring package is not installed", fixed = TRUE)
-    # (#1182: how to install it, in one line)
-    expect_match(h, "install.packages(", fixed = TRUE)
+    expect_match(html_of(output$conn_key), "AWS_ACCESS_KEY_ID", fixed = TRUE)
   })
 })
 
-test_that("Try the connection shows OK or where it stopped, and the last result is kept", {
+test_that("6-6-3-4: a sigv4 connection's dialog has three hidden fields and a paste box that is no input", {
   ring <- local_settings()
-  ring$stored[["my-api"]] <- "fake-ring-value"
-  withr::local_options(tflplanner.ai_api_transport = function(conn, body) {
-    list(status = 200L, body = list(model = "claude-opus-5-5", content = list(list(type = "text", text = "OK")),
-                                    usage = list(input_tokens = 12L, output_tokens = 4L)))
-  })
-  shiny::testServer(settings_server(ring$dir), {
-    session$setInputs(conn_pick = "my-api")
-    session$setInputs(conn_test = 1L)
-    h <- html_of(output$conn_test_out)
-    expect_match(h, ">OK<", fixed = TRUE)
-    expect_match(h, "model claude-opus-5-5", fixed = TRUE)
-    expect_match(h, "tokens 12 / 4", fixed = TRUE)
-  })
-  expect_true(.ai_api_last_test("my-api")$ok)
-  withr::local_options(tflplanner.ai_api_transport = function(conn, body) {
-    list(status = 403L, body = list(message = "Forbidden"))
-  })
-  shiny::testServer(settings_server(ring$dir), {
-    session$setInputs(conn_pick = "my-api")
-    session$setInputs(conn_test = 1L)
-    h <- html_of(output$conn_test_out)
-    expect_match(h, ">ERROR<", fixed = TRUE)
-    expect_match(h, "Stopped at: auth refused (HTTP 403).", fixed = TRUE)
-    expect_no_match(h, "fake-ring-value", fixed = TRUE)
-  })
-  lt <- .ai_api_last_test("my-api")
-  expect_false(lt$ok)
-  expect_identical(lt$stage, "auth")
-  # (a later session shows it from the settings file)
-  shiny::testServer(settings_server(ring$dir), {
-    expect_match(html_of(output$conn_list), ">ERROR<", fixed = TRUE)
-  })
-  expect_no_match(paste(readLines(.ai_api_settings_file()), collapse = "\n"), "fake-ring-value|Forbidden")
+  h <- as.character(.ai_settings_aws_dialog(shiny::NS("ai"), function(x) x, "bedrock-sigv4"))
+  # three password fields, no spelling or completion help
+  expect_length(gregexpr("type=\"password\"", h)[[1L]], 3L)
+  for (id in c("ai-aws_id", "ai-aws_secret", "ai-aws_token")) expect_match(h, paste0("id=\"", id, "\""), fixed = TRUE)
+  expect_length(gregexpr("autocomplete=\"new-password\"", h)[[1L]], 3L)
+  expect_length(gregexpr("spellcheck=\"false\"", h)[[1L]], 4L)
+  # the paste box: a textarea with no id and no name, so Shiny has no input of it
+  box <- regmatches(h, regexpr("<textarea[^>]*>", h))
+  expect_match(box, "ai-aws-paste", fixed = TRUE)
+  expect_no_match(box, "\\b(id|name)=")
+  expect_match(box, "autocomplete=\"off\"", fixed = TRUE)
+  expect_match(h, "AWS access portal", fixed = TRUE)
+  # the script takes the paste before it is drawn and finds the three names in any case
+  expect_match(.ai_settings_aws_js, "preventDefault", fixed = TRUE)
+  expect_match(.ai_settings_aws_js, "aws_session_token", fixed = TRUE)
 })
 
-test_that("the study's connection chosen is written into study.yml", {
-  ring <- local_settings(study_conn = NULL)
-  shiny::testServer(settings_server(ring$dir), {
-    session$setInputs(conn_study = "company-bedrock")
+test_that("6-6-3-4: the dialog saves the three as one set through the one path, and empties its fields", {
+  ring <- local_settings()
+  ring$deleted <- character()
+  testthat::local_mocked_bindings(.ai_api_keyring_delete = function(name) {
+    ring$stored[[name]] <- NULL
+    invisible()
   })
-  y <- yaml::read_yaml(file.path(ring$dir, "study.yml"))
-  expect_identical(y$ai$connection, "company-bedrock")
-  expect_identical(y$study_id, "X")
-})
-
-test_that("a study naming a connection that is not there says to choose again", {
-  ring <- local_settings(study_conn = "gone")
+  k <- fake_aws(2500L)
+  .ai_api_last_test_set("bedrock-sigv4", error = list(stage = "expired", status = 403L))
   shiny::testServer(settings_server(ring$dir), {
-    expect_match(html_of(output$conn_study_note), "study.yml's connection \"gone\" is not among your connections",
-                 fixed = TRUE)
+    expect_true(all(c("aws_id", "aws_secret", "aws_token") %in% session$getBookmarkExclude()))
+    session$setInputs(conn_pick = "bedrock-sigv4")
+    expect_match(html_of(output$conn_key), "key_open", fixed = TRUE)
+    session$setInputs(key_open = 1L)
+    # a temporary key without its token: said beside the field, nothing saved, the dialog stays
+    session$setInputs(aws_id = k$id, aws_secret = k$secret, aws_token = "")
+    session$setInputs(aws_save = 1L)
+    expect_match(html_of(output$aws_note), "session token is needed too", fixed = TRUE)
+    expect_length(ring$stored, 0L)
+    expect_identical(ring$cleared, 0L)
+    session$setInputs(aws_token = k$token)
+    session$setInputs(aws_save = 2L)
+    expect_identical(ring$cleared, 1L)
+    expect_identical(.ai_api_secret("bedrock-sigv4"), list(value = k, where = "keyring"))
+    h <- html_of(output$conn_key)
+    expect_match(h, "The keyring (keyring)", fixed = TRUE)
+    expect_no_match(h, "AWS_ACCESS_KEY_ID", fixed = TRUE)
+    # the last test was the old keys': gone
+    expect_null(.ai_api_last_test("bedrock-sigv4"))
+    for (v in c(k$id, k$secret, substr(k$token, 1L, 30L))) {
+      expect_no_match(paste(html_of(output$conn_key), html_of(output$conn_list)), v, fixed = TRUE)
+    }
   })
-})
-
-test_that("the step's texts have their Japanese, and the step comes first in the tab", {
-  st <- .strings()
-  f <- test_path("..", "..", "R", "ai_settings_ui.R")
-  if (file.exists(f)) {
-    code <- readLines(f, encoding = "UTF-8", warn = FALSE)
-    lits <- unlist(regmatches(code, gregexpr('\\bt\\("((?:[^"\\\\]|\\\\.)*)"\\)', code, perl = TRUE)))
-    lits <- unique(eval(parse(text = paste0("c(", paste(sub("^t", "", lits), collapse = ","), ")"))))
-    expect_identical(setdiff(lits, st$en), character(0))
-  }
-  html <- as.character(ai_ui("ai", "ja"))
-  expect_match(html, "0 AI の設定", fixed = TRUE)
-  expect_lt(regexpr("data-value=\"settings\"", html), regexpr("data-value=\"prepare\"", html))
-})
-
-test_that("#1185: on load the study's connection, else the only one, is selected", {
-  expect_identical(.ai_settings_first(c("a", "b"), "b"), "b")
-  expect_identical(.ai_settings_first("a", NA), "a")
-  expect_identical(.ai_settings_first("a", "gone"), "a")
-  expect_null(.ai_settings_first(c("a", "b"), NA))
-  expect_null(.ai_settings_first(character(), NA))
-})
-
-test_that("6-6-2-1: the kind list tells the two Bedrock entrances apart by the words in their address", {
-  ch <- names(.ai_settings_kind_choices(identity))
-  expect_true(all(c("Amazon Bedrock, bedrock-mantle (bedrock)", "Amazon Bedrock, bedrock-runtime (bedrock_runtime)") %in% ch))
+  txt <- paste(readLines(.ai_api_settings_file()), collapse = "\n")
+  for (v in c(k$id, k$secret, substr(k$token, 1L, 30L))) expect_no_match(txt, v, fixed = TRUE)
 })

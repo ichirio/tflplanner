@@ -288,17 +288,81 @@ tfl_ai_api_connection_delete <- function(name) {
   if (is.character(v) && length(v) == 1L && nzchar(v)) v else NULL
 }
 
+# The AWS keys of a "sigv4" connection in the keyring (6-6-3-1): the
+# access key ID, the secret access key and the session token as ONE set.
+# Windows Credential Manager takes at most 2,560 bytes an entry (keyring
+# writes the text's bytes as one credential and stops over that), and a
+# session token can be longer.  So, on every OS alike:
+#   "<connection>#aws"            the head: version, ID, secret, the number
+#                                 of the token's parts (0: no token)
+#   "<connection>#aws-token-<i>"  the token, in parts of 2,000 characters
+# A set is read only whole: a head whose parts are not all there is no set.
+.ai_api_aws_part <- 2000L
+.ai_api_aws_entry <- function(name, i = NULL) {
+  if (is.null(i)) paste0(name, "#aws") else paste0(name, "#aws-token-", i)
+}
+.ai_api_aws_head <- function(name) {
+  h <- .ai_api_keyring_get(.ai_api_aws_entry(name))
+  if (is.null(h)) return(NULL)
+  h <- strsplit(h, "\n", fixed = TRUE)[[1L]]
+  n <- suppressWarnings(as.integer(h[4L]))
+  if (length(h) != 4L || !identical(h[1L], "1") || !nzchar(h[2L]) || !nzchar(h[3L]) || is.na(n) || n < 0L) {
+    return(NULL)
+  }
+  list(id = h[2L], secret = h[3L], parts = n)
+}
+.ai_api_aws_get <- function(name) {
+  h <- .ai_api_aws_head(name)
+  if (is.null(h)) return(NULL)
+  tok <- NULL
+  if (h$parts > 0L) {
+    p <- lapply(seq_len(h$parts), function(i) .ai_api_keyring_get(.ai_api_aws_entry(name, i)))
+    if (any(vapply(p, is.null, NA))) return(NULL)
+    tok <- paste(unlist(p), collapse = "")
+  }
+  list(id = h$id, secret = h$secret, token = tok)
+}
+# A set saved in place of the old one, as a whole: the head goes first (no
+# set while the parts change), the parts, what an older, longer token left
+# beyond them, and the head last.
+.ai_api_aws_set <- function(name, id, secret, token = NULL) {
+  old <- .ai_api_aws_head(name)$parts %||% 0L
+  tok <- if (length(token) == 1L && !is.na(token) && nzchar(token)) token else ""
+  n <- ceiling(nchar(tok) / .ai_api_aws_part)
+  all <- seq_len(max(old, n))
+  done <- tryCatch({
+    .ai_api_keyring_delete(.ai_api_aws_entry(name))
+    for (i in seq_len(n)) {
+      .ai_api_keyring_set(.ai_api_aws_entry(name, i),
+                          substr(tok, (i - 1L) * .ai_api_aws_part + 1L, i * .ai_api_aws_part))
+    }
+    for (i in all[all > n]) .ai_api_keyring_delete(.ai_api_aws_entry(name, i))
+    .ai_api_keyring_set(.ai_api_aws_entry(name), paste("1", id, secret, n, sep = "\n"))
+    TRUE
+  }, error = function(e) FALSE)
+  if (!isTRUE(done)) {
+    # (the keyring refused -- locked, no room, no backend: no part stays,
+    # and the keyring's own words, which could hold what it was given, are
+    # not passed on)
+    for (i in all) .ai_api_keyring_delete(.ai_api_aws_entry(name, i))
+    .ai_api_keyring_delete(.ai_api_aws_entry(name))
+    .ai_api_stop("The AWS keys of the connection \"", name, "\" were not saved: the OS keyring refused them ",
+                 "(is it locked, or not available in this session?). Nothing of them is kept; the keys saved before are gone too.")
+  }
+  invisible()
+}
+
 # A connection's key or token and where it came from (6-6-3-1, 6-6-3-2):
 # list(value, where), where "keyring", "env" or "none".  Only the transport
-# takes `value`; for "sigv4" it is the AWS keys, a list.  `what`: the
+# takes `value`; for "sigv4" it is the AWS keys, a list(id, secret, token)
+# -- all three from ONE place: the keyring's set, else the environment's
+# (a session token is never taken from the other place).  `what`: the
 # secret asked for ("key", the only one today).
 .ai_api_secret <- function(connection, what = "key") {
   conn <- if (is.character(connection)) .ai_api_connection_get(connection) else connection
   if (!identical(what, "key")) .ai_api_stop("Unknown secret: ", what, ".")
-  if (!identical(conn$auth, "sigv4")) {
-    v <- .ai_api_keyring_get(conn$name)
-    if (!is.null(v)) return(list(value = v, where = "keyring"))
-  }
+  v <- if (identical(conn$auth, "sigv4")) .ai_api_aws_get(conn$name) else .ai_api_keyring_get(conn$name)
+  if (!is.null(v)) return(list(value = v, where = "keyring"))
   vars <- .ai_api_env_vars(conn$kind, conn$auth)
   vals <- Sys.getenv(vars)
   if (length(vars) && all(nzchar(vals))) {
@@ -315,12 +379,12 @@ tfl_ai_api_connection_delete <- function(name) {
 # Where a connection's key is looked for, in words (names only, never a value)
 .ai_api_secret_places <- function(conn) {
   vars <- .ai_api_env_vars(conn$kind, conn$auth)
+  if (identical(conn$auth, "sigv4")) vars <- c(vars, "AWS_SESSION_TOKEN")
   env <- if (length(vars)) paste0("the environment variable", if (length(vars) > 1L) "s", " ",
-                                  paste(vars, collapse = " and "))
-  ring <- if (!identical(conn$auth, "sigv4")) {
-    sprintf("the keyring entry \"%s\" / \"%s\" (tfl_ai_api_key_set(\"%s\"))",
-            .ai_api_keyring_service, conn$name, conn$name)
-  }
+                                  paste(vars, collapse = ", "))
+  ring <- sprintf("the keyring entry \"%s\" / \"%s\" (tfl_ai_api_key_set(\"%s\"))",
+                  .ai_api_keyring_service,
+                  if (identical(conn$auth, "sigv4")) .ai_api_aws_entry(conn$name) else conn$name, conn$name)
   paste(c(ring, env), collapse = " or ")
 }
 
@@ -330,11 +394,21 @@ tfl_ai_api_connection_delete <- function(name) {
 #' shown.  `tfl_ai_api_key_where()` says only where it is found: the OS
 #' keyring (the keyring package; service `"tflplanner-ai"`, user name the
 #' connection's name), else the environment variable of the connection's
-#' kind (see [tfl_ai_api_connection_save()]).  A connection that signs with
-#' AWS keys (`auth = "sigv4"`) reads them from the environment only.
+#' kind (see [tfl_ai_api_connection_save()]).
 #'
-#' `tfl_ai_api_key_set()` asks for the key in the keyring's own prompt
-#' (it takes no value: a key typed into code would stay in the history).
+#' `tfl_ai_api_key_set()` asks for the key with hidden input (it takes no
+#' value: a key typed into code would stay in the history).
+#'
+#' A connection that signs with AWS keys (`auth = "sigv4"`) has three
+#' values: the access key ID, the secret access key and, for temporary
+#' keys (AWS SSO), the session token.  `tfl_ai_api_key_set()` asks for the
+#' three, one after another, and saves them as one set, which replaces an
+#' older one as a whole; a long session token is kept in several keyring
+#' entries (Windows Credential Manager takes 2,560 bytes an entry).  They
+#' are read from one place: the keyring's set, else the environment
+#' variables `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and
+#' `AWS_SESSION_TOKEN` -- never some from each.  Temporary keys expire:
+#' take new ones from the AWS access portal and save them again.
 #'
 #' @param name The connection's name.
 #' @return `tfl_ai_api_key_where()`: `"keyring"`, `"env"` or `"none"`.
@@ -357,24 +431,80 @@ tfl_ai_api_key_set <- function(name) {
 }
 
 # The one way a key goes into the keyring: tfl_ai_api_key_set() (`value`
-# NULL: the keyring's own prompt asks for it) and the AI settings screen's
-# field (`value` the text typed, straight on to the keyring).  The value is
-# never kept, shown, logged or put in a message.
+# NULL: asked for with hidden input) and the AI settings screen's fields
+# (`value` the text typed, straight on to the keyring; for a "sigv4"
+# connection list(id, secret, token), the token NULL or "" when the keys
+# have none).  The value is never kept, shown, logged or put in a message.
+# A key saved starts the connection's last test afresh (it was the old key's).
 .ai_api_key_store <- function(name, value = NULL) {
   conn <- .ai_api_connection_get(name)
-  if (identical(conn$auth, "sigv4")) {
-    .ai_api_stop("The connection \"", name, "\" signs with AWS keys, read from ",
-                 .ai_api_secret_places(conn), "; the keyring is not used.")
-  }
-  if (!is.null(value) && !(is.character(value) && length(value) == 1L && !is.na(value) && nzchar(value))) {
-    .ai_api_stop("Type the key or token for the connection \"", name, "\".")
+  aws <- identical(conn$auth, "sigv4")
+  one <- function(v) is.character(v) && length(v) == 1L && !is.na(v) && nzchar(v)
+  if (!is.null(value)) {
+    if (aws) {
+      ok <- is.list(value) && one(value$id) && one(value$secret) &&
+        (is.null(value$token) || identical(value$token, "") || one(value$token))
+      # (no line break in a value: the three are kept as lines)
+      ok <- ok && !any(grepl("[\r\n]", unlist(value[c("id", "secret", "token")])))
+      if (!ok) {
+        .ai_api_stop("Give the access key ID and the secret access key of the connection \"", name,
+                     "\" (and the session token, when the keys are temporary).")
+      }
+      .ai_api_aws_need_token(value$id, value$token)
+    } else if (!one(value)) {
+      .ai_api_stop("Type the key or token for the connection \"", name, "\".")
+    }
   }
   if (!.ai_api_keyring_ok()) .need_pkg("keyring")
-  .ai_api_keyring_set(name, value)
+  if (aws) {
+    if (is.null(value)) {
+      value <- .ai_api_aws_ask(name)
+      .ai_api_aws_need_token(value$id, value$token)
+    }
+    .ai_api_aws_set(name, trimws(value$id), trimws(value$secret), trimws(value$token %||% ""))
+  } else {
+    .ai_api_keyring_set(name, value)
+  }
+  .ai_api_last_test_clear(name)
   invisible("keyring")
 }
 
-# The keyring's entry set (the tests' seam: no test touches a real keyring)
+# An access key ID that starts with ASIA is a temporary key (AWS STS, AWS
+# SSO; IAM's unique ID prefixes: AKIA an access key, ASIA a temporary one):
+# it never works without its session token, so such a set is not saved.
+# The condition's class lets the screen say it beside the field.
+.ai_api_aws_need_token <- function(id, token) {
+  if (grepl("^ASIA", trimws(id)) && !(length(token) == 1L && !is.na(token) && nzchar(trimws(token)))) {
+    stop(structure(class = c("tflplanner_aws_token_needed", "error", "condition"), list(
+      message = "This is a temporary key (its access key ID starts with ASIA): the session token is needed too. Nothing was saved.",
+      call = NULL)))
+  }
+  invisible()
+}
+
+# The three AWS values asked for with hidden input (never an argument:
+# it would stand in the R history)
+.ai_api_aws_ask <- function(name) {
+  if (!.ai_api_interactive()) {
+    .ai_api_stop("tfl_ai_api_key_set(\"", name, "\") asks for the AWS keys with hidden input, so it needs an ",
+                 "interactive R session; or use the AI settings screen of the app.")
+  }
+  .need_pkg("askpass")
+  ask <- function(what) .ai_api_ask_hidden(sprintf("%s for the connection %s: ", what, name))
+  id <- ask("AWS access key ID")
+  secret <- ask("AWS secret access key")
+  token <- ask("AWS session token (empty: none)")
+  if (!length(id) || !length(secret) || !nzchar(id) || !nzchar(secret)) {
+    .ai_api_stop("Nothing saved: the access key ID and the secret access key are both needed.")
+  }
+  list(id = id, secret = secret, token = token %||% "")
+}
+# (the tests' seams: no test opens a prompt)
+.ai_api_interactive <- function() interactive()
+.ai_api_ask_hidden <- function(prompt) askpass::askpass(prompt)
+
+# The keyring's entry set or deleted (the tests' seams: no test touches a
+# real keyring)
 .ai_api_keyring_set <- function(name, value = NULL) {
   if (is.null(value)) {
     keyring::key_set(service = .ai_api_keyring_service, username = name,
@@ -382,6 +512,11 @@ tfl_ai_api_key_set <- function(name) {
   } else {
     keyring::key_set_with_value(service = .ai_api_keyring_service, username = name, password = value)
   }
+  invisible()
+}
+.ai_api_keyring_delete <- function(name) {
+  tryCatch(keyring::key_delete(service = .ai_api_keyring_service, username = name),
+           error = function(e) NULL)
   invisible()
 }
 
@@ -447,6 +582,14 @@ tfl_ai_api_connection_test <- function(name) {
 }
 
 .ai_api_last_test <- function(name) .ai_api_settings_read()[[name]]$last_test
+
+.ai_api_last_test_clear <- function(name) {
+  cs <- .ai_api_settings_read()
+  if (!name %in% names(cs) || is.null(cs[[name]]$last_test)) return(invisible(NULL))
+  cs[[name]]$last_test <- NULL
+  .ai_api_settings_write(cs)
+  invisible(NULL)
+}
 
 # ---- the study's connection (6-6-2-5-1) ---------------------------------------
 
