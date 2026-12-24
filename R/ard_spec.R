@@ -623,8 +623,8 @@ study_ard_rows <- function(study, output_id) {
 # (`kept`: its id, its .ard_print() and its `ard`) while what it is made from
 # is the same; else the study's rows of the report while they are the
 # definition's as it is now -- the latest official run's, say; else made, in
-# the R started ahead
-.preview_ard <- function(study, id, kept = NULL, force = FALSE) {
+# the R started ahead (`making`: called first, to say so)
+.preview_ard <- function(study, id, kept = NULL, force = FALSE, making = NULL) {
   print <- .ard_print(study, id)
   if (!force && identical(kept$id, id) && identical(kept$print, print) && !is.null(kept$ard)) return(kept)
   a <- NULL
@@ -635,7 +635,10 @@ study_ard_rows <- function(study, output_id) {
       if (NROW(rows)) a <- list(ard = rows, seconds = 0)
     }
   }
-  if (is.null(a)) a <- .run_ard(study, id, warm = TRUE)
+  if (is.null(a)) {
+    if (!is.null(making)) making()
+    a <- .run_ard(study, id, warm = TRUE)
+  }
   c(a, list(id = id, print = print))
 }
 

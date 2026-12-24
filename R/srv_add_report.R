@@ -1400,9 +1400,10 @@
       # the helpers (ard_stats ...) when it has `ard`
       src <- .fig_ard_source(p, id)
       if (src$kind %in% c("own", "table")) {
-        shiny::setProgress(0.1, detail = sprintf(t("making its ARD (%d analyses, in its own R process)"),
-                                                  NROW(ard_rows(p, "analyses", src$id))))
-        a <- .preview_ard(current_study(), src$id, tpl_fig_made())
+        a <- .preview_ard(current_study(), src$id, tpl_fig_made(), making = function() {
+          shiny::setProgress(0.1, detail = sprintf(t("making its ARD (%d analyses, in its own R process)"),
+                                                    NROW(ard_rows(p, "analyses", src$id))))
+        })
         if (is.null(a$ard)) stop(paste(t("The preview's ARD could not be made:"), a$error), call. = FALSE)
         tpl_fig_made(a)
         d$ard <- a$ard

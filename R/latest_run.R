@@ -190,29 +190,34 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
   is.na(ok$path[1L]) || isTRUE(att$finished[1L] > ok$finished[1L])
 }
 
-# When the files a program sources (programs/tfl/fig_setup.R, a setup of
-# the user's) last changed, NA when it sources none.  The program itself is
-# not in it: its md5 says whether it changed.
-.program_sources_time <- function(prog, root) {
-  if (!file.exists(prog)) return(as.POSIXct(NA))
+# Is a file the program sources (programs/tfl/fig_setup.R, a setup of the
+# user's) another one than when the run at `run_path` ended: by the md5 of
+# the run's record (a copied study's files have the time of the copy), by its
+# time when the record has it not.  The program itself is not in it: its md5
+# says whether it changed.
+.program_sources_changed <- function(prog, root, run_path, finished) {
   txt <- readLines(prog, warn = FALSE, encoding = "UTF-8")
   src <- regmatches(txt, regexpr("^\\s*source\\(\"[^\"]+\"", txt))
   src <- unique(sub("^\\s*source\\(\"", "", sub("\"$", "", src)))
-  if (!length(src)) return(as.POSIXct(NA))
-  ts <- do.call(c, lapply(file.path(root, src), .mtime))
-  if (all(is.na(ts))) return(as.POSIXct(NA))
-  max(ts, na.rm = TRUE)
+  if (!length(src)) return(FALSE)
+  snap <- if (!is.na(run_path)) .read_run_csv(run_path, "snapshot.csv", c("path", "md5"))
+  was <- if (is.null(snap)) rep(NA_character_, length(src)) else snap$md5[match(src, snap$path)]
+  now <- .md5_kept(file.path(root, src))
+  known <- !is.na(was) & nzchar(was) & !is.na(now)
+  if (any(was[known] != now[known])) return(TRUE)
+  ts <- lapply(file.path(root, src[!known]), .mtime)
+  any(vapply(ts, function(x) isTRUE(x > finished), NA))
 }
 
 # The program is not the one the run ran: its md5 now is not the run's
 # (without a recorded md5: its time is after the run's end), or a file it
 # sources changed after the run ended
-.program_changed <- function(prog, root, md5, finished) {
+.program_changed <- function(prog, root, md5, finished, run_path = NA_character_) {
   if (!file.exists(prog)) return(FALSE)
   if (!is.na(md5) && nzchar(md5)) {
     if (!identical(unname(tools::md5sum(prog)), md5)) return(TRUE)
   } else if (isTRUE(.mtime(prog) > finished)) return(TRUE)
-  isTRUE(.program_sources_time(prog, root) > finished)
+  .program_sources_changed(prog, root, run_path, finished)
 }
 
 # The ARD `ard_id`'s definition now is not the one the run at `run_path`
@@ -242,7 +247,7 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
 .changed_since_attempt <- function(study, id, att, ard_id,
                                    now = .report_setup_hash(study$path)) {
   root <- study$path
-  c(if (.program_changed(file.path(root, att$program), root, att$md5, att$finished))
+  c(if (.program_changed(file.path(root, att$program), root, att$md5, att$finished, att$path))
       "program",
     if (.setup_changed_since(root, id, att$path, att$finished, now)) "setup",
     if (!is.na(ard_id) && .ard_changed_since(study, ard_id, att$path))
@@ -306,7 +311,7 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
       if (identical(att$path[k], ok$path[k])) log[k] <- att$log[k]
       info <- report_info(p, ids[k])
       prog <- file.path(root, lay[["programs_tfl"]], info$program)
-      w <- c(if (.program_changed(prog, root, ok$md5[k], ok$finished[k])) "program",
+      w <- c(if (.program_changed(prog, root, ok$md5[k], ok$finished[k], ok$path[k])) "program",
              if (.report_setup_changed(.report_setup_recorded(ok$path[k], ids[k]),
                                        root, now)) "setup",
              if (nzchar(ard_why[[k]])) ard_why[[k]])
