@@ -61,9 +61,9 @@ ai_api_jobs_panel <- function(ns) {
 .ai_jobs_state <- function(state, t, part = "none") {
   if (identical(state, "done") && !identical(part, "none")) state <- if (identical(part, "all")) "stopped" else "partly"
   cls <- c(running = "text-bg-primary", done = "text-bg-success", cancelled = "text-bg-secondary",
-           stopped = "text-bg-warning", partly = "text-bg-warning")
+           stopped = "text-bg-warning", partly = "text-bg-warning", waiting = "text-bg-warning")
   lab <- c(running = t("running"), done = t("done"), cancelled = t("stopped by the user"),
-           stopped = t("stopped"), partly = t("partly stopped"))
+           stopped = t("stopped"), partly = t("partly stopped"), waiting = t("Waiting"))
   shiny::span(class = paste("badge", cls[[state]] %||% "text-bg-light"), lab[[state]] %||% state)
 }
 
@@ -125,7 +125,7 @@ ai_api_jobs_panel <- function(ns) {
       shiny::tags$td(hm(d$started[i]), if (!is.na(d$after[i])) {
         shiny::div(class = "text-muted", sprintf(t("After %s"), d$after[i]))
       }),
-      shiny::tags$td(.ai_jobs_state(d$state[i], t, part)),
+      shiny::tags$td(.ai_jobs_state(if (!is.na(d$waiting[i])) "waiting" else d$state[i], t, part)),
       shiny::tags$td(prog, cur),
       shiny::tags$td(res(i)),
       shiny::tags$td(class = "text-end", d$questions[i]),
