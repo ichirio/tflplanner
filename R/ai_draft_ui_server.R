@@ -691,7 +691,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
            adam_spec = gsub('^"|"$', "", trimws(input$adam_spec %||% "")),
            docs = refs(),
            language = input$language,
-           templates = !isFALSE(input$templates),
+           templates = TRUE,  # (6-3-3-4-1: nothing can be made without them: no choice on the screen)
            agent_reads = as.character(input$agent_reads %||% character()),
            agent_max_reads = suppressWarnings(as.integer(input$agent_max_reads)),
            max_levels = suppressWarnings(as.integer(input$max_levels)),
@@ -727,7 +727,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
            size = size_now(), language = nz(input$language),
            datasets = if (!is.null(all) && length(ds) && !setequal(ds, all)) ds,
            max_levels = as.integer(input$max_levels %||% 15L),
-           templates = !isFALSE(input$templates),
+           templates = TRUE,  # (6-3-3-4-1: nothing can be made without them: no choice on the screen)
            add = isTRUE(input$add) && !is_new(),
            sheet_roles = roles_now(),
            numbers = numbers_now()) |>
@@ -1379,7 +1379,6 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       if (off("adam_spec", "")) shiny::updateTextInput(session, "adam_spec", value = "")
       lang_now <- if (identical(lang, "ja")) "Japanese" else "English"
       if (off("language", lang_now)) shiny::updateSelectInput(session, "language", selected = lang_now)
-      if (off("templates", TRUE)) shiny::updateCheckboxInput(session, "templates", value = TRUE)
       if (off("agent_reads", character())) {
         shiny::updateCheckboxGroupInput(session, "agent_reads", selected = character())
       }
@@ -1424,13 +1423,17 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       step1_pending$toc_sheet <- NULL
       step1_pending$sheets <- NULL
       step1_from(if (!is.null(x)) from)
-      if (is.null(x)) return(invisible(FALSE))
+      # (no step 1 kept yet: the documents the study already has in ai/docs/ stand in the list
+      # at once, so that nobody adds them a second time)
+      if (is.null(x)) {
+        refs(if (!is.null(p)) .ai_docs_in_study(p) else character())
+        return(invisible(FALSE))
+      }
       shiny::updateTextInput(session, "toc_path", value = x$toc %||% "")
       shiny::updateTextAreaInput(session, "shell_paths", value = paste(x$shells, collapse = "\n"))
       if (length(x$adam)) shiny::updateTextInput(session, "adam_dir", value = x$adam)
       shiny::updateTextInput(session, "adam_spec", value = x$adam_spec %||% "")
       if (!is.null(x$language)) shiny::updateSelectInput(session, "language", selected = x$language)
-      if (!is.null(x$templates)) shiny::updateCheckboxInput(session, "templates", value = x$templates)
       if (!is.null(x$agent_reads)) shiny::updateCheckboxGroupInput(session, "agent_reads", selected = x$agent_reads)
       if (!is.null(x$agent_max_reads)) shiny::updateNumericInput(session, "agent_max_reads", value = x$agent_max_reads)
       if (!is.null(x$max_levels)) shiny::updateNumericInput(session, "max_levels", value = x$max_levels)
