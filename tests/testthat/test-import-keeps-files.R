@@ -19,10 +19,14 @@ ikf_study <- function(env = parent.frame()) {
   for (f in ikf_files(s$path)) {
     writeLines(c("# checked by the statistician", "", readLines(f, encoding = "UTF-8")), f)
   }
+  # (the company's word, which no sheet holds)
+  cat("tokens:\n  COMPANY: Acme Pharma\n", file = file.path(s$path, "spec", "options.yml"), append = TRUE)
   suppressMessages(save_study(suppressMessages(open_study(s$meta$study_id))))
 }
 ikf_files <- function(root) {
-  file.path(root, "spec", c("defaults.yml", file.path("outputs", paste0(c("T-14-1-2", "T-14-1-3", "F-14-2-3", "F-14-2-4"), ".yml"))))
+  ids <- c("T-14-1-2", "T-14-1-3", "F-14-2-3", "F-14-2-4")
+  file.path(root, "spec", c("data.yml", "defaults.yml", "options.yml", "toc.yml",
+                            file.path("outputs", paste0(ids, ".yml"))))
 }
 ikf_read <- function(root) {
   f <- .spec_files_yaml(root)

@@ -261,20 +261,40 @@
   p
 }
 
-# ... and with the folder's defaults.yml: its blocks (`codelists:`,
-# `adam_meta:`, `figure_style:` ...), which the sheets do not hold, as they are
-# written there, for the programs too
-.spec_keep_defaults <- function(p, root) {
-  rel <- tflspec::.study_path("defaults")
-  f <- file.path(root, rel)
-  if (!file.exists(f)) return(p)
-  old <- readLines(f, encoding = "UTF-8", warn = FALSE)
-  text <- .keep_study_blocks(p$spec$text[[rel]], old)
-  keys <- function(x) names(.yaml_key_chunks(x))
-  # (no other block: the file as it is, its own comments too)
-  p$spec$text[[rel]] <- if (setequal(keys(text), keys(old))) old else text
+# ... and with the folder's other study files as they are written there, but
+# for what the sheets change: data.yml and toc.yml when they say the same
+# (their comments, their form), options.yml's company words and options
+# (`tokens:`, `options:`), defaults.yml's blocks (`codelists:`, `adam_meta:`,
+# `figure_style:` ...) -- what no sheet holds, for the programs too
+.spec_keep_study_files <- function(p, root) {
   y <- .study_spec_read(root)
-  for (k in c("adam_meta", "figure_style")) p$spec$study[k] <- list(y[[k]])
+  now <- function(part) {
+    f <- tflspec::.study_path(part, root)
+    if (file.exists(f)) readLines(f, encoding = "UTF-8", warn = FALSE)
+  }
+  put <- function(p, part, lines) {
+    if (!is.null(lines)) p$spec$text[[tflspec::.study_path(part)]] <- lines
+    p
+  }
+  for (part in c("data", "toc")) {
+    if (identical(p$spec$study[[part]], y[[part]])) p <- put(p, part, now(part))
+  }
+  op <- .options_kept(p$spec$study$options, y$options)
+  p$spec$study["options"] <- list(op)
+  if (identical(op, y$options)) {
+    p <- put(p, "options", now("options"))
+  } else if (length(op)) {
+    p <- put(p, "options", .study_part_lines(p$spec$study, "options"))
+  }
+  old <- now("defaults")
+  if (!is.null(old)) {
+    text <- .keep_study_blocks(p$spec$text[[tflspec::.study_path("defaults")]], old)
+    keys <- function(x) names(.yaml_key_chunks(x))
+    # (no other block: the file as it is, its own comments too)
+    p <- put(p, "defaults", if (setequal(keys(text), keys(old))) old else text)
+    for (k in c("adam_meta", "figure_style")) p$spec$study[k] <- list(y[[k]])
+  }
+  p$spec$text <- p$spec$text[sort(names(p$spec$text), method = "radix")]
   p
 }
 
@@ -308,9 +328,10 @@
   attr(p, "changed") <- NULL
   # (a planner with no spec is written whole: what of study.yml the writer
   # does not write -- the AI screens' ai:, a block by hand, a settings:
-  # key no sheet holds -- kept from the file as it is; defaults.yml too)
+  # key no sheet holds -- kept from the file as it is; spec/'s study files too)
   if (whole) {
-    p <- .spec_keep_defaults(.spec_keep_file_blocks(p, root), root)
+    p <- .spec_keep_file_blocks(p, root)
+    if (.has_yaml_spec(root)) p <- .spec_keep_study_files(p, root)
     p <- .spec_put_kept(p, kept)
   }
   p$spec$study$dir <- normalizePath(root, "/", mustWork = FALSE)
