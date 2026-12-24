@@ -252,8 +252,6 @@ test_that("every template of the study's series makes its report in an official 
   typed <- list(population = "SAF", by = "TRT01A", ref_group = "Control", value = "AVAL", across = "AVISIT", param_var = "PARAMCD",
                 columns = list(list(vars = "USUBJID"), list(vars = "AEDECOD"), list(vars = "AESEV")),
                 events = list(list(label = "Any adverse event", where = "TRUE")))
-  # (what a template's required fields still lack: f_scatter_ref's one record a subject)
-  extra_of <- list(f_scatter_ref = list(where = 'PARAMCD == "ALT" & AVISIT == "BASELINE"'))
   # (the samples of the series -- `ai: false`, sample_*: not a report's
   # template; t_pk_conc reads ADPC, which this study has not)
   kinds <- report_types()
