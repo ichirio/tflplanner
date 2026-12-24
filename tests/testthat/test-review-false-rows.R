@@ -55,9 +55,10 @@ test_that("C05: a number's code list is not said to have too many values", {
   expect_identical(nrow(.fr_rows(s, "C05")), 0L)
 })
 
-test_that("S01: the settings only this app reads are not sent to the AI review's spec", {
-  b <- list(ard = list(study = data.frame(key = c("id", "adam_levels_file"), value = c("USUBJID", "define.xml"))),
-            table = list(), listing = list())
+test_that("S01: the settings only this app reads are not in the AI review's spec", {
+  s <- .rv_study()
+  s$ard$study <- rbind(s$ard$study, data.frame(key = "adam_levels_file", value = "define.xml"))
+  b <- list(ard = s$ard, table = s$spec, listing = s$listings)
   st <- .ai_folder_sheets(b)$study
   expect_identical(st$key, "id")
 })
