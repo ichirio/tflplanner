@@ -169,6 +169,8 @@
     one <- length(words) && any(vapply(.type_split(trimws(type), "|"), identical, NA, tt$value))
     return(list(shape = "map", cols = c("key", "value"), heads = heads,
                 kinds = kinds, blank = if (one) c(tr("(all)", lang), "") else c("", ""),
+                # (... the keys it is for: .tbl_read())
+                rest = if (one) as.character(unlist(choices)),
                 choices = list(if (!val_ch) choices else character(),
                                if (length(words)) words else if (val_ch) choices else character()),
                 ordered = isTRUE(def$ordered),
@@ -394,7 +396,8 @@
 # The state the field holds, as its input sends it: the shape, the
 # columns, their kinds and the rows' cell texts
 .tbl_state <- function(spec, value) {
-  list(shape = spec$shape, cols = spec$cols, kinds = spec$kinds, rows = .tbl_rows(spec, value))
+  c(list(shape = spec$shape, cols = spec$cols, kinds = spec$kinds, rows = .tbl_rows(spec, value)),
+    if (length(spec$rest)) list(rest = as.list(spec$rest)))
 }
 
 # a cell's text as its value: NULL when blank
@@ -473,7 +476,16 @@
     # their order -- a vector where each is one plain value)
     if (!length(out) && length(blank)) {
       one <- vapply(blank, function(x) is.atomic(x) && length(x) == 1L, NA)
+      # (one plain value for all: the last such row's)
+      if (length(st$rest)) return(blank[[length(blank)]])
       return(if (all(one)) unlist(blank) else blank)
+    }
+    # (a row for all beside rows of their own: it is every other key's, each
+    # written with its name, in the keys' order)
+    if (length(st$rest) && length(blank)) {
+      keys <- as.character(unlist(st$rest))
+      out[setdiff(keys, names(out))] <- blank[length(blank)]
+      out <- out[c(intersect(keys, names(out)), setdiff(names(out), keys))]
     }
     return(if (length(out)) out)
   }
@@ -705,6 +717,7 @@
     `data-shape` = spec$shape,
     `data-cols` = as.character(jsonlite::toJSON(spec$cols)),
     `data-kinds` = as.character(jsonlite::toJSON(spec$kinds)),
+    `data-rest` = if (length(spec$rest)) as.character(jsonlite::toJSON(spec$rest)),
     `data-state` = as.character(jsonlite::toJSON(st)),
     `data-none` = t("(none)"),
     shiny::tags$table(
