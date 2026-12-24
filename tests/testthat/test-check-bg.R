@@ -90,7 +90,7 @@ test_that("the session's worker gives the review first, then the errors of the c
   id <- .chk_table(s$planner)
   s$planner <- .chk_fault(s$planner, id)
   w <- .review_bg_new()
-  on.exit(.review_bg_stop(w))
+  on.exit(.review_bg_stop(w), add = TRUE)
   n <- .review_bg_send(w, s, "en", check = list(first = id))
   res <- x <- NULL
   for (i in seq_len(1200L)) {

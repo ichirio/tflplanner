@@ -142,13 +142,50 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   spec <- c(.review_page_unset(p$sheets), list(study = if (length(st)) st))
   spec$study <- spec$study %||% NULL
   r <- tflspec::tfl_review_spec(spec = spec, ard = p$ard, listings = p$lf)
-  r <- .review_with_data(r, .review_data_rows(spec, p$ard, p$lf, facts), facts)
+  r <- .review_with_data(r, .review_data_rows(spec, p$ard, p$lf, facts, .review_coded(p)),
+                         facts)
   r <- .review_study_cells(r, p)
   # (a figure with analyses -- its template's or its own -- is no table:
   # tflspec's table rules, T09 the column key ..., are not about it, as in
   # the AI review)
   r <- .ai_no_table_rules_on_figures(r, .review_figure_ids(p))
-  .review_bind(list(r, .rules_report_list(p), .rules_ard_list(p)))
+  .review_bind(list(r, .rules_report_list(p), .rules_ard_list(p), .rules_study_codes(p)))
+}
+
+# The reports whose own code may make columns their definition does not say:
+# `step` a data or content step of their own code, `rework` a Rework
+.review_coded <- function(p) {
+  ids <- p$outputs$output_id %||% character()
+  proc <- p$outputs$process_code %||% rep(NA_character_, length(ids))
+  list(step = ids[vapply(ids, function(id)
+         .is_code_step(p, id, "data") || .is_code_step(p, id, "content"), NA)],
+       rework = ids[!is.na(proc)])
+}
+
+# C04: a report's own code list with a code the study's list of the same
+# name (spec/defaults.yml `codelists:`) does not have.  A variable the study
+# has no list of, and a list that is the study's ({list: ...}, its `list`
+# cell), have nothing to differ from
+.rules_study_codes <- function(p) {
+  cl <- .codelists_of_reports(p$sheets$codelists)
+  study <- p$spec$study$codelists
+  if (is.null(cl) || !nrow(cl) || !length(study)) return(NULL)
+  ref <- cl$list %||% rep(NA_character_, nrow(cl))
+  cl <- cl[!is.na(cl$variable) & !is.na(cl$value) & (is.na(ref) | !nzchar(trimws(ref))) &
+             cl$output_id %in% p$outputs$output_id, , drop = FALSE]
+  out <- list()
+  for (i in which(!duplicated(cl[c("output_id", "variable")]))) {
+    o <- cl$output_id[i]
+    v <- cl$variable[i]
+    s <- study[[v]]
+    # (codes with labels: the codes are the names)
+    codes <- as.character(names(s) %||% unname(s))
+    if (!length(codes)) next
+    if (length(setdiff(cl$value[cl$output_id == o & cl$variable == v], codes))) {
+      out[[length(out) + 1L]] <- .rv_row("C04", o, "codelists", v, "value", args = c(v, o))
+    }
+  }
+  .review_bind(out)
 }
 
 # The study's figures, by their report rows' type
