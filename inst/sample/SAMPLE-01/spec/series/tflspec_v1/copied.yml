@@ -69,7 +69,7 @@ setup_code.yml:
 templates/f_box.yml:
   from:
     source: package
-    version: 0.0.24.9238
+    version: 0.0.24.9239
     template: f_box
   at: 2026-12-24 17:19:20
   md5: 42dbb20e15bb1566a18ff5ad2908fb75
@@ -83,7 +83,7 @@ templates/f_forest_hr.yml:
 templates/f_km.yml:
   from:
     source: package
-    version: 0.0.24.9238
+    version: 0.0.24.9239
     template: f_km
   at: 2026-12-25 00:56:07
   md5: 00b47efd2b0c193a7a94db0ac669de8d
@@ -111,7 +111,7 @@ templates/f_scatter_ref.yml:
 templates/f_trend.yml:
   from:
     source: package
-    version: 0.0.24.9238
+    version: 0.0.24.9239
     template: f_trend
   at: 2026-12-24 17:19:20
   md5: b0f6ddeea8fe4c6e10c3adf199722acd
@@ -160,7 +160,7 @@ templates/sample_km_fn.yml:
 templates/sample_km_hybrid.yml:
   from:
     source: package
-    version: 0.0.24.9238
+    version: 0.0.24.9239
     template: sample_km_hybrid
   at: 2026-12-24 17:19:20
   md5: f1c930f843a0ebb3c57da1b1e1e12d5a
