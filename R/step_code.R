@@ -162,7 +162,7 @@ set_report_datasets <- function(x, output_id, datasets) {
       # (the rule that names the ARD step does so by its number)
       if (grepl("%s", r, fixed = TRUE)) sprintf(t(r), .step_no("ard")) else t(r))))),
     shiny::p(class = "small text-muted",
-             coded(t("The code is checked as you write it (under the code) and in Review: a dataset it reads that is not registered, nothing left for the next step, files read or packages attached, `ard` where the report reads none (rules U01-U05)."))))
+             coded(t("The code is checked as you write it (under the code) and in Check: a dataset it reads that is not registered, nothing left for the next step, files read or packages attached, `ard` where the report reads none (rules U01-U05)."))))
 }
 
 # A step's code: its editor and its check (left), the program and its run

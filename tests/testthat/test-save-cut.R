@@ -2,11 +2,16 @@
 # (#1203 G3): the files, the planner and the next save the same as when the
 # whole study is bridged.
 
-# a study's files after a save, by md5 (study.yml without its time)
+# a study's files after a save, by hash (study.yml without its time; the day
+# they were written, which programs name, left out: two saves may lie on
+# either side of midnight)
 save_cut_files <- function(root) {
   f <- list.files(root, recursive = TRUE, all.files = TRUE)
   f <- f[grepl("^(spec|programs)/|^study\\.yml$", f) & !grepl("(^|/)\\.edited/|^spec/\\.rejected/", f)]
-  out <- stats::setNames(unname(tools::md5sum(file.path(root, f))), f)
+  days <- paste(format(Sys.Date() - 0:1), collapse = "|")
+  text <- function(x) paste(readLines(x, encoding = "UTF-8", warn = FALSE), collapse = "\n")
+  out <- vapply(file.path(root, f), function(x) rlang::hash(gsub(days, "<day>", text(x))), "")
+  names(out) <- f
   yml <- readLines(file.path(root, "study.yml"), encoding = "UTF-8", warn = FALSE)
   out[["study.yml"]] <- paste(yml[!startsWith(yml, "updated:")], collapse = "\n")
   out[order(names(out))]

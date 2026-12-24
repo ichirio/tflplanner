@@ -74,8 +74,11 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
   }
   p <- study$planner
   # (the same definition and facts as last time -- a save, its status
-  # refreshed -- the same rows, #417)
-  key <- list(.planner_body(p), p$spec$study$codelists, facts, tflplanner_language())
+  # refreshed -- the same rows, #417.  The definition is the planner AND
+  # the spec it carries: the rules read the reports' templates and content
+  # there, and a study whose file does not read opens with its last
+  # planner and a spec without them)
+  key <- list(.planner_body(p), p$spec, facts, tflplanner_language())
   r <- if (identical(.review_memo$planner_key, key)) .review_memo$planner_r else {
     r0 <- .review_planner(p, facts)
     .review_memo$planner_key <- key
