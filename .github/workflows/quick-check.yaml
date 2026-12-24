@@ -261,22 +261,22 @@ jobs:
       - name: Install the package
         run: R CMD INSTALL --no-docs --no-multiarch .
 
-      # 4 workers (Config/testthat/parallel): setup-r sets options(Ncpus = 1),
-      # which testthat reads before TESTTHAT_CPUS -- the tests ran in one
-      # process ("Starting 1 test process").  TFLPLANNER_QUICK is false: the
-      # slowest files (skip_if_quick(), tests/testthat/helper.R) run too, since
-      # next has no other full run (the user, 2026-11-22).
+      # The shard's files run in 4 R processes side by side (the runner has 4
+      # cores), each file in one of them: .github/run-tests.R takes them from
+      # one queue, the biggest first.  TFLPLANNER_QUICK is false: the slowest
+      # files (skip_if_quick(), tests/testthat/helper.R) run too, since next
+      # has no other full run (the user, 2026-11-22).  An error in the app's
+      # server under shiny::testServer() is only a warning there ("Error in
+      # ..."), and the test goes on: TEST_ERROR_WARNINGS makes it a failure (a
+      # test that means one takes it, expect_warning()).
       - name: Tests (shard ${{ matrix.shard }})
         env:
-          TESTTHAT_CPUS: 4
           TFLPLANNER_QUICK: false
           SHARD: ${{ matrix.shard }}
+          TEST_PROCS: 4
+          TEST_ERROR_WARNINGS: true
         shell: Rscript {0}
         run: |
-          options(Ncpus = 4L)
-          # every file runs to its end (the counts below are the shard's)
-          testthat::set_max_fails(Inf)
-          pkg <- read.dcf("DESCRIPTION", fields = "Package")[1L, 1L]
           map <- utils::read.csv(".github/test-shards.csv", comment.char = "#",
                                  colClasses = "character")
           # a file not in the map: the shard its name gives (1 + the sum of its
@@ -286,44 +286,10 @@ jobs:
           by_name <- vapply(new, function(f) sum(as.integer(charToRaw(f))) %% 4L + 1L, 1L)
           files <- c(map$file[map$shard == Sys.getenv("SHARD")],
                      new[as.character(by_name) == Sys.getenv("SHARD")])
-          stems <- sub("[.]R$", "", sub("^test-", "", files))
-          stopifnot(length(stems) > 0L, all(grepl("^[A-Za-z0-9_-]+$", stems)))
-          cat(length(stems), "files:", stems, fill = TRUE)
-          library(pkg, character.only = TRUE)
-          res <- testthat::test_dir("tests/testthat", package = pkg, load_package = "installed",
-                                    filter = paste0("^(", paste(stems, collapse = "|"), ")$"),
-                                    reporter = testthat::ProgressReporter$new(show_praise = FALSE),
-                                    stop_on_failure = FALSE)
-          d <- as.data.frame(res)
-          out <- c(sprintf("## Tests, shard %s, R %s (TFLPLANNER_QUICK=false)", Sys.getenv("SHARD"), getRversion()),
-                   sprintf("%d files, %d tests, %d expectations; %d failed, %d errors, %d skipped",
-                           length(unique(d$file)), nrow(d), sum(d$nb), sum(d$failed),
-                           sum(d$error), sum(d$skipped)),
-                   "", "Errors and failures:",
-                   unique(d$file[d$error | d$failed > 0L]))
-          cat(out, sep = "\n")
-          cat(out, file = Sys.getenv("GITHUB_STEP_SUMMARY"), sep = "\n", append = TRUE)
-          # a shard that ran fewer files than its map gives (a file that
-          # stopped before its first test is still counted by testthat)
-          if (length(unique(d$file)) < length(stems)) {
-            message("Files that reported nothing: ",
-                    paste(setdiff(files, unique(d$file)), collapse = ", "))
-          }
-          # an error in the app's server under shiny::testServer() is only a
-          # warning there ("Error in ..."), and the test goes on: a failure here
-          # (a test that means one takes it, expect_warning())
-          hidden <- unlist(lapply(res, function(r) {
-            w <- Filter(function(x) inherits(x, "expectation_warning") &&
-                          grepl("^Error in ", conditionMessage(x)), r$results)
-            vapply(w, function(x) sprintf("%s: %s: %s", r$file, r$test,
-                                          strsplit(conditionMessage(x), "\n", fixed = TRUE)[[1L]][1L]), "")
-          }))
-          if (length(hidden)) {
-            hidden <- c("", "Errors the app's server gave as a warning:", hidden)
-            cat(hidden, sep = "\n")
-            cat(hidden, file = Sys.getenv("GITHUB_STEP_SUMMARY"), sep = "\n", append = TRUE)
-          }
-          if (sum(d$failed) > 0L || any(d$error) || length(hidden)) quit(status = 1L)
+          stopifnot(length(files) > 0L, all(grepl("^test-[A-Za-z0-9_-]+[.]R$", files)))
+          cat(length(files), "files:", files, fill = TRUE)
+          Sys.setenv(TEST_FILES = paste(files, collapse = " "))
+          quit(status = system2(file.path(R.home("bin"), "Rscript"), ".github/run-tests.R"))
 
   # (with it: preview and finished program compared over the sample,
   # test-preview-as-program-heavy.R, two minutes)
