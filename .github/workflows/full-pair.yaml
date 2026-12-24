@@ -1,0 +1,60 @@
+name: full-pair
+on:
+  push:
+    branches: ['linux/ci-full-**']
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1,2,3]
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      NOT_CRAN: true
+      R_KEEP_PKG_SOURCE: yes
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::testthat, any::remotes
+          needs: check
+      - name: The exact pair
+        shell: Rscript {0}
+        run: |
+          remotes::install_github("ichirio/rtfreporter@f665d5356943226657f2bffe8b68e3e420d98f2d", upgrade = "never", dependencies = FALSE)
+          remotes::install_github("ichirio/tflspec@c7d36c7535beb37a1ea2de84999e25315459f80f", upgrade = "never", dependencies = FALSE)
+          for (p in c("rtfreporter", "tflspec")) cat(sprintf("PAIR %s %s\n", p, utils::packageDescription(p)$RemoteSha))
+          cat("PAIR tflplanner becdab1ed1382773f63445e053b827104597d7a8\n")
+      - name: Install the package
+        run: R CMD INSTALL --no-docs --no-multiarch .
+      - name: Tests
+        env:
+          TESTTHAT_CPUS: 4
+          TFLPLANNER_QUICK: false
+          SHARD: ${{ matrix.shard }}
+        shell: Rscript {0}
+        run: |
+          options(Ncpus = 4L); testthat::set_max_fails(Inf)
+          map <- utils::read.csv(".github/full-pair-shards.csv", colClasses = "character")
+          files <- map$file[map$shard == Sys.getenv("SHARD")]
+          stems <- sub("[.]R$", "", sub("^test-", "", files))
+          library(tflplanner)
+          res <- testthat::test_dir("tests/testthat", package = "tflplanner", load_package = "installed",
+                                    filter = paste0("^(", paste(stems, collapse = "|"), ")$"),
+                                    reporter = testthat::ProgressReporter$new(show_praise = FALSE),
+                                    stop_on_failure = FALSE)
+          d <- as.data.frame(res)
+          cat(sprintf("RESULT shard %s: %d of %d files, %d checks, %d failed, %d errors, %d skipped\n", Sys.getenv("SHARD"),
+                      length(unique(d$file)), length(stems), sum(d$nb), sum(d$failed), sum(d$error), sum(d$skipped)))
+          bad <- d[d$failed > 0L | d$error, ]
+          for (i in seq_len(nrow(bad))) cat("RESULT FAILED", bad$file[i], "|", bad$test[i], "\n")
+          for (f in setdiff(files, unique(d$file))) cat("RESULT NOTHING", f, "\n")
+          if (nrow(bad)) quit(status = 1L)
