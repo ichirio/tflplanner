@@ -568,7 +568,7 @@ test_that("the ARD preview, the form as drawn and its other arguments leave the 
       d <- drawn()
       if (identical(id, "T-14-3-1")) {
         # a row-header cell's text with a line break: a field that keeps it
-        expect_match(d$html, "<textarea[^>]*_stub1\"[^>]*>System Organ Class\n", perl = TRUE)
+        expect_match(d$html, "<textarea[^>]*_text\"[^>]*>System Organ Class\n", perl = TRUE)
       }
       expect_gt(length(d$v), 0L)
       do.call(session$setInputs, d$v)

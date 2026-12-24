@@ -81,7 +81,7 @@
   # definition does not hold (saving then writes no ARD program)
   if (!file.exists(prog)) {
     note <- paste0("no program ", prog, ": save the study (an ARD definition ",
-                   "that does not hold writes none; see the Review tab)")
+                   "that does not hold writes none; see the Check tab)")
     cat(sprintf("%-5s %-4s %-32s %s\n", "ERROR", part, basename(prog), note))
     r <- data.frame(part = part, program = prog, status = "ERROR",
                     errors = 1L, warnings = 0L, note = note,
