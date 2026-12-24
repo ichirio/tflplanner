@@ -16,7 +16,8 @@
 # (the table, ARD and listing definitions: objects or their sheets) and the
 # facts; none without facts.  A definition that cannot be built has none
 # (tfl_review_spec() says why); a rule that fails is one row naming it.
-.review_data_rows <- function(spec = NULL, ard = NULL, listings = NULL, facts = NULL) {
+.review_data_rows <- function(spec = NULL, ard = NULL, listings = NULL, facts = NULL,
+                             coded = list()) {
   if (is.null(facts)) return(list())
   out <- list()
   run <- function(rule, expr) {
@@ -40,7 +41,7 @@
     run("A05", .rule_a05(x, facts))
     if (!is.null(sp)) run("C02", .rules_codelists(sp, x, facts))
   }
-  if (!is.null(lf)) run("L02", .rule_l02(lf, x, facts))
+  if (!is.null(lf)) run("L02", .rule_l02(lf, x, facts, coded))
   run("A17", .rule_a17(facts))
   out
 }
@@ -124,6 +125,15 @@
   out <- list()
   add <- function(r) out[[length(out) + 1L]] <<- r
   pops <- x$populations
+  # a dataset's own `derive` (the data catalog), against the file's own
+  # columns (the facts are of the file as it is, before the derive)
+  for (i in seq_len(NROW(x$datasets))) {
+    ds <- x$datasets$dataset[i]
+    cols <- .facts_cols(facts, ds)
+    for (v in intersect(tflspec::.derive_names(x$datasets$derive[i]), cols$name)) {
+      add(.rv("A16", NA_character_, "datasets", ds, "derive", args = c(v, ds)))
+    }
+  }
   # the analysis sets
   for (i in seq_len(nrow(pops))) {
     p <- pops$population_id[i]
@@ -184,7 +194,9 @@
     # `add` brings columns of the population's data (ADSL), by the subject
     pds <- pops$dataset[match(pop, pops$population_id)]
     pcols <- if (length(pds) && !is.na(pds[1L])) .facts_cols(facts, pds[1L])
-    from_pop <- c(pcols$name, tflspec::.derive_names(pops$derive[pops$population_id %in% pop]))
+    # (and those its dataset is given when it is read, `datasets: derive:`)
+    from_pop <- c(pcols$name, tflspec::.derive_names(pops$derive[pops$population_id %in% pop]),
+                  tflspec::.derive_names(x$datasets$derive[toupper(x$datasets$dataset) %in% toupper(pds)]))
     # (what its join adds and its derive makes: after its condition)
     later <- c(tflspec::.join_names(ad[["join"]][i]), tflspec::.derive_names(ad$derive[i]))
     for (cn in c("add", "keep", "distinct")) {
@@ -297,7 +309,9 @@
       if (is.na(k)) next
       cls <- cols$class[k]
       odd <- (kind == "continuous" && cls %in% c("character", "factor")) ||
-        (kind == "categorical" && cls == "numeric" && cols$n_distinct[k] > 20L)
+        # (under a condition -- one PARAMCD's AVAL -- the values are fewer
+        # than the column's, how many is not known)
+        (kind == "categorical" && cls == "numeric" && cols$n_distinct[k] > 20L && is.na(s$where))
       if (odd) {
         out[[length(out) + 1L]] <- .rv("A05", a$output_id[i], "analyses",
                                        a$analysis_id[i], "method",
@@ -363,6 +377,9 @@
 # its condition's rows when counted, else its analysis set's subjects,
 # else the whole dataset; "capped" when there are too many; NULL unknown
 .facts_values_for <- function(facts, s, v) {
+  # (a number's values are not kept, few or many: unknown)
+  of <- .facts_cols(facts, s$dataset)
+  if (!all(of$class[of$name %in% v] %in% c("character", "factor"))) return(NULL)
   pick <- function(vals) {
     if (!v %in% names(vals)) return(NULL)
     if (is.null(vals[[v]])) "capped" else vals[[v]]
@@ -389,9 +406,42 @@
   cols$values[[k]]
 }
 
+# The columns a listing's records have.  Of a dataset: the file's and those
+# its `derive:` gives when it is read.  Of an analysis data (`data`): those
+# of the dataset it is made from and what its rows and its analysis set
+# make, add or join on the way.  NULL when they cannot be known: the
+# dataset's facts are not there, or a data row on the way is code (`code`, a
+# data step `then`).  $dataset: what the rows of the review name
+.listing_columns <- function(x, facts, output_id, dataset, data) {
+  given <- function(ds) tflspec::.derive_names(
+    x$datasets$derive[toupper(x$datasets$dataset) %in% toupper(ds)])
+  if (is.na(data)) {
+    cols <- .facts_cols(facts, dataset)
+    return(if (!is.null(cols)) list(dataset = dataset, names = c(cols$name, given(dataset))))
+  }
+  ad <- tflspec::.adata_of(x$analysis_data, output_id)
+  ch <- tflspec::.adata_chain(ad, data)
+  if (is.null(ch)) return(NULL)
+  rows <- ad[match(ch, ad$data_id), , drop = FALSE]
+  if (any(!is.na(rows$code %||% NA)) || any(!is.na(rows$then %||% NA))) return(NULL)
+  ds <- tflspec::.adata_dataset(ad, data)
+  cols <- .facts_cols(facts, ds)
+  if (is.null(cols)) return(NULL)
+  pop <- tflspec::.adata_pop(ad, data)
+  list(dataset = ds, names = c(
+    cols$name, given(ds),
+    tflspec::.derive_names(x$populations$derive[x$populations$population_id %in% pop]),
+    tflspec::.derive_names(rows$derive), tflspec::.join_names(rows[["join"]]),
+    unlist(lapply(rows$add, .split_bar))))
+}
+
 # L02: a listing's dataset and columns against the data (A01's and A03's
-# rules for its `where`)
-.rule_l02 <- function(lf, x, facts) {
+# rules for its `where`).  A listing of an analysis data (a template's)
+# against that data's columns.  `coded`: the reports whose own code makes
+# columns the definition cannot show -- `step` (a step of its own code: the
+# definition's columns are not checked), `rework` (its columns and sort are
+# those the rework leaves)
+.rule_l02 <- function(lf, x, facts, coded = list()) {
   l <- lf$listings
   cl <- lf$listing_cols
   known <- toupper(c(names(facts$datasets), x$datasets$dataset))
@@ -400,40 +450,49 @@
   for (i in seq_len(nrow(l))) {
     o <- l$output_id[i]
     ds <- l$dataset[i]
-    if (is.na(o) || is.na(ds)) next
-    if (!toupper(ds) %in% known) {
+    data <- (l$data %||% rep(NA_character_, nrow(l)))[i]
+    if (is.na(o) || (is.na(ds) && is.na(data))) next
+    if (is.na(data) && !toupper(ds) %in% known) {
       add(.rv("L02", o, "listings", "", "dataset", args = c(o, ds),
               template = tflspec::.review_templates[["listing_dataset"]]))
       next
     }
-    cols <- .facts_cols(facts, ds)
-    if (is.null(cols)) next
-    miss <- setdiff(sub("^-", "", tflspec::.split_bar(l$sort[i])), cols$name)
-    if (length(miss)) {
-      add(.rv("L02", o, "listings", "", "sort",
-              args = c(o, paste(miss, collapse = ", "), ds),
-              template = tflspec::.review_templates[["listing_sort"]]))
-    }
-    mine <- which(cl$output_id %in% o)
-    for (j in seq_along(mine)) {
-      miss <- setdiff(tflspec::.bar_names(cl$vars[mine[j]]), cols$name)
+    if (o %in% coded$step) next
+    have <- .listing_columns(x, facts, o, ds, data)
+    if (is.null(have)) next
+    if (!is.na(data)) ds <- have$dataset
+    if (!o %in% coded$rework) {
+      miss <- setdiff(sub("^-", "", tflspec::.split_bar(l$sort[i])), have$names)
       if (length(miss)) {
-        add(.rv("L02", o, "listing_cols", as.character(j), "vars",
-                args = c(j, o, paste(miss, collapse = ", "), ds),
-                template = tflspec::.review_templates[["listing_col"]]))
+        add(.rv("L02", o, "listings", "", "sort",
+                args = c(o, paste(miss, collapse = ", "), ds),
+                template = tflspec::.review_templates[["listing_sort"]]))
+      }
+      mine <- which(cl$output_id %in% o)
+      for (j in seq_along(mine)) {
+        miss <- setdiff(tflspec::.bar_names(cl$vars[mine[j]]), have$names)
+        if (length(miss)) {
+          add(.rv("L02", o, "listing_cols", as.character(j), "vars",
+                  args = c(j, o, paste(miss, collapse = ", "), ds),
+                  template = tflspec::.review_templates[["listing_col"]]))
+        }
       }
     }
-    miss <- .where_missing(l$where[i], cols$name)
+    miss <- .where_missing(l$where[i], have$names)
     if (length(miss)) {
       add(.rv("A02", o, "listings", "", "where", area = "listing",
               args = c(l$where[i], ds, paste("no column", paste(miss, collapse = ", ")))))
       next
     }
-    f <- .facts_condition(facts, ds, NA_character_, l$where[i])
+    # (counted on the dataset itself: not an analysis data's rows)
+    f <- if (is.na(data)) .facts_condition(facts, ds, NA_character_, l$where[i])
     if (!is.null(f) && !is.na(l$where[i])) {
       if (!is.na(f$error)) {
-        add(.rv("A02", o, "listings", "", "where", area = "listing",
-                args = c(l$where[i], ds, f$error)))
+        # (an error on a column the derive makes: the facts cannot see it)
+        if (!length(.where_missing(l$where[i], .facts_cols(facts, ds)$name))) {
+          add(.rv("A02", o, "listings", "", "where", area = "listing",
+                  args = c(l$where[i], ds, f$error)))
+        }
       } else if (identical(as.integer(f$n_rows), 0L)) {
         add(.rv("A03", o, "listings", "", "where", area = "listing",
                 args = c(l$where[i], ds, "rows")))

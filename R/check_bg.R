@@ -1,0 +1,161 @@
+# ============================================================================
+#  What tflspec's check would stop on, in the study review (4-2-1-2)
+# ----------------------------------------------------------------------------
+#  tfl_check_spec() stops a report's code on a SPEC it cannot read: an
+#  argument no function has, a column the data does not have.  The review
+#  lists these errors with its own.  They take 0.3-0.8 s a report, so the
+#  review's worker (R/review_bg.R) makes them after its review, a report at
+#  a time -- the one shown first -- and gives the rows as they come; each
+#  report's rows are kept with their key (tflspec::tfl_check_key()) and made
+#  again only when the report, or what it reads of the study, has changed.
+#
+#  A fault written into the files stops their reading: the study is open as
+#  last saved, and what the opening said stands in the review till the files
+#  are mended and read again.
+#
+#    .check_files()      what the opening found in the files, as rows
+#    .check_bg_run()     the reports checked (in the worker)
+#    .check_bg_put()     the rows so far, given to the app
+#    .check_bg_take()    ... and taken by it: NULL while none are new
+# ============================================================================
+
+# The files' errors as the review's rows: `sp` is what the opening keeps
+# (`rv$spec`: status, problems), `ids` the reports.  A report's file is that
+# report's row; no file is read here.
+.check_files <- function(sp, ids, lang = "en") {
+  pr <- sp$problems
+  if (!identical(sp$status, "invalid") || !NROW(pr)) return(NULL)
+  pr <- pr[!pr$severity %in% "warning", , drop = FALSE]
+  id <- sub("[.]ya?ml$", "", basename(pr$file))
+  id[!(basename(dirname(pr$file)) %in% "outputs" & id %in% ids)] <- NA_character_
+  rows <- lapply(seq_len(nrow(pr)), function(i) {
+    msg <- pr$message[i]
+    say <- paste0(id[i], ": ")
+    if (!is.na(id[i]) && startsWith(msg, say)) msg <- substring(msg, nchar(say) + 1L)
+    .rv_row("S01", output_id = id[i], sheet = "file", row = pr$file[i], args = msg,
+            level = "error", template = "%s")
+  })
+  if (length(rows)) .review_language(.review_bind(rows), lang)
+}
+
+# The reports of the study sent, checked.  `kept`: the rows made so far
+# (an environment, from one study sent to the next); `made`: when the data
+# the review read were read, NA for a review without them -- the errors that
+# need the data come with the review that has them (4-2-1-2-2).  Ends when
+# `stop_now()`: a newer study is there, and goes on from what is kept.
+.check_bg_run <- function(job, kept, made = NA, give, stop_now = function() FALSE,
+                          every = 1) {
+  .review_bg_in(job, {
+    p <- job$study$planner
+    sp <- tryCatch(.spec_now(p, job$study$meta), error = function(e) NULL)
+    if (is.null(sp)) return(invisible(FALSE))
+    if (!identical(kept$path, job$study$path)) {
+      kept$path <- job$study$path
+      kept$rows <- list()
+      kept$key <- list()
+    }
+    data <- length(made) == 1L && !is.na(made)
+    ids <- intersect(p$outputs$output_id, names(sp$outputs))
+    outs <- sp$outputs[ids]
+    keys <- tryCatch(tflspec::tfl_check_key(sp$study, output_id = ids, reports = outs),
+                     error = function(e) NULL)
+    # (no key: nothing kept is used)
+    key <- lapply(stats::setNames(ids, ids), function(id) list(keys[[id]], made))
+    if (is.null(keys)) kept$key <- list()
+    # the study's own rows (its code lists, its data rows), under ".study"
+    key$.study <- list(sp$study, made)
+    kept$rows <- kept$rows[intersect(names(kept$rows), names(key))]
+    kept$key <- kept$key[names(kept$rows)]
+    todo <- names(key)[!vapply(names(key), function(id) identical(kept$key[[id]], key[[id]]), NA)]
+    # the report shown, those checked before and changed since, the others
+    # in the list's order
+    todo <- unique(c(intersect(job$check$first, todo), intersect(todo, names(kept$rows)), todo))
+    say <- function(left) {
+      r <- .review_bind(unname(kept$rows))
+      give(list(n = job$n, path = job$study$path, total = length(key), left = left,
+                places = .review_place(r), rows = .review_language(.review_off(r), job$lang)))
+    }
+    last <- Sys.time()
+    # (the data read once: held from one report to the next, let go of at
+    # the last)
+    for (i in seq_along(todo)) {
+      if (stop_now()) return(invisible(FALSE))
+      id <- todo[i]
+      own <- identical(id, ".study")
+      r <- tryCatch(suppressMessages(suppressWarnings(
+        tflspec::tfl_check_findings(sp$study, output_id = if (own) character() else id,
+                                    data = data, study_wide = own, reports = outs,
+                                    keep_data = data && i < length(todo)))),
+        error = function(e) .rv_row("S01", output_id = if (own) NA_character_ else id,
+                                    args = conditionMessage(e), level = "error", template = "%s"))
+      # (what stops the code; the check's notes are the review's own rules')
+      kept$rows[[id]] <- r[r$level %in% "error", , drop = FALSE]
+      kept$key[[id]] <- key[[id]]
+      if (difftime(Sys.time(), last, units = "secs") >= every) {
+        say(length(todo) - i)
+        last <- Sys.time()
+      }
+    }
+    say(0L)
+    invisible(TRUE)
+  })
+}
+
+# (written whole, then put in place, as the review's)
+.check_bg_put <- function(dir, x) {
+  f <- file.path(dir, "check.rds")
+  tmp <- file.path(dir, "check.tmp")
+  saveRDS(x, tmp, compress = FALSE)
+  if (!isTRUE(suppressWarnings(file.rename(tmp, f)))) {
+    unlink(f)
+    file.rename(tmp, f)
+  }
+  invisible(f)
+}
+
+# list(n, path, total, left, rows): the study's number, the reports to
+# check, those still to come, the errors of those checked, and the places
+# they are at (those of a rule the standards leave out too)
+.check_bg_take <- function(w) {
+  f <- file.path(w$dir, "check.rds")
+  if (!file.exists(f)) return(NULL)
+  mine <- file.path(w$dir, "check-taken.rds")
+  if (!isTRUE(suppressWarnings(file.rename(f, mine)))) return(NULL)
+  on.exit(unlink(mine))
+  tryCatch(readRDS(mine), error = function(e) NULL)
+}
+
+# Where a row is: the report, the sheet, its row and field, as one text
+.review_place <- function(r) {
+  if (!NROW(r)) return(character())
+  paste(r$output_id, r$sheet, r$row, r$field, sep = "\r")
+}
+
+# The review's rows `r` and `more` (a list of rows), as one review; `places`:
+# those of the check (.check_drop_same())
+.review_with <- function(r, more, places = NULL) {
+  if (is.null(r) || !(length(places) || sum(vapply(more, NROW, 1L)))) return(r)
+  keep <- attributes(r)
+  keep <- keep[intersect(names(keep), c("facts_made", "facts_of", "off"))]
+  r <- .review_bind(c(list(.check_drop_same(r, places)), more))
+  # (a report whose file does not read, .check_files(): that row alone -- no rule
+  # judges a report from a file that was not read)
+  file <- r$rule %in% "S01" & r$sheet %in% "file"
+  unread <- unique(r$output_id[file & !is.na(r$output_id)])
+  if (length(unread)) r <- r[!(r$output_id %in% unread) | file, , drop = FALSE]
+  for (k in names(keep)) attr(r, k) <- keep[[k]]
+  r
+}
+
+# The review's rows without those the check says too: one finding is one
+# row, the check's.  A01 ("... reads the column X, which the data does not
+# have"): the check's, at the same place, names the column meant.  R01 (no
+# title): the check's says the report has no `label:`, which is its title.  A
+# report not checked yet keeps them; one whose check row the standards leave
+# out has neither.
+.check_drop_same <- function(r, places) {
+  if (!NROW(r) || !length(places)) return(r)
+  label <- .review_place(data.frame(output_id = r$output_id, sheet = "report", row = "", field = "label"))
+  same <- (r$rule %in% "A01" & .review_place(r) %in% places) | (r$rule %in% "R01" & label %in% places)
+  if (!any(same)) r else r[!same, , drop = FALSE]
+}

@@ -575,7 +575,7 @@ shells, and what to read off them:
 | boxplots by arm | the parameter, the visit |
 | waterfall of best change | the parameter; the reference lines (20 %, -30 %) |
 | swimmer | the events in the legend |
-| forest plot of subgroups | the subgroups listed; the comparison arm |
+| forest plot of subgroups | the subgroups listed; the control group and the group compared |
 
 - A Kaplan-Meier shell is `tflspec_v1/f_km`, with the form written as its
   arguments: the survival (`y_type: survival, median_line: true,

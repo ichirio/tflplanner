@@ -468,7 +468,7 @@ derive:
   bx_any_range: {first: ["{bx_y_range}", "{bx_x_range}"]}
   bx_use_range: {if: "{bx_any_range}", then: true}
   palette_n: {if: "{colours}", else: {palette: treatment, guide: none}}
-  colour_n: {if: "{colours}", then: {values: "{colours}", guide: none}}
+  colour_n: {if: "{colours}", then: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: colours}}, guide: none}}
   # the plots arranged: the boxes, and the N table under them when n_table
   bx_plots: {if: "{n_table}", then: [box, n_plot], else: [box]}
   bx_heights: {if: "{n_table}", then: [1, "{n_height}"], else: [1]}
@@ -526,9 +526,9 @@ content:
       - geom_point: "{bx_mean_item}"
       - scale_colour_tfl: {palette: treatment, labels: !r "{legend_labels}"}
         when: "{use_palette}"
-      - scale_colour_manual: {values: "{colours}", labels: !r "{legend_labels}"}
+      - scale_colour_manual: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: colours}}, labels: !r "{legend_labels}"}
         when: "{use_colours}"
-      - scale_shape_manual: {values: "{shapes}", labels: !r "{legend_labels}"}
+      - scale_shape_manual: {values: {fn: tfl_group_keys, args: {x: "{shapes}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: shapes}}, labels: !r "{legend_labels}"}
         when: "{bx_use_shapes}"
       - scale_y_log10: "{log_y_item}"
       - scale_y_continuous: {breaks: "{bx_y_ticks}"}

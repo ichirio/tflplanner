@@ -160,7 +160,7 @@ test_that(".fig_ard_why reads the figure's own run folder, the working files wit
   local_home()
   s <- lr_study("LR7")
   testthat::local_mocked_bindings(
-    .fig_ard_need = function(p, output_id) "DM")
+    .fig_ard_reads = function(p, output_id, ...) "DM")
   h <- .ard_hash_now(s, "DM")
   t0 <- Sys.time() + 600  # after the study's files were written, as a real run is
   # F1's run made DM's ARD from the definition now, F2's from an earlier one
@@ -318,4 +318,63 @@ test_that("a report whose analyses changed since its run is to be made again on 
   st <- study_status(s)
   expect_identical(state(s)[["VS"]], "error")
   expect_identical(st$log[st$output_id == "VS"], file.path(d, "logs", "VS.log"))
+})
+
+test_that("a failed run of what has changed since is to be run again, not an error", {
+  local_home()
+  s <- lr_study("LR9")
+  s <- suppressMessages(save_study(s))
+  t0 <- Sys.time() + 2
+  rec <- lr_ard_row(s, "DM")
+  fake_run(s$path, "20260101_100000_all", "tfl", "DM", status = "ERROR",
+           finished = t0, ard_status = rec)
+  state <- function() .report_run_state(s, "DM")[c("state", "why")]
+  expect_identical(state()$state, "error")
+  # a save that changes nothing of it: still the error
+  s <- suppressMessages(save_study(s))
+  expect_identical(state()$state, "error")
+  # the ARD definition mended
+  s$planner$ard$analyses$variables[s$planner$ard$analyses$output_id == "DM"] <- "BMI"
+  expect_identical(unlist(state(), use.names = FALSE), c("outdated", "ard:DM"))
+  expect_identical(light(s)[["DM"]], "outdated")
+  # the program mended
+  cat("# mended\n", file = file.path(s$path, "programs", "tfl", "DM.R"), append = TRUE)
+  expect_identical(state()$why, "program ard:DM")
+})
+
+test_that("a failed ARD run of a definition changed since is outdated, as the report is", {
+  local_home()
+  s <- lr_study("LR10")
+  s <- suppressMessages(save_study(s))
+  fake_run(s$path, "20260101_100000_all", "ard", "DM", status = "ERROR",
+           ard_status = lr_ard_row(s, "DM", error = "stopped"))
+  state <- function() {
+    d <- ard_status(s, from = "run")
+    d$state[d$output_id == "DM"]
+  }
+  expect_identical(state(), "error")
+  s$planner$ard$analyses$variables[s$planner$ard$analyses$output_id == "DM"] <- "BMI"
+  expect_identical(state(), "outdated")
+})
+
+test_that("the analysis step's mark: made when the working, the preview's or the run's ARD is current", {
+  expect_identical(.step_ard_state("outdated", "missing", "built"), "built")
+  expect_identical(.step_ard_state("not built", "current", "not built"), "built")
+  expect_identical(.step_ard_state("outdated", "missing", "not built"), "outdated")
+  expect_identical(.step_ard_state("not built", "outdated", character()), "outdated")
+  expect_identical(.step_ard_state("not built", "missing", "not built"), "not built")
+  local_home()
+  s <- lr_study("LR11")
+  s <- suppressMessages(save_study(s))
+  .write_ard_record(s, lr_ard_row(s, "DM", definition = "an earlier one"))
+  shiny::testServer(server_for("LR11"), {
+    rv <- session$userData$rv
+    session$setInputs(target = "DM", nav = "make", step = "ard")
+    expect_match(output$step_mark_ard$html, "ARD: outdated", fixed = TRUE)
+    # an official run made it from the definition as it is
+    fake_run(s$path, "20260101_100000_all", "ard", "DM", ard_status = lr_ard_row(s, "DM"))
+    rv$status_ver <- rv$status_ver + 1L
+    session$flushReact()
+    expect_match(output$step_mark_ard$html, "ARD: made", fixed = TRUE)
+  })
 })
