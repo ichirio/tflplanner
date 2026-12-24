@@ -63,6 +63,7 @@
 .rp-ro input, .rp-ro select, .rp-ro textarea, .rp-ro .selectize-input { background-color: #f3f4f6 !important; }
 .rp-ro-extra code { color: #374151; }
 .rp-ro .rp-field-switches { display: none; }
+.rp-ro .rp-dc-made { margin-bottom: .6rem; }
 .rp-ro .rp-field-row > .rp-none-show { border: 0; padding-left: 0; }
 .rp-badge-ard { background: #fff7ed; border-color: #fed7aa; color: #9a3412; }
 .rp-card-stage { font-size: 10.5px; color: #9ca3af; margin-left: auto; white-space: nowrap; }

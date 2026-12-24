@@ -531,6 +531,21 @@
   if (length(m) == 2L && m[[2L]] %in% drawn) m[[2L]]
 }
 
+# ... and that said to a reader: "= <argument> (template argument)", then
+# its value `v` when it is one short value (yes or no in words; a table or a
+# long one is named only).  NULL: `raw` is no argument's
+.dcard_param_say <- function(raw, v, lang = "en") {
+  x <- as.character(unlist(raw))
+  a <- if (length(x) == 1L && !is.na(x)) sub("^[{]([A-Za-z][A-Za-z0-9_.]*)[}]$", "\\1", x)
+  if (is.null(a) || identical(a, x)) return(NULL)
+  t <- function(x) tr(x, lang)
+  now <- if (is.atomic(v) && !identical(.dcard_text(v), x)) {
+    if (is.logical(v) && length(v) == 1L && !is.na(v)) t(if (v) "Yes" else "No") else .dcard_text(v)
+  }
+  if (length(now) != 1L || !nzchar(now) || nchar(now) > 40L) return(sprintf(t("= %s (template argument)"), a))
+  sprintf(t("= %s (template argument): %s"), a, now)
+}
+
 # What the choices of row `i`'s fields are made from (.choice_values()'s
 # ctx): the study's datasets and populations, the rows above it
 # (objects(data)), the columns of a dataset or of a row (by the dataset it
@@ -664,8 +679,9 @@
     # table would say there is none)
     if (ro && is.null(v) && !is.null(tpl_hint) &&
           field_look(d, k, v, field_ctx("card", lang = lang, type = d$type, sources = sources)) %in% c("table", "map", "logical")) {
+      say <- .dcard_param_say(r$raw[[k]], r$tpl[[k]], lang)
       return(shiny::div(class = "rp-dc-made", head(), shiny::div(
-        class = "rp-field-hint rp-dc-tpl", shiny::code(.dcard_text(r$raw[[k]] %||% r$tpl[[k]])))))
+        class = "rp-field-hint rp-dc-tpl", say %||% shiny::code(.dcard_text(r$tpl[[k]] %||% r$raw[[k]])))))
     }
     put_ui <- if (length(put)) shiny::div(class = "rp-dc-args ps-3", lapply(put, param_ui, label = NULL))
     if (length(put) && is.null(r$over[[k]])) {
@@ -690,7 +706,8 @@
     if (!is.null(a) && k %in% mine) {
       f <- htmltools::tagAppendChild(f, shiny::div(
         class = "rp-field-hint rp-dc-tpl",
-        sprintf(t("The template's value: %s"), .dcard_text(r$raw[[k]]))))
+        sprintf(t("The template's value: %s"),
+                sub("^= ", "", .dcard_param_say(r$raw[[k]], r$tpl[[k]], lang) %||% .dcard_text(r$raw[[k]])))))
     } else if (!is.null(a)) {
       # (the value is a template argument's: said, with what it is now)
       now <- if (identical(hint, .dcard_text(r$raw[[k]]))) t(.none_word) else hint

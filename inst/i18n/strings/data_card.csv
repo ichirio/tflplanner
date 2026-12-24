@@ -21,3 +21,6 @@
 "The report's content that uses it cannot be made either.","この行を使う帳票の内容も作れません。"
 "The column header's N cannot be printed.","列見出しの N を出せません。"
 "Written in %s","記載ファイル: %s"
+"= %s (template argument)","= %s（テンプレートの引数）"
+"Yes","はい"
+"No","いいえ"

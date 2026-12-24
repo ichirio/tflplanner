@@ -77,6 +77,18 @@ test_that("the rows drawn: the template's in their order, then the report's own;
   expect_true(.dcard_is_rows(NULL))
 })
 
+test_that("a value that is a template argument's is said by the argument's name, a short value after it", {
+  expect_identical(.dcard_param_say("{total}", TRUE), "= total (template argument): Yes")
+  expect_identical(.dcard_param_say("{total}", FALSE, "en"), "= total (template argument): No")
+  expect_identical(.dcard_param_say("{by}", c("TRT01A", "SEX")), "= by (template argument): TRT01A, SEX")
+  # a table, a long value, one not known: the name only
+  for (v in list(list(list(id = "A")), strrep("x", 60L), "{total}", NULL)) {
+    expect_identical(.dcard_param_say("{total}", v), "= total (template argument)")
+  }
+  expect_null(.dcard_param_say("n", "n"))
+  expect_null(.dcard_param_say(list(a = 1, b = 2), NULL))
+})
+
 test_that("a template report's data step: one card a template row, the template's values as hints", {
   h <- dc_html()
   expect_match(h, 'id="tpl_dc1"', fixed = TRUE)
@@ -821,7 +833,7 @@ test_that("analysis rows a report does not change: short closed lines, what each
   expect_match(.builder_cards_css, ".rp-ro .rp-field-switches { display: none; }", fixed = TRUE)
   # (a table the template writes: its text, not an empty table)
   expect_match(an_card(an_html(NULL, written = list(an_row(list(id = "T", method = "subjects", conditions = "{event_conditions}")))), 1L),
-               "<code>{event_conditions}</code>", fixed = TRUE)
+               "= event_conditions (template argument)<", fixed = TRUE)
 })
 
 test_that("an analysis row changed, a key unset, a row added and one removed: each with its marks", {
@@ -835,7 +847,7 @@ test_that("an analysis row changed, a key unset, a row added and one removed: ea
   expect_match(c2, "rp-badge-template", fixed = TRUE)
   expect_match(c2, "This table", fixed = TRUE)
   expect_match(c2, 'data-field="an2__overall"', fixed = TRUE)
-  expect_match(c2, "The template's value: {total}", fixed = TRUE)
+  expect_match(c2, "The template's value: total (template argument)", fixed = TRUE)
   # (a method's own argument, as written)
   expect_match(c2, "conf.level: 0.9", fixed = TRUE)
   g <- an_card(h, 3L)
