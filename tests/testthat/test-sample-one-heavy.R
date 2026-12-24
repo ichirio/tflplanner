@@ -51,8 +51,9 @@ test_that("the shipped results are what the SPEC and the templates make now", {
   }
   shipped <- system.file("sample", "DMY-001-SAMPLE", "results", "tfl", package = "tflplanner")
   for (id in ids) {
-    rtf <- report_info(p, id)$file
-    expect(identical(plain(file.path(b$batch, "output", "tfl", rtf)), plain(file.path(shipped, rtf))),
+    rtf <- report_info(p, id)$file  # (relative to a batch folder)
+    bdir <- if (dir.exists(b$batch)) b$batch else file.path(s$path, "runs", basename(b$batch))
+    expect(identical(plain(file.path(bdir, rtf)), plain(file.path(shipped, basename(rtf)))),
            paste0("the shipped result of ", id, " is not what the SPEC and the installed templates make now: ",
                   "run `Rscript data-raw/make-sample-study.R` (from the repository's root) to build it again"))
   }
