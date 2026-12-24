@@ -21,8 +21,11 @@ test_that("6-2-7-3: made again in the background, the backup named; nothing when
   expect_true(res$remade)
   expect_true("ai/AGENTS.md" %in% res$replaced)
   expect_identical(readLines(file.path(d, res$backup, "ai", "AGENTS.md")), "edited by hand")
-  expect_match(.ai_kit_bg_line(res, function(x) tr(x, "en")),
-               sprintf("files replaced (the old ones are in %s).", res$backup), fixed = TRUE)
+  line <- .ai_kit_bg_line(res, function(x) tr(x, "en"))
+  expect_match(line, "ai/AGENTS.md", fixed = TRUE)
+  expect_match(line, sprintf("(the old ones are in %s). Lines of your own belong in ai/decisions.md", res$backup), fixed = TRUE)
+  line <- .ai_kit_bg_line(res, function(x) tr(x, "ja"))
+  for (x in c("ai/AGENTS.md", res$backup, "ai/decisions.md")) expect_match(line, x, fixed = TRUE)
   expect_false(identical(readLines(file.path(ai, "AGENTS.md")), "edited by hand"))
   expect_identical(readLines(file.path(ai, "decisions.md")), "my decision")
   expect_identical(yaml::read_yaml(file.path(ai, "agent_inputs.yml"))$tflplanner,
