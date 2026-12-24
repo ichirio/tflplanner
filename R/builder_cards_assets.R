@@ -21,6 +21,7 @@
 .rp-card-toggle::before { content: '\\25b8'; }
 .rp-card.rp-card-open > .rp-card-head .rp-card-toggle::before { content: '\\25be'; }
 .rp-card-title { font-weight: 600; }
+.rp-card[data-path] > .rp-card-head { cursor: pointer; }
 .rp-card-req { font-size: 11px; color: #9ca3af; font-weight: normal; }
 .rp-card-sep { display: flex; align-items: center; gap: .5rem; margin: .7rem 0 .4rem;
   font-size: 11.5px; color: #6b7280; letter-spacing: .02em; }
@@ -849,11 +850,28 @@ html:not(.rp-nav-on):not(.rp-nav) .rp-nav-hint { display: none; }
   });
   // a card's field in focus lights its lines (and those of the items it
   // names in data-also: the decimals light plan_cells()'s formats)
-  $(document).on('focusin', '.rp-card', function() {
-    var ps = [this.getAttribute('data-path')]
-      .concat((this.getAttribute('data-also') || '').split(' ').filter(Boolean));
+  function lightLines(card) {
+    var ps = [card.getAttribute('data-path')]
+      .concat((card.getAttribute('data-also') || '').split(' ').filter(Boolean));
     $('.rp-ln').removeClass('rp-ln-hl');
     ps.forEach(function(p) { $('.rp-ln[data-path=\"' + p + '\"]').addClass('rp-ln-hl'); });
+  }
+  $(document).on('focusin', '.rp-card', function() { lightLines(this); });
+  // a card's heading (not a button or switch on it): the card marked, its
+  // lines lit, and the first of them brought into view in the code's column
+  // only -- the cards stay where they are
+  $(document).on('click', '.rp-card-head', function(e) {
+    if ($(e.target).closest('button, input, a, label, .dropdown-menu').length) return;
+    var card = $(this).closest('.rp-card')[0];
+    if (!card || !card.getAttribute('data-path')) return;
+    $('.rp-card').removeClass('rp-card-selected');
+    $(card).addClass('rp-card-selected');
+    lightLines(card);
+    var line = $('.rp-ln-hl:visible')[0];
+    var right = line && $(line).closest('.rp-b-right')[0];
+    if (!right || window.innerWidth < 992) return;
+    var l = line.getBoundingClientRect(), r = right.getBoundingClientRect();
+    if (l.top < r.top || l.bottom > r.bottom) right.scrollTop += l.top - r.top - r.height / 3;
   });
   // the Layers menu: a card chosen is opened, selected and brought into view
   $(document).on('click', '.rp-layer-go', function(e) {
