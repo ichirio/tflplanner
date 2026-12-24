@@ -162,8 +162,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     kit_done <- function(res) {
       if (is.null(res)) return(invisible())
       line <- .ai_kit_bg_line(res, t)
-      # (files replaced: it stays until it is closed)
-      if (!is.null(line)) notify(line, "message", duration = if (length(res$replaced)) Inf else 6)
+      # (files edited by hand were replaced: it stays until it is closed)
+      if (!is.null(line)) notify(line, "message", duration = if (length(res$edited)) Inf else 6)
       kit_ver(kit_ver() + 1L)
       if (isTRUE(res$remade)) ver(ver() + 1L)
       invisible()
@@ -204,7 +204,8 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
       out <- guarded(suppressMessages(tfl_ai_refresh_agents(p)))
       kit_ver(kit_ver() + 1L)
       if (is.null(out)) return(invisible())
-      kit_done(list(remade = TRUE, replaced = attr(out, "replaced"), backup = attr(out, "backup")))
+      kit_done(list(remade = TRUE, replaced = attr(out, "replaced"), edited = attr(out, "edited"),
+                    backup = attr(out, "backup")))
     })
 
     # -- step 2: the requests ------------------------------------------------
