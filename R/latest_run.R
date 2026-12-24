@@ -190,12 +190,14 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
 
 # When the files a program sources (programs/tfl/fig_setup.R, a setup of
 # the user's) last changed, NA when it sources none.  The program itself is
-# not in it: its md5 says whether it changed.
-.program_sources_time <- function(prog, root) {
+# not in it: its md5 says whether it changed.  `but`: files left out.
+.program_sources_time <- function(prog, root, but = character()) {
   if (!file.exists(prog)) return(as.POSIXct(NA))
   txt <- readLines(prog, warn = FALSE, encoding = "UTF-8")
   src <- regmatches(txt, regexpr("^\\s*source\\(\"[^\"]+\"", txt))
   src <- unique(sub("^\\s*source\\(\"", "", sub("\"$", "", src)))
+  path <- function(f) normalizePath(f, "/", mustWork = FALSE)
+  src <- src[!path(file.path(root, src)) %in% path(but)]
   if (!length(src)) return(as.POSIXct(NA))
   ts <- do.call(c, lapply(file.path(root, src), .mtime))
   if (all(is.na(ts))) return(as.POSIXct(NA))
@@ -204,13 +206,16 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
 
 # The program is not the one the run ran: its md5 now is not the run's
 # (without a recorded md5: its time is after the run's end), or a file it
-# sources changed after the run ended
-.program_changed <- function(prog, root, md5, finished) {
+# sources changed after the run ended.  `setup`: the run recorded the study
+# setup it used, which is held to by its text (.report_setup_changed()): the
+# setup's time is not looked at -- written again with the same text, it
+# outdates no report
+.program_changed <- function(prog, root, md5, finished, setup = FALSE) {
   if (!file.exists(prog)) return(FALSE)
   if (!is.na(md5) && nzchar(md5)) {
     if (!identical(unname(tools::md5sum(prog)), md5)) return(TRUE)
   } else if (isTRUE(.mtime(prog) > finished)) return(TRUE)
-  isTRUE(.program_sources_time(prog, root) > finished)
+  isTRUE(.program_sources_time(prog, root, if (setup) .study_setup_present(root)) > finished)
 }
 
 # A report's last preview failed: its log says so, and is newer than the
@@ -265,9 +270,9 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
       if (identical(att$path[k], ok$path[k])) log[k] <- att$log[k]
       info <- report_info(p, ids[k])
       prog <- file.path(root, lay[["programs_tfl"]], info$program)
-      w <- c(if (.program_changed(prog, root, ok$md5[k], ok$finished[k])) "program",
-             if (.report_setup_changed(.report_setup_recorded(ok$path[k], ids[k]),
-                                       root, now)) "setup",
+      rec <- .report_setup_recorded(ok$path[k], ids[k])
+      w <- c(if (.program_changed(prog, root, ok$md5[k], ok$finished[k], !is.na(rec) && nzchar(rec))) "program",
+             if (.report_setup_changed(rec, root, now)) "setup",
              if (nzchar(ard_why[[k]])) ard_why[[k]])
       state[k] <- if (length(w)) "outdated" else "ok"
       why[k] <- paste(w, collapse = " ")
