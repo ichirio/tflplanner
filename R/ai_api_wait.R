@@ -35,50 +35,82 @@
   switch(stage, network = , timeout = "network", expired = "keys", NULL)
 }
 
+# Could a send that failed have reached the service (and so be billed)?  A
+# time-out: yes.  No connection at all (name not found, refused, no route, TLS
+# not set up) and keys refused as expired: no.  A connection that broke later,
+# or any failure the transport cannot tell: counted as yes (said once).
+.ai_api_may_have_arrived <- function(err) {
+  if (identical(err$stage, "expired")) return(FALSE)
+  if (identical(err$stage, "timeout")) return(TRUE)
+  !grepl(paste0("could not resolve|couldn't resolve|could not connect|couldn't connect|connection refused|",
+                "failed to connect|no route to host|network is unreachable|name or service not known|",
+                "ssl connect error|schannel: failed to"),
+         conditionMessage(err), ignore.case = TRUE)
+}
+
+.ai_api_dur <- function(secs) {
+  m <- round(secs / 60)
+  if (m < 60) sprintf("%d min", m) else sprintf("%d h %02d min", m %/% 60L, m %% 60L)
+}
+
 # conn, body: as .ai_api_send(); runs: the run's environment (replies so far,
 # rounds sent again); job: getOption("tflplanner.ai_api_job"); round: for the
 # line that says a round is sent again.  Returns what .ai_api_send() returns,
-# or its error (the caller stops the request as before).
+# or its error (the caller stops the request as before).  Each call is its
+# own wait: the 24 hours hold for one send, a second outage in the job starts again.
 .ai_api_send_waiting <- function(conn, body, runs, job, round = NA_integer_) {
   since <- NULL
   timeouts <- 0L
-  waited <- FALSE
+  may <- FALSE
+  what <- NULL
+  end_wait <- function(how) {
+    if (is.function(job$on_wait)) job$on_wait(NULL, runs$resent %||% 0L)
+    message(sprintf("  Waited %s for %s. %s", .ai_api_dur(as.numeric(difftime(.ai_api_now(), since, units = "secs"))),
+                    what, how))
+  }
   repeat {
     sent <- tryCatch(.ai_api_send(conn, body), tflplanner_ai_api_error = function(e) e)
     if (!inherits(sent, "error")) {
       runs$replies <- (runs$replies %||% 0L) + 1L
-      if (!is.null(since) && is.function(job$on_wait)) job$on_wait(NULL, runs$resent %||% 0L)
+      if (!is.null(since)) {
+        # (once per wait, and only when an earlier send may have arrived and be billed: said once)
+        if (may) runs$resent <- (runs$resent %||% 0L) + 1L
+        end_wait(sprintf("Round %s was sent again%s", if (is.na(round)) "" else round,
+                         if (may) ": the first send may have reached the service, so this round may be billed twice." else
+                           " (the first send never went out: nothing is billed again)."))
+      }
       return(sent)
     }
     kind <- .ai_api_wait_kind(sent$stage)
     timeouts <- if (identical(sent$stage, "timeout")) timeouts + 1L else 0L
     now <- .ai_api_now()
+    over <- !is.null(since) && as.numeric(difftime(now, since, units = "secs")) >= .ai_api_wait_limit
     # a background job only, with a reply before it (6-6-1-17-4), a time-out
-    # not twice in a row, not past 24 hours
-    can <- is.list(job) && !is.null(kind) && (runs$replies %||% 0L) > 0L && timeouts < 2L &&
-      (is.null(since) || as.numeric(difftime(now, since, units = "secs")) < .ai_api_wait_limit)
+    # not twice in a row (6-6-1-17-6), not past 24 hours (6-6-1-17-5)
+    can <- is.list(job) && !is.null(kind) && (runs$replies %||% 0L) > 0L && timeouts < 2L && !over
     if (!can) {
-      if (waited) {
-        sent$message <- paste0(sent$message, " (It waited and sent again; ",
-                               if (timeouts >= 2L) "the same request timed out twice in a row" else
-                                 if (!is.null(since) && !is.null(kind)) "24 hours passed" else "it stopped",
-                               ": stopped here.)")
-        if (is.function(job$on_wait)) job$on_wait(NULL, runs$resent %||% 0L)
+      if (!is.null(since)) {
+        why <- if (over) {
+          if (identical(what, "new AWS keys")) "Stopped: no new AWS keys after 24 hours of waiting." else
+            "Stopped: the network was not back after 24 hours of waiting."
+        } else if (timeouts >= 2L) {
+          "Stopped: the same request timed out again after the wait (the service is slow; the network is there)."
+        } else NULL
+        if (!is.null(why)) sent$message <- paste(sent$message, why)
+        end_wait(if (is.null(why)) "It stopped on another error." else why)
       }
       return(sent)
     }
+    may <- may || .ai_api_may_have_arrived(sent)
     if (is.null(since)) {
       since <- now
-      message("  Waiting for ", if (identical(kind, "keys")) "new AWS keys" else "the network",
-              " (since ", format(since, "%Y-%m-%d %H:%M"), "); it looks again every minute and sends this round again.")
+      what <- if (identical(kind, "keys")) "new AWS keys" else "the network"
+      message("  Waiting for ", what, " (since ", format(since, "%Y-%m-%d %H:%M"),
+              "): it looks again every minute and sends this round again by itself.")
     }
-    waited <- TRUE
     if (is.function(job$on_wait)) {
       job$on_wait(list(kind = kind, since = format(since, "%Y-%m-%d %H:%M:%S")), runs$resent %||% 0L)
     }
     .ai_api_sleep(.ai_api_wait_step)
-    runs$resent <- (runs$resent %||% 0L) + 1L
-    message(sprintf("  Round %s is sent again after the wait: the first send may be billed twice (sent again so far: %d).",
-                    if (is.na(round)) "" else round, runs$resent))
   }
 }

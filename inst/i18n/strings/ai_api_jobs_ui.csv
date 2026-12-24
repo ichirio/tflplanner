@@ -31,5 +31,5 @@
 "The AWS keys have expired. Put new keys in at ""0 AI settings"", then press ""Send the rest"".","AWS のキーの有効期限が切れています。「0 AI の設定」で新しいキーを入れてから「残りを送る」を押してください。"
 "Waiting for the network (since %s)","ネットワークを待っています（%s から）"
 "Waiting for new keys (since %s)","新しいキーを待っています（%s から）"
-" - sent again: %d"," ・再送 %d 回"
+" - sent again: %d (the first send may have been billed too)"," ・再送 %d 回（先に送った分も課金されている場合があります）"
 "A send is waiting for the network or for new keys. It goes on by itself; stop it with ""Stop the send"".","ネットワークまたは新しいキーを待っています。自動で再開します。止めるには「中止」を押してください。"

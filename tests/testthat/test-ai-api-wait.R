@@ -44,6 +44,7 @@ steps_transport <- function(steps, replies, repeat_last = FALSE, env = parent.fr
     req <- sub("^.*This run's batch is this one request: ([^ ]+)[.] .*$", "\\1", u1)
     switch(st,
            net = list(status = NA_integer_, error = "Could not connect to server"),
+           net_late = list(status = NA_integer_, error = "Recv failure: Connection reset by peer"),
            timeout = list(status = NA_integer_, timeout = TRUE, error = "Timeout was reached"),
            expired = list(status = 403L, body = list(message = "The security token included in the request is expired",
                                                      `__type` = "ExpiredTokenException")),
@@ -102,13 +103,59 @@ test_that("6-6-1-17-1, 6-6-1-17-2, 6-6-1-17-3: with a reply before, no network d
   expect_length(w, 2L)
   expect_identical(w[[1L]]$w$kind, "network")
   expect_identical(w[[1L]]$w$since, "2026-12-26 22:00:00")
-  expect_identical(w[[2L]]$resent, 1L)
   last <- job$waits[[length(job$waits)]]
   expect_null(last$w)
-  expect_identical(last$resent, 2L)
-  # said: waiting, and that a round sent again may be billed twice
-  expect_true(any(grepl("Waiting for the network (since 2026-12-26 22:00)", r$msgs, fixed = TRUE)))
-  expect_identical(sum(grepl("sent again after the wait: the first send may be billed twice", r$msgs, fixed = TRUE)), 2L)
+  # (no connection at all: the first send never went out, so nothing is billed twice: not counted)
+  expect_identical(last$resent, 0L)
+  # said once when the wait starts, once when it ends with how long: nothing every minute
+  expect_identical(sum(grepl("Waiting for the network (since 2026-12-26 22:00)", r$msgs, fixed = TRUE)), 1L)
+  expect_identical(sum(grepl("Waited 2 min for the network. Round 1 was sent again (the first send never went out", r$msgs, fixed = TRUE)), 1L)
+  expect_false(any(grepl("may be billed twice", r$msgs, fixed = TRUE)))
+})
+
+test_that("6-6-1-17-3: a send that may have reached the service (a connection that broke, a time-out) counts the round sent again once for the whole wait, however many minutes it took", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  local_api_run_home()
+  job <- wait_job(d)
+  clock <- wait_clock()
+  steps_transport(c("ok", "net_late", "net", "net", "net", "net", "ok"), wait_replies())
+  r <- run2(d)
+  expect_identical(r$res$status, c("ok", "ok"))
+  expect_identical(length(clock$sleeps), 5L)
+  last <- job$waits[[length(job$waits)]]
+  expect_identical(last$resent, 1L)
+  expect_identical(sum(grepl("may be billed twice", r$msgs, fixed = TRUE)), 1L)
+  expect_identical(sum(grepl("Waited 5 min for the network. Round 1 was sent again: the first send may have reached", r$msgs, fixed = TRUE)), 1L)
+  # keys refused as expired never reached the service: not counted
+  d2 <- api_study()
+  local_aws_wait_home()
+  job2 <- wait_job(d2)
+  wait_clock()
+  steps_transport(c("ok", "expired", "expired", "ok"), wait_replies())
+  r2 <- run2(d2, "aws")
+  expect_identical(job2$waits[[length(job2$waits)]]$resent, 0L)
+  expect_false(any(grepl("may be billed twice", r2$msgs, fixed = TRUE)))
+})
+
+test_that("6-6-1-17-5: two outages in one job are two waits, each with its own 24 hours", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- api_study()
+  local_api_run_home()
+  wait_job(d)
+  # each outage lasts 23 hours and one look; together 46 hours
+  clock <- wait_clock(function(clock) clock$t <- clock$t + 23 * 3600)
+  replies <- wait_replies()
+  replies[["demographics-1"]] <- list(api_reply(draft_reply("T-14-1-1", bad_yml("T-14-1-1"))),
+                                      api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]])))
+  steps_transport(c("ok", "net", "ok", "net", "ok"), replies)
+  r <- run2(d)
+  expect_identical(r$res$status, c("ok", "ok"))
+  expect_identical(length(clock$sleeps), 2L)
+  expect_gt(as.numeric(difftime(clock$t, as.POSIXct("2026-12-26 22:00:00"), units = "hours")), 24)
+  expect_identical(sum(grepl("^  Waiting for the network", r$msgs)), 2L)
 })
 
 test_that("6-6-1-17-2: stopping (中止) while it waits ends the send: what was received stays, the rest is stopped", {
@@ -188,7 +235,7 @@ test_that("6-6-1-17-5: it waits at most 24 hours, for the network and for keys, 
     # (24 hours of minutes, the wall clock: also what a night of sleep adds)
     expect_gte(sum(clock$sleeps), 24 * 3600)
     expect_lte(sum(clock$sleeps), 24 * 3600 + 60)
-    expect_match(r$res$reason[[2L]], "24 hours passed", fixed = TRUE)
+    expect_match(r$res$reason[[2L]], "after 24 hours of waiting", fixed = TRUE)
   }
 })
 
@@ -225,7 +272,7 @@ test_that("6-6-1-17-6: the same request timing out twice in a row, with the netw
   r <- run2(d2)
   expect_identical(r$res$status, c("ok", "stopped"))
   expect_identical(clock$sleeps, 60)
-  expect_match(r$res$reason[[2L]], "timed out twice in a row", fixed = TRUE)
+  expect_match(r$res$reason[[2L]], "timed out again after the wait", fixed = TRUE)
   # a time-out, no network, a time-out: not twice in a row
   d3 <- api_study()
   local_api_run_home()
@@ -280,7 +327,7 @@ test_that("6-6-1-17-2: a waiting job shows what it waits for and since when (the
   }, {
     h <- as.character(output$api_jobs$html)
     expect_match(h, sprintf("Waiting for the network (since %s)", substr(today, 12L, 16L)), fixed = TRUE)
-    expect_match(h, "sent again: 2", fixed = TRUE)
+    expect_match(h, "sent again: 2 (the first send may have been billed too)", fixed = TRUE)
     expect_match(h, "A send is waiting for the network or for new keys", fixed = TRUE)
     expect_match(h, "Stop the send", fixed = TRUE)
     expect_no_match(h, ">stopped<", fixed = TRUE)
