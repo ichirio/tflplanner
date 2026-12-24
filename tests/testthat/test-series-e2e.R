@@ -274,6 +274,7 @@ test_that("f_km: with its required arguments only, its programs are written and 
 # until it is given one here.)
 series_least <- list(
   population = "SAF", from = "ADLB", param = "ALT", by = "TRT01A", ref = "Control", value = "AVAL", across = "AVISIT",
+  x = "BASE", y = "AVAL",
   columns = list(list(vars = "USUBJID", label = "Subject", width = 1)),
   events = list(list(id = "SAE", label = "Serious", where = tflspec::tfl_r('AESER == "Y"'))))
 series_more <- list(

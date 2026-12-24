@@ -1,0 +1,432 @@
+# tflspec_v1/templates/f_scatter_ref.yml
+# Purpose: To draw one point a subject, x against y, coloured by group: a
+# baseline against a post-baseline value, a peak against a baseline, two
+# lab values (eDISH) -- with reference lines, an identity line, labels of
+# the four areas the reference lines make, panels, log axes and equal axes.
+# Not lab-specific: the dataset (from), the variables (x, y) and the groups
+# (by) are required, none fixed by the purpose.
+# The template picks no record: the report's data step leaves one record a
+# subject (one a subject in each panel with facet) -- by `where`, or by its
+# own steps -- and the figure checks it before drawing (tfl_scatter_points():
+# more than one record a subject is an error naming the first subject; a
+# subject with no value, or with 0 or less on a log axis, is left out with a
+# message that counts them).  It computes nothing: the figure has no ARD (the
+# analysis has the legend's N only, when legend_n).
+# The look shared with f_box and f_trend: the figure style, the groups' colours
+# (scale_colour_tfl, treatment) and their shapes, the axes' titles, the legend.
+# Its content, in order: the plot `scatter` (ggplot of the checked records,
+# the reference lines, the identity line, the points, the labels of the areas,
+# the scales, the panels, the axes, labs, theme_tfl, theme) and rtfplot (id
+# render).  Its derive: names (not arguments) are worked out from the arguments
+# when the template is resolved; a card whose derived value is nothing is left
+# out.  No R in derive: (spec 6-8-6).
+name: f_scatter_ref
+label: Scatter plot of a subject's two values, with reference lines
+extends: [page_standard, style_figure]
+params:
+  population:
+    role: population
+    free: false
+    type: string
+    input: pick
+    choices: populations
+    default: !series population_safety
+    step: data
+    tier: key
+    description: The analysis set adsl_sub keeps (data.yml's populations).
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: key
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
+  from:
+    role: records
+    free: false
+    type: string
+    input: pick
+    choices: study_data
+    sample: ADLB
+    required: true
+    step: data
+    tier: required
+    description: The dataset of the records (the data row rec_sub's from), e.g. ADLB, ADVS or ADEG; no default.
+  where:
+    type: r
+    input: condition
+    choices: vars(rec_sub)
+    step: data
+    tier: key
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "The condition that leaves one record for each subject, as R (a parameter and the study's flag, e.g. PARAMCD == \"ALT\" & ANL01FL == \"Y\"); none - every record. The template picks no record itself."
+    help: {ja: "被験者ごとに 1 レコードだけが残る条件（R の式。例 PARAMCD == \"ALT\" & ANL01FL == \"Y\"）。指定しない時は全レコード。テンプレートは、レコードを自分では選ばない。"}
+  by:
+    role: group
+    free: false
+    type: column
+    input: pick
+    choices: vars(adsl_sub)
+    required: true
+    step: analysis
+    tier: required
+    description: The group variable; a colour a group (ADSL's, added to rec_sub).
+  x:
+    type: column
+    input: pick
+    choices: vars(rec_sub)
+    required: true
+    step: analysis
+    tier: required
+    label: {en: "x variable", ja: "x の変数"}
+    sample: BASE
+    description: The x axis variable (BASE, a peak value ...); one value a subject.
+    help: {ja: "x 軸の変数（BASE、ピーク値など）。被験者ごとに 1 つの値。"}
+  "y":
+    type: column
+    input: pick
+    choices: vars(rec_sub)
+    required: true
+    step: analysis
+    tier: required
+    label: {en: "y variable", ja: "y の変数"}
+    sample: AVAL
+    description: The y axis variable (AVAL, a peak value ...); one value a subject.
+    help: {ja: "y 軸の変数（AVAL、ピーク値など）。被験者ごとに 1 つの値。"}
+  facet:
+    type: column
+    input: pick
+    choices: vars(rec_sub)
+    step: content
+    tier: usual
+    label: {en: "Panels by", ja: "パネルに分ける変数"}
+    description: A variable whose values each get a panel (a parameter ...); none - one panel. One record for each subject in each panel.
+    help: {ja: "値ごとにパネルを分ける変数（パラメータなど）。指定しない時は 1 つのパネル。パネルごとに、被験者 1 人が 1 レコード。"}
+  facet_ncol:
+    type: number
+    input: text
+    step: content
+    tier: other
+    label: {en: "Columns of panels", ja: "パネルの列の数"}
+    description: The number of columns of the panels. None - ggplot2's.
+    help: {ja: "パネルの列の数。指定しない時は ggplot2 が決める。"}
+  ref_x:
+    type: list<number>
+    input: text
+    step: content
+    tier: usual
+    label: {en: "Vertical reference lines", ja: "縦の基準の線"}
+    description: The x values of the vertical reference lines; none for no line. Their look is the figure style's (ref_line_colour, ref_linetype, ref_line_width).
+    help: {ja: "縦の基準の線を引く x の値。指定しない時は線なし。線の見た目は図のスタイル（`ref_line_colour`・`ref_linetype`・`ref_line_width`）。"}
+  ref_y:
+    type: list<number>
+    input: text
+    step: content
+    tier: usual
+    label: {en: "Horizontal reference lines", ja: "横の基準の線"}
+    description: The y values of the horizontal reference lines (1 and 3 times the upper limit of normal); none for no line. Their look is the figure style's, as ref_x's.
+    help: {ja: "横の基準の線を引く y の値（基準範囲の上限の 1 倍と 3 倍など）。指定しない時は線なし。線の見た目は `ref_x` と同じ。"}
+  identity_line:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: content
+    tier: usual
+    label: {en: "Identity line", ja: "対角線"}
+    description: The diagonal line y = x.
+    help: {ja: "対角線（y = x）を引く。"}
+  quadrant_labels:
+    type: map<enum[top_left|top_right|bottom_left|bottom_right],string>
+    input: table
+    step: content
+    tier: other
+    label: {en: "Texts of the four areas", ja: "4 つの領域の文字"}
+    description: The text of each of the four areas the reference lines make; none for no text. One ref_x and one ref_y are needed.
+    help: {ja: "基準の線が作る 4 つの領域それぞれの文字。指定しない時は文字なし。`ref_x` と `ref_y` を 1 つずつ書く。"}
+  log_x:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: content
+    tier: usual
+    label: {en: "Log x axis", ja: "横軸を対数にする"}
+    description: The x axis on a log scale; a value of 0 or less is left out and counted in a message.
+    help: {ja: "横軸を対数の軸にする。0 以下の値の被験者は点にせず、その数をメッセージに示す。"}
+  log_y:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: content
+    tier: usual
+    description: The y axis on a log scale (a PK concentration).
+  equal_axes:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: content
+    tier: usual
+    label: {en: "Equal axes", ja: "軸を同じにする"}
+    description: The x and the y axis with the same range and the same scale (baseline against post-baseline).
+    help: {ja: "x 軸と y 軸を、同じ範囲・同じ縮尺にする（ベースラインと投与後の値など）。"}
+  x_min:
+    type: number
+    input: text
+    step: content
+    tier: other
+    label: {en: "Left end of the x axis", ja: "横軸の左の端"}
+    description: "Where the x axis starts; none - ggplot2's. Only what is shown: the points do not change. Not used with equal_axes."
+    help: {ja: "横軸の左の端。指定しない時は ggplot2 が決める。表示の範囲だけを変え、点は変えない。`equal_axes` の時は使わない。"}
+  x_max:
+    type: number
+    input: text
+    step: content
+    tier: other
+    label: {en: "Right end of the x axis", ja: "横軸の右の端"}
+    description: "Where the x axis ends; none - ggplot2's. Only what is shown: the points do not change. Not used with equal_axes."
+    help: {ja: "横軸の右の端。指定しない時は ggplot2 が決める。表示の範囲だけを変え、点は変えない。`equal_axes` の時は使わない。"}
+  y_min:
+    type: number
+    input: text
+    step: content
+    tier: usual
+    label: {en: "Lower end of the y axis", ja: "縦軸の下の端"}
+    description: "Where the y axis starts; none - ggplot2's. Only what is shown: the points do not change. Not used with equal_axes."
+    help: {ja: "縦軸の下の端。指定しない時は ggplot2 が決める。表示の範囲だけを変え、点は変えない。`equal_axes` の時は使わない。"}
+  y_max:
+    type: number
+    input: text
+    step: content
+    tier: usual
+    label: {en: "Upper end of the y axis", ja: "縦軸の上の端"}
+    description: "Where the y axis ends; none - ggplot2's. Only what is shown: the points do not change. Not used with equal_axes."
+    help: {ja: "縦軸の上の端。指定しない時は ggplot2 が決める。表示の範囲だけを変え、点は変えない。`equal_axes` の時は使わない。"}
+  x_breaks:
+    type: list<number>
+    input: text
+    step: content
+    tier: other
+    label: {en: "Breaks of the x axis", ja: "横軸の目盛り"}
+    description: "The breaks of the x axis; none - ggplot2's."
+    help: {ja: "横軸の目盛り。指定しない時は ggplot2 が決める"}
+  y_breaks:
+    type: list<number>
+    input: text
+    step: content
+    tier: other
+    label: {en: "Breaks of the y axis", ja: "縦軸の目盛り"}
+    description: "The breaks of the y axis; none - ggplot2's."
+    help: {ja: "縦軸の目盛り。指定しない時は ggplot2 が決める。"}
+  x_label:
+    type: string
+    input: text
+    step: content
+    tier: usual
+    description: The x axis title. None - x's label in the study's code lists (the list variable), else its name.
+    help: {ja: "x 軸のタイトル。指定しない時は、試験のコードリスト（リスト `variable`）にある x のラベル、無ければ変数名。"}
+  y_label:
+    type: string
+    input: text
+    step: content
+    tier: usual
+    description: "The y axis title. None - y's label in the study's code lists (the list variable), else its name."
+    help: {ja: "y 軸のタイトル。指定しない時は、試験のコードリスト（リスト `variable`）にある y のラベル、無ければ変数名。"}
+  axis_title_width:
+    type: number
+    input: text
+    default: !study {key: figure_style.axis_title_width, fallback: 50}
+    step: content
+    tier: other
+    description: The number of characters after which an axis title wraps onto a new line
+      (the study's figure style, else 50); `!unset` for no wrap.
+  colours:
+    type: map<string,colour>
+    input: table
+    step: content
+    tier: other
+    description: The colour of each group, by its name. None - the study's palette (scale_colour_tfl) in the group order.
+  shapes:
+    type: map<string,string>
+    input: table
+    step: content
+    tier: other
+    label: {en: "Point shapes", ja: "点の形"}
+    description: "The shape of each group's points, by its name (triangle, square; ggplot2's shape names). None - one shape."
+    help: {ja: "群ごとの点の形。群の名前ごとに、ggplot2 の形の名前（triangle、square など）を書く。指定しない時は 1 種類。"}
+  point_size:
+    type: number
+    input: text
+    step: content
+    tier: other
+    label: {en: "Point size", ja: "点の大きさ"}
+    description: The size of the points. None - ggplot2's.
+    help: {ja: "点の大きさ。指定しない時は ggplot2 が決める。"}
+  point_alpha:
+    type: number
+    input: text
+    default: 1
+    step: content
+    tier: other
+    label: {en: "Point opacity", ja: "点の濃さ"}
+    description: The opacity of the points (0 to 1); lower it when many points overlap.
+    help: {ja: "点の濃さ（0 から 1）。点が重なる時は下げる。"}
+  legend_position:
+    type: enum[bottom|right|top|none]
+    input: pick
+    choices: fixed
+    default: bottom
+    step: content
+    tier: usual
+    description: Where the legend goes; none for no legend.
+  legend_title:
+    type: string
+    input: text
+    default: ""
+    step: content
+    tier: other
+    description: The legend title; empty for none.
+  legend_n:
+    type: logical
+    input: pick
+    choices: fixed
+    default: false
+    step: content
+    tier: usual
+    label: {en: "N in the legend", ja: "凡例に N を付ける"}
+    description: "Whether each group's name in the legend has its number of subjects, Drug X (N=20): the analysis set's, from the report's ARD."
+    help: {ja: "凡例の群の名前に、被験者数を付けるか（例 `Drug X (N=20)`）。解析対象集団の被験者数で、帳票の ARD から取る。"}
+derive:
+  # the points: the records checked (one a subject, one a subject in a panel),
+  # the subjects without a value (or of 0 or less on a log axis) counted
+  sp_facet_arg: {if: "{facet}", then: '"{facet}"', else: "NULL"}
+  sp_data: {value: 'tfl_scatter_points(rec_sub, "{x}", "{y}", by = "{by}", facet = {sp_facet_arg}, log_x = {log_x}, log_y = {log_y})'}
+  # the groups' look
+  use_colours: {if: "{colours}", then: true}
+  use_palette: {if: "{colours}", else: true}
+  legend_labels: {if: "{legend_n}", then: 'tfl_legend_n(ard, "{by}")', else: 'tfl_code_labels("{by}")'}
+  sp_use_shapes: {if: "{shapes}", then: true}
+  sp_shape_by: {if: "{shapes}", then: "{by}"}
+  sp_shape_title: {if: "{shapes}", then: "{legend_title}"}
+  # the reference lines and the identity line
+  sp_use_ref_x: {if: "{ref_x}", then: true}
+  sp_use_ref_y: {if: "{ref_y}", then: true}
+  # the labels of the four areas, at the corners of the panel
+  sp_q_top_left: {pick: [top_left], from: "{quadrant_labels}", else: {top_left: ""}}
+  sp_use_top_left: {if: "{sp_q_top_left}", then: true}
+  sp_q_top_right: {pick: [top_right], from: "{quadrant_labels}", else: {top_right: ""}}
+  sp_use_top_right: {if: "{sp_q_top_right}", then: true}
+  sp_q_bottom_left: {pick: [bottom_left], from: "{quadrant_labels}", else: {bottom_left: ""}}
+  sp_use_bottom_left: {if: "{sp_q_bottom_left}", then: true}
+  sp_q_bottom_right: {pick: [bottom_right], from: "{quadrant_labels}", else: {bottom_right: ""}}
+  sp_use_bottom_right: {if: "{sp_q_bottom_right}", then: true}
+  # the axes: log scales with the breaks, the range, equal axes
+  sp_x_ticks: {if: "{log_x}", else: "{x_breaks}"}
+  sp_y_ticks: {if: "{log_y}", else: "{y_breaks}"}
+  sp_use_x_ticks: {if: "{sp_x_ticks}", then: true}
+  sp_use_y_ticks: {if: "{sp_y_ticks}", then: true}
+  log_x_args: {if: "{x_breaks}", then: {breaks: "{x_breaks}"}, else: {}}
+  log_x_item: {if: "{log_x}", then: "{log_x_args}"}
+  log_y_args: {if: "{y_breaks}", then: {breaks: "{y_breaks}"}, else: {}}
+  log_y_item: {if: "{log_y}", then: "{log_y_args}"}
+  sp_x_from: {if: "{x_min}", then: "{x_min}", else: "NA"}
+  sp_x_to: {if: "{x_max}", then: "{x_max}", else: "NA"}
+  sp_y_from: {if: "{y_min}", then: "{y_min}", else: "NA"}
+  sp_y_to: {if: "{y_max}", then: "{y_max}", else: "NA"}
+  sp_use_x_range: {first: ["{x_min}", "{x_max}"]}
+  sp_use_y_range: {first: ["{y_min}", "{y_max}"]}
+  sp_x_range: {if: "{sp_use_x_range}", then: "c({sp_x_from}, {sp_x_to})"}
+  sp_y_range: {if: "{sp_use_y_range}", then: "c({sp_y_from}, {sp_y_to})"}
+  sp_range_any: {first: ["{sp_x_range}", "{sp_y_range}"]}
+  sp_use_range_on: {if: "{sp_range_any}", then: true}
+  sp_use_range: {if: "{equal_axes}", else: "{sp_use_range_on}"}
+  sp_equal: {if: "{equal_axes}", then: true}
+  sp_use_facet: {if: "{facet}", then: true}
+  sp_facets: {if: "{facet}", then: "ggplot2::vars({facet})"}
+  sp_floor_y: {if: "{log_y}", then: "0", else: "-Inf"}
+  sp_lim_floor: {if: "{log_x}", then: "0", else: "{sp_floor_y}"}
+  sp_lim: {value: '(function(v) range(v[is.finite(v) & v > {sp_lim_floor}]))(as.numeric(c(rec_sub${x}, rec_sub${y})))'}
+  # titles: the variable's label in the study's code lists, else its name
+  sp_x_name: {label: "{x}"}
+  x_title_text: {last: ["{sp_x_name}", "{x_label}"]}
+  x_title: {wrap: "{x_title_text}", width: "{axis_title_width}"}
+  sp_y_name: {label: "{y}"}
+  y_title_text: {last: ["{sp_y_name}", "{y_label}"]}
+  y_title: {wrap: "{y_title_text}", width: "{axis_title_width}"}
+  # (checks: quadrant_labels need one reference line each way)
+  sp_q_no_x: {if: "{ref_x}", else: true}
+  sp_q_no_y: {if: "{ref_y}", else: true}
+  sp_q_many_x: {but_last: "{ref_x}"}
+  sp_q_many_y: {but_last: "{ref_y}"}
+  sp_q_bad: {first: ["{sp_q_no_x}", "{sp_q_no_y}", "{sp_q_many_x}", "{sp_q_many_y}"]}
+  sp_q_fail: {if: "{quadrant_labels}", then: "{sp_q_bad}"}
+check:
+  - fail: {value: "{sp_q_fail}"}
+    message: "quadrant_labels name the four areas the reference lines make: write one ref_x and one ref_y."
+data:
+  - id: adsl_sub
+    from: ADSL
+    population: "{population}"
+    where: "{subject_where}"
+  - id: rec_sub
+    from: "{from}"
+    subjects_in: adsl_sub
+    add: ["{by}"]
+    where: !r "{where}"
+analysis:
+  - id: BIGN
+    label: Subjects per group
+    method: categorical
+    data: adsl_sub
+    variables: ["{by}"]
+    when: "{legend_n}"
+content:
+  - scatter:
+      - ggplot:
+          data: !r "{sp_data}"
+          mapping: {x: "{x}", "y": "{y}", colour: "{by}"}
+      - geom_vline: {xintercept: "{ref_x}", colour: !r 'tfl_setting("ref_line_colour")', linetype: !r 'tfl_setting("ref_linetype")', linewidth: !r 'tfl_num("ref_line_width")'}
+        when: "{sp_use_ref_x}"
+      - geom_hline: {yintercept: "{ref_y}", colour: !r 'tfl_setting("ref_line_colour")', linetype: !r 'tfl_setting("ref_linetype")', linewidth: !r 'tfl_num("ref_line_width")'}
+        when: "{sp_use_ref_y}"
+      - geom_abline: {slope: 1, intercept: 0, colour: !r 'tfl_setting("ref_line_colour")', linetype: !r 'tfl_setting("ref_linetype")', linewidth: !r 'tfl_num("ref_line_width")'}
+        when: "{identity_line}"
+      - geom_point: {mapping: {shape: "{sp_shape_by}"}, size: "{point_size}", alpha: "{point_alpha}"}
+      - annotate: {geom: text, x: !r -Inf, "y": !r Inf, label: "{sp_q_top_left}", hjust: -0.1, vjust: 1.5, size: !r 'tfl_num("text_size")'}
+        when: "{sp_use_top_left}"
+      - annotate: {geom: text, x: !r Inf, "y": !r Inf, label: "{sp_q_top_right}", hjust: 1.1, vjust: 1.5, size: !r 'tfl_num("text_size")'}
+        when: "{sp_use_top_right}"
+      - annotate: {geom: text, x: !r -Inf, "y": !r -Inf, label: "{sp_q_bottom_left}", hjust: -0.1, vjust: -0.5, size: !r 'tfl_num("text_size")'}
+        when: "{sp_use_bottom_left}"
+      - annotate: {geom: text, x: !r Inf, "y": !r -Inf, label: "{sp_q_bottom_right}", hjust: 1.1, vjust: -0.5, size: !r 'tfl_num("text_size")'}
+        when: "{sp_use_bottom_right}"
+      - scale_colour_tfl: {palette: treatment, labels: !r "{legend_labels}"}
+        when: "{use_palette}"
+      - scale_colour_manual: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: colours}}, labels: !r "{legend_labels}"}
+        when: "{use_colours}"
+      - scale_shape_manual: {values: {fn: tfl_group_keys, args: {x: "{shapes}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: shapes}}, labels: !r "{legend_labels}"}
+        when: "{sp_use_shapes}"
+      - scale_x_log10: "{log_x_item}"
+      - scale_y_log10: "{log_y_item}"
+      - scale_x_continuous: {breaks: "{sp_x_ticks}"}
+        when: "{sp_use_x_ticks}"
+      - scale_y_continuous: {breaks: "{sp_y_ticks}"}
+        when: "{sp_use_y_ticks}"
+      - facet_wrap: {facets: !r "{sp_facets}", ncol: "{facet_ncol}"}
+        when: "{sp_use_facet}"
+      - coord_cartesian: {xlim: !r "{sp_x_range}", ylim: !r "{sp_y_range}"}
+        when: "{sp_use_range}"
+      - coord_fixed: {ratio: 1, xlim: !r "{sp_lim}", ylim: !r "{sp_lim}"}
+        when: "{sp_equal}"
+      - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", shape: "{sp_shape_title}"}
+      - theme_tfl: {}
+      - theme: {legend.position: "{legend_position}"}
+  - rtfplot: {render_dpi: 300}
+    id: render
+page:
+  titles: ~
+  footnotes: ~
