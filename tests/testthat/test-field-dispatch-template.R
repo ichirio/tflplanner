@@ -12,7 +12,9 @@
 # "(none)" of a study reference).  The argument of role population is left
 # out: it was a look of its own before (the report's set control), it is a
 # pick of the study's populations now (canon 12-21, a change on purpose;
-# its own tests in test-srv-add-report-gaps.R).
+# its own tests in test-srv-add-report-gaps.R).  So is a column header (known
+# by its type): the header's own form now (3-9-1-1, a change on purpose; its
+# tests in test-header-arg.R).
 
 # a field's HTML (an error: its message -- both must fail alike); an id
 # drawn at random by a widget made the same in both
@@ -69,7 +71,7 @@ test_that("every template field draws as before the dispatcher (the sample's ser
         id <- function(a) paste0("mtpl_", .tpl_id_part(n), "__", .tpl_id_part(a))
         role <- .tpl_role_arg(prm_all)
         for (x in prm_all) {
-          if (identical(x$name, role)) next
+          if (identical(x$name, role) || .tpl_is_header(x)) next
           type <- .tpl_type(x)
           acc$types <- c(acc$types, type)
           for (v in .tdispatch_values(x, n, type)) {
