@@ -14,14 +14,19 @@ test_that("text typed in a field stays over a drawing of its card, and is said o
   writeLines(.keep_typing_js, file.path(base, "keep.js"))
   port <- httpuv::randomPort()
   code <- sprintf(paste(
-    "library(shiny); v <- reactiveValues(a = 'A0', b = 'B0');",
-    "ui <- fluidPage(tags$script(HTML(paste(readLines('%1$s/keep.js'), collapse = '\\n'))), uiOutput('tpl_card'));",
+    "library(shiny); v <- reactiveValues(a = 'A0', b = 'B0', z = 0);",
+    "ui <- fluidPage(tags$script(HTML(paste(readLines('%1$s/keep.js'), collapse = '\\n'))), uiOutput('tpl_card'),",
+    "  tags$script(HTML(\"$(document).on('shiny:value', function(e) {",
+    "    if (/rp-keep/.test(JSON.stringify(e.value))) e.preventDefault(); });\")));",
     "server <- function(input, output, session) {",
     "  say <- function(n) observeEvent(input[[n]], {",
     "    if (identical(input[[n]], isolate(v[[n]]))) return();",
     "    cat(n, input[[n]], '\\n', file = '%2$s', append = TRUE); Sys.sleep(1); v[[n]] <- toupper(input[[n]]) });",
     "  say('a'); say('b');",
-    "  output$tpl_card <- renderUI(tagList(textInput('a', 'A', v$a, updateOn = 'blur'),",
+    "  observeEvent(input$z, { if (!identical(input$z, 'Z0')) v$z <- isolate(v$z) + 1 });",
+    "  kept <- 0;",
+    "  output$tpl_card <- renderUI(if (v$z > kept) { kept <<- v$z; v$a; v$b;",
+    "    HTML(paste('<!--rp-keep-->', kept)) } else tagList(textInput('z', 'Z', 'Z0', updateOn = 'blur'), textInput('a', 'A', v$a, updateOn = 'blur'),",
     "    textInput('b', 'B', v$b, updateOn = 'blur'))) };",
     "runApp(shinyApp(ui, server), port = %3$dL, launch.browser = FALSE)"),
     normalizePath(base, "/"), normalizePath(log, "/", mustWork = FALSE), port)
@@ -75,4 +80,19 @@ test_that("text typed in a field stays over a drawing of its card, and is said o
   enter("b")
   expect_true(wait_for("document.getElementById('a').value === 'TWO'"))
   expect_identical(c(val("b"), focus()), c("HALF TYPED", "b"))
+  # an answer that leaves the card on the page (after "z"), then at once one
+  # that draws it: the field typed in now is kept, not the one before it
+  enter("z")
+  type("edit")
+  enter("a")
+  Sys.sleep(1)
+  type("three")
+  enter("b")
+  type("again")
+  expect_true(wait_for("document.getElementById('a').value === 'THREE'"))
+  expect_identical(c(val("b"), focus()), c("again", "b"))
+  # left for no field at all: the focus is not brought back
+  js("document.activeElement.blur()")
+  expect_true(wait_for("document.getElementById('b').value === 'AGAIN'"))
+  expect_identical(js("document.activeElement === document.body"), TRUE)
 })

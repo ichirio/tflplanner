@@ -8,16 +8,36 @@
 #     server's to show, as it took it
 #   - the new field, bound, would say the text at once, half typed: that one is
 #     held back; it is said when the field is left, as any other
+#   - the field is the one that has the focus when the card is replaced, not
+#     when its answer came (most answers leave the card on the page)
+#   - not kept: a number no number yet ("-", its text cannot be read), and the
+#     text of another report
 .keep_typing_js <- "
 (function() {
-  var CARDS = /^tpl_card/, sent = {}, held = null;
+  var CARDS = /^tpl_card/, sent = {}, held = null, at = null, seen = {};
+  function report() { return document.body.getAttribute('data-rp-id'); }
+  function said(el) {
+    return el.value === (el.id in sent ? sent[el.id] : el.defaultValue);
+  }
   function typed(el) {
     return el && el.id && (el.tagName === 'TEXTAREA' ||
       (el.tagName === 'INPUT' && /^(text|number|search)$/.test(el.type)));
   }
-  function said(el) {
-    return el.value === (el.id in sent ? sent[el.id] : el.defaultValue);
-  }
+  $(document).on('focusin', function(e) {
+    at = typed(e.target) ? {el: e.target, report: report()} : null;
+  });
+  $(document).on('focusout', function(e) {
+    // (left, or sent by Enter, before it was bound: said as usual)
+    if (held && e.target.id === held.id) held = null;
+    // (taken off the page is not left)
+    var was = at;
+    setTimeout(function() {
+      if (was && at === was && was.el.isConnected && document.activeElement !== was.el) at = null;
+    }, 0);
+  });
+  $(document).on('keydown', function(e) {
+    if (held && e.target.id === held.id && e.key === 'Enter') held = null;
+  });
   $(document).on('shiny:inputchanged', function(e) {
     if (held && e.name === held.id) {
       held = null;
@@ -26,30 +46,29 @@
     }
     sent[e.name] = e.value === null || e.value === undefined ? '' : String(e.value);
   });
+  function keep(old, now) {
+    var sel = null, mine;
+    if (old.validity && old.validity.badInput) return;
+    try { sel = [old.selectionStart, old.selectionEnd]; } catch (err) { sel = null; }
+    if (!said(old)) {
+      now.value = old.value;
+      mine = held = {id: now.id};
+      setTimeout(function() { if (held === mine) held = null; }, 2000);
+    }
+    now.focus({preventScroll: true});
+    try { if (sel && sel[0] !== null) now.setSelectionRange(sel[0], sel[1]); } catch (err) {}
+  }
   $(document).on('shiny:value', function(e) {
-    var out = e.target, old = document.activeElement;
-    if (!CARDS.test(out.id || '') || !typed(old) || !out.contains(old)) return;
-    var sel = null;
-    var see = new MutationObserver(function() {
-      if (out.contains(old)) return;
-      see.disconnect();
-      var now = document.getElementById(old.id);
-      if (!typed(now) || (document.activeElement && document.activeElement !== document.body)) return;
-      try { sel = [old.selectionStart, old.selectionEnd]; } catch (err) { sel = null; }
-      if (!said(old)) {
-        now.value = old.value;
-        held = {id: now.id};
-      }
-      now.focus({preventScroll: true});
-      try { if (sel && sel[0] !== null) now.setSelectionRange(sel[0], sel[1]); } catch (err) {}
+    var out = e.target;
+    if (!CARDS.test(out.id || '') || seen[out.id]) return;
+    // (one for each card, for as long as the page is there)
+    seen[out.id] = new MutationObserver(function() {
+      if (!at || at.el.isConnected || at.report !== report()) return;
+      if (document.activeElement && document.activeElement !== document.body) return;
+      var now = document.getElementById(at.el.id);
+      if (typed(now) && out.contains(now)) keep(at.el, now);
     });
-    see.observe(out, {childList: true, subtree: true});
-    // (a card that stays as it is draws nothing)
-    setTimeout(function() { see.disconnect(); }, 5000);
-  });
-  // (left, or sent by Enter, before it was bound: said as usual)
-  $(document).on('focusout keydown', function(e) {
-    if (held && e.target.id === held.id && (e.type === 'focusout' || e.key === 'Enter')) held = null;
+    seen[out.id].observe(out, {childList: true, subtree: true});
   });
 })();
 "
