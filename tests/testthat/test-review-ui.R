@@ -84,6 +84,7 @@ test_that("the Check tab keeps the last check with its time; an edit since is sa
     an <- rv$p$ard$analyses
     an$variables[an$analysis_id == "SEX"] <- "SEX"
     rv$p$ard$analyses <- an
+    session$flushReact()
     session$elapse(2100)
     expect_false("A06" %in% session$userData$review_now()$rule)
     session$setInputs(nav = "make")
