@@ -47,7 +47,6 @@
 .rp-badge-own { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
 /* the badge of a value set here, pressed to take it out (.badge_press()) */
 .rp-badge-press { font-family: inherit; cursor: pointer; flex-shrink: 0; }
-.rp-badge-press.badge { border: 1px solid transparent; }
 .rp-badge-press:hover, .rp-badge-press:focus-visible { filter: brightness(.92); outline: 2px solid currentColor; outline-offset: 1px; }
 .rp-badge-back { margin-left: .25rem; }
 .rp-badge-absent { background: none; border-style: dashed; color: #6b7280; }

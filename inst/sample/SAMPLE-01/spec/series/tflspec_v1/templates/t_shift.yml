@@ -218,31 +218,8 @@ params:
     tier: other
     description: The printed text of the values, a variable's codes to their
       text (PARAMCD, the categories); empty for the codes.
-  heading:
-    type: string
-    input: text
-    default: Baseline
-    step: content
-    tier: usual
-    description: The heading of the row-label column.
-  post_header:
-    type: string
-    input: text
-    default: "{col}"
-    placeholders: [col]
-    step: content
-    tier: usual
-    description: The heading over each category after baseline ({col} the category).
-  group_header:
-    type: string
-    input: text
-    default: "{col1} (N={n})"
-    step: content
-    tier: usual
-    description: "The heading over each group's columns ({col1} the group,
-      {n} its N); not with col_header."
   col_header:
-    type: rows<line, cols, span, text>
+    type: rows<line, cols, span, text, align, bold, border_top, border_bottom>
     input: table
     columns:
       line:
@@ -265,19 +242,30 @@ params:
         type: string
         input: text
         description: "What prints, with the tokens {col} {col1} (the column's keys) and {n} {n1} (its N); \\n a line break."
-    default:
-      - {line: "1", cols: row_label}
-      - {line: "1", cols: .values, span: "{by}", text: "{col1} (N={n})"}
-      - {line: "2", cols: row_label, text: Baseline}
-      - {line: "2", cols: .values, span: each, text: "{col}"}
-    instead_of: [heading, post_header, group_header]
+      align:
+        label: {en: "Align", ja: "位置"}
+        type: string
+        input: text
+        description: "left, center or right; blank for the table's own."
+      bold:
+        label: {en: "Bold", ja: "太字"}
+        type: logical
+        input: pick
+        description: The text in bold.
+      border_top:
+        label: {en: "Line above", ja: "上の線"}
+        type: logical
+        input: pick
+        description: A rule above the cell.
+      border_bottom:
+        label: {en: "Line below", ja: "下の線"}
+        type: logical
+        input: pick
+        description: A rule below the cell.
+    default: ~
     step: content
     tier: key
-    description: "The whole column header, one row a cell (line, cols, span,
-      text), as the tables sheet's col_header; the default is the header
-      heading, group_header and post_header make (span {by}: the group
-      variable's name; with several by columns, a spanner line each).  Given, it replaces that header whole: not with
-      heading, post_header or group_header."
+    description: "The whole column header, one row a cell (line, cols, span, text, and align, bold, border_top, border_bottom when wanted). Absent or ~: the header the table's own arguments make (a line over each group with its N, then Baseline over the categories after it). Given, it replaces that header whole."
   col_header_values:
     type: map<string,logical|string|r>
     input: table
@@ -353,13 +341,11 @@ derive:
   shift_over_all: {if: "{post_total}", then: ["{by}", "{post}"], else: ["{by}"]}
   shift_over: {if: "{total}", then: "{shift_over_all}"}
   shift_total: {if: "{shift_dir}", then: {direction: "{shift_dir}", label: "{shift_label}", row_label: "{shift_row_label}", over: "{shift_over}", position: last}}
-  # the column header: col_header whole when the report gives it, else the
-  # one heading, group_header and post_header make (the two ways a header
-  # is made, canon 11-28: not both)
-  shift_header_given: {given: [col_header]}
+  # the column header: col_header whole when the report gives it (SR1399), else the one
+  # the table's own arguments make (SR1400)
   # (one spanner line a by column, from the column names split on the
-  # plan's sep (rtfreporter): the first's with group_header and its N, each
-  # other's below it with its own value; then the heading and the
+  # plan's sep (rtfreporter): the first's with its N, each
+  # other's below it with its own value; then Baseline and the
   # categories after baseline.  One by: the two lines as before, SR0918)
   shift_by_first: {first: "{by}"}
   shift_by_rest: {rest: "{by}"}
@@ -370,12 +356,17 @@ derive:
   shift_header_made:
     value:
       - {line: "1", cols: row_label}
-      - {line: "1", cols: .values, span: "{shift_by_first}", text: "{group_header}"}
+      - {line: "1", cols: .values, span: "{shift_by_first}", text: "{{col1}} (N={{n}})"}
       - "{shift_header_inner_label}"
       - "{shift_header_inner}"
-      - {line: "{shift_header_last}", cols: row_label, text: "{heading}"}
-      - {line: "{shift_header_last}", cols: .values, span: each, text: "{post_header}"}
-  shift_header: {if: "{shift_header_given}", then: "{col_header}", else: "{shift_header_made}"}
+      - {line: "{shift_header_last}", cols: row_label, text: Baseline}
+      - {line: "{shift_header_last}", cols: .values, span: each, text: "{{col}}"}
+  # (the column variables the header must name, the columns not on the page)
+  col_header_auto: {value: "{shift_header_made}"}
+  col_header_keys: {value: ["{by}", "{post}"]}
+  col_header_must: {value: ""}
+  col_header_off: {if: "{total}", then: "", else: "{total_label}"}
+  shift_header: {header: "{col_header}", auto: "{col_header_auto}", fit_keys: "{col_header_keys}", fit_must: "{col_header_must}"}
   # plan_empty's arguments, or nothing (no card): the sentence alone, no
   # column header
   shift_empty: {if: "{empty_text}", then: {text: "{empty_text}", position: replace}}

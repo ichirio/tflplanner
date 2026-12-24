@@ -1178,29 +1178,6 @@
   args
 }
 
-# The text arguments that are a header over the columns: the soft warning on
-# an edit (the value is kept).  tflspec reads {col} {col1} ... by plain text
-# replacement (rtfreporter .plan_header_fill), so a typed header without one
-# gives every column the same text.
-.tpl_header_checked <- "post_header"
-
-# Which warning a header text earns: the English text (for t()), or NULL.
-# The braces are read in order -- a "}" with no "{" before it, or a "{" left
-# open, does not match; "{{col}}" matches (and holds a {col}).
-.tpl_header_problem <- function(value, name = "post_header") {
-  if (!name %in% .tpl_header_checked) return(NULL)
-  if (!is.character(value) || length(value) != 1L || is.na(value) || !nzchar(value)) return(NULL)
-  ch <- strsplit(value, "", fixed = TRUE)[[1L]]
-  depth <- 0L
-  for (x in ch[ch %in% c("{", "}")]) {
-    depth <- depth + if (identical(x, "{")) 1L else -1L
-    if (depth < 0L) break
-  }
-  if (depth != 0L) return("The header's braces don't match: it prints as typed.")
-  if (!grepl("[{]col[0-9]*[}]", value)) return("The header has no {col}: each category's column gets the same text.")
-  NULL
-}
-
 # The required arguments still empty: those the card shows (a hidden one is
 # not the report's argument)
 .tpl_missing <- function(name, args, study = NULL) {
@@ -1557,8 +1534,8 @@ body.rp-switching #tpl_head {
   color: #8a8f98; }
 .rp-tpl-arg-from { font-size: .75rem; color: #6b7280; }
 .rp-tpl-badge { font-size: .7rem; font-weight: 500; vertical-align: middle; }
-.rp-tpl-badge-own { background-color: #0d6efd; color: #fff; }
-.rp-tpl-badge-study { background-color: #198754; color: #fff; }
+.rp-tpl-badge-own { background-color: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; }
+.rp-tpl-badge-study { background-color: #eef6ff; border: 1px solid #cfe2ff; color: #1d4ed8; }
 .rp-tpl-badge-fallback { background-color: #ffc107; color: #000; }
 .rp-tpl-badge-default { background-color: transparent; color: #495057; border: 1px solid #adb5bd; }
 .rp-code pre.rp-flow { max-height: none !important; overflow-y: visible; min-height: 0; }
