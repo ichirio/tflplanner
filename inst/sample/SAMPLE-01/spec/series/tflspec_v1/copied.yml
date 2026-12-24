@@ -239,5 +239,5 @@ templates/t_survival.yml:
     source: package
     version: 0.0.24.9239
     template: t_survival
-  at: 2026-12-24 19:30:00
-  md5: 8d291e56ea679bc61ee7e1d66370e139
+  at: 2026-12-25 03:01:18
+  md5: 59edce6316dfb3cf3fbb21251b169655

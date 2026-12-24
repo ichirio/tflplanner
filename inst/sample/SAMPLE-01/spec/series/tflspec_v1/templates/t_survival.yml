@@ -170,7 +170,7 @@ params:
     ordered: true
     default: [events, censored, median, rate, hr]
     step: content
-    tier: key
+    tier: usual
     label: {en: "Statistics", ja: "出す統計量"}
     description: "The blocks of rows and their order: events and censored (n and % of the column's N), median (with its CI), quartiles (the 25th and 75th percentiles, with CI), rate (the event-free % at each of times, with CI), hr (hazard ratio with CI against ref_group), pvalue (the log-rank test against ref_group; needs ref_group). rate needs times and hr needs ref_group: a block with nothing to show gives no rows, and without ref_group the default hr is left out without a word; a rate or hr you chose yourself with no times or ref_group stops the report, saying what to give. range is the smallest and the largest observed time of the group, as \"min to max\"; a time that is a censoring has a \"+\" after it. The control group's column stays whatever the blocks, empty where it has no comparison."
     help: {ja: "出す行のまとまりとその順。events・censored（例数と、列の N に対する %）、median（信頼区間つき）、quartiles（25 と 75 パーセンタイル、信頼区間つき）、rate（`times` の各時点のイベントなしの %、信頼区間つき）、hr（`ref_group` に対するハザード比と信頼区間）、pvalue（`ref_group` に対する log-rank 検定。`ref_group` が要る）。rate には `times` が、hr には `ref_group` が要る。出すものが無いまとまりは行を出さない（`ref_group` が無い時、デフォルトの hr は何も言わずに出さない。自分で選んだ rate や hr に `times` や `ref_group` が無い時は、書くものを示して止まる）。range はその群で観察された最小と最大の時間を「最小 to 最大」で出し、打ち切りの時間には「+」を付ける。対照群の列は、出すまとまりによらず必ず残り、比較の行は空になる。"}
@@ -179,7 +179,7 @@ params:
     input: text
     default: ~
     step: analysis
-    tier: key
+    tier: usual
     label: {en: "Times of the rates", ja: "割合を出す時点"}
     description: "The times (in time_unit) at which the event-free % is shown, with its CI, when rate is in stats (6, 12). Not written - no rate rows."
     help: {ja: "割合の行を出す時点（`time_unit` の単位）。stats に rate がある時に、各時点のイベントなしの %（信頼区間つき）を出す。書かない時は割合の行は出ない。"}
@@ -188,7 +188,7 @@ params:
     input: text
     default: Time to event
     step: content
-    tier: key
+    tier: usual
     label: {en: "Name of the endpoint", ja: "評価項目の名前"}
     description: "The endpoint's name in the headings of the rows ({param_label} (months), {param_label} rate, % (95% CI))."
     help: {ja: "行の見出しに出す評価項目の名前（「{評価項目} (months)」「{評価項目} rate, % (95% CI)」）。"}
