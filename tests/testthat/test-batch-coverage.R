@@ -371,6 +371,16 @@ test_that("a run's state text is running, done, failed or not finished, and is t
   expect_identical(txt[4], "Not finished (stopped)")
   up <- .batch_state_text(d[4, ], t = toupper)
   expect_identical(up, "NOT FINISHED (STOPPED)")
+  # how far it is, when its folder says so (the runner's logs/.progress)
+  home <- withr_tempdir()
+  dir.create(file.path(home, "logs"))
+  d$path <- home
+  now <- as.POSIXct("2026-01-01 10:01:05")
+  expect_identical(.batch_state_text(d[1, ], now = now), "Running 1:05")
+  writeLines("12 51", file.path(home, "logs", ".progress"))
+  expect_identical(.batch_state_text(d[1, ], now = now), "Running 1:05: 12 of 51")
+  writeLines(character(), file.path(home, "logs", ".progress"))
+  expect_identical(.batch_state_text(d[1, ], now = now), "Running 1:05")
 })
 
 # ---- needs of the reports ------------------------------------------------------
