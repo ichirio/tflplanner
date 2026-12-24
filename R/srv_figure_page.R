@@ -96,10 +96,10 @@
     rv$ver
     rv$status_ver
     p <- shiny::isolate(rv$p)
-    empty <- data.frame(output_id = character(), section = character(),
+    empty <- data.frame(output_id = character(), title = character(), section = character(),
                         batches = character(), type = character(), how = character(),
                         program = character(), rtf = character(),
-                        data = character(), title = character())
+                        data = character())
     if (is.null(p) || !nrow(p$outputs)) return(empty)
     o <- p$outputs
     info <- lapply(o$output_id, function(id) report_info(p, id))
@@ -140,6 +140,8 @@
                      o$description)
     data.frame(
       output_id = o$output_id,
+      # (next to the ID: seen at any width, the files' columns after it)
+      title = .cell_tip(.ellipsis(titles, 70L), titles),
       section = .report_section(o$output_id, type, o$section),
       batches = ifelse(is.na(o$batches %||% NA_character_), "", o$batches %||% ""),
       type = t(unname(.type_labels[type])),
@@ -151,7 +153,6 @@
       program = vapply(info, `[[`, "", "program"),
       rtf = vapply(info, `[[`, "", "file"),
       data = .cell_tip(data, data_tip),
-      title = .cell_tip(.ellipsis(titles, 70L), titles),
       stringsAsFactors = FALSE)
   })
   output$outputs <- DT::renderDT({
@@ -168,14 +169,15 @@
     # (a report adopted from the AI's draft: marked; its draft newer, said)
     ai <- .ai_adopted_marks(if (has_study()) shiny::isolate(rv$study$path), v$output_id)
     v$output_id <- paste0(htmltools::htmlEscape(v$output_id), .ai_mark_html(ai, t))
-    v$section <- htmltools::htmlEscape(v$section)
+    # (one line a row: a long section cut short, whole on hover)
+    v$section <- .cell_tip(.ellipsis(v$section, 24L), v$section)
     v$batches <- htmltools::htmlEscape(v$batches)
     v$program <- htmltools::htmlEscape(v$program)
     v$rtf <- htmltools::htmlEscape(v$rtf)
     # "Title" here is the report's title; t("Title") is the study's
     v$how <- htmltools::htmlEscape(v$how)
-    names(v) <- c(t(c("Report ID (output_id)", "Section", "Report sets", "Type", "How it is made", "Program", "RTF", "Data")),
-                  if (identical(lang, "en")) "Title" else t("Report title"))
+    names(v) <- c(t("Report ID (output_id)"), if (identical(lang, "en")) "Title" else t("Report title"),
+                  t(c("Section", "Report sets", "Type", "How it is made", "Program", "RTF", "Data")))
     v$.key <- .report_search_keys(shiny::isolate(picker_rows()), outputs_view()$output_id)
     DT::datatable(v, rownames = FALSE, escape = FALSE,
                   # a double click opens the report, as in the study list
@@ -188,7 +190,9 @@
                                    selected = if (!is.na(sel)) sel),
                   options = list(dom = "t", paging = FALSE,
                                  ordering = FALSE, scrollX = TRUE,
-                                 columnDefs = list(list(visible = FALSE, targets = ncol(v) - 1L)),
+                                 columnDefs = list(list(visible = FALSE, targets = ncol(v) - 1L),
+                                                   list(className = "rp-list-title", targets = 1L),
+                                                   list(className = "text-nowrap", targets = 2L)),
                                  search = list(search = .report_dt_search(shiny::isolate(input$outputs_q)))))
   })
   shiny::observeEvent(list(input$target, on_list()), {
