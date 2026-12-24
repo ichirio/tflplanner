@@ -1113,7 +1113,7 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
     }
     nm <- names(v) %||% rep("", length(v))
     for (i in which(!nzchar(nm))) {
-      key <- if (is.list(v[[i]])) v[[i]][intersect(c("id", "value", "codelist", "variable", "name"), names(v[[i]]))]
+      key <- if (is.list(v[[i]])) v[[i]][intersect(c("id", "value", "variable", "codelist", "name"), names(v[[i]]))]
       nm[i] <- if (length(key) && length(key[[1L]]) == 1L) as.character(key[[1L]]) else as.character(i)
     }
     unlist(lapply(seq_along(v), function(i) walk(v[[i]], c(at, nm[i]))))
