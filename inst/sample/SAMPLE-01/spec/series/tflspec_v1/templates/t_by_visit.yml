@@ -30,11 +30,12 @@
 # the parameter and the visit, and with `total` again without the groups),
 # the columns (each group's value and change), a page a parameter, its rows
 # kept to max_rows by whole visits (plan_paginate_rows with page_by; a visit
-# longer than a page is cut, its name again), no blank row between visits,
-# BIGN's N in the group headings.  Its content, in order: table_plan,
-# plan_labels, plan_cells, plan_total, plan_col_header, plan_empty,
-# plan_hide, plan_blanks, plan_paginate_rows (each after table_plan has an
-# `id:`: labels, cells, total, header, empty, page_hide, blanks, paginate).
+# longer than a page is cut, its name again), a blank row between visits
+# (the style's plan_blanks), BIGN's N in the group headings.  Its content,
+# in order: table_plan, plan_labels, plan_cells, plan_total,
+# plan_col_header, plan_empty, plan_hide, plan_paginate_rows (each after
+# table_plan has an `id:`: labels, cells, total, header, empty, page_hide,
+# paginate).
 # Its derive: names (not arguments) are worked out from the arguments when
 # the template is resolved; a call or a step whose derived value is nothing
 # is left out.
@@ -419,8 +420,6 @@ content:
     id: empty
   - plan_hide: {cols: [param]}
     id: page_hide
-  - plan_blanks: {where: none}
-    id: blanks
   - plan_paginate_rows: {page_by: param, max_rows: "{max_rows}", heading: "{page_heading}", heading_at: title}
     id: paginate
 page:
