@@ -199,7 +199,9 @@
   lst <- unclass(tflspec::tfl_listing_spec(b$listing, check = FALSE))
   st <- do.call(rbind, lapply(list(ard$study, tab$study), function(d)
     if (NROW(d)) d[c("key", "value")]))
-  st <- st[!duplicated(st$key), , drop = FALSE]
+  # (the settings only this app reads are none of tflspec's: not reviewed, as
+  # in study_review())
+  st <- st[!duplicated(st$key) & !st$key %in% .study_app_only_settings, , drop = FALSE]
   c(if (NROW(st)) list(study = st), ard[ks$ard], tab[c(ks$table, ks$report)],
     lst[ks$listing])
 }

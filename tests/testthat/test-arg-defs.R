@@ -458,7 +458,7 @@ test_that("a series template's level params (the test series' responder, forest_
   # (orr_subgroup's responder left tflspec_v1 with it, canon 2026-11-24: the
   # test series has the same param)
   local_test_series()
-  for (x in list(c("tflplanner_test/params", "responder"), c("tflspec_v1/f_forest_hr", "ref"))) {
+  for (x in list(c("tflplanner_test/params", "responder"), c("tflspec_v1/f_forest_hr", "ref_group"))) {
     prm <- .tpl_params(x[[1L]])
     expect_true(x[[2L]] %in% names(prm), info = x[[1L]])
     expect_identical(.tpl_type(prm[[x[[2L]]]]), "levels", info = x[[1L]])

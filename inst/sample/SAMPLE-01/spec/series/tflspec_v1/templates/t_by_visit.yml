@@ -30,11 +30,12 @@
 # the parameter and the visit, and with `total` again without the groups),
 # the columns (each group's value and change), a page a parameter, its rows
 # kept to max_rows by whole visits (plan_paginate_rows with page_by; a visit
-# longer than a page is cut, its name again), no blank row between visits,
-# BIGN's N in the group headings.  Its content, in order: table_plan,
-# plan_labels, plan_cells, plan_total, plan_col_header, plan_empty,
-# plan_hide, plan_blanks, plan_paginate_rows (each after table_plan has an
-# `id:`: labels, cells, total, header, empty, page_hide, blanks, paginate).
+# longer than a page is cut, its name again), a blank row between visits
+# (the style's plan_blanks), BIGN's N in the group headings.  Its content,
+# in order: table_plan, plan_labels, plan_cells, plan_total,
+# plan_col_header, plan_empty, plan_hide, plan_paginate_rows (each after
+# table_plan has an `id:`: labels, cells, total, header, empty, page_hide,
+# paginate).
 # Its derive: names (not arguments) are worked out from the arguments when
 # the template is resolved; a call or a step whose derived value is nothing
 # is left out.
@@ -212,37 +213,8 @@ params:
       text (PARAMCD, the visits).  By default PARAMCD takes the study's code
       list of that name; a list the study has not got is
       left out, the codes printed."
-  value_label:
-    type: string
-    input: text
-    default: Value
-    step: content
-    tier: usual
-    description: The heading of each group's value column.
-  change_label:
-    type: string
-    input: text
-    default: Change from Baseline
-    step: content
-    tier: usual
-    description: The heading of each group's change column.
-  heading:
-    type: string
-    input: text
-    default: Visit
-    step: content
-    tier: usual
-    description: The heading of the row-label column.
-  group_header:
-    type: string
-    input: text
-    default: "{col1} (N={n})"
-    step: content
-    tier: usual
-    description: "The heading over each group's value and change ({col1} the
-      group, {n} its N); not with col_header."
   col_header:
-    type: rows<line, cols, span, text>
+    type: rows<line, cols, span, text, align, bold, border_top, border_bottom>
     input: table
     columns:
       line:
@@ -265,15 +237,30 @@ params:
         type: string
         input: text
         description: "What prints, with the tokens {col} {col1} (the column's keys) and {n} {n1} (its N); \\n a line break."
+      align:
+        label: {en: "Align", ja: "位置"}
+        type: string
+        input: text
+        description: "left, center or right; blank for the table's own."
+      bold:
+        label: {en: "Bold", ja: "太字"}
+        type: logical
+        input: pick
+        description: The text in bold.
+      border_top:
+        label: {en: "Line above", ja: "上の線"}
+        type: logical
+        input: pick
+        description: A rule above the cell.
+      border_bottom:
+        label: {en: "Line below", ja: "下の線"}
+        type: logical
+        input: pick
+        description: A rule below the cell.
     default: ~
-    instead_of: [heading, group_header, value_label, change_label]
     step: content
     tier: key
-    description: "The whole column header, one row a cell (line, cols, span,
-      text), as the tables sheet's col_header; empty for the header heading,
-      group_header, value_label and change_label make.  Given, it replaces
-      that header whole: not with heading, group_header, value_label or
-      change_label."
+    description: "The whole column header, one row a cell (line, cols, span, text, and align, bold, border_top, border_bottom when wanted). Absent or ~: the header the table's own arguments make (a line over each group with its N, then Visit with the value and change headings). Given, it replaces that header whole."
   col_header_values:
     type: map<string,logical|string|r>
     input: table
@@ -333,12 +320,10 @@ derive:
   # the Total column (the item's overall: its calls again without the
   # groups), its value and change; nothing when off
   bv_total: {if: "{total}", then: {direction: cols, label: "{total_label}", over: ["{by}"], position: last}}
-  # the column header: col_header whole when the report gives it, else the
-  # one heading, group_header and the two labels make (canon 11-28: the two
-  # ways a header is made, not both).  One spanner line a by column (the
-  # first's with group_header and its N, each other's its own value, as
+  # the column header: col_header whole when the report gives it (SR1399), else the one the
+  # table's own arguments make (SR1400).  One spanner line a by column (the
+  # first's with its N, each other's its own value, as
   # t_shift, SR0918), then the value and change headings.
-  bv_header_given: {given: [col_header]}
   bv_by_first: {first: "{by}"}
   bv_by_rest: {rest: "{by}"}
   bv_header_inner_label: {each: "{bv_by_rest}", from: 2, to: {line: "{index}", cols: row_label}}
@@ -348,13 +333,18 @@ derive:
   bv_header_made:
     value:
       - {line: "1", cols: row_label}
-      - {line: "1", cols: .values, span: "{bv_by_first}", text: "{group_header}"}
+      - {line: "1", cols: .values, span: "{bv_by_first}", text: "{{col1}} (N={{n}})"}
       - "{bv_header_inner_label}"
       - "{bv_header_inner}"
-      - {line: "{bv_header_last}", cols: row_label, text: "{heading}"}
-      - {line: "{bv_header_last}", cols: "variable = {value}", span: each, text: "{value_label}"}
-      - {line: "{bv_header_last}", cols: "variable = {change}", span: each, text: "{change_label}"}
-  bv_header: {if: "{bv_header_given}", then: "{col_header}", else: "{bv_header_made}"}
+      - {line: "{bv_header_last}", cols: row_label, text: Visit}
+      - {line: "{bv_header_last}", cols: "variable = {value}", span: each, text: Value}
+      - {line: "{bv_header_last}", cols: "variable = {change}", span: each, text: Change from Baseline}
+  # (the column variables the header must name, the columns not on the page)
+  col_header_auto: {value: "{bv_header_made}"}
+  col_header_keys: {value: ["{by}", variable]}
+  col_header_must: {value: ""}
+  col_header_off: {if: "{total}", then: "", else: "{total_label}"}
+  bv_header: {header: "{col_header}", auto: "{col_header_auto}", fit_keys: "{col_header_keys}", fit_must: "{col_header_must}"}
   # plan_empty's arguments, or nothing (no card): the sentence alone, no
   # column header
   bv_empty: {if: "{empty_text}", then: {text: "{empty_text}", position: replace}}
@@ -419,8 +409,6 @@ content:
     id: empty
   - plan_hide: {cols: [param]}
     id: page_hide
-  - plan_blanks: {where: none}
-    id: blanks
   - plan_paginate_rows: {page_by: param, max_rows: "{max_rows}", heading: "{page_heading}", heading_at: title}
     id: paginate
 page:
