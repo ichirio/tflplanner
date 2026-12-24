@@ -173,6 +173,28 @@ test_that("the log: what to do with nothing chosen, a report not run, a run fold
     expect_match(output$log, "Finished : 2026-01-01 10:00:30", fixed = TRUE)
     expect_match(output$log, "programs/tfl/DM.R", fixed = TRUE)
     expect_match(output$log, "seconds", fixed = TRUE)
+    # a report clicked after it: the report's log again, the last of several
+    session$setInputs(status_rows_selected = c(1L, 2L))
+    expect_identical(output$log, "VS has not been run yet.")
+    expect_identical(output$log_title, "Log: VS")
+  })
+})
+
+test_that("the log starts with its own error lines, then the whole log", {
+  logrx <- c("-  Errors and Warnings  -", strrep("-", 80), "Errors:", "\t`margin_top_in` must be positive.",
+             "", "Warnings:", "\t", strrep("-", 80), "-  Messages  -")
+  expect_identical(.log_error_lines(logrx), "`margin_top_in` must be positive.")
+  expect_identical(.log_error_lines(c("x", "Error in f() : boom", "Execution halted")), "boom")
+  expect_identical(.log_error_lines(c("Errors and Warnings", "Errors:", "\t", "Warnings:")), character())
+  skip_on_cran()
+  dr_home()
+  s <- dr_study("DRE")
+  dr_notes()
+  d <- fake_run(s$path, "20260101_100000_all", "tfl", "DM", status = "ERROR")
+  shiny::testServer(server_for("DRE"), {
+    session$setInputs(nav = "results", status_rows_selected = 1L)
+    expect_match(output$log, "^Errors in this log:\na made-up failure\n")
+    expect_match(output$log, "Execution halted", fixed = TRUE)
   })
 })
 
