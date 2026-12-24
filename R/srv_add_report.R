@@ -905,7 +905,7 @@
     kind_of = function(i) {
       .dcard_kind(st$rows, i, defs, fresh = tpl_dc_fresh[[paste0(id, "\r", st$rows[[i]]$id)]])
     }, places = places, param_ui = param_ui, ask = ask,
-    written = c(.written_in(study, st$tp$name), id = id)), placed = unlist(places, use.names = FALSE))
+    written = c(.written_in(rv$p$spec$study, st$tp$name), id = id)), placed = unlist(places, use.names = FALSE))
   }
   # (the report's data: written; `redraw` FALSE: the cards stay as they
   # are, a field typed in keeps its focus)
