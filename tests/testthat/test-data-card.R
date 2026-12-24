@@ -635,3 +635,26 @@ test_that("an analysis that stops the ARD's program: the data step's result says
   expect_match(pane(said), "adsl_x", fixed = TRUE)
   expect_match(pane(c(said, "two")), "<li>two</li>", fixed = TRUE)
 })
+
+test_that("a badge says the file the value is written in, by tflspec's record; never an absolute path", {
+  dc_server_report("TDC11")
+  s <- open_study("TDC11")
+  study <- s$planner$spec$study
+  w <- .written_in(study, "tflspec_v1/sample_dm_rows")
+  testthat::skip_if(is.null(w$row("data", "adsl_sub")), "this tflspec keeps no record of a definition's files")
+  # (the row the parent writes and the row the definition itself writes)
+  expect_match(w$row("data", "adsl_sub"), "t_summary([.]yml)?$")
+  expect_match(w$row("analysis", "DM"), "sample_dm_rows([.]yml)?$")
+  # (a report of the study, by its own file)
+  own <- tools::file_path_sans_ext(list.files(file.path(study$dir, "spec", "outputs"), "[.]yml$"))[1L]
+  files <- c(w$row("data", "adsl_sub"), w$row("analysis", "BIGN"), w$report(own))
+  expect_false(any(grepl("^(/|[A-Za-z]:)", files)))
+  expect_identical(w$report(own), paste0("spec/outputs/", own, ".yml"))
+  expect_null(w$row("data", "nothing"))
+  expect_null(w$report("no-such-report"))
+  # (the card's badges carry it, only while the card is drawn)
+  tip <- c(template = .written_say("x/y.yml"))
+  b <- .with_badge_files(tip, as.character(from_badge("template:tflspec_v1/x")))
+  expect_match(b, 'title="Written in x/y.yml"', fixed = TRUE)
+  expect_false(grepl("Written in", as.character(from_badge("template:tflspec_v1/x")), fixed = TRUE))
+})

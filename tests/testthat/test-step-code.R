@@ -271,7 +271,7 @@ test_that("the sample's figures of their own code: F-14-2-2 reads T-14-2-2's ARD
   expect_false(any(grepl("km_ard", code, fixed = TRUE)))
   expect_true(any(grepl("ard_built <- ard_fingerprint", code, fixed = TRUE)))
   expect_true("record_report(report_id, ard = ard_built)" %in% code)
-  expect_identical(.fig_ard_need(p, "F-14-2-2"), "T-14-2-2")
+  expect_identical(.fig_ard_reads(p, "F-14-2-2"), "T-14-2-2")
   expect_identical(nrow(.rules_step_code(p)), 0L)
 })
 
