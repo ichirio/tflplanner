@@ -22,7 +22,7 @@
 # the number at risk, the linetypes, the colours, the legend's box) are
 # cards with a `when:` or whose argument is a derived value that is nothing
 # when the part is off: the card drops with it.  No R in `derive:` (spec
-# 6-8-6).  The summary table inside the panel (summary_stats, empty by
+# 6-8-6).  The summary table (below the figure, or in a corner of the panel) (summary_stats, empty by
 # default: none, canon 12-11) is tfl_km_summary() on the ARD of its
 # analysis rows -- KM and EVENTS for the groups, COX only for a hazard
 # ratio, LOGRANK only for a p-value -- each placed only when asked for
@@ -349,7 +349,7 @@ params:
     default: []
     step: content
     tier: usual
-    description: "The statistics of the summary table inside the panel, in this order: per group (n, events, median, median_ci) a column each, the comparison (hr, hr_ci of each group against ref_group; pvalue, the log-rank test's) rows under the groups. Leave it out (the default) for no table, and no analysis for it."
+    description: "The statistics of the summary table, in this order: per group (n, events, median, median_ci) a column each, the comparison (hr, hr_ci of each group against ref_group; pvalue, the log-rank test's) rows under the groups (below the figure: a column each, per group compared). Leave it out (the default) for no table, and no analysis for it."
     help: {ja: "図の枠の中の要約の表に出す統計量（この順）。群ごとの統計量（n・events・median・median_ci）は 1 つずつ列に、比較（hr・hr_ci は各群と `ref_group` の群の比、pvalue は log-rank 検定）は群の下の行に出す。書かない時（既定）は、表も、そのための解析も作らない。"}
   ref_group:
     type: level
@@ -407,7 +407,9 @@ params:
     default: below
     step: content
     tier: other
+    label: {en: "Summary table position", ja: "要約の表の位置"}
     description: Where the summary table is put - below (the default) the figure's panel, under the time axis' title, so that it hides no curve, or in a corner of the panel (top_right, top_left, bottom_right, bottom_left).
+    help: {ja: "要約の表を置く位置。既定の below は、図のパネルの下（時間の軸の題の下）に置くので、曲線を隠さない。top_right、top_left、bottom_right、bottom_left は、パネルの隅に置く。"}
   summary_labels:
     type: map<enum[n|events|median|median_ci|hr|hr_ci|pvalue],string>
     input: table
@@ -437,10 +439,6 @@ derive:
   compare_no_ref: {if: "{ref_group}", then: "", else: "{compare}"}
   # (the compared groups only: the others are out of the comparisons' data)
   cmp_keep: {if: "{compare}", then: 'dplyr::filter({by} %in% c("{ref_group}", "{compare_text}")) |> ', else: ""}
-  # (the table below the panel is drawn outside it: the panel's clip off)
-  below_pos: {if: "{summary_position}", is: below, then: true}
-  clip_off: {if: "{use_summary}", then: "{below_pos}"}
-  coord_clip: {if: "{clip_off}", then: off}
   ties_args: {if: "{ties}", is: efron, then: "", else: ', method.args = list(ties = "{ties}")'}
   lr_pairs: {if: "{ref_group}", then: ', .pairs = "{ref_group}"', else: ""}
   # the comparisons: their reference group, and the strata of their models
@@ -458,7 +456,16 @@ derive:
   y_label_survival: {if: "{y_type}", is: survival, then: Survival Probability}
   y_label_risk: {if: "{y_type}", is: risk, then: Cumulative Probability}
   y_title_text: {last: ["{y_label_survival}", "{y_label_risk}", "{y_label}"]}
-  y_title: {wrap: "{y_title_text}", width: "{axis_title_width}"}
+  # with the summary table below the figure the panel is low (about 170 px
+  # of a page): the y title wraps at the smaller of `axis_title_width` and 25
+  # characters, so that the longest usual one ("Probability of
+  # progression-free survival") is two lines; a smaller width stays
+  # (no `min:` in derive: the values up to 25 are listed)
+  y_width_small: {if: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25], has: "{axis_title_width}", then: "{axis_title_width}", else: 25}
+  y_width_summary: {if: "{use_summary}", then: "{y_width_small}"}
+  y_width_below: {if: "{summary_position}", is: below, then: "{y_width_summary}", else: ""}
+  y_width: {last: ["{axis_title_width}", "{y_width_below}"]}
+  y_title: {wrap: "{y_title_text}", width: "{y_width}"}
   # the axes: the y axis's breaks (the figure style's step when none are
   # given), in % when asked for; the time from 0 to x_max, when it is given
   y_break_text: {join: "{y_breaks}", sep: ", "}
@@ -521,7 +528,7 @@ derive:
 check:
   - fail: {value: "{cox_no_ref}"}
     args: [ref_group]
-    message: "needs ref_group for hr and hr_ci: give the reference group, one of the values of {by}."
+    message: "needs ref_group for hr and hr_ci: give the control group, one of the values of {by}."
   - fail: {value: "{compare_no_ref}"}
     args: [compare]
     message: "compare needs ref_group: give the control group, one of the values of {by}."
@@ -638,7 +645,7 @@ content:
   - geom_hline: {yintercept: "{ref_y}", colour: !r 'tfl_setting("ref_line_colour")', linetype: !r 'tfl_setting("ref_linetype")', linewidth: !r 'tfl_num("ref_line_width")'}
     id: ref_y_line
     when: "{use_ref_y}"
-  - coord_cartesian: {xlim: !r "{x_limits}", ylim: ["{y_min}", "{y_max}"], clip: "{coord_clip}"}
+  - coord_cartesian: {xlim: !r "{x_limits}", ylim: ["{y_min}", "{y_max}"]}
     id: coord
   - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", fill: "{legend_title}"}
     id: labels
@@ -659,13 +666,14 @@ content:
   - theme: {legend.background: !r 'element_rect(colour = "black", fill = "white", linewidth = 0.3)'}
     id: legend_box
     when: {legend_position: inside}
-  - tfl_km_summary: {ard: !r ard, stats: "{summary_stats}", labels: "{summary_labels}", conf_level: "{conf_level}", formats: "{formats}", position: "{summary_position}", size: !r 'tfl_num("risk_text_size", "km")', group_labels: !r 'tfl_code_labels("{by}")'}
-    id: summary
-    when: "{use_summary}"
   # (the groups' rows by their labels in the report's code list: the scale of the table's theme)
   - add_risktable: {risktable_stats: "{risk_cells}", stats_label: "{risk_headings}", times: "{x_breaks}", size: !r 'tfl_num("risk_text_size", "km")', theme: !r 'list(theme_risktable_default(), scale_y_discrete(labels = tfl_code_labels("{by}")))'}
     id: risktable
     when: "{risktable}"
+  # (last before the image: with its position below, the plot is built as it stands, risk table and all, and the table is stacked under it)
+  - tfl_km_summary: {ard: !r ard, stats: "{summary_stats}", labels: "{summary_labels}", conf_level: "{conf_level}", formats: "{formats}", position: "{summary_position}", size: !r 'tfl_num("risk_text_size", "km")', group_labels: !r 'tfl_code_labels("{by}")'}
+    id: summary
+    when: "{use_summary}"
   - rtfplot: {render_dpi: 300}
     id: render
 page:
