@@ -192,7 +192,7 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
 }
 
 # tflspec's rows without those the sheets alone get wrong: the one place for
-# the Check screen and the AI review (.ai_review_folder()), so that both say
+# the Check screen and the AI review (.ai_review_book()), so that both say
 # the same (#1404).
 #   figures   the ids of the study's figures: tflspec's table rules (the
 #             catalog's area "table": T09 the column key ...) take every

@@ -58,7 +58,18 @@ test_that("the AI review of a study gives the Check screen's rows, false ones le
   # nothing on the sample: no T09 / T10 of its figures and of the tables
   # whose cells are the series' style, no S01 of the app's own study keys
   expect_identical(both(), list(check = character(), ai = character()))
-  # real faults, said by both: a label left over, a table without columns
+  # ... nor of the figures in the study's workbook reviewed alone
+  book <- function() {
+    f <- tempfile(fileext = ".xlsx")
+    on.exit(unlink(f))
+    b <- suppressMessages(tflspec::tfl_sheets_from_yaml(s$path, templates = "expand"))
+    .ai_write_sheets(.ai_folder_sheets(b), f)
+    r <- tfl_ai_review(f, write = FALSE)
+    sort(paste(r$rule, r$output_id)[grepl("^F-", r$output_id) & r$rule %in% rules])
+  }
+  expect_identical(book(), character())
+  # real faults, said by both: a label left over, a table without columns,
+  # and a figure's own (a column named as the ARD's)
   edit <- function(id, from, to) {
     f <- file.path(tflspec::.outputs_dir(s$path), paste0(id, ".yml"))
     x <- paste(readLines(f, encoding = "UTF-8"), collapse = "\n")
@@ -67,9 +78,11 @@ test_that("the AI review of a study gives the Check screen's rows, false ones le
   }
   edit("T-14-1-2", "        EOSSTT: Status", "        DCSREAS: Reason\n        EOSSTT: Status")
   edit("T-14-3-1", "      cols: TRT01A\n", "")
+  edit("F-14-2-3", "\ntokens:\n", "\ndata:\n  - id: more\n    from: ADSL\n    derive: !r group1 = ARM\ntokens:\n")
   r <- both()
   expect_identical(r$ai, r$check)
-  expect_identical(sub("^(\\S+ \\S+) .*$", "\\1", r$check), c("T02 T-14-1-2", "T09 T-14-3-1"))
+  expect_identical(sub("^(\\S+ \\S+) .*$", "\\1", r$check), c("A15 F-14-2-3", "T02 T-14-1-2", "T09 T-14-3-1"))
+  expect_identical(book(), "A15 F-14-2-3")
   # a table whose content is its own code has its columns there: no T09
   f <- file.path(tflspec::.outputs_dir(s$path), "T-14-3-1.yml")
   x <- readLines(f, encoding = "UTF-8")
@@ -78,7 +91,7 @@ test_that("the AI review of a study gives the Check screen's rows, false ones le
   writeLines(c(x[seq_len(at[1L] - 1L)], code, x[at[2L]:length(x)]), f, useBytes = TRUE)
   r <- both()
   expect_identical(r$ai, r$check)
-  expect_identical(sub("^(\\S+ \\S+) .*$", "\\1", r$check), "T02 T-14-1-2")
+  expect_identical(sub("^(\\S+ \\S+) .*$", "\\1", r$check), c("A15 F-14-2-3", "T02 T-14-1-2"))
   # the series' style without its cells: T10, of the tables alone
   f <- Sys.glob(file.path(s$path, "spec", "series", "*", "templates", "style_table.yml"))
   x <- readLines(f, encoding = "UTF-8")

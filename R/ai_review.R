@@ -238,7 +238,11 @@
 
 # ---- the checks --------------------------------------------------------------------
 
-.ai_review_book <- function(path, toc, adam, others, cat, metadata = NULL, printed = list()) {
+# `figures`: the ids of reports known to be figures, beside those the
+# workbook's report sheet says are; `cells`: the study's cells
+# (.review_no_false_rows(); a workbook alone knows no study)
+.ai_review_book <- function(path, toc, adam, others, cat, metadata = NULL, printed = list(),
+                            figures = character(), cells = list()) {
   sheets <- .ai_read_sheets(path)
   known <- .ai_sheet_columns()
   rows <- list()
@@ -321,6 +325,9 @@
                      add(.ai_rv("S01", args = conditionMessage(e), cat = cat))
                      NULL
                    })
+    rp <- (got$report %||% spec)$report
+    figures <- union(figures, if (NROW(rp)) rp$output_id[tolower(trimws(rp$type)) %in% "figure"])
+    rv <- .review_no_false_rows(rv, figures, cells)
     if (!is.null(rv) && nrow(rv)) add(as.data.frame(rv))
   }
   # the TOC
@@ -572,14 +579,11 @@
     })
     if (ok) {
       br <- .ai_review_book(f, toc, adam, others, cat, metadata = metadata,
-                            printed = .ai_printed_titles(dir))$rows
-      figs <- .ai_folder_figures(dir)
-      # (read at most once, when a finding asks: .review_no_false_rows())
-      delayedAssign("cells", .ai_folder_cells(dir))
+                            printed = .ai_printed_titles(dir),
+                            figures = .ai_folder_figures(dir), cells = .ai_folder_cells(dir))$rows
       for (r in br) {
         # the assumptions are the folder's own file
         r <- r[!r$rule %in% c("K01", "K02", "K08", "K09"), , drop = FALSE]
-        r <- .review_no_false_rows(r, figs, cells)
         if (!nrow(r)) next
         r$sheet <- vapply(seq_len(nrow(r)), function(i)
           .ai_yaml_place(r$sheet[i], r$output_id[i]), "")
