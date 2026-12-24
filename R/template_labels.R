@@ -220,7 +220,7 @@
   risktable_stats = "Risk table rows",
   risktable_labels = "Risk table row headings",
   summary_stats = "Summary table statistics",
-  summary_position = "Summary table corner",
+  summary_position = "Summary table position",
   summary_labels = "Summary table headings",
   # (f_trend: the ARD's statistics drawn, the x axis, the N table)
   estimate = "Statistic drawn as the point",
