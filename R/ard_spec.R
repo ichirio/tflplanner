@@ -785,8 +785,12 @@ ard_status <- function(study, from = c("working", "run")) {
       failed <- .attempt_failed(att[i, ], ok[i, ])
     }
     now <- now_of[[id]]
-    state <- if (failed) "error" else .ard_row_state(study, r, now)
-    err <- if (failed) {
+    # (a failure of what has changed since: to be made again, not an error)
+    changed <- failed && length(.changed_since_attempt(study, id, att[i, ], id)) > 0L
+    if (changed) failed <- FALSE
+    state <- if (changed) "outdated" else if (failed) "error" else
+      .ard_row_state(study, r, now)
+    err <- if (changed) "" else if (failed) {
       if (!is.na(att$note[i]) && nzchar(att$note[i])) att$note[i] else "failed"
     } else if (is.na(r$error)) "" else r$error
     data.frame(output_id = id, analyses = sum(a$analyses$output_id %in% id),
