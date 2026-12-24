@@ -44,6 +44,11 @@
   border-radius: .6rem; background: var(--bs-tertiary-bg, #f3f4f6); color: #4b5563;
   border: 1px solid #e5e7eb; white-space: nowrap; vertical-align: middle; }
 .rp-badge-own { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+/* the badge of a value set here, pressed to take it out (.badge_press()) */
+.rp-badge-press { font-family: inherit; cursor: pointer; flex-shrink: 0; }
+.rp-badge-press.badge { border: 1px solid transparent; }
+.rp-badge-press:hover, .rp-badge-press:focus-visible { filter: brightness(.92); outline: 2px solid currentColor; outline-offset: 1px; }
+.rp-badge-back { margin-left: .25rem; }
 .rp-badge-absent { background: none; border-style: dashed; color: #6b7280; }
 .rp-badge-when { background: none; border: 1px dotted #9ca3af; color: #6b7280; }
 .rp-card.rp-card-absent { border-style: dashed; }
@@ -55,8 +60,6 @@
 .rp-card-stage + .rp-card-menu { margin-left: 0; }
 .rp-card-sep-note { color: #9ca3af; letter-spacing: 0; }
 .rp-revert { padding: 0 .3rem; font-size: 12px; text-decoration: none; white-space: nowrap; flex-shrink: 0; }
-/* the template card's Revert (one line, its text is the width it needs) */
-button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
 /* One rule for every field of a card, a template's argument's too (#1234):
    its label and its control on the card's left and right edges -- a select
    as wide as a text box, none indented, the folded ones neither; the
@@ -97,7 +100,7 @@ button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
 /* a template argument's label line as a field's, whatever its kind
    (switch, select, text, lines): its label on the left on one line (cut,
    whole in its title), its marks and controls -- Main, where its value is
-   from, (none), Revert -- on one line at the right edge (.tpl_arg_marks_line());
+   from, (none) -- on one line at the right edge (.tpl_arg_marks_line());
    nothing under the label but the control */
 .rp-tpl-arg-row .control-label, .rp-tpl-arg-row .form-check-label,
 .rp-tpl-arg-row .checkbox > label { display: block; width: 100%; }
@@ -110,7 +113,6 @@ button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
 .rp-tpl-arg-marks { margin-left: auto; display: inline-flex; align-items: center; gap: .3rem;
   flex: 0 0 auto; white-space: nowrap; }
 .rp-tpl-arg-marks .none-row { display: inline-flex; margin: 0; min-height: 0; }
-.rp-tpl-arg-marks > .rp-tpl-revert { padding: 0 .35rem; font-size: 11px; line-height: 1.5; }
 /* the template's arguments beside its data rows' cards: at the cards'
    fields' left edge and width (inside the card's border and padding) */
 .card-body:has(.rp-card) .rp-tpl-arg-row { margin-left: calc(.8rem + 1px); margin-right: calc(.8rem + 1px); }

@@ -220,10 +220,9 @@ $(document).on('shiny:value', function(e) {
     input,
     shiny::div(
       class = "d-flex flex-wrap align-items-center gap-1 mt-1",
-      .pg_badge(a$from, id, t, kind),
+      if (own) .badge_press(.pg_badge(a$from, id, t, kind), t, class = "pg-act", `data-act` = "reset",
+                            `data-fn` = fn, `data-arg` = f$arg) else .pg_badge(a$from, id, t, kind),
       if (is.na(a$from)) shiny::span(class = "pg-badge pg-badge-none", t("rtfreporter's default")),
-      if (own) .pg_btn("reset", t("Revert"), .pg_back_word(id, t), `data-fn` = fn,
-                       `data-arg` = f$arg),
       # (a value the layers below say: none here)
       if (!is.null(below$value) && !(own && a$unset))
         .pg_btn("none", t(.none_word), t("None here (!unset)"), `data-fn` = fn, `data-arg` = f$arg)))

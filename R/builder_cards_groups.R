@@ -155,6 +155,20 @@ from_badge <- function(from, lang = "en", own = NULL) {
                    title = if (!is.null(name)) name else NULL, text)
 }
 
+# The badge of a value set here, as what takes it back (spec 3-3-5: a press
+# on it takes the value out; a field has no Revert button, 3-3-5-1): the
+# badge `tag` a button, with a small arrow.  `...`: what a press does (its
+# class or attributes)
+.badge_press <- function(tag, t, ...) {
+  tag$name <- "button"
+  say <- paste(c(tag$attribs$title, t("Press to take this value out: the one it replaced applies again.")),
+               collapse = " \u2014 ")
+  tag$attribs$title <- NULL
+  htmltools::tagAppendChildren(
+    htmltools::tagAppendAttributes(tag, type = "button", class = "rp-badge-press", title = say, ...),
+    shiny::span(class = "rp-badge-back", `aria-hidden` = "true", "\u21ba"))
+}
+
 # ---- Code line <-> card -----------------------------------------------------------
 
 # The table of the code's lines to the items that wrote them (what
