@@ -36,7 +36,7 @@
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
 #' s <- create_sample_study(run = FALSE)
-#' report_info(s$planner, "T-14-1-1")  # the program and the RTF of a report
+#' report_info(s$planner, "14.1.1")  # the program and the RTF of a report
 #' }
 #' options(old)
 #' @export
@@ -427,7 +427,7 @@ data_lines <- function(x, output_id, todo = TRUE) {
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
 #' s <- create_sample_study(run = FALSE)
-#' code <- program_code(s$planner, "T-14-1-1")  # one element a line
+#' code <- program_code(s$planner, "14.1.1")  # one element a line
 #' head(code, 6)
 #' }
 #' options(old)

@@ -459,8 +459,8 @@
 #' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
 #' # the subjects aged 50 or more: a new analysis data made from ADSL
-#' x <- set_analysis_data(s$planner, "T-14-1-1", "adsl_old", from = "adsl", where = "AGE >= 50")
-#' ard_rows(x, "analysis_data", "T-14-1-1")[, c("data_id", "from", "where")]
+#' x <- set_analysis_data(s$planner, "14.1.1", "adsl_old", from = "adsl", where = "AGE >= 50")
+#' ard_rows(x, "analysis_data", "14.1.1")[, c("data_id", "from", "where")]
 #' }
 #' options(old)
 #' @export

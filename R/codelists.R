@@ -45,8 +45,8 @@
 #' # (a few seconds: the sample study and its data)
 #' s <- create_sample_study(run = FALSE)
 #' # the code list of SEX in one report is copied into another
-#' p <- import_codelist(s$planner, "T-14-1-1", "T-14-1-3", variables = "SEX")
-#' sum(p$sheets$codelists$output_id %in% "T-14-1-3")
+#' p <- import_codelist(s$planner, "14.1.1", "14.1.2", variables = "SEX")
+#' sum(p$sheets$codelists$output_id %in% "14.1.2")
 #' }
 #' options(old)
 #' @export

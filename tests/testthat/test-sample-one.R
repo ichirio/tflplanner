@@ -13,7 +13,7 @@ one_sample_ids <- function() {
 
 # a made sample study in a home of its own
 one_sample_made <- function(env = parent.frame(), run = TRUE, ...) {
-  home <- withr_tempdir()
+  home <- withr::local_tempdir(.local_envir = env)
   old <- options(tflplanner.home = home)
   withr::defer(options(old), envir = env)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
@@ -52,7 +52,7 @@ test_that("with its results the reports are made and current, and the study open
   # opened again, in another session's way, nothing is to be made again
   s2 <- open_study(s$path)
   expect_setequal(study_status(s2)$status, "ok")
-  expect_identical(reload_from_spec(s$meta$study_id)$spec$status, "same")
+  expect_identical(s2$spec$status, "same")
 })
 
 test_that("a changed SPEC marks that report, and no other, to be made again", {
@@ -62,8 +62,8 @@ test_that("a changed SPEC marks that report, and no other, to be made again", {
   id <- ids[1L]
   f <- file.path(s$path, "spec", "outputs", paste0(id, ".yml"))
   txt <- readLines(f, warn = FALSE, encoding = "UTF-8")
-  at <- grep("^  description:|^description:|^  title:", txt)[1L]
-  skip_if(is.na(at), "no text line to change in the report's SPEC")
+  at <- grep("^label:", txt)[1L]
+  expect_false(is.na(at))
   txt[at] <- paste0(txt[at], " (changed)")
   writeLines(txt, f)
   s <- open_study(s$path)
@@ -79,14 +79,18 @@ test_that("the sample's data are written once: the AI sample's, not shipped twic
   shipped <- list.files(one_sample(), recursive = TRUE)
   expect_false(any(grepl("(^|/)data/|[.](xpt|rds|sas7bdat)$", shipped) &
                      !grepl("^results/ard/report/", shipped)))
-  # ... and the finished study's files are the AI sample's, byte for byte
+  # ... and the finished study's files are the AI sample's (the same data: a transport
+  # file carries the time it was written, so the bytes are not compared)
   s <- one_sample_made(run = FALSE)
-  kit <- file.path(withr_tempdir(), "kit")
+  kit <- file.path(withr::local_tempdir(), "kit")
   tfl_ai_sample_study(kit)
   have <- list.files(file.path(s$path, "data", "adam"))
-  expect_identical(
-    unname(tools::md5sum(file.path(s$path, "data", "adam", have))),
-    unname(tools::md5sum(file.path(kit, "adam", have))))
+  expect_setequal(have, list.files(file.path(kit, "adam")))
+  skip_if_not_installed("haven")
+  for (f in have) {
+    expect_equal(as.data.frame(haven::read_xpt(file.path(s$path, "data", "adam", f))),
+                 as.data.frame(haven::read_xpt(file.path(kit, "adam", f))), info = f)
+  }
 })
 
 test_that("nothing shipped holds a path of this PC, a log or a build's own time", {
@@ -142,4 +146,40 @@ test_that("no finished answer reaches the AI sample's kit or the folders the AI 
   txt <- seen[grepl("[.](yml|md|csv|txt|R)$", seen)]
   hits <- vapply(txt, function(f) any(spec_lines %in% readLines(f, warn = FALSE)), NA)
   expect_false(any(hits), info = paste(txt[hits], collapse = ", "))
+})
+
+test_that("setup_tflplanner(sample = TRUE) adds the sample once", {
+  skip_on_cran()
+  home <- withr::local_tempdir()
+  withr::local_options(tflplanner.home = home)
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies"), sample = TRUE))
+  expect_true(dir.exists(file.path(home, "studies", "DMY-001-SAMPLE")))
+  expect_message(setup_tflplanner(sample = TRUE), "already there")
+})
+
+test_that("the numbers of two tables are the data's, as values labelled by arm", {
+  skip_on_cran()
+  ard <- function(id) {
+    as.data.frame(readRDS(file.path(one_sample(), "results", "ard", "report", paste0(id, ".rds"))))
+  }
+  by_arm <- function(a) {
+    x <- stats::setNames(as.numeric(unlist(a$stat)), as.character(unlist(a$group1_level)))
+    x[arms]
+  }
+  arms <- c("Placebo", "Drug A 10 mg", "Drug A 20 mg")
+  d <- .ai_sample_adam()
+  saf <- d$adsl[d$adsl$SAFFL == "Y", ]
+  # 14.1.1: the subjects of the safety set in each arm (the column headings' N)
+  a <- ard("14.1.1")
+  a <- a[a$variable == "TRT01A" & a$stat_name == "n", ]
+  got <- stats::setNames(as.numeric(unlist(a$stat)), as.character(unlist(a$variable_level)))[arms]
+  want <- stats::setNames(as.numeric(table(factor(saf$TRT01A, arms))), arms)
+  expect_identical(got, want)
+  # 14.3.1.1: the subjects with at least one TEAE in each arm
+  a <- ard("14.3.1.1")
+  a <- a[grepl("overall", a$variable) & a$stat_name == "n", ]
+  ae <- d$adae[d$adae$TRTEMFL == "Y" & d$adae$USUBJID %in% saf$USUBJID, ]
+  who <- saf[saf$USUBJID %in% ae$USUBJID, ]
+  want <- stats::setNames(as.numeric(table(factor(who$TRT01A, arms))), arms)
+  expect_identical(by_arm(a), want)
 })

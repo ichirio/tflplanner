@@ -34,8 +34,8 @@
 #' # (a few seconds: the sample study and its data)
 #' s <- create_sample_study(run = FALSE)
 #' # the figure reads the ARD of a table of the study
-#' p <- set_fig_ard_source(s$planner, "F-14-2-1", "table:T-14-2-1")
-#' p$sheets$report[which(p$sheets$report$output_id == "F-14-2-1"),
+#' p <- set_fig_ard_source(s$planner, "14.2.1", "table:14.1.1")
+#' p$sheets$report[which(p$sheets$report$output_id == "14.2.1"),
 #'                 c("output_id", "ard_source")]
 #' }
 #' options(old)

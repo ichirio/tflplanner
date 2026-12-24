@@ -57,15 +57,16 @@ test_that("the finished sample's series copy is the installed tflspec's, plus it
   skip_if(!nzchar(src), "tflspec has no series/tflspec_v1")
   edits <- tflspec::.yaml_read(system.file("sample/DMY-001-SAMPLE/series-edits.yml", package = "tflplanner"))
   s <- {
-    home <- withr_tempdir()
-    old <- options(tflplanner.home = home)
-    withr::defer(options(old))
+    home <- withr::local_tempdir()
+    withr::local_options(tflplanner.home = home)
     suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
     suppressMessages(tflplanner::create_sample_study(run = FALSE))
   }
   mine <- file.path(s$path, "spec", "series", "tflspec_v1")
   files <- sort(list.files(src, recursive = TRUE, all.files = TRUE))
   allowed <- c("copied.yml" = "tflplanner's record of the copy")
+  # (a README of the series is not copied into a study)
+  files <- setdiff(files, "README.md")
   bad <- vapply(setdiff(files, names(allowed)), function(f) {
     if (!file.exists(file.path(mine, f))) return("missing in the sample")
     same <- identical(unname(tools::md5sum(file.path(src, f))), unname(tools::md5sum(file.path(mine, f))))
