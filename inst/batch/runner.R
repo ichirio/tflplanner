@@ -915,12 +915,19 @@
   }
   # the reports whose ARD program failed in this run
   failed_ard <- character()
+  # how far the run is, for who looks on: "<programs run> <of how many>",
+  # there while it runs
+  progress <- file.path("logs", ".progress")
+  dir.create("logs", showWarnings = FALSE)
+  on.exit(unlink(progress), add = TRUE)
+  n_all <- length(unlist(selected[parts], use.names = FALSE))
   for (part in parts) {
     progs <- selected[[part]]
     if (!length(progs)) next
     log_dir <- file.path("logs", part)
     dir.create(log_dir, recursive = TRUE, showWarnings = FALSE)
     for (p in progs) {
+      try(writeLines(paste(length(rows), n_all), progress), silent = TRUE)
       # a report whose ARD program failed in this run is not run on the
       # rows an earlier run left: it is recorded as failed
       bad <- intersect(unlist(.batch_needs[p], use.names = FALSE), failed_ard)
