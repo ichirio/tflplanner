@@ -97,7 +97,7 @@ ai_api_jobs_panel <- function(ns) {
       at <- if (is.na(since)) "" else format(since, if (as.Date(since) == Sys.Date()) "%H:%M" else "%m/%d %H:%M")
       shiny::div(class = "text-warning-emphasis", sprintf(
         t(if (identical(d$waiting[i], "keys")) "Waiting for new keys (since %s)" else "Waiting for the network (since %s)"), at),
-        if (d$resent[i] > 0L) shiny::span(class = "text-muted", sprintf(t(" - sent again: %d"), d$resent[i])))
+        if (d$resent[i] > 0L) shiny::span(class = "text-muted", sprintf(t(" - sent again: %d (the first send may have been billed too)"), d$resent[i])))
     } else if (!is.na(d$current[i])) {
       shiny::div(class = "text-muted", sprintf(t("Sending: %s"), d$current[i]))
     }
