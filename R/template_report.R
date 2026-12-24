@@ -1532,8 +1532,8 @@ body.rp-switching #tpl_head {
   color: #8a8f98; }
 .rp-tpl-arg-from { font-size: .75rem; color: #6b7280; }
 .rp-tpl-badge { font-size: .7rem; font-weight: 500; vertical-align: middle; }
-.rp-tpl-badge-own { background-color: #0d6efd; color: #fff; }
-.rp-tpl-badge-study { background-color: #198754; color: #fff; }
+.rp-tpl-badge-own { background-color: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; }
+.rp-tpl-badge-study { background-color: #eef6ff; border: 1px solid #cfe2ff; color: #1d4ed8; }
 .rp-tpl-badge-fallback { background-color: #ffc107; color: #000; }
 .rp-tpl-badge-default { background-color: transparent; color: #495057; border: 1px solid #adb5bd; }
 .rp-code pre.rp-flow { max-height: none !important; overflow-y: visible; min-height: 0; }
