@@ -232,22 +232,6 @@ params:
     label: {en: "Breaks of the x axis", ja: "横軸の目盛り"}
     description: "The breaks of the x axis (the sampling times), for x_type continuous; none - ggplot2's. A discrete x has a break at each value."
     help: {ja: "横軸の目盛り（採血の時点など）。`x_type` が continuous の時に使う。指定しない時は ggplot2 が決める。discrete の時は、値ごとに目盛りがある。"}
-  x_min:
-    type: number
-    input: text
-    step: content
-    tier: other
-    label: {en: "Left end of the x axis", ja: "横軸の左の端"}
-    description: "Where the x axis starts; none - ggplot2's. On an axis of visits the values are positions (1 = the first visit); whole numbers show those visits whole. Only what is shown: the ARD's values do not change."
-    help: {ja: "横軸の左の端。指定しない時は ggplot2 が決める。来院の軸では、値は並びの位置（1 = 最初の来院）で、整数にするとその来院が欠けずに見える。表示の範囲だけを変え、ARD の値は変えない。"}
-  x_max:
-    type: number
-    input: text
-    step: content
-    tier: other
-    label: {en: "Right end of the x axis", ja: "横軸の右の端"}
-    description: "Where the x axis ends; none - ggplot2's. On an axis of visits the values are positions (1 = the first visit); whole numbers show those visits whole. Only what is shown: the ARD's values do not change."
-    help: {ja: "横軸の右の端。指定しない時は ggplot2 が決める。来院の軸では、値は並びの位置（1 = 最初の来院）で、整数にするとその来院が欠けずに見える。表示の範囲だけを変え、ARD の値は変えない。"}
   x_angle:
     type: enum[0|45|90]
     input: pick
@@ -450,11 +434,7 @@ derive:
   tr_use_ref: {if: "{ref_y}", then: true}
   tr_use_ref_x: {if: "{ref_x}", then: true}
   tr_use_x_ticks: {if: "{tr_x_ticks}", then: true}
-  tr_x_from: {if: "{x_min}", then: "{x_min}", else: "NA"}
-  tr_x_to: {if: "{x_max}", then: "{x_max}", else: "NA"}
-  tr_use_x_range: {first: ["{x_min}", "{x_max}"]}
-  tr_x_range: {if: "{tr_use_x_range}", then: "c({tr_x_from}, {tr_x_to})"}
-  tr_any_range: {first: ["{tr_y_range}", "{tr_x_range}"]}
+  tr_any_range: {first: ["{tr_y_range}"]}
   tr_use_range: {if: "{tr_any_range}", then: true}
   palette_n: {if: "{colours}", else: {palette: treatment, guide: none}}
   colour_n: {if: "{colours}", then: {values: "{colours}", guide: none}}
@@ -528,7 +508,7 @@ content:
         when: "{tr_use_x_ticks}"
       - scale_x_discrete: {labels: !r 'tfl_code_labels("{x}")'}
         when: "{tr_use_x_labels}"
-      - coord_cartesian: {xlim: !r "{tr_x_range}", ylim: !r "{tr_y_range}"}
+      - coord_cartesian: {ylim: !r "{tr_y_range}"}
         when: "{tr_use_range}"
       - labs: {x: "{x_title}", "y": "{y_title}", colour: "{legend_title}", fill: "{tr_band_title}", shape: "{tr_shape_title}", linetype: "{tr_linetype_title}"}
       - theme_tfl: {}

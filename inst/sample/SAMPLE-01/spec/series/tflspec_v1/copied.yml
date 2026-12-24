@@ -85,22 +85,22 @@ templates/f_km.yml:
     source: package
     version: 0.0.24.9238
     template: f_km
-  at: 2026-12-24 00:45:09
-  md5: 1cdeb95cb94585cd59c9e4f9cc41d742
+  at: 2026-12-24 11:12:40
+  md5: f2a0aa97226adae1ad519602abeb00d0
 templates/f_km_fn.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_km_fn
-  at: 2026-12-23 18:18:21
-  md5: a4041bab262f875a5eaf4e687741b0cf
+  at: 2026-12-24 11:12:40
+  md5: b58cf96bb8f3582b1100fc2811d60b5e
 templates/f_trend.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_trend
-  at: 2026-12-23 15:34:16
-  md5: 1763b792371aa9c052e8161f0bd87adf
+  at: 2026-12-24 11:20:38
+  md5: eb5b18b9c25270e6ce78b0d2ae619ea4
 templates/l_records.yml:
   from:
     source: package

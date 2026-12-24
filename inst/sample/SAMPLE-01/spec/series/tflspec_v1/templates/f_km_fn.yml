@@ -136,14 +136,6 @@ params:
     step: content
     tier: usual
     description: The breaks of the time axis; none - every 3 months, 4 weeks, 1 year or 7 days by the time unit, a longer step when there would be more than 12 steps.
-  x_min:
-    type: number
-    input: text
-    step: content
-    tier: other
-    label: {en: "Start of the time axis", ja: "時間の軸の始まり"}
-    description: "Where the time axis starts, in the time unit; none - 0. Only what is shown: the estimates and the numbers at risk do not change. An axis that starts after 0 hides the start of the curves."
-    help: {ja: "時間の軸の始まり（`time_unit` の単位）。指定しない時は 0。表示の範囲だけを変え、推定値とリスク集合の数は変えない。0 より後から始めると、曲線の初めが見えなくなる。"}
   x_max:
     type: number
     input: text
@@ -270,7 +262,6 @@ content:
       axis_title_width: "{axis_title_width}"
       x_breaks: "{x_breaks}"
       y_breaks: "{y_breaks}"
-      x_min: "{x_min}"
       x_max: "{x_max}"
       y_min: "{y_min}"
       y_max: "{y_max}"

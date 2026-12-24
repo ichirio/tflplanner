@@ -199,14 +199,6 @@ params:
     step: content
     tier: usual
     description: The breaks of the time axis (and the times of the number at risk); none - every 3 months, 4 weeks, 1 year or 7 days by the time unit, a longer step when there would be more than 12 steps.
-  x_min:
-    type: number
-    input: text
-    step: content
-    tier: other
-    label: {en: "Start of the time axis", ja: "時間の軸の始まり"}
-    description: "Where the time axis starts, in the time unit; none - 0. Only what is shown: the estimates and the numbers at risk do not change. An axis that starts after 0 hides the start of the curves."
-    help: {ja: "時間の軸の始まり（`time_unit` の単位）。指定しない時は 0。表示の範囲だけを変え、推定値とリスク集合の数は変えない。0 より後から始めると、曲線の初めが見えなくなる。"}
   x_max:
     type: number
     input: text
@@ -430,18 +422,16 @@ derive:
   y_break_text: {join: "{y_breaks}", sep: ", "}
   y_ticks: {if: "{y_breaks}", then: "c({y_break_text})", else: 'seq(0, 1, by = tfl_num("y_by", "km"))'}
   y_tick_labels: {if: "{y_percent}", then: "scales::label_percent()"}
-  x_range: {first: ["{x_min}", "{x_max}"]}
-  x_from: {first: ["{x_min}", 0]}
+  x_range: {first: ["{x_max}"]}
   x_to: {first: ["{x_max}", "NA"]}
-  x_limits: {if: "{x_range}", then: "c({x_from}, {x_to})"}
+  x_limits: {if: "{x_range}", then: "c(0, {x_to})"}
   # the time axis takes in the last break that is shown today (within 5% of the data's end),
   # so that the number at risk's last column is not cut in half
   x_break_text: {join: "{x_breaks}", sep: ", "}
   # (no x_breaks: the ticks follow the time unit, time_breaks() (SR1392), as numbers like x_breaks
   # are: the axis, its limits and the number at risk are given the same ones)
-  x_min_arg: {first: ["{x_min}", "NULL"]}
   x_max_arg: {first: ["{x_max}", "NULL"]}
-  x_ticks: {if: "{x_breaks}", then: "c({x_break_text})", else: 'time_breaks("{time_unit}", max(km_fit$time), {x_min_arg}, {x_max_arg})'}
+  x_ticks: {if: "{x_breaks}", then: "c({x_break_text})", else: 'time_breaks("{time_unit}", max(km_fit$time), NULL, {x_max_arg})'}
   x_reach: {value: '\(x, b = {x_ticks}) range(x, b[b <= x[2] + 0.05 * diff(x)], na.rm = TRUE)'}
   use_ref_x: {if: "{ref_x}", then: true}
   use_ref_y: {if: "{ref_y}", then: true}
