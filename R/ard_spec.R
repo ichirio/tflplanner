@@ -607,18 +607,15 @@ study_ard_rows <- function(study, output_id) {
 
 # An output's ARD rows are there for the design aids to read: the working
 # ARD's are made from the definition as it is now (`st`, ard_status()'s
-# data frame), or the latest official run's are
-# -- and no data file is newer than them: rows made from an earlier delivery
-# of the data are not the report's any more, its ARD is made again
+# data frame), or the latest official run's are -- and nothing else they were
+# made from has changed since (the data, the setup, the packages:
+# R/ard_fresh.R), or its ARD is made again
 .ard_rows_ready <- function(study, id, st) {
-  f <- if (identical(st$state[match(id, st$output_id)], "built")) {
-    file.path(study$path, .report_ard_rel(id))
-  } else {
-    run <- .ard_run_current(study, id)
-    if (is.na(run)) return(FALSE)
-    .run_ard_file(run)
+  if (identical(st$state[match(id, st$output_id)], "built")) {
+    return(.work_ard_same(study, file.path(study$path, .report_ard_rel(id))))
   }
-  !.data_newer(study, f)
+  run <- .ard_run_current(study, id)
+  !is.na(run) && .run_ard_same(study, id, run)
 }
 
 # The ARD a figure's preview reads (run_ard()'s list), by a table preview's
@@ -640,20 +637,6 @@ study_ard_rows <- function(study, output_id) {
   }
   if (is.null(a)) a <- .run_ard(study, id, warm = TRUE)
   c(a, list(id = id, print = print))
-}
-
-# A data file of the study came after the file `f` was written.  A copy may
-# keep the time its original was written (a delivery made last week, copied
-# in today): the later of that and the time it came to its place counts.
-.data_newer <- function(study, f) {
-  at <- function(x) {
-    i <- file.info(x)
-    pmax(as.numeric(i$mtime), as.numeric(i$ctime))
-  }
-  ds <- study$planner$ard$datasets$path
-  ds <- ds[!is.na(ds) & nzchar(ds)]
-  if (!length(ds)) return(FALSE)
-  any(at(.data_file(study$path, ds)) > at(f), na.rm = TRUE)
 }
 
 # An ARD file read once: every report asks for its rows as a study opens

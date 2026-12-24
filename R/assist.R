@@ -462,9 +462,10 @@ fetch_ard <- function(study, output_id, timeout = 300,
   files <- c(character(), if (length(ds)) .data_file(study$path, ds[!is.na(ds) & nzchar(ds)]),
              if (!is.null(imp)) file.path(.import_dir(study), imp))
   info <- file.info(files)
-  data <- paste(basename(files), info$size, as.numeric(info$mtime), collapse = ";")
-  txt <- c(defn, code, proc %||% "", if (!is.na(p$setup)) p$setup, .study_setup_hash(study$path),
-           data)
+  data <- paste(basename(files), info$size, as.numeric(info$mtime), as.numeric(info$ctime), collapse = ";")
+  # (the setup files and the R files of the series they source; the packages)
+  txt <- c(defn, code, proc %||% "", if (!is.na(p$setup)) p$setup, .report_setup_hash(study$path),
+           data, .ard_packages_print(c(code, proc %||% "")))
   .md5_lines(txt)
 }
 
