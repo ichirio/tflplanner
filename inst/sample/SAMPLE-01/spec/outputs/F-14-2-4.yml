@@ -7,7 +7,7 @@ template:
   param: TTSKIN
   population: SAF
   by: TRT01A
-  ref: Control
+  ref_group: Control
   subgroup_vars: [SEX, AGEGR1]
   conditions:
     - {subgroup: SEX, subgroup_lvl: Female, where: !r SEX == "F"}

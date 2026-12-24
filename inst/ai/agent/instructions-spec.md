@@ -398,6 +398,9 @@ Group: {RENALGR}"`.
   parameters, the records after baseline) are the report's own row of the
   same id: `data: [{id: rec_sub, where: !r ...}]` (its `where` is added to
   the template's condition; both hold).
+- **A laboratory shift table**: by the reference range (Low, Normal, High) the
+  template `tflspec_v1/t_lab_shift`, by the toxicity grade the template
+  `tflspec_v1/t_lab_shift_grade` (`param`, `where` for the records counted).
 - **A shift table with percents of the Total row** (the % of the arm's
   subjects with a post-baseline value for the parameter, the Missing row
   among them): the template `tflspec_v1/t_shift` with a cell with `{p}`:

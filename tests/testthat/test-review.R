@@ -42,6 +42,68 @@ test_that("the sample study has no error and nothing to set by hand", {
   expect_identical(nrow(r0), 0L)
 })
 
+test_that("the AI review of a study gives the Check screen's rows, false ones left out of both (#1404)", {
+  skip_on_cran()
+  s <- .rv_sample()
+  rules <- tflspec::tfl_review_rules()
+  # (the U rules are the app's own look at a step's code)
+  rules <- rules$rule[!rules$area %in% "program"]
+  said <- function(r) sort(paste(r$rule, r$output_id, r$message)[r$rule %in% rules])
+  both <- function() {
+    # (kept rows are by the planner, not by the style's file edited below)
+    .review_memo$planner_key <- NULL
+    list(check = said(study_review(open_study(s$path), data = "none", lang = "en")),
+         ai = said(tfl_ai_review(s$path, write = FALSE)))
+  }
+  # nothing on the sample: no T09 / T10 of its figures and of the tables
+  # whose cells are the series' style, no S01 of the app's own study keys
+  expect_identical(both(), list(check = character(), ai = character()))
+  # ... nor of the figures in the study's workbook reviewed alone
+  book <- function() {
+    f <- tempfile(fileext = ".xlsx")
+    on.exit(unlink(f))
+    b <- suppressMessages(tflspec::tfl_sheets_from_yaml(s$path, templates = "expand"))
+    .ai_write_sheets(.ai_folder_sheets(b), f)
+    r <- tfl_ai_review(f, write = FALSE)
+    sort(paste(r$rule, r$output_id)[grepl("^F-", r$output_id) & r$rule %in% rules])
+  }
+  expect_identical(book(), character())
+  # real faults, said by both: a label left over, a table without columns,
+  # and a figure's own (a column named as the ARD's)
+  edit <- function(id, from, to) {
+    f <- file.path(tflspec::.outputs_dir(s$path), paste0(id, ".yml"))
+    x <- paste(readLines(f, encoding = "UTF-8"), collapse = "\n")
+    expect_true(grepl(from, x, fixed = TRUE))
+    writeLines(sub(from, to, x, fixed = TRUE), f, useBytes = TRUE)
+  }
+  edit("T-14-1-2", "        EOSSTT: Status", "        DCSREAS: Reason\n        EOSSTT: Status")
+  edit("T-14-3-1", "      cols: TRT01A\n", "")
+  edit("F-14-2-3", "\ntokens:\n", "\ndata:\n  - id: more\n    from: ADSL\n    derive: !r group1 = ARM\ntokens:\n")
+  r <- both()
+  expect_identical(r$ai, r$check)
+  expect_identical(sub("^(\\S+ \\S+) .*$", "\\1", r$check), c("A15 F-14-2-3", "T02 T-14-1-2", "T09 T-14-3-1"))
+  expect_identical(book(), "A15 F-14-2-3")
+  # a table whose content is its own code has its columns there: no T09
+  f <- file.path(tflspec::.outputs_dir(s$path), "T-14-3-1.yml")
+  x <- readLines(f, encoding = "UTF-8")
+  at <- c(which(x == "content:"), which(x == "tokens:"))
+  code <- c("content: !r |-", "  content <- table_plan(normalize_ard(bign_drop(ard)), cols = \"TRT01A\")")
+  writeLines(c(x[seq_len(at[1L] - 1L)], code, x[at[2L]:length(x)]), f, useBytes = TRUE)
+  r <- both()
+  expect_identical(r$ai, r$check)
+  expect_identical(sub("^(\\S+ \\S+) .*$", "\\1", r$check), c("A15 F-14-2-3", "T02 T-14-1-2"))
+  # the series' style without its cells: T10, of the tables alone
+  f <- Sys.glob(file.path(s$path, "spec", "series", "*", "templates", "style_table.yml"))
+  x <- readLines(f, encoding = "UTF-8")
+  at <- grep("- id: cells", x, fixed = TRUE)
+  expect_match(x[at + 1L], "plan_cells")
+  writeLines(x[-c(at, at + 1L)], f, useBytes = TRUE)
+  r <- both()
+  expect_identical(r$ai, r$check)
+  expect_true(any(grepl("^T10 T-14-1-2 ", r$check)))
+  expect_false(any(grepl("^T[0-9]+ F-", r$check)))
+})
+
 test_that("P01, the deep check: each saved report read back as the programs read it", {
   s <- .rv_sample()
   expect_false(any(study_review(s, data = "none", ard = FALSE, deep = TRUE, lang = "en")$rule == "P01"))
@@ -347,4 +409,26 @@ test_that("R01: a study header that prints the report's title ({OUTPUT_TITLE}) g
   p2 <- set_sheet_rows(p, "header", NA, data.frame(line = "1", center = "{STUDY_ID}"))
   testthat::local_mocked_bindings(tfl_report_tokens = function(...) stop("read"), .package = "tflspec")
   expect_false(.title_token_reader(p2)("T1"))
+})
+
+test_that("R01: a report whose page prints its title has one; without a label it has none", {
+  local_home()
+  # the sample study: every report is its template's, the page the series'
+  p <- suppressMessages(sample_study_copy())$planner
+  expect_false("R01" %in% review_problems(p, lang = "en")$rule)
+  # one that loses its label (and no title token) prints its template's: no title
+  id <- names(p$spec$outputs)[1L]
+  p$spec$outputs[[id]]$label <- NULL
+  tok <- p$sheets$tokens
+  p$sheets$tokens <- tok[!(tok$output_id %in% id & tok$name == "OUTPUT_TITLE"), ]
+  p$spec$outputs[[id]]$tokens$OUTPUT_TITLE <- NULL
+  p$outputs$description[p$outputs$output_id == id] <- NA
+  r <- review_problems(p, lang = "en")
+  expect_identical(r$output_id[r$rule == "R01"], id)
+  # reports with no template, one with no label
+  p <- add_output(new_planner(), "T1", type = "table", description = "one")
+  p <- add_output(p, "T2", type = "table")
+  suppressMessages(new_study("RT", planner = p))
+  r <- review_problems(open_study("RT")$planner, lang = "en")
+  expect_identical(r$output_id[r$rule == "R01"], "T2")
 })

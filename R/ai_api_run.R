@@ -354,6 +354,8 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
 # is left out.  A line of another form is added as it is.  The
 # other files: the reply's lines not there, at the end.
 .ai_api_merge <- function(study_dir, rel, text) {
+  unlock <- .ai_decisions_lock(study_dir)
+  on.exit(unlock(), add = TRUE)
   f <- file.path(study_dir, "ai", rel)
   have <- if (file.exists(f)) readLines(f, warn = FALSE, encoding = "UTF-8") else character()
   new <- strsplit(text, "\r?\n")[[1L]]
@@ -394,7 +396,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   }
   if (any(!kit)) {
     have <- if (file.exists(f)) readLines(f, warn = FALSE, encoding = "UTF-8") else character()
-    tflspec::.ai_write_text(c(have, new[theirs$line[!kit]]), f)
+    .ai_decisions_put(c(have, new[theirs$line[!kit]]), f)
   }
   nrow(theirs)
 }

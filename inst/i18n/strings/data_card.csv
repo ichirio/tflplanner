@@ -7,3 +7,6 @@
 "Record-level row","レコードレベルの行"
 "Set in More settings: %s","詳細設定で指定あり: %s"
 "The template's argument this value is written to","この値を書き込むテンプレートの引数"
+"Written in %s","記載ファイル: %s"
+"The template's own condition applies too: %s","テンプレートの条件も合わせて使います: %s"
+"The template's own R code runs after it: %s","この後に、テンプレートの R コードも実行します: %s"
