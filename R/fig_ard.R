@@ -185,8 +185,10 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
         r$definition[1L] %in% now && !isTRUE(.setup_changed(.ard_recorded_setup(r[1L, , drop = FALSE]), study$path))
       k <- in_rt[vapply(need[in_rt], function(n) tb %in% n, NA)]
       # (a table whose run folder has no row of its ARD -- a run of the
-      # reports alone: that run did not make it -- is not judged here)
-      if (nrow(r) == 0L) k <- k[!is_table[k]]
+      # reports alone: that run did not make it -- or whose row is an error
+      # -- study_status() says "error" with the ARD's log -- is not judged
+      # here)
+      if (nrow(r) == 0L || (!is.na(r$error[1L]) && nzchar(r$error[1L]))) k <- k[!is_table[k]]
       stale <- rep(!made, length(k)) | (!is.na(from[k]) & nzchar(from[k]) & !(from[k] %in% now))
       k <- k[stale]
       # (the first of its ARDs that is outdated names it)
