@@ -432,7 +432,8 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
   })
   shiny::observeEvent(input$conn_delete, {
     shiny::showModal(shiny::modalDialog(
-      sprintf(t("Delete the connection %s?"), sel()),
+      sprintf(t("Delete the connection %s?"), sel()), " ",
+      t("Its key in the keyring is deleted too."),
       footer = shiny::tagList(shiny::modalButton(t("Cancel")),
                               .btn(ns("conn_delete_ok"), t("Delete"), class = "btn-sm btn-danger"))))
   })
@@ -480,8 +481,11 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
     }
     shiny::showModal(shiny::modalDialog(
       title = shiny::span(class = "fs-6 fw-bold", paste0(t("Put the key in the keyring"), " (tfl_ai_api_key_set)")),
-      shiny::passwordInput(ns("key_value"), sprintf(t("The key or token of the connection %s"), nm),
-                           value = "", width = "100%"),
+      # (no spelling or completion help: a browser may send a field's text to a spelling service)
+      htmltools::tagQuery(shiny::passwordInput(ns("key_value"), sprintf(t("The key or token of the connection %s"), nm),
+                                               value = "", width = "100%"))$
+        find("input")$addAttrs(spellcheck = "false", autocomplete = "new-password", autocorrect = "off",
+                               autocapitalize = "off")$allTags(),
       shiny::div(class = "small text-muted",
                  sprintf(t("The key is not shown on the screen and is written to no file. It is saved only in the OS keyring (keyring: %s / %s)."),
                          .ai_api_keyring_service, nm)),
@@ -571,7 +575,7 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
   for (id in c("key_value", .ai_settings_aws_fields)) shiny::updateTextInput(session, id, value = "")
 }
 
-# ---- the AWS keys' dialog (sigv4; 6-6-3-4) -----------------------------------
+# ---- the AWS keys' dialog (sigv4; 6-6-3-4-1) ---------------------------------
 # Three password fields, and above them a box for the block the AWS access
 # portal offers for copying.  The box has no id: it is no Shiny input, and
 # its text never reaches the server.  The page's script (.ai_settings_aws_js)

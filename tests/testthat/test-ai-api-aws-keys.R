@@ -1,4 +1,5 @@
-# The AWS keys of a "sigv4" connection in the OS keyring (6-6-3-1 .. 6-6-3-4):
+# The AWS keys of a "sigv4" connection in the OS keyring (6-6-3-1-1 .. 6-6-3-1-3, 6-6-3-2,
+# 6-6-3-4-1; expired keys 6-6-2-4-1, 6-6-1-13-1):
 # three made-up values as one set, the keyring a fake with Windows' limit of
 # 2,560 bytes an entry, the transport the mock.  No real key, keyring,
 # address or request.
@@ -11,7 +12,7 @@ local_aws_home <- function(env = parent.frame()) {
                              region = "ap-northeast-1", auth = "sigv4")
 }
 
-test_that("6-6-3-1: the three values are one set in the keyring, a long token in parts under Windows' limit", {
+test_that("6-6-3-1, 6-6-3-1-1: the three values are one set in the keyring, a long token in parts under Windows' limit", {
   local_aws_home()
   ring <- local_fake_ring()
   for (n in c(900L, 2000L, 4000L)) {
@@ -55,7 +56,7 @@ test_that("6-6-3-2: all three come from one place, the keyring first; never some
   expect_identical(.ai_api_secret("aws")$value$token, "env-fictional-token")
 })
 
-test_that("a temporary key (ASIA) without its session token is not saved; a save empties the last test", {
+test_that("6-6-3-1-2: a temporary key (ASIA) without its session token is not saved; a save empties the last test", {
   local_aws_home()
   ring <- local_fake_ring()
   expect_error(.ai_api_key_store("aws", list(id = "ASIAFICTIONAL0000TEST", secret = "s3cret-fictional", token = "")),
@@ -68,7 +69,7 @@ test_that("a temporary key (ASIA) without its session token is not saved; a save
   expect_null(.ai_api_last_test("aws"))
 })
 
-test_that("a keyring that refuses: nothing is kept, and the message holds no value", {
+test_that("6-6-3-1-1: a keyring that refuses: nothing is kept, and the message holds no value", {
   local_aws_home()
   ring <- local_fake_ring()
   .ai_api_key_store("aws", fake_aws(900L))
@@ -81,7 +82,7 @@ test_that("a keyring that refuses: nothing is kept, and the message holds no val
   expect_identical(.ai_api_secret("aws")$where, "none")
 })
 
-test_that("tfl_ai_api_key_set() asks for the three with hidden input, and needs an interactive session", {
+test_that("6-6-3-1-1: tfl_ai_api_key_set() asks for the three with hidden input, and needs an interactive session", {
   local_aws_home()
   ring <- local_fake_ring()
   expect_identical(names(formals(tfl_ai_api_key_set)), "name")
@@ -134,7 +135,7 @@ test_that("6-6-2-4-1: expired AWS keys are said as expired, not as auth refused;
   expect_identical(.ai_settings_stage("expired", ja), "AWS のキーの有効期限が切れています")
 })
 
-test_that("6-6-3-3: a run and a job with the keyring's AWS keys leave the values in no file, option or message", {
+test_that("6-6-3-3, 6-6-1-13-1: a run and a job with the keyring's AWS keys leave the values in no file, option or message", {
   skip_on_cran()
   skip_if_not_installed("haven")
   d <- api_study()
@@ -182,4 +183,29 @@ test_that("6-6-3-3: a run and a job with the keyring's AWS keys leave the values
     expect_false(grepl(v, opts, fixed = TRUE))
     expect_false(any(grepl(v, msgs, fixed = TRUE)))
   }
+})
+
+test_that("6-6-3-1-3: no keyring entry without a connection: deleting a connection, or saving it with another auth, deletes its key", {
+  local_aws_home()
+  ring <- local_fake_ring()
+  tfl_ai_api_connection_save("b", "bedrock", region = "us-east-1")
+  .ai_api_key_store("b", "bearer-fictional-token")
+  .ai_api_key_store("aws", fake_aws(4000L))
+  expect_length(ring$stored, 4L)
+  tfl_ai_api_connection_delete("aws")
+  expect_identical(names(ring$stored), "b")
+  # the same name again: no key
+  tfl_ai_api_connection_save("aws", "bedrock_runtime", model = "jp.anthropic.claude-sonnet-5-5",
+                             region = "ap-northeast-1", auth = "sigv4")
+  expect_identical(tfl_ai_api_key_where("aws"), "none")
+  # saved again as it is: the key stays; with another auth: gone
+  tfl_ai_api_connection_save("b", "bedrock", region = "us-east-1")
+  expect_identical(tfl_ai_api_key_where("b"), "keyring")
+  tfl_ai_api_connection_save("b", "bedrock", region = "us-east-1", auth = "sigv4")
+  expect_length(ring$stored, 0L)
+  # a broken set (a part beyond the head's count) goes too
+  .ai_api_key_store("aws", fake_aws(900L))
+  ring$stored[["aws#aws-token-2"]] <- "left-over"
+  tfl_ai_api_connection_delete("aws")
+  expect_length(ring$stored, 0L)
 })

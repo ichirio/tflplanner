@@ -1038,7 +1038,7 @@ tfl_ai_api_run <- function(study_dir, requests = NULL, connection = NULL, dry_ru
                       })
       out[i, names(one)] <- one
       if (is.function(job$on_request)) job$on_request(i + 1L, out, runs)
-      # the AWS keys expired: the rest is not tried, one failure after
+      # 6-6-1-13-1: the AWS keys expired: the rest is not tried, one failure after
       # another -- it is sent again ("send the rest") once new keys are in
       if (!is.null(runs$expired)) {
         left <- seq_len(nrow(q)) > i
