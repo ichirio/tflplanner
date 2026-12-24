@@ -20,7 +20,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.align = "center",
 | `data:`（任意） | 帳票自身のデータ行（`id`・`from`・`population`・`where`・`then` …）。テンプレートの行と同じ `id` の行は、その行に足す・変える |
 | `content:`（任意） | 帳票自身の項目（関数呼び出し 1 つが 1 項目）。テンプレートの項目の後、描画（`rtfplot()`）の前に入る |
 
-例：サンプル試験 SAMPLE-01 の皮膚障害までの時間の KM 曲線を、65 歳以上で描き、180 日に縦線を引く。
+例：サンプル試験 DMY-001-SAMPLE の皮膚障害までの時間の KM 曲線を、65 歳以上で描き、180 日に縦線を引く。
 
 ```yaml
 id: F-14-2-5
@@ -106,8 +106,8 @@ cat(readLines(file.path(s$path, "spec/outputs/F-14-2-5.yml")), sep = "\n")
 p <- s$planner
 o <- tflspec::tfl_resolve_output(p$spec$outputs[["F-14-2-5"]], p$spec$study)
 adam <- file.path(s$path, "data/adam")
-d <- list(adsl = readRDS(file.path(adam, "adsl.rds")),
-          adtte = readRDS(file.path(adam, "adtte.rds")))
+d <- list(adsl = haven::read_xpt(file.path(adam, "adsl.xpt")),
+          adtte = haven::read_xpt(file.path(adam, "adtte.xpt")))
 tflspec::tfl_content_run(o, d, study = p$spec$study)
 ```
 
