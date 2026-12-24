@@ -8,8 +8,6 @@ skip_on_cran()
 # a study with tflspec's fictional ADaM data and a series template report
 gc717_study <- function(home, id, args) {
   skip_if_not_installed("cards")
-  need <- c("tfl_arg_defs", "tfl_ai_study_init")
-  skip_if_not(all(need %in% getNamespaceExports("tflspec")), "this tflspec has no series templates")
   skip_if_not(tryCatch(is.data.frame(tflspec::tfl_arg_defs(template = "tflspec_v1/t_summary")),
                        error = function(e) FALSE), "this tflspec has no series templates")
   d <- file.path(studies_root(home), id)
@@ -305,5 +303,31 @@ test_that("#717 item 8: the notice of making the ARD is closed when the work end
     expect_setequal(pg$closed, pg$open)
     session$setInputs(ard_preview = 3)
     expect_setequal(pg$closed, pg$open)
+  })
+})
+
+test_that("a report's own empty list ([]) is drawn as an empty field: opening the report writes nothing", {
+  home <- local_home()
+  id <- gc717_study(home, "G717L", list(population = "SAF", by = "TRT01A", continuous = "AGE"))
+  s <- suppressMessages(open_study(file.path(studies_root(home), id), home = home))
+  s$planner <- suppressWarnings(.spec_add_output(s$planner, tflspec::tfl_output(
+    "L-717-1", "listing", template = list(name = "tflspec_v1/l_records", args = list(
+      population = "SAF", from = "ADAE", listing_cols = list("AEDECOD"), subject_vars = list())))))
+  suppressMessages(save_study(s))
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    args <- function() .tpl_of(rv$p, "L-717-1")$args
+    expect_identical(args()$subject_vars, list())
+    session$setInputs(target = "L-717-1", nav = "make", step = "lf", content_nav = "content")
+    invisible(suppressMessages(tpl_cards_html(output, "tpl_card_lf")))
+    was <- rv$p
+    # (what the page says back once the field is drawn)
+    session$setInputs(`tpl_tflspec_v1_l_records__subject_vars` = "")
+    session$setInputs(`tpl_tflspec_v1_l_records__subject_vars` = character())
+    expect_identical(args()$subject_vars, list())
+    expect_identical(rv$p, was)
+    # a variable picked: an edit
+    session$setInputs(`tpl_tflspec_v1_l_records__subject_vars` = "SEX")
+    expect_identical(as.character(unlist(args()$subject_vars)), "SEX")
   })
 })

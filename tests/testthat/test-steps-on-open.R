@@ -82,3 +82,40 @@ test_that("a save with the other steps never opened writes the edit; a discard s
     expect_false(grepl("Not kept", card("content"), fixed = TRUE))
   }))
 })
+
+test_that("a report opened shows its card first: its table is made once that is on the page", {
+  skip_on_cran()
+  home <- local_home()
+  s <- late_study(home)
+  s$planner <- .spec_add_output(s$planner, tflspec::tfl_set_report_set(tflspec::tfl_output(
+    "T-LATE2", "table", label = "AEs again",
+    template = list(name = "tflspec_v1/t_shift", args = list(population = "SAF", by = "TRT01A"))), "SAF"),
+    label = "AEs again", population = "SAF")
+  s <- suppressWarnings(suppressMessages(save_study(s, home = home)))
+  made <- character()
+  # (the table made, whatever comes of it)
+  local_mocked_bindings(.preview_by_content = function(...) TRUE, .table_dataset_lines = function(...) {
+    made <<- c(made, "table")
+    stop("no table")
+  })
+  withr::local_options(tflplanner.steps_late = TRUE)
+  suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    session$setInputs(target = "T-LATE", nav = "make", step = "content", content_nav = "content")
+    # (its own table, made in the flush after)
+    session$flushReact()
+    made <<- character()
+    # (what the page has when the first draw is sent)
+    at <- NULL
+    session$onFlushed(function() at <<- length(made), once = TRUE)
+    session$setInputs(target = "T-LATE2")
+    expect_identical(at, 0L)
+    expect_match(paste(output$tpl_card$html, collapse = ""), "tpl_bound_", fixed = TRUE)
+    session$flushReact()
+    expect_gt(length(made), 0L)
+    # the page step's picture is the table: made with it
+    session$setInputs(step = "page")
+    made <<- character()
+    session$setInputs(target = "T-LATE")
+    expect_gt(length(made), 0L)
+  }))
+})

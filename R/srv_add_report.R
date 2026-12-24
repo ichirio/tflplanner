@@ -664,7 +664,11 @@
     if (.tpl_flag_off_drawn(type, val, shown, input[[paste0(tpl_iid(name, a), "__none")]])) return()
     if (.tpl_table_none_drawn(type, val, shown)) return()
     list_key <- function(z) .tpl_list_text(z, prm) %||% .tpl_yaml_block(z)
-    same <- if (!is.na(su <- .same_unset(val, shown))) su else if (identical(type, "table")) {
+    # (a report's own empty list, `[]`, is drawn as an empty field too)
+    empty <- function(z) is.null(z) || (!length(z) && !.is_unset(z))
+    same <- if (!is.na(su <- .same_unset(val, shown))) su else if (empty(val) && empty(shown)) {
+      TRUE
+    } else if (identical(type, "table")) {
       identical(.tpl_table_key(val, prm), .tpl_table_key(shown, prm))
     } else if (type %in% c("list", "columns")) {
       identical(list_key(val), list_key(shown))

@@ -518,9 +518,20 @@
   # (the last table made for each template report: shown dimmed while its
   # ARD is outdated)
   last_pv <- new.env(parent = emptyenv())
+  # A report just opened: its card is drawn first, and its table once that
+  # card is on the page (the page step's picture is the table: no wait there)
+  pv_wait <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(current(), {
+    id <- current()
+    if (on_page() || !tpl_late()) return()
+    pv_wait(id)
+    session$onFlushed(function() if (!session$isClosed()) pv_wait(NULL), once = TRUE)
+    # (before the preview's debounce, 100, asks for the table)
+  }, priority = 101)
   preview <- shiny::reactive({
     id <- current()
     shiny::req(!is.null(id), identical(report_info(rv$p, id)$type, "table"))
+    if (identical(pv_wait(), id)) return(list(id = id, waiting = TRUE))
     rv$ard_ver
     # (a template report with a required value empty: said, not tried)
     miss <- .tpl_missing_report(rv$p, id)
@@ -576,7 +587,7 @@
   preview_now <- shiny::reactive({
     id <- current()
     pv <- preview_d()
-    if (!identical(pv$id, id)) pv <- preview()
+    if (!identical(pv$id, id) || isTRUE(pv$waiting)) pv <- preview()
     pv
   })
   # the page step's picture reads it here: a table made again with nothing
