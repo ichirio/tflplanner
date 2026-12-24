@@ -1,0 +1,123 @@
+# The groups of a template's arguments: what each of them shapes.  A group is
+# an object of the argument's own step -- a data row, an analysis, a function
+# of the content -- read from where "{name}" stands in the definition,
+# directly or by way of its `derive:`.  No template says a group of its own.
+
+# The names a value of a definition reads: "{name}" (not "{{name}}", a token
+# of the report's own), in its texts and its keys
+.tpl_reads <- function(x) {
+  if (is.list(x)) return(unique(c(.tpl_reads(names(x)), unlist(lapply(unname(x), .tpl_reads)))))
+  x <- as.character(unlist(x))
+  m <- regmatches(x, gregexpr("(?<![{])[{][A-Za-z][A-Za-z0-9_.]*[}](?![}])", x, perl = TRUE))
+  unique(gsub("[{}]", "", as.character(unlist(m))))
+}
+
+# ... of a derived value: an `each:` entry's own names ({id}, {where}: the
+# columns of the rows it goes through) are no arguments
+.tpl_reads_derived <- function(d, cols) {
+  out <- .tpl_reads(d)
+  if (is.list(d) && !is.null(d$each)) {
+    from <- .tpl_reads(d$each)
+    out <- setdiff(out, setdiff(c("item", "index", unlist(cols[from])), from))
+  }
+  out
+}
+
+# The group of each argument of `def` (tflspec's record of a definition):
+# a named character vector, "<step>:<id>" of the one object of its step it
+# shapes, "common" when it shapes several of them, or none of its own step.
+# An object made only when an argument asks for it (`when:`) leaves an
+# argument with the object that is always there.
+.tpl_arg_groups <- function(def) {
+  prm <- def$params
+  der <- def$derive
+  cols <- lapply(prm, function(x) names(x$columns))
+  full <- function(x, seen = character()) {
+    r <- unique(x)
+    more <- setdiff(intersect(r, names(der)), seen)
+    unique(c(intersect(r, names(prm)), unlist(lapply(more, function(k) {
+      full(.tpl_reads_derived(der[[k]], cols), c(seen, more))
+    }))))
+  }
+  obj <- .tpl_objects(def)
+  uses <- lapply(obj$entry, function(e) full(.tpl_reads(e)))
+  vapply(names(prm), function(a) {
+    k <- which(obj$step == as.character(prm[[a]]$step %||% "")[1L] & vapply(uses, function(u) a %in% u, NA))
+    if (length(k) > 1L && !all(obj$when[k])) k <- k[!obj$when[k]]
+    k <- unique(obj$key[k])
+    if (length(k) == 1L) k else "common"
+  }, "")
+}
+
+# The objects a definition makes, in its order: a data frame of `step`,
+# `key` ("<step>:<id>"), `id`, `fn` (a content item's function), `label` (as
+# the definition says it), `when` (made only when an argument asks) and
+# `entry`
+.tpl_objects <- function(def) {
+  one <- function(step) {
+    lapply(Filter(is.list, def[[step]] %||% list()), function(e) {
+      fn <- if (identical(step, "content")) setdiff(names(e), c("id", "when"))[1L]
+      id <- as.character(e[["id"]] %||% fn)[1L]
+      list(step = step, id = id, fn = fn %||% NA_character_,
+           label = as.character(unlist(e$label) %||% NA)[1L], when = !is.null(e$when), entry = e)
+    })
+  }
+  x <- c(one("data"), one("analysis"), one("content"))
+  get <- function(k, kind) vapply(x, function(o) o[[k]], kind)
+  out <- data.frame(step = get("step", ""), id = get("id", ""), fn = get("fn", ""),
+                    label = get("label", ""), when = get("when", NA))
+  out$key <- paste0(out$step, ":", out$id)
+  out$entry <- lapply(x, function(o) o$entry)
+  out
+}
+
+# The groups of the arguments `nm` drawn in one step, in order: the common
+# ones first, then an object at a time as the definition has them.  A list of
+# list(key, args, id, title): the words of the heading and the id after them.
+.tpl_group_list <- function(def, nm, lang = "en") {
+  t <- function(x) tr(x, lang)
+  g <- .tpl_arg_groups(def)[nm]
+  g[is.na(g)] <- "common"
+  obj <- .tpl_objects(def)
+  keys <- c("common", unique(obj$key))
+  lapply(keys[keys %in% g], function(k) {
+    o <- obj[match(k, obj$key), ]
+    fn <- !is.na(o$fn)
+    title <- if (identical(k, "common")) t("Common") else if (fn) t(.tpl_fn_words[[o$fn]] %||% o$fn) else
+      if (!is.na(o$label)) t(o$label) else o$id
+    list(key = k, args = names(g)[g == k], title = title, when = isTRUE(o$when),
+         id = if (!identical(k, "common")) if (fn) o$fn else o$id)
+  })
+}
+
+# What a content function's arguments shape, in a word
+.tpl_fn_words <- c(
+  table_plan = "Rows and columns", plan_cells = "Cells", plan_sort = "Order of the rows",
+  plan_labels = "Labels of the rows", plan_col_header = "Column header", plan_total = "Total column",
+  plan_compare = "Comparison columns", plan_columns = "Columns", plan_nest = "Rows under each other",
+  plan_paginate_rows = "Pages", plan_paginate_group = "Pages", plan_paginate_cols = "Pages across",
+  plan_empty = "No record", normalize_ard = "Rows of the ARD", plan_append = "Summary rows")
+
+# The arguments of a step, a frame a group: its heading, the arguments kept on
+# top (`up`), the others folded in it (`low`).  `row(a, upper)` draws one.
+.tpl_groups_ui <- function(groups, up, row, open = function(key) FALSE, lang = "en") {
+  t <- function(x) tr(x, lang)
+  lapply(groups, function(g) {
+    top <- intersect(g$args, up)
+    low <- setdiff(g$args, up)
+    fold <- paste0("tpl_open_", gsub("[^A-Za-z0-9]", "_", g$key))
+    shiny::div(
+      class = "rp-card rp-card-open rp-arg-group", `data-group` = g$key,
+      shiny::div(class = "rp-card-head",
+                 shiny::tags$span(class = "rp-card-title", g$title),
+                 if (length(g$id)) shiny::tags$span(class = "rp-group-id", paste0("(", g$id, ")"))),
+      shiny::div(
+        class = "rp-card-body",
+        lapply(top, row, upper = TRUE),
+        if (length(low)) shiny::tags$details(
+          class = "mt-1", open = if (isTRUE(open(fold))) NA,
+          ontoggle = sprintf("Shiny.setInputValue('%s', this.open)", fold),
+          shiny::tags$summary(class = "small", sprintf("%s (%d)", t("More settings"), length(low))),
+          shiny::div(class = "mt-2", lapply(low, row, upper = FALSE)))))
+  })
+}

@@ -22,6 +22,7 @@
 .rp-card.rp-card-open > .rp-card-head .rp-card-toggle::before { content: '\\25be'; }
 .rp-card-title { font-weight: 600; }
 .rp-card[data-path] > .rp-card-head { cursor: pointer; }
+.rp-group-id { font-family: Consolas, 'Courier New', monospace; font-size: 12px; color: #6b7280; }
 .rp-card-req { font-size: 11px; color: #9ca3af; font-weight: normal; }
 .rp-card-sep { display: flex; align-items: center; gap: .5rem; margin: .7rem 0 .4rem;
   font-size: 11.5px; color: #6b7280; letter-spacing: .02em; }

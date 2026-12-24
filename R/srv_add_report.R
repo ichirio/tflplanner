@@ -1250,6 +1250,14 @@
       g <- .tpl_card_groups(prm[nm], args, chg)
       up <- g$up
       low <- g$low
+      def <- if (all(secs %in% c("ard", "content"))) {
+        tryCatch(tflspec::.tpl_def(tp$name, study$dir), error = function(e) NULL)
+      }
+      if (!is.null(def)) {
+        return(shiny::tagList(.tpl_groups_ui(
+          .tpl_group_list(def, nm, lang), up, row,
+          open = function(k) shiny::isolate(input[[k]]), lang = lang)))
+      }
       key <- paste0("tpl_open_", secs[1L])
       shiny::tagList(
         if (!is.null(head)) shiny::h6(class = "mt-2 mb-1", head),
