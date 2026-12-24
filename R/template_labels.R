@@ -43,7 +43,7 @@
   term = "Term variable",
   analysis_id = "Analysis ID",
   analysis_label = "Analysis label",
-  sort_by = "Column that orders terms",
+  sort_by = "How the rows are ordered",
   param = "Parameter",
   visit = "Visit",
   response = "Response variable",
@@ -147,7 +147,7 @@
   worst_by = "Worst order by parameter",
   percent_of = "Percent of",
   missing_label = "Missing row label",
-  total_label = "All-subjects row label",
+  total_label = "Total column heading",
   page_by = "Variable that starts a page",
   header_n = "N= in the arm headings",
   page_heading = "Heading of each page",
@@ -259,6 +259,9 @@
   "The variables that divide the listing (by_break); the records are ordered by them first. Empty for one listing." =
     "Variables that divide the listing",
   "the Total column's heading" = "Total column heading",
+  # (missing_label: a row's label in t_summary and t_shift, a page's heading here)
+  "The heading of the last page of the subjects with no value of page_by." =
+    "Heading of the page of subjects with no value",
   # (analysis_ids: "of each depth" is t_hierarchy's; demog's and
   # t_summary's are per variable, t_shift's per parameter)
   "An analysis id for each variable; empty for the variable's name." = "Analysis ID of each variable",
@@ -267,6 +270,7 @@
   "The subgroup rows, one a subgroup level, after the ALL row." = "Subgroup rows",
   "The group variable; one curve a group." = "Variable that splits the curves",
   "The group variable; a line a group (ADSL's, added to rec_sub)." = "Variable that splits the lines",
+  "The group variable; a colour a group (ADSL's, added to rec_sub)." = "Variable that colours the points",
   "The treatment variable compared." = "Group",
   "The breaks of the time axis (and the times of the number at risk); none - every 3 months, 4 weeks, 1 year or 7 days by the time unit, a longer step when there would be more than 12 steps." = "Time axis ticks"
 )

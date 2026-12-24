@@ -122,6 +122,10 @@
     hit <- get0(key, envir = .arg_defs_cache, inherits = FALSE)
     if (!is.null(hit) && identical(hit$defs, defs)) return(hit$params)
     p <- .tpl_params_from_defs(defs)
+    # (a header no automatic one stands behind: written in the plain table)
+    for (a in names(p)[vapply(p, .tpl_is_header, NA)]) {
+      p[[a]]$no_auto <- !.tpl_gives_header(name, .tpl_study_dir())
+    }
     assign(key, list(defs = defs, params = p), envir = .arg_defs_cache)
     return(p)
   }
@@ -1137,6 +1141,16 @@
   if (!is.na(key) && nzchar(key) && is.list(values)) values[[key]]
 }
 
+# A parameter whose default is a `!series` value, with that value as its
+# default: a field shows what applies (canon 11-19), and a value sent back as
+# shown is no edit.  A table's stays its own: it shows the series' rows light
+.tpl_series_default <- function(prm, study, name) {
+  if (is.null(prm$default) && length(prm$series) && !identical(.tpl_type(prm), "table")) {
+    prm$default <- .tpl_series_value(study, name, prm)
+  }
+  prm
+}
+
 # ... all the values of the template's series (NULL: of no series)
 .tpl_series_values <- function(study, name) {
   if (!is.character(name) || !grepl("/", name, fixed = TRUE)) return(NULL)
@@ -1857,7 +1871,13 @@ $(document).on('shiny:connected', function() {
     og <- .tpl_arg_origin(p$spec$study, prm, args, .tpl_filled(p, output_id))
     if (identical(og$from, "study")) sv <- og$study
   }
-  sv %||% prm$default
+  sv %||% prm$default %||% .tpl_series_shown(p$spec$study, .tpl_of(p, output_id)$name, prm)
+}
+
+# The value a field shows for a `!series` default: the series' own (a
+# table's rows show it themselves, light: tpl_widget())
+.tpl_series_shown <- function(study, name, prm, ...) {
+  if (length(prm$series) && !identical(.tpl_type(prm), "table")) .tpl_series_value(study, name, prm, ...)
 }
 
 # A template report as tflspec resolves it (tfl_resolve_output(); NULL when

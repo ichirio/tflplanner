@@ -128,6 +128,20 @@ arg_more <- function(id, fn, used = character(), schema = NULL, lang = "en",
 
 # ---- where a value came from ---------------------------------------------------
 
+# The files the badges drawn now say in their titles, by the mark's kind
+# ("template", "own"): set for the drawing of `expr` (a card)
+.badge_files <- new.env(parent = emptyenv())
+.with_badge_files <- function(tips, expr) {
+  old <- .badge_files$tips
+  on.exit(.badge_files$tips <- old)
+  .badge_files$tips <- tips
+  expr
+}
+.badge_file <- function(kind) {
+  x <- .badge_files$tips
+  if (kind %in% names(x)) x[[kind]]
+}
+
 # The mark of an item's or a value's source: own has none; `defaults` the
 # study's defaults, `standards` the company standards, `pattern:<name>` a
 # pattern, `template:<name>` a template, `ard` taken from the ARD (changed,
@@ -140,7 +154,8 @@ from_badge <- function(from, lang = "en", own = NULL) {
   # none otherwise
   if (identical(from, "own")) {
     if (is.null(own)) return(NULL)
-    return(shiny::tags$span(class = "rp-badge rp-badge-own", `data-from` = "own", t(own)))
+    return(shiny::tags$span(class = "rp-badge rp-badge-own", `data-from` = "own",
+                            title = .badge_file("own"), t(own)))
   }
   kind <- sub(":.*$", "", from)
   name <- if (grepl(":", from, fixed = TRUE)) sub("^[^:]*:", "", from) else NULL
@@ -152,7 +167,7 @@ from_badge <- function(from, lang = "en", own = NULL) {
                  ard = t("From the ARD"),
                  from)
   shiny::tags$span(class = paste("rp-badge", paste0("rp-badge-", kind)), `data-from` = from,
-                   title = if (!is.null(name)) name else NULL, text)
+                   title = .badge_file(kind) %||% name, text)
 }
 
 # ---- Code line <-> card -----------------------------------------------------------
