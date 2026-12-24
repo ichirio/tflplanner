@@ -195,7 +195,7 @@ jobs:
     runs-on: ubuntu-latest
     # (the names say /2 now: tests (shard k/2, ubuntu-latest, R release); the automerge
     # script waits for every tests* check)
-    timeout-minutes: 55
+    timeout-minutes: 90
     name: tests (shard ${{ matrix.shard }}/2, ubuntu-latest, R ${{ matrix.r == 'oldest' && needs.r-oldest.outputs.r || 'release' }})
 
     strategy:

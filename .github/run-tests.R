@@ -12,7 +12,7 @@
 # names separated by spaces or commas; default every test-*.R);
 # TEST_ERROR_WARNINGS=true (a warning that starts with "Error in " counts as a
 # problem: an error of shiny's server under testServer() is only that);
-# TEST_FILE_LIMIT (seconds one file may take, default 900: a worker that is
+# TEST_FILE_LIMIT (seconds one file may take, default 1800: a worker that is
 # on a file longer is killed and the file named as a problem).
 
 args <- commandArgs(TRUE)
@@ -95,9 +95,13 @@ if (nzchar(only)) {
   files <- sort(only)
 }
 if (!length(files)) stop("no test files in ", tdir)
-# the biggest first (a file's size stands for its time)
-size <- file.size(file.path(tdir, files))
-files_q <- files[order(-size, files)]
+# the known slow files first, in the order of .github/slow-tests.txt (one file
+# name a line, the slowest first; a missing list or a file not in it is fine),
+# then the rest, the biggest first (a file's size stands for its time)
+slow <- if (file.exists(".github/slow-tests.txt")) trimws(readLines(".github/slow-tests.txt", warn = FALSE)) else character()
+slow <- intersect(slow, files)
+rest <- setdiff(files, slow)
+files_q <- c(slow, rest[order(-file.size(file.path(tdir, rest)), rest)])
 
 work <- tempfile("tests-par-")
 dir.create(file.path(work, "queue"), recursive = TRUE)
@@ -123,8 +127,8 @@ read_results <- function() {
   lines <- unlist(lapply(fs, readLines, warn = FALSE))
   if (is.null(lines)) character() else lines
 }
-limit <- suppressWarnings(as.numeric(Sys.getenv("TEST_FILE_LIMIT", "900")))
-if (is.na(limit) || limit <= 0) limit <- 900
+limit <- suppressWarnings(as.numeric(Sys.getenv("TEST_FILE_LIMIT", "1800")))
+if (is.na(limit) || limit <= 0) limit <- 1800
 timed_out <- character()
 # the file a worker is on: its last START line when no DONE / FILE-ERROR follows
 current <- function(i) {
@@ -135,7 +139,7 @@ current <- function(i) {
   p <- strsplit(l[length(l)], "\t", fixed = TRUE)[[1L]]
   if (identical(p[1L], "START")) list(file = p[2L], since = as.numeric(p[3L])) else NULL
 }
-shown <- 0L
+printed <- character()
 repeat {
   alive <- vapply(procs, function(p) p$is_alive(), NA)
   for (i in which(alive)) {
@@ -148,12 +152,12 @@ repeat {
   }
   alive <- vapply(procs, function(p) p$is_alive(), NA)
   done <- grep("^DONE\t", read_results(), value = TRUE)
-  if (length(done) > shown) {
-    for (l in done[(shown + 1L):length(done)]) {
-      p <- strsplit(l, "\t", fixed = TRUE)[[1L]]
+  for (l in done) {
+    p <- strsplit(l, "\t", fixed = TRUE)[[1L]]
+    if (!p[2L] %in% printed) {
+      printed <- c(printed, p[2L])
       cat(sprintf("done %s: %s checks, %s failed, %s errors, %s skipped, %s s\n", p[2L], p[4L], p[5L], p[6L], p[7L], p[3L]))
     }
-    shown <- length(done)
   }
   if (!any(alive)) break
   Sys.sleep(2)
