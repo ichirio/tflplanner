@@ -192,3 +192,12 @@ test_that("the Japanese app says Listing, as the report types (no second word)",
   st <- .strings()
   expect_false(any(grepl("\u4e00\u89a7\u8868", st$ja)))
 })
+
+test_that("a statistic is missed only for a variable whose cells are its kind's", {
+  st <- list(variables = data.frame(variable = c("AGE", "OS_HR"), kind = "continuous"),
+             templates = c(Mean = "{mean:.1f}"), cat_format = "n_pct", pct_decimals = 1L)
+  expect_identical(unname(.kind_templates(st, "OS_HR")), "{mean:.1f}")
+  # (every variable has cells of its own -- plan_cells(OS_HR = ): the kind's print nothing)
+  expect_null(.kind_templates(st, c("AGE", "OS_HR")))
+  expect_identical(.missing_stats(.kind_templates(st), "estimate"), "mean")
+})

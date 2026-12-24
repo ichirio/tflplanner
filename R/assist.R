@@ -744,6 +744,15 @@ header_presets <- function() {
   if (length(l) == 1L && !is.na(l) && nzchar(l)) l else key
 }
 
+# the cells' templates a table prints by its variables' kinds: a continuous
+# one's rows, a categorical one's -- each only when it has a variable of that
+# kind without cells of its own (`own`: those that have, plan_cells(OS_HR = ))
+.kind_templates <- function(st, own = character()) {
+  kinds <- st$variables$kind[!st$variables$variable %in% own]
+  c(if (any(kinds %in% "continuous")) unlist(st$templates),
+    if (any(kinds %in% "categorical")) .cat_template(st$cat_format, st$pct_decimals))
+}
+
 # tokens a template names that the ARD lacks
 .missing_stats <- function(templates, stats) {
   tok <- unlist(regmatches(templates, gregexpr("[{][^{}:]+", templates)))
