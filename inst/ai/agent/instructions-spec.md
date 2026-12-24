@@ -30,7 +30,8 @@ report's skeleton and nothing of its look:
   template is the one the TOC or the request names (a SAS template name: a
   template of that name, else the nearest; say which under `ai: confirm`),
   else the series' template that fits the report's purpose, else the series'
-  most basic template (`<series>/standard_<kind>`) with the report written as
+  basic templates (`<series>/page_standard` and `<series>/style_table`, or
+  `style_figure`) with the report written as
   its own items -- `content:` with `table_plan` (`cols`, `rows`, `label`) and
   `plan_cells`, and nothing else -- or the nearest template, the page
   differences as override cards after the report's own items.  Take a
@@ -86,8 +87,8 @@ report's skeleton and nothing of its look:
   `plan_cells: {categorical: ...}`.  When they agree, write none;
 - **the N under the arm**: when the shell's column headers show
   `(N=xx)` under each arm and `study_facts.md` says the study's header
-  has no N (and the template's own header does not have it -- `param_change`
-  and `shift` have it -- and each arm heads one value column, not a Value
+  has no N (and the template's own header does not have it -- `t_by_visit`
+  and `t_shift` have it -- and each arm heads one value column, not a Value
   and a Change column under it), write this
   one item, nothing more of the header: `plan_col_header: {header: [{line:
   "1", cols: .values, span: each, text: "{col}\n(N={n})"}]}`.  The N is
@@ -307,7 +308,7 @@ needs that variable in `by`.
 - **Digits that differ by parameter** (an example, a lab table: ALT one
   decimal, BILI three; the digits are the define's or the shell's): by the parameter as the ARD holds it -- the variable the
   analyses' `by` names, each value its code as the data has it, not the
-  label a code list or `param_labels` prints.  On the `param_change`
+  label a code list prints.  On the `t_by_visit`
   template, its `formats` argument by the parameter's code (`PARAMCD`):
   `formats: {ALT: {mean: 1, sd: 2, median: 1, min: 0, max: 0}, BILI:
   {mean: 2, sd: 3, median: 2, min: 1, max: 1}}` -- a parameter it leaves
@@ -316,7 +317,7 @@ needs that variable in `by`.
   item, on a template or a report SPEC: `plan_digits: {PARAMCD: {ALT: {mean:
   1, sd: 2}, BILI: {mean: 2, sd: 3}}}`, the key a variable of the
   analyses' `by` (`PARAM: {...}` matches nothing when the analyses are by
-  `PARAMCD`, as `param_change`'s and `shift`'s are, and stops the build).
+  `PARAMCD`, as `t_by_visit`'s and `t_shift`'s are, and stops the build).
   A report SPEC's own cells: guarded cell templates, one a parameter, the
   last one for the rest -- `plan_cells: {continuous: [!r 'PARAMCD ==
   "ALT" ~ "{mean:.1f} ({sd:.2f})"', !r 'PARAMCD == "BILI" ~ "{mean:.3f}
@@ -329,7 +330,7 @@ needs that variable in `by`.
   "BILI"`, not `"Bilirubin (umol/L)"`); a guard on the label matches
   nothing and every row takes the last template.  `plan_digits` by a
   value gives digits only to a cell written without them (`{mean}
-  ({sd})`), as `param_change`'s are; a cell with its own (`{mean:.1f}`)
+  ({sd})`), as `t_by_visit`'s are; a cell with its own (`{mean:.1f}`)
   keeps them.
 - **Every row the shell shows** (Race's Multiple, ECOG 0 to 3): each
   value in `codelists` (value and label, in the shell's order) -- a value
@@ -338,8 +339,8 @@ needs that variable in `by`.
   ECOG performance status, n (%)`), in the template's `labels` -- without
   it the heading is the variable's name.
 - **A title line that changes with the page** ("Parameter: <PARAM>", one
-  parameter a page): the templates `param_change` and `shift` do it
-  themselves (`page_by`, `page_heading`); else `plan_paginate_rows: {page_by: [PARAMCD], heading:
+  parameter a page): the templates `t_by_visit` and `t_shift` do it
+  themselves (`param_var`, `page_heading`); else `plan_paginate_rows: {page_by: [PARAMCD], heading:
   "Parameter: {PARAM}", heading_at: title}` -- the heading goes under the
   report's titles on each page, as their last line.  A shell with the
   Parameter line **above** the population line writes it where it is, a
@@ -385,7 +386,8 @@ Group: {RENALGR}"`.
   `content` (the instructions' item list), after the first table's items.
 - **PK concentrations by subject with their summary** (a row a subject
   `ID/Age/Sex`, the time points across, BLQ; N, Mean, SD ... under them, a
-  page an analyte and arm): the series has no template for it; write the
+  page an analyte and arm): the template `tflspec_v1/t_pk_conc` does it (its
+  `from`, `across`, `by`, `param_var`, `value`, `blq`); else write the
   report on `[<series>/page_standard, <series>/style_table]` with its own `data`, `analysis` and
   `content` items, the page groups by `page_by` (the shell says the rest).
 - **A shift table of counts** (baseline category down, worst post-baseline
@@ -393,8 +395,9 @@ Group: {RENALGR}"`.
   `from`, `by`, `baseline`, `post`, `param_var`) counts a subject once a
   parameter, with a row for the subjects with no baseline category
   (`missing_row`) and a page a parameter; the records the study counts (the
-  parameters, the records after baseline) are the report's own row over
-  the template's: `data: [{id: rec_sub, where: !r ...}]`.
+  parameters, the records after baseline) are the report's own row of the
+  same id: `data: [{id: rec_sub, where: !r ...}]` (its `where` is added to
+  the template's condition; both hold).
 - **A shift table with percents of the Total row** (the % of the arm's
   subjects with a post-baseline value for the parameter, the Missing row
   among them): the template `tflspec_v1/t_shift` with a cell with `{p}`:
@@ -416,7 +419,7 @@ Group: {RENALGR}"`.
 
 - **A figure's time axis**: its label carries the unit, `Time (Months)`
   (the data's `AVALU`), never `Time` alone.  A template's own argument
-  (`censor_marks`, `risk_table`) says what the figure shows.  A figure
+  (`censor_mark`, `risktable`) says what the figure shows.  A figure
   from a series template (`tflspec_v1/f_km`) reads no `plot:`: the look
   the shell asks for is the template's arguments under `template:`
   (`x_label`, `y_label`, `x_max`, `y_max`, `legend_position`).  Set one
