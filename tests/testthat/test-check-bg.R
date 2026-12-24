@@ -196,6 +196,22 @@ test_that("a column the data lacks is one row, the check's, once its report is c
   expect_identical(.check_drop_same(r, character()), r)
 })
 
+test_that("a report with no label is one row, the check's, once it is checked", {
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  f <- list.files(file.path(s$path, "spec", "outputs"), "^F-14-2-4[.]yml$", recursive = TRUE, full.names = TRUE)
+  x <- readLines(f, encoding = "UTF-8")
+  writeLines(x[!grepl("^label:", x)], f, useBytes = TRUE)
+  s <- suppressMessages(open_study(s$path))
+  k <- .chk_last(.chk_run(s, new.env()))
+  found <- k$rows[k$rows$output_id %in% "F-14-2-4", ]
+  expect_match(found$message, "no `label:`", fixed = TRUE, all = FALSE)
+  r <- .review_bind(list(.rv_row("R01", output_id = "F-14-2-4", sheet = "titles", args = "F-14-2-4"),
+                         .rv_row("R01", output_id = "T1", sheet = "titles", args = "T1")))
+  expect_identical(.check_drop_same(r, k$places)$output_id, "T1")
+  expect_identical(.check_drop_same(r, character()), r)
+})
+
 test_that("an analysis's error of a template report goes to the analysis step", {
   local_home()
   s <- suppressMessages(sample_study_copy())
