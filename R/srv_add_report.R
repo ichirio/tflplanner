@@ -1179,6 +1179,12 @@
       }
       .tpl_from_badge(t("Default"), "default", t("The function's default"))
     }
+    # (the series' values, read once and only for a `!series` default)
+    series_read <- NULL
+    series_values <- function() {
+      if (is.null(series_read)) series_read <<- list(.tpl_series_values(study, tp$name))
+      series_read[[1L]]
+    }
     # (`lab`: a data row's field it is the value of, R/data_card.R)
     row <- function(a, upper, lab = NULL) {
       x <- .tpl_series_default(prm[[a]], study, tp$name)
@@ -1189,7 +1195,9 @@
       # (`tpl`: an empty one with no default offers the template's suggestion,
       # never filled in -- the add dialog's, moved here, 2-4-1)
       from <- from_of(a)
-      w <- tpl_widget(tpl_iid(tp$name, a), x, args[[a]] %||% sv, params = prm,
+      w <- tpl_widget(tpl_iid(tp$name, a), x,
+                      args[[a]] %||% sv %||% if (is.null(x$default)) .tpl_series_shown(study, tp$name, x, series_values()),
+                      params = prm,
                       args = args, rows = drows, name = tp$name, tpl = tp$name,
                       none = !is.null(nk),
                       # (its marks on the right of the label's line, as a field's switches)
