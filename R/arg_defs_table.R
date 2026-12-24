@@ -589,6 +589,13 @@
     shiny::tags$input(type = "text", class = base, value = text, list = dl, placeholder = ph))
 }
 
+# the classes of a column's cells, its heading's too: its kind, and an id or a
+# label (their widths, and what stands on a line of its own: the style)
+.tbl_col_class <- function(spec, j) {
+  paste0("rp-tbl-k-", spec$kinds[[j]],
+         if (spec$cols[[j]] %in% c("id", "label")) paste0(" rp-tbl-c-", spec$cols[[j]]))
+}
+
 # one row: its cells and its buttons (up, down when the rows move; remove).
 # `ph`: each cell's light candidate (NULL: none); `cand`: a row that is a
 # candidate only (a series value the report does not give: its key light too)
@@ -597,8 +604,7 @@
   shiny::tags$tr(
     class = paste("rp-tbl-row", if (isTRUE(cand)) "rp-tbl-cand"),
     lapply(seq_along(spec$cols), function(j) {
-      shiny::tags$td(class = paste0("rp-tbl-td rp-tbl-k-", spec$kinds[[j]],
-                                    if (spec$cols[[j]] %in% c("id", "label")) paste0(" rp-tbl-c-", spec$cols[[j]])),
+      shiny::tags$td(class = paste("rp-tbl-td", .tbl_col_class(spec, j)),
                      .tbl_cell(spec$kinds[[j]], cells[[j]] %||% "", dls[[j]], spec$choices[[j]], lang,
                                ph = if (length(ph) >= j) ph[[j]]))
     }),
@@ -670,13 +676,16 @@
     lapply(fixed[which], function(cells) {
       shiny::tags$tr(class = "rp-tbl-ro", title = t("From the template"),
                      lapply(seq_len(n), function(j) {
-                       shiny::tags$td(class = paste("rp-tbl-td", if (spec$kinds[[j]] == "r") "rp-mono"),
+                       shiny::tags$td(class = paste("rp-tbl-td", .tbl_col_class(spec, j),
+                                                    if (spec$kinds[[j]] == "r") "rp-mono"),
                                       cells[[j]])
                      }),
                      shiny::tags$td(class = "rp-tbl-tools",
                                     shiny::tags$span(class = "rp-badge rp-badge-template",
                                                      t("From the template"))))
     }))
+  # (a label and an R cell: the R on a line of its own, the style)
+  lined <- "label" %in% spec$cols && "r" %in% spec$kinds
   st <- .tbl_state(spec, value)
   # (a list cell is a selectize the page's script makes: its script and style)
   deps <- if ("list" %in% c(spec$kinds, vapply(spec$extra, function(x) x$kind, ""))) .tbl_selectize_deps()
@@ -688,12 +697,13 @@
     `data-state` = as.character(jsonlite::toJSON(st)),
     `data-none` = t("(none)"),
     shiny::tags$table(
-      class = "table table-sm rp-tbl-table",
+      class = paste0("table table-sm rp-tbl-table", if (lined) " rp-tbl-lined"),
       shiny::tags$thead(shiny::tags$tr(
         lapply(seq_len(n), function(j) {
-          shiny::tags$th(class = if ((identical(spec$shape, "rows") && identical(spec$heads[[j]], spec$cols[[j]])) ||
-                                       identical(spec$kinds[[j]], "r")) "rp-mono",
-                         spec$heads[[j]])
+          mono <- (identical(spec$shape, "rows") && identical(spec$heads[[j]], spec$cols[[j]])) ||
+            identical(spec$kinds[[j]], "r")
+          cls <- c(if (lined) .tbl_col_class(spec, j), if (mono) "rp-mono")
+          shiny::tags$th(class = if (length(cls)) paste(cls, collapse = " "), spec$heads[[j]])
         }),
         shiny::tags$th(class = "rp-tbl-tools"))),
       fixed_body(!after),

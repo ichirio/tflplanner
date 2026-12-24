@@ -555,3 +555,12 @@ test_that("a list<map<string,string>> (t_summary's col_header): its maps in orde
   expect_identical(round_trip("list<map<string,string>>", d, v, ctx = ctx),
                    list(list(.values = "{col}"), list(.values = "(N={n})")))
 })
+
+test_that("a table with a label and an R cell has the R on a line of its own", {
+  spec <- function(type, value) html(arg_field("c", "x", type, def = list(input = "table"), ctx = ctx, value = value))
+  h <- spec("rows<id,label,where>", list(list(id = "SER", label = "Any serious TEAE", where = tflspec::tfl_r("AESER == \"Y\""))))
+  expect_match(h, "rp-tbl-lined", fixed = TRUE)
+  expect_match(h, "<th class=\"rp-tbl-k-[a-z_]+ rp-tbl-c-label")
+  # (a map's R: one line a row, as it was)
+  expect_false(grepl("rp-tbl-lined", spec("map<column,r>", list(A = tflspec::tfl_r("1"))), fixed = TRUE))
+})

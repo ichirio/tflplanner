@@ -178,6 +178,18 @@ button[onclick*='tpl_revert'] { white-space: nowrap; flex-shrink: 0; }
 .rp-tbl-table:has(td.rp-tbl-c-label):not(:has(td.rp-tbl-k-r)) :is(td, th) { padding-left: .15rem; padding-right: .15rem; }
 .rp-tbl-table th { font-size: 11.5px; font-weight: 600; color: #4b5563; padding: .1rem .25rem; white-space: nowrap; }
 .rp-tbl-table td { padding: .1rem .25rem; vertical-align: top; }
+/* a table with a label and an R cell (events: a condition): the condition is
+   what tells the rows apart, so it stands on a second line of its row, with
+   the row's buttons (its heading under the headings); the label takes the
+   room of the first line */
+.rp-tbl-table.rp-tbl-lined, .rp-tbl-table.rp-tbl-lined :is(thead, tbody) { display: block; }
+.rp-tbl-table.rp-tbl-lined tr { display: flex; flex-wrap: wrap; align-items: flex-start; border-bottom: 1px solid var(--bs-border-color-translucent, #e5e7eb); padding: .1rem 0; }
+.rp-tbl-table.rp-tbl-lined thead tr { border-bottom: 1px solid currentColor; }
+.rp-tbl-table.rp-tbl-lined tr > :is(td, th) { flex: 0 0 3.8rem; min-width: 0; width: auto; border: 0; }
+.rp-tbl-table.rp-tbl-lined tr > .rp-tbl-c-label { flex: 1 1 7rem; width: auto; }
+.rp-tbl-table.rp-tbl-lined tr > .rp-tbl-tools { flex: 0 0 auto; width: auto; order: 3; margin-left: auto; }
+.rp-tbl-table.rp-tbl-lined tr > .rp-tbl-k-r { flex: 1 1 calc(100% - 5.5rem); width: auto; order: 2; padding-left: 1.2rem; }
+.rp-tbl-table.rp-tbl-lined tr > .rp-tbl-none { flex-basis: 100%; }
 .rp-tbl-table td.rp-tbl-tools, .rp-tbl-table th.rp-tbl-tools { width: 1%; white-space: nowrap; }
 .rp-tbl-tools .btn { padding: 0 .2rem; text-decoration: none; color: #6b7280; }
 .rp-tbl-k-r .rp-tbl-cell { font-family: Consolas, 'Courier New', monospace; }
