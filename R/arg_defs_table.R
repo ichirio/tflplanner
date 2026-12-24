@@ -564,13 +564,16 @@
 # candidate shown while it is blank (a series value, .field_table()).  A text
 # of several lines (a heading "{col}\n(N={n})") is in a box that keeps its line
 # breaks, as a template's text field is: a one-line field drops them, and the
-# table read back would differ from the template's though nobody edited it
+# table read back would differ from the template's though nobody edited it.
+# A long R text (a condition) is in the same box, which grows with it: seen
+# whole, not cut at the field's edge
 .tbl_cell <- function(kind, text, dl = NULL, choices = NULL, lang = "en", ph = NULL) {
   base <- "form-control form-control-sm rp-tbl-cell"
   if (!is.null(ph) && (is.na(ph) || !nzchar(ph))) ph <- NULL
-  if (!kind %in% c("pick", "list", "number_text") && grepl("\n", text, fixed = TRUE)) {
+  if (!kind %in% c("pick", "list", "number_text") &&
+      (grepl("\n", text, fixed = TRUE) || (identical(kind, "r") && nchar(text) > 24L))) {
     return(shiny::tags$textarea(
-      class = paste(base, if (identical(kind, "r")) "rp-mono rp-tbl-r"), rows = lengths(gregexpr("\n", text, fixed = TRUE)) + 1L,
+      class = paste(base, if (identical(kind, "r")) "rp-mono rp-tbl-r"), rows = lengths(regmatches(text, gregexpr("\n", text, fixed = TRUE))) + 1L,
       placeholder = ph, spellcheck = if (identical(kind, "r")) "false",
       # (HTML drops a line break that comes first)
       paste0(if (startsWith(text, "\n")) "\n", text)))

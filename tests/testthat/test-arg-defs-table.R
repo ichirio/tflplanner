@@ -561,6 +561,13 @@ test_that("a table with a label and an R cell has the R on a line of its own", {
   h <- spec("rows<id,label,where>", list(list(id = "SER", label = "Any serious TEAE", where = tflspec::tfl_r("AESER == \"Y\""))))
   expect_match(h, "rp-tbl-lined", fixed = TRUE)
   expect_match(h, "<th class=\"rp-tbl-k-[a-z_]+ rp-tbl-c-label")
+  expect_match(h, "<input type=\"text\"[^>]*rp-tbl-r\"")
+  # (a long condition: a box that grows, one line high to start with)
+  long <- "TRTEMFL == \"Y\" & AESER == \"Y\""
+  h2 <- as.character(.tbl_cell("r", long))
+  expect_match(h2, "<textarea [^>]*rp-tbl-r\" rows=\"1\"")
+  expect_match(h2, "TRTEMFL == ", fixed = TRUE)
+  expect_match(as.character(.tbl_cell("r", "a\nb")), "rows=\"2\"", fixed = TRUE)
   # (a map's R: one line a row, as it was)
   expect_false(grepl("rp-tbl-lined", spec("map<column,r>", list(A = tflspec::tfl_r("1"))), fixed = TRUE))
 })
