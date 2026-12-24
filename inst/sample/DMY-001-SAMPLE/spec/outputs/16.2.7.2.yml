@@ -1,0 +1,63 @@
+spec_version: 3
+id: 16.2.7.2
+kind: listing
+label: Listing of Deaths
+# Level 1: the series gives only the page. The records and the columns below
+# are this report's own.
+template:
+  name: tflspec_v1/page_small
+data:
+  # One row a subject who died. The last data row is what a listing prints.
+  - id: deaths
+    from: ADSL
+    population: SAF
+    where: !r DTHFL == "Y"
+    # A cell made of several values is a variable made here, as text: one R
+    # expression each, | between them. Day 1 is the day of the first dose.
+    derive: !r 'AGESEX = paste0(AGE, "/", SEX)
+      | LASTDOSE = paste0(format(TRTEDT, "%Y-%m-%d"), " (", TRTEDT - TRTSDT + 1, ")")
+      | DEATH = paste0(format(DTHDT, "%Y-%m-%d"), " (", DTHDT - TRTSDT + 1, ")")
+      | DAYSOFF = as.character(DTHDT - TRTEDT)'
+    arrange: [TRT01AN, USUBJID]
+content:
+  # One listing_col a printed column: its variable, heading (|- keeps the line
+  # breaks) and width in characters.
+  - plan_listing:
+      type: multiline
+      cols:
+        - {fn: listing_col, args: {vars: TRT01A, label: Treatment, width: 14}}
+        - {fn: listing_col, args: {vars: USUBJID, label: Subject ID, width: 18}}
+        - {fn: listing_col, args: {vars: AGESEX, label: Age/Sex, width: 9}}
+        - fn: listing_col
+          args:
+            vars: LASTDOSE
+            label: |-
+              Date of Last Dose
+              (Study Day)
+            width: 20
+        - fn: listing_col
+          args:
+            vars: DEATH
+            label: |-
+              Date of Death
+              (Study Day)
+            width: 20
+        - fn: listing_col
+          args:
+            vars: DAYSOFF
+            label: |-
+              Days from Last
+              Dose to Death
+            width: 16
+        - {fn: listing_col, args: {vars: DTHCAUS, label: Cause of Death, width: 22}}
+  # printed in place of the listing when no subject died
+  - plan_empty: {text: No observations meet the reporting criteria.}
+  - plan_paginate_rows: {max_rows: 28}
+page:
+  footnotes:
+    '1':
+      left: 'Source: ADSL; Data cut-off: {DATACUT}'
+    '2':
+      left: Study day is relative to the first dose of study drug (Day 1).
+    '3':
+      left: Subjects are listed by the treatment actually received.

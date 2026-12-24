@@ -199,3 +199,18 @@ test_that("the numbers of two tables are the data's, as values labelled by arm",
   want <- stats::setNames(as.numeric(table(factor(who$TRT01A, arms))), arms)
   expect_identical(by_arm(a), want)
 })
+
+test_that("the listing of deaths has one row for each death, and the counts by group are the data's", {
+  skip_on_cran()
+  skip_if_not("16.2.7.2" %in% one_sample_ids(), "the sample has no listing of deaths")
+  rtf <- file.path(one_sample_results(), "tfl", "16.2.7.2.rtf")
+  skip_if_not(file.exists(rtf), "the results are not built with the listing of deaths yet")
+  txt <- paste(readLines(rtf, warn = FALSE), collapse = "\n")
+  got <- regmatches(txt, gregexpr("DMY-001-[0-9]+-[0-9]+", txt))[[1L]]
+  d <- .ai_sample_adam()$adsl
+  died <- d[d$SAFFL == "Y" & d$DTHFL == "Y", ]
+  expect_gt(nrow(died), 0L)
+  expect_identical(sort(got), sort(died$USUBJID))  # one row each: none twice, none missing
+  by_arm <- table(factor(died$TRT01A[match(got, died$USUBJID)], unique(d$TRT01A)))
+  expect_identical(as.integer(by_arm), as.integer(table(factor(died$TRT01A, unique(d$TRT01A)))))
+})

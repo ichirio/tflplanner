@@ -34,3 +34,7 @@ outputs:
     label: Listing of Serious Adverse Events
     population: SAF
 
+  - id: 16.2.7.2
+    kind: listing
+    label: Listing of Deaths
+    population: SAF
