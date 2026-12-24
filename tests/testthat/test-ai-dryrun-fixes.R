@@ -64,13 +64,12 @@ test_that("#1182: the launcher installs keyring with the app's packages; without
   expect_s3_class(planner_app("S1"), "shiny.appobj")
 })
 
-test_that("#1183: the settings name the real step 2 and say the send is from R", {
-  en <- "The API sends for \"2 The agent writes the SPEC\" use this connection. For now they are sent from R: tfl_ai_api_start(), the jobs tfl_ai_api_jobs()."
+test_that("#1183: the settings name the real step 2 and its send button", {
+  en <- "The API sends for \"2 The agent writes the SPEC\" use this connection. They are sent there, with \"Send to the AI (tfl_ai_api_start)\"."
   ja <- tr(en, "ja")
   expect_false(identical(ja, en))
   expect_match(ja, paste0("\u300c2 ", tr("The agent writes the SPEC", "ja"), "\u300d"), fixed = TRUE)
-  expect_match(ja, "tfl_ai_api_start()", fixed = TRUE)
-  expect_match(ja, "tfl_ai_api_jobs()", fixed = TRUE)
+  expect_match(ja, paste0("\u300c", tr("Send to the AI", "ja"), " (tfl_ai_api_start)\u300d"), fixed = TRUE)
 })
 
 test_that("#1184: the estimate says the shared system blocks apart from the requests' own", {
