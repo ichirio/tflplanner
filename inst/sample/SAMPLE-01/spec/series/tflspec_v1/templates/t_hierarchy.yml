@@ -150,7 +150,7 @@ params:
     tier: other
     description: Beside each group's number of subjects (n (%)), a column with the
       number of events, the records, counted at each row of the hierarchy.  Not with
-      worst_var or risk_diff.
+      worst_var or ref_group.
   sort_by:
     type: enum[frequency|levels]
     input: pick
@@ -188,6 +188,8 @@ params:
     step: analysis
     tier: other
     description: Keep only the rows with at least this percentage; 0 keeps every row.
+      A row of an outer level (a class) goes when no term under it reaches the limit,
+      and keeps the count of all its records when it stays.
   min_pct_in:
     type: enum[any|all|total]
     input: pick
@@ -217,18 +219,17 @@ params:
     tier: usual
     description: The decimals (or the format) of each statistic.
       A report's names go over the series' formats; `!unset` removes one.
-  risk_diff:
-    type: logical
+  ref_group:
+    label: {en: "Control group", ja: "対照群"}
+    type: level
     input: pick
-    choices: fixed
-    default: false
+    choices: levels(from_args(by))
+    default: ~
     step: analysis
     tier: other
-    description: A column of the difference in the percentage of subjects
-      between two groups (risk_diff_arms), with its confidence interval, in
-      each row; the generated program needs the package ratesci.  Not with
-      worst_var.
-  risk_diff_arms:
+    description: The control group of the risk difference. Writing it adds a column with the difference in the percentage of subjects between the group compared (compare) and this group, with its confidence interval, in each row; the generated program needs the package ratesci.  Not with worst_var.
+  compare:
+    label: {en: "Groups compared", ja: "比べる群"}
     type: list<level>
     input: pick
     choices: levels(from_args(by))
@@ -236,8 +237,7 @@ params:
     default: ~
     step: analysis
     tier: other
-    description: The two groups of the risk difference, the first minus the
-      second (Drug X, Placebo); needed with risk_diff.
+    description: The group compared with the control group (one group for now), the difference is this group minus the control group. Not written - with two groups, the other one; with three or more groups the report stops and names them. Needs ref_group.
   risk_diff_method:
     type: enum[newcombe]
     input: pick
@@ -263,7 +263,7 @@ params:
     tier: other
     description: A graded column (AESEV, AETOXGR); each row's subjects split by
       their worst level of it, a column for each group and level.  Empty for
-      none.  Not with risk_diff.
+      none.  Not with ref_group.
   worst_levels:
     type: list<string>
     input: text
@@ -329,7 +329,7 @@ params:
     default: ~
     step: content
     tier: key
-    description: "The whole column header, one row a cell (line, cols, span, text, and align, bold, border_top, border_bottom when wanted). Absent or ~: the header the table's own arguments make (the group names over the count lines; with worst_var, event_count or risk_diff the columns they add). Given, it replaces that header whole."
+    description: "The whole column header, one row a cell (line, cols, span, text, and align, bold, border_top, border_bottom when wanted). Absent or ~: the header the table's own arguments make (the group names over the count lines; with worst_var, event_count or ref_group the columns they add). Given, it replaces that header whole."
   col_header_values:
     type: map<string,logical|string|r>
     input: table
@@ -406,7 +406,8 @@ derive:
     if: "{page_by}"
     then: {max_rows: "{max_rows}", split: group_force, page_by: group1, heading: "{hierarchy_page_title}", heading_at: title}
     else: {max_rows: "{max_rows}", split: group_force}
-  hierarchy_g1: {if: "{page_by}", then: group2, else: group1}
+  # (the number of the outermost level's group: a page variable is group1)
+  hierarchy_g1_no: {if: "{page_by}", then: "2", else: "1"}
   hierarchy_page_sort: {if: "{page_by}", then: ["levels(group1)"]}
   hierarchy_args_page: {if: "{page_by}", then: ", page = \"{page_by}\"", else: ""}
   # the innermost level, the label column
@@ -414,12 +415,16 @@ derive:
   # plan_empty's arguments, or nothing (no card): the sentence alone, no
   # column header, the overall row's 0 not beside it (spec 3-1-13, 3-10-8)
   hierarchy_empty: {if: "{empty_text}", then: {text: "{empty_text}", position: replace}}
-  # the risk difference (risk_diff, canon 12-11): the RD analysis's rows,
+  # the risk difference (ref_group, canon 12-11): the RD analysis's rows,
   # cards::diff_ard_hierarchical()'s (no group), a comparison column after
   # the groups' (plan_compare(), its name risk_diff) and its heading.
-  # Nothing when risk_diff is off: the table as without it.
-  hierarchy_rd_arms: {join: "{risk_diff_arms}", sep: "\", \""}
-  hierarchy_rd_head: {if: "{risk_diff}", then: {line: "1", cols: risk_diff, text: "Risk difference (%)\n(95% CI)"}}
+  # Nothing when ref_group is not written: the table as without it.
+  hierarchy_rd_on: {if: "{ref_group}", then: true}
+  hierarchy_rd_compare: {join: "{compare}", sep: "\", \""}
+  hierarchy_rd_compare_arg: {if: "{compare}", then: ", compare = \"{hierarchy_rd_compare}\"", else: ""}
+  # (the heading says the level of the limits: conf_level as a percent)
+  hierarchy_rd_pct: {percent: "{conf_level}"}
+  hierarchy_rd_head: {if: "{hierarchy_rd_on}", then: {line: "1", cols: risk_diff, text: "Risk difference (%)\n({hierarchy_rd_pct}% CI)"}}
   # the worst level (worst_var): the column keys the groups and the level;
   # the nested count's own call split by it (the study helper
   # ard_hierarchical_worst(), the program's call in place of
@@ -433,21 +438,17 @@ derive:
   hierarchy_cols: {if: "{worst_var}", then: ["{by}", "{worst_var}"], else: "{hierarchy_cols_events}"}
   hierarchy_events_arg: {if: "{event_count}", then: ", events = \"Events\"", else: ""}
   hierarchy_events_worst: {if: "{event_count}", then: "{worst_var}"}
-  hierarchy_events_rd: {if: "{event_count}", then: "{risk_diff}"}
+  hierarchy_events_rd: {if: "{event_count}", then: "{hierarchy_rd_on}"}
   # (no any row: a table of no row has no group to read the columns from,
   # so normalize_ard() is told them)
   hierarchy_keys_plain: {if: "{any_row}", else: "{hierarchy_cols}"}
   hierarchy_keys_page: {if: "{page_by}", then: ["{hierarchy_cols}", "{page_by}"]}
   hierarchy_keys: {if: "{page_by}", then: "{hierarchy_keys_page}", else: "{hierarchy_keys_plain}"}
-  # (checks: risk_diff without its two groups; risk_diff with worst_var)
-  hierarchy_rd_no_arms: {if: "{risk_diff_arms}", then: "", else: "{risk_diff}"}
-  # (risk_diff_arms of two: one fewer, then two fewer, are nothing and a list)
-  hierarchy_rd_butlast: {but_last: "{risk_diff_arms}"}
-  hierarchy_rd_extra: {but_last: "{hierarchy_rd_butlast}"}
-  hierarchy_rd_short: {if: "{hierarchy_rd_butlast}", else: "{risk_diff_arms}"}
-  hierarchy_rd_few: {if: "{risk_diff}", then: "{hierarchy_rd_short}"}
-  hierarchy_rd_many: {if: "{risk_diff}", then: "{hierarchy_rd_extra}"}
-  hierarchy_rd_and_worst: {if: "{worst_var}", then: "{risk_diff}"}
+  # (checks: compare without ref_group; compare of more than one group)
+  hierarchy_rd_no_ref: {if: "{ref_group}", then: "", else: "{compare}"}
+  hierarchy_rd_butlast: {but_last: "{compare}"}
+  hierarchy_rd_many: {if: "{hierarchy_rd_on}", then: "{hierarchy_rd_butlast}"}
+  hierarchy_rd_and_worst: {if: "{worst_var}", then: "{hierarchy_rd_on}"}
   # the column header: col_header whole when the report gives it (SR1399), else the one
   # the table's own arguments make (SR1400)
   hierarchy_header_made:
@@ -477,7 +478,7 @@ derive:
   # cell and nothing under the Total; then the heading and the columns of
   # each group.  As t_shift's, SR0918, SR1319)
   hierarchy_by_rest: {rest: "{by}"}
-  hierarchy_rd_by_many: {if: "{risk_diff}", then: "{hierarchy_by_rest}"}
+  hierarchy_rd_by_many: {if: "{hierarchy_rd_on}", then: "{hierarchy_by_rest}"}
   hierarchy_by_init: {but_last: "{by}"}
   hierarchy_by_end: {last: "{hierarchy_by_rest}"}
   # (the N of each group's cell: the second BIGN call)
@@ -532,9 +533,9 @@ derive:
   # name (SR1402), the column that must have a cell and the columns not on the page
   col_header_auto: {value: "{hierarchy_header_auto}"}
   col_header_keys: {value: "{hierarchy_cols}"}
-  col_header_must: {if: "{risk_diff}", then: risk_diff}
+  col_header_must: {if: "{hierarchy_rd_on}", then: risk_diff}
   hierarchy_off_total: {if: "{total}", then: "", else: "{total_label}"}
-  hierarchy_off_rd: {if: "{risk_diff}", then: "", else: risk_diff}
+  hierarchy_off_rd: {if: "{hierarchy_rd_on}", then: "", else: risk_diff}
   col_header_off: {value: ["{hierarchy_off_total}", "{hierarchy_off_rd}"]}
   hierarchy_header: {header: "{col_header}", auto: "{col_header_auto}", fit_keys: "{col_header_keys}", fit_must: "{col_header_must}"}
   # plan_sort's keys: the overall row, the outer level by its own count (not
@@ -542,32 +543,32 @@ derive:
   # most frequent first, the label last; the count is the column
   # sort_column's, or all columns' total
   hierarchy_count: {if: "{sort_column}", then: "[{sort_column}]", else: ""}
-  hierarchy_outer_sort: {if: "{hierarchy_outer}", then: ["-n@{hierarchy_g1}{hierarchy_count}", "{hierarchy_g1}"]}
+  # (a pair of keys for every outer level, outer first: its own count, then its
+  # name, so that a level's rows stay under it however many levels there are)
+  hierarchy_outer_pairs: {each: "{hierarchy_outer}", from: "{hierarchy_g1_no}", to: ["-n@group{index}{hierarchy_count}", "group{index}"]}
+  hierarchy_outer_sort: {unique: "{hierarchy_outer_pairs}"}
   hierarchy_sort_freq:
     value: ["{hierarchy_page_sort}", .overall, "{hierarchy_outer_sort}", .depth, "-n{hierarchy_count}", label]
   # sort_by levels: the code list's order (the ARD's, a factor's levels),
   # else the letters': the rows as the ARD has them, the levels' own rows
   # before those under them
-  hierarchy_outer_levels: {if: "{hierarchy_outer}", then: ["{hierarchy_g1}"]}
+  hierarchy_outer_levels: {each: "{hierarchy_outer}", from: "{hierarchy_g1_no}", to: "group{index}"}
   hierarchy_sort_levels:
     value: ["{hierarchy_page_sort}", .overall, "{hierarchy_outer_levels}", .depth]
   hierarchy_sort: {if: "{sort_by}", is: levels, then: "{hierarchy_sort_levels}", else: "{hierarchy_sort_freq}"}
   hierarchy_levels_column: {if: "{sort_by}", is: levels, then: "{sort_column}"}
 check:
   - fail: {value: "{hierarchy_rd_by_many}"}
-    args: [risk_diff, by]
-    message: "risk_diff takes one by variable: the difference is between two groups of it (risk_diff_arms). With several by variables there is no such pair; give one, or leave risk_diff off."
-  - fail: {value: "{hierarchy_rd_no_arms}"}
-    args: [risk_diff_arms]
-    message: "risk_diff needs risk_diff_arms, the two groups of the difference (the first minus the second)."
-  - fail: {value: "{hierarchy_rd_few}"}
-    args: [risk_diff_arms]
-    message: "risk_diff_arms is two groups, the first minus the second; one is given."
+    args: [ref_group, by]
+    message: "ref_group takes one by variable: the difference is between two groups of it. With several by variables there is no such pair; give one, or leave ref_group out."
+  - fail: {value: "{hierarchy_rd_no_ref}"}
+    args: [compare]
+    message: "compare needs ref_group, the control group the difference is taken from."
   - fail: {value: "{hierarchy_rd_many}"}
-    args: [risk_diff_arms]
-    message: "risk_diff_arms is two groups, the first minus the second; more than two are given."
+    args: [compare]
+    message: "compare is one group for now (one comparison); more than one are given."
   - fail: {value: "{hierarchy_rd_and_worst}"}
-    message: "risk_diff and worst_var are two layouts of the columns; give one of them."
+    message: "ref_group (the risk difference) and worst_var are two layouts of the columns; give one of them."
   - fail: {value: "{hierarchy_levels_column}"}
     args: [sort_by, sort_column]
     message: "sort_column picks the count of the frequency order; it is not used with sort_by levels."
@@ -575,8 +576,8 @@ check:
     args: [event_count, worst_var]
     message: "event_count and worst_var are two layouts of the columns; give one of them."
   - fail: {value: "{hierarchy_events_rd}"}
-    args: [event_count, risk_diff]
-    message: "event_count and risk_diff are two layouts of the columns; give one of them."
+    args: [event_count, ref_group]
+    message: "event_count and ref_group (the risk difference) are two layouts of the columns; give one of them."
 data:
   - id: adsl_sub
     from: "{subject_from}"
@@ -610,11 +611,11 @@ analysis:
     args: !r over_variables = {any_row}{hierarchy_worst_arg}{hierarchy_events_arg}
     post: !r keep_min_pct({min_pct}, "{min_pct_in}"{hierarchy_args_page})
     formats: "{formats}"
-  # the risk difference of each row (risk_diff): the same nested count, its
+  # the risk difference of each row (ref_group): the same nested count, its
   # rows the terms HIER keeps, then the difference's (study helper
   # ard_risk_diff(), ratesci); RD_ANY, RD_L1, RD_L2, ...
   - id: RD
-    when: "{risk_diff}"
+    when: "{hierarchy_rd_on}"
     analyses: {per: level, id_prefix: RD}
     label: Risk difference between two groups
     method: hierarchical
@@ -625,7 +626,7 @@ analysis:
     variables: "{hierarchy}"
     denominator: "{denominator_row}"
     args: !r over_variables = {any_row}
-    post: !r 'keep_min_pct({min_pct}, "{min_pct_in}"{hierarchy_args_page}) | ard_risk_diff(c("{hierarchy_rd_arms}"), method = "{risk_diff_method}", conf_level = {conf_level}{hierarchy_args_page})'
+    post: !r 'keep_min_pct({min_pct}, "{min_pct_in}"{hierarchy_args_page}) | ard_risk_diff(ref_group = "{ref_group}"{hierarchy_rd_compare_arg}, method = "{risk_diff_method}", conf_level = {conf_level}{hierarchy_args_page})'
 content:
   - normalize_ard: {hierarchy: "{hierarchy}", overall: "{any_row_label}", keys: "{hierarchy_keys}"}
   - table_plan: {cols: "{hierarchy_cols}", rows: "{hierarchy_rows}", label: {label: "{hierarchy_label}"}}
@@ -643,12 +644,12 @@ content:
     when: "{total}"
   - plan_compare: {risk_diff: "{risk_diff_cell}"}
     id: risk_diff
-    when: "{risk_diff}"
+    when: "{hierarchy_rd_on}"
   # (the widths with the difference's column: style_table's, and
-  # risk_diff; a later plan_columns() replaces the widths whole)
+  # the difference; a later plan_columns() replaces the widths whole)
   - plan_columns: {widths: {row_label: 40, .values: 18, risk_diff: 24}}
     id: risk_diff_columns
-    when: "{risk_diff}"
+    when: "{hierarchy_rd_on}"
   - plan_col_header: {header: "{hierarchy_header}", values: "{col_header_values}"}
     id: header
   - plan_empty: "{hierarchy_empty}"

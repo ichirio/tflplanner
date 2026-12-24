@@ -169,7 +169,10 @@
     p <- po$population_id[i]
     base <- get(po$dataset[i])
     if (is.null(base)) next
-    keep <- tryCatch(with(base, eval(parse(text = po$where[i]))), error = function(e) NULL)
+    # (the population's condition on the data's columns, nothing of the
+    # user's session: a name that is no column is not found)
+    keep <- tryCatch(eval(parse(text = po$where[i], keep.source = FALSE)[[1L]], base, baseenv()),
+                     error = function(e) NULL)
     if (is.null(keep) && !is.na(po$where[i])) next
     pop <- if (is.null(keep)) base else base[!is.na(keep) & keep, , drop = FALSE]
     out[.an_data_value(NA, p)] <- sprintf(words$subjects, subj(pop))
