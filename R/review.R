@@ -1,12 +1,13 @@
 # ============================================================================
 #  The review of a study's definition (#288)
 # ----------------------------------------------------------------------------
-#  tflspec::tfl_review_spec() reviews what the sheets, the catalogs and the
-#  facts of the data say; what needs the study's report list, its folder or
-#  the home is reviewed here: a report with no title or analysis set, two
+#  tflspec::tfl_review_spec() reviews what each report's sheets and the
+#  catalogs say; what needs the study's data, its ARD run (R/review_data.R),
+#  its report list, its folder or the home is reviewed here: a report with
+#  no title or analysis set, two
 #  reports writing one file, analyses of no report, a dataset with no file,
 #  the deep check (the definition read back as the programs read it).  The
-#  facts of the data (tflspec::tfl_data_facts()) are kept in the store, one
+#  facts of the data (tfl_data_facts()) are kept in the store, one
 #  file a dataset, made again only for a dataset whose file or definition
 #  changed.  Each row's message is built from its rule's template in the
 #  app's language; tflspec's English is kept as `message_en`.
@@ -17,8 +18,8 @@
 #' `study_review()` lists, for the whole study or some reports, what is
 #' wrong with the definition (`error`), what is valid but probably wrong
 #' (`check`) and what is missing and has to be set by hand (`hand`): the
-#' rules of [tflspec::tfl_review_rules()], those of the report list and the
-#' study folder among them.  `data = "cached"` checks against the facts of
+#' rules of [tflspec::tfl_review_rules()] and this package's own (the report
+#' list, the study folder, the data and the ARD run).  `data = "cached"` checks against the facts of
 #' the data kept from the last read and reads no file; `"read"` reads the
 #' datasets whose file or definition changed since; `"none"` reviews the
 #' definition alone.  `review_problems()` reviews a definition with no study
@@ -104,7 +105,7 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
   if (length(off)) {
     keep <- attributes(r)
     keep <- keep[intersect(names(keep), c("facts_made", "facts_of"))]
-    r <- .review_finish(r[!toupper(r$rule) %in% off, , drop = FALSE])
+    r <- .review_dedupe_sort(r[!toupper(r$rule) %in% off, , drop = FALSE])
     for (k in names(keep)) attr(r, k) <- keep[[k]]
   }
   attr(r, "off") <- off
@@ -131,7 +132,8 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   st <- st[!names(st) %in% .study_app_only_settings]
   spec <- c(.review_page_unset(p$sheets), list(study = if (length(st)) st))
   spec$study <- spec$study %||% NULL
-  r <- tflspec::tfl_review_spec(spec = spec, ard = p$ard, listings = p$lf, facts = facts)
+  r <- tflspec::tfl_review_spec(spec = spec, ard = p$ard, listings = p$lf)
+  r <- .review_with_data(r, .review_data_rows(spec, p$ard, p$lf, facts), facts)
   r <- .review_study_cells(r, p)
   # (a figure with analyses -- its template's or its own -- is no table:
   # tflspec's table rules, T09 the column key ..., are not about it, as in
@@ -195,8 +197,16 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   out
 }
 
+# the catalog: tflspec's rules (each report's definition) and this
+# package's (the study review: the report list, the files, the data, the
+# ARD run; inst/review/rules.csv)
 .review_catalog <- function() {
-  if (is.null(.review_memo$cat)) .review_memo$cat <- tflspec::tfl_review_rules()
+  if (is.null(.review_memo$cat)) {
+    own <- tflspec::.csv_read(system.file("review", "rules.csv", package = "tflplanner"),
+                              stringsAsFactors = FALSE, na.strings = character())
+    own$hint[is.na(own$hint)] <- ""
+    .review_memo$cat <- rbind(tflspec::tfl_review_rules(), own)
+  }
   .review_memo$cat
 }
 .review_memo <- new.env(parent = emptyenv())
@@ -204,12 +214,12 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
 .review_bind <- function(parts) {
   parts <- Filter(function(d) is.data.frame(d) && nrow(d), parts)
   if (!length(parts)) {
-    return(.review_finish(.rv_row("R01")[0, , drop = FALSE]))
+    return(.review_dedupe_sort(.rv_row("R01")[0, , drop = FALSE]))
   }
   # every part's columns (tflspec's rows may have one this package's do
   # not, or not yet): a column a part lacks is blank in it
   cols <- unique(unlist(lapply(parts, names)))
-  .review_finish(do.call(rbind, lapply(parts, function(d) {
+  .review_dedupe_sort(do.call(rbind, lapply(parts, function(d) {
     class(d) <- "data.frame"
     for (cn in setdiff(cols, names(d))) {
       d[[cn]] <- if (cn %in% c("args", "fix")) rep(list(NULL), nrow(d)) else
@@ -219,8 +229,10 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   })))
 }
 
-# errors, checks, what to set by hand; the study's rows, then each report's
-.review_finish <- function(r) {
+# the rows without repeats, sorted: errors, checks, what to set by hand;
+# the study's rows, then each report's (tflspec's .review_finish() also
+# sorts by sheet)
+.review_dedupe_sort <- function(r) {
   key <- paste(r$output_id, r$level, r$sheet, r$row, r$field, r$message, sep = "\r")
   r <- r[!duplicated(key), , drop = FALSE]
   o <- order(match(r$level, c("error", "check", "hand")), !is.na(r$output_id),
@@ -233,7 +245,7 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
 
 .review_narrow <- function(r, output_id) {
   if (is.null(output_id)) return(r)
-  .review_finish(r[!is.na(r$output_id) & r$output_id %in% output_id, , drop = FALSE])
+  .review_dedupe_sort(r[!is.na(r$output_id) & r$output_id %in% output_id, , drop = FALSE])
 }
 
 # Each row's message from its rule's template in `lang` (the English
@@ -722,7 +734,7 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
     if (!is.null(v)) data[[x]] <- v
   }
   if (is.null(data[[toupper(d)]])) return(NULL)
-  f <- tflspec::tfl_data_facts(data, populations = p$ard,
+  f <- tfl_data_facts(data, populations = p$ard,
                                listings = tryCatch(tflspec::tfl_listing_spec(p$lf, check = FALSE),
                                                    error = function(e) NULL))
   po <- p$ard$populations
@@ -801,19 +813,53 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
   ids <- unique(stats::na.omit(as.character(unlist(a$output_id))))
   oid <- as.character(unlist(lapply(a$output_id, function(x) x[1L])))
   facts <- lapply(stats::setNames(ids, ids), function(id)
-    tflspec::tfl_ard_facts(a[oid %in% id, , drop = FALSE]))
+    tfl_ard_facts(a[oid %in% id, , drop = FALSE]))
   dir.create(dirname(cf), recursive = TRUE, showWarnings = FALSE)
   saveRDS(list(key = key, facts = facts), cf)
   facts
 }
 
-# A reader of whether a report's page shows its title by a token: the
-# study's header or titles band prints {OUTPUT_TITLE} (the report's label)
-# and the report has one -- though no title line is written out.  The
+# A reader of whether a report's page prints a title of its own.  The report
+# is read resolved, with its template and the study's page, as its program
+# is: its tokens then have OUTPUT_TITLE when a line of the page prints it,
+# and its titles are the ones the program writes.  The sheets hold neither
+# for a study whose header is its series' page.  A report with no label
+# prints its template's ("Standard table look"): no title of its own.
+.title_token_reader <- function(p) {
+  from_sheets <- .title_token_sheets(p)
+  sp <- tryCatch(.code_spec(p), error = function(e) NULL)
+  title <- function(o, labelled) {
+    r <- .resolved_last(o, sp$study)
+    lines <- as.character(unlist(lapply(unclass(r$page$titles), unlist)))
+    if (any(!is.na(lines) & nzchar(trimws(lines)) & !grepl("{OUTPUT_TITLE}", lines, fixed = TRUE))) {
+      return(TRUE)
+    }
+    if (!labelled) return(FALSE)
+    v <- tflspec::tfl_report_tokens(r, study = sp$study)["OUTPUT_TITLE"]
+    !is.na(v) && nzchar(trimws(v))
+  }
+  # (resolving takes most of the time: the reports of one template, page and
+  # tokens print a title or not together -- one of them is resolved)
+  seen <- list()
+  function(id) {
+    o <- sp$outputs[[id]]
+    if (is.null(o)) return(from_sheets(id))
+    labelled <- is.character(o$label) && any(!is.na(o$label) & nzchar(trimws(o$label)))
+    like <- list(labelled, o$kind, o$template$name, o$page, o$tokens)
+    for (k in seen) if (identical(k$like, like)) return(k$title)
+    v <- tryCatch(title(o, labelled), error = function(e) NULL)
+    if (is.null(v)) return(from_sheets(id))
+    seen[[length(seen) + 1L]] <<- list(like = like, title = v)
+    v
+  }
+}
+
+# The same from the sheets alone, for a planner with no spec: the study's
+# header or titles band prints {OUTPUT_TITLE} and the report has one.  The
 # bands are read once and the spec object made once (at most), not per
 # report: a review reads every report.  ({OUTPUT_LABEL} is the report's
 # number, made from its id when blank: not a title.)
-.title_token_reader <- function(p) {
+.title_token_sheets <- function(p) {
   says <- any(vapply(c("header", "titles"), function(band) {
     d <- .study_band(p, band)
     !is.null(d) && nrow(d) > 0L &&

@@ -25,7 +25,7 @@ utils::globalVariables(c(
   "hdr_uid", "hdr_ver", "imp_row", "imp_study", "imp_ver", "input",
   "key_levels", "lang", "lf_show_preview", "meta_of", "method_label",
   "method_note", "need_current", "notify", "on_list", "output_digits_ui",
-  "outputs_view", "own_data", "own_where_words", "p_ard", "p_list", "page",
+  "outputs_view", "own_data", "own_where_words", "p_ard", "p_list", "p_part", "page",
   "page_sample_figure", "page_ver", "picker_rows", "pop_choices",
   "preview_button", "preview_now", "program_text", "read_grid",
   "refresh_marks", "report_kind", "review_counts", "review_hold",
@@ -35,5 +35,5 @@ utils::globalVariables(c(
   "st_live", "st_revert_btn", "st_row_now", "st_rows", "st_say", "st_write", "stack_form_ui", "stack_inside_note",
   "start_first_table", "start_sample_run", "study_open", "target",
   "tgt_pick", "to_catalog", "total_on_id", "tpl_head_link", "tpl_modal_ui",
-  "tpl_names", "uc_res"
+  "tpl_iid", "tpl_names", "tpl_ver", "tpl_write", "uc_res"
 ))

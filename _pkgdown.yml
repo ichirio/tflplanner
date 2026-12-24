@@ -83,6 +83,7 @@ reference:
       - tfl_series_values_set
       - apply_adam_levels
       - study_settings
+      - study_codelists
       - study_setup_text
       - export_study_zip
   - title: The ARD definition and the study ARD
@@ -133,11 +134,13 @@ reference:
       - preview_figure
       - set_fig_ard_source
       - step_code
+      - set_card_arg
       - page_arg
       - preview_code
   - title: Reviewing a study
     contents:
       - study_review
+      - tfl_data_facts
   - title: Input assistance and the table builder
     contents:
       - fetch_ard

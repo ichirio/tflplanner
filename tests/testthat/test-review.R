@@ -212,7 +212,7 @@ test_that("the facts are kept: read once, a changed file or condition read again
 
 test_that("each rule has its words in Japanese, with as many values", {
   skip_on_cran()
-  cat <- tflspec::tfl_review_rules()
+  cat <- .review_catalog()
   d <- .strings()
   n_args <- function(x) lengths(regmatches(x, gregexpr("%([0-9]+[$])?s", x)))
   for (k in c(cat$message, cat$hint[nzchar(cat$hint)])) {
@@ -290,7 +290,7 @@ test_that("a row's own sentence is translated and filled with its values", {
 })
 
 test_that("P02: a program calling a function tflspec no longer has", {
-  skip_if_not("P02" %in% tflspec::tfl_review_rules()$rule)
+  skip_if_not("P02" %in% .review_catalog()$rule)
   root <- withr_tempdir()
   dir.create(file.path(root, "programs", "ard"), recursive = TRUE)
   dir.create(file.path(root, "programs", ".edited"))
@@ -347,4 +347,26 @@ test_that("R01: a study header that prints the report's title ({OUTPUT_TITLE}) g
   p2 <- set_sheet_rows(p, "header", NA, data.frame(line = "1", center = "{STUDY_ID}"))
   testthat::local_mocked_bindings(tfl_report_tokens = function(...) stop("read"), .package = "tflspec")
   expect_false(.title_token_reader(p2)("T1"))
+})
+
+test_that("R01: a report whose page prints its title has one; without a label it has none", {
+  local_home()
+  # the sample study: every report is its template's, the page the series'
+  p <- suppressMessages(sample_study_copy())$planner
+  expect_false("R01" %in% review_problems(p, lang = "en")$rule)
+  # one that loses its label (and no title token) prints its template's: no title
+  id <- names(p$spec$outputs)[1L]
+  p$spec$outputs[[id]]$label <- NULL
+  tok <- p$sheets$tokens
+  p$sheets$tokens <- tok[!(tok$output_id %in% id & tok$name == "OUTPUT_TITLE"), ]
+  p$spec$outputs[[id]]$tokens$OUTPUT_TITLE <- NULL
+  p$outputs$description[p$outputs$output_id == id] <- NA
+  r <- review_problems(p, lang = "en")
+  expect_identical(r$output_id[r$rule == "R01"], id)
+  # reports with no template, one with no label
+  p <- add_output(new_planner(), "T1", type = "table", description = "one")
+  p <- add_output(p, "T2", type = "table")
+  suppressMessages(new_study("RT", planner = p))
+  r <- review_problems(open_study("RT")$planner, lang = "en")
+  expect_identical(r$output_id[r$rule == "R01"], "T2")
 })

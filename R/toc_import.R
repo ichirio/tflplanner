@@ -137,8 +137,10 @@ toc_title_offset <- function(x) {
 #'   `lines` (one row a title or footnote line that changes: `output_id`,
 #'   `sheet`, `line` (its place among the TOC's lines), `now`, `toc`,
 #'   `action` -- `"add"`, `"update"`, `"remove"` (the TOC dropped a line not
-#'   edited here), `"ask"` (edited here and changed in the TOC) or `"move"`
-#'   (a line added here, now after the TOC's lines: `to`) -- and `to`, the
+#'   edited here), `"ask"` (edited here and changed in the TOC), `"move"`
+#'   (a line added here, now after the TOC's lines: `to`) or `"unset"` (a
+#'   footnote line of the report's template the TOC's footnotes do not have:
+#'   the report leaves it out) -- and `to`, the
 #'   line it will be), `kept` (the lines edited here the TOC did not
 #'   change: kept unless chosen), `info` (one row an item of a report's
 #'   information that differs: `output_id`, `name` (`"OUTPUT_LABEL"`,
@@ -163,6 +165,7 @@ toc_title_offset <- function(x) {
 #' options(old)
 #' @export
 toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)) {
+  spec <- .toc_footnote_split(x, spec)
   ids <- unique(stats::na.omit(spec$report$output_id))
   have <- x$outputs$output_id
   guessed <- attr(spec, "guessed") %||% character()
@@ -184,6 +187,15 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
         lines[[length(lines) + 1L]] <- m$lines
       }
       if (nrow(m$kept)) kept[[length(kept) + 1L]] <- m$kept
+    }
+    # the template's footnote lines the TOC leaves out (spec 2-1-3-1)
+    un <- attr(spec, "footnote_unset")
+    un <- un[un$output_id == id, , drop = FALSE]
+    if (nrow(un)) {
+      changed <- TRUE
+      lines[[length(lines) + 1L]] <- data.frame(
+        output_id = id, sheet = "footnotes", line = un$line, now = un$text, toc = NA_character_,
+        action = "unset", to = NA_character_, stringsAsFactors = FALSE)
     }
     tn <- report_info(x, id)$type
     tt <- spec$report$type[match(id, spec$report$output_id)]
@@ -294,6 +306,119 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
   !is.na(toc) && !identical(now, toc) && !isTRUE(guessed)
 }
 
+# A footnote line's cells as one comparable text: each cell without blanks
+# at its ends, upper and lower case aside
+.toc_fn_norm <- function(cells) {
+  paste(tolower(trimws(vapply(cells, function(z) if (is.na(z)) "" else as.character(z), ""))),
+        collapse = "\u001f")
+}
+
+# The footnote lines of a report's own template (the definitions of its
+# chain that are not page styles, whatever their keys: `1`, `first:1`,
+# `last:1`): line, text, norm (as .toc_fn_norm()), and `gone` (the report
+# leaves it out already).  The page style's lines (page_standard ...) are
+# not among them.  None when the planner has no definition to read.
+.toc_template_footnotes <- function(x, id) {
+  none <- data.frame(line = character(), text = character(), norm = character(),
+                     gone = logical(), stringsAsFactors = FALSE)
+  if (is.null(x$spec)) return(none)
+  sp <- .pgs_spec(x)
+  if (is.null(sp)) return(none)
+  layers <- tryCatch(.pgs_layers(sp, id), error = function(e) NULL)
+  if (is.null(layers)) return(none)
+  own <- layers$own$footnotes
+  if (.pgs_unset(own)) return(none)
+  defs <- layers[startsWith(names(layers), "def:") & !grepl("^def:page_", names(layers))]
+  rows <- list()
+  seen <- character()
+  for (nm in names(defs)) {
+    m <- defs[[nm]]$footnotes
+    if (!is.list(m) || .pgs_unset(m)) next
+    for (ln in names(m)) {
+      if (ln %in% seen) next
+      seen <- c(seen, ln)
+      v <- m[[ln]]
+      if (!is.list(v) || .pgs_unset(v)) next
+      cells <- vapply(.toc_cells, function(k) {
+        z <- v[[k]]
+        if (is.null(z) || .pgs_unset(z) || is.na(z)) "" else as.character(z)
+      }, "")
+      rows[[length(rows) + 1L]] <- data.frame(
+        line = ln, text = trimws(gsub("\u001f", " ", paste(cells, collapse = "\u001f"))),
+        norm = .toc_fn_norm(cells), gone = is.list(own) && .pgs_unset(own[[ln]]),
+        stringsAsFactors = FALSE)
+    }
+  }
+  if (length(rows)) do.call(rbind, rows) else none
+}
+
+# How many fixed `first:` footnote lines a report's template and page style
+# have: the sheets number them 1 to n (tflspec's .cfg_numbers()), and a sheet
+# line with one of those numbers changes that fixed line.  The imported
+# footnotes are numbered after them, so they are the report's own lines and
+# never meet a template's or a page style's line.
+.toc_first_count <- function(x, id) length(.toc_fixed_numbers(x, id)$first)
+
+# ... and the sheet numbers of those lines: `first` 1 to n, `last` ending at 99
+.toc_fixed_numbers <- function(x, id) {
+  none <- list(first = integer(), last = integer())
+  if (is.null(x$spec)) return(none)
+  sp <- .pgs_spec(x)
+  layers <- if (!is.null(sp)) tryCatch(.pgs_layers(sp, id), error = function(e) NULL)
+  if (is.null(layers)) return(none)
+  defs <- layers[startsWith(names(layers), "def:")]
+  keys <- as.character(unique(unlist(lapply(defs, function(l) {
+    m <- l$footnotes
+    if (is.list(m) && !.pgs_unset(m)) names(m)
+  }))))
+  nf <- sum(startsWith(keys, "first:") | !grepl("^(first|last):", keys))
+  nl <- sum(startsWith(keys, "last:"))
+  list(first = seq_len(nf), last = if (nl) seq.int(99L - nl + 1L, 99L) else integer())
+}
+
+# What a TOC's footnotes are against the footnote lines of each report's
+# own template (spec 2-1-3-1): an imported footnote equal to a template line
+# (blanks at the ends and upper / lower case aside) is that line: it is
+# taken out of the imported footnotes (the line stays, printed once) and
+# the rest numbered after the report's fixed `first:` lines (template and
+# page style); the template's other lines get `!unset`: the
+# data frame in attribute `footnote_unset` (output_id, line, text).  A
+# report the TOC gives no footnote keeps its template's lines.  Done once:
+# a spec that went through it says so (attribute `footnote_split`).
+.toc_footnote_split <- function(x, spec) {
+  if (isTRUE(attr(spec, "footnote_split"))) return(spec)
+  unset <- data.frame(output_id = character(), line = character(), text = character(),
+                      stringsAsFactors = FALSE)
+  fn <- spec$footnotes
+  if (!is.null(fn) && nrow(fn)) {
+    for (id in intersect(unique(stats::na.omit(fn$output_id)), x$outputs$output_id)) {
+      tpl <- .toc_template_footnotes(x, id)
+      tpl <- tpl[!tpl$gone, , drop = FALSE]
+      off <- .toc_first_count(x, id)
+      if (!nrow(tpl) && !off) next
+      i <- which(!is.na(fn$output_id) & fn$output_id == id)
+      cells <- fn[i, intersect(.toc_cells, names(fn)), drop = FALSE]
+      norm <- vapply(seq_along(i), function(k)
+        .toc_fn_norm(vapply(.toc_cells, function(c) if (c %in% names(cells)) cells[[c]][k] else NA_character_, "")), "")
+      same <- norm %in% tpl$norm
+      left <- tpl[!tpl$norm %in% norm, , drop = FALSE]
+      if (nrow(left)) {
+        unset <- rbind(unset, data.frame(output_id = id, line = left$line, text = left$text,
+                                         stringsAsFactors = FALSE))
+      }
+      if (any(same)) fn <- fn[-i[same], , drop = FALSE]
+      # (numbered after the fixed lines)
+      j <- which(!is.na(fn$output_id) & fn$output_id == id)
+      if (length(j)) fn$line[j] <- if (is.character(fn$line)) as.character(off + seq_along(j)) else off + seq_along(j)
+    }
+    rownames(fn) <- NULL
+    spec$footnotes <- fn
+  }
+  attr(spec, "footnote_unset") <- unset
+  attr(spec, "footnote_split") <- TRUE
+  spec
+}
+
 .toc_no_lines <- function() {
   data.frame(output_id = character(), sheet = character(), line = character(),
              now = character(), toc = character(), action = character(),
@@ -304,12 +429,19 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 # when nothing asked about is taken from the TOC), `alt` (the TOC's row for
 # each line asked about, by its place), `lines` (what changes) and `kept`.
 .toc_merge <- function(x, spec, last, id, sh, title_offset) {
-  base <- if (identical(sh, "titles")) as.integer(title_offset) + 1L else 1L
+  fx <- if (identical(sh, "footnotes")) .toc_fixed_numbers(x, id) else NULL
+  base <- if (identical(sh, "titles")) as.integer(title_offset) + 1L else
+    if (identical(sh, "footnotes")) length(fx$first) + 1L else 1L
   toc <- .toc_lines(spec, sh, id, title_offset)
   if (is.null(toc)) toc <- data.frame(line = character())
   now <- sheet_rows(x, sh, id)
   now$output_id <- NULL
   now <- now[order(suppressWarnings(as.integer(now$line))), , drop = FALSE]
+  # (a footnote row on a fixed line's number is the report's change of that
+  # line: never one of the TOC's lines, kept as it is)
+  fixed <- if (!is.null(fx)) suppressWarnings(as.integer(now$line)) %in% c(fx$first, fx$last)
+  keep_fixed <- if (!is.null(fx)) now[fixed, , drop = FALSE]
+  if (!is.null(fx)) now <- now[!fixed, , drop = FALSE]
   was <- last[[id]][[sh]]
   t_txt <- .toc_text(toc)
   n_txt <- .toc_text(now)
@@ -386,6 +518,13 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
       output_id = id, sheet = sh, line = old_line[i], now = show(.toc_text(rows[i, ])),
       toc = NA_character_, action = "move", to = rows$line[i], stringsAsFactors = FALSE)
   }
+  if (!is.null(keep_fixed) && nrow(keep_fixed)) {
+    kf <- keep_fixed
+    for (cn in setdiff(names(rows), names(kf))) kf[[cn]] <- NA_character_
+    kf$.place <- paste0("fixed", seq_len(nrow(kf)))
+    rows <- rbind(kf[names(rows)], rows)
+    rownames(rows) <- NULL
+  }
   list(rows = rows, alt = alt,
        lines = if (length(ch)) do.call(rbind, ch) else .toc_no_lines(),
        kept = if (length(kp)) do.call(rbind, kp) else .toc_no_lines())
@@ -400,6 +539,11 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 #' says so; the lines added here after the TOC's.  A report's type is not
 #' changed, nor anything the TOC does not hold; a report no longer in the
 #' TOC stays.
+#' A report the TOC gives footnotes: the footnote lines of its template (not
+#' those of its page style) that the footnotes do not have are left out of
+#' the report (`!unset`); a footnote equal to a template line is that line
+#' (blanks at the ends and case aside), not printed twice.  A report the TOC
+#' gives no footnote keeps its template's lines.
 #'
 #' @param x A `tflplanner`.
 #' @param spec What [tflspec::tfl_read_toc()] returned.
@@ -445,6 +589,7 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
                       last = changes$last,
                       title_offset = changes$title_offset %||% toc_title_offset(x),
                       populations = character(), make_data = FALSE, again = FALSE) {
+  spec <- .toc_footnote_split(x, spec)
   rep <- changes$reports
   # new reports
   for (id in rep$output_id[rep$status == "new"]) {
@@ -560,6 +705,14 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
           paste(id, "info", k, sep = "|") %in% use_toc) {
         x <- .set_report_info(x, id, k, inf$toc[j])
       }
+    }
+  }
+  # the template's footnote lines the TOC's footnotes do not have are left
+  # out of the report (!unset; spec 2-1-3-1)
+  un <- attr(spec, "footnote_unset")
+  for (k in seq_len(nrow(un))) {
+    if (un$output_id[k] %in% x$outputs$output_id) {
+      x <- .pgs_set_line(x, un$output_id[k], "footnotes", un$line[k], omit = TRUE)
     }
   }
   attr(x, "set_moved") <- if (nrow(moved)) moved

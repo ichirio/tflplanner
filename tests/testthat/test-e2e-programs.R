@@ -243,14 +243,13 @@ test_that("every template of the study's series makes its report in an official 
   param_of <- list(f_trend = first(dat$advs$PARAMCD), f_box = first(dat$advs$PARAMCD),
                    t_by_visit = first(dat$advs$PARAMCD), f_km = first(dat$adtte$PARAMCD),
                    f_km_fn = first(dat$adtte$PARAMCD), f_forest_hr = first(dat$adtte$PARAMCD))
-  # (what a template's required fields still lack: f_rate_plot's two groups (and a row, with its id),
+  # (what a template's required fields still lack: f_rate_plot's row, with its id,
   # f_scatter_ref's one record a subject)
-  arms <- levels(dat$adsl$TRT01A)[1:2]
-  extra_of <- list(f_rate_plot = list(risk_diff_arms = arms,
-                                           events = list(list(id = "ANY", label = "Any adverse event", where = "TRUE",
+  extra_of <- list(f_rate_plot = list(events = list(list(id = "ANY", label = "Any adverse event", where = "TRUE",
                                                               data = "rec_sub"))),
                    f_scatter_ref = list(where = 'PARAMCD == "ALT" & AVISIT == "BASELINE"'))
-  typed <- list(population = "SAF", by = "TRT01A", ref = "Control", value = "AVAL", across = "AVISIT", param_var = "PARAMCD",
+
+  typed <- list(population = "SAF", by = "TRT01A", ref_group = "Control", value = "AVAL", across = "AVISIT", param_var = "PARAMCD",
                 columns = list(list(vars = "USUBJID"), list(vars = "AEDECOD"), list(vars = "AESEV")),
                 events = list(list(label = "Any adverse event", where = "TRUE")))
   # (the samples of the series -- `ai: false`, sample_*: not a report's

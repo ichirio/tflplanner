@@ -247,10 +247,10 @@ test_that("f_forest_hr: a template report to its ARD (BIGN, HR), a subgroup row"
   skip_if_not_installed("cardx")
   home <- local_home()
   series_e2e("f_forest_hr", "figure",
-             list(param = "OS", by = "TRT01A", ref = "Control", comparison = "Drug X", subgroup_vars = "SEX",
+             list(param = "OS", by = "TRT01A", ref_group = "Control", compare = "Drug X", subgroup_vars = "SEX",
                   conditions = list(list(subgroup = "SEX", subgroup_lvl = "F",
                                          where = tflspec::tfl_r("SEX == \"F\"")))),
-             ids = c("BIGN", "HR"), in_code = "ref = \"Control\"", home = home,
+             ids = c("BIGN", "HR"), in_code = "ref_group = \"Control\"", home = home,
              gap = series_gap)
 })
 
@@ -273,8 +273,8 @@ test_that("f_km: with its required arguments only, its programs are written and 
 # (A template with a required argument of another name fails the test below
 # until it is given one here.)
 series_least <- list(
-  population = "SAF", from = "ADLB", param = "ALT", by = "TRT01A", ref = "Control", value = "AVAL", across = "AVISIT",
-  risk_diff_arms = c("Drug X", "Control"), x = "BASE", y = "AVAL",
+  population = "SAF", from = "ADLB", param = "ALT", by = "TRT01A", ref_group = "Control", value = "AVAL", across = "AVISIT",
+  x = "BASE", y = "AVAL",
   columns = list(list(vars = "USUBJID", label = "Subject", width = 1)),
   events = list(list(id = "SAE", label = "Serious", where = tflspec::tfl_r('AESER == "Y"'))))
 series_more <- list(
@@ -286,7 +286,7 @@ series_more <- list(
   # (its defaults, ADPC and the set PK: this study has neither)
   t_pk_conc = list(population = "SAF", from = "ADLB", across = "AVISIT"),
   # (a subgroup of its own: a row of the sheet conditions)
-  f_forest_hr = list(param = "OS", ref = "Control", comparison = "Drug X", subgroup_vars = "SEX",
+  f_forest_hr = list(param = "OS", ref_group = "Control", compare = "Drug X", subgroup_vars = "SEX",
                      conditions = list(list(subgroup = "SEX", subgroup_lvl = "F", where = tflspec::tfl_r('SEX == "F"')))))
 
 test_that("a study opened again and saved with nothing changed keeps every bundled template's report and ARD", {

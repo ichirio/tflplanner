@@ -498,7 +498,8 @@
                  remove = t("will be taken out (the TOC dropped it)"),
                  ask = t("edited here, and changed in the TOC"),
                  keep = t("edited here; the TOC's is the same as the last time"),
-                 move = t("added here: moves after the TOC's lines"))
+                 move = t("added here: moves after the TOC's lines"),
+                 unset = t("left out of the report (a template line the TOC does not have)"))
     # (the report's title: t("Title") is the study's)
     info_lab <- c(OUTPUT_LABEL = t("Label"), OUTPUT_TITLE = t("Report title"),
                   OUTPUT_POPULATION = t("Analysis set text"), OUTPUT_SECTION = t("Section"))
@@ -660,6 +661,8 @@
                  paste(inf$output_id[iuse], "info", inf$name[iuse], sep = "|"))
     off <- toc_offset()
     last <- toc_last_now()
+    # (the footnotes as the preview had them: against the report's template)
+    sp <- .toc_footnote_split(rv$p, sp)
     p <- guarded(toc_apply(rv$p, sp, ch, use_toc = use_toc,
                            types = types[!is.na(types)],
                            populations = toc_pop_chosen(),
