@@ -41,6 +41,16 @@ params:
     step: data
     tier: usual
     description: The dataset of the records (the data row rec_sub's from). Default ADAE.
+  subject_from:
+    label: {en: "Dataset of the subjects", ja: "被験者のデータセット"}
+    type: string
+    input: pick
+    choices: study_data
+    default: ADSL
+    unset: stop
+    step: data
+    tier: usual
+    description: The dataset of the subjects (the data row adsl_sub's from), one row a subject. Default ADSL.
   where:
     type: r
     input: condition
@@ -370,7 +380,7 @@ check:
     message: "Give the rows' source: row_var (a variable whose values are the rows) or events (the rows as conditions); one of them."
 data:
   - id: adsl_sub
-    from: ADSL
+    from: "{subject_from}"
     population: "{population}"
     where: "{subject_where}"
     # the control group and each group compared are groups of the data (SR1057); the stop says
