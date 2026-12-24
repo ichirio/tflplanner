@@ -360,13 +360,20 @@ test_that("a definition written whole keeps the ADaM levels; an import's and a b
   # the last save written over the files
   suppressMessages(write_spec("LVW"))
   expect_identical(kept(), sex)
-  # a copy with levels of its own: its defaults.yml a part, said, taken in
+  # an edited copy with none: the levels stay, and that is said
   d <- tempfile("copy")
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
   dir.create(file.path(d, "spec"), recursive = TRUE)
   file.copy(file.path(s$path, "study.yml"), d)
   file.copy(list.files(file.path(s$path, "spec"), full.names = TRUE), file.path(d, "spec"), recursive = TRUE)
   o <- file.path(d, "spec", "defaults.yml")
+  writeLines(.set_study_block(readLines(o), "adam_meta"), o)
+  pv <- suppressMessages(preview_spec_import("LVW", d))
+  expect_identical(pv$parts, character())
+  expect_match(pv$problems$message, "The copy has no ADaM levels", fixed = TRUE)
+  suppressMessages(import_spec_files("LVW", d))
+  expect_identical(kept(), sex)
+  # a copy with levels of its own: its defaults.yml a part, said, taken in
   put(o, lv("RACE"))
   pv <- suppressMessages(preview_spec_import("LVW", d))
   expect_identical(pv$parts, "spec/defaults.yml")
@@ -417,6 +424,10 @@ test_that("the levels and the settings that say they are applied come in with th
   expect_identical(on$source, "define_xml")
   expect_gt(on$vars, 0L)
   with_levels <- copy("with")
+  # the copy from before the levels: they stay, and stay applied
+  expect_false("spec/defaults.yml" %in% suppressMessages(preview_spec_import("LVK", before))$parts)
+  suppressMessages(import_spec_files("LVK", before))
+  expect_identical(now(), on)
   # the backup from before them: as it was then, none and none applied
   expect_true(all(c("study.yml", "spec/defaults.yml") %in% suppressMessages(preview_spec_backup("LVK", bk))$parts))
   suppressMessages(restore_spec_backup("LVK", bk))

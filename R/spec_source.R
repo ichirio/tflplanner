@@ -595,7 +595,8 @@ spec_status <- function(study, home = tflplanner_home()) {
 #' unless `parts` says which): each replaces the study's file as it is
 #' written in the copy, its comments too, and no other file is touched.  Of
 #' `study.yml` the study keeps its own ID and fields (its title, compound
-#' ...).  Before it changes anything it copies the study's definition files
+#' ...), and a copy with no ADaM levels (`adam_meta:` in `defaults.yml`)
+#' leaves the study's.  Before it changes anything it copies the study's definition files
 #' as they are to `spec/.backup/<time>/`.  A copy with errors
 #' changes nothing (class `tflplanner_spec_invalid`, its `problems` the
 #' file, sheet, row, column and message of each); warnings do not stop it.
@@ -865,7 +866,35 @@ export_spec_files <- function(study, path, home = tflplanner_home()) {
   if (!length(placed)) {
     stop("No definition file in ", path, ".", call. = FALSE)
   }
-  structure(stage, placed = unique(placed), series = !is.null(in_series))
+  # (a backup's levels are its own, none too)
+  kept <- !backup && .stage_levels(root, stage)
+  structure(stage, placed = unique(placed), series = !is.null(in_series), levels_kept = kept)
+}
+
+# The study's ADaM levels (defaults.yml `adam_meta:`, and study.yml's
+# settings that say they are applied) put in the stage when the copy has
+# none: a copy from before they were applied does not take them out (#1320).
+# TRUE when they were
+.stage_levels <- function(root, stage) {
+  rel <- tflspec::.study_path("defaults")
+  own <- .study_yml_lines(file.path(root, rel))
+  inc <- .study_yml_lines(file.path(stage, rel))
+  block <- own[.study_block_range(own, "adam_meta")]
+  if (!length(block) || length(.study_block_range(inc, "adam_meta"))) return(FALSE)
+  # (where the study has it, when that alone was left out)
+  text <- .set_study_block(inc, "adam_meta", block)
+  if (identical(.set_study_block(own, "adam_meta"), inc)) text <- own
+  .study_yml_write(text, file.path(stage, rel))
+  keys <- function(x) .study_yml_settings_chunks(.yaml_key_chunks(x)[["settings"]])[.adam_levels_keys]
+  f <- file.path(stage, .study_file())
+  x <- .study_yml_lines(f)
+  st <- keys(.study_yml_lines(file.path(root, .study_file())))
+  for (i in which(!mapply(identical, st, keys(x)))) {
+    v <- if (!is.null(st[[i]])) yaml::yaml.load(paste(st[[i]], collapse = "\n"))[[1L]]
+    x <- .yml_set_key(x, .adam_levels_keys[i], v, under = "settings")
+  }
+  if (!identical(x, .study_yml_lines(f))) .study_yml_write(x, f)
+  TRUE
 }
 # Where a file of a copy goes, from what it holds; NA: not a definition file
 .import_place <- function(f, ids, rel = basename(f)) {
@@ -982,6 +1011,11 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
   summary <- vapply(parts, function(k) {
     if (k == .series_part) .series_summary(s$path, stage) else .file_summary(s$path, stage, k)
   }, "", USE.NAMES = FALSE)
+  if (isTRUE(attr(stage, "levels_kept"))) {
+    problems <- rbind(problems, .spec_problems(
+      tflspec::.study_path("defaults"),
+      tr("The copy has no ADaM levels (adam_meta:): the study's stay as they are."), "warning"))
+  }
   kept <- TRUE
   list(parts = parts, labels = .part_labels(parts), outputs = outputs,
        summary = summary,

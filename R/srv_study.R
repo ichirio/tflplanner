@@ -1868,7 +1868,8 @@
         size = "l", easyClose = TRUE, footer = shiny::modalButton(t("Close")))))
     }
     if (!length(pv$parts)) {
-      return(notify(sprintf(t("%s is the same as the study's definition: nothing to import."), names)))
+      return(notify(paste(c(sprintf(t("%s is the same as the study's definition: nothing to import."), names),
+                            pv$problems$message), collapse = " ")))
     }
     shiny::showModal(shiny::modalDialog(
       title = sprintf(if (!is.null(rv$import$backup)) t("Restore a backup: %s") else t("Import definition files: %s"), names),

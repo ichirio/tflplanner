@@ -57,7 +57,8 @@ differs with what changed in it.
 unless \code{parts} says which): each replaces the study's file as it is
 written in the copy, its comments too, and no other file is touched.  Of
 \code{study.yml} the study keeps its own ID and fields (its title, compound
-...).  Before it changes anything it copies the study's definition files
+...), and a copy with no ADaM levels (\code{adam_meta:} in \code{defaults.yml})
+leaves the study's.  Before it changes anything it copies the study's definition files
 as they are to \verb{spec/.backup/<time>/}.  A copy with errors
 changes nothing (class \code{tflplanner_spec_invalid}, its \code{problems} the
 file, sheet, row, column and message of each); warnings do not stop it.
