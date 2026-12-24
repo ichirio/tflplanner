@@ -25,7 +25,7 @@ repo <- normalizePath(".", "/")
 stopifnot("run it from the repository's root" = file.exists(file.path(repo, "DESCRIPTION")),
           "run it from tflplanner's repository" = grepl("^Package: tflplanner", readLines(file.path(repo, "DESCRIPTION"), 1L)))
 if (requireNamespace("pkgload", quietly = TRUE)) {
-  pkgload::load_all(repo, quiet = TRUE)
+  pkgload::load_all(repo, quiet = TRUE, helpers = FALSE)  # (the tests' helpers mask create_sample_study())
 } else {
   library(tflplanner)
 }
@@ -33,11 +33,6 @@ ship <- file.path(repo, "inst", "sample", "DMY-001-SAMPLE")
 stamp <- as.POSIXct("2026-12-24 09:00:00", tz = "UTC")  # the clock of the footers and records
 work <- tempfile("sample-build")
 dir.create(work)
-profile <- file.path(work, "profile.R")
-writeLines(sprintf("options(rtfreporter.render_time = as.POSIXct('%s', tz = 'UTC'))",
-                   format(stamp, "%Y-%m-%d %H:%M:%S")), profile)
-Sys.setenv(R_PROFILE_USER = profile)  # the programs' own R processes read it too
-
 home <- file.path(work, "home")
 setup_tflplanner(home = home)
 s <- suppressMessages(create_sample_study(root = file.path(work, "studies"), run = FALSE, home = home))
@@ -52,6 +47,10 @@ if ("--migrate" %in% args) {
   s <- open_study(s$path, home = home)
 }
 s <- suppressMessages(save_study(s, home = home))
+# the clock of the footers, in the study's own R file the programs read
+user <- file.path(s$path, "programs", "study_user.R")
+cat(sprintf("\noptions(rtfreporter.render_time = as.POSIXct('%s', tz = 'UTC'))\n",
+            format(stamp, "%Y-%m-%d %H:%M:%S")), file = user, append = TRUE)
 b <- run_batch(s, c("ard", "tfl"))
 if (!isTRUE(b$ok)) {
   print(b$result[b$result$status != "OK", c("part", "output_id", "status", "note")])
