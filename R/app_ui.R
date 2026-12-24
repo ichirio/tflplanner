@@ -140,6 +140,7 @@ details.ard-fn[open] .ard-fn-closed, details.ard-fn:not([open]) .ard-fn-open { d
 .rp-pv.rp-pv-fixed td.rp-pv-val { white-space: pre; overflow-wrap: normal; }
 .rp-b-card { border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: .5rem; padding: .6rem .8rem; margin-bottom: .6rem; }
+.rp-cl-new .shiny-input-container { margin-bottom: 0; }
 .rp-b-card h6 { font-weight: 600; margin-bottom: .4rem; }
 /* the builder's card of what the ARD holds: one line, its table when opened */
 .rp-ard-card { border: 1px solid var(--bs-border-color, #dee2e6); border-radius: .375rem;
@@ -457,6 +458,10 @@ app_ui <- function(lang = "en") {
       "output.data_is_code == 'yes'",
       shiny::p(class = "alert alert-info py-1 small",
                sprintf(t("This report's step %s is its own R program: it is on the analysis tab."), .step_no("ard")))),
+    # the report's code lists, one card for every kind of report
+    # (R/srv_codelists.R)
+    shiny::uiOutput("rep_cl"),
+    shiny::uiOutput("rep_cl_detail"),
     shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_card_data")),
     shiny::div(
       class = "rp-code-only",
