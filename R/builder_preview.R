@@ -227,7 +227,8 @@ header_token_labels <- function(choices, tokens = NULL) {
   if (is.null(tokens) || !nrow(tokens)) return(stats::setNames(choices, choices))
   lab <- vapply(choices, function(tk) {
     k <- match(tk, tokens$token)
-    if (is.na(k) || !isTRUE(tokens$resolved[k])) return(tk)
+    # ({n} under two column variables: another number on each line)
+    if (is.na(k) || !isTRUE(tokens$resolved[k]) || (tk == "{n}" && "{col2}" %in% choices)) return(tk)
     v <- unlist(tokens$values[[k]], use.names = FALSE)
     v <- v[!is.na(v)]
     if (!length(v)) return(tk)
