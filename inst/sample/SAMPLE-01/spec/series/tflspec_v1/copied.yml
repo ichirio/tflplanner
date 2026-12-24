@@ -78,8 +78,8 @@ templates/f_forest_hr.yml:
     source: package
     version: 0.0.24.9238
     template: f_forest_hr
-  at: 2026-12-24 11:32:19
-  md5: 7be07c3acebe2162d79e1314433b971a
+  at: 2026-12-24 12:14:36
+  md5: e22580fddb99b3dde0be039edd14f2be
 templates/f_km.yml:
   from:
     source: package

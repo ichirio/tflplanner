@@ -100,8 +100,8 @@ params:
     default: colours
     step: content
     tier: usual
-    description: How several comparisons are shown - colours - one panel, each comparison in its own colour and marker; pages - a page each; panels - side by side. One comparison - one figure, this does not apply.
-    help: {ja: "比較が複数ある時の図の形。colours - 1 つの枠に、比較ごとに色と印の形を変えて示す。pages - 比較ごとに 1 ページ。panels - 比較ごとの枠を横に並べる。比較が 1 つの時は関係しない。"}
+    description: "How several comparisons are shown - colours - one panel, each comparison in its own colour and marker; pages - a page each; panels - side by side, 3 comparisons at most. One panel holds 26 lines: with colours, 2 comparisons of 14 rows are 25 lines; 3 comparisons stop and ask for pages. One comparison - one figure, this does not apply."
+    help: {ja: "比較が複数ある時の図の形。colours - 1 つの枠に、比較ごとに色と印の形を変えて示す。pages - 比較ごとに 1 ページ。panels - 比較ごとの枠を横に並べる（最大 3 つ）。1 つの枠には 26 行まで入る：colours で 14 行の比較が 2 つなら約 25 行、3 つになると止まり、pages を求める。比較が 1 つの時は関係しない。"}
   conditions:
     type: rows<subgroup,subgroup_lvl,where>
     input: table
