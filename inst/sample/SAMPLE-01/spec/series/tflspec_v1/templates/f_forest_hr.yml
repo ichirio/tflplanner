@@ -90,8 +90,18 @@ params:
     default: ~
     step: analysis
     tier: usual
-    description: The group compared with the control group (one group for now); the hazard ratios and numbers come from the records of these two groups only. Not written - with two groups, the other one; with three or more groups the report stops and names them.
-    help: {ja: "対照群と比べる群（今は 1 群）。ハザード比・信頼区間・例数は、この群と対照群のレコードだけで求める。書かない時は、2 群ならもう一方の群。3 群以上の時は、群を示して止まる。"}
+    description: The groups compared with the control group, each one's hazard ratios and numbers from the records of that group and the control group only. Not written - every group but the control group (with two groups, the other one).
+    help: {ja: "対照群と比べる群（複数可）。ハザード比・信頼区間・例数は、各群と対照群のレコードだけで求める。書かない時は、対照群以外のすべての群（2 群なら、もう一方の群）。"}
+  compare_layout:
+    label: {en: "Layout of the comparisons", ja: "比較の並べ方"}
+    type: enum[colours|pages|panels]
+    input: pick
+    choices: fixed
+    default: colours
+    step: content
+    tier: usual
+    description: How several comparisons are shown - colours - one panel, each comparison in its own colour and marker; pages - a page each; panels - side by side. One comparison - one figure, this does not apply.
+    help: {ja: "比較が複数ある時の図の形。colours - 1 つの枠に、比較ごとに色と印の形を変えて示す。pages - 比較ごとに 1 ページ。panels - 比較ごとの枠を横に並べる。比較が 1 つの時は関係しない。"}
   conditions:
     type: rows<subgroup,subgroup_lvl,where>
     input: table
@@ -313,7 +323,16 @@ derive:
   # groups the report stops and names them, SR1413).  Not a filter(): a filter
   # on the group variable would narrow its code list before the other groups
   # are gone
-  cmp_cut: {if: "{compare}", then: ' |> tfl_check_ref("{by}", "{compare}", arg = "compare", what = "comparison group") |> (\(d) d[d[["{by}"]] %in% c("{ref_group}", "{compare}"), , drop = FALSE])()', else: ' |> (\(d, g = setdiff(levels(droplevels(as.factor(d[["{by}"]]))), "{ref_group}")) if (length(g) > 1L) stop("Write the group compared with the control group in `compare`: the groups of {by} in the data are ", paste(c("{ref_group}", g), collapse = ", "), ".", call. = FALSE) else d[d[["{by}"]] %in% c("{ref_group}", g), , drop = FALSE])()'}
+  # (each group of `compare` is checked, then the data are cut to them and the
+  # control group; not written: no cut, every group is compared, `.pairs` in HR)
+  cmp_quoted: {each: "{compare}", to: '"{item}"'}
+  cmp_checks: {each: "{compare}", to: ' |> tfl_check_ref("{by}", "{item}", arg = "compare", what = "comparison group")'}
+  panels_w: {if: "{compare_layout}", is: panels, then: 9.4}
+  panels_h: {if: "{compare_layout}", is: panels, then: 4.3}
+  panels_fit: {if: "{compare_layout}", is: panels, then: fit}
+  cmp_checks_text: {join: "{cmp_checks}", sep: ""}
+  cmp_quoted_text: {join: "{cmp_quoted}", sep: ", "}
+  cmp_cut: {if: "{compare}", then: '{cmp_checks_text} |> (\(d) d[d[["{by}"]] %in% c("{ref_group}", {cmp_quoted_text}), , drop = FALSE])()', else: ""}
   ref_groups: {value: 'if (length({by})) stats::relevel(droplevels(as.factor({by})), ref = "{ref_group}") else droplevels(as.factor({by}))'}
   cox_formula:
     if: "{strata}"
@@ -350,13 +369,14 @@ analysis:
       - {subgroup: ALL, subgroup_lvl: ALL, where: !r TRUE}
       - "{conditions}"
     where: !r "{where}"
-    args: !r formula = {cox_formula}, method = "coxph", package = "survival", exponentiate = TRUE, conf.level = {conf_level}
+    args: !r formula = {cox_formula}, method = "coxph", package = "survival", exponentiate = TRUE, conf.level = {conf_level}, .pairs = "{ref_group}"
     post: !r dplyr::mutate(group1 = "subgroup", group1_level = list("{subgroup}"), group2 = "subgroup_lvl", group2_level = list("{subgroup_lvl}"))
     formats: "{formats}"
 content:
   # the figure: forest_hr() of the analysis's ARD, its arguments the params
   - forest_hr:
       compare: "{compare}"
+      compare_layout: "{compare_layout}"
       subgroup_labels: "{subgroup_labels}"
       overall_label: "{overall_label}"
       heading: "{heading}"
@@ -378,3 +398,9 @@ content:
 page:
   titles: ~
   footnotes: ~
+  # the panels side by side are drawn 9.4 in wide, 4.3 in high (a landscape
+  # page's body; 4.3 because fitted to the body's width a figure 4.5 high no
+  # longer leaves room for a footnote line), then fitted to the page's body: a
+  # portrait page shows them smaller, never over the edge; a size the report's
+  # own page: sets wins
+  rtf_figures: {render_width: "{panels_w}", render_height: "{panels_h}", width_twips: "{panels_fit}"}
