@@ -156,7 +156,9 @@ tfl_ai_api_questions <- function(study_dir) {
   }
   a$request <- as.character(a$request)
   a$id <- as.character(a$id)
-  a$answer <- trimws(as.character(a$answer))
+  # (6-6-6-4-3: a decision is one line of the file: an answer's lines are joined, " / "
+  # between them, so that a list of points keeps its sense)
+  a$answer <- gsub("\\s*[\r\n]+\\s*", " / ", trimws(as.character(a$answer)))
   a[, c("request", "id", "answer")]
 }
 
