@@ -66,3 +66,10 @@ test_that("a code list the study has not got is an error of the AI's check", {
   p <- right_check(list(`T-1` = o), d)
   expect_match(p$problem, "study$codelists$GENDER` names", fixed = TRUE, all = FALSE)
 })
+
+test_that("the variables a data row joins are its variables, by the names they have in it", {
+  expect_identical(.ai_joined_names(list(data = "adrs_sub", vars = list("AVALC"))), "AVALC")
+  expect_identical(.ai_joined_names("join(adrs_sub, RESP = AVALC, ADT)"), c("RESP", "ADT"))
+  expect_identical(.ai_joined_names(list(list(data = "a", vars = list(X = "Y")), list(data = "b", vars = "Z"))), c("X", "Z"))
+  expect_identical(.ai_joined_names(NULL), character())
+})
