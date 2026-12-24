@@ -2,7 +2,7 @@
 # user's R session (the app is started from it) does not turn it into its
 # value when the card is read back or the R dialog is applied.
 
-test_that("a card's field of R code and the R dialog keep the code, whatever the user's session holds", {
+test_that("spec: tflspec 1-17-6 (SR1477) a card's field of R code and the R dialog keep the code, whatever the user's session holds", {
   skip_on_cran()
   assign("x", "mine", envir = globalenv())
   assign("n", 5L, envir = globalenv())
@@ -27,7 +27,7 @@ test_that("a card's field of R code and the R dialog keep the code, whatever the
   expect_identical(args_from_r("plan_titles", "c(\"a\", \"b\")")$titles, c("a", "b"))
 })
 
-test_that("a population's condition is read on the data's columns, not on the user's session", {
+test_that("spec: tflspec 1-17-6 (SR1477) a population's condition is read on the data's columns, not on the user's session", {
   skip_on_cran()
   local_home()
   s <- new_study("CS")
