@@ -286,7 +286,7 @@
     tp <- .tpl_of(rv$p, id)
     if (is.null(tp)) return(NULL)
     # (one made on a layout names it, 2-4-5)
-    layout <- .tpl_layout_of(tp$name, .tpl_tree_rows(rv$study$path))
+    layout <- .tpl_layout_of(tp$name, .tpl_tree_rows(rv$study$path, of = tp$name))
     shiny::tags$a(
       href = "#", class = "small",
       onclick = "Shiny.setInputValue('tpl_goto_card', Math.random(), {priority: 'event'}); return false;",
