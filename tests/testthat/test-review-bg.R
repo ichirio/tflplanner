@@ -112,12 +112,12 @@ test_that("in the app an edit does not wait for the review: the last rows kept t
     session$elapse(2100)
     # sent to the worker, not made here: the list's counts "..." meanwhile
     expect_true(waiting())
-    expect_match(output$`rp-list`$html, "The review is being made", fixed = TRUE)
+    expect_match(output$`rp-list`$html, "The reports are being checked", fixed = TRUE)
     expect_true(settle())
     r1 <- review_now()
     expect_s3_class(r1, "tfl_review")
     expect_equal(r1, here())
-    expect_no_match(output$`rp-list`$html, "The review is being made", fixed = TRUE)
+    expect_no_match(output$`rp-list`$html, "The reports are being checked", fixed = TRUE)
     # an edit: the review sent once the edits pause, the last rows shown
     # meanwhile
     edits <- .bg_edits(rv$p)
