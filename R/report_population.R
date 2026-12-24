@@ -408,8 +408,10 @@ set_report_population <- function(x, output_id, population) {
         # such as FAS, before the report's set is chosen in the builder
         # (2-4-1) -- is left as it is: the other arguments are still written)
         # (... and a set the template gives, none written in the report: its
-        # default, left out of the file as any other)
-        if (.o_set_by_template(o)) now <- NA_character_
+        # default, left out of the file as any other; one the report had
+        # written is kept, also when its field is emptied)
+        was <- x$spec$outputs[[id]]
+        if (.o_set_by_template(o) && (is.null(was) || .o_set_by_template(was))) now <- NA_character_
         if (!is.na(now)) o <- tryCatch(.o_write_set(o, now, x$spec$study), error = function(e) o)
       }
       if (is.null(output)) {
