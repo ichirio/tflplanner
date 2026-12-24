@@ -355,7 +355,7 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
     review_n <- function(value, cn) {
       if (isTRUE(attr(cn, "waiting"))) {
         return(shiny::span(class = "rp-review-n small text-muted",
-                           title = t("The review is being made"), "\u2026"))
+                           title = t("The reports are being checked"), "\u2026"))
       }
       if (is.null(cn) || !nrow(cn)) return(NULL)
       k <- match(value, cn$output_id)

@@ -474,6 +474,15 @@ report's own is added to `data:` (a flat list of data rows, as a table's).  Its 
 (`tfl_arg_defs(template = "tflspec_v1/f_km")`); what the template does not
 draw is a `content:` item after it (`- geom_hline: {yintercept: 0.5}`).
 
+A table report's column header is one argument, `col_header`: rows of
+`line`, `cols`, `span`, `text` (and `align`, `bold`, `border_top`,
+`border_bottom`).  Leave it out, or write `~`, for the header the report's own
+arguments make (`by`, `worst_var`, `event_count`, `risk_diff`, `total`);
+`tfl_col_header_auto()` returns those cells, `tfl_col_header_unedited()` says
+whether a header is that one, and `tfl_col_header_fit()` fits an edited header
+to changed arguments.  A header that has no line for a column variable stops
+the report and says so.
+
 A figure report's `content:` is written as **function calls** (§7.1).
 
 ### 7.1 A figure report's content: one item a call
@@ -1086,7 +1095,7 @@ back): rename the value or choose another separator.
 `tfl_read_outputs` `tfl_resolve_output` `tfl_page_origins` `tfl_report_set` `tfl_set_report_set` `tfl_run_output` `tfl_study_value` `tfl_styles` `tfl_output_objects` `tfl_output_object_uses` `tfl_output_rename` `tfl_default_name` `tfl_output_name_check` `tfl_code_refs` `tfl_write_study_part` `tfl_study_rounding` `tfl_item_code` `tfl_formats`
 `tfl_item_written` `tfl_item_own` `tfl_convert_sheets_to_yaml`
 `tfl_yaml_from_sheets` `tfl_sheets_from_yaml` `tfl_sheets_from_spec` `tfl_report_codelists` `tfl_write_spec_xlsx`
-`tfl_schema` `tfl_schema_check` `tfl_check_spec` `tfl_check_reports` `tfl_check_fix_text` `tfl_spec_r_exprs` `tfl_check_study_refs` `tfl_study_refs` `tfl_data_code` `tfl_schema_help` `tfl_ai_decisions_read` `tfl_ai_decisions_write` `tfl_ai_confirm` `tfl_content_code` `tfl_content_run` `tfl_content_source` `tfl_bign_values` `tfl_bign_drop`
+`tfl_schema` `tfl_schema_check` `tfl_check_spec` `tfl_check_findings` `tfl_check_key` `tfl_check_reports` `tfl_check_fix_text` `tfl_spec_r_exprs` `tfl_check_study_refs` `tfl_study_refs` `tfl_data_code` `tfl_schema_help` `tfl_ai_decisions_read` `tfl_ai_decisions_write` `tfl_ai_confirm` `tfl_content_code` `tfl_content_run` `tfl_content_source` `tfl_bign_values` `tfl_bign_drop`
 `tfl_ai_unpack` `tfl_args_to_r` `tfl_args_from_r` `tfl_fig_content_from_r`
 
 **Manual:** `tflplanner_ai_manual` `tfl_adam_metadata` `tfl_ai_review`
@@ -1097,7 +1106,7 @@ back): rename the value or choose another separator.
 
 **A study's folders and its programs' files (what the study's program generator reads as values):** `tfl_study_layout` `tfl_study_program_files` `tfl_setup_values` `tfl_setup_program` `tfl_report_program` `tfl_ard_program` `tfl_builtin_standards` `tfl_read_code_templates` `tfl_write_code_templates` `tfl_read_setup_code` `tfl_write_setup_code`
 
-**Template SPEC:** `tfl_template_to_spec` `tfl_template_resolve` `tfl_report_params` `tfl_arg_defs` `tfl_choice_sources` `tfl_fn_defs` `tfl_object_defs` `tfl_series_list`
+**Template SPEC:** `tfl_template_to_spec` `tfl_template_resolve` `tfl_report_params` `tfl_arg_defs` `tfl_col_header_auto` `tfl_col_header_unedited` `tfl_col_header_fit` `tfl_choice_sources` `tfl_fn_defs` `tfl_object_defs` `tfl_series_list`
 
 **Template SPEC, series (versioned folders of templates; a study copies a whole series, `tflplanner::tfl_copy_templates(study, series = "tflspec_v1")`, or the templates its reports use into `spec/series/<series>/` and reads only its copy; the copy functions are tflplanner's):** `tfl_series_dir` `tfl_series_read` `tfl_series_look_from_sheets` `tfl_with_series_fns`
 
