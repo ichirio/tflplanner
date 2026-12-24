@@ -128,10 +128,6 @@ arg_more <- function(id, fn, used = character(), schema = NULL, lang = "en",
 
 # ---- where a value came from ---------------------------------------------------
 
-# The mark of an item's or a value's source: own has none; `defaults` the
-# study's defaults, `standards` the company standards, `pattern:<name>` a
-# pattern, `template:<name>` a template, `ard` taken from the ARD (changed,
-# it is the report's own, and Revert takes it back to the ARD's).
 # The files the badges drawn now say in their titles, by the mark's kind
 # ("template", "own"): set for the drawing of `expr` (a card)
 .badge_files <- new.env(parent = emptyenv())
@@ -146,6 +142,10 @@ arg_more <- function(id, fn, used = character(), schema = NULL, lang = "en",
   if (kind %in% names(x)) x[[kind]]
 }
 
+# The mark of an item's or a value's source: own has none; `defaults` the
+# study's defaults, `standards` the company standards, `pattern:<name>` a
+# pattern, `template:<name>` a template, `ard` taken from the ARD (changed,
+# it is the report's own, and Revert takes it back to the ARD's).
 #' @noRd
 from_badge <- function(from, lang = "en", own = NULL) {
   if (is.null(from) || !length(from) || !nzchar(from)) return(NULL)
