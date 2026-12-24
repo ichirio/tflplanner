@@ -608,6 +608,8 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
     if (!is.null(x$context$study_dir)) x$context$study_dir <- here
     x
   })
+  # (what is written for the agent names no subject, R/ai_subjects.R)
+  gate <- .ai_gate(here)
   rows <- list()
   row <- function(req, ids, status, n = 0L, first = NA_character_, all = first) {
     data.frame(request = req, output_id = ids, status = status, problems = n,
@@ -693,9 +695,9 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
     # (the draft files: tfl_ai_check() checks their R's functions first, 6-4-1-4)
     a$draft_files <- drafts$files[[nm]]
     pr <- tryCatch(tfl_ai_check(a, ctxs[[nm]]$context), error = function(e) e)
-    # a figure's design under its report, as a table answer's reports
+    # a figure's report under its id, as a table answer's reports
     if (identical(task, "figure") && !inherits(pr, "error")) {
-      a$outputs <- stats::setNames(list(a$design), a$output_id %||% ids[1L])
+      a$outputs <- stats::setNames(list(a$report), a$output_id %||% ids[1L])
     }
     if (inherits(pr, "error")) {
       rows[[nm]] <- row(nm, ids, "error", 1L, conditionMessage(pr))
@@ -705,6 +707,8 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
            drafts = drafts_of(ids))
       next
     }
+    # (before the repair is written: no subject in it, 6-6-4-3-2)
+    pr$problem <- gate(pr$problem, quoted = FALSE)
     err <- pr[pr$severity == "error", , drop = FALSE]
     wrote <- NULL
     if (nrow(err)) {
@@ -731,7 +735,7 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
         keep <- .ai_fig_as_files(a, ids, ctxs[[nm]]$context)
         if (!is.null(keep$error)) wrote <- keep$error
         # (a draft: the file as the agent wrote it is written again -- its
-        # page, its label -- not one made anew from its design)
+        # page, its label -- not one made anew from the answer)
         if (is.null(keep$error) && !is.null(blocks[[ids[1L]]])) {
           own <- tryCatch(tflspec::tfl_read_output(blocks[[ids[1L]]]$file), error = function(e) NULL)
           if (!is.null(own)) {
@@ -827,6 +831,9 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
   out$type <- vapply(out$request, function(r) ctxs[[r]]$context$task %||% "table", "",
                      USE.NAMES = FALSE)
   out <- out[c("request", "type", setdiff(names(out), c("request", "type")))]
+  # (the problems go into ai/status.md, which the agent reads: no subject)
+  out$first <- gate(out$first, quoted = FALSE)
+  out$problems_text <- gate(out$problems_text, quoted = FALSE)
   # drafts no request asks for (an id typed differently)
   # (paste0() of none and ".yml" is ".yml": none is none)
   stray <- if (length(drafts$stray)) paste0(drafts$stray, ".yml") else character()
@@ -899,7 +906,7 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
 # The reports of a figure request, for the request's head
 .ai_fig_ids_text <- function(shell, ids) {
   ttl <- shell$toc$title[match(ids, shell$toc$output_id)]
-  paste0(paste(c(sprintf("This request has %d reports, one figure each (write a design for each, as", length(ids)),
+  paste0(paste(c(sprintf("This request has %d reports, one figure each (write a template report for each, as", length(ids)),
                  "ai/spec/outputs/<id>.yml; the context below is the first's):",
                  sprintf("- %s%s", ids, ifelse(is.na(ttl), "", paste0(": ", ttl)))), collapse = "\n"), "\n\n")
 }

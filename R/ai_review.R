@@ -4,8 +4,8 @@
 # ============================================================================
 #
 #  One file at a time: a workbook (any of the ARD, table, report and
-#  listing specs) or a figure design .yml.  The checks are the review's
-#  (tfl_review_spec(), tfl_check_fig_design(), the readers' own errors)
+#  listing specs) or a report .yml.  The checks are the review's
+#  (tfl_review_spec(), the schema's, the readers' own errors)
 #  and a few of the kit's (inst/review/ai_rules.csv): sheets and columns
 #  that are not the spec's, outputs and titles that are not the TOC's,
 #  numbers written where a token belongs, the assumptions the guide asks
@@ -24,7 +24,7 @@
 # The catalog the kit's rows are built from: the review's rules and the
 # kit's own, as .rv() reads them.
 .ai_cat <- function() {
-  main <- tflspec::tfl_review_rules()
+  main <- .review_catalog()
   kit <- .ai_rules()
   kit <- kit[!kit$rule %in% main$rule, , drop = FALSE]
   rbind(main, data.frame(rule = kit$rule, level = kit$level, area = "kit",
@@ -175,20 +175,10 @@
   names(ks)[vapply(ks, function(s) any(tolower(sheets) %in% s), NA)]
 }
 
-# The assumptions the AI wrote: a workbook's `_assumptions` sheet, a
-# design's `assumptions:` list.  A data frame output_id / sheet / item /
-# assumption / question.
-.ai_review_assumptions <- function(sheets = NULL, yml = NULL) {
+# The assumptions the AI wrote: a workbook's `_assumptions` sheet.  A data
+# frame output_id / sheet / item / assumption / question.
+.ai_review_assumptions <- function(sheets = NULL) {
   cols <- c("output_id", "sheet", "item", "assumption", "question")
-  empty <- stats::setNames(as.data.frame(matrix(character(), 0, 5),
-                                         stringsAsFactors = FALSE), cols)
-  if (!is.null(yml)) {
-    a <- unlist(yml$assumptions %||% list())
-    if (!length(a)) return(empty)
-    return(data.frame(output_id = NA_character_, sheet = "design",
-                      item = as.character(seq_along(a)), assumption = as.character(a),
-                      question = "", stringsAsFactors = FALSE))
-  }
   k <- which(tolower(names(sheets)) == "_assumptions")
   if (!length(k)) return(NULL)
   d <- sheets[[k[1L]]]
@@ -197,6 +187,21 @@
   d[] <- lapply(d, function(x) ifelse(is.na(x), "", as.character(x)))
   d$output_id[!nzchar(d$output_id)] <- NA_character_
   d
+}
+
+# The sheets of a study's definitions (tfl_sheets_from_yaml()'s) as one
+# workbook's: each kind's sheets, checked by its constructor, and the study
+# keys they say, once
+.ai_folder_sheets <- function(b) {
+  ks <- tflspec::.spec_kind_sheets()
+  ard <- unclass(tflspec::tfl_ard_spec(b$ard))
+  tab <- unclass(tflspec::tfl_table_spec(b$table))
+  lst <- unclass(tflspec::tfl_listing_spec(b$listing, check = FALSE))
+  st <- do.call(rbind, lapply(list(ard$study, tab$study), function(d)
+    if (NROW(d)) d[c("key", "value")]))
+  st <- st[!duplicated(st$key), , drop = FALSE]
+  c(if (NROW(st)) list(study = st), ard[ks$ard], tab[c(ks$table, ks$report)],
+    lst[ks$listing])
 }
 
 # ---- the TOC -----------------------------------------------------------------------
@@ -239,6 +244,9 @@
                  hint_args = paste(setdiff(names(known), "about"), collapse = ", "), cat = cat))
       next
     }
+    # (a sheet of open columns -- a param or a call's key each, such as
+    # `by` of the ards sheet -- has none that is not the spec's)
+    if (tolower(nm) %in% .ard_open_sheets) next
     bad <- setdiff(names(sheets[[nm]]), known[[tolower(nm)]])
     for (b in bad) {
       add(.ai_rv("K02", sheet = nm, field = b, args = c(nm, b),
@@ -253,21 +261,37 @@
   keep <- sheets[tolower(names(sheets)) %in% names(known)]
   keep <- lapply(stats::setNames(names(keep), tolower(names(keep))), function(nm) {
     d <- keep[[nm]]
+    if (tolower(nm) %in% .ard_open_sheets) return(d)
     d[intersect(names(d), known[[tolower(nm)]])]
   })
-  # each reader its own sheets: a table's error does not stop the report's
+  # each kind its own sheets: a table's error does not stop the report's.
+  # The table and report halves through tflspec's reader of a definition
+  # workbook; the ARD and the listings through their constructors
   ks <- tflspec::.spec_kind_sheets()
-  own <- function(k) {
+  own <- function(k, with = "study") keep[intersect(names(keep), c(with, ks[[k]]))]
+  book <- function(k) {
     f <- sub("[.]xlsx$", paste0("_", k, ".xlsx"), clean)
-    .ai_write_sheets(keep[intersect(names(keep), c("study", "about", ks[[k]]))], f)
+    .ai_write_sheets(own(k, c("study", "about")), f)
     f
   }
-  # the readers' own errors, then the review of what reads
+  # the sheets as the constructors take them: no note column, no row that
+  # held only a note, an absent sheet empty (as the old readers gave them)
+  plain <- function(sh, blank) {
+    out <- lapply(names(blank), function(nm) {
+      d <- sh[[nm]]
+      if (is.null(d)) return(blank[[nm]])
+      d <- d[setdiff(names(d), "note")]
+      d[rowSums(!is.na(d)) > 0, , drop = FALSE]
+    })
+    stats::setNames(out, names(blank))
+  }
+  blank <- .ai_blank_specs()
+  # the constructors' and the reader's own errors, then the review of what reads
   read <- function(k) tryCatch(switch(k,
-    ard = tflspec::tfl_read_ard_spec(own("ard")),
-    table = tflspec::tfl_read_table_spec(own("table")),
-    report = tflspec::tfl_read_report_spec(own("report")),
-    listing = tflspec::tfl_read_listing_spec(own("listing"))),
+    ard = tflspec::tfl_ard_spec(plain(own("ard"), Filter(is.data.frame, unclass(blank$ard)))),
+    table = ,
+    report = tflspec::tfl_read_table_spec(book(k)),
+    listing = tflspec::tfl_listing_spec(plain(own("listing"), unclass(blank$listing)))),
     error = function(e) {
       add(.ai_rv("S01", args = paste0("The ", k, " spec: ", conditionMessage(e)), cat = cat))
       NULL
@@ -278,10 +302,10 @@
   listings <- got$listing %||% others$listing
   if (!is.null(ard) || !is.null(spec) || !is.null(listings)) {
     facts <- if (!is.null(adam) && !is.null(ard)) {
-      tryCatch(tflspec::tfl_data_facts(adam, populations = ard$populations), error = function(e) NULL)
+      tryCatch(tfl_data_facts(adam, populations = ard$populations), error = function(e) NULL)
     }
-    rv <- tryCatch(tflspec::tfl_review_spec(spec = spec, ard = ard, listings = listings,
-                                   facts = facts),
+    rv <- tryCatch(.review_with_data(tflspec::tfl_review_spec(spec = spec, ard = ard, listings = listings),
+                                     .review_data_rows(spec, ard, listings, facts), facts),
                    error = function(e) {
                      add(.ai_rv("S01", args = conditionMessage(e), cat = cat))
                      NULL
@@ -408,45 +432,24 @@
   list(rows = rows, kinds = kinds, assumptions = a)
 }
 
-.ai_review_yml <- function(path, adam, cat) {
+.ai_review_yml <- function(path, cat) {
   rows <- list()
   add <- function(r) rows[[length(rows) + 1L]] <<- r
   yml <- tryCatch(tflspec::.yaml_read(path), error = function(e) {
-    add(.ai_rv("S01", sheet = "design", args = conditionMessage(e), cat = cat))
+    add(.ai_rv("S01", sheet = "report", args = conditionMessage(e), cat = cat))
     NULL
   })
-  # a report of the YAML spec (spec/outputs/<id>.yml), not a figure design
+  # a report of the YAML spec (spec/outputs/<id>.yml); a figure is one too
+  # (a template report): a file that is not a report is no spec file
   if (is.list(yml) && !is.null(yml$id) && !is.null(yml$kind)) {
     return(.ai_review_report(path, cat))
   }
-  a <- NULL
   if (!is.null(yml)) {
-    d <- tryCatch(tflspec::tfl_read_fig_design(path), error = function(e) {
-      add(.ai_rv("S01", sheet = "design", args = conditionMessage(e), cat = cat))
-      NULL
-    })
-    if (!is.null(d)) {
-      pr <- tryCatch(tflspec::tfl_check_fig_design(d, adam = adam), error = function(e) {
-        add(.ai_rv("S01", sheet = "design", args = conditionMessage(e), cat = cat))
-        NULL
-      })
-      if (!is.null(pr) && nrow(pr)) {
-        for (i in seq_len(nrow(pr))) {
-          add(.ai_rv("S01", sheet = "design", row = pr$part[i], field = pr$field[i],
-                     args = pr$problem[i], cat = cat))
-        }
-      }
-    }
-    a <- .ai_review_assumptions(yml = yml)
-    if (!nrow(a)) {
-      add(.ai_rv("K08", args = "no assumptions: list in the design", cat = cat))
-    } else {
-      for (i in seq_len(nrow(a))) {
-        add(.ai_rv("K09", sheet = "design", row = a$item[i], args = a$assumption[i], cat = cat))
-      }
-    }
+    add(.ai_rv("S01", sheet = "report", args = paste(
+      "not a report of the YAML spec (a mapping with `id` and `kind`, spec/outputs/<id>.yml);",
+      "a figure is a template report"), cat = cat))
   }
-  list(rows = rows, kinds = "figure", assumptions = a)
+  list(rows = rows, kinds = character(), assumptions = NULL)
 }
 
 # The code lists of the study a report file is in, two to four folders up:
@@ -524,8 +527,7 @@
 # sheets it stands for (tfl_sheets_from_yaml()) through the workbook's
 # review -- the checks against the TOC, the data and the metadata, and the
 # person's decisions (K10-K13) -- each finding then named by the file and
-# key it is in; the assumptions from spec/_assumptions.yml (K08, K09); the
-# figures through the figure designer's check.
+# key it is in; the assumptions from spec/_assumptions.yml (K08, K09).
 .ai_review_folder <- function(dir, toc, adam, others, cat, metadata = NULL) {
   rows <- list()
   add <- function(r) rows[[length(rows) + 1L]] <<- r
@@ -551,8 +553,7 @@
     f <- tempfile(fileext = ".xlsx")
     on.exit(unlink(f), add = TRUE)
     ok <- tryCatch({
-      tflspec::tfl_write_specs(f, ard = tflspec::tfl_ard_spec(b$ard), table = tflspec::tfl_table_spec(b$table),
-                      report = tflspec::tfl_table_spec(b$table), listing = tflspec::tfl_listing_spec(b$listing))
+      .ai_write_sheets(.ai_folder_sheets(b), f)
       TRUE
     }, error = function(e) {
       add(.ai_rv("S01", sheet = "spec", args = conditionMessage(e), cat = cat))
@@ -561,23 +562,15 @@
     if (ok) {
       br <- .ai_review_book(f, toc, adam, others, cat, metadata = metadata,
                             printed = .ai_printed_titles(dir))$rows
+      figs <- .ai_folder_figures(dir)
       for (r in br) {
         # the assumptions are the folder's own file
         r <- r[!r$rule %in% c("K01", "K02", "K08", "K09"), , drop = FALSE]
+        r <- .ai_no_table_rules_on_figures(r, figs)
         if (!nrow(r)) next
         r$sheet <- vapply(seq_len(nrow(r)), function(i)
           .ai_yaml_place(r$sheet[i], r$output_id[i]), "")
         add(r)
-      }
-    }
-    for (id in names(b$figures)) {
-      # a figure of items is checked item by item against the schema (K16-K18)
-      if (!is.null(b$figures[[id]]$content)) next
-      pr <- tryCatch(tflspec::tfl_check_fig_design(tflspec::.fig_design_from_list(b$figures[[id]], dir), adam = adam),
-                     error = function(e) NULL)
-      for (i in seq_len(NROW(pr))) {
-        add(.ai_rv("S01", output_id = id, sheet = file.path(tflspec::.study_path("outputs"), paste0(id, ".yml")),
-                   row = pr$part[i], field = pr$field[i], args = pr$problem[i], cat = cat))
       }
     }
   }
@@ -593,6 +586,25 @@
   list(rows = rows, kinds = kinds, assumptions = a)
 }
 
+# The ids of a study folder's figures
+.ai_folder_figures <- function(dir) {
+  outs <- tryCatch(suppressMessages(tflspec::tfl_read_outputs(dir, skip_bad = TRUE)),
+                   error = function(e) list())
+  ids <- vapply(outs, function(o) if (identical(o$kind, "figure")) o$id %||% NA_character_ else NA_character_, "")
+  unname(ids[!is.na(ids)])
+}
+
+# tflspec's rules of a table (the catalog's area "table": the column key
+# T09, the cells T10 ...) read every report with analyses as a table; a
+# figure on a template that reads its ARD has analyses and is no table, so
+# those rules' findings on a figure are not about it
+.ai_no_table_rules_on_figures <- function(r, figures) {
+  if (!length(figures) || !is.data.frame(r) || !nrow(r)) return(r)
+  rules <- tflspec::tfl_review_rules()
+  tbl <- rules$rule[rules$area %in% "table"]
+  r[!(r$rule %in% tbl & r$output_id %in% figures), , drop = FALSE]
+}
+
 # The titles a study folder's reports print where the series' header
 # prints them ({OUTPUT_LABEL}, {OUTPUT_TITLE}, {OUTPUT_POPULATION}), by
 # report id: tflspec's rule (tfl_report_printed_titles(), the bare token
@@ -604,13 +616,11 @@
   st <- tryCatch(suppressMessages(tflspec::tfl_read_study_spec(dir)), error = function(e) NULL)
   if (is.null(st)) return(list())
   ids <- sub("[.]ya?ml$", "", list.files(tflspec::.study_path("outputs", dir), pattern = "[.]ya?ml$"))
-  out <- list()
-  for (id in ids) {
-    v <- tryCatch(suppressMessages(suppressWarnings(
-      tflspec::tfl_report_printed_titles(st, id, fill = FALSE))), error = function(e) character())
-    if (length(v)) out[[id]] <- v
-  }
-  out
+  # (all reports read once, tflspec#1389: a report that fails is an error
+  # condition in its place, and prints no titles here)
+  res <- tryCatch(suppressMessages(suppressWarnings(
+    tflspec::tfl_reports_printed_titles(st, ids, fill = FALSE))), error = function(e) list())
+  Filter(function(v) !inherits(v, "error") && length(v), res)
 }
 
 # The file (and key) of a study folder a sheet's row is in: a report's row
@@ -700,8 +710,8 @@
 #'
 #' Checks what the assistant returned -- a study folder its answer was
 #' unpacked into ([tfl_ai_unpack()]), or one file: a workbook holding any of
-#' the ARD, table, report and listing specs, a figure design `.yml`, a
-#' report file of the YAML spec -- and sorts what it finds by **who acts on
+#' the ARD, table, report and listing specs, or a report file of the YAML
+#' spec -- and sorts what it finds by **who acts on
 #' it**:
 #'
 #' * **the AI**: what it can correct from the kit ([tflplanner_ai_manual()])
@@ -709,7 +719,7 @@
 #'   is not the TOC's, a title or footnote that differs from it, `(N=86)`
 #'   where `(N={n})` belongs, analyses no table uses, a missing
 #'   `_assumptions` sheet, and every error and check of the review
-#'   ([tfl_review_spec()], [tfl_check_fig_design()]);
+#'   ([tfl_review_spec()], the schema's checks of a report's items);
 #' * **the person**: what only they can decide -- each assumption the
 #'   assistant listed, each analysis set's flag, each percentage's
 #'   denominator, each test or model, each fixed order of levels -- and
@@ -724,7 +734,7 @@
 #' @param file A study folder of the YAML spec (each report file against
 #'   the schema; the definition through the workbook's checks, each finding
 #'   named by its file and key; `spec/_assumptions.yml`), a spec workbook
-#'   (`.xlsx`), a figure design (`.yml`), or one report of the YAML spec
+#'   (`.xlsx`), or one report of the YAML spec
 #'   (`spec/outputs/<id>.yml`: its items against the schema, and its `!r`
 #'   where the schema has a form of its own).
 #' @param toc The TOC the specs were written from: a [tfl_read_toc()]
@@ -739,8 +749,8 @@
 #'   that is not among a variable's levels (K15).  `NULL` for none.
 #' @param others Specs of the same study already read, for the checks
 #'   across specs when the file holds only some: a list with any of `ard`
-#'   ([tfl_read_ard_spec()]), `table` ([tfl_read_report_spec()]) and
-#'   `listing` ([tfl_read_listing_spec()]).
+#'   ([tflspec::tfl_ard_spec()]), `table` ([tflspec::tfl_read_table_spec()])
+#'   and `listing` ([tflspec::tfl_listing_spec()]).
 #' @param write Write `<file>_repair.md` and `<file>_questions.md` next to
 #'   the file.
 #' @param overwrite Write over them if they are there.
@@ -773,8 +783,8 @@ tfl_ai_review <- function(file, toc = NULL, adam = NULL, others = NULL,
                                metadata = .ai_review_md(metadata)),
     xlsx = .ai_review_book(file, toc, adam, others, cat,
                            metadata = .ai_review_md(metadata)),
-    yml = , yaml = .ai_review_yml(file, adam, cat),
-    tflspec::.ard_stop("tfl_ai_review(): `file` is a workbook (.xlsx), or a figure design or a report (.yml)."))
+    yml = , yaml = .ai_review_yml(file, cat),
+    tflspec::.ard_stop("tfl_ai_review(): `file` is a workbook (.xlsx), or a report (.yml)."))
   rows <- res$rows
   r <- if (length(rows)) do.call(rbind, rows) else tflspec::.review_empty()
   r <- r[!duplicated(paste(r$rule, r$output_id, r$message)), , drop = FALSE]

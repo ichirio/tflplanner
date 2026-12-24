@@ -25,12 +25,13 @@ params:
     description: The dataset of the subjects (the data row adsl_sub's from), one row a subject. Default ADSL.
   population:
     role: population
+    free: false
     type: string
     input: pick
     choices: populations
     default: !series population_safety
     step: data
-    tier: usual
+    tier: key
     description: The analysis set adsl_sub keeps (data.yml's populations).
   where:
     type: r
@@ -42,6 +43,8 @@ params:
     description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
     help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   by:
+    role: group
+    free: false
     type: list<column>
     input: pick
     choices: vars(adsl_sub)
@@ -136,7 +139,7 @@ params:
     choices: vars(adsl_sub)
     default: ~
     step: content
-    tier: usual
+    tier: key
     description: The row label of each variable; empty for the variable's label.
   value_labels:
     type: map<column,r>
@@ -172,14 +175,14 @@ params:
       Median: "{median}"
       Min, Max: "{min}, {max}"
     step: content
-    tier: usual
+    tier: key
     description: The rows of a continuous variable, label to cell template, in order.
   count_cell:
     type: string
     input: text
     default: ~
     step: content
-    tier: usual
+    tier: key
     description: The cell template of a categorical count; empty for the
       series' style_table cells card (an n (%) template has no default
       of its own).
@@ -209,7 +212,7 @@ params:
         description: "What prints, with the tokens {col} {col1} (the column's keys) and {n} {n1} (its N); \\n a line break."
     default: ~
     step: content
-    tier: other
+    tier: key
     description: "The whole column header, one row a cell (line, cols, span,
       text), as the tables sheet's col_header; empty for the series'
       style_table header card (the arm name line and the (N={n}) line

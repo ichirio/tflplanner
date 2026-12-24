@@ -6,7 +6,7 @@ test_that("a cells-sheet edit of a template report writes one item after the tem
   skip_on_cran()
   p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-99", "table",
-                           template = list(name = "demog",
+                           template = list(name = "tflspec_v1/t_dm_baseline",
                                          args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
   p <- .spec_add_output(p, o, population = "SAF")
   ce <- sheet_rows(p, "cells", "T-99")
@@ -16,7 +16,7 @@ test_that("a cells-sheet edit of a template report writes one item after the tem
   q <- .spec_sync(set_sheet_rows(p, "cells", "T-99", ce), p$spec$meta)
   out <- q$spec$outputs[["T-99"]]
   # the template stays, and its items are not written again
-  expect_identical(out$template$name, "demog")
+  expect_identical(out$template$name, "tflspec_v1/t_dm_baseline")
   fns <- vapply(out$content %||% list(), function(x) x$fn, "")
   expect_identical(fns, "plan_cells")
   txt <- paste(q$spec$text[[q$spec$where[["T-99"]]]], collapse = "\n")
@@ -49,7 +49,7 @@ test_that("a template report is expanded before tflspec makes its sheets", {
   skip_on_cran()
   p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-99", "table",
-                           template = list(name = "demog",
+                           template = list(name = "tflspec_v1/t_dm_baseline",
                                          args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
   p <- .spec_add_output(p, o, population = "SAF")
   seen <- NULL

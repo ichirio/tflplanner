@@ -124,3 +124,4 @@
 "To the bottom","末尾へ"
 "Reading the run's reports...","実行の帳票を読み込んでいます…"
 "Choose the reports to combine: the right list is empty.","結合する帳票を選んでください（右の一覧が空です）。"
+"This run has no copy of its SPEC that can be read: the titles and numbers are those of the study's SPEC as it is now.","この実行には、読める SPEC の写しがありません。タイトルと番号は、今の試験の SPEC の物です。"

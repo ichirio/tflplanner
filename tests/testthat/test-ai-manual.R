@@ -19,7 +19,9 @@
 .manual_kit <- function() {
   ex <- getNamespaceExports("tflplanner")
   c(grep("^tfl_ai_", ex, value = TRUE), "tflplanner_ai_manual",
-    intersect(c("tfl_adam_metadata", "tfl_rtf_style_scan", "tfl_rtf_style_tables"), ex))
+    intersect(c("tfl_adam_metadata", "tfl_rtf_style_scan", "tfl_rtf_style_tables",
+                # the runner of the official runs (spec 5-6-5)
+                "tfl_runner_file", "tfl_runner_code", "tfl_run_index", "tfl_latest_run"), ex))
 }
 
 .manual_api <- function() {
@@ -246,5 +248,12 @@ test_that("the manual's table rows run as written, to the table written in code"
                label = c(label = "AEDECOD")) |>
       rtfreporter::plan_cells(notes = FALSE) |>
       rtfreporter::plan_cells("{n} ({p:.1f%})"), "pages"))
-  expect_identical(tflspec:::.spec_rtf(by_spec), tflspec:::.spec_rtf(by_code))
+  rtf <- function(pages) {
+    withr::local_options(rtfreporter.render_time = as.POSIXct("2000-01-01 00:00:00", tz = "UTC"))
+    f <- withr::local_tempfile(fileext = ".rtf")
+    doc <- rtfreporter::rtf_tables(rtfreporter::rtf_document(), pages)
+    suppressMessages(rtfreporter::generate_rtfreport(doc, f, overwrite = TRUE, program = "program.R"))
+    readBin(f, "raw", file.info(f)$size)
+  }
+  expect_identical(rtf(by_spec), rtf(by_code))
 })

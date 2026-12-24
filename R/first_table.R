@@ -648,7 +648,7 @@ first_hierarchy_table <- function(x, output_id, path, data, subjects_path, subje
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
 #' x <- add_group_n(s$planner, "T-14-1-1", "TRT01A")  # the subjects per group, for (N=n)
 #' ard_rows(x, "analyses", "T-14-1-1")$analysis_id
@@ -697,7 +697,7 @@ add_group_n <- function(x, output_id, group) {
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
 #' x <- set_total_column(s$planner, "T-14-1-1", "All subjects")  # switch it on
 #' x$sheets$tables[x$sheets$tables$output_id == "T-14-1-1", c("output_id", "total", "total_position")]
@@ -812,8 +812,8 @@ first_listing <- function(x, output_id, path, data, columns, group = NULL,
   sort <- unique(stats::na.omit(c(group, intersect(key, names(data)), start)))
   cols <- unique(c(group, columns))
   x <- set_lf_rows(x, "listings", id, data.frame(
-    type = .std_setting("listing_type", "multiline"), dataset = cd$dataset,
-    max_rows = .std_setting("listing_max_rows", NA_character_),
+    type = .copy_setting("listing_type", "multiline"), dataset = cd$dataset,
+    max_rows = .copy_setting("listing_max_rows", NA_character_),
     sort = if (length(sort)) paste(sort, collapse = " | ") else NA_character_,
     stringsAsFactors = FALSE))
   lab <- vapply(cols, function(v) {

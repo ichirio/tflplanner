@@ -22,13 +22,13 @@ edit_book <- function(f, sheet, fn) {
   openxlsx::saveWorkbook(wb, f, overwrite = TRUE)
 }
 
-test_that("the files go out as a folder or a zip, with a flat workbook", {
+test_that("the files go out as a folder or a zip: the YAML files and the series copy", {
   home <- local_home()
   s <- imp_study()
   out <- file.path(home, "copy")
   export_spec_files("IM-1", out)
   # (the study's copy of its series too: its look, tflspec#1078)
-  want <- c(.spec_files_yaml(s$path), .series_copy_files(s$path), .flat_xlsx)
+  want <- c(.spec_files_yaml(s$path), .series_copy_files(s$path), if (.xlsx_import) .flat_xlsx)
   expect_true(any(startsWith(want, "spec/series/")))
   expect_setequal(list.files(out, recursive = TRUE), want)
   z <- file.path(home, "copy.zip")
@@ -85,7 +85,84 @@ test_that("a copy that does not read changes nothing", {
   expect_false(dir.exists(file.path(s$path, "spec", ".backup")))
 })
 
+test_that("a workbook, alone or in a zip or folder, stops an import with one sentence naming it", {
+  skip_if(.xlsx_import, "the import from Excel is on")
+  home <- local_home()
+  s <- imp_study()
+  out <- file.path(home, "copy")
+  export_spec_files("IM-1", out)
+  book <- file.path(home, "my rows.xlsx")
+  writexl::write_xlsx(list(toc = data.frame(id = "T-1")), book)
+  rec <- .read_state("IM-1")$files
+  sentence <- "The import from Excel is not available: edit the YAML files or the app."
+  # alone
+  expect_error(preview_spec_import("IM-1", book), sentence, fixed = TRUE)
+  expect_error(import_spec_files("IM-1", book), sentence, fixed = TRUE)
+  # in an older zip, beside the YAML files: named, so that it can be taken out
+  file.copy(book, out)
+  z <- file.path(home, "older.zip")
+  zip::zip(z, list.files(out, recursive = TRUE), root = out)
+  expect_error(preview_spec_import("IM-1", z), "The workbook my rows.xlsx is in the copy", fixed = TRUE)
+  expect_error(import_spec_files("IM-1", z), "or import the YAML files", fixed = TRUE)
+  expect_error(import_spec_files("IM-1", out), sentence, fixed = TRUE)
+  # taken out, the same copy imports
+  unlink(file.path(out, basename(book)))
+  expect_true(preview_spec_import("IM-1", out)$ok)
+  expect_identical(.read_state("IM-1")$files, rec)
+  expect_false(dir.exists(file.path(s$path, "spec", ".backup")))
+})
+
+test_that("the exported zip holds YAML only, comes back unchanged, and with an edited file", {
+  skip_if(.xlsx_import, "the import from Excel is on")
+  home <- local_home()
+  s <- imp_study()
+  z <- file.path(home, "copy.zip")
+  export_spec_files("IM-1", z)
+  expect_false(any(grepl("[.]xlsx$", utils::unzip(z, list = TRUE)$Name)))
+  # unchanged: nothing differs
+  pv <- preview_spec_import("IM-1", z)
+  expect_true(pv$ok)
+  expect_length(pv$parts, 0L)
+  # edited
+  out <- file.path(home, "copy")
+  utils::unzip(z, exdir = out)
+  edit_output(file.path(out, "spec", "outputs", "T-1.yml"),
+              function(o) { o$page$titles[["1"]]$center <- "From the zip"; o })
+  z2 <- file.path(home, "edited.zip")
+  zip::zip(z2, list.files(out, recursive = TRUE), root = out)
+  pv <- preview_spec_import("IM-1", z2)
+  expect_identical(pv$parts, "sheet:titles")
+  import_spec_files("IM-1", z2)
+  expect_identical(sheet_rows(open_study("IM-1")$planner, "titles", "T-1")$center, "From the zip")
+  # a YAML file alone
+  one <- file.path(home, "T-2 mine.yml")
+  file.copy(file.path(out, "spec", "outputs", "T-2.yml"), one)
+  edit_output(one, function(o) { o$page$titles[["1"]]$center <- "Alone"; o })
+  import_spec_files("IM-1", one)
+  expect_identical(sheet_rows(open_study("IM-1")$planner, "titles", "T-2")$center, "Alone")
+})
+
+test_that("a backup is restored as before: the import's own copy of the files, no workbook in it", {
+  home <- local_home()
+  s <- imp_study()
+  g <- file.path(home, "T-1.yml")
+  out <- file.path(home, "copy")
+  export_spec_files("IM-1", out)
+  file.copy(file.path(out, "spec", "outputs", "T-1.yml"), g)
+  edit_output(g, function(o) { o$page$titles[["1"]]$center <- "Changed"; o })
+  r <- import_spec_files("IM-1", g)
+  expect_identical(sheet_rows(open_study("IM-1")$planner, "titles", "T-1")$center, "Changed")
+  b <- list_spec_backups("IM-1")$name
+  expect_length(b, 1L)
+  pv <- preview_spec_backup("IM-1", b)
+  expect_true(pv$ok)
+  expect_identical(pv$parts, "sheet:titles")
+  restore_spec_backup("IM-1", b)
+  expect_identical(sheet_rows(open_study("IM-1")$planner, "titles", "T-1")$center, "Old title")
+})
+
 test_that("the flat workbook comes back: its rows into the YAML files", {
+  skip_if(!.xlsx_import, "the import from Excel is off (tflspec#1473; .xlsx_import)")
   skip_on_cran()
   skip_if_not_installed("openxlsx")
   home <- local_home()
@@ -102,16 +179,16 @@ test_that("the flat workbook comes back: its rows into the YAML files", {
 })
 
 test_that("the workbooks of an earlier tflplanner are converted on import", {
+  skip_if(!.xlsx_import, "the import from Excel is off (tflspec#1473; .xlsx_import)")
   skip_on_cran()
   skip_if_not_installed("openxlsx")
   home <- local_home()
   s <- imp_study()
   # the study's definition as the workbooks of before the YAML spec
   old <- file.path(home, "old")
-  write_planner(s$planner, old)
-  r <- write_planner(set_sheet_rows(s$planner, "titles", "T-1",
-                                    data.frame(line = "1", center = "From the old workbook")),
-                     old)
+  old_books_write(set_sheet_rows(s$planner, "titles", "T-1",
+                                 data.frame(line = "1", center = "From the old workbook")),
+                  old)
   pv <- preview_spec_import("IM-1", old)
   expect_true(pv$ok)
   expect_true("sheet:titles" %in% pv$parts)
@@ -143,25 +220,6 @@ test_that("a filter that is not R stops the import at its report", {
   o <- suppressMessages(open_study("SAMPLE-01"))
   expect_identical(o$spec$status, "invalid")
   expect_true("where" %in% o$spec$problems$column)
-})
-
-test_that("a figure design's R that does not read stops the import at its field", {
-  skip_on_cran()
-  home <- local_home()
-  p <- add_output(new_planner(), "F-1", type = "figure")
-  p <- set_fig_design(p, "F-1", tflspec::tfl_fig_template("km_simple", data = "ADTTE", group = "TRT01P"))
-  s <- suppressMessages(new_study("IM-2", planner = p))
-  g <- file.path(home, "F-1 edited.yml")
-  file.copy(file.path(s$path, "spec", "outputs", "F-1.yml"), g)
-  edit_output(g, function(o) {
-    o$content <- c(o$content, list(tflspec::tfl_item("layer_code", list(code = "geom_point("))))
-    o
-  })
-  pv <- preview_spec_import("IM-2", g)
-  expect_false(pv$ok)
-  p <- pv$problems[pv$problems$file == "spec/outputs/F-1.yml", ]
-  expect_true(any(grepl("code", p$column)))
-  expect_true(any(grepl("R cannot read it", p$message)))
 })
 
 test_that("the sample study takes in a title edited in its exported zip, as the app imports it", {
@@ -240,9 +298,16 @@ test_that("an import whose save stops leaves the study and no backup", {
     o$page$titles[["1"]]$center <- "New title"
     o
   })
+  # (stopped after the save wrote: the copy's series too are put back)
+  taken <- NULL
   with_mocked_bindings(
     expect_error(import_spec_files("IM-1", out), "the save stopped"),
-    save_study = function(...) stop("the save stopped"))
+    .save_step = function(name) {
+      if (name != "before commit") return()
+      taken <<- readLines(file.path(s$path, std))
+      stop("the save stopped")
+    })
+  expect_false(identical(taken, was))
   expect_false(dir.exists(file.path(s$path, "spec", ".backup")))
   expect_identical(readLines(file.path(s$path, std)), was)
   expect_identical(sheet_rows(open_study("IM-1")$planner, "titles", "T-1")$center, "Old title")

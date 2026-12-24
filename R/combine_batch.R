@@ -8,7 +8,9 @@
 #' run made it well.  The SPEC's part -- the TOC's order, its lines, a report
 #' set's reports -- is [tflspec::tfl_combine_rtf()]'s; these functions pick
 #' the run, leave out what it did not make well and keep the file with the
-#' run.
+#' run.  The titles, numbers and order are those of the run: the SPEC is
+#' the copy in the run's folder, not the study's as it is now (which is read
+#' only when the run has no copy, or one tflspec no longer reads).
 #'
 #' * **Not combined, and said:** a report the run did not make, and a report
 #'   whose program failed in the run (its `run.csv`), even if it left a file.
@@ -41,7 +43,8 @@
 #'   `batch`, the run's folder name.  `combine_batch_reports()`: a data frame,
 #'   one row a report in the TOC's order -- `output_id`, `number`, `title`,
 #'   `state` (`"ok"`, `"not made"`, `"failed"`) and `in_set` (whether `set`
-#'   has it; all `TRUE` without one).
+#'   has it; all `TRUE` without one); its attribute `spec` says whose SPEC
+#'   was read, `"run"` or `"study"`.
 #' @seealso [run_batch()], [list_batches()]
 #' @examples
 #' \donttest{
@@ -79,14 +82,14 @@ combine_batch <- function(study, batch = NULL, output_ids = NULL, set = NULL,
   if (!length(output_ids)) stop("combine_batch(): no report to combine.", call. = FALSE)
   rtf <- .combine_run_rtfs(study, dir, exclude = out)
   # (toc_title NULL: tflspec's default, rtfreporter's)
-  args <- list(study$path, rtf$files, output_ids = output_ids, output_file = out,
+  args <- list(if (identical(attr(rows, "spec"), "run")) dir else study$path, rtf$files, output_ids = output_ids, output_file = out,
                overwrite = overwrite, cover = cover, toc = toc)
   if (!is.null(toc_title)) args$toc_title <- toc_title
   # (not given: tflspec's default, the book's page number; NULL: none)
   if (!missing(book_page)) args["book_page"] <- list(book_page)
   res <- do.call(tflspec::tfl_combine_rtf, args)
   res$batch <- basename(dir)
-  .combine_note(dir, res)
+  .combine_note(dir, res, spec = attr(rows, "spec"))
   invisible(res)
 }
 
@@ -95,12 +98,50 @@ combine_batch <- function(study, batch = NULL, output_ids = NULL, set = NULL,
 combine_batch_reports <- function(study, batch = NULL, set = NULL) {
   dir <- .combine_run_dir(study, batch)
   rtf <- .combine_run_rtfs(study, dir)
-  r <- suppressMessages(tflspec::tfl_combine_rtf(study$path, rtf$files, set = set,
-                                                  output_file = NULL))$rows
+  got <- .combine_spec_rows(study, dir, rtf$files)
+  r <- got$rows
+  # (a report set is the study's as it is now: it chooses, it is not printed)
+  if (!is.null(set)) {
+    sets <- batch_sets(study$planner)
+    if (!set %in% names(sets)) {
+      stop(sprintf("combine_batch_reports(): no report set %s in the study (batch_sets()).", set),
+           call. = FALSE)
+    }
+    r$in_set <- r$output_id %in% sets[[set]]
+  }
   state <- ifelse(r$output_id %in% rtf$failed, "failed", ifelse(is.na(r$rtf), "not made", "ok"))
-  data.frame(output_id = r$output_id, number = r$number, title = r$title, state = state,
-             in_set = if (is.null(r$in_set)) rep(TRUE, nrow(r)) else r$in_set,
-             stringsAsFactors = FALSE)
+  out <- data.frame(output_id = r$output_id, number = r$number, title = r$title, state = state,
+                    in_set = if (is.null(r$in_set)) rep(TRUE, nrow(r)) else r$in_set,
+                    stringsAsFactors = FALSE)
+  attr(out, "spec") <- got$spec
+  out
+}
+
+# What a run's reports are (tflspec::tfl_combine_rtf()'s rows, no file
+# made).  A run is of its time -- a title changed since is not on its pages
+# --, so the SPEC read is the copy in the run's folder; a report the study
+# got since comes last, with no RTF: not made in the run.  `spec`: "run", or
+# "study" when the run has no copy or one this tflspec does not read.
+.combine_spec_rows <- function(study, dir, files) {
+  read <- function(path) {
+    suppressMessages(tflspec::tfl_combine_rtf(path, files, output_file = NULL))$rows
+  }
+  own <- file.exists(file.path(dir, "study.yml")) &&
+    dir.exists(file.path(dir, study_layout()[["spec"]])) &&
+    !is.null(tryCatch(suppressWarnings(suppressMessages(tflspec::tfl_read_study_spec(dir))),
+                      error = function(e) NULL))
+  # (a form this tflspec refuses may show only when the reports are read)
+  r <- if (own) tryCatch(read(dir), tflspec_spec_form = function(e) NULL)
+  if (is.null(r)) return(list(rows = read(study$path), spec = "study"))
+  since <- setdiff(study$planner$outputs$output_id, r$output_id)
+  if (length(since)) {
+    now <- read(study$path)
+    now <- now[now$output_id %in% since, , drop = FALSE]
+    now$rtf <- rep(NA_character_, nrow(now))
+    r <- rbind(r, now)
+    rownames(r) <- NULL
+  }
+  list(rows = r, spec = "run")
 }
 
 # The folder of an official run that made reports (`batch`; NULL: the newest
@@ -179,16 +220,17 @@ combine_batch_reports <- function(study, batch = NULL, set = NULL) {
 
 # The run's record of a combined file: a `Combined :` line in its batch.txt
 # (when, the file in the run's folder, how many reports, those left out)
-.combine_note <- function(dir, res) {
+.combine_note <- function(dir, res, spec = "run") {
   bt <- file.path(dir, "batch.txt")
   if (!file.exists(bt)) return(invisible())
   root <- paste0(normalizePath(dir, "/", mustWork = FALSE), "/")
   f <- normalizePath(res$file, "/", mustWork = FALSE)
   rel <- if (startsWith(f, root)) substring(f, nchar(root) + 1L) else f
   miss <- res$missing$output_id %||% character()
-  line <- sprintf("Combined : %s %s (%d reports%s)", format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
+  line <- sprintf("Combined : %s %s (%d reports%s%s)", format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
                   rel, NROW(res$included),
-                  if (length(miss)) paste0("; left out: ", paste(miss, collapse = ", ")) else "")
+                  if (length(miss)) paste0("; left out: ", paste(miss, collapse = ", ")) else "",
+                  if (identical(spec, "study")) "; titles and numbers of the study's SPEC at this time" else "")
   cat(line, "\n", file = bt, sep = "", append = TRUE)
   invisible(line)
 }
@@ -220,8 +262,8 @@ combine_batch_reports <- function(study, batch = NULL, set = NULL) {
     "msgs <- character()",
     "res <- withCallingHandlers(",
     "  tryCatch(if (identical(inp$mode, 'rows'))",
-    "             list(rows = tflplanner::combine_batch_reports(tflplanner::open_study(inp$path), inp$batch)) else",
-    "             do.call(tflplanner::combine_batch, c(list(tflplanner::open_study(inp$path), inp$batch), inp$args)),",
+    "             list(rows = tflplanner::combine_batch_reports(tflplanner:::.open_when_saved(inp$path), inp$batch)) else",
+    "             do.call(tflplanner::combine_batch, c(list(tflplanner:::.open_when_saved(inp$path), inp$batch), inp$args)),",
     "           error = function(e) list(error = conditionMessage(e))),",
     "  message = function(m) { msgs <<- c(msgs, trimws(conditionMessage(m))); invokeRestart('muffleMessage') })",
     "res$messages <- msgs",

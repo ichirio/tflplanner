@@ -1,6 +1,27 @@
 # The table builder's ARD card summary and the preview of the table as it
 # will print.  Split from builder.R (no code change).
 
+# The ARD's line (ard_card_summary()): folded, its small table when
+# opened and, with `all`, the whole normalized ARD on a button
+# (ard_card_all) -- above a code report's tabs, in a template report's
+# analysis result (#1290: the ARD itself below, no button)
+.ard_card_ui <- function(card, t = tr, all = TRUE) {
+  if (is.null(card$rows)) return(shiny::div(class = "rp-ard-card text-muted", card$line))
+  r <- card$rows
+  shiny::tags$details(
+    class = "rp-ard-card",
+    shiny::tags$summary(card$line),
+    shiny::tags$table(
+      shiny::tags$thead(shiny::tags$tr(lapply(
+        t(c("Role", "Variable", "Kind", "Levels / statistics", "Label")), shiny::tags$th))),
+      shiny::tags$tbody(lapply(seq_len(nrow(r)), function(i) shiny::tags$tr(
+        shiny::tags$td(r$role[i]), shiny::tags$td(shiny::tags$code(r$variable[i])),
+        shiny::tags$td(r$kind[i]), shiny::tags$td(r$detail[i]),
+        shiny::tags$td(if (is.na(r$label[i])) "" else r$label[i]))))),
+    if (all) .btn("ard_card_all", t("Show the whole normalized ARD"),
+                  class = "btn-sm btn-outline-secondary mb-1"))
+}
+
 # What a report's ARD holds, as the builder's card says it (#343): `meta`
 # is ard_info()'s (the keys, the variables and their statistics, when it
 # was read); `page_by`: the layout's page variables.  `line`: the one-line
@@ -87,7 +108,7 @@ ard_card_summary <- function(meta, page_by = character(), tr = function(x) x) {
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)
 #' s <- save_study(s)
 #' invisible(update_study_ard(s, "T-14-1-1"))  # the report's ARD, made by its program
@@ -150,26 +171,32 @@ preview_pages <- function(x, output_id, data) {
   sp <- tryCatch(.code_spec(x), error = function(e) NULL)
   o <- sp$outputs[[output_id]]
   if (is.null(o) || !identical(o$kind, "table") || inherits(o$content, "tfl_r")) return(NULL)
-  r <- tflspec::tfl_resolve_output(o, sp$study)
+  r <- .resolved_last(o, sp$study)
   if (!is.list(r$content) || inherits(r$content, "tfl_r")) return(NULL)
   r$content <- Filter(function(it) !is.list(it) ||
                         !identical(sub("^.*::", "", it$fn %||% ""), "normalize_ard"), r$content)
   r$data$steps <- NULL
   r$data$code <- NULL
   # (the study's rounding: its programs' setup option, no item of the report)
-  attr(r, "preview_rounding") <- tryCatch(tflspec::tfl_study_rounding(sp$study),
-                                          error = function(e) NULL)
+  attr(r, "preview_study") <- sp$study
   r
+}
+
+# The study's rounding for what the calling function runs, as its programs'
+# setup sets it (`rtfreporter.rounding` and `cards.round_type`), put back
+# when the caller ends: the screen's numbers are the RTF's (`rounding: sas`
+# gives 15 of 48 as 31.3, R's rule 31.2).  No study spec: nothing is set.
+.local_study_rounding <- function(study, env = parent.frame()) {
+  if (!is.list(study)) return(invisible(NULL))
+  old <- tryCatch(tflspec::.study_rounding_option(study), error = function(e) NULL)
+  if (length(old)) withr::defer(options(old), envir = env)
+  invisible(old)
 }
 
 # Its pages: the content run on the normalized data
 # (tflspec::tfl_content_run()), under the study's rounding
 .preview_spec_pages <- function(r, data) {
-  rnd <- attr(r, "preview_rounding")
-  if (!is.null(rnd)) {
-    old <- options(rtfreporter.rounding = rnd)
-    on.exit(options(old), add = TRUE)
-  }
+  .local_study_rounding(attr(r, "preview_study"))
   plan <- suppressMessages(tflspec::tfl_content_run(r, data))
   res <- .preview_plan_pages(plan)
   # (no column header of its own: the columns' names, as the RTF prints them)
@@ -221,6 +248,21 @@ header_token_labels <- function(choices, tokens = NULL) {
   d
 }
 
+# The lines of a band as the report will print them: the report's own over
+# its template's chain and the study's copy of its series, from the spec the
+# program is written from (.pgs_lines(), as step 4's form reads them; the
+# sheets hold reports only, so .page_lines() alone has no template's header).
+# Without a study spec, the sheets' (.page_lines())
+.page_sample_lines <- function(x, sheet, output_id) {
+  sp <- tryCatch(.code_spec(x), error = function(e) NULL)
+  if (!is.null(sp$outputs[[output_id]])) {
+    sp$style_edits <- x$style_edits
+    d <- tryCatch(.pgs_lines(sp, output_id, sheet), error = function(e) NULL)
+    if (!is.null(d)) return(d[!d$omitted, c("line", .toc_cells), drop = FALSE])
+  }
+  .page_lines(x, sheet, output_id)
+}
+
 # A page's sample in HTML: each line in three parts (left, centre, right),
 # the {PLACEHOLDERS} filled as a first page would have them.
 .page_sample_html <- function(x, output_id, study_id, body, program = "",
@@ -232,6 +274,14 @@ header_token_labels <- function(choices, tokens = NULL) {
                       unique(c(.study_keys$table, .study_keys$report))),
     output_id, study = if (inherits(x$spec$study, "tfl_study_spec")) x$spec$study),
     error = function(e) character())
+  # (with a study spec, as the report's program gives them: the study's page
+  # and the template's chain say some -- {COMPANY}, {OUTPUT_LABEL} ...)
+  run <- tryCatch({
+    sp <- .code_spec(x)
+    r <- .resolved_last(sp$outputs[[output_id]], sp$study)
+    tflspec::tfl_report_tokens(r, study = sp$study)
+  }, error = function(e) NULL)
+  if (length(run)) tok <- c(run, tok[!names(tok) %in% names(run)])
   # a study with no STUDY_ID token: its id, as before
   if (is.na(tok["STUDY_ID"]) || !nzchar(tok[["STUDY_ID"]])) {
     tok <- tok[names(tok) != "STUDY_ID"]
@@ -266,7 +316,7 @@ header_token_labels <- function(choices, tokens = NULL) {
     s
   }
   block <- function(sheet, cls) {
-    d <- .page_lines(x, sheet, output_id)
+    d <- .page_sample_lines(x, sheet, output_id)
     for (k in .toc_cells) if (!k %in% names(d)) d[[k]] <- rep(NA_character_, nrow(d))
     d <- d[!vapply(seq_len(nrow(d)), function(i)
       empty(unlist(d[i, .toc_cells])), NA), , drop = FALSE]
@@ -326,7 +376,7 @@ header_token_labels <- function(choices, tokens = NULL) {
   sp <- tryCatch(.code_spec(x), error = function(e) NULL)
   o <- sp$outputs[[output_id]]
   if (!is.null(o)) {
-    r <- tryCatch(tflspec::tfl_resolve_output(o, sp$study), error = function(e) NULL)
+    r <- tryCatch(.resolved_last(o, sp$study), error = function(e) NULL)
     ori <- if (is.list(r$page) && is.list(r$page$rtf_page)) r$page$rtf_page$orientation
     if (is.character(ori) && length(ori) == 1L && !is.na(ori)) {
       return(identical(tolower(ori), "landscape"))
@@ -387,7 +437,7 @@ header_token_labels <- function(choices, tokens = NULL) {
 
 #' @rdname preview_pages
 #' @noRd
-preview_html <- function(pages, max_pages = 3L, align = "center") {
+preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL) {
   # the columns' widths the pages share, so that page 1 and page 2 line up
   # (a page by itself would size its columns to its own rows)
   fallback <- .pv_shared_widths(pages[seq_len(min(length(pages), max_pages))])
@@ -458,6 +508,13 @@ preview_html <- function(pages, max_pages = 3L, align = "center") {
       if (r %in% blank_after) body <- c(body, list(blank))
     }
     cols <- .pv_colgroup(pg$col_rel_width, ncol(d), fallback)
+    # (the page's body width known, inches: the table as wide as it prints,
+    # its lines broken where the RTF breaks them -- shrunk to the pane by
+    # .fit_js, #1203 G5)
+    if (!is.null(cols) && is.numeric(body_in) && length(body_in) == 1L &&
+        is.finite(body_in) && body_in > 0) {
+      cols$style <- sprintf("width: %.2fin; min-width: %.2fin;", body_in, body_in)
+    }
     htmltools::tagList(
       if (length(pages) > 1L) htmltools::div(
         class = "rp-pv-page", sprintf("%d / %d", i, length(pages))),
@@ -475,9 +532,8 @@ preview_html <- function(pages, max_pages = 3L, align = "center") {
   htmltools::tagList(lapply(seq_len(n), function(i) one(pages[[i]], i)))
 }
 
-# A table of records (`data: {source: dataset}`), a listing (its records
-# the `data:` row it prints, spec 9-3: the model's `data$source` is
-# "dataset" too), one with parts
+# A table of records (its content reads records, tflspec::tfl_content_source()), a listing (its records
+# the `data:` row it prints, spec 9-3), one with parts
 # (plan_append()), or one from a template: its pages are its content run on
 # the objects its program makes -- `data` its records, `ard` the report's ARD
 # as read -- not the ARD's sheets (a template's items are not in them: the
@@ -487,7 +543,7 @@ preview_html <- function(pages, max_pages = 3L, align = "center") {
   o <- sp$outputs[[output_id]]
   if (is.null(o) || inherits(o$content, "tfl_r")) return(FALSE)
   # (a report that names its kind's style is no template report, PR-3b)
-  .names_template(o, sp$study$dir) || identical(o$data$source, "dataset") ||
+  .names_template(o, sp$study$dir) || identical(tflspec::tfl_content_source(o)$kind, "records") ||
     any(vapply(o$content %||% list(), function(it) identical(it$fn, "plan_append"), NA))
 }
 
@@ -528,11 +584,12 @@ preview_html <- function(pages, max_pages = 3L, align = "center") {
 # on `objects` (data, ard), then laid out as preview_pages() does
 .preview_content_pages <- function(x, output_id, objects) {
   sp <- .code_spec(x)
-  r <- tflspec::tfl_resolve_output(sp$outputs[[output_id]], sp$study)
+  .local_study_rounding(sp$study)
+  r <- .resolved_last(sp$outputs[[output_id]], sp$study)
   # (a table with no records of its own and no parts -- a template's -- reads
   # the ARD itself, as its program does: not a list of objects)
   objects_for <- function(r) {
-    own <- identical(r$data$source, "dataset") ||
+    own <- identical(tflspec::tfl_content_source(r)$kind, "records") ||
       any(vapply(r$content %||% list(), function(it) identical(it$fn, "plan_append"), NA))
     if (!own && !is.null(objects$ard)) objects$ard else objects
   }
@@ -595,3 +652,61 @@ preview_html <- function(pages, max_pages = 3L, align = "center") {
     tryCatch(suppressMessages(rtfreporter::plan_apply(plan, "table")), error = function(e) NULL))
   res
 }
+
+# The width of a report's page body (inches): the page's paper, its
+# orientation and margins (tflspec::tfl_fig_page_size(), a figure fitted
+# to the body); NULL when the page cannot say
+.page_body_in <- function(p, output_id) {
+  w <- tryCatch(.fig_size_of(set_page_cell(p, "report", "figure_width_in", output_id, "fit"),
+                             output_id)$width_in, error = function(e) NULL)
+  if (is.numeric(w) && length(w) == 1L && is.finite(w) && w > 0) w
+}
+
+# A sample wider than its pane -- the printed table (#1203 G5), the page
+# step's first page -- shrunk to the pane's width (no column hidden past
+# its edge) while its "Fit to width" is on: on by default, remembered in
+# this browser for each (.fit_buttons()), its full size in a dialog,
+# which is not fitted.  KINDS: each one's box and what in it is fitted;
+# its button is #<kind>_fit.
+.fit_js <- "
+(function() {
+  var KINDS = {pv: ['.rp-pv-wrap', 'table.rp-pv'], page: ['.rp-page-wrap', '.rp-page']};
+  var ro = window.ResizeObserver ? new ResizeObserver(function(es) {
+    // (its width only: the zoom changes its height, which would come back)
+    es.forEach(function(e) { if (e.target.clientWidth !== e.target.rpW) fit(e.target); });
+  }) : null;
+  function on(k) {
+    try { return window.localStorage.getItem('rp-' + k + '-fit') !== '0'; } catch (e) { return true; }
+  }
+  function fit(w) {
+    var k = w.rpKind, el = w.querySelector(KINDS[k][1]);
+    if (!el || !w.clientWidth) return;
+    w.rpW = w.clientWidth;
+    el.style.zoom = '';
+    if (!on(k) || w.closest('.modal')) return;
+    var need = el.scrollWidth, have = w.clientWidth;
+    if (need > have + 1) el.style.zoom = have / need;
+  }
+  function all() {
+    Object.keys(KINDS).forEach(function(k) {
+      document.querySelectorAll(KINDS[k][0]).forEach(function(w) {
+        w.rpKind = k;
+        if (ro && !w.rpObserved) { w.rpObserved = true; ro.observe(w); }
+        fit(w);
+      });
+      $('#' + k + '_fit').toggleClass('active', on(k));
+    });
+  }
+  window.rpFitToggle = function(k) {
+    try { window.localStorage.setItem('rp-' + k + '-fit', on(k) ? '0' : '1'); } catch (e) {}
+    all();
+  };
+  // (an output's value is said before its HTML is on the page, and how long
+  // after depends on what it brings: looked again once it is bound and once
+  // the server is idle -- once for the many of one draw)
+  var due = null;
+  $(document).on('shiny:value shiny:bound shiny:idle shown.bs.tab shown.bs.modal', function() {
+    if (due === null) due = setTimeout(function() { due = null; all(); }, 0);
+  });
+})();
+"

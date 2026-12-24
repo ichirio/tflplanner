@@ -285,6 +285,63 @@
   paste(v, collapse = ", ")
 }
 
+# A map typed in an R cell -- {F: Woman, M: Man}, the form the SPEC writes --
+# as its map, each entry a text (N, Y and 1 stay as typed); NULL for any other
+# text, which is R (a block of R is no such map)
+.tbl_cell_map <- function(txt) {
+  if (!is.character(txt) || length(txt) != 1L || !grepl("^[{].*[}]$", txt)) return(NULL)
+  scalars <- c("bool#yes", "bool#no", "bool#na", "int", "int#hex", "int#oct", "int#base60", "int#na",
+               "float#fix", "float#exp", "float#base60", "float#inf", "float#neginf", "float#nan", "float#na",
+               "str#na")
+  h <- stats::setNames(rep(list(function(x) x), length(scalars)), scalars)
+  m <- tryCatch(yaml::yaml.load(txt, handlers = h), error = function(e) NULL, warning = function(w) NULL)
+  if (.tbl_text_map(m)) m
+}
+.tbl_text_map <- function(v) {
+  is.list(v) && !is.object(v) && length(v) > 0L && !is.null(names(v)) && all(nzchar(names(v))) &&
+    all(vapply(v, function(x) is.character(x) && !is.object(x) && length(x) == 1L && !is.na(x), NA))
+}
+# An R cell's value as its text and back: a map of texts as it is typed
+.tbl_r_text <- function(v) if (.tbl_text_map(v)) .tpl_show(v) else .tbl_cell_text(v, "r")
+.tbl_r_value <- function(txt) {
+  txt <- trimws(paste(as.character(unlist(txt)), collapse = "\n"))
+  .tbl_cell_map(txt) %||% .tbl_cell_value(txt, "r")
+}
+# The value of a map of maps' row with no second key: the whole inner map, as
+# R (study$codelists$PARAMCD, c(...)) or typed as a map; NULL for a word
+# (a label whose code is not typed yet)
+.tbl_whole_value <- function(txt) {
+  v <- .tbl_r_value(txt)
+  if (!inherits(v, "tfl_r")) return(v)
+  e <- tryCatch(str2lang(as.character(unclass(v))), error = function(e) NULL)
+  if (is.call(e)) v
+}
+# An inner map given whole with single entries typed beside it: the entries
+# over the whole's -- replace(study$codelists$PARAMCD, "SYSBP", "Systolic"),
+# the other codes keep their labels -- and such R as its two parts again
+.tbl_over <- function(whole, typed) {
+  if (!length(typed)) return(whole)
+  if (is.null(whole)) return(typed)
+  if (!inherits(whole, "tfl_r")) return(utils::modifyList(whole, typed))
+  tflspec::tfl_r(sprintf("replace(%s, %s, %s)", as.character(unclass(whole)), .arg_to_r(names(typed)),
+                         .arg_to_r(as.character(unlist(typed)))))
+}
+.tbl_over_parts <- function(v) {
+  e <- tryCatch(str2lang(as.character(unclass(v))), error = function(e) NULL)
+  if (!is.call(e) || !identical(e[[1L]], quote(replace)) || length(e) != 4L || !is.null(names(e))) {
+    return(list(whole = v))
+  }
+  texts <- function(x) {
+    if (is.call(x) && identical(x[[1L]], quote(c)) && is.null(names(x))) x <- as.list(x)[-1L]
+    if (all(vapply(as.list(x), is.character, NA))) as.character(unlist(x))
+  }
+  k <- texts(e[[3L]])
+  l <- texts(e[[4L]])
+  if (!length(k) || length(k) != length(l)) return(list(whole = v))
+  list(whole = tflspec::tfl_r(paste(deparse(e[[2L]], width.cutoff = 500L), collapse = " ")),
+       typed = stats::setNames(as.list(l), k))
+}
+
 # The rows of a value as cell texts (a list of character vectors, one a
 # row): a map's entries in order, a rows<...>'s records
 .tbl_rows <- function(spec, value) {
@@ -295,7 +352,15 @@
     if (is.null(nm)) return(list())
     out <- list()
     for (i in seq_along(value)) {
-      inner <- as.list(value[[i]])
+      # (an inner map given as R -- !r study$codelists$PARAMCD: one row, its
+      # second key blank; the entries typed beside it, a row each)
+      inner <- value[[i]]
+      if (inherits(inner, "tfl_r")) {
+        parts <- .tbl_over_parts(inner)
+        out[[length(out) + 1L]] <- c(nm[[i]], "", .tbl_cell_text(parts$whole, "r"))
+        inner <- parts$typed
+      }
+      inner <- as.list(inner)
       nm2 <- names(inner)
       if (is.null(nm2)) next
       for (j in seq_along(inner)) {
@@ -311,7 +376,8 @@
     nm[is.na(nm)] <- ""
     value <- as.list(value)
     return(lapply(seq_along(value), function(i) {
-      c(nm[[i]], .tbl_cell_text(value[[i]], spec$kinds[[2L]]))
+      kind <- spec$kinds[[2L]]
+      c(nm[[i]], if (identical(kind, "r")) .tbl_r_text(value[[i]]) else .tbl_cell_text(value[[i]], kind))
     }))
   }
   lapply(value, function(r) {
@@ -326,9 +392,12 @@
 }
 
 # a cell's text as its value: NULL when blank
-.tbl_cell_value <- function(txt, kind) {
-  txt <- trimws(paste(as.character(unlist(txt)), collapse = "\n"))
+.tbl_cell_value <- function(txt, kind, printed = FALSE) {
+  raw <- paste(as.character(unlist(txt)), collapse = "\n")
+  txt <- trimws(raw)
   if (!nzchar(txt)) return(NULL)
+  # (a text that prints: the spaces before it are its indent)
+  if (printed && identical(kind, "text")) return(trimws(raw, "right"))
   switch(
     kind,
     r = tflspec::tfl_r(txt),
@@ -359,14 +428,25 @@
   if (identical(shape, "map2")) {
     # (the rows by their first key, in the order first seen)
     out <- list()
+    whole <- list()
     for (r in rows) {
       k <- trimws(r[1L] %||% "")
       k2 <- trimws(if (length(r) >= 2L) r[[2L]] else "")
-      v <- .tbl_cell_value(if (length(r) >= 3L) r[[3L]] else "", kinds[[3L]])
-      if (is.na(k) || !nzchar(k) || is.na(k2) || !nzchar(k2) || is.null(v)) next
+      txt <- if (length(r) >= 3L) r[[3L]] else ""
+      if (is.na(k) || !nzchar(k) || is.na(k2)) next
+      if (!nzchar(k2)) {
+        v <- .tbl_whole_value(txt)
+        if (is.null(v)) next
+        whole[[k]] <- v
+        if (is.null(out[[k]])) out[[k]] <- list()
+        next
+      }
+      v <- .tbl_cell_value(txt, kinds[[3L]])
+      if (is.null(v)) next
       if (is.null(out[[k]])) out[[k]] <- list()
       out[[k]][[k2]] <- v
     }
+    for (k in names(whole)) out[[k]] <- .tbl_over(whole[[k]], out[[k]])
     return(if (length(out)) out)
   }
   if (identical(shape, "map")) {
@@ -374,7 +454,8 @@
     blank <- list()
     for (r in rows) {
       k <- trimws(r[1L] %||% "")
-      v <- .tbl_cell_value(if (length(r) >= 2L) r[[2L]] else "", kinds[[2L]])
+      txt <- if (length(r) >= 2L) r[[2L]] else ""
+      v <- if (identical(kinds[[2L]], "r")) .tbl_r_value(txt) else .tbl_cell_value(txt, kinds[[2L]])
       if (is.null(v)) next
       if (is.na(k) || !nzchar(k)) {
         blank[[length(blank) + 1L]] <- v
@@ -394,7 +475,8 @@
   for (r in rows) {
     rec <- list()
     for (j in seq_along(cols)) {
-      v <- .tbl_cell_value(if (j <= length(r)) r[[j]] else "", kinds[[j]])
+      v <- .tbl_cell_value(if (j <= length(r)) r[[j]] else "", kinds[[j]],
+                           printed = cols[[j]] %in% c("text", "label"))
       if (!is.null(v)) rec[[cols[[j]]]] <- v
     }
     if (length(rec)) out[[length(out) + 1L]] <- rec
@@ -479,10 +561,20 @@
 }
 
 # one cell's control (no id: the table is the one input); `ph` a light
-# candidate shown while it is blank (a series value, .field_table())
+# candidate shown while it is blank (a series value, .field_table()).  A text
+# of several lines (a heading "{col}\n(N={n})") is in a box that keeps its line
+# breaks, as a template's text field is: a one-line field drops them, and the
+# table read back would differ from the template's though nobody edited it
 .tbl_cell <- function(kind, text, dl = NULL, choices = NULL, lang = "en", ph = NULL) {
   base <- "form-control form-control-sm rp-tbl-cell"
   if (!is.null(ph) && (is.na(ph) || !nzchar(ph))) ph <- NULL
+  if (!kind %in% c("pick", "list", "number_text") && grepl("\n", text, fixed = TRUE)) {
+    return(shiny::tags$textarea(
+      class = paste(base, if (identical(kind, "r")) "rp-mono rp-tbl-r"), rows = lengths(gregexpr("\n", text, fixed = TRUE)) + 1L,
+      placeholder = ph, spellcheck = if (identical(kind, "r")) "false",
+      # (HTML drops a line break that comes first)
+      paste0(if (startsWith(text, "\n")) "\n", text)))
+  }
   switch(
     kind,
     pick = shiny::tags$select(class = "form-select form-select-sm rp-tbl-cell",

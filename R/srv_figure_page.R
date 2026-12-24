@@ -1,11 +1,18 @@
 # app_server(): figure page -- moved from R/app.R as it was.  Run in
 # app_server()'s environment (.srv_part()); what it makes is copied back
 # there for the parts after it (.srv_keep()).
+
+# What an outdated ARD's table is shown as, in every place that shows the
+# last one (step 3's preview, step 4's page sample, its page count): one
+# line saying so, and the last one dimmed
+.stale_dim <- function(x, tag = shiny::div) tag(style = "opacity: .4", x)
+.stale_ui <- function(last, t) {
+  line <- shiny::div(class = "small text-warning mb-1", t("ARD outdated: Update preview"))
+  if (is.null(last)) line else shiny::tagList(line, .stale_dim(last))
+}
 .srv_figure_page <- function() {
-  # a figure on its page: drawn at its size (a design's, drawn once for a
-  # design and size; one of its own code's, its last run in step 2), as
-  # wide on the sample as on the page
-  page_fig_memo <- new.env(parent = emptyenv())
+  # a figure on its page: drawn at its size (one of its own code's, its
+  # last run in step 2), as wide on the sample as on the page
   page_sample_figure <- function(p, id) {
     sz <- .fig_size_of(p, id)
     body_w <- .fig_size_of(set_page_cell(p, "report", "figure_width_in", id, "fit"), id)$width_in
@@ -18,32 +25,28 @@
       res <- uc_res()
       figs <- if (!is.null(res) && is.null(res$error)) .code_preview_parts(res$content)$figures
       if (length(figs)) figs[[1L]]
-    } else {
-      design <- fig_design(p, id)
-      if (!is.null(design)) {
-        s <- rv$study
-        s$planner <- p
-        # (its ARD made again first when outdated, as the designer's drawing)
-        pa <- tryCatch(.fig_preview_ard(s, id, design), error = function(e) NULL)
-        key <- list(design, sz, id, pa$print)
-        if (!identical(page_fig_memo$key, key)) {
-          r <- tryCatch(.preview_figure(s, id, design, max_px = 1000, ard = pa), error = function(e) NULL)
-          page_fig_memo$key <- key
-          page_fig_memo$png <- if (!is.null(r$png) && file.exists(r$png))
-            readBin(r$png, "raw", file.size(r$png))
-        }
-        page_fig_memo$png
-      }
     }
     if (is.null(png)) {
       return(shiny::div(class = "text-muted small text-center py-4",
                         if (.is_code_step(p, id, "content")) sprintf(t("(the figure: [Run the code] in step %s draws it here)"), .step_no("content"))
-                        else sprintf(t("(the figure: its design in step %s draws it here)"), .step_no("content"))))
+                        else sprintf(t("(the figure: its preview is in step %s)"), .step_no("content"))))
     }
     shiny::tagList(img(png), caption)
   }
-  output$builder_preview <- shiny::renderUI({
+  # the preview at its full size, in a dialog (as the page step's first
+  # page, page_full; .fit_js leaves a dialog's unfitted)
+  shiny::observeEvent(input$pv_full, {
+    shiny::showModal(shiny::modalDialog(
+      title = t("The table as it will print"), size = "xl", easyClose = TRUE,
+      shiny::div(class = "rp-full", shiny::uiOutput("builder_preview_full")),
+      footer = shiny::modalButton(t("Close"))))
+  })
+  output$builder_preview_full <- shiny::renderUI(builder_preview_ui())
+  output$builder_preview <- shiny::renderUI(builder_preview_ui())
+  builder_preview_ui <- function() {
     # no ARD yet: the note above says it, with its button; here only a word
+    miss <- tpl_missing_items(current())
+    if (length(miss)) return(tpl_missing_alert(miss))
     if (identical(builder_case(), "meta")) {
       return(shiny::div(class = "small text-muted",
                         t("Nothing yet: the button above makes this table's ARD.")))
@@ -52,11 +55,12 @@
     if (!is.null(pv$error)) {
       return(shiny::div(class = "small text-muted", pv$error))
     }
+    # (the page's body width: the table as wide as it prints; read, not
+    # depended on -- the preview is drawn again when it is made again)
+    body_in <- shiny::isolate(.page_body_in(rv$p, current()))
     # an outdated ARD: one line, over the last table dimmed (if there is one)
     if (isTRUE(pv$stale)) {
-      line <- shiny::div(class = "small text-warning mb-1", t("ARD outdated: Update preview"))
-      return(if (is.null(pv$pages)) line else
-        shiny::tagList(line, shiny::div(style = "opacity: .4", preview_html(pv$pages))))
+      return(.stale_ui(if (!is.null(pv$pages)) preview_html(pv$pages, body_in = body_in), t))
     }
     # in part scope: the page the part's rows start on, said and shown
     # (the pages are one under the other; the preview scrolls to it)
@@ -67,10 +71,10 @@
         !pn %in% attr(pv$pages, "dropped_parts")) {
       at <- .part_start_page(pv$pages, pn)
       return(shiny::tagList(note, .part_page_note(pv$pages, pn, lang),
-                            preview_html(pv$pages, max_pages = max(3L, at, na.rm = TRUE))))
+                            preview_html(pv$pages, max_pages = max(3L, at, na.rm = TRUE), body_in = body_in)))
     }
-    shiny::tagList(note, preview_html(pv$pages))
-  })
+    shiny::tagList(note, preview_html(pv$pages, body_in = body_in))
+  }
   output$part_spec_note <- shiny::renderUI({
     pn <- bpart_name()
     if (!nzchar(pn) || !identical(bpart()$id, current())) return(NULL)
@@ -80,8 +84,9 @@
   output$builder_pages <- shiny::renderUI({
     pv <- preview_now()
     if (is.null(pv$pages)) return(NULL)
-    shiny::span(class = "small text-muted",
-                sprintf(t("%d pages"), length(pv$pages)))
+    n <- shiny::span(class = "small text-muted",
+                     sprintf(t("%d pages"), length(pv$pages)))
+    if (isTRUE(pv$stale)) .stale_dim(n, shiny::span) else n
   })
 
   # -- report list -------------------------------------------------------
@@ -150,6 +155,13 @@
       stringsAsFactors = FALSE)
   })
   output$outputs <- DT::renderDT({
+    # (drawn for its own page only: a report added there opens the builder,
+    # and the table is drawn when the list is opened next; the page left with
+    # nothing changed draws nothing)
+    if (!shiny::isolate(on_list())) {
+      on_list()
+      shiny::req(FALSE, cancelOutput = TRUE)
+    }
     v <- outputs_view()
     # (a report just chosen by the server, not come back yet: that one)
     sel <- match(tgt_pick() %||% shiny::isolate(input$target), v$output_id)
@@ -179,12 +191,14 @@
                                  columnDefs = list(list(visible = FALSE, targets = ncol(v) - 1L)),
                                  search = list(search = .report_dt_search(shiny::isolate(input$outputs_q)))))
   })
-  shiny::observeEvent(input$target, {
-    v <- outputs_view()
-    sel <- match(input$target, v$output_id)
+  shiny::observeEvent(list(input$target, on_list()), {
+    # (told when its page is opened: until then its rows are not read)
+    if (!on_list()) return()
     # (the table not drawn yet, its tab not opened: it is drawn with the
     # report selected, so nothing to tell it -- #445)
     if (is.null(input$outputs_rows_all)) return()
+    v <- outputs_view()
+    sel <- match(input$target, v$output_id)
     if (!identical(input$outputs_rows_selected, if (!is.na(sel)) sel)) {
       DT::selectRows(DT::dataTableProxy("outputs"), if (!is.na(sel)) sel)
     }
@@ -200,7 +214,7 @@
     id <- v$output_id[.dt_row_shown(input$outputs_dbl, input$outputs_rows_current)]
     if (!length(id) || is.na(id)) return()
     shiny::updateSelectInput(session, "target", selected = id)
-    go(switch(report_info(rv$p, id)$type, listing = "lf", figure = "designer",
+    go(switch(report_info(rv$p, id)$type, listing = "lf", figure = "content",
               "tables"))
   })
   shiny::observeEvent(input$outputs_rows_selected, {
@@ -334,8 +348,9 @@
   shiny::observeEvent(input$setup, {
     owner <- edit_of("setup", input$setup)
     if (is.null(owner) || !identical(owner$study, study_key())) return()
-    v <- if (nzchar(trimws(input$setup))) input$setup else NA_character_
-    if (!identical(rv$p$setup, v)) rv$p$setup <- v
+    if (!identical(rv$p$setup, set_study_setup_text(rv$p, input$setup)$setup)) {
+      rv$p <- set_study_setup_text(rv$p, input$setup)
+    }
   }, ignoreInit = TRUE)
 
   program_text <- shiny::reactive({
@@ -369,10 +384,24 @@
   def_names <- shiny::reactiveVal(character())
   # (a copy of the series made here: the page is read from it now)
   copy_ver <- shiny::reactiveVal(0L)
+  # (read again only when the study's copy of its series changes: every
+  # edit of a page sheet built the study's spec for them, 3 s, #1203 G1)
+  names_key <- NULL
   shiny::observe({
     page_sheets()
-    copy_ver()
-    v <- if (!is.null(rv$p)) .pgs_style_names(.pgs_spec(shiny::isolate(rv$p))) else character()
+    cv <- copy_ver()
+    has_p <- !is.null(rv$p)
+    dir <- shiny::isolate(rv$study$path)
+    root <- if (is.character(dir) && length(dir) == 1L) .series_copy_root(dir)
+    fs <- if (!is.null(root) && dir.exists(root)) list.files(root, recursive = TRUE, full.names = TRUE) else character()
+    key <- list(has_p, dir, shiny::isolate(rv$p$spec$study$dir), cv, fs,
+                as.numeric(file.mtime(fs)))
+    if (identical(key, names_key)) return()
+    sp <- if (has_p) .pgs_spec(shiny::isolate(rv$p))
+    # (no spec this time, a view that cannot be bridged: asked again at the
+    # next edit, the key not kept)
+    if (!is.null(sp)) names_key <<- key
+    v <- if (!is.null(sp)) .pgs_style_names(sp) else character()
     if (!identical(v, shiny::isolate(def_names()))) def_names(v)
   })
   # (the report, passed on only when it changes: page_report() is worked out
@@ -522,11 +551,8 @@
     shiny::req(!is.null(id))
     p <- rv$p
     if (identical(e$kind, "arg")) {
-      f <- .pgs_field(e$fn, e$arg)
-      shiny::req(!is.null(f))
-      v <- guarded(list(.pgs_value(e$value, f$kind)))
-      if (is.null(v)) return()
-      page_write(guarded(.pgs_set_arg(p, id, e$fn, e$arg, v[[1L]])))
+      shiny::req(!is.null(.pgs_field(e$fn, e$arg)))
+      page_write(guarded(set_page_arg(p, id, e$fn, e$arg, e$value)))
     } else if (identical(e$kind, "line")) {
       d <- .pgs_lines(.pgs_spec(p), id, e$band)
       r <- d[d$line %in% e$line & d$from == "own", , drop = FALSE]
@@ -534,7 +560,7 @@
       if (nrow(r)) for (k in names(parts)) parts[[k]] <- r[[k]][1L]
       v <- e$value %||% ""
       parts[[e$part]] <- if (nzchar(trimws(v))) v else NA_character_
-      page_write(guarded(.pgs_set_line(p, id, e$band, e$line, parts$left, parts$center,
+      page_write(guarded(set_page_line(p, id, e$band, e$line, parts$left, parts$center,
                                        parts$right)))
     } else if (identical(e$kind, "token")) {
       if (.pg_token_taken(e$name)) {
@@ -575,9 +601,9 @@
         r <- r[r$line %in% a$line, , drop = FALSE]
         .pgs_set_line(p, id, a$band, a$line, r$left, r$center, r$right)
       },
-      omit = .pgs_set_line(p, id, a$band, a$line, omit = TRUE),
-      drop = .pgs_set_line(p, id, a$band, a$line, drop = TRUE),
-      addline = .pgs_set_line(p, id, a$band, .page_new_line(p, a$band, id, sp = .pgs_spec(p))),
+      omit = set_page_line(p, id, a$band, a$line, how = "omit"),
+      drop = set_page_line(p, id, a$band, a$line, how = "drop"),
+      addline = set_page_line(p, id, a$band, how = "add"),
       token_own = {
         r <- .pgs_tokens(.pgs_spec(p), id)
         .pgs_set_token(p, id, a$name, r$value[r$name %in% a$name][1L] %||% "")
@@ -612,7 +638,11 @@
                shiny::span(class = if (identical(st, "edited")) "text-warning", msg))
   })
 
+  # the ID the dialog up now has made its report of: OK pressed twice (the
+  # second press sent before the dialog was gone) does nothing the second time
+  dlg_made <- new.env(parent = emptyenv())
   ask_id <- function(title, button, value = "", type = FALSE) {
+    dlg_made$id <- NULL
     # (a new report: its type first, then its ID after the type's prefix,
     # T- / F- / L-: .id_prefix)
     id_ui <- if (!type) shiny::textInput("modal_id", t("Report ID (output_id)"), value = value) else shiny::div(
@@ -665,6 +695,7 @@
   }
   after_id_change <- function(p, id) {
     if (is.null(p)) return()
+    dlg_made$id <- id
     rv$p <- p
     rv$want <- id
     tgt_sent$v <- id

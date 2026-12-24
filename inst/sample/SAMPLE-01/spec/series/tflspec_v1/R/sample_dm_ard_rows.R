@@ -55,8 +55,16 @@ sample_dm_ard_rows <- function(data, by, defs, denominator = data, overall = FAL
   ord <- suppressWarnings(as.numeric(defs$order))
   if (any(!is.na(ord))) defs <- defs[order(ord, seq_len(nrow(defs)), na.last = TRUE), , drop = FALSE]
   blank <- function(d) dplyr::mutate(d, dplyr::across(dplyr::where(is.character), ~ dplyr::na_if(.x, "")))
+  # (the Total column's subjects are those of the groups: a subject with no
+  # group is in none of the columns, as t_summary's Total)
+  grouped <- function(d) {
+    if (!is.data.frame(d) || !all(by %in% names(d))) return(d)
+    d[Reduce(`&`, lapply(by, function(k) !is.na(d[[k]]) & as.character(d[[k]]) != "")), , drop = FALSE]
+  }
   # one definition row's ARD, by the groups `g`
   one <- function(i, g) {
+    data <- if (length(g)) data else grouped(data)
+    denominator <- if (length(g)) denominator else grouped(denominator)
     v <- defs$variable[i]
     stats <- given(defs$statistics[i])
     stats <- if (is.null(stats)) NULL else strsplit(stats, "|", fixed = TRUE)[[1L]]
@@ -65,18 +73,18 @@ sample_dm_ard_rows <- function(data, by, defs, denominator = data, overall = FAL
                                 statistic = ~ cards::continuous_summary_fns(
                                   if (is.null(stats)) c("N", "mean", "sd", "median", "min", "max") else stats)))
     }
-    # (as the cards' program: the missing level first, then blanks as NA
-    # and the variable's unused levels dropped)
+    # (as the cards' program: the missing level first, only where a value is
+    # missing, SR1378; then blanks as NA and the variable's unused levels
+    # dropped)
     d <- data
     if (isTRUE(missing)) {
-      x <- d[[v]]
-      lv <- if (is.factor(x)) levels(x) else sort(unique(as.character(x[!is.na(x)])))
-      x <- as.character(x)
-      x[is.na(x)] <- missing_text
-      d[[v]] <- factor(x, levels = unique(c(lv, missing_text)))
+      # (only a missing value of a row in a group counts: a subject no group
+      # has is not the table's)
+      d[[v]] <- missing_level(d[[v]], missing_text, if (length(by)) do.call(in_group, unname(as.list(d[by]))))
     }
     d <- blank(d)
-    if (is.factor(d[[v]])) d[[v]] <- droplevels(d[[v]])
+    # (the missing row's own level of a factor stays, with 0: SR1378)
+    if (is.factor(d[[v]])) d[[v]] <- drop_unused_levels(d[[v]], if (isTRUE(missing)) missing_text)
     cards::ard_tabulate(d, by = dplyr::all_of(g), variables = dplyr::all_of(v),
                         denominator = denominator, statistic = ~ if (is.null(stats)) c("n", "N", "p") else stats)
   }

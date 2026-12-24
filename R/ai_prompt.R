@@ -3,7 +3,7 @@
 # ----------------------------------------------------------------------------
 #  The prompt's fixed English parts are in inst/ai/prompts/*.md, read at
 #  call time; the schema is generated from the definitions the checks use
-#  (tfl_read_toc()'s fields, tfl_fig_parts(), tfl_fig_templates()), so the
+#  (tfl_read_toc()'s fields, the report file's keys, the series' templates), so the
 #  prompt cannot describe a column or a piece the package does not read.
 # ============================================================================
 
@@ -46,91 +46,63 @@
   )
 }
 
-# The sections of a figure design, in order, with what each holds.
+# The parts of a figure answer (a template report), in order, with what
+# each holds.
 .ai_fig_sections <- c(
-  data = paste("one ordered list of steps from the ADaM datasets to what is",
-               "drawn: the figure's data `df`, and the objects made from it,",
-               "each with the `name` the layers refer to (a step after one",
-               "changes that object); each piece starts with `step`"),
-  plot = paste("one mapping of the figure-wide settings; `add` is a list of",
-               "calls written after them"),
-  layers = "what is drawn, in order; each piece starts with `layer`"
+  template = paste("the template the figure is made with: a mapping, its `name` (a template",
+                   "of the study's series, `<series>/<template>`) and its arguments beside",
+                   "`name:` (`population: SAF`), never under `args:`. Give the required",
+                   "arguments and the source datasets (`from`, `subject_from`); any other only",
+                   "when it differs from its default. The templates and their arguments are",
+                   "listed under *The templates*"),
+  data = paste("the report's own data rows, a flat list, only where they add to or change the",
+               "template's: a row with the id of one of the template's changes that row, a",
+               "new id adds one. Most figures have none: the template's arguments say the",
+               "dataset, the analysis set and the parameter. Each row a mapping with these",
+               "fields (all optional but `id` and `from`)"),
+  content = paste("the report's own items, after the template's, for what no argument does (a",
+                  "reference line, a label): a list, one function call each, written",
+                  "`- <function>: {<argument>: <value>, ...}` (`- geom_hline: {yintercept: 0.5,",
+                  "linetype: dashed}`)")
 )
-
-# What a figure field's kind means.
-.ai_fig_kinds <- function() {
-  c(
-    dataset = "a dataset's name",
-    variable = "a variable's name",
-    variables = "variable names, ` | ` between them",
-    flag = "a flag variable's name (FASFL, SAFFL ...)",
-    param = "a PARAMCD value",
-    object = "`df` or the `name` of a data step that makes an object",
-    choice = "one of the values listed",
-    number = "a number",
-    logical = "true or false",
-    values = "numbers, ` | ` between them",
-    text = "text",
-    expr = "an R expression, as text",
-    code = "R code, as text",
-    named = "`name = value` pairs, ` | ` between them",
-    raw = "a YAML mapping or list, as the help says",
-    pieces = "a list of calls (`fn`, `args` ...)",
-    analysis = "an `analysis_id` of the figure's ARD (its own, or a table's)",
-    ard_variable = "a `variable` of that analysis in the ARD",
-    ard_stat = "a `stat_name` of the ARD (estimate, conf.low, median ...)",
-    ard_stats = "`stat_name`s of the ARD, ` | ` between them",
-    ard_function = "an ARD function as `package::name` (cards::ard_continuous, cardx::ard_survival_survfit ...)",
-    analysis_data = "a `data_id` of the ARD definition's analysis data",
-    shape = paste("a point shape, one of",
-                  paste(names(tflspec::pp_shape_names), collapse = " | "))
-  )
-}
 
 #' The schema text of a drafting task
 #'
 #' What a drafting prompt ([tfl_ai_prompt()]) tells the model it may write:
 #' every column or field, what it means and an example, generated from the
 #' definitions tflspec's own readers and checks use -- [tfl_read_toc()]'s
-#' fields for `toc`; [tfl_fig_parts()] and [tfl_fig_templates()] for
-#' `figure`; the spec's schema ([tfl_schema()]), the ARD's columns
+#' fields for `toc`; the template report's keys and the data rows' fields
+#' for `figure`; the spec's schema ([tfl_schema()]), the ARD's columns
 #' ([tfl_spec_columns()]) and methods ([tfl_ard_methods()]) for `table` --
 #' so the prompt cannot name a column, a piece or a function that does not
 #' exist.
 #'
 #' @param task One of [tfl_ai_tasks()].
 #' @param parts The parts to describe: for `toc`, `"toc"`; for `figure`,
-#'   sections among `"template"`, `"data"`, `"plot"`,
-#'   `"layers"`, or single pieces by name (`"censor_mark"`, `"join"`; see
-#'   [tfl_fig_parts()]); for `table`, `"report"` (the report file's keys),
+#'   among `"template"`, `"data"` and `"content"`; for `table`, `"report"` (the report file's keys),
 #'   `"ard"` (the analyses) or content functions by name (`"plan_cells"`;
 #'   from [tfl_schema()]).  `NULL` for all.  The repair prompt describes only
 #'   the parts with problems.
 #' @return The schema as one string (markdown), of class `tfl_ai_text`.
 #' @examples
 #' cat(tfl_ai_schema("toc"))
-#' cat(substr(tfl_ai_schema("figure", parts = "survfit"), 1, 600))
+#' cat(tfl_ai_schema("figure", parts = "template"))
 #' @export
 tfl_ai_schema <- function(task, parts = NULL) {
   task <- .ai_task(task, "tfl_ai_schema()")
   .ai_text(.ai_schema(task, parts))
 }
 
-# The schema; `templates` restricts a figure's template list.
-.ai_schema <- function(task, parts = NULL, templates = NULL) {
-  .ai_call_memoized("schema", list(task, parts, templates),
-                    function() .ai_schema_make(task, parts, templates))
+# The schema.
+.ai_schema <- function(task, parts = NULL) {
+  .ai_call_memoized("schema", list(task, parts),
+                    function() .ai_schema_make(task, parts))
 }
 
-.ai_schema_make <- function(task, parts = NULL, templates = NULL) {
+.ai_schema_make <- function(task, parts = NULL) {
   known <- .ai_schema_parts(task)
   parts <- parts %||% known
-  pieces <- if (task == "figure") {
-    p <- tflspec::tfl_fig_parts()
-    p <- unique(p[!p$piece %in% c("plot", "plot_add"), c("section", "piece")])
-    p[p$piece %in% parts, , drop = FALSE]
-  }
-  bad <- setdiff(parts, c(known, pieces$piece))
+  bad <- setdiff(parts, known)
   if (length(bad)) {
     tflspec::.ard_stop(sprintf(
       "tfl_ai_schema(): a %s answer has no part %s; its parts are %s.",
@@ -139,10 +111,7 @@ tfl_ai_schema <- function(task, parts = NULL) {
   }
   switch(task,
     toc = .ai_schema_toc(),
-    figure = .ai_schema_figure(
-      known[known %in% c(parts, pieces$section)], templates,
-      pieces[!pieces$section %in% parts, , drop = FALSE]
-    ),
+    figure = .ai_schema_figure(known[known %in% parts]),
     table = .ai_schema_table(parts)
   )
 }
@@ -150,7 +119,7 @@ tfl_ai_schema <- function(task, parts = NULL) {
 .ai_schema_parts <- function(task) {
   switch(task,
     toc = "toc",
-    figure = c("template", names(.ai_fig_sections)),
+    figure = names(.ai_fig_sections),
     table = c("report", "ard", "listing", .ai_table_functions())
   )
 }
@@ -167,76 +136,18 @@ tfl_ai_schema <- function(task, parts = NULL) {
   ), collapse = "\n")
 }
 
-# `pieces` (section, piece): of those sections, only these pieces.
-.ai_schema_figure <- function(sections, templates = NULL, pieces = NULL) {
-  parts <- tflspec::tfl_fig_parts()
+# A figure answer's parts: what each holds (the data rows' fields as a
+# table's, .ai_table_ard_fields())
+.ai_schema_figure <- function(sections) {
   out <- character()
-  if ("template" %in% sections) {
-    tp <- tflspec::tfl_fig_templates()
-    tp <- tp[tp$parts, , drop = FALSE]
-    if (!is.null(templates)) {
-      tp <- tp[tp$template %in% templates, , drop = FALSE]
-    }
-    out <- c(
-      out, "### template", "",
-      paste("The template the design starts from (a note: the pieces are",
-            "what count). One of:"),
-      "",
-      sprintf("- `%s`: %s (reads %s)", tp$template, tp$label, tp$data),
-      ""
-    )
-  }
-  used <- character()
-  for (s in setdiff(sections, "template")) {
-    p <- parts[parts$section == s, , drop = FALSE]
-    if (s == "plot") p <- p[p$piece == "plot", , drop = FALSE]
-    if (s %in% pieces$section) p <- p[p$piece %in% pieces$piece, , drop = FALSE]
+  for (s in sections) {
     out <- c(out, sprintf("### %s", s), "", .ai_cap(.ai_fig_sections[[s]]), "")
-    for (pc in unique(p$piece)) {
-      f <- p[p$piece == pc, , drop = FALSE]
-      used <- c(used, f$kind)
-      head <- if (s == "plot") "- Fields:" else
-        sprintf("- `%s`: %s.%s Fields:", pc, f$piece_label[1L],
-                .ai_help(f$piece_help[1L]))
-      out <- c(out, head, sprintf("  - %s", .ai_fig_field_text(f)))
+    if (s == "data") {
+      f <- .ai_table_ard_fields()$analysis_data
+      out <- c(out, sprintf("- `%s`: %s", f$field, f$description), "")
     }
-    if (s == "plot") {
-      add <- parts[parts$piece == "plot_add", , drop = FALSE]
-      used <- c(used, add$kind)
-      out <- c(
-        out, "- Each call of `add`: Fields:",
-        sprintf("  - %s", .ai_fig_field_text(add))
-      )
-    }
-    out <- c(out, "")
   }
-  kinds <- .ai_fig_kinds()
-  used <- intersect(names(kinds), used)
-  if (length(used)) {
-    out <- c(
-      out, "### The kinds of value", "",
-      sprintf("- %s: %s", used, kinds[used]), ""
-    )
-  }
-  paste(c(
-    "A field marked * is required. Leave out a field to take its default.",
-    "", out
-  ), collapse = "\n")
-}
-
-# A piece's fields, one line each: `name`* (kind; one of ...; default x): help
-.ai_fig_field_text <- function(f) {
-  vapply(seq_len(nrow(f)), function(i) {
-    bits <- f$kind[i]
-    if (!is.na(f$choices[i]) && nzchar(f$choices[i])) {
-      bits <- c(bits, paste("one of", f$choices[i]))
-    }
-    if (!is.na(f$default[i]) && nzchar(f$default[i])) {
-      bits <- c(bits, sprintf("default `%s`", f$default[i]))
-    }
-    sprintf("`%s`%s (%s)%s", f$field[i], if (isTRUE(f$required[i])) "*" else "",
-            paste(bits, collapse = "; "), .ai_help(f$help[i], ": "))
-  }, "")
+  paste(out, collapse = "\n")
 }
 
 .ai_help <- function(x, lead = " ") {
@@ -253,7 +164,7 @@ tfl_ai_schema <- function(task, parts = NULL) {
 #'
 #' The prompt that asks a chat model to draft part of a specification from
 #' the study's documents: the study's table of contents (`toc`) or one
-#' figure's design (`figure`), or the report files of a batch of tables
+#' figure's template report (`figure`), or the report files of a batch of tables
 #' (`table`: 5 to 10 tables of one family, [tfl_ai_batches()]).  tflspec
 #' sends nothing: the prompt is text, and so is the answer, which
 #' [tfl_ai_parse()] reads.
@@ -332,7 +243,7 @@ tfl_ai_prompt <- function(task, context = NULL, mode = c("chat", "api"),
     whole = parts$whole,
     language = .ai_language_line(context$language),
     format_rules = .ai_format_rules(format, task),
-    schema = .ai_schema(task, templates = context$templates),
+    schema = .ai_schema(task),
     example = if (isTRUE(example)) .ai_example_text(task, format) else "",
     # (the titles: the study's rule, AGENTS.md's -- none when its header
     # prints them; the shell's without a study)
@@ -341,10 +252,12 @@ tfl_ai_prompt <- function(task, context = NULL, mode = c("chat", "api"),
   system <- .ai_fill(.ai_prompt_file("system"), fill)
   # a study's request with templates (tfl_ai_prepare(templates = TRUE)):
   # answer with one where it fits; the templates, the study's series'
-  # (an agent's: in ai/templates.md, the request naming the likely ones)
-  if (isTRUE(context$ai_templates) && task %in% c("table", "figure") && !shared) {
+  # (an agent's: in ai/templates.md, the request naming the likely ones).
+  # A figure is a template report: its prompt always has them (the
+  # context's `templates` only, when it names them)
+  if ((isTRUE(context$ai_templates) || task == "figure") && task %in% c("table", "figure") && !shared) {
     system <- paste(system, .ai_templates_text(task, short = isTRUE(context$ai_templates_short),
-                                         study_dir = context$study_dir),
+                                         study_dir = context$study_dir, only = context$templates),
                     sep = "\n\n")
   }
   # the functions a draft's R may call (inst/ai/r_allowlist.csv, 6-2-6-1)
@@ -558,12 +471,11 @@ print.tfl_ai_text <- function(x, ...) {
 
 # ---- the context as text ----------------------------------------------------
 
-# The context as the user's message shows it; an existing design in the
-# answer's format.
+# The context as the user's message shows it.
 .ai_context_text <- function(ctx, format = "yaml") {
   switch(ctx$task,
     toc = .ai_context_toc(ctx),
-    figure = .ai_context_figure(ctx, format),
+    figure = .ai_context_figure(ctx),
     table = .ai_context_table(ctx)
   )
 }
@@ -604,7 +516,7 @@ print.tfl_ai_text <- function(x, ...) {
   )
 }
 
-.ai_context_figure <- function(ctx, format = "yaml") {
+.ai_context_figure <- function(ctx) {
   pop <- ctx$population
   pop_txt <- if (length(pop)) {
     paste0(
@@ -638,17 +550,7 @@ print.tfl_ai_text <- function(x, ...) {
   if (!is.null(ctx$templates)) {
     tp <- paste(sprintf("`%s`", ctx$templates), collapse = ", ")
     out <- c(out, "## The templates", "",
-             paste0("Start from one of these templates: ", tp, "."), "")
-  }
-  out <- c(out, "## The current design", "")
-  if (is.null(ctx$design)) {
-    out <- c(out, "There is none yet: start from the template that fits best.")
-  } else {
-    out <- c(
-      out, "Change this design and return it whole:", "",
-      paste0("```", format),
-      .ai_write_answer(tflspec::.fig_design_list(ctx$design), format), "```"
-    )
+             paste0("Take one of these templates: ", tp, "."), "")
   }
   out
 }
@@ -740,11 +642,11 @@ print.tfl_ai_text <- function(x, ...) {
     ),
     figure = c(
       list(tflspec_ai = .ai_header("figure", "F-14-2-3")),
-      tflspec::.fig_design_list(tflspec::tfl_fig_template(
-        "km_risk_table", data = "ADTTE", param = "OS", pop = "FASFL",
-        group = "TRT01P", time_unit = "months",
-        title = "Kaplan-Meier Plot of Overall Survival"
-      )),
+      # (a template report: the template's arguments beside its name; no
+      # data rows of its own, no content item: the template draws it all)
+      list(template = list(name = paste0(tflspec::.style_series_default, "/f_km"),
+                           from = "ADTTE", subject_from = "ADSL", population = "FAS",
+                           param = "OS", by = "TRT01P", time_unit = "months")),
       list(assumptions = c(
         paste("The SAP gives the time axis in months; the shell's ticks every",
               "6 months are not set (the default breaks are used)."),

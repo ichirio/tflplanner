@@ -5,8 +5,8 @@
 # once.  The field says its value as the lines the list field writes
 # ("AEDECOD | Preferred term | 20"), so the template's readers
 # (.tpl_value(), .tpl_list_parse()) take it as they do the list field's.
-# The columns are the chosen dataset's: the template's `data` field beside
-# it changes them in the page.  (tflplanner#504: the listing's two ways in,
+# The columns are the chosen dataset's: the template's dataset pick beside
+# it (.tpl_dataset_args()) changes them in the page.  (tflplanner#504: the listing's two ways in,
 # as the tables'; this replaces "Start from the data".)
 
 # A list parameter whose records start with their variables: a listing's
@@ -35,8 +35,9 @@
     c = isTRUE(r$collapse_repeats))))
 }
 
-# The field: `input_id` takes the lines, `data_id` is the template's `data`
-# field (the dataset the columns come from), `dataset` the one shown first.
+# The field: `input_id` takes the lines, `data_id` is the template's dataset
+# pick's field (the dataset the columns come from; NULL: none), `dataset` the
+# one shown first.
 # The rows the field starts from are the server's already: it says its value
 # only when they change (a redraw saying them back was an edit, which drew
 # the card again -- the loop of two edits close together), except with

@@ -91,22 +91,21 @@ test_that("every file of an old form is listed at once, not the first one only (
   expect_setequal(s3$spec$problems$file, c("spec/outputs/T-1.yml", "spec/outputs/T-2.yml"))
 })
 
-test_that("1-1-8-3: a study with the bundled series' old template names is not opened; the one line that fixes it is said", {
+test_that("1-1-8-3: a study with the bundled series' old template names is not opened; what to do is said", {
   of_home()
   s <- of_study("OF4")
   f <- file.path(s$path, "spec", "outputs", "T-1.yml")
   y <- yaml::read_yaml(f)
-  # (an old name from tflspec's map, R/spec_rename.R: a rename leaves it old)
+  # (an old name from tflspec's map, R/spec_old_forms.R: a rename leaves it old)
   y$template <- list(name = paste0("tflspec_v1/", names(get(".tpl_renamed", asNamespace("tflspec")))[[1L]]))
   yaml::write_yaml(y, f)
   e <- tryCatch(suppressMessages(open_study("OF4")), error = function(e) e)
   expect_s3_class(e, "tflplanner_old_template_names")
   expect_match(conditionMessage(e), "old names of the bundled templates (T-1.yml)", fixed = TRUE)
-  expect_match(conditionMessage(e), sprintf("tflspec::tfl_spec_rename_templates(\"%s\")",
-                                            normalizePath(s$path, "/")), fixed = TRUE)
+  expect_match(conditionMessage(e), "each file's error says its new name", fixed = TRUE)
 })
 
-test_that("tflspec#1340: an old study's report on a registered template opens while tflspec reads it, and is the study's read error once tflspec stops on it", {
+test_that("tflspec#1340: an old study's report on a registered template is the study's read error", {
   home <- local_home()
   s <- suppressMessages(sample_study_copy(home))
   id <- s$study_id %||% "SAMPLE-01"
@@ -116,20 +115,6 @@ test_that("tflspec#1340: an old study's report on a registered template opens wh
   y$template <- list(name = "demog", by = "TRT01A", continuous = "AGE")
   y$content <- NULL
   yaml::write_yaml(y, f)
-  # a tflspec that still reads it: the study opens, the report's card is
-  # drawn with no argument of its own (no templates outside the series in
-  # the lists), its argument kept as written and said
-  s1 <- suppressMessages(open_study(id, home = home))
-  expect_false(identical(s1$spec$status, "invalid"))
-  expect_identical(.tpl_of(s1$planner, "T-14-1-1")$name, "demog")
-  expect_false("demog" %in% .tpl_list("table", s1$path)$name)
-  expect_identical(.tpl_params("demog"), list())
-  shiny::testServer(server_for(id), {
-    session$setInputs(target = "T-14-1-1", nav = "make", step = "content", content_nav = "content")
-    head <- paste(as.character(output$tpl_card_head$html), collapse = "")
-    expect_match(head, "Not arguments of this template, kept as written", fixed = TRUE)
-    expect_match(head, "<option value=\"demog\" selected disabled>demog</option>", fixed = TRUE)
-  })
   # a tflspec that stops on it (its old form, tflspec#1340 A3): the study
   # opens with the file's read error -- tflspec's message, as any other
   # report file of a form it does not read

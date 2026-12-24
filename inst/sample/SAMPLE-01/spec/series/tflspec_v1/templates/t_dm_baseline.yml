@@ -20,7 +20,7 @@ params:
   population:
     default: !series population_safety
     required: false
-    tier: usual
+    tier: key
     description: The analysis set adsl_sub keeps (data.yml's populations); the safety set by default.
     help:
       en: "The analysis set adsl_sub keeps (data.yml's populations); the safety set by default."
@@ -28,7 +28,7 @@ params:
   by:
     default: [TRT01A]
     required: false
-    tier: usual
+    tier: key
     unset: stop
     help:
       en: "The column variable(s); the groups across.  TRT01A (the actual treatment) by default."

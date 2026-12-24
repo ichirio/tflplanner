@@ -160,9 +160,9 @@ test_that("the sample study's official run makes every report", {
 # button does it (tflspec::tfl_template_to_spec()); `population` the
 # report's (the argument's, for a template that still takes it)
 e2e_tpl_code <- function(p, id, name, args, kind = "table", population = args$population %||% NA_character_) {
-  o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, kind, label = name,
-                           template = list(name = name, args = args)), population)
   sp <- .code_spec(p)
+  o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, kind, label = name,
+                           template = list(name = name, args = args)), population, sp$study)
   b <- tflspec::tfl_template_to_spec(o, sp$study)
   # (a code report names its kind's style, PR-3b: no template report)
   expect_false(.names_template(b, sp$study$dir))
@@ -243,7 +243,7 @@ test_that("every template of the study's series makes its report in an official 
   param_of <- list(f_trend = first(dat$advs$PARAMCD), f_box = first(dat$advs$PARAMCD),
                    t_by_visit = first(dat$advs$PARAMCD), f_km = first(dat$adtte$PARAMCD),
                    f_km_fn = first(dat$adtte$PARAMCD), f_forest_hr = first(dat$adtte$PARAMCD))
-  typed <- list(population = "SAF", by = "TRT01A", value = "AVAL", across = "AVISIT", param_var = "PARAMCD",
+  typed <- list(population = "SAF", by = "TRT01A", ref = "Control", value = "AVAL", across = "AVISIT", param_var = "PARAMCD",
                 columns = list(list(vars = "USUBJID"), list(vars = "AEDECOD"), list(vars = "AESEV")),
                 events = list(list(label = "Any adverse event", where = "TRUE")))
   # (the samples of the series -- `ai: false`, sample_*: not a report's
@@ -288,7 +288,7 @@ test_that("every template of the study's series makes its report in an official 
   e2e_expect_no_tflspec(s, ids)
 })
 
-test_that("a figure of a series template, the same as figure: {name, args} and a table's ARD taken in run (tflspec 6-2-7)", {
+test_that("a figure of a series template, the same as its content card and a table's ARD taken in run (tflspec 6-2-7)", {
   e2e_skip()
   home <- local_home()
   e2e_libs()
@@ -304,7 +304,8 @@ test_that("a figure of a series template, the same as figure: {name, args} and a
   s$planner <- p
   s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
   km <- tflspec::tfl_read_output(file.path(s$path, "spec", "outputs", "C-KM.yml"))
-  expect_identical(km$figure$name, "km_curves")
+  expect_null(km$figure)
+  expect_identical(km$content[[1L]]$fn, "km_curves")
   e2e_run(s)
   # C-DM's ARD, handed over as another program's, then used by C-DM
   f <- file.path(withr_tempdir(), "c_dm_cro.rds")

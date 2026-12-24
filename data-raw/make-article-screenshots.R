@@ -1,106 +1,113 @@
-# Screenshots of the Plot Designer for vignettes/articles/ja-figures.Rmd.
-# Run with NOT_CRAN=true from the package folder, e.g.
-#   NOT_CRAN=true Rscript data-raw/make-article-screenshots.R vignettes/articles/figures
-# args: [1] output folder, [2] optional library (tflplanner to show).
+# Screenshots for vignettes/articles/ja-figures.Rmd: a template figure
+# (F-14-2-5, tflspec_v1/f_km) on its step 3 content, the preview beside it.
+# Run from the package folder with headless Chrome (chromote), e.g.
+#   Rscript data-raw/make-article-screenshots.R vignettes/articles/figures
+# args: [1] output folder, [2] optional library (the tflplanner to show).
+# Another Chromium: CHROMOTE_CHROME=/path/to/chrome.
 a <- commandArgs(TRUE)
-out <- a[1]
+out <- normalizePath(a[1], "/", mustWork = FALSE)
 if (length(a) > 1) .libPaths(c(a[2], .libPaths()))
 suppressWarnings(suppressPackageStartupMessages(library(tflplanner)))
+`%||%` <- function(x, y) if (is.null(x)) y else x
 dir.create(out, showWarnings = FALSE, recursive = TRUE)
-base <- file.path(tempdir(), "shots")
-home <- file.path(base, "home"); root <- file.path(base, "studies")
-unlink(base, recursive = TRUE); dir.create(root, recursive = TRUE)
+base <- normalizePath(file.path(tempdir(), "shots"), "/", mustWork = FALSE)
+home <- file.path(base, "home")
+root <- file.path(base, "studies")
+unlink(base, recursive = TRUE)
+dir.create(root, recursive = TRUE)
 # the user's own settings (tools::R_user_dir(): the home tflplanner opens,
 # the launcher) are not this script's: it keeps its own
-Sys.setenv(R_USER_CONFIG_DIR = file.path(base, "config"),
-           R_USER_DATA_DIR = file.path(base, "data"),
-           R_USER_CACHE_DIR = file.path(base, "cache"))
-setup_tflplanner(home = home, studies_root = root, language = "ja")
+env <- c(R_USER_CONFIG_DIR = file.path(base, "config"),
+         R_USER_DATA_DIR = file.path(base, "data"),
+         R_USER_CACHE_DIR = file.path(base, "cache"))
+do.call(Sys.setenv, as.list(env))
 options(tflplanner.home = home)
-create_sample_study(root = root, run = FALSE, home = home)
+suppressMessages(setup_tflplanner(home = home, studies_root = root, language = "ja"))
+s <- suppressMessages(create_sample_study(root = root, run = FALSE, home = home))
 
-# the article's two new figures: F-14-2-4 (chapter 3, made on screen below)
-# and F-14-2-5 (chapter 4: the mean-over-time design with the n table)
-st <- open_study("SAMPLE-01", home = home)
-st$planner <- add_output(st$planner, "F-14-2-4", type = "figure",
-                         description = "KM curves, made in this guide")
-st$planner <- add_output(st$planner, "F-14-2-5", type = "figure",
-                         description = "Mean change from baseline in systolic blood pressure")
-mn <- tflspec::tfl_fig_template("mean_se", data = "ADVS", param = "SYSBP",
-                                group = "TRT01A", value = "CHG", join_adsl = TRUE)
-mn$plot$y_label <- "Mean change from baseline (+/- SE), mmHg"
-adv <- tflspec::tfl_fig_advice(mn)
-mn <- tflspec::tfl_fig_apply_fix(mn, adv$fix[[which(adv$rule == "mean_n")]])
-mn$plot$height <- 5
-mn$template <- NULL   # chapter 4 builds it from empty: no template named
-st$planner <- set_fig_design(st$planner, "F-14-2-5", mn)
-save_study(st, home = home)
+# the article's figure: KM curves from the series' f_km, its arguments only
+s$planner <- add_output(
+  s$planner, "F-14-2-5", type = "figure",
+  description = "KM curves of the time to first skin disorder",
+  template = list(name = "tflspec_v1/f_km", from = "ADTTE", param = "TTSKIN",
+                  by = "TRT01A", time_unit = "days", median_line = TRUE),
+  population = "SAF", params = "minimal")
+s <- save_study(s, home = home)
 
-app <- planner_app()
-d <- shinytest2::AppDriver$new(app, width = 1600, height = 1150, load_timeout = 90000,
-                               options = list(tflplanner.home = home))
+# the app in its own R, on a free port
+port <- httpuv::randomPort()
+code <- sprintf(paste(
+  "options(tflplanner.home = '%s');",
+  "tflplanner::run_app('SAMPLE-01', port = %dL, launch.browser = FALSE)"), home, port)
+app <- processx::process$new(
+  file.path(R.home("bin"), "Rscript"), c("-e", code),
+  env = c("current", env, R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
+  stdout = "|", stderr = "2>&1")
+on.exit(app$kill(), add = TRUE)
+url <- sprintf("http://127.0.0.1:%d", port)
+up <- FALSE
+for (i in 1:120) {
+  if (!app$is_alive()) break
+  up <- tryCatch({
+    con <- url(url)
+    tryCatch(readLines(con, n = 1L, warn = FALSE), finally = close(con))
+    TRUE
+  }, error = function(e) FALSE, warning = function(w) FALSE)
+  if (up) break
+  Sys.sleep(1)
+}
+if (!up) stop("the app did not start:\n", paste(app$read_output_lines(), collapse = "\n"))
+
+b <- chromote::ChromoteSession$new(width = 1600, height = 1150)
+js <- function(code, timeout = 60) {
+  r <- b$Runtime$evaluate(code, awaitPromise = TRUE, returnByValue = TRUE, timeout_ = timeout)
+  if (!is.null(r$exceptionDetails)) stop("JS: ", r$exceptionDetails$exception$description %||% "error")
+  r$result$value
+}
+wait_for <- function(cond, secs = 60) {
+  ok <- js(sprintf(paste(
+    "(async () => { const t0 = Date.now(); while (Date.now() - t0 < %d) {",
+    "try { if (%s) return true; } catch (e) {} await new Promise(r => setTimeout(r, 250)); }",
+    "return false; })()"), secs * 1000, cond), timeout = secs + 10)
+  if (!isTRUE(ok)) stop("timed out waiting for: ", cond)
+  invisible(TRUE)
+}
 # the temporary folders shown on the page, as a reader's would be
 mask <- function() {
-  paths <- unique(c(normalizePath(root, winslash = "/", mustWork = FALSE),
-                    normalizePath(root, winslash = "\\", mustWork = FALSE), root))
-  js <- sprintf("(function(ps){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){ps.forEach(function(p){if(n.nodeValue.indexOf(p)>=0)n.nodeValue=n.nodeValue.split(p).join('C:/studies');});}})(%s)",
-                jsonlite::toJSON(paths))
-  d$run_js(js)
+  js(sprintf(paste(
+    "(function(ps){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;",
+    "while(n=w.nextNode()){ps.forEach(function(p){if(n.nodeValue.indexOf(p)>=0)",
+    "n.nodeValue=n.nodeValue.split(p).join('C:/studies');});}return true;})(%s)"),
+    jsonlite::toJSON(unique(c(normalizePath(root, "/", mustWork = FALSE), root)))))
 }
-shot <- function(name, selector = NULL, wait = 1) {
-  Sys.sleep(wait)
+shot <- function(name, selector = "html") {
+  Sys.sleep(1)
   mask()
-  f <- file.path(out, paste0(name, ".png")); unlink(f)
-  if (is.null(selector)) d$get_screenshot(f) else d$get_screenshot(f, selector = selector)
+  f <- file.path(out, paste0(name, ".png"))
+  unlink(f)
+  b$screenshot(f, selector = selector, show = FALSE)
   message("wrote ", f)
 }
-img_ready <- function(timeout = 90000) {
-  d$wait_for_js("document.querySelector('#pd_img img') !== null && document.querySelector('#pd_img img').complete",
-                timeout = timeout)
-  Sys.sleep(1.5)
-}
-# the editor's input for a field of the piece chosen (its id carries a counter)
-field_id <- function(label) {
-  d$get_js(sprintf(
-    "(function(){var l=Array.from(document.querySelectorAll('label')).find(function(x){return x.innerText.indexOf('%s')===0;});return l?l.getAttribute('for'):null;})()",
-    label))
-}
-Sys.sleep(5)
-# ---- 1.2: the Studies tab (the last study, SAMPLE-01, open and chosen)
-shot("fig-studies")
 
-# ---- 3.1: F-14-2-4's first step, km_simple with ADTTE's values
-d$set_inputs(nav = "outputs", wait_ = FALSE); Sys.sleep(2)
-d$set_inputs(target = "F-14-2-4", wait_ = FALSE); Sys.sleep(2)
-d$set_inputs(rep_nav = "content", wait_ = FALSE); Sys.sleep(3)
-d$set_inputs(pd_tpl = "km_simple", wait_ = FALSE); Sys.sleep(1)
-d$set_inputs(pd_tpl_data = "ADTTE", wait_ = FALSE); Sys.sleep(3)
-d$set_inputs(pd_tpl_param = "TTDE", wait_ = FALSE); Sys.sleep(0.5)
-d$set_inputs(pd_tpl_group = "TRT01A", wait_ = FALSE); Sys.sleep(0.5)
-d$set_inputs(pd_tpl_unit = "days", wait_ = FALSE)
-d$set_window_size(1600, 2400); Sys.sleep(2)
-shot("fig-start", selector = ".card:has(#pd_start)", wait = 2)
-d$set_window_size(1600, 1150); Sys.sleep(1)
+invisible(b$Page$navigate(url, wait_ = FALSE))
+wait_for("window.Shiny && Shiny.setInputValue && $('#nav').length > 0", 90)
+Sys.sleep(3)
+# (a dialog at the start: closed)
+js("(() => { $('.modal.show .btn-close, .modal.show [data-bs-dismiss=modal]').first().click(); return true; })()")
+Sys.sleep(1)
 
-# ---- 2.2 / 3.2: applied, then the median line added in the designer
-d$click("pd_start", wait_ = FALSE)
-img_ready()
-d$set_inputs(pd_add = "hline", wait_ = FALSE); Sys.sleep(1)
-d$click("pd_addbtn", wait_ = FALSE); Sys.sleep(3)
-y_id <- field_id("y \u306e\u4f4d\u7f6e")            # "y の位置"
-do.call(d$set_inputs, stats::setNames(list("0.5", FALSE), c(y_id, "wait_")))
-Sys.sleep(3); img_ready()
-shot("fig-designer")
+# ---- step 3 content of F-14-2-5, its preview drawn
+js("(() => { $('#nav a[data-value=make]').tab('show'); return true; })()")
+Sys.sleep(2)
+wait_for("$('.rp-picker .rp-item[data-id=\"F-14-2-5\"]:visible').length > 0", 60)
+js("(() => { $('.rp-picker .rp-item[data-id=\"F-14-2-5\"]:visible').first().click(); return true; })()")
+wait_for("$('#tpl_head').text().indexOf('f_km') >= 0", 90)
+js("(() => { $('#step a[data-value=content]').tab('show'); return true; })()")
+wait_for("$('#tpl_fig_preview').is(':visible')", 60)
+Sys.sleep(2)
+js("(() => { $('#tpl_fig_preview').click(); return true; })()")
+wait_for("$('#tpl_fig_out img').length > 0 && $('#tpl_fig_out img')[0].complete", 180)
+js("(() => { window.scrollTo(0, 0); return true; })()")
+shot("fig-template")
 
-# ---- 3.4: advice after removing the censor marks (layers[2])
-d$set_inputs(pd_act = list(op = "del", sec = "layers", i = 2L, n = runif(1)),
-             allow_no_input_binding_ = TRUE, wait_ = FALSE)
-Sys.sleep(3); img_ready()
-shot("fig-advice")
-
-# ---- 4: the mean-over-time figure, designed (F-14-2-5)
-d$set_inputs(target = "F-14-2-5", wait_ = FALSE)
-Sys.sleep(3); img_ready()
-shot("fig-mean")
-
-d$stop()
+b$close()

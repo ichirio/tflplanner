@@ -236,8 +236,9 @@
       st_env$hold <- TRUE
       session$onFlushed(function() st_env$hold <- FALSE, once = TRUE)
     }
+    before <- rv$p
     rv$p <- p
-    st_live$wrote(p)
+    st_live$wrote(p, before)
     st_live$id <- new_id
     a <- p$ard$analyses
     k <- which(a$output_id %in% shiny::isolate(ard_target()) & a$analysis_id %in% new_id)[1L]
@@ -385,7 +386,7 @@
     ds <- rv$p$ard$datasets
     f <- .data_file(rv$study$path, ds$path[!is.na(ds$path)])
     key <- paste(c(rv$study$path, unlist(ad), unlist(ds), unlist(rv$p$ard$populations),
-                   as.character(file.mtime(f))), collapse = "|")
+                   format(as.numeric(file.mtime(f)), digits = 17)), collapse = "|")
     if (!identical(ard_cols[["adata_key"]], key)) {
       w <- adata_count_words
       ard_cols[["adata_counts"]] <- vapply(ad$data_id, function(id)
@@ -403,7 +404,7 @@
     po <- rv$p$ard$populations
     f <- .data_file(rv$study$path, ds$path[!is.na(ds$path)])
     key <- paste(c(rv$study$path, ds$dataset, ds$path, po$population_id, po$dataset, po$where,
-                   as.character(file.mtime(f))), collapse = "|")
+                   format(as.numeric(file.mtime(f)), digits = 17)), collapse = "|")
     if (!identical(ard_cols[["counts_key"]], key)) {
       ard_cols[["counts"]] <- tryCatch(
         .an_data_counts(current_study(),

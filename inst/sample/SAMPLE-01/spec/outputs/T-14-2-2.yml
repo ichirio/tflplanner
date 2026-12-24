@@ -28,21 +28,32 @@ analysis:
     method: custom
     data: adtte_saf_ttskin
     code: !r |-
-      fit <- survival::survfit(survival::Surv(AVAL, CNSR == 0) ~ TRT01A, data = data)
-      cards::bind_ard(
-        cardx::ard_survival_survfit(fit, probs = 0.5),
-        cardx::ard_survival_survfit(fit, times = c(0, 30, 60, 90, 120, 150, 180)),
-        .quiet = TRUE
-      )
+      # by arm, the arms that have subjects (survfit() with one arm has no strata,
+      # so its ARD would have no arm column)
+      data$TRT01A <- droplevels(factor(data$TRT01A))
+      cards::ard_strata(data, .by = TRT01A, .f = function(d) {
+        fit <- survival::survfit(survival::Surv(AVAL, CNSR == 0) ~ 1, data = d, conf.type = "log-log")
+        cards::bind_ard(
+          cardx::ard_survival_survfit(fit, probs = 0.5),
+          cardx::ard_survival_survfit(fit, times = c(0, 30, 60, 90, 120, 150, 180)),
+          .quiet = TRUE
+        )
+      })
     purpose: PRIMARY OUTCOME MEASURE
   - id: HR
     label: Hazard ratio vs control (Cox), not printed in the table
     method: custom
     data: adtte_saf_ttskin
     code: !r |-
-      data$TRT01A <- stats::relevel(factor(data$TRT01A), ref = "Control")
-      cox <- survival::coxph(survival::Surv(AVAL, CNSR == 0) ~ TRT01A, data = data)
-      cardx::ard_regression(cox, exponentiate = TRUE)
+      # a hazard ratio compares two arms: with one arm there is none, only a missing estimate
+      data$TRT01A <- droplevels(factor(data$TRT01A))
+      if (nlevels(data$TRT01A) > 1) {
+        data$TRT01A <- stats::relevel(data$TRT01A, ref = "Control")
+        cox <- survival::coxph(survival::Surv(AVAL, CNSR == 0) ~ TRT01A, data = data)
+        cardx::ard_regression(cox, exponentiate = TRUE)
+      } else {
+        cards::ard_summary(data, variables = AVAL, statistic = ~ list(estimate = function(x) NA_real_))
+      }
     purpose: SECONDARY OUTCOME MEASURE
 content:
   - rework:
@@ -61,6 +72,7 @@ content:
         group: variable
   - plan_cells:
       prob:
+        - !r is.na(estimate) & !is.na(conf.low) ~ "NE ({conf.low:.0f}, NE)"
         - !r is.na(estimate) ~ "NE"
         - !r is.na(conf.high) ~ "{estimate:.0f} ({conf.low:.0f}, NE)"
         - '{estimate:.0f} ({conf.low:.0f}, {conf.high:.0f})'
@@ -98,6 +110,6 @@ page:
         period (30 days after the last dose, death or the data cut-off).'
     '2':
       left: Kaplan-Meier estimates; 95% CI of the median by the Brookmeyer-Crowley
-        method (log transformation). NE = not estimable.
+        method (log-log transformation). NE = not estimable.
 note: KM estimates
 

@@ -103,15 +103,18 @@ test_that("the efficacy set is the first of FAS, ITT, EFF the study has", {
   expect_identical(.tpl_purpose_set(x, "safety"), "SAF")
 })
 
-test_that("param is proposed from the data's PARAMCD values", {
-  adtte <- data.frame(PARAMCD = c("OS", "PFS", "OS", NA, ""), stringsAsFactors = FALSE)
-  expect_identical(.tpl_suggest_param(list(ADTTE = adtte)), c("OS", "PFS"))
-  expect_identical(.tpl_suggest_param(list(ADTTE = data.frame(PARAMCD = "OS"))), "OS")
-  expect_identical(.tpl_suggest_param(list(ADSL = example_adsl())), character())
-  # ... of the dataset the template reads: the report's `from`, else its default
+test_that("the dataset a template reads: its first dataset pick (choices study_data), by its def", {
   prm <- .tpl_params("tflspec_v1/f_km")
+  expect_identical(.tpl_dataset_args(prm), c("from", "subject_from"))
+  # ... the report's value, else its default
   expect_identical(.tpl_source_dataset(list(), prm), "ADTTE")
   expect_identical(.tpl_source_dataset(list(from = "ADTTEX"), prm), "ADTTEX")
   expect_null(.tpl_source_dataset(list(), .tpl_params("tflspec_v1/t_by_visit")))
-  expect_identical(.tpl_suggest_param(list(ADTTE = adtte), NULL), character())
+  # (the name says nothing: a pick of the study's datasets of any name is one,
+  # a param named `data` that is no such pick is none)
+  mine <- list(src = list(name = "src", sources = "study_data", default = "ADAE"),
+               data = list(name = "data", sources = NULL, default = "ADSL"))
+  expect_identical(.tpl_dataset_args(mine), "src")
+  expect_identical(.tpl_source_dataset(list(), mine), "ADAE")
+  expect_identical(.tpl_dataset_args(list()), character())
 })

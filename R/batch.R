@@ -89,7 +89,7 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
   support <- .batch_support(spec, root)
   own_src <- .batch_own_sources(spec)
   # the study's id (study.yml's; a study folder is named by its id): each
-  # run records it, and only its own runs count (tflspec::tfl_run_index())
+  # run records it, and only its own runs count (tfl_run_index())
   sf <- file.path(root, .study_file())
   sid <- if (file.exists(sf)) tryCatch(.read_meta(root)$study_id,
                                        error = function(e) NA_character_)
@@ -98,7 +98,7 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
   }
   made <- stats::setNames(lapply(made, as.character), tfl_progs)
   dat <- lapply(.batch_data_files(x), as.character)
-  # the runner is tflspec's: the lists of the study's programs (the
+  # the runner (tfl_runner_code()): the lists of the study's programs (the
   # manifest), then its lines
   manifest <- list(
     root = lay[["runs"]], study = sid, spec = lay[["spec"]],
@@ -127,7 +127,7 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
       paste0("Generated  : tflplanner ", utils::packageVersion("tflplanner"),
              ", ", format(date, "%Y-%m-%d"))),
     "",
-    tflspec::tfl_runner_code(manifest),
+    tfl_runner_code(manifest),
     "")
 }
 
@@ -230,10 +230,9 @@ batch_code <- function(x, date = Sys.Date(), root = ".") {
 # ggplot2, patchwork, dplyr, and what the study's figures use
 .fig_setup_libs <- function(p = NULL) {
   base <- c("ggplot2", "patchwork", "dplyr")
-  ids <- union(names(p$fig_designs %||% list()),
-               Filter(function(id) identical(report_info(p, id)$type, "figure"),
-                      as.character(p$outputs$output_id)))
-  libs <- unlist(lapply(ids, function(id) .fig_libs(p, id)))
+  ids <- Filter(function(id) identical(report_info(p, id)$type, "figure"),
+                as.character(p$outputs$output_id))
+  libs <- unlist(.code_hash_pass(lapply(ids, function(id) .fig_libs(p, id))))
   c(base, sort(setdiff(unique(libs), base)))
 }
 
@@ -475,6 +474,10 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
          "then the reports (parts = c(\"ard\", \"tfl\")): the reports are ",
          "made from the ARD the same run makes.", call. = FALSE)
   }
+  # a save that did not finish, or going on: the programs may be half of
+  # each (an open or a save puts them back, #1125)
+  u <- .save_unfinished(study$path)
+  if (!is.null(u) && u$state != "done") stop(.unfinished_condition(study$path, u))
   # one official run at a time in a study, whoever started it
   live <- .live_run(study$meta$study_id)
   if (!is.null(live)) {
@@ -544,50 +547,53 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
 
 # The ARD each report reads, by the rules of the code a figure's program runs
 # (.fig_ard_lines()): a report's own ARD (its id has analyses); a figure whose
-# ARD source is its own or a table's reads that id, whether or not its design
+# ARD source is its own or a table's reads that id, whether or not its code
 # uses it.  What a report's code reads of another report's ARD is not found
 # out here: that read stops the run when it happens.  A data.frame, one row
 # per read:
 #   report  the output id
 #   reads   the id whose ARD it reads; NA when that cannot be worked out
 #   kind    "own" (its own analyses) or "source" (a figure's own/table source)
-#   reason  NA when resolved, else "no source" (the design reads an ARD, no
-#           source chosen), "source not in analyses", "source report not
-#           found", or "lookup failed: <message>"
+#   reason  NA when resolved, else "source not in analyses", "source report
+#           not found", or "lookup failed: <message>"
 # A report that reads none has no row; a lookup that fails is that report's
 # row, not an error.  A run must not start on a read not known.
 .batch_report_reads <- function(x) {
   ids <- .ard_report_ids(x)
   out_ids <- x$outputs$output_id
-  row <- function(report, reads, kind, reason = NA_character_) {
-    data.frame(report = report, reads = reads, kind = kind, reason = reason,
-               stringsAsFactors = FALSE)
-  }
-  one <- function(id) {
-    got <- if (id %in% ids) row(id, id, "own")
-    if (identical(report_info(x, id)$type, "figure")) {
-      src <- .fig_ard_source(x, id)
-      if (src$kind %in% c("own", "table")) {
-        if (src$id %in% ids) {
-          if (!src$id %in% got$reads) got <- rbind(got, row(id, src$id, "source"))
-        } else {
-          why <- if (src$id %in% out_ids) "source not in analyses" else
-            "source report not found"
-          got <- rbind(got, row(id, NA_character_, "source", why))
-        }
-      } else if (identical(src$kind, "none") &&
-                 .fig_reads_ard(fig_design(x, id), id)) {
-        got <- rbind(got, row(id, NA_character_, "source", "no source"))
-      }
-    }
-    got
-  }
-  got <- lapply(out_ids, function(id) tryCatch(one(id), error = function(e) {
+  row <- .batch_reads_row
+  got <- lapply(out_ids, function(id) tryCatch(.batch_reads_one(x, id, ids, out_ids), error = function(e) {
     row(id, NA_character_, "source", paste0("lookup failed: ", conditionMessage(e)))
   }))
   out <- do.call(rbind, c(list(row(character(), character(), character(), character())), got))
   rownames(out) <- NULL
   out
+}
+
+.batch_reads_row <- function(report, reads, kind, reason = NA_character_) {
+  data.frame(report = report, reads = reads, kind = kind, reason = reason,
+             stringsAsFactors = FALSE)
+}
+
+# One report's rows of .batch_report_reads(); `ids` the reports that make an
+# ARD (.ard_report_ids()), `out_ids` every report.  The one decision of what
+# a report reads: the official run (run_batch()) and run_study() both use it
+.batch_reads_one <- function(x, id, ids = .ard_report_ids(x), out_ids = x$outputs$output_id) {
+  row <- .batch_reads_row
+  got <- if (id %in% ids) row(id, id, "own")
+  if (identical(report_info(x, id)$type, "figure")) {
+    src <- .fig_ard_source(x, id)
+    if (src$kind %in% c("own", "table")) {
+      if (src$id %in% ids) {
+        if (!src$id %in% got$reads) got <- rbind(got, row(id, src$id, "source"))
+      } else {
+        why <- if (src$id %in% out_ids) "source not in analyses" else
+          "source report not found"
+        got <- rbind(got, row(id, NA_character_, "source", why))
+      }
+    }
+  }
+  got
 }
 
 # the needs of .batch_report_reads(): a named list, output id -> the ids whose

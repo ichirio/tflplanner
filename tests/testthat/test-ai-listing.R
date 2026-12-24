@@ -189,3 +189,19 @@ test_that("a data definition with `arrange` (the listing's sort in the data step
   expect_false(any(p$severity == "error"))
   expect_false(any(grepl("arrange", p$problem)))
 })
+
+# a listing template's content (tflspec's) is among the functions the AI
+# check takes
+test_that("a listing template's content is among the AI listing functions, with by too", {
+  fns <- function(...) {
+    r <- tflspec::tfl_template_resolve(list(id = "X", kind = "listing", template = list(
+      name = "tflspec_v1/l_records", from = "ADAE", columns = list(list(vars = "USUBJID")), ...)))
+    vapply(r$content, function(i) i$fn, "")
+  }
+  plain <- fns()
+  page <- fns(by = "TRT01A", by_break = "page")
+  block <- fns(by = "TRT01A", by_break = "block")
+  expect_true("plan_empty" %in% plain)
+  expect_true(all(c("plan_hide", "plan_row_group") %in% c(page, block)))
+  expect_true(all(c(plain, page, block) %in% .ai_listing_functions))
+})

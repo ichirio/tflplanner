@@ -18,7 +18,6 @@ test_that("the card's top group: a key argument stays up at its default, another
   expect_false(.tpl_is_key(list(name = "x", tier = "usual")))
   expect_false(.tpl_is_key(list(name = "x")))
   expect_true(.tpl_is_key(prm$hierarchy))
-  expect_identical(tr("Main", "ja"), "\u4e3b\u8981")
 })
 
 test_that("the series base templates' arguments have a heading and its Japanese", {
@@ -82,37 +81,4 @@ test_that("a template argument's own label heads its field, in the UI's language
   # as tflspec's definition gives it
   d <- data.frame(name = "where", type = "r", label_en = "Records kept", label_ja = NA_character_)
   expect_identical(.def_label(d), list(en = "Records kept", ja = NA_character_))
-})
-
-test_that("the designer's template form heads its fields as the new report's dialog does (#861)", {
-  ja <- function(x) tr(x, "ja")
-  # (the series' figure templates: the definitions a field falls back to)
-  figs <- .fig_tpl_series()
-  expect_true(all(startsWith(figs, "tflspec_v1/")))
-  expect_true("tflspec_v1/f_km" %in% figs)
-  a <- .fig_tpl_args("forest_hr", "forest", figures = figs)
-  head_of <- function(f, t = identity) .tpl_arg_heading(a[[f]], t)
-  expect_identical(head_of("param"), "Parameter (param)")
-  expect_identical(head_of("group"), "Group (group)")
-  expect_identical(head_of("subgroups"), "Subgroup variables (subgroups)")
-  expect_identical(head_of("param", ja), "\u30d1\u30e9\u30e1\u30fc\u30bf\uff08param\uff09")
-  expect_identical(head_of("group", ja), "\u7fa4\uff08group\uff09")
-  expect_identical(head_of("subgroups", ja), "\u90e8\u5206\u96c6\u56e3\uff08subgroups\uff09")
-  expect_identical(head_of("time_unit"), "Time unit (time_unit)")
-  # the rule: every field of every designer template has its meaning, in Japanese too
-  s <- .strings()
-  has_ja <- s$en[!is.na(s$ja) & nzchar(s$ja)]
-  tp <- tflspec::tfl_fig_templates()
-  for (i in seq_len(nrow(tp))) {
-    a <- .fig_tpl_args(tp$template[i], tp$kind[i], figures = figs)
-    for (f in names(a)) {
-      h <- .tpl_arg_heading(a[[f]])
-      end <- sprintf(" (%s)", a[[f]]$name)
-      expect_true(endsWith(h, end), info = paste(tp$template[i], f))
-      expect_true(substr(h, 1L, nchar(h) - nchar(end)) %in% has_ja, info = paste(tp$template[i], f))
-    }
-  }
-  # (the form's old labels are gone, and their rows with them)
-  expect_false(any(c("Reference arm", "Arm shown against the reference", "Duration (days)",
-                     "Treatment group compared") %in% s$en))
 })

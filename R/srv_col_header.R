@@ -87,7 +87,8 @@
       # first column variable, as the table on the right has them
       lv <- hdr_levels()
       stub_cols <- unique(unlist(lapply(lines, function(l)
-        trimws(unlist(strsplit(names(l$stub), "|", fixed = TRUE))))))
+        # (a line of value cells only has no row-header cell)
+        trimws(unlist(strsplit(names(l$stub) %||% character(), "|", fixed = TRUE))))))
       if (!length(stub_cols)) stub_cols <- "row_label"
       ns <- length(stub_cols)
       nv <- max(1L, length(lv))
@@ -482,7 +483,6 @@
            }
          })
   }))
-  bstate_d <- shiny::debounce(bstate, 250)
   # the keys plan_sort() gets from the order chosen (under its fields)
   output$b_sort_code <- shiny::renderText({
     st <- bstate()
@@ -491,8 +491,7 @@
                hier = st$row_keys %in% st$hierarchy,
                nocol = attr(st$sort, "nocol") %||% character())
   })
-  shiny::observeEvent(bstate_d(), {
-    st <- bstate_d()
+  .waiting(session, bstate, ms = 250, drawn = bform_drawn, apply = function(st) {
     id <- bform$id
     # (a hierarchy's rows changed, or its pages: drawn again -- the
     # plan_paginate_group() card's fields say what was written)
@@ -573,28 +572,14 @@
     m <- meta_of(id)
     pb <- sheet_rows(rv$p, "layout", id)$pages_page_by
     pb <- .split_list(pb[!is.na(pb)][1L] %||% NA_character_)
-    card <- ard_card_summary(m, page_by = pb, tr = t)
     # Update preview: needed only when the ARD is missing or outdated
     # (its mark), the cards' changes are shown without it
     btn <- shiny::div(class = "d-flex align-items-center gap-1 mb-1 rp-pv-bar",
                       preview_button("b_preview", id, "btn-sm btn-outline-primary py-0"),
                       help_tip(t(.preview_tip)))
-    if (is.null(card$rows)) {
-      return(shiny::tagList(btn, shiny::div(class = "rp-ard-card text-muted", card$line)))
-    }
-    r <- card$rows
-    shiny::tagList(btn, shiny::tags$details(
-      class = "rp-ard-card",
-      shiny::tags$summary(card$line),
-      shiny::tags$table(
-        shiny::tags$thead(shiny::tags$tr(lapply(
-          t(c("Role", "Variable", "Kind", "Levels / statistics", "Label")), shiny::tags$th))),
-        shiny::tags$tbody(lapply(seq_len(nrow(r)), function(i) shiny::tags$tr(
-          shiny::tags$td(r$role[i]), shiny::tags$td(shiny::tags$code(r$variable[i])),
-          shiny::tags$td(r$kind[i]), shiny::tags$td(r$detail[i]),
-          shiny::tags$td(if (is.na(r$label[i])) "" else r$label[i]))))),
-      .btn("ard_card_all", t("Show the whole normalized ARD"),
-           class = "btn-sm btn-outline-secondary mb-1")))
+    # (a template report's: in its analysis step's result, #1290)
+    if (!is.null(.tpl_of(rv$p, id))) return(btn)
+    shiny::tagList(btn, .ard_card_ui(ard_card_summary(m, page_by = pb, tr = t), t))
   })
   shiny::observeEvent(input$b_preview, do_preview())
   shiny::observeEvent(input$ard_card_all, {
@@ -725,12 +710,21 @@
     if (!identical(pv$id, id)) pv <- preview()
     pv
   })
+  # the page step's picture reads it here: a table made again with nothing
+  # changed (a title typed: the table comes 0.1 s after it) does not draw the
+  # picture a second time.  Kept while the page step is open only: elsewhere
+  # nothing asks for it
+  page_table <- shiny::reactiveVal(NULL)
+  on_page <- function() identical(input$step, "page")
+  shiny::observe({
+    page_table(if (on_page()) tryCatch(preview_now(), error = function(e) NULL))
+  }, priority = 1)
   # the first page as the report's rows and the study defaults make it:
   # header, titles, the body's start, footnotes, footer
   shiny::observeEvent(input$page_full, {
     shiny::showModal(shiny::modalDialog(
       title = t("First page (sample)"), size = "xl", easyClose = TRUE,
-      shiny::div(class = "rp-page-full", shiny::uiOutput("page_sample_full")),
+      shiny::div(class = "rp-full rp-page-full", shiny::uiOutput("page_sample_full")),
       footer = shiny::modalButton(t("Close"))))
   })
   output$page_sample_full <- shiny::renderUI(page_sample_ui())
@@ -767,15 +761,15 @@
         shiny::div(class = "small text-muted mb-1", shiny::code(rel), " ",
                    help_tip(t("The report's own page: in its YAML file (edit it on the left). The page configuration it picks (style:, else the study's) fills what it leaves out."))),
         if (length(pg)) shiny::tags$pre(class = "small", paste(pg, collapse = "\n")) else
-          shiny::p(class = "small text-muted", t("No rows of its own: the study defaults make its page."))))
+          shiny::p(class = "small text-muted", t("No rows of its own: the study standard makes its page."))))
     }
     out <- Filter(Negate(is.null), lapply(report_sheets(), sheet_table))
     shiny::tagList(
       shiny::p(class = "small text-muted mb-1",
-               sprintf(t("%s's own rows, as written to %s (edit them on the left). Study defaults fill what they leave out."),
-                       id, file.path(study_layout()[["spec"]], .report_file))),
+               sprintf(t("%s's own rows, saved in %s (edit them on the left). Study standard fills what they leave out."),
+                       id, file.path(tflspec::.study_path("outputs"), paste0(id, ".yml")))),
       if (length(out)) out else
-        shiny::p(class = "small text-muted", t("No rows of its own: the study defaults make its page.")))
+        shiny::p(class = "small text-muted", t("No rows of its own: the study standard makes its page.")))
   })
   output$page_sample <- shiny::renderUI(page_sample_ui())
   page_sample_ui <- function() {
@@ -788,16 +782,20 @@
     p <- rv$p
     info <- report_info(p, id)
     body <- if (identical(info$type, "table")) {
-      pv <- tryCatch(preview_now(), error = function(e) NULL)
-      if (!is.null(pv$pages)) preview_html(pv$pages[1L], max_pages = 1L) else
-        shiny::div(class = "text-muted small", pv$error %||% t("(the table)"))
+      pv <- page_table()
+      if (!on_page() || !identical(pv$id, id)) pv <- tryCatch(preview_now(), error = function(e) NULL)
+      last <- if (!is.null(pv$pages)) preview_html(pv$pages[1L], max_pages = 1L)
+      if (isTRUE(pv$stale)) {
+        shiny::tagList(.stale_ui(last, t),
+                       if (is.null(last)) shiny::div(class = "text-muted small", t("(the table)")))
+      } else last %||% shiny::div(class = "text-muted small", pv$error %||% t("(the table)"))
     } else if (identical(info$type, "figure")) {
       page_sample_figure(p, id)
     } else {
       shiny::div(class = "text-muted small text-center py-4", sprintf(t("(the listing: see step %s)"), .step_no("content")))
     }
-    .page_sample_html(p, id, rv$meta$study_id %||% "", body,
-                      program = info$program, root = rv$study$path)
+    .pgs_keep_layers(.page_sample_html(p, id, rv$meta$study_id %||% "", body,
+                                       program = info$program, root = rv$study$path))
   }
   .srv_keep(environment())
 }

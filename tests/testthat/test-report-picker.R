@@ -43,7 +43,14 @@ test_that("a study of many reports, in sections, its states mixed", {
   # the light run state reads what study_status() reads from the files
   full <- study_status(s)
   light <- .report_run_light(s)
-  same <- full$status %in% c("ok", "error", "not run", "outdated")
+  # (one that ran well, its ARD failed or outdated: study_status() says the
+  # ARD's state, as the list does)
+  ard <- ard_status(s, "run")
+  ard <- ard$state[match(full$output_id, ard$output_id)]
+  k <- light$status == "ok" & ard %in% c("error", "outdated")
+  expect_identical(full$status[k], ard[k])
+  expect_identical(r$state[match(full$output_id[k], r$output_id)], ard[k])
+  same <- !k & full$status %in% c("ok", "error", "not run", "outdated")
   expect_identical(light$status[same], full$status[same])
   # the same each time
   s2 <- .make_big_study(60L, root = file.path(home, "ws2"), home = home, study_id = "BIG-B")
@@ -58,7 +65,7 @@ test_that("the list chooses the report; the tables search the same way", {
     session$setInputs(nav = "make", side = TRUE)
     h <- output$`rp-list`$html
     expect_match(h, "T-14-1-1", fixed = TRUE)
-    expect_match(h, "Study defaults", fixed = TRUE)
+    expect_match(h, "Study standard", fixed = TRUE)
     expect_match(h, "14.1 (", fixed = TRUE)
     # a search
     session$setInputs(`rp-q` = "adverse")
@@ -70,7 +77,8 @@ test_that("the list chooses the report; the tables search the same way", {
     # comes back as input$target)
     expect_no_error(session$setInputs(`rp-pick` = "T-14-3-11"))
     session$setInputs(target = "T-14-3-11")
-    expect_match(output$`rp-list`$html, 'rp-now" data-id="T-14-3-11"', fixed = TRUE)
+    # (marked in place, rp-now: the list is not drawn again, #1203)
+    expect_identical(shiny::isolate(session$userData$current()), "T-14-3-11")
     # the folded chooser does nothing while the list is shown
     session$setInputs(`rp-compact` = "L-16-2-7")
     # the report list's and the runs' searches
@@ -143,4 +151,69 @@ test_that("a change of marks alone is put in place; anything else draws the list
   expect_identical(.report_marks_only(d, e5), character())
   m <- .report_mark_msg(stats::setNames(e2$state, e2$output_id)["T-1"], errors = "T-1")
   expect_match(m[["T-1"]]$title, .preview_error_words, fixed = TRUE)
+})
+
+test_that("a template report whose template has no argument of role population has a dash for its set; one with it, its set (canon 12-21)", {
+  home <- local_home()
+  local_test_series()
+  s <- suppressMessages(sample_study_copy(home))
+  p <- s$planner
+  base <- .report_rows(p)
+  # (the test series' template has no such argument: no set, no error)
+  o <- tflspec::tfl_output("T-NOSET", "table", template = list(name = "tflplanner_test/params", by = "TRT01A"))
+  p2 <- .spec_add_template(p, o)
+  rows <- .report_rows(p2)
+  expect_identical(rows$population[rows$output_id == "T-NOSET"], "\u2014")
+  expect_true(.report_tpl_no_set(p2, "T-NOSET"))
+  # (the other reports as before: a report of no template keeps its logic)
+  expect_identical(rows$population[match(base$output_id, rows$output_id)], base$population)
+  expect_false(any(vapply(base$output_id, function(id) .report_tpl_no_set(p2, id), NA)))
+  # (a template with it: the report's set)
+  o2 <- tflspec::tfl_output("T-SET", "table",
+                            template = list(name = "tflspec_v1/t_summary", population = "SAF", by = "TRT01A"))
+  p3 <- .spec_add_template(p2, o2, population = "SAF")
+  rows3 <- .report_rows(p3)
+  expect_identical(rows3$population[rows3$output_id == "T-SET"], "SAF")
+})
+
+test_that("the list follows an edit a moment later, a report added at once; the save's own state does not wait", {
+  skip_on_cran()
+  home <- local_home()
+  .make_big_study(12L, root = file.path(home, "ws"), home = home, study_id = "BIG-12")
+  withr::local_options(tflplanner.list_late = 500)
+  n <- 0L
+  rows_of <- .report_rows
+  testthat::local_mocked_bindings(.report_rows = function(...) {
+    n <<- n + 1L
+    rows_of(...)
+  },
+  # (testServer() draws the tables of the tabs not open too, which the page
+  # does not: once the programs' states are known, sooner or later, they
+  # would ask for the rows, for their search)
+  .report_search_keys = function(rows, ids) rep("", length(ids)))
+  shiny::testServer(server_for("BIG-12"), {
+    rv <- session$userData$rv
+    session$setInputs(nav = "make", side = TRUE, target = "T-14-1-1")
+    html <- function() output$`rp-list`$html
+    expect_match(html(), "T-14-1-1", fixed = TRUE)
+    # an edit: the study is marked as changed, the list is as it was
+    p <- rv$p
+    k <- p$sheets$tokens$output_id %in% "T-14-1-1" & p$sheets$tokens$name %in% "OUTPUT_TITLE"
+    expect_true(any(k))
+    p$sheets$tokens$value[k] <- "Later words"
+    session$elapse(600)
+    n <<- 0L
+    rv$p <- p
+    session$flushReact()
+    # (no report's row worked out in the edit's own turn)
+    expect_identical(n, 0L)
+    expect_false(grepl("Later words", html(), fixed = TRUE))
+    expect_true(shiny::isolate(session$userData$dirty()))
+    session$elapse(600)
+    expect_match(html(), "Later words", fixed = TRUE)
+    # a report taken out: at once
+    rv$p <- remove_output(rv$p, "T-14-1-2")
+    session$flushReact()
+    expect_false(grepl("T-14-1-2", html(), fixed = TRUE))
+  })
 })

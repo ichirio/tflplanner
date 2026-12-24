@@ -133,7 +133,7 @@ preview_code <- function(study, output_id, timeout = 300) {
   f_script <- file.path(tmp, "run.R")
   px <- .run_rscript(script, study$path, timeout, file = f_script)
   res <- if (file.exists(f_out)) readRDS(f_out) else
-    list(content = NULL, error = .first_error(px$stdout) %||% "The code did not run.")
+    list(content = NULL, error = .first_error(px$stdout, none = "The code did not run."))
   res$log <- px$stdout
   # the step and the line of the report's own code the error is on (the
   # program's line, less the lines before the code)

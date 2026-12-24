@@ -331,7 +331,8 @@ set_report_population <- function(x, output_id, population) {
 #   view reaches the spec by the save, from the column and rows set here.
 #   (A report that shares its file with others: the save's, as before.)
 # - a template report whose template takes the set as an argument of its
-#   own (.tpl_pop_is_arg(): forest_hr, t_hierarchy ...): that
+#   own (its argument of role population, .tpl_role_arg(): forest_hr,
+#   t_hierarchy ...): that
 #   argument too, the same value, so the two never disagree (.o_write_set();
 #   review H5).
 # `output`: one report's tfl_output written with its set (a template
@@ -342,6 +343,10 @@ set_report_population <- function(x, output_id, population) {
   n <- length(output_id)
   if (!is.null(output) && n != 1L) stop("One report's file is written at a time.", call. = FALSE)
   if (!is.null(output) && is.null(x$spec)) stop("The planner has no YAML spec.", call. = FALSE)
+  # (a template report whose template has no argument of role population
+  # (.tpl_role_arg()) has no set: its file written as it is, no set put
+  # anywhere)
+  if (!is.null(output) && .o_tpl_no_set(output)) return(.spec_set_output(x, output_id, output))
   pops <- NULL
   if (!is.null(population)) {
     pops <- as.character(rep_len(population, n))
@@ -399,7 +404,10 @@ set_report_population <- function(x, output_id, population) {
         # data keeps it, else, an older file's, the argument's)
         now <- .o_population(o)
         if (is.na(now)) now <- .o_arg_population(o)
-        if (!is.na(now)) o <- .o_write_set(o, now, x$spec$study)
+        # (a set kept that the study does not have -- a template's default
+        # such as FAS, before the report's set is chosen in the builder
+        # (2-4-1) -- is left as it is: the other arguments are still written)
+        if (!is.na(now)) o <- tryCatch(.o_write_set(o, now, x$spec$study), error = function(e) o)
       }
       if (is.null(output)) {
         w <- x$spec$where
@@ -423,8 +431,8 @@ set_report_population <- function(x, output_id, population) {
 
 # One report's file with its set (NA: none) in every place it lives:
 # where its data keeps it (.o_set_population()) and, when its template
-# takes the set as an argument of its own (a shown `population`
-# parameter, .tpl_pop_is_arg()), that argument -- the same value, or taken
+# takes the set as an argument of its own (its argument of role
+# population, .tpl_role_arg()), that argument -- the same value, or taken
 # out with it.  The one rule .write_report_population() writes by (H5).
 .o_write_set <- function(o, population, study = NULL) {
   o <- .o_set_population(o, population, study)
@@ -432,28 +440,44 @@ set_report_population <- function(x, output_id, population) {
   has <- length(population) && !is.na(population[1L]) && nzchar(population[1L])
   t <- o$template
   args <- .tpl_args_of(t)
-  if (!has && is.null(args$population)) return(o)
-  if (has && identical(as.character(unlist(args$population)), as.character(population[1L]))) return(o)
-  if (has) args["population"] <- list(as.character(population[1L])) else args$population <- NULL
+  # (the argument of role population)
+  a <- .o_set_arg(o)
+  if (!has && is.null(args[[a]])) return(o)
+  if (has && identical(as.character(unlist(args[[a]])), as.character(population[1L]))) return(o)
+  if (has) args[a] <- list(as.character(population[1L])) else args[[a]] <- NULL
   # (a series template's directly under `template:`, a built-in's where
   # the file has it: .tpl_write_args())
   o$template <- .tpl_write_args(t, args)
   o
 }
 
-# Whether a report's template takes its set as an argument of its own
-# (a template SPEC with a shown `population` parameter; FALSE for a report
-# of no template, a figure designer's name, a template not found)
-.o_takes_set_arg <- function(o) {
+# Whether a report's template takes its set as an argument of its own (its
+# argument of role population, .tpl_role_arg(); FALSE for a report of no
+# template, a figure designer's name, a template not found)
+.o_takes_set_arg <- function(o) !is.null(.o_set_arg(o))
+
+# The name of a report's template argument of role population
+# (.tpl_role_arg(); NULL: none, no template, or a template not found)
+.o_set_arg <- function(o) {
+  t <- o$template
+  if (!is.list(t) || is.null(t$name)) return(NULL)
+  tryCatch(.tpl_role_arg(.tpl_params(as.character(t$name)[1L])), error = function(e) NULL)
+}
+
+# Whether a report is a template report whose template has no argument of
+# role population (.tpl_role_arg()): it has no analysis set to write.
+# FALSE for any other report, and for a template not found
+.o_tpl_no_set <- function(o) {
   t <- o$template
   if (!is.list(t) || is.null(t$name)) return(FALSE)
-  isTRUE(tryCatch(.tpl_pop_is_arg(.tpl_params(as.character(t$name)[1L])), error = function(e) FALSE))
+  prm <- tryCatch(.tpl_params(as.character(t$name)[1L]), error = function(e) list())
+  length(prm) > 0L && is.null(.tpl_role_arg(prm))
 }
 
 # The set a report's template argument says (NA: none, or no such argument)
 .o_arg_population <- function(o) {
   if (!.o_takes_set_arg(o)) return(NA_character_)
-  v <- as.character(unlist(.tpl_args_of(o$template)$population %||% NA_character_))[1L]
+  v <- as.character(unlist(.tpl_args_of(o$template)[[.o_set_arg(o)]] %||% NA_character_))[1L]
   if (is.na(v) || !nzchar(v)) NA_character_ else v
 }
 

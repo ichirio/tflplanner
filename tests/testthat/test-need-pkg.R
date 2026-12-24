@@ -1,10 +1,12 @@
 # A package of Suggests that is needed and not installed: tflplanner stops
 # and names it, with how to install it -- never skips silently (#682).
-# The package is said to be missing by mocking .pkg_installed().
+# The package is said to be missing by mocking .pkg_installed() and
+# .pkg_found() (a list's check, which does not load the package).
 
 missing_pkgs <- function(pkgs, env = parent.frame()) {
   testthat::local_mocked_bindings(
-    .pkg_installed = function(pkg) !pkg %in% pkgs, .env = env)
+    .pkg_installed = function(pkg) !pkg %in% pkgs,
+    .pkg_found = function(pkg) !pkg %in% pkgs, .env = env)
 }
 
 test_that(".need_pkg() names the package and how to install it, in en and ja", {

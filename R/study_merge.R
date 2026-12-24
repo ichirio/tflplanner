@@ -11,7 +11,7 @@
     stats::setNames(p$sheets, paste0("sheet:", names(p$sheets))),
     stats::setNames(p$ard, paste0("ard:", names(p$ard))),
     stats::setNames(p$lf %||% .empty_lf(), paste0("lf:", .lf_sheet_names)),
-    # each figure's design (spec/figures/<id>.yml)
+    # each figure's list (the sheets' figures: .fig_list())
     if (length(p$fig_designs))
       stats::setNames(p$fig_designs, paste0("fig:", names(p$fig_designs))))
 }
@@ -24,7 +24,7 @@
     sheet = s$planner$sheets[[name]] <- value,
     ard = s$planner$ard[[name]] <- value,
     lf = s$planner$lf[[name]] <- value,
-    fig = s$planner <- set_fig_design(s$planner, name, value),
+    fig = s$planner <- .set_fig_list(s$planner, name, value),
     `study keys` = s$planner$study <- value,
     setup = s$planner$setup <- value,
     `report list` = s$planner$outputs <- value)

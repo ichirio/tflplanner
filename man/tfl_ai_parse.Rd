@@ -14,10 +14,10 @@ tfl_ai_parse(text, task)
 \value{
 A \code{tfl_ai_answer}: a list with \code{task}, \code{header} (the
 \code{tflspec_ai} mapping), \code{output_id}, \code{sheets} (\code{toc}: a list holding the
-\code{toc} data frame) or \code{design} (\code{figure}), \code{note}, \code{assumptions}
+\code{toc} data frame) or \code{report} (\code{figure}), \code{note}, \code{assumptions}
 (character), \code{problems} (a data frame \code{where}, \code{problem}, \code{severity}
 -- \code{error} or \code{warning}), \code{format} (\code{yaml} or \code{json}) and \code{raw} (the
-block's text).  \code{sheets} / \code{design} is \code{NULL} when the answer could
+block's text).  \code{sheets} / \code{report} is \code{NULL} when the answer could
 not be read.
 }
 \description{
@@ -43,10 +43,11 @@ key a report file does not have is a problem.  The assumptions (text,
 or mappings with \code{output_id}, \code{where}, \code{item}, \code{assumption}, \code{value}
 -- the value used, a list joined with \code{", "} -- and \code{question}) are
 kept as rows too, in \code{assumption_rows}.
-\item \code{figure}: the design becomes a \code{\link[tflspec:tfl_fig_design]{tfl_fig_design()}} (the 0.0.12 shape
-\code{type} / \code{style} / \code{args} is read as one \code{figure} layer, and a \code{stats}
-list of before 0.0.24.9074 after the \code{data} steps, each with a
-warning); a \code{note} key is kept as the answer's \code{note}.
+\item \code{figure}: the figure as a template report -- its \verb{template:} (the
+template's name and its arguments beside \verb{name:}), its own \verb{data:}
+rows (a flat list) and its own \verb{content:} items -- read as
+\code{\link[tflspec:tfl_read_output]{tfl_read_output()}} reads a report file, into \code{report} (a
+\code{tfl_output}); a \code{note} key is kept as the answer's \code{note}.
 }
 }
 \examples{

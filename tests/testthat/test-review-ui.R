@@ -33,9 +33,9 @@ test_that("one review for the app: the tab, the counts in the picker and the rep
     session$elapse(2100)
     r <- review_now()
     expect_s3_class(r, "tfl_review")
-    # T2: no title, no analyses; L1: no columns; ADSL: no file (D01);
+    # T2: no analyses; L1: no columns; ADSL: no file (D01);
     # T1: SEX grouped by TRT01A and analysing it (A06)
-    expect_true(all(c("R01", "R06", "D01", "A06") %in% r$rule))
+    expect_true(all(c("R06", "D01", "A06") %in% r$rule))
     # the report head: T1's counts, each a way to the tab
     session$setInputs(nav = "make", target = "T1")
     h <- output$report_head$html
@@ -94,10 +94,10 @@ test_that("a click on an item goes to it: the report, the page, the tabs, the gr
     expect_identical(tg$nav, list(nav = "data", data_nav = "datasets"))
     expect_identical(tg$grid, "hot_ard_datasets")
     expect_identical(tg$keycols, "dataset")
-    # a figure's piece: the designer's section and place
+    # a figure's piece: the content step
     tg <- .review_target(data.frame(output_id = "F1", sheet = "design", row = "data[2] derive",
                                     field = "expr", area = "figure", stringsAsFactors = FALSE), p)
-    expect_identical(tg$inputs$pd_act[c("op", "sec", "i")], list(op = "sel", sec = "data", i = 2L))
+    expect_identical(tg$go, "content")
     # the jump itself: the report chosen, and the focus sent once drawn
     jump(row)
     session$flushReact()
