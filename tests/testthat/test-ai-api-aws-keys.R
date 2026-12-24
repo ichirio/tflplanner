@@ -157,6 +157,10 @@ test_that("6-6-3-3, 6-6-1-13-1: a run and a job with the keyring's AWS keys leav
   })
   st <- jsonlite::read_json(file.path(j$log_dir, "job.json"))
   expect_identical(st$status, list(`demographics-1` = "stopped", `ae-1` = "stopped"))
+  # the job keeps why, for the screen (the token AWS's text held is not in it: the search below)
+  expect_identical(st$why$kind, "expired")
+  jl <- tfl_ai_api_jobs(d)
+  expect_identical(jl$why[jl$job == basename(j$log_dir)], "expired")
   expect_identical(sum(mock$calls == "messages"), 1L)
   expect_true(any(grepl("the AWS keys have expired", msgs, fixed = TRUE)))
   # the rest goes on once new keys are in
