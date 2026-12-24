@@ -1,7 +1,7 @@
 # tflspec_v1/templates/f_rate_plot.yml
 # Purpose: To show, a row a term, each group's percentage of subjects as a point
-# and, beside it, the risk difference of two groups with its confidence
-# interval.  The rows are the values of a variable of the records (row_var:
+# and, beside it, the risk difference of each group compared against the control
+# group (ref_group, compare) with its confidence interval.  The rows are the values of a variable of the records (row_var:
 # AEDECOD ...) or conditions (events, as t_event's), both counted the way
 # t_hierarchy and t_event count; the figure reads its numbers from the ARD.
 # The ARD holds the groups' subjects (BIGN), the percentage rows (RATE, or each
@@ -60,15 +60,28 @@ params:
     step: analysis
     tier: required
     description: The group variable; a point a group in each row.
-  risk_diff_arms:
+  ref_group:
+    label: {en: "Control group", ja: "対照群"}
+    type: level
+    input: pick
+    choices: levels(from_args(by))
+    required: true
+    step: analysis
+    tier: required
+    missing: "give the control group, one of the values of {by}."
+    description: The control group of the risk differences, whatever the code list's order. No default - give it (Placebo ...); a group no subject has stops the report, naming the groups the data have.
+    help: {ja: "リスク差の対照群。コードリストの順序によらない。デフォルトはないので、必ず指定する（Placebo など）。データにない群を指定すると、データにある群を示して止まる。"}
+  compare:
+    label: {en: "Groups compared", ja: "比べる群"}
     type: list<level>
     input: pick
     choices: levels(from_args(by))
     ordered: true
-    required: true
+    default: ~
     step: analysis
-    tier: required
-    description: The two groups of the risk difference, the first minus the second (Drug X, Placebo).
+    tier: usual
+    description: The groups compared with the control group; each one's risk difference (the group minus the control group) in each row, in its own colour and marker shape when there are several. Not written - every group but the control group.
+    help: {ja: "対照群と比べる群（複数可）。各行に、群ごとのリスク差（その群から対照群を引いた値）を示す。複数の時は、色と印の形を変える。書かない時は、対照群以外のすべての群。"}
   risk_diff_method:
     type: enum[newcombe]
     input: pick
@@ -336,10 +349,12 @@ derive:
   event_rd_conditions: {each: "{events}", to: {analysis_id: "RD_{id}", where: "{where}", data: "{data}"}}
   event_ids: {each: "{events}", to: "{id}"}
   event_labels: {pairs: "{events}", key: id, value: label}
-  rp_arms: {join: "{risk_diff_arms}", sep: "\", \""}
-  rp_arms_butlast: {but_last: "{risk_diff_arms}"}
-  rp_arms_extra: {but_last: "{rp_arms_butlast}"}
-  rp_arms_short: {if: "{rp_arms_butlast}", else: "{risk_diff_arms}"}
+  # (compare not written: ard_risk_diff_each() takes every group but the control group)
+  rp_compare: {join: "{compare}", sep: "\", \""}
+  rp_compare_arg: {if: "{compare}", then: ", compare = c(\"{rp_compare}\")", else: ""}
+  rp_compare_checks: {each: "{compare}", to: ' |> tfl_check_ref("{by}", "{item}", arg = "compare", what = "comparison group")'}
+  rp_compare_checks_joined: {join: "{rp_compare_checks}", sep: ""}
+  rp_compare_checks_text: {if: "{compare}", then: "{rp_compare_checks_joined}", else: ""}
   rp_sort_default: {if: "{row_var}", then: risk_diff, else: none}
   rp_sort: {if: "{sort}", then: "{sort}", else: "{rp_sort_default}"}
   rp_row_ids: {if: "{row_var}", then: RATE, else: "{event_ids}"}
@@ -351,20 +366,14 @@ check:
   - fail: {value: "{rp_neither}"}
     args: [row_var, events]
     message: "Give the rows' source: row_var (a variable whose values are the rows) or events (the rows as conditions); one of them."
-  - fail: {value: "{rp_arms_short}"}
-    args: [risk_diff_arms]
-    message: "risk_diff_arms is two values of the by variable, the first minus the second; one is given."
-  - fail: {value: "{rp_arms_extra}"}
-    args: [risk_diff_arms]
-    message: "risk_diff_arms is two values of the by variable, the first minus the second; more than two are given."
 data:
   - id: adsl_sub
     from: ADSL
     population: "{population}"
     where: "{subject_where}"
-    # the two groups of the risk difference are two different groups of the data (SR1057); the stop says
-    # the order and names the groups the data have
-    then: !r '(\(d, a = c("{rp_arms}")) if (anyDuplicated(a) || !all(a %in% as.character(d[["{by}"]]))) stop("risk_diff_arms is two different values of {by}, the first minus the second; the groups in the data are ", paste(unique(stats::na.omit(as.character(d[["{by}"]]))), collapse = ", "), ".", call. = FALSE) else d)()'
+    # the control group and each group compared are groups of the data (SR1057); the stop says
+    # which group to give and names the groups the data have
+    then: !r 'tfl_check_ref("{by}", "{ref_group}", arg = "ref_group"){rp_compare_checks_text}'
   - id: rec_sub
     from: "{from}"
     subjects_in: adsl_sub
@@ -393,7 +402,7 @@ analysis:
   - id: RD_RATE
     when: "{rp_by_var}"
     analyses: {per: level, id_prefix: RD, ids: {L1: RD_RATE}}
-    label: Risk difference between two groups
+    label: Risk difference of each group compared against the control group
     method: hierarchical
     data: rec_sub
     by: ["{by}"]
@@ -401,7 +410,7 @@ analysis:
     variables: ["{row_var}"]
     denominator: adsl_sub
     args: !r over_variables = FALSE
-    post: !r 'keep_min_pct({min_pct}, "{min_pct_in}") | ard_risk_diff(c("{rp_arms}"), method = "{risk_diff_method}", conf_level = {conf_level})'
+    post: !r 'keep_min_pct({min_pct}, "{min_pct_in}") | ard_risk_diff_each(ref_group = "{ref_group}"{rp_compare_arg}, method = "{risk_diff_method}", conf_level = {conf_level})'
   - id: EVT
     when: "{rp_by_events}"
     label: Subjects meeting each condition
@@ -416,7 +425,7 @@ analysis:
     formats: "{formats}"
   - id: RD_EVT
     when: "{rp_by_events}"
-    label: Risk difference between two groups
+    label: Risk difference of each group compared against the control group
     method: subjects
     data: rec_sub
     by: ["{by}"]
@@ -424,13 +433,14 @@ analysis:
     denominator: adsl_sub
     params: [where]
     conditions: "{event_rd_conditions}"
-    post: !r 'dplyr::mutate(variable = .env$analysis_id) | keep_min_pct({min_pct}, "{min_pct_in}") | ard_risk_diff(c("{rp_arms}"), method = "{risk_diff_method}", conf_level = {conf_level})'
+    post: !r 'dplyr::mutate(variable = .env$analysis_id) | keep_min_pct({min_pct}, "{min_pct_in}") | ard_risk_diff_each(ref_group = "{ref_group}"{rp_compare_arg}, method = "{risk_diff_method}", conf_level = {conf_level})'
 content:
   - rate_plot:
       row_var: "{row_var}"
       row_ids: "{rp_row_ids}"
       row_labels: "{rp_row_labels}"
-      risk_diff_arms: "{risk_diff_arms}"
+      ref_group: "{ref_group}"
+      compare: "{compare}"
       sort: "{rp_sort}"
       max_rows: "{max_rows}"
       heading: "{heading}"

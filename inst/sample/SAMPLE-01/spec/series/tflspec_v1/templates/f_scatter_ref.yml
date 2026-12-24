@@ -105,7 +105,8 @@ params:
     description: A variable whose values each get a panel (a parameter ...); none - one panel. One record for each subject in each panel.
     help: {ja: "値ごとにパネルを分ける変数（パラメータなど）。指定しない時は 1 つのパネル。パネルごとに、被験者 1 人が 1 レコード。"}
   facet_ncol:
-    type: number
+    type: integer
+    min: 1
     input: text
     step: content
     tier: other
@@ -260,6 +261,7 @@ params:
     help: {ja: "群ごとの点の形。群の名前ごとに、ggplot2 の形の名前（triangle、square など）を書く。指定しない時は 1 種類。"}
   point_size:
     type: number
+    min: 0
     input: text
     step: content
     tier: other
@@ -268,6 +270,8 @@ params:
     help: {ja: "点の大きさ。指定しない時は ggplot2 が決める。"}
   point_alpha:
     type: number
+    min: 0
+    max: 1
     input: text
     default: 1
     step: content

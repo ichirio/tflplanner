@@ -85,8 +85,8 @@ templates/f_km.yml:
     source: package
     version: 0.0.24.9239
     template: f_km
-  at: 2026-12-24 08:55:50
-  md5: 341673197ac636f6c10885a2fe79ffd4
+  at: 2026-12-24 11:32:45
+  md5: 39ff07cb6e13cbf4efacfbaf6bc86aeb
 templates/f_km_fn.yml:
   from:
     source: package
@@ -99,15 +99,15 @@ templates/f_rate_plot.yml:
     source: package
     version: 0.0.24.9239
     template: f_rate_plot
-  at: 2026-12-24 02:28:17
-  md5: 59b0b6f7ef9f4074f692967e0d34a905
+  at: 2026-12-24 11:32:45
+  md5: 731303963a372fcde7d7968ca402f181
 templates/f_scatter_ref.yml:
   from:
     source: package
     version: 0.0.24.9239
     template: f_scatter_ref
-  at: 2026-12-24 04:47:16
-  md5: abd027cd260640d04578cc1ee21eff4c
+  at: 2026-12-24 11:32:45
+  md5: bcfe24af005f46b4143b967256d86778
 templates/f_trend.yml:
   from:
     source: package
