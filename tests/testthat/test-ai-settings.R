@@ -196,6 +196,7 @@ test_that("the greyed default address has the typed region and model in place; n
   expect_identical(.ai_settings_endpoint_hint(NA_character_, "x", "y"), NA_character_)
   expect_match(.ai_settings_endpoint_hint(ep, "us-east-1", "arn:aws:bedrock:us-east-1:1:inference-profile/p"),
                "/model/arn%3Aaws%3Abedrock%3Aus-east-1%3A1%3Ainference-profile%2Fp/invoke", fixed = TRUE)
+})
 
 test_that("a new sigv4 connection saved: the form shows its auth and region, and a second save keeps auth, region and keys", {
   ring <- local_settings()
