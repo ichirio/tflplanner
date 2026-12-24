@@ -614,7 +614,7 @@ content:
       inherit.aes: false
     id: censor_shapes
     when: "{shapes_censor}"
-  - scale_shape_manual: {values: "{shapes}", labels: !r "{legend_labels}"}
+  - scale_shape_manual: {values: {fn: tfl_group_keys, args: {x: "{shapes}", groups: !r 'adtte_sub[["{by}"]]', var: "{by}", arg: shapes}}, labels: !r "{legend_labels}"}
     id: shape
     when: "{use_shapes}"
   - add_quantile: {y_value: 0.5, linetype: !r 'tfl_setting("median_linetype", "km")', colour: !r 'tfl_setting("median_colour", "km")', linewidth: !r 'tfl_num("median_line_width", "km")'}
@@ -626,13 +626,13 @@ content:
   - scale_fill_tfl: {palette: treatment, labels: !r "{legend_labels}"}
     id: palette_fill
     when: "{use_palette}"
-  - scale_colour_manual: {values: "{colours}", labels: !r "{legend_labels}"}
+  - scale_colour_manual: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'adtte_sub[["{by}"]]', var: "{by}", arg: colours}}, labels: !r "{legend_labels}"}
     id: colour
     when: "{use_colours}"
-  - scale_fill_manual: {values: "{colours}", labels: !r "{legend_labels}"}
+  - scale_fill_manual: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'adtte_sub[["{by}"]]', var: "{by}", arg: colours}}, labels: !r "{legend_labels}"}
     id: fill
     when: "{use_colours}"
-  - scale_linetype_manual: {values: "{linetypes}", labels: !r "{legend_labels}"}
+  - scale_linetype_manual: {values: {fn: tfl_group_keys, args: {x: "{linetypes}", groups: !r 'adtte_sub[["{by}"]]', var: "{by}", arg: linetypes}}, labels: !r "{legend_labels}"}
     id: linetype
     when: "{use_linetypes}"
   - scale_x_continuous: {breaks: !r "{x_ticks}", limits: !r "{x_reach}"}
