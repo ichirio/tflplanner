@@ -422,7 +422,16 @@ derive:
   p_cut: {value: "10^-{fm_pvalue}"}
   sv_hr_cells:
     pairs:
-      - {name: "{lab_hr}", text: "{{estimate:.{fm_hr}f}} ({{conf.low:.{fm_hr}f}}, {{conf.high:.{fm_hr}f}})"}
+      - name: "{lab_hr}"
+        text:
+          - !r '!is.na(estimate) & !is.na(conf.low) & is.na(conf.high) ~ "{{estimate:.{fm_hr}f}} ({{conf.low:.{fm_hr}f}}, NE)"'
+          - !r '!is.na(estimate) & is.na(conf.low) & !is.na(conf.high) ~ "{{estimate:.{fm_hr}f}} (NE, {{conf.high:.{fm_hr}f}})"'
+          - !r '!is.na(estimate) & is.na(conf.low) & is.na(conf.high) ~ "{{estimate:.{fm_hr}f}} (NE, NE)"'
+          - !r 'is.na(estimate) & !is.na(conf.low) & !is.na(conf.high) ~ "NE ({{conf.low:.{fm_hr}f}}, {{conf.high:.{fm_hr}f}})"'
+          - !r 'is.na(estimate) & !is.na(conf.low) & is.na(conf.high) ~ "NE ({{conf.low:.{fm_hr}f}}, NE)"'
+          - !r 'is.na(estimate) & is.na(conf.low) & !is.na(conf.high) ~ "NE (NE, {{conf.high:.{fm_hr}f}})"'
+          - !r 'is.na(estimate) & is.na(conf.low) & is.na(conf.high) ~ "NE (NE, NE)"'
+          - "{{estimate:.{fm_hr}f}} ({{conf.low:.{fm_hr}f}}, {{conf.high:.{fm_hr}f}})"
     key: name
     value: text
   # the range: the smallest and the largest time, "+" after one that is a censoring
@@ -436,15 +445,29 @@ derive:
       - {name: "{lab_pvalue}", text: "{{p.value:.{fm_pvalue}f}}"}
     key: name
     value: text
-  # a quantile or a rate the data cannot reach is NE: the estimate, or the upper limit
+  # a quantile or a rate the data cannot reach is NE: each of the estimate and its two limits on its own, NE where it is
+  # missing ("NE (20.0, NE)": no estimate, but a lower limit)
   sv_cells:
     value:
       categorical: "{count_cell}"
       prob:
-        - !r 'is.na(estimate) ~ "NE (NE, NE)"'
-        - !r 'is.na(conf.high) ~ "{{estimate:.{fm_median}f}} ({{conf.low:.{fm_median}f}}, NE)"'
+        - !r '!is.na(estimate) & !is.na(conf.low) & is.na(conf.high) ~ "{{estimate:.{fm_median}f}} ({{conf.low:.{fm_median}f}}, NE)"'
+        - !r '!is.na(estimate) & is.na(conf.low) & !is.na(conf.high) ~ "{{estimate:.{fm_median}f}} (NE, {{conf.high:.{fm_median}f}})"'
+        - !r '!is.na(estimate) & is.na(conf.low) & is.na(conf.high) ~ "{{estimate:.{fm_median}f}} (NE, NE)"'
+        - !r 'is.na(estimate) & !is.na(conf.low) & !is.na(conf.high) ~ "NE ({{conf.low:.{fm_median}f}}, {{conf.high:.{fm_median}f}})"'
+        - !r 'is.na(estimate) & !is.na(conf.low) & is.na(conf.high) ~ "NE ({{conf.low:.{fm_median}f}}, NE)"'
+        - !r 'is.na(estimate) & is.na(conf.low) & !is.na(conf.high) ~ "NE (NE, {{conf.high:.{fm_median}f}})"'
+        - !r 'is.na(estimate) & is.na(conf.low) & is.na(conf.high) ~ "NE (NE, NE)"'
         - "{{estimate:.{fm_median}f}} ({{conf.low:.{fm_median}f}}, {{conf.high:.{fm_median}f}})"
-      time: "{{estimate:.{fm_rate}f%}} ({{conf.low:.{fm_rate}f%}}, {{conf.high:.{fm_rate}f%}})"
+      time:
+        - !r '!is.na(estimate) & !is.na(conf.low) & is.na(conf.high) ~ "{{estimate:.{fm_rate}f%}} ({{conf.low:.{fm_rate}f%}}, NE)"'
+        - !r '!is.na(estimate) & is.na(conf.low) & !is.na(conf.high) ~ "{{estimate:.{fm_rate}f%}} (NE, {{conf.high:.{fm_rate}f%}})"'
+        - !r '!is.na(estimate) & is.na(conf.low) & is.na(conf.high) ~ "{{estimate:.{fm_rate}f%}} (NE, NE)"'
+        - !r 'is.na(estimate) & !is.na(conf.low) & !is.na(conf.high) ~ "NE ({{conf.low:.{fm_rate}f%}}, {{conf.high:.{fm_rate}f%}})"'
+        - !r 'is.na(estimate) & !is.na(conf.low) & is.na(conf.high) ~ "NE ({{conf.low:.{fm_rate}f%}}, NE)"'
+        - !r 'is.na(estimate) & is.na(conf.low) & !is.na(conf.high) ~ "NE (NE, {{conf.high:.{fm_rate}f%}})"'
+        - !r 'is.na(estimate) & is.na(conf.low) & is.na(conf.high) ~ "NE (NE, NE)"'
+        - "{{estimate:.{fm_rate}f%}} ({{conf.low:.{fm_rate}f%}}, {{conf.high:.{fm_rate}f%}})"
       HR: "{sv_hr_cells}"
       PVALUE: "{sv_p_cells}"
       RANGE: "{sv_range_cells}"
@@ -525,6 +548,9 @@ analysis:
     method: km
     data: adtte_sub
     variables: ["{by}"]
+    # the estimate and its limits only: the call's own rows of the confidence level and type (no group) are
+    # the same as KM's, and bind_items() would warn of them
+    statistics: [estimate, conf.low, conf.high]
     args: !r 'y = "survival::Surv({time}, {censor} == 0)", times = c({times_text}), method.args = list(conf.type = "{conf_type}", conf.int = {conf_level})'
     when: "{use_rate}"
   - id: COX

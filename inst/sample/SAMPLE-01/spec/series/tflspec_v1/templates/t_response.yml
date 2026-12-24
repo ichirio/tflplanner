@@ -113,8 +113,8 @@ params:
     step: content
     tier: usual
     label: {en: "Statistics", ja: "出す統計量"}
-    description: "The blocks of rows and their order: rate (responders, with the interval of the rate), diff (the difference of the rates against ref_group, with its interval), odds_ratio (with its interval), pvalue (the test), categories (n and % of each category). diff, odds_ratio and pvalue are one block, where the first of them stands. diff without ref_group gives no row; odds_ratio and pvalue need ref_group."
-    help: {ja: "出す行のまとまりとその順。rate（奏効例と、奏効率の信頼区間）、diff（`ref_group` との奏効率の差と信頼区間）、odds_ratio（オッズ比と信頼区間）、pvalue（検定の p 値）、categories（区分ごとの例数と %）。diff・odds_ratio・pvalue は 1 つのまとまりで、最初に書いた所に置く。`ref_group` がない時、diff は行を出さない。odds_ratio と pvalue には `ref_group` が要る。"}
+    description: "The blocks of rows and their order: rate (responders, with the interval of the rate), diff (the difference of the rates against ref_group, with its interval), odds_ratio (with its interval), pvalue (the test), categories (n and % of each category). diff, odds_ratio and pvalue are one block, where the first of them stands. diff, odds_ratio and pvalue need ref_group; only the default stats leave diff out when there is none."
+    help: {ja: "出す行のまとまりとその順。rate（奏効例と、奏効率の信頼区間）、diff（`ref_group` との奏効率の差と信頼区間）、odds_ratio（オッズ比と信頼区間）、pvalue（検定の p 値）、categories（区分ごとの例数と %）。diff・odds_ratio・pvalue は 1 つのまとまりで、最初に書いた所に置く。diff・odds_ratio・pvalue には `ref_group` が要る（`stats` を書かない既定値の diff は、`ref_group` がない時、行を出さない）。"}
   rate_ci_method:
     type: enum[clopper-pearson|wilson|wald|agresti-coull|jeffreys]
     input: pick
@@ -297,13 +297,17 @@ derive:
   use_compare: {first: ["{use_diff}", "{use_or}", "{use_pvalue}"]}
   is_cmh: {if: "{test}", is: cmh, then: true}
   # (checks: a comparison without its control group; strata and cmh, SR1442)
+  # (a diff the report itself chose -- `stats` written -- without ref_group stops, as odds_ratio and pvalue do; the default stats
+  # leave the difference out when there is no ref_group)
+  stats_given: {given: [stats]}
+  diff_chosen: {if: "{stats_given}", then: "{st_diff}"}
+  diff_no_ref: {if: "{ref_group}", then: "", else: "{diff_chosen}"}
   or_no_ref: {if: "{ref_group}", then: "", else: "{st_or}"}
   pvalue_no_ref: {if: "{ref_group}", then: "", else: "{st_pvalue}"}
   compare_no_ref: {if: "{ref_group}", then: "", else: "{compare}"}
   strata_no_cmh: {if: "{is_cmh}", then: "", else: "{strata}"}
   strata_no_pvalue: {if: "{st_pvalue}", then: "", else: "{strata}"}
-  cmh_pvalue: {if: "{st_pvalue}", then: "{is_cmh}"}
-  cmh_no_strata: {if: "{strata}", then: "", else: "{cmh_pvalue}"}
+  cmh_no_strata: {if: "{strata}", then: "", else: "{is_cmh}"}
   # the texts of the code
   responders_text: {join: "{responders}", sep: "\", \""}
   compare_text: {join: "{compare}", sep: "\", \""}
@@ -423,6 +427,9 @@ derive:
   col_header_off: {value: ""}
   tr_header: {header: "{col_header}", auto: "{col_header_auto}", fit_keys: "{col_header_keys}", fit_must: "{col_header_must}"}
 check:
+  - fail: {value: "{diff_no_ref}"}
+    args: [ref_group]
+    message: "diff needs ref_group: give the control group, one of the values of {by}."
   - fail: {value: "{or_no_ref}"}
     args: [ref_group]
     message: "odds_ratio needs ref_group: give the control group, one of the values of {by}."
