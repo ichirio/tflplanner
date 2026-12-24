@@ -46,6 +46,13 @@ params:
     help:
       en: "The tests of the table (the values of the test variable, PARAMCD), a page each.  There is no default."
       ja: "表にする検査項目（検査項目の変数 PARAMCD の値）。1 項目 1 ページ。デフォルトはありません。"
+  value_labels:
+    default:
+      PARAMCD: !r study$codelists[["PARAMCD"]]
+    description: "The printed text of the values, a variable's codes to their text; the test's name from the study's code list of PARAMCD by default."
+    help:
+      en: "The printed text of the values: a variable's codes to their text.  The test's name from the study's code list of PARAMCD by default."
+      ja: "値の表示文字列（変数のコードから表示する文字列）。デフォルトは、検査項目の名称（研究の PARAMCD のコードリスト）です。"
   where:
     tier: key
     description: "A condition on the records rec_sub keeps, as R: one record a subject and test is left, or the table stops.  Example: AVISIT == \"WORST POST-BASELINE\"."
@@ -63,3 +70,10 @@ data:
   - id: rec_sub
     where: !r '{ls_where}'
     then: !r 'one_record_each("{param_var}") |> range_levels(c("{baseline}", "{post}"))'
+page:
+  # (what the columns are and what the percentages divide by: a reader of the table has no other word for it)
+  footnotes:
+    '1':
+      left: 'Columns: reference range category of the post-baseline record used.'
+    '2':
+      left: 'Percentages are based on the number of subjects in the group (N).'
