@@ -331,6 +331,9 @@ test_that("6-6-1-17-2: a waiting job shows what it waits for and since when (the
     expect_match(h, "Waiting for the network. The send goes on by itself when it is connected. To stop it, press", fixed = TRUE)
     expect_match(h, "Stop the send", fixed = TRUE)
     expect_no_match(h, ">stopped<", fixed = TRUE)
+    # the badge: Waiting in the warning colour, not the blue running (the state stays "running")
+    expect_match(h, "badge text-bg-warning\">Waiting<", fixed = TRUE)
+    expect_no_match(h, ">running<", fixed = TRUE)
   })
   # another day: the date shows
   d2 <- wait_view_study(list(kind = "keys", since = "2026-12-26 18:05:00"))
@@ -348,6 +351,7 @@ test_that("6-6-1-17-2: a waiting job shows what it waits for and since when (the
 })
 
 test_that("6-6-1-17-2: the Japanese words of the waiting row and of the send button's reason", {
+  expect_identical(tr("Waiting", "ja"), "待機中")
   expect_identical(sprintf(tr("Waiting for the network (since %s)", "ja"), "18:05"), "ネットワークを待っています（18:05 から）")
   expect_identical(sprintf(tr("Waiting for new keys (since %s). Put new keys in at \"0 AI settings\"; the send goes on by itself.", "ja"), "18:05"),
                    "新しいキーを待っています（18:05 から）。「0 AI の設定」で新しいキーを入れると、自動で再開します。")
