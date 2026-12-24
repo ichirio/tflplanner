@@ -6,3 +6,4 @@
 "The report %s","帳票 %s"
 "The reports %s","帳票 %s"
 "The app","アプリ"
+"The confidence interval of the risk difference needs the package ratesci: install.packages(""ratesci""). The program stops without it.","リスク差の信頼区間には ratesci パッケージが必要です。install.packages(""ratesci"") でインストールしてください。ない時は、プログラムが止まります。"

@@ -211,8 +211,22 @@ templates/t_hierarchy.yml:
     source: package
     version: 0.0.24.9238
     template: t_hierarchy
-  at: 2026-12-24 14:51:53
-  md5: 288bd6f4b2cead320e3c4b24e1566d8f
+  at: 2026-12-25 01:32:21
+  md5: 3d54698cf0555b32da50aed8869275bb
+templates/t_lab_shift.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: t_lab_shift
+  at: 2026-12-25 09:00:00
+  md5: c8dd64d7eeb17a94acc74c33a9ca0b30
+templates/t_lab_shift_grade.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: t_lab_shift_grade
+  at: 2026-12-24 22:00:00
+  md5: f0f6aeb59a01e3bc9f4f08e8dba8bbc0
 templates/t_listing_summary.yml:
   from:
     source: package
@@ -241,3 +255,17 @@ templates/t_summary.yml:
     template: t_summary
   at: 2026-12-24 14:51:53
   md5: 4186181097afdc2921edb3cbfa8f2c05
+templates/t_response.yml:
+  from:
+    source: package
+    version: 0.0.24.9239
+    template: t_response
+  at: 2026-12-25 03:01:34
+  md5: a5c269f3705df43ebad9f22074fb14d8
+templates/t_survival.yml:
+  from:
+    source: package
+    version: 0.0.24.9239
+    template: t_survival
+  at: 2026-12-25 03:01:18
+  md5: 59edce6316dfb3cf3fbb21251b169655

@@ -372,7 +372,7 @@ test_that("a series template's table params (conditions, formats): the table fie
   expect_match(h, "value=\"M\"", fixed = TRUE)
   # (the ALL row read only, before the report's rows; "after": after them)
   expect_match(h, "rp-tbl-fixed[^$]*rp-tbl-body")
-  expect_match(h, "<td class=\"rp-tbl-td rp-mono\">TRUE</td>", fixed = TRUE)
+  expect_match(h, "<td class=\"rp-tbl-td rp-tbl-k-r rp-mono\">TRUE</td>", fixed = TRUE)
   # (a row before, a row after: each where its position says)
   two <- data.frame(subgroup = c("ALL", "OTHER"), subgroup_lvl = c("ALL", "OTHER"),
                     where = c("TRUE", "is.na(SEX)"), stringsAsFactors = FALSE)

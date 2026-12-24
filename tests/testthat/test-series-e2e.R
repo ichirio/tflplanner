@@ -273,7 +273,7 @@ test_that("f_km: with its required arguments only, its programs are written and 
 # (A template with a required argument of another name fails the test below
 # until it is given one here.)
 series_least <- list(
-  population = "SAF", from = "ADLB", param = "ALT", by = "TRT01A", ref_group = "Control", value = "AVAL", across = "AVISIT",
+  population = "SAF", from = "ADLB", param = "ALT", direction = "high", by = "TRT01A", ref_group = "Control", value = "AVAL", across = "AVISIT",
   x = "BASE", y = "AVAL",
   columns = list(list(vars = "USUBJID", label = "Subject", width = 1)),
   events = list(list(id = "SAE", label = "Serious", where = tflspec::tfl_r('AESER == "Y"'))))
