@@ -243,7 +243,7 @@ tfl_ai_decisions_write <- function(study_dir, x) {
   dir.create(dirname(lock), recursive = TRUE, showWarnings = FALSE)
   t0 <- Sys.time()
   while (!dir.create(lock, showWarnings = FALSE)) {
-    age <- as.numeric(difftime(Sys.time(), file.mtime(lock), units = "secs"))
+    age <- as.numeric(difftime(.ai_decisions_now(dirname(lock)), file.mtime(lock), units = "secs"))
     if (!is.na(age) && age > stale) {
       unlink(lock, recursive = TRUE)
       next
@@ -260,6 +260,35 @@ tfl_ai_decisions_write <- function(study_dir, x) {
     unlink(lock, recursive = TRUE)
   }, add = TRUE)
   fun()
+}
+
+# The time "now" as the drive of `dir` stamps it (a network drive's clock
+# is the server's, not this PC's): that of a file just made there
+.ai_decisions_now <- function(dir) {
+  p <- tempfile(".decisions-now-", tmpdir = dir)
+  on.exit(unlink(p), add = TRUE)
+  if (!file.create(p, showWarnings = FALSE)) return(Sys.time())
+  m <- file.mtime(p)
+  if (is.na(m)) Sys.time() else m
+}
+
+# ai/decisions.md written whole or not at all (6-6-6-4-1): into a file
+# beside it, then renamed over it, so that a reader never sees half of it
+# (file.rename() replaces an existing file, on Windows too:
+# MoveFileEx(..., MOVEFILE_REPLACE_EXISTING)).  A program holding the file
+# open can refuse the rename on Windows: tried again for 2 s, then the
+# write stops and the file is as it was.
+.ai_decisions_rename <- function(from, to) suppressWarnings(file.rename(from, to))
+.ai_decisions_put <- function(text, f) {
+  tmp <- file.path(dirname(f), sprintf(".decisions-%d.tmp", Sys.getpid()))
+  tflspec::.ai_write_text(text, tmp)
+  for (i in seq_len(40L)) {
+    if (isTRUE(.ai_decisions_rename(tmp, f))) return(invisible(f))
+    .ai_decisions_lock_wait()
+  }
+  unlink(tmp)
+  tflspec::.ard_stop(paste0("Could not write ", f, ": another program holds it open. ",
+                            "Nothing was written; close it and try again."))
 }
 
 .ai_decisions_write1 <- function(study_dir, x) {
@@ -295,7 +324,7 @@ tfl_ai_decisions_write <- function(study_dir, x) {
     lines <- c(lines, line)
     next_id <- next_id + 1L
   }
-  tflspec::.ai_write_text(c(old, lines), f)
+  .ai_decisions_put(c(old, lines), f)
   invisible(f)
 }
 

@@ -400,7 +400,7 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   }
   if (any(!kit)) {
     have <- if (file.exists(f)) readLines(f, warn = FALSE, encoding = "UTF-8") else character()
-    tflspec::.ai_write_text(c(have, new[theirs$line[!kit]]), f)
+    .ai_decisions_put(c(have, new[theirs$line[!kit]]), f)
   }
   nrow(theirs)
 }
