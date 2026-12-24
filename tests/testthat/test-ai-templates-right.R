@@ -34,6 +34,11 @@ right_args <- list(
   t_event = list(population = "SAF", by = "TRT01A"),
   t_hierarchy = list(population = "SAF", by = "TRT01A"),
   t_by_visit = list(population = "SAF", by = "TRT01A", from = "ADLB", param = "ALT"),
+  # (the third tier: a layout's defaults; the report gives only what its layout has no default for)
+  t_ae_overview = list(),
+  t_ae_soc_pt = list(),
+  t_ae_ser_soc_pt = list(),
+  t_lab_by_visit = list(param = "ALT"),
   t_shift = list(population = "SAF", by = "TRT01A"),
   t_listing_summary = list(population = "SAF", by = "TRT01A", from = "ADLB", across = "PARAMCD"),
   t_pk_conc = list(population = "SAF", by = "TRT01A", from = "ADLB", across = "AVISIT"),

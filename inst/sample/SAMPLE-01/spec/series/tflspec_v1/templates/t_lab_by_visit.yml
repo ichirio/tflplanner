@@ -14,7 +14,7 @@ params:
     description: The BDS dataset of the records (the data row rec_sub's from); ADLB by default.
     help:
       en: "The BDS dataset of the records (the data row rec_sub's from).  ADLB by default."
-      ja: "記録の BDS データセット（data の行 rec_sub の from）。デフォルトは ADLB です。"
+      ja: "レコードの BDS データセット（data の行 rec_sub の from）。デフォルトは ADLB です。"
   population:
     default: !series population_safety
     required: false
@@ -36,7 +36,7 @@ params:
     description: "A condition on the records rec_sub keeps, as R; none - every record of the analysis set's subjects, including a derived visit such as WORST POST-BASELINE.  Example: AVISIT != \"WORST POST-BASELINE\"."
     help:
       en: "A condition on the records rec_sub keeps, as R.  With none, every record is shown, a derived visit such as WORST POST-BASELINE too: leave it out here, for example AVISIT != \"WORST POST-BASELINE\", or keep the baseline and the on-treatment records, (ABLFL == \"Y\" | ONTRTFL == \"Y\") & AVISIT != \"WORST POST-BASELINE\"."
-      ja: "rec_sub に残す記録の条件（R の式）。指定しないと、全記録が出ます（WORST POST-BASELINE のような派生の来院も）。それを除くには、例えば AVISIT != \"WORST POST-BASELINE\" と書きます。ベースラインと治療中の記録だけにするなら、(ABLFL == \"Y\" | ONTRTFL == \"Y\") & AVISIT != \"WORST POST-BASELINE\" です。"
+      ja: "rec_sub に残すレコードの条件（R の式）。指定しないと、全レコードが出ます（WORST POST-BASELINE のような派生の来院も）。それを除くには、例えば AVISIT != \"WORST POST-BASELINE\" と書きます。ベースラインと治療中のレコードだけにするなら、(ABLFL == \"Y\" | ONTRTFL == \"Y\") & AVISIT != \"WORST POST-BASELINE\" です。"
 content:
   # (the visits are short names: a narrower first column than the layout's 40, a wider value column)
   - id: columns

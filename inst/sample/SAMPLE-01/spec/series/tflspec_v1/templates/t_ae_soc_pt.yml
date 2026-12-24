@@ -27,7 +27,7 @@ params:
     description: "A condition on the records rec_sub keeps, as R.  The treatment-emergent events (TRTEMFL == \"Y\") by default."
     help:
       en: "A condition on the records rec_sub keeps, as R.  The treatment-emergent events (TRTEMFL == \"Y\") by default."
-      ja: "rec_sub に残す記録の条件（R の式）。デフォルトは、治療下で発現した事象（TRTEMFL == \"Y\"）です。"
+      ja: "rec_sub に残すレコードの条件（R の式）。デフォルトは、治療下で発現した事象（TRTEMFL == \"Y\"）です。"
   any_row_label:
     default: Subjects with at least one TEAE
     help:

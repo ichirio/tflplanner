@@ -14,7 +14,7 @@ params:
     description: The dataset of the records (the data row rec_sub's from); ADAE by default.
     help:
       en: "The dataset of the records (the data row rec_sub's from).  ADAE by default."
-      ja: "記録のデータセット（data の行 rec_sub の from）。デフォルトは ADAE です。"
+      ja: "レコードのデータセット（data の行 rec_sub の from）。デフォルトは ADAE です。"
   by:
     default: [TRT01A]
     required: false

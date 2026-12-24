@@ -27,7 +27,7 @@ params:
     description: "A condition on the records rec_sub keeps, as R.  The serious treatment-emergent events (TRTEMFL == \"Y\" and AESER == \"Y\") by default."
     help:
       en: "A condition on the records rec_sub keeps, as R.  The serious treatment-emergent events (TRTEMFL == \"Y\" and AESER == \"Y\") by default."
-      ja: "rec_sub に残す記録の条件（R の式）。デフォルトは、治療下で発現した重篤な事象（TRTEMFL == \"Y\" かつ AESER == \"Y\"）です。"
+      ja: "rec_sub に残すレコードの条件（R の式）。デフォルトは、治療下で発現した重篤な事象（TRTEMFL == \"Y\" かつ AESER == \"Y\"）です。"
   any_row_label:
     default: Subjects with at least one serious TEAE
     help:
