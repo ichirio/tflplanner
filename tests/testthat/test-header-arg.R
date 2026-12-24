@@ -116,3 +116,66 @@ test_that("a template with no automatic header (a company's own, an older copy):
     expect_identical(fit, list(args = a))
   }))
 })
+
+test_that("a series of one's own whose template has a col_header and no automatic one: two lines for two variables", {
+  skip_on_cran()
+  home <- local_home()
+  st <- file.path(home, "STUDY-OWN")
+  dir <- file.path(tflspec::.study_series_root(st), "own_series")
+  dir.create(file.path(dir, "templates"), recursive = TRUE)
+  writeLines(c("spec_version: 3", "study_id: STUDY-OWN"), file.path(st, "study.yml"))
+  # (its page, as a company's series has one)
+  writeLines(c("name: page_standard", "label: Page", "page:", "  rtf_page: {orientation: landscape}"),
+             file.path(dir, "templates", "page_standard.yml"))
+  writeLines(c("name: own_series", "label: Templates of one's own", "released: 2026-12-24", "fixes: []", "values: {}"),
+             file.path(dir, "series.yml"))
+  writeLines(c(
+    "name: t_baseline", "label: Baseline", "params:",
+    "  by: {type: list<column>, input: pick, choices: vars(adsl), required: true, step: analysis, tier: required}",
+    "  categorical: {type: list<column>, input: pick, choices: vars(adsl), required: true, step: analysis, tier: required}",
+    "  col_header:", "    type: rows<line, cols, span, text>", "    input: table", "    default: ~",
+    "    step: content", "    tier: key", "    description: The column header, a row a cell.",
+    "data:", "  - {id: adsl, from: ADSL}",
+    "analysis:",
+    "  - {id: CAT, method: categorical, data: adsl, by: [\"{by}\"], variables: \"{categorical}\"}",
+    "content:",
+    "  - table_plan: {cols: \"{by}\", rows: {group: variable}}",
+    "  - plan_cells: {categorical: \"{n} ({p}%)\"}",
+    "  - plan_col_header: {header: \"{col_header}\"}", "    id: header"),
+    file.path(dir, "templates", "t_baseline.yml"))
+  id <- "own_series/t_baseline"
+  dir.create(file.path(st, "spec", "outputs"), recursive = TRUE, showWarnings = FALSE)
+  writeLines(c("spec_version: 3", "id: T-OWN", "kind: table", "label: Baseline", "template:", paste("  name:", id),
+               "  by: [TRT01A, SEX]", "  categorical: RACE"), file.path(st, "spec", "outputs", "T-OWN.yml"))
+  s <- suppressWarnings(suppressMessages(open_study(st, home = home)))
+  cells <- list(list(line = "1", cols = "row_label"), list(line = "1", cols = ".values", span = "TRT01A", text = "{col1}"),
+                list(line = "2", cols = "row_label", text = "Item"), list(line = "2", cols = ".values", span = "each", text = "{col2}"))
+  suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    rv <- session$userData$rv
+    session$setInputs(target = "T-OWN", nav = "make", step = "content", content_nav = "content")
+    prm <- .tpl_params(id)$col_header
+    expect_true(prm$no_auto)
+    expect_false(.tpl_is_header(prm))
+    env <- Filter(function(e) is.environment(e) && exists("tpl_widget", envir = e),
+                  lapply(session$userData, function(x) if (is.function(x)) environment(x) else x))
+    draw <- function(v) as.character(get("tpl_widget", envir = env[[1L]])("x", prm, v))
+    expect_match(draw(NULL), "rp-tbl-addrow", fixed = TRUE)
+    expect_match(draw(NULL), "no automatic column header", fixed = TRUE)
+    # its header written, two lines for the two variables
+    a <- .tpl_of(rv$p, "T-OWN")$args
+    a$col_header <- cells
+    rv$p <- .write_report_population(rv$p, "T-OWN", NULL, output = .tpl_output(rv$p, "T-OWN", a))
+    session$flushReact()
+    h <- draw(.tpl_of(rv$p, "T-OWN")$args$col_header)
+    for (x in c("{col1}", "Item", "{col2}")) expect_match(h, x, fixed = TRUE)
+    expect_false(grepl("tfl_col_header", h, fixed = TRUE))
+    # another argument changed: the header as written, in the report's content too
+    a$categorical <- c("RACE", "ETHNIC")
+    expect_identical(.header_args_fitted(rv$p, "T-OWN", a, id), list(args = a))
+    r <- tflspec::tfl_resolve_output(.tpl_output(rv$p, "T-OWN", a), study = rv$p$spec$study)
+    hd <- Filter(Negate(is.null), lapply(r$content, function(x) if (identical(x$fn, "plan_col_header")) x$args$header))
+    expect_length(hd, 1L)
+    text <- vapply(hd[[1L]], function(x) x$text %||% "", "")
+    expect_identical(text, c("", "{col1}", "Item", "{col2}"))
+  }))
+})
