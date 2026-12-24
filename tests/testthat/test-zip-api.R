@@ -69,4 +69,10 @@ test_that("6-6-6-4-1: a write of ai/decisions.md going on is not in the study's 
   nm <- utils::unzip(f, list = TRUE)$Name
   expect_true(any(grepl("ai/decisions[.]md$", nm)))
   expect_false(any(grepl("[.]decisions", nm)))
+  # with the data: the same
+  g <- tempfile(fileext = ".zip")
+  export_study_zip(s, g, data = TRUE)
+  nm <- utils::unzip(g, list = TRUE)$Name
+  expect_true(any(grepl("ai/decisions[.]md$", nm)))
+  expect_false(any(grepl("[.]decisions", nm)))
 })
