@@ -2,7 +2,7 @@
 # ubuntu with R release and with the oldest R DESCRIPTION allows (`Depends:
 # R (>= x.y)`, read from DESCRIPTION by the r-oldest job: a function or
 # argument newer than it, such as tools::md5sum(bytes =) of R 4.5 in #906,
-# fails there before the merge), each in 4 shards at the same time (#747); no --as-cran,
+# fails there before the merge), each in 3 jobs at the same time (#747); no --as-cran,
 # no other platforms, no pkgdown -- so that next does not queue behind the
 # full matrix.  It runs every test file (TFLPLANNER_QUICK is false), each in
 # exactly one shard: this is the one regression run before the merge.  The full R-CMD-check (6 environments)
@@ -173,7 +173,7 @@ jobs:
           echo "$line" >> "$GITHUB_STEP_SUMMARY"
           { echo "repo=$repo"; echo "sha=$sha"; echo "line=$line"; } >> "$GITHUB_OUTPUT"
 
-  # The test files in 4 shards that run at the same time (#747): each is a
+  # The test files in 3 jobs that run at the same time (#747): each is a
   # job of its own, with the files .github/test-shards.csv gives it, once on
   # R release and once on the oldest R (every file runs once on each).  A
   # job's name starts with "tests" (the automerge script waits for every
@@ -193,17 +193,16 @@ jobs:
       group: quick-check-${{ github.event.pull_request.number || github.run_id }}-${{ matrix.shard }}-${{ matrix.r }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
-    # (the names say /2 now: tests (shard k/2, ubuntu-latest, R release); the automerge
-    # script waits for every tests* check)
-    timeout-minutes: 90
-    name: tests (shard ${{ matrix.shard }}/2, ubuntu-latest, R ${{ matrix.r == 'oldest' && needs.r-oldest.outputs.r || 'release' }})
+    # (about 40 minutes on an ordinary machine of GitHub's, twice that on a slow one)
+    timeout-minutes: 120
+    name: tests (shard ${{ matrix.shard }}/3, ubuntu-latest, R ${{ matrix.r == 'oldest' && needs.r-oldest.outputs.r || 'release' }})
 
     strategy:
       fail-fast: false
       matrix:
-        # two jobs, each with the csv's shards k and k+2 (4 R processes inside):
-        # the csv stays in 4 parts for nightly.yaml
-        shard: [1, 2]
+        # three jobs (4 R processes inside each); the files spread by their measured
+        # minutes (.github/test-shards.csv; its shard column is nightly.yaml's)
+        shard: [1, 2, 3]
         # oldest: DESCRIPTION's Depends R, from the r-oldest job
         r: [release, oldest]
 
@@ -285,14 +284,18 @@ jobs:
         run: |
           map <- utils::read.csv(".github/test-shards.csv", comment.char = "#",
                                  colClasses = "character")
-          # a file not in the map: the shard its name gives (1 + the sum of its
-          # bytes mod 4, as the shard map job says)
-          all_files <- basename(Sys.glob("tests/testthat/test-*.R"))
-          new <- setdiff(all_files, map$file)
-          by_name <- vapply(new, function(f) sum(as.integer(charToRaw(f))) %% 4L + 1L, 1L)
-          # the csv has 4 parts; this job runs parts k and k + 2
-          mine <- function(part) as.integer(part) %% 2L == as.integer(Sys.getenv("SHARD")) %% 2L
-          files <- c(map$file[mine(map$shard)], new[mine(by_name)])
+          # every test file, the longest first, to the job with the fewest minutes so
+          # far; a file not in the map counts one minute.  The same in every job.
+          all_files <- sort(basename(Sys.glob("tests/testthat/test-*.R")), method = "radix")
+          min <- as.numeric(map$minutes)[match(all_files, map$file)]
+          min[is.na(min)] <- 1
+          sum_of <- numeric(3L)
+          job <- integer(length(all_files))
+          for (i in order(-min, all_files, method = "radix")) {
+            job[i] <- which.min(sum_of)
+            sum_of[job[i]] <- sum_of[job[i]] + min[i]
+          }
+          files <- all_files[job == as.integer(Sys.getenv("SHARD"))]
           stopifnot(!anyDuplicated(files))
           stopifnot(length(files) > 0L, all(grepl("^test-[A-Za-z0-9_-]+[.]R$", files)))
           cat(length(files), "files:", files, fill = TRUE)
