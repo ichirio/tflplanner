@@ -135,9 +135,27 @@
     if (!length(i) && !is.null(current())) i <- match(current(), d$output_id)
     d[stats::na.omit(i), , drop = FALSE]
   })
+  # the log shows what was clicked last: a row chosen in one of the two
+  # tables clears the other's choice (a choice cleared says nothing: no loop)
+  log_from <- shiny::reactiveVal("batches")
+  shiny::observeEvent(input$status_rows_selected, {
+    log_from("status")
+    DT::selectRows(DT::dataTableProxy("batches"), NULL)
+  })
+  shiny::observeEvent(input$batches_rows_selected, {
+    log_from("batches")
+    DT::selectRows(DT::dataTableProxy("status"), NULL)
+  })
+  # (whose log it is: the run folder's, or the report's)
+  output$log_title <- shiny::renderText({
+    bi <- input$batches_rows_selected
+    of <- if (length(bi) && log_from() == "batches") batches()$batch[bi] else
+      utils::tail(selected_status()$output_id, 1L)
+    if (length(of)) sprintf(t("Log: %s"), of[1L]) else t("Log")
+  })
   output$log <- shiny::renderText({
     bi <- input$batches_rows_selected
-    if (length(bi)) {
+    if (length(bi) && log_from() == "batches") {
       b <- batches()[bi, , drop = FALSE]
       info <- file.path(b$path, "batch.txt")
       run <- file.path(b$path, "run.csv")
@@ -150,7 +168,8 @@
               "note")], right = FALSE, row.names = FALSE))),
         collapse = "\n"))
     }
-    d <- selected_status()
+    # (of several rows chosen, the one chosen last)
+    d <- utils::tail(selected_status(), 1L)
     rv$status_ver
     if (!nrow(d)) {
       return(t("Choose a report to see what its last preview printed, or a run folder to see its run."))
@@ -159,8 +178,11 @@
       if (is.na(f)) return(sprintf(t("%s has not been run yet."),
                                    d$output_id[1L]))
     }
-    paste(utils::tail(readLines(f, warn = FALSE, encoding = "UTF-8"), 300L),
-          collapse = "\n")
+    x <- readLines(f, warn = FALSE, encoding = "UTF-8")
+    # (the cause is at the end of a long log: its error lines first)
+    err <- .log_error_lines(x)
+    paste(c(if (length(err)) c(t("Errors in this log:"), err, "", strrep("-", 40L)),
+            utils::tail(x, 300L)), collapse = "\n")
   })
   # a new copy of the sample: its official run (the ARD and the reports)
   # in the background, as the Runs tab starts one; the app stays usable and
