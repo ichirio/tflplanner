@@ -109,7 +109,8 @@ test_that("the sample's data are written once: the AI sample's, not shipped twic
 
 test_that("nothing shipped holds a path of this PC, a log or a build's own time", {
   skip_on_cran()
-  files <- list.files(one_sample(), recursive = TRUE, full.names = TRUE)
+  files <- c(list.files(one_sample(), recursive = TRUE, full.names = TRUE),
+             list.files(one_sample_results(), recursive = TRUE, full.names = TRUE))  # (the zip unpacked)
   expect_false(any(grepl("(^|/)(logs|runs)/|[.]log$", files)))
   for (f in files) {
     x <- readBin(f, "raw", file.size(f))
