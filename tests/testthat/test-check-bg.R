@@ -154,6 +154,10 @@ test_that("a file that does not read stands in the review till it is mended", {
     r <- session$userData$review_now()
     expect_true(any(r$output_id %in% "T-14-1-1" & r$level %in% "error" &
                       grepl("templat", r$message, fixed = TRUE)))
+    # that row alone for the report, and no rule judges the others from
+    # the spec that was not read (R06: "no template" of a template figure)
+    expect_identical(sum(r$output_id %in% "T-14-1-1"), 1L)
+    expect_false(any(r$rule %in% "R06"))
   })
   # mended and read again: gone, and the review's rows are those of before
   # (the study opened "as last saved" has the same planner and no spec: its
@@ -193,6 +197,22 @@ test_that("a column the data lacks is one row, the check's, once its report is c
   expect_identical(nrow(z), 3L)
   expect_false(any(z$rule == "A01" & z$output_id == "T1" & z$field == "variables"))
   # not checked yet: as it was
+  expect_identical(.check_drop_same(r, character()), r)
+})
+
+test_that("a report with no label is one row, the check's, once it is checked", {
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  f <- list.files(file.path(s$path, "spec", "outputs"), "^F-14-2-4[.]yml$", recursive = TRUE, full.names = TRUE)
+  x <- readLines(f, encoding = "UTF-8")
+  writeLines(x[!grepl("^label:", x)], f, useBytes = TRUE)
+  s <- suppressMessages(open_study(s$path))
+  k <- .chk_last(.chk_run(s, new.env()))
+  found <- k$rows[k$rows$output_id %in% "F-14-2-4", ]
+  expect_match(found$message, "no `label:`", fixed = TRUE, all = FALSE)
+  r <- .review_bind(list(.rv_row("R01", output_id = "F-14-2-4", sheet = "titles", args = "F-14-2-4"),
+                         .rv_row("R01", output_id = "T1", sheet = "titles", args = "T1")))
+  expect_identical(.check_drop_same(r, k$places)$output_id, "T1")
   expect_identical(.check_drop_same(r, character()), r)
 })
 
