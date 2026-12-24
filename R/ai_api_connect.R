@@ -251,6 +251,12 @@ tfl_ai_api_connection_save <- function(name, kind, model = NULL, endpoint = NULL
     model <- paste0("anthropic.", model)
   }
   cs <- .ai_api_settings_read()
+  # (saved again with another way of signing in: the key kept for the old
+  # way is of no use to it, and is not left in the keyring)
+  if (!is.null(cs[[name]]) &&
+      !identical(.ai_api_connection_fill(cs[[name]])$auth, auth %||% k$auth[[1L]])) {
+    .ai_api_key_forget(name)
+  }
   cs[[name]] <- c(list(name = name, kind = kind, model = model, endpoint = endpoint,
                        auth = auth, region = region), extra)
   .ai_api_settings_write(cs)
@@ -271,6 +277,9 @@ tfl_ai_api_connections <- function() {
 #' @export
 tfl_ai_api_connection_delete <- function(name) {
   .ai_api_connection_get(name)
+  # (its key goes with it: no keyring entry that no connection owns -- a
+  # new connection of this name would take it without a word)
+  .ai_api_key_forget(name)
   cs <- .ai_api_settings_read()
   cs[[name]] <- NULL
   .ai_api_settings_write(cs)
@@ -288,7 +297,7 @@ tfl_ai_api_connection_delete <- function(name) {
   if (is.character(v) && length(v) == 1L && nzchar(v)) v else NULL
 }
 
-# The AWS keys of a "sigv4" connection in the keyring (6-6-3-1): the
+# The AWS keys of a "sigv4" connection in the keyring (6-6-3-1-1): the
 # access key ID, the secret access key and the session token as ONE set.
 # Windows Credential Manager takes at most 2,560 bytes an entry (keyring
 # writes the text's bytes as one credential and stops over that), and a
@@ -349,6 +358,23 @@ tfl_ai_api_connection_delete <- function(name) {
     .ai_api_stop("The AWS keys of the connection \"", name, "\" were not saved: the OS keyring refused them ",
                  "(is it locked, or not available in this session?). Nothing of them is kept; the keys saved before are gone too.")
   }
+  invisible()
+}
+
+# Every keyring entry of a connection deleted (6-6-3-1-3): its key or token, and the AWS
+# set with all the token's parts (those the head counts, and any beyond
+# them a broken set may have left)
+.ai_api_key_forget <- function(name) {
+  if (!.ai_api_keyring_ok()) return(invisible())
+  n <- .ai_api_aws_head(name)$parts %||% 0L
+  i <- 0L
+  repeat {
+    i <- i + 1L
+    if (i > n && (i > 64L || is.null(.ai_api_keyring_get(.ai_api_aws_entry(name, i))))) break
+    .ai_api_keyring_delete(.ai_api_aws_entry(name, i))
+  }
+  .ai_api_keyring_delete(.ai_api_aws_entry(name))
+  .ai_api_keyring_delete(name)
   invisible()
 }
 
@@ -470,8 +496,11 @@ tfl_ai_api_key_set <- function(name) {
 }
 
 # An access key ID that starts with ASIA is a temporary key (AWS STS, AWS
-# SSO; IAM's unique ID prefixes: AKIA an access key, ASIA a temporary one):
-# it never works without its session token, so such a set is not saved.
+# SSO; 6-6-3-1-2).  IAM's "Understanding unique ID prefixes"
+# (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html#identifiers-prefixes,
+# read 2026-12-24): AKIA "Access key"; ASIA "Temporary (AWS STS) access key
+# IDs use this prefix, but are unique only in combination with the secret
+# access key and the session token."  So such a set is not saved without one.
 # The condition's class lets the screen say it beside the field.
 .ai_api_aws_need_token <- function(id, token) {
   if (grepl("^ASIA", trimws(id)) && !(length(token) == 1L && !is.na(token) && nzchar(trimws(token)))) {

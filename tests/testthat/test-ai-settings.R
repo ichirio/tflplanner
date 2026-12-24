@@ -113,7 +113,7 @@ test_that("with no keyring package the button is off, saying why (sigv4 too)", {
   })
 })
 
-test_that("6-6-3-4: a sigv4 connection's dialog has three hidden fields and a paste box that is no input", {
+test_that("6-6-3-4-1: a sigv4 connection's dialog has three hidden fields and a paste box that is no input", {
   ring <- local_settings()
   h <- as.character(.ai_settings_aws_dialog(shiny::NS("ai"), function(x) x, "bedrock-sigv4"))
   # three password fields, no spelling or completion help
@@ -132,7 +132,7 @@ test_that("6-6-3-4: a sigv4 connection's dialog has three hidden fields and a pa
   expect_match(.ai_settings_aws_js, "aws_session_token", fixed = TRUE)
 })
 
-test_that("6-6-3-4: the dialog saves the three as one set through the one path, and empties its fields", {
+test_that("6-6-3-4-1: the dialog saves the three as one set through the one path, and empties its fields", {
   ring <- local_settings()
   ring$deleted <- character()
   testthat::local_mocked_bindings(.ai_api_keyring_delete = function(name) {

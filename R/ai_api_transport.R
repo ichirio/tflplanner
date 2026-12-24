@@ -101,7 +101,7 @@
     at("network", "no network", " (", sub("[?#].*$", "", conn$endpoint), " could not be reached",
        if (length(res$error)) paste0(": ", res$error[1L]), ").")
   }
-  # temporary AWS keys (AWS SSO) past their time: AWS answers 403 (400 on
+  # 6-6-2-4-1: temporary AWS keys (AWS SSO) past their time: AWS answers 403 (400 on
   # some services) with ExpiredToken / ExpiredTokenException, "The security
   # token included in the request is expired"
   if (identical(conn$auth, "sigv4") && st %in% c(400L, 401L, 403L) &&
