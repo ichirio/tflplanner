@@ -205,7 +205,7 @@ templates/t_lab_shift.yml:
     version: 0.0.24.9238
     template: t_lab_shift
   at: 2026-12-25 09:00:00
-  md5: 55c5166909ac0da435845c6e404b9329
+  md5: 7bed88ddfbeea5e7a6914b3acdfd949c
 templates/t_lab_shift_grade.yml:
   from:
     source: package

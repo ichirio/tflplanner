@@ -53,6 +53,9 @@ params:
     help:
       en: "The printed text of the values: a variable's codes to their text.  The test's name from the study's code list of PARAMCD by default."
       ja: "値の表示文字列（変数のコードから表示する文字列）。デフォルトは、検査項目の名称（研究の PARAMCD のコードリスト）です。"
+  denominator:
+    default: lb_den
+    description: "The data row the percentages divide by: the group's subjects with a post-baseline record for the test (lb_den, one record a subject and test) by default; empty for col_header_n_data's row."
   where:
     tier: key
     description: "A condition on the records rec_sub keeps, as R: one record a subject and test is left, or the table stops.  Example: AVISIT == \"WORST POST-BASELINE\"."
@@ -70,10 +73,15 @@ data:
   - id: rec_sub
     where: !r '{ls_where}'
     then: !r 'one_record_each("{param_var}") |> range_levels(c("{baseline}", "{post}"))'
+  # (the percentages' denominator: the group's subjects with a record for the test,
+  # as t_lab_shift_grade; only the columns it counts by, so the categories do not split it)
+  - id: lb_den
+    from: rec_sub
+    then: !r 'dplyr::select(USUBJID, "{param_var}", "{by}") |> dplyr::distinct()'
 page:
   # (what the columns are and what the percentages divide by: a reader of the table has no other word for it)
   footnotes:
     '1':
       left: 'Columns: reference range category of the post-baseline record used.'
     '2':
-      left: 'Percentages are based on the number of subjects in the group (N).'
+      left: 'Percentages are based on the subjects of the group with a post-baseline record for the test.'
