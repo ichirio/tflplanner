@@ -138,6 +138,11 @@
   keep <- attributes(r)
   keep <- keep[intersect(names(keep), c("facts_made", "facts_of", "off"))]
   r <- .review_bind(c(list(.check_drop_same(r, places)), more))
+  # (a report whose file does not read, .check_files(): that row alone -- no rule
+  # judges a report from a file that was not read)
+  file <- r$rule %in% "S01" & r$sheet %in% "file"
+  unread <- unique(r$output_id[file & !is.na(r$output_id)])
+  if (length(unread)) r <- r[!(r$output_id %in% unread) | file, , drop = FALSE]
   for (k in names(keep)) attr(r, k) <- keep[[k]]
   r
 }
