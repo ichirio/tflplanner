@@ -71,8 +71,8 @@ templates/f_box.yml:
     source: package
     version: 0.0.24.9238
     template: f_box
-  at: 2026-12-23 15:34:16
-  md5: 25f53bd4c20adfed07023370d9093a92
+  at: 2026-12-24 11:33:55
+  md5: c0d299a3680214e4fde7f7ab4c4258b0
 templates/f_forest_hr.yml:
   from:
     source: package
