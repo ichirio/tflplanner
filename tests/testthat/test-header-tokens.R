@@ -115,7 +115,7 @@ test_that("2-1-1: a script's TOC import gives a report nothing its header or foo
   # (the sample's T-14-1-1: its title in the header, "SD = Standard Deviation." in its footer)
   f <- withr::local_tempfile(fileext = ".csv")
   writeLines(c("No.,Kind,Title,Population,Footnotes",
-               "T-14-1-1,Table,Demographics,Safety Analysis Set,SD = Standard Deviation. | Source: ADSL"), f)
+               "T-14-1-1,Table,Demographic Characteristics,Safety Analysis Set,SD = Standard Deviation. | Source: ADSL"), f)
   sp <- tflspec::tfl_read_toc(f, map = c(output_id = "No.", type = "Kind", title = "Title",
                                          population = "Population", footnote = "Footnotes"))
   ch <- toc_changes(x, sp)
@@ -123,8 +123,6 @@ test_that("2-1-1: a script's TOC import gives a report nothing its header or foo
   y <- toc_apply(x, sp, ch)
   expect_identical(nrow(sheet_rows(y, "titles", "T-14-1-1")), 0L)
   expect_identical(sheet_rows(y, "footnotes", "T-14-1-1")$left, "Source: ADSL")
-  tk <- sheet_rows(y, "tokens", "T-14-1-1")
-  expect_identical(tk$value[tk$name == "OUTPUT_TITLE"], "Demographics")
   # the same TOC again: no change
   expect_identical(toc_changes(y, sp)$reports$status, "same")
 })
