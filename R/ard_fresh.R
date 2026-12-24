@@ -140,7 +140,9 @@
   # (one no record names and that is not here: nothing used it)
   now <- now[!(is.na(v) & is.na(now$version)), , drop = FALSE]
   v <- was$version[match(now$package, was$package)]
-  if (anyNA(now$version) || any(!is.na(v) & v != now$version)) return(FALSE)
+  # ("3.8-12" is recorded as "3.8.12")
+  dots <- function(x) gsub("-", ".", x, fixed = TRUE)
+  if (anyNA(now$version) || any(!is.na(v) & dots(v) != dots(now$version))) return(FALSE)
   loose <- is.na(v) | .dev_version(now$version)
   made <- as.numeric(file.info(.run_ard_file(root))$mtime)
   if (is.na(made)) return(FALSE)

@@ -22,7 +22,9 @@ fresh_run <- function(s, id, versions = NULL, libs = .libPaths()) {
   r <- .setup_series_r_files(s$path)
   put(data.frame(path = sub(paste0(s$path, "/"), "", r, fixed = TRUE), size = rep(1, length(r)),
                  md5 = unname(tools::md5sum(r))), "snapshot.csv")
-  v <- .installed_now(c("tflspec", "rtfreporter", "cards"))
+  v <- .installed_now(c("tflspec", "rtfreporter", "cards", "survival"))
+  # (as the runner writes them: "3.8-12" is "3.8.12")
+  v$version <- vapply(v$package, function(p) as.character(utils::packageVersion(p)), "")
   v$version[match(names(versions), v$package)] <- versions
   writeLines(c("The R and packages of the run", "", "package                  version",
                sprintf("%-24s %s", v$package, v$version), "",
@@ -195,4 +197,18 @@ test_that("a package installed while the app runs is seen at once", {
   dir.create(file.path(lib, "ownpkg"))
   put("1.1")
   expect_identical(.installed_now("ownpkg")$version, "1.1")
+})
+
+test_that("the ARDs of an official run just made are read, not made again", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(save_study(fresh_study()))
+  r <- suppressMessages(run_batch(s, only = a_table))
+  expect_true(all(r$status %in% "OK"))
+  s <- open_study(s$meta$study_id)
+  st <- .ard_status(s, only = a_table)
+  root <- .ard_run_current(s, a_table)
+  expect_false(is.na(root))
+  expect_true(.run_ard_same(s, a_table, root))
+  expect_true(.ard_rows_ready(s, a_table, st))
 })
