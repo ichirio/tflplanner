@@ -465,3 +465,4 @@
 "The label of the Total row and the Total column.","合計の行と列の見出し。"
 "The most rows a page holds (a group's block is not cut); 36 by default, a group of 8 rows.","1 ページに入る最大の行数（群のまとまりは途中で切りません）。デフォルトは 36 で、1 群が 8 行です。"
 "The heading of a test's page ({value} the test).","検査項目のページの見出し（{value} が検査項目）。"
+"The data row the percentages divide by: the group's subjects with a post-baseline record for the test (lb_den, one record a subject and test) by default; empty for col_header_n_data's row.","パーセントの分母にするデータの行。デフォルトは、検査項目について投与後レコードのある群の被験者（lb_den: 被験者・検査項目ごとに 1 レコード）です。空の場合は col_header_n_data の行です。"
