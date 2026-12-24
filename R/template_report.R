@@ -1857,7 +1857,13 @@ $(document).on('shiny:connected', function() {
     og <- .tpl_arg_origin(p$spec$study, prm, args, .tpl_filled(p, output_id))
     if (identical(og$from, "study")) sv <- og$study
   }
-  sv %||% prm$default
+  sv %||% prm$default %||% .tpl_series_shown(p$spec$study, .tpl_of(p, output_id)$name, prm)
+}
+
+# The value a field shows for a `!series` default: the series' own (a
+# table's rows show it themselves, light: tpl_widget())
+.tpl_series_shown <- function(study, name, prm, ...) {
+  if (length(prm$series) && !identical(.tpl_type(prm), "table")) .tpl_series_value(study, name, prm, ...)
 }
 
 # A template report as tflspec resolves it (tfl_resolve_output(); NULL when

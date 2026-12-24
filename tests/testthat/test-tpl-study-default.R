@@ -57,3 +57,42 @@ test_that("a new t_summary report: a study standard's value the card drew comes 
     expect_identical(.tpl_of(rv$p, id)$args[[txt[1L]]], "{n}")
   })
 })
+
+test_that("a series default is shown as the field's value, and no edit writes it into the report", {
+  skip_if_quick()
+  home <- local_home()
+  suppressMessages(create_sample_study(run = FALSE, home = home, study_id = "TSER"))
+  shiny::testServer(server_for("TSER"), {
+    rv <- session$userData$rv
+    nm <- "tflspec_v1/t_event"
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "SE-1",
+                      modal_desc = "", modal_tpl_table = nm)
+    suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
+    id <- "T-SE-1"
+    prm <- .tpl_params(nm)
+    expect_true(nzchar(prm$population$series))
+    set <- .tpl_series_value(rv$p$spec$study, nm, prm$population)
+    expect_identical(set, "SAF")
+    # as a file written by hand: no set in it
+    p <- rv$p
+    p$spec$outputs[[id]]$template$population <- NULL
+    rv$p <- p
+    expect_false("population" %in% names(.tpl_of(rv$p, id)$args))
+    expect_identical(.tpl_drawn_value(rv$p, id, .tpl_of(rv$p, id)$args, prm$population), set)
+    session$setInputs(target = id, nav = "make", step = "data")
+    session$flushReact()
+    # the field's own value come back: no edit
+    iid <- function(a) paste0("tpl_", .tpl_id_part(nm), "__", a)
+    do.call(session$setInputs, stats::setNames(list(set), iid("population")))
+    expect_false("population" %in% names(.tpl_of(rv$p, id)$args))
+    # another argument changed: the set stays the template's, the list has it
+    do.call(session$setInputs, stats::setNames(list("TRT01A"), iid("by")))
+    expect_identical(as.character(unlist(.tpl_of(rv$p, id)$args$by)), "TRT01A")
+    expect_false("population" %in% names(.tpl_of(rv$p, id)$args))
+    expect_identical(.o_population(rv$p$spec$outputs[[id]], rv$p$spec$study), set)
+    # another set chosen: written
+    other <- setdiff(as.character(rv$p$ard$populations$population_id), set)[1L]
+    do.call(session$setInputs, stats::setNames(list(other), iid("population")))
+    expect_identical(as.character(unlist(.tpl_of(rv$p, id)$args$population)), other)
+  })
+})
