@@ -96,8 +96,10 @@ ai_api_jobs_panel <- function(ns) {
       since <- as.POSIXct(d$waiting_since[i], format = "%Y-%m-%d %H:%M:%S")
       at <- if (is.na(since)) "" else format(since, if (as.Date(since) == Sys.Date()) "%H:%M" else "%m/%d %H:%M")
       shiny::div(class = "text-warning-emphasis", sprintf(
-        t(if (identical(d$waiting[i], "keys")) "Waiting for new keys (since %s)" else "Waiting for the network (since %s)"), at),
-        if (d$resent[i] > 0L) shiny::span(class = "text-muted", sprintf(t(" - sent again: %d (the first send may have been billed too)"), d$resent[i])))
+        t(if (identical(d$waiting[i], "keys"))
+          "Waiting for new keys (since %s). Put new keys in at \"0 AI settings\"; the send goes on by itself."
+          else "Waiting for the network (since %s)"), at),
+        if (d$resent[i] > 0L) shiny::div(class = "text-muted", sprintf(t("Sent again: %d times (what was sent first may have cost money too)"), d$resent[i])))
     } else if (!is.na(d$current[i])) {
       shiny::div(class = "text-muted", sprintf(t("Sending: %s"), d$current[i]))
     }
@@ -108,6 +110,10 @@ ai_api_jobs_panel <- function(ns) {
     why <- if (identical(d$why[i], "expired")) {
       # (no send button on this screen yet: the R line, shown below the table)
       t("The AWS keys have expired. Put new keys in at \"0 AI settings\", then send the rest: tfl_ai_api_start(..., rest = TRUE).")
+    } else if (identical(d$why[i], "waited_network")) {
+      t("The network was not back after 24 hours, so the send was stopped. When it is connected again, send the rest: tfl_ai_api_start(..., rest = TRUE).")
+    } else if (identical(d$why[i], "waited_keys")) {
+      t("No new keys after 24 hours, so the send was stopped. Put new keys in at \"0 AI settings\", then send the rest: tfl_ai_api_start(..., rest = TRUE).")
     } else if (!is.na(d$reason[i]) && (d$stopped[i] > 0L || d$state[i] %in% "stopped")) d$reason[i]
     # (only under the newest job: after a later send -- the rest, or
     # everything again -- an older row's line would send the user to what is
