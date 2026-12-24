@@ -489,7 +489,7 @@ run_batch <- function(study, parts = c("ard", "tfl"), code = TRUE, data = FALSE,
     file.path(lay[["programs_ard"]], .ard_autoexec_file)
   if (!file.exists(file.path(study$path, prog))) {
     stop("The study has no ", prog, " yet: save it first (an ARD definition ",
-         "that does not hold writes no ARD program; see the Review tab).",
+         "that does not hold writes no ARD program; see the Check tab).",
          call. = FALSE)
   }
   if (length(batch) && !batch %in% names(batch_sets(study$planner))) {
