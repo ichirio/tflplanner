@@ -473,6 +473,7 @@
 "The decimals (or the format) of each statistic of the ARD. A report's names go over the series' formats; `!unset` removes one.","ARD の統計量ごとの小数の桁数（または書式）。帳票に書いた名前がシリーズの書式に優先し、`!unset` で 1 つを外す。"
 "The order of the rows. risk_diff: the largest risk difference first; none: the order given (the conditions as written). None - risk_diff for row_var, none for events.","行の並び順。risk_diff = リスク差の大きい順、none = 指定した順（条件は書いた順）。指定なし: row_var では risk_diff、events では none。"
 "The most rows a page of the figure holds; more rows go on to the next pages, on the same axes.","Figure の 1 ページに入れる行数の上限。超えた行は次のページに、同じ軸で送る。"
+"The most rows a page of the figure holds; more rows go on to the next pages, on the same axes. The default, 16, leaves a row about as high as two lines of its text on a landscape page.","Figure の 1 ページに入れる行数の上限。超えた行は次のページに、同じ軸で送る。デフォルトの 16 は、横向きのページで、1 行の高さが文字 2 行分ほどになる値。"
 "The text shown for a value of row_var, by the value; none - the values as they are. Only with row_var.","row_var の値ごとに表示する文（値の名前で指定）。指定なし: 値のまま。row_var と一緒の時だけ。"
 "The groups whose subjects (n/N) are shown as text, a column each; empty for none.","被験者数（n/N）を文字で示す群（1 群 1 列）。空欄なら示さない。"
 "The risk difference and its interval shown as text, a column beside the figure.","リスク差とその信頼区間を、図の横に 1 列の文字で示す。"

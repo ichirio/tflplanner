@@ -99,8 +99,8 @@ templates/f_rate_plot.yml:
     source: package
     version: 0.0.24.9239
     template: f_rate_plot
-  at: 2026-12-24 11:55:19
-  md5: f6e48b83bf4082cc4dd54c17c2703ea7
+  at: 2026-12-24 12:37:01
+  md5: 08799d4b64c11e6bb1cd00cd21186294
 templates/f_scatter_ref.yml:
   from:
     source: package
