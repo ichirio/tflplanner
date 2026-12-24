@@ -172,10 +172,10 @@ params:
   max_rows:
     type: number
     input: text
-    default: 16
+    default: !series figure_max_rows
     step: content
     tier: other
-    description: The most rows a page of the figure holds; more rows go on to the next pages, on the same axes. The default, 16, leaves a row about as high as two lines of its text on a landscape page.
+    description: The most rows a page of the figure holds; more rows go on to the next pages, on the same axes. None - the series' figure_max_rows (16).
   heading:
     type: string
     input: text

@@ -31,7 +31,7 @@ values:
   max_rows_t_listing_summary: 36
   max_rows_t_pk_conc: 36
   max_rows_t_by_visit: 28
-  figure_max_rows: 25
+  figure_max_rows: 16
   conf_level: 0.95
   conf_type: log-log
   time: AVAL
