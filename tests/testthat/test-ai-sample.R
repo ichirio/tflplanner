@@ -27,6 +27,11 @@ test_that("the AI sample as a study: made at once, its materials where the study
   expect_identical(m$kit$adam, file.path(dir, "data", "adam"))
   expect_setequal(list.files(m$kit$adam), list.files(k$adam))
   expect_true(all(file.exists(unlist(m$kit))))
+  # the define.xml is in docs/, as it is in the materials; step 1's ADaM spec stays the workbook
+  expect_true(file.exists(file.path(dir, "docs", "define.xml")))
+  expect_identical(unname(tools::md5sum(file.path(dir, "docs", "define.xml"))),
+                   unname(tools::md5sum(file.path(d, "inputs", "define.xml"))))
+  expect_false(any(grepl("define[.]xml$", unlist(m$kit))))
   # the ID taken: refused, and what was there kept
   expect_error(.ai_sample_study("aitest-02", k, series = test_series), "already there")
   expect_true(file.exists(file.path(dir, "study.yml")))

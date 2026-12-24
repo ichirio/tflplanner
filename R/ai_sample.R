@@ -22,8 +22,8 @@
 
 # The AI sample as a study of its own (New study > the sample for the AI
 # tab): root/<id> made at once with tfl_ai_study_init() over the sample's
-# ADaM, copied into its data/adam; the TOC, the shells and the ADaM spec in
-# its docs/, the SAP in ai/docs/; registered.  Gives list(study, kit), the
+# ADaM, copied into its data/adam; the TOC, the shells, the ADaM spec and the
+# define.xml in its docs/, the SAP in ai/docs/; registered.  Gives list(study, kit), the
 # kit's paths those in the study (the AI tab's step 1 filled with them),
 # and the study's copy of its `series`.  Nothing is left behind when it
 # fails.
@@ -45,6 +45,9 @@
   }
   adam <- study_layout()[["adam"]]
   vapply(list.files(kit$adam, full.names = TRUE), put, "", sub = adam)
+  # the define.xml of the materials too, unchanged: beside the ADaM spec in docs/.  It is not
+  # in `kit`: step 1's ADaM spec stays the workbook, and nothing takes a file of docs/ by itself
+  put(file.path(dirname(kit$adam_spec), "define.xml"), "docs")
   out <- list(toc = put(kit$toc, "docs"),
               shells = vapply(kit$shells, put, "", sub = "docs", USE.NAMES = FALSE),
               adam = normalizePath(file.path(dir, adam), "/", mustWork = FALSE),
@@ -64,10 +67,14 @@
 #' [tfl_ai_sample_study()] writes the sample's materials (a TOC, shells, ADaM data, an ADaM
 #' spec and a SAP; no answers) into `samples/ai-sample` under the home; the
 #' study `root/<study_id>` is then made over the sample's ADaM
-#' ([tfl_ai_study_init()]) with the TOC, the shells and the ADaM
-#' spec in its `docs/`, the ADaM in `data/adam/` and the SAP in `ai/docs/`,
+#' ([tfl_ai_study_init()]) with the TOC, the shells, the ADaM
+#' spec and the define.xml in its `docs/`, the ADaM in `data/adam/` and the SAP in `ai/docs/`,
 #' with its copy of the template series `series` ([create_study()]), and
 #' registered.  Everything in it is fictional.
+#'
+#' The `docs/define.xml` is there to be looked at and chosen (for example
+#' under *Data > ADaM levels*); step 1 of the AI tab keeps the workbook as the
+#' ADaM spec, and nothing sends the define.xml to the AI by itself.
 #'
 #' The returned `kit` holds the paths of the materials inside the study:
 #' `toc`, `shells`, `adam`, `adam_spec` and `docs`.  These are what
