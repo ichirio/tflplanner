@@ -23,9 +23,12 @@ script <- normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(FALSE),
 one_line <- function(x) trimws(gsub("[\r\n\t]+", " | ", paste(x, collapse = " ")))
 
 # ---- a worker --------------------------------------------------------------
-if (length(args) && identical(args[1L], "worker")) {
-  work <- args[2L]
-  id <- args[3L]
+# (a function of its own, and the global environment empty before the first
+# file: the tests see no variable of this script -- a test's `toupper(x)`
+# once read this loop's `x`)
+run_worker <- function(work, id, pkg, tdir, one_line) {
+  force(work); force(id); force(pkg); force(tdir); force(one_line)
+  rm(list = ls(globalenv(), all.names = TRUE), envir = globalenv())
   suppressMessages({
     library(testthat)
     library(pkg, character.only = TRUE)
@@ -83,6 +86,7 @@ if (length(args) && identical(args[1L], "worker")) {
   }
   quit(status = 0L)
 }
+if (length(args) && identical(args[1L], "worker")) run_worker(args[2L], args[3L], pkg, tdir, one_line)
 
 # ---- the main process ------------------------------------------------------
 nproc <- suppressWarnings(as.integer(Sys.getenv("TEST_PROCS", "4")))

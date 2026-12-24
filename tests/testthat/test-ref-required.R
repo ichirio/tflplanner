@@ -75,6 +75,24 @@ test_that("SR1220 SR1391 a KM report with hr written without ref_group opens: th
   })
 })
 
+test_that("SR0939 f_km's compare offers the groups of the data, as ref_group does; one picked is the report's", {
+  id <- rr_study("REFREQ4")
+  shiny::testServer(server_for(as.character(id)), {
+    rv <- session$userData$rv
+    session$setInputs(target = "F-98-2", nav = "make", step = "analysis", content_nav = "content")
+    cards <- paste(vapply(c("tpl_card_head", "tpl_card_data", "tpl_card_ard", "tpl_card"), function(o)
+      paste(as.character(suppressWarnings(output[[o]]$html)), collapse = ""), ""), collapse = "")
+    at <- regexpr("tpl_tflspec_v1_f_km__compare", cards, fixed = TRUE)
+    expect_gt(at, 0L)
+    field <- substr(cards, at, at + 2500L)
+    expect_match(field, "Control", fixed = TRUE)
+    expect_match(field, "Drug X", fixed = TRUE)
+    tpl_fill(session, output, "F-98-2", list(ref_group = "Control", compare = "Drug X"))
+    expect_identical(as.character(unlist(.tpl_of(rv$p, "F-98-2")$args$compare)), "Drug X")
+    expect_no_error(suppressMessages(tflspec::tfl_resolve_output(rv$p$spec$outputs[["F-98-2"]], rv$p$spec$study)))
+  })
+})
+
 test_that("SR1220 a KM report without hr or hr_ci needs no ref_group", {
   id <- rr_study("REFREQ3")
   shiny::testServer(server_for(as.character(id)), {

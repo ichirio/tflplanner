@@ -58,8 +58,8 @@ series.yml:
   from:
     source: package
     version: 0.0.24.9239
-  at: 2026-12-24 03:13:16
-  md5: 2f74cbc202f70206e6a52418052b0067
+  at: 2026-12-24 17:19:20
+  md5: 7d5886aac30e8f1155d6efe1aa1fa733
 setup_code.yml:
   from:
     source: package
@@ -69,24 +69,24 @@ setup_code.yml:
 templates/f_box.yml:
   from:
     source: package
-    version: 0.0.24.9239
+    version: 0.0.24.9238
     template: f_box
-  at: 2026-12-24 04:47:16
+  at: 2026-12-24 17:19:20
   md5: 42dbb20e15bb1566a18ff5ad2908fb75
 templates/f_forest_hr.yml:
   from:
     source: package
     version: 0.0.24.9238
     template: f_forest_hr
-  at: 2026-12-24 11:26:30
-  md5: 83020d2865259b9494481db01dee6cad
+  at: 2026-12-24 14:41:18
+  md5: 5a505279d7cfd2b7a41e61c75fe48a8a
 templates/f_km.yml:
   from:
     source: package
-    version: 0.0.24.9239
+    version: 0.0.24.9238
     template: f_km
-  at: 2026-12-24 11:32:45
-  md5: 39ff07cb6e13cbf4efacfbaf6bc86aeb
+  at: 2026-12-24 17:19:20
+  md5: 00b47efd2b0c193a7a94db0ac669de8d
 templates/f_km_fn.yml:
   from:
     source: package
@@ -99,8 +99,8 @@ templates/f_rate_plot.yml:
     source: package
     version: 0.0.24.9239
     template: f_rate_plot
-  at: 2026-12-24 12:37:01
-  md5: 08799d4b64c11e6bb1cd00cd21186294
+  at: 2026-12-24 17:19:20
+  md5: 87b631477bc0124d3055ff67a37276b7
 templates/f_scatter_ref.yml:
   from:
     source: package
@@ -111,9 +111,9 @@ templates/f_scatter_ref.yml:
 templates/f_trend.yml:
   from:
     source: package
-    version: 0.0.24.9239
+    version: 0.0.24.9238
     template: f_trend
-  at: 2026-12-24 04:47:16
+  at: 2026-12-24 17:19:20
   md5: b0f6ddeea8fe4c6e10c3adf199722acd
 templates/l_records.yml:
   from:
@@ -160,9 +160,9 @@ templates/sample_km_fn.yml:
 templates/sample_km_hybrid.yml:
   from:
     source: package
-    version: 0.0.24.9239
+    version: 0.0.24.9238
     template: sample_km_hybrid
-  at: 2026-12-24 04:47:16
+  at: 2026-12-24 17:19:20
   md5: f1c930f843a0ebb3c57da1b1e1e12d5a
 templates/sample_shift_fn.yml:
   from:
@@ -211,8 +211,8 @@ templates/t_hierarchy.yml:
     source: package
     version: 0.0.24.9238
     template: t_hierarchy
-  at: 2026-12-24 11:26:30
-  md5: edf37a65c9b87d9cd7e9fc538bb03ad9
+  at: 2026-12-24 14:51:53
+  md5: 288bd6f4b2cead320e3c4b24e1566d8f
 templates/t_listing_summary.yml:
   from:
     source: package
@@ -239,5 +239,5 @@ templates/t_summary.yml:
     source: package
     version: 0.0.24.9238
     template: t_summary
-  at: 2026-12-24 02:15:51
-  md5: e046edbddb205a8cbabaa30af5d45caa
+  at: 2026-12-24 14:51:53
+  md5: 4186181097afdc2921edb3cbfa8f2c05
