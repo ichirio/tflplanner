@@ -28,14 +28,17 @@ test_that("Add as code: prefix, section and description are kept, blanks are lef
     expect_identical(add_nav(shown, "nav"), "make")
     expect_identical(add_nav(shown, "step"), "content")
     expect_gte(shown$removed, 1L)
-    # a blank description and section
+    # a blank description: nothing is made (the description is the report's title); a blank section is left empty
     rv <- session$userData$rv
+    n0 <- nrow(rv$p$outputs)
     session$setInputs(add = 1, modal_type = "figure", modal_tpl_figure = c("tflspec_v1/page_standard", "tflspec_v1/style_figure"), modal_id = "ZZ-2",
                       modal_desc = "   ", modal_section = "")
     session$setInputs(add_ok = 2)
+    expect_identical(nrow(rv$p$outputs), n0)
+    session$setInputs(modal_desc = "Own title")
+    session$setInputs(add_ok = 3)
     row <- add_row(rv$p, "F-ZZ-2")
     expect_identical(nrow(row), 1L)
-    expect_true(is.na(row$description))
     expect_true(is.na(row$section))
     expect_identical(report_info(rv$p, "F-ZZ-2")$type, "figure")
     # an ID that exists
@@ -43,7 +46,7 @@ test_that("Add as code: prefix, section and description are kept, blanks are lef
     before <- rv$p$outputs$output_id
     session$setInputs(add = 1, modal_type = "listing", modal_tpl_listing = "tflspec_v1/page_standard", modal_id = "L-16-2-7",
                       modal_desc = "Own title")
-    suppressMessages(session$setInputs(add_ok = 3))
+    suppressMessages(session$setInputs(add_ok = 4))
     expect_identical(rv$p$outputs$output_id, before)
     expect_match(add_notes(shown)[length(shown$notes)], "L-16-2-7' is already on the list", fixed = TRUE)
     expect_identical(shown$notes[[length(shown$notes)]]$type, "error")

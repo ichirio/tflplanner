@@ -260,21 +260,14 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
 }
 
 # A report's label now (NA: none), and set (the TOC's first title, as the
-# title lines follow the TOC): in the spec the report's `label:`, else the
-# report list's description
+# title lines follow the TOC): the report list's description, which the
+# bridge writes as the report's `label:` and its TOC line's
 .report_label_now <- function(x, id) {
-  o <- x$spec$outputs[[id]]
-  v <- if (inherits(o, "tfl_output")) o$label else x$outputs$description[match(id, x$outputs$output_id)]
-  v <- as.character(unlist(v))[1L]
+  v <- as.character(x$outputs$description[match(id, x$outputs$output_id)])[1L]
   if (is.na(v) || !nzchar(trimws(v))) NA_character_ else v
 }
 .set_report_label <- function(x, id, value) {
   if (.is_blank(value)) value <- NA_character_
-  o <- x$spec$outputs[[id]]
-  if (inherits(o, "tfl_output")) {
-    o$label <- value
-    return(.spec_set_output(x, id, o))
-  }
   x$outputs$description[match(id, x$outputs$output_id)] <- value
   x
 }
