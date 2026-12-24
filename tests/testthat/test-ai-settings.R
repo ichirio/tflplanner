@@ -168,3 +168,86 @@ test_that("6-6-3-4-1: the dialog saves the three as one set through the one path
   txt <- paste(readLines(.ai_api_settings_file()), collapse = "\n")
   for (v in c(k$id, k$secret, substr(k$token, 1L, 30L))) expect_no_match(txt, v, fixed = TRUE)
 })
+
+test_that("a new sigv4 connection saved: the form shows its auth and region, and a second save keeps auth, region and keys", {
+  ring <- local_settings()
+  testthat::local_mocked_bindings(.ai_api_keyring_delete = function(name) {
+    ring$stored[[name]] <- NULL
+    invisible()
+  })
+  k <- fake_aws(2500L)
+  picked <- function(h) regmatches(h, regexpr("<option value=\"[a-z0-9]+\" selected", h))
+  shiny::testServer(settings_server(ring$dir), {
+    session$setInputs(conn_add = 1L)
+    session$setInputs(conn_name = "sso", conn_kind = "bedrock_runtime", conn_model = "jp.anthropic.claude-sonet-5-5",
+                      conn_endpoint = "")
+    # a new connection's own fields: the kind's first auth, no region
+    expect_match(picked(html_of(output$conn_auth_ui)), "bearer", fixed = TRUE)
+    session$setInputs(conn_auth = "sigv4", conn_region = "ap-northeast-1")
+    session$setInputs(conn_save = 1L)
+    # the form is the saved connection's now: these two are drawn again with what the file has
+    expect_match(picked(html_of(output$conn_auth_ui)), "sigv4", fixed = TRUE)
+    expect_match(html_of(output$conn_region_ui), "value=\"ap-northeast-1\"", fixed = TRUE)
+    session$setInputs(key_open = 1L)
+    session$setInputs(aws_id = k$id, aws_secret = k$secret, aws_token = k$token)
+    session$setInputs(aws_save = 1L)
+    expect_identical(tfl_ai_api_key_where("sso"), "keyring")
+    # the model corrected, saved again: nothing else changes
+    session$setInputs(conn_model = "jp.anthropic.claude-sonnet-5-5")
+    session$setInputs(conn_save = 2L)
+    x <- .ai_api_connection_get("sso")
+    expect_identical(x[c("model", "auth", "region")],
+                     list(model = "jp.anthropic.claude-sonnet-5-5", auth = "sigv4", region = "ap-northeast-1"))
+    expect_identical(.ai_api_secret("sso"), list(value = k, where = "keyring"))
+    # another connection of the same kind picked: its own auth, not the one shown before
+    tfl_ai_api_connection_save("other-rt", "bedrock_runtime", model = "jp.anthropic.claude-sonnet-5-5", region = "us-east-1")
+    session$setInputs(conn_pick = "other-rt")
+    expect_match(picked(html_of(output$conn_auth_ui)), "bearer", fixed = TRUE)
+    expect_match(html_of(output$conn_region_ui), "value=\"us-east-1\"", fixed = TRUE)
+  })
+})
+
+test_that("6-6-3-1-3: a save that changes the auth asks before the keys are deleted; cancelled, nothing changes", {
+  ring <- local_settings()
+  testthat::local_mocked_bindings(.ai_api_keyring_delete = function(name) {
+    ring$stored[[name]] <- NULL
+    invisible()
+  })
+  k <- fake_aws(900L)
+  .ai_api_key_store("bedrock-sigv4", k)
+  shiny::testServer(settings_server(ring$dir), {
+    session$setInputs(conn_pick = "bedrock-sigv4")
+    session$setInputs(conn_name = "bedrock-sigv4", conn_kind = "bedrock", conn_model = "", conn_endpoint = "",
+                      conn_auth = "bearer", conn_region = "us-east-1")
+    session$setInputs(conn_save = 1L)
+    # asked, not saved: auth and keys as they were
+    expect_identical(.ai_api_connection_get("bedrock-sigv4")$auth, "sigv4")
+    expect_identical(.ai_api_secret("bedrock-sigv4"), list(value = k, where = "keyring"))
+    # "save and delete the keys"
+    session$setInputs(conn_save_ok = 1L)
+    expect_identical(.ai_api_connection_get("bedrock-sigv4")$auth, "bearer")
+    expect_length(ring$stored, 0L)
+    # no key in the keyring: saved at once, nothing to ask
+    session$setInputs(conn_auth = "sigv4")
+    session$setInputs(conn_save = 2L)
+    expect_identical(.ai_api_connection_get("bedrock-sigv4")$auth, "sigv4")
+  })
+  # from R: the deleted key is said
+  .ai_api_key_store("bedrock-sigv4", k)
+  expect_message(tfl_ai_api_connection_save("bedrock-sigv4", "bedrock", region = "us-east-1"),
+                 "was deleted from the keyring")
+  expect_silent(tfl_ai_api_connection_save("bedrock-sigv4", "bedrock", region = "us-east-1", auth = "sigv4"))
+})
+
+test_that("the form's errors are said in the app's language", {
+  ja <- function(x) tr(x, "ja")
+  for (m in c("A connection of kind \"bedrock\" needs its `region`.",
+              "A connection of kind \"other\" needs its `endpoint`.",
+              "A connection's name is letters, digits, '.', '_' and '-'.",
+              "Type the key or token for the connection \"my-api\".")) {
+    v <- .error_view(m, ja)
+    expect_false(identical(v, m))
+    expect_no_match(v, "A connection|Type the key")
+  }
+  expect_match(.error_view("A connection of kind \"bedrock\" needs its `region`.", ja), "\"bedrock\"", fixed = TRUE)
+})

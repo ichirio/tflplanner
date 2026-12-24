@@ -253,9 +253,14 @@ tfl_ai_api_connection_save <- function(name, kind, model = NULL, endpoint = NULL
   cs <- .ai_api_settings_read()
   # (saved again with another way of signing in: the key kept for the old
   # way is of no use to it, and is not left in the keyring)
-  if (!is.null(cs[[name]]) &&
-      !identical(.ai_api_connection_fill(cs[[name]])$auth, auth %||% k$auth[[1L]])) {
+  # (never without a word: the screen asks before it comes here)
+  if (.ai_api_auth_changes(name, kind, auth)) {
+    had <- .ai_api_key_stored(name)
     .ai_api_key_forget(name)
+    if (had) {
+      message("The key of the connection \"", name, "\" was deleted from the keyring, ",
+              "because its way of signing in changed.")
+    }
   }
   cs[[name]] <- c(list(name = name, kind = kind, model = model, endpoint = endpoint,
                        auth = auth, region = region), extra)
@@ -359,6 +364,19 @@ tfl_ai_api_connection_delete <- function(name) {
                  "(is it locked, or not available in this session?). Nothing of them is kept; the keys saved before are gone too.")
   }
   invisible()
+}
+
+# Does the keyring hold a key (or a set of AWS keys) for the connection?
+.ai_api_key_stored <- function(name) {
+  .ai_api_keyring_ok() &&
+    (!is.null(.ai_api_aws_head(name)) || !is.null(.ai_api_keyring_get(name)))
+}
+
+# Would saving the connection `name` with this kind and auth change the way
+# it signs in?  (Its key is for the old way: .ai_api_key_forget().)
+.ai_api_auth_changes <- function(name, kind, auth) {
+  old <- .ai_api_settings_read()[[name]]
+  !is.null(old) && !identical(.ai_api_connection_fill(old)$auth, auth %||% .ai_api_kinds[[kind]]$auth[[1L]])
 }
 
 # Every keyring entry of a connection deleted (6-6-3-1-3): its key or token, and the AWS

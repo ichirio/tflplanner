@@ -185,6 +185,8 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
   conns_ver <- shiny::reactiveVal(0L)
   study_ver <- shiny::reactiveVal(0L)
   sel <- shiny::reactiveVal(NULL)      # the connection in the form ("" a new one)
+  form_ver <- shiny::reactiveVal(0L)   # a save: the form's fields are those of the file again
+  pending <- shiny::reactiveVal(NULL)  # a save that waits for "yes, delete the keys"
   said <- shiny::reactiveVal(list())   # this session's test messages, by name
   fail <- function(e) {
     notify(.error_view(conditionMessage(e), t), "error")
@@ -318,6 +320,7 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
 
   # -- the form: a connection added or changed (6-6-2, 6-6-2-1, 6-6-2-3) ---------
   form_conn <- shiny::reactive({
+    form_ver()
     nm <- sel()
     if (is.null(nm) || !nzchar(nm)) return(NULL)
     .ai_api_settings_read()[[nm]]
@@ -366,7 +369,13 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
   })
   # the kind's own fields: its auth methods (only when it has a choice), its
   # region (the kinds that take one), the defaults as placeholders
+  # (drawn again for another connection and after a save, not only for
+  # another kind: the form is drawn anew then, and the browser would put
+  # the last auth and region it was sent into it -- those of the connection
+  # shown before, or the empty ones of a new connection)
   output$conn_auth_ui <- shiny::renderUI({
+    sel()
+    form_ver()
     k <- .ai_api_kinds[[input$conn_kind %||% "anthropic"]]
     if (length(k$auth) < 2L) return(NULL)
     x <- shiny::isolate(form_conn())
@@ -376,6 +385,8 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
       shiny::span(class = "small text-muted", paste(k$auth, collapse = " / ")))
   })
   output$conn_region_ui <- shiny::renderUI({
+    sel()
+    form_ver()
     k <- .ai_api_kinds[[input$conn_kind %||% "anthropic"]]
     if (!isTRUE(k$region)) return(NULL)
     x <- shiny::isolate(form_conn())
@@ -413,14 +424,39 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
       }
       if (!is.null(old$workspace_id) && identical(kind, "claude_platform_aws")) args$workspace_id <- old$workspace_id
     }
+    # (6-6-3-1-3: a key is never deleted without a word -- the save that
+    # changes the way of signing in asks first)
+    loses <- tryCatch(nzchar(name) && kind %in% names(.ai_api_kinds) &&
+                        .ai_api_auth_changes(name, kind, args$auth) && .ai_api_key_stored(name),
+                      error = function(e) FALSE)
+    if (isTRUE(loses)) {
+      pending(args)
+      shiny::showModal(shiny::modalDialog(
+        title = sprintf(t("Save the connection %s?"), name),
+        t("The keys of this connection are deleted from the keyring, because its way of signing in changes."),
+        footer = shiny::tagList(shiny::modalButton(t("Cancel")),
+                                .btn(ns("conn_save_ok"), t("Save and delete the keys"), class = "btn-sm btn-danger"))))
+      return()
+    }
+    save_conn(args)
+  })
+  save_conn <- function(args) {
     done <- tryCatch({
-      do.call(tfl_ai_api_connection_save, args)
+      # (the function's own word about a deleted key: said in the dialog already)
+      suppressMessages(do.call(tfl_ai_api_connection_save, args))
       TRUE
     }, error = fail)
     if (!isTRUE(done)) return()
-    notify(sprintf(t("Connection saved: %s"), name))
-    sel(name)
+    notify(sprintf(t("Connection saved: %s"), args$name))
+    sel(args$name)
+    form_ver(form_ver() + 1L)
     conns_ver(conns_ver() + 1L)
+  }
+  shiny::observeEvent(input$conn_save_ok, {
+    args <- pending()
+    pending(NULL)
+    shiny::removeModal()
+    if (!is.null(args)) save_conn(args)
   })
   shiny::observeEvent(input$conn_delete, {
     shiny::showModal(shiny::modalDialog(
