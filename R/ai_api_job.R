@@ -170,10 +170,8 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
   # 6-6-1-16-4
   message("The send goes on when the app or R is closed; turning the PC off or letting it sleep stops it.")
   log <- .ai_api_log_dir(study_dir)
-  opts <- options()
-  opts <- opts[startsWith(names(opts), "tflplanner.") & !vapply(opts, is.function, NA)]
   saveRDS(list(study_dir = study_dir, requests = requests, connection = conn$name, effort = effort,
-               max_tokens = as.integer(max_tokens), options = opts, dev = .ai_api_dev_path()),
+               max_tokens = as.integer(max_tokens), options = .ai_api_spawn_options(), dev = .ai_api_dev_path()),
           file.path(log, "job-in.rds"))
   st <- .ai_api_job_fill(list(job = basename(log), study_id = id, state = "running",
                               started = format(Sys.time(), "%Y-%m-%d %H:%M:%S"), ended = NA_character_,
@@ -192,25 +190,38 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
                  process = px))
 }
 
-# The job's process: Rscript reading neither .Rprofile nor .Renviron, this
-# R's library paths, the environment as it is (the key is read there, not
-# passed); detached (cleanup = FALSE)
+# The job's process (.ai_api_spawn()): its files are in its log folder
 .ai_api_job_spawn <- function(log, study_dir) {
+  .ai_api_spawn(log, "job", ".ai_api_job_main", study_dir)
+}
+
+# An R process that sends: Rscript reading neither .Rprofile nor .Renviron,
+# this R's library paths, the environment as it is (the key is read there,
+# not passed); detached (cleanup = FALSE).  `dir` has <name>-in.rds (its
+# `options`, `dev`) and gets <name>.R and <name>-output.txt; `main` is
+# called with `dir`
+.ai_api_spawn <- function(dir, name, main, study_dir) {
   script <- c(
-    "log <- commandArgs(TRUE)[1L]",
-    "inp <- readRDS(file.path(log, \"job-in.rds\"))",
+    "dir <- commandArgs(TRUE)[1L]",
+    sprintf("inp <- readRDS(file.path(dir, \"%s-in.rds\"))", name),
     "options(inp$options)",
     "if (!is.null(inp$dev)) {",
     "  suppressMessages(pkgload::load_all(inp$dev, quiet = TRUE, helpers = FALSE, export_all = FALSE))",
     "} else invisible(loadNamespace(\"tflplanner\"))",
-    "invisible(tflplanner:::.ai_api_job_main(log))")
-  writeLines(script, file.path(log, "job.R"))
+    sprintf("invisible(tflplanner:::%s(dir))", main))
+  f <- file.path(dir, paste0(name, ".R"))
+  writeLines(script, f)
   processx::process$new(
-    file.path(R.home("bin"), "Rscript"),
-    c("--no-init-file", "--no-environ", file.path(log, "job.R"), log),
+    file.path(R.home("bin"), "Rscript"), c("--no-init-file", "--no-environ", f, dir),
     wd = study_dir,
     env = c("current", R_LIBS = paste(unique(c(.ai_api_own_lib(), .libPaths())), collapse = .Platform$path.sep)),
-    stdout = file.path(log, "job-output.txt"), stderr = "2>&1", cleanup = FALSE)
+    stdout = file.path(dir, paste0(name, "-output.txt")), stderr = "2>&1", cleanup = FALSE)
+}
+
+# The options a sending process takes over: tflplanner's, functions aside
+.ai_api_spawn_options <- function() {
+  o <- options()
+  o[startsWith(names(o), "tflplanner.") & !vapply(o, is.function, NA)]
 }
 
 # In the job's process: tfl_ai_api_run(), job.json written at each request
