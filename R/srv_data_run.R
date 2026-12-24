@@ -134,6 +134,13 @@
     log_from("batches")
     DT::selectRows(DT::dataTableProxy("status"), NULL)
   })
+  # (whose log it is: the run folder's, or the report's)
+  output$log_title <- shiny::renderText({
+    bi <- input$batches_rows_selected
+    of <- if (length(bi) && log_from() == "batches") batches()$batch[bi] else
+      utils::tail(selected_status()$output_id, 1L)
+    if (length(of)) sprintf(t("Log: %s"), of[1L]) else t("Log")
+  })
   output$log <- shiny::renderText({
     bi <- input$batches_rows_selected
     if (length(bi) && log_from() == "batches") {
