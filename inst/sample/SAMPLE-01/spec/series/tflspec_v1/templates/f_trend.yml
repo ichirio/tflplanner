@@ -457,7 +457,7 @@ derive:
   tr_any_range: {first: ["{tr_y_range}", "{tr_x_range}"]}
   tr_use_range: {if: "{tr_any_range}", then: true}
   palette_n: {if: "{colours}", else: {palette: treatment, guide: none}}
-  colour_n: {if: "{colours}", then: {values: "{colours}", guide: none}}
+  colour_n: {if: "{colours}", then: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: colours}}, guide: none}}
   # the plots arranged: the trend, and the N table under it when n_table
   tr_plots: {if: "{n_table}", then: [trend, n_plot], else: [trend]}
   tr_heights: {if: "{n_table}", then: [1, "{n_height}"], else: [1]}
@@ -511,15 +511,15 @@ content:
         when: {interval: errorbar}
       - scale_colour_tfl: {palette: treatment, labels: !r "{legend_labels}"}
         when: "{use_palette}"
-      - scale_colour_manual: {values: "{colours}", labels: !r "{legend_labels}"}
+      - scale_colour_manual: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: colours}}, labels: !r "{legend_labels}"}
         when: "{use_colours}"
       - scale_fill_tfl: {palette: treatment, labels: !r "{legend_labels}"}
         when: "{tr_band_palette}"
-      - scale_fill_manual: {values: "{colours}", labels: !r "{legend_labels}"}
+      - scale_fill_manual: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: colours}}, labels: !r "{legend_labels}"}
         when: "{tr_band_colours}"
-      - scale_shape_manual: {values: "{shapes}", labels: !r "{legend_labels}"}
+      - scale_shape_manual: {values: {fn: tfl_group_keys, args: {x: "{shapes}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: shapes}}, labels: !r "{legend_labels}"}
         when: "{tr_use_shapes}"
-      - scale_linetype_manual: {values: "{linetypes}", labels: !r "{legend_labels}"}
+      - scale_linetype_manual: {values: {fn: tfl_group_keys, args: {x: "{linetypes}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: linetypes}}, labels: !r "{legend_labels}"}
         when: "{tr_use_linetypes}"
       - scale_y_log10: "{log_y_item}"
       - scale_y_continuous: {breaks: "{tr_y_ticks}"}

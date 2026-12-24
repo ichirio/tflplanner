@@ -12,6 +12,8 @@
 .rp-upload .checkbox, .rp-upload .form-check { margin: 0; }
 /* a table's header is not broken one character a line (a narrow column) */
 table.dataTable thead th { white-space: nowrap; }
+/* (the report list: a title keeps its room, the files' columns scroll) */
+table.dataTable td.rp-list-title, table.dataTable th.rp-list-title { min-width: 300px; }
 .rp-upload select { appearance: auto; }
 /* fields that are not used (a data written as R) */
 .rp-greyed { opacity: .45; pointer-events: none; }
@@ -140,6 +142,7 @@ details.ard-fn[open] .ard-fn-closed, details.ard-fn:not([open]) .ard-fn-open { d
 .rp-pv.rp-pv-fixed td.rp-pv-val { white-space: pre; overflow-wrap: normal; }
 .rp-b-card { border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: .5rem; padding: .6rem .8rem; margin-bottom: .6rem; }
+.rp-cl-new .shiny-input-container { margin-bottom: 0; }
 .rp-b-card h6 { font-weight: 600; margin-bottom: .4rem; }
 /* the builder's card of what the ARD holds: one line, its table when opened */
 .rp-ard-card { border: 1px solid var(--bs-border-color, #dee2e6); border-radius: .375rem;
@@ -478,6 +481,10 @@ app_ui <- function(lang = "en") {
       "output.data_is_code == 'yes'",
       shiny::p(class = "alert alert-info py-1 small",
                sprintf(t("This report's step %s is its own R program: it is on the analysis tab."), .step_no("ard")))),
+    # the report's code lists, one card for every kind of report
+    # (R/srv_codelists.R)
+    shiny::uiOutput("rep_cl"),
+    shiny::uiOutput("rep_cl_detail"),
     shiny::div(class = "rp-tpl-only", shiny::uiOutput("tpl_card_data")),
     shiny::div(
       class = "rp-code-only",
@@ -1035,7 +1042,8 @@ app_ui <- function(lang = "en") {
           shiny::tags$details(
             class = "rp-help mt-2",
             shiny::tags$summary(t("Column help")),
-            DT::DTOutput("help_ard_populations"))))),
+            DT::DTOutput("help_ard_populations"))),
+        .scl_page(t, pane_head))),
 
     # tflspec's AI table requests and their answers (#431): before the Report list, where its reports go
     if (.ai_drafts_on()) bslib::nav_panel(t("AI drafts"), value = "ai", ai_ui("ai", lang)),

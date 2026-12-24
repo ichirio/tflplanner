@@ -58,7 +58,9 @@
     hda_was$auto <- f$auto
     hda_was$names <- f$names
     hda_was$edited <- isTRUE(f$edited)
-    lines <- if (is.null(hda_was$error)) header_read(f$cells, f$keys)
+    hda_was$none <- isTRUE(f$none)
+    # (taken away: no lines to show or to write)
+    lines <- if (is.null(hda_was$error) && !hda_was$none) header_read(f$cells, f$keys)
     tab <- if (length(lines)) hda_tab(lines)
     hda_was$cells <- if (length(lines)) .header_list(header_write(lines))
     hda_was$refused <- NULL
@@ -76,7 +78,9 @@
     id <- hda_fid(iid)
     lines <- hda$lines
     say <- function(x) shiny::div(class = "small text-muted", x)
-    if (!is.null(hda_was$error)) return(say(hda_was$error))
+    # (what tflspec says, without its function's name)
+    if (!is.null(hda_was$error)) return(say(sub("^[A-Za-z_.]+\\(\\): ", "", hda_was$error)))
+    if (isTRUE(hda_was$none)) return(say(t("No header is written: the table prints its column names.")))
     tab <- hda_tab(lines)
     if (is.null(tab) || hda_was$old_page) return(say(t("The columns come from the table: make the preview first.")))
     if (!length(lines) || any(vapply(lapply(lines, header_layout, tab), is.null, NA))) {

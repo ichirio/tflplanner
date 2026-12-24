@@ -200,6 +200,22 @@ test_that("a column the data lacks is one row, the check's, once its report is c
   expect_identical(.check_drop_same(r, character()), r)
 })
 
+test_that("a report with no label is one row, the check's, once it is checked", {
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  f <- list.files(file.path(s$path, "spec", "outputs"), "^F-14-2-4[.]yml$", recursive = TRUE, full.names = TRUE)
+  x <- readLines(f, encoding = "UTF-8")
+  writeLines(x[!grepl("^label:", x)], f, useBytes = TRUE)
+  s <- suppressMessages(open_study(s$path))
+  k <- .chk_last(.chk_run(s, new.env()))
+  found <- k$rows[k$rows$output_id %in% "F-14-2-4", ]
+  expect_match(found$message, "no `label:`", fixed = TRUE, all = FALSE)
+  r <- .review_bind(list(.rv_row("R01", output_id = "F-14-2-4", sheet = "titles", args = "F-14-2-4"),
+                         .rv_row("R01", output_id = "T1", sheet = "titles", args = "T1")))
+  expect_identical(.check_drop_same(r, k$places)$output_id, "T1")
+  expect_identical(.check_drop_same(r, character()), r)
+})
+
 test_that("an analysis's error of a template report goes to the analysis step", {
   local_home()
   s <- suppressMessages(sample_study_copy())
@@ -214,4 +230,24 @@ test_that("an analysis's error of a template report goes to the analysis step", 
     session$flushReact()
     expect_identical(step, "ard")
   })
+})
+
+test_that("a package a report needs and this PC lacks is a row of the Check, in the user's language (SR1439)", {
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  id <- .chk_table(s$planner)
+  s$planner$spec$outputs[[id]] <- tflspec::tfl_output(id, "table", label = "AE", template = list(
+    name = "tflspec_v1/t_hierarchy", args = list(population = "SAF", by = "TRT01A", ref_group = "Control")))
+  rows <- function(there) {
+    testthat::local_mocked_bindings(.needs_installed = function(pkg) there, .package = "tflspec")
+    r <- .chk_last(.chk_run(s, new.env(), first = id))$rows
+    r[r$output_id %in% id & grepl("ratesci", r$message, fixed = TRUE), ]
+  }
+  r <- rows(FALSE)
+  expect_identical(nrow(r), 1L)
+  expect_identical(c(r$level, r$area), c("error", "program"))
+  expect_match(r$message, "install.packages(\"ratesci\")", fixed = TRUE)
+  expect_identical(nrow(rows(TRUE)), 0L)
+  ja <- .review_language(r, "ja")
+  expect_match(ja$message, "ratesci パッケージが必要", fixed = TRUE)
 })
