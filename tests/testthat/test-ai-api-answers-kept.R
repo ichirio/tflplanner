@@ -1,6 +1,7 @@
-# An answer's text in the one line a decision has (6-6-6-4-3;
-# R/ai_api_answers.R).  No request is sent: the questions are written as
-# a reply's are.
+# The answers to a request's questions when the request is sent again and
+# writes its questions anew (6-6-6-4-2), and an answer's text in the one
+# line a decision has (R/ai_api_answers.R).  No request is sent: the
+# questions are written as a reply's are.
 
 kept_study <- function(env = parent.frame()) {
   d <- api_study(env)
@@ -11,6 +12,57 @@ ask <- function(d, request, texts, blocker = FALSE) {
   qs <- lapply(texts, function(x) list(id = regmatches(x, regexpr("^Q[0-9]+", x)), text = x, blocker = blocker))
   .ai_api_questions_write(d, withr::local_tempdir(.local_envir = parent.frame()), request, qs)
 }
+
+test_that("6-6-6-4-2: an answer stays with its question when the new reply asks the same text, under its new number; the others are 'given before' and still decisions", {
+  d <- kept_study()
+  ask(d, "demographics-1", c("Q1 [demographics-1] T-14-1-1: TRT01A or TRT01P? -- default taken: TRT01A",
+                             "Q2 [demographics-1] T-14-1-1: which population?"))
+  ask(d, "ae-1", "Q1 [ae-1] T-14-3-1: which events are treatment-emergent?")
+  suppressMessages(tfl_ai_api_answer(d, data.frame(
+    request = c("demographics-1", "demographics-1", "ae-1"), id = c("Q1", "Q2", "Q1"),
+    answer = c("TRT01P", "the safety population", "TRTEMFL == \"Y\""), stringsAsFactors = FALSE)))
+  expect_identical(nrow(.ai_api_answers_before(d)), 0L)
+  # the request sent again: Q1 is another question now, the old Q2 comes as Q3 (blanks, case and its default aside)
+  ask(d, "demographics-1", c("Q1 [demographics-1] T-14-1-1: mean or median first?",
+                             "Q3 [demographics-1]  T-14-1-1: Which  POPULATION? -- default taken: SAFFL"))
+  q <- tfl_ai_api_questions(d)
+  dm <- q[q$request == "demographics-1", ]
+  expect_identical(dm$id, c("Q1", "Q3"))
+  expect_identical(dm$answered, c(FALSE, TRUE))
+  expect_identical(dm$answer, c(NA, "the safety population"))
+  # the other request's Q1 is untouched
+  expect_identical(q$answer[q$request == "ae-1"], "TRTEMFL == \"Y\"")
+  b <- .ai_api_answers_before(d)
+  expect_identical(b[c("request", "id", "answer")],
+                   data.frame(request = "demographics-1", id = "Q1", answer = "TRT01P", stringsAsFactors = FALSE))
+  expect_match(b$question, "TRT01A or TRT01P?", fixed = TRUE)
+  # every answer is still a decision of the file (the prompt reads it)
+  dec <- tfl_ai_decisions_read(d)
+  expect_true(all(c("TRT01P", "the safety population", "TRTEMFL == \"Y\"") %in% dec$decision))
+  expect_identical(anyDuplicated(dec$id), 0L)
+  # the same questions written once more (a repair round): nothing moves
+  ask(d, "demographics-1", c("Q1 [demographics-1] T-14-1-1: mean or median first?",
+                             "Q3 [demographics-1]  T-14-1-1: Which  POPULATION? -- default taken: SAFFL"))
+  expect_identical(tfl_ai_api_questions(d)$answer[tfl_ai_api_questions(d)$request == "demographics-1"],
+                   c(NA, "the safety population"))
+  expect_identical(nrow(.ai_api_answers_before(d)), 1L)
+  # the new Q1 answered: its own line, the answer given before stays in the list
+  suppressMessages(tfl_ai_api_answer(d, data.frame(request = "demographics-1", id = "Q1", answer = "mean")))
+  expect_identical(.ai_api_answers_before(d)$answer, "TRT01P")
+  expect_true("mean" %in% tfl_ai_decisions_read(d)$decision)
+})
+
+test_that("6-6-6-4-2: an answer line of before the question's text was kept is listed with its number and topic", {
+  d <- kept_study()
+  ask(d, "demographics-1", "Q1 [demographics-1] T-14-1-1: mean or median first?")
+  tfl_ai_decisions_write(d, data.frame(scope = "T-14-1-1", topic = "demographics-1 Q9", decision = "old answer",
+                                       source = "answer, Q9, demographics-1", stringsAsFactors = FALSE))
+  b <- .ai_api_answers_before(d)
+  expect_identical(b$id, "Q9")
+  expect_identical(b$topic, "demographics-1 Q9")
+  expect_true(is.na(b$question))
+  expect_identical(b$answer, "old answer")
+})
 
 test_that("6-6-6-4-3: an answer goes into its one line and comes back as typed: quotes, |, colon, #, a leading -, full-width signs, 1,000 characters; line breaks become ' / '", {
   d <- kept_study()

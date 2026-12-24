@@ -835,6 +835,12 @@ tfl_ai_api_study_connection_set <- function(study_dir, name) { # nolint: object_
   yaml::write_yaml(x, file.path(log, paste0("questions-", request, ".yml")))
   d <- file.path(study_dir, "ai", "api")
   dir.create(d, recursive = TRUE, showWarnings = FALSE)
+  # (6-6-6-4-2: the answers given to this request follow their questions,
+  # at the moment the new ones are written -- a send that stops before a
+  # reply leaves questions and answers as they were)
+  unlock <- .ai_decisions_lock(study_dir)
+  on.exit(unlock(), add = TRUE)
+  .ai_api_answers_rebind(study_dir, request, questions)
   yaml::write_yaml(x, file.path(d, paste0("questions-", request, ".yml")))
 }
 
