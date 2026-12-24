@@ -60,3 +60,6 @@
 "Session token (AWS_SESSION_TOKEN; temporary keys)","セッショントークン (AWS_SESSION_TOKEN、一時的なキーの場合)"
 "The keys are not shown on the screen and are written to no file. They are saved only in the OS keyring (keyring: %s / %s), as one set that replaces the old one. Temporary keys expire: then put new ones in here.","キーは画面に表示せず、どのファイルにも書き込みません。OS の鍵の保管所 (keyring: %s / %s) にだけ、3 つをひと組として保存し、前の組と入れ替えます。一時的なキーには有効期限があります。切れたら、ここで新しいキーを入れてください。"
 "Its key in the keyring is deleted too.","鍵の保管所にあるキーも削除します。"
+"Save the connection %s?","つなぎ先 %s を保存しますか?"
+"The keys of this connection are deleted from the keyring, because its way of signing in changes.","認証の方法が変わるため、このつなぎ先のキーは鍵の保管所から削除されます。"
+"Save and delete the keys","保存してキーを削除"
