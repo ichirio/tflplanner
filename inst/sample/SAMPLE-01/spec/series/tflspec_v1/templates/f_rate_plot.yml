@@ -242,7 +242,8 @@ params:
     default: ~
     step: content
     tier: other
-    description: Two labels under the right axis, left and right of 0 (exactly two); empty for none.
+    description: "Two labels under the right axis, left and right of 0 (exactly two); empty for none. A difference is the compared group minus the control group: right of 0 the compared group has more subjects, left of 0 fewer. For adverse events the control group's name belongs on the right (Favours Drug A, Favours Placebo)."
+    help: {ja: "右軸の下に置く 2 つのラベル（0 の左と右。ちょうど 2 つ）。差は「比べる群 − 対照群」なので、0 の右は比べる群の割合が高く、左は低い。有害事象では、右に対照群の名前を置く（Favours Drug A、Favours Placebo）。"}
   rate_max:
     type: number
     input: text

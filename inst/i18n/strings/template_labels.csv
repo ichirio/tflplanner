@@ -479,7 +479,7 @@
 "The heading over the risk difference's text column. None - Risk difference (%) and the interval's level (95% CI).","リスク差の文字の列の見出し。指定なし: Risk difference (%) と区間の水準（95% CI）。"
 "The title of the left axis, the percentage of subjects.","左軸のタイトル（被験者の割合）。"
 "The title of the right axis. None - Risk difference (%) and the interval's level (95% CI).","右軸のタイトル。指定なし: Risk difference (%) と区間の水準（95% CI）。"
-"Two labels under the right axis, left and right of 0 (exactly two); empty for none.","右軸の下に置く 2 つのラベル（0 の左と右。ちょうど 2 つ）。空欄なら置かない。"
+"Two labels under the right axis, left and right of 0 (exactly two); empty for none. A difference is the compared group minus the control group: right of 0 the compared group has more subjects, left of 0 fewer. For adverse events the control group's name belongs on the right (Favours Drug A, Favours Placebo).","右軸の下に置く 2 つのラベル（0 の左と右。ちょうど 2 つ）。差は「比べる群 − 対照群」なので、0 の右は比べる群の割合が高く、左は低い。有害事象では、右に対照群の名前を置く（Favours Drug A、Favours Placebo）。空欄なら置かない。"
 "The end of the left axis (%); none - from the data. Only what is shown.","左軸の終わり（%）。指定なし: データから決める。表示範囲だけを変える。"
 "The breaks of the left axis (%); none for ggplot2's.","左軸の目盛り（%）。空欄なら ggplot2 のデフォルト。"
 "The start of the right axis (percentage points); none - from the data. Only what is shown, an interval beyond it has an arrow at its end.","右軸の始まり（パーセントポイント）。指定なし: データから決める。表示範囲だけを変え、はみ出す区間は端に矢印を付ける。"
