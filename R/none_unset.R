@@ -61,7 +61,11 @@ $(document).on('shiny:connected', function() {
   // field), a switch is turned off and says so to the server
   window.tplNone = function(id, btn) {
     var el = document.getElementById(id);
-    if (!el) return;
+    // (a column header, its designer: no input of its own, the server draws it)
+    if (!el) {
+      if (document.getElementById(id + '__hdr')) Shiny.setInputValue(id + '__none', true, {priority: 'event'});
+      return;
+    }
     var box = $(el).closest('.shiny-input-container');
     // (a select: \"(none)\" its value, an item for it only while it is chosen)
     if (el.tagName === 'SELECT') {

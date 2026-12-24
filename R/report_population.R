@@ -407,6 +407,11 @@ set_report_population <- function(x, output_id, population) {
         # (a set kept that the study does not have -- a template's default
         # such as FAS, before the report's set is chosen in the builder
         # (2-4-1) -- is left as it is: the other arguments are still written)
+        # (... and a set the template gives, none written in the report: its
+        # default, left out of the file as any other; one the report had
+        # written is kept, also when its field is emptied)
+        was <- x$spec$outputs[[id]]
+        if (.o_set_by_template(o) && (is.null(was) || .o_set_by_template(was))) now <- NA_character_
         if (!is.na(now)) o <- tryCatch(.o_write_set(o, now, x$spec$study), error = function(e) o)
       }
       if (is.null(output)) {
@@ -449,6 +454,14 @@ set_report_population <- function(x, output_id, population) {
   # the file has it: .tpl_write_args())
   o$template <- .tpl_write_args(t, args)
   o
+}
+
+# Whether the set of a template report is its template's default: neither
+# its argument nor a data row of its own says one
+.o_set_by_template <- function(o) {
+  .o_takes_set_arg(o) && is.null(.tpl_args_of(o$template)[[.o_set_arg(o)]]) &&
+    !any(vapply(.dcard_own(o) %||% list(), function(r) .dcard_is_row(r) && !is.null(r$population), NA)) &&
+    is.null(names(o$data))
 }
 
 # Whether a report's template takes its set as an argument of its own (its

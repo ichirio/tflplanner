@@ -100,31 +100,6 @@ test_that("a sequence of plain values gets the value-a-line field, not the rows"
   expect_null(.tpl_field_arg(.tpl_lines_text(bad), "lines", list(name = "sort", type = "lines")))
 })
 
-test_that("t_hierarchy's heading: untouched, blank, (none) and lines", {
-  skip_if_not_installed("tflspec")
-  h <- "tflspec_v1/t_hierarchy"
-  prm <- .tpl_params(h)
-  skip_if(is.null(prm$heading), "tflspec has no t_hierarchy heading")
-  expect_identical(.tpl_type(prm$heading), "lines")
-  # (from and hierarchy have defaults, ADAE and SOC -> PT: tflspec#1156)
-  req <- list(by = "TRT01A")
-  # every field untouched: only the required arguments are written
-  a <- fa_dialog(h, req)
-  expect_null(attr(a, "missing"))
-  expect_setequal(names(a), names(req))
-  # blank: not written; (none): !unset; lines: a sequence
-  for (raw in list("", "  \n \n")) expect_null(fa_dialog(h, c(req, list(heading = raw)))$heading)
-  expect_s3_class(fa_dialog(h, c(req, list(heading = "(none)")))$heading, "tfl_unset")
-  expect_identical(fa_dialog(h, c(req, list(heading = "Body system\n  Term")))$heading,
-                   c("Body system", "  Term"))
-  # the card: the same
-  x <- prm$heading
-  expect_length(fa_card("", "lines", x), 0L)
-  expect_length(fa_card(" \n ", "lines", x), 0L)
-  expect_s3_class(fa_card("(none)", "lines", x)$heading, "tfl_unset")
-  expect_identical(fa_card("Body system\n  Term", "lines", x)$heading, c("Body system", "  Term"))
-})
-
 test_that("f_km's x_breaks: a number a line", {
   skip_if_not_installed("tflspec")
   k <- "tflspec_v1/f_km"

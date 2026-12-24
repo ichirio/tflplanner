@@ -2,7 +2,7 @@
 # ubuntu with R release and with the oldest R DESCRIPTION allows (`Depends:
 # R (>= x.y)`, read from DESCRIPTION by the r-oldest job: a function or
 # argument newer than it, such as tools::md5sum(bytes =) of R 4.5 in #906,
-# fails there before the merge), each in 4 shards at the same time (#747); no --as-cran,
+# fails there before the merge), each in 3 jobs at the same time (#747); no --as-cran,
 # no other platforms, no pkgdown -- so that next does not queue behind the
 # full matrix.  It runs every test file (TFLPLANNER_QUICK is false), each in
 # exactly one shard: this is the one regression run before the merge.  The full R-CMD-check (6 environments)
@@ -22,7 +22,9 @@
 on:
   pull_request:
     branches: [next, spec-v3]
-    types: [opened, synchronize, reopened, labeled]
+    # (not `opened`: a pull request opened with its label sends `labeled` too,
+    # and its tests ran twice)
+    types: [synchronize, reopened, labeled]
   workflow_dispatch:
     inputs:
       tflspec_ref:
@@ -171,7 +173,7 @@ jobs:
           echo "$line" >> "$GITHUB_STEP_SUMMARY"
           { echo "repo=$repo"; echo "sha=$sha"; echo "line=$line"; } >> "$GITHUB_OUTPUT"
 
-  # The test files in 4 shards that run at the same time (#747): each is a
+  # The test files in 3 jobs that run at the same time (#747): each is a
   # job of its own, with the files .github/test-shards.csv gives it, once on
   # R release and once on the oldest R (every file runs once on each).  A
   # job's name starts with "tests" (the automerge script waits for every
@@ -191,13 +193,16 @@ jobs:
       group: quick-check-${{ github.event.pull_request.number || github.run_id }}-${{ matrix.shard }}-${{ matrix.r }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
-    # (the release jobs keep their names: tests (shard k/4, ubuntu-latest, R release))
-    name: tests (shard ${{ matrix.shard }}/4, ubuntu-latest, R ${{ matrix.r == 'oldest' && needs.r-oldest.outputs.r || 'release' }})
+    # (about 40 minutes on an ordinary machine of GitHub's, twice that on a slow one)
+    timeout-minutes: 120
+    name: tests (shard ${{ matrix.shard }}/3, ubuntu-latest, R ${{ matrix.r == 'oldest' && needs.r-oldest.outputs.r || 'release' }})
 
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        # three jobs (4 R processes inside each); the files spread by their measured
+        # minutes (.github/test-shards.csv; its shard column is nightly.yaml's)
+        shard: [1, 2, 3]
         # oldest: DESCRIPTION's Depends R, from the r-oldest job
         r: [release, oldest]
 
@@ -261,69 +266,41 @@ jobs:
       - name: Install the package
         run: R CMD INSTALL --no-docs --no-multiarch .
 
-      # 4 workers (Config/testthat/parallel): setup-r sets options(Ncpus = 1),
-      # which testthat reads before TESTTHAT_CPUS -- the tests ran in one
-      # process ("Starting 1 test process").  TFLPLANNER_QUICK is false: the
-      # slowest files (skip_if_quick(), tests/testthat/helper.R) run too, since
-      # next has no other full run (the user, 2026-11-22).
+      # The shard's files run in 4 R processes side by side (the runner has 4
+      # cores), each file in one of them: .github/run-tests.R takes them from
+      # one queue, the biggest first.  TFLPLANNER_QUICK is false: the slowest
+      # files (skip_if_quick(), tests/testthat/helper.R) run too, since next
+      # has no other full run (the user, 2026-11-22).  An error in the app's
+      # server under shiny::testServer() is only a warning there ("Error in
+      # ..."), and the test goes on: TEST_ERROR_WARNINGS makes it a failure (a
+      # test that means one takes it, expect_warning()).
       - name: Tests (shard ${{ matrix.shard }})
         env:
-          TESTTHAT_CPUS: 4
           TFLPLANNER_QUICK: false
           SHARD: ${{ matrix.shard }}
+          TEST_PROCS: 4
+          TEST_ERROR_WARNINGS: true
         shell: Rscript {0}
         run: |
-          options(Ncpus = 4L)
-          # every file runs to its end (the counts below are the shard's)
-          testthat::set_max_fails(Inf)
-          pkg <- read.dcf("DESCRIPTION", fields = "Package")[1L, 1L]
           map <- utils::read.csv(".github/test-shards.csv", comment.char = "#",
                                  colClasses = "character")
-          # a file not in the map: the shard its name gives (1 + the sum of its
-          # bytes mod 4, as the shard map job says)
-          all_files <- basename(Sys.glob("tests/testthat/test-*.R"))
-          new <- setdiff(all_files, map$file)
-          by_name <- vapply(new, function(f) sum(as.integer(charToRaw(f))) %% 4L + 1L, 1L)
-          files <- c(map$file[map$shard == Sys.getenv("SHARD")],
-                     new[as.character(by_name) == Sys.getenv("SHARD")])
-          stems <- sub("[.]R$", "", sub("^test-", "", files))
-          stopifnot(length(stems) > 0L, all(grepl("^[A-Za-z0-9_-]+$", stems)))
-          cat(length(stems), "files:", stems, fill = TRUE)
-          library(pkg, character.only = TRUE)
-          res <- testthat::test_dir("tests/testthat", package = pkg, load_package = "installed",
-                                    filter = paste0("^(", paste(stems, collapse = "|"), ")$"),
-                                    reporter = testthat::ProgressReporter$new(show_praise = FALSE),
-                                    stop_on_failure = FALSE)
-          d <- as.data.frame(res)
-          out <- c(sprintf("## Tests, shard %s, R %s (TFLPLANNER_QUICK=false)", Sys.getenv("SHARD"), getRversion()),
-                   sprintf("%d files, %d tests, %d expectations; %d failed, %d errors, %d skipped",
-                           length(unique(d$file)), nrow(d), sum(d$nb), sum(d$failed),
-                           sum(d$error), sum(d$skipped)),
-                   "", "Errors and failures:",
-                   unique(d$file[d$error | d$failed > 0L]))
-          cat(out, sep = "\n")
-          cat(out, file = Sys.getenv("GITHUB_STEP_SUMMARY"), sep = "\n", append = TRUE)
-          # a shard that ran fewer files than its map gives (a file that
-          # stopped before its first test is still counted by testthat)
-          if (length(unique(d$file)) < length(stems)) {
-            message("Files that reported nothing: ",
-                    paste(setdiff(files, unique(d$file)), collapse = ", "))
+          # every test file, the longest first, to the job with the fewest minutes so
+          # far; a file not in the map counts one minute.  The same in every job.
+          all_files <- sort(basename(Sys.glob("tests/testthat/test-*.R")), method = "radix")
+          min <- as.numeric(map$minutes)[match(all_files, map$file)]
+          min[is.na(min)] <- 1
+          sum_of <- numeric(3L)
+          job <- integer(length(all_files))
+          for (i in order(-min, all_files, method = "radix")) {
+            job[i] <- which.min(sum_of)
+            sum_of[job[i]] <- sum_of[job[i]] + min[i]
           }
-          # an error in the app's server under shiny::testServer() is only a
-          # warning there ("Error in ..."), and the test goes on: a failure here
-          # (a test that means one takes it, expect_warning())
-          hidden <- unlist(lapply(res, function(r) {
-            w <- Filter(function(x) inherits(x, "expectation_warning") &&
-                          grepl("^Error in ", conditionMessage(x)), r$results)
-            vapply(w, function(x) sprintf("%s: %s: %s", r$file, r$test,
-                                          strsplit(conditionMessage(x), "\n", fixed = TRUE)[[1L]][1L]), "")
-          }))
-          if (length(hidden)) {
-            hidden <- c("", "Errors the app's server gave as a warning:", hidden)
-            cat(hidden, sep = "\n")
-            cat(hidden, file = Sys.getenv("GITHUB_STEP_SUMMARY"), sep = "\n", append = TRUE)
-          }
-          if (sum(d$failed) > 0L || any(d$error) || length(hidden)) quit(status = 1L)
+          files <- all_files[job == as.integer(Sys.getenv("SHARD"))]
+          stopifnot(!anyDuplicated(files))
+          stopifnot(length(files) > 0L, all(grepl("^test-[A-Za-z0-9_-]+[.]R$", files)))
+          cat(length(files), "files:", files, fill = TRUE)
+          Sys.setenv(TEST_FILES = paste(files, collapse = " "))
+          quit(status = system2(file.path(R.home("bin"), "Rscript"), ".github/run-tests.R"))
 
   # (with it: preview and finished program compared over the sample,
   # test-preview-as-program-heavy.R, two minutes)

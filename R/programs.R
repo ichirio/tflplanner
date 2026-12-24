@@ -78,10 +78,7 @@ report_info <- function(x, output_id) {
       }))
       own %||% character()
     },
-    listing = {
-      l <- x$lf$listings
-      l$dataset[!is.na(l$output_id) & l$output_id == output_id]
-    },
+    listing = .listing_datasets(x, output_id),
     figure = {
       # (a template's figure reads its analysis data: its datasets)
       ad <- .adata_rows(x, output_id)
@@ -96,6 +93,19 @@ report_info <- function(x, output_id) {
     if (own[2L]) ds <- c(ds, report_datasets(x, output_id))
   ds <- trimws(as.character(ds))
   unique(ds[!is.na(ds) & nzchar(ds)])
+}
+
+# A listing's datasets, a row each: those its analysis data is made from
+# (`data`, a template's listing), else its own dataset
+.listing_datasets <- function(x, output_id) {
+  l <- x$lf$listings
+  l <- l[!is.na(l$output_id) & l$output_id == output_id, , drop = FALSE]
+  ad <- .adata_rows(x, output_id)
+  data <- l$data %||% rep(NA_character_, nrow(l))
+  as.character(unlist(lapply(seq_len(nrow(l)), function(i) {
+    if (!data[i] %in% ad$data_id) return(l$dataset[i])
+    .adata_datasets(ad, data[i], x$ard$populations)
+  })))
 }
 
 # A report's title for the report list: its own title lines (not the
