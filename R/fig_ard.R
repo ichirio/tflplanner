@@ -170,7 +170,7 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   # the working files judge a figure only)
   need <- lapply(ids, function(id) tryCatch(.fig_ard_reads(p, id, tables = !is.null(roots)),
                                             error = function(e) character()))
-  is_table <- vapply(ids, function(id) identical(report_info(p, id)$type, "table"), NA)
+  is_table <- vapply(ids, function(id) !is.null(roots) && identical(report_info(p, id)$type, "table"), NA)
   if (!length(unlist(need))) return(out)
   where <- if (is.null(roots)) rep(study$path, length(ids)) else
     unname(roots[ids])
