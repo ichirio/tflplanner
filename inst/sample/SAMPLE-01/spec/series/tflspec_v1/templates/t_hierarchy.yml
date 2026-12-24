@@ -237,7 +237,7 @@ params:
     default: ~
     step: analysis
     tier: other
-    description: The group compared with the control group (one group for now), the difference is this group minus the control group. Not written - with two groups, the other one; with three or more groups the report stops and names them. Needs ref_group.
+    description: "The groups compared with the control group, a difference column for each: this group minus the control group. Not written: every other group, by the code list of the by variable. Without a code list: the other one of two groups; three or more stop and are named. Needs ref_group."
   risk_diff_method:
     type: enum[newcombe]
     input: pick
@@ -420,11 +420,42 @@ derive:
   # the groups' (plan_compare(), its name risk_diff) and its heading.
   # Nothing when ref_group is not written: the table as without it.
   hierarchy_rd_on: {if: "{ref_group}", then: true}
-  hierarchy_rd_compare: {join: "{compare}", sep: "\", \""}
-  hierarchy_rd_compare_arg: {if: "{compare}", then: ", compare = \"{hierarchy_rd_compare}\"", else: ""}
+  # the groups compared: compare, else (not written) the report's code list of
+  # the by variable without the control group; no code list: none (the
+  # program's helper takes the other group of two, or stops naming the groups)
   # (the heading says the level of the limits: conf_level as a percent)
   hierarchy_rd_pct: {percent: "{conf_level}"}
-  hierarchy_rd_head: {if: "{hierarchy_rd_on}", then: {line: "1", cols: risk_diff, text: "Risk difference (%)\n({hierarchy_rd_pct}% CI)"}}
+  hierarchy_rd_by1: {first: "{by}"}
+  hierarchy_rd_others: {codelist: "{hierarchy_rd_by1}", without: "{ref_group}"}
+  hierarchy_rd_groups: {if: "{compare}", then: "{compare}", else: "{hierarchy_rd_others}"}
+  hierarchy_rd_compare: {join: "{hierarchy_rd_groups}", sep: "\", \""}
+  hierarchy_rd_butlast: {but_last: "{hierarchy_rd_groups}"}
+  hierarchy_rd_butlast_on: {if: "{hierarchy_rd_on}", then: "{hierarchy_rd_butlast}"}
+  hierarchy_rd_compare_one: {if: "{compare}", then: ", compare = \"{hierarchy_rd_compare}\"", else: ""}
+  hierarchy_rd_compare_many: {value: ", compare = c(\"{hierarchy_rd_compare}\")"}
+  # (compare not written and not several groups from the code list: the helper
+  # takes the other group of two and stops naming the groups when there are more)
+  hierarchy_rd_one_other_arg: {if: "{compare}", then: "", else: ", one_other = TRUE"}
+  hierarchy_rd_one_other: {if: "{hierarchy_rd_butlast_on}", then: "", else: "{hierarchy_rd_one_other_arg}"}
+  hierarchy_rd_compare_arg: {if: "{hierarchy_rd_butlast_on}", then: "{hierarchy_rd_compare_many}", else: "{hierarchy_rd_compare_one}"}
+  # several groups compared (compare of two or more): a column each, named by
+  # its pair ("Drug A vs Placebo", the ARD's COMPARISON), its heading the
+  # pair's names over the same two lines, its width 24.  One comparison (or
+  # compare not written): the one column risk_diff, as ever.
+  hierarchy_rd_multi: {if: "{hierarchy_rd_butlast_on}", then: true}
+  hierarchy_rd_single: {if: "{hierarchy_rd_multi}", then: false, else: "{hierarchy_rd_on}"}
+  # the heading's first line names the pair, "Drug X vs Placebo" (a code list's labels), also with one comparison
+  hierarchy_rd_group_rows: {codelabel: "{hierarchy_rd_groups}", of: "{hierarchy_rd_by1}", rows: true}
+  hierarchy_rd_ref_label: {codelabel: "{ref_group}", of: "{hierarchy_rd_by1}"}
+  hierarchy_rd_pair_head: {each: "{hierarchy_rd_group_rows}", to: {line: "1", cols: "{item} vs {ref_group}", text: "{item_label} vs {hierarchy_rd_ref_label}\nRisk difference (%)\n({hierarchy_rd_pct}% CI)"}}
+  hierarchy_rd_head_one_pair: {each: "{hierarchy_rd_group_rows}", to: {line: "1", cols: risk_diff, text: "{item_label} vs {hierarchy_rd_ref_label}\nRisk difference (%)\n({hierarchy_rd_pct}% CI)"}}
+  hierarchy_rd_head_one_plain: {value: {line: "1", cols: risk_diff, text: "Risk difference (%)\n({hierarchy_rd_pct}% CI)"}}
+  hierarchy_rd_head_one: {if: "{hierarchy_rd_groups}", then: "{hierarchy_rd_head_one_pair}", else: "{hierarchy_rd_head_one_plain}"}
+  hierarchy_rd_head_pairs: {if: "{hierarchy_rd_multi}", then: "{hierarchy_rd_pair_head}"}
+  hierarchy_rd_head: {if: "{hierarchy_rd_single}", then: "{hierarchy_rd_head_one}"}
+  hierarchy_rd_pair_rows: {each: "{hierarchy_rd_groups}", to: {name: "{item} vs {ref_group}", width: 24}}
+  hierarchy_rd_rows: {value: [{name: row_label, width: 40}, {name: .values, width: 18}, "{hierarchy_rd_pair_rows}"]}
+  hierarchy_rd_widths_many: {pairs: "{hierarchy_rd_rows}", key: name, value: width}
   # the worst level (worst_var): the column keys the groups and the level;
   # the nested count's own call split by it (the study helper
   # ard_hierarchical_worst(), the program's call in place of
@@ -446,8 +477,6 @@ derive:
   hierarchy_keys: {if: "{page_by}", then: "{hierarchy_keys_page}", else: "{hierarchy_keys_plain}"}
   # (checks: compare without ref_group; compare of more than one group)
   hierarchy_rd_no_ref: {if: "{ref_group}", then: "", else: "{compare}"}
-  hierarchy_rd_butlast: {but_last: "{compare}"}
-  hierarchy_rd_many: {if: "{hierarchy_rd_on}", then: "{hierarchy_rd_butlast}"}
   hierarchy_rd_and_worst: {if: "{worst_var}", then: "{hierarchy_rd_on}"}
   # the column header: col_header whole when the report gives it (SR1399), else the one
   # the table's own arguments make (SR1400)
@@ -458,6 +487,7 @@ derive:
       - {line: "2", cols: row_label, text: ""}
       - {line: "2", cols: .values}
       - "{hierarchy_rd_head}"
+      - "{hierarchy_rd_head_pairs}"
   # (worst_var: each group's columns, a level each, under the group's own
   # heading)
   hierarchy_by_first: {first: "{by}"}
@@ -512,6 +542,7 @@ derive:
       - "{hierarchy_total_cell}"
       - {line: "{hierarchy_final}", cols: row_label, text: ""}
       - "{hierarchy_rd_head}"
+      - "{hierarchy_rd_head_pairs}"
   hierarchy_header_made_by:
     value:
       - "{hierarchy_head_by}"
@@ -533,7 +564,9 @@ derive:
   # name (SR1402), the column that must have a cell and the columns not on the page
   col_header_auto: {value: "{hierarchy_header_auto}"}
   col_header_keys: {value: "{hierarchy_cols}"}
-  col_header_must: {if: "{hierarchy_rd_on}", then: risk_diff}
+  hierarchy_rd_pair_names: {each: "{hierarchy_rd_groups}", to: "{item} vs {ref_group}"}
+  hierarchy_rd_must_one: {if: "{hierarchy_rd_single}", then: risk_diff}
+  col_header_must: {if: "{hierarchy_rd_multi}", then: "{hierarchy_rd_pair_names}", else: "{hierarchy_rd_must_one}"}
   hierarchy_off_total: {if: "{total}", then: "", else: "{total_label}"}
   hierarchy_off_rd: {if: "{hierarchy_rd_on}", then: "", else: risk_diff}
   col_header_off: {value: ["{hierarchy_off_total}", "{hierarchy_off_rd}"]}
@@ -564,9 +597,6 @@ check:
   - fail: {value: "{hierarchy_rd_no_ref}"}
     args: [compare]
     message: "compare needs ref_group, the control group the difference is taken from."
-  - fail: {value: "{hierarchy_rd_many}"}
-    args: [compare]
-    message: "compare is one group for now (one comparison); more than one are given."
   - fail: {value: "{hierarchy_rd_and_worst}"}
     message: "ref_group (the risk difference) and worst_var are two layouts of the columns; give one of them."
   - fail: {value: "{hierarchy_levels_column}"}
@@ -626,7 +656,7 @@ analysis:
     variables: "{hierarchy}"
     denominator: "{denominator_row}"
     args: !r over_variables = {any_row}
-    post: !r 'keep_min_pct({min_pct}, "{min_pct_in}"{hierarchy_args_page}) | ard_risk_diff(ref_group = "{ref_group}"{hierarchy_rd_compare_arg}, method = "{risk_diff_method}", conf_level = {conf_level}{hierarchy_args_page})'
+    post: !r 'keep_min_pct({min_pct}, "{min_pct_in}"{hierarchy_args_page}) | ard_risk_diff(ref_group = "{ref_group}"{hierarchy_rd_compare_arg}, method = "{risk_diff_method}", conf_level = {conf_level}{hierarchy_args_page}{hierarchy_rd_one_other})'
 content:
   - normalize_ard: {hierarchy: "{hierarchy}", overall: "{any_row_label}", keys: "{hierarchy_keys}"}
   - table_plan: {cols: "{hierarchy_cols}", rows: "{hierarchy_rows}", label: {label: "{hierarchy_label}"}}
@@ -642,14 +672,20 @@ content:
   - plan_total: {label: "{total_label}", over: ["{by}"], position: last}
     id: total
     when: "{total}"
-  - plan_compare: {risk_diff: "{risk_diff_cell}"}
+  - plan_compare: {risk_diff: [!r "is.na(estimate) ~ '-'", "{risk_diff_cell}"]}
     id: risk_diff
-    when: "{hierarchy_rd_on}"
+    when: "{hierarchy_rd_single}"
+  - plan_compare: {risk_diff: [!r "is.na(estimate) ~ '-'", "{risk_diff_cell}"], by: COMPARISON}
+    id: risk_diff_pairs
+    when: "{hierarchy_rd_multi}"
   # (the widths with the difference's column: style_table's, and
   # the difference; a later plan_columns() replaces the widths whole)
   - plan_columns: {widths: {row_label: 40, .values: 18, risk_diff: 24}}
     id: risk_diff_columns
-    when: "{hierarchy_rd_on}"
+    when: "{hierarchy_rd_single}"
+  - plan_columns: {widths: "{hierarchy_rd_widths_many}"}
+    id: risk_diff_pairs_columns
+    when: "{hierarchy_rd_multi}"
   - plan_col_header: {header: "{hierarchy_header}", values: "{col_header_values}"}
     id: header
   - plan_empty: "{hierarchy_empty}"
