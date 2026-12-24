@@ -288,6 +288,21 @@ ai_questions_panel <- function(ns, t) {
       }))))
 }
 
+# What "send again" needs, looked up without sending: the study's
+# connection, whether a send is going on (`d` the jobs card's list), and
+# `why` the reason the button is off ("" when it is on).  (The jobs card
+# has no send of its own here yet: when it has, its look-up takes this
+# one's place.)
+.ai_questions_can <- function(study_dir, d, t) {
+  n <- tryCatch(nrow(tfl_ai_requests(study_dir)), error = function(e) 0L)
+  conn <- tryCatch(tfl_ai_api_study_connection(study_dir), error = function(e) NULL)
+  runs <- !is.null(d) && nrow(d) > 0L && any(d$state == "running")
+  why <- if (runs) t("A send is going on.") else
+    if (!n) t("No requests yet: write them first (Write the requests).") else
+      if (is.null(conn)) t("No connection is chosen for this study yet.") else ""
+  list(conn = conn, runs = runs, why = why)
+}
+
 # The dialog before the requests are sent again
 .ai_questions_modal <- function(n, conn, ns, t) {
   shiny::modalDialog(
@@ -465,7 +480,7 @@ ai_questions_server <- function(input, output, session, path, t, guarded = ident
   can <- function() {
     x <- read()
     p <- x$p
-    c(.ai_jobs_can(p, jobs(), t), list(send = x$send %||% character()))
+    c(.ai_questions_can(p, jobs(), t), list(send = x$send %||% character()))
   }
   # (why "send again" is off; when it is on, what goes: the requests by
   # name up to three, their number beyond)
