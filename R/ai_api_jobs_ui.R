@@ -90,9 +90,12 @@ ai_api_jobs_panel <- function(ns) {
   off <- nzchar(can$why)
   shiny::div(
     class = "d-flex flex-wrap gap-2 align-items-center my-2 ai-jobs-buttons",
-    btn("api_send", paste0(t("Send to the AI"), " (tfl_ai_api_start)"), "btn-primary", off),
+    # (a rest to send: that is the filled button -- "Send to the AI" sends,
+    # and bills, every request again)
+    btn("api_send", paste0(t("Send to the AI"), " (tfl_ai_api_start)"),
+        if (length(can$rest)) "btn-outline-primary" else "btn-primary", off),
     if (can$runs) btn("api_stop", paste0(t("Stop the send"), " (tfl_ai_api_stop)"), "btn-outline-danger"),
-    if (length(can$rest)) btn("api_rest", paste0(t("Send the rest"), " (rest = TRUE)"), "btn-outline-primary", off),
+    if (length(can$rest)) btn("api_rest", paste0(t("Send the rest"), " (rest = TRUE)"), "btn-primary", off),
     if (off) shiny::span(class = "small text-muted ai-jobs-why", can$why))
 }
 
@@ -116,12 +119,14 @@ ai_api_jobs_panel <- function(ns) {
                           onclick = "var b = this; setTimeout(function() { b.disabled = true; }, 0);")))
 }
 
-# A state's word and colour
-.ai_jobs_state <- function(state, t) {
+# A state's word and colour.  A job that came to its end with requests
+# stopped is not "done": `part` "some" (partly stopped) or "all" (stopped).
+.ai_jobs_state <- function(state, t, part = "none") {
+  if (identical(state, "done") && !identical(part, "none")) state <- if (identical(part, "all")) "stopped" else "partly"
   cls <- c(running = "text-bg-primary", done = "text-bg-success", cancelled = "text-bg-secondary",
-           stopped = "text-bg-warning")
+           stopped = "text-bg-warning", partly = "text-bg-warning")
   lab <- c(running = t("running"), done = t("done"), cancelled = t("stopped by the user"),
-           stopped = t("stopped"))
+           stopped = t("stopped"), partly = t("partly stopped"))
   shiny::span(class = paste("badge", cls[[state]] %||% "text-bg-light"), lab[[state]] %||% state)
 }
 
@@ -152,13 +157,20 @@ ai_api_jobs_panel <- function(ns) {
     cur <- if (!is.na(d$current[i])) {
       shiny::div(class = "text-muted", sprintf(t("Sending: %s"), d$current[i]))
     }
-    shiny::tags$tr(
+    part <- if (d$stopped[i] <= 0L) "none" else
+      if (d$ok[i] + d$warning[i] + d$could_not_fix[i] > 0L) "some" else "all"
+    # (why it stopped, under the row: expired AWS keys with what to do, in
+    # the app's language; any other reason as the error file has it)
+    why <- if (identical(d$why[i], "expired")) {
+      t("The AWS keys have expired. Put new keys in at \"0 AI settings\", then press \"Send the rest\".")
+    } else if (!is.na(d$reason[i]) && (d$stopped[i] > 0L || d$state[i] %in% "stopped")) d$reason[i]
+    shiny::tagList(shiny::tags$tr(
       `data-job` = d$job[i],
       # (6-6-1-18-5: the job it follows -- the rest, or the requests its answers change)
       shiny::tags$td(hm(d$started[i]), if (!is.na(d$after[i])) {
         shiny::div(class = "text-muted", sprintf(t("After %s"), d$after[i]))
       }),
-      shiny::tags$td(.ai_jobs_state(d$state[i], t)),
+      shiny::tags$td(.ai_jobs_state(d$state[i], t, part)),
       shiny::tags$td(prog, cur),
       shiny::tags$td(res(i)),
       shiny::tags$td(class = "text-end", d$questions[i]),
@@ -168,7 +180,11 @@ ai_api_jobs_panel <- function(ns) {
         href = "#", title = d$log_dir[i], class = "ai-jobs-log",
         onclick = sprintf("Shiny.setInputValue('%s', '%s', {priority: 'event'}); return false;",
                           ns("api_job_open"), d$job[i]),
-        rel(d$log_dir[i]))))
+        rel(d$log_dir[i])))),
+      if (!is.null(why)) {
+        shiny::tags$tr(class = "ai-jobs-why-row",
+                       shiny::tags$td(colspan = length(head), class = "text-warning-emphasis pt-0", why))
+      })
   })
   shiny::tags$table(
     class = "table table-sm ai-jobs-tbl mb-1",

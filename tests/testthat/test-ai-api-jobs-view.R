@@ -187,3 +187,60 @@ test_that("the dialog: how many requests, where to, what is sent, and that a sec
   expect_match(h, "Requests: 1", fixed = TRUE)
   expect_no_match(h, "It costs once more", fixed = TRUE)
 })
+
+# A job that came to its end with requests stopped: r-1 OK, r-2 and r-3
+# stopped (`reason`), job.json as the job's process writes it
+jobs_stopped_study <- function(status, reason, env = parent.frame()) {
+  d <- jobs_view_study("done", env = env)
+  log <- file.path(d, "ai", "api", "logs", "20261218-100000")
+  st <- .ai_api_job_fill(.ai_api_job_read(log), status, questions = 0L, cost = 0.25)
+  st$why <- .ai_api_job_why(data.frame(status = status, reason = reason))
+  .ai_api_job_write(log, st)
+  d
+}
+
+test_that("6-6-1-13-1, 6-6-1-18: a send that ended with requests stopped is not 'done'; the reason stands under its row", {
+  local_home()
+  expired <- paste0("error: The connection \"sso\" stopped at: the AWS keys have expired (HTTP 403). ",
+                    "Take new ones from the AWS access portal and put them in again: the keyring.")
+  d <- jobs_stopped_study(c("ok", "stopped", "stopped"), c("", expired, expired))
+  j <- tfl_ai_api_jobs(d)
+  expect_identical(j$why, "expired")
+  expect_identical(j$reason, expired)
+  ja <- function(x) tr(x, "ja")
+  h <- as.character(.ai_jobs_table(j, d, shiny::NS("ai"), ja))
+  expect_match(h, "一部中断", fixed = TRUE)
+  expect_match(h, "text-bg-warning", fixed = TRUE)
+  expect_no_match(h, "text-bg-success", fixed = TRUE)
+  expect_match(h, "AWS のキーの有効期限が切れています", fixed = TRUE)
+  expect_match(h, "「残りを送る」", fixed = TRUE)
+  expect_no_match(h, "The connection", fixed = TRUE)
+  # nothing got through: "stopped"; another reason: the error file's sentence
+  d2 <- jobs_stopped_study(rep("stopped", 3L), c("error: timed out after 600 s", "", ""))
+  j2 <- tfl_ai_api_jobs(d2)
+  expect_identical(j2$why, "other")
+  h2 <- as.character(.ai_jobs_table(j2, d2, shiny::NS("ai"), identity))
+  expect_match(h2, ">stopped<", fixed = TRUE)
+  expect_no_match(h2, "partly stopped|>done<")
+  expect_match(h2, "error: timed out after 600 s", fixed = TRUE)
+  # a job with nothing stopped: as before, no line under it
+  j3 <- tfl_ai_api_jobs(jobs_view_study("done"))
+  expect_true(is.na(j3$why) && is.na(j3$reason))
+  h3 <- as.character(.ai_jobs_table(j3, d, shiny::NS("ai"), identity))
+  expect_match(h3, ">done<", fixed = TRUE)
+  expect_no_match(h3, "ai-jobs-why-row", fixed = TRUE)
+})
+
+test_that("a rest to send: 'Send the rest' is the filled button, 'Send to the AI' the outlined one", {
+  can <- list(n = 6L, conn = list(name = "sso"), before = TRUE, runs = FALSE, rest = character(), why = "")
+  tag <- function(id) regmatches(h, regexpr(sprintf("<button[^>]*id=\"ai-%s\"[^>]*>", id), h))
+  h <- as.character(.ai_jobs_buttons(can, shiny::NS("ai"), identity))
+  expect_match(tag("api_send"), "btn-primary", fixed = TRUE)
+  expect_no_match(tag("api_send"), "btn-outline-primary", fixed = TRUE)
+  expect_no_match(h, "api_rest", fixed = TRUE)
+  can$rest <- c("r-2", "r-3")
+  h <- as.character(.ai_jobs_buttons(can, shiny::NS("ai"), identity))
+  expect_match(tag("api_rest"), "btn-primary", fixed = TRUE)
+  expect_no_match(tag("api_rest"), "btn-outline-primary", fixed = TRUE)
+  expect_match(tag("api_send"), "btn-outline-primary", fixed = TRUE)
+})
