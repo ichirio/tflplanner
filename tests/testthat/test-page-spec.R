@@ -318,3 +318,52 @@ test_that("the paper card: paper, orientation, font, size; then the four margins
   n <- function(x) lengths(regmatches(x, gregexpr('data-arg="font_table"', x, fixed = TRUE)))
   expect_identical(n(h2), n(h))
 })
+
+test_that("a page value its function refuses is marked, kept as typed, and said by the sample", {
+  skip_on_cran()
+  home <- local_home()
+  s <- suppressMessages(sample_study_copy(home))
+  sp <- .pgs_spec(s$planner)
+  # nothing in the sample study is refused
+  for (id in s$planner$outputs$output_id) {
+    expect_length(.pgs_problems(sp, id), 0L)
+  }
+  # (a width the template fills in is not judged, one typed over it is)
+  w <- "rtf_figures:width_twips"
+  expect_identical(.pgs_arg(sp, "F-14-2-4", "rtf_figures", "width_twips")$value, "{panels_fit}")
+  expect_named(.pgs_problems(sp, "F-14-2-4", "figure", stats::setNames(list("{panels_fit}"), w)), w)
+  f <- .pgs_field("rtf_page", "margin_top_in")
+  expect_identical(vapply(c("-1", "abc", "0", "0.5", "", "(none)"), function(v) .pgs_bad_text(f, v), NA,
+                          USE.NAMES = FALSE), c(TRUE, TRUE, TRUE, FALSE, FALSE, FALSE))
+  expect_false(.pgs_bad_text(.pgs_field("rtf_style", "row_height_twips"), "0"))
+  expect_true(.pgs_bad_text(.pgs_field("rtf_style", "row_height_twips"), "1.5"))
+  shiny::testServer(server_for("SAMPLE-01"), {
+    rv <- session$userData$rv
+    session$setInputs(target = "T-14-1-1", nav = "make", step = "page")
+    edit <- function(fn, arg, value) {
+      session$setInputs(pg_edit = list(kind = "arg", fn = fn, arg = arg, value = value, n = runif(1)))
+    }
+    margin <- function() rv$p$spec$outputs[["T-14-1-1"]]$page$rtf_page$margin_top_in
+    expect_no_match(output$page_sample$html, "The page cannot be made from", fixed = TRUE)
+    edit("rtf_page", "margin_top_in", "abc")
+    expect_identical(margin(), "abc")
+    expect_match(output$page_sample$html, "The page cannot be made from", fixed = TRUE)
+    expect_match(output$page_sample$html, "(margin_top_in)", fixed = TRUE)
+    edit("rtf_page", "margin_top_in", "1")
+    expect_no_match(output$page_sample$html, "The page cannot be made from", fixed = TRUE)
+    # a size that cannot be written stays typed only, and is said too
+    before <- rv$p$spec$text
+    edit("rtf_style", "font_size_half_points", "big")
+    expect_identical(rv$p$spec$text, before)
+    expect_match(output$page_sample$html, "(font_size_half_points)", fixed = TRUE)
+    edit("rtf_style", "font_size_half_points", "9")
+    expect_no_match(output$page_sample$html, "The page cannot be made from", fixed = TRUE)
+  })
+})
+
+test_that("rtfreporter's values to insert are said in Japanese", {
+  d <- .pg_builtins()
+  d <- d[nzchar(d$description), , drop = FALSE]
+  s <- .strings()
+  expect_identical(setdiff(d$description, s$en[nzchar(s$ja)]), character())
+})

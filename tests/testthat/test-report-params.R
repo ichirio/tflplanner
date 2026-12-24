@@ -196,8 +196,11 @@ test_that("a template report's set written from the report list or step 1 stays 
 
 test_that("2-2-2-2, 2-2-2-3 a template report copied or renamed keeps its template, col_header and set through a save (#1203 G7)", {
   s <- rp_sample()
-  ch <- list(list(line = "1", cols = "row_label", span = NA, text = "Visit"),
-             list(line = "1", cols = ".values", span = "each", text = "{col1} (N={n})"))
+  # (a line for the arms, one for the value and its change: a header without
+  # one of the table's column variables is refused, tflspec SR1402)
+  ch <- list(list(line = "1", cols = ".values", span = "TRT01A", text = "{col1} (N={n})"),
+             list(line = "2", cols = "row_label", span = NA, text = "Visit"),
+             list(line = "2", cols = ".values", span = "each", text = "{col}"))
   tpl <- list(name = "tflspec_v1/t_by_visit", from = "ADVS", param = "SYSBP", by = "TRT01A",
               col_header = ch)
   p <- add_output(s$planner, "T-ZZ-1", "By visit", template = tpl, population = "SAF")
