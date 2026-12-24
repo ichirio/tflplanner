@@ -32,9 +32,8 @@ explain in more detail.}
 \code{tfl_ai_api_ask()}: invisibly, a list: \code{reply} (the text),
 \code{answer} (the answer suggested, \code{NA} when none), \code{input_tokens},
 \code{output_tokens}, \code{cost_usd} (\code{NA}: no price for the model).  With
-\code{dry_run = TRUE} a list: \code{tokens} (the input, estimated), \code{cost_usd}
-(its list price) and \code{cost_again_usd} (asked again within the
-cache's minutes).  An error of the connection stops with its words, as
+\code{dry_run = TRUE} a list: \code{tokens} (the input, estimated) and \code{shared}
+(of them the shared text's).  An error of the connection stops with its words, as
 \code{\link[=tfl_ai_api_connection_test]{tfl_ai_api_connection_test()}}'s; the talk stays as it was.
 
 \code{tfl_ai_api_asks()}: a data frame, a row a turn of every talk:

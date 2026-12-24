@@ -2,34 +2,6 @@
 # the questions' form (6-6-6-1).  The study, the key and the mock transport:
 # helper-ai-api.R.  No request leaves the PC.
 
-ask_question <- paste0(
-  "Q1 [demographics-1] T-14-1-1: 投与群はどちらの変数で分けますか。\n",
-  "  where: シェル T-DM の 3 行目: 「by treatment」\n    SAP 5.5: \"as treated\"\n",
-  "  choices: (a) TRT01A: 列の (N) が実投与の人数になる; (b) TRT01P: 列の (N) が割付の人数になる\n",
-  "  -- default taken: TRT01A")
-
-ask_study <- function(question = ask_question, env = parent.frame()) {
-  d <- api_study(env)
-  dir.create(file.path(d, "ai", "api"), showWarnings = FALSE)
-  put_question(d, question)
-  d
-}
-put_question <- function(d, question) {
-  yaml::write_yaml(list(request = "demographics-1", questions = list(
-    list(id = "Q1", text = question, blocker = grepl("BLOCKER", question)))),
-    file.path(d, "ai", "api", "questions-demographics-1.yml"))
-}
-ask_mock <- function(replies, env = parent.frame()) {
-  seen <- new.env()
-  seen$bodies <- list()
-  withr::local_options(tflplanner.ai_api_transport = function(connection, body) {
-    seen$bodies[[length(seen$bodies) + 1L]] <- body
-    replies[[min(length(seen$bodies), length(replies))]]
-  }, .local_envir = env)
-  seen
-}
-said <- function(m) paste(vapply(m$content, function(b) b$text, ""), collapse = "\n")
-
 test_that("6-6-6-5, 6-6-6-5-1: a talk of two turns: what is sent, kept and billed; nothing answered by it", {
   skip_on_cran()
   skip_if_not_installed("haven")
@@ -113,14 +85,18 @@ test_that("6-6-6-5: errors stop with their words, the talk stays; a dry run and 
   n <- length(seen$bodies)
   est <- tfl_ai_api_ask(d, "Q1", connection = "claude", dry_run = TRUE)
   expect_gt(est$tokens, 1000)
-  expect_gt(est$cost_usd, 5 * est$cost_again_usd)
+  # 6-6-5-1: no cost before a send
+  expect_named(est, c("tokens", "shared"))
   expect_error(tfl_ai_api_ask(d, "Q9", connection = "claude"), "No question Q9", fixed = TRUE)
   expect_error(tfl_ai_api_ask(d, "Q1", " ", connection = "claude"), "`text`", fixed = TRUE)
   expect_length(seen$bodies, n)
-  # a model with no price: tokens, no USD
-  tfl_ai_api_connection_save("gw", "other", endpoint = "http://127.0.0.1:9/v1/messages", auth = "bearer",
+  # a model with no price: the reply's cost is not known, not 0
+  tfl_ai_api_connection_save("gw", "other", endpoint = "http://127.0.0.1:9/v1/messages", auth = "x-api-key",
                              model = "own-model")
-  expect_identical(tfl_ai_api_ask(d, "Q1", connection = "gw", dry_run = TRUE)$cost_usd, NA_real_)
+  ask_mock(list(list(status = 200L, body = list(model = "own-model", content = list(list(type = "text", text = "x")),
+                                                usage = list(input_tokens = 3L, output_tokens = 1L)))))
+  expect_identical(tfl_ai_api_ask(d, "Q1", connection = "gw")$cost_usd, NA_real_)
+  expect_identical(tfl_ai_api_questions(d)$ask_cost_usd, NA_real_)
 })
 
 test_that("6-6-1-18-6: in the background: asking, then the reply or the error, a dead process said", {

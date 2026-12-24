@@ -11,6 +11,10 @@
 #  tfl_ai_api_run() sends them (.ai_api_system(): the same bytes, so a cache
 #  still warm is read), the request's file, the question and the talk so
 #  far.  Nothing else is read for it: no draft, no data, no result.
+#
+#  Later, perhaps: the shared text cut down for this to the request's shells
+#  and the parts of the SAP it names -- cheaper when the cache is cold, but
+#  other bytes than the job's, so a running job's cache is then not read.
 
 .ai_api_ask_max_tokens <- 8000L
 .ai_api_ask_explain <- "Explain this question to me in more detail."
@@ -86,21 +90,12 @@
   .ai_api_body(conn, .ai_api_system(study_dir, reqs$type[at]), messages, "medium", .ai_api_ask_max_tokens)
 }
 
-# What asking takes, estimated, nothing sent: the input's tokens, its list
-# price now (the shared text written to the cache) and again within the
-# cache's minutes (read from it); NA for a model with no price.  The reply
-# comes on top.
+# What asking takes, estimated, nothing sent: the input's tokens, of them the
+# shared text's.  No cost before a send (6-6-5-1).
 .ai_api_ask_estimate <- function(conn, body) {
   shared <- .ai_api_tokens(vapply(body$system, function(b) b$text, ""))
   own <- .ai_api_tokens(unlist(lapply(body$messages, function(m) lapply(m$content, function(b) b$text))))
-  usd <- function(...) {
-    u <- c(input = 0, output = 0, cache_write = 0, cache_read = 0)
-    n <- c(...)
-    u[names(n)] <- n
-    .ai_api_cost(conn$model, u)
-  }
-  list(tokens = shared + own, cost_usd = usd(cache_write = shared + own),
-       cost_again_usd = usd(cache_read = shared, cache_write = own))
+  list(tokens = shared + own, shared = shared)
 }
 
 # The person's own text: trimmed, a subject's ID in it hidden as in every
@@ -148,9 +143,8 @@
 #' @return `tfl_ai_api_ask()`: invisibly, a list: `reply` (the text),
 #'   `answer` (the answer suggested, `NA` when none), `input_tokens`,
 #'   `output_tokens`, `cost_usd` (`NA`: no price for the model).  With
-#'   `dry_run = TRUE` a list: `tokens` (the input, estimated), `cost_usd`
-#'   (its list price) and `cost_again_usd` (asked again within the
-#'   cache's minutes).  An error of the connection stops with its words, as
+#'   `dry_run = TRUE` a list: `tokens` (the input, estimated) and `shared`
+#'   (of them the shared text's).  An error of the connection stops with its words, as
 #'   [tfl_ai_api_connection_test()]'s; the talk stays as it was.
 #'
 #'   `tfl_ai_api_asks()`: a data frame, a row a turn of every talk:
@@ -272,7 +266,7 @@ tfl_ai_api_asks <- function(study_dir) {
   talk$asking$created <- .proc_created(Sys.getpid())
   .ai_api_ask_write(inp$file, talk)
   tryCatch(tfl_ai_api_ask(inp$study_dir, inp$question, inp$text, connection = inp$connection), error = function(e) {
-    talk$error <- list(stage = e$stage %||% "other", text = inp$text,
+    talk$error <- list(at = format(Sys.time(), "%Y-%m-%d %H:%M"), stage = e$stage %||% "other", text = inp$text,
                        message = .ai_gate(inp$study_dir)(tflspec::.ai_one_line(conditionMessage(e))))
     if (length(e$status) && !is.na(e$status)) talk$error$status <- e$status
     talk$asking <- NULL
@@ -292,5 +286,5 @@ tfl_ai_api_asks <- function(study_dir) {
     isTRUE(difftime(Sys.time(), as.POSIXct(a$at), units = "secs") < 60)
   } else .ai_api_job_alive(a)
   list(turns = talk$turns %||% list(), asking = if (alive) a$text,
-       error = talk$error %||% if (!is.null(a) && !alive) list(stage = "gone", text = a$text, message = ""))
+       error = talk$error %||% if (!is.null(a) && !alive) list(at = a$at, stage = "gone", text = a$text, message = ""))
 }
