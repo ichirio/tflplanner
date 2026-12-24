@@ -17,8 +17,8 @@
   min_pct = "Minimum percentage to keep",
   min_pct_in = "Where minimum applies",
   event_count = "Number of events",
-  risk_diff = "Risk difference column",
-  risk_diff_arms = "Risk difference groups",
+  ref_group = "Control group",
+  compare = "Groups compared",
   risk_diff_method = "Risk difference interval method",
   risk_diff_cell = "Risk difference cell format",
   worst_var = "Worst-level variable",
@@ -42,12 +42,11 @@
   term = "Term variable",
   analysis_id = "Analysis ID",
   analysis_label = "Analysis label",
-  sort_by = "Column that orders terms",
+  sort_by = "How the rows are ordered",
   param = "Parameter",
   visit = "Visit",
   response = "Response variable",
   covariates = "Covariates",
-  ref = "Reference treatment group",
   continuous = "Continuous variables",
   categorical = "Categorical variables",
   labels = "Variable headings",
@@ -57,7 +56,6 @@
   # word for the same meaning in every template, #868)
   group = "Group",
   subgroups = "Subgroup variables",
-  comparison = "Group compared with reference",
   time = "Time variable",
   censor = "Censoring variable",
   event = "Event definition",
@@ -148,7 +146,7 @@
   worst_by = "Worst order by parameter",
   percent_of = "Percent of",
   missing_label = "Missing row label",
-  total_label = "All-subjects row label",
+  total_label = "Total column heading",
   page_by = "Variable that starts a page",
   header_n = "N= in the arm headings",
   page_heading = "Heading of each page",
@@ -222,7 +220,6 @@
   risktable_stats = "Risk table rows",
   risktable_labels = "Risk table row headings",
   summary_stats = "Summary table statistics",
-  summary_position = "Summary table corner",
   summary_labels = "Summary table headings",
   # (f_trend: the ARD's statistics drawn, the x axis, the N table)
   estimate = "Statistic drawn as the point",
@@ -261,6 +258,9 @@
   "The variables that divide the listing (by_break); the records are ordered by them first. Empty for one listing." =
     "Variables that divide the listing",
   "the Total column's heading" = "Total column heading",
+  # (missing_label: a row's label in t_summary and t_shift, a page's heading here)
+  "The heading of the last page of the subjects with no value of page_by." =
+    "Heading of the page of subjects with no value",
   # (analysis_ids: "of each depth" is t_hierarchy's; demog's and
   # t_summary's are per variable, t_shift's per parameter)
   "An analysis id for each variable; empty for the variable's name." = "Analysis ID of each variable",
