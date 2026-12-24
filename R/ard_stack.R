@@ -256,7 +256,9 @@ stack_n_twice <- function(a) {
     r <- a[i, ]
     if (!.is_blank(r$parent)) next
     d <- paste(if (.is_blank(r$dataset)) "" else r$dataset,
-               if (.is_blank(r$population_id)) "" else r$population_id, sep = "|")
+               if (.is_blank(r$population_id)) "" else r$population_id,
+               if (.is_blank(r$data)) "" else r$data,
+               if (.is_blank(r$where)) "" else r$where, sep = "|")
     if (.method_kw(r$method) %in% c("categorical", "subjects") && .is_blank(r$by) &&
         length(.split_bar(r$variables)) == 1L) {
       key[i] <- paste(d, .split_bar(r$variables))

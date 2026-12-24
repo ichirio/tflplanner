@@ -188,6 +188,8 @@ params:
     step: analysis
     tier: other
     description: Keep only the rows with at least this percentage; 0 keeps every row.
+      A row of an outer level (a class) goes when no term under it reaches the limit,
+      and keeps the count of all its records when it stays.
   min_pct_in:
     type: enum[any|all|total]
     input: pick
@@ -404,7 +406,8 @@ derive:
     if: "{page_by}"
     then: {max_rows: "{max_rows}", split: group_force, page_by: group1, heading: "{hierarchy_page_title}", heading_at: title}
     else: {max_rows: "{max_rows}", split: group_force}
-  hierarchy_g1: {if: "{page_by}", then: group2, else: group1}
+  # (the number of the outermost level's group: a page variable is group1)
+  hierarchy_g1_no: {if: "{page_by}", then: "2", else: "1"}
   hierarchy_page_sort: {if: "{page_by}", then: ["levels(group1)"]}
   hierarchy_args_page: {if: "{page_by}", then: ", page = \"{page_by}\"", else: ""}
   # the innermost level, the label column
@@ -419,7 +422,9 @@ derive:
   hierarchy_rd_on: {if: "{ref_group}", then: true}
   hierarchy_rd_compare: {join: "{compare}", sep: "\", \""}
   hierarchy_rd_compare_arg: {if: "{compare}", then: ", compare = \"{hierarchy_rd_compare}\"", else: ""}
-  hierarchy_rd_head: {if: "{hierarchy_rd_on}", then: {line: "1", cols: risk_diff, text: "Risk difference (%)\n(95% CI)"}}
+  # (the heading says the level of the limits: conf_level as a percent)
+  hierarchy_rd_pct: {percent: "{conf_level}"}
+  hierarchy_rd_head: {if: "{hierarchy_rd_on}", then: {line: "1", cols: risk_diff, text: "Risk difference (%)\n({hierarchy_rd_pct}% CI)"}}
   # the worst level (worst_var): the column keys the groups and the level;
   # the nested count's own call split by it (the study helper
   # ard_hierarchical_worst(), the program's call in place of
@@ -538,13 +543,16 @@ derive:
   # most frequent first, the label last; the count is the column
   # sort_column's, or all columns' total
   hierarchy_count: {if: "{sort_column}", then: "[{sort_column}]", else: ""}
-  hierarchy_outer_sort: {if: "{hierarchy_outer}", then: ["-n@{hierarchy_g1}{hierarchy_count}", "{hierarchy_g1}"]}
+  # (a pair of keys for every outer level, outer first: its own count, then its
+  # name, so that a level's rows stay under it however many levels there are)
+  hierarchy_outer_pairs: {each: "{hierarchy_outer}", from: "{hierarchy_g1_no}", to: ["-n@group{index}{hierarchy_count}", "group{index}"]}
+  hierarchy_outer_sort: {unique: "{hierarchy_outer_pairs}"}
   hierarchy_sort_freq:
     value: ["{hierarchy_page_sort}", .overall, "{hierarchy_outer_sort}", .depth, "-n{hierarchy_count}", label]
   # sort_by levels: the code list's order (the ARD's, a factor's levels),
   # else the letters': the rows as the ARD has them, the levels' own rows
   # before those under them
-  hierarchy_outer_levels: {if: "{hierarchy_outer}", then: ["{hierarchy_g1}"]}
+  hierarchy_outer_levels: {each: "{hierarchy_outer}", from: "{hierarchy_g1_no}", to: "group{index}"}
   hierarchy_sort_levels:
     value: ["{hierarchy_page_sort}", .overall, "{hierarchy_outer_levels}", .depth]
   hierarchy_sort: {if: "{sort_by}", is: levels, then: "{hierarchy_sort_levels}", else: "{hierarchy_sort_freq}"}

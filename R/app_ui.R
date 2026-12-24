@@ -853,6 +853,7 @@ app_ui <- function(lang = "en") {
                             if (identical(.rp_scroll_mode, "c")) shiny::tags$script(shiny::HTML(
                               "$(function() { document.body.classList.add('rp-scroll-c'); });")),
                             shiny::tags$script(shiny::HTML(.fit_js)),
+                            shiny::tags$script(shiny::HTML(.keep_typing_js)),
                             shiny::tags$script(shiny::HTML(.unsaved_js)),
                             shiny::tags$script(shiny::HTML(.modal_scroll_js)),
                             shiny::tags$style(shiny::HTML(.dlg_mark_css)),
@@ -1099,7 +1100,7 @@ app_ui <- function(lang = "en") {
     # the review of the whole definition (#288): what cannot be used, what
     # is probably wrong, what to set by hand -- a click goes to it
     bslib::nav_panel(
-      t("Review"), value = "review",
+      t("Check"), value = "review",
       review_ui("review", lang)),
 
     bslib::nav_panel(
@@ -1157,7 +1158,7 @@ app_ui <- function(lang = "en") {
       # (the definition's check, as the programs read it, is the Review
       # tab's now)
       bslib::card(
-        bslib::card_header(t("Log")),
+        bslib::card_header(shiny::textOutput("log_title", inline = TRUE)),
         shiny::div(class = "rp-code", shiny::verbatimTextOutput("log")))),
 
     bslib::nav_item(shiny::uiOutput("open_study_id")),

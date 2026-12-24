@@ -22,7 +22,7 @@
 # the number at risk, the linetypes, the colours, the legend's box) are
 # cards with a `when:` or whose argument is a derived value that is nothing
 # when the part is off: the card drops with it.  No R in `derive:` (spec
-# 6-8-6).  The summary table inside the panel (summary_stats, empty by
+# 6-8-6).  The summary table (below the figure, or in a corner of the panel) (summary_stats, empty by
 # default: none, canon 12-11) is tfl_km_summary() on the ARD of its
 # analysis rows -- KM and EVENTS for the groups, COX only for a hazard
 # ratio, LOGRANK only for a p-value -- each placed only when asked for
@@ -349,8 +349,8 @@ params:
     default: []
     step: content
     tier: usual
-    description: "The statistics of the summary table inside the panel, in this order: per group (n, events, median, median_ci) a column each, the comparison (hr, hr_ci of each group against ref_group; pvalue, the log-rank test's) rows under the groups. Leave it out (the default) for no table, and no analysis for it."
-    help: {ja: "図の枠の中の要約の表に出す統計量（この順）。群ごとの統計量（n・events・median・median_ci）は 1 つずつ列に、比較（hr・hr_ci は各群と `ref_group` の群の比、pvalue は log-rank 検定）は群の下の行に出す。書かない時（既定）は、表も、そのための解析も作らない。"}
+    description: "The statistics of the summary table, in this order: per group (n, events, median, median_ci) a column each, the comparison (hr, hr_ci of each group against ref_group; pvalue, the log-rank test's) rows under the groups (below the figure: a column each, per group compared). Leave it out (the default) for no table, and no analysis for it."
+    help: {ja: "要約の表に出す統計量（この順）。群ごとの統計量（n・events・median・median_ci）は 1 つずつ列に、比較（hr・hr_ci は各群と `ref_group` の群の比、pvalue は log-rank 検定）は、図の下（既定）では比べる群ごとの列に、パネルの隅では群の下の行に出す。書かない時（既定）は、表も、そのための解析も作らない。"}
   ref_group:
     type: level
     input: pick
@@ -358,8 +358,29 @@ params:
     step: analysis
     tier: usual
     label: {en: "Control group", ja: "対照群"}
-    description: "The group the summary's hazard ratios (hr, hr_ci) are against, each from the records of that group and this one; required with them, no default - an arm no record has stops the report, naming the groups the data have. The log-rank p-value needs none. The order of the groups in the legend does not change."
-    help: {ja: "要約のハザード比（hr・hr_ci）の対照群。各群のハザード比は、その群と対照群のレコードだけで求める。hr か hr_ci がある時は必須で、デフォルトはない。データにない群を指定すると、データにある群を示して止まる。log-rank 検定の p 値には要らない。凡例の群の順は変えない。"}
+    description: "The control group of the summary's hazard ratios (hr, hr_ci) and p-values (pvalue): each compared group against it, from the records of that group and this one. Required for hr and hr_ci, no default; a group no record has stops the report, naming the groups the data have. With pvalue alone: written - one log-rank test of each group against it; not written - the one test of all the groups. The order of the groups in the legend does not change."
+    help: {ja: "要約のハザード比（hr・hr_ci）と p 値（pvalue）の対照群。比べる群ごとに、その群と対照群のレコードだけで求める。hr か hr_ci がある時は必須で、デフォルトはない。データにない群を指定すると、データにある群を示して止まる。pvalue だけの時は、書けば各群と対照群の log-rank 検定を 1 つずつ、書かなければ全部の群の検定を 1 つ。凡例の群の順は変えない。"}
+  compare:
+    type: list<level>
+    input: pick
+    choices: levels(from_args(by))
+    ordered: true
+    default: ~
+    step: analysis
+    tier: usual
+    label: {en: "Groups compared", ja: "比べる群"}
+    description: "The groups compared with the control group (ref_group): the summary's hazard ratios and p-values, each from the records of that group and the control group; in this order. Not written - every other group. A group the data lack, or the control group itself, stops the report, naming the groups. The curves and the table's n, events and medians keep every group. Needs ref_group."
+    help: {ja: "`ref_group` と比べる群（要約のハザード比と p 値）。この順に並ぶ。書かない時は、対照群以外のすべての群。データにない群や対照群そのものを書くと、群を示して止まる。曲線と、表の n・events・median は全部の群のまま。`ref_group` が要る。"}
+  ties:
+    type: enum[efron|breslow|exact]
+    input: pick
+    choices: fixed
+    default: efron
+    step: analysis
+    tier: other
+    label: {en: "Tied event times", ja: "同時刻のイベントの扱い"}
+    description: "How the Cox models treat event times that are tied: efron (the default), breslow or exact; the same for every comparison."
+    help: {ja: "Cox モデルで同じ時刻のイベント（タイ）をどう扱うか。efron（既定）、breslow、exact。どの比較にも同じ方法を使う。"}
   strata:
     type: list<column>
     input: pick
@@ -380,13 +401,15 @@ params:
     description: "The decimals of the summary table's statistics; one left out keeps its default. A p-value below the last decimal is shown as <0.0001 (4 decimals)."
     help: {ja: "要約の表の統計量の小数の桁。書かない統計量は既定の桁。最後の桁より小さい p 値は、`<0.0001`（4 桁の時）と示す。"}
   summary_position:
-    type: enum[top_right|top_left|bottom_right|bottom_left]
+    type: enum[below|top_right|top_left|bottom_right|bottom_left]
     input: pick
     choices: fixed
-    default: bottom_left
+    default: below
     step: content
     tier: other
-    description: The corner of the panel the summary table takes.
+    label: {en: "Summary table position", ja: "要約の表の位置"}
+    description: Where the summary table is put - below (the default) the figure, last, under the numbers at risk, so that it hides no curve, or in a corner of the panel (top_right, top_left, bottom_right, bottom_left).
+    help: {ja: "要約の表を置く位置。既定の below は、図の一番下（リスク集合の数の下）に置くので、曲線を隠さない。top_right、top_left、bottom_right、bottom_left は、パネルの隅に置く。"}
   summary_labels:
     type: map<enum[n|events|median|median_ci|hr|hr_ci|pvalue],string>
     input: table
@@ -405,10 +428,19 @@ derive:
   # adtte_sub's steps: the time in the unit, and, for a comparison, the
   # check that there are two groups or more (SR0940)
   # and, for a hazard ratio, that ref_group is one of the groups (SR1391)
-  rec_ref: {if: "{use_cox}", then: ' |> tfl_check_ref("{by}", "{ref_group}", arg = "ref_group")', else: ""}
+  # (and the compared groups, when given: groups of the data, none the reference itself)
+  use_ref: {first: ["{use_cox}", "{ref_group}"]}
+  compare_text: {join: "{compare}", sep: "\", \""}
+  compare_arg: {if: "{compare}", then: ', compare = c("{compare_text}")', else: ""}
+  rec_ref: {if: "{use_ref}", then: ' |> tfl_check_ref("{by}", "{ref_group}", arg = "ref_group"{compare_arg})', else: ""}
   rec_then: {if: "{use_compare}", then: 'tte_time("{time_unit}") |> tfl_check_groups("{by}", why = "The summary''s hr, hr_ci and pvalue compare the groups: take them out of summary_stats."){rec_ref}', else: 'tte_time("{time_unit}")'}
   # (check: a hazard ratio without its reference group)
   cox_no_ref: {if: "{ref_group}", then: "", else: "{use_cox}"}
+  compare_no_ref: {if: "{ref_group}", then: "", else: "{compare}"}
+  # (the compared groups only: the others are out of the comparisons' data)
+  cmp_keep: {if: "{compare}", then: 'dplyr::filter({by} %in% c("{ref_group}", "{compare_text}")) |> ', else: ""}
+  ties_args: {if: "{ties}", is: efron, then: "", else: ', method.args = list(ties = "{ties}")'}
+  lr_pairs: {if: "{ref_group}", then: ', .pairs = "{ref_group}"', else: ""}
   # the comparisons: their reference group, and the strata of their models
   cmp_groups: {if: "{ref_group}", then: 'relevel(droplevels(as.factor({by})), ref = "{ref_group}")', else: 'droplevels(as.factor({by}))'}
   strata_text: {join: "{strata}", sep: ", "}
@@ -424,7 +456,16 @@ derive:
   y_label_survival: {if: "{y_type}", is: survival, then: Survival Probability}
   y_label_risk: {if: "{y_type}", is: risk, then: Cumulative Probability}
   y_title_text: {last: ["{y_label_survival}", "{y_label_risk}", "{y_label}"]}
-  y_title: {wrap: "{y_title_text}", width: "{axis_title_width}"}
+  # with the summary table below the figure the panel is low (about 170 px
+  # of a page): the y title wraps at the smaller of `axis_title_width` and 25
+  # characters, so that the longest usual one ("Probability of
+  # progression-free survival") is two lines; a smaller width stays
+  # (min of the two: no `min:` in derive, the values up to 25 are listed)
+  y_width_small: {if: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25], has: "{axis_title_width}", then: "{axis_title_width}", else: 25}
+  y_width_summary: {if: "{use_summary}", then: "{y_width_small}"}
+  y_width_below: {if: "{summary_position}", is: below, then: "{y_width_summary}"}
+  y_width: {last: ["{axis_title_width}", "{y_width_below}"]}
+  y_title: {wrap: "{y_title_text}", width: "{y_width}"}
   # the axes: the y axis's breaks (the figure style's step when none are
   # given), in % when asked for; the time from 0 to x_max, when it is given
   y_break_text: {join: "{y_breaks}", sep: ", "}
@@ -487,7 +528,10 @@ derive:
 check:
   - fail: {value: "{cox_no_ref}"}
     args: [ref_group]
-    message: "needs ref_group for hr and hr_ci: give the reference group, one of the values of {by}."
+    message: "needs ref_group for hr and hr_ci: give the control group, one of the values of {by}."
+  - fail: {value: "{compare_no_ref}"}
+    args: [compare]
+    message: "compare needs ref_group: give the control group, one of the values of {by}."
 data:
   - id: adsl_sub
     from: "{subject_from}"
@@ -504,7 +548,7 @@ data:
   # the first group with subjects)
   - id: adtte_cmp
     from: adtte_sub
-    then: !r 'dplyr::mutate({by} = {cmp_groups})'
+    then: !r '{cmp_keep}dplyr::mutate({by} = {cmp_groups})'
     when: "{use_compare}"
 analysis:
   # the curves (an object of the report, not in its ARD)
@@ -538,13 +582,13 @@ analysis:
     label: Hazard ratio of each group against the reference
     method: regression
     data: adtte_cmp
-    args: !r 'formula = survival::Surv({time}, {censor} == 0) ~ {cmp_terms}, method = "coxph", package = "survival", exponentiate = TRUE, conf.level = {conf_level}, .pairs = "{ref_group}"'
+    args: !r 'formula = survival::Surv({time}, {censor} == 0) ~ {cmp_terms}, method = "coxph", package = "survival", exponentiate = TRUE, conf.level = {conf_level}, .pairs = "{ref_group}"{ties_args}'
     when: "{use_cox}"
   - id: LOGRANK
     label: Log-rank test of the groups
     method: logrank
     data: adtte_cmp
-    args: !r 'formula = survival::Surv({time}, {censor} == 0) ~ {cmp_terms}'
+    args: !r 'formula = survival::Surv({time}, {censor} == 0) ~ {cmp_terms}{lr_pairs}'
     post: !r "{logrank_post}"
     when: "{use_logrank}"
 content:
@@ -622,13 +666,14 @@ content:
   - theme: {legend.background: !r 'element_rect(colour = "black", fill = "white", linewidth = 0.3)'}
     id: legend_box
     when: {legend_position: inside}
-  - tfl_km_summary: {ard: !r ard, stats: "{summary_stats}", labels: "{summary_labels}", conf_level: "{conf_level}", formats: "{formats}", position: "{summary_position}", size: !r 'tfl_num("risk_text_size", "km")', group_labels: !r 'tfl_code_labels("{by}")'}
-    id: summary
-    when: "{use_summary}"
   # (the groups' rows by their labels in the report's code list: the scale of the table's theme)
   - add_risktable: {risktable_stats: "{risk_cells}", stats_label: "{risk_headings}", times: "{x_breaks}", size: !r 'tfl_num("risk_text_size", "km")', theme: !r 'list(theme_risktable_default(), scale_y_discrete(labels = tfl_code_labels("{by}")))'}
     id: risktable
     when: "{risktable}"
+  # (last before the image: with its position below, the plot is built as it stands, risk table and all, and the table is stacked under it)
+  - tfl_km_summary: {ard: !r ard, stats: "{summary_stats}", labels: "{summary_labels}", conf_level: "{conf_level}", formats: "{formats}", position: "{summary_position}", size: !r 'tfl_num("risk_text_size", "km")', group_labels: !r 'tfl_code_labels("{by}")'}
+    id: summary
+    when: "{use_summary}"
   - rtfplot: {render_dpi: 300}
     id: render
 page:
