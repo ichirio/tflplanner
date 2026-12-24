@@ -44,8 +44,9 @@ test_that("6-6-1-18, 6-6-1-18-5: a job's row -- start, state, n of N, results, q
     expect_match(h, "0.75", fixed = TRUE)
     expect_match(h, "ai/api/logs/20261218-100000", fixed = TRUE)
     expect_match(h, "After 20261217-090000", fixed = TRUE)
-    # read only: no button to send or stop, the lines for R
-    expect_no_match(h, "<button", fixed = TRUE)
+    # no requests written here: the send is off, with the reason; no stop; the lines for R
+    expect_match(h, "No requests yet", fixed = TRUE)
+    expect_no_match(h, "Stop the send", fixed = TRUE)
     expect_match(h, "tfl_ai_api_stop(", fixed = TRUE)
     expect_match(h, "tfl_ai_api_start(", fixed = TRUE)
   })
@@ -111,4 +112,78 @@ test_that("the job's folder opens from its row; a name not in the list opens not
   })
   expect_length(opened, 1L)
   expect_match(opened, "20261218-100000$")
+})
+
+# the buttons: tfl_ai_api_start() / _stop() as they are, only the job's
+# process mocked (nothing is sent)
+jobs_send_study <- function(env = parent.frame()) {
+  local_api_run_home(env)
+  d <- api_study(env)
+  tfl_ai_api_study_connection_set(d, "claude")
+  d
+}
+
+test_that("Send: off without a connection or requests, else a dialog first; one job for two clicks; stop while it runs", {
+  local_home()
+  d <- jobs_send_study()
+  spawned <- 0L
+  withr::defer(for (x in pxs) x$kill())
+  pxs <- list()
+  local_mocked_bindings(.ai_api_job_spawn = function(log, study_dir) {
+    spawned <<- spawned + 1L
+    px <- processx::process$new(file.path(R.home("bin"), "Rscript"), c("--vanilla", "-e", "Sys.sleep(60)"))
+    st <- .ai_api_job_read(log)
+    st$pid <- px$get_pid()
+    st$created <- format(.proc_created(st$pid), digits = 15)
+    .ai_api_job_write(log, st)
+    pxs[[length(pxs) + 1L]] <<- px
+    px
+  })
+  shiny::testServer(jobs_view_server(d), {
+    h <- as.character(output$api_jobs$html)
+    expect_match(h, "Send to the AI (tfl_ai_api_start)", fixed = TRUE)
+    expect_no_match(h, "disabled", fixed = TRUE)
+    # Send without the dialog's button: nothing goes out
+    session$setInputs(api_send_go = 1L)
+    expect_identical(spawned, 0L)
+    session$setInputs(api_send = 1L)
+    expect_identical(spawned, 0L)
+    suppressMessages(session$setInputs(api_send_go = 2L))
+    session$setInputs(api_send_go = 3L)
+    expect_identical(spawned, 1L)
+    d1 <- session$userData$jobs$jobs()
+    expect_identical(nrow(d1), 1L)
+    expect_identical(d1$state, "running")
+    h <- as.character(output$api_jobs$html)
+    expect_match(h, "disabled", fixed = TRUE)
+    expect_match(h, "A send is going on.", fixed = TRUE)
+    suppressMessages(session$setInputs(api_stop = 1L))
+    expect_identical(session$userData$jobs$jobs()$state, "cancelled")
+    # what the stopped job left can be sent
+    expect_match(as.character(output$api_jobs$html), "Send the rest (rest = TRUE)", fixed = TRUE)
+  })
+})
+
+test_that("Send is off, with the reason, for a study without a connection", {
+  local_home()
+  local_api_run_home()
+  d <- api_study()
+  shiny::testServer(jobs_view_server(d), {
+    h <- as.character(output$api_jobs$html)
+    expect_match(h, "No connection is chosen for this study yet.", fixed = TRUE)
+    expect_match(h, "disabled", fixed = TRUE)
+    session$setInputs(api_send = 1L, api_send_go = 1L)
+    expect_identical(nrow(session$userData$jobs$jobs()), 0L)
+  })
+})
+
+test_that("the dialog: how many requests, where to, what is sent, and that a second send costs again", {
+  can <- list(n = 6L, conn = list(name = "claude", model = "m-1"), before = TRUE, rest = "r-1")
+  h <- as.character(.ai_jobs_modal(can, FALSE, identity, identity))
+  for (x in c("Requests: 6", "Connection: claude (model m-1)", "The API is sent:", "It costs once more")) {
+    expect_match(h, x, fixed = TRUE)
+  }
+  h <- as.character(.ai_jobs_modal(can, TRUE, identity, identity))
+  expect_match(h, "Requests: 1", fixed = TRUE)
+  expect_no_match(h, "It costs once more", fixed = TRUE)
 })
