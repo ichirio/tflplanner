@@ -280,14 +280,18 @@
     # (its step may still be to be drawn: looked for until it is there)
     session$sendCustomMessage("rp-into-view", to$field)
   })
-  # the report head's mark of the template: "Template: tflspec_v1/f_km"
+  # the report head's mark of the template: "Template: tflspec_v1/f_km", or
+  # "Report template: <name> (layout: <name>)"
   tpl_head_link <- function(id) {
     tp <- .tpl_of(rv$p, id)
     if (is.null(tp)) return(NULL)
+    # (one made on a layout names it, 2-4-5)
+    layout <- .tpl_layout_of(tp$name, .tpl_tree_rows(rv$study$path))
     shiny::tags$a(
       href = "#", class = "small",
       onclick = "Shiny.setInputValue('tpl_goto_card', Math.random(), {priority: 'event'}); return false;",
-      paste0(t("Template"), ": ", tp$name))
+      if (is.null(layout)) paste0(t("Template"), ": ", tp$name) else
+        sprintf(t("Report template: %s (layout: %s)"), tp$name, layout))
   }
   # a template report made a code one: the template's items, with the
   # study's defaults and the report's own over them, written into the

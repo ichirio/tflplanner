@@ -150,6 +150,23 @@
 # series, several joined by " + " ("page_small + style_table")
 .tpl_name_shown <- function(name) gsub("+", " + ", sub("^[^/]*/", "", name), fixed = TRUE)
 
+# The layout template a report template is made on (spec 2-4-5): the last
+# one with processing of the chain of its `extends:`, up from `name`; NULL
+# for a layout itself, a style, several templates, or a chain that has two
+# parents, is not found or goes round (the add dialog marks those).
+.tpl_layout_of <- function(name, rows = .tpl_tree_rows()) {
+  seen <- name
+  repeat {
+    at <- match(seen[[length(seen)]], rows$name)
+    if (is.na(at)) return(NULL)
+    up <- rows$parents[[at]]
+    if (!length(up)) break
+    if (length(up) > 1L || up %in% seen) return(NULL)
+    seen <- c(seen, up)
+  }
+  if (length(seen) > 1L) seen[[length(seen)]]
+}
+
 # The list of one kind of report (spec 2-4-7-1): a row a line, in the order
 # shown -- group (the kind, "other", then "page_look" at the bottom: the
 # templates with processing above, the styles last, 2-4-7-1), name, label,

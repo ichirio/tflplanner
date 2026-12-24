@@ -176,3 +176,23 @@ test_that("2-4-7-3: a style's line says it is one (the page waits for a template
   expect_match(h, '&quot;name&quot;:&quot;t_summary&quot;[^>]*&quot;style&quot;:false', perl = TRUE)
   expect_false(grepl("modal_how", .tpl_js, fixed = TRUE))
 })
+
+test_that("2-4-5: a report template's layout is the top of its chain; none for a layout, a style or a chain that cannot be read", {
+  rows <- tree_rows(
+    list(name = "s/style_table", style = "content", kinds = "table"),
+    list(name = "s/t_summary", kinds = "table"),
+    list(name = "s/t_dm", kinds = "table", parents = "s/t_summary"),
+    list(name = "s/t_dm_sub", kinds = "table", parents = "s/t_dm"),
+    list(name = "s/two", kinds = "table", parents = c("s/t_summary", "s/t_dm")),
+    list(name = "s/lost", kinds = "table", parents = "s/gone"),
+    list(name = "s/a", kinds = "table", parents = "s/b"),
+    list(name = "s/b", kinds = "table", parents = "s/a"))
+  expect_identical(.tpl_layout_of("s/t_dm", rows), "s/t_summary")
+  expect_identical(.tpl_layout_of("s/t_dm_sub", rows), "s/t_summary")
+  for (n in c("s/style_table", "s/t_summary", "s/two", "s/lost", "s/a", "s/page+style")) {
+    expect_null(.tpl_layout_of(n, rows))
+  }
+  # (the series as installed: its styles are no layout)
+  expect_identical(.tpl_layout_of("tflspec_v1/t_dm_baseline"), "tflspec_v1/t_summary")
+  expect_null(.tpl_layout_of("tflspec_v1/t_survival"))
+})
