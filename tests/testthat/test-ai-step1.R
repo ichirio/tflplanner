@@ -158,11 +158,16 @@ test_that("a study opened in the tab: step 1 filled from ai/step1.yml, a path go
     expect_identical(sent$adam_dir$value, abs("data", "adam"))
     expect_identical(sent$adam_spec$value, abs("docs", "define.xml"))
     expect_identical(sent$language$selected, "English")
-    expect_false(sent$templates$value)
+    # (6-3-3-4-1: the screen has no "templates" choice; a FALSE kept from before is not shown)
+    expect_null(sent$templates)
     expect_identical(sent$agent_reads$selected, "adam")
     expect_identical(sent$agent_max_reads$value, 7L)
     expect_identical(sent$toc_sheet$selected, "TOC")
     expect_identical(sent$sheets$selected, "Notes")
+    # (6-3-3-4-1: and the next request from this screen has templates = TRUE, not the kept FALSE)
+    dir.create(file.path(s$path, "ai"), showWarnings = FALSE)
+    session$setInputs(`ai-read` = 3L)
+    expect_true(.ai_step1_read(s$path)$templates)
     # (the docs list shows the file that is not there, flagged)
     html <- output[["ai-ref_list"]]$html
     expect_match(html, "SAP.pdf", fixed = TRUE)
@@ -190,7 +195,7 @@ test_that("the dry run keeps step 1 in ai/step1.yml first; a study with no ai/ w
     adam <- normalizePath(adam, "/")
     session$setInputs(`ai-study_mode` = "open", `ai-toc_path` = toc, `ai-shell_paths` = "",
                       `ai-adam_dir` = adam, `ai-adam_spec` = "", `ai-toc_sheet` = "",
-                      `ai-language` = "Japanese", `ai-templates` = FALSE,
+                      `ai-language` = "Japanese",
                       `ai-agent_reads` = "workbook", `ai-agent_max_reads` = 4L)
     # (no ai/ folder yet: the dry run writes nothing into the study)
     session$setInputs(`ai-read` = 1L)
@@ -202,7 +207,7 @@ test_that("the dry run keeps step 1 in ai/step1.yml first; a study with no ai/ w
     expect_identical(y$toc, normalizePath(toc, "/"))
     expect_identical(y$adam, adam)
     expect_identical(y$language, "Japanese")
-    expect_false(y$templates)
+    expect_true(y$templates)  # (6-3-3-4-1: a request from the screen always has templates = TRUE)
     expect_identical(y$agent_reads, "workbook")
     expect_identical(y$agent_max_reads, 4L)
     txt <- readLines(file.path(s$path, "ai", "step1.yml"))
@@ -228,7 +233,7 @@ test_that("a new study: step 1 held until the requests are written, then kept in
     session$setInputs(`ai-study_mode` = "new", `ai-new_id` = "NEW-3", `ai-new_title` = "Three",
                       `ai-new_series` = test_series,
                       `ai-toc_path` = toc, `ai-shell_paths` = "", `ai-adam_dir` = adam,
-                      `ai-adam_spec` = "", `ai-language` = "English", `ai-templates` = TRUE,
+                      `ai-adam_spec` = "", `ai-language` = "English",
                       `ai-agent_reads` = "adam", `ai-agent_max_reads` = 2L, `ai-max_levels` = 15)
     session$setInputs(`ai-read` = 1)
     dir <- file.path(studies_root(), "NEW-3")
@@ -287,7 +292,7 @@ test_that("a study opened in the tab: step 1 filled from the ai/prepare.yml tfls
     expect_identical(sent$toc_path$value, normalizePath(p$toc, "/"))
     expect_identical(sent$adam_dir$value, normalizePath(p$adam, "/"))
     expect_identical(sent$language$selected, "Japanese")
-    expect_false(sent$templates$value)
+    expect_null(sent$templates)  # (6-3-3-4-1: a kept FALSE is not shown: no such choice on the screen)
     expect_identical(sent$agent_reads$selected, c("workbook", "adam"))
     expect_identical(sent$agent_max_reads$value, 6L)
     expect_match(output[["ai-step1_note"]]$html, "ai/prepare.yml", fixed = TRUE)
@@ -357,7 +362,7 @@ test_that("a rewrite of the requests starts from the filled fields (the file's v
     session$setInputs(`ai-study_mode` = "open", `ai-toc_path` = normalizePath(p$toc, "/"),
                       `ai-shell_paths` = "", `ai-adam_dir` = normalizePath(p$adam, "/"),
                       `ai-adam_spec` = "", `ai-toc_sheet` = "", `ai-language` = "English",
-                      `ai-templates` = TRUE, `ai-agent_reads` = "adam", `ai-agent_max_reads` = 9L)
+                      `ai-agent_reads` = "adam", `ai-agent_max_reads` = 9L)
     session$setInputs(`ai-read` = 1)
     session$setInputs(`ai-write` = 1)
     session$setInputs(`ai-write_ok` = 1)
