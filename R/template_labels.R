@@ -168,7 +168,7 @@
   stats = "Summary statistics rows",
   split_at = "Time point that starts a second column block",
   favours = "Favours labels",
-  x_breaks = "Hazard ratio axis ticks",
+  x_breaks = "X axis ticks",
   axis_title_width = "Axis title width",
   size_by_n = "Point size by subjects",
   bold_headings = "Bold subgroup headings",

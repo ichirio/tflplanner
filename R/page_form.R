@@ -425,7 +425,7 @@ $(document).on('shiny:value', function(e) {
                         placeholder = t("NAME"), style = "max-width: 10rem"),
       shiny::tags$input(type = "text", class = "form-control form-control-sm pg-new-value",
                         placeholder = t("its text")),
-      shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary py-0 pg-token-add",
+      shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary py-0 text-nowrap flex-shrink-0 pg-token-add",
                          t("Add"))))
 }
 
