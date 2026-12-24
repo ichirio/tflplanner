@@ -58,7 +58,6 @@
 "To rebuild only this request","この依頼だけ作り直す"
 "Only when the shells are not in the TOC workbook; several can be given.","シェルが TOC のブックにないときだけ。複数指定できます。"
 "Add to the earlier requests","前の依頼に追加する"
-"Use the templates","テンプレートを使う"
 "Workbook","元のブック"
 "Shells read from: %s","シェルを読むブック: %s"
 "A report is asked for already","すでに依頼済みの帳票があります"
