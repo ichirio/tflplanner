@@ -226,6 +226,8 @@ tfl_ai_decisions_write <- function(study_dir, x) {
     if (!k %in% names(x)) tflspec::.ard_stop(sprintf("tfl_ai_decisions_write(): the decisions have `%s`.", k))
   }
   if (!"source" %in% names(x)) x$source <- "person"
+  unlock <- .ai_decisions_lock(study_dir)
+  on.exit(unlock(), add = TRUE)
   f <- file.path(study_dir, "ai", "decisions.md")
   if (!file.exists(f)) {
     dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
@@ -253,7 +255,45 @@ tfl_ai_decisions_write <- function(study_dir, x) {
     lines <- c(lines, line)
     next_id <- next_id + 1L
   }
-  tflspec::.ai_write_text(c(old, lines), f)
+  .ai_decisions_put(c(old, lines), f)
+  invisible(f)
+}
+
+# decisions.md is read, changed and written by the person's R (an answer) and
+# by a send's own R (its defaults) at the same time: who changes it holds the
+# lock from the read to the write, so no line is lost.  A folder beside the
+# file, made in one step; a lock taken again by its holder is counted.  One
+# left by an R that ended (older than `old` seconds) is taken over.  Gives the
+# function that lets it go.
+.ai_lock_held <- new.env(parent = emptyenv())
+.ai_decisions_lock <- function(study_dir, wait = 30, old = 20) {
+  dir.create(file.path(study_dir, "ai"), recursive = TRUE, showWarnings = FALSE)
+  lock <- file.path(normalizePath(file.path(study_dir, "ai"), "/", mustWork = FALSE), ".decisions.lock")
+  n <- .ai_lock_held[[lock]] %||% 0L
+  end <- Sys.time() + wait
+  while (n == 0L && !dir.create(lock, showWarnings = FALSE)) {
+    age <- difftime(Sys.time(), file.mtime(lock), units = "secs")
+    if (!is.na(age) && age > old) unlink(lock, recursive = TRUE) else if (Sys.time() > end) {
+      stop("ai/decisions.md is being written by another R: nothing was changed. Try again.", call. = FALSE)
+    } else Sys.sleep(0.02)
+  }
+  .ai_lock_held[[lock]] <- n + 1L
+  function() {
+    k <- .ai_lock_held[[lock]] - 1L
+    .ai_lock_held[[lock]] <- k
+    if (k == 0L) unlink(lock, recursive = TRUE)
+    invisible()
+  }
+}
+
+# (written beside, then put in place: who reads it meanwhile has it whole)
+.ai_decisions_put <- function(lines, f) {
+  tmp <- tempfile("decisions", tmpdir = dirname(f), fileext = ".tmp")
+  tflspec::.ai_write_text(lines, tmp)
+  if (!isTRUE(suppressWarnings(file.rename(tmp, f)))) {
+    unlink(tmp)
+    tflspec::.ai_write_text(lines, f)
+  }
   invisible(f)
 }
 
