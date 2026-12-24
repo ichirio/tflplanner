@@ -15,7 +15,8 @@ test_that("spec: 2-4-1-6 (tfl_dev 02-plan): the study's templates are read ahead
   formals(srv)["start"] <- list(open_study("S1"))
   shiny::testServer(srv, {
     session$flushReact()
-    later::run_now(0.5)
+    # (read one a tick: run until none is left)
+    for (i in seq_len(500L)) if (!later::run_now(0.2)) break
     dir <- rv$study$path
     nm <- .tpl_series_templates(.tpl_copied_lister(dir), dir)$name
     expect_gt(length(nm), 0L)

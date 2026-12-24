@@ -316,6 +316,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
       rows <- NULL
       f_make <- file.path(tmp, "make_ard.R")
       f_made <- file.path(tmp, "ard_made.rds")
+      f_objs <- file.path(tmp, "objects.rds")
       code <- .ard_spec_code(.with_figures(.ard_spec_last(p$ard), p), output_id = output_id, save = FALSE,
                              dir = study$path, codelists = .study_codelists(p))
       writeLines(enc2utf8(c(code, sprintf("saveRDS(ard, %s)", q(f_made)))), f_make,
@@ -343,14 +344,20 @@ fetch_ard <- function(study, output_id, timeout = 300,
   f_helpers <- file.path(tmp, "study_helpers.R")
   writeLines(tflspec::tfl_helpers_code(), f_helpers)
   script <- c(
-    # (the report's ARD made first, in an environment of its own)
-    if (!is.null(f_make)) paste0("local(eval(parse(", q(f_make),
-                                 ", encoding = \"UTF-8\"), envir = new.env(parent = globalenv())))"),
     "suppressPackageStartupMessages(library(rtfreporter))",
     paste0("sys.source(", q(f_helpers), ", envir = globalenv())"),
     ".e <- new.env(parent = globalenv())",
     # the study's setup first, as the program runs it (tflspec#1038)
     .source_study_setup_line(".e"),
+    # (the report's ARD made next, in an environment of its own under the
+    # setup's, as its ARD program runs after the setup: the series'
+    # functions are there, #1297)
+    # (its other objects glanced at there: the analysis step's list, #1290)
+    if (!is.null(f_make)) c(
+      ".mk <- new.env(parent = .e)",
+      paste0("eval(parse(", q(f_make), ", encoding = \"UTF-8\"), envir = .mk)"),
+      .glance_lines(".mk", .analysis_object_names(code), f_objs),
+      "rm(.mk)"),
     paste0("eval(parse(", q(f_ard), ", encoding = \"UTF-8\"), envir = .e)"),
     ".res <- list(ard = get0(\"ard\", .e, inherits = FALSE), data = NULL,",
     "             error = NULL)",
@@ -391,7 +398,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
     stop(.problem(
       paste0("The ARD code of '", output_id, "' did not run",
              if (!is.na(why_shown)) paste0(": ", sub("\\.+$", "", why_shown)) else "", ".",
-             .problem_hint(why)),
+             .problem_hint(why, log)),
       detail = log))
   }
   res <- readRDS(f_out)
@@ -416,6 +423,10 @@ fetch_ard <- function(study, output_id, timeout = 300,
   put("_data.rds", data)
   put("_ard.rds", res$ard)
   put("_rows.rds", rows)
+  # the analysis program's objects (made here only: the study's rows taken
+  # run no program)
+  fo <- sub("[.]rds$", "_objects.rds", f)
+  if (!is.null(f_make) && file.exists(f_objs)) file.copy(f_objs, fo, overwrite = TRUE) else unlink(fo)
   invisible(m)
 }
 

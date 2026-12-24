@@ -47,7 +47,7 @@
 #' all, or the ones named (`Rscript programs/ard/autoexec_ard.R T-14-1-1`)
 #' -- each in its own R process with its log in `logs/ard/`.
 #'
-#' @param spec An [tflspec::tfl_ard_spec()] (or the path of one).
+#' @param spec An [tflspec::tfl_ard_spec()].
 #' @param output_id The output.
 #' @param date The date stamped in the banner.
 #' @param dir The study folder: the fingerprint recorded with the ARD reads
@@ -85,9 +85,8 @@ ard_program_code <- function(spec, output_id, date = Sys.Date(), dir = ".",
 
 .ard_program_code <- function(spec, output_id, date = Sys.Date(), dir = ".",
                               codelists = NULL) {
-  x <- if (is.character(spec)) .read_ard_spec(spec) else spec
   ctx <- .live_context_args()
-  tflspec::tfl_ard_program(x, output_id, standards = .ard_standards(), dir = dir,
+  tflspec::tfl_ard_program(spec, output_id, standards = .ard_standards(), dir = dir,
                            codelists = codelists, attached = ctx$attached,
                            study_code = ctx$study_code, layout = study_layout(),
                            date = date, generator = .setup_generator())
@@ -161,6 +160,74 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
            })
 }
 
+# The rows of a table (an ARD sheet, the code lists) by report: a function
+# of an output ID giving its own rows and those of no report (blank, a
+# pattern's), in their order.  One without output IDs is every report's.
+.ard_rows_by_report <- function(d) {
+  if (!is.data.frame(d) || !"output_id" %in% names(d)) return(function(id) d)
+  o <- as.character(d$output_id)
+  every <- which(is.na(o) | !nzchar(o) | startsWith(o, "@"))
+  own <- split(seq_along(o), o)
+  function(id) {
+    x <- d[sort(union(every, own[[id]])), , drop = FALSE]
+    rownames(x) <- NULL
+    x
+  }
+}
+
+# The ARD definition as one report's program reads it, by output ID: its
+# sheets cut to the report's rows, the lists of reports to the report
+.ard_specs_by_report <- function(spec) {
+  cut <- lapply(unclass(spec), .ard_rows_by_report)
+  function(id) {
+    x <- spec
+    for (s in names(cut)) x[[s]] <- cut[[s]](id)
+    for (s in intersect(c("figures", "no_ard"), names(x))) x[s] <- list(intersect(x[[s]], id))
+    x
+  }
+}
+
+# The fingerprint of each report's ARD definition (tflspec's
+# tfl_ard_spec_hash()), kept by the report's own part of the definition: an
+# edit of one report made every report's again, twice (#1203).  Kept for the
+# study folder and the files it reads besides: the series' methods file and
+# the source files the definition names.  `tag`: which reading of the
+# definition (the fingerprint's variants, .ard_hash_variants()), each kept
+# on its own
+.ard_hash_cache <- new.env()
+.ard_hashes <- function(ard, ids, dir, codelists, tag = "") {
+  spec <- structure(ard, class = "tfl_ard_spec")
+  one <- function(s, id, cl) tflspec::tfl_ard_spec_hash(s, id, dir = dir, codelists = cl)
+  methods <- file.path(tflspec::tfl_series_dir(tflspec::.style_series_default), "ard_methods.yml")
+  of <- list(dir, methods, as.numeric(file.mtime(methods)), .ard_source_md5(ard, dir))
+  if (!identical(.ard_hash_cache$of, of)) {
+    .ard_hash_cache$of <- of
+    .ard_hash_cache$by <- list()
+  }
+  spec_of <- .ard_specs_by_report(spec)
+  lists_of <- .ard_rows_by_report(codelists)
+  vapply(ids, function(id) {
+    own <- list(spec_of(id), lists_of(id))
+    key <- paste(tag, id)
+    k <- .ard_hash_cache$by[[key]]
+    if (!is.null(k) && identical(k$own, own)) return(k$hash)
+    h <- one(own[[1L]], id, own[[2L]])
+    .ard_hash_cache$by[[key]] <- list(own = own, hash = h)
+    h
+  }, "")
+}
+
+# The study's own ARD function files (study key `source`) in the study folder
+# `dir`: the md5 of each, named by its path.  Every report's fingerprint
+# holds their content
+.ard_source_md5 <- function(ard, dir) {
+  st <- ard$study
+  src <- if (is.data.frame(st) && all(c("key", "value") %in% names(st))) st$value[st$key %in% "source"]
+  src <- trimws(unlist(strsplit(as.character(src[!is.na(src)]), "|", fixed = TRUE)))
+  src <- file.path(dir, gsub("\\", "/", src[nzchar(src)], fixed = TRUE))
+  stats::setNames(unname(tools::md5sum(src)), src)
+}
+
 # the ARD programs, written with the study: one per output, the autoexec
 # (their setup is study_setup.R's ARD section); a program of an output no
 # longer defined goes, and an ard_setup.R of before (one edited by hand
@@ -177,20 +244,33 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
     out[nrow(out) + 1L, ] <<- list(f, .put_program(code, f, root))
   }
   no_ard <- list()
-  # (an output's ARD program kept while the ARD definition, the code lists
-  # and the day are the same: a save after an edit of a table writes the
-  # same programs, #417)
-  key <- list(spec, root, codelists, Sys.Date(), .code_context$opts)
+  # (an output's ARD program kept while its own part of the ARD definition,
+  # the code lists and the day are the same: a save after an edit of a table
+  # writes the same programs, #417.  Its own part: one report's analysis
+  # edited made every report's program again, 6 s of a save, #1203 G3)
+  key <- list(root, Sys.Date(), .code_context$opts)
   if (!identical(.ard_prog_cache$key, key)) {
     .ard_prog_cache$key <- key
     .ard_prog_cache$code <- list()
+    .ard_prog_cache$own <- list()
   }
+  spec_of <- .ard_specs_by_report(spec)
+  lists_of <- .ard_rows_by_report(codelists)
+  # (a program names its report's fingerprint, which holds the content of
+  # the study's own function files: one edited, the programs are made again)
+  src <- .ard_source_md5(spec, root)
   for (id in ids) {
+    # (made from what it is kept by: nothing else can change it)
+    own <- list(spec_of(id), root, lists_of(id), src)
+    if (!identical(.ard_prog_cache$own[[id]], own)) {
+      .ard_prog_cache$own[[id]] <- own
+      .ard_prog_cache$code[[id]] <- NULL
+    }
     if (is.null(.ard_prog_cache$code[[id]])) {
       # (not made in this session: a file whose checksum is the one
       # recorded for the same inputs in an earlier session is current, and
       # its program is not made again -- R/program_hashes.R, #749)
-      rec <- .code_hash_key("ard", id, list(spec, root, codelists))
+      rec <- .code_hash_key("ard", id, own)
       prog <- paste0("ard:", id)
       h <- .code_hash_get(prog, rec)
       f <- file.path(dir, .ard_prog_name(id))
@@ -198,7 +278,7 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
         out[nrow(out) + 1L, ] <- list(f, "unchanged")
         next
       }
-      .ard_prog_cache$code[[id]] <- .ard_program_or_stop(spec, id, root, codelists)
+      .ard_prog_cache$code[[id]] <- .ard_program_or_stop(own[[1L]], id, root, own[[3L]])
       .code_hash_put(prog, rec, .body_hash(.ard_prog_cache$code[[id]]))
     }
     put(.ard_prog_cache$code[[id]], .ard_prog_name(id))
@@ -221,12 +301,6 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
     if (!identical(chk[1L], .body_hash(have))) .back_up_edited(p, root)
     file.remove(p)
     out[nrow(out) + 1L, ] <- list(p, "removed")
-  }
-  # the single make_ard.R of earlier versions
-  old <- file.path(root, "programs", "make_ard.R")
-  if (file.exists(old)) {
-    file.remove(old)
-    out[nrow(out) + 1L, ] <- list(old, "removed")
   }
   out
 }
@@ -275,8 +349,9 @@ update_study_ard <- function(study, output_id, timeout = 600) {
   }
   ok <- identical(px$status, 0L)
   if (!ok) {
-    err <- grep("^Error", out, value = TRUE)
-    note <- if (length(err)) err[1L] else if (!is.null(study$ard_problem)) out[1L] else "failed"
+    # (the program's error in any language the app speaks, #1299)
+    err <- if (is.null(study$ard_problem)) .first_error(out) else NA_character_
+    note <- if (!is.na(err)) err else if (!is.null(study$ard_problem)) out[1L] else "failed"
     # (its ARD file is left as it is; its record says the error)
     .write_ard_record(study, data.frame(
       output_id = output_id, definition = "",

@@ -191,7 +191,7 @@ test_that("a second save keeps the widths of the listings: the yml's are the pro
   ids <- c("L-W1", "L-W2")
   s <- suppressMessages(save_study(s, home = h$home, fill_widths = TRUE))
   first <- lapply(ids, function(id) widths(s, id))
-  skip_if(anyNA(unlist(first)), "this tflspec does not fit a listing's widths")
+  expect_false(anyNA(unlist(first)))  # (the fit gave every column of both listings a width)
   s <- suppressMessages(save_study(s, home = h$home, fill_widths = TRUE))
   for (k in 1:2) {
     id <- ids[k]
@@ -208,15 +208,10 @@ test_that("a second save keeps the widths of the listings: the yml's are the pro
 tpl_fig_study <- function(h, id = "F-9-1") {
   s <- h$s
   p <- s$planner
-  pops <- p$ard$populations
-  saf <- as.list(pops[match("SAF", pops$population_id),
-                      intersect(c("population_id", "dataset", "where"), names(pops)), drop = FALSE])
   name <- "tflspec_v1/f_forest_hr"
-  steps <- if (.tpl_own_data(.tpl_params(name))) .tpl_steps_from("ADTTE", saf, "PFS")
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output(id, "figure", label = name,
                            template = list(name = name, args = list(param = "PFS", population = "SAF",
-                                                                    by = "TRT01A")),
-                           data = if (length(steps)) list(steps = steps)), "SAF")
+                                                                    by = "TRT01A", ref = "Control"))), "SAF")
   s$planner <- .spec_add_output(p, o, label = name, population = "SAF")
   suppressWarnings(suppressMessages(save_study(s, home = h$home)))
 }

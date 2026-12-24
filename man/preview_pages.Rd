@@ -34,7 +34,7 @@ normalized); a planner with no spec plans it from its sheets.
 old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
-# (a few seconds: it writes the study's spec workbooks)
+# (a few seconds: it writes the study's spec files)
 s <- create_sample_study(run = FALSE)
 s <- save_study(s)
 invisible(update_study_ard(s, "T-14-1-1"))  # the report's ARD, made by its program

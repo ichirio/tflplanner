@@ -246,13 +246,16 @@ test_that("T-14-1-1T's analysis set is seen in step 1 (data) (#751 item 6)", {
   expect_identical(pv$rows$id, "adsl_sub")
   expect_identical(pv$rows$from, "ADSL")
   expect_identical(pv$rows$population, "SAF")
-  # the data step's card shows them
+  # the data step shows them: the analysis data as a card each (R/data_card.R),
+  # the set as the template's argument of role population -- no line or
+  # table of its own above them
   shiny::testServer(server_for(s$meta$study_id), {
     session$setInputs(target = "T-14-1-1T", nav = "make", step = "data")
     session$flushReact()
     h <- paste(as.character(output$tpl_card_data$html), collapse = "")
-    expect_match(h, "Analysis set (population)", fixed = TRUE)
-    expect_match(h, "<code>SAF</code>", fixed = TRUE)
-    expect_match(h, "<code>adsl_sub</code>", fixed = TRUE)
+    expect_match(h, 'id="tpl_dc1"', fixed = TRUE)
+    expect_match(h, "adsl_sub", fixed = TRUE)
+    expect_false(grepl("<code>SAF</code>", h, fixed = TRUE))
+    expect_false(grepl('class="table table-sm small mb-0"', h, fixed = TRUE))
   })
 })

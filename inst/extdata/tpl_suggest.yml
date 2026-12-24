@@ -6,7 +6,7 @@
 # (the largest set expected; only the variables the study's data has are
 # suggested, in this order); `stf:` is a second list, to be selectable later
 # (not used by default).  `data:` names the dataset to look in, only where
-# the template's own `data` argument/default does not give it.  `single:`
+# the template's dataset pick (a param whose choices are study_data) gives none.  `single:`
 # lists the arguments that take one variable: the first present is suggested.
 tflspec_v1/t_summary:
   continuous:

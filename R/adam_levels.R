@@ -219,6 +219,46 @@
   lines
 }
 
+# The `adam_meta:` block of a study folder's defaults.yml, its lines; none,
+# character(0)
+.levels_block <- function(root) {
+  f <- file.path(root, tflspec::.study_path("defaults"))
+  if (!file.exists(f)) return(character())
+  x <- readLines(f, encoding = "UTF-8", warn = FALSE)
+  x[.study_block_range(x, "adam_meta")]
+}
+
+# The study's settings of its levels (.adam_levels_keys), those there; and
+# the planner with `keys` in their place, in study.yml's settings and the
+# ARD definition's study sheet
+.levels_keys <- function(p) {
+  p$study[intersect(names(p$study), .adam_levels_keys)]
+}
+# (the source they name; none: "none")
+.levels_source <- function(keys) {
+  v <- keys[["adam_levels"]]
+  if (length(v) == 1L && !is.na(v)) v else "none"
+}
+.levels_keys_set <- function(p, keys) {
+  st <- p$study[setdiff(names(p$study), .adam_levels_keys)]
+  st[names(keys)] <- keys
+  p$study <- st
+  .adam_levels_ard_row(p, keys[["adam_levels"]])
+}
+# (`p` with the settings `own` has: a copy compared with the study without
+# them, the order of the other's so that only a difference shows)
+.levels_keys_as <- function(p, own) {
+  if (identical(.levels_keys(p), .levels_keys(own))) return(p)
+  p <- .levels_keys_set(p, .levels_keys(own))
+  as_own <- function(have, want) order(match(have, want))
+  p$study <- p$study[as_own(names(p$study), names(own$study))]
+  if (is.data.frame(p$ard$study) && is.data.frame(own$ard$study)) {
+    p$ard$study <- p$ard$study[as_own(p$ard$study$key, own$ard$study$key), , drop = FALSE]
+    rownames(p$ard$study) <- NULL
+  }
+  p
+}
+
 # `lines` of a YAML file without the line `{}` (an empty map, as tflspec's
 # bridge writes an empty defaults.yml), so that a block can follow
 .drop_empty_map <- function(lines) {
@@ -328,6 +368,53 @@
   p$spec <- sp
   for (k in .adam_levels_keys) p$study[[k]] <- NA_character_
   .adam_levels_ard_row(p, NA_character_)
+}
+
+#' The study's ADaM levels: apply a define.xml or a Define Spec, or clear them
+#'
+#' The same as the Data tab's ADaM levels: `apply_adam_levels()` reads a
+#' define.xml or a Define Spec (.xls, .xlsx) and puts its code lists' levels
+#' into the study (kept as `spec/adam_meta/<source>.yml`, copied into
+#' `defaults.yml`'s `adam_meta:`; the study's `adam_levels` settings say which
+#' file and when); `clear_adam_levels()` takes the choice away, so that no
+#' levels are applied.  The edit is in the study as it is open; [save_study()]
+#' writes it to the files.
+#'
+#' @param study A study ([open_study()], [create_study()]).
+#' @param file The define.xml or Define Spec: a path, or one relative to the
+#'   study's folder.
+#' @return The study, with the levels applied or cleared (not saved).
+#' @seealso [save_study()]
+#' @examples
+#' # a home in the temporary folder: used in this R session only, nothing
+#' # is written to your settings
+#' old <- options(tflplanner.home = NULL)
+#' setup_tflplanner(home = tempfile("tflplanner-home"))
+#' \donttest{
+#' s <- create_sample_study(run = FALSE)
+#' def <- system.file("extdata", "define", "define.xml", package = "tflspec")
+#' if (nzchar(def)) {
+#'   s <- apply_adam_levels(s, def)  # the levels of the define.xml
+#'   s <- clear_adam_levels(s)       # and none again
+#' }
+#' }
+#' options(old)
+#' @export
+apply_adam_levels <- function(study, file) {
+  if (!inherits(study, "rtfstudy")) stop("`study` is a study (open_study()).", call. = FALSE)
+  if (!is.character(file) || length(file) != 1L || is.na(file)) {
+    stop("`file` is the path of a define.xml or a Define Spec.", call. = FALSE)
+  }
+  study$planner <- .adam_levels_apply(study$planner, file, study$path)
+  study
+}
+
+#' @rdname apply_adam_levels
+#' @export
+clear_adam_levels <- function(study) {
+  if (!inherits(study, "rtfstudy")) stop("`study` is a study (open_study()).", call. = FALSE)
+  study$planner <- .adam_levels_clear(study$planner, study$path)
+  study
 }
 
 # Whether [Clear the choice] has anything to clear: levels applied, a file

@@ -143,36 +143,6 @@ test_that("a direct edit that does not read: open as saved, no save, write back 
   expect_identical(sheet_rows(o$planner, "titles", "T-1")$center, "Fixed title")
 })
 
-test_that("a figure's design taken out of its file, or put back, is taken in", {
-  spec_home()
-  p <- add_output(new_planner(), "F-1", type = "figure")
-  p <- set_fig_design(p, "F-1", tflspec::tfl_fig_template("km_simple", data = "ADTTE", group = "TRT01P"))
-  s <- suppressMessages(new_study("SP-2", planner = p))
-  f <- report_file(s, "F-1")
-  with_design <- readLines(f)
-  o <- tflspec::tfl_read_output(f)
-  # (a figure with no design names its kind's style: every report names a
-  # template, tflspec#1078)
-  o$template <- list(name = paste0(test_series, c("/page_standard", "/style_figure")))
-  o$content <- list()
-  o$data$steps <- NULL
-  for (k in c("plot", "plots", "compose", "ggplot2_version")) o[[k]] <- NULL
-  tflspec::tfl_write_output(o, f)
-  r <- suppressMessages(open_study("SP-2"))
-  expect_identical(r$spec$status, "adopted")
-  expect_null(fig_design(r$planner, "F-1"))
-  writeLines(with_design, f)
-  r <- suppressMessages(open_study("SP-2"))
-  expect_identical(r$spec$status, "adopted")
-  # (read back from its file, the report names its kind's style
-  # (page_standard, style_figure); the layers carry the drawing, so the
-  # preset's name is not kept until tflspec#1074 saves `template: {name:
-  # tflspec_v1/f_km_fn, ...}`; the drawing itself is the design's)
-  back <- fig_design(r$planner, "F-1")
-  expect_null(back$template)
-  expect_identical(back$layers, fig_design(s$planner, "F-1")$layers)
-})
-
 test_that("a file written again with the same meaning is touched: no notice, no history", {
   home <- spec_home()
   s <- spec_study()
@@ -273,32 +243,6 @@ test_that("a save writes the files whose part changed, and reads none", {
   expect_identical(.read_meta(s$path)$title, "a title")
 })
 
-test_that("a figure design is a part: merged, or a conflict", {
-  spec_home()
-  p <- add_output(new_planner(), "F-1", type = "figure")
-  p <- add_output(p, "T-1", type = "table")
-  s <- suppressMessages(new_study("SP-3", planner = p))
-  base <- open_study("SP-3")
-  other <- base
-  other$planner <- set_fig_design(other$planner, "F-1",
-                                  tflspec::tfl_fig_template("km_simple", data = "ADTTE", group = "TRT01P"))
-  save_study(other, base = base)
-  mine <- base
-  mine$planner$outputs$description[mine$planner$outputs$output_id == "T-1"] <- "mine"
-  m <- save_study(mine, base = base)
-  expect_identical(fig_design(m$planner, "F-1")$template, "km_simple")
-  # the same design changed by both: a conflict
-  b2 <- open_study("SP-3")
-  x <- b2
-  x$planner <- set_fig_design(x$planner, "F-1", NULL)
-  save_study(x, base = b2)
-  y <- b2
-  y$planner <- set_fig_design(y$planner, "F-1",
-                              tflspec::tfl_fig_template("km_simple", data = "ADTTE2",
-                                                        group = "TRT01P"))
-  expect_error(save_study(y, base = b2), class = "tflplanner_conflict")
-})
-
 test_that("a report taken out in the app: the file the save wrote goes", {
   spec_home()
   s <- spec_study("SP-4")
@@ -326,7 +270,7 @@ edit_data_yml <- function(s) {
 }
 template_report <- function(id = "T-TPL", args = list(by = "TRT01A", categorical = "SEX")) {
   tflspec::tfl_set_report_set(tflspec::tfl_output(id, "table", label = "Demographics",
-                      template = list(name = "demog", args = args)), "SAF")
+                      template = list(name = "tflspec_v1/t_dm_baseline", args = args)), "SAF")
 }
 # the app's reload: the files read, `mine` merged over them, then a save
 merge_and_save <- function(base, mine, home) {
@@ -350,7 +294,7 @@ test_that("a new template report kept over an outside change to the files", {
   r <- merge_and_save(base, mine, home)
   expect_length(r$m$conflicts, 0L)
   o <- tflspec::tfl_read_output(report_file(base, "T-TPL"))
-  expect_identical(o$template$name, "demog")
+  expect_identical(o$template$name, "tflspec_v1/t_dm_baseline")
   expect_identical(o$template$args$by, "TRT01A")
   expect_length(o$content, 0L)
   expect_false(any(grepl("^content:\\s*$", readLines(report_file(base, "T-TPL")))))
@@ -368,13 +312,13 @@ test_that("an existing template report's unsaved argument is kept over an outsid
   base <- suppressMessages(save_study(s, home = home))
   mine <- base
   mine$planner <- .spec_set_output(base$planner, "T-TPL", .tpl_output(
-    base$planner, "T-TPL", list(by = "TRT01A", continuous = "AGE")))
+    base$planner, "T-TPL", list(by = "TRT01A", categorical = "SEX", missing_label = "Not given")))
   edit_data_yml(base)
   r <- merge_and_save(base, mine, home)
   expect_length(r$m$conflicts, 0L)
   o <- tflspec::tfl_read_output(report_file(base, "T-TPL"))
-  expect_identical(o$template$name, "demog")
-  expect_identical(o$template$args$continuous, "AGE")
+  expect_identical(o$template$name, "tflspec_v1/t_dm_baseline")
+  expect_identical(o$template$args$missing_label, "Not given")
   expect_identical(o$template$args$by, "TRT01A")
   expect_length(data_label(base), 1L)
 })
@@ -408,7 +352,7 @@ test_that("a report whose file changed outside, untouched in the app, takes the 
                    "Outside title")
   expect_identical(r$m$study$planner$spec$outputs[["T-14-1-2"]]$page$titles[["1"]]$center,
                    "Outside title")
-  expect_identical(tflspec::tfl_read_output(report_file(base, "T-TPL"))$template$name, "demog")
+  expect_identical(tflspec::tfl_read_output(report_file(base, "T-TPL"))$template$name, "tflspec_v1/t_dm_baseline")
 })
 
 test_that("a report changed in the files and in the app is still a conflict", {
@@ -498,10 +442,10 @@ test_that("keeping my changes in a conflict keeps the template report's template
   # without the carry the spec is the files' (the bug)
   keep <- .keep_mine_outputs(x$mine2, x$mine, x$m$study, x$m$conflicts)
   expect_identical(.tpl_of(keep$planner, "T-TPL")$args$continuous, "AGE")
-  expect_identical(.tpl_of(keep$planner, "T-TPL")$name, "demog")
+  expect_identical(.tpl_of(keep$planner, "T-TPL")$name, "tflspec_v1/t_dm_baseline")
   save_choice(keep, x$now, home)
   o <- tflspec::tfl_read_output(report_file(x$base, "T-TPL"))
-  expect_identical(o$template$name, "demog")
+  expect_identical(o$template$name, "tflspec_v1/t_dm_baseline")
   expect_identical(o$template$args$continuous, "AGE")
   expect_identical(o$template$args$by, "TRT01A")
   expect_length(o$content, 0L)
@@ -512,7 +456,7 @@ test_that("keeping the files' version of a conflict has the file's arguments", {
   x <- conflict_setup(home)
   save_choice(x$m$study, x$now, home)
   o <- tflspec::tfl_read_output(report_file(x$base, "T-TPL"))
-  expect_identical(o$template$name, "demog")
+  expect_identical(o$template$name, "tflspec_v1/t_dm_baseline")
   expect_identical(o$template$args$continuous, "WEIGHT")
   expect_identical(o$page$titles[["1"]]$center, "Outside title")
 })

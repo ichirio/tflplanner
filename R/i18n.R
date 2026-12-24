@@ -96,6 +96,9 @@ app_languages <- function() c(English = "en", "\u65e5\u672c\u8a9e" = "ja")
          "== != < <= > >=, & | !, %%in%% c(...), is.na(), parentheses; refused: %s); ",
          "write it as `!r <R>`."),
   "`%s` is `!r` holding a string literal (\"%s\"); write the condition itself, without the quotes.",
+  # (tflspec's: a page's token nothing gives a value to)
+  paste0("{%s} has no value (%s line %s): give it in the report's `tokens:` (or `tokens =`), ",
+         "or under `tokens:` in study.yml or options.yml (`''` prints empty)"),
   # (tflspec's: a report with analyses and no object named `ard`, the one
   # object that joins the study ARD -- tflspec#1037)
   paste0("%s: the report has no object named `ard`, the one object that joins the study ARD ",
@@ -104,21 +107,39 @@ app_languages <- function() c(English = "en", "\u65e5\u672c\u8a9e" = "ja")
   # (a study with the bundled series' old template names, 1-1-8-3:
   # .old_names_check())
   paste0("The study has old names of the bundled templates (%s), which this tflspec ",
-         "no longer reads, so it is not opened. Run this once in R, then open it again: %s"))
+         "no longer reads, so it is not opened. Write their new names in those report files ",
+         "(each file's error says its new name), then open it again."),
+  # (a save that did not finish, or a file that could not be written:
+  # R/save_journal.R)
+  "Could not write %s: another program (a virus scanner, a sync tool) may be holding it. The file is as it was; try again.",
+  "Could not put back %s: close what holds it and open the study again.",
+  "This save was stopped: another session has put the study's files back meanwhile. Your changes are still unsaved here; save again.",
+  "Could not write %s: it is read-only, or open in another program. The study is as it was.",
+  "Could not keep a copy of %s in %s, so it was not written over. The study is as it was.",
+  "The files of this study were put back by another session while it was being saved; nothing was saved.")
 
-.error_view <- function(msg, t = identity) {
-  for (tp in .error_templates) {
+# `msg` said by the first of the `templates` it is, NULL when it is none
+.error_by_template <- function(msg, templates, t = identity) {
+  for (tp in templates) {
     rx <- gsub("([][{}()+*^$|\\\\?.])", "\\\\\\1", tp)
     rx <- gsub("%%", "%", rx, fixed = TRUE)
     rx <- paste0("^", gsub("%s", "(.+?)", rx, fixed = TRUE), "(.*)$")
     m <- regmatches(msg, regexec(rx, msg))[[1L]]
     if (length(m)) {
       n <- lengths(regmatches(tp, gregexpr("%s", tp, fixed = TRUE)))
-      out <- do.call(sprintf, c(list(t(tp)), as.list(m[seq_len(n) + 1L])))
+      parts <- m[seq_len(n) + 1L]
+      parts[parts == "the report"] <- t("the report")
+      out <- do.call(sprintf, c(list(t(tp)), as.list(parts)))
       rest <- trimws(m[n + 2L])
       return(if (nzchar(rest)) paste(out, t(rest)) else out)
     }
   }
+  NULL
+}
+
+.error_view <- function(msg, t = identity) {
+  out <- .error_by_template(msg, .error_templates, t)
+  if (!is.null(out)) return(out)
   for (p in .error_leads) {
     if (grepl(p[1L], msg)) {
       lead <- t(p[2L])

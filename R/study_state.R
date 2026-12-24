@@ -23,8 +23,7 @@
   rel <- sub("^programs/", "", rel)
   dest <- file.path(dir, paste0(sub("[.][Rr]$", "", gsub("/", "_", rel, fixed = TRUE)),
                                 "_", format(Sys.time(), "%Y%m%d-%H%M%S"), ".R"))
-  file.copy(f, dest, overwrite = TRUE)
-  invisible(dest)
+  .keep_copy(f, dest, overwrite = TRUE)
 }
 
 # (its checksum, invisibly)
@@ -32,7 +31,7 @@
   at <- grep("^#  Generated  :", code)[1L]
   chk <- .body_hash(code)
   code <- append(code, paste("#  Checksum   :", chk), at)
-  writeLines(enc2utf8(code), f, useBytes = TRUE)
+  .save_write(f, writeLines(enc2utf8(code), f, useBytes = TRUE))
   invisible(chk)
 }
 
@@ -82,7 +81,7 @@
   y <- y[order(y$program), , drop = FALSE]
   rownames(y) <- NULL
   if (identical(y, x)) return(invisible(FALSE))
-  utils::write.csv(y, .def_file(dir), row.names = FALSE)
+  .save_write(.def_file(dir), utils::write.csv(y, .def_file(dir), row.names = FALSE))
   invisible(TRUE)
 }
 .program_checksum <- function(lines) {
@@ -135,14 +134,17 @@
     .program_cache$opts <- .code_context$opts
     .program_cache$code <- list()
     .program_cache$key <- list()
+    # (cut again too: which tokens' values it holds follows the options)
+    .program_cache$cut <- .program_cache$cut_of <- NULL
   }
   invisible()
 }
 
 # What a report's program is written from: the planner with the other
 # reports' own rows of the sheets, listings, figures and spec left out
-# (the study's rows, the patterns', the ARD definition and the report
-# list kept whole), and whether its spec is in step with the sheets
+# (the study's rows and the patterns' kept whole; the report list and the
+# ARD sheets by report too), and whether its spec is in step with the
+# sheets for it
 .program_key <- function(p, id) {
   # (the planner cut by report once for all its reports)
   if (!identical(.program_cache$cut_of, p)) {
@@ -150,24 +152,77 @@
       if (!is.data.frame(d) || !"output_id" %in% names(d)) return(list(all = d))
       o <- d$output_id
       shared <- is.na(o) | startsWith(o, "@")
-      c(list(shared = d[shared, , drop = FALSE]),
-        split(d[!shared, , drop = FALSE], o[!shared]))
+      # (the rows' numbers left out: a report added, or a row added to one
+      # report, moved the others' rows down and made their keys new -- the
+      # Runs tab then made every report's program again, #1203)
+      renum <- function(x) {
+        attr(x, "row.names") <- .set_row_names(nrow(x))
+        x
+      }
+      list(shared = renum(d[shared, , drop = FALSE]),
+           own = lapply(split(d[!shared, , drop = FALSE], o[!shared]), renum))
     }
+    # (the report list and the ARD sheets cut by report too: one report's
+    # row edited made every report's key new, and a save wrote all their
+    # programs again -- 22 s of a 54 s save, #1203 G3)
     q <- p
-    q$sheets <- q$lf <- q$fig_designs <- q$spec <- NULL
+    q$sheets <- q$lf <- q$fig_designs <- q$spec <- q$outputs <- q$ard <- NULL
     q$study <- .program_key_study(p$study)
-    .program_cache$cut <- list(sheets = lapply(p$sheets, cut), lf = lapply(p$lf, cut), rest = q,
-                               in_step = !is.null(p$spec) && !is.null(p$spec$base) &&
-                                 .same_planner(p$spec$base, p))
+    sheets <- p$sheets
+    sheets$tokens <- .program_key_token_rows(sheets$tokens)
+    .program_cache$cut <- list(sheets = lapply(sheets, cut), lf = lapply(p$lf, cut),
+                               ard = lapply(p$ard, cut), outputs = cut(p$outputs), rest = q,
+                               in_step = .program_in_step(p),
+                               # (whether the ARD definition holds: a table's
+                               # program is written without it when it does
+                               # not, whichever report's rows stop it)
+                               ard_ok = !is.null(tryCatch(.ard_spec_last(p$ard), error = function(e) NULL)))
     .program_cache$cut_of <- p
   }
   ct <- .program_cache$cut
-  mine <- function(parts) lapply(parts, function(x) list(x$all, x$shared, x[[id]]))
-  list(ct$rest, sheets = mine(ct$sheets), lf = mine(ct$lf),
+  # (the report's own rows and those of the reports it reads: a figure
+  # printing a table's numbers takes its code lists, .fig_codelists())
+  ids <- .program_reads(p, id)
+  mine <- function(parts) lapply(parts, function(x) list(x$all, x$shared, x$own[ids]))
+  list(ct$rest, sheets = mine(ct$sheets), lf = mine(ct$lf), ard = mine(ct$ard),
+       outputs = mine(list(ct$outputs))[[1L]],
        fig = p$fig_designs[intersect(id, names(p$fig_designs))],
-       spec_output = p$spec$outputs[[id]], spec_study = .program_key_spec_study(p$spec$study),
-       series_copy = .program_key_series(p),
-       in_step = ct$in_step)
+       spec_output = p$spec$outputs[[id]], spec_study = .program_key_spec_study(p$spec$study, id),
+       series_copy = .program_key_series(p), ard_ok = ct$ard_ok,
+       in_step = isTRUE(ct$in_step) || (is.character(ct$in_step) && !any(ids %in% ct$in_step)))
+}
+
+# The reports a report's program is made from: itself, and the table a
+# figure prints the numbers of (ard_source table:<id>)
+.program_reads <- function(p, id) {
+  src <- tryCatch(.fig_ard_source(p, id), error = function(e) NULL)
+  unique(c(id, if (identical(src$kind, "table")) src$id))
+}
+
+# Is the spec in step with the sheets, report by report (#1203 G3): TRUE
+# (all), FALSE (none: the study's rows differ, or no base), or the ids of
+# the reports whose own rows alone differ -- the others in step, their
+# programs the spec's (.code_spec() bridges those reports alone).  One
+# edit made every report's key new, and a save made all their programs
+# again.
+.program_in_step <- function(p) {
+  if (is.null(p$spec) || is.null(p$spec$base)) return(FALSE)
+  body <- .planner_body(p)
+  if (.same_planner(p$spec$base, p)) return(TRUE)
+  # (ahead by the study's tokens alone: no report bridged, .planner_core();
+  # the key has their names from the sheet)
+  bare <- function(b) {
+    b$sheets$tokens <- .own_token_rows(b$sheets$tokens)
+    b
+  }
+  if (identical(bare(body), bare(p$spec$base))) return(TRUE)
+  ids <- tryCatch(.body_changed_reports(body, p$spec$base), error = function(e) NULL)
+  # (only when .spec_sync() can bridge them alone: each in the spec, no
+  # file of theirs holding another report -- else the study is bridged
+  # whole and no report is in step)
+  w <- p$spec$where
+  if (!length(ids) || !all(ids %in% names(w)) || !all(names(w)[w %in% w[ids]] %in% ids)) return(FALSE)
+  ids
 }
 
 # The study's copy of its series (spec/series/<series>/): each file's md5.
@@ -214,9 +269,50 @@
 .program_key_unread <- function() {
   c(setdiff(.study_fields(), "study_id"), "created", "updated", "tflplanner")
 }
-.program_key_spec_study <- function(st) {
+# (nor the values of the study's tokens, #749: programs/study_setup.R says
+# them, options(rtfreporter.tokens = ), and a program leaves them to it --
+# its names only, whether a line of its page has a value.  The value stays
+# in the key where it reaches a program or its lines: a token of the
+# report's own words (OUTPUT_KIND_TABLE makes OUTPUT_LABEL "Table 14.1.1"), one
+# that prints nothing (its line is left out), and any value while the
+# programs are written without the study's setup)
+.program_key_tokens <- function(tk) {
+  if (!isTRUE((.code_context$opts %||% options())[["tflspec.study_setup"]])) return(tk)
+  nm <- names(tk)
+  if (is.null(nm)) return(tk)
+  for (i in seq_along(tk)) {
+    v <- tk[[i]]
+    if (is.na(nm[i]) || startsWith(nm[i], "OUTPUT_") || !is.character(v) || is.object(v) || length(v) != 1L || is.na(v) ||
+        !grepl("[^[:space:][:punct:]]", gsub("\\n", "\n", v, fixed = TRUE)) || trimws(v) %in% c("(none)", "(empty)", "NA")) next
+    tk[[i]] <- "a value"
+  }
+  tk
+}
+# ... of the tokens sheet: its study rows
+.program_key_token_rows <- function(d) {
+  if (!is.data.frame(d) || !all(c("output_id", "name", "value") %in% names(d))) return(d)
+  i <- which(is.na(d$output_id) | !nzchar(d$output_id))
+  if (length(i)) {
+    d$value[i] <- unlist(.program_key_tokens(stats::setNames(as.list(d$value[i]), trimws(d$name[i]))), use.names = FALSE)
+  }
+  d
+}
+# (and of the TOC, the report's own entry: another report's description
+# edited made every report's key new, and a save made all their programs
+# again -- #1203 G3)
+.program_key_spec_study <- function(st, id = NULL) {
   if (is.list(st) && is.list(st$study)) {
     st$study <- st$study[setdiff(names(st$study), .program_key_unread())]
+    if (length(st$study$tokens)) st$study$tokens <- .program_key_tokens(st$study$tokens)
+  }
+  if (is.list(st) && is.list(st$options) && length(st$options$tokens)) {
+    st$options$tokens <- .program_key_tokens(st$options$tokens)
+  }
+  # (a report with no entry of its own -- a part taking its number's
+  # entry -- keeps the whole TOC)
+  if (!is.null(id) && is.list(st) && is.list(st$toc) && is.list(st$toc$outputs)) {
+    own <- Filter(function(e) identical(e$id, id), st$toc$outputs)
+    if (length(own)) st$toc$outputs <- own
   }
   st
 }
@@ -244,12 +340,12 @@
   .program_cache$hash[[id]]$hash
 }
 
-.program_state <- function(p, id, f) {
+# (`def`: its definition's md5, when the caller has it)
+.program_state <- function(p, id, f, def = .program_def_md5(p, id)) {
   if (!file.exists(f)) return("missing")
   # (the file as last read, the definition the same: its state again,
   # without reading it)
   md5 <- unname(tools::md5sum(f))
-  def <- .program_def_md5(p, id)
   hit <- .state_cache[[f]]
   if (!is.null(hit) && identical(hit$md5, md5) && identical(hit$def, def)) return(hit$state)
   have <- readLines(f, warn = FALSE, encoding = "UTF-8")
@@ -310,8 +406,9 @@
            warning = function(w) NULL, error = function(e) NULL)
 }
 
-# Did the log stop with an error (a log not readable yet: no)
+# Did the log stop with an error (a log not readable yet: no); R's error
+# line in any language the app speaks (.first_error(), #1299)
 .log_failed <- function(f) {
   x <- .read_log_lines(f)
-  !is.null(x) && any(grepl("^Error|Execution halted", x))
+  !is.null(x) && (!is.na(.first_error(x)) || any(grepl("Execution halted", x, fixed = TRUE)))
 }

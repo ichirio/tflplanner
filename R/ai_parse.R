@@ -11,8 +11,7 @@
 # The keys an answer may have, besides the header and the assumptions.
 .ai_answer_keys <- list(
   toc = "toc",
-  figure = c("template", "ggplot2_version", "data", "stats", "plot",
-             "layers", "plots", "compose", "note"),
+  figure = c("template", "data", "content", "note"),
   table = c("reports", "outputs")
 )
 
@@ -39,19 +38,20 @@
 #'   or mappings with `output_id`, `where`, `item`, `assumption`, `value`
 #'   -- the value used, a list joined with `", "` -- and `question`) are
 #'   kept as rows too, in `assumption_rows`.
-#' * `figure`: the design becomes a [tfl_fig_design()] (the 0.0.12 shape
-#'   `type` / `style` / `args` is read as one `figure` layer, and a `stats`
-#'   list of before 0.0.24.9074 after the `data` steps, each with a
-#'   warning); a `note` key is kept as the answer's `note`.
+#' * `figure`: the figure as a template report -- its `template:` (the
+#'   template's name and its arguments beside `name:`), its own `data:`
+#'   rows (a flat list) and its own `content:` items -- read as
+#'   [tfl_read_output()] reads a report file, into `report` (a
+#'   `tfl_output`); a `note` key is kept as the answer's `note`.
 #'
 #' @param text The answer: a string, or lines of text.
 #' @param task One of [tfl_ai_tasks()]: the task the prompt asked for.
 #' @return A `tfl_ai_answer`: a list with `task`, `header` (the
 #'   `tflspec_ai` mapping), `output_id`, `sheets` (`toc`: a list holding the
-#'   `toc` data frame) or `design` (`figure`), `note`, `assumptions`
+#'   `toc` data frame) or `report` (`figure`), `note`, `assumptions`
 #'   (character), `problems` (a data frame `where`, `problem`, `severity`
 #'   -- `error` or `warning`), `format` (`yaml` or `json`) and `raw` (the
-#'   block's text).  `sheets` / `design` is `NULL` when the answer could
+#'   block's text).  `sheets` / `report` is `NULL` when the answer could
 #'   not be read.
 #' @seealso [tfl_ai_check()] for the checks that need the study's context.
 #' @examples
@@ -85,7 +85,7 @@ tfl_ai_parse <- function(text, task) {
   text <- paste(text[!is.na(text)], collapse = "\n")
   out <- list(
     task = task, header = NULL, output_id = NULL, sheets = NULL,
-    design = NULL, note = NULL, assumptions = character(),
+    report = NULL, note = NULL, assumptions = character(),
     problems = .ai_problems(), format = NA_character_, raw = NA_character_
   )
   if (task == "table") {
@@ -106,11 +106,10 @@ tfl_ai_parse <- function(text, task) {
     prob <- .ai_problem(prob, "tflspec_ai", "the header has no output_id")
   }
   known <- c("tflspec_ai", "assumptions", .ai_answer_keys[[task]])
-  if (task == "figure") known <- c(known, "type", "style", "args")
   for (k in setdiff(names(x), known)) {
     prob <- .ai_problem(prob, k, sprintf(
       "is not a key of a %s answer; the keys are %s", task,
-      paste(setdiff(known, c("type", "style", "args")), collapse = ", ")
+      paste(known, collapse = ", ")
     ))
   }
   out$assumptions <- .ai_assumptions(x$assumptions)
@@ -130,9 +129,9 @@ tfl_ai_parse <- function(text, task) {
     prob <- rbind(prob, toc$problems)
     out$sheets <- list(toc = toc$rows)
   } else {
-    fig <- .ai_read_design(x, study_dir)
+    fig <- .ai_read_figure(x, out$output_id, study_dir)
     prob <- rbind(prob, fig$problems)
-    out$design <- fig$design
+    out$report <- fig$report
     out$note <- .ai_scalar_text(x$note)
     # assumptions written as mappings (a study's request asks so): rows too,
     # their questions gathered with the tables' (tfl_ai_run())
@@ -161,9 +160,10 @@ print.tfl_ai_answer <- function(x, ...) {
   if (length(x$outputs)) {
     cat(sprintf("outputs: %s\n", paste(names(x$outputs), collapse = ", ")))
   }
-  if (!is.null(x$design)) {
-    n <- vapply(x$design[c("data", "layers")], length, 1L)
-    cat(sprintf("design: %s\n", paste(names(n), n, sep = " ", collapse = ", ")))
+  if (!is.null(x$report)) {
+    n <- vapply(x$report[c("data", "content")], length, 1L)
+    cat(sprintf("report: %s; %s\n", .ai_scalar_text(x$report$template$name) %||% "no template",
+                paste(names(n), n, sep = " ", collapse = ", ")))
   }
   if (length(x$assumptions)) {
     cat("assumptions:\n", paste0("- ", x$assumptions, "\n"), sep = "")
@@ -425,52 +425,50 @@ print.tfl_ai_answer <- function(x, ...) {
 
 # ---- a figure ---------------------------------------------------------------
 
-.ai_read_design <- function(x, study_dir = NULL) {
+# A figure answer: one template report (a figure is a template report, made
+# in the same form as a table's): `template:` -- the template's name and its
+# arguments beside `name:` --, the report's own `data:` rows (a flat list,
+# only where they add to or change the template's) and its own `content:`
+# items, read as a report file is read (tflspec's reader, its errors the
+# problems).  `id`: the header's output_id.
+.ai_read_figure <- function(x, id = NULL, study_dir = NULL) {
   p <- .ai_problems()
-  # a design's preset written as a template (`template: {name: box_by_visit}`):
-  # the design's `template:` as its name
-  if (tflspec::.fig_preset_named(x$template)) x$template <- x$template$name
-  # a figure template (`template: {name, args}`, a mapping), its own layers;
-  # its kind's styles (`[<series>/page_standard,
-  # <series>/style_figure]`) are no template: the figure's own
-  # design on it, as a table's (.ai_answer_template())
-  if (is.list(x$template) && !is.null(x$template$name) && !tflspec::.tpl_is_style_name(x$template$name, study_dir)) {
-    return(.ai_read_tpl_figure(x, p))
+  tp <- x$template
+  if (is.null(tp)) {
+    p <- .ai_problem(p, "template", paste(
+      "is missing: a figure is a template report, `template: {name: <series template>,",
+      "<argument>: <value>, ...}` (a figure of its own items names its kind's page and style:",
+      "`name: [<series>/page_standard, <series>/style_figure]`)"))
+  } else if (!is.list(tp) || is.null(tp$name)) {
+    p <- .ai_problem(p, "template", "is a mapping: the template's `name` and its arguments beside it")
+    x$template <- NULL
+  } else if ("args" %in% names(tp)) {
+    p <- .ai_problem(p, "template args", paste(
+      "is not read: write the template's arguments beside `name:`",
+      "(`template: {name: <template>, <argument>: <value>}`), not under `args:`"))
+    args <- if (is.list(tp$args)) tp$args else list()
+    x$template <- c(tp["name"], args[setdiff(names(args), names(tp))], tp[setdiff(names(tp), c("name", "args"))])
   }
-  for (k in c("data", "stats", "layers")) {
+  # (no template, nothing to read: the report is not said twice)
+  if (!is.list(x$template)) return(list(report = NULL, problems = p))
+  for (k in intersect(c("data", "content"), names(x))) {
     v <- x[[k]]
-    if (is.null(v)) next
-    maps <- vapply(v, function(z) is.list(z) && !is.null(names(z)), NA)
-    if (!is.list(v) || !is.null(names(v)) || !all(maps)) {
-      p <- .ai_problem(p, k, "is a list of pieces, each a mapping")
+    if (!is.list(v) || !is.null(names(v)) ||
+        !all(vapply(v, function(z) is.list(z) && !is.null(names(z)), NA))) {
+      p <- .ai_problem(p, k, if (identical(k, "data")) {
+        "is a flat list of data rows, one mapping each (`- {id: <id>, from: <dataset>, ...}`), not a map"
+      } else {
+        "is a list of items, one function call each (`- geom_hline: {yintercept: 0.5}`)"
+      })
       x[[k]] <- NULL
     }
   }
-  if (!is.null(x$plot) && (!is.list(x$plot) || is.null(names(x$plot)))) {
-    p <- .ai_problem(p, "plot", "is one mapping of settings")
-    x$plot <- NULL
+  r <- tryCatch(tflspec::.output_from_list(
+    c(list(id = id %||% "F-1", kind = "figure"), x[intersect(names(x), c("template", "data", "content"))]),
+    study_dir = study_dir), error = function(e) e)
+  if (inherits(r, "error")) {
+    return(list(report = NULL, problems = .ai_problem(
+      p, "figure", paste("could not be read:", tflspec::.ai_one_line(conditionMessage(r))))))
   }
-  # `stats`: a design of before 0.0.24.9074 kept its named steps apart;
-  # read as tfl_fig_design() reads it (after `data`), with a warning
-  if (length(x$stats)) {
-    p <- .ai_problem(p, "stats", paste0(
-      "a list of its own before tflspec 0.0.24.9074: its steps were read ",
-      "after the `data` steps; write them in `data`"
-    ), "warning")
-  }
-  if (!is.null(x$type)) {
-    p <- .ai_problem(p, "design", paste0(
-      "the 0.0.12 shape (type / style / args) was read as one `figure` layer; ",
-      "write the design's parts instead"
-    ), "warning")
-  }
-  design <- tryCatch(tflspec::.fig_design_from_list(x[setdiff(names(x), c(
-    "tflspec_ai", "assumptions", "note"
-  ))], study_dir), error = function(e) e)
-  if (inherits(design, "error")) {
-    return(list(design = NULL, problems = .ai_problem(
-      p, "design", paste("could not be read:", conditionMessage(design))
-    )))
-  }
-  list(design = design, problems = p)
+  list(report = r, problems = p)
 }

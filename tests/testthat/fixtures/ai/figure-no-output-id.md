@@ -1,10 +1,5 @@
 ```yaml
 tflspec_ai: {task: figure, version: 1}
-template: km_simple
-data:
-- {step: read, dataset: ADTTE}
-- {step: survfit, name: fit, time: AVAL, censor: CNSR}
-layers:
-- {layer: km_curve}
+template: {name: tflspec_v1/f_km, population: ITT, param: OS, by: TRT01P}
 assumptions: []
 ```

@@ -12,6 +12,7 @@ ui_ref_pattern <- "SR[0-9]{4}|ST[0-9]{4}|(?i:canon)|\u6b63\u672c\\s?(20[0-9]{2}-
 # (character(): the file holds no text a user reads)
 ui_csv_text_cols <- list(
   "review/ai_rules.csv" = c("message", "hint"),
+  "review/rules.csv" = c("message", "hint"),
   "ard_search/fn_keywords.csv" = c("keyword", "note_ja", "note_en"),
   "ai/r_allowlist.csv" = "note")
 

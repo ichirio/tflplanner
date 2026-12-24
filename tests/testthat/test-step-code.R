@@ -39,10 +39,11 @@ test_that("a figure whose content is its code: its datasets read, its code, repo
   code <- program_code(p, "F-1")
   expect_true(any(grepl("^adsl <- ", code)) && any(grepl("^advs <- ", code)))
   expect_true("content <- ggplot2::ggplot(advs)" %in% code)
-  # the study's setup has read them: the program does not
+  # the study's setup has read them: the program lists what it uses by the
+  # setup's names (SR0117) and reads nothing
   with_setup()
   setup_code <- program_code(p, "F-1")
-  expect_false(any(grepl("^(adsl|advs) <- ", setup_code)))
+  expect_identical(grep("^(adsl|advs) <- ", setup_code, value = TRUE), "advs <- study$adam$advs")
   expect_true("content <- ggplot2::ggplot(advs)" %in% setup_code)
   .code_context$opts <- NULL
   expect_true("content <- report_content(content)" %in% code)
@@ -101,9 +102,9 @@ test_that("a listing: its data step's code, then its columns as defined", {
   # read once (its blank-as-NA line is not another read)
   expect_identical(sum(startsWith(code, "adsl <- readRDS(")), 1L)
   expect_silent(parse(text = code))
-  # the study's setup has read it: the program does not
+  # the study's setup has read it: the program names it (SR0117), no more
   with_setup()
-  expect_identical(sum(grepl("^adsl <- ", program_code(p, "L-1"))), 0L)
+  expect_identical(grep("^adsl <- ", program_code(p, "L-1"), value = TRUE), "adsl <- study$adam$adsl")
 })
 
 test_that("report_content() and report_data() check what the code left", {
@@ -165,36 +166,6 @@ test_that("the old user type and data code become steps of the report's own code
   expect_true(is.na(step_code(q, "F-3", "content")))
   # again: nothing changes
   expect_identical(.migrate_step_code(q, character()), q)
-})
-
-test_that("old workbooks that say type user are read, and saved as they now are", {
-  skip_on_cran()
-  d <- withr_tempdir()
-  p <- add_output(with_catalog(), "F-1", type = "figure")
-  write_planner(p, d)
-  f <- file.path(d, "report_spec.xlsx")
-  # as 0.0.2.9203 wrote it: type user, the code in the report list's data_code
-  wb <- openxlsx::loadWorkbook(f)
-  rep <- openxlsx::readWorkbook(wb, "report")
-  rep$type[rep$output_id %in% "F-1"] <- "user"
-  openxlsx::writeData(wb, "report", rep)
-  meta <- openxlsx::readWorkbook(wb, "_tflplanner")
-  names(meta)[names(meta) == "setup_code"] <- "data_code"
-  meta$data_code[meta$output_id %in% "F-1"] <- "content <- advs"
-  openxlsx::removeWorksheet(wb, "_tflplanner")
-  openxlsx::addWorksheet(wb, "_tflplanner")
-  openxlsx::writeData(wb, "_tflplanner", meta)
-  openxlsx::saveWorkbook(wb, f, overwrite = TRUE)
-  q <- read_planner(file.path(d, c("table_spec.xlsx", "report_spec.xlsx")))
-  expect_identical(report_info(q, "F-1")$type, "figure")
-  expect_identical(step_code(q, "F-1", "content"), "content <- advs")
-  expect_true("ADVS" %in% report_datasets(q, "F-1"))
-  # the files themselves unchanged until saved
-  expect_identical(openxlsx::readWorkbook(f, "report")$type[1L], "user")
-  write_planner(q, d)
-  back <- read_planner(file.path(d, c("table_spec.xlsx", "report_spec.xlsx")))
-  expect_identical(step_code(back, "F-1", "content"), "content <- advs")
-  expect_false("data_code" %in% names(openxlsx::readWorkbook(f, "_tflplanner")))
 })
 
 test_that("the review checks a step's code against the rules", {

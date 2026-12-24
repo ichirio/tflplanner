@@ -1,7 +1,4 @@
-sample_planner <- function() {
-  d <- system.file("extdata", "ard-spec", package = "tflspec")
-  read_planner(file.path(d, c("report.xlsx", "study.xlsx")))
-}
+sample_planner <- function() books_planner()
 
 test_that("a table program writes out its plan and report (its data not saved) and parses", {
   skip_on_cran()
@@ -9,7 +6,7 @@ test_that("a table program writes out its plan and report (its data not saved) a
   code <- program_code(p, "PK")
   expect_true(any(grepl('report_id <- "PK"', code, fixed = TRUE)))
   # the definition written out, not read at run time
-  expect_false(any(grepl("tfl_read_report_spec", code, fixed = TRUE)))
+  expect_false(any(grepl("tfl_read_table_spec", code, fixed = TRUE)))
   expect_false(any(grepl("spec = spec", code, fixed = TRUE)))
   # one pipe from the ARD: its normalization, the plan (tflspec #302)
   expect_true("plan <- ard |>" %in% code)
@@ -83,13 +80,8 @@ test_that("the report list names the datasets a report reads, and its title", {
   expect_identical(.report_datasets(p, "T-14-3-1"), c("ADSL", "ADAE"))
   # a listing: its dataset
   expect_identical(.report_datasets(p, "L-16-2-7"), "ADAE")
-  # a figure: the datasets its row names, or its design reads
-  expect_identical(.report_datasets(p, "F-14-2-2"), "ADTTE")
-  d <- tflspec::tfl_fig_template("mean_ci", data = "ADVS", param = "SYSBP", group = "TRT01A",
-                                  value = "CHG")
-  # (the sample's F-14-2-1 is user code: a figure again, to be designed)
-  p2 <- set_fig_design(.set_report_type(p, "F-14-2-1", "figure"), "F-14-2-1", d)
-  expect_identical(.report_datasets(p2, "F-14-2-1"), c("ADVS", "ADSL"))
+  # a figure: the datasets its rows name (its subjects row first)
+  expect_identical(.report_datasets(p, "F-14-2-2"), c("ADSL", "ADTTE"))
   # the title: the titles sheet's own lines, not the running study lines
   expect_identical(.report_title(p, "T-14-1-1"), "")
   p$sheets$titles <- data.frame(
@@ -115,10 +107,11 @@ test_that("the report types stay English in the Japanese app", {
 
 test_that("a table's normalization is what its definitions say: the hierarchy, the any-event row (tflspec #236)", {
   p <- add_output(new_planner(), "AE")
-  p$ard$datasets <- .normalize_ard_sheet(data.frame(dataset = "ADAE", path = "data/adam/adae.rds"), "datasets")
+  p$ard$datasets <- .normalize_ard_sheet(data.frame(
+    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")), "datasets")
   p <- set_ard_rows(p, "analyses", "AE", data.frame(
     analysis_id = "TEAE", method = "hierarchical", dataset = "ADAE", by = "TRTA",
-    variables = "AEBODSYS | AEDECOD", args = "over_variables = TRUE"))
+    variables = "AEBODSYS | AEDECOD", denominator = "ADSL", args = "over_variables = TRUE"))
   p <- set_sheet_rows(p, "tables", "AE", data.frame(
     cols = "TRTA", rows = "group1 = AEBODSYS",
     overall_label = "Subjects with at least one TEAE"))
@@ -153,10 +146,11 @@ test_that("a table's normalization is what its definitions say: the hierarchy, t
 
 test_that("a Rework follows the table's own normalize_ard() arguments", {
   p <- add_output(new_planner(), "AE")
-  p$ard$datasets <- .normalize_ard_sheet(data.frame(dataset = "ADAE", path = "data/adam/adae.rds"), "datasets")
+  p$ard$datasets <- .normalize_ard_sheet(data.frame(
+    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")), "datasets")
   p <- set_ard_rows(p, "analyses", "AE", data.frame(
     analysis_id = "TEAE", method = "hierarchical", dataset = "ADAE", by = "TRTA",
-    variables = "AEBODSYS | AEDECOD", args = "over_variables = TRUE"))
+    variables = "AEBODSYS | AEDECOD", denominator = "ADSL", args = "over_variables = TRUE"))
   p <- set_sheet_rows(p, "tables", "AE", data.frame(
     cols = "TRTA", rows = "group1 = AEBODSYS",
     overall_label = "Subjects with at least one TEAE"))

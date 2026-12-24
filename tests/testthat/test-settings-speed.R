@@ -17,7 +17,7 @@ speed_fresh_caches <- function() {
   for (e in .spec_base_cache$entries) unlink(e$was$dir, recursive = TRUE)
   .spec_base_cache$entries <- NULL
   for (k in c("out", "p", "meta")) .spec_sync_cache[[k]] <- NULL
-  .ard_spec_cache$key <- .ard_spec_cache$spec <- NULL
+  .ard_spec_cache$kept <- NULL
   rm(list = ls(.program_cache, all.names = TRUE), envir = .program_cache)
   invisible()
 }
@@ -97,8 +97,10 @@ test_that("a settings change and its save bridge no report and count the same fo
   for (a in c("title", "title_save", "levels", "levels_save")) {
     # no report's files bridged again: the study's settings reach study.yml alone
     expect_identical(res$big[[a]][["bridge"]], 0L, label = paste(a, "bridges"))
-    # the ARD definition read as often for 2 reports as for 19
-    expect_identical(res$big[[a]][["ard"]], res$small[[a]][["ard"]], label = paste(a, "ARD reads"))
+    # the ARD definition read once at most, for 2 reports as for 19 (none
+    # when it is one of the last read)
+    expect_lte(res$big[[a]][["ard"]], 1L, label = paste(a, "ARD reads"))
+    expect_lte(res$small[[a]][["ard"]], 1L, label = paste(a, "ARD reads, two reports"))
   }
   # the title is not in any report's program: none written again
   expect_identical(res$big$title[["prog"]], 0L)

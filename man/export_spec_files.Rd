@@ -18,8 +18,7 @@ import_spec_files(study, path, parts = NULL, home = tflplanner_home())
 \item{path}{\code{export_spec_files()}: a folder, or a \code{.zip} file, to write.
 \code{preview_spec_import()} / \code{import_spec_files()}: what to bring back --
 a folder (a study folder, its \verb{spec/}, or the files), a \code{.zip}, or one
-file.  A file is known by what it holds, not its name: a workbook by
-its sheets, \code{.json} as the ARD definition, a \code{.yml} with a \code{study_id}
+file.  A file is known by what it holds, not its name: \code{.json} as the ARD definition, a \code{.yml} with a \code{study_id}
 as \code{study.yml}, another \code{.yml} as the figure design of the report its
 name starts with.}
 
@@ -37,8 +36,11 @@ copy made before).
 }
 \description{
 The usual way to edit a study's definition outside tflplanner (#274):
-copy the files out with \code{export_spec_files()}, edit the copy (in Excel,
-renamed as you like), and bring it back with \code{import_spec_files()}.
+copy the files out with \code{export_spec_files()}, edit the YAML files of the
+copy (renamed as you like), and bring it back with \code{import_spec_files()}.
+The copy is YAML files only.  The import from Excel is not available: a
+workbook given to an import, on its own or in a zip or folder, stops it
+(the message names the workbook).
 (Editing \verb{spec/} directly works too: \code{\link[=open_study]{open_study()}} takes it in.)
 }
 \details{
@@ -68,7 +70,7 @@ the study's.
 old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
-# (a few seconds: it writes the study's spec workbooks)
+# (a few seconds: it writes the study's spec files)
 s <- create_sample_study(run = FALSE)
 # copy the definition files out; edit the copy, then import_spec_files()
 copy <- file.path(tempdir(), "spec-copy")

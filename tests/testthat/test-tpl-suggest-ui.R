@@ -1,5 +1,6 @@
-# The add-report dialog's suggestion (R/srv_add_report.R, tpl_widget()): a
-# placeholder and the top of the choices, never a filled-in value.
+# A template argument's suggestion (R/srv_add_report.R, tpl_widget()): a
+# placeholder and the top of the choices, never a filled-in value -- in the
+# builder's cards, where the arguments are put after Add (spec 2-4-1).
 # Fictional data: Example Pharma's study.
 
 # t_summary's parameters with the defaults of `args` taken away
@@ -22,15 +23,29 @@ ui_study <- function(id) {
   s
 }
 
-open_demog <- function(session) {
-  session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_summary",
-                    modal_id = "T-D", modal_desc = "x")
+# a template report added, then open in the builder (its cards drawn, their
+# fields' observers bound)
+open_tpl <- function(session, output, kind = "table", tpl = "tflspec_v1/t_summary", id = "T-D") {
+  ins <- list(add = 1, modal_type = kind, modal_how = "template", modal_id = id, modal_desc = "x")
+  ins[[paste0("modal_tpl_", kind)]] <- tpl
+  do.call(session$setInputs, ins)
+  suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
+  session$setInputs(target = id, nav = "make", step = "data", content_nav = "content")
+  invisible(cards_html(output))
+}
+open_demog <- function(session, output) open_tpl(session, output)
+# the builder's template cards as one string
+cards_html <- function(output) {
+  paste(vapply(c("tpl_card_data", "tpl_card_ard", "tpl_card", "tpl_card_lf", "tpl_card_page"), function(o) {
+    paste(tryCatch(suppressWarnings(suppressMessages(as.character(output[[o]]$html))),
+                   error = function(e) ""), collapse = "")
+  }, ""), collapse = "")
 }
 
-# the <select> and its options (the script after it) of an argument in the dialog's "More arguments"
+# the <select> and its options (the script after it) of an argument in the builder's cards
 field_html <- function(output, arg) {
-  h <- as.character(output$tpl_modal_more$html)
-  m <- regexpr(sprintf("<select [^>]*id=\"mtpl_tflspec_v1_t_summary__%s\".*?</script>", arg), h)
+  h <- cards_html(output)
+  m <- regexpr(sprintf("<select [^>]*id=\"tpl_tflspec_v1_t_summary__%s\".*?</script>", arg), h)
   regmatches(h, m)
 }
 
@@ -40,7 +55,7 @@ test_that("no default: an empty field, the suggestion as placeholder, 'Add all' 
   ui_study("U1")
   mock_no_default(c("continuous", "categorical"))
   shiny::testServer(server_for("U1"), {
-    open_demog(session)
+    open_demog(session, output)
     f <- field_html(output, "continuous")
     expect_length(f, 1L)
     expect_match(f, "multiple", fixed = TRUE)
@@ -49,7 +64,7 @@ test_that("no default: an empty field, the suggestion as placeholder, 'Add all' 
     expect_match(f, "Add all suggested (AGE, WEIGHTBL)", fixed = TRUE)
     expect_lt(regexpr("Add all suggested", f, fixed = TRUE), regexpr(">USUBJID<", f, fixed = TRUE))
     expect_match(f, "<optgroup label=\"Suggested\"", fixed = TRUE)
-    h <- as.character(output$tpl_modal_more$html)
+    h <- cards_html(output)
     expect_match(h, "Suggested: AGE, WEIGHTBL", fixed = TRUE)
     expect_match(h, "Suggested: SEX, RACE", fixed = TRUE)
     expect_match(h, "onItemAdd", fixed = TRUE)
@@ -62,10 +77,9 @@ test_that("'Add all' picked: the field's values are the suggested ones, in order
   ui_study("U2")
   mock_no_default(c("continuous", "categorical"))
   shiny::testServer(server_for("U2"), {
-    open_demog(session)
-    session$setInputs(mtpl_tflspec_v1_t_summary__population = "SAF", mtpl_tflspec_v1_t_summary__continuous = .tpl_suggest_all, mtpl_tflspec_v1_t_summary__categorical = "SEX",
-                      mtpl_tflspec_v1_t_summary__by = "TRT01A")
-    session$setInputs(add_ok = 1)
+    open_demog(session, output)
+    session$setInputs(tpl_tflspec_v1_t_summary__population = "SAF", tpl_tflspec_v1_t_summary__continuous = .tpl_suggest_all, tpl_tflspec_v1_t_summary__categorical = "SEX",
+                      tpl_tflspec_v1_t_summary__by = "TRT01A")
     tp <- .tpl_of(session$userData$rv$p, "T-D")
     expect_identical(tp$args$continuous, c("AGE", "WEIGHTBL"))
     expect_identical(tp$args$categorical, "SEX")
@@ -81,9 +95,8 @@ test_that("nothing picked: nothing written (the placeholder is not a value)", {
   ui_study("U3")
   mock_no_default(c("continuous"))
   shiny::testServer(server_for("U3"), {
-    open_demog(session)
-    session$setInputs(mtpl_tflspec_v1_t_summary__population = "SAF", mtpl_tflspec_v1_t_summary__by = "TRT01A", mtpl_tflspec_v1_t_summary__continuous = character(0))
-    session$setInputs(add_ok = 1)
+    open_demog(session, output)
+    session$setInputs(tpl_tflspec_v1_t_summary__population = "SAF", tpl_tflspec_v1_t_summary__by = "TRT01A", tpl_tflspec_v1_t_summary__continuous = character(0))
     tp <- .tpl_of(session$userData$rv$p, "T-D")
     expect_null(tp$args$continuous)
   })
@@ -104,8 +117,8 @@ test_that("a param with a default: the same field as before, no suggestion", {
     p
   })
   shiny::testServer(server_for("U4"), {
-    open_demog(session)
-    h <- as.character(output$tpl_modal_more$html)
+    open_demog(session, output)
+    h <- cards_html(output)
     expect_false(grepl("Add all suggested", h, fixed = TRUE))
     expect_false(grepl("Suggested", h, fixed = TRUE))
   })
@@ -116,9 +129,8 @@ test_that("a template or argument not in the table: no extra item", {
   local_home()
   ui_study("U5")
   shiny::testServer(server_for("U5"), {
-    session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "tflspec_v1/l_records",
-                      modal_id = "L-1", modal_desc = "x")
-    expect_false(grepl("Suggested", as.character(output$tpl_modal_more$html), fixed = TRUE))
+    open_tpl(session, output, "listing", "tflspec_v1/l_records", "L-1")
+    expect_false(grepl("Suggested", cards_html(output), fixed = TRUE))
   })
 })
 
@@ -136,6 +148,10 @@ test_that(".tpl_suggest_select: a single pick lists the suggested values as the 
   # (Esc closes the list only; the list is no wider than the field)
   expect_match(h, "stopPropagation", fixed = TRUE)
   expect_match(h, "max-width", fixed = TRUE)
+  # (a suggested value keeps the label its choice has)
+  h <- as.character(.tpl_suggest_select("p", "P", c(" " = "", "FAS - Full" = "FAS", "SAF - Safety" = "SAF"),
+                                        "FAS", FALSE, list(), tt))
+  expect_match(h, "<option value=\"FAS\">FAS - Full</option>", fixed = TRUE)
 })
 
 test_that(".tpl_suggest_select: a multi-pick lists each suggested value, once, with Add all above them", {

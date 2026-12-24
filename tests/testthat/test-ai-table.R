@@ -416,7 +416,7 @@ test_that("an ADaM folder: one file a dataset, .sas7bdat > .xpt > .rds > .parque
   saveRDS(tflspec::adsl, file.path(d, "adsl.rds"))
   saveRDS(tflspec::adae, file.path(d, "adae.rds"))
   file.create(file.path(d, "advs.parquet"))
-  f <- tflspec:::.ai_adam_files(d)
+  f <- .ai_adam_dataset_files(d)
   expect_identical(f, c("adae.rds", "adsl.xpt", "advs.parquet"))
   # the summary and the study: one ADSL, the .xpt
   s <- tfl_ai_adam_summary(d, datasets = c("ADSL", "ADAE"))
@@ -447,7 +447,9 @@ test_that("a code list under `page:` is a problem naming the key and where it be
                   "        - {value: '1', label: '1'}\n      footnotes:\n"),
            paste(ai_answer(), collapse = "\n"), fixed = TRUE)
   p <- tfl_ai_check(tfl_ai_parse(x, "table"), ctx)
-  hit <- grepl("page ECOGBL", p$where, fixed = TRUE)
+  # (tflspec's closed list of `page:` keys stops first, naming the key and the
+  # report, with the same hint)
+  hit <- grepl("T-14-2-1", p$where, fixed = TRUE) & grepl("ECOGBL", p$problem, fixed = TRUE)
   expect_true(any(hit))
   expect_match(p$problem[hit][1L], "put it under `codelists:`", fixed = TRUE)
   expect_identical(p$severity[hit][1L], "error")

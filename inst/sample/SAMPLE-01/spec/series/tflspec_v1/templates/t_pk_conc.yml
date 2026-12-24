@@ -12,7 +12,9 @@
 # The time points' order comes from the study's code lists (study$adam's
 # levels), not from an argument; a study with no code list for the time
 # point gets them in the order they first come in the data.  A time point
-# of the code list with no record has no column yet (rtfreporter#1204).
+# of the code list with no record has its column too, empty (plan_levels() of
+# the data's code-list levels: listed_levels()); a list the report's `where`
+# narrows does not bring back the time points it left out.
 # Below the limit of quantification (BLQ): with `blq` (an R condition on a
 # record, e.g. BLQFL == "Y") the listing prints blq_label for those records
 # (a data row of the listing's, pc_list, makes pk_value, -Inf for them; AVAL
@@ -39,10 +41,10 @@
 # (param_var, by; a page's name the last title line), method continuous.
 # Its content, in order: rework (the listing reads pc_sub's records),
 # table_plan, plan_cells, plan_append, plan_stub, plan_blanks,
-# plan_col_header, plan_paginate_rows, plan_columns, plan_paginate_cols
-# (each after table_plan has an `id:`: cells, summary, stub, blanks,
-# header, paginate, columns, paginate_cols).  Its page is the series'
-# page_small (SR1132).
+# plan_col_header, plan_empty, plan_paginate_rows, plan_columns,
+# plan_paginate_cols (each after table_plan has an `id:`: cells, summary,
+# stub, blanks, header, empty, paginate, columns, paginate_cols).  Its page
+# is the series' page_small (SR1132).
 # Its derive: names (not arguments) are worked out from the arguments when
 # the template is resolved; a step whose derived value is nothing is left
 # out.  Its check: stops blq_label without blq.
@@ -52,12 +54,13 @@ extends: page_small
 params:
   population:
     role: population
+    free: false
     type: string
     input: pick
     choices: populations
     default: !series population_pk
     step: data
-    tier: usual
+    tier: key
     description: The analysis set adsl_sub keeps (data.yml's populations).
   where:
     type: r
@@ -78,6 +81,8 @@ params:
     description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
     help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
   from:
+    role: records
+    free: false
     type: string
     input: pick
     choices: study_data
@@ -117,6 +122,8 @@ params:
       "Y"); the listing prints blq_label for them. Empty for none. The summary
       reads the values as they are.
   by:
+    role: group
+    free: false
     type: list<column>
     input: pick
     choices: vars(adsl_sub)
@@ -130,7 +137,7 @@ params:
     choices: vars(pc_sub)
     default: PARAMCD
     step: analysis
-    tier: usual
+    tier: key
     description: The analyte, a page and an analysis each.
   across:
     type: column
@@ -185,7 +192,7 @@ params:
     input: text
     default: "{value:.3s}"
     step: content
-    tier: usual
+    tier: key
     description: A subject's concentration in the listing ({value} the value;
       3 significant digits).
   blq_label:
@@ -247,7 +254,7 @@ params:
       Min: "{min}"
       Max: "{max}"
     step: content
-    tier: usual
+    tier: key
     description: The summary's rows, label to cell template, in order (tokens
       without digits; the digits are formats').
   page_heading:
@@ -281,6 +288,14 @@ params:
     step: content
     tier: other
     description: The most rows a page holds.
+  empty_text:
+    type: string
+    input: text
+    default: !series empty_text
+    step: content
+    tier: other
+    description: The sentence shown when no record is left (plan_empty); empty
+      for none.
 derive:
   # the statistics: those the cells name, then the report's more
   # (statistics), once each (canon 2026-11-28)
@@ -319,6 +334,14 @@ derive:
   pk_title: {if: "{page_heading}", then: "{page_heading}", else: "{pk_tokens_text}"}
   pk_columns: {if: "{decimal_align}", then: {decimal: .values}}
   pk_split: {if: "{split_at}", then: {at: "{split_at}", order: down}}
+  # (a subject of the set with no group is left out of the rows, as the other tables do, with a message)
+  no_group_by: {join: "{by}", sep: '", "'}
+  # plan_empty's arguments, or nothing (no card): the sentence alone, no
+  # column header
+  pk_empty: {if: "{empty_text}", then: {text: "{empty_text}", position: replace}}
+  # the column key's levels: its code list's (a map: the key, its values)
+  across_rows: {value: [{name: "{across}", levels: !r 'listed_levels(data[["{across}"]])'}]}
+  across_levels: {pairs: "{across_rows}", key: name, value: levels}
 data:
   - id: adsl_sub
     from: "{subject_from}"
@@ -329,6 +352,7 @@ data:
     subjects_in: adsl_sub
     add: ["{by}", "{subject_vars}"]
     where: "{where}"
+    then: !r 'drop_no_group(c("{no_group_by}"))'
   - id: pc_list
     from: pc_sub
     derive: "{pk_blq_derive}"
@@ -350,6 +374,10 @@ content:
   # part the ARD)
   - rework: {source: dataset, data: "{pk_records}"}
   - table_plan: {cols: "{across}", rows: {subject: !r '~ "{subject}"'}, value: "{pk_shown}"}
+  # (the code list's values no record has are columns too, empty; none
+  # without a code list: listed_levels() gives NULL)
+  - plan_levels: "{across_levels}"
+    id: levels
   - plan_cells: "{pk_cells}"
     id: cells
   - plan_append:
@@ -367,6 +395,8 @@ content:
     id: blanks
   - plan_col_header: "{pk_header}"
     id: header
+  - plan_empty: "{pk_empty}"
+    id: empty
   - plan_paginate_rows: {page_by: "{pk_pages}", max_rows: "{max_rows}", heading: "{pk_title}",
                          heading_at: title}
     id: paginate

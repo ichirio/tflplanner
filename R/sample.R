@@ -17,9 +17,8 @@
 #' its ADSL with the screen failures, ADAE, ADVS's systolic blood pressure
 #' and ADTTE), the ARD definition, five tables made
 #' from one study ARD, a listing and two figures -- every step, from the ARD
-#' to the reports, defined in the app and written as Excel (`spec/`: the
-#' table and report definitions, the listing / figure definition and
-#' `ard_spec.xlsx`, an export of the ARD definition to read).  With
+#' to the reports, defined in the app and written as the YAML spec
+#' (`spec/`).  With
 #' `run = TRUE` it then makes them -- the ARD programs and the report
 #' programs, as an official run with its batch folder (see [run_batch()])
 #' -- so the study opens with its ARD and RTFs in place.
@@ -40,7 +39,7 @@
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_sample_study(run = FALSE)  # run = TRUE makes its ARD and reports too
 #' list_studies()
 #' }

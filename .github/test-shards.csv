@@ -36,7 +36,9 @@ test-remove-analysis.R,1,0.0
 test-run-end.R,1,2.5
 test-save-widths.R,1,0.7
 test-settings-speed.R,1,0.0
-test-srv-add-report-gaps.R,1,14.5
+test-srv-add-report-args.R,1,4.5
+test-srv-add-report-figures.R,1,4.5
+test-srv-add-report-gaps.R,1,4.5
 test-srv-builder-rows-gaps.R,1,2.7
 test-standards.R,1,0.1
 test-study.R,1,1.3
@@ -95,6 +97,7 @@ test-study-status.R,2,1.8
 test-tpl-data-steps.R,2,0.0
 test-tpl-suggest.R,2,0.0
 test-week-1108.R,2,2.8
+test-sample.R,2,3.0
 test-ai-adopt-skipped.R,3,0.0
 test-ai-area.R,3,0.0
 test-ai-numbers.R,3,0.0
@@ -109,6 +112,7 @@ test-arg-defs-table.R,3,0.0
 test-batch-sets.R,3,2.0
 test-builder-parts.R,3,0.9
 test-builder.R,3,0.3
+test-card-table-edit.R,1,3.2
 test-card-unset.R,3,6.2
 test-close-app.R,3,0.2
 test-cov-launcher.R,3,0.2
@@ -168,7 +172,6 @@ test-sample-data.R,4,0.1
 test-sample-no-set.R,4,0.6
 test-sample-run-heavy.R,4,0.0
 test-sample-twins.R,4,0.4
-test-sample.R,4,3.0
 test-source-ascii.R,4,0.0
 test-spec-import.R,4,0.9
 test-spec-keep.R,4,2.6
@@ -182,3 +185,4 @@ test-template-card-r.R,4,0.0
 test-tpl-args-by-step.R,4,0.4
 test-tpl-labels.R,4,0.0
 test-tpl-list-maps.R,4,0.0
+test-field-dispatch-card.R,4,12.6

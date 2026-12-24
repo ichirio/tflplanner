@@ -12,8 +12,8 @@
 #     data/other/                      anything else (formats, lookups)
 #     docs/                the study's documents for reference (SAP, the
 #                          TOC / SHELL workbook); nothing writes here
-#     spec/                table_spec.xlsx, report_spec.xlsx (the report
-#                          programs read them; ard_spec.xlsx only if exported)
+#     spec/                the YAML spec: data.yml, defaults.yml, toc.yml,
+#                          outputs/<id>.yml (tflspec's study files)
 #     programs/            study_setup.R (what every program runs first),
 #                          batch.R, autoexec_all.R (official runs)
 #     programs/ard/        one ARD program per output, autoexec_ard.R
@@ -54,6 +54,8 @@ study_layout <- function() {
 # The study SPEC's file name (study.yml): tflspec's table of the study's
 # files (tflspec::.study_files())
 .study_file <- function() tflspec::.study_file("study")
+# the workbooks of an earlier tflplanner: not read (.study_format() says
+# so), only named for the import's conversion (.old_book_name())
 .table_file <- "table_spec.xlsx"
 .report_file <- "report_spec.xlsx"
 
@@ -94,7 +96,7 @@ study_layout <- function() {
 }
 
 .study_yml_write <- function(lines, f) {
-  writeLines(enc2utf8(as.character(lines)), f, useBytes = TRUE)
+  .save_write(f, writeLines(enc2utf8(as.character(lines)), f, useBytes = TRUE))
   invisible(f)
 }
 
@@ -232,16 +234,19 @@ study_layout <- function() {
 #'   study, which registers it.
 #' * `open_study()` returns a study as it was last saved, its definition
 #'   files compared with what tflplanner last wrote or read: one changed
-#'   outside tflplanner (edited in Excel, copied in) is read and taken in
+#'   outside tflplanner (edited by hand, copied in) is read and taken in
 #'   (`$spec` says what changed; see [reload_from_spec()]).  Given the
 #'   folder of a study tflplanner does not know yet, it registers it first.
-#' * `register_study()` adds an existing study folder: its `study.yml`, and
-#'   its definition workbooks when `spec/` has them.  A folder unregistered
+#'   A save that did not finish is put back first; one that may still be
+#'   going on stops the open (see [save_study()]).
+#' * `register_study()` adds an existing study folder: its `study.yml` and
+#'   its YAML spec in `spec/`.  A folder unregistered
 #'   before comes back as it was (its saved state, history and unsaved
 #'   changes).  A folder with no RStudio project (`.Rproj`) gets one.
 #' * `unregister_study()` takes a study off the list.  Its folder is not
 #'   deleted: what tflplanner kept about it goes into the folder
-#'   (`.tflplanner/`), for `register_study()` to take back.  tflplanner
+#'   (`.tflplanner/`; into tflplanner's home when the folder cannot be
+#'   reached), for `register_study()` to take back.  tflplanner
 #'   never deletes a study folder; to delete one, delete it yourself (in the
 #'   file manager it goes to the recycle bin).
 #' * `list_studies()` lists the registered studies.
@@ -274,7 +279,7 @@ study_layout <- function() {
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
 #' \donttest{
-#' # (a few seconds: it writes the study's spec workbooks)
+#' # (a few seconds: it writes the study's spec files)
 #' s <- create_study("ABC-101", series = "tflspec_v1", title = "A phase 2 study")
 #' list_studies()
 #' s <- open_study("ABC-101")
@@ -311,7 +316,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   # The company standards of this home, read once: the study defaults,
   # analysis sets, data catalog, code lists and review depth all theirs.
   std <- company_standards(home)
-  p <- .study_spec_keys(planner %||% .standard_planner(study_id, std))
+  p <- .new_study_rounding(.study_spec_keys(planner %||% .standard_planner(study_id, std)), std)
   # (the series the study is made with: the bridges before the folder is
   # written copy it, .planner_series())
   p$series <- series
@@ -445,12 +450,26 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
 .study_from_state <- function(st) {
   meta <- lapply(stats::setNames(.study_fields(), .study_fields()), function(k)
     as.character(st$meta[[k]] %||% NA_character_))
-  .new_study(st$path, meta, .planner_from_state(st))
+  s <- .new_study(st$path, meta, .planner_from_state(st))
+  # (the template reports' files as the last save wrote them, and the view
+  # they were saved with: what a write of the spec from this state puts
+  # back for a report the view has not changed, .spec_kept_texts())
+  if (length(st$spec_text)) {
+    s$spec_kept <- list(
+      text = lapply(st$spec_text, function(e) list(file = as.character(e$file),
+                                                   lines = as.character(unlist(e$lines)))),
+      body = .planner_body(s$planner))
+  }
+  s
 }
 
 #' @rdname create_study
 #' @export
 open_study <- function(study, home = tflplanner_home()) {
+  # (a save that did not finish, before study.yml is read, #1125)
+  if (dir.exists(study) && file.exists(file.path(study, .study_file()))) {
+    .check_unfinished_save(study)
+  }
   is_dir <- dir.exists(study) &&
     file.exists(file.path(study, .study_file()))
   id <- if (is_dir) .read_meta(study)$study_id else study
@@ -468,6 +487,8 @@ open_study <- function(study, home = tflplanner_home()) {
   # a registered study whose folder has moved, opened from where it is now
   moved <- is_dir && !identical(st$path, normalizePath(study, "/"))
   if (moved) st$path <- normalizePath(study, "/")
+  # (a study opened by its ID: its folder's save that did not finish)
+  if (!is_dir) .check_unfinished_save(st$path)
   # the definition files, compared with what was last written or read: a
   # file changed outside tflplanner is read and taken in (#274); a state of
   # an earlier version (no record, or an earlier form) reads them all once

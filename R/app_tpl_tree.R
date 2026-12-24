@@ -117,6 +117,13 @@
     if (s.isOpen) s.refreshOptions(false);
   };
   s.rpOrder(s);
+  // the list stays inside the window and scrolls in itself (26rem where
+  // there is room; a field near the bottom is brought up first)
+  s.on('dropdown_open', function() {
+    var c = s.$control[0], below = function() { return window.innerHeight - c.getBoundingClientRect().bottom - 16; };
+    if (below() < 200) c.scrollIntoView({block: 'center'});
+    s.$dropdown_content.css('max-height', 'min(26rem, ' + Math.max(120, Math.floor(below())) + 'px)');
+  });
 }"
 
 # a line: the name (without its series) indented by its depth, its one line

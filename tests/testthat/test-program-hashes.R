@@ -8,7 +8,7 @@ hashes_fresh <- function() {
   for (e in .spec_base_cache$entries) unlink(e$was$dir, recursive = TRUE)
   .spec_base_cache$entries <- NULL
   for (k in c("out", "p", "meta", "codelists")) .spec_sync_cache[[k]] <- NULL
-  .ard_spec_cache$key <- .ard_spec_cache$spec <- NULL
+  .ard_spec_cache$kept <- NULL
   for (e in list(.program_cache, .ard_prog_cache, .put_cache, .state_cache, .batch_cache)) {
     rm(list = ls(e, all.names = TRUE), envir = e)
   }
@@ -110,9 +110,8 @@ test_that("a figure's packages are recorded with its checksum; a record without 
   .use_study(s$path)
   skip_if(is.null(.code_hash_env()), "tflplanner, tflspec or rtfreporter has no build time (load_all())")
   p <- s$planner
-  # (a figure of cards: no design says its packages)
-  cards <- Filter(function(id) identical(report_info(p, id)$type, "figure") &&
-                    !length(fig_design(p, id)$layers) && !length(fig_design(p, id)$plots),
+  # (every figure: its program says its packages)
+  cards <- Filter(function(id) identical(report_info(p, id)$type, "figure"),
                   as.character(p$outputs$output_id))
   expect_gt(length(cards), 0L)
   id <- cards[1L]
@@ -349,4 +348,67 @@ test_that("a record another process wrote is taken in, the session's own entries
   expect_identical(e$A$k0, "old")
   expect_identical(e$B$k2, "b")
   expect_identical(.code_hash_rec$entries, e)
+})
+
+test_that("each ARD program from its report's own rows: the same text; one report's analysis edited makes its program alone (#1203 G3)", {
+  skip_on_cran()
+  local_home()
+  s <- hashes_new_copy()
+  p <- s$planner
+  .use_study(s$path)
+  lists <- .study_codelists(p)
+  ids <- .ard_report_ids(p)
+  expect_gt(length(ids), 3L)
+  spec <- .with_figures(.ard_spec(p$ard), p)
+  own <- .ard_specs_by_report(spec)
+  own_lists <- .ard_rows_by_report(lists)
+  for (id in ids) {
+    expect_identical(.ard_program_or_stop(own(id), id, s$path, own_lists(id)),
+                     .ard_program_or_stop(spec, id, s$path, lists))
+  }
+  hashes_fresh()
+  .code_hash_pass(.save_ard_programs(spec, s$path, lists, ids))
+  # another definition for one report, in this session and in a new one
+  count <- hashes_counting()
+  edit <- function(text) {
+    a <- p$ard
+    i <- match(ids[2L], a$analyses$output_id)
+    a$analyses$label[i] <- text
+    .with_figures(.ard_spec(a), p)
+  }
+  .code_hash_pass(.save_ard_programs(edit("An edited label"), s$path, lists, ids))
+  expect_identical(count()[["ard"]], 1L)
+  hashes_fresh()
+  .code_hash_pass(out <- .save_ard_programs(edit("Another label"), s$path, lists, ids))
+  if (!is.null(.code_hash_env())) expect_identical(count()[["ard"]], 2L)
+  written <- basename(out$file[out$status != "unchanged"])
+  expect_identical(written, .ard_prog_name(ids[2L]))
+  expect_true(any(grepl("Another label", readLines(file.path(s$path, study_layout()[["programs_ard"]], written)),
+                        fixed = TRUE)))
+})
+
+test_that("an own ARD function file edited: a save writes the ARD programs with the new fingerprint", {
+  skip_on_cran()
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  id <- "T-14-1-1"
+  f <- file.path(s$path, "programs", "ard", "functions", "ard_cv_geomean.R")
+  expect_true(file.exists(f))
+  prog <- file.path(s$path, "programs", "ard", paste0(id, ".R"))
+  # (the fingerprints the app takes as current: the definition with the study's lists, SR1389, and the ones before it)
+  accepted <- function(s) .ard_hash_accepted(s, id)
+  written <- function() sub('.*definition = "([^"]+)".*', "\\1", grep("definition = ", readLines(prog), value = TRUE)[1L])
+  s <- suppressMessages(save_study(s))
+  h0 <- written()
+  expect_true(h0 %in% accepted(s))
+  cat("# a fix made outside the app\n", file = f, append = TRUE)
+  # the edit makes the written fingerprint outdated: it is not among the current ones
+  expect_false(h0 %in% accepted(s))
+  suppressMessages(save_study(open_study(s$path)))
+  expect_false(identical(written(), h0))
+  expect_true(written() %in% accepted(s))
+  # nothing edited since: nothing written
+  t0 <- file.mtime(prog)
+  suppressMessages(save_study(open_study(s$path)))
+  expect_identical(file.mtime(prog), t0)
 })

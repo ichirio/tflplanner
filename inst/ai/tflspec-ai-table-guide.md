@@ -86,7 +86,7 @@ install.packages(c("remotes", "cards", "cardx", "haven", "broom", "broom.helpers
 ref <- "ai-test-2026-11-09"  # the trial's tag; use the one you were given
 remotes::install_github(paste0("ichirio/rtfreporter@", ref), upgrade = "never")
 remotes::install_github(paste0("ichirio/tflspec@", ref), upgrade = "never")
-remotes::install_github(paste0("ichirio/tflplanner@", ref), upgrade = "never")
+remotes::install_github(paste0("ichirio/tflplanner@", ref), dependencies = TRUE, upgrade = "never")
 ```
 
 Use the tag you were given (or `next` for the development version).  To try

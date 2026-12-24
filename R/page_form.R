@@ -14,11 +14,11 @@
 # definition's (its name, in the study's page dialog), page_standard's
 .pg_own_word <- function(id, t, kind = NULL) {
   if (is.na(id)) .page_style_main else if (.is_pattern_id(id)) sub("^@[^/]*/", "", id) else
-    if (is.null(kind) || identical(kind, "table")) t("This table") else t("This report")
+    .report_own_word(kind, t)
 }
 # what Revert goes back to, its tooltip
 .pg_back_word <- function(id, t) {
-  if (is.na(id) || .is_pattern_id(id)) t("Clear") else t("Back to the study default")
+  if (is.na(id) || .is_pattern_id(id)) t("Clear") else t("Back to the study standard")
 }
 # the form's target in the browser: a report's id, @<series>/<name>, or ""
 # (the study's standard)
@@ -95,9 +95,9 @@ $(document).on('change', '.pg-ins-sel', function() {
 // drawn again: the field in focus, and where the page was (no jump)
 $(document).on('shiny:value', function(e) {
   if (e.name !== 'page_form' && e.name !== 'pat_form') return;
-  var y = window.scrollY;
+  var y = rpScrollY();
   setTimeout(function() {
-    window.scrollTo(0, y);
+    rpScrollTo(y);
     if (!window.pgFocus) return;
     var el = $('.pg-in').filter(function() { return $(this).data('key') === window.pgFocus; });
     if (el.length) el[0].focus({preventScroll: true});
@@ -114,11 +114,19 @@ $(document).on('shiny:value', function(e) {
 .pg-card h6 { font-size: .85rem; font-weight: 600; margin-bottom: .4rem; }
 .pg-card h6 .pg-fn, .pg-field .pg-fn { font-family: Consolas, 'Courier New', monospace;
   font-weight: normal; color: var(--bs-secondary-color, #6b7280); font-size: .9em; }
-.pg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: .4rem .75rem; }
+.pg-grid { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .4rem .75rem; }
+.pg-grid > .pg-field { flex: 1 1 10.5rem; min-width: 0; max-width: 100%; }
+.pg-grid > .pg-field:has(select) { flex-basis: auto; min-width: 9rem; }
+.pg-grid.pg-info { display: grid; }
 .pg-card { container-type: inline-size; }
-.pg-grid.pg-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem .5rem; margin-bottom: .4rem; }
-@container (max-width: 300px) { .pg-grid.pg-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.pg-field label { font-size: .75rem; margin-bottom: .1rem; display: block; }
+.pg-grid.pg-grid-4 { gap: .4rem .5rem; margin-bottom: .4rem; }
+/* (the paper's two rows: two text boxes a line, as two selects are) */
+.pg-grid.pg-grid-4 > .pg-field:not(:has(select)) { flex-basis: calc(50% - .5rem); }
+.pg-field label { font-size: .75rem; margin-bottom: .1rem; display: flex; align-items: center;
+  gap: .25rem; min-width: 0; white-space: nowrap; }
+.pg-field label > .pg-lab-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pg-field label > .rp-tip, .pg-field label > [data-bs-toggle] { flex: 0 0 auto; }
+.pg-field .pg-in { max-width: 100%; }
 .pg-from { font-size: .7rem; color: var(--bs-secondary-color, #6b7280); }
 .pg-own { font-size: .7rem; color: var(--bs-primary, #0d6efd); }
 .pg-badge { display: inline-block; font-size: 11px; line-height: 1.3; padding: 0 .4rem;
@@ -155,7 +163,9 @@ $(document).on('shiny:value', function(e) {
                  pt = sprintf(t("The code writes half points: %s = pt x 2 (9 pt is 18)."), arg),
                  inches = sprintf(t("The code writes twips: %s = in x 1440 (1 in is 1440)."), arg),
                  NULL)
-  shiny::tags$label(text, " ", shiny::span(class = "pg-fn", paste0("(", arg, ")")),
+  # (on one line: a long one cut, whole in its title -- a row's inputs level)
+  shiny::tags$label(title = paste0(text, " (", arg, ")"),
+                    shiny::span(class = "pg-lab-text", text, " ", shiny::span(class = "pg-fn", paste0("(", arg, ")"))),
                     if (!is.null(conv)) help_tip(conv))
 }
 
@@ -415,7 +425,7 @@ $(document).on('shiny:value', function(e) {
                         placeholder = t("NAME"), style = "max-width: 10rem"),
       shiny::tags$input(type = "text", class = "form-control form-control-sm pg-new-value",
                         placeholder = t("its text")),
-      shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary py-0 pg-token-add",
+      shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary py-0 text-nowrap flex-shrink-0 pg-token-add",
                          t("Add"))))
 }
 
@@ -581,7 +591,8 @@ $(document).on('shiny:value', function(e) {
 }
 
 # the whole form of a target's page (a report, @<series>/<name>, NA: standard)
-.page_form_ui <- function(x, id, t) {
+.page_form_ui <- function(x, id, t) .pgs_keep_layers(.page_form_make(x, id, t))
+.page_form_make <- function(x, id, t) {
   sp <- .pgs_spec(x)
   if (is.null(sp)) return(shiny::p(class = "small text-muted", t("(no YAML spec)")))
   report <- !is.na(id) && !.is_pattern_id(id)
@@ -635,7 +646,7 @@ $(document).on('shiny:value', function(e) {
           paste(format(.fig_native_size(x, id)), collapse = " x "))),
         if (!all(fig_said == "fit")) .pg_btn("fig_fit", t("Fit to the page")),
         if (any(fig_own)) .pg_btn("fig_native", t("Its own size")),
-        help_tip(t("Blank: the figure's own size (the company's figure style for its kind; a figure of your own code, 6.5 x 4.5 in), as rtfreporter places an image. A number: that size in inches. fit: the page's body (its width; its height less the titles and footnotes). The figure is drawn at this size, its text as its theme says; the dpi (step 2) changes only its pixels.")))),
+        help_tip(t("Blank: the figure's own size (the company's figure style for its kind; a figure of your own code, 6.5 x 4.5 in), as rtfreporter places an image. A number: that size in inches. fit: the page's body (its width; its height less the titles and footnotes). The figure is drawn at this size, its text as its theme says; the resolution (dpi) changes only its pixels.")))),
     card(t("Header"), "(rtf_section(header =))", .page_lines_ui(sp, id, "header", t, kind)),
     card(shiny::tagList(t("Titles"), " ", .page_heading_ui(sp, id, t)), "(rtf_titles())",
          size("rtf_titles"), .page_lines_ui(sp, id, "titles", t, kind), .page_insert_ui(sp, id, t)),

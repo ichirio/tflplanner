@@ -4,6 +4,8 @@
 # (rv, input, session, guarded(), go(), ...), not the package's: said here,
 # for R CMD check.
 utils::globalVariables(c(
+  "adata_close", "batch_list_reset", "bform", "bnew", "dlg_made", "last_pv",
+  "lf_pv", "norm_cache", "pv_cache", "rec_cache", "tpl_fig", "tpl_fig_ard",
   "bcur", "bpart", "bpart_name",
   ".stack_flag_words", "active_page", "adata_cols", "adata_count_words",
   "adata_counts", "adata_derive_now", "adata_edit", "adata_pick",
@@ -13,7 +15,7 @@ utils::globalVariables(c(
   "ard_state_view", "ard_target", "ard_valid", "arg_hint", "argl",
   "arms_id", "ask_id", "bform_drawn", "bid", "bstate", "builder_case",
   "builder_exc_ui", "builder_guard", "builder_rows_ui",
-  "builder_templates", "bump", "cl_fig", "cl_lf", "current",
+  "builder_templates", "bump", "cl_lf", "current",
   "current_study", "data_choices", "data_counts", "data_files",
   "data_pill", "data_words", "data_words_list", "den_choices", "dirty",
   "discard_now", "forms_rebase",
@@ -22,8 +24,8 @@ utils::globalVariables(c(
   "fn_label", "form_data", "go", "grids_drawn", "guarded", "has_study",
   "hdr_uid", "hdr_ver", "imp_row", "imp_study", "imp_ver", "input",
   "key_levels", "lang", "lf_show_preview", "meta_of", "method_label",
-  "method_note", "need_current", "notify", "output_digits_ui",
-  "outputs_view", "own_data", "own_where_words", "p_ard", "p_list", "page",
+  "method_note", "need_current", "notify", "on_list", "output_digits_ui",
+  "outputs_view", "own_data", "own_where_words", "p_ard", "p_list", "p_part", "page",
   "page_sample_figure", "page_ver", "picker_rows", "pop_choices",
   "preview_button", "preview_now", "program_text", "read_grid",
   "refresh_marks", "report_kind", "review_counts", "review_hold",

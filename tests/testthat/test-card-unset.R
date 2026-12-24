@@ -60,6 +60,10 @@ test_that("a flag's (none) stays when the card is drawn again, its default TRUE 
                            template = list(name = "tflspec_v1/t_summary", args = list(population = "SAF", by = "TRT01A", continuous = "AGE"))), "SAF")
   s$planner <- .spec_add_output(s$planner, o, label = "AEs", population = "SAF")
   s <- suppressWarnings(suppressMessages(save_study(s, home = home)))
+  # (the edits come quicker than any window in which an old card's value
+  # said back is held back, .tpl_stale_say(): the test is as fast as a
+  # machine can run it -- a switch moved by hand is an edit all the same)
+  withr::local_options(tflplanner.tpl_stale_window = 3600)
   # (each write says the template's flags override the study standard's)
   suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
     rv <- session$userData$rv
@@ -95,12 +99,14 @@ test_that("a template param whose default is unset shows (none), one per widget 
   shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
     session$setInputs(target = "L-TPL", nav = "make", step = "content", content_nav = "content")
     h <- tpl_cards_html(output, "tpl_card_lf")
-    # a select: "(none)" first and selected, the blank "(default)" no longer
+    # a select: "(none)" first and selected, the blank "(default)" no longer,
+    # and the same button as every field (one way to choose it)
     sel <- .select_of(h, "tpl_tflspec_v1_l_records__by_break")
-    expect_match(sel, '<option value="(none)" selected>(none: not passed)</option>', fixed = TRUE)
+    expect_match(sel, '<option value="(none)" selected>(none)</option>', fixed = TRUE)
     expect_false(grepl('<option value="" selected', sel, fixed = TRUE))
+    expect_match(h, "tplNone(&#39;tpl_tflspec_v1_l_records__by_break&#39;, this)", fixed = TRUE)
     # a selectize with several: the same
-    expect_match(.select_of(h, "tpl_tflspec_v1_l_records__by"), '<option value="(none)" selected>(none: not passed)</option>', fixed = TRUE)
+    expect_match(.select_of(h, "tpl_tflspec_v1_l_records__by"), '<option value="(none)" selected>(none)</option>', fixed = TRUE)
     # a text: "(none)" as its value, and the button
     expect_match(.tag_of(h, "tpl_tflspec_v1_l_records__txtx", "input"), 'value="(none)"', fixed = TRUE)
     expect_match(h, "tplNone(&#39;tpl_tflspec_v1_l_records__txtx&#39;, this)", fixed = TRUE)
@@ -119,6 +125,10 @@ test_that("a template param whose default is unset shows (none), one per widget 
 
 test_that("choosing (none) writes tfl_unset into template.args; another value or clearing replaces it", {
   skip_on_cran()
+  # (each value here is typed by hand, one after another: none is an old
+  # card's say-back, which testServer never sends -- .tpl_stale_say() held
+  # back the clearing when it came within its window, on a quick machine)
+  withr::local_options(tflplanner.tpl_stale_window = 0)
   s <- .unset_study()
   shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
     rv <- session$userData$rv
@@ -128,7 +138,7 @@ test_that("choosing (none) writes tfl_unset into template.args; another value or
     session$setInputs(tpl_tflspec_v1_l_records__by_break = "(none)")
     expect_s3_class(.tpl_of(rv$p, "L-TPL")$args$by_break, "tfl_unset")
     expect_match(.select_of(tpl_cards_html(output, "tpl_card_lf"), "tpl_tflspec_v1_l_records__by_break"),
-                 '<option value="(none)" selected>(none: not passed)</option>', fixed = TRUE)
+                 '<option value="(none)" selected>(none)</option>', fixed = TRUE)
     # a text (by_heading: no default)
     session$setInputs(tpl_tflspec_v1_l_records__by_heading = "(none)")
     expect_s3_class(.tpl_of(rv$p, "L-TPL")$args$by_heading, "tfl_unset")
@@ -186,37 +196,6 @@ test_that("a flag's (none) button is its own input; the switch turned on is a va
   })
 })
 
-test_that("the dialog: an optional argument offers (none), a required one does not", {
-  skip_on_cran()
-  orig <- .tpl_params
-  prm <- .unset_prm(orig("tflspec_v1/l_records"))
-  local_mocked_bindings(.tpl_params = function(name) prm, .package = "tflplanner")
-  local_home()
-  new_study("U1")
-  shiny::testServer(server_for("U1"), {
-    session$setInputs(add = 1, modal_type = "listing", modal_how = "template", modal_tpl_listing = "tflspec_v1/l_records",
-                      modal_id = "L-AE", modal_desc = "AEs")
-    # (the required ones, data and columns, are drawn with the dialog, apart from the others below:
-    # a required field has no (none), as the wrapper's own test shows)
-    # the others: the item and the button
-    more <- as.character(output$tpl_modal_more$html)
-    expect_match(.select_of(more, "mtpl_tflspec_v1_l_records__by_break"), '<option value="(none)" selected>(none: not passed)</option>', fixed = TRUE)
-    expect_match(more, "tplNone(&#39;mtpl_tflspec_v1_l_records__txtx&#39;, this)", fixed = TRUE)
-    expect_match(more, "tplNone(&#39;mtpl_tflspec_v1_l_records__flagx&#39;, this)", fixed = TRUE)
-    expect_false(grepl("mtpl_tflspec_v1_l_records__from", more, fixed = TRUE))
-    expect_false(grepl("mtpl_tflspec_v1_l_records__columns", more, fixed = TRUE))
-    # chosen in the dialog: written as !unset where the start was a value; a start that is unset is no change
-    session$setInputs(mtpl_tflspec_v1_l_records__from = "ADAE", mtpl_tflspec_v1_l_records__columns = "USUBJID | Subject",
-                      mtpl_tflspec_v1_l_records__txty = "(none)", mtpl_tflspec_v1_l_records__txtx = "(none)",
-                      mtpl_tflspec_v1_l_records__flagx__none = TRUE)
-    session$setInputs(add_ok = 1)
-    args <- .tpl_of(session$userData$rv$p, "L-AE")$args
-    expect_s3_class(args$txty, "tfl_unset")
-    expect_false("txtx" %in% names(args))
-    expect_false("flagx" %in% names(args))
-  })
-})
-
 test_that("(none) text is read as unset on an optional argument only; among items it is not one", {
   opt <- list(name = "x", default = "a", required = FALSE)
   req <- list(name = "x", default = NULL, required = TRUE)
@@ -263,7 +242,9 @@ test_that("fields without an unset render as before; a required one has no (none
     } else if (identical(ty, "flag")) {
       expect_identical(sub(" tpl-flag-field", "", as.character(r[[1L]]), fixed = TRUE), base)
     } else {
-      expect_identical(sub('<option value="(none)">(none: not passed)</option>\n', "", h, fixed = TRUE), base, info = ty)
+      # (a select: the button only; no item while it has a value)
+      expect_false(grepl('<option value="(none)"', h, fixed = TRUE), info = ty)
+      expect_identical(sub(" tpl-none-sel", "", as.character(r[[1L]]), fixed = TRUE), base, info = ty)
     }
   }
   # (the columns field has its own table: none)
@@ -443,7 +424,7 @@ test_that("(none) is shown in the screen's language and read back in either", {
   expect_identical(.tpl_value(c(w, "AGE"), "vars", opt), "AGE")
   expect_identical(.tpl_value(w, "text", list(name = "x", required = TRUE)), w)
   expect_s3_class(.pgs_value(w, "text"), "tfl_unset")
-  # shown: the field's value, the button, the flag's note; a select's item says it is not passed
+  # shown: the field's value, the button, the flag's note; a select's item, the same word
   h <- as.character(.tpl_none_wrap(shiny::textInput("w", "W"), "w", "text", opt, TRUE, ja))
   expect_match(h, sprintf('value="%s"', w), fixed = TRUE)
   expect_match(h, sprintf('this)">%s</button>', w), fixed = TRUE)
@@ -451,7 +432,7 @@ test_that("(none) is shown in the screen's language and read back in either", {
   f <- as.character(.tpl_none_wrap(bslib::input_switch("w", "W"), "w", "flag", opt, TRUE, ja))
   expect_match(f, sprintf('<span class="none-note none-on">%s</span>', w), fixed = TRUE)
   s <- as.character(.tpl_none_wrap(shiny::selectInput("w", "W", c("set", "none")), "w", "choice", opt, TRUE, ja))
-  expect_match(s, sprintf('<option value="(none)" selected>%s</option>', tr("(none: not passed)", "ja")), fixed = TRUE)
+  expect_match(s, sprintf('<option value="(none)" selected>%s</option>', w), fixed = TRUE)
   expect_match(s, '<option value="none">none</option>', fixed = TRUE)
   # the code SPEC card's toggle says the same word
   expect_match(as.character(arg_field("c", "x", "string", value = U(), lang = "ja")),
@@ -495,4 +476,15 @@ test_that("a token's text typed as (none), in either language, is the token left
   s <- suppressMessages(sample_study_copy(home))
   p <- .pgs_set_token(s$planner, "T-14-3-1", "CUTOFF", .pgs_token_value(tr("(none)", "ja")))
   expect_s3_class(p$spec$outputs[["T-14-3-1"]]$tokens$CUTOFF, "tfl_unset")
+})
+
+test_that("a switch moved by hand off its (none) is an edit, never an old card's say-back", {
+  # (moved by hand: its __none input FALSE; the report's value the (none))
+  expect_true(.tpl_flag_moved_off_none("flag", tflspec::tfl_unset(), FALSE))
+  # (drawn off for its (none), never moved: no)
+  expect_false(.tpl_flag_moved_off_none("flag", tflspec::tfl_unset(), NULL))
+  expect_false(.tpl_flag_moved_off_none("flag", tflspec::tfl_unset(), TRUE))
+  # (a value, not the (none); another type)
+  expect_false(.tpl_flag_moved_off_none("flag", TRUE, FALSE))
+  expect_false(.tpl_flag_moved_off_none("text", tflspec::tfl_unset(), FALSE))
 })

@@ -31,14 +31,43 @@ test_that("the sample study has no error and nothing to set by hand", {
                info = paste(r$rule, r$output_id, r$message, collapse = "\n"))
   # its checks, seen: the code list values no record has (T-14-1-5/6
   # count too since they read the enrolled set itself, not a data made by
-  # code; their ETHNIC's UNKNOWN as T-14-1-1's), the KM figure's advice, the medians figure's ARD (T-14-2-2's)
-  # and the forest plot's own (#293 P6) not made yet
-  expect_identical(as.integer(table(r$rule)[c("C02", "F02", "F07")]), c(14L, 2L, 2L))
+  # code; their ETHNIC's UNKNOWN as T-14-1-1's).  No figure design is
+  # reviewed (no F02 advice, no F05-F08 ARD pieces), and the figures with
+  # analyses (F-14-2-3/4) are no tables (no T09)
+  expect_identical(as.integer(table(r$rule)["C02"]), 14L)
   # (its figures of their own code follow the rules: no U row)
-  expect_identical(sort(unique(r$rule)), c("C02", "F02", "F07"))
+  expect_identical(sort(unique(r$rule)), "C02")
   # without the data: no data rule, and no row it would not have with them
   r0 <- study_review(s, data = "none", lang = "en")
-  expect_identical(sort(unique(r0$rule)), c("F02", "F07"))
+  expect_identical(nrow(r0), 0L)
+})
+
+test_that("P01, the deep check: each saved report read back as the programs read it", {
+  s <- .rv_sample()
+  expect_false(any(study_review(s, data = "none", ard = FALSE, deep = TRUE, lang = "en")$rule == "P01"))
+  f <- file.path(tflspec::.outputs_dir(s$path), "T-14-1-1.yml")
+  write(c("content:", "  - [unclosed"), f, append = TRUE)
+  r <- study_review(s, data = "none", ard = FALSE, deep = TRUE, lang = "en")
+  expect_true(.has(r, "P01", "T-14-1-1"))
+  expect_false(any(r$rule == "P01" & r$output_id %in% setdiff(output_ids(s$planner), "T-14-1-1")))
+})
+
+test_that("P01 resolves each report against the study, reads the folders too and says an id given twice", {
+  s <- .rv_sample()
+  out <- tflspec::.outputs_dir(s$path)
+  # a report in a folder of its own, under another file name: the same id twice
+  dir.create(file.path(out, "more"))
+  file.copy(file.path(out, "T-14-1-1.yml"), file.path(out, "more", "copy.yml"))
+  r <- .rule_p01(s$path)
+  expect_identical(r$output_id, "T-14-1-1")
+  expect_match(r$message, "more than one file")
+  unlink(file.path(out, "more"), recursive = TRUE)
+  # what the resolution refuses is a row a report, with what it said
+  local_mocked_bindings(tfl_resolve_output = function(output, study, ...) stop("resolve says no"),
+                        .package = "tflspec")
+  r <- .rule_p01(s$path)
+  expect_setequal(r$output_id, output_ids(s$planner))
+  expect_true(all(grepl("resolve says no", r$message, fixed = TRUE)))
 })
 
 test_that("the report list's rules (R01-R08) and the analyses' (A11-A13)", {
@@ -183,7 +212,7 @@ test_that("the facts are kept: read once, a changed file or condition read again
 
 test_that("each rule has its words in Japanese, with as many values", {
   skip_on_cran()
-  cat <- tflspec::tfl_review_rules()
+  cat <- .review_catalog()
   d <- .strings()
   n_args <- function(x) lengths(regmatches(x, gregexpr("%([0-9]+[$])?s", x)))
   for (k in c(cat$message, cat$hint[nzchar(cat$hint)])) {
@@ -219,18 +248,6 @@ test_that("a study of 200 reports is reviewed without its data in a few seconds"
   }
 })
 
-test_that("a figure's advice is in the app's language, by its sentence", {
-  local_home()
-  p <- add_output(new_planner(), "F1", type = "figure")
-  p <- set_fig_design(p, "F1", tflspec::tfl_fig_template("km_simple", group = "TRT01P"))
-  r <- review_problems(p, lang = "ja")
-  i <- which(r$rule == "F02")
-  expect_true(length(i) >= 1L)
-  expect_match(r$message[i[1L]], "リスク集合", fixed = TRUE)
-  expect_match(r$message_en[i[1L]], "number at risk", fixed = TRUE)
-  expect_match(r$hint[i[1L]], "提案", fixed = TRUE)
-})
-
 test_that("the review takes rows with a column more or less than its own", {
   a <- .rv_row("R01", "T1", args = "T1")
   b <- .rv_row("R02", "T2", args = "T2")
@@ -254,21 +271,18 @@ test_that("every sentence a review row can carry beyond its rule's has its Japan
     m <- do.call(sprintf, c(list(ja[[i]]), as.list(a)))
     expect_true(all(vapply(a, grepl, NA, x = m, fixed = TRUE)), info = tp$template[i])
   }
-  # and the app's own (the figure's ARD, F04-F07)
+  # and the app's own (the figure's ARD source, F04)
   own <- c("%s is not a table of the study",
-           "%s is not a table of the study (deleted, or renamed by hand)",
-           "the design reads an ARD, but the figure has none: choose it in step %s",
-           "%s has no analysis %s (any more): the figure prints from it",
-           "the ARD of %s is not made yet: make it first (its step %s)")
+           "%s is not a table of the study (deleted, or renamed by hand)")
   expect_false(any(vapply(own, tr, "", lang = "ja") == own))
 })
 
 test_that("a row's own sentence is translated and filled with its values", {
-  r <- .rv_row("F06", "F-1", "report", "", "analysis_id", args = c("T-1", "KM"),
-               template = "%s has no analysis %s (any more): the figure prints from it")
-  expect_identical(r$message, "T-1 has no analysis KM (any more): the figure prints from it")
+  r <- .rv_row("F04", "F-1", "report", "", "ard_source", args = "T-1",
+               template = "%s is not a table of the study (deleted, or renamed by hand)")
+  expect_identical(r$message, "T-1 is not a table of the study (deleted, or renamed by hand)")
   j <- .review_language(.review_bind(list(r)), "ja")
-  expect_match(j$message, "^T-1 \u306b\u89e3\u6790 KM")
+  expect_match(j$message, "^T-1 \u306f\u8a66\u9a13\u306e Table")
   expect_identical(j$message_en, r$message)
   # a row without the column (tflspec before 0.0.24.9078): the rule's
   r$template <- NULL
@@ -276,7 +290,7 @@ test_that("a row's own sentence is translated and filled with its values", {
 })
 
 test_that("P02: a program calling a function tflspec no longer has", {
-  skip_if_not("P02" %in% tflspec::tfl_review_rules()$rule)
+  skip_if_not("P02" %in% .review_catalog()$rule)
   root <- withr_tempdir()
   dir.create(file.path(root, "programs", "ard"), recursive = TRUE)
   dir.create(file.path(root, "programs", ".edited"))
@@ -333,4 +347,26 @@ test_that("R01: a study header that prints the report's title ({OUTPUT_TITLE}) g
   p2 <- set_sheet_rows(p, "header", NA, data.frame(line = "1", center = "{STUDY_ID}"))
   testthat::local_mocked_bindings(tfl_report_tokens = function(...) stop("read"), .package = "tflspec")
   expect_false(.title_token_reader(p2)("T1"))
+})
+
+test_that("R01: a report whose page prints its title has one; without a label it has none", {
+  local_home()
+  # the sample study: every report is its template's, the page the series'
+  p <- suppressMessages(sample_study_copy())$planner
+  expect_false("R01" %in% review_problems(p, lang = "en")$rule)
+  # one that loses its label (and no title token) prints its template's: no title
+  id <- names(p$spec$outputs)[1L]
+  p$spec$outputs[[id]]$label <- NULL
+  tok <- p$sheets$tokens
+  p$sheets$tokens <- tok[!(tok$output_id %in% id & tok$name == "OUTPUT_TITLE"), ]
+  p$spec$outputs[[id]]$tokens$OUTPUT_TITLE <- NULL
+  p$outputs$description[p$outputs$output_id == id] <- NA
+  r <- review_problems(p, lang = "en")
+  expect_identical(r$output_id[r$rule == "R01"], id)
+  # reports with no template, one with no label
+  p <- add_output(new_planner(), "T1", type = "table", description = "one")
+  p <- add_output(p, "T2", type = "table")
+  suppressMessages(new_study("RT", planner = p))
+  r <- review_problems(open_study("RT")$planner, lang = "en")
+  expect_identical(r$output_id[r$rule == "R01"], "T2")
 })

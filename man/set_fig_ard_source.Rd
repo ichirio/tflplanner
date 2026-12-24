@@ -21,8 +21,7 @@ set_fig_ard_source(x, output_id, source = NULL)
 Sets the figure's report row \code{ard_source}: its own analyses (\code{"own"}), a
 table's ARD (\code{"table:<output_id>"}), or none (\code{NULL}).  An ARD taken in
 is \code{\link[=use_imported_ard]{use_imported_ard()}}.  The figure's program then reads that ARD as
-\code{ard}, for its design's \code{ard_stats} steps and \code{ard_number} layers (see
-\code{\link[tflspec:tfl_fig_parts]{tflspec::tfl_fig_parts()}}).
+\code{ard}, for the items of the report that print its numbers.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing
