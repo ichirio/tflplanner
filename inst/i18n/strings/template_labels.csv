@@ -254,7 +254,7 @@
 "ADSL variables added to each record (the data row lst_sub's add); empty for none.","各レコードに足す ADSL の変数（データの行 lst_sub の add）。空欄ならなし。"
 "An analysis id for a depth, keyed by its own - ANY (the any row), L1, L2, ... one for each level; empty for ANY, L1, L2, ...","深さごとの analysis id。キーはその深さ自身: ANY（いずれかの行）、L1、L2、…（水準ごとに 1 つ）。空欄なら ANY、L1、L2、…。"
 "How by divides it - page, a page each value (named by by_heading); block, a value's records kept together on a page where they fit.","by での分け方。page: 値ごとに 1 ページ（名前は by_heading）。block: 1 つの値のレコードを、入るならば同じページにまとめる。"
-"Keep only the rows with at least this percentage; 0 keeps every row.","この % 以上の行だけを残す。0 ならすべての行を残す。"
+"Keep only the rows with at least this percentage; 0 keeps every row. A row of an outer level (a class) goes when no term under it reaches the limit, and keeps the count of all its records when it stays.","この % 以上の行だけを残す。0 ならすべての行を残す。上の階層（分類）の行は、その下にこの % 以上の行が 1 つもない時に外す。残す時の件数は、外した行のレコードも含めたまま。"
 "The categorical variables, in the order of the rows (this or continuous).","カテゴリー変数。行の順に並べる（これか continuous）。"
 "The column of the time to event.","イベントまでの時間の列。"
 "The continuous variables, in the order of the rows (this or categorical).","連続変数。行の順に並べる（これか categorical）。"
