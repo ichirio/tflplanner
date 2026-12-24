@@ -906,6 +906,38 @@
                          vapply(Filter(function(r) isTRUE(r$removed), st$rows), function(r) r$id, ""))),
     placed = unlist(places, use.names = FALSE))
   }
+  # The analysis step's rows (R/data_card.R), read only: the template's
+  # analysis rows as it writes them, the report's entries over them and the
+  # rows it adds.  Nothing observes their inputs: nothing is written.  NULL
+  # for a template with no analysis rows and a report with none.
+  tpl_an_ui <- function(id, args, prm) {
+    p <- shiny::isolate(rv$p)
+    tp <- .tpl_of(p, id)
+    defs <- .arg_defs(fn = "analysis")
+    o <- p$spec$outputs[[id]]
+    own <- if (!is.null(tp)) .dcard_own(o, "analysis")
+    if (is.null(own) || !is.data.frame(defs) || !nrow(defs)) return(NULL)
+    study <- p$spec$study
+    drawn <- names(.tpl_shown(prm))
+    value_of <- function(a) if (a %in% drawn) .tpl_drawn_value(p, id, args, prm[[a]])
+    data <- shiny::isolate(tpl_dc_state(id))$rows %||% list()
+    rows <- .dcard_rows(.dcard_written(tp$name, study, value_of,
+                                       was = vapply(data, function(r) r$id, ""),
+                                       now = vapply(data, .dcard_name, "")),
+                        own, prefix = paste0("tpl_an_", gsub("[^A-Za-z0-9]", "_", id), "_"))
+    if (!length(rows) && !length(attr(rows, "kept"))) return(NULL)
+    d <- shiny::isolate(tpl_data())
+    ds <- sort(unique(c(names(d), toupper(stats::na.omit(p$ard$datasets$dataset)))))
+    pops <- as.character(.study_set_rows(p)$population_id)
+    .dcard_ui(rows, defs, function(i) {
+      .dcard_sources(rows, i, ds, pops, cols = function(x) names(d[[toupper(x)]]),
+                     fill = function(x) .tpl_fill_one(x, args, prm), data = data)
+    }, lang, tp$name, drawn = drawn, ro = TRUE,
+    users = .dcard_users(o, study, tp$name,
+                         vapply(Filter(function(r) isTRUE(r$removed), rows), function(r) r$id, ""),
+                         part = "analysis"),
+    own_word = .report_own_word(report_info(p, id)$type, identity), name_of = fn_label)
+  }
   # (the report's data: written; `redraw` FALSE: the cards stay as they
   # are, a field typed in keeps its focus)
   tpl_dc_write <- function(id, data, redraw = TRUE) {
@@ -1252,6 +1284,8 @@
     missing_alert <- if (length(miss)) {
       tpl_missing_alert(Filter(function(x) identical(x$step, part), tpl_missing_items(id, p)))
     }
+    # the analysis step's rows, under its arguments' card
+    acard <- if (part == "ard") shiny::isolate(tpl_an_ui(id, args, prm_all))
     if (part != "head") {
       none <- !any(sec_of %in% part) && is.null(dcard)
       # (a template with no page arguments: no card, the step is the page's)
@@ -1260,7 +1294,7 @@
       # empty and the report's function cards define it -- unless a
       # template item of the step was left out by its `when:`: the card
       # stays, to say which and why, plan 18.2)
-      if (none && .tpl_step_card_gone(.tpl_step_has_items(p$spec$outputs[[id]], study, part),
+      if (none && is.null(acard) && .tpl_step_card_gone(.tpl_step_has_items(p$spec$outputs[[id]], study, part),
                                       .tpl_conditions(p, id, part))) {
         return(NULL)
       }
@@ -1274,7 +1308,7 @@
         return(shiny::tagList(gap(missing_alert), dcard, if (length(rest)) bslib::card(
           class = "mb-2", bslib::card_body(gap = ".5rem", rest)), cond))
       }
-      return(bslib::card(
+      card <- bslib::card(
         class = "mb-2 border-primary",
         bslib::card_header(shiny::strong(sprintf(t("Template arguments: %s"), .tpl_step_word[[part]]))),
         # (its argument rows as far apart as a card's fields: .5rem)
@@ -1288,7 +1322,8 @@
           # (the template's items placed only when a param says so, and why
           # one is left out: plan 18.2)
           cond,
-          if (none) shiny::p(class = "small text-muted mb-0", t("This template has no arguments in this step.")))))
+          if (none) shiny::p(class = "small text-muted mb-0", t("This template has no arguments in this step."))))
+      return(if (is.null(acard)) card else shiny::tagList(card, acard))
     }
     # (the head: "to check", the required arguments empty in any step, each a
     # link to its field in its step -- they are put in here, not in the add

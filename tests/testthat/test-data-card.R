@@ -721,9 +721,117 @@ test_that("in the app: a template's row removed and restored; the report's YAML 
     expect_false("adsl_sub" %in% vapply(Filter(.dcard_is_row, .dcard_own(r) %||% list()), .dcard_id, ""))
     h <- dc_draw(session, output)
     expect_match(h, "rp-card-gone", fixed = TRUE)
-    expect_match(h, "Used by this report&#39;s analysis BIGN", fixed = TRUE)
+    expect_match(h, "Used by this report's analysis BIGN", fixed = TRUE)
     session$setInputs(tpl_dc1__restore = 1)
     expect_identical(yaml(), before)
     expect_false(grepl("rp-card-gone", dc_draw(session, output), fixed = TRUE))
+  })
+})
+
+# The analysis step's rows of a template report, read only (3-1-5)
+an_html <- function(own, lang = "en", written = an_tpl) {
+  defs <- .arg_defs(fn = "analysis")
+  testthat::skip_if(is.null(defs), "this tflspec has no tfl_arg_defs(fn = \"analysis\")")
+  rows <- .dcard_rows(written, own, prefix = "an")
+  drows <- .dcard_rows(dc_tpl, NULL)
+  as.character(.dcard_ui(rows, defs, function(i) {
+    .dcard_sources(rows, i, datasets = "ADSL", cols = function(ds) c("USUBJID", "TRT01A", "SEX"),
+                   data = drows)
+  }, lang = lang, template = "tflspec_v1/x", drawn = c("by", "total"), ro = TRUE,
+  name_of = function(m) paste("Method", m)))
+}
+an_row <- function(x, raw = x) structure(x, raw = raw)
+an_tpl <- list(
+  an_row(list(id = "BIGN", label = "Subjects per group", method = "categorical", data = "adsl_sub",
+              variables = "TRT01A"),
+         list(id = "BIGN", label = "Subjects per group", method = "categorical", data = "adsl_sub",
+              variables = "{by}")),
+  an_row(list(id = "EVT", method = "subjects", data = "adae_sub", by = "TRT01A", overall = TRUE),
+         list(id = "EVT", method = "subjects", data = "adae_sub", by = "{by}", overall = "{total}")),
+  an_row(list(id = "OLD", method = "categorical", data = "adsl_sub")))
+# one row's card: its opening tag and what follows up to the next card
+an_card <- function(h, i) {
+  at <- regexpr(sprintf('<div class="rp-card[^"]*" id="an%d"', i), h)
+  expect_gt(at, 0L)
+  r <- substring(h, at)
+  nxt <- regexpr('<div class="rp-card[ "]', substring(r, 2L))
+  if (nxt > 0L) substr(r, 1L, nxt) else r
+}
+an_open <- function(card) grepl("rp-card-open", sub('" id=.*$', "", card), fixed = TRUE)
+
+test_that("analysis rows a report does not change: short closed lines, what each does and its id", {
+  h <- an_html(NULL)
+  for (i in 1:3) expect_false(an_open(an_card(h, i)))
+  c1 <- an_card(h, 1L)
+  expect_match(c1, "Subjects per group", fixed = TRUE)
+  expect_match(c1, "(BIGN)", fixed = TRUE)
+  # (no label: the method's word)
+  expect_match(an_card(h, 2L), "Method subjects", fixed = TRUE)
+  expect_match(c1, "rp-badge-template", fixed = TRUE)
+  expect_false(grepl("rp-badge-own", h, fixed = TRUE))
+  expect_false(grepl("Add a data row|__drop|__remove|__revert|__restore", h))
+  # (an argument's value, said as the data cards say it)
+  expect_match(an_card(h, 2L), "= by (template argument): TRT01A", fixed = TRUE)
+  # (read only)
+  expect_match(c1, 'class="rp-ro" inert', fixed = TRUE)
+  # (a table the template writes: its text, not an empty table)
+  expect_match(an_card(an_html(NULL, written = list(an_row(list(id = "T", method = "subjects", conditions = "{event_conditions}")))), 1L),
+               "<code>{event_conditions}</code>", fixed = TRUE)
+})
+
+test_that("an analysis row changed, a key unset, a row added and one removed: each with its marks", {
+  own <- list(list(id = "EVT", overall = tflspec::tfl_unset(), conf.level = 0.9),
+              structure(tflspec::tfl_unset(), id = "OLD"),
+              list(id = "NEW", method = "categorical", data = "adsl_sub", variables = "SEX"))
+  h <- an_html(own)
+  expect_false(an_open(an_card(h, 1L)))
+  c2 <- an_card(h, 2L)
+  expect_true(an_open(c2))
+  expect_match(c2, "rp-badge-template", fixed = TRUE)
+  expect_match(c2, "This table", fixed = TRUE)
+  expect_match(c2, 'data-field="an2__overall"', fixed = TRUE)
+  expect_match(c2, "The template's value: {total}", fixed = TRUE)
+  # (a method's own argument, as written)
+  expect_match(c2, "conf.level: 0.9", fixed = TRUE)
+  g <- an_card(h, 3L)
+  expect_match(g, "rp-card-gone", fixed = TRUE)
+  expect_match(g, "removed in this report", fixed = TRUE)
+  expect_false(grepl("__restore", g, fixed = TRUE))
+  n <- an_card(h, 4L)
+  expect_true(an_open(n))
+  expect_match(n, "added", fixed = TRUE)
+  expect_match(n, "(NEW)", fixed = TRUE)
+})
+
+test_that("a value as one line of text: R texts and `!unset` inside a map", {
+  v <- list(a = tflspec::tfl_r("x > 1"), b = tflspec::tfl_unset())
+  expect_identical(.dcard_text(v), '{"a":"x > 1","b":"!unset"}')
+})
+
+test_that("in the app: the analysis rows shown, looked at and saved: nothing written; as written lists the report's", {
+  home <- dc_server_report("TDC10")
+  path <- NULL
+  shiny::testServer(server_for("TDC10"), {
+    rv <- session$userData$rv
+    dc_open(session, output)
+    id <- "T-DC-1"
+    o <- rv$p$spec$outputs[[id]]
+    o$ard$analyses <- list(list(id = "CAT", statistics = c("n", "p")))
+    rv$p <- .write_report_population(rv$p, id, output = .dcard_put(o, .dcard_own(o)))
+    session$setInputs(save = 1L)
+    path <<- file.path(rv$study$path, "spec", "outputs", paste0(id, ".yml"))
+    bytes <- readBin(path, "raw", file.size(path))
+    session$setInputs(step = "ard")
+    tpl_reopen(session, id)
+    h <- paste(as.character(output$tpl_card_ard$html), collapse = "")
+    session$flushReact()
+    expect_match(h, "rp-an", fixed = TRUE)
+    expect_match(h, "(BIGN)", fixed = TRUE)
+    expect_match(h, "(CAT)", fixed = TRUE)
+    expect_match(h, "This table", fixed = TRUE)
+    part <- .tpl_step_spec(rv$p$spec$outputs[[id]], NULL, "ard")
+    expect_match(.yaml_of_output(part$written), "analysis:\\s*\\n\\s*- id: CAT")
+    session$setInputs(save = 2L)
+    expect_identical(readBin(path, "raw", file.size(path)), bytes)
   })
 })

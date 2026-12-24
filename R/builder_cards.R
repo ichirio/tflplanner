@@ -82,7 +82,7 @@ builder_card <- function(id, fn, label = NULL, from = "own", required = FALSE, o
                          switchable = TRUE, revert = !identical(from, "own"),
                          own_label = NULL, absent = FALSE, also = NULL, rare = FALSE,
                          section = NULL, tag = NULL, new = FALSE, empty = NULL,
-                         when = NULL) {
+                         when = NULL, title = NULL, badges = NULL) {
   t <- function(x) tr(x, lang)
   cls <- c("rp-card", if (required) "rp-card-required", if (!on) "rp-card-off",
            if (isTRUE(absent)) "rp-card-absent", if (isTRUE(rare)) "rp-card-rare",
@@ -108,7 +108,8 @@ builder_card <- function(id, fn, label = NULL, from = "own", required = FALSE, o
     # (its arrow is the CSS's: right when closed, down when open)
     shiny::tags$button(type = "button", class = "rp-card-toggle", `aria-label` = t("Open or close"),
                        `data-card` = id),
-    shiny::tags$span(class = "rp-card-title", builder_label(label, fn, "fn", lang)),
+    # (`title`: a head other than "meaning (function())")
+    shiny::tags$span(class = "rp-card-title", title %||% builder_label(label, fn, "fn", lang)),
     # a required card says so, faint, beside its name
     if (required) shiny::tags$span(class = "rp-card-req", t("Required")),
     # an item the code has not yet (`absent`): what its form would add
@@ -116,6 +117,8 @@ builder_card <- function(id, fn, label = NULL, from = "own", required = FALSE, o
       shiny::tags$span(class = "rp-badge rp-badge-absent",
                        title = t("A value set here adds it to the code."), t("Not in the code yet"))
     } else from_badge(from, lang, own = own_label),
+    # further marks beside it
+    badges,
     # a card shown with nothing in it yet (`empty`, its words)
     if (!is.null(empty)) shiny::tags$span(class = "rp-badge rp-badge-absent", t(empty)),
     # a template report's own card placed only when a param says so

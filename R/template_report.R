@@ -2177,6 +2177,13 @@ $(document).on('shiny:connected', function() {
   written <- c(u[intersect(head, names(u))],
                list(template = c(list(name = tp$name), if (length(args)) list(args = args))),
                Filter(length, u[intersect(setdiff(keys, "ard"), names(u))]))
+  # (the report's own rows of the step, wherever its model keeps them)
+  part <- if (identical(step, "ard")) "analysis" else if (identical(step, "data")) "data"
+  mine <- if (!is.null(part)) .dcard_own(o, part)
+  if (length(mine)) {
+    written$data <- NULL
+    written$ard <- stats::setNames(list(mine), c(data = "analysis_data", analysis = "analyses")[[part]])
+  }
   ex <- NULL
   if (!is.null(expanded)) {
     part <- switch(step,
