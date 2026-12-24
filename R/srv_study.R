@@ -821,7 +821,7 @@
     if (!is.null(s$ard_no_ard)) notify(paste(vapply(strsplit(s$ard_no_ard, "\n", fixed = TRUE)[[1L]],
                                                     .error_view, "", t), collapse = "\n"), "error")
     if (!is.null(s$ard_problem)) notify(paste(
-      t("The ARD definition does not hold, so no ARD program was written (the rest is saved). See the Review tab."),
+      t("The ARD definition does not hold, so no ARD program was written (the rest is saved). See the Check tab."),
       s$ard_problem), "error")
     # a program edited by hand: written again from the definition (a
     # program is never edited -- the definition is), the edited one kept

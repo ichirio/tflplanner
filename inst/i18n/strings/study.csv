@@ -150,7 +150,7 @@
 "Imported from %s.","%s から取り込みました。"
 "The files before the import are kept in %s.","取り込む前のファイルは %s に残しています。"
 "Parts that differ (take in the ones checked): the study's → the copy's","違う部分（チェックしたものを取り込む）：試験 → コピー"
-"The ARD definition does not hold, so no ARD program was written (the rest is saved). See the Review tab.","ARD 定義が成り立たないため、ARD プログラムは書いていません（他は保存済み）。レビュータブを見てください。"
+"The ARD definition does not hold, so no ARD program was written (the rest is saved). See the Check tab.","ARD 定義が成り立たないため、ARD プログラムは書いていません（他は保存済み）。チェックタブを見てください。"
 "To move it: close tflplanner, move the home folder, then run setup_tflplanner(home = ""<its new place>"") in R.","移すには：tflplanner を閉じ、ホームのフォルダを移してから、R で setup_tflplanner(home = ""<新しい場所>"") を実行します。"
 "This place cannot be set (nothing saved): the home %s is inside it.","この場所には設定できません（保存していません）。ホーム %s がこの中にあるためです。"
 "The study has no analyses in its ARD definition.","試験の ARD 定義に解析がありません。"
