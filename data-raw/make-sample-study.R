@@ -58,7 +58,9 @@ if (!isTRUE(b$ok)) {
   stop("the official run had errors: see ", b$batch, call. = FALSE)
 }
 
-# the results, from the run's folder
+# the results, from the run's folder (run_batch() gives its path, or its name)
+bdir <- if (dir.exists(b$batch)) b$batch else file.path(s$path, "runs", basename(b$batch))
+stopifnot(dir.exists(bdir))
 res <- file.path(ship, "results")
 unlink(res, recursive = TRUE)
 ard_to <- file.path(res, "ard", "report")
@@ -66,10 +68,10 @@ tfl_to <- file.path(res, "tfl")
 for (d in c(ard_to, tfl_to)) dir.create(d, recursive = TRUE)
 ids <- s$planner$outputs$output_id
 for (id in ids) {
-  rtf <- report_info(s$planner, id)$file
-  stopifnot(file.copy(file.path(b$batch, "output", "tfl", rtf), file.path(tfl_to, rtf)))
+  rtf <- report_info(s$planner, id)$file  # relative to the run's folder (output/tfl/<id>.rtf)
+  stopifnot(file.copy(file.path(bdir, rtf), file.path(tfl_to, basename(rtf))))
 }
-for (f in list.files(file.path(b$batch, "output", "ard", "report"), full.names = TRUE)) {
+for (f in list.files(file.path(bdir, "output", "ard", "report"), full.names = TRUE)) {
   stopifnot(file.copy(f, ard_to))
 }
 # the records: the times of the build are the fixed ones; the fingerprints are
@@ -80,7 +82,7 @@ for (f in list.files(ard_to, "[.]csv$", full.names = TRUE)) {
   r$built <- fixed
   utils::write.csv(r, f, row.names = FALSE)
 }
-st <- utils::read.csv(file.path(b$batch, "output", "tfl", "report_status.csv"), colClasses = "character")
+st <- utils::read.csv(file.path(bdir, "output", "tfl", "report_status.csv"), colClasses = "character")
 st$built <- fixed
 utils::write.csv(st[st$output_id %in% ids, ], file.path(tfl_to, "report_status.csv"), row.names = FALSE)
 

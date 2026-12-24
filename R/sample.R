@@ -111,7 +111,7 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
   # (the finished sample's results are put in after its programs: they are
   # no part of its SPEC)
   files <- list.files(src, recursive = TRUE, all.files = TRUE)
-  files <- files[!grepl("^results/", files)]
+  files <- files[!grepl("^results/|^series-edits[.]yml$", files)]
   for (f in files) {
     to <- if (identical(f, paste0(kind, ".Rproj"))) paste0(study_id, ".Rproj") else f
     dir.create(file.path(path, dirname(to)), recursive = TRUE,
@@ -333,7 +333,8 @@ create_sample_study <- function(root = studies_root(home), run = TRUE,
     need <- tryCatch(.fig_ard_need(p, id), error = function(e) NA_character_)
     if (is.na(need)) "" else .ard_hash_now(study, need)
   }, "")
-  for (id in ids) copy(file.path(res, "tfl", info[[id]]$file), file.path(tfl_dir, info[[id]]$file))
+  # (a report's file as the study names it: relative to a run's folder)
+  for (id in ids) copy(file.path(res, "tfl", basename(info[[id]]$file)), file.path(d, info[[id]]$file))
   utils::write.csv(built, file.path(tfl_dir, .report_status_name), row.names = FALSE)
   # the run's record: what ran (the programs' md5s), and the batch's end
   prog <- function(part, id) file.path(lay[[paste0("programs_", part)]],
