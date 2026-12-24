@@ -11,9 +11,8 @@
 
 .ai_ask_poll_ms <- 1000L
 
-ai_ask_ui <- function(id, lang = "en") {
+ai_ask_ui <- function(id, t = identity) {
   ns <- shiny::NS(id)
-  t <- function(x) tr(x, lang)
   shiny::div(
     class = "ai-ask",
     shiny::actionLink(ns("open"), t("Ask the AI"), class = "small",
@@ -22,8 +21,10 @@ ai_ask_ui <- function(id, lang = "en") {
       class = "ai-ask-box border rounded p-2 mt-1", style = "display: none;",
       shiny::uiOutput(ns("talk")),
       shiny::uiOutput(ns("state")),
-      shiny::textAreaInput(ns("text"), t("Your own question to the AI"), value = "", rows = 2, width = "100%"),
-      shiny::uiOutput(ns("go"))))
+      shiny::uiOutput(ns("go")),
+      shiny::div(class = "mt-2 mb-1",
+                 shiny::textAreaInput(ns("text"), t("Your own question to the AI"), value = "", rows = 2, width = "100%")),
+      shiny::uiOutput(ns("own"))))
 }
 
 # The words for a try that failed: as those of a connection's test
@@ -46,8 +47,8 @@ ai_ask_ui <- function(id, lang = "en") {
   sprintf(t("Cost: %s USD"), formatC(x$cost_usd, format = "f", digits = if (x$cost_usd < 0.01) 4L else 2L))
 }
 
-ai_ask_server <- function(id, path, request, question, on_answer, on_change = function() NULL, lang = "en") {
-  t <- function(x) tr(x, lang)
+ai_ask_server <- function(id, path, request, question, on_answer, on_change = function() NULL, t = identity,
+                          session = shiny::getDefaultReactiveDomain()) {
   key <- paste0(request, ":", question)
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
@@ -147,16 +148,18 @@ ai_ask_server <- function(id, path, request, question, on_answer, on_change = fu
       shiny::div(class = "small text-danger mb-2", role = "alert", .ai_ask_error_words(e, conn, t))
     })
     output$go <- shiny::renderUI({
-      busy <- !is.null(st()$asking)
-      shiny::tagList(
-        shiny::div(class = "d-flex gap-2",
-                   .btn(ns("explain"), t("Explain in more detail"), class = "btn-sm btn-outline-primary", disabled = busy),
-                   .btn(ns("send"), t("Ask your own question"), class = "btn-sm btn-outline-primary", disabled = busy)),
-        shiny::div(class = "small text-muted mt-1", if (is.numeric(est())) .ai_ask_estimate_words(est(), t) else est()))
+      shiny::div(
+        class = "d-flex flex-wrap gap-2 align-items-center",
+        .btn(ns("explain"), t("Explain in more detail"), class = "btn-sm btn-outline-primary",
+             disabled = !is.null(st()$asking)),
+        shiny::span(class = "small text-muted", if (is.numeric(est())) .ai_ask_estimate_words(est(), t) else est()))
+    })
+    output$own <- shiny::renderUI({
+      .btn(ns("send"), t("Ask your own question"), class = "btn-sm btn-outline-primary", disabled = !is.null(st()$asking))
     })
     list(stop = function() {
       for (o in obs) o$destroy()
       invisible()
     })
-  })
+  }, session = session)
 }

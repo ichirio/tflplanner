@@ -16,7 +16,7 @@ test_that("6-6-6-5, 6-6-1-18-6: the box: estimate, asking, the reply, the answer
   changed <- 0L
   shiny::testServer(ai_ask_server, args = list(
     path = function() d, request = "demographics-1", question = "Q1", on_answer = function(x) got <<- c(got, x),
-    on_change = function() changed <<- changed + 1L, lang = "en"), {
+    on_change = function() changed <<- changed + 1L), {
       html <- function(o) paste(as.character(output[[o]]$html), collapse = "")
       session$setInputs(text = "")
       session$setInputs(open = 1L)
@@ -51,7 +51,7 @@ test_that("6-6-6-5, 6-6-1-18-6: the box: estimate, asking, the reply, the answer
     })
   # opened again: the talk stands there, nothing sent
   shiny::testServer(ai_ask_server, args = list(path = d, request = "demographics-1", question = "Q1",
-                                               on_answer = identity, lang = "ja"), {
+                                               on_answer = identity, t = function(x) tr(x, "ja")), {
     session$setInputs(open = 1L)
     expect_match(paste(as.character(output$talk$html), collapse = ""), "TRT01P")
     expect_match(paste(as.character(output$go$html), collapse = ""), "詳しく説明してもらう")
@@ -64,4 +64,36 @@ test_that("6-6-6-5, 6-6-1-18-6: the box: estimate, asking, the reply, the answer
     expect_null(run)
   })
   expect_length(seen$bodies, 2L)
+})
+
+test_that("6-6-6-5: the box is in the row of the questions' card; the row gone, the box is ended; the answer's field stays the row's first", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- ask_study()
+  local_api_run_home()
+  made <- list()
+  ended <- character()
+  local_mocked_bindings(ai_ask_server = function(id, path, request, question, on_answer, ...) {
+    made[[id]] <<- list(path = path, request = request, question = question, answer = on_answer)
+    list(stop = function() ended <<- c(ended, id))
+  })
+  q <- tfl_ai_api_questions(d)
+  row <- as.character(.ai_questions_row(identity, 1L, q, identity))
+  fields <- regmatches(row, gregexpr("<textarea[^>]* id=\"[^\"]*\"", row))[[1L]]
+  expect_match(fields[1L], "q_a_1", fixed = TRUE)
+  expect_match(fields[2L], "q_ask_1-text", fixed = TRUE)
+  p <- NULL
+  shiny::testServer(function(input, output, session) {
+    p <<- shiny::reactiveVal(d)
+    ai_questions_server(input, output, session, path = p, t = identity)
+  }, {
+    session$flushReact()
+    expect_identical(names(made), "q_ask_1")
+    expect_identical(made[[1L]][c("path", "request", "question")],
+                     list(path = d, request = "demographics-1", question = "Q1"))
+    expect_length(ended, 0L)
+    p(NULL)
+    session$flushReact()
+    expect_identical(ended, "q_ask_1")
+  })
 })
