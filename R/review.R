@@ -819,13 +819,47 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
   facts
 }
 
-# A reader of whether a report's page shows its title by a token: the
-# study's header or titles band prints {OUTPUT_TITLE} (the report's label)
-# and the report has one -- though no title line is written out.  The
+# A reader of whether a report's page prints a title of its own.  The report
+# is read resolved, with its template and the study's page, as its program
+# is: its tokens then have OUTPUT_TITLE when a line of the page prints it,
+# and its titles are the ones the program writes.  The sheets hold neither
+# for a study whose header is its series' page.  A report with no label
+# prints its template's ("Standard table look"): no title of its own.
+.title_token_reader <- function(p) {
+  from_sheets <- .title_token_sheets(p)
+  sp <- tryCatch(.code_spec(p), error = function(e) NULL)
+  title <- function(o, labelled) {
+    r <- .resolved_last(o, sp$study)
+    lines <- as.character(unlist(lapply(unclass(r$page$titles), unlist)))
+    if (any(!is.na(lines) & nzchar(trimws(lines)) & !grepl("{OUTPUT_TITLE}", lines, fixed = TRUE))) {
+      return(TRUE)
+    }
+    if (!labelled) return(FALSE)
+    v <- tflspec::tfl_report_tokens(r, study = sp$study)["OUTPUT_TITLE"]
+    !is.na(v) && nzchar(trimws(v))
+  }
+  # (resolving takes most of the time: the reports of one template, page and
+  # tokens print a title or not together -- one of them is resolved)
+  seen <- list()
+  function(id) {
+    o <- sp$outputs[[id]]
+    if (is.null(o)) return(from_sheets(id))
+    labelled <- is.character(o$label) && any(!is.na(o$label) & nzchar(trimws(o$label)))
+    like <- list(labelled, o$kind, o$template$name, o$page, o$tokens)
+    for (k in seen) if (identical(k$like, like)) return(k$title)
+    v <- tryCatch(title(o, labelled), error = function(e) NULL)
+    if (is.null(v)) return(from_sheets(id))
+    seen[[length(seen) + 1L]] <<- list(like = like, title = v)
+    v
+  }
+}
+
+# The same from the sheets alone, for a planner with no spec: the study's
+# header or titles band prints {OUTPUT_TITLE} and the report has one.  The
 # bands are read once and the spec object made once (at most), not per
 # report: a review reads every report.  ({OUTPUT_LABEL} is the report's
 # number, made from its id when blank: not a title.)
-.title_token_reader <- function(p) {
+.title_token_sheets <- function(p) {
   says <- any(vapply(c("header", "titles"), function(band) {
     d <- .study_band(p, band)
     !is.null(d) && nrow(d) > 0L &&
