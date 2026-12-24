@@ -150,14 +150,7 @@ params:
     tier: other
     description: Beside each group's number of subjects (n (%)), a column with the
       number of events, the records, counted at each row of the hierarchy.  Not with
-      worst_var, risk_diff or value_header.
-  event_count_header:
-    type: string
-    input: text
-    default: Events
-    step: content
-    tier: other
-    description: The heading of the column of the number of events (event_count).
+      worst_var or risk_diff.
   sort_by:
     type: enum[frequency|levels]
     input: pick
@@ -266,7 +259,6 @@ params:
     input: pick
     choices: vars(rec_sub)
     default: ~
-    instead_of: [value_header]
     step: analysis
     tier: other
     description: A graded column (AESEV, AETOXGR); each row's subjects split by
@@ -290,25 +282,8 @@ params:
     step: content
     tier: usual
     description: The label of the first row, the subjects with at least one record (any_row).
-  heading:
-    type: list<string>
-    input: text
-    ordered: true
-    default: ~
-    step: content
-    tier: usual
-    description: The heading of the row-label column, one text a level (a line
-      each); empty for none.
-  value_header:
-    type: string
-    input: text
-    default: "{col}\n(N={n})\nn (%)"
-    step: content
-    tier: usual
-    description: "The heading over each value column ({col} the column, {n}
-      its N, \\n a line break); not with col_header."
   col_header:
-    type: rows<line, cols, span, text>
+    type: rows<line, cols, span, text, align, bold, border_top, border_bottom>
     input: table
     columns:
       line:
@@ -331,18 +306,30 @@ params:
         type: string
         input: text
         description: "What prints, with the tokens {col} {col1} (the column's keys) and {n} {n1} (its N); \\n a line break."
-    default:
-      - {line: "1", cols: row_label}
-      - {line: "1", cols: .values, span: each, text: "{col}\n(N={n})\nn (%)"}
-      - {line: "2", cols: row_label}
-      - {line: "2", cols: .values}
-    instead_of: [heading, value_header]
+      align:
+        label: {en: "Align", ja: "位置"}
+        type: string
+        input: text
+        description: "left, center or right; blank for the table's own."
+      bold:
+        label: {en: "Bold", ja: "太字"}
+        type: logical
+        input: pick
+        description: The text in bold.
+      border_top:
+        label: {en: "Line above", ja: "上の線"}
+        type: logical
+        input: pick
+        description: A rule above the cell.
+      border_bottom:
+        label: {en: "Line below", ja: "下の線"}
+        type: logical
+        input: pick
+        description: A rule below the cell.
+    default: ~
     step: content
     tier: key
-    description: "The whole column header, one row a cell (line, cols, span,
-      text), as the tables sheet's col_header; the default is the header
-      heading and value_header make.  Given, it replaces that header whole:
-      not with heading or value_header."
+    description: "The whole column header, one row a cell (line, cols, span, text, and align, bold, border_top, border_bottom when wanted). Absent or ~: the header the table's own arguments make (the group names over the count lines; with worst_var, event_count or risk_diff the columns they add). Given, it replaces that header whole."
   col_header_values:
     type: map<string,logical|string|r>
     input: table
@@ -380,14 +367,6 @@ params:
     tier: other
     description: "The cell template of the risk difference ({estimate},
       {conf.low}, {conf.high}; .1f% a percentage with one decimal)."
-  risk_diff_header:
-    type: string
-    input: text
-    default: "Risk difference (%)\n(95% CI)"
-    step: content
-    tier: other
-    description: "The heading over the risk difference's column (\\n a line
-      break); write the confidence level in it when conf_level is not 0.95."
   empty_text:
     type: string
     input: text
@@ -435,14 +414,12 @@ derive:
   # plan_empty's arguments, or nothing (no card): the sentence alone, no
   # column header, the overall row's 0 not beside it (spec 3-1-13, 3-10-8)
   hierarchy_empty: {if: "{empty_text}", then: {text: "{empty_text}", position: replace}}
-  # the heading, a line a level
-  hierarchy_heading: {join: "{heading}", sep: "\n"}
   # the risk difference (risk_diff, canon 12-11): the RD analysis's rows,
   # cards::diff_ard_hierarchical()'s (no group), a comparison column after
   # the groups' (plan_compare(), its name risk_diff) and its heading.
   # Nothing when risk_diff is off: the table as without it.
   hierarchy_rd_arms: {join: "{risk_diff_arms}", sep: "\", \""}
-  hierarchy_rd_head: {if: "{risk_diff}", then: {line: "1", cols: risk_diff, text: "{risk_diff_header}"}}
+  hierarchy_rd_head: {if: "{risk_diff}", then: {line: "1", cols: risk_diff, text: "Risk difference (%)\n(95% CI)"}}
   # the worst level (worst_var): the column keys the groups and the level;
   # the nested count's own call split by it (the study helper
   # ard_hierarchical_worst(), the program's call in place of
@@ -454,11 +431,9 @@ derive:
   # MEASURE the study helper adds, a level each)
   hierarchy_cols_events: {if: "{event_count}", then: ["{by}", "MEASURE"], else: "{by}"}
   hierarchy_cols: {if: "{worst_var}", then: ["{by}", "{worst_var}"], else: "{hierarchy_cols_events}"}
-  hierarchy_events_arg: {if: "{event_count}", then: ", events = \"{event_count_header}\"", else: ""}
+  hierarchy_events_arg: {if: "{event_count}", then: ", events = \"Events\"", else: ""}
   hierarchy_events_worst: {if: "{event_count}", then: "{worst_var}"}
   hierarchy_events_rd: {if: "{event_count}", then: "{risk_diff}"}
-  hierarchy_value_header_given: {given: [value_header]}
-  hierarchy_events_vh: {if: "{event_count}", then: "{hierarchy_value_header_given}"}
   # (no any row: a table of no row has no group to read the columns from,
   # so normalize_ard() is told them)
   hierarchy_keys_plain: {if: "{any_row}", else: "{hierarchy_cols}"}
@@ -473,15 +448,13 @@ derive:
   hierarchy_rd_few: {if: "{risk_diff}", then: "{hierarchy_rd_short}"}
   hierarchy_rd_many: {if: "{risk_diff}", then: "{hierarchy_rd_extra}"}
   hierarchy_rd_and_worst: {if: "{worst_var}", then: "{risk_diff}"}
-  # the column header: col_header whole when the report gives it, else the
-  # one heading and value_header make (the two ways a header is made, canon
-  # 11-28: not both)
-  hierarchy_header_given: {given: [col_header]}
+  # the column header: col_header whole when the report gives it (SR1399), else the one
+  # the table's own arguments make (SR1400)
   hierarchy_header_made:
     value:
       - {line: "1", cols: row_label}
-      - {line: "1", cols: .values, span: each, text: "{value_header}"}
-      - {line: "2", cols: row_label, text: "{hierarchy_heading}"}
+      - {line: "1", cols: .values, span: each, text: "{{col}}\n(N={{n}})\nn (%)"}
+      - {line: "2", cols: row_label, text: ""}
       - {line: "2", cols: .values}
       - "{hierarchy_rd_head}"
   # (worst_var: each group's columns, a level each, under the group's own
@@ -491,19 +464,18 @@ derive:
     value:
       - {line: "1", cols: row_label}
       - {line: "1", cols: .values, span: "{hierarchy_by_first}", text: "{{col1}}\n(N={{n1}})"}
-      - {line: "2", cols: row_label, text: "{hierarchy_heading}"}
+      - {line: "2", cols: row_label, text: ""}
       - {line: "2", cols: .values, span: each, text: "{{col}}\nn (%)"}
   hierarchy_header_events_one:
     value:
       - {line: "1", cols: row_label}
       - {line: "1", cols: .values, span: "{hierarchy_by_first}", text: "{{col1}}\n(N={{n1}})"}
-      - {line: "2", cols: row_label, text: "{hierarchy_heading}"}
+      - {line: "2", cols: row_label, text: ""}
       - {line: "2", cols: .values, span: each, text: "{{col}}"}
   # (several by columns: a spanner line a by column, the first with its name
   # and N, each other with its own value, the last of them with the N of its
   # cell and nothing under the Total; then the heading and the columns of
-  # each group.  As t_shift's, SR0918, SR1319.  The report's value_header is
-  # used as it is, by the plain header)
+  # each group.  As t_shift's, SR0918, SR1319)
   hierarchy_by_rest: {rest: "{by}"}
   hierarchy_rd_by_many: {if: "{risk_diff}", then: "{hierarchy_by_rest}"}
   hierarchy_by_init: {but_last: "{by}"}
@@ -537,7 +509,7 @@ derive:
       - {line: "1", cols: .values, span: "{hierarchy_by_first}", text: "{{col1}}\n(N={{n1}})"}
       - "{hierarchy_inner}"
       - "{hierarchy_total_cell}"
-      - {line: "{hierarchy_final}", cols: row_label, text: "{hierarchy_heading}"}
+      - {line: "{hierarchy_final}", cols: row_label, text: ""}
       - "{hierarchy_rd_head}"
   hierarchy_header_made_by:
     value:
@@ -551,13 +523,20 @@ derive:
     value:
       - "{hierarchy_head_by}"
       - {line: "{hierarchy_final}", cols: .values, span: each, text: "{{col}}"}
-  hierarchy_made_by_many: {if: "{hierarchy_value_header_given}", then: "", else: "{hierarchy_by_rest}"}
-  hierarchy_header_made_k: {if: "{hierarchy_made_by_many}", then: "{hierarchy_header_made_by}", else: "{hierarchy_header_made}"}
+  hierarchy_header_made_k: {if: "{hierarchy_by_rest}", then: "{hierarchy_header_made_by}", else: "{hierarchy_header_made}"}
   hierarchy_header_events: {if: "{hierarchy_by_rest}", then: "{hierarchy_header_events_by}", else: "{hierarchy_header_events_one}"}
   hierarchy_header_worst: {if: "{hierarchy_by_rest}", then: "{hierarchy_header_worst_by}", else: "{hierarchy_header_worst_one}"}
   hierarchy_header_plain: {if: "{event_count}", then: "{hierarchy_header_events}", else: "{hierarchy_header_made_k}"}
   hierarchy_header_auto: {if: "{worst_var}", then: "{hierarchy_header_worst}", else: "{hierarchy_header_plain}"}
-  hierarchy_header: {if: "{hierarchy_header_given}", then: "{col_header}", else: "{hierarchy_header_auto}"}
+  # the header the table's own arguments make (SR1400), the column variables it must
+  # name (SR1402), the column that must have a cell and the columns not on the page
+  col_header_auto: {value: "{hierarchy_header_auto}"}
+  col_header_keys: {value: "{hierarchy_cols}"}
+  col_header_must: {if: "{risk_diff}", then: risk_diff}
+  hierarchy_off_total: {if: "{total}", then: "", else: "{total_label}"}
+  hierarchy_off_rd: {if: "{risk_diff}", then: "", else: risk_diff}
+  col_header_off: {value: ["{hierarchy_off_total}", "{hierarchy_off_rd}"]}
+  hierarchy_header: {header: "{col_header}", auto: "{col_header_auto}", fit_keys: "{col_header_keys}", fit_must: "{col_header_must}"}
   # plan_sort's keys: the overall row, the outer level by its own count (not
   # for one level), the levels' own rows before those under them, then the
   # most frequent first, the label last; the count is the column
@@ -595,9 +574,6 @@ check:
   - fail: {value: "{hierarchy_events_worst}"}
     args: [event_count, worst_var]
     message: "event_count and worst_var are two layouts of the columns; give one of them."
-  - fail: {value: "{hierarchy_events_vh}"}
-    args: [event_count, value_header]
-    message: "event_count and value_header cannot be used together: with event_count a group has two columns, headed by the group and the column; give col_header for a header of your own."
   - fail: {value: "{hierarchy_events_rd}"}
     args: [event_count, risk_diff]
     message: "event_count and risk_diff are two layouts of the columns; give one of them."
