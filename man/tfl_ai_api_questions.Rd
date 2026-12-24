@@ -20,7 +20,9 @@ a named list or character vector, \code{list(Q2 = "...")} (a name may be
 \value{
 \code{tfl_ai_api_questions()}: a data frame, a row a question:
 \code{request}, \code{id}, \code{text}, \code{blocker}, \code{default_taken} (the default the
-AI took; \code{NA} for a BLOCKER), \code{answered}, \code{answer}; the question taken
+AI took; \code{NA} for a BLOCKER), \code{answered}, \code{answer}; \code{late}: answered
+after its request was sent, so the drafts are written without the
+answer; the question taken
 apart: \code{question} (alone), \code{where} (the places in the documents),
 \code{choices} (a list of data frames: \code{text}, \code{effect}, \code{default}, the
 default first) and, of a BLOCKER, \code{no_default} (why there is none) --

@@ -111,3 +111,86 @@ test_that("6-6-6-4-2: in the questions' new form the question alone, with its re
   # the default is the answer now: not sent again
   expect_length(.ai_api_answered(d)$send, 0L)
 })
+
+# A send whose reply asks `reply`; `before_reply(d)` is what the person does
+# after the request went out and before the reply came
+late_send <- function(d, reply, before_reply = function(d) NULL) {
+  local_api_mock(list(`demographics-1` = list(api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]], reply)))))
+  mock <- getOption("tflplanner.ai_api_transport")
+  done <- FALSE
+  withr::local_options(tflplanner.ai_api_transport = function(connection, body) {
+    if (!done) before_reply(d)
+    done <<- TRUE
+    mock(connection, body)
+  })
+  suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))
+}
+late_q1 <- "Q1 [demographics-1] T-14-1-1: TRT01A or TRT01P? -- default taken: TRT01A"
+late_q2 <- "Q2 [demographics-1] T-14-1-1: which population?"
+late_answer <- function(...) {
+  a <- list(...)
+  function(d) suppressMessages(tfl_ai_api_answer(d, a))
+}
+
+test_that("6-6-6-4-2: an answer the request was sent with is 'given before'; one saved before the reply came keeps its question, and its request can be sent again", {
+  skip_if_not_installed("haven")
+  d <- kept_study()
+  ask(d, "demographics-1", c(late_q1, late_q2))
+  late_answer(Q1 = "TRT01P")(d)
+  # Q1 went with the request, Q2 is answered while the AI writes; the reply has a question of its own under that number
+  late_send(d, "\nQ2 [demographics-1] T-14-1-1: race order? -- default taken: as data\n", late_answer(Q2 = "SAFFL"))
+  q <- tfl_ai_api_questions(d)
+  expect_identical(q$id, c("Q2", "Q3"))
+  expect_identical(q$late, c(FALSE, TRUE))
+  expect_identical(q$answer, c(NA, "SAFFL"))
+  expect_match(q$text[2L], "^Q3 .*which population")
+  expect_identical(.ai_api_answers_before(d)$answer, "TRT01P")
+  expect_identical(.ai_api_answered(d)$send, "demographics-1")
+  # sent again it goes with the request: used, so "given before"
+  late_send(d, "")
+  expect_identical(nrow(tfl_ai_api_questions(d)), 0L)
+  expect_setequal(.ai_api_answers_before(d)$answer, c("TRT01P", "SAFFL"))
+  expect_length(.ai_api_answered(d)$send, 0L)
+})
+
+test_that("6-6-6-4-2: an answer changed after the send is not the one the draft was written with, the default neither", {
+  skip_if_not_installed("haven")
+  d <- kept_study()
+  ask(d, "demographics-1", late_q1)
+  late_answer(Q1 = "TRT01P")(d)
+  late_send(d, "", late_answer(Q1 = "TRT01A"))
+  q <- tfl_ai_api_questions(d)
+  expect_identical(q[c("id", "late", "answer")],
+                   data.frame(id = "Q1", late = TRUE, answer = "TRT01A", stringsAsFactors = FALSE))
+  expect_identical(.ai_api_answered(d)$send, "demographics-1")
+})
+
+test_that("6-6-6-4-2: the AI asks the same question again: one row, with the late answer", {
+  skip_if_not_installed("haven")
+  d <- kept_study()
+  ask(d, "demographics-1", late_q1)
+  late_send(d, "\nQ1 [demographics-1] T-14-1-1: which population? -- default taken: SAFFL\nQ2 [demographics-1] T-14-1-1: TRT01A or TRT01P? -- default taken: TRT01A\n",
+            late_answer(Q1 = "TRT01P"))
+  q <- tfl_ai_api_questions(d)
+  expect_identical(q$id, c("Q1", "Q2"))
+  expect_identical(q$late, c(FALSE, FALSE))
+  expect_identical(q$answer, c(NA, "TRT01P"))
+  expect_identical(.ai_api_answered(d)$send, "demographics-1")
+})
+
+test_that("6-6-6-4-2: not known what a request was sent with, and a questions file of before: as ever", {
+  d <- kept_study()
+  ask(d, "demographics-1", late_q2)
+  expect_identical(tfl_ai_api_questions(d)$late, FALSE)
+  late_answer(Q2 = "SAFFL")(d)
+  ask(d, "demographics-1", character())
+  expect_identical(nrow(tfl_ai_api_questions(d)), 0L)
+  expect_identical(.ai_api_answers_before(d)$answer, "SAFFL")
+})
+
+test_that("6-6-6-3: a saved answer's note says why its request can be sent again", {
+  note <- function(...) .ai_questions_state(list(answered = TRUE, request = "ae-1", saved = "a", ...), FALSE, "ae-1", identity)$note
+  expect_match(note(def = "b"), "It differs from the default", fixed = TRUE)
+  expect_identical(note(def = NA_character_, blocker = TRUE), "Saved. ae-1 can be sent again.")
+  expect_match(note(def = "a", late = TRUE), "The draft was written before this answer", fixed = TRUE)
+})

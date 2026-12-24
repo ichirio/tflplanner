@@ -16,7 +16,9 @@ ai_ask_ui <- function(id, t = identity) {
   shiny::div(
     class = "ai-ask",
     shiny::actionLink(ns("open"), t("Ask the AI"), class = "small",
-                      onclick = "$(this).next('.ai-ask-box').toggle();"),
+                      # (opened in the last row seen, the box would be out of sight)
+                      onclick = paste0("var b = $(this).next('.ai-ask-box').toggle()[0]; ",
+                                       "setTimeout(function() { if (b.offsetParent) b.scrollIntoView({block: 'nearest'}); }, 600);")),
     shiny::div(
       class = "ai-ask-box border rounded p-2 mt-1", style = "display: none;",
       shiny::uiOutput(ns("talk")),
