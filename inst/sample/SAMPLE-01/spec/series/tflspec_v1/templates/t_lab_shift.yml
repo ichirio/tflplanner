@@ -13,11 +13,14 @@ params:
   from:
     default: ADLB
     required: false
-    tier: key
+    tier: usual
     description: The BDS dataset of the records (the data row rec_sub's from); ADLB by default.
     help:
       en: "The BDS dataset of the records (the data row rec_sub's from).  ADLB by default."
       ja: "レコードの BDS データセット（data の行 rec_sub の from）。デフォルトは ADLB です。"
+  # (the subjects' dataset, written even at the parent's default: SR1286)
+  subject_from:
+    default: ADSL
   population:
     default: !series population_safety
     required: false
@@ -68,9 +71,13 @@ derive:
   ls_param_cond: {value: '{param_var} %in% c(r"---({ls_params})---")'}
   ls_where: {if: "{where}", then: "{ls_param_cond} & ({where})", else: "{ls_param_cond}"}
 data:
+  # (the datasets the rows read, as t_shift writes them: SR1285, SR1298)
+  - id: adsl_sub
+    from: "{subject_from}"
   # (the tests, and the report's condition; one record a subject and test, or an error;
   # Low, Normal and High always, then any other value the records have)
   - id: rec_sub
+    from: "{from}"
     where: !r '{ls_where}'
     then: !r 'one_record_each("{param_var}") |> range_levels(c("{baseline}", "{post}"))'
   # (the percentages' denominator: the group's subjects with a record for the test,
