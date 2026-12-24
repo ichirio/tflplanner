@@ -482,7 +482,9 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
 
 # ... and the rows each keeps (`data(dataset)`: a dataset's rows): those of
 # the data it is made from, its analysis set's (`sets`: the study's) and its
-# condition's, of the subjects it is kept to.  A list of data frames.
+# condition's, of the subjects it is kept to.  A list of data frames.  As the
+# program puts the lists on: not a row others are made from, nor a column a
+# row makes or gives its own levels (its values are not the dataset's)
 .tpl_kept_data <- function(rows, sets, data) {
   ids <- vapply(rows, function(r) as.character(r$id %||% NA)[1L], "")
   kept <- function(i, seen) {
@@ -504,7 +506,16 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
     if (!is.null(s) && key %in% names(s) && key %in% names(d)) d <- d[d[[key]] %in% s[[key]], , drop = FALSE]
     d
   }
-  Filter(Negate(is.null), lapply(seq_along(rows), kept, seen = integer()))
+  from <- vapply(rows, function(r) as.character(r$from %||% NA)[1L], "")
+  words <- function(x) unlist(regmatches(x, gregexpr("[A-Za-z.][A-Za-z0-9._]*", x)))
+  made <- words(unlist(lapply(rows, function(r) {
+    r <- r[c("derive", "then", "levels")]
+    c(names(unlist(r)), as.character(unlist(r)))
+  })))
+  Filter(Negate(is.null), lapply(which(!ids %in% from), function(i) {
+    d <- kept(i, integer())
+    d[setdiff(names(d), made)]
+  }))
 }
 
 # `values` added to a report's code list of `variable`, after its others,
@@ -660,8 +671,10 @@ standard_codelists <- function(sets = NULL, home = tflplanner_home(),
     cols <- c("value", "label", "order",
               if (.codelist_shows_under(p, report(), v)) "under")
     d <- d[d$variable %in% v, cols, drop = FALSE]
-    .grid(d, "codelists", key(), list(), read_only = if (ref) cols else character(),
-          spare = if (ref) 0L else 1L)
+    h <- .grid(d, "codelists", key(), list(), read_only = if (ref) cols else character(),
+               spare = if (ref) 0L else 1L)
+    # (all its columns in view in a narrow window: a long value wraps)
+    rhandsontable::hot_cols(h, colWidths = c(value = 110, label = 100, order = 45, under = 90)[cols])
   })
   shiny::observeEvent(input[[ids[["hot"]]]], {
     h <- input[[ids[["hot"]]]]

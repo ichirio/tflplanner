@@ -132,8 +132,13 @@ test_that("a template report's rows: its datasets, and what each keeps", {
                       function(x) d[[x]])
   expect_identical(k[[1L]]$USUBJID, "1")
   expect_identical(k[[2L]]$AESEV, "SEVERE")
-  expect_identical(k[[3L]]$AESEV, "SEVERE")
+  # (not the row another is made from: the program puts no list on it)
+  expect_length(k, 2L)
   # the values of them all, once
   cl <- data.frame(variable = c("AESEV", "USUBJID"), value = c("MILD", "1"))
   expect_identical(.codelist_missing(cl, k), list(AESEV = "SEVERE"))
+  # a column a row makes, or gives its own levels: not the dataset's values
+  rows[[length(rows)]]$derive <- list(AESEV = "toupper(AESEV)")
+  k <- .tpl_kept_data(rows, NULL, function(x) d[[x]])
+  expect_false(any(vapply(k, function(x) "AESEV" %in% names(x), NA)))
 })
