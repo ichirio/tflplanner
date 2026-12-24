@@ -876,8 +876,13 @@
   }))
 }
 
+# The study helpers a `then:` may call that make variables of their own, and
+# those variables (the other helpers keep the data's).
+.ai_then_makes <- list(lab_grade_shift = c("BTOXGR_GP", "ATOXGR_GP"))
+
 # The names a data row's `then:` makes: the arguments' names of its
-# mutate() / transmute() calls (` |> dplyr::mutate(tfl_status = ...)`).
+# mutate() / transmute() calls (` |> dplyr::mutate(tfl_status = ...)`), and
+# what a study helper makes (.ai_then_makes).
 .ai_then_names <- function(x) {
   if (is.null(x)) return(character())
   code <- paste(as.character(unlist(x)), collapse = "\n")
@@ -889,6 +894,7 @@
       f <- z[[1L]]
       fn <- if (is.name(f)) as.character(f) else if (is.call(f) && length(f) == 3L) as.character(f[[3L]])[1L] else ""
       if (fn %in% c("mutate", "transmute")) out <<- c(out, setdiff(names(z), ""))
+      out <<- c(out, .ai_then_makes[[fn]])
       for (k in as.list(z)) if (!missing(k)) walk(k)
     }
   }
