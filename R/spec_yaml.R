@@ -431,26 +431,23 @@
   if (length(out)) out
 }
 
-# The study `s` (from its state, no spec) with parts of `inc`, another
-# version of its files, put in: its `spec_kept` with the files of `inc` for
-# the reports that are now as `inc` has them.  Written from the sheets, a
-# template report was written out as its items, its template lost.  `cur`:
-# the study `parts`, the parts that differ, were told from; `take`: those
-# put in.  A report with a part taken and another not is written from the
-# sheets.  `in_folder`: the study folder's files are `inc`'s.
-.spec_kept_taken <- function(s, cur, inc, parts, take, in_folder = FALSE) {
+# The study `s` (from its state, no spec) with the parts `take` of `inc`, the
+# study as its files changed outside say it, put in: its `spec_kept` with
+# those files for the reports that are now as `inc` has them.  Written from
+# the sheets, a template report was written out as its items, its template
+# lost.  `cur`: the study the parts that differ, `parts`, were told from.  A
+# report with a part taken and another not is written from the sheets.
+.spec_kept_taken <- function(s, cur, inc, parts, take) {
   sp <- inc$planner$spec
-  rest <- setdiff(parts, take)
-  left <- .changed_outputs(cur, inc, rest)
-  got <- if (length(rest)) .changed_outputs(cur, inc, take) else names(sp$outputs)
+  left <- .changed_outputs(cur, inc, setdiff(parts, take))
   text <- .spec_kept_texts(s) %||% list()
-  for (id in setdiff(got, left)) {
+  for (id in setdiff(.changed_outputs(cur, inc, take), left)) {
     rel <- unname(sp$where[id])
     if (is.na(rel) || sum(sp$where == rel) != 1L) next
     text[[id]] <- list(file = rel, lines = sp$text[[rel]])
   }
-  s$spec_kept <- list(text = text, body = .planner_body(s$planner),
-                      changed = if (in_folder) left else intersect(left, got))
+  # (the folder's files are `inc`'s: not those of the parts left)
+  s$spec_kept <- list(text = text, body = .planner_body(s$planner), changed = left)
   s
 }
 
@@ -499,7 +496,7 @@
 }
 
 # A planner with no spec, written whole: for each report in `kept`
-# (.spec_kept_texts()) the file as it was saved, or as an import has it -- its
+# (.spec_kept_texts()) the file as it was saved -- its
 # template, its arguments, its own data rows, page and cards -- in the place
 # of the expanded items the sheets bridge.
 .spec_put_kept <- function(p, kept) {

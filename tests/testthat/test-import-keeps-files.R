@@ -47,12 +47,12 @@ test_that("7-7-2: an edited template table, template figure and report of cards 
   ikf_edit(copy, "T-14-1-3", "SEX", "ETHNIC")
   ikf_edit(copy, "F-14-2-3", "x_label: .*", "x_label: Time since first dose (days)")
   ikf_edit(copy, "T-14-1-2", "OUTPUT_TITLE: .*", "OUTPUT_TITLE: Disposition of Subjects")
+  edited <- paste0("spec/outputs/", c("F-14-2-3", "T-14-1-2", "T-14-1-3"), ".yml")
+  expect_setequal(preview_spec_import(s, copy)$parts, edited)
   out <- suppressMessages(import_spec_files(s, copy))
   after <- ikf_read(s$path)
-  edited <- paste0("spec/outputs/", c("F-14-2-3", "T-14-1-2", "T-14-1-3"), ".yml")
   expect_identical(after[edited], ikf_read(copy)[edited])
-  # every other file as it was, its comments too (study.yml: but for its time)
-  same <- setdiff(names(before), c(edited, "study.yml"))
+  same <- setdiff(names(before), edited)
   expect_identical(after[same], before[same])
   # opened again: no change, and a save writes nothing
   o <- suppressMessages(open_study(s$meta$study_id))
@@ -60,23 +60,40 @@ test_that("7-7-2: an edited template table, template figure and report of cards 
   expect_identical(o$planner$spec$outputs[["F-14-2-3"]]$template$name, "tflspec_v1/f_km")
   suppressMessages(save_study(o))
   expect_identical(ikf_read(s$path), after)
-  # the backup put back: the files before the import
-  suppressMessages(restore_spec_backup(s, basename(out$backup)))
-  now <- ikf_read(s$path)
-  expect_identical(now[c(edited, same)], before[c(edited, same)])
+  # one more report, then the backup put back: exactly the backup's files
+  o$planner <- add_output(o$planner, "T-99-1", type = "table", description = "New")
+  suppressMessages(save_study(o))
+  b <- basename(out$backup)
+  expect_true("spec/outputs/T-99-1.yml" %in% preview_spec_backup(s, b)$parts)
+  suppressMessages(restore_spec_backup(s, b))
+  expect_identical(ikf_read(s$path), before)
 })
 
-test_that("7-7-2: with one part taken, the reports of that part alone are the copy's, the others the study's", {
+test_that("7-7-2-1: an edited code list and company word are shown, before and after, and taken in; a file left out stays", {
   s <- ikf_study()
   before <- ikf_read(s$path)
   copy <- withr_tempdir()
   suppressMessages(export_spec_files(s, copy))
-  ikf_edit(copy, "F-14-2-4", "OUTPUT_TITLE: .*", "OUTPUT_TITLE: Hazard Ratios")
-  ikf_edit(copy, "F-14-2-3", "x_label: .*", "x_label: Time since first dose (days)")
-  suppressMessages(import_spec_files(s, copy, parts = "sheet:tokens"))
+  f <- file.path(copy, "spec", c("defaults.yml", "options.yml"))
+  writeLines(sub("label: Black or African American", "label: Black", readLines(f[1L]), fixed = TRUE), f[1L])
+  writeLines(sub("Acme Pharma", "Acme Two", readLines(f[2L]), fixed = TRUE), f[2L])
+  pv <- preview_spec_import(s, copy)
+  expect_identical(pv$parts, c("spec/defaults.yml", "spec/options.yml"))
+  expect_identical(pv$summary, c(
+    "codelists: RACE: BLACK OR AFRICAN AMERICAN: label: Black or African American \u2192 Black",
+    "tokens: COMPANY: Acme Pharma \u2192 Acme Two"))
+  suppressMessages(import_spec_files(s, copy, parts = "spec/defaults.yml"))
   after <- ikf_read(s$path)
-  expect_identical(after[["spec/outputs/F-14-2-4.yml"]], ikf_read(copy)[["spec/outputs/F-14-2-4.yml"]])
-  expect_identical(after[["spec/outputs/F-14-2-3.yml"]], before[["spec/outputs/F-14-2-3.yml"]])
+  expect_identical(after[["spec/defaults.yml"]], readLines(f[1L]))
+  same <- setdiff(names(before), "spec/defaults.yml")
+  expect_identical(after[same], before[same])
+  suppressMessages(import_spec_files(s, copy))
+  expect_identical(ikf_read(s$path)[["spec/options.yml"]], readLines(f[2L]))
+  o <- suppressMessages(open_study(s$meta$study_id))
+  expect_identical(o$planner$spec$study$codelists$RACE[["BLACK OR AFRICAN AMERICAN"]], "Black")
+  # a comment alone differs: said, not "nothing differs"
+  writeLines(c("# reviewed", readLines(f[2L])), f[2L])
+  expect_identical(preview_spec_import(s, copy)$summary, "comments, order or form only")
 })
 
 test_that("7-7-2: a change made in the folder and taken in partly leaves the reports' files as they are", {
