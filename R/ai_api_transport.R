@@ -13,7 +13,7 @@
 #  A busy service (429, 529) or a server error (5xx) is tried again after a
 #  wait (its retry-after, else 2, 4, 8 seconds), 4 tries in all; then the
 #  request stops, saying why.  Every stop is an error of class
-#  `tflplanner_ai_api_error` with its `stage`: "no_key", "auth", "model",
+#  `tflplanner_ai_api_error` with its `stage`: "no_key", "auth", "expired", "model",
 #  "network", "timeout" (no reply in time: it may have been made and
 #  billed), "busy" or "http"; a transport's list may say `timeout = TRUE`.
 #  No message holds a key: it names the variable or the keyring entry.
@@ -100,6 +100,14 @@
   if (is.na(st)) {
     at("network", "no network", " (", sub("[?#].*$", "", conn$endpoint), " could not be reached",
        if (length(res$error)) paste0(": ", res$error[1L]), ").")
+  }
+  # temporary AWS keys (AWS SSO) past their time: AWS answers 403 (400 on
+  # some services) with ExpiredToken / ExpiredTokenException, "The security
+  # token included in the request is expired"
+  if (identical(conn$auth, "sigv4") && st %in% c(400L, 401L, 403L) &&
+      grepl("ExpiredToken|security token included in the request is expired", said, ignore.case = TRUE)) {
+    at("expired", "the AWS keys have expired", " (HTTP ", st, "). Take new ones from the AWS access portal and put them in again: ",
+       .ai_api_secret_places(conn), ".")
   }
   if (st %in% c(401L, 403L)) {
     at("auth", "auth refused", " (HTTP ", st, said, if (html) "; the reply is a web page" else "",
