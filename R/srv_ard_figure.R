@@ -109,7 +109,7 @@
     if (is.null(id)) return(NULL)
     o <- rv$p$outputs
     d <- o$description[match(id, o$output_id)]
-    # its review's counts, each a way to the Review tab (that report, that
+    # its review's counts, each a way to the Check tab (that report, that
     # level)
     cn <- review_counts()
     k <- if (!is.null(cn)) match(id, cn$output_id) else NA
@@ -125,7 +125,7 @@
       })
       parts <- Filter(Negate(is.null), parts)
       if (length(parts)) shiny::span(
-        class = "ms-2", title = t("The review of this report: a click shows its items"),
+        class = "ms-2", title = t("What was found in this report: a click shows its items"),
         lapply(seq_along(parts), function(i)
           if (i > 1L) shiny::tagList(shiny::span(class = "text-muted small", " \u00b7 "),
                                      parts[[i]]) else parts[[i]]))
@@ -270,51 +270,7 @@
       .help_table(sheet), rownames = FALSE,
       options = list(dom = "t", paging = FALSE, ordering = FALSE))
   })
-  # a report's code lists, in a dialog, where its data is made (1-1's
-  # column definitions, a listing's data, a figure's data): the variables
-  # it is about (R/codelists.R)
-  cl_dialog <- function(prefix, done = function() NULL) {
-    .codelist_dialog_server(input, output, session, prefix, rv, report = current,
-                            t = t, notify = notify, guarded = guarded, bump = bump,
-                            read_grid = read_grid, grids_drawn = grids_drawn,
-                            has_study = has_study, done = done)
-  }
-  cl_21 <- cl_dialog("cl21")
-  cl_lf <- cl_dialog("cllf")
-  # 1-1's column definitions, part 4: the code lists of the analysis data's
-  # columns -- what its program makes of their values -- the values its
-  # data has that a list does not (the program would stop on them), and
-  # the dialogs (R/codelists.R)
-  adata_cl_vars <- function() {
-    made <- vapply(.drv_read_all(adata_derive_now()), function(x) x$name, "")
-    unique(c(adata_cols(adata_root(input$adata_from %||% "")), made,
-             input$adata_add, input$adata_keep))
-  }
-  adata_cl_ids <- .codelist_part_ids("adata_cl", "cl21")
-  adata_cl_part <- .codelist_part_server(
-    input, output, rv, current, adata_cl_ids, vars = adata_cl_vars,
-    # the rows its condition keeps (the analysis set's too)
-    data = function() {
-      ds <- adata_root(input$adata_from %||% "")
-      if (!.is_blank(ds)) .rows_where(an_data(ds), adata_where_now())
-    },
-    title = function() {
-      nm <- trimws(input$adata_id %||% "")
-      if (nzchar(nm)) sprintf(t("Code lists: the columns of %s"), nm) else
-        t("Code lists: the columns of this analysis data")
-    },
-    dialog = cl_21, t = t, notify = notify, guarded = guarded, bump = bump,
-    has_study = has_study, read_grid = read_grid, grids_drawn = grids_drawn)
-  output$adata_cl <- shiny::renderUI({
-    shiny::req(has_study(), current(), !is.null(adata_edit()))
-    cl <- sheet_rows(rv$p, "codelists", current())
-    .codelist_part_ui(
-      .codelist_lines(cl, adata_cl_vars()),
-      adata_cl_part$missing(), t, adata_cl_ids,
-      t("This report's code lists of these columns: the program puts them on the data (set_levels()), each column a factor in the list's order, its values the labels -- so the ARD holds what the table prints. A value a list does not have stops the program."),
-      open = adata_cl_part$open(), others = .codelist_others(cl, adata_cl_vars()))
-  })
-  # step 2's table: its code lists are where its data is made (1-1)
+  # step 2's table: its code lists are at the top of its data step
   shiny::observeEvent(input$cl3_open, go("adata"))
   output$type_note <- shiny::renderUI({
     id <- current()

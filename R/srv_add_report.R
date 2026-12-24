@@ -583,6 +583,8 @@
   # its default, another template's are all written.
   # (`edited`: the argument it is an edit of)
   tpl_write <- function(id, args, name = NULL, redraw = TRUE, population = NULL, edited = NULL) {
+    fit <- .header_args_fitted(rv$p, id, args, name %||% .tpl_of(rv$p, id)$name)
+    args <- fit$args
     p2 <- guarded({
       p <- .spec_in_step(rv$p)
       full <- .report_is_full(p, id)
@@ -591,6 +593,10 @@
       .write_report_population(p, id, population, output = o)
     })
     if (is.null(p2)) return(invisible(FALSE))
+    if (length(fit$added)) notify(sprintf(t("The column header has a line for %s now."), paste(fit$added, collapse = ", ")))
+    if (length(fit$removed)) {
+      notify(sprintf(t("The column header's line of %s is taken out."), paste(fit$removed, collapse = ", ")))
+    }
     rv$p <- p2
     rv$bver <- rv$bver + 1L
     rv$status_ver <- rv$status_ver + 1L
@@ -609,7 +615,7 @@
     id <- current()
     tp <- .tpl_of(rv$p, id %||% "")
     if (is.null(tp) || !identical(tp$name, name)) return()
-    prm <- .tpl_params(name)[[a]]
+    prm <- .tpl_series_default(.tpl_params(name)[[a]], rv$p$spec$study, name)
     type <- .tpl_type(prm, tpl_all_cols())
     # (the field as it is on the page)
     said <- v
@@ -712,9 +718,6 @@
         utils::tail(rbind(keep, data.frame(v = as_key(shown), t = now)), 5L),
         part = .tpl_arg_section(name, a))
     } else tpl_undrawn()
-    # (a soft warning: the value is kept)
-    msg <- if (!is.null(val) && a %in% .tpl_header_checked) .tpl_header_problem(val, a)
-    if (!is.null(msg)) notify(t(msg), "warning")
   }
   tpl_observe <- function(name, prm) {
     for (a in names(prm)) {
@@ -901,7 +904,8 @@
     drawn = names(.tpl_shown(prm)),
     kind_of = function(i) {
       .dcard_kind(st$rows, i, defs, fresh = tpl_dc_fresh[[paste0(id, "\r", st$rows[[i]]$id)]])
-    }, places = places, param_ui = param_ui, ask = ask), placed = unlist(places, use.names = FALSE))
+    }, places = places, param_ui = param_ui, ask = ask,
+    written = c(.written_in(rv$p$spec$study, st$tp$name), id = id)), placed = unlist(places, use.names = FALSE))
   }
   # (the report's data: written; `redraw` FALSE: the cards stay as they
   # are, a field typed in keeps its focus)
@@ -1136,6 +1140,22 @@
     # (what the report changes: the rest of what it writes is the template's
     # defaults written out, drawn as defaults are)
     chg <- tflspec::.tpl_changed_args(p$spec$outputs[[id]]$template, study)
+    written <- .written_in(study, tp$name)
+    # (the file the value of argument `a`, marked as `b`, is written in)
+    file_of <- function(a, b) {
+      switch(b,
+             own = , same = written$report(id),
+             study = written$study("defaults.yml"),
+             report = written$study("toc.yml"),
+             fallback = written$arg(a, "params"),
+             written$arg(a) %||% if (!is.null(prm[[a]]$default)) written$arg(a, "params"))
+    }
+    in_file <- function(tag, a, b) {
+      say <- .written_say(file_of(a, b), lang)
+      if (is.null(say)) return(tag)
+      tag$attribs$title <- paste(c(tag$attribs$title, say), collapse = " \u2014 ")
+      tag
+    }
     # where an argument's value is from: one short badge on its label's
     # line, its whole words in the badge's title (.tpl_from_badge())
     from_of <- function(a) {
@@ -1163,46 +1183,56 @@
         if (identical(b$kind, "own") && !is.null(over)) {
           tag <- htmltools::tagAppendAttributes(tag, title = paste(tag$children[[1L]], "\u2014", over))
         }
-        return(tag)
+        return(in_file(tag, a, b$kind))
       }
       own_word <- .report_own_word(kind, t)
       # (tflspec cannot say: the text it was)
       if (identical(og$from, "own")) {
-        return(.tpl_from_badge(own_word, "own", if (!is.null(over)) paste(own_word, "\u2014", over)))
+        return(in_file(.tpl_from_badge(own_word, "own", if (!is.null(over)) paste(own_word, "\u2014", over)),
+                       a, "own"))
       }
       if (identical(og$from, "study")) {
         std <- if (!is.na(og$source)) sprintf(t("Study standard (%s)"), og$source) else t("Study standard")
-        return(.tpl_from_badge(t("Study standard"), "study", paste0(std, ": ", .tpl_show(sv))))
+        return(in_file(.tpl_from_badge(t("Study standard"), "study", paste0(std, ": ", .tpl_show(sv))),
+                       a, "study"))
       }
-      .tpl_from_badge(t("Default"), "default", t("The function's default"))
+      in_file(.tpl_from_badge(t("Default"), "default", t("The function's default")), a, "default")
+    }
+    # (the series' values, read once and only for a `!series` default)
+    series_read <- NULL
+    series_values <- function() {
+      if (is.null(series_read)) series_read <<- list(.tpl_series_values(study, tp$name))
+      series_read[[1L]]
     }
     # (`lab`: a data row's field it is the value of, R/data_card.R)
     row <- function(a, upper, lab = NULL) {
-      x <- prm[[a]]
+      x <- .tpl_series_default(prm[[a]], study, tp$name)
       og <- .tpl_arg_origin(study, x, args, filled)
       sv <- if (identical(og$from, "study")) og$study
       nk <- .tpl_none_key(a, args, rows, chg)
       # (a field as a card's: the one rule of .builder_cards_css, #1234)
       # (`tpl`: an empty one with no default offers the template's suggestion,
       # never filled in -- the add dialog's, moved here, 2-4-1)
+      # (the report's own value: a press on its badge takes it out, 3-3-5)
       from <- from_of(a)
-      w <- tpl_widget(tpl_iid(tp$name, a), x, args[[a]] %||% sv, params = prm,
+      if (!is.null(from) && upper && !isTRUE(x$required) && a %in% chg) {
+        from <- .badge_press(from, t, onclick = sprintf(
+          "event.preventDefault(); Shiny.setInputValue('tpl_revert', '%s', {priority: 'event'})", a))
+      }
+      w <- tpl_widget(tpl_iid(tp$name, a), x,
+                      args[[a]] %||% sv %||% if (is.null(x$default)) .tpl_series_shown(study, tp$name, x, series_values()),
+                      params = prm,
                       args = args, rows = drows, name = tp$name, tpl = tp$name,
                       none = !is.null(nk),
                       # (its marks on the right of the label's line, as a field's switches)
                       label = shiny::span(class = "rp-tpl-arg-head", tpl_label(x, nk, lab),
                                           shiny::span(class = "rp-tpl-arg-marks", from)))
-      back <- if (upper && !isTRUE(x$required) && a %in% chg) shiny::tags$button(
-        type = "button", class = "btn btn-sm btn-outline-secondary rp-tpl-revert",
-        title = t("Back to the default (the line is taken out of args)"),
-        onclick = sprintf("event.preventDefault(); Shiny.setInputValue('tpl_revert', '%s', {priority: 'event'})", a),
-        t("Revert"))
       # (a required one still empty: its field marked, as the head says, 2-4-1)
       shiny::div(class = paste("rp-tpl-arg-row", if (a %in% miss_all) "rp-tpl-missing"),
                  .tpl_arg_marked(
-                   shiny::div(style = "min-width: 0", .tpl_arg_marks_line(w, back)), a,
+                   shiny::div(style = "min-width: 0", .tpl_arg_marks_line(w)), a,
                    .tpl_type(x, tpl_all_cols()),
-                   list(as.character(from), is.null(back), is.null(nk), is.null(args[[a]]),
+                   list(as.character(from), is.null(nk), is.null(args[[a]]),
                         .is_unset(args[[a]]))))
     }
     # a section's arguments: those required, given or key, then the others folded
