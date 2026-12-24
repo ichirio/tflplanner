@@ -39,7 +39,7 @@ test_that("SAMPLE-01's reports: each set read where its data says it, the progra
   new <- file.path(root, "SAMPLE-01")
   sn <- tflspec::tfl_read_study_spec(new)
   on <- tflspec::tfl_read_outputs(new)
-  expect_length(on, 19L)
+  expect_length(on, 20L)
   for (id in names(a2t_sets)) {
     expect_identical(tflspec::tfl_report_set(on[[id]]), a2t_sets[[id]], info = id)
   }

@@ -182,7 +182,7 @@ params:
     default: ~
     step: analysis
     tier: other
-    description: "The groups compared with the control group, a difference column for each: this group minus the control group. Not written - every other group of by. Needs ref_group."
+    description: "The groups compared with the control group, a difference column for each: this group minus the control group. Not written - with two groups, the other one; with three or more groups the report stops and names them. Needs ref_group."
   risk_diff_method:
     type: enum[newcombe]
     input: pick
