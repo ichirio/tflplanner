@@ -275,10 +275,8 @@ review_server <- function(id, review, rows, jump, run_light, run_data,
     out$keycols <- keys[[sheet]] %||% character()
   } else if (identical(sheet, "codelists")) {
     out$go <- "adata"
-    ad <- .adata_rows(p, id)
-    v <- sub(" / .*$", "", key)
-    if (nrow(ad)) out$inputs <- list(ard_adata_pick = ad$data_id[1L], adata_cl_pick = v)
-    out$grid <- "adata_cl_hot"
+    out$inputs <- list(rep_cl_pick = sub(" / .*$", "", key))
+    out$grid <- "rep_cl_hot"
     out$keycols <- "value"
     out$key <- if (grepl(" / ", key, fixed = TRUE)) sub("^.*? / ", "", key) else ""
   } else if (sheet %in% c("datasets", "populations") || identical(area, "data")) {
