@@ -199,6 +199,20 @@ templates/t_hierarchy.yml:
     template: t_hierarchy
   at: 2026-12-24 14:51:53
   md5: 288bd6f4b2cead320e3c4b24e1566d8f
+templates/t_lab_shift.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: t_lab_shift
+  at: 2026-12-25 09:00:00
+  md5: c8dd64d7eeb17a94acc74c33a9ca0b30
+templates/t_lab_shift_grade.yml:
+  from:
+    source: package
+    version: 0.0.24.9238
+    template: t_lab_shift_grade
+  at: 2026-12-24 22:00:00
+  md5: f0f6aeb59a01e3bc9f4f08e8dba8bbc0
 templates/t_listing_summary.yml:
   from:
     source: package

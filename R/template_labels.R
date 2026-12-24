@@ -34,6 +34,7 @@
   per = "Person-years unit for rates",
   overall = "Overall row label",
   grade = "Grade variable",
+  base_grade = "Baseline grade variable",
   grade_levels = "Grade levels in order",
   grade_in = "Grades as rows or columns",
   data_id = "Analysis data ID",
