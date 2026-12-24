@@ -104,3 +104,49 @@ test_that("a number with no default says (default), grey", {
   w <- as.character(field_ui("f", "x_min", x, 3, field_ctx("template", lang = "en", label = "Start", prm = x)))
   expect_no_match(w, "placeholder", fixed = TRUE)
 })
+
+test_that("a report opened and looked at, no field touched, is as it was: its SPEC, the saved state, no finding", {
+  skip_if_quick()
+  home <- local_home()
+  s <- suppressMessages(create_sample_study(run = FALSE, home = home, study_id = "TOPEN"))
+  id <- Filter(function(i) !is.null(.tpl_of(s$planner, i)), s$planner$outputs$output_id)[1L]
+  f <- file.path(s$path, "spec", "outputs", paste0(id, ".yml"))
+  was <- readLines(f)
+  hand <- function(x) sum(x$output_id %in% id & x$level %in% c("error", "hand"))
+  expect_identical(hand(study_review(s)), 0L)
+  shiny::testServer(server_for("TOPEN"), {
+    rv <- session$userData$rv
+    o <- rv$p$spec$outputs[[id]]
+    session$setInputs(nav = "make", target = id)
+    for (st in c("data", "ard", "content", "page")) {
+      session$setInputs(step = st)
+      h <- tpl_cards_html(output)
+      # (what the browser sends back of a card just drawn: its numbers as shown)
+      x <- regmatches(h, gregexpr('<input id="tpl_[^"]+__[^"]+" type="number"[^>]*value="[^"]+"', h))[[1L]]
+      for (i in x) {
+        v <- as.numeric(sub('.*value="([^"]+)"$', "\\1", i))
+        do.call(session$setInputs, stats::setNames(list(v), sub('^<input id="([^"]+)".*', "\\1", i)))
+      }
+    }
+    expect_identical(rv$p$spec$outputs[[id]], o)
+    expect_false(session$userData$dirty())
+    expect_identical(hand(review_problems(rv$p)), 0L)
+  })
+  expect_identical(readLines(f), was)
+})
+
+test_that("a new report in full writes every value that applies, and marks those as the default's", {
+  home <- local_home()
+  s <- suppressMessages(create_sample_study(run = FALSE, home = home, study_id = "TFULL"))
+  nm <- "tflspec_v1/t_summary"
+  p <- add_output(s$planner, "T-FULL", "In full", template = list(name = nm, by = "TRT01A", continuous = "AGE"),
+                  params = "full")
+  st <- p$spec$study
+  a <- .tpl_of(p, "T-FULL")$args
+  expect_equal(a$max_rows, .tpl_series_values(st, nm)$max_rows_t_summary)
+  expect_true(nzchar(a$empty_text))
+  chg <- tflspec::.tpl_changed_args(p$spec$outputs[["T-FULL"]]$template, st)
+  expect_false(any(c("max_rows", "empty_text", "total_label") %in% chg))
+  expect_identical(.tpl_badge_of("max_rows", a, NULL, chg)$kind, "same")
+  expect_true("continuous" %in% chg)
+})
