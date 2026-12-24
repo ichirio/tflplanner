@@ -176,6 +176,7 @@ test_that("the log: what to do with nothing chosen, a report not run, a run fold
     # a report clicked after it: the report's log again, the last of several
     session$setInputs(status_rows_selected = c(1L, 2L))
     expect_identical(output$log, "VS has not been run yet.")
+    expect_identical(output$log_title, "Log: VS")
   })
 })
 
