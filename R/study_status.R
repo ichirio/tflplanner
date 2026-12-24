@@ -40,7 +40,8 @@
 #' `ard:<id>` (the ARD of `<id>` changed, or is to be made again).
 #'
 #' @param study An `rtfstudy`.
-#' @return A data frame.  `preview_error` is `TRUE` for a report whose last
+#' @return A data frame.  `error` is what the failed run of a report with
+#'   the status `error` said first.  `preview_error` is `TRUE` for a report whose last
 #'   preview failed (the log in `logs/preview/` is newer than the working RTF):
 #'   a design aid's fact, apart from `status`.
 #' @examples
@@ -79,6 +80,11 @@ study_status <- function(study) {
   # (its ARD's run failed: that run's log, not the report's own good one)
   k <- run$state %in% "error" & k
   if (any(k)) run$log[k] <- .latest_attempt(study, ids[k], "ard")$log
+  # (what a failed run said first, as its run.csv has it)
+  said <- rep(NA_character_, length(ids))
+  bad <- run$state %in% "error"
+  if (any(bad)) said[bad] <- .latest_attempt(study, ids[bad])$note
+  if (any(k)) said[k] <- .latest_attempt(study, ids[k], "ard")$note
   prev <- .preview_failed(study, ids)
   rows <- .code_hash_pass(lapply(seq_along(ids), function(k) {
     id <- ids[k]
@@ -101,7 +107,7 @@ study_status <- function(study) {
     data.frame(output_id = id, type = info$type, program = info$program,
                program_state = pstate,
                rtf = fmt(t_run), status = status,
-               why = why,
+               why = why, error = if (status == "error" && nzchar(said[k] %||% "")) said[k] else NA_character_,
                log = if (identical(run$state[k], "error")) run$log[k] else
                  .latest_log(plog, run$log[k]),
                rtf_path = if (is.na(run$run_path[k])) NA_character_ else
@@ -114,7 +120,7 @@ study_status <- function(study) {
   out <- do.call(rbind, c(list(data.frame(
     output_id = character(), type = character(), program = character(),
     program_state = character(), rtf = character(),
-    status = character(), why = character(), log = character(),
+    status = character(), why = character(), error = character(), log = character(),
     rtf_path = character(), preview_error = logical())),
     rows))
   rownames(out) <- NULL

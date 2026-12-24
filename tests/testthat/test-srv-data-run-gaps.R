@@ -546,3 +546,44 @@ test_that("a run going on is its own study's: the sample's is running; another o
       "DR: The official run is done: 1 reports and 0 ARDs without error (0:30, 20260102_100000_report)."))
   })
 })
+
+test_that("a made report's row opens its run's RTF, an outdated one's too, a failed one's not", {
+  home <- dr_home()
+  f <- file.path(home, "DM.rtf")
+  writeLines("{\\rtf1 x}", f)
+  d <- data.frame(output_id = c("DM", "VS", "AE", "L1", "<b>"), rtf = c(rep("2026-12-24 10:39", 3), NA, "2026-12-24 10:39"),
+                  rtf_path = c(f, f, f, NA, file.path(home, "gone.rtf")), stringsAsFactors = FALSE)
+  same <- function(x) x
+  h <- .run_when(d, c("built", "outdated", "error", "not built", "built"), TRUE, same)
+  expect_identical(grepl("rp-run-open", h), c(TRUE, TRUE, FALSE, FALSE, FALSE))
+  expect_identical(grepl("10:39", h), c(TRUE, TRUE, FALSE, FALSE, TRUE))
+  # on a server: the time alone
+  expect_false(any(grepl("rp-run-open", .run_when(d, rep("built", 5), FALSE, same))))
+  # the click: the run's file goes to this computer's opener
+  s <- dr_study()
+  r <- dr_batch(s, "20261224_103716_all")
+  rtf <- file.path(r, report_info(s$planner, "DM")$file)
+  dir.create(dirname(rtf), recursive = TRUE, showWarnings = FALSE)
+  writeLines("{\\rtf1 x}", rtf)
+  got <- character()
+  old <- options(tflplanner.open_folder = function(x) got <<- c(got, x))
+  on.exit(options(old), add = TRUE)
+  testthat::local_mocked_bindings(.is_local_host = function(host) TRUE)
+  shiny::testServer(server_for("DR"), {
+    session$setInputs(nav = "results", status_open = "DM")
+    expect_identical(normalizePath(got, "/"), normalizePath(rtf, "/"))
+    # one with no run: nothing opened
+    session$setInputs(status_open = "VS")
+    expect_length(got, 1L)
+  })
+})
+
+test_that("a failed report's reason is its first error line, whole on hover; nothing when it said none", {
+  d <- data.frame(status = c("ok", "error", "error", "outdated"), why = c("", "", "", "program"),
+                  error = c(NA, "`margin_top_in` must be <positive>\nsecond line", NA, NA), stringsAsFactors = FALSE)
+  h <- .run_why(d, c("built", "error", "error", "outdated"), function(x) x)
+  expect_identical(h[c(1, 3)], c("", ""))
+  expect_match(h[2], ">`margin_top_in` must be &lt;positive&gt;</span>", fixed = TRUE)
+  expect_match(h[2], "second line", fixed = TRUE)
+  expect_match(h[4], "^Rerun needed")
+})
