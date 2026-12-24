@@ -774,6 +774,10 @@ test_that("analysis rows a report does not change: short closed lines, what each
   expect_match(an_card(h, 2L), "= by (template argument): TRT01A", fixed = TRUE)
   # (read only)
   expect_match(c1, 'class="rp-ro" inert', fixed = TRUE)
+  # (a key nobody writes is not drawn; no fold, no "Set in More settings")
+  expect_false(grepl('data-field="an1__(where|denominator|post)"', c1))
+  expect_false(grepl("rp-more|Set in More settings", h))
+  expect_match(.builder_cards_css, ".rp-ro .rp-field-switches { display: none; }", fixed = TRUE)
   # (a table the template writes: its text, not an empty table)
   expect_match(an_card(an_html(NULL, written = list(an_row(list(id = "T", method = "subjects", conditions = "{event_conditions}")))), 1L),
                "<code>{event_conditions}</code>", fixed = TRUE)

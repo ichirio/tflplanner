@@ -567,8 +567,12 @@
     need <- as.character(unlist(.arg_def(defs, k)$only_with))
     kk <- .dcard_kind_of(defs, k)
     # (`new_id` on a row it does not go with: shown, to be taken out)
-    (!identical(k, "new_id") || (!tpl && has(k))) && all(vapply(need, has, NA)) && (is.na(kind) || is.na(kk) || identical(kk, kind) || has(k))
+    (!identical(k, "new_id") || (!tpl && has(k))) && all(vapply(need, has, NA)) && (is.na(kind) || is.na(kk) || identical(kk, kind) || has(k)) &&
+      # (read only: a key somebody writes)
+      (!ro || k %in% mine || !.dcard_empty(r$tpl[[k]]))
   }, NA)]
+  # (read only: no fold; the report's own first)
+  if (ro) keys <- c(intersect(keys, mine), setdiff(keys, mine))
   param_of <- function(k) if (tpl) .dcard_param_of(r$raw[[k]], drawn)
   field <- function(k) {
     d <- .arg_def(defs, k)
@@ -591,7 +595,7 @@
     # (read only: what the template writes of a table is its text -- an empty
     # table would say there is none)
     if (ro && is.null(v) && !is.null(tpl_hint) &&
-          field_look(d, k, v, field_ctx("card", lang = lang, type = d$type, sources = sources)) %in% c("table", "map")) {
+          field_look(d, k, v, field_ctx("card", lang = lang, type = d$type, sources = sources)) %in% c("table", "map", "logical")) {
       return(shiny::div(class = "rp-dc-made", head(), shiny::div(
         class = "rp-field-hint rp-dc-tpl", shiny::code(.dcard_text(r$raw[[k]] %||% r$tpl[[k]])))))
     }
@@ -631,7 +635,7 @@
     if (length(put)) shiny::tagList(f, put_ui) else f
   }
   tier <- vapply(keys, function(k) as.character(.arg_def(defs, k)$tier %||% NA_character_)[1L], "")
-  up <- keys[tier %in% c("required", "key") | keys %in% mine |
+  up <- keys[ro | tier %in% c("required", "key") | keys %in% mine |
                vapply(keys, function(k) any(places[[k]] %in% ask), NA)]
   low <- setdiff(keys, up)
   set <- low[vapply(low, has, NA)]
