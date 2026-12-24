@@ -1497,6 +1497,17 @@
   output$step_mark_content <- shiny::renderUI(NULL)
   output$step_mark_data <- shiny::renderUI(NULL)
   output$step_mark_page <- shiny::renderUI(NULL)
+  # the official runs' ARD state of the report chosen: read again for
+  # another report, another ARD definition or an ended run, not for an
+  # edit elsewhere
+  step_run_ard <- shiny::reactive({
+    id <- current()
+    p_ard()
+    rv$status_ver
+    rv$ard_ver
+    tryCatch(.ard_status(shiny::isolate(current_study()), "run", only = id)$state,
+             error = function(e) character())
+  })
   output$step_mark_ard <- shiny::renderUI({
     id <- current()
     if (is.null(id) || !has_study()) return(NULL)
@@ -1510,7 +1521,12 @@
       return(if (is.null(.tpl_of(rv$p, id))) step_mark("\u2013", t("Not used"), "text-muted"))
     }
     st <- tryCatch(ard_state(), error = function(e) NULL)
-    s0 <- if (!is.null(st)) st$state[match(id, st$output_id)] else NA
+    # (a preview and an official run make the report's ARD too: asked for
+    # this report only, and only when the working one is not current)
+    s0 <- .step_ard_state(
+      if (!is.null(st)) st$state[match(id, st$output_id)] else NA_character_,
+      preview = preview_state(id),
+      run = step_run_ard())
     switch(if (is.na(s0)) "none" else s0,
       built = step_mark("\u25cf", t("ARD: made"), "text-success"),
       outdated = step_mark("\u27f3", t("ARD: outdated (make it again)"), "text-warning"),
