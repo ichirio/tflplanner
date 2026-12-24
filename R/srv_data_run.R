@@ -101,15 +101,14 @@
       a = d$output_id, b = t(unname(.type_labels[d$type])),
       c = t(unname(.ard_state_labels[word])),
       d = .run_when(d, word, isTRUE(app_local()), t),
-      e = ifelse(word == "built", "", paste0(t(unname(.status_labels[d$status])),
-                                             .why_text(d$why %||% rep("", nrow(d)), t))),
+      e = .run_why(d, word, t),
       f = paste0(d$program, ifelse(d$program_state %in% "edited",
                                    paste0(" (", t("edited by hand"), ")"), "")),
       stringsAsFactors = FALSE)
     names(v) <- t(c("Report ID (output_id)", "Type", "State", "When", "Why", "Program"))
     v$.key <- .report_search_keys(shiny::isolate(picker_rows()), d$output_id)
     DT::formatStyle(
-      .dt(v, selection = "multiple", escape = -4L,
+      .dt(v, selection = "multiple", escape = -(4:5),
           columnDefs = list(list(visible = FALSE, targets = ncol(v) - 1L)),
           search = list(search = .report_dt_search(shiny::isolate(input$status_q)))),
       names(v)[3L],
@@ -1081,6 +1080,18 @@
   name <- trimws(as.character(name))
   if (length(name) != 1L || is.na(name) || !nzchar(name)) return(t("Preview"))
   sprintf(t("Preview: %s"), name)
+}
+
+# The Run tab's Why: what makes a report no finished one; of a failed run its
+# first error line, cut to the column, whole on hover (nothing when it said
+# none: the state says it failed).  HTML
+.run_why <- function(d, word, t) {
+  esc <- function(x) htmltools::htmlEscape(x, attribute = TRUE)
+  say <- esc(paste0(t(unname(.status_labels[d$status])), .why_text(d$why %||% rep("", nrow(d)), t)))
+  line <- trimws(sub("\n.*", "", ifelse(is.na(d$error), "", d$error)))
+  cut <- sprintf('<span class="d-inline-block text-truncate align-bottom" style="max-width: 22em;" title="%s">%s</span>',
+                 esc(ifelse(is.na(d$error), "", d$error)), esc(line))
+  ifelse(word == "built", "", ifelse(d$status %in% "error", ifelse(nzchar(line), cut, ""), say))
 }
 
 # The Run tab's When: the time of the run a report was made by, an outdated

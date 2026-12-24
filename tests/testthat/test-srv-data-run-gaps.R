@@ -577,3 +577,13 @@ test_that("a made report's row opens its run's RTF, an outdated one's too, a fai
     expect_length(got, 1L)
   })
 })
+
+test_that("a failed report's reason is its first error line, whole on hover; nothing when it said none", {
+  d <- data.frame(status = c("ok", "error", "error", "outdated"), why = c("", "", "", "program"),
+                  error = c(NA, "`margin_top_in` must be <positive>\nsecond line", NA, NA), stringsAsFactors = FALSE)
+  h <- .run_why(d, c("built", "error", "error", "outdated"), function(x) x)
+  expect_identical(h[c(1, 3)], c("", ""))
+  expect_match(h[2], ">`margin_top_in` must be &lt;positive&gt;</span>", fixed = TRUE)
+  expect_match(h[2], "second line", fixed = TRUE)
+  expect_match(h[4], "^Rerun needed")
+})
