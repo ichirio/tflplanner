@@ -46,7 +46,7 @@ test_that("an edit keeps the cards it does not change, and a value put back is w
     part <- .tpl_arg_section("tflspec_v1/t_shift", "empty_text")
     n <- kept_n(h[[part]], part)
     expect_length(n, 1L)
-    # the first value given: its own card has a Revert now, the others stay
+    # the first value given: its own card has a badge to press now, the others stay
     session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "A1")
     h <- cards()
     expect_match(h[[part]], "tpl_revert", fixed = TRUE)

@@ -1831,9 +1831,9 @@ $(document).on('shiny:connected', function() {
 # A template argument's field `w` (tpl_widget(), its label's line made with
 # a span.rp-tpl-arg-marks) with its controls on that line, at its right
 # edge as a card field's (none) and R are: its "(none)" (.tpl_none_wrap()'s
-# row, which is put under the control) and `extra` (its Revert).  Nothing
-# under the label overlaps the control.
-.tpl_arg_marks_line <- function(w, extra = NULL) {
+# row, which is put under the control).  Nothing under the label overlaps
+# the control.
+.tpl_arg_marks_line <- function(w) {
   # (walked by hand: htmltools::tagQuery() took a fifth of the time of
   # drawing a card with many arguments, #1203)
   has <- function(x, cls) {
@@ -1852,7 +1852,7 @@ $(document).on('shiny:connected', function() {
     over(x, take)
   }
   put <- function(x) {
-    if (has(x, "rp-tpl-arg-marks")) return(shiny::tagAppendChildren(x, moved, extra))
+    if (has(x, "rp-tpl-arg-marks")) return(shiny::tagAppendChildren(x, moved))
     over(x, put)
   }
   over <- function(x, f) {
