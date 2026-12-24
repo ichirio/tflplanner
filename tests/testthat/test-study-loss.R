@@ -114,3 +114,24 @@ test_that("a save leaves the user's own programs in programs/ alone", {
   expect_true(all(file.exists(own)))
   expect_identical(unique(unlist(lapply(own, readLines))), "# mine")
 })
+
+test_that("6-6-6-4-1: a write of ai/decisions.md going on is not in the study's ZIP: no lock folder, no file beside it", {
+  sl_home()
+  s <- suppressMessages(new_study("ZD", planner = add_output(new_planner(), "DM", process_code = "x <- 1")))
+  ai <- file.path(s$path, "ai")
+  dir.create(file.path(ai, ".decisions.lock"), recursive = TRUE)
+  writeLines("# Decisions", file.path(ai, "decisions.md"))
+  writeLines("half", file.path(ai, ".decisions-1a2b.tmp"))
+  writeLines("half", file.path(ai, ".decisions-now-1a2b"))
+  f <- tempfile(fileext = ".zip")
+  .study_zip(s$path, f)
+  nm <- utils::unzip(f, list = TRUE)$Name
+  expect_true(any(grepl("ai/decisions[.]md$", nm)))
+  expect_false(any(grepl("[.]decisions", nm)))
+  # with the data: the same
+  g <- tempfile(fileext = ".zip")
+  .study_zip(s$path, g, data = TRUE)
+  nm <- utils::unzip(g, list = TRUE)$Name
+  expect_true(any(grepl("ai/decisions[.]md$", nm)))
+  expect_false(any(grepl("[.]decisions", nm)))
+})
