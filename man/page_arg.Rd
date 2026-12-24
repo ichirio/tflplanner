@@ -27,7 +27,10 @@ set_page_line(
 \arguments{
 \item{x}{A \code{tflplanner}.}
 
-\item{output_id}{A report.}
+\item{output_id}{A report, or a style of the study's copy of a series,
+\code{"@tflspec_v1/page_small"} (\code{"@<series>/<name>"}): the edit is then
+the style's, in the study's copy of the series, written when the study
+is saved; the reports' own files stay as they are.}
 
 \item{fn}{The page function: \code{"rtf_page"} ...}
 
@@ -76,6 +79,8 @@ page_arg(p, "14.1.1", "rtf_page", "orientation")
 p <- set_page_arg(p, "14.1.1", "rtf_page", "orientation", "portrait")
 p <- set_page_line(p, "14.1.1", "footnotes", "1", left = "Source: ADSL")
 page_lines(p, "14.1.1", "footnotes")
+# a style of the study's copy of the series, for every report that uses it
+p <- set_page_arg(p, "@tflspec_v1/page_small", "rtf_page", "margin_left_in", "0.6")
 }
 options(old)
 }

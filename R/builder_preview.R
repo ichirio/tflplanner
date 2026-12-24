@@ -701,8 +701,12 @@ preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL
     try { window.localStorage.setItem('rp-' + k + '-fit', on(k) ? '0' : '1'); } catch (e) {}
     all();
   };
-  $(document).on('shiny:value', function() { setTimeout(all, 0); });
-  $(document).on('shown.bs.tab', function() { setTimeout(all, 0); });
-  $(document).on('shown.bs.modal', function() { setTimeout(all, 0); });
+  // (an output's value is said before its HTML is on the page, and how long
+  // after depends on what it brings: looked again once it is bound and once
+  // the server is idle -- once for the many of one draw)
+  var due = null;
+  $(document).on('shiny:value shiny:bound shiny:idle shown.bs.tab shown.bs.modal', function() {
+    if (due === null) due = setTimeout(function() { due = null; all(); }, 0);
+  });
 })();
 "

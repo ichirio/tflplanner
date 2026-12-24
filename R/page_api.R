@@ -17,7 +17,10 @@
 #' `set_page_line()` adds, replaces or takes away the report's own line.
 #'
 #' @param x A `tflplanner`.
-#' @param output_id A report.
+#' @param output_id A report, or a style of the study's copy of a series,
+#'   `"@tflspec_v1/page_small"` (`"@<series>/<name>"`): the edit is then
+#'   the style's, in the study's copy of the series, written when the study
+#'   is saved; the reports' own files stay as they are.
 #' @param fn The page function: `"rtf_page"` ...
 #' @param arg Its argument, as the YAML says it (`"margin_left_in"`).
 #' @param value The value as typed in the tab: `"0.75"`, `"landscape"`;
@@ -45,6 +48,8 @@
 #' p <- set_page_arg(p, "14.1.1", "rtf_page", "orientation", "portrait")
 #' p <- set_page_line(p, "14.1.1", "footnotes", "1", left = "Source: ADSL")
 #' page_lines(p, "14.1.1", "footnotes")
+#' # a style of the study's copy of the series, for every report that uses it
+#' p <- set_page_arg(p, "@tflspec_v1/page_small", "rtf_page", "margin_left_in", "0.6")
 #' }
 #' options(old)
 #' @export
