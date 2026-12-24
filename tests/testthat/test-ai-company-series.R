@@ -109,7 +109,7 @@ test_that("the kit's examples name the study's series' templates: one that fits,
   root <- withr::local_tempdir()
   withr::local_options(tflspec.series_dir = dirname(co_series(file.path(root, "series"),
                                                               rename = c(t_summary = "co_summary"),
-                                                              drop = c("t_shift", "sample_shift_fn"))))
+                                                              drop = c("t_shift", "t_lab_shift", "sample_shift_fn"))))
   d <- file.path(root, "S")
   co_adam(d, c("adsl", "adae", "adrs", "adlb", "adtte"))
   suppressMessages(tfl_copy_templates(d, series = "co_test"))
@@ -136,7 +136,7 @@ test_that("a copyable example holds no placeholder: a block is written from a re
   # (a series with no t_summary, t_shift or f_km: its summary template
   # takes other arguments)
   withr::local_options(tflspec.series_dir = dirname(co_series(file.path(root, "series"), drop = c(
-    "t_summary", "t_dm_baseline", "sample_dm_rows", "t_shift", "sample_shift_fn", "f_km", "f_km_fn"))))
+    "t_summary", "t_dm_baseline", "sample_dm_rows", "t_shift", "t_lab_shift", "sample_shift_fn", "f_km", "f_km_fn"))))
   d <- file.path(root, "S")
   co_adam(d, c("adsl", "adae", "adrs", "adlb", "adtte", "advs"))
   suppressMessages(tfl_copy_templates(d, series = "co_test"))
