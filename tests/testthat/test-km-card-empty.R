@@ -30,7 +30,7 @@ test_that("SR0162 summary_stats emptied on the card: the file, the card opened a
     }
     for (id in c("F-98-1", "F-98-2")) {
       expect_true(has(id, "tfl_km_summary"), info = id)
-      # the text field emptied
+      # the field emptied
       tpl_fill(session, output, id, list(summary_stats = ""))
       save()
       expect_length(file(id)$summary_stats, 0L)
@@ -48,8 +48,9 @@ test_that("SR0162 summary_stats emptied on the card: the file, the card opened a
       tpl_reopen(session, id)
       session$setInputs(nav = "make", step = "content", content_nav = "content")
       h <- cards()
-      field <- regmatches(h, regexpr("<textarea id=\"tpl_tflspec_v1_f_km__summary_stats\"[^>]*>[^<]*</textarea>", h))
-      expect_match(field, "></textarea>", fixed = TRUE)
+      field <- regmatches(h, regexpr("(?s)<select [^>]*id=\"tpl_tflspec_v1_f_km__summary_stats\".*?</select>", h, perl = TRUE))
+      expect_match(field, "value=\"hr_ci\"", fixed = TRUE)
+      expect_no_match(field, "selected", fixed = TRUE)
       expect_length(.tpl_missing_report(rv$p, id), 0L)
     }
   }))
