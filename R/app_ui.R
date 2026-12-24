@@ -1100,7 +1100,7 @@ app_ui <- function(lang = "en") {
     # the review of the whole definition (#288): what cannot be used, what
     # is probably wrong, what to set by hand -- a click goes to it
     bslib::nav_panel(
-      t("Review"), value = "review",
+      t("Check"), value = "review",
       review_ui("review", lang)),
 
     bslib::nav_panel(
