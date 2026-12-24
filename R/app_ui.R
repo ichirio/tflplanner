@@ -1013,7 +1013,8 @@ app_ui <- function(lang = "en") {
           shiny::tags$details(
             class = "rp-help mt-2",
             shiny::tags$summary(t("Column help")),
-            DT::DTOutput("help_ard_populations"))))),
+            DT::DTOutput("help_ard_populations"))),
+        .scl_page(t, pane_head))),
 
     # tflspec's AI table requests and their answers (#431): before the Report list, where its reports go
     if (.ai_drafts_on()) bslib::nav_panel(t("AI drafts"), value = "ai", ai_ui("ai", lang)),
