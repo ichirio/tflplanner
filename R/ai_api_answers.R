@@ -164,6 +164,9 @@ tfl_ai_api_questions <- function(study_dir) {
 #' @export
 tfl_ai_api_answer <- function(study_dir, answers) {
   a <- .ai_api_answers_frame(answers)
+  # (no default of a send comes between the read and the write)
+  unlock <- .ai_decisions_lock(study_dir)
+  on.exit(unlock(), add = TRUE)
   q <- tfl_ai_api_questions(study_dir)
   at <- vapply(seq_len(nrow(a)), function(i) {
     hit <- which(!is.na(q$id) & q$id == a$id[i] & (is.na(a$request[i]) | q$request == a$request[i]))
