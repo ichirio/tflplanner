@@ -33,7 +33,7 @@ utils::globalVariables(c(
   "st_conditions", "st_default", "st_drawn", "st_id", "st_kind",
   "st_method", "st_parent_of", "st_problems", "st_role", "st_row",
   "st_live", "st_revert_btn", "st_row_now", "st_rows", "st_say", "st_write", "stack_form_ui", "stack_inside_note",
-  "start_first_table", "start_sample_run", "study_open", "target",
+  "start_first_table", "study_open", "target",
   "tgt_pick", "to_catalog", "total_on_id", "tpl_head_link", "tpl_modal_ui",
   "tpl_names", "uc_res"
 ))

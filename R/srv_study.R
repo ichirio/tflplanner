@@ -859,7 +859,7 @@
     last <- shiny::isolate(if (has_study()) rv$study$meta$study_id else
       tflplanner_config()$last_study)
     open_id <- shiny::isolate(if (has_study()) rv$study$meta$study_id)
-    # a study whose run is going on (the sample's, made in the background;
+    # a study whose run is going on (an official run in the background;
     # an official run started before this app, which goes on by itself)
     running <- unique(c(if (!is.null(rv$job)) rv$job_study,
                         tryCatch(.live_runs()$study_id, error = function(e) NULL)))
