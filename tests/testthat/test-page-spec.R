@@ -328,6 +328,10 @@ test_that("a page value its function refuses is marked, kept as typed, and said 
   for (id in s$planner$outputs$output_id) {
     expect_length(.pgs_problems(sp, id), 0L)
   }
+  # (a width the template fills in is not judged, one typed over it is)
+  w <- "rtf_figures:width_twips"
+  expect_identical(.pgs_arg(sp, "F-14-2-4", "rtf_figures", "width_twips")$value, "{panels_fit}")
+  expect_named(.pgs_problems(sp, "F-14-2-4", "figure", stats::setNames(list("{panels_fit}"), w)), w)
   f <- .pgs_field("rtf_page", "margin_top_in")
   expect_identical(vapply(c("-1", "abc", "0", "0.5", "", "(none)"), function(v) .pgs_bad_text(f, v), NA,
                           USE.NAMES = FALSE), c(TRUE, TRUE, TRUE, FALSE, FALSE, FALSE))

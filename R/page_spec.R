@@ -131,6 +131,13 @@
          points = v <= 0 || v != round(v))
 }
 
+# Is it a value a template fills in: `{name}` in its own page (f_forest_hr's
+# figure width follows its panels)?  Not a value to judge here.
+.pgs_filled <- function(a) {
+  is.character(a$value) && length(a$value) == 1L && grepl("^[{][A-Za-z_.][A-Za-z0-9_.]*[}]$", a$value) &&
+    startsWith(as.character(a$from %||% ""), "def:")
+}
+
 # ... and the same of a text typed into the field, as it would be written
 .pgs_bad_text <- function(f, text) {
   if (is.null(.pgs_rule(f))) return(FALSE)
@@ -159,7 +166,8 @@
       if (is.null(.pgs_rule(f))) next
       key <- paste(fn, f$arg, sep = ":")
       v <- typed[[key]]
-      if (is.null(v) && !.pgs_bad_value(f, .pgs_arg(sp, target, fn, f$arg)$value)) next
+      a <- if (is.null(v)) .pgs_arg(sp, target, fn, f$arg)
+      if (is.null(v) && (.pgs_filled(a) || !.pgs_bad_value(f, a$value))) next
       out[[key]] <- list(fn = fn, field = f, value = v)
     }
   }
