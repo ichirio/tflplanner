@@ -134,6 +134,11 @@ test_that("a row of the check goes to its place", {
 test_that("a file that does not read stands in the review till it is mended", {
   local_home()
   s <- suppressMessages(sample_study_copy())
+  rows <- function(x) {
+    r <- study_review(x, data = "cached", ard = TRUE, lang = "en")
+    paste(r$rule, r$output_id, r$message)
+  }
+  before <- rows(s)
   mend <- .chk_file(s, "T-14-1-1", "^template:", "templat:")
   s2 <- suppressMessages(open_study(s$path))
   ids <- s2$planner$outputs$output_id
@@ -150,9 +155,13 @@ test_that("a file that does not read stands in the review till it is mended", {
     expect_true(any(r$output_id %in% "T-14-1-1" & r$level %in% "error" &
                       grepl("templat", r$message, fixed = TRUE)))
   })
-  # mended and read again: gone
+  # mended and read again: gone, and the review's rows are those of before
+  # (the study opened "as last saved" has the same planner and no spec: its
+  # rows are not the mended study's)
   mend()
-  expect_null(.check_files(suppressMessages(open_study(s$path))$spec, ids))
+  s3 <- suppressMessages(open_study(s$path))
+  expect_null(.check_files(s3$spec, ids))
+  expect_identical(rows(s3), before)
   # (a file of no report is the study's row)
   z <- .check_files(list(status = "invalid", problems = .spec_problems("study.yml", "`id`: no value")), ids)
   expect_true(is.na(z$output_id))
