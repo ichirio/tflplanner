@@ -378,6 +378,7 @@ report uses it, whatever a layer or the report says.  It is `sas` or `r`
 study.yml's own `tokens:`):
 
 ```yaml
+# a part of spec/options.yml, not a report
 rounding: sas
 ```
 
