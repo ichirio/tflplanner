@@ -12,6 +12,8 @@
 .rp-upload .checkbox, .rp-upload .form-check { margin: 0; }
 /* a table's header is not broken one character a line (a narrow column) */
 table.dataTable thead th { white-space: nowrap; }
+/* (the report list: a title keeps its room, the files' columns scroll) */
+table.dataTable td.rp-list-title, table.dataTable th.rp-list-title { min-width: 300px; }
 .rp-upload select { appearance: auto; }
 /* fields that are not used (a data written as R) */
 .rp-greyed { opacity: .45; pointer-events: none; }
