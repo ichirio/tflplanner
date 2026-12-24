@@ -245,6 +245,9 @@ stop is *Running the requests*, below: one, or a batch.  For each request:
      denominator), not as three questions.
    - Quote each source in one line ("shell: ...", "SAP 9.4: ..."), and say
      which number or row changes with the choice.
+   - Name the place, not only the document (the shell's sheet and row, the
+     SAP's section), and for each choice what it changes in the report, so
+     that the person can answer without opening the files.
    - Give your recommendation with its reason ("SAP 9.4 is newer and
      specific to the parameter"), not only "the specific one wins".
    - A point the documents cannot settle (the precision of a lab value):

@@ -175,6 +175,7 @@ reference:
       - tfl_ai_adopt
       - tfl_ai_adopted_diff
       - tfl_ai_api_answer
+      - tfl_ai_api_ask
       - tfl_ai_api_connection_save
       - tfl_ai_api_connection_test
       - tfl_ai_api_key_where
