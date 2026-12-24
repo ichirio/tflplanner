@@ -227,3 +227,10 @@ templates/t_summary.yml:
     template: t_summary
   at: 2026-12-24 02:15:51
   md5: e046edbddb205a8cbabaa30af5d45caa
+templates/t_survival.yml:
+  from:
+    source: package
+    version: 0.0.24.9239
+    template: t_survival
+  at: 2026-12-24 15:24:43
+  md5: 67e635682fa4f9dc1d429d204a6c233c

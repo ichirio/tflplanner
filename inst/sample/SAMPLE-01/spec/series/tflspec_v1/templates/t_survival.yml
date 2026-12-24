@@ -1,0 +1,530 @@
+# tflspec_v1/templates/t_survival.yml
+# A summary of the time to event of ONE endpoint (ADTTE, `param`): per group,
+# the events and the censored (n, % of the column's N), the median and the
+# quartiles, the event-free rate at times, each with its confidence interval
+# (Kaplan-Meier, survfit), and, for each group against `ref_group`, the hazard
+# ratio (Cox, per pair of groups, `strata`, `ties`) and the log-rank p-value.
+# The ARD methods and the arguments are f_km's (ref_group, compare, ties,
+# strata, conf_level, conf_type, the same definitions); the page, the column
+# headings with their N and the look are style_table's (SR1415 to SR1430).
+# What the data row adds to adtte_sub: the time in `time_unit` (tte_time()),
+# the status text of each record (tfl_status, Events or Censored: only the
+# ones `stats` asks for), and, for a comparison, the checks of the groups.
+# The result of a comparison is put on the group's column (the group it is
+# against the control group), the control group's own cell left empty: the ARD's
+# regression and log-rank rows are renamed by the analyses' `post:`.
+name: t_survival
+label: Time to event summary
+extends: [page_standard, style_table]
+params:
+  from:
+    role: records
+    free: false
+    type: string
+    input: pick
+    choices: study_data
+    default: ADTTE
+    unset: stop
+    step: data
+    tier: usual
+    description: The dataset of the times to event (the data row adtte_sub's from). Default ADTTE.
+  subject_from:
+    label: {en: "Dataset of the subjects", ja: "被験者のデータセット"}
+    type: string
+    input: pick
+    choices: study_data
+    default: ADSL
+    unset: stop
+    step: data
+    tier: usual
+    description: The dataset of the subjects (the data row adsl_sub's from), one row a subject. Default ADSL.
+  param:
+    type: string
+    input: pick
+    choices: levels(PARAMCD, from_args(from))
+    required: true
+    step: data
+    tier: required
+    description: The parameter (PARAMCD) whose time to event is summarised; no default, give the endpoint (OS, PFS ...). A `where` on the report's own adtte_sub data row is added to it (both hold); `where` set to `!unset` there takes it away; to work on other records, give a data row of its own (another id) and have the analysis read it.
+  by:
+    role: group
+    free: false
+    type: column
+    input: pick
+    choices: vars(adtte_sub)
+    required: true
+    step: analysis
+    tier: required
+    description: The group variable; one column a group (ADSL's, added to adtte_sub).
+  population:
+    role: population
+    free: false
+    type: string
+    input: pick
+    choices: populations
+    required: true
+    step: data
+    tier: required
+    description: The analysis set whose subjects' records the table summarises (data.yml's populations); no default, give the one the table is of.
+  time_unit:
+    type: enum[days|weeks|months|years]
+    input: pick
+    choices: fixed
+    default: !series time_unit
+    step: analysis
+    tier: key
+    description: The unit the analysis and the axis use; the time is converted from its unit, AVALU, to it (tte_time()).
+  where:
+    type: r
+    input: condition
+    choices: vars(adtte_sub)
+    step: data
+    tier: key
+    label: {en: "Records kept", ja: "残すレコードの条件"}
+    description: "A condition on the records adtte_sub keeps besides the parameter (an evaluator, a flag ...), as R; none - every record of the parameter."
+    help: {ja: "パラメータに加えて、adtte_sub に残すレコードの条件（R の式。評価者、フラグなど）。指定しない時は、そのパラメータの全レコード。"}
+  subject_where:
+    type: r
+    input: condition
+    choices: vars(adsl_sub)
+    step: data
+    tier: key
+    label: {en: "Subjects kept", ja: "残す被験者の条件"}
+    description: "A condition on the subjects adsl_sub keeps besides the analysis set, as R (AGE >= 65); none - every subject of the set."
+    help: {ja: "解析対象集団に加えて、adsl_sub に残す被験者の条件（R の式。例 AGE >= 65）。指定しない時は、解析対象集団の全員。"}
+  time:
+    type: column
+    input: pick
+    choices: vars(adtte_sub)
+    default: !series time
+    step: analysis
+    tier: other
+    description: The time variable.
+  censor:
+    type: column
+    input: pick
+    choices: vars(adtte_sub)
+    default: !series censor
+    step: analysis
+    tier: other
+    description: The censoring variable (0 is the event, any other value a censoring).
+  conf_level:
+    type: number
+    input: text
+    default: !series conf_level
+    ard_arg: conf.level
+    step: analysis
+    tier: other
+    description: The level of every confidence interval (0.95 is 95%).
+  conf_type:
+    type: enum[log|log-log|plain|logit|arcsin]
+    input: pick
+    choices: fixed
+    default: !series conf_type
+    step: analysis
+    tier: other
+    description: "The interval's transformation (survfit2(conf.type = )); the series' conf_type by default (log-log, SAS PROC LIFETEST's default, which differs from survfit's own default, log)."
+  ref_group:
+    type: level
+    input: pick
+    choices: levels(from_args(by))
+    step: analysis
+    tier: usual
+    label: {en: "Control group", ja: "対照群"}
+    description: "The control group of the comparison rows (hr, pvalue): each group compared with it, from the records of that group and this one. Written - the comparison rows appear (hr is in the default stats); not written - none. Needed for pvalue; a group no record has stops the report, naming the groups the data have."
+    help: {ja: "比較の行（hr・pvalue）の対照群。比べる群ごとに、その群と対照群のレコードだけで求める。書くと比較の行が出る（hr は stats の既定にある）。書かない時は比較の行は出ない。pvalue には必須。データにない群を指定すると、データにある群を示して止まる。"}
+  compare:
+    type: list<level>
+    input: pick
+    choices: levels(from_args(by))
+    ordered: true
+    default: ~
+    step: analysis
+    tier: usual
+    label: {en: "Groups compared", ja: "比べる群"}
+    description: "The groups compared with the control group (ref_group); each from the records of that group and the control group. Not written - every other group. A group the data lack, or the control group itself, stops the report, naming the groups. The other rows keep every group. Needs ref_group."
+    help: {ja: "`ref_group` と比べる群。この順に並ぶ。書かない時は、対照群以外のすべての群。データにない群や対照群そのものを書くと、群を示して止まる。ほかの行は全部の群のまま。`ref_group` が要る。"}
+  ties:
+    type: enum[efron|breslow|exact]
+    input: pick
+    choices: fixed
+    default: efron
+    step: analysis
+    tier: other
+    label: {en: "Tied event times", ja: "同時刻のイベントの扱い"}
+    description: "How the Cox models treat event times that are tied: efron (the default), breslow or exact; the same for every comparison."
+    help: {ja: "Cox モデルで同じ時刻のイベント（タイ）をどう扱うか。efron（既定）、breslow、exact。どの比較にも同じ方法を使う。"}
+  strata:
+    type: list<column>
+    input: pick
+    choices: vars(adtte_sub)
+    step: analysis
+    tier: usual
+    label: {en: "Stratification variables", ja: "層別の変数"}
+    description: "The variables of adtte_sub that stratify the comparisons: the hazard ratios of a stratified Cox model, the p-value of a stratified log-rank test; none - not stratified. The medians and rates do not change."
+    help: {ja: "比較を層別する変数（`adtte_sub` の変数）。ハザード比は層別 Cox モデル、p 値は層別 log-rank 検定で求める。指定しない時は層別しない。中央値と割合は変わらない。"}
+  stats:
+    type: list<enum[events|censored|median|quartiles|range|rate|hr|pvalue]>
+    input: pick
+    choices: fixed
+    default: [events, censored, median, rate, hr]
+    step: content
+    tier: key
+    label: {en: "Statistics", ja: "出す統計量"}
+    description: "The blocks of rows and their order: events and censored (n and % of the column's N), median (with its CI), quartiles (the 25th and 75th percentiles, with CI), rate (the event-free % at each of times, with CI), hr (hazard ratio with CI against ref_group), pvalue (the log-rank test against ref_group; needs ref_group). A block with nothing to show - rate without times, hr without ref_group - gives no rows. range is not there yet. With comparisons only (hr, pvalue), the control group has no column."
+    help: {ja: "出す行のまとまりとその順。events・censored（例数と、列の N に対する %）、median（信頼区間つき）、quartiles（25 と 75 パーセンタイル、信頼区間つき）、rate（`times` の各時点のイベントなしの %、信頼区間つき）、hr（`ref_group` に対するハザード比と信頼区間）、pvalue（`ref_group` に対する log-rank 検定。`ref_group` が要る）。出すものが無いまとまり（`times` の無い rate、`ref_group` の無い hr）は行を出さない。range はまだ使えない。比較（hr・pvalue）だけを出す時は、対照群の列は出さない。"}
+  times:
+    type: list<number>
+    input: text
+    default: ~
+    step: analysis
+    tier: key
+    label: {en: "Times of the rates", ja: "割合を出す時点"}
+    description: "The times (in time_unit) at which the event-free % is shown, with its CI, when rate is in stats (6, 12). Not written - no rate rows."
+    help: {ja: "割合の行を出す時点（`time_unit` の単位）。stats に rate がある時に、各時点のイベントなしの %（信頼区間つき）を出す。書かない時は割合の行は出ない。"}
+  param_label:
+    type: string
+    input: text
+    default: Time to event
+    step: content
+    tier: key
+    label: {en: "Name of the endpoint", ja: "評価項目の名前"}
+    description: "The endpoint's name in the headings of the rows ({param_label} (months), {param_label} rate, % (95% CI))."
+    help: {ja: "行の見出しに出す評価項目の名前（「{評価項目} (months)」「{評価項目} rate, % (95% CI)」）。"}
+  labels:
+    type: map<string,string>
+    input: table
+    columns: {key: {label: {en: "Row", ja: "行"}}, value: {label: {en: "Text", ja: "文字"}}}
+    choices: fixed
+    default: ~
+    step: content
+    tier: other
+    description: "The text of a row or heading, by its name: events, censored, median, q1, q3, rate (the text of one time's row; {item} is the time), hr, pvalue; and the headings subjects_head, time_head, rate_head, hr_head, pvalue_head. A name left out keeps its text. The confidence level in the texts follows conf_level."
+    help: {ja: "行や見出しの文字を、名前で書く。行は events・censored・median・q1・q3・rate（1 つの時点の行の文字。`{item}` がその時点）・hr・pvalue、見出しは subjects_head・time_head・rate_head・hr_head・pvalue_head。書かない名前は既定の文字のまま。文字の中の信頼水準は `conf_level` に従う。"}
+  formats:
+    type: map<enum[median|rate|hr|pvalue],integer>
+    input: table
+    columns: {key: {label: {en: "Statistic", ja: "統計量"}}, value: {label: {en: "Decimals", ja: "小数の桁"}}}
+    default: {median: 1, rate: 1, hr: 2, pvalue: 4}
+    step: content
+    tier: other
+    label: {en: "Decimals", ja: "小数の桁"}
+    description: "The decimals of the median, quartiles and range (median), the rates (rate), the hazard ratio (hr) and the p-value (pvalue); one left out keeps its default. A p-value below the last decimal is shown as <0.0001 (4 decimals)."
+    help: {ja: "中央値・四分位（median）、割合（rate）、ハザード比（hr）、p 値（pvalue）の小数の桁。書かない統計量は既定の桁。最後の桁より小さい p 値は `<0.0001`（4 桁の時）と示す。"}
+  count_cell:
+    type: string
+    input: text
+    default: ~
+    step: content
+    tier: key
+    description: The cell template of a categorical count; empty for the
+      series' style_table cells card (n (%), 0 for no count; an n (%)
+      template has no default of its own).
+  col_header:
+    type: rows<line, cols, span, text, align, bold, border_top, border_bottom>
+    input: table
+    columns:
+      line:
+        label: {en: "Line", ja: "行"}
+        type: string
+        input: text
+        description: The header row, a whole number (1 = the top).
+      cols:
+        label: {en: "Columns", ja: "列"}
+        type: string
+        input: text
+        description: "The columns the cell sits on: a name (row_label), .values (every value column), a position or range, or KEY = value."
+      span:
+        label: {en: "Span", ja: "またがり"}
+        type: string
+        input: text
+        description: "Blank: one cell over cols; each: one cell a column; a key's name: one cell per value of that key (a spanner)."
+      text:
+        label: {en: "Text", ja: "テキスト"}
+        type: string
+        input: text
+        description: "What prints, with the tokens {col} {col1} (the column's keys) and {n} {n1} (its N); \\n a line break."
+      align:
+        label: {en: "Align", ja: "位置"}
+        type: string
+        input: text
+        description: "left, center or right; blank for the table's own."
+      bold:
+        label: {en: "Bold", ja: "太字"}
+        type: logical
+        input: pick
+        description: The text in bold.
+      border_top:
+        label: {en: "Line above", ja: "上の線"}
+        type: logical
+        input: pick
+        description: A rule above the cell.
+      border_bottom:
+        label: {en: "Line below", ja: "下の線"}
+        type: logical
+        input: pick
+        description: A rule below the cell.
+    default: ~
+    step: content
+    tier: key
+    description: "The whole column header, one row a cell (line, cols, span, text, and align, bold, border_top, border_bottom when wanted). Absent or ~: the header the table's own arguments make (the group names over Characteristic and the (N={n}) line). Given, it replaces that header whole."
+  max_rows:
+    type: number
+    input: text
+    default: !series max_rows_t_summary
+    step: content
+    tier: other
+    description: The most rows a page holds.
+derive:
+  # the rows asked for (SR1417): each block only when `stats` has it and what it needs is written
+  use_events: {if: "{stats}", has: events, then: true}
+  use_censored: {if: "{stats}", has: censored, then: true}
+  use_status: {first: ["{use_events}", "{use_censored}"]}
+  use_median: {if: "{stats}", has: median, then: true}
+  use_quartiles: {if: "{stats}", has: quartiles, then: true}
+  use_time: {first: ["{use_median}", "{use_quartiles}"]}
+  use_rate_stat: {if: "{stats}", has: rate, then: true}
+  use_rate: {if: "{times}", then: "{use_rate_stat}"}
+  use_hr_stat: {if: "{stats}", has: hr, then: true}
+  use_hr: {if: "{ref_group}", then: "{use_hr_stat}"}
+  use_pvalue_stat: {if: "{stats}", has: pvalue, then: true}
+  use_pvalue: {if: "{ref_group}", then: "{use_pvalue_stat}"}
+  use_compare: {first: ["{use_hr}", "{use_pvalue}"]}
+  use_range: {if: "{stats}", has: range, then: true}
+  # adtte_sub's steps: the time in the unit, the status text, and, for a comparison, the checks of the groups
+  compare_text: {join: "{compare}", sep: "\", \""}
+  compare_arg: {if: "{compare}", then: ', compare = c("{compare_text}")', else: ""}
+  # stats of the comparisons only (hr, pvalue): no column for the control group, which would be empty
+  use_group_stats: {first: ["{use_status}", "{use_time}", "{use_rate}"]}
+  cmp_only: {if: "{use_group_stats}", then: "", else: "{use_compare}"}
+  bign_keep: {if: "{compare}", then: 'dplyr::filter(variable_level %in% c("{compare_text}"))', else: 'dplyr::filter(!variable_level %in% "{ref_group}")'}
+  bign_post: {if: "{cmp_only}", then: "{bign_keep}", else: "dplyr::filter(TRUE)"}
+  rec_ref: {if: "{use_compare}", then: ' |> tfl_check_ref("{by}", "{ref_group}", arg = "ref_group"{compare_arg})', else: ""}
+  rec_groups: {if: "{use_compare}", then: ' |> tfl_check_groups("{by}", why = "The hazard ratio and the p-value compare the groups: take hr and pvalue out of stats.")', else: ""}
+  st_ev: {if: "{use_events}", then: '{censor} == 0 ~ "Events"'}
+  st_ce: {if: "{use_censored}", then: '{censor} != 0 ~ "Censored"'}
+  st_cases_list: {value: ["{st_ev}", "{st_ce}"]}
+  st_cases: {join: "{st_cases_list}", sep: ", "}
+  st_lv_ev: {if: "{use_events}", then: '"Events"'}
+  st_lv_ce: {if: "{use_censored}", then: '"Censored"'}
+  st_levels_list: {value: ["{st_lv_ev}", "{st_lv_ce}"]}
+  st_levels: {join: "{st_levels_list}", sep: ", "}
+  rec_status: {if: "{use_status}", then: ' |> dplyr::mutate(tfl_status = factor(dplyr::case_when({st_cases}), levels = c({st_levels})))', else: ""}
+  rec_then: {value: 'tte_time("{time_unit}"){rec_groups}{rec_ref}{rec_status}'}
+  # (checks: a comparison without its control group, the p-value's, a compare without it, range)
+  pvalue_no_ref: {if: "{ref_group}", then: "", else: "{use_pvalue_stat}"}
+  compare_no_ref: {if: "{ref_group}", then: "", else: "{compare}"}
+  # (the compared groups only: the others are out of the comparisons' data)
+  cmp_keep: {if: "{compare}", then: 'dplyr::filter({by} %in% c("{ref_group}", "{compare_text}")) |> ', else: ""}
+  cmp_groups: {if: "{ref_group}", then: 'relevel(droplevels(as.factor({by})), ref = "{ref_group}")', else: 'droplevels(as.factor({by}))'}
+  ties_args: {if: "{ties}", is: efron, then: "", else: ', method.args = list(ties = "{ties}")'}
+  strata_text: {join: "{strata}", sep: ", "}
+  cmp_terms: {if: "{strata}", then: "{by} + survival::strata({strata_text})", else: "{by}"}
+  lr_pairs: {if: "{ref_group}", then: ', .pairs = "{ref_group}"', else: ""}
+  # the quantiles and the times of the Kaplan-Meier analyses
+  p_q1: {if: "{use_quartiles}", then: "0.25"}
+  p_med: {if: "{use_median}", then: "0.5"}
+  p_q3: {if: "{use_quartiles}", then: "0.75"}
+  probs_list: {value: ["{p_q1}", "{p_med}", "{p_q3}"]}
+  probs_text: {join: "{probs_list}", sep: ", "}
+  times_text: {join: "{times}", sep: ", "}
+  ci_pct: {percent: "{conf_level}"}
+  # the texts: the defaults, a text of `labels` winning (SR1430)
+  sv_defaults:
+    value:
+      subjects_head: "Subjects, n (%)"
+      events: Events
+      censored: Censored
+      time_head: "{param_label} ({time_unit})"
+      median: "Median ({ci_pct}% CI)"
+      q1: "25th percentile ({ci_pct}% CI)"
+      q3: "75th percentile ({ci_pct}% CI)"
+      rate_head: "{param_label} rate, % ({ci_pct}% CI)"
+      rate: "{time_unit}"
+      hr_head: "Hazard ratio vs {ref_group}"
+      hr: "HR ({ci_pct}% CI)"
+      pvalue_head: "Log-rank test vs {ref_group}"
+      pvalue: p-value
+  lp_subjects_head: {pick: [subjects_head], from: "{labels}", else: "{sv_defaults}"}
+  lab_subjects_head: {first: "{lp_subjects_head}"}
+  lp_events: {pick: [events], from: "{labels}", else: "{sv_defaults}"}
+  lab_events: {first: "{lp_events}"}
+  lp_censored: {pick: [censored], from: "{labels}", else: "{sv_defaults}"}
+  lab_censored: {first: "{lp_censored}"}
+  lp_time_head: {pick: [time_head], from: "{labels}", else: "{sv_defaults}"}
+  lab_time_head: {first: "{lp_time_head}"}
+  lp_median: {pick: [median], from: "{labels}", else: "{sv_defaults}"}
+  lab_median: {first: "{lp_median}"}
+  lp_q1: {pick: [q1], from: "{labels}", else: "{sv_defaults}"}
+  lab_q1: {first: "{lp_q1}"}
+  lp_q3: {pick: [q3], from: "{labels}", else: "{sv_defaults}"}
+  lab_q3: {first: "{lp_q3}"}
+  lp_rate_head: {pick: [rate_head], from: "{labels}", else: "{sv_defaults}"}
+  lab_rate_head: {first: "{lp_rate_head}"}
+  lp_rate: {pick: [rate], from: "{labels}", else: "{sv_defaults}"}
+  lab_rate: {first: "{lp_rate}"}
+  lp_hr_head: {pick: [hr_head], from: "{labels}", else: "{sv_defaults}"}
+  lab_hr_head: {first: "{lp_hr_head}"}
+  lp_hr: {pick: [hr], from: "{labels}", else: "{sv_defaults}"}
+  lab_hr: {first: "{lp_hr}"}
+  lp_pvalue_head: {pick: [pvalue_head], from: "{labels}", else: "{sv_defaults}"}
+  lab_pvalue_head: {first: "{lp_pvalue_head}"}
+  lp_pvalue: {pick: [pvalue], from: "{labels}", else: "{sv_defaults}"}
+  lab_pvalue: {first: "{lp_pvalue}"}
+  # one row a time of the rates: its text, "6 months"
+  rate_rows: {each: "{times}", to: {t: "{item}", text: "{item} {lab_rate}"}}
+  rate_map: {pairs: "{rate_rows}", key: t, value: text}
+  v_status: {if: "{use_status}", then: tfl_status, else: ""}
+  v_time: {if: "{use_time}", then: prob, else: ""}
+  v_rate: {if: "{use_rate}", then: time, else: ""}
+  v_hr: {if: "{use_hr}", then: HR, else: ""}
+  v_pvalue: {if: "{use_pvalue}", then: PVALUE, else: ""}
+  # the variables of the rows in the order of `stats` (a variable once; one the table does not make is "")
+  sv_var_map: {value: {events: "{v_status}", censored: "{v_status}", median: "{v_time}", quartiles: "{v_time}", rate: "{v_rate}", hr: "{v_hr}", pvalue: "{v_pvalue}", range: ""}}
+  sv_var_each: {pick: "{stats}", from: "{sv_var_map}"}
+  sv_variables: {unique: "{sv_var_each}"}
+  sv_labels:
+    value:
+      variable:
+        tfl_status: "{lab_subjects_head}"
+        prob: "{lab_time_head}"
+        time: "{lab_rate_head}"
+        HR: "{lab_hr_head}"
+        PVALUE: "{lab_pvalue_head}"
+      tfl_status: {Events: "{lab_events}", Censored: "{lab_censored}"}
+      prob: {"0.25": "{lab_q1}", "0.5": "{lab_median}", "0.75": "{lab_q3}"}
+      time: "{rate_map}"
+  # the decimals (`formats`, a decimal left out as the default) and the cells of each statistic
+  fp_median: {pick: [median], from: "{formats}", else: {median: 1}}
+  fm_median: {first: "{fp_median}"}
+  fp_rate: {pick: [rate], from: "{formats}", else: {rate: 1}}
+  fm_rate: {first: "{fp_rate}"}
+  fp_hr: {pick: [hr], from: "{formats}", else: {hr: 2}}
+  fm_hr: {first: "{fp_hr}"}
+  fp_pvalue: {pick: [pvalue], from: "{formats}", else: {pvalue: 4}}
+  fm_pvalue: {first: "{fp_pvalue}"}
+  p_lt2: {if: "{fm_pvalue}", is: 2, then: "<0.01"}
+  p_lt3: {if: "{fm_pvalue}", is: 3, then: "<0.001"}
+  p_lt4: {if: "{fm_pvalue}", is: 4, then: "<0.0001"}
+  p_lt5: {if: "{fm_pvalue}", is: 5, then: "<0.00001"}
+  p_lt6: {if: "{fm_pvalue}", is: 6, then: "<0.000001"}
+  p_lt: {last: ["{p_lt2}", "{p_lt3}", "{p_lt4}", "{p_lt5}", "{p_lt6}"]}
+  p_cut: {value: "10^-{fm_pvalue}"}
+  sv_hr_cells:
+    pairs:
+      - {name: "{lab_hr}", text: "{{estimate:.{fm_hr}f}} ({{conf.low:.{fm_hr}f}}, {{conf.high:.{fm_hr}f}})"}
+    key: name
+    value: text
+  sv_p_cells:
+    pairs:
+      - {name: "{lab_pvalue}", text: "{{p.value:.{fm_pvalue}f}}"}
+    key: name
+    value: text
+  # a quantile or a rate the data cannot reach is NE: the estimate, or the upper limit
+  sv_cells:
+    value:
+      categorical: "{count_cell}"
+      prob:
+        - !r 'is.na(estimate) ~ "NE (NE, NE)"'
+        - !r 'is.na(conf.high) ~ "{{estimate:.{fm_median}f}} ({{conf.low:.{fm_median}f}}, NE)"'
+        - "{{estimate:.{fm_median}f}} ({{conf.low:.{fm_median}f}}, {{conf.high:.{fm_median}f}})"
+      time: "{{estimate:.{fm_rate}f%}} ({{conf.low:.{fm_rate}f%}}, {{conf.high:.{fm_rate}f%}})"
+      HR: "{sv_hr_cells}"
+      PVALUE: "{sv_p_cells}"
+      na: " "
+  # the header: the one-by header of t_summary (the group names over Characteristic and the N)
+  sv_header_auto:
+    value:
+      - {line: "1", cols: row_label}
+      - {line: "1", cols: .values, span: each, text: "{{col}}"}
+      - {line: "2", cols: row_label, text: Characteristic}
+      - {line: "2", cols: .values, span: each, text: "(N={{n}})"}
+  col_header_auto: {value: "{sv_header_auto}"}
+  col_header_keys: {value: "{by}"}
+  col_header_must: {value: ""}
+  col_header_off: {value: ""}
+  sv_header: {header: "{col_header}", auto: "{col_header_auto}", fit_keys: "{col_header_keys}", fit_must: "{col_header_must}"}
+check:
+  - fail: {value: "{pvalue_no_ref}"}
+    args: [ref_group]
+    message: "needs ref_group for pvalue: give the control group, one of the values of {by}."
+  - fail: {value: "{compare_no_ref}"}
+    args: [compare]
+    message: "compare needs ref_group: give the control group, one of the values of {by}."
+  - fail: {value: "{use_range}"}
+    args: [stats]
+    message: "range is not in t_survival yet: take it out of stats."
+data:
+  - id: adsl_sub
+    from: "{subject_from}"
+    population: "{population}"
+    where: "{subject_where}"
+  - id: adtte_sub
+    from: "{from}"
+    subjects_in: adsl_sub
+    add: ["{by}"]
+    where: [!r 'PARAMCD == "{param}"', !r "{where}"]
+    then: !r "{rec_then}"
+  # the comparisons' data: the levels with no subject dropped, the control group first (the Cox model's reference)
+  - id: adtte_cmp
+    from: adtte_sub
+    then: !r '{cmp_keep}dplyr::mutate({by} = {cmp_groups})'
+    when: "{use_compare}"
+analysis:
+  - id: BIGN
+    label: Subjects per group
+    method: categorical
+    data: adsl_sub
+    variables: ["{by}"]
+    post: !r "{bign_post}"
+  - id: STATUS
+    label: Events and censored subjects of each group
+    method: categorical
+    data: adtte_sub
+    by: ["{by}"]
+    variables: [tfl_status]
+    denominator: adsl_sub
+    when: "{use_status}"
+  - id: KM
+    label: Median and quartiles of the time of each group
+    method: km
+    data: adtte_sub
+    variables: ["{by}"]
+    args: !r 'y = "survival::Surv({time}, {censor} == 0)", probs = c({probs_text}), method.args = list(conf.type = "{conf_type}", conf.int = {conf_level})'
+    when: "{use_time}"
+  - id: RATE
+    label: Event-free rate of each group at the times
+    method: km
+    data: adtte_sub
+    variables: ["{by}"]
+    args: !r 'y = "survival::Surv({time}, {censor} == 0)", times = c({times_text}), method.args = list(conf.type = "{conf_type}", conf.int = {conf_level})'
+    when: "{use_rate}"
+  - id: COX
+    label: Hazard ratio of each group against the control group
+    method: regression
+    data: adtte_cmp
+    args: !r 'formula = survival::Surv({time}, {censor} == 0) ~ {cmp_terms}, method = "coxph", package = "survival", exponentiate = TRUE, conf.level = {conf_level}, .pairs = "{ref_group}"{ties_args}'
+    post: !r 'in_group_column("{by}", "{ref_group}", "HR")'
+    when: "{use_hr}"
+  - id: LOGRANK
+    label: Log-rank test of each group against the control group
+    method: logrank
+    data: adtte_cmp
+    args: !r 'formula = survival::Surv({time}, {censor} == 0) ~ {cmp_terms}{lr_pairs}'
+    post: !r 'in_group_column("{by}", "{ref_group}", "PVALUE")'
+    when: "{use_pvalue}"
+content:
+  - table_plan: {cols: "{by}", rows: {group: variable}}
+  - plan_levels: {variable: "{sv_variables}"}
+    id: levels
+  - plan_labels: "{sv_labels}"
+    id: labels
+  - plan_cells: "{sv_cells}"
+    id: count_cells
+  - plan_col_header: {header: "{sv_header}"}
+    id: header
+  - plan_paginate_rows: {max_rows: "{max_rows}", split: group_safe}
+    id: paginate
+page:
+  titles: ~
+  footnotes: ~
