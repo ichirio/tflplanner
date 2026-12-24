@@ -237,7 +237,7 @@ params:
     default: ~
     step: analysis
     tier: other
-    description: "The groups compared with the control group, a difference column for each: this group minus the control group. Not written: with two groups, the other one; with more, the groups of the report's own code list of the by variable, in its order; with no such list the program stops and names the groups to write here. With four or more groups name fewer here: three difference columns beside four groups do not fit on one line. Needs ref_group."
+    description: "The groups compared with the control group, a difference column for each: this group minus the control group. Not written: with two groups, the other one; with more, the groups of the report's own code list of the by variable, in its order; with no such list the program stops and names the groups to write here. Five or more groups do not fit one line each: compare fewer, or give your own widths in a `plan_columns:` line under `content:` (every difference column named). Needs ref_group."
   risk_diff_method:
     type: enum[newcombe]
     input: pick
@@ -453,8 +453,14 @@ derive:
   hierarchy_rd_head_one: {if: "{hierarchy_rd_groups}", then: "{hierarchy_rd_head_one_pair}", else: "{hierarchy_rd_head_one_plain}"}
   hierarchy_rd_head_pairs: {if: "{hierarchy_rd_multi}", then: "{hierarchy_rd_pair_head}"}
   hierarchy_rd_head: {if: "{hierarchy_rd_single}", then: "{hierarchy_rd_head_one}"}
-  hierarchy_rd_pair_rows: {each: "{hierarchy_rd_groups}", to: {name: "{item} vs {ref_group}", width: 24}}
-  hierarchy_rd_rows: {value: [{name: row_label, width: 40}, {name: .values, width: 18}, "{hierarchy_rd_pair_rows}"]}
+  hierarchy_rd_w_pair: {if: "{hierarchy_rd_g3}", then: 28, else: 24}
+  hierarchy_rd_pair_rows: {each: "{hierarchy_rd_groups}", to: {name: "{item} vs {ref_group}", width: "{hierarchy_rd_w_pair}"}}
+  # (three differences or more: narrower row-title and group columns, so that "17.4 (-10.8, 21.1)" stays on one line)
+  hierarchy_rd_g2: {rest: "{hierarchy_rd_groups}"}
+  hierarchy_rd_g3: {rest: "{hierarchy_rd_g2}"}
+  hierarchy_rd_w_label: {if: "{hierarchy_rd_g3}", then: 26, else: 40}
+  hierarchy_rd_w_values: {if: "{hierarchy_rd_g3}", then: 16, else: 18}
+  hierarchy_rd_rows: {value: [{name: row_label, width: "{hierarchy_rd_w_label}"}, {name: .values, width: "{hierarchy_rd_w_values}"}, "{hierarchy_rd_pair_rows}"]}
   hierarchy_rd_widths_many: {pairs: "{hierarchy_rd_rows}", key: name, value: width}
   # the worst level (worst_var): the column keys the groups and the level;
   # the nested count's own call split by it (the study helper

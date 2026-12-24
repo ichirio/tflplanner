@@ -204,8 +204,8 @@ templates/t_hierarchy.yml:
     source: package
     version: 0.0.24.9238
     template: t_hierarchy
-  at: 2026-12-25 07:49:38
-  md5: e086ee3f0df5a55cf98ad7548e1c810b
+  at: 2026-12-25 07:53:28
+  md5: 8534285ead12c3a672eab4a785ff1487
 templates/t_lab_shift.yml:
   from:
     source: package
