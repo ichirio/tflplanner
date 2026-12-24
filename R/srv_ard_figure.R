@@ -109,7 +109,7 @@
     if (is.null(id)) return(NULL)
     o <- rv$p$outputs
     d <- o$description[match(id, o$output_id)]
-    # its review's counts, each a way to the Review tab (that report, that
+    # its review's counts, each a way to the Check tab (that report, that
     # level)
     cn <- review_counts()
     k <- if (!is.null(cn)) match(id, cn$output_id) else NA
@@ -125,7 +125,7 @@
       })
       parts <- Filter(Negate(is.null), parts)
       if (length(parts)) shiny::span(
-        class = "ms-2", title = t("The review of this report: a click shows its items"),
+        class = "ms-2", title = t("What was found in this report: a click shows its items"),
         lapply(seq_along(parts), function(i)
           if (i > 1L) shiny::tagList(shiny::span(class = "text-muted small", " \u00b7 "),
                                      parts[[i]]) else parts[[i]]))

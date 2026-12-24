@@ -268,6 +268,10 @@ test_that("one set of labels for the same meaning in the figures: group, referen
     expect_identical(head_of(v1, "ref_group"), "Control group (ref_group)")
     expect_identical(head_of(v1, "compare"), "Groups compared (compare)")
     expect_identical(head_of(v1, "subgroup_vars"), "Subgroup variables (subgroup_vars)")
+    # (SR1413, SR1414: the card has `compare` and `compare_layout`, a pick of three)
+    expect_true(all(c("compare", "compare_layout") %in% names(.tpl_params(v1))))
+    expect_identical(head_of(v1, "compare_layout"), "Layout of the comparisons (compare_layout)")
+    expect_identical(ja("Layout of the comparisons"), "比較の並べ方")
   }
   # (the (?) texts say the group, not the treatment arm alone)
   expect_false(any(grepl("投与群", ja("The reference arm; empty for the first in the code list."))))
