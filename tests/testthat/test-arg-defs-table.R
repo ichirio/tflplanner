@@ -594,6 +594,10 @@ test_that("a map of fixed words is picked from them; one plain value is the row 
   # (a row whose value is not picked yet changes nothing)
   st$rows <- list(c("", "levels"), c("AEDECOD", ""))
   expect_identical(.tbl_read(st), "levels")
+  # (the argument its keys come from not written: its default's)
+  dft <- .tbl_spec(ty, d, ctx = list(args = list(), defaults = list(hierarchy = c("AEBODSYS", "AEDECOD"))))
+  expect_identical(unname(dft$choices[[1L]]), c("AEBODSYS", "AEDECOD"))
+  expect_identical(dft$rest, c("AEBODSYS", "AEDECOD"))
   # a map with no plain value beside it: no such row
   m <- .tbl_spec("map<column,enum[a|b]>", list(input = "table", choices = "from_args(hierarchy)"), ctx = cx)
   expect_identical(m$blank, c("", ""))
