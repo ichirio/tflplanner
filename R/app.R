@@ -287,6 +287,7 @@ app_server <- function(input, output, session, start) {
   .srv_part(.srv_toc, environment())
   .srv_part(.srv_ard_own, environment())
   .srv_part(.srv_double, environment())
+  .srv_part(.srv_codelists, environment())
   .srv_part(.srv_builder, environment())
   .srv_part(.srv_builder_rows, environment())
   .srv_part(.srv_col_header, environment())

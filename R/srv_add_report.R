@@ -1213,7 +1213,12 @@
       # (a field as a card's: the one rule of .builder_cards_css, #1234)
       # (`tpl`: an empty one with no default offers the template's suggestion,
       # never filled in -- the add dialog's, moved here, 2-4-1)
+      # (the report's own value: a press on its badge takes it out, 3-3-5)
       from <- from_of(a)
+      if (!is.null(from) && upper && !isTRUE(x$required) && a %in% chg) {
+        from <- .badge_press(from, t, onclick = sprintf(
+          "event.preventDefault(); Shiny.setInputValue('tpl_revert', '%s', {priority: 'event'})", a))
+      }
       w <- tpl_widget(tpl_iid(tp$name, a), x,
                       args[[a]] %||% sv %||% if (is.null(x$default)) .tpl_series_shown(study, tp$name, x, series_values()),
                       params = prm,
@@ -1222,17 +1227,12 @@
                       # (its marks on the right of the label's line, as a field's switches)
                       label = shiny::span(class = "rp-tpl-arg-head", tpl_label(x, nk, lab),
                                           shiny::span(class = "rp-tpl-arg-marks", from)))
-      back <- if (upper && !isTRUE(x$required) && a %in% chg) shiny::tags$button(
-        type = "button", class = "btn btn-sm btn-outline-secondary rp-tpl-revert",
-        title = t("Back to the default (the line is taken out of args)"),
-        onclick = sprintf("event.preventDefault(); Shiny.setInputValue('tpl_revert', '%s', {priority: 'event'})", a),
-        t("Revert"))
       # (a required one still empty: its field marked, as the head says, 2-4-1)
       shiny::div(class = paste("rp-tpl-arg-row", if (a %in% miss_all) "rp-tpl-missing"),
                  .tpl_arg_marked(
-                   shiny::div(style = "min-width: 0", .tpl_arg_marks_line(w, back)), a,
+                   shiny::div(style = "min-width: 0", .tpl_arg_marks_line(w)), a,
                    .tpl_type(x, tpl_all_cols()),
-                   list(as.character(from), is.null(back), is.null(nk), is.null(args[[a]]),
+                   list(as.character(from), is.null(nk), is.null(args[[a]]),
                         .is_unset(args[[a]]))))
     }
     # a section's arguments: those required, given or key, then the others folded
