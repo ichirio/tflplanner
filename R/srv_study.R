@@ -372,6 +372,24 @@
     old <- isTRUE(sp$old_form)
     # (no file changed: the last save is no better than the files)
     new_packages <- isTRUE(sp$not_changed) && !old
+    if (new_packages) {
+      pk <- sp$packages
+      # (a reason once, with its files: a template is many reports')
+      by <- split(pr$file, factor(pr$message, unique(pr$message)))
+      return(shiny::tagList(
+        shiny::p(t("The files below cannot be read with the packages installed now. Nobody changed them: the packages are not the ones the study was last opened with. The files stay as they are, and the study is open as it was last saved. It cannot be saved until this is put right.")),
+        shiny::p(shiny::strong(t("Update the packages, start R again and open the study. If the files still cannot be read, show this message to the person who looks after tflplanner."))),
+        if (NROW(pk)) shiny::tags$ul(class = "small", lapply(seq_len(nrow(pk)), function(i)
+          shiny::tags$li(sprintf(if (pk$older[i]) t("%s: last opened with %s, now an older one: %s") else t("%s: last opened with %s, now %s"),
+                                 pk$package[i], pk$was[i], pk$now[i])))),
+        shiny::tags$table(
+          class = "table table-sm small",
+          shiny::tags$thead(shiny::tags$tr(lapply(t(c("File", "Reason")), shiny::tags$th))),
+          shiny::tags$tbody(lapply(seq_along(by), function(i) shiny::tags$tr(
+            shiny::tags$td(lapply(by[[i]], function(f) shiny::div(shiny::code(f)))),
+            shiny::tags$td(style = "white-space: pre-wrap;", names(by)[i]))))),
+        .btn(paste0("spec_reload", sfx), t("Read the files again"), class = "btn-sm btn-outline-secondary")))
+    }
     # (study.yml's keys it does not take: the study open without them,
     # .spec_said_keys(); saved, the file keeps them as they are)
     if (!identical(sp$status, "invalid") && isTRUE(sp$keys)) {
@@ -383,13 +401,13 @@
                class = "btn-sm btn-primary"))))
     }
     shiny::tagList(
-      shiny::p(if (new_packages) t("The definition files, which nobody changed, do not read with the packages installed now. The study is open as it was last saved. Install the packages it was saved with, or change the files as each line below says, then read them again. Until then the study cannot be saved.") else if (old) t("The definition files are of an older form of the SPEC, which this tflspec no longer reads. The study is open as it was last saved. Change the files as each line below says, then read them again. Until then the study cannot be saved.") else
+      shiny::p(if (old) t("The definition files are of an older form of the SPEC, which this tflspec no longer reads. The study is open as it was last saved. Change the files as each line below says, then read them again. Until then the study cannot be saved.") else
         t("The definition files were changed outside tflplanner but could not be read. The study is open as it was last saved. Fix the files and read them again, or overwrite the files with the last save. Until then the study cannot be saved.")),
       spec_problems_table(pr),
       shiny::div(class = "d-flex flex-wrap gap-2",
         .btn(paste0("spec_reload", sfx), t("Read the fixed files again"),
              class = "btn-sm btn-primary"),
-        if (!old && !new_packages) .btn(paste0("spec_writeback", sfx), t("Overwrite the files with the last save"),
+        if (!old) .btn(paste0("spec_writeback", sfx), t("Overwrite the files with the last save"),
                        class = "btn-sm btn-outline-danger")))
   }
   spec_modal <- function() {

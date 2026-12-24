@@ -30,7 +30,7 @@ skip_if_quick()  # slow: it writes and opens the sample study (helper.R)
 .sb_n <- function(s, id) sum(s$planner$ard$analyses$output_id %in% id)
 .sb_open <- function(x) suppressMessages(open_study("SAMPLE-01", home = x$home))
 
-test_that("a state made by another build is read anew from the files, once; the same build's is not", {
+test_that("8-4-8: a state made by another build is read anew from the files, once; the same build's is not", {
   x <- .sb_study()
   f <- .state_file("SAMPLE-01", x$home)
   n <- .sb_n(.sb_open(x), x$id)
@@ -56,7 +56,7 @@ test_that("a state made by another build is read anew from the files, once; the 
   expect_identical(.sb_n(.sb_open(x), x$id), n)
 })
 
-test_that("a state whose sheets are the same takes the builds' names too", {
+test_that("8-4-8: a state whose sheets are the same takes the builds' names too", {
   x <- .sb_study()
   f <- .state_file("SAMPLE-01", x$home)
   st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
@@ -82,7 +82,7 @@ test_that("a state whose sheets are the same takes the builds' names too", {
   .write_report_population(p, id, NULL, output = .tpl_output(p, id, args))
 }
 
-test_that("unsaved changes made with another build are kept, on the files as read now", {
+test_that("8-4-8, 8-4-3: unsaved changes made with another build are kept, on the files as read now", {
   x <- .sb_study()
   n <- .sb_n(.sb_open(x), x$id)
   # the view's alone (the draft has no spec), a template's argument, and both
@@ -112,7 +112,7 @@ test_that("unsaved changes made with another build are kept, on the files as rea
   }
 })
 
-test_that("in the app: the draft of another build is offered, taken back and saved whole", {
+test_that("8-4-8, 8-4-3: in the app: the draft of another build is offered, taken back and saved whole", {
   x <- .sb_study()
   n <- .sb_n(.sb_open(x), x$id)
   .sb_draft(x, function(p) .sb_arg(p, x$id))
@@ -131,12 +131,12 @@ test_that("in the app: the draft of another build is offered, taken back and sav
   expect_false(file.exists(.draft_base_file("SAMPLE-01", x$home)))
 })
 
-test_that("files the packages installed now cannot read: open as last saved, nothing written over, the draft kept", {
+test_that("8-4-8-1: files the packages installed now cannot read: open as last saved, nothing written over, the draft kept", {
   x <- .sb_study()
   .sb_draft(x, function(p) .sb_arg(p, x$id))
   before <- lapply(c(.state_file("SAMPLE-01", x$home), .draft_file("SAMPLE-01", x$home)), readLines)
   local_mocked_bindings(.planner_from_yaml = function(...) stop("a key of a newer tflspec"))
-  expect_message(s <- open_study("SAMPLE-01", home = x$home), "which nobody changed, do not read with the packages")
+  expect_message(s <- open_study("SAMPLE-01", home = x$home), "cannot be read with the packages installed now")
   expect_identical(s$spec$status, "invalid")
   expect_true(s$spec$not_changed)
   expect_identical(lapply(c(.state_file("SAMPLE-01", x$home), .draft_file("SAMPLE-01", x$home)), readLines), before)
@@ -172,4 +172,48 @@ test_that("8-4-3: a draft stays while the app asks 'the files' version or mine?'
     session$elapse(10000)
     expect_false(there())
   })
+})
+
+test_that("8-4-8-1: a report whose template the packages installed now cannot read: its file and the reason said, nothing changed", {
+  x <- .sb_study()
+  n <- .sb_n(.sb_open(x), x$id)
+  # (the state is a newer build's, whole; this tflspec does not know the template)
+  f <- .state_file("SAMPLE-01", x$home)
+  st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  st$made_by$tflspec <- "9.9.9"
+  writeLines(enc2utf8(.json(st)), f, useBytes = TRUE)
+  files <- c(f, file.path(x$path, .spec_files_yaml(x$path)))
+  md5 <- tools::md5sum(files)
+  real <- tflspec::tfl_template_to_spec
+  local_mocked_bindings(tfl_template_to_spec = function(output, ...) {
+    if (identical(output$id, x$id)) stop("template f_km: no argument `compare`")
+    real(output, ...)
+  }, .package = "tflspec")
+  expect_message(s <- open_study("SAMPLE-01", home = x$home),
+                 paste0("spec/outputs/", x$id, ".yml: template f_km: no argument `compare`"), fixed = TRUE)
+  expect_identical(s$spec$status, "invalid")
+  expect_identical(s$spec$problems$file, paste0("spec/outputs/", x$id, ".yml"))
+  expect_identical(.sb_n(s, x$id), n)
+  expect_identical(tools::md5sum(files), md5)
+  # the same shown in the app: the file, the reason, no button that overwrites
+  suppressWarnings(shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    h <- as.character(output$spec_card$html)
+    expect_match(h, paste0(x$id, ".yml"), fixed = TRUE)
+    expect_match(h, "no argument `compare`", fixed = TRUE)
+    # ... and which package it is
+    expect_match(h, "tflspec: last opened with 9.9.9, now ", fixed = TRUE)
+    expect_no_match(h, "spec_writeback", fixed = TRUE)
+  }))
+})
+
+test_that("8-4-8-1: the packages that differ, for people: version, build time, whether now older", {
+  b <- "0.0.1 R 4.6.1; ; 2026-12-24 02:43:10 UTC; unix"
+  local_mocked_bindings(.made_by = function() list(tflplanner = b, tflspec = sub("24 02:43", "23 09:00", b), rtfreporter = "0.9"))
+  d <- .package_changes(list(made_by = list(tflplanner = b, tflspec = b, rtfreporter = "0.8")))
+  expect_identical(d$package, c("tflspec", "rtfreporter"))
+  expect_identical(d$was, c("0.0.1 (2026-12-24 02:43)", "0.8"))
+  expect_identical(d$now, c("0.0.1 (2026-12-23 09:00)", "0.9"))
+  expect_identical(d$older, c(TRUE, FALSE))
+  expect_identical(nrow(.package_changes(list())), 0L)
 })

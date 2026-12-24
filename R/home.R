@@ -639,6 +639,24 @@ studies_root <- function(home = tflplanner_home()) {
   !identical(as.character(unlist(st$made_by[names(now)])), as.character(unlist(now)))
 }
 
+# The packages that differ from those a state was made by, for people: a row
+# each, `was` and `now` the version and the time it was built (two builds may
+# have one version), `older` whether the one installed now was built before;
+# none for a state that names no packages
+.package_changes <- function(st) {
+  now <- .made_by()
+  built <- function(x) regmatches(x, regexpr("[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}(:[0-9]{2})?", x))
+  say <- function(x) {
+    at <- substr(built(x), 1L, 16L)
+    paste0(sub(" .*$", "", x), if (length(at)) paste0(" (", at, ")"))
+  }
+  k <- Filter(function(p) length(st$made_by[[p]]) == 1L && !identical(st$made_by[[p]], now[[p]]), names(now))
+  data.frame(package = as.character(k), was = vapply(k, function(p) say(st$made_by[[p]]), "", USE.NAMES = FALSE),
+             now = vapply(k, function(p) say(now[[p]]), "", USE.NAMES = FALSE),
+             older = vapply(k, function(p) isTRUE(built(now[[p]]) < built(st$made_by[[p]])), NA, USE.NAMES = FALSE),
+             stringsAsFactors = FALSE)
+}
+
 .state_of <- function(study) {
   list(format = .state_format,
        tflplanner = as.character(utils::packageVersion("tflplanner")),

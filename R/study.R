@@ -520,10 +520,13 @@ open_study <- function(study, home = tflplanner_home()) {
             paste0("  ", sp$problems$file, ": ", sp$problems$message,
                    collapse = "\n"))
   } else if (identical(sp$status, "invalid") && isTRUE(sp$not_changed)) {
-    message("The definition files, which nobody changed, do not read with the ",
-            "packages installed now; the study is open as last saved and cannot ",
-            "be saved until they read (install the packages it was saved with, or ",
-            "change the files as each line says, then reload_from_spec()):\n",
+    pk <- sp$packages
+    message("The files below cannot be read with the packages installed now. ",
+            "Nobody changed them, and they stay as they are; the study is open ",
+            "as last saved and cannot be saved until this is put right. Update ",
+            "the packages (update_tflplanner()), start R again and open the study.\n",
+            if (NROW(pk)) paste0("  ", pk$package, ": last opened with ", pk$was, ifelse(pk$older, ", now an older one: ", ", now "),
+                               pk$now, "\n", collapse = ""),
             paste0("  ", sp$problems$file, ": ", sp$problems$message,
                    collapse = "\n"))
   } else if (identical(sp$status, "invalid")) {

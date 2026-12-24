@@ -283,7 +283,8 @@
     # (`not_changed`: the files are as they were, the packages are not)
     s$spec <- list(status = "invalid", files = diff, problems = problems,
                    old_form = isTRUE(attr(r, "old_form")),
-                   not_changed = length(st$files) > 0L && !length(changed))
+                   not_changed = length(st$files) > 0L && !length(changed),
+                   packages = .package_changes(st))
     return(s)
   }
   # (compared as they are first: a study its packages saved is mostly the
@@ -293,6 +294,16 @@
   n <- s
   chg <- .changed_parts(n, r)
   anew <- !length(changed) && .other_build(st)
+  # (a report read before whose template the packages installed now do not
+  # read: its file and why, 8-4-8-1; the study stays as last saved)
+  if (length(chg) && anew) {
+    problems <- .unread_templates(r, .changed_outputs(s, r, chg))
+    if (.has_errors(problems)) {
+      s$spec <- list(status = "invalid", files = diff, problems = problems, old_form = FALSE,
+                     not_changed = TRUE, packages = .package_changes(st))
+      return(s)
+    }
+  }
   # (compared with the saved study as its files say it: the YAML's own way
   # of saying the same definition is not a change)
   if (length(chg) && !anew) {
@@ -341,6 +352,23 @@
                  # made against (merged with .merge_parts())
                  was = list(planner = s$planner, meta = s$meta))
   .spec_said_keys(r)
+}
+
+# The reports `ids` of a study just read (`r`, .read_spec()) whose template
+# tflspec cannot write out, as problems: the report's file and tflspec's
+# reason.  (.sheets_from_spec() passes such a report as it is, its rows
+# then missing in the sheets.)
+.unread_templates <- function(r, ids) {
+  sp <- r$planner$spec
+  rows <- lapply(intersect(ids, names(sp$outputs)), function(id) {
+    o <- sp$outputs[[id]]
+    if (!.names_template(o, sp$study$dir)) return(NULL)
+    tryCatch({
+      suppressMessages(suppressWarnings(tflspec::tfl_template_to_spec(o, sp$study)))
+      NULL
+    }, error = function(e) .spec_problems(unname(sp$where[[id]]), conditionMessage(e)))
+  })
+  do.call(rbind, c(list(.spec_problems()), rows))
 }
 
 # A study just read from its files (.read_spec()) with its view and its
