@@ -27,3 +27,5 @@
 "Save the answers first.","先に答えを保存してください。"
 "Save the answers","答えを保存"
 "Send again the %d requests an answer changes","答えで変わる %d 依頼を送り直す"
+"Sent again: %s","送り直す依頼: %s"
+"Sent again: %d requests","送り直す依頼: %d 件"

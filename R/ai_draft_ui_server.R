@@ -1484,7 +1484,7 @@ ai_server <- function(id, rv, has_study, dirty, reload_now, adopt, open_report, 
     })
 
     list(requests = requests, collected = collected, prepared = prepared, kit = kit,
-         mode = mode_now, prefill = prefill, api_jobs = api_jobs,
+         mode = mode_now, prefill = prefill, api_jobs = api_jobs, api_questions = api_questions,
          text = function(id, what = "request") shiny::isolate(text_of(what, id)))
   })
 }
