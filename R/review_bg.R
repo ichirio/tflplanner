@@ -18,6 +18,10 @@
 #    .review_bg_take()   the newest rows made, once; NULL while none
 #    .review_bg_stop()   the process stopped, its folder removed
 #    .review_bg_main()   the worker's loop (in the process)
+#
+#  After a review the same process goes on with what tflspec's check would
+#  stop on (tfl_check_findings()), a report at a time, when the user asks
+#  for a check (4-2-1-2-1): R/check_bg.R.
 # ============================================================================
 
 # In the app (the tests' sessions review in the session, as before);
@@ -61,16 +65,18 @@
 # Sent: the study as the session has it (its planner with the edits not
 # saved), the language and the home, the options of the three packages and
 # the study the session's programs are written for (.code_context: the
-# study's copy of the company standards, its review_off among them).  Its
-# number, invisibly.
+# study's copy of the company standards, its review_off among them).
+# `check`: NULL, or list(first = the report shown) -- the reports checked
+# after the review too.  Its number, invisibly.
 .review_bg_send <- function(w, study, lang = tflplanner_language(),
-                            home = tflplanner_home()) {
+                            home = tflplanner_home(), check = NULL) {
   if (!.review_bg_alive(w)) .review_bg_start(w)
   w$n <- w$n + 1L
   opts <- options()
   opts <- opts[grepl("^(tflplanner|tflspec|rtfreporter)[.]", names(opts)) &
                  !vapply(opts, is.function, NA)]
   w$job <- list(n = w$n, study = study, lang = lang, home = home, options = opts,
+                check = check,
                 context = list(opts = .code_context$opts, root = .code_context$root))
   # (written whole, then put in place: the worker never reads half a file)
   tmp <- file.path(w$dir, sprintf("job-%d.tmp", w$n))
@@ -120,7 +126,17 @@
 
 # One review: study_review() as the app makes its light one, in the
 # options and the study context it was sent with
-.review_bg_job <- function(job) {
+.review_bg_job <- function(job) .review_bg_in(job, {
+  r <- tryCatch(study_review(job$study, data = "cached", ard = TRUE, home = job$home,
+                             lang = job$lang),
+                error = function(e) e)
+  out <- list(n = job$n, path = job$study$path)
+  if (inherits(r, "error")) out$error <- conditionMessage(r) else out$rows <- r
+  out
+})
+
+# `expr` in the options and the study context a study was sent with
+.review_bg_in <- function(job, expr) {
   old <- options(job$options)
   ctx <- list(opts = .code_context$opts, root = .code_context$root)
   on.exit({
@@ -132,12 +148,7 @@
     .code_context$opts <- job$context$opts
     .code_context$root <- job$context$root
   }
-  r <- tryCatch(study_review(job$study, data = "cached", ard = TRUE, home = job$home,
-                             lang = job$lang),
-                error = function(e) e)
-  out <- list(n = job$n, path = job$study$path)
-  if (inherits(r, "error")) out$error <- conditionMessage(r) else out$rows <- r
-  out
+  expr
 }
 
 # The worker's loop: the newest study sent is taken (job.rds, renamed so a
@@ -148,6 +159,7 @@
   job <- file.path(dir, "job.rds")
   run <- file.path(dir, "run.rds")
   idle <- 0L
+  kept <- new.env(parent = emptyenv())
   repeat {
     if (file.exists(job) && isTRUE(file.rename(job, run))) {
       inp <- tryCatch(readRDS(run), error = function(e) NULL)
@@ -157,6 +169,11 @@
       tmp <- file.path(dir, sprintf("res-%d.tmp", inp$n))
       saveRDS(res, tmp, compress = FALSE)
       file.rename(tmp, file.path(dir, sprintf("res-%d.rds", inp$n)))
+      if (!is.null(inp$check)) {
+        .check_bg_run(inp, kept, made = attr(res$rows, "facts_made"),
+                      give = function(x) .check_bg_put(dir, x),
+                      stop_now = function() file.exists(job) || !dir.exists(dir))
+      }
       idle <- 0L
       next
     }

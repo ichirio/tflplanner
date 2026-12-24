@@ -41,7 +41,7 @@
 #'   nest: {type: "map<column,map<column,string>>"}
 #'   cells: {type: "map<string,string>"}
 #'   count_cell: {type: string}
-#'   col_header: {type: "rows<line, cols, span, text>"}
+#'   col_header: {type: "rows<line, cols, span, text, align, bold, border_top, border_bottom>"}
 #'   col_header_values: {type: "map<string,logical|string|r>"}
 #'   max_rows: {type: number}
 #' ```

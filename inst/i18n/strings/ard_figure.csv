@@ -39,7 +39,7 @@
 "The study has no table yet.","試験にまだ Table がありません。"
 "%s (not in the study)","%s（試験にありません）"
 "%s is not a table of the study (deleted, or renamed by hand): choose another, or the figure's program stops.","%s は試験の Table ではありません（削除されたか、手で名前が変わりました）。別の Table を選んでください。そのままでは Figure のプログラムが止まります。"
-"The review of this report: a click shows its items","この帳票のレビュー：クリックで項目を表示"
+"What was found in this report: a click shows its items","この帳票で見つかった項目の数：クリックで項目を表示"
 "Numbers from an ARD (optional)","ARD からの数値（任意）"
 "Only when the figure prints numbers of an analysis -- a KM median, a forest plot's hazard ratios: its own analyses, or a table's ARD. Most figures need none.","Figure が解析の数値（KM の中央値、フォレストプロットのハザード比など）を載せるときだけ：Figure 自身の解析か、Table の ARD。たいていの Figure には不要です。"
 "No ARD yet","ARD がまだありません"
