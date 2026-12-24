@@ -98,6 +98,13 @@
 #' a script that reads R's output through a pipe (`Rscript ... | ...`)
 #' waits for the whole send; write that output to a file instead.
 #'
+#' A job that has had a reply and then finds no network, or its AWS keys
+#' expired, waits and looks again about every minute, and sends the round
+#' again by itself, up to 24 hours (a round sent again may be billed twice, and
+#' is counted; the same request timing out twice in a row stops the send); its
+#' row says what it waits for and since when (6-6-1-17).  A job that has had
+#' no reply yet fails at once.
+#'
 #' `tfl_ai_api_jobs()` lists the study's jobs, the newest first (6-6-1-18).
 #' A job whose process has gone without its end written (the PC turned off,
 #' the process killed) is `"stopped"`, never `"running"`.
@@ -123,7 +130,9 @@
 #'   it follows: the rest of it, or the requests its answers change),
 #'   `current` (the request in hand), `log_dir`, `why` (`"expired"`: requests
 #'   stopped because the AWS keys expired; `"other"`; else `NA`) and `reason`
-#'   (the first stopped request's reason).  `tfl_ai_api_stop()`:
+#'   (the first stopped request's reason), `waiting` (`"network"` or `"keys"`
+#'   while the job waits, 6-6-1-17; else `NA`), `waiting_since` and `resent`
+#'   (rounds sent again after a wait).  `tfl_ai_api_stop()`:
 #'   (invisibly) `TRUE` when a job was stopped.
 #' @seealso [tfl_ai_api_run()], [tfl_ai_api_questions()].
 #' @examples
@@ -242,7 +251,14 @@ tfl_ai_api_start <- function(study_dir, requests = NULL, connection = NULL, effo
     st[names(extra)] <- extra
     .ai_api_job_write(log, st)
   }
-  old <- options(tflplanner.ai_api_job = list(log_dir = log, on_request = function(i, out, runs) {
+  # (waiting for the network or new keys: `w` the kind and since when, NULL when it is over)
+  on_wait <- function(w, resent) {
+    st <- .ai_api_job_read(log) %||% st0
+    st["waiting"] <- list(w)
+    st$resent <- as.integer(resent)
+    .ai_api_job_write(log, st)
+  }
+  old <- options(tflplanner.ai_api_job = list(log_dir = log, on_wait = on_wait, on_request = function(i, out, runs) {
     put(out$status, sum(out$n_questions), runs$total %||% 0,
         if (i <= nrow(out)) out$request[i] else NA_character_, why = .ai_api_job_why(out))
   }))
@@ -289,6 +305,8 @@ tfl_ai_api_jobs <- function(study_dir) {
     if (identical(state, "running") && !.ai_api_job_alive(st)) state <- "stopped"
     ct <- function(s) as.integer(st$counts[[s]] %||% 0L)
     one <- function(x) if (is.null(x) || !length(x)) NA_character_ else as.character(x[[1L]])
+    # waiting for the network or new keys (ai_api_wait.R): only a job still running
+    wt <- identical(state, "running")
     data.frame(job = basename(log), state = state, started = one(st$started),
                ended = one(st$ended), n = as.integer(st$n %||% 0L), N = as.integer(st$N %||% 0L),
                ok = ct("ok"), warning = ct("warning"), could_not_fix = ct("could_not_fix"),
@@ -296,6 +314,9 @@ tfl_ai_api_jobs <- function(study_dir) {
                cost_usd = .ai_api_job_cost(log, st$cost_usd), after = one(st$after),
                current = if (identical(state, "running")) one(st$current) else NA_character_,
                log_dir = log, why = one(st$why$kind), reason = one(st$why$text %||% st$reason),
+               waiting = if (wt) one(st$waiting$kind) else NA_character_,
+               waiting_since = if (wt) one(st$waiting$since) else NA_character_,
+               resent = as.integer(st$resent %||% 0L),
                stringsAsFactors = FALSE)
   })
   rows <- Filter(Negate(is.null), rows)
@@ -305,6 +326,7 @@ tfl_ai_api_jobs <- function(study_dir) {
                       could_not_fix = integer(), stopped = integer(), questions = integer(),
                       cost_usd = numeric(), after = character(), current = character(),
                       log_dir = character(), why = character(), reason = character(),
+                      waiting = character(), waiting_since = character(), resent = integer(),
                       stringsAsFactors = FALSE))
   }
   out <- do.call(rbind, rows)

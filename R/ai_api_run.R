@@ -1118,7 +1118,8 @@ print.tfl_ai_api_run <- function(x, ...) {
     .ai_api_json_write(body, paste0(stem, "-request.json"))
     cur$rounds <- round
     runs$current <- cur
-    sent <- tryCatch(.ai_api_send(conn, body), tflplanner_ai_api_error = function(e) e)
+    # (a job waits for the network or new keys: ai_api_wait.R)
+    sent <- .ai_api_send_waiting(conn, body, runs, getOption("tflplanner.ai_api_job"), round)
     if (inherits(sent, "error")) {
       writeLines(enc2utf8(conditionMessage(sent)), paste0(stem, "-error.txt"), useBytes = TRUE)
       cur$reason <- paste(if (identical(sent$stage, "timeout")) "API time-out:" else "API error:",

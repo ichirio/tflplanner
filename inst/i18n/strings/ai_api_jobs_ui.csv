@@ -16,3 +16,6 @@
 "After %s","%s の続き"
 "partly stopped","一部中断"
 "The AWS keys have expired. Put new keys in at ""0 AI settings"", then send the rest: tfl_ai_api_start(..., rest = TRUE).","AWS のキーの有効期限が切れています。「0 AI の設定」で新しいキーを入れてから、残りを送ってください: tfl_ai_api_start(..., rest = TRUE)。"
+"Waiting for the network (since %s)","ネットワークを待っています（%s から）"
+"Waiting for new keys (since %s)","新しいキーを待っています（%s から）"
+" - sent again: %d"," ・再送 %d 回"
