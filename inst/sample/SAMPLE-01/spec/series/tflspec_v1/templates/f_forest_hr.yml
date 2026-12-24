@@ -313,7 +313,8 @@ derive:
   # groups the report stops and names them, SR1413).  Not a filter(): a filter
   # on the group variable would narrow its code list before the other groups
   # are gone
-  cmp_cut: {if: "{compare}", then: ' |> tfl_check_ref("{by}", "{compare}", arg = "compare", what = "comparison group") |> (\(d) d[d[["{by}"]] %in% c("{ref_group}", "{compare}"), , drop = FALSE])()', else: ' |> (\(d, g = setdiff(levels(droplevels(as.factor(d[["{by}"]]))), "{ref_group}")) if (length(g) > 1L) stop("Write the group compared with the control group in `compare`: the groups of {by} in the data are ", paste(c("{ref_group}", g), collapse = ", "), ".", call. = FALSE) else d[d[["{by}"]] %in% c("{ref_group}", g), , drop = FALSE])()'}
+  cmp_cut: {if: "{compare}", then: ' |> tfl_check_ref("{by}", "{compare}", arg = "compare", what = "comparison group") |> (\(d) d[d[["{by}"]] %in% c("{ref_group}", "{compare}"), , drop = FALSE])()', else: ""}
+  cmp_one: {if: "{compare}", then: "", else: ", one_other = TRUE"}
   ref_groups: {value: 'if (length({by})) stats::relevel(droplevels(as.factor({by})), ref = "{ref_group}") else droplevels(as.factor({by}))'}
   cox_formula:
     if: "{strata}"
@@ -333,7 +334,7 @@ data:
     # data: [{id: adtte_sub, where: !r CNSR %in% c(0, 1)}]; `where: !unset` takes
     # this one away.  The step `then` below runs after a report's own `then:`)
     where: [!r 'PARAMCD == "{param}"', !r "{where}"]
-    then: !r 'tfl_check_ref("{by}", "{ref_group}", arg = "ref_group"){cmp_cut} |> dplyr::mutate({by} = {ref_groups})'
+    then: !r 'tfl_check_ref("{by}", "{ref_group}", arg = "ref_group"{cmp_one}){cmp_cut} |> dplyr::mutate({by} = {ref_groups})'
 analysis:
   - id: BIGN
     label: Subjects per group
