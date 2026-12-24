@@ -85,6 +85,12 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
     .review_memo$planner_r <- r0
     r0
   }
+  # (a study whose files did not read is open as last saved, its planner
+  # without a spec: a figure's template and content are in the spec alone,
+  # so "nothing makes it" is not said from files that were not read)
+  if (identical(study$spec$status, "invalid") && is.null(p$spec)) {
+    r <- r[!(r$rule %in% "R06" & r$sheet %in% "design"), , drop = FALSE]
+  }
   more <- list(.rule_d01(study), .rules_fig_ard(study), .rule_p02(study),
                .rules_step_code(study$planner))
   if (inherits(facts, "tfl_data_facts")) {
