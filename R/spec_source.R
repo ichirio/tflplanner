@@ -621,8 +621,9 @@ spec_status <- function(study, home = tflplanner_home()) {
 #' @param home tflplanner's home.
 #' @return `export_spec_files()`: the paths written.
 #'   `preview_spec_import()`: a list -- `parts` (what differs), `labels`,
-#'   `summary` (what changed in each, before and after), `outputs` (the
-#'   reports touched), `problems`, `ok` (no error).
+#'   `summary` (what changed in each, before and after, in a few words),
+#'   `changes` (the same whole: a data frame a file, `place`, `before`,
+#'   `after`), `outputs` (the reports touched), `problems`, `ok` (no error).
 #'   `import_spec_files()`: the study, with `backup` (the folder of the
 #'   copy made before).
 #' @examples
@@ -1008,8 +1009,9 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
     outputs <- union(attr(r, "outputs"), .files_reports(r, parts))
     problems <- rbind(problems, .check_spec(r, outputs))
   }
+  changes <- lapply(stats::setNames(nm = setdiff(parts, .series_part)), function(k) .file_changes(s$path, stage, k))
   summary <- vapply(parts, function(k) {
-    if (k == .series_part) .series_summary(s$path, stage) else .file_summary(s$path, stage, k)
+    if (k == .series_part) .series_summary(s$path, stage) else .file_summary(changes[[k]])
   }, "", USE.NAMES = FALSE)
   if (isTRUE(attr(stage, "levels_kept"))) {
     problems <- rbind(problems, .spec_problems(
@@ -1018,7 +1020,7 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
   }
   kept <- TRUE
   list(parts = parts, labels = .part_labels(parts), outputs = outputs,
-       summary = summary,
+       summary = summary, changes = changes,
        problems = problems, ok = !.has_errors(problems),
        files = attr(stage, "placed"),
        incoming = r, current = s, stage = as.character(stage))
@@ -1070,22 +1072,31 @@ preview_spec_import <- function(study, path, home = tflplanner_home()) {
   names(w)[w %in% files]
 }
 
-# What changed in a definition file between two folders, in a few words: the
-# first places that differ, each before and after ("template: x_label: Time ->
-# Days"), and how many more there are
-.file_summary <- function(a, b, f, most = 3L) {
+# What changed in a definition file between two folders: a row a place, its
+# value before and after (NA: none).  No row, with the attribute `note`, when
+# there is no place to name: a file only one of them has, a text that does
+# not read, a change of comments alone
+.file_changes <- function(a, b, f) {
+  none <- function(note) structure(data.frame(place = character(), before = character(), after = character()),
+                                   note = note)
   have <- file.exists(file.path(c(a, b), f))
-  if (!all(have)) return(sprintf("%s \u2192 %s", tr(if (have[1L]) "in the study" else "none"),
-                                 tr(if (have[2L]) "a new file" else "none")))
+  if (!all(have)) return(none(sprintf("%s \u2192 %s", tr(if (have[1L]) "in the study" else "none"),
+                                      tr(if (have[2L]) "a new file" else "none"))))
   x <- .yaml_leaves(file.path(a, f))
   y <- .yaml_leaves(file.path(b, f))
-  if (is.null(x) || is.null(y)) return(tr("the file's text"))
+  if (is.null(x) || is.null(y)) return(none(tr("the file's text")))
   k <- union(names(x), names(y))
   if (identical(f, .study_file())) k <- setdiff(k, "updated")
   k <- k[!vapply(k, function(n) identical(x[n], y[n]), NA)]
-  if (!length(k)) return(tr("comments, order or form only"))
+  if (!length(k)) return(none(tr("comments, order or form only")))
+  data.frame(place = k, before = unname(x[k]), after = unname(y[k]), stringsAsFactors = FALSE)
+}
+
+# ... in a few words: the first places, and how many more there are
+.file_summary <- function(d, most = 3L) {
+  if (!nrow(d)) return(attr(d, "note"))
   say <- function(v) if (is.na(v)) tr("none") else if (nchar(v) > 40L) paste0(substr(v, 1L, 37L), "...") else v
-  out <- sprintf("%s: %s \u2192 %s", k, vapply(x[k], say, ""), vapply(y[k], say, ""))
+  out <- sprintf("%s: %s \u2192 %s", d$place, vapply(d$before, say, ""), vapply(d$after, say, ""))
   paste(c(utils::head(out, most), if (length(out) > most) sprintf(tr("%d more"), length(out) - most)),
         collapse = "; ")
 }

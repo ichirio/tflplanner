@@ -31,8 +31,9 @@ names them): the files (\code{"spec/outputs/T-14-1-1.yml"}), and \code{"series"}
 \value{
 \code{export_spec_files()}: the paths written.
 \code{preview_spec_import()}: a list -- \code{parts} (what differs), \code{labels},
-\code{summary} (what changed in each, before and after), \code{outputs} (the
-reports touched), \code{problems}, \code{ok} (no error).
+\code{summary} (what changed in each, before and after, in a few words),
+\code{changes} (the same whole: a data frame a file, \code{place}, \code{before},
+\code{after}), \code{outputs} (the reports touched), \code{problems}, \code{ok} (no error).
 \code{import_spec_files()}: the study, with \code{backup} (the folder of the
 copy made before).
 }

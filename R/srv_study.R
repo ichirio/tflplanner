@@ -1857,6 +1857,22 @@
     filename = function() paste0(rv$study$meta$study_id, "_definition_",
                                  format(Sys.time(), "%Y%m%d-%H%M"), ".zip"),
     content = function(file) export_spec_files(rv$study$meta$study_id, file))
+  # a part of the import dialog: the file, what changed in a few words, and
+  # opened, every place with its whole text before and after
+  import_choice <- function(i, pv) {
+    d <- pv$changes[[pv$parts[i]]]
+    val <- function(v) if (is.na(v)) shiny::span(class = "text-muted", t("none")) else v
+    shiny::tagList(
+      shiny::strong(pv$labels[i]),
+      if (!NROW(d)) shiny::div(class = "small", pv$summary[i]) else shiny::tags$details(
+        class = "small",
+        shiny::tags$summary(pv$summary[i]),
+        shiny::tags$table(
+          class = "table table-sm mb-1",
+          shiny::tags$thead(shiny::tags$tr(lapply(c(t("Place"), t("In the study"), t("In the copy")), shiny::tags$th))),
+          shiny::tags$tbody(lapply(seq_len(nrow(d)), function(k) shiny::tags$tr(
+            shiny::tags$td(d$place[k]), shiny::tags$td(val(d$before[k])), shiny::tags$td(val(d$after[k]))))))))
+  }
   # the dialog that follows an import (or a restore): what differs, the
   # parts to take in
   show_import_modal <- function(pv, names) {
@@ -1880,7 +1896,7 @@
       if (is.null(rv$import$backup)) shiny::p(class = "small text-muted mb-2",
                sprintf(t("Read as %s."), paste(pv$files, collapse = ", "))),
       shiny::checkboxGroupInput("import_parts", t("Parts that differ (take in the ones checked): the study's \u2192 the copy's"),
-                                stats::setNames(pv$parts, paste0(pv$labels, ": ", pv$summary)),
+                                choiceValues = pv$parts, choiceNames = lapply(seq_along(pv$parts), import_choice, pv = pv),
                                 selected = pv$parts, width = "100%"),
       shiny::p(class = "small",
                t("A part checked is replaced whole by the copy's version; a part not checked stays as the study has it.")),
