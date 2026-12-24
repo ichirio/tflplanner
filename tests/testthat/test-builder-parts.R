@@ -510,6 +510,7 @@ test_that("a figure's preview reads an ARD that stands, and makes it only when w
   expect_identical(.preview_ard(s2, id, a)$ard$stat, 2L)
   expect_identical(.preview_ard(s, id, modifyList(a, list(id = "T-14-1-1")))$ard$stat, 3L)
   # the study's rows, while they are the definition's as it is now
+  unlink(sub("[.]rds$", "_fig.rds", .meta_file(s, id)))
   local_mocked_bindings(.ard_rows_ready = function(...) TRUE,
                         study_ard_rows = function(...) data.frame(stat = 0L))
   expect_identical(.preview_ard(s, id)$ard$stat, 0L)

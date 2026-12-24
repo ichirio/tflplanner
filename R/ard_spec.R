@@ -626,6 +626,12 @@ study_ard_rows <- function(study, output_id) {
 # the R started ahead (`making`: called first, to say so)
 .preview_ard <- function(study, id, kept = NULL, force = FALSE, making = NULL) {
   print <- .ard_print(study, id)
+  # (one made here is kept in tflplanner's home, as a table's is: an app
+  # started again reads it)
+  file <- tryCatch(sub("[.]rds$", "_fig.rds", .meta_file(study, id)), error = function(e) NA_character_)
+  if (!force && !(identical(kept$id, id) && identical(kept$print, print)) && isTRUE(file.exists(file))) {
+    kept <- tryCatch(readRDS(file), error = function(e) NULL)
+  }
   if (!force && identical(kept$id, id) && identical(kept$print, print) && !is.null(kept$ard)) return(kept)
   a <- NULL
   if (!force) {
@@ -637,7 +643,12 @@ study_ard_rows <- function(study, output_id) {
   }
   if (is.null(a)) {
     if (!is.null(making)) making()
-    a <- .run_ard(study, id, warm = TRUE)
+    a <- c(.run_ard(study, id, warm = TRUE), list(id = id, print = print))
+    if (!is.null(a$ard) && !is.na(file)) {
+      dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
+      tryCatch(saveRDS(a, file), error = function(e) NULL)
+    }
+    return(a)
   }
   c(a, list(id = id, print = print))
 }

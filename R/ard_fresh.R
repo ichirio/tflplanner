@@ -34,13 +34,25 @@
 .installed_now <- function(pkgs) {
   pkgs <- unique(pkgs)
   libs <- .libPaths()
+  # (a package installed or taken away changes its library's folder: with
+  # the same folders, what was read a moment ago stands -- some hundred
+  # files to ask for on Windows, at every report opened)
+  key <- list(pkgs, libs, .came_at(libs))
+  now <- as.numeric(Sys.time())
+  for (x in .installed_cache$read) {
+    if (now - x$time < 300 && identical(x$key, key)) return(x$value)
+  }
+  value <- .installed_read(pkgs, libs)
+  .installed_cache$read <- utils::head(c(list(list(key = key, time = now, value = value)),
+                                         .installed_cache$read), 12L)
+  value
+}
+.installed_read <- function(pkgs, libs) {
   # (every place at once: a file's times asked for one at a time are slow on
   # Windows)
   f <- outer(libs, pkgs, function(l, p) file.path(l, p, "DESCRIPTION"))
   at <- matrix(.came_at(as.vector(f)), nrow = length(libs))
-  # (asked again with nothing installed since: the same answer)
-  for (x in .installed_cache$asked) if (identical(x$f, f) && identical(x$at, at)) return(x$value)
-  value <- do.call(rbind, lapply(seq_along(pkgs), function(k) {
+  do.call(rbind, lapply(seq_along(pkgs), function(k) {
     i <- which(!is.na(at[, k]))[1L]
     if (is.na(i)) {
       return(data.frame(package = pkgs[[k]], version = NA_character_, built = NA_character_,
@@ -58,8 +70,6 @@
     }
     .installed_cache[[key]]
   }))
-  .installed_cache$asked <- utils::head(c(list(list(f = f, at = at, value = value)), .installed_cache$asked), 12L)
-  value
 }
 
 # The packages an R code names: pkg::fn, library(pkg), requireNamespace("pkg")

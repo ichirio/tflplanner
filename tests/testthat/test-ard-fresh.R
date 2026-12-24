@@ -99,9 +99,14 @@ test_that("a preview's ARD, a table's and a figure's, is outdated after each thi
     n <- made
     expect_identical(.preview_ard(s, id, kept), kept, info = id)
     expect_identical(made, n, info = id)
+    # (... also by an app started again: it is kept in the home)
+    expect_identical(.preview_ard(s, id)$ard, kept$ard, info = id)
+    expect_identical(made, n, info = id)
     changed <- function(what, study = s) {
       expect_identical(ard_preview_state(study, id, meta = list(print = print)), "outdated",
                        info = paste(id, what))
+      # (the kept file holds the last change's)
+      unlink(sub("[.]rds$", "_fig.rds", .meta_file(s, id)))
       n <- made
       .preview_ard(study, id, kept)
       expect_identical(made, n + 1L, info = paste(id, what))
@@ -171,4 +176,23 @@ test_that("a function of the study's series changed: no ARD made with it before 
   expect_false(.run_ard_same(s, a_table, root))
   expect_false(identical(.ard_print(s, a_table), print))
   expect_false(.work_ard_same(s, a_table))
+})
+
+test_that("a package installed while the app runs is seen at once", {
+  lib <- tempfile("lib")
+  dir.create(file.path(lib, "ownpkg"), recursive = TRUE)
+  put <- function(v) writeLines(c("Package: ownpkg", paste("Version:", v), "Built: R 4.6.1; ; 2026-12-25; unix"),
+                                file.path(lib, "ownpkg", "DESCRIPTION"))
+  put("1.0")
+  old <- .libPaths()
+  on.exit(.libPaths(old), add = TRUE)
+  .libPaths(c(lib, old))
+  expect_identical(.installed_now("ownpkg")$version, "1.0")
+  # (as R CMD INSTALL does: a new folder in the library)
+  Sys.sleep(1.1)
+  unlink(file.path(lib, "ownpkg"), recursive = TRUE)
+  expect_true(is.na(.installed_now("ownpkg")$version))
+  dir.create(file.path(lib, "ownpkg"))
+  put("1.1")
+  expect_identical(.installed_now("ownpkg")$version, "1.1")
 })
