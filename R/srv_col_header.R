@@ -781,6 +781,16 @@
     rv$ver
     p <- rv$p
     info <- report_info(p, id)
+    # a page value the report's program would stop on: said in place of the
+    # sample, which would look as if it were made with it
+    bad <- .pgs_problems(.pgs_spec(p), id, info$type, pg_typed_of(id))
+    if (length(bad)) {
+      return(shiny::div(
+        class = "alert alert-danger py-2 small",
+        shiny::strong(t("The page cannot be made from: ")),
+        paste(vapply(bad, function(x) paste0(t(x$field$label), " (", x$field$arg, ")"), ""),
+              collapse = ", ")))
+    }
     body <- if (identical(info$type, "table")) {
       pv <- page_table()
       if (!on_page() || !identical(pv$id, id)) pv <- tryCatch(preview_now(), error = function(e) NULL)

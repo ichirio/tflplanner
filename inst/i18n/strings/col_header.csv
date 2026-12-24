@@ -36,3 +36,4 @@
 "normalize_ard() stopped:","normalize_ard() が止まりました:"
 "The table is shown without it.","Table はそのパートを除いて表示しています。"
 "The part %s stopped: %s","部分 %s でエラーになりました: %s"
+"The page cannot be made from: ","次の値ではページを作れません："
