@@ -104,3 +104,49 @@ test_that("a template report's card left out by its param is in the template car
   # (total's own line; the risk difference cards stay out, risk_diff off)
   expect_false(grepl("not placed: total", as.character(.tpl_conditions_ui(d2)), fixed = TRUE))
 })
+
+test_that("a condition on a name the template makes says the arguments it stands on, never the name", {
+  skip_if_not_installed("tflspec")
+  tp <- "tflspec_v1/t_hierarchy"
+  # (hierarchy_rd_on: {if: "{ref_group}"} -- the argument is said, not the made name)
+  expect_identical(.when_args("hierarchy_rd_on", tp), list(kind = "derived", args = "ref_group"))
+  expect_identical(.when_args("total", tp), list(kind = "arg", args = "total"))
+  nm <- .when_not_placed("hierarchy_rd_on", NULL, template = tp)
+  expect_match(nm, "ref_group", fixed = TRUE)
+  expect_false(grepl("hierarchy_rd_on", nm, fixed = TRUE))
+  ja <- .when_not_placed("hierarchy_rd_on", NULL, function(x) tr(x, "ja"), template = tp)
+  expect_false(grepl("hierarchy_rd_on", ja, fixed = TRUE))
+  expect_match(ja, "ref_group", fixed = TRUE)
+  expect_false(grepl("hierarchy_rd_on", .when_label("hierarchy_rd_on", TRUE, template = tp), fixed = TRUE))
+  # a name that cannot be followed: said without a name
+  expect_identical(.when_not_placed("no_such_name", NULL, template = tp), "not placed on its condition")
+})
+
+test_that("no condition of any series template holds a name that is not an argument", {
+  skip_if_not_installed("tflspec")
+  tpls <- paste0("tflspec_v1/", sub("[.]yml$", "", list.files(file.path(tflspec::tfl_series_dir("tflspec_v1"), "templates"))))
+  whens <- function(x) {
+    if (!is.list(x)) return(character())
+    own <- x[["when"]]
+    own <- if (is.character(own)) sub("^\\{(.*)\\}$", "\\1", own) else if (is.list(own)) names(own)
+    c(own, unlist(lapply(x, whens), use.names = FALSE))
+  }
+  n <- 0L
+  for (tp in tpls) {
+    def <- tryCatch(tflspec:::.tpl_def(tp, NULL), error = function(e) NULL)
+    if (!is.list(def)) next
+    args <- names(.tpl_params(tp))
+    for (p in unique(whens(def[c("content", "data", "analysis")]))) {
+      txt <- c(.when_label(p, TRUE, template = tp), .when_not_placed(p, NULL, template = tp), .when_not_placed(p, FALSE, template = tp),
+               .when_label(p, TRUE, function(x) tr(x, "ja"), template = tp), .when_not_placed(p, NULL, function(x) tr(x, "ja"), template = tp))
+      if (!p %in% args) {
+        expect_false(any(grepl(p, txt, fixed = TRUE)), info = paste(tp, p))
+      }
+      # every name in a bracket (a heading's "(name)") is an argument
+      br <- unlist(regmatches(txt, gregexpr("(?<=\\()[a-z][a-z0-9_]*(?=\\))", txt, perl = TRUE)))
+      expect_true(all(br %in% args), info = paste(tp, p, paste(setdiff(br, args), collapse = ",")))
+      n <- n + 1L
+    }
+  }
+  expect_gt(n, 20L)
+})

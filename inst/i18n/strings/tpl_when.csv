@@ -9,3 +9,7 @@
 "on","オン"
 "off","オフ"
 "This card is placed only when the condition holds.","このカードは、条件を満たすときだけ置きます。"
+"only when the condition on %s holds","%s の条件を満たすときだけ"
+"placed on a condition","条件で置く"
+"not placed: the condition on %s is not met","置いていません（%s の条件を満たさない）"
+"not placed on its condition","条件を満たさないので置いていません"

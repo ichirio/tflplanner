@@ -37,6 +37,41 @@
   .tpl_arg_heading(prm %||% list(name = param), t)
 }
 
+# What a condition's name stands for in a template: its own argument ("arg"),
+# or a name the template's `derive:` makes ("derived": the arguments it is made
+# of, followed through other derived names; "none" when they cannot be
+# followed).  A condition may name either (`when: "{use_palette}"`).  NULL when
+# the template is not known.
+.when_args <- function(param, template = NULL) {
+  if (is.null(template)) return(NULL)
+  prm <- tryCatch(names(.tpl_params(template)), error = function(e) character())
+  if (param %in% prm) return(list(kind = "arg", args = param))
+  def <- tryCatch(tflspec:::.tpl_def(template, .tpl_study_dir()), error = function(e) NULL)
+  der <- if (is.list(def)) def[["derive"]]
+  args <- character()
+  seen <- character()
+  walk <- function(nm) {
+    if (nm %in% seen) return(invisible())
+    seen <<- c(seen, nm)
+    e <- der[[nm]]
+    # (a made value stands on what its `if:` asks, else on all it holds)
+    s <- unlist(if (is.list(e) && !is.null(e[["if"]])) e[["if"]] else e, use.names = FALSE)
+    s <- if (is.character(s)) s else character()
+    tok <- unique(unlist(regmatches(s, gregexpr("(?<=\\{)[A-Za-z_][A-Za-z0-9_.]*(?=\\})", s, perl = TRUE))))
+    for (k in tok) {
+      if (k %in% prm) args <<- c(args, k) else if (k %in% names(der)) walk(k)
+    }
+  }
+  if (param %in% names(der)) walk(param)
+  args <- unique(args)
+  if (length(args)) list(kind = "derived", args = args) else list(kind = "none", args = character())
+}
+
+# The arguments of a condition as the card says them: headings, ", " between
+.when_args_text <- function(args, template, t = identity) {
+  paste(vapply(args, .when_param_text, "", template = template, t = t), collapse = ", ")
+}
+
 # The step a param is filled in, as the steps are named ("2 analysis"), when
 # it is not the step the condition is shown in (`part`); NULL when it is, or
 # when it is not known
@@ -54,6 +89,12 @@
 # on", with the step the param is in when it is another (`part`, the step
 # shown): "... is on (2 analysis)"
 .when_label <- function(param, expect, t = identity, template = NULL, part = NULL) {
+  w <- .when_args(param, template)
+  if (!is.null(w) && !identical(w$kind, "arg")) {
+    # (a name the template made: never said; the arguments it stands on are)
+    if (!length(w$args)) return(t("placed on a condition"))
+    return(sprintf(t("only when the condition on %s holds"), .when_args_text(w$args, template, t)))
+  }
   nm <- .when_param_text(param, template, t)
   ex <- unlist(expect)
   lab <- if (is.logical(ex) && length(ex) == 1L && !is.na(ex)) {
@@ -70,6 +111,15 @@
 # Why an item is not there, its state first: "not placed: Total column
 # (total) is off"
 .when_not_placed <- function(param, value, t = identity, template = NULL) {
+  w <- .when_args(param, template)
+  if (!is.null(w) && !identical(w$kind, "arg")) {
+    if (!length(w$args)) return(t("not placed on its condition"))
+    # (what it stands on has no value: said so, as for an argument)
+    if (is.na(.when_value_text(value, t))) {
+      return(sprintf(t("not placed: %s has no value"), .when_args_text(w$args, template, t)))
+    }
+    return(sprintf(t("not placed: the condition on %s is not met"), .when_args_text(w$args, template, t)))
+  }
   nm <- .when_param_text(param, template, t)
   v <- .when_value_text(value, t)
   if (is.na(v)) return(sprintf(t("not placed: %s has no value"), nm))
