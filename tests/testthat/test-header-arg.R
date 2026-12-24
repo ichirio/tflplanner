@@ -70,6 +70,33 @@ test_that("an edited header follows the columns: a line for a new variable, none
   }))
 })
 
+test_that("a header taken away ((none), !unset) is not drawn as the automatic one, and comes back", {
+  skip_on_cran()
+  home <- local_home()
+  s <- header_study(home)
+  suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
+    rv <- session$userData$rv
+    session$setInputs(target = "T-HDR", nav = "make", step = "content", content_nav = "content")
+    args <- function() .tpl_of(rv$p, "T-HDR")$args
+    said <- function() paste(as.character(output$tpl_tflspec_v1_t_summary__col_header__hdr$html), collapse = "")
+    expect_no_match(said(), "No header is written: the table prints its column names.", fixed = TRUE)
+    # the "(none)" button (its script says <id>__none, R/none_unset.R)
+    session$setInputs(tpl_tflspec_v1_t_summary__col_header__none = TRUE)
+    expect_true(.is_unset(args()$col_header))
+    f <- .header_arg_read(rv$p, "T-HDR", args()$col_header)
+    expect_true(f$none)
+    expect_false(f$edited)
+    expect_match(said(), "No header is written: the table prints its column names.", fixed = TRUE)
+    # another argument changed: still none
+    session$setInputs(tpl_tflspec_v1_t_summary__by = c("TRT01A", "SEX"))
+    expect_true(.is_unset(args()$col_header))
+    # back to the automatic one
+    session$setInputs(tpl_revert = "col_header")
+    expect_null(args()$col_header)
+    expect_no_match(said(), "No header is written: the table prints its column names.", fixed = TRUE)
+  }))
+})
+
 test_that("a template with no automatic header (a company's own, an older copy): the plain table of cells", {
   skip_on_cran()
   home <- local_home()
