@@ -160,7 +160,7 @@ test_that(".fig_ard_why reads the figure's own run folder, the working files wit
   local_home()
   s <- lr_study("LR7")
   testthat::local_mocked_bindings(
-    .fig_ard_need = function(p, output_id) "DM")
+    .fig_ard_reads = function(p, output_id, ...) "DM")
   h <- .ard_hash_now(s, "DM")
   t0 <- Sys.time() + 600  # after the study's files were written, as a real run is
   # F1's run made DM's ARD from the definition now, F2's from an earlier one

@@ -181,6 +181,11 @@ preview_figure <- function(study, output_id, max_px = NULL) {
   owd <- setwd(tmp)
   on.exit(setwd(owd), add = TRUE)
   e <- new.env(parent = .helpers_env(globalenv()))
+  # (the program's setup sets the study's options -- warn, the rounding,
+  # the tokens: the app's as they were afterwards, as preview_listing()
+  # leaves them)
+  opts <- options()
+  on.exit(.restore_options(opts), add = TRUE)
   # the days in a month ... as the study's setup sets them
   u <- .study_time_units(study$path)
   for (k in names(u)) assign(k, u[[k]], envir = e)
