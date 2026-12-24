@@ -33,9 +33,9 @@ test_that("one review for the app: the tab, the counts in the picker and the rep
     session$elapse(2100)
     r <- review_now()
     expect_s3_class(r, "tfl_review")
-    # T2: no title, no analyses; L1: no columns; ADSL: no file (D01);
+    # T2: no analyses; L1: no columns; ADSL: no file (D01);
     # T1: SEX grouped by TRT01A and analysing it (A06)
-    expect_true(all(c("R01", "R06", "D01", "A06") %in% r$rule))
+    expect_true(all(c("R06", "D01", "A06") %in% r$rule))
     # the report head: T1's counts, each a way to the tab
     session$setInputs(nav = "make", target = "T1")
     h <- output$report_head$html
@@ -43,7 +43,11 @@ test_that("one review for the app: the tab, the counts in the picker and the rep
     expect_match(h, "to check", fixed = TRUE)
     # the Review tab: the levels with their counts, the table, the study's
     # rows chosen in its picker
+    # (opened, nothing is checked: said, till its button is pressed, 4-2-1-2-3)
     session$setInputs(nav = "review")
+    expect_null(session$userData$check_now())
+    expect_match(output$`review-empty`$html, "Not checked yet", fixed = TRUE)
+    session$setInputs(`review-light` = 1)
     tb <- output$`review-table`
     expect_match(tb, "SEX", fixed = TRUE)
     session$setInputs(`review-levels` = "error")
@@ -54,6 +58,47 @@ test_that("one review for the app: the tab, the counts in the picker and the rep
     expect_match(output$`review-table`, "SEX", fixed = TRUE)
     # its picker: T1 only (L1's no columns not among them)
     expect_false(grepl("L1", output$`review-table`, fixed = TRUE))
+  })
+})
+
+test_that("the Check tab keeps the last check with its time; an edit since is said, and checked when asked (4-2-1-2-3)", {
+  local_home()
+  new_study("RV", planner = .rv_ui_study())
+  shiny::testServer(server_for("RV"), {
+    rv <- session$userData$rv
+    check_now <- session$userData$check_now
+    session$setInputs(nav = "make", target = "T1")
+    session$elapse(2100)
+    session$setInputs(nav = "review")
+    # a report's count clicked: its items at once, nothing checked
+    session$setInputs(review_goto = list(id = "T1", level = "check"))
+    expect_true("A06" %in% check_now()$rule)
+    expect_identical(unique(check_now()$output_id), "T1")
+    expect_match(output$`review-empty`$html, "Not checked yet", fixed = TRUE)
+    session$setInputs(`review-light` = 1)
+    a <- check_now()
+    expect_true(all(c("A06", "D01") %in% a$rule))
+    expect_match(output$`review-facts`$html, "Last check: [0-9]{4}-")
+    expect_no_match(output$`review-facts`$html, "changed since")
+    # mended: the marks follow by themselves, the last check stays, and says so
+    an <- rv$p$ard$analyses
+    an$variables[an$analysis_id == "SEX"] <- "SEX"
+    rv$p$ard$analyses <- an
+    session$flushReact()
+    session$elapse(2100)
+    expect_false("A06" %in% session$userData$review_now()$rule)
+    session$setInputs(nav = "make")
+    session$setInputs(nav = "review")
+    expect_identical(check_now(), a)
+    expect_match(output$`review-facts`$html, "changed since", fixed = TRUE)
+    # (its count clicked: the items it has now, the others as checked)
+    session$setInputs(review_goto = list(id = "T1", level = "check", n = 2))
+    expect_false("A06" %in% check_now()$rule)
+    expect_true("D01" %in% check_now()$rule)
+    expect_match(output$`review-facts`$html, "changed since", fixed = TRUE)
+    session$setInputs(`review-light` = 2)
+    expect_false("A06" %in% check_now()$rule)
+    expect_no_match(output$`review-facts`$html, "changed since")
   })
 })
 
@@ -102,7 +147,7 @@ test_that("a click on an item goes to it: the report, the page, the tabs, the gr
     jump(row)
     session$flushReact()
     # a click on the tab's item goes there (every click)
-    session$setInputs(nav = "review")
+    session$setInputs(nav = "review", `review-light` = 1)
     session$setInputs(`review-table_cell_clicked` = list(row = 1L, col = 3L, value = "x"))
     session$setInputs(`review-table_cell_clicked` = list(row = 1L, col = 3L, value = "x"))
     expect_identical(session$userData$rv$p$outputs$output_id[1], "T1")
@@ -167,10 +212,10 @@ test_that("a tab opened: drawn first, the review's counts '...' till the next tu
     # (the flush that draws the tab: no review in it, its counts waiting)
     session$setInputs(nav = "outputs")
     expect_identical(n, 0L)
-    expect_match(output$`rp-list`$html, "The review is being made", fixed = TRUE)
+    expect_match(output$`rp-list`$html, "The reports are being checked", fixed = TRUE)
     # the next turn: made, and the counts are its own
     session$elapse(100)
     expect_gt(n, 0L)
-    expect_no_match(output$`rp-list`$html, "The review is being made", fixed = TRUE)
+    expect_no_match(output$`rp-list`$html, "The reports are being checked", fixed = TRUE)
   })
 })

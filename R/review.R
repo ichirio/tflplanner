@@ -74,8 +74,11 @@ study_review <- function(study, output_id = NULL, data = c("cached", "read", "no
   }
   p <- study$planner
   # (the same definition and facts as last time -- a save, its status
-  # refreshed -- the same rows, #417)
-  key <- list(.planner_body(p), facts, tflplanner_language())
+  # refreshed -- the same rows, #417.  The definition is the planner AND
+  # the spec it carries: the rules read the reports' templates and content
+  # there, and a study whose file does not read opens with its last
+  # planner and a spec without them)
+  key <- list(.planner_body(p), p$spec, facts, tflplanner_language())
   r <- if (identical(.review_memo$planner_key, key)) .review_memo$planner_r else {
     r0 <- .review_planner(p, facts)
     .review_memo$planner_key <- key
@@ -133,13 +136,50 @@ review_problems <- function(x, output_id = NULL, facts = NULL,
   spec <- c(.review_page_unset(p$sheets), list(study = if (length(st)) st))
   spec$study <- spec$study %||% NULL
   r <- tflspec::tfl_review_spec(spec = spec, ard = p$ard, listings = p$lf)
-  r <- .review_with_data(r, .review_data_rows(spec, p$ard, p$lf, facts), facts)
+  r <- .review_with_data(r, .review_data_rows(spec, p$ard, p$lf, facts, .review_coded(p)),
+                         facts)
   r <- .review_study_cells(r, p)
   # (a figure with analyses -- its template's or its own -- is no table:
   # tflspec's table rules, T09 the column key ..., are not about it, as in
   # the AI review)
   r <- .ai_no_table_rules_on_figures(r, .review_figure_ids(p))
-  .review_bind(list(r, .rules_report_list(p), .rules_ard_list(p)))
+  .review_bind(list(r, .rules_report_list(p), .rules_ard_list(p), .rules_study_codes(p)))
+}
+
+# The reports whose own code may make columns their definition does not say:
+# `step` a data or content step of their own code, `rework` a Rework
+.review_coded <- function(p) {
+  ids <- p$outputs$output_id %||% character()
+  proc <- p$outputs$process_code %||% rep(NA_character_, length(ids))
+  list(step = ids[vapply(ids, function(id)
+         .is_code_step(p, id, "data") || .is_code_step(p, id, "content"), NA)],
+       rework = ids[!is.na(proc)])
+}
+
+# C04: a report's own code list with a code the study's list of the same
+# name (spec/defaults.yml `codelists:`) does not have.  A variable the study
+# has no list of, and a list that is the study's ({list: ...}, its `list`
+# cell), have nothing to differ from
+.rules_study_codes <- function(p) {
+  cl <- .codelists_of_reports(p$sheets$codelists)
+  study <- p$spec$study$codelists
+  if (is.null(cl) || !nrow(cl) || !length(study)) return(NULL)
+  ref <- cl$list %||% rep(NA_character_, nrow(cl))
+  cl <- cl[!is.na(cl$variable) & !is.na(cl$value) & (is.na(ref) | !nzchar(trimws(ref))) &
+             cl$output_id %in% p$outputs$output_id, , drop = FALSE]
+  out <- list()
+  for (i in which(!duplicated(cl[c("output_id", "variable")]))) {
+    o <- cl$output_id[i]
+    v <- cl$variable[i]
+    s <- study[[v]]
+    # (codes with labels: the codes are the names)
+    codes <- as.character(names(s) %||% unname(s))
+    if (!length(codes)) next
+    if (length(setdiff(cl$value[cl$output_id == o & cl$variable == v], codes))) {
+      out[[length(out) + 1L]] <- .rv_row("C04", o, "codelists", v, "value", args = c(v, o))
+    }
+  }
+  .review_bind(out)
 }
 
 # The study's figures, by their report rows' type
@@ -819,13 +859,47 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
   facts
 }
 
-# A reader of whether a report's page shows its title by a token: the
-# study's header or titles band prints {OUTPUT_TITLE} (the report's label)
-# and the report has one -- though no title line is written out.  The
+# A reader of whether a report's page prints a title of its own.  The report
+# is read resolved, with its template and the study's page, as its program
+# is: its tokens then have OUTPUT_TITLE when a line of the page prints it,
+# and its titles are the ones the program writes.  The sheets hold neither
+# for a study whose header is its series' page.  A report with no label
+# prints its template's ("Standard table look"): no title of its own.
+.title_token_reader <- function(p) {
+  from_sheets <- .title_token_sheets(p)
+  sp <- tryCatch(.code_spec(p), error = function(e) NULL)
+  title <- function(o, labelled) {
+    r <- .resolved_last(o, sp$study)
+    lines <- as.character(unlist(lapply(unclass(r$page$titles), unlist)))
+    if (any(!is.na(lines) & nzchar(trimws(lines)) & !grepl("{OUTPUT_TITLE}", lines, fixed = TRUE))) {
+      return(TRUE)
+    }
+    if (!labelled) return(FALSE)
+    v <- tflspec::tfl_report_tokens(r, study = sp$study)["OUTPUT_TITLE"]
+    !is.na(v) && nzchar(trimws(v))
+  }
+  # (resolving takes most of the time: the reports of one template, page and
+  # tokens print a title or not together -- one of them is resolved)
+  seen <- list()
+  function(id) {
+    o <- sp$outputs[[id]]
+    if (is.null(o)) return(from_sheets(id))
+    labelled <- is.character(o$label) && any(!is.na(o$label) & nzchar(trimws(o$label)))
+    like <- list(labelled, o$kind, o$template$name, o$page, o$tokens)
+    for (k in seen) if (identical(k$like, like)) return(k$title)
+    v <- tryCatch(title(o, labelled), error = function(e) NULL)
+    if (is.null(v)) return(from_sheets(id))
+    seen[[length(seen) + 1L]] <<- list(like = like, title = v)
+    v
+  }
+}
+
+# The same from the sheets alone, for a planner with no spec: the study's
+# header or titles band prints {OUTPUT_TITLE} and the report has one.  The
 # bands are read once and the spec object made once (at most), not per
 # report: a review reads every report.  ({OUTPUT_LABEL} is the report's
 # number, made from its id when blank: not a title.)
-.title_token_reader <- function(p) {
+.title_token_sheets <- function(p) {
   says <- any(vapply(c("header", "titles"), function(band) {
     d <- .study_band(p, band)
     !is.null(d) && nrow(d) > 0L &&

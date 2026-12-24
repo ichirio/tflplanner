@@ -585,6 +585,8 @@
   # its default, another template's are all written.
   # (`edited`: the argument it is an edit of)
   tpl_write <- function(id, args, name = NULL, redraw = TRUE, population = NULL, edited = NULL) {
+    fit <- .header_args_fitted(rv$p, id, args, name %||% .tpl_of(rv$p, id)$name)
+    args <- fit$args
     p2 <- guarded({
       p <- .spec_in_step(rv$p)
       full <- .report_is_full(p, id)
@@ -593,6 +595,10 @@
       .write_report_population(p, id, population, output = o)
     })
     if (is.null(p2)) return(invisible(FALSE))
+    if (length(fit$added)) notify(sprintf(t("The column header has a line for %s now."), paste(fit$added, collapse = ", ")))
+    if (length(fit$removed)) {
+      notify(sprintf(t("The column header's line of %s is taken out."), paste(fit$removed, collapse = ", ")))
+    }
     rv$p <- p2
     rv$bver <- rv$bver + 1L
     rv$status_ver <- rv$status_ver + 1L
@@ -714,9 +720,6 @@
         utils::tail(rbind(keep, data.frame(v = as_key(shown), t = now)), 5L),
         part = .tpl_arg_section(name, a))
     } else tpl_undrawn()
-    # (a soft warning: the value is kept)
-    msg <- if (!is.null(val) && a %in% .tpl_header_checked) .tpl_header_problem(val, a)
-    if (!is.null(msg)) notify(t(msg), "warning")
   }
   tpl_observe <- function(name, prm) {
     for (a in names(prm)) {

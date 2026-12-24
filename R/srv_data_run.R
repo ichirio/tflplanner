@@ -58,7 +58,7 @@
     r <- input$hot_ard_datasets_select$select$r
     d <- ds_sub()
     nm <- if (length(r) == 1L && !is.na(r) && r >= 1L && r <= nrow(d)) d$dataset[r]
-    .data_preview_title(nm)
+    .data_preview_title(nm, t)
   })
   output$data_dim <- shiny::renderUI({
     # nothing chosen yet: say how to see one (a blank card looked broken)
@@ -100,21 +100,33 @@
     v <- data.frame(
       a = d$output_id, b = t(unname(.type_labels[d$type])),
       c = t(unname(.ard_state_labels[word])),
-      d = ifelse(word == "built" & !is.na(d$rtf), d$rtf, ""),
-      e = ifelse(word == "built", "", paste0(t(unname(.status_labels[d$status])),
-                                             .why_text(d$why %||% rep("", nrow(d)), t))),
+      d = .run_when(d, word, isTRUE(app_local()), t),
+      e = .run_why(d, word, t),
       f = paste0(d$program, ifelse(d$program_state %in% "edited",
                                    paste0(" (", t("edited by hand"), ")"), "")),
       stringsAsFactors = FALSE)
     names(v) <- t(c("Report ID (output_id)", "Type", "State", "When", "Why", "Program"))
     v$.key <- .report_search_keys(shiny::isolate(picker_rows()), d$output_id)
     DT::formatStyle(
-      .dt(v, selection = "multiple",
+      .dt(v, selection = "multiple", escape = -(4:5),
           columnDefs = list(list(visible = FALSE, targets = ncol(v) - 1L)),
           search = list(search = .report_dt_search(shiny::isolate(input$status_q)))),
       names(v)[3L],
       color = DT::styleEqual(t(unname(.ard_state_labels)),
                              c("#15803d", "#b45309", "#6b7280", "#b91c1c")))
+  })
+  # a report's Open: the RTF its latest good run made, in this computer's
+  # program for it
+  shiny::observeEvent(input$status_open, {
+    if (!isTRUE(app_local())) return()
+    d <- status()
+    f <- d$rtf_path[match(input$status_open, d$output_id)]
+    if (is.na(f) || !file.exists(f)) {
+      return(notify(sprintf(t("The run's file of %s is no longer there: %s"), input$status_open,
+                            if (is.na(f)) "-" else f), "warning"))
+    }
+    why <- .ai_open_file(normalizePath(f), getOption("tflplanner.open_folder", .external_browser))
+    if (!is.null(why)) notify(sprintf(t("The RTF could not be opened (%s): it is %s"), why, f), "warning")
   })
   selected_status <- shiny::reactive({
     d <- status()
@@ -123,9 +135,27 @@
     if (!length(i) && !is.null(current())) i <- match(current(), d$output_id)
     d[stats::na.omit(i), , drop = FALSE]
   })
+  # the log shows what was clicked last: a row chosen in one of the two
+  # tables clears the other's choice (a choice cleared says nothing: no loop)
+  log_from <- shiny::reactiveVal("batches")
+  shiny::observeEvent(input$status_rows_selected, {
+    log_from("status")
+    DT::selectRows(DT::dataTableProxy("batches"), NULL)
+  })
+  shiny::observeEvent(input$batches_rows_selected, {
+    log_from("batches")
+    DT::selectRows(DT::dataTableProxy("status"), NULL)
+  })
+  # (whose log it is: the run folder's, or the report's)
+  output$log_title <- shiny::renderText({
+    bi <- input$batches_rows_selected
+    of <- if (length(bi) && log_from() == "batches") batches()$batch[bi] else
+      utils::tail(selected_status()$output_id, 1L)
+    if (length(of)) sprintf(t("Log: %s"), of[1L]) else t("Log")
+  })
   output$log <- shiny::renderText({
     bi <- input$batches_rows_selected
-    if (length(bi)) {
+    if (length(bi) && log_from() == "batches") {
       b <- batches()[bi, , drop = FALSE]
       info <- file.path(b$path, "batch.txt")
       run <- file.path(b$path, "run.csv")
@@ -138,7 +168,8 @@
               "note")], right = FALSE, row.names = FALSE))),
         collapse = "\n"))
     }
-    d <- selected_status()
+    # (of several rows chosen, the one chosen last)
+    d <- utils::tail(selected_status(), 1L)
     rv$status_ver
     if (!nrow(d)) {
       return(t("Choose a report to see what its last preview printed, or a run folder to see its run."))
@@ -147,8 +178,11 @@
       if (is.na(f)) return(sprintf(t("%s has not been run yet."),
                                    d$output_id[1L]))
     }
-    paste(utils::tail(readLines(f, warn = FALSE, encoding = "UTF-8"), 300L),
-          collapse = "\n")
+    x <- readLines(f, warn = FALSE, encoding = "UTF-8")
+    # (the cause is at the end of a long log: its error lines first)
+    err <- .log_error_lines(x)
+    paste(c(if (length(err)) c(t("Errors in this log:"), err, "", strrep("-", 40L)),
+            utils::tail(x, 300L)), collapse = "\n")
   })
   # a new copy of the sample: its official run (the ARD and the reports)
   # in the background, as the Runs tab starts one; the app stays usable and
@@ -1063,9 +1097,36 @@
   .srv_keep(environment())
 }
 
-# the Data tab's preview header: "Preview", or "Preview: ADSL" with the name
-.data_preview_title <- function(name = NULL) {
+# the Data tab's preview header: "Preview", or "Preview: ADSL" with the name (`t` the translator)
+.data_preview_title <- function(name = NULL, t = tr) {
   name <- trimws(as.character(name))
   if (length(name) != 1L || is.na(name) || !nzchar(name)) return(t("Preview"))
   sprintf(t("Preview: %s"), name)
+}
+
+# The Run tab's Why: what makes a report no finished one; of a failed run its
+# first error line, cut to the column, whole on hover (nothing when it said
+# none: the state says it failed).  HTML
+.run_why <- function(d, word, t) {
+  esc <- function(x) htmltools::htmlEscape(x, attribute = TRUE)
+  say <- esc(paste0(t(unname(.status_labels[d$status])), .why_text(d$why %||% rep("", nrow(d)), t)))
+  line <- trimws(sub("\n.*", "", ifelse(is.na(d$error), "", d$error)))
+  cut <- sprintf('<span class="d-inline-block text-truncate align-bottom" style="max-width: 22em;" title="%s">%s</span>',
+                 esc(ifelse(is.na(d$error), "", d$error)), esc(line))
+  ifelse(word == "built", "", ifelse(d$status %in% "error", ifelse(nzchar(line), cut, ""), say))
+}
+
+# The Run tab's When: the time of the run a report was made by, an outdated
+# one's too, and on this computer (`local`) a link that opens its RTF.  A
+# report whose last run failed has none.  HTML
+.run_when <- function(d, word, local, t) {
+  has <- word %in% c("built", "outdated") & !is.na(d$rtf)
+  open <- local & has & !is.na(d$rtf_path) & file.exists(ifelse(is.na(d$rtf_path), "", d$rtf_path))
+  # (DT chooses a row on mousedown: the link keeps it to itself)
+  link <- sprintf(paste0('<a href="#" class="ms-2 rp-run-open" title="%s" onmousedown="event.stopPropagation();" ',
+                         'onclick="event.stopPropagation(); Shiny.setInputValue(\'status_open\', this.dataset.id, ',
+                         '{priority: \'event\'}); return false;" data-id="%s">%s</a>'),
+                  htmltools::htmlEscape(t("Open the RTF of this run"), attribute = TRUE),
+                  htmltools::htmlEscape(d$output_id, attribute = TRUE), htmltools::htmlEscape(t("Open")))
+  paste0(ifelse(has, sprintf('<span class="text-nowrap">%s</span>', d$rtf), ""), ifelse(open, link, ""))
 }

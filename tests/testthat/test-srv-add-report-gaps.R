@@ -253,21 +253,10 @@ test_that("a template card: an edit is written, a value just replaced is not an 
     session$setInputs(tpl_revert = "missing_label")
     expect_identical(own_args(rv$p, "T-ZZ-6"), list(by = "TRT01A"))
     # Revert of an argument the report does not give, an empty field for one it does not give: nothing
-    session$setInputs(tpl_revert = "total", tpl_tflspec_v1_t_shift__post_header = "")
+    session$setInputs(tpl_revert = "total", tpl_tflspec_v1_t_shift__missing_label = "")
     expect_identical(own_args(rv$p, "T-ZZ-6"), list(by = "TRT01A"))
-    # a header text with no {col}, or with braces that do not match: kept, and warned about
-    n0 <- length(shown$notes)
-    session$setInputs(tpl_tflspec_v1_t_shift__post_header = "no col here")
-    expect_identical(add_args(rv$p, "T-ZZ-6")$post_header, "no col here")
-    expect_identical(add_notes(shown)[-seq_len(n0)],
-                     "The header has no {col}: each category's column gets the same text.")
-    expect_identical(shown$notes[[length(shown$notes)]]$type, "warning")
-    session$setInputs(tpl_tflspec_v1_t_shift__post_header = "{col (x")
-    expect_identical(add_args(rv$p, "T-ZZ-6")$post_header, "{col (x")
-    expect_identical(add_notes(shown)[length(shown$notes)],
-                     "The header's braces don't match: it prints as typed.")
     # another template: asked first, with what is kept and what is dropped
-    session$setInputs(tpl_tflspec_v1_t_shift__post_header = "{col}", tpl_tflspec_v1_t_shift__baseline_total_label = "A1")
+    session$setInputs(tpl_tflspec_v1_t_shift__baseline_total_label = "A1")
     to <- "tflspec_v1/t_hierarchy"
     stopifnot(!"baseline_total_label" %in% names(.tpl_shown(.tpl_params(to))))
     nm <- length(shown$modals)
