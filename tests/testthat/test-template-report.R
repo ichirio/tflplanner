@@ -682,6 +682,13 @@ test_that("the Data tab shows the code of the report's data rows wherever the pr
   expect_identical(d$program, 1L)
   expect_false(any(grepl("plot|ggplot", d$lines)))
   expect_true("km_fit <- fit(adtte_sub)" %in% d$lines)
+  # (a figure that reads its ARD in the same section: up to there -- the ARD,
+  # maybe older than the report, and the drawing are the next steps')
+  hr <- c("# ---- data ----", "adtte_sub <- adtte |>", "  filter(PARAMCD == \"OS\")", "n_sub <- nrow(adtte_sub)", "",
+          "# this figure's ARD", "ard <- read_ard(\"F1\")", "content <- forest_hr(ard = ard)", "# ---- report ----")
+  d <- .data_rows_code(list(hr), "adtte_sub")
+  expect_identical(d$lines, hr[1:4])
+  expect_identical(d$run, hr[1:4])
   # (no program assigns the rows, or no rows: none)
   expect_null(.data_rows_code(list(report), "adsl_sub"))
   expect_null(.data_rows_code(list(ard), character()))
