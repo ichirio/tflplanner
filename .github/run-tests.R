@@ -34,6 +34,36 @@ run_worker <- function(work, id, pkg, tdir, one_line) {
     library(pkg, character.only = TRUE)
   })
   options(Ncpus = 1L, testthat.progress.max_fails = Inf)
+  # what a test file can leave behind in the worker: the folder, the options
+  # and variables, the entries of the home folders, the connections
+  snapshot <- function() {
+    ls_dir <- function(d) if (nzchar(d) && dir.exists(d)) sort(list.files(d, all.files = TRUE, no.. = TRUE)) else character()
+    list(wd = getwd(),
+         opts = vapply(options(), function(o) paste(utils::capture.output(str(o, give.attr = FALSE)), collapse = " "), ""),
+         env = Sys.getenv(),
+         home = ls_dir(Sys.getenv("HOME")),
+         data = ls_dir(Sys.getenv("R_USER_DATA_DIR")),
+         config = ls_dir(Sys.getenv("R_USER_CONFIG_DIR")),
+         conns = nrow(showConnections(all = TRUE)))
+  }
+  compare_snapshots <- function(a, b) {
+    out <- character()
+    if (!identical(a$wd, b$wd)) out <- c(out, sprintf("folder is now %s", b$wd))
+    chg <- function(x, y) sort(unique(c(setdiff(names(y), names(x)), setdiff(names(x), names(y)),
+                                         names(x)[names(x) %in% names(y) & x[names(x)] != y[names(x)]])))
+    o <- chg(a$opts, b$opts)
+    # (a package's options appear when it is first used: only ours, and the changed ones)
+    o <- o[o %in% names(a$opts) | grepl("^(tflplanner|tflspec|rtfreporter)[.]", o)]
+    if (length(o)) out <- c(out, paste("options changed:", paste(utils::head(o, 8L), collapse = ", ")))
+    e <- chg(a$env, b$env)
+    if (length(e)) out <- c(out, paste("variables changed:", paste(utils::head(e, 8L), collapse = ", ")))
+    for (k in c("home", "data", "config")) {
+      new <- setdiff(b[[k]], a[[k]])
+      if (length(new)) out <- c(out, sprintf("new in %s: %s", k, paste(utils::head(new, 6L), collapse = ", ")))
+    }
+    if (b$conns > a$conns) out <- c(out, sprintf("connections %d -> %d", a$conns, b$conns))
+    out
+  }
   out <- file.path(work, paste0("result-", id, ".tsv"))
   mine <- file.path(work, paste0("claimed-", id))
   dir.create(mine, showWarnings = FALSE)
@@ -51,6 +81,7 @@ run_worker <- function(work, id, pkg, tdir, one_line) {
     if (is.na(got)) next
     f <- sub("^[0-9]+__", "", got)
     say("START", f, as.numeric(Sys.time()))
+    before <- snapshot()
     t0 <- Sys.time()
     res <- tryCatch(
       testthat::test_file(file.path(tdir, f), reporter = "silent", package = pkg,
@@ -93,6 +124,10 @@ run_worker <- function(work, id, pkg, tdir, one_line) {
         }
       }
     }
+    # (what the file left in the worker, as a line, not a failure: the next
+    # files in this process find it)
+    left <- compare_snapshots(before, snapshot())
+    if (length(left)) say("LEFT", f, "", "", paste(left, collapse = "; "))
     say("DONE", f, secs, n, nf, ne, ns)
   }
   quit(status = 0L)
@@ -174,8 +209,10 @@ repeat {
       printed <- c(printed, p[2L])
       cat(sprintf("done %s: %s checks, %s failed, %s errors, %s skipped, %s s\n", p[2L], p[4L], p[5L], p[6L], p[7L], p[3L]))
       # (what failed, at once: a job cut off by its time limit has no summary)
-      for (b in strsplit(grep("^(FAILED|ERROR|HIDDEN)\t", so_far, value = TRUE), "\t", fixed = TRUE)) {
-        if (identical(b[2L], p[2L])) cat(sprintf("   %s | %s (line %s): %s\n", b[1L], b[3L], b[4L], substr(b[5L], 1L, 1000L)))
+      for (b in strsplit(grep("^(FAILED|ERROR|HIDDEN|LEFT)\t", so_far, value = TRUE), "\t", fixed = TRUE)) {
+        if (!identical(b[2L], p[2L])) next
+        if (identical(b[1L], "LEFT")) cat(sprintf("   left behind: %s\n", substr(b[5L], 1L, 1000L)))
+        else cat(sprintf("   %s | %s (line %s): %s\n", b[1L], b[3L], b[4L], substr(b[5L], 1L, 1000L)))
       }
       flush(stdout())
     }
