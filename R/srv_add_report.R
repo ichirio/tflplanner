@@ -1415,10 +1415,14 @@
       # for stops with its message, said below as any error of the preview)
       .local_study_rounding(p$spec$study)
       g <- tflspec::tfl_content_run(r, d, study = .content_study(r, p$spec$study))
-      f <- tempfile("tplfig", fileext = ".png")
       save <- getExportedValue("ggplot2", "ggsave")
-      save(f, g, width = 7.3, height = 4.2, dpi = 110)
-      list(id = id, png = f)
+      # (a figure of several pages: a list of plots, each its own page)
+      f <- vapply(.fig_page_list(g), function(x) {
+        f <- tempfile("tplfig", fileext = ".png")
+        save(f, x, width = 7.3, height = 4.2, dpi = 110)
+        f
+      }, "")
+      list(id = id, png = unname(f))
     }, error = function(e) list(id = id, error = conditionMessage(e))))
     res$key <- tpl_def_key(id)
     tpl_fig(res)
@@ -1461,11 +1465,16 @@
       shiny::div(class = "alert alert-danger py-2 small",
                  shiny::strong(t("The figure could not be drawn: ")), r$error)
     } else {
-      bytes <- readBin(r$png, "raw", file.size(r$png))
+      n <- length(r$png)
       shiny::tagList(
         if (old) shiny::p(class = "small text-warning mb-1", t("Changed: preview again")),
-        shiny::tags$img(src = paste0("data:image/png;base64,", jsonlite::base64_enc(bytes)),
-                        style = "max-width: min(100%, 760px); border: 1px solid #dee2e6"))
+        lapply(seq_len(n), function(i) shiny::tagList(
+          if (n > 1L) shiny::p(class = "small text-muted mb-1", sprintf(t("Page %d of %d"), i, n)),
+          shiny::tags$img(
+            src = paste0("data:image/png;base64,",
+                         jsonlite::base64_enc(readBin(r$png[[i]], "raw", file.size(r$png[[i]])))),
+            class = "d-block mb-2",
+            style = "max-width: min(100%, 760px); border: 1px solid #dee2e6"))))
     }
     # (not a card: it sits in the Result tab; the expanded code is in
     # R code)

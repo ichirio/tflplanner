@@ -2348,6 +2348,13 @@ $(document).on('shiny:connected', function() {
   readRDS(job$out)
 }
 
+# A figure's pages: the plots of a list of them (one a page, as its program
+# writes them), else the one figure as it is (a patchwork is a list too, and
+# one figure)
+.fig_page_list <- function(g) {
+  if (is.list(g) && !is.object(g) && length(g)) unname(g) else list(g)
+}
+
 # The datasets of .report_data_glance() as the data step's result shows
 # them: one at a time (.tpl_objs_ui(), `key`), its name, its rows and
 # subjects, its first rows; why the code stopped, a note above them
