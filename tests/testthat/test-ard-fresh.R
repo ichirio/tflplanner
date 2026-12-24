@@ -47,6 +47,10 @@ test_that("an official run's ARD is read while its data, setup and packages are 
     unlink(file.path(r2, f))
     expect_false(.run_ard_same(s, a_table, r2), info = f)
   }
+  # its ARD file gone: made again, no stop
+  r2 <- fresh_run(s, a_table)
+  unlink(.run_ard_file(r2))
+  expect_false(.run_ard_same(s, a_table, r2))
   # the packages: another version; one under development from a library of another PC
   expect_false(.run_ard_same(s, a_table, fresh_run(s, a_table, versions = c(cards = "0.0.1"))))
   expect_false(.run_ard_same(s, a_table, fresh_run(s, a_table, libs = "/another/pc/lib")))
@@ -109,6 +113,12 @@ test_that("a preview's ARD, a table's and a figure's, is outdated after each thi
     s2 <- s
     s2$planner$ard$study <- rbind(s2$planner$ard$study, data.frame(key = "rounding", value = "r"))
     changed("study setting", s2)
+    # (the study's rounding, as its settings hold it)
+    if (!is.null(s$planner$spec$study)) {
+      s2 <- s
+      s2$planner$spec$study$options$rounding <- if (identical(s$planner$spec$study$options$rounding, "r")) "sas" else "r"
+      changed("rounding", s2)
+    }
     f <- .study_setup_present(s$path)[[1L]]
     was <- readBin(f, "raw", file.size(f))
     cat("\n# changed\n", file = f, append = TRUE)
@@ -135,14 +145,27 @@ test_that("the working folder's ARD is not read once a data file or a package ca
   f <- tempfile(fileext = ".rds")
   saveRDS(1, f)
   Sys.setFileTime(f, Sys.time() + 60)
-  expect_true(.work_ard_same(s, f))
+  expect_true(.work_ard_same(s, a_table, f))
   now <- .installed_now
-  with_mocked_bindings(expect_false(.work_ard_same(s, f)), .installed_now = function(pkgs) {
+  with_mocked_bindings(expect_false(.work_ard_same(s, a_table, f)), .installed_now = function(pkgs) {
     d <- now(pkgs)
-    d$at[1L] <- as.numeric(Sys.time()) + 120
+    d$at[d$package == "cards"] <- as.numeric(Sys.time()) + 120
     d
   })
   Sys.setFileTime(f, Sys.time() - 86400 * 3650)
-  expect_false(.work_ard_same(s, f))
-  expect_false(.work_ard_same(s, tempfile()))
+  expect_false(.work_ard_same(s, a_table, f))
+  expect_false(.work_ard_same(s, a_table, tempfile()))
+})
+
+test_that("the packages of an ARD: those its code and setup name, the core's, and what these use", {
+  expect_identical(.code_packages(c("x <- survival::coxph(y)", "library(emmeans)", "requireNamespace(\"lme4\")", NA)),
+                   c("emmeans", "lme4", "survival"))
+  skip_on_cran()
+  local_home()
+  s <- fresh_study()
+  d <- .ard_packages(s, "cardx::ard_regression(x)")
+  expect_true(all(c("stats", "tflspec", "cards", "cardx", "broom.helpers") %in% d$package))
+  uses <- strsplit(d$uses[d$package == "cardx"], " ", fixed = TRUE)[[1L]]
+  here <- uses[vapply(uses, requireNamespace, NA, quietly = TRUE)]
+  expect_identical(setdiff(here, d$package), character())
 })

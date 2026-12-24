@@ -13,9 +13,10 @@
 #                        by time: none of the rest came after it was made
 #   a preview's          by its .ard_print()
 
-# What an ARD is computed with besides the packages its program names: they
-# are not in every record (cardx asks for them as it runs)
-.ard_core_packages <- c("tflspec", "rtfreporter", "cards", "cardx", "broom", "broom.helpers", "dplyr", "survival")
+# What an ARD is computed with besides the packages its code names: they are
+# not in every record (cardx asks for them as it runs).  `stats`: R itself
+.ard_core_packages <- c("stats", "tflspec", "rtfreporter", "cards", "cardx", "broom", "broom.helpers",
+                        "dplyr", "survival")
 
 # The later of the time a file was written and the time it came to its
 # place: a copy may keep the time its original was written (a delivery made
@@ -26,38 +27,70 @@
 }
 
 # Installed packages: `package`, `version`, `built`, `lib` (its library
-# folder) and `at` (when it came there); NA for one that is not installed.
-# Its DESCRIPTION is read again only when another file is there
+# folder), `at` (when it came there) and `uses` (the packages it depends on,
+# imports or suggests); NA for one that is not installed.  Its DESCRIPTION is
+# read again only when another file is there
 .installed_cache <- new.env(parent = emptyenv())
 .installed_now <- function(pkgs) {
-  do.call(rbind, lapply(unique(pkgs), function(p) {
-    dir <- find.package(p, lib.loc = .libPaths(), quiet = TRUE)
-    if (!length(dir)) {
-      return(data.frame(package = p, version = NA_character_, built = NA_character_,
-                        lib = NA_character_, at = NA_real_, stringsAsFactors = FALSE))
+  pkgs <- unique(pkgs)
+  libs <- .libPaths()
+  # (every place at once: a file's times asked for one at a time are slow on
+  # Windows)
+  f <- outer(libs, pkgs, function(l, p) file.path(l, p, "DESCRIPTION"))
+  at <- matrix(.came_at(as.vector(f)), nrow = length(libs))
+  # (asked again with nothing installed since: the same answer)
+  for (x in .installed_cache$asked) if (identical(x$f, f) && identical(x$at, at)) return(x$value)
+  value <- do.call(rbind, lapply(seq_along(pkgs), function(k) {
+    i <- which(!is.na(at[, k]))[1L]
+    if (is.na(i)) {
+      return(data.frame(package = pkgs[[k]], version = NA_character_, built = NA_character_,
+                        lib = NA_character_, at = NA_real_, uses = "", stringsAsFactors = FALSE))
     }
-    at <- .came_at(file.path(dir[[1L]], "DESCRIPTION"))
-    key <- paste(dir[[1L]], at)
+    key <- paste(f[i, k], at[i, k])
     if (is.null(.installed_cache[[key]])) {
-      d <- utils::packageDescription(p, lib.loc = dirname(dir[[1L]]))
+      d <- utils::packageDescription(pkgs[[k]], lib.loc = libs[[i]])
+      u <- unlist(strsplit(paste(c(d$Depends, d$Imports, d$Suggests), collapse = ","), ",", fixed = TRUE))
+      u <- setdiff(trimws(sub("[(].*", "", gsub("[[:space:]]+", " ", u))), c("R", ""))
       .installed_cache[[key]] <- data.frame(
-        package = p, version = as.character(d$Version), built = as.character(d$Built %||% NA),
-        lib = normalizePath(dirname(dir[[1L]]), "/", FALSE), at = at, stringsAsFactors = FALSE)
+        package = pkgs[[k]], version = as.character(d$Version), built = as.character(d$Built %||% NA),
+        lib = normalizePath(libs[[i]], "/", FALSE), at = at[i, k], uses = paste(u, collapse = " "),
+        stringsAsFactors = FALSE)
     }
     .installed_cache[[key]]
   }))
+  .installed_cache$asked <- utils::head(c(list(list(f = f, at = at, value = value)), .installed_cache$asked), 12L)
+  value
 }
 
-# The packages an R code names (pkg::fn)
+# The packages an R code names: pkg::fn, library(pkg), requireNamespace("pkg")
 .code_packages <- function(code) {
-  x <- unlist(regmatches(code, gregexpr("[A-Za-z][A-Za-z0-9.]+(?=:::?[A-Za-z.`])", code, perl = TRUE)))
-  sort(unique(as.character(x)))
+  code <- as.character(code[!is.na(code)])
+  a <- unlist(regmatches(code, gregexpr("[A-Za-z][A-Za-z0-9.]+(?=:::?[A-Za-z.`])", code, perl = TRUE)))
+  re <- "(?:library|require|requireNamespace|loadNamespace)[(][[:space:]]*[\"']?([A-Za-z][A-Za-z0-9.]+)"
+  b <- unlist(regmatches(code, gregexpr(re, code, perl = TRUE)))
+  sort(unique(c(as.character(a), sub(re, "\\1", as.character(b), perl = TRUE))))
 }
 
-# The packages an ARD made by `code` is computed with, as they are now: one
-# text for .ard_print(), another when one is updated or installed again
-.ard_packages_print <- function(code) {
-  d <- .installed_now(sort(unique(c(.code_packages(code), .ard_core_packages))))
+# The packages an ARD made by `code` in this study is computed with, as they
+# are now: those the code, the study's setup and its series' functions name,
+# and the core's; with what these use (cardx fits a model by the package it
+# suggests for it).  Those installed
+.setup_packages_cache <- new.env(parent = emptyenv())
+.ard_packages <- function(study, code = character()) {
+  f <- c(unname(.study_setup_present(study$path)), .setup_series_r_files(study$path))
+  key <- paste(f, .md5_kept(f), collapse = "\r")
+  if (!identical(.setup_packages_cache$key, key)) {
+    .setup_packages_cache$named <- .code_packages(unlist(lapply(f, readLines, warn = FALSE, encoding = "UTF-8")))
+    .setup_packages_cache$key <- key
+  }
+  d <- .installed_now(sort(unique(c(.code_packages(code), .setup_packages_cache$named, .ard_core_packages))))
+  d <- .installed_now(sort(unique(c(d$package, unlist(strsplit(d$uses, " ", fixed = TRUE))))))
+  d[!is.na(d$version), , drop = FALSE]
+}
+
+# ... as one text for .ard_print(), another when one is updated or installed again
+.ard_packages_print <- function(study, code) {
+  d <- .ard_packages(study, code)
   c(R.version.string, paste(d$package, d$version, d$built))
 }
 
@@ -85,13 +118,14 @@
   structure(d, libs = normalizePath(trimws(libs[nzchar(trimws(libs))]), "/", FALSE))
 }
 
-# Every package of the run is the one installed now.  A released version by
+# Every package of the run is the one installed now, and what these packages
+# use.  A released version by
 # its number; a version under development, or a package the record does not
 # name, by its place and time: in a library the run used, there before the run
-.run_packages_same <- function(root) {
+.run_packages_same <- function(study, root) {
   was <- .run_packages(root)
   if (is.null(was)) return(FALSE)
-  now <- .installed_now(c(was$package, .ard_core_packages))
+  now <- .installed_now(c(was$package, .ard_packages(study)$package))
   v <- was$version[match(now$package, was$package)]
   # (one no record names and that is not here: nothing used it)
   now <- now[!(is.na(v) & is.na(now$version)), , drop = FALSE]
@@ -99,7 +133,8 @@
   if (anyNA(now$version) || any(!is.na(v) & v != now$version)) return(FALSE)
   loose <- is.na(v) | .dev_version(now$version)
   made <- as.numeric(file.info(.run_ard_file(root))$mtime)
-  all(!loose | (now$lib %in% attr(was, "libs") & now$at <= made))
+  if (is.na(made)) return(FALSE)
+  isTRUE(all(!loose | (now$lib %in% attr(was, "libs") & now$at <= made)))
 }
 
 # md5 of files, kept while a file's size and times are the same
@@ -129,7 +164,7 @@
   # the data files its program read
   d <- .read_run_csv(root, "data_read.csv", c("program", "file", "md5"))
   if (is.null(d)) return(FALSE)
-  d <- d[basename(d$program) == paste0(id, ".R") & grepl("/ard/", d$program, fixed = TRUE), , drop = FALSE]
+  d <- d[basename(d$program) == .ard_prog_name(id) & grepl("/ard/", d$program, fixed = TRUE), , drop = FALSE]
   if (!nrow(d) || anyNA(d$md5)) return(FALSE)
   if (!identical(.md5_kept(.data_file(study$path, d$file)), d$md5)) return(FALSE)
   # the setup, and the R files of the series it sources
@@ -143,16 +178,20 @@
     end3 <- function(p) sub("^.*/([^/]+/[^/]+/[^/]+)$", "\\1", gsub("\\", "/", p, fixed = TRUE))
     if (is.null(s) || !identical(s$md5[match(end3(r), end3(s$path))], .md5_kept(r))) return(FALSE)
   }
-  .run_packages_same(root)
+  .run_packages_same(study, root)
 }
 
-# The working folder's ARD file `f` was made after everything it reads came:
-# the data files, the series' R files and the packages
-.work_ard_same <- function(study, f) {
+# The working folder's ARD file `f` of a report was made after everything it
+# reads came: the data files, the setup, the series' R files and the packages
+.work_ard_same <- function(study, id, f) {
   made <- as.numeric(file.info(f)$mtime)
   if (is.na(made) || .data_newer(study, f)) return(FALSE)
-  r <- .setup_series_r_files(study$path)
-  at <- c(if (length(r)) .came_at(r), .installed_now(.ard_core_packages)$at)
+  # (the setup by the ARD's record, .ard_row_state(); by time without one)
+  st <- .read_ard_status(study)
+  rec <- .ard_recorded_setup(st[st$output_id %in% id, , drop = FALSE][1L, ])
+  r <- c(.setup_series_r_files(study$path), if (!nzchar(rec)) unname(.study_setup_present(study$path)))
+  code <- tryCatch(.ard_code_of(study$planner, id), error = function(e) character())
+  at <- c(if (length(r)) .came_at(r), .ard_packages(study, code)$at)
   !any(at > made, na.rm = TRUE)
 }
 

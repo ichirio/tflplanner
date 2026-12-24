@@ -450,10 +450,9 @@ fetch_ard <- function(study, output_id, timeout = 300,
   code <- tryCatch(if (.is_code_step(p, output_id, "data")) {
     paste(c(.code_inputs(p, output_id), step_code(p, output_id, "data")), collapse = "\n")
   } else .ard_code_of(p, output_id), error = function(e) NA_character_)
+  # (with the study's rounding and its adam_meta, .ard_fp_spec())
   defn <- if (.ard_from_definition(p, output_id)) {
-    tryCatch(tflspec::tfl_ard_spec_hash(structure(p$ard, class = "tfl_ard_spec"), output_id,
-                                        dir = study$path, codelists = .study_codelists(p)),
-             error = function(e) NA_character_)
+    tryCatch(.ard_hash_now(study, output_id), error = function(e) NA_character_)
   }
   # (a table's normalization the app makes again itself: not part of it)
   proc <- if (nrow(o) && !.table_norm_builtin(p, output_id)) o$process_code[1L]
@@ -465,7 +464,7 @@ fetch_ard <- function(study, output_id, timeout = 300,
   data <- paste(basename(files), info$size, as.numeric(info$mtime), as.numeric(info$ctime), collapse = ";")
   # (the setup files and the R files of the series they source; the packages)
   txt <- c(defn, code, proc %||% "", if (!is.na(p$setup)) p$setup, .report_setup_hash(study$path),
-           data, .ard_packages_print(c(code, proc %||% "")))
+           data, .ard_packages_print(study, c(code, proc %||% "")))
   .md5_lines(txt)
 }
 

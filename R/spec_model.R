@@ -1160,15 +1160,16 @@
   copy <- .series_copy_state(study$dir)
   # (no copy of the series: read from elsewhere, whose files no key follows)
   if (is.null(copy)) return(tflspec::tfl_resolve_output(output, study))
-  .resolved_kept(output, study, copy)
+  .resolved_kept(output, study, copy, again = TRUE)
 }
-.resolved_kept <- function(output, study, copy) {
+# (`again`: one that stopped is tried again -- what stopped it may be
+# mended outside the key; the cards' many readers take the kept stop)
+.resolved_kept <- function(output, study, copy, again = FALSE) {
   key <- list(output, study, copy)
   k <- .resolved_cache$kept
   hit <- NULL
   for (x in k) if (identical(x$key, key)) hit <- x
-  # (one that stops is kept too, and stops again)
-  if (is.null(hit)) {
+  if (is.null(hit) || (again && inherits(hit$value, "error"))) {
     hit <- list(key = key, value = tryCatch(tflspec::tfl_resolve_output(output, study), error = identity))
   }
   .resolved_cache$kept <- utils::head(c(list(hit), Filter(function(x) !identical(x$key, key), k)), 12L)
