@@ -122,6 +122,10 @@
     hit <- get0(key, envir = .arg_defs_cache, inherits = FALSE)
     if (!is.null(hit) && identical(hit$defs, defs)) return(hit$params)
     p <- .tpl_params_from_defs(defs)
+    # (a header no automatic one stands behind: written in the plain table)
+    for (a in names(p)[vapply(p, .tpl_is_header, NA)]) {
+      p[[a]]$no_auto <- !.tpl_gives_header(name, .tpl_study_dir())
+    }
     assign(key, list(defs = defs, params = p), envir = .arg_defs_cache)
     return(p)
   }
@@ -1137,6 +1141,16 @@
   if (!is.na(key) && nzchar(key) && is.list(values)) values[[key]]
 }
 
+# A parameter whose default is a `!series` value, with that value as its
+# default: a field shows what applies (canon 11-19), and a value sent back as
+# shown is no edit.  A table's stays its own: it shows the series' rows light
+.tpl_series_default <- function(prm, study, name) {
+  if (is.null(prm$default) && length(prm$series) && !identical(.tpl_type(prm), "table")) {
+    prm$default <- .tpl_series_value(study, name, prm)
+  }
+  prm
+}
+
 # ... all the values of the template's series (NULL: of no series)
 .tpl_series_values <- function(study, name) {
   if (!is.character(name) || !grepl("/", name, fixed = TRUE)) return(NULL)
@@ -1174,29 +1188,6 @@
   }
   # (in the template's order)
   args
-}
-
-# The text arguments that are a header over the columns: the soft warning on
-# an edit (the value is kept).  tflspec reads {col} {col1} ... by plain text
-# replacement (rtfreporter .plan_header_fill), so a typed header without one
-# gives every column the same text.
-.tpl_header_checked <- "post_header"
-
-# Which warning a header text earns: the English text (for t()), or NULL.
-# The braces are read in order -- a "}" with no "{" before it, or a "{" left
-# open, does not match; "{{col}}" matches (and holds a {col}).
-.tpl_header_problem <- function(value, name = "post_header") {
-  if (!name %in% .tpl_header_checked) return(NULL)
-  if (!is.character(value) || length(value) != 1L || is.na(value) || !nzchar(value)) return(NULL)
-  ch <- strsplit(value, "", fixed = TRUE)[[1L]]
-  depth <- 0L
-  for (x in ch[ch %in% c("{", "}")]) {
-    depth <- depth + if (identical(x, "{")) 1L else -1L
-    if (depth < 0L) break
-  }
-  if (depth != 0L) return("The header's braces don't match: it prints as typed.")
-  if (!grepl("[{]col[0-9]*[}]", value)) return("The header has no {col}: each category's column gets the same text.")
-  NULL
 }
 
 # The required arguments still empty: those the card shows (a hidden one is
@@ -1555,8 +1546,8 @@ body.rp-switching #tpl_head {
   color: #8a8f98; }
 .rp-tpl-arg-from { font-size: .75rem; color: #6b7280; }
 .rp-tpl-badge { font-size: .7rem; font-weight: 500; vertical-align: middle; }
-.rp-tpl-badge-own { background-color: #0d6efd; color: #fff; }
-.rp-tpl-badge-study { background-color: #198754; color: #fff; }
+.rp-tpl-badge-own { background-color: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; }
+.rp-tpl-badge-study { background-color: #eef6ff; border: 1px solid #cfe2ff; color: #1d4ed8; }
 .rp-tpl-badge-fallback { background-color: #ffc107; color: #000; }
 .rp-tpl-badge-default { background-color: transparent; color: #495057; border: 1px solid #adb5bd; }
 .rp-code pre.rp-flow { max-height: none !important; overflow-y: visible; min-height: 0; }
@@ -1831,9 +1822,9 @@ $(document).on('shiny:connected', function() {
 # A template argument's field `w` (tpl_widget(), its label's line made with
 # a span.rp-tpl-arg-marks) with its controls on that line, at its right
 # edge as a card field's (none) and R are: its "(none)" (.tpl_none_wrap()'s
-# row, which is put under the control) and `extra` (its Revert).  Nothing
-# under the label overlaps the control.
-.tpl_arg_marks_line <- function(w, extra = NULL) {
+# row, which is put under the control).  Nothing under the label overlaps
+# the control.
+.tpl_arg_marks_line <- function(w) {
   # (walked by hand: htmltools::tagQuery() took a fifth of the time of
   # drawing a card with many arguments, #1203)
   has <- function(x, cls) {
@@ -1852,7 +1843,7 @@ $(document).on('shiny:connected', function() {
     over(x, take)
   }
   put <- function(x) {
-    if (has(x, "rp-tpl-arg-marks")) return(shiny::tagAppendChildren(x, moved, extra))
+    if (has(x, "rp-tpl-arg-marks")) return(shiny::tagAppendChildren(x, moved))
     over(x, put)
   }
   over <- function(x, f) {
@@ -1880,7 +1871,13 @@ $(document).on('shiny:connected', function() {
     og <- .tpl_arg_origin(p$spec$study, prm, args, .tpl_filled(p, output_id))
     if (identical(og$from, "study")) sv <- og$study
   }
-  sv %||% prm$default
+  sv %||% prm$default %||% .tpl_series_shown(p$spec$study, .tpl_of(p, output_id)$name, prm)
+}
+
+# The value a field shows for a `!series` default: the series' own (a
+# table's rows show it themselves, light: tpl_widget())
+.tpl_series_shown <- function(study, name, prm, ...) {
+  if (length(prm$series) && !identical(.tpl_type(prm), "table")) .tpl_series_value(study, name, prm, ...)
 }
 
 # A template report as tflspec resolves it (tfl_resolve_output(); NULL when

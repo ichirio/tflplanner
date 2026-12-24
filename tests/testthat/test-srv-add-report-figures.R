@@ -150,11 +150,11 @@ test_that("the dialog's argument of role population is an argument as any other:
   p1 <- .tpl_params(v1)
   expect_identical(.tpl_role_arg(p1), "population")
   expect_false(isTRUE(p1$population$required))
-  c1 <- .tpl_dialog_args(p1, list(population = "SAF", param = "PFS", by = "TRT01A", ref = "Control"))
+  c1 <- .tpl_dialog_args(p1, list(population = "SAF", param = "PFS", by = "TRT01A", ref_group = "Control"))
   expect_null(attr(c1, "missing"))
   expect_null(attr(c1, "population"))
   expect_identical(c1$population, "SAF")
-  d1 <- .tpl_dialog_args(p1, list(population = "", param = "PFS", by = "TRT01A", ref = "Control"))
+  d1 <- .tpl_dialog_args(p1, list(population = "", param = "PFS", by = "TRT01A", ref_group = "Control"))
   expect_null(attr(d1, "missing"))
   expect_null(d1$population)
 })
@@ -178,7 +178,7 @@ test_that("tflspec_v1's forest_hr, km_simple and f_km added, its set put in the 
       # (its arguments put in the builder, 2-4-1)
       tpl_fill(session, output, rid, c(list(by = "TRT01A"),
                                        if (!is.null(.tpl_params(nm)$param)) list(param = "TTSKIN"),
-                                       if (nm == "tflspec_v1/f_forest_hr") list(ref = "Control"),
+                                       if (nm == "tflspec_v1/f_forest_hr") list(ref_group = "Control"),
                                        list(population = "SAF")))
       o <- rv$p$spec$outputs[[rid]]
       expect_false(is.null(o), info = nm)
@@ -241,7 +241,7 @@ test_that("f_forest_hr made in the dialog, then its set changed in step 1: its d
                       modal_id = "H5-1", modal_desc = "", modal_section = "")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     # (its arguments then put in the builder, spec 2-4-1)
-    tpl_fill(session, output, rid, list(param = "TTSKIN", population = "SAF", by = "TRT01A", ref = "Control"))
+    tpl_fill(session, output, rid, list(param = "TTSKIN", population = "SAF", by = "TRT01A", ref_group = "Control"))
     agree("SAF")
     # the population control (set_report_population()): both move
     session$setInputs(target = rid, nav = "make", step = "content", content_nav = "content")
@@ -254,20 +254,24 @@ test_that("one set of labels for the same meaning in the figures: group, referen
   head_of <- function(nm, a) .tpl_arg_heading(.tpl_params(nm)[[a]], identity)
   ja <- function(en) tr(en, "ja")
   expect_identical(ja("Group"), "群")
-  expect_identical(ja("Reference treatment group"), "対照群")
-  expect_identical(ja("Group compared with reference"), "対照群と比べる群")
+  expect_identical(ja("Control group"), "対照群")
+  expect_identical(ja("Groups compared"), "比べる群")
   expect_identical(ja("Subgroup variables"), "部分集団")
   expect_identical(.tpl_arg_labels[["group"]], "Group")
-  expect_identical(.tpl_arg_labels[["ref"]], "Reference treatment group")
-  expect_identical(.tpl_arg_labels[["comparison"]], "Group compared with reference")
+  expect_identical(.tpl_arg_labels[["ref_group"]], "Control group")
+  expect_identical(.tpl_arg_labels[["compare"]], "Groups compared")
   expect_identical(.tpl_arg_labels[["subgroups"]], "Subgroup variables")
   expect_identical(.tpl_arg_labels[["subgroup_vars"]], "Subgroup variables")
   v1 <- "tflspec_v1/f_forest_hr"
   if (v1 %in% .tpl_list("figure")$name) {
     expect_identical(head_of(v1, "by"), "Group (by)")
-    expect_identical(head_of(v1, "ref"), "Reference group (ref)")
-    expect_identical(head_of(v1, "comparison"), "Group compared with reference (comparison)")
+    expect_identical(head_of(v1, "ref_group"), "Control group (ref_group)")
+    expect_identical(head_of(v1, "compare"), "Groups compared (compare)")
     expect_identical(head_of(v1, "subgroup_vars"), "Subgroup variables (subgroup_vars)")
+    # (SR1413, SR1414: the card has `compare` and `compare_layout`, a pick of three)
+    expect_true(all(c("compare", "compare_layout") %in% names(.tpl_params(v1))))
+    expect_identical(head_of(v1, "compare_layout"), "Layout of the comparisons (compare_layout)")
+    expect_identical(ja("Layout of the comparisons"), "比較の並べ方")
   }
   # (the (?) texts say the group, not the treatment arm alone)
   expect_false(any(grepl("投与群", ja("The reference arm; empty for the first in the code list."))))

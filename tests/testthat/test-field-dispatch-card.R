@@ -143,17 +143,17 @@ test_that("every field of a card, a template's argument's too, is laid out by on
   # one label size, one control size for both
   expect_match(css, ".rp-field-label, .rp-tpl-arg-row .control-label, .rp-tpl-arg-row .form-label {", fixed = TRUE)
   expect_match(css, ".rp-tpl-arg-row .form-control, .rp-tpl-arg-row .form-select, .rp-tpl-arg-row .selectize-input { padding: 2px 6px;", fixed = TRUE)
-  # the template's argument rows carry the class, Revert on the label's line
+  # the template's argument rows carry the class; the value's badge takes it back (3-3-5)
   src <- paste(deparse(.srv_add_report), collapse = " ")
   expect_match(src, "rp-tpl-arg-row", fixed = TRUE)
-  expect_match(src, "rp-tpl-revert", fixed = TRUE)
+  expect_match(src, ".badge_press", fixed = TRUE)
+  expect_false(grepl("rp-tpl-revert", src, fixed = TRUE))
   expect_false(grepl("btn-outline-secondary mt-4", src, fixed = TRUE))
 })
-test_that("a template argument's (none), Revert and marks are on its label's line, for every kind of field (#1234)", {
+test_that("a template argument's (none) and marks are on its label's line, for every kind of field (#1234)", {
   head <- function() shiny::span(class = "rp-tpl-arg-head", shiny::span("Lab"),
                                  shiny::span(class = "rp-tpl-arg-marks", .tpl_from_badge("Default", "default", "The function's default")))
   prm <- list(name = "x", required = FALSE)
-  back <- shiny::tags$button(class = "rp-tpl-revert", "Revert")
   kinds <- list(
     text = shiny::textInput("x", head()),
     lines = shiny::textAreaInput("x", head()),
@@ -161,18 +161,23 @@ test_that("a template argument's (none), Revert and marks are on its label's lin
     pick = shiny::selectInput("x", head(), c("a", "b")))
   for (k in names(kinds)) {
     w <- .tpl_none_wrap(kinds[[k]], "x", k, prm, none = FALSE)
-    h <- as.character(htmltools::doRenderTags(.tpl_arg_marks_line(w, back)))
+    h <- as.character(htmltools::doRenderTags(.tpl_arg_marks_line(w)))
     from <- regexpr('class="rp-tpl-arg-marks"', h, fixed = TRUE)
     to <- regexpr("</label>", h, fixed = TRUE)
     expect_true(from > 0 && to > from, info = k)
-    # (the label's line holds the marks and Revert, and (none) when the field has one)
+    # (the label's line holds the marks, and (none) when the field has one)
     marks <- substr(h, from, to)
-    expect_match(marks, "rp-tpl-revert", fixed = TRUE, info = k)
     if (grepl("none-btn", h, fixed = TRUE)) expect_match(marks, "none-btn", fixed = TRUE, info = k)
     # (nothing of them after the label: under it is the control alone)
     after <- substring(h, regexpr("</label>", h, fixed = TRUE))
-    expect_false(grepl("none-row|rp-tpl-revert", after), info = k)
+    expect_false(grepl("none-row|rp-tpl-badge", after), info = k)
   }
+  # (a value set here: its badge is what takes it out)
+  b <- as.character(.badge_press(.tpl_from_badge("This table", "own", "over the default"), identity, onclick = "x()"))
+  expect_match(b, "^<button ")
+  expect_match(b, "rp-badge-press", fixed = TRUE)
+  expect_match(b, 'title="over the default \u2014 Press to take this value out', fixed = TRUE)
+  expect_match(b, 'onclick="x()"', fixed = TRUE)
   # (where the value is from: one short badge, its words in the title)
   b <- as.character(.tpl_from_badge("Default", "default", "The function's default"))
   expect_match(b, ">Default</span>", fixed = TRUE)
