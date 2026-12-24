@@ -1378,6 +1378,8 @@
   # what the figure's own ARD of the preview was made from (a table's is kept
   # by its Update preview; ard_preview_state())
   tpl_fig_ard <- shiny::reactiveVal(NULL)
+  # (the ARD the last preview read: read again while it stands, .preview_ard())
+  tpl_fig_made <- shiny::reactiveVal(NULL)
   tpl_fig_draw <- function() {
     id <- current()
     p <- rv$p
@@ -1400,13 +1402,14 @@
       if (src$kind %in% c("own", "table")) {
         shiny::setProgress(0.1, detail = sprintf(t("making its ARD (%d analyses, in its own R process)"),
                                                   NROW(ard_rows(p, "analyses", src$id))))
-        a <- run_ard(current_study(), src$id)
+        a <- .preview_ard(current_study(), src$id, tpl_fig_made())
         if (is.null(a$ard)) stop(paste(t("The preview's ARD could not be made:"), a$error), call. = FALSE)
+        tpl_fig_made(a)
         d$ard <- a$ard
         if (identical(src$kind, "own")) {
           # (the ARD result tab shows it; what it was made from says when it is outdated)
           ard_res(list(ard = a$ard, objects = a$objects, scope = id, seconds = a$seconds))
-          tpl_fig_ard(list(id = id, print = .ard_print(current_study(), id)))
+          tpl_fig_ard(list(id = id, print = a$print))
           rv$ard_ver <- rv$ard_ver + 1L
         }
       }

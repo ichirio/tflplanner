@@ -414,7 +414,10 @@ set_ard_rows <- function(x, sheet, output_id = "", rows) {
 #' }
 #' options(old)
 #' @export
-run_ard <- function(study, output_id = NULL, timeout = 600) {
+run_ard <- function(study, output_id = NULL, timeout = 600) .run_ard(study, output_id, timeout)
+
+# (`warm`: a preview's, in the R started ahead for it)
+.run_ard <- function(study, output_id = NULL, timeout = 600, warm = FALSE) {
   # (a definition tflspec's check refuses -- a function the installed
   # package has not, say: said as the run's error, nothing run)
   spec <- tryCatch(.ard_spec(study$planner$ard), tflspec_spec_error = function(e) e)
@@ -439,7 +442,7 @@ run_ard <- function(study, output_id = NULL, timeout = 600) {
   px <- .run_rscript(c(.source_study_setup_line("globalenv()"), code, sprintf("saveRDS(ard, %s)", encodeString(
     normalizePath(res, "/", FALSE), quote = "\"")),
     .glance_lines("globalenv()", .analysis_object_names(code), objs)), study$path, timeout,
-    file = f)
+    file = f, warm = warm)
   ok <- file.exists(res)
   list(ard = if (ok) readRDS(res),
        objects = if (ok && file.exists(objs)) readRDS(objs),
@@ -616,6 +619,27 @@ study_ard_rows <- function(study, output_id) {
     .run_ard_file(run)
   }
   !.data_newer(study, f)
+}
+
+# The ARD a figure's preview reads (run_ard()'s list), by a table preview's
+# rule (fetch_ard(), ard_preview_state()): the one the last preview made
+# (`kept`: its id, its .ard_print() and its `ard`) while what it is made from
+# is the same; else the study's rows of the report while they are the
+# definition's as it is now -- the latest official run's, say; else made, in
+# the R started ahead
+.preview_ard <- function(study, id, kept = NULL, force = FALSE) {
+  print <- .ard_print(study, id)
+  if (!force && identical(kept$id, id) && identical(kept$print, print) && !is.null(kept$ard)) return(kept)
+  a <- NULL
+  if (!force) {
+    st <- tryCatch(.ard_status(study, only = id), error = function(e) NULL)
+    if (!is.null(st) && isTRUE(tryCatch(.ard_rows_ready(study, id, st), error = function(e) FALSE))) {
+      rows <- tryCatch(study_ard_rows(study, id), error = function(e) NULL)
+      if (NROW(rows)) a <- list(ard = rows, seconds = 0)
+    }
+  }
+  if (is.null(a)) a <- .run_ard(study, id, warm = TRUE)
+  c(a, list(id = id, print = print))
 }
 
 # A data file of the study came after the file `f` was written.  A copy may
