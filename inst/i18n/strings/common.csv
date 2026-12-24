@@ -1634,3 +1634,5 @@
 "The API is sent: the prompt files, each report's program, the numbers in its tables, and the pictures of its figures (not of a figure that shows single subjects). Never sent: rows of single subjects and their IDs.","API に送る物: プロンプトのファイル、帳票のプログラム、表の数値、図の画像（被験者ごとが分かる図は除く）。送らない物: 被験者ごとの行と被験者の ID。"
 "In a template report: the row of this data_id (the template's) is renamed to this, in place; its other columns apply to it as they are written. The template's own references follow the new id; a reference the report wrote with the old id is a check error. Not an id of another row; blank: no rename.","テンプレートの帳票で、この data_id の行（テンプレートの行）をここに書いた ID に変える。行の位置はそのまま。同じ行のほかの列は書いたとおりに効く。テンプレートの中の参照は新しい ID に合わせる。帳票に書いた参照に前の ID が残っていると、チェックのエラーになる。ほかの行の ID にはできない。空欄 = 変えない。"
 "In a report: renames the template's row of this name, in place. The template's own references follow the new name; a reference the report wrote with the old name is a check error.","帳票で、この名前のテンプレートの行の名前を変える。行の位置はそのまま。テンプレートの中の参照は新しい名前に合わせる。帳票に書いた参照に前の名前が残っていると、チェックのエラーになる。"
+"Used by %s.","%s が使っています。"
+"%s and %s","%sと %s"

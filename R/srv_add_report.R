@@ -901,7 +901,10 @@
     drawn = names(.tpl_shown(prm)),
     kind_of = function(i) {
       .dcard_kind(st$rows, i, defs, fresh = tpl_dc_fresh[[paste0(id, "\r", st$rows[[i]]$id)]])
-    }, places = places, param_ui = param_ui, ask = ask), placed = unlist(places, use.names = FALSE))
+    }, places = places, param_ui = param_ui, ask = ask,
+    users = .dcard_users(rv$p$spec$outputs[[id]], rv$p$spec$study, st$tp$name,
+                         vapply(Filter(function(r) isTRUE(r$removed), st$rows), function(r) r$id, ""))),
+    placed = unlist(places, use.names = FALSE))
   }
   # (the report's data: written; `redraw` FALSE: the cards stay as they
   # are, a field typed in keeps its focus)
@@ -958,6 +961,16 @@
     new <- .dcard_drop(st$own, r$id)
     if (!is.null(new)) tpl_dc_write(id, new)
   }
+  # a template row's "Remove from this report" and a removed row's
+  # "Restore"
+  tpl_dc_take <- function(cid, restore) {
+    id <- current()
+    st <- tpl_dc_state(id)
+    r <- if (!is.null(st)) tpl_dc_row(st, cid)
+    if (is.null(r) || is.null(r$tpl) || restore != isTRUE(r$removed)) return()
+    new <- if (restore) .dcard_restore(st$own, r$id) else .dcard_remove(st$own, r)
+    if (!is.null(new)) tpl_dc_write(id, new)
+  }
   # "+ Add a data row" (`kind`: the kind of row its button adds, kept for
   # this session only -- nothing is saved for it; the row's fields say it
   # once they are set, .dcard_kind())
@@ -1000,6 +1013,8 @@
         })
         shiny::observeEvent(input[[paste0(cid, "__remove")]], tpl_dc_drop(cid, FALSE), ignoreInit = TRUE)
         shiny::observeEvent(input[[paste0(cid, "__revert")]], tpl_dc_drop(cid, TRUE), ignoreInit = TRUE)
+        shiny::observeEvent(input[[paste0(cid, "__drop")]], tpl_dc_take(cid, FALSE), ignoreInit = TRUE)
+        shiny::observeEvent(input[[paste0(cid, "__restore")]], tpl_dc_take(cid, TRUE), ignoreInit = TRUE)
       })
     }
   }

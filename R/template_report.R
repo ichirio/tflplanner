@@ -1120,11 +1120,13 @@
                     from = vapply(rows, function(r) fill(r$from), ""),
                     stringsAsFactors = FALSE)
   out$name <- out$id
+  # (a row the report removes is none of its data)
+  gone <- .dcard_gone_ids(mine)
   for (r in Filter(.dcard_is_row, mine)) {
     n <- .dcard_name(list(id = .dcard_id(r), tpl = TRUE, over = r))
     out$name[out$id %in% .dcard_id(r) & out$id %in% out$id[seq_along(tpl)]] <- n
   }
-  out[!duplicated(out$id), , drop = FALSE]
+  out[!duplicated(out$id) & !out$id %in% gone, , drop = FALSE]
 }
 
 # The value a `!series K` default takes (canon 2026-11-19: the series'

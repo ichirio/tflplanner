@@ -56,6 +56,10 @@
 .rp-card.rp-card-absent > .rp-card-head .rp-card-title { color: #6b7280; }
 .rp-badge-standards { background: #eef6ff; border-color: #cfe2ff; color: #1d4ed8; }
 .rp-badge-template { background: #f5f3ff; border-color: #ddd6fe; color: #6d28d9; }
+.rp-card.rp-card-gone { background: #f3f4f6; }
+.rp-card.rp-card-gone > .rp-card-head { flex-wrap: wrap; }
+.rp-card.rp-card-gone .rp-card-title, .rp-card.rp-card-gone .rp-card-title * { color: #6b7280; }
+.rp-gone-say, .rp-gone-users { color: #6b7280; font-size: 12px; }
 .rp-badge-ard { background: #fff7ed; border-color: #fed7aa; color: #9a3412; }
 .rp-card-stage { font-size: 10.5px; color: #9ca3af; margin-left: auto; white-space: nowrap; }
 .rp-card-stage + .rp-card-menu { margin-left: 0; }

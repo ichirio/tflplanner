@@ -13,7 +13,6 @@
 "Listing of records","レコードの Listing"
 "Fill in %s in %s.","%sを %s で入れてください。"
 "%s or %s","%sか %s"
-"%s and %s","%sと %s"
 "The datasets it makes","作られるデータセット"
 "Make them again","作り直す"
 "The data part did not run.","データの部分を実行できませんでした。"

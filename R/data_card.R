@@ -10,13 +10,17 @@
 #   .dcard_set(own, row, key, v)   the report's data: with one key written
 #   .dcard_add(own, rows)          ... with a new row
 #   .dcard_drop(own, id)           ... with the report's entry of a row out
+#   .dcard_remove(own, row)        ... with a template's row removed
+#   .dcard_restore(own, id)        ... and back
+#   .dcard_users(o, study, ...)    what still reads a removed row
 #
 # A template report's own `data:` holds only what differs from its
 # template (tflspec's tfl_template_resolve() merges it by id, key by key,
 # `!unset` taking a key out) and the rows it adds.  So a template row's
 # field shows the template's value as its hint and the report's value
 # over it as its value; a field emptied writes nothing, and the template's
-# value is the row's again.
+# value is the row's again.  `!unset {id}` takes a template's row out of
+# the report: its card is then one grey line.
 
 # The definitions of a data row's keys (NULL: a tflspec without them)
 .dcard_defs <- function() .arg_defs(fn = "data")
@@ -108,36 +112,62 @@
   match(id, ids)
 }
 
+# the id a report's `!unset {id: x}` entry names (NA: another entry)
+.dcard_unset_id <- function(e) {
+  id <- if (.is_unset(e)) as.character(unlist(attr(e, "id")))
+  if (length(id) == 1L && !is.na(id) && nzchar(id)) id else NA_character_
+}
+
+# the ids a report's entries take out: `!unset {id}` with no row of the id
+# after it
+.dcard_gone_ids <- function(own) {
+  if (!.dcard_is_rows(own)) return(character())
+  gone <- character()
+  for (e in own) {
+    if (.dcard_is_row(e)) {
+      gone <- setdiff(gone, .dcard_id(e))
+    } else if (!is.na(id <- .dcard_unset_id(e))) {
+      gone <- union(gone, id)
+    }
+  }
+  gone
+}
+
 # The rows the step draws, in the order the report runs them: the
 # template's rows, then the rows the report adds (its entries of an id no
-# template row has).  Each a list: `cid` the card's id (by place), `id`,
-# `tpl` the template's row (NULL: one the report added), `over` the
-# report's entry of that id (NULL: none), `tpl_ids` the template's rows'.
-# Attribute "kept": the report's entries that are no row (`!unset {id:
-# x}` ...), kept as written.
-.dcard_rows <- function(tpl, own) {
+# template row has).  Each a list: `cid` the card's id (`prefix` and its
+# place), `id`, `tpl` the template's row (NULL: one the report added),
+# `over` the report's entry of that id (NULL: none), `removed` (the
+# report's `!unset {id}` takes the template's row out), `tpl_ids` the
+# template's rows'.  Attribute "kept": the report's other entries that are
+# no row, kept as written.
+.dcard_rows <- function(tpl, own, prefix = "tpl_dc") {
   tpl <- .dcard_once(Filter(.dcard_is_row, tpl %||% list()))
   own <- if (.dcard_is_rows(own)) .dcard_once(own %||% list()) else list()
   tid <- vapply(tpl, .dcard_id, "")
   mine <- Filter(.dcard_is_row, own)
   oid <- vapply(mine, .dcard_id, "")
+  gone <- intersect(.dcard_gone_ids(own), tid)
   rows <- c(
     lapply(seq_along(tpl), function(i) {
-      k <- match(tid[i], oid)
-      list(id = tid[i], tpl = tpl[[i]], over = if (!is.na(k)) mine[[k]], raw = attr(tpl[[i]], "raw"))
+      k <- if (tid[i] %in% gone) NA_integer_ else match(tid[i], oid)
+      list(id = tid[i], tpl = tpl[[i]], over = if (!is.na(k)) mine[[k]], raw = attr(tpl[[i]], "raw"),
+           removed = tid[i] %in% gone)
     }),
-    lapply(which(!oid %in% tid), function(k) list(id = oid[k], tpl = NULL, over = mine[[k]])))
+    lapply(which(!oid %in% tid), function(k) {
+      list(id = oid[k], tpl = NULL, over = mine[[k]], removed = FALSE)
+    }))
   # (what the template writes that names a row the report renames reads the
   # new name, as tflspec resolves it: spec tflspec 1-10-17-3)
   now <- vapply(rows, .dcard_name, "")
   ren <- which(now != vapply(rows, function(r) r$id, ""))
   for (i in seq_along(rows)) {
-    rows[[i]]$cid <- paste0("tpl_dc", i)
+    rows[[i]]$cid <- paste0(prefix, i)
     rows[[i]]$tpl_ids <- tid
     k <- setdiff(names(rows[[i]]$tpl), c("id", "label"))
     for (n in if (length(k)) ren) rows[[i]]$tpl[k] <- lapply(rows[[i]]$tpl[k], .dcard_follow, tid[n], now[n])
   }
-  attr(rows, "kept") <- Filter(Negate(.dcard_is_row), own)
+  attr(rows, "kept") <- Filter(function(e) !.dcard_is_row(e) && !.dcard_unset_id(e) %in% tid, own)
   rows
 }
 
@@ -240,6 +270,93 @@
   if (is.na(k)) NULL else own[-k]
 }
 
+# ... with a template's row removed: the report's entries of its id out,
+# `!unset {id}` in (before the rows the report adds)
+.dcard_remove <- function(own, row) {
+  if (!.dcard_is_rows(own) || is.null(row$tpl)) return(NULL)
+  own <- Filter(function(e) {
+    !identical(if (.dcard_is_row(e)) .dcard_id(e) else .dcard_unset_id(e), row$id)
+  }, own %||% list())
+  added <- vapply(own, function(r) .dcard_is_row(r) && !.dcard_id(r) %in% row$tpl_ids, NA)
+  at <- which(added)[1L]
+  e <- list(structure(tflspec::tfl_unset(), id = row$id))
+  if (is.na(at)) c(own, e) else append(own, e, after = at - 1L)
+}
+
+# ... with a removed row back: the `!unset {id}` entries out (NULL: none)
+.dcard_restore <- function(own, id) {
+  if (!.dcard_is_rows(own)) return(NULL)
+  k <- vapply(own %||% list(), function(e) identical(.dcard_unset_id(e), id), NA)
+  if (any(k)) own[!k]
+}
+
+# What still reads the rows `gone` that report `o` removes (`part` "data"
+# or "analysis"), as tflspec's Check finds it on the report as its
+# template folds it: a list by id of list(data = the data rows' ids,
+# analysis = the analyses' ids, content, header: TRUE / FALSE)
+.dcard_users <- function(o, study, template, gone, part = "data") {
+  ns <- function(f) get0(f, envir = asNamespace("tflspec"), inherits = FALSE)
+  fold <- ns(".report_fold_series_tpl")
+  dangling <- ns(".tpl_dangling_rows")
+  if (!length(gone) || !is.function(fold) || !is.function(dangling)) return(list())
+  res <- tryCatch(fold(o, study), error = function(e) NULL)
+  if (is.null(res)) return(list())
+  # (a removed row is a name no data row has, as a renamed row's old one is:
+  # every reading of it is then found)
+  if (identical(part, "data")) {
+    attr(res, "renamed") <- c(attr(res, "renamed"), stats::setNames(gone, gone))
+  }
+  datasets <- tryCatch(ns(".obj_study_datasets")(study), error = function(e) character())
+  found <- tryCatch(dangling(res, o$id, template, datasets = datasets), error = function(e) NULL)
+  header <- if (identical(part, "analysis")) {
+    check <- ns(".check_header_n_rows")
+    tryCatch(check(tflspec::tfl_resolve_output(o, study), o$id, template = template),
+             error = function(e) NULL)
+  }
+  items <- strsplit(substring(as.character(found$item), nchar(template) + 3L), ": ", fixed = TRUE)
+  stats::setNames(lapply(gone, function(id) {
+    name <- gsub(".", "[.]", id, fixed = TRUE)
+    keys <- if (identical(part, "data")) "data|subjects_in|from|join|denominator" else "analysis_id"
+    k <- grepl(sprintf("`(%s): %s`|`%s` is read here", keys, name, name), as.character(found$message))
+    who <- function(kind) {
+      unique(as.character(unlist(lapply(items[k], function(x) if (identical(x[1L], kind)) x[2L]))))
+    }
+    list(data = who("data"), analysis = who("analysis"), content = length(who("content")) > 0L,
+         header = any(grepl(sprintf("(^|[^A-Za-z0-9_.])%s($|[^A-Za-z0-9_])", name),
+                            as.character(header$message))))
+  }), gone)
+}
+
+# ... as one sentence (NULL: nothing reads it)
+.dcard_users_text <- function(u, lang = "en") {
+  t <- function(x) tr(x, lang)
+  say <- c(
+    if (length(u$data)) paste(u$data, collapse = ", "),
+    if (length(u$analysis)) sprintf(t("this report's analysis %s"), paste(u$analysis, collapse = ", ")),
+    if (isTRUE(u$content)) t("this report's content"),
+    if (isTRUE(u$header)) t("the column header's N"))
+  if (!length(say)) return(NULL)
+  sprintf(t("Used by %s."), Reduce(function(a, b) sprintf(t("%s and %s"), a, b), say))
+}
+
+# A removed row: one grey line in its place -- its name (`title`), where it
+# is from, who still reads it (`users`, .dcard_users_text()), and
+# "Restore" (`restore`)
+.dcard_gone <- function(cid, title, users = NULL, template = NULL, restore = TRUE, lang = "en") {
+  t <- function(x) tr(x, lang)
+  shiny::div(
+    class = "rp-card rp-card-gone", id = cid,
+    shiny::div(
+      class = "rp-card-head",
+      shiny::tags$span(class = "rp-card-title", title),
+      from_badge(paste0("template:", template %||% ""), lang),
+      shiny::tags$span(class = "rp-gone-say", t("removed in this report")),
+      if (restore) shiny::tags$button(
+        type = "button", id = paste0(cid, "__restore"),
+        class = "btn btn-sm btn-outline-secondary py-0 ms-auto action-button", t("Restore")),
+      if (!is.null(users)) shiny::div(class = "rp-gone-users w-100", users)))
+}
+
 # The keys other fields depend on -- those a definition's choices read
 # (from_args(<key>)) or its only_with names: an edit of one draws the cards
 # again (the choices, the fields shown)
@@ -312,6 +429,7 @@
                            cols = function(ds) NULL, fill = function(x) x) {
   ids <- vapply(rows, .dcard_name, "")
   was <- vapply(rows, function(r) r$id, "")
+  here <- ids[seq_len(i - 1L)][!vapply(rows[seq_len(i - 1L)], function(r) isTRUE(r$removed), NA)]
   from_of <- function(what) {
     for (n in seq_along(rows)) {
       # (a template's row still named by the id it had)
@@ -327,7 +445,7 @@
                  function(k) .dcard_value(rows[[i]], k))
   if (!is.null(args$from)) args$from <- fill(args$from)
   list(study_data = datasets, populations = populations,
-       objects = list(data = ids[seq_len(i - 1L)]),
+       objects = list(data = here),
        vars = function(what) {
          ds <- if (!is.null(what)) from_of(what)
          if (!is.null(ds) && !is.na(ds)) cols(ds)
@@ -361,7 +479,7 @@
 # by key; an argument no field reads is in none (spec 3-6-6-1).
 .dcard_places <- function(rows, defs, here = character()) {
   out <- list()
-  for (r in rows) {
+  for (r in Filter(function(r) !isTRUE(r$removed), rows)) {
     pa <- attr(r$raw, "params")
     for (k in intersect(defs$name, names(pa))) {
       a <- setdiff(intersect(pa[[k]], here), unlist(out, use.names = FALSE))
@@ -455,7 +573,7 @@
   fn <- as.character(attr(defs, "fn")$fn %||% "data_row")[1L]
   builder_card(r$cid, fn, label = .dcard_name(r), lang = lang, switchable = FALSE,
                from = if (tpl) paste0("template:", template %||% "") else "own",
-               tools = if (tpl) character() else "remove",
+               tools = if (tpl) "drop" else "remove",
                revert = tpl && length(setdiff(names(r$over), "id")) > 0L,
                tag = if (!is.na(kind)) .dcard_kind_words[[kind]] %||% kind,
                body = shiny::tagList(
@@ -471,11 +589,12 @@
 # the report's entries that are no row shown as written.  `sources_of(i)`:
 # row i's .dcard_sources(); `kind_of(i)`: a row the report added, its kind
 # (.dcard_kind()); `drawn`: the arguments the template's cards draw;
-# `places`, `param_ui`, `ask`: .dcard_card()'s, `places` every row's.  NULL
-# without the definitions.
+# `places`, `param_ui`, `ask`: .dcard_card()'s, `places` every row's;
+# `users`: .dcard_users() of the removed rows.  NULL without the
+# definitions.
 .dcard_ui <- function(rows, defs, sources_of, lang = "en", template = NULL, drawn = character(),
                       kind_of = function(i) NA_character_, places = list(), param_ui = NULL,
-                      ask = character()) {
+                      ask = character(), users = list()) {
   if (!is.data.frame(defs) || !nrow(defs)) return(NULL)
   t <- function(x) tr(x, lang)
   kept <- attr(rows, "kept")
@@ -484,6 +603,11 @@
   shiny::div(
     class = "rp-dc mb-2",
     lapply(seq_along(rows), function(i) {
+      r <- rows[[i]]
+      if (isTRUE(r$removed)) {
+        return(.dcard_gone(r$cid, builder_label(.dcard_name(r), "data_row", "fn", lang),
+                           .dcard_users_text(users[[r$id]], lang), template, lang = lang))
+      }
       .dcard_card(rows[[i]], defs, sources_of(i), lang, template, drawn = drawn,
                   kind = if (is.null(rows[[i]]$tpl)) kind_of(i) else NA_character_,
                   places = places[[rows[[i]]$cid]], param_ui = param_ui, ask = ask)

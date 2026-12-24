@@ -152,7 +152,7 @@ builder_card <- function(id, fn, label = NULL, from = "own", required = FALSE, o
   if (!length(tools)) return(NULL)
   t <- function(x) tr(x, lang)
   labels <- c(up = "Move up", down = "Move down", copy = "Duplicate",
-              remove = "Remove", r = "Edit as R")
+              remove = "Remove", r = "Edit as R", drop = "Remove from this report")
   tools <- intersect(tools, names(labels))
   items <- lapply(tools, function(k) {
     shiny::tags$li(shiny::tags$button(

@@ -635,3 +635,95 @@ test_that("an analysis that stops the ARD's program: the data step's result says
   expect_match(pane(said), "adsl_x", fixed = TRUE)
   expect_match(pane(c(said, "two")), "<li>two</li>", fixed = TRUE)
 })
+
+# ... a template row removed (`!unset {id}`) and back
+test_that("a template row removed: `!unset {id}` in, the report's keys of the id out; restored, the entries of before", {
+  rows <- .dcard_rows(dc_tpl, NULL)
+  got <- .dcard_remove(NULL, rows[[2L]])
+  expect_length(got, 1L)
+  expect_identical(.dcard_unset_id(got[[1L]]), "adae_sub")
+  expect_null(.dcard_restore(NULL, "adae_sub"))
+  expect_length(.dcard_restore(got, "adae_sub"), 0L)
+  # (the report's other keys of the id go; its added rows stay, after it)
+  own <- list(list(id = "adae_sub", where = tflspec::tfl_r("AGE >= 18")), list(id = "data1", from = "ADSL"))
+  got <- .dcard_remove(own, .dcard_rows(dc_tpl, own)[[2L]])
+  expect_identical(vapply(got, function(e) if (.dcard_is_row(e)) e$id else .dcard_unset_id(e), ""),
+                   c("adae_sub", "data1"))
+  expect_false(.dcard_is_row(got[[1L]]))
+  now <- .dcard_rows(dc_tpl, got)
+  expect_identical(vapply(now, function(r) isTRUE(r$removed), NA), c(FALSE, TRUE, FALSE))
+  expect_length(attr(now, "kept"), 0L)
+  expect_false("adae_sub" %in% .dcard_sources(now, 3L)$objects$data)
+  # (two rows removed are two entries; an unset of no template row is kept)
+  both <- .dcard_remove(got, now[[1L]])
+  expect_identical(.dcard_gone_ids(.dcard_once(both)), c("adae_sub", "adsl_sub"))
+  odd <- list(structure(tflspec::tfl_unset(), id = "nothing"))
+  expect_length(attr(.dcard_rows(dc_tpl, odd), "kept"), 1L)
+  # (a row the report added has no removing of this kind)
+  expect_null(.dcard_remove(own, .dcard_rows(dc_tpl, own)[[3L]]))
+})
+
+test_that("a removed row's line: closed, grey, its sentence and Restore", {
+  own <- list(structure(tflspec::tfl_unset(), id = "adae_sub"))
+  h <- dc_html(own)
+  g <- dc_card(h, "tpl_dc1")
+  expect_false(grepl("rp-card-gone", g, fixed = TRUE))
+  g <- substring(h, regexpr('class="rp-card rp-card-gone" id="tpl_dc2"', h, fixed = TRUE))
+  expect_match(g, "removed in this report", fixed = TRUE)
+  expect_match(g, 'id="tpl_dc2__restore"', fixed = TRUE)
+  expect_false(grepl("tpl_dc2__", sub("tpl_dc2__restore", "", g, fixed = TRUE), fixed = TRUE))
+  expect_match(h, 'id="tpl_dc1__drop"', fixed = TRUE)
+  expect_identical(.dcard_users_text(list(data = "rec_sub", analysis = "EVT")),
+                   "Used by rec_sub and this report's analysis EVT.")
+  expect_null(.dcard_users_text(list(data = character(), analysis = character(), content = FALSE)))
+})
+
+# the users of the rows a report on t_event removes
+test_that("who reads a removed row: the data rows and analyses, as tflspec's Check finds them", {
+  dc_server_report("TDC8")
+  s <- open_study("TDC8")
+  study <- s$planner$spec$study
+  study$dir <- NULL
+  f <- tempfile(fileext = ".yml")
+  on.exit(unlink(f))
+  users <- function(gone, part = "data") {
+    writeLines(c("id: T-EV", "kind: table", "label: x", "template:", "  name: tflspec_v1/t_event",
+                 "  from: ADAE", "  by: TRT01A", "  total: true",
+                 "  events:", "    - {id: ANY, label: Any TEAE}",
+                 if (identical(part, "data")) "data:" else "analysis:",
+                 sprintf("  - !unset {id: %s}", gone)), f)
+    .dcard_users(tflspec::tfl_read_output(f), study, "tflspec_v1/t_event", gone, part)[[gone]]
+  }
+  u <- users("rec_sub")
+  expect_identical(u$analysis, "EVT")
+  expect_length(u$data, 0L)
+  u <- users("adsl_sub")
+  expect_identical(u$data, "rec_sub")
+  expect_true(all(c("BIGN", "EVT") %in% u$analysis))
+})
+
+test_that("in the app: a template's row removed and restored; the report's YAML as before", {
+  dc_server_report("TDC9")
+  shiny::testServer(server_for("TDC9"), {
+    rv <- session$userData$rv
+    dc_open(session, output)
+    id <- "T-DC-1"
+    yaml <- function() .yaml_of_output(rv$p$spec$outputs[[id]])
+    dc_draw(session, output)
+    before <- yaml()
+    session$setInputs(tpl_dc1__drop = 1)
+    expect_match(yaml(), "data:\\s*\\n\\s*- !unset\\s*\\{?\\s*\"?id\"?: adsl_sub")
+    # (tflspec reads it back: the row is not the report's any more)
+    f <- tempfile(fileext = ".yml")
+    writeLines(yaml(), f)
+    r <- tflspec::tfl_resolve_output(tflspec::tfl_read_output(f), rv$p$spec$study)
+    unlink(f)
+    expect_false("adsl_sub" %in% vapply(Filter(.dcard_is_row, .dcard_own(r) %||% list()), .dcard_id, ""))
+    h <- dc_draw(session, output)
+    expect_match(h, "rp-card-gone", fixed = TRUE)
+    expect_match(h, "Used by this report&#39;s analysis BIGN", fixed = TRUE)
+    session$setInputs(tpl_dc1__restore = 1)
+    expect_identical(yaml(), before)
+    expect_false(grepl("rp-card-gone", dc_draw(session, output), fixed = TRUE))
+  })
+})

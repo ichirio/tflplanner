@@ -24,7 +24,6 @@
 "No report uses it.","使っている帳票はありません。"
 "Stop using it?","使うのをやめますか？"
 "%s go back to their own ARD definition.","%s は、それぞれの ARD の定義に戻ります。"
-"Used by %s.","%s が使っています。"
 "Set them back to their own ARD definition","それぞれの ARD の定義に戻す"
 "Saved at once, with the other unsaved changes: the record of ARDs taken in and the reports must agree.","その場で保存しました（ほかの未保存の変更も一緒に）。取り込んだ ARD の記録と帳票の設定を一致させるためです。"
 "taken out","外した"
