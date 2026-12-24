@@ -72,10 +72,10 @@ setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
 s <- create_sample_study(run = FALSE)
 p <- s$planner
-page_arg(p, "T-14-1-1", "rtf_page", "orientation")
-p <- set_page_arg(p, "T-14-1-1", "rtf_page", "orientation", "portrait")
-p <- set_page_line(p, "T-14-1-1", "footnotes", "1", left = "Source: ADSL")
-page_lines(p, "T-14-1-1", "footnotes")
+page_arg(p, "14.1.1", "rtf_page", "orientation")
+p <- set_page_arg(p, "14.1.1", "rtf_page", "orientation", "portrait")
+p <- set_page_line(p, "14.1.1", "footnotes", "1", left = "Source: ADSL")
+page_lines(p, "14.1.1", "footnotes")
 }
 options(old)
 }

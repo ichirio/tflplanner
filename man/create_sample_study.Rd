@@ -20,9 +20,10 @@ create_sample_study(
 \item{root}{The studies folder (default: where new studies go, see
 \code{\link[=setup_tflplanner]{setup_tflplanner()}}).}
 
-\item{run}{Make the ARD and the reports (needs 'cards' and 'cardx').}
+\item{run}{Put the results of the reports in place (default), or leave
+the study with none.}
 
-\item{study_id}{The new study's ID (default \code{SAMPLE-01}).}
+\item{study_id}{The new study's ID (default \code{DMY-001-SAMPLE}).}
 
 \item{title, short_title, compound, phase, description}{The study's fields; \code{NULL}
 keeps the sample's.}
@@ -34,17 +35,21 @@ The study, invisibly.
 }
 \description{
 Copies tflplanner's sample study into a studies folder and registers it:
-the simulated oncology study XYZ-ONC-01 of 'tflspec' (Drug X vs Control:
-its ADSL with the screen failures, ADAE, ADVS's systolic blood pressure
-and ADTTE), the ARD definition, five tables made
-from one study ARD, a listing and two figures -- every step, from the ARD
-to the reports, defined in the app and written as the YAML spec
-(\verb{spec/}).  With
-\code{run = TRUE} it then makes them -- the ARD programs and the report
-programs, as an official run with its batch folder (see \code{\link[=run_batch]{run_batch()}})
--- so the study opens with its ARD and RTFs in place.
-\code{\link[=setup_tflplanner]{setup_tflplanner()}}\code{(sample = TRUE)} does this at setup, and the app's
-\emph{New study} dialog under a study ID of your own.
+the fictional study DMY-001 of Example Pharma (Placebo, Drug A 10 mg and
+Drug A 20 mg), finished -- the answer to the AI sample's materials
+(\code{\link[=create_ai_sample_study]{create_ai_sample_study()}}).  It holds the SPEC of the reports the AI
+sample's table of contents lists (demographics, adverse events, laboratory
+tables, a Kaplan-Meier figure and a listing), the ADaM data, the study's
+copy of the template series, and the results of one official run of every
+report, so the study opens with its reports made and current.  Changing a
+report's SPEC marks that report, and no other, to be made again.
+}
+\details{
+With \code{run = FALSE} the study is made without its results: the SPEC and the
+data only, every report still to be run (\code{\link[=run_batch]{run_batch()}}).
+\code{\link[=setup_tflplanner]{setup_tflplanner()}}\code{(sample = TRUE)} adds the sample at setup, and the
+app's \emph{New study} dialog under a study ID of your own.  The data are SAS
+transport files, so this needs the haven package.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing
@@ -52,8 +57,8 @@ programs, as an official run with its batch folder (see \code{\link[=run_batch]{
 old <- options(tflplanner.home = NULL)
 setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
-# (a few seconds: it writes the study's spec files)
-s <- create_sample_study(run = FALSE)  # run = TRUE makes its ARD and reports too
+# (a few seconds: it writes the study's spec files and data)
+s <- create_sample_study(run = FALSE)  # run = TRUE puts its results in too
 list_studies()
 }
 options(old)
