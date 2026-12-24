@@ -532,9 +532,12 @@ study_ard_rows <- function(study, output_id) {
     id <- ids[i]
     now <- .ard_hash_accepted(study, id)
     r <- wst[wst$output_id == id, , drop = FALSE][1L, ]
-    if (identical(.ard_row_state(study, r, now), "built")) next
     pth <- .ard_run_current(study, id, ok[i, ], now)
     if (is.na(pth)) next
+    # (the working ARD first, but for one the previews would not read while
+    # the run's is good: .ard_rows_where())
+    if (identical(.ard_row_state(study, r, now), "built") &&
+        !identical(.ard_rows_where(study, id, data.frame(output_id = id, state = "built")), pth)) next
     b <- tryCatch(.read_study_ard(.run_ard_file(pth)), error = function(e) NULL)
     if (is.null(b) || !"output_id" %in% names(b)) next
     from_run <- c(from_run, id)
@@ -610,12 +613,15 @@ study_ard_rows <- function(study, output_id) {
 # data frame), or the latest official run's are -- and nothing else they were
 # made from has changed since (the data, the setup, the packages:
 # R/ard_fresh.R), or its ARD is made again
-.ard_rows_ready <- function(study, id, st) {
-  if (identical(st$state[match(id, st$output_id)], "built")) {
-    return(.work_ard_same(study, id))
-  }
+.ard_rows_ready <- function(study, id, st) !is.na(.ard_rows_where(study, id, st))
+
+# ... and where: "work" (the working ARD), the run's folder, or NA.  A
+# working ARD with no record of what it was made from (its program run by
+# hand before the official run, say) does not hide the run's
+.ard_rows_where <- function(study, id, st) {
+  if (identical(st$state[match(id, st$output_id)], "built") && .work_ard_same(study, id)) return("work")
   run <- .ard_run_current(study, id)
-  !is.na(run) && .run_ard_same(study, id, run)
+  if (!is.na(run) && .run_ard_same(study, id, run)) run else NA_character_
 }
 
 # The ARD a figure's preview reads (run_ard()'s list), by a table preview's

@@ -211,4 +211,29 @@ test_that("the ARDs of an official run just made are read, not made again", {
   expect_false(is.na(root))
   expect_true(.run_ard_same(s, a_table, root))
   expect_true(.ard_rows_ready(s, a_table, st))
+  expect_identical(.ard_rows_where(s, a_table, st), root)
+  # a working ARD no record tells of, of the same definition: the run's is
+  # read, by the previews and by all who ask for the rows
+  id <- a_table
+  f <- file.path(s$path, .report_ard_rel(id))
+  dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+  rows <- study_ard_rows(s, id)
+  old <- rows
+  old$stat[] <- list(-1)
+  saveRDS(old, f)
+  rec <- .read_ard_status(s, root = root)
+  .write_ard_record(s, rec[rec$output_id == id, , drop = FALSE])
+  st <- .ard_status(s, only = id)
+  expect_identical(st$state, "built")
+  expect_identical(.ard_rows_where(s, id, st), root)
+  expect_identical(study_ard_rows(s, id), rows)
+  expect_identical(suppressMessages(fetch_ard(s, id))$made, "study")
+  # with its record: the working one
+  .keep_work_ard(s, id, .ard_print(s, id))
+  expect_identical(.ard_rows_where(s, id, st), "work")
+  expect_identical(study_ard_rows(s, id)$stat[[1L]], -1)
+  # nothing tells of either: the working rows as they are, as before
+  unlink(c(.work_ard_kept(s, id), file.path(root, "data_read.csv")))
+  expect_true(is.na(.ard_rows_where(s, id, st)))
+  expect_identical(study_ard_rows(s, id)$stat[[1L]], -1)
 })
