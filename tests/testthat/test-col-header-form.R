@@ -515,3 +515,28 @@ test_that("a text on each column of an inner variable's value (t_by_visit's head
   expect_identical(w$span[w$cols == "variable = CHG"], "each")
   expect_identical(header_line_needs(2L, header_names(now, keys)), keys)
 })
+
+test_that("an arm's {n} stays the arm's N when its cell is taken apart ({n1}), and in no other change", {
+  keys <- c("TRT01A", "variable")
+  tab <- header_columns(list(TRT01A = c("Drug X", "Placebo"), variable = c("AVAL", "CHG")), used = "row_label")
+  row <- function(span, text) {
+    header_read(data.frame(line = "1", cols = ".values", span = span, text = text), keys)[[1L]]
+  }
+  text <- function(l) unique(vapply(Filter(function(x) !identical(x$at, "row_label"), l$cells), `[[`, "", "text"))
+  arm <- row("TRT01A", "{col1} (N={n})")
+  expect_identical(text(header_set_mode(arm, "each", NA, tab)), "{col1} (N={n1})")
+  expect_identical(text(header_set_mode(arm, "key", "variable", tab)), "{col1} (N={n1})")
+  # one cell an arm, as cells: the same depth; from there to each column
+  cells <- header_set_mode(arm, "cells", NA, tab)
+  expect_identical(text(cells), "{col1} (N={n})")
+  expect_identical(text(header_set_mode(cells, "each", NA, tab)), "{col1} (N={n1})")
+  # back again, and a line that was that deep before: as it was said
+  each <- header_set_mode(arm, "each", NA, tab)
+  expect_identical(text(header_set_mode(each, "key", "TRT01A", tab)), "{col1} (N={n1})")
+  expect_identical(text(header_set_mode(row("each", "N={n}"), "cells", NA, tab)), "N={n}")
+  expect_identical(text(header_set_mode(row(NA, "N={n:sum}"), "each", NA, tab)), "N={n:sum}")
+  # one column variable: a column is the arm
+  one <- header_columns(list(TRT01A = c("Drug X", "Placebo")), used = "row_label")
+  l <- header_read(data.frame(line = "1", cols = ".values", span = "TRT01A", text = "N={n}"), "TRT01A")[[1L]]
+  expect_identical(text(header_set_mode(l, "each", NA, one)), "N={n}")
+})

@@ -253,6 +253,29 @@ header_mode <- function(line, tab) {
   if (is.na(sp)) "all" else if (sp == "each") "each" else "key"
 }
 
+# How many column variables deep a value cell is: 1 for a value of the first
+# (its own cell or `span`), all of them for one column; 0 over them all
+.header_depth <- function(cell, keys, tab) {
+  sp <- cell$span
+  if (!is.na(sp)) return(if (sp == "each") length(keys) else match(sp, keys, nomatch = 0L))
+  if (length(cell$at) != 1L || cell$at == ".values") return(0L)
+  kv <- .header_kv(cell$at, keys)
+  if (!is.null(kv)) match(kv[1L], keys) else if (cell$at %in% tab$name[tab$value]) length(keys) else 0L
+}
+
+# `{n}` is the N at the cell's own depth.  A text put on deeper columns keeps
+# the N it had, by its depth: an arm's `{n}` on the arm's single columns is
+# `{n1}` (a column "arm, Change" has no N of its own)
+.header_keep_n <- function(cells, from, keys, tab) {
+  if (!from) return(cells)
+  lapply(cells, function(x) {
+    if (!.no_text(x$text) && .header_depth(x, keys, tab) > from) {
+      x$text <- gsub("{n}", sprintf("{n%d}", from), x$text, fixed = TRUE)
+    }
+    x
+  })
+}
+
 # A line's value columns written another way, from what it said
 header_set_mode <- function(line, to, key, tab) {
   now <- header_mode(line, tab)
@@ -280,6 +303,7 @@ header_set_mode <- function(line, to, key, tab) {
                   list(.header_cell(".values", text, switch(to, each = "each", key = key, NA_character_),
                                     like = like)))
   }
+  if (length(like)) new <- .header_keep_n(new, .header_depth(like, keys, tab), keys, tab)
   cells <- c(keep, new)
   line$cells <- cells[order(vapply(cells, function(x)
     min(c(unlist(lapply(x$at, .header_at, tab)), nrow(tab))), 1))]
