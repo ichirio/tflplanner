@@ -159,8 +159,11 @@
       if (is.na(f)) return(sprintf(t("%s has not been run yet."),
                                    d$output_id[1L]))
     }
-    paste(utils::tail(readLines(f, warn = FALSE, encoding = "UTF-8"), 300L),
-          collapse = "\n")
+    x <- readLines(f, warn = FALSE, encoding = "UTF-8")
+    # (the cause is at the end of a long log: its error lines first)
+    err <- .log_error_lines(x)
+    paste(c(if (length(err)) c(t("Errors in this log:"), err, "", strrep("-", 40L)),
+            utils::tail(x, 300L)), collapse = "\n")
   })
   # a new copy of the sample: its official run (the ARD and the reports)
   # in the background, as the Runs tab starts one; the app stays usable and

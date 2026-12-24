@@ -356,3 +356,10 @@ test_that("a page value its function refuses is marked, kept as typed, and said 
     expect_no_match(output$page_sample$html, "The page cannot be made from", fixed = TRUE)
   })
 })
+
+test_that("rtfreporter's values to insert are said in Japanese", {
+  d <- .pg_builtins()
+  d <- d[nzchar(d$description), , drop = FALSE]
+  s <- .strings()
+  expect_identical(setdiff(d$description, s$en[nzchar(s$ja)]), character())
+})
